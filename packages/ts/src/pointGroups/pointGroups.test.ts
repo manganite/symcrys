@@ -29,7 +29,7 @@ describe('lookup', () => {
     expect(pointGroups().every((g) => g.type === 'I')).toBe(true);
   });
 
-  it('rejects unknown keys and settings, and the removed option convention, with a RangeError', () => {
+  it('rejects unknown keys, settings, options and arguments with a RangeError', () => {
     expect(isPointGroupKey('m3m')).toBe(false);
     expect(() => pointGroup('m3m' as PointGroupKey)).toThrow(RangeError);
     expect(() => operations('32', { setting: 4 })).toThrow(RangeError);
@@ -37,11 +37,11 @@ describe('lookup', () => {
     expect(() => operations('32', { setting: 1.5 })).toThrow(RangeError);
     expect(() => operations('32', { setting: 1, convention: 'birss' } as never)).toThrow(RangeError);
     expect(() => generators('32', { convention: 'itc' } as never)).toThrow(
-      /option convention was removed in symcrys 0\.11\.0/,
+      'generators takes the options setting, axes, uniqueAxis, not "convention"',
     );
     expect(() => symbol('32', { convention: 'birss' } as never)).toThrow(RangeError);
     expect(() => (settings as (...args: unknown[]) => unknown)('32', 'birss')).toThrow(
-      /convention argument was removed/,
+      'settings takes one argument, not 2',
     );
     expect(() => (findPointGroup as (...args: unknown[]) => unknown)('312', 'birss')).toThrow(RangeError);
     expect(() => symbol('32', { form: 'schoenflies', setting: 9 })).toThrow(RangeError);
@@ -163,9 +163,14 @@ describe('a setting by its symbol', () => {
       /takes the options axes, uniqueAxis, not "setting"/,
     );
     expect(() => findPointGroup('xyz', { axes: 'bogus' } as never)).toThrow(/axes must be/);
-    expect(() => findPointGroup('32', { convention: 'itc' } as never)).toThrow(/option convention was removed/);
+    expect(() => findPointGroup('32', { convention: 'itc' } as never)).toThrow(
+      'findPointGroup takes the options axes, uniqueAxis, not "convention"',
+    );
     expect(() => (findPointGroup as (...args: unknown[]) => unknown)('32', 'birss')).toThrow(
-      /convention argument was removed/,
+      /findPointGroup takes its options as an object \{ axes, uniqueAxis \}, not "birss"/,
+    );
+    expect(() => (findPointGroup as (...args: unknown[]) => unknown)('32', {}, {})).toThrow(
+      'findPointGroup takes at most 2 arguments, not 3',
     );
     expect(() => operations('32', { setting: [2] } as never)).toThrow(/must be an index or a symbol, not \[2\]/);
     expect(() => operations('32', { setting: true } as never)).toThrow(RangeError);

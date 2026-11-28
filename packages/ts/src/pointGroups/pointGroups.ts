@@ -53,8 +53,8 @@ export { MAGNETIC_POINT_GROUP_KEYS, POINT_GROUP_KEYS, type MagneticPointGroupKey
  * with time reversal. Another numbering, with the grey groups as the first type, is also in use
  * (docs/conventions.md, "Types").
  *
- * @remarks Source: ITC Vol. D (2013), Table 1.2.6.12, p. 66. ITC Vol. D Chapter 1.5 numbers these
- * types differently, the grey groups first.
+ * @remarks Source: ITC Vol. D (2013), Table 1.2.6.12, p. 66. ITC Vol. D § 1.5.2.1, pp. 110–111,
+ * numbers these types differently, the grey groups first.
  */
 export type PointGroupType = 'I' | 'II' | 'III';
 
@@ -117,7 +117,7 @@ export interface Setting {
  * The criteria of ITA's headlines that choose among the settings a symbol names: the options of
  * `findPointGroup`, and with `setting` those of every function of a group in a setting.
  *
- * @remarks Source: ITA (2016), Table 3.2.3.2 (the headlines).
+ * @remarks Source: ITA (2016), Table 3.2.3.2, pp. 745–769 (the headlines).
  */
 export interface AxesOptions {
   /**
@@ -144,13 +144,9 @@ export interface SettingOptions extends AxesOptions {
   readonly setting?: number | string;
 }
 
-/**
- * The second argument of `findPointGroup`: the criteria, checked. A string is the convention that
- * up to 0.10 came here (`findPointGroup(symbol, 'birss')`), a RangeError that names the change.
- */
+/** The second argument of `findPointGroup`: the criteria, checked. */
 function criteriaArgument(arg: unknown): AxesOptions | undefined {
   if (arg === undefined) return undefined;
-  if (typeof arg === 'string') rejectConventionArgument(2);
   checkOptions(arg, ['axes', 'uniqueAxis'], 'findPointGroup');
   // The values are checked here, before a group is found, so that a wrong value is an error also
   // for a symbol that names no group.
@@ -182,9 +178,9 @@ export interface SymbolOptions extends SettingOptions {
    * same in every setting, since it names no orientation; `findPointGroup` does not read it, since it
    * clashes with Hermann–Mauguin (`2̅` is −1, `6̅` is −3).
    *
-   * @remarks Sources: ITA (2016), Table 3.2.3.2 (the short symbols of the classes); ITC Vol. D
-   * (2013), Table 1.5.2.3 (the short symbols of the magnetic groups, `32'`, and the Shubnikov
-   * symbols); Shubnikov & Belov, Colored Symmetry (1964), pp. 113–114 (the symbol of a grey group).
+   * @remarks Sources: ITA (2016), Table 3.2.3.2, pp. 745–769 (the short symbols of the classes); ITC
+   * Vol. D (2013), Table 1.5.2.3, pp. 111–112 (the short symbols of the magnetic groups, `32'`, and
+   * the Shubnikov symbols); Shubnikov & Belov, Colored Symmetry (1964), pp. 113–114 (the symbol of a grey group).
    */
   readonly form?: 'short' | 'full' | 'schoenflies' | 'shubnikov';
 }
@@ -279,15 +275,15 @@ function data(key: string): GroupData {
 }
 
 /**
- * Throws for a second argument of `settings` or `findPointGroup`, which took a convention up to
- * 0.10 (`settings('32', 'birss')`): TypeScript refuses it, plain JavaScript would ignore it and
- * answer for the ITC frame. Internal.
+ * Throws for more arguments than a function takes (`settings('32', 'birss')`): TypeScript refuses
+ * them, plain JavaScript would ignore them and answer as if they were not there. Called by
+ * `settings` and `findPointGroup` of both point-group entry points, `what` the exported name.
+ * Internal.
  */
-export function rejectConventionArgument(argumentCount: number): void {
-  if (argumentCount > 1) {
-    throw new RangeError(
-      'The convention argument was removed in symcrys 0.11.0: symcrys follows ITC only (CHANGELOG.md, 0.11.0)',
-    );
+export function checkArgumentCount(what: string, argumentCount: number, most: number): void {
+  if (argumentCount > most) {
+    const takes = most === 1 ? 'one argument' : `at most ${most} arguments`;
+    throw new RangeError(`${what} takes ${takes}, not ${argumentCount}`);
   }
 }
 
@@ -641,7 +637,7 @@ export function pointGroups(): readonly PointGroup<PointGroupKey>[] {
  * classes (type I), the 32 grey groups (type II) in the same order, and the 58 black-and-white
  * groups (type III) in ITC's order.
  *
- * @remarks Source: ITC Vol. D (2013), Table 1.5.2.3.
+ * @remarks Source: ITC Vol. D (2013), Table 1.5.2.3, pp. 111–112.
  */
 export function magneticPointGroups(): readonly PointGroup<MagneticPointGroupKey>[] {
   return deepFreeze(MAGNETIC_POINT_GROUP_KEYS.map((key) => pointGroup(key)));
@@ -670,7 +666,7 @@ export function latticeSystems(key: MagneticPointGroupKey): readonly LatticeSyst
 
 /** The settings of a point group, with their symbols and the ITC default. */
 export function settings(key: MagneticPointGroupKey): readonly Setting[] {
-  rejectConventionArgument(arguments.length);
+  checkArgumentCount('settings', arguments.length, 1);
   const d = data(key);
   return deepFreeze(
     Array.from({ length: d.settingCount }, (_, i) => {
@@ -828,8 +824,8 @@ export function classSchoenflies(key: PointGroupKey): string {
  * class ITA's symbol (`321`), and the Schoenflies symbols follow ITC's notation for the magnetic
  * groups (`S6`, `D3d(S6)`; docs/conventions.md, "Symbols").
  *
- * @remarks Source: ITC Vol. D (2013), Table 1.5.2.3 (the short symbols of the black-and-white groups
- * and their Schoenflies symbols).
+ * @remarks Source: ITC Vol. D (2013), Table 1.5.2.3, pp. 111–112 (the short symbols of the
+ * black-and-white groups and their Schoenflies symbols).
  */
 export function symbol(key: MagneticPointGroupKey, options?: SymbolOptions): string {
   checkOptions(options, [...SETTING_KEYS, 'form'], 'symbol');
@@ -1002,15 +998,15 @@ function keySpelling(compactTarget: string): string | undefined {
  *
  * Spellings: the overbar as `-`, `−`, a combining overbar or `¯` after the digit (`m3̄m`), `bar3` (also with a backslash and braces, as in LaTeX);
  * Schoenflies subscripts also as Unicode or LaTeX subscripts (`C₃ᵥ`, `C_{3v}`). Returns `undefined` if nothing matches,
- * also for the symbol of a magnetic group with time reversal (`findMagneticPointGroup`); a value
- * that is not a string, and a symbol that names several groups, are a RangeError (the latter lists
- * the groups).
+ * also for the symbol of a magnetic group with time reversal (`findPointGroup` of
+ * `symcrys/magnetic`); a value that is not a string, and a symbol that names several groups, are a
+ * RangeError (the latter lists the groups).
  *
- * @remarks The two spellings of the Schoenflies symbols are those of ITA (`C3i`) and of ITC Vol. D
- * (`S6`).
+ * @remarks The two spellings of the Schoenflies symbols are those of ITA (`C3i`; Table 3.2.1.2,
+ * p. 721, and Table 3.2.3.2, p. 753) and of ITC Vol. D (`S6`; Table 1.5.2.3, p. 112).
  */
 export function findPointGroup(symbol: string, options?: AxesOptions): PointGroupInSetting | undefined {
-  if (arguments.length > 2) rejectConventionArgument(arguments.length);
+  checkArgumentCount('findPointGroup', arguments.length, 2);
   return deepFreeze(find(symbol, true, criteriaArgument(options)) as PointGroupInSetting | undefined);
 }
 
@@ -1031,10 +1027,10 @@ export function findPointGroup(symbol: string, options?: AxesOptions): PointGrou
  * Returns `undefined` if nothing matches; a value that is not a string, and a symbol that names
  * several groups, are a RangeError (the latter lists the groups).
  *
- * @remarks The two spellings of the Schoenflies symbols are those of ITA (`C3i`) and of ITC Vol. D
- * (`S6`).
+ * @remarks The two spellings of the Schoenflies symbols are those of ITA (`C3i`; Table 3.2.1.2,
+ * p. 721, and Table 3.2.3.2, p. 753) and of ITC Vol. D (`S6`; Table 1.5.2.3, p. 112).
  */
 export function findMagneticPointGroup(symbol: string, options?: AxesOptions): IdentifiedPointGroup | undefined {
-  if (arguments.length > 2) rejectConventionArgument(arguments.length);
+  checkArgumentCount('findPointGroup', arguments.length, 2);
   return deepFreeze(find(symbol, false, criteriaArgument(options)));
 }

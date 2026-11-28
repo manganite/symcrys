@@ -217,7 +217,7 @@ describe('plain numbers at the API', () => {
     expect(Object.isFrozen(orbit[0].operations)).toBe(true);
     // Every entry: its operations map the point (set onto its site symmetry) onto its point, and
     // the first entry holds the site symmetry, also for a centred group and near an element with a
-    // tolerance (where merging images pairwise put 4+ and 4- without 2 together, review of #153).
+    // tolerance (where merging images pairwise would put 4+ and 4- together without 2).
     const image = (op: plane.PlaneOperation, p: readonly number[]) =>
       [0, 1].map((i) => op.matrix[i][0] * p[0] + op.matrix[i][1] * p[1] + op.translation[i]);
     const sameMod1 = (a: readonly number[], b: readonly number[]) =>
@@ -352,10 +352,10 @@ describe('wyckoffDistances', () => {
     expect(site.point[0]).toBe(0);
   });
 
-  it('agree at tolerances below 10⁻⁹ and for large coordinates (review of step 10a)', () => {
-    // Before, the site symmetry was recomputed at 10⁻⁹ and the point not reduced modulo the
-    // lattice first: both threw a plain Error. A coordinate beyond 10⁶ is refused (#208): at 10¹⁶ a
-    // double has no fractional part, and the point lay at distance 0 from 1/4,y of p2mg.
+  it('agree at tolerances below 10⁻⁹ and for large coordinates', () => {
+    // The site symmetry follows from the position, not from a second tolerance, and the point is
+    // reduced modulo the lattice first. A coordinate beyond 10⁶ is refused (#208): at 10¹⁶ a double
+    // has no fractional part, and the point would lie at distance 0 from 1/4,y of p2mg.
     const cases: [plane.PlaneGroupKey, number[], number, string][] = [
       ['p2', [3e-10, 1e-10], 1e-12, 'e'],
       ['p4mm', [0.3, 3e-10], 1e-12, 'g'],
@@ -430,8 +430,8 @@ describe('describeOperationsOf', () => {
   });
 
   it('refuses a translation within the tolerance of two fractions, instead of reading either', () => {
-    // The review of #121 step 8a: 1/12 at tolerance 0.01 was read as 1/11 (the smaller denominator),
-    // and 1/4 at 0.09 as 1/3.
+    // 1/12 at tolerance 0.01 lies within it of 1/11 too (the smaller denominator), and 1/4 at 0.09
+    // of 1/3.
     const op = (t: number[]) => ({
       matrix: [
         [1, 0],
@@ -634,8 +634,8 @@ describe('plane cells (#119)', () => {
       expect(() => plane.reciprocalBasis(b as never)).toThrow(RangeError);
       expect(() => plane.latticeParameters(b as never)).toThrow(RangeError);
     }
-    // Flat within rounding, and scales whose products overflow or vanish, are refused (review of
-    // #172), as in the cell functions of the point groups.
+    // Flat within rounding, and scales whose products overflow or vanish, are refused, as in the cell
+    // functions of the point groups.
     for (const gamma of [1e-8, 180 - 1e-7]) {
       expect(() => plane.latticeFromParameters({ a: 1, b: 1, gamma }), String(gamma)).toThrow(/gives no cell/);
     }
@@ -1030,7 +1030,7 @@ describe('the site symmetry of a Wyckoff position of a plane group (#208)', () =
   });
 });
 
-describe('lists of operations: what the review of #229 found', () => {
+describe('lists of operations: singular matrices, the accuracy of the operations, distances and tolerances', () => {
   const op = (matrix: number[][], translation: number[]) => ({ matrix, translation });
   const I = [
     [1, 0],
@@ -1094,8 +1094,6 @@ describe('lists of operations: what the review of #229 found', () => {
     expect(plane.orbit('6mm', { uv: [2 ** 51, 1] })).toHaveLength(12);
   });
 });
-
-// --- the safety net of #234: tests that fail on 0.15.0 (it.fails); each fix removes its mark -------
 
 describe('#235: one measure for a key and a list, and the accuracy of the operations', () => {
   // ITA (2016), plane group 3 pm, p. 178: position 1 a .m. 0,y on the mirror 0,y. The point lies
@@ -1242,7 +1240,7 @@ describe('#238: wyckoffDistances in a skew basis', () => {
   });
 });
 
-describe('#235: what the review of #244 found', () => {
+describe('a mirror with whole cells added to its translation (#235)', () => {
   it('a mirror given with whole cells added to its translation is still a mirror', () => {
     // −x, y + 3 is the mirror x = 0 (ITA 2016, pm, p. 178) shifted by three cells along it.
     const ops = [
@@ -1253,7 +1251,7 @@ describe('#235: what the review of #244 found', () => {
   });
 });
 
-describe('#238: what the review of #247 found', () => {
+describe('distances in long, skew, nearly singular and sheared cells (#238)', () => {
   it('lines in a long, slightly skew cell that the cell check takes: the distance between the lines', () => {
     // pm with a = 1, b = 10⁴, γ = 88°: |a·b| > a²/2, so the reduction shears b by −349 a. The
     // lines x = k (positions a: 0,y and b: 1/2,y, ITA 2016 p. 179) lie |a|·sin γ apart, so the
@@ -1293,7 +1291,7 @@ describe('#238: what the review of #247 found', () => {
   });
 });
 
-describe('edge cases found while removing duplicated tables (#233)', () => {
+describe('a coordinate just below 0 under the empty list and under a group', () => {
   it('a coordinate just below 0 lies in [0, 1) under the empty list too (#233)', () => {
     // x − floor(x) rounds to 1 for x = −10⁻¹⁷; every non-empty list gives 0 there.
     expect(plane.siteSymmetryOf([], { point: [-1e-17, 0.4] }).point).toEqual([0, 0.4]);

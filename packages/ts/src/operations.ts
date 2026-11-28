@@ -126,7 +126,7 @@ export function checkCartesianOperations(
       throw new RangeError(
         `Operation ${i} has no Cartesian matrix (field cartesian, a 3×3 array of numbers)` +
           (hasMatrix
-            ? '; its field matrix is the matrix W in the lattice basis since symcrys 0.11.0, so pass the operations as operations() gives them, or the Cartesian matrix as cartesian'
+            ? '; its field matrix is the matrix W in the lattice basis, so pass the operations as operations() gives them, or the Cartesian matrix as cartesian'
             : ''),
       );
     }

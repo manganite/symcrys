@@ -5,8 +5,7 @@ Authier, "Introduction to the properties of tensors"), § 1.1.4.10.2 (stress and
 1.1.4.10.3 (third-rank tensors, pp. 24–25) and § 1.1.4.10.5 (fourth-rank tensors, pp. 26–27);
 Chapter 1.5 (A. S. Borovik-Romanov, H. Grimmer, M. Kenzelmann, "Magnetic properties"), § 1.5.7.1,
 eq. (1.5.7.4), p. 134; Chapter 1.7 ("Nonlinear optical properties"), § 1.7.2.2.1.3, p. 185.
-Transcribed on 2026-11-25; checked again against print in the review of PR #174, which also pointed
-to p. 185.
+Transcribed on 2026-11-25; checked again against print on 2026-11-25, when p. 185 was added.
 
 Transcription conventions: indices as printed, subscripts written inline (`S23` for S₂₃, `d_ijk`);
 Greek letters as printed (α, β); one printed relation per row. Where print writes a chain of

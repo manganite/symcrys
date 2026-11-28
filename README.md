@@ -122,7 +122,7 @@ Audits under `audit/` are run by hand. `npm run audit:wyckoff-2006`, `audit:form
 `audit:plane-groups-2006` compare with the 5th edition of ITA as transcribed in
 [stereography](https://github.com/manganite/stereography) and
 [plane-groups](https://github.com/manganite/plane-groups), checked out next to this repository.
-stereography now takes these data from symcrys, so the two audits of its catalogue read its own
+stereography takes these data from symcrys, so the two audits of its catalogue read its own
 transcription at a fixed revision (`audit/stereography-2006.ts`); a full clone is needed.
 `npm run audit:itc-baseline` captures the ITC baseline pins (GUIDE.md, "Correctness and tests").
 
@@ -169,7 +169,7 @@ goes live only after approval with two-factor authentication (npm 11.15 or later
    of the `npm` job (or "Staged Packages" on npmjs.com).
 2. `npm stage approve <stage-id>`. npm first runs an automated review of the staged version; until
    it has finished, approval fails with `E409 … automated review hasn't finished`. Then approve again
-   a little later (for 0.1.1 it took a few minutes).
+   a little later (the review can take a few minutes).
 3. `npm view symcrys` shows the version as `latest`.
 
 If staging fails, re-run the `npm` job (a staged version cannot be staged twice, so check
@@ -182,7 +182,7 @@ so its log shows the OIDC exchange. As a fallback, stage the release asset by ha
 (Actions › the run › "Review deployments"), then publishes the same sdist and wheel by trusted
 publishing (no token). Check `pip index versions symcrys` afterwards.
 
-What this rests on (set up for 0.5.0, the first release with the Python package):
+What this rests on:
 
 1. GitHub, Settings › Environments: the environment `pypi` with a required reviewer,
    deployment branches and tags limited to tags `v*.*.*`.

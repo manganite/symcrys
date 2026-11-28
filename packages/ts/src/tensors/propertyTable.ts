@@ -98,8 +98,8 @@ export const TENSOR_PROPERTIES = Object.freeze({
   /**
    * The piezomagnetic effect: a time-odd axial tensor of rank 3, symmetric in j, k (magnetic API only).
    *
-   * @remarks Source: ITC Vol. D (2013), § 1.5.7, eq. (1.5.7.2), and § 1.5.7.1 with Table 1.5.7.1, pp.
-   * 134–135.
+   * @remarks Source: ITC Vol. D (2013), § 1.5.7, eq. (1.5.7.2), p. 134, and § 1.5.7.1 with Table
+   * 1.5.7.1, pp. 134–135.
    */
   piezomagnetic: property(
     { rank: 3, kind: 'axial', timeParity: 'odd', intrinsic: 'symmetric-last-pair' },

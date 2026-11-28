@@ -3,7 +3,7 @@
  * "Plane groups"): the asymmetric unit as ITA's inequalities with the polygon they bound, the
  * elements as rotation points with their n and as mirror and glide lines by a point and a
  * direction, once modulo the lattice or all translates in a box. Exact, in the lattice basis;
- * drawing them stays with the applications. Internal for now.
+ * drawing them stays with the applications. Internal.
  */
 
 import { BOUNDARY_EPSILON } from '../tolerances.js';

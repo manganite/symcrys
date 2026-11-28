@@ -115,12 +115,10 @@ describe('idealGroup', () => {
   });
 });
 
-// --- the safety net of #234: tests that fail on 0.15.0 (it.fails); each fix removes its mark -------
-
 describe('#241: the postconditions of idealGroup', () => {
   // The 12 operations of 23 with every entry moved by up to 0.03 (seed 8), within the tolerance
-  // 0.09 of an exact 23. On 0.15.0 the closure is no group of orthogonal matrices, pointGroupOf gives
-  // undefined and tensorFormOf throws a plain Error. Right is either a RangeError or the answer for
+  // 0.09 of an exact 23. A closure that is no group of orthogonal matrices would make pointGroupOf
+  // give undefined and tensorFormOf throw a plain Error. Right is either a RangeError or the answer for
   // 23: 12 operations, the class 23, one piezoelectric component (ITA 2016 Table 3.2.2.1, p. 738).
   const input = noisy(
     classes.operations('23').map((op) => ({ cartesian: op.cartesian, timeReversal: false })),
@@ -175,8 +173,8 @@ describe('#241: the postconditions of idealGroup', () => {
       [0, 0, 1],
     ];
     const wrong: string[] = [];
-    // Large noise at large tolerances, where 0.15.0 violates them (in 3 of these 400 inputs), and small
-    // noise as a check that the bounds hold for ordinary input.
+    // Large noise at large tolerances, where the bounds are hardest to hold, and small noise as a check
+    // that they hold for ordinary input.
     // -6m2 and 622: closures that keep near copies of an operation, which settle onto duplicates.
     for (const key of ['m-3m', '6/mmm', '4/mmm', '23', '-6m2', '622'] as const) {
       for (const amplitude of [1e-3, 2e-2]) {
@@ -212,7 +210,7 @@ describe('#241: the postconditions of idealGroup', () => {
   });
 });
 
-describe('#241: what the review of #248 found', () => {
+describe('noisy lists at a large tolerance: the answer of the group or a RangeError (#241)', () => {
   const rangeErrorOr = <T>(f: () => T): T | 'RangeError' => {
     try {
       return f();
@@ -221,9 +219,9 @@ describe('#241: what the review of #248 found', () => {
       throw e;
     }
   };
-  // -6m2 with entries moved by up to 0.02 (seeds 33 and 45) at the tolerance 0.09: the closure
-  // settled onto duplicate elements; tensorFormOf gave no piezoelectric component, -6m2 has one
-  // (ITA 2016 Table 3.2.2.1, p. 739), and allowsPropertyOf said true.
+  // -6m2 with entries moved by up to 0.02 (seeds 33 and 45) at the tolerance 0.09: a closure that
+  // settles onto duplicate elements would give no piezoelectric component, where -6m2 has one
+  // (ITA 2016 Table 3.2.2.1, p. 739).
   for (const seed of [33, 45]) {
     it(`-6m2, seed ${seed}: the answer of -6m2 or a RangeError`, () => {
       const spatial = noisy(classes.operations('-6m2'), 0.02, seededRandom(seed)).map(({ cartesian }) => ({

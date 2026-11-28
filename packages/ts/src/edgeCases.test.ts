@@ -1,7 +1,7 @@
 /**
- * What the review of the changes before 0.15.0 found: an orbit that disagreed with the site
- * symmetry near a symmetry element, unknown fields of a record read as absent, indices whose images
- * leave the safe integers, and a box with too many lines.
+ * Edge cases across the entry points: the orbit of a direction near a symmetry element agrees with
+ * its site symmetry; unknown fields of a record, indices whose images would leave the safe
+ * integers, and a box with too many lines are refused.
  */
 
 import { describe, expect, it } from 'vitest';

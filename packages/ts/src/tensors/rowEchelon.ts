@@ -1,6 +1,6 @@
 /**
  * Row reduction of real vectors (any length): the reduced row echelon form of a spanning set, and
- * the rank. The tolerances are those of birss-app's `linalg.ts`, where the tensor code comes from.
+ * the rank, with the tolerances `PIVOT_EPSILON` and `ELIMINATION_EPSILON` (tolerances.ts).
  */
 
 import { ELIMINATION_EPSILON, PIVOT_EPSILON } from '../tolerances.js';

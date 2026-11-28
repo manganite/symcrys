@@ -23,7 +23,7 @@ const frozen = (rows: [number, number, number][][]): readonly (readonly Uvw[])[]
  * unique axis b, [001] for unique axis c, [100] for unique axis a), and the full symbol has `1` at
  * the other two positions (`1 2/m 1`).
  *
- * @remarks Source: ITA (2016), Table 2.1.3.1, which lists no row for unique axis a; the monoclinic
+ * @remarks Source: ITA (2016), Table 2.1.3.1, p. 151, which lists no row for unique axis a; the monoclinic
  * full symbol, ITA (6th ed., 2016), § 2.1.3.15, p. 171.
  */
 export const LATTICE_SYMMETRY_DIRECTIONS: Readonly<Record<CrystalFamily, readonly (readonly Uvw[])[]>> = Object.freeze({
