@@ -5,11 +5,13 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { det } from '../linalg.js';
+import { det, rotationZ } from '../linalg.js';
 import type { CartesianOperation } from '../operations.js';
 import { tensorFormOf } from '../tensors/tensorForm.js';
 import { MAGNETIC_POINT_GROUP_KEYS, generators, operations, pointGroup } from './pointGroups.js';
 import { isCentrosymmetricOf, isEnantiomorphicOf } from './properties.js';
+import * as classes from '../index.js';
+import * as magnetic from '../magnetic.js';
 
 describe('centrosymmetric and chiral for a list of operations', () => {
   // Exhaustive (122 groups, closure of the generators): about 1 s alone, more under the load of the full suite, so it
@@ -61,5 +63,25 @@ describe('centrosymmetric and chiral for a list of operations', () => {
       expect(() => isEnantiomorphicOf(list)).toThrow(/Operation 1 is not an orthogonal \(Cartesian\) matrix/);
       expect(() => tensorFormOf(list, 'pyroelectric')).toThrow(/Operation 1 is not an orthogonal \(Cartesian\) matrix/);
     }
+  });
+});
+
+describe('isEnantiomorphicOf and a list that generates no finite group (#233)', () => {
+  const rotation = (radians: number) => ({ cartesian: rotationZ((radians * 180) / Math.PI) });
+
+  // A rotation by 0.1 rad generates no finite group: isCentrosymmetricOf refuses it, and so does
+  // isEnantiomorphicOf, in both point-group entry points.
+  it.fails('refuses a rotation by an angle that is not 360°/n, as isCentrosymmetricOf does (#233)', () => {
+    const list = [rotation(0.1)];
+    expect(() => classes.isCentrosymmetricOf(list)).toThrow(/no finite point group/);
+    expect(() => classes.isEnantiomorphicOf(list)).toThrow(/no finite point group/);
+    expect(() => magnetic.isEnantiomorphicOf(list.map((op) => ({ ...op, timeReversal: false })))).toThrow(
+      /no finite point group/,
+    );
+  });
+
+  it('answers for a finite group, as isCentrosymmetricOf does', () => {
+    const c5 = [0, 1, 2, 3, 4].map((k) => rotation((2 * Math.PI * k) / 5));
+    expect([classes.isCentrosymmetricOf(c5), classes.isEnantiomorphicOf(c5)]).toEqual([false, true]);
   });
 });
