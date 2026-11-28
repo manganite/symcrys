@@ -117,7 +117,7 @@ export interface Setting {
  * The criteria of ITA's headlines that choose among the settings a symbol names: the options of
  * `findPointGroup`, and with `setting` those of every function of a group in a setting.
  *
- * @remarks Source: ITA (2016), Table 3.2.3.2 (the headlines).
+ * @remarks Source: ITA (2016), Table 3.2.3.2, pp. 745–769 (the headlines).
  */
 export interface AxesOptions {
   /**
@@ -178,9 +178,9 @@ export interface SymbolOptions extends SettingOptions {
    * same in every setting, since it names no orientation; `findPointGroup` does not read it, since it
    * clashes with Hermann–Mauguin (`2̅` is −1, `6̅` is −3).
    *
-   * @remarks Sources: ITA (2016), Table 3.2.3.2 (the short symbols of the classes); ITC Vol. D
-   * (2013), Table 1.5.2.3 (the short symbols of the magnetic groups, `32'`, and the Shubnikov
-   * symbols); Shubnikov & Belov, Colored Symmetry (1964), pp. 113–114 (the symbol of a grey group).
+   * @remarks Sources: ITA (2016), Table 3.2.3.2, pp. 745–769 (the short symbols of the classes); ITC
+   * Vol. D (2013), Table 1.5.2.3, pp. 111–112 (the short symbols of the magnetic groups, `32'`, and
+   * the Shubnikov symbols); Shubnikov & Belov, Colored Symmetry (1964), pp. 113–114 (the symbol of a grey group).
    */
   readonly form?: 'short' | 'full' | 'schoenflies' | 'shubnikov';
 }
@@ -635,7 +635,7 @@ export function pointGroups(): readonly PointGroup<PointGroupKey>[] {
  * classes (type I), the 32 grey groups (type II) in the same order, and the 58 black-and-white
  * groups (type III) in ITC's order.
  *
- * @remarks Source: ITC Vol. D (2013), Table 1.5.2.3.
+ * @remarks Source: ITC Vol. D (2013), Table 1.5.2.3, pp. 111–112.
  */
 export function magneticPointGroups(): readonly PointGroup<MagneticPointGroupKey>[] {
   return deepFreeze(MAGNETIC_POINT_GROUP_KEYS.map((key) => pointGroup(key)));
@@ -822,8 +822,8 @@ export function classSchoenflies(key: PointGroupKey): string {
  * class ITA's symbol (`321`), and the Schoenflies symbols follow ITC's notation for the magnetic
  * groups (`S6`, `D3d(S6)`; docs/conventions.md, "Symbols").
  *
- * @remarks Source: ITC Vol. D (2013), Table 1.5.2.3 (the short symbols of the black-and-white groups
- * and their Schoenflies symbols).
+ * @remarks Source: ITC Vol. D (2013), Table 1.5.2.3, pp. 111–112 (the short symbols of the
+ * black-and-white groups and their Schoenflies symbols).
  */
 export function symbol(key: MagneticPointGroupKey, options?: SymbolOptions): string {
   checkOptions(options, [...SETTING_KEYS, 'form'], 'symbol');
@@ -1000,8 +1000,8 @@ function keySpelling(compactTarget: string): string | undefined {
  * that is not a string, and a symbol that names several groups, are a RangeError (the latter lists
  * the groups).
  *
- * @remarks The two spellings of the Schoenflies symbols are those of ITA (`C3i`) and of ITC Vol. D
- * (`S6`).
+ * @remarks The two spellings of the Schoenflies symbols are those of ITA (`C3i`; Table 3.2.1.2,
+ * p. 721, and Table 3.2.3.2, p. 753) and of ITC Vol. D (`S6`; Table 1.5.2.3, p. 112).
  */
 export function findPointGroup(symbol: string, options?: AxesOptions): PointGroupInSetting | undefined {
   checkArgumentCount('findPointGroup', arguments.length, 2);
@@ -1025,8 +1025,8 @@ export function findPointGroup(symbol: string, options?: AxesOptions): PointGrou
  * Returns `undefined` if nothing matches; a value that is not a string, and a symbol that names
  * several groups, are a RangeError (the latter lists the groups).
  *
- * @remarks The two spellings of the Schoenflies symbols are those of ITA (`C3i`) and of ITC Vol. D
- * (`S6`).
+ * @remarks The two spellings of the Schoenflies symbols are those of ITA (`C3i`; Table 3.2.1.2,
+ * p. 721, and Table 3.2.3.2, p. 753) and of ITC Vol. D (`S6`; Table 1.5.2.3, p. 112).
  */
 export function findMagneticPointGroup(symbol: string, options?: AxesOptions): IdentifiedPointGroup | undefined {
   checkArgumentCount('findMagneticPointGroup', arguments.length, 2);

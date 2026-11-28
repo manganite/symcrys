@@ -30,9 +30,9 @@ A class is identified by its key: the ITC short symbol of the class, as in `POIN
 (`'32'`, `'3m'`, `'-3m'`, `'-6m2'`, `'m-3m'`, …). A key names the class, not a setting; for the
 classes with several settings, `symbol()` gives the symbol of a setting (`321`, `312`).
 
-For D3h the key is `-6m2`, as in ITC Vol. D Table 1.5.2.3. ITA lists both orientations, `-6m2`
+For D3h the key is `-6m2`, as in ITC Vol. D Table 1.5.2.3 (pp. 111–112). ITA lists both orientations, `-6m2`
 first (§ 3.2.1.2.1 (b), p. 721; Table 3.2.3.2, pp. 762–763), but its tables of classes print `-62m`
-(Tables 2.1.1.1, 3.2.1.2, 3.2.2.1). symcrys keeps `-6m2`, the symbol of the magnetic table.
+(Tables 2.1.1.1, p. 143; 3.2.1.2, p. 721; 3.2.2.1, p. 738). symcrys keeps `-6m2`, the symbol of the magnetic table.
 
 The 32 class keys are the `POINT_GROUP_KEYS` of the crystallographic API. The `POINT_GROUP_KEYS` of
 the magnetic API are all 122 keys: the 32 classes, the 32 grey groups in the same order, and the 58
@@ -49,7 +49,7 @@ black-and-white groups in the order of ITC Vol. D Table 1.5.2.3.
 
 - **Grey groups:** the key of the crystal class followed by `1'`: `2221'`, `m-3m1'`, and `321'`,
   `3m1'`, `-3m1'` for the classes `32`, `3m`, `-3m`. ITC Vol. D writes the grey groups this way
-  (Table 1.5.2.1: `4221'`).
+  (Table 1.5.2.1, p. 110: `4221'`).
 
 ## Types
 
@@ -66,7 +66,8 @@ operations and are not to be equated:
   has the class `32`;
 - the **white (single-colour) magnetic group**, as magnetism uses it: time reversal is considered,
   and no operation of the group involves it. This is the symmetry of a magnetically ordered
-  crystal, one of the 90 magnetic groups of Birss's Tables 6 and 7 and of ITC Vol. D Chapter 1.5.
+  crystal, one of the 90 magnetic groups of Birss's Tables 6 and 7 (pp. 91–98, 103–108) and of ITC Vol. D
+  Chapter 1.5.
 
 Where magnetic properties are discussed, a crystal without magnetic order has the **grey group** of
 its class: quartz is `321'`, not `32` (Birss p. 84; Paufler p. 60; ITC Vol. D § 1.5.2.1, p. 111: all
@@ -77,9 +78,9 @@ apart by its two entry points ("Two entry points", below).
 The **crystal class** of a magnetic group is the class it becomes when time reversal is dropped
 from every operation. The numbers I, II, III are those of ITC Vol. D Table 1.2.6.12 (p. 66,
 "Magnetic point groups": type I the 32 classes, type II the grey groups, printed `1'`, `21'`, …, type III
-the black-and-white groups). ITC Vol. D Ch. 1.5 numbers differently: its first type are the grey groups (§ 1.5.2.1, eq. (1.5.2.1)), its
-second type the crystal classes, its third type the black-and-white groups; its Table 1.5.2.3,
-"The 90 magnetic point groups of types 2 and 3", therefore lists the 32 classes and the 58
+the black-and-white groups). ITC Vol. D Ch. 1.5 numbers differently: its first type are the grey groups (§ 1.5.2.1, eq. (1.5.2.1), p. 110), its
+second type the crystal classes, its third type the black-and-white groups; its Table 1.5.2.3
+(pp. 111–112), "The 90 magnetic point groups of types 2 and 3", therefore lists the 32 classes and the 58
 black-and-white groups, not the grey groups. Birss's Table 6 lists the same 90 groups.
 
 ## Two entry points
@@ -166,7 +167,7 @@ operations, the Miller indices and the symmetry directions. As for hexagonal axe
 crystal's own cell is given by `latticeFromParameters`.
 
 The hexagonal frame puts the secondary symmetry directions of the trigonal classes (the a axes) on
-x, as ITC Vol. D does in its tensor tables (§ 1.1.4.10.4.4: group 32 with the twofold axis
+x, as ITC Vol. D does in its tensor tables (§ 1.1.4.10.4.4, p. 25: group 32 with the twofold axis
 parallel to Ox₁, group 3m with the mirror perpendicular to Ox₁).
 
 ## Operations
@@ -204,7 +205,7 @@ A class may be placed in the Cartesian frame in more than one way: a **setting**
 numbered from 1, and one of them is the ITC default.
 
 symcrys has the settings that ITC prints: an orientation is a setting if ITC prints the symbol of
-the group in that orientation anywhere, not only in ITA Table 3.2.3.2 (so `mm2` also has `2mm` and
+the group in that orientation anywhere, not only in ITA Table 3.2.3.2 (pp. 745–769; so `mm2` also has `2mm` and
 `m2m`: ITA 2016 § 1.6.4, p. 114; ITC Vol. D Tables 1.2.3.1, p. 49, and 1.5.7.1, p. 135). A symbol in
 a list of group types counts in the orientation its positions name (`6'/mm'm`, ITC Vol. D Table
 1.2.6.12, p. 66); an orientation that ITC prints only as a site symmetry in another lattice (`2.mm`,
@@ -223,7 +224,7 @@ operations.
 
 **Numbering:** the ITC default is setting 1; then, for the monoclinic classes, unique
 axis c and unique axis a; for the orthorhombic groups, the further orientations in the order of the columns of ITA
-(2016) Table 1.5.4.4 (abc, ba-c, cab, -cba, bca, a-cb), each orientation once; otherwise the other
+(2016) Table 1.5.4.4 (p. 98: abc, ba-c, cab, -cba, bca, a-cb), each orientation once; otherwise the other
 orientation; for the trigonal groups the setting with rhombohedral axes last. A setting is chosen
 by its index or by a symbol, short or full (`{ setting: '312' }`, `{ setting: '1 1 2' }`), read as
 in "Reading symbols". A symbol that several settings share (the key `'32'`, also the symbol of the
@@ -281,8 +282,9 @@ The ITC defaults of symcrys:
 
 - unique axis b: the IUCr accepts the b-axis setting as standard for morphological and structural
   studies (ITA § 2.1.3.15, p. 171);
-- `321` and `3m1`: the frame of the tensor tables of ITC Vol. D (§ 1.1.4.10.4.4);
-- `-3m1`: their Laue class in the same frame (a consistency choice; ITC Vol. D Table 1.5.2.3 prints
+- `321` and `3m1`: the frame of the tensor tables of ITC Vol. D (§ 1.1.4.10.4.4, p. 25);
+- `-3m1`: their Laue class in the same frame (a consistency choice; ITC Vol. D Table 1.5.2.3,
+  pp. 111–112, prints
   its full symbol `-3 2/m 1`);
 - `-6m2`: ITC Vol. D Table 1.5.2.3, and the first entry in ITA;
 - `-42m`, `mm2`: the first or only entry in ITA.
@@ -306,7 +308,7 @@ The classes `222` and `mmm` have one setting only: their three axes are equivale
 
 A **grey group** has the settings of its class, with the same indices, frames and defaults; ITC
 prints grey groups in their standard orientation only, but a grey group is its class with time
-reversal (ITC Vol. D eq. (1.5.2.1)).
+reversal (ITC Vol. D eq. (1.5.2.1), p. 110).
 
 A **black-and-white group** has the orientations ITC prints (`references/itc/orientations.md`),
 numbered as above:
@@ -314,7 +316,7 @@ numbered as above:
 - monoclinic (5 groups): unique axis b, c and a, as the classes (ITC Vol. D prints `2'11`, `m'11`,
   `2'/m'11`, pp. 134, 140);
 - orthorhombic `2'2'2`, `m'm'2`, `mm'm'`, `mmm'`: three settings, the distinct orientations of the
-  default in the column order of Table 1.5.4.4. The classes `222` and `mmm` need one setting, but
+  default in the column order of ITA Table 1.5.4.4 (p. 98). The classes `222` and `mmm` need one setting, but
   time reversal singles out one axis. `m'm'm'` has one setting;
 - orthorhombic `2'm'm`: six settings (below);
 - tetragonal `4'22'`, `4'mm'`, `-4'2m'`, `-4'm2'`, `-42'm'`, `4'/mmm'`, `4'/m'm'm`: two settings 45°
@@ -339,21 +341,21 @@ operations. A test checks them against the inventory of the orientations ITC pri
 (`references/itc/orientations.md`): every printed orientation is a further setting of its group,
 and every further setting of a class or black-and-white group without rhombohedral axes is printed
 (`orientations.reference.test.ts`); where a transcribed table prints a setting (ITC Vol. D Tables
-1.5.2.3, 1.5.2.4, 1.5.7.1, 1.5.8.1) the tests compare its symbol and operations with print.
+1.5.2.3, pp. 111–112; 1.5.2.4, p. 113; 1.5.7.1, p. 135; 1.5.8.1, p. 139) the tests compare its symbol and operations with print.
 
 **The six settings of `2'm'm`.** `2'm'm` (C2v(Cs)) is the one orthorhombic group whose three
 elements all differ, so every permutation of the axes gives a further orientation: six in all, and
 print uses every one of them. "Mirror" is the normal of the mirror plane without time reversal, the
 direction a spontaneous magnetization may have.
 
-| Setting | Symbol  | Mirror | Operations besides 1 | Symbol printed in                                                                                              |
-| ------- | ------- | ------ | -------------------- | -------------------------------------------------------------------------------------------------------------- |
-| 1       | `2'm'm` | z      | 2′_x, m′_y, m_z      | Birss Table 6; ITC Vol. D Tables 1.5.2.3 (p. 111), 1.5.7.1 (in brackets, p. 135), list on p. 140 (in brackets) |
-| 2       | `m'2'm` | z      | m′_x, 2′_y, m_z      | ITC Vol. D Table 1.5.7.1 (p. 135), list on p. 140 (in brackets)                                                |
-| 3       | `m2'm'` | x      | m_x, 2′_y, m′_z      | ITC Vol. D Table 1.5.8.1 (in brackets, p. 139), list on p. 136 (in brackets)                                   |
-| 4       | `mm'2'` | x      | m_x, m′_y, 2′_z      | ITC Vol. D, lists on pp. 136 and 140; Paufler (1986), p. 62 and Table A 6, no. 15, p. 316                      |
-| 5       | `m'm2'` | y      | m′_x, m_y, 2′_z      | ITC Vol. D Table 1.5.2.4 (p. 113), lists on pp. 136 and 140                                                    |
-| 6       | `2'mm'` | y      | 2′_x, m_y, m′_z      | ITC Vol. D Tables 1.5.8.1 (p. 139) and 1.2.6.12 (p. 66), list on p. 136                                        |
+| Setting | Symbol  | Mirror | Operations besides 1 | Symbol printed in                                                                                                          |
+| ------- | ------- | ------ | -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 1       | `2'm'm` | z      | 2′_x, m′_y, m_z      | Birss Table 6 (pp. 91–98); ITC Vol. D Tables 1.5.2.3 (p. 111), 1.5.7.1 (in brackets, p. 135), list on p. 140 (in brackets) |
+| 2       | `m'2'm` | z      | m′_x, 2′_y, m_z      | ITC Vol. D Table 1.5.7.1 (p. 135), list on p. 140 (in brackets)                                                            |
+| 3       | `m2'm'` | x      | m_x, 2′_y, m′_z      | ITC Vol. D Table 1.5.8.1 (in brackets, p. 139), list on p. 136 (in brackets)                                               |
+| 4       | `mm'2'` | x      | m_x, m′_y, 2′_z      | ITC Vol. D, lists on pp. 136 and 140; Paufler (1986), p. 62 and Table A 6, no. 15, p. 316                                  |
+| 5       | `m'm2'` | y      | m′_x, m_y, 2′_z      | ITC Vol. D Table 1.5.2.4 (p. 113), lists on pp. 136 and 140                                                                |
+| 6       | `2'mm'` | y      | 2′_x, m_y, m′_z      | ITC Vol. D Tables 1.5.8.1 (p. 139) and 1.2.6.12 (p. 66), list on p. 136                                                    |
 
 Birss (Table 6) and Paufler (Table A 6) print the operations with the symbol; for the other rows
 the operations are those the symbol names, each position read along x, y, z.
@@ -363,7 +365,7 @@ the same index: setting 1 of `-6'2m'` (twofold axes along a, x) is the frame of 
 (`-62m`). The setting of the class is the one with the group's operations; its symbol is the group's
 without primes.
 
-**Defaults.** The frame in which the key, read along ITA's symmetry directions (Table 2.1.3.1),
+**Defaults.** The frame in which the key, read along ITA's symmetry directions (Table 2.1.3.1, p. 151),
 describes the group. For the triclinic to tetragonal systems this is the frame of the operators
 printed in ITC Vol. D Table 1.5.2.3 (monoclinic `2'_y`; `mm'm'` with `2_x`, `2'_y`, `2'_z`; tetragonal
 with their x, y and diagonal axes); for the trigonal and hexagonal groups, whose lateral operators
@@ -372,7 +374,8 @@ setting 1.
 
 ## Birss as a second print check
 
-Birss's Tables 3, 4a–4f, 6 and 7 print the same groups and tensor forms in his own frame. The tests
+Birss's Tables 3, 4a–4f, 6 and 7 (pp. 36–38, 56–66, 91–98, 103–108) print the same groups and
+tensor forms in his own frame. The tests
 compare them with the ITC output in one frame (`testUtils/birssFrame.ts`): both frames put x along a
 and z along c; they differ where the two print the same group in another orientation, which their
 symbols show:
@@ -387,7 +390,7 @@ symbols show:
 - **cubic symbols:** Birss prints `m3` and `m3m`, ITC `m-3` and `m-3m`.
 
 Everywhere else the two books agree: same frame, same symbols, same Schoenflies symbols (`-3` is
-`C3i` in both Birss Table 3 and ITA Tables 3.2.1.2 and 3.2.3.2, which the crystallographic API
+`C3i` in both Birss Table 3 and ITA Tables 3.2.1.2 (p. 721) and 3.2.3.2 (pp. 745–769), which the crystallographic API
 writes; ITC Vol. D and the magnetic API write `S6`).
 
 ## Symbols
@@ -395,7 +398,7 @@ writes; ITC Vol. D and the magnetic API write `S6`).
 - Plain strings: a leading `-` is the overbar (`-3m`, `m-3m`); a prime `'` after an element means
   that it is combined with time reversal (`4'`, `-3'`, `2'/m`, `m'`).
 - **Symbols of the magnetic groups.** A black-and-white group has, in every frame, the symbol of its crystal class in that frame, each element with a prime if the operation it
-  names is combined with time reversal (ITC Vol. D § 1.5.2.1, Table 1.5.2.3): `4/m 2/m 2/m` becomes
+  names is combined with time reversal (ITC Vol. D § 1.5.2.1, p. 111, Table 1.5.2.3, pp. 111–112): `4/m 2/m 2/m` becomes
   `4'/m 2/m 2'/m'`, short `4'/mmm'`. symcrys derives these symbols from the symbols of the class
   and the operations; the ITC full symbols of the default settings equal the printed ones for all
   58 groups. A grey group has the symbols of its class followed by `1'` (short `mm21'`, full
@@ -403,7 +406,7 @@ writes; ITC Vol. D and the magnetic API write `S6`).
 - **Short symbols of the magnetic groups:** the default setting of a grey or
   black-and-white group has its key as short symbol: for a black-and-white group the short symbol
   of ITC Vol. D Table 1.5.2.3 (`32'`, `-3'm'`), for a grey group the key of its class followed by
-  `1'` (`321'`, `-3m1'`). Table 1.2.6.12 prints some grey groups otherwise (`1'`, `21'/m`, `2mm1'`,
+  `1'` (`321'`, `-3m1'`). Table 1.2.6.12 (p. 66) prints some grey groups otherwise (`1'`, `21'/m`, `2mm1'`,
   where the keys are `11'`, `2/m1'`, `mm21'`). The other settings keep the `1` that fixes the
   orientation (`31m'`; for a grey group `3121'`, by the rule). Vol. D itself writes the default
   orientation with the `1` where it sets it against the other one (§ 1.5.8.1, p. 140: `3m'1`,
@@ -413,11 +416,11 @@ writes; ITC Vol. D and the magnetic API write `S6`).
   `{ axes: 'rhombohedral' }` the other ("Settings"). A crystal class keeps ITA's symbol (`321`) in both entry points, so
   that a setting symbol means the same setting in both.
 - **Short symbol** (`form: 'short'`, the default): the symbol of the setting, in ITC as in the
-  headline of ITA Table 3.2.3.2, with the trailing or inner `1` that fixes the orientation (`321`,
+  headline of ITA Table 3.2.3.2 (pp. 745–769), with the trailing or inner `1` that fixes the orientation (`321`,
   `31m`, `-3m1`). With hexagonal axes ITA keeps the `1` (`321`, `312`; Table 3.2.3.2, p. 754),
   because without it the two orientations cannot be told apart; `32` there is the description with
   rhombohedral axes (p. 755), the symbol of setting 3 (full `3 2`: two positions, [111] and the
-  directions [1-10], [01-1], [-101] of ITA Table 2.1.3.1).
+  directions [1-10], [01-1], [-101] of ITA Table 2.1.3.1, p. 151).
 - **Full symbol** (`form: 'full'`): one entry per symmetry direction, separated by single spaces,
   `1` for a direction without symmetry: `-3 2/m 1`, `1 2 1`, `4/m -3 2/m`.
 - **Symbols of the classes are computed** from the symmetry elements of the operations of the
@@ -435,8 +438,8 @@ writes; ITC Vol. D and the magnetic API write `S6`).
   Schoenflies symbol of a class is vocabulary, one name per class, as ITA Table 3.2.3.2 prints it. A
   black-and-white group is `G(H)`, G the crystal class and H the subgroup of the operations without
   time reversal (`D4h(D2d)`), as in ITC Vol. D Table 1.5.2.3; a grey group is `GR` (`D4R`; ITC
-  Vol. D Table 1.5.2.1). Each entry point follows the volume it is anchored in: the
-  crystallographic API writes `C3i` for `-3`, as ITA does (Tables 3.2.1.2, 3.2.3.2), the magnetic API
+  Vol. D Table 1.5.2.1, p. 110). Each entry point follows the volume it is anchored in: the
+  crystallographic API writes `C3i` for `-3`, as ITA does (Tables 3.2.1.2, p. 721, and 3.2.3.2), the magnetic API
   `S6` throughout, as ITC Vol. D does (`S6`, `S6(C3)`, `D3d(S6)`, `C6h(S6)`; Table 1.5.2.3), and so
   `S6R` for the grey group.
 - **Shubnikov** (`form: 'shubnikov'`): the symbol of ITC
@@ -449,7 +452,7 @@ writes; ITC Vol. D and the magnetic API write `S6`).
   class, a centred dot and an underlined 1 (`3:2·1̲` for `321'`), as Shubnikov & Belov, _Colored
   Symmetry_ (1964), pp. 113–114, write it ("the addition of the symbol 1̲ [1′] to the symbol of the
   polar group", `m·1̲ [m1′]`, `4·1̲ [41′]`; `references/shubnikov-belov/neutral-groups.md`). The symbol names no
-  orientation, so every setting has the same one, as for Schoenflies. Birss Table 6 prints the same
+  orientation, so every setting has the same one, as for Schoenflies. Birss Table 6 (pp. 91–98) prints the same
   symbols for the 90 groups (tested; `references/birss/table-6.md`). The low line comes before the
   overbar where both mark a digit, Unicode's canonical order, so that normalizing a symbol keeps it.
 
@@ -488,7 +491,7 @@ normalisation before the comparison:
   symbol by the rule, `32'1`); a Schoenflies symbol, with `C3i` or `S6` alike (`D3`, `D4h(D2h)`,
   `D4R`), which names the group, not an orientation; the cubic symbols printed without the overbar
   on the 3 or without its prime, the 3 taking the prime of the mirror before it (`m3m`, `m'3m` for
-  `m-3m`, `m'-3'm` in Birss Tables 3 and 6; `m'-3`, `m'-3m'` for `m'-3'`, `m'-3'm'` in ITC Vol. D
+  `m-3m`, `m'-3'm` in Birss Tables 3 and 6, pp. 36–38 and 91–98; `m'-3`, `m'-3m'` for `m'-3'`, `m'-3'm'` in ITC Vol. D
   Table 1.2.6.12, p. 66); and the grey groups as that table writes them, with the `1'` after the
   first position (`21'/m` for `2/m1'`) and `1'` alone for `11'`. Every symbol of Table 1.2.6.12 is
   read as its group (tested), except its misprint `2'2'` for `2'2'2`. A symbol that names several settings (the key `32`,
@@ -702,7 +705,7 @@ ferromagnetic, …) are named tensor properties: `allowsProperty(key, 'piezoelec
 ## Order of the operations
 
 `operations` lists the operations of a setting in ITA's order: for every
-setting that ITA lists, as ITA numbers its general position (ITA Table 3.2.3.2; the symmetry
+setting that ITA lists, as ITA numbers its general position (ITA Table 3.2.3.2, pp. 745–769; the symmetry
 operations (1) … (n) of the space-group tables carry the same numbers). ITA bases this sequence on
 its selected generators (`generators`, below; 5th ed., § 2.2.11 (iv), p. 27; "Generators selected"
 of the symmorphic P group in Part 7) and takes the next generator as soon as a power of the current
@@ -710,10 +713,10 @@ one lies in the group generated so far (§ 8.3.5, p. 737). Starting from the ide
 g therefore extends the group H generated so far by the cosets gH, g²H, … until a power of g lies in
 H. For the settings ITA does not list, `mm2` settings 2 (`2mm`) and 3 (`m2m`) and monoclinic unique
 axis a, the order is that of setting 1, carried into their frame by the change of basis of ITA
-(2016) Table 1.5.4.4 (cab, bca; for unique axis a, a′ = b, b′ = c, c′ = a, see "Settings"). `describeOperations` follows the order of `operations`.
+(2016) Table 1.5.4.4 (p. 98: cab, bca; for unique axis a, a′ = b, b′ = c, c′ = a, see "Settings"). `describeOperations` follows the order of `operations`.
 
 **Magnetic groups.** ITC Vol. D prints no order of the
-individual operations: Table 1.5.2.3 lists them grouped (`±4_z`, `3(2_⊥)`, `4(±3)`). symcrys keeps
+individual operations: Table 1.5.2.3 (pp. 111–112) lists them grouped (`±4_z`, `3(2_⊥)`, `4(±3)`). symcrys keeps
 ITA's numbers of the crystal class: operation k of a black-and-white group is operation k of its
 class in the same frame, with or without time reversal, so that numbers, poles and descriptions
 stay comparable with the class (operation k of `m'm'm'` is operation k of `mmm`). A grey group
@@ -724,7 +727,7 @@ lists the operations of its class, then the same sequence combined with time rev
 `generators` returns ITA's selected generators of the setting ("Generators
 selected" of the symmorphic P group, 5th ed., Part 7), in printed order and without the identity;
 for the settings ITA does not list (`mm2` settings 2 and 3, monoclinic unique axis a), those of
-setting 1 carried into their frame (ITA (2016) Table 1.5.4.4). A magnetic group has
+setting 1 carried into their frame (ITA (2016) Table 1.5.4.4, p. 98). A magnetic group has
 the generators of its class in the same frame, each with the time reversal it has in the group (they
 generate the group, because dropping time reversal maps a black-and-white group one to one onto its
 class), a grey group those of its class followed by time reversal `1'`; ITC Vol. D prints no
@@ -736,7 +739,7 @@ group they generate.
 
 **Symmetry directions** (`LATTICE_SYMMETRY_DIRECTIONS`, convention data: which representative of
 each direction and in which order cannot be derived) are the lattice directions of ITA Table
-2.1.3.1 (monoclinic: see below), grouped by position of the full symbol, in the printed order and
+2.1.3.1 (p. 151; monoclinic: see below), grouped by position of the full symbol, in the printed order and
 with the printed signs:
 primary, secondary, tertiary (hexagonal family: the row "Hexagonal", also for the trigonal classes
 with hexagonal axes). The monoclinic full symbol reads along a, b, c (ITA § 2.1.3.15, p. 171), so
@@ -847,7 +850,7 @@ printed settings:
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `letter`                 | ITA's Wyckoff letter                                                                                                                      |
 | `multiplicity`           | number of equivalent directions (faces of the form)                                                                                       |
-| `siteSymmetry`           | oriented site-symmetry symbol, e.g. `..m`, `4m.m`; the positions are those of the symmetry directions of ITA Table 2.1.3.1                |
+| `siteSymmetry`           | oriented site-symmetry symbol, e.g. `..m`, `4m.m`; the positions are those of the symmetry directions of ITA Table 2.1.3.1 (p. 151)       |
 | `coordinates`            | the coordinate triplets in ITA's order, one per equivalent direction, e.g. `['x,x,z', '-x,-x,z', …]`; the first is a representative point |
 | `millerIndices`          | the first face, e.g. `h,h,l`, Bravais–Miller indices for hexagonal axes, e.g. `h,h,-2h,l`                                                 |
 | `siteSymmetryOperations` | indices into `operations` (same setting) of the operations fixing that face (for values of h, k, l that keep it in the position)          |
@@ -880,7 +883,7 @@ printed settings:
 - **Settings ITA does not print** (`mm2` settings 2 and 3, `2mm` and `m2m`; monoclinic unique
   axis a): computed from their operations like the printed ones (below), each position with the
   letter of the position of setting 1 that the change of basis carries onto it (the settings cab
-  and bca of ITA (2016) Table 1.5.4.4, a permutation of the axes). They are thus the positions of
+  and bca of ITA (2016) Table 1.5.4.4, p. 98, a permutation of the axes). They are thus the positions of
   setting 1 carried into their frame: same letters and multiplicities, the positions of the oriented
   symbol permuted (monoclinic site symmetries `2`, `m`, `2/m` name the element on the unique axis
   and stay as they are), the coordinates and Miller indices permuted with their parameters named
@@ -926,8 +929,8 @@ printed settings:
 `wyckoffPosition(key, { hkl } | { uvw } | { cartesian }, { setting, tolerance })` gives the
 Wyckoff position of any face or direction: the one whose first face has a site symmetry conjugate to that of the direction.
 
-**ITA 2006 and 2016.** The 5th edition prints these data as Table 10.1.2.2, without coordinates
-("for point coordinates see text", § 10.1.2.3) and without the point at the origin. Letters,
+**ITA 2006 and 2016.** The 5th edition prints these data as Table 10.1.2.2 (pp. 770–790), without
+coordinates ("for point coordinates see text", p. 770; § 10.1.2.3, p. 766) and without the point at the origin. Letters,
 multiplicities and oriented site-symmetry symbols of all face positions agree with the 6th edition
 (`audit/wyckoff-2006/report.md`, compared with stereography's form catalogue, which follows the
 5th edition). One misprint in the 6th edition: the site symmetry of the origin of 6/mmm reads
@@ -1027,8 +1030,8 @@ tetragonal dipyramids of 422, (h0l) and (hhl)).
   and 622 (pp. 726–727). Table 3.2.1.3 prints the rhombohedral description of 32, 3m and -3m as
   the third line of a brace; where a form has no such line (3 and -3, and forms such as the pedion of
   3m), its one row serves both axes.
-- **ITA 2006.** The 5th edition prints the forms of the point groups as Table 10.1.2.2 and the 47
-  forms as Table 10.1.2.3. stereography's catalogue follows it, with the basic forms only and the
+- **ITA 2006.** The 5th edition prints the forms of the point groups as Table 10.1.2.2 (pp. 770–790)
+  and the 47 forms as Table 10.1.2.3 (pp. 791–793). stereography's catalogue follows it, with the basic forms only and the
   numbers of Table 10.1.2.3; `audit/forms-2006` compares the 47 forms (number of faces,
   eigensymmetry) and the basic forms with symcrys, without difference, so the two editions number
   the forms alike.
@@ -1090,7 +1093,7 @@ The matrices W do not depend on the cell angles: a point operation maps the latt
 matrix in the lattice basis is the same for every metric the point group allows (2 along b is
 diag(−1, 1, −1) for every β). So they exist for every family, the monoclinic and triclinic ones
 included, where a, b, c are taken along x, y, z as for the Wyckoff positions. They are, in order, the matrices of ITA's general position
-(6th ed., Table 3.2.3.2): its coordinate triplets are the rows of W. Cartesian matrices of a real
+(6th ed., Table 3.2.3.2, pp. 745–769): its coordinate triplets are the rows of W. Cartesian matrices of a real
 monoclinic or triclinic cell need the cell parameters and belong to the geometry of a crystal.
 
 **Orbits.** `orbit(key, { hkl } | { uvw }, options)` gives the orbit of a face (hkl) or of a lattice
@@ -1187,7 +1190,7 @@ The lattice is named by its Bravais symbol (ITA 2016 Table 1.3.4.1, p. 39: `aP`,
 | Lattice                | Cells                                                                                                                                                                                                                                                                |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `mP`, `mS`             | `uniqueAxis` (a, b, c) and `cellChoice` (1, 2, 3); standard b, 1. In `mS` the cell choices of one axis are centred C, A, I (b), A, B, I (c), B, C, I (a)                                                                                                             |
-| `oP`, `oS`, `oI`, `oF` | `setting`: `'abc'`, `'ba-c'`, `'cab'`, `'-cba'`, `'bca'`, `'a-cb'` (ITA 2016 Table 1.5.4.4), the basis of the cell in the standard one; `oI`, `oF` also `centring` `'P'`, the primitive cell                                                                         |
+| `oP`, `oS`, `oI`, `oF` | `setting`: `'abc'`, `'ba-c'`, `'cab'`, `'-cba'`, `'bca'`, `'a-cb'` (ITA 2016 Table 1.5.4.4, p. 98), the basis of the cell in the standard one; `oI`, `oF` also `centring` `'P'`, the primitive cell                                                                  |
 | `tP`                   | `centring` `'C'` and `cell` 1, 2: C₁, C₂                                                                                                                                                                                                                             |
 | `tI`                   | `centring` `'F'` and `cell` 1, 2: F₁, F₂; `centring` `'P'`, the primitive cell                                                                                                                                                                                       |
 | `hP`                   | `centring` and `cell`: orthohexagonal `'C'` (C₁–C₃), triple hexagonal `'H'` (H₁–H₃), triple rhombohedral `'D'` (D₁, D₂)                                                                                                                                              |
@@ -1202,7 +1205,7 @@ that `planeGroup` gives.
 The three monoclinic cells of an `hR` lattice with the same centring are named by an index, not by a
 cell choice: they are equally centred, and their unique axes (b₁, b₂, b₃ for C₁–C₃, c₁, c₂, c₃ for
 A₁–A₃) are the three twofold axes of the lattice, 120° apart (ITA 2016 Figs. 1.5.1.9, 1.5.1.10,
-p. 80). ITA calls them cell choices 1, 2, 3 in Table 1.5.1.1, but a cell choice of a monoclinic
+p. 80). ITA calls them cell choices 1, 2, 3 in Table 1.5.1.1 (pp. 77–80), but a cell choice of a monoclinic
 lattice keeps the unique axis and changes the centring, so one name would stand for two things.
 
 Each named cell has a basis in the conventional cell of the standard setting, and P from one cell
@@ -1292,7 +1295,7 @@ gives 6 components; one of rank 3 symmetric in its last pair a 3 × 6 matrix (d_
 a 6 × 3 matrix (e_αk); one of rank 4 with symmetric pairs a 6 × 6 matrix; a specification without a
 symmetric pair is refused. ITC defines the components with α = 4, 5, 6 per quantity: as the sum of
 the two symmetric components (factor 2: the strain, S₄ = 2S₂₃; the piezoelectric d, d_iα = d_ijk +
-d_ikj; the piezomagnetic Λ, Λ_i4 = 2Λ_i23, eq. (1.5.7.4); the compliances s and the electrostriction
+d_ikj; the piezomagnetic Λ, Λ_i4 = 2Λ_i23, eq. (1.5.7.4), p. 134; the compliances s and the electrostriction
 Q on both pairs, eq. (1.1.4.12)), or as one component (factor 1: the stress, the piezoelectric e,
 the stiffnesses c, the elasto-optic p); the piezo-optic π has 1 on its first pair and 2 on its
 second. So the specification does not fix the factors, and the caller gives one per pair
@@ -1409,23 +1412,23 @@ snapped ("Numbers" above): for the 32 classes in all their settings every entry 
 **Print anchors.** Birss's Tables 4a–4f (pp. 56–66) for ranks 0 to 4, polar and axial, as a second
 print check: the forms of the ITC default setting carried into Birss's frame
 (`testUtils/birssFrame.ts`). The ITC anchor: ITA Table 3.2.2.1 (counts of three tensors and the direction
-of the pyroelectric vector, in the ITC default setting); ITC Vol. D § 1.1.4.10.7 (the full forms of
+of the pyroelectric vector, in the ITC default setting); ITC Vol. D § 1.1.4.10.7 (pp. 29–31: the full forms of
 axial tensors of rank 2, general and symmetric, in the ITC default setting and, for the monoclinic
-classes, also with the axis along z); ITC Vol. D § 1.1.4.10.6 (`'symmetric-pairs'` and `'symmetric-pairs-exchangeable'` tensors of
+classes, also with the axis along z); ITC Vol. D § 1.1.4.10.6 (pp. 27–29: `'symmetric-pairs'` and `'symmetric-pairs-exchangeable'` tensors of
 rank 4 in the ITC default setting: the numbers of independent components and the full forms of the
 6 × 6 matrices of p, π, Q, c and s, 29 diagrams for the classes, with the factors 2 and 4 that the two-index notation
 gives π, Q and s, and the element 66 of the trigonal and hexagonal classes, ⊗, as ½(p₁₁ − p₁₂),
-π₁₁ − π₁₂, 2(Q₁₁ − Q₁₂), ½(c₁₁ − c₁₂), 2(s₁₁ − s₁₂)). ITC Vol. D § 1.1.4.10.6.7 (i) prints the cubic class m-3 as
-`3m`, a misprint. Index symmetries: Yariv's Table 16.1 (rank 3,
+π₁₁ − π₁₂, 2(Q₁₁ − Q₁₂), ½(c₁₁ − c₁₂), 2(s₁₁ − s₁₂)). ITC Vol. D § 1.1.4.10.6.7 (i) (p. 29) prints the cubic class m-3 as
+`3m`, a misprint. Index symmetries: Yariv's Table 16.1 (pp. 410–411; rank 3,
 `'symmetric-last-pair'`, all 21 noncentrosymmetric classes; it prints d_ijk without the Voigt factor 2, so its 3×6
 grid is the tensor itself; the panels Yariv calls the standard orientation are the ITC default
-settings), Hoshi et al. (1995) (rank 4, `'symmetric-pairs'`, 6/mmm and 6mm, with Hoshi's tracelessness Q_ii = 0
+settings), Hoshi et al. (1995), Eqs. (11)–(12), p. 12356 (rank 4, `'symmetric-pairs'`, 6/mmm and 6mm, with Hoshi's tracelessness Q_ii = 0
 added to the form). A further print check of the forms of the 32 classes: Newnham, _Properties of
-Materials_ (2005), Tables 12.2 and 30.1 (the
+Materials_ (2005), Tables 12.2 (pp. 91–92) and 30.1 (p. 330) (the
 piezoelectric matrices in Voigt's notation, which also check the factor 2 of d through −2d₁₁, −2d₂₂,
-and the gyration tensors of the 32 classes), Table 30.2 (which acentric classes are optically
-active, enantiomorphic, piezo- and pyroelectric), Tables 8.1 and 9.1 (pyroelectric and dielectric
-forms) and Table 13.1 (the elastic stiffnesses c_αβ, without factors, ½(c₁₁ − c₁₂) as c₆₆), all in
+and the gyration tensors of the 32 classes), Table 30.2 (p. 332: which acentric classes are optically
+active, enantiomorphic, piezo- and pyroelectric), Tables 8.1 (p. 53) and 9.1 (p. 64) (pyroelectric
+and dielectric forms) and Table 13.1 (pp. 108–109: the elastic stiffnesses c_αβ, without factors, ½(c₁₁ − c₁₂) as c₆₆), all in
 the ITC default settings. The use at a surface is checked against Yariv: an m-3m crystal has no SHG in
 the bulk, its (001), (110) and (111) surfaces have the forms of 4mm, mm2 and 3m with 3, 5 and 4
 independent components.
@@ -1442,8 +1445,8 @@ A printed form belongs to the orientation its symbol names (ITC Vol. D § 1.5.7.
 along the entries of an orthorhombic symbol; z, x, y along those of a trigonal or hexagonal one),
 so each printed symbol, those in square brackets included, is compared in the setting that has this
 ITC symbol, and so are the second trigonal orientations the text of § 1.5.8.1 names (312, 31m, …).
-A further print check: Newnham, _Properties of Materials_ (2005), Tables 14.3 (the 31 pyromagnetic
-groups), 14.4 (magnetoelectric, 58 groups) and 14.5 (piezomagnetic, 66 groups, with the factors of
+A further print check: Newnham, _Properties of Materials_ (2005), Tables 14.3 (p. 133: the 31 pyromagnetic
+groups), 14.4 (p. 140: magnetoelectric, 58 groups) and 14.5 (pp. 144–145: piezomagnetic, 66 groups, with the factors of
 d, −2Q₂₂), each group compared in the setting its symbol names; five of Newnham's symbols name the
 other orientation of the group than his matrix, and two lack a prime (`4'22`, `4'32`): they are read
 as ITC Vol. D prints the same matrices (errata with their reasons in
@@ -1467,7 +1470,7 @@ its short symbol, the key, or in the form `'full'` the full symbol with its posi
 separated by spaces, as the other entry points write full symbols: `p 1 m 1`
 for `pm`, where ITA prints `p1m1`, and `p 2 m g`. ITA prints no other full symbol for a plane point
 group ("The full Hermann–Mauguin symbol, if different, is given below the short symbol", Ch. 3.2,
-p. 721; Table 3.2.3.1 gives none), so its full form is its symbol with the positions spaced:
+p. 721; Table 3.2.3.1, pp. 742–744, gives none), so its full form is its symbol with the positions spaced:
 `3 m 1`, `2 m m`.
 
 **Lattice basis.** Everything is in the basis a, b of the conventional cell: an operation is
@@ -1707,8 +1710,8 @@ edge (`m`: `1,0`; `3m1`: `1,1,-2`; `31m`: `1,0,-1`). All of it equals ITA
 | Magnetic groups, second print check: operations of the ITC default setting in the ITC frame, classical subgroup, Birss's symbols                                                                                      | Birss Table 6 (pp. 91–98) with the generating matrices of eq. (2.17) (pp. 48–49): `references/birss/table-6.md`                                                                                                                                                                                                                                            | `magnetic.reference.test.ts`                                                                            |
 | Magnetic groups: symbols of all settings, grey groups, axes of trigonal, hexagonal and cubic operations                                                                                                               | derived: each symbol read along the symmetry directions of ITA Table 2.1.3.1, a prime meaning time reversal                                                                                                                                                                                                                                                | `magnetic.reference.test.ts`                                                                            |
 | operations described (kind, n, axis, sense)                                                                                                                                                                           | the symmetry operations of the symmorphic P space groups, ITA 5th ed. (2006), Part 7, one per ITC setting (pages in `references/itc/vol-a-2006-symmetry-operations.md`); symbols as defined in ITA 2016 § 1.4.2.1 (p. 50), which partly reproduces § 11.1.2 of the 5th ed. (pp. 810–811); numbering checked against the general positions of Table 3.2.3.2 | `elements.reference.test.ts`, `elements.test.ts`                                                        |
-| Wyckoff positions (letter, multiplicity, oriented site symmetry, representative point and face)                                                                                                                       | ITA Table 3.2.3.2 (pp. 745–769): `references/itc/vol-a-table-3.2.3.2-wyckoff-positions.md`; the oriented symbols read along ITA Table 2.1.3.1 (p. 151); `2mm`, `m2m`: derived (above); additional check against the 5th ed. (2006), Table 10.1.2.2, by `audit/wyckoff-2006`                                                                                | `wyckoff.reference.test.ts`                                                                             |
-| crystal forms: the forms of each Wyckoff position, basic and limiting; the 47 forms with number of faces and eigensymmetry                                                                                            | ITA Table 3.2.3.2 (pp. 745–769): `references/itc/vol-a-table-3.2.3.2-face-forms.md`; ITA Table 3.2.1.3 (pp. 724–726): `references/itc/vol-a-table-3.2.1.3-crystal-forms.md`, the two checked against each other; additional check against the 5th ed. (2006), Tables 10.1.2.2 and 10.1.2.3, by `audit/forms-2006`                                          | `crystalForms.reference.test.ts`                                                                        |
+| Wyckoff positions (letter, multiplicity, oriented site symmetry, representative point and face)                                                                                                                       | ITA Table 3.2.3.2 (pp. 745–769): `references/itc/vol-a-table-3.2.3.2-wyckoff-positions.md`; the oriented symbols read along ITA Table 2.1.3.1 (p. 151); `2mm`, `m2m`: derived (above); additional check against the 5th ed. (2006), Table 10.1.2.2 (pp. 770–790), by `audit/wyckoff-2006`                                                                  | `wyckoff.reference.test.ts`                                                                             |
+| crystal forms: the forms of each Wyckoff position, basic and limiting; the 47 forms with number of faces and eigensymmetry                                                                                            | ITA Table 3.2.3.2 (pp. 745–769): `references/itc/vol-a-table-3.2.3.2-face-forms.md`; ITA Table 3.2.1.3 (pp. 724–726): `references/itc/vol-a-table-3.2.1.3-crystal-forms.md`, the two checked against each other; additional check against the 5th ed. (2006), Tables 10.1.2.2 (pp. 770–790) and 10.1.2.3 (pp. 791–793), by `audit/forms-2006`              | `crystalForms.reference.test.ts`                                                                        |
 | operations in the lattice basis; orbits of directions and faces                                                                                                                                                       | ITA Table 3.2.3.2 (pp. 745–769): the general positions, `references/itc/vol-a-table-3.2.3.2-general-positions.md`; the faces of the general form for hexagonal axes (pp. 752–764), `references/itc/vol-a-table-3.2.3.2-general-faces.md`                                                                                                                   | `orbits.reference.test.ts`                                                                              |
 | the point group of a list of operations                                                                                                                                                                               | none needed: the groups are built from the operations of the 122 groups (anchored above) and, independently, from the full symbols of the 32 classes along Cartesian directions, in a general orientation                                                                                                                                                  | `identify.test.ts`                                                                                      |
 | tensor forms, second print check: ITC forms carried into Birss's frame                                                                                                                                                | Birss Tables 4a–4f (pp. 56–66): `references/birss/table-4a.md` … `table-4f.md`                                                                                                                                                                                                                                                                             | `tensors/birss.reference.test.ts`                                                                       |
@@ -1717,7 +1720,7 @@ edge (`m`: `1,0`; `3m1`: `1,1,-2`; `31m`: `1,0,-1`). All of it equals ITA
 | pyroelectric, dielectric and elastic forms (c_αβ without factors) of the 32 classes; pyromagnetic, magnetoelectric and piezomagnetic forms (with the factors of d) of the magnetic groups: a further print check      | Newnham, _Properties of Materials_ (OUP, 2005), Tables 8.1 (p. 53), 9.1 (p. 64), 13.1 (pp. 108–109), 14.3 (p. 133), 14.4 (p. 140), 14.5 (pp. 144–145): `references/newnham/tables-8.1-9.1-13.1-14.3-14.4-14.5.md`, with errata (eight symbols in Tables 14.4 and 14.5)                                                                                     | `tensors/newnhamMatrices.reference.test.ts`                                                             |
 | ferroaxial classes (axial vector, time-even)                                                                                                                                                                          | Birss Table 4a (pp. 56–57) with Table 4c (p. 58): `references/birss/`; the term: Hlinka, Privratska, Ondrejkovic & Janovec, _Phys. Rev. Lett._ **116**, 177602 (2016)                                                                                                                                                                                      | `tensors/tensorProperties.test.ts`                                                                      |
 | rank 3, `'symmetric-last-pair'` (SHG, piezoelectric d_ijk): cells, classes, signs; the forms at m-3m surfaces                                                                                                         | Yariv, _Quantum Electronics_, 2nd ed. (Wiley, 1975), Table 16.1 (pp. 410–411): `references/yariv/table-16.1.md`                                                                                                                                                                                                                                            | `tensors/yariv.reference.test.ts`, `tensors/tensorForm.test.ts`                                         |
-| rank 4, `'symmetric-pairs'` (electric-quadrupole SHG) for 6/mmm, 6mm                                                                                                                                                  | Hoshi et al., Phys. Rev. B 52, 12355 (1995), Eqs. (11)–(12): `references/hoshi/eqs-11-12.md`                                                                                                                                                                                                                                                               | `tensors/hoshi.reference.test.ts`                                                                       |
+| rank 4, `'symmetric-pairs'` (electric-quadrupole SHG) for 6/mmm, 6mm                                                                                                                                                  | Hoshi et al., Phys. Rev. B 52, 12355 (1995), Eqs. (11)–(12), p. 12356: `references/hoshi/eqs-11-12.md`                                                                                                                                                                                                                                                     | `tensors/hoshi.reference.test.ts`                                                                       |
 | ITC: axial tensors of rank 2 (forms); rank 4 `'symmetric-pairs'`, `'symmetric-pairs-exchangeable'` (counts and forms)                                                                                                 | ITC Vol. D (2013) § 1.1.4.10.7 (pp. 29–31), § 1.1.4.10.6 (pp. 27–29): `references/itc/vol-d-*.md`                                                                                                                                                                                                                                                          | `tensors/itcVolD.reference.test.ts`                                                                     |
 | tensor forms of the magnetic groups, second print check (ITC forms in Birss's frame): i- and c-tensors, ranks 0 to 4; associated groups A, B                                                                          | Birss Table 7 (pp. 103–108): `references/birss/table-7.md`, with Tables 4a–4f; grey groups: p. 102                                                                                                                                                                                                                                                         | `tensors/birssMagnetic.reference.test.ts`                                                               |
 | ferromagnetic, piezomagnetic, magnetoelectric: the groups and the forms, ITC convention                                                                                                                               | ITC Vol. D (2013) Table 1.5.2.4 (p. 113), Table 1.5.7.1 (p. 135, conventions p. 134), Table 1.5.8.1 (p. 139, text p. 140): `references/itc/vol-d-table-1.5.*.md`                                                                                                                                                                                           | `tensors/itcMagnetic.reference.test.ts`                                                                 |

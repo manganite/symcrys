@@ -26,7 +26,7 @@ export type BravaisLattice =
 /**
  * The six settings of an orthorhombic cell, named by ITA's symbols of the settings.
  *
- * @remarks Source: ITA (2016), Table 1.5.4.4.
+ * @remarks Source: ITA (2016), Table 1.5.4.4, p. 98.
  */
 export type OrthorhombicSetting = 'abc' | 'ba-c' | 'cab' | '-cba' | 'bca' | 'a-cb';
 

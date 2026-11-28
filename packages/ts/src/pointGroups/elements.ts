@@ -31,8 +31,8 @@ export interface Axis {
    * Integer coordinates in the conventional basis: for the axis of an operation with the sign of its
    * Seitz symbol, for a symmetry direction with the sign ITA gives the lattice symmetry direction.
    *
-   * @remarks Source: ITA (2016), Tables 1.4.2.1–1.4.2.3 (Seitz symbols) and Table 2.1.3.1 (symmetry
-   * directions).
+   * @remarks Source: ITA (2016), Tables 1.4.2.1–1.4.2.3, p. 52 (Seitz symbols), and Table 2.1.3.1,
+   * p. 151 (symmetry directions).
    */
   readonly lattice: Uvw;
   /**
@@ -92,7 +92,7 @@ export interface SymmetryDirection {
    * group the direction a, b or c of the position of the full symbol, of which only the unique axis
    * is a lattice symmetry direction.
    *
-   * @remarks Source: ITA (2016), Table 2.1.3.1 (the lattice symmetry directions).
+   * @remarks Source: ITA (2016), Table 2.1.3.1, p. 151 (the lattice symmetry directions).
    */
   readonly directions: readonly DirectionElements[];
 }
@@ -195,7 +195,7 @@ function analysis(key: MagneticPointGroupKey, options?: SettingOptions): Analysi
  * direction is [1̄, 1̄, 0]; for n ≥ 3 the sign fixes what the sense refers to.
  *
  * @remarks Source: ITA (6th ed., 2016), Tables 1.4.2.1–1.4.2.3, p. 52 (the Seitz symbols), and
- * Table 2.1.3.1 (the lattice symmetry direction [1̄, 1̄, 0]).
+ * Table 2.1.3.1, p. 151 (the lattice symmetry direction [1̄, 1̄, 0]).
  */
 export function describeOperations(
   key: MagneticPointGroupKey,
@@ -215,8 +215,8 @@ export function describeOperations(
  * along it that of its Seitz symbol, so the two are parallel and may be opposite: match them by
  * direction, up to sign.
  *
- * @remarks Source: ITA (2016), Table 2.1.3.1 (the symmetry directions, their signs, and the row for
- * rhombohedral axes).
+ * @remarks Source: ITA (2016), Table 2.1.3.1, p. 151 (the symmetry directions, their signs, and the
+ * row for rhombohedral axes).
  */
 export function symmetryDirections(key: MagneticPointGroupKey, options?: SettingOptions): readonly SymmetryDirection[] {
   checkOptions(options, SETTING_KEYS, 'symmetryDirections');

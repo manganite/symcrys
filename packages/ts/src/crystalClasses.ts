@@ -85,32 +85,32 @@ export interface CoordinateQuantities {
   /**
    * Point coordinates x: x′ = P⁻¹(x − p).
    *
-   * @remarks Source: ITA (2016), eq. (1.5.1.7).
+   * @remarks Source: ITA (2016), eq. (1.5.1.7), p. 83.
    */
   readonly points?: readonly Vec3[];
   /**
    * Coefficients [uvw] of vectors, e.g. directions: [uvw]′ = P⁻¹[uvw]; not changed by the origin
    * shift.
    *
-   * @remarks Source: ITA (2016), eq. (1.5.2.3).
+   * @remarks Source: ITA (2016), eq. (1.5.2.3), p. 83.
    */
   readonly directions?: readonly Vec3[];
   /**
    * Miller indices (hkl) of planes: (hkl)′ = (hkl)P; not changed by the origin shift.
    *
-   * @remarks Source: ITA (2016), eq. (1.5.2.2).
+   * @remarks Source: ITA (2016), eq. (1.5.2.2), p. 83.
    */
   readonly planes?: readonly Vec3[];
   /**
    * The metric tensor G: G′ = PᵀGP.
    *
-   * @remarks Source: ITA (2016), eq. (1.5.2.4).
+   * @remarks Source: ITA (2016), eq. (1.5.2.4), p. 84.
    */
   readonly metric?: Mat3;
   /**
    * Operations (W, w): W′ = P⁻¹WP, w′ = P⁻¹(w + (W − I)p).
    *
-   * @remarks Source: ITA (2016), eqs. (1.5.2.12), (1.5.2.13).
+   * @remarks Source: ITA (2016), eqs. (1.5.2.12), (1.5.2.13), p. 84.
    */
   readonly operations?: readonly AffineOperation[];
 }
@@ -120,7 +120,7 @@ export interface CoordinateChange {
   /**
    * (Q, q) = (P⁻¹, −P⁻¹p), which takes the new coordinates back to the old.
    *
-   * @remarks Source: ITA (2016), eq. (1.5.1.7).
+   * @remarks Source: ITA (2016), eq. (1.5.1.7), p. 83.
    */
   readonly inverse: InverseTransformation;
   /** The points, as given, in the new coordinates. */
@@ -397,8 +397,8 @@ export function pointGroups(): readonly PointGroup[] {
  * also for the symbol of a magnetic group with time reversal; a value that is not a string, and a
  * symbol that names several groups, are a RangeError (the latter lists the groups).
  *
- * @remarks The two spellings of the Schoenflies symbols are those of ITA (`C3i`) and of ITC Vol. D
- * (`S6`).
+ * @remarks The two spellings of the Schoenflies symbols are those of ITA (`C3i`; Table 3.2.1.2,
+ * p. 721, and Table 3.2.3.2, p. 753) and of ITC Vol. D (`S6`; Table 1.5.2.3, p. 112).
  */
 export function findPointGroup(symbol: string, options?: AxesOptions): IdentifiedPointGroup | undefined {
   groups.checkArgumentCount('findPointGroup', arguments.length, 2);
@@ -436,7 +436,7 @@ export function generators(key: PointGroupKey, options?: SettingOptions): readon
  * A symbol of the crystal class in the requested setting, in ITA's notation (`321`, `C3i`;
  * docs/conventions.md, "Symbols").
  *
- * @remarks Source: ITA (2016), Tables 3.2.1.2 and 3.2.3.2.
+ * @remarks Source: ITA (2016), Table 3.2.1.2, p. 721, and Table 3.2.3.2, pp. 745–769.
  */
 export function symbol(key: PointGroupKey, options?: SymbolOptions): string {
   const result = groups.symbol(classKey(key), options);
@@ -575,7 +575,7 @@ export function describeOperationsOf(
  * direction is [1̄, 1̄, 0]; for n ≥ 3 the sign fixes what the sense refers to.
  *
  * @remarks Source: ITA (6th ed., 2016), Tables 1.4.2.1–1.4.2.3, p. 52 (the Seitz symbols), and
- * Table 2.1.3.1 (the lattice symmetry direction [1̄, 1̄, 0]).
+ * Table 2.1.3.1, p. 151 (the lattice symmetry direction [1̄, 1̄, 0]).
  */
 export function describeOperations(key: PointGroupKey, options?: SettingOptions): readonly OperationDescription[] {
   const described = elements.describeOperations(classKey(key), options);
@@ -599,8 +599,8 @@ export function describeOperations(key: PointGroupKey, options?: SettingOptions)
  * has the sign ITA gives the lattice symmetry direction, the axis of an operation along it that of its Seitz
  * symbol, so the two are parallel and may be opposite: match them by direction, up to sign.
  *
- * @remarks Source: ITA (2016), Table 2.1.3.1 (the symmetry directions, their signs, and the row for
- * rhombohedral axes).
+ * @remarks Source: ITA (2016), Table 2.1.3.1, p. 151 (the symmetry directions, their signs, and the
+ * row for rhombohedral axes).
  */
 export function symmetryDirections(key: PointGroupKey, options?: SettingOptions): readonly SymmetryDirection[] {
   return elements.symmetryDirections(classKey(key), options);
@@ -911,7 +911,7 @@ export function rotateTensors(
  * component).
  *
  * @remarks The tensor is flat, 3^rank components, as `tensorForm` gives a basis tensor. Source:
- * ITC Vol. D (2013), § 1.1.4.10, pp. 24–27; the index pairs, eq. (1.1.4.6).
+ * ITC Vol. D (2013), § 1.1.4.10, pp. 24–27; the index pairs, eq. (1.1.4.6), p. 24.
  */
 export function toVoigt(
   tensor: readonly number[],
