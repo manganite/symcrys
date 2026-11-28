@@ -914,6 +914,24 @@ describe('lists of operations of the plane: siteSymmetryOf, orbitOf (#208)', () 
       /is not among them modulo the integer translations/,
     );
   });
+
+  // A translation besides the integer translations that is not the centring of a rectangular group
+  // is named, not the centring itself: cm with (1/2, 0) added holds (1/2, 0) and (0, 1/2).
+  it.fails('name the translation at fault, besides the integer translations (#233)', () => {
+    const extra = [
+      ...plane.operations('cm'),
+      {
+        matrix: [
+          [1, 0],
+          [0, 1],
+        ],
+        translation: [0.5, 0],
+      },
+    ];
+    expect(() => plane.planeGroupOf(extra)).toThrow(
+      /the translation (x\+1\/2,y|x,y\+1\/2) besides the integer translations/,
+    );
+  });
 });
 
 describe('the point group and the plane group of a list of operations (#208)', () => {
