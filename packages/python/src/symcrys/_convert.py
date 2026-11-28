@@ -151,9 +151,9 @@ def scalar(x: np.generic) -> Any:
 
 def to_js(x: Any) -> Any:
     """A Python value as JSON-compatible data for the library: arrays as lists, snake_case keys in
-    camelCase (``camel``). Raises InvalidInput (UnsafeInteger for an integer beyond 2**53 - 1 in magnitude) for what the
-    conversion would lose: see ``check_raw``, and keys that are not strings or that name one field
-    twice (``time_parity`` and ``timeParity``)."""
+    camelCase (``camel``). Raises InvalidInput (UnsafeInteger for an integer beyond 2**53 - 1 in
+    magnitude) for what the conversion would lose: see ``check_raw``, and keys that are not strings
+    or that name one field twice (``time_parity`` and ``timeParity``)."""
     if _ma.isMaskedArray(x):
         check_raw(x)
         return to_js(_ma.getdata(x))

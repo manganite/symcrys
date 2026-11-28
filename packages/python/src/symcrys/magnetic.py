@@ -1024,7 +1024,7 @@ def residual_operations_of(
     Operations
         The kept operations of the caller, in their order.
     """
-    given = _shared.operation_list(operations, ("matrix",))
+    given = _shared.operation_list(operations, ("matrix",), keeps_fields=True)
     kept = _call(
         "residualOperationsOf",
         [{**op, "index": i} for i, op in enumerate(given)],

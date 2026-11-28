@@ -315,3 +315,23 @@ def test_an_operation_record_refuses_a_key_it_does_not_know() -> None:
     records = [{"matrix": m, "translation": t, "bogus": 1} for m, t in zip(flat.matrix, flat.translation)]
     with pytest.raises(symcrys.SymcrysError, match="bogus"):
         plane.point_group_of(records)
+
+
+def test_a_misspelt_field_of_an_operation_record_is_named() -> None:
+    # A record without a field it needs and with one it does not take: the library names the stray
+    # key, as in TypeScript, instead of the missing one with the hint for a record with matrix only.
+    ops = symcrys.operations("4mm")
+    records = [{"matrix": m, "cartesain": c} for m, c in zip(ops.matrix, ops.cartesian)]
+    with pytest.raises(symcrys.SymcrysError, match='unknown field "cartesain"'):
+        symcrys.point_group_of(records)
+    grey = magnetic.operations("4'mm'")
+    records = [{"cartesian": c, "time_reversl": t} for c, t in zip(grey.cartesian, grey.time_reversal)]
+    with pytest.raises(symcrys.SymcrysError, match="unknown field"):
+        magnetic.point_group_of(records)
+    flat = plane.operations("p4mm")
+    records = [{"matrix": m, "translaton": t} for m, t in zip(flat.matrix, flat.translation)]
+    with pytest.raises(symcrys.SymcrysError, match='unknown field "translaton"'):
+        plane.point_group_of(records)
+    # Without a stray key the hint stays.
+    with pytest.raises(symcrys.SymcrysError, match="no key 'cartesian'.*its 'matrix' is the matrix W"):
+        symcrys.point_group_of([{"matrix": m} for m in ops.matrix])

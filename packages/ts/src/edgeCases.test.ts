@@ -56,10 +56,14 @@ describe('unknown fields of a record are refused', () => {
     const cell = { a: 1, b: 2, c: 3, alpha: 90, beta: 90, gamma: 90 };
     expect(classes.isValidCell(cell)).toBe(true);
     expect(() => classes.isValidCell({ alpha: 90, beta: 90, gamma: 90, minVolumeRatio: 2 } as never)).toThrow(
-      /no field "minVolumeRatio"/,
+      /the record of the angles has the unknown field "minVolumeRatio" \(it takes alpha, beta, gamma, a, b, c\)/,
     );
-    expect(() => classes.latticeFromParameters({ ...cell, d: 4 } as never)).toThrow(/no field "d"/);
-    expect(() => plane.latticeFromParameters({ a: 1, b: 2, gamma: 90, c: 3 } as never)).toThrow(/no field "c"/);
+    expect(() => classes.latticeFromParameters({ ...cell, d: 4 } as never)).toThrow(
+      /the record of the parameters has the unknown field "d"/,
+    );
+    expect(() => plane.latticeFromParameters({ a: 1, b: 2, gamma: 90, c: 3 } as never)).toThrow(
+      /the record of the parameters has the unknown field "c" \(it takes a, b, gamma\)/,
+    );
   });
 });
 

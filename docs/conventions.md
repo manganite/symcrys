@@ -193,12 +193,13 @@ does `{ cartesian }` (`{ cartesian, timeReversal }`) built by a caller, for inst
 operations of a distorted crystal. A record without `cartesian` is a RangeError, with a hint if it
 has `matrix`: W is not orthogonal in general, and reading it as Cartesian would give a wrong answer
 without notice. A record refuses a field it does not take, with a RangeError that names the field
-and those it takes, so that a misspelt field (`cartesain`) is not ignored: the fields are `matrix`,
-`cartesian` and `timeReversal` (`symcrys` takes `timeReversal: false` only), and for the quantity
-`operations` of `changeOfCoordinates` also `translation` ("Change of the coordinate system").
-`residualOperationsOf` reads `matrix` and returns the caller's records with their other fields as
-they are ("Cell, metric and indices"); `orbit` uses the W of the group itself. Inside the library the calculations work on the Cartesian matrix and the
-time reversal alone (`CartesianOperation`).
+and those it takes, so that a misspelt field (`timeReversl`) is not ignored: the fields are
+`matrix`, `cartesian` and `timeReversal` (`symcrys` takes `timeReversal: false` only), and for the
+quantity `operations` of `changeOfCoordinates` also `translation` ("Change of the coordinate
+system"). A matrix in place of a record is refused for the field it lacks. `residualOperationsOf`
+reads `matrix` and returns the caller's records with their other fields as they are ("Cell, metric
+and indices"); `orbit` uses the W of the group itself. Inside the library the calculations work on
+the Cartesian matrix and the time reversal alone (`CartesianOperation`).
 
 For the monoclinic and triclinic families, whose basis a point group does not fix, a, b, c are
 taken along x, y, z, so W and R are equal; for the other families W and R differ only where the
@@ -1178,13 +1179,14 @@ can be passed back; p and w are exact when every number of them is a fraction to
 otherwise taken as given (0.1234 stays 0.1234); an operation with det W ≠ ±1, or whose W′ is not integral
 (the new basis spans no lattice that the operation maps onto itself), is refused. A transformed
 operation is `{ matrix, translation }`, its translation w′ not reduced modulo the lattice, as
-ITA writes it; `cartesian` is not carried over. An operation given may have `matrix`, `translation`,
-`cartesian` and `timeReversal`, so that a record of `operations` passes as it is (in the plane
-`matrix` and `translation`); another field is refused. In the magnetic API it keeps `timeReversal` of the
-operation given when every operation of the list gives it, and has none when no operation does; a
-list in which only some operations give it is refused. So the result goes on to the functions that
-read the matrices W (`residualOperationsOf`, a further `changeOfCoordinates`), not to those that read
-`cartesian`. The plane has the same function with 2 × 2 matrices (`symcrys/plane`).
+ITA writes it; `cartesian` is not carried over. An operation given may have `matrix`,
+`translation`, `cartesian` and `timeReversal`, so that a record of `operations` passes as it is (in
+the plane `matrix` and `translation`); another field is refused. In the magnetic API it keeps
+`timeReversal` of the operation given when every operation of the list gives it, and has none when
+no operation does; a list in which only some operations give it is refused. So the result goes on
+to the functions that read the matrices W (`residualOperationsOf`, a further
+`changeOfCoordinates`), not to those that read `cartesian`. The plane has the same function with
+2 × 2 matrices (`symcrys/plane`).
 
 ### Cells of a lattice
 
@@ -1484,9 +1486,9 @@ p. 721; Table 3.2.3.1, pp. 742–744, gives none), so its full form is its symbo
 `{ matrix, translation }` with x ↦ W·x + w, W a 2 × 2 matrix with integer entries; a record from a
 caller refuses any other field, `timeReversal` included (the plane has no time reversal), except in
 `residualOperationsOf`, which returns the caller's records as they are. A point, a vertex and the
-ends of a line are coordinates x, y. Inside, translations and coordinates are exact
-fractions; at the API they are numbers (1/3 as the nearest double). No metric is needed: a plane
-group fixes the type of its lattice, not its parameters.
+ends of a line are coordinates x, y. Inside, translations and coordinates are exact fractions; at
+the API they are numbers (1/3 as the nearest double). No metric is needed: a plane group fixes the
+type of its lattice, not its parameters.
 
 **Operations.** A plane group has one operation per coset of the integer translations, with its
 translation in [0, 1): first the general position as ITA numbers it, then, for `cm` and `c2mm`, the

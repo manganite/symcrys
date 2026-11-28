@@ -74,13 +74,22 @@ def _is_operations(x: Any) -> bool:
     return not isinstance(x, type) and getattr(type(x), "_symcrys_operations", False) is True
 
 
-def operation_list(operations: Any, keys: tuple[str, ...] = ("cartesian",), bare: str | None = None) -> list[Any]:
+# The fields of an operation record in any module, under the names a caller may write.
+_OPERATION_FIELDS = frozenset({"matrix", "cartesian", "time_reversal", "timeReversal", "translation"})
+
+
+def operation_list(
+    operations: Any, keys: tuple[str, ...] = ("cartesian",), bare: str | None = None, keeps_fields: bool = False
+) -> list[Any]:
     """A list of operations as the library takes it, checked: the ``Operations`` of a module,
     a sequence of mappings with ``keys``, or, where ``bare`` names the field (``"cartesian"``), an
     array of matrices of shape (n, 3, 3).
 
     Without the check, an array of matrices would reach the library and fail there with "cannot read
-    property '0' of undefined".
+    property '0' of undefined". A mapping without one of ``keys`` that has a key which is no field
+    of an operation (a misspelling, ``cartesain``) is passed on, so that the library names that key,
+    as it does in TypeScript; unless the function keeps the other fields of a record
+    (``keeps_fields``, ``residual_operations_of``), where the library does not check them.
     """
     if _is_operations(operations):
         return records(operations)
@@ -128,7 +137,7 @@ def operation_list(operations: Any, keys: tuple[str, ...] = ("cartesian",), bare
         )
     for i, op in enumerate(ops):
         missing = [k for k in keys if k not in op]
-        if missing:
+        if missing and (keeps_fields or all(k in _OPERATION_FIELDS for k in op)):
             hint = (
                 "; its 'matrix' is the matrix W in the lattice basis"
                 if "cartesian" in missing and "matrix" in op
