@@ -172,8 +172,19 @@ describe('ITC settings fixture against print', () => {
     expect(Object.keys(ITC_SETTINGS).sort()).toEqual([...POINT_GROUP_KEYS].sort());
   });
 
-  it('cites only the sources and reasons it describes, and a reason for every default of a choice', () => {
+  it('has only the fields of a setting, cites only the sources and reasons it describes, a reason only on a default', () => {
+    const FIELDS = [
+      'short',
+      'full',
+      'uniqueAxis',
+      'rhombohedral',
+      'standard',
+      'shortSource',
+      'fullSource',
+      'standardSource',
+    ];
     for (const [key, f] of FIXTURE) {
+      for (const field of Object.keys(f)) expect(FIELDS, `${key} ${f.short}`).toContain(field);
       for (const s of [f.shortSource, f.fullSource])
         expect(Object.keys(ITC_SETTING_SOURCES), `${key} ${f.short}`).toContain(s);
       if (f.standardSource !== undefined) {

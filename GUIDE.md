@@ -218,8 +218,8 @@ resultJson`.
   not matter; they find contradictions, not wrong values. `npm test` runs all of them.
 - **Fixtures are JSON**, one entry per line, so that the tests of both languages can read the
   same files: `*.fixtures.json` for fixtures of classes (a) and (b), written by hand, `*.pins.json`
-  for pins, captured.
-  The ITC baseline pins are the regression net of the TypeScript tests over all three entry points.
+  for pins, captured. The ITC baseline pins are the regression net of the TypeScript tests over all
+  three entry points.
 - **The API pins** (`api.pins.json`): calls of every export but the version as data with their
   answers, every function of a key for every group and setting. Both languages replay them, Python
   through its layer, its keys, dtypes and numbers checked by the rules of "The Python layer".
