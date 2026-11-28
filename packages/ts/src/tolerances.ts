@@ -172,8 +172,7 @@ export const AXIS_EPSILON = 1e-6;
 /**
  * Row reduction (tensors/rowEchelon.ts): an entry below `PIVOT_EPSILON` does not serve as a pivot,
  * so float noise is never a new direction; one below `ELIMINATION_EPSILON` is not eliminated and is
- * set to zero in the result. The values are those of birss-app's `linalg.ts`, where the tensor code
- * comes from; `MAX_PIVOT_THRESHOLD` (above) bounds the raised threshold.
+ * set to zero in the result. `MAX_PIVOT_THRESHOLD` (above) bounds the raised threshold.
  */
 export const PIVOT_EPSILON = 1e-7;
 export const ELIMINATION_EPSILON = 1e-12;

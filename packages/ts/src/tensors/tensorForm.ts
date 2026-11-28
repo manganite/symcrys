@@ -6,8 +6,7 @@
  *
  * Components are numbered by their flat index: for indices (i₁, …, iₙ) with x, y, z = 0, 1, 2 the
  * flat index is i₁·3ⁿ⁻¹ + … + iₙ, so the first index varies slowest (row-major, the order of a
- * NumPy array of shape (3,)*n in C order). Moved from birss-app (`tensorForms.ts`,
- * `tensorProjection.ts`, `linalg.ts`, revision 2be5fe3).
+ * NumPy array of shape (3,)*n in C order).
  */
 
 import { SETTING_KEYS, TOLERANCE_KEYS, checkNumbers, checkOptions, shown } from '../checks.js';

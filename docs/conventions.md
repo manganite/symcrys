@@ -1126,8 +1126,7 @@ agrees with `latticeBasis` where that exists (hexagonal axes: b at 120° from a,
 for the monoclinic settings (unique axis b: b ∥ y, c in the xz plane; unique axis c: c ∥ z; unique
 axis a: a ∥ x, b and c in the yz plane). symcrys follows the ITC standard, and an application
 whose frame differs converts in the application.
-Not checked against a printed page: the orthogonalization of ITA Vol. B is not yet read; a printed
-difference would be corrected here.
+Not checked against a printed page: the orthogonalization of ITA Vol. B is not read.
 
 **Metric and angles.** G = AᵀA (A the basis), the reciprocal basis B = A⁻ᵀ with a_i · a\*_j = δ_ij (no
 factor 2π); the angle between directions is that of A·u and A·v, between planes (hkl) that of the
@@ -1660,7 +1659,7 @@ is taken non-acute by the footnote (convention data). The Bravais lattices are t
 functions have the names of the other entry points, for 2 × 2 matrices whose columns are a and b:
 `latticeFromParameters({ a, b, gamma })` (a along x, b at γ from a towards +y),
 `latticeParameters(basis)`, `metricTensor(basis)` and `reciprocalBasis(basis)` (a_i · a*_j = δ_ij),
-and, since 0.13, `residualOperationsOf(operations, basis)`, the operations of a list whose integer
+and `residualOperationsOf(operations, basis)`, the operations of a list whose integer
 `matrix` W keeps the metric, WᵀGW = G, relative to the largest entry of G (the metric tolerance, as
 in 3D).
 
