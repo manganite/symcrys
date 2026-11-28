@@ -480,7 +480,9 @@ describe('the 122 magnetic point groups', () => {
     expect(all.slice(64)).toHaveLength(58);
   });
 
-  it('a grey group is its class with and without time reversal (ITC Vol. D, eq. (1.5.2.1))', () => {
+  it('a grey group has the settings and operations of its class, with and without time reversal', () => {
+    // ITC Vol. D, eq. (1.5.2.1): a grey group is its class together with its operations combined
+    // with time reversal.
     POINT_GROUP_KEYS.forEach((classKey, i) => {
       const key = MAGNETIC_POINT_GROUP_KEYS[32 + i];
       expect(key).toBe(`${classKey}1'`);

@@ -60,7 +60,7 @@ describe('ITC Vol. D Table 1.5.2.3: Shubnikov symbols', () => {
     }
   });
 
-  it('the crystallographic API gives the 32 classes the symbols of their rows (type I)', () => {
+  it('the crystallographic API writes the Shubnikov symbols of the magnetic API for the 32 classes', () => {
     for (const key of classes.POINT_GROUP_KEYS) {
       expect(classes.symbol(key, { form: 'shubnikov' }), key).toBe(magnetic.symbol(key, { form: 'shubnikov' }));
     }
