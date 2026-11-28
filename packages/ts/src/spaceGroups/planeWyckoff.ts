@@ -76,9 +76,6 @@ const centred = (a: Rational): Rational => {
   return toNumber(m) > 0.5 ? subtract(m, r(1)) : m;
 };
 
-/** The shortest integer vector along `v` with its first non-zero component positive. */
-const primitive = (v: readonly number[]): Direction => signedPrimitive(v) as unknown as Direction;
-
 const applyLinear = (m: IntMatrix, d: Direction): Direction => [
   m[0][0] * d[0] + m[0][1] * d[1],
   m[1][0] * d[0] + m[1][1] * d[1],
@@ -104,7 +101,11 @@ function sameElement(a: Element, b: Element): boolean {
 function image(op: ExactOperation, e: Element): Element {
   const point = applyToPoint(op, e.point) as unknown as Vec;
   if (e.kind === 'point') return { kind: 'point', point: vecMod1(point) };
-  return { kind: 'line', point, direction: primitive(applyLinear(op.matrix, e.direction)) };
+  return {
+    kind: 'line',
+    point,
+    direction: signedPrimitive(applyLinear(op.matrix, e.direction)) as unknown as Direction,
+  };
 }
 
 /** True if the operation, with some lattice translation, fixes the element pointwise. */

@@ -5,8 +5,9 @@
  * overbar (a rotoreflection axis), `.` the centred dot, `:` and `/` as printed.
  */
 
-import { det, dot, normalize, trace, type Mat3, type Vec3 } from '../linalg.js';
-import { ANGLE_EPSILON, AXIS_EPSILON } from '../tolerances.js';
+import { dot, type Mat3, type Vec3 } from '../linalg.js';
+import { AXIS_EPSILON } from '../tolerances.js';
+import { parallel, rotationAxis, rotationPart } from './rotations.js';
 
 /** A Cartesian operation and whether it carries time reversal. */
 export interface ShubnikovOperation {
@@ -23,25 +24,12 @@ interface Element {
   readonly timeReversal: boolean;
 }
 
-const parallel = (a: Vec3, b: Vec3): boolean => Math.abs(Math.abs(dot(a, b)) - 1) < AXIS_EPSILON;
 const perpendicular = (a: Vec3, b: Vec3): boolean => Math.abs(dot(a, b)) < AXIS_EPSILON;
 
 function element(op: ShubnikovOperation): Element {
-  const proper = det(op.cartesian) > 0;
-  const r = proper ? op.cartesian : (op.cartesian.map((row) => row.map((x) => -x)) as unknown as Mat3);
-  const cos = Math.max(-1, Math.min(1, (trace(r) - 1) / 2));
-  const angle = Math.acos(cos);
-  const n = angle < ANGLE_EPSILON ? 1 : Math.round((2 * Math.PI) / angle);
+  const { proper, r, n } = rotationPart(op.cartesian);
   if (n === 1) return { proper, n, timeReversal: op.timeReversal };
-  // The axis: a nonzero column of r + 1 for a twofold part, the axial vector otherwise.
-  let axis: Vec3;
-  if (n === 2) {
-    const columns = [0, 1, 2].map((j) => [0, 1, 2].map((i) => r[i][j] + (i === j ? 1 : 0)) as unknown as Vec3);
-    axis = normalize(columns.reduce((a, b) => (Math.hypot(...b) > Math.hypot(...a) ? b : a)));
-  } else {
-    axis = normalize([r[2][1] - r[1][2], r[0][2] - r[2][0], r[1][0] - r[0][1]]);
-  }
-  return { proper, n, axis, timeReversal: op.timeReversal };
+  return { proper, n, axis: rotationAxis(r, n), timeReversal: op.timeReversal };
 }
 
 /** `_` if every element of a role carries time reversal (the role's element is underlined), '' otherwise. */

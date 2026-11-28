@@ -5,7 +5,7 @@
  */
 
 import { TOLERANCE_KEYS, checkOptions } from '../checks.js';
-import { det, dot, normalize, trace, type Mat3, type Vec3 } from '../linalg.js';
+import { det, dot, rotationAbout, trace, type Mat3, type Vec3 } from '../linalg.js';
 import { closedGroup, idealOfClosure, sameWithin } from '../closure.js';
 import { checkCartesianOperations, checkTimeReversal, type CartesianOperation } from '../operations.js';
 import { EPSILON, MAX_POINT_GROUP_ORDER, toleranceOf, type ToleranceOptions } from '../tolerances.js';
@@ -193,7 +193,7 @@ function describe(op: CartesianOperation, i: number, tolerance: number): Cartesi
   const frozenAxis = Object.freeze({ cartesian: Object.freeze(axis) as unknown as Vec3 });
   const kind: OperationKind = proper ? 'rotation' : n === 2 ? 'reflection' : 'rotoinversion';
   const sense = n === 2 || dot(axialVector(r), axis) > 0 ? '+' : '-';
-  checkIdeal(r, rotation(axis, (sense === '+' ? 2 : -2) * (Math.PI / n)), i, tolerance);
+  checkIdeal(r, rotationAbout(axis, (sense === '+' ? 2 : -2) * (Math.PI / n)), i, tolerance);
   if (n === 2) return Object.freeze({ kind, n: 2, axis: frozenAxis, timeReversal });
   return Object.freeze({ kind, n, axis: frozenAxis, sense, timeReversal });
 }
@@ -203,19 +203,6 @@ const IDENTITY_MATRIX: Mat3 = [
   [0, 1, 0],
   [0, 0, 1],
 ];
-
-/** The rotation by `angle` (radians, right-handed) about the axis `a` (Rodrigues' formula). */
-function rotation(a: Vec3, angle: number): Mat3 {
-  const [x, y, z] = normalize(a);
-  const c = Math.cos(angle);
-  const s = Math.sin(angle);
-  const k = 1 - c;
-  return [
-    [c + x * x * k, x * y * k - z * s, x * z * k + y * s],
-    [y * x * k + z * s, c + y * y * k, y * z * k - x * s],
-    [z * x * k - y * s, z * y * k + x * s, c + z * z * k],
-  ];
-}
 
 /**
  * Throws unless the rotation part of an operation equals, entry by entry within three times the

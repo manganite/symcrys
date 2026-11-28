@@ -37,10 +37,11 @@ export function safeDot(a: readonly number[], b: readonly number[]): number {
   return a.reduce((sum, x, i) => safeSum(sum, safeProduct(x, b[i])), 0);
 }
 
-// --- integer vectors of three components ---------------------------------------------------------
+// --- integer vectors ------------------------------------------------------------------------------
 //
-// Exact, on safe integers: the canonical forms of the subspaces of faces and directions of the
-// point groups and the metric conditions of the plane. Row reduction in floating point, with
+// Exact, on safe integers: primitive vectors of any length (directions of the plane and of space),
+// and for vectors of three components the canonical forms of the subspaces of faces and directions
+// of the point groups and the metric conditions of the plane. Row reduction in floating point, with
 // tolerances for float noise, is a different routine (tensors/rowEchelon.ts) and stays apart.
 
 /** A primitive integer vector: divided by the gcd of its components. */

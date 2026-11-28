@@ -75,6 +75,19 @@ export function trace(a: Mat3): number {
   return a[0][0] + a[1][1] + a[2][2];
 }
 
+/** The rotation by `angle` (radians, right-handed) about the axis `a` (Rodrigues' formula). */
+export function rotationAbout(a: Vec3, angle: number): Mat3 {
+  const [x, y, z] = normalize(a);
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  const k = 1 - c;
+  return [
+    [c + x * x * k, x * y * k - z * s, x * z * k + y * s],
+    [y * x * k + z * s, c + y * y * k, y * z * k - x * s],
+    [z * x * k - y * s, z * y * k + x * s, c + z * z * k],
+  ];
+}
+
 /** Proper rotation by `angleDeg` degrees about the z axis (counter-clockwise seen from +z). */
 export function rotationZ(angleDeg: number): Mat3 {
   const r = (angleDeg * Math.PI) / 180;

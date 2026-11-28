@@ -103,11 +103,9 @@ export const MAX_PIVOT_THRESHOLD = 1e-2;
 export const INTEGER_EPSILON = 1e-9;
 
 /**
- * Two numbers computed from exact data in floating point are equal within this: a point of a plane
- * group that its fixing operations map onto itself modulo the lattice (spaceGroups/positions.ts);
- * per vector averaged, the length below which a mean of unit vectors counts as zero
- * (siteSymmetry.ts); and the unit normals of the faces of a form, computed from integer indices,
- * and the matrices and traces of their eigensymmetry (pointGroups/formRows.ts).
+ * Two numbers that are equal in exact arithmetic and computed in floating point from exact data (the
+ * operations of a group of symcrys, integer indices, rational coordinates) agree within this, and
+ * such a number within this of zero is zero.
  */
 export const ROUNDING_EPSILON = 1e-9;
 
@@ -170,13 +168,6 @@ export const FLAT_CELL_RADICAND = 1e-12;
  * 1.4·10⁻³ rad, far below the angle between two symmetry directions.
  */
 export const AXIS_EPSILON = 1e-6;
-
-/**
- * A rotation by an angle (radians) below this is the identity (pointGroups/elements.ts,
- * pointGroups/shubnikov.ts); the
- * smallest rotation of a point group is 60°.
- */
-export const ANGLE_EPSILON = 1e-6;
 
 /**
  * Row reduction (tensors/rowEchelon.ts): an entry below `PIVOT_EPSILON` does not serve as a pivot,

@@ -7,7 +7,7 @@
  */
 
 import { shown } from '../checks.js';
-import { IDENTITY, type Mat3, matricesEqual, normalize, type Vec3 } from '../linalg.js';
+import { IDENTITY, type Mat3, matricesEqual, rotationAbout, type Vec3 } from '../linalg.js';
 import { crystalFamily, familyBasis, type CrystalFamily, type CrystalSystem } from '../lattice.js';
 import type { CartesianOperation } from '../operations.js';
 import { LATTICE_SYMMETRY_DIRECTIONS } from '../symmetryDirections.js';
@@ -32,19 +32,9 @@ function positionDirections(family: CrystalFamily): readonly Vec3[] {
   ]);
 }
 
-/** Proper rotation by 360°/n about the direction u (Rodrigues' formula), times `sign`. */
+/** Proper rotation by 360°/n about the direction u, times `sign`. */
 function rotation(u: Vec3, n: number, sign: 1 | -1): Mat3 {
-  const [x, y, z] = normalize(u);
-  const a = (2 * Math.PI) / n;
-  const c = Math.cos(a);
-  const s = Math.sin(a);
-  const t = 1 - c;
-  const r = [
-    [t * x * x + c, t * x * y - s * z, t * x * z + s * y],
-    [t * x * y + s * z, t * y * y + c, t * y * z - s * x],
-    [t * x * z - s * y, t * y * z + s * x, t * z * z + c],
-  ];
-  return r.map((row) => row.map((v) => sign * v)) as unknown as Mat3;
+  return rotationAbout(u, (2 * Math.PI) / n).map((row) => row.map((v) => sign * v)) as unknown as Mat3;
 }
 
 /** `'` if the operation with this matrix is combined with time reversal in `ops`, otherwise ``. */

@@ -1,26 +1,30 @@
 /**
  * The geometry of a point operation: its proper rotation part, its order and axis, what it is
  * (rotation, mirror, …), and which elements a list of operations has along a direction. Shared by
- * the description of the operations (elements.ts, identify.ts) and the symbols of the settings
- * (classSymbols.ts). Internal; at run time it imports no module of the point groups (only a type),
- * so that every one of them can use it.
+ * the description of the operations (elements.ts, identify.ts), the symbols of the settings
+ * (classSymbols.ts) and the Shubnikov symbol (shubnikov.ts). Internal; at run time it imports no
+ * module of the point groups (only a type), so that every one of them can use it.
  */
 
-import { ANGLE_EPSILON, AXIS_EPSILON } from '../tolerances.js';
+import { AXIS_EPSILON } from '../tolerances.js';
 import { det, dot, normalize, trace, type Mat3, type Vec3 } from '../linalg.js';
+import { rotationOrder } from '../spaceGroups/affine.js';
 import type { OperationKind } from './elements.js';
 
 /** True if two unit vectors are parallel or antiparallel. */
 export const parallel = (a: Vec3, b: Vec3): boolean => Math.abs(Math.abs(dot(a, b)) - 1) < AXIS_EPSILON;
 
-/** The proper rotation part of a matrix and its order n (1 for the identity). */
-function rotationPart(m: Mat3): { r: Mat3; n: number } {
-  const r = det(m) > 0 ? m : (m.map((row) => row.map((v) => -v)) as unknown as Mat3);
-  const cos = Math.max(-1, Math.min(1, (trace(r) - 1) / 2));
-  const angle = Math.acos(cos);
-  const n = angle < ANGLE_EPSILON ? 1 : Math.round((2 * Math.PI) / angle);
-  if (![1, 2, 3, 4, 6].includes(n)) throw new Error(`Not a crystallographic operation (rotation order ${n})`);
-  return { r, n };
+/**
+ * The proper rotation part of an operation of a point group of symcrys, the matrix or its negative,
+ * whichever has determinant +1, and its order n (1 for the identity and the inversion): from its
+ * trace 1 + 2 cos(360°/n), an integer up to rounding, since the operations are snapped.
+ */
+export function rotationPart(m: Mat3): { proper: boolean; r: Mat3; n: number } {
+  const proper = det(m) > 0;
+  const r = proper ? m : (m.map((row) => row.map((v) => -v)) as unknown as Mat3);
+  const n = rotationOrder(Math.round(trace(r)) - 1);
+  if (n === undefined) throw new Error(`Not a crystallographic operation (trace of the rotation part ${trace(r)})`);
+  return { proper, r, n };
 }
 
 /** The axis of a proper rotation of order n ≥ 2 (sign arbitrary for n = 2). */
@@ -65,8 +69,7 @@ export interface Element {
 
 /** What a Cartesian point operation is: its kind, its n and its axis; a rotoinversion n̄ is the inversion times the rotation n. */
 export function elementOf(m: Mat3): Element {
-  const proper = det(m) > 0;
-  const { r, n } = rotationPart(m);
+  const { proper, r, n } = rotationPart(m);
   if (n === 1) return { kind: proper ? 'identity' : 'inversion', n: 1, rotation: r };
   const kind: OperationKind = proper ? 'rotation' : n === 2 ? 'reflection' : 'rotoinversion';
   return { kind, n, rotation: r, axis: rotationAxis(r, n) };

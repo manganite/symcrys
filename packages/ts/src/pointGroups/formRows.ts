@@ -11,7 +11,17 @@ import { deepFreeze } from '../freeze.js';
 import { echelon, nullspace, primitive } from '../integers.js';
 import { ROUNDING_EPSILON } from '../tolerances.js';
 import { crystalFamily } from '../lattice.js';
-import { dot, inverse, normalize, transpose, apply as applyMatrix, type Mat3, type Vec3 } from '../linalg.js';
+import {
+  det,
+  dot,
+  inverse,
+  normalize,
+  transpose,
+  apply as applyMatrix,
+  multiply as multiplyMatrices,
+  type Mat3,
+  type Vec3,
+} from '../linalg.js';
 import { OBVERSE_RHOMBOHEDRAL_BASIS } from '../cellTransformation.js';
 import { scale, toNumber } from '../spaceGroups/rational.js';
 import {
@@ -92,7 +102,10 @@ const multiply = (a: Mat, b: Mat): number[][] =>
 function holohedryOf(key: PointGroupKey, setting: number): { key: PointGroupKey; setting: number } {
   const holo = holohedry(crystalFamily(classData(key).crystalSystem));
   const axis = classSettingData(key, setting).uniqueAxis;
-  return { key: holo, setting: axis ? settings(holo).findIndex((x) => x.uniqueAxis === axis) + 1 : 1 };
+  if (!axis) return { key: holo, setting: 1 };
+  const index = settings(holo).findIndex((x) => x.uniqueAxis === axis);
+  if (index < 0) throw new Error(`The holohedry ${holo} has no setting with the unique axis ${axis}`);
+  return { key: holo, setting: index + 1 };
 }
 
 /** The eigensymmetry of a set of unit normals: all orthogonal maps that permute them, as Cartesian matrices. */
@@ -129,7 +142,7 @@ function eigensymmetry(normals: readonly Vec3[]): Mat3[] {
         )
           continue;
         // T maps a, b, third onto p, q, r: T = [p q r]·[a b third]⁻¹.
-        const t = multiplyReal(transpose([p, q, r] as unknown as Mat3), inv);
+        const t = multiplyMatrices(transpose([p, q, r] as unknown as Mat3), inv);
         // T must permute the normals themselves (and, for coplanar ones, keep the normal of their plane up to sign).
         const keeps = normals.every((x) => normals.some((y) => near(applyMatrix(t, x), y)));
         const zKept = spans || points.slice(-2).some((y) => near(applyMatrix(t, z), y));
@@ -142,8 +155,6 @@ function eigensymmetry(normals: readonly Vec3[]): Mat3[] {
   return out;
 }
 
-const multiplyReal = (a: Mat3, b: Mat3): Mat3 =>
-  a.map((row) => [0, 1, 2].map((j) => row[0] * b[0][j] + row[1] * b[1][j] + row[2] * b[2][j])) as unknown as Mat3;
 const sameMatrix = (a: Mat3, b: Mat3): boolean =>
   a.every((row, i) => row.every((x, j) => Math.abs(x - b[i][j]) < ROUNDING_EPSILON));
 
@@ -172,10 +183,6 @@ function formType(normals: readonly Vec3[]): { type: CrystalFormTypeKey; conditi
   if (byGroup.length === 1) return { type: FORM_TYPE_KEYS[byGroup[0][0] - 1] };
   // The order of the rotation about the normal of the mirror that fixes the first face.
   const f = normals[0];
-  const det = (m: Mat3): number =>
-    m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) -
-    m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
-    m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
   let axis = 0;
   for (const m of group) {
     if (det(m) > 0 || !near(applyMatrix(m, f), f)) continue;
@@ -258,7 +265,7 @@ export function formRowsWith(key: PointGroupKey, setting: number, conventions: F
   const toWork = (h: Vec): number[] => (rhombohedral ? applyToFace(HEXAGONAL_IN_RHOMBOHEDRAL, h) : [...h]);
   const toOwn = (h: Vec): number[] => (rhombohedral ? primitive(applyToFace(RHOMBOHEDRAL_3, h)) : [...h]);
   const holo = holohedryOf(key, setting);
-  const holohedry = settingLatticeOperations(holo.key, holo.setting) as unknown as Mat[];
+  const holohedryOperations = settingLatticeOperations(holo.key, holo.setting) as unknown as Mat[];
   const holohedryRows = computedWyckoffRows(holo.key, holo.setting);
   // The normals in a cell of general lengths, so that no sample face is special by the metric
   // (with c = a a tetragonal (hhl) form would be an octahedron).
@@ -302,8 +309,8 @@ export function formRowsWith(key: PointGroupKey, setting: number, conventions: F
     const faces = coefficients.map((c) =>
       primitive([0, 1, 2].map((j) => space.reduce((s, row, r) => s + c[r] * row[j], 0))),
     );
-    const least = Math.min(...faces.map((h) => faceStabiliser(holohedry, h)));
-    return faces.filter((h) => faceStabiliser(holohedry, h) === least);
+    const least = Math.min(...faces.map((h) => faceStabiliser(holohedryOperations, h)));
+    return faces.filter((h) => faceStabiliser(holohedryOperations, h) === least);
   };
   /** The kinds of the forms of a space, one per condition. */
   const kinds = (space: Space): { type: CrystalFormTypeKey; condition?: string }[] => {
@@ -335,7 +342,7 @@ export function formRowsWith(key: PointGroupKey, setting: number, conventions: F
   };
   // The position of a face space in the holohedry: the letter of the row whose face space is in its orbit.
   const holohedryLetter = (space: Space): string => {
-    const keys = new Set(orbit(holohedry, space, applyToFace).map((s) => keyOf(s)));
+    const keys = new Set(orbit(holohedryOperations, space, applyToFace).map((s) => keyOf(s)));
     const row = holohedryRows.find((r) => keys.has(keyOf(patternSpanOfFace(r[4]))));
     if (!row) throw new Error(`No position of the holohedry for ${face(space)}`);
     return row[0];
@@ -361,7 +368,7 @@ export function formRowsWith(key: PointGroupKey, setting: number, conventions: F
       const k = keyOf(s);
       if (!found.has(k)) found.set(k, echelon(s).rows);
     };
-    for (const w of holohedry) {
+    for (const w of holohedryOperations) {
       // Faces of F fixed by W: h = Σ c_r f_r with h·W = h.
       const equations = [0, 1, 2].map((j) => f.map((row) => applyToFace(w, row)[j] - row[j]));
       const coefficients = nullspaceN(equations, f.length);
