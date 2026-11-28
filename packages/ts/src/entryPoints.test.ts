@@ -39,6 +39,18 @@ describe('the entry points', () => {
   it('share the version', () => {
     expect(magnetic.VERSION).toBe(classes.VERSION);
   });
+
+  it('refuse a surplus argument of findPointGroup and settings under the exported name', () => {
+    for (const api of [classes, magnetic]) {
+      expect(() => (api.findPointGroup as (...args: unknown[]) => unknown)('32', {}, {})).toThrow(RangeError);
+      expect(() => (api.findPointGroup as (...args: unknown[]) => unknown)('32', {}, {})).toThrow(
+        'findPointGroup takes at most 2 arguments, not 3',
+      );
+      expect(() => (api.settings as (...args: unknown[]) => unknown)('32', 'birss')).toThrow(
+        'settings takes one argument, not 2',
+      );
+    }
+  });
 });
 
 describe('keys', () => {

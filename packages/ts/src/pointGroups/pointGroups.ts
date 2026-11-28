@@ -53,8 +53,8 @@ export { MAGNETIC_POINT_GROUP_KEYS, POINT_GROUP_KEYS, type MagneticPointGroupKey
  * with time reversal. Another numbering, with the grey groups as the first type, is also in use
  * (docs/conventions.md, "Types").
  *
- * @remarks Source: ITC Vol. D (2013), Table 1.2.6.12, p. 66. ITC Vol. D Chapter 1.5 numbers these
- * types differently, the grey groups first.
+ * @remarks Source: ITC Vol. D (2013), Table 1.2.6.12, p. 66. ITC Vol. D § 1.5.2.1, pp. 110–111,
+ * numbers these types differently, the grey groups first.
  */
 export type PointGroupType = 'I' | 'II' | 'III';
 
@@ -276,7 +276,9 @@ function data(key: string): GroupData {
 
 /**
  * Throws for more arguments than a function takes (`settings('32', 'birss')`): TypeScript refuses
- * them, plain JavaScript would ignore them and answer as if they were not there. Internal.
+ * them, plain JavaScript would ignore them and answer as if they were not there. Called by
+ * `settings` and `findPointGroup` of both point-group entry points, `what` the exported name.
+ * Internal.
  */
 export function checkArgumentCount(what: string, argumentCount: number, most: number): void {
   if (argumentCount > most) {
@@ -996,9 +998,9 @@ function keySpelling(compactTarget: string): string | undefined {
  *
  * Spellings: the overbar as `-`, `−`, a combining overbar or `¯` after the digit (`m3̄m`), `bar3` (also with a backslash and braces, as in LaTeX);
  * Schoenflies subscripts also as Unicode or LaTeX subscripts (`C₃ᵥ`, `C_{3v}`). Returns `undefined` if nothing matches,
- * also for the symbol of a magnetic group with time reversal (`findMagneticPointGroup`); a value
- * that is not a string, and a symbol that names several groups, are a RangeError (the latter lists
- * the groups).
+ * also for the symbol of a magnetic group with time reversal (`findPointGroup` of
+ * `symcrys/magnetic`); a value that is not a string, and a symbol that names several groups, are a
+ * RangeError (the latter lists the groups).
  *
  * @remarks The two spellings of the Schoenflies symbols are those of ITA (`C3i`; Table 3.2.1.2,
  * p. 721, and Table 3.2.3.2, p. 753) and of ITC Vol. D (`S6`; Table 1.5.2.3, p. 112).
@@ -1029,6 +1031,6 @@ export function findPointGroup(symbol: string, options?: AxesOptions): PointGrou
  * p. 721, and Table 3.2.3.2, p. 753) and of ITC Vol. D (`S6`; Table 1.5.2.3, p. 112).
  */
 export function findMagneticPointGroup(symbol: string, options?: AxesOptions): IdentifiedPointGroup | undefined {
-  checkArgumentCount('findMagneticPointGroup', arguments.length, 2);
+  checkArgumentCount('findPointGroup', arguments.length, 2);
   return deepFreeze(find(symbol, false, criteriaArgument(options)));
 }

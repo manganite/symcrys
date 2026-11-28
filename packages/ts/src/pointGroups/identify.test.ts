@@ -227,8 +227,8 @@ describe('pointGroupOf', () => {
 describe('describeOperationsOf', () => {
   it('refuses a matrix far from the operation its trace suggests, near 0° and 180° too', () => {
     // A rotation by 10⁻³ rad, or by 180° + 10⁻³ rad, about [1,2,3]: entries off by about 10⁻³,
-    // but the trace within 3·10⁻⁵ of an integer. Both were described as the identity and a twofold
-    // rotation.
+    // but the trace within 3·10⁻⁵ of an integer. Read by the trace alone, they would be described as
+    // the identity and a twofold rotation.
     for (const turns of [1e-3 / (2 * Math.PI), 0.5 + 1e-3 / (2 * Math.PI)]) {
       const m = rotationAbout([1, 2, 3], turns) as unknown as Mat3;
       expect(() => describeOperationsOf([{ cartesian: m, timeReversal: false }])).toThrow(RangeError);

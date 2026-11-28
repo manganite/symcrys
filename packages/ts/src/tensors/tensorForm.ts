@@ -146,14 +146,22 @@ export interface SignedPermutation {
   readonly sign: 1 | -1;
 }
 
-/** Other names of the values (Birss's `i` and `c`, `ij`, `jk`, `ij_kl`, `voigt`), with the values they mean. */
-const RENAMED_INTRINSIC: Readonly<Record<string, IntrinsicSymmetry>> = {
+/**
+ * Other names a caller may write for an intrinsic symmetry (`ij`, `jk`, `ij_kl`, `voigt`), with the
+ * value each means; they are refused, and the refusal names that value.
+ */
+const OTHER_INTRINSIC_NAMES: Readonly<Record<string, IntrinsicSymmetry>> = {
   ij: 'symmetric-first-pair',
   jk: 'symmetric-last-pair',
   ij_kl: 'symmetric-pairs',
   voigt: 'symmetric-pairs-exchangeable',
 };
-const RENAMED_TIME_PARITY: Readonly<Record<string, TimeParity>> = { i: 'even', c: 'odd' };
+
+/**
+ * Other names a caller may write for a time parity, Birss's `i` and `c` (i-tensors and c-tensors),
+ * with the value each means; they are refused, and the refusal names that value.
+ */
+const OTHER_TIME_PARITY_NAMES: Readonly<Record<string, TimeParity>> = { i: 'even', c: 'odd' };
 
 /** The fields of a tensor specification; another is a mistake (a misspelt `timeParity` would read as even). */
 const SPEC_FIELDS: readonly string[] = ['rank', 'kind', 'timeParity', 'intrinsic'];
@@ -173,13 +181,13 @@ function checkSpec(spec: TensorSpec): SignedPermutation[] {
     throw new RangeError(`The kind of a tensor is 'polar' or 'axial', not ${shown(kind)}`);
   }
   if (timeParity !== 'even' && timeParity !== 'odd') {
-    const renamed =
-      typeof timeParity === 'string' && Object.hasOwn(RENAMED_TIME_PARITY, timeParity)
-        ? RENAMED_TIME_PARITY[timeParity]
+    const meant =
+      typeof timeParity === 'string' && Object.hasOwn(OTHER_TIME_PARITY_NAMES, timeParity)
+        ? OTHER_TIME_PARITY_NAMES[timeParity]
         : undefined;
     throw new RangeError(
       `The time parity of a tensor is 'even' or 'odd', not ${shown(timeParity)}` +
-        (renamed ? ` ('${timeParity}' is '${renamed}')` : ''),
+        (meant ? ` ('${timeParity}' is '${meant}')` : ''),
     );
   }
   const swap = (a: number, b: number, sign: 1 | -1 = 1): SignedPermutation => {
@@ -212,13 +220,12 @@ function checkSpec(spec: TensorSpec): SignedPermutation[] {
       needs(rank >= 2, 'rank 2 or more');
       return Array.from({ length: rank - 1 }, (_, k) => swap(k, k + 1));
     default: {
-      const renamed =
-        typeof intrinsic === 'string' && Object.hasOwn(RENAMED_INTRINSIC, intrinsic)
-          ? RENAMED_INTRINSIC[intrinsic]
+      const meant =
+        typeof intrinsic === 'string' && Object.hasOwn(OTHER_INTRINSIC_NAMES, intrinsic)
+          ? OTHER_INTRINSIC_NAMES[intrinsic]
           : undefined;
       throw new RangeError(
-        `Unknown intrinsic symmetry: ${shown(intrinsic)}` +
-          (renamed ? ` ('${intrinsic as string}' is '${renamed}')` : ''),
+        `Unknown intrinsic symmetry: ${shown(intrinsic)}` + (meant ? ` ('${intrinsic as string}' is '${meant}')` : ''),
       );
     }
   }

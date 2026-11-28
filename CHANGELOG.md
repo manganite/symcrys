@@ -81,9 +81,11 @@ All notable changes to symcrys are recorded here. The format follows
   Results change only within a factor 2 of the tolerance: `siteSymmetryOf(operations('4mm'),
 [1, 1.00004, 3])` lies on the mirror y, x, z at the default tolerance, was the general position.
 - The option `convention` is refused as any option a function does not know ("… takes the options
-  …, not "convention""), and a second argument of `settings` or a string as the second argument
-  of `findPointGroup` and `findMagneticPointGroup` with the messages for any other surplus argument
-  ("settings takes one argument, not 2") and for options that are not an object. The refusals of
+  …, not "convention""). `settings` and `findPointGroup` of `symcrys` and `symcrys/magnetic`, the
+  functions that took a convention as an argument, count their arguments: a second argument of
+  `settings` is refused with "settings takes one argument, not 2", a third of `findPointGroup` with
+  "findPointGroup takes at most 2 arguments, not 3", and a string as the second argument of
+  `findPointGroup` with the message for options that are not an object. The refusals of
   other names in a tensor specification keep their hint without a version: "The kind of a tensor is
   the field kind ('polar' or 'axial'), not parity", "('i' is 'even')", "('jk' is
   'symmetric-last-pair')"; an operation with a field `matrix` but no `cartesian` is refused with

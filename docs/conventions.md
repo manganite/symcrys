@@ -20,9 +20,10 @@ describes the magnetic API.
 ## ITC
 
 symcrys follows ITC: Vol. A (6th ed., 2016) for the 32 crystal classes, Vol. D (2nd ed., 2013),
-Ch. 1.5, for the magnetic point groups (the reference edition and its exception: `GUIDE.md`, "ITC as the standard"). There is no other convention and no option to choose
-one: an option `convention` is refused as any option a function does not know. R. R. Birss, _Symmetry and Magnetism_ (North-Holland, Amsterdam,
-1966), is an independent second print check of the ITC output ("Birss as a second print check").
+Ch. 1.5, for the magnetic point groups (the reference edition and its exception: `GUIDE.md`, "ITC
+as the standard"). There is no other convention and no option to choose one. R. R. Birss,
+_Symmetry and Magnetism_ (North-Holland, Amsterdam, 1966), is an independent second print check of
+the ITC output ("Birss as a second print check").
 
 ## Keys
 
@@ -284,8 +285,7 @@ The ITC defaults of symcrys:
   studies (ITA § 2.1.3.15, p. 171);
 - `321` and `3m1`: the frame of the tensor tables of ITC Vol. D (§ 1.1.4.10.4.4, p. 25);
 - `-3m1`: their Laue class in the same frame (a consistency choice; ITC Vol. D Table 1.5.2.3,
-  pp. 111–112, prints
-  its full symbol `-3 2/m 1`);
+  pp. 111–112, prints its full symbol `-3 2/m 1`);
 - `-6m2`: ITC Vol. D Table 1.5.2.3, and the first entry in ITA;
 - `-42m`, `mm2`: the first or only entry in ITA.
 

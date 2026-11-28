@@ -180,7 +180,8 @@ export interface PlaneGroup {
    * The Patterson symmetry, a plane group: the symmorphic plane group of the lattice of the group
    * whose point group is its Laue class, e.g. `'p2mm'` for `p2mg`, `'c2mm'` for `cm`.
    *
-   * @remarks ITA (2016) § 2.1.3.5, p. 152; equal to the headlines of Chapter 2.2 for all 17 groups.
+   * @remarks ITA (2016) § 2.1.3.5, p. 152; equal to the headlines of Chapter 2.2, pp. 176–192, for
+   * all 17 groups.
    */
   readonly pattersonSymmetry: PlaneGroupKey;
   /** The centring translations besides (0, 0): `[[0.5, 0.5]]` for `cm` and `c2mm`, otherwise none. */

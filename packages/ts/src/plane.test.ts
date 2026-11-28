@@ -1291,7 +1291,7 @@ describe('distances in long, skew, nearly singular and sheared cells (#238)', ()
   });
 });
 
-describe('edge cases found while removing duplicated tables (#233)', () => {
+describe('a coordinate just below 0 under the empty list and under a group', () => {
   it('a coordinate just below 0 lies in [0, 1) under the empty list too (#233)', () => {
     // x − floor(x) rounds to 1 for x = −10⁻¹⁷; every non-empty list gives 0 there.
     expect(plane.siteSymmetryOf([], { point: [-1e-17, 0.4] }).point).toEqual([0, 0.4]);

@@ -244,8 +244,8 @@ describe('siteSymmetry', () => {
   });
 
   it('answers for the list as it is now, also when a caller changes its list in place (#90)', () => {
-    // Before #90 the products were cached by the identity of the list: after the list of 2 was
-    // replaced in place by that of mm2, [1, 0, 1] got the site symmetry [0, 1, 2, 3].
+    // The site symmetry is that of the list at the call: after the list of 2 is replaced in place by
+    // that of mm2, [1, 0, 1] has the site symmetry it has in a fresh copy of the list.
     const list = [...operations('2', { setting: 1 })];
     siteSymmetryOf(list, [0, 1, 0]);
     list.length = 0;
@@ -267,10 +267,8 @@ describe('siteSymmetry', () => {
   });
 
   it('gives a subgroup of a grey group also at a large tolerance, each matrix twice or not at all (#133)', () => {
-    // Before #133 the product of two operations was looked up by its matrix alone, so in a grey group
-    // it always found the copy without time reversal: 6mm1' at [0.74, -0.16, -0.14], tolerance 0.7,
-    // gave 15 of its 24 operations.
-    // 6mm1' at 0.7: the direction lies 0.21 from the mirror normal to y and 0.98 from the sixfold
+    // A grey group holds every matrix twice, with and without time reversal, so a product is found
+    // by its matrix and its time reversal together. 6mm1' at 0.7: the direction lies 0.21 from the mirror normal to y and 0.98 from the sixfold
     // axis, so the site symmetry is that mirror with its primed copy, 1, 1', m, m'.
     expect(siteSymmetryOf(operations("6mm1'"), [0.74, -0.16, -0.14], { tolerance: 0.7 }).operations).toHaveLength(4);
     expect(GREY_POINT_GROUP_KEYS).toHaveLength(32);
