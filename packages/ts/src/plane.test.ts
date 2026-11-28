@@ -1343,10 +1343,10 @@ describe('a coordinate just below 0 under the empty list and under a group', () 
   });
 });
 
-describe('siteSymmetryOf sets a point onto its element as siteSymmetry does (#233)', () => {
-  // A point near a special position, given with the operations of its group, is set onto the
-  // element as for the key: the fixed coordinates the nearest doubles of their fractions, a free
-  // coordinate unchanged (pm: (0.001, 0.3) → (0, 0.3)).
+describe('a point set onto its element: for a key and for a list of operations alike', () => {
+  // A point near a special position is set onto the element by one projection, for a key and for
+  // the operations of its group: a rotation point the nearest doubles of its fractions, on a line
+  // parallel to an axis the free coordinate unchanged (pm: (0.001, 0.3) → (0, 0.3)).
   const POINTS: [number, number][] = [
     [0.001, 0.002],
     [0.501, 0.002],
@@ -1361,17 +1361,28 @@ describe('siteSymmetryOf sets a point onto its element as siteSymmetry does (#23
     [0.3, 0.6002],
   ];
 
-  it.fails('gives the point of siteSymmetry for the operations of every plane group (#233)', () => {
+  it.fails('siteSymmetryOf and orbitOf give the point of siteSymmetry and orbit (#233)', () => {
     for (const key of plane.PLANE_GROUP_KEYS) {
       for (const point of POINTS) {
         const ofKey = plane.siteSymmetry(key, { point }, { tolerance: 0.01 });
         const ofList = plane.siteSymmetryOf(plane.operations(key), { point }, { tolerance: 0.01 });
-        expect(ofList, `${key} (${point})`).toEqual(ofKey);
+        expect(ofList, `siteSymmetry ${key} (${point})`).toEqual(ofKey);
+        const orbitOfKey = plane.orbit(key, { point }, { tolerance: 0.01 });
+        const orbitOfList = plane.orbitOf(plane.operations(key), { point }, { tolerance: 0.01 });
+        expect(orbitOfList, `orbit ${key} (${point})`).toEqual(orbitOfKey);
       }
     }
   });
 
-  it.fails('keeps a free coordinate and sets a fixed one to the nearest double (#233)', () => {
+  it.fails('a key keeps the free coordinate on a line of a centred group (#233)', () => {
+    // cm and c2mm: the line through the centring translation (1/2, 1/2) + (0, y).
+    expect(plane.siteSymmetry('cm', { point: [0.501, 0.002] }, { tolerance: 0.01 }).point).toEqual([0.5, 0.002]);
+    expect(plane.orbit('cm', { point: [0.501, 0.002] }, { tolerance: 0.01 })[0].point).toEqual([0.5, 0.002]);
+    const nearest = plane.wyckoffDistances('cm', { point: [0.501, 0.002] }).find((w) => w.letter === 'a');
+    expect(nearest?.point).toEqual([0.5, 0.002]);
+  });
+
+  it.fails('a list keeps a free coordinate and sets a fixed one to the nearest double (#233)', () => {
     expect(plane.siteSymmetryOf(plane.operations('pm'), { point: [0.001, 0.3] }, { tolerance: 0.01 }).point).toEqual([
       0, 0.3,
     ]);
