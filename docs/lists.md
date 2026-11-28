@@ -17,17 +17,17 @@ each function has the details.
 
 ## Point groups: `symcrys` and `symcrys/magnetic`
 
-| Functions                                         | Read                                                         | The list                                   | Tolerance ("Tolerances") | The result                                                 |
-| ------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------ | ------------------------ | ---------------------------------------------------------- |
-| `pointGroupOf`                                    | `cartesian`, `timeReversal`                                  | generators suffice: it is closed           | operations               | the key, and the setting if the group is one               |
-| `isCentrosymmetricOf`                             | `cartesian`, `timeReversal`                                  | generators suffice: it is closed           | operations               | true or false                                              |
-| `isEnantiomorphicOf`                              | `cartesian`, `timeReversal`                                  | generators suffice: each operation is read | operations               | true or false                                              |
-| `tensorFormOf`                                    | `cartesian`, `timeReversal`                                  | generators suffice: it is closed           | operations               | the form, in the Cartesian frame of the operations         |
-| `allowsPropertyOf`, `allowedPropertiesOf`         | `cartesian`, `timeReversal`                                  | generators suffice: it is closed           | operations               | true or false; the names of the properties                 |
-| `describeOperationsOf`                            | `cartesian`, `timeReversal`                                  | each operation alone, not closed           | operations               | one description per operation, in the order of the list    |
-| `siteSymmetryOf`, `orbitOf`                       | `cartesian`; `timeReversal` if given                         | the whole group, each operation once       | directions               | indices into the list                                      |
-| `residualOperationsOf`                            | `matrix`, `timeReversal`                                     | taken as it is                             | the metric of a cell     | the records of the list that keep the metric, in its order |
-| `changeOfCoordinates` (its quantity `operations`) | `matrix`, `translation` if given; `timeReversal` all or none | taken as it is                             | operations               | each operation in the new coordinates, in the order given  |
+| Functions                                         | Read                                                         | The list                             | Tolerance ("Tolerances") | The result                                                 |
+| ------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------ | ------------------------ | ---------------------------------------------------------- |
+| `pointGroupOf`                                    | `cartesian`, `timeReversal`                                  | generators suffice: it is closed     | operations               | the key, and the setting if the group is one               |
+| `isCentrosymmetricOf`                             | `cartesian`, `timeReversal`                                  | generators suffice: it is closed     | operations               | true or false                                              |
+| `isEnantiomorphicOf`                              | `cartesian`, `timeReversal`                                  | generators suffice: it is closed     | operations               | true or false                                              |
+| `tensorFormOf`                                    | `cartesian`, `timeReversal`                                  | generators suffice: it is closed     | operations               | the form, in the Cartesian frame of the operations         |
+| `allowsPropertyOf`, `allowedPropertiesOf`         | `cartesian`, `timeReversal`                                  | generators suffice: it is closed     | operations               | true or false; the names of the properties                 |
+| `describeOperationsOf`                            | `cartesian`, `timeReversal`                                  | each operation alone, not closed     | operations               | one description per operation, in the order of the list    |
+| `siteSymmetryOf`, `orbitOf`                       | `cartesian`; `timeReversal` if given                         | the whole group, each operation once | directions               | indices into the list                                      |
+| `residualOperationsOf`                            | `matrix`, `timeReversal`                                     | taken as it is                       | the metric of a cell     | the records of the list that keep the metric, in its order |
+| `changeOfCoordinates` (its quantity `operations`) | `matrix`, `translation` if given; `timeReversal` all or none | taken as it is                       | operations               | each operation in the new coordinates, in the order given  |
 
 In `symcrys` an operation may carry `timeReversal: false` and is refused with any other value; in
 `symcrys/plane` only `residualOperationsOf` takes the field, as `false`. `symcrys/magnetic` reads
@@ -36,8 +36,7 @@ it: there, every function of a list refuses an operation without it, except `sit
 operation gives it.
 
 - **Generators or the whole group.** A function that closes the list gives the same answer for
-  `generators(key)` and `operations(key)`; so does `isEnantiomorphicOf`, which asks of each
-  operation whether it is proper. `siteSymmetryOf` and `orbitOf` give indices into the list, so the
+  `generators(key)` and `operations(key)`. `siteSymmetryOf` and `orbitOf` give indices into the list, so the
   list must be the whole group, each operation once; generators are refused with a message that
   says what is missing.
 - **No other fields.** A record has the fields of a record of `operations` (`matrix`, `cartesian`,

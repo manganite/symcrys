@@ -71,7 +71,7 @@ describe('isEnantiomorphicOf and a list that generates no finite group (#233)', 
 
   // A rotation by 0.1 rad generates no finite group: isCentrosymmetricOf refuses it, and so does
   // isEnantiomorphicOf, in both point-group entry points.
-  it.fails('refuses a rotation by an angle that is not 360°/n, as isCentrosymmetricOf does (#233)', () => {
+  it('refuses a rotation by an angle that is not 360°/n, as isCentrosymmetricOf does (#233)', () => {
     const list = [rotation(0.1)];
     expect(() => classes.isCentrosymmetricOf(list)).toThrow(/no finite point group/);
     expect(() => classes.isEnantiomorphicOf(list)).toThrow(/no finite point group/);
