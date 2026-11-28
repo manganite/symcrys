@@ -833,9 +833,32 @@ describe('lists of operations of the plane: siteSymmetryOf, orbitOf (#208)', () 
     expect(plane.orbitOf([], { uv: [1, 2] })).toEqual([{ uv: [1, 2], operations: [] }]);
   });
 
+  // The identity and a fourfold rotation: the product of the rotation with itself is missing. It is
+  // named "the square of operation 1", for a point and for a direction (its linear part).
+  it.fails('name a missing square as the square of an operation (#233)', () => {
+    const fourfold = [
+      {
+        matrix: [
+          [1, 0],
+          [0, 1],
+        ],
+        translation: [0, 0],
+      },
+      {
+        matrix: [
+          [0, -1],
+          [1, 0],
+        ],
+        translation: [0, 0],
+      },
+    ];
+    expect(() => plane.siteSymmetryOf(fourfold, { point: [0, 0] })).toThrow(/the square of operation 1, /);
+    expect(() => plane.siteSymmetryOf(fourfold, { uv: [1, 0] })).toThrow(/the square of that of operation 1, /);
+  });
+
   it('refuse a list that is not a group', () => {
     expect(() => plane.siteSymmetryOf(plane.generators('p4mm'), { point: [0.1, 0.2] })).toThrow(
-      /not a group: the product of operations/,
+      /not a group: the (product|square) of operation/,
     );
     expect(() => plane.orbitOf(plane.generators('4mm'), { uv: [1, 0] })).toThrow(
       /linear parts of the operations are not a group/,

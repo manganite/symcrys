@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { det } from '../linalg.js';
+import { det, rotationZ } from '../linalg.js';
 import type { CartesianOperation } from '../operations.js';
 import { tensorFormOf } from '../tensors/tensorForm.js';
 import { MAGNETIC_POINT_GROUP_KEYS, generators, operations, pointGroup } from './pointGroups.js';
@@ -67,13 +67,7 @@ describe('centrosymmetric and chiral for a list of operations', () => {
 });
 
 describe('isEnantiomorphicOf and a list that generates no finite group (#233)', () => {
-  const rotation = (t: number) => ({
-    cartesian: [
-      [Math.cos(t), -Math.sin(t), 0],
-      [Math.sin(t), Math.cos(t), 0],
-      [0, 0, 1],
-    ] as unknown as classes.Mat3,
-  });
+  const rotation = (radians: number) => ({ cartesian: rotationZ((radians * 180) / Math.PI) });
 
   // A rotation by 0.1 rad generates no finite group: isCentrosymmetricOf refuses it, and so does
   // isEnantiomorphicOf, in both point-group entry points.
