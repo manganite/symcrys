@@ -8,7 +8,8 @@
  * (src/testUtils/birssTensorTables.ts), never from symcrys.
  *
  * Birss's Tables 4 are for the 32 classes without time reversal, so `c`-tensors equal `i`-tensors;
- * that is checked here too. Index symmetries are not part of Tables 4 (`intrinsic: 'none'`).
+ * that the time-odd and time-even forms of symcrys agree for the classes is checked here too, as a
+ * consistency check. Index symmetries are not part of Tables 4 (`intrinsic: 'none'`).
  */
 
 import { describe, expect, it } from 'vitest';
@@ -79,8 +80,10 @@ describe("Birss Tables 4b–4f: tensor forms of the ITC default setting, in Birs
       }
     });
   }
+});
 
-  it('c-tensors equal i-tensors for all 32 classes (no time reversal)', () => {
+describe('the 32 classes without time reversal', () => {
+  it('time-odd and time-even forms agree for every class', () => {
     for (const row of CLASS_ROWS) {
       for (const rank of RANKS) {
         for (const parity of PARITIES) {

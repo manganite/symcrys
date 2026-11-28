@@ -143,9 +143,10 @@ describe('ITA 2016 Table 3.2.3.1: the positions and edge forms of the plane poin
     });
   }
 
-  it('gives each position the site symmetry of the same doublets in the symmorphic plane group (ITA Chapter 2.2)', () => {
-    // A second print anchor of the oriented symbols: the plane group p… of the same point group
-    // prints a position with the same coordinate doublets and its site symmetry.
+  it('gives each position the site symmetry that the symmorphic plane group gives the same doublets', () => {
+    // A cross-check of the oriented symbols: the plane group p… of the same point group has a
+    // position with the same coordinate doublets and its site symmetry; its positions are checked
+    // against ITA Chapter 2.2 in planeGroups.reference.test.ts.
     for (const g of [...new Set(positions.map((r) => r[0]))]) {
       const [k, setting] = groupOf(g);
       const group = plane.wyckoffPositions(`p${g}` as plane.PlaneGroupKey);

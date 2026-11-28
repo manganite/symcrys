@@ -14,7 +14,7 @@ function printedPoint(key: classes.PointGroupKey, setting: number, coordinates: 
 }
 
 describe('a direction given to a function of a key: { hkl }, { uvw } or { cartesian }', () => {
-  it('gives the printed letter for the printed point [uvw] and the printed face (hkl) of every position', () => {
+  it('finds the letter of every position from its first point [uvw] and its representative face (hkl)', () => {
     for (const { key, s } of ALL_SETTINGS) {
       const options = { setting: s.index };
       for (const w of classes.wyckoffPositions(key, options)) {

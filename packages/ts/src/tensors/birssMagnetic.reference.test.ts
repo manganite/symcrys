@@ -297,8 +297,10 @@ describe("Birss Table 7: tensor forms of the magnetic point groups, ITC forms in
   });
 });
 
-describe('Birss Table 7: parentheses of column 2, and time-even forms', () => {
-  const magnetic = ROWS.filter((r) => pointGroup(r.key).type === 'III');
+const blackWhite = ROWS.filter((r) => pointGroup(r.key).type === 'III');
+
+describe('Birss Table 7: parentheses of column 2', () => {
+  const magnetic = blackWhite;
 
   it('three groups are printed in parentheses: those with a time-even symbol class in parentheses', () => {
     // Birss p. 110: these groups are referred to axes rotated against those of their class in Table
@@ -309,6 +311,10 @@ describe('Birss Table 7: parentheses of column 2, and time-even forms', () => {
       inParentheses.map((r) => r.printed),
     );
   });
+});
+
+describe('time-even forms of the black-and-white groups', () => {
+  const magnetic = blackWhite;
 
   it('a time-even form is the form under the operations with time reversal dropped, index symmetries included', () => {
     const specs = [
