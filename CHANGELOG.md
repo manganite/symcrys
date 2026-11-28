@@ -103,6 +103,14 @@ All notable changes to symcrys are recorded here. The format follows
 
 ### Fixed
 
+- `changeOfCoordinates` allows a denominator of P up to the largest q with q³ · tolerance ≤ 1, the
+  same in both languages, with the tolerance read as written (a tolerance of seven significant
+  digits or fewer above 5 · 10⁻²³, and one within 4 ε of 1/q³ is read as 1/q³) (#233). Before, the bound
+  ⌊tolerance^(−1/3) + 10⁻⁹⌋ came out one too small below a tolerance of about 6 · 10⁻¹⁹ (an entry
+  such as 1/2000000 at 1.25 · 10⁻¹⁹ was refused), and one too large for a tolerance written just
+  above 1/q³ (0.03703703704, 1/27 rounded up, carried 3). The bound is now decided by the product
+  q³ · tolerance, which rounds alike in every engine. Affected since 0.15.0.
+
 - `latticeBasis` refuses the names of `Object.prototype` (`'toString'`, `'constructor'`,
   `'__proto__'`) as unknown keys (#233). Before, they were taken for the name of a crystal family,
   and the message named a function or `{}` as the key to use. Affected since 0.15.0.
