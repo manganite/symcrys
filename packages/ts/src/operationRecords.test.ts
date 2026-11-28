@@ -170,8 +170,10 @@ describe('residualOperationsOf of the plane and time reversal (#233)', () => {
     expect(() => keep(records)).toThrow(RangeError);
   });
 
-  it('keeps timeReversal: false and other fields', () => {
-    const records = plane.operations('p4mm').map((op, index) => ({ ...op, timeReversal: false, index }));
-    expect(call(records)).toEqual(records);
+  it('keeps timeReversal: false or undefined and other fields', () => {
+    for (const value of [false, undefined]) {
+      const records = plane.operations('p4mm').map((op, index) => ({ ...op, timeReversal: value, index }));
+      expect(call(records), String(value)).toEqual(records);
+    }
   });
 });

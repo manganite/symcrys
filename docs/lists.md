@@ -58,12 +58,12 @@ An operation of the plane is `{ matrix, translation }` in the lattice basis ("Pl
 | `planeGroupOf`              | `matrix`, `translation`          | generators suffice: closed modulo the lattice, in a conventional cell                                            | operations                                                        | the key, and the setting if the group is one               |
 | `describeOperationsOf`      | `matrix`, `translation`          | each operation alone                                                                                             | operations                                                        | one description per operation, in the order of the list    |
 | `siteSymmetryOf`, `orbitOf` | `matrix`, `translation`          | for a point the whole group modulo the lattice, each operation once; for a direction or an edge its linear parts | points of the plane (a point); none, exact (a direction, an edge) | indices into the list                                      |
-| `residualOperationsOf`      | `matrix`                         | taken as it is                                                                                                   | the metric of a cell                                              | the records of the list that keep the metric, in its order |
+| `residualOperationsOf`      | `matrix`, `timeReversal`         | taken as it is                                                                                                   | the metric of a cell                                              | the records of the list that keep the metric, in its order |
 | `changeOfCoordinates`       | `matrix`, `translation` if given | taken as it is                                                                                                   | operations                                                        | each operation in the new coordinates, in the order given  |
 
 A record has no field but `matrix` and `translation`, `timeReversal` included, since the plane
-has no time reversal; `residualOperationsOf` again returns the caller's records as they are. How a
-list of the plane is read, and the precision its operations need: "Plane groups", "Lists of
+has no time reversal; `residualOperationsOf` again returns the caller's records as they are, and
+refuses only a `timeReversal` other than `false`. How a list of the plane is read, and the precision its operations need: "Plane groups", "Lists of
 operations".
 
 ## Which basis: the reference basis and the cell of a material

@@ -89,7 +89,7 @@ def operation_list(
     property '0' of undefined". A mapping without one of ``keys`` that has a key which is no field
     of an operation (a misspelling, ``cartesain``) is passed on, so that the library names that key,
     as it does in TypeScript; unless the function keeps the other fields of a record
-    (``keeps_fields``, ``residual_operations_of``), where the library does not check them.
+    (``keeps_fields``, ``residual_operations_of``), where the library checks only ``timeReversal``.
     """
     if _is_operations(operations):
         return records(operations)

@@ -103,8 +103,7 @@ All notable changes to symcrys are recorded here. The format follows
   `symcrys/plane` any other field, `timeReversal: true` included, was ignored. A caller that passes
   records with fields of its own (a label, an index) passes `{ matrix, cartesian }`
   (`{ matrix, translation }`) instead; the records of `operations` pass as they are.
-  `residualOperationsOf` returns the caller's records and keeps their other fields, as before; that
-  of `symcrys/plane` refuses an operation whose `timeReversal` is not false, which it kept before. A
+  `residualOperationsOf` returns the caller's records and keeps their other fields, as before. A
   matrix in place of a record is still refused for the field it lacks. In Python a record that lacks
   a key and has one that is no field of an operation is refused for that key, as in TypeScript. The
   parameters and angles of a cell name an unknown field in the same words,
@@ -112,6 +111,9 @@ All notable changes to symcrys are recorded here. The format follows
 
 ### Fixed
 
+- `residualOperationsOf` of `symcrys/plane` refuses an operation whose `timeReversal` is not
+  `false` (#233): the plane has no time reversal. Before, it returned such an operation if it kept
+  the metric. Affected since 0.13.0.
 - `changeOfCoordinates` names an operation in its messages by its index counted from 0, as every
   other message does (#233). Before, the first operation was "operation 1". Affected since 0.12.0.
 
