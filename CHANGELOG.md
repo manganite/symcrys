@@ -116,6 +116,13 @@ All notable changes to symcrys are recorded here. The format follows
 
 ### Fixed
 
+- `isEnantiomorphicOf` (Python `is_enantiomorphic_of`), in `symcrys` and `symcrys/magnetic`,
+  closes the list into a group within the tolerance first, as `isCentrosymmetricOf` does, and
+  refuses a list that generates no finite group with the same RangeError (#233). Before, it asked
+  only whether each operation is proper and answered `true` for a rotation by 0.1 rad, contrary to
+  the entries of 0.10.1 and 0.15.0, which counted it among the functions that close the list. A
+  list that `isCentrosymmetricOf` accepts is answered as before, crystallographic or not. Affected
+  since 0.6.0 (as `isChiralOf` up to 0.10.0).
 - A list of operations that is not a group names a missing product of an operation with itself
   as its square, "the square of operation 1", in the point groups and in the plane (for a point
   and, by the linear parts, for a direction or an edge) (#233). Before, it said "the product of

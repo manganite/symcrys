@@ -71,7 +71,7 @@ describe('isEnantiomorphicOf and a list that generates no finite group (#233)', 
 
   // A rotation by 0.1 rad generates no finite group: isCentrosymmetricOf refuses it, and so does
   // isEnantiomorphicOf, in both point-group entry points.
-  it.fails('refuses a rotation by an angle that is not 360°/n, as isCentrosymmetricOf does (#233)', () => {
+  it('refuses a rotation by an angle that is not 360°/n, as isCentrosymmetricOf does (#233)', () => {
     const list = [rotation(0.1)];
     expect(() => classes.isCentrosymmetricOf(list)).toThrow(/no finite point group/);
     expect(() => classes.isEnantiomorphicOf(list)).toThrow(/no finite point group/);
@@ -83,5 +83,15 @@ describe('isEnantiomorphicOf and a list that generates no finite group (#233)', 
   it('answers for a finite group, as isCentrosymmetricOf does', () => {
     const c5 = [0, 1, 2, 3, 4].map((k) => rotation((2 * Math.PI * k) / 5));
     expect([classes.isCentrosymmetricOf(c5), classes.isEnantiomorphicOf(c5)]).toEqual([false, true]);
+    // C7h: a sevenfold rotation and the mirror perpendicular to it, improper.
+    const mirror = {
+      cartesian: [
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, -1],
+      ] as unknown as classes.Mat3,
+    };
+    const c7h = [rotation((2 * Math.PI) / 7), mirror];
+    expect([classes.isCentrosymmetricOf(c7h), classes.isEnantiomorphicOf(c7h)]).toEqual([false, false]);
   });
 });
