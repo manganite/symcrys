@@ -4,7 +4,7 @@
  *
  * Hoshi gives the form for the limit groups D∞h and C∞v. At rank 4 a sixfold axis already makes the
  * plane perpendicular to it isotropic, so the forms of 6/mmm and 6mm equal those of the limit groups
- * exactly (the argument is set out in birss-app's fixture, from which this test is moved). Hoshi
+ * exactly. Hoshi
  * also imposes tracelessness, Q_ii = 0, which is not a symmetry and not part of `'ij_kl'`. So:
  *
  * 1. the relations of Eq. (11) and the in-plane closure L1111 = L1122 + 2·L1212 of Eq. (12), which

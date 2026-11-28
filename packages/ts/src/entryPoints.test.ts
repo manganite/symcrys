@@ -325,7 +325,7 @@ describe('the crystallographic API refuses what involves time reversal', () => {
 
 describe('every function for a list of Cartesian operations refuses a matrix that is not orthogonal', () => {
   // A stretch is no point operation; a function that took it would give a result that looks valid
-  // and is wrong (siteSymmetry did so up to 0.8.0).
+  // and is wrong.
   const stretch = {
     cartesian: [
       [2, 0, 0],

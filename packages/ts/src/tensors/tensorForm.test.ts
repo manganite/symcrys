@@ -639,10 +639,10 @@ describe('rotateTensors', () => {
 
   it('refuses lists of other lengths, wrong rotations and wrong tensors, naming the one', () => {
     const v = [1, 0, 0];
-    // One tensor or rotation is singular in the message (review of #249).
+    // One tensor or rotation is singular in the message.
     expect(() => rotateTensors([v], [R1, R1], spec(1))).toThrow(/^1 tensor and 2 rotations:/);
     expect(() => rotateTensors([], [R1], spec(1))).toThrow(/^0 tensors and 1 rotation:/);
-    // A rotation with a wrong row is one rotation with that row, not a list (review of #249).
+    // A rotation with a wrong row is one rotation with that row, not a list.
     const badRow = [[1, 0, 0], [0, 1, 0], [[0], 0, 1]] as unknown as Mat3; // prettier-ignore
     expect(() => rotateTensors([v], badRow, spec(1))).toThrow(/Row 2 of the rotation must be 3 finite numbers/);
     expect(() => rotateTensors([v, v, v], [R1, R1], spec(1))).toThrow(
@@ -700,8 +700,8 @@ describe('tensorFormOf', () => {
 
   it('takes its parameters from the pivots of the reduction, also for operations with float noise (#88)', () => {
     // Noise below the orthogonality check leaves entries in the basis that are too small to be a
-    // pivot; before #88 the parameters were read as the first non-zero entry of each row, and
-    // 4mm with a noise of 1e-9 gave the parameters xxx, zxx, zzz instead of xxz, zxx, zzz.
+    // pivot; read as the first non-zero entry of each row, the parameters of 4mm with a noise of
+    // 1e-9 would be xxx, zxx, zzz instead of xxz, zxx, zzz.
     const noisy = (ops: readonly CartesianOperation[], eps: number): CartesianOperation[] =>
       ops.map((op) => ({ ...op, cartesian: op.cartesian.map((row) => row.map((x) => x + eps)) as unknown as Mat3 }));
     for (const key of POINT_GROUP_KEYS) {

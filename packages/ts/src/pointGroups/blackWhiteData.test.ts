@@ -1,9 +1,9 @@
 /**
- * The ITC data of the black-and-white groups (blackWhiteData.ts, #122 PR 2c) and the API. The API
+ * The ITC data of the black-and-white groups (blackWhiteData.ts) and the API. The API
  * reads the settings, defaults, symbols and operations of these groups from these data, so this
  * test checks the wiring and the derivation: one default per group; half of the class's operations
  * carry time reversal; the API gives the data's operations in the same order. That the output did
- * not change is checked by the ITC baseline pins (#121, itcBaseline.pins.test.ts), correctness by
+ * not change is checked by the ITC baseline pins (itcBaseline.pins.test.ts), correctness by
  * blackWhiteData.reference.test.ts and magnetic.reference.test.ts.
  */
 

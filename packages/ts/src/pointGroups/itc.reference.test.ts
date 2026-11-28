@@ -18,7 +18,7 @@ import { symbol as itaSymbol } from '../crystalClasses.js';
 import { ITC_SETTINGS, type ItcSettingFixture } from './itcSettings.fixtures.js';
 import { POINT_GROUP_KEYS, findPointGroup, operations, settings, type PointGroupKey } from './pointGroups.js';
 
-// --- Lattice bases (the #6 decision, typed independently of src/lattice.ts) -------------------------
+// --- Lattice bases (docs/conventions.md, "Cartesian frame"; typed independently of src/lattice.ts) ----
 
 const ORTHONORMAL: M = [
   [1, 0, 0],
@@ -101,7 +101,7 @@ const TABLE_2111 = rows2111
 
 /**
  * The crystal system of a key, from ITA Table 2.1.1.1 (D3h is printed there as -62m; the key is
- * -6m2, #17).
+ * -6m2, docs/conventions.md, "Keys").
  */
 function crystalSystemOf(key: PointGroupKey): string {
   let system = '';
@@ -199,7 +199,7 @@ describe('ITC settings fixture against print', () => {
     }
   });
 
-  it('Table 2.1.1.1 lists the 32 keys, except that it prints D3h as -62m (key -6m2, #17)', () => {
+  it('Table 2.1.1.1 lists the 32 keys, except that it prints D3h as -62m (key -6m2)', () => {
     expect(TABLE_2111).toHaveLength(32);
     expect(TABLE_2111.map((s) => (s === '-62m' ? '-6m2' : s)).sort()).toEqual([...POINT_GROUP_KEYS].sort());
   });

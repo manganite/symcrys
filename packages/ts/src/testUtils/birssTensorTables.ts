@@ -2,8 +2,6 @@
  * Readers for Birss's Tables 4a–4f (references/birss/), which give the form of tensors of rank 0
  * to 4 for the 32 classes in Birss's frame (test-only code). Each class row is turned into linear
  * relations among the 3^rank components, read as Birss prints them; nothing comes from symcrys.
- * Moved from birss-app (`src/services/testUtils/birssTableParsers.ts` and the readers in
- * `tables4e.reference.test.ts`), where the reading of each table was worked out and checked.
  */
 
 import { readReference, tableRows } from './references.js';
@@ -68,8 +66,8 @@ export const T4D = rowsByLetter('birss/table-4d.md'); // [xx, yy, zz, xy, yx, xz
 /**
  * Relations of a rank-0 to rank-2 row. A cell `0` vanishes; a cell naming a component (with or
  * without a minus sign) sets the column's component equal to it. Table 4d's `xz(2)` and `yz(2)`
- * columns stand for the pairs {xz, zx} and {yz, zy}, each free or vanishing together (the reading
- * worked out in birss-app: row A2 then has 9 independent components).
+ * columns stand for the pairs {xz, zx} and {yz, zy}, each free or vanishing together (so that row
+ * A2 has 9 independent components).
  */
 export function relationsLowRank(rank: 0 | 1 | 2, letter: string): Relation[] {
   const table = rank === 0 ? T4B : rank === 1 ? T4C : T4D;

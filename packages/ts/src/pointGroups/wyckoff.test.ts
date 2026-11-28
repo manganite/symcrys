@@ -238,8 +238,8 @@ describe('siteSymmetry', () => {
   });
 
   it('gives a subgroup whose element holds the set direction also at a tolerance far beyond any use', () => {
-    // 422 at 0.95 (before, the operations that moved this direction by up to 0.95 generated a group
-    // fixing no direction, and it threw): the most special element within 0.95 is taken.
+    // 422 at 0.95: the operations that move this direction by up to 0.95 generate a group fixing no
+    // direction; the most special element within 0.95 is taken.
     expectSubgroupOnElement(operations('422'), [0.9018, 0.3462, 0.2588], 0.95);
   });
 
@@ -307,9 +307,9 @@ describe('siteSymmetry', () => {
     }
   });
 
-  it('gives a subgroup at a tolerance near 1, where the closure of #91 gave none', () => {
-    // Found by a scan of the review of #91: this once returned 10 of the 24 operations of 6221', no
-    // subgroup; the site symmetry of the most special element within the tolerance is one.
+  it('gives a subgroup at a tolerance near 1 (#91)', () => {
+    // The site symmetry of the most special element within the tolerance is a subgroup here too (10
+    // of the 24 operations of 6221' would be none).
     expectSubgroupOnElement(operations("6221'"), [-0.655, 0.766, 0.415], 0.99);
   });
 

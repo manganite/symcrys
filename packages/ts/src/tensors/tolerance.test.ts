@@ -65,8 +65,8 @@ describe('rounded operations of the 122 groups in a general orientation give the
     [s * 0.8, c * 0.8, 0.6],
   ];
   const rt = r.map((_, i) => r.map((row) => row[i])) as unknown as Mat3;
-  // Every setting: the review of #89 found wrong counts for mm2 settings 2 and 3 at 5 decimals,
-  // when the rank was read off the pivots instead of the trace of the projection.
+  // Every setting: mm2 settings 2 and 3 at 5 decimals, where the rank read off the pivots instead of
+  // the trace of the projection would give wrong counts, included.
   for (const key of MAGNETIC_POINT_GROUP_KEYS) {
     for (const s of settings(key)) {
       it(`${key}, setting ${s.index}: rounded to 4, 5 and 6 decimals after a rotation`, () => {
