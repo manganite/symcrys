@@ -161,7 +161,7 @@ export function listGroupData(operations: readonly ExactOperation[]): GroupData 
       const k = operations.findIndex((op) => equalModLattice(op, product));
       if (k < 0) {
         throw new RangeError(
-          `The operations are not a group: the product of operations ${i} and ${j}, ${formatOperation(reduceModLattice(product))}, is not among them modulo the lattice (give all operations, not only generators)`,
+          `The operations are not a group: ${i === j ? `the square of operation ${i}` : `the product of operations ${i} and ${j}`}, ${formatOperation(reduceModLattice(product))}, is not among them modulo the lattice (give all operations, not only generators)`,
         );
       }
       return k;
