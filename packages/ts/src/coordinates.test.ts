@@ -534,7 +534,7 @@ describe('changeOfCoordinates: the largest denominator at a small tolerance (#23
 describe('changeOfCoordinates: an operation is named by its index, counted from 0 (#233)', () => {
   // GUIDE §5: indices into lists are 0-based, as in every other message of an operation.
   it.fails('names the first operation 0 (#233)', () => {
-    const I = [
+    const I: Mat3 = [
       [1, 0, 0],
       [0, 1, 0],
       [0, 0, 1],
@@ -557,5 +557,14 @@ describe('changeOfCoordinates: an operation is named by its index, counted from 
         { operations: [{ matrix: [[1, 0, 0]], translation: [0, 0] }] },
       ),
     ).toThrow(/operation 0\b/);
+    // The second operation (index 1) with det W = 2: another of the messages.
+    const singular: Mat3 = [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 2],
+    ];
+    expect(() =>
+      classes.changeOfCoordinates({ linearPart: I }, { operations: [{ matrix: I }, { matrix: singular }] }),
+    ).toThrow(/operation 1 has det W/);
   });
 });
