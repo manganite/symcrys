@@ -77,7 +77,12 @@ describe('an operation record refuses a key it does not know (#273)', () => {
   });
 
   it.fails('refuses timeReversal in the plane, which has no time reversal (#273)', () => {
-    const records = plane.operations('p4mm').map((op) => ({ ...op, timeReversal: true }));
-    for (const [fn, call] of Object.entries(planeCalls)) expect(() => call(records), fn).toThrow(/timeReversal/);
+    for (const timeReversal of [true, false]) {
+      const records = plane.operations('p4mm').map((op) => ({ ...op, timeReversal }));
+      for (const [fn, call] of Object.entries(planeCalls)) {
+        expect(() => call(records), fn).toThrow(RangeError);
+        expect(() => call(records), fn).toThrow(/timeReversal/);
+      }
+    }
   });
 });
