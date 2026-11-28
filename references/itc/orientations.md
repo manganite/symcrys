@@ -44,8 +44,8 @@ Transcription conventions: a leading `-` is an overbar (`-4'` for 4̄′), `'` i
 `[ ]` marks a symbol printed in square brackets (another orientation with the same tensor form).
 "Group" is the symcrys key of the group. "Orientation" is the full symbol read along x, y, z for the
 monoclinic and orthorhombic groups, along z, x, y for the trigonal and hexagonal groups and z, x, xy
-for the tetragonal groups (ITC Vol. D § 1.5.7.1, p. 134), as symcrys writes its settings; a
-monoclinic short symbol (printed `2/m'`) gets its unique axis from the place the note names. The
+for the tetragonal groups (ITC Vol. D § 1.5.7.1, p. 134); a monoclinic short symbol (printed
+`2/m'`) gets its unique axis from the place the note names. The
 standard orientation is the one of ITC Vol. D Table 1.5.2.3 for the magnetic groups and the symcrys
 default for the crystal classes (`docs/conventions.md`, "Settings"); a printed standard
 orientation is not listed.

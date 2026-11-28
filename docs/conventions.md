@@ -343,10 +343,11 @@ hexagonal and trigonal, by 30°; each result is the setting of the class with th
 with their time reversal, kept once; for a trigonal group, last, the setting of the class with
 rhombohedral axes that has the operations of the default. Their symbols are written from their
 operations. A test checks them against the inventory of the orientations ITC prints
-(`references/itc/orientations.md`): every printed orientation is a further setting of its group,
-and every further setting of a class or black-and-white group without rhombohedral axes is printed
-(`orientations.reference.test.ts`); where a transcribed table prints a setting (ITC Vol. D Tables
-1.5.2.3, pp. 111–112; 1.5.2.4, p. 113; 1.5.7.1, p. 135; 1.5.8.1, p. 139) the tests compare its symbol and operations with print.
+(`references/itc/orientations.md`): every printed orientation, read as a group along the
+directions it names, is exactly one further setting of its group, and every further setting of a
+class or black-and-white group without rhombohedral axes is printed (`orientations.reference.test.ts`);
+where a transcribed table prints a setting (ITC Vol. D Tables 1.5.2.3, pp. 111–112; 1.5.2.4, p. 113;
+1.5.7.1, p. 135; 1.5.8.1, p. 139) the tests compare its symbol and operations with print.
 
 **The six settings of `2'm'm`.** `2'm'm` (C2v(Cs)) is the one orthorhombic group whose three
 elements all differ, so every permutation of the axes gives a further orientation: six in all, and
