@@ -108,6 +108,9 @@ All notable changes to symcrys are recorded here. The format follows
   a key and has one that is no field of an operation is refused for that key, as in TypeScript. The
   parameters and angles of a cell name an unknown field in the same words,
   `the record of the parameters has the unknown field "d" (it takes a, b, gamma)`.
+- `PlaneCellOperation`, the record of `residualOperationsOf` of `symcrys/plane`, has
+  `timeReversal?: false`, as `CellOperation` of `symcrys`, so that an operation with
+  `timeReversal: true` is refused by the type check too (#233).
 
 ### Fixed
 
