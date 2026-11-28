@@ -7,8 +7,8 @@
  *
  * - packages/ts/src/pointGroups/itcBaseline.pins.json: every key of the magnetic API in every ITC
  *   setting, and the crystallographic API for the 32 classes (symbols, searches, operations,
- *   generators, lattice operations, descriptions, symmetry directions, identification, site
- *   symmetry and orbits with and without a tolerance, Wyckoff positions, crystal forms), the tables,
+ *   generators, descriptions, symmetry directions, identification, site symmetry and orbits with and
+ *   without a tolerance, Wyckoff positions, crystal forms), the tables,
  *   tolerant and wrong inputs, and the cell, index and lattice functions on fixed inputs.
  * - packages/ts/src/tensors/itcBaseline.pins.json: the tensor forms (parameters, basis, relations)
  *   of every specification in every ITC setting, time-even for the 32 classes, time-odd for the 58
