@@ -43,8 +43,8 @@ Jahn (1949) writes [V²]² and [[V²]²] for the two rank-4 symmetries. The symb
 optical tensors with a star ([V²]\*), whose behaviour under time reversal follows from Onsager's
 theorem rather than from a time parity, are not in symcrys.
 
-A specification with the names of Birss and of symcrys before 0.11 (`parity`, `'i'`/`'c'`, `'ij'`,
-`'jk'`, `'ij_kl'`, `'voigt'`) is an error that names the current ones.
+A specification with one of the names `parity`, `'i'`/`'c'` (Birss's i- and c-tensors), `'ij'`,
+`'jk'`, `'ij_kl'` or `'voigt'` is an error whose message names the field or the value meant.
 
 Second-harmonic generation, for example, is `{ rank: 3, kind: 'polar', intrinsic: 'symmetric-last-pair' }`:
 χ<sub>ijk</sub> = χ<sub>ikj</sub>. The index symmetries are explained in the reference

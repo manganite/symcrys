@@ -144,13 +144,9 @@ export interface SettingOptions extends AxesOptions {
   readonly setting?: number | string;
 }
 
-/**
- * The second argument of `findPointGroup`: the criteria, checked. A string is the convention that
- * up to 0.10 came here (`findPointGroup(symbol, 'birss')`), a RangeError that names the change.
- */
+/** The second argument of `findPointGroup`: the criteria, checked. */
 function criteriaArgument(arg: unknown): AxesOptions | undefined {
   if (arg === undefined) return undefined;
-  if (typeof arg === 'string') rejectConventionArgument(2);
   checkOptions(arg, ['axes', 'uniqueAxis'], 'findPointGroup');
   // The values are checked here, before a group is found, so that a wrong value is an error also
   // for a symbol that names no group.
@@ -279,15 +275,13 @@ function data(key: string): GroupData {
 }
 
 /**
- * Throws for a second argument of `settings` or `findPointGroup`, which took a convention up to
- * 0.10 (`settings('32', 'birss')`): TypeScript refuses it, plain JavaScript would ignore it and
- * answer for the ITC frame. Internal.
+ * Throws for more arguments than a function takes (`settings('32', 'birss')`): TypeScript refuses
+ * them, plain JavaScript would ignore them and answer as if they were not there. Internal.
  */
-export function rejectConventionArgument(argumentCount: number): void {
-  if (argumentCount > 1) {
-    throw new RangeError(
-      'The convention argument was removed in symcrys 0.11.0: symcrys follows ITC only (CHANGELOG.md, 0.11.0)',
-    );
+export function checkArgumentCount(what: string, argumentCount: number, most: number): void {
+  if (argumentCount > most) {
+    const takes = most === 1 ? 'one argument' : `at most ${most} arguments`;
+    throw new RangeError(`${what} takes ${takes}, not ${argumentCount}`);
   }
 }
 
@@ -670,7 +664,7 @@ export function latticeSystems(key: MagneticPointGroupKey): readonly LatticeSyst
 
 /** The settings of a point group, with their symbols and the ITC default. */
 export function settings(key: MagneticPointGroupKey): readonly Setting[] {
-  rejectConventionArgument(arguments.length);
+  checkArgumentCount('settings', arguments.length, 1);
   const d = data(key);
   return deepFreeze(
     Array.from({ length: d.settingCount }, (_, i) => {
@@ -1010,7 +1004,7 @@ function keySpelling(compactTarget: string): string | undefined {
  * (`S6`).
  */
 export function findPointGroup(symbol: string, options?: AxesOptions): PointGroupInSetting | undefined {
-  if (arguments.length > 2) rejectConventionArgument(arguments.length);
+  checkArgumentCount('findPointGroup', arguments.length, 2);
   return deepFreeze(find(symbol, true, criteriaArgument(options)) as PointGroupInSetting | undefined);
 }
 
@@ -1035,6 +1029,6 @@ export function findPointGroup(symbol: string, options?: AxesOptions): PointGrou
  * (`S6`).
  */
 export function findMagneticPointGroup(symbol: string, options?: AxesOptions): IdentifiedPointGroup | undefined {
-  if (arguments.length > 2) rejectConventionArgument(arguments.length);
+  checkArgumentCount('findMagneticPointGroup', arguments.length, 2);
   return deepFreeze(find(symbol, false, criteriaArgument(options)));
 }

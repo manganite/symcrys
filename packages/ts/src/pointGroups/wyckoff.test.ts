@@ -41,8 +41,10 @@ describe('wyckoffPositions', () => {
     expect(wyckoffPositions('32', { setting: '312' })[1].siteSymmetry).toBe('..2');
   });
 
-  it('refuse the option convention, removed in 0.11.0', () => {
-    expect(() => wyckoffPositions('mmm', { convention: 'birss' } as never)).toThrow(/option convention was removed/);
+  it('refuse an option convention as an unknown option', () => {
+    expect(() => wyckoffPositions('mmm', { convention: 'birss' } as never)).toThrow(
+      /takes the options .*, not "convention"/,
+    );
     expect(() => wyckoffPosition('mmm', { cartesian: [0, 0, 1] }, { convention: 'birss' } as never)).toThrow(
       RangeError,
     );

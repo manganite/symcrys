@@ -20,9 +20,8 @@ describes the magnetic API.
 ## ITC
 
 symcrys follows ITC: Vol. A (6th ed., 2016) for the 32 crystal classes, Vol. D (2nd ed., 2013),
-Ch. 1.5, for the magnetic point groups (the reference edition and its exception: `GUIDE.md`, "ITC as the standard"). There is no other convention: a function given the option `convention` (with which a caller
-chose Birss's presentation before 0.11) throws a RangeError, so that such a call is not answered in
-ITC's presentation without notice. R. R. Birss, _Symmetry and Magnetism_ (North-Holland, Amsterdam,
+Ch. 1.5, for the magnetic point groups (the reference edition and its exception: `GUIDE.md`, "ITC as the standard"). There is no other convention and no option to choose
+one: an option `convention` is refused as any option a function does not know. R. R. Birss, _Symmetry and Magnetism_ (North-Holland, Amsterdam,
 1966), is an independent second print check of the ITC output ("Birss as a second print check").
 
 ## Keys
@@ -1253,8 +1252,8 @@ pairs symmetric, not interchangeable: electric-quadrupole SHG, photoelasticity) 
 `'symmetric-pairs-exchangeable'` (the pairs interchangeable too: elastic stiffness, the symmetry
 Voigt's notation uses), at rank 2 `'antisymmetric'`, and from rank 2 `'totally-symmetric'` (SHG
 under Kleinman's condition). An index symmetry that does not apply at the rank is an error, and so
-is a specification with the names of Birss and of symcrys before 0.11 (`parity`, `'i'`/`'c'`,
-`'ij'`, `'jk'`, `'ij_kl'`, `'voigt'`), which names the current ones.
+is a specification with one of the names `parity`, `'i'`/`'c'` (Birss's i- and c-tensors), `'ij'`,
+`'jk'`, `'ij_kl'` or `'voigt'`, whose message names the field or the value meant.
 
 **Components** are numbered by a flat index: indices (i₁, …, iₙ) with x, y, z = 0, 1, 2 give
 i₁·3ⁿ⁻¹ + … + iₙ, the first index varying slowest (the order of a NumPy array of shape (3,)·n in C

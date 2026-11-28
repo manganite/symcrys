@@ -183,7 +183,9 @@ describe('a tensor form', () => {
     expect(tensorForm('2', spec(1)).parameters).toEqual([[1]]);
     expect(tensorForm('2', spec(1), { setting: 2 }).parameters).toEqual([[2]]);
     expect(tensorForm('2', spec(1), { setting: '1 1 2' }).parameters).toEqual([[2]]);
-    expect(() => tensorForm('2', spec(1), { convention: 'birss' } as never)).toThrow(/option convention was removed/);
+    expect(() => tensorForm('2', spec(1), { convention: 'birss' } as never)).toThrow(
+      /takes the options .*, not "convention"/,
+    );
   });
 
   it('time-odd tensors equal time-even ones for the 32 classes, which have no time reversal', () => {
@@ -364,13 +366,17 @@ describe("the index symmetries 'antisymmetric' and 'totally-symmetric'", () => {
   });
 });
 
-describe('the names of a tensor specification up to 0.10', () => {
-  it('are refused with the names that replace them', () => {
-    const old = { rank: 3, parity: 'polar', timeParity: 'i', intrinsic: 'jk' } as unknown as TensorSpec;
-    expect(() => tensorForm('1', old)).toThrow(/named kind since symcrys 0.11/);
-    expect(() => tensorForm('1', { ...spec(3), timeParity: 'c' as never })).toThrow(/'c' up to symcrys 0.10 is 'odd'/);
+describe('other names of the fields and values of a tensor specification', () => {
+  it('are refused with the names meant', () => {
+    const other = { rank: 3, parity: 'polar', timeParity: 'i', intrinsic: 'jk' } as unknown as TensorSpec;
+    expect(() => tensorForm('1', other)).toThrow(
+      "The kind of a tensor is the field kind ('polar' or 'axial'), not parity",
+    );
+    expect(() => tensorForm('1', { ...spec(3), timeParity: 'c' as never })).toThrow(
+      `The time parity of a tensor is 'even' or 'odd', not "c" ('c' is 'odd')`,
+    );
     expect(() => tensorForm('1', { ...spec(3), intrinsic: 'jk' as never })).toThrow(
-      /'jk' up to symcrys 0.10 is 'symmetric-last-pair'/,
+      `Unknown intrinsic symmetry: "jk" ('jk' is 'symmetric-last-pair')`,
     );
     expect(() => tensorForm('1', { ...spec(4), intrinsic: 'voigt' as never })).toThrow(
       /'symmetric-pairs-exchangeable'/,
@@ -837,7 +843,7 @@ describe('magnetic point groups', () => {
 
 describe('a name of Object.prototype in a specification (#233)', () => {
   // A name such as 'toString' is an unknown value, refused with the message for any other one;
-  // it is not one of the names of symcrys up to 0.10.
+  // it is not one of the other names of a value ('i', 'jk', …), whose message names the value meant.
   const names = ['toString', '__proto__', 'constructor'];
 
   it('an unknown time parity (#233)', () => {
@@ -847,7 +853,7 @@ describe('a name of Object.prototype in a specification (#233)', () => {
       );
       expect(() =>
         tensorForm('m', { rank: 1, kind: 'polar', timeParity: name as never, intrinsic: 'none' }),
-      ).not.toThrow(/up to symcrys/);
+      ).not.toThrow(/\('\w+' is '/);
     }
   });
 
@@ -856,7 +862,7 @@ describe('a name of Object.prototype in a specification (#233)', () => {
       expect(() => tensorForm('m', { ...spec(2), intrinsic: name as never })).toThrow(
         `Unknown intrinsic symmetry: "${name}"`,
       );
-      expect(() => tensorForm('m', { ...spec(2), intrinsic: name as never })).not.toThrow(/up to symcrys/);
+      expect(() => tensorForm('m', { ...spec(2), intrinsic: name as never })).not.toThrow(/\('\w+' is '/);
     }
   });
 });

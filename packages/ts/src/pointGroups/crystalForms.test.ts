@@ -119,9 +119,9 @@ describe('crystalForms', () => {
     expect(crystalForms('2', { setting: 2 }).at(-1)?.millerIndices).toBe('0,0,1');
   });
 
-  it('refuse the option convention, removed in 0.11.0', () => {
+  it('refuse an option convention as an unknown option', () => {
     expect(() => crystalForms('mmm', { convention: 'birss' } as never)).toThrow(RangeError);
-    expect(() => crystalForms('mmm', { convention: 'itc' } as never)).toThrow(/option convention was removed/);
+    expect(() => crystalForms('mmm', { convention: 'itc' } as never)).toThrow(/takes the options .*, not "convention"/);
   });
 
   it('reject an unknown setting', () => {

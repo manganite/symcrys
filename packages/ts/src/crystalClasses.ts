@@ -309,10 +309,10 @@ function timeEven(specOrName: TensorSpec | TensorPropertyName): MagneticTensorSp
     throw new RangeError(`A time-odd tensor (timeParity '${timeParity}'): ${USE_MAGNETIC}`);
   }
   if (timeParity !== undefined && timeParity !== 'even') {
-    // The shared check names the values and the names up to 0.10 ('i', 'c').
+    // The shared check names the values, and the value meant by 'i' or 'c'.
     return { ...specOrName, timeParity: timeParity as never };
   }
-  // The other fields are passed on as they are, so that the shared check reports a field of 0.10 (parity).
+  // The other fields are passed on as they are, so that the shared check reports a field it does not take (parity).
   return { ...specOrName, timeParity: 'even' };
 }
 
@@ -401,13 +401,13 @@ export function pointGroups(): readonly PointGroup[] {
  * (`S6`).
  */
 export function findPointGroup(symbol: string, options?: AxesOptions): IdentifiedPointGroup | undefined {
-  if (arguments.length > 2) groups.rejectConventionArgument(arguments.length);
+  groups.checkArgumentCount('findPointGroup', arguments.length, 2);
   return deepFreeze(groups.findPointGroup(symbol, options));
 }
 
 /** The settings of a crystal class, with their symbols and the ITC default. */
 export function settings(key: PointGroupKey): readonly Setting[] {
-  groups.rejectConventionArgument(arguments.length);
+  groups.checkArgumentCount('settings', arguments.length, 1);
   return deepFreeze(groups.settings(classKey(key)));
 }
 

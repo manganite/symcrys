@@ -146,7 +146,7 @@ export interface SignedPermutation {
   readonly sign: 1 | -1;
 }
 
-/** The names of the fields and values up to 0.10, with those that replace them. */
+/** Other names of the values (Birss's `i` and `c`, `ij`, `jk`, `ij_kl`, `voigt`), with the values they mean. */
 const RENAMED_INTRINSIC: Readonly<Record<string, IntrinsicSymmetry>> = {
   ij: 'symmetric-first-pair',
   jk: 'symmetric-last-pair',
@@ -162,9 +162,7 @@ const SPEC_FIELDS: readonly string[] = ['rank', 'kind', 'timeParity', 'intrinsic
 function checkSpec(spec: TensorSpec): SignedPermutation[] {
   const { rank, kind, timeParity, intrinsic } = spec;
   if ('parity' in spec) {
-    throw new RangeError(
-      `The field parity of a tensor specification is named kind since symcrys 0.11 ('polar' or 'axial')`,
-    );
+    throw new RangeError(`The kind of a tensor is the field kind ('polar' or 'axial'), not parity`);
   }
   const unknown = Object.keys(spec).filter((k) => !SPEC_FIELDS.includes(k));
   if (unknown.length > 0) {
@@ -181,7 +179,7 @@ function checkSpec(spec: TensorSpec): SignedPermutation[] {
         : undefined;
     throw new RangeError(
       `The time parity of a tensor is 'even' or 'odd', not ${shown(timeParity)}` +
-        (renamed ? ` ('${timeParity}' up to symcrys 0.10 is '${renamed}')` : ''),
+        (renamed ? ` ('${timeParity}' is '${renamed}')` : ''),
     );
   }
   const swap = (a: number, b: number, sign: 1 | -1 = 1): SignedPermutation => {
@@ -220,7 +218,7 @@ function checkSpec(spec: TensorSpec): SignedPermutation[] {
           : undefined;
       throw new RangeError(
         `Unknown intrinsic symmetry: ${shown(intrinsic)}` +
-          (renamed ? ` ('${intrinsic as string}' up to symcrys 0.10 is '${renamed}')` : ''),
+          (renamed ? ` ('${intrinsic as string}' is '${renamed}')` : ''),
       );
     }
   }
