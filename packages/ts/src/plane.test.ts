@@ -1361,7 +1361,7 @@ describe('a point set onto its element: for a key and for a list of operations a
     [0.3, 0.6002],
   ];
 
-  it.fails('siteSymmetryOf and orbitOf give the point of siteSymmetry and orbit (#233)', () => {
+  it('siteSymmetryOf and orbitOf give the point of siteSymmetry and orbit (#233)', () => {
     for (const key of plane.PLANE_GROUP_KEYS) {
       for (const point of POINTS) {
         const ofKey = plane.siteSymmetry(key, { point }, { tolerance: 0.01 });
@@ -1374,7 +1374,7 @@ describe('a point set onto its element: for a key and for a list of operations a
     }
   });
 
-  it.fails('a key keeps the free coordinate on a line of a centred group (#233)', () => {
+  it('a key keeps the free coordinate on a line of a centred group (#233)', () => {
     // cm and c2mm: the line through the centring translation (1/2, 1/2) + (0, y).
     expect(plane.siteSymmetry('cm', { point: [0.501, 0.002] }, { tolerance: 0.01 }).point).toEqual([0.5, 0.002]);
     expect(plane.orbit('cm', { point: [0.501, 0.002] }, { tolerance: 0.01 })[0].point).toEqual([0.5, 0.002]);
@@ -1382,7 +1382,7 @@ describe('a point set onto its element: for a key and for a list of operations a
     expect(nearest?.point).toEqual([0.5, 0.002]);
   });
 
-  it.fails('a list keeps a free coordinate and sets a fixed one to the nearest double (#233)', () => {
+  it('a list keeps a free coordinate and sets a fixed one to the nearest double (#233)', () => {
     expect(plane.siteSymmetryOf(plane.operations('pm'), { point: [0.001, 0.3] }, { tolerance: 0.01 }).point).toEqual([
       0, 0.3,
     ]);

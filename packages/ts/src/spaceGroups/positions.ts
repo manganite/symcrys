@@ -226,6 +226,43 @@ export function planeSiteSymmetry(
 }
 
 /**
+ * The common denominator of the coordinates of the symmetry elements of the plane: 4·lcm(1, …, 12).
+ * A translation is read with a denominator of at most 12, and a rotation point divides it by
+ * det(I − W), at most 4.
+ */
+const ELEMENT_DENOMINATOR = 110880;
+
+/** The numerator of a coordinate of an element over `ELEMENT_DENOMINATOR`, an integer. */
+const numerator = (v: number): number => Math.round(v * ELEMENT_DENOMINATOR);
+
+/** The coordinate N/`ELEMENT_DENOMINATOR` in [0, 1), the nearest double of that fraction. */
+const onFraction = (n: number): number =>
+  (((n % ELEMENT_DENOMINATOR) + ELEMENT_DENOMINATOR) % ELEMENT_DENOMINATOR) / ELEMENT_DENOMINATOR;
+
+/**
+ * The nearest point to `p` on a line n·x = c + m (m integer, n a primitive integer normal, its first
+ * nonzero component positive), per coordinate: along a line parallel to an axis the fixed coordinate
+ * is the nearest double of its fraction and the other stays p's; along another line both move by
+ * the same amount s, |s| = |n·p − c − m|/‖n‖₁, the distance. The one projection of a point onto a line
+ * of the plane, for a key and for a list of operations.
+ */
+function ontoLine(p: readonly number[], n: readonly number[], c: number): { on: number[]; d: number } {
+  const np = n[0] * p[0] + n[1] * p[1];
+  const N = numerator(c) + Math.round(np - numerator(c) / ELEMENT_DENOMINATOR) * ELEMENT_DENOMINATOR;
+  const s = (np - N / ELEMENT_DENOMINATOR) / (Math.abs(n[0]) + Math.abs(n[1]));
+  const d = Math.abs(s);
+  if (n[1] === 0) return { on: [onFraction(N), p[1]], d };
+  if (n[0] === 0) return { on: [p[0], onFraction(N)], d };
+  return { on: [p[0] - s * Math.sign(n[0]), p[1] - s * Math.sign(n[1])], d };
+}
+
+/** The primitive integer vector along `v`, its first nonzero component positive. */
+function primitiveNormal(v: readonly number[]): number[] {
+  const g = gcd(Math.abs(v[0]), Math.abs(v[1])) * (v[0] !== 0 ? Math.sign(v[0]) : Math.sign(v[1]));
+  return [v[0] / g, v[1] / g];
+}
+
+/**
  * `planeSiteSymmetry` under any group (`GroupData`): a plane group, or a list of a caller. The tolerance
  * measures the distance to the symmetry element, per coordinate modulo the lattice, as the Wyckoff
  * position of a key does: the site symmetry is that of the most special element (a rotation point or
@@ -284,31 +321,34 @@ export function siteSymmetryIn(
         for (let j = -1; j <= 1; j++) {
           const rhs = [w[0] + t0[0] + i, w[1] + t0[1] + j];
           const x = [(m[1][1] * rhs[0] - m[0][1] * rhs[1]) / dm, (-m[1][0] * rhs[0] + m[0][0] * rhs[1]) / dm];
-          const nearest = x.map((v, k) => p[k] + (v - p[k] - Math.round(v - p[k])));
-          consider(nearest, undefined, apart(p, x));
+          // The rotation point as the nearest doubles of its fractions, in [0, 1).
+          consider(
+            x.map((v) => onFraction(numerator(v))),
+            undefined,
+            apart(p, x),
+          );
         }
     } else {
-      // A reflection: (I − W)/2 = P is idempotent; (I − W)x = w + t has a solution exactly when
-      // P(w + t) = w + t, then x₀ = (w + t)/2 and the line x₀ + s·v with v along (I + W). A glide
-      // reflection has no such t.
-      const P = [
-        [(1 - a) / 2, -b / 2],
-        [-c / 2, (1 - d) / 2],
+      // A reflection: the rows of I − W are multiples of the normal n of its line, r = g·n for a
+      // nonzero row; (I − W)x = w + t has a solution exactly when the other row h·n agrees, then the
+      // line is n·x = (w + t)ₖ/g. The translates t = 0, …, |g| − 1 give every line modulo the
+      // lattice. A glide reflection has none.
+      const rows = [
+        [1 - a, -b],
+        [-c, 1 - d],
       ];
-      const v = [1 + a, c].some((x) => x !== 0) ? [1 + a, c] : [b, 1 + d];
-      for (let i = -2; i <= 2; i++)
-        for (let j = -2; j <= 2; j++) {
-          const rhs = [w[0] + i, w[1] + j];
-          const Prhs = [P[0][0] * rhs[0] + P[0][1] * rhs[1], P[1][0] * rhs[0] + P[1][1] * rhs[1]];
-          if (Math.abs(Prhs[0] - rhs[0]) > ROUNDING_EPSILON || Math.abs(Prhs[1] - rhs[1]) > ROUNDING_EPSILON) continue;
-          const x0 = [rhs[0] / 2, rhs[1] / 2];
-          for (let k = -1; k <= 1; k++)
-            for (let l = -1; l <= 1; l++) {
-              const base = [x0[0] + Math.round(p[0] - x0[0]) + k, x0[1] + Math.round(p[1] - x0[1]) + l];
-              const { t, d: distance } = nearestOnLine([p[0] - base[0], p[1] - base[1]], v, undefined);
-              consider([base[0] + t * v[0], base[1] + t * v[1]], v, distance);
-            }
-        }
+      const k = rows[0][0] !== 0 || rows[0][1] !== 0 ? 0 : 1;
+      const n = primitiveNormal(rows[k]);
+      const g = rows[k][0] !== 0 ? rows[k][0] / n[0] : rows[k][1] / n[1];
+      const other = rows[1 - k];
+      const h = other[0] !== 0 ? other[0] / n[0] : other[1] !== 0 ? other[1] / n[1] : 0;
+      for (let t = 0; t < Math.abs(g); t++) {
+        const line = (w[k] + t) / g;
+        const rest = h * line - w[1 - k];
+        if (Math.abs(rest - Math.round(rest)) > ROUNDING_EPSILON) continue;
+        const { on, d: distance } = ontoLine(p, n, line);
+        consider(on, [-n[1], n[0]], distance);
+      }
     }
   }
   // The identity is in every group, at distance 0.
@@ -387,29 +427,12 @@ function norm(r: readonly number[], b: Mat2 | undefined): number {
   return Math.hypot(x[0], x[1]);
 }
 
-/**
- * The smallest distance of r to a multiple of v, and the multiple: Euclidean in the basis B (by
- * projection) or per coordinate (the largest of the two components; the minimum over t of
- * max(|r₁ − t v₁|, |r₂ − t v₂|) lies where a component vanishes or the two are equal).
- */
-function nearestOnLine(r: readonly number[], v: readonly number[], b: Mat2 | undefined): { t: number; d: number } {
-  if (b) {
-    const x = cartesian(b, r);
-    const y = cartesian(b, v);
-    const t = dot2(x, y) / dot2(y, y);
-    return { t, d: Math.hypot(x[0] - t * y[0], x[1] - t * y[1]) };
-  }
-  const candidates: number[] = [];
-  if (v[0] !== 0) candidates.push(r[0] / v[0]);
-  if (v[1] !== 0) candidates.push(r[1] / v[1]);
-  if (v[0] !== v[1]) candidates.push((r[0] - r[1]) / (v[0] - v[1]));
-  if (v[0] !== -v[1]) candidates.push((r[0] + r[1]) / (v[0] + v[1]));
-  let best = { t: 0, d: Infinity };
-  for (const t of candidates) {
-    const d = norm([r[0] - t * v[0], r[1] - t * v[1]], undefined);
-    if (d < best.d) best = { t, d };
-  }
-  return best;
+/** The smallest Euclidean distance of r to a multiple of v in the basis B (by projection), and the multiple. */
+function nearestOnLine(r: readonly number[], v: readonly number[], b: Mat2): { t: number; d: number } {
+  const x = cartesian(b, r);
+  const y = cartesian(b, v);
+  const t = dot2(x, y) / dot2(y, y);
+  return { t, d: Math.hypot(x[0] - t * y[0], x[1] - t * y[1]) };
 }
 
 /** A reduced basis of a lattice: the integer columns u (lattice coordinates) and the Cartesian columns a, b they give. */
@@ -477,12 +500,11 @@ export function planeWyckoffDistances(key: string, given: readonly number[], bas
   const centrings = [[0, 0], ...entry.centring.map((t) => parsed(t).translation)];
   return planeWyckoffRows(key).map(([, , , coordinates], row) => {
     let best = { point: [...point], distance: Infinity };
-    const consider = (origin: readonly number[], v: readonly number[] | undefined) => {
+    // A line c + ℝv in the basis (Euclidean); without a basis lines go through ontoLine.
+    const consider = (origin: readonly number[], v: readonly number[]) => {
       const r = [point[0] - origin[0], point[1] - origin[1]];
-      const { t, d } = v ? nearestOnLine(r, v, basis) : { t: 0, d: norm(r, basis) };
-      if (d < best.distance) {
-        best = { point: v ? [origin[0] + t * v[0], origin[1] + t * v[1]] : [...origin], distance: d };
-      }
+      const { t, d } = nearestOnLine(r, v, basis!);
+      if (d < best.distance) best = { point: [origin[0] + t * v[0], origin[1] + t * v[1]], distance: d };
     };
     for (const expression of coordinates) {
       const op = parsed(expression);
@@ -497,6 +519,13 @@ export function planeWyckoffDistances(key: string, given: readonly number[], bas
           // The family of lines c + k·w + ℝv: every lattice translate lies on one of them.
           const g = gcd(free[0][0], free[0][1]);
           const v = [free[0][0] / g, free[0][1] / g];
+          if (!basis) {
+            // Per coordinate, the one projection onto a line (ontoLine), as for a list of operations.
+            const n = primitiveNormal([v[1], -v[0]]);
+            const { on, d } = ontoLine(point, n, n[0] * c[0] + n[1] * c[1]);
+            if (d < best.distance) best = { point: on, distance: d };
+            continue;
+          }
           const w = complement(v);
           const q = [point[0] - c[0], point[1] - c[1]];
           const k0 = Math.round(v[0] * q[1] - v[1] * q[0]);
@@ -506,7 +535,12 @@ export function planeWyckoffDistances(key: string, given: readonly number[], bas
         const base = [Math.round(point[0] - c[0]), Math.round(point[1] - c[1])];
         if (!reduced) {
           for (let i = -1; i <= 1; i++)
-            for (let j = -1; j <= 1; j++) consider([c[0] + base[0] + i, c[1] + base[1] + j], undefined);
+            for (let j = -1; j <= 1; j++) {
+              const origin = [c[0] + base[0] + i, c[1] + base[1] + j];
+              const d = norm([point[0] - origin[0], point[1] - origin[1]], undefined);
+              // The point as the nearest doubles of its fractions, in [0, 1), as for a list.
+              if (d < best.distance) best = { point: origin.map((x) => onFraction(numerator(x))), distance: d };
+            }
           continue;
         }
         // The point in the reduced basis: R = B·q = x·a′ + y·b′; the translates within ±1 of (x, y).

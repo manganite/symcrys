@@ -116,6 +116,16 @@ All notable changes to symcrys are recorded here. The format follows
 
 ### Fixed
 
+- `symcrys/plane` sets a point near a symmetry element onto it by one projection, for a key
+  (`siteSymmetry`, `orbit`, `wyckoffPosition`, `wyckoffDistances` without a basis) and for a list
+  (`siteSymmetryOf`, `orbitOf`): a rotation point as the nearest doubles of its fractions, on a line
+  parallel to an axis the fixed coordinate as the nearest double of its fraction and the other the
+  caller's, on another line both moved by the same amount (#233). The two paths now agree to the
+  last bit. Before, `siteSymmetryOf` and `orbitOf` gave the point only up to rounding, a free
+  coordinate included (`pm`, (0.001, 0.3): (0, 0.30000000000000004)), and the key changed the free
+  coordinate on the line through the centring of `cm` and `c2mm` ((0.501, 0.002):
+  (0.5, 0.0020000000000000018)). Other points and distances of the key may change by 1 ulp. Affected
+  since 0.11.0 (the key) and 0.15.0 (the lists).
 - `isEnantiomorphicOf` (Python `is_enantiomorphic_of`), in `symcrys` and `symcrys/magnetic`,
   closes the list into a group within the tolerance first, as `isCentrosymmetricOf` does, and
   refuses a list that generates no finite group with the same RangeError (#233). Before, it asked
