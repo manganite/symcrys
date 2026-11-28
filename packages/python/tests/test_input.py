@@ -263,10 +263,10 @@ def test_the_collision_names_the_field_in_python_terms() -> None:
         magnetic.tensor_form("11'", spec)
 
 
-# --- a key that is no snake_case name is not converted onto a field (#273) ------------------------
+# --- a key that is not a snake_case name is not converted onto a field (#273) --------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#273: a key with a stray underscore is converted onto a field")
+@pytest.mark.xfail(strict=True, reason="#273: a key that is not a snake_case name is converted onto a field or renamed")
 @pytest.mark.parametrize("key", ["rank_", "_rank", "ra__nk"])
 def test_a_key_with_a_stray_underscore_is_an_unknown_field(key: str) -> None:
     spec = {key: 1, "kind": "polar", "intrinsic": "none"}
@@ -274,11 +274,18 @@ def test_a_key_with_a_stray_underscore_is_an_unknown_field(key: str) -> None:
         symcrys.tensor_form("m", spec)
 
 
-@pytest.mark.xfail(strict=True, reason="#273: a key with a stray underscore is converted onto a field")
-@pytest.mark.parametrize("key", ["unique_axis_", "unique__axis"])
+@pytest.mark.xfail(strict=True, reason="#273: a key that is not a snake_case name is converted onto a field or renamed")
+@pytest.mark.parametrize("key", ["unique_axis_", "unique__axis", "unique_Axis"])
 def test_a_key_with_a_stray_underscore_is_an_unknown_field_of_a_cell(key: str) -> None:
     with pytest.raises(symcrys.SymcrysError, match=re.escape(key)):
         symcrys.cell_transformation("mP", {key: "c"}, {})
+
+
+@pytest.mark.xfail(strict=True, reason="#273: a key that is not a snake_case name is converted onto a field")
+def test_a_key_with_a_capital_after_an_underscore_is_an_unknown_field() -> None:
+    spec = {"rank": 1, "kind": "polar", "time_Parity": "odd", "intrinsic": "none"}
+    with pytest.raises(symcrys.SymcrysError, match="time_Parity"):
+        magnetic.tensor_form("m", spec)
 
 
 @pytest.mark.xfail(strict=True, reason="#273: '__proto__' is named 'Proto' in the message")
