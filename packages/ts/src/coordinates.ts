@@ -261,34 +261,32 @@ function transform(
     if (!Array.isArray(ops)) throw new RangeError(`${who}: operations must be a list, not ${shown(ops)}`);
     // Array.from: a hole of a sparse list is undefined, and refused, not skipped.
     result.operations = Array.from(ops as unknown[]).map((op: unknown, n) => {
-      checkObject(op, `${who}: operation ${n + 1} is a record { matrix, translation }`);
-      checkFields(op, OPERATION_FIELDS[d], `${who}: operation ${n + 1}`);
+      checkObject(op, `${who}: operation ${n} is a record { matrix, translation }`);
+      checkFields(op, OPERATION_FIELDS[d], `${who}: operation ${n}`);
       const { matrix, translation } = op as GenericOperation;
       if (!isRows(matrix, d)) {
-        throw new RangeError(`${who}: the matrix W of operation ${n + 1} must be ${d} × ${d}, not ${shown(matrix)}`);
+        throw new RangeError(`${who}: the matrix W of operation ${n} must be ${d} × ${d}, not ${shown(matrix)}`);
       }
       const W = matrix.map((row) =>
         row.map((x) => {
           if (Math.abs(x - Math.round(x)) >= tolerance) {
-            throw new RangeError(
-              `${who}: the matrix W of operation ${n + 1} has integer entries, not ${shown(matrix)}`,
-            );
+            throw new RangeError(`${who}: the matrix W of operation ${n} has integer entries, not ${shown(matrix)}`);
           }
           return rational(Math.round(x));
         }),
       );
       if (rationalDeterminant(W)[1] !== 1 || Math.abs(rationalDeterminant(W)[0]) !== 1) {
-        throw new RangeError(`${who}: the matrix W of operation ${n + 1} has det W = ±1, not ${shown(matrix)}`);
+        throw new RangeError(`${who}: the matrix W of operation ${n} has det W = ±1, not ${shown(matrix)}`);
       }
       const t0 = translation === undefined ? Array.from({ length: d }, () => 0) : translation;
       if (!isVector(t0, d)) {
-        throw new RangeError(`${who}: the translation of operation ${n + 1} must be ${d} numbers, not ${shown(t0)}`);
+        throw new RangeError(`${who}: the translation of operation ${n} must be ${d} numbers, not ${shown(t0)}`);
       }
       const wExact = t0.map(position);
       const W1 = rationalProduct(rationalProduct(Q, W), P);
       if (!W1.every((row) => row.every(isInteger))) {
         throw new RangeError(
-          `${who}: operation ${n + 1} has no integral matrix in the new basis (P⁻¹WP = ${shown(floats(W1))}): ` +
+          `${who}: operation ${n} has no integral matrix in the new basis (P⁻¹WP = ${shown(floats(W1))}): ` +
             'the new basis does not span a lattice that the operation maps onto itself',
         );
       }

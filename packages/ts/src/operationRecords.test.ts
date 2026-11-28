@@ -96,7 +96,7 @@ describe('an operation record refuses a key it does not know (#273)', () => {
       for (const [fn, call] of Object.entries(calls)) {
         const message =
           fn === 'changeOfCoordinates'
-            ? `changeOfCoordinates: operation 1 is a record { matrix, translation }, not ${JSON.stringify(matrices[0])}`
+            ? `changeOfCoordinates: operation 0 is a record { matrix, translation }, not ${JSON.stringify(matrices[0])}`
             : cartesianMessage;
         expect(() => call(matrices), fn).toThrow(new RangeError(message));
       }
@@ -117,7 +117,7 @@ describe('an operation record refuses a key it does not know (#273)', () => {
     for (const [fn, call] of Object.entries(planeCalls)) {
       const message =
         fn === 'changeOfCoordinates'
-          ? 'changeOfCoordinates: operation 1 is a record { matrix, translation }, not [[1,0],[0,1]]'
+          ? 'changeOfCoordinates: operation 0 is a record { matrix, translation }, not [[1,0],[0,1]]'
           : shape;
       expect(() => call(matrices), fn).toThrow(new RangeError(message));
     }

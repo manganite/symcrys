@@ -253,7 +253,7 @@ describe('changeOfCoordinates', () => {
     // The records are checked first: an entry that is no record is named as such.
     expect(() =>
       magnetic.changeOfCoordinates({ linearPart: I }, { operations: [5, { ...op, timeReversal: true }] as never }),
-    ).toThrow(/operation 1 is a record \{ matrix, translation \}, not 5/);
+    ).toThrow(/operation 0 is a record \{ matrix, translation \}, not 5/);
     // A value that is no boolean is named as such first.
     expect(() =>
       magnetic.changeOfCoordinates({ linearPart: I }, { operations: [op, { ...op, timeReversal: 'yes' } as never] }),
@@ -532,8 +532,39 @@ describe('changeOfCoordinates: the largest denominator at a small tolerance (#23
 });
 
 describe('changeOfCoordinates: an operation is named by its index, counted from 0 (#233)', () => {
+  it('names the operation of each of its messages by its index, at 0 and at 1', () => {
+    const entries: [string, unknown, number][] = [
+      ['symcrys', classes, 3],
+      ['symcrys/magnetic', magnetic, 3],
+      ['symcrys/plane', plane, 2],
+    ];
+    for (const [name, api, d] of entries) {
+      const I = Array.from({ length: d }, (_, i) => Array.from({ length: d }, (_, j) => (i === j ? 1 : 0)));
+      const z = Array<number>(d).fill(0);
+      const extra = name === 'symcrys/magnetic' ? { timeReversal: false } : {};
+      const ok = { matrix: I, translation: z, ...extra };
+      const withEntry = (value: number) => I.map((r, i) => r.map((x, j) => (i === 0 && j === 0 ? value : x)));
+      const swap = d === 3 ? [[0, 1, 0], [1, 0, 0], [0, 0, 1]] : [[0, 1], [1, 0]]; // prettier-ignore
+      const P = I.map((r, i) => r.map((x, j) => (i === 0 && j === 0 ? 2 : x)));
+      const bad: [string, unknown, number[][]][] = [
+        ['record', 5, I],
+        ['field', { ...ok, bogus: 1 }, I],
+        ['shape', { matrix: [[1]], translation: z, ...extra }, I],
+        ['integer', { matrix: withEntry(0.5), translation: z, ...extra }, I],
+        ['det', { matrix: withEntry(2), translation: z, ...extra }, I],
+        ['translation', { matrix: I, translation: [0], ...extra }, I],
+        ['integral', { matrix: swap, translation: z, ...extra }, P],
+      ];
+      const change = (api as { changeOfCoordinates: (t: unknown, q: unknown) => unknown }).changeOfCoordinates;
+      for (const [what, op, linearPart] of bad) {
+        expect(() => change({ linearPart }, { operations: [op, ok] }), `${name} ${what}`).toThrow(/operation 0\b/i);
+        expect(() => change({ linearPart }, { operations: [ok, op] }), `${name} ${what}`).toThrow(/operation 1\b/i);
+      }
+    }
+  });
+
   // GUIDE §5: indices into lists are 0-based, as in every other message of an operation.
-  it.fails('names the first operation 0 (#233)', () => {
+  it('names the first operation 0 (#233)', () => {
     const I: Mat3 = [
       [1, 0, 0],
       [0, 1, 0],
