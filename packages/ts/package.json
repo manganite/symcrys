@@ -41,7 +41,7 @@
     "dist",
     "src",
     "!src/**/*.test.ts",
-    "!src/**/*.fixtures.ts",
+    "!src/**/*.fixtures.json",
     "!src/**/*.pins.json",
     "!src/**/testUtils/**"
   ],
