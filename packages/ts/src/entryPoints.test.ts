@@ -554,6 +554,17 @@ describe('the types keep the two entry points apart', () => {
     // @ts-expect-error the Wyckoff positions are crystallographic
     attempt(() => magnetic.wyckoffPositions('32'));
   });
+
+  it('the plane has no time reversal', () => {
+    const I2: plane.Mat2 = [
+      [1, 0],
+      [0, 1],
+    ];
+    // @ts-expect-error an operation with time reversal, as for residualOperationsOf of symcrys
+    attempt(() => plane.residualOperationsOf([{ matrix: I2, timeReversal: true }], I2));
+    // Accepted: no time reversal, stated, and fields of the caller.
+    attempt(() => plane.residualOperationsOf([{ matrix: I2, timeReversal: false, label: 'e' }], I2));
+  });
 });
 
 describe('a time-even question has one answer: class, white group and grey group agree', () => {
