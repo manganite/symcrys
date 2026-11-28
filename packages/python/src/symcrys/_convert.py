@@ -8,10 +8,13 @@
   ``direction`` is a lattice direction there and a Cartesian vector in the point groups), numbers
   ``int`` or ``float`` by their name ("numbers"), records dicts with snake_case keys, the TypedDicts
   of the module. Other values stay plain Python values.
-- Arguments: NumPy arrays and scalars become lists and numbers, tuples lists, and the keys of
-  dictionaries are turned into camelCase. Nothing is lost on the way (``to_js``): a key that is not a
-  string, two keys that name one field, a masked value, a number a double would round and a NumPy
-  scalar that is not exactly a double or an integer are refused.
+- Arguments: NumPy arrays and scalars become lists and numbers, tuples lists, and a key of a
+  dictionary that is a snake_case name (ASCII lower-case words joined by single underscores,
+  ``unique_axis``) is turned into camelCase (``uniqueAxis``); any other key (``uniqueAxis``,
+  ``rank_``, ``unique__axis``, ``__proto__``) is passed as it is, and the library refuses one it does
+  not know under that name. Nothing is lost on the way (``to_js``): a key that is not a string, two
+  keys that name one field, a masked value, a number a double would round and a NumPy scalar that is
+  not exactly a double or an integer are refused.
 """
 
 from __future__ import annotations
@@ -29,7 +32,18 @@ def snake(name: str) -> str:
     return re.sub(r"(?<=[a-z0-9])([A-Z])", r"_\1", name).lower()
 
 
+# A snake_case name: ASCII lower-case words (letters and digits, a letter first) joined by single
+# underscores. Spelt out, not by \w or re.IGNORECASE, under which [a-z] also matches ı, ſ and the
+# Kelvin sign.
+_SNAKE_CASE = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
+
+
 def camel(name: str) -> str:
+    """A snake_case name in camelCase (``time_reversal`` → ``timeReversal``); any other key as it is
+    (``timeReversal``, ``rank_``, ``__proto__``), so that the library refuses a key it does not know
+    under the name the caller wrote, instead of reading it as a field."""
+    if not _SNAKE_CASE.fullmatch(name):
+        return name
     head, *rest = name.split("_")
     return head + "".join(p[:1].upper() + p[1:] for p in rest)
 
@@ -136,8 +150,8 @@ def scalar(x: np.generic) -> Any:
 
 
 def to_js(x: Any) -> Any:
-    """A Python value as JSON-compatible data for the library: arrays as lists, keys in camelCase.
-    Raises InvalidInput (UnsafeInteger for an integer beyond 2**53 - 1 in magnitude) for what the
+    """A Python value as JSON-compatible data for the library: arrays as lists, snake_case keys in
+    camelCase (``camel``). Raises InvalidInput (UnsafeInteger for an integer beyond 2**53 - 1 in magnitude) for what the
     conversion would lose: see ``check_raw``, and keys that are not strings or that name one field
     twice (``time_parity`` and ``timeParity``)."""
     if _ma.isMaskedArray(x):

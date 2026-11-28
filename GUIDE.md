@@ -165,7 +165,9 @@ Library code is everything in `packages/ts/src` except test-only code ("Correctn
 ## 6. The Python layer
 
 - **The Python API follows the TypeScript API by fixed rules** (`_convert.py`): names camelCase →
-  snake_case; an options object becomes keyword-only arguments, another object parameter its fields
+  snake_case, and a key of a dict that is a snake_case name (ASCII lower-case words joined by single
+  underscores) back to camelCase; any other key is passed as it is, so that one the library does not
+  know is refused under the name the caller wrote; an options object becomes keyword-only arguments, another object parameter its fields
   as arguments; arrays of numbers become NumPy arrays, chosen by the field name
   (`packages/python/api.json`): `int64` for indices, Miller indices, lattice directions and the
   matrices W, `float64` for every other array (Cartesian matrices and vectors, tensor bases and

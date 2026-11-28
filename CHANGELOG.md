@@ -203,6 +203,13 @@ All notable changes to symcrys are recorded here. The format follows
   a TypeError (`pointGroupOf`, `tensorFormOf`, `siteSymmetryOf`, `metricTensor`, `rotateTensor`) or
   was answered without the hole (`residualOperations`, `changeOfCoordinates`, and in
   `symcrys/plane` `describeOperationsOf` and `pointGroupOf`).
+- Python: a key of a dict is turned into camelCase only if it is a snake_case name, ASCII lower-case
+  words joined by single underscores (`unique_axis`); any other key is passed as it is, and the
+  library refuses one it does not know under that name (#273). Before, every key was split at its
+  underscores, so a misspelt key was read as a field (`rank_`, `unique__axis`, `unique_Axis` and
+  `time_Parity` as `rank`, `unique_axis` and `time_parity`, without an error) or named otherwise in
+  the message (`_rank` as "Rank", `__proto__` as "Proto"). A camelCase key (`uniqueAxis`) is taken as
+  before. Affected since the Python package (0.5.0).
 - `symcrys/plane` refuses `timeReversal` in an operation, `true` and `false` alike, since the plane
   has no time reversal (#273). Before, the field was ignored, and an operation with
   `timeReversal: true` was read as one without it. Affected since the plane took operations of a
