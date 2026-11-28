@@ -148,3 +148,30 @@ describe('the index symmetry of a tensor: per component, relative to its largest
     );
   });
 });
+
+describe('the internal tolerances', () => {
+  it('are named in tolerances.ts: library code has no other small literal (a negative exponent, or 0.000001 and below)', async () => {
+    const { readdirSync, readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const root = import.meta.dirname;
+    const library = (readdirSync(root, { recursive: true }) as string[]).filter(
+      (f) =>
+        f.endsWith('.ts') &&
+        !/\.test\.ts$|\.fixtures\.ts$/.test(f) &&
+        !f.startsWith('testUtils') &&
+        f !== 'tolerances.ts',
+    );
+    expect(library.length).toBeGreaterThan(50);
+    // Comments may quote a value; a line comment starts at the line or after white space, so that
+    // `//` inside a string (a URL) is not one.
+    const code = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
+    const small = /\b\d+(?:\.\d+)?[eE]-\d+\b|\b0\.0{5,}\d/g;
+    const found = library.flatMap((f) =>
+      [...code(readFileSync(join(root, f), 'utf8')).matchAll(small)].map((m) => `${f}: ${m[0]}`),
+    );
+    expect(found).toEqual([]);
+    // The scan itself: it finds both notations in code and none in a comment.
+    const sample = 'const a = 1E-9;\nconst b = 0.0000001; // 1e-6\n/** 2e-3 */';
+    expect([...code(sample).matchAll(small)].map((m) => m[0])).toEqual(['1E-9', '0.0000001']);
+  });
+});
