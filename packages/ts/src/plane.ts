@@ -331,7 +331,8 @@ export interface WyckoffPosition {
   /**
    * The indices into the operations of the group in the same setting (`operations`) of those that
    * fix the position's first element, ascending: for a plane group its first coordinate doublet,
-   * for every value of x and y, modulo the lattice; for a plane point group its first edge
+   * for every value of x and y, modulo the integer translations (a centring is an operation of its
+   * own); for a plane point group its first edge
    * (`millerIndices`), as for the faces of a crystal class.
    */
   readonly siteSymmetryOperations: readonly number[];
@@ -390,7 +391,7 @@ export interface WyckoffDistanceOptions extends ToleranceOptions {
 
 /** The site symmetry of a point under a plane group. */
 export interface SiteSymmetry {
-  /** Indices into `operations` of those that map the point onto itself modulo the lattice, ascending: a subgroup. */
+  /** Indices into `operations` of those that map the point onto itself modulo the integer translations, ascending: a subgroup. */
   readonly operations: readonly number[];
   /**
    * The point set onto the Wyckoff position it lies on (the nearest point of the position, as
@@ -1136,7 +1137,7 @@ export function wyckoffDistances(
 export interface PointOrbitEntry {
   /** The image, in the lattice basis, in [0, 1). */
   readonly point: readonly number[];
-  /** Indices into `operations` of the operations that map the given point here (modulo the lattice), ascending. */
+  /** Indices into `operations` of the operations that map the given point here (modulo the integer translations), ascending. */
   readonly operations: readonly number[];
 }
 

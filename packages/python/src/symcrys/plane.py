@@ -337,8 +337,8 @@ class _WyckoffPositionRequired(TypedDict):
     site_symmetry_operations: NDArray[np.int64]
     """The indices into the operations of the group in the same setting (``operations``) of those that
     fix the position's first element, ascending: for a plane group its first coordinate doublet, for
-    every value of x and y, modulo the lattice; for a plane point group its first edge
-    (``miller_indices``), as for the faces of a crystal class.
+    every value of x and y, modulo the integer translations (a centring is an operation of its own); for
+    a plane point group its first edge (``miller_indices``), as for the faces of a crystal class.
     """
 
 
@@ -387,8 +387,8 @@ class SiteSymmetry(TypedDict):
     """The site symmetry of a point under a plane group."""
 
     operations: NDArray[np.int64]
-    """Indices into ``operations`` of those that map the point onto itself modulo the lattice,
-    ascending: a subgroup.
+    """Indices into ``operations`` of those that map the point onto itself modulo the integer
+    translations, ascending: a subgroup.
     """
     point: NDArray[np.float64]
     """The point set onto the Wyckoff position it lies on (the nearest point of the position, as
@@ -433,8 +433,8 @@ class _WyckoffDistanceRequired(TypedDict):
     site_symmetry_operations: NDArray[np.int64]
     """The indices into the operations of the group in the same setting (``operations``) of those that
     fix the position's first element, ascending: for a plane group its first coordinate doublet, for
-    every value of x and y, modulo the lattice; for a plane point group its first edge
-    (``miller_indices``), as for the faces of a crystal class.
+    every value of x and y, modulo the integer translations (a centring is an operation of its own); for
+    a plane point group its first edge (``miller_indices``), as for the faces of a crystal class.
     """
     point: NDArray[np.float64]
     """The point of the position nearest to the given one (lattice basis), modulo the lattice, in [0,
@@ -468,8 +468,8 @@ class PointOrbitEntry(TypedDict):
     point: NDArray[np.float64]
     """The image, in the lattice basis, in [0, 1)."""
     operations: NDArray[np.int64]
-    """Indices into ``operations`` of the operations that map the given point here (modulo the lattice),
-    ascending.
+    """Indices into ``operations`` of the operations that map the given point here (modulo the integer
+    translations), ascending.
     """
 
 
