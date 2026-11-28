@@ -108,11 +108,10 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   case and what holds for it, not where it came from ("what the review found", "before", "on
   0.15.0"); a bare `(#N)` after a title may name the issue. Once the mark of a test is removed, so
   is every note about it.
-- **Pins:** the ITC baseline pins and the API pins are re-captured from a clean checkout with
-  `npm run audit:itc-baseline`; a change of the API's shape alone changes
-  `testUtils/itcBaseline.ts`, which maps the current API back to the shape of the ITC baseline
-  pins, while the API pins are re-captured in the new shape. A new export gets its calls in
-  `testUtils/apiCalls.ts`.
+- **Pins:** the ITC baseline pins and the API pins hold the answers in the shape the API gives
+  them, and are re-captured from a clean checkout with `npm run audit:itc-baseline`, in a commit of
+  their own; a change of the API's shape is re-captured like any other change of a pin, listed with
+  its reason in the pull request. A new export gets its calls in `testUtils/apiCalls.ts`.
 - **A new point-group function:** its wrapper goes into `crystalClasses.ts` if a key, an operation
   or a tensor passes through it.
 - **After changing a TSDoc comment or an export**: `npm run build && npm run docs:python`, and

@@ -8,18 +8,18 @@
  * Every pin is one entry `{ id, value }`, one line in the file, so that a change of behaviour shows
  * as the few entries it touches. A setting is named in an id by its full symbol, not by its index,
  * so that a renumbering of the settings changes only the entries that hold the index; a
- * setting with rhombohedral axes adds "(rhombohedral axes)". The collection is written once, here, and used by both the capture and the test: when a later PR
- * renames a function or a field, only the calls below follow it, and the ids and values keep their
- * shape. Test-only code.
+ * setting with rhombohedral axes adds "(rhombohedral axes)". The collection is written once, here,
+ * and used by both the capture and the test. The pins hold the answers in the shape the API gives
+ * them; a change of that shape, as any change of a pin, is listed in its PR and re-captured
+ * (GUIDE.md, "Correctness and tests"). Test-only code.
  */
 
 import * as classes from '../index.js';
 import * as magnetic from '../magnetic.js';
 import * as plane from '../plane.js';
-import type { MagneticPointGroupKey, PointGroupKey } from '../pointGroups/pointGroups.js';
-import { representativeFace } from '../pointGroups/wyckoff.js';
+import type { MagneticPointGroupKey } from '../pointGroups/pointGroups.js';
 import type { TensorSpec } from '../tensors/tensorForm.js';
-import type { Mat3, Vec3 } from '../linalg.js';
+import type { Mat3 } from '../linalg.js';
 
 /** One pin: what was asked (`id`) and what symcrys answered. */
 export interface Pin {
@@ -176,110 +176,6 @@ function errorPins(add: (id: string, f: () => unknown) => void): void {
 }
 
 /**
- * Descriptions in the shape of the pins (captured before #121 step 7c): `order` for `n`,
- * `'mirror'` for `'reflection'`, `'glide'` for `'glide-reflection'`.
- */
-const oldDescriptions = (
-  list: readonly { readonly kind: string; readonly n: number; readonly axis?: object; readonly point?: unknown }[],
-) =>
-  list.map(({ kind, n, axis, point, ...rest }) => ({
-    kind: kind === 'reflection' ? 'mirror' : kind === 'glide-reflection' ? 'glide' : kind,
-    order: n,
-    ...rest,
-    // The plane groups gave the point of a rotation or a line as `location` (before #208).
-    ...(point === undefined ? {} : { location: point }),
-    // The plane groups gave the axis of a reflection as `normal` (before #121 step 7d), a bare
-    // lattice vector (before #208, now `{ lattice }`).
-    ...(axis === undefined ? {} : 'cartesian' in axis ? { axis } : { normal: (axis as plane.LatticeAxis).lattice }),
-  }));
-
-/** A Wyckoff position of a plane group without `siteSymmetryOperations`, which came after the pins (#208). */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const oldPlaneWyckoff = ({ siteSymmetryOperations, ...rest }: plane.WyckoffPosition) => rest;
-
-/** A Wyckoff position of a class with its first printed point only, as `coordinates` was up to #121 step 7d. */
-const oldWyckoff = <W extends { readonly coordinates: readonly string[] }>({ coordinates, ...rest }: W) => ({
-  ...rest,
-  coordinates: coordinates[0],
-});
-
-/**
- * A Wyckoff position or crystal form with the field `representative` of the pins (removed in #121
- * step 11b): the face with h, k, l = 3, 2, 1 (as before) and its normal in the basis of
- * the setting, from the internal function that gave them.
- */
-const withRepresentative =
-  (key: string, setting: number) =>
-  <R extends { readonly millerIndices: string; readonly condition?: string }>(record: R) => ({
-    ...record,
-    representative: representativeFace(key as PointGroupKey, setting, record.millerIndices, record.condition),
-  });
-
-/** The number of a form type in the shape of the pins (before #194): its place among the keys, from 1. */
-const FORM_NUMBER = new Map(Object.keys(classes.CRYSTAL_FORM_TYPES).map((k, i) => [k, i + 1]));
-
-/** A crystal form in the shape of the pins (before #194): `formType` as a number. */
-const oldForm = <F extends { readonly formType: string }>(f: F) => ({ ...f, formType: FORM_NUMBER.get(f.formType) });
-
-/** A point group in the shape of the pins (before #121 step 7c): `chiral` for `enantiomorphic`. */
-const oldPointGroup = ({ enantiomorphic, ...rest }: { readonly enantiomorphic: boolean }) => ({
-  ...rest,
-  chiral: enantiomorphic,
-});
-
-/** Symmetry elements in the shape of the pins (before #121 step 7c): `rotations` with `order`. */
-const oldElements = ({ rotationPoints, lines }: plane.SymmetryElements) => ({
-  rotations: rotationPoints.map(({ n, point }) => ({ order: n, point })),
-  lines: lines
-    .map(({ axis, point, ...rest }) => ({ ...rest, normal: axis.lattice, segment: clipToCell(point, rest.direction) }))
-    .filter((l) => l.segment !== undefined)
-    .sort(
-      (a, b) =>
-        a.direction[0] - b.direction[0] ||
-        a.direction[1] - b.direction[1] ||
-        a.segment![0][1] - b.segment![0][1] ||
-        a.segment![0][0] - b.segment![0][0],
-    ),
-});
-
-/**
- * The segment of the line p + λd in the cell [0, 1]², in the order of d, or undefined if it has no
- * length there: the lines of `symmetryElements` were clipped to the cell up to #121 step 10b.
- */
-function clipToCell(p: readonly number[], d: readonly number[]): number[][] | undefined {
-  let lo = -Infinity;
-  let hi = Infinity;
-  for (let k = 0; k < 2; k++) {
-    if (d[k] === 0) {
-      if (p[k] < -1e-12 || p[k] > 1 + 1e-12) return undefined;
-      continue;
-    }
-    const a = -p[k] / d[k];
-    const b = (1 - p[k]) / d[k];
-    lo = Math.max(lo, Math.min(a, b));
-    hi = Math.min(hi, Math.max(a, b));
-  }
-  if (hi - lo <= 1e-12) return undefined;
-  return [lo, hi].map((l) =>
-    [p[0] + l * d[0], p[1] + l * d[1]].map((v) => (Math.abs(v - Math.round(v)) < 1e-12 ? Math.round(v) : v)),
-  );
-}
-
-/** The asymmetric unit in the shape of the pins (before #121 step 10b): the vertices, and per edge its inequality. */
-const oldUnit = ({ vertices, inequalities, edges }: plane.AsymmetricUnit) => ({
-  vertices,
-  inequalities: edges.map((e) => inequalities[e]),
-});
-
-/** Operations in the shape of the pins of `operations` (captured before #121 step 6d): the Cartesian matrices. */
-const cartesianPins = (ops: readonly magnetic.Operation[]) =>
-  ops.map((op) => ({ matrix: op.cartesian, timeReversal: op.timeReversal }));
-
-/** Operations in the shape of the pins of `latticeOperations` (removed in #121 step 6d): the matrices W. */
-const latticePins = (ops: readonly magnetic.Operation[]) =>
-  ops.map((op) => ({ matrix: op.matrix, timeReversal: op.timeReversal }));
-
-/**
  * A setting in an id: its full symbol, and for rhombohedral axes that, since `3` and `-3` have the
  * same full symbol with both axes.
  */
@@ -289,11 +185,11 @@ const settingName = (s: { readonly fullSymbol: string; readonly axes?: string })
 /** The point-group pins of one key of the magnetic API (all 122), and of the crystallographic API for the 32 classes. */
 function pointGroupPins(add: (id: string, f: () => unknown) => void, key: MagneticPointGroupKey): void {
   const isClass = classes.isPointGroupKey(key);
-  add(`${key}: magnetic.pointGroup`, () => oldPointGroup(magnetic.pointGroup(key)));
+  add(`${key}: magnetic.pointGroup`, () => magnetic.pointGroup(key));
   add(`${key}: magnetic.allowedProperties`, () => magnetic.allowedProperties(key));
   add(`${key}: magnetic.settings`, () => magnetic.settings(key));
   if (isClass) {
-    add(`${key}: classes.pointGroup`, () => oldPointGroup(classes.pointGroup(key)));
+    add(`${key}: classes.pointGroup`, () => classes.pointGroup(key));
     add(`${key}: classes.allowedProperties`, () => classes.allowedProperties(key));
     add(`${key}: classes.settings`, () => classes.settings(key));
   }
@@ -312,27 +208,23 @@ function pointGroupPins(add: (id: string, f: () => unknown) => void, key: Magnet
         add(id(`classes.findPointGroup(${form})`), () => classes.findPointGroup(classSymbol));
       }
     }
-    // Since #121 step 6d an operation is { matrix, cartesian, timeReversal }; the pins keep the shape
-    // they were captured in: `operations` and `generators` as the Cartesian matrices, the lattice
-    // operations as the matrices W (formerly `latticeOperations`).
-    add(id('magnetic.operations'), () => cartesianPins(ops));
-    add(id('magnetic.generators'), () => cartesianPins(magnetic.generators(key, options)));
-    add(id('magnetic.latticeOperations'), () => latticePins(ops));
-    add(id('magnetic.describeOperations'), () => oldDescriptions(magnetic.describeOperations(key, options)));
+    add(id('magnetic.operations'), () => ops);
+    add(id('magnetic.generators'), () => magnetic.generators(key, options));
+    add(id('magnetic.describeOperations'), () => magnetic.describeOperations(key, options));
     add(id('magnetic.symmetryDirections'), () => magnetic.symmetryDirections(key, options));
     add(id('magnetic.pointGroupOf(operations)'), () => magnetic.pointGroupOf(ops));
-    add(id('magnetic.describeOperationsOf(operations)'), () => oldDescriptions(magnetic.describeOperationsOf(ops)));
-    add(id('magnetic.isCentrosymmetricOf, isChiralOf'), () => [
+    add(id('magnetic.describeOperationsOf(operations)'), () => magnetic.describeOperationsOf(ops));
+    add(id('magnetic.isCentrosymmetricOf, isEnantiomorphicOf'), () => [
       magnetic.isCentrosymmetricOf(ops),
       magnetic.isEnantiomorphicOf(ops),
     ]);
     add(id('magnetic.allowedPropertiesOf(operations)'), () => magnetic.allowedPropertiesOf(ops));
     for (const d of DIRECTIONS) {
-      add(id(`magnetic.siteSymmetry [${d}]`), () => magnetic.siteSymmetryOf(ops, d));
+      add(id(`magnetic.siteSymmetryOf [${d}]`), () => magnetic.siteSymmetryOf(ops, d));
       add(id(`magnetic.orbitOf [${d}]`), () => magnetic.orbitOf(ops, d));
     }
     for (const d of NEAR_DIRECTIONS) {
-      add(id(`magnetic.siteSymmetry [${d}] tolerance 1e-4`), () =>
+      add(id(`magnetic.siteSymmetryOf [${d}] tolerance 1e-4`), () =>
         magnetic.siteSymmetryOf(ops, d, { tolerance: 1e-4 }),
       );
       add(id(`magnetic.orbitOf [${d}] tolerance 1e-4`), () => magnetic.orbitOf(ops, d, { tolerance: 1e-4 }));
@@ -342,72 +234,39 @@ function pointGroupPins(add: (id: string, f: () => unknown) => void, key: Magnet
       add(id(`magnetic.orbit [${uvw}]`), () => magnetic.orbit(key, { uvw }, options));
     if (isClass) {
       const classOps = classes.operations(key, options);
-      add(id('classes.operations'), () => classOps.map((op) => ({ matrix: op.cartesian })));
-      add(id('classes.generators'), () => classes.generators(key, options).map((op) => ({ matrix: op.cartesian })));
-      add(id('classes.describeOperations'), () => oldDescriptions(classes.describeOperations(key, options)));
-      const old = withRepresentative(key, options.setting);
-      add(id('classes.wyckoffPositions'), () => classes.wyckoffPositions(key, options).map((w) => old(oldWyckoff(w))));
-      add(id('classes.crystalForms'), () => classes.crystalForms(key, options).map((f) => old(oldForm(f))));
+      add(id('classes.operations'), () => classOps);
+      add(id('classes.generators'), () => classes.generators(key, options));
+      add(id('classes.describeOperations'), () => classes.describeOperations(key, options));
+      add(id('classes.wyckoffPositions'), () => classes.wyckoffPositions(key, options));
+      add(id('classes.crystalForms'), () => classes.crystalForms(key, options));
       for (const d of DIRECTIONS) {
-        add(id(`classes.wyckoffPositionOf [${d}]`), () =>
-          old(oldWyckoff(classes.wyckoffPosition(key, { cartesian: d }, options))),
-        );
+        add(id(`classes.wyckoffPosition [${d}]`), () => classes.wyckoffPosition(key, { cartesian: d }, options));
       }
       for (const d of NEAR_DIRECTIONS) {
-        add(id(`classes.wyckoffPositionOf [${d}] tolerance 1e-4`), () =>
-          old(oldWyckoff(classes.wyckoffPosition(key, { cartesian: d }, { ...options, tolerance: 1e-4 }))),
+        add(id(`classes.wyckoffPosition [${d}] tolerance 1e-4`), () =>
+          classes.wyckoffPosition(key, { cartesian: d }, { ...options, tolerance: 1e-4 }),
         );
       }
     }
   }
 }
 
-/** Index symmetries per rank, by the names of the pins (up to #121 step 9a). */
-const INTRINSIC_BY_RANK: Readonly<Record<number, readonly string[]>> = {
+/** The index symmetries that apply at each rank. */
+const INTRINSIC_BY_RANK: Readonly<Record<number, readonly TensorSpec['intrinsic'][]>> = {
   0: ['none'],
   1: ['none'],
-  2: ['none', 'ij', 'jk'],
-  3: ['none', 'ij', 'jk'],
-  4: ['none', 'ij', 'jk', 'ij_kl', 'voigt'],
+  2: ['none', 'symmetric-first-pair', 'symmetric-last-pair'],
+  3: ['none', 'symmetric-first-pair', 'symmetric-last-pair'],
+  4: ['none', 'symmetric-first-pair', 'symmetric-last-pair', 'symmetric-pairs', 'symmetric-pairs-exchangeable'],
 };
 
-/** The names of the pins and the names since #121 step 9a. */
-const NEW_INTRINSIC: Readonly<Record<string, TensorSpec['intrinsic']>> = {
-  none: 'none',
-  ij: 'symmetric-first-pair',
-  jk: 'symmetric-last-pair',
-  ij_kl: 'symmetric-pairs',
-  voigt: 'symmetric-pairs-exchangeable',
-};
-const OLD_INTRINSIC: Readonly<Record<string, string>> = Object.fromEntries(
-  Object.entries(NEW_INTRINSIC).map(([old, now]) => [now, old]),
-);
-const NEW_TIME_PARITY = { i: 'even', c: 'odd' } as const;
-const OLD_TIME_PARITY: Readonly<Record<string, string>> = { even: 'i', odd: 'c' };
-
-/** A specification in the shape of the pins: parity, 'i'/'c', the index symmetries by their old names. */
-const oldSpec = ({ kind, timeParity, intrinsic, ...rest }: Partial<TensorSpec>) => ({
-  ...rest,
-  parity: kind,
-  ...(timeParity === undefined ? {} : { timeParity: OLD_TIME_PARITY[timeParity] }),
-  intrinsic: intrinsic === undefined ? undefined : OLD_INTRINSIC[intrinsic],
-});
-/** A table of named properties in the shape of the pins. */
-const oldProperties = (table: Readonly<Record<string, { readonly spec: Partial<TensorSpec> }>>) =>
-  Object.fromEntries(Object.entries(table).map(([name, p]) => [name, { ...p, spec: oldSpec(p.spec) }]));
-
-/** Every tensor specification at the given time parity, with its label in the names of the pins. */
-const specs = (timeParity: 'i' | 'c'): { label: string; spec: TensorSpec }[] =>
+/** Every tensor specification at the given time parity, with its label. */
+const specs = (timeParity: 'even' | 'odd'): { label: string; spec: TensorSpec }[] =>
   [0, 1, 2, 3, 4].flatMap((rank) =>
     (['polar', 'axial'] as const).flatMap((kind) =>
       INTRINSIC_BY_RANK[rank].map((intrinsic) => ({
         label: `${rank} ${kind} ${timeParity} ${intrinsic}`,
-        spec: {
-          rank: rank as TensorSpec['rank'],
-          kind,
-          timeParity: NEW_TIME_PARITY[timeParity],
-          intrinsic: NEW_INTRINSIC[intrinsic],
-        },
+        spec: { rank: rank as TensorSpec['rank'], kind, timeParity, intrinsic },
       })),
     ),
   );
@@ -416,7 +275,7 @@ const specs = (timeParity: 'i' | 'c'): { label: string; spec: TensorSpec }[] =>
 const sparse = (row: readonly number[]): [number, number][] =>
   row.flatMap((x, i): [number, number][] => (x === 0 ? [] : [[i, x]]));
 
-/** A tensor form as pinned: rank, parameters, and basis and relations as sparse rows. */
+/** A tensor form as pinned: rank, parameters, and basis and relations as sparse rows, which keeps the file small. */
 const formPin = (form: magnetic.TensorForm) => ({
   rank: form.rank,
   parameters: form.parameters,
@@ -429,7 +288,11 @@ const formPin = (form: magnetic.TensorForm) => ({
  * forms for the 58 black-and-white groups (the time-even forms of a black-and-white group are those
  * of its class; a grey group allows no time-odd tensor and has the time-even forms of its class).
  */
-function tensorPins(add: (id: string, f: () => unknown) => void, key: MagneticPointGroupKey, timeParity: 'i' | 'c') {
+function tensorPins(
+  add: (id: string, f: () => unknown) => void,
+  key: MagneticPointGroupKey,
+  timeParity: 'even' | 'odd',
+) {
   for (const s of magnetic.settings(key)) {
     for (const { label, spec } of specs(timeParity)) {
       add(`${key} | ${settingName(s)}: ${label}`, () => formPin(magnetic.tensorForm(key, spec, { setting: s.index })));
@@ -490,51 +353,34 @@ const NEAR_POINTS: readonly (readonly [number, number])[] = [
 /** The pins of one plane group. */
 function planeGroupPins(add: (id: string, f: () => unknown) => void, key: plane.PlaneGroupKey): void {
   const ops = plane.operations(key);
-  // The pins carry the field fullSymbol, removed in #121 step 10c: now symbol(key, { form: 'full' }),
-  // with spaces between the positions.
-  // bravaisLattice and pattersonSymmetry came in 0.12, after the pins.
-  add(`${key}: planeGroup`, () => {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { bravaisLattice, pattersonSymmetry, centringTranslations, originSiteSymmetry, ...rest } =
-      plane.planeGroup(key);
-    return {
-      ...rest,
-      // `centring` and `origin` before #208.
-      centring: centringTranslations,
-      origin: originSiteSymmetry,
-      fullSymbol: plane.symbol(key, { form: 'full' }).replace(/ /g, ''),
-      order: plane.operations(key).length,
-    };
-  });
+  add(`${key}: planeGroup`, () => plane.planeGroup(key));
+  add(`${key}: symbol full`, () => plane.symbol(key, { form: 'full' }));
   add(`${key}: operations`, () => ops);
   add(`${key}: generators`, () => plane.generators(key));
-  add(`${key}: describeOperations`, () => oldDescriptions(plane.describeOperations(key)));
-  add(`${key}: describeOperationsOf(operations)`, () => oldDescriptions(plane.describeOperationsOf(ops)));
-  add(`${key}: wyckoffPositions`, () => plane.wyckoffPositions(key).map(oldPlaneWyckoff));
-  add(`${key}: asymmetricUnit`, () => oldUnit(plane.asymmetricUnit(key)));
+  add(`${key}: describeOperations`, () => plane.describeOperations(key));
+  add(`${key}: describeOperationsOf(operations)`, () => plane.describeOperationsOf(ops));
+  add(`${key}: wyckoffPositions`, () => plane.wyckoffPositions(key));
+  add(`${key}: asymmetricUnit`, () => plane.asymmetricUnit(key));
   add(`${key}: symmetryElements`, () =>
-    oldElements(
-      plane.symmetryElements(key, {
-        box: [
-          [0, 0],
-          [1, 1],
-        ],
-      }),
-    ),
+    plane.symmetryElements(key, {
+      box: [
+        [0, 0],
+        [1, 1],
+      ],
+    }),
   );
   for (const p of POINTS) {
     add(`${key}: siteSymmetry (${p})`, () => plane.siteSymmetry(key, { point: p }));
-    add(`${key}: wyckoffPositionOf (${p})`, () => oldPlaneWyckoff(plane.wyckoffPosition(key, { point: p })));
-    // Bare points before #121 step 7d.
-    add(`${key}: orbit (${p})`, () => plane.orbit(key, { point: p }).map((e) => e.point));
+    add(`${key}: wyckoffPosition (${p})`, () => plane.wyckoffPosition(key, { point: p }));
+    add(`${key}: orbit (${p})`, () => plane.orbit(key, { point: p }));
   }
   for (const p of NEAR_POINTS) {
     for (const tolerance of [0.005, 0.02]) {
       add(`${key}: siteSymmetry (${p}) tolerance ${tolerance}`, () =>
         plane.siteSymmetry(key, { point: p }, { tolerance }),
       );
-      add(`${key}: wyckoffPositionOf (${p}) tolerance ${tolerance}`, () =>
-        oldPlaneWyckoff(plane.wyckoffPosition(key, { point: p }, { tolerance })),
+      add(`${key}: wyckoffPosition (${p}) tolerance ${tolerance}`, () =>
+        plane.wyckoffPosition(key, { point: p }, { tolerance }),
       );
     }
   }
@@ -542,20 +388,14 @@ function planeGroupPins(add: (id: string, f: () => unknown) => void, key: plane.
 
 /** The pins of one plane point group in every setting. */
 function planePointGroupPins(add: (id: string, f: () => unknown) => void, key: plane.PointGroupKey): void {
-  // laueClass came in 0.12, after the pins.
-  add(`${key}: pointGroup`, () => {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { laueClass, ...rest } = plane.pointGroup(key);
-    return rest;
-  });
-  // `default` before #121 step 7d.
-  add(`${key}: settings`, () => plane.settings(key).map(({ isDefault, ...rest }) => ({ ...rest, default: isDefault })));
+  add(`${key}: pointGroup`, () => plane.pointGroup(key));
+  add(`${key}: settings`, () => plane.settings(key));
   for (const s of plane.settings(key)) {
     const id = (what: string) => `${key} | ${s.symbol}: ${what}`;
     add(id('symbol'), () => plane.symbol(key, { setting: s.index }));
     add(id('operations'), () => plane.operations(key, { setting: s.index }));
     add(id('generators'), () => plane.generators(key, { setting: s.index }));
-    add(id('describeOperations'), () => oldDescriptions(plane.describeOperations(key, { setting: s.index })));
+    add(id('describeOperations'), () => plane.describeOperations(key, { setting: s.index }));
   }
 }
 
@@ -573,15 +413,13 @@ const CELLS = [
 function generalPins(add: (id: string, f: () => unknown) => void): void {
   add('classes.POINT_GROUP_KEYS', () => classes.POINT_GROUP_KEYS);
   add('magnetic.POINT_GROUP_KEYS', () => magnetic.POINT_GROUP_KEYS);
-  add('classes.pointGroups', () => classes.pointGroups().map(oldPointGroup));
-  add('magnetic.pointGroups', () => magnetic.pointGroups().map(oldPointGroup));
+  add('classes.pointGroups', () => classes.pointGroups());
+  add('magnetic.pointGroups', () => magnetic.pointGroups());
   add('classes.isPointGroupKey', () => ['32', "321'", '-62m', 'x'].map((k) => classes.isPointGroupKey(k)));
   add('magnetic.isPointGroupKey', () => ['32', "321'", '-62m', 'x'].map((k) => magnetic.isPointGroupKey(k)));
-  add('CRYSTAL_FORM_TYPES', () =>
-    Object.entries(classes.CRYSTAL_FORM_TYPES).map(([, t], i) => ({ number: i + 1, ...t })),
-  );
-  add('magnetic.TENSOR_PROPERTIES', () => oldProperties(magnetic.TENSOR_PROPERTIES));
-  add('classes.TENSOR_PROPERTIES', () => oldProperties(classes.TENSOR_PROPERTIES));
+  add('CRYSTAL_FORM_TYPES', () => classes.CRYSTAL_FORM_TYPES);
+  add('magnetic.TENSOR_PROPERTIES', () => magnetic.TENSOR_PROPERTIES);
+  add('classes.TENSOR_PROPERTIES', () => classes.TENSOR_PROPERTIES);
   add('LATTICE_SYMMETRY_DIRECTIONS', () => classes.LATTICE_SYMMETRY_DIRECTIONS);
   for (const symbol of SEARCHED_SYMBOLS) {
     add(`classes.findPointGroup ${JSON.stringify(symbol)}`, () => classes.findPointGroup(symbol));
@@ -601,12 +439,18 @@ function generalPins(add: (id: string, f: () => unknown) => void): void {
     'hexagonal',
     'cubic',
   ] as const) {
-    // holohedry took a crystal system until #121 step 11a; the trigonal system gave -3m,
-    // the holohedry of the rhombohedral lattice system.
-    add(`crystalFamily, holohedry ${s}`, () => [
-      classes.crystalFamily(s),
-      classes.holohedry(s === 'trigonal' ? 'rhombohedral' : s),
-    ]);
+    add(`crystalFamily ${s}`, () => classes.crystalFamily(s));
+  }
+  for (const s of [
+    'triclinic',
+    'monoclinic',
+    'orthorhombic',
+    'tetragonal',
+    'rhombohedral',
+    'hexagonal',
+    'cubic',
+  ] as const) {
+    add(`holohedry ${s}`, () => classes.holohedry(s));
   }
   for (const p of CELLS) {
     const id = `cell ${p.a} ${p.b} ${p.c} ${p.alpha} ${p.beta} ${p.gamma}`;
@@ -620,8 +464,8 @@ function generalPins(add: (id: string, f: () => unknown) => void): void {
       classes.angleBetweenDirections(basis, [1, 0, 0], [1, 1, 1]),
       classes.angleBetweenPlanes(basis, [1, 0, 0], [1, 1, 1]),
     ]);
-    add(`${id}: residualOperations of m-3m`, () =>
-      classes.residualOperationsOf(classes.operations('m-3m'), basis).map((op) => ({ matrix: op.matrix })),
+    add(`${id}: residualOperationsOf operations of m-3m`, () =>
+      classes.residualOperationsOf(classes.operations('m-3m'), basis),
     );
   }
   const P = [
@@ -641,19 +485,15 @@ function generalPins(add: (id: string, f: () => unknown) => void): void {
       [0, 0, 1],
     ],
   ];
-  // changeOfAxes(P) before 0.12: the direction matrix Q = P⁻¹ and the plane matrix Pᵀ, now
-  // the inverse linear part and the transformed unit planes of changeOfCoordinates.
+  const unit = [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ] as const;
   P.forEach((m, i) =>
-    add(`changeOfAxes ${i}`, () => {
-      const unit = [
-        [1, 0, 0],
-        [0, 1, 0],
-        [0, 0, 1],
-      ] as unknown as Vec3[];
-      const result = classes.changeOfCoordinates({ linearPart: m as unknown as Mat3 }, { planes: unit });
-      const rows = result.planes!;
-      return { direction: result.inverse.linearPart, plane: [0, 1, 2].map((r) => [0, 1, 2].map((c) => rows[c][r])) };
-    }),
+    add(`changeOfCoordinates ${i}: unit directions and planes`, () =>
+      classes.changeOfCoordinates({ linearPart: m as unknown as Mat3 }, { directions: unit, planes: unit }),
+    ),
   );
   add('reduceIndices', () => classes.reduceIndices([4, -2, 6]));
   add('planeToFourIndices', () => classes.planeToFourIndices([1, 2, 3]));
@@ -678,8 +518,8 @@ export function collectTensors(): Pin[] {
   tensorFunctionPins(add);
   for (const key of magnetic.POINT_GROUP_KEYS) {
     const type = magnetic.pointGroup(key).type;
-    if (type === 'I') tensorPins(add, key, 'i');
-    if (type === 'III') tensorPins(add, key, 'c');
+    if (type === 'I') tensorPins(add, key, 'even');
+    if (type === 'III') tensorPins(add, key, 'odd');
   }
   return pins;
 }
