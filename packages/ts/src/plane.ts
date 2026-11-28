@@ -1565,6 +1565,8 @@ export function reciprocalBasis(basis: Mat2): Mat2 {
 export interface PlaneCellOperation {
   /** The integer 2 × 2 matrix W acting on lattice coordinates. */
   readonly matrix: readonly (readonly number[])[];
+  /** Accepted if `false`; the plane has no time reversal. */
+  readonly timeReversal?: false;
 }
 
 /**

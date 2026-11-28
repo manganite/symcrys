@@ -29,9 +29,11 @@ each function has the details.
 | `residualOperationsOf`                            | `matrix`, `timeReversal`                                     | taken as it is                             | the metric of a cell     | the records of the list that keep the metric, in its order |
 | `changeOfCoordinates` (its quantity `operations`) | `matrix`, `translation` if given; `timeReversal` all or none | taken as it is                             | operations               | each operation in the new coordinates, in the order given  |
 
-`timeReversal` is read in `symcrys/magnetic` only. There, every function of a list refuses an
-operation without it, except `siteSymmetryOf` and `orbitOf`, which read it as false, and
-`changeOfCoordinates`, which carries it through when every operation gives it.
+In `symcrys` an operation may carry `timeReversal: false` and is refused with any other value; in
+`symcrys/plane` only `residualOperationsOf` takes the field, as `false`. `symcrys/magnetic` reads
+it: there, every function of a list refuses an operation without it, except `siteSymmetryOf` and
+`orbitOf`, which read it as false, and `changeOfCoordinates`, which carries it through when every
+operation gives it.
 
 - **Generators or the whole group.** A function that closes the list gives the same answer for
   `generators(key)` and `operations(key)`; so does `isEnantiomorphicOf`, which asks of each

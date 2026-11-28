@@ -227,6 +227,7 @@ export type PlaneBravaisLattice = 'mp' | 'op' | 'oc' | 'tp' | 'hp';
 // @public
 export interface PlaneCellOperation {
     readonly matrix: readonly (readonly number[])[];
+    readonly timeReversal?: false;
 }
 
 // @public
