@@ -130,7 +130,7 @@ def operation_list(operations: Any, keys: tuple[str, ...] = ("cartesian",), bare
         missing = [k for k in keys if k not in op]
         if missing:
             hint = (
-                "; its 'matrix' is the matrix W in the lattice basis since symcrys 0.11.0"
+                "; its 'matrix' is the matrix W in the lattice basis"
                 if "cartesian" in missing and "matrix" in op
                 else ""
             )

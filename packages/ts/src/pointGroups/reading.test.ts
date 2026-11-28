@@ -25,7 +25,7 @@ describe('normalizeSymbol', () => {
     expect(normalizeSymbol('D₃d(S₆)')).toBe('D3d(S6)');
     expect(normalizeSymbol('  -3   2/m  1 ')).toBe('-3 2/m 1');
     expect(compactSymbol(' -3 2/m 1 ')).toBe('-32/m1');
-    // A space after a bar word is kept (review of #151): `bar3 2/m` is the full symbol `-3 2/m`.
+    // A space after a bar word is kept: `bar3 2/m` is the full symbol `-3 2/m`.
     expect(normalizeSymbol('bar3 2/m')).toBe('-3 2/m');
     expect(normalizeSymbol('\\bar 3 2')).toBe('-3 2');
     // The macron, as text copied from the PDF edition of ITA 2016 writes it.

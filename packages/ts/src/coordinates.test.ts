@@ -130,7 +130,7 @@ describe('changeOfCoordinates', () => {
     ).toThrow(/^changeOfCoordinates: /);
   });
 
-  it('every result can be passed back: denominators above 12 (review of #173)', () => {
+  it('every result can be passed back: denominators above 12 (#173)', () => {
     // The triple cell H₁ with an origin shift of 1/8: q has the denominator 24.
     const H1: Mat3 = [
       [1, 1, 0],
@@ -250,7 +250,7 @@ describe('changeOfCoordinates', () => {
     expect(() =>
       magnetic.changeOfCoordinates({ linearPart: I }, { operations: [op, { ...op, timeReversal: false }] }),
     ).toThrow(/operation 1 has timeReversal and operation 0 has not/);
-    // The records are checked first: an entry that is no record is named as such (review of #250).
+    // The records are checked first: an entry that is no record is named as such.
     expect(() =>
       magnetic.changeOfCoordinates({ linearPart: I }, { operations: [5, { ...op, timeReversal: true }] as never }),
     ).toThrow(/operation 1 is a record \{ matrix, translation \}, not 5/);
@@ -445,7 +445,7 @@ describe('changeOfCoordinates: a linear part that is not rational within the tol
   });
 });
 
-describe('changeOfCoordinates: what the review before 0.15.0 found', () => {
+describe('changeOfCoordinates: unrounded translations and time reversal', () => {
   const I: Mat3 = [
     [1, 0, 0],
     [0, 1, 0],

@@ -37,8 +37,7 @@ export const TOLERANCE_KEYS = ['tolerance'] as const;
 /**
  * Throws unless `options` is undefined or a plain object whose keys are all among `keys`: an
  * options argument of the wrong type and a key the function does not know (a misspelling such as
- * `uniqueaxis`, which would otherwise be ignored) are RangeErrors. The option `convention`, removed
- * in 0.11.0, gets a message of its own.
+ * `uniqueaxis`, which would otherwise be ignored) are RangeErrors.
  */
 export function checkOptions(options: unknown, keys: readonly string[], what: string): void {
   if (options === undefined) return;
@@ -46,11 +45,6 @@ export function checkOptions(options: unknown, keys: readonly string[], what: st
     throw new RangeError(`${what} takes its options as an object { ${keys.join(', ')} }, not ${shown(options)}`);
   }
   const unknown = Object.keys(options).filter((k) => !keys.includes(k));
-  if (unknown.includes('convention')) {
-    throw new RangeError(
-      'The option convention was removed in symcrys 0.11.0: symcrys follows ITC only (CHANGELOG.md, 0.11.0)',
-    );
-  }
   if (unknown.length > 0) {
     throw new RangeError(
       `${what} takes the options ${keys.join(', ')}, not ${unknown.map((k) => JSON.stringify(k)).join(', ')}`,

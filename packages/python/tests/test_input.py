@@ -30,7 +30,7 @@ AXIAL = {"rank": 1, "kind": "axial", "intrinsic": "none"}
     ids=["snake first", "camel first"],
 )
 def test_two_keys_for_one_field_are_refused_in_either_order(spec: dict[str, Any]) -> None:
-    # Both dicts hold the same contradiction; on 0.15.0 the later key wins: 3 components or none.
+    # Both dicts hold the same contradiction; if the later key won, the answer would be 3 components or none.
     with pytest.raises(symcrys.SymcrysError, match=r"time_parity.*timeParity|timeParity.*time_parity"):
         magnetic.tensor_form("11'", spec)
 
@@ -47,7 +47,7 @@ def test_two_keys_for_one_field_are_refused_in_a_cell() -> None:
 
 
 def test_two_keys_for_one_field_are_refused_in_an_operation() -> None:
-    # On 0.15.0 the later key wins: the identity with time reversal, the group 11'.
+    # If the later key won, this would be the identity with time reversal, the group 11'.
     op = {"cartesian": np.eye(3), "time_reversal": False, "timeReversal": True}
     with pytest.raises(symcrys.SymcrysError, match=r"time_reversal.*timeReversal|timeReversal.*time_reversal"):
         magnetic.point_group_of([op])
@@ -57,7 +57,7 @@ def test_two_keys_for_one_field_are_refused_in_an_operation() -> None:
 
 
 def test_a_masked_array_with_masked_values_is_refused() -> None:
-    # On 0.15.0 the masked value 2 is used as if it were not masked.
+    # Taken, the masked value 2 would be used as if it were not masked.
     with pytest.raises(symcrys.SymcrysError, match="mask"):
         symcrys.rotate_tensor(np.ma.array([1.0, 2.0, 3.0], mask=[False, True, False]), np.eye(3), "pyroelectric")
 
@@ -73,7 +73,7 @@ def test_a_masked_array_without_masked_values_is_taken() -> None:
 
 
 def test_an_integer_that_a_double_would_round_is_refused_in_a_list_of_floats() -> None:
-    # 2**53 + 1 has no double; on 0.15.0 it becomes 9007199254740992.0 without an error.
+    # 2**53 + 1 has no double; converted, it would become 9007199254740992.0 without an error.
     with pytest.raises(symcrys.SymcrysError):
         symcrys.rotate_tensor([2**53 + 1, 1.0, 2.0], np.eye(3), "pyroelectric")
 
@@ -127,7 +127,7 @@ def test_an_empty_mask_is_refused_as_any_mask_of_the_wrong_length() -> None:
 
 @pytest.mark.parametrize("shape", [(1, 9), (1, 3, 3)])
 def test_to_voigt_refuses_a_rank_2_tensor_in_another_shape(shape: tuple[int, ...]) -> None:
-    # The docstring names (9,) and (3, 3); (2, 9) is refused, (1, 9) and (1, 3, 3) are flattened on 0.15.0.
+    # The docstring names (9,) and (3, 3); (2, 9), (1, 9) and (1, 3, 3) are refused, not flattened.
     spec = {"rank": 2, "kind": "polar", "intrinsic": "symmetric-first-pair"}
     with pytest.raises(symcrys.SymcrysError):
         symcrys.to_voigt(np.diag([1.0, 2.0, 3.0]).reshape(shape), spec, factors=[1])
@@ -144,7 +144,7 @@ def test_to_voigt_takes_a_rank_2_tensor_in_its_shapes(shape: tuple[int, ...]) ->
 
 
 def test_a_numpy_scalar_that_is_exactly_a_double_is_taken() -> None:
-    # np.longdouble(1) is exactly 1.0; on 0.15.0 it raises a RecursionError.
+    # np.longdouble(1) is exactly 1.0, and is taken as it.
     want = symcrys.lattice_from_parameters(1.0, 1, 1, 90, 90, 90)
     got = symcrys.lattice_from_parameters(np.longdouble(1), 1, 1, 90, 90, 90)  # type: ignore[arg-type]
     assert got.tolist() == want.tolist()
@@ -201,7 +201,7 @@ def test_a_complex_numpy_scalar_is_refused() -> None:
         symcrys.lattice_from_parameters(np.complex128(1), 1, 1, 90, 90, 90)  # type: ignore[arg-type]
 
 
-# --- what the review of #246 found ------------------------------------------------------------------
+# --- masked stacks through any iterable, long doubles, times, nesting and collisions ------------------
 
 
 def _masked_cartesian() -> Any:
@@ -213,7 +213,7 @@ def _masked_cartesian() -> Any:
 
 @pytest.mark.parametrize("wrap", [lambda m: (x for x in m), lambda m: __import__("collections").deque(m)], ids=["generator", "deque"])
 def test_a_masked_stack_is_refused_through_any_iterable(wrap: Any) -> None:
-    # On the first commit of #246 the check ran on the iterable, not on its entries: 4mm was answered.
+    # The check runs on the entries, not on the iterable, which would let 4mm be answered.
     with pytest.raises(symcrys.SymcrysError, match="mask"):
         symcrys.point_group_of(wrap(_masked_cartesian()))
 

@@ -184,7 +184,7 @@ def test_matrices_are_float_arrays_and_indices_int_arrays() -> None:
     assert axis["lattice"].dtype == np.int64 and axis["cartesian"].dtype == np.float64
 
 
-def test_crystal_forms_and_the_removed_convention() -> None:
+def test_crystal_forms_and_an_unknown_option() -> None:
     with pytest.raises(TypeError):
         symcrys.crystal_forms("mmm", convention="birss")  # type: ignore[call-arg]
     assert symcrys.crystal_forms("2")[-1]["miller_indices"] == "0,1,0"
@@ -321,8 +321,7 @@ def test_rotate_tensor_takes_arrays_of_any_shape() -> None:
     with pytest.raises(symcrys.SymcrysError, match="rank 1 has the shape"):
         symcrys.rotate_tensor([1, 2], rz, "pyroelectric")
     assert magnetic.rotate_tensor([1.0, 0, 0], rotations, "ferromagnetic").shape == (4, 3)
-    # Review of #121 step 12c: a rank of any integer type keeps the shape; an empty stack still
-    # checks the rotation.
+    # A rank of any integer type keeps the shape; an empty stack still checks the rotation.
     for rank in (np.int64(2), 2.0):
         spec = {"rank": rank, "kind": "polar", "intrinsic": "none"}
         assert symcrys.rotate_tensor(np.eye(3), rotations, spec).shape == (4, 3, 3)  # type: ignore[arg-type]
@@ -363,7 +362,7 @@ def test_rotate_tensors_takes_a_stack_and_one_rotation_or_one_per_tensor() -> No
 
 
 def test_rotate_tensor_names_itself_and_the_rotation_as_given() -> None:
-    # Review of #249: rotate_tensor calls rotateTensors, but its messages name rotate_tensor, and a
+    # rotate_tensor calls rotateTensors, but its messages name rotate_tensor, and a
     # rotation is counted as given (flattened), not as repeated by broadcasting.
     with pytest.raises(symcrys.SymcrysError, match=r"^rotate_tensor: every number"):
         symcrys.rotate_tensor(np.array([np.nan, 0, 0]), np.eye(3), "pyroelectric")
@@ -374,7 +373,7 @@ def test_rotate_tensor_names_itself_and_the_rotation_as_given() -> None:
 
 
 def test_rotate_tensor_sends_one_rotation_once(monkeypatch: pytest.MonkeyPatch) -> None:
-    # Review of #249: a stack of one rotation, (1, 3, 3), goes to the library as one rotation.
+    # A stack of one rotation, (1, 3, 3), goes to the library as one rotation.
     sent: list[Any] = []
     call = symcrys._shared.call
 
@@ -439,8 +438,8 @@ def test_library_errors_are_value_errors_with_the_message() -> None:
 
 
 def test_nan_and_wrong_shapes_give_readable_errors() -> None:
-    # #92: before, NaN reached the engine's JSON parser ("unexpected token: 'NaN'") and an array of
-    # matrices failed inside the library ("cannot read property '0' of undefined").
+    # #92: NaN is refused before the engine's JSON parser, and an array of matrices of the wrong
+    # shape before the library.
     ops = symcrys.operations("4mm")
     for bad in ([np.nan, 0, 1], [np.inf, 0, 1]):
         with pytest.raises(symcrys.SymcrysError, match="must be finite") as e:
@@ -491,7 +490,7 @@ def test_calls_from_several_threads() -> None:
 def test_boundary_is_one_function() -> None:
     answer = _engine.call("symbol", '["32", {"setting": 2}]')
     assert re.fullmatch(r'\{"result":"312"\}', answer)
-    assert "option convention was removed" in _engine.call("symbol", '["32", {"convention": "birss"}]')
+    assert 'not \\"convention\\"' in _engine.call("symbol", '["32", {"convention": "birss"}]')
     answer = _engine.call("magnetic.symbol", '["4\'/mmm\'", {"form": "schoenflies"}]')
     assert re.fullmatch(r'\{"result":"D4h\(D2h\)"\}', answer)
     assert '"error"' in _engine.call("other.symbol", '["32"]') and '"error"' in _engine.call("magnetic.wyckoffPositions", '["32"]')
@@ -667,7 +666,7 @@ def test_an_error_of_the_library_other_than_a_range_error_is_internal(monkeypatc
 
 
 def test_input_of_the_wrong_type_is_a_symcrys_error_that_names_the_function() -> None:
-    # The review of #121 step 8b: these raised NumPy's ValueError or Python's TypeError before.
+    # Each is a SymcrysError, not NumPy's ValueError or Python's TypeError.
     ops = symcrys.operations("4mm")
     cases = [
         (lambda: symcrys.rotate_tensor([1, 2, 3], [[1, 0, 0], [0, 1], [0, 0, 1]], "pyroelectric"), "rotation"),
@@ -757,8 +756,7 @@ def test_operations_are_a_record_of_arrays() -> None:
     assert len(mkept) == 8 and mkept.time_reversal.sum() == 4
 
 
-def test_operations_review_of_step_12b() -> None:
-    # Cases from the review of #121 step 12b, each a fault before it was fixed.
+def test_operations_records_time_reversal_indices_and_copies() -> None:
     eye = np.eye(3)
     # residual_operations_of passes the caller's operations to the library as they are, so the
     # crystallographic API still refuses time reversal.
@@ -873,14 +871,14 @@ def test_magnetic_change_of_coordinates_carries_the_time_reversal_through() -> N
     back = magnetic.change_of_coordinates(np.linalg.inv(p), operations=there)["operations"]
     assert (back.matrix == ops.matrix).all() and (back.time_reversal == ops.time_reversal).all()
     assert copy.deepcopy(there).time_reversal is not None and pickle.loads(pickle.dumps(there)).time_reversal is not None
-    # Without time reversal in the list: no field, as before.
+    # Without time reversal in the list: no field.
     spatial = magnetic.change_of_coordinates(p, operations=[{"matrix": m} for m in ops.matrix])["operations"]
     assert spatial.time_reversal is None and set(spatial[0]) == {"matrix", "translation"}
     assert (spatial.matrix == there.matrix).all()
     assert magnetic.change_of_coordinates(p, operations=[])["operations"].time_reversal is None
     with pytest.raises(symcrys.SymcrysError, match="give time_reversal for every operation or for none"):
         magnetic.change_of_coordinates(np.eye(3), operations=[{"matrix": np.eye(3), "time_reversal": True}, {"matrix": np.eye(3)}])
-    # The result goes on to residual_operations_of, which keeps it as TransformedOperations (review of #250).
+    # The result goes on to residual_operations_of, which keeps it as TransformedOperations.
     kept = magnetic.residual_operations_of(there, magnetic.lattice_basis("-3'm"))
     assert isinstance(kept, magnetic.TransformedOperations) and len(kept) == 12
     assert (kept.time_reversal == ops.time_reversal).all()

@@ -47,7 +47,7 @@ describe('a direction given to a function of a key: { hkl }, { uvw } or { cartes
     }
   });
 
-  it('reads the lattice direction [210] of 6/mmm as a lattice direction (it was read as Cartesian)', () => {
+  it('reads the lattice direction [210] of 6/mmm in the lattice basis, not as a Cartesian vector', () => {
     // [210] lies on a twofold axis (multiplicity 6); read as a Cartesian vector it is a general
     // direction in a mirror plane (multiplicity 12).
     expect(classes.siteSymmetry('6/mmm', { uvw: [2, 1, 0] }).multiplicity).toBe(6);
@@ -129,7 +129,7 @@ describe('a point of the plane: { point }', () => {
   });
 });
 
-describe('edge cases found while removing duplicated tables (#233)', () => {
+describe('latticeBasis and the names of Object.prototype', () => {
   it('a name of Object.prototype is an unknown key, not a family (#233)', () => {
     for (const api of [classes, magnetic]) {
       for (const name of ['toString', '__proto__', 'constructor']) {

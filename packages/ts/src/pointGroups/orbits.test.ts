@@ -112,7 +112,8 @@ describe('orbit', () => {
 
 describe('orbitOf', () => {
   it('refuses a list that is not a group, naming the missing product', () => {
-    // The generators of 4/mmm gave 4 poles instead of the 16 of the general form.
+    // The generators of 4/mmm are not a group; taken for one, they would give 4 poles instead of the
+    // 16 of the general form.
     expect(() => orbitOf(generators('4/mmm'), [1, 2, 3])).toThrow(/not a group: the identity is not in the list/);
     const withIdentity = [operations('1')[0], ...generators('4/mmm')];
     expect(() => orbitOf(withIdentity, [1, 2, 3])).toThrow(

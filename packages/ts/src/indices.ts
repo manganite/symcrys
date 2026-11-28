@@ -48,7 +48,7 @@ export function reduceIndices(indices: readonly number[]): readonly number[] {
 /**
  * The plane (hkl) of hexagonal axes as (hkil) with i = −(h + k).
  *
- * @remarks Source: Frank, Acta Cryst. 18, 862 (1965), Eq. (22).
+ * @remarks Source: Frank, Acta Cryst. 18, 862 (1965), Eq. (22), p. 864.
  */
 export function planeToFourIndices(hkl: Vec3): FourIndices {
   integers(hkl, 'planeToFourIndices', 3);
@@ -60,7 +60,7 @@ export function planeToFourIndices(hkl: Vec3): FourIndices {
 /**
  * The plane (hkil) as (hkl); throws a RangeError unless i = −(h + k).
  *
- * @remarks Source: Frank, Acta Cryst. 18, 862 (1965), Eq. (21).
+ * @remarks Source: Frank, Acta Cryst. 18, 862 (1965), Eq. (21), p. 864.
  */
 export function planeFromFourIndices(hkil: FourIndices): Vec3 {
   integers(hkil, 'planeFromFourIndices', 4);
@@ -75,7 +75,7 @@ export function planeFromFourIndices(hkil: FourIndices): Vec3 {
  * The direction [uvw] of hexagonal axes as [UVTW], reduced: U = (2u − v)/3, V = (2v − u)/3,
  * T = −(U + V), W = w, scaled to the smallest integers.
  *
- * @remarks Source: Frank, Acta Cryst. 18, 862 (1965), Eq. (20).
+ * @remarks Source: Frank, Acta Cryst. 18, 862 (1965), Eq. (20), p. 864.
  */
 export function directionToFourIndices(uvw: Vec3): FourIndices {
   integers(uvw, 'directionToFourIndices', 3);
@@ -94,7 +94,7 @@ export function directionToFourIndices(uvw: Vec3): FourIndices {
  * The direction [UVTW] as [uvw], reduced: u = U − T, v = V − T, w = W; throws a RangeError unless
  * T = −(U + V).
  *
- * @remarks Source: Frank, Acta Cryst. 18, 862 (1965), Eq. (19).
+ * @remarks Source: Frank, Acta Cryst. 18, 862 (1965), Eq. (19), p. 864.
  */
 export function directionFromFourIndices(uvtw: FourIndices): Vec3 {
   integers(uvtw, 'directionFromFourIndices', 4);

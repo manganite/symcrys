@@ -214,8 +214,8 @@ describe('symmetry elements in the cell (the translates that meet the box [0, 1]
         [0, 0],
         [1, 1],
       ]);
-      // The lines with a segment of non-zero length in the cell, as they were compared before the
-      // segments went: clipped here.
+      // The lines with a segment of non-zero length in the cell (the result gives lines, not
+      // segments: they are clipped here).
       const elements = {
         rotationPoints: all.rotationPoints,
         lines: all.lines.filter((l) => clip(num(l.point), l.direction)),

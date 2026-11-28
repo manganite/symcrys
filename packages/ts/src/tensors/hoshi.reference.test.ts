@@ -2,10 +2,11 @@
  * The rank-4 form with both pairs symmetric (`'ij_kl'`, electric-quadrupole SHG) against Hoshi et
  * al. (1995), Eqs. (11)–(12) (fixture class (a)), re-parsed from references/hoshi/eqs-11-12.md.
  *
- * Hoshi gives the form for the limit groups D∞h and C∞v. At rank 4 a sixfold axis already makes the
- * plane perpendicular to it isotropic, so the forms of 6/mmm and 6mm equal those of the limit groups
- * exactly (the argument is set out in birss-app's fixture, from which this test is moved). Hoshi
- * also imposes tracelessness, Q_ii = 0, which is not a symmetry and not part of `'ij_kl'`. So:
+ * Hoshi gives the form for the limit groups D∞h and C∞v. At rank 4 the reduction by a q-fold axis is
+ * the same for every q ≥ 5 (ITC Vol. D, 2013, § 1.1.4.6.2.3, p. 15), so a sixfold axis gives the
+ * form of all rotations about it; with the mirrors, and for 6/mmm the centre, that 6/mmm and 6mm
+ * share with D∞h and C∞v, their forms equal those of the limit groups exactly. Hoshi also imposes
+ * tracelessness, Q_ii = 0, which is not a symmetry and not part of `'ij_kl'`. So:
  *
  * 1. the relations of Eq. (11) and the in-plane closure L1111 = L1122 + 2·L1212 of Eq. (12), which
  *    follow from symmetry alone, hold for every tensor of the form;

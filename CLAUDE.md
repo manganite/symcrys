@@ -77,7 +77,7 @@ records: reasons live in issues and pull requests.
   | Source                     | Item / PDF              | Printed page                                                                                                                                                                                                                                                            |
   | -------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
   | ITA 6th ed. (2016)         | `7NZ258UB` / `NFV3Z3M9` | p = n − 5 for pp. 2–139; p = n − 3 for Ch. 2.1 (pp. 142–174); plane group N on n = 177 + N; p = n + 503 for pp. 720–865                                                                                                                                                 |
-  | ITA 5th ed. (2006)         | `3SDKZZFX` / `9PB3CSII` | p = n − 11 in Part 6 (pp. 92–109); p = n − 7 in Part 7                                                                                                                                                                                                                  |
+  | ITA 5th ed. (2006)         | `3SDKZZFX` / `9PB3CSII` | p = n − 11 in Part 6 (pp. 92–109); p = n − 7 in Part 7; p = n − 1 in Part 10                                                                                                                                                                                            |
   | ITC Vol. D, 2nd ed. (2013) | `YQKTNYVN` / `8TM6DPPM` | p = n + 1 = i + 2                                                                                                                                                                                                                                                       |
   | Birss (1966)               | `WKMPAPCY` / `ATQHPS7X` | two printed pages per PDF page; Tables 3, 6 (pp. 91–98, n = 55–59) and 7 (pp. 103–108, n = 61–64) rotated by 90°                                                                                                                                                        |
   | Newnham (2005)             | `G32GB96M` / `UKXAALX2` | p = n − 13; IEEE axes (orthorhombic c < a < b; trigonal and hexagonal Z₁ ∥ a, Z₃ ∥ c)                                                                                                                                                                                   |
@@ -104,6 +104,10 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   `pytest.mark.xfail(strict=True)` in Python, with the issue in the name or the reason. It passes
   while it fails; the fix that makes it pass turns it red, and the pull request of the fix removes
   the mark.
+- **Tests are named by what they check.** Titles, `describe` names and comments in tests state the
+  case and what holds for it, not where it came from ("what the review found", "before", "on
+  0.15.0"); a bare `(#N)` after a title may name the issue. Once the mark of a test is removed, so
+  is every note about it.
 - **Pins:** the ITC baseline pins and the API pins are re-captured from a clean checkout with
   `npm run audit:itc-baseline`; a change of the API's shape alone changes
   `testUtils/itcBaseline.ts`, which maps the current API back to the shape of the ITC baseline

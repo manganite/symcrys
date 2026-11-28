@@ -1,6 +1,6 @@
 /**
  * The output of symcrys in the ITC convention against the baseline pins (behavioural pins, fixture
- * class (c)): the safety net of the ITC migration (#121, #137). The pins are captured by
+ * class (c)), the regression net of the TypeScript tests over all three entry points. The pins are captured by
  * audit/itc-baseline from a known-good revision; what is compared is collected in
  * testUtils/itcBaseline.ts, the same code the capture runs. Pins are matched by their id (what was
  * asked), so that a difference names the call, setting and input it concerns. A difference is either

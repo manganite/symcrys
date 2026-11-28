@@ -130,7 +130,7 @@ export const PLANE_GROUP_KEYS: readonly PlaneGroupKey[] = Object.freeze([...GROU
 /**
  * The keys of the 10 plane point groups, in ITA's order.
  *
- * @remarks Source: ITA (2016), Table 3.2.1.1.
+ * @remarks Source: ITA (2016), Table 3.2.1.1, p. 720.
  */
 export const POINT_GROUP_KEYS: readonly PointGroupKey[] = Object.freeze([...PLANE_POINT_GROUP_KEYS]);
 
@@ -180,7 +180,8 @@ export interface PlaneGroup {
    * The Patterson symmetry, a plane group: the symmorphic plane group of the lattice of the group
    * whose point group is its Laue class, e.g. `'p2mm'` for `p2mg`, `'c2mm'` for `cm`.
    *
-   * @remarks ITA (2016) § 2.1.3.5, p. 152; equal to the headlines of Chapter 2.2 for all 17 groups.
+   * @remarks ITA (2016) § 2.1.3.5, p. 152; equal to the headlines of Chapter 2.2, pp. 176–192, for
+   * all 17 groups.
    */
   readonly pattersonSymmetry: PlaneGroupKey;
   /** The centring translations besides (0, 0): `[[0.5, 0.5]]` for `cm` and `c2mm`, otherwise none. */
@@ -588,7 +589,7 @@ export function planeGroups(): readonly PlaneGroup[] {
 /**
  * The 10 plane point groups, in ITA's order.
  *
- * @remarks Source: ITA (2016), Table 3.2.1.1.
+ * @remarks Source: ITA (2016), Table 3.2.1.1, p. 720.
  */
 export function pointGroups(): readonly PointGroup[] {
   return Object.freeze(POINT_GROUP_KEYS.map((key) => pointGroup(key)));
@@ -698,8 +699,8 @@ export function settings(key: PlaneGroupKey | PointGroupKey): readonly Setting[]
  * symbol in ITA. A plane group has setting 1 only. Throws a RangeError for an unknown key, setting
  * or form.
  *
- * @remarks Source: ITA (2016), Chapter 3.2, p. 721, and Table 3.2.3.1 (the symbols of the plane
- * point groups).
+ * @remarks Source: ITA (2016), Chapter 3.2, p. 721, and Table 3.2.3.1, pp. 742–744 (the symbols of
+ * the plane point groups).
  */
 export function symbol(key: PlaneGroupKey | PointGroupKey, options?: SymbolOptions): string {
   checkOptions(options, ['setting', 'form'], 'symbol');
@@ -1605,31 +1606,31 @@ export interface CoordinateQuantities {
   /**
    * Point coordinates x: x′ = P⁻¹(x − p).
    *
-   * @remarks Source: ITA (2016), eq. (1.5.1.7).
+   * @remarks Source: ITA (2016), eq. (1.5.1.7), p. 83.
    */
   readonly points?: readonly (readonly number[])[];
   /**
    * Coefficients [uv] of vectors, e.g. directions: [uv]′ = P⁻¹[uv]; not changed by the origin shift.
    *
-   * @remarks Source: ITA (2016), eq. (1.5.2.3).
+   * @remarks Source: ITA (2016), eq. (1.5.2.3), p. 83.
    */
   readonly directions?: readonly (readonly number[])[];
   /**
    * Miller indices (hk) of lines: (hk)′ = (hk)P; not changed by the origin shift.
    *
-   * @remarks Source: ITA (2016), eq. (1.5.2.2).
+   * @remarks Source: ITA (2016), eq. (1.5.2.2), p. 83.
    */
   readonly planes?: readonly (readonly number[])[];
   /**
    * The metric tensor G: G′ = PᵀGP.
    *
-   * @remarks Source: ITA (2016), eq. (1.5.2.4).
+   * @remarks Source: ITA (2016), eq. (1.5.2.4), p. 84.
    */
   readonly metric?: Mat2;
   /**
    * Operations (W, w): W′ = P⁻¹WP, w′ = P⁻¹(w + (W − I)p).
    *
-   * @remarks Source: ITA (2016), eqs. (1.5.2.12), (1.5.2.13).
+   * @remarks Source: ITA (2016), eqs. (1.5.2.12), (1.5.2.13), p. 84.
    */
   readonly operations?: readonly AffineOperation[];
 }
@@ -1647,7 +1648,7 @@ export interface CoordinateChange {
   /**
    * (Q, q) = (P⁻¹, −P⁻¹p), which takes the new coordinates back to the old.
    *
-   * @remarks Source: ITA (2016), eq. (1.5.1.7).
+   * @remarks Source: ITA (2016), eq. (1.5.1.7), p. 83.
    */
   readonly inverse: InverseTransformation;
   /** The points, as given, in the new coordinates. */
