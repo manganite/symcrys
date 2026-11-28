@@ -1361,7 +1361,7 @@ describe('a point set onto its element: for a key and for a list of operations a
     [0.3, 0.6002],
   ];
 
-  it.fails('siteSymmetryOf and orbitOf give the point of siteSymmetry and orbit (#233)', () => {
+  it('siteSymmetryOf and orbitOf give the point of siteSymmetry and orbit (#233)', () => {
     for (const key of plane.PLANE_GROUP_KEYS) {
       for (const point of POINTS) {
         const ofKey = plane.siteSymmetry(key, { point }, { tolerance: 0.01 });
@@ -1374,7 +1374,7 @@ describe('a point set onto its element: for a key and for a list of operations a
     }
   });
 
-  it.fails('a key keeps the free coordinate on a line of a centred group (#233)', () => {
+  it('a key keeps the free coordinate on a line of a centred group (#233)', () => {
     // cm and c2mm: the line through the centring translation (1/2, 1/2) + (0, y).
     expect(plane.siteSymmetry('cm', { point: [0.501, 0.002] }, { tolerance: 0.01 }).point).toEqual([0.5, 0.002]);
     expect(plane.orbit('cm', { point: [0.501, 0.002] }, { tolerance: 0.01 })[0].point).toEqual([0.5, 0.002]);
@@ -1382,7 +1382,61 @@ describe('a point set onto its element: for a key and for a list of operations a
     expect(nearest?.point).toEqual([0.5, 0.002]);
   });
 
-  it.fails('a list keeps a free coordinate and sets a fixed one to the nearest double (#233)', () => {
+  it('a list with its origin on a threefold point of denominator 27 keeps the rotations', () => {
+    // p3 shifted by (2/27, 1/27): translations of denominator 9, the threefold point (2/27, 1/27).
+    const shifted = [
+      {
+        matrix: [
+          [1, 0],
+          [0, 1],
+        ],
+        translation: [0, 0],
+      },
+      {
+        matrix: [
+          [0, -1],
+          [1, -1],
+        ],
+        translation: [1 / 9, 0],
+      },
+      {
+        matrix: [
+          [-1, 1],
+          [-1, 0],
+        ],
+        translation: [1 / 9, 1 / 9],
+      },
+    ];
+    const site = plane.siteSymmetryOf(shifted, { point: [2 / 27 + 0.001, 1 / 27] }, { tolerance: 0.01 });
+    expect([site.operations, site.multiplicity]).toEqual([[0, 1, 2], 1]);
+  });
+
+  it('a list in a sheared basis finds its mirror lines', () => {
+    // x,y and x−6y,−y: a mirror whose I − W has an entry 6, the line y = 1/2 among them.
+    const sheared = [
+      {
+        matrix: [
+          [1, 0],
+          [0, 1],
+        ],
+        translation: [0, 0],
+      },
+      {
+        matrix: [
+          [1, -6],
+          [0, -1],
+        ],
+        translation: [0, 0],
+      },
+    ];
+    const site = plane.siteSymmetryOf(sheared, { point: [0.3, 0.501] }, { tolerance: 0.01 });
+    expect([site.operations, site.point]).toEqual([
+      [0, 1],
+      [0.3, 0.5],
+    ]);
+  });
+
+  it('a list keeps a free coordinate and sets a fixed one to the nearest double (#233)', () => {
     expect(plane.siteSymmetryOf(plane.operations('pm'), { point: [0.001, 0.3] }, { tolerance: 0.01 }).point).toEqual([
       0, 0.3,
     ]);
