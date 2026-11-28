@@ -414,6 +414,16 @@ describe('changeOfCoordinates: a linear part that is not rational within the tol
     );
   });
 
+  it('allows denominators up to ⌊tolerance^(−1/3)⌋ of the tolerance as written', () => {
+    // The tolerance as written: 0.008 is 1/125 = 5⁻³, 1e-12 is 10000⁻³; the bound by hand.
+    const cases: [number, number][] = [[1 / 27, 3], [1 / 64, 4], [0.008, 5], [0.001, 10], [1e-6, 100], [1e-9, 1000], [1e-12, 10000], [1e-15, 100000]]; // prettier-ignore
+    for (const [tolerance, largest] of cases) {
+      expect(() =>
+        classes.changeOfCoordinates({ linearPart: rotation }, { points: [[0.1, 0.2, 0.3]] }, { tolerance }),
+      ).toThrow(`no fraction with a denominator of at most ${largest}.`);
+    }
+  });
+
   it('reads a fraction to rounding as itself at any tolerance (1/3, 2/3, 1/16)', () => {
     const third: Mat3 = [
       [2 / 3, -1 / 3, -1 / 3],
