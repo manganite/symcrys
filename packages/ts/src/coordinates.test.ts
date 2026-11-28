@@ -478,3 +478,20 @@ describe('changeOfCoordinates: what the review before 0.15.0 found', () => {
     ).toHaveLength(1);
   });
 });
+
+describe('changeOfCoordinates: the largest denominator at a small tolerance (#233)', () => {
+  // A tolerance (2 · 10⁶)⁻³ carries the denominator 2 · 10⁶, and 10⁻²¹ carries 10⁷ (by hand);
+  // the entries 1/2000000 and 1/10000000 of P are then fractions within the tolerance.
+  it.fails('carries ⌊tolerance^(−1/3)⌋ below a tolerance of 10⁻¹⁸ too (#233)', () => {
+    const cases: [number, number][] = [[1.25e-19, 2000000], [1e-21, 10000000]]; // prettier-ignore
+    for (const [tolerance, q] of cases) {
+      const linearPart: Mat3 = [
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1 / q],
+      ];
+      const r = classes.changeOfCoordinates({ linearPart }, { points: [[0, 0, 1]] }, { tolerance });
+      expect(r.points![0][2]).toBe(q);
+    }
+  });
+});
