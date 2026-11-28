@@ -138,3 +138,24 @@ describe('an operation record refuses a key it does not know (#273)', () => {
     }
   });
 });
+
+describe('residualOperationsOf of the plane and time reversal (#233)', () => {
+  const I2 = [
+    [1, 0],
+    [0, 1],
+  ];
+  const call = (records: readonly object[]) =>
+    (plane.residualOperationsOf as (o: unknown, b: unknown) => unknown)(records, I2);
+
+  // The plane has no time reversal: an operation that carries it is refused, as in symcrys.
+  it.fails('refuses timeReversal: true (#233)', () => {
+    const records = plane.operations('p4mm').map((op) => ({ ...op, timeReversal: true }));
+    expect(() => call(records)).toThrow(RangeError);
+    expect(() => call(records)).toThrow(/timeReversal/);
+  });
+
+  it('keeps timeReversal: false and other fields', () => {
+    const records = plane.operations('p4mm').map((op, index) => ({ ...op, timeReversal: false, index }));
+    expect(call(records)).toEqual(records);
+  });
+});
