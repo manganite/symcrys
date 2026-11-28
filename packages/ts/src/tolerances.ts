@@ -126,10 +126,10 @@ export const EXACT_FRACTION_EPSILON = 1e-9;
 /**
  * The margin of the largest denominator ⌊tolerance^(−1/3)⌋ that a tolerance carries
  * (changeOfCoordinates). The power of a tolerance written as a decimal lies just below the integer
- * meant (0.008 gives 4.999999999999999, 10⁻¹² gives 9999.999999999995), and its error grows with
- * the value; this margin holds it for every tolerance down to 10⁻¹⁶, below which no number but a
- * fraction to rounding has a fraction within the tolerance. It reads the tolerance as written:
- * 0.008 is 1/125 and carries 5, though the double 0.008 lies just above 1/125.
+ * meant (0.008 gives 4.999999999999999, 10⁻¹² gives 9999.999999999995), and the margin reads the
+ * tolerance as written: 0.008 is 1/125 and carries 5, though the double 0.008 lies just above
+ * 1/125. The error of the power grows with the value; this absolute margin holds it down to a
+ * tolerance of about 6 · 10⁻¹⁹.
  */
 export const DENOMINATOR_BOUND_MARGIN = 1e-9;
 
