@@ -111,6 +111,9 @@ All notable changes to symcrys are recorded here. The format follows
 
 ### Fixed
 
+- `changeOfCoordinates` names an operation in its messages by its index counted from 0, as every
+  other message does (#233). Before, the first operation was "operation 1". Affected since 0.12.0.
+
 - `changeOfCoordinates` allows a denominator of P up to the largest q with q³ · tolerance ≤ 1, the
   same in both languages, with the tolerance read as written (a tolerance of seven significant
   digits or fewer above 5 · 10⁻²³, and one within 4 ε of 1/q³ is read as 1/q³) (#233). Before, the bound
