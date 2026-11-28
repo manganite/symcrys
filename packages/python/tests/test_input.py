@@ -6,6 +6,7 @@ conversion would change its meaning is refused.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import numpy as np
@@ -260,3 +261,27 @@ def test_the_collision_names_the_field_in_python_terms() -> None:
     spec = {**AXIAL, "time_parity": "odd", "timeParity": "even"}
     with pytest.raises(symcrys.SymcrysError, match="name one field, 'time_parity'"):
         magnetic.tensor_form("11'", spec)
+
+
+# --- a key that is no snake_case name is not converted onto a field (#273) ------------------------
+
+
+@pytest.mark.xfail(strict=True, reason="#273: a key with a stray underscore is converted onto a field")
+@pytest.mark.parametrize("key", ["rank_", "_rank", "ra__nk"])
+def test_a_key_with_a_stray_underscore_is_an_unknown_field(key: str) -> None:
+    spec = {key: 1, "kind": "polar", "intrinsic": "none"}
+    with pytest.raises(symcrys.SymcrysError, match=re.escape(key)):
+        symcrys.tensor_form("m", spec)
+
+
+@pytest.mark.xfail(strict=True, reason="#273: a key with a stray underscore is converted onto a field")
+@pytest.mark.parametrize("key", ["unique_axis_", "unique__axis"])
+def test_a_key_with_a_stray_underscore_is_an_unknown_field_of_a_cell(key: str) -> None:
+    with pytest.raises(symcrys.SymcrysError, match=re.escape(key)):
+        symcrys.cell_transformation("mP", {key: "c"}, {})
+
+
+@pytest.mark.xfail(strict=True, reason="#273: '__proto__' is named 'Proto' in the message")
+def test_a_key_with_leading_underscores_is_named_as_written() -> None:
+    with pytest.raises(symcrys.SymcrysError, match="__proto__"):
+        symcrys.cell_transformation("mP", {"__proto__": "c"}, {})
