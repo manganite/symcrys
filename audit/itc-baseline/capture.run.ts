@@ -65,7 +65,7 @@ it('captures the ITC baseline pins', () => {
   write(`${src}${ITC_BASELINE_FILES.plane}`, revision, collectPlane());
 });
 
-// Separate, so that the API pins can be re-captured alone after a change of the API's shape:
+// Separate, so that the API pins can be re-captured alone, when only the calls of apiCalls.ts change:
 // npm run audit:itc-baseline -- -t "API pins".
 it('captures the API pins', () => {
   const revision = cleanRevision();

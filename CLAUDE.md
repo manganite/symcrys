@@ -110,9 +110,8 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   is every note about it.
 - **Pins:** the ITC baseline pins and the API pins hold the answers in the shape the API gives
   them, and are re-captured from a clean checkout with `npm run audit:itc-baseline`, in a commit of
-  their own; a change of the API's shape is re-captured like any other change of a pin, listed in
-  its pull request. A new export gets its calls in `testUtils/apiCalls.ts`, and in
-  `testUtils/itcBaseline.ts` if it answers for a key or a setting.
+  their own; a change of the API's shape is re-captured like any other change of a pin, listed with
+  its reason in the pull request. A new export gets its calls in `testUtils/apiCalls.ts`.
 - **A new point-group function:** its wrapper goes into `crystalClasses.ts` if a key, an operation
   or a tensor passes through it.
 - **After changing a TSDoc comment or an export**: `npm run build && npm run docs:python`, and
