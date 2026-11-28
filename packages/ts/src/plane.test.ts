@@ -887,8 +887,32 @@ describe('lists of operations of the plane: siteSymmetryOf, orbitOf (#208)', () 
         translation: [1, 0],
       },
     ];
-    expect(() => plane.siteSymmetryOf(shifted, { point: [0.1, 0.2] })).toThrow(/equal modulo the lattice/);
+    expect(() => plane.siteSymmetryOf(shifted, { point: [0.1, 0.2] })).toThrow(
+      /equal modulo the (lattice|integer translations)/,
+    );
     expect(() => plane.siteSymmetryOf('p2' as never, { point: [0, 0] })).toThrow(/a list of operations/);
+  });
+
+  // The operations of a plane group are one per coset of the integer translations, the centred
+  // copies of cm and c2mm included: the messages say so, not "the lattice", which could be read as
+  // the centred lattice.
+  it.fails('name the integer translations in the messages of a list that is not a group (#233)', () => {
+    const shifted = [
+      ...plane.operations('p2'),
+      {
+        matrix: [
+          [1, 0],
+          [0, 1],
+        ],
+        translation: [1, 0],
+      },
+    ];
+    expect(() => plane.siteSymmetryOf(shifted, { point: [0.1, 0.2] })).toThrow(
+      /equal modulo the integer translations: give one operation per coset of the integer translations/,
+    );
+    expect(() => plane.siteSymmetryOf(plane.generators('p4mm'), { point: [0.1, 0.2] })).toThrow(
+      /is not among them modulo the integer translations/,
+    );
   });
 });
 
