@@ -147,11 +147,26 @@ describe('residualOperationsOf of the plane and time reversal (#233)', () => {
   const call = (records: readonly object[]) =>
     (plane.residualOperationsOf as (o: unknown, b: unknown) => unknown)(records, I2);
 
-  // The plane has no time reversal: an operation that carries it is refused, as in symcrys.
-  it.fails('refuses timeReversal: true (#233)', () => {
-    const records = plane.operations('p4mm').map((op) => ({ ...op, timeReversal: true }));
-    expect(() => call(records)).toThrow(RangeError);
-    expect(() => call(records)).toThrow(/timeReversal/);
+  // The plane has no time reversal: an operation that carries it is refused, as in symcrys, where
+  // timeReversal is false or absent. Also an operation that the basis drops is checked.
+  it.fails('refuses timeReversal other than false (#233)', () => {
+    const operations = plane.operations('p4mm');
+    for (const value of [true, 1, 'yes', null]) {
+      const records = operations.map((op) => ({ ...op, timeReversal: value }));
+      expect(() => call(records), String(value)).toThrow(RangeError);
+      expect(() => call(records), String(value)).toThrow(/timeReversal|time reversal/);
+    }
+    const rectangular = [
+      [1, 0],
+      [0, 2],
+    ];
+    const keep = (records: readonly object[]) =>
+      (plane.residualOperationsOf as (o: unknown, b: unknown) => readonly object[])(records, rectangular);
+    const kept = keep(operations);
+    const dropped = operations.findIndex((op) => !kept.includes(op));
+    expect(dropped).toBeGreaterThanOrEqual(0);
+    const records = operations.map((op, i) => (i === dropped ? { ...op, timeReversal: true } : op));
+    expect(() => keep(records)).toThrow(RangeError);
   });
 
   it('keeps timeReversal: false and other fields', () => {
