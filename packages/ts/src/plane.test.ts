@@ -835,7 +835,7 @@ describe('lists of operations of the plane: siteSymmetryOf, orbitOf (#208)', () 
 
   // The identity and a fourfold rotation: the product of the rotation with itself is missing. It is
   // named "the square of operation 1", for a point and for a direction (its linear part).
-  it.fails('name a missing square as the square of an operation (#233)', () => {
+  it('name a missing square as the square of an operation (#233)', () => {
     const fourfold = [
       {
         matrix: [

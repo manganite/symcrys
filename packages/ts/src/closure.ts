@@ -137,7 +137,9 @@ export function checkGroup(operations: readonly { readonly cartesian: Mat3 }[], 
       ? 'the identity is not in the list'
       : defect.kind === 'duplicate'
         ? `operations ${defect.i} and ${defect.j} are the same`
-        : `the product of operations ${defect.i} and ${defect.j} is not in the list`;
+        : defect.i === defect.j
+          ? `the square of operation ${defect.i} is not in the list`
+          : `the product of operations ${defect.i} and ${defect.j} is not in the list`;
   throw new RangeError(
     `${name}: the operations are not a group: ${why} (within the tolerance ${tolerance}). Pass every ` +
       'operation of the group once, not only its generators (the indices of the result refer to this ' +

@@ -249,7 +249,7 @@ describe('a missing square is named as the square of an operation (#233)', () =>
   // The identity and a fourfold rotation: the product of the rotation with itself, the twofold
   // rotation, is missing. It is named "the square of operation 1", not "the product of operations 1
   // and 1" (the plane: plane.test.ts).
-  it.fails('in the point groups (#233)', () => {
+  it('in the point groups (#233)', () => {
     const fourfold = [{ cartesian: rotationZ(0) }, { cartesian: rotationZ(90) }];
     expect(() => classes.siteSymmetryOf(fourfold, [0, 0, 1])).toThrow(/the square of operation 1 is not in the list/);
   });

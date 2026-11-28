@@ -106,7 +106,7 @@ export function checkLinearGroup(matrices: readonly IntMatrix[]): void {
       const p = product(a, b);
       if (!matrices.some((m) => sameMatrix(m, p))) {
         throw new RangeError(
-          `The linear parts of the operations are not a group: the product of those of operations ${i} and ${j}, ${shown(p)}, is not among them (give all operations, not only generators)`,
+          `The linear parts of the operations are not a group: ${i === j ? `the square of that of operation ${i}` : `the product of those of operations ${i} and ${j}`}, ${shown(p)}, is not among them (give all operations, not only generators)`,
         );
       }
     }),
