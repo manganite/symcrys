@@ -3,7 +3,8 @@
  * (timeReversal in symcrys/magnetic, timeReversal: false in symcrys), matrix and translation in the
  * plane; changeOfCoordinates also takes the affine fields (matrix, translation). A key a function
  * does not know is a RangeError that names the key (GUIDE §5, "a wrong input is an error").
- * residualOperationsOf returns the caller's records and keeps their other fields as they are.
+ * residualOperationsOf returns the caller's records and keeps their other fields as they are; in the
+ * plane it refuses a timeReversal other than false.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -149,7 +150,7 @@ describe('residualOperationsOf of the plane and time reversal (#233)', () => {
 
   // The plane has no time reversal: an operation that carries it is refused, as in symcrys, where
   // timeReversal is false or absent. Also an operation that the basis drops is checked.
-  it.fails('refuses timeReversal other than false (#233)', () => {
+  it('refuses timeReversal other than false (#233)', () => {
     const operations = plane.operations('p4mm');
     for (const value of [true, 1, 'yes', null]) {
       const records = operations.map((op) => ({ ...op, timeReversal: value }));

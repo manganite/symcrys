@@ -103,7 +103,8 @@ All notable changes to symcrys are recorded here. The format follows
   `symcrys/plane` any other field, `timeReversal: true` included, was ignored. A caller that passes
   records with fields of its own (a label, an index) passes `{ matrix, cartesian }`
   (`{ matrix, translation }`) instead; the records of `operations` pass as they are.
-  `residualOperationsOf` returns the caller's records and keeps their other fields, as before. A
+  `residualOperationsOf` returns the caller's records and keeps their other fields, as before; that
+  of `symcrys/plane` refuses an operation whose `timeReversal` is not false, which it kept before. A
   matrix in place of a record is still refused for the field it lacks. In Python a record that lacks
   a key and has one that is no field of an operation is refused for that key, as in TypeScript. The
   parameters and angles of a cell name an unknown field in the same words,

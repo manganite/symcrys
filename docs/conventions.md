@@ -1485,7 +1485,8 @@ p. 721; Table 3.2.3.1, pp. 742–744, gives none), so its full form is its symbo
 **Lattice basis.** Everything is in the basis a, b of the conventional cell: an operation is
 `{ matrix, translation }` with x ↦ W·x + w, W a 2 × 2 matrix with integer entries; a record from a
 caller refuses any other field, `timeReversal` included (the plane has no time reversal), except in
-`residualOperationsOf`, which returns the caller's records as they are. A point, a vertex and the
+`residualOperationsOf`, which returns the caller's records as they are and refuses only a
+`timeReversal` other than false. A point, a vertex and the
 ends of a line are coordinates x, y. Inside, translations and coordinates are exact fractions; at
 the API they are numbers (1/3 as the nearest double). No metric is needed: a plane group fixes the
 type of its lattice, not its parameters.

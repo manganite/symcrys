@@ -301,6 +301,14 @@ export function planeResidualOperations<T extends { readonly matrix: readonly (r
         `${who}: the matrix of operation ${i} is not an integer matrix in the lattice basis: ${shown(m)}`,
       );
     }
+    // The other fields are the caller's and kept, but the plane has no time reversal: an operation
+    // that carries it is no operation of the plane.
+    const t = (op as { readonly timeReversal?: unknown }).timeReversal;
+    if (t !== undefined && t !== false) {
+      throw new RangeError(
+        `${who}: operation ${i} has timeReversal ${shown(t)}; the plane has no time reversal (leave timeReversal out or set it false)`,
+      );
+    }
   });
   const scale = Math.max(...g.flat().map(Math.abs));
   return operations.filter(({ matrix: w }) => {
