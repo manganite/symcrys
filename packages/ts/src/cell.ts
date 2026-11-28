@@ -4,7 +4,7 @@
  * coordinates, as `latticeBasis` gives it; lengths in any unit, angles in degrees.
  */
 
-import { checkObject, checkOptions, shown, TOLERANCE_KEYS, everyEntry } from './checks.js';
+import { checkFields, checkObject, checkOptions, shown, TOLERANCE_KEYS, everyEntry } from './checks.js';
 import { apply, dot, inverse, isSingular, multiply, transpose, type Mat3, type Vec3 } from './linalg.js';
 import { checkTimeReversal, type CartesianOperation as MagneticOperation } from './operations.js';
 import { FLAT_CELL_RADICAND, INTEGER_EPSILON, toleranceOf, type ToleranceOptions } from './tolerances.js';
@@ -36,7 +36,7 @@ export interface CellAngles {
   readonly gamma: number;
 }
 
-/** An operation of a list given to `residualOperationsOf`: at least its matrix W; other fields are kept. */
+/** An operation of a list given to `residualOperationsOf`: at least its matrix W; other fields are kept as they are, not checked. */
 export interface CellOperation {
   /** The integer 3×3 matrix W acting on lattice coordinates (the `matrix` of an operation). */
   readonly matrix: Mat3;
@@ -85,7 +85,7 @@ export function isValidCell(angles: CellAngles, options?: IsValidCellOptions): b
   checkOptions(options, ['minVolumeRatio'], 'isValidCell');
   checkObject(angles, 'isValidCell takes the angles { alpha, beta, gamma }');
   // The parameters of a whole cell pass too; its edges are not read.
-  checkFields(angles, ['alpha', 'beta', 'gamma', 'a', 'b', 'c'], 'isValidCell: the angles');
+  checkFields(angles, ['alpha', 'beta', 'gamma', 'a', 'b', 'c'], 'isValidCell: the record of the angles');
   // Numbers out of range are no cell (false); anything else is wrong input.
   for (const name of ['alpha', 'beta', 'gamma'] as const) {
     const x = (angles as Partial<CellAngles>)[name];
@@ -102,15 +102,9 @@ export function isValidCell(angles: CellAngles, options?: IsValidCellOptions): b
   return Math.sqrt(r) >= min;
 }
 
-/** Throws a RangeError for a field of a record other than `fields`. */
-function checkFields(record: object, fields: readonly string[], what: string): void {
-  const unknown = Object.keys(record).filter((k) => !fields.includes(k));
-  if (unknown.length > 0) throw new RangeError(`${what} have no field ${shown(unknown[0])} (${fields.join(', ')})`);
-}
-
 function checkEdges(p: LatticeParameters): void {
   checkObject(p, 'latticeFromParameters takes the parameters { a, b, c, alpha, beta, gamma }');
-  checkFields(p, ['a', 'b', 'c', 'alpha', 'beta', 'gamma'], 'latticeFromParameters: the parameters');
+  checkFields(p, ['a', 'b', 'c', 'alpha', 'beta', 'gamma'], 'latticeFromParameters: the record of the parameters');
   const { a, b, c } = p;
   for (const [name, x] of [
     ['a', a],

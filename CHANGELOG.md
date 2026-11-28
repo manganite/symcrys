@@ -90,6 +90,24 @@ All notable changes to symcrys are recorded here. The format follows
   the field kind ('polar' or 'axial'), not parity", "('i' is 'even')", "('jk' is
   'symmetric-last-pair')"; an operation with a field `matrix` but no `cartesian` is refused with
   "its field matrix is the matrix W in the lattice basis" (#233). Only the messages change.
+- **Breaking:** an operation record refuses a field it does not take, as options do (#273): a
+  RangeError names the field and those the record takes,
+  `Operation 0 has the unknown field "bogus" (it takes matrix, cartesian, timeReversal)`. The
+  fields are `matrix`, `cartesian` and `timeReversal` in `symcrys` and `symcrys/magnetic`
+  (`symcrys` takes `timeReversal: false` only, as before), and `changeOfCoordinates` also takes
+  `translation`; `matrix` and `translation` in `symcrys/plane`. Before, another field was ignored,
+  so that a misspelt one passed without notice where its field is optional: `timeReversl: true` was
+  read as no time reversal by `siteSymmetryOf` and `orbitOf` of `symcrys/magnetic` (in a grey group
+  the operations were then refused as not a group) and dropped from the result of its
+  `changeOfCoordinates`; `translaton` was read as no translation by `changeOfCoordinates`; and in
+  `symcrys/plane` any other field, `timeReversal: true` included, was ignored. A caller that passes
+  records with fields of its own (a label, an index) passes `{ matrix, cartesian }`
+  (`{ matrix, translation }`) instead; the records of `operations` pass as they are.
+  `residualOperationsOf` returns the caller's records and keeps their other fields, as before. A
+  matrix in place of a record is still refused for the field it lacks. In Python a record that lacks
+  a key and has one that is no field of an operation is refused for that key, as in TypeScript. The
+  parameters and angles of a cell name an unknown field in the same words,
+  `the record of the parameters has the unknown field "d" (it takes a, b, gamma)`.
 
 ### Fixed
 
@@ -201,6 +219,17 @@ All notable changes to symcrys are recorded here. The format follows
   a TypeError (`pointGroupOf`, `tensorFormOf`, `siteSymmetryOf`, `metricTensor`, `rotateTensor`) or
   was answered without the hole (`residualOperations`, `changeOfCoordinates`, and in
   `symcrys/plane` `describeOperationsOf` and `pointGroupOf`).
+- Python: a key of a dict is turned into camelCase only if it is a snake_case name, ASCII lower-case
+  words joined by single underscores (`unique_axis`); any other key is passed as it is, and the
+  library refuses one it does not know under that name (#273). Before, every key was split at its
+  underscores, so a misspelt key was read as a field (`rank_`, `unique__axis`, `unique_Axis` and
+  `time_Parity` as `rank`, `unique_axis` and `time_parity`, without an error) or named otherwise in
+  the message (`_rank` as "Rank", `__proto__` as "Proto"). A camelCase key (`uniqueAxis`) is taken as
+  before. Affected since the Python package (0.5.0).
+- `symcrys/plane` refuses `timeReversal` in an operation, `true` and `false` alike, since the plane
+  has no time reversal (#273). Before, the field was ignored, and an operation with
+  `timeReversal: true` was read as one without it. Affected since the plane took operations of a
+  caller (`describeOperationsOf`, 0.10.0).
 
 ## [0.15.0] - 2026-11-27
 

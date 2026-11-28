@@ -2110,7 +2110,7 @@ def residual_operations_of(
     Operations
         The kept operations of the caller, in their order.
     """
-    given = _shared.operation_list(operations, ("matrix",))
+    given = _shared.operation_list(operations, ("matrix",), keeps_fields=True)
     kept = _call(
         "residualOperationsOf",
         [{**op, "index": i} for i, op in enumerate(given)],
@@ -2651,6 +2651,7 @@ def change_of_coordinates(
     SymcrysError for an operation combined with time reversal (``time_reversal`` set and not
     ``False``; time reversal belongs to the magnetic API), a singular P, an entry of P that is not
     rational within the tolerance, a quantity of the wrong shape, an unknown quantity, an operation
+    with a field other than ``matrix``, ``translation``, ``cartesian`` and ``time_reversal``, one
     with det W ≠ ±1, and one whose W′ is not integral (the new basis does not span a lattice that
     the operation maps onto itself).
 

@@ -11,7 +11,7 @@
  */
 
 import { planeWyckoffRows } from './spaceGroups/planeWyckoff.js';
-import { TOLERANCE_KEYS, checkOptions, shown, everyEntry } from './checks.js';
+import { TOLERANCE_KEYS, checkFields, checkOptions, shown, everyEntry } from './checks.js';
 import { describePlaneOperation, type PlaneOperationKind } from './spaceGroups/describe.js';
 import { planeAsymmetricUnit, planeElements, planeElementsInBox } from './spaceGroups/cell.js';
 import { checkUnimodular, toPlain, type ExactOperation, type IntMatrix } from './spaceGroups/affine.js';
@@ -150,7 +150,10 @@ export interface SymbolOptions extends SettingOptions {
   readonly form?: 'short' | 'full';
 }
 
-/** An operation (W, w) in the lattice basis: x ↦ W·x + w. */
+/**
+ * An operation (W, w) in the lattice basis: x ↦ W·x + w. A record that a caller passes has no other
+ * field (the plane has no time reversal), except in `residualOperationsOf`, which keeps them.
+ */
 export interface PlaneOperation {
   /** The linear part W, a 2 × 2 matrix with integer entries, rows first. */
   readonly matrix: readonly (readonly number[])[];
@@ -549,8 +552,16 @@ function describe(op: ExactOperation): OperationDescription {
   });
 }
 
-/** An operation from a caller as an exact operation; throws a RangeError unless it has the shape of a plane operation. */
-function exactOf(op: unknown, tolerance: number): ExactOperation {
+/** The fields of an operation record of the plane. */
+const PLANE_OPERATION_FIELDS = ['matrix', 'translation'] as const;
+
+/**
+ * Operation `index` from a caller as an exact operation; throws a RangeError unless it has the shape
+ * of a plane operation and no field but `matrix` and `translation` (the plane has no time reversal).
+ * `who` names the calling function.
+ */
+function exactOf(op: unknown, index: number, who: string, tolerance: number): ExactOperation {
+  checkFields(op, PLANE_OPERATION_FIELDS, `${who}: operation ${index}`);
   const o = op as Partial<PlaneOperation> | null;
   const m = o?.matrix;
   const t = o?.translation;
@@ -777,7 +788,9 @@ export function describeOperationsOf(
   if (!Array.isArray(operations)) {
     throw new RangeError('describeOperationsOf takes a list of operations { matrix, translation }');
   }
-  return Object.freeze(Array.from(operations as unknown[]).map((op) => describe(exactOf(op, tolerance))));
+  return Object.freeze(
+    Array.from(operations as unknown[]).map((op, i) => describe(exactOf(op, i, 'describeOperationsOf', tolerance))),
+  );
 }
 
 /**
@@ -1244,8 +1257,8 @@ function exactList(operations: unknown, name: string, tolerance: number): ExactO
     throw new RangeError(`${name} takes a list of operations { matrix, translation }, not ${shown(operations)}`);
   }
   // Array.from: a hole of a sparse list is undefined, and refused, not skipped.
-  return Array.from(operations as unknown[]).map((op) => {
-    const exactOp = exactOf(op, tolerance);
+  return Array.from(operations as unknown[]).map((op, i) => {
+    const exactOp = exactOf(op, i, name, tolerance);
     // A singular matrix (a projection) would pass the group checks, which only test products.
     checkUnimodular(exactOp);
     return exactOp;
@@ -1544,7 +1557,7 @@ export function reciprocalBasis(basis: Mat2): Mat2 {
   return deepFreeze(copy(planeReciprocalBasis(basis, 'reciprocalBasis')));
 }
 
-/** An operation of a list given to `residualOperationsOf`: at least its matrix W; other fields are kept. */
+/** An operation of a list given to `residualOperationsOf`: at least its matrix W; other fields are kept as they are, not checked. */
 export interface PlaneCellOperation {
   /** The integer 2 × 2 matrix W acting on lattice coordinates. */
   readonly matrix: readonly (readonly number[])[];
@@ -1585,7 +1598,10 @@ export interface CoordinateTransformation {
   readonly originShift?: readonly number[];
 }
 
-/** An operation (W, w) in the lattice basis, x ↦ W·x + w; a record of `operations` passes as it is. */
+/**
+ * An operation (W, w) in the lattice basis, x ↦ W·x + w; a record of `operations` passes as it is,
+ * a field other than `matrix` and `translation` is refused.
+ */
 export interface AffineOperation {
   /** The linear part W, a 2 × 2 matrix with integer entries. */
   readonly matrix: readonly (readonly number[])[];
@@ -1680,7 +1696,8 @@ export interface CoordinateChange {
  * tolerance^(−1/3) (46 at 10⁻⁵) is refused (docs/conventions.md, "Tolerances"). A transformed
  * operation has a `matrix` and a `translation`. Throws a RangeError for a singular P, an entry of P
  * that is not rational within the tolerance, a quantity of the wrong shape, an unknown quantity, an
- * operation with det W ≠ ±1, and one whose W′ is not integral.
+ * operation with a field other than `matrix` and `translation`, one with det W ≠ ±1, and one whose
+ * W′ is not integral.
  *
  * @remarks Source: ITA (6th ed., 2016), § 1.5.1.3, p. 83 (the pair (P, p)); § 1.5.2, pp. 83–85 (the
  * equations).

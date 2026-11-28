@@ -38,6 +38,10 @@ operation without it, except `siteSymmetryOf` and `orbitOf`, which read it as fa
   operation whether it is proper. `siteSymmetryOf` and `orbitOf` give indices into the list, so the
   list must be the whole group, each operation once; generators are refused with a message that
   says what is missing.
+- **No other fields.** A record has the fields of a record of `operations` (`matrix`, `cartesian`,
+  `timeReversal`; `changeOfCoordinates` also takes `translation`) and no other: a field a function
+  does not take is refused, with a message that names it. `residualOperationsOf` is the exception:
+  it returns the caller's records, with their other fields as they are.
 - **Cartesian or lattice matrices.** Which field a function reads, and why a record without it is
   refused: "Operations", "Operations from a caller". In Python, where a function reads `cartesian`,
   a bare array of shape (n, 3, 3) is read as the Cartesian matrices; in `symcrys.magnetic` only
@@ -57,7 +61,9 @@ An operation of the plane is `{ matrix, translation }` in the lattice basis ("Pl
 | `residualOperationsOf`      | `matrix`                         | taken as it is                                                                                                   | the metric of a cell                                              | the records of the list that keep the metric, in its order |
 | `changeOfCoordinates`       | `matrix`, `translation` if given | taken as it is                                                                                                   | operations                                                        | each operation in the new coordinates, in the order given  |
 
-How a list of the plane is read, and the precision its operations need: "Plane groups", "Lists of
+A record has no field but `matrix` and `translation`, `timeReversal` included, since the plane
+has no time reversal; `residualOperationsOf` again returns the caller's records as they are. How a
+list of the plane is read, and the precision its operations need: "Plane groups", "Lists of
 operations".
 
 ## Which basis: the reference basis and the cell of a material

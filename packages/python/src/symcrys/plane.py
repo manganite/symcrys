@@ -1881,7 +1881,7 @@ def residual_operations_of(
     Operations
         The kept operations of the caller, in their order.
     """
-    given = _shared.operation_list(operations, ("matrix",))
+    given = _shared.operation_list(operations, ("matrix",), keeps_fields=True)
     kept = _call(
         "residualOperationsOf",
         [{**op, "index": i} for i, op in enumerate(given)],
@@ -1919,8 +1919,9 @@ def change_of_coordinates(
     that needs a fraction with a denominator above tolerance^(−1/3) (46 at 10⁻⁵) is refused
     (docs/conventions.md, "Tolerances"). A transformed operation has a ``matrix`` and a
     ``translation``. Raises SymcrysError for a singular P, an entry of P that is not rational within
-    the tolerance, a quantity of the wrong shape, an unknown quantity, an operation with det W ≠ ±1,
-    and one whose W′ is not integral.
+    the tolerance, a quantity of the wrong shape, an unknown quantity, an operation with a field
+    other than ``matrix`` and ``translation``, one with det W ≠ ±1, and one whose W′ is not
+    integral.
 
     Parameters
     ----------

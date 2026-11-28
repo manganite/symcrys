@@ -64,7 +64,10 @@ import type { VoigtOptions } from './tensors/voigt.js';
 const USE_MAGNETIC =
   "the crystallographic API has no time reversal; use the magnetic API ('symcrys/magnetic', in Python symcrys.magnetic)";
 
-/** An operation (W, w) in the lattice basis, x ↦ W·x + w; a record of `operations` passes as it is. */
+/**
+ * An operation (W, w) in the lattice basis, x ↦ W·x + w. A record of `operations` passes as it is:
+ * `cartesian` and `timeReversal: false` are taken and not read; another field is refused.
+ */
 export interface AffineOperation {
   /** The linear part W, integer entries. */
   readonly matrix: Mat3;
@@ -216,8 +219,8 @@ export interface TensorSpec {
 
 /**
  * An operation as a caller passes it to a function that computes with Cartesian matrices: its
- * Cartesian matrix (`cartesian`; other fields, such as `matrix`, are not read), so that the
- * operations of `operations` can be passed as they are. The same notion as `CartesianOperation` of
+ * Cartesian matrix (`cartesian`; `matrix` is taken and not read, another field is refused), so that
+ * the operations of `operations` can be passed as they are. The same notion as `CartesianOperation` of
  * the magnetic API, read without time reversal: `timeReversal: false` is accepted, so that an
  * operation of the magnetic API without time reversal can be handed on; `true` is refused, at
  * compile time and at run time.
@@ -231,7 +234,8 @@ export interface CartesianOperation {
 
 /**
  * An operation of a list given to `residualOperationsOf`: at least its matrix W; other fields are
- * kept. `timeReversal: false` is accepted, `true` belongs to the magnetic API.
+ * kept as they are, not checked. `timeReversal: false` is accepted, `true` belongs to the magnetic
+ * API.
  */
 export interface CellOperation {
   /** The integer 3×3 matrix W acting on lattice coordinates (the `matrix` of an operation). */
@@ -335,8 +339,11 @@ function checkUnitary(operations: readonly { readonly timeReversal?: false }[]):
 function unitary(operations: readonly CartesianOperation[]): MagneticOperation[] {
   checkUnitary(operations);
   // The other fields are kept for the checks of the shared modules (a record with `matrix` only
-  // is refused there with a hint).
-  return operations.map((op) => ({ ...op, timeReversal: false }));
+  // is refused there with a hint, one with a field it does not take by name); an array in place
+  // of a record is passed as it is, not spread into a record with the fields "0", "1", "2".
+  return operations.map((op) =>
+    Array.isArray(op) || ArrayBuffer.isView(op) ? (op as unknown as MagneticOperation) : { ...op, timeReversal: false },
+  );
 }
 
 // --- what goes back --------------------------------------------------------------------------------
@@ -1008,10 +1015,11 @@ export function allowedPropertiesOf(
  * operation has a `matrix` and a `translation` alone: other fields of the record (`cartesian`,
  * `timeReversal: false`) are not carried over, so they are matched by index. Throws a
  * RangeError for an operation combined with time reversal (`timeReversal` set and not `false`;
- * time reversal belongs to the magnetic API), a singular P, an entry of P that is not rational within the tolerance, a quantity
- * of the wrong shape, an unknown quantity, an operation with
- * det W ≠ ±1, and one whose W′ is not integral (the new basis does not span a lattice that the
- * operation maps onto itself).
+ * time reversal belongs to the magnetic API), a singular P, an entry of P that is not rational
+ * within the tolerance, a quantity of the wrong shape, an unknown quantity, an operation with a
+ * field other than `matrix`, `translation`, `cartesian` and `timeReversal`, one with det W ≠ ±1,
+ * and one whose W′ is not integral (the new basis does not span a lattice that the operation maps
+ * onto itself).
  *
  * @remarks Source: ITA (6th ed., 2016), § 1.5.1.3, p. 83 (the pair (P, p)); § 1.5.2, pp. 83–85 (the
  * equations); § 1.5.1.2, p. 76 (a negative det P).

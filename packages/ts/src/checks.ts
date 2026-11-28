@@ -52,6 +52,23 @@ export function checkOptions(options: unknown, keys: readonly string[], what: st
   }
 }
 
+/**
+ * Throws unless every key of `record` is among `fields`: a field the function does not take (a
+ * misspelling such as `timeReversl`, which would otherwise be ignored) is a RangeError that names it
+ * and the fields the record takes. `what` names the record (`Operation 0`, `pointGroupOf: operation
+ * 0`). Anything but an object, and an array or typed array (a matrix passed in place of a record),
+ * is left to the checks of the shape, which name what a record needs.
+ */
+export function checkFields(record: unknown, fields: readonly string[], what: string): void {
+  if (typeof record !== 'object' || record === null || Array.isArray(record) || ArrayBuffer.isView(record)) return;
+  const unknown = Object.keys(record).filter((k) => !fields.includes(k));
+  if (unknown.length > 0) {
+    throw new RangeError(
+      `${what} has the unknown field${unknown.length > 1 ? 's' : ''} ${unknown.map((k) => JSON.stringify(k)).join(', ')} (it takes ${fields.join(', ')})`,
+    );
+  }
+}
+
 /** The options restricted to `keys`, for a function that passes part of its options on. */
 export function pick<T extends object>(options: T | undefined, keys: readonly string[]): Partial<T> | undefined {
   if (options === undefined) return undefined;

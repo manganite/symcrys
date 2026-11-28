@@ -14,6 +14,7 @@ import pytest
 
 import symcrys
 from symcrys import magnetic, plane
+from symcrys._convert import camel
 
 AXIAL = {"rank": 1, "kind": "axial", "intrinsic": "none"}
 
@@ -159,10 +160,13 @@ def test_a_numpy_scalar_that_a_double_would_round_is_refused() -> None:
 # --- the same contract in every module and for every kind of input -------------------------------
 
 
-def test_two_keys_for_one_field_are_refused_in_the_plane() -> None:
-    # camel("translation_") is "translation": the same collision without a snake_case name.
+def test_a_key_that_is_not_a_snake_case_name_is_not_read_as_a_field_in_the_plane() -> None:
+    # "translation_" is passed as it is, not as "translation", and the record refuses it.
     op = {"matrix": np.eye(2, dtype=np.int64), "translation": [0, 0], "translation_": [0.5, 0]}
-    with pytest.raises(symcrys.SymcrysError, match=r"'translation'.*'translation_'"):
+    with pytest.raises(
+        symcrys.SymcrysError,
+        match=re.escape('describe_operations_of: operation 0 has the unknown field "translation_" (it takes matrix, translation)'),
+    ):
         plane.describe_operations_of([op])
 
 
@@ -263,10 +267,9 @@ def test_the_collision_names_the_field_in_python_terms() -> None:
         magnetic.tensor_form("11'", spec)
 
 
-# --- a key that is not a snake_case name is not converted onto a field (#273) --------------------
+# --- a key that is not a snake_case name is not converted onto a field ---------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#273: a key that is not a snake_case name is converted onto a field or renamed")
 @pytest.mark.parametrize("key", ["rank_", "_rank", "ra__nk"])
 def test_a_key_with_a_stray_underscore_is_an_unknown_field(key: str) -> None:
     spec = {key: 1, "kind": "polar", "intrinsic": "none"}
@@ -274,27 +277,35 @@ def test_a_key_with_a_stray_underscore_is_an_unknown_field(key: str) -> None:
         symcrys.tensor_form("m", spec)
 
 
-@pytest.mark.xfail(strict=True, reason="#273: a key that is not a snake_case name is converted onto a field or renamed")
 @pytest.mark.parametrize("key", ["unique_axis_", "unique__axis", "unique_Axis"])
 def test_a_key_with_a_stray_underscore_is_an_unknown_field_of_a_cell(key: str) -> None:
     with pytest.raises(symcrys.SymcrysError, match=re.escape(key)):
         symcrys.cell_transformation("mP", {key: "c"}, {})
 
 
-@pytest.mark.xfail(strict=True, reason="#273: a key that is not a snake_case name is converted onto a field")
 def test_a_key_with_a_capital_after_an_underscore_is_an_unknown_field() -> None:
     spec = {"rank": 1, "kind": "polar", "time_Parity": "odd", "intrinsic": "none"}
     with pytest.raises(symcrys.SymcrysError, match="time_Parity"):
         magnetic.tensor_form("m", spec)
 
 
-@pytest.mark.xfail(strict=True, reason="#273: '__proto__' is named 'Proto' in the message")
+@pytest.mark.parametrize(
+    ("key", "converted"),
+    [("unique_axis", "uniqueAxis"), ("rank", "rank"), ("a1_b2", "a1B2"), ("uniqueAxis", "uniqueAxis"),
+     ("UNIQUE_AXIS", "UNIQUE_AXIS"), ("unique_ax\u0131s", "unique_ax\u0131s"), ("unique_axi\u017f", "unique_axi\u017f"),
+     ("\u212aind_x", "\u212aind_x"), ("unique_axis\n", "unique_axis\n"), ("1_rank", "1_rank")],
+)  # fmt: skip
+def test_only_a_snake_case_name_is_converted(key: str, converted: str) -> None:
+    # ASCII lower-case words joined by single underscores; not ı, ſ or the Kelvin sign, which a
+    # case-insensitive [a-z] or \w would take.
+    assert camel(key) == converted
+
+
 def test_a_key_with_leading_underscores_is_named_as_written() -> None:
     with pytest.raises(symcrys.SymcrysError, match="__proto__"):
         symcrys.cell_transformation("mP", {"__proto__": "c"}, {})
 
 
-@pytest.mark.xfail(strict=True, reason="#273: an operation record takes a key it does not know")
 def test_an_operation_record_refuses_a_key_it_does_not_know() -> None:
     ops = symcrys.operations("4mm")
     records = [{"matrix": m, "cartesian": c, "bogus": 1} for m, c in zip(ops.matrix, ops.cartesian)]
@@ -304,3 +315,23 @@ def test_an_operation_record_refuses_a_key_it_does_not_know() -> None:
     records = [{"matrix": m, "translation": t, "bogus": 1} for m, t in zip(flat.matrix, flat.translation)]
     with pytest.raises(symcrys.SymcrysError, match="bogus"):
         plane.point_group_of(records)
+
+
+def test_a_misspelt_field_of_an_operation_record_is_named() -> None:
+    # A record without a field it needs and with one it does not take: the library names the stray
+    # key, as in TypeScript, instead of the missing one with the hint for a record with matrix only.
+    ops = symcrys.operations("4mm")
+    records = [{"matrix": m, "cartesain": c} for m, c in zip(ops.matrix, ops.cartesian)]
+    with pytest.raises(symcrys.SymcrysError, match='unknown field "cartesain"'):
+        symcrys.point_group_of(records)
+    grey = magnetic.operations("4'mm'")
+    records = [{"cartesian": c, "time_reversl": t} for c, t in zip(grey.cartesian, grey.time_reversal)]
+    with pytest.raises(symcrys.SymcrysError, match="unknown field"):
+        magnetic.point_group_of(records)
+    flat = plane.operations("p4mm")
+    records = [{"matrix": m, "translaton": t} for m, t in zip(flat.matrix, flat.translation)]
+    with pytest.raises(symcrys.SymcrysError, match='unknown field "translaton"'):
+        plane.point_group_of(records)
+    # Without a stray key the hint stays.
+    with pytest.raises(symcrys.SymcrysError, match="no key 'cartesian'.*its 'matrix' is the matrix W"):
+        symcrys.point_group_of([{"matrix": m} for m in ops.matrix])

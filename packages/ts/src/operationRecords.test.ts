@@ -61,7 +61,7 @@ describe('an operation record refuses a key it does not know (#273)', () => {
       for (const call of Object.values(calls)) expect(() => call(operations)).not.toThrow();
     });
 
-    it.fails(`refuses a key it does not know in ${name} (#273)`, () => {
+    it(`refuses a key it does not know in ${name}`, () => {
       const extra = operations.map((op) => ({ ...op, bogus: 1 }));
       for (const [fn, call] of Object.entries(calls)) {
         expect(() => call(extra), fn).toThrow(RangeError);
@@ -84,12 +84,51 @@ describe('an operation record refuses a key it does not know (#273)', () => {
     }
   });
 
+  // A matrix in place of a record is not read as a record with the fields "0", "1", "2": the checks
+  // of the shape name what a record needs, as before the fields were checked.
+  const cartesianMessage = 'Operation 0 has no Cartesian matrix (field cartesian, a 3×3 array of numbers)';
+  const bare: [string, Record<string, Call>, readonly (readonly number[])[][]][] = [
+    ['symcrys', pointGroupCalls(classes), classes.operations('4mm').map((op) => op.cartesian.map((row) => [...row]))],
+    ['symcrys/magnetic', pointGroupCalls(magnetic, 'even'), magnetic.operations("4'mm'").map((op) => op.cartesian.map((row) => [...row]))],
+  ]; // prettier-ignore
+  for (const [name, calls, matrices] of bare) {
+    it(`names the missing field cartesian for bare matrices in ${name}`, () => {
+      for (const [fn, call] of Object.entries(calls)) {
+        const message =
+          fn === 'changeOfCoordinates'
+            ? `changeOfCoordinates: operation 1 is a record { matrix, translation }, not ${JSON.stringify(matrices[0])}`
+            : cartesianMessage;
+        expect(() => call(matrices), fn).toThrow(new RangeError(message));
+      }
+    });
+  }
+
+  it('names the missing field cartesian for bare matrices in siteSymmetryOf and orbitOf of symcrys/magnetic', () => {
+    // These two read a record without timeReversal as one without time reversal, so a bare matrix
+    // could pass for one if the fields were not named.
+    const matrices = magnetic.operations("4'mm'").map((op) => op.cartesian);
+    expect(() => magnetic.siteSymmetryOf(matrices as never, [0, 0, 1])).toThrow(new RangeError(cartesianMessage));
+    expect(() => magnetic.orbitOf(matrices as never, [0, 0, 1])).toThrow(new RangeError(cartesianMessage));
+  });
+
+  it('names the shape of an operation of the plane for bare matrices W', () => {
+    const matrices = plane.operations('p4mm').map((op) => op.matrix.map((row) => [...row]));
+    const shape = 'Not an operation of the plane { matrix (2 × 2), translation (2) }: [[1,0],[0,1]]';
+    for (const [fn, call] of Object.entries(planeCalls)) {
+      const message =
+        fn === 'changeOfCoordinates'
+          ? 'changeOfCoordinates: operation 1 is a record { matrix, translation }, not [[1,0],[0,1]]'
+          : shape;
+      expect(() => call(matrices), fn).toThrow(new RangeError(message));
+    }
+  });
+
   it('takes timeReversal: false in symcrys', () => {
     const records = classes.operations('4mm').map((op) => ({ ...op, timeReversal: false }));
     for (const call of Object.values(pointGroupCalls(classes))) expect(() => call(records)).not.toThrow();
   });
 
-  it.fails('refuses timeReversal in the plane, which has no time reversal (#273)', () => {
+  it('refuses timeReversal in the plane, which has no time reversal', () => {
     for (const timeReversal of [true, false]) {
       const records = plane.operations('p4mm').map((op) => ({ ...op, timeReversal }));
       for (const [fn, call] of Object.entries(planeCalls)) {

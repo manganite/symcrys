@@ -144,7 +144,9 @@ Library code is everything in `packages/ts/src` except test-only code ("Correctn
   function that answers such input silently has a bug.
 - **Operations** are records `{ matrix, cartesian }` (with `timeReversal` in the magnetic API;
   `{ matrix, translation }` in the plane). A function that computes with Cartesian matrices reads
-  `cartesian` and refuses a record without it, so that W cannot pass for a Cartesian matrix.
+  `cartesian` and refuses a record without it, so that W cannot pass for a Cartesian matrix. A
+  record refuses a field it does not take, as options do; `residualOperationsOf`, which returns the
+  caller's records, keeps their other fields.
 - **One tolerance contract**: every function that compares numbers of a caller takes
   `{ tolerance }`, default `EPSILON`, with one check and one metric per kind of object
   (`docs/conventions.md`, "Tolerances").
@@ -163,25 +165,25 @@ Library code is everything in `packages/ts/src` except test-only code ("Correctn
 ## 6. The Python layer
 
 - **The Python API follows the TypeScript API by fixed rules** (`_convert.py`): names camelCase →
-  snake_case; an options object becomes keyword-only arguments, another object parameter its fields
-  as arguments; arrays of numbers become NumPy arrays, chosen by the field name
-  (`packages/python/api.json`): `int64` for indices, Miller indices, lattice directions and the
-  matrices W, `float64` for every other array (Cartesian matrices and vectors, tensor bases and
-  relations, translations and points of the plane); a
-  record becomes a dict typed by a TypedDict of the TypeScript interface's name, a named union of
-  strings a Literal type; a list of operations becomes one `Operations` record of arrays (the
-  operations of a change of coordinates `TransformedOperations`), an optional field of it `None`
-  where no operation has it, and a function that keeps some of the operations it is given returns
-  them in the class given, and a tensor basis and its
-  relations arrays of shape (3, …, 3) per tensor; input whose conversion would change its meaning
-  is refused, on the raw input before it is converted (`_convert.py`, `_shared.py`): complex
+  snake_case, and a key of a dict that is a snake_case name (ASCII lower-case words joined by single
+  underscores) back to camelCase; any other key is passed as it is, so that one the library does not
+  know is refused under the name the caller wrote; an options object becomes keyword-only arguments,
+  another object parameter its fields as arguments; arrays of numbers become NumPy arrays, chosen by
+  the field name (`packages/python/api.json`): `int64` for indices, Miller indices, lattice
+  directions and the matrices W, `float64` for every other array (Cartesian matrices and vectors,
+  tensor bases and relations, translations and points of the plane); a record becomes a dict typed
+  by a TypedDict of the TypeScript interface's name, a named union of strings a Literal type; a list
+  of operations becomes one `Operations` record of arrays (the operations of a change of coordinates
+  `TransformedOperations`), an optional field of it `None` where no operation has it, and a function
+  that keeps some of the operations it is given returns them in the class given, and a tensor basis
+  and its relations arrays of shape (3, …, 3) per tensor; input whose conversion would change its
+  meaning is refused, on the raw input before it is converted (`_convert.py`, `_shared.py`): complex
   numbers, integers beyond 2⁵³ − 1, masked values, strings or objects where numbers are expected, a
   numeric NumPy scalar that is not exactly a double or an integer, times (`datetime64`,
   `timedelta64`), a key that is not a string, two keys that name one field (`time_parity` and
   `timeParity`), an empty array of the wrong shape; a `RangeError` raises `SymcrysError` (a
   `ValueError`) with its message in Python's terms (snake_case names, `None`, `True`, keyword
-  arguments), any other error
-  `SymcrysInternalError` (a `RuntimeError`).
+  arguments), any other error `SymcrysInternalError` (a `RuntimeError`).
 - **The modules are generated** from the TypeScript entry points (`scripts/python-api.mjs`):
   signatures, bodies, docstrings, TypedDicts, Literal types and `__all__`. Hand-written are only
   `api.json`, `docstrings.json` and the modules `_shared.py`, `_convert.py`, `_engine.py`.

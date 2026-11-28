@@ -724,6 +724,9 @@ function argument(ctx, ir, name, fn, where) {
     const tuple = `(${keys.map((/** @type {string} */ s) => `"${s}"`).join(', ')}${keys.length === 1 ? ',' : ''})`;
     const field = ownBare ?? ctx.ops.bare;
     const bare = field && keys.length === 1 && keys[0] === field ? `, bare="${field}"` : '';
+    // A function that keeps the other fields of a record does not refuse them: Python names a
+    // missing key itself, not the library a stray one.
+    const keeps = api.functions[fn]?.selects ? ', keeps_fields=True' : '';
     ctx.usesOperations = true;
     // The transformed operations of a change of coordinates can be passed back to it, and in the
     // plane, where they have the fields of Operations, wherever operations are taken.
@@ -739,7 +742,7 @@ function argument(ctx, ir, name, fn, where) {
     if (sameFields) ctx.usesTransformed = true;
     return {
       py: `Operations${sameFields ? ' | TransformedOperations' : ''} | Sequence[Mapping[str, Any]]${bare ? ' | ArrayLike' : ''}`,
-      expr: `_shared.operation_list(${py}, ${tuple}${bare})`,
+      expr: `_shared.operation_list(${py}, ${tuple}${bare}${keeps})`,
     };
   }
   if (ir.k === 'union' && ir.of.some((/** @type {any} */ u) => u.k === 'rec' && /TensorSpec/.test(u.name ?? ''))) {
