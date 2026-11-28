@@ -1,10 +1,11 @@
 /**
  * The symbols of ITC Vol. D (2013) Table 1.2.6.12 (p. 66), read by `findPointGroup`: every printed
- * symbol names a group of its row (crystal class) and of its column (type I, II, III), and the 122
- * symbols name the 122 groups. The table writes several groups otherwise than Table 1.5.2.3 and the
- * keys (`21'/m`, `1'`, `m'-3`, other orientations such as `2mm`, `m'mm`); its erratum `2'2'` is read
- * corrected (references/itc/vol-d-table-1.2.6.12.md). And every symbol symcrys writes, in every form
- * and setting, reads back as its group or is refused, never as another group.
+ * symbol names the group of Table 1.5.2.3 (pp. 111–112) whose positions carry the same elements up
+ * to the orientation, and the 122 symbols name the 122 groups. The table writes several groups
+ * otherwise than Table 1.5.2.3 and the keys (`21'/m`, `1'`, `m'-3`, other orientations such as
+ * `2mm`, `m'mm`); its erratum `2'2'` is read corrected (references/itc/vol-d-table-1.2.6.12.md).
+ * And every symbol symcrys writes, in every form and setting, reads back as its group or is
+ * refused, never as another group.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -15,35 +16,79 @@ import { expectHeader, readReference, tableRows } from '../testUtils/references.
 const rows = tableRows(readReference('itc/vol-d-table-1.2.6.12.md'));
 const ERRATA: Readonly<Record<string, string>> = { "2'2'": "2'2'2" };
 
+// Table 1.5.2.3: the 32 classes (Schoenflies G) and the 58 black-and-white groups (G(H)), each with
+// its short symbol, which is its key (docs/conventions.md, "Keys").
+const groupRows = tableRows(readReference('itc/vol-d-table-1.5.2.3.md'))
+  .slice(1)
+  .map(([system, schoenflies, , short]) => ({ system, schoenflies, short }));
+
+/** The positions of a short symbol: `4'/mm'm` → `4'/m`, `m'`, `m`. */
+function positions(symbol: string): string[] {
+  const found = symbol.match(/-?[1-6]'?(?:\/m'?)?|m'?/g) ?? [];
+  expect(found.join(''), symbol).toBe(symbol);
+  return found;
+}
+
+const sorted = (list: readonly string[]): string[] => [...list].sort();
+
+/**
+ * Whether two short symbols name the same group up to the orientation: in the orthorhombic
+ * system the three positions in any order; in the tetragonal, trigonal and hexagonal systems the
+ * principal axis first and the other two in any order (`-62m` and `-6m2`, `4'/mm'm` and
+ * `4'/mmm'`); otherwise position by position. In the cubic system the print of Table 1.2.6.12
+ * leaves out the prime of the 3 with overbar after a primed first mirror (`m'-3` for `m'-3'`, head
+ * note of the transcription), so that prime is not compared.
+ */
+function sameUpToOrientation(a: string, b: string, system: string): boolean {
+  const cubic = (s: string) => (system === 'Cubic' ? s.replace("-3'", '-3') : s);
+  const [pa, pb] = [positions(cubic(a)), positions(cubic(b))];
+  if (pa.length !== pb.length) return false;
+  if (system === 'Orthorhombic') return sorted(pa).join() === sorted(pb).join();
+  if (['Tetragonal', 'Trigonal', 'Hexagonal'].includes(system)) {
+    return pa[0] === pb[0] && sorted(pa.slice(1)).join() === sorted(pb.slice(1)).join();
+  }
+  return pa.join() === pb.join();
+}
+
+/** The one row of Table 1.5.2.3 among `candidates` that a printed symbol names. */
+function groupOf(symbol: string, candidates: typeof groupRows): (typeof groupRows)[number] {
+  const found = candidates.filter((g) => sameUpToOrientation(symbol, g.short, g.system));
+  expect(
+    found.map((g) => g.short),
+    symbol,
+  ).toHaveLength(1);
+  return found[0];
+}
+
 describe('ITC Vol. D Table 1.2.6.12, read by findPointGroup', () => {
   it('has the printed columns and one row per crystal class', () => {
     expectHeader(rows, ['Type I', 'Type II', 'Type III']);
     expect(rows.slice(1)).toHaveLength(32);
   });
 
-  it('reads every printed symbol as a group of its row and column, the 122 groups once each', () => {
+  it('reads every printed symbol as the group of Table 1.5.2.3 it names, the 122 groups once each', () => {
+    const classes1523 = groupRows.filter((g) => !g.schoenflies.includes('('));
+    expect(classes1523).toHaveLength(32);
     const seen = new Set<string>();
     for (const [typeI, typeII, typeIII] of rows.slice(1)) {
-      const found = classes.findPointGroup(typeI);
-      expect(found, typeI).toBeDefined();
-      const crystalClass = found!.key;
+      const crystalClass = groupOf(typeI, classes1523);
+      // The black-and-white groups of the class G are G(H), H the subgroup without time reversal.
+      const blackWhite = groupRows.filter((g) => g.schoenflies.startsWith(`${crystalClass.schoenflies}(`));
       const printed: [string, string][] = [
-        [typeI, 'I'],
-        [typeII, 'II'],
+        [typeI, crystalClass.short],
+        // The grey group of a class has the key of the class followed by 1' (docs/conventions.md, "Keys").
+        [typeII, `${crystalClass.short}1'`],
         ...typeIII
           .split(',')
           .map((s) => s.trim())
           .filter((s) => s !== '')
-          .map((s) => [s, 'III'] as [string, string]),
+          .map((s): [string, string] => [s, groupOf(ERRATA[s] ?? s, blackWhite).short]),
       ];
-      for (const [symbol, type] of printed) {
-        const read = ERRATA[symbol] ?? symbol;
-        const group = magnetic.findPointGroup(read);
-        expect(group, `${symbol} (row ${typeI})`).toBeDefined();
-        const record = magnetic.pointGroup(group!.key);
-        expect([record.type, record.crystalClass], `${symbol} (row ${typeI})`).toEqual([type, crystalClass]);
-        seen.add(group!.key);
+      for (const [symbol, key] of printed) {
+        expect(magnetic.findPointGroup(ERRATA[symbol] ?? symbol)?.key, `${symbol} (row ${typeI})`).toBe(key);
+        seen.add(key);
       }
+      expect(classes.findPointGroup(typeI)?.key, typeI).toBe(crystalClass.short);
     }
     expect(seen.size).toBe(122);
   });
