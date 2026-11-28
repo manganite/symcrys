@@ -2,7 +2,7 @@
  * ITC convention against its print sources (fixture class (b), calibrated against (a)).
  *
  * The expected ITC operations of every setting are derived independently of the library: the ITC
- * symbols of the setting (itcSettings.fixtures.ts, each printed one checked against the headlines
+ * symbols of the setting (itcSettings.fixtures.json, each printed one checked against the headlines
  * of ITA Table 3.2.3.2, references/itc/vol-a-table-3.2.3.2-headlines.md) are read position by
  * position along the symmetry directions of ITA Table 2.1.3.1
  * (references/itc/vol-a-table-2.1.3.1.md), converted to Cartesian with the frame of symcrys
@@ -13,9 +13,14 @@
 import { describe, expect, it } from 'vitest';
 import { hmTokens, groupOfSymbol } from '../testUtils/hermannMauguin.js';
 import { mul, sameGroup, type M } from '../testUtils/independentGroups.js';
+import {
+  ITC_SETTINGS,
+  ITC_SETTING_SOURCES,
+  ITC_STANDARD_SOURCES,
+  type ItcSettingFixture,
+} from '../testUtils/itcSettings.js';
 import { expectHeader, readReference, tableRows } from '../testUtils/references.js';
 import { symbol as itaSymbol } from '../crystalClasses.js';
-import { ITC_SETTINGS, type ItcSettingFixture } from './itcSettings.fixtures.js';
 import { POINT_GROUP_KEYS, findPointGroup, operations, settings, type PointGroupKey } from './pointGroups.js';
 
 // --- Lattice bases (docs/conventions.md, "Cartesian frame"; typed independently of src/lattice.ts) ----
@@ -165,6 +170,17 @@ const FIXTURE: [PointGroupKey, ItcSettingFixture][] = Object.entries(ITC_SETTING
 describe('ITC settings fixture against print', () => {
   it('has exactly the 32 keys', () => {
     expect(Object.keys(ITC_SETTINGS).sort()).toEqual([...POINT_GROUP_KEYS].sort());
+  });
+
+  it('cites only the sources and reasons it describes, and a reason for every default of a choice', () => {
+    for (const [key, f] of FIXTURE) {
+      for (const s of [f.shortSource, f.fullSource])
+        expect(Object.keys(ITC_SETTING_SOURCES), `${key} ${f.short}`).toContain(s);
+      if (f.standardSource !== undefined) {
+        expect(Object.keys(ITC_STANDARD_SOURCES), `${key} ${f.short}`).toContain(f.standardSource);
+        expect(f.standard, `${key} ${f.short}`).toBe(true);
+      }
+    }
   });
 
   it('every symbol sourced to Table 3.2.3.2 is printed there, short and full', () => {

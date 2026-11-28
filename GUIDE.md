@@ -210,14 +210,15 @@ resultJson`.
   source; what symcrys does with the data (which settings it has) belongs in `docs/conventions.md`,
   not there. Prettier and ESLint leave these files alone.
 - **Tests sit next to their module** (`foo.ts`, `foo.test.ts`). Test-only code is `*.test.ts`,
-  `*.fixtures.ts`, `*.pins.json` and `testUtils/`; it may use Node, is type-checked with Node
+  `*.fixtures.json`, `*.pins.json` and `testUtils/`; it may use Node, is type-checked with Node
   types, and is never built into `dist/` or packed.
 - **Kinds of tests**, by suffix: `*.reference.test.ts` re-parse print transcriptions,
   `*.audit.test.ts` cover exhaustively, `*.pins.test.ts` compare with pins. Consistency tests
   (`invariance.test.ts`, `entryPoints.test.ts`) compare symcrys with itself under a change that must
   not matter; they find contradictions, not wrong values. `npm test` runs all of them.
-- **Fixtures are JSON** (`*.pins.json`, one entry per line), so that the tests of both languages
-  can read the same files; a hand-written fixture in `.ts` moves to JSON when it is next touched.
+- **Fixtures are JSON**, one entry per line, so that the tests of both languages can read the
+  same files: `*.fixtures.json` for fixtures of classes (a) and (b), written by hand, `*.pins.json`
+  for pins, captured.
   The ITC baseline pins are the regression net of the TypeScript tests over all three entry points.
 - **The API pins** (`api.pins.json`): calls of every export but the version as data with their
   answers, every function of a key for every group and setting. Both languages replay them, Python

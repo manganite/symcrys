@@ -1,8 +1,8 @@
 {
   // Library code only, as shipped in dist/ (npm run build; npm run typecheck with --noEmit).
   // No DOM and no Node types: symcrys runs in browsers and in Node and may use neither API.
-  // Test-only code is left out: *.test.ts, *.fixtures.ts and testUtils/ (GUIDE.md, "Correctness
-  // and tests").
+  // Test-only code is left out: *.test.ts and testUtils/ (GUIDE.md, "Correctness and tests"); the
+  // JSON fixtures are read only by tests.
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "types": [],
@@ -16,5 +16,5 @@
     "sourceMap": true
   },
   "include": ["src"],
-  "exclude": ["src/**/*.test.ts", "src/**/*.fixtures.ts", "src/**/testUtils/**"]
+  "exclude": ["src/**/*.test.ts", "src/**/testUtils/**"]
 }

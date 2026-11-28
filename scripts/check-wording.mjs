@@ -37,7 +37,7 @@ const SKIPPED = [
 
 const isTest = (/** @type {string} */ path) =>
   /\.test\.(?:ts|mjs)$/.test(path) ||
-  /\.fixtures\.ts$/.test(path) ||
+  /\.fixtures\.json$/.test(path) ||
   /\/testUtils\//.test(path) ||
   /^packages\/python\/tests\//.test(path) ||
   /^audit\//.test(path);

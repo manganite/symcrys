@@ -1,0 +1,130 @@
+{
+  "note": "ITC symbols of every setting of the 32 crystal classes, with their sources: expected values for itc.reference.test.ts and classData.reference.test.ts, independent of the library data (GUIDE.md, \"Correctness and tests\"). The settings of a class are listed in the order of their index (docs/conventions.md, \"Settings\"); `full` is written as in the source (positions may run together, as in `321`); `rhombohedral` marks the setting with rhombohedral axes (ITA Table 3.2.3.2, pp. 753–759). The sources of a symbol (`shortSource`, `fullSource`) are those of \"sources\", by fixture class. ITA Table 3.2.3.2 prints the monoclinic classes with unique axes b and c only; the full symbol of unique axis a (`211`) is derived, and ITC Vol. D prints it (Table 1.2.3.1, p. 49; § 1.5.7.1, p. 134; references/itc/orientations.md). `standard` marks the setting symcrys takes as ITC default where a class has several, for the reason of \"standardSources\"; no test re-parses it. ITA describes both orientations of these classes without naming one standard (§ 3.2.1.2.1 (a)–(d), p. 721).",
+  "sources": {
+    "vol-a-table-3.2.3.2": "(a) printed in the headline of the entry in ITA (6th ed.) Table 3.2.3.2, pp. 745–769; itc.reference.test.ts re-parses references/itc/vol-a-table-3.2.3.2-headlines.md and fails if a cited symbol is missing. Where the table prints no full symbol, the full symbol is the short one (\"if different\", § 3.2.1.2.1, p. 721), except for the monoclinic groups, whose full symbols the table does not print (they come from Vol. D or are derived).",
+    "vol-d-table-1.5.2.3": "(a) ITC Vol. D Table 1.5.2.3 (full Hermann–Mauguin symbols), transcribed in references/itc/vol-d-table-1.5.2.3.md, which magnetic.reference.test.ts re-parses.",
+    "derived": "(b) follows from the rule for Hermann–Mauguin symbols: positions follow the symmetry directions of Table 2.1.3.1 (ITA 6th ed. § 2.1.3.4, p. 151); a direction without symmetry is written '1' (ITA 5th ed. § 2.2.4.1 (iv), p. 18: P3m1, P31m); the monoclinic full symbols name the unique axis by its position (ITA 6th ed. § 2.1.3.15, p. 171: P 1 21/c 1 for unique axis b, P 1 1 21/b for unique axis c)."
+  },
+  "standardSources": {
+    "ITA (6th ed.) § 2.1.3.15, p. 171": "monoclinic unique axis b: IUCr 1951, the b-axis setting is accepted as standard for morphological and structural studies.",
+    "ITC Vol. D § 1.1.4.10.4.4, p. 25": "321 and 3m1 (twofold axes or mirror normals along a = x): group 32 with the twofold axis parallel to Ox₁, group 3m with the mirror perpendicular to Ox₁.",
+    "consistency: Laue class of 321 and 3m1, same frame": "-3m1: a consistency choice, not a print statement: the Laue class of 321 and 3m1, in the same frame. ITC Vol. D Table 1.5.2.3 prints its full symbol -3 2/m 1 for D3d.",
+    "ITC Vol. D Table 1.5.2.3, pp. 111–112": "-6m2: the symbol of ITC Vol. D Table 1.5.2.3, which is the key (docs/conventions.md, \"Keys\"); ITA lists it first (§ 3.2.1.2.1 (b), p. 721; Table 3.2.3.2, p. 762), its class tables print -62m."
+  },
+  "settings": {
+    "1": [
+      {"short":"1","full":"1","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"}
+    ],
+    "-1": [
+      {"short":"-1","full":"-1","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"}
+    ],
+    "2": [
+      {"short":"2","full":"121","uniqueAxis":"b","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-d-table-1.5.2.3","standardSource":"ITA (6th ed.) § 2.1.3.15, p. 171"},
+      {"short":"2","full":"112","uniqueAxis":"c","standard":false,"shortSource":"vol-a-table-3.2.3.2","fullSource":"derived"},
+      {"short":"2","full":"211","uniqueAxis":"a","standard":false,"shortSource":"derived","fullSource":"derived"}
+    ],
+    "m": [
+      {"short":"m","full":"1m1","uniqueAxis":"b","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-d-table-1.5.2.3","standardSource":"ITA (6th ed.) § 2.1.3.15, p. 171"},
+      {"short":"m","full":"11m","uniqueAxis":"c","standard":false,"shortSource":"vol-a-table-3.2.3.2","fullSource":"derived"},
+      {"short":"m","full":"m11","uniqueAxis":"a","standard":false,"shortSource":"derived","fullSource":"derived"}
+    ],
+    "2/m": [
+      {"short":"2/m","full":"1 2/m 1","uniqueAxis":"b","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-d-table-1.5.2.3","standardSource":"ITA (6th ed.) § 2.1.3.15, p. 171"},
+      {"short":"2/m","full":"1 1 2/m","uniqueAxis":"c","standard":false,"shortSource":"vol-a-table-3.2.3.2","fullSource":"derived"},
+      {"short":"2/m","full":"2/m 1 1","uniqueAxis":"a","standard":false,"shortSource":"derived","fullSource":"derived"}
+    ],
+    "222": [
+      {"short":"222","full":"222","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"}
+    ],
+    "mm2": [
+      {"short":"mm2","full":"mm2","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"},
+      {"short":"2mm","full":"2mm","standard":false,"shortSource":"derived","fullSource":"derived"},
+      {"short":"m2m","full":"m2m","standard":false,"shortSource":"derived","fullSource":"derived"}
+    ],
+    "mmm": [
+      {"short":"mmm","full":"2/m 2/m 2/m","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"}
+    ],
+    "4": [
+      {"short":"4","full":"4","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"}
+    ],
+    "-4": [
+      {"short":"-4","full":"-4","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"}
+    ],
+    "4/m": [
+      {"short":"4/m","full":"4/m","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"}
+    ],
+    "422": [
+      {"short":"422","full":"422","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"}
+    ],
+    "4mm": [
+      {"short":"4mm","full":"4mm","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"}
+    ],
+    "-42m": [
+      {"short":"-42m","full":"-42m","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"},
+      {"short":"-4m2","full":"-4m2","standard":false,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"}
+    ],
+    "4/mmm": [
+      {"short":"4/mmm","full":"4/m 2/m 2/m","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"}
+    ],
+    "3": [
+      {"short":"3","full":"3","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"},
+      {"short":"3","full":"3","standard":false,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2","rhombohedral":true}
+    ],
+    "-3": [
+      {"short":"-3","full":"-3","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"},
+      {"short":"-3","full":"-3","standard":false,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2","rhombohedral":true}
+    ],
+    "32": [
+      {"short":"321","full":"321","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2","standardSource":"ITC Vol. D § 1.1.4.10.4.4, p. 25"},
+      {"short":"312","full":"312","standard":false,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"},
+      {"short":"32","full":"32","standard":false,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2","rhombohedral":true}
+    ],
+    "3m": [
+      {"short":"3m1","full":"3m1","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2","standardSource":"ITC Vol. D § 1.1.4.10.4.4, p. 25"},
+      {"short":"31m","full":"31m","standard":false,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"},
+      {"short":"3m","full":"3m","standard":false,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2","rhombohedral":true}
+    ],
+    "-3m": [
+      {"short":"-3m1","full":"-3 2/m 1","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2","standardSource":"consistency: Laue class of 321 and 3m1, same frame"},
+      {"short":"-31m","full":"-3 1 2/m","standard":false,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"},
+      {"short":"-3m","full":"-3 2/m","standard":false,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2","rhombohedral":true}
+    ],
+    "6": [
+      {"short":"6","full":"6","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"}
+    ],
+    "-6": [
+      {"short":"-6","full":"-6","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"}
+    ],
+    "6/m": [
+      {"short":"6/m","full":"6/m","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"}
+    ],
+    "622": [
+      {"short":"622","full":"622","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"}
+    ],
+    "6mm": [
+      {"short":"6mm","full":"6mm","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"}
+    ],
+    "-6m2": [
+      {"short":"-6m2","full":"-6m2","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2","standardSource":"ITC Vol. D Table 1.5.2.3, pp. 111–112"},
+      {"short":"-62m","full":"-62m","standard":false,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"}
+    ],
+    "6/mmm": [
+      {"short":"6/mmm","full":"6/m 2/m 2/m","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"}
+    ],
+    "23": [
+      {"short":"23","full":"23","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"}
+    ],
+    "m-3": [
+      {"short":"m-3","full":"2/m -3","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"}
+    ],
+    "432": [
+      {"short":"432","full":"432","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"}
+    ],
+    "-43m": [
+      {"short":"-43m","full":"-43m","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"}
+    ],
+    "m-3m": [
+      {"short":"m-3m","full":"4/m -3 2/m","standard":true,"shortSource":"vol-a-table-3.2.3.2","fullSource":"vol-a-table-3.2.3.2"}
+    ]
+  }
+}
