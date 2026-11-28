@@ -5,7 +5,7 @@
  */
 
 import { checkFields, checkObject, checkOptions, shown, TOLERANCE_KEYS, everyEntry } from './checks.js';
-import { apply, dot, inverse, isSingular, multiply, transpose, type Mat3, type Vec3 } from './linalg.js';
+import { apply, cross, dot, inverse, isSingular, multiply, transpose, type Mat3, type Vec3 } from './linalg.js';
 import { checkTimeReversal, type CartesianOperation as MagneticOperation } from './operations.js';
 import { FLAT_CELL_RADICAND, INTEGER_EPSILON, toleranceOf, type ToleranceOptions } from './tolerances.js';
 import { deepFreeze } from './freeze.js';
@@ -174,11 +174,14 @@ function checkBasis(basis: Mat3, who: string): void {
 export function latticeParameters(basis: Mat3): LatticeParameters {
   checkBasis(basis, 'latticeParameters');
   const [a, b, c] = columns(basis);
-  const angle = (u: Vec3, v: Vec3): number => {
-    const cross: Vec3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    return Math.atan2(norm(cross), dot(u, v)) / DEG + 0;
-  };
-  return deepFreeze({ a: norm(a), b: norm(b), c: norm(c), alpha: angle(b, c), beta: angle(a, c), gamma: angle(a, b) });
+  return deepFreeze({
+    a: norm(a),
+    b: norm(b),
+    c: norm(c),
+    alpha: angleOf(b, c),
+    beta: angleOf(a, c),
+    gamma: angleOf(a, b),
+  });
 }
 
 /** The metric tensor G = AᵀA of a basis A (columns a, b, c): g_ij = a_i · a_j, in the unit of the edge lengths squared. */
@@ -204,9 +207,9 @@ function vector(v: Vec3, name: string): Vec3 {
   return v;
 }
 
+/** The angle in degrees between two vectors, from atan2 of |u × v| and u · v. */
 function angleOf(u: Vec3, v: Vec3): number {
-  const cross: Vec3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-  return Math.atan2(norm(cross), dot(u, v)) / DEG + 0;
+  return Math.atan2(norm(cross(u, v)), dot(u, v)) / DEG + 0;
 }
 
 /** The angle in degrees between two lattice directions [uvw] (coordinates in the basis, columns a, b, c), 0° to 180°. Throws a RangeError for a zero vector. */
