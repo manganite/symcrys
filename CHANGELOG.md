@@ -120,7 +120,7 @@ All notable changes to symcrys are recorded here. The format follows
   closes the list into a group within the tolerance first, as `isCentrosymmetricOf` does, and
   refuses a list that generates no finite group with the same RangeError (#233). Before, it asked
   only whether each operation is proper and answered `true` for a rotation by 0.1 rad. A finite
-  group is answered as before, crystallographic or not. Affected since 0.8.0 (as `isChiralOf`
+  group is answered as before, crystallographic or not. Affected since 0.6.0 (as `isChiralOf`
   up to 0.10.0).
 - `residualOperationsOf` of `symcrys/plane` refuses an operation whose `timeReversal` is not
   `false` (#233): the plane has no time reversal. Before, it returned such an operation if it kept
