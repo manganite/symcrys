@@ -123,7 +123,7 @@ All notable changes to symcrys are recorded here. The format follows
   caller's, on another line both moved by the same amount (#233). The two paths now agree to the
   last bit. Before, `siteSymmetryOf` and `orbitOf` gave the point only up to rounding, a free
   coordinate included (`pm`, (0.001, 0.3): (0, 0.30000000000000004)), and the key changed the free
-  coordinate on the line through the centring of `cm` and `c2mm` ((0.501, 0.002):
+  coordinate on the lines through the centring of `cm` and `c2mm` (`cm`, (0.501, 0.002):
   (0.5, 0.0020000000000000018)). Other points and distances of the key may change by 1 ulp. Affected
   since 0.11.0 (the key) and 0.15.0 (the lists).
 - `isEnantiomorphicOf` (Python `is_enantiomorphic_of`), in `symcrys` and `symcrys/magnetic`,

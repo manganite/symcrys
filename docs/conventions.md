@@ -1573,7 +1573,13 @@ position does the point lie? `wyckoffDistances(key, { point }, { basis })` gives
 Wyckoff position, in ITA's order, the nearest point of its point set (its coordinates with
 every centring and lattice translation: a point, a line or the plane) and the distance to it, per
 lattice coordinate (the larger of |Δx| and |Δy| modulo the lattice, the metric of the tolerance)
-without a basis, Euclidean with a basis (columns a, b). The basis may be any basis of the lattice of
+without a basis, Euclidean with a basis (columns a, b). Without a basis a point is set onto an
+element by one projection, for a key and for a list of operations alike: the coordinates of a
+rotation point, and the fixed coordinate of a line parallel to an axis, are the nearest doubles of
+their fractions, and the other coordinate of such a line is the caller's; onto another line both
+coordinates move by the same amount, the one nearest point per coordinate. Which of the equally
+near points of a line parallel to an axis is taken is a convention of symcrys; print does not
+settle it. The basis may be any basis of the lattice of
 the group: the nearest translate of a point position is sought within ±1 of the rounded coordinates
 in a reduced basis of it (Lagrange–Gauss: |a′·b′| ≤ a′·a′/2 ≤ b′·b′/2), where it lies, and the
 nearest line of a line position among its family c + k·w + ℝv of lattice translates (w completing

@@ -226,11 +226,12 @@ export function planeSiteSymmetry(
 }
 
 /**
- * The common denominator of the coordinates of the symmetry elements of the plane: 4·lcm(1, …, 12).
- * A translation is read with a denominator of at most 12, and a rotation point divides it by
- * det(I − W), at most 4.
+ * A common denominator of the coordinates of the symmetry elements of the plane, 2⁴·3³·5·7·11. A
+ * translation is read with a denominator of at most 12, so it divides 2³·3²·5·7·11; an element
+ * divides it by det(I − W) or by the factor of its mirror line: a twofold or fourfold rotation and
+ * a mirror by 2, a threefold or sixfold rotation by 3 (det(I − W) = 1 for a sixfold rotation).
  */
-const ELEMENT_DENOMINATOR = 110880;
+const ELEMENT_DENOMINATOR = 166320;
 
 /** The numerator of a coordinate of an element over `ELEMENT_DENOMINATOR`, an integer. */
 const numerator = (v: number): number => Math.round(v * ELEMENT_DENOMINATOR);
@@ -254,6 +255,16 @@ function ontoLine(p: readonly number[], n: readonly number[], c: number): { on: 
   if (n[1] === 0) return { on: [onFraction(N), p[1]], d };
   if (n[0] === 0) return { on: [p[0], onFraction(N)], d };
   return { on: [p[0] - s * Math.sign(n[0]), p[1] - s * Math.sign(n[1])], d };
+}
+
+/** Bézout: [λ, u, v] with u·a + v·b = λ = gcd(|a|, |b|) > 0, for integers a, b not both 0. */
+function bezout(a: number, b: number): [number, number, number] {
+  let [r0, r1, u0, u1, v0, v1] = [a, b, 1, 0, 0, 1];
+  while (r1 !== 0) {
+    const q = Math.trunc(r0 / r1);
+    [r0, r1, u0, u1, v0, v1] = [r1, r0 - q * r1, u1, u0 - q * u1, v1, v0 - q * v1];
+  }
+  return r0 < 0 ? [-r0, -u0, -v0] : [r0, u0, v0];
 }
 
 /** The primitive integer vector along `v`, its first nonzero component positive. */
@@ -339,13 +350,17 @@ export function siteSymmetryIn(
       ];
       const k = rows[0][0] !== 0 || rows[0][1] !== 0 ? 0 : 1;
       const n = primitiveNormal(rows[k]);
+      // The rows are g·n and h·n; with Bézout's u·g + v·h = λ = gcd(g, h), which is 1 or 2 for a
+      // reflection, λ·n·x = u(wₖ + tₖ) + v(w₁₋ₖ + t₁₋ₖ), so the lines modulo
+      // the lattice are among n·x = (u·wₖ + v·w₁₋ₖ + t)/λ, t = 0, …, λ − 1, kept when both rows agree.
       const g = rows[k][0] !== 0 ? rows[k][0] / n[0] : rows[k][1] / n[1];
       const other = rows[1 - k];
       const h = other[0] !== 0 ? other[0] / n[0] : other[1] !== 0 ? other[1] / n[1] : 0;
-      for (let t = 0; t < Math.abs(g); t++) {
-        const line = (w[k] + t) / g;
-        const rest = h * line - w[1 - k];
-        if (Math.abs(rest - Math.round(rest)) > ROUNDING_EPSILON) continue;
+      const [lambda, u, v] = bezout(g, h);
+      const fractional = (x: number): boolean => Math.abs(x - Math.round(x)) > ROUNDING_EPSILON;
+      for (let t = 0; t < lambda; t++) {
+        const line = (u * w[k] + v * w[1 - k] + t) / lambda;
+        if (fractional(g * line - w[k]) || fractional(h * line - w[1 - k])) continue;
         const { on, d: distance } = ontoLine(p, n, line);
         consider(on, [-n[1], n[0]], distance);
       }
