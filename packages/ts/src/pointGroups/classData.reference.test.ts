@@ -4,15 +4,15 @@
  * position, as integer matrices in the conventional basis and in the printed order; the symbols
  * computed from them (classSymbols.ts) and the crystal system and Schoenflies symbol are those of
  * the headline. The computed symbols of all 50 settings, the five that ITA does not list
- * included, are those of itcSettings.fixtures.ts (fixture classes (a) and (b)).
+ * included, are those of itcSettings.fixtures.json (fixture classes (a) and (b)).
  */
 
 import { describe, expect, it } from 'vitest';
 import { hmTokens } from '../testUtils/hermannMauguin.js';
+import { ITC_SETTINGS } from '../testUtils/itcSettings.js';
 import { expectHeader, readReference, tableRows, sameAxes } from '../testUtils/references.js';
 import { CLASSES, settingLatticeOperations } from './classData.js';
 import { classSettingSymbols } from './classSymbols.js';
-import { ITC_SETTINGS } from './itcSettings.fixtures.js';
 
 const headlineRows = tableRows(readReference('itc/vol-a-table-3.2.3.2-headlines.md'));
 expectHeader(headlineRows, ['System', 'Short', 'Full', 'Schoenflies', 'Axes', 'Page']);
@@ -81,7 +81,7 @@ describe('ITA Table 3.2.3.2 against the exact class data', () => {
   );
 });
 
-describe('the computed symbols of the 50 settings against itcSettings.fixtures.ts', () => {
+describe('the computed symbols of the 50 settings against itcSettings.fixtures.json', () => {
   it('has the classes of the class data', () => {
     expect(Object.keys(ITC_SETTINGS).sort()).toEqual(CLASSES.map((c) => c.key).sort());
   });

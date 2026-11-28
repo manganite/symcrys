@@ -24,11 +24,7 @@ const RESTRICTED_GLOBALS = [
 ].map((name) => ({ name, message: 'symcrys runs in browsers and in Node: no environment APIs in library code.' }));
 
 // Test-only code (GUIDE.md, "Correctness and tests"): not shipped, may use Node.
-const TEST_ONLY = [
-  'packages/ts/src/**/*.test.ts',
-  'packages/ts/src/**/*.fixtures.ts',
-  'packages/ts/src/**/testUtils/**',
-];
+const TEST_ONLY = ['packages/ts/src/**/*.test.ts', 'packages/ts/src/**/testUtils/**'];
 
 export default defineConfig([
   { ignores: ['**/dist/', '**/node_modules/', 'references/', 'packages/python/', 'build/'] },

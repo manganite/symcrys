@@ -13,7 +13,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['packages/ts/src/**/*.ts'],
-      exclude: ['packages/ts/src/**/*.test.ts', 'packages/ts/src/**/*.fixtures.ts', 'packages/ts/src/testUtils/**'],
+      exclude: ['packages/ts/src/**/*.test.ts', 'packages/ts/src/testUtils/**'],
       reporter: ['text-summary', 'html', 'json-summary'],
       reportsDirectory: 'build/coverage',
     },
