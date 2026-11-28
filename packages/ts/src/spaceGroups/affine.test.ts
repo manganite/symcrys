@@ -267,9 +267,9 @@ describe('cosetsByGenerators', () => {
 });
 
 describe('rotationOrder', () => {
-  it('gives the order of a rotation of a lattice from 2 cos(360°/n), the values it replaces', () => {
-    // The trace of a rotation by 360°/n of the plane is 2 cos(360°/n): 2, −2, −1, 0, 1 for
-    // n = 1, 2, 3, 4, 6, as the tables of the plane groups held it (in space the trace less 1).
+  it('gives the order of a rotation of a lattice from 2 cos(360°/n)', () => {
+    // The trace of a rotation by 360°/n of the plane is 2 cos(360°/n), by hand 2, −2, −1, 0, 1 for
+    // n = 1, 2, 3, 4, 6 (in space the trace less 1).
     expect([2, -2, -1, 0, 1].map(rotationOrder)).toEqual([1, 2, 3, 4, 6]);
     for (const other of [3, -3, 4, 0.5, NaN]) expect(rotationOrder(other), String(other)).toBeUndefined();
   });

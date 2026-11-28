@@ -132,11 +132,12 @@ const FOURFOLD = parse('0 -1 0; 1 0 0; 0 0 1');
 const OBVERSE_CENTRING = parse('2/3; 1/3; 1/3');
 
 /**
- * The primitive rhombohedral cell of the obverse setting in the triple hexagonal cell R₁, the
- * columns a_R, b_R, c_R of P: the obverse centring vector t = (2/3, 1/3, 1/3) and its turns by the
+ * The primitive rhombohedral cell of the obverse setting in the triple hexagonal cell R₁, as the
+ * columns a_R, b_R, c_R: the obverse centring vector t = (2/3, 1/3, 1/3) and its turns by the
  * threefold rotation about c, a_R = (2a + b + c)/3, b_R = (−a + b + c)/3, c_R = (−a − 2b + c)/3
- * (ITA 2016 Table 1.5.1.1, p. 78, the matrix of R₁ obverse). The one definition of the rhombohedral
- * axes; the point groups take it as the basis of their settings with rhombohedral axes.
+ * (ITA 2016 Table 1.5.1.1, p. 78, the matrix Q of the row R₁ obverse; its P, the inverse, is the
+ * integer matrix of the hexagonal basis in the rhombohedral one). The one definition of the
+ * rhombohedral axes; the point groups take it as the basis of their settings with rhombohedral axes.
  */
 export const OBVERSE_RHOMBOHEDRAL_BASIS: RMatrix = deepFreeze(
   (() => {

@@ -94,10 +94,10 @@ export function directionField<F extends DirectionField>(
   return given[0];
 }
 
-/** The six crystal families, the names `latticeBasis` took before it took a key. */
+/** The names of the six crystal families, which `latticeBasis` refuses as keys. */
 const FAMILIES: readonly string[] = [...new Set(CLASSES.map((c) => crystalFamily(c.crystalSystem)))];
 
-/** A RangeError for the name of a crystal family, which `latticeBasis` took before it took a key. */
+/** A RangeError for the name of a crystal family passed as a key, naming the key of its holohedry. */
 export function checkFamilyName(key: unknown): void {
   if (typeof key === 'string' && FAMILIES.includes(key)) {
     // The holohedry of the family: that of the lattice system of the same name.

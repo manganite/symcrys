@@ -100,8 +100,8 @@ describe('latticeBasis(key, { setting })', () => {
   it('names the key to take for the name of a crystal family', () => {
     expect(() => classes.latticeBasis('hexagonal' as never)).toThrow(/for "hexagonal" use "6\/mmm"/);
     expect(() => magnetic.latticeBasis('cubic' as never)).toThrow(/use "m-3m"/);
-    // The holohedries of the six families, as the keys this message named when they were stored
-    // (ITA 2016 Table 1.3.4.1, p. 39: the lattice system of the same name).
+    // The holohedries of the six families: those of the lattice systems of the same name (ITA 2016
+    // Table 1.3.4.1, p. 39).
     const expected = { triclinic: '-1', monoclinic: '2/m', orthorhombic: 'mmm', tetragonal: '4/mmm', hexagonal: '6/mmm', cubic: 'm-3m' }; // prettier-ignore
     for (const [family, key] of Object.entries(expected)) {
       expect(() => classes.latticeBasis(family as never)).toThrow(`for "${family}" use "${key}"`);
