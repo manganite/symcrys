@@ -12,7 +12,8 @@
 
 import { checkObject, checkOptions, shown, TOLERANCE_KEYS, everyEntry } from './checks.js';
 import {
-  DENOMINATOR_BOUND_MARGIN,
+  DENOMINATOR_BOUND_SLACK,
+  DENOMINATOR_START_MARGIN,
   EXACT_DENOMINATOR,
   EXACT_FRACTION_EPSILON,
   toleranceOf,
@@ -133,6 +134,21 @@ export function changeCoordinates(
   }
 }
 
+/**
+ * The largest q with q³ · tolerance ≤ 1, the tolerance read as written. `Math.cbrt` gives the start
+ * only, since engines round it differently; the decision is the product q · q · tolerance · q, which
+ * rounds alike in every engine (in this order it neither overflows nor underflows early). A bound
+ * beyond the safe integers is the largest safe integer: no denominator of symcrys exceeds it.
+ */
+function largestDenominator(tolerance: number): number {
+  let q = Math.min(
+    Math.floor((1 / Math.cbrt(tolerance)) * (1 + DENOMINATOR_START_MARGIN)) + 1,
+    Number.MAX_SAFE_INTEGER,
+  );
+  while (q > 1 && q * q * tolerance * q > 1 + DENOMINATOR_BOUND_SLACK) q--;
+  return q;
+}
+
 function transform(
   d: 2 | 3,
   transformation: GenericTransformation,
@@ -169,7 +185,7 @@ function transform(
   // 30°) meets a fraction with q ≤ Q within the tolerance with a chance of about Q²·tolerance; with
   // Q = tolerance^(-1/3) that chance is tolerance^(1/3), about 2 % at 10⁻⁵ (Q = 46). An entry that
   // is a fraction to rounding (1/16, 2/3) is taken as it is at any tolerance.
-  const largest = Math.floor(tolerance ** (-1 / 3) + DENOMINATOR_BOUND_MARGIN);
+  const largest = largestDenominator(tolerance);
   const P = P0.map((row) =>
     row.map((x) => {
       const f = fraction(x, 'entry of P');
