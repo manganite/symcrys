@@ -12,6 +12,7 @@ import { echelon, nullspace, primitive } from '../integers.js';
 import { ROUNDING_EPSILON } from '../tolerances.js';
 import { crystalFamily } from '../lattice.js';
 import {
+  cross,
   det,
   dot,
   inverse,
@@ -108,15 +109,12 @@ function holohedryOf(key: PointGroupKey, setting: number): { key: PointGroupKey;
   return { key: holo, setting: index + 1 };
 }
 
+/** Whether two unit normals are the same up to rounding (the sum of the differences of their components). */
+const near = (a: Vec3, b: Vec3): boolean =>
+  Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < ROUNDING_EPSILON;
+
 /** The eigensymmetry of a set of unit normals: all orthogonal maps that permute them, as Cartesian matrices. */
 function eigensymmetry(normals: readonly Vec3[]): Mat3[] {
-  const cross = (a: Vec3, b: Vec3): Vec3 => [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
-  ];
-  const near = (a: Vec3, b: Vec3): boolean =>
-    Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < ROUNDING_EPSILON;
   // Coplanar normals: the normal of their plane, both ways, makes the set span the space.
   let points = [...normals];
   const n0 = normals[0];
@@ -165,8 +163,6 @@ const sameMatrix = (a: Mat3, b: Mat3): boolean =>
  */
 function formType(normals: readonly Vec3[]): { type: CrystalFormTypeKey; condition?: string } {
   const n = normals.length;
-  const near = (a: Vec3, b: Vec3): boolean =>
-    Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < ROUNDING_EPSILON;
   const candidates = FORM_TYPE_DATA.filter(([, , faces]) => faces === n);
   if (n === 1) return { type: 'pedion' };
   if (n === 2) {

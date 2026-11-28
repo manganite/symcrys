@@ -184,9 +184,10 @@ export const FLAT_CELL_RATIO = 1e-6;
 export const FLAT_CELL_RADICAND = 1e-12;
 
 /**
- * Two unit vectors whose dot product is within this of ±1 are parallel: the axis of an operation
- * along a symmetry direction (pointGroups/elements.ts), and the axes and normals that build a
- * Shubnikov symbol (pointGroups/shubnikov.ts). A deviation of 10⁻⁶ is an angle of about
+ * Two unit vectors whose dot product is within this of ±1 are parallel (`parallel`,
+ * pointGroups/rotations.ts, used for the axis of an operation along a symmetry direction in
+ * pointGroups/elements.ts and for the threefold axes of a Shubnikov symbol), and within this of 0
+ * perpendicular (the axes and normals that build a Shubnikov symbol, pointGroups/shubnikov.ts). A deviation of 10⁻⁶ is an angle of about
  * 1.4·10⁻³ rad, far below the angle between two symmetry directions.
  */
 export const AXIS_EPSILON = 1e-6;
