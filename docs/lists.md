@@ -36,9 +36,9 @@ it: there, every function of a list refuses an operation without it, except `sit
 operation gives it.
 
 - **Generators or the whole group.** A function that closes the list gives the same answer for
-  `generators(key)` and `operations(key)`. `siteSymmetryOf` and `orbitOf` give indices into the list, so the
-  list must be the whole group, each operation once; generators are refused with a message that
-  says what is missing.
+  `generators(key)` and `operations(key)`. `siteSymmetryOf` and `orbitOf` give indices into the
+  list, so the list must be the whole group, each operation once; generators are refused with a
+  message that says what is missing.
 - **No other fields.** A record has the fields of a record of `operations` (`matrix`, `cartesian`,
   `timeReversal`; `changeOfCoordinates` also takes `translation`) and no other: a field a function
   does not take is refused, with a message that names it. `residualOperationsOf` is the exception:
