@@ -11,7 +11,13 @@
  */
 
 import { checkObject, checkOptions, shown, TOLERANCE_KEYS, everyEntry } from './checks.js';
-import { EXACT_DENOMINATOR, ROUNDING_EPSILON, toleranceOf, type ToleranceOptions } from './tolerances.js';
+import {
+  DENOMINATOR_BOUND_MARGIN,
+  EXACT_DENOMINATOR,
+  EXACT_FRACTION_EPSILON,
+  toleranceOf,
+  type ToleranceOptions,
+} from './tolerances.js';
 import { deepFreeze } from './freeze.js';
 import { checkOptionalTimeReversal } from './operations.js';
 import {
@@ -153,7 +159,7 @@ function transform(
   // A number that is a fraction to rounding is that fraction; otherwise the simplest fraction within
   // the tolerance (0.3333333 is 1/3).
   const exact = (x: number): Rational | undefined => {
-    const f = simplestFraction(x, ROUNDING_EPSILON, 'number');
+    const f = simplestFraction(x, EXACT_FRACTION_EPSILON, 'number');
     return f[1] <= EXACT_DENOMINATOR ? f : undefined;
   };
   const fraction = (x: number, what: string): Rational =>
@@ -163,7 +169,7 @@ function transform(
   // 30°) meets a fraction with q ≤ Q within the tolerance with a chance of about Q²·tolerance; with
   // Q = tolerance^(-1/3) that chance is tolerance^(1/3), about 2 % at 10⁻⁵ (Q = 46). An entry that
   // is a fraction to rounding (1/16, 2/3) is taken as it is at any tolerance.
-  const largest = Math.floor(tolerance ** (-1 / 3) + ROUNDING_EPSILON);
+  const largest = Math.floor(tolerance ** (-1 / 3) + DENOMINATOR_BOUND_MARGIN);
   const P = P0.map((row) =>
     row.map((x) => {
       const f = fraction(x, 'entry of P');
