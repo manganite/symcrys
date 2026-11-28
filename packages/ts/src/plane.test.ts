@@ -854,6 +854,20 @@ describe('lists of operations of the plane: siteSymmetryOf, orbitOf (#208)', () 
     ];
     expect(() => plane.siteSymmetryOf(fourfold, { point: [0, 0] })).toThrow(/the square of operation 1, /);
     expect(() => plane.siteSymmetryOf(fourfold, { uv: [1, 0] })).toThrow(/the square of that of operation 1, /);
+    expect(() => plane.orbitOf(fourfold, { point: [0.1, 0.2] })).toThrow(/the square of operation 1, /);
+    // Two different operations are named as a product.
+    const mirror = {
+      matrix: [
+        [-1, 0],
+        [0, 1],
+      ],
+      translation: [0, 0],
+    };
+    const withMirror = [fourfold[0], mirror, fourfold[1]];
+    expect(() => plane.siteSymmetryOf(withMirror, { point: [0, 0] })).toThrow(/the product of operations 1 and 2, /);
+    expect(() => plane.siteSymmetryOf(withMirror, { uv: [1, 0] })).toThrow(
+      /the product of those of operations 1 and 2, /,
+    );
   });
 
   it('refuse a list that is not a group', () => {
