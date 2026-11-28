@@ -124,14 +124,13 @@ export const EXACT_DENOMINATOR = 1000;
 export const EXACT_FRACTION_EPSILON = 1e-9;
 
 /**
- * The margin of the largest denominator ⌊tolerance^(−1/3)⌋ that a tolerance carries
- * (changeOfCoordinates). The power of a tolerance written as a decimal lies just below the integer
- * meant (0.008 gives 4.999999999999999, 10⁻¹² gives 9999.999999999995), and the margin reads the
- * tolerance as written: 0.008 is 1/125 and carries 5, though the double 0.008 lies just above
- * 1/125. The error of the power grows with the value; this absolute margin holds it down to a
- * tolerance of about 6 · 10⁻¹⁹.
+ * The relative margin of the largest denominator ⌊1/∛tolerance⌋ that a tolerance carries
+ * (changeOfCoordinates), so that the tolerance is read as written: 0.008 is 1/125 and carries 5,
+ * though the double 0.008 lies just above 1/125. `Math.cbrt` is accurate to about an ulp at any
+ * value, and the margin is a few times that; a tolerance written with seven significant digits or
+ * fewer is read as written above 5 · 10⁻²³.
  */
-export const DENOMINATOR_BOUND_MARGIN = 1e-9;
+export const DENOMINATOR_BOUND_MARGIN = 1e-15;
 
 /**
  * The margin of a floor, a ceiling or a closed interval taken of a number that is exact up to

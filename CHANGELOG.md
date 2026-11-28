@@ -83,6 +83,11 @@ All notable changes to symcrys are recorded here. The format follows
 
 ### Fixed
 
+- `changeOfCoordinates` allows a denominator of P up to ⌊tolerance^(−1/3)⌋ at a small tolerance too
+  (#233). Below a tolerance of about 6 · 10⁻¹⁹ the bound came out one too small, so that an entry
+  such as 1/2000000 at 1.25 · 10⁻¹⁹ was refused. The bound is now 1/∛tolerance with a relative
+  margin. Affected since 0.15.0.
+
 - `latticeBasis` refuses the names of `Object.prototype` (`'toString'`, `'constructor'`,
   `'__proto__'`) as unknown keys (#233). Before, they were taken for the name of a crystal family,
   and the message named a function or `{}` as the key to use. Affected since 0.15.0.

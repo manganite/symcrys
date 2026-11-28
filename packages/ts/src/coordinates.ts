@@ -169,7 +169,7 @@ function transform(
   // 30°) meets a fraction with q ≤ Q within the tolerance with a chance of about Q²·tolerance; with
   // Q = tolerance^(-1/3) that chance is tolerance^(1/3), about 2 % at 10⁻⁵ (Q = 46). An entry that
   // is a fraction to rounding (1/16, 2/3) is taken as it is at any tolerance.
-  const largest = Math.floor(tolerance ** (-1 / 3) + DENOMINATOR_BOUND_MARGIN);
+  const largest = Math.floor((1 / Math.cbrt(tolerance)) * (1 + DENOMINATOR_BOUND_MARGIN));
   const P = P0.map((row) =>
     row.map((x) => {
       const f = fraction(x, 'entry of P');
