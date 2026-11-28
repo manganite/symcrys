@@ -530,3 +530,32 @@ describe('changeOfCoordinates: the largest denominator at a small tolerance (#23
     }
   });
 });
+
+describe('changeOfCoordinates: an operation is named by its index, counted from 0 (#233)', () => {
+  // GUIDE §5: indices into lists are 0-based, as in every other message of an operation.
+  it.fails('names the first operation 0 (#233)', () => {
+    const I = [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ];
+    const wrong = [
+      [1, 0],
+      [0, 1],
+    ];
+    for (const api of [classes, magnetic]) {
+      expect(() =>
+        (api.changeOfCoordinates as (t: unknown, q: unknown) => unknown)(
+          { linearPart: I },
+          { operations: [{ matrix: wrong, translation: [0, 0, 0] }] },
+        ),
+      ).toThrow(/operation 0\b/);
+    }
+    expect(() =>
+      (plane.changeOfCoordinates as (t: unknown, q: unknown) => unknown)(
+        { linearPart: [[1, 0], [0, 1]] }, // prettier-ignore
+        { operations: [{ matrix: [[1, 0, 0]], translation: [0, 0] }] },
+      ),
+    ).toThrow(/operation 0\b/);
+  });
+});
