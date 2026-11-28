@@ -331,8 +331,9 @@ export interface WyckoffPosition {
   /**
    * The indices into the operations of the group in the same setting (`operations`) of those that
    * fix the position's first element, ascending: for a plane group its first coordinate doublet,
-   * for every value of x and y, modulo the lattice; for a plane point group its first edge
-   * (`millerIndices`), as for the faces of a crystal class.
+   * for every value of x and y, modulo the integer translations (a centring is an operation of its
+   * own); for a plane point group its first edge (`millerIndices`), as for the faces of a crystal
+   * class.
    */
   readonly siteSymmetryOperations: readonly number[];
 }
@@ -390,7 +391,7 @@ export interface WyckoffDistanceOptions extends ToleranceOptions {
 
 /** The site symmetry of a point under a plane group. */
 export interface SiteSymmetry {
-  /** Indices into `operations` of those that map the point onto itself modulo the lattice, ascending: a subgroup. */
+  /** Indices into `operations` of those that map the point onto itself modulo the integer translations, ascending: a subgroup. */
   readonly operations: readonly number[];
   /**
    * The point set onto the Wyckoff position it lies on (the nearest point of the position, as
@@ -1136,7 +1137,7 @@ export function wyckoffDistances(
 export interface PointOrbitEntry {
   /** The image, in the lattice basis, in [0, 1). */
   readonly point: readonly number[];
-  /** Indices into `operations` of the operations that map the given point here (modulo the lattice), ascending. */
+  /** Indices into `operations` of the operations that map the given point here (modulo the integer translations), ascending. */
   readonly operations: readonly number[];
 }
 
@@ -1273,14 +1274,15 @@ function exactList(operations: unknown, name: string, tolerance: number): ExactO
  * per coordinate modulo the lattice, is below the tolerance, as `siteSymmetry` of a key measures it;
  * of elements fixed by equally many operations, the nearest; `point` is the point set onto it, in
  * [0, 1). The list
- * is a plane group given as one operation per coset of the lattice translations, all of them. Of a
+ * is a plane group given as one operation per coset of the integer translations, all of them (the
+ * centred copies of a centred group included). Of a
  * lattice direction (`uv`) or an edge (`hk`): the operations whose linear part leaves it fixed,
  * exactly; the linear parts must be closed under products. An empty list is the group 1. Each
  * matrix must have integer entries within `EPSILON` and determinant ±1, and each translation
  * component is read as a fraction with a denominator of at most 12 within `EPSILON`, as in
  * `describeOperationsOf` (the tolerance is that of the point). Throws a RangeError for such input, for
  * a list that is not a group (the error names the missing product or the operations equal modulo the
- * lattice), for a point or a vector as `siteSymmetry` refuses it, and for a tolerance of a point below
+ * integer translations), for a point or a vector as `siteSymmetry` refuses it, and for a tolerance of a point below
  * the deviation of the given numbers from the operations read (the largest displacement of a point of
  * the cell; the error names both).
  */

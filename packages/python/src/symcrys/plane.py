@@ -337,8 +337,8 @@ class _WyckoffPositionRequired(TypedDict):
     site_symmetry_operations: NDArray[np.int64]
     """The indices into the operations of the group in the same setting (``operations``) of those that
     fix the position's first element, ascending: for a plane group its first coordinate doublet, for
-    every value of x and y, modulo the lattice; for a plane point group its first edge
-    (``miller_indices``), as for the faces of a crystal class.
+    every value of x and y, modulo the integer translations (a centring is an operation of its own); for
+    a plane point group its first edge (``miller_indices``), as for the faces of a crystal class.
     """
 
 
@@ -387,8 +387,8 @@ class SiteSymmetry(TypedDict):
     """The site symmetry of a point under a plane group."""
 
     operations: NDArray[np.int64]
-    """Indices into ``operations`` of those that map the point onto itself modulo the lattice,
-    ascending: a subgroup.
+    """Indices into ``operations`` of those that map the point onto itself modulo the integer
+    translations, ascending: a subgroup.
     """
     point: NDArray[np.float64]
     """The point set onto the Wyckoff position it lies on (the nearest point of the position, as
@@ -433,8 +433,8 @@ class _WyckoffDistanceRequired(TypedDict):
     site_symmetry_operations: NDArray[np.int64]
     """The indices into the operations of the group in the same setting (``operations``) of those that
     fix the position's first element, ascending: for a plane group its first coordinate doublet, for
-    every value of x and y, modulo the lattice; for a plane point group its first edge
-    (``miller_indices``), as for the faces of a crystal class.
+    every value of x and y, modulo the integer translations (a centring is an operation of its own); for
+    a plane point group its first edge (``miller_indices``), as for the faces of a crystal class.
     """
     point: NDArray[np.float64]
     """The point of the position nearest to the given one (lattice basis), modulo the lattice, in [0,
@@ -468,8 +468,8 @@ class PointOrbitEntry(TypedDict):
     point: NDArray[np.float64]
     """The image, in the lattice basis, in [0, 1)."""
     operations: NDArray[np.int64]
-    """Indices into ``operations`` of the operations that map the given point here (modulo the lattice),
-    ascending.
+    """Indices into ``operations`` of the operations that map the given point here (modulo the integer
+    translations), ascending.
     """
 
 
@@ -1539,16 +1539,16 @@ def site_symmetry_of(
     point, per coordinate modulo the lattice, is below the tolerance, as ``site_symmetry`` of a key
     measures it; of elements fixed by equally many operations, the nearest; ``point`` is the point
     set onto it, in [0, 1). The list is a plane group given as one operation per coset of the
-    lattice translations, all of them. Of a lattice direction (``uv``) or an edge (``hk``): the
-    operations whose linear part leaves it fixed, exactly; the linear parts must be closed under
-    products. An empty list is the group 1. Each matrix must have integer entries within ``EPSILON``
-    and determinant ±1, and each translation component is read as a fraction with a denominator of
-    at most 12 within ``EPSILON``, as in ``describe_operations_of`` (the tolerance is that of the
-    point). Raises SymcrysError for such input, for a list that is not a group (the error names the
-    missing product or the operations equal modulo the lattice), for a point or a vector as
-    ``site_symmetry`` refuses it, and for a tolerance of a point below the deviation of the given
-    numbers from the operations read (the largest displacement of a point of the cell; the error
-    names both).
+    integer translations, all of them (the centred copies of a centred group included). Of a lattice
+    direction (``uv``) or an edge (``hk``): the operations whose linear part leaves it fixed,
+    exactly; the linear parts must be closed under products. An empty list is the group 1. Each
+    matrix must have integer entries within ``EPSILON`` and determinant ±1, and each translation
+    component is read as a fraction with a denominator of at most 12 within ``EPSILON``, as in
+    ``describe_operations_of`` (the tolerance is that of the point). Raises SymcrysError for such
+    input, for a list that is not a group (the error names the missing product or the operations
+    equal modulo the integer translations), for a point or a vector as ``site_symmetry`` refuses it,
+    and for a tolerance of a point below the deviation of the given numbers from the operations read
+    (the largest displacement of a point of the cell; the error names both).
 
     Parameters
     ----------
