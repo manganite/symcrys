@@ -6,10 +6,11 @@
  * its inequalities), and the Wyckoff positions computed from the group (planeWyckoff.ts) the printed
  * ones, also as the API gives them (`wyckoffPositions`), with the operations that fix the first
  * doublet of each position (`siteSymmetryOperations`) found in the printed general position by an
- * evaluation of the printed coordinates of its own. Independent of the data file, each printed page is checked for consistency: its selected
- * generators, with the integer translations and the centring, generate exactly its general
- * position; each Wyckoff position has as many points as its multiplicity says, and they form one
- * orbit of the group, with a stabilizer of the order that the multiplicity implies.
+ * evaluation of the printed coordinates of its own. Independent of the data file, each printed page
+ * is checked for consistency: its selected generators, with the integer translations and the
+ * centring, generate exactly its general position; each Wyckoff position has as many points as its
+ * multiplicity says, and they form one orbit of the group, with a stabilizer of the order that the
+ * multiplicity implies.
  */
 
 import * as plane from '../plane.js';
@@ -234,8 +235,9 @@ describe('plane groups: the Wyckoff positions of the API against print', () => {
   it('siteSymmetryOperations are the operations of the printed general position that fix the first doublet', () => {
     // The operations of a group as `operations` lists them: the printed general position in its
     // order, then for a centred group the same with (1/2, 1/2) added (docs/conventions.md, "Plane
-    // groups"). An operation fixes the first doublet if it maps it onto itself modulo the lattice
-    // for every value of its parameters: here at two generic values of x and y.
+    // groups"), checked here against the print first. An operation fixes the first doublet if it
+    // maps it onto itself modulo the integer translations for every value of its parameters: here at
+    // two generic values of x and y.
     const SAMPLES: [number, number][] = [
       [0.1234567, 0.3141593],
       [0.2718282, 0.0577216],
@@ -249,6 +251,20 @@ describe('plane groups: the Wyckoff positions of the API against print', () => {
           ]
         : [[0, 0]];
       const ops = shifts.flatMap(([sx, sy]) => general.map((op) => ({ op, sx, sy })));
+      // operations(key) lists them so: W from the images of (1,0) and (0,1), w from that of (0,0).
+      const listed = plane.operations(g.symbol as plane.PlaneGroupKey);
+      expect(listed, g.symbol).toHaveLength(ops.length);
+      ops.forEach(({ op, sx, sy }, i) => {
+        const [w0, w1] = printedPoint(op, 0, 0);
+        const [a0, a1] = printedPoint(op, 1, 0);
+        const [b0, b1] = printedPoint(op, 0, 1);
+        const matrix = [
+          [a0 - w0, b0 - w0],
+          [a1 - w1, b1 - w1],
+        ];
+        const translation = [w0 + sx, w1 + sy].map((v) => v - Math.floor(v));
+        expect([listed[i].matrix, listed[i].translation], `${g.symbol} operation ${i}`).toEqual([matrix, translation]);
+      });
       const positions = plane.wyckoffPositions(g.symbol as plane.PlaneGroupKey);
       g.rows.forEach((r, i) => {
         const first = r[3].split('; ')[0];
@@ -263,7 +279,8 @@ describe('plane groups: the Wyckoff positions of the API against print', () => {
           )
           .map(({ index }) => index);
         expect(positions[i].siteSymmetryOperations, `${g.symbol} ${r[1]}`).toEqual(fixing);
-        // As many as the multiplicity leaves of the group's operations per cell.
+        // The order of the site-symmetry group times the multiplicity is the number of operations
+        // per conventional cell.
         expect(fixing.length * Number(r[0]), `${g.symbol} ${r[1]}`).toBe(ops.length);
       });
     }
