@@ -124,13 +124,20 @@ export const EXACT_DENOMINATOR = 1000;
 export const EXACT_FRACTION_EPSILON = 1e-9;
 
 /**
- * The relative margin of the largest denominator ⌊1/∛tolerance⌋ that a tolerance carries
- * (changeOfCoordinates), so that the tolerance is read as written: 0.008 is 1/125 and carries 5,
- * though the double 0.008 lies just above 1/125. `Math.cbrt` is accurate to about an ulp at any
- * value, and the margin is a few times that; a tolerance written with seven significant digits or
- * fewer is read as written above 5 · 10⁻²³.
+ * The slack of the test q³ · tolerance ≤ 1 + this that decides the largest denominator q a
+ * tolerance carries (changeOfCoordinates), so that the tolerance is read as written: 0.008 is
+ * 1/125 and carries 5, though the double 0.008 lies just above 1/125 (125 · 0.008 rounds to 1). The
+ * test is a product of doubles, which rounds alike in every engine; a tolerance written with seven
+ * significant digits or fewer is read as written above 5 · 10⁻²³.
  */
-export const DENOMINATOR_BOUND_MARGIN = 1e-15;
+export const DENOMINATOR_BOUND_SLACK = 4 * Number.EPSILON;
+
+/**
+ * The relative margin by which the start of the search for the largest denominator lies above
+ * 1/∛tolerance (changeOfCoordinates): far above the error of `Math.cbrt`, which differs between
+ * engines by a few ulps, so that the start is never below the bound.
+ */
+export const DENOMINATOR_START_MARGIN = 1e-12;
 
 /**
  * The margin of a floor, a ceiling or a closed interval taken of a number that is exact up to

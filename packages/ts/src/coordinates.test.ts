@@ -479,7 +479,42 @@ describe('changeOfCoordinates: unrounded translations and time reversal', () => 
   });
 });
 
+/** The largest q with q³ · r ≤ 1 for the decimal r as written (m · 10⁻ᵏ), exactly. */
+function boundAsWritten(decimal: string): number {
+  const [mantissa, exponent = '0'] = decimal.toLowerCase().split('e');
+  const [whole, fraction = ''] = mantissa.split('.');
+  const m = BigInt(whole + fraction);
+  const k = fraction.length - Number(exponent);
+  const ten = 10n ** BigInt(k);
+  let lo = 1n;
+  let hi = 1n;
+  while (hi * hi * hi * m <= ten) hi *= 2n;
+  while (hi - lo > 1n) {
+    const mid = (lo + hi) / 2n;
+    if (mid * mid * mid * m <= ten) lo = mid;
+    else hi = mid;
+  }
+  return Number(lo);
+}
+
 describe('changeOfCoordinates: the largest denominator at a small tolerance (#233)', () => {
+  // The bound read as written, exactly (boundAsWritten), for tolerances where Math.cbrt of
+  // different engines gives different floors: the bound must not depend on the engine.
+  it('reads the tolerance as written, the same in every engine', () => {
+    const rotation: Mat3 = [
+      [Math.cos(Math.PI / 6), -Math.sin(Math.PI / 6), 0],
+      [Math.sin(Math.PI / 6), Math.cos(Math.PI / 6), 0],
+      [0, 0, 1],
+    ];
+    const tolerances = ['0.008', '0.0081', '1e-12', '0.008000000000000026', '0.00800000000000003', '0.03703703703703718', '0.0013717421124828581', '0.03703703704']; // prettier-ignore
+    for (const written of tolerances) {
+      const tolerance = Number(written);
+      expect(() =>
+        classes.changeOfCoordinates({ linearPart: rotation }, { points: [[0.1, 0.2, 0.3]] }, { tolerance }),
+      ).toThrow(`no fraction with a denominator of at most ${boundAsWritten(written)}.`);
+    }
+  });
+
   // A tolerance (2 · 10⁶)⁻³ carries the denominator 2 · 10⁶, and 10⁻²¹ carries 10⁷ (by hand);
   // the entries 1/2000000 and 1/10000000 of P are then fractions within the tolerance.
   it('carries ⌊tolerance^(−1/3)⌋ below a tolerance of 10⁻¹⁸ too (#233)', () => {

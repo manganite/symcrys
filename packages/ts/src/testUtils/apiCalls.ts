@@ -172,6 +172,20 @@ function pointGroupCalls(entry: 'symcrys' | 'symcrys/magnetic'): ApiCall[] {
       operations: classes.operations('m-3m').map((op) => ({ matrix: op.matrix })),
     },
   );
+  // An entry of P beside 1/q, at a tolerance whose largest denominator is q: the call holds only if
+  // the bound is q, in every engine (0.008 carries 5, 1.25e-19 carries 2 · 10⁶, 1e-21 carries 10⁷).
+  for (const [tolerance, entry] of [
+    [0.008, 0.2 + 1e-8],
+    [1.25e-19, 5e-7],
+    [1e-21, 1e-7],
+  ]) {
+    c(
+      'changeOfCoordinates',
+      { linearPart: [[1, 0, 0], [0, 1, 0], [0, 0, entry]] }, // prettier-ignore
+      { points: [[0, 0, 1]] },
+      { tolerance },
+    );
+  }
   for (const name of ['POINT_GROUP_KEYS', 'TENSOR_PROPERTIES', 'LATTICE_SYMMETRY_DIRECTIONS', 'EPSILON']) {
     out.push({ entry, name });
   }
