@@ -123,6 +123,10 @@ All notable changes to symcrys are recorded here. The format follows
   the entries of 0.10.1 and 0.15.0, which counted it among the functions that close the list. A
   list that `isCentrosymmetricOf` accepts is answered as before, crystallographic or not. Affected
   since 0.6.0 (as `isChiralOf` up to 0.10.0).
+- A list of operations that is not a group names a missing product of an operation with itself
+  as its square, "the square of operation 1", in the point groups and in the plane (for a point
+  and, by the linear parts, for a direction or an edge) (#233). Before, it said "the product of
+  operations 1 and 1". Affected since 0.15.0.
 - `residualOperationsOf` of `symcrys/plane` refuses an operation whose `timeReversal` is not
   `false` (#233): the plane has no time reversal. Before, it returned such an operation if it kept
   the metric. Affected since 0.13.0.
