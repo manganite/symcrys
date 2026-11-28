@@ -1,8 +1,9 @@
 /**
  * An operation record has the fields of its entry point and no other (#273): matrix and cartesian
  * (timeReversal in symcrys/magnetic, timeReversal: false in symcrys), matrix and translation in the
- * plane. A key it does not know is a RangeError that names the key (GUIDE §5, "a wrong input is an
- * error").
+ * plane; changeOfCoordinates also takes the affine fields (matrix, translation). A key a function
+ * does not know is a RangeError that names the key (GUIDE §5, "a wrong input is an error").
+ * residualOperationsOf returns the caller's records and keeps their other fields as they are.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -29,7 +30,6 @@ function pointGroupCalls(api: typeof classes | typeof magnetic, timeParity?: 'ev
     pointGroupOf: (o) => a.pointGroupOf(o),
     siteSymmetryOf: (o) => a.siteSymmetryOf(o, [0, 0, 1]),
     orbitOf: (o) => a.orbitOf(o, [0, 0, 1]),
-    residualOperationsOf: (o) => a.residualOperationsOf(o, I3),
     allowedPropertiesOf: (o) => a.allowedPropertiesOf(o),
     allowsPropertyOf: (o) => a.allowsPropertyOf(o, 'pyroelectric'),
     isCentrosymmetricOf: (o) => a.isCentrosymmetricOf(o),
@@ -45,7 +45,6 @@ const planeCalls: Record<string, Call> = {
   planeGroupOf: (o) => (plane.planeGroupOf as (o: unknown) => unknown)(o),
   siteSymmetryOf: (o) => (plane.siteSymmetryOf as (o: unknown, s: unknown) => unknown)(o, { point: [0.1, 0.2] }),
   orbitOf: (o) => (plane.orbitOf as (o: unknown, s: unknown) => unknown)(o, { point: [0.1, 0.2] }),
-  residualOperationsOf: (o) => (plane.residualOperationsOf as (o: unknown, b: unknown) => unknown)(o, I2),
   changeOfCoordinates: (o) =>
     (plane.changeOfCoordinates as (t: unknown, q: unknown) => unknown)({ linearPart: I2 }, { operations: o }),
 };
@@ -70,6 +69,20 @@ describe('an operation record refuses a key it does not know (#273)', () => {
       }
     });
   }
+
+  it('keeps the other fields of a record in residualOperationsOf', () => {
+    const residual: [string, (o: readonly object[]) => readonly object[], readonly object[]][] = [
+      ['symcrys', (o) => (classes.residualOperationsOf as (o: unknown, b: unknown) => readonly object[])(o, I3), classes.operations('4mm')],
+      ['symcrys/magnetic', (o) => (magnetic.residualOperationsOf as (o: unknown, b: unknown) => readonly object[])(o, I3), magnetic.operations("4'mm'")],
+      ['symcrys/plane', (o) => (plane.residualOperationsOf as (o: unknown, b: unknown) => readonly object[])(o, I2), plane.operations('p4mm')],
+    ]; // prettier-ignore
+    for (const [name, call, operations] of residual) {
+      const tagged = operations.map((op, index) => ({ ...op, index }));
+      const kept = call(tagged);
+      expect(kept.length, name).toBe(operations.length);
+      kept.forEach((op, i) => expect((op as { index: number }).index, name).toBe(i));
+    }
+  });
 
   it('takes timeReversal: false in symcrys', () => {
     const records = classes.operations('4mm').map((op) => ({ ...op, timeReversal: false }));
