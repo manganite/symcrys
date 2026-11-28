@@ -292,3 +292,15 @@ def test_a_key_with_a_capital_after_an_underscore_is_an_unknown_field() -> None:
 def test_a_key_with_leading_underscores_is_named_as_written() -> None:
     with pytest.raises(symcrys.SymcrysError, match="__proto__"):
         symcrys.cell_transformation("mP", {"__proto__": "c"}, {})
+
+
+@pytest.mark.xfail(strict=True, reason="#273: an operation record takes a key it does not know")
+def test_an_operation_record_refuses_a_key_it_does_not_know() -> None:
+    ops = symcrys.operations("4mm")
+    records = [{"matrix": m, "cartesian": c, "bogus": 1} for m, c in zip(ops.matrix, ops.cartesian)]
+    with pytest.raises(symcrys.SymcrysError, match="bogus"):
+        symcrys.point_group_of(records)
+    flat = plane.operations("p4mm")
+    records = [{"matrix": m, "translation": t, "bogus": 1} for m, t in zip(flat.matrix, flat.translation)]
+    with pytest.raises(symcrys.SymcrysError, match="bogus"):
+        plane.point_group_of(records)
