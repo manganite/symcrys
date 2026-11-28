@@ -270,9 +270,7 @@ function transform(
       const W = matrix.map((row) =>
         row.map((x) => {
           if (Math.abs(x - Math.round(x)) >= tolerance) {
-            throw new RangeError(
-              `${who}: the matrix W of operation ${n} has integer entries, not ${shown(matrix)}`,
-            );
+            throw new RangeError(`${who}: the matrix W of operation ${n} has integer entries, not ${shown(matrix)}`);
           }
           return rational(Math.round(x));
         }),
