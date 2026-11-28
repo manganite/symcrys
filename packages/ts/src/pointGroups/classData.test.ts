@@ -1,10 +1,10 @@
 /**
- * The exact ITC class data (classData.ts, #122) against the ITC output of the API. Since PR 2b the
- * API reads the settings, defaults, operations, generators and lattice operations of the classes in
+ * The exact ITC class data (classData.ts) against the ITC output of the API. The API reads the
+ * settings, defaults, operations, generators and lattice operations of the classes in
  * the ITC convention from these data, and the symbols computed from them (classSymbols.ts), so this
  * test checks the wiring (every setting, the same order, no copy that drifts, every entry of the
  * selected generators used); that the output did not change is checked by the ITC baseline pins
- * (#121, itcBaseline.pins.test.ts), and its correctness by classData.reference.test.ts. Also the
+ * (itcBaseline.pins.test.ts), and its correctness by classData.reference.test.ts. Also the
  * change of basis that gives `2mm` and `m2m` (ITA 2016 Table 1.5.4.4, cab and bca).
  */
 

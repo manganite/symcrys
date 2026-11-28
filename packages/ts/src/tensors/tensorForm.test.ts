@@ -183,7 +183,9 @@ describe('a tensor form', () => {
     expect(tensorForm('2', spec(1)).parameters).toEqual([[1]]);
     expect(tensorForm('2', spec(1), { setting: 2 }).parameters).toEqual([[2]]);
     expect(tensorForm('2', spec(1), { setting: '1 1 2' }).parameters).toEqual([[2]]);
-    expect(() => tensorForm('2', spec(1), { convention: 'birss' } as never)).toThrow(/option convention was removed/);
+    expect(() => tensorForm('2', spec(1), { convention: 'birss' } as never)).toThrow(
+      /takes the options .*, not "convention"/,
+    );
   });
 
   it('time-odd tensors equal time-even ones for the 32 classes, which have no time reversal', () => {
@@ -364,13 +366,17 @@ describe("the index symmetries 'antisymmetric' and 'totally-symmetric'", () => {
   });
 });
 
-describe('the names of a tensor specification up to 0.10', () => {
-  it('are refused with the names that replace them', () => {
-    const old = { rank: 3, parity: 'polar', timeParity: 'i', intrinsic: 'jk' } as unknown as TensorSpec;
-    expect(() => tensorForm('1', old)).toThrow(/named kind since symcrys 0.11/);
-    expect(() => tensorForm('1', { ...spec(3), timeParity: 'c' as never })).toThrow(/'c' up to symcrys 0.10 is 'odd'/);
+describe('other names of the fields and values of a tensor specification', () => {
+  it('are refused with the names meant', () => {
+    const other = { rank: 3, parity: 'polar', timeParity: 'i', intrinsic: 'jk' } as unknown as TensorSpec;
+    expect(() => tensorForm('1', other)).toThrow(
+      "The kind of a tensor is the field kind ('polar' or 'axial'), not parity",
+    );
+    expect(() => tensorForm('1', { ...spec(3), timeParity: 'c' as never })).toThrow(
+      `The time parity of a tensor is 'even' or 'odd', not "c" ('c' is 'odd')`,
+    );
     expect(() => tensorForm('1', { ...spec(3), intrinsic: 'jk' as never })).toThrow(
-      /'jk' up to symcrys 0.10 is 'symmetric-last-pair'/,
+      `Unknown intrinsic symmetry: "jk" ('jk' is 'symmetric-last-pair')`,
     );
     expect(() => tensorForm('1', { ...spec(4), intrinsic: 'voigt' as never })).toThrow(
       /'symmetric-pairs-exchangeable'/,
@@ -633,10 +639,10 @@ describe('rotateTensors', () => {
 
   it('refuses lists of other lengths, wrong rotations and wrong tensors, naming the one', () => {
     const v = [1, 0, 0];
-    // One tensor or rotation is singular in the message (review of #249).
+    // One tensor or rotation is singular in the message.
     expect(() => rotateTensors([v], [R1, R1], spec(1))).toThrow(/^1 tensor and 2 rotations:/);
     expect(() => rotateTensors([], [R1], spec(1))).toThrow(/^0 tensors and 1 rotation:/);
-    // A rotation with a wrong row is one rotation with that row, not a list (review of #249).
+    // A rotation with a wrong row is one rotation with that row, not a list.
     const badRow = [[1, 0, 0], [0, 1, 0], [[0], 0, 1]] as unknown as Mat3; // prettier-ignore
     expect(() => rotateTensors([v], badRow, spec(1))).toThrow(/Row 2 of the rotation must be 3 finite numbers/);
     expect(() => rotateTensors([v, v, v], [R1, R1], spec(1))).toThrow(
@@ -694,8 +700,8 @@ describe('tensorFormOf', () => {
 
   it('takes its parameters from the pivots of the reduction, also for operations with float noise (#88)', () => {
     // Noise below the orthogonality check leaves entries in the basis that are too small to be a
-    // pivot; before #88 the parameters were read as the first non-zero entry of each row, and
-    // 4mm with a noise of 1e-9 gave the parameters xxx, zxx, zzz instead of xxz, zxx, zzz.
+    // pivot; read as the first non-zero entry of each row, the parameters of 4mm with a noise of
+    // 1e-9 would be xxx, zxx, zzz instead of xxz, zxx, zzz.
     const noisy = (ops: readonly CartesianOperation[], eps: number): CartesianOperation[] =>
       ops.map((op) => ({ ...op, cartesian: op.cartesian.map((row) => row.map((x) => x + eps)) as unknown as Mat3 }));
     for (const key of POINT_GROUP_KEYS) {
@@ -837,7 +843,7 @@ describe('magnetic point groups', () => {
 
 describe('a name of Object.prototype in a specification (#233)', () => {
   // A name such as 'toString' is an unknown value, refused with the message for any other one;
-  // it is not one of the names of symcrys up to 0.10.
+  // it is not one of the other names of a value ('i', 'jk', …), whose message names the value meant.
   const names = ['toString', '__proto__', 'constructor'];
 
   it('an unknown time parity (#233)', () => {
@@ -847,7 +853,7 @@ describe('a name of Object.prototype in a specification (#233)', () => {
       );
       expect(() =>
         tensorForm('m', { rank: 1, kind: 'polar', timeParity: name as never, intrinsic: 'none' }),
-      ).not.toThrow(/up to symcrys/);
+      ).not.toThrow(/\('\w+' is '/);
     }
   });
 
@@ -856,7 +862,7 @@ describe('a name of Object.prototype in a specification (#233)', () => {
       expect(() => tensorForm('m', { ...spec(2), intrinsic: name as never })).toThrow(
         `Unknown intrinsic symmetry: "${name}"`,
       );
-      expect(() => tensorForm('m', { ...spec(2), intrinsic: name as never })).not.toThrow(/up to symcrys/);
+      expect(() => tensorForm('m', { ...spec(2), intrinsic: name as never })).not.toThrow(/\('\w+' is '/);
     }
   });
 });

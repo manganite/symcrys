@@ -39,6 +39,18 @@ describe('the entry points', () => {
   it('share the version', () => {
     expect(magnetic.VERSION).toBe(classes.VERSION);
   });
+
+  it('refuse a surplus argument of findPointGroup and settings under the exported name', () => {
+    for (const api of [classes, magnetic]) {
+      expect(() => (api.findPointGroup as (...args: unknown[]) => unknown)('32', {}, {})).toThrow(RangeError);
+      expect(() => (api.findPointGroup as (...args: unknown[]) => unknown)('32', {}, {})).toThrow(
+        'findPointGroup takes at most 2 arguments, not 3',
+      );
+      expect(() => (api.settings as (...args: unknown[]) => unknown)('32', 'birss')).toThrow(
+        'settings takes one argument, not 2',
+      );
+    }
+  });
 });
 
 describe('keys', () => {
@@ -102,7 +114,7 @@ describe('keys', () => {
     }
     // D3h: the symbol of setting 2 (docs/conventions.md, "Keys").
     expect(classes.findPointGroup('-62m')).toEqual({ key: '-6m2', setting: 2 });
-    // The convention argument, removed in 0.11.0, is refused in both entry points.
+    // A second argument of settings, and a string as the second of findPointGroup, are refused in both entry points.
     for (const api of [classes, magnetic]) {
       expect(() => (api.settings as (...args: unknown[]) => unknown)('32', 'birss')).toThrow(RangeError);
       expect(() => (api.findPointGroup as (...args: unknown[]) => unknown)('32', 'birss')).toThrow(RangeError);
@@ -325,7 +337,7 @@ describe('the crystallographic API refuses what involves time reversal', () => {
 
 describe('every function for a list of Cartesian operations refuses a matrix that is not orthogonal', () => {
   // A stretch is no point operation; a function that took it would give a result that looks valid
-  // and is wrong (siteSymmetry did so up to 0.8.0).
+  // and is wrong.
   const stretch = {
     cartesian: [
       [2, 0, 0],

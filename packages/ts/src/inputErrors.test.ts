@@ -329,7 +329,7 @@ describe('#236: an array with a hole is refused, not skipped', () => {
   };
   const ops = classes.operations('m');
   const I3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]] as unknown as classes.Mat3; // prettier-ignore
-  // On 0.15.0 each of these answered without the hole or threw a TypeError (a fault of symcrys).
+  // A function that skipped the hole would answer for another list; a TypeError would be a fault of symcrys.
   it('a list of operations', () => {
     expect(() => classes.pointGroupOf(holey(ops))).toThrow(RangeError);
     expect(() => classes.residualOperationsOf(holey(ops), classes.latticeBasis('m'))).toThrow(RangeError);
@@ -356,8 +356,8 @@ describe('#236: an array with a hole is refused, not skipped', () => {
 
 describe('#236: products of a caller’s matrices of the plane are checked', () => {
   // A sixfold rotation conjugated by a shear of n = 309227: det 1, safe entries, exact order 6; its
-  // square needs products beyond 2⁵³. On 0.15.0 pointGroupOf threw a plain Error ("No plane point
-  // group of order 8"), from products rounded in the closure.
+  // square needs products beyond 2⁵³, which a closure that rounds them would take for a group of
+  // another order.
   const M = [[309228, -95621646757], [1, -309227]]; // prettier-ignore
   const op = { matrix: M, translation: [0, 0] };
   it('pointGroupOf, describeOperationsOf: a RangeError', () => {

@@ -2,7 +2,7 @@
  * Points of a plane group: their orbit, site symmetry and Wyckoff position (docs/conventions.md,
  * "Plane groups"). Points come from callers as floating-point coordinates in the
  * lattice basis; whether an operation fixes a point is decided within a tolerance, as for the
- * point groups (`siteSymmetryOf`). Internal for now.
+ * point groups (`siteSymmetryOf`). Internal.
  */
 
 import { planeWyckoffRows } from './planeWyckoff.js';
@@ -471,7 +471,7 @@ function complement(v: readonly number[]): number[] {
 export function planeWyckoffDistances(key: string, given: readonly number[], basis?: Mat2): PositionDistance[] {
   checkPlanePoint(given);
   const reduced = basis ? reducedBasis(basis) : undefined;
-  // Modulo the lattice first, so that large coordinates keep their digits (review of step 10a).
+  // Modulo the lattice first, so that large coordinates keep their digits.
   const point = given.map(mod1);
   const entry = planeGroupEntry(key);
   const centrings = [[0, 0], ...entry.centring.map((t) => parsed(t).translation)];
@@ -561,7 +561,7 @@ export function planeSiteOfPosition(
 ): PlaneSiteSymmetry {
   const { row, point: onPosition } = planePosition(key, point, options);
   const multiplicity = planeWyckoffRows(key)[row][0];
-  // The site symmetry follows from the position, not from a second tolerance (review of step 10a):
+  // The site symmetry follows from the position, not from a second tolerance:
   // the point lies on it, so its |G|/multiplicity operations are those whose images of the point
   // lie nearest to it (all of them at rounding distance).
   const ops = plainOperations(key);

@@ -43,7 +43,7 @@ export interface CellRestrictions {
   /**
    * The parameters to be determined, e.g. `['a']` for square.
    *
-   * @remarks Source: the column "Parameters to be determined" of ITA (2016), Table 2.1.1.1.
+   * @remarks Source: the column "Parameters to be determined" of ITA (2016), Table 2.1.1.1, p. 143.
    */
   readonly parameters: readonly PlaneCellParameter[];
   /** Pairs of parameters that are equal: `[['a', 'b']]` for square and hexagonal. */
@@ -53,7 +53,7 @@ export interface CellRestrictions {
   /**
    * The angles conventionally taken non-acute (≥ 90°): `['gamma']` for oblique.
    *
-   * @remarks Source: the footnote § of ITA (2016), Table 2.1.1.1.
+   * @remarks Source: the footnote § of ITA (2016), Table 2.1.1.1, p. 143.
    */
   readonly nonAcute: readonly PlaneCellParameter[];
 }

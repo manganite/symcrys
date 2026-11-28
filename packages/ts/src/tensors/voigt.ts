@@ -27,8 +27,8 @@ export interface VoigtOptions extends ToleranceOptions {
    * takes ITC's `[2]`; `'piezoelectric'` has none, since its tensor serves both d and second-harmonic
    * generation.
    *
-   * @remarks Sources: ITC Vol. D (2013), § 1.1.4.10 (the factors); § 1.7.2.2.1.3, p. 185
-   * (second-harmonic generation, `[1]`); eq. (1.5.7.4) (the piezomagnetic Λ, `[2]`).
+   * @remarks Sources: ITC Vol. D (2013), § 1.1.4.10, pp. 24–27 (the factors); § 1.7.2.2.1.3, p. 185
+   * (second-harmonic generation, `[1]`); eq. (1.5.7.4), p. 134 (the piezomagnetic Λ, `[2]`).
    */
   readonly factors?: readonly VoigtFactor[];
   /**
@@ -193,7 +193,7 @@ function resolve(specOrName: TensorSpec | TensorPropertyName, options: VoigtOpti
  * component).
  *
  * @remarks The tensor is flat, 3^rank components, as `tensorForm` gives a basis tensor. Source:
- * ITC Vol. D (2013), § 1.1.4.10, pp. 24–27; the index pairs, eq. (1.1.4.6).
+ * ITC Vol. D (2013), § 1.1.4.10, pp. 24–27; the index pairs, eq. (1.1.4.6), p. 24.
  */
 export function toVoigt(
   tensor: readonly number[],

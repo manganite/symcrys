@@ -25,10 +25,10 @@
  * - monoclinic unique axis b: ITA (6th ed.) § 2.1.3.15, p. 171 (IUCr 1951: the b-axis setting is
  *   accepted as standard for morphological and structural studies);
  * - 321 and 3m1 (twofold axes or mirror normals along a = x): ITC Vol. D § 1.1.4.10.4.4 (group 32:
- *   twofold axis parallel to Ox₁; group 3m: mirror perpendicular to Ox₁), as recorded on #6;
+ *   twofold axis parallel to Ox₁; group 3m: mirror perpendicular to Ox₁), p. 25;
  * - -3m1: a consistency choice, not a print statement: the Laue class of 321 and 3m1, in the same
  *   frame. ITC Vol. D Table 1.5.2.3 prints its full symbol -3 2/m 1 for D3d;
- * - -6m2: ITC Vol. D Table 1.5.2.3 and the key decision on #13 (#17); ITA
+ * - -6m2: ITC Vol. D Table 1.5.2.3, pp. 111–112, whose symbol is the key (docs/conventions.md, "Keys"); ITA
  *   lists it first (§ 3.2.1.2.1 (b), p. 721; Table 3.2.3.2, p. 762), its class tables print -62m.
  */
 
@@ -64,8 +64,8 @@ const rhombohedral = (short: string, full: string = short): ItcSettingFixture =>
 });
 
 const B_UNIQUE = 'ITA (6th ed.) § 2.1.3.15, p. 171';
-const VOL_D_1_1_4 = 'ITC Vol. D § 1.1.4.10.4.4 (#6)';
-const D3H_DEFAULT = 'ITC Vol. D Table 1.5.2.3 (#17)';
+const VOL_D_1_1_4 = 'ITC Vol. D § 1.1.4.10.4.4, p. 25';
+const D3H_DEFAULT = 'ITC Vol. D Table 1.5.2.3, pp. 111–112';
 const LAUE_OF_321 = 'consistency: Laue class of 321 and 3m1, same frame';
 
 /**

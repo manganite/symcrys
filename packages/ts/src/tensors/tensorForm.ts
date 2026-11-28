@@ -6,8 +6,7 @@
  *
  * Components are numbered by their flat index: for indices (i₁, …, iₙ) with x, y, z = 0, 1, 2 the
  * flat index is i₁·3ⁿ⁻¹ + … + iₙ, so the first index varies slowest (row-major, the order of a
- * NumPy array of shape (3,)*n in C order). Moved from birss-app (`tensorForms.ts`,
- * `tensorProjection.ts`, `linalg.ts`, revision 2be5fe3).
+ * NumPy array of shape (3,)*n in C order).
  */
 
 import { SETTING_KEYS, TOLERANCE_KEYS, checkNumbers, checkOptions, shown } from '../checks.js';
@@ -147,14 +146,22 @@ export interface SignedPermutation {
   readonly sign: 1 | -1;
 }
 
-/** The names of the fields and values up to 0.10, with those that replace them. */
-const RENAMED_INTRINSIC: Readonly<Record<string, IntrinsicSymmetry>> = {
+/**
+ * Other names a caller may write for an intrinsic symmetry (`ij`, `jk`, `ij_kl`, `voigt`), with the
+ * value each means; they are refused, and the refusal names that value.
+ */
+const OTHER_INTRINSIC_NAMES: Readonly<Record<string, IntrinsicSymmetry>> = {
   ij: 'symmetric-first-pair',
   jk: 'symmetric-last-pair',
   ij_kl: 'symmetric-pairs',
   voigt: 'symmetric-pairs-exchangeable',
 };
-const RENAMED_TIME_PARITY: Readonly<Record<string, TimeParity>> = { i: 'even', c: 'odd' };
+
+/**
+ * Other names a caller may write for a time parity, Birss's `i` and `c` (i-tensors and c-tensors),
+ * with the value each means; they are refused, and the refusal names that value.
+ */
+const OTHER_TIME_PARITY_NAMES: Readonly<Record<string, TimeParity>> = { i: 'even', c: 'odd' };
 
 /** The fields of a tensor specification; another is a mistake (a misspelt `timeParity` would read as even). */
 const SPEC_FIELDS: readonly string[] = ['rank', 'kind', 'timeParity', 'intrinsic'];
@@ -163,9 +170,7 @@ const SPEC_FIELDS: readonly string[] = ['rank', 'kind', 'timeParity', 'intrinsic
 function checkSpec(spec: TensorSpec): SignedPermutation[] {
   const { rank, kind, timeParity, intrinsic } = spec;
   if ('parity' in spec) {
-    throw new RangeError(
-      `The field parity of a tensor specification is named kind since symcrys 0.11 ('polar' or 'axial')`,
-    );
+    throw new RangeError(`The kind of a tensor is the field kind ('polar' or 'axial'), not parity`);
   }
   const unknown = Object.keys(spec).filter((k) => !SPEC_FIELDS.includes(k));
   if (unknown.length > 0) {
@@ -176,13 +181,13 @@ function checkSpec(spec: TensorSpec): SignedPermutation[] {
     throw new RangeError(`The kind of a tensor is 'polar' or 'axial', not ${shown(kind)}`);
   }
   if (timeParity !== 'even' && timeParity !== 'odd') {
-    const renamed =
-      typeof timeParity === 'string' && Object.hasOwn(RENAMED_TIME_PARITY, timeParity)
-        ? RENAMED_TIME_PARITY[timeParity]
+    const meant =
+      typeof timeParity === 'string' && Object.hasOwn(OTHER_TIME_PARITY_NAMES, timeParity)
+        ? OTHER_TIME_PARITY_NAMES[timeParity]
         : undefined;
     throw new RangeError(
       `The time parity of a tensor is 'even' or 'odd', not ${shown(timeParity)}` +
-        (renamed ? ` ('${timeParity}' up to symcrys 0.10 is '${renamed}')` : ''),
+        (meant ? ` ('${timeParity}' is '${meant}')` : ''),
     );
   }
   const swap = (a: number, b: number, sign: 1 | -1 = 1): SignedPermutation => {
@@ -215,13 +220,12 @@ function checkSpec(spec: TensorSpec): SignedPermutation[] {
       needs(rank >= 2, 'rank 2 or more');
       return Array.from({ length: rank - 1 }, (_, k) => swap(k, k + 1));
     default: {
-      const renamed =
-        typeof intrinsic === 'string' && Object.hasOwn(RENAMED_INTRINSIC, intrinsic)
-          ? RENAMED_INTRINSIC[intrinsic]
+      const meant =
+        typeof intrinsic === 'string' && Object.hasOwn(OTHER_INTRINSIC_NAMES, intrinsic)
+          ? OTHER_INTRINSIC_NAMES[intrinsic]
           : undefined;
       throw new RangeError(
-        `Unknown intrinsic symmetry: ${shown(intrinsic)}` +
-          (renamed ? ` ('${intrinsic as string}' up to symcrys 0.10 is '${renamed}')` : ''),
+        `Unknown intrinsic symmetry: ${shown(intrinsic)}` + (meant ? ` ('${intrinsic as string}' is '${meant}')` : ''),
       );
     }
   }

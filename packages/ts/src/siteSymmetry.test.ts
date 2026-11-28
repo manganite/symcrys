@@ -1,8 +1,7 @@
 /**
  * The site symmetry of a direction under a list of operations against a tolerance (#235): the
  * stabiliser is a subgroup, a tolerance below the accuracy of the operations is refused, and the
- * tolerance measures the distance to the symmetry element. The tests marked `it.fails` fail on
- * 0.15.0 and are the safety net of #234; the fix removes the mark.
+ * tolerance measures the distance to the symmetry element.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -193,7 +192,7 @@ describe('#235: orbitOf below the accuracy of the operations', () => {
   });
 });
 
-describe('#235: what the review of #244 found', () => {
+describe('noisy lists at the default tolerance, and a tolerance just below 1 (#235)', () => {
   it('a noisy list that is a group at the default tolerance is not refused for its closure', () => {
     // Entries moved by ±2·10⁻⁶ in a fixed pattern: the list is a group within 10⁻⁵ and deviates by
     // 6·10⁻⁶; closing it again from generators would pile up the errors of products of products.

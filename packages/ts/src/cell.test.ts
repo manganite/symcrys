@@ -178,7 +178,7 @@ describe('cells in any unit of length', () => {
     expect(angleBetweenPlanes(tiny, [1, 0, 0], [1, 1, 0])).toBeCloseTo(45, 10);
   });
   it('a cell with very different edges is no singular basis (c/a = 10⁵, right angles)', () => {
-    // 0.8.0 refused it: the test was relative to the cube of the longest edge.
+    // The test for a singular basis is not relative to the cube of the longest edge, which would refuse it.
     const long = latticeFromParameters({ a: 1, b: 1, c: 1e5, alpha: 90, beta: 90, gamma: 90 });
     expect(latticeParameters(long).c).toBeCloseTo(1e5, 6);
     closeMat(duality(long, reciprocalBasis(long)), I, 10);
