@@ -1,7 +1,9 @@
 /**
  * The symbols of ITC Vol. D (2013) Table 1.2.6.12 (p. 66), read by `findPointGroup`: every printed
  * symbol names the group of Table 1.5.2.3 (pp. 111–112) whose positions carry the same elements up
- * to the orientation, and the 122 symbols name the 122 groups. The table writes several groups
+ * to the orientation, and the 122 symbols name the 122 groups. Fixture classes (GUIDE.md,
+ * "Correctness and tests"): the symbols of both tables are (a), printed; the group a symbol of
+ * Table 1.2.6.12 names is (b), derived from them by the orientation. The table writes several groups
  * otherwise than Table 1.5.2.3 and the keys (`21'/m`, `1'`, `m'-3`, other orientations such as
  * `2mm`, `m'mm`); its erratum `2'2'` is read corrected (references/itc/vol-d-table-1.2.6.12.md).
  * And every symbol symcrys writes, in every form and setting, reads back as its group or is
@@ -37,7 +39,8 @@ const sorted = (list: readonly string[]): string[] => [...list].sort();
  * principal axis first and the other two in any order (`-62m` and `-6m2`, `4'/mm'm` and
  * `4'/mmm'`); otherwise position by position. In the cubic system the print of Table 1.2.6.12
  * leaves out the prime of the 3 with overbar after a primed first mirror (`m'-3` for `m'-3'`, head
- * note of the transcription), so that prime is not compared.
+ * note of the transcription), so the prime of the 3 with overbar is not compared in any cubic
+ * symbol: it is primed exactly when the first mirror is, which is compared.
  */
 function sameUpToOrientation(a: string, b: string, system: string): boolean {
   const cubic = (s: string) => (system === 'Cubic' ? s.replace("-3'", '-3') : s);
@@ -70,6 +73,7 @@ describe('ITC Vol. D Table 1.2.6.12, read by findPointGroup', () => {
     const classes1523 = groupRows.filter((g) => !g.schoenflies.includes('('));
     expect(classes1523).toHaveLength(32);
     const seen = new Set<string>();
+    let count = 0;
     for (const [typeI, typeII, typeIII] of rows.slice(1)) {
       const crystalClass = groupOf(typeI, classes1523);
       // The black-and-white groups of the class G are G(H), H the subgroup without time reversal.
@@ -87,10 +91,11 @@ describe('ITC Vol. D Table 1.2.6.12, read by findPointGroup', () => {
       for (const [symbol, key] of printed) {
         expect(magnetic.findPointGroup(ERRATA[symbol] ?? symbol)?.key, `${symbol} (row ${typeI})`).toBe(key);
         seen.add(key);
+        count++;
       }
       expect(classes.findPointGroup(typeI)?.key, typeI).toBe(crystalClass.short);
     }
-    expect(seen.size).toBe(122);
+    expect([count, seen.size]).toEqual([122, 122]);
   });
 
   it('does not read the erratum as printed', () => {
