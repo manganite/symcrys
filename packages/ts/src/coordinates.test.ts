@@ -498,8 +498,8 @@ function boundAsWritten(decimal: string): number {
 }
 
 describe('changeOfCoordinates: the largest denominator at a small tolerance (#233)', () => {
-  // The bound read as written, exactly (boundAsWritten), for tolerances where Math.cbrt of
-  // different engines gives different floors: the bound must not depend on the engine.
+  // The bound read as written, exactly (boundAsWritten). The four tolerances with 16 or more digits
+  // lie a few ulps from 1/q³, where ⌊1/∛t⌋ differs between engines (V8, the libm of QuickJS-ng).
   it('reads the tolerance as written, the same in every engine', () => {
     const rotation: Mat3 = [
       [Math.cos(Math.PI / 6), -Math.sin(Math.PI / 6), 0],
