@@ -155,11 +155,7 @@ describe('the internal tolerances', () => {
     const { join } = await import('node:path');
     const root = import.meta.dirname;
     const library = (readdirSync(root, { recursive: true }) as string[]).filter(
-      (f) =>
-        f.endsWith('.ts') &&
-        !/\.test\.ts$|\.fixtures\.ts$/.test(f) &&
-        !f.startsWith('testUtils') &&
-        f !== 'tolerances.ts',
+      (f) => f.endsWith('.ts') && !f.endsWith('.test.ts') && !f.startsWith('testUtils') && f !== 'tolerances.ts',
     );
     expect(library.length).toBeGreaterThan(50);
     // Comments may quote a value; a line comment starts at the line or after white space, so that

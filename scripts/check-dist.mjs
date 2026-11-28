@@ -40,7 +40,7 @@ for (const target of new Set([pkg.main, pkg.types, ...entries.flatMap(([, e]) =>
 
 // No test-only code in the build (GUIDE.md, "Correctness and tests")
 for (const file of all) {
-  if (/\.(test|fixtures)\.(js|d\.ts)(\.map)?$|\.pins\.json$/.test(file) || file.includes(`${sep}testUtils${sep}`)) {
+  if (/\.test\.(js|d\.ts)(\.map)?$|\.(fixtures|pins)\.json$/.test(file) || file.includes(`${sep}testUtils${sep}`)) {
     errors.push(`test-only file in dist: ${rel(file)}`);
   }
 }
