@@ -8,14 +8,15 @@
  * (checked with the Wyckoff positions) and of the classes they belong to.
  *
  * An orientation is compared as a group, not as text: its full symbol is read along the Cartesian
- * directions the file names (ITC Vol. D § 1.5.7.1, p. 134: x, y, z; z, x, y; z, x, xy) with the
- * independent algebra of testUtils, and must give the operations of the setting, time reversal
- * included.
+ * directions the file names (ITC Vol. D § 1.5.7.1, p. 134: x, y, z; z, x, y; z, x, xy, the third
+ * tetragonal one the [110] of ITA Table 2.1.3.1, p. 151) with the independent algebra of testUtils,
+ * and must give the operations of exactly one setting, time reversal included; the full symbol
+ * symcrys writes for that setting has the positions of the printed one.
  */
 
 import { describe, expect, it } from 'vitest';
 import * as magnetic from '../magnetic.js';
-import { groupOfSymbol } from '../testUtils/hermannMauguin.js';
+import { groupOfSymbol, hmTokens } from '../testUtils/hermannMauguin.js';
 import { sameGroup, type RefOp } from '../testUtils/independentGroups.js';
 import { readReference, section, tableRows } from '../testUtils/references.js';
 
@@ -63,6 +64,7 @@ describe('ITC: the orientations printed outside the standard one', () => {
         `${group}: ${printed} (${full})`,
       ).toHaveLength(1);
       expect(found[0].isDefault, `${group}: ${full} is the default`).toBe(false);
+      expect(hmTokens(found[0].fullSymbol), `${group}: ${printed} (${full})`).toEqual(hmTokens(full));
     }
   });
 

@@ -2,9 +2,8 @@
 
 Inventory of every place found in the _International Tables for Crystallography_ where the symbol
 of a point group (crystal class, grey or black-and-white magnetic point group) is printed in an
-orientation other than its standard one, so that symcrys keeps exactly the settings ITC prints
-(criterion of `GUIDE.md`, "ITC as the standard": an orientation is a setting if ITC prints the
-symbol of the group in that orientation in any volume).
+orientation other than its standard one (an orientation is a setting if ITC prints the symbol of
+the group in that orientation in any volume: `GUIDE.md`, "ITC as the standard").
 
 Sources:
 
@@ -44,9 +43,10 @@ Transcription conventions: a leading `-` is an overbar (`-4'` for 4̄′), `'` i
 `[ ]` marks a symbol printed in square brackets (another orientation with the same tensor form).
 "Group" is the symcrys key of the group. "Orientation" is the full symbol read along x, y, z for the
 monoclinic and orthorhombic groups, along z, x, y for the trigonal and hexagonal groups and z, x, xy
-for the tetragonal groups (ITC Vol. D § 1.5.7.1, p. 134); a monoclinic short symbol (printed
-`2/m'`) gets its unique axis from the place the note names. The
-standard orientation is the one of ITC Vol. D Table 1.5.2.3 for the magnetic groups and the symcrys
+for the tetragonal groups (ITC Vol. D § 1.5.7.1, p. 134; for the tetragonal groups the page puts x
+and y along the second position, and the third is read along xy, the [110] directions of ITA Table
+2.1.3.1, p. 151); a monoclinic short symbol (printed `2/m'`) gets its unique axis from the place
+the note names. The standard orientation is the one of ITC Vol. D Table 1.5.2.3 for the magnetic groups and the symcrys
 default for the crystal classes (`docs/conventions.md`, "Settings"); a printed standard
 orientation is not listed.
 
