@@ -294,7 +294,6 @@ def test_a_key_with_leading_underscores_is_named_as_written() -> None:
         symcrys.cell_transformation("mP", {"__proto__": "c"}, {})
 
 
-@pytest.mark.xfail(strict=True, reason="#273: an operation record takes a key it does not know")
 def test_an_operation_record_refuses_a_key_it_does_not_know() -> None:
     ops = symcrys.operations("4mm")
     records = [{"matrix": m, "cartesian": c, "bogus": 1} for m, c in zip(ops.matrix, ops.cartesian)]

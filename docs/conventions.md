@@ -188,12 +188,16 @@ separate list of lattice operations.
 **Operations from a caller.** The functions that compute with Cartesian matrices (`pointGroupOf`,
 `describeOperationsOf`, `siteSymmetryOf`, `orbitOf`, `isCentrosymmetricOf`, `isEnantiomorphicOf`,
 `tensorFormOf`, `allowsPropertyOf`, `allowedPropertiesOf`) read `cartesian`, and in the magnetic API
-`timeReversal`; other fields are not read, so a record of `operations` passes as it is, and so does
-`{ cartesian }` (`{ cartesian, timeReversal }`) built by a caller, for instance for the operations
-of a distorted crystal. A record without `cartesian` is a RangeError, with a hint if it has
-`matrix`: W is not orthogonal in general, and reading it as Cartesian would give a wrong answer
-without notice. `residualOperationsOf` reads `matrix` ("Cell, metric and indices"); `orbit` uses the
-W of the group itself. Inside the library the calculations work on the Cartesian matrix and the
+`timeReversal`; `matrix` is taken and not read, so a record of `operations` passes as it is, and so
+does `{ cartesian }` (`{ cartesian, timeReversal }`) built by a caller, for instance for the
+operations of a distorted crystal. A record without `cartesian` is a RangeError, with a hint if it
+has `matrix`: W is not orthogonal in general, and reading it as Cartesian would give a wrong answer
+without notice. A record refuses a field it does not take, with a RangeError that names the field
+and those it takes, so that a misspelt field (`cartesain`) is not ignored: the fields are `matrix`,
+`cartesian` and `timeReversal` (`symcrys` takes `timeReversal: false` only), and for the quantity
+`operations` of `changeOfCoordinates` also `translation` ("Change of the coordinate system").
+`residualOperationsOf` reads `matrix` and returns the caller's records with their other fields as
+they are ("Cell, metric and indices"); `orbit` uses the W of the group itself. Inside the library the calculations work on the Cartesian matrix and the
 time reversal alone (`CartesianOperation`).
 
 For the monoclinic and triclinic families, whose basis a point group does not fix, a, b, c are
@@ -1144,7 +1148,8 @@ application that wants to avoid nearly flat cells passes its own limit (stereogr
 **Residual operations.** `residualOperationsOf(operations, basis, { tolerance })` keeps the operations
 whose matrix W in the lattice basis (`matrix`, as `operations` gives it) has WᵀGW = G; a matrix that
 is not integer is refused, so that a Cartesian matrix passed as `matrix` gives an error, not a wrong
-answer. The
+answer. The kept operations are the caller's records, other fields included, which it does not
+check. The
 deviation is relative to the largest entry of G, so the unit of the lengths does not matter; the
 default is `EPSILON`.
 
@@ -1173,7 +1178,9 @@ can be passed back; p and w are exact when every number of them is a fraction to
 otherwise taken as given (0.1234 stays 0.1234); an operation with det W ≠ ±1, or whose W′ is not integral
 (the new basis spans no lattice that the operation maps onto itself), is refused. A transformed
 operation is `{ matrix, translation }`, its translation w′ not reduced modulo the lattice, as
-ITA writes it; `cartesian` is not carried over. In the magnetic API it keeps `timeReversal` of the
+ITA writes it; `cartesian` is not carried over. An operation given may have `matrix`, `translation`,
+`cartesian` and `timeReversal`, so that a record of `operations` passes as it is (in the plane
+`matrix` and `translation`); another field is refused. In the magnetic API it keeps `timeReversal` of the
 operation given when every operation of the list gives it, and has none when no operation does; a
 list in which only some operations give it is refused. So the result goes on to the functions that
 read the matrices W (`residualOperationsOf`, a further `changeOfCoordinates`), not to those that read
@@ -1474,8 +1481,10 @@ p. 721; Table 3.2.3.1, pp. 742–744, gives none), so its full form is its symbo
 `3 m 1`, `2 m m`.
 
 **Lattice basis.** Everything is in the basis a, b of the conventional cell: an operation is
-`{ matrix, translation }` with x ↦ W·x + w, W a 2 × 2 matrix with integer entries; a point, a vertex
-and the ends of a line are coordinates x, y. Inside, translations and coordinates are exact
+`{ matrix, translation }` with x ↦ W·x + w, W a 2 × 2 matrix with integer entries; a record from a
+caller refuses any other field, `timeReversal` included (the plane has no time reversal), except in
+`residualOperationsOf`, which returns the caller's records as they are. A point, a vertex and the
+ends of a line are coordinates x, y. Inside, translations and coordinates are exact
 fractions; at the API they are numbers (1/3 as the nearest double). No metric is needed: a plane
 group fixes the type of its lattice, not its parameters.
 

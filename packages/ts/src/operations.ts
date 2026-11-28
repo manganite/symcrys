@@ -4,7 +4,7 @@
  * of a set of generators into a group.
  */
 
-import { shown, everyEntry } from './checks.js';
+import { checkFields, shown, everyEntry } from './checks.js';
 import { matricesEqual, multiply, snap, type Mat3 } from './linalg.js';
 import { EPSILON } from './tolerances.js';
 
@@ -13,7 +13,8 @@ import { EPSILON } from './tolerances.js';
  * rotoinversion, mirror, inversion), combined with time reversal if `timeReversal` is `true` (a primed
  * operation). Every function that takes operations from a caller and computes with Cartesian
  * matrices reads these two fields (`residualOperationsOf` reads `matrix` instead), so an `Operation`
- * of the API can be passed as it is.
+ * of the API can be passed as it is; it takes `matrix` without reading it and refuses any other
+ * field.
  */
 export interface CartesianOperation {
   /** The orthogonal Cartesian 3×3 matrix, rows first. */
@@ -25,7 +26,7 @@ export interface CartesianOperation {
 /**
  * An operation as the functions of directions read it (`siteSymmetryOf`, `orbitOf`): its Cartesian
  * matrix, and whether it is combined with time reversal; one that leaves it out counts as one
- * without it. Time
+ * without it. `matrix` is taken and not read; another field is refused. Time
  * reversal does not move a direction; it only tells apart the two copies of a matrix in a grey
  * group.
  */
@@ -107,11 +108,14 @@ function isMatrix3(m: unknown): m is Mat3 {
   );
 }
 
+/** The fields of an operation record of the point groups: the record of `operations`. */
+export const OPERATION_FIELDS = ['matrix', 'cartesian', 'timeReversal'] as const;
+
 /**
  * Checks the operations a caller passes in to a function that computes with Cartesian matrices:
- * each must have `cartesian`, an orthogonal 3×3 matrix (within `tolerance`, at least `EPSILON`). A
- * record without it is refused, so that the lattice matrix `matrix` cannot pass for a Cartesian one
- * (docs/conventions.md, "Operations").
+ * each must have `cartesian`, an orthogonal 3×3 matrix (within `tolerance`, at least `EPSILON`), and
+ * no field but those of `OPERATION_FIELDS`. A record without `cartesian` is refused, so that the
+ * lattice matrix `matrix` cannot pass for a Cartesian one (docs/conventions.md, "Operations").
  */
 export function checkCartesianOperations(
   operations: readonly { readonly cartesian: Mat3 }[],
@@ -120,6 +124,7 @@ export function checkCartesianOperations(
   if (!Array.isArray(operations)) throw new RangeError('The operations must be an array');
   // Array.from: a hole of a sparse list is undefined, and refused, not skipped.
   Array.from(operations).forEach((op, i) => {
+    checkFields(op, OPERATION_FIELDS, `Operation ${i}`);
     const cartesian = (op as { readonly cartesian?: unknown } | null)?.cartesian;
     if (!isMatrix3(cartesian)) {
       const hasMatrix = (op as { readonly matrix?: unknown } | null)?.matrix !== undefined;

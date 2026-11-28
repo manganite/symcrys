@@ -1068,8 +1068,10 @@ def change_of_coordinates(
     Other fields of the record (``cartesian``) are not carried over. Raises SymcrysError for a
     ``time_reversal`` that is not a boolean, a list in which some operations have ``time_reversal``
     and others do not, a singular P, an entry of P that is not rational within the tolerance, a
-    quantity of the wrong shape, an unknown quantity, an operation with det W ≠ ±1, and one whose W′
-    is not integral (the new basis does not span a lattice that the operation maps onto itself).
+    quantity of the wrong shape, an unknown quantity, an operation with a field other than
+    ``matrix``, ``translation``, ``cartesian`` and ``time_reversal``, one with det W ≠ ±1, and one
+    whose W′ is not integral (the new basis does not span a lattice that the operation maps onto
+    itself).
 
     Parameters
     ----------

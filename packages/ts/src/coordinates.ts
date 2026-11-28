@@ -10,7 +10,7 @@
  * floating point otherwise, as are points, direction and plane coefficients and the metric.
  */
 
-import { checkObject, checkOptions, shown, TOLERANCE_KEYS, everyEntry } from './checks.js';
+import { checkFields, checkObject, checkOptions, shown, TOLERANCE_KEYS, everyEntry } from './checks.js';
 import {
   DENOMINATOR_BOUND_MARGIN,
   EXACT_DENOMINATOR,
@@ -85,6 +85,15 @@ export interface GenericChange {
 }
 
 const QUANTITY_KEYS = ['points', 'directions', 'planes', 'metric', 'operations'] as const;
+
+/**
+ * The fields an operation to transform may have: the affine fields (W, w), and in 3D also those of
+ * a record of `operations` (`cartesian`, `timeReversal`), so that it can be passed as it is.
+ */
+const OPERATION_FIELDS = {
+  2: ['matrix', 'translation'],
+  3: ['matrix', 'translation', 'cartesian', 'timeReversal'],
+} as const;
 
 function isRows(m: unknown, d: number): m is Rows {
   return (
@@ -237,6 +246,7 @@ function transform(
     // Array.from: a hole of a sparse list is undefined, and refused, not skipped.
     result.operations = Array.from(ops as unknown[]).map((op: unknown, n) => {
       checkObject(op, `${who}: operation ${n + 1} is a record { matrix, translation }`);
+      checkFields(op, OPERATION_FIELDS[d], `${who}: operation ${n + 1}`);
       const { matrix, translation } = op as GenericOperation;
       if (!isRows(matrix, d)) {
         throw new RangeError(`${who}: the matrix W of operation ${n + 1} must be ${d} × ${d}, not ${shown(matrix)}`);
@@ -299,7 +309,10 @@ export interface CoordinateTransformation {
   readonly originShift?: Vec3;
 }
 
-/** An operation (W, w) in the lattice basis, x ↦ W·x + w; a record of `operations` passes as it is. */
+/**
+ * An operation (W, w) in the lattice basis, x ↦ W·x + w. A record of `operations` passes as it is:
+ * `cartesian` is taken and not read; another field is refused.
+ */
 export interface AffineOperation {
   /** The linear part W, integer entries. */
   readonly matrix: Mat3;
@@ -421,7 +434,8 @@ export function spatialChangeOfCoordinates(
  * fields of the record (`cartesian`) are not carried over. Throws a RangeError for a `timeReversal`
  * that is not a boolean, a list in which some operations have `timeReversal` and others do not, a singular P, an entry of P that is not
  * rational within the tolerance, a quantity of the wrong shape, an unknown quantity, an operation
- * with det W ≠ ±1, and one whose W′ is not integral (the new basis does not span a lattice that the
+ * with a field other than `matrix`, `translation`, `cartesian` and `timeReversal`, one with
+ * det W ≠ ±1, and one whose W′ is not integral (the new basis does not span a lattice that the
  * operation maps onto itself).
  *
  * @remarks Source: ITA (6th ed., 2016), § 1.5.1.3, p. 83 (the pair (P, p)); § 1.5.2, pp. 83–85 (the

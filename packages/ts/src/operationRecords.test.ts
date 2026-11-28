@@ -61,7 +61,7 @@ describe('an operation record refuses a key it does not know (#273)', () => {
       for (const call of Object.values(calls)) expect(() => call(operations)).not.toThrow();
     });
 
-    it.fails(`refuses a key it does not know in ${name} (#273)`, () => {
+    it(`refuses a key it does not know in ${name}`, () => {
       const extra = operations.map((op) => ({ ...op, bogus: 1 }));
       for (const [fn, call] of Object.entries(calls)) {
         expect(() => call(extra), fn).toThrow(RangeError);
@@ -89,7 +89,7 @@ describe('an operation record refuses a key it does not know (#273)', () => {
     for (const call of Object.values(pointGroupCalls(classes))) expect(() => call(records)).not.toThrow();
   });
 
-  it.fails('refuses timeReversal in the plane, which has no time reversal (#273)', () => {
+  it('refuses timeReversal in the plane, which has no time reversal', () => {
     for (const timeReversal of [true, false]) {
       const records = plane.operations('p4mm').map((op) => ({ ...op, timeReversal }));
       for (const [fn, call] of Object.entries(planeCalls)) {

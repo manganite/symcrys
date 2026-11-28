@@ -90,6 +90,16 @@ All notable changes to symcrys are recorded here. The format follows
   the field kind ('polar' or 'axial'), not parity", "('i' is 'even')", "('jk' is
   'symmetric-last-pair')"; an operation with a field `matrix` but no `cartesian` is refused with
   "its field matrix is the matrix W in the lattice basis" (#233). Only the messages change.
+- **Breaking:** an operation record refuses a field it does not take, as options do (#273): a
+  RangeError names the field and those the record takes,
+  `Operation 0 has the unknown field "bogus" (it takes matrix, cartesian, timeReversal)`. The
+  fields are `matrix`, `cartesian` and `timeReversal` in `symcrys` and `symcrys/magnetic`
+  (`symcrys` takes `timeReversal: false` only, as before), and `changeOfCoordinates` also takes
+  `translation`; `matrix` and `translation` in `symcrys/plane`. Before, another field was ignored,
+  so a misspelt one (`cartesain`) passed without notice. A caller that passes records with fields of its
+  own (a label, an index) passes `{ matrix, cartesian }` (`{ matrix, translation }`) instead; the
+  records of `operations` pass as they are. `residualOperationsOf` returns the caller's records and
+  keeps their other fields, as before.
 
 ### Fixed
 
@@ -193,6 +203,10 @@ All notable changes to symcrys are recorded here. The format follows
   a TypeError (`pointGroupOf`, `tensorFormOf`, `siteSymmetryOf`, `metricTensor`, `rotateTensor`) or
   was answered without the hole (`residualOperations`, `changeOfCoordinates`, and in
   `symcrys/plane` `describeOperationsOf` and `pointGroupOf`).
+- `symcrys/plane` refuses `timeReversal` in an operation, `true` and `false` alike, since the plane
+  has no time reversal (#273). Before, the field was ignored, and an operation with
+  `timeReversal: true` was read as one without it. Affected since the plane took operations of a
+  caller (`describeOperationsOf`, 0.10.0).
 
 ## [0.15.0] - 2026-11-27
 

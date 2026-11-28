@@ -144,7 +144,9 @@ Library code is everything in `packages/ts/src` except test-only code ("Correctn
   function that answers such input silently has a bug.
 - **Operations** are records `{ matrix, cartesian }` (with `timeReversal` in the magnetic API;
   `{ matrix, translation }` in the plane). A function that computes with Cartesian matrices reads
-  `cartesian` and refuses a record without it, so that W cannot pass for a Cartesian matrix.
+  `cartesian` and refuses a record without it, so that W cannot pass for a Cartesian matrix. A
+  record refuses a field it does not take, as options do; `residualOperationsOf`, which returns the
+  caller's records, keeps their other fields.
 - **One tolerance contract**: every function that compares numbers of a caller takes
   `{ tolerance }`, default `EPSILON`, with one check and one metric per kind of object
   (`docs/conventions.md`, "Tolerances").

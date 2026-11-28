@@ -36,7 +36,7 @@ export interface CellAngles {
   readonly gamma: number;
 }
 
-/** An operation of a list given to `residualOperationsOf`: at least its matrix W; other fields are kept. */
+/** An operation of a list given to `residualOperationsOf`: at least its matrix W; other fields are kept as they are, not checked. */
 export interface CellOperation {
   /** The integer 3×3 matrix W acting on lattice coordinates (the `matrix` of an operation). */
   readonly matrix: Mat3;
