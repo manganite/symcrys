@@ -253,7 +253,7 @@ describe('changeOfCoordinates', () => {
     // The records are checked first: an entry that is no record is named as such.
     expect(() =>
       magnetic.changeOfCoordinates({ linearPart: I }, { operations: [5, { ...op, timeReversal: true }] as never }),
-    ).toThrow(/operation 1 is a record \{ matrix, translation \}, not 5/);
+    ).toThrow(/operation 0 is a record \{ matrix, translation \}, not 5/);
     // A value that is no boolean is named as such first.
     expect(() =>
       magnetic.changeOfCoordinates({ linearPart: I }, { operations: [op, { ...op, timeReversal: 'yes' } as never] }),
@@ -533,7 +533,7 @@ describe('changeOfCoordinates: the largest denominator at a small tolerance (#23
 
 describe('changeOfCoordinates: an operation is named by its index, counted from 0 (#233)', () => {
   // GUIDE §5: indices into lists are 0-based, as in every other message of an operation.
-  it.fails('names the first operation 0 (#233)', () => {
+  it('names the first operation 0 (#233)', () => {
     const I: Mat3 = [
       [1, 0, 0],
       [0, 1, 0],
