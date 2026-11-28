@@ -134,7 +134,7 @@ for f in plane.crystal_forms("3m", setting="31m"):
 
 `asymmetricUnit` gives ITA's printed inequalities, each [a, b, c] for a·x + b·y ≤ c, and the polygon
 they bound, with the inequality that holds each edge. `symmetryElements` gives each rotation point
-and each mirror and glide line once modulo the lattice (with `box`, every translate that meets it):
+and each mirror and glide line once modulo the lattice translations and the centring (with `box`, every translate that meets it):
 
 ```{code-cell} ipython3
 unit = plane.asymmetric_unit("p4gm")

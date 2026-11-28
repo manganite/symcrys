@@ -1539,16 +1539,16 @@ def site_symmetry_of(
     point, per coordinate modulo the lattice, is below the tolerance, as ``site_symmetry`` of a key
     measures it; of elements fixed by equally many operations, the nearest; ``point`` is the point
     set onto it, in [0, 1). The list is a plane group given as one operation per coset of the
-    lattice translations, all of them. Of a lattice direction (``uv``) or an edge (``hk``): the
-    operations whose linear part leaves it fixed, exactly; the linear parts must be closed under
-    products. An empty list is the group 1. Each matrix must have integer entries within ``EPSILON``
-    and determinant ±1, and each translation component is read as a fraction with a denominator of
-    at most 12 within ``EPSILON``, as in ``describe_operations_of`` (the tolerance is that of the
-    point). Raises SymcrysError for such input, for a list that is not a group (the error names the
-    missing product or the operations equal modulo the lattice), for a point or a vector as
-    ``site_symmetry`` refuses it, and for a tolerance of a point below the deviation of the given
-    numbers from the operations read (the largest displacement of a point of the cell; the error
-    names both).
+    integer translations, all of them (the centred copies of a centred group included). Of a lattice
+    direction (``uv``) or an edge (``hk``): the operations whose linear part leaves it fixed,
+    exactly; the linear parts must be closed under products. An empty list is the group 1. Each
+    matrix must have integer entries within ``EPSILON`` and determinant ±1, and each translation
+    component is read as a fraction with a denominator of at most 12 within ``EPSILON``, as in
+    ``describe_operations_of`` (the tolerance is that of the point). Raises SymcrysError for such
+    input, for a list that is not a group (the error names the missing product or the operations
+    equal modulo the integer translations), for a point or a vector as ``site_symmetry`` refuses it,
+    and for a tolerance of a point below the deviation of the given numbers from the operations read
+    (the largest displacement of a point of the cell; the error names both).
 
     Parameters
     ----------

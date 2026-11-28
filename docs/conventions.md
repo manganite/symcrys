@@ -1537,8 +1537,8 @@ operations, and they equal ITA's printed ones in every column (tested for the 17
 - the coordinates are the images of the first representative under the operations of the (0,0)+
   set in their order, an image left out that repeats one before it modulo the lattice and the
   centring (§ 2.1.3.11 (iv), p. 162);
-- `siteSymmetryOperations` are the operations that fix the first doublet modulo the lattice for
-  every value of its parameters, exactly, |G|/multiplicity of them, as a plane point group's fix its
+- `siteSymmetryOperations` are the operations that fix the first doublet modulo the integer
+  translations (a centring is an operation of its own) for every value of its parameters, exactly, |G|/multiplicity of them, as a plane point group's fix its
   first edge.
 
 **Descriptions.** `describeOperations` describes each operation as ITA does under "Symmetry
@@ -1618,11 +1618,11 @@ set of an operation modulo the lattice) within the tolerance of the point, per c
 the lattice as for a key, the point set onto it; a tolerance below the deviation of the given
 numbers from the operations read (the largest displacement of a point of the cell per coordinate,
 max over rows of Σⱼ |ΔWᵢⱼ| + |Δwᵢ|) is refused, naming both; of a direction or an edge, the linear parts, exactly. The list is a group: for a
-point one operation per coset of the lattice translations, closed under products modulo the
-lattice; for a direction or an edge, linear parts closed under products (a matrix may occur twice,
+point one operation per coset of the integer translations, the centred copies of a centred group
+included, closed under products modulo them; for a direction or an edge, linear parts closed under products (a matrix may occur twice,
 as in `cm`). The operations are read within `EPSILON` whatever the tolerance of the point, with
 determinant ±1 (a projection is closed under products too). A list that is not one is a RangeError naming a missing product or two operations
-equal modulo the lattice; the empty list is the group 1. `pointGroupOf` gives the plane point
+equal modulo the integer translations; the empty list is the group 1. `pointGroupOf` gives the plane point
 group of the group the linear parts generate, by its order and whether it holds a reflection, with
 the setting whose operations they are (absent in another basis, a mirror along a diagonal).
 `planeGroupOf` gives the plane group of a list (W, w) given in a conventional cell of their
