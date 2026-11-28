@@ -11,7 +11,9 @@
  * built here from the operations of the group, A by Birss's eq. (3.24) (p. 109), B by a rule derived
  * for this test (references/birss/table-7.md), and compared with Birss's printed symbol, read along
  * his directions, and with the parentheses. For the 32 groups with time reversal itself, Birss gives
- * no table: their c-tensors vanish and their i-tensors are those of the class (p. 102).
+ * no table: their c-tensors vanish and their i-tensors are those of the class (p. 102). That the
+ * time-even forms of a black-and-white group are those of its operations with time reversal dropped
+ * is checked here too, as a consistency check.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -300,29 +302,25 @@ describe("Birss Table 7: tensor forms of the magnetic point groups, ITC forms in
 const blackWhite = ROWS.filter((r) => pointGroup(r.key).type === 'III');
 
 describe('Birss Table 7: parentheses of column 2', () => {
-  const magnetic = blackWhite;
-
   it('three groups are printed in parentheses: those with a time-even symbol class in parentheses', () => {
     // Birss p. 110: these groups are referred to axes rotated against those of their class in Table
     // 4a, so the i-tensors of the class hold in the rotated setting (after the erratum for (-6'2m')).
-    const inParentheses = magnetic.filter((r) => r.printed.startsWith('('));
+    const inParentheses = blackWhite.filter((r) => r.printed.startsWith('('));
     expect(inParentheses.map((r) => r.printed)).toEqual(["(2'm'm)", "(-4'm2')", "(-6'2m')"]);
-    expect(magnetic.filter((r) => r.cells.slice(4, 8).some((c) => c.startsWith('('))).map((r) => r.printed)).toEqual(
+    expect(blackWhite.filter((r) => r.cells.slice(4, 8).some((c) => c.startsWith('('))).map((r) => r.printed)).toEqual(
       inParentheses.map((r) => r.printed),
     );
   });
 });
 
 describe('time-even forms of the black-and-white groups', () => {
-  const magnetic = blackWhite;
-
   it('a time-even form is the form under the operations with time reversal dropped, index symmetries included', () => {
     const specs = [
       { rank: 2, kind: 'axial', timeParity: 'even', intrinsic: 'symmetric-first-pair' },
       { rank: 3, kind: 'polar', timeParity: 'even', intrinsic: 'symmetric-last-pair' },
       { rank: 4, kind: 'polar', timeParity: 'even', intrinsic: 'symmetric-pairs-exchangeable' },
     ] as const;
-    for (const { key } of magnetic) {
+    for (const { key } of blackWhite) {
       for (const s of settings(key)) {
         const ops = operations(key, { setting: s.index });
         const classical = ops.map((op) => ({ cartesian: op.cartesian, timeReversal: false }));

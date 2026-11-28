@@ -7,8 +7,8 @@ import { numericHkl, representativeFace, representativeValues } from './wyckoff.
 
 const ALL_SETTINGS = classes.POINT_GROUP_KEYS.flatMap((key) => classes.settings(key).map((s) => ({ key, s })));
 
-/** The first printed point of a position as numbers: x, y, z take the values h, k, l take for faces. */
-function printedPoint(key: classes.PointGroupKey, setting: number, coordinates: string): Vec3 {
+/** The first point of a position as numbers: x, y, z take the values h, k, l take for faces. */
+function firstPoint(key: classes.PointGroupKey, setting: number, coordinates: string): Vec3 {
   const asIndices = coordinates.replace(/x/g, 'h').replace(/y/g, 'k').replace(/z/g, 'l');
   return numericHkl(asIndices, representativeValues(key, setting)) as unknown as Vec3;
 }
@@ -18,7 +18,7 @@ describe('a direction given to a function of a key: { hkl }, { uvw } or { cartes
     for (const { key, s } of ALL_SETTINGS) {
       const options = { setting: s.index };
       for (const w of classes.wyckoffPositions(key, options)) {
-        const uvw = printedPoint(key, s.index, w.coordinates[0]);
+        const uvw = firstPoint(key, s.index, w.coordinates[0]);
         const hkl = representativeFace(key, s.index, w.millerIndices).hkl;
         const label = `${key} #${s.index} ${w.letter}: [${uvw}] (${hkl})`;
         expect(classes.wyckoffPosition(key, { uvw }, options).letter, label).toBe(w.letter);
