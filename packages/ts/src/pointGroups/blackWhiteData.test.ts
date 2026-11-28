@@ -18,7 +18,7 @@ const SETTINGS = blackWhiteGroups().flatMap((g) =>
   g.settings.map((s) => [`${g.key} #${s.index} ${s.full}`, g, s] as const),
 );
 
-describe('the ITC data of the black-and-white groups', () => {
+describe('the black-and-white data of blackWhiteData.ts and the API', () => {
   it('has the 58 groups in the order of BLACK_WHITE_POINT_GROUP_KEYS, one default each', () => {
     expect(blackWhiteGroups().map((g) => g.key)).toEqual([...BLACK_WHITE_POINT_GROUP_KEYS]);
     for (const g of blackWhiteGroups()) {

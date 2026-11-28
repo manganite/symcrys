@@ -16,7 +16,7 @@ import { numbersIn } from './testUtils/noise.js';
 const key = (m: readonly (readonly number[])[]) => JSON.stringify(m);
 
 describe('keys', () => {
-  it('17 plane groups in ITA order and 10 plane point groups, no key in both', () => {
+  it('17 plane groups in the order of their numbers and 10 plane point groups, no key in both', () => {
     expect(plane.PLANE_GROUP_KEYS).toHaveLength(17);
     expect(plane.PLANE_GROUP_KEYS.map((k) => plane.planeGroup(k).number)).toEqual(
       [...Array(17).keys()].map((i) => i + 1),
@@ -321,7 +321,7 @@ describe('symmetryElements and asymmetricUnit', () => {
 });
 
 describe('wyckoffDistances', () => {
-  it('gives every printed position in printed order with its nearest point and distance, frozen', () => {
+  it('gives every position in the order of wyckoffPositions with its nearest point and distance, frozen', () => {
     const all = plane.wyckoffDistances('p6mm', { point: [0.34, 0.66] });
     expect(all.map((d) => d.letter)).toEqual(plane.wyckoffPositions('p6mm').map((w) => w.letter));
     const b = all.find((d) => d.letter === 'b')!;

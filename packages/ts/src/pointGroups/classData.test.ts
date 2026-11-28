@@ -28,7 +28,7 @@ const SETTINGS = CLASSES.flatMap((c) =>
 const sameMatrices = (a: readonly Mat3[], b: readonly Mat3[]) =>
   a.length === b.length && a.every((m, i) => matricesEqual(m, b[i]));
 
-describe('the API gives the exact ITC class data', () => {
+describe('the API gives the class data of classData.ts', () => {
   it('has the 32 classes in the order of POINT_GROUP_KEYS', () => {
     expect(CLASSES.map((c) => c.key)).toEqual([...POINT_GROUP_KEYS]);
   });
