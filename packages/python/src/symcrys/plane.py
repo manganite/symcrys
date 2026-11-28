@@ -1866,8 +1866,9 @@ def residual_operations_of(
     list is taken as it is, not closed into a group, and the kept operations are the ones of the
     list, in its order. The deviation counts relative to the largest entry of G (``tolerance``,
     default ``EPSILON``), so the result does not depend on the unit of the edge lengths. Raises
-    SymcrysError for an operation without a 2 × 2 integer matrix and for a basis that is not a
-    non-singular 2 × 2 matrix.
+    SymcrysError for an operation without a 2 × 2 integer matrix, for one with time reversal
+    (``time_reversal`` other than ``False``) and for a basis that is not a non-singular 2 × 2
+    matrix.
 
     Parameters
     ----------

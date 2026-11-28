@@ -152,7 +152,8 @@ export interface SymbolOptions extends SettingOptions {
 
 /**
  * An operation (W, w) in the lattice basis: x ↦ W·x + w. A record that a caller passes has no other
- * field (the plane has no time reversal), except in `residualOperationsOf`, which keeps them.
+ * field (the plane has no time reversal), except in `residualOperationsOf`, which keeps them but
+ * refuses a `timeReversal` other than `false`.
  */
 export interface PlaneOperation {
   /** The linear part W, a 2 × 2 matrix with integer entries, rows first. */
@@ -1557,7 +1558,10 @@ export function reciprocalBasis(basis: Mat2): Mat2 {
   return deepFreeze(copy(planeReciprocalBasis(basis, 'reciprocalBasis')));
 }
 
-/** An operation of a list given to `residualOperationsOf`: at least its matrix W; other fields are kept as they are, not checked. */
+/**
+ * An operation of a list given to `residualOperationsOf`: at least its matrix W; other fields are
+ * kept as they are, except `timeReversal`, which is `false` or absent (the plane has no time reversal).
+ */
 export interface PlaneCellOperation {
   /** The integer 2 × 2 matrix W acting on lattice coordinates. */
   readonly matrix: readonly (readonly number[])[];
@@ -1571,7 +1575,8 @@ export interface PlaneCellOperation {
  * not closed into a group, and the kept operations are the ones of the list, in its order. The
  * deviation counts relative to the largest entry of G (`tolerance`, default `EPSILON`), so the
  * result does not depend on the unit of the edge lengths. Throws a RangeError for an operation
- * without a 2 × 2 integer matrix and for a basis that is not a non-singular 2 × 2 matrix.
+ * without a 2 × 2 integer matrix, for one with time reversal (`timeReversal` other than `false`) and
+ * for a basis that is not a non-singular 2 × 2 matrix.
  */
 export function residualOperationsOf<T extends PlaneCellOperation>(
   operations: readonly T[],

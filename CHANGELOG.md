@@ -111,6 +111,9 @@ All notable changes to symcrys are recorded here. The format follows
 
 ### Fixed
 
+- `residualOperationsOf` of `symcrys/plane` refuses an operation whose `timeReversal` is not
+  `false` (#233): the plane has no time reversal. Before, it returned such an operation if it kept
+  the metric. Affected since 0.13.0.
 - `changeOfCoordinates` names an operation in its messages by its index counted from 0, as every
   other message does (#233). Before, the first operation was "operation 1". Affected since 0.12.0.
 
