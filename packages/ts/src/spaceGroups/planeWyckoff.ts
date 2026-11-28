@@ -13,7 +13,7 @@
  */
 
 import { deepFreeze } from '../freeze.js';
-import { gcd } from '../integers.js';
+import { signedPrimitive } from '../integers.js';
 import {
   applyToPoint,
   compose,
@@ -76,13 +76,6 @@ const centred = (a: Rational): Rational => {
   return toNumber(m) > 0.5 ? subtract(m, r(1)) : m;
 };
 
-/** The shortest integer vector along `v` with its first non-zero component positive. */
-function primitive(v: readonly number[]): Direction {
-  const g = gcd(v[0], v[1]);
-  const sign = v[0] < 0 || (v[0] === 0 && v[1] < 0) ? -1 : 1;
-  return [(sign * v[0]) / g + 0, (sign * v[1]) / g + 0];
-}
-
 const applyLinear = (m: IntMatrix, d: Direction): Direction => [
   m[0][0] * d[0] + m[0][1] * d[1],
   m[1][0] * d[0] + m[1][1] * d[1],
@@ -108,7 +101,11 @@ function sameElement(a: Element, b: Element): boolean {
 function image(op: ExactOperation, e: Element): Element {
   const point = applyToPoint(op, e.point) as unknown as Vec;
   if (e.kind === 'point') return { kind: 'point', point: vecMod1(point) };
-  return { kind: 'line', point, direction: primitive(applyLinear(op.matrix, e.direction)) };
+  return {
+    kind: 'line',
+    point,
+    direction: signedPrimitive(applyLinear(op.matrix, e.direction)) as unknown as Direction,
+  };
 }
 
 /** True if the operation, with some lattice translation, fixes the element pointwise. */
