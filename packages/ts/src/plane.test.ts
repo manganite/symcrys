@@ -1342,3 +1342,41 @@ describe('a coordinate just below 0 under the empty list and under a group', () 
     expect(plane.siteSymmetryOf(plane.operations('p1'), { point: [-1e-17, 0.4] }).point).toEqual([0, 0.4]);
   });
 });
+
+describe('siteSymmetryOf sets a point onto its element as siteSymmetry does (#233)', () => {
+  // A point near a special position, given with the operations of its group, is set onto the
+  // element as for the key: the fixed coordinates the nearest doubles of their fractions, a free
+  // coordinate unchanged (pm: (0.001, 0.3) → (0, 0.3)).
+  const POINTS: [number, number][] = [
+    [0.001, 0.002],
+    [0.501, 0.002],
+    [0.499, 0.502],
+    [0.3334, 0.6667],
+    [0.6666, 0.3332],
+    [0.251, 0.249],
+    [0.252, 0.749],
+    [0.3, 0.001],
+    [0.001, 0.3],
+    [0.3, 0.3001],
+    [0.3, 0.6002],
+  ];
+
+  it.fails('gives the point of siteSymmetry for the operations of every plane group (#233)', () => {
+    for (const key of plane.PLANE_GROUP_KEYS) {
+      for (const point of POINTS) {
+        const ofKey = plane.siteSymmetry(key, { point }, { tolerance: 0.01 });
+        const ofList = plane.siteSymmetryOf(plane.operations(key), { point }, { tolerance: 0.01 });
+        expect(ofList, `${key} (${point})`).toEqual(ofKey);
+      }
+    }
+  });
+
+  it.fails('keeps a free coordinate and sets a fixed one to the nearest double (#233)', () => {
+    expect(plane.siteSymmetryOf(plane.operations('pm'), { point: [0.001, 0.3] }, { tolerance: 0.01 }).point).toEqual([
+      0, 0.3,
+    ]);
+    expect(
+      plane.siteSymmetryOf(plane.operations('p6mm'), { point: [0.33331, 0.66668] }, { tolerance: 0.01 }).point,
+    ).toEqual([1 / 3, 2 / 3]);
+  });
+});
