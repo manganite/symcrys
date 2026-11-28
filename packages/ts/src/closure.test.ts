@@ -4,6 +4,7 @@ import { compose, operation, operationsEqual, type CartesianOperation } from './
 import { closeWithin, idealGroup } from './closure.js';
 import { operations } from './pointGroups/pointGroups.js';
 import * as classes from './index.js';
+import * as plane from './plane.js';
 import { noisy, seededRandom } from './testUtils/noise.js';
 
 const round = (m: Mat3, decimals: number): Mat3 =>
@@ -242,5 +243,39 @@ describe('noisy lists at a large tolerance: the answer of the group or a RangeEr
     const centro = rangeErrorOr(() => classes.isCentrosymmetricOf(spatial, { tolerance: 0.09 }));
     expect(centro === 'RangeError').toBe(form === 'RangeError');
     if (centro !== 'RangeError') expect(centro).toBe(false);
+  });
+});
+
+describe('a missing square is named as the square of an operation (#233)', () => {
+  // The identity and a fourfold rotation: the product of the rotation with itself, the twofold
+  // rotation, is missing. It is named "the square of operation 1", not "the product of operations 1
+  // and 1", in the point groups and in the plane.
+  it.fails('in the point groups and in the plane (#233)', () => {
+    const fourfold = [{ cartesian: rotationZ(0) }, { cartesian: rotationZ(90) }];
+    expect(() => classes.siteSymmetryOf(fourfold, [0, 0, 1])).toThrow(/the square of operation 1 is not in the list/);
+    const planeFourfold = [
+      {
+        matrix: [
+          [1, 0],
+          [0, 1],
+        ],
+        translation: [0, 0],
+      },
+      {
+        matrix: [
+          [0, -1],
+          [1, 0],
+        ],
+        translation: [0, 0],
+      },
+    ];
+    expect(() => plane.siteSymmetryOf(planeFourfold, { point: [0, 0] })).toThrow(/the square of operation 1, /);
+  });
+
+  it('names two different operations as before', () => {
+    const list = [{ cartesian: rotationZ(0) }, { cartesian: rotationZ(90) }, { cartesian: rotationZ(180) }];
+    expect(() => classes.siteSymmetryOf(list, [0, 0, 1])).toThrow(
+      /the product of operations \d and \d is not in the list/,
+    );
   });
 });
