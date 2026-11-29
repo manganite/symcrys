@@ -89,8 +89,7 @@ function planeBoth(symbol: string, point: number[], tolerance: number) {
 
 describe('plane groups: a point near a Wyckoff position, by key and by list, on both sides of the tolerance', () => {
   for (const { symbol, general, special } of PLANE_GROUPS) {
-    const test = special.length > 0 ? it.fails : it;
-    test(`${symbol}: every special position, δ from 10⁻¹³ to 10⁻⁵${special.length > 0 ? ' (#310)' : ''}`, () => {
+    it(`${symbol}: every special position, δ from 10⁻¹³ to 10⁻⁵`, () => {
       for (const row of special) {
         for (const delta of DELTAS) {
           const q = [mod1(row.point[0] + delta), mod1(row.point[1] + delta * PHI)];
@@ -112,7 +111,7 @@ describe('plane groups: a point near a Wyckoff position, by key and by list, on 
   }
 
   // A point 2·10⁻¹⁰ from an element, at tolerances on both sides of that distance.
-  it.fails('pm, p2, p2mm, p4mm, p6mm: a point 2·10⁻¹⁰ from an element, at tolerances 10⁻¹¹ to 10⁻⁵ (#310)', () => {
+  it('pm, p2, p2mm, p4mm, p6mm: a point 2·10⁻¹⁰ from an element, at tolerances 10⁻¹¹ to 10⁻⁵ (#310)', () => {
     const cases: [string, number[], number, number][] = [
       // group, point, multiplicity on the element, general multiplicity
       ['pm', [2e-10, 0.2], 1, 2],
