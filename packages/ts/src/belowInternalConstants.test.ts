@@ -94,7 +94,7 @@ function planeBoth(symbol: string, point: number[], tolerance: number) {
 
 describe('plane groups: a point near a Wyckoff position, by key and by list, on both sides of the tolerance', () => {
   for (const { symbol, general, special } of PLANE_GROUPS) {
-    it.fails(`${symbol}: every point of every special position, δ from 10⁻¹³ to 10⁻⁵ (#310)`, () => {
+    it(`${symbol}: every point of every special position, δ from 10⁻¹³ to 10⁻⁵`, () => {
       for (const row of special) {
         for (const [point, delta] of row.points.flatMap((p) => DELTAS.map((d) => [p, d] as const))) {
           const q = [mod1(point[0] + delta), mod1(point[1] + delta * PHI)];
@@ -116,7 +116,7 @@ describe('plane groups: a point near a Wyckoff position, by key and by list, on 
   }
 
   // A point 2·10⁻¹⁰ from an element, at tolerances on both sides of that distance.
-  it.fails('pm, p2, p2mm, p4mm, p6mm: a point 2·10⁻¹⁰ from an element, at tolerances 10⁻¹¹ to 10⁻⁵ (#310)', () => {
+  it('pm, p2, p2mm, p4mm, p6mm: a point 2·10⁻¹⁰ from an element, at tolerances 10⁻¹¹ to 10⁻⁵ (#310)', () => {
     const cases: [string, number[], number, number][] = [
       // group, point, multiplicity on the element, general multiplicity
       ['pm', [2e-10, 0.2], 1, 2],
@@ -135,6 +135,68 @@ describe('plane groups: a point near a Wyckoff position, by key and by list, on 
       }
     }
   });
+});
+
+describe('plane groups: a list given otherwise answers as the key', () => {
+  it('at the tolerance equal to the distance, the point is not on the element (p4, (1 − 10⁻⁹, 10⁻⁹) at 10⁻⁹)', () => {
+    for (const point of [
+      [1 - 1e-9, 1e-9],
+      [-1e-9, 1e-9],
+    ]) {
+      const key = plane.siteSymmetry('p4', { point }, { tolerance: 1e-9 });
+      expect(key.multiplicity).toBe(4);
+      expect(plane.siteSymmetryOf(plane.operations('p4'), { point }, { tolerance: 1e-9 })).toEqual(key);
+    }
+  });
+
+  it('with whole cells added to the translations and in reverse order: the same multiplicity and point', () => {
+    for (const { symbol, special } of PLANE_GROUPS) {
+      const ops = plane.operations(symbol as plane.PlaneGroupKey);
+      const shifted = ops
+        .map((op, i) => ({ matrix: op.matrix, translation: op.translation.map((t, k) => t + (i % 3) - k * 7) }))
+        .reverse();
+      for (const row of special) {
+        for (const [point, delta] of row.points.flatMap((p) => [1e-11, 1e-7].map((d) => [p, d] as const))) {
+          const q = [mod1(point[0] - delta), mod1(point[1] + delta * PHI)];
+          for (const tolerance of [30 * delta, delta / 30]) {
+            const key = plane.siteSymmetry(symbol as plane.PlaneGroupKey, { point: q }, { tolerance });
+            const list = plane.siteSymmetryOf(shifted, { point: q }, { tolerance });
+            expect(list.multiplicity, `${symbol} ${row.letter} at ${tolerance}`).toBe(key.multiplicity);
+            expect(list.point).toEqual(key.point);
+          }
+        }
+      }
+    }
+  });
+
+  for (const k of [30, 100]) {
+    it(`in the basis P = [[1, ${k}], [${k}, ${k * k + 1}]]: the multiplicity of the key at the point in the old basis`, () => {
+      // det P = 1: the same group in another basis of its lattice, W′ = P⁻¹WP; a point x′ = P⁻¹x. The
+      // tolerance is per coordinate of the basis of the list, where a line of normal n lies |n·x − c|/‖n‖₁
+      // away, ‖n‖₁ up to about k²: 10⁻⁹ keeps every element of the old basis farther than 0.1 off.
+      const linearPart = [
+        [1, k],
+        [k, k * k + 1],
+      ] as unknown as plane.Mat2;
+      for (const symbol of ['p4mm', 'p6mm', 'c2mm']) {
+        const ops = plane.operations(symbol as plane.PlaneGroupKey);
+        for (const point of [
+          [0.25, 0.25],
+          [0.1, 0.1],
+          [0.3, 0],
+        ]) {
+          const change = plane.changeOfCoordinates({ linearPart }, { operations: ops, points: [point] });
+          const key = plane.siteSymmetry(symbol as plane.PlaneGroupKey, { point }, { tolerance: 1e-9 });
+          const list = plane.siteSymmetryOf(
+            change.operations!,
+            { point: change.points![0] as number[] },
+            { tolerance: 1e-9 },
+          );
+          expect(list.multiplicity, `${symbol} at [${point}]`).toBe(key.multiplicity);
+        }
+      }
+    });
+  }
 });
 
 // --- the point groups ------------------------------------------------------------------------------
