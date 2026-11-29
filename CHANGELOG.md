@@ -15,7 +15,6 @@ All notable changes to symcrys are recorded here. The format follows
   internal error (Python `SymcrysInternalError`). A list of more than 200 operations is a
   RangeError, as for the functions that close a list. Affected since 0.16.0; 0.15.0 answered these
   groups.
-
 - `siteSymmetryOf` and `orbitOf` of `symcrys/plane` give the site symmetry of the most special
   element within the tolerance, as `siteSymmetry` and `orbit` do, at every tolerance (#310). An
   element counts only by its own distance to the point: the whole plane is fixed by the identity
