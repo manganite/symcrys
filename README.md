@@ -128,7 +128,8 @@ transcription at a fixed revision (`audit/stereography-2006.ts`); a full clone i
 `npm run audit:itc-baseline` captures the ITC baseline pins (GUIDE.md, "Correctness and tests").
 
 CI runs these nine gates on every pull request, on Node 22 and 24, the gate `python` (bundle,
-build sdist and wheel, install the wheel, `mypy`, `pytest`) on Python 3.10 and the newest, and the
+build sdist and wheel, install the wheel, `mypy`, `pytest`) on Python 3.10 and the newest, on Linux
+x86-64 and, with the wheel built there, on Windows x86-64, macOS arm64 and Linux arm64, and the
 gate `docs` (`docs:check` and `docs:site` above); the external links (`docs:linkcheck`) are
 checked by the workflow Links, which is not a gate, and the job `coverage` keeps a coverage report
 of the tests (`npm run test:coverage`, `build/coverage/`) as an artefact, not a gate either. Tests sit next to their
@@ -189,7 +190,8 @@ What this rests on:
    deployment branches and tags limited to tags `v*.*.*`.
 2. pypi.org, project `symcrys` › Publishing: the trusted publisher with owner `manganite`,
    repository `symcrys`, workflow `release.yml`, environment `pypi`.
-3. `python (3.10)` and `python (3.x)` among the required checks of the ruleset `main`.
+3. The checks of the gate `python` among the required checks of the ruleset `main` (`CLAUDE.md`,
+   "Repository settings").
 
 ## Licence
 
