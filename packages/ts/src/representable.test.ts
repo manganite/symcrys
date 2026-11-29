@@ -344,11 +344,11 @@ describe('a cell well inside the range of a double keeps the digits of the unsca
   it.fails('metricTensor of an integer cell is AᵀA exactly, all three entry points (#330)', () => {
     for (const a of integerCells(3)) {
       const g = [0, 1, 2].map((i) => [0, 1, 2].map((j) => a.reduce((s, row) => s + row[i] * row[j], 0)));
-      for (const api of [classes, magnetic]) expect(api.metricTensor(a as classes.Mat3)).toEqual(g);
+      for (const api of [classes, magnetic]) expect(api.metricTensor(a as unknown as classes.Mat3)).toEqual(g);
     }
     for (const a of integerCells(2)) {
       const g = [0, 1].map((i) => [0, 1].map((j) => a.reduce((s, row) => s + row[i] * row[j], 0)));
-      expect(plane.metricTensor(a as plane.Mat2)).toEqual(g);
+      expect(plane.metricTensor(a as unknown as plane.Mat2)).toEqual(g);
     }
   });
 
@@ -370,7 +370,7 @@ describe('a cell well inside the range of a double keeps the digits of the unsca
   it.fails(
     'symmetryDirections of the hexagonal classes: [010] lies along (−1/2, √3/2, 0), √3/2 correctly rounded (#330)',
     () => {
-      for (const key of ['6/mmm', '622', '-6m2', '6mm']) {
+      for (const key of ['6/mmm', '622', '-6m2', '6mm'] as const) {
         const along = classes
           .symmetryDirections(key)
           .flatMap((p) => p.directions)
@@ -394,7 +394,7 @@ describe('wyckoffDistances of the plane in a cell whose edges differ by many ord
       [s30 * b[0][0] + c30 * b[1][0], s30 * b[0][1] + c30 * b[1][1]],
     ];
   };
-  const distances = (key: string, basis: number[][]) =>
+  const distances = (key: plane.PlaneGroupKey, basis: number[][]) =>
     Object.fromEntries(
       plane.wyckoffDistances(key, { point: [0.1, 0.2] }, { basis }).map((d) => [d.letter, d.distance]),
     );
