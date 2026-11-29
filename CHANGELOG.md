@@ -11,8 +11,9 @@ All notable changes to symcrys are recorded here. The format follows
 Corrections from three audits of 0.16.0 (#308), each a silent wrong answer, an internal error or a
 refusal for the wrong reason at the edges of the input: the site symmetry of a list of the plane
 near an element (#310), the check whether an operation keeps the metric of a cell (#311, #312),
-results that a double cannot hold (#313), the input of the Python layer (#314), and finite groups
-that are not crystallographic (#315). No function, field or name is added or changed. Two rules for
+results that a double cannot hold (#313), the input of the Python layer (#314), finite groups
+that are not crystallographic (#315), and the distance to a line position in a cell of very
+different edges (#330). No function, field or name is added or changed. Two rules for
 the tests come with them (GUIDE.md §7, #309): tolerances below every internal constant, and
 numbers that cannot be represented. Input that 0.16.0 answered and 0.16.1 refuses is named in each
 entry, with the version since which it was affected.
