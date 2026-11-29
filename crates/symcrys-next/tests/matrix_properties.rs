@@ -20,6 +20,19 @@ fn integer() -> impl Strategy<Value = i64> + Clone {
     ]
 }
 
+/// Unimodular matrices with entries below 2²: products of a few shears by -1, 0 or 1.
+fn small_unimodular() -> impl Strategy<Value = Matrix<i64, 3>> {
+    prop::collection::vec((0_usize..3, 0_usize..3, -1_i64..=1), 0..4).prop_map(|shears| {
+        shears.into_iter().fold(Matrix::identity(), |m, (i, j, k)| {
+            let mut s = Matrix::<i64, 3>::identity();
+            if i != j {
+                s[(i, j)] = k;
+            }
+            s.checked_mul(&m).unwrap()
+        })
+    })
+}
+
 /// Rationals of every size, with denominators up to the end of the range.
 fn rational() -> impl Strategy<Value = Rational> {
     (
@@ -351,8 +364,44 @@ proptest! {
             prop_assert_eq!(m.det(), Ok(Rational::ZERO));
             let singular = matches!(m.inverse(), Err(Error::Singular { .. }));
             prop_assert!(singular, "{:?}", m.inverse());
-        } else if let Ok(d) = diagonal {
-            prop_assert_eq!(m.det(), Ok(d));
+        } else {
+            if let Ok(d) = diagonal {
+                prop_assert_eq!(m.det(), Ok(d));
+            }
+            // The inverse is upper triangular with the reciprocals on its diagonal.
+            if let Ok(inv) = m.inverse() {
+                for i in 0..3 {
+                    prop_assert_eq!(inv[(i, i)].checked_mul(rows[i][i]), Ok(Rational::ONE));
+                    for j in 0..i {
+                        prop_assert_eq!(inv[(i, j)], Rational::ZERO);
+                    }
+                }
+                prop_assert_eq!(inv.inverse(), Ok(m));
+            }
+        }
+    }
+
+    #[test]
+    fn scaled_unimodular_matrices_invert_exactly_in_wide_integers(
+        u in small_unimodular(),
+        p in prop::array::uniform3((1_i64 << 28)..(1 << 31)),
+        q in prop::array::uniform3((1_i64 << 28)..(1 << 31)),
+    ) {
+        // M = diag(1/q) · U · diag(1/p), so M⁻¹ = diag(p) · U⁻¹ · diag(q), and det M = det U /
+        // (q₀q₁q₂ · p₀p₁p₂): the denominators of a row of M multiply to about 2⁹⁰, beyond i64, so
+        // that the wide path computes it.
+        let r = |n: i64, d: i64| Rational::new(n, d).unwrap();
+        let m: Matrix<Rational, 3> = Matrix::new(std::array::from_fn(|i| std::array::from_fn(|j| r(u[(i, j)], q[i] * p[j]))));
+        let u_inv = u.unimodular_inverse().unwrap();
+        let expected: Matrix<Rational, 3> = Matrix::new(std::array::from_fn(|i| {
+            std::array::from_fn(|j| Rational::integer(p[i] * u_inv[(i, j)] * q[j]).unwrap())
+        }));
+        prop_assert_eq!(m.inverse(), Ok(expected));
+        let product = q.iter().chain(&p).try_fold(1_i128, |acc, &x| acc.checked_mul(i128::from(x)));
+        if let Some(den) = product.filter(|&d| d <= i128::from(i64::MAX)) {
+            prop_assert_eq!(m.det(), Ok(r(u.det().unwrap(), i64::try_from(den).unwrap())));
+        } else {
+            prop_assert!(matches!(m.det(), Err(Error::Overflow { .. })), "{:?}", m.det());
         }
     }
 
@@ -372,7 +421,7 @@ proptest! {
         let m = Matrix::new([first, [second[0], second[1], second[2]], third]);
         prop_assert_eq!(m.det(), Ok(Rational::ZERO));
         let singular = matches!(m.inverse(), Err(Error::Singular { .. }));
-            prop_assert!(singular, "{:?}", m.inverse());
+        prop_assert!(singular, "{:?}", m.inverse());
     }
 
     #[test]

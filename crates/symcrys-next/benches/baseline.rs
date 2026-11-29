@@ -249,16 +249,18 @@ fn cases() -> Vec<Case> {
         },
         Case {
             group: "New implementation: math",
-            label: "rational 3×3 inverse (denominators near 2⁶²)",
+            label: "rational 3×3 inverse (denominators near 2⁹⁰ per row, wide path)",
             setup: || {
-                let r = |n, d| Rational::new(n, d).expect("rational");
-                let big = (1_i64 << 62) - 57;
-                let m = Matrix::new([
-                    [r(1, big), r(1, 3), r(0, 1)],
-                    [r(0, 1), r(2, big - 2), r(-1, 4)],
-                    [r(1, 1), r(0, 1), r(3, big - 4)],
-                ]);
-                call(move || black_box(m).inverse())
+                // diag(1/q) · U · diag(1/p) with U unimodular: an inverse that fits.
+                let (p, q) = (
+                    [1_999_999_973_i64, 1_999_999_943, 1_999_999_927],
+                    [7_i64, 11, 13],
+                );
+                let u = [[1_i64, 1, 0], [0, 1, 1], [1, 0, 0]];
+                let m: Matrix<Rational, 3> = Matrix::new(std::array::from_fn(|i| {
+                    std::array::from_fn(|j| Rational::new(u[i][j], q[i] * p[j]).expect("rational"))
+                }));
+                call(move || black_box(m).inverse().expect("inverse"))
             },
         },
         Case {

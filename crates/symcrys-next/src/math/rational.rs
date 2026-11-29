@@ -69,7 +69,7 @@ impl Rational {
         Ok(Self { num: n, den: 1 })
     }
 
-    /// The fraction `num/den` of 256-bit integers in lowest terms.
+    /// The fraction `num/den` of wide integers in lowest terms.
     pub(crate) fn from_wide<const L: usize>(
         num: super::wide::Wide<L>,
         den: super::wide::Wide<L>,

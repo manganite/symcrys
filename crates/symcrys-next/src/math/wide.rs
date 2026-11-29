@@ -19,7 +19,8 @@ pub(crate) struct Wide<const L: usize> {
 pub(crate) type Wide256 = Wide<4>;
 
 /// 832 bits: determinants and cofactors of rational matrices of order 3 or less, scaled to
-/// integers (at most 756 bits).
+/// integers: row multipliers below 2¹⁸⁹, entries below 2¹⁸⁹, determinants below 2⁵⁷¹, cofactors
+/// times a multiplier below 2⁵⁶⁹.
 pub(crate) type Wide832 = Wide<13>;
 
 impl<const L: usize> Wide<L> {
@@ -137,9 +138,12 @@ impl<const L: usize> Wide<L> {
     /// The least common multiple of the magnitude and the positive `d`.
     pub(crate) fn lcm_i64(self, d: i64) -> Self {
         debug_assert!(d > 0);
-        let d = Self::from_i64(d);
-        let g = gcd_magnitudes(self.magnitude, d.magnitude);
-        Self::from_magnitude(false, div_rem_magnitudes(self.magnitude, &g).0).mul(d)
+        let d = d.unsigned_abs();
+        // gcd(self, d) = gcd(self mod d, d), with one division by a single limb.
+        let mut g = [0_u64; L];
+        g[0] = gcd_u64(short_div_rem(&self.magnitude, d).1, d);
+        Self::from_magnitude(false, div_rem_magnitudes(self.magnitude, &g).0)
+            .mul_i64(i64::try_from(d).expect("a positive i64"))
     }
 
     /// The quotient by a non-zero divisor of the value.
@@ -171,6 +175,27 @@ impl<const L: usize> Wide<L> {
             small(d.magnitude_u128()?)?,
         ))
     }
+}
+
+fn gcd_u64(mut a: u64, mut b: u64) -> u64 {
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    a
+}
+
+/// Quotient and remainder by a single limb `d > 0`.
+#[allow(clippy::cast_possible_truncation)]
+fn short_div_rem<const L: usize>(a: &[u64; L], d: u64) -> ([u64; L], u64) {
+    let d = u128::from(d);
+    let mut q = [0_u64; L];
+    let mut rem = 0_u128;
+    for i in (0..L).rev() {
+        let cur = (rem << 64) | u128::from(a[i]);
+        q[i] = (cur / d) as u64;
+        rem = cur % d;
+    }
+    (q, rem as u64)
 }
 
 fn gcd_u128(mut a: u128, mut b: u128) -> u128 {
@@ -302,16 +327,9 @@ fn bit_length<const L: usize>(a: &[u64; L]) -> u32 {
 fn div_rem_magnitudes<const L: usize>(a: [u64; L], b: &[u64; L]) -> ([u64; L], [u64; L]) {
     debug_assert!(b.iter().any(|&x| x != 0));
     if b.iter().skip(1).all(|&x| x == 0) {
-        let d = u128::from(b[0]);
-        let mut q = [0_u64; L];
-        let mut rem = 0_u128;
-        for i in (0..L).rev() {
-            let cur = (rem << 64) | u128::from(a[i]);
-            q[i] = (cur / d) as u64;
-            rem = cur % d;
-        }
+        let (q, rem) = short_div_rem(&a, b[0]);
         let mut r = [0_u64; L];
-        r[0] = rem as u64;
+        r[0] = rem;
         return (q, r);
     }
     let (na, nb) = (bit_length(&a), bit_length(b));
@@ -332,14 +350,39 @@ fn div_rem_magnitudes<const L: usize>(a: [u64; L], b: &[u64; L]) -> ([u64; L], [
     (q, r)
 }
 
-/// The greatest common divisor of magnitudes, by the binary algorithm; `gcd(0, b) = b`.
+/// The greatest common divisor of magnitudes, `gcd(0, b) = b`: Euclid's steps while the operands
+/// differ much in size (one division removes the difference), then the binary algorithm, and
+/// native arithmetic once both fit in `u128`.
+#[allow(clippy::cast_possible_truncation)]
 fn gcd_magnitudes<const L: usize>(mut a: [u64; L], mut b: [u64; L]) -> [u64; L] {
     let zero = [0_u64; L];
-    if a == zero {
-        return b;
-    }
-    if b == zero {
-        return a;
+    loop {
+        if a == zero {
+            return b;
+        }
+        if b == zero {
+            return a;
+        }
+        let fits = |m: &[u64; L]| m.iter().skip(2).all(|&x| x == 0);
+        if fits(&a) && fits(&b) {
+            let u = |m: &[u64; L]| {
+                (u128::from(m.get(1).copied().unwrap_or(0)) << 64) | u128::from(m[0])
+            };
+            let g = gcd_u128(u(&a), u(&b));
+            let mut out = [0_u64; L];
+            out[0] = g as u64;
+            if L > 1 {
+                out[1] = (g >> 64) as u64;
+            }
+            return out;
+        }
+        if cmp_magnitudes(&a, &b) == Ordering::Less {
+            std::mem::swap(&mut a, &mut b);
+        }
+        if bit_length(&a) - bit_length(&b) <= 8 {
+            break;
+        }
+        a = div_rem_magnitudes(a, &b).1;
     }
     let (za, zb) = (trailing_zeros(&a), trailing_zeros(&b));
     let shift = za.min(zb);

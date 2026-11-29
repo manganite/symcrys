@@ -638,7 +638,7 @@ impl<const N: usize> Matrix<Rational, N> {
 
     /// The integer matrix `K` whose row `i` is row `i` of `self` times `L_i`, the least common
     /// multiple of the denominators of that row, and the multipliers `L`, exact in 832 bits: for
-    /// `N <= 3`, `L_i < 2¹⁸⁹` and the entries of `K` are below `2²⁵²`.
+    /// `N <= 3`, `L_i < 2¹⁸⁹` and the entries of `K`, `n · (L_i / d)`, are below `2¹⁸⁹`.
     fn scaled_to_integers(&self) -> ([[Wide832; N]; N], [Wide832; N]) {
         let mut k = [[Wide832::ZERO; N]; N];
         let mut l = [Wide832::from_i64(1); N];
