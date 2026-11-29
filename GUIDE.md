@@ -253,6 +253,7 @@ and §5.
 - **Matrices and vectors** are the newtypes `math::Matrix<T, N>` and `math::Vector<T, N>`, which
   convert from and into arrays in both directions. With integer entries, products, images,
   determinants and inverses are exact, and decisions (a determinant, unimodularity) hold for every
-  64-bit input; a 256-bit integer is computed with only to decide, never returned. Rational
-  determinants and inverses are computed by Gauss–Jordan elimination, whose intermediate values
-  are quotients of minors and stay as small as the results.
+  64-bit input; intermediate values beyond `i128` are 256-bit integers, never returned. Rational
+  determinants and inverses scale each row by the least common multiple of its denominators and
+  use the exact integer methods, so that only a result, such a multiple or a scaled entry that
+  does not fit is an overflow.

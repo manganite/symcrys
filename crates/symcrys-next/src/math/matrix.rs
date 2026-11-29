@@ -6,14 +6,14 @@
 //! product, unimodularity) are exact for every 64-bit input.
 //!
 //! Determinants and inverses exist for `N` from 1 to 3; another `N` is refused when the program is
-//! compiled:
+//! built (`cargo check` alone does not evaluate the check):
 //!
 //! ```compile_fail
 //! let m = symcrys_next::math::Matrix::<i64, 4>::identity();
 //! let _ = m.det();
 //! ```
 
-use std::ops::{Index, Neg};
+use std::ops::{Index, IndexMut, Neg};
 
 use super::rational::Rational;
 use super::wide::Wide;
@@ -40,13 +40,27 @@ impl<T: Copy, const N: usize> Matrix<T, N> {
         &self.0
     }
 
+    /// Entry `(i, j)`, or `None` outside the matrix.
+    #[must_use]
+    pub fn get(&self, i: usize, j: usize) -> Option<T> {
+        self.0.get(i)?.get(j).copied()
+    }
+
     /// Row `i`.
+    ///
+    /// # Panics
+    ///
+    /// For `i >= N`.
     #[must_use]
     pub fn row(&self, i: usize) -> Vector<T, N> {
         Vector(self.0[i])
     }
 
     /// Column `j`.
+    ///
+    /// # Panics
+    ///
+    /// For `j >= N`.
     #[must_use]
     pub fn column(&self, j: usize) -> Vector<T, N> {
         Vector(std::array::from_fn(|i| self.0[i][j]))
@@ -67,27 +81,63 @@ impl<T: Copy, const N: usize> Matrix<T, N> {
     }
 }
 
-impl<T: Copy + From<u8>, const N: usize> Matrix<T, N> {
+mod sealed {
+    pub trait Sealed {}
+    impl Sealed for i64 {}
+    impl Sealed for super::Rational {}
+}
+
+/// The entry types of matrices and vectors with arithmetic: `i64` and [`Rational`].
+pub trait Scalar: Copy + PartialEq + sealed::Sealed {
+    /// Zero.
+    const ZERO: Self;
+    /// One.
+    const ONE: Self;
+}
+
+impl Scalar for i64 {
+    const ZERO: Self = 0;
+    const ONE: Self = 1;
+}
+
+impl Scalar for Rational {
+    const ZERO: Self = Rational::ZERO;
+    const ONE: Self = Rational::ONE;
+}
+
+impl<T: Scalar, const N: usize> Matrix<T, N> {
     /// The identity.
     #[must_use]
     pub fn identity() -> Self {
         Self(std::array::from_fn(|i| {
-            std::array::from_fn(|j| T::from(u8::from(i == j)))
+            std::array::from_fn(|j| if i == j { T::ONE } else { T::ZERO })
         }))
     }
 
     /// The zero matrix.
     #[must_use]
     pub fn zero() -> Self {
-        Self([[T::from(0); N]; N])
+        Self([[T::ZERO; N]; N])
+    }
+
+    /// Whether every entry is zero.
+    #[must_use]
+    pub fn is_zero(&self) -> bool {
+        self.0.iter().flatten().all(|&x| x == T::ZERO)
     }
 }
 
-impl<T: Copy + From<u8>, const N: usize> Vector<T, N> {
+impl<T: Scalar, const N: usize> Vector<T, N> {
     /// The zero vector.
     #[must_use]
     pub fn zero() -> Self {
-        Self([T::from(0); N])
+        Self([T::ZERO; N])
+    }
+
+    /// Whether every component is zero.
+    #[must_use]
+    pub fn is_zero(&self) -> bool {
+        self.0.iter().all(|&x| x == T::ZERO)
     }
 }
 
@@ -102,6 +152,12 @@ impl<T: Copy, const N: usize> Vector<T, N> {
     #[must_use]
     pub const fn components(&self) -> &[T; N] {
         &self.0
+    }
+
+    /// Component `i`, or `None` outside the vector.
+    #[must_use]
+    pub fn get(&self, i: usize) -> Option<T> {
+        self.0.get(i).copied()
     }
 
     /// The vector of `f` applied to every component.
@@ -140,6 +196,18 @@ impl<T, const N: usize> Index<(usize, usize)> for Matrix<T, N> {
 
     fn index(&self, (i, j): (usize, usize)) -> &T {
         &self.0[i][j]
+    }
+}
+
+impl<T, const N: usize> IndexMut<(usize, usize)> for Matrix<T, N> {
+    fn index_mut(&mut self, (i, j): (usize, usize)) -> &mut T {
+        &mut self.0[i][j]
+    }
+}
+
+impl<T, const N: usize> IndexMut<usize> for Vector<T, N> {
+    fn index_mut(&mut self, i: usize) -> &mut T {
+        &mut self.0[i]
     }
 }
 
@@ -197,14 +265,19 @@ fn leibniz(k: usize, entry: impl Fn(usize, usize) -> i64) -> Wide {
         })
 }
 
-/// Below this magnitude, a dot product of up to three terms stays inside `i64`.
+/// Below this magnitude, products stay below 2⁶², so that an `i128` holds any sum of them.
 const SMALL: u64 = 1 << 31;
 
-/// The exact dot product of integer vectors, as an `i64` if it fits.
+/// The value as an `i64` of magnitude below 2⁶³, if it is one.
+fn to_i64(v: i128) -> Option<i64> {
+    i64::try_from(v).ok().filter(|&v| v != i64::MIN)
+}
+
+/// The exact dot product of integer vectors, as an `i64` of magnitude below 2⁶³ if it is one.
 fn dot_i64<const N: usize>(a: &[i64; N], b: &[i64; N]) -> Option<i64> {
     let small = |v: &[i64; N]| v.iter().all(|x| x.unsigned_abs() < SMALL);
-    if N <= 3 && small(a) && small(b) {
-        return Some(a.iter().zip(b).map(|(x, y)| x * y).sum());
+    if small(a) && small(b) {
+        return to_i64(a.iter().zip(b).map(|(&x, &y)| i128::from(x * y)).sum());
     }
     a.iter()
         .zip(b)
@@ -284,9 +357,8 @@ impl<const N: usize> Matrix<i64, N> {
 
     /// The cofactor of entry `(i, j)` (`N <= 3`, so it fits in `i128`).
     fn cofactor(&self, i: usize, j: usize) -> i128 {
-        let rows: Vec<usize> = (0..N).filter(|&r| r != i).collect();
-        let cols: Vec<usize> = (0..N).filter(|&c| c != j).collect();
-        let minor = leibniz(N - 1, |r, c| self.0[rows[r]][cols[c]])
+        let skip = |k: usize, removed: usize| if k < removed { k } else { k + 1 };
+        let minor = leibniz(N - 1, |r, c| self.0[skip(r, i)][skip(c, j)])
             .to_i128()
             .expect("a minor of order 2 or less of 64-bit integers fits in i128");
         if (i + j).is_multiple_of(2) {
@@ -300,8 +372,8 @@ impl<const N: usize> Matrix<i64, N> {
     ///
     /// # Errors
     ///
-    /// [`Error::Singular`] for a zero determinant; [`Error::Overflow`] when an entry does not fit
-    /// (or the determinant is beyond `i128` while an entry is not zero).
+    /// [`Error::Singular`] for a zero determinant; [`Error::Overflow`] when an entry in lowest
+    /// terms does not fit.
     ///
     /// # Panics
     ///
@@ -313,17 +385,11 @@ impl<const N: usize> Matrix<i64, N> {
                 operation: "integer matrix inverse",
             });
         }
-        let det = det.to_i128();
         let mut out = [[Rational::ZERO; N]; N];
         for (i, row) in out.iter_mut().enumerate() {
             for (j, entry) in row.iter_mut().enumerate() {
-                let cofactor = self.cofactor(j, i);
-                if cofactor != 0 {
-                    let det = det.ok_or(Error::Overflow {
-                        operation: "integer matrix inverse",
-                    })?;
-                    *entry = Rational::from_i128(cofactor, det, "integer matrix inverse")?;
-                }
+                let cofactor = Wide::from_i128(self.cofactor(j, i));
+                *entry = Rational::from_wide(cofactor, det, "integer matrix inverse")?;
             }
         }
         Ok(Matrix(out))
@@ -426,10 +492,26 @@ impl<const N: usize> Vector<i64, N> {
         Ok(Self(out))
     }
 
-    /// Whether every component is zero.
-    #[must_use]
-    pub fn is_zero(&self) -> bool {
-        self.0.iter().all(|&x| x == 0)
+    /// The negated vector.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] for a component `i64::MIN`.
+    pub fn checked_neg(&self) -> Result<Self> {
+        Self::zero().checked_sub(self)
+    }
+
+    /// The same vector with rational components.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] for a component `i64::MIN`.
+    pub fn to_rational(&self) -> Result<Vector<Rational, N>> {
+        let mut out = [Rational::ZERO; N];
+        for (o, &x) in out.iter_mut().zip(&self.0) {
+            *o = Rational::integer(x)?;
+        }
+        Ok(Vector(out))
     }
 }
 
@@ -462,76 +544,77 @@ impl<const N: usize> Matrix<Rational, N> {
         Ok(Vector(out))
     }
 
-    /// Gauss–Jordan elimination with the first non-zero pivot of each column: the determinant
-    /// and, if asked for and the matrix is regular, the inverse. Every intermediate entry is a
-    /// quotient of minors of the matrix, so it stays as small as the results.
-    fn eliminate(
-        &self,
-        with_inverse: bool,
-        operation: &'static str,
-    ) -> Result<(Rational, Option<Self>)> {
-        let overflow = |_| Error::Overflow { operation };
-        let mut a = self.0;
-        let mut inv = Self::identity().0;
-        let mut det = Rational::ONE;
-        for c in 0..N {
-            let Some(pivot) = (c..N).find(|&r| !a[r][c].is_zero()) else {
-                return Ok((Rational::ZERO, None));
-            };
-            if pivot != c {
-                a.swap(pivot, c);
-                inv.swap(pivot, c);
-                det = -det;
+    /// The integer matrix `K` whose row `i` is row `i` of `self` times `L[i]`, the least common
+    /// multiple of the denominators of that row, with the multipliers `L`.
+    fn scaled_to_integers(&self, operation: &'static str) -> Result<(Matrix<i64, N>, [i64; N])> {
+        let overflow = || Error::Overflow { operation };
+        let mut k = [[0_i64; N]; N];
+        let mut l = [1_i64; N];
+        for ((row, k_row), l) in self.0.iter().zip(&mut k).zip(&mut l) {
+            for x in row {
+                let d = x.denom();
+                let g = gcd_i64(*l, d);
+                *l = (*l / g)
+                    .checked_mul(d)
+                    .filter(|&v| v != i64::MIN)
+                    .ok_or_else(overflow)?;
             }
-            let p = a[c][c];
-            det = det.checked_mul(p).map_err(overflow)?;
-            for k in 0..N {
-                a[c][k] = a[c][k].checked_div(p).map_err(overflow)?;
-                if with_inverse {
-                    inv[c][k] = inv[c][k].checked_div(p).map_err(overflow)?;
-                }
-            }
-            for r in (0..N).filter(|&r| r != c) {
-                let f = a[r][c];
-                if f.is_zero() {
-                    continue;
-                }
-                for k in 0..N {
-                    a[r][k] = a[r][k]
-                        .checked_sub(f.checked_mul(a[c][k]).map_err(overflow)?)
-                        .map_err(overflow)?;
-                    if with_inverse {
-                        inv[r][k] = inv[r][k]
-                            .checked_sub(f.checked_mul(inv[c][k]).map_err(overflow)?)
-                            .map_err(overflow)?;
-                    }
-                }
+            for (x, entry) in row.iter().zip(k_row.iter_mut()) {
+                *entry = x
+                    .numer()
+                    .checked_mul(*l / x.denom())
+                    .filter(|&v| v != i64::MIN)
+                    .ok_or_else(overflow)?;
             }
         }
-        Ok((det, with_inverse.then_some(Self(inv))))
+        Ok((Matrix(k), l))
     }
 
-    /// The exact determinant.
+    /// The exact determinant: `det K / (L₀ · … · L_{N-1})` of the integer matrix `K` of
+    /// [`scaled_to_integers`](Self::scaled_to_integers).
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] when it, or a value on the way to it, does not fit.
+    /// [`Error::Overflow`] when the determinant in lowest terms, a least common multiple of the
+    /// denominators of a row, or an entry scaled by it does not fit.
     pub fn det(&self) -> Result<Rational> {
-        Ok(self.eliminate(false, "rational determinant")?.0)
+        let operation = "rational determinant";
+        let (k, l) = self.scaled_to_integers(operation)?;
+        Rational::from_wide(k.det_wide(), Wide::product(&l), operation)
     }
 
-    /// The exact inverse.
+    /// The exact inverse: entry `(i, j)` is `C_ji(K) · L_j / det K` for the cofactors `C` of the
+    /// integer matrix `K` of [`scaled_to_integers`](Self::scaled_to_integers).
     ///
     /// # Errors
     ///
-    /// [`Error::Singular`] for a zero determinant; [`Error::Overflow`] when an entry, or a value
-    /// on the way to it, does not fit.
+    /// [`Error::Singular`] for a zero determinant; [`Error::Overflow`] when an entry in lowest
+    /// terms, a least common multiple of the denominators of a row, or an entry scaled by it does
+    /// not fit.
     pub fn inverse(&self) -> Result<Self> {
         let operation = "rational matrix inverse";
-        self.eliminate(true, operation)?
-            .1
-            .ok_or(Error::Singular { operation })
+        let (k, l) = self.scaled_to_integers(operation)?;
+        let det = k.det_wide();
+        if det.is_zero() {
+            return Err(Error::Singular { operation });
+        }
+        let mut out = [[Rational::ZERO; N]; N];
+        for (i, row) in out.iter_mut().enumerate() {
+            for (j, entry) in row.iter_mut().enumerate() {
+                let numerator = Wide::from_i128(k.cofactor(j, i)).mul_i64(l[j]);
+                *entry = Rational::from_wide(numerator, det, operation)?;
+            }
+        }
+        Ok(Self(out))
     }
+}
+
+/// The greatest common divisor of positive integers.
+fn gcd_i64(mut a: i64, mut b: i64) -> i64 {
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    a
 }
 
 fn dot_rational<const N: usize>(
@@ -578,11 +661,13 @@ impl<const N: usize> Vector<Rational, N> {
     pub fn fract(&self) -> Self {
         self.map(Rational::fract)
     }
+}
 
-    /// Whether every component is zero.
-    #[must_use]
-    pub fn is_zero(&self) -> bool {
-        self.0.iter().all(|x| x.is_zero())
+impl<const N: usize> Neg for Matrix<Rational, N> {
+    type Output = Self;
+
+    fn neg(self) -> Self {
+        self.map(Neg::neg)
     }
 }
 

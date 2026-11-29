@@ -6,5 +6,5 @@ pub mod matrix;
 pub mod rational;
 mod wide;
 
-pub use matrix::{Matrix, Vector};
+pub use matrix::{Matrix, Scalar, Vector};
 pub use rational::Rational;

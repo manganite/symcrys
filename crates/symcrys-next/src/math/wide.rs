@@ -1,6 +1,6 @@
-//! A signed integer of 256 bits for exact decisions: determinants and dot products of 64-bit
-//! integers whose intermediate values do not fit in `i128`. It is never returned to a caller; a
-//! result is converted back to `i64` or `i128` or refused as an overflow.
+//! A signed integer of 256 bits for exact intermediate values: determinants, dot products and
+//! fractions of 64-bit integers that do not fit in `i128`. It is never returned to a caller; a
+//! result is converted back to `i64`, `i128` or a reduced fraction, or refused as an overflow.
 
 use std::cmp::Ordering;
 
@@ -16,6 +16,25 @@ impl Wide {
         negative: false,
         magnitude: [0; 4],
     };
+
+    /// The exact value of an `i128`.
+    #[allow(clippy::cast_possible_truncation)]
+    pub(crate) fn from_i128(v: i128) -> Self {
+        let m = v.unsigned_abs();
+        Self {
+            negative: v < 0,
+            magnitude: [m as u64, (m >> 64) as u64, 0, 0],
+        }
+    }
+
+    /// The exact product with a 64-bit integer; the caller keeps the result below 2²⁵⁶.
+    pub(crate) fn mul_i64(self, f: i64) -> Self {
+        let magnitude = mul_small(self.magnitude, f.unsigned_abs());
+        Self {
+            negative: (self.negative != (f < 0)) && magnitude != [0; 4],
+            magnitude,
+        }
+    }
 
     /// The exact product of 64-bit integers; up to three factors fit (189 bits).
     pub(crate) fn product(factors: &[i64]) -> Self {
@@ -85,6 +104,61 @@ impl Wide {
         let v = i64::try_from(self.to_i128()?).ok()?;
         (v != i64::MIN).then_some(v)
     }
+
+    /// The fraction `num/den` in lowest terms, as its sign and the magnitudes of numerator and
+    /// denominator, if both are below 2⁶³; `None` for a larger one or a zero denominator.
+    pub(crate) fn reduced_fraction(num: Self, den: Self) -> Option<(bool, u64, u64)> {
+        if den.is_zero() {
+            return None;
+        }
+        let g = gcd_magnitudes(num.magnitude, den.magnitude);
+        let n = div_rem_magnitudes(num.magnitude, g).0;
+        let d = div_rem_magnitudes(den.magnitude, g).0;
+        let small =
+            |m: [u64; 4]| (m[1] == 0 && m[2] == 0 && m[3] == 0 && m[0] < 1 << 63).then_some(m[0]);
+        Some((
+            num.negative != den.negative && !num.is_zero(),
+            small(n)?,
+            small(d)?,
+        ))
+    }
+}
+
+/// `a` shifted left by one bit; the caller keeps it below 2²⁵⁶.
+fn shl1(a: [u64; 4]) -> [u64; 4] {
+    debug_assert!(a[3] >> 63 == 0, "shift beyond 256 bits");
+    [
+        a[0] << 1,
+        (a[1] << 1) | (a[0] >> 63),
+        (a[2] << 1) | (a[1] >> 63),
+        (a[3] << 1) | (a[2] >> 63),
+    ]
+}
+
+/// Quotient and remainder of magnitudes, by binary long division; `b` is non-zero.
+fn div_rem_magnitudes(a: [u64; 4], b: [u64; 4]) -> ([u64; 4], [u64; 4]) {
+    debug_assert!(b != [0; 4]);
+    let mut q = [0_u64; 4];
+    let mut r = [0_u64; 4];
+    for i in (0..256).rev() {
+        r = shl1(r);
+        r[0] |= (a[i / 64] >> (i % 64)) & 1;
+        if cmp_magnitudes(r, b) != Ordering::Less {
+            r = sub_magnitudes(r, b);
+            q[i / 64] |= 1 << (i % 64);
+        }
+    }
+    (q, r)
+}
+
+/// The greatest common divisor of magnitudes, by Euclid's algorithm; `gcd(0, b) = b`.
+fn gcd_magnitudes(mut a: [u64; 4], mut b: [u64; 4]) -> [u64; 4] {
+    while b != [0; 4] {
+        let r = div_rem_magnitudes(a, b).1;
+        a = b;
+        b = r;
+    }
+    a
 }
 
 #[allow(clippy::cast_possible_truncation)]
@@ -155,5 +229,20 @@ mod tests {
         assert_eq!(square.to_i128(), Some(1 << 126));
         assert_eq!(square.add(square).to_i128(), None);
         assert_eq!(square.neg().add(square.neg()).to_i128(), Some(i128::MIN));
+    }
+
+    #[test]
+    fn fractions_beyond_i128_reduce_exactly() {
+        // (2⁶² · 3 · (2⁶³ - 1)) / (2⁶² · 5 · (2⁶³ - 1)) = 3/5
+        let num = Wide::product(&[1 << 62, 3, i64::MAX]);
+        let den = Wide::product(&[1 << 62, -5, i64::MAX]);
+        assert_eq!(Wide::reduced_fraction(num, den), Some((true, 3, 5)));
+        assert_eq!(Wide::reduced_fraction(Wide::ZERO, den), Some((false, 0, 1)));
+        assert_eq!(Wide::reduced_fraction(num, Wide::ZERO), None);
+        assert_eq!(Wide::reduced_fraction(num, Wide::product(&[1])), None);
+        assert_eq!(
+            Wide::from_i128(-(1 << 100)).mul_i64(-(1 << 40)),
+            Wide::product(&[1 << 62, 1 << 62, 1 << 16])
+        );
     }
 }

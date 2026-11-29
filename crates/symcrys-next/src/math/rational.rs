@@ -69,17 +69,18 @@ impl Rational {
         Ok(Self { num: n, den: 1 })
     }
 
-    /// The fraction `num/den` of 128-bit integers in lowest terms.
-    pub(crate) fn from_i128(num: i128, den: i128, operation: &'static str) -> Result<Self> {
-        if den == 0 {
+    /// The fraction `num/den` of 256-bit integers in lowest terms.
+    pub(crate) fn from_wide(
+        num: super::wide::Wide,
+        den: super::wide::Wide,
+        operation: &'static str,
+    ) -> Result<Self> {
+        if den.is_zero() {
             return Err(Error::DivisionByZero { operation });
         }
-        Self::from_signed(
-            (num < 0) != (den < 0),
-            num.unsigned_abs(),
-            den.unsigned_abs(),
-            operation,
-        )
+        let (negative, num, den) =
+            super::wide::Wide::reduced_fraction(num, den).ok_or(Error::Overflow { operation })?;
+        Self::from_signed(negative, u128::from(num), u128::from(den), operation)
     }
 
     /// The reduced fraction of the magnitudes `num/den` with the given sign; `den` is non-zero.
