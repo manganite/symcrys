@@ -8,6 +8,19 @@ All notable changes to symcrys are recorded here. The format follows
 
 ### Changed
 
+- **Breaking:** `siteSymmetry` (both point-group entry points) and `wyckoffPosition` decide the
+  site symmetry of a face `{ hkl }` or a lattice direction `{ uvw }` exactly, in integers: the
+  operations whose matrix W fixes it (#318). A tolerance given with integer input is checked and
+  not used; a Cartesian direction keeps its tolerance. Before, integer input was turned into a
+  Cartesian vector and read within the tolerance, so that a direction near an element but not on
+  it got the site symmetry of the element: `siteSymmetry('4mm', { uvw: [1, 0, 1e6] })` had
+  multiplicity 1, as on the fourfold axis, and `wyckoffPosition` gave the position of the axis;
+  exactly it lies in a mirror, multiplicity 4, as `orbit` gives it. The same for `{ hkl }`, and
+  since 0.16.0, whose tolerance measures the distance to the element, from smaller indices on
+  (`[1, 0, 1e5]`). The results change for indices large enough to bring a direction within the
+  tolerance of an element; the direction of the result is the normalised vector of the input,
+  where it was set onto the element (equal up to rounding).
+
 - **Breaking:** `residualOperationsOf` (all three entry points) returns `{ operations, indices }`
   (`ResidualOperations`), the kept records of the caller as before and their indices in the list,
   ascending, so that data of the caller's own can be filtered in step (#317). Before, it returned

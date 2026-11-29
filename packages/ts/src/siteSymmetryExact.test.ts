@@ -47,31 +47,45 @@ function conjugate(ws: readonly Mat[], h: readonly number[], k: readonly number[
   });
 }
 
+/** The largest component of indices that `siteSymmetry`, `orbit` and `wyckoffPosition` take: ⌊(2⁵³ − 1)/3⌋. */
+const MAX_INDEX = Math.floor(Number.MAX_SAFE_INTEGER / 3);
+
 /**
- * Vectors near a symmetry element: N·d + e for each integer direction d fixed by an operation of the
- * group and its faces, N from 10³ to 10⁸, e a small integer vector, and vectors on the elements
- * themselves. Near an element the vector is not on it, so its stabiliser is smaller.
+ * Vectors on and near the symmetry elements of a group: for every integer direction d (components
+ * from −1 to 2) fixed by an operation other than the identity, as a direction or as a face, N·d and
+ * N·d + e for N from 10³ to 10⁸ and e a unit vector; near an element the vector is not on it, so its
+ * stabiliser is smaller. Besides, vectors at the largest index and pseudo-random ones (a fixed
+ * sequence).
  */
 function vectorsNearElements(ws: readonly Mat[]): number[][] {
-  const fixed: number[][] = [];
+  const isIdentity = (w: Mat) =>
+    sameMatrix(w, [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ]);
   const candidates = [-1, 0, 1, 2].flatMap((a) => [-1, 0, 1, 2].flatMap((b) => [-1, 0, 1, 2].map((c) => [a, b, c])));
-  for (const w of ws)
-    for (const d of candidates)
-      if (d.some((x) => x !== 0) && (same(apply(w, d), d) || same(applyRow(d, w), d))) fixed.push(d);
+  const fixed = candidates.filter(
+    (d) =>
+      d.some((x) => x !== 0) && ws.some((w) => !isIdentity(w) && (same(apply(w, d), d) || same(applyRow(d, w), d))),
+  );
   const out: number[][] = [];
-  for (const d of fixed.slice(0, 12))
-    for (const n of [1, 1e3, 1e5, 1e6, 1e8]) {
+  for (const d of fixed)
+    for (const n of [1e3, 1e6, 1e8]) {
       out.push(d.map((x) => x * n));
-      out.push(d.map((x, i) => x * n + (i === 0 ? 1 : 0)));
-      out.push(d.map((x, i) => x * n + (i === 1 ? 1 : 0)));
+      for (const k of [0, 1, 2]) out.push(d.map((x, i) => x * n + (i === k ? 1 : 0)));
     }
+  out.push([MAX_INDEX, 0, 0], [MAX_INDEX, MAX_INDEX, 0], [MAX_INDEX, 1, -MAX_INDEX], [0, 0, -MAX_INDEX]);
+  let seed = 318;
+  const next = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31), Math.floor((seed / 2 ** 31 - 0.5) * 2e8));
+  for (let k = 0; k < 20; k++) out.push([next(), next(), next()]);
   return out.filter((v) => v.some((x) => x !== 0));
 }
 
 const settingsOf = (key: classes.PointGroupKey) => classes.settings(key).map((s) => ({ setting: s.index }));
 
 describe('siteSymmetry and wyckoffPosition decide exactly for [uvw] and (hkl) (#318)', () => {
-  it.fails('4mm: [1, 0, 1e6] and (1, 0, 1e6) lie in a mirror, multiplicity 4; [1, 0, 1e5] as well (#318)', () => {
+  it('4mm: [1, 0, 1e6] and (1, 0, 1e6) lie in a mirror, multiplicity 4; [1, 0, 1e5] as well (#318)', () => {
     const ws = classes.operations('4mm').map((op) => op.matrix);
     for (const [kind, v] of [
       ['uvw', [1, 0, 1e6]],
@@ -89,63 +103,54 @@ describe('siteSymmetry and wyckoffPosition decide exactly for [uvw] and (hkl) (#
     }
   });
 
-  it.fails(
-    'every class and setting, vectors near and on the elements up to 1e8: the stabiliser in integers, and the Wyckoff position conjugate to it (#318)',
-    () => {
-      for (const key of classes.POINT_GROUP_KEYS) {
-        for (const options of settingsOf(key)) {
-          const ws = classes.operations(key, options).map((op) => op.matrix);
-          for (const v of vectorsNearElements(ws)) {
-            for (const kind of ['uvw', 'hkl'] as const) {
-              const stab = stabiliser(ws, kind, v);
-              const site = classes.siteSymmetry(key, { [kind]: v } as never, options);
-              expect(site.operations, `${key} ${JSON.stringify(options)} ${kind} ${v}`).toEqual(stab);
-              expect(site.multiplicity).toBe(ws.length / stab.length);
-              expect(classes.orbit(key, { [kind]: v } as never, options)).toHaveLength(ws.length / stab.length);
-              const row = classes.wyckoffPosition(key, { [kind]: v } as never, options);
-              expect(conjugate(ws, row.siteSymmetryOperations, stab), `${key} ${kind} ${v}`).toBe(true);
-            }
-          }
-        }
-      }
-    },
-  );
-
-  it.fails(
-    'the 122 magnetic point groups: the stabiliser of the matrices W, time reversal not taken into account (#318)',
-    () => {
-      for (const key of magnetic.POINT_GROUP_KEYS) {
-        const ws = magnetic.operations(key).map((op) => op.matrix);
-        for (const v of vectorsNearElements(ws).slice(0, 30)) {
+  it('every class and setting, vectors near and on the elements up to 1e8: the stabiliser in integers, and the Wyckoff position conjugate to it (#318)', () => {
+    for (const key of classes.POINT_GROUP_KEYS) {
+      for (const options of settingsOf(key)) {
+        const ws = classes.operations(key, options).map((op) => op.matrix);
+        for (const v of vectorsNearElements(ws)) {
           for (const kind of ['uvw', 'hkl'] as const) {
             const stab = stabiliser(ws, kind, v);
-            expect(magnetic.siteSymmetry(key, { [kind]: v } as never).operations, `${key} ${kind} ${v}`).toEqual(stab);
+            const site = classes.siteSymmetry(key, { [kind]: v } as never, options);
+            expect(site.operations, `${key} ${JSON.stringify(options)} ${kind} ${v}`).toEqual(stab);
+            expect(site.multiplicity).toBe(ws.length / stab.length);
+            expect(classes.orbit(key, { [kind]: v } as never, options)).toHaveLength(ws.length / stab.length);
+            const row = classes.wyckoffPosition(key, { [kind]: v } as never, options);
+            expect(conjugate(ws, row.siteSymmetryOperations, stab), `${key} ${kind} ${v}`).toBe(true);
           }
         }
       }
-    },
-  );
+    }
+  });
 
-  it.fails(
-    'a tolerance given with integer input is checked and not used: 0.5 gives the same answer as none (#318)',
-    () => {
-      for (const key of ['4mm', 'm-3m', '6/mmm'] as const) {
-        const ws = classes.operations(key).map((op) => op.matrix);
-        for (const v of [
-          [1, 0, 1000],
-          [1, 2, 3],
-          [10, 9, 0],
-        ]) {
-          for (const kind of ['uvw', 'hkl'] as const) {
-            const stab = stabiliser(ws, kind, v);
-            expect(classes.siteSymmetry(key, { [kind]: v } as never, { tolerance: 0.5 }).operations).toEqual(stab);
-          }
+  it('the 122 magnetic point groups: the stabiliser of the matrices W, time reversal not taken into account (#318)', () => {
+    for (const key of magnetic.POINT_GROUP_KEYS) {
+      const ws = magnetic.operations(key).map((op) => op.matrix);
+      for (const v of vectorsNearElements(ws)) {
+        for (const kind of ['uvw', 'hkl'] as const) {
+          const stab = stabiliser(ws, kind, v);
+          expect(magnetic.siteSymmetry(key, { [kind]: v } as never).operations, `${key} ${kind} ${v}`).toEqual(stab);
         }
       }
-      expect(() => classes.siteSymmetry('4mm', { uvw: [1, 0, 0] }, { tolerance: -1 })).toThrow(RangeError);
-      expect(() => classes.wyckoffPosition('4mm', { hkl: [1, 0, 0] }, { tolerance: Number.NaN })).toThrow(RangeError);
-    },
-  );
+    }
+  });
+
+  it('a tolerance given with integer input is checked and not used: 0.5 gives the same answer as none (#318)', () => {
+    for (const key of ['4mm', 'm-3m', '6/mmm'] as const) {
+      const ws = classes.operations(key).map((op) => op.matrix);
+      for (const v of [
+        [1, 0, 1000],
+        [1, 2, 3],
+        [10, 9, 0],
+      ]) {
+        for (const kind of ['uvw', 'hkl'] as const) {
+          const stab = stabiliser(ws, kind, v);
+          expect(classes.siteSymmetry(key, { [kind]: v } as never, { tolerance: 0.5 }).operations).toEqual(stab);
+        }
+      }
+    }
+    expect(() => classes.siteSymmetry('4mm', { uvw: [1, 0, 0] }, { tolerance: -1 })).toThrow(RangeError);
+    expect(() => classes.wyckoffPosition('4mm', { hkl: [1, 0, 0] }, { tolerance: Number.NaN })).toThrow(RangeError);
+  });
 
   it('a Cartesian direction keeps its tolerance: (1e-7, 0, 1) lies on the fourfold axis of 4mm at the default', () => {
     expect(classes.siteSymmetry('4mm', { cartesian: [1e-7, 0, 1] }).multiplicity).toBe(1);

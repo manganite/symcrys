@@ -645,11 +645,13 @@ export function siteSymmetryOf(
 
 /**
  * The site symmetry of a face (field `hkl`), a lattice direction (`uvw`) or a Cartesian
- * direction (`cartesian`) under a crystal class in a setting: `siteSymmetryOf` applied to
- * `operations(key, options)`, so the indices refer to those operations; `direction` of the result is
- * the Cartesian unit vector (for a face its normal, `latticeBasis`). Throws a RangeError unless
- * exactly one of the three is given, for indices that are not three integers not all zero, and as
- * `siteSymmetryOf` does.
+ * direction (`cartesian`) under a crystal class in a setting; the indices refer to
+ * `operations(key, options)`. A face or a lattice direction is integer, and so is decided exactly:
+ * the operations whose integer matrix W fixes it (W·u = u, h·W⁻¹ = h); `tolerance` is checked and
+ * not used there. A Cartesian direction is read as `siteSymmetryOf` reads it, within `tolerance`.
+ * `direction` of the result is the Cartesian unit vector (for a face its normal, `latticeBasis`).
+ * Throws a RangeError unless exactly one of the three is given, for indices that are not three
+ * integers not all zero, and as `siteSymmetryOf` does.
  *
  * @remarks A bare array, which could be either kind of vector, is a RangeError.
  */
@@ -698,8 +700,10 @@ export function wyckoffPositions(key: PointGroupKey, options?: SettingOptions): 
 /**
  * The Wyckoff position of a face (field `hkl`), a lattice direction (`uvw`) or a Cartesian
  * direction (`cartesian`) in a crystal class: the position whose site symmetry is conjugate to that of the
- * direction (ITA's definition). `tolerance` as for `siteSymmetryOf`. Throws a RangeError as
- * `siteSymmetry` does, and if the operations found within the tolerance match no position.
+ * direction (ITA's definition), the site symmetry decided as `siteSymmetry` decides it: a face or a
+ * lattice direction exactly, `tolerance` checked and not used; a Cartesian direction within
+ * `tolerance`, as for `siteSymmetryOf`. Throws a RangeError as `siteSymmetry` does, and if the
+ * operations found within the tolerance match no position.
  */
 export function wyckoffPosition(
   key: PointGroupKey,

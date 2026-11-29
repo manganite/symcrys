@@ -576,13 +576,15 @@ class SiteSymmetry(TypedDict):
     """The site symmetry of a direction."""
 
     operations: NDArray[np.int64]
-    """Indices into the given operations of those that leave the direction fixed, ascending: a subgroup,
-    the operations that fix the most special symmetry element within the tolerance of the direction (see
-    ``site_symmetry_of``).
+    """Indices into the given operations of those that leave the direction fixed, ascending: a subgroup.
+    For a Cartesian direction the operations that fix the most special symmetry element within the
+    tolerance of the direction (see ``site_symmetry_of``); for a face or a lattice direction of a key
+    the operations whose integer matrix W fixes it, exactly.
     """
     direction: NDArray[np.float64]
-    """The unit vector of the direction, set onto that element (its fixed space), which removes the
-    deviation within the tolerance.
+    """The unit vector of the direction. A Cartesian direction is set onto that element (its fixed
+    space), which removes the deviation within the tolerance; a face or a lattice direction lies on its
+    element exactly, and is its normalised Cartesian vector.
     """
     multiplicity: int
     """Number of operations divided by the order of the site symmetry: the number of equivalent
@@ -1850,11 +1852,13 @@ def site_symmetry(
     tolerance: Optional[float] = None,
 ) -> SiteSymmetry:
     """The site symmetry of a face (field ``hkl``), a lattice direction (``uvw``) or a Cartesian
-    direction (``cartesian``) under a crystal class in a setting: ``site_symmetry_of`` applied to
-    ``operations(key, options)``, so the indices refer to those operations; ``direction`` of the
-    result is the Cartesian unit vector (for a face its normal, ``lattice_basis``). Raises
-    SymcrysError unless exactly one of the three is given, for indices that are not three integers
-    not all zero, and as ``site_symmetry_of`` does.
+    direction (``cartesian``) under a crystal class in a setting; the indices refer to
+    ``operations(key, options)``. A face or a lattice direction is integer, and so is decided
+    exactly: the operations whose integer matrix W fixes it (W·u = u, h·W⁻¹ = h); ``tolerance`` is
+    checked and not used there. A Cartesian direction is read as ``site_symmetry_of`` reads it,
+    within ``tolerance``. ``direction`` of the result is the Cartesian unit vector (for a face its
+    normal, ``lattice_basis``). Raises SymcrysError unless exactly one of the three is given, for
+    indices that are not three integers not all zero, and as ``site_symmetry_of`` does.
 
     Parameters
     ----------
@@ -1992,9 +1996,10 @@ def wyckoff_position(
 ) -> WyckoffPosition:
     """The Wyckoff position of a face (field ``hkl``), a lattice direction (``uvw``) or a Cartesian
     direction (``cartesian``) in a crystal class: the position whose site symmetry is conjugate to
-    that of the direction (ITA's definition). ``tolerance`` as for ``site_symmetry_of``. Raises
-    SymcrysError as ``site_symmetry`` does, and if the operations found within the tolerance match
-    no position.
+    that of the direction (ITA's definition), the site symmetry decided as ``site_symmetry`` decides
+    it: a face or a lattice direction exactly, ``tolerance`` checked and not used; a Cartesian
+    direction within ``tolerance``, as for ``site_symmetry_of``. Raises SymcrysError as
+    ``site_symmetry`` does, and if the operations found within the tolerance match no position.
 
     Parameters
     ----------

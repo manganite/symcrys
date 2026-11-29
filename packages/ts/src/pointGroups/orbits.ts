@@ -102,6 +102,28 @@ export function orbit(
   ) as unknown as readonly FaceOrbitEntry[] | readonly DirectionOrbitEntry[];
 }
 
+/**
+ * The indices of the operations that fix a lattice direction (W·u = u) or a face (h' = W⁻ᵀ·h = h),
+ * exactly, in integers: the site symmetry of integer indices. `name` is the function the errors
+ * name.
+ */
+export function exactStabiliser(
+  ops: readonly { readonly matrix: Mat3 }[],
+  indices: FaceIndices | DirectionIndices,
+  name: string,
+): number[] {
+  const field = directionField(indices, name, ['hkl', 'uvw'] as const);
+  const hasHkl = field === 'hkl';
+  const given = indices as { readonly hkl?: unknown; readonly uvw?: unknown };
+  const v = indicesOf(hasHkl ? given.hkl : given.uvw, field);
+  const out: number[] = [];
+  ops.forEach((op, i) => {
+    const w = hasHkl ? integerInverseTranspose(op.matrix) : op.matrix;
+    if (w.every((row, k) => row[0] * v[0] + row[1] * v[1] + row[2] * v[2] === v[k])) out.push(i);
+  });
+  return out;
+}
+
 const inverseTransposeCache = new WeakMap<Mat3, Mat3>();
 
 function integerInverseTranspose(w: Mat3): Mat3 {

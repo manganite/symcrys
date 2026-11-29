@@ -21,6 +21,7 @@ import {
 import { siteSymmetryOfGroup, siteTolerance, type SiteSymmetry } from '../siteSymmetry.js';
 import { EPSILON, ROUNDING_EPSILON, type ToleranceOptions } from '../tolerances.js';
 import {
+  directionField,
   cartesianDirection,
   type CartesianDirection,
   type DirectionIndices,
@@ -28,6 +29,7 @@ import {
   type FaceIndices,
 } from './directions.js';
 import { computedWyckoffRows } from './wyckoffRows.js';
+import { exactStabiliser } from './orbits.js';
 
 /** A face (hkl): three Miller indices in the conventional basis (for hexagonal axes without i = −(h + k)). */
 export type Hkl = readonly [number, number, number];
@@ -180,11 +182,13 @@ export function wyckoffPositions(key: PointGroupKey, options?: SettingOptions): 
 
 /**
  * The site symmetry of a face (field `hkl`), a lattice direction (`uvw`) or a Cartesian
- * direction (`cartesian`) under a point group in a setting: `siteSymmetryOf` applied to
- * `operations(key, options)`, so the indices refer to those operations; `direction` of the result is
- * the Cartesian unit vector (for a face its normal, `latticeBasis`). Time reversal is ignored.
- * Throws a RangeError unless exactly one of the three is given, for indices that are not three
- * integers not all zero, and as `siteSymmetryOf` does.
+ * direction (`cartesian`) under a point group in a setting; the indices refer to
+ * `operations(key, options)`. A face or a lattice direction is integer, and so is decided exactly:
+ * the operations whose integer matrix W fixes it (W·u = u, h·W⁻¹ = h); `tolerance` is checked and
+ * not used there. A Cartesian direction is read as `siteSymmetryOf` reads it, within `tolerance`.
+ * `direction` of the result is the Cartesian unit vector (for a face its normal, `latticeBasis`).
+ * Time reversal is ignored. Throws a RangeError unless exactly one of the three is given, for
+ * indices that are not three integers not all zero, and as `siteSymmetryOf` does.
  *
  * @remarks A bare array, which could be either kind of vector, is a RangeError.
  */
@@ -218,8 +222,33 @@ export function siteSymmetry(
 ): SiteSymmetry {
   checkOptions(options, [...SETTING_KEYS, ...TOLERANCE_KEYS], 'siteSymmetry');
   const setting = pick(options, SETTING_KEYS);
+  // Checked for integer input too, which is decided exactly.
+  const tolerance = siteTolerance(options);
+  if (directionField(direction, 'siteSymmetry') !== 'cartesian') {
+    return exactSite(key, direction as FaceIndices | DirectionIndices, setting, 'siteSymmetry');
+  }
   const v = cartesianDirection(key, direction, setting, 'siteSymmetry');
-  return siteSymmetryOfGroup(operations(key, setting), v, siteTolerance(options));
+  return siteSymmetryOfGroup(operations(key, setting), v, tolerance);
+}
+
+/** The site symmetry of a face or a lattice direction, exactly (`exactStabiliser`), with its Cartesian unit vector. */
+function exactSite(
+  key: MagneticPointGroupKey,
+  direction: FaceIndices | DirectionIndices,
+  setting: SettingOptions | undefined,
+  name: string,
+): SiteSymmetry {
+  const ops = operations(key, setting);
+  const indices = exactStabiliser(ops, direction, name);
+  const isIdentity = (w: Mat3) => w.every((row, i) => row.every((x, j) => x === (i === j ? 1 : 0)));
+  return Object.freeze({
+    operations: Object.freeze(indices),
+    direction: Object.freeze(
+      normalize(cartesianDirection(key, direction, setting, name)).map((x) => x + 0),
+    ) as unknown as Vec3,
+    multiplicity: ops.length / indices.length,
+    general: indices.every((i) => isIdentity(ops[i].matrix)),
+  });
 }
 
 const sortedKey = (list: readonly number[]): string => [...list].sort((a, b) => a - b).join(',');
@@ -227,8 +256,9 @@ const sortedKey = (list: readonly number[]): string => [...list].sort((a, b) => 
 /**
  * The Wyckoff position of a face (field `hkl`), a lattice direction (`uvw`) or a Cartesian
  * direction (`cartesian`) in a crystal class: the position whose first face has a site symmetry conjugate
- * to that of the direction (ITA's definition). `tolerance` as for `siteSymmetryOf`. Throws a
- * RangeError as `siteSymmetry` does.
+ * to that of the direction (ITA's definition). A face or a lattice direction is decided exactly,
+ * `tolerance` checked and not used; a Cartesian direction within `tolerance`, as for
+ * `siteSymmetryOf`. Throws a RangeError as `siteSymmetry` does.
  */
 export function wyckoffPosition(
   key: PointGroupKey,
@@ -240,7 +270,11 @@ export function wyckoffPosition(
   const setting = tableSetting(key, options);
   const ops = operations(key, { setting });
   const rows = wyckoffPositions(key, { setting });
-  const site = siteSymmetryOfGroup(ops, cartesianDirection(key, direction, { setting }, 'wyckoffPosition'), tolerance);
+  // A face or a lattice direction exactly, a Cartesian direction within the tolerance (siteSymmetry).
+  const site =
+    directionField(direction, 'wyckoffPosition') === 'cartesian'
+      ? siteSymmetryOfGroup(ops, cartesianDirection(key, direction, { setting }, 'wyckoffPosition'), tolerance)
+      : exactSite(key, direction as FaceIndices | DirectionIndices, { setting }, 'wyckoffPosition');
   // The position whose site symmetry is conjugate to that of the direction, g·H·g⁻¹ = T, exactly in
   // the operations of the key (a site symmetry is not taken again at a tolerance: setting a direction
   // onto an element can bring it within the tolerance of a more special one).
