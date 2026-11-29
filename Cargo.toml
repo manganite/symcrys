@@ -1,6 +1,38 @@
 [package]
-name = "symcrys_rust"
+name = "symcrys"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.85"
+authors = ["Thomas Lottermoser <6277652+manganite@users.noreply.github.com>"]
+license = "MIT"
+description = "Crystallographic symmetry calculations: point groups (crystallographic and magnetic), plane groups, and property tensors."
+repository = "https://github.com/manganite/symcrys_rust"
+keywords = ["crystallography", "symmetry", "point-groups", "magnetic", "tensors"]
+categories = ["science", "mathematics"]
+exclude = [
+  "references/",
+  "tests/",
+  ".github/",
+  "AGENTS.md",
+]
+
+[features]
+default = []
+serde = ["dep:serde"]
 
 [dependencies]
+serde = { version = "1", features = ["derive"], optional = true }
+
+[dev-dependencies]
+serde_json = "1"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+many_single_char_names = "allow"
+module_name_repetitions = "allow"
+similar_names = "allow"
