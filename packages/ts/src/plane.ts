@@ -12,7 +12,15 @@
 
 import { planeWyckoffRows } from './spaceGroups/planeWyckoff.js';
 import { pow2 } from './linalg.js';
-import { TOLERANCE_KEYS, checkFields, checkOptions, representable, shown, everyEntry } from './checks.js';
+import {
+  TOLERANCE_KEYS,
+  checkFields,
+  checkOptions,
+  representable,
+  shown,
+  everyEntry,
+  checkArgumentCount,
+} from './checks.js';
 import { describePlaneOperation, type PlaneOperationKind } from './spaceGroups/describe.js';
 import { planeAsymmetricUnit, planeElements, planeElementsInBox } from './spaceGroups/cell.js';
 import { checkUnimodular, toPlain, type ExactOperation, type IntMatrix } from './spaceGroups/affine.js';
@@ -588,16 +596,19 @@ function exactOf(op: unknown, index: number, who: string, tolerance: number): Ex
 
 /** True if `key` is the key of one of the 17 plane groups (its short symbol in ITA's notation). */
 export function isPlaneGroupKey(key: string): key is PlaneGroupKey {
+  checkArgumentCount('isPlaneGroupKey', arguments.length, 1);
   return isGroupKey(key);
 }
 
 /** True if `key` is the key of one of the 10 plane point groups. */
 export function isPointGroupKey(key: string): key is PointGroupKey {
+  checkArgumentCount('isPointGroupKey', arguments.length, 1);
   return isPlanePointGroupKey(key);
 }
 
 /** The 17 plane groups, in ITA's order (plane group n at index n − 1). */
 export function planeGroups(): readonly PlaneGroup[] {
+  checkArgumentCount('planeGroups', arguments.length, 0);
   return Object.freeze(PLANE_GROUP_KEYS.map((key) => planeGroup(key)));
 }
 
@@ -607,6 +618,7 @@ export function planeGroups(): readonly PlaneGroup[] {
  * @remarks Source: ITA (2016), Table 3.2.1.1, p. 720.
  */
 export function pointGroups(): readonly PointGroup[] {
+  checkArgumentCount('pointGroups', arguments.length, 0);
   return Object.freeze(POINT_GROUP_KEYS.map((key) => pointGroup(key)));
 }
 
@@ -635,6 +647,7 @@ const OLD_SHORT_SYMBOLS: Readonly<Record<string, PlaneGroupKey>> = Object.freeze
  * @remarks The short symbols of 1952: ITA (6th ed., 2016), Table 2.1.3.2, p. 152.
  */
 export function findPlaneGroup(symbol: string): IdentifiedPlaneGroup | undefined {
+  checkArgumentCount('findPlaneGroup', arguments.length, 1);
   if (typeof symbol !== 'string') throw new RangeError(`A symbol is a string, not ${shown(symbol)}`);
   const compact = compactSymbol(symbol);
   const wanted = Object.hasOwn(OLD_SHORT_SYMBOLS, compact) ? OLD_SHORT_SYMBOLS[compact] : compact;
@@ -649,6 +662,7 @@ export function findPlaneGroup(symbol: string): IdentifiedPlaneGroup | undefined
  * RangeError for a value that is not a string.
  */
 export function findPointGroup(symbol: string): IdentifiedPointGroup | undefined {
+  checkArgumentCount('findPointGroup', arguments.length, 1);
   if (typeof symbol !== 'string') throw new RangeError(`A symbol is a string, not ${shown(symbol)}`);
   const wanted = compactSymbol(symbol);
   for (const key of POINT_GROUP_KEYS) {
@@ -662,6 +676,7 @@ export function findPointGroup(symbol: string): IdentifiedPointGroup | undefined
 
 /** The plane group with this key (short symbol). Throws a RangeError for an unknown key. */
 export function planeGroup(key: PlaneGroupKey): PlaneGroup {
+  checkArgumentCount('planeGroup', arguments.length, 1);
   const entry = planeGroupEntry(groupKey(key, 'planeGroup'));
   const point = planePointGroupOf(entry.symbol);
   return Object.freeze({
@@ -681,6 +696,7 @@ export function planeGroup(key: PlaneGroupKey): PlaneGroup {
 
 /** The plane point group with this key. Throws a RangeError for an unknown key. */
 export function pointGroup(key: PointGroupKey): PointGroup {
+  checkArgumentCount('pointGroup', arguments.length, 1);
   const k = pointKey(key, 'pointGroup');
   return Object.freeze({
     key: k,
@@ -696,6 +712,7 @@ export function pointGroup(key: PointGroupKey): PointGroup {
  * an unknown key.
  */
 export function settings(key: PlaneGroupKey | PointGroupKey): readonly Setting[] {
+  checkArgumentCount('settings', arguments.length, 1);
   if (isGroupKey(key)) return Object.freeze([Object.freeze({ index: 1, symbol: key, isDefault: true })]);
   const k = pointKey(key, 'settings');
   return Object.freeze(
@@ -718,6 +735,7 @@ export function settings(key: PlaneGroupKey | PointGroupKey): readonly Setting[]
  * the plane point groups).
  */
 export function symbol(key: PlaneGroupKey | PointGroupKey, options?: SymbolOptions): string {
+  checkArgumentCount('symbol', arguments.length, 2);
   checkOptions(options, ['setting', 'form'], 'symbol');
   const form = options?.form ?? 'short';
   if (form !== 'short' && form !== 'full') {
@@ -745,6 +763,7 @@ export function symbol(key: PlaneGroupKey | PointGroupKey, options?: SymbolOptio
  * or setting.
  */
 export function operations(key: PlaneGroupKey | PointGroupKey, options?: SettingOptions): readonly PlaneOperation[] {
+  checkArgumentCount('operations', arguments.length, 2);
   checkOptions(options, ['setting'], 'operations');
   return Object.freeze(exact(key, options, false).map(plain));
 }
@@ -755,6 +774,7 @@ export function operations(key: PlaneGroupKey | PointGroupKey, options?: Setting
  * generators of its symmorphic plane group. Throws a RangeError for an unknown key or setting.
  */
 export function generators(key: PlaneGroupKey | PointGroupKey, options?: SettingOptions): readonly PlaneOperation[] {
+  checkArgumentCount('generators', arguments.length, 2);
   checkOptions(options, ['setting'], 'generators');
   return Object.freeze(exact(key, options, true).map(plain));
 }
@@ -768,6 +788,7 @@ export function describeOperations(
   key: PlaneGroupKey | PointGroupKey,
   options?: SettingOptions,
 ): readonly OperationDescription[] {
+  checkArgumentCount('describeOperations', arguments.length, 2);
   checkOptions(options, ['setting'], 'describeOperations');
   return Object.freeze(exact(key, options, false).map(describe));
 }
@@ -787,6 +808,7 @@ export function describeOperationsOf(
   operations: readonly PlaneOperation[],
   options?: ToleranceOptions,
 ): readonly OperationDescription[] {
+  checkArgumentCount('describeOperationsOf', arguments.length, 2);
   checkOptions(options, TOLERANCE_KEYS, 'describeOperationsOf');
   const tolerance = toleranceOf(options, 'operations');
   if (!Array.isArray(operations)) {
@@ -811,6 +833,7 @@ export function wyckoffPositions(
   key: PlaneGroupKey | PointGroupKey,
   options?: SettingOptions,
 ): readonly WyckoffPosition[] {
+  checkArgumentCount('wyckoffPositions', arguments.length, 2);
   checkOptions(options, ['setting'], 'wyckoffPositions');
   if (isPlanePointGroupKey(key)) {
     const setting = settingOf(key, options) ?? 1;
@@ -857,6 +880,7 @@ export function wyckoffPositions(
  * § 3.2.1.2.2, p. 723); equal to ITA (6th ed., 2016), Table 3.2.3.1, pp. 742–744.
  */
 export function crystalForms(key: PointGroupKey, options?: SettingOptions): readonly CrystalForm[] {
+  checkArgumentCount('crystalForms', arguments.length, 2);
   checkOptions(options, ['setting'], 'crystalForms');
   const k = pointKey(key, 'crystalForms');
   const setting = settingOf(k, options) ?? 1;
@@ -1019,6 +1043,7 @@ export function siteSymmetry(
   input: SiteInput,
   options?: SettingOptions & ToleranceOptions,
 ): SiteSymmetry | DirectionSiteSymmetry {
+  checkArgumentCount('siteSymmetry', arguments.length, 3);
   checkOptions(options, ['setting', ...TOLERANCE_KEYS], 'siteSymmetry');
   const read = readKeyInput(key, input, 'siteSymmetry');
   // Checked for a direction or an edge too, which are compared exactly.
@@ -1067,6 +1092,7 @@ export function wyckoffPosition(
   input: SiteInput,
   options?: SettingOptions & ToleranceOptions,
 ): WyckoffPosition {
+  checkArgumentCount('wyckoffPosition', arguments.length, 3);
   checkOptions(options, ['setting', ...TOLERANCE_KEYS], 'wyckoffPosition');
   const read = readKeyInput(key, input, 'wyckoffPosition');
   toleranceOf(options, read.kind === 'point' ? 'points' : 'directions');
@@ -1110,6 +1136,7 @@ export function wyckoffDistances(
   point: PlanePoint,
   options?: WyckoffDistanceOptions,
 ): readonly WyckoffDistance[] {
+  checkArgumentCount('wyckoffDistances', arguments.length, 3);
   checkOptions(options, ['basis', ...TOLERANCE_KEYS], 'wyckoffDistances');
   const k = groupKey(key, 'wyckoffDistances');
   const tolerance = toleranceOf(options, 'metric');
@@ -1228,6 +1255,7 @@ export function orbit(
   input: SiteInput,
   options?: SettingOptions & ToleranceOptions,
 ): readonly PointOrbitEntry[] | readonly DirectionOrbitEntry[] | readonly EdgeOrbitEntry[] {
+  checkArgumentCount('orbit', arguments.length, 3);
   checkOptions(options, ['setting', ...TOLERANCE_KEYS], 'orbit');
   const read = readKeyInput(key, input, 'orbit');
   toleranceOf(options, read.kind === 'point' ? 'points' : 'directions');
@@ -1333,6 +1361,7 @@ export function siteSymmetryOf(
   input: SiteInput,
   options?: ToleranceOptions,
 ): SiteSymmetry | DirectionSiteSymmetry {
+  checkArgumentCount('siteSymmetryOf', arguments.length, 3);
   checkOptions(options, TOLERANCE_KEYS, 'siteSymmetryOf');
   const read = readInput(input, 'siteSymmetryOf');
   toleranceOf(options, read.kind === 'point' ? 'points' : 'directions');
@@ -1390,6 +1419,7 @@ export function orbitOf(
   input: SiteInput,
   options?: ToleranceOptions,
 ): readonly PointOrbitEntry[] | readonly DirectionOrbitEntry[] | readonly EdgeOrbitEntry[] {
+  checkArgumentCount('orbitOf', arguments.length, 3);
   checkOptions(options, TOLERANCE_KEYS, 'orbitOf');
   const read = readInput(input, 'orbitOf');
   toleranceOf(options, read.kind === 'point' ? 'points' : 'directions');
@@ -1423,6 +1453,7 @@ export function pointGroupOf(
   operations: readonly PlaneOperation[],
   options?: ToleranceOptions,
 ): IdentifiedPointGroup | undefined {
+  checkArgumentCount('pointGroupOf', arguments.length, 2);
   checkOptions(options, TOLERANCE_KEYS, 'pointGroupOf');
   const ops = exactList(operations, 'pointGroupOf', toleranceOf(options, 'operations'));
   const found = identifyLinearGroup(linearClosure(ops.map((op) => op.matrix)));
@@ -1452,6 +1483,7 @@ export function planeGroupOf(
   operations: readonly PlaneOperation[],
   options?: ToleranceOptions,
 ): IdentifiedPlaneGroup | undefined {
+  checkArgumentCount('planeGroupOf', arguments.length, 2);
   checkOptions(options, TOLERANCE_KEYS, 'planeGroupOf');
   const ops = exactList(operations, 'planeGroupOf', toleranceOf(options, 'operations'));
   const found = identifyPlaneGroup(ops);
@@ -1466,6 +1498,7 @@ export function planeGroupOf(
  * RangeError for an unknown key.
  */
 export function asymmetricUnit(key: PlaneGroupKey): AsymmetricUnit {
+  checkArgumentCount('asymmetricUnit', arguments.length, 1);
   const unit = planeAsymmetricUnit(groupKey(key, 'asymmetricUnit'));
   return Object.freeze({
     inequalities: Object.freeze(unit.inequalities.map((q) => Object.freeze([...q]))),
@@ -1485,6 +1518,7 @@ export function asymmetricUnit(key: PlaneGroupKey): AsymmetricUnit {
  * rotation points.
  */
 export function symmetryElements(key: PlaneGroupKey, options?: SymmetryElementsOptions): SymmetryElements {
+  checkArgumentCount('symmetryElements', arguments.length, 2);
   checkOptions(options, ['box'], 'symmetryElements');
   const k = groupKey(key, 'symmetryElements');
   const box = options?.box;
@@ -1541,6 +1575,7 @@ const copy = (m: Mat2): Mat2 => [
  * (2016), Table 2.1.1.1, p. 143.
  */
 export function cellRestrictions(system: PlaneSystem): CellRestrictions {
+  checkArgumentCount('cellRestrictions', arguments.length, 1);
   if (!(PLANE_SYSTEMS as readonly unknown[]).includes(system)) {
     throw new RangeError(`Unknown crystal system of the plane: ${shown(system)} (${PLANE_SYSTEMS.join(', ')})`);
   }
@@ -1553,6 +1588,7 @@ export function cellRestrictions(system: PlaneSystem): CellRestrictions {
  * not a positive number and for γ outside (0°, 180°).
  */
 export function latticeFromParameters(parameters: LatticeParameters): Mat2 {
+  checkArgumentCount('latticeFromParameters', arguments.length, 1);
   return deepFreeze(copy(planeLatticeFromParameters(parameters, 'latticeFromParameters')));
 }
 
@@ -1562,6 +1598,7 @@ export function latticeFromParameters(parameters: LatticeParameters): Mat2 {
  * matrix.
  */
 export function latticeParameters(basis: Mat2): LatticeParameters {
+  checkArgumentCount('latticeParameters', arguments.length, 1);
   return Object.freeze(planeLatticeParameters(basis, 'latticeParameters'));
 }
 
@@ -1571,6 +1608,7 @@ export function latticeParameters(basis: Mat2): LatticeParameters {
  * beyond about 1.8·10³⁰⁸, or the square of an edge below the smallest double).
  */
 export function metricTensor(basis: Mat2): Mat2 {
+  checkArgumentCount('metricTensor', arguments.length, 1);
   return deepFreeze(copy(planeMetricTensor(basis, 'metricTensor')));
 }
 
@@ -1580,6 +1618,7 @@ export function metricTensor(basis: Mat2): Mat2 {
  * matrix and for an entry beyond the range of a double.
  */
 export function reciprocalBasis(basis: Mat2): Mat2 {
+  checkArgumentCount('reciprocalBasis', arguments.length, 1);
   return deepFreeze(copy(planeReciprocalBasis(basis, 'reciprocalBasis')));
 }
 
@@ -1612,6 +1651,7 @@ export function residualOperationsOf<T extends PlaneCellOperation>(
   basis: Mat2,
   options?: ToleranceOptions,
 ): readonly T[] {
+  checkArgumentCount('residualOperationsOf', arguments.length, 3);
   checkOptions(options, TOLERANCE_KEYS, 'residualOperationsOf');
   const tolerance = toleranceOf(options, 'metric');
   // The list is frozen, not the operations in it, which are the caller's.
@@ -1741,6 +1781,7 @@ export function changeOfCoordinates(
   quantities: CoordinateQuantities,
   options?: ToleranceOptions,
 ): CoordinateChange {
+  checkArgumentCount('changeOfCoordinates', arguments.length, 3);
   return deepFreeze(
     changeCoordinates(2, transformation, quantities, options, 'changeOfCoordinates') as unknown as CoordinateChange,
   );

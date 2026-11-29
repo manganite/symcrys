@@ -4,7 +4,16 @@
  * coordinates, as `latticeBasis` gives it; lengths in any unit, angles in degrees.
  */
 
-import { checkFields, checkObject, checkOptions, representable, shown, TOLERANCE_KEYS, everyEntry } from './checks.js';
+import {
+  checkFields,
+  checkObject,
+  checkOptions,
+  representable,
+  shown,
+  TOLERANCE_KEYS,
+  everyEntry,
+  checkArgumentCount,
+} from './checks.js';
 import {
   columnLengths,
   cross,
@@ -95,6 +104,7 @@ function anglesOk({ alpha, beta, gamma }: CellAngles): boolean {
  * angle that is not a finite number, and a field other than the angles and the edges.
  */
 export function isValidCell(angles: CellAngles, options?: IsValidCellOptions): boolean {
+  checkArgumentCount('isValidCell', arguments.length, 2);
   checkOptions(options, ['minVolumeRatio'], 'isValidCell');
   checkObject(angles, 'isValidCell takes the angles { alpha, beta, gamma }');
   // The parameters of a whole cell pass too; its edges are not read.
@@ -139,6 +149,7 @@ function checkEdges(p: LatticeParameters): void {
  * right-handed. Throws a RangeError for an edge that is not positive and for angles that give no cell.
  */
 export function latticeFromParameters(parameters: LatticeParameters): Mat3 {
+  checkArgumentCount('latticeFromParameters', arguments.length, 1);
   checkEdges(parameters);
   const { alpha, beta, gamma } = parameters;
   if (!isValidCell({ alpha, beta, gamma })) {
@@ -188,6 +199,7 @@ function checkBasis(basis: Mat3, who: string): void {
  * of its handedness). Throws a RangeError for a singular matrix.
  */
 export function latticeParameters(basis: Mat3): LatticeParameters {
+  checkArgumentCount('latticeParameters', arguments.length, 1);
   checkBasis(basis, 'latticeParameters');
   const [a, b, c] = columns(basis);
   // norm and angleOf scale their vectors, so the edges of a cell may lie near either end of the range.
@@ -207,6 +219,7 @@ export function latticeParameters(basis: Mat3): LatticeParameters {
  * hold (an entry beyond about 1.8·10³⁰⁸, or the square of an edge below the smallest double).
  */
 export function metricTensor(basis: Mat3): Mat3 {
+  checkArgumentCount('metricTensor', arguments.length, 1);
   checkBasis(basis, 'metricTensor');
   // AᵀA as it stands where no product of two entries overflows or loses digits below the normal
   // doubles, and no sum overflows: the digits of the unscaled formula, the metric of an integer cell
@@ -268,6 +281,7 @@ function unscaledMetric(basis: Mat3): Mat3 | undefined {
  * for a singular basis and for an entry beyond the range of a double.
  */
 export function reciprocalBasis(basis: Mat3): Mat3 {
+  checkArgumentCount('reciprocalBasis', arguments.length, 1);
   checkBasis(basis, 'reciprocalBasis');
   return deepFreeze(representable(transpose(inverse(basis)), 'reciprocalBasis'));
 }
@@ -343,6 +357,7 @@ const planeNormal = (basis: Mat3, hkl: Vec3): Vec3 => {
 
 /** The angle in degrees between two lattice directions [uvw] (coordinates in the basis, columns a, b, c), 0° to 180°. Throws a RangeError for a zero vector. */
 export function angleBetweenDirections(basis: Mat3, direction1: Vec3, direction2: Vec3): number {
+  checkArgumentCount('angleBetweenDirections', arguments.length, 3);
   checkBasis(basis, 'angleBetweenDirections');
   return angleOf(
     cartesianDirection(basis, vector(direction1, 'direction1')),
@@ -356,6 +371,7 @@ export function angleBetweenDirections(basis: Mat3, direction1: Vec3, direction2
  * angle. Throws a RangeError for a zero vector.
  */
 export function angleBetweenPlanes(basis: Mat3, plane1: Vec3, plane2: Vec3): number {
+  checkArgumentCount('angleBetweenPlanes', arguments.length, 3);
   checkBasis(basis, 'angleBetweenPlanes');
   return angleOf(planeNormal(basis, vector(plane1, 'plane1')), planeNormal(basis, vector(plane2, 'plane2')));
 }
@@ -367,6 +383,7 @@ export function angleBetweenPlanes(basis: Mat3, plane1: Vec3, plane2: Vec3): num
  * Throws a RangeError for a basis that is not a regular 3 × 3 matrix and for a zero vector.
  */
 export function faceNormal(basis: Mat3, hkl: Vec3): Vec3 {
+  checkArgumentCount('faceNormal', arguments.length, 2);
   checkBasis(basis, 'faceNormal');
   const v = scaled(planeNormal(basis, vector(hkl, 'hkl')));
   const n = norm(v);
@@ -443,6 +460,7 @@ export function residualMagneticOperationsOf<T extends MagneticCellOperation>(
   basis: Mat3,
   options?: ToleranceOptions,
 ): readonly T[] {
+  checkArgumentCount('residualOperationsOf', arguments.length, 3);
   if (Array.isArray(operations)) checkTimeReversal(operations as unknown as readonly MagneticOperation[]);
   return residualOperationsOf(operations, basis, options);
 }

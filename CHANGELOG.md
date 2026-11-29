@@ -6,6 +6,16 @@ All notable changes to symcrys are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** every exported function refuses a surplus argument, a RangeError that names it and
+  says how many it takes (`symbol takes at most 2 arguments, not 3`), as `settings` and
+  `findPointGroup` did (#281). Before, the others ignored it and answered as if it were not there:
+  `symbol('32', {}, 'birss')` gave the ITC symbol and `plane.settings('p2', 'birss')` the
+  settings of p2. TypeScript refuses such calls by their types; plain JavaScript and the bundle
+  that the Python layer runs did not. The Python functions have fixed signatures and refused a
+  surplus argument already (`TypeError`).
+
 ## [0.16.1] - 2026-11-29
 
 Corrections from three audits of 0.16.0 (#308), each a silent wrong answer, an internal error or a

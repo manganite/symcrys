@@ -7,7 +7,7 @@
  * by cellTransformation.reference.test.ts.
  */
 
-import { checkObject, shown } from './checks.js';
+import { checkObject, shown, checkArgumentCount } from './checks.js';
 import type { CoordinateTransformation } from './coordinates.js';
 import { rationalInverse as inverse, rationalProduct as product, type RMatrix } from './spaceGroups/affine.js';
 import { deepFreeze } from './freeze.js';
@@ -351,6 +351,7 @@ export function cellTransformation(
   fromCell: Cell,
   toCell: Cell,
 ): CoordinateTransformation {
+  checkArgumentCount('cellTransformation', arguments.length, 3);
   if (!(LATTICES as readonly unknown[]).includes(bravaisLattice)) {
     throw new RangeError(
       `cellTransformation: the Bravais lattice must be one of ${LATTICES.join(', ')}, not ${shown(bravaisLattice)}`,

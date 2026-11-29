@@ -5,7 +5,7 @@
  * left to the applications (docs/conventions.md, "Symmetry directions and elements").
  */
 
-import { SETTING_KEYS, checkOptions } from '../checks.js';
+import { SETTING_KEYS, checkOptions, checkArgumentCount } from '../checks.js';
 import { dot, normalize, type Mat3, type Vec3 } from '../linalg.js';
 import { crystalFamily } from '../lattice.js';
 import type { Operation } from '../operations.js';
@@ -201,6 +201,7 @@ export function describeOperations(
   key: MagneticPointGroupKey,
   options?: SettingOptions,
 ): readonly OperationDescription[] {
+  checkArgumentCount('describeOperations', arguments.length, 2);
   checkOptions(options, SETTING_KEYS, 'describeOperations');
   return analysis(key, options).descriptions;
 }
@@ -219,6 +220,7 @@ export function describeOperations(
  * row for rhombohedral axes).
  */
 export function symmetryDirections(key: MagneticPointGroupKey, options?: SettingOptions): readonly SymmetryDirection[] {
+  checkArgumentCount('symmetryDirections', arguments.length, 2);
   checkOptions(options, SETTING_KEYS, 'symmetryDirections');
   return analysis(key, options).directions;
 }

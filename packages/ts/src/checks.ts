@@ -129,3 +129,14 @@ export function representable<T>(result: T, who: string): T {
   }
   return result;
 }
+
+/**
+ * Throws a RangeError for a call with more arguments than the function takes (`most`), naming it
+ * under its exported name `what`: a surplus argument is no part of the call a caller meant.
+ */
+export function checkArgumentCount(what: string, argumentCount: number, most: number): void {
+  if (argumentCount > most) {
+    const takes = most === 0 ? 'no argument' : most === 1 ? 'one argument' : `at most ${most} arguments`;
+    throw new RangeError(`${what} takes ${takes}, not ${argumentCount}`);
+  }
+}

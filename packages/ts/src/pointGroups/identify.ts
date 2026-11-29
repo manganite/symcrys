@@ -4,7 +4,7 @@
  * group of a list of operations"). Shared by both entry points.
  */
 
-import { TOLERANCE_KEYS, checkOptions } from '../checks.js';
+import { TOLERANCE_KEYS, checkOptions, checkArgumentCount } from '../checks.js';
 import { det, dot, rotationAbout, trace, type Mat3, type Vec3 } from '../linalg.js';
 import { closedGroup, idealOfClosure, sameWithin } from '../closure.js';
 import { checkCartesianOperations, checkTimeReversal, type CartesianOperation } from '../operations.js';
@@ -136,6 +136,7 @@ export function pointGroupOf(
   operations: readonly CartesianOperation[],
   options?: ToleranceOptions,
 ): IdentifiedPointGroup | undefined {
+  checkArgumentCount('pointGroupOf', arguments.length, 2);
   checkOptions(options, TOLERANCE_KEYS, 'pointGroupOf');
   const tolerance = toleranceOf(options, 'operations');
   checkCartesianOperations(operations, tolerance);
@@ -241,6 +242,7 @@ export function describeOperationsOf(
   operations: readonly CartesianOperation[],
   options?: ToleranceOptions,
 ): readonly CartesianOperationDescription[] {
+  checkArgumentCount('describeOperationsOf', arguments.length, 2);
   checkOptions(options, TOLERANCE_KEYS, 'describeOperationsOf');
   const tolerance = toleranceOf(options, 'operations');
   checkCartesianOperations(operations, tolerance);

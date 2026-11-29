@@ -3,7 +3,7 @@
  * indices"); the change of the coordinate system is in coordinates.ts. Plain integers and matrices in and out.
  */
 
-import { shown, everyEntry } from './checks.js';
+import { shown, everyEntry, checkArgumentCount } from './checks.js';
 import { type Vec3 } from './linalg.js';
 import { deepFreeze } from './freeze.js';
 import { gcd, safeDot, safeProduct, safeSum } from './integers.js';
@@ -39,6 +39,7 @@ function inSafeIntegers<T>(who: string, what: string, f: () => T): T {
 
 /** The indices divided by their greatest common divisor, signs kept. Throws a RangeError for non-integers and for all zeros. */
 export function reduceIndices(indices: readonly number[]): readonly number[] {
+  checkArgumentCount('reduceIndices', arguments.length, 1);
   integers(indices, 'reduceIndices');
   const g = indices.reduce(gcd, 0);
   if (g === 0) throw new RangeError('reduceIndices: all indices are zero');
@@ -51,6 +52,7 @@ export function reduceIndices(indices: readonly number[]): readonly number[] {
  * @remarks Source: Frank, Acta Cryst. 18, 862 (1965), Eq. (22), p. 864.
  */
 export function planeToFourIndices(hkl: Vec3): FourIndices {
+  checkArgumentCount('planeToFourIndices', arguments.length, 1);
   integers(hkl, 'planeToFourIndices', 3);
   if (hkl.every((x) => x === 0)) throw new RangeError('planeToFourIndices: zero vector');
   const i = inSafeIntegers('planeToFourIndices', 'i = −(h + k)', () => -safeSum(hkl[0], hkl[1]));
@@ -63,6 +65,7 @@ export function planeToFourIndices(hkl: Vec3): FourIndices {
  * @remarks Source: Frank, Acta Cryst. 18, 862 (1965), Eq. (21), p. 864.
  */
 export function planeFromFourIndices(hkil: FourIndices): Vec3 {
+  checkArgumentCount('planeFromFourIndices', arguments.length, 1);
   integers(hkil, 'planeFromFourIndices', 4);
   // h + k beyond the safe integers cannot be −i, which is safe: the indices are not of one plane.
   const sum = hkil[0] + hkil[1];
@@ -78,6 +81,7 @@ export function planeFromFourIndices(hkil: FourIndices): Vec3 {
  * @remarks Source: Frank, Acta Cryst. 18, 862 (1965), Eq. (20), p. 864.
  */
 export function directionToFourIndices(uvw: Vec3): FourIndices {
+  checkArgumentCount('directionToFourIndices', arguments.length, 1);
   integers(uvw, 'directionToFourIndices', 3);
   const [u, v, w] = uvw;
   if (u === 0 && v === 0 && w === 0) throw new RangeError('directionToFourIndices: zero vector');
@@ -97,6 +101,7 @@ export function directionToFourIndices(uvw: Vec3): FourIndices {
  * @remarks Source: Frank, Acta Cryst. 18, 862 (1965), Eq. (19), p. 864.
  */
 export function directionFromFourIndices(uvtw: FourIndices): Vec3 {
+  checkArgumentCount('directionFromFourIndices', arguments.length, 1);
   integers(uvtw, 'directionFromFourIndices', 4);
   if (uvtw.every((x) => x === 0)) throw new RangeError('directionFromFourIndices: zero vector');
   const [U, V, T, W] = uvtw;
@@ -113,6 +118,7 @@ export function directionFromFourIndices(uvtw: FourIndices): Vec3 {
  * cross product h₁ × h₂ reduced (so its sign follows the order of the planes), or `undefined` for parallel planes.
  */
 export function zoneAxis(h1: Vec3, h2: Vec3): Vec3 | undefined {
+  checkArgumentCount('zoneAxis', arguments.length, 2);
   integers(h1, 'zoneAxis', 3);
   integers(h2, 'zoneAxis', 3);
   if (h1.every((x) => x === 0) || h2.every((x) => x === 0)) throw new RangeError('zoneAxis: zero vector');
@@ -203,6 +209,7 @@ export function substituteMillerIndices(indices: string, values: MillerValues, f
  * unreadable string, a missing or non-integer value, an unknown key and the face (000).
  */
 export function millerIndices(indices: string, values: MillerValues): Vec3 {
+  checkArgumentCount('millerIndices', arguments.length, 2);
   if (typeof indices !== 'string')
     throw new RangeError(`millerIndices: Miller indices such as 'h,0,l' expected, not ${shown(indices)}`);
   if (values === null || typeof values !== 'object' || Array.isArray(values)) {

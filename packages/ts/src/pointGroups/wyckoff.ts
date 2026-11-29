@@ -5,7 +5,7 @@
  * and Wyckoff positions").
  */
 
-import { checkOptions, pick, SETTING_KEYS, shown, TOLERANCE_KEYS } from '../checks.js';
+import { checkOptions, pick, SETTING_KEYS, shown, TOLERANCE_KEYS, checkArgumentCount } from '../checks.js';
 import { apply, inverse, multiply, normalize, transpose, type Mat3, type Vec3 } from '../linalg.js';
 import { substituteMillerIndices } from '../indices.js';
 import { settingBasis, classSettingData } from './classData.js';
@@ -216,6 +216,7 @@ export function siteSymmetry(
   direction: DirectionInput,
   options?: SettingOptions & ToleranceOptions,
 ): SiteSymmetry {
+  checkArgumentCount('siteSymmetry', arguments.length, 3);
   checkOptions(options, [...SETTING_KEYS, ...TOLERANCE_KEYS], 'siteSymmetry');
   const setting = pick(options, SETTING_KEYS);
   const v = cartesianDirection(key, direction, setting, 'siteSymmetry');

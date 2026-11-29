@@ -10,7 +10,16 @@
  * floating point otherwise, as are points, direction and plane coefficients and the metric.
  */
 
-import { checkFields, checkObject, checkOptions, representable, shown, TOLERANCE_KEYS, everyEntry } from './checks.js';
+import {
+  checkFields,
+  checkObject,
+  checkOptions,
+  representable,
+  shown,
+  TOLERANCE_KEYS,
+  everyEntry,
+  checkArgumentCount,
+} from './checks.js';
 import {
   DENOMINATOR_BOUND_SLACK,
   DENOMINATOR_START_MARGIN,
@@ -460,6 +469,7 @@ export function changeOfCoordinatesWithTimeReversal(
   quantities: CoordinateQuantities,
   options?: ToleranceOptions,
 ): CoordinateChange {
+  checkArgumentCount('changeOfCoordinates', arguments.length, 3);
   // The checks of the records, of P and of the options come first: then every operation is a record.
   const change = spatialChangeOfCoordinates(transformation, quantities, options);
   const ops = (quantities as { readonly operations?: unknown } | null)?.operations;

@@ -69,27 +69,24 @@ describe('every export refuses a surplus argument (#281)', () => {
   });
 
   for (const entry of Object.keys(ENTRY_POINTS) as EntryPoint[]) {
-    it.fails(
-      `${entry}: one argument more than the signatures declare is a RangeError naming the function (#281)`,
-      () => {
-        const missing: string[] = [];
-        for (const [name, value] of Object.entries(ENTRY_POINTS[entry])) {
-          if (typeof value !== 'function') continue;
-          const most = counts[entry].get(name)!;
-          if (!Number.isFinite(most)) continue;
-          const call = calls.find((c) => c.entry === entry && c.name === name && c.args)!;
-          const args = [...call.args!, ...Array(Math.max(0, most - call.args!.length)).fill(undefined), 'surplus'];
-          try {
-            (value as (...a: unknown[]) => unknown)(...args);
-            missing.push(name);
-          } catch (e) {
-            if (!(e instanceof RangeError) || !e.message.includes(name) || !/takes/.test(e.message))
-              missing.push(`${name} (${String(e)})`);
-          }
+    it(`${entry}: one argument more than the signatures declare is a RangeError naming the function (#281)`, () => {
+      const missing: string[] = [];
+      for (const [name, value] of Object.entries(ENTRY_POINTS[entry])) {
+        if (typeof value !== 'function') continue;
+        const most = counts[entry].get(name)!;
+        if (!Number.isFinite(most)) continue;
+        const call = calls.find((c) => c.entry === entry && c.name === name && c.args)!;
+        const args = [...call.args!, ...Array(Math.max(0, most - call.args!.length)).fill(undefined), 'surplus'];
+        try {
+          (value as (...a: unknown[]) => unknown)(...args);
+          missing.push(name);
+        } catch (e) {
+          if (!(e instanceof RangeError) || !e.message.includes(name) || !/takes/.test(e.message))
+            missing.push(`${name} (${String(e)})`);
         }
-        expect(missing, `${entry}: answered or refused otherwise`).toEqual([]);
-      },
-    );
+      }
+      expect(missing, `${entry}: answered or refused otherwise`).toEqual([]);
+    });
   }
 
   it('a call with every declared argument still answers', () => {

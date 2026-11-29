@@ -3,7 +3,7 @@
  * entry points.
  */
 
-import { checkNumbers, checkOptions, SETTING_KEYS, shown, TOLERANCE_KEYS } from '../checks.js';
+import { checkNumbers, checkOptions, SETTING_KEYS, shown, TOLERANCE_KEYS, checkArgumentCount } from '../checks.js';
 import { apply, inverse, normalize, type Mat3, type Vec3 } from '../linalg.js';
 import { checkCartesianOperations, checkOptionalTimeReversal, type DirectionOperation } from '../operations.js';
 import { orbitOfList, siteTolerance } from '../siteSymmetry.js';
@@ -78,6 +78,7 @@ export function orbit(
   indices: FaceIndices | DirectionIndices,
   options?: SettingOptions,
 ): readonly FaceOrbitEntry[] | readonly DirectionOrbitEntry[] {
+  checkArgumentCount('orbit', arguments.length, 3);
   checkOptions(options, SETTING_KEYS, 'orbit');
   if (typeof indices === 'object' && indices !== null && (indices as { cartesian?: unknown }).cartesian !== undefined) {
     throw new RangeError(
@@ -143,6 +144,7 @@ export function orbitOf(
   direction: Vec3,
   options?: ToleranceOptions,
 ): readonly OrbitPole[] {
+  checkArgumentCount('orbitOf', arguments.length, 3);
   checkOptions(options, TOLERANCE_KEYS, 'orbitOf');
   checkOptionalTimeReversal(operations, 'orbitOf');
   const tolerance = siteTolerance(options);

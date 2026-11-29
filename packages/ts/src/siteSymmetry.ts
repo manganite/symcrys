@@ -3,7 +3,7 @@
  * operations leave it fixed (docs/conventions.md, "Site symmetry and Wyckoff positions").
  */
 
-import { checkNumbers, checkOptions, shown, TOLERANCE_KEYS } from './checks.js';
+import { checkNumbers, checkOptions, shown, TOLERANCE_KEYS, checkArgumentCount } from './checks.js';
 import { apply, IDENTITY, multiply, normalize, operatorNorm, type Mat3, type Vec3 } from './linalg.js';
 import { checkGroup, idealOfList } from './closure.js';
 import {
@@ -264,6 +264,7 @@ export function siteSymmetryOf(
   direction: Vec3,
   options?: ToleranceOptions,
 ): SiteSymmetry {
+  checkArgumentCount('siteSymmetryOf', arguments.length, 3);
   checkOptions(options, TOLERANCE_KEYS, 'siteSymmetryOf');
   const tolerance = siteTolerance(options);
   const v = unit(direction);
