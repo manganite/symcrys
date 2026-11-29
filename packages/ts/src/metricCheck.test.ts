@@ -48,7 +48,7 @@ const SKEW3: M = [
 ];
 
 describe('the metric check does not depend on the basis of the cell', () => {
-  it.fails('residualOperationsOf of mmm in a cell with γ = 45°: 1, 2 along c, −1 and m ⊥ c (#311)', () => {
+  it('residualOperationsOf of mmm in a cell with γ = 45°: 1, 2 along c, −1 and m ⊥ c (#311)', () => {
     const ws = matrices3('mmm');
     const expected = keptExactly(ws, SKEW3);
     expect(expected).toHaveLength(4);
@@ -58,7 +58,7 @@ describe('the metric check does not depend on the basis of the cell', () => {
     expect(indicesOf(mops, magnetic.residualOperationsOf(mops, SKEW3 as unknown as magnetic.Mat3))).toEqual(expected);
   });
 
-  it.fails('wyckoffDistances of p2mm in a cell with γ = 45° is refused: the cell is not rectangular (#311)', () => {
+  it('wyckoffDistances of p2mm in a cell with γ = 45° is refused: the cell is not rectangular (#311)', () => {
     expect(() =>
       plane.wyckoffDistances(
         'p2mm',
@@ -73,7 +73,7 @@ describe('the metric check does not depend on the basis of the cell', () => {
     ).toThrow(/contradicts the cell restrictions of p2mm/);
   });
 
-  it.fails('the same cell, scaled by 10⁻³, 1 and 10³ and in two other bases, keeps the same operations (#311)', () => {
+  it('the same cell, scaled by 10⁻³, 1 and 10³ and in two other bases, keeps the same operations (#311)', () => {
     const ws = matrices3('mmm');
     const expected = keptExactly(ws, SKEW3);
     const unimodular: M[] = [
@@ -148,7 +148,7 @@ describe('the metric check does not depend on the basis of the cell', () => {
     expect(classes.residualOperationsOf(classes.operations('6/mmm'), hexagonal)).toHaveLength(24);
   });
 
-  it.fails('a plane cell with γ = 45°, scaled and in another basis, keeps the same operations of p2mm (#311)', () => {
+  it('a plane cell with γ = 45°, scaled and in another basis, keeps the same operations of p2mm (#311)', () => {
     const cell: M = [
       [1, 1e6],
       [0, 1e6],
@@ -226,7 +226,7 @@ describe('the metric check does not depend on the basis of the cell', () => {
       expect(plane.residualOperationsOf(mirror, basis, { tolerance })).toHaveLength(1);
     });
 
-    it.fails(`a shear of a cell with b 10³ times longer than a, just above the tolerance ${tolerance} (#311)`, () => {
+    it(`a shear of a cell with b 10³ times longer than a, just above the tolerance ${tolerance} (#311)`, () => {
       const mirror = [
         {
           matrix: [
@@ -244,65 +244,60 @@ describe('the metric check does not depend on the basis of the cell', () => {
     });
   }
 
-  it.fails(
-    'a valid hexagonal cell in a skew basis keeps all 12 operations of p6mm, or is refused where rounding hides it (#311)',
-    () => {
-      // B = Q·B₀·U: Q a rotation by 0.37 rad, B₀ a hexagonal cell with a = 1.3, U = [[1, N], [0, 1]]·[[1, 0], [1, 1]].
-      // The operations U⁻¹WU are isometries of B by construction.
-      const q = [
-        [Math.cos(0.37), -Math.sin(0.37)],
-        [Math.sin(0.37), Math.cos(0.37)],
-      ];
-      const b0 = [
-        [1.3, -0.65],
-        [0, (1.3 * Math.sqrt(3)) / 2],
-      ];
-      // At N = 1000 the rounding of R in so skew a basis exceeds the default tolerance: only a refusal is right.
-      for (const n of [10, 100, 1000]) {
-        const u = mul(
-          [
-            [1, n],
-            [0, 1],
-          ],
-          [
-            [1, 0],
-            [1, 1],
-          ],
-        );
-        const uInverse = mul(
-          [
-            [1, 0],
-            [-1, 1],
-          ],
-          [
-            [1, -n],
-            [0, 1],
-          ],
-        );
-        expect(mul(uInverse, u)).toEqual([
-          [1, 0],
+  it('a valid hexagonal cell in a skew basis keeps all 12 operations of p6mm, or is refused where rounding hides it (#311)', () => {
+    // B = Q·B₀·U: Q a rotation by 0.37 rad, B₀ a hexagonal cell with a = 1.3, U = [[1, N], [0, 1]]·[[1, 0], [1, 1]].
+    // The operations U⁻¹WU are isometries of B by construction.
+    const q = [
+      [Math.cos(0.37), -Math.sin(0.37)],
+      [Math.sin(0.37), Math.cos(0.37)],
+    ];
+    const b0 = [
+      [1.3, -0.65],
+      [0, (1.3 * Math.sqrt(3)) / 2],
+    ];
+    // At N = 1000 the rounding of R in so skew a basis exceeds the default tolerance: only a refusal is right.
+    for (const n of [10, 100, 1000]) {
+      const u = mul(
+        [
+          [1, n],
           [0, 1],
-        ]);
-        const ops = plane
-          .operations('p6mm')
-          .map((op) => ({ matrix: mul(mul(uInverse, op.matrix as unknown as M), u) }));
-        const basis = mul(mul(q, b0), u) as unknown as plane.Mat2;
-        let kept: readonly unknown[] | undefined;
-        try {
-          kept = plane.residualOperationsOf(ops, basis);
-        } catch (error) {
-          expect(error, `N = ${n}`).toBeInstanceOf(RangeError);
-          expect(n, 'refused only where rounding hides the answer').toBe(1000);
-          continue;
-        }
-        expect(kept, `N = ${n}`).toHaveLength(12);
+        ],
+        [
+          [1, 0],
+          [1, 1],
+        ],
+      );
+      const uInverse = mul(
+        [
+          [1, 0],
+          [-1, 1],
+        ],
+        [
+          [1, -n],
+          [0, 1],
+        ],
+      );
+      expect(mul(uInverse, u)).toEqual([
+        [1, 0],
+        [0, 1],
+      ]);
+      const ops = plane.operations('p6mm').map((op) => ({ matrix: mul(mul(uInverse, op.matrix as unknown as M), u) }));
+      const basis = mul(mul(q, b0), u) as unknown as plane.Mat2;
+      let kept: readonly unknown[] | undefined;
+      try {
+        kept = plane.residualOperationsOf(ops, basis);
+      } catch (error) {
+        expect(error, `N = ${n}`).toBeInstanceOf(RangeError);
+        expect(n, 'refused only where rounding hides the answer').toBe(1000);
+        continue;
       }
-    },
-  );
+      expect(kept, `N = ${n}`).toHaveLength(12);
+    }
+  });
 });
 
 describe('residualOperationsOf refuses a matrix that is no operation of a lattice (det W ≠ ±1)', () => {
-  it.fails('a singular W in the plane, in a cell with different edges and in the square cell (#312)', () => {
+  it('a singular W in the plane, in a cell with different edges and in the square cell (#312)', () => {
     for (const basis of [
       [
         [1, 0],
@@ -329,7 +324,7 @@ describe('residualOperationsOf refuses a matrix that is no operation of a lattic
     }
   });
 
-  it.fails('a W with det 2 in the plane (#312)', () => {
+  it('a W with det 2 in the plane (#312)', () => {
     expect(() =>
       plane.residualOperationsOf(
         [
@@ -348,7 +343,7 @@ describe('residualOperationsOf refuses a matrix that is no operation of a lattic
     ).toThrow(/operation 0 has the determinant 2/);
   });
 
-  it.fails('a singular W in 3D, both entry points (#312)', () => {
+  it('a singular W in 3D, both entry points (#312)', () => {
     const w = [
       [0, 0, 0],
       [0, 1, 0],

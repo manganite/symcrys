@@ -54,14 +54,17 @@ describe('residualOperationsOf of the plane', () => {
     });
   }
 
-  it('takes the tolerance of the metric, relative to the largest entry of G', () => {
+  it('takes the tolerance of the metric, per entry of RᵀR − 1 for R = B·W·B⁻¹', () => {
     const ops = plane.operations('p4mm');
-    // b longer by 10⁻⁵: G differs by about 2·10⁻⁵ relative, above the default 10⁻⁵.
+    // b longer by δ: the fourfold rotation gives R = [[0, −1/(1+δ)], [1+δ, 0]], RᵀR − 1 = diag((1+δ)² − 1,
+    // 1/(1+δ)² − 1), about 2δ: 2·10⁻⁵ for δ = 10⁻⁵, above the default 10⁻⁵.
     const near = cell(1, 1 + 1e-5, 90) as plane.Mat2;
     expect(plane.residualOperationsOf(ops, near)).toHaveLength(4);
     expect(plane.residualOperationsOf(ops, near, { tolerance: 1e-4 })).toHaveLength(8);
-    // A tolerance up to the bound of the metric, 1, which the bound of operations (0.1) would refuse.
-    expect(plane.residualOperationsOf(ops, cell(1, 1.3, 90) as plane.Mat2, { tolerance: 0.5 })).toHaveLength(8);
+    // A tolerance up to the bound of the metric, 1, which the bound of operations (0.1) would refuse:
+    // b = 1.3 gives 1.3² − 1 = 0.69.
+    expect(plane.residualOperationsOf(ops, cell(1, 1.3, 90) as plane.Mat2, { tolerance: 0.8 })).toHaveLength(8);
+    expect(plane.residualOperationsOf(ops, cell(1, 1.3, 90) as plane.Mat2, { tolerance: 0.6 })).toHaveLength(4);
     expect(() => plane.residualOperationsOf(ops, near, { tolerance: 1 })).toThrow(RangeError);
   });
 

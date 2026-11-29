@@ -9,6 +9,7 @@ import { apply, cross, dot, inverse, isSingular, multiply, transpose, type Mat3,
 import { checkTimeReversal, type CartesianOperation as MagneticOperation } from './operations.js';
 import { FLAT_CELL_RADICAND, INTEGER_EPSILON, toleranceOf, type ToleranceOptions } from './tolerances.js';
 import { deepFreeze } from './freeze.js';
+import { checkLatticeOperation, keepsMetricOf } from './metricCheck.js';
 
 /** The lattice parameters of a cell: edge lengths and angles in degrees (α between b and c, β between a and c, γ between a and b). */
 export interface LatticeParameters {
@@ -247,8 +248,11 @@ export function faceNormal(basis: Mat3, hkl: Vec3): Vec3 {
  * on the coordinates of a lattice direction, as `operations` gives them) with WᵀGW = G, G the metric
  * tensor of `basis`. It is the point symmetry of a distorted lattice among the operations of a group;
  * the list is taken as it is, not closed into a group, and the kept operations are the ones of the
- * list, in its order. The deviation counts relative to the largest entry of G (`tolerance`, default
- * `EPSILON`), so the result does not depend on the unit of the edge lengths.
+ * list, in its order. The deviation is measured in the Cartesian frame: the largest entry of
+ * RᵀR − 1 for R = B·W·B⁻¹, below `tolerance` (default `EPSILON`), so the result depends neither on
+ * the unit of the edge lengths nor on the basis of the cell. Throws a RangeError for a W that is not
+ * an integer matrix with det W = ±1, and where the basis is so skew that rounding hides whether W
+ * keeps its metric (pass a reduced basis then).
  */
 export function residualOperationsOf<T extends CellOperation>(
   operations: readonly T[],
@@ -257,7 +261,6 @@ export function residualOperationsOf<T extends CellOperation>(
 ): readonly T[] {
   checkOptions(options, TOLERANCE_KEYS, 'residualOperationsOf');
   checkBasis(basis, 'residualOperationsOf');
-  const g = metricTensor(basis);
   const tolerance = toleranceOf(options, 'metric');
   if (!Array.isArray(operations)) throw new RangeError('residualOperationsOf: operations must be a list');
   // Array.from: a hole of a sparse list is undefined, and refused, not skipped.
@@ -278,13 +281,10 @@ export function residualOperationsOf<T extends CellOperation>(
       );
     }
   });
-  const scale = Math.max(...g.flat().map(Math.abs));
+  operations.forEach((op, i) => checkLatticeOperation(op.matrix, i, 'residualOperationsOf'));
   // The list is frozen, not the operations in it, which are the caller's.
   return Object.freeze(
-    operations.filter((op) => {
-      const m = multiply(multiply(transpose(op.matrix), g), op.matrix);
-      return m.every((row, i) => row.every((x, j) => Math.abs(x - g[i][j]) < tolerance * scale));
-    }),
+    operations.filter((op, i) => keepsMetricOf(op.matrix, basis, tolerance, i, 'residualOperationsOf')),
   );
 }
 
@@ -303,8 +303,8 @@ export interface MagneticCellOperation extends CellOperation {
  * The operations of a list that keep the metric of a cell: W with WᵀGW = G, G the metric tensor
  * of `basis`. The operations are read by `matrix`, the integer matrix W on lattice coordinates, as
  * `operations` gives them; the list is taken as it is and the kept operations are the ones of the list, in its
- * order. The deviation counts relative to the largest entry of G (`tolerance`, default `EPSILON`).
- * Every operation must say whether it is combined with time reversal (`timeReversal`), which is
+ * order. The deviation is measured as in `residualOperationsOf`: the largest entry of RᵀR − 1 for
+ * R = B·W·B⁻¹ (`tolerance`, default `EPSILON`). Every operation must say whether it is combined with time reversal (`timeReversal`), which is
  * kept; one that does not (an operation of the crystallographic API) is a RangeError.
  */
 export function residualMagneticOperationsOf<T extends MagneticCellOperation>(

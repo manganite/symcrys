@@ -6,6 +6,27 @@ All notable changes to symcrys are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `residualOperationsOf` (all three entry points) and the check of the cell restrictions of
+  `wyckoffDistances` measure whether W keeps the metric in the Cartesian frame: the largest entry of
+  RᵀR − 1 for R = B·W·B⁻¹, below `tolerance` (#311). The answer no longer depends on the basis in
+  which the cell is given. Before, the deviation of WᵀGW from G counted relative to the largest
+  entry of G, which a long edge made small: a cell with a = (1, 0), b = (10⁶, 10⁶), γ = 45°, kept
+  all of p2mm and of mmm, and `wyckoffDistances('p2mm', …)` measured in it. A sheared long cell kept
+  a mirror up to a shear of 10³ times the tolerance. A valid cell in a skew basis lost operations
+  without notice (a hexagonal cell in the basis `B·[[1, 1000], [0, 1]]·[[1, 0], [1, 1]]` kept 4 of
+  the 12 operations of p6mm). Where the basis is so skew that rounding can hide the answer, a
+  RangeError now asks for a reduced basis; a cell from `latticeFromParameters` is reduced. The
+  columns of the basis are scaled to length 1 first, so that a cell with edges of 10²⁰⁰ and 10⁻²⁰⁰
+  keeps its operations (`diag(1e200, 1, 1e-200)` kept none of mmm). For a cell with edges of equal
+  length the tolerance measures as before. Affected since 0.8.0 (`symcrys`), 0.13.0
+  (`symcrys/plane`) and 0.16.0 (the cell check of `wyckoffDistances`).
+- `residualOperationsOf` (all three entry points) refuses a matrix W with det W ≠ ±1, which is
+  no operation of a lattice, naming it (#312). Before, such a matrix was dropped or, in a cell with
+  edges of different lengths, kept (`[[0, 0], [0, 1]]` in `diag(1, 1e6)`). Affected since 0.8.0
+  (`symcrys`) and 0.13.0 (`symcrys/plane`).
+
 ## [0.16.0] - 2026-11-29
 
 The three reviews of 0.15.0 carried out (#234): input that was answered silently and wrongly is

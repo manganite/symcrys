@@ -1007,10 +1007,11 @@ def residual_operations_of(
     """The operations of a list that keep the metric of a cell: W with WᵀGW = G, G the metric tensor
     of ``basis``. The operations are read by ``matrix``, the integer matrix W on lattice
     coordinates, as ``operations`` gives them; the list is taken as it is and the kept operations
-    are the ones of the list, in its order. The deviation counts relative to the largest entry of G
-    (``tolerance``, default ``EPSILON``). Every operation must say whether it is combined with time
-    reversal (``time_reversal``), which is kept; one that does not (an operation of the
-    crystallographic API) raises SymcrysError.
+    are the ones of the list, in its order. The deviation is measured as in
+    ``residual_operations_of``: the largest entry of RᵀR − 1 for R = B·W·B⁻¹ (``tolerance``, default
+    ``EPSILON``). Every operation must say whether it is combined with time reversal
+    (``time_reversal``), which is kept; one that does not (an operation of the crystallographic API)
+    raises SymcrysError.
 
     Parameters
     ----------

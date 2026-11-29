@@ -551,7 +551,9 @@ def test_residual_operations_of_in_both_apis() -> None:
     ops = symcrys.operations("4/mmm")
     cell = symcrys.lattice_from_parameters(a=2, b=2.1, c=3, alpha=90, beta=90, gamma=90)
     assert len(symcrys.residual_operations_of(ops, cell)) == 8
-    assert len(symcrys.residual_operations_of(ops, cell, tolerance=0.1)) == 16
+    # The fourfold rotation maps a onto b: R has the entries 2.1/2 and 2/2.1, RᵀR − 1 at most (2.1/2)² − 1 = 0.1025.
+    assert len(symcrys.residual_operations_of(ops, cell, tolerance=0.1)) == 8
+    assert len(symcrys.residual_operations_of(ops, cell, tolerance=0.2)) == 16
     mops = magnetic.operations("4/mmm")
     assert len(magnetic.residual_operations_of(mops, cell)) == 8
     assert all("time_reversal" in op for op in magnetic.residual_operations_of(mops, cell))
