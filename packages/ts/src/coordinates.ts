@@ -10,7 +10,7 @@
  * floating point otherwise, as are points, direction and plane coefficients and the metric.
  */
 
-import { checkFields, checkObject, checkOptions, shown, TOLERANCE_KEYS, everyEntry } from './checks.js';
+import { checkFields, checkObject, checkOptions, representable, shown, TOLERANCE_KEYS, everyEntry } from './checks.js';
 import {
   DENOMINATOR_BOUND_SLACK,
   DENOMINATOR_START_MARGIN,
@@ -301,7 +301,7 @@ function transform(
       return { matrix: floats(W1), translation: floatApply(Qf, shifted) };
     });
   }
-  return result as unknown as GenericChange;
+  return representable(result, who) as unknown as GenericChange;
 }
 
 // --- the three-dimensional API (symcrys, symcrys/magnetic) -------------------------------------------

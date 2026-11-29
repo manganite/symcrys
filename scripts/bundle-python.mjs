@@ -42,6 +42,7 @@ const entry = `
 import * as classes from ${JSON.stringify(dist.replaceAll('\\', '/'))};
 import * as magnetic from ${JSON.stringify(dist.replaceAll('\\', '/').replace(/index\.js$/, 'magnetic.js'))};
 import * as plane from ${JSON.stringify(dist.replaceAll('\\', '/').replace(/index\.js$/, 'plane.js'))};
+import { resultJson } from ${JSON.stringify(fileURLToPath(new URL('./python-result.mjs', import.meta.url)).replaceAll('\\', '/'))};
 const failure = (e) => ({ error: { name: (e && e.name) || 'Error', message: String((e && e.message) || e) } });
 const entries = { '': classes, 'magnetic.': magnetic, 'plane.': plane };
 const find = (name) => {
@@ -55,7 +56,7 @@ globalThis.__symcrys = {
     try {
       const f = find(name);
       if (typeof f !== 'function') throw new TypeError(name + ' is not a function of symcrys');
-      return JSON.stringify({ result: f(...JSON.parse(argsJson)) });
+      return resultJson(name, f(...JSON.parse(argsJson)));
     } catch (e) {
       return JSON.stringify(failure(e));
     }

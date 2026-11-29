@@ -4,8 +4,8 @@
  * coordinates, as `latticeBasis` gives it; lengths in any unit, angles in degrees.
  */
 
-import { checkFields, checkObject, checkOptions, shown, TOLERANCE_KEYS, everyEntry } from './checks.js';
-import { apply, cross, dot, inverse, isSingular, multiply, transpose, type Mat3, type Vec3 } from './linalg.js';
+import { checkFields, checkObject, checkOptions, representable, shown, TOLERANCE_KEYS, everyEntry } from './checks.js';
+import { apply, columnLengths, cross, dot, inverse, isSingular, transpose, type Mat3, type Vec3 } from './linalg.js';
 import { checkTimeReversal, type CartesianOperation as MagneticOperation } from './operations.js';
 import { FLAT_CELL_RADICAND, INTEGER_EPSILON, toleranceOf, type ToleranceOptions } from './tolerances.js';
 import { deepFreeze } from './freeze.js';
@@ -175,6 +175,7 @@ function checkBasis(basis: Mat3, who: string): void {
 export function latticeParameters(basis: Mat3): LatticeParameters {
   checkBasis(basis, 'latticeParameters');
   const [a, b, c] = columns(basis);
+  // norm and angleOf scale their vectors, so the edges of a cell may lie near either end of the range.
   return deepFreeze({
     a: norm(a),
     b: norm(b),
@@ -185,19 +186,34 @@ export function latticeParameters(basis: Mat3): LatticeParameters {
   });
 }
 
-/** The metric tensor G = AᵀA of a basis A (columns a, b, c): g_ij = a_i · a_j, in the unit of the edge lengths squared. */
+/**
+ * The metric tensor G = AᵀA of a basis A (columns a, b, c): g_ij = a_i · a_j, in the unit of the edge
+ * lengths squared. Throws a RangeError for a singular basis and for a metric that a double cannot
+ * hold (an entry beyond about 1.8·10³⁰⁸, or the square of an edge below the smallest double).
+ */
 export function metricTensor(basis: Mat3): Mat3 {
   checkBasis(basis, 'metricTensor');
-  return deepFreeze(multiply(transpose(basis), basis));
+  // g_ij = |a_i|·|a_j|·(â_i · â_j): no product of two entries overflows or vanishes where g_ij does not.
+  const lengths = columnLengths(basis);
+  const unit = columns(basis).map((v, j) => v.map((x) => x / lengths[j]) as unknown as Vec3);
+  const g = unit.map((u, i) => unit.map((v, j) => lengths[i] * lengths[j] * dot(u, v) + 0)) as unknown as Mat3;
+  representable(g, 'metricTensor');
+  if (!g.every((row, i) => row[i] > 0)) {
+    throw new RangeError(
+      'metricTensor: the result cannot be represented: the square of an edge length lies below the smallest double',
+    );
+  }
+  return deepFreeze(g);
 }
 
 /**
  * The reciprocal basis B = A⁻ᵀ of a basis A (columns a, b, c) as the columns a*, b*, c*, with
- * a_i · a*_j = δ_ij (no factor 2π), in the inverse unit of the edge lengths.
+ * a_i · a*_j = δ_ij (no factor 2π), in the inverse unit of the edge lengths. Throws a RangeError
+ * for a singular basis and for an entry beyond the range of a double.
  */
 export function reciprocalBasis(basis: Mat3): Mat3 {
   checkBasis(basis, 'reciprocalBasis');
-  return deepFreeze(transpose(inverse(basis)));
+  return deepFreeze(representable(transpose(inverse(basis)), 'reciprocalBasis'));
 }
 
 function vector(v: Vec3, name: string): Vec3 {
@@ -208,15 +224,51 @@ function vector(v: Vec3, name: string): Vec3 {
   return v;
 }
 
-/** The angle in degrees between two vectors, from atan2 of |u × v| and u · v. */
+/** `v` divided by its largest component in magnitude: a vector of the same direction with entries of at most 1. */
+const scaled = (v: Vec3): Vec3 => {
+  const m = Math.max(Math.abs(v[0]), Math.abs(v[1]), Math.abs(v[2]));
+  return [v[0] / m, v[1] / m, v[2] / m];
+};
+
+/**
+ * The angle in degrees between two vectors, from atan2 of |u × v| and u · v, each vector scaled by its
+ * largest component first, so that neither product overflows or vanishes.
+ */
 function angleOf(u: Vec3, v: Vec3): number {
-  return Math.atan2(norm(cross(u, v)), dot(u, v)) / DEG + 0;
+  const [p, q] = [scaled(u), scaled(v)];
+  return Math.atan2(norm(cross(p, q)), dot(p, q)) / DEG + 0;
+}
+
+/**
+ * The Cartesian direction of `uvw` in `basis`, up to a positive factor: Ã·(D·uvw) with the columns
+ * Ã of length 1 and D their lengths, both D and uvw scaled to entries of at most 1.
+ */
+function cartesianDirection(basis: Mat3, uvw: Vec3): Vec3 {
+  const lengths = columnLengths(basis);
+  const longest = Math.max(...lengths);
+  const u = scaled(uvw).map((x, j) => (x * lengths[j]) / longest) as unknown as Vec3;
+  return [0, 1, 2].map((i) => [0, 1, 2].reduce((s, j) => s + (basis[i][j] / lengths[j]) * u[j], 0)) as unknown as Vec3;
+}
+
+/**
+ * The Cartesian direction of the normal of the plane `hkl` in `basis`, up to a positive factor:
+ * h·a* + k·b* + l·c* = Ã⁻ᵀ·(D⁻¹·hkl), with D⁻¹ and hkl scaled to entries of at most 1.
+ */
+function planeNormal(basis: Mat3, hkl: Vec3): Vec3 {
+  const lengths = columnLengths(basis);
+  const shortest = Math.min(...lengths);
+  const unit = [0, 1, 2].map((i) => [0, 1, 2].map((j) => basis[i][j] / lengths[j])) as unknown as Mat3;
+  const h = scaled(hkl).map((x, j) => (x * shortest) / lengths[j]) as unknown as Vec3;
+  return apply(transpose(inverse(unit)), h);
 }
 
 /** The angle in degrees between two lattice directions [uvw] (coordinates in the basis, columns a, b, c), 0° to 180°. Throws a RangeError for a zero vector. */
 export function angleBetweenDirections(basis: Mat3, direction1: Vec3, direction2: Vec3): number {
   checkBasis(basis, 'angleBetweenDirections');
-  return angleOf(apply(basis, vector(direction1, 'direction1')), apply(basis, vector(direction2, 'direction2')));
+  return angleOf(
+    cartesianDirection(basis, vector(direction1, 'direction1')),
+    cartesianDirection(basis, vector(direction2, 'direction2')),
+  );
 }
 
 /**
@@ -226,8 +278,7 @@ export function angleBetweenDirections(basis: Mat3, direction1: Vec3, direction2
  */
 export function angleBetweenPlanes(basis: Mat3, plane1: Vec3, plane2: Vec3): number {
   checkBasis(basis, 'angleBetweenPlanes');
-  const b = reciprocalBasis(basis);
-  return angleOf(apply(b, vector(plane1, 'plane1')), apply(b, vector(plane2, 'plane2')));
+  return angleOf(planeNormal(basis, vector(plane1, 'plane1')), planeNormal(basis, vector(plane2, 'plane2')));
 }
 
 /**
@@ -238,7 +289,7 @@ export function angleBetweenPlanes(basis: Mat3, plane1: Vec3, plane2: Vec3): num
  */
 export function faceNormal(basis: Mat3, hkl: Vec3): Vec3 {
   checkBasis(basis, 'faceNormal');
-  const v = apply(reciprocalBasis(basis), vector(hkl, 'hkl'));
+  const v = scaled(planeNormal(basis, vector(hkl, 'hkl')));
   const n = norm(v);
   return Object.freeze(v.map((x) => x / n + 0)) as unknown as Vec3;
 }

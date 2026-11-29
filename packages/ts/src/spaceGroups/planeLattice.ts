@@ -8,7 +8,7 @@
 
 import { checkLatticeOperation, keepsMetric } from '../metricCheck.js';
 import { FLAT_CELL_RATIO, INTEGER_EPSILON, SINGULAR_RATIO } from '../tolerances.js';
-import { checkFields, checkObject, shown, everyEntry } from '../checks.js';
+import { checkFields, checkObject, representable, shown, everyEntry } from '../checks.js';
 import { nullspace } from '../integers.js';
 import type { PlaneSystem } from './planeGroupData.js';
 import {
@@ -222,8 +222,8 @@ export function planeLatticeFromParameters(p: LatticeParameters, who: string): M
 
 /**
  * The columns a, b of a basis, checked: two rows of two finite numbers, and regular by the criterion
- * of the point groups (`isSingular`): the product of the column lengths finite and not zero, the
- * determinant above 10⁻⁹ of it, so that no later product overflows or vanishes.
+ * of the point groups (`isSingular`): with the columns scaled to length 1, the determinant above
+ * 10⁻⁹, whatever the scale of the columns.
  */
 export function planeBasisColumns(basis: unknown, who: string): [readonly number[], readonly number[]] {
   const ok =
@@ -236,9 +236,11 @@ export function planeBasisColumns(basis: unknown, who: string): [readonly number
     );
   if (!ok) throw new RangeError(`${who}: the basis must be a 2 × 2 matrix of finite numbers, not ${shown(basis)}`);
   const b = basis as unknown as Mat2;
-  const bound = Math.hypot(b[0][0], b[1][0]) * Math.hypot(b[0][1], b[1][1]);
-  const det = b[0][0] * b[1][1] - b[0][1] * b[1][0];
-  if (!(Number.isFinite(bound) && bound > 0 && Math.abs(det) > SINGULAR_RATIO * bound)) {
+  const la = Math.hypot(b[0][0], b[1][0]);
+  const lb = Math.hypot(b[0][1], b[1][1]);
+  const lengths = Number.isFinite(la) && Number.isFinite(lb) && la > 0 && lb > 0;
+  const det = lengths ? (b[0][0] / la) * (b[1][1] / lb) - (b[0][1] / lb) * (b[1][0] / la) : 0;
+  if (!(Math.abs(det) > SINGULAR_RATIO)) {
     throw new RangeError(`${who}: singular basis ${shown(basis)}`);
   }
   return [
@@ -253,21 +255,33 @@ export const dot2 = (u: readonly number[], v: readonly number[]): number => u[0]
 /** The parameters a, b, γ of a basis (columns a, b), independent of its orientation and handedness. */
 export function planeLatticeParameters(basis: unknown, who: string): LatticeParameters {
   const [a, b] = planeBasisColumns(basis, who);
-  const cross = a[0] * b[1] - a[1] * b[0];
-  return {
-    a: Math.hypot(a[0], a[1]),
-    b: Math.hypot(b[0], b[1]),
-    gamma: Math.atan2(Math.abs(cross), dot2(a, b)) / DEG + 0,
-  };
+  const la = Math.hypot(a[0], a[1]);
+  const lb = Math.hypot(b[0], b[1]);
+  // The angle from the unit vectors, so that neither product overflows or vanishes.
+  const [u, v] = [a.map((x) => x / la), b.map((x) => x / lb)];
+  const cross = u[0] * v[1] - u[1] * v[0];
+  return { a: la, b: lb, gamma: Math.atan2(Math.abs(cross), dot2(u, v)) / DEG + 0 };
 }
 
 /** The metric tensor G = AᵀA of a basis A (columns a, b). */
 export function planeMetricTensor(basis: unknown, who: string): Mat2 {
   const [a, b] = planeBasisColumns(basis, who);
-  return [
-    [dot2(a, a), dot2(a, b)],
-    [dot2(b, a), dot2(b, b)],
+  // g_ij = |a_i|·|a_j|·(â_i · â_j): no product overflows or vanishes where g_ij does not.
+  const la = Math.hypot(a[0], a[1]);
+  const lb = Math.hypot(b[0], b[1]);
+  const [u, v] = [a.map((x) => x / la), b.map((x) => x / lb)];
+  const ab = la * lb * dot2(u, v) + 0;
+  const g: Mat2 = [
+    [la * la, ab],
+    [ab, lb * lb],
   ];
+  representable(g, who);
+  if (!(g[0][0] > 0 && g[1][1] > 0)) {
+    throw new RangeError(
+      `${who}: the result cannot be represented: the square of an edge length lies below the smallest double`,
+    );
+  }
+  return g;
 }
 
 /**
@@ -323,10 +337,17 @@ export function planeResidualOperations<T extends { readonly matrix: readonly (r
 /** The reciprocal basis A⁻ᵀ of a basis A (columns a, b) as the columns a*, b*, with a_i · a*_j = δ_ij. */
 export function planeReciprocalBasis(basis: unknown, who: string): Mat2 {
   const [a, b] = planeBasisColumns(basis, who);
-  const det = a[0] * b[1] - a[1] * b[0];
-  // A = [[a0, b0], [a1, b1]]; A⁻¹ = [[b1, -b0], [-a1, a0]] / det; A⁻ᵀ = [[b1, -a1], [-b0, a0]] / det.
-  return [
-    [b[1] / det + 0, -a[1] / det + 0],
-    [-b[0] / det + 0, a[0] / det + 0],
-  ];
+  // A = Ã·D with unit columns: A⁻ᵀ = Ã⁻ᵀ·D⁻¹, so that the determinant neither overflows nor vanishes.
+  const la = Math.hypot(a[0], a[1]);
+  const lb = Math.hypot(b[0], b[1]);
+  const [u, v] = [a.map((x) => x / la), b.map((x) => x / lb)];
+  const det = u[0] * v[1] - u[1] * v[0];
+  // Ã = [[u0, v0], [u1, v1]]; Ã⁻ᵀ = [[v1, -u1], [-v0, u0]] / det; column j divided by the length of edge j.
+  return representable(
+    [
+      [v[1] / det / la + 0, -u[1] / det / lb + 0],
+      [-v[0] / det / la + 0, u[0] / det / lb + 0],
+    ] as Mat2,
+    who,
+  );
 }

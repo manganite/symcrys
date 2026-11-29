@@ -5,7 +5,7 @@
  * per pair, as ITC defines the quantity.
  */
 
-import { checkOptions, shown, everyEntry } from '../checks.js';
+import { checkOptions, representable, shown, everyEntry } from '../checks.js';
 import { deepFreeze } from '../freeze.js';
 import { toleranceOf, type ToleranceOptions } from '../tolerances.js';
 import { type TensorPropertyName } from './propertyTable.js';
@@ -230,7 +230,7 @@ export function toVoigt(
     if (index.length === 1) (out as number[])[index[0]] = value;
     else (out as number[][])[index[0]][index[1]] = value;
   }
-  return deepFreeze(out);
+  return deepFreeze(representable(out, 'toVoigt'));
 }
 
 /**
@@ -282,5 +282,5 @@ export function fromVoigt(
     out[o] = v / factor + 0;
   }
   checkSymmetry(out, rank, perms, tolerance, who);
-  return deepFreeze(out);
+  return deepFreeze(representable(out, who));
 }

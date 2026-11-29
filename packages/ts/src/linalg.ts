@@ -151,27 +151,40 @@ export function matricesEqual(a: Mat3, b: Mat3): boolean {
   return true;
 }
 
+/** The lengths of the columns of `a`. */
+export const columnLengths = (a: Mat3): [number, number, number] =>
+  [0, 1, 2].map((j) => Math.hypot(a[0][j], a[1][j], a[2][j])) as [number, number, number];
+
 /**
- * True if `a` is singular within rounding: |det a| at most `SINGULAR_RATIO` times the product of
- * its column lengths. The one criterion for `inverse` and for the bases of the cell functions. Also
- * true for a zero column and for a matrix with NaN or an infinite entry.
+ * True if `a` is singular within rounding: with its columns scaled to length 1, |det| at most
+ * `SINGULAR_RATIO`, so that the criterion does not depend on the scale of the columns (a basis of
+ * edges 10²⁰⁰ or 10⁻²⁰⁰ is regular). The one criterion for `inverse` and for the bases of the cell
+ * functions. Also true for a zero column and for a matrix with NaN or an infinite entry.
  */
 export function isSingular(a: Mat3): boolean {
-  const bound = [0, 1, 2].reduce((p, j) => p * Math.hypot(a[0][j], a[1][j], a[2][j]), 1);
+  const lengths = columnLengths(a);
+  if (!lengths.every((l) => Number.isFinite(l) && l > 0)) return true;
   // A comparison that is false for NaN, so a matrix with NaN counts as singular.
-  return !(Number.isFinite(bound) && Math.abs(det(a)) > SINGULAR_RATIO * bound);
+  return !(Math.abs(det(build((i, j) => a[i][j] / lengths[j]))) > SINGULAR_RATIO);
 }
 
-/** The inverse of a regular matrix (by the adjugate); throws for a singular one (`isSingular`), whatever the scale of its entries. */
+/**
+ * The inverse of a regular matrix (by the adjugate of the matrix with its columns scaled to length
+ * 1, A = Ã·D, so A⁻¹ = D⁻¹·Ã⁻¹); throws for a singular one (`isSingular`), whatever the scale of its
+ * entries. An entry of the inverse beyond the range of a double is infinite; the functions that
+ * return one check their result.
+ */
 export function inverse(a: Mat3): Mat3 {
   if (isSingular(a)) throw new RangeError('inverse: singular matrix');
-  const d = det(a);
+  const lengths = columnLengths(a);
+  const u = build((i, j) => a[i][j] / lengths[j]);
+  const d = det(u);
   const c = (i: number, j: number): number => {
     const [r0, r1] = [0, 1, 2].filter((k) => k !== i);
     const [s0, s1] = [0, 1, 2].filter((k) => k !== j);
-    return a[r0][s0] * a[r1][s1] - a[r0][s1] * a[r1][s0];
+    return u[r0][s0] * u[r1][s1] - u[r0][s1] * u[r1][s0];
   };
-  return build((i, j) => ((i + j) % 2 === 0 ? 1 : -1) * (c(j, i) / d));
+  return build((i, j) => (((i + j) % 2 === 0 ? 1 : -1) * (c(j, i) / d)) / lengths[i]);
 }
 
 /** The transformed matrix s·a·sᵀ, for an orthogonal s. */

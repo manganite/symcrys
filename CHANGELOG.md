@@ -8,6 +8,28 @@ All notable changes to symcrys are recorded here. The format follows
 
 ### Fixed
 
+- A result that a double cannot hold is a RangeError, and a result that it can hold is given
+  (#313). Before, such results were `Infinity` in TypeScript and `nan` in Python, the `null` that
+  JSON makes of an infinity, and some came out finite and wrong:
+  - `rotateTensor` and `rotateTensors` of [1.7e308, 1.7e308, 0] by 45° gave `[0, Infinity, 0]`;
+    `toVoigt` with the factor 2 of an entry 1e308 gave `Infinity`; `changeOfCoordinates` of a
+    point, a direction, a plane or a metric beyond the range gave `Infinity`; now each is refused.
+  - `metricTensor` of `diag(1e200, 1, 1e-200)` gave `Infinity` and 0, of `diag(1, 1, 1e-200)` a
+    singular metric with g₃₃ = 0, in all three entry points; now refused.
+  - `angleBetweenDirections` of [s, 0, 0] and [s, 2s, 0] gave 45° for s = 10²⁰⁰ and 0° for
+    s = 10⁻²⁰⁰ or 10⁻³²⁰, of [10⁻³²⁰, 0, 0] and [0, 10⁻³²⁰, 0] 0°; `faceNormal` of
+    (10⁻³²⁰, 0, 10⁻³²⁰) (0.7072, 0, 0.7072); now atan 2, 90° and (√½, 0, √½): the vectors are
+    scaled first, as in `angleBetweenPlanes`, `latticeParameters` and the normalisations.
+  - A regular basis whose determinant overflows or underflows, such as 10²⁰⁰·1 or 10⁻²⁰⁰·1, was
+    refused as "singular basis" by the cell functions, `latticeFromParameters` of the plane with
+    edges of 10³⁰⁸ included; it is singular now only by its columns scaled to length 1. Its angles,
+    parameters, normals and reciprocal basis are given (`reciprocalBasis(1e-200·1)` = 10²⁰⁰·1),
+    `reciprocalBasis(1e-310·1)` is refused as a result beyond the range, and `wyckoffDistances`
+    in 10¹⁶⁰·1 gives the distances scaled (it refused the basis).
+  - The Python layer refuses a result that holds a number that is not finite as an internal error
+    (`SymcrysInternalError`), so that no function passes `nan` on.
+    Affected: `rotateTensor` since 0.4.0, `rotateTensors` since 0.16.0, the others since they
+    exist.
 - `residualOperationsOf` (all three entry points) and the check of the cell restrictions of
   `wyckoffDistances` measure whether W keeps the metric in the Cartesian frame: the largest entry of
   RᵀR − 1 for R = B·W·B⁻¹, below `tolerance` (#311). The answer no longer depends on the basis in
@@ -119,8 +141,9 @@ generates no finite group in `isEnantiomorphicOf`.
   metric (#238). A new option `tolerance` (default `EPSILON`) sets how closely the metric is kept,
   relative to its largest entry, as in `residualOperationsOf`. Before, `wyckoffDistances('p4', …,
 { basis: [[2, 0], [0, 3]] })` measured in a cell that no square lattice has. A basis whose
-  products overflow or vanish (entries of 10²⁰⁰ or 10⁻²⁰⁰) is refused, as `metricTensor` refuses
-  it: the two compute the metric in one place now.
+  products overflow or vanish (entries of 10²⁰⁰ or 10⁻²⁰⁰) is refused; `metricTensor` did not refuse
+  it in 0.16.0 but gave `Infinity` or 0, and from 0.16.1 on `wyckoffDistances` takes such a basis and
+  scales its distances (0.16.1, "Fixed").
 - **Breaking:** the tolerance of a direction or a point measures the distance to the symmetry
   element, the same for every kind of element (#235). `siteSymmetry`, `siteSymmetryOf`,
   `wyckoffPosition` and `orbitOf` (both point-group entry points) and `siteSymmetryOf`, `orbitOf` of
