@@ -8,6 +8,14 @@ All notable changes to symcrys are recorded here. The format follows
 
 ### Fixed
 
+- `siteSymmetryOf` and `orbitOf` (both point-group entry points) take any finite group of
+  orthogonal matrices, crystallographic or not, as the functions that close a list do (#315): the
+  powers of an operation are taken up to the order of the group. Before, a group with an operation
+  of order above 6 (the rotations of C7, C8, C10, C12, D8, the rotoinversion 8̄) failed with an
+  internal error (Python `SymcrysInternalError`). A list of more than 200 operations is a
+  RangeError, as for the functions that close a list; 0.15.0 answered such lists (C201), which
+  0.16.0 failed on as well. Affected since 0.16.0; 0.15.0 answered the groups of at most 200
+  operations.
 - Python: the input is checked on the raw input, before a conversion loses its shape, its mask or
   its dtype (#314). Refused now with a SymcrysError, where the layer answered:
   - an empty bare array of the wrong shape (`point_group_of(np.empty((0, 2, 2)))` was the group 1),
