@@ -60,7 +60,8 @@ const PERMUTATIONS: [([usize; 3], bool); 6] = [
     ([1, 0, 2], true),
 ];
 
-/// The plain f64 computations, in the order of the crate.
+/// The plain f64 computations, in the order the crate states for each operation: the definition
+/// that the crate's results must equal bit for bit wherever these stay in the normal range.
 mod plain {
     use super::PERMUTATIONS;
 
@@ -201,6 +202,64 @@ proptest! {
                 }
             }
         }
+    }
+
+    #[test]
+    fn beyond_the_plain_range_results_are_the_plain_ones_scaled(
+        m in matrix(spanning()),
+        b in matrix(spanning()),
+        u in vector(spanning()),
+        v in vector(spanning()),
+        k in prop_oneof![-700_i32..=-301, 301_i32..=700],
+    ) {
+        // The inputs are in the plain range; scaled by 2^k they leave it, so the crate computes on
+        // its wide numbers, which must give the plain result scaled by 2^k (2^nk for a product of
+        // n), bit for bit, wherever that is a normal number.
+        // x · 2^(n·k), by steps of 2^(±k/2) that are exact while the values stay normal.
+        let scale = |x: f64, n: i32| -> f64 {
+            let (half, rest) = if n >= 0 { (k / 2, k - k / 2) } else { (-(k / 2), -(k - k / 2)) };
+            (0..n.abs()).fold(x, |y, _| y * pow2(half) * pow2(rest))
+        };
+        let up = |x: f64| scale(x, 1);
+        let (rows, (a, w)) = (*m.rows(), (*u.components(), *v.components()));
+        let (ms, bs, us, vs) = (m.map(up), b.map(up), u.map(up), v.map(up));
+        // A scaled plain result to compare with: normal, or zero because the plain one is.
+        let comparable = |plain: f64, scaled: f64| if plain == 0.0 { scaled == 0.0 } else { scaled.is_normal() };
+        let check = |got: symcrys_next::Result<f64>, plain: f64, n: i32| -> bool {
+            let expected = scale(plain, n);
+            !comparable(plain, expected) || got.is_ok_and(|x| same(x, expected))
+        };
+        prop_assert!(check(ms.det(), plain::det(&rows), 3));
+        prop_assert!(check(us.dot(&vs), plain::dot(&a, &w), 2));
+        prop_assert!(check(us.norm(), plain::dot(&a, &a).sqrt(), 1));
+        prop_assert!(check(ms.trace(), rows[0][0] + rows[1][1] + rows[2][2], 1));
+        let c = plain::cross(&a, &w);
+        if c.iter().all(|&x| comparable(x, scale(x, 2))) {
+            let got = us.cross(&vs).unwrap();
+            prop_assert!((0..3).all(|i| same(got[i], scale(c[i], 2))), "{got:?}");
+        }
+        let unscaled: Vec<f64> = (0..9)
+            .map(|k| plain::dot(&rows[k / 3], b.column(k % 3).components()))
+            .collect();
+        let expected: Vec<f64> = unscaled.iter().map(|&x| scale(x, 2)).collect();
+        if unscaled.iter().zip(&expected).all(|(&p, &e)| comparable(p, e)) {
+            let p = ms.checked_mul(&bs).unwrap();
+            prop_assert!((0..9).all(|k| same(p[(k / 3, k % 3)], expected[k])), "{p:?}");
+        }
+        let inv = plain::inverse(&rows);
+        if plain::det(&rows) != 0.0
+            && inv.iter().flatten().all(|&x| normal(x) && comparable(x, scale(x, -1)))
+        {
+            let got = ms.inverse().unwrap();
+            for (x, y) in got.rows().iter().flatten().zip(inv.iter().flatten()) {
+                prop_assert!(same(*x, scale(*y, -1)), "{x:e}, {:e}", scale(*y, -1));
+            }
+        }
+        if let Ok(unit) = u.normalize() {
+            prop_assert_eq!(us.normalize().map(|x| x.components().map(f64::to_bits)), Ok(unit.components().map(f64::to_bits)));
+        }
+        let dev = m.max_deviation(&b);
+        prop_assert!(!comparable(dev, scale(dev, 1)) || same(ms.max_deviation(&bs), scale(dev, 1)));
     }
 
     #[test]

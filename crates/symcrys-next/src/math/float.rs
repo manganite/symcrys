@@ -6,7 +6,9 @@
 //! operation is one IEEE operation on the significands, and rounding does not depend on the
 //! exponent, so a result is the same bits as the plain `f64` computation in the same order
 //! wherever that one stays within the normal range, and right where it would overflow or
-//! underflow on the way. No function of a platform's library (`hypot`, `log2`, `powi`) is used.
+//! underflow on the way. A result in the subnormal range is rounded twice, to 53 bits and then to
+//! the subnormal grid, and can differ from the correctly rounded value by one unit there. No
+//! function of a platform's library (`hypot`, `log2`, `powi`) is used.
 
 use super::matrix::{Matrix, Vector, assert_small, permutations};
 use crate::error::{Error, Result};
@@ -240,8 +242,13 @@ fn leibniz_ext(k: usize, entry: impl Fn(usize, usize) -> Ext) -> Ext {
 
 /// The largest `|a_i - b_i|`, `NaN` if a value is not finite, infinite beyond `f64::MAX`.
 fn deviation<'a>(pairs: impl Iterator<Item = (&'a f64, &'a f64)>) -> f64 {
+    let pairs: Vec<(f64, f64)> = pairs.map(|(&a, &b)| (a, b)).collect();
+    if plain(pairs.iter().flat_map(|(a, b)| [a, b])) {
+        // A difference of numbers from 2⁻³⁰⁰ to 2³⁰⁰ is zero or normal.
+        return pairs.iter().fold(0.0_f64, |d, (a, b)| d.max((a - b).abs()));
+    }
     let mut d = Ext::ZERO;
-    for (&a, &b) in pairs {
+    for (a, b) in pairs {
         if !a.is_finite() || !b.is_finite() {
             return f64::NAN;
         }
@@ -663,6 +670,9 @@ impl<const N: usize> Matrix<f64, N> {
     /// exceeds `f64::MAX` or a non-zero trace underflows to zero.
     pub fn trace(&self) -> Result<f64> {
         let operation = "trace";
+        if plain(self.rows().iter().flatten()) {
+            return Ok((0..N).fold(0.0, |t, i| t + self[(i, i)]) + 0.0);
+        }
         let a = self.ext_rows(operation)?;
         (0..N)
             .fold(Ext::ZERO, |t, i| t.add(a[i][i]))
@@ -692,6 +702,16 @@ impl<const N: usize> Matrix<f64, N> {
     /// `NaN` if an entry is not finite, infinite if the deviation exceeds `f64::MAX`.
     #[must_use]
     pub fn orthogonality_defect(&self) -> f64 {
+        if plain(self.rows().iter().flatten()) {
+            let mut d = 0.0_f64;
+            for i in 0..N {
+                for j in 0..N {
+                    let x: f64 = (0..N).fold(0.0, |s, k| s + self[(k, i)] * self[(k, j)]);
+                    d = d.max((x - if i == j { 1.0 } else { 0.0 }).abs());
+                }
+            }
+            return d;
+        }
         let Ok(a) = self.ext_rows("orthogonality defect") else {
             return f64::NAN;
         };
@@ -797,6 +817,17 @@ mod tests {
             }
         }
         assert!(inverses > 1000, "{inverses}");
+    }
+
+    #[test]
+    fn a_result_in_the_subnormal_range_is_rounded_twice() {
+        // x · y = 3 (2⁵⁴ - 1) · 2⁻¹¹²⁹ ≈ 1.5 · 2⁻¹⁰⁷⁴: rounded to 53 bits it is a tie on the
+        // subnormal grid and goes to even (2⁻¹⁰⁷³); IEEE rounds the exact product once (2⁻¹⁰⁷⁴).
+        let x = 3.0 * f64::from(1_u32 << 27 | 1) * pow2(-600);
+        let y = f64::from((1_u32 << 27) - 1) * pow2(-529);
+        let v = Vector::new([x, 0.0, 0.0]);
+        assert_eq!(v.dot(&Vector::new([y, 0.0, 0.0])), Ok(f64::from_bits(2)));
+        assert_eq!((x * y).to_bits(), 1);
     }
 
     #[test]
