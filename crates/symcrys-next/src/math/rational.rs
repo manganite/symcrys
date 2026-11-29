@@ -69,6 +69,20 @@ impl Rational {
         Ok(Self { num: n, den: 1 })
     }
 
+    /// The fraction `num/den` of wide integers in lowest terms.
+    pub(crate) fn from_wide<const L: usize>(
+        num: super::wide::Wide<L>,
+        den: super::wide::Wide<L>,
+        operation: &'static str,
+    ) -> Result<Self> {
+        if den.is_zero() {
+            return Err(Error::DivisionByZero { operation });
+        }
+        let (negative, num, den) =
+            super::wide::Wide::reduced_fraction(num, den).ok_or(Error::Overflow { operation })?;
+        Self::from_signed(negative, u128::from(num), u128::from(den), operation)
+    }
+
     /// The reduced fraction of the magnitudes `num/den` with the given sign; `den` is non-zero.
     fn from_signed(negative: bool, num: u128, den: u128, operation: &'static str) -> Result<Self> {
         debug_assert!(den != 0);

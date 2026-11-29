@@ -19,6 +19,12 @@ pub enum Error {
         /// The operation whose result does not fit.
         operation: &'static str,
     },
+    /// A matrix without inverse where one is needed: its determinant is zero, or, for an integral
+    /// inverse, not `1` or `-1`.
+    Singular {
+        /// The operation that needs the inverse.
+        operation: &'static str,
+    },
     /// A division by zero.
     DivisionByZero {
         /// The operation that divides.
@@ -40,6 +46,9 @@ impl fmt::Display for Error {
                 f,
                 "{operation}: the exact result does not fit in a 64-bit integer"
             ),
+            Self::Singular { operation } => {
+                write!(f, "{operation}: the matrix has no such inverse")
+            }
             Self::DivisionByZero { operation } => write!(f, "{operation}: division by zero"),
             Self::Parse { input, expected } => write!(f, "{input:?} is not {expected}"),
         }
