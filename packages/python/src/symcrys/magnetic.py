@@ -1007,10 +1007,12 @@ def residual_operations_of(
     """The operations of a list that keep the metric of a cell: W with WᵀGW = G, G the metric tensor
     of ``basis``. The operations are read by ``matrix``, the integer matrix W on lattice
     coordinates, as ``operations`` gives them; the list is taken as it is and the kept operations
-    are the ones of the list, in its order. The deviation counts relative to the largest entry of G
-    (``tolerance``, default ``EPSILON``). Every operation must say whether it is combined with time
-    reversal (``time_reversal``), which is kept; one that does not (an operation of the
-    crystallographic API) raises SymcrysError.
+    are the ones of the list, in its order. The deviation is measured in the Cartesian frame, the
+    largest entry of RᵀR − 1 for R = B·W·B⁻¹ (``tolerance``, default ``EPSILON``), so it does not
+    depend on the basis of the cell; where rounding could hide the answer it is decided exactly for
+    the numbers given. Every operation must say whether it is combined with time reversal
+    (``time_reversal``), which is kept; one that does not (an operation of the crystallographic API)
+    raises SymcrysError, as is a W with det W ≠ ±1.
 
     Parameters
     ----------
@@ -1758,8 +1760,8 @@ def orbit_of(
     each with the indices of the operations that map the direction there; so the entry with the
     identity holds the operations of ``site_symmetry_of``, and the number of entries is its
     multiplicity. The list is a finite group of orthogonal matrices given as all its operations,
-    crystallographic or not, of at most 200; an empty list is the group 1, whose orbit is the
-    direction itself. Time reversal does not move a direction; an operation that leaves it out
+    crystallographic or not, of at most 200 operations; an empty list is the group 1, whose orbit is
+    the direction itself. Time reversal does not move a direction; an operation that leaves it out
     counts as one without it. Raises SymcrysError for a zero vector, for an operation without an
     orthogonal Cartesian matrix (``cartesian``; within ``tolerance``, at least ``EPSILON``), for a
     list that is not closed under products (only generators, for instance; the error names the
@@ -2187,17 +2189,17 @@ def site_symmetry_of(
 ) -> SiteSymmetry:
     """The site symmetry of ``direction`` (any non-zero vector, Cartesian) under ``operations``, a
     finite group of orthogonal matrices given as the list of all its operations, crystallographic or
-    not (for instance those of a distorted crystal), of at most 200. Time reversal is ignored: a
-    direction or a face normal is not changed by it. The list is made an exact group once, near it
-    (its own matrices averaged over its product table); the site symmetry is that of the most
-    special symmetry element (a mirror plane or a rotation axis) whose distance to the unit vector
-    of the direction is below the tolerance, the direction set onto it; of elements fixed by equally
-    many operations, the nearest. The indices refer to the given list. An empty list is the group 1.
-    Each operation is read by its Cartesian matrix (``cartesian``). Raises SymcrysError for an
-    operation without an orthogonal Cartesian matrix (``cartesian``; within ``tolerance``, at least
-    ``EPSILON``), for a list that is not closed under products (only generators, for instance; the
-    error names the missing product), for a tolerance below the deviation of the operations from the
-    exact group (the error names both), for a list of more than 200 operations, and for a zero
+    not, of at most 200 operations (for instance those of a distorted crystal). Time reversal is
+    ignored: a direction or a face normal is not changed by it. The list is made an exact group
+    once, near it (its own matrices averaged over its product table); the site symmetry is that of
+    the most special symmetry element (a mirror plane or a rotation axis) whose distance to the unit
+    vector of the direction is below the tolerance, the direction set onto it; of elements fixed by
+    equally many operations, the nearest. The indices refer to the given list. An empty list is the
+    group 1. Each operation is read by its Cartesian matrix (``cartesian``). Raises SymcrysError for
+    an operation without an orthogonal Cartesian matrix (``cartesian``; within ``tolerance``, at
+    least ``EPSILON``), for a list that is not closed under products (only generators, for instance;
+    the error names the missing product), for a tolerance below the deviation of the operations from
+    the exact group (the error names both), for a list of more than 200 operations, and for a zero
     vector.
 
     Parameters

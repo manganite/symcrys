@@ -378,13 +378,13 @@ export interface WyckoffDistanceOptions extends ToleranceOptions {
    * The Cartesian basis of the lattice, a 2 × 2 matrix whose columns are a and b; with it the
    * distances are Euclidean, without it they are measured per lattice coordinate. It must satisfy
    * the cell restrictions of the group (its metric kept by the operations of the group, within
-   * `tolerance`, relative to the largest entry of the metric, as `residualOperationsOf` measures).
+   * `tolerance`, as `residualOperationsOf` measures).
    */
   readonly basis?: readonly (readonly number[])[];
   /**
-   * How closely the operations of the group must keep the metric G of `basis`: per entry of
-   * WᵀGW − G, relative to the largest entry of G, as `residualOperationsOf` measures it; default
-   * `EPSILON` (10⁻⁵), below 1. Without a basis it is not used.
+   * How closely the operations of the group must keep the metric of `basis`: per entry of RᵀR − 1
+   * for R = B·W·B⁻¹, as `residualOperationsOf` measures it; default `EPSILON` (10⁻⁵), below 1.
+   * Without a basis it is not used.
    */
   readonly tolerance?: number;
 }
@@ -1577,10 +1577,12 @@ export interface PlaneCellOperation {
  * group, e.g. those of p4mm that a rectangular cell keeps. The operations are read by `matrix`, the
  * integer matrix W on lattice coordinates, as `operations` gives them; the list is taken as it is,
  * not closed into a group, and the kept operations are the ones of the list, in its order. The
- * deviation counts relative to the largest entry of G (`tolerance`, default `EPSILON`), so the
- * result does not depend on the unit of the edge lengths. Throws a RangeError for an operation
- * without a 2 × 2 integer matrix, for one with time reversal (`timeReversal` other than `false`) and
- * for a basis that is not a non-singular 2 × 2 matrix.
+ * deviation is measured in the Cartesian frame, the largest entry of RᵀR − 1 for R = B·W·B⁻¹
+ * (`tolerance`, default `EPSILON`), so the result depends neither on the unit of the edge lengths
+ * nor on the basis of the cell; where rounding could hide the answer it is decided exactly for the
+ * numbers given. Throws a RangeError for an operation without a 2 × 2 integer matrix or with
+ * det W ≠ ±1, for one with time reversal (`timeReversal` other than `false`) and for a basis that is
+ * not a non-singular 2 × 2 matrix.
  */
 export function residualOperationsOf<T extends PlaneCellOperation>(
   operations: readonly T[],

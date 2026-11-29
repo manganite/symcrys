@@ -130,12 +130,12 @@ describe('finite groups that are not crystallographic: site symmetry and orbit o
     const group = Array.from({ length: 201 }, (_, k) => ({
       cartesian: rotationAbout(Z, k / 201) as unknown as classes.Mat3,
     }));
-    const primed = group.map((op) => ({ ...op, timeReversal: false }));
+    const white = group.map((op) => ({ ...op, timeReversal: false }));
     for (const call of [
       () => classes.siteSymmetryOf(group, [0, 0, 1]),
       () => classes.orbitOf(group, [0, 0, 1]),
-      () => magnetic.siteSymmetryOf(primed, [0, 0, 1]),
-      () => magnetic.orbitOf(primed, [0, 0, 1]),
+      () => magnetic.siteSymmetryOf(white, [0, 0, 1]),
+      () => magnetic.orbitOf(white, [0, 0, 1]),
     ]) {
       expect(call).toThrow(RangeError);
       expect(call).toThrow(/200/);

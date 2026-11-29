@@ -130,7 +130,7 @@ export interface OrbitPole {
  * the indices of the operations that map the direction there; so the entry with the identity holds
  * the operations of `siteSymmetryOf`, and the number of entries is its multiplicity. The list is a
  * finite group of orthogonal matrices given as all its operations, crystallographic or not, of at
- * most 200; an empty list is the group 1, whose orbit is the direction itself. Time reversal does
+ * most 200 operations; an empty list is the group 1, whose orbit is the direction itself. Time reversal does
  * not move a direction; an operation that leaves it out counts as one without it. Throws a
  * RangeError for a zero vector, for an operation without an orthogonal Cartesian matrix
  * (`cartesian`; within `tolerance`, at least `EPSILON`), for a list that is not closed under

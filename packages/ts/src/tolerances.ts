@@ -35,8 +35,8 @@ export interface ToleranceOptions {
  * operations A, B of a crystallographic point group differ in some entry by at least √2/3 ≈ 0.47 in
  * any orthonormal frame (‖A − B‖ = ‖1 − A⁻¹B‖ ≥ √2 in the Frobenius norm, the least for a sixfold
  * rotation), so 0.1 keeps them apart; two unit vectors are at most 2 apart; two points modulo the
- * lattice at most 1/2 per coordinate; a relative deviation of the metric tensor is at most of the
- * order of 1.
+ * lattice at most 1/2 per coordinate; an entry of RᵀR − 1, the deviation of an operation from keeping
+ * the metric of a cell, that a tolerance should decide is at most of the order of 1.
  */
 export const TOLERANCE_BOUND = Object.freeze({ operations: 0.1, directions: 1, points: 0.5, metric: 1 });
 

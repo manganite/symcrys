@@ -607,7 +607,7 @@ when they differ by less than the tolerance, in the metric of their kind:
 | operations                                | per matrix entry                                                                         | 0.1   | `pointGroupOf`, `describeOperationsOf` (also in `symcrys/plane`), `tensorFormOf`, `isCentrosymmetricOf`, `isEnantiomorphicOf`, `allowsPropertyOf`, `allowedPropertiesOf`, `rotateTensor`, `rotateTensors`; `changeOfCoordinates` (all three entry points) for the entries of P, p, W and w |
 | directions                                | Euclidean distance of the unit vector to the symmetry element                            | 1     | `siteSymmetryOf`, `siteSymmetry`, `wyckoffPosition`, `orbitOf`                                                                                                                                                                                                                             |
 | points of the plane                       | distance to the symmetry element per coordinate in the lattice basis, modulo the lattice | 1/2   | `siteSymmetry`, `wyckoffPosition`, `orbit`, `siteSymmetryOf`, `orbitOf` of `symcrys/plane`                                                                                                                                                                                                 |
-| the metric tensor G of a cell (W ᵀGW = G) | per entry, relative to the largest entry of G                                            | 1     | `residualOperationsOf` (also in `symcrys/plane`); `wyckoffDistances` of `symcrys/plane` for the cell restrictions of its basis                                                                                                                                                             |
+| the metric tensor G of a cell (W ᵀGW = G) | per entry of RᵀR − 1, R = B·W·B⁻¹ in the Cartesian frame                                 | 1     | `residualOperationsOf` (also in `symcrys/plane`); `wyckoffDistances` of `symcrys/plane` for the cell restrictions of its basis                                                                                                                                                             |
 | the index symmetry of a tensor            | per component, relative to its largest component                                         | 1     | `toVoigt`, `fromVoigt`                                                                                                                                                                                                                                                                     |
 
 - **The tolerance decides small deviations.** A deviation below the tolerance counts as none; one
@@ -615,7 +615,7 @@ when they differ by less than the tolerance, in the metric of their kind:
   checks the input (the orthogonality of operations, at a tolerance of at least `EPSILON`; the index
   symmetry of a tensor). The tests take each kind at 0.9 and 1.1 times the tolerance
   (`tolerances.test.ts`). The metrics differ (an entry of a matrix, the distance of a unit vector,
-  a coordinate, a relative entry of G or of a tensor), so a number that suits one kind is not by that
+  a coordinate, an entry of RᵀR − 1, a relative component of a tensor), so a number that suits one kind is not by that
   a choice for another, nor for the `symprec` of another library. A script whose results are to be
   reproduced passes the tolerance it relies on, rather than the default of the version it runs with
   ([Cells, metric, angles and indices](cells.md) shows a strained cell and a tilted direction at two
@@ -1152,8 +1152,11 @@ whose matrix W in the lattice basis (`matrix`, as `operations` gives it) has W�
 is not integer is refused, so that a Cartesian matrix passed as `matrix` gives an error, not a wrong
 answer. The kept operations are the caller's records, other fields included, which it does not
 check. The
-deviation is relative to the largest entry of G, so the unit of the lengths does not matter; the
-default is `EPSILON`.
+deviation is measured in the Cartesian frame, the largest entry of RᵀR − 1 for R = B·W·B⁻¹, so
+neither the unit of the lengths nor the basis of the cell matters; the default is `EPSILON`. A W
+with det W ≠ ±1 is refused, since it is no operation of a lattice. In a basis so skew that the
+rounding of R could hide on which side of the tolerance the deviation lies, it is decided exactly,
+for the numbers given, in integers: RᵀR − 1 = adj(B)ᵀ·(WᵀGW − G)·adj(B)/det(B)².
 
 **Indices.** (hkl) ↔ (hkil) with i = −(h + k); [uvw] → [UVTW] with U = (2u − v)/3, V = (2v − u)/3,
 T = −(U + V), W = w, scaled to the smallest integers, and back with u = U − T, v = V − T, w = W,
@@ -1586,7 +1589,7 @@ nearest line of a line position among its family c + k·w + ℝv of lattice tran
 the direction v to a basis), the one with k next to the w-coordinate of the point; so a sheared
 basis of `p2` gives the distances of any other basis of its lattice, to rounding. A basis must satisfy the cell restrictions of
 the group (`cellRestrictions`): every operation of the group keeps its metric (WᵀGW = G, within
-`tolerance`, relative to the largest entry of G, as `residualOperationsOf` measures); a basis of `p4`
+`tolerance`, as `residualOperationsOf` measures); a basis of `p4`
 with γ ≠ 90° is refused. `wyckoffPosition` is the most special
 position within the tolerance (the smallest multiplicity), the nearest among positions of equal
 multiplicity; the general position always holds the point, so letter and oriented symbol are ITA's.
@@ -1682,8 +1685,8 @@ functions have the names of the other entry points, for 2 × 2 matrices whose co
 `latticeFromParameters({ a, b, gamma })` (a along x, b at γ from a towards +y),
 `latticeParameters(basis)`, `metricTensor(basis)` and `reciprocalBasis(basis)` (a_i · a*_j = δ_ij),
 and `residualOperationsOf(operations, basis)`, the operations of a list whose integer
-`matrix` W keeps the metric, WᵀGW = G, relative to the largest entry of G (the metric tolerance, as
-in 3D).
+`matrix` W keeps the metric, WᵀGW = G, measured as RᵀR − 1 for R = B·W·B⁻¹ (the metric tolerance,
+as in 3D).
 
 **Positions and edge forms of the plane point groups.** `wyckoffPositions(key,
 { setting })` takes the key of a plane point group and gives the Wyckoff positions of the

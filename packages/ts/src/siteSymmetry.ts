@@ -141,7 +141,7 @@ function checkedExactList(
   const ops = operations.map((op) => ({ cartesian: op.cartesian, timeReversal: op.timeReversal === true }));
   if (ops.length > MAX_GROUP_ORDER) {
     throw new RangeError(
-      `${who}: the list has ${ops.length} operations, more than the ${MAX_GROUP_ORDER} of the largest group a list may give`,
+      `${who}: the list has ${ops.length} operations, more than ${MAX_GROUP_ORDER}, the largest group a list of operations may be`,
     );
   }
   checkGroup(ops, Math.max(within, EPSILON), who);
@@ -247,8 +247,8 @@ function siteInExactGroup(operations: readonly CartesianOperation[], v: Vec3, to
 
 /**
  * The site symmetry of `direction` (any non-zero vector, Cartesian) under `operations`, a finite
- * group of orthogonal matrices given as the list of all its operations, crystallographic or not
- * (for instance those of a distorted crystal), of at most 200. Time
+ * group of orthogonal matrices given as the list of all its operations, crystallographic or not, of
+ * at most 200 operations (for instance those of a distorted crystal). Time
  * reversal is ignored: a direction or a face normal is not changed by it. The list is made an exact
  * group once, near it (its own matrices averaged over its product table); the site symmetry is that
  * of the most special symmetry element (a mirror plane or a rotation axis) whose distance to the
