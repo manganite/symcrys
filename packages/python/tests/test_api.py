@@ -923,3 +923,16 @@ def test_an_input_passed_by_position_names_its_keywords() -> None:
         plane.site_symmetry("p4mm")
     with pytest.raises(symcrys.SymcrysError, match="not ndarray"):
         symcrys.point_group_of(np.array(1))
+
+
+@pytest.mark.xfail(strict=True, raises=symcrys.SymcrysInternalError, reason="#315: an operation of order above 6 is an internal error")
+def test_a_finite_group_that_is_not_crystallographic_is_computed() -> None:
+    # C7, the rotations by k·360°/7 about z: every operation fixes [0, 0, 1], a general direction only the identity.
+    rotations = [
+        [[np.cos(2 * np.pi * k / 7), -np.sin(2 * np.pi * k / 7), 0], [np.sin(2 * np.pi * k / 7), np.cos(2 * np.pi * k / 7), 0], [0, 0, 1]]
+        for k in range(7)
+    ]
+    assert len(symcrys.site_symmetry_of([{"cartesian": r} for r in rotations], [0, 0, 1])["operations"]) == 7
+    assert len(symcrys.orbit_of([{"cartesian": r} for r in rotations], [0.31, 0.57, 0.76])) == 7
+    grey = [{"cartesian": r, "time_reversal": False} for r in rotations]
+    assert len(magnetic.site_symmetry_of(grey, [0, 0, 1])["operations"]) == 7
