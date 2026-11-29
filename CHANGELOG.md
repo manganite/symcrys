@@ -30,6 +30,17 @@ All notable changes to symcrys are recorded here. The format follows
   no operation of a lattice, naming it (#312). Before, such a matrix was dropped or, in a cell with
   edges of different lengths, kept (`[[0, 0], [0, 1]]` in `diag(1, 1e6)`). Affected since 0.8.0
   (`symcrys` and `symcrys/magnetic`) and 0.13.0 (`symcrys/plane`).
+- `siteSymmetryOf` and `orbitOf` of `symcrys/plane` give the site symmetry of the most special
+  element within the tolerance, as `siteSymmetry` and `orbit` do, at every tolerance (#310). An
+  element counts only by its own distance to the point: the whole plane is fixed by the identity
+  alone, a line by the operations that fix one of its points and its direction (W·d = d, in
+  integers), and the distance to a rotation point is measured from its nearest double, as by the key. Before, an operation that moved the
+  given point by less than 10⁻⁹ counted as fixing it. At a tolerance below 10⁻⁹ a point near an
+  element got the site symmetry of the element, with a wrong multiplicity and orbit (`pm`,
+  (2·10⁻¹⁰, 0.2) at 10⁻¹¹: multiplicity 1, not 2). At larger tolerances a point within about
+  5·10⁻¹⁰ of an element got the right multiplicity but was not set onto the element (`pm`,
+  (2·10⁻¹⁰, 0.2) at 10⁻⁵: (2·10⁻¹⁰, 0.2), not (0, 0.2)). The point is now the same as that of
+  the key, to the last bit. Affected since 0.16.0; 0.15.0 compared with the tolerance.
 
 ## [0.16.0] - 2026-11-29
 
@@ -176,12 +187,13 @@ generates no finite group in `isEnantiomorphicOf`.
   (`siteSymmetry`, `orbit`, `wyckoffPosition`, `wyckoffDistances` without a basis) and for a list
   (`siteSymmetryOf`, `orbitOf`): a rotation point as the nearest doubles of its fractions, on a line
   parallel to an axis the fixed coordinate as the nearest double of its fraction and the other the
-  caller's, on another line both moved by the same amount (#233). The two paths now agree to the
-  last bit. Before, `siteSymmetryOf` and `orbitOf` gave the point only up to rounding, a free
-  coordinate included (`pm`, (0.001, 0.3): (0, 0.30000000000000004)), and the key changed the free
-  coordinate on the lines through the centring of `cm` and `c2mm` (`cm`, (0.501, 0.002):
-  (0.5, 0.0020000000000000018)). Other points and distances of the key may change by 1 ulp. Affected
-  since 0.11.0 (the key) and 0.15.0 (the lists).
+  caller's, on another line both moved by the same amount (#233). The two paths agree to the last
+  bit from 0.16.1 on; in 0.16.0 a point within about 5·10⁻¹⁰ of an element stayed where it was in
+  the list (0.16.1, "Fixed"). Before, `siteSymmetryOf` and `orbitOf` gave the point only up to
+  rounding, a free coordinate included (`pm`, (0.001, 0.3): (0, 0.30000000000000004)), and the key
+  changed the free coordinate on the lines through the centring of `cm` and `c2mm` (`cm`, (0.501,
+  0.002): (0.5, 0.0020000000000000018)). Other points and distances of the key may change by 1 ulp.
+  Affected since 0.11.0 (the key) and 0.15.0 (the lists).
 - `isEnantiomorphicOf` (Python `is_enantiomorphic_of`), in `symcrys` and `symcrys/magnetic`,
   closes the list into a group within the tolerance first, as `isCentrosymmetricOf` does, and
   refuses a list that generates no finite group with the same RangeError (#233). Before, it asked
