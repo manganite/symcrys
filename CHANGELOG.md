@@ -90,7 +90,7 @@ entry, with the version since which it was affected.
   for the lines e and f, where 2·10⁻¹⁷ and 3·10⁻¹⁷ are right, and in a rotated cell of edges 10⁴ and
   10⁻⁴ the distance to a line along the long edge kept only about 6 digits. In an ordinary cell the
   distance to a line and its nearest point can differ from before in the last digits. Affected since
-  0.11.0.
+  0.16.0; 0.15.0 measured from the lattice coordinates, through the metric.
 - `residualOperationsOf` (all three entry points) and the check of the cell restrictions of
   `wyckoffDistances` measure whether W keeps the metric in the Cartesian frame: the largest entry of
   RᵀR − 1 for R = B·W·B⁻¹, below `tolerance` (#311). The answer no longer depends on the basis in
