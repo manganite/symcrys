@@ -60,3 +60,15 @@ def test_records_of_the_caller_come_back_with_their_fields() -> None:
 def test_a_record_with_the_matrix_alone_is_taken() -> None:
     result = symcrys.residual_operations_of([{"matrix": np.eye(3)}], np.eye(3))
     assert list(result["indices"]) == [0]
+
+
+def test_a_generator_a_tuple_and_fields_the_library_does_not_read() -> None:
+    ops = symcrys.operations("4/mmm")
+    cell = np.diag([1.0, 1.0, 1.1])
+    expected = list(symcrys.residual_operations_of(ops, cell)["indices"])
+    assert list(symcrys.residual_operations_of((dict(op) for op in ops), cell)["indices"]) == expected
+    rows = [dict(op, missing=float("nan"), when=np.datetime64("2026-01-01"), z=1j, label=None) for op in ops]
+    for given in (rows, tuple(rows)):
+        result = symcrys.residual_operations_of(given, cell)
+        assert list(result["indices"]) == expected
+        assert all(r is rows[i] for r, i in zip(result["operations"], result["indices"]))

@@ -1153,8 +1153,8 @@ async function generate(name, cfg) {
       }
       if (own.selects) {
         // A function that keeps some of the caller's operations (residualOperationsOf): the library is
-        // given the caller's operations as they are, each with its index (so that it refuses what it
-        // refuses), and gives back the indices it keeps. The result takes the kept operations from
+        // given the fields of an operation of each record (so that it refuses what it refuses), and
+        // gives back the indices it keeps. The result takes the kept operations from
         // the caller's in the class given (Operations or TransformedOperations) and, for a list of
         // mappings, the caller's own mappings, with their fields; with them the indices, int64.
         used.add(`functions.${d.name}.selects`);
@@ -1196,10 +1196,13 @@ async function generate(name, cfg) {
           [
             ...lines,
             ...doc,
+            // An iterator is read once into a list, which the result indexes.
+            '    operations = _shared.materialised(operations)',
             `    given = ${args[0]}`,
             `    kept = _call(`,
             `        "${d.name}",`,
-            '        [{**op, "index": i} for i, op in enumerate(given)],',
+            // The fields the library reads; the caller's own fields stay with the caller's records.
+            '        [_shared.operation_fields(op) for op in given],',
             ...rest,
             '    )',
             '    indices = np.asarray(kept["indices"], dtype=np.int64)',

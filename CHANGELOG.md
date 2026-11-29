@@ -16,7 +16,9 @@ All notable changes to symcrys are recorded here. The format follows
   `TransformedOperations`) and, for a list of mappings, as the caller's own mappings with their
   fields, where before they were `Operations` without the caller's fields. A record needs only the
   fields read (`matrix`; `time_reversal` in `symcrys.magnetic`): Python refused a record without
-  `cartesian`.
+  `cartesian`, and a field of the caller's own that JSON cannot carry (NaN, a date, a complex
+  number); it is no longer passed to the library. An iterator of mappings is taken, where it gave
+  an IndexError on the way to the result.
 - **Breaking:** `residualOperationsOf` (all three entry points) refuses a kept set that is not a
   group (#316). The tolerance is not transitive: in a cell distorted by two amounts, two operations
   can keep the metric within it while their product does not. Where two kept operations have a
@@ -25,7 +27,8 @@ All notable changes to symcrys are recorded here. The format follows
   `pointGroupOf` of it closed it to a larger group:
   `residualOperationsOf(operations('m-3m'), diag(1, √(1 + 6·10⁻⁶), √(1 + 12·10⁻⁶)))` kept 24 of the
   48 operations, which `pointGroupOf` read as m-3m, although the cell is not cubic at that
-  tolerance. A list that is not a group is taken as it is.
+  tolerance. A list that is not a group is taken as it is. Affected since 0.8.0 (`symcrys`,
+  `symcrys/magnetic`) and 0.13.0 (`symcrys/plane`), the versions that introduced the function.
 - `residualOperationsOf` computes what depends on the basis once per call, not once per operation,
   and checks the operations of a list given again unchanged once: for `operations('m-3m')` in a cell
   0.21 ms per call instead of 0.36 ms (a list made anew each call, as Python passes it, 0.26 ms,

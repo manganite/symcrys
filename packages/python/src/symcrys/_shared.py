@@ -6,7 +6,7 @@ from __future__ import annotations
 import dataclasses
 import operator
 import functools
-from typing import Any, Callable, Mapping, TypeVar, cast
+from typing import Any, Callable, Iterator, Mapping, TypeVar, cast
 
 import numpy as np
 from numpy.typing import NDArray
@@ -78,6 +78,17 @@ def _is_operations(x: Any) -> bool:
 
 # The fields of an operation record in any module, under the names a caller may write.
 _OPERATION_FIELDS = frozenset({"matrix", "cartesian", "time_reversal", "timeReversal", "translation"})
+
+
+def materialised(operations: Any) -> Any:
+    """An iterator (a generator) as a list, so that it can be read twice; anything else as it is."""
+    return list(operations) if isinstance(operations, Iterator) else operations
+
+
+def operation_fields(op: Mapping[str, Any]) -> dict[str, Any]:
+    """The fields of an operation in a record of a caller (``matrix``, ``cartesian``, ``time_reversal``,
+    ``translation``), without the caller's own fields, which the library does not read."""
+    return {k: v for k, v in op.items() if k in _OPERATION_FIELDS}
 
 
 def operation_list(

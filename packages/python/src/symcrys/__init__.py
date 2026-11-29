@@ -2119,10 +2119,11 @@ def residual_operations_of(
         ``TransformedOperations``, or for a list of mappings the caller's own mappings, with their
         fields); ``indices``: int64 array of shape (n,), their indices in the list, ascending.
     """
+    operations = _shared.materialised(operations)
     given = _shared.operation_list(operations, ("matrix",), keeps_fields=True)
     kept = _call(
         "residualOperationsOf",
-        [{**op, "index": i} for i, op in enumerate(given)],
+        [_shared.operation_fields(op) for op in given],
         _shared.array(basis, "basis", np.float64),
         _shared.options(tolerance=tolerance),
     )

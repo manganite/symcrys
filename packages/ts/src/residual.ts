@@ -2,7 +2,7 @@
 // the one implementation of residualOperationsOf (all three entry points) and of the cell
 // restrictions of wyckoffDistances.
 
-import { checkLatticeOperation, metricChecker } from './metricCheck.js';
+import { checkLatticeOperation, exactKey, exactProductKey, metricChecker } from './metricCheck.js';
 import { shown } from './checks.js';
 
 type Matrix = readonly (readonly number[])[];
@@ -14,24 +14,28 @@ export interface ResidualInput {
 }
 
 /**
- * What a list gives once, whatever the cell: its entries, to recognise the list when it comes again
- * unchanged, and the index in the list of the product of two of its operations, computed when
- * first asked for (−1 where the product is not in the list). Its lattice operations are checked when
- * it is made.
+ * What a list gives once, whatever the cell: its size and entries, to recognise the list when it
+ * comes again unchanged; the class of each operation (the first index of an equal operation, W and
+ * time reversal), and the class of the product of two classes, computed when first asked for (−1
+ * where the product is not in the list). Equal operations are kept or dropped together, so the
+ * closure is a question of the classes, at most as many as distinct operations. Its lattice
+ * operations are checked when it is made.
  */
 interface ListTable {
+  readonly n: number;
+  readonly d: number;
   readonly entries: Float64Array;
-  /** The index of the product of operations a and b; −1 if it is not in the list. */
+  readonly classOf: Int32Array;
+  readonly classes: readonly number[];
   readonly product: (a: number, b: number) => number;
 }
 
-/** The tables of the lists seen, by the identity of the list; used only while its entries are unchanged. */
+/** The tables of the lists seen, by the identity of the list; used only while its size and entries are unchanged. */
 const tables = new WeakMap<readonly ResidualInput[], ListTable>();
 
 /** The entries of a list, matrices row by row and time reversal as 0 or 1, to compare a list with its table. */
-function entriesOf(ops: readonly ResidualInput[]): Float64Array {
-  const n = ops.length ? ops[0].matrix.length : 0;
-  const out = new Float64Array(ops.length * (n * n + 1));
+function entriesOf(ops: readonly ResidualInput[], d: number): Float64Array {
+  const out = new Float64Array(ops.length * (d * d + 1));
   let k = 0;
   for (const op of ops) {
     for (const row of op.matrix) for (const x of row) out[k++] = x;
@@ -58,59 +62,80 @@ function codeOf(a: Float64Array, from: number, size: number): number {
   return code;
 }
 
-/** A numeric key of an integer matrix of other entries; equal keys are confirmed entry by entry. */
-function hashOf(a: Float64Array, from: number, length: number): number {
-  let h = 0;
-  for (let k = from; k < from + length; k++) h = (Math.imul(h, 31) + (a[k] | 0)) | 0;
-  return h;
-}
-
-/** The table of a list, made once per list: its operations checked, and their products looked up when asked for. */
+/** The table of a list, made once per list: its operations checked and put into classes, the products of classes looked up when asked for. */
 function tableOf(ops: readonly ResidualInput[], who: string): ListTable {
-  const entries = entriesOf(ops);
-  const known = tables.get(ops);
-  if (known && sameEntries(known.entries, entries)) return known;
-  ops.forEach((op, i) => checkLatticeOperation(op.matrix, i, who));
   const n = ops.length;
   const d = n ? ops[0].matrix.length : 0;
+  const entries = entriesOf(ops, d);
+  const known = tables.get(ops);
+  if (known && known.n === n && known.d === d && sameEntries(known.entries, entries)) return known;
+  ops.forEach((op, i) => checkLatticeOperation(op.matrix, i, who));
   const size = d * d + 1;
   // The operations as integers (W within rounding of an integer matrix, as the callers take it).
   const w = entries.map((x) => Math.round(x) + 0);
-  // The first index of each operation, by its code, or by a hash for other entries.
+  const matrixAt = (i: number): number[][] =>
+    Array.from({ length: d }, (_, r) => Array.from(w.subarray(i * size + r * d, i * size + r * d + d)));
+  // The class of each operation: the first index of an equal one, by its code or by its exact key.
   const byCode = new Map<number, number>();
-  const byHash = new Map<number, number[]>();
-  for (let i = n - 1; i >= 0; i--) {
+  const byKey = new Map<string, number>();
+  const classOf = new Int32Array(n);
+  const classes: number[] = [];
+  // 1 for an operation whose entries lie in {−1, 0, 1}.
+  const small = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
     const code = codeOf(w, i * size, size);
-    if (code >= 0) byCode.set(code, i);
-    else {
-      const h = hashOf(w, i * size, size);
-      byHash.set(h, [i, ...(byHash.get(h) ?? [])]);
+    const key = code >= 0 ? undefined : exactKey(matrixAt(i), w[i * size + d * d] === 1);
+    const c = code >= 0 ? byCode.get(code) : byKey.get(key!);
+    if (c !== undefined) {
+      classOf[i] = c;
+      continue;
     }
+    classOf[i] = i;
+    classes.push(i);
+    small[i] = code >= 0 ? 1 : 0;
+    if (code >= 0) byCode.set(code, i);
+    else byKey.set(key!, i);
   }
   const p = new Float64Array(size);
-  // −2: not yet computed.
-  const products = new Int32Array(n * n).fill(-2);
+  // The products by the ranks of the classes; −2: not yet computed.
+  const rank = new Int32Array(n);
+  classes.forEach((c, r) => (rank[c] = r));
+  const k = classes.length;
+  const products = new Int32Array(k * k).fill(-2);
   const product = (a: number, b: number): number => {
-    const known = products[a * n + b];
+    const at = rank[a] * k + rank[b];
+    const known = products[at];
     if (known !== -2) return known;
     const x = a * size;
     const y = b * size;
-    for (let i = 0; i < d; i++)
-      for (let j = 0; j < d; j++) {
-        let s = 0;
-        for (let k = 0; k < d; k++) s += w[x + i * d + k] * w[y + k * d + j];
-        p[i * d + j] = s;
-      }
-    p[d * d] = w[x + d * d] !== w[y + d * d] ? 1 : 0;
-    const code = codeOf(p, 0, size);
-    const c =
-      code >= 0
-        ? (byCode.get(code) ?? -1)
-        : ((byHash.get(hashOf(p, 0, size)) ?? []).find((i) => p.every((v, k) => v === w[i * size + k])) ?? -1);
-    products[a * n + b] = c;
+    // Entries in {−1, 0, 1} give products of at most d in magnitude; other entries in checked
+    // arithmetic, where a value beyond the safe integers is refused, not rounded.
+    const reversed = w[x + d * d] !== w[y + d * d];
+    let c: number;
+    if (small[a] && small[b]) {
+      // Entries in {−1, 0, 1}: the products are small integers, exact in doubles.
+      for (let i = 0; i < d; i++)
+        for (let j = 0; j < d; j++) {
+          let s = 0;
+          for (let k = 0; k < d; k++) s += w[x + i * d + k] * w[y + k * d + j];
+          p[i * d + j] = s;
+        }
+      p[d * d] = reversed ? 1 : 0;
+      const code = codeOf(p, 0, size);
+      c = code >= 0 ? (byCode.get(code) ?? -1) : (byKey.get(exactProductKey(matrixAt(a), matrixAt(b), reversed)) ?? -1);
+    } else {
+      // Large entries: the product in integers, exactly (its terms exceed what a double holds).
+      const key = exactProductKey(matrixAt(a), matrixAt(b), reversed);
+      const entries = key.split('|')[0].split(/[,;]/).map(Number);
+      const code = entries.every((v) => v === -1 || v === 0 || v === 1)
+        ? codeOf(Float64Array.from([...entries, reversed ? 1 : 0]), 0, size)
+        : -1;
+      c = code >= 0 ? (byCode.get(code) ?? -1) : (byKey.get(key) ?? -1);
+    }
+    products[at] = c;
     return c;
   };
-  const table = { entries, product };
+  const table = { n, d, entries, classOf, classes, product };
   tables.set(ops, table);
   return table;
 }
@@ -129,23 +154,23 @@ export function keptIndices(
   who: string,
   closed: boolean,
 ): number[] {
-  const { product } = tableOf(ops, who);
-  const n = ops.length;
+  const { classOf, classes, product } = tableOf(ops, who);
   const keeps = metricChecker(basis);
-  const kept = ops.map((op) => keeps(op.matrix, tolerance));
+  // Equal operations are kept or dropped together: decided once per class.
+  const keptClass = new Uint8Array(ops.length);
+  for (const c of classes) keptClass[c] = keeps(ops[c].matrix, tolerance) ? 1 : 0;
+  const kept = ops.map((_, i) => keptClass[classOf[i]] === 1);
   if (closed) {
-    for (let a = 0; a < n; a++) {
-      if (!kept[a]) continue;
-      for (let b = 0; b < n; b++) {
-        if (!kept[b]) continue;
+    const keptClasses = classes.filter((c) => keptClass[c]);
+    for (const a of keptClasses)
+      for (const b of keptClasses) {
         const c = product(a, b);
-        if (c >= 0 && !kept[c]) {
+        if (c >= 0 && !keptClass[c]) {
           throw new RangeError(
             `${who}: the kept operations are not closed under products: operation ${a} and operation ${b} keep the metric within the tolerance ${tolerance}, their product, operation ${c}, does not; the tolerance lies between two distortions of the cell ${shown(basis)}: pass a smaller one to keep fewer operations or a larger one to keep more`,
           );
         }
       }
-    }
   }
   return kept.flatMap((k, i) => (k ? [i] : []));
 }

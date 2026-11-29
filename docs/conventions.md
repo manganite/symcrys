@@ -1174,7 +1174,8 @@ caller's own can be filtered in step (in Python the kept operations in the class
 list of mappings the caller's own mappings). The tolerance is not transitive, so the operations
 that keep a metric within it need not form a group: where two kept operations have a product that
 stands in the list and is dropped, the tolerance lies between two distortions of the cell, and the
-call is refused with a message that names the three; a smaller or a larger tolerance gives a group.
+call is refused with a message that names the three; a smaller or a larger tolerance can give a
+closed set.
 A list that is not a group is taken as it is. The
 deviation is measured in the Cartesian frame, the largest entry of RᵀR − 1 for R = B·W·B⁻¹, so
 neither the unit of the lengths nor the basis of the cell matters; the default is `EPSILON`. A W

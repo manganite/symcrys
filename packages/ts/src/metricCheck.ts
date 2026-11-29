@@ -56,18 +56,6 @@ export function checkLatticeOperation(w: Matrix, i: number, who: string): void {
 const isPlusMinusIdentity = (w: Matrix): boolean =>
   [1, -1].some((sign) => w.every((row, i) => row.every((x, j) => x === (i === j ? sign : 0))));
 
-/**
- * How far the integer matrix W is from keeping the metric of `basis` (columns the basis vectors),
- * measured in the Cartesian frame, where the measure does not depend on the basis: the largest entry
- * of |RᵀR − 1| for R = B·W·B⁻¹, and a bound of its rounding. The columns of B are scaled to length 1
- * first (R does not change), so that edges of very different lengths do not overflow.
- *
- * The bound follows the rounding of each step, with γ_k = k·ε (ε = 2⁻⁵²) per k terms: the product
- * B̃·W̃·X (W̃ = D·W·D⁻¹, D the edge lengths, X the computed inverse of B̃) is off by at most
- * γ_2n·P, P = max(|B̃|·|W̃|·|X|); X itself is off by X·E with the residual E = B̃·X − 1, which moves
- * R by up to n·max|R|·max|E| (E computed, its own rounding γ_n·max(|B̃|·|X|) added); and RᵀR adds
- * γ_n·max|R|²·n. An error ΔR of R moves RᵀR − 1 by at most 2·n·max|R|·max|ΔR|.
- */
 /** What `metricDeviation` takes from the basis alone: computed once for every W of a list. */
 interface BasisParts {
   readonly n: number;
@@ -93,6 +81,18 @@ function basisParts(basis: Matrix): BasisParts {
   return { n, lengths, b, x, absB, absX, residual };
 }
 
+/**
+ * How far the integer matrix W is from keeping the metric of `basis` (columns the basis vectors),
+ * measured in the Cartesian frame, where the measure does not depend on the basis: the largest entry
+ * of |RᵀR − 1| for R = B·W·B⁻¹, and a bound of its rounding. The columns of B are scaled to length 1
+ * first (R does not change), so that edges of very different lengths do not overflow.
+ *
+ * The bound follows the rounding of each step, with γ_k = k·ε (ε = 2⁻⁵²) per k terms: the product
+ * B̃·W̃·X (W̃ = D·W·D⁻¹, D the edge lengths, X the computed inverse of B̃) is off by at most
+ * γ_2n·P, P = max(|B̃|·|W̃|·|X|); X itself is off by X·E with the residual E = B̃·X − 1, which moves
+ * R by up to n·max|R|·max|E| (E computed, its own rounding γ_n·max(|B̃|·|X|) added); and RᵀR adds
+ * γ_n·max|R|²·n. An error ΔR of R moves RᵀR − 1 by at most 2·n·max|R|·max|ΔR|.
+ */
 function metricDeviation(w: Matrix, parts: BasisParts): { deviation: number; bound: number } {
   const { n, lengths, b, x, absB, absX, residual } = parts;
   const eps = Number.EPSILON;
@@ -205,4 +205,21 @@ export function metricChecker(basis: Matrix): (w: Matrix, tolerance: number) => 
     if (isPlusMinusIdentity(integer)) return true;
     return decide(metricDeviation(integer, parts), tolerance) ?? keepsMetricExactly(integer, basis, tolerance);
   };
+}
+
+/** The exact key of an integer matrix W (its entries rounded to integers) with time reversal: equal for equal operations, whatever their size. */
+export function exactKey(w: Matrix, timeReversal: boolean): string {
+  return `${w.map((row) => row.map((x) => BigInt(Math.round(x)).toString()).join(',')).join(';')}|${timeReversal ? 1 : 0}`;
+}
+
+/**
+ * The exact key (`exactKey`) of the product of two integer matrices with time reversal, computed in
+ * integers: the products of large entries of a unimodular W exceed what a double holds exactly,
+ * although the product itself is small.
+ */
+export function exactProductKey(a: Matrix, b: Matrix, timeReversal: boolean): string {
+  const x = a.map((row) => row.map((v) => BigInt(Math.round(v))));
+  const y = b.map((row) => row.map((v) => BigInt(Math.round(v))));
+  const p = x.map((row) => y[0].map((_, j) => row.reduce((s, v, k) => s + v * y[k][j], 0n)));
+  return `${p.map((row) => row.map((v) => v.toString()).join(',')).join(';')}|${timeReversal ? 1 : 0}`;
 }

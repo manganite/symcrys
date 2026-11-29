@@ -56,6 +56,7 @@ function expectRefusedForAProduct(call: () => unknown, list: readonly Op[], kept
   expect(kept).toContain(b);
   expect(kept).not.toContain(c);
   expect(indexOfMatrix([list[c]], integerProduct(list[a].matrix, list[b].matrix))).toBe(0);
+  expect(Boolean(list[c].timeReversal)).toBe(Boolean(list[a].timeReversal) !== Boolean(list[b].timeReversal));
 }
 
 const cubicCell = (t: number): number[][] => [
@@ -96,6 +97,98 @@ describe('residualOperationsOf refuses a kept set that is not closed under produ
       const residual = () => call(classes.residualOperationsOf, list, basis, { tolerance: t });
       if (droppedProduct(list, kept)) expectRefusedForAProduct(residual, list, kept);
       else expect(() => residual()).not.toThrow();
+    }
+  });
+
+  it('the product carries time reversal: x↔y and y↔z kept, their product listed only with time reversal is no product of the two', () => {
+    const basis = cubicCell(1e-5);
+    const m = (matrix: number[][], timeReversal: boolean): Op => ({ matrix, timeReversal });
+    const xy = [
+      [0, 1, 0],
+      [1, 0, 0],
+      [0, 0, 1],
+    ];
+    const yz = [
+      [1, 0, 0],
+      [0, 0, 1],
+      [0, 1, 0],
+    ];
+    const identity = [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ];
+    const product = integerProduct(xy, yz);
+    for (const productReversed of [true, false]) {
+      const list = [m(identity, false), m(xy, false), m(yz, false), m(product, productReversed)];
+      const kept = keptExactly(list, basis, 1e-5);
+      const residual = () => call(magnetic.residualOperationsOf, list, basis);
+      if (droppedProduct(list, kept)) expectRefusedForAProduct(residual, list, kept);
+      else expect((residual() as { indices: number[] }).indices).toEqual(kept);
+      // The product of x↔y and y↔z has no time reversal: listed with it, it is no product of the two.
+      expect(droppedProduct(list, kept) !== undefined).toBe(!productReversed);
+    }
+  });
+
+  it('operations with entries beyond ±1 (m-3m in the basis B·U, W′ = U⁻¹·W·U): refused for the same product', () => {
+    const u = [
+      [1, 2, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ];
+    const uInverse = [
+      [1, -2, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ];
+    const basis = integerProduct(cubicCell(1e-5), u);
+    const list = classes
+      .operations('m-3m')
+      .map((op) => ({ matrix: integerProduct(integerProduct(uInverse, op.matrix), u) }));
+    expect(list.some((op) => op.matrix.flat().some((x) => Math.abs(x) > 1))).toBe(true);
+    const kept = keptExactly(list, basis, 1e-5);
+    expect(droppedProduct(list, kept)).toBeDefined();
+    expectRefusedForAProduct(() => call(classes.residualOperationsOf, list, basis), list, kept);
+  });
+
+  it('a list given again is read again: changed in place between two calls, it is checked as the new list', () => {
+    const list: Op[] = [
+      { matrix: [[1, 0], [0, 1]] },
+      { matrix: [[1, 0], [0, 1]] },
+    ]; // prettier-ignore
+    call(plane.residualOperationsOf, list, [
+      [1, 0],
+      [0, 1],
+    ]);
+    list.length = 0;
+    list.push({
+      matrix: [
+        [1, 0, 0],
+        [1, 0, 1],
+        [0, 0, 1],
+      ],
+    });
+    expect(() => call(classes.residualOperationsOf, list, cubicCell(0))).toThrow(/determinant 0/);
+    const cubic = classes.operations('m-3m').map((op) => ({ matrix: op.matrix }));
+    call(classes.residualOperationsOf, cubic, cubicCell(0));
+    cubic[1] = {
+      matrix: [
+        [2, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+      ] as never,
+    };
+    expect(() => call(classes.residualOperationsOf, cubic, cubicCell(0))).toThrow(/determinant 2/);
+  });
+
+  it('a list with every operation many times: the answer of the operations, all copies kept or dropped together', () => {
+    const once = classes.operations('m-3m') as readonly Op[];
+    const many = Array.from({ length: 50 }, () => once).flat();
+    for (const t of [1e-5, 1e-3]) {
+      const basis = cubicCell(t > 1e-4 ? 1e-7 : 1e-5).map((r, i) => r.map((x) => x * (i === 2 ? 1 + 3e-3 : 1)));
+      const kept = keptExactly(many, basis, t);
+      const result = call(classes.residualOperationsOf, many, basis, { tolerance: t }) as { indices: number[] };
+      expect(result.indices).toEqual(kept);
     }
   });
 
