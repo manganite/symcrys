@@ -20,6 +20,18 @@ fn integer() -> impl Strategy<Value = i64> + Clone {
     ]
 }
 
+/// Distinct primes below 2³⁰.
+const LARGE_PRIMES: [i64; 8] = [
+    1_073_741_789,
+    1_073_741_783,
+    1_073_741_741,
+    1_073_741_723,
+    1_073_741_719,
+    1_073_741_717,
+    1_073_741_689,
+    1_073_741_671,
+];
+
 /// Unimodular matrices with entries below 2²: products of a few shears by -1, 0 or 1.
 fn small_unimodular() -> impl Strategy<Value = Matrix<i64, 3>> {
     prop::collection::vec((0_usize..3, 0_usize..3, -1_i64..=1), 0..4).prop_map(|shears| {
@@ -383,26 +395,36 @@ proptest! {
 
     #[test]
     fn scaled_unimodular_matrices_invert_exactly_in_wide_integers(
-        u in small_unimodular(),
-        p in prop::array::uniform3((1_i64 << 28)..(1 << 31)),
+        u in small_unimodular().prop_filter("a row with two non-zero entries", |u| {
+            (0..3).any(|i| u.row(i).components().iter().filter(|&&x| x != 0).count() >= 2)
+        }),
+        p in prop::sample::subsequence(LARGE_PRIMES.to_vec(), 3).prop_shuffle(),
         q in prop::array::uniform3((1_i64 << 28)..(1 << 31)),
     ) {
-        // M = diag(1/q) · U · diag(1/p), so M⁻¹ = diag(p) · U⁻¹ · diag(q), and det M = det U /
-        // (q₀q₁q₂ · p₀p₁p₂): the denominators of a row of M multiply to about 2⁹⁰, beyond i64, so
-        // that the wide path computes it.
+        // M = diag(1/q) · U · diag(1/p) for distinct primes p: a row of U with two non-zero entries
+        // has denominators q_i·p_a and q_i·p_b, whose least common multiple is above 2⁸⁸, beyond
+        // i64, so that the wide path computes M⁻¹ = diag(p) · U⁻¹ · diag(q). The determinant
+        // ±1/(q₀q₁q₂ · p₀p₁p₂) has a denominator above 2¹⁶⁸ and does not fit.
         let r = |n: i64, d: i64| Rational::new(n, d).unwrap();
-        let m: Matrix<Rational, 3> = Matrix::new(std::array::from_fn(|i| std::array::from_fn(|j| r(u[(i, j)], q[i] * p[j]))));
+        let m: Matrix<Rational, 3> =
+            Matrix::new(std::array::from_fn(|i| std::array::from_fn(|j| r(u[(i, j)], q[i] * p[j]))));
         let u_inv = u.unimodular_inverse().unwrap();
-        let expected: Matrix<Rational, 3> = Matrix::new(std::array::from_fn(|i| {
-            std::array::from_fn(|j| Rational::integer(p[i] * u_inv[(i, j)] * q[j]).unwrap())
-        }));
-        prop_assert_eq!(m.inverse(), Ok(expected));
-        let product = q.iter().chain(&p).try_fold(1_i128, |acc, &x| acc.checked_mul(i128::from(x)));
-        if let Some(den) = product.filter(|&d| d <= i128::from(i64::MAX)) {
-            prop_assert_eq!(m.det(), Ok(r(u.det().unwrap(), i64::try_from(den).unwrap())));
-        } else {
-            prop_assert!(matches!(m.det(), Err(Error::Overflow { .. })), "{:?}", m.det());
+        let expected: Option<Vec<Rational>> = (0..9)
+            .map(|k| {
+                let (i, j) = (k / 3, k % 3);
+                let v = i128::from(p[i]) * i128::from(u_inv[(i, j)]) * i128::from(q[j]);
+                i64::try_from(v).ok().and_then(|v| Rational::integer(v).ok())
+            })
+            .collect();
+        match (m.inverse(), expected) {
+            (Ok(inv), Some(e)) => {
+                prop_assert_eq!(inv, Matrix::new(std::array::from_fn(|i| std::array::from_fn(|j| e[3 * i + j]))));
+            }
+            (Err(Error::Overflow { .. }), None) => {}
+            (got, e) => prop_assert!(false, "{got:?}, expected {e:?}"),
         }
+        let overflow = matches!(m.det(), Err(Error::Overflow { .. }));
+        prop_assert!(overflow, "{:?}", m.det());
     }
 
     #[test]

@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc 8198a1139db99c59b18e99a675ee68b0dae949f1f2416015443bbdd0b5789f26 # shrinks to m = [[0, -1, -56], [-67, -4, 0], [17, 558, -115]]
+cc 426c96b366c1e0ea3e74aada2a44c28e88ec847c370d5c276db16e8cd0f1f5d7 # shrinks to u = Matrix([[1, -1, 0], [0, 1, 0], [0, 0, 1]]), p = [268435456, 268435456, 268435456], q = [268435456, 268435456, 268435456]
