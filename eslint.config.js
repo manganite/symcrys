@@ -23,6 +23,16 @@ const RESTRICTED_GLOBALS = [
   '__filename',
 ].map((name) => ({ name, message: 'symcrys runs in browsers and in Node: no environment APIs in library code.' }));
 
+// BigInt in library code (GUIDE.md, "Library code"): only for an exact decision that the rounding of
+// doubles would hide, in the one module that makes such decisions.
+const BIGINT_MESSAGE = 'BigInt only for an exact decision, in metricCheck.ts (GUIDE.md, "Library code").';
+const RESTRICTED_BIGINT = [
+  { selector: 'Literal[bigint]', message: BIGINT_MESSAGE },
+  { selector: "CallExpression[callee.name='BigInt']", message: BIGINT_MESSAGE },
+  { selector: 'TSBigIntKeyword', message: BIGINT_MESSAGE },
+];
+const BIGINT_ALLOWED = ['packages/ts/src/metricCheck.ts'];
+
 // Test-only code (GUIDE.md, "Correctness and tests"): not shipped, may use Node.
 const TEST_ONLY = ['packages/ts/src/**/*.test.ts', 'packages/ts/src/**/testUtils/**'];
 
@@ -45,6 +55,7 @@ export default defineConfig([
     ignores: TEST_ONLY,
     rules: {
       'no-restricted-globals': ['error', ...RESTRICTED_GLOBALS],
+      'no-restricted-syntax': ['error', ...RESTRICTED_BIGINT],
       'no-restricted-imports': [
         'error',
         {
@@ -57,6 +68,10 @@ export default defineConfig([
         },
       ],
     },
+  },
+  {
+    files: BIGINT_ALLOWED,
+    rules: { 'no-restricted-syntax': 'off' },
   },
   {
     files: [...TEST_ONLY, 'scripts/**', 'audit/**', 'docs/examples/**', '*.config.{js,ts}'],
