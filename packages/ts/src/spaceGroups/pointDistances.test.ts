@@ -8,7 +8,8 @@
  * The exact distance is computed in the test, in integers: p2 has its point positions at 0 and 1/2,
  * so every number is a dyadic rational; B, the point and the translate are scaled by powers of 2 to
  * integers, the lattice is reduced exactly (Lagrange–Gauss on the integer Gram matrix), and the
- * nearest translate is sought within ±2 of the rounded coordinates in the reduced basis.
+ * nearest translate is sought within ±3 of the coordinates in the reduced basis, truncated to
+ * integers (the nearest lies within about ±1.2 of them in a reduced basis).
  */
 
 import { describe, expect, it } from 'vitest';

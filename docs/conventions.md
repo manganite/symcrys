@@ -610,12 +610,13 @@ of 2 up to r²; one too oblique to be reduced in doubles (a step of the reductio
 multiple of an edge beyond 2⁵³); and a nearest point of a line position that lies 2⁵² or more
 translations along the line, whose coordinates modulo the lattice a double cannot give.
 
-The distances of `wyckoffDistances` with a basis are right within the accuracy of the numbers
-given. To a line position the error is about ε times the distance and the height of the cell over
-the line. To a point position it is at most about 2ε·|B|·|δ|, δ the lattice coordinates of the
-residual to the nearest translate: what rounding the entries of B by ε changes in the exact
-answer. In a strongly sheared basis, whose reduction needs large multiples, |δ| is large and the
-distance has fewer digits; those digits lie in the basis given, not in the computation.
+The distances of `wyckoffDistances` with a basis are right within what the basis determines. To a
+line position the error is at most about ε·(d + h), d the distance and h the height of the cell
+over the line. To a point position it is at most about 2ε·|B|·|δ| + 5ε·d, |B| the largest entry of
+the basis and |δ| the largest lattice coordinate of the residual to the nearest translate: the
+first term is what rounding the entries of B by ε changes in the exact distance. In a strongly
+sheared basis, whose reduction needs large multiples, |δ| is large and the distance has fewer
+digits: a basis known to a relative ε determines the distance only to that.
 
 ## Tolerances
 
