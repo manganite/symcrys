@@ -15,6 +15,7 @@
 
 use std::ops::{Index, IndexMut, Neg};
 
+use super::integer::{cross_i128, fit_i64, gcd_u128};
 use super::rational::Rational;
 use super::wide::{Wide, Wide256, Wide832};
 use crate::error::{Error, Result};
@@ -295,23 +296,11 @@ fn cofactor<const L: usize>(
 /// Below this magnitude, products stay below 2⁶², so that an `i128` holds any sum of them.
 const SMALL: u64 = 1 << 31;
 
-/// The value as an `i64` of magnitude below 2⁶³, if it is one.
-fn to_i64(v: i128) -> Option<i64> {
-    i64::try_from(v).ok().filter(|&v| v != i64::MIN)
-}
-
-fn gcd_u128(mut a: u128, mut b: u128) -> u128 {
-    while b != 0 {
-        (a, b) = (b, a % b);
-    }
-    a
-}
-
 /// The exact dot product of integer vectors, as an `i64` of magnitude below 2⁶³ if it is one.
 fn dot_i64<const N: usize>(a: &[i64; N], b: &[i64; N]) -> Option<i64> {
     let small = |v: &[i64; N]| v.iter().all(|x| x.unsigned_abs() < SMALL);
     if small(a) && small(b) {
-        return to_i64(a.iter().zip(b).map(|(&x, &y)| i128::from(x * y)).sum());
+        return fit_i64(a.iter().zip(b).map(|(&x, &y)| i128::from(x * y)).sum());
     }
     a.iter()
         .zip(b)
@@ -584,6 +573,24 @@ impl<const N: usize> Vector<i64, N> {
             *o = Rational::integer(x)?;
         }
         Ok(Vector(out))
+    }
+}
+
+impl Vector<i64, 3> {
+    /// The exact cross product.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] when a component does not fit.
+    pub fn checked_cross(&self, other: &Self) -> Result<Self> {
+        let c = cross_i128(self.0, other.0);
+        let mut out = [0; 3];
+        for (o, x) in out.iter_mut().zip(c) {
+            *o = fit_i64(x).ok_or(Error::Overflow {
+                operation: "integer cross product",
+            })?;
+        }
+        Ok(Self(out))
     }
 }
 

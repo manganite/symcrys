@@ -6,10 +6,21 @@ mod common;
 
 use common::pins::{ApiPin, Outcome, api_pins};
 use serde_json::Value;
+use symcrys_next::lattice::indices::{
+    MillerValues, SymbolicIndices, direction_from_four_indices, direction_to_four_indices,
+    plane_from_four_indices, plane_to_four_indices, reduce, zone_axis,
+};
 use symcrys_next::lattice::{CellAngles, CellParameters, Lattice, PlaneCellParameters};
 use symcrys_next::math::{Matrix, Vector};
 
-const NAMES: [&str; 8] = [
+const NAMES: [&str; 15] = [
+    "reduceIndices",
+    "planeToFourIndices",
+    "planeFromFourIndices",
+    "directionToFourIndices",
+    "directionFromFourIndices",
+    "zoneAxis",
+    "millerIndices",
     "latticeFromParameters",
     "latticeParameters",
     "metricTensor",
@@ -64,7 +75,77 @@ fn value(pin: &ApiPin) -> Option<&Value> {
     }
 }
 
+fn integers<const N: usize>(v: &Value) -> [i64; N] {
+    let a = v.as_array().expect("an array");
+    assert_eq!(a.len(), N, "{v}");
+    std::array::from_fn(|i| a[i].as_i64().expect("an integer"))
+}
+
+fn same<T: PartialEq, const N: usize>(
+    got: symcrys_next::Result<[T; N]>,
+    expected: Option<&Value>,
+    read: impl Fn(&Value) -> [T; N],
+) -> bool {
+    match (got, expected) {
+        (Ok(x), Some(e)) => x == read(e),
+        (Err(_), None) => true,
+        _ => false,
+    }
+}
+
+/// The index functions, or `None` for another name.
+fn check_indices(pin: &ApiPin) -> Option<bool> {
+    let args = pin.args.as_ref().expect("a call");
+    let expected = value(pin);
+    Some(match pin.name.as_str() {
+        "reduceIndices" => same(reduce::<3>(integers(&args[0])), expected, integers),
+        "planeToFourIndices" => same(
+            plane_to_four_indices(integers(&args[0])),
+            expected,
+            integers,
+        ),
+        "planeFromFourIndices" => same(
+            plane_from_four_indices(integers(&args[0])),
+            expected,
+            integers,
+        ),
+        "directionToFourIndices" => same(
+            direction_to_four_indices(integers(&args[0])),
+            expected,
+            integers,
+        ),
+        "directionFromFourIndices" => same(
+            direction_from_four_indices(integers(&args[0])),
+            expected,
+            integers,
+        ),
+        "zoneAxis" => match (zone_axis(integers(&args[0]), integers(&args[1])), expected) {
+            (Ok(z), Some(e)) => z == (!e.is_null()).then(|| integers(e)),
+            (Err(_), None) => true,
+            _ => false,
+        },
+        "millerIndices" => {
+            let letter = |l: &str| args[1].get(l).and_then(Value::as_i64);
+            let values = MillerValues {
+                h: letter("h"),
+                k: letter("k"),
+                l: letter("l"),
+            };
+            let face = args[0]
+                .as_str()
+                .expect("a string")
+                .parse::<SymbolicIndices>()
+                .and_then(|s| s.substitute(values));
+            same(face, expected, integers)
+        }
+        _ => return None,
+    })
+}
+
 fn check_space(pin: &ApiPin) -> bool {
+    if let Some(result) = check_indices(pin) {
+        return result;
+    }
     let args = pin.args.as_ref().expect("a call");
     let expected = value(pin);
     let parameters = |p: &Value| CellParameters {
@@ -198,7 +279,7 @@ fn the_lattice_functions_answer_as_symcrys_pins_them() {
         .into_iter()
         .filter(|p| NAMES.contains(&p.name.as_str()) && p.entry != "symcrys/magnetic")
         .collect();
-    assert!(pins.len() >= 15, "{} pins", pins.len());
+    assert!(pins.len() >= 22, "{} pins", pins.len());
     for pin in &pins {
         let ok = if pin.entry == "symcrys/plane" {
             check_plane(pin)

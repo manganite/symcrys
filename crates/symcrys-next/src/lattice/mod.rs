@@ -4,3 +4,4 @@
 mod cell;
 
 pub use cell::{CellAngles, CellParameters, Lattice, PlaneCellParameters};
+pub mod indices;
