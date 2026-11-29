@@ -250,3 +250,9 @@ and §5.
   intermediate value of their arithmetic is exact; a result out of range is `Error::Overflow`.
   An operator is implemented only where it cannot fail (`-x`); addition, subtraction,
   multiplication and division are `checked_*` and return a `Result`.
+- **Matrices and vectors** are the newtypes `math::Matrix<T, N>` and `math::Vector<T, N>`, which
+  convert from and into arrays in both directions. With integer entries, products, images,
+  determinants and inverses are exact, and decisions (a determinant, unimodularity) hold for every
+  64-bit input; a 256-bit integer is computed with only to decide, never returned. Rational
+  determinants and inverses are computed by Gauss–Jordan elimination, whose intermediate values
+  are quotients of minors and stay as small as the results.

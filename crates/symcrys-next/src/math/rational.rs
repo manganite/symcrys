@@ -69,6 +69,19 @@ impl Rational {
         Ok(Self { num: n, den: 1 })
     }
 
+    /// The fraction `num/den` of 128-bit integers in lowest terms.
+    pub(crate) fn from_i128(num: i128, den: i128, operation: &'static str) -> Result<Self> {
+        if den == 0 {
+            return Err(Error::DivisionByZero { operation });
+        }
+        Self::from_signed(
+            (num < 0) != (den < 0),
+            num.unsigned_abs(),
+            den.unsigned_abs(),
+            operation,
+        )
+    }
+
     /// The reduced fraction of the magnitudes `num/den` with the given sign; `den` is non-zero.
     fn from_signed(negative: bool, num: u128, den: u128, operation: &'static str) -> Result<Self> {
         debug_assert!(den != 0);
