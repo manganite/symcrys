@@ -53,9 +53,13 @@ describe('the metric check does not depend on the basis of the cell', () => {
     const expected = keptExactly(ws, SKEW3);
     expect(expected).toHaveLength(4);
     const ops = classes.operations('mmm');
-    expect(indicesOf(ops, classes.residualOperationsOf(ops, SKEW3 as unknown as classes.Mat3))).toEqual(expected);
+    expect(indicesOf(ops, classes.residualOperationsOf(ops, SKEW3 as unknown as classes.Mat3).operations)).toEqual(
+      expected,
+    );
     const mops = magnetic.operations('mmm');
-    expect(indicesOf(mops, magnetic.residualOperationsOf(mops, SKEW3 as unknown as magnetic.Mat3))).toEqual(expected);
+    expect(indicesOf(mops, magnetic.residualOperationsOf(mops, SKEW3 as unknown as magnetic.Mat3).operations)).toEqual(
+      expected,
+    );
   });
 
   it('wyckoffDistances of p2mm in a cell with γ = 45° is refused: the cell is not rectangular (#311)', () => {
@@ -111,7 +115,9 @@ describe('the metric check does not depend on the basis of the cell', () => {
       const ops = ws.map((w) => ({ matrix: mul(mul(inverses[k], w), u) as unknown as classes.Mat3 }));
       for (const s of [1e-3, 1, 1e3]) {
         const basis = mul(SKEW3, u).map((r) => r.map((x) => x * s)) as unknown as classes.Mat3;
-        expect(indicesOf(ops, classes.residualOperationsOf(ops, basis)), `U ${k}, scale ${s}`).toEqual(expected);
+        expect(indicesOf(ops, classes.residualOperationsOf(ops, basis).operations), `U ${k}, scale ${s}`).toEqual(
+          expected,
+        );
       }
     });
   });
@@ -128,7 +134,7 @@ describe('the metric check does not depend on the basis of the cell', () => {
       rectangular,
     );
     expect(expectedPlane).toHaveLength(4);
-    expect(indicesOf(p4mm, plane.residualOperationsOf(p4mm, rectangular as unknown as plane.Mat2))).toEqual(
+    expect(indicesOf(p4mm, plane.residualOperationsOf(p4mm, rectangular as unknown as plane.Mat2).operations)).toEqual(
       expectedPlane,
     );
     const tetragonal: M = [
@@ -139,13 +145,13 @@ describe('the metric check does not depend on the basis of the cell', () => {
     const cubic = classes.operations('m-3m');
     const expected = keptExactly(matrices3('m-3m'), tetragonal);
     expect(expected).toHaveLength(16);
-    expect(indicesOf(cubic, classes.residualOperationsOf(cubic, tetragonal as unknown as classes.Mat3))).toEqual(
-      expected,
-    );
+    expect(
+      indicesOf(cubic, classes.residualOperationsOf(cubic, tetragonal as unknown as classes.Mat3).operations),
+    ).toEqual(expected);
     // A hexagonal cell with c = 10⁸ keeps the 24 operations of 6/mmm: its basis is far from orthonormal,
     // but the rounding of R is not.
     const hexagonal = classes.latticeFromParameters({ a: 1, b: 1, c: 1e8, alpha: 90, beta: 90, gamma: 120 });
-    expect(classes.residualOperationsOf(classes.operations('6/mmm'), hexagonal)).toHaveLength(24);
+    expect(classes.residualOperationsOf(classes.operations('6/mmm'), hexagonal).operations).toHaveLength(24);
   });
 
   it('a plane cell with γ = 45°, scaled and in another basis, keeps the same operations of p2mm (#311)', () => {
@@ -181,7 +187,7 @@ describe('the metric check does not depend on the basis of the cell', () => {
       const ops = ws.map((w) => ({ matrix: mul(mul(uInverse, w), u) }));
       for (const s of [1e-3, 1, 1e3]) {
         const basis = mul(cell, u).map((r) => r.map((x) => x * s)) as unknown as plane.Mat2;
-        expect(indicesOf(ops, plane.residualOperationsOf(ops, basis)), `scale ${s}`).toEqual(expected);
+        expect(indicesOf(ops, plane.residualOperationsOf(ops, basis).operations), `scale ${s}`).toEqual(expected);
       }
     }
   });
@@ -203,7 +209,7 @@ describe('the metric check does not depend on the basis of the cell', () => {
           [1, e],
           [0, 1],
         ] as unknown as plane.Mat2;
-        expect(plane.residualOperationsOf(mirror, basis, { tolerance }), `e = ${e}`).toHaveLength(
+        expect(plane.residualOperationsOf(mirror, basis, { tolerance }).operations, `e = ${e}`).toHaveLength(
           e < tolerance / 2 ? 1 : 0,
         );
       }
@@ -223,7 +229,7 @@ describe('the metric check does not depend on the basis of the cell', () => {
         [1, e * 1e3],
         [0, 1e3],
       ] as unknown as plane.Mat2;
-      expect(plane.residualOperationsOf(mirror, basis, { tolerance })).toHaveLength(1);
+      expect(plane.residualOperationsOf(mirror, basis, { tolerance }).operations).toHaveLength(1);
     });
 
     it(`a shear of a cell with b 10³ times longer than a, just above the tolerance ${tolerance} (#311)`, () => {
@@ -240,7 +246,7 @@ describe('the metric check does not depend on the basis of the cell', () => {
         [1, e * 1e3],
         [0, 1e3],
       ] as unknown as plane.Mat2;
-      expect(plane.residualOperationsOf(mirror, basis, { tolerance })).toHaveLength(0);
+      expect(plane.residualOperationsOf(mirror, basis, { tolerance }).operations).toHaveLength(0);
     });
   }
 
@@ -283,7 +289,7 @@ describe('the metric check does not depend on the basis of the cell', () => {
       ]);
       const ops = plane.operations('p6mm').map((op) => ({ matrix: mul(mul(uInverse, op.matrix as unknown as M), u) }));
       const basis = mul(mul(q, b0), u) as unknown as plane.Mat2;
-      const kept = plane.residualOperationsOf(ops, basis);
+      const kept = plane.residualOperationsOf(ops, basis).operations;
       expect(kept, `N = ${n}`).toHaveLength(12);
     }
   });
@@ -297,8 +303,12 @@ describe('the metric check where rounding could hide the answer', () => {
       [-802.9354414977407, -1201.9885099686744, -400.58019248658553],
       [-547.3605442843112, -819.1980899670799, -272.87358639051723],
     ] as unknown as classes.Mat3;
-    expect(classes.residualOperationsOf(classes.operations('-1'), basis, { tolerance: 1e-9 })).toHaveLength(2);
-    expect(magnetic.residualOperationsOf(magnetic.operations("-1'"), basis, { tolerance: 1e-9 })).toHaveLength(2);
+    expect(classes.residualOperationsOf(classes.operations('-1'), basis, { tolerance: 1e-9 }).operations).toHaveLength(
+      2,
+    );
+    expect(
+      magnetic.residualOperationsOf(magnetic.operations("-1'"), basis, { tolerance: 1e-9 }).operations,
+    ).toHaveLength(2);
   });
 
   it('wyckoffDistances of p2 takes any basis of its lattice, also a skew one at a small tolerance', () => {
@@ -352,7 +362,7 @@ describe('the metric check where rounding could hide the answer', () => {
       ],
     );
     const ops = plane.operations('p4mm').map((op) => ({ matrix: mul(mul(uInverse, op.matrix as unknown as M), u) }));
-    expect(plane.residualOperationsOf(ops, u as unknown as plane.Mat2)).toHaveLength(8);
+    expect(plane.residualOperationsOf(ops, u as unknown as plane.Mat2).operations).toHaveLength(8);
   });
 
   it('a deviation of exactly the tolerance drops the operation, one ulp below the tolerance keeps it', () => {
@@ -361,8 +371,10 @@ describe('the metric check where rounding could hide the answer', () => {
     const e = 2 ** -40;
     const mirror = [{ matrix: [[-1, 0], [0, 1]] }]; // prettier-ignore
     const basis = [[1, e], [0, 1]] as unknown as plane.Mat2; // prettier-ignore
-    expect(plane.residualOperationsOf(mirror, basis, { tolerance: 2 * e })).toHaveLength(0);
-    expect(plane.residualOperationsOf(mirror, basis, { tolerance: 2 * e * (1 + Number.EPSILON) })).toHaveLength(1);
+    expect(plane.residualOperationsOf(mirror, basis, { tolerance: 2 * e }).operations).toHaveLength(0);
+    expect(
+      plane.residualOperationsOf(mirror, basis, { tolerance: 2 * e * (1 + Number.EPSILON) }).operations,
+    ).toHaveLength(1);
   });
 
   it('a W within rounding of an integer matrix is that matrix, on either path', () => {
@@ -370,8 +382,8 @@ describe('the metric check where rounding could hide the answer', () => {
     const basis = [[1, 1e-3], [0, 1e3]] as unknown as plane.Mat2; // prettier-ignore
     // R = [[1, −2e/L], [0, −1]] for e = 10⁻³, L = 10³: with the doubles of 10⁻³ and 2·10⁻⁶, 2e/L lies
     // just above the tolerance 2·10⁻⁶ (2.00000000000000004·10⁻⁶ against 1.99999999999999991·10⁻⁶).
-    expect(plane.residualOperationsOf(near, basis, { tolerance: 2e-6 })).toHaveLength(0);
-    expect(plane.residualOperationsOf(near, basis, { tolerance: 3e-6 })).toHaveLength(1);
+    expect(plane.residualOperationsOf(near, basis, { tolerance: 2e-6 }).operations).toHaveLength(0);
+    expect(plane.residualOperationsOf(near, basis, { tolerance: 3e-6 }).operations).toHaveLength(1);
   });
 
   it('cells of latticeFromParameters, also rotated, keep their operations at a tolerance of 10⁻¹⁴', () => {
@@ -394,7 +406,8 @@ describe('the metric check where rounding could hide the answer', () => {
       const cell = classes.latticeFromParameters({ a, b: a, c, alpha: 90, beta: 90, gamma }) as unknown as M;
       for (const basis of [cell, mul(rotation, cell)]) {
         expect(
-          classes.residualOperationsOf(classes.operations(key), basis as unknown as classes.Mat3, { tolerance: 1e-14 }),
+          classes.residualOperationsOf(classes.operations(key), basis as unknown as classes.Mat3, { tolerance: 1e-14 })
+            .operations,
         ).toHaveLength(order);
       }
     }
@@ -413,38 +426,40 @@ describe('residualOperationsOf refuses a matrix that is no operation of a lattic
         [0, 1],
       ],
     ]) {
-      expect(() =>
-        plane.residualOperationsOf(
-          [
-            {
-              matrix: [
-                [0, 0],
-                [0, 1],
-              ],
-            },
-          ],
-          basis as unknown as plane.Mat2,
-        ),
+      expect(
+        () =>
+          plane.residualOperationsOf(
+            [
+              {
+                matrix: [
+                  [0, 0],
+                  [0, 1],
+                ],
+              },
+            ],
+            basis as unknown as plane.Mat2,
+          ).operations,
       ).toThrow(/operation 0 has the determinant/);
     }
   });
 
   it('a W with det 2 in the plane (#312)', () => {
-    expect(() =>
-      plane.residualOperationsOf(
-        [
-          {
-            matrix: [
-              [2, 0],
-              [0, 1],
-            ],
-          },
-        ],
-        [
-          [1, 0],
-          [0, 1],
-        ],
-      ),
+    expect(
+      () =>
+        plane.residualOperationsOf(
+          [
+            {
+              matrix: [
+                [2, 0],
+                [0, 1],
+              ],
+            },
+          ],
+          [
+            [1, 0],
+            [0, 1],
+          ],
+        ).operations,
     ).toThrow(/operation 0 has the determinant 2/);
   });
 
@@ -466,8 +481,10 @@ describe('residualOperationsOf refuses a matrix that is no operation of a lattic
         [0, 0, 1],
       ],
     ] as unknown as classes.Mat3[]) {
-      expect(() => classes.residualOperationsOf([{ matrix: w }], basis)).toThrow(/operation 0 has the determinant/);
-      expect(() => magnetic.residualOperationsOf([{ matrix: w, timeReversal: false }], basis)).toThrow(
+      expect(() => classes.residualOperationsOf([{ matrix: w }], basis).operations).toThrow(
+        /operation 0 has the determinant/,
+      );
+      expect(() => magnetic.residualOperationsOf([{ matrix: w, timeReversal: false }], basis).operations).toThrow(
         /operation 0 has the determinant/,
       );
     }
