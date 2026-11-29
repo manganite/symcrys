@@ -16,16 +16,19 @@ All notable changes to symcrys are recorded here. The format follows
     point, a direction, a plane or a metric beyond the range gave `Infinity`; now each is refused.
   - `metricTensor` of `diag(1e200, 1, 1e-200)` gave `Infinity` and 0, of `diag(1, 1, 1e-200)` a
     singular metric with g₃₃ = 0, in all three entry points; now refused.
-  - `angleBetweenDirections` of [s, 0, 0] and [s, 2s, 0] gave 45° for s = 10²⁰⁰ and 0° for
-    s = 10⁻²⁰⁰ or 10⁻³²⁰, of [10⁻³²⁰, 0, 0] and [0, 10⁻³²⁰, 0] 0°; `faceNormal` of
-    (10⁻³²⁰, 0, 10⁻³²⁰) (0.7072, 0, 0.7072); now atan 2, 90° and (√½, 0, √½): the vectors are
-    scaled first, as in `angleBetweenPlanes`, `latticeParameters` and the normalisations.
+  - `angleBetweenDirections` and `angleBetweenPlanes` of [s, 0, 0] and [s, 2s, 0] gave 45° for
+    s = 10²⁰⁰ and 0° for s = 10⁻²⁰⁰ or 10⁻³²⁰, of [10⁻³²⁰, 0, 0] and [0, 10⁻³²⁰, 0] 0°;
+    `faceNormal` of (10⁻³²⁰, 0, 10⁻³²⁰) (0.7072, 0, 0.7072); now atan 2, 90° and (√½, 0, √½): the
+    vectors are scaled first, term by term, in these functions, `latticeParameters` and every
+    normalisation of a direction (`siteSymmetry`, `siteSymmetryOf`, `orbitOf`,
+    `wyckoffPosition` refused [1.7e308, 1.7e308, 1.7e308] as "Not a direction").
   - A regular basis whose determinant overflows or underflows, such as 10²⁰⁰·1 or 10⁻²⁰⁰·1, was
     refused as "singular basis" by the cell functions, `latticeFromParameters` of the plane with
     edges of 10³⁰⁸ included; it is singular now only by its columns scaled to length 1. Its angles,
     parameters, normals and reciprocal basis are given (`reciprocalBasis(1e-200·1)` = 10²⁰⁰·1),
     `reciprocalBasis(1e-310·1)` is refused as a result beyond the range, and `wyckoffDistances`
-    in 10¹⁶⁰·1 gives the distances scaled (it refused the basis).
+    in 10¹⁶⁰·1 gives the distances scaled (it refused the basis). A basis with an edge longer than
+    the largest double is refused as such, not as singular.
   - The Python layer refuses a result that holds a number that is not finite as an internal error
     (`SymcrysInternalError`), so that no function passes `nan` on.
     Affected: `rotateTensor` since 0.4.0, `rotateTensors` since 0.16.0, the others since they

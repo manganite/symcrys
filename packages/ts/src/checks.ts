@@ -117,11 +117,15 @@ export function representable<T>(result: T, who: string): T {
     if (typeof x === 'number') {
       if (!Number.isFinite(x)) {
         throw new RangeError(
-          `${who}: the result cannot be represented: a value lies beyond the range of a double (about 1.8e308)`,
+          `${who}: the result cannot be represented: it, or a value on the way to it, lies beyond the range of a double (about 1.8e308)`,
         );
       }
-    } else if (Array.isArray(x)) stack.push(...x);
-    else if (x !== null && typeof x === 'object') stack.push(...Object.values(x));
+    } else if (Array.isArray(x)) {
+      // One by one: a spread of a long list would exceed the arguments an engine takes.
+      for (const y of x) stack.push(y);
+    } else if (x !== null && typeof x === 'object') {
+      for (const y of Object.values(x)) stack.push(y);
+    }
   }
   return result;
 }

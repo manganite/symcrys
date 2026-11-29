@@ -42,8 +42,7 @@ export interface SiteSymmetry {
 
 function unit(v: Vec3): Vec3 {
   checkNumbers(v, 3, 'A direction');
-  const n = Math.hypot(v[0], v[1], v[2]);
-  if (!(n > 0) || !Number.isFinite(n)) throw new RangeError(`Not a direction: ${shown(v)}`);
+  if (v.every((x) => x === 0)) throw new RangeError(`Not a direction: ${shown(v)}`);
   return normalize(v);
 }
 

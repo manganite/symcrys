@@ -1112,12 +1112,14 @@ export function wyckoffDistances(
   const k = groupKey(key, 'wyckoffDistances');
   const tolerance = toleranceOf(options, 'metric');
   let basis: readonly (readonly number[])[] | undefined;
-  // The distances are those of the basis scaled to entries of at most 1, times the scale: so they do
-  // not overflow or vanish before the result does.
+  // The distances are those of the basis scaled by a power of 2 near the geometric mean of its edges,
+  // times that scale, so that a cell of large or small edges is computed as one of edges near 1.
   let scale = 1;
   if (options?.basis !== undefined) {
-    planeBasisColumns(options.basis, 'wyckoffDistances');
-    scale = Math.max(...(options.basis as readonly (readonly number[])[]).flat().map(Math.abs));
+    const [a, b] = planeBasisColumns(options.basis, 'wyckoffDistances');
+    const la = Math.hypot(a[0], a[1]);
+    const lb = Math.hypot(b[0], b[1]);
+    scale = 2 ** Math.round((Math.log2(la) + Math.log2(lb)) / 2);
     basis = (options.basis as readonly (readonly number[])[]).map((row) => row.map((x) => x / scale));
     const ops = operations(k);
     const kept = planeResidualOperations(ops, options.basis, tolerance, 'wyckoffDistances');
@@ -1554,7 +1556,11 @@ export function latticeParameters(basis: Mat2): LatticeParameters {
   return Object.freeze(planeLatticeParameters(basis, 'latticeParameters'));
 }
 
-/** The metric tensor G = AᵀA of a basis A (columns a, b): g_ij = a_i · a_j. Throws a RangeError for a basis that is not a non-singular 2 × 2 matrix. */
+/**
+ * The metric tensor G = AᵀA of a basis A (columns a, b): g_ij = a_i · a_j. Throws a RangeError for a
+ * basis that is not a non-singular 2 × 2 matrix and for a metric that a double cannot hold (an entry
+ * beyond about 1.8·10³⁰⁸, or the square of an edge below the smallest double).
+ */
 export function metricTensor(basis: Mat2): Mat2 {
   return deepFreeze(copy(planeMetricTensor(basis, 'metricTensor')));
 }
@@ -1562,7 +1568,7 @@ export function metricTensor(basis: Mat2): Mat2 {
 /**
  * The reciprocal basis B = A⁻ᵀ of a basis A (columns a, b) as the columns a*, b*, with
  * a_i · a*_j = δ_ij (no factor 2π). Throws a RangeError for a basis that is not a non-singular 2 × 2
- * matrix.
+ * matrix and for an entry beyond the range of a double.
  */
 export function reciprocalBasis(basis: Mat2): Mat2 {
   return deepFreeze(copy(planeReciprocalBasis(basis, 'reciprocalBasis')));

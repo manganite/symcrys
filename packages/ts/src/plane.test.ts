@@ -379,7 +379,7 @@ describe('wyckoffDistances', () => {
     expect(() => plane.wyckoffDistances('p2mg', { point: [1e16, 0.3] })).toThrow(RangeError);
   });
 
-  it('refuses a point group, a bad point or basis', () => {
+  it('refuses a point group, a bad point or basis; takes bases of large and small edges', () => {
     expect(() => plane.wyckoffDistances('4mm' as plane.PlaneGroupKey, { point: [0, 0] })).toThrow(RangeError);
     expect(() => plane.wyckoffDistances('p2', { point: 'x' as unknown as number[] })).toThrow(RangeError);
     expect(() => plane.wyckoffDistances('p2', { point: [0, 0] }, { basis: [[1, 2], [2, 4]] })).toThrow(RangeError); // prettier-ignore

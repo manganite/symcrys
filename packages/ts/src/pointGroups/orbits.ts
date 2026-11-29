@@ -148,8 +148,7 @@ export function orbitOf(
   const within = Math.min(tolerance, TOLERANCE_BOUND.operations);
   checkCartesianOperations(operations, within);
   checkNumbers(direction, 3, 'A direction');
-  const n = Math.hypot(direction[0], direction[1], direction[2]);
-  if (!(n > 0) || !Number.isFinite(n)) throw new RangeError(`Not a direction: ${shown(direction)}`);
+  if (direction.every((x) => x === 0)) throw new RangeError(`Not a direction: ${shown(direction)}`);
   const u = normalize(direction);
   if (operations.length === 0) {
     return Object.freeze([

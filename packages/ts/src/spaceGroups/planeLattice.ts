@@ -215,7 +215,7 @@ export function planeLatticeFromParameters(p: LatticeParameters, who: string): M
     [p.a + 0, p.b * c + 0],
     [0, p.b * s + 0],
   ];
-  // Edges so large or small that the cell cannot be computed with are refused as by the basis check.
+  // The basis check of the cell functions: regular, its edges doubles.
   planeBasisColumns(basis, who);
   return basis;
 }

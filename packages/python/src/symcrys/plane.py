@@ -1813,7 +1813,8 @@ def lattice_parameters(basis: ArrayLike) -> LatticeParameters:
 
 def metric_tensor(basis: ArrayLike) -> NDArray[np.float64]:
     """The metric tensor G = AᵀA of a basis A (columns a, b): g_ij = a_i · a_j. Raises SymcrysError
-    for a basis that is not a non-singular 2 × 2 matrix.
+    for a basis that is not a non-singular 2 × 2 matrix and for a metric that a double cannot hold
+    (an entry beyond about 1.8·10³⁰⁸, or the square of an edge below the smallest double).
     """
     result: NDArray[np.float64] = _shared.convert(
         _call("metricTensor", _shared.array(basis, "basis", np.float64)),
@@ -1825,7 +1826,7 @@ def metric_tensor(basis: ArrayLike) -> NDArray[np.float64]:
 def reciprocal_basis(basis: ArrayLike) -> NDArray[np.float64]:
     """The reciprocal basis B = A⁻ᵀ of a basis A (columns a, b) as the columns a*, b*, with a_i ·
     a*_j = δ_ij (no factor 2π). Raises SymcrysError for a basis that is not a non-singular 2 × 2
-    matrix.
+    matrix and for an entry beyond the range of a double.
     """
     result: NDArray[np.float64] = _shared.convert(
         _call("reciprocalBasis", _shared.array(basis, "basis", np.float64)),

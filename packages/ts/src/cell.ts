@@ -5,7 +5,17 @@
  */
 
 import { checkFields, checkObject, checkOptions, representable, shown, TOLERANCE_KEYS, everyEntry } from './checks.js';
-import { apply, columnLengths, cross, dot, inverse, isSingular, transpose, type Mat3, type Vec3 } from './linalg.js';
+import {
+  columnLengths,
+  cross,
+  dot,
+  inverse,
+  isSingular,
+  transpose,
+  unitColumns,
+  type Mat3,
+  type Vec3,
+} from './linalg.js';
 import { checkTimeReversal, type CartesianOperation as MagneticOperation } from './operations.js';
 import { FLAT_CELL_RADICAND, INTEGER_EPSILON, toleranceOf, type ToleranceOptions } from './tolerances.js';
 import { deepFreeze } from './freeze.js';
@@ -164,6 +174,9 @@ function checkBasis(basis: Mat3, who: string): void {
       (r) => Array.isArray(r) && r.length === 3 && everyEntry(r, (x) => typeof x === 'number' && Number.isFinite(x)),
     );
   if (!ok) throw new RangeError(`${who}: the basis must be a 3×3 matrix of finite numbers`);
+  if (!columnLengths(basis).every(Number.isFinite)) {
+    throw new RangeError(`${who}: an edge of the basis is longer than the largest double (about 1.8e308)`);
+  }
   if (isSingular(basis)) throw new RangeError(`${who}: singular basis`);
 }
 
@@ -239,28 +252,47 @@ function angleOf(u: Vec3, v: Vec3): number {
   return Math.atan2(norm(cross(p, q)), dot(p, q)) / DEG + 0;
 }
 
-/**
- * The Cartesian direction of `uvw` in `basis`, up to a positive factor: Ã·(D·uvw) with the columns
- * Ã of length 1 and D their lengths, both D and uvw scaled to entries of at most 1.
- */
-function cartesianDirection(basis: Mat3, uvw: Vec3): Vec3 {
-  const lengths = columnLengths(basis);
-  const longest = Math.max(...lengths);
-  const u = scaled(uvw).map((x, j) => (x * lengths[j]) / longest) as unknown as Vec3;
-  return [0, 1, 2].map((i) => [0, 1, 2].reduce((s, j) => s + (basis[i][j] / lengths[j]) * u[j], 0)) as unknown as Vec3;
+/** 2^k for any integer k from −1074 to 1023, exactly. */
+const pow2 = (k: number): number =>
+  k > 1000 ? 2 ** 1000 * 2 ** (k - 1000) : k < -1000 ? 2 ** -1000 * 2 ** (k + 1000) : 2 ** k;
+
+/** A non-zero finite x as m·2^e with 1 ≤ |m| < 2, exactly. */
+function binary(x: number): { m: number; e: number } {
+  let e = Math.floor(Math.log2(Math.abs(x)));
+  let m = x / pow2(e);
+  if (Math.abs(m) >= 2) [m, e] = [m / 2, e + 1];
+  else if (Math.abs(m) < 1) [m, e] = [m * 2, e - 1];
+  return { m, e };
 }
 
 /**
- * The Cartesian direction of the normal of the plane `hkl` in `basis`, up to a positive factor:
- * h·a* + k·b* + l·c* = Ã⁻ᵀ·(D⁻¹·hkl), with D⁻¹ and hkl scaled to entries of at most 1.
+ * Σ_j u_j·f_j up to a positive factor, the factor f_j = x_j·l_j^power (power ±1) taken by mantissa
+ * and exponent and scaled by the largest one, so that no term overflows and none but the negligible
+ * ones vanish, whatever the scales of x and l.
  */
-function planeNormal(basis: Mat3, hkl: Vec3): Vec3 {
-  const lengths = columnLengths(basis);
-  const shortest = Math.min(...lengths);
-  const unit = [0, 1, 2].map((i) => [0, 1, 2].map((j) => basis[i][j] / lengths[j])) as unknown as Mat3;
-  const h = scaled(hkl).map((x, j) => (x * shortest) / lengths[j]) as unknown as Vec3;
-  return apply(transpose(inverse(unit)), h);
+function scaledSum(u: Mat3, x: Vec3, lengths: readonly number[], power: 1 | -1): Vec3 {
+  const terms = [0, 1, 2].flatMap((j) => {
+    if (x[j] === 0) return [];
+    const a = binary(x[j]);
+    const b = binary(lengths[j]);
+    return [{ j, m: power === 1 ? a.m * b.m : a.m / b.m, e: power === 1 ? a.e + b.e : a.e - b.e }];
+  });
+  const top = Math.max(...terms.map((t) => t.e));
+  const f = [0, 0, 0];
+  for (const t of terms) f[t.j] = t.m * pow2(Math.max(t.e - top, -1074));
+  return [0, 1, 2].map((i) => u[i][0] * f[0] + u[i][1] * f[1] + u[i][2] * f[2]) as unknown as Vec3;
 }
+
+/** The Cartesian direction of `uvw` in `basis`, up to a positive factor: Σ_j â_j·(u_j·|a_j|). */
+const cartesianDirection = (basis: Mat3, uvw: Vec3): Vec3 =>
+  scaledSum(unitColumns(basis), uvw, columnLengths(basis), 1);
+
+/**
+ * The Cartesian direction of the normal of the plane `hkl` in `basis`, up to a positive factor:
+ * h·a* + k·b* + l·c* = Ã⁻ᵀ·(D⁻¹·hkl), Ã the unit columns and D their lengths.
+ */
+const planeNormal = (basis: Mat3, hkl: Vec3): Vec3 =>
+  scaledSum(transpose(inverse(unitColumns(basis))), hkl, columnLengths(basis), -1);
 
 /** The angle in degrees between two lattice directions [uvw] (coordinates in the basis, columns a, b, c), 0° to 180°. Throws a RangeError for a zero vector. */
 export function angleBetweenDirections(basis: Mat3, direction1: Vec3, direction2: Vec3): number {

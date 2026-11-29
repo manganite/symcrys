@@ -160,9 +160,10 @@ Library code is everything in `packages/ts/src` except test-only code ("Correctn
   integers in lowest terms; an intermediate value outside the safe integers throws rather than
   rounds), plain numbers at the API.
 - **A result is finite or refused.** A result that a double cannot hold (beyond about 1.8·10³⁰⁸, or
-  a metric whose entry vanishes) is a RangeError that says so, never `Infinity` or `NaN`; a result
-  that a double holds is given, also where its intermediate values would not be (an angle, a normal
-  or a cell of edges near either end of the range is computed with its vectors scaled first).
+  a metric whose diagonal entry vanishes) is a RangeError that says so, never `Infinity` or `NaN`, and
+  so is one where a value on the way to it overflows; an angle, a normal, the parameters, the
+  reciprocal basis and the distances of a cell of edges near either end of the range are computed
+  with their vectors or the basis scaled first, and given.
 - Indices into lists are 0-based; numbers that ITA or symcrys assigns (settings, positions of a
   symbol, group numbers) count from 1.
 
