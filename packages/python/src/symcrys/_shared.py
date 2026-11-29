@@ -100,6 +100,12 @@ def operation_list(
     zero_dimensional = isinstance(operations, np.ndarray) and operations.ndim == 0
     if isinstance(operations, (Mapping, str, bytes, type)) or not hasattr(operations, "__iter__") or zero_dimensional:
         raise _engine.SymcrysError(f"operations must be {wanted}, not {type(operations).__name__}", "RangeError")
+    if not isinstance(operations, (np.ndarray, list, tuple)) and hasattr(operations, "__array__"):
+        # An array-like of another library: as the array it gives, so that its shape is not lost.
+        operations = np.asarray(operations)
+    if isinstance(operations, np.ndarray) and operations.size == 0 and operations.ndim == 1:
+        # An empty 1-D array is no operation, as in an Operations record.
+        operations = []
     if isinstance(operations, np.ndarray) and operations.dtype.kind != "O":
         # A bare array, also an empty one: its shape and dtype are checked before list() loses them.
         if bare is None:
@@ -111,6 +117,8 @@ def operation_list(
             raise _engine.SymcrysError(
                 f"an array of {bare} matrices must have the shape (n, 3, 3), not {operations.shape}", "RangeError"
             )
+        if operations.dtype.kind == "b":
+            raise _engine.SymcrysError("the matrices of the operations must hold numbers, not booleans", "RangeError")
         if operations.dtype.kind not in "iuf":
             raise _engine.SymcrysError(
                 f"the matrices of the operations must hold real numbers, not {operations.dtype}", "RangeError"
@@ -213,6 +221,10 @@ def operation_at(operations: Any, index: Any) -> Any:
     of integers, a boolean mask of length n)."""
     fields = present_fields(operations)
     n = len(operations)
+    if _holds_masked(index):
+        raise _engine.SymcrysError(f"a selection with masked values cannot select operations, not {index!r}", "RangeError")
+    if _ma.isMaskedArray(index):
+        index = _ma.getdata(index)
     if index is None or isinstance(index, (bool, np.bool_)):
         raise TypeError(f"Operations cannot be indexed by {index!r}")
     if not isinstance(index, (slice, np.ndarray, list, tuple)) or (isinstance(index, np.ndarray) and index.ndim == 0):
@@ -224,10 +236,6 @@ def operation_at(operations: Any, index: Any) -> Any:
             raise IndexError(f"operation {i} of {n}")
         row = {name: getattr(operations, name)[i] for name in fields}
         return {name: (v.item() if v.ndim == 0 else v) for name, v in row.items()}
-    if _ma.isMaskedArray(index):
-        if _ma.getmaskarray(index).any():
-            raise _engine.SymcrysError(f"a selection with masked values cannot select operations, not {index}", "RangeError")
-        index = _ma.getdata(index)
     if not isinstance(index, slice):
         selection = np.asarray(index)
         if selection.size == 0 and selection.dtype.kind != "b":
@@ -250,6 +258,8 @@ def _checked(owner: str, name: str, value: Any, dtype: Any, shape: tuple[int, ..
     def error(what: str) -> _engine.SymcrysError:
         return _engine.SymcrysError(f"{owner}.{name} {what}", "RangeError")
 
+    if dtype is not np.bool_ and _holds_boolean(value):
+        raise error("must hold numbers, not booleans (True, False)")
     try:
         _check_raw(value)
         a = np.asarray(value)
@@ -414,6 +424,19 @@ def spec(spec_or_name: Mapping[str, Any] | str) -> Any:
 
 
 
+def _holds_masked(x: Any) -> bool:
+    """True if a selection holds a masked value: a masked array with a value masked, or the
+    constant ``np.ma.masked``, also inside a list or a tuple."""
+    stack = [x]
+    while stack:
+        e = stack.pop()
+        if e is _ma.masked or (_ma.isMaskedArray(e) and _ma.getmaskarray(e).any()):
+            return True
+        if isinstance(e, (list, tuple)):
+            stack.extend(e)
+    return False
+
+
 def _holds_boolean(x: Any) -> bool:
     """True if a list, a tuple or an array holds a boolean (``bool``, ``np.bool_``, an array of
     them) where numbers are expected: NumPy would read it as 1 or 0."""
@@ -428,6 +451,10 @@ def _holds_boolean(x: Any) -> bool:
             if e.dtype.kind == "O":
                 stack.extend(e.flat)
         elif isinstance(e, (list, tuple)):
+            # A row of plain numbers at once; only other entries one by one.
+            kinds = set(map(type, e))
+            if kinds <= {float, int}:
+                continue
             stack.extend(e)
     return False
 
@@ -458,6 +485,18 @@ def array(value: Any, what: str, dtype: Any = None) -> NDArray[Any]:
         return np.asarray(given, dtype=dtype)
     except (TypeError, ValueError) as e:
         raise _engine.SymcrysError(f"{what} must be an array of numbers ({e})") from None
+
+
+def rows(value: Any, what: str, d: int) -> NDArray[np.float64]:
+    """Rows of d coordinates (points, directions, planes), of the shape (n, d), also when empty: the
+    conversion to JSON would make an empty array of any shape the empty list."""
+    a = array(value, what, np.float64)
+    if a.size == 0 and a.ndim == 1:
+        # [], no row.
+        return np.zeros((0, d))
+    if a.ndim != 2 or a.shape[1] != d:
+        raise _engine.SymcrysError(f"{what} are rows of {d} numbers, of the shape (n, {d}), not {a.shape}", "RangeError")
+    return a
 
 
 def tensor(value: Any, what: str) -> NDArray[np.float64]:

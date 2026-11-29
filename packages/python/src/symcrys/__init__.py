@@ -2685,9 +2685,9 @@ def change_of_coordinates(
             "changeOfCoordinates",
             _shared.options(linear_part=linear_part, origin_shift=origin_shift),
             _shared.options(
-                points=points,
-                directions=directions,
-                planes=planes,
+                points=None if points is None else _shared.rows(points, "points", 3),
+                directions=None if directions is None else _shared.rows(directions, "directions", 3),
+                planes=None if planes is None else _shared.rows(planes, "planes", 3),
                 metric=metric,
                 operations=None if operations is None else _shared.operation_list(operations, ("matrix",)),
             ),
