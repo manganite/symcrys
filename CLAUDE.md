@@ -100,16 +100,20 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   `symcrys`); job `msrv`: build and test with the `rust-version` of `Cargo.toml`. A report names
   all seven with their result, a skipped one as skipped. Not a gate: `coverage` (a report of
   untested paths, no percentage to reach). The commands: `README.md`, "Development".
-- **Review by an independent agent** before reporting to the maintainer, on every pull request: an
-  agent that does not know the work gets only repository, branch and purpose, and checks the diff
-  for errors, edge cases, contradictions with `GUIDE.md` and this file, and domain claims against
-  code and sources. Findings are verified, then fixed or answered, and listed in the pull request
+- **Review by an independent agent** on every pull request, before it is merged or reported to
+  the maintainer: an agent that does not know the work gets only repository, branch and purpose,
+  and checks the diff for errors, edge cases, contradictions with `GUIDE.md` and this file, and
+  domain claims against code and sources. Findings are verified, then fixed or answered, and listed in the pull request
   under "Review".
 - **Merging.** A pull request that builds a block of the new implementation (a sub-issue of the
-  epic "Target architecture") is merged by Claude once CI is green and every finding of the
-  independent review is fixed or answered in the pull request, unless it raises a question of
-  convention or design or leaves something open; then it waits for the maintainer's OK, as does
-  every other pull request (process, rules, releases, dependency updates).
+  epic "Target architecture", except the switchover) is merged by Claude once CI is green on a
+  branch up to date with `main` and every finding of the independent review is fixed; Claude
+  reports it to the maintainer afterwards. It waits for the maintainer's OK instead when a finding
+  is answered rather than fixed, when it raises a question of convention or design or leaves
+  something open, when it adds a dependency that the epic has not decided, or when it changes
+  `GUIDE.md` or this file beyond a decision recorded in the epic or its issue. Every other pull
+  request (the switchover, process, rules, releases, dependency updates) is merged only on the
+  maintainer's explicit OK.
 - Commits end with `Co-Authored-By: …`, in sessions with a link (claude.ai) also with
   `Claude-Session: …`. On the maintainer's computer commit and tag with
   `git config user.email 6277652+manganite@users.noreply.github.com` (GitHub rejects the private
