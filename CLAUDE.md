@@ -31,8 +31,9 @@ document disagrees on process, this file wins.
 | `src/`                         | the crate `symcrys`: `lib.rs` (crystal classes), `magnetic.rs`, `plane/`, the domain modules  |
 | `tests/`                       | integration tests; `tests/pins/` the pins and fixtures of symcrys, with `SOURCE.md`           |
 | `benches/`                     | dependency-free benchmarks (`cargo bench`)                                                    |
+| `crates/symcrys-next/`         | the new implementation, built beside the current crate until it replaces it                   |
 | `references/`                  | print transcriptions, copied from symcrys, read by the tests                                  |
-| `crates/`                      | the bindings, as workspace members (`symcrys-py`, `symcrys-wasm`), once they exist             |
+| `crates/`                      | workspace members: `symcrys-next`, and the bindings (`symcrys-py`, `symcrys-wasm`) once they exist |
 
 ## Where things go
 
@@ -94,14 +95,11 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
 - Never commit to `main`. Short-lived branch (`feature/`, `fix/`, `refactor/`, `docs/`, `chore/`,
   `audit/`, `test/`, `perf/`), Conventional Commits (`type(scope): summary`), pull request to
   `main`, merged with a merge commit (no squash).
-- **Gates**, run by CI on every pull request, job `gates` on stable Rust: `fmt`
-  (`cargo fmt --all -- --check`), `clippy` (`cargo clippy --all-targets --all-features -- -D
-  warnings`), `test` (`cargo test --no-default-features`), `test (all features)`
-  (`cargo test --all-features`), `doc` (`cargo doc --no-deps --all-features` with
-  `RUSTDOCFLAGS="-D warnings"`) and `package` (`cargo package --locked`); job `msrv`: build and test
-  with the `rust-version` of `Cargo.toml`. A report names all seven with their result, a skipped
-  one as skipped. Not a gate: `coverage` (a report of untested paths, no percentage to reach).
-  Local commands: `README.md`, "Development".
+- **Gates**, run by CI on every pull request for the whole workspace, job `gates` on stable Rust:
+  `fmt`, `clippy`, `test`, `test (all features)`, `doc` and `package` (the published crate
+  `symcrys`); job `msrv`: build and test with the `rust-version` of `Cargo.toml`. A report names
+  all seven with their result, a skipped one as skipped. Not a gate: `coverage` (a report of
+  untested paths, no percentage to reach). The commands: `README.md`, "Development".
 - **Review by an independent agent** before reporting to the maintainer, on every pull request: an
   agent that does not know the work gets only repository, branch and purpose, and checks the diff
   for errors, edge cases, contradictions with `GUIDE.md` and this file, and domain claims against

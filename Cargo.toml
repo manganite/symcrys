@@ -1,12 +1,36 @@
+[workspace]
+members = ["crates/symcrys-next"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+repository = "https://github.com/manganite/symcrys_rust"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+many_single_char_names = "allow"
+module_name_repetitions = "allow"
+similar_names = "allow"
+
+[workspace.dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
+serde_json = "1"
+
 [package]
 name = "symcrys"
 version = "0.1.0"
-edition = "2024"
-rust-version = "1.88"
+edition.workspace = true
+rust-version.workspace = true
 authors = ["Thomas Lottermoser <6277652+manganite@users.noreply.github.com>"]
-license = "MIT"
+license.workspace = true
 description = "Crystallographic symmetry calculations: point groups (crystallographic and magnetic), plane groups, and property tensors."
-repository = "https://github.com/manganite/symcrys_rust"
+repository.workspace = true
 keywords = ["crystallography", "symmetry", "point-groups", "magnetic", "tensors"]
 categories = ["science", "mathematics"]
 exclude = [
@@ -26,18 +50,10 @@ serde = ["dep:serde"]
 serde = { version = "1", features = ["derive"], optional = true }
 
 [dev-dependencies]
-serde_json = "1"
+serde_json.workspace = true
 
-[lints.rust]
-unsafe_code = "forbid"
-missing_docs = "warn"
-
-[lints.clippy]
-all = { level = "warn", priority = -1 }
-pedantic = { level = "warn", priority = -1 }
-many_single_char_names = "allow"
-module_name_repetitions = "allow"
-similar_names = "allow"
+[lints]
+workspace = true
 
 [[bench]]
 name = "catalogue"

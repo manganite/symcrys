@@ -19,7 +19,20 @@ fn skipped(path: &str) -> bool {
 }
 
 fn is_test(path: &str) -> bool {
-    path.starts_with("tests/") || path.starts_with("benches/") || path.ends_with(".fixtures.json")
+    ["tests/", "benches/"]
+        .iter()
+        .any(|dir| path.starts_with(dir) || path.contains(&format!("/{dir}")))
+        || path.ends_with(".fixtures.json")
+}
+
+/// A Rust source file of a library: under `src/` of the root crate or of a crate in `crates/`.
+fn is_library_source(path: &str) -> bool {
+    let in_src = path.starts_with("src/")
+        || path
+            .strip_prefix("crates/")
+            .and_then(|rest| rest.split_once('/'))
+            .is_some_and(|(_, rest)| rest.starts_with("src/"));
+    in_src && Path::new(path).extension().is_some_and(|e| e == "rs")
 }
 
 fn is_reference(path: &str) -> bool {
@@ -233,8 +246,7 @@ fn rules_for(path: &str) -> Vec<Rule> {
 /// The findings in one file's text, as `path:line: message`. In a library source file, the unit
 /// tests from `#[cfg(test)] mod …` on are test code.
 fn check_text(path: &str, text: &str) -> Vec<String> {
-    let library_source =
-        path.starts_with("src/") && Path::new(path).extension().is_some_and(|e| e == "rs");
+    let library_source = is_library_source(path);
     let library_rules = rules_for(path);
     let test_rules = rules_for("tests/");
     let mut in_tests = false;
@@ -326,6 +338,12 @@ fn each_rule_finds_its_pattern_and_leaves_lookalikes_alone() {
     assert_eq!(check_text("src/a.rs", "// see #12 B3").len(), 2);
     assert_eq!(check_text("tests/a.rs", "// decided on #5").len(), 1);
     let one = |path: &str, text: &str| check_text(path, text).len() == 1;
+    assert!(one("crates/x/src/a.rs", "// see #12"));
+    assert_eq!(check_text("crates/x/tests/a.rs", "// see #12").len(), 0);
+    assert!(one(
+        "crates/x/src/a.rs",
+        "#[cfg(test)]\nmod tests {\n// the maintainer"
+    ));
     assert!(one("src/a.rs", "// #12\n#[cfg(test)]\nmod tests {\n// #12"));
     assert!(one("src/a.rs", "#[cfg(test)]\nfn helper() {}\n// #12"));
     assert!(one("src/a.rs", "// undecided on 3, maintainer decisions"));

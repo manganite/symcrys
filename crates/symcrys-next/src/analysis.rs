@@ -1,0 +1,2 @@
+//! Questions asked of a group: site symmetry, orbits, Wyckoff positions, crystal forms, descriptions
+//! of operations, symmetry directions and the identification of a group.
