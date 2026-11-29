@@ -33,7 +33,6 @@ pub(crate) struct BlackWhiteSetting {
 pub(crate) struct BlackWhiteGroup {
     #[allow(dead_code)]
     pub key: BlackWhitePointGroupKey,
-    pub crystal_class: PointGroupKey,
     pub schoenflies: String,
     pub settings: Vec<BlackWhiteSetting>,
 }
@@ -606,7 +605,6 @@ fn build_bw_group(row: GroupRow) -> BlackWhiteGroup {
 
     BlackWhiteGroup {
         key,
-        crystal_class,
         schoenflies,
         settings,
     }
@@ -656,17 +654,4 @@ pub(crate) fn black_white_class_setting(
     index: usize,
 ) -> Result<usize> {
     Ok(black_white_setting(key, index)?.class_index)
-}
-
-pub(crate) fn black_white_operations(
-    key: BlackWhitePointGroupKey,
-    index: usize,
-) -> Result<Vec<RawCartesianOperation>> {
-    let g = black_white_group(key);
-    let s = black_white_setting(key, index)?;
-    let frame = Frame {
-        class_index: s.class_index,
-        time_reversal: s.time_reversal.clone(),
-    };
-    operations_of(g.crystal_class, &frame)
 }

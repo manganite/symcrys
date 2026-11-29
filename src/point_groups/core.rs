@@ -10,15 +10,15 @@ use crate::integers::det3_checked;
 use crate::lattice::{
     CrystalFamily, CrystalSystem, LatticeSystem, crystal_family, lattice_systems_of_system,
 };
-use crate::linalg::{INVERSION, IntMat3, Mat3, det, inverse, matrices_equal, multiply};
+use crate::linalg::{INT_IDENTITY, INVERSION, IntMat3, Mat3, det, inverse, matrices_equal};
 use crate::notation::compact_symbol;
 use crate::operations::{RawCartesianOperation, compose, operations_equal};
 use crate::point_groups::black_white_data::{
     black_white_class_setting, black_white_crystal_class, black_white_default_time_reversal,
-    black_white_group, black_white_operations, black_white_setting,
+    black_white_group, black_white_setting,
 };
 use crate::point_groups::class_data::{
-    all_classes, class_data, class_setting_data, setting_basis, setting_cartesian_generators,
+    all_classes, cartesian_of, class_data, class_setting_data, setting_basis,
     setting_cartesian_operations, setting_lattice_generators, setting_lattice_operations,
 };
 use crate::point_groups::class_symbols::{ClassSymbols, class_setting_symbols};
@@ -28,7 +28,7 @@ use crate::point_groups::keys::{
 };
 use crate::point_groups::magnetic_symbols::{magnetic_schoenflies, primed_symbols};
 use crate::point_groups::shubnikov::{format_shubnikov_unicode, shubnikov_symbol};
-use crate::tolerances::{EPSILON, INTEGER_EPSILON};
+use crate::tolerances::EPSILON;
 
 /// Type of a magnetic point group (ITC Vol. D Table 1.2.6.12).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -415,31 +415,10 @@ fn setting_axes(meta: GroupMeta, index: usize) -> Result<Option<LatticeAxes>> {
 }
 
 fn setting_cartesian_ops(meta: GroupMeta, index: usize) -> Result<Vec<RawCartesianOperation>> {
-    match meta.group_type {
-        PointGroupType::I => Ok(setting_cartesian_operations(meta.crystal_class, index)?
-            .into_iter()
-            .map(RawCartesianOperation::spatial)
-            .collect()),
-        PointGroupType::II => {
-            let class_ops: Vec<RawCartesianOperation> =
-                setting_cartesian_operations(meta.crystal_class, index)?
-                    .into_iter()
-                    .map(RawCartesianOperation::spatial)
-                    .collect();
-            let tr_id = RawCartesianOperation::magnetic(crate::linalg::IDENTITY, true);
-            let mut out = class_ops.clone();
-            for op in class_ops {
-                out.push(compose(tr_id, op));
-            }
-            Ok(out)
-        }
-        PointGroupType::III => {
-            let MagneticPointGroupKey::BlackWhite(bw) = meta.key else {
-                unreachable!()
-            };
-            black_white_operations(bw, index)
-        }
-    }
+    Ok(operations_at(meta, index)?
+        .iter()
+        .map(|op| RawCartesianOperation::magnetic(op.cartesian, op.time_reversal))
+        .collect())
 }
 
 fn derived_symbols(meta: GroupMeta, index: usize) -> Result<ClassSymbols> {
@@ -658,49 +637,55 @@ pub(crate) fn class_setting_of(
     Ok((meta.crystal_class, class_setting_index(meta, idx)?))
 }
 
-#[allow(clippy::cast_possible_truncation)]
-fn integer_matrix(m: Mat3, what: &str) -> IntMat3 {
-    let mut out = [[0_i64; 3]; 3];
-    for i in 0..3 {
-        for j in 0..3 {
-            let r = m[i][j].round();
-            assert!(
-                (m[i][j] - r).abs() < INTEGER_EPSILON,
-                "{what} is not integer in lattice basis"
-            );
-            out[i][j] = r as i64;
-        }
-    }
-    out
-}
-
 fn build_records(
-    meta: GroupMeta,
+    class: PointGroupKey,
     index: usize,
-    ops: Vec<RawCartesianOperation>,
-    exact_w: Option<&[IntMat3]>,
+    lattice: impl IntoIterator<Item = (IntMat3, bool)>,
 ) -> Result<Vec<RawGroupRecord>> {
-    let class_idx = class_setting_index(meta, index)?;
-    let b = setting_basis(meta.crystal_class, class_idx)?;
-    let b_inv = inverse(b)?;
-    Ok(ops
+    let basis = setting_basis(class, index)?;
+    let basis_inverse = inverse(basis)?;
+    Ok(lattice
         .into_iter()
-        .enumerate()
-        .map(|(i, op)| {
-            let matrix = match exact_w {
-                Some(ws) => ws[i],
-                None => integer_matrix(
-                    multiply(multiply(b_inv, op.cartesian), b),
-                    &format!("Operation {i} of {}", meta.key),
-                ),
-            };
-            RawGroupRecord {
-                matrix,
-                cartesian: op.cartesian,
-                time_reversal: op.time_reversal,
-            }
+        .map(|(matrix, time_reversal)| RawGroupRecord {
+            matrix,
+            cartesian: cartesian_of(matrix, basis, basis_inverse),
+            time_reversal,
         })
         .collect())
+}
+
+fn build_setting_operations(meta: GroupMeta, index: usize) -> Result<Box<[RawGroupRecord]>> {
+    let class_index = class_setting_index(meta, index)?;
+    let matrices = setting_lattice_operations(meta.crystal_class, class_index)?;
+    let records = match meta.key {
+        MagneticPointGroupKey::White(_) => build_records(
+            meta.crystal_class,
+            class_index,
+            matrices.into_iter().map(|w| (w, false)),
+        ),
+        MagneticPointGroupKey::Grey(_) => build_records(
+            meta.crystal_class,
+            class_index,
+            matrices
+                .iter()
+                .map(|&w| (w, false))
+                .chain(matrices.iter().map(|&w| (w, true))),
+        ),
+        MagneticPointGroupKey::BlackWhite(key) => {
+            let flags = &black_white_setting(key, index)?.time_reversal;
+            assert_eq!(
+                matrices.len(),
+                flags.len(),
+                "one time-reversal flag per operation"
+            );
+            build_records(
+                meta.crystal_class,
+                class_index,
+                matrices.into_iter().zip(flags.iter().copied()),
+            )
+        }
+    };
+    records.map(Vec::into_boxed_slice)
 }
 
 type CachedOperations = OnceLock<Result<Box<[RawGroupRecord]>>>;
@@ -720,26 +705,17 @@ pub(crate) fn operations_raw(
     key: MagneticPointGroupKey,
     options: &SettingOptions,
 ) -> Result<&'static [RawGroupRecord]> {
-    let idx = setting_index_of(key, options)?;
-    let meta = meta_of(key);
-    let settings = OPERATIONS_BY_SETTING[catalogue_index(key)].get_or_init(|| {
+    operations_at(meta_of(key), setting_index_of(key, options)?)
+}
+
+fn operations_at(meta: GroupMeta, index: usize) -> Result<&'static [RawGroupRecord]> {
+    let settings = OPERATIONS_BY_SETTING[catalogue_index(meta.key)].get_or_init(|| {
         (0..setting_count_of(meta))
             .map(|_| OnceLock::new())
             .collect()
     });
-    settings[idx - 1]
-        .get_or_init(|| {
-            let exact_w = (meta.group_type == PointGroupType::I)
-                .then(|| setting_lattice_operations(meta.crystal_class, idx))
-                .transpose()?;
-            build_records(
-                meta,
-                idx,
-                setting_cartesian_ops(meta, idx)?,
-                exact_w.as_deref(),
-            )
-            .map(Vec::into_boxed_slice)
-        })
+    settings[index - 1]
+        .get_or_init(|| build_setting_operations(meta, index))
         .as_deref()
         .map_err(Clone::clone)
 }
@@ -750,42 +726,30 @@ pub(crate) fn generators_raw(
 ) -> Result<Vec<RawGroupRecord>> {
     let meta = meta_of(key);
     let idx = setting_index_of(key, options)?;
-    let gens = match meta.group_type {
-        PointGroupType::I => setting_cartesian_generators(meta.crystal_class, idx)?
+    let class_index = class_setting_index(meta, idx)?;
+    let matrices = setting_lattice_generators(meta.crystal_class, class_index)?;
+    if let MagneticPointGroupKey::BlackWhite(_) = key {
+        let operations = operations_at(meta, idx)?;
+        return Ok(matrices
+            .iter()
+            .map(|w| {
+                operations
+                    .iter()
+                    .find(|op| op.matrix == *w)
+                    .expect("class generator in black-and-white operations")
+                    .clone()
+            })
+            .collect());
+    }
+    let time_reversal = (meta.group_type == PointGroupType::II).then_some((INT_IDENTITY, true));
+    build_records(
+        meta.crystal_class,
+        class_index,
+        matrices
             .into_iter()
-            .map(RawCartesianOperation::spatial)
-            .collect(),
-        PointGroupType::II => {
-            let mut list: Vec<RawCartesianOperation> =
-                setting_cartesian_generators(meta.crystal_class, idx)?
-                    .into_iter()
-                    .map(RawCartesianOperation::spatial)
-                    .collect();
-            list.push(RawCartesianOperation::magnetic(
-                crate::linalg::IDENTITY,
-                true,
-            ));
-            list
-        }
-        PointGroupType::III => {
-            let class_idx = class_setting_index(meta, idx)?;
-            let ops = setting_cartesian_ops(meta, idx)?;
-            let class_gens = setting_cartesian_generators(meta.crystal_class, class_idx)?;
-            class_gens
-                .into_iter()
-                .map(|g| {
-                    ops.iter()
-                        .copied()
-                        .find(|x| matrices_equal(x.cartesian, g))
-                        .expect("class generator in bw operations")
-                })
-                .collect()
-        }
-    };
-    let exact_w = (meta.group_type == PointGroupType::I)
-        .then(|| setting_lattice_generators(meta.crystal_class, idx))
-        .transpose()?;
-    build_records(meta, idx, gens, exact_w.as_deref())
+            .map(|w| (w, false))
+            .chain(time_reversal),
+    )
 }
 
 fn shubnikov_for(meta: GroupMeta) -> Result<String> {
@@ -1115,6 +1079,53 @@ mod tests {
             let default = operations_raw(key, &options).unwrap();
             let explicit = operations_raw(key, &options.with_index(index)).unwrap();
             assert!(std::ptr::eq(default, explicit), "{key}");
+        }
+    }
+
+    #[test]
+    fn magnetic_catalogue_settings_preserve_exact_matrices_and_generator_flags() {
+        for key in MAGNETIC_POINT_GROUP_KEYS {
+            let meta = meta_of(key);
+            for index in 1..=setting_count_of(meta) {
+                let options = SettingOptions::default().with_index(index);
+                let class_index = class_setting_index(meta, index).unwrap();
+                let matrices = setting_lattice_operations(meta.crystal_class, class_index).unwrap();
+                let records = operations_raw(key, &options).unwrap();
+                match key {
+                    MagneticPointGroupKey::White(_) => {
+                        assert!(records.iter().all(|op| !op.time_reversal));
+                        assert_eq!(records.len(), matrices.len());
+                    }
+                    MagneticPointGroupKey::Grey(_) => {
+                        let (white, primed) = records.split_at(matrices.len());
+                        assert_eq!(white.len(), primed.len());
+                        for (w, p) in white.iter().zip(primed) {
+                            assert_eq!(w.matrix, p.matrix);
+                            assert!(!w.time_reversal && p.time_reversal);
+                        }
+                    }
+                    MagneticPointGroupKey::BlackWhite(bw) => {
+                        let setting = black_white_setting(bw, index).unwrap();
+                        assert!(
+                            records
+                                .iter()
+                                .map(|op| op.time_reversal)
+                                .eq(setting.time_reversal.iter().copied())
+                        );
+                    }
+                }
+                assert!(
+                    records
+                        .iter()
+                        .take(matrices.len())
+                        .map(|op| op.matrix)
+                        .eq(matrices)
+                );
+                for generator in generators_raw(key, &options).unwrap() {
+                    assert!(records.iter().any(|op| op.matrix == generator.matrix
+                        && op.time_reversal == generator.time_reversal));
+                }
+            }
         }
     }
 }

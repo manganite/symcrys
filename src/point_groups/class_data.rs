@@ -398,26 +398,18 @@ fn int_mat_to_f64(w: IntMat3) -> Mat3 {
     ]
 }
 
-fn cartesian_of(w: IntMat3, basis: Mat3) -> Mat3 {
-    let b_inv = inverse(basis).expect("setting basis is non-singular");
-    snap(multiply(multiply(basis, int_mat_to_f64(w)), b_inv))
+/// Projects an exact lattice operation using a setting's basis and inverse.
+pub(crate) fn cartesian_of(w: IntMat3, basis: Mat3, basis_inverse: Mat3) -> Mat3 {
+    snap(multiply(multiply(basis, int_mat_to_f64(w)), basis_inverse))
 }
 
 /// Operations of a class setting as Cartesian matrices in ITA's order.
 pub(crate) fn setting_cartesian_operations(key: PointGroupKey, index: usize) -> Result<Vec<Mat3>> {
     let basis = setting_basis(key, index)?;
+    let basis_inverse = inverse(basis)?;
     Ok(setting_lattice_operations(key, index)?
         .into_iter()
-        .map(|w| cartesian_of(w, basis))
-        .collect())
-}
-
-/// ITA's selected generators of a class setting as Cartesian matrices in printed order.
-pub(crate) fn setting_cartesian_generators(key: PointGroupKey, index: usize) -> Result<Vec<Mat3>> {
-    let basis = setting_basis(key, index)?;
-    Ok(setting_lattice_generators(key, index)?
-        .into_iter()
-        .map(|w| cartesian_of(w, basis))
+        .map(|w| cartesian_of(w, basis, basis_inverse))
         .collect())
 }
 

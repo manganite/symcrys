@@ -108,8 +108,6 @@ pub(crate) const IDEAL_RESIDUAL: f64 = 1e-9;
 #[allow(dead_code)]
 pub(crate) const MAX_PIVOT_THRESHOLD: f64 = 1e-2;
 #[allow(dead_code)]
-pub(crate) const INTEGER_EPSILON: f64 = 1e-9;
-#[allow(dead_code)]
 pub(crate) const ROUNDING_EPSILON: f64 = 1e-9;
 #[allow(dead_code)]
 pub(crate) const EXACT_DENOMINATOR: i64 = 1000;
