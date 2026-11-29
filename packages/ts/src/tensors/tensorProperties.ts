@@ -11,7 +11,7 @@
  * (docs/conventions.md, "Two entry points").
  */
 
-import { checkOptions, shown, TOLERANCE_KEYS } from '../checks.js';
+import { checkOptions, shown, TOLERANCE_KEYS, checkArgumentCount } from '../checks.js';
 import type { CartesianOperation } from '../operations.js';
 import type { MagneticPointGroupKey } from '../pointGroups/pointGroups.js';
 import { TENSOR_PROPERTY_NAMES, specOf, type TensorPropertyName } from './propertyTable.js';
@@ -32,11 +32,13 @@ function named(name: TensorPropertyName): TensorPropertyName {
  * It does not depend on the setting. Throws a RangeError for an unknown key or name.
  */
 export function allowsProperty(key: MagneticPointGroupKey, name: TensorPropertyName): boolean {
+  checkArgumentCount('allowsProperty', arguments.length, 2);
   return tensorForm(key, named(name), { setting: 1 }).basis.length > 0;
 }
 
 /** The named properties the point group allows, in the order of `TENSOR_PROPERTIES`. */
 export function allowedProperties(key: MagneticPointGroupKey): readonly TensorPropertyName[] {
+  checkArgumentCount('allowedProperties', arguments.length, 1);
   return deepFreeze(TENSOR_PROPERTY_NAMES.filter((name) => allowsProperty(key, name)));
 }
 
@@ -51,6 +53,7 @@ export function allowsPropertyOf(
   name: TensorPropertyName,
   options?: ToleranceOptions,
 ): boolean {
+  checkArgumentCount('allowsPropertyOf', arguments.length, 3);
   checkOptions(options, TOLERANCE_KEYS, 'allowsPropertyOf');
   const checked = named(name);
   return allows(callerGroup(operations, options), checked);
@@ -61,6 +64,7 @@ export function allowedPropertiesOf(
   operations: readonly CartesianOperation[],
   options?: ToleranceOptions,
 ): readonly TensorPropertyName[] {
+  checkArgumentCount('allowedPropertiesOf', arguments.length, 2);
   checkOptions(options, TOLERANCE_KEYS, 'allowedPropertiesOf');
   const group = callerGroup(operations, options);
   return deepFreeze(TENSOR_PROPERTY_NAMES.filter((name) => allows(group, name)));

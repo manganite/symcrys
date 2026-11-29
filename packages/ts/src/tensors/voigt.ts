@@ -5,7 +5,7 @@
  * per pair, as ITC defines the quantity.
  */
 
-import { checkOptions, representable, shown, everyEntry } from '../checks.js';
+import { checkOptions, representable, shown, everyEntry, checkArgumentCount } from '../checks.js';
 import { deepFreeze } from '../freeze.js';
 import { toleranceOf, type ToleranceOptions } from '../tolerances.js';
 import { type TensorPropertyName } from './propertyTable.js';
@@ -200,6 +200,7 @@ export function toVoigt(
   spec: TensorSpec | TensorPropertyName,
   options?: VoigtOptions,
 ): readonly number[] | readonly (readonly number[])[] {
+  checkArgumentCount('toVoigt', arguments.length, 3);
   const who = 'toVoigt';
   const resolved = resolve(spec, options, who);
   const { perms, layout, factors, tolerance } = resolved;
@@ -248,6 +249,7 @@ export function fromVoigt(
   spec: TensorSpec | TensorPropertyName,
   options?: VoigtOptions,
 ): readonly number[] {
+  checkArgumentCount('fromVoigt', arguments.length, 3);
   const who = 'fromVoigt';
   const resolved = resolve(spec, options, who);
   const { perms, layout, factors, tolerance } = resolved;

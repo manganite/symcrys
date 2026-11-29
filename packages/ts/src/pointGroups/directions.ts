@@ -5,7 +5,7 @@
  * frame").
  */
 
-import { checkNumbers, checkOptions, SETTING_KEYS, shown, everyEntry } from '../checks.js';
+import { checkNumbers, checkOptions, SETTING_KEYS, shown, everyEntry, checkArgumentCount } from '../checks.js';
 import { apply, inverse, transpose, type Mat3, type Vec3 } from '../linalg.js';
 import { deepFreeze } from '../freeze.js';
 import { crystalFamily, type CrystalFamily } from '../lattice.js';
@@ -121,6 +121,7 @@ export function checkFamilyName(key: unknown): void {
  * @remarks The matrix is frozen.
  */
 export function latticeBasis(key: MagneticPointGroupKey, options?: SettingOptions): Mat3 {
+  checkArgumentCount('latticeBasis', arguments.length, 2);
   checkFamilyName(key);
   checkOptions(options, SETTING_KEYS, 'latticeBasis');
   const setting = classSettingOf(key, options);

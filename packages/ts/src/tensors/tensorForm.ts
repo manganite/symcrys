@@ -9,7 +9,15 @@
  * NumPy array of shape (3,)*n in C order).
  */
 
-import { SETTING_KEYS, TOLERANCE_KEYS, checkNumbers, checkOptions, representable, shown } from '../checks.js';
+import {
+  SETTING_KEYS,
+  TOLERANCE_KEYS,
+  checkNumbers,
+  checkOptions,
+  representable,
+  shown,
+  checkArgumentCount,
+} from '../checks.js';
 import { det, type Mat3 } from '../linalg.js';
 import {
   checkCartesianOperations,
@@ -449,6 +457,7 @@ export function tensorForm(
   spec: TensorSpec | TensorPropertyName,
   options?: SettingOptions,
 ): TensorForm {
+  checkArgumentCount('tensorForm', arguments.length, 3);
   checkOptions(options, SETTING_KEYS, 'tensorForm');
   const resolved = specOf(spec);
   const perms = checkSpec(resolved);
@@ -482,6 +491,7 @@ export function tensorFormOf(
   spec: TensorSpec | TensorPropertyName,
   options?: ToleranceOptions,
 ): TensorForm {
+  checkArgumentCount('tensorFormOf', arguments.length, 3);
   checkOptions(options, TOLERANCE_KEYS, 'tensorFormOf');
   const resolved = specOf(spec);
   const perms = checkSpec(resolved);
@@ -646,6 +656,7 @@ export function rotateTensor(
   spec: TensorSpec | TensorPropertyName,
   options?: ToleranceOptions,
 ): readonly number[] {
+  checkArgumentCount('rotateTensor', arguments.length, 4);
   checkOptions(options, TOLERANCE_KEYS, 'rotateTensor');
   const resolved = specOf(spec);
   checkSpec(resolved);
@@ -672,6 +683,7 @@ export function rotateTensors(
   spec: TensorSpec | TensorPropertyName,
   options?: ToleranceOptions,
 ): readonly (readonly number[])[] {
+  checkArgumentCount('rotateTensors', arguments.length, 4);
   checkOptions(options, TOLERANCE_KEYS, 'rotateTensors');
   const resolved = specOf(spec);
   checkSpec(resolved);

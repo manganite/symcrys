@@ -8,6 +8,17 @@ All notable changes to symcrys are recorded here. The format follows
 
 ### Changed
 
+- **Breaking:** every exported function refuses a surplus argument, a RangeError that names it and
+  says how many it takes (`symbol takes at most 2 arguments, not 3`), as `settings` and
+  `findPointGroup` did (#281). Before, the others ignored it and answered as if it were not there:
+  `symbol('32', {}, 'birss')` gave the ITC symbol and `plane.settings('p2', 'birss')` the
+  settings of p2. TypeScript refuses such calls by their types; plain JavaScript and the bundle
+  that the Python layer runs did not. The Python functions have fixed signatures and refused a
+  surplus argument already (`TypeError`). An export passed as it is to `map`, `filter` or `forEach`
+  is given three arguments (value, index, array) and is refused too:
+  `POINT_GROUP_KEYS.map(pointGroup)` and `keys.filter(isPointGroupKey)` are written
+  `.map((key) => pointGroup(key))`; the message says so.
+
 - The refusal of `wyckoffDistances` of `symcrys/plane` for a nearest point of a line position too
   far along the line says "lies 2^52 or more lattice translations", where it could say "lies
   Infinity lattice translations" (#333). Only the message changes. The conventions state the

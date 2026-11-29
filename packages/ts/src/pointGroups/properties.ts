@@ -6,7 +6,7 @@
  * (tensors/tensorProperties.ts).
  */
 
-import { checkOptions, shown, TOLERANCE_KEYS } from '../checks.js';
+import { checkOptions, shown, TOLERANCE_KEYS, checkArgumentCount } from '../checks.js';
 import { latticeSystemsOfSystem, type LatticeSystem } from '../lattice.js';
 import { INVERSION, det } from '../linalg.js';
 import { checkCartesianOperations, checkTimeReversal, type CartesianOperation } from '../operations.js';
@@ -23,6 +23,7 @@ import type { PointGroupKey } from './keys.js';
  * RangeError as `tensorFormOf`.
  */
 export function isCentrosymmetricOf(operations: readonly CartesianOperation[], options?: ToleranceOptions): boolean {
+  checkArgumentCount('isCentrosymmetricOf', arguments.length, 2);
   checkOptions(options, TOLERANCE_KEYS, 'isCentrosymmetricOf');
   const tolerance = toleranceOf(options, 'operations');
   checkCartesianOperations(operations, tolerance);
@@ -41,6 +42,7 @@ export function isCentrosymmetricOf(operations: readonly CartesianOperation[], o
  * @remarks Source: ITA (2016), § 3.2.2.1.3, p. 738.
  */
 export function isEnantiomorphicOf(operations: readonly CartesianOperation[], options?: ToleranceOptions): boolean {
+  checkArgumentCount('isEnantiomorphicOf', arguments.length, 2);
   checkOptions(options, TOLERANCE_KEYS, 'isEnantiomorphicOf');
   const tolerance = toleranceOf(options, 'operations');
   checkCartesianOperations(operations, tolerance);
@@ -66,6 +68,7 @@ const holohedryCache = new Map<LatticeSystem, PointGroupKey>();
  * Table 1.3.4.1, p. 39.
  */
 export function holohedry(latticeSystem: LatticeSystem): PointGroupKey {
+  checkArgumentCount('holohedry', arguments.length, 1);
   if (!LATTICE_SYSTEMS.includes(latticeSystem)) {
     const hint =
       latticeSystem === ('trigonal' as unknown)

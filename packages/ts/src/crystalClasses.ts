@@ -11,7 +11,7 @@
  * comes in and leaves time reversal out of what goes back.
  */
 
-import { checkOptions, shown, TOLERANCE_KEYS } from './checks.js';
+import { checkOptions, shown, TOLERANCE_KEYS, checkArgumentCount } from './checks.js';
 import type { CrystalSystem, LatticeSystem } from './lattice.js';
 import type { Mat3, Vec3 } from './linalg.js';
 import type { CartesianOperation as MagneticOperation, Operation as MagneticRecord } from './operations.js';
@@ -371,6 +371,7 @@ export { POINT_GROUP_KEYS } from './pointGroups/pointGroups.js';
 
 /** True if `key` is the key of one of the 32 crystal classes. */
 export function isPointGroupKey(key: string): key is PointGroupKey {
+  checkArgumentCount('isPointGroupKey', arguments.length, 1);
   return groups.isPointGroupKey(key);
 }
 
@@ -378,6 +379,7 @@ const groupCache = new Map<PointGroupKey, PointGroup>();
 
 /** The crystal class with this key. Throws a RangeError for an unknown key. */
 export function pointGroup(key: PointGroupKey): PointGroup {
+  checkArgumentCount('pointGroup', arguments.length, 1);
   let g = groupCache.get(classKey(key));
   if (!g) {
     const { crystalSystem, order, centrosymmetric, polar, enantiomorphic, laueClass } = groups.pointGroup(key);
@@ -389,6 +391,7 @@ export function pointGroup(key: PointGroupKey): PointGroup {
 
 /** All 32 crystal classes, in the order of `POINT_GROUP_KEYS` (by crystal system, as in ITA). */
 export function pointGroups(): readonly PointGroup[] {
+  checkArgumentCount('pointGroups', arguments.length, 0);
   return deepFreeze(groups.POINT_GROUP_KEYS.map((key) => pointGroup(key)));
 }
 
@@ -411,13 +414,13 @@ export function pointGroups(): readonly PointGroup[] {
  * p. 721, and Table 3.2.3.2, p. 753) and of ITC Vol. D (`S6`; Table 1.5.2.3, p. 112).
  */
 export function findPointGroup(symbol: string, options?: AxesOptions): IdentifiedPointGroup | undefined {
-  groups.checkArgumentCount('findPointGroup', arguments.length, 2);
+  checkArgumentCount('findPointGroup', arguments.length, 2);
   return deepFreeze(groups.findPointGroup(symbol, options));
 }
 
 /** The settings of a crystal class, with their symbols and the ITC default. */
 export function settings(key: PointGroupKey): readonly Setting[] {
-  groups.checkArgumentCount('settings', arguments.length, 1);
+  checkArgumentCount('settings', arguments.length, 1);
   return deepFreeze(groups.settings(classKey(key)));
 }
 
@@ -429,6 +432,7 @@ export function settings(key: PointGroupKey): readonly Setting[] {
  * "Operations").
  */
 export function operations(key: PointGroupKey, options?: SettingOptions): readonly Operation[] {
+  checkArgumentCount('operations', arguments.length, 2);
   return withoutTime(groups.operations(classKey(key), options));
 }
 
@@ -439,6 +443,7 @@ export function operations(key: PointGroupKey, options?: SettingOptions): readon
  * and 3, monoclinic unique axis a), those of setting 1 carried into their frame.
  */
 export function generators(key: PointGroupKey, options?: SettingOptions): readonly Operation[] {
+  checkArgumentCount('generators', arguments.length, 2);
   return withoutTime(groups.generators(classKey(key), options));
 }
 
@@ -449,6 +454,7 @@ export function generators(key: PointGroupKey, options?: SettingOptions): readon
  * @remarks Source: ITA (2016), Table 3.2.1.2, p. 721, and Table 3.2.3.2, pp. 745–769.
  */
 export function symbol(key: PointGroupKey, options?: SymbolOptions): string {
+  checkArgumentCount('symbol', arguments.length, 2);
   const result = groups.symbol(classKey(key), options);
   // The Schoenflies symbol as ITA writes it (`C3i`); the magnetic API follows ITC Vol. D (`S6`).
   return options?.form === 'schoenflies' ? groups.classSchoenflies(key) : result;
@@ -467,6 +473,7 @@ export { holohedry } from './pointGroups/properties.js';
  * @remarks Source: ITA (2016), § 1.3.4.4.2 and Table 1.3.4.1, p. 39.
  */
 export function latticeSystems(key: PointGroupKey): readonly LatticeSystem[] {
+  checkArgumentCount('latticeSystems', arguments.length, 1);
   return groups.latticeSystems(classKey(key));
 }
 
@@ -477,6 +484,7 @@ export function latticeSystems(key: PointGroupKey): readonly LatticeSystem[] {
  * RangeError as `tensorFormOf`.
  */
 export function isCentrosymmetricOf(operations: readonly CartesianOperation[], options?: ToleranceOptions): boolean {
+  checkArgumentCount('isCentrosymmetricOf', arguments.length, 2);
   return properties.isCentrosymmetricOf(unitary(operations), options);
 }
 
@@ -490,6 +498,7 @@ export function isCentrosymmetricOf(operations: readonly CartesianOperation[], o
  * @remarks Source: ITA (2016), § 3.2.2.1.3, p. 738.
  */
 export function isEnantiomorphicOf(operations: readonly CartesianOperation[], options?: ToleranceOptions): boolean {
+  checkArgumentCount('isEnantiomorphicOf', arguments.length, 2);
   return properties.isEnantiomorphicOf(unitary(operations), options);
 }
 
@@ -551,6 +560,7 @@ export function pointGroupOf(
   operations: readonly CartesianOperation[],
   options?: ToleranceOptions,
 ): IdentifiedPointGroup | undefined {
+  checkArgumentCount('pointGroupOf', arguments.length, 2);
   return identify.pointGroupOf(unitary(operations), options) as IdentifiedPointGroup | undefined;
 }
 
@@ -569,6 +579,7 @@ export function describeOperationsOf(
   operations: readonly CartesianOperation[],
   options?: ToleranceOptions,
 ): readonly CartesianOperationDescription[] {
+  checkArgumentCount('describeOperationsOf', arguments.length, 2);
   return Object.freeze(
     identify.describeOperationsOf(unitary(operations), options).map((d) => {
       const { timeReversal: _timeReversal, ...rest } = d;
@@ -589,6 +600,7 @@ export function describeOperationsOf(
  * Table 2.1.3.1, p. 151 (the lattice symmetry direction [1̄, 1̄, 0]).
  */
 export function describeOperations(key: PointGroupKey, options?: SettingOptions): readonly OperationDescription[] {
+  checkArgumentCount('describeOperations', arguments.length, 2);
   const described = elements.describeOperations(classKey(key), options);
   let result = descriptionCache.get(described);
   if (!result) {
@@ -614,6 +626,7 @@ export function describeOperations(key: PointGroupKey, options?: SettingOptions)
  * row for rhombohedral axes).
  */
 export function symmetryDirections(key: PointGroupKey, options?: SettingOptions): readonly SymmetryDirection[] {
+  checkArgumentCount('symmetryDirections', arguments.length, 2);
   return elements.symmetryDirections(classKey(key), options);
 }
 
@@ -638,6 +651,7 @@ export function siteSymmetryOf(
   direction: Vec3,
   options?: ToleranceOptions,
 ): SiteSymmetry {
+  checkArgumentCount('siteSymmetryOf', arguments.length, 3);
   checkUnitary(operations);
   // The shared function reads the matrices only, so the list of the caller is passed on as it is.
   return site.siteSymmetryOf(operations as readonly MagneticOperation[], direction, options);
@@ -683,6 +697,7 @@ export function siteSymmetry(
   direction: DirectionInput,
   options?: SettingOptions & ToleranceOptions,
 ): SiteSymmetry {
+  checkArgumentCount('siteSymmetry', arguments.length, 3);
   return wyckoff.siteSymmetry(classKey(key), direction, options);
 }
 
@@ -694,6 +709,7 @@ export function siteSymmetry(
  * @remarks Equal to ITA (6th ed., 2016), Table 3.2.3.2, pp. 745–769, for every printed setting.
  */
 export function wyckoffPositions(key: PointGroupKey, options?: SettingOptions): readonly WyckoffPosition[] {
+  checkArgumentCount('wyckoffPositions', arguments.length, 2);
   return wyckoff.wyckoffPositions(classKey(key), options);
 }
 
@@ -733,6 +749,7 @@ export function wyckoffPosition(
   direction: DirectionInput,
   options?: SettingOptions & ToleranceOptions,
 ): WyckoffPosition {
+  checkArgumentCount('wyckoffPosition', arguments.length, 3);
   return wyckoff.wyckoffPosition(classKey(key), direction, options);
 }
 
@@ -751,6 +768,7 @@ export function wyckoffPosition(
  * @remarks The matrix is frozen.
  */
 export function latticeBasis(key: PointGroupKey, options?: SettingOptions): Mat3 {
+  checkArgumentCount('latticeBasis', arguments.length, 2);
   directions.checkFamilyName(key);
   return directions.latticeBasis(classKey(key), options);
 }
@@ -774,6 +792,7 @@ export function residualOperationsOf<T extends CellOperation>(
   basis: Mat3,
   options?: ToleranceOptions,
 ): ResidualOperations<T> {
+  checkArgumentCount('residualOperationsOf', arguments.length, 3);
   checkUnitary(operations);
   return cell.residualOperationsOf(operations, basis, options);
 }
@@ -805,6 +824,7 @@ export function orbit(
   indices: FaceIndices | DirectionIndices,
   options?: SettingOptions,
 ): readonly FaceOrbitEntry[] | readonly DirectionOrbitEntry[] {
+  checkArgumentCount('orbit', arguments.length, 3);
   return orbits.orbit(classKey(key), indices as FaceIndices, options);
 }
 
@@ -827,6 +847,7 @@ export function orbitOf(
   direction: Vec3,
   options?: ToleranceOptions,
 ): readonly OrbitPole[] {
+  checkArgumentCount('orbitOf', arguments.length, 3);
   checkUnitary(operations);
   return orbits.orbitOf(operations, direction, options);
 }
@@ -850,6 +871,7 @@ export const CRYSTAL_FORM_TYPES: Readonly<Record<CrystalFormTypeKey, CrystalForm
  * @remarks Equal to ITA (6th ed., 2016), Table 3.2.3.2, pp. 745–769, for every printed setting.
  */
 export function crystalForms(key: PointGroupKey, options?: SettingOptions): readonly CrystalForm[] {
+  checkArgumentCount('crystalForms', arguments.length, 2);
   return forms.crystalForms(classKey(key), options);
 }
 
@@ -865,6 +887,7 @@ export function tensorForm(
   spec: TensorSpec | TensorPropertyName,
   options?: SettingOptions,
 ): TensorForm {
+  checkArgumentCount('tensorForm', arguments.length, 3);
   return tensors.tensorForm(classKey(key), timeEven(spec), options);
 }
 
@@ -886,6 +909,7 @@ export function tensorFormOf(
   spec: TensorSpec | TensorPropertyName,
   options?: ToleranceOptions,
 ): TensorForm {
+  checkArgumentCount('tensorFormOf', arguments.length, 3);
   return tensors.tensorFormOf(unitary(operations), timeEven(spec), options);
 }
 
@@ -904,6 +928,7 @@ export function rotateTensor(
   spec: TensorSpec | TensorPropertyName,
   options?: ToleranceOptions,
 ): readonly number[] {
+  checkArgumentCount('rotateTensor', arguments.length, 4);
   return tensors.rotateTensor(tensor, rotation, timeEven(spec), options);
 }
 
@@ -923,6 +948,7 @@ export function rotateTensors(
   spec: TensorSpec | TensorPropertyName,
   options?: ToleranceOptions,
 ): readonly (readonly number[])[] {
+  checkArgumentCount('rotateTensors', arguments.length, 4);
   return rotateEachTensor(tensors, rotation, timeEven(spec), options);
 }
 
@@ -944,6 +970,7 @@ export function toVoigt(
   spec: TensorSpec | TensorPropertyName,
   options?: VoigtOptions,
 ): readonly number[] | readonly (readonly number[])[] {
+  checkArgumentCount('toVoigt', arguments.length, 3);
   return voigtNotation.toVoigt(tensor, timeEven(spec), options);
 }
 
@@ -962,6 +989,7 @@ export function fromVoigt(
   spec: TensorSpec | TensorPropertyName,
   options?: VoigtOptions,
 ): readonly number[] {
+  checkArgumentCount('fromVoigt', arguments.length, 3);
   return voigtNotation.fromVoigt(voigt, timeEven(spec), options);
 }
 
@@ -973,11 +1001,13 @@ export function fromVoigt(
  * name.
  */
 export function allowsProperty(key: PointGroupKey, name: TensorPropertyName): boolean {
+  checkArgumentCount('allowsProperty', arguments.length, 2);
   return tensors.tensorForm(classKey(key), propertyName(name), { setting: 1 }).basis.length > 0;
 }
 
 /** The named properties the crystal class allows, in the order of `TENSOR_PROPERTIES`. */
 export function allowedProperties(key: PointGroupKey): readonly TensorPropertyName[] {
+  checkArgumentCount('allowedProperties', arguments.length, 1);
   return deepFreeze(TENSOR_PROPERTY_NAMES.filter((name) => allowsProperty(key, name)));
 }
 
@@ -992,6 +1022,7 @@ export function allowsPropertyOf(
   name: TensorPropertyName,
   options?: ToleranceOptions,
 ): boolean {
+  checkArgumentCount('allowsPropertyOf', arguments.length, 3);
   checkOptions(options, TOLERANCE_KEYS, 'allowsPropertyOf');
   const checked = propertyName(name);
   const { spec, perms } = tensors.checkedSpec(checked);
@@ -1003,6 +1034,7 @@ export function allowedPropertiesOf(
   operations: readonly CartesianOperation[],
   options?: ToleranceOptions,
 ): readonly TensorPropertyName[] {
+  checkArgumentCount('allowedPropertiesOf', arguments.length, 2);
   checkOptions(options, TOLERANCE_KEYS, 'allowedPropertiesOf');
   const group = tensors.callerGroup(unitary(operations), options);
   return deepFreeze(
@@ -1048,6 +1080,7 @@ export function changeOfCoordinates(
   quantities: CoordinateQuantities,
   options?: ToleranceOptions,
 ): CoordinateChange {
+  checkArgumentCount('changeOfCoordinates', arguments.length, 3);
   const ops = (quantities as { readonly operations?: unknown } | null)?.operations;
   if (Array.isArray(ops)) {
     try {

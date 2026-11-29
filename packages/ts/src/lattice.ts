@@ -3,7 +3,7 @@
  * of symcrys (docs/conventions.md, "Cartesian frame").
  */
 
-import { shown } from './checks.js';
+import { shown, checkArgumentCount } from './checks.js';
 import { IDENTITY, type Mat3 } from './linalg.js';
 
 /** One of the seven crystal systems. */
@@ -28,6 +28,7 @@ const SYSTEMS: readonly string[] = [
  * a RangeError for anything that is not one of the seven crystal systems.
  */
 export function crystalFamily(system: CrystalSystem): CrystalFamily {
+  checkArgumentCount('crystalFamily', arguments.length, 1);
   if (!SYSTEMS.includes(system)) throw new RangeError(`Unknown crystal system: ${shown(system)}`);
   return system === 'trigonal' ? 'hexagonal' : system;
 }

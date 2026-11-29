@@ -6,7 +6,7 @@
 
 import type { IdentifiedPointGroup } from './identify.js';
 import { shubnikovSymbol } from './shubnikov.js';
-import { checkOptions, SETTING_KEYS, shown } from '../checks.js';
+import { checkOptions, SETTING_KEYS, shown, checkArgumentCount } from '../checks.js';
 import { INVERSION, det, inverse, matricesEqual, multiply, trace, type Mat3 } from '../linalg.js';
 import { EPSILON, INTEGER_EPSILON } from '../tolerances.js';
 import { compactSymbol } from '../notation.js';
@@ -265,6 +265,7 @@ export function isPointGroupKey(key: string): key is PointGroupKey {
 
 /** True if `key` is the key of one of the 122 magnetic point groups (the 32 crystal classes included). */
 export function isMagneticPointGroupKey(key: string): key is MagneticPointGroupKey {
+  checkArgumentCount('isPointGroupKey', arguments.length, 1);
   return BY_KEY.has(key);
 }
 
@@ -272,19 +273,6 @@ function data(key: string): GroupData {
   const d = BY_KEY.get(key);
   if (!d) throw new RangeError(`Unknown point group key: ${shown(key)}`);
   return d;
-}
-
-/**
- * Throws for more arguments than a function takes (`settings('32', 'birss')`): TypeScript refuses
- * them, plain JavaScript would ignore them and answer as if they were not there. Called by
- * `settings` and `findPointGroup` of both point-group entry points, `what` the exported name.
- * Internal.
- */
-export function checkArgumentCount(what: string, argumentCount: number, most: number): void {
-  if (argumentCount > most) {
-    const takes = most === 1 ? 'one argument' : `at most ${most} arguments`;
-    throw new RangeError(`${what} takes ${takes}, not ${argumentCount}`);
-  }
 }
 
 /**
@@ -607,6 +595,7 @@ const groupCache = new Map<string, PointGroup<MagneticPointGroupKey>>();
  * for an unknown key.
  */
 export function pointGroup<K extends MagneticPointGroupKey>(key: K): PointGroup<K> {
+  checkArgumentCount('pointGroup', arguments.length, 1);
   const d = data(key);
   let g = groupCache.get(d.key);
   if (!g) {
@@ -640,6 +629,7 @@ export function pointGroups(): readonly PointGroup<PointGroupKey>[] {
  * @remarks Source: ITC Vol. D (2013), Table 1.5.2.3, pp. 111–112.
  */
 export function magneticPointGroups(): readonly PointGroup<MagneticPointGroupKey>[] {
+  checkArgumentCount('pointGroups', arguments.length, 0);
   return deepFreeze(MAGNETIC_POINT_GROUP_KEYS.map((key) => pointGroup(key)));
 }
 
@@ -661,6 +651,7 @@ export function crystalClassOf(key: MagneticPointGroupKey): PointGroupKey {
  * @remarks Source: ITA (2016), § 1.3.4.4.2 and Table 1.3.4.1, p. 39.
  */
 export function latticeSystems(key: MagneticPointGroupKey): readonly LatticeSystem[] {
+  checkArgumentCount('latticeSystems', arguments.length, 1);
   return latticeSystemsOfSystem(pointGroup(key).crystalSystem);
 }
 
@@ -779,6 +770,7 @@ export function operationInvariants(key: MagneticPointGroupKey): readonly Operat
  * "Operations").
  */
 export function operations(key: MagneticPointGroupKey, options?: SettingOptions): readonly Operation[] {
+  checkArgumentCount('operations', arguments.length, 2);
   checkOptions(options, SETTING_KEYS, 'operations');
   const d = data(key);
   const index = settingIndex(d, options);
@@ -800,6 +792,7 @@ export function operations(key: MagneticPointGroupKey, options?: SettingOptions)
  * class with the time reversal they have in the group, for a grey group followed by `1'`.
  */
 export function generators(key: MagneticPointGroupKey, options?: SettingOptions): readonly Operation[] {
+  checkArgumentCount('generators', arguments.length, 2);
   checkOptions(options, SETTING_KEYS, 'generators');
   const d = data(key);
   const index = settingIndex(d, options);
@@ -828,6 +821,7 @@ export function classSchoenflies(key: PointGroupKey): string {
  * black-and-white groups and their Schoenflies symbols).
  */
 export function symbol(key: MagneticPointGroupKey, options?: SymbolOptions): string {
+  checkArgumentCount('symbol', arguments.length, 2);
   checkOptions(options, [...SETTING_KEYS, 'form'], 'symbol');
   const d = data(key);
   const form = options?.form ?? 'short';

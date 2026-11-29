@@ -127,6 +127,9 @@ Library code is everything in `packages/ts/src` except test-only code ("Correctn
 - **Results are frozen** and typed `readonly`; "not found" is `undefined`, never `null`.
 - **Options** are one plain object as the last argument; a key the function does not know is an
   error.
+- **A surplus argument is an error**, as an unknown option is: every export checks the number of
+  its arguments, so that plain JavaScript and the bundle that Python runs refuse a call that
+  TypeScript would refuse.
 - **Names:** the suffix `…Of` means "of a list of operations" and only that (`siteSymmetry(key, …)`
   beside `siteSymmetryOf(operations, …)`); terms are ITA's (`n`, `'reflection'`,
   `'glide-reflection'`, `enantiomorphic`). One parameter has one name in every entry point.
