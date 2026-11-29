@@ -45,7 +45,8 @@ describe(`the API pins (pins of ${pinned.revision})`, () => {
         answer(p);
         answered.push(id(p));
       } catch (e) {
-        expect((e as Error).constructor.name, id(p)).toBe((p as { error?: string }).error);
+        expect((e as Error).constructor.name, id(p)).toBe(p.error);
+        expect((e as Error).message, id(p)).toBe(p.message);
       }
     }
     expect(answered).toEqual([]);

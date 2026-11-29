@@ -7,9 +7,10 @@
  * Expected values are derived independently: which W keep the metric is decided exactly in rational
  * arithmetic on the doubles of the basis (`testUtils/exactMetric.ts`), products in integers. By
  * hand for the cubic case: in B = diag(1, b, c) the exchange of x and y has R = B·W·B⁻¹ with
- * RᵀR = diag(b², 1/b², 1), so it keeps the metric within b² − 1; y↔z within c²/b² − 1; x↔z within
- * c² − 1. With b² = 1 + 6·10⁻⁶ and c² = 1 + 12·10⁻⁶ the first two lie below 10⁻⁵, their product x↔z
- * above.
+ * RᵀR = diag(b², 1/b², 1), so it keeps the metric within b² − 1; y↔z within c²/b² − 1. Their
+ * product permutes x, y, z cyclically, a threefold rotation, with RᵀR = diag(b², c²/b², 1/c²) (or
+ * its reverse), within |1/c² − 1|. With b² = 1 + 6·10⁻⁶ and c² = 1 + 12·10⁻⁶ the two exchanges lie
+ * below 10⁻⁵, their product above.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -66,7 +67,7 @@ const cubicCell = (t: number): number[][] => [
 ];
 
 describe('residualOperationsOf refuses a kept set that is not closed under products (#316)', () => {
-  it('m-3m in diag(1, √(1+6e-6), √(1+12e-6)): x↔y and y↔z kept, their product x↔z dropped (#316)', () => {
+  it('m-3m in diag(1, √(1+6e-6), √(1+12e-6)): the exchanges x↔y and y↔z kept, their product, a threefold rotation, dropped (#316)', () => {
     const basis = cubicCell(1e-5);
     for (const [api, list] of [
       [classes, classes.operations('m-3m')],
@@ -78,7 +79,7 @@ describe('residualOperationsOf refuses a kept set that is not closed under produ
     }
   });
 
-  it('p4mm in a = (1, 0), b = (5e-6, 1 + 1e-6): both mirrors kept, their product 4⁻ dropped (#316)', () => {
+  it('p4mm in a = (1, 0), b = (5e-6, 1 + 1e-6): the mirrors kept, their products, the fourfold rotations, dropped (#316)', () => {
     const basis = [
       [1, 5e-6],
       [0, 1 + 1e-6],

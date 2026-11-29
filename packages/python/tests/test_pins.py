@@ -20,6 +20,7 @@ import numpy as np
 import pytest
 
 import symcrys
+from symcrys._engine import python_terms
 from symcrys import magnetic, plane
 from conftest import TS
 
@@ -255,8 +256,8 @@ def test_the_python_layer_gives_the_pinned_answer_to_every_call(entry: str) -> N
 
 @pytest.mark.parametrize("entry", list(MODULES))
 def test_the_python_layer_refuses_every_pinned_refusal(entry: str) -> None:
-    """A pin of an error ({"error": "RangeError"}) is a call that TypeScript refuses: Python refuses it
-    with SymcrysError. Only the kind is compared; Python words the message in its own terms."""
+    """A pin of an error ({"error": "RangeError", "message": ...}) is a call that TypeScript refuses:
+    Python refuses it with SymcrysError, with the same message in Python's terms (python_terms)."""
     refused = [p for p in PINS if p["entry"] == entry and "error" in p]
     assert refused
     module = MODULES[entry]
@@ -267,8 +268,10 @@ def test_the_python_layer_refuses_every_pinned_refusal(entry: str) -> None:
         try:
             fn(*positional, **keywords)
             answered.append(label(pin))
-        except symcrys.SymcrysError:
-            pass
+        except symcrys.SymcrysError as e:
+            # Refused for the same reason: TypeScript's message in Python's terms.
+            if str(e) != python_terms(pin["message"]):
+                answered.append(f"{label(pin)}: refused with {e!s}, pinned {python_terms(pin['message'])}")
     assert answered == []
 
 # The functions that give back the records of a list of mappings themselves (GUIDE.md, "The Python layer").
