@@ -7,8 +7,9 @@
 //! exponent, so a result is the same bits as the plain `f64` computation in the same order
 //! wherever that one stays within the normal range, and right where it would overflow or
 //! underflow on the way. A result in the subnormal range is rounded twice, to 53 bits and then to
-//! the subnormal grid, and can differ from the correctly rounded value by one unit there. No
-//! function of a platform's library (`hypot`, `log2`, `powi`) is used.
+//! the subnormal grid, and can differ from the correctly rounded value by one unit there. Norms and
+//! unit vectors are more accurate than the plain formula: their sums of squares are computed in
+//! double-double precision. No function of a platform's library (`hypot`, `log2`, `powi`) is used.
 
 use super::matrix::{Matrix, Vector, assert_small, permutations};
 use crate::error::{Error, Result};
@@ -109,6 +110,10 @@ impl Ext {
         self.m == 0.0
     }
 
+    pub(crate) fn is_negative(self) -> bool {
+        self.m < 0.0
+    }
+
     /// The correctly rounded product.
     pub(crate) fn mul(self, other: Self) -> Self {
         if self.is_zero() || other.is_zero() {
@@ -158,21 +163,6 @@ impl Ext {
         self.add(other.neg())
     }
 
-    /// The correctly rounded square root of a non-negative number.
-    pub(crate) fn sqrt(self) -> Self {
-        debug_assert!(self.m >= 0.0);
-        if self.is_zero() {
-            return Self::ZERO;
-        }
-        // An even exponent halves exactly: m · 2^e = (2m) · 2^(e - 1) for an odd e.
-        let (m, e) = if self.e % 2 == 0 {
-            (self.m, self.e)
-        } else {
-            (2.0 * self.m, self.e - 1)
-        };
-        Self::normalised(m.sqrt(), e / 2)
-    }
-
     pub(crate) fn abs(self) -> Self {
         Self {
             m: self.m.abs(),
@@ -213,8 +203,66 @@ impl Ext {
     }
 }
 
+/// The unit vector of `v`, with each component rounded (zero below the subnormal range).
+pub(crate) fn unit_ext<const N: usize>(
+    v: [Ext; N],
+    operation: &'static str,
+) -> Result<Vector<f64, N>> {
+    let Some((w, _)) = scaled_by_largest(&v) else {
+        return Err(Error::ZeroVector { operation });
+    };
+    let n = hypot_scaled(&w);
+    Ok(Vector::new(w.map(|x| x / n + 0.0)))
+}
+
+/// The components divided by the power of two of the largest one, so that they lie in `(-2, 2)`,
+/// with that exponent; `None` for the zero vector. A component more than 2¹⁰⁷⁴ times smaller than
+/// the largest becomes zero, as its square cannot change a norm.
+fn scaled_by_largest<const N: usize>(v: &[Ext; N]) -> Option<([f64; N], i32)> {
+    let e = v.iter().filter(|x| !x.is_zero()).map(|x| x.e).max()?;
+    Some((
+        v.map(|x| {
+            if x.is_zero() {
+                0.0
+            } else {
+                scale2(x.m, (x.e - e).max(-2000))
+            }
+        }),
+        e,
+    ))
+}
+
+/// `a + b` as the rounded sum and its exact error.
+fn two_sum(a: f64, b: f64) -> (f64, f64) {
+    let s = a + b;
+    let bb = s - a;
+    (s, (a - (s - bb)) + (b - bb))
+}
+
+/// `sqrt(Σ w_i²)` for components of magnitude below 2: the sum of squares in double-double
+/// precision (each square and its exact error by a fused multiply-add, which is correctly rounded
+/// on every platform) and the square root corrected once, so that the result is the correctly
+/// rounded norm except in rare cases near the midpoint of two doubles.
+fn hypot_scaled(w: &[f64]) -> f64 {
+    let (mut hi, mut lo) = (0.0_f64, 0.0_f64);
+    for &x in w {
+        let p = x * x;
+        let e = x.mul_add(x, -p);
+        let (s, t) = two_sum(hi, p);
+        hi = s;
+        lo += t + e;
+    }
+    let (s, t) = two_sum(hi, lo);
+    let n = s.sqrt();
+    if n == 0.0 {
+        return 0.0;
+    }
+    let r = (-n).mul_add(n, s) + t;
+    n + r / (2.0 * n)
+}
+
 /// The exact values of finite entries; an error for one that is not.
-fn ext<const N: usize>(values: &[f64; N], operation: &'static str) -> Result<[Ext; N]> {
+pub(crate) fn ext<const N: usize>(values: &[f64; N], operation: &'static str) -> Result<[Ext; N]> {
     if values.iter().all(|x| x.is_finite()) {
         Ok(values.map(Ext::new))
     } else {
@@ -223,7 +271,7 @@ fn ext<const N: usize>(values: &[f64; N], operation: &'static str) -> Result<[Ex
 }
 
 /// `Σ a_i · b_i` in order.
-fn dot_ext<const N: usize>(a: &[Ext; N], b: &[Ext; N]) -> Ext {
+pub(crate) fn dot_ext<const N: usize>(a: &[Ext; N], b: &[Ext; N]) -> Ext {
     a.iter()
         .zip(b)
         .fold(Ext::ZERO, |sum, (&x, &y)| sum.add(x.mul(y)))
@@ -231,7 +279,7 @@ fn dot_ext<const N: usize>(a: &[Ext; N], b: &[Ext; N]) -> Ext {
 
 /// The determinant of the `k × k` matrix `entry(r, c)` (`k <= 3`) by the Leibniz formula, in a
 /// fixed order.
-fn leibniz_ext(k: usize, entry: impl Fn(usize, usize) -> Ext) -> Ext {
+pub(crate) fn leibniz_ext(k: usize, entry: impl Fn(usize, usize) -> Ext) -> Ext {
     permutations(k)
         .iter()
         .fold(Ext::ZERO, |sum, &(sigma, odd)| {
@@ -297,7 +345,8 @@ impl<const N: usize> Vector<f64, N> {
         self.components().iter().all(|x| x.is_finite())
     }
 
-    /// The Euclidean norm, `sqrt(Σ x_i²)`.
+    /// The Euclidean norm `sqrt(Σ x_i²)`, with the sum of squares in double-double precision, so
+    /// that it is correctly rounded except in rare cases near the midpoint of two doubles.
     ///
     /// # Errors
     ///
@@ -305,44 +354,24 @@ impl<const N: usize> Vector<f64, N> {
     /// norm exceeds `f64::MAX` or a non-zero norm underflows to zero.
     pub fn norm(&self) -> Result<f64> {
         let operation = "vector norm";
-        if plain(self.components()) {
-            return Ok(dot_plain(self.components(), self.components()).sqrt());
-        }
         let x = ext(self.components(), operation)?;
-        dot_ext(&x, &x).sqrt().to_f64(operation)
+        let Some((w, e)) = scaled_by_largest(&x) else {
+            return Ok(0.0);
+        };
+        Ext::normalised(hypot_scaled(&w), e).to_f64(operation)
     }
 
-    /// The unit vector `x_i / sqrt(Σ x_j²)` in the direction of `self`; a component below the
-    /// smallest subnormal number becomes zero, as it is below 1 by far.
+    /// The unit vector `x_i / |x|` in the direction of `self`, with the norm of
+    /// [`norm`](Self::norm); a component below the smallest subnormal number becomes zero, as it is
+    /// below 1 by far.
     ///
     /// # Errors
     ///
     /// [`Error::ZeroVector`] for the zero vector; [`Error::NotFinite`] for a component that is not
     /// finite.
     pub fn normalize(&self) -> Result<Self> {
-        if plain(self.components()) {
-            let n = dot_plain(self.components(), self.components()).sqrt();
-            if n == 0.0 {
-                return Err(Error::ZeroVector {
-                    operation: "vector normalisation",
-                });
-            }
-            let unit = self.map(|x| plain_quotient(x, n));
-            if unit.components().iter().all(Option::is_some) {
-                return Ok(unit.map(|x| x.unwrap_or(0.0)));
-            }
-        }
-        self.normalize_ext()
-    }
-
-    fn normalize_ext(&self) -> Result<Self> {
         let operation = "vector normalisation";
-        let x = ext(self.components(), operation)?;
-        let n = dot_ext(&x, &x).sqrt();
-        if n.is_zero() {
-            return Err(Error::ZeroVector { operation });
-        }
-        Ok(Self::new(x.map(|c| c.div(n).to_f64_saturating())))
+        unit_ext(ext(self.components(), operation)?, operation)
     }
 
     /// The dot product `Σ a_i · b_i`.
@@ -812,9 +841,6 @@ mod tests {
                 inverses += 1;
                 assert_eq!(Ok(inv), m.inverse_ext(), "{m:?}");
             }
-            if let Ok(u) = v.normalize() {
-                assert_eq!(Ok(u), v.normalize_ext(), "{v:?}");
-            }
         }
         assert!(inverses > 1000, "{inverses}");
     }
@@ -832,6 +858,10 @@ mod tests {
 
     #[test]
     fn norms_and_unit_vectors_are_exact_where_the_values_are() {
+        // The hexagonal edge (-1/2, √3/2): the plain sqrt(Σ x²) is 1 - 2⁻⁵³, the norm is 1.
+        let b = Vector::new([-0.5, 3.0_f64.sqrt() / 2.0, 0.0]);
+        assert_eq!(b.norm(), Ok(1.0));
+        assert_eq!(Vector::new([0.6, 0.8]).norm(), Ok(1.0));
         assert_eq!(Vector::new([3.0, 4.0, 0.0]).norm(), Ok(5.0));
         assert_eq!(Vector::new([2.0, 3.0, 6.0]).norm(), Ok(7.0));
         let big = scale2(3.0, 1000);

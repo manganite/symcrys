@@ -1,0 +1,592 @@
+//! Lattices given by a basis, and cells given by their parameters.
+//!
+//! A basis has its edge vectors a, b, c (in the plane a, b) as the columns of a Cartesian matrix.
+//! The metric is `G = AᵀA`, the reciprocal basis `A⁻ᵀ` with `a_i · a*_j = δ_ij` (no factor 2π). Every
+//! computation runs on numbers of a wide exponent, so that a cell of edges near either end of the
+//! range of `f64` keeps the digits of the plain formulas.
+
+use crate::error::{Error, Result};
+use crate::math::matrix::assert_small;
+use crate::math::trig::{atan2_deg, cos_deg, sin_deg};
+use crate::math::{Ext, Matrix, Vector, dot_ext, ext, leibniz_ext, unit_ext};
+use crate::tolerances::{FLAT_CELL_RADICAND, FLAT_CELL_RATIO, SINGULAR_RATIO};
+
+/// A lattice: a basis of `N` edge vectors, the columns of a Cartesian matrix, of finite entries and
+/// not singular (the ratio of the determinant to the product of the edge lengths above
+/// [`SINGULAR_RATIO`]). `N` is 1, 2 or 3; another `N` is refused when the program is built:
+///
+/// ```compile_fail
+/// use symcrys_next::lattice::Lattice;
+/// use symcrys_next::math::Matrix;
+/// let _ = Lattice::new(Matrix::<f64, 4>::identity());
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Lattice<const N: usize> {
+    basis: Matrix<f64, N>,
+}
+
+/// The angles of a cell in degrees.
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[allow(clippy::struct_field_names)]
+pub struct CellAngles {
+    /// The angle between b and c.
+    pub alpha: f64,
+    /// The angle between a and c.
+    pub beta: f64,
+    /// The angle between a and b.
+    pub gamma: f64,
+}
+
+/// The parameters of a cell: edge lengths and angles in degrees.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CellParameters {
+    /// The length of a.
+    pub a: f64,
+    /// The length of b.
+    pub b: f64,
+    /// The length of c.
+    pub c: f64,
+    /// The angle between b and c.
+    pub alpha: f64,
+    /// The angle between a and c.
+    pub beta: f64,
+    /// The angle between a and b.
+    pub gamma: f64,
+}
+
+/// The parameters of a cell of the plane: edge lengths and the angle in degrees.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PlaneCellParameters {
+    /// The length of a.
+    pub a: f64,
+    /// The length of b.
+    pub b: f64,
+    /// The angle between a and b.
+    pub gamma: f64,
+}
+
+impl PlaneCellParameters {
+    /// The lattice of the cell of the plane: a along x, b at the angle γ from it with y > 0;
+    /// a = (a, 0), b = (b cos γ, b sin γ).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFinite`] for a parameter that is not finite; [`Error::InvalidInput`] for an
+    /// edge length that is not positive or a γ outside (0°, 180°) or with sin γ at most
+    /// [`FLAT_CELL_RATIO`]; [`Error::OutOfRange`] for an entry beyond the range of `f64`.
+    pub fn lattice(&self) -> Result<Lattice<2>> {
+        Lattice::<2>::from_plane_parameters(self)
+    }
+}
+
+impl TryFrom<CellParameters> for Lattice<3> {
+    type Error = Error;
+
+    fn try_from(p: CellParameters) -> Result<Self> {
+        p.lattice()
+    }
+}
+
+impl TryFrom<PlaneCellParameters> for Lattice<2> {
+    type Error = Error;
+
+    fn try_from(p: PlaneCellParameters) -> Result<Self> {
+        p.lattice()
+    }
+}
+
+impl CellAngles {
+    /// The radicand 1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ, the square of V/(abc).
+    fn radicand(&self) -> f64 {
+        let (ca, cb, cg) = (cos_deg(self.alpha), cos_deg(self.beta), cos_deg(self.gamma));
+        1.0 - ca * ca - cb * cb - cg * cg + 2.0 * ca * cb * cg
+    }
+
+    /// Whether the angles belong to a cell: each between 0° and 180°, and the axes not in one plane
+    /// (V/(abc) above [`FLAT_CELL_RATIO`]).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFinite`] for an angle that is not finite.
+    pub fn is_cell(&self) -> Result<bool> {
+        self.is_cell_with_volume_ratio(0.0)
+    }
+
+    /// Whether the angles belong to a cell, as [`is_cell`](Self::is_cell), whose V/(abc) is at
+    /// least `min_volume_ratio` (from 0 to 1): a limit an application sets to avoid nearly flat
+    /// cells. The ratio is checked before the angles.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFinite`] for an angle that is not finite; [`Error::InvalidInput`] for a
+    /// `min_volume_ratio` outside `[0, 1]`.
+    pub fn is_cell_with_volume_ratio(&self, min_volume_ratio: f64) -> Result<bool> {
+        let operation = "cell angles";
+        if ![self.alpha, self.beta, self.gamma]
+            .iter()
+            .all(|x| x.is_finite())
+        {
+            return Err(Error::NotFinite { operation });
+        }
+        if !(0.0..=1.0).contains(&min_volume_ratio) {
+            return Err(Error::InvalidInput {
+                operation,
+                reason: "the least volume ratio must lie from 0 to 1",
+            });
+        }
+        if ![self.alpha, self.beta, self.gamma]
+            .iter()
+            .all(|&x| x > 0.0 && x < 180.0)
+        {
+            return Ok(false);
+        }
+        let r = self.radicand();
+        Ok(r > FLAT_CELL_RADICAND && r.sqrt() >= min_volume_ratio)
+    }
+}
+
+impl CellParameters {
+    /// The lattice of the cell: a along x, b in the xy plane (y > 0), c towards +z, so that
+    /// z ∥ c*; a = (a, 0, 0), b = (b cos γ, b sin γ, 0),
+    /// c = (c cos β, c (cos α − cos β cos γ)/sin γ, c·V/(abc)/sin γ).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFinite`] for a parameter that is not finite; [`Error::InvalidInput`] for an
+    /// edge length that is not positive or angles that give no cell; [`Error::OutOfRange`] for an
+    /// entry beyond the range of `f64`.
+    pub fn lattice(&self) -> Result<Lattice<3>> {
+        Lattice::<3>::from_parameters(self)
+    }
+
+    /// The angles.
+    #[must_use]
+    pub const fn angles(&self) -> CellAngles {
+        CellAngles {
+            alpha: self.alpha,
+            beta: self.beta,
+            gamma: self.gamma,
+        }
+    }
+}
+
+fn check_edges(edges: &[f64], operation: &'static str) -> Result<()> {
+    if !edges.iter().all(|x| x.is_finite()) {
+        return Err(Error::NotFinite { operation });
+    }
+    if !edges.iter().all(|&x| x > 0.0) {
+        return Err(Error::InvalidInput {
+            operation,
+            reason: "an edge length must be positive",
+        });
+    }
+    Ok(())
+}
+
+impl<const N: usize> Lattice<N> {
+    /// The lattice of the basis whose columns are the edge vectors.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFinite`] for an entry that is not finite; [`Error::OutOfRange`] for an edge
+    /// longer than `f64::MAX`; [`Error::Singular`] for a basis whose ratio of the determinant to the
+    /// product of the edge lengths is at most [`SINGULAR_RATIO`].
+    pub fn new(basis: impl Into<Matrix<f64, N>>) -> Result<Self> {
+        assert_small::<N>();
+        let basis = basis.into();
+        let operation = "lattice basis";
+        let rows = basis.rows();
+        let mut a = [[Ext::ZERO; N]; N];
+        for (row, out) in rows.iter().zip(&mut a) {
+            *out = ext(row, operation)?;
+        }
+        let mut product = Ext::ONE;
+        for j in 0..N {
+            let length = basis.column(j).norm().map_err(|e| match e {
+                Error::OutOfRange { .. } => Error::OutOfRange { operation },
+                other => other,
+            })?;
+            product = product.mul(Ext::new(length));
+        }
+        let det = leibniz_ext(N, |r, c| a[r][c]).abs();
+        if !product.mul(Ext::new(SINGULAR_RATIO)).abs_lt(det) {
+            return Err(Error::Singular { operation });
+        }
+        Ok(Self { basis })
+    }
+
+    /// The basis, the edge vectors as columns.
+    #[must_use]
+    pub const fn basis(&self) -> &Matrix<f64, N> {
+        &self.basis
+    }
+
+    fn ext_basis(&self) -> [[Ext; N]; N] {
+        self.basis.rows().map(|row| row.map(Ext::new))
+    }
+
+    /// The metric tensor `G = AᵀA`, `g_ij = a_i · a_j`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfRange`] for an entry beyond `f64::MAX`, or the square of an edge length below
+    /// the smallest subnormal number.
+    pub fn metric(&self) -> Result<Matrix<f64, N>> {
+        let operation = "metric tensor";
+        let a = self.ext_basis();
+        let column = |j: usize| -> [Ext; N] { std::array::from_fn(|i| a[i][j]) };
+        let mut g = [[0.0; N]; N];
+        for (i, row) in g.iter_mut().enumerate() {
+            for (j, entry) in row.iter_mut().enumerate() {
+                *entry = dot_ext(&column(i), &column(j)).to_f64(operation)?;
+            }
+        }
+        Ok(Matrix::new(g))
+    }
+
+    /// The reciprocal basis `A⁻ᵀ`, its edge vectors `a*_j` as columns with `a_i · a*_j = δ_ij`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfRange`] for an entry beyond the range of `f64`.
+    pub fn reciprocal(&self) -> Result<Matrix<f64, N>> {
+        self.basis
+            .inverse()
+            .map(|inverse| inverse.transpose())
+            .map_err(|e| match e {
+                Error::OutOfRange { .. } => Error::OutOfRange {
+                    operation: "reciprocal basis",
+                },
+                other => other,
+            })
+    }
+
+    /// The Cartesian unit vector of the lattice direction `uvw`, A·uvw normalised.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFinite`] for a component that is not finite; [`Error::ZeroVector`] for the zero
+    /// vector.
+    pub fn direction(&self, uvw: [f64; N]) -> Result<Vector<f64, N>> {
+        let operation = "lattice direction";
+        let u = ext(&uvw, operation)?;
+        let a = self.ext_basis();
+        unit_ext(std::array::from_fn(|i| dot_ext(&a[i], &u)), operation)
+    }
+
+    /// The Cartesian unit normal of the plane `hkl`, A⁻ᵀ·hkl normalised: its direction is the
+    /// cofactor matrix of A applied to `hkl`, whatever the scale of the basis.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFinite`] for an index that is not finite; [`Error::ZeroVector`] for the zero
+    /// vector.
+    pub fn face_normal(&self, hkl: [f64; N]) -> Result<Vector<f64, N>> {
+        let operation = "face normal";
+        let h = ext(&hkl, operation)?;
+        let a = self.ext_basis();
+        // A⁻ᵀ = cof(A) / det A: the cofactor matrix gives the direction without a division.
+        let skip = |k: usize, removed: usize| if k < removed { k } else { k + 1 };
+        let cofactor = |i: usize, j: usize| {
+            let minor = leibniz_ext(N - 1, |r, c| a[skip(r, i)][skip(c, j)]);
+            if (i + j).is_multiple_of(2) {
+                minor
+            } else {
+                minor.neg()
+            }
+        };
+        let det = leibniz_ext(N, |r, c| a[r][c]);
+        let normal: [Ext; N] = std::array::from_fn(|i| {
+            let sum = (0..N).fold(Ext::ZERO, |s, j| s.add(cofactor(i, j).mul(h[j])));
+            // A positive factor keeps the side of the plane: divide by the sign of the determinant.
+            if det.is_negative() { sum.neg() } else { sum }
+        });
+        unit_ext(normal, operation)
+    }
+
+    /// The angle in degrees between the lattice directions `u` and `v`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFinite`] for a component that is not finite; [`Error::ZeroVector`] for a zero
+    /// vector.
+    pub fn angle_between_directions(&self, u: [f64; N], v: [f64; N]) -> Result<f64> {
+        Ok(angle(&self.direction(u)?, &self.direction(v)?))
+    }
+
+    /// The angle in degrees between the normals of the planes `h1` and `h2`: 180° minus the
+    /// interior dihedral angle of two faces.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFinite`] for an index that is not finite; [`Error::ZeroVector`] for a zero
+    /// vector.
+    pub fn angle_between_planes(&self, h1: [f64; N], h2: [f64; N]) -> Result<f64> {
+        Ok(angle(&self.face_normal(h1)?, &self.face_normal(h2)?))
+    }
+
+    /// Edge `j` as a vector.
+    fn edge(&self, j: usize) -> Vector<f64, N> {
+        self.basis.column(j)
+    }
+
+    /// The length of edge `j`.
+    fn edge_length(&self, j: usize) -> f64 {
+        self.edge(j)
+            .norm()
+            .expect("a lattice has edges of finite length (checked at construction)")
+    }
+
+    /// The Cartesian unit vector of edge `j`.
+    fn edge_unit(&self, j: usize) -> Vector<f64, N> {
+        self.edge(j)
+            .normalize()
+            .expect("a lattice has no zero edge (checked at construction)")
+    }
+}
+
+/// The angle in degrees between two unit vectors, from the arc tangent of the length of their
+/// cross product (in the plane, its magnitude) and their dot product: exactly 0° for equal
+/// vectors, 90° for orthogonal ones and 180° for opposite ones.
+fn angle<const N: usize>(u: &Vector<f64, N>, v: &Vector<f64, N>) -> f64 {
+    let (u, v) = (u.components(), v.components());
+    let dot: f64 = (0..N).fold(0.0, |s, i| s + u[i] * v[i]);
+    // |u × v|² = Σ_{i<j} (u_i v_j − u_j v_i)², in any dimension.
+    let mut cross = 0.0_f64;
+    for i in 0..N {
+        for j in i + 1..N {
+            let c = u[i] * v[j] - u[j] * v[i];
+            cross += c * c;
+        }
+    }
+    atan2_deg(cross.sqrt(), dot)
+}
+
+impl Lattice<3> {
+    /// The lattice of a cell: a along x, b in the xy plane (y > 0), c towards +z, so that z ∥ c*;
+    /// a = (a, 0, 0), b = (b cos γ, b sin γ, 0),
+    /// c = (c cos β, c (cos α − cos β cos γ)/sin γ, c·V/(abc)/sin γ).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFinite`] for a parameter that is not finite; [`Error::InvalidInput`] for an
+    /// edge length that is not positive or angles that give no cell; [`Error::OutOfRange`] for an
+    /// entry beyond the range of `f64`.
+    fn from_parameters(p: &CellParameters) -> Result<Self> {
+        let operation = "lattice from parameters";
+        check_edges(&[p.a, p.b, p.c], operation)?;
+        if !p.angles().is_cell()? {
+            return Err(Error::InvalidInput {
+                operation,
+                reason: "the angles give no cell",
+            });
+        }
+        let (ca, cb, cg) = (cos_deg(p.alpha), cos_deg(p.beta), cos_deg(p.gamma));
+        let sg = sin_deg(p.gamma);
+        let ratio = p.angles().radicand().sqrt();
+        let (a, b, c) = (Ext::new(p.a), Ext::new(p.b), Ext::new(p.c));
+        let e = Ext::new;
+        let entries = [
+            [a, b.mul(e(cg)), c.mul(e(cb))],
+            [Ext::ZERO, b.mul(e(sg)), c.mul(e(ca - cb * cg)).div(e(sg))],
+            [Ext::ZERO, Ext::ZERO, c.mul(e(ratio)).div(e(sg))],
+        ];
+        let mut basis = [[0.0; 3]; 3];
+        for (row, out) in entries.iter().zip(&mut basis) {
+            for (x, o) in row.iter().zip(out.iter_mut()) {
+                *o = x.to_f64(operation)?;
+            }
+        }
+        Self::new(basis)
+    }
+
+    /// The parameters of the cell: edge lengths and angles in degrees, independent of the
+    /// orientation and the handedness of the basis.
+    #[must_use]
+    pub fn parameters(&self) -> CellParameters {
+        let units = [0, 1, 2].map(|j| self.edge_unit(j));
+        CellParameters {
+            a: self.edge_length(0),
+            b: self.edge_length(1),
+            c: self.edge_length(2),
+            alpha: angle(&units[1], &units[2]),
+            beta: angle(&units[0], &units[2]),
+            gamma: angle(&units[0], &units[1]),
+        }
+    }
+}
+
+impl Lattice<2> {
+    /// The lattice of a cell of the plane: a along x, b at the angle γ from it with y > 0;
+    /// a = (a, 0), b = (b cos γ, b sin γ).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFinite`] for a parameter that is not finite; [`Error::InvalidInput`] for an
+    /// edge length that is not positive or a γ outside (0°, 180°) or with sin γ at most
+    /// [`FLAT_CELL_RATIO`]; [`Error::OutOfRange`] for an entry beyond the range of `f64`.
+    fn from_plane_parameters(p: &PlaneCellParameters) -> Result<Self> {
+        let operation = "lattice from parameters";
+        check_edges(&[p.a, p.b], operation)?;
+        if !p.gamma.is_finite() {
+            return Err(Error::NotFinite { operation });
+        }
+        let sg = sin_deg(p.gamma);
+        if !(p.gamma > 0.0 && p.gamma < 180.0 && sg > FLAT_CELL_RATIO) {
+            return Err(Error::InvalidInput {
+                operation,
+                reason: "the angle gives no cell",
+            });
+        }
+        let (a, b) = (Ext::new(p.a), Ext::new(p.b));
+        let entries = [
+            [a, b.mul(Ext::new(cos_deg(p.gamma)))],
+            [Ext::ZERO, b.mul(Ext::new(sg))],
+        ];
+        let mut basis = [[0.0; 2]; 2];
+        for (row, out) in entries.iter().zip(&mut basis) {
+            for (x, o) in row.iter().zip(out.iter_mut()) {
+                *o = x.to_f64(operation)?;
+            }
+        }
+        Self::new(basis)
+    }
+
+    /// The parameters of the cell: edge lengths and the angle in degrees.
+    #[must_use]
+    pub fn parameters(&self) -> PlaneCellParameters {
+        PlaneCellParameters {
+            a: self.edge_length(0),
+            b: self.edge_length(1),
+            gamma: angle(&self.edge_unit(0), &self.edge_unit(1)),
+        }
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::float_cmp)] // the values are exact
+mod tests {
+    use super::*;
+
+    fn hexagonal() -> Lattice<3> {
+        CellParameters {
+            a: 1.0,
+            b: 1.0,
+            c: 1.0,
+            alpha: 90.0,
+            beta: 90.0,
+            gamma: 120.0,
+        }
+        .lattice()
+        .unwrap()
+    }
+
+    #[test]
+    fn the_hexagonal_cell_has_its_exact_basis_metric_and_angles() {
+        let h = hexagonal();
+        let half_sqrt3 = 3.0_f64.sqrt() / 2.0;
+        assert_eq!(
+            h.basis(),
+            &Matrix::new([[1.0, -0.5, 0.0], [0.0, half_sqrt3, 0.0], [0.0, 0.0, 1.0]])
+        );
+        let g = h.metric().unwrap();
+        assert_eq!(g[(0, 1)], -0.5);
+        assert_eq!(
+            h.angle_between_directions([1.0, 0.0, 0.0], [1.0, 0.0, 0.0]),
+            Ok(0.0)
+        );
+        assert_eq!(
+            h.angle_between_directions([1.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
+            Ok(90.0)
+        );
+        assert!(
+            (h.angle_between_directions([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
+                .unwrap()
+                - 120.0)
+                .abs()
+                < 1e-12
+        );
+        assert!(
+            (h.angle_between_planes([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
+                .unwrap()
+                - 60.0)
+                .abs()
+                < 1e-12
+        );
+        let p = h.parameters();
+        assert_eq!(
+            (p.a, p.b, p.c, p.alpha, p.beta),
+            (1.0, 1.0, 1.0, 90.0, 90.0)
+        );
+        assert!((p.gamma - 120.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn integer_cells_have_exact_metrics_and_extreme_cells_are_regular() {
+        let l = Lattice::new([[2.0, 1.0, 0.0], [0.0, 3.0, 1.0], [0.0, 0.0, 4.0]]).unwrap();
+        assert_eq!(
+            l.metric().unwrap(),
+            Matrix::new([[4.0, 2.0, 0.0], [2.0, 10.0, 3.0], [0.0, 3.0, 17.0]])
+        );
+        let big = Lattice::new([[1e200, 0.0, 0.0], [0.0, 1e200, 0.0], [0.0, 0.0, 1e200]]).unwrap();
+        assert!(matches!(big.metric(), Err(Error::OutOfRange { .. })));
+        assert_eq!(
+            big.angle_between_directions([1.0, 1.0, 0.0], [1.0, 0.0, 0.0])
+                .map(|x| (x - 45.0).abs() < 1e-12),
+            Ok(true)
+        );
+        let skew = Lattice::new([[1e-200, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1e200]]).unwrap();
+        assert_eq!(
+            skew.face_normal([0.0, 0.0, 1.0]),
+            Ok(Vector::new([0.0, 0.0, 1.0]))
+        );
+        assert!(matches!(
+            Lattice::new([[1.0, 1.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 1.0]]),
+            Err(Error::Singular { .. })
+        ));
+        assert!(matches!(
+            Lattice::new([[1.0, 0.0], [0.0, f64::NAN]]),
+            Err(Error::NotFinite { .. })
+        ));
+    }
+
+    #[test]
+    fn cells_are_refused_where_the_angles_give_none() {
+        let angles = |alpha, beta, gamma| CellAngles { alpha, beta, gamma };
+        assert_eq!(angles(90.0, 90.0, 120.0).is_cell(), Ok(true));
+        assert_eq!(angles(90.0, 90.0, 180.0).is_cell(), Ok(false));
+        assert_eq!(angles(120.0, 120.0, 120.0).is_cell(), Ok(false));
+        assert_eq!(angles(60.0, 60.0, 60.0).is_cell(), Ok(true));
+        assert_eq!(
+            angles(60.0, 60.0, 60.0).is_cell_with_volume_ratio(0.8),
+            Ok(false)
+        );
+        assert!(angles(f64::NAN, 90.0, 90.0).is_cell().is_err());
+        assert!(
+            angles(90.0, 90.0, 90.0)
+                .is_cell_with_volume_ratio(1.5)
+                .is_err()
+        );
+        let plane = PlaneCellParameters {
+            a: 2.0,
+            b: 3.0,
+            gamma: 100.0,
+        }
+        .lattice()
+        .unwrap();
+        let p = plane.parameters();
+        // sin and cos of 100° come from the platform's library: b is 3 within their rounding.
+        assert_eq!(p.a, 2.0);
+        assert!((p.b - 3.0).abs() < 1e-15, "{}", p.b);
+        assert!((p.gamma - 100.0).abs() < 1e-12);
+        assert!(
+            PlaneCellParameters {
+                a: 2.0,
+                b: 3.0,
+                gamma: 180.0
+            }
+            .lattice()
+            .is_err()
+        );
+    }
+}

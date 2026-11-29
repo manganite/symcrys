@@ -20,7 +20,8 @@ pub enum Error {
         operation: &'static str,
     },
     /// A matrix without inverse where one is needed: its determinant is zero, or, for an integral
-    /// inverse, not `1` or `-1`.
+    /// inverse, not `1` or `-1`; a basis whose ratio of the determinant to the product of the edge
+    /// lengths is at most `SINGULAR_RATIO`.
     Singular {
         /// The operation that needs the inverse.
         operation: &'static str,
@@ -40,6 +41,13 @@ pub enum Error {
     ZeroVector {
         /// The operation that needs a direction.
         operation: &'static str,
+    },
+    /// Input outside the domain of an operation, for the reason given.
+    InvalidInput {
+        /// The operation that refuses the input.
+        operation: &'static str,
+        /// What is wrong with it.
+        reason: &'static str,
     },
     /// A tolerance that is not finite, not above 0 or not below the bound of its kind.
     InvalidTolerance {
@@ -84,6 +92,7 @@ impl fmt::Display for Error {
             Self::ZeroVector { operation } => {
                 write!(f, "{operation}: the zero vector has no direction")
             }
+            Self::InvalidInput { operation, reason } => write!(f, "{operation}: {reason}"),
             Self::InvalidTolerance { value, kind, bound } => write!(
                 f,
                 "the tolerance for {kind} must be a finite number above 0 and below {bound}, not {value}"

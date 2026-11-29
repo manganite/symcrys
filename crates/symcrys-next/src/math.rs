@@ -5,7 +5,10 @@
 mod float;
 pub mod matrix;
 pub mod rational;
+pub(crate) mod trig;
 mod wide;
+
+pub(crate) use float::{Ext, dot_ext, ext, leibniz_ext, unit_ext};
 
 pub use matrix::{Matrix, Scalar, Vector};
 pub use rational::Rational;

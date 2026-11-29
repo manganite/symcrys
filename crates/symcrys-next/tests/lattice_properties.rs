@@ -1,0 +1,200 @@
+//! Lattices agree with the current crate, keep exact what scaling by a power of two keeps, give
+//! back their parameters, and give finite results or errors for cells of edges near either end of
+//! the range.
+
+#![allow(clippy::float_cmp)] // exact comparisons are the point of these tests
+
+use proptest::prelude::*;
+use symcrys_next::Error;
+use symcrys_next::lattice::{CellParameters, Lattice};
+use symcrys_next::math::Matrix;
+
+/// Angles come from the platform's `atan2` (GUIDE.md §10): two computations of one angle agree
+/// within this many degrees.
+const LIBRARY_DEGREES: f64 = 1e-10;
+
+/// A cell from its parameters goes through `sin` and `cos` of the platform: its basis agrees with
+/// another computation within this, relative to the largest edge.
+const LIBRARY_RELATIVE: f64 = 1e-14;
+
+fn pow2(k: i32) -> f64 {
+    f64::from_bits(u64::try_from(k + 1023).unwrap() << 52)
+}
+
+/// Cells of every shape: edge lengths from 2⁻¹⁰ to 2¹⁰, angles from 20° to 160° that give a cell.
+fn parameters() -> impl Strategy<Value = CellParameters> {
+    (
+        prop::array::uniform3(0.001..1000.0_f64),
+        prop::array::uniform3(20.0..160.0_f64),
+    )
+        .prop_map(|([a, b, c], [alpha, beta, gamma])| CellParameters {
+            a,
+            b,
+            c,
+            alpha,
+            beta,
+            gamma,
+        })
+        .prop_filter("a cell", |p| {
+            p.angles().is_cell_with_volume_ratio(0.05).unwrap_or(false)
+        })
+}
+
+fn index() -> impl Strategy<Value = [f64; 3]> {
+    prop::array::uniform3(-4_i32..=4)
+        .prop_filter("not zero", |v| v.iter().any(|&x| x != 0))
+        .prop_map(|v| v.map(f64::from))
+}
+
+fn relative(a: f64, b: f64) -> f64 {
+    if a == b {
+        0.0
+    } else {
+        (a - b).abs() / a.abs().max(b.abs())
+    }
+}
+
+fn close_matrix(a: &Matrix<f64, 3>, b: &[[f64; 3]; 3], scale: f64, bound: f64) -> bool {
+    a.rows()
+        .iter()
+        .flatten()
+        .zip(b.iter().flatten())
+        .all(|(&x, &y)| (x - y).abs() <= bound * scale)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(1000))]
+
+    #[test]
+    fn lattices_agree_with_the_current_crate(p in parameters(), u in index(), v in index()) {
+        let lattice = p.lattice().unwrap();
+        let old = symcrys::LatticeParameters { a: p.a, b: p.b, c: p.c, alpha: p.alpha, beta: p.beta, gamma: p.gamma };
+        let old_basis = symcrys::lattice_from_parameters(old).unwrap();
+        let size = p.a.max(p.b).max(p.c);
+        prop_assert!(close_matrix(lattice.basis(), &old_basis, size, LIBRARY_RELATIVE), "{:?} against {old_basis:?}", lattice.basis());
+        let basis = *lattice.basis().rows();
+        let back = lattice.parameters();
+        let old_back = symcrys::lattice_parameters(basis).unwrap();
+        for (x, y) in [(back.a, old_back.a), (back.b, old_back.b), (back.c, old_back.c)] {
+            prop_assert!(relative(x, y) <= 4.0 * f64::EPSILON, "{x} against {y}");
+        }
+        for (x, y) in [(back.alpha, old_back.alpha), (back.beta, old_back.beta), (back.gamma, old_back.gamma)] {
+            prop_assert!((x - y).abs() <= LIBRARY_DEGREES, "{x} against {y}");
+        }
+        let g = lattice.metric().unwrap();
+        prop_assert!(close_matrix(&g, &symcrys::metric_tensor(basis).unwrap(), size * size, 1e-14));
+        let r = lattice.reciprocal().unwrap();
+        let old_r = symcrys::reciprocal_basis(basis).unwrap();
+        let r_size = old_r.iter().flatten().fold(0.0_f64, |m, x| m.max(x.abs()));
+        prop_assert!(close_matrix(&r, &old_r, r_size, 1e-12), "{r:?} against {old_r:?}");
+        let angle = lattice.angle_between_directions(u, v).unwrap();
+        prop_assert!((angle - symcrys::angle_between_directions(basis, u, v).unwrap()).abs() <= LIBRARY_DEGREES);
+        let angle = lattice.angle_between_planes(u, v).unwrap();
+        prop_assert!((angle - symcrys::angle_between_planes(basis, u, v).unwrap()).abs() <= LIBRARY_DEGREES);
+        let n = lattice.face_normal(u).unwrap();
+        let old_n = symcrys::face_normal(basis, u).unwrap();
+        prop_assert!(n.components().iter().zip(old_n).all(|(x, y)| (x - y).abs() <= 1e-12), "{n:?} against {old_n:?}");
+    }
+
+    #[test]
+    fn a_cell_gives_back_its_parameters(p in parameters()) {
+        let back = p.lattice().unwrap().parameters();
+        for (x, y) in [(back.a, p.a), (back.b, p.b), (back.c, p.c)] {
+            prop_assert!(relative(x, y) <= 8.0 * f64::EPSILON, "{x} against {y}");
+        }
+        for (x, y) in [(back.alpha, p.alpha), (back.beta, p.beta), (back.gamma, p.gamma)] {
+            prop_assert!((x - y).abs() <= LIBRARY_DEGREES, "{x} against {y}");
+        }
+    }
+
+    #[test]
+    fn the_reciprocal_basis_is_dual_to_the_basis(p in parameters()) {
+        let lattice = p.lattice().unwrap();
+        let reciprocal = lattice.reciprocal().unwrap();
+        let product = lattice.basis().transpose().checked_mul(&reciprocal).unwrap();
+        // The rounding of an inverse grows with the condition number ‖A‖·‖A⁻¹‖ of the basis.
+        let frobenius = |m: &Matrix<f64, 3>| m.rows().iter().flatten().map(|x| x * x).sum::<f64>().sqrt();
+        let condition = frobenius(lattice.basis()) * frobenius(&reciprocal);
+        let bound = 16.0 * f64::EPSILON * condition;
+        prop_assert!(product.max_deviation(&Matrix::identity()) <= bound, "{product:?}, bound {bound:e}");
+    }
+
+    #[test]
+    fn scaling_a_basis_by_a_power_of_two_scales_its_results_exactly(
+        p in parameters(),
+        u in index(),
+        v in index(),
+        k in -900_i32..=900,
+    ) {
+        let lattice = p.lattice().unwrap();
+        let s = pow2(k / 2) * pow2(k - k / 2);
+        let Ok(scaled) = Lattice::new(lattice.basis().map(|x| x * s)) else {
+            return Ok(());
+        };
+        let (q, qs) = (lattice.parameters(), scaled.parameters());
+        prop_assert_eq!((qs.alpha, qs.beta, qs.gamma), (q.alpha, q.beta, q.gamma));
+        prop_assert_eq!(qs.a, q.a * s);
+        prop_assert_eq!(lattice.angle_between_directions(u, v), scaled.angle_between_directions(u, v));
+        prop_assert_eq!(lattice.angle_between_planes(u, v), scaled.angle_between_planes(u, v));
+        prop_assert_eq!(lattice.face_normal(u), scaled.face_normal(u));
+        if let (Ok(g), Ok(gs)) = (lattice.metric(), scaled.metric()) {
+            let expected = g.map(|x| x * s * s);
+            if expected.rows().iter().flatten().all(|x| *x == 0.0 || x.is_normal()) {
+                prop_assert_eq!(gs, expected);
+            }
+        }
+    }
+}
+
+#[test]
+fn cells_of_extreme_edges_are_regular_and_refuse_only_what_does_not_fit() {
+    let l = Lattice::new([[1e200, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1e-200]]).unwrap();
+    assert!(matches!(l.metric(), Err(Error::OutOfRange { .. })));
+    let p = l.parameters();
+    assert_eq!((p.a, p.b, p.c), (1e200, 1.0, 1e-200));
+    assert_eq!((p.alpha, p.beta, p.gamma), (90.0, 90.0, 90.0));
+    let r = l.reciprocal().unwrap();
+    assert_eq!(
+        r,
+        Matrix::new([[1e-200, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1e200]])
+    );
+    assert_eq!(
+        l.angle_between_directions([1.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
+        Ok(90.0)
+    );
+    let big = CellParameters {
+        a: 1e300,
+        b: 1e300,
+        c: 1e300,
+        alpha: 90.0,
+        beta: 90.0,
+        gamma: 120.0,
+    };
+    let lattice = big.lattice().unwrap();
+    assert!((lattice.parameters().gamma - 120.0).abs() < 1e-12);
+    let flat = CellParameters {
+        a: 1.0,
+        b: 1.0,
+        c: 1.0,
+        alpha: 90.0,
+        beta: 90.0,
+        gamma: 179.999_999_9,
+    };
+    assert!(matches!(flat.lattice(), Err(Error::InvalidInput { .. })));
+    let negative = CellParameters {
+        a: -1.0,
+        b: 1.0,
+        c: 1.0,
+        alpha: 90.0,
+        beta: 90.0,
+        gamma: 90.0,
+    };
+    assert!(matches!(
+        negative.lattice(),
+        Err(Error::InvalidInput { .. })
+    ));
+    assert!(matches!(
+        Lattice::new([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0]]),
+        Err(Error::Singular { .. })
+    ));
+}

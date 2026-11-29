@@ -248,7 +248,7 @@ pub(super) fn permutations(k: usize) -> &'static [([usize; 3], bool)] {
 }
 
 /// Refuses, at compile time, a dimension without determinant and inverse.
-pub(super) const fn assert_small<const N: usize>() {
+pub(crate) const fn assert_small<const N: usize>() {
     const {
         assert!(
             N >= 1 && N <= 3,
