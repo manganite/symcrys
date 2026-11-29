@@ -17,7 +17,6 @@ from symcrys import magnetic, plane
 CUBIC = np.diag([1.0, math.sqrt(1 + 6e-6), math.sqrt(1 + 12e-6)])
 
 
-@pytest.mark.xfail(strict=True, reason="#316: a kept set that is not closed is not refused yet")
 @pytest.mark.parametrize(
     "call",
     [
@@ -31,7 +30,6 @@ def test_a_kept_set_that_is_not_closed_under_products_is_refused(call: Any) -> N
         call()
 
 
-@pytest.mark.xfail(strict=True, reason="#317: the result has no indices yet")
 @pytest.mark.parametrize(
     "module, key, basis",
     [
@@ -51,15 +49,26 @@ def test_the_result_gives_the_kept_operations_and_their_indices(module: Any, key
     np.testing.assert_array_equal(kept.matrix, ops.matrix[indices])
 
 
-@pytest.mark.xfail(strict=True, reason="#317: records of the caller lose their fields")
 def test_records_of_the_caller_come_back_with_their_fields() -> None:
     rows = [{"matrix": op["matrix"], "sample_id": f"s{i}"} for i, op in enumerate(symcrys.operations("4/mmm"))]
     result = symcrys.residual_operations_of(rows, np.diag([1.0, 1.0, 1.1]))
-    assert [rows.index(r) for r in result["operations"]] == list(result["indices"])
+    assert len(result["operations"]) == len(result["indices"])
     assert all(r is rows[i] for r, i in zip(result["operations"], result["indices"]))
+    assert all("sample_id" in r for r in result["operations"])
 
 
-@pytest.mark.xfail(strict=True, reason="#317: a record with matrix alone is refused")
 def test_a_record_with_the_matrix_alone_is_taken() -> None:
     result = symcrys.residual_operations_of([{"matrix": np.eye(3)}], np.eye(3))
     assert list(result["indices"]) == [0]
+
+
+def test_a_generator_a_tuple_and_fields_the_library_does_not_read() -> None:
+    ops = symcrys.operations("4/mmm")
+    cell = np.diag([1.0, 1.0, 1.1])
+    expected = list(symcrys.residual_operations_of(ops, cell)["indices"])
+    assert list(symcrys.residual_operations_of((dict(op) for op in ops), cell)["indices"]) == expected
+    rows = [dict(op, missing=float("nan"), when=np.datetime64("2026-01-01"), z=1j, label=None) for op in ops]
+    for given in (rows, tuple(rows)):
+        result = symcrys.residual_operations_of(given, cell)
+        assert list(result["indices"]) == expected
+        assert all(r is rows[i] for r, i in zip(result["operations"], result["indices"]))

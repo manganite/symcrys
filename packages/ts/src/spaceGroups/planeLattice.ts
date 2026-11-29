@@ -6,7 +6,7 @@
  * entry point is `symcrys/plane`.
  */
 
-import { checkLatticeOperation, keepsMetric } from '../metricCheck.js';
+import { keptIndices } from '../residual.js';
 import { scaleOf } from '../linalg.js';
 import { FLAT_CELL_RATIO, INTEGER_EPSILON, SINGULAR_RATIO } from '../tolerances.js';
 import { checkFields, checkObject, representable, shown, everyEntry } from '../checks.js';
@@ -323,8 +323,9 @@ export function planeMetricTensor(basis: unknown, who: string): Mat2 {
 /**
  * The operations of a list whose integer matrix W keeps the metric of a cell, WᵀGW = G, measured as
  * the largest entry of RᵀR − 1 for R = B·W·B⁻¹ within `tolerance` (`keepsMetric`); the list is taken
- * as it is and the kept operations are the ones of the list, in its order (the plane form of
- * `residualOperationsOf` of cell.ts). Throws a RangeError for a list that is not one, an operation
+ * as it is, and the result is the indices of the kept operations, ascending (the plane form of
+ * `residualOperationsOf` of cell.ts). With `closed`, a kept set that is not closed under products is
+ * a RangeError (`keptIndices`). Throws a RangeError for a list that is not one, an operation
  * without a 2 × 2 matrix of integers (`matrix`, not a Cartesian matrix) or with det W ≠ ±1, and a
  * basis as `planeBasisColumns`.
  */
@@ -333,7 +334,8 @@ export function planeResidualOperations<T extends { readonly matrix: readonly (r
   basis: unknown,
   tolerance: number,
   who: string,
-): T[] {
+  closed: boolean,
+): number[] {
   const columns = planeBasisColumns(basis, who);
   if (!Array.isArray(operations)) throw new RangeError(`${who}: operations must be a list`);
   // Array.from: a hole of a sparse list is undefined, and refused, not skipped.
@@ -362,12 +364,12 @@ export function planeResidualOperations<T extends { readonly matrix: readonly (r
       );
     }
   });
-  operations.forEach(({ matrix }, i) => checkLatticeOperation(matrix, i, who));
   const b = [
     [columns[0][0], columns[1][0]],
     [columns[0][1], columns[1][1]],
   ];
-  return operations.filter(({ matrix }) => keepsMetric(matrix, b, tolerance));
+  // The plane has no time reversal (refused above unless false), so the list is read as it is.
+  return keptIndices(operations, b, tolerance, who, closed);
 }
 
 /** The reciprocal basis A⁻ᵀ of a basis A (columns a, b) as the columns a*, b*, with a_i · a*_j = δ_ij. */
