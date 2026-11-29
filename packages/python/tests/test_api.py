@@ -551,7 +551,9 @@ def test_residual_operations_of_in_both_apis() -> None:
     ops = symcrys.operations("4/mmm")
     cell = symcrys.lattice_from_parameters(a=2, b=2.1, c=3, alpha=90, beta=90, gamma=90)
     assert len(symcrys.residual_operations_of(ops, cell)) == 8
-    assert len(symcrys.residual_operations_of(ops, cell, tolerance=0.1)) == 16
+    # The fourfold rotation maps a onto b: R has the entries 2.1/2 and 2/2.1, RᵀR − 1 at most (2.1/2)² − 1 = 0.1025.
+    assert len(symcrys.residual_operations_of(ops, cell, tolerance=0.1)) == 8
+    assert len(symcrys.residual_operations_of(ops, cell, tolerance=0.2)) == 16
     mops = magnetic.operations("4/mmm")
     assert len(magnetic.residual_operations_of(mops, cell)) == 8
     assert all("time_reversal" in op for op in magnetic.residual_operations_of(mops, cell))
@@ -923,3 +925,16 @@ def test_an_input_passed_by_position_names_its_keywords() -> None:
         plane.site_symmetry("p4mm")
     with pytest.raises(symcrys.SymcrysError, match="not ndarray"):
         symcrys.point_group_of(np.array(1))
+
+
+@pytest.mark.xfail(strict=True, raises=symcrys.SymcrysInternalError, reason="#315: an operation of order above 6 is an internal error")
+def test_a_finite_group_that_is_not_crystallographic_is_computed() -> None:
+    # C7, the rotations by k·360°/7 about z: every operation fixes [0, 0, 1], a general direction only the identity.
+    rotations = [
+        [[np.cos(2 * np.pi * k / 7), -np.sin(2 * np.pi * k / 7), 0], [np.sin(2 * np.pi * k / 7), np.cos(2 * np.pi * k / 7), 0], [0, 0, 1]]
+        for k in range(7)
+    ]
+    assert len(symcrys.site_symmetry_of([{"cartesian": r} for r in rotations], [0, 0, 1])["operations"]) == 7
+    assert len(symcrys.orbit_of([{"cartesian": r} for r in rotations], [0.31, 0.57, 0.76])) == 7
+    grey = [{"cartesian": r, "time_reversal": False} for r in rotations]
+    assert len(magnetic.site_symmetry_of(grey, [0, 0, 1])["operations"]) == 7
