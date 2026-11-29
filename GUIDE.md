@@ -181,7 +181,9 @@ Library code is everything in `packages/ts/src` except test-only code ("Correctn
   numbers, integers beyond 2⁵³ − 1, masked values, strings or objects where numbers are expected, a
   numeric NumPy scalar that is not exactly a double or an integer, times (`datetime64`,
   `timedelta64`), a key that is not a string, two keys that name one field (`time_parity` and
-  `timeParity`), an empty array of the wrong shape; a `RangeError` raises `SymcrysError` (a
+  `timeParity`), an empty array of the wrong shape, a boolean where a number is expected (`bool`,
+  `np.bool_` or an array of them; a boolean in its own field, `time_reversal`, stays one), a
+  selection with masked values, an integer beyond 2⁵³ − 1 in one of several arrays of a list; a `RangeError` raises `SymcrysError` (a
   `ValueError`) with its message in Python's terms (snake_case names, `None`, `True`, keyword
   arguments), any other error `SymcrysInternalError` (a `RuntimeError`).
 - **The modules are generated** from the TypeScript entry points (`scripts/python-api.mjs`):

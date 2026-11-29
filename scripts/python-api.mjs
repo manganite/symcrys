@@ -984,10 +984,18 @@ async function generate(name, cfg) {
             else keywords.push({ py: name, ann: `Optional[${ann}]`, expr: '' });
             // A point of the plane is checked by its own function, which names the argument in its errors.
             const planePoint = ctx.name === 'symcrys.plane' && f.name === 'point' && f.required;
+            // Rows of coordinates (the points, directions and planes of changeOfCoordinates): their
+            // shape is checked before the conversion, which would make an empty array of any shape [].
+            const rows =
+              ['points', 'directions', 'planes'].includes(f.name) && f.ir.k === 'arr' && f.ir.of?.k === 'arr'
+                ? `_shared.rows(${name}, "${name}", ${ctx.name === 'symcrys.plane' ? 2 : 3})`
+                : null;
             passed.push(
               ops && !f.required
                 ? `${name}=None if ${name} is None else ${ops.expr}`
-                : `${name}=${ops ? ops.expr : planePoint ? api.plane.point : name}`,
+                : rows && !f.required
+                  ? `${name}=None if ${name} is None else ${rows}`
+                  : `${name}=${ops ? ops.expr : planePoint ? api.plane.point : name}`,
             );
           }
           // Several object parameters only without overloads: the overloads are written for one.

@@ -776,7 +776,7 @@ def test_operations_records_time_reversal_indices_and_copies() -> None:
         with pytest.raises(symcrys.SymcrysError, match="True or False"):
             magnetic.Operations(matrix=[eye], cartesian=[eye], time_reversal=bad)
     for bad_matrix in (np.full((1, 3, 3), 1e30), [1j * eye], [eye.astype(bool)]):
-        with pytest.raises(symcrys.SymcrysError, match="integers"):
+        with pytest.raises(symcrys.SymcrysError, match="integers|not booleans"):
             symcrys.Operations(matrix=bad_matrix, cartesian=[eye])
     # Indices: an IndexError or TypeError for what is no index, numpy integers as integers.
     ops = symcrys.operations("4/m")
