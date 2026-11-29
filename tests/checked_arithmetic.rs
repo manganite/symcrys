@@ -117,7 +117,11 @@ fn integer_cells_keep_exact_metric_and_correctly_rounded_reciprocal_basis() {
             let c0 = usize::from(j == 0);
             let c1 = if j == 2 { 1 } else { 2 };
             let minor = a[r0][c0] * a[r1][c1] - a[r0][c1] * a[r1][c0];
-            if (i + j) % 2 == 0 { minor } else { -minor }
+            if (i + j).is_multiple_of(2) {
+                minor
+            } else {
+                -minor
+            }
         };
         let expected_rec = std::array::from_fn(|i| {
             std::array::from_fn(|j| {

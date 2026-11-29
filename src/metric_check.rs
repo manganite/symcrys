@@ -34,7 +34,11 @@ fn exact_det_and_adjugate(m: &[Vec<BigInt>]) -> (BigInt, Vec<Vec<BigInt>>) {
         let c0 = usize::from(j == 0);
         let c1 = if j == 2 { 1 } else { 2 };
         let minor = m[r0][c0].mul(&m[r1][c1]).sub(&m[r0][c1].mul(&m[r1][c0]));
-        if (i + j) % 2 == 0 { minor } else { minor.neg() }
+        if (i + j).is_multiple_of(2) {
+            minor
+        } else {
+            minor.neg()
+        }
     };
     let mut adj = vec![vec![BigInt::zero(); 3]; 3];
     for (i, row) in adj.iter_mut().enumerate() {
@@ -209,7 +213,11 @@ fn inverse_f64(m: &[Vec<f64>]) -> Vec<Vec<f64>> {
         let c0 = usize::from(j == 0);
         let c1 = if j == 2 { 1 } else { 2 };
         let minor = m[r0][c0] * m[r1][c1] - m[r0][c1] * m[r1][c0];
-        if (i + j) % 2 == 0 { minor } else { -minor }
+        if (i + j).is_multiple_of(2) {
+            minor
+        } else {
+            -minor
+        }
     };
     let d = m[0][0] * cofactor(0, 0) + m[0][1] * cofactor(0, 1) + m[0][2] * cofactor(0, 2);
     let mut inv = vec![vec![0.0; 3]; 3];

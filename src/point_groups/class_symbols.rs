@@ -18,7 +18,7 @@ pub(crate) struct ClassSymbols {
 }
 
 fn position_symbol(el: ElementsAlong) -> String {
-    if el.mirror && el.rotation % 2 == 0 {
+    if el.mirror && el.rotation.is_multiple_of(2) {
         format!("{}/m", el.rotation)
     } else if el.mirror && el.rotation == 3 {
         "-6".to_string()
