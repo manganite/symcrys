@@ -1614,7 +1614,7 @@ groups and both settings of `3m`).
 **Lists of operations.** `siteSymmetryOf` and `orbitOf` take a list of operations
 `{ matrix, translation }` of the plane, for instance those of a pattern, and the same inputs: of a
 point, the site symmetry of the most special element (a rotation point or a mirror line, the fixed
-set of an operation modulo the lattice) within the tolerance of the point, per coordinate modulo
+set of an operation modulo the integer translations) within the tolerance of the point, per coordinate modulo
 the lattice as for a key, the point set onto it; a tolerance below the deviation of the given
 numbers from the operations read (the largest displacement of a point of the cell per coordinate,
 max over rows of Σⱼ |ΔWᵢⱼ| + |Δwᵢ|) is refused, naming both; of a direction or an edge, the linear parts, exactly. The list is a group: for a
@@ -1630,9 +1630,10 @@ lattice, closed modulo the integer translations first, so that generators suffic
 not depend on the origin (among the origins whose translations are read, with denominators up to 12) and follows from the point group, the centring and, per direction of mirror lines, whether a
 reflection (glide vector zero modulo the integer translations) is among the operations or only glide
 reflections: `pm`/`pg`, `p2mm`/`p2mg`/`p2gg`, `p4mm`/`p4gm`, and `p3m1`/`p31m` from the setting
-of `3m`. Setting 1 is given if the operations are those of `operations(key)` modulo the lattice;
+of `3m`. Setting 1 is given if the operations are those of `operations(key)` modulo the integer
+translations;
 with another origin, or for `p2mg` with its mirror lines normal to b (`p2gm`), it is absent. A
-translation besides the lattice translations other than the centring (1/2, 1/2) of a rectangular
+translation besides the integer translations other than the centring (1/2, 1/2) of a rectangular
 lattice, or linear parts that no conventional cell gives, are refused: in another cell a centred
 group would pass for a primitive one (`cm` in its primitive cell has a mirror along the diagonal
 and no centring). The conventional cells: ITA 2016 Table 2.1.1.1, p. 143; the 17 types with their operations:

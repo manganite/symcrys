@@ -1689,7 +1689,7 @@ def plane_group_of(
     reflection is among the operations or only glide reflections; it does not depend on the origin
     (of the origins whose translations have denominators of at most 12, as they are read). Matrices
     and translations are read as in ``describe_operations_of``. Raises SymcrysError for such input,
-    and for operations that are not in a conventional cell: a translation besides the lattice
+    and for operations that are not in a conventional cell: a translation besides the integer
     translations other than the centring (1/2, 1/2) of a rectangular lattice, linear parts that no
     conventional cell gives (a mirror along a diagonal of a rectangular cell, a square or hexagonal
     group in another basis), and operations that generate no plane group. The type allows ``None``,

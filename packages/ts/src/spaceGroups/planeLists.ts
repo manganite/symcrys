@@ -266,9 +266,8 @@ const MIRROR_NORMAL_B: IntMatrix = [
  * direction, whether a reflection (glide vector zero modulo the integer translations) is among the
  * operations; it does not depend on the origin. Throws a RangeError for operations that are not in
  * a conventional cell: a translation besides the integer translations other than the centring
- * (1/2, 1/2) of a rectangular lattice, named, or
- * linear parts that no conventional cell gives (a mirror along a diagonal of a rectangular cell, a
- * square or hexagonal group in another basis).
+ * (1/2, 1/2) of a rectangular lattice, named, or linear parts that no conventional cell gives (a
+ * mirror along a diagonal of a rectangular cell, a square or hexagonal group in another basis).
  */
 export function identifyPlaneGroup(operations: readonly ExactOperation[]): { key: string; setting?: number } {
   const group = closure(operations, { dimension: 2 });
