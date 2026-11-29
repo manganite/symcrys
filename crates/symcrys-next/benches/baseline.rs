@@ -1,0 +1,290 @@
+//! Timings of the heavy calls, first use and repeated, without dependencies.
+//!
+//! Until the switchover they measure the current crate `symcrys`, the baseline the new
+//! implementation is compared with; each building block adds its calls beside them.
+//!
+//! Every case runs in a process of its own, so that "first" is the first use with cold caches:
+//! without `--case N` the binary runs itself once per case. The clock is read once per batch of
+//! calls, and a batch lasts at least `BATCH`.
+
+use std::hint::black_box;
+use std::process::Command;
+use std::time::{Duration, Instant};
+
+use symcrys::magnetic::{self, MagneticPointGroupKey, TimeParity};
+use symcrys::plane::{self, PlaneGroupKey};
+use symcrys::{
+    CartesianOperation, PointGroupKey, SettingOptions, SymbolForm, SymbolOptions, TensorKind,
+    TensorPropertyName, TensorSpec,
+};
+
+const BUDGET: Duration = Duration::from_millis(300);
+const BATCH: Duration = Duration::from_millis(10);
+
+/// A measured call: its label, and its setup, which returns the call. The setup runs before the
+/// clock starts and only in the process of its own case.
+struct Case {
+    group: &'static str,
+    label: &'static str,
+    setup: fn() -> Box<dyn FnMut()>,
+}
+
+fn call<T>(mut query: impl FnMut() -> T + 'static) -> Box<dyn FnMut()> {
+    Box::new(move || {
+        black_box(query());
+    })
+}
+
+fn m3m() -> PointGroupKey {
+    PointGroupKey::PgMBar3M
+}
+
+fn primed_m3m() -> MagneticPointGroupKey {
+    "m'-3'm".parse().expect("magnetic key")
+}
+
+fn p6mm() -> PlaneGroupKey {
+    "p6mm".parse().expect("plane group key")
+}
+
+fn caller_m3m() -> Vec<CartesianOperation> {
+    symcrys::operations(m3m()).iter().map(Into::into).collect()
+}
+
+#[allow(clippy::too_many_lines)]
+fn cases() -> Vec<Case> {
+    vec![
+        Case {
+            group: "Point groups (catalogue)",
+            label: "operations of all 122 magnetic groups",
+            setup: || {
+                call(|| {
+                    magnetic::MAGNETIC_POINT_GROUP_KEYS
+                        .iter()
+                        .map(|&k| magnetic::operations(k).len())
+                        .sum::<usize>()
+                })
+            },
+        },
+        Case {
+            group: "Point groups (catalogue)",
+            label: "operations(m-3m)",
+            setup: || call(|| symcrys::operations(black_box(m3m()))),
+        },
+        Case {
+            group: "Point groups (catalogue)",
+            label: "operations(-3m, setting 3: rhombohedral axes)",
+            setup: || {
+                let options = SettingOptions::new().with_index(3);
+                call(move || {
+                    symcrys::operations_with(black_box(PointGroupKey::PgBar3M), &options)
+                        .expect("setting 3")
+                })
+            },
+        },
+        Case {
+            group: "Point groups (catalogue)",
+            label: "magnetic operations(m'-3'm)",
+            setup: || call(|| magnetic::operations(black_box(primed_m3m()))),
+        },
+        Case {
+            group: "Point groups (catalogue)",
+            label: "point_group(m-3m)",
+            setup: || call(|| symcrys::point_group(black_box(m3m()))),
+        },
+        Case {
+            group: "Point groups (catalogue)",
+            label: "settings(m-3m)",
+            setup: || call(|| symcrys::settings(black_box(m3m()))),
+        },
+        Case {
+            group: "Point groups (catalogue)",
+            label: "symbol(m-3m, full)",
+            setup: || {
+                let full = SymbolOptions::new().with_form(SymbolForm::Full);
+                call(move || symcrys::symbol_with(black_box(m3m()), &full).expect("symbol"))
+            },
+        },
+        Case {
+            group: "Point groups (catalogue)",
+            label: "find_point_group(\"m-3m\")",
+            setup: || call(|| symcrys::find_point_group(black_box("m-3m")).expect("found")),
+        },
+        Case {
+            group: "Point groups (catalogue)",
+            label: "magnetic find_point_group(\"m'-3'm\")",
+            setup: || call(|| magnetic::find_point_group(black_box("m'-3'm")).expect("found")),
+        },
+        Case {
+            group: "Point groups (catalogue)",
+            label: "wyckoff_positions(m-3m)",
+            setup: || call(|| symcrys::wyckoff_positions(black_box(m3m()))),
+        },
+        Case {
+            group: "Point groups (catalogue)",
+            label: "crystal_forms(m-3m)",
+            setup: || call(|| symcrys::crystal_forms(black_box(m3m()))),
+        },
+        Case {
+            group: "Tensors (catalogue)",
+            label: "tensor_form(m-3m, rank 4 polar)",
+            setup: || {
+                let spec = TensorSpec::new(4, TensorKind::Polar);
+                call(move || symcrys::tensor_form(black_box(m3m()), spec).expect("form"))
+            },
+        },
+        Case {
+            group: "Tensors (catalogue)",
+            label: "tensor_form(6/mmm, rank 4 polar)",
+            setup: || {
+                let spec = TensorSpec::new(4, TensorKind::Polar);
+                call(move || {
+                    symcrys::tensor_form(black_box(PointGroupKey::Pg6OverMmm), spec).expect("form")
+                })
+            },
+        },
+        Case {
+            group: "Tensors (catalogue)",
+            label: "magnetic tensor_form(m-3m1', rank 4 polar, time-odd)",
+            setup: || {
+                let key: MagneticPointGroupKey = "m-3m1'".parse().expect("grey key");
+                let spec = magnetic::TensorSpec::new(4, TensorKind::Polar, TimeParity::Odd);
+                call(move || magnetic::tensor_form(black_box(key), spec).expect("form"))
+            },
+        },
+        Case {
+            group: "Tensors (catalogue)",
+            label: "tensor_form(m-3m, piezoelectric)",
+            setup: || {
+                call(|| {
+                    symcrys::tensor_form(black_box(m3m()), TensorPropertyName::Piezoelectric)
+                        .expect("form")
+                })
+            },
+        },
+        Case {
+            group: "Tensors (catalogue)",
+            label: "allowed_properties(m-3m)",
+            setup: || call(|| symcrys::allowed_properties(black_box(m3m()))),
+        },
+        Case {
+            group: "Tensors (catalogue)",
+            label: "magnetic allowed_properties(m'-3'm)",
+            setup: || call(|| magnetic::allowed_properties(black_box(primed_m3m()))),
+        },
+        Case {
+            group: "Operations of a caller (m-3m as Cartesian matrices)",
+            label: "point_group_of",
+            setup: || {
+                let ops = caller_m3m();
+                call(move || symcrys::point_group_of(black_box(&ops)).expect("group"))
+            },
+        },
+        Case {
+            group: "Operations of a caller (m-3m as Cartesian matrices)",
+            label: "site_symmetry_of [1, 1, 0]",
+            setup: || {
+                let ops = caller_m3m();
+                call(move || {
+                    symcrys::site_symmetry_of(black_box(&ops), [1.0, 1.0, 0.0]).expect("site")
+                })
+            },
+        },
+        Case {
+            group: "Operations of a caller (m-3m as Cartesian matrices)",
+            label: "orbit_of [1, 1, 0]",
+            setup: || {
+                let ops = caller_m3m();
+                call(move || symcrys::orbit_of(black_box(&ops), [1.0, 1.0, 0.0]).expect("orbit"))
+            },
+        },
+        Case {
+            group: "Operations of a caller (m-3m as Cartesian matrices)",
+            label: "tensor_form_of piezoelectric",
+            setup: || {
+                let ops = caller_m3m();
+                call(move || {
+                    symcrys::tensor_form_of(black_box(&ops), TensorPropertyName::Piezoelectric)
+                        .expect("form")
+                })
+            },
+        },
+        Case {
+            group: "Plane groups",
+            label: "operations(p6mm)",
+            setup: || call(|| plane::operations(black_box(p6mm()))),
+        },
+        Case {
+            group: "Plane groups",
+            label: "wyckoff_positions(p6mm)",
+            setup: || call(|| plane::wyckoff_positions(black_box(p6mm()))),
+        },
+        Case {
+            group: "Plane groups",
+            label: "plane_group_of(p6mm)",
+            setup: || {
+                let ops = plane::operations(p6mm());
+                call(move || plane::plane_group_of(black_box(&ops)).expect("group"))
+            },
+        },
+    ]
+}
+
+/// Times one case: the first call, then batches of calls until `BUDGET` is spent.
+fn run(case: &Case) {
+    let mut query = (case.setup)();
+    let start = Instant::now();
+    query();
+    let first = start.elapsed();
+
+    let mut batch = 1_u32;
+    loop {
+        let start = Instant::now();
+        for _ in 0..batch {
+            query();
+        }
+        if start.elapsed() >= BATCH || batch >= 1 << 24 {
+            break;
+        }
+        batch *= 2;
+    }
+    let start = Instant::now();
+    let mut calls = 0_u32;
+    while start.elapsed() < BUDGET {
+        for _ in 0..batch {
+            query();
+        }
+        calls += batch;
+    }
+    let repeated = start.elapsed() / calls;
+    println!(
+        "{:<56} first {first:>12.3?}   repeated {repeated:>12.3?}   ({calls} calls)",
+        case.label
+    );
+}
+
+fn main() {
+    let cases = cases();
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(i) = args.iter().position(|a| a == "--case") {
+        let n: usize = args
+            .get(i + 1)
+            .and_then(|n| n.parse().ok())
+            .expect("--case takes the number of a case");
+        run(&cases[n]);
+        return;
+    }
+    let exe = std::env::current_exe().expect("the path of this benchmark");
+    let mut group = "";
+    for (n, case) in cases.iter().enumerate() {
+        if case.group != group {
+            group = case.group;
+            println!("{group}");
+        }
+        let status = Command::new(&exe)
+            .args(["--case", &n.to_string()])
+            .status()
+            .expect("the benchmark runs itself");
+        assert!(status.success(), "case {n} ({}) failed", case.label);
+    }
+}

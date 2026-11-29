@@ -1,0 +1,44 @@
+//! Readers of the shared test data: print transcriptions under `references/` and pins and fixtures
+//! under `tests/pins/` of the repository. Each test binary uses part of them.
+
+#![allow(dead_code)]
+
+pub mod markdown;
+pub mod pins;
+
+use std::path::{Path, PathBuf};
+
+/// The root of the repository, which holds `references/` and `tests/pins/`.
+pub fn repo_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .expect("the repository root exists")
+}
+
+/// The text of a file given relative to the repository root.
+pub fn read(relative: &str) -> String {
+    let path = repo_root().join(relative);
+    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+/// The files of a directory of the repository, recursively, relative to the repository root and
+/// sorted, whose names end with `suffix`.
+pub fn files(relative_dir: &str, suffix: &str) -> Vec<String> {
+    fn walk(dir: &Path, root: &Path, suffix: &str, out: &mut Vec<String>) {
+        for entry in std::fs::read_dir(dir).expect("directory is readable") {
+            let path = entry.expect("entry is readable").path();
+            if path.is_dir() {
+                walk(&path, root, suffix, out);
+            } else if path.to_string_lossy().ends_with(suffix) {
+                let relative = path.strip_prefix(root).expect("path is under the root");
+                out.push(relative.to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+    let root = repo_root();
+    let mut out = Vec::new();
+    walk(&root.join(relative_dir), &root, suffix, &mut out);
+    out.sort();
+    out
+}
