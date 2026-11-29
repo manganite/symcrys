@@ -537,8 +537,8 @@ space group is not read as one of a plane group.
 
 Every result of the API is frozen, nested arrays and objects included, and typed `readonly`; a
 caller who wants to change one copies it (`entryPoints.test.ts` calls every function of the three
-entry points). `residualOperationsOf` freezes its list, not the operations in it, which are
-the caller's. "Not found" is `undefined`, never `null` (`findPointGroup`, `pointGroupOf`,
+entry points). `residualOperationsOf` freezes its result and the list in it, not the operations,
+which are the caller's. "Not found" is `undefined`, never `null` (`findPointGroup`, `pointGroupOf`,
 `zoneAxis`; in Python `None`).
 
 ## Indices and numbering
@@ -1174,8 +1174,15 @@ application that wants to avoid nearly flat cells passes its own limit (stereogr
 **Residual operations.** `residualOperationsOf(operations, basis, { tolerance })` keeps the operations
 whose matrix W in the lattice basis (`matrix`, as `operations` gives it) has WᵀGW = G; a matrix that
 is not integer is refused, so that a Cartesian matrix passed as `matrix` gives an error, not a wrong
-answer. The kept operations are the caller's records, other fields included, which it does not
-check. The
+answer. The result is `{ operations, indices }`: the kept records of the caller, other fields
+included, which it does not check, and their indices in the list, ascending, so that data of the
+caller's own can be filtered in step (in Python the kept operations in the class given, and for a
+list of mappings the caller's own mappings). The tolerance is not transitive, so the operations
+that keep a metric within it need not form a group: where two kept operations have a product that
+stands in the list and is dropped, the tolerance lies between two distortions of the cell, and the
+call is refused with a message that names the three; a smaller or a larger tolerance can give a
+closed set.
+A list that is not a group is taken as it is. The
 deviation is measured in the Cartesian frame, the largest entry of RᵀR − 1 for R = B·W·B⁻¹, so
 neither the unit of the lengths nor the basis of the cell matters; the default is `EPSILON`. A W
 with det W ≠ ±1 is refused, since it is no operation of a lattice. In a basis so skew that the

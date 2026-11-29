@@ -239,13 +239,13 @@ describe('a result that a double holds is given, also when the input is near the
       [0, 1, 0],
       [0, 0, 1e-200],
     ];
-    expect(classes.residualOperationsOf(classes.operations('mmm'), basis)).toHaveLength(8);
-    expect(magnetic.residualOperationsOf(magnetic.operations('mmm'), basis)).toHaveLength(8);
+    expect(classes.residualOperationsOf(classes.operations('mmm'), basis).operations).toHaveLength(8);
+    expect(magnetic.residualOperationsOf(magnetic.operations('mmm'), basis).operations).toHaveLength(8);
     expect(
       plane.residualOperationsOf(plane.operations('p2mm'), [
         [1e200, 0],
         [0, 1e-200],
-      ]),
+      ]).operations,
     ).toHaveLength(4);
   });
 

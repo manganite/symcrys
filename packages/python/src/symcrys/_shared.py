@@ -6,7 +6,7 @@ from __future__ import annotations
 import dataclasses
 import operator
 import functools
-from typing import Any, Callable, Mapping, TypeVar, cast
+from typing import Any, Callable, Iterator, Mapping, TypeVar, cast
 
 import numpy as np
 from numpy.typing import NDArray
@@ -78,6 +78,17 @@ def _is_operations(x: Any) -> bool:
 
 # The fields of an operation record in any module, under the names a caller may write.
 _OPERATION_FIELDS = frozenset({"matrix", "cartesian", "time_reversal", "timeReversal", "translation"})
+
+
+def materialised(operations: Any) -> Any:
+    """An iterator (a generator) as a list, so that it can be read twice; anything else as it is."""
+    return list(operations) if isinstance(operations, Iterator) else operations
+
+
+def operation_fields(op: Mapping[str, Any]) -> dict[str, Any]:
+    """The fields of an operation in a record of a caller (``matrix``, ``cartesian``, ``time_reversal``,
+    ``translation``), without the caller's own fields, which the library does not read."""
+    return {k: v for k, v in op.items() if k in _OPERATION_FIELDS}
 
 
 def operation_list(
@@ -208,11 +219,6 @@ def operations_of(given: list[dict[str, Any]], cls: Any) -> Any:
         except (TypeError, ValueError) as e:
             raise _engine.SymcrysError(f"the operations' {f} are not arrays of one shape ({e})", "RangeError") from None
     return cls(**columns)
-
-
-def select(operations: Any, kept: list[dict[str, Any]]) -> Any:
-    """The operations at the indices the library kept (``index`` of each record it returned)."""
-    return operation_at(operations, np.asarray([k["index"] for k in kept], dtype=np.int64))
 
 
 def operation_at(operations: Any, index: Any) -> Any:

@@ -265,6 +265,18 @@ class TransformedOperations:
 
 
 @final
+class ResidualOperations(TypedDict):
+    """The result of ``residual_operations_of``: the kept operations of the caller and their indices
+    in the list given, so that data of the caller's own can be filtered in step.
+    """
+
+    operations: Operations | TransformedOperations | list[Mapping[str, Any]]
+    """The kept records of the caller, as they are, in the order of the list."""
+    indices: NDArray[np.int64]
+    """The indices of the kept operations in the list given, ascending."""
+
+
+@final
 class InverseTransformation(TypedDict):
     """The inverse change of the coordinate system (Q, q) = (P, p)⁻¹."""
 
@@ -326,7 +338,7 @@ class Cell(TypedDict, total=False):
     standard setting, so ``{}`` is that cell.
     """
 
-    unique_axis: Literal["a", "b", "c"]
+    unique_axis: Literal["b", "a", "c"]
     """The unique axis of a monoclinic cell."""
     cell_choice: int
     """The cell choice of a monoclinic cell, 1, 2 or 3."""
@@ -600,7 +612,7 @@ class Setting(_SettingRequired, total=False):
     (docs/conventions.md, "Settings").
     """
 
-    unique_axis: Literal["a", "b", "c"]
+    unique_axis: Literal["b", "a", "c"]
     """Monoclinic settings only: the unique axis."""
     axes: Literal["hexagonal", "rhombohedral"]
     """Trigonal settings only: the axes of the conventional basis, ``'hexagonal'`` or
@@ -696,6 +708,7 @@ _OPERATION_FIELDS = {"matrix": (np.int64, (3, 3)), "cartesian": (np.float64, (3,
 _S_Operations = ("ops", Operations, {"matrix": (np.int64, (3, 3)), "cartesian": (np.float64, (3, 3)), "timeReversal": (np.bool_, ())})
 _TRANSFORMED_FIELDS = {"matrix": (np.int64, (3, 3)), "translation": (np.float64, (3,)), "time_reversal": (np.bool_, ())}
 _S_TransformedOperations = ("ops", TransformedOperations, {"matrix": (np.int64, (3, 3)), "translation": (np.float64, (3,)), "timeReversal": (np.bool_, ())})
+_S_ResidualOperations = ("d", {"operations": _V, "indices": ("a", np.int64, None)})
 _S_InverseTransformation = (
     "d",
     {
@@ -859,6 +872,7 @@ __all__ = [
     "OrbitPole",
     "PointGroup",
     "PointGroupType",
+    "ResidualOperations",
     "Setting",
     "SiteSymmetry",
     "SymmetryDirection",
@@ -982,39 +996,24 @@ is. ``'gyrotropic'`` is optical activity.
 """
 
 
-@overload
-def residual_operations_of(
-    operations: TransformedOperations,
-    basis: ArrayLike,
-    *,
-    tolerance: Optional[float] = None,
-) -> TransformedOperations: ...
-
-
-@overload
-def residual_operations_of(
-    operations: Operations | Sequence[Mapping[str, Any]],
-    basis: ArrayLike,
-    *,
-    tolerance: Optional[float] = None,
-) -> Operations: ...
-
-
 def residual_operations_of(
     operations: Operations | TransformedOperations | Sequence[Mapping[str, Any]],
     basis: ArrayLike,
     *,
     tolerance: Optional[float] = None,
-) -> Operations | TransformedOperations:
+) -> ResidualOperations:
     """The operations of a list that keep the metric of a cell: W with WᵀGW = G, G the metric tensor
     of ``basis``. The operations are read by ``matrix``, the integer matrix W on lattice
-    coordinates, as ``operations`` gives them; the list is taken as it is and the kept operations
-    are the ones of the list, in its order. The deviation is measured in the Cartesian frame, the
-    largest entry of RᵀR − 1 for R = B·W·B⁻¹ (``tolerance``, default ``EPSILON``), so it does not
-    depend on the basis of the cell; where rounding could hide the answer it is decided exactly for
-    the numbers given. Every operation must say whether it is combined with time reversal
-    (``time_reversal``), which is kept; one that does not (an operation of the crystallographic API)
-    raises SymcrysError, as is a W with det W ≠ ±1.
+    coordinates, as ``operations`` gives them; the list is taken as it is. The result is the kept
+    records of the caller (``operations``, as they are) and their indices in the list (``indices``,
+    ascending). The deviation is measured in the Cartesian frame, the largest entry of RᵀR − 1 for R
+    = B·W·B⁻¹ (``tolerance``, default ``EPSILON``), so it does not depend on the basis of the cell;
+    where rounding could hide the answer it is decided exactly for the numbers given. Where two kept
+    operations have a product (time reversal included) that stands in the list and is dropped, the
+    tolerance lies between two distortions of the cell, and a SymcrysError names the three. Every
+    operation must say whether it is combined with time reversal (``time_reversal``), which is kept;
+    one that does not (an operation of the crystallographic API) raises SymcrysError, as is a W with
+    det W ≠ ±1.
 
     Parameters
     ----------
@@ -1025,18 +1024,26 @@ def residual_operations_of(
 
     Returns
     -------
-    Operations
-        The kept operations of the caller, in their order.
+    ResidualOperations
+        ``operations``: the kept operations of the caller, in the class given (``Operations``,
+        ``TransformedOperations``, or for a list of mappings the caller's own mappings, with their
+        fields); ``indices``: int64 array of shape (n,), their indices in the list, ascending.
     """
+    operations = _shared.materialised(operations)
     given = _shared.operation_list(operations, ("matrix",), keeps_fields=True)
     kept = _call(
         "residualOperationsOf",
-        [{**op, "index": i} for i, op in enumerate(given)],
+        [_shared.operation_fields(op) for op in given],
         _shared.array(basis, "basis", np.float64),
         _shared.options(tolerance=tolerance),
     )
-    ops = operations if isinstance(operations, (Operations, TransformedOperations)) else _shared.operations_of(given, Operations)
-    result: Operations | TransformedOperations = _shared.select(ops, kept)
+    indices = np.asarray(kept["indices"], dtype=np.int64)
+    if isinstance(operations, (Operations, TransformedOperations)):
+        selected: Any = _shared.operation_at(operations, indices)
+    else:
+        records = list(operations)
+        selected = [records[i] for i in indices]
+    result: ResidualOperations = {"operations": selected, "indices": indices}
     return result
 
 
@@ -1461,7 +1468,7 @@ def lattice_basis(
     key: str,
     *,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
 ) -> NDArray[np.float64]:
     """The conventional basis a, b, c of a point group in a setting, as the columns of a Cartesian
@@ -1508,7 +1515,7 @@ def describe_operations(
     key: str,
     *,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
 ) -> list[OperationDescription]:
     """Each operation of the point group described geometrically, in the order of ``operations`` for
@@ -1552,7 +1559,7 @@ def symmetry_directions(
     key: str,
     *,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
 ) -> list[SymmetryDirection]:
     """The positions of the full Hermann–Mauguin symbol in the requested setting, each with its
@@ -1680,7 +1687,7 @@ def orbit(
     *,
     hkl: ArrayLike,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
 ) -> list[FaceOrbitEntry]: ...
 
@@ -1691,7 +1698,7 @@ def orbit(
     *,
     uvw: ArrayLike,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
 ) -> list[DirectionOrbitEntry]: ...
 
@@ -1703,7 +1710,7 @@ def orbit(
     hkl: Optional[ArrayLike] = None,
     uvw: Optional[ArrayLike] = None,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
 ) -> list[FaceOrbitEntry] | list[DirectionOrbitEntry]:
     """The orbit of a face (hkl) or of a lattice direction [uvw] under a point group, exactly, in
@@ -1844,7 +1851,7 @@ def operations(
     key: str,
     *,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
 ) -> Operations:
     """All operations of the point group in the requested setting (default: the ITC default
@@ -1892,7 +1899,7 @@ def generators(
     key: str,
     *,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
 ) -> Operations:
     """Generators of the point group in the requested setting (docs/conventions.md, "Generators"):
@@ -1939,7 +1946,7 @@ def symbol(
     key: str,
     *,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
     form: Optional[Literal["short", "full", "schoenflies", "shubnikov"]] = None,
 ) -> str:
@@ -1993,7 +2000,7 @@ def find_point_group(
     symbol: str,
     *,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
 ) -> Optional[IdentifiedPointGroup]:
     """Finds one of the 122 magnetic point groups (the 32 crystal classes included) by a symbol,
     read tolerantly. A prime marks time reversal: ``4'/mmm'``, ``2221'``. It reads, spaces ignored
@@ -2093,7 +2100,7 @@ def site_symmetry(
     *,
     hkl: ArrayLike,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
     tolerance: Optional[float] = None,
 ) -> SiteSymmetry: ...
@@ -2105,7 +2112,7 @@ def site_symmetry(
     *,
     uvw: ArrayLike,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
     tolerance: Optional[float] = None,
 ) -> SiteSymmetry: ...
@@ -2117,7 +2124,7 @@ def site_symmetry(
     *,
     cartesian: ArrayLike,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
     tolerance: Optional[float] = None,
 ) -> SiteSymmetry: ...
@@ -2131,7 +2138,7 @@ def site_symmetry(
     uvw: Optional[ArrayLike] = None,
     cartesian: Optional[ArrayLike] = None,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
     tolerance: Optional[float] = None,
 ) -> SiteSymmetry:
@@ -2240,7 +2247,7 @@ def tensor_form(
     spec: TensorSpec | Mapping[str, Any] | TensorPropertyName,
     *,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
 ) -> TensorForm:
     """The form of a tensor under a point group, a crystal class or a magnetic point group, in the
