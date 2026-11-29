@@ -129,6 +129,66 @@ fn assert_json_eq(actual: &Value, expected: &Value, ctx: &str) {
     );
 }
 
+/// Removes `null` object members: upstream omits absent optional fields.
+#[cfg(feature = "serde")]
+fn strip_nulls(v: Value) -> Value {
+    match v {
+        Value::Object(o) => Value::Object(
+            o.into_iter()
+                .filter(|(_, x)| !x.is_null())
+                .map(|(k, x)| (k, strip_nulls(x)))
+                .collect(),
+        ),
+        Value::Array(a) => Value::Array(a.into_iter().map(strip_nulls).collect()),
+        other => other,
+    }
+}
+
+/// Converts the `camelCase` object keys of upstream JSON into the `snake_case` keys serde emits.
+#[cfg(feature = "serde")]
+fn snake_keys(v: &Value) -> Value {
+    match v {
+        Value::Object(o) => Value::Object(
+            o.iter()
+                .map(|(k, x)| {
+                    let mut key = String::new();
+                    for ch in k.chars() {
+                        if ch.is_ascii_uppercase() {
+                            key.push('_');
+                            key.push(ch.to_ascii_lowercase());
+                        } else {
+                            key.push(ch);
+                        }
+                    }
+                    (key, snake_keys(x))
+                })
+                .collect(),
+        ),
+        Value::Array(a) => Value::Array(a.iter().map(snake_keys).collect()),
+        other => other.clone(),
+    }
+}
+
+/// Compares the full serialized content of `$actual` with the pinned `$expected` (needs the
+/// `serde` feature; without it only the list length is checked).
+macro_rules! assert_content {
+    ($actual:expr, $expected:expr, $ctx:expr) => {{
+        #[cfg(feature = "serde")]
+        assert_json_eq(
+            &strip_nulls(serde_json::to_value(&$actual).unwrap()),
+            &snake_keys($expected),
+            $ctx,
+        );
+        #[cfg(not(feature = "serde"))]
+        assert_eq!(
+            $actual.len(),
+            $expected.as_array().unwrap().len(),
+            "{}",
+            $ctx
+        );
+    }};
+}
+
 #[test]
 fn api_pins_for_step6_remaining_top_and_magnetic_reexports() {
     let pins = load_pins("tests/pins/api.pins.json");
@@ -358,7 +418,7 @@ fn space_groups_itc_baseline_all_1169_pins() {
                 }
                 "describeOperations" => {
                     let descs = describe_operations_with(pg, &s_opts).unwrap();
-                    assert_eq!(descs.len(), val.as_array().unwrap().len(), "{id}");
+                    assert_content!(descs, val, id);
                 }
                 other => panic!("unexpected point setting action {other}"),
             }
@@ -417,14 +477,14 @@ fn space_groups_itc_baseline_all_1169_pins() {
             assert_json_eq(&Value::Array(actual), val, id);
         } else if rhs == "describeOperations" {
             let descs = symcrys::plane::describe_operations(key);
-            assert_eq!(descs.len(), val.as_array().unwrap().len(), "{id}");
+            assert_content!(descs, val, id);
         } else if rhs == "describeOperationsOf(operations)" {
             let ops = operations(key);
             let descs = describe_operations_of(&ops).unwrap();
-            assert_eq!(descs.len(), val.as_array().unwrap().len(), "{id}");
+            assert_content!(descs, val, id);
         } else if rhs == "wyckoffPositions" {
             let w = wyckoff_positions(key);
-            assert_eq!(w.len(), val.as_array().unwrap().len(), "{id}");
+            assert_content!(w, val, id);
         } else if rhs == "asymmetricUnit" {
             let au = asymmetric_unit(key);
             assert_json_eq(
@@ -442,16 +502,8 @@ fn space_groups_itc_baseline_all_1169_pins() {
                 symcrys::plane::SymmetryElementsOptions::new().with_box([[0.0, 0.0], [1.0, 1.0]]),
             )
             .unwrap();
-            assert_eq!(
-                se.rotation_points.len(),
-                val["rotationPoints"].as_array().unwrap().len(),
-                "{id}"
-            );
-            assert_eq!(
-                se.lines.len(),
-                val["lines"].as_array().unwrap().len(),
-                "{id}"
-            );
+            assert_content!(se.rotation_points, &val["rotationPoints"], id);
+            assert_content!(se.lines, &val["lines"], id);
         } else if let Some(rest) = rhs.strip_prefix("siteSymmetry ") {
             let (pt_str, tol) = parse_point_and_tol(rest);
             let opts = tol.map_or_else(SiteOptions::new, |t| SiteOptions::new().with_tolerance(t));
@@ -468,11 +520,17 @@ fn space_groups_itc_baseline_all_1169_pins() {
             let opts = tol.map_or_else(SiteOptions::new, |t| SiteOptions::new().with_tolerance(t));
             let w = wyckoff_position_with(key, SiteInput::Point { point: pt_str }, &opts).unwrap();
             assert_eq!(w.letter, val["letter"].as_str().unwrap(), "{id}");
+            #[cfg(feature = "serde")]
+            assert_json_eq(
+                &strip_nulls(serde_json::to_value(&w).unwrap()),
+                &snake_keys(val),
+                id,
+            );
         } else if let Some(rest) = rhs.strip_prefix("orbit ") {
             let (pt_str, tol) = parse_point_and_tol(rest);
             let opts = tol.map_or_else(SiteOptions::new, |t| SiteOptions::new().with_tolerance(t));
             let o = orbit_with(key, SiteInput::Point { point: pt_str }, &opts).unwrap();
-            assert_eq!(o.len(), val.as_array().unwrap().len(), "{id}");
+            assert_content!(o, val, id);
         } else {
             panic!("unhandled baseline id: {id}");
         }
