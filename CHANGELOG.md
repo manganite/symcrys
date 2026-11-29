@@ -6,6 +6,18 @@ All notable changes to symcrys are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-11-29
+
+Corrections from three audits of 0.16.0 (#308), each a silent wrong answer, an internal error or a
+refusal for the wrong reason at the edges of the input: the site symmetry of a list of the plane
+near an element (#310), the check whether an operation keeps the metric of a cell (#311, #312),
+results that a double cannot hold (#313), the input of the Python layer (#314), finite groups
+that are not crystallographic (#315), and the distance to a line position in a cell of very
+different edges (#330). No function, field or name is added or changed. Two rules for
+the tests come with them (GUIDE.md §7, #309): tolerances below every internal constant, and
+numbers that cannot be represented. Input that 0.16.0 answered and 0.16.1 refuses is named in each
+entry, with the version since which it was affected.
+
 ### Fixed
 
 - A result that a double cannot hold is a RangeError, and a result that it can hold is given
@@ -78,7 +90,7 @@ All notable changes to symcrys are recorded here. The format follows
   for the lines e and f, where 2·10⁻¹⁷ and 3·10⁻¹⁷ are right, and in a rotated cell of edges 10⁴ and
   10⁻⁴ the distance to a line along the long edge kept only about 6 digits. In an ordinary cell the
   distance to a line and its nearest point can differ from before in the last digits. Affected since
-  0.11.0.
+  0.16.0; 0.15.0 measured from the lattice coordinates, through the metric.
 - `residualOperationsOf` (all three entry points) and the check of the cell restrictions of
   `wyckoffDistances` measure whether W keeps the metric in the Cartesian frame: the largest entry of
   RᵀR − 1 for R = B·W·B⁻¹, below `tolerance` (#311). The answer no longer depends on the basis in
@@ -1608,7 +1620,8 @@ k=None, l=None)` (new in this version).
 - Project scaffold: TypeScript build to `dist/` (ES modules with type declarations), tests, lint,
   format check, CI and release workflow. The only export so far is `VERSION`.
 
-[Unreleased]: https://github.com/manganite/symcrys/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/manganite/symcrys/compare/v0.16.1...HEAD
+[0.16.1]: https://github.com/manganite/symcrys/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/manganite/symcrys/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/manganite/symcrys/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/manganite/symcrys/compare/v0.13.0...v0.14.0
