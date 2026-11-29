@@ -18,17 +18,26 @@ All notable changes to symcrys are recorded here. The format follows
     singular metric with g₃₃ = 0, in all three entry points; now refused.
   - `angleBetweenDirections` and `angleBetweenPlanes` of [s, 0, 0] and [s, 2s, 0] gave 45° for
     s = 10²⁰⁰ and 0° for s = 10⁻²⁰⁰ or 10⁻³²⁰, of [10⁻³²⁰, 0, 0] and [0, 10⁻³²⁰, 0] 0°;
-    `faceNormal` of (10⁻³²⁰, 0, 10⁻³²⁰) (0.7072, 0, 0.7072); now atan 2, 90° and (√½, 0, √½): the
-    vectors are scaled first, term by term, in these functions, `latticeParameters` and every
-    normalisation of a direction (`siteSymmetry`, `siteSymmetryOf`, `orbitOf`,
-    `wyckoffPosition` refused [1.7e308, 1.7e308, 1.7e308] as "Not a direction").
+    `faceNormal` of (10⁻³²⁰, 0, 10⁻³²⁰) (0.7072, 0, 0.7072); now atan 2 ≈ 63.43°, 90° and
+    (√½, 0, √½): the vectors are scaled first, term by term, by powers of 2, in these functions,
+    `latticeParameters` and every normalisation of a direction (`siteSymmetry`, `siteSymmetryOf`,
+    `orbitOf`, `wyckoffPosition` refused [1.7e308, 1.7e308, 1.7e308] as "Not a direction").
   - A regular basis whose determinant overflows or underflows, such as 10²⁰⁰·1 or 10⁻²⁰⁰·1, was
     refused as "singular basis" by the cell functions, `latticeFromParameters` of the plane with
-    edges of 10³⁰⁸ included; it is singular now only by its columns scaled to length 1. Its angles,
-    parameters, normals and reciprocal basis are given (`reciprocalBasis(1e-200·1)` = 10²⁰⁰·1),
-    `reciprocalBasis(1e-310·1)` is refused as a result beyond the range, and `wyckoffDistances`
-    in 10¹⁶⁰·1 gives the distances scaled (it refused the basis). A basis with an edge longer than
-    the largest double is refused as such, not as singular.
+    edges of 10³⁰⁸ included; it is singular now by the ratio of its determinant to the product of
+    its edges, whatever their scale. Its angles, parameters, normals and reciprocal basis are given
+    (`reciprocalBasis(1e-200·1)` = 10²⁰⁰·1), and `reciprocalBasis(1e-310·1)` is refused as a result
+    beyond the range. `wyckoffDistances` gives the distances in 10¹⁶⁰·1 and in 10²⁰⁰·1, refused as
+    singular before, in `diag(1e200, 1e-200)`, refused as contradicting the cell restrictions, and
+    in `diag(1, 1e-200)`, an internal error before. For a group with a position other than the
+    general one, a basis whose edges differ by a factor beyond 2²⁰⁰⁰, or that is too oblique to be
+    reduced in doubles, is a RangeError there, and so is a nearest point of a line position that
+    lies 2⁵² or more translations along the line. A basis with an edge longer than the largest
+    double is refused as such, not as singular.
+  - The scaling is by powers of 2, which is exact, and only of vectors whose largest entry lies
+    outside 2⁻³⁰⁰ to 2³⁰⁰ (about 10⁻⁹⁰ to 10⁹⁰); a metric is formed unscaled wherever no product
+    overflows or loses digits. Inside that band a cell gives the digits it gave in 0.16.0, the
+    metric of an integer cell exactly.
   - The Python layer refuses a result that holds a number that is not finite as an internal error
     (`SymcrysInternalError`), so that no function passes `nan` on.
     Affected: `rotateTensor` since 0.4.0, `rotateTensors` since 0.16.0, the others since they
@@ -44,12 +53,12 @@ All notable changes to symcrys are recorded here. The format follows
 - Python: the input is checked on the raw input, before a conversion loses its shape, its mask or
   its dtype (#314). Refused now with a SymcrysError, where the layer answered:
   - an empty bare array of the wrong shape (`point_group_of(np.empty((0, 2, 2)))` was the group 1),
-    and an empty bare array of any shape in the functions of `symcrys.magnetic` and `symcrys.plane`
-    that take no bare array; empty rows of the wrong shape in `change_of_coordinates` (points,
-    directions, planes);
-  - a selection of operations with a masked value (`ops[np.ma.array([True, False],
-mask=[True, False])]` selected by the masked value), also a masked 0-d index and a masked
-    element in a list;
+    and an empty bare array of more than one dimension in the functions of `symcrys.magnetic` and
+    `symcrys.plane` that take no bare array (an empty 1-D array stays the empty list); empty rows
+    of the wrong shape in `change_of_coordinates` (points, directions, planes);
+  - a selection of operations with a masked value
+    (`ops[np.ma.array([True, False], mask=[True, False])]` selected by the masked value), also a
+    masked 0-d index and a masked element in a list;
   - an integer beyond 2⁵³ − 1 in one of several arrays of a list
     (`rotate_tensors([np.array([2**53 + 1, 0, 0]), np.array([1., 0, 0])], …)` rounded it), and in
     an array of an `Operations` record already when the record is made;
@@ -58,8 +67,18 @@ mask=[True, False])]` selected by the masked value), also a masked 0-d index and
     an `Operations` record, as TypeScript refuses them; a boolean in its own field, `time_reversal`,
     stays one.
     `rotate_tensor` of an empty stack of tensors checks every rotation given, by its index, not only
-    the first. An empty 1-D array is no operation in a list as in an `Operations` record. Affected
-    since 0.11.0 (`rotate_tensors` since 0.16.0).
+    the first. Affected since 0.11.0 (`rotate_tensors` since 0.16.0).
+- `wyckoffDistances` of `symcrys/plane`, given a basis, measures the distance to a position that is
+  a line, and its nearest point, from the lattice coordinates of the point (#330): the distance is
+  the coordinate across the line times the height of the cell over it, with an error of about ε
+  times the distance and the height. Before, it was the length of B·r less its projection onto the
+  line, with an error of about ε times the length of B·r, so that the long edge of a cell took the
+  digits of the short one:
+  `wyckoffDistances('p2mm', { point: [0.1, 0.2] }, { basis: [[1e16, 0], [0, 1e-16]] })` gave 0.125
+  for the lines e and f, where 2·10⁻¹⁷ and 3·10⁻¹⁷ are right, and in a rotated cell of edges 10⁴ and
+  10⁻⁴ the distance to a line along the long edge kept only about 6 digits. In an ordinary cell the
+  distance to a line and its nearest point can differ from before in the last digits. Affected since
+  0.11.0.
 - `residualOperationsOf` (all three entry points) and the check of the cell restrictions of
   `wyckoffDistances` measure whether W keeps the metric in the Cartesian frame: the largest entry of
   RᵀR − 1 for R = B·W·B⁻¹, below `tolerance` (#311). The answer no longer depends on the basis in
@@ -67,8 +86,8 @@ mask=[True, False])]` selected by the masked value), also a masked 0-d index and
   the tolerance the deviation lies, it is decided exactly for the numbers given. Before, the
   deviation of WᵀGW from G counted relative to the largest entry of G, which a long edge made small:
   a cell with a = (1, 0), b = (10⁶, 10⁶), γ = 45°, kept all of p2mm and of mmm, and
-  `wyckoffDistances('p2mm', …)` measured in it; a square cell with b sheared by e and stretched to
-  10³ times the length of a kept its mirror up to e = 500 times the tolerance, where e = ½·tolerance
+  `wyckoffDistances('p2mm', …)` measured in it; a rectangular cell with a = (1, 0) and
+  b = 10³·(e, 1) kept both mirrors of p2mm up to e = 500 times the tolerance, where e = ½·tolerance
   is right. A valid cell in a skew basis lost operations without notice (a hexagonal cell in the
   basis `B·[[1, 1000], [0, 1]]·[[1, 0], [1, 1]]` kept 4 of the 12 operations of p6mm), and a cell
   with edges of 10²⁰⁰ and 10⁻²⁰⁰ kept none of mmm (`diag(1e200, 1, 1e-200)`). The tolerance means a
@@ -86,13 +105,14 @@ mask=[True, False])]` selected by the masked value), also a masked 0-d index and
   element within the tolerance, as `siteSymmetry` and `orbit` do, at every tolerance (#310). An
   element counts only by its own distance to the point: the whole plane is fixed by the identity
   alone, a line by the operations that fix one of its points and its direction (W·d = d, in
-  integers), and the distance to a rotation point is measured from its nearest double, as by the key. Before, an operation that moved the
-  given point by less than 10⁻⁹ counted as fixing it. At a tolerance below 10⁻⁹ a point near an
-  element got the site symmetry of the element, with a wrong multiplicity and orbit (`pm`,
-  (2·10⁻¹⁰, 0.2) at 10⁻¹¹: multiplicity 1, not 2). At larger tolerances a point within about
-  5·10⁻¹⁰ of an element got the right multiplicity but was not set onto the element (`pm`,
-  (2·10⁻¹⁰, 0.2) at 10⁻⁵: (2·10⁻¹⁰, 0.2), not (0, 0.2)). The point is now the same as that of
-  the key, to the last bit. Affected since 0.16.0; 0.15.0 compared with the tolerance.
+  integers), and the distance to a rotation point is measured from its nearest double, as by the
+  key. Before, an operation that moved the given point by less than 10⁻⁹ counted as fixing it. At a
+  tolerance below 10⁻⁹ a point near an element got the site symmetry of the element, with a wrong
+  multiplicity and orbit (`pm`, (2·10⁻¹⁰, 0.2) at 10⁻¹¹: multiplicity 1, not 2). At larger
+  tolerances a point within about 5·10⁻¹⁰ of an element got the right multiplicity but was not set
+  onto the element (`pm`, (2·10⁻¹⁰, 0.2) at 10⁻⁵: (2·10⁻¹⁰, 0.2), not (0, 0.2)). The point is now
+  the same as that of the key, to the last bit. Affected since 0.16.0; 0.15.0 compared with the
+  tolerance.
 
 ## [0.16.0] - 2026-11-29
 
@@ -182,9 +202,11 @@ generates no finite group in `isEnantiomorphicOf`.
   metric (#238). A new option `tolerance` (default `EPSILON`) sets how closely the metric is kept,
   relative to its largest entry, as in `residualOperationsOf`. Before, `wyckoffDistances('p4', …,
 { basis: [[2, 0], [0, 3]] })` measured in a cell that no square lattice has. A basis whose
-  products overflow or vanish (entries of 10²⁰⁰ or 10⁻²⁰⁰) is refused; `metricTensor` did not refuse
-  it in 0.16.0 but gave `Infinity` or 0, and from 0.16.1 on `wyckoffDistances` takes such a basis and
-  scales its distances (0.16.1, "Fixed").
+  products overflow or vanish (entries of 10²⁰⁰ or 10⁻²⁰⁰) was refused: 10²⁰⁰·1 and 10⁻²⁰⁰·1 as
+  singular, as `metricTensor` refused them, `diag(1e200, 1e-200)` as contradicting the cell
+  restrictions, where `metricTensor` gave `Infinity` and 0, and `diag(1, 1e-200)` failed with an
+  internal error. From 0.16.1 on `wyckoffDistances` gives the distances in such bases (0.16.1,
+  "Fixed").
 - **Breaking:** the tolerance of a direction or a point measures the distance to the symmetry
   element, the same for every kind of element (#235). `siteSymmetry`, `siteSymmetryOf`,
   `wyckoffPosition` and `orbitOf` (both point-group entry points) and `siteSymmetryOf`, `orbitOf` of

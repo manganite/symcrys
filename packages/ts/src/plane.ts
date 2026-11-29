@@ -11,6 +11,7 @@
  */
 
 import { planeWyckoffRows } from './spaceGroups/planeWyckoff.js';
+import { pow2 } from './linalg.js';
 import { TOLERANCE_KEYS, checkFields, checkOptions, representable, shown, everyEntry } from './checks.js';
 import { describePlaneOperation, type PlaneOperationKind } from './spaceGroups/describe.js';
 import { planeAsymmetricUnit, planeElements, planeElementsInBox } from './spaceGroups/cell.js';
@@ -1100,7 +1101,8 @@ export function wyckoffPosition(
  * which radius) is the application's choice; this gives the numbers for it. Throws a RangeError for
  * an unknown key, a point that is not two finite numbers or has a coordinate beyond 10⁶ in magnitude, a basis that is not a non-singular
  * 2 × 2 matrix, a basis that contradicts the cell restrictions of the group (the error names an
- * operation of the group that does not keep its metric), and distances beyond the range of a
+ * operation of the group that does not keep its metric), a basis whose edges differ by a factor
+ * beyond 2²⁰⁰⁰ or that is too oblique to be reduced in doubles, and distances beyond the range of a
  * double.
  */
 export function wyckoffDistances(
@@ -1119,7 +1121,14 @@ export function wyckoffDistances(
     const [a, b] = planeBasisColumns(options.basis, 'wyckoffDistances');
     const la = Math.hypot(a[0], a[1]);
     const lb = Math.hypot(b[0], b[1]);
-    scale = 2 ** Math.round((Math.log2(la) + Math.log2(lb)) / 2);
+    // Edges r·s and s/r become r and 1/r, and the computation combines powers of 2 up to r²: a limit
+    // of r = 2¹⁰⁰⁰. A group with the general position alone (p1, pg) does not compute with the basis.
+    if (Math.abs(Math.log2(la) - Math.log2(lb)) > 2000 && wyckoffPositions(k).length > 1) {
+      throw new RangeError(
+        `wyckoffDistances: the edges of the basis ${shown(options.basis)} differ by a factor beyond 2^2000 (about 1e602), beyond the range of this computation`,
+      );
+    }
+    scale = pow2(Math.max(-1074, Math.min(1023, Math.round((Math.log2(la) + Math.log2(lb)) / 2))));
     basis = (options.basis as readonly (readonly number[])[]).map((row) => row.map((x) => x / scale));
     const ops = operations(k);
     const kept = planeResidualOperations(ops, options.basis, tolerance, 'wyckoffDistances');
@@ -1135,7 +1144,7 @@ export function wyckoffDistances(
   const positions = wyckoffPositions(k);
   return Object.freeze(
     representable(
-      planeWyckoffDistances(k, pointOf(point, 'wyckoffDistances'), basis).map((d) =>
+      planeWyckoffDistances(k, pointOf(point, 'wyckoffDistances'), basis, options?.basis).map((d) =>
         Object.freeze({ ...positions[d.row], point: Object.freeze([...d.point]), distance: d.distance * scale }),
       ),
       'wyckoffDistances',

@@ -163,7 +163,8 @@ Library code is everything in `packages/ts/src` except test-only code ("Correctn
   a metric whose diagonal entry vanishes) is a RangeError that says so, never `Infinity` or `NaN`, and
   so is one where a value on the way to it overflows; an angle, a normal, the parameters, the
   reciprocal basis and the distances of a cell of edges near either end of the range are computed
-  with their vectors or the basis scaled first, and given.
+  with their vectors or the basis scaled first, by powers of 2, so that a cell inside the range
+  keeps the digits of the unscaled computation, and given.
 - Indices into lists are 0-based; numbers that ITA or symcrys assigns (settings, positions of a
   symbol, group numbers) count from 1.
 
