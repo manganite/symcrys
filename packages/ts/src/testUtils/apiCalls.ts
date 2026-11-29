@@ -59,7 +59,7 @@ export function pinOf(call: ApiCall): ApiPin {
     answer(call);
   } catch (e) {
     if (!(e instanceof RangeError))
-      throw new Error(`${call.entry} ${call.name}: refused with ${String(e)}, not a RangeError`);
+      throw new Error(`${call.entry} ${call.name}: refused with ${String(e)}, not a RangeError`, { cause: e });
     return { ...rest, error: 'RangeError', message: e.message };
   }
   throw new Error(`${call.entry} ${call.name}: a call marked refused answered`);
