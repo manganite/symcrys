@@ -230,8 +230,8 @@ class IdentifiedPlaneGroup(_IdentifiedPlaneGroupRequired, total=False):
 
     setting: int
     """1, the one setting of a plane group: always for ``find_plane_group``; for ``plane_group_of`` if
-    the operations are those of ``operations(key)`` modulo the lattice, absent if they are the group
-    with another origin or orientation.
+    the operations are those of ``operations(key)`` modulo the integer translations, absent if they are
+    the group with another origin or orientation.
     """
 
 
@@ -1682,19 +1682,19 @@ def plane_group_of(
 ) -> Optional[IdentifiedPlaneGroup]:
     """The plane group of a list of operations of the plane, given in a conventional cell of their
     lattice (lattice basis), for instance those of a pattern: its key, and setting 1 if the
-    operations are exactly those of ``operations(key)`` modulo the lattice, absent if they are the
-    group with another origin or orientation (``p2mg`` with the mirror lines normal to b). The list
-    is closed modulo the lattice first, so generators suffice. The type follows from the point
-    group, the centring and, per direction of mirror lines, whether a reflection is among the
-    operations or only glide reflections; it does not depend on the origin (of the origins whose
-    translations have denominators of at most 12, as they are read). Matrices and translations are
-    read as in ``describe_operations_of``. Raises SymcrysError for such input, and for operations
-    that are not in a conventional cell: a translation besides the lattice translations other than
-    the centring (1/2, 1/2) of a rectangular lattice, linear parts that no conventional cell gives
-    (a mirror along a diagonal of a rectangular cell, a square or hexagonal group in another basis),
-    and operations that generate no plane group. The type allows ``None``, "not found", as
-    ``point_group_of`` does; a list in a conventional cell is always one of the 17 plane groups, so
-    it is not returned.
+    operations are exactly those of ``operations(key)`` modulo the integer translations, absent if
+    they are the group with another origin or orientation (``p2mg`` with the mirror lines normal to
+    b). The list is closed modulo the integer translations first, so generators suffice. The type
+    follows from the point group, the centring and, per direction of mirror lines, whether a
+    reflection is among the operations or only glide reflections; it does not depend on the origin
+    (of the origins whose translations have denominators of at most 12, as they are read). Matrices
+    and translations are read as in ``describe_operations_of``. Raises SymcrysError for such input,
+    and for operations that are not in a conventional cell: a translation besides the lattice
+    translations other than the centring (1/2, 1/2) of a rectangular lattice, linear parts that no
+    conventional cell gives (a mirror along a diagonal of a rectangular cell, a square or hexagonal
+    group in another basis), and operations that generate no plane group. The type allows ``None``,
+    "not found", as ``point_group_of`` does; a list in a conventional cell is always one of the 17
+    plane groups, so it is not returned.
 
     Parameters
     ----------

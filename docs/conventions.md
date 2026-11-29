@@ -1626,9 +1626,9 @@ equal modulo the integer translations; the empty list is the group 1. `pointGrou
 group of the group the linear parts generate, by its order and whether it holds a reflection, with
 the setting whose operations they are (absent in another basis, a mirror along a diagonal).
 `planeGroupOf` gives the plane group of a list (W, w) given in a conventional cell of their
-lattice, closed modulo the lattice first, so that generators suffice. The type does not depend on
-the origin (among the origins whose translations are read, with denominators up to 12) and follows from the point group, the centring and, per direction of mirror lines,
-whether a reflection (glide vector zero modulo the lattice) is among the operations or only glide
+lattice, closed modulo the integer translations first, so that generators suffice. The type does
+not depend on the origin (among the origins whose translations are read, with denominators up to 12) and follows from the point group, the centring and, per direction of mirror lines, whether a
+reflection (glide vector zero modulo the integer translations) is among the operations or only glide
 reflections: `pm`/`pg`, `p2mm`/`p2mg`/`p2gg`, `p4mm`/`p4gm`, and `p3m1`/`p31m` from the setting
 of `3m`. Setting 1 is given if the operations are those of `operations(key)` modulo the lattice;
 with another origin, or for `p2mg` with its mirror lines normal to b (`p2gm`), it is absent. A

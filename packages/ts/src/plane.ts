@@ -224,8 +224,8 @@ export interface IdentifiedPlaneGroup {
   readonly key: PlaneGroupKey;
   /**
    * 1, the one setting of a plane group: always for `findPlaneGroup`; for `planeGroupOf` if the
-   * operations are those of `operations(key)` modulo the lattice, absent if they are the group with
-   * another origin or orientation.
+   * operations are those of `operations(key)` modulo the integer translations, absent if they are the
+   * group with another origin or orientation.
    */
   readonly setting?: number;
 }
@@ -1413,9 +1413,9 @@ export function pointGroupOf(
 /**
  * The plane group of a list of operations of the plane, given in a conventional cell of their
  * lattice (lattice basis), for instance those of a pattern: its key, and setting 1 if the
- * operations are exactly those of `operations(key)` modulo the lattice, absent if they are the group
- * with another origin or orientation (`p2mg` with the mirror lines normal to b). The list is closed
- * modulo the lattice first, so generators suffice. The type follows from the point group, the
+ * operations are exactly those of `operations(key)` modulo the integer translations, absent if they
+ * are the group with another origin or orientation (`p2mg` with the mirror lines normal to b). The
+ * list is closed modulo the integer translations first, so generators suffice. The type follows from the point group, the
  * centring and, per direction of mirror lines, whether a reflection is among the operations or only
  * glide reflections; it does not depend on the origin (of the origins whose translations have
  * denominators of at most 12, as they are read). Matrices and translations are read as in
