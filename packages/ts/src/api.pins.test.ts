@@ -35,9 +35,25 @@ describe(`the API pins (pins of ${pinned.revision})`, () => {
     }
   });
 
+  it.fails('pin refusals as well: each pin of an error is a call that throws that error (#285)', () => {
+    const refused = pinned.pins.filter((p) => (p as { error?: string }).error !== undefined);
+    expect(refused.length).toBeGreaterThan(0);
+    const answered: string[] = [];
+    for (const p of refused) {
+      try {
+        answer(p);
+        answered.push(id(p));
+      } catch (e) {
+        expect((e as Error).constructor.name, id(p)).toBe((p as { error?: string }).error);
+      }
+    }
+    expect(answered).toEqual([]);
+  });
+
   it('give the pinned answer to every call', () => {
     const differ: string[] = [];
     for (const p of pinned.pins) {
+      if ((p as { error?: string }).error !== undefined) continue;
       const value = answer(p);
       if (JSON.stringify(value) !== JSON.stringify(p.value)) differ.push(id(p));
     }

@@ -237,6 +237,26 @@ def test_the_python_layer_gives_the_pinned_answer_to_every_call(entry: str) -> N
     assert found == [], f"{len(found)} differences, the first: " + "\n".join(found[:10])
 
 
+@pytest.mark.xfail(strict=True, reason="#285: the pins hold no refusal yet")
+@pytest.mark.parametrize("entry", list(MODULES))
+def test_the_python_layer_refuses_every_pinned_refusal(entry: str) -> None:
+    """A pin of an error ({"error": "RangeError"}) is a call that TypeScript refuses: Python refuses it
+    with SymcrysError. Only the kind is compared; Python words the message in its own terms."""
+    refused = [p for p in PINS if p["entry"] == entry and "error" in p]
+    assert refused
+    module = MODULES[entry]
+    answered = []
+    for pin in refused:
+        fn = getattr(module, snake(pin["name"]))
+        positional, keywords = arguments(fn, pin["args"])
+        try:
+            fn(*positional, **keywords)
+            answered.append(label(pin))
+        except symcrys.SymcrysError:
+            pass
+    assert answered == []
+
+
 # The functions of a list that read the Cartesian matrices, and so take a bare array of them in symcrys.
 TAKES_BARE = {
     "pointGroupOf",
