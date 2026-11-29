@@ -335,3 +335,115 @@ def test_a_misspelt_field_of_an_operation_record_is_named() -> None:
     # Without a stray key the hint stays.
     with pytest.raises(symcrys.SymcrysError, match="no key 'cartesian'.*its 'matrix' is the matrix W"):
         symcrys.point_group_of([{"matrix": m} for m in ops.matrix])
+
+
+
+# --- shape, mask and dtype checked on the raw input, booleans not numbers (#314) -----------------
+
+XFAIL_314 = pytest.mark.xfail(strict=True, reason="#314: checked only after the conversion")
+I3 = np.eye(3)
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        pytest.param(lambda: symcrys.point_group_of(np.empty((0, 2, 2))), id="symcrys (0, 2, 2)", marks=XFAIL_314),
+        pytest.param(lambda: symcrys.point_group_of(np.empty((0, 3, 4))), id="symcrys (0, 3, 4)", marks=XFAIL_314),
+        pytest.param(
+            lambda: symcrys.tensor_form_of(np.empty((0, 2, 2)), "pyroelectric"), id="tensor_form_of", marks=XFAIL_314
+        ),
+        # The magnetic and the plane functions of a list take no bare array of matrices, so neither an empty one.
+        pytest.param(lambda: magnetic.point_group_of(np.empty((0, 3, 3))), id="magnetic (0, 3, 3)", marks=XFAIL_314),
+        pytest.param(
+            lambda: magnetic.tensor_form_of(np.empty((0, 2, 2)), "pyroelectric"), id="magnetic form", marks=XFAIL_314
+        ),
+        pytest.param(lambda: plane.point_group_of(np.empty((0, 3, 3))), id="plane (0, 3, 3)", marks=XFAIL_314),
+        pytest.param(lambda: plane.point_group_of(np.empty((0, 2, 2))), id="plane (0, 2, 2)", marks=XFAIL_314),
+    ],
+)
+def test_an_empty_stack_that_a_function_does_not_take_is_refused(call: Any) -> None:
+    with pytest.raises(symcrys.SymcrysError):
+        call()
+
+
+def test_an_empty_stack_or_list_of_the_right_shape_is_the_group_1() -> None:
+    assert symcrys.point_group_of(np.empty((0, 3, 3))) == {"key": "1", "setting": 1}
+    assert symcrys.point_group_of([]) == {"key": "1", "setting": 1}
+
+
+@pytest.mark.parametrize(
+    "module, key", [(symcrys, "2"), (magnetic, "2'"), (plane, "p2")], ids=["symcrys", "magnetic", "plane"]
+)
+@pytest.mark.parametrize(
+    "selection",
+    [
+        pytest.param(np.ma.array([True, False], mask=[True, False]), id="mask", marks=XFAIL_314),
+        pytest.param(np.ma.array([0], mask=[True]), id="index", marks=XFAIL_314),
+    ],
+)
+def test_a_masked_selection_of_operations_is_refused(module: Any, key: str, selection: Any) -> None:
+    ops = module.operations(key)
+    assert len(ops) == 2
+    with pytest.raises(symcrys.SymcrysError):
+        ops[selection]
+
+
+@XFAIL_314
+def test_every_rotation_is_checked_also_for_an_empty_stack_of_tensors() -> None:
+    rotations = np.stack([I3, 2 * I3])
+    with pytest.raises(symcrys.SymcrysError, match="Rotation 1 is not an orthogonal"):
+        symcrys.rotate_tensor(np.empty((0, 2, 3)), rotations, "pyroelectric")
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        pytest.param(lambda t: symcrys.rotate_tensors(t, I3, "pyroelectric"), id="rotate_tensors", marks=XFAIL_314),
+        pytest.param(lambda t: symcrys.rotate_tensor(t, I3, "pyroelectric"), id="rotate_tensor", marks=XFAIL_314),
+    ],
+)
+def test_an_integer_beyond_2_53_in_a_list_of_arrays_is_refused(call: Any) -> None:
+    tensors = [np.array([2**53 + 1, 0, 0], dtype=np.int64), np.array([1.0, 0, 0])]
+    with pytest.raises(symcrys.SymcrysError, match="2\\*\\*53|9007199254740993"):
+        call(tensors)
+
+
+def test_a_list_of_arrays_of_different_dtypes_with_safe_values_is_taken() -> None:
+    tensors = [np.array([1, 0, 0], dtype=np.int64), np.array([1.0, 0, 0])]
+    assert symcrys.rotate_tensors(tensors, I3, "pyroelectric").tolist() == [[1, 0, 0], [1, 0, 0]]
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        pytest.param(lambda: symcrys.zone_axis([True, 0, 0], [0, 1, 0]), id="bool in a list", marks=XFAIL_314),
+        pytest.param(lambda: symcrys.zone_axis([np.True_, 0, 0], [0, 1, 0]), id="np.bool_ in a list", marks=XFAIL_314),
+        pytest.param(
+            lambda: symcrys.rotate_tensor([True, False, True], I3, "pyroelectric"), id="tensor list", marks=XFAIL_314
+        ),
+        pytest.param(
+            lambda: symcrys.rotate_tensor(np.array([True, False, True]), I3, "pyroelectric"),
+            id="tensor array",
+            marks=XFAIL_314,
+        ),
+        pytest.param(
+            lambda: symcrys.rotate_tensors(np.array([[True, False, True]]), I3, "pyroelectric"),
+            id="tensor stack",
+            marks=XFAIL_314,
+        ),
+        pytest.param(lambda: symcrys.point_group_of(np.eye(3, dtype=bool)[None]), id="matrices", marks=XFAIL_314),
+        pytest.param(lambda: symcrys.zone_axis(np.array([True, False, False]), [0, 1, 0]), id="index array"),
+    ],
+)
+def test_a_boolean_is_not_a_number(call: Any) -> None:
+    with pytest.raises(symcrys.SymcrysError):
+        call()
+
+
+@pytest.mark.parametrize("flag", [False, True, np.False_, np.True_], ids=["False", "True", "np.False_", "np.True_"])
+def test_time_reversal_stays_a_boolean(flag: Any) -> None:
+    ops = [{"cartesian": I3, "time_reversal": False}, {"cartesian": I3, "time_reversal": flag}]
+    expected = "11'" if flag else "1"
+    if not flag:
+        ops = ops[:1]
+    assert magnetic.point_group_of(ops) == {"key": expected, "setting": 1}

@@ -273,6 +273,14 @@ function primitiveNormal(v: readonly number[]): number[] {
   return [v[0] / g, v[1] / g];
 }
 
+/** True for W = 1 with an integer translation: an operation that fixes every point of the plane. */
+const isLatticeTranslation = (op: PlainOperation): boolean =>
+  op.matrix[0][0] === 1 &&
+  op.matrix[0][1] === 0 &&
+  op.matrix[1][0] === 0 &&
+  op.matrix[1][1] === 1 &&
+  op.translation.every((v) => Math.abs(v - Math.round(v)) < ROUNDING_EPSILON);
+
 /**
  * `planeSiteSymmetry` under any group (`GroupData`): a plane group, or a list of a caller. The tolerance
  * measures the distance to the symmetry element, per coordinate modulo the lattice, as the Wyckoff
@@ -290,15 +298,25 @@ export function siteSymmetryIn(
   const ops = data.ops;
   const p = point.map(mod1);
   // Each candidate: the nearest translate of the fixed set of one operation, as a point and the
-  // direction of a line (none for a point; the whole plane for the identity).
+  // direction of a line (none for a rotation point), or the whole plane, the fixed set of the
+  // identity.
   let best: { indices: number[]; distance: number; on: number[] } | undefined;
-  const consider = (on: number[], line: number[] | undefined, distance: number): void => {
+  const consider = (on: number[], line: number[] | 'plane' | undefined, distance: number): void => {
     if (!(distance < tol)) return;
-    // The operations that fix the element pointwise: the point, and for a line a second point of it.
-    const points = line ? [on, [on[0] + line[0], on[1] + line[1]]] : [on];
-    const indices = ops.flatMap((op, i) =>
-      points.every((x) => sameModLattice(image(op, x), x, ROUNDING_EPSILON)) ? [i] : [],
-    );
+    // The operations that fix the element pointwise: for the plane those with W = 1 and an integer
+    // translation; for a rotation point those that fix it; for a line those that fix its point `on`
+    // and its direction exactly, W·d = d in integers. An element enters by its own distance only: the
+    // plane, or a line, is not fixed by an operation that merely moves the given point less than a
+    // rounding error, whatever the tolerance.
+    const fixesDirection = (op: PlainOperation, d: readonly number[]): boolean =>
+      op.matrix[0][0] * d[0] + op.matrix[0][1] * d[1] === d[0] &&
+      op.matrix[1][0] * d[0] + op.matrix[1][1] * d[1] === d[1];
+    const indices =
+      line === 'plane'
+        ? ops.flatMap((op, i) => (isLatticeTranslation(op) ? [i] : []))
+        : ops.flatMap((op, i) =>
+            (!line || fixesDirection(op, line)) && sameModLattice(image(op, on), on, ROUNDING_EPSILON) ? [i] : [],
+          );
     if (
       !best ||
       indices.length > best.indices.length ||
@@ -318,7 +336,7 @@ export function siteSymmetryIn(
     const det = a * d - b * c;
     if (a === 1 && b === 0 && c === 0 && d === 1) {
       // The identity fixes the plane; a translation, nothing.
-      if (w.every((v) => Math.abs(v - Math.round(v)) < ROUNDING_EPSILON)) consider([...p], undefined, 0);
+      if (isLatticeTranslation(op)) consider([...p], 'plane', 0);
     } else if (det === 1) {
       // A rotation: the fixed points x = (I − W)⁻¹(w + t), t integer; the nearest to p is reached
       // from t near (I − W)p − w.
@@ -332,12 +350,10 @@ export function siteSymmetryIn(
         for (let j = -1; j <= 1; j++) {
           const rhs = [w[0] + t0[0] + i, w[1] + t0[1] + j];
           const x = [(m[1][1] * rhs[0] - m[0][1] * rhs[1]) / dm, (-m[1][0] * rhs[0] + m[0][0] * rhs[1]) / dm];
-          // The rotation point as the nearest doubles of its fractions, in [0, 1).
-          consider(
-            x.map((v) => onFraction(numerator(v))),
-            undefined,
-            apart(p, x),
-          );
+          // The rotation point as the nearest doubles of its fractions, in [0, 1), and its distance from
+          // there, as the key measures it.
+          const on = x.map((v) => onFraction(numerator(v)));
+          consider(on, undefined, apart(p, on));
         }
     } else {
       // A reflection: the rows of I − W are multiples of the normal n of its line, r = g·n for a
