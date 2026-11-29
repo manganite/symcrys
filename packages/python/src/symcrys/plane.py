@@ -1375,8 +1375,9 @@ def wyckoff_distances(
     the numbers for it. Raises SymcrysError for an unknown key, a point that is not two finite
     numbers or has a coordinate beyond 10⁶ in magnitude, a basis that is not a non-singular 2 × 2
     matrix, a basis that contradicts the cell restrictions of the group (the error names an
-    operation of the group that does not keep its metric), and distances beyond the range of a
-    double.
+    operation of the group that does not keep its metric), a basis whose edges differ by a factor
+    beyond 2²⁰⁰⁰ or that is too oblique to be reduced in doubles, and distances beyond the range of
+    a double.
 
     Parameters
     ----------

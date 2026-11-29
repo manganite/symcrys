@@ -11,8 +11,10 @@ import {
   dot,
   inverse,
   isSingular,
+  pow2,
+  scaleOf,
+  scaledColumns,
   transpose,
-  unitColumns,
   type Mat3,
   type Vec3,
 } from './linalg.js';
@@ -206,10 +208,21 @@ export function latticeParameters(basis: Mat3): LatticeParameters {
  */
 export function metricTensor(basis: Mat3): Mat3 {
   checkBasis(basis, 'metricTensor');
-  // g_ij = |a_i|·|a_j|·(â_i · â_j): no product of two entries overflows or vanishes where g_ij does not.
-  const lengths = columnLengths(basis);
-  const unit = columns(basis).map((v, j) => v.map((x) => x / lengths[j]) as unknown as Vec3);
-  const g = unit.map((u, i) => unit.map((v, j) => lengths[i] * lengths[j] * dot(u, v) + 0)) as unknown as Mat3;
+  // AᵀA as it stands where no product of two entries overflows or loses digits below the normal
+  // doubles, and no sum overflows: the digits of the unscaled formula, the metric of an integer cell
+  // exactly.
+  const plain = unscaledMetric(basis);
+  if (plain) return deepFreeze(plain);
+  // Otherwise g_ij = s_i·s_j·(ã_i · ã_j) for the columns scaled by powers of 2, a_i = s_i·ã_i, so
+  // that no product overflows or vanishes where g_ij does not; the larger scale is applied first.
+  const { columns: u, scales } = scaledColumns(basis);
+  const unit = columns(u);
+  const g = unit.map((x, i) =>
+    unit.map((y, j) => {
+      const [big, small] = scales[i] >= scales[j] ? [scales[i], scales[j]] : [scales[j], scales[i]];
+      return dot(x, y) * big * small + 0;
+    }),
+  ) as unknown as Mat3;
   representable(g, 'metricTensor');
   if (!g.every((row, i) => row[i] > 0)) {
     throw new RangeError(
@@ -217,6 +230,36 @@ export function metricTensor(basis: Mat3): Mat3 {
     );
   }
   return deepFreeze(g);
+}
+
+/**
+ * A product that lies below 2⁻¹⁰²² has lost digits, by at most 2⁻¹⁰²² each: a sum of three such
+ * terms keeps its digits where it is at least 2⁻⁹⁶⁰.
+ */
+const MIN_NORMAL = 2 ** -1022;
+const UNDERFLOW_HARMLESS = 2 ** -960;
+
+/**
+ * G = AᵀA term by term, or undefined where a product or a sum overflows, a product that lost digits
+ * below the normal doubles enters an entry below 2⁻⁹⁶⁰, or a diagonal entry vanishes.
+ */
+function unscaledMetric(basis: Mat3): Mat3 | undefined {
+  const g = [0, 1, 2].map(() => [0, 0, 0]);
+  for (let i = 0; i < 3; i++)
+    for (let j = 0; j < 3; j++) {
+      let sum = 0;
+      let lost = false;
+      for (let k = 0; k < 3; k++) {
+        const [x, y] = [basis[k][i], basis[k][j]];
+        const term = x * y;
+        if (!Number.isFinite(term)) return undefined;
+        if (x !== 0 && y !== 0 && Math.abs(term) < MIN_NORMAL) lost = true;
+        sum += term;
+      }
+      if (!Number.isFinite(sum) || (lost && Math.abs(sum) < UNDERFLOW_HARMLESS)) return undefined;
+      g[i][j] = sum + 0;
+    }
+  return g.every((row, i) => row[i] > 0) ? (g as unknown as Mat3) : undefined;
 }
 
 /**
@@ -237,9 +280,9 @@ function vector(v: Vec3, name: string): Vec3 {
   return v;
 }
 
-/** `v` divided by its largest component in magnitude: a vector of the same direction with entries of at most 1. */
+/** `v` divided by a power of 2 near its largest component: the same direction and digits, entries of at most 2. */
 const scaled = (v: Vec3): Vec3 => {
-  const m = Math.max(Math.abs(v[0]), Math.abs(v[1]), Math.abs(v[2]));
+  const m = scaleOf(Math.max(Math.abs(v[0]), Math.abs(v[1]), Math.abs(v[2])));
   return [v[0] / m, v[1] / m, v[2] / m];
 };
 
@@ -251,10 +294,6 @@ function angleOf(u: Vec3, v: Vec3): number {
   const [p, q] = [scaled(u), scaled(v)];
   return Math.atan2(norm(cross(p, q)), dot(p, q)) / DEG + 0;
 }
-
-/** 2^k for any integer k from −1074 to 1023, exactly. */
-const pow2 = (k: number): number =>
-  k > 1000 ? 2 ** 1000 * 2 ** (k - 1000) : k < -1000 ? 2 ** -1000 * 2 ** (k + 1000) : 2 ** k;
 
 /** A non-zero finite x as m·2^e with 1 ≤ |m| < 2, exactly. */
 function binary(x: number): { m: number; e: number } {
@@ -283,16 +322,24 @@ function scaledSum(u: Mat3, x: Vec3, lengths: readonly number[], power: 1 | -1):
   return [0, 1, 2].map((i) => u[i][0] * f[0] + u[i][1] * f[1] + u[i][2] * f[2]) as unknown as Vec3;
 }
 
-/** The Cartesian direction of `uvw` in `basis`, up to a positive factor: Σ_j â_j·(u_j·|a_j|). */
-const cartesianDirection = (basis: Mat3, uvw: Vec3): Vec3 =>
-  scaledSum(unitColumns(basis), uvw, columnLengths(basis), 1);
+/**
+ * The Cartesian direction of `uvw` in `basis`, up to a positive factor: Σ_j ã_j·(u_j·s_j), the
+ * columns scaled by powers of 2 (`scaledColumns`), so that it has the digits of A·uvw.
+ */
+const cartesianDirection = (basis: Mat3, uvw: Vec3): Vec3 => {
+  const { columns, scales } = scaledColumns(basis);
+  return scaledSum(columns, uvw, scales, 1);
+};
 
 /**
  * The Cartesian direction of the normal of the plane `hkl` in `basis`, up to a positive factor:
- * h·a* + k·b* + l·c* = Ã⁻ᵀ·(D⁻¹·hkl), Ã the unit columns and D their lengths.
+ * h·a* + k·b* + l·c* = Ã⁻ᵀ·(D⁻¹·hkl), A = Ã·D with the columns scaled by powers of 2, so that it has
+ * the digits of A⁻ᵀ·hkl.
  */
-const planeNormal = (basis: Mat3, hkl: Vec3): Vec3 =>
-  scaledSum(transpose(inverse(unitColumns(basis))), hkl, columnLengths(basis), -1);
+const planeNormal = (basis: Mat3, hkl: Vec3): Vec3 => {
+  const { columns, scales } = scaledColumns(basis);
+  return scaledSum(transpose(inverse(columns)), hkl, scales, -1);
+};
 
 /** The angle in degrees between two lattice directions [uvw] (coordinates in the basis, columns a, b, c), 0° to 180°. Throws a RangeError for a zero vector. */
 export function angleBetweenDirections(basis: Mat3, direction1: Vec3, direction2: Vec3): number {

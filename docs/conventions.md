@@ -598,8 +598,17 @@ is a metric tensor whose diagonal entry vanishes: `metricTensor(diag(1e200, 1, 1
 where the intermediate values would not be: an angle (`angleBetweenDirections`,
 `angleBetweenPlanes`), a normal (`faceNormal`), the parameters and the reciprocal basis of a cell and
 the distances of `wyckoffDistances` are computed with the vectors or the basis scaled first, and a
-basis is singular by its columns scaled to length 1, not by the scale of its edges, so that a cell of
-edges 10²⁰⁰ or 10⁻²⁰⁰ is regular.
+basis is singular by the ratio of its determinant to the product of its edges, not by the scale of
+its edges, so that a cell of edges 10²⁰⁰ or 10⁻²⁰⁰ is regular. The scaling is by powers of 2,
+which is exact, and only of vectors whose largest entry lies outside 2⁻³⁰⁰ to 2³⁰⁰ (about 10⁻⁹⁰ to
+10⁹⁰), where products of three entries neither overflow nor underflow; a metric is formed unscaled
+wherever no product overflows or loses digits. Inside that band a cell is computed with the digits
+of the unscaled formulas, the metric of an integer cell exactly. For a group with a position other
+than the general one, `wyckoffDistances` refuses a basis whose edges differ by a factor beyond
+2²⁰⁰⁰, a limit of the computation, which scales such a cell to edges r and 1/r and combines powers
+of 2 up to r²; one too oblique to be reduced in doubles (a step of the reduction would need a
+multiple of an edge beyond 2⁵³); and a nearest point of a line position that lies 2⁵² or more
+translations along the line, whose coordinates modulo the lattice a double cannot give.
 
 ## Tolerances
 
