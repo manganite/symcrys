@@ -6,6 +6,24 @@ All notable changes to symcrys are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-11-29
+
+The three contracts that the audits of 0.16.0 left for a minor release (#308), and the last known
+silent answer to wrong input: `residualOperationsOf` gives the indices of the operations it keeps (#317) and
+refuses a kept set that is not a group (#316); `siteSymmetry` and `wyckoffPosition` decide exactly
+for lattice directions and faces (#318); every export refuses a surplus argument (#281). The API
+pins record refusals, which both languages check (#285); `residualOperationsOf` is faster (#319);
+the accuracy of the plane distances is stated (#333). Four changes break callers; each is marked
+**Breaking** below, and the table says what a caller changes.
+
+| Where                                                       | 0.16.1                                    | 0.17.0: what a caller changes                                                                                                                                                                                     |
+| ----------------------------------------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `residualOperationsOf` (all three entry points)             | returns the array of kept records         | returns `{ operations, indices }` (`ResidualOperations`): read `.operations` (Python `["operations"]`); `indices` gives their positions in the list                                                               |
+| Python `residual_operations_of` of a list of mappings       | `Operations`, without the caller's fields | the caller's own mappings, with their fields; pass `Operations` to get `Operations`                                                                                                                               |
+| `residualOperationsOf` in a cell distorted by two amounts   | the kept set, even where it is no group   | a RangeError naming two kept operations and their dropped product: pass a smaller or a larger tolerance                                                                                                           |
+| `siteSymmetry`, `wyckoffPosition` of `{ uvw }` or `{ hkl }` | read within the tolerance                 | decided exactly, the tolerance checked and not used; to read a direction within a tolerance, pass it as `{ cartesian }`: `latticeBasis(key)`·uvw for a direction, `faceNormal(latticeBasis(key), hkl)` for a face |
+| every exported function                                     | a surplus argument ignored                | refused: drop it; an export passed to `map` or `filter` is wrapped, `(x) => pointGroup(x)`                                                                                                                        |
+
 ### Changed
 
 - **Breaking:** every exported function refuses a surplus argument, a RangeError that names it and
@@ -17,12 +35,8 @@ All notable changes to symcrys are recorded here. The format follows
   surplus argument already (`TypeError`). An export passed as it is to `map`, `filter` or `forEach`
   is given three arguments (value, index, array) and is refused too:
   `POINT_GROUP_KEYS.map(pointGroup)` and `keys.filter(isPointGroupKey)` are written
-  `.map((key) => pointGroup(key))`; the message says so.
-
-- The refusal of `wyckoffDistances` of `symcrys/plane` for a nearest point of a line position too
-  far along the line says "lies 2^52 or more lattice translations", where it could say "lies
-  Infinity lattice translations" (#333). Only the message changes. The conventions state the
-  accuracy of the distances with a basis.
+  `.map((key) => pointGroup(key))`; the message says so. TypeScript compiles `.map(pointGroup)`,
+  so that this case fails at run time, not in the type check.
 - **Breaking:** `siteSymmetry` (both point-group entry points) and `wyckoffPosition` decide the
   site symmetry of a face `{ hkl }` or a lattice direction `{ uvw }` exactly, in integers: the
   operations whose matrix W fixes it (#318). A tolerance given with integer input is checked and
@@ -30,23 +44,22 @@ All notable changes to symcrys are recorded here. The format follows
   Cartesian vector and read within the tolerance, so that a direction near an element but not on
   it got the site symmetry of the element: `siteSymmetry('4mm', { uvw: [1, 0, 1e6] })` had
   multiplicity 1, as on the fourfold axis, and `wyckoffPosition` gave the position of the axis;
-  exactly it lies in a mirror, multiplicity 4, as `orbit` gives it. The same for `{ hkl }`, and
-  since 0.16.0, whose tolerance measures the distance to the element, from smaller indices on
-  (`[1, 0, 1e5]`). The results change for indices large enough to bring a direction within the
+  exactly it lies in a mirror, multiplicity 4, as `orbit` gives it. The same for `{ hkl }`.
+  Affected since 0.15.0, which took `{ uvw }` and `{ hkl }`; since 0.16.0, whose tolerance
+  measures the distance to the element, from smaller indices on (`[1, 0, 1e5]`, both fields). The
+  results change for indices large enough to bring a direction within the
   tolerance of an element; the direction of the result is the normalised vector of the input,
   where it was set onto the element (equal up to rounding).
-
 - **Breaking:** `residualOperationsOf` (all three entry points) returns `{ operations, indices }`
   (`ResidualOperations`), the kept records of the caller as before and their indices in the list,
   ascending, so that data of the caller's own can be filtered in step (#317). Before, it returned
   the array of kept records. In Python `residual_operations_of` returns a dict of the same fields,
-  `indices` an int64 array; the kept operations come in the class given (`Operations`,
+  the TypedDict `ResidualOperations`, `indices` an int64 array; the kept operations come in the class given (`Operations`,
   `TransformedOperations`) and, for a list of mappings, as the caller's own mappings with their
   fields, where before they were `Operations` without the caller's fields. A record needs only the
   fields read (`matrix`; `time_reversal` in `symcrys.magnetic`): Python refused a record without
   `cartesian`, and a field of the caller's own that JSON cannot carry (NaN, a date, a complex
-  number); it is no longer passed to the library. An iterator of mappings is taken, where it gave
-  an IndexError on the way to the result.
+  number); it is no longer passed to the library.
 - **Breaking:** `residualOperationsOf` (all three entry points) refuses a kept set that is not a
   group (#316). The tolerance is not transitive: in a cell distorted by two amounts, two operations
   can keep the metric within it while their product does not. Where two kept operations have a
@@ -56,11 +69,19 @@ All notable changes to symcrys are recorded here. The format follows
   `residualOperationsOf(operations('m-3m'), diag(1, √(1 + 6·10⁻⁶), √(1 + 12·10⁻⁶)))` kept 24 of the
   48 operations, which `pointGroupOf` read as m-3m, although the cell is not cubic at that
   tolerance. A list that is not a group is taken as it is. Affected since 0.8.0 (`symcrys`,
-  `symcrys/magnetic`) and 0.13.0 (`symcrys/plane`), the versions that introduced the function.
+  `symcrys/magnetic`) and 0.13.0 (`symcrys/plane`), the versions that introduced the function (as
+  `residualOperations` up to 0.15.0).
 - `residualOperationsOf` computes what depends on the basis once per call, not once per operation,
   and checks the operations of a list given again unchanged once: for `operations('m-3m')` in a cell
   0.21 ms per call instead of 0.36 ms (a list made anew each call, as Python passes it, 0.26 ms,
   or 0.42 ms where all 48 operations are kept, instead of 0.35 ms). The results are unchanged.
+
+### Fixed
+
+- The refusal of `wyckoffDistances` of `symcrys/plane` for a nearest point of a line position too
+  far along the line says "lies 2^52 or more lattice translations", where it could say "lies
+  Infinity lattice translations" (#333). Only the message changes. The conventions state the
+  accuracy of the distances with a basis. Affected since 0.16.1.
 
 ## [0.16.1] - 2026-11-29
 
@@ -1676,7 +1697,8 @@ k=None, l=None)` (new in this version).
 - Project scaffold: TypeScript build to `dist/` (ES modules with type declarations), tests, lint,
   format check, CI and release workflow. The only export so far is `VERSION`.
 
-[Unreleased]: https://github.com/manganite/symcrys/compare/v0.16.1...HEAD
+[Unreleased]: https://github.com/manganite/symcrys/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/manganite/symcrys/compare/v0.16.1...v0.17.0
 [0.16.1]: https://github.com/manganite/symcrys/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/manganite/symcrys/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/manganite/symcrys/compare/v0.14.0...v0.15.0
