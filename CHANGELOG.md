@@ -11,13 +11,14 @@ All notable changes to symcrys are recorded here. The format follows
 - `siteSymmetryOf` and `orbitOf` of `symcrys/plane` give the site symmetry of the most special
   element within the tolerance, as `siteSymmetry` and `orbit` do, at every tolerance (#310). An
   element counts only by its own distance to the point: the whole plane is fixed by the identity
-  alone, and a line by the operations that fix it at every point. Before, an operation that moved the
+  alone, a line by the operations that fix one of its points and its direction (W·d = d, in
+  integers), and the distance to a rotation point is measured from its nearest double, as by the key. Before, an operation that moved the
   given point by less than 10⁻⁹ counted as fixing it. At a tolerance below 10⁻⁹ a point near an
   element got the site symmetry of the element, with a wrong multiplicity and orbit (`pm`,
   (2·10⁻¹⁰, 0.2) at 10⁻¹¹: multiplicity 1, not 2). At larger tolerances a point within about
   5·10⁻¹⁰ of an element got the right multiplicity but was not set onto the element (`pm`,
   (2·10⁻¹⁰, 0.2) at 10⁻⁵: (2·10⁻¹⁰, 0.2), not (0, 0.2)). The point is now the same as that of
-  the key, to the last bit. Affected since 0.15.0.
+  the key, to the last bit. Affected since 0.16.0; 0.15.0 compared with the tolerance.
 
 ## [0.16.0] - 2026-11-29
 

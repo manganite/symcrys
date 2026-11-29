@@ -273,9 +273,6 @@ function primitiveNormal(v: readonly number[]): number[] {
   return [v[0] / g, v[1] / g];
 }
 
-/** 2 − φ, an irrational fraction: the second point of a line at which it is checked. */
-const ALONG = (3 - Math.sqrt(5)) / 2;
-
 /** True for W = 1 with an integer translation: an operation that fixes every point of the plane. */
 const isLatticeTranslation = (op: PlainOperation): boolean =>
   op.matrix[0][0] === 1 &&
@@ -307,20 +304,18 @@ export function siteSymmetryIn(
   const consider = (on: number[], line: number[] | 'plane' | undefined, distance: number): void => {
     if (!(distance < tol)) return;
     // The operations that fix the element pointwise: for the plane those with W = 1 and an integer
-    // translation, for a rotation point that point, and for a line a second point of it as well, at a
-    // fraction of its direction that no rational point of the line has (the direction is a lattice
-    // vector, so on + line is the same point modulo the lattice). An element enters by its own
-    // distance only: the plane, or a line, is not fixed by an operation that merely moves the given
-    // point less than a rounding error, whatever the tolerance.
+    // translation; for a rotation point those that fix it; for a line those that fix its point `on`
+    // and its direction exactly, W·d = d in integers. An element enters by its own distance only: the
+    // plane, or a line, is not fixed by an operation that merely moves the given point less than a
+    // rounding error, whatever the tolerance.
+    const fixesDirection = (op: PlainOperation, d: readonly number[]): boolean =>
+      op.matrix[0][0] * d[0] + op.matrix[0][1] * d[1] === d[0] &&
+      op.matrix[1][0] * d[0] + op.matrix[1][1] * d[1] === d[1];
     const indices =
       line === 'plane'
         ? ops.flatMap((op, i) => (isLatticeTranslation(op) ? [i] : []))
         : ops.flatMap((op, i) =>
-            (line ? [on, [on[0] + ALONG * line[0], on[1] + ALONG * line[1]]] : [on]).every((x) =>
-              sameModLattice(image(op, x), x, ROUNDING_EPSILON),
-            )
-              ? [i]
-              : [],
+            (!line || fixesDirection(op, line)) && sameModLattice(image(op, on), on, ROUNDING_EPSILON) ? [i] : [],
           );
     if (
       !best ||
@@ -355,12 +350,10 @@ export function siteSymmetryIn(
         for (let j = -1; j <= 1; j++) {
           const rhs = [w[0] + t0[0] + i, w[1] + t0[1] + j];
           const x = [(m[1][1] * rhs[0] - m[0][1] * rhs[1]) / dm, (-m[1][0] * rhs[0] + m[0][0] * rhs[1]) / dm];
-          // The rotation point as the nearest doubles of its fractions, in [0, 1).
-          consider(
-            x.map((v) => onFraction(numerator(v))),
-            undefined,
-            apart(p, x),
-          );
+          // The rotation point as the nearest doubles of its fractions, in [0, 1), and its distance from
+          // there, as the key measures it.
+          const on = x.map((v) => onFraction(numerator(v)));
+          consider(on, undefined, apart(p, on));
         }
     } else {
       // A reflection: the rows of I − W are multiples of the normal n of its line, r = g·n for a
