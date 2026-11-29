@@ -105,7 +105,11 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   for errors, edge cases, contradictions with `GUIDE.md` and this file, and domain claims against
   code and sources. Findings are verified, then fixed or answered, and listed in the pull request
   under "Review".
-- **Merge only on the maintainer's explicit OK.**
+- **Merging.** A pull request that builds a block of the new implementation (a sub-issue of the
+  epic "Target architecture") is merged by Claude once CI is green and every finding of the
+  independent review is fixed or answered in the pull request, unless it raises a question of
+  convention or design or leaves something open; then it waits for the maintainer's OK, as does
+  every other pull request (process, rules, releases, dependency updates).
 - Commits end with `Co-Authored-By: …`, in sessions with a link (claude.ai) also with
   `Claude-Session: …`. On the maintainer's computer commit and tag with
   `git config user.email 6277652+manganite@users.noreply.github.com` (GitHub rejects the private
