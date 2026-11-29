@@ -251,27 +251,28 @@ describe('a result that a double holds is given, also when the input is near the
     near(b[1][1], (Math.sqrt(3) / 2) * 1e308);
   });
 
-  it.fails(
-    'residualOperationsOf of mmm in diag(1e200, 1, 1e-200) and of p2mm in diag(1e200, 1e-200): the cells keep them all (#311)',
-    () => {
-      const basis: classes.Mat3 = [
-        [1e200, 0, 0],
-        [0, 1, 0],
-        [0, 0, 1e-200],
-      ];
-      expect(classes.residualOperationsOf(classes.operations('mmm'), basis)).toHaveLength(8);
-      expect(magnetic.residualOperationsOf(magnetic.operations('mmm'), basis)).toHaveLength(8);
-      expect(
-        plane.residualOperationsOf(plane.operations('p2mm'), [
-          [1e200, 0],
-          [0, 1e-200],
-        ]),
-      ).toHaveLength(4);
-    },
-  );
+  it('residualOperationsOf of mmm in diag(1e200, 1, 1e-200) and of p2mm in diag(1e200, 1e-200): the cells keep them all (#311)', () => {
+    const basis: classes.Mat3 = [
+      [1e200, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1e-200],
+    ];
+    expect(classes.residualOperationsOf(classes.operations('mmm'), basis)).toHaveLength(8);
+    expect(magnetic.residualOperationsOf(magnetic.operations('mmm'), basis)).toHaveLength(8);
+    expect(
+      plane.residualOperationsOf(plane.operations('p2mm'), [
+        [1e200, 0],
+        [0, 1e-200],
+      ]),
+    ).toHaveLength(4);
+  });
 
-  for (const s of [1e160, 1e-160]) {
-    it.fails(`wyckoffDistances of p2 in s·I, s = ${s}: s times the distances in I (#313)`, () => {
+  // The cell check scales the columns of the basis, so it passes both cells; the distances in 1e160·I still overflow.
+  for (const [s, test, issue] of [
+    [1e160, it.fails, '#313'],
+    [1e-160, it, '#311'],
+  ] as const) {
+    test(`wyckoffDistances of p2 in s·I, s = ${s}: s times the distances in I (${issue})`, () => {
       // (0.1, 0.2) to a (0, 0), b (0, ½), c (½, 0), d (½, ½) and the general position e, Euclidean, by hand.
       const expected = [Math.hypot(0.1, 0.2), Math.hypot(0.1, 0.3), Math.hypot(0.4, 0.2), Math.hypot(0.4, 0.3), 0];
       const found = plane.wyckoffDistances('p2', { point: [0.1, 0.2] }, { basis: I2(s) });
