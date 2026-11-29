@@ -239,8 +239,9 @@ impl Rational {
         })
     }
 
-    /// The nearest `f64`: exact for numerator and denominator up to 2⁵³ in magnitude, and in every
-    /// case the same on every platform (one IEEE division of the two converted integers).
+    /// The `f64` of the number: numerator and denominator converted to `f64` and divided once.
+    /// Where both are at most 2⁵³ in magnitude they convert exactly and the result is the correctly
+    /// rounded value; beyond that it is rounded twice. Either way it is the same on every platform.
     #[must_use]
     #[allow(clippy::cast_precision_loss)]
     pub fn to_f64(self) -> f64 {
@@ -265,14 +266,20 @@ impl Neg for Rational {
     }
 }
 
-impl From<i32> for Rational {
-    fn from(n: i32) -> Self {
-        Self {
-            num: i64::from(n),
-            den: 1,
+macro_rules! from_small_integer {
+    ($($t:ty),*) => {$(
+        impl From<$t> for Rational {
+            fn from(n: $t) -> Self {
+                Self {
+                    num: i64::from(n),
+                    den: 1,
+                }
+            }
         }
-    }
+    )*};
 }
+
+from_small_integer!(i8, i16, i32, u8, u16, u32);
 
 impl TryFrom<i64> for Rational {
     type Error = Error;
@@ -297,16 +304,17 @@ impl PartialOrd for Rational {
 }
 
 impl fmt::Display for Rational {
-    /// `n` for an integer, `n/d` otherwise.
+    /// `n` for an integer, `n/d` otherwise; width, fill and alignment apply to the whole.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.den == 1 {
-            write!(f, "{}", self.num)
+            f.pad(&self.num.to_string())
         } else {
-            write!(f, "{}/{}", self.num, self.den)
+            f.pad(&format!("{}/{}", self.num, self.den))
         }
     }
 }
 
+/// The same as [`Display`](fmt::Display): the value is the whole state.
 impl fmt::Debug for Rational {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Display::fmt(self, f)
@@ -316,20 +324,21 @@ impl fmt::Debug for Rational {
 impl FromStr for Rational {
     type Err = Error;
 
-    /// Reads `n` or `n/d`: decimal integers, an optional sign on either, spaces around them and
-    /// around the bar; the result is in lowest terms (`"2/-4"` is `-1/2`).
+    /// Reads `n` or `n/d`: decimal integers, an optional sign on either, ASCII whitespace around
+    /// them and around the bar. Each integer as written has a magnitude below 2¹²⁷; the fraction is
+    /// then reduced (`"2/-4"` is `-1/2`) and must be in range.
     fn from_str(s: &str) -> Result<Self> {
         let parse_error = || Error::Parse {
             input: s.to_string(),
             expected: "an integer n or a fraction n/d of integers",
         };
         let integer = |t: &str| -> Result<i128> {
-            let t = t.trim();
+            let t = t.trim_matches(|c: char| c.is_ascii_whitespace());
             let digits = t.strip_prefix(['+', '-']).unwrap_or(t);
             if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
                 return Err(parse_error());
             }
-            // More digits than an i128 holds overflow in any case.
+            // Only the size of the integer can fail here: the text is a sign and digits.
             t.parse::<i128>().map_err(|_| Error::Overflow {
                 operation: "rational parsing",
             })
@@ -417,6 +426,16 @@ mod tests {
         assert_eq!("-5".parse(), Ok(r(-5, 1)));
         assert_eq!(r(-1, 2).to_string(), "-1/2");
         assert_eq!(r(4, 2).to_string(), "2");
+        assert_eq!(format!("[{:>6}]", r(1, 2)), "[   1/2]");
+        assert_eq!(format!("[{:<4}]", r(-3, 1)), "[-3  ]");
+        assert!(matches!(
+            "\u{3000}1/2".parse::<Rational>(),
+            Err(Error::Parse { .. })
+        ));
+        assert_eq!(
+            format!("{}1/{}2", "0".repeat(40), "0".repeat(40)).parse(),
+            Ok(r(1, 2))
+        );
         assert!(matches!(
             "1/x".parse::<Rational>(),
             Err(Error::Parse { .. })

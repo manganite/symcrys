@@ -196,8 +196,10 @@ Library code is everything in `src/` except `#[cfg(test)]` modules.
 - **Where tests sit.** Unit tests are a `#[cfg(test)] mod tests` in their module. Integration tests
   in `tests/` are named by what they check, one domain per file, with shared helpers in
   `tests/common/`; their kind is given by the suffix: `_reference` re-parse print transcriptions,
-  `_audit` cover exhaustively, `_pins` compare with pins. Consistency tests compare the crate with
-  itself under a change that must not matter; they find contradictions, not wrong values.
+  `_audit` cover exhaustively, `_pins` compare with pins, `_properties` check laws (exactness,
+  group axioms, invariances) on generated input with `proptest`. Consistency tests compare the
+  crate with itself under a change that must not matter; they find contradictions, not wrong
+  values.
 - **Benchmarks** in `benches/` time first and repeated calls, rank-4 tensor forms and catalogue
   operations per setting. They are dev-only and guide optimisation.
 
@@ -246,3 +248,5 @@ and §5.
 - **Exact rationals** (`math::Rational`) are in lowest terms with a positive denominator, and
   numerator and denominator have a magnitude below 2⁶³, so that negation never fails. Every
   intermediate value of their arithmetic is exact; a result out of range is `Error::Overflow`.
+  An operator is implemented only where it cannot fail (`-x`); addition, subtraction,
+  multiplication and division are `checked_*` and return a `Result`.
