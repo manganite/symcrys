@@ -2,6 +2,15 @@
 //! Miller and Miller–Bravais indices, angles, and exact changes of basis and origin.
 
 mod cell;
+mod cells;
+mod change;
 
 pub use cell::{CellAngles, CellParameters, Lattice, PlaneCellParameters};
+pub use cells::{
+    BodyCentredTetragonalCell, BravaisLattice, CellChoice, CentredCubicCell,
+    CentredOrthorhombicCell, HexagonalCell, LatticeCell, MonoclinicCell, OrthorhombicSetting,
+    PrimitiveTetragonalCell, RhombohedralCell, RhombohedralSetting, TripleHexagonalCell,
+    UniqueAxis, cell_transformation,
+};
+pub use change::CoordinateChange;
 pub mod indices;

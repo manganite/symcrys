@@ -25,6 +25,13 @@ These cases are covered by `tests/checked_arithmetic.rs`.
   symcrys computes in safe integers and refuses a value or an intermediate one
   beyond 2⁵³. A factor too large for the range is an overflow.
 
+- `cell_transformation` gives P exactly, as rationals, where symcrys gives the
+  nearest floating-point numbers; a cell is a `LatticeCell` of one Bravais
+  lattice, so that a combination of fields that symcrys refuses when it is
+  called cannot be written, and cells of two different lattices are
+  `Error::InvalidInput`.
+
 These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
-`crates/symcrys-next/src/lattice/indices.rs` and
+`crates/symcrys-next/src/lattice/indices.rs`,
+`crates/symcrys-next/tests/cells_reference.rs` and
 `crates/symcrys-next/src/math/trig.rs`.
