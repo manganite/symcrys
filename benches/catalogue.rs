@@ -4,7 +4,10 @@ use std::hint::black_box;
 use std::time::Instant;
 
 use symcrys::magnetic::{MagneticPointGroupKey, SettingOptions};
-use symcrys::{PointGroupKey, TensorKind, TensorSpec, magnetic, tensor_form};
+use symcrys::{
+    CartesianOperation, PointGroupKey, TensorKind, TensorPropertyName, TensorSpec, magnetic,
+    orbit_of, point_group_of, site_symmetry_of, tensor_form, tensor_form_of,
+};
 
 fn measure<T>(label: &str, iterations: u32, mut query: impl FnMut() -> T) {
     let start = Instant::now();
@@ -34,4 +37,20 @@ fn main() {
     measure("rank-four tensor", 100, || {
         tensor_form(black_box(PointGroupKey::PgMBar3M), black_box(spec)).unwrap()
     });
+
+    let ops: Vec<CartesianOperation> = symcrys::operations(PointGroupKey::PgMBar3M)
+        .iter()
+        .map(Into::into)
+        .collect();
+    measure(
+        "caller group (identify + site + orbit + piezo)",
+        200,
+        || {
+            let pg = point_group_of(black_box(&ops)).unwrap();
+            let site = site_symmetry_of(black_box(&ops), black_box([1.0, 1.0, 0.0])).unwrap();
+            let orb = orbit_of(black_box(&ops), black_box([1.0, 1.0, 0.0])).unwrap();
+            let tf = tensor_form_of(black_box(&ops), TensorPropertyName::Piezoelectric).unwrap();
+            (pg, site, orb, tf)
+        },
+    );
 }
