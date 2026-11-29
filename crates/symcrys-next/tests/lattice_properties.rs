@@ -9,6 +9,14 @@ use symcrys_next::Error;
 use symcrys_next::lattice::{CellParameters, Lattice};
 use symcrys_next::math::Matrix;
 
+/// Angles come from the platform's `atan2` (GUIDE.md §10): two computations of one angle agree
+/// within this many degrees.
+const LIBRARY_DEGREES: f64 = 1e-10;
+
+/// A cell from its parameters goes through `sin` and `cos` of the platform: its basis agrees with
+/// another computation within this, relative to the largest edge.
+const LIBRARY_RELATIVE: f64 = 1e-14;
+
 fn pow2(k: i32) -> f64 {
     f64::from_bits(u64::try_from(k + 1023).unwrap() << 52)
 }
@@ -27,7 +35,9 @@ fn parameters() -> impl Strategy<Value = CellParameters> {
             beta,
             gamma,
         })
-        .prop_filter("a cell", |p| p.angles().is_cell(0.05).unwrap_or(false))
+        .prop_filter("a cell", |p| {
+            p.angles().is_cell_with_volume_ratio(0.05).unwrap_or(false)
+        })
 }
 
 fn index() -> impl Strategy<Value = [f64; 3]> {
@@ -61,7 +71,7 @@ proptest! {
         let old = symcrys::LatticeParameters { a: p.a, b: p.b, c: p.c, alpha: p.alpha, beta: p.beta, gamma: p.gamma };
         let old_basis = symcrys::lattice_from_parameters(old).unwrap();
         let size = p.a.max(p.b).max(p.c);
-        prop_assert!(close_matrix(lattice.basis(), &old_basis, size, 1e-14), "{:?} against {old_basis:?}", lattice.basis());
+        prop_assert!(close_matrix(lattice.basis(), &old_basis, size, LIBRARY_RELATIVE), "{:?} against {old_basis:?}", lattice.basis());
         let basis = *lattice.basis().rows();
         let back = lattice.parameters();
         let old_back = symcrys::lattice_parameters(basis).unwrap();
@@ -69,7 +79,7 @@ proptest! {
             prop_assert!(relative(x, y) <= 4.0 * f64::EPSILON, "{x} against {y}");
         }
         for (x, y) in [(back.alpha, old_back.alpha), (back.beta, old_back.beta), (back.gamma, old_back.gamma)] {
-            prop_assert!((x - y).abs() <= 1e-11, "{x} against {y}");
+            prop_assert!((x - y).abs() <= LIBRARY_DEGREES, "{x} against {y}");
         }
         let g = lattice.metric().unwrap();
         prop_assert!(close_matrix(&g, &symcrys::metric_tensor(basis).unwrap(), size * size, 1e-14));
@@ -78,9 +88,9 @@ proptest! {
         let r_size = old_r.iter().flatten().fold(0.0_f64, |m, x| m.max(x.abs()));
         prop_assert!(close_matrix(&r, &old_r, r_size, 1e-12), "{r:?} against {old_r:?}");
         let angle = lattice.angle_between_directions(u, v).unwrap();
-        prop_assert!((angle - symcrys::angle_between_directions(basis, u, v).unwrap()).abs() <= 1e-10);
+        prop_assert!((angle - symcrys::angle_between_directions(basis, u, v).unwrap()).abs() <= LIBRARY_DEGREES);
         let angle = lattice.angle_between_planes(u, v).unwrap();
-        prop_assert!((angle - symcrys::angle_between_planes(basis, u, v).unwrap()).abs() <= 1e-10);
+        prop_assert!((angle - symcrys::angle_between_planes(basis, u, v).unwrap()).abs() <= LIBRARY_DEGREES);
         let n = lattice.face_normal(u).unwrap();
         let old_n = symcrys::face_normal(basis, u).unwrap();
         prop_assert!(n.components().iter().zip(old_n).all(|(x, y)| (x - y).abs() <= 1e-12), "{n:?} against {old_n:?}");
@@ -93,15 +103,20 @@ proptest! {
             prop_assert!(relative(x, y) <= 8.0 * f64::EPSILON, "{x} against {y}");
         }
         for (x, y) in [(back.alpha, p.alpha), (back.beta, p.beta), (back.gamma, p.gamma)] {
-            prop_assert!((x - y).abs() <= 1e-10, "{x} against {y}");
+            prop_assert!((x - y).abs() <= LIBRARY_DEGREES, "{x} against {y}");
         }
     }
 
     #[test]
     fn the_reciprocal_basis_is_dual_to_the_basis(p in parameters()) {
         let lattice = p.lattice().unwrap();
-        let product = lattice.basis().transpose().checked_mul(&lattice.reciprocal().unwrap()).unwrap();
-        prop_assert!(product.max_deviation(&Matrix::identity()) <= 1e-12, "{product:?}");
+        let reciprocal = lattice.reciprocal().unwrap();
+        let product = lattice.basis().transpose().checked_mul(&reciprocal).unwrap();
+        // The rounding of an inverse grows with the condition number ‖A‖·‖A⁻¹‖ of the basis.
+        let frobenius = |m: &Matrix<f64, 3>| m.rows().iter().flatten().map(|x| x * x).sum::<f64>().sqrt();
+        let condition = frobenius(lattice.basis()) * frobenius(&reciprocal);
+        let bound = 16.0 * f64::EPSILON * condition;
+        prop_assert!(product.max_deviation(&Matrix::identity()) <= bound, "{product:?}, bound {bound:e}");
     }
 
     #[test]

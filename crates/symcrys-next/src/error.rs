@@ -20,7 +20,8 @@ pub enum Error {
         operation: &'static str,
     },
     /// A matrix without inverse where one is needed: its determinant is zero, or, for an integral
-    /// inverse, not `1` or `-1`.
+    /// inverse, not `1` or `-1`; a basis whose ratio of the determinant to the product of the edge
+    /// lengths is at most `SINGULAR_RATIO`.
     Singular {
         /// The operation that needs the inverse.
         operation: &'static str,

@@ -91,7 +91,7 @@ fn check_space(pin: &ApiPin) -> bool {
                 .get(1)
                 .and_then(|o| o.get("minVolumeRatio"))
                 .map_or(0.0, number);
-            match (angles.is_cell(min), expected) {
+            match (angles.is_cell_with_volume_ratio(min), expected) {
                 (Ok(b), Some(e)) => Some(b) == e.as_bool(),
                 (Err(_), None) => true,
                 _ => false,

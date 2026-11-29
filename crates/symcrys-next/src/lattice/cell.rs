@@ -6,13 +6,20 @@
 //! range of `f64` keeps the digits of the plain formulas.
 
 use crate::error::{Error, Result};
+use crate::math::matrix::assert_small;
 use crate::math::trig::{atan2_deg, cos_deg, sin_deg};
 use crate::math::{Ext, Matrix, Vector, dot_ext, ext, leibniz_ext, unit_ext};
 use crate::tolerances::{FLAT_CELL_RADICAND, FLAT_CELL_RATIO, SINGULAR_RATIO};
 
 /// A lattice: a basis of `N` edge vectors, the columns of a Cartesian matrix, of finite entries and
 /// not singular (the ratio of the determinant to the product of the edge lengths above
-/// [`SINGULAR_RATIO`]).
+/// [`SINGULAR_RATIO`]). `N` is 1, 2 or 3; another `N` is refused when the program is built:
+///
+/// ```compile_fail
+/// use symcrys_next::lattice::Lattice;
+/// use symcrys_next::math::Matrix;
+/// let _ = Lattice::new(Matrix::<f64, 4>::identity());
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Lattice<const N: usize> {
     basis: Matrix<f64, N>,
@@ -65,7 +72,7 @@ impl PlaneCellParameters {
     /// # Errors
     ///
     /// [`Error::NotFinite`] for a parameter that is not finite; [`Error::InvalidInput`] for an
-    /// edge length that is not positive or a γ outside (0°, 180°) or with sin γ below
+    /// edge length that is not positive or a γ outside (0°, 180°) or with sin γ at most
     /// [`FLAT_CELL_RATIO`]; [`Error::OutOfRange`] for an entry beyond the range of `f64`.
     pub fn lattice(&self) -> Result<Lattice<2>> {
         Lattice::<2>::from_plane_parameters(self)
@@ -96,13 +103,24 @@ impl CellAngles {
     }
 
     /// Whether the angles belong to a cell: each between 0° and 180°, and the axes not in one plane
-    /// (V/(abc) above [`FLAT_CELL_RATIO`]), and V/(abc) at least `min_volume_ratio`.
+    /// (V/(abc) above [`FLAT_CELL_RATIO`]).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFinite`] for an angle that is not finite.
+    pub fn is_cell(&self) -> Result<bool> {
+        self.is_cell_with_volume_ratio(0.0)
+    }
+
+    /// Whether the angles belong to a cell, as [`is_cell`](Self::is_cell), whose V/(abc) is at
+    /// least `min_volume_ratio` (from 0 to 1): a limit an application sets to avoid nearly flat
+    /// cells. The ratio is checked before the angles.
     ///
     /// # Errors
     ///
     /// [`Error::NotFinite`] for an angle that is not finite; [`Error::InvalidInput`] for a
     /// `min_volume_ratio` outside `[0, 1]`.
-    pub fn is_cell(&self, min_volume_ratio: f64) -> Result<bool> {
+    pub fn is_cell_with_volume_ratio(&self, min_volume_ratio: f64) -> Result<bool> {
         let operation = "cell angles";
         if ![self.alpha, self.beta, self.gamma]
             .iter()
@@ -174,6 +192,7 @@ impl<const N: usize> Lattice<N> {
     /// longer than `f64::MAX`; [`Error::Singular`] for a basis whose ratio of the determinant to the
     /// product of the edge lengths is at most [`SINGULAR_RATIO`].
     pub fn new(basis: impl Into<Matrix<f64, N>>) -> Result<Self> {
+        assert_small::<N>();
         let basis = basis.into();
         let operation = "lattice basis";
         let rows = basis.rows();
@@ -311,16 +330,18 @@ impl<const N: usize> Lattice<N> {
         self.basis.column(j)
     }
 
-    /// The length of edge `j`; finite and positive for a valid basis (checked at construction).
+    /// The length of edge `j`.
     fn edge_length(&self, j: usize) -> f64 {
-        self.edge(j).norm().unwrap_or(f64::INFINITY)
+        self.edge(j)
+            .norm()
+            .expect("a lattice has edges of finite length (checked at construction)")
     }
 
     /// The Cartesian unit vector of edge `j`.
     fn edge_unit(&self, j: usize) -> Vector<f64, N> {
         self.edge(j)
             .normalize()
-            .unwrap_or_else(|_| Vector::new([0.0; N]))
+            .expect("a lattice has no zero edge (checked at construction)")
     }
 }
 
@@ -354,7 +375,7 @@ impl Lattice<3> {
     fn from_parameters(p: &CellParameters) -> Result<Self> {
         let operation = "lattice from parameters";
         check_edges(&[p.a, p.b, p.c], operation)?;
-        if !p.angles().is_cell(0.0)? {
+        if !p.angles().is_cell()? {
             return Err(Error::InvalidInput {
                 operation,
                 reason: "the angles give no cell",
@@ -402,7 +423,7 @@ impl Lattice<2> {
     /// # Errors
     ///
     /// [`Error::NotFinite`] for a parameter that is not finite; [`Error::InvalidInput`] for an
-    /// edge length that is not positive or a γ outside (0°, 180°) or with sin γ below
+    /// edge length that is not positive or a γ outside (0°, 180°) or with sin γ at most
     /// [`FLAT_CELL_RATIO`]; [`Error::OutOfRange`] for an entry beyond the range of `f64`.
     fn from_plane_parameters(p: &PlaneCellParameters) -> Result<Self> {
         let operation = "lattice from parameters";
@@ -411,7 +432,7 @@ impl Lattice<2> {
             return Err(Error::NotFinite { operation });
         }
         let sg = sin_deg(p.gamma);
-        if !(p.gamma > 0.0 && p.gamma < 180.0 && sg >= FLAT_CELL_RATIO) {
+        if !(p.gamma > 0.0 && p.gamma < 180.0 && sg > FLAT_CELL_RATIO) {
             return Err(Error::InvalidInput {
                 operation,
                 reason: "the angle gives no cell",
@@ -532,13 +553,20 @@ mod tests {
     #[test]
     fn cells_are_refused_where_the_angles_give_none() {
         let angles = |alpha, beta, gamma| CellAngles { alpha, beta, gamma };
-        assert_eq!(angles(90.0, 90.0, 120.0).is_cell(0.0), Ok(true));
-        assert_eq!(angles(90.0, 90.0, 180.0).is_cell(0.0), Ok(false));
-        assert_eq!(angles(120.0, 120.0, 120.0).is_cell(0.0), Ok(false));
-        assert_eq!(angles(60.0, 60.0, 60.0).is_cell(0.0), Ok(true));
-        assert_eq!(angles(60.0, 60.0, 60.0).is_cell(0.8), Ok(false));
-        assert!(angles(f64::NAN, 90.0, 90.0).is_cell(0.0).is_err());
-        assert!(angles(90.0, 90.0, 90.0).is_cell(1.5).is_err());
+        assert_eq!(angles(90.0, 90.0, 120.0).is_cell(), Ok(true));
+        assert_eq!(angles(90.0, 90.0, 180.0).is_cell(), Ok(false));
+        assert_eq!(angles(120.0, 120.0, 120.0).is_cell(), Ok(false));
+        assert_eq!(angles(60.0, 60.0, 60.0).is_cell(), Ok(true));
+        assert_eq!(
+            angles(60.0, 60.0, 60.0).is_cell_with_volume_ratio(0.8),
+            Ok(false)
+        );
+        assert!(angles(f64::NAN, 90.0, 90.0).is_cell().is_err());
+        assert!(
+            angles(90.0, 90.0, 90.0)
+                .is_cell_with_volume_ratio(1.5)
+                .is_err()
+        );
         let plane = PlaneCellParameters {
             a: 2.0,
             b: 3.0,

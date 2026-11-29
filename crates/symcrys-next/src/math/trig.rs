@@ -37,9 +37,9 @@ fn exact_cos(reduced: f64) -> Option<f64> {
         .map(|&(_, value)| value)
 }
 
-/// `x` modulo 360, in `[0, 360)`, exactly.
+/// `x` modulo 360, in `[0, 360)`: the remainder is exact; adding 360 to a negative one rounds,
+/// so that an angle within 10⁻¹³ of a multiple of 360° below zero may become that multiple.
 fn reduce(x: f64) -> f64 {
-    // The remainder of two doubles is exact.
     let r = x % 360.0;
     if r < 0.0 { r + 360.0 } else { r + 0.0 }
 }
@@ -53,7 +53,8 @@ pub(crate) fn cos_deg(x: f64) -> f64 {
 /// The sine of `x` degrees, for a finite `x`.
 #[must_use]
 pub(crate) fn sin_deg(x: f64) -> f64 {
-    // sin x = cos(90° − x), exactly where the table applies to the reduced angle.
+    // sin x = cos(90° − x): the shift is exact at the angles of the table, and may round an angle
+    // within 10⁻¹³ of one onto it, an absolute change of the sine below 10⁻¹⁵.
     let r = reduce(x);
     let shifted = if r <= 90.0 { 90.0 - r } else { 450.0 - r };
     exact_cos(shifted).unwrap_or_else(|| (x / DEGREES).sin())

@@ -291,6 +291,28 @@ proptest! {
     }
 
     #[test]
+    fn norms_whose_sum_of_squares_is_not_a_double_are_correctly_rounded(
+        v in prop::array::uniform3(-(1_i64 << 30)..(1 << 30)),
+    ) {
+        // Σ v_i² < 3·2⁶⁰ is exact in u128 but not in f64. The norm n = m·2^e is correctly rounded
+        // iff the exact sum lies between the squares of the midpoints (2m ± 1)·2^(e-1).
+        let s: u128 = v.iter().map(|&x| u128::from(x.unsigned_abs()).pow(2)).sum();
+        #[allow(clippy::cast_precision_loss)]
+        let n = Vector::new(v.map(|x| x as f64)).norm().unwrap();
+        if s == 0 {
+            prop_assert_eq!(n, 0.0);
+        } else {
+            let bits = n.to_bits();
+            let e = i32::try_from((bits >> 52) & 0x7ff).unwrap() - 1075;
+            let m = u128::from((bits & ((1 << 52) - 1)) | (1 << 52));
+            // n = m·2^e with e < 0 here; compare (2m ± 1)² with s·2^(2 - 2e).
+            let shift = u32::try_from(2 - 2 * e).unwrap();
+            let scaled = s << shift;
+            prop_assert!((2 * m - 1).pow(2) < scaled && scaled < (2 * m + 1).pow(2), "{v:?}: {n}");
+        }
+    }
+
+    #[test]
     fn integer_entries_give_the_exact_determinant_and_the_correctly_rounded_inverse(
         m in prop::array::uniform3(prop::array::uniform3(-(1_i64 << 16)..(1 << 16))),
     ) {
@@ -378,6 +400,16 @@ proptest! {
         }
         prop_assert!((n - old_n).abs() <= 4.0 * f64::EPSILON * n, "{n} against {old_n}");
     }
+}
+
+#[test]
+#[allow(clippy::float_cmp)]
+fn the_fused_multiply_add_is_correctly_rounded() {
+    // 0.1 · 10 − 1 is 2⁻⁵⁴ exactly, which only a single rounding gives.
+    assert_eq!(0.1_f64.mul_add(10.0, -1.0), pow2(-54));
+    // The exact error of a product: x² − RN(x²) for x = 1 + 2⁻²⁷.
+    let x = 1.0 + pow2(-27);
+    assert_eq!(x.mul_add(x, -(x * x)), pow2(-54));
 }
 
 #[test]

@@ -7,8 +7,9 @@
 //! exponent, so a result is the same bits as the plain `f64` computation in the same order
 //! wherever that one stays within the normal range, and right where it would overflow or
 //! underflow on the way. A result in the subnormal range is rounded twice, to 53 bits and then to
-//! the subnormal grid, and can differ from the correctly rounded value by one unit there. No
-//! function of a platform's library (`hypot`, `log2`, `powi`) is used.
+//! the subnormal grid, and can differ from the correctly rounded value by one unit there. Norms and
+//! unit vectors are more accurate than the plain formula: their sums of squares are computed in
+//! double-double precision. No function of a platform's library (`hypot`, `log2`, `powi`) is used.
 
 use super::matrix::{Matrix, Vector, assert_small, permutations};
 use crate::error::{Error, Result};
@@ -240,8 +241,8 @@ fn two_sum(a: f64, b: f64) -> (f64, f64) {
 
 /// `sqrt(Σ w_i²)` for components of magnitude below 2: the sum of squares in double-double
 /// precision (each square and its exact error by a fused multiply-add, which is correctly rounded
-/// on every platform) and the square root corrected once, so that the result is within a small
-/// fraction of a unit in the last place of the exact norm.
+/// on every platform) and the square root corrected once, so that the result is the correctly
+/// rounded norm except in rare cases near the midpoint of two doubles.
 fn hypot_scaled(w: &[f64]) -> f64 {
     let (mut hi, mut lo) = (0.0_f64, 0.0_f64);
     for &x in w {
@@ -345,7 +346,7 @@ impl<const N: usize> Vector<f64, N> {
     }
 
     /// The Euclidean norm `sqrt(Σ x_i²)`, with the sum of squares in double-double precision, so
-    /// that it is within a small fraction of a unit in the last place of the exact norm.
+    /// that it is correctly rounded except in rare cases near the midpoint of two doubles.
     ///
     /// # Errors
     ///

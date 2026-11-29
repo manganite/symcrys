@@ -18,7 +18,7 @@ pub const EPSILON: f64 = 1e-5;
 /// the unit of the entries and of the lengths of the edges relative to each other.
 pub const SINGULAR_RATIO: f64 = 1e-9;
 
-/// A cell is flat where V/(abc), in the plane sin γ, is below this.
+/// A cell is flat where V/(abc), in the plane sin γ, is at most this.
 pub const FLAT_CELL_RATIO: f64 = 1e-6;
 
 /// The square of [`FLAT_CELL_RATIO`], the bound of the radicand
