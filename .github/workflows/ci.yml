@@ -44,9 +44,10 @@ jobs:
 
   # The npm package as a user installs it (#242): packed, installed into an empty project, run in
   # Node as ES modules and by require, its declarations type-checked by TypeScript 6 and 7, and
-  # bundled for the browser and loaded in the runner's Chrome (scripts/check-package.mjs).
+  # loaded in the runner's Chrome, bundled and unbundled (scripts/check-package.mjs).
   package:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       matrix:
         node: [22, 24]

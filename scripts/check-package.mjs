@@ -6,14 +6,15 @@
 //   - runs the checks of scripts/check-package/ in Node, as ES modules and by require;
 //   - type-checks a TypeScript file against the installed declarations, with TypeScript 6 and 7,
 //     in the module resolutions NodeNext and Bundler, with the declarations themselves checked;
-//   - bundles the same checks for the browser with esbuild and loads the page in headless Chrome
-//     (the browser named by CHROME, or the first of google-chrome, chromium found on the PATH).
+//   - bundles the same checks for the browser with esbuild and loads the page in headless Chrome,
+//     and loads dist/ unbundled in a page by an import map, as the applications load it (the
+//     browser named by CHROME, or the first of google-chrome, chromium found on the PATH).
 
 import { execFileSync, spawn } from 'node:child_process';
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { basename, delimiter, dirname, join, relative, resolve, sep } from 'node:path';
+import { basename, delimiter, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
@@ -72,12 +73,16 @@ try {
   }
   const installed = join(project, 'node_modules', 'symcrys');
 
-  step('the tarball holds no test-only code, and the sources of its source maps', () => {
+  step('the tarball holds no test-only code, and the files its source maps name', () => {
     /** @type {string[]} */
     const found = [];
     for (const file of files(installed)) {
       const name = relative(installed, file).split(sep).join('/');
-      if (/\.test\.ts$|\.fixtures\.json$|\.pins\.json$|(^|\/)testUtils\//.test(name)) found.push(`test-only ${name}`);
+      if (/\.test\.|\.fixtures\.json$|\.pins\.json$|(^|\/)testUtils\//.test(name)) found.push(`test-only ${name}`);
+      const mapping = /\/\/# sourceMappingURL=(\S+)\s*$/.exec(name.endsWith('.js') ? readFileSync(file, 'utf8') : '');
+      if (mapping !== null && !existsSync(join(dirname(file), mapping[1]))) {
+        found.push(`${name} names ${mapping[1]}, which is not in the tarball`);
+      }
       if (name.endsWith('.map')) {
         const map = JSON.parse(readFileSync(file, 'utf8'));
         for (const source of map.sources) {
@@ -141,17 +146,26 @@ try {
     },
   );
   console.log(`${bundle === undefined ? 'FAIL' : 'ok  '} esbuild: the three entry points bundled for the browser`);
-  if (bundle !== undefined) {
-    const browser = findBrowser();
-    if (browser === undefined) {
-      errors.push('no browser: set CHROME to the path of Chrome or Chromium');
-    } else {
-      const outcome = await inBrowser(browser, bundle, project);
-      if (outcome === '{"failures":[]}') console.log('ok   Chrome: the bundle in a page');
-      else {
-        errors.push(`Chrome: the bundle in a page:\n${outcome}`);
-        console.log('FAIL Chrome: the bundle in a page');
+
+  const browser = findBrowser();
+  if (browser === undefined) {
+    errors.push('no browser: set CHROME to the path of Chrome or Chromium');
+  } else {
+    const site = await serve(project, bundle ?? '');
+    try {
+      for (const [what, path] of [
+        ...(bundle === undefined ? [] : [['Chrome: the bundle in a page', '/bundled.html']]),
+        ['Chrome: dist/ unbundled, by an import map', '/unbundled.html'],
+      ]) {
+        const outcome = await resultInBrowser(browser, `${site.url}${path}`);
+        if (outcome === '{"failures":[]}') console.log(`ok   ${what}`);
+        else {
+          errors.push(`${what}:\n${outcome}`);
+          console.log(`FAIL ${what}`);
+        }
       }
+    } finally {
+      site.close();
     }
   }
 } finally {
@@ -176,60 +190,109 @@ function findBrowser() {
 }
 
 /**
- * The text of #result once the page with the bundle has loaded in headless `browser`, or what went
- * wrong. The page is served from 127.0.0.1, so that the module script loads as on a web server.
- * @param {string} browser @param {string} bundle @param {string} project
- * @returns {Promise<string>}
+ * A page that runs browser.js and shows its result in #result; an error while a module loads (a
+ * module not found, an exception at load) is shown there too.
+ * @param {string} head what loads browser.js
+ * @returns {string}
  */
-async function inBrowser(browser, bundle, project) {
-  const page =
-    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>symcrys</title>' +
-    '<script type="module" src="./bundle.js"></script></head><body><pre id="result">not run</pre></body></html>';
+function page(head) {
+  return (
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>symcrys</title><script>' +
+    "addEventListener('error', (e) => { document.getElementById('result').textContent = JSON.stringify({ " +
+    "failures: [`while loading: ${e.error?.stack ?? e.message ?? e.target?.src ?? 'an error'}`] }); }, true);" +
+    `</script>${head}</head><body><pre id="result">not run</pre></body></html>`
+  );
+}
+
+/**
+ * Serves, on 127.0.0.1, the page with the bundle (/bundled.html), the page that loads dist/ of the
+ * installed package unbundled by an import map, as the applications load it (/unbundled.html), and
+ * the files of the project for the latter.
+ * @param {string} project @param {string} bundle
+ * @returns {Promise<{ url: string, close: () => void }>}
+ */
+async function serve(project, bundle) {
+  const dist = '/node_modules/symcrys/dist';
+  const imports = {
+    symcrys: `${dist}/index.js`,
+    'symcrys/magnetic': `${dist}/magnetic.js`,
+    'symcrys/plane': `${dist}/plane.js`,
+    'symcrys/package.json': '/node_modules/symcrys/package.json',
+  };
+  /** @type {Record<string, string>} */
+  const pages = {
+    '/bundled.html': page('<script type="module" src="/bundle.js"></script>'),
+    '/unbundled.html': page(
+      `<script type="importmap">${JSON.stringify({ imports })}</script><script type="module" src="/browser.js"></script>`,
+    ),
+  };
+  /** @type {Record<string, string>} */
+  const types = { '.js': 'text/javascript', '.json': 'application/json', '.html': 'text/html' };
   const server = createServer((request, response) => {
-    if (request.url === '/') response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(page);
-    else if (request.url === '/bundle.js')
-      response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }).end(bundle);
+    const path = new URL(request.url ?? '/', 'http://127.0.0.1').pathname;
+    const file = resolve(project, `.${decodeURIComponent(path)}`);
+    if (path in pages) response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(pages[path]);
+    else if (path === '/bundle.js') response.writeHead(200, { 'content-type': 'text/javascript' }).end(bundle);
+    else if (file.startsWith(project + sep) && existsSync(file) && extname(file) in types)
+      response.writeHead(200, { 'content-type': `${types[extname(file)]}; charset=utf-8` }).end(readFileSync(file));
     else response.writeHead(404).end();
   });
   await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
   const address = server.address();
   const port = typeof address === 'object' && address !== null ? address.port : 0;
-  try {
-    const { code, stdout, stderr } = await new Promise((done) => {
-      const child = spawn(browser, [
+  return { url: `http://127.0.0.1:${port}`, close: () => server.close() };
+}
+
+/**
+ * The text of #result once `url` has loaded in headless `browser`, or what went wrong. The browser
+ * runs in a process group of its own, killed as a whole after two minutes.
+ * @param {string} browser @param {string} url
+ * @returns {Promise<string>}
+ */
+async function resultInBrowser(browser, url) {
+  const { code, stdout, stderr } = await new Promise((done) => {
+    const child = spawn(
+      browser,
+      [
         '--headless',
         '--no-sandbox',
         '--disable-gpu',
         '--no-first-run',
         '--no-default-browser-check',
-        `--user-data-dir=${join(project, 'chrome')}`,
         '--virtual-time-budget=30000',
         '--dump-dom',
-        `http://127.0.0.1:${port}/`,
-      ]);
-      let out = '';
-      let err = '';
-      child.stdout.on('data', (chunk) => (out += chunk));
-      child.stderr.on('data', (chunk) => (err += chunk));
-      const timer = setTimeout(() => child.kill(), 120000);
-      child.on('error', (error) => {
-        clearTimeout(timer);
-        done({ code: -1, stdout: out, stderr: `${err}\n${error.message}` });
-      });
-      child.on('close', (code) => {
-        clearTimeout(timer);
-        done({ code, stdout: out, stderr: err });
-      });
+        url,
+      ],
+      { detached: process.platform !== 'win32' },
+    );
+    let out = '';
+    let err = '';
+    child.stdout.on('data', (chunk) => (out += chunk));
+    child.stderr.on('data', (chunk) => (err += chunk));
+    const timer = setTimeout(() => {
+      err += '\nkilled after 120 s';
+      try {
+        if (child.pid !== undefined && process.platform !== 'win32') process.kill(-child.pid, 'SIGKILL');
+        else child.kill('SIGKILL');
+      } catch {
+        child.kill('SIGKILL');
+      }
+    }, 120000);
+    child.on('error', (error) => {
+      clearTimeout(timer);
+      done({ code: -1, stdout: out, stderr: `${err}\n${error.message}` });
     });
-    const match = /<pre id="result">([\s\S]*?)<\/pre>/.exec(stdout);
-    if (match === null) return `${browser} exited with ${code} and printed no #result\n${stderr}`.trim();
-    return match[1]
-      .replaceAll('&lt;', '<')
-      .replaceAll('&gt;', '>')
-      .replaceAll('&quot;', '"')
-      .replaceAll('&#39;', "'")
-      .replaceAll('&amp;', '&');
-  } finally {
-    server.close();
-  }
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      done({ code, stdout: out, stderr: err });
+    });
+  });
+  const match = /<pre id="result">([\s\S]*?)<\/pre>/.exec(stdout);
+  if (match === null) return `${browser} exited with ${code} and printed no #result\n${stderr}`.trim();
+  return match[1]
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&quot;', '"')
+    .replaceAll('&#39;', "'")
+    .replaceAll('&amp;', '&');
 }

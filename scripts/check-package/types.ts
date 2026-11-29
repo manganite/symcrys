@@ -7,8 +7,8 @@ import { wyckoffPositions, type WyckoffPosition } from 'symcrys/plane';
 const key: PointGroupKey = '4/mmm';
 const group: PointGroup = pointGroup(key);
 const order: number = group.order;
-// @ts-expect-error PointGroup has no field `symbol`
-void group.symbol;
+// @ts-expect-error a field that no type of symcrys has
+void group.notAFieldOfPointGroup;
 
 const magnetic: MagneticPointGroup = magneticPointGroup("4/m'm'm'");
 const crystalClass: PointGroupKey = magnetic.crystalClass;

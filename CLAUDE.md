@@ -126,7 +126,7 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
 - **Gates**, run by CI on every pull request: on Node 22 and 24 `typecheck`, `typecheck:ts7`,
   `lint`, `format:check`, `test`, `build`, `check:dist`, `api:check`, and `package`
   (`npm run check:package`: the packed tarball installed into an empty project and run in Node, its
-  declarations type-checked, bundled for the browser and loaded in headless Chrome); `python` on
+  declarations type-checked, and loaded in headless Chrome, bundled and unbundled); `python` on
   Python 3.10 and the newest (bundle, sdist and wheel, install into a fresh environment,
   `mypy --strict`, `pytest`); and `docs` (`npm run docs:check` and `npm run docs:site`). A report
   names all eleven with their result, a skipped one as skipped. Not gates: `linkcheck` (external

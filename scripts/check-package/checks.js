@@ -1,6 +1,6 @@
 // The checks of the installed npm package, the same in Node (node.mjs, require.cjs) and in the
-// browser (browser.js): each entry point reports the version of the installed package.json and
-// answers one question whose answer is printed. Run by scripts/check-package.mjs in an empty
+// browser (browser.js): each entry point reports the version of the installed package.json, and
+// its numbers of groups and the answer to one call are those printed. Run by scripts/check-package.mjs in an empty
 // project, where 'symcrys' is the installed tarball.
 
 /**
