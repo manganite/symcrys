@@ -87,9 +87,10 @@ Library code is everything in `packages/ts/src` except test-only code ("Correctn
   `audit/` may read sibling checkouts; they are run by hand, never by the build, the tests or CI.
 - **Integers in doubles, BigInt only to decide.** Integers of the API (indices, matrices W,
   numerators and denominators) are computed in checked arithmetic, and a value beyond the safe
-  integers is a RangeError, not a rounded number. BigInt is used only for an exact decision where
-  the rounding of doubles would hide the answer (`metricCheck.ts`: det W, and whether W keeps a
-  metric), never for a value that is returned; ESLint allows it nowhere else.
+  integers is a RangeError, not a rounded number. BigInt is computed with only for an exact
+  decision where the rounding of doubles would hide the answer (`metricCheck.ts`: det W, and
+  whether W keeps a metric), never for a value that is returned; ESLint allows it nowhere else.
+  Recognising a BigInt that a caller passes, to name it in an error message, is no computation.
 
 ## 5. The API
 

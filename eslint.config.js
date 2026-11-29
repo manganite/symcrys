@@ -28,7 +28,8 @@ const RESTRICTED_GLOBALS = [
 const BIGINT_MESSAGE = 'BigInt only for an exact decision, in metricCheck.ts (GUIDE.md, "Library code").';
 const RESTRICTED_BIGINT = [
   { selector: 'Literal[bigint]', message: BIGINT_MESSAGE },
-  { selector: "CallExpression[callee.name='BigInt']", message: BIGINT_MESSAGE },
+  // Every reference: a call, BigInt.asIntN, BigInt passed as a value, the BigInt arrays.
+  { selector: 'Identifier[name=/^(BigInt|BigInt64Array|BigUint64Array)$/]', message: BIGINT_MESSAGE },
   { selector: 'TSBigIntKeyword', message: BIGINT_MESSAGE },
 ];
 const BIGINT_ALLOWED = ['packages/ts/src/metricCheck.ts'];
