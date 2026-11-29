@@ -570,8 +570,8 @@ impl<const N: usize> Matrix<Rational, N> {
         Ok((Matrix(k), l))
     }
 
-    /// The exact determinant: `det K / (L₀ · … · L_{N-1})` of the integer matrix `K` of
-    /// [`scaled_to_integers`](Self::scaled_to_integers).
+    /// The exact determinant: `det K / (L₀ · … · L_{N-1})`, where row `i` of the integer matrix
+    /// `K` is row `i` of `self` times `L_i`, the least common multiple of its denominators.
     ///
     /// # Errors
     ///
@@ -584,7 +584,8 @@ impl<const N: usize> Matrix<Rational, N> {
     }
 
     /// The exact inverse: entry `(i, j)` is `C_ji(K) · L_j / det K` for the cofactors `C` of the
-    /// integer matrix `K` of [`scaled_to_integers`](Self::scaled_to_integers).
+    /// integer matrix `K` whose row `i` is row `i` of `self` times `L_i`, the least common
+    /// multiple of its denominators.
     ///
     /// # Errors
     ///
