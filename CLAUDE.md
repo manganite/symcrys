@@ -125,7 +125,8 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   `main`, merged with a merge commit (no squash).
 - **Gates**, run by CI on every pull request: on Node 22 and 24 `typecheck`, `typecheck:ts7`,
   `lint`, `format:check`, `test`, `build`, `check:dist`, `api:check`; `python` on Python 3.10 and
-  the newest (bundle, sdist and wheel, install into a fresh environment, `mypy --strict`, `pytest`);
+  the newest (bundle, sdist and wheel, install into a fresh environment, `mypy --strict`, `pytest`),
+  on Linux x86-64 and, with the wheel built there, on Windows x86-64, macOS arm64 and Linux arm64;
   and `docs` (`npm run docs:check` and `npm run docs:site`). A report names all ten with their
   result, a skipped one as skipped. Not gates: `linkcheck` (external links; a red run is still
   looked at and a dead link fixed) and `coverage` (a report of untested paths, no percentage to
@@ -161,11 +162,12 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
 ## Repository settings
 
 - The ruleset `main` allows changes only through a pull request, merged with a merge commit, with
-  `gates (22)`, `gates (24)`, `python (3.10)`, `python (3.x)` and `docs` green on a branch up to date
-  with `main`; no force push, no deletion. It requires no approval, since GitHub does not let the
-  owner approve their own pull requests; the maintainer's OK stays a process rule. Admins may bypass
-  only through a pull request (e.g. when a check itself is broken). Squash and rebase merges are
-  off; head branches are deleted after merge.
+  `gates (22)`, `gates (24)`, `python (3.10)`, `python (3.x)`, `python (V, P)` for V `3.10` and
+  `3.x` and P `windows-x64`, `macos-arm64` and `linux-arm64`, and `docs` green on a branch up to
+  date with `main`; no force push, no deletion. It requires no approval, since GitHub does not let
+  the owner approve their own pull requests; the maintainer's OK stays a process rule. Admins may
+  bypass only through a pull request (e.g. when a check itself is broken). Squash and rebase merges
+  are off; head branches are deleted after merge.
 - GitHub Pages has the source "GitHub Actions"; the environment `github-pages` has a deployment rule
   for tags `v*.*.*`.
 

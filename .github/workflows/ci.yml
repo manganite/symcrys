@@ -111,6 +111,60 @@ jobs:
       - name: Test (pytest, against the installed wheel)
         working-directory: packages/python
         run: /tmp/venv/bin/pytest -p no:cacheprovider
+      - name: Keep the wheel for the other platforms
+        if: matrix.python == '3.x'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wheel
+          path: packages/python/dist/*.whl
+          if-no-files-found: error
+
+  # The gate python on the other platforms (#242): the wheel built above, installed on Windows x64,
+  # macOS arm64 and Linux arm64 with Python 3.10 and the newest, type-checked and tested there.
+  # quickjs-ng, the one dependency with native code, has wheels for these platforms.
+  python-platforms:
+    needs: python
+    name: python (${{ matrix.python }}, ${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.x']
+        platform: [windows-x64, macos-arm64, linux-arm64]
+        include:
+          - platform: windows-x64
+            runner: windows-latest
+          - platform: macos-arm64
+            runner: macos-latest
+          - platform: linux-arm64
+            runner: ubuntu-24.04-arm
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Get the wheel
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wheel
+          path: wheel
+      - name: Install the wheel and the test tools
+        run: |
+          python -m venv venv
+          if [ -d venv/Scripts ]; then bin=venv/Scripts; else bin=venv/bin; fi
+          echo "VENV_BIN=$PWD/$bin" >> "$GITHUB_ENV"
+          "$bin/python" -m pip install wheel/*.whl pytest mypy -c packages/python/requirements-ci.txt
+      - name: Type check (mypy)
+        working-directory: packages/python
+        run: '"$VENV_BIN/python" -m mypy'
+      - name: Test (pytest, against the installed wheel)
+        working-directory: packages/python
+        run: '"$VENV_BIN/python" -m pytest -p no:cacheprovider'
 
   # The documentation site (docs/, #29): TypeDoc fails on an undocumented export, a broken link
   # or a referenced type that is not exported; the Python docstrings must be those written from

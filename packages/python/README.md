@@ -34,5 +34,6 @@ magnetic.allowed_properties("m'm'2")           # six of the eight names, 'ferrom
 started, the two readings of a key, the conventions and their print sources, tensors and named
 properties, the example notebook on second-harmonic generation at surfaces, and the reference.
 
-Python 3.10 or later. quickjs-ng has no wheel for macOS on Intel; pip builds it from source there
-(a C compiler is needed). Licence: MIT.
+Python 3.10 or later. Tested with Python 3.10 and the newest on Linux (x86-64 and arm64), Windows
+(x86-64) and macOS (arm64). quickjs-ng has no wheel for macOS on Intel; pip builds it from source
+there (a C compiler is needed), and that platform is not tested. Licence: MIT.
