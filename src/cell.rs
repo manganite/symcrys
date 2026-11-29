@@ -2,9 +2,10 @@
 
 use crate::error::{ErrorKind, Result, SymcrysError};
 use crate::linalg::{
-    IntMat3, Mat3, Vec3, apply, check_finite_mat3, check_finite_vec3, clean_zero, cross, dot,
-    inverse, is_singular, multiply, norm, transpose,
+    IntMat3, Mat3, Vec3, check_finite_mat3, check_finite_vec3, clean_zero, column_lengths, cross,
+    dot, inverse, is_singular, norm, normalize, transpose, unit_columns,
 };
+use crate::metric_check::{check_lattice_operation, keeps_metric};
 use crate::tolerances::{FLAT_CELL_RADICAND, ToleranceKind, ToleranceOptions};
 
 /// Lattice parameters of a unit cell: edge lengths `a, b, c` and angles `alpha, beta, gamma` in degrees.
@@ -208,6 +209,12 @@ pub fn lattice_from_parameters(parameters: LatticeParameters) -> Result<Mat3> {
 
 fn check_basis(basis: Mat3, who: &str) -> Result<Mat3> {
     check_finite_mat3(basis, who)?;
+    if !column_lengths(basis).iter().all(|l| l.is_finite()) {
+        return Err(SymcrysError::new(
+            ErrorKind::InvalidGeometry,
+            format!("{who}: an edge of the basis is longer than the largest finite f64"),
+        ));
+    }
     if is_singular(basis) {
         return Err(SymcrysError::new(
             ErrorKind::InvalidGeometry,
@@ -225,8 +232,70 @@ const fn columns(basis: Mat3) -> [Vec3; 3] {
     ]
 }
 
+fn scaled_vec3(v: Vec3) -> Vec3 {
+    let m = v[0].abs().max(v[1].abs()).max(v[2].abs());
+    [v[0] / m, v[1] / m, v[2] / m]
+}
+
 fn angle_of(u: Vec3, v: Vec3) -> f64 {
-    clean_zero(norm(cross(u, v)).atan2(dot(u, v)).to_degrees())
+    let p = scaled_vec3(u);
+    let q = scaled_vec3(v);
+    clean_zero(norm(cross(p, q)).atan2(dot(p, q)).to_degrees())
+}
+
+#[allow(clippy::cast_precision_loss)]
+fn binary_f64(x: f64) -> (f64, i32) {
+    let bits = x.to_bits();
+    let exp_bits = i32::try_from((bits >> 52) & 0x7ff).expect("11-bit exponent fits");
+    let frac = bits & ((1_u64 << 52) - 1);
+    let sign = if (bits >> 63) != 0 { -1.0 } else { 1.0 };
+    let (mant_bits, exp) = if exp_bits == 0 {
+        let lz = i32::try_from(frac.leading_zeros()).expect("u64 leading_zeros <= 64");
+        let shift = 52 - (63 - lz);
+        (
+            frac << u32::try_from(shift).expect("non-negative shift"),
+            -1022 - shift,
+        )
+    } else {
+        (frac | (1_u64 << 52), exp_bits - 1023)
+    };
+    let m = sign * ((mant_bits as f64) / ((1_u64 << 52) as f64));
+    (m, exp)
+}
+
+fn scaled_sum(u: Mat3, x: Vec3, lengths: Vec3, reciprocal: bool) -> Vec3 {
+    let mut terms: Vec<(usize, f64, i32)> = Vec::with_capacity(3);
+    for j in 0..3 {
+        if x[j] == 0.0 {
+            continue;
+        }
+        let (am, ae) = binary_f64(x[j]);
+        let (bm, be) = binary_f64(lengths[j]);
+        if reciprocal {
+            terms.push((j, am / bm, ae - be));
+        } else {
+            terms.push((j, am * bm, ae + be));
+        }
+    }
+    let top = terms.iter().map(|t| t.2).max().unwrap_or(0);
+    let mut f = [0.0_f64; 3];
+    for (j, m, e) in terms {
+        f[j] = m * 2.0_f64.powi((e - top).max(-1074));
+    }
+    [
+        u[0][0] * f[0] + u[0][1] * f[1] + u[0][2] * f[2],
+        u[1][0] * f[0] + u[1][1] * f[1] + u[1][2] * f[2],
+        u[2][0] * f[0] + u[2][1] * f[1] + u[2][2] * f[2],
+    ]
+}
+
+fn cartesian_direction_scaled(basis: Mat3, uvw: Vec3) -> Vec3 {
+    scaled_sum(unit_columns(basis), uvw, column_lengths(basis), false)
+}
+
+fn plane_normal_scaled(basis: Mat3, hkl: Vec3) -> Vec3 {
+    let u_inv_t = transpose(inverse(unit_columns(basis)).expect("basis checked non-singular"));
+    scaled_sum(u_inv_t, hkl, column_lengths(basis), true)
 }
 
 fn check_nonzero_vec3(v: Vec3, name: &str) -> Result<Vec3> {
@@ -262,20 +331,54 @@ pub fn lattice_parameters(basis: Mat3) -> Result<LatticeParameters> {
 ///
 /// # Errors
 ///
-/// Returns [`ErrorKind::InvalidGeometry`] if `basis` is non-finite or singular.
+/// Returns [`ErrorKind::InvalidGeometry`] if `basis` is non-finite or singular, or
+/// [`ErrorKind::ArithmeticOverflow`] if entries overflow or diagonal squares underflow `f64`.
 pub fn metric_tensor(basis: Mat3) -> Result<Mat3> {
     check_basis(basis, "metric_tensor")?;
-    Ok(multiply(transpose(basis), basis))
+    let lengths = column_lengths(basis);
+    let unit_cols = columns(unit_columns(basis));
+    let mut g = [[0.0_f64; 3]; 3];
+    for i in 0..3 {
+        for j in 0..3 {
+            let val = clean_zero(lengths[i] * lengths[j] * dot(unit_cols[i], unit_cols[j]));
+            if !val.is_finite() {
+                return Err(SymcrysError::new(
+                    ErrorKind::ArithmeticOverflow,
+                    "metric_tensor: entry exceeds finite f64 range",
+                ));
+            }
+            g[i][j] = val;
+        }
+    }
+    if !(g[0][0] > 0.0 && g[1][1] > 0.0 && g[2][2] > 0.0) {
+        return Err(SymcrysError::new(
+            ErrorKind::ArithmeticOverflow,
+            "metric_tensor: square of an edge length underflows below smallest positive f64",
+        ));
+    }
+    Ok(g)
 }
 
 /// Reciprocal basis `B = A^{-T}` of a basis `A` (columns `a*, b*, c*` with `a_i · a*_j = δ_ij`).
 ///
 /// # Errors
 ///
-/// Returns [`ErrorKind::InvalidGeometry`] if `basis` is non-finite or singular.
+/// Returns [`ErrorKind::InvalidGeometry`] if `basis` is non-finite or singular, or
+/// [`ErrorKind::ArithmeticOverflow`] if any entry exceeds finite `f64` range.
 pub fn reciprocal_basis(basis: Mat3) -> Result<Mat3> {
     check_basis(basis, "reciprocal_basis")?;
-    Ok(transpose(inverse(basis)?))
+    let rec = transpose(inverse(basis)?);
+    for row in rec {
+        for x in row {
+            if !x.is_finite() {
+                return Err(SymcrysError::new(
+                    ErrorKind::ArithmeticOverflow,
+                    "reciprocal_basis: entry exceeds finite f64 range",
+                ));
+            }
+        }
+    }
+    Ok(rec)
 }
 
 /// Angle in degrees (`0°` to `180°`) between two lattice directions `[uvw]` in `basis`.
@@ -288,7 +391,10 @@ pub fn angle_between_directions(basis: Mat3, direction1: Vec3, direction2: Vec3)
     check_basis(basis, "angle_between_directions")?;
     let d1 = check_nonzero_vec3(direction1, "direction1")?;
     let d2 = check_nonzero_vec3(direction2, "direction2")?;
-    Ok(angle_of(apply(basis, d1), apply(basis, d2)))
+    Ok(angle_of(
+        cartesian_direction_scaled(basis, d1),
+        cartesian_direction_scaled(basis, d2),
+    ))
 }
 
 /// Angle in degrees (`0°` to `180°`) between the normals of two planes `(hkl)` in `basis`.
@@ -299,10 +405,12 @@ pub fn angle_between_directions(basis: Mat3, direction1: Vec3, direction2: Vec3)
 /// if either plane is non-finite or the zero vector.
 pub fn angle_between_planes(basis: Mat3, plane1: Vec3, plane2: Vec3) -> Result<f64> {
     check_basis(basis, "angle_between_planes")?;
-    let b = reciprocal_basis(basis)?;
     let p1 = check_nonzero_vec3(plane1, "plane1")?;
     let p2 = check_nonzero_vec3(plane2, "plane2")?;
-    Ok(angle_of(apply(b, p1), apply(b, p2)))
+    Ok(angle_of(
+        plane_normal_scaled(basis, p1),
+        plane_normal_scaled(basis, p2),
+    ))
 }
 
 /// Unit Cartesian normal of plane `(hkl)` in `basis` (normalized `h a* + k b* + l c*`).
@@ -313,14 +421,8 @@ pub fn angle_between_planes(basis: Mat3, plane1: Vec3, plane2: Vec3) -> Result<f
 /// if `hkl` is non-finite or the zero vector.
 pub fn face_normal(basis: Mat3, hkl: Vec3) -> Result<Vec3> {
     check_basis(basis, "face_normal")?;
-    let b = reciprocal_basis(basis)?;
-    let v = apply(b, check_nonzero_vec3(hkl, "hkl")?);
-    let n = norm(v);
-    Ok([
-        clean_zero(v[0] / n),
-        clean_zero(v[1] / n),
-        clean_zero(v[2] / n),
-    ])
+    let v = plane_normal_scaled(basis, check_nonzero_vec3(hkl, "hkl")?);
+    Ok(normalize(v))
 }
 
 /// Trait implemented by operation records carrying an integer lattice matrix `W` for
@@ -334,13 +436,6 @@ impl HasLatticeMatrix for IntMat3 {
     fn lattice_matrix(&self) -> IntMat3 {
         *self
     }
-}
-
-fn int_det3(w: IntMat3) -> i128 {
-    let m = w.map(|row| row.map(i128::from));
-    m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
-        - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
-        + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
 }
 
 /// Filters `operations` to those preserving the cell metric within the default tolerance
@@ -373,45 +468,30 @@ pub fn residual_operations_of_with<T: Clone + HasLatticeMatrix>(
     options: ToleranceOptions,
 ) -> Result<Vec<T>> {
     check_basis(basis, "residual_operations_of")?;
-    let basis_inv = inverse(basis)?;
     let tolerance = options.resolve(ToleranceKind::Metric)?;
+    let b_ref = [&basis[0][..], &basis[1][..], &basis[2][..]];
 
-    let mut kept = Vec::new();
     for (idx, op) in operations.iter().enumerate() {
-        let w_int = op.lattice_matrix();
-        let d = int_det3(w_int);
-        if d.abs() != 1 {
-            return Err(SymcrysError::new(
-                ErrorKind::InvalidInput,
-                format!(
-                    "residual_operations_of: operation {idx} has the determinant {d}, expected ±1"
-                ),
-            ));
-        }
-        #[allow(clippy::cast_precision_loss)]
-        let w = [
-            [w_int[0][0] as f64, w_int[0][1] as f64, w_int[0][2] as f64],
-            [w_int[1][0] as f64, w_int[1][1] as f64, w_int[1][2] as f64],
-            [w_int[2][0] as f64, w_int[2][1] as f64, w_int[2][2] as f64],
-        ];
-        let r = multiply(multiply(basis, w), basis_inv);
-        let rtr = multiply(transpose(r), r);
-        let is_isometry = (0..3).all(|i| {
-            (0..3).all(|j| {
-                let target = if i == j { 1.0 } else { 0.0 };
-                (rtr[i][j] - target).abs() < tolerance
-            })
-        });
-        if is_isometry {
-            kept.push(op.clone());
-        }
+        let w = op.lattice_matrix();
+        let w_ref = [&w[0][..], &w[1][..], &w[2][..]];
+        check_lattice_operation(&w_ref, idx, "residual_operations_of")?;
     }
-    Ok(kept)
+
+    Ok(operations
+        .iter()
+        .filter(|op| {
+            let w = op.lattice_matrix();
+            let w_ref = [&w[0][..], &w[1][..], &w[2][..]];
+            keeps_metric(&w_ref, &b_ref, tolerance)
+        })
+        .cloned()
+        .collect())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::linalg::multiply;
 
     #[test]
     fn lattice_parameters_round_trip_and_metric() {

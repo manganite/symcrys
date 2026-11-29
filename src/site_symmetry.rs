@@ -9,7 +9,8 @@ use crate::linalg::{
 };
 use crate::operations::{RawCartesianOperation, check_cartesian_operations};
 use crate::tolerances::{
-    EPSILON, EXACT_PRODUCT_EPSILON, ROUNDING_EPSILON, ToleranceKind, ToleranceOptions,
+    EPSILON, EXACT_PRODUCT_EPSILON, MAX_GROUP_ORDER, ROUNDING_EPSILON, ToleranceKind,
+    ToleranceOptions,
 };
 
 /// Site symmetry of a direction under a finite point group.
@@ -28,8 +29,7 @@ pub struct SiteSymmetry {
 
 fn check_unit_direction(v: Vec3) -> Result<Vec3> {
     check_finite_vec3(v, "Direction")?;
-    let n = norm(v);
-    if n <= 0.0 || !n.is_finite() {
+    if v == [0.0, 0.0, 0.0] {
         return Err(SymcrysError::new(
             ErrorKind::InvalidInput,
             format!("Direction must be a non-zero finite vector, not {v:?}"),
@@ -54,15 +54,15 @@ fn mat_diff(a: Mat3, b: Mat3) -> Mat3 {
     ]
 }
 
-fn fixed_space_projector(w: Mat3) -> Result<Mat3> {
+fn fixed_space_projector(w: Mat3, order: usize) -> Result<Mat3> {
     let mut powers = vec![IDENTITY];
     let mut p = w;
     while !near(p, IDENTITY) {
         powers.push(p);
-        if powers.len() > 6 {
+        if powers.len() > order {
             return Err(SymcrysError::new(
                 ErrorKind::InvalidGeometry,
-                "Operation is not an element of a crystallographic point group (order > 6)",
+                format!("Operation is not an element of a finite group of {order} elements"),
             ));
         }
         p = multiply(p, w);
@@ -87,8 +87,9 @@ struct Element {
 
 fn elements_of(operations: &[RawCartesianOperation]) -> Result<Vec<Element>> {
     let mut projectors = vec![IDENTITY];
+    let order = operations.len();
     for &op in operations {
-        let proj = fixed_space_projector(op.cartesian)?;
+        let proj = fixed_space_projector(op.cartesian, order)?;
         if proj
             .iter()
             .all(|row| row.iter().all(|x| x.abs() < ROUNDING_EPSILON))
@@ -122,6 +123,15 @@ fn checked_exact_list(
 ) -> Result<Vec<RawCartesianOperation>> {
     let within = tolerance.min(ToleranceKind::Operations.upper_bound());
     check_cartesian_operations(operations, within)?;
+    if operations.len() > MAX_GROUP_ORDER {
+        return Err(SymcrysError::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "{who}: the list has {} operations, more than {MAX_GROUP_ORDER}",
+                operations.len()
+            ),
+        ));
+    }
     check_group(operations, within.max(EPSILON), who)?;
     let exact = ideal_of_list(operations, within.max(EPSILON))?;
     let deviation = operations

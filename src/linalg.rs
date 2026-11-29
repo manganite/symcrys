@@ -92,19 +92,60 @@ pub fn cross(a: Vec3, b: Vec3) -> Vec3 {
     ]
 }
 
-/// Euclidean norm `||v||_2`, computed without intermediate overflow/underflow.
+/// Euclidean norm `||v||_2`, scaled by the largest component first (so subnormals don't lose
+/// precision and large vectors return `f64::INFINITY` only if `||v|| > f64::MAX`).
 #[inline]
 #[must_use]
 pub fn norm(v: Vec3) -> f64 {
-    v[0].hypot(v[1]).hypot(v[2])
+    let m = v[0].abs().max(v[1].abs()).max(v[2].abs());
+    if m == 0.0 {
+        0.0
+    } else if !m.is_finite() {
+        m
+    } else {
+        let w0 = v[0] / m;
+        let w1 = v[1] / m;
+        let w2 = v[2] / m;
+        m * (w0 * w0 + w1 * w1 + w2 * w2).sqrt()
+    }
 }
 
-/// Unit vector in the direction of `v` (`NaN` components for the zero vector).
+/// Unit vector in the direction of `v`, scaled by the largest component first (`NaN` components for
+/// the zero vector).
 #[inline]
 #[must_use]
 pub fn normalize(v: Vec3) -> Vec3 {
-    let n = norm(v);
-    [v[0] / n, v[1] / n, v[2] / n]
+    let m = v[0].abs().max(v[1].abs()).max(v[2].abs());
+    let w = [v[0] / m, v[1] / m, v[2] / m];
+    let n = (w[0] * w[0] + w[1] * w[1] + w[2] * w[2]).sqrt();
+    [
+        clean_zero(w[0] / n),
+        clean_zero(w[1] / n),
+        clean_zero(w[2] / n),
+    ]
+}
+
+/// Euclidean lengths of the 3 columns of `a`.
+#[must_use]
+pub(crate) fn column_lengths(a: Mat3) -> Vec3 {
+    [
+        norm([a[0][0], a[1][0], a[2][0]]),
+        norm([a[0][1], a[1][1], a[2][1]]),
+        norm([a[0][2], a[1][2], a[2][2]]),
+    ]
+}
+
+/// Columns of `a` scaled to unit Euclidean length (`NaN` for a zero column).
+#[must_use]
+pub(crate) fn unit_columns(a: Mat3) -> Mat3 {
+    let u0 = normalize([a[0][0], a[1][0], a[2][0]]);
+    let u1 = normalize([a[0][1], a[1][1], a[2][1]]);
+    let u2 = normalize([a[0][2], a[1][2], a[2][2]]);
+    [
+        [u0[0], u1[0], u2[0]],
+        [u0[1], u1[1], u2[1]],
+        [u0[2], u1[2], u2[2]],
+    ]
 }
 
 /// Matrix product `a · b`.
@@ -229,16 +270,22 @@ pub fn matrices_equal(a: Mat3, b: Mat3) -> bool {
     true
 }
 
-/// True if `a` is singular within rounding: `|det(a)|` at most `SINGULAR_RATIO` times the product
-/// of its column lengths, or if any entry is non-finite.
+/// True if `a` is singular within rounding: with its columns scaled to length 1, `|det|` at most
+/// `SINGULAR_RATIO`, or if any column is zero or any entry is non-finite.
 #[must_use]
 pub fn is_singular(a: Mat3) -> bool {
-    let col_norm = |j: usize| a[0][j].hypot(a[1][j]).hypot(a[2][j]);
-    let bound = col_norm(0) * col_norm(1) * col_norm(2);
-    !(bound.is_finite() && det(a).abs() > SINGULAR_RATIO * bound)
+    if !a.iter().all(|row| row.iter().all(|x| x.is_finite())) {
+        return true;
+    }
+    // Negated on purpose: a NaN determinant (e.g. a zero column) must count as singular.
+    #[allow(clippy::neg_cmp_op_on_partial_ord)]
+    {
+        !(det(unit_columns(a)).abs() > SINGULAR_RATIO)
+    }
 }
 
-/// Inverse of a regular 3×3 matrix (by the adjugate), independent of entry scale.
+/// Inverse of a regular 3×3 matrix (by the adjugate of the column-normalized matrix), independent
+/// of column scale.
 ///
 /// # Errors
 ///
@@ -250,19 +297,21 @@ pub fn inverse(a: Mat3) -> Result<Mat3> {
             "inverse: singular matrix",
         ));
     }
-    let d = det(a);
+    let lengths = column_lengths(a);
+    let u = unit_columns(a);
+    let d = det(u);
     let cofactor = |i: usize, j: usize| -> f64 {
         let r0 = usize::from(i == 0);
         let r1 = if i == 2 { 1 } else { 2 };
         let c0 = usize::from(j == 0);
         let c1 = if j == 2 { 1 } else { 2 };
-        let minor = a[r0][c0] * a[r1][c1] - a[r0][c1] * a[r1][c0];
+        let minor = u[r0][c0] * u[r1][c1] - u[r0][c1] * u[r1][c0];
         if (i + j) % 2 == 0 { minor } else { -minor }
     };
     let mut out = [[0.0; 3]; 3];
     for (i, row) in out.iter_mut().enumerate() {
         for (j, cell) in row.iter_mut().enumerate() {
-            *cell = cofactor(j, i) / d;
+            *cell = clean_zero((cofactor(j, i) / d) / lengths[i]);
         }
     }
     Ok(out)

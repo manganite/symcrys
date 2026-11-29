@@ -302,11 +302,50 @@ fn parse_rational_linear_part(p0: Mat3, tolerance: f64, who: &str) -> Result<[[R
     Ok(p_rat)
 }
 
+fn ensure_finite_vec3(v: Vec3, who: &str) -> Result<Vec3> {
+    if v.iter().all(|x| x.is_finite()) {
+        Ok([clean_zero(v[0]), clean_zero(v[1]), clean_zero(v[2])])
+    } else {
+        Err(SymcrysError::new(
+            ErrorKind::ArithmeticOverflow,
+            format!("{who}: result exceeds finite f64 range"),
+        ))
+    }
+}
+
+fn ensure_finite_mat3(m: Mat3, who: &str) -> Result<Mat3> {
+    if m.iter().all(|r| r.iter().all(|x| x.is_finite())) {
+        Ok([
+            [
+                clean_zero(m[0][0]),
+                clean_zero(m[0][1]),
+                clean_zero(m[0][2]),
+            ],
+            [
+                clean_zero(m[1][0]),
+                clean_zero(m[1][1]),
+                clean_zero(m[1][2]),
+            ],
+            [
+                clean_zero(m[2][0]),
+                clean_zero(m[2][1]),
+                clean_zero(m[2][2]),
+            ],
+        ])
+    } else {
+        Err(SymcrysError::new(
+            ErrorKind::ArithmeticOverflow,
+            format!("{who}: result exceeds finite f64 range"),
+        ))
+    }
+}
+
 fn transform_vec_list(
     list: Option<&Vec<Vec3>>,
     what: &str,
     mat: Mat3,
     shift: Vec3,
+    who: &str,
 ) -> Result<Option<Vec<Vec3>>> {
     let Some(list) = list else {
         return Ok(None);
@@ -316,7 +355,7 @@ fn transform_vec_list(
         let v = check_finite_vec3(item, what)?;
         let shifted = [v[0] - shift[0], v[1] - shift[1], v[2] - shift[2]];
         let res = apply(mat, shifted);
-        out.push([clean_zero(res[0]), clean_zero(res[1]), clean_zero(res[2])]);
+        out.push(ensure_finite_vec3(res, who)?);
     }
     Ok(Some(out))
 }
@@ -419,7 +458,7 @@ fn transform_single_operation(
 
     Ok(TransformedOperation {
         matrix: w_prime,
-        translation: trans,
+        translation: ensure_finite_vec3(trans, who)?,
     })
 }
 
@@ -451,8 +490,8 @@ pub fn change_of_coordinates_with(
         exact_fraction(shift0[2]),
     ];
     let q_rat = mat3_inv(p_rat)?;
-    let pf_mat = rational_mat_to_f64(p_rat);
-    let qf_mat = rational_mat_to_f64(q_rat);
+    let pf_mat = ensure_finite_mat3(rational_mat_to_f64(p_rat), who)?;
+    let qf_mat = ensure_finite_mat3(rational_mat_to_f64(q_rat), who)?;
 
     let p_vec_f = [
         p_exact[0].map_or(shift0[0], Rational::to_f64),
@@ -462,35 +501,43 @@ pub fn change_of_coordinates_with(
 
     let q_shift = if let (Some(p0), Some(p1), Some(p2)) = (p_exact[0], p_exact[1], p_exact[2]) {
         let qp = mat3_apply(q_rat, [p0, p1, p2])?;
-        [
-            qp[0].checked_neg()?.to_f64(),
-            qp[1].checked_neg()?.to_f64(),
-            qp[2].checked_neg()?.to_f64(),
-        ]
+        ensure_finite_vec3(
+            [
+                qp[0].checked_neg()?.to_f64(),
+                qp[1].checked_neg()?.to_f64(),
+                qp[2].checked_neg()?.to_f64(),
+            ],
+            who,
+        )?
     } else {
         let qp = apply(qf_mat, p_vec_f);
-        [clean_zero(-qp[0]), clean_zero(-qp[1]), clean_zero(-qp[2])]
+        ensure_finite_vec3([-qp[0], -qp[1], -qp[2]], who)?
     };
 
-    let points = transform_vec_list(quantities.points.as_ref(), "point", qf_mat, p_vec_f)?;
+    let points = transform_vec_list(quantities.points.as_ref(), "point", qf_mat, p_vec_f, who)?;
     let directions = transform_vec_list(
         quantities.directions.as_ref(),
         "direction",
         qf_mat,
         [0.0, 0.0, 0.0],
+        who,
     )?;
     let planes = transform_vec_list(
         quantities.planes.as_ref(),
         "plane",
         transpose(pf_mat),
         [0.0, 0.0, 0.0],
+        who,
     )?;
 
     let metric = match quantities.metric {
         None => None,
         Some(g) => {
             let g = check_finite_mat3(g, "metric")?;
-            Some(multiply(multiply(transpose(pf_mat), g), pf_mat))
+            Some(ensure_finite_mat3(
+                multiply(multiply(transpose(pf_mat), g), pf_mat),
+                who,
+            )?)
         }
     };
 

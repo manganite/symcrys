@@ -11,8 +11,6 @@ use crate::coordinates::{
     change_of_coordinates_with as spatial_change_of_coordinates_with,
 };
 use crate::error::{ErrorKind, Result, SymcrysError};
-use crate::lattice::{CrystalSystem, LatticeSystem};
-use crate::linalg::{IntMat3, Mat3, Vec3};
 use crate::operations::RawCartesianOperation;
 use crate::point_groups::core::{
     find_raw, generators_raw, lattice_systems_raw, operations_raw, point_group_raw, settings_raw,
@@ -33,20 +31,39 @@ use crate::tensors::tensor_properties::{
     allows_property_raw,
 };
 use crate::tensors::voigt::{from_voigt_raw, to_voigt_raw};
-use crate::tolerances::ToleranceOptions;
 
-pub use crate::cell::{HasLatticeMatrix, residual_operations_of, residual_operations_of_with};
+pub use crate::linalg::{IntMat3, IntVec3, Mat3, Vec3};
+pub use crate::tolerances::ToleranceOptions;
+
+pub use crate::VERSION;
+pub use crate::cell::{
+    CellAngles, HasLatticeMatrix, IsValidCellOptions, LatticeParameters, angle_between_directions,
+    angle_between_planes, face_normal, is_valid_cell, is_valid_cell_with, lattice_from_parameters,
+    lattice_parameters, metric_tensor, reciprocal_basis, residual_operations_of,
+    residual_operations_of_with,
+};
+pub use crate::cell_transformation::{
+    BravaisLattice, Cell, CellCentring, CellSetting, LatticeAxes, ORTHORHOMBIC_SETTINGS,
+    OrthorhombicSetting, UniqueAxis, cell_transformation,
+};
 pub use crate::coordinates::{CoordinateTransformation, InverseTransformation};
+pub use crate::indices::{
+    FourIndices, MillerValues, direction_from_four_indices, direction_to_four_indices,
+    miller_indices, plane_from_four_indices, plane_to_four_indices, reduce_indices, zone_axis,
+};
+pub use crate::lattice::{CrystalFamily, CrystalSystem, LatticeSystem, crystal_family};
+pub use crate::linalg::{IDENTITY, INVERSION};
 pub use crate::point_groups::keys::{
     BLACK_WHITE_POINT_GROUP_KEYS, BlackWhitePointGroupKey, GREY_POINT_GROUP_KEYS,
     MAGNETIC_POINT_GROUP_KEYS, MagneticPointGroupKey, POINT_GROUP_KEYS as CRYSTAL_CLASS_KEYS,
     PointGroupKey,
 };
 pub use crate::point_groups::{
-    AxesOptions, Axis, CartesianAxis, DirectionElements, DirectionInput, DirectionOrbitEntry,
+    AxesOptions, Axis, CRYSTAL_FORM_TYPE_KEYS, CRYSTAL_FORM_TYPES, CartesianAxis, CrystalForm,
+    CrystalFormType, CrystalFormTypeKey, DirectionElements, DirectionInput, DirectionOrbitEntry,
     DirectionSettingOptions, FaceOrbitEntry, IdentifiedPointGroup, OperationKind, OrbitEntry,
     OrbitInput, OrbitPole, PointGroupInSetting, PointGroupType, Setting, SettingOptions,
-    SettingSelector, SymbolForm, SymbolOptions, SymmetryDirection, holohedry,
+    SettingSelector, SymbolForm, SymbolOptions, SymmetryDirection, crystal_form_type, holohedry,
 };
 pub use crate::site_symmetry::SiteSymmetry;
 pub use crate::symmetry_directions::{Uvw, lattice_symmetry_directions};
@@ -56,6 +73,7 @@ pub use crate::tensors::{
     MagneticTensorSpec as TensorSpec, RotationInput, TensorForm, TensorKind, TimeParity,
     VoigtArray, VoigtFactor, VoigtOptions,
 };
+pub use crate::tolerances::{EPSILON, ToleranceKind};
 
 /// All 122 magnetic point-group keys (32 type I, 32 type II, 58 type III), in ITC order.
 pub const POINT_GROUP_KEYS: &[MagneticPointGroupKey; 122] = &MAGNETIC_POINT_GROUP_KEYS;
