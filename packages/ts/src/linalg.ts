@@ -44,10 +44,25 @@ export function cross(a: Vec3, b: Vec3): Vec3 {
   return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
 
+/** 2^k for any integer k from −1074 to 1023, exactly. */
+export const pow2 = (k: number): number =>
+  k > 1000 ? 2 ** 1000 * 2 ** (k - 1000) : k < -1000 ? 2 ** -1000 * 2 ** (k + 1000) : 2 ** k;
+
+/**
+ * A power of 2 near |x| (within a factor of 2), 1 for 0. Multiplying and dividing by it is exact
+ * wherever the result neither overflows nor underflows, so a computation on numbers scaled by it
+ * gives the digits of the unscaled one, also far from either end of the range.
+ */
+export function scaleOf(x: number): number {
+  if (x === 0 || !Number.isFinite(x)) return 1;
+  return pow2(Math.max(-1074, Math.min(1023, Math.floor(Math.log2(Math.abs(x))))));
+}
+
 /** The vector of length 1 in the direction of `v` (NaN components for the zero vector). */
 export function normalize(v: Vec3): Vec3 {
-  // Scaled by the largest component first, so that hypot neither overflows nor loses subnormal digits.
-  const m = Math.max(Math.abs(v[0]), Math.abs(v[1]), Math.abs(v[2]));
+  // Scaled by a power of 2 near the largest component first, so that hypot neither overflows nor
+  // loses subnormal digits.
+  const m = scaleOf(Math.max(Math.abs(v[0]), Math.abs(v[1]), Math.abs(v[2])));
   const w = [v[0] / m, v[1] / m, v[2] / m];
   const n = Math.hypot(w[0], w[1], w[2]);
   return [w[0] / n, w[1] / n, w[2] / n];
@@ -154,57 +169,66 @@ export function matricesEqual(a: Mat3, b: Mat3): boolean {
   return true;
 }
 
-/** The length of a vector, its components scaled by the largest first (Infinity if it is longer than the largest double). */
+/** The length of a vector, its components scaled by a power of 2 near the largest first (Infinity if it is longer than the largest double). */
 export function lengthOf(v: readonly number[]): number {
-  const m = Math.max(...v.map(Math.abs));
-  return m === 0 ? 0 : m * Math.hypot(...v.map((x) => x / m));
+  const m = scaleOf(Math.max(...v.map(Math.abs)));
+  return m * Math.hypot(...v.map((x) => x / m));
 }
 
 /** The lengths of the columns of `a`. */
 export const columnLengths = (a: Mat3): [number, number, number] =>
   [0, 1, 2].map((j) => lengthOf([a[0][j], a[1][j], a[2][j]])) as [number, number, number];
 
-/** The columns of `a` as unit vectors, computed without overflow (NaN for a zero column). */
-export function unitColumns(a: Mat3): Mat3 {
-  const units = [0, 1, 2].map((j) => {
-    const v = [a[0][j], a[1][j], a[2][j]];
-    const m = Math.max(...v.map(Math.abs));
-    const w = v.map((x) => x / m);
-    const n = Math.hypot(w[0], w[1], w[2]);
-    return w.map((x) => x / n);
-  });
-  return build((i, j) => units[j][i]);
+/**
+ * The columns of `a` divided by a power of 2 near their largest entry, A = Ã·D, with the scales D:
+ * Ã has entries of at most 2 in magnitude and computes with the digits of A, exactly scaled.
+ */
+export function scaledColumns(a: Mat3): { columns: Mat3; scales: [number, number, number] } {
+  const scales = [0, 1, 2].map((j) => scaleOf(Math.max(Math.abs(a[0][j]), Math.abs(a[1][j]), Math.abs(a[2][j])))) as [
+    number,
+    number,
+    number,
+  ];
+  return { columns: build((i, j) => a[i][j] / scales[j]), scales };
+}
+
+/** The determinant of `a` and the inverse by its adjugate, unscaled. */
+function adjugateInverse(a: Mat3): Mat3 {
+  const d = det(a);
+  const c = (i: number, j: number): number => {
+    const [r0, r1] = [0, 1, 2].filter((k) => k !== i);
+    const [s0, s1] = [0, 1, 2].filter((k) => k !== j);
+    return a[r0][s0] * a[r1][s1] - a[r0][s1] * a[r1][s0];
+  };
+  return build((i, j) => ((i + j) % 2 === 0 ? 1 : -1) * (c(j, i) / d));
 }
 
 /**
- * True if `a` is singular within rounding: with its columns scaled to length 1, |det| at most
- * `SINGULAR_RATIO`, so that the criterion does not depend on the scale of the columns (a basis of
- * edges 10²⁰⁰ or 10⁻²⁰⁰ is regular). The one criterion for `inverse` and for the bases of the cell
- * functions. Also true for a zero column and for a matrix with NaN or an infinite entry.
+ * True if `a` is singular within rounding: |det a| at most `SINGULAR_RATIO` times the product of
+ * its column lengths, decided on the columns scaled by powers of 2 (`scaledColumns`), so that the
+ * criterion does not depend on the scale of the columns (a basis of edges 10²⁰⁰ or 10⁻²⁰⁰ is
+ * regular). The one criterion for `inverse` and for the bases of the cell functions. Also true for
+ * a zero column and for a matrix with NaN or an infinite entry.
  */
 export function isSingular(a: Mat3): boolean {
   if (!a.every((row) => row.every(Number.isFinite))) return true;
-  // A comparison that is false for NaN, so a matrix with NaN (a zero column) counts as singular.
-  return !(Math.abs(det(unitColumns(a))) > SINGULAR_RATIO);
+  const u = scaledColumns(a).columns;
+  const bound = [0, 1, 2].reduce((p, j) => p * Math.hypot(u[0][j], u[1][j], u[2][j]), 1);
+  // A comparison that is false for 0, so a matrix with a zero column counts as singular.
+  return !(Math.abs(det(u)) > SINGULAR_RATIO * bound);
 }
 
 /**
- * The inverse of a regular matrix (by the adjugate of the matrix with its columns scaled to length
- * 1, A = Ã·D, so A⁻¹ = D⁻¹·Ã⁻¹); throws for a singular one (`isSingular`), whatever the scale of its
- * entries. An entry of the inverse beyond the range of a double is infinite; the functions that
+ * The inverse of a regular matrix, by the adjugate of the matrix with its columns scaled by powers
+ * of 2, A = Ã·D, so A⁻¹ = D⁻¹·Ã⁻¹; throws for a singular one (`isSingular`), whatever the scale of
+ * its entries. An entry of the inverse beyond the range of a double is infinite; the functions that
  * return one check their result.
  */
 export function inverse(a: Mat3): Mat3 {
   if (isSingular(a)) throw new RangeError('inverse: singular matrix');
-  const lengths = columnLengths(a);
-  const u = unitColumns(a);
-  const d = det(u);
-  const c = (i: number, j: number): number => {
-    const [r0, r1] = [0, 1, 2].filter((k) => k !== i);
-    const [s0, s1] = [0, 1, 2].filter((k) => k !== j);
-    return u[r0][s0] * u[r1][s1] - u[r0][s1] * u[r1][s0];
-  };
-  return build((i, j) => (((i + j) % 2 === 0 ? 1 : -1) * (c(j, i) / d)) / lengths[i]);
+  const { columns, scales } = scaledColumns(a);
+  const x = adjugateInverse(columns);
+  return build((i, j) => x[i][j] / scales[i]);
 }
 
 /** The transformed matrix s·a·sᵀ, for an orthogonal s. */

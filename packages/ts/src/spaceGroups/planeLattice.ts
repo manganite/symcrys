@@ -7,6 +7,7 @@
  */
 
 import { checkLatticeOperation, keepsMetric } from '../metricCheck.js';
+import { scaleOf } from '../linalg.js';
 import { FLAT_CELL_RATIO, INTEGER_EPSILON, SINGULAR_RATIO } from '../tolerances.js';
 import { checkFields, checkObject, representable, shown, everyEntry } from '../checks.js';
 import { nullspace } from '../integers.js';
@@ -222,8 +223,8 @@ export function planeLatticeFromParameters(p: LatticeParameters, who: string): M
 
 /**
  * The columns a, b of a basis, checked: two rows of two finite numbers, and regular by the criterion
- * of the point groups (`isSingular`): with the columns scaled to length 1, the determinant above
- * 10⁻⁹, whatever the scale of the columns.
+ * of the point groups (`isSingular`): the determinant above 10⁻⁹ of the product of the column
+ * lengths, decided on the columns scaled by powers of 2, whatever the scale of the columns.
  */
 export function planeBasisColumns(basis: unknown, who: string): [readonly number[], readonly number[]] {
   const ok =
@@ -236,11 +237,12 @@ export function planeBasisColumns(basis: unknown, who: string): [readonly number
     );
   if (!ok) throw new RangeError(`${who}: the basis must be a 2 × 2 matrix of finite numbers, not ${shown(basis)}`);
   const b = basis as unknown as Mat2;
-  const la = Math.hypot(b[0][0], b[1][0]);
-  const lb = Math.hypot(b[0][1], b[1][1]);
-  const lengths = Number.isFinite(la) && Number.isFinite(lb) && la > 0 && lb > 0;
-  const det = lengths ? (b[0][0] / la) * (b[1][1] / lb) - (b[0][1] / lb) * (b[1][0] / la) : 0;
-  if (!(Math.abs(det) > SINGULAR_RATIO)) {
+  const [u, v] = scaledPair([b[0][0], b[1][0]], [b[0][1], b[1][1]]);
+  const bound = Math.hypot(u.x[0], u.x[1]) * Math.hypot(v.x[0], v.x[1]);
+  const lengths = Number.isFinite(Math.hypot(b[0][0], b[1][0])) && Number.isFinite(Math.hypot(b[0][1], b[1][1]));
+  const det = u.x[0] * v.x[1] - v.x[0] * u.x[1];
+  // A comparison that is false for 0, so a zero column counts as singular.
+  if (!(lengths && Math.abs(det) > SINGULAR_RATIO * bound)) {
     throw new RangeError(`${who}: singular basis ${shown(basis)}`);
   }
   return [
@@ -252,28 +254,44 @@ export function planeBasisColumns(basis: unknown, who: string): [readonly number
 /** The dot product of two vectors of the plane (−0 written as 0). */
 export const dot2 = (u: readonly number[], v: readonly number[]): number => u[0] * v[0] + u[1] * v[1] + 0;
 
+/**
+ * Two vectors divided by powers of 2 near their largest components, v = s·x: x has entries of at most
+ * 2 and the digits of v, exactly scaled.
+ */
+function scaledPair(
+  a: readonly number[],
+  b: readonly number[],
+): [{ x: number[]; s: number }, { x: number[]; s: number }] {
+  return [a, b].map((v) => {
+    const s = scaleOf(Math.max(Math.abs(v[0]), Math.abs(v[1])));
+    return { x: [v[0] / s, v[1] / s], s };
+  }) as [{ x: number[]; s: number }, { x: number[]; s: number }];
+}
+
 /** The parameters a, b, γ of a basis (columns a, b), independent of its orientation and handedness. */
 export function planeLatticeParameters(basis: unknown, who: string): LatticeParameters {
   const [a, b] = planeBasisColumns(basis, who);
-  const la = Math.hypot(a[0], a[1]);
-  const lb = Math.hypot(b[0], b[1]);
-  // The angle from the unit vectors, so that neither product overflows or vanishes.
-  const [u, v] = [a.map((x) => x / la), b.map((x) => x / lb)];
+  // The angle from the vectors scaled by powers of 2, so that neither product overflows or vanishes.
+  const [u, v] = scaledPair(a, b).map((p) => p.x);
   const cross = u[0] * v[1] - u[1] * v[0];
-  return { a: la, b: lb, gamma: Math.atan2(Math.abs(cross), dot2(u, v)) / DEG + 0 };
+  return {
+    a: Math.hypot(a[0], a[1]),
+    b: Math.hypot(b[0], b[1]),
+    gamma: Math.atan2(Math.abs(cross), dot2(u, v)) / DEG + 0,
+  };
 }
 
 /** The metric tensor G = AᵀA of a basis A (columns a, b). */
 export function planeMetricTensor(basis: unknown, who: string): Mat2 {
   const [a, b] = planeBasisColumns(basis, who);
-  // g_ij = |a_i|·|a_j|·(â_i · â_j): no product overflows or vanishes where g_ij does not.
-  const la = Math.hypot(a[0], a[1]);
-  const lb = Math.hypot(b[0], b[1]);
-  const [u, v] = [a.map((x) => x / la), b.map((x) => x / lb)];
-  const ab = la * lb * dot2(u, v) + 0;
+  // g_ij = s_i·s_j·(x_i · x_j) for the columns scaled by powers of 2, a_i = s_i·x_i: the digits of
+  // a_i · a_j, and no product overflows or vanishes where g_ij does not.
+  const [u, v] = scaledPair(a, b);
+  const times = (d: number, s: number, t: number) => (s >= t ? d * s * t : d * t * s) + 0;
+  const ab = times(dot2(u.x, v.x), u.s, v.s);
   const g: Mat2 = [
-    [la * la, ab],
-    [ab, lb * lb],
+    [times(dot2(u.x, u.x), u.s, u.s), ab],
+    [ab, times(dot2(v.x, v.x), v.s, v.s)],
   ];
   representable(g, who);
   if (!(g[0][0] > 0 && g[1][1] > 0)) {
@@ -337,12 +355,11 @@ export function planeResidualOperations<T extends { readonly matrix: readonly (r
 /** The reciprocal basis A⁻ᵀ of a basis A (columns a, b) as the columns a*, b*, with a_i · a*_j = δ_ij. */
 export function planeReciprocalBasis(basis: unknown, who: string): Mat2 {
   const [a, b] = planeBasisColumns(basis, who);
-  // A = Ã·D with unit columns: A⁻ᵀ = Ã⁻ᵀ·D⁻¹, so that the determinant neither overflows nor vanishes.
-  const la = Math.hypot(a[0], a[1]);
-  const lb = Math.hypot(b[0], b[1]);
-  const [u, v] = [a.map((x) => x / la), b.map((x) => x / lb)];
+  // A = Ã·D with the columns scaled by powers of 2: A⁻ᵀ = Ã⁻ᵀ·D⁻¹, with the digits of A⁻ᵀ, and the
+  // determinant neither overflows nor vanishes.
+  const [{ x: u, s: la }, { x: v, s: lb }] = scaledPair(a, b);
   const det = u[0] * v[1] - u[1] * v[0];
-  // Ã = [[u0, v0], [u1, v1]]; Ã⁻ᵀ = [[v1, -u1], [-v0, u0]] / det; column j divided by the length of edge j.
+  // Ã = [[u0, v0], [u1, v1]]; Ã⁻ᵀ = [[v1, -u1], [-v0, u0]] / det; column j divided by the scale of edge j.
   return representable(
     [
       [v[1] / det / la + 0, -u[1] / det / lb + 0],

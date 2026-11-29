@@ -1100,7 +1100,8 @@ export function wyckoffPosition(
  * which radius) is the application's choice; this gives the numbers for it. Throws a RangeError for
  * an unknown key, a point that is not two finite numbers or has a coordinate beyond 10⁶ in magnitude, a basis that is not a non-singular
  * 2 × 2 matrix, a basis that contradicts the cell restrictions of the group (the error names an
- * operation of the group that does not keep its metric), and distances beyond the range of a
+ * operation of the group that does not keep its metric), a basis whose edges differ by a factor
+ * beyond 2²⁰⁰⁰ or that is too oblique to be reduced in doubles, and distances beyond the range of a
  * double.
  */
 export function wyckoffDistances(
@@ -1119,6 +1120,12 @@ export function wyckoffDistances(
     const [a, b] = planeBasisColumns(options.basis, 'wyckoffDistances');
     const la = Math.hypot(a[0], a[1]);
     const lb = Math.hypot(b[0], b[1]);
+    // Edges r·s and s/r become r and 1/r: the cell must hold both, so r at most 2¹⁰⁰⁰.
+    if (Math.abs(Math.log2(la) - Math.log2(lb)) > 2000) {
+      throw new RangeError(
+        `wyckoffDistances: the edges of the basis ${shown(options.basis)} differ by a factor beyond 2^2000 (about 1e602): the distances cannot be computed in doubles`,
+      );
+    }
     scale = 2 ** Math.round((Math.log2(la) + Math.log2(lb)) / 2);
     basis = (options.basis as readonly (readonly number[])[]).map((row) => row.map((x) => x / scale));
     const ops = operations(k);

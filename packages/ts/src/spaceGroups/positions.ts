@@ -8,6 +8,7 @@
 import { planeWyckoffRows } from './planeWyckoff.js';
 import { deepFreeze } from '../freeze.js';
 import { shown, everyEntry } from '../checks.js';
+import { pow2, scaleOf } from '../linalg.js';
 import { gcd } from '../integers.js';
 import {
   compose,
@@ -458,12 +459,42 @@ function norm(r: readonly number[], b: Mat2 | undefined): number {
   return Math.hypot(x[0], x[1]);
 }
 
-/** The smallest Euclidean distance of r to a multiple of v in the basis B (by projection), and the multiple. */
+/** `v` divided by a power of 2 near its largest component, and that power: the digits of v, exactly scaled. */
+function scaled2(v: readonly number[]): { x: number[]; s: number; e: number } {
+  const s = scaleOf(Math.max(Math.abs(v[0]), Math.abs(v[1])));
+  return { x: [v[0] / s, v[1] / s], s, e: Math.round(Math.log2(s)) };
+}
+
+/**
+ * a·b/(b·b) for Cartesian vectors given scaled by powers of 2 (`scaled2`), 0 where it lies within
+ * its rounding: a·b is formed with an error of up to 2ε·|a|·|b|, so a quotient below 4ε·|a|/|b| is
+ * that of vectors orthogonal within rounding (a rectangular cell of very different edges, rotated,
+ * its entries rounded).
+ */
+function projectionRatio(a: { x: number[]; e: number }, b: { x: number[]; e: number }): number {
+  const q = dot2(a.x, b.x) / dot2(b.x, b.x);
+  const rounding = (4 * Number.EPSILON * Math.hypot(a.x[0], a.x[1])) / Math.hypot(b.x[0], b.x[1]);
+  return Math.abs(q) <= rounding ? 0 : q * pow2(a.e - b.e);
+}
+
+/**
+ * The nearest point of the line ℝv (v a primitive integer vector) to r, both in lattice
+ * coordinates, in the basis B: the multiple t of v and the Euclidean distance. With w such that
+ * det[v w] = 1, r = t_v·v + s·w, both coordinates formed in lattice coordinates; the distance is
+ * |s| times the height |det B|/|B·v| of the cell over B·v, and t = t_v + s·(B·w · B·v)/(B·v · B·v).
+ * The long edge of a cell does not take the digits of the short one, as B·r − t·B·v would.
+ */
 function nearestOnLine(r: readonly number[], v: readonly number[], b: Mat2): { t: number; d: number } {
-  const x = cartesian(b, r);
-  const y = cartesian(b, v);
-  const t = dot2(x, y) / dot2(y, y);
-  return { t, d: Math.hypot(x[0] - t * y[0], x[1] - t * y[1]) };
+  const w = complement(v);
+  const along = r[0] * w[1] - r[1] * w[0];
+  const across = v[0] * r[1] - v[1] * r[0];
+  const [y, z] = [scaled2(cartesian(b, v)), scaled2(cartesian(b, w))];
+  const [p, q] = [scaled2([b[0][0], b[1][0]]), scaled2([b[0][1], b[1][1]])];
+  const det = Math.abs(p.x[0] * q.x[1] - q.x[0] * p.x[1]);
+  // |det B| / |B·v| = det·s_a·s_b/(|y|·s_y), the powers of 2 combined by their exponents.
+  const height = (det / Math.hypot(y.x[0], y.x[1])) * pow2(p.e + q.e - y.e);
+  const t = across === 0 ? along : along + across * projectionRatio(z, y);
+  return { t, d: Math.abs(across) * height };
 }
 
 /** A reduced basis of a lattice: the integer columns u (lattice coordinates) and the Cartesian columns a, b they give. */
@@ -482,20 +513,31 @@ export interface ReducedBasis {
  * non-obtuse, so the lattice vector nearest to a vector is a corner of the cell that holds it,
  * within ±1 of its rounded coordinates.
  */
-export function reducedBasis(basis: Mat2): ReducedBasis {
+export function reducedBasis(basis: Mat2, who: string): ReducedBasis {
   let a = [basis[0][0], basis[1][0]];
   let b = [basis[0][1], basis[1][1]];
   let ua = [1, 0];
   let ub = [0, 1];
   for (let step = 0; step < 200; step++) {
-    if (dot2(a, a) > dot2(b, b)) [a, b, ua, ub] = [b, a, ub, ua];
-    const mu = dot2(a, b) / dot2(a, a);
+    // The products of vectors scaled by powers of 2 (`scaled2`): the digits of the unscaled ones,
+    // and none overflows or vanishes for edges at either end of the range.
+    const common = Math.max(scaled2(a).s, scaled2(b).s);
+    const [ac, bc] = [a.map((x) => x / common), b.map((x) => x / common)];
+    if (dot2(ac, ac) > dot2(bc, bc)) [a, b, ua, ub] = [b, a, ub, ua];
+    // μ = a·b/(a·a), 0 for a cell orthogonal within rounding (`projectionRatio`).
+    const mu = projectionRatio(scaled2(b), scaled2(a));
     // Reduced up to rounding: a hexagonal cell has |a·b| = a·a/2 exactly, where rounding the ratio
     // either way would step back and forth between two reduced bases.
     if (Math.abs(mu) <= 0.5 * (1 + REDUCED_SLACK)) return { u: [ua, ub], a, b };
     const m = Math.round(mu);
+    const next = [ub[0] - m * ua[0], ub[1] - m * ua[1]];
+    if (!(Math.abs(mu) < 2 ** 53 && next.every(Number.isSafeInteger))) {
+      throw new RangeError(
+        `${who}: the basis ${shown(basis)} is too oblique to be reduced in doubles: a step needs a multiple of ${mu} of one edge`,
+      );
+    }
     b = [b[0] - m * a[0], b[1] - m * a[1]];
-    ub = [ub[0] - m * ua[0], ub[1] - m * ua[1]];
+    ub = next;
   }
   throw new Error(`reducedBasis: no reduced basis of ${shown(basis)} after 200 steps`);
 }
@@ -524,7 +566,7 @@ function complement(v: readonly number[]): number[] {
  */
 export function planeWyckoffDistances(key: string, given: readonly number[], basis?: Mat2): PositionDistance[] {
   checkPlanePoint(given);
-  const reduced = basis ? reducedBasis(basis) : undefined;
+  const reduced = basis ? reducedBasis(basis, 'wyckoffDistances') : undefined;
   // Modulo the lattice first, so that large coordinates keep their digits.
   const point = given.map(mod1);
   const entry = planeGroupEntry(key);
@@ -574,11 +616,16 @@ export function planeWyckoffDistances(key: string, given: readonly number[], bas
             }
           continue;
         }
-        // The point in the reduced basis: R = B·q = x·a′ + y·b′; the translates within ±1 of (x, y).
+        // The point in the reduced basis: q = x·u_a + y·u_b in lattice coordinates, (x, y) = U⁻¹·q
+        // exactly (det U = ±1); the translates within ±1 of (x, y).
         const { u, a, b } = reduced;
-        const R = cartesian(basis!, [point[0] - c[0] - base[0], point[1] - c[1] - base[1]]);
-        const det = a[0] * b[1] - a[1] * b[0];
-        const m0 = [Math.round((R[0] * b[1] - R[1] * b[0]) / det), Math.round((a[0] * R[1] - a[1] * R[0]) / det)];
+        const q = [point[0] - c[0] - base[0], point[1] - c[1] - base[1]];
+        const R = cartesian(basis!, q);
+        const detU = u[0][0] * u[1][1] - u[1][0] * u[0][1];
+        const m0 = [
+          Math.round((u[1][1] * q[0] - u[1][0] * q[1]) / detU),
+          Math.round((u[0][0] * q[1] - u[0][1] * q[0]) / detU),
+        ];
         for (let i = -1; i <= 1; i++)
           for (let j = -1; j <= 1; j++) {
             const m = [m0[0] + i, m0[1] + j];

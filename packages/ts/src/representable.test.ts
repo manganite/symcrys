@@ -341,7 +341,7 @@ describe('a cell well inside the range of a double keeps the digits of the unsca
   // The metric of an integer cell is an integer matrix, exactly: every product and sum of AᵀA is
   // an integer below 2⁵³. The reciprocal basis A⁻ᵀ of an integer cell has the entries adj(A)_ji / det A,
   // a quotient of two exact integers, so its correctly rounded value is one division of doubles.
-  it.fails('metricTensor of an integer cell is AᵀA exactly, all three entry points (#330)', () => {
+  it('metricTensor of an integer cell is AᵀA exactly, all three entry points (#330)', () => {
     for (const a of integerCells(3)) {
       const g = [0, 1, 2].map((i) => [0, 1, 2].map((j) => a.reduce((s, row) => s + row[i] * row[j], 0)));
       for (const api of [classes, magnetic]) expect(api.metricTensor(a as unknown as classes.Mat3)).toEqual(g);
@@ -352,33 +352,29 @@ describe('a cell well inside the range of a double keeps the digits of the unsca
     }
   });
 
-  it.fails(
-    'reciprocalBasis of an integer cell is adj(A)ᵀ / det A correctly rounded, all three entry points (#330)',
-    () => {
-      for (const n of [2, 3] as const) {
-        for (const a of integerCells(n)) {
-          const { det, adj } = exactAdjugate(a);
-          // (A⁻ᵀ)_ij = (A⁻¹)_ji = adj(A)_ji / det A.
-          const expected = a.map((_, i) => a.map((_, j) => Number(adj[j][i]) / Number(det) + 0));
-          const apis = n === 3 ? [classes.reciprocalBasis, magnetic.reciprocalBasis] : [plane.reciprocalBasis];
-          for (const reciprocal of apis) expect(reciprocal(a as never)).toEqual(expected);
-        }
+  it('reciprocalBasis of an integer cell is adj(A)ᵀ / det A correctly rounded, all three entry points (#330)', () => {
+    for (const n of [2, 3] as const) {
+      for (const a of integerCells(n)) {
+        const { det, adj } = exactAdjugate(a);
+        // (A⁻ᵀ)_ij = (A⁻¹)_ji = adj(A)_ji / det A.
+        const expected = a.map((_, i) => a.map((_, j) => Number(adj[j][i]) / Number(det) + 0));
+        const apis = n === 3 ? [classes.reciprocalBasis, magnetic.reciprocalBasis] : [plane.reciprocalBasis];
+        // The digits; the sign of a zero is not a digit.
+        for (const reciprocal of apis)
+          expect(reciprocal(a as never).map((row) => row.map((x) => x + 0))).toEqual(expected);
       }
-    },
-  );
+    }
+  });
 
-  it.fails(
-    'symmetryDirections of the hexagonal classes: [010] lies along (−1/2, √3/2, 0), √3/2 correctly rounded (#330)',
-    () => {
-      for (const key of ['6/mmm', '622', '-6m2', '6mm'] as const) {
-        const along = classes
-          .symmetryDirections(key)
-          .flatMap((p) => p.directions)
-          .find((d) => d.lattice.join() === '0,1,0');
-        expect(along?.cartesian).toEqual([-0.5, Math.sqrt(3) / 2, 0]);
-      }
-    },
-  );
+  it('symmetryDirections of the hexagonal classes: [010] lies along (−1/2, √3/2, 0), √3/2 correctly rounded (#330)', () => {
+    for (const key of ['6/mmm', '622', '-6m2', '6mm'] as const) {
+      const along = classes
+        .symmetryDirections(key)
+        .flatMap((p) => p.directions)
+        .find((d) => d.lattice.join() === '0,1,0');
+      expect(along?.cartesian).toEqual([-0.5, Math.sqrt(3) / 2, 0]);
+    }
+  });
 });
 
 describe('wyckoffDistances of the plane in a cell whose edges differ by many orders of magnitude', () => {
@@ -401,7 +397,7 @@ describe('wyckoffDistances of the plane in a cell whose edges differ by many ord
   const close = (actual: number, expected: number) =>
     expect(Math.abs(actual - expected)).toBeLessThanOrEqual(1e-12 * Math.abs(expected));
 
-  it.fails('p1, p2 and p2mm in diag(1e200, 1e-200): the distances, not an internal error (#330)', () => {
+  it('p1, p2 and p2mm in diag(1e200, 1e-200): the distances, not an internal error (#330)', () => {
     const basis = [
       [1e200, 0],
       [0, 1e-200],
@@ -417,23 +413,20 @@ describe('wyckoffDistances of the plane in a cell whose edges differ by many ord
   });
 
   for (const r of [1e4, 1e16, 1e100]) {
-    it.fails(
-      `p2mm in diag(${r}, 1/${r}), also rotated by 30°: the distance to the lines along a is |y − y₀|/r (#330)`,
-      () => {
-        const basis = [
-          [r, 0],
-          [0, 1 / r],
-        ];
-        for (const b of [basis, rotation(30)(basis)]) {
-          const d = distances('p2mm', b);
-          // e (x, 0) and f (x, 1/2) run along a; g (0, y) and h (1/2, y) along b.
-          close(d.e, 0.2 / r);
-          close(d.f, 0.3 / r);
-          close(d.g, 0.1 * r);
-          close(d.h, 0.4 * r);
-          for (const [letter, expected] of Object.entries(pointDistances(r))) close(d[letter], expected);
-        }
-      },
-    );
+    it(`p2mm in diag(${r}, 1/${r}), also rotated by 30°: the distance to the lines along a is |y − y₀|/r (#330)`, () => {
+      const basis = [
+        [r, 0],
+        [0, 1 / r],
+      ];
+      for (const b of [basis, rotation(30)(basis)]) {
+        const d = distances('p2mm', b);
+        // e (x, 0) and f (x, 1/2) run along a; g (0, y) and h (1/2, y) along b.
+        close(d.e, 0.2 / r);
+        close(d.f, 0.3 / r);
+        close(d.g, 0.1 * r);
+        close(d.h, 0.4 * r);
+        for (const [letter, expected] of Object.entries(pointDistances(r))) close(d[letter], expected);
+      }
+    });
   }
 });
