@@ -8,6 +8,8 @@
 
 use std::cmp::Ordering;
 
+use super::integer::gcd_u128;
+
 /// Sign and magnitude, the magnitude in `L` little-endian 64-bit limbs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Wide<const L: usize> {
@@ -141,7 +143,11 @@ impl<const L: usize> Wide<L> {
         let d = d.unsigned_abs();
         // gcd(self, d) = gcd(self mod d, d), with one division by a single limb.
         let mut g = [0_u64; L];
-        g[0] = gcd_u64(short_div_rem(&self.magnitude, d).1, d);
+        g[0] = u64::try_from(gcd_u128(
+            u128::from(short_div_rem(&self.magnitude, d).1),
+            u128::from(d),
+        ))
+        .expect("a divisor of a 64-bit number");
         Self::from_magnitude(false, div_rem_magnitudes(self.magnitude, &g).0)
             .mul_i64(i64::try_from(d).expect("a positive i64"))
     }
@@ -177,13 +183,6 @@ impl<const L: usize> Wide<L> {
     }
 }
 
-fn gcd_u64(mut a: u64, mut b: u64) -> u64 {
-    while b != 0 {
-        (a, b) = (b, a % b);
-    }
-    a
-}
-
 /// Quotient and remainder by a single limb `d > 0`.
 #[allow(clippy::cast_possible_truncation)]
 fn short_div_rem<const L: usize>(a: &[u64; L], d: u64) -> ([u64; L], u64) {
@@ -196,13 +195,6 @@ fn short_div_rem<const L: usize>(a: &[u64; L], d: u64) -> ([u64; L], u64) {
         rem = cur % d;
     }
     (q, rem as u64)
-}
-
-fn gcd_u128(mut a: u128, mut b: u128) -> u128 {
-    while b != 0 {
-        (a, b) = (b, a % b);
-    }
-    a
 }
 
 #[allow(clippy::cast_possible_truncation)]

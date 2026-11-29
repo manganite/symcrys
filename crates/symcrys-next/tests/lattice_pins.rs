@@ -77,6 +77,7 @@ fn value(pin: &ApiPin) -> Option<&Value> {
 
 fn integers<const N: usize>(v: &Value) -> [i64; N] {
     let a = v.as_array().expect("an array");
+    assert_eq!(a.len(), N, "{v}");
     std::array::from_fn(|i| a[i].as_i64().expect("an integer"))
 }
 

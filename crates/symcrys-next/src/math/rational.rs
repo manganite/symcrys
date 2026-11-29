@@ -5,6 +5,7 @@ use std::fmt;
 use std::ops::Neg;
 use std::str::FromStr;
 
+use super::integer::gcd_u128 as gcd;
 use crate::error::{Error, Result};
 
 /// An exact rational number `n/d` in lowest terms.
@@ -17,16 +18,6 @@ use crate::error::{Error, Result};
 pub struct Rational {
     num: i64,
     den: i64,
-}
-
-/// Greatest common divisor; `gcd(0, 0) == 0`.
-const fn gcd(mut a: u128, mut b: u128) -> u128 {
-    while b != 0 {
-        let r = a % b;
-        a = b;
-        b = r;
-    }
-    a
 }
 
 impl Rational {

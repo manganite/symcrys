@@ -2,28 +2,41 @@
 //!
 //! Planes (hkl) and directions `[uvw]` are integer triples; for hexagonal axes a plane has the four
 //! indices (hkil) with i = −(h + k) and a direction the four `[UVTW]` with U = (2u − v)/3,
-//! V = (2v − u)/3, T = −(U + V), W = w, scaled to the smallest integers (Frank, _Acta Cryst._ **18**,
-//! 862 (1965), Eqs. (19)–(22), p. 864). Every value is computed exactly; one that does not fit in
-//! an `i64` of magnitude below 2⁶³ is [`Error::Overflow`].
+//! V = (2v − u)/3, T = −(U + V), W = w, scaled to the smallest integers (Frank,
+//! _Acta Cryst._ **18**, 862 (1965), Eqs. (19)–(22), p. 864). Every value is computed exactly;
+//! an index of magnitude 2⁶³ (`i64::MIN`) is refused as input and never returned, and a result
+//! that does not fit is [`Error::Overflow`].
 
 use std::fmt;
+use std::hash::{Hash, Hasher};
 use std::str::FromStr;
 
 use crate::error::{Error, Result};
+use crate::math::integer::{cross_i128, fit_i64, reduce_i128};
 
-/// An `i128` as an `i64` of magnitude below 2⁶³.
 fn fit(v: i128, operation: &'static str) -> Result<i64> {
-    i64::try_from(v)
-        .ok()
-        .filter(|&x| x != i64::MIN)
-        .ok_or(Error::Overflow { operation })
+    fit_i64(v).ok_or(Error::Overflow { operation })
 }
 
-fn gcd(mut a: u64, mut b: u64) -> u64 {
-    while b != 0 {
-        (a, b) = (b, a % b);
+/// Refuses all zeros and an index of magnitude 2⁶³.
+fn check<const N: usize>(v: &[i64; N], operation: &'static str) -> Result<()> {
+    if v.contains(&i64::MIN) {
+        return Err(Error::Overflow { operation });
     }
-    a
+    if v.iter().all(|&x| x == 0) {
+        return Err(Error::ZeroVector { operation });
+    }
+    Ok(())
+}
+
+/// Integers of `i128` divided by their greatest common divisor, as `i64`.
+fn reduce_wide<const N: usize>(values: [i128; N], operation: &'static str) -> Result<[i64; N]> {
+    let reduced = reduce_i128(values).ok_or(Error::ZeroVector { operation })?;
+    let mut out = [0; N];
+    for (o, x) in out.iter_mut().zip(reduced) {
+        *o = fit(x, operation)?;
+    }
+    Ok(out)
 }
 
 /// The indices divided by their greatest common divisor, signs kept.
@@ -33,34 +46,18 @@ fn gcd(mut a: u64, mut b: u64) -> u64 {
 /// [`Error::ZeroVector`] for all zeros; [`Error::Overflow`] for a reduced index of magnitude 2⁶³
 /// (`i64::MIN` with a divisor 1).
 pub fn reduce<const N: usize>(indices: [i64; N]) -> Result<[i64; N]> {
-    let operation = "index reduction";
-    let g = indices.iter().fold(0, |g, x| gcd(g, x.unsigned_abs()));
-    if g == 0 {
-        return Err(Error::ZeroVector { operation });
-    }
-    let mut out = [0; N];
-    for (o, &x) in out.iter_mut().zip(&indices) {
-        *o = fit(i128::from(x) / i128::from(g), operation)?;
-    }
-    Ok(out)
-}
-
-fn nonzero<const N: usize>(v: &[i64; N], operation: &'static str) -> Result<()> {
-    if v.iter().all(|&x| x == 0) {
-        Err(Error::ZeroVector { operation })
-    } else {
-        Ok(())
-    }
+    reduce_wide(indices.map(i128::from), "index reduction")
 }
 
 /// The plane (hkl) of hexagonal axes as (hkil) with i = −(h + k) (Frank, Eq. (22)).
 ///
 /// # Errors
 ///
-/// [`Error::ZeroVector`] for (000); [`Error::Overflow`] where i does not fit.
+/// [`Error::ZeroVector`] for (000); [`Error::Overflow`] for an index of magnitude 2⁶³ or where i
+/// does not fit.
 pub fn plane_to_four_indices(hkl: [i64; 3]) -> Result<[i64; 4]> {
     let operation = "plane to four indices";
-    nonzero(&hkl, operation)?;
+    check(&hkl, operation)?;
     let [h, k, l] = hkl;
     let i = fit(-(i128::from(h) + i128::from(k)), operation)?;
     Ok([h, k, i, l])
@@ -70,10 +67,11 @@ pub fn plane_to_four_indices(hkl: [i64; 3]) -> Result<[i64; 4]> {
 ///
 /// # Errors
 ///
-/// [`Error::ZeroVector`] for (0000); [`Error::InvalidInput`] unless i = −(h + k).
+/// [`Error::ZeroVector`] for (0000); [`Error::Overflow`] for an index of magnitude 2⁶³;
+/// [`Error::InvalidInput`] unless i = −(h + k).
 pub fn plane_from_four_indices(hkil: [i64; 4]) -> Result<[i64; 3]> {
     let operation = "plane from four indices";
-    nonzero(&hkil, operation)?;
+    check(&hkil, operation)?;
     let [h, k, i, l] = hkil;
     if i128::from(i) != -(i128::from(h) + i128::from(k)) {
         return Err(Error::InvalidInput {
@@ -89,24 +87,25 @@ pub fn plane_from_four_indices(hkil: [i64; 4]) -> Result<[i64; 3]> {
 ///
 /// # Errors
 ///
-/// [`Error::ZeroVector`] for `[000]`; [`Error::Overflow`] where an index does not fit.
+/// [`Error::ZeroVector`] for `[000]`; [`Error::Overflow`] for an index of magnitude 2⁶³ or where
+/// a reduced index does not fit.
 pub fn direction_to_four_indices(uvw: [i64; 3]) -> Result<[i64; 4]> {
     let operation = "direction to four indices";
-    nonzero(&uvw, operation)?;
+    check(&uvw, operation)?;
     let [u, v, w] = uvw.map(i128::from);
     reduce_wide([2 * u - v, 2 * v - u, -(u + v), 3 * w], operation)
 }
 
-/// The direction `[UVTW]` as `[uvw]`, reduced: `[U − T, V − T, W]` divided by its greatest common divisor
-/// (Frank, Eq. (19)).
+/// The direction `[UVTW]` as `[uvw]`, reduced: `[U − T, V − T, W]` divided by its greatest common
+/// divisor (Frank, Eq. (19)).
 ///
 /// # Errors
 ///
-/// [`Error::ZeroVector`] for `[0000]`; [`Error::InvalidInput`] unless T = −(U + V);
-/// [`Error::Overflow`] where an index does not fit.
+/// [`Error::ZeroVector`] for `[0000]`; [`Error::Overflow`] for an index of magnitude 2⁶³ or where
+/// a reduced index does not fit; [`Error::InvalidInput`] unless T = −(U + V).
 pub fn direction_from_four_indices(uvtw: [i64; 4]) -> Result<[i64; 3]> {
     let operation = "direction from four indices";
-    nonzero(&uvtw, operation)?;
+    check(&uvtw, operation)?;
     let [u, v, t, w] = uvtw.map(i128::from);
     if t != -(u + v) {
         return Err(Error::InvalidInput {
@@ -117,62 +116,57 @@ pub fn direction_from_four_indices(uvtw: [i64; 4]) -> Result<[i64; 3]> {
     reduce_wide([u - t, v - t, w], operation)
 }
 
-/// Integers of `i128` divided by their greatest common divisor, as `i64`.
-fn reduce_wide<const N: usize>(values: [i128; N], operation: &'static str) -> Result<[i64; N]> {
-    let g = values.iter().fold(0_u128, |g, x| {
-        let (mut a, mut b) = (g, x.unsigned_abs());
-        while b != 0 {
-            (a, b) = (b, a % b);
-        }
-        a
-    });
-    if g == 0 {
-        return Err(Error::ZeroVector { operation });
-    }
-    let g = i128::try_from(g).map_err(|_| Error::Overflow { operation })?;
-    let mut out = [0; N];
-    for (o, &x) in out.iter_mut().zip(&values) {
-        *o = fit(x / g, operation)?;
-    }
-    Ok(out)
-}
-
 /// The zone axis `[uvw]` of two planes, the solution of the zone law hu + kv + lw = 0: the cross
 /// product h₁ × h₂ reduced, so that its sign follows the order of the planes; `None` for parallel
 /// planes.
 ///
 /// # Errors
 ///
-/// [`Error::ZeroVector`] for a plane (000); [`Error::Overflow`] where an index does not fit.
+/// [`Error::ZeroVector`] for a plane (000); [`Error::Overflow`] for an index of magnitude 2⁶³ or
+/// where a reduced index does not fit.
 pub fn zone_axis(h1: [i64; 3], h2: [i64; 3]) -> Result<Option<[i64; 3]>> {
     let operation = "zone axis";
-    nonzero(&h1, operation)?;
-    nonzero(&h2, operation)?;
-    let [a0, a1, a2] = h1.map(i128::from);
-    let [b0, b1, b2] = h2.map(i128::from);
-    // Each component is a difference of two products of 64-bit integers: below 2¹²⁷.
-    let c = [a1 * b2 - a2 * b1, a2 * b0 - a0 * b2, a0 * b1 - a1 * b0];
+    check(&h1, operation)?;
+    check(&h2, operation)?;
+    let c = cross_i128(h1, h2);
     if c.iter().all(|&x| x == 0) {
         return Ok(None);
     }
     reduce_wide(c, operation).map(Some)
 }
 
-/// One symbolic Miller index: the linear form `h·H + k·K + l·L + constant` of the values H, K, L.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+/// One symbolic Miller index: the linear form `a·h + b·k + c·l + d` of the values h, k, l, with
+/// coefficients of magnitude below 2⁶³.
+///
+/// A form read from text also knows which letters the text names: as in symcrys, a value is needed
+/// for every letter it names (`h-h` needs h, `i` needs h and k), even where the coefficients
+/// cancel.
+/// Equality and hashing are those of the coefficients.
+#[derive(Debug, Clone, Copy, Default)]
 pub struct IndexForm {
-    /// The coefficient of h.
-    pub h: i64,
-    /// The coefficient of k.
-    pub k: i64,
-    /// The coefficient of l.
-    pub l: i64,
-    /// The constant.
-    pub constant: i64,
+    h: i64,
+    k: i64,
+    l: i64,
+    constant: i64,
+    named: [bool; 3],
 }
 
-/// The values of h, k, l substituted into symbolic Miller indices; only the letters the indices use
-/// are needed.
+impl PartialEq for IndexForm {
+    fn eq(&self, other: &Self) -> bool {
+        self.coefficients() == other.coefficients()
+    }
+}
+
+impl Eq for IndexForm {}
+
+impl Hash for IndexForm {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.coefficients().hash(state);
+    }
+}
+
+/// The values of h, k, l substituted into symbolic Miller indices; only the letters the indices
+/// name are needed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct MillerValues {
     /// The value of h.
@@ -183,8 +177,8 @@ pub struct MillerValues {
     pub l: Option<i64>,
 }
 
-/// Symbolic Miller indices of a face, as `wyckoff_positions` and `crystal_forms` give them: three
-/// linear forms (hkl), or four (hkil) for hexagonal axes, whose third is i = −(h + k).
+/// Symbolic Miller indices of a face: three linear forms (hkl), or four (hkil) for hexagonal axes,
+/// whose third is i = −(h + k).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SymbolicIndices {
     forms: [IndexForm; 3],
@@ -193,52 +187,69 @@ pub struct SymbolicIndices {
 }
 
 impl IndexForm {
-    fn add(self, other: Self, operation: &'static str) -> Result<Self> {
-        let add = |a: i64, b: i64| fit(i128::from(a) + i128::from(b), operation);
+    /// The form `h·H + k·K + l·L + constant`, naming the letters whose coefficient is not zero.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] for a coefficient of magnitude 2⁶³.
+    pub fn new(h: i64, k: i64, l: i64, constant: i64) -> Result<Self> {
+        if [h, k, l, constant].contains(&i64::MIN) {
+            return Err(Error::Overflow {
+                operation: "symbolic Miller index",
+            });
+        }
         Ok(Self {
-            h: add(self.h, other.h)?,
-            k: add(self.k, other.k)?,
-            l: add(self.l, other.l)?,
-            constant: add(self.constant, other.constant)?,
+            h,
+            k,
+            l,
+            constant,
+            named: [h != 0, k != 0, l != 0],
         })
     }
 
-    fn scale(self, factor: i64, operation: &'static str) -> Result<Self> {
-        let mul = |a: i64| fit(i128::from(a) * i128::from(factor), operation);
-        Ok(Self {
-            h: mul(self.h)?,
-            k: mul(self.k)?,
-            l: mul(self.l)?,
-            constant: mul(self.constant)?,
-        })
+    /// The coefficients of h, k, l and the constant.
+    #[must_use]
+    pub const fn coefficients(&self) -> [i64; 4] {
+        [self.h, self.k, self.l, self.constant]
+    }
+
+    /// The exact value for the given h, k, l.
+    fn value_i128(&self, values: MillerValues) -> Result<i128> {
+        let operation = "symbolic Miller index";
+        let mut sum = i128::from(self.constant);
+        for ((coefficient, value), (named, reason)) in [self.h, self.k, self.l]
+            .into_iter()
+            .zip([values.h, values.k, values.l])
+            .zip(self.named.into_iter().zip([
+                "a value of h is needed",
+                "a value of k is needed",
+                "a value of l is needed",
+            ]))
+        {
+            if !named && coefficient == 0 {
+                continue;
+            }
+            let v = value.ok_or(Error::InvalidInput { operation, reason })?;
+            sum = sum
+                .checked_add(i128::from(coefficient) * i128::from(v))
+                .ok_or(Error::Overflow { operation })?;
+        }
+        Ok(sum)
     }
 
     /// The value for the given h, k, l.
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] for a value the form needs and `values` lacks; [`Error::Overflow`]
-    /// where the value does not fit.
+    /// [`Error::InvalidInput`] for a value of a letter the form names and `values` lacks;
+    /// [`Error::Overflow`] where the value does not fit.
     pub fn value(&self, values: MillerValues) -> Result<i64> {
-        let operation = "symbolic Miller index";
-        let term = |coefficient: i64, value: Option<i64>, reason: &'static str| -> Result<i128> {
-            if coefficient == 0 {
-                return Ok(0);
-            }
-            let v = value.ok_or(Error::InvalidInput { operation, reason })?;
-            Ok(i128::from(coefficient) * i128::from(v))
-        };
-        // Each term is below 2¹²⁶ in magnitude, so the sum of four is exact in i128.
-        let sum = term(self.h, values.h, "a value of h is needed")?
-            + term(self.k, values.k, "a value of k is needed")?
-            + term(self.l, values.l, "a value of l is needed")?
-            + i128::from(self.constant);
-        fit(sum, operation)
+        fit(self.value_i128(values)?, "symbolic Miller index")
     }
 }
 
 impl fmt::Display for IndexForm {
-    /// The terms in the order h, k, l, constant: `h`, `-2h`, `2k-h` as `-h+2k`, `0`.
+    /// The terms in the order h, k, l, constant: `h`, `-2h`, `-h+2k`, `0`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut first = true;
         for (c, letter) in [
@@ -277,7 +288,8 @@ impl FromStr for IndexForm {
 
     /// Reads one index: a term (`h`, `-2h`, `0`, `1`) or a sum of terms (`-h-k`, `2k-h`); `i` is
     /// −(h + k). Terms after the first begin with their sign, so that run-together terms (`hk`,
-    /// `h2`) are refused; no spaces.
+    /// `h2`) are refused; no spaces. The coefficients are summed exactly, in any order of the
+    /// terms.
     fn from_str(s: &str) -> Result<Self> {
         let parse_error = || Error::Parse {
             input: s.to_string(),
@@ -285,8 +297,14 @@ impl FromStr for IndexForm {
         };
         let operation = "symbolic Miller index";
         let bytes = s.as_bytes();
+        if bytes.is_empty() {
+            return Err(parse_error());
+        }
+        // h, k, l, constant; each term is below 2⁶⁴ in magnitude, so a sum of up to 2⁶³ terms is
+        // exact in i128, and a text has fewer.
+        let mut sums = [0_i128; 4];
+        let mut named = [false; 3];
         let mut pos = 0;
-        let mut form = Self::default();
         while pos < bytes.len() {
             let negative = match bytes[pos] {
                 b'-' => {
@@ -312,40 +330,35 @@ impl FromStr for IndexForm {
             if digits.is_empty() && letter.is_none() {
                 return Err(parse_error());
             }
-            let factor: i64 = if digits.is_empty() {
+            let factor: i128 = if digits.is_empty() {
                 1
             } else {
-                digits.parse().map_err(|_| Error::Overflow { operation })?
+                let f: u64 = digits.parse().map_err(|_| Error::Overflow { operation })?;
+                i128::from(f)
             };
             let factor = if negative { -factor } else { factor };
-            let unit = match letter {
-                Some(b'h') => Self {
-                    h: 1,
-                    ..Self::default()
-                },
-                Some(b'k') => Self {
-                    k: 1,
-                    ..Self::default()
-                },
-                Some(b'l') => Self {
-                    l: 1,
-                    ..Self::default()
-                },
-                Some(_) => Self {
-                    h: -1,
-                    k: -1,
-                    ..Self::default()
-                },
-                None => Self {
-                    constant: 1,
-                    ..Self::default()
-                },
-            };
-            form = form.add(unit.scale(factor, operation)?, operation)?;
+            match letter {
+                Some(b'h') => (sums[0], named[0]) = (sums[0] + factor, true),
+                Some(b'k') => (sums[1], named[1]) = (sums[1] + factor, true),
+                Some(b'l') => (sums[2], named[2]) = (sums[2] + factor, true),
+                Some(_) => {
+                    // i = −(h + k)
+                    sums[0] -= factor;
+                    sums[1] -= factor;
+                    named[0] = true;
+                    named[1] = true;
+                }
+                None => sums[3] += factor,
+            }
         }
-        if bytes.is_empty() {
-            return Err(parse_error());
-        }
+        let [h, k, l, constant] = sums;
+        let mut form = Self::new(
+            fit(h, operation)?,
+            fit(k, operation)?,
+            fit(l, operation)?,
+            fit(constant, operation)?,
+        )?;
+        form.named = named;
         Ok(form)
     }
 }
@@ -357,22 +370,35 @@ impl SymbolicIndices {
         &self.forms
     }
 
+    /// Whether the indices were read as four (hkil).
+    #[must_use]
+    pub const fn is_four(&self) -> bool {
+        self.i.is_some()
+    }
+
+    /// The third of four indices, i, as written.
+    #[must_use]
+    pub const fn i_form(&self) -> Option<&IndexForm> {
+        self.i.as_ref()
+    }
+
     /// The face (hkl) for the given h, k, l. The face is not reduced; whether the values keep it in
     /// its position (a general face with h = k lies on a special one) is the caller's choice.
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] for a value the indices need and `values` lacks, for four indices
-    /// whose i is not −(h + k) with these values, and for the face (000); [`Error::Overflow`]
-    /// where an index does not fit.
+    /// [`Error::InvalidInput`] for a value of a letter the indices name and `values` lacks, for
+    /// four indices whose i is not −(h + k) with these values, and for the face (000);
+    /// [`Error::Overflow`] where an index does not fit.
     pub fn substitute(&self, values: MillerValues) -> Result<[i64; 3]> {
         let operation = "symbolic Miller indices";
         let mut hkl = [0; 3];
         for (o, form) in hkl.iter_mut().zip(&self.forms) {
-            *o = form.value(values)?;
+            *o = fit(form.value_i128(values)?, operation)?;
         }
+        // h and k fit in i64, so −(h + k) is exact in i128.
         if let Some(i) = self.i
-            && i128::from(i.value(values)?) != -(i128::from(hkl[0]) + i128::from(hkl[1]))
+            && i.value_i128(values)? != -(i128::from(hkl[0]) + i128::from(hkl[1]))
         {
             return Err(Error::InvalidInput {
                 operation,
@@ -403,8 +429,8 @@ impl fmt::Display for SymbolicIndices {
 impl FromStr for SymbolicIndices {
     type Err = Error;
 
-    /// Reads three indices (hkl), or four (hkil) of hexagonal axes, separated by commas with optional
-    /// spaces around them: `h,0,l`, `h, h, -2h, l`. `i` stands only among four.
+    /// Reads three indices (hkl), or four (hkil) of hexagonal axes, separated by commas with
+    /// optional spaces around them: `h,0,l`, `h, h, -2h, l`. `i` stands only among four.
     fn from_str(s: &str) -> Result<Self> {
         let parse_error = || Error::Parse {
             input: s.to_string(),
@@ -443,6 +469,14 @@ mod tests {
         assert_eq!(reduce([0, -4, 6]), Ok([0, -2, 3]));
         assert!(matches!(reduce([0, 0]), Err(Error::ZeroVector { .. })));
         assert!(matches!(reduce([i64::MIN, 1]), Err(Error::Overflow { .. })));
+        assert!(matches!(
+            plane_to_four_indices([0, 0, i64::MIN]),
+            Err(Error::Overflow { .. })
+        ));
+        assert!(matches!(
+            plane_from_four_indices([1, i64::MIN, i64::MAX, 0]),
+            Err(Error::Overflow { .. })
+        ));
         assert_eq!(reduce([i64::MIN, 2]), Ok([-(1 << 62), 1]));
         assert_eq!(plane_to_four_indices([1, 0, 0]), Ok([1, 0, -1, 0]));
         assert_eq!(plane_from_four_indices([1, 0, -1, 0]), Ok([1, 0, 0]));
@@ -519,5 +553,56 @@ mod tests {
                 .substitute(all),
             Err(Error::InvalidInput { .. })
         ));
+    }
+
+    #[test]
+    fn symbolic_indices_are_exact_at_the_ends_of_the_range() {
+        // A letter named and cancelled still needs its value, as in symcrys.
+        let only_l = MillerValues {
+            l: Some(1),
+            ..MillerValues::default()
+        };
+        assert!(matches!(
+            "h-h,0,l"
+                .parse::<SymbolicIndices>()
+                .unwrap()
+                .substitute(only_l),
+            Err(Error::InvalidInput { .. })
+        ));
+        // The order of the terms does not matter, even at the ends of the range.
+        let n = i64::MAX;
+        let a: IndexForm = format!("{n}h+h-h").parse().unwrap();
+        let b: IndexForm = format!("{n}h-h+h").parse().unwrap();
+        assert_eq!(a, b);
+        // Three terms near 2¹²⁶ overflow i128 and are refused, never wrapped.
+        let big: IndexForm = format!("{n}h+{n}k+{n}l").parse().unwrap();
+        let m = i64::MIN + 1;
+        let min = MillerValues {
+            h: Some(m),
+            k: Some(m),
+            l: Some(m),
+        };
+        assert!(matches!(big.value(min), Err(Error::Overflow { .. })));
+        assert!(matches!(
+            IndexForm::new(i64::MIN, 0, 0, 0),
+            Err(Error::Overflow { .. })
+        ));
+        // i is compared exactly: h = k = 2⁶² give a face that fits.
+        let four: SymbolicIndices = "h,k,i,l".parse().unwrap();
+        let large = MillerValues {
+            h: Some(1 << 62),
+            k: Some(1 << 62),
+            l: Some(1),
+        };
+        assert_eq!(four.substitute(large), Ok([1 << 62, 1 << 62, 1]));
+        assert!(four.is_four() && four.i_form().is_some());
+        // Two indices near 2¹²⁶ are refused as out of range before i is compared with their sum.
+        let near: SymbolicIndices = format!("-{n}h,-{n}h-4l-2,i,0").parse().unwrap();
+        let ends = MillerValues {
+            h: Some(n),
+            k: None,
+            l: Some(n),
+        };
+        assert!(matches!(near.substitute(ends), Err(Error::Overflow { .. })));
     }
 }

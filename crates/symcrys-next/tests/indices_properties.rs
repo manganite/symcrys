@@ -4,8 +4,8 @@
 use proptest::prelude::*;
 use symcrys_next::Error;
 use symcrys_next::lattice::indices::{
-    MillerValues, SymbolicIndices, direction_from_four_indices, direction_to_four_indices,
-    plane_from_four_indices, plane_to_four_indices, reduce, zone_axis,
+    IndexForm, MillerValues, SymbolicIndices, direction_from_four_indices,
+    direction_to_four_indices, plane_from_four_indices, plane_to_four_indices, reduce, zone_axis,
 };
 
 fn integer() -> impl Strategy<Value = i64> + Clone {
@@ -19,6 +19,13 @@ fn integer() -> impl Strategy<Value = i64> + Clone {
 
 fn index() -> impl Strategy<Value = [i64; 3]> {
     prop::array::uniform3(integer())
+}
+
+/// Exact integers divided by their gcd; true if one of them then does not fit an `i64` of
+/// magnitude below 2⁶³: the overflow the crate must report.
+fn reduced_overflows(v: &[i128]) -> bool {
+    let g = v.iter().fold(0, |g, &x| gcd(g, x));
+    g != 0 && v.iter().any(|&x| (x / g).unsigned_abs() >= 1 << 63)
 }
 
 fn gcd(a: i128, b: i128) -> i128 {
@@ -53,7 +60,9 @@ proptest! {
             Err(Error::ZeroVector { .. }) => prop_assert_eq!(v, [0, 0, 0]),
             Err(Error::Overflow { .. }) => {
                 let i = -(i128::from(v[0]) + i128::from(v[1]));
-                prop_assert!(i64::try_from(i).is_err() || i == i128::from(i64::MIN));
+                prop_assert!(
+                    v.contains(&i64::MIN) || i64::try_from(i).is_err() || i == i128::from(i64::MIN)
+                );
             }
             Err(e) => prop_assert!(false, "{e}"),
         }
@@ -69,7 +78,11 @@ proptest! {
                 }
             }
             Err(Error::ZeroVector { .. }) => prop_assert_eq!(v, [0, 0, 0]),
-            Err(Error::Overflow { .. }) => {}
+            Err(Error::Overflow { .. }) => {
+                let [u, w2, w] = v.map(i128::from);
+                let exact = [2 * u - w2, 2 * w2 - u, -(u + w2), 3 * w];
+                prop_assert!(v.contains(&i64::MIN) || reduced_overflows(&exact), "{v:?}");
+            }
             Err(e) => prop_assert!(false, "{e}"),
         }
     }
@@ -95,29 +108,62 @@ proptest! {
                 prop_assert_eq!(c, [0, 0, 0]);
             }
             Err(Error::ZeroVector { .. }) => prop_assert!(a == [0, 0, 0] || b == [0, 0, 0]),
-            Err(Error::Overflow { .. }) => {}
+            Err(Error::Overflow { .. }) => {
+                let [a0, a1, a2] = a.map(i128::from);
+                let [b0, b1, b2] = b.map(i128::from);
+                let exact = [a1 * b2 - a2 * b1, a2 * b0 - a0 * b2, a0 * b1 - a1 * b0];
+                prop_assert!(a.contains(&i64::MIN) || b.contains(&i64::MIN) || reduced_overflows(&exact));
+            }
             Err(e) => prop_assert!(false, "{e}"),
         }
     }
 
     #[test]
-    fn symbolic_indices_read_back_as_written_and_substitute_linearly(
-        coefficients in prop::array::uniform3(prop::array::uniform4(-5_i64..=5)),
-        values in prop::array::uniform3(-1000_i64..=1000),
+    fn symbolic_indices_read_back_as_written_and_substitute_exactly(
+        coefficients in prop::array::uniform3(prop::array::uniform4(prop_oneof![
+            4 => -5_i64..=5,
+            1 => prop::sample::select(vec![i64::MIN + 1, -(1 << 40), 1 << 40, i64::MAX]),
+        ])),
+        values in prop::array::uniform3(prop_oneof![
+            3 => -1000_i64..=1000,
+            1 => prop::sample::select(vec![i64::MIN + 1, -(1 << 62), 1 << 62, i64::MAX]),
+        ]),
+        four in prop::bool::ANY,
     ) {
-        let forms: Vec<String> = coefficients
+        let forms: Vec<IndexForm> = coefficients
             .iter()
-            .map(|[h, k, l, c]| symcrys_next::lattice::indices::IndexForm { h: *h, k: *k, l: *l, constant: *c }.to_string())
+            .map(|&[h, k, l, c]| IndexForm::new(h, k, l, c).unwrap())
             .collect();
-        let text = forms.join(",");
+        let mut parts: Vec<String> = forms.iter().map(ToString::to_string).collect();
+        if four {
+            parts.insert(2, "i".to_string());
+        }
+        let text = parts.join(",");
         let indices: SymbolicIndices = text.parse().unwrap();
+        prop_assert_eq!(indices.is_four(), four);
         prop_assert_eq!(indices.to_string().parse::<SymbolicIndices>(), Ok(indices));
         let [h, k, l] = values;
         let given = MillerValues { h: Some(h), k: Some(k), l: Some(l) };
-        let expected = coefficients.map(|[a, b, c, d]| a * h + b * k + c * l + d);
+        // The exact values, or None where one overflows even i128 (and so does not fit).
+        let exact: Vec<Option<i128>> = coefficients
+            .iter()
+            .map(|&[a, b, c, d]| {
+                [(a, h), (b, k), (c, l)]
+                    .iter()
+                    .try_fold(i128::from(d), |s, &(x, y)| s.checked_add(i128::from(x) * i128::from(y)))
+            })
+            .collect();
+        let fits = exact.iter().all(|x| x.is_some_and(|x| x.unsigned_abs() < 1 << 63));
+        let exact: Vec<i128> = exact.into_iter().map(|x| x.unwrap_or(0)).collect();
+        // Compared only where the face fits, as the crate does: then the sum is exact.
+        let i_ok = !four || !fits || -(i128::from(h) + i128::from(k)) == -(exact[0] + exact[1]);
         match indices.substitute(given) {
-            Ok(face) => prop_assert_eq!(face, expected),
-            Err(Error::InvalidInput { .. }) => prop_assert_eq!(expected, [0, 0, 0]),
+            Ok(face) => {
+                prop_assert!(fits && i_ok);
+                prop_assert_eq!(face.map(i128::from).to_vec(), exact);
+            }
+            Err(Error::InvalidInput { .. }) => prop_assert!(!i_ok || exact.iter().all(|&x| x == 0)),
+            Err(Error::Overflow { .. }) => prop_assert!(!fits),
             Err(e) => prop_assert!(false, "{e}"),
         }
     }
