@@ -337,28 +337,26 @@ def test_a_misspelt_field_of_an_operation_record_is_named() -> None:
         symcrys.point_group_of([{"matrix": m} for m in ops.matrix])
 
 
-
 # --- shape, mask and dtype checked on the raw input, booleans not numbers (#314) -----------------
 
-XFAIL_314 = pytest.mark.xfail(strict=True, reason="#314: checked only after the conversion")
 I3 = np.eye(3)
 
 
 @pytest.mark.parametrize(
     "call",
     [
-        pytest.param(lambda: symcrys.point_group_of(np.empty((0, 2, 2))), id="symcrys (0, 2, 2)", marks=XFAIL_314),
-        pytest.param(lambda: symcrys.point_group_of(np.empty((0, 3, 4))), id="symcrys (0, 3, 4)", marks=XFAIL_314),
+        pytest.param(lambda: symcrys.point_group_of(np.empty((0, 2, 2))), id="symcrys (0, 2, 2)"),
+        pytest.param(lambda: symcrys.point_group_of(np.empty((0, 3, 4))), id="symcrys (0, 3, 4)"),
         pytest.param(
-            lambda: symcrys.tensor_form_of(np.empty((0, 2, 2)), "pyroelectric"), id="tensor_form_of", marks=XFAIL_314
+            lambda: symcrys.tensor_form_of(np.empty((0, 2, 2)), "pyroelectric"), id="tensor_form_of"
         ),
         # The magnetic and the plane functions of a list take no bare array of matrices, so neither an empty one.
-        pytest.param(lambda: magnetic.point_group_of(np.empty((0, 3, 3))), id="magnetic (0, 3, 3)", marks=XFAIL_314),
+        pytest.param(lambda: magnetic.point_group_of(np.empty((0, 3, 3))), id="magnetic (0, 3, 3)"),
         pytest.param(
-            lambda: magnetic.tensor_form_of(np.empty((0, 2, 2)), "pyroelectric"), id="magnetic form", marks=XFAIL_314
+            lambda: magnetic.tensor_form_of(np.empty((0, 2, 2)), "pyroelectric"), id="magnetic form"
         ),
-        pytest.param(lambda: plane.point_group_of(np.empty((0, 3, 3))), id="plane (0, 3, 3)", marks=XFAIL_314),
-        pytest.param(lambda: plane.point_group_of(np.empty((0, 2, 2))), id="plane (0, 2, 2)", marks=XFAIL_314),
+        pytest.param(lambda: plane.point_group_of(np.empty((0, 3, 3))), id="plane (0, 3, 3)"),
+        pytest.param(lambda: plane.point_group_of(np.empty((0, 2, 2))), id="plane (0, 2, 2)"),
     ],
 )
 def test_an_empty_stack_that_a_function_does_not_take_is_refused(call: Any) -> None:
@@ -377,8 +375,8 @@ def test_an_empty_stack_or_list_of_the_right_shape_is_the_group_1() -> None:
 @pytest.mark.parametrize(
     "selection",
     [
-        pytest.param(np.ma.array([True, False], mask=[True, False]), id="mask", marks=XFAIL_314),
-        pytest.param(np.ma.array([0], mask=[True]), id="index", marks=XFAIL_314),
+        pytest.param(np.ma.array([True, False], mask=[True, False]), id="mask"),
+        pytest.param(np.ma.array([0], mask=[True]), id="index"),
     ],
 )
 def test_a_masked_selection_of_operations_is_refused(module: Any, key: str, selection: Any) -> None:
@@ -388,7 +386,6 @@ def test_a_masked_selection_of_operations_is_refused(module: Any, key: str, sele
         ops[selection]
 
 
-@XFAIL_314
 def test_every_rotation_is_checked_also_for_an_empty_stack_of_tensors() -> None:
     rotations = np.stack([I3, 2 * I3])
     with pytest.raises(symcrys.SymcrysError, match="Rotation 1 is not an orthogonal"):
@@ -398,8 +395,8 @@ def test_every_rotation_is_checked_also_for_an_empty_stack_of_tensors() -> None:
 @pytest.mark.parametrize(
     "call",
     [
-        pytest.param(lambda t: symcrys.rotate_tensors(t, I3, "pyroelectric"), id="rotate_tensors", marks=XFAIL_314),
-        pytest.param(lambda t: symcrys.rotate_tensor(t, I3, "pyroelectric"), id="rotate_tensor", marks=XFAIL_314),
+        pytest.param(lambda t: symcrys.rotate_tensors(t, I3, "pyroelectric"), id="rotate_tensors"),
+        pytest.param(lambda t: symcrys.rotate_tensor(t, I3, "pyroelectric"), id="rotate_tensor"),
     ],
 )
 def test_an_integer_beyond_2_53_in_a_list_of_arrays_is_refused(call: Any) -> None:
@@ -416,28 +413,73 @@ def test_a_list_of_arrays_of_different_dtypes_with_safe_values_is_taken() -> Non
 @pytest.mark.parametrize(
     "call",
     [
-        pytest.param(lambda: symcrys.zone_axis([True, 0, 0], [0, 1, 0]), id="bool in a list", marks=XFAIL_314),
-        pytest.param(lambda: symcrys.zone_axis([np.True_, 0, 0], [0, 1, 0]), id="np.bool_ in a list", marks=XFAIL_314),
+        pytest.param(lambda: symcrys.zone_axis([True, 0, 0], [0, 1, 0]), id="bool in a list"),
+        pytest.param(lambda: symcrys.zone_axis([np.True_, 0, 0], [0, 1, 0]), id="np.bool_ in a list"),
         pytest.param(
-            lambda: symcrys.rotate_tensor([True, False, True], I3, "pyroelectric"), id="tensor list", marks=XFAIL_314
+            lambda: symcrys.rotate_tensor([True, False, True], I3, "pyroelectric"), id="tensor list"
         ),
         pytest.param(
             lambda: symcrys.rotate_tensor(np.array([True, False, True]), I3, "pyroelectric"),
             id="tensor array",
-            marks=XFAIL_314,
         ),
         pytest.param(
             lambda: symcrys.rotate_tensors(np.array([[True, False, True]]), I3, "pyroelectric"),
             id="tensor stack",
-            marks=XFAIL_314,
         ),
-        pytest.param(lambda: symcrys.point_group_of(np.eye(3, dtype=bool)[None]), id="matrices", marks=XFAIL_314),
+        pytest.param(lambda: symcrys.point_group_of(np.eye(3, dtype=bool)[None]), id="matrices"),
         pytest.param(lambda: symcrys.zone_axis(np.array([True, False, False]), [0, 1, 0]), id="index array"),
     ],
 )
 def test_a_boolean_is_not_a_number(call: Any) -> None:
     with pytest.raises(symcrys.SymcrysError):
         call()
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        pytest.param(lambda: symcrys.operations("2")[np.ma.array(1, mask=True)], id="0-d masked index"),
+        pytest.param(lambda: symcrys.operations("4mm")[[np.ma.array(True, mask=True)] + [True] * 7], id="masked element"),
+        pytest.param(lambda: symcrys.operations("4mm")[[np.ma.array(0, mask=True), 1]], id="masked index in a list"),
+        pytest.param(lambda: plane.operations("p4mm")[np.ma.array(0, mask=True)], id="plane"),
+    ],
+)
+def test_a_masked_value_in_any_selection_is_refused(call: Any) -> None:
+    with pytest.raises(symcrys.SymcrysError):
+        call()
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        pytest.param(lambda o: symcrys.Operations(matrix=o.matrix[:1], cartesian=[[[1.0, False, 0], [0, 1, 0], [0, 0, 1]]]), id="cartesian"),
+        pytest.param(lambda o: symcrys.Operations(matrix=[[[1, False, 0], [0, 1, 0], [0, 0, 1]]], cartesian=o.cartesian[:1]), id="matrix"),
+        pytest.param(lambda o: symcrys.Operations(matrix=o.matrix[:2], cartesian=[np.eye(3, dtype=bool), np.eye(3)]), id="arrays"),
+    ],
+)
+def test_a_boolean_in_a_field_of_numbers_of_an_operations_record_is_refused(make: Any) -> None:
+    with pytest.raises(symcrys.SymcrysError, match="not booleans"):
+        make(symcrys.operations("m"))
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        pytest.param(lambda: symcrys.change_of_coordinates(I3, points=np.empty((0, 2))), id="points (0, 2)"),
+        pytest.param(lambda: symcrys.change_of_coordinates(I3, directions=np.empty((0, 7))), id="directions (0, 7)"),
+        pytest.param(lambda: magnetic.change_of_coordinates(I3, planes=np.empty((0, 2))), id="magnetic planes"),
+        pytest.param(lambda: plane.change_of_coordinates(np.eye(2), points=np.empty((0, 3))), id="plane points (0, 3)"),
+    ],
+)
+def test_empty_rows_of_the_wrong_shape_are_refused(call: Any) -> None:
+    with pytest.raises(symcrys.SymcrysError, match="rows of"):
+        call()
+
+
+def test_empty_rows_and_an_empty_1d_array_are_taken() -> None:
+    assert symcrys.change_of_coordinates(I3, points=np.empty((0, 3)))["points"].shape == (0, 3)
+    assert symcrys.change_of_coordinates(I3, points=[])["points"].shape == (0, 3)
+    assert symcrys.point_group_of(np.array([])) == {"key": "1", "setting": 1}
 
 
 @pytest.mark.parametrize("flag", [False, True, np.False_, np.True_], ids=["False", "True", "np.False_", "np.True_"])

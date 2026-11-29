@@ -8,6 +8,25 @@ All notable changes to symcrys are recorded here. The format follows
 
 ### Fixed
 
+- Python: the input is checked on the raw input, before a conversion loses its shape, its mask or
+  its dtype (#314). Refused now with a SymcrysError, where the layer answered:
+  - an empty bare array of the wrong shape (`point_group_of(np.empty((0, 2, 2)))` was the group 1),
+    and an empty bare array of any shape in the functions of `symcrys.magnetic` and `symcrys.plane`
+    that take no bare array; empty rows of the wrong shape in `change_of_coordinates` (points,
+    directions, planes);
+  - a selection of operations with a masked value (`ops[np.ma.array([True, False],
+mask=[True, False])]` selected by the masked value), also a masked 0-d index and a masked
+    element in a list;
+  - an integer beyond 2⁵³ − 1 in one of several arrays of a list
+    (`rotate_tensors([np.array([2**53 + 1, 0, 0]), np.array([1., 0, 0])], …)` rounded it), and in
+    an array of an `Operations` record already when the record is made;
+  - a boolean where a number is expected (`zone_axis([True, 0, 0], …)` read it as 1), also
+    `np.bool_`, arrays of booleans as tensors and matrices, and booleans in the fields of numbers of
+    an `Operations` record, as TypeScript refuses them; a boolean in its own field, `time_reversal`,
+    stays one.
+    `rotate_tensor` of an empty stack of tensors checks every rotation given, by its index, not only
+    the first. An empty 1-D array is no operation in a list as in an `Operations` record. Affected
+    since 0.11.0 (`rotate_tensors` since 0.16.0).
 - `residualOperationsOf` (all three entry points) and the check of the cell restrictions of
   `wyckoffDistances` measure whether W keeps the metric in the Cartesian frame: the largest entry of
   RᵀR − 1 for R = B·W·B⁻¹, below `tolerance` (#311). The answer no longer depends on the basis in
