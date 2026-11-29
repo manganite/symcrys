@@ -373,9 +373,10 @@ describe('the other functions that take a tolerance answer an exact list below t
     for (const key of classes.POINT_GROUP_KEYS) {
       const ops = classes.operations(key);
       for (const tolerance of SMALL) {
-        expect(classes.residualOperationsOf(ops, classes.latticeBasis(key), { tolerance }), key).toHaveLength(
-          ops.length,
-        );
+        expect(
+          classes.residualOperationsOf(ops, classes.latticeBasis(key), { tolerance }).operations,
+          key,
+        ).toHaveLength(ops.length);
       }
     }
   });

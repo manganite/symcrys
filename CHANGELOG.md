@@ -6,6 +6,47 @@ All notable changes to symcrys are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** `siteSymmetry` (both point-group entry points) and `wyckoffPosition` decide the
+  site symmetry of a face `{ hkl }` or a lattice direction `{ uvw }` exactly, in integers: the
+  operations whose matrix W fixes it (#318). A tolerance given with integer input is checked and
+  not used; a Cartesian direction keeps its tolerance. Before, integer input was turned into a
+  Cartesian vector and read within the tolerance, so that a direction near an element but not on
+  it got the site symmetry of the element: `siteSymmetry('4mm', { uvw: [1, 0, 1e6] })` had
+  multiplicity 1, as on the fourfold axis, and `wyckoffPosition` gave the position of the axis;
+  exactly it lies in a mirror, multiplicity 4, as `orbit` gives it. The same for `{ hkl }`, and
+  since 0.16.0, whose tolerance measures the distance to the element, from smaller indices on
+  (`[1, 0, 1e5]`). The results change for indices large enough to bring a direction within the
+  tolerance of an element; the direction of the result is the normalised vector of the input,
+  where it was set onto the element (equal up to rounding).
+
+- **Breaking:** `residualOperationsOf` (all three entry points) returns `{ operations, indices }`
+  (`ResidualOperations`), the kept records of the caller as before and their indices in the list,
+  ascending, so that data of the caller's own can be filtered in step (#317). Before, it returned
+  the array of kept records. In Python `residual_operations_of` returns a dict of the same fields,
+  `indices` an int64 array; the kept operations come in the class given (`Operations`,
+  `TransformedOperations`) and, for a list of mappings, as the caller's own mappings with their
+  fields, where before they were `Operations` without the caller's fields. A record needs only the
+  fields read (`matrix`; `time_reversal` in `symcrys.magnetic`): Python refused a record without
+  `cartesian`, and a field of the caller's own that JSON cannot carry (NaN, a date, a complex
+  number); it is no longer passed to the library. An iterator of mappings is taken, where it gave
+  an IndexError on the way to the result.
+- **Breaking:** `residualOperationsOf` (all three entry points) refuses a kept set that is not a
+  group (#316). The tolerance is not transitive: in a cell distorted by two amounts, two operations
+  can keep the metric within it while their product does not. Where two kept operations have a
+  product that stands in the list and is dropped, a RangeError names the three and says that the
+  tolerance lies between two distortions of the cell. Before, the kept set was returned, and
+  `pointGroupOf` of it closed it to a larger group:
+  `residualOperationsOf(operations('m-3m'), diag(1, √(1 + 6·10⁻⁶), √(1 + 12·10⁻⁶)))` kept 24 of the
+  48 operations, which `pointGroupOf` read as m-3m, although the cell is not cubic at that
+  tolerance. A list that is not a group is taken as it is. Affected since 0.8.0 (`symcrys`,
+  `symcrys/magnetic`) and 0.13.0 (`symcrys/plane`), the versions that introduced the function.
+- `residualOperationsOf` computes what depends on the basis once per call, not once per operation,
+  and checks the operations of a list given again unchanged once: for `operations('m-3m')` in a cell
+  0.21 ms per call instead of 0.36 ms (a list made anew each call, as Python passes it, 0.26 ms,
+  or 0.42 ms where all 48 operations are kept, instead of 0.35 ms). The results are unchanged.
+
 ## [0.16.1] - 2026-11-29
 
 Corrections from three audits of 0.16.0 (#308), each a silent wrong answer, an internal error or a

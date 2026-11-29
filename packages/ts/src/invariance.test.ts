@@ -165,8 +165,10 @@ describe('the basis', () => {
         // The operations a cell keeps: the same ones, by index, in either basis.
         const old = classes.operations('6/mmm');
         const transformed = change.operations!;
-        const keptOld = classes.residualOperationsOf(old, basis).map((op) => old.indexOf(op));
-        const keptNew = classes.residualOperationsOf(transformed, newBasis).map((op) => transformed.indexOf(op));
+        const keptOld = classes.residualOperationsOf(old, basis).operations.map((op) => old.indexOf(op));
+        const keptNew = classes
+          .residualOperationsOf(transformed, newBasis)
+          .operations.map((op) => transformed.indexOf(op));
         expect(keptNew).toEqual(keptOld);
       }
     });

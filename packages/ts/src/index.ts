@@ -95,6 +95,7 @@ export {
   type CartesianOperation,
   type CartesianOperationDescription,
   type CellOperation,
+  type ResidualOperations,
   type IdentifiedPointGroup,
   type Operation,
   type OperationDescription,

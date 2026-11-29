@@ -163,7 +163,7 @@ a ≠ b:
 
 ```{code-cell} ipython3
 kept = plane.residual_operations_of(plane.operations("p4mm"), plane.lattice_from_parameters(3.0, 3.1, 90.0))
-plane.describe_operations_of(kept)
+plane.describe_operations_of(kept["operations"]), kept["indices"]
 ```
 
 `changeOfCoordinates` transforms points, directions, lines (indices), the metric and operations to another

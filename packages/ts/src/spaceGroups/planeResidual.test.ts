@@ -44,7 +44,7 @@ describe('residualOperationsOf of the plane', () => {
   for (const [key, basis, count] of cases) {
     it(`${key} in a cell ${basis.map((r) => r.map((x) => x.toFixed(3)).join(' ')).join('; ')}`, () => {
       const ops = plane.operations(key as plane.PlaneGroupKey);
-      const kept = plane.residualOperationsOf(ops, basis as plane.Mat2);
+      const kept = plane.residualOperationsOf(ops, basis as plane.Mat2).operations;
       expect(kept).toHaveLength(count);
       // Exactly the operations that keep the metric by the definition, in the order of the list.
       expect(kept).toEqual(ops.filter((op) => keeps(op.matrix, basis)));
@@ -59,43 +59,49 @@ describe('residualOperationsOf of the plane', () => {
     // b longer by δ: the fourfold rotation gives R = [[0, −1/(1+δ)], [1+δ, 0]], RᵀR − 1 = diag((1+δ)² − 1,
     // 1/(1+δ)² − 1), about 2δ: 2·10⁻⁵ for δ = 10⁻⁵, above the default 10⁻⁵.
     const near = cell(1, 1 + 1e-5, 90) as plane.Mat2;
-    expect(plane.residualOperationsOf(ops, near)).toHaveLength(4);
-    expect(plane.residualOperationsOf(ops, near, { tolerance: 1e-4 })).toHaveLength(8);
+    expect(plane.residualOperationsOf(ops, near).operations).toHaveLength(4);
+    expect(plane.residualOperationsOf(ops, near, { tolerance: 1e-4 }).operations).toHaveLength(8);
     // A tolerance up to the bound of the metric, 1, which the bound of operations (0.1) would refuse:
     // b = 1.3 gives 1.3² − 1 = 0.69.
-    expect(plane.residualOperationsOf(ops, cell(1, 1.3, 90) as plane.Mat2, { tolerance: 0.8 })).toHaveLength(8);
-    expect(plane.residualOperationsOf(ops, cell(1, 1.3, 90) as plane.Mat2, { tolerance: 0.6 })).toHaveLength(4);
-    expect(() => plane.residualOperationsOf(ops, near, { tolerance: 1 })).toThrow(RangeError);
+    expect(plane.residualOperationsOf(ops, cell(1, 1.3, 90) as plane.Mat2, { tolerance: 0.8 }).operations).toHaveLength(
+      8,
+    );
+    expect(plane.residualOperationsOf(ops, cell(1, 1.3, 90) as plane.Mat2, { tolerance: 0.6 }).operations).toHaveLength(
+      4,
+    );
+    expect(() => plane.residualOperationsOf(ops, near, { tolerance: 1 }).operations).toThrow(RangeError);
   });
 
   it('does not depend on the unit of the lengths', () => {
     const ops = plane.operations('p4mm');
     const basis = cell(3, 3.1, 90);
     const scaled = basis.map((r) => r.map((x) => x * 1e6));
-    expect(plane.residualOperationsOf(ops, scaled as unknown as plane.Mat2)).toEqual(
-      plane.residualOperationsOf(ops, basis as plane.Mat2),
+    expect(plane.residualOperationsOf(ops, scaled as unknown as plane.Mat2).operations).toEqual(
+      plane.residualOperationsOf(ops, basis as plane.Mat2).operations,
     );
   });
 
   it('refuses a Cartesian matrix and a singular basis', () => {
-    expect(() =>
-      plane.residualOperationsOf(
-        [
-          {
-            matrix: [
-              [0.5, -0.866],
-              [0.866, 0.5],
-            ],
-          },
-        ],
-        cell(1, 1, 120) as plane.Mat2,
-      ),
+    expect(
+      () =>
+        plane.residualOperationsOf(
+          [
+            {
+              matrix: [
+                [0.5, -0.866],
+                [0.866, 0.5],
+              ],
+            },
+          ],
+          cell(1, 1, 120) as plane.Mat2,
+        ).operations,
     ).toThrow(RangeError);
-    expect(() =>
-      plane.residualOperationsOf(plane.operations('p2'), [
-        [1, 2],
-        [1, 2],
-      ]),
+    expect(
+      () =>
+        plane.residualOperationsOf(plane.operations('p2'), [
+          [1, 2],
+          [1, 2],
+        ]).operations,
     ).toThrow(RangeError);
   });
 });
