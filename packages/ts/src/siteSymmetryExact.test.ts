@@ -47,24 +47,38 @@ function conjugate(ws: readonly Mat[], h: readonly number[], k: readonly number[
   });
 }
 
+/** The largest component of indices that `siteSymmetry`, `orbit` and `wyckoffPosition` take: ⌊(2⁵³ − 1)/3⌋. */
+const MAX_INDEX = Math.floor(Number.MAX_SAFE_INTEGER / 3);
+
 /**
- * Vectors near a symmetry element: N·d + e for each integer direction d fixed by an operation of the
- * group and its faces, N from 10³ to 10⁸, e a small integer vector, and vectors on the elements
- * themselves. Near an element the vector is not on it, so its stabiliser is smaller.
+ * Vectors on and near the symmetry elements of a group: for every integer direction d (components
+ * from −1 to 2) fixed by an operation other than the identity, as a direction or as a face, N·d and
+ * N·d + e for N from 10³ to 10⁸ and e a unit vector; near an element the vector is not on it, so its
+ * stabiliser is smaller. Besides, vectors at the largest index and pseudo-random ones (a fixed
+ * sequence).
  */
 function vectorsNearElements(ws: readonly Mat[]): number[][] {
-  const fixed: number[][] = [];
+  const isIdentity = (w: Mat) =>
+    sameMatrix(w, [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ]);
   const candidates = [-1, 0, 1, 2].flatMap((a) => [-1, 0, 1, 2].flatMap((b) => [-1, 0, 1, 2].map((c) => [a, b, c])));
-  for (const w of ws)
-    for (const d of candidates)
-      if (d.some((x) => x !== 0) && (same(apply(w, d), d) || same(applyRow(d, w), d))) fixed.push(d);
+  const fixed = candidates.filter(
+    (d) =>
+      d.some((x) => x !== 0) && ws.some((w) => !isIdentity(w) && (same(apply(w, d), d) || same(applyRow(d, w), d))),
+  );
   const out: number[][] = [];
-  for (const d of fixed.slice(0, 12))
-    for (const n of [1, 1e3, 1e5, 1e6, 1e8]) {
+  for (const d of fixed)
+    for (const n of [1e3, 1e6, 1e8]) {
       out.push(d.map((x) => x * n));
-      out.push(d.map((x, i) => x * n + (i === 0 ? 1 : 0)));
-      out.push(d.map((x, i) => x * n + (i === 1 ? 1 : 0)));
+      for (const k of [0, 1, 2]) out.push(d.map((x, i) => x * n + (i === k ? 1 : 0)));
     }
+  out.push([MAX_INDEX, 0, 0], [MAX_INDEX, MAX_INDEX, 0], [MAX_INDEX, 1, -MAX_INDEX], [0, 0, -MAX_INDEX]);
+  let seed = 318;
+  const next = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31), Math.floor((seed / 2 ** 31 - 0.5) * 2e8));
+  for (let k = 0; k < 20; k++) out.push([next(), next(), next()]);
   return out.filter((v) => v.some((x) => x !== 0));
 }
 
@@ -111,7 +125,7 @@ describe('siteSymmetry and wyckoffPosition decide exactly for [uvw] and (hkl) (#
   it('the 122 magnetic point groups: the stabiliser of the matrices W, time reversal not taken into account (#318)', () => {
     for (const key of magnetic.POINT_GROUP_KEYS) {
       const ws = magnetic.operations(key).map((op) => op.matrix);
-      for (const v of vectorsNearElements(ws).slice(0, 30)) {
+      for (const v of vectorsNearElements(ws)) {
         for (const kind of ['uvw', 'hkl'] as const) {
           const stab = stabiliser(ws, kind, v);
           expect(magnetic.siteSymmetry(key, { [kind]: v } as never).operations, `${key} ${kind} ${v}`).toEqual(stab);

@@ -576,13 +576,15 @@ class SiteSymmetry(TypedDict):
     """The site symmetry of a direction."""
 
     operations: NDArray[np.int64]
-    """Indices into the given operations of those that leave the direction fixed, ascending: a subgroup,
-    the operations that fix the most special symmetry element within the tolerance of the direction (see
-    ``site_symmetry_of``).
+    """Indices into the given operations of those that leave the direction fixed, ascending: a subgroup.
+    For a Cartesian direction the operations that fix the most special symmetry element within the
+    tolerance of the direction (see ``site_symmetry_of``); for a face or a lattice direction of a key
+    the operations whose integer matrix W fixes it, exactly.
     """
     direction: NDArray[np.float64]
-    """The unit vector of the direction, set onto that element (its fixed space), which removes the
-    deviation within the tolerance.
+    """The unit vector of the direction. A Cartesian direction is set onto that element (its fixed
+    space), which removes the deviation within the tolerance; a face or a lattice direction lies on its
+    element exactly, and is its normalised Cartesian vector.
     """
     multiplicity: int
     """Number of operations divided by the order of the site symmetry: the number of equivalent
