@@ -1241,8 +1241,7 @@ fn nearest_to_line_element(
                 return Err(SymcrysError::new(
                     ErrorKind::InvalidGeometry,
                     format!(
-                        "wyckoff_distances: the nearest point of a line position lies {} lattice translations along the line in the basis {b:?}: its coordinates cannot be given in doubles",
-                        t.abs()
+                        "wyckoff_distances: the nearest point of a line position lies 2^52 or more lattice translations along the line in the basis {b:?}: its coordinates cannot be given in doubles"
                     ),
                 ));
             }

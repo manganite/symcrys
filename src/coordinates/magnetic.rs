@@ -53,6 +53,10 @@ impl HasLatticeMatrix for AffineOperation {
     fn lattice_matrix(&self) -> IntMat3 {
         self.matrix
     }
+
+    fn time_reversal(&self) -> bool {
+        self.time_reversal.unwrap_or(false)
+    }
 }
 
 impl From<crate::AffineOperation> for AffineOperation {
@@ -91,6 +95,10 @@ pub struct TransformedOperation {
 impl HasLatticeMatrix for TransformedOperation {
     fn lattice_matrix(&self) -> IntMat3 {
         self.matrix
+    }
+
+    fn time_reversal(&self) -> bool {
+        self.time_reversal.unwrap_or(false)
     }
 }
 

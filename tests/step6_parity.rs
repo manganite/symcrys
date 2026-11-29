@@ -201,7 +201,7 @@ fn api_pins_for_step6_remaining_top_and_magnetic_reexports() {
             )
         })
         .collect();
-    assert_eq!(pins.len(), 8994);
+    assert_eq!(pins.len(), 9006);
     assert_eq!(unique.len(), 152);
 
     let mut checked_extra = 0_usize;
@@ -262,11 +262,12 @@ fn api_pins_for_step6_remaining_top_and_magnetic_reexports() {
                 checked_extra += 1;
             }
             "metricTensor" => {
-                assert_json_eq(
-                    &json!(metric_tensor(json_mat3(&args.unwrap()[0])).unwrap()),
-                    val,
-                    name,
-                );
+                let res = metric_tensor(json_mat3(&args.unwrap()[0]));
+                if pin.get("error").is_some() {
+                    assert!(res.is_err());
+                } else {
+                    assert_json_eq(&json!(res.unwrap()), val, name);
+                }
                 checked_extra += 1;
             }
             "reciprocalBasis" => {
@@ -376,7 +377,7 @@ fn api_pins_for_step6_remaining_top_and_magnetic_reexports() {
         }
     }
 
-    assert_eq!(checked_extra, 20);
+    assert_eq!(checked_extra, 21);
 }
 
 #[allow(clippy::too_many_lines)]
@@ -640,6 +641,7 @@ fn upstream_3d_fixes_311_313_315_parity() {
     assert_eq!(
         residual_operations_of_with(&mmm, huge_cubic, ToleranceOptions::new())
             .unwrap()
+            .operations
             .len(),
         8
     );

@@ -2,6 +2,7 @@
 //! frame), shared across 2D (`symcrys::plane`) and 3D (`symcrys::cell`).
 
 use std::cmp::Ordering;
+use std::collections::HashMap;
 
 use crate::error::{ErrorKind, Result, SymcrysError};
 use crate::integers::{det2, det3_checked};
@@ -83,10 +84,19 @@ pub(crate) fn check_lattice_operation(w: &[&[i64]], index: usize, who: &str) -> 
     Ok(())
 }
 
-/// Computes `|R^T R - I|_max` and a strict forward rounding bound for `R = B W B^{-1}` with
-/// unit-scaled columns of `B`.
+/// Basis-dependent data computed once for every operation `W` in a list.
+struct BasisParts {
+    n: usize,
+    lengths: Vec<f64>,
+    b: Vec<Vec<f64>>,
+    x: Vec<Vec<f64>>,
+    abs_b: Vec<Vec<f64>>,
+    abs_x: Vec<Vec<f64>>,
+    residual: f64,
+}
+
 #[allow(clippy::cast_precision_loss)]
-fn metric_deviation(w: &[&[i64]], basis: &[&[f64]]) -> (f64, f64) {
+fn basis_parts(basis: &[&[f64]]) -> BasisParts {
     let n = basis.len();
     let eps = f64::EPSILON;
 
@@ -115,6 +125,33 @@ fn metric_deviation(w: &[&[i64]], basis: &[&[f64]]) -> (f64, f64) {
         }
     }
 
+    let x = inverse_f64(&b);
+    let abs_b = abs_f64(&b);
+    let abs_x = abs_f64(&x);
+    let mut res_err = mat_mul_f64(&b, &x);
+    for (i, row) in res_err.iter_mut().enumerate() {
+        row[i] -= 1.0;
+    }
+    let residual = largest_abs_f64(&res_err)
+        + (n as f64) * eps * largest_abs_f64(&mat_mul_f64(&abs_b, &abs_x));
+    BasisParts {
+        n,
+        lengths,
+        b,
+        x,
+        abs_b,
+        abs_x,
+        residual,
+    }
+}
+
+/// Computes `|R^T R - I|_max` and a strict forward rounding bound for `R = B W B^{-1}` with
+/// unit-scaled columns of `B`.
+#[allow(clippy::cast_precision_loss)]
+fn metric_deviation(w: &[&[i64]], parts: &BasisParts) -> (f64, f64) {
+    let n = parts.n;
+    let eps = f64::EPSILON;
+
     let mut scaled = vec![vec![0.0_f64; n]; n];
     for i in 0..n {
         for j in 0..n {
@@ -122,13 +159,12 @@ fn metric_deviation(w: &[&[i64]], basis: &[&[f64]]) -> (f64, f64) {
             scaled[i][j] = if w[i][j] == 0 {
                 0.0
             } else {
-                wij * (lengths[i] / lengths[j])
+                wij * (parts.lengths[i] / parts.lengths[j])
             };
         }
     }
 
-    let x = inverse_f64(&b);
-    let r = mat_mul_f64(&mat_mul_f64(&b, &scaled), &x);
+    let r = mat_mul_f64(&mat_mul_f64(&parts.b, &scaled), &parts.x);
     let r_t = transpose_f64(&r);
     let rtr = mat_mul_f64(&r_t, &r);
 
@@ -144,21 +180,15 @@ fn metric_deviation(w: &[&[i64]], basis: &[&[f64]]) -> (f64, f64) {
     }
 
     let big = 1.0_f64.max(largest_abs_f64(&r));
-    let abs_b = abs_f64(&b);
     let abs_scaled = abs_f64(&scaled);
-    let abs_x = abs_f64(&x);
     let products = 2.0
         * (n as f64)
         * eps
-        * largest_abs_f64(&mat_mul_f64(&mat_mul_f64(&abs_b, &abs_scaled), &abs_x));
-
-    let mut res_err = mat_mul_f64(&b, &x);
-    for (i, row) in res_err.iter_mut().enumerate() {
-        row[i] -= 1.0;
-    }
-    let residual = largest_abs_f64(&res_err)
-        + (n as f64) * eps * largest_abs_f64(&mat_mul_f64(&abs_b, &abs_x));
-    let error_of_r = products + (n as f64) * big * residual;
+        * largest_abs_f64(&mat_mul_f64(
+            &mat_mul_f64(&parts.abs_b, &abs_scaled),
+            &parts.abs_x,
+        ));
+    let error_of_r = products + (n as f64) * big * parts.residual;
     let nf = n as f64;
     let bound = 2.0 * nf * big * error_of_r + nf * nf * eps * big * big;
     (deviation, bound)
@@ -346,12 +376,116 @@ fn keeps_metric_exactly(w: &[&[i64]], basis: &[&[f64]], tolerance: f64) -> bool 
 /// Decides whether integer lattice operation `w` preserves the metric of `basis` within
 /// `tolerance` (measured as `|R^T R - I|_max < tolerance` for `R = B W B^{-1}`), using exact
 /// dyadic integer arithmetic whenever floating-point rounding could change the result.
+#[cfg(test)]
 pub(crate) fn keeps_metric(w: &[&[i64]], basis: &[&[f64]], tolerance: f64) -> bool {
+    let parts = basis_parts(basis);
+    keeps_metric_with_parts(w, basis, &parts, tolerance)
+}
+
+fn keeps_metric_with_parts(
+    w: &[&[i64]],
+    basis: &[&[f64]],
+    parts: &BasisParts,
+    tolerance: f64,
+) -> bool {
     if is_plus_minus_identity(w) {
         return true;
     }
-    let (deviation, bound) = metric_deviation(w, basis);
+    let (deviation, bound) = metric_deviation(w, parts);
     decide(deviation, bound, tolerance).unwrap_or_else(|| keeps_metric_exactly(w, basis, tolerance))
+}
+
+fn exact_product_i64<const N: usize>(a: [[i64; N]; N], b: [[i64; N]; N]) -> Option<[[i64; N]; N]> {
+    let mut out = [[0_i64; N]; N];
+    for i in 0..N {
+        for j in 0..N {
+            let mut sum = Some(0_i128);
+            for k in 0..N {
+                let prod = i128::from(a[i][k]) * i128::from(b[k][j]);
+                sum = sum.and_then(|s| s.checked_add(prod));
+            }
+            if let Some(s) = sum {
+                out[i][j] = i64::try_from(s).ok()?;
+            } else {
+                // Exact fallback when i128 addition overflows (e.g. entries near i64::MIN).
+                let mut big = BigInt::zero();
+                for k in 0..N {
+                    big = big.add(&BigInt::from_i64(a[i][k]).mul(&BigInt::from_i64(b[k][j])));
+                }
+                let s: i128 = big.to_string().parse().ok()?;
+                out[i][j] = i64::try_from(s).ok()?;
+            }
+        }
+    }
+    Some(out)
+}
+
+/// Returns ascending 0-based indices of operations in `ops` whose matrix `W` keeps the metric of
+/// `basis` within `tolerance`. Validates `det W == ±1` for every operation. When `closed` is true,
+/// refuses a kept set where two kept operations have a product that stands in `ops` and was
+/// dropped.
+pub(crate) fn kept_indices<const N: usize>(
+    ops: &[([[i64; N]; N], bool)],
+    basis: &[[f64; N]; N],
+    tolerance: f64,
+    who: &str,
+    closed: bool,
+) -> Result<Vec<usize>> {
+    for (idx, (w, _)) in ops.iter().enumerate() {
+        let w_ref: [&[i64]; N] = std::array::from_fn(|r| &w[r][..]);
+        check_lattice_operation(&w_ref, idx, who)?;
+    }
+
+    let b_ref: [&[f64]; N] = std::array::from_fn(|r| &basis[r][..]);
+    let parts = basis_parts(&b_ref);
+
+    // Deduplicate equal (W, time_reversal) operations: equal entries are kept or dropped together.
+    let mut by_key: HashMap<([[i64; N]; N], bool), usize> = HashMap::with_capacity(ops.len());
+    let mut class_of: Vec<usize> = Vec::with_capacity(ops.len());
+    let mut classes: Vec<usize> = Vec::new();
+    for (idx, &op) in ops.iter().enumerate() {
+        if let Some(&rep) = by_key.get(&op) {
+            class_of.push(rep);
+        } else {
+            by_key.insert(op, idx);
+            class_of.push(idx);
+            classes.push(idx);
+        }
+    }
+
+    let mut kept_class = vec![false; ops.len()];
+    for &c in &classes {
+        let w = &ops[c].0;
+        let w_ref: [&[i64]; N] = std::array::from_fn(|r| &w[r][..]);
+        kept_class[c] = keeps_metric_with_parts(&w_ref, &b_ref, &parts, tolerance);
+    }
+
+    if closed {
+        let kept_classes: Vec<usize> = classes.iter().copied().filter(|&c| kept_class[c]).collect();
+        for &a in &kept_classes {
+            for &b in &kept_classes {
+                if let Some(prod_w) = exact_product_i64(ops[a].0, ops[b].0) {
+                    let prod_key = (prod_w, ops[a].1 ^ ops[b].1);
+                    if let Some(&c) = by_key.get(&prod_key)
+                        && !kept_class[c]
+                    {
+                        return Err(SymcrysError::new(
+                            ErrorKind::InvalidInput,
+                            format!(
+                                "{who}: the kept operations are not closed under products: operation {a} and operation {b} keep the metric within the tolerance {tolerance}, their product, operation {c}, does not; the tolerance lies between two distortions of the cell {basis:?}: pass a smaller one to keep fewer operations or a larger one to keep more"
+                            ),
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
+    Ok(class_of
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &c)| kept_class[c].then_some(i))
+        .collect())
 }
 
 // --- Self-contained arbitrary-precision signed integer (zero runtime dependencies) ---------------

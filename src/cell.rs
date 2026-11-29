@@ -6,7 +6,7 @@ use crate::linalg::{
     column_lengths, cross, dot, inverse, is_singular, norm, normalize, pow2, scale_of,
     scaled_columns, transpose, unit_columns,
 };
-use crate::metric_check::{check_lattice_operation, keeps_metric};
+use crate::metric_check::kept_indices;
 use crate::tolerances::{FLAT_CELL_RADICAND, ToleranceKind, ToleranceOptions};
 
 /// Lattice parameters of a unit cell: edge lengths `a, b, c` and angles `alpha, beta, gamma` in degrees.
@@ -451,11 +451,26 @@ pub fn face_normal(basis: Mat3, hkl: Vec3) -> Result<Vec3> {
     Ok(normalize(v))
 }
 
+/// Operations of a list that keep a cell's metric, together with their indices in the input list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct ResidualOperations<T> {
+    /// Kept operations in the order of the input list.
+    pub operations: Vec<T>,
+    /// Ascending 0-based indices of the kept operations in the input list.
+    pub indices: Vec<usize>,
+}
+
 /// Trait implemented by operation records carrying an integer lattice matrix `W` for
 /// [`residual_operations_of`].
 pub trait HasLatticeMatrix {
     /// Returns the integer 3×3 matrix `W` in the lattice basis.
     fn lattice_matrix(&self) -> IntMat3;
+
+    /// Returns whether the operation carries time reversal (`false` for non-magnetic operations).
+    fn time_reversal(&self) -> bool {
+        false
+    }
 }
 
 impl HasLatticeMatrix for IntMat3 {
@@ -465,53 +480,49 @@ impl HasLatticeMatrix for IntMat3 {
 }
 
 /// Filters `operations` to those preserving the cell metric within the default tolerance
-/// [`crate::EPSILON`], checking basis-independently that `R = B W B^{-1}` satisfies `R^T R = I`
-/// and every `W` has determinant `±1`.
+/// [`crate::EPSILON`], checking basis-independently that `R = B W B^{-1}` satisfies `R^T R = I`,
+/// every `W` has determinant `±1`, and the kept set is closed under products within `operations`.
 ///
 /// # Errors
 ///
 /// Returns [`ErrorKind::InvalidGeometry`] if `basis` is non-finite or singular, or
-/// [`ErrorKind::InvalidInput`] if any operation matrix does not have determinant `±1`.
+/// [`ErrorKind::InvalidInput`] if any operation matrix does not have determinant `±1` or the kept
+/// operations are not closed under products within `operations`.
 pub fn residual_operations_of<T: Clone + HasLatticeMatrix>(
     operations: &[T],
     basis: Mat3,
-) -> Result<Vec<T>> {
+) -> Result<ResidualOperations<T>> {
     residual_operations_of_with(operations, basis, ToleranceOptions::default())
 }
 
 /// Filters `operations` to those preserving the cell metric within `options.tolerance` (default
 /// [`crate::EPSILON`]), checking basis-independently that `R = B W B^{-1}` satisfies
-/// `| (R^T R - I)_{ij} | < tolerance` and every `W` has determinant `±1`.
+/// `| (R^T R - I)_{ij} | < tolerance`, every `W` has determinant `±1`, and the kept set is closed
+/// under products within `operations`.
 ///
 /// # Errors
 ///
 /// Returns [`ErrorKind::InvalidGeometry`] if `basis` is non-finite or singular,
 /// [`ErrorKind::InvalidTolerance`] if the tolerance is invalid for [`ToleranceKind::Metric`], or
-/// [`ErrorKind::InvalidInput`] if any operation matrix does not have determinant `±1`.
+/// [`ErrorKind::InvalidInput`] if any operation matrix does not have determinant `±1` or the kept
+/// operations are not closed under products within `operations`.
 pub fn residual_operations_of_with<T: Clone + HasLatticeMatrix>(
     operations: &[T],
     basis: Mat3,
     options: ToleranceOptions,
-) -> Result<Vec<T>> {
+) -> Result<ResidualOperations<T>> {
     check_basis(basis, "residual_operations_of")?;
     let tolerance = options.resolve(ToleranceKind::Metric)?;
-    let b_ref = [&basis[0][..], &basis[1][..], &basis[2][..]];
-
-    for (idx, op) in operations.iter().enumerate() {
-        let w = op.lattice_matrix();
-        let w_ref = [&w[0][..], &w[1][..], &w[2][..]];
-        check_lattice_operation(&w_ref, idx, "residual_operations_of")?;
-    }
-
-    Ok(operations
+    let raw: Vec<(IntMat3, bool)> = operations
         .iter()
-        .filter(|op| {
-            let w = op.lattice_matrix();
-            let w_ref = [&w[0][..], &w[1][..], &w[2][..]];
-            keeps_metric(&w_ref, &b_ref, tolerance)
-        })
-        .cloned()
-        .collect())
+        .map(|op| (op.lattice_matrix(), op.time_reversal()))
+        .collect();
+    let indices = kept_indices(&raw, &basis, tolerance, "residual_operations_of", true)?;
+    let kept = indices.iter().map(|&i| operations[i].clone()).collect();
+    Ok(ResidualOperations {
+        operations: kept,
+        indices,
+    })
 }
 
 #[cfg(test)]
@@ -561,7 +572,8 @@ mod tests {
         })
         .unwrap();
         let kept = residual_operations_of(&[perm_xyz, rot4_z], basis).unwrap();
-        assert_eq!(kept, vec![rot4_z]);
+        assert_eq!(kept.operations, vec![rot4_z]);
+        assert_eq!(kept.indices, vec![1]);
     }
 
     #[test]
@@ -585,8 +597,8 @@ mod tests {
 
         // Of mmm's 8 operations, only 1, 2_z, -1, m_z keep skew3 (indices 0, 1, 4, 5).
         let kept = residual_operations_of(&mmm, skew3).unwrap();
-        let kept_w: Vec<IntMat3> = kept.into_iter().map(|op| op.matrix).collect();
-        assert_eq!(kept_w.len(), 4);
+        assert_eq!(kept.operations.len(), 4);
+        assert_eq!(kept.indices, vec![0, 1, 4, 5]);
 
         // Conjugated by unimodular U and scaled by 1e-3, 1, 1e3 must keep the exact same 4 indices.
         let conj_ops: Vec<IntMat3> = mmm
@@ -596,7 +608,7 @@ mod tests {
         for scale in [1e-3, 1.0, 1e3] {
             let scaled_b = multiply(skew3, u_f).map(|r| r.map(|x| x * scale));
             let got = residual_operations_of(&conj_ops, scaled_b).unwrap();
-            assert_eq!(got.len(), 4, "scale {scale}");
+            assert_eq!(got.indices, vec![0, 1, 4, 5], "scale {scale}");
         }
 
         // High-aspect hexagonal cell keeps all 24 operations of 6/mmm.
@@ -611,7 +623,10 @@ mod tests {
         })
         .unwrap();
         assert_eq!(
-            residual_operations_of(&hex_ops, hex_basis).unwrap().len(),
+            residual_operations_of(&hex_ops, hex_basis)
+                .unwrap()
+                .operations
+                .len(),
             24
         );
 
@@ -632,12 +647,14 @@ mod tests {
             assert_eq!(
                 residual_operations_of_with(&[mirror_x], b_below, opts)
                     .unwrap()
+                    .operations
                     .len(),
                 1
             );
             assert_eq!(
                 residual_operations_of_with(&[mirror_x], b_above, opts)
                     .unwrap()
+                    .operations
                     .len(),
                 0
             );

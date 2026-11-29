@@ -52,10 +52,10 @@ pub use tensors::crystallographic::{
 };
 
 pub use cell::{
-    CellAngles, HasLatticeMatrix, IsValidCellOptions, LatticeParameters, angle_between_directions,
-    angle_between_planes, face_normal, is_valid_cell, is_valid_cell_with, lattice_from_parameters,
-    lattice_parameters, metric_tensor, reciprocal_basis, residual_operations_of,
-    residual_operations_of_with,
+    CellAngles, HasLatticeMatrix, IsValidCellOptions, LatticeParameters, ResidualOperations,
+    angle_between_directions, angle_between_planes, face_normal, is_valid_cell, is_valid_cell_with,
+    lattice_from_parameters, lattice_parameters, metric_tensor, reciprocal_basis,
+    residual_operations_of, residual_operations_of_with,
 };
 pub use cell_transformation::{
     BravaisLattice, Cell, CellCentring, CellSetting, LatticeAxes, ORTHORHOMBIC_SETTINGS,

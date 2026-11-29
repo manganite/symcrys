@@ -1,6 +1,6 @@
 {
   "note": "Behavioural pins (fixture class (c), GUIDE.md): the output of symcrys in the ITC convention, the regression net of the TypeScript tests over all three entry points. Captured by audit/itc-baseline/capture.run.ts (npm run audit:itc-baseline) from the revision below; regenerate only by re-capture, never edit. One pin per line: what was asked (id) and the answer or the error (value); numbers rounded to 12 decimals.",
-  "revision": "04a9ab5 2026-11-28",
+  "revision": "1b0badf 2026-11-29",
   "pins": [
     {"id":"p1: planeGroup","value":{"key":"p1","number":1,"pointGroup":"1","pointGroupSetting":1,"crystalSystem":"oblique","bravaisLattice":"mp","pattersonSymmetry":"p2","centringTranslations":[],"originSiteSymmetry":"1"}},
     {"id":"p1: symbol full","value":"p 1"},
