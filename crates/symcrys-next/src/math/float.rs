@@ -1,11 +1,12 @@
 //! Floating-point matrices and vectors.
 //!
-//! Every result is finite or refused, and the same bits on every platform: the computations use
-//! only IEEE additions, subtractions, multiplications, divisions and square roots, in a fixed
-//! order, and scale by exact powers of two read from the bits of the numbers (no `hypot`, `log2`
-//! or other function of a platform's library). Scaling the rows of a matrix or the components of
-//! a vector so that the largest is in `[1, 2)` before the arithmetic keeps the digits of the
-//! unscaled computation for entries near either end of the range.
+//! Every result is finite or refused, and the same bits on every platform whose `f64` arithmetic
+//! is IEEE binary64 (not the extended precision of x87). The computations run on [`Ext`], a
+//! floating-point number with the 53-bit significand of an `f64` and an exponent of 32 bits: each
+//! operation is one IEEE operation on the significands, and rounding does not depend on the
+//! exponent, so a result is the same bits as the plain `f64` computation in the same order
+//! wherever that one stays within the normal range, and right where it would overflow or
+//! underflow on the way. No function of a platform's library (`hypot`, `log2`, `powi`) is used.
 
 use super::matrix::{Matrix, Vector, assert_small, permutations};
 use crate::error::{Error, Result};
@@ -65,31 +66,221 @@ fn scale2(x: f64, k: i32) -> f64 {
     m * pow2(-1022) * pow2(t + 1022)
 }
 
-/// The exponent of the largest magnitude among `values`, or `None` if all are zero; an error if
-/// one is not finite.
-fn largest_exponent(
-    values: impl IntoIterator<Item = f64>,
-    operation: &'static str,
-) -> Result<Option<i32>> {
-    let mut largest = 0.0_f64;
-    for x in values {
-        if !x.is_finite() {
-            return Err(Error::NotFinite { operation });
-        }
-        largest = largest.max(x.abs());
-    }
-    Ok((largest != 0.0).then(|| exponent(largest)))
+/// A floating-point number `m · 2^e` with `m` zero or in `[1, 2)` in magnitude and an exponent of
+/// 32 bits: the arithmetic of `f64` without its limits of range.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Ext {
+    m: f64,
+    e: i32,
 }
 
-/// `x · 2^k` refused when it leaves the range of `f64`: beyond `f64::MAX`, or a non-zero value
-/// that underflows to zero.
-fn rescale(x: f64, k: i32, operation: &'static str) -> Result<f64> {
-    let y = scale2(x, k);
-    if y.is_finite() && (y != 0.0 || x == 0.0) {
-        Ok(y + 0.0) // -0.0 becomes 0.0
-    } else {
-        Err(Error::OutOfRange { operation })
+impl Ext {
+    pub(crate) const ZERO: Self = Self { m: 0.0, e: 0 };
+    pub(crate) const ONE: Self = Self { m: 1.0, e: 0 };
+
+    /// The value of a finite `x`, exactly.
+    pub(crate) fn new(x: f64) -> Self {
+        debug_assert!(x.is_finite());
+        if x == 0.0 {
+            Self::ZERO
+        } else {
+            Self {
+                m: mantissa(x),
+                e: exponent(x),
+            }
+        }
     }
+
+    /// `s · 2^e` for a finite `s` (the result of an operation on significands), normalised.
+    fn normalised(s: f64, e: i32) -> Self {
+        if s == 0.0 {
+            Self::ZERO
+        } else {
+            Self {
+                m: mantissa(s),
+                e: e + exponent(s),
+            }
+        }
+    }
+
+    pub(crate) fn is_zero(self) -> bool {
+        self.m == 0.0
+    }
+
+    /// The correctly rounded product.
+    pub(crate) fn mul(self, other: Self) -> Self {
+        if self.is_zero() || other.is_zero() {
+            return Self::ZERO;
+        }
+        Self::normalised(self.m * other.m, self.e + other.e)
+    }
+
+    /// The correctly rounded quotient; `other` is not zero.
+    pub(crate) fn div(self, other: Self) -> Self {
+        debug_assert!(!other.is_zero());
+        if self.is_zero() {
+            return Self::ZERO;
+        }
+        Self::normalised(self.m / other.m, self.e - other.e)
+    }
+
+    /// The correctly rounded sum: the smaller operand is aligned to the larger by an exact power of
+    /// two, or, more than 1100 binary places below it, cannot change it.
+    pub(crate) fn add(self, other: Self) -> Self {
+        if self.is_zero() {
+            return other;
+        }
+        if other.is_zero() {
+            return self;
+        }
+        let (big, small) = if self.e >= other.e {
+            (self, other)
+        } else {
+            (other, self)
+        };
+        let d = big.e - small.e;
+        if d > 1100 {
+            return big;
+        }
+        Self::normalised(big.m + scale2(small.m, -d), big.e)
+    }
+
+    pub(crate) fn neg(self) -> Self {
+        Self {
+            m: -self.m,
+            e: self.e,
+        }
+    }
+
+    pub(crate) fn sub(self, other: Self) -> Self {
+        self.add(other.neg())
+    }
+
+    /// The correctly rounded square root of a non-negative number.
+    pub(crate) fn sqrt(self) -> Self {
+        debug_assert!(self.m >= 0.0);
+        if self.is_zero() {
+            return Self::ZERO;
+        }
+        // An even exponent halves exactly: m · 2^e = (2m) · 2^(e - 1) for an odd e.
+        let (m, e) = if self.e % 2 == 0 {
+            (self.m, self.e)
+        } else {
+            (2.0 * self.m, self.e - 1)
+        };
+        Self::normalised(m.sqrt(), e / 2)
+    }
+
+    pub(crate) fn abs(self) -> Self {
+        Self {
+            m: self.m.abs(),
+            e: self.e,
+        }
+    }
+
+    /// Whether `|self| < |other|`.
+    pub(crate) fn abs_lt(self, other: Self) -> bool {
+        match (self.is_zero(), other.is_zero()) {
+            (_, true) => false,
+            (true, false) => true,
+            _ => (self.e, self.m.abs()) < (other.e, other.m.abs()),
+        }
+    }
+
+    /// The nearest `f64`, refused beyond `f64::MAX` or where a non-zero value underflows to zero.
+    pub(crate) fn to_f64(self, operation: &'static str) -> Result<f64> {
+        if self.is_zero() {
+            return Ok(0.0);
+        }
+        let y = scale2(self.m, self.e.clamp(-2000, 2000));
+        if y.is_finite() && y != 0.0 {
+            Ok(y)
+        } else {
+            Err(Error::OutOfRange { operation })
+        }
+    }
+
+    /// The nearest `f64`, zero where the value underflows and infinite beyond `f64::MAX`: for a
+    /// measure compared with a tolerance, or a component of a unit vector.
+    pub(crate) fn to_f64_saturating(self) -> f64 {
+        if self.is_zero() {
+            0.0
+        } else {
+            scale2(self.m, self.e.clamp(-2000, 2000)) + 0.0
+        }
+    }
+}
+
+/// The exact values of finite entries; an error for one that is not.
+fn ext<const N: usize>(values: &[f64; N], operation: &'static str) -> Result<[Ext; N]> {
+    if values.iter().all(|x| x.is_finite()) {
+        Ok(values.map(Ext::new))
+    } else {
+        Err(Error::NotFinite { operation })
+    }
+}
+
+/// `Σ a_i · b_i` in order.
+fn dot_ext<const N: usize>(a: &[Ext; N], b: &[Ext; N]) -> Ext {
+    a.iter()
+        .zip(b)
+        .fold(Ext::ZERO, |sum, (&x, &y)| sum.add(x.mul(y)))
+}
+
+/// The determinant of the `k × k` matrix `entry(r, c)` (`k <= 3`) by the Leibniz formula, in a
+/// fixed order.
+fn leibniz_ext(k: usize, entry: impl Fn(usize, usize) -> Ext) -> Ext {
+    permutations(k)
+        .iter()
+        .fold(Ext::ZERO, |sum, &(sigma, odd)| {
+            let term = (0..k).fold(Ext::ONE, |p, r| p.mul(entry(r, sigma[r])));
+            if odd { sum.sub(term) } else { sum.add(term) }
+        })
+}
+
+/// The largest `|a_i - b_i|`, `NaN` if a value is not finite, infinite beyond `f64::MAX`.
+fn deviation<'a>(pairs: impl Iterator<Item = (&'a f64, &'a f64)>) -> f64 {
+    let mut d = Ext::ZERO;
+    for (&a, &b) in pairs {
+        if !a.is_finite() || !b.is_finite() {
+            return f64::NAN;
+        }
+        let x = Ext::new(a).sub(Ext::new(b)).abs();
+        if d.abs_lt(x) {
+            d = x;
+        }
+    }
+    d.to_f64_saturating()
+}
+
+/// Inputs whose magnitudes lie from 2⁻³⁰⁰ to 2³⁰⁰ (or are zero): products of up to three of them
+/// and the sums of such products stay within the normal range, so that the plain `f64`
+/// computation is the same bits as the one on [`Ext`] (with zero made positive), and only a final
+/// division can leave the range.
+const PLAIN_EXPONENT: i32 = 300;
+
+fn plain<'a>(values: impl IntoIterator<Item = &'a f64>) -> bool {
+    values
+        .into_iter()
+        .all(|&x| x == 0.0 || (x.is_finite() && exponent(x).abs() <= PLAIN_EXPONENT))
+}
+
+/// The quotient of the plain computation, if it is in the normal range: zero only for a zero
+/// numerator, so that a quotient that underflows to zero is left to the computation on [`Ext`].
+fn plain_quotient(numerator: f64, denominator: f64) -> Option<f64> {
+    let q = numerator / denominator;
+    (numerator == 0.0 || q.is_normal()).then_some(q + 0.0)
+}
+
+fn dot_plain<const N: usize>(a: &[f64; N], b: &[f64; N]) -> f64 {
+    a.iter().zip(b).fold(0.0, |s, (x, y)| s + x * y)
+}
+
+fn leibniz_plain(k: usize, entry: impl Fn(usize, usize) -> f64) -> f64 {
+    permutations(k).iter().fold(0.0, |sum, &(sigma, odd)| {
+        let term = (0..k).fold(1.0, |p, r| p * entry(r, sigma[r]));
+        if odd { sum - term } else { sum + term }
+    })
 }
 
 impl<const N: usize> Vector<f64, N> {
@@ -99,45 +290,55 @@ impl<const N: usize> Vector<f64, N> {
         self.components().iter().all(|x| x.is_finite())
     }
 
-    /// The Euclidean norm.
+    /// The Euclidean norm, `sqrt(Σ x_i²)`.
     ///
     /// # Errors
     ///
     /// [`Error::NotFinite`] for a component that is not finite; [`Error::OutOfRange`] when the
-    /// norm exceeds `f64::MAX`.
+    /// norm exceeds `f64::MAX` or a non-zero norm underflows to zero.
     pub fn norm(&self) -> Result<f64> {
         let operation = "vector norm";
-        let Some(e) = largest_exponent(self.components().iter().copied(), operation)? else {
-            return Ok(0.0);
-        };
-        let sum: f64 = self
-            .components()
-            .iter()
-            .map(|&x| {
-                let w = scale2(x, -e);
-                w * w
-            })
-            .sum();
-        rescale(sum.sqrt(), e, operation)
+        if plain(self.components()) {
+            return Ok(dot_plain(self.components(), self.components()).sqrt());
+        }
+        let x = ext(self.components(), operation)?;
+        dot_ext(&x, &x).sqrt().to_f64(operation)
     }
 
-    /// The unit vector in the direction of `self`.
+    /// The unit vector `x_i / sqrt(Σ x_j²)` in the direction of `self`; a component below the
+    /// smallest subnormal number becomes zero, as it is below 1 by far.
     ///
     /// # Errors
     ///
     /// [`Error::ZeroVector`] for the zero vector; [`Error::NotFinite`] for a component that is not
     /// finite.
     pub fn normalize(&self) -> Result<Self> {
-        let operation = "vector normalisation";
-        let Some(e) = largest_exponent(self.components().iter().copied(), operation)? else {
-            return Err(Error::ZeroVector { operation });
-        };
-        let w = self.map(|x| scale2(x, -e));
-        let n = w.components().iter().map(|&x| x * x).sum::<f64>().sqrt();
-        Ok(w.map(|x| x / n + 0.0))
+        if plain(self.components()) {
+            let n = dot_plain(self.components(), self.components()).sqrt();
+            if n == 0.0 {
+                return Err(Error::ZeroVector {
+                    operation: "vector normalisation",
+                });
+            }
+            let unit = self.map(|x| plain_quotient(x, n));
+            if unit.components().iter().all(Option::is_some) {
+                return Ok(unit.map(|x| x.unwrap_or(0.0)));
+            }
+        }
+        self.normalize_ext()
     }
 
-    /// The dot product.
+    fn normalize_ext(&self) -> Result<Self> {
+        let operation = "vector normalisation";
+        let x = ext(self.components(), operation)?;
+        let n = dot_ext(&x, &x).sqrt();
+        if n.is_zero() {
+            return Err(Error::ZeroVector { operation });
+        }
+        Ok(Self::new(x.map(|c| c.div(n).to_f64_saturating())))
+    }
+
+    /// The dot product `Σ a_i · b_i`.
     ///
     /// # Errors
     ///
@@ -145,19 +346,14 @@ impl<const N: usize> Vector<f64, N> {
     /// product exceeds `f64::MAX` or a non-zero product underflows to zero.
     pub fn dot(&self, other: &Self) -> Result<f64> {
         let operation = "dot product";
-        let (Some(ea), Some(eb)) = (
-            largest_exponent(self.components().iter().copied(), operation)?,
-            largest_exponent(other.components().iter().copied(), operation)?,
-        ) else {
-            return Ok(0.0);
-        };
-        let sum: f64 = self
-            .components()
-            .iter()
-            .zip(other.components())
-            .map(|(&x, &y)| scale2(x, -ea) * scale2(y, -eb))
-            .sum();
-        rescale(sum, ea + eb, operation)
+        if plain(self.components()) && plain(other.components()) {
+            return Ok(dot_plain(self.components(), other.components()) + 0.0);
+        }
+        dot_ext(
+            &ext(self.components(), operation)?,
+            &ext(other.components(), operation)?,
+        )
+        .to_f64(operation)
     }
 
     /// The sum.
@@ -165,10 +361,9 @@ impl<const N: usize> Vector<f64, N> {
     /// # Errors
     ///
     /// [`Error::NotFinite`] for a component that is not finite; [`Error::OutOfRange`] when a
-    /// component exceeds `f64::MAX`.
+    /// component exceeds `f64::MAX` or a non-zero component underflows to zero.
     pub fn checked_add(&self, other: &Self) -> Result<Self> {
-        finite_pair(self, other, "vector addition")?;
-        finite_result(self.zip_map(other, |a, b| a + b), "vector addition")
+        self.zip_with(other, Ext::add, "vector addition")
     }
 
     /// The difference.
@@ -176,20 +371,58 @@ impl<const N: usize> Vector<f64, N> {
     /// # Errors
     ///
     /// [`Error::NotFinite`] for a component that is not finite; [`Error::OutOfRange`] when a
-    /// component exceeds `f64::MAX`.
+    /// component exceeds `f64::MAX` or a non-zero component underflows to zero.
     pub fn checked_sub(&self, other: &Self) -> Result<Self> {
-        finite_pair(self, other, "vector subtraction")?;
-        finite_result(self.zip_map(other, |a, b| a - b), "vector subtraction")
+        self.zip_with(other, Ext::sub, "vector subtraction")
     }
 
-    /// The largest difference of a component, `NaN` if a component is not finite.
+    /// The vector times `factor`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFinite`] for a number that is not finite; [`Error::OutOfRange`] when a
+    /// component exceeds `f64::MAX` or a non-zero component underflows to zero.
+    pub fn checked_scale(&self, factor: f64) -> Result<Self> {
+        let operation = "vector scaling";
+        let f = ext(&[factor], operation)?[0];
+        let x = ext(self.components(), operation)?;
+        let mut out = [0.0; N];
+        for (o, c) in out.iter_mut().zip(x) {
+            *o = c.mul(f).to_f64(operation)?;
+        }
+        Ok(Self::new(out))
+    }
+
+    fn zip_with(
+        &self,
+        other: &Self,
+        f: impl Fn(Ext, Ext) -> Ext,
+        operation: &'static str,
+    ) -> Result<Self> {
+        let (a, b) = (
+            ext(self.components(), operation)?,
+            ext(other.components(), operation)?,
+        );
+        let mut out = [0.0; N];
+        for ((o, x), y) in out.iter_mut().zip(a).zip(b) {
+            *o = f(x, y).to_f64(operation)?;
+        }
+        Ok(Self::new(out))
+    }
+
+    /// The largest `|a_i - b_i|`; `NaN` if a component is not finite, infinite if the difference
+    /// exceeds `f64::MAX`.
     #[must_use]
     pub fn max_deviation(&self, other: &Self) -> f64 {
         deviation(self.components().iter().zip(other.components()))
     }
+}
 
-    fn zip_map(&self, other: &Self, f: impl Fn(f64, f64) -> f64) -> Self {
-        Self::new(std::array::from_fn(|i| f(self[i], other[i])))
+impl<const N: usize> std::ops::Neg for Vector<f64, N> {
+    type Output = Self;
+
+    fn neg(self) -> Self {
+        self.map(|x| -x)
     }
 }
 
@@ -202,65 +435,30 @@ impl Vector<f64, 3> {
     /// component exceeds `f64::MAX` or a non-zero component underflows to zero.
     pub fn cross(&self, other: &Self) -> Result<Self> {
         let operation = "cross product";
-        let (Some(ea), Some(eb)) = (
-            largest_exponent(self.components().iter().copied(), operation)?,
-            largest_exponent(other.components().iter().copied(), operation)?,
-        ) else {
-            return Ok(Self::new([0.0; 3]));
-        };
-        let a = self.map(|x| scale2(x, -ea));
-        let b = other.map(|x| scale2(x, -eb));
+        if plain(self.components()) && plain(other.components()) {
+            let (a, b) = (self, other);
+            return Ok(Self::new([
+                a[1] * b[2] - a[2] * b[1] + 0.0,
+                a[2] * b[0] - a[0] * b[2] + 0.0,
+                a[0] * b[1] - a[1] * b[0] + 0.0,
+            ]));
+        }
+        let (a, b) = (
+            ext(self.components(), operation)?,
+            ext(other.components(), operation)?,
+        );
         let c = [
-            a[1] * b[2] - a[2] * b[1],
-            a[2] * b[0] - a[0] * b[2],
-            a[0] * b[1] - a[1] * b[0],
+            a[1].mul(b[2]).sub(a[2].mul(b[1])),
+            a[2].mul(b[0]).sub(a[0].mul(b[2])),
+            a[0].mul(b[1]).sub(a[1].mul(b[0])),
         ];
         let mut out = [0.0; 3];
         for (o, x) in out.iter_mut().zip(c) {
-            *o = rescale(x, ea + eb, operation)?;
+            *o = x.to_f64(operation)?;
         }
         Ok(Self::new(out))
     }
 }
-
-fn finite_pair<const N: usize>(
-    a: &Vector<f64, N>,
-    b: &Vector<f64, N>,
-    operation: &'static str,
-) -> Result<()> {
-    if a.is_finite() && b.is_finite() {
-        Ok(())
-    } else {
-        Err(Error::NotFinite { operation })
-    }
-}
-
-fn finite_result<const N: usize>(
-    v: Vector<f64, N>,
-    operation: &'static str,
-) -> Result<Vector<f64, N>> {
-    if v.is_finite() {
-        Ok(v.map(|x| x + 0.0))
-    } else {
-        Err(Error::OutOfRange { operation })
-    }
-}
-
-fn deviation<'a>(pairs: impl Iterator<Item = (&'a f64, &'a f64)>) -> f64 {
-    let mut d = 0.0_f64;
-    for (a, b) in pairs {
-        let x = (a - b).abs();
-        if x.is_nan() || !a.is_finite() || !b.is_finite() {
-            return f64::NAN;
-        }
-        d = d.max(x);
-    }
-    d
-}
-
-/// Rows scaled to a largest magnitude in `[1, 2)`, with the exponents they were scaled by
-/// (`None` for a zero row).
-type ScaledRows<const N: usize> = ([[f64; N]; N], [Option<i32>; N]);
 
 impl<const N: usize> Matrix<f64, N> {
     /// Whether every entry is finite.
@@ -269,43 +467,34 @@ impl<const N: usize> Matrix<f64, N> {
         self.rows().iter().flatten().all(|x| x.is_finite())
     }
 
-    fn check_finite(&self, operation: &'static str) -> Result<()> {
-        if self.is_finite() {
-            Ok(())
-        } else {
-            Err(Error::NotFinite { operation })
+    fn ext_rows(&self, operation: &'static str) -> Result<[[Ext; N]; N]> {
+        let mut out = [[Ext::ZERO; N]; N];
+        for (row, o) in self.rows().iter().zip(&mut out) {
+            *o = ext(row, operation)?;
         }
+        Ok(out)
     }
 
-    /// The rows scaled so that the largest magnitude of each is in `[1, 2)`, with the exponents
-    /// they were scaled by (`None` for a zero row).
-    fn scaled_rows(&self, operation: &'static str) -> Result<ScaledRows<N>> {
-        self.check_finite(operation)?;
-        let mut rows = [[0.0; N]; N];
-        let mut exponents = [None; N];
-        for ((row, out), e) in self.rows().iter().zip(&mut rows).zip(&mut exponents) {
-            *e = largest_exponent(row.iter().copied(), operation)?;
-            if let Some(k) = *e {
-                *out = row.map(|x| scale2(x, -k));
-            }
-        }
-        Ok((rows, exponents))
-    }
-
-    /// The product `self · other`, each entry a dot product of a row and a column.
+    /// The product `self · other`, each entry `Σ_k a_ik · b_kj` in order.
     ///
     /// # Errors
     ///
     /// [`Error::NotFinite`] for an entry that is not finite; [`Error::OutOfRange`] when an entry
     /// exceeds `f64::MAX` or a non-zero entry underflows to zero.
     pub fn checked_mul(&self, other: &Self) -> Result<Self> {
+        let operation = "matrix product";
+        if plain(self.rows().iter().flatten()) && plain(other.rows().iter().flatten()) {
+            let columns = other.transpose();
+            return Ok(Self::new(std::array::from_fn(|i| {
+                std::array::from_fn(|j| dot_plain(&self.rows()[i], &columns.rows()[j]) + 0.0)
+            })));
+        }
+        let (a, b) = (self.ext_rows(operation)?, other.ext_rows(operation)?);
         let mut out = [[0.0; N]; N];
         for (i, row) in out.iter_mut().enumerate() {
             for (j, entry) in row.iter_mut().enumerate() {
-                *entry = self
-                    .row(i)
-                    .dot(&other.column(j))
-                    .map_err(|e| rename(e, "matrix product"))?;
+                let column: [Ext; N] = std::array::from_fn(|k| b[k][j]);
+                *entry = dot_ext(&a[i], &column).to_f64(operation)?;
             }
         }
         Ok(Self::new(out))
@@ -318,17 +507,75 @@ impl<const N: usize> Matrix<f64, N> {
     /// [`Error::NotFinite`] for an entry that is not finite; [`Error::OutOfRange`] when a
     /// component exceeds `f64::MAX` or a non-zero component underflows to zero.
     pub fn checked_apply(&self, v: &Vector<f64, N>) -> Result<Vector<f64, N>> {
+        let operation = "matrix application";
+        if plain(self.rows().iter().flatten()) && plain(v.components()) {
+            return Ok(Vector::new(std::array::from_fn(|i| {
+                dot_plain(&self.rows()[i], v.components()) + 0.0
+            })));
+        }
+        let (a, x) = (self.ext_rows(operation)?, ext(v.components(), operation)?);
         let mut out = [0.0; N];
-        for (i, component) in out.iter_mut().enumerate() {
-            *component = self
-                .row(i)
-                .dot(v)
-                .map_err(|e| rename(e, "matrix application"))?;
+        for (o, row) in out.iter_mut().zip(&a) {
+            *o = dot_ext(row, &x).to_f64(operation)?;
         }
         Ok(Vector::new(out))
     }
 
-    /// The determinant, with the rows scaled by exact powers of two.
+    /// The sum.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFinite`] for an entry that is not finite; [`Error::OutOfRange`] when an entry
+    /// exceeds `f64::MAX` or a non-zero entry underflows to zero.
+    pub fn checked_add(&self, other: &Self) -> Result<Self> {
+        let mut out = [[0.0; N]; N];
+        for (i, row) in out.iter_mut().enumerate() {
+            *row = *self
+                .row(i)
+                .checked_add(&other.row(i))
+                .map_err(|e| rename(e, "matrix addition"))?
+                .components();
+        }
+        Ok(Self::new(out))
+    }
+
+    /// The difference.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFinite`] for an entry that is not finite; [`Error::OutOfRange`] when an entry
+    /// exceeds `f64::MAX` or a non-zero entry underflows to zero.
+    pub fn checked_sub(&self, other: &Self) -> Result<Self> {
+        let mut out = [[0.0; N]; N];
+        for (i, row) in out.iter_mut().enumerate() {
+            *row = *self
+                .row(i)
+                .checked_sub(&other.row(i))
+                .map_err(|e| rename(e, "matrix subtraction"))?
+                .components();
+        }
+        Ok(Self::new(out))
+    }
+
+    /// The matrix times `factor`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFinite`] for a number that is not finite; [`Error::OutOfRange`] when an entry
+    /// exceeds `f64::MAX` or a non-zero entry underflows to zero.
+    pub fn checked_scale(&self, factor: f64) -> Result<Self> {
+        let mut out = [[0.0; N]; N];
+        for (i, row) in out.iter_mut().enumerate() {
+            *row = *self
+                .row(i)
+                .checked_scale(factor)
+                .map_err(|e| rename(e, "matrix scaling"))?
+                .components();
+        }
+        Ok(Self::new(out))
+    }
+
+    /// The determinant by the Leibniz formula, in a fixed order.
     ///
     /// # Errors
     ///
@@ -336,51 +583,73 @@ impl<const N: usize> Matrix<f64, N> {
     /// determinant exceeds `f64::MAX` or a non-zero determinant underflows to zero.
     pub fn det(&self) -> Result<f64> {
         assert_small::<N>();
-        let operation = "determinant";
-        let (rows, exponents) = self.scaled_rows(operation)?;
-        if exponents.iter().any(Option::is_none) {
-            return Ok(0.0);
+        if plain(self.rows().iter().flatten()) {
+            return Ok(leibniz_plain(N, |r, c| self.rows()[r][c]) + 0.0);
         }
-        let d = leibniz_f64(N, |r, c| rows[r][c]);
-        rescale(d, exponents.iter().flatten().sum(), operation)
+        self.det_ext()
     }
 
-    /// The inverse, by the adjugate of the matrix with its rows scaled by exact powers of two.
-    /// Whether the matrix is well enough conditioned for its purpose is for the caller to judge.
+    fn det_ext(&self) -> Result<f64> {
+        let operation = "determinant";
+        let a = self.ext_rows(operation)?;
+        leibniz_ext(N, |r, c| a[r][c]).to_f64(operation)
+    }
+
+    /// The inverse, `C_ji / det` for the cofactors `C`. Whether the matrix is conditioned well
+    /// enough for its purpose is for the caller to judge.
     ///
     /// # Errors
     ///
     /// [`Error::NotFinite`] for an entry that is not finite; [`Error::Singular`] for a zero
-    /// determinant; [`Error::OutOfRange`] when an entry exceeds `f64::MAX`.
+    /// determinant; [`Error::OutOfRange`] when an entry exceeds `f64::MAX` or a non-zero entry
+    /// underflows to zero.
     pub fn inverse(&self) -> Result<Self> {
         assert_small::<N>();
+        if plain(self.rows().iter().flatten()) {
+            let rows = self.rows();
+            let d = leibniz_plain(N, |r, c| rows[r][c]);
+            if d == 0.0 {
+                return Err(Error::Singular {
+                    operation: "matrix inverse",
+                });
+            }
+            let skip = |k: usize, removed: usize| if k < removed { k } else { k + 1 };
+            let inv: [[Option<f64>; N]; N] = std::array::from_fn(|i| {
+                std::array::from_fn(|j| {
+                    let minor = leibniz_plain(N - 1, |r, c| rows[skip(r, j)][skip(c, i)]);
+                    let cofactor = if (i + j).is_multiple_of(2) {
+                        minor
+                    } else {
+                        -minor
+                    };
+                    plain_quotient(cofactor, d)
+                })
+            });
+            if inv.iter().flatten().all(Option::is_some) {
+                return Ok(Self::new(inv.map(|row| row.map(|x| x.unwrap_or(0.0)))));
+            }
+        }
+        self.inverse_ext()
+    }
+
+    fn inverse_ext(&self) -> Result<Self> {
         let operation = "matrix inverse";
-        let (rows, exponents) = self.scaled_rows(operation)?;
-        if exponents.iter().any(Option::is_none) {
+        let a = self.ext_rows(operation)?;
+        let d = leibniz_ext(N, |r, c| a[r][c]);
+        if d.is_zero() {
             return Err(Error::Singular { operation });
         }
-        let exponents = exponents.map(|e| e.unwrap_or(0));
-        let d = leibniz_f64(N, |r, c| rows[r][c]);
-        if d == 0.0 {
-            return Err(Error::Singular { operation });
-        }
-        // self = D · S for D = diag(2^e) and the scaled rows S, so self⁻¹ = S⁻¹ · D⁻¹: column j of
-        // S⁻¹ = adj(S) / det S scaled by 2^-e_j.
         let skip = |k: usize, removed: usize| if k < removed { k } else { k + 1 };
         let mut out = [[0.0; N]; N];
         for (i, row) in out.iter_mut().enumerate() {
             for (j, entry) in row.iter_mut().enumerate() {
-                let minor = leibniz_f64(N - 1, |r, c| rows[skip(r, j)][skip(c, i)]);
+                let minor = leibniz_ext(N - 1, |r, c| a[skip(r, j)][skip(c, i)]);
                 let cofactor = if (i + j).is_multiple_of(2) {
                     minor
                 } else {
-                    -minor
+                    minor.neg()
                 };
-                *entry = if cofactor == 0.0 {
-                    0.0
-                } else {
-                    rescale(cofactor / d, -exponents[j], operation)?
-                };
+                *entry = cofactor.div(d).to_f64(operation)?;
             }
         }
         Ok(Self::new(out))
@@ -391,18 +660,17 @@ impl<const N: usize> Matrix<f64, N> {
     /// # Errors
     ///
     /// [`Error::NotFinite`] for an entry that is not finite; [`Error::OutOfRange`] when the trace
-    /// exceeds `f64::MAX`.
+    /// exceeds `f64::MAX` or a non-zero trace underflows to zero.
     pub fn trace(&self) -> Result<f64> {
-        self.check_finite("trace")?;
-        let t: f64 = (0..N).map(|i| self[(i, i)]).sum();
-        if t.is_finite() {
-            Ok(t + 0.0)
-        } else {
-            Err(Error::OutOfRange { operation: "trace" })
-        }
+        let operation = "trace";
+        let a = self.ext_rows(operation)?;
+        (0..N)
+            .fold(Ext::ZERO, |t, i| t.add(a[i][i]))
+            .to_f64(operation)
     }
 
-    /// The largest difference of an entry, `NaN` if an entry is not finite.
+    /// The largest difference of an entry; `NaN` if an entry is not finite, infinite if the
+    /// difference exceeds `f64::MAX`.
     #[must_use]
     pub fn max_deviation(&self, other: &Self) -> f64 {
         deviation(
@@ -421,20 +689,35 @@ impl<const N: usize> Matrix<f64, N> {
     }
 
     /// The largest entry of `|MᵀM − 1|`, the deviation of the matrix from an orthogonal one;
-    /// `NaN` if an entry is not finite.
+    /// `NaN` if an entry is not finite, infinite if the deviation exceeds `f64::MAX`.
     #[must_use]
     pub fn orthogonality_defect(&self) -> f64 {
-        if !self.is_finite() {
+        let Ok(a) = self.ext_rows("orthogonality defect") else {
             return f64::NAN;
-        }
-        let mut d = 0.0_f64;
+        };
+        let mut d = Ext::ZERO;
         for i in 0..N {
             for j in 0..N {
-                let dot: f64 = (0..N).map(|k| self[(k, i)] * self[(k, j)]).sum();
-                d = d.max((dot - if i == j { 1.0 } else { 0.0 }).abs());
+                let column_i: [Ext; N] = std::array::from_fn(|k| a[k][i]);
+                let column_j: [Ext; N] = std::array::from_fn(|k| a[k][j]);
+                let mut x = dot_ext(&column_i, &column_j);
+                if i == j {
+                    x = x.sub(Ext::ONE);
+                }
+                if d.abs_lt(x) {
+                    d = x.abs();
+                }
             }
         }
-        if d.is_finite() { d } else { f64::NAN }
+        d.to_f64_saturating()
+    }
+}
+
+impl<const N: usize> std::ops::Neg for Matrix<f64, N> {
+    type Output = Self;
+
+    fn neg(self) -> Self {
+        self.map(|x| -x)
     }
 }
 
@@ -445,15 +728,6 @@ fn rename(error: Error, operation: &'static str) -> Error {
         Error::OutOfRange { .. } => Error::OutOfRange { operation },
         other => other,
     }
-}
-
-/// The determinant of the `k × k` matrix `entry(r, c)` (`k <= 3`) by the Leibniz formula, in a
-/// fixed order.
-fn leibniz_f64(k: usize, entry: impl Fn(usize, usize) -> f64) -> f64 {
-    permutations(k).iter().fold(0.0, |sum, &(sigma, odd)| {
-        let term = (0..k).fold(1.0, |p, r| p * entry(r, sigma[r]));
-        if odd { sum - term } else { sum + term }
-    })
 }
 
 #[cfg(test)]
@@ -488,6 +762,41 @@ mod tests {
         assert_eq!(scale2(-f64::from_bits(1), 1074), -1.0);
         assert_eq!(scale2(f64::from_bits(1), 2097), pow2(1023));
         assert_eq!(scale2(1.5, 1023), 1.5 * pow2(1023));
+    }
+
+    #[test]
+    fn the_plain_and_the_extended_path_agree_where_both_apply() {
+        let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+        let mut next = || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            #[allow(clippy::cast_precision_loss)]
+            let m = 1.0 + (state >> 12) as f64 / (1_u64 << 52) as f64;
+            let e = i32::try_from(state % 601).unwrap() - 300;
+            let sign = if state & 2 == 0 { 1.0 } else { -1.0 };
+            if state.is_multiple_of(7) {
+                0.0
+            } else {
+                sign * scale2(m, e)
+            }
+        };
+        let mut inverses = 0;
+        for _ in 0..20_000 {
+            let m: Matrix<f64, 3> =
+                Matrix::new(std::array::from_fn(|_| std::array::from_fn(|_| next())));
+            let v: Vector<f64, 3> = Vector::new(std::array::from_fn(|_| next()));
+            assert!(plain(m.rows().iter().flatten()) && plain(v.components()));
+            assert_eq!(m.det(), m.det_ext(), "{m:?}");
+            if let Ok(inv) = m.inverse() {
+                inverses += 1;
+                assert_eq!(Ok(inv), m.inverse_ext(), "{m:?}");
+            }
+            if let Ok(u) = v.normalize() {
+                assert_eq!(Ok(u), v.normalize_ext(), "{v:?}");
+            }
+        }
+        assert!(inverses > 1000, "{inverses}");
     }
 
     #[test]

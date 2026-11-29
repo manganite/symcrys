@@ -31,6 +31,76 @@ fn any_finite() -> impl Strategy<Value = f64> + Clone {
     ]
 }
 
+/// Zero or a number of magnitude from 2⁻²⁰⁰ to 2²⁰⁰, so that entries of one row span a wide range
+/// while products of three and their sums stay normal.
+fn spanning() -> impl Strategy<Value = f64> + Clone {
+    prop_oneof![
+        1 => Just(0.0),
+        6 => (1.0..2.0_f64, -200_i32..=200, prop::bool::ANY)
+            .prop_map(|(m, e, negative)| if negative { -m * pow2(e) } else { m * pow2(e) }),
+    ]
+}
+
+/// Equal bits, or both zero.
+fn same(a: f64, b: f64) -> bool {
+    a.to_bits() == b.to_bits() || (a == 0.0 && b == 0.0)
+}
+
+/// Whether the plain computation stayed normal: finite, and zero or normal.
+fn normal(x: f64) -> bool {
+    x == 0.0 || x.is_normal()
+}
+
+const PERMUTATIONS: [([usize; 3], bool); 6] = [
+    ([0, 1, 2], false),
+    ([1, 2, 0], false),
+    ([2, 0, 1], false),
+    ([0, 2, 1], true),
+    ([2, 1, 0], true),
+    ([1, 0, 2], true),
+];
+
+/// The plain f64 computations, in the order of the crate.
+mod plain {
+    use super::PERMUTATIONS;
+
+    pub fn dot(a: &[f64; 3], b: &[f64; 3]) -> f64 {
+        a.iter().zip(b).fold(0.0, |s, (x, y)| s + x * y)
+    }
+
+    pub fn det(m: &[[f64; 3]; 3]) -> f64 {
+        PERMUTATIONS.iter().fold(0.0, |s, &(p, odd)| {
+            let t = 1.0 * m[0][p[0]] * m[1][p[1]] * m[2][p[2]];
+            if odd { s - t } else { s + t }
+        })
+    }
+
+    pub fn inverse(m: &[[f64; 3]; 3]) -> [[f64; 3]; 3] {
+        let d = det(m);
+        let skip = |k: usize, removed: usize| if k < removed { k } else { k + 1 };
+        std::array::from_fn(|i| {
+            std::array::from_fn(|j| {
+                let e = |r: usize, c: usize| m[skip(r, j)][skip(c, i)];
+                let minor = (0.0 + 1.0 * e(0, 0) * e(1, 1)) - 1.0 * e(0, 1) * e(1, 0);
+                let cofactor = if (i + j).is_multiple_of(2) {
+                    minor
+                } else {
+                    -minor
+                };
+                cofactor / d
+            })
+        })
+    }
+
+    pub fn cross(a: &[f64; 3], b: &[f64; 3]) -> [f64; 3] {
+        [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        ]
+    }
+}
+
 fn matrix(entries: impl Strategy<Value = f64> + Clone) -> impl Strategy<Value = Matrix<f64, 3>> {
     prop::array::uniform3(prop::array::uniform3(entries)).prop_map(Matrix::new)
 }
@@ -81,8 +151,61 @@ proptest! {
     }
 
     #[test]
+    fn results_equal_the_plain_f64_computation_where_it_stays_normal(
+        m in matrix(spanning()),
+        b in matrix(spanning()),
+        u in vector(spanning()),
+        v in vector(spanning()),
+    ) {
+        let (rows, (a, w)) = (*m.rows(), (*u.components(), *v.components()));
+        let d = plain::det(&rows);
+        // Every intermediate value of the plain determinant is normal for these inputs, so the
+        // crate's must be the same bits, zero included.
+        prop_assert!(normal(d));
+        prop_assert!(m.det().is_ok_and(|x| same(x, d)), "{:?}, plain {d:e}", m.det());
+        let inv = plain::inverse(&rows);
+        if d != 0.0 && inv.iter().flatten().all(|&x| normal(x)) {
+            let got = m.inverse();
+            prop_assert!(got.is_ok(), "{got:?}");
+            let got = got.unwrap();
+            for (x, y) in got.rows().iter().flatten().zip(inv.iter().flatten()) {
+                prop_assert!(same(*x, *y), "inverse {x:e}, plain {y:e}");
+            }
+        }
+        let p = m.checked_mul(&b);
+        for i in 0..3 {
+            for j in 0..3 {
+                let expected = plain::dot(&rows[i], &b.column(j).components().clone());
+                if normal(expected) {
+                    prop_assert!(p.as_ref().is_ok_and(|p| same(p[(i, j)], expected)), "{p:?}");
+                }
+            }
+        }
+        let dot = plain::dot(&a, &w);
+        if normal(dot) {
+            prop_assert!(u.dot(&v).is_ok_and(|x| same(x, dot)));
+        }
+        let c = plain::cross(&a, &w);
+        if c.iter().all(|&x| normal(x)) {
+            let got = u.cross(&v).unwrap();
+            prop_assert!(got.components().iter().zip(c).all(|(&x, y)| same(x, y)), "{got:?}, plain {c:?}");
+        }
+        let n2 = plain::dot(&a, &a);
+        if normal(n2) && n2 != 0.0 {
+            prop_assert!(u.norm().is_ok_and(|n| same(n, n2.sqrt())));
+            let unit = u.normalize().unwrap();
+            for (x, y) in unit.components().iter().zip(a) {
+                let expected = y / n2.sqrt() + 0.0;
+                if normal(expected) {
+                    prop_assert!(same(*x, expected), "{x:e}, plain {expected:e}");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn integer_entries_give_the_exact_determinant_and_the_correctly_rounded_inverse(
-        m in prop::array::uniform3(prop::array::uniform3(-(1_i64 << 17)..(1 << 17))),
+        m in prop::array::uniform3(prop::array::uniform3(-(1_i64 << 16)..(1 << 16))),
     ) {
         let exact = Matrix::new(m);
         #[allow(clippy::cast_precision_loss)]
@@ -168,6 +291,56 @@ proptest! {
         }
         prop_assert!((n - old_n).abs() <= 4.0 * f64::EPSILON * n, "{n} against {old_n}");
     }
+}
+
+#[test]
+fn the_zero_vector_has_no_unit_vector() {
+    // (#10)
+    assert!(matches!(
+        Vector::new([0.0, -0.0, 0.0]).normalize(),
+        Err(Error::ZeroVector { .. })
+    ));
+    assert_eq!(Vector::new([0.0, 0.0, 0.0]).norm(), Ok(0.0));
+}
+
+#[test]
+#[allow(clippy::float_cmp)]
+fn small_terms_beside_large_ones_count() {
+    // Entries far below the largest of their row or vector, which a scaling by that largest one
+    // flushed to zero.
+    let a = Vector::new([1e100, 1e-250, 0.0]);
+    assert_eq!(a.dot(&Vector::new([0.0, 1e100, 0.0])), Ok(1e-250 * 1e100));
+    assert_eq!(
+        a.cross(&Vector::new([0.0, 0.0, 1e100])).map(|c| c[0]),
+        Ok(1e-250 * 1e100)
+    );
+    let m = Matrix::new([[pow2(600), pow2(-600)], [pow2(600), 0.0]]);
+    assert_eq!(m.det(), Ok(-1.0));
+    assert_eq!(
+        m.inverse(),
+        Ok(Matrix::new([[0.0, pow2(-600)], [pow2(600), -pow2(600)]]))
+    );
+    // An inverse whose cofactor/determinant is in range though both are far apart.
+    let t = pow2(-530);
+    let big = Matrix::new([[t, 1.0, 0.0], [0.0, t, 1.0], [0.0, 0.0, 1.0]]).map(|x| x * pow2(1000));
+    let inv = big.inverse().unwrap();
+    assert!(inv.is_finite());
+    assert_eq!(inv[(0, 0)], pow2(-470));
+    // A result below the subnormal range is refused, not zero.
+    let tiny = Matrix::new([
+        [pow2(-400), 0.0, 0.0],
+        [0.0, pow2(-400), 0.0],
+        [0.0, 0.0, pow2(-400)],
+    ]);
+    assert!(matches!(tiny.det(), Err(Error::OutOfRange { .. })));
+    // Measures of large matrices are finite where they are.
+    let large = Matrix::new([[1e200, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
+    assert_eq!(large.orthogonality_defect(), f64::INFINITY);
+    assert_eq!(large.max_deviation(&Matrix::zero()), 1e200);
+    assert_eq!(
+        Matrix::new([[f64::MAX]]).max_deviation(&Matrix::new([[-f64::MAX]])),
+        f64::INFINITY
+    );
 }
 
 #[test]

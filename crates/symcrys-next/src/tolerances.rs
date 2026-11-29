@@ -47,8 +47,9 @@ kinds! {
     /// Directions, by the Euclidean distance of the unit vector to the symmetry element. Bound 1:
     /// two unit vectors are at most 2 apart.
     Directions = 1.0, "directions";
-    /// Points, per coordinate in the lattice basis, modulo the lattice. Bound 1/2: two points
-    /// modulo the lattice are at most 1/2 apart per coordinate.
+    /// Points of a pattern with a lattice of translations (the plane groups; the frieze and space
+    /// groups in turn), per coordinate in the lattice basis, modulo the lattice. Bound 1/2: two
+    /// points modulo the lattice are at most 1/2 apart per coordinate.
     Points = 0.5, "points";
     /// The metric tensor of a cell, per entry of `RᵀR − 1` for `R = B·W·B⁻¹`. Bound 1.
     Metric = 1.0, "metric tensors";
@@ -69,7 +70,7 @@ impl<K: ToleranceKind> Tolerance<K> {
     /// # Errors
     ///
     /// [`Error::InvalidTolerance`] unless `value` is finite, above 0 and below `K::BOUND`.
-    pub fn new(value: f64) -> Result<Self> {
+    pub const fn new(value: f64) -> Result<Self> {
         if value.is_finite() && value > 0.0 && value < K::BOUND {
             Ok(Self {
                 value,
