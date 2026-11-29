@@ -12,11 +12,14 @@
 //!   threefold rotation about c;
 //! - monoclinic unique axes c and a the settings cab and bca, and cell choice k the step 1 → 2 of
 //!   unique axis b applied k − 1 times, relabelled for the other axes;
-//! - the further cells of each kind as the first turned by a rotation of the lattice about c:
-//!   tetragonal C₂ (F₂) by the fourfold, hexagonal C₂, C₃ and H₂, H₃ by the sixfold once and twice,
-//!   D₂ by the twofold; the triple hexagonal cells R₂, R₃ of `hR` by the threefold, the reverse ones
-//!   by the twofold; the monoclinic C₂, C₃ of `hR` from C₁ as R₂, R₃ from R₁, and A₁–A₃ as C₁–C₃
-//!   with unique axis c.
+//! - the further cells of each kind as the first turned by a rotation about c: tetragonal C₂ (F₂)
+//!   by the fourfold, hexagonal C₂, C₃ and H₂, H₃ by the sixfold once and twice, D₂ by the twofold;
+//!   the triple hexagonal cells R₂, R₃ of `hR` by the threefold, the monoclinic C₂, C₃ of `hR` from
+//!   C₁ likewise, and A₁–A₃ as C₁–C₃ with unique axis c. These rotations are symmetries of their
+//!   lattices;
+//! - the reverse cells of `hR` as the obverse ones with a and b reversed, (−a, −b, c): a rotation
+//!   by 180° about c, which is not a symmetry of the `hR` lattice and takes the obverse centring
+//!   points onto the reverse ones.
 //!
 //! The first cell of each kind is convention data, as ITA defines it (marked below).
 
@@ -29,6 +32,7 @@ use crate::math::{Matrix, Rational, Vector};
 
 /// The 14 Bravais lattices of three dimensions, by their symbols (ITA 2016 Table 1.3.4.1, p. 39).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[must_use]
 pub enum BravaisLattice {
     /// `aP`, triclinic.
     AP,
@@ -101,7 +105,6 @@ impl BravaisLattice {
     }
 
     /// The conventional cell in the standard setting.
-    #[must_use]
     pub fn conventional_cell(self) -> LatticeCell {
         match self {
             Self::AP => LatticeCell::AP,
@@ -146,6 +149,7 @@ impl FromStr for BravaisLattice {
 
 /// The unique axis of a monoclinic cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[must_use]
 pub enum UniqueAxis {
     /// a.
     A,
@@ -194,6 +198,7 @@ impl FromStr for UniqueAxis {
 /// A monoclinic cell choice (ITA 2016 § 1.5.4.3 and Table 1.5.1.1, p. 77): of unique axis b the
 /// cells of a centred lattice are C, A and I centred, of c A, B and I, of a B, C and I.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[must_use]
 pub enum CellChoice {
     /// Cell choice 1, the standard.
     #[default]
@@ -212,6 +217,29 @@ impl CellChoice {
             Self::One => 1,
             Self::Two => 2,
             Self::Three => 3,
+        }
+    }
+}
+
+impl fmt::Display for CellChoice {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.number())
+    }
+}
+
+impl FromStr for CellChoice {
+    type Err = Error;
+
+    /// Reads `1`, `2` or `3`, spaces around it allowed.
+    fn from_str(s: &str) -> Result<Self> {
+        match s.trim() {
+            "1" => Ok(Self::One),
+            "2" => Ok(Self::Two),
+            "3" => Ok(Self::Three),
+            _ => Err(Error::Parse {
+                input: s.to_string(),
+                expected: "a cell choice: 1, 2 or 3",
+            }),
         }
     }
 }
@@ -235,6 +263,7 @@ impl TryFrom<u8> for CellChoice {
 
 /// A cell of a monoclinic lattice: its unique axis and cell choice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[must_use]
 pub struct MonoclinicCell {
     /// The unique axis, standard b.
     pub unique_axis: UniqueAxis,
@@ -245,6 +274,7 @@ pub struct MonoclinicCell {
 /// The six settings of an orthorhombic cell, by the basis of the cell in the standard one
 /// (ITA 2016 Table 1.5.4.4, p. 98, in its column order).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[must_use]
 pub enum OrthorhombicSetting {
     /// `abc`, the standard.
     #[default]
@@ -296,22 +326,24 @@ impl OrthorhombicSetting {
         Matrix::new(p)
     }
 
-    /// The symbol, such as `ba-c`.
+    /// The symbol, such as `ba-c`: a′, b′, c′ as the letters of the standard vectors, with their
+    /// signs.
     #[must_use]
-    pub fn symbol(self) -> String {
-        self.to_string()
+    pub const fn symbol(self) -> &'static str {
+        match self {
+            Self::Abc => "abc",
+            Self::BaMinusC => "ba-c",
+            Self::Cab => "cab",
+            Self::MinusCba => "-cba",
+            Self::Bca => "bca",
+            Self::AMinusCb => "a-cb",
+        }
     }
 }
 
 impl fmt::Display for OrthorhombicSetting {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for (i, sign) in self.axes() {
-            if sign < 0 {
-                f.write_str("-")?;
-            }
-            write!(f, "{}", ['a', 'b', 'c'][i])?;
-        }
-        Ok(())
+        f.write_str(self.symbol())
     }
 }
 
@@ -323,7 +355,7 @@ impl FromStr for OrthorhombicSetting {
         let t = s.trim();
         Self::ALL
             .into_iter()
-            .find(|x| x.to_string() == t)
+            .find(|x| x.symbol() == t)
             .ok_or_else(|| Error::Parse {
                 input: s.to_string(),
                 expected: "an orthorhombic setting: abc, ba-c, cab, -cba, bca or a-cb",
@@ -333,6 +365,7 @@ impl FromStr for OrthorhombicSetting {
 
 /// A cell of an `oI` or `oF` lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[must_use]
 pub enum CentredOrthorhombicCell {
     /// The conventional cell in a setting.
     Setting(OrthorhombicSetting),
@@ -348,6 +381,7 @@ impl Default for CentredOrthorhombicCell {
 
 /// A cell of a `tP` lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[must_use]
 pub enum PrimitiveTetragonalCell {
     /// The conventional cell P.
     #[default]
@@ -360,6 +394,7 @@ pub enum PrimitiveTetragonalCell {
 
 /// A cell of a `tI` lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[must_use]
 pub enum BodyCentredTetragonalCell {
     /// The conventional cell I.
     #[default]
@@ -374,6 +409,7 @@ pub enum BodyCentredTetragonalCell {
 
 /// A cell of an `hP` lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[must_use]
 pub enum HexagonalCell {
     /// The conventional cell P.
     #[default]
@@ -396,18 +432,53 @@ pub enum HexagonalCell {
     D2,
 }
 
-/// The setting of the hexagonal axes of an `hR` lattice (ITA 2016 § 1.5.4.3).
+/// The setting of the triple hexagonal cell of an `hR` lattice (ITA 2016 Fig. 1.5.1.6, p. 81).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[must_use]
 pub enum RhombohedralSetting {
-    /// Obverse, centring points at ±(2/3, 1/3, 1/3); the standard.
+    /// Obverse, lattice points 0, 0, 0; 2/3, 1/3, 1/3; 1/3, 2/3, 2/3; the standard.
     #[default]
     Obverse,
-    /// Reverse, centring points at ±(1/3, 2/3, 1/3).
+    /// Reverse, lattice points 0, 0, 0; 1/3, 2/3, 1/3; 2/3, 1/3, 2/3.
     Reverse,
+}
+
+impl RhombohedralSetting {
+    /// The name, `obverse` or `reverse`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Obverse => "obverse",
+            Self::Reverse => "reverse",
+        }
+    }
+}
+
+impl fmt::Display for RhombohedralSetting {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+impl FromStr for RhombohedralSetting {
+    type Err = Error;
+
+    /// Reads `obverse` or `reverse`, spaces around it allowed.
+    fn from_str(s: &str) -> Result<Self> {
+        match s.trim() {
+            "obverse" => Ok(Self::Obverse),
+            "reverse" => Ok(Self::Reverse),
+            _ => Err(Error::Parse {
+                input: s.to_string(),
+                expected: "obverse or reverse",
+            }),
+        }
+    }
 }
 
 /// One of the three triple hexagonal cells R₁, R₂, R₃ of an `hR` lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[must_use]
 pub enum TripleHexagonalCell {
     /// R₁, the standard.
     #[default]
@@ -422,8 +493,9 @@ pub enum TripleHexagonalCell {
 ///
 /// The three monoclinic cells of one centring are named by an index, not a cell choice: they are
 /// centred alike, and their unique axes are the three twofold axes of the lattice, 120° apart
-/// (ITA 2016 Figs. 1.5.1.9 and 1.5.1.10, p. 80).
+/// (ITA 2016 Figs. 1.5.1.9 and 1.5.1.10, p. 82).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[must_use]
 pub enum RhombohedralCell {
     /// The primitive cell of rhombohedral axes.
     Rhombohedral,
@@ -452,6 +524,7 @@ impl Default for RhombohedralCell {
 
 /// A cell of a `cI` or `cF` lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[must_use]
 pub enum CentredCubicCell {
     /// The conventional cell.
     #[default]
@@ -464,6 +537,7 @@ pub enum CentredCubicCell {
 /// pp. 77–80). The default of each lattice is its conventional cell in the standard setting
 /// ([`BravaisLattice::conventional_cell`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[must_use]
 pub enum LatticeCell {
     /// A cell of `aP`: the conventional cell only.
     AP,
@@ -543,7 +617,9 @@ const TRIPLE_HEXAGONAL_H1: [[i64; 3]; 3] = [[1, 1, 0], [-1, 2, 0], [0, 0, 1]];
 const TRIPLE_RHOMBOHEDRAL_D1: [[i64; 3]; 3] = [[1, 0, -1], [0, 1, -1], [1, 1, 1]];
 /// Three times the C-centred monoclinic cell C₁ of `hR` in R₁ obverse (row 30, p. 79).
 const RHOMBOHEDRAL_MONOCLINIC_C1_TIMES_3: [[i64; 3]; 3] = [[2, 0, 0], [1, 3, 0], [-2, 0, 3]];
-/// Three times the obverse centring vector of R₁, (2/3, 1/3, 1/3).
+
+/// Three times the obverse centring vector of R₁, (2/3, 1/3, 1/3) (ITA 2016 Fig. 1.5.1.6, p. 81):
+/// a centring, library data from which the primitive cell follows by the rule above.
 const OBVERSE_CENTRING_TIMES_3: [i64; 3] = [2, 1, 1];
 
 /// The primitive cell of an I lattice: t − a, t − b, t − c with t = (a + b + c)/2.
@@ -580,7 +656,6 @@ fn rhombohedral_primitive() -> Matrix<Rational, 3> {
 
 impl LatticeCell {
     /// The lattice of the cell.
-    #[must_use]
     pub const fn lattice(self) -> BravaisLattice {
         match self {
             Self::AP => BravaisLattice::AP,

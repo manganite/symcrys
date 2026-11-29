@@ -340,13 +340,15 @@ fn cell(lattice: BravaisLattice, fields: &Value) -> LatticeCell {
         L::TP => LatticeCell::TP(match (centring, index()) {
             (Some("C"), Some(1)) => PrimitiveTetragonalCell::C1,
             (Some("C"), Some(2)) => PrimitiveTetragonalCell::C2,
-            _ => PrimitiveTetragonalCell::Conventional,
+            (None | Some("P"), None) => PrimitiveTetragonalCell::Conventional,
+            other => panic!("no tP cell {other:?}"),
         }),
         L::TI => LatticeCell::TI(match (centring, index()) {
             (Some("F"), Some(1)) => BodyCentredTetragonalCell::F1,
             (Some("F"), Some(2)) => BodyCentredTetragonalCell::F2,
-            (Some("P"), _) => BodyCentredTetragonalCell::Primitive,
-            _ => BodyCentredTetragonalCell::Conventional,
+            (Some("P"), None) => BodyCentredTetragonalCell::Primitive,
+            (None | Some("I"), None) => BodyCentredTetragonalCell::Conventional,
+            other => panic!("no tI cell {other:?}"),
         }),
         L::HP => {
             use HexagonalCell as H;
@@ -359,7 +361,8 @@ fn cell(lattice: BravaisLattice, fields: &Value) -> LatticeCell {
                 (Some("H"), Some(3)) => H::H3,
                 (Some("D"), Some(1)) => H::D1,
                 (Some("D"), Some(2)) => H::D2,
-                _ => H::Conventional,
+                (None | Some("P"), None) => H::Conventional,
+                other => panic!("no hP cell {other:?}"),
             })
         }
         L::HR => {
@@ -376,13 +379,10 @@ fn cell(lattice: BravaisLattice, fields: &Value) -> LatticeCell {
                     match k {
                         None | Some(1) => TripleHexagonalCell::R1,
                         Some(2) => TripleHexagonalCell::R2,
-                        _ => TripleHexagonalCell::R3,
+                        Some(3) => TripleHexagonalCell::R3,
+                        Some(k) => panic!("no hR cell {k}"),
                     },
-                    if setting == Some("reverse") {
-                        RhombohedralSetting::Reverse
-                    } else {
-                        RhombohedralSetting::Obverse
-                    },
+                    setting.map_or(RhombohedralSetting::Obverse, |s| s.parse().unwrap()),
                 ),
                 other => panic!("no hR cell {other:?}"),
             })

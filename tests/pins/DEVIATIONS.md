@@ -33,5 +33,6 @@ These cases are covered by `tests/checked_arithmetic.rs`.
 
 These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
 `crates/symcrys-next/src/lattice/indices.rs`,
-`crates/symcrys-next/tests/cells_reference.rs` and
+`crates/symcrys-next/tests/cells_reference.rs`,
+`crates/symcrys-next/tests/cells_audit.rs` and
 `crates/symcrys-next/src/math/trig.rs`.

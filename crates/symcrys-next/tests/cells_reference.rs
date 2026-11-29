@@ -2,8 +2,9 @@
 //! `references/itc/vol-a-2016-table-1.5.1.1.md`: each printed row is written out here as the
 //! cells it joins (from its printed statements), and `cell_transformation` gives the printed P
 //! from the first cell to the second and the printed Q back, exactly. Checks that do not use the
-//! crate: Q = P⁻¹ for every printed row, det P the ratio of the volumes of the cells, and the
-//! centrings that rows 1–3 print for the monoclinic cell choices.
+//! crate: Q = P⁻¹ for every printed row, det P the ratio of the volumes of the cells, the
+//! centrings that rows 1–3 print for the monoclinic cell choices, and the lattice points of the
+//! cells that the captions of Figs. 1.5.1.5–1.5.1.9 (pp. 81–82) print.
 
 mod common;
 
@@ -330,5 +331,133 @@ fn the_monoclinic_cell_choices_are_centred_as_printed() {
             let cell = LatticeCell::MS(mono(axis, k));
             assert_eq!(centring_in(cell, letter('C')), letter(c), "{axis} {k}");
         }
+    }
+}
+
+/// The lattice points of a cell in its own coordinates, reduced to [0, 1): the images of the unit
+/// vectors and the given centring vectors of the conventional cell, closed under addition.
+fn points_of(conventional: LatticeCell, centrings: &[[Q; 3]], cell: LatticeCell) -> Vec<[Q; 3]> {
+    let back = cell_transformation(conventional, cell)
+        .unwrap()
+        .inverse()
+        .unwrap();
+    let m = back.linear_part();
+    let image = |v: [Q; 3]| -> [Q; 3] {
+        std::array::from_fn(|i| {
+            let x = (0..3).fold((0, 1), |s, k| {
+                let e = m.get(i, k).unwrap();
+                plus(s, times((e.numer(), e.denom()), v[k]))
+            });
+            q(x.0.rem_euclid(x.1), x.1)
+        })
+    };
+    let o = (0, 1);
+    let unit = |i: usize| std::array::from_fn(|k| if k == i { (1, 1) } else { o });
+    let generators: Vec<[Q; 3]> = (0..3)
+        .map(unit)
+        .chain(centrings.iter().copied())
+        .map(image)
+        .collect();
+    let mut points = vec![[o; 3]];
+    loop {
+        let mut grown = points.clone();
+        for p in &points {
+            for g in &generators {
+                let sum: [Q; 3] = std::array::from_fn(|i| {
+                    let x = plus(p[i], g[i]);
+                    q(x.0.rem_euclid(x.1), x.1)
+                });
+                if !grown.contains(&sum) {
+                    grown.push(sum);
+                }
+            }
+        }
+        if grown.len() == points.len() {
+            break;
+        }
+        points = grown;
+    }
+    points.sort_unstable();
+    points
+}
+
+/// The lattice points 0, 0, 0 and the given ones, sorted.
+fn with_origin(given: &[[Q; 3]]) -> Vec<[Q; 3]> {
+    let mut points = vec![[(0, 1); 3]];
+    points.extend_from_slice(given);
+    points.sort_unstable();
+    points
+}
+
+#[test]
+fn the_cells_are_centred_as_the_figures_print() {
+    use RhombohedralSetting::{Obverse, Reverse};
+    use TripleHexagonalCell::{R1, R2, R3};
+    let (o, h, t, tt) = ((0, 1), (1, 2), (1, 3), (2, 3));
+    let c_centred = with_origin(&[[h, h, o]]);
+    let a_centred = with_origin(&[[o, h, h]]);
+    let f_centred = with_origin(&[[o, h, h], [h, o, h], [h, h, o]]);
+    let primitive = with_origin(&[]);
+    // Fig. 1.5.1.6 (p. 81): obverse 0,0,0; 2/3,1/3,1/3; 1/3,2/3,2/3, reverse 0,0,0; 1/3,2/3,1/3;
+    // 2/3,1/3,2/3.
+    let obverse = with_origin(&[[tt, t, t], [t, tt, tt]]);
+    let reverse = with_origin(&[[t, tt, t], [tt, t, tt]]);
+    let hr = LatticeCell::HR(Hr::default());
+    let hr_points = [[tt, t, t], [t, tt, tt]];
+    for r in [R1, R2, R3] {
+        let cell = LatticeCell::HR(Hr::Hexagonal(r, Obverse));
+        assert_eq!(points_of(hr, &hr_points, cell), obverse, "{cell:?}");
+        let cell = LatticeCell::HR(Hr::Hexagonal(r, Reverse));
+        assert_eq!(points_of(hr, &hr_points, cell), reverse, "{cell:?}");
+    }
+    let rhombohedral = LatticeCell::HR(Hr::Rhombohedral);
+    assert_eq!(points_of(hr, &hr_points, rhombohedral), primitive);
+    // Fig. 1.5.1.9 (p. 82): C₁–C₃ C-centred, A₁–A₃ A-centred.
+    for cell in [Hr::C1, Hr::C2, Hr::C3] {
+        assert_eq!(
+            points_of(hr, &hr_points, LatticeCell::HR(cell)),
+            c_centred,
+            "{cell:?}"
+        );
+    }
+    for cell in [Hr::A1, Hr::A2, Hr::A3] {
+        assert_eq!(
+            points_of(hr, &hr_points, LatticeCell::HR(cell)),
+            a_centred,
+            "{cell:?}"
+        );
+    }
+    // Fig. 1.5.1.5 (p. 81): the C-centred cells of tP and the F-centred cells of tI.
+    let tp = LatticeCell::TP(Tp::Conventional);
+    let ti = LatticeCell::TI(Ti::Conventional);
+    let body = [[h, h, h]];
+    for (c, f) in [(Tp::C1, Ti::F1), (Tp::C2, Ti::F2)] {
+        assert_eq!(points_of(tp, &[], LatticeCell::TP(c)), c_centred, "{c:?}");
+        assert_eq!(points_of(ti, &body, LatticeCell::TI(f)), f_centred, "{f:?}");
+    }
+    assert_eq!(
+        points_of(ti, &body, LatticeCell::TI(Ti::Primitive)),
+        primitive
+    );
+    // Fig. 1.5.1.7 (p. 82): the C-centred orthohexagonal cells of hP.
+    let hp = LatticeCell::HP(Hp::Conventional);
+    for c in [Hp::C1, Hp::C2, Hp::C3] {
+        assert_eq!(points_of(hp, &[], LatticeCell::HP(c)), c_centred, "{c:?}");
+    }
+    // Figs. 1.5.1.3 and 1.5.1.4: the primitive cells of the I and F lattices.
+    let faces = [[o, h, h], [h, o, h], [h, h, o]];
+    for (lattice, centrings) in [
+        (LatticeCell::OI(Centred::default()), &body[..]),
+        (LatticeCell::CI(Cubic::Conventional), &body[..]),
+        (LatticeCell::OF(Centred::default()), &faces[..]),
+        (LatticeCell::CF(Cubic::Conventional), &faces[..]),
+    ] {
+        let cell = match lattice {
+            LatticeCell::OI(_) => LatticeCell::OI(Centred::Primitive),
+            LatticeCell::OF(_) => LatticeCell::OF(Centred::Primitive),
+            LatticeCell::CI(_) => LatticeCell::CI(Cubic::Primitive),
+            _ => LatticeCell::CF(Cubic::Primitive),
+        };
+        assert_eq!(points_of(lattice, centrings, cell), primitive, "{cell:?}");
     }
 }

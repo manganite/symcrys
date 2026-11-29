@@ -1,14 +1,17 @@
 //! Exact changes of the coordinate system: a change of basis P and a shift of origin p.
 
 use crate::error::{Error, Result};
+use crate::math::matrix::assert_small;
 use crate::math::{Matrix, Rational, Vector};
 
 /// A change of the coordinate system (P, p), exact: the new basis is (a′, b′, c′) = (a, b, c)·P,
-/// the columns of P being the new basis vectors in the old basis, and the new origin is
-/// O′ = O + p, p in the old basis (ITA 2016 § 1.5.1, eqs. (1.5.1.4) and (1.5.1.5), p. 76).
+/// the columns of P being the new basis vectors in the old basis (ITA 2016 eq. (1.5.1.4), p. 76),
+/// and p is the new origin in the old coordinate system (§ 1.5.1.3, p. 83).
 ///
-/// P is not singular; its determinant may be negative, a change of handedness, which ITA allows
-/// (§ 1.5.1.2, p. 76).
+/// P is not singular. Its determinant may be negative, a change from a right-handed to a
+/// left-handed coordinate system or back; ITA prefers a positive one (§ 1.5.1.2, p. 76).
+///
+/// `N` is 1, 2 or 3; another dimension is refused when the program is built.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub struct CoordinateChange<const N: usize> {
@@ -21,9 +24,9 @@ impl<const N: usize> CoordinateChange<N> {
     ///
     /// # Errors
     ///
-    /// [`Error::Singular`] where det P = 0; [`Error::Overflow`] where the determinant does not fit.
+    /// [`Error::Singular`] where det P = 0, decided exactly for every P.
     pub fn new(linear: Matrix<Rational, N>, shift: Vector<Rational, N>) -> Result<Self> {
-        if linear.det()?.is_zero() {
+        if linear.is_singular() {
             return Err(Error::Singular {
                 operation: "change of coordinates",
             });
@@ -42,6 +45,7 @@ impl<const N: usize> CoordinateChange<N> {
 
     /// The identity (I, 0).
     pub fn identity() -> Self {
+        assert_small::<N>();
         Self {
             linear: Matrix::identity(),
             shift: Vector::zero(),
@@ -60,7 +64,7 @@ impl<const N: usize> CoordinateChange<N> {
         &self.shift
     }
 
-    /// The change back, (Q, q) = (P⁻¹, −P⁻¹p) (ITA 2016 eq. (1.5.1.6), p. 76).
+    /// The change back, (Q, q) = (P⁻¹, −P⁻¹p) (ITA 2016 § 1.5.1.3, p. 83).
     ///
     /// # Errors
     ///
@@ -82,7 +86,7 @@ impl<const N: usize> CoordinateChange<N> {
         let shift = self
             .shift
             .checked_add(&self.linear.checked_apply(&next.shift)?)?;
-        // The product of two non-singular matrices is not singular.
+        // The product of two matrices that are not singular is not singular.
         Ok(Self { linear, shift })
     }
 }
@@ -128,5 +132,41 @@ mod tests {
         ));
         let swap = Matrix::new([[z, one], [one, z]]);
         assert!(CoordinateChange::of_basis(swap).is_ok());
+    }
+
+    #[test]
+    fn changes_at_the_ends_of_the_range_are_exact_or_overflow() {
+        let one = Rational::ONE;
+        let z = Rational::ZERO;
+        let big = Rational::integer(1 << 62).unwrap();
+        let small = Rational::new(1, 1 << 62).unwrap();
+        let diag = |x: Rational, y: Rational| Matrix::new([[x, z, z], [z, y, z], [z, z, one]]);
+        // det P = 2¹²⁴ (or 2⁻¹²⁴) does not fit, but P is not singular and has an inverse.
+        let p = CoordinateChange::of_basis(diag(big, big)).unwrap();
+        assert_eq!(p.inverse().unwrap().linear_part(), &diag(small, small));
+        assert!(CoordinateChange::of_basis(diag(small, small)).is_ok());
+        // Singular, with large entries and with denominators whose common multiple exceeds 2⁶³.
+        let large = Matrix::new([[big, big, z], [big, big, z], [z, z, one]]);
+        assert!(matches!(
+            CoordinateChange::of_basis(large),
+            Err(Error::Singular { .. })
+        ));
+        let (d1, d2) = ((1_i64 << 61) - 1, (1_i64 << 61) - 3);
+        let row = [r(1, d1), r(1, d2), z];
+        let twice = [r(2, d1), r(2, d2), z];
+        let proportional = Matrix::new([row, twice, [z, z, one]]);
+        assert!(proportional.is_singular());
+        assert!(matches!(
+            CoordinateChange::of_basis(proportional),
+            Err(Error::Singular { .. })
+        ));
+        // The shift of the inverse, −2⁶²·3, does not fit.
+        let three = Rational::integer(3).unwrap();
+        let c = CoordinateChange::new(diag(small, one), Vector::new([three, z, z])).unwrap();
+        assert!(matches!(c.inverse(), Err(Error::Overflow { .. })));
+        // The product 2⁴⁰ · 2⁴⁰ does not fit.
+        let e = Rational::integer(1 << 40).unwrap();
+        let x = CoordinateChange::of_basis(diag(e, one)).unwrap();
+        assert!(matches!(x.then(&x), Err(Error::Overflow { .. })));
     }
 }
