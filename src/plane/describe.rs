@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+use super::affine::{PlaneOperation, exact_operation_from_plain};
 use crate::error::{ErrorKind, Result, SymcrysError};
 use crate::integers::gcd_u128;
 use crate::plane::affine::{
@@ -9,6 +10,7 @@ use crate::plane::affine::{
     mat2_mul_int, rotation_order2, trace2_int,
 };
 use crate::rational::Rational;
+use crate::tolerances::{ToleranceKind, ToleranceOptions};
 
 /// Geometric kind of a 2D symmetry operation (ITA Table 2.1.2.1, p. 145).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -269,4 +271,34 @@ pub(crate) fn describe_plane_operation_raw(
     } else {
         describe_reflection2(op.matrix, op.translation)
     }
+}
+
+/// Geometrically describes an arbitrary list of 2D lattice-basis operations using default `EPSILON`.
+///
+/// # Errors
+///
+/// Returns [`ErrorKind::InvalidInput`] if any matrix is non-crystallographic or translation cannot
+/// be uniquely snapped within `EPSILON` to a rational of denominator `<= 12`.
+pub fn describe_operations_of(operations: &[PlaneOperation]) -> Result<Vec<OperationDescription>> {
+    describe_operations_of_with(operations, ToleranceOptions::new())
+}
+
+/// Geometrically describes an arbitrary list of 2D lattice-basis operations using `options.tolerance`.
+///
+/// # Errors
+///
+/// Returns [`ErrorKind::InvalidTolerance`] or [`ErrorKind::InvalidInput`] /
+/// [`ErrorKind::ArithmeticOverflow`] for invalid tolerances or operations.
+pub fn describe_operations_of_with(
+    operations: &[PlaneOperation],
+    options: ToleranceOptions,
+) -> Result<Vec<OperationDescription>> {
+    let tolerance = options.resolve(ToleranceKind::Operations)?;
+    operations
+        .iter()
+        .map(|op| {
+            let ex = exact_operation_from_plain(op, tolerance, "describe_operations_of")?;
+            Ok(describe_plane_operation_raw(ex)?.to_public())
+        })
+        .collect()
 }

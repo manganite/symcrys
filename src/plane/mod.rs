@@ -10,11 +10,12 @@ mod group_data;
 mod keys;
 mod lattice;
 mod lists;
+mod sites;
 mod wyckoff;
 
 use crate::error::{ErrorKind, Result, SymcrysError};
 use crate::notation::compact_symbol;
-use crate::plane::affine::{ExactOperation2, exact_operation_from_plain};
+use crate::plane::affine::ExactOperation2;
 use crate::plane::describe::describe_plane_operation_raw;
 use crate::plane::forms::{crystal_forms_raw, point_group_wyckoff_positions_raw};
 use crate::plane::group_data::{
@@ -24,14 +25,10 @@ use crate::plane::group_data::{
     plane_point_group_setting_count, plane_point_group_symbol, plane_point_group_system,
 };
 use crate::plane::lattice::{plane_bravais_lattice, plane_laue_class};
-use crate::plane::lists::{
-    VectorKind, check_linear_group, check_point_tolerance, empty_site, identify_linear_group,
-    identify_plane_group, linear_closure, reading_deviation_plain, vector_orbit,
-    vector_position_row, vector_site,
-};
+use crate::plane::lists::{VectorKind, vector_position_row};
 use crate::plane::wyckoff::{
-    list_group_data, orbit_in, plane_orbit, plane_site_of_position, plane_wyckoff_distances,
-    plane_wyckoff_position_of, plane_wyckoff_rows, plane_wyckoff_site_operations, site_symmetry_in,
+    plane_wyckoff_distances, plane_wyckoff_position_of, plane_wyckoff_rows,
+    plane_wyckoff_site_operations,
 };
 use crate::tolerances::ToleranceKind;
 
@@ -47,7 +44,10 @@ pub use coordinates::{
     AffineOperation, CoordinateChange, CoordinateQuantities, CoordinateTransformation,
     InverseTransformation, TransformedOperation, change_of_coordinates, change_of_coordinates_with,
 };
-pub use describe::{LatticeAxis, OperationDescription, PlaneOperationKind};
+pub use describe::{
+    LatticeAxis, OperationDescription, PlaneOperationKind, describe_operations_of,
+    describe_operations_of_with,
+};
 pub use forms::{
     CRYSTAL_FORM_TYPE_KEYS, CRYSTAL_FORM_TYPES, CrystalForm, CrystalFormType, CrystalFormTypeKey,
     crystal_form_type,
@@ -67,6 +67,11 @@ pub use lattice::{
 pub use lists::{
     DirectionOrbitEntry, DirectionSiteSymmetry, EdgeOrbitEntry, IdentifiedPlaneGroup,
     IdentifiedPointGroup, OrbitEntry, PointOrbitEntry, SiteInput, SiteSymmetryResult,
+    plane_group_of, plane_group_of_with, point_group_of, point_group_of_with,
+};
+pub use sites::{
+    SiteOptions, orbit, orbit_of, orbit_of_with, orbit_with, site_symmetry, site_symmetry_of,
+    site_symmetry_of_with, site_symmetry_with,
 };
 pub use wyckoff::{SiteSymmetry, WyckoffPosition};
 
@@ -139,42 +144,6 @@ impl SymbolOptions {
     #[must_use]
     pub const fn with_form(mut self, form: SymbolForm) -> Self {
         self.form = Some(form);
-        self
-    }
-}
-
-/// Combined setting and tolerance options for [`site_symmetry_with`], [`wyckoff_position_with`],
-/// and [`orbit_with`].
-#[derive(Debug, Clone, PartialEq, Default)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct SiteOptions {
-    /// Explicit setting by 1-based index or symbol.
-    pub setting: Option<SettingSelector>,
-    /// Distance tolerance (`points` for plane groups; validated for `directions` on point groups).
-    pub tolerance: Option<f64>,
-}
-
-impl SiteOptions {
-    /// Creates default site options (`setting: None`, `tolerance: None`).
-    #[must_use]
-    pub const fn new() -> Self {
-        Self {
-            setting: None,
-            tolerance: None,
-        }
-    }
-
-    /// Selects a setting by 1-based index or symbol.
-    #[must_use]
-    pub fn with_setting(mut self, setting: impl Into<SettingSelector>) -> Self {
-        self.setting = Some(setting.into());
-        self
-    }
-
-    /// Sets the distance tolerance.
-    #[must_use]
-    pub const fn with_tolerance(mut self, tolerance: f64) -> Self {
-        self.tolerance = Some(tolerance);
         self
     }
 }
@@ -608,36 +577,6 @@ pub fn describe_operations_with(
         .collect()
 }
 
-/// Geometrically describes an arbitrary list of 2D lattice-basis operations using default `EPSILON`.
-///
-/// # Errors
-///
-/// Returns [`ErrorKind::InvalidInput`] if any matrix is non-crystallographic or translation cannot
-/// be uniquely snapped within `EPSILON` to a rational of denominator `<= 12`.
-pub fn describe_operations_of(operations: &[PlaneOperation]) -> Result<Vec<OperationDescription>> {
-    describe_operations_of_with(operations, ToleranceOptions::new())
-}
-
-/// Geometrically describes an arbitrary list of 2D lattice-basis operations using `options.tolerance`.
-///
-/// # Errors
-///
-/// Returns [`ErrorKind::InvalidTolerance`] or [`ErrorKind::InvalidInput`] /
-/// [`ErrorKind::ArithmeticOverflow`] for invalid tolerances or operations.
-pub fn describe_operations_of_with(
-    operations: &[PlaneOperation],
-    options: ToleranceOptions,
-) -> Result<Vec<OperationDescription>> {
-    let tolerance = options.resolve(ToleranceKind::Operations)?;
-    operations
-        .iter()
-        .map(|op| {
-            let ex = exact_operation_from_plain(op, tolerance, "describe_operations_of")?;
-            Ok(describe_plane_operation_raw(ex)?.to_public())
-        })
-        .collect()
-}
-
 /// Returns all Wyckoff positions of plane group or plane point group `key` (setting 1).
 #[must_use]
 pub fn wyckoff_positions(key: impl Into<PlaneKey>) -> Vec<WyckoffPosition> {
@@ -692,79 +631,6 @@ pub fn crystal_forms_with(
 ) -> Result<Vec<CrystalForm>> {
     let s = resolve_setting_for_plane_key(PlaneKey::PointGroup(key), options.setting.as_ref())?;
     Ok(crystal_forms_raw(key, s))
-}
-
-/// Computes site symmetry of a point (plane group) or direction/edge (plane point group) using
-/// setting 1 and default `EPSILON`.
-///
-/// # Errors
-///
-/// Returns [`ErrorKind::InvalidInput`] if `input` does not match `key` (point vs. `uv`/`hk`) or
-/// contains out-of-range values.
-pub fn site_symmetry(key: impl Into<PlaneKey>, input: SiteInput) -> Result<SiteSymmetryResult> {
-    site_symmetry_with(key, input, &SiteOptions::default())
-}
-
-/// Computes site symmetry under `key` with custom setting/tolerance `options`.
-///
-/// # Errors
-///
-/// Returns [`ErrorKind::InvalidSetting`], [`ErrorKind::InvalidTolerance`], or
-/// [`ErrorKind::InvalidInput`] if the setting, tolerance, or input is invalid.
-pub fn site_symmetry_with(
-    key: impl Into<PlaneKey>,
-    input: SiteInput,
-    options: &SiteOptions,
-) -> Result<SiteSymmetryResult> {
-    let key = key.into();
-    let setting = resolve_setting_for_plane_key(key, options.setting.as_ref())?;
-    let tol_opts = ToleranceOptions {
-        tolerance: options.tolerance,
-    };
-    match (key, input) {
-        (PlaneKey::PlaneGroup(g), SiteInput::Point { point }) => {
-            tol_opts.resolve(ToleranceKind::Points)?;
-            let s = plane_site_of_position(g, point, tol_opts)?;
-            Ok(SiteSymmetryResult::Point(SiteSymmetry {
-                general: s.operations.len() <= 1,
-                operations: s.operations,
-                point: s.point,
-                multiplicity: s.multiplicity,
-            }))
-        }
-        (PlaneKey::PointGroup(p), SiteInput::Uv { uv }) => {
-            tol_opts.resolve(ToleranceKind::Directions)?;
-            let mats: Vec<IntMat2> = plane_point_group_operations(p, setting)?
-                .into_iter()
-                .map(|op| op.matrix)
-                .collect();
-            Ok(SiteSymmetryResult::Direction(vector_site(
-                &mats,
-                VectorKind::Uv,
-                uv,
-            )?))
-        }
-        (PlaneKey::PointGroup(p), SiteInput::Hk { hk }) => {
-            tol_opts.resolve(ToleranceKind::Directions)?;
-            let mats: Vec<IntMat2> = plane_point_group_operations(p, setting)?
-                .into_iter()
-                .map(|op| op.matrix)
-                .collect();
-            Ok(SiteSymmetryResult::Direction(vector_site(
-                &mats,
-                VectorKind::Hk,
-                hk,
-            )?))
-        }
-        (PlaneKey::PlaneGroup(_), _) => Err(SymcrysError::new(
-            ErrorKind::InvalidInput,
-            "site_symmetry of a plane group takes SiteInput::Point, not Uv/Hk",
-        )),
-        (PlaneKey::PointGroup(_), SiteInput::Point { .. }) => Err(SymcrysError::new(
-            ErrorKind::InvalidInput,
-            "site_symmetry of a plane point group takes SiteInput::Uv or SiteInput::Hk, not Point",
-        )),
-    }
 }
 
 /// Returns the Wyckoff position of a point (plane group) or direction/edge (plane point group)
@@ -911,298 +777,4 @@ pub fn wyckoff_distances_with(
         });
     }
     Ok(out)
-}
-
-/// Computes the orbit of a point (plane group) or direction/edge (plane point group) using setting
-/// 1 and default `EPSILON`.
-///
-/// # Errors
-///
-/// Returns [`ErrorKind::InvalidInput`] if `input` mismatches `key` or contains invalid values.
-pub fn orbit(key: impl Into<PlaneKey>, input: SiteInput) -> Result<Vec<OrbitEntry>> {
-    orbit_with(key, input, &SiteOptions::default())
-}
-
-/// Computes the orbit under `key` with custom setting/tolerance `options`.
-///
-/// # Errors
-///
-/// Returns [`ErrorKind::InvalidSetting`], [`ErrorKind::InvalidTolerance`], or
-/// [`ErrorKind::InvalidInput`] for invalid inputs.
-pub fn orbit_with(
-    key: impl Into<PlaneKey>,
-    input: SiteInput,
-    options: &SiteOptions,
-) -> Result<Vec<OrbitEntry>> {
-    let key = key.into();
-    let setting = resolve_setting_for_plane_key(key, options.setting.as_ref())?;
-    let tol_opts = ToleranceOptions {
-        tolerance: options.tolerance,
-    };
-    match (key, input) {
-        (PlaneKey::PlaneGroup(g), SiteInput::Point { point }) => {
-            tol_opts.resolve(ToleranceKind::Points)?;
-            Ok(plane_orbit(g, point, tol_opts)?
-                .into_iter()
-                .map(|(pt, operations)| {
-                    OrbitEntry::Point(PointOrbitEntry {
-                        point: pt,
-                        operations,
-                    })
-                })
-                .collect())
-        }
-        (PlaneKey::PointGroup(p), SiteInput::Uv { uv }) => {
-            tol_opts.resolve(ToleranceKind::Directions)?;
-            let mats: Vec<IntMat2> = plane_point_group_operations(p, setting)?
-                .into_iter()
-                .map(|op| op.matrix)
-                .collect();
-            Ok(vector_orbit(&mats, VectorKind::Uv, uv)?
-                .into_iter()
-                .map(|(vec, operations)| {
-                    OrbitEntry::Direction(DirectionOrbitEntry {
-                        uv: vec,
-                        operations,
-                    })
-                })
-                .collect())
-        }
-        (PlaneKey::PointGroup(p), SiteInput::Hk { hk }) => {
-            tol_opts.resolve(ToleranceKind::Directions)?;
-            let mats: Vec<IntMat2> = plane_point_group_operations(p, setting)?
-                .into_iter()
-                .map(|op| op.matrix)
-                .collect();
-            Ok(vector_orbit(&mats, VectorKind::Hk, hk)?
-                .into_iter()
-                .map(|(vec, operations)| {
-                    OrbitEntry::Edge(EdgeOrbitEntry {
-                        hk: vec,
-                        operations,
-                    })
-                })
-                .collect())
-        }
-        (PlaneKey::PlaneGroup(_), _) => Err(SymcrysError::new(
-            ErrorKind::InvalidInput,
-            "orbit of a plane group takes SiteInput::Point, not Uv/Hk",
-        )),
-        (PlaneKey::PointGroup(_), SiteInput::Point { .. }) => Err(SymcrysError::new(
-            ErrorKind::InvalidInput,
-            "orbit of a plane point group takes SiteInput::Uv or SiteInput::Hk, not Point",
-        )),
-    }
-}
-
-fn exact_list(
-    operations: &[PlaneOperation],
-    who: &str,
-    tolerance: f64,
-) -> Result<Vec<ExactOperation2>> {
-    let mut out = Vec::with_capacity(operations.len());
-    for op in operations {
-        let ex = exact_operation_from_plain(op, tolerance, who)?;
-        affine::check_unimodular2(ex.matrix, who)?;
-        out.push(ex);
-    }
-    Ok(out)
-}
-
-/// Computes the site symmetry of a point, direction `[uv]`, or edge `(hk)` under an arbitrary
-/// operation list using default `EPSILON`.
-///
-/// # Errors
-///
-/// Returns [`ErrorKind::InvalidInput`] if `operations` do not form a group or `input` is invalid.
-pub fn site_symmetry_of(
-    operations: &[PlaneOperation],
-    input: SiteInput,
-) -> Result<SiteSymmetryResult> {
-    site_symmetry_of_with(operations, input, ToleranceOptions::new())
-}
-
-/// Computes site symmetry under `operations` using `options.tolerance`.
-///
-/// # Errors
-///
-/// Returns [`ErrorKind::InvalidTolerance`] or [`ErrorKind::InvalidInput`] for invalid arguments.
-pub fn site_symmetry_of_with(
-    operations: &[PlaneOperation],
-    input: SiteInput,
-    options: ToleranceOptions,
-) -> Result<SiteSymmetryResult> {
-    let ops = exact_list(operations, "site_symmetry_of", EPSILON)?;
-    match input {
-        SiteInput::Point { point } => {
-            let tol = options.resolve(ToleranceKind::Points)?;
-            if ops.is_empty() {
-                return Ok(SiteSymmetryResult::Point(empty_site(point)?));
-            }
-            check_point_tolerance(
-                "site_symmetry_of",
-                tol,
-                reading_deviation_plain(operations, &ops),
-            )?;
-            let data = list_group_data(&ops)?;
-            let s = site_symmetry_in(&data, point, tol)?;
-            Ok(SiteSymmetryResult::Point(SiteSymmetry {
-                general: s.operations.len() <= 1,
-                operations: s.operations,
-                point: s.point,
-                multiplicity: s.multiplicity,
-            }))
-        }
-        SiteInput::Uv { uv } => {
-            options.resolve(ToleranceKind::Directions)?;
-            crate::plane::lists::check_vector(uv, VectorKind::Uv)?;
-            let mats: Vec<IntMat2> = ops.into_iter().map(|op| op.matrix).collect();
-            check_linear_group(&mats)?;
-            Ok(SiteSymmetryResult::Direction(vector_site(
-                &mats,
-                VectorKind::Uv,
-                uv,
-            )?))
-        }
-        SiteInput::Hk { hk } => {
-            options.resolve(ToleranceKind::Directions)?;
-            crate::plane::lists::check_vector(hk, VectorKind::Hk)?;
-            let mats: Vec<IntMat2> = ops.into_iter().map(|op| op.matrix).collect();
-            check_linear_group(&mats)?;
-            Ok(SiteSymmetryResult::Direction(vector_site(
-                &mats,
-                VectorKind::Hk,
-                hk,
-            )?))
-        }
-    }
-}
-
-/// Computes the orbit of a point, direction `[uv]`, or edge `(hk)` under an arbitrary operation
-/// list using default `EPSILON`.
-///
-/// # Errors
-///
-/// Returns [`ErrorKind::InvalidInput`] if `operations` do not form a group or `input` is invalid.
-pub fn orbit_of(operations: &[PlaneOperation], input: SiteInput) -> Result<Vec<OrbitEntry>> {
-    orbit_of_with(operations, input, ToleranceOptions::new())
-}
-
-/// Computes the orbit under `operations` using `options.tolerance`.
-///
-/// # Errors
-///
-/// Returns [`ErrorKind::InvalidTolerance`] or [`ErrorKind::InvalidInput`] for invalid arguments.
-pub fn orbit_of_with(
-    operations: &[PlaneOperation],
-    input: SiteInput,
-    options: ToleranceOptions,
-) -> Result<Vec<OrbitEntry>> {
-    let ops = exact_list(operations, "orbit_of", EPSILON)?;
-    match input {
-        SiteInput::Point { point } => {
-            let tol = options.resolve(ToleranceKind::Points)?;
-            if ops.is_empty() {
-                let s = empty_site(point)?;
-                return Ok(vec![OrbitEntry::Point(PointOrbitEntry {
-                    point: s.point,
-                    operations: Vec::new(),
-                })]);
-            }
-            check_point_tolerance("orbit_of", tol, reading_deviation_plain(operations, &ops))?;
-            let data = list_group_data(&ops)?;
-            let site = site_symmetry_in(&data, point, tol)?;
-            Ok(orbit_in(&data, &site)
-                .into_iter()
-                .map(|(pt, ops_idx)| {
-                    OrbitEntry::Point(PointOrbitEntry {
-                        point: pt,
-                        operations: ops_idx,
-                    })
-                })
-                .collect())
-        }
-        SiteInput::Uv { uv } => {
-            options.resolve(ToleranceKind::Directions)?;
-            crate::plane::lists::check_vector(uv, VectorKind::Uv)?;
-            let mats: Vec<IntMat2> = ops.into_iter().map(|op| op.matrix).collect();
-            check_linear_group(&mats)?;
-            Ok(vector_orbit(&mats, VectorKind::Uv, uv)?
-                .into_iter()
-                .map(|(vec, ops_idx)| {
-                    OrbitEntry::Direction(DirectionOrbitEntry {
-                        uv: vec,
-                        operations: ops_idx,
-                    })
-                })
-                .collect())
-        }
-        SiteInput::Hk { hk } => {
-            options.resolve(ToleranceKind::Directions)?;
-            crate::plane::lists::check_vector(hk, VectorKind::Hk)?;
-            let mats: Vec<IntMat2> = ops.into_iter().map(|op| op.matrix).collect();
-            check_linear_group(&mats)?;
-            Ok(vector_orbit(&mats, VectorKind::Hk, hk)?
-                .into_iter()
-                .map(|(vec, ops_idx)| {
-                    OrbitEntry::Edge(EdgeOrbitEntry {
-                        hk: vec,
-                        operations: ops_idx,
-                    })
-                })
-                .collect())
-        }
-    }
-}
-
-/// Identifies the plane point group generated by the linear parts of `operations` using default
-/// `EPSILON`.
-///
-/// # Errors
-///
-/// Returns [`ErrorKind::InvalidInput`] if matrices do not generate a finite 2D crystallographic
-/// point group.
-pub fn point_group_of(operations: &[PlaneOperation]) -> Result<Option<IdentifiedPointGroup>> {
-    point_group_of_with(operations, ToleranceOptions::new())
-}
-
-/// Identifies the plane point group of `operations` using `options.tolerance`.
-///
-/// # Errors
-///
-/// Returns [`ErrorKind::InvalidTolerance`] or [`ErrorKind::InvalidInput`] for invalid arguments.
-pub fn point_group_of_with(
-    operations: &[PlaneOperation],
-    options: ToleranceOptions,
-) -> Result<Option<IdentifiedPointGroup>> {
-    let tolerance = options.resolve(ToleranceKind::Operations)?;
-    let ops = exact_list(operations, "point_group_of", tolerance)?;
-    let mats: Vec<IntMat2> = ops.into_iter().map(|op| op.matrix).collect();
-    let group = linear_closure(&mats)?;
-    Ok(Some(identify_linear_group(&group)?))
-}
-
-/// Identifies the plane group generated by `operations` in a conventional cell using default
-/// `EPSILON`.
-///
-/// # Errors
-///
-/// Returns [`ErrorKind::InvalidInput`] if `operations` do not form a plane group in a
-/// conventional cell.
-pub fn plane_group_of(operations: &[PlaneOperation]) -> Result<Option<IdentifiedPlaneGroup>> {
-    plane_group_of_with(operations, ToleranceOptions::new())
-}
-
-/// Identifies the plane group generated by `operations` using `options.tolerance`.
-///
-/// # Errors
-///
-/// Returns [`ErrorKind::InvalidTolerance`] or [`ErrorKind::InvalidInput`] for invalid arguments.
-pub fn plane_group_of_with(
-    operations: &[PlaneOperation],
-    options: ToleranceOptions,
-) -> Result<Option<IdentifiedPlaneGroup>> {
-    let tolerance = options.resolve(ToleranceKind::Operations)?;
-    let ops = exact_list(operations, "plane_group_of", tolerance)?;
-    Ok(Some(identify_plane_group(&ops)?))
 }
