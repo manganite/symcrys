@@ -53,7 +53,7 @@ const cells3: number[][][] = [
 ];
 
 describe('residualOperationsOf gives the indices of the kept operations (#317)', () => {
-  it.fails('symcrys: the kept records and their indices, for lists of several classes and cells (#317)', () => {
+  it('symcrys: the kept records and their indices, for lists of several classes and cells (#317)', () => {
     for (const key of ['m-3m', '4/mmm', 'mmm', '2/m'] as const) {
       const list = classes.operations(key) as readonly Op[];
       for (const basis of cells3) {
@@ -62,7 +62,7 @@ describe('residualOperationsOf gives the indices of the kept operations (#317)',
     }
   });
 
-  it.fails('symcrys/magnetic: the same, time reversal kept with each record (#317)', () => {
+  it('symcrys/magnetic: the same, time reversal kept with each record (#317)', () => {
     for (const key of ["m-3m1'", "4'/m'm'm"] as const) {
       const list = magnetic.operations(key) as readonly Op[];
       for (const basis of cells3) {
@@ -71,7 +71,7 @@ describe('residualOperationsOf gives the indices of the kept operations (#317)',
     }
   });
 
-  it.fails('symcrys/plane: the same (#317)', () => {
+  it('symcrys/plane: the same (#317)', () => {
     for (const key of ['p4mm', 'p2mm', 'p6mm'] as const) {
       const list = plane.operations(key) as readonly Op[];
       for (const basis of [
@@ -89,30 +89,27 @@ describe('residualOperationsOf gives the indices of the kept operations (#317)',
     }
   });
 
-  it.fails(
-    'a record with the fields read and fields of the caller: the records themselves, with their fields (#317)',
-    () => {
-      const basis = cells3[1];
-      const own = classes.operations('4/mmm').map((op, i) => ({ matrix: op.matrix, sample: `s${i}` }));
-      expectIndices(call(classes.residualOperationsOf, own, basis), own, keptExactly(own, basis));
-      const ownMagnetic = magnetic
-        .operations("4'/m'm'm")
-        .map((op, i) => ({ matrix: op.matrix, timeReversal: op.timeReversal, sample: `s${i}` }));
-      expectIndices(
-        call(magnetic.residualOperationsOf, ownMagnetic, basis),
-        ownMagnetic,
-        keptExactly(ownMagnetic, basis),
-      );
-      const ownPlane = plane.operations('p4mm').map((op, i) => ({ matrix: op.matrix, sample: `s${i}` }));
-      const rectangular = [
-        [1, 0],
-        [0, 1.2],
-      ];
-      expectIndices(
-        call(plane.residualOperationsOf, ownPlane, rectangular),
-        ownPlane,
-        keptExactly(ownPlane, rectangular),
-      );
-    },
-  );
+  it('a record with the fields read and fields of the caller: the records themselves, with their fields (#317)', () => {
+    const basis = cells3[1];
+    const own = classes.operations('4/mmm').map((op, i) => ({ matrix: op.matrix, sample: `s${i}` }));
+    expectIndices(call(classes.residualOperationsOf, own, basis), own, keptExactly(own, basis));
+    const ownMagnetic = magnetic
+      .operations("4'/m'm'm")
+      .map((op, i) => ({ matrix: op.matrix, timeReversal: op.timeReversal, sample: `s${i}` }));
+    expectIndices(
+      call(magnetic.residualOperationsOf, ownMagnetic, basis),
+      ownMagnetic,
+      keptExactly(ownMagnetic, basis),
+    );
+    const ownPlane = plane.operations('p4mm').map((op, i) => ({ matrix: op.matrix, sample: `s${i}` }));
+    const rectangular = [
+      [1, 0],
+      [0, 1.2],
+    ];
+    expectIndices(
+      call(plane.residualOperationsOf, ownPlane, rectangular),
+      ownPlane,
+      keptExactly(ownPlane, rectangular),
+    );
+  });
 });

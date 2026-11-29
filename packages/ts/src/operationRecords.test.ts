@@ -73,9 +73,9 @@ describe('an operation record refuses a key it does not know (#273)', () => {
 
   it('keeps the other fields of a record in residualOperationsOf', () => {
     const residual: [string, (o: readonly object[]) => readonly object[], readonly object[]][] = [
-      ['symcrys', (o) => (classes.residualOperationsOf as (o: unknown, b: unknown) => readonly object[])(o, I3), classes.operations('4mm')],
-      ['symcrys/magnetic', (o) => (magnetic.residualOperationsOf as (o: unknown, b: unknown) => readonly object[])(o, I3), magnetic.operations("4'mm'")],
-      ['symcrys/plane', (o) => (plane.residualOperationsOf as (o: unknown, b: unknown) => readonly object[])(o, I2), plane.operations('p4mm')],
+      ['symcrys', (o) => (classes.residualOperationsOf as (o: unknown, b: unknown) => { operations: readonly object[] })(o, I3).operations, classes.operations('4mm')],
+      ['symcrys/magnetic', (o) => (magnetic.residualOperationsOf as (o: unknown, b: unknown) => { operations: readonly object[] })(o, I3).operations, magnetic.operations("4'mm'")],
+      ['symcrys/plane', (o) => (plane.residualOperationsOf as (o: unknown, b: unknown) => { operations: readonly object[] })(o, I2).operations, plane.operations('p4mm')],
     ]; // prettier-ignore
     for (const [name, call, operations] of residual) {
       const tagged = operations.map((op, index) => ({ ...op, index }));
@@ -162,7 +162,10 @@ describe('residualOperationsOf of the plane and time reversal (#233)', () => {
       [0, 2],
     ];
     const keep = (records: readonly object[]) =>
-      (plane.residualOperationsOf as (o: unknown, b: unknown) => readonly object[])(records, rectangular);
+      (plane.residualOperationsOf as (o: unknown, b: unknown) => { operations: readonly object[] })(
+        records,
+        rectangular,
+      ).operations;
     const kept = keep(operations);
     const dropped = operations.findIndex((op) => !kept.includes(op));
     expect(dropped).toBeGreaterThanOrEqual(0);
@@ -173,7 +176,7 @@ describe('residualOperationsOf of the plane and time reversal (#233)', () => {
   it('keeps timeReversal: false or undefined and other fields', () => {
     for (const value of [false, undefined]) {
       const records = plane.operations('p4mm').map((op, index) => ({ ...op, timeReversal: value, index }));
-      expect(call(records), String(value)).toEqual(records);
+      expect((call(records) as { operations: unknown }).operations, String(value)).toEqual(records);
     }
   });
 });

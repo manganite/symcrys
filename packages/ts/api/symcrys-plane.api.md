@@ -316,7 +316,13 @@ export interface PointOrbitEntry {
 export function reciprocalBasis(basis: Mat2): Mat2;
 
 // @public
-export function residualOperationsOf<T extends PlaneCellOperation>(operations: readonly T[], basis: Mat2, options?: ToleranceOptions): readonly T[];
+export interface ResidualOperations<T> {
+    readonly indices: readonly number[];
+    readonly operations: readonly T[];
+}
+
+// @public
+export function residualOperationsOf<T extends PlaneCellOperation>(operations: readonly T[], basis: Mat2, options?: ToleranceOptions): ResidualOperations<T>;
 
 // @public
 export interface RotationPoint {
