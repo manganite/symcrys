@@ -208,9 +208,13 @@ export function latticeParameters(basis: Mat3): LatticeParameters {
  */
 export function metricTensor(basis: Mat3): Mat3 {
   checkBasis(basis, 'metricTensor');
-  // g_ij = s_i·s_j·(ã_i · ã_j) for the columns scaled by powers of 2, a_i = s_i·ã_i: the digits of
-  // a_i · a_j, and no product of two entries overflows or vanishes where g_ij does not. The larger
-  // scale is applied first.
+  // AᵀA as it stands where no product of two entries overflows or loses digits below the normal
+  // doubles, and no sum overflows: the digits of the unscaled formula, the metric of an integer cell
+  // exactly.
+  const plain = unscaledMetric(basis);
+  if (plain) return deepFreeze(plain);
+  // Otherwise g_ij = s_i·s_j·(ã_i · ã_j) for the columns scaled by powers of 2, a_i = s_i·ã_i, so
+  // that no product overflows or vanishes where g_ij does not; the larger scale is applied first.
   const { columns: u, scales } = scaledColumns(basis);
   const unit = columns(u);
   const g = unit.map((x, i) =>
@@ -226,6 +230,36 @@ export function metricTensor(basis: Mat3): Mat3 {
     );
   }
   return deepFreeze(g);
+}
+
+/**
+ * A product that lies below 2⁻¹⁰²² has lost digits, by at most 2⁻¹⁰²² each: a sum of three such
+ * terms keeps its digits where it is at least 2⁻⁹⁶⁰.
+ */
+const MIN_NORMAL = 2 ** -1022;
+const UNDERFLOW_HARMLESS = 2 ** -960;
+
+/**
+ * G = AᵀA term by term, or undefined where a product or a sum overflows, a product that lost digits
+ * below the normal doubles enters an entry below 2⁻⁹⁶⁰, or a diagonal entry vanishes.
+ */
+function unscaledMetric(basis: Mat3): Mat3 | undefined {
+  const g = [0, 1, 2].map(() => [0, 0, 0]);
+  for (let i = 0; i < 3; i++)
+    for (let j = 0; j < 3; j++) {
+      let sum = 0;
+      let lost = false;
+      for (let k = 0; k < 3; k++) {
+        const [x, y] = [basis[k][i], basis[k][j]];
+        const term = x * y;
+        if (!Number.isFinite(term)) return undefined;
+        if (x !== 0 && y !== 0 && Math.abs(term) < MIN_NORMAL) lost = true;
+        sum += term;
+      }
+      if (!Number.isFinite(sum) || (lost && Math.abs(sum) < UNDERFLOW_HARMLESS)) return undefined;
+      g[i][j] = sum + 0;
+    }
+  return g.every((row, i) => row[i] > 0) ? (g as unknown as Mat3) : undefined;
 }
 
 /**

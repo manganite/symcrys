@@ -366,6 +366,21 @@ describe('a cell well inside the range of a double keeps the digits of the unsca
     }
   });
 
+  it('metricTensor of a column with an entry far below its largest: g₁₂ = 1e150·0 + 1e-300·1 = 1e-300 exactly, all three entry points', () => {
+    const basis: classes.Mat3 = [
+      [1e150, 0, 0],
+      [1e-300, 1, 0],
+      [0, 0, 1],
+    ];
+    for (const api of [classes, magnetic]) expect(api.metricTensor(basis)[0][1]).toBe(1e-300);
+    expect(
+      plane.metricTensor([
+        [1e150, 0],
+        [1e-300, 1],
+      ])[0][1],
+    ).toBe(1e-300);
+  });
+
   it('symmetryDirections of the hexagonal classes: [010] lies along (−1/2, √3/2, 0), √3/2 correctly rounded (#330)', () => {
     for (const key of ['6/mmm', '622', '-6m2', '6mm'] as const) {
       const along = classes
@@ -410,6 +425,66 @@ describe('wyckoffDistances of the plane in a cell whose edges differ by many ord
     close(p2mm.a, 0.1e200);
     close(p2mm.e, 0.2e-200);
     expect(p2mm.i).toBe(0);
+  });
+
+  it('p1 and pg, which have the general position alone, in an oblique and in an extreme basis: the distance 0', () => {
+    for (const basis of [
+      [
+        [1, 1e16],
+        [0, 1e16],
+      ],
+      [
+        [1e308, 0],
+        [0, 1e-308],
+      ],
+    ]) {
+      expect(distances('p1', basis)).toEqual({ a: 0 });
+    }
+    expect(
+      distances('pg', [
+        [1e308, 0],
+        [0, 1e-308],
+      ]),
+    ).toEqual({ a: 0 });
+  });
+
+  it('p2 in 1.7e308·1: the distances r·|Δ|, the largest 0.5·1.7e308', () => {
+    const r = 1.7e308;
+    const d = distances('p2', [
+      [r, 0],
+      [0, r],
+    ]);
+    const expected: Record<string, number> = {
+      a: Math.hypot(0.1, 0.2) * r,
+      b: Math.hypot(0.1, 0.3) * r,
+      c: Math.hypot(0.4, 0.2) * r,
+      d: Math.hypot(0.4, 0.3) * r,
+    };
+    for (const [letter, value] of Object.entries(expected)) close(d[letter], value);
+    expect(d.e).toBe(0);
+  });
+
+  it('a basis the computation cannot hold is a RangeError that names the basis given', () => {
+    // A step of the reduction needs the multiple 1e16 of a, beyond 2⁵³.
+    expect(() =>
+      distances('p2', [
+        [1, 1e16],
+        [0, 1e16],
+      ]),
+    ).toThrow(/\[\[1,10000000000000000\],\[0,10000000000000000\]\] is too oblique to be reduced in doubles/);
+    expect(() =>
+      distances('p2', [
+        [1e308, 0],
+        [0, 1e-308],
+      ]),
+    ).toThrow(/differ by a factor beyond 2\^2000/);
+    // cos γ = 1e-12: the foot of the perpendicular on a line along b lies about 1e287 translations along it.
+    expect(() =>
+      distances('pm', [
+        [1e150, 1e-162],
+        [0, 1e-150],
+      ]),
+    ).toThrow(/nearest point of a line position lies .* lattice translations along the line/);
   });
 
   for (const r of [1e4, 1e16, 1e100]) {

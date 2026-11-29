@@ -29,11 +29,15 @@ All notable changes to symcrys are recorded here. The format follows
     (`reciprocalBasis(1e-200·1)` = 10²⁰⁰·1), and `reciprocalBasis(1e-310·1)` is refused as a result
     beyond the range. `wyckoffDistances` gives the distances in 10¹⁶⁰·1 and in 10²⁰⁰·1, refused as
     singular before, in `diag(1e200, 1e-200)`, refused as contradicting the cell restrictions, and
-    in `diag(1, 1e-200)`, an internal error before. A basis whose edges differ by a factor beyond
-    2²⁰⁰⁰, or that is too oblique to be reduced in doubles, is a RangeError there. A basis with an
-    edge longer than the largest double is refused as such, not as singular.
-  - The scaling is by powers of 2, which is exact: a cell inside the range of a double gives the
-    digits it gave in 0.16.0 (the metric of an integer cell exactly).
+    in `diag(1, 1e-200)`, an internal error before. For a group with a position other than the
+    general one, a basis whose edges differ by a factor beyond 2²⁰⁰⁰, or that is too oblique to be
+    reduced in doubles, is a RangeError there, and so is a nearest point of a line position that
+    lies 2⁵² or more translations along the line. A basis with an edge longer than the largest
+    double is refused as such, not as singular.
+  - The scaling is by powers of 2, which is exact, and only of vectors whose largest entry lies
+    outside 2⁻³⁰⁰ to 2³⁰⁰ (about 10⁻⁹⁰ to 10⁹⁰); a metric is formed unscaled wherever no product
+    overflows or loses digits. Inside that band a cell gives the digits it gave in 0.16.0, the
+    metric of an integer cell exactly.
   - The Python layer refuses a result that holds a number that is not finite as an internal error
     (`SymcrysInternalError`), so that no function passes `nan` on.
     Affected: `rotateTensor` since 0.4.0, `rotateTensors` since 0.16.0, the others since they
@@ -66,13 +70,15 @@ All notable changes to symcrys are recorded here. The format follows
     the first. Affected since 0.11.0 (`rotate_tensors` since 0.16.0).
 - `wyckoffDistances` of `symcrys/plane`, given a basis, measures the distance to a position that is
   a line, and its nearest point, from the lattice coordinates of the point (#330): the distance is
-  the coordinate across the line times the height of the cell over it. Before, it was the length of
-  B·r less its projection onto the line, where the long edge of a cell took the digits of the
-  short one: with edges r and 1/r the relative error was up to about ε·r², 10⁻⁹ for r = 10⁴, and
-  `wyckoffDistances('p2mm', { point: [0.1, 0.2] }, { basis: [[1e8, 0], [0, 1e-8]] })` gave 0.125
-  for the lines e and f, where 2·10⁻¹⁷ and 3·10⁻¹⁷ are right. In an ordinary cell the distance to
-  a line can differ from before in the last digits: on random cells the largest relative error was
-  1.4·10⁻¹³ and is now 4·10⁻¹⁶. Affected since 0.11.0.
+  the coordinate across the line times the height of the cell over it, with an error of about ε
+  times the distance and the height. Before, it was the length of B·r less its projection onto the
+  line, with an error of about ε times the length of B·r, so that the long edge of a cell took the
+  digits of the short one:
+  `wyckoffDistances('p2mm', { point: [0.1, 0.2] }, { basis: [[1e16, 0], [0, 1e-16]] })` gave 0.125
+  for the lines e and f, where 2·10⁻¹⁷ and 3·10⁻¹⁷ are right, and in a rotated cell of edges 10⁴ and
+  10⁻⁴ the distance to a line along the long edge kept only about 6 digits. In an ordinary cell the
+  distance to a line and its nearest point can differ from before in the last digits. Affected since
+  0.11.0.
 - `residualOperationsOf` (all three entry points) and the check of the cell restrictions of
   `wyckoffDistances` measure whether W keeps the metric in the Cartesian frame: the largest entry of
   RᵀR − 1 for R = B·W·B⁻¹, below `tolerance` (#311). The answer no longer depends on the basis in

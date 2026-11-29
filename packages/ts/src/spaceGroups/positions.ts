@@ -513,7 +513,7 @@ export interface ReducedBasis {
  * non-obtuse, so the lattice vector nearest to a vector is a corner of the cell that holds it,
  * within ±1 of its rounded coordinates.
  */
-export function reducedBasis(basis: Mat2, who: string): ReducedBasis {
+export function reducedBasis(basis: Mat2, who: string, shownBasis: unknown = basis): ReducedBasis {
   let a = [basis[0][0], basis[1][0]];
   let b = [basis[0][1], basis[1][1]];
   let ua = [1, 0];
@@ -533,7 +533,7 @@ export function reducedBasis(basis: Mat2, who: string): ReducedBasis {
     const next = [ub[0] - m * ua[0], ub[1] - m * ua[1]];
     if (!(Math.abs(mu) < 2 ** 53 && next.every(Number.isSafeInteger))) {
       throw new RangeError(
-        `${who}: the basis ${shown(basis)} is too oblique to be reduced in doubles: a step needs a multiple of ${mu} of one edge`,
+        `${who}: the basis ${shown(shownBasis)} is too oblique to be reduced in doubles: a step of the reduction needs a multiple of one edge beyond 2^53`,
       );
     }
     b = [b[0] - m * a[0], b[1] - m * a[1]];
@@ -564,9 +564,16 @@ function complement(v: readonly number[]): number[] {
  * c + k·w + ℝv (w with det[v w] = 1), and the nearest is k = round(s) for the w-coordinate s of the
  * point, in any basis.
  */
-export function planeWyckoffDistances(key: string, given: readonly number[], basis?: Mat2): PositionDistance[] {
+export function planeWyckoffDistances(
+  key: string,
+  given: readonly number[],
+  basis?: Mat2,
+  shownBasis: unknown = basis,
+): PositionDistance[] {
   checkPlanePoint(given);
-  const reduced = basis ? reducedBasis(basis, 'wyckoffDistances') : undefined;
+  // Reduced when a point position needs it, so that a group without one does not depend on it.
+  let reducedOnce: ReducedBasis | undefined;
+  const reduced = (): ReducedBasis => (reducedOnce ??= reducedBasis(basis!, 'wyckoffDistances', shownBasis));
   // Modulo the lattice first, so that large coordinates keep their digits.
   const point = given.map(mod1);
   const entry = planeGroupEntry(key);
@@ -577,6 +584,12 @@ export function planeWyckoffDistances(key: string, given: readonly number[], bas
     const consider = (origin: readonly number[], v: readonly number[]) => {
       const r = [point[0] - origin[0], point[1] - origin[1]];
       const { t, d } = nearestOnLine(r, v, basis!);
+      // The coordinate along the line modulo the lattice needs its digits below 1.
+      if (!(Math.abs(t) < 2 ** 52)) {
+        throw new RangeError(
+          `wyckoffDistances: the nearest point of a line position lies ${Math.abs(t)} lattice translations along the line in the basis ${shown(shownBasis)}: its coordinates cannot be given in doubles`,
+        );
+      }
       if (d < best.distance) best = { point: [origin[0] + t * v[0], origin[1] + t * v[1]], distance: d };
     };
     for (const expression of coordinates) {
@@ -606,7 +619,7 @@ export function planeWyckoffDistances(key: string, given: readonly number[], bas
           continue;
         }
         const base = [Math.round(point[0] - c[0]), Math.round(point[1] - c[1])];
-        if (!reduced) {
+        if (!basis) {
           for (let i = -1; i <= 1; i++)
             for (let j = -1; j <= 1; j++) {
               const origin = [c[0] + base[0] + i, c[1] + base[1] + j];
@@ -618,7 +631,7 @@ export function planeWyckoffDistances(key: string, given: readonly number[], bas
         }
         // The point in the reduced basis: q = x·u_a + y·u_b in lattice coordinates, (x, y) = U⁻¹·q
         // exactly (det U = ±1); the translates within ±1 of (x, y).
-        const { u, a, b } = reduced;
+        const { u, a, b } = reduced();
         const q = [point[0] - c[0] - base[0], point[1] - c[1] - base[1]];
         const R = cartesian(basis!, q);
         const detU = u[0][0] * u[1][1] - u[1][0] * u[0][1];

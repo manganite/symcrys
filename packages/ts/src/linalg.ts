@@ -48,14 +48,21 @@ export function cross(a: Vec3, b: Vec3): Vec3 {
 export const pow2 = (k: number): number =>
   k > 1000 ? 2 ** 1000 * 2 ** (k - 1000) : k < -1000 ? 2 ** -1000 * 2 ** (k + 1000) : 2 ** k;
 
+/** The band of magnitudes within which a vector is not scaled: 2⁻³⁰⁰ to 2³⁰⁰, about 10⁻⁹⁰ to 10⁹⁰. */
+const UNSCALED_BELOW = 2 ** 300;
+const UNSCALED_ABOVE = 2 ** -300;
+
 /**
- * A power of 2 near |x| (within a factor of 2), 1 for 0. Multiplying and dividing by it is exact
- * wherever the result neither overflows nor underflows, so a computation on numbers scaled by it
- * gives the digits of the unscaled one, also far from either end of the range.
+ * The scale of a vector whose largest entry in magnitude is x: 1 if x lies within 2⁻³⁰⁰ to 2³⁰⁰,
+ * where products of three such numbers neither overflow nor underflow, and otherwise a power of 2
+ * near x (within a factor of 2). Multiplying and dividing by a power of 2 is exact wherever the
+ * result neither overflows nor underflows, so a computation on scaled numbers has the digits of
+ * the unscaled one; inside the band nothing is scaled at all. 1 for 0.
  */
 export function scaleOf(x: number): number {
-  if (x === 0 || !Number.isFinite(x)) return 1;
-  return pow2(Math.max(-1074, Math.min(1023, Math.floor(Math.log2(Math.abs(x))))));
+  const m = Math.abs(x);
+  if (m === 0 || !Number.isFinite(m) || (m >= UNSCALED_ABOVE && m <= UNSCALED_BELOW)) return 1;
+  return pow2(Math.max(-1074, Math.min(1023, Math.floor(Math.log2(m)))));
 }
 
 /** The vector of length 1 in the direction of `v` (NaN components for the zero vector). */
@@ -180,8 +187,9 @@ export const columnLengths = (a: Mat3): [number, number, number] =>
   [0, 1, 2].map((j) => lengthOf([a[0][j], a[1][j], a[2][j]])) as [number, number, number];
 
 /**
- * The columns of `a` divided by a power of 2 near their largest entry, A = Ã·D, with the scales D:
- * Ã has entries of at most 2 in magnitude and computes with the digits of A, exactly scaled.
+ * The columns of `a` divided by their scales (`scaleOf` of their largest entry), A = Ã·D, with the
+ * scales D: Ã computes with the digits of A, exactly scaled, and a column inside the band is left
+ * as it is.
  */
 export function scaledColumns(a: Mat3): { columns: Mat3; scales: [number, number, number] } {
   const scales = [0, 1, 2].map((j) => scaleOf(Math.max(Math.abs(a[0][j]), Math.abs(a[1][j]), Math.abs(a[2][j])))) as [

@@ -284,8 +284,26 @@ export function planeLatticeParameters(basis: unknown, who: string): LatticePara
 /** The metric tensor G = AᵀA of a basis A (columns a, b). */
 export function planeMetricTensor(basis: unknown, who: string): Mat2 {
   const [a, b] = planeBasisColumns(basis, who);
-  // g_ij = s_i·s_j·(x_i · x_j) for the columns scaled by powers of 2, a_i = s_i·x_i: the digits of
-  // a_i · a_j, and no product overflows or vanishes where g_ij does not.
+  // AᵀA as it stands where no product of two entries overflows or loses digits below the normal
+  // doubles: the digits of the unscaled formula, the metric of an integer cell exactly.
+  // A product below 2⁻¹⁰²² has lost at most 2⁻¹⁰²²: harmless in an entry of at least 2⁻⁹⁶⁰.
+  const entry = (u: readonly number[], v: readonly number[]): number | undefined => {
+    const terms = [u[0] * v[0], u[1] * v[1]];
+    const lost = [0, 1].some((k) => u[k] !== 0 && v[k] !== 0 && Math.abs(terms[k]) < 2 ** -1022);
+    const sum = terms[0] + terms[1];
+    return terms.every(Number.isFinite) && Number.isFinite(sum) && !(lost && Math.abs(sum) < 2 ** -960)
+      ? sum + 0
+      : undefined;
+  };
+  const [gaa, gab, gbb] = [entry(a, a), entry(a, b), entry(b, b)];
+  if (gaa !== undefined && gab !== undefined && gbb !== undefined && gaa > 0 && gbb > 0) {
+    return [
+      [gaa, gab],
+      [gab, gbb],
+    ];
+  }
+  // Otherwise g_ij = s_i·s_j·(x_i · x_j) for the columns scaled by powers of 2, a_i = s_i·x_i, so
+  // that no product overflows or vanishes where g_ij does not.
   const [u, v] = scaledPair(a, b);
   const times = (d: number, s: number, t: number) => (s >= t ? d * s * t : d * t * s) + 0;
   const ab = times(dot2(u.x, v.x), u.s, v.s);
