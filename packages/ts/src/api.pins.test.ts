@@ -23,8 +23,9 @@ const id = (p: { entry: string; name: string; args?: readonly unknown[] }): stri
   `${p.entry} ${p.name}${p.args ? JSON.stringify(normalised(p.args)) : ''}`;
 
 describe(`the API pins (pins of ${pinned.revision})`, () => {
-  it('are the calls of testUtils/apiCalls.ts, in the same order, none throwing', () => {
+  it('are the calls of testUtils/apiCalls.ts, in the same order, a refused call pinned with its error', () => {
     expect(pinned.pins.map(id)).toEqual(apiCalls().map(id));
+    expect(pinned.pins.map((p) => p.error !== undefined)).toEqual(apiCalls().map((c) => c.refused === true));
   });
 
   it('pin every export of every entry point at least once', () => {
@@ -35,9 +36,26 @@ describe(`the API pins (pins of ${pinned.revision})`, () => {
     }
   });
 
+  it('pin refusals as well: each pin of an error is a call that throws that error (#285)', () => {
+    const refused = pinned.pins.filter((p) => (p as { error?: string }).error !== undefined);
+    expect(refused.length).toBeGreaterThan(0);
+    const answered: string[] = [];
+    for (const p of refused) {
+      try {
+        answer(p);
+        answered.push(id(p));
+      } catch (e) {
+        expect((e as Error).constructor.name, id(p)).toBe(p.error);
+        expect((e as Error).message, id(p)).toBe(p.message);
+      }
+    }
+    expect(answered).toEqual([]);
+  });
+
   it('give the pinned answer to every call', () => {
     const differ: string[] = [];
     for (const p of pinned.pins) {
+      if ((p as { error?: string }).error !== undefined) continue;
       const value = answer(p);
       if (JSON.stringify(value) !== JSON.stringify(p.value)) differ.push(id(p));
     }

@@ -34,7 +34,7 @@ import {
   collectTensors,
   type Pin,
 } from '../../packages/ts/src/testUtils/itcBaseline';
-import { API_PINS_FILE, answer, apiCalls } from '../../packages/ts/src/testUtils/apiCalls';
+import { API_PINS_FILE, apiCalls, pinOf } from '../../packages/ts/src/testUtils/apiCalls';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const src = `${root}packages/ts/src/`;
@@ -69,11 +69,12 @@ it('captures the ITC baseline pins', () => {
 // npm run audit:itc-baseline -- -t "API pins".
 it('captures the API pins', () => {
   const revision = cleanRevision();
-  const pins = apiCalls().map((call) => ({ ...call, value: answer(call) }));
+  // A refused call is pinned with its error, and the capture fails if it answers.
+  const pins = apiCalls().map(pinOf);
   const head = [`  "note": ${JSON.stringify(API_NOTE)}`, `  "revision": ${JSON.stringify(revision)}`];
   const body = `  "pins": [\n${pins.map((p) => `    ${JSON.stringify(p)}`).join(',\n')}\n  ]`;
   writeFileSync(`${src}${API_PINS_FILE}`, `{\n${[...head, body].join(',\n')}\n}\n`);
 });
 
 const API_NOTE =
-  'API pins (fixture class (c), GUIDE.md): calls of the public API as data (entry, name, args; a constant without args) with the answer of symcrys (value; numbers rounded to 12 decimals, undefined as null), replayed by the TypeScript tests and through the Python layer. Captured by audit/itc-baseline/capture.run.ts (npm run audit:itc-baseline) from the revision below; regenerate only by re-capture, never edit.';
+  'API pins (fixture class (c), GUIDE.md): calls of the public API as data (entry, name, args; a constant without args) with the answer of symcrys (value; numbers rounded to 12 decimals, undefined as null) or, for a call that must be refused, the error it throws (error), replayed by the TypeScript tests and through the Python layer. Captured by audit/itc-baseline/capture.run.ts (npm run audit:itc-baseline) from the revision below; regenerate only by re-capture, never edit.';
