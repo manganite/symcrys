@@ -61,57 +61,44 @@ fn trace_tolerance(tolerance: f64) -> f64 {
     3.0 * tolerance.max(EPSILON)
 }
 
-#[allow(clippy::cast_possible_truncation)]
-fn signature(ops: &[RawCartesianOperation], tolerance: f64) -> String {
-    let tt = trace_tolerance(tolerance);
-    let mut parts: Vec<String> = ops
-        .iter()
-        .map(|op| {
-            let t = trace(op.cartesian);
-            let rounded = t.round();
-            if (t - rounded).abs() > tt {
-                "x".to_string()
-            } else {
-                let d = det(op.cartesian).round() as i64;
-                let r = rounded as i64;
-                let prime = if op.time_reversal { "'" } else { "" };
-                format!("{d}:{r}{prime}")
-            }
-        })
-        .collect();
-    parts.sort_unstable();
-    parts.join(" ")
-}
-
-fn signature_of_invariants(invariants: &[OperationInvariant]) -> String {
-    let mut parts: Vec<String> = invariants
-        .iter()
-        .map(|k| {
-            let prime = if k.time_reversal { "'" } else { "" };
-            format!("{}:{}{prime}", k.det, k.trace)
-        })
-        .collect();
-    parts.sort_unstable();
-    parts.join(" ")
-}
-
-pub(crate) fn key_of_signature(sig: &str) -> Option<MagneticPointGroupKey> {
-    static BY_SIGNATURE: OnceLock<HashMap<String, MagneticPointGroupKey>> = OnceLock::new();
-    let map = BY_SIGNATURE.get_or_init(|| {
+fn keys_by_signature() -> &'static HashMap<Vec<OperationInvariant>, MagneticPointGroupKey> {
+    static BY_SIGNATURE: OnceLock<HashMap<Vec<OperationInvariant>, MagneticPointGroupKey>> =
+        OnceLock::new();
+    BY_SIGNATURE.get_or_init(|| {
         let mut out = HashMap::with_capacity(MAGNETIC_POINT_GROUP_KEYS.len());
         for &key in &MAGNETIC_POINT_GROUP_KEYS {
-            let inv = operation_invariants(key).expect("valid magnetic point group invariants");
-            out.insert(signature_of_invariants(&inv), key);
+            let mut signature =
+                operation_invariants(key).expect("valid magnetic point group invariants");
+            signature.sort_unstable();
+            let previous = out.insert(signature, key);
+            assert!(
+                previous.is_none(),
+                "duplicate signature for {key} and {previous:?}"
+            );
         }
         out
-    });
-    map.get(sig).copied()
+    })
 }
 
+#[allow(clippy::cast_possible_truncation)]
 pub(crate) fn key_of_complete_group(
     group: &[RawCartesianOperation],
 ) -> Option<MagneticPointGroupKey> {
-    key_of_signature(&signature(group, EPSILON))
+    let mut signature = Vec::with_capacity(group.len());
+    for op in group {
+        let t = trace(op.cartesian);
+        let rounded = t.round();
+        if (t - rounded).abs() > trace_tolerance(EPSILON) || !t.is_finite() {
+            return None;
+        }
+        signature.push(OperationInvariant {
+            det: det(op.cartesian).round() as i64,
+            trace: rounded as i64,
+            time_reversal: op.time_reversal,
+        });
+    }
+    signature.sort_unstable();
+    keys_by_signature().get(signature.as_slice()).copied()
 }
 
 pub(crate) fn point_group_of_raw(
@@ -125,7 +112,7 @@ pub(crate) fn point_group_of_raw(
         return Ok(None);
     }
     let group = ideal_of_closure(operations, &closed, tolerance)?.operations;
-    let Some(key) = key_of_signature(&signature(&group, EPSILON)) else {
+    let Some(key) = key_of_complete_group(&group) else {
         return Ok(None);
     };
 
@@ -279,4 +266,23 @@ pub(crate) fn describe_operations_of_raw(
         .enumerate()
         .map(|(i, &op)| describe_op(op, i, tolerance))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn all_magnetic_group_signatures_are_distinct_and_match_cartesian_operations() {
+        assert_eq!(keys_by_signature().len(), MAGNETIC_POINT_GROUP_KEYS.len());
+        for key in MAGNETIC_POINT_GROUP_KEYS {
+            let mut ops: Vec<_> = operations_raw(key, &SettingOptions::default())
+                .unwrap()
+                .into_iter()
+                .map(|op| RawCartesianOperation::magnetic(op.cartesian, op.time_reversal))
+                .collect();
+            ops.reverse();
+            assert_eq!(key_of_complete_group(&ops), Some(key), "{key}");
+        }
+    }
 }

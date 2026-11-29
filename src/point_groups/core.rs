@@ -6,6 +6,7 @@ use std::sync::OnceLock;
 
 use crate::cell_transformation::{LatticeAxes, UniqueAxis};
 use crate::error::{ErrorKind, Result, SymcrysError};
+use crate::integers::det3_checked;
 use crate::lattice::{
     CrystalFamily, CrystalSystem, LatticeSystem, crystal_family, lattice_systems_of_system,
 };
@@ -893,21 +894,19 @@ pub(crate) fn lattice_systems_raw(key: MagneticPointGroupKey) -> &'static [Latti
     lattice_systems_of_system(meta_of(key).crystal_system)
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[allow(dead_code)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct OperationInvariant {
     pub det: i64,
     pub trace: i64,
     pub time_reversal: bool,
 }
 
-#[allow(dead_code, clippy::cast_possible_truncation)]
 pub(crate) fn operation_invariants(key: MagneticPointGroupKey) -> Result<Vec<OperationInvariant>> {
     let meta = meta_of(key);
     let inv_of = |w: IntMat3, tr: bool| -> OperationInvariant {
-        let d = w[0][0] * (w[1][1] * w[2][2] - w[1][2] * w[2][1])
-            - w[0][1] * (w[1][0] * w[2][2] - w[1][2] * w[2][0])
-            + w[0][2] * (w[1][0] * w[2][1] - w[1][1] * w[2][0]);
+        let d = det3_checked(w)
+            .and_then(|det| i64::try_from(det).ok())
+            .expect("catalogue operation determinant fits in i64");
         let t = w[0][0] + w[1][1] + w[2][2];
         OperationInvariant {
             det: d,
