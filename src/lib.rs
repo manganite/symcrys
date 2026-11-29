@@ -28,6 +28,11 @@ pub mod symmetry_directions;
 mod tensors;
 pub mod tolerances;
 
+/// The examples of the README, run as doctests.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
+
 /// Crate version from `Cargo.toml`.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -52,10 +57,10 @@ pub use tensors::crystallographic::{
 };
 
 pub use cell::{
-    CellAngles, HasLatticeMatrix, IsValidCellOptions, LatticeParameters, angle_between_directions,
-    angle_between_planes, face_normal, is_valid_cell, is_valid_cell_with, lattice_from_parameters,
-    lattice_parameters, metric_tensor, reciprocal_basis, residual_operations_of,
-    residual_operations_of_with,
+    CellAngles, HasLatticeMatrix, IsValidCellOptions, LatticeParameters, ResidualOperations,
+    angle_between_directions, angle_between_planes, face_normal, is_valid_cell, is_valid_cell_with,
+    lattice_from_parameters, lattice_parameters, metric_tensor, reciprocal_basis,
+    residual_operations_of, residual_operations_of_with,
 };
 pub use cell_transformation::{
     BravaisLattice, Cell, CellCentring, CellSetting, LatticeAxes, ORTHORHOMBIC_SETTINGS,

@@ -3,10 +3,12 @@
 use crate::cell_transformation::LatticeAxes;
 use crate::error::{ErrorKind, Result, SymcrysError};
 use crate::indices::{MillerValues, miller_indices};
-use crate::linalg::{IntVec3, Mat3, Vec3, apply, inverse, multiply, normalize, transpose};
+use crate::linalg::{
+    INT_IDENTITY, IntMat3, IntVec3, Mat3, Vec3, apply, inverse, multiply, normalize, transpose,
+};
 use crate::operations::RawCartesianOperation;
 use crate::point_groups::class_data::{class_setting_data, setting_basis};
-use crate::point_groups::core::{SettingOptions, operations_raw, setting_index_of};
+use crate::point_groups::core::{RawGroupRecord, SettingOptions, operations_raw, setting_index_of};
 use crate::point_groups::directions::{
     DirectionInput, DirectionSettingOptions, cartesian_direction,
 };
@@ -112,6 +114,54 @@ pub(crate) fn wyckoff_positions_raw(
     Ok(out)
 }
 
+fn exact_site_symmetry(
+    ops: &[RawGroupRecord],
+    direction: DirectionInput,
+    cartesian: Vec3,
+) -> SiteSymmetry {
+    let indices: Vec<usize> = match direction {
+        DirectionInput::Uvw(uvw) => {
+            let u = uvw.map(i128::from);
+            let fixes = |w: IntMat3| {
+                (0..3).all(|i| {
+                    i128::from(w[i][0]) * u[0]
+                        + i128::from(w[i][1]) * u[1]
+                        + i128::from(w[i][2]) * u[2]
+                        == u[i]
+                })
+            };
+            ops.iter()
+                .enumerate()
+                .filter_map(|(i, op)| fixes(op.matrix).then_some(i))
+                .collect()
+        }
+        DirectionInput::Hkl(hkl) => {
+            let h = hkl.map(i128::from);
+            // h · W^{-1} = h  <=>  h · W = h (W is invertible).
+            let fixes = |w: IntMat3| {
+                (0..3).all(|j| {
+                    h[0] * i128::from(w[0][j])
+                        + h[1] * i128::from(w[1][j])
+                        + h[2] * i128::from(w[2][j])
+                        == h[j]
+                })
+            };
+            ops.iter()
+                .enumerate()
+                .filter_map(|(i, op)| fixes(op.matrix).then_some(i))
+                .collect()
+        }
+        DirectionInput::Cartesian(_) => unreachable!("exact_site_symmetry is for integer inputs"),
+    };
+    let general = indices.iter().all(|&i| ops[i].matrix == INT_IDENTITY);
+    SiteSymmetry {
+        multiplicity: ops.len() / indices.len(),
+        operations: indices,
+        direction: normalize(cartesian),
+        general,
+    }
+}
+
 pub(crate) fn site_symmetry_raw(
     key: MagneticPointGroupKey,
     direction: DirectionInput,
@@ -123,6 +173,9 @@ pub(crate) fn site_symmetry_raw(
     let set_opts = options.setting_options();
     let v = cartesian_direction(key, direction, &set_opts)?;
     let ops = operations_raw(key, &set_opts)?;
+    if !matches!(direction, DirectionInput::Cartesian(_)) {
+        return Ok(exact_site_symmetry(ops, direction, v));
+    }
     let raw_ops: Vec<RawCartesianOperation> = ops
         .iter()
         .map(|o| RawCartesianOperation::magnetic(o.cartesian, o.time_reversal))
@@ -142,17 +195,21 @@ pub(crate) fn wyckoff_position_raw(
     let set_opts = options.setting_options();
     let setting = setting_index_of(mkey, &set_opts)?;
     let ops = operations_raw(mkey, &SettingOptions::default().with_index(setting))?;
-    let raw_ops: Vec<RawCartesianOperation> = ops
-        .iter()
-        .map(|o| RawCartesianOperation::spatial(o.cartesian))
-        .collect();
     let rows = wyckoff_positions_raw(key, &SettingOptions::default().with_index(setting))?;
     let v = cartesian_direction(
         mkey,
         direction,
         &SettingOptions::default().with_index(setting),
     )?;
-    let site = site_symmetry_of_exact_group(&raw_ops, v, tol)?;
+    let site = if matches!(direction, DirectionInput::Cartesian(_)) {
+        let raw_ops: Vec<RawCartesianOperation> = ops
+            .iter()
+            .map(|o| RawCartesianOperation::spatial(o.cartesian))
+            .collect();
+        site_symmetry_of_exact_group(&raw_ops, v, tol)?
+    } else {
+        exact_site_symmetry(ops, direction, v)
+    };
 
     let find_index = |m: Mat3| -> Option<usize> {
         ops.iter().position(|op| {

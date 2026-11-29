@@ -323,7 +323,7 @@ pub(crate) fn mat3_inv(m: [[Rational; 3]; 3]) -> Result<[[Rational; 3]; 3]> {
         let minor = m[r0][c0]
             .checked_mul(m[r1][c1])?
             .checked_sub(m[r0][c1].checked_mul(m[r1][c0])?)?;
-        if (i + j) % 2 == 0 {
+        if (i + j).is_multiple_of(2) {
             Ok(minor)
         } else {
             minor.checked_neg()

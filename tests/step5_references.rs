@@ -418,6 +418,7 @@ fn ita_table_3_2_3_1_all_10_plane_point_groups_and_forms() {
 }
 
 #[test]
+#[allow(clippy::too_many_lines)]
 fn ita_table_2_1_1_1_plane_cell_restrictions_and_upstream_fixes() {
     assert_eq!(PLANE_SYSTEMS.len(), 4);
     assert_eq!(cell_restrictions(PlaneSystem::Oblique).angles.gamma, None);
@@ -464,7 +465,13 @@ fn ita_table_2_1_1_1_plane_cell_restrictions_and_upstream_fixes() {
 
     // #311: scale-independent and exact metric check
     let ops = operations(PlaneGroupKey::P4);
-    assert_eq!(residual_operations_of(&ops, huge_basis).unwrap().len(), 4);
+    assert_eq!(
+        residual_operations_of(&ops, huge_basis)
+            .unwrap()
+            .operations
+            .len(),
+        4
+    );
     let slightly_rect: Mat2 = [[1.0, 0.0], [0.0, 1.0 + 1e-7]];
     assert_eq!(
         residual_operations_of_with(
@@ -473,6 +480,7 @@ fn ita_table_2_1_1_1_plane_cell_restrictions_and_upstream_fixes() {
             ToleranceOptions::new().with_tolerance(1e-8)
         )
         .unwrap()
+        .operations
         .len(),
         2
     );
@@ -483,6 +491,7 @@ fn ita_table_2_1_1_1_plane_cell_restrictions_and_upstream_fixes() {
             ToleranceOptions::new().with_tolerance(1e-6)
         )
         .unwrap()
+        .operations
         .len(),
         4
     );
@@ -803,7 +812,13 @@ fn api_pins_for_step5_all_plane_pins() {
                         opts = opts.with_tolerance(t);
                     }
                 }
-                let res = wyckoff_distances_with(key, pt, &opts).unwrap();
+                let res = wyckoff_distances_with(key, pt, &opts);
+                if pin.get("error").is_some() {
+                    assert!(res.is_err());
+                    checked += 1;
+                    continue;
+                }
+                let res = res.unwrap();
                 let actual: Vec<Value> = res
                     .into_iter()
                     .map(|d| {
@@ -917,7 +932,11 @@ fn api_pins_for_step5_all_plane_pins() {
             }
             "metricTensor" => {
                 let b = json_mat2(&args.unwrap()[0]);
-                assert_json_eq(&json!(metric_tensor(b).unwrap()), val, name);
+                if pin.get("error").is_some() {
+                    assert!(metric_tensor(b).is_err());
+                } else {
+                    assert_json_eq(&json!(metric_tensor(b).unwrap()), val, name);
+                }
                 checked += 1;
             }
             "reciprocalBasis" => {
@@ -929,12 +948,18 @@ fn api_pins_for_step5_all_plane_pins() {
                 let args = args.unwrap();
                 let ops = json_ops(&args[0]);
                 let b = json_mat2(&args[1]);
-                let res: Vec<Value> = residual_operations_of(&ops, b)
-                    .unwrap()
-                    .iter()
-                    .map(op_to_json)
-                    .collect();
-                assert_json_eq(&Value::Array(res), val, name);
+                let res = residual_operations_of(&ops, b);
+                if pin.get("error").is_some() {
+                    assert!(res.is_err());
+                } else {
+                    let res = res.unwrap();
+                    let ops_json: Vec<Value> = res.operations.iter().map(op_to_json).collect();
+                    assert_json_eq(
+                        &json!({ "operations": ops_json, "indices": res.indices }),
+                        val,
+                        name,
+                    );
+                }
                 checked += 1;
             }
             "changeOfCoordinates" => {
@@ -975,7 +1000,25 @@ fn api_pins_for_step5_all_plane_pins() {
                             .collect(),
                     );
                 }
-                let res = change_of_coordinates(&tr, &q).unwrap();
+                let res = if let Some(tol) = args
+                    .get(2)
+                    .and_then(|o| o.get("tolerance"))
+                    .and_then(Value::as_f64)
+                {
+                    symcrys::plane::change_of_coordinates_with(
+                        &tr,
+                        &q,
+                        ToleranceOptions::new().with_tolerance(tol),
+                    )
+                } else {
+                    change_of_coordinates(&tr, &q)
+                };
+                if pin.get("error").is_some() {
+                    assert!(res.is_err());
+                    checked += 1;
+                    continue;
+                }
+                let res = res.unwrap();
                 let mut out = serde_json::Map::new();
                 out.insert(
                     "inverse".into(),

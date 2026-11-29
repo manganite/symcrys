@@ -262,7 +262,11 @@ fn int_mat3_inv_unimodular(m: IntMat3) -> IntMat3 {
         let c0 = usize::from(j == 0);
         let c1 = if j == 2 { 1 } else { 2 };
         let minor = m[r0][c0] * m[r1][c1] - m[r0][c1] * m[r1][c0];
-        let signed = if (i + j) % 2 == 0 { minor } else { -minor };
+        let signed = if (i + j).is_multiple_of(2) {
+            minor
+        } else {
+            -minor
+        };
         signed * det
     };
     let mut out = [[0_i64; 3]; 3];

@@ -53,14 +53,15 @@ pub(crate) fn normalize_symbol(text: &str) -> String {
             continue;
         }
         if b[idx] == b'_' {
-            if idx + 1 < b.len() && b[idx + 1] == b'{' {
-                if let Some(close_rel) = s1[idx + 2..].find('}') {
-                    let inner = &s1[idx + 2..idx + 2 + close_rel];
-                    if !inner.contains('{') {
-                        s2.push_str(inner);
-                        idx = idx + 2 + close_rel + 1;
-                        continue;
-                    }
+            if idx + 1 < b.len()
+                && b[idx + 1] == b'{'
+                && let Some(close_rel) = s1[idx + 2..].find('}')
+            {
+                let inner = &s1[idx + 2..idx + 2 + close_rel];
+                if !inner.contains('{') {
+                    s2.push_str(inner);
+                    idx = idx + 2 + close_rel + 1;
+                    continue;
                 }
             }
             idx += 1;

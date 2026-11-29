@@ -2,7 +2,7 @@
 name = "symcrys"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.88"
 authors = ["Thomas Lottermoser <6277652+manganite@users.noreply.github.com>"]
 license = "MIT"
 description = "Crystallographic symmetry calculations: point groups (crystallographic and magnetic), plane groups, and property tensors."
@@ -14,6 +14,8 @@ exclude = [
   "tests/",
   ".github/",
   "AGENTS.md",
+  "CLAUDE.md",
+  "GUIDE.md",
 ]
 
 [features]

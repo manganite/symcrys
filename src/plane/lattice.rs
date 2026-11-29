@@ -4,10 +4,11 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
+use crate::cell::ResidualOperations;
 use crate::error::{ErrorKind, Result, SymcrysError};
 use crate::integers::nullspace_vec3;
 use crate::linalg::{IntVec3, scale_of};
-use crate::metric_check::{check_lattice_operation, keeps_metric};
+use crate::metric_check::kept_indices;
 use crate::plane::affine::{IntMat2, Mat2, PlaneOperation, Vec2};
 use crate::plane::group_data::{
     PlaneSystem, plane_group_operations, plane_group_system, plane_point_group_operations,
@@ -473,50 +474,56 @@ pub fn reciprocal_basis(basis: Mat2) -> Result<Mat2> {
     Ok(rec)
 }
 
-/// Filters `operations` to those keeping the metric of `basis` within default `EPSILON` (`1e-5`).
+/// Filters `operations` to those keeping the metric of `basis` within default `EPSILON` (`1e-5`),
+/// checking that every `W` has `det W = ±1` and that the kept set is closed under products within
+/// `operations`.
 ///
 /// # Errors
 ///
-/// Returns [`ErrorKind::InvalidInput`] if any operation matrix has `det W != ±1`, or
-/// [`ErrorKind::InvalidGeometry`] if `basis` is singular/non-finite.
+/// Returns [`ErrorKind::InvalidInput`] if any operation matrix has `det W != ±1` or the kept set
+/// is not closed under products, or [`ErrorKind::InvalidGeometry`] if `basis` is singular/non-finite.
 pub fn residual_operations_of<T: HasPlaneLatticeMatrix + Clone>(
     operations: &[T],
     basis: Mat2,
-) -> Result<Vec<T>> {
+) -> Result<ResidualOperations<T>> {
     residual_operations_of_with(operations, basis, ToleranceOptions::new())
 }
 
-/// Filters `operations` to those keeping the metric of `basis` within `options.tolerance`.
+/// Filters `operations` to those keeping the metric of `basis` within `options.tolerance`,
+/// checking that every `W` has `det W = ±1` and that the kept set is closed under products within
+/// `operations`.
 ///
 /// # Errors
 ///
 /// Returns [`ErrorKind::InvalidTolerance`] for invalid `options.tolerance`,
 /// [`ErrorKind::InvalidGeometry`] for singular/non-finite `basis`, or
-/// [`ErrorKind::InvalidInput`] for non-unimodular lattice matrices (`|det W| != 1`).
+/// [`ErrorKind::InvalidInput`] for non-unimodular lattice matrices (`|det W| != 1`) or a kept set
+/// that is not closed under products within `operations`.
 pub fn residual_operations_of_with<T: HasPlaneLatticeMatrix + Clone>(
     operations: &[T],
     basis: Mat2,
     options: ToleranceOptions,
-) -> Result<Vec<T>> {
+) -> Result<ResidualOperations<T>> {
+    residual_operations_internal(operations, basis, options, "residual_operations_of", true)
+}
+
+pub(crate) fn residual_operations_internal<T: HasPlaneLatticeMatrix + Clone>(
+    operations: &[T],
+    basis: Mat2,
+    options: ToleranceOptions,
+    who: &str,
+    closed: bool,
+) -> Result<ResidualOperations<T>> {
     let tolerance = options.resolve(ToleranceKind::Metric)?;
-    let [col_a, col_b] = plane_basis_columns(basis, "residual_operations_of")?;
-    let b_row0 = [col_a[0], col_b[0]];
-    let b_row1 = [col_a[1], col_b[1]];
-    let b_ref = [&b_row0[..], &b_row1[..]];
-
-    for (i, op) in operations.iter().enumerate() {
-        let w = op.lattice_matrix();
-        let w_ref = [&w[0][..], &w[1][..]];
-        check_lattice_operation(&w_ref, i, "residual_operations_of")?;
-    }
-
-    Ok(operations
+    let _ = plane_basis_columns(basis, who)?;
+    let raw: Vec<(IntMat2, bool)> = operations
         .iter()
-        .filter(|op| {
-            let w = op.lattice_matrix();
-            let w_ref = [&w[0][..], &w[1][..]];
-            keeps_metric(&w_ref, &b_ref, tolerance)
-        })
-        .cloned()
-        .collect())
+        .map(|op| (op.lattice_matrix(), false))
+        .collect();
+    let indices = kept_indices(&raw, &basis, tolerance, who, closed)?;
+    let kept = indices.iter().map(|&i| operations[i].clone()).collect();
+    Ok(ResidualOperations {
+        operations: kept,
+        indices,
+    })
 }

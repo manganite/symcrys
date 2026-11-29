@@ -117,7 +117,11 @@ fn integer_cells_keep_exact_metric_and_correctly_rounded_reciprocal_basis() {
             let c0 = usize::from(j == 0);
             let c1 = if j == 2 { 1 } else { 2 };
             let minor = a[r0][c0] * a[r1][c1] - a[r0][c1] * a[r1][c0];
-            if (i + j) % 2 == 0 { minor } else { -minor }
+            if (i + j).is_multiple_of(2) {
+                minor
+            } else {
+                -minor
+            }
         };
         let expected_rec = std::array::from_fn(|i| {
             std::array::from_fn(|j| {
@@ -238,6 +242,88 @@ fn plane_wyckoff_distances_handle_extreme_aspect_ratios() {
             .unwrap()
             .len(),
         1
+    );
+}
+
+#[test]
+fn residual_operations_refuse_non_closed_kept_set_and_return_indices() {
+    // #316 & #317: cell distorted by two amounts — at default tolerance 1e-5, two kept operations
+    // have a dropped product in the input list, so residual_operations_of must refuse.
+    let m3m = symcrys::operations(PointGroupKey::PgMBar3M);
+    let basis = [
+        [1.0, 0.0, 0.0],
+        [0.0, (1.0 + 6e-6_f64).sqrt(), 0.0],
+        [0.0, 0.0, (1.0 + 12e-6_f64).sqrt()],
+    ];
+    let err = symcrys::residual_operations_of(&m3m, basis).unwrap_err();
+    assert_eq!(err.kind(), ErrorKind::InvalidInput);
+    assert!(err.to_string().contains("not closed under products"));
+
+    // Smaller tolerance keeps only orthorhombic mmm (8 operations, closed); larger keeps all 48.
+    let small = symcrys::residual_operations_of_with(
+        &m3m,
+        basis,
+        symcrys::ToleranceOptions::new().with_tolerance(1e-6),
+    )
+    .unwrap();
+    assert_eq!(small.operations.len(), 8);
+    assert_eq!(small.indices.len(), 8);
+    for (&idx, op) in small.indices.iter().zip(&small.operations) {
+        assert_eq!(m3m[idx], *op);
+    }
+
+    // Same closure refusal in 2D plane groups.
+    let p4mm = symcrys::plane::operations(symcrys::plane::PlaneGroupKey::P4mm);
+    let err_2d = symcrys::plane::residual_operations_of(&p4mm, [[1.0, 5e-6], [0.0, 1.0 + 1e-6]])
+        .unwrap_err();
+    assert_eq!(err_2d.kind(), ErrorKind::InvalidInput);
+    assert!(err_2d.to_string().contains("not closed under products"));
+}
+
+#[test]
+fn site_symmetry_and_wyckoff_position_decide_integer_inputs_exactly() {
+    // #318: [1, 0, 1_000_000] is within 1e-5 of the 4-fold axis [0, 0, 1] of 4mm, but in exact
+    // integers it lies only in the mirror plane (multiplicity 4), not on the 4-fold axis (1).
+    let site_uvw = symcrys::site_symmetry(
+        PointGroupKey::Pg4Mm,
+        symcrys::DirectionInput::Uvw([1, 0, 1_000_000]),
+    )
+    .unwrap();
+    assert_eq!(site_uvw.multiplicity, 4);
+    assert_eq!(site_uvw.operations.len(), 2);
+
+    let wyck_uvw = symcrys::wyckoff_position(
+        PointGroupKey::Pg4Mm,
+        symcrys::DirectionInput::Uvw([1, 0, 1_000_000]),
+    )
+    .unwrap();
+    assert_eq!(wyck_uvw.multiplicity, 4);
+
+    let site_hkl = symcrys::site_symmetry(
+        PointGroupKey::Pg4Mm,
+        symcrys::DirectionInput::Hkl([1, 0, 1_000_000]),
+    )
+    .unwrap();
+    assert_eq!(site_hkl.multiplicity, 4);
+
+    let wyck_hkl = symcrys::wyckoff_position(
+        PointGroupKey::Pg4Mm,
+        symcrys::DirectionInput::Hkl([1, 0, 1_000_000]),
+    )
+    .unwrap();
+    assert_eq!(wyck_hkl.multiplicity, 4);
+
+    // Invalid tolerance is still rejected even for integer input.
+    let bad_tol = symcrys::DirectionSettingOptions::new().with_tolerance(-1.0);
+    assert_eq!(
+        symcrys::site_symmetry_with(
+            PointGroupKey::Pg4Mm,
+            symcrys::DirectionInput::Uvw([1, 0, 0]),
+            &bad_tol,
+        )
+        .unwrap_err()
+        .kind(),
+        ErrorKind::InvalidTolerance
     );
 }
 

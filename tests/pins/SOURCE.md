@@ -3,9 +3,8 @@
 The print transcriptions under `references/` and the regression pins/fixtures under `tests/pins/`
 are copied from [`manganite/symcrys`](https://github.com/manganite/symcrys):
 
-- **Baseline pins & references version:** `0.16.0` (`2dce596c741abfb85496f01f972fd59e30ffe0ab`)
-- **Latest synced upstream release:** `0.16.1` (`ef9e4ecd`; includes PRs #320–#332 / `#309`–`#315` and `#330`; `references/` and `tests/pins/` unchanged since `0.16.0`)
-- **Latest checked upstream `main`:** `af5332d5f854815f6e5558262473bdee97b683b8` (PRs #334–#335: ESLint BigInt docs and pending tests for `#316`/`#317`, not yet implemented upstream)
+- **Baseline pins & references version:** `0.17.0` (`bd24f9cc12f77f3cdc0a067b56432f04cd9f8993`; `references/` unchanged since `0.16.0`)
+- **Latest synced upstream release:** `0.17.0` (`bd24f9cc12f77f3cdc0a067b56432f04cd9f8993`; includes `#316`/`#317`/`#319` `ResidualOperations` & closure check, `#318` exact integer `site_symmetry`/`wyckoff_position`, `#333` line-shift message, and `#285` pin updates)
 
 File mapping in `tests/pins/`:
 

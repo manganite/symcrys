@@ -72,6 +72,10 @@ impl HasLatticeMatrix for Operation {
     fn lattice_matrix(&self) -> IntMat3 {
         self.matrix
     }
+
+    fn time_reversal(&self) -> bool {
+        self.time_reversal
+    }
 }
 
 impl From<crate::Operation> for Operation {

@@ -33,6 +33,7 @@ use crate::plane::wyckoff::{
 use crate::tolerances::ToleranceKind;
 
 pub use crate::VERSION;
+pub use crate::cell::ResidualOperations;
 pub use crate::point_groups::{SettingSelector, SymbolForm};
 pub use crate::tolerances::{EPSILON, ToleranceOptions};
 pub use affine::{IntMat2, IntVec2, Mat2, PlaneOperation, Vec2};
@@ -742,14 +743,16 @@ pub fn wyckoff_distances_with(
                 [basis[1][0] / scale, basis[1][1] / scale],
             ];
             let ops = operations(key);
-            let kept = residual_operations_of_with(
+            let kept = lattice::residual_operations_internal(
                 &ops,
                 basis,
                 ToleranceOptions {
                     tolerance: Some(tolerance),
                 },
+                "wyckoff_distances",
+                false,
             )?;
-            if kept.len() != ops.len() {
+            if kept.operations.len() != ops.len() {
                 let sys = plane_group_system(key);
                 return Err(SymcrysError::new(
                     ErrorKind::InvalidGeometry,

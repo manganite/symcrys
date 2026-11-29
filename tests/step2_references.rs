@@ -1208,16 +1208,31 @@ fn api_pins_for_step2_crystallographic_and_magnetic_functions() {
                     .map(|o| magnetic::Operation {
                         matrix: json_int_mat3(&o["matrix"]),
                         cartesian: o.get("cartesian").map_or([[0.0; 3]; 3], json_mat3),
-                        time_reversal: o["timeReversal"].as_bool().unwrap(),
+                        time_reversal: o
+                            .get("timeReversal")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false),
                     })
                     .collect();
                 let basis = json_mat3(&args[1]);
-                let actual = magnetic::residual_operations_of(&ops, basis).unwrap();
-                let exp = val.as_array().unwrap();
-                assert_eq!(actual.len(), exp.len());
-                for (a, e) in actual.iter().zip(exp) {
-                    assert_eq!(a.matrix, json_int_mat3(&e["matrix"]));
-                    assert_eq!(a.time_reversal, e["timeReversal"].as_bool().unwrap());
+                let actual = magnetic::residual_operations_of(&ops, basis);
+                if pin.get("error").is_some() {
+                    assert!(actual.is_err());
+                } else {
+                    let actual = actual.unwrap();
+                    let exp_ops = val["operations"].as_array().unwrap();
+                    let exp_idx: Vec<usize> = val["indices"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|x| usize::try_from(x.as_u64().unwrap()).unwrap())
+                        .collect();
+                    assert_eq!(actual.indices, exp_idx);
+                    assert_eq!(actual.operations.len(), exp_ops.len());
+                    for (a, e) in actual.operations.iter().zip(exp_ops) {
+                        assert_eq!(a.matrix, json_int_mat3(&e["matrix"]));
+                        assert_eq!(a.time_reversal, e["timeReversal"].as_bool().unwrap());
+                    }
                 }
                 checked += 1;
             }
@@ -1269,10 +1284,15 @@ fn api_pins_for_step2_crystallographic_and_magnetic_functions() {
                         &q,
                         ToleranceOptions::new().with_tolerance(tol),
                     )
-                    .unwrap()
                 } else {
-                    magnetic::change_of_coordinates(&tr, &q).unwrap()
+                    magnetic::change_of_coordinates(&tr, &q)
                 };
+                if pin.get("error").is_some() {
+                    assert!(actual.is_err());
+                    checked += 1;
+                    continue;
+                }
+                let actual = actual.unwrap();
                 if let Some(pts) = actual.points {
                     let exp = val["points"].as_array().unwrap();
                     for (a, e) in pts.iter().zip(exp) {

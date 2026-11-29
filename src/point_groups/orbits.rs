@@ -112,7 +112,11 @@ fn int_inv_transpose(w: IntMat3) -> IntMat3 {
         let c0 = usize::from(j == 0);
         let c1 = if j == 2 { 1 } else { 2 };
         let minor = m[r0][c0] * m[r1][c1] - m[r0][c1] * m[r1][c0];
-        let signed = if (i + j) % 2 == 0 { minor } else { -minor };
+        let signed = if (i + j).is_multiple_of(2) {
+            minor
+        } else {
+            -minor
+        };
         i64::try_from(signed * det).expect("inverse entry fits in i64")
     };
     // (W^{-1})^T has (i, j)-entry = (W^{-1})_{j, i} = cofactor(i, j) / det.

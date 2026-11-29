@@ -664,7 +664,11 @@ fn api_pins_for_step1_functions_match_rust_implementations() {
             }
             "metricTensor" => {
                 let basis = as_mat3(&args.unwrap()[0]);
-                assert_mat_close(metric_tensor(basis).unwrap(), as_mat3(val), 1e-12);
+                if pin.get("error").is_some() {
+                    assert!(metric_tensor(basis).is_err());
+                } else {
+                    assert_mat_close(metric_tensor(basis).unwrap(), as_mat3(val), 1e-12);
+                }
                 checked += 1;
             }
             "reciprocalBasis" => {
@@ -861,10 +865,15 @@ fn api_pins_for_step1_functions_match_rust_implementations() {
                     .and_then(Value::as_f64)
                 {
                     change_of_coordinates_with(&tr, &q, ToleranceOptions::new().with_tolerance(tol))
-                        .unwrap()
                 } else {
-                    change_of_coordinates(&tr, &q).unwrap()
+                    change_of_coordinates(&tr, &q)
                 };
+                if pin.get("error").is_some() {
+                    assert!(got.is_err());
+                    checked += 1;
+                    continue;
+                }
+                let got = got.unwrap();
                 assert_mat_close(
                     got.inverse.linear_part,
                     as_mat3(&val["inverse"]["linearPart"]),
