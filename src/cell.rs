@@ -336,12 +336,21 @@ impl HasLatticeMatrix for IntMat3 {
     }
 }
 
-/// Filters `operations` to those preserving the metric tensor `G = basis^T basis` within the
-/// default tolerance [`crate::EPSILON`] (`W^T G W = G`, relative to `max |G_ij|`).
+fn int_det3(w: IntMat3) -> i128 {
+    let m = w.map(|row| row.map(i128::from));
+    m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
+        - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+        + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
+}
+
+/// Filters `operations` to those preserving the cell metric within the default tolerance
+/// [`crate::EPSILON`], checking basis-independently that `R = B W B^{-1}` satisfies `R^T R = I`
+/// and every `W` has determinant `±1`.
 ///
 /// # Errors
 ///
-/// Returns [`ErrorKind::InvalidGeometry`] if `basis` is non-finite or singular.
+/// Returns [`ErrorKind::InvalidGeometry`] if `basis` is non-finite or singular, or
+/// [`ErrorKind::InvalidInput`] if any operation matrix does not have determinant `±1`.
 pub fn residual_operations_of<T: Clone + HasLatticeMatrix>(
     operations: &[T],
     basis: Mat3,
@@ -349,42 +358,55 @@ pub fn residual_operations_of<T: Clone + HasLatticeMatrix>(
     residual_operations_of_with(operations, basis, ToleranceOptions::default())
 }
 
-/// Filters `operations` to those preserving the metric tensor `G = basis^T basis` within
-/// `options.tolerance` (default [`crate::EPSILON`]).
+/// Filters `operations` to those preserving the cell metric within `options.tolerance` (default
+/// [`crate::EPSILON`]), checking basis-independently that `R = B W B^{-1}` satisfies
+/// `| (R^T R - I)_{ij} | < tolerance` and every `W` has determinant `±1`.
 ///
 /// # Errors
 ///
-/// Returns [`ErrorKind::InvalidGeometry`] if `basis` is non-finite or singular, or
-/// [`ErrorKind::InvalidTolerance`] if the tolerance is invalid for [`ToleranceKind::Metric`].
+/// Returns [`ErrorKind::InvalidGeometry`] if `basis` is non-finite or singular,
+/// [`ErrorKind::InvalidTolerance`] if the tolerance is invalid for [`ToleranceKind::Metric`], or
+/// [`ErrorKind::InvalidInput`] if any operation matrix does not have determinant `±1`.
 pub fn residual_operations_of_with<T: Clone + HasLatticeMatrix>(
     operations: &[T],
     basis: Mat3,
     options: ToleranceOptions,
 ) -> Result<Vec<T>> {
     check_basis(basis, "residual_operations_of")?;
-    let g = metric_tensor(basis)?;
+    let basis_inv = inverse(basis)?;
     let tolerance = options.resolve(ToleranceKind::Metric)?;
-    let scale = g
-        .iter()
-        .flat_map(|row| row.iter())
-        .fold(0.0_f64, |acc, x| acc.max(x.abs()));
-    let bound = tolerance * scale;
 
-    Ok(operations
-        .iter()
-        .filter(|op| {
-            let w_int = op.lattice_matrix();
-            #[allow(clippy::cast_precision_loss)]
-            let w = [
-                [w_int[0][0] as f64, w_int[0][1] as f64, w_int[0][2] as f64],
-                [w_int[1][0] as f64, w_int[1][1] as f64, w_int[1][2] as f64],
-                [w_int[2][0] as f64, w_int[2][1] as f64, w_int[2][2] as f64],
-            ];
-            let m = multiply(multiply(transpose(w), g), w);
-            (0..3).all(|i| (0..3).all(|j| (m[i][j] - g[i][j]).abs() < bound))
-        })
-        .cloned()
-        .collect())
+    let mut kept = Vec::new();
+    for (idx, op) in operations.iter().enumerate() {
+        let w_int = op.lattice_matrix();
+        let d = int_det3(w_int);
+        if d.abs() != 1 {
+            return Err(SymcrysError::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "residual_operations_of: operation {idx} has the determinant {d}, expected ±1"
+                ),
+            ));
+        }
+        #[allow(clippy::cast_precision_loss)]
+        let w = [
+            [w_int[0][0] as f64, w_int[0][1] as f64, w_int[0][2] as f64],
+            [w_int[1][0] as f64, w_int[1][1] as f64, w_int[1][2] as f64],
+            [w_int[2][0] as f64, w_int[2][1] as f64, w_int[2][2] as f64],
+        ];
+        let r = multiply(multiply(basis, w), basis_inv);
+        let rtr = multiply(transpose(r), r);
+        let is_isometry = (0..3).all(|i| {
+            (0..3).all(|j| {
+                let target = if i == j { 1.0 } else { 0.0 };
+                (rtr[i][j] - target).abs() < tolerance
+            })
+        });
+        if is_isometry {
+            kept.push(op.clone());
+        }
+    }
+    Ok(kept)
 }
 
 #[cfg(test)]
@@ -434,5 +456,94 @@ mod tests {
         .unwrap();
         let kept = residual_operations_of(&[perm_xyz, rot4_z], basis).unwrap();
         assert_eq!(kept, vec![rot4_z]);
+    }
+
+    #[test]
+    fn residual_operations_is_basis_independent_and_rejects_non_unimodular_w() {
+        // SKEW3: a = (1,0,0), b = (1e6, 1e6, 0) at 45° to a, c = (0,0,1) (#311).
+        let mmm = crate::operations(crate::PointGroupKey::PgMmm);
+        let skew3: Mat3 = [[1.0, 1e6, 0.0], [0.0, 1e6, 0.0], [0.0, 0.0, 1.0]];
+        let u: IntMat3 = [[2, 1, 0], [1, 1, 0], [0, 0, 1]];
+        let u_inv: IntMat3 = [[1, -1, 0], [-1, 2, 0], [0, 0, 1]];
+        let u_f: Mat3 = [[2.0, 1.0, 0.0], [1.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+
+        let int_mul = |a: IntMat3, b: IntMat3| -> IntMat3 {
+            let mut out = [[0_i64; 3]; 3];
+            for i in 0..3 {
+                for j in 0..3 {
+                    out[i][j] = (0..3).map(|k| a[i][k] * b[k][j]).sum();
+                }
+            }
+            out
+        };
+
+        // Of mmm's 8 operations, only 1, 2_z, -1, m_z keep skew3 (indices 0, 1, 4, 5).
+        let kept = residual_operations_of(&mmm, skew3).unwrap();
+        let kept_w: Vec<IntMat3> = kept.into_iter().map(|op| op.matrix).collect();
+        assert_eq!(kept_w.len(), 4);
+
+        // Conjugated by unimodular U and scaled by 1e-3, 1, 1e3 must keep the exact same 4 indices.
+        let conj_ops: Vec<IntMat3> = mmm
+            .iter()
+            .map(|op| int_mul(int_mul(u_inv, op.matrix), u))
+            .collect();
+        for scale in [1e-3, 1.0, 1e3] {
+            let scaled_b = multiply(skew3, u_f).map(|r| r.map(|x| x * scale));
+            let got = residual_operations_of(&conj_ops, scaled_b).unwrap();
+            assert_eq!(got.len(), 4, "scale {scale}");
+        }
+
+        // High-aspect hexagonal cell keeps all 24 operations of 6/mmm.
+        let hex_ops = crate::operations(crate::PointGroupKey::Pg6OverMmm);
+        let hex_basis = lattice_from_parameters(LatticeParameters {
+            a: 1.0,
+            b: 1.0,
+            c: 1e8,
+            alpha: 90.0,
+            beta: 90.0,
+            gamma: 120.0,
+        })
+        .unwrap();
+        assert_eq!(
+            residual_operations_of(&hex_ops, hex_basis).unwrap().len(),
+            24
+        );
+
+        // Shear with b 1000x longer than a: 2e < tolerance keeps, 2e > tolerance drops.
+        let mirror_x: IntMat3 = [[-1, 0, 0], [0, 1, 0], [0, 0, 1]];
+        for tol in [1e-5, 1e-9] {
+            let b_below: Mat3 = [
+                [1.0, 0.45 * tol * 1e3, 0.0],
+                [0.0, 1e3, 0.0],
+                [0.0, 0.0, 1.0],
+            ];
+            let b_above: Mat3 = [
+                [1.0, 0.55 * tol * 1e3, 0.0],
+                [0.0, 1e3, 0.0],
+                [0.0, 0.0, 1.0],
+            ];
+            let opts = ToleranceOptions::new().with_tolerance(tol);
+            assert_eq!(
+                residual_operations_of_with(&[mirror_x], b_below, opts)
+                    .unwrap()
+                    .len(),
+                1
+            );
+            assert_eq!(
+                residual_operations_of_with(&[mirror_x], b_above, opts)
+                    .unwrap()
+                    .len(),
+                0
+            );
+        }
+
+        // Reject det W != ±1 (#312).
+        for bad_w in [
+            [[0, 0, 0], [0, 1, 0], [0, 0, 1]],
+            [[2, 0, 0], [0, 1, 0], [0, 0, 1]],
+        ] {
+            let err = residual_operations_of(&[bad_w], skew3).unwrap_err();
+            assert_eq!(err.kind(), ErrorKind::InvalidInput);
+        }
     }
 }

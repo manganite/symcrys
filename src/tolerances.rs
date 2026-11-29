@@ -22,7 +22,8 @@ pub enum ToleranceKind {
     Directions,
     /// Per-coordinate deviation modulo the lattice in the plane; bound `0.5`.
     Points,
-    /// Relative per-entry deviation of a metric tensor `W^T G W - G`; bound `1.0`.
+    /// Per-entry deviation of the induced Cartesian orthogonality defect `R^T R - I`
+    /// (`R = B W B^{-1}`); bound `1.0`.
     Metric,
 }
 
