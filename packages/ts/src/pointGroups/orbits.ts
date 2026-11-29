@@ -128,13 +128,15 @@ export interface OrbitPole {
  * (`siteSymmetryOf`, with the same `tolerance`), the unit vector set onto the fixed space of the site
  * symmetry and turned by the operations, in the order in which the operations reach them, each with
  * the indices of the operations that map the direction there; so the entry with the identity holds
- * the operations of `siteSymmetryOf`, and the number of entries is its multiplicity. The list is a point group given as all its operations;
- * an empty list is the group 1, whose orbit is the direction itself. Time reversal does not move a
- * direction; an operation that leaves it out counts as one without it.
- * Throws a RangeError for a zero vector, for an operation without an orthogonal Cartesian matrix
+ * the operations of `siteSymmetryOf`, and the number of entries is its multiplicity. The list is a
+ * finite group of orthogonal matrices given as all its operations, crystallographic or not, of at
+ * most 200; an empty list is the group 1, whose orbit is the direction itself. Time reversal does
+ * not move a direction; an operation that leaves it out counts as one without it. Throws a
+ * RangeError for a zero vector, for an operation without an orthogonal Cartesian matrix
  * (`cartesian`; within `tolerance`, at least `EPSILON`), for a list that is not closed under
- * products (only generators, for instance; the error names the missing product) and for a tolerance
- * below the deviation of the operations from the exact group, as `siteSymmetryOf`.
+ * products (only generators, for instance; the error names the missing product), for a list of
+ * more than 200 operations, and for a tolerance below the deviation of the operations from the
+ * exact group, as `siteSymmetryOf`.
  */
 export function orbitOf(
   operations: readonly DirectionOperation[],

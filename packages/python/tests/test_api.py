@@ -925,7 +925,6 @@ def test_an_input_passed_by_position_names_its_keywords() -> None:
         symcrys.point_group_of(np.array(1))
 
 
-@pytest.mark.xfail(strict=True, raises=symcrys.SymcrysInternalError, reason="#315: an operation of order above 6 is an internal error")
 def test_a_finite_group_that_is_not_crystallographic_is_computed() -> None:
     # C7, the rotations by k·360°/7 about z: every operation fixes [0, 0, 1], a general direction only the identity.
     rotations = [

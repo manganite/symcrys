@@ -6,6 +6,16 @@ All notable changes to symcrys are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `siteSymmetryOf` and `orbitOf` (both point-group entry points) take any finite group of
+  orthogonal matrices, crystallographic or not, as the functions that close a list do (#315): the
+  powers of an operation are taken up to the order of the group. Before, a group with an operation
+  of order above 6 (the rotations of C7, C8, C10, C12, D8, the rotoinversion 8̄) failed with an
+  internal error (Python `SymcrysInternalError`). A list of more than 200 operations is a
+  RangeError, as for the functions that close a list. Affected since 0.16.0; 0.15.0 answered these
+  groups.
+
 ## [0.16.0] - 2026-11-29
 
 The three reviews of 0.15.0 carried out (#234): input that was answered silently and wrongly is

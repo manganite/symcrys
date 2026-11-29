@@ -35,6 +35,12 @@ it: there, every function of a list refuses an operation without it, except `sit
 `orbitOf`, which read it as false, and `changeOfCoordinates`, which carries it through when every
 operation gives it.
 
+- **Which groups.** The functions that close the list, and `siteSymmetryOf` and `orbitOf`, take
+  any finite group of orthogonal matrices, crystallographic or not, of at most 200 operations;
+  `pointGroupOf` gives `undefined` for one that is not crystallographic. `describeOperationsOf`
+  describes crystallographic operations only (rotations by 360°/n, n = 1, 2, 3, 4, 6, and their
+  products with the inversion) and refuses any other. `residualOperationsOf` takes integer matrices
+  W with det W = ±1.
 - **Generators or the whole group.** A function that closes the list gives the same answer for
   `generators(key)` and `operations(key)`. `siteSymmetryOf` and `orbitOf` give indices into the
   list, so the list must be the whole group, each operation once; generators are refused with a
