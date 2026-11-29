@@ -20,6 +20,103 @@ fn integer() -> impl Strategy<Value = i64> + Clone {
     ]
 }
 
+/// Rationals of every size, with denominators up to the end of the range.
+fn rational() -> impl Strategy<Value = Rational> {
+    (
+        integer(),
+        prop_oneof![
+            1_i64..=1000,
+            (1_i64 << 61)..=i64::MAX,
+            Just(i64::MAX),
+            Just((1 << 61) - 1)
+        ],
+    )
+        .prop_filter_map("in range", |(n, d)| Rational::new(n, d).ok())
+}
+
+fn gcd128(a: i128, b: i128) -> i128 {
+    let (mut a, mut b) = (a.abs(), b.abs());
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    a
+}
+
+/// An exact fraction of i128, reduced, with a positive denominator.
+type Fraction = (i128, i128);
+
+fn reduce((n, d): Fraction) -> Fraction {
+    let g = gcd128(n, d).max(1) * d.signum();
+    (n / g, d / g)
+}
+
+fn add(a: Fraction, b: Fraction) -> Fraction {
+    reduce((a.0 * b.1 + b.0 * a.1, a.1 * b.1))
+}
+
+fn mul(a: Fraction, b: Fraction) -> Fraction {
+    reduce((a.0 * b.0, a.1 * b.1))
+}
+
+fn to_rational((n, d): Fraction) -> Option<Rational> {
+    let fits = |x: i128| x.abs() <= i128::from(i64::MAX);
+    (fits(n) && fits(d))
+        .then(|| Rational::new(i64::try_from(n).unwrap(), i64::try_from(d).unwrap()).unwrap())
+}
+
+/// The determinant of the `k × k` matrix `e(r, c)` of fractions (`k <= 3`), by the Leibniz
+/// formula, reduced at every step. For numerators up to 2²⁰ and denominators up to 30, every
+/// intermediate value fits in i128.
+fn det_of(k: usize, e: &dyn Fn(usize, usize) -> Fraction) -> Fraction {
+    let perms: &[(&[usize], i128)] = match k {
+        1 => &[(&[0], 1)],
+        2 => &[(&[0, 1], 1), (&[1, 0], -1)],
+        _ => &[
+            (&[0, 1, 2], 1),
+            (&[1, 2, 0], 1),
+            (&[2, 0, 1], 1),
+            (&[0, 2, 1], -1),
+            (&[2, 1, 0], -1),
+            (&[1, 0, 2], -1),
+        ],
+    };
+    perms.iter().fold((0, 1), |sum, (sigma, sign)| {
+        let term = sigma
+            .iter()
+            .enumerate()
+            .fold((*sign, 1), |t, (r, &c)| mul(t, e(r, c)));
+        add(sum, term)
+    })
+}
+
+fn fraction(x: Rational) -> Fraction {
+    (i128::from(x.numer()), i128::from(x.denom()))
+}
+
+/// The exact determinant, or `None` when it does not fit the range of `Rational`.
+fn det_fraction(m: &Matrix<Rational, 3>) -> Option<Rational> {
+    to_rational(det_of(3, &|r, c| fraction(m[(r, c)])))
+}
+
+/// The exact inverse: `Err(true)` for a singular matrix, `Err(false)` when an entry does not fit.
+fn inverse_fraction(m: &Matrix<Rational, 3>) -> Result<Matrix<Rational, 3>, bool> {
+    let det = det_of(3, &|r, c| fraction(m[(r, c)]));
+    if det.0 == 0 {
+        return Err(true);
+    }
+    let skip = |k: usize, removed: usize| if k < removed { k } else { k + 1 };
+    let mut out = [[Rational::ZERO; 3]; 3];
+    for (i, row) in out.iter_mut().enumerate() {
+        for (j, entry) in row.iter_mut().enumerate() {
+            let minor = det_of(2, &|r, c| fraction(m[(skip(r, j), skip(c, i))]));
+            let sign = if (i + j) % 2 == 0 { 1 } else { -1 };
+            *entry =
+                to_rational(mul((sign * minor.0 * det.1, minor.1), (1, det.0))).ok_or(false)?;
+        }
+    }
+    Ok(Matrix::new(out))
+}
+
 /// The exact dot product as an i128, or `None` when it is beyond i128 and so beyond i64.
 fn dot_exact(a: [i64; 3], b: [i64; 3]) -> Option<i128> {
     a.iter().zip(b).try_fold(0_i128, |s, (&x, y)| {
@@ -212,20 +309,70 @@ proptest! {
     }
 
     #[test]
-    fn rational_matrices_with_denominators_invert_exactly(
-        entries in prop::array::uniform3(prop::array::uniform3((-(1_i64 << 20)..=(1 << 20), 1_i64..=1000))),
+    fn rational_determinants_and_inverses_equal_an_exact_fraction_oracle(
+        entries in prop::array::uniform3(prop::array::uniform3((-(1_i64 << 20)..=(1 << 20), 1_i64..=30))),
     ) {
         let m = Matrix::new(entries.map(|row| row.map(|(n, d)| Rational::new(n, d).unwrap())));
-        match m.inverse() {
-            Ok(inv) => {
-                prop_assert_eq!(m.checked_mul(&inv), Ok(Matrix::identity()));
-                prop_assert_eq!(inv.inverse(), Ok(m));
-                prop_assert_eq!(m.det().and_then(|d| d.checked_mul(inv.det()?)), Ok(Rational::ONE));
-            }
-            Err(Error::Singular { .. }) => prop_assert_eq!(m.det(), Ok(Rational::ZERO)),
-            Err(Error::Overflow { .. }) => {}
-            Err(e) => prop_assert!(false, "{e}"),
+        let exact = det_fraction(&m);
+        match (m.det(), exact) {
+            (Ok(d), Some(e)) => prop_assert_eq!(d, e),
+            (Err(Error::Overflow { .. }), None) => {}
+            (got, e) => prop_assert!(false, "{got:?}, exact {e:?}"),
         }
+        match (m.inverse(), inverse_fraction(&m)) {
+            (Ok(inv), Ok(exact)) => {
+                prop_assert_eq!(inv, exact);
+                prop_assert_eq!(inv.inverse(), Ok(m));
+            }
+            (Err(Error::Singular { .. }), Err(true)) | (Err(Error::Overflow { .. }), Err(false)) => {}
+            (got, exact) => prop_assert!(false, "{got:?}, exact {exact:?}"),
+        }
+    }
+
+    #[test]
+    fn triangular_matrices_with_any_entries_have_the_product_of_their_diagonal(
+        entries in prop::array::uniform3(prop::array::uniform3(rational())),
+        zero_on_diagonal in prop::option::of(0_usize..3),
+    ) {
+        let mut rows = entries;
+        for (i, row) in rows.iter_mut().enumerate() {
+            for entry in &mut row[..i] {
+                *entry = Rational::ZERO;
+            }
+        }
+        if let Some(k) = zero_on_diagonal {
+            rows[k][k] = Rational::ZERO;
+        }
+        let m = Matrix::new(rows);
+        let diagonal = rows[0][0]
+            .checked_mul(rows[1][1])
+            .and_then(|p| p.checked_mul(rows[2][2]));
+        if zero_on_diagonal.is_some() {
+            prop_assert_eq!(m.det(), Ok(Rational::ZERO));
+            let singular = matches!(m.inverse(), Err(Error::Singular { .. }));
+            prop_assert!(singular, "{:?}", m.inverse());
+        } else if let Ok(d) = diagonal {
+            prop_assert_eq!(m.det(), Ok(d));
+        }
+    }
+
+    #[test]
+    fn singular_matrices_with_any_entries_are_singular(
+        first in prop::array::uniform3(rational()),
+        third in prop::array::uniform3(rational()),
+        k in -3_i32..=3,
+    ) {
+        let Ok(second) = first
+            .iter()
+            .map(|x| x.checked_mul(Rational::from(k)))
+            .collect::<Result<Vec<_>, _>>()
+        else {
+            return Ok(());
+        };
+        let m = Matrix::new([first, [second[0], second[1], second[2]], third]);
+        prop_assert_eq!(m.det(), Ok(Rational::ZERO));
+        let singular = matches!(m.inverse(), Err(Error::Singular { .. }));
+            prop_assert!(singular, "{:?}", m.inverse());
     }
 
     #[test]
@@ -291,6 +438,31 @@ fn the_cases_found_in_review_are_exact() {
             [Rational::ZERO, Rational::ZERO, tiny]
         ]))
     );
+    // Rational matrices whose row scaling is huge but whose results fit (second review).
+    let r = |n, d| Rational::new(n, d).unwrap();
+    let z = Rational::ZERO;
+    let half = r(1, 2);
+    let max = Rational::integer(i64::MAX).unwrap();
+    assert_eq!(Matrix::new([[half, max], [z, z]]).det(), Ok(z));
+    assert!(matches!(
+        Matrix::new([[half, max], [z, z]]).inverse(),
+        Err(Error::Singular { .. })
+    ));
+    let m = Matrix::new([[max, half], [z, half]]);
+    assert_eq!(m.det(), Ok(r(i64::MAX, 2)));
+    assert_eq!(
+        m.inverse(),
+        Ok(Matrix::new([
+            [r(1, i64::MAX), r(-1, i64::MAX)],
+            [z, r(2, 1)]
+        ]))
+    );
+    let m = Matrix::new([
+        [r(1, (1 << 61) - 1), r(1, 1_000_000_007)],
+        [z, Rational::ONE],
+    ]);
+    assert_eq!(m.det(), Ok(r(1, (1 << 61) - 1)));
+    assert_eq!(m.inverse().and_then(|inv| inv.inverse()), Ok(m));
     // A singular matrix is singular, also with entries whose products do not fit.
     let s = Matrix::new([[1_i64 << 40, 0, 0], [0, 1 << 40, 0], [0, 0, 0]]);
     assert!(matches!(

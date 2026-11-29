@@ -17,6 +17,7 @@ use symcrys::{
     CartesianOperation, PointGroupKey, SettingOptions, SymbolForm, SymbolOptions, TensorKind,
     TensorPropertyName, TensorSpec,
 };
+use symcrys_next::math::{Matrix, Rational};
 
 const BUDGET: Duration = Duration::from_millis(300);
 const BATCH: Duration = Duration::from_millis(10);
@@ -207,6 +208,57 @@ fn cases() -> Vec<Case> {
                     symcrys::tensor_form_of(black_box(&ops), TensorPropertyName::Piezoelectric)
                         .expect("form")
                 })
+            },
+        },
+        Case {
+            group: "New implementation: math",
+            label: "integer 3×3 product (entries below 2³¹)",
+            setup: || {
+                let w = Matrix::new([[0_i64, -1, 0], [1, -1, 0], [0, 0, 1]]);
+                call(move || black_box(w).checked_mul(&black_box(w)).expect("product"))
+            },
+        },
+        Case {
+            group: "New implementation: math",
+            label: "integer 3×3 determinant",
+            setup: || {
+                let w = Matrix::new([[2_i64, -1, 3], [1, 4, 0], [5, 0, 1]]);
+                call(move || black_box(w).det().expect("det"))
+            },
+        },
+        Case {
+            group: "New implementation: math",
+            label: "integer 3×3 inverse (rational)",
+            setup: || {
+                let w = Matrix::new([[2_i64, -1, 3], [1, 4, 0], [5, 0, 1]]);
+                call(move || black_box(w).inverse().expect("inverse"))
+            },
+        },
+        Case {
+            group: "New implementation: math",
+            label: "rational 3×3 inverse (small denominators)",
+            setup: || {
+                let r = |n, d| Rational::new(n, d).expect("rational");
+                let m = Matrix::new([
+                    [r(1, 2), r(1, 3), r(0, 1)],
+                    [r(0, 1), r(2, 1), r(-1, 4)],
+                    [r(1, 1), r(0, 1), r(3, 5)],
+                ]);
+                call(move || black_box(m).inverse().expect("inverse"))
+            },
+        },
+        Case {
+            group: "New implementation: math",
+            label: "rational 3×3 inverse (denominators near 2⁶²)",
+            setup: || {
+                let r = |n, d| Rational::new(n, d).expect("rational");
+                let big = (1_i64 << 62) - 57;
+                let m = Matrix::new([
+                    [r(1, big), r(1, 3), r(0, 1)],
+                    [r(0, 1), r(2, big - 2), r(-1, 4)],
+                    [r(1, 1), r(0, 1), r(3, big - 4)],
+                ]);
+                call(move || black_box(m).inverse())
             },
         },
         Case {

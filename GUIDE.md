@@ -253,7 +253,7 @@ and §5.
 - **Matrices and vectors** are the newtypes `math::Matrix<T, N>` and `math::Vector<T, N>`, which
   convert from and into arrays in both directions. With integer entries, products, images,
   determinants and inverses are exact, and decisions (a determinant, unimodularity) hold for every
-  64-bit input; intermediate values beyond `i128` are 256-bit integers, never returned. Rational
-  determinants and inverses scale each row by the least common multiple of its denominators and
-  use the exact integer methods, so that only a result, such a multiple or a scaled entry that
-  does not fit is an overflow.
+  64-bit input. Rational determinants and inverses scale each row by the least common multiple of
+  its denominators to an integer matrix and compute with it exactly. Intermediate values beyond
+  `i128` are wide integers (up to 832 bits), never returned, so that an overflow means only that
+  the result in lowest terms does not fit, and a zero determinant is always `Singular`.

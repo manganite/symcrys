@@ -16,7 +16,7 @@
 use std::ops::{Index, IndexMut, Neg};
 
 use super::rational::Rational;
-use super::wide::Wide;
+use super::wide::{Wide, Wide256, Wide832};
 use crate::error::{Error, Result};
 
 /// A square matrix of `N` rows of `N` entries.
@@ -251,18 +251,39 @@ const fn assert_small<const N: usize>() {
     };
 }
 
-/// The exact determinant of the `k × k` matrix `entry(r, c)` of 64-bit integers (`k <= 3`).
-fn leibniz(k: usize, entry: impl Fn(usize, usize) -> i64) -> Wide {
+/// The exact determinant of the `k × k` matrix `entry(r, c)` (`k <= 3`).
+fn leibniz<const L: usize>(k: usize, entry: impl Fn(usize, usize) -> Wide<L>) -> Wide<L> {
     permutations(k)
         .iter()
         .fold(Wide::ZERO, |sum, &(sigma, odd)| {
-            let mut factors = [0_i64; 3];
-            for r in 0..k {
-                factors[r] = entry(r, sigma[r]);
-            }
-            let term = Wide::product(&factors[..k]);
+            let term = (0..k).fold(Wide::from_i64(1), |p, r| p.mul(entry(r, sigma[r])));
             sum.add(if odd { term.neg() } else { term })
         })
+}
+
+/// The exact determinant of the `k × k` matrix `entry(r, c)` of integers below 2³¹ in magnitude
+/// (`k <= 3`): each term is below 2⁹³, so `i128` holds the sum.
+fn leibniz_small(k: usize, entry: impl Fn(usize, usize) -> i64) -> i128 {
+    permutations(k).iter().fold(0, |sum, &(sigma, odd)| {
+        let term = (0..k).fold(1_i128, |p, r| p * i128::from(entry(r, sigma[r])));
+        if odd { sum - term } else { sum + term }
+    })
+}
+
+/// The cofactor of entry `(i, j)` of the `n × n` matrix `entry(r, c)` (`n <= 3`).
+fn cofactor<const L: usize>(
+    n: usize,
+    i: usize,
+    j: usize,
+    entry: impl Fn(usize, usize) -> Wide<L>,
+) -> Wide<L> {
+    let skip = |k: usize, removed: usize| if k < removed { k } else { k + 1 };
+    let minor = leibniz(n - 1, |r, c| entry(skip(r, i), skip(c, j)));
+    if (i + j).is_multiple_of(2) {
+        minor
+    } else {
+        minor.neg()
+    }
 }
 
 /// Below this magnitude, products stay below 2⁶², so that an `i128` holds any sum of them.
@@ -273,6 +294,13 @@ fn to_i64(v: i128) -> Option<i64> {
     i64::try_from(v).ok().filter(|&v| v != i64::MIN)
 }
 
+fn gcd_u128(mut a: u128, mut b: u128) -> u128 {
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    a
+}
+
 /// The exact dot product of integer vectors, as an `i64` of magnitude below 2⁶³ if it is one.
 fn dot_i64<const N: usize>(a: &[i64; N], b: &[i64; N]) -> Option<i64> {
     let small = |v: &[i64; N]| v.iter().all(|x| x.unsigned_abs() < SMALL);
@@ -281,7 +309,9 @@ fn dot_i64<const N: usize>(a: &[i64; N], b: &[i64; N]) -> Option<i64> {
     }
     a.iter()
         .zip(b)
-        .fold(Wide::ZERO, |sum, (&x, &y)| sum.add(Wide::product(&[x, y])))
+        .fold(Wide256::ZERO, |sum, (&x, &y)| {
+            sum.add(Wide256::product(&[x, y]))
+        })
         .to_i64()
 }
 
@@ -326,16 +356,27 @@ impl<const N: usize> Matrix<i64, N> {
     /// [`Error::Overflow`] when it does not fit.
     pub fn trace(&self) -> Result<i64> {
         (0..N)
-            .fold(Wide::ZERO, |sum, i| sum.add(Wide::product(&[self.0[i][i]])))
+            .fold(Wide256::ZERO, |sum, i| {
+                sum.add(Wide256::from_i64(self.0[i][i]))
+            })
             .to_i64()
             .ok_or(Error::Overflow {
                 operation: "integer matrix trace",
             })
     }
 
-    fn det_wide(&self) -> Wide {
+    /// Whether every entry is below 2³¹ in magnitude, so that determinants and cofactors are
+    /// exact in `i128`.
+    fn is_small(&self) -> bool {
+        self.0.iter().flatten().all(|x| x.unsigned_abs() < SMALL)
+    }
+
+    fn det_wide(&self) -> Wide256 {
         assert_small::<N>();
-        leibniz(N, |r, c| self.0[r][c])
+        if self.is_small() {
+            return Wide256::from_i128(leibniz_small(N, |r, c| self.0[r][c]));
+        }
+        leibniz(N, |r, c| Wide256::from_i64(self.0[r][c]))
     }
 
     /// The exact determinant.
@@ -357,15 +398,18 @@ impl<const N: usize> Matrix<i64, N> {
 
     /// The cofactor of entry `(i, j)` (`N <= 3`, so it fits in `i128`).
     fn cofactor(&self, i: usize, j: usize) -> i128 {
-        let skip = |k: usize, removed: usize| if k < removed { k } else { k + 1 };
-        let minor = leibniz(N - 1, |r, c| self.0[skip(r, i)][skip(c, j)])
-            .to_i128()
-            .expect("a minor of order 2 or less of 64-bit integers fits in i128");
-        if (i + j).is_multiple_of(2) {
-            minor
-        } else {
-            -minor
+        if self.is_small() {
+            let skip = |k: usize, removed: usize| if k < removed { k } else { k + 1 };
+            let minor = leibniz_small(N - 1, |r, c| self.0[skip(r, i)][skip(c, j)]);
+            return if (i + j).is_multiple_of(2) {
+                minor
+            } else {
+                -minor
+            };
         }
+        cofactor(N, i, j, |r, c| Wide256::from_i64(self.0[r][c]))
+            .to_i128()
+            .expect("a minor of order 2 or less of 64-bit integers fits in i128")
     }
 
     /// The exact inverse, rational.
@@ -388,7 +432,7 @@ impl<const N: usize> Matrix<i64, N> {
         let mut out = [[Rational::ZERO; N]; N];
         for (i, row) in out.iter_mut().enumerate() {
             for (j, entry) in row.iter_mut().enumerate() {
-                let cofactor = Wide::from_i128(self.cofactor(j, i));
+                let cofactor = Wide256::from_i128(self.cofactor(j, i));
                 *entry = Rational::from_wide(cofactor, det, "integer matrix inverse")?;
             }
         }
@@ -422,6 +466,26 @@ impl<const N: usize> Matrix<i64, N> {
                     .filter(|&v| v != i64::MIN)
                     .ok_or(Error::Overflow {
                         operation: "unimodular inverse",
+                    })?;
+            }
+        }
+        Ok(Self(out))
+    }
+
+    /// The negated matrix.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] for an entry `i64::MIN`.
+    pub fn checked_neg(&self) -> Result<Self> {
+        let mut out = [[0; N]; N];
+        for (row, out_row) in self.0.iter().zip(&mut out) {
+            for (&x, entry) in row.iter().zip(out_row.iter_mut()) {
+                *entry = x
+                    .checked_neg()
+                    .filter(|&v| v != i64::MIN)
+                    .ok_or(Error::Overflow {
+                        operation: "integer matrix negation",
                     })?;
             }
         }
@@ -498,7 +562,9 @@ impl<const N: usize> Vector<i64, N> {
     ///
     /// [`Error::Overflow`] for a component `i64::MIN`.
     pub fn checked_neg(&self) -> Result<Self> {
-        Self::zero().checked_sub(self)
+        Self::zero().checked_sub(self).map_err(|_| Error::Overflow {
+            operation: "integer vector negation",
+        })
     }
 
     /// The same vector with rational components.
@@ -544,78 +610,117 @@ impl<const N: usize> Matrix<Rational, N> {
         Ok(Vector(out))
     }
 
-    /// The integer matrix `K` whose row `i` is row `i` of `self` times `L[i]`, the least common
-    /// multiple of the denominators of that row, with the multipliers `L`.
-    fn scaled_to_integers(&self, operation: &'static str) -> Result<(Matrix<i64, N>, [i64; N])> {
-        let overflow = || Error::Overflow { operation };
+    /// The integer matrix `K` and the multipliers `L` of
+    /// [`scaled_to_integers`](Self::scaled_to_integers) as 64-bit integers, if the multipliers fit
+    /// and every entry of `K` is below 2³¹ in magnitude: the common case, computed without wide
+    /// arithmetic.
+    fn scaled_to_small_integers(&self) -> Option<(Matrix<i64, N>, [i64; N])> {
         let mut k = [[0_i64; N]; N];
         let mut l = [1_i64; N];
         for ((row, k_row), l) in self.0.iter().zip(&mut k).zip(&mut l) {
             for x in row {
-                let d = x.denom();
-                let g = gcd_i64(*l, d);
-                *l = (*l / g)
-                    .checked_mul(d)
-                    .filter(|&v| v != i64::MIN)
-                    .ok_or_else(overflow)?;
+                let (a, d) = (
+                    u128::from(l.unsigned_abs()),
+                    u128::from(x.denom().unsigned_abs()),
+                );
+                let lcm = a / gcd_u128(a, d) * d;
+                *l = i64::try_from(lcm).ok().filter(|&v| v != i64::MIN)?;
             }
             for (x, entry) in row.iter().zip(k_row.iter_mut()) {
                 *entry = x
                     .numer()
                     .checked_mul(*l / x.denom())
-                    .filter(|&v| v != i64::MIN)
-                    .ok_or_else(overflow)?;
+                    .filter(|v| v.unsigned_abs() < SMALL)?;
             }
         }
-        Ok((Matrix(k), l))
+        Some((Matrix(k), l))
+    }
+
+    /// The integer matrix `K` whose row `i` is row `i` of `self` times `L_i`, the least common
+    /// multiple of the denominators of that row, and the multipliers `L`, exact in 832 bits: for
+    /// `N <= 3`, `L_i < 2¹⁸⁹` and the entries of `K` are below `2²⁵²`.
+    fn scaled_to_integers(&self) -> ([[Wide832; N]; N], [Wide832; N]) {
+        let mut k = [[Wide832::ZERO; N]; N];
+        let mut l = [Wide832::from_i64(1); N];
+        for ((row, k_row), l) in self.0.iter().zip(&mut k).zip(&mut l) {
+            for x in row {
+                *l = l.lcm_i64(x.denom());
+            }
+            for (x, entry) in row.iter().zip(k_row.iter_mut()) {
+                *entry = l.div_exact(Wide832::from_i64(x.denom())).mul_i64(x.numer());
+            }
+        }
+        (k, l)
     }
 
     /// The exact determinant: `det K / (L₀ · … · L_{N-1})`, where row `i` of the integer matrix
-    /// `K` is row `i` of `self` times `L_i`, the least common multiple of its denominators.
+    /// `K` is row `i` of `self` times `L_i`, the least common multiple of its denominators; every
+    /// intermediate value is exact.
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] when the determinant in lowest terms, a least common multiple of the
-    /// denominators of a row, or an entry scaled by it does not fit.
+    /// [`Error::Overflow`] when the determinant in lowest terms does not fit.
     pub fn det(&self) -> Result<Rational> {
-        let operation = "rational determinant";
-        let (k, l) = self.scaled_to_integers(operation)?;
-        Rational::from_wide(k.det_wide(), Wide::product(&l), operation)
+        assert_small::<N>();
+        if let Some((k, l)) = self.scaled_to_small_integers() {
+            return Rational::from_wide(k.det_wide(), Wide256::product(&l), "rational determinant");
+        }
+        self.det_in_832_bits()
+    }
+
+    /// [`det`](Self::det) without the narrow path.
+    fn det_in_832_bits(&self) -> Result<Rational> {
+        let (k, l) = self.scaled_to_integers();
+        let det = leibniz(N, |r, c| k[r][c]);
+        let product = l.iter().fold(Wide832::from_i64(1), |p, &x| p.mul(x));
+        Rational::from_wide(det, product, "rational determinant")
     }
 
     /// The exact inverse: entry `(i, j)` is `C_ji(K) · L_j / det K` for the cofactors `C` of the
     /// integer matrix `K` whose row `i` is row `i` of `self` times `L_i`, the least common
-    /// multiple of its denominators.
+    /// multiple of its denominators; every intermediate value is exact.
     ///
     /// # Errors
     ///
     /// [`Error::Singular`] for a zero determinant; [`Error::Overflow`] when an entry in lowest
-    /// terms, a least common multiple of the denominators of a row, or an entry scaled by it does
-    /// not fit.
+    /// terms does not fit.
     pub fn inverse(&self) -> Result<Self> {
+        assert_small::<N>();
         let operation = "rational matrix inverse";
-        let (k, l) = self.scaled_to_integers(operation)?;
-        let det = k.det_wide();
+        if let Some((k, l)) = self.scaled_to_small_integers() {
+            let det = k.det_wide();
+            if det.is_zero() {
+                return Err(Error::Singular { operation });
+            }
+            let mut out = [[Rational::ZERO; N]; N];
+            for (i, row) in out.iter_mut().enumerate() {
+                for (j, entry) in row.iter_mut().enumerate() {
+                    let numerator = Wide256::from_i128(k.cofactor(j, i)).mul_i64(l[j]);
+                    *entry = Rational::from_wide(numerator, det, operation)?;
+                }
+            }
+            return Ok(Self(out));
+        }
+        self.inverse_in_832_bits()
+    }
+
+    /// [`inverse`](Self::inverse) without the narrow path.
+    fn inverse_in_832_bits(&self) -> Result<Self> {
+        let operation = "rational matrix inverse";
+        let (k, l) = self.scaled_to_integers();
+        let det = leibniz(N, |r, c| k[r][c]);
         if det.is_zero() {
             return Err(Error::Singular { operation });
         }
         let mut out = [[Rational::ZERO; N]; N];
         for (i, row) in out.iter_mut().enumerate() {
             for (j, entry) in row.iter_mut().enumerate() {
-                let numerator = Wide::from_i128(k.cofactor(j, i)).mul_i64(l[j]);
+                let numerator = cofactor(N, j, i, |r, c| k[r][c]).mul(l[j]);
                 *entry = Rational::from_wide(numerator, det, operation)?;
             }
         }
         Ok(Self(out))
     }
-}
-
-/// The greatest common divisor of positive integers.
-fn gcd_i64(mut a: i64, mut b: i64) -> i64 {
-    while b != 0 {
-        (a, b) = (b, a % b);
-    }
-    a
 }
 
 fn dot_rational<const N: usize>(
@@ -724,6 +829,26 @@ mod tests {
         assert!(!Matrix::new([[n, 0], [0, n]]).is_unimodular());
         assert!(matches!(u.checked_mul(&u), Err(Error::Overflow { .. })));
         assert_eq!(u.checked_mul(&inv), Ok(Matrix::identity()));
+    }
+
+    #[test]
+    fn the_narrow_and_the_wide_path_agree() {
+        let r = |n, d| Rational::new(n, d).unwrap();
+        let mut state = 0x2545_f491_4f6c_dd1d_u64;
+        let mut next = |m: i64| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            i64::try_from(state % (2 * m.unsigned_abs() + 1)).unwrap() - m
+        };
+        for _ in 0..2000 {
+            let m: Matrix<Rational, 3> = Matrix::new(std::array::from_fn(|_| {
+                std::array::from_fn(|_| r(next(1 << 12), next(40).abs() + 1))
+            }));
+            assert!(m.scaled_to_small_integers().is_some());
+            assert_eq!(m.det(), m.det_in_832_bits(), "{m:?}");
+            assert_eq!(m.inverse(), m.inverse_in_832_bits(), "{m:?}");
+        }
     }
 
     #[test]

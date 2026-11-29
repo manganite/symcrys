@@ -70,9 +70,9 @@ impl Rational {
     }
 
     /// The fraction `num/den` of 256-bit integers in lowest terms.
-    pub(crate) fn from_wide(
-        num: super::wide::Wide,
-        den: super::wide::Wide,
+    pub(crate) fn from_wide<const L: usize>(
+        num: super::wide::Wide<L>,
+        den: super::wide::Wide<L>,
         operation: &'static str,
     ) -> Result<Self> {
         if den.is_zero() {
