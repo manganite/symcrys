@@ -46,8 +46,11 @@ export function cross(a: Vec3, b: Vec3): Vec3 {
 
 /** The vector of length 1 in the direction of `v` (NaN components for the zero vector). */
 export function normalize(v: Vec3): Vec3 {
-  const n = Math.hypot(v[0], v[1], v[2]);
-  return [v[0] / n, v[1] / n, v[2] / n];
+  // Scaled by the largest component first, so that hypot neither overflows nor loses subnormal digits.
+  const m = Math.max(Math.abs(v[0]), Math.abs(v[1]), Math.abs(v[2]));
+  const w = [v[0] / m, v[1] / m, v[2] / m];
+  const n = Math.hypot(w[0], w[1], w[2]);
+  return [w[0] / n, w[1] / n, w[2] / n];
 }
 
 /** The product a·b. */
@@ -151,27 +154,57 @@ export function matricesEqual(a: Mat3, b: Mat3): boolean {
   return true;
 }
 
-/**
- * True if `a` is singular within rounding: |det a| at most `SINGULAR_RATIO` times the product of
- * its column lengths. The one criterion for `inverse` and for the bases of the cell functions. Also
- * true for a zero column and for a matrix with NaN or an infinite entry.
- */
-export function isSingular(a: Mat3): boolean {
-  const bound = [0, 1, 2].reduce((p, j) => p * Math.hypot(a[0][j], a[1][j], a[2][j]), 1);
-  // A comparison that is false for NaN, so a matrix with NaN counts as singular.
-  return !(Number.isFinite(bound) && Math.abs(det(a)) > SINGULAR_RATIO * bound);
+/** The length of a vector, its components scaled by the largest first (Infinity if it is longer than the largest double). */
+export function lengthOf(v: readonly number[]): number {
+  const m = Math.max(...v.map(Math.abs));
+  return m === 0 ? 0 : m * Math.hypot(...v.map((x) => x / m));
 }
 
-/** The inverse of a regular matrix (by the adjugate); throws for a singular one (`isSingular`), whatever the scale of its entries. */
+/** The lengths of the columns of `a`. */
+export const columnLengths = (a: Mat3): [number, number, number] =>
+  [0, 1, 2].map((j) => lengthOf([a[0][j], a[1][j], a[2][j]])) as [number, number, number];
+
+/** The columns of `a` as unit vectors, computed without overflow (NaN for a zero column). */
+export function unitColumns(a: Mat3): Mat3 {
+  const units = [0, 1, 2].map((j) => {
+    const v = [a[0][j], a[1][j], a[2][j]];
+    const m = Math.max(...v.map(Math.abs));
+    const w = v.map((x) => x / m);
+    const n = Math.hypot(w[0], w[1], w[2]);
+    return w.map((x) => x / n);
+  });
+  return build((i, j) => units[j][i]);
+}
+
+/**
+ * True if `a` is singular within rounding: with its columns scaled to length 1, |det| at most
+ * `SINGULAR_RATIO`, so that the criterion does not depend on the scale of the columns (a basis of
+ * edges 10²⁰⁰ or 10⁻²⁰⁰ is regular). The one criterion for `inverse` and for the bases of the cell
+ * functions. Also true for a zero column and for a matrix with NaN or an infinite entry.
+ */
+export function isSingular(a: Mat3): boolean {
+  if (!a.every((row) => row.every(Number.isFinite))) return true;
+  // A comparison that is false for NaN, so a matrix with NaN (a zero column) counts as singular.
+  return !(Math.abs(det(unitColumns(a))) > SINGULAR_RATIO);
+}
+
+/**
+ * The inverse of a regular matrix (by the adjugate of the matrix with its columns scaled to length
+ * 1, A = Ã·D, so A⁻¹ = D⁻¹·Ã⁻¹); throws for a singular one (`isSingular`), whatever the scale of its
+ * entries. An entry of the inverse beyond the range of a double is infinite; the functions that
+ * return one check their result.
+ */
 export function inverse(a: Mat3): Mat3 {
   if (isSingular(a)) throw new RangeError('inverse: singular matrix');
-  const d = det(a);
+  const lengths = columnLengths(a);
+  const u = unitColumns(a);
+  const d = det(u);
   const c = (i: number, j: number): number => {
     const [r0, r1] = [0, 1, 2].filter((k) => k !== i);
     const [s0, s1] = [0, 1, 2].filter((k) => k !== j);
-    return a[r0][s0] * a[r1][s1] - a[r0][s1] * a[r1][s0];
+    return u[r0][s0] * u[r1][s1] - u[r0][s1] * u[r1][s0];
   };
-  return build((i, j) => ((i + j) % 2 === 0 ? 1 : -1) * (c(j, i) / d));
+  return build((i, j) => (((i + j) % 2 === 0 ? 1 : -1) * (c(j, i) / d)) / lengths[i]);
 }
 
 /** The transformed matrix s·a·sᵀ, for an orthogonal s. */

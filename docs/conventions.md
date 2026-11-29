@@ -592,6 +592,15 @@ So a call can be refused whose result would be representable, when a value on th
 cross product of indices above about 9·10⁷); such indices do not occur in crystallography. A list
 with a hole (a sparse array such as `[1, , 3]`) is refused, where a check of its entries would skip it.
 
+A result beyond the range of a double is a RangeError ("the result cannot be represented"), and so
+is a metric tensor whose diagonal entry vanishes: `metricTensor(diag(1e200, 1, 1e-200))`,
+`rotateTensor` of a component near `Number.MAX_VALUE`. A result that a double holds is given even
+where the intermediate values would not be: an angle (`angleBetweenDirections`,
+`angleBetweenPlanes`), a normal (`faceNormal`), the parameters and the reciprocal basis of a cell and
+the distances of `wyckoffDistances` are computed with the vectors or the basis scaled first, and a
+basis is singular by its columns scaled to length 1, not by the scale of its edges, so that a cell of
+edges 10²⁰⁰ or 10⁻²⁰⁰ is regular.
+
 ## Tolerances
 
 Every function that compares numbers a caller passes in (operations, directions, points) takes one

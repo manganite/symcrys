@@ -11,7 +11,7 @@
  */
 
 import { planeWyckoffRows } from './spaceGroups/planeWyckoff.js';
-import { TOLERANCE_KEYS, checkFields, checkOptions, shown, everyEntry } from './checks.js';
+import { TOLERANCE_KEYS, checkFields, checkOptions, representable, shown, everyEntry } from './checks.js';
 import { describePlaneOperation, type PlaneOperationKind } from './spaceGroups/describe.js';
 import { planeAsymmetricUnit, planeElements, planeElementsInBox } from './spaceGroups/cell.js';
 import { checkUnimodular, toPlain, type ExactOperation, type IntMatrix } from './spaceGroups/affine.js';
@@ -23,6 +23,7 @@ import {
   planeLatticeFromParameters,
   planeLatticeParameters,
   planeLaueClass,
+  planeBasisColumns,
   planeMetricTensor,
   planeResidualOperations,
   planeReciprocalBasis,
@@ -1098,8 +1099,9 @@ export function wyckoffPosition(
  * `tolerance` (default `EPSILON`) as `residualOperationsOf` checks it. How to snap a dragged point onto a position (which position wins, within
  * which radius) is the application's choice; this gives the numbers for it. Throws a RangeError for
  * an unknown key, a point that is not two finite numbers or has a coordinate beyond 10⁶ in magnitude, a basis that is not a non-singular
- * 2 × 2 matrix (as `metricTensor` refuses it: singular, or with products that overflow or vanish), and a basis that contradicts the cell restrictions of the group (the error names an
- * operation of the group that does not keep its metric).
+ * 2 × 2 matrix, a basis that contradicts the cell restrictions of the group (the error names an
+ * operation of the group that does not keep its metric), and distances beyond the range of a
+ * double.
  */
 export function wyckoffDistances(
   key: PlaneGroupKey,
@@ -1110,10 +1112,15 @@ export function wyckoffDistances(
   const k = groupKey(key, 'wyckoffDistances');
   const tolerance = toleranceOf(options, 'metric');
   let basis: readonly (readonly number[])[] | undefined;
+  // The distances are those of the basis scaled by a power of 2 near the geometric mean of its edges,
+  // times that scale, so that a cell of large or small edges is computed as one of edges near 1.
+  let scale = 1;
   if (options?.basis !== undefined) {
-    // Checked as metricTensor checks it: a non-singular 2 × 2 matrix whose products do not overflow.
-    planeMetricTensor(options.basis, 'wyckoffDistances');
-    basis = options.basis;
+    const [a, b] = planeBasisColumns(options.basis, 'wyckoffDistances');
+    const la = Math.hypot(a[0], a[1]);
+    const lb = Math.hypot(b[0], b[1]);
+    scale = 2 ** Math.round((Math.log2(la) + Math.log2(lb)) / 2);
+    basis = (options.basis as readonly (readonly number[])[]).map((row) => row.map((x) => x / scale));
     const ops = operations(k);
     const kept = planeResidualOperations(ops, options.basis, tolerance, 'wyckoffDistances');
     if (kept.length !== ops.length) {
@@ -1127,8 +1134,11 @@ export function wyckoffDistances(
   }
   const positions = wyckoffPositions(k);
   return Object.freeze(
-    planeWyckoffDistances(k, pointOf(point, 'wyckoffDistances'), basis).map((d) =>
-      Object.freeze({ ...positions[d.row], point: Object.freeze([...d.point]), distance: d.distance }),
+    representable(
+      planeWyckoffDistances(k, pointOf(point, 'wyckoffDistances'), basis).map((d) =>
+        Object.freeze({ ...positions[d.row], point: Object.freeze([...d.point]), distance: d.distance * scale }),
+      ),
+      'wyckoffDistances',
     ),
   );
 }
@@ -1546,7 +1556,11 @@ export function latticeParameters(basis: Mat2): LatticeParameters {
   return Object.freeze(planeLatticeParameters(basis, 'latticeParameters'));
 }
 
-/** The metric tensor G = AᵀA of a basis A (columns a, b): g_ij = a_i · a_j. Throws a RangeError for a basis that is not a non-singular 2 × 2 matrix. */
+/**
+ * The metric tensor G = AᵀA of a basis A (columns a, b): g_ij = a_i · a_j. Throws a RangeError for a
+ * basis that is not a non-singular 2 × 2 matrix and for a metric that a double cannot hold (an entry
+ * beyond about 1.8·10³⁰⁸, or the square of an edge below the smallest double).
+ */
 export function metricTensor(basis: Mat2): Mat2 {
   return deepFreeze(copy(planeMetricTensor(basis, 'metricTensor')));
 }
@@ -1554,7 +1568,7 @@ export function metricTensor(basis: Mat2): Mat2 {
 /**
  * The reciprocal basis B = A⁻ᵀ of a basis A (columns a, b) as the columns a*, b*, with
  * a_i · a*_j = δ_ij (no factor 2π). Throws a RangeError for a basis that is not a non-singular 2 × 2
- * matrix.
+ * matrix and for an entry beyond the range of a double.
  */
 export function reciprocalBasis(basis: Mat2): Mat2 {
   return deepFreeze(copy(planeReciprocalBasis(basis, 'reciprocalBasis')));

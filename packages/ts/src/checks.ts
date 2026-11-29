@@ -104,3 +104,28 @@ export function isPlainObject(v: unknown): v is Record<string, unknown> {
 export function checkObject(v: unknown, what: string): asserts v is object {
   if (!isPlainObject(v)) throw new RangeError(`${what}, not ${shown(v)}`);
 }
+
+/**
+ * `result`, if every number in it is finite; otherwise a RangeError of `who` that says that the
+ * result cannot be represented: a value beyond the range of a double (about 1.8·10³⁰⁸) where the
+ * input is finite.
+ */
+export function representable<T>(result: T, who: string): T {
+  const stack: unknown[] = [result];
+  while (stack.length > 0) {
+    const x = stack.pop();
+    if (typeof x === 'number') {
+      if (!Number.isFinite(x)) {
+        throw new RangeError(
+          `${who}: the result cannot be represented: it, or a value on the way to it, lies beyond the range of a double (about 1.8e308)`,
+        );
+      }
+    } else if (Array.isArray(x)) {
+      // One by one: a spread of a long list would exceed the arguments an engine takes.
+      for (const y of x) stack.push(y);
+    } else if (x !== null && typeof x === 'object') {
+      for (const y of Object.values(x)) stack.push(y);
+    }
+  }
+  return result;
+}

@@ -9,7 +9,7 @@
  * NumPy array of shape (3,)*n in C order).
  */
 
-import { SETTING_KEYS, TOLERANCE_KEYS, checkNumbers, checkOptions, shown } from '../checks.js';
+import { SETTING_KEYS, TOLERANCE_KEYS, checkNumbers, checkOptions, representable, shown } from '../checks.js';
 import { det, type Mat3 } from '../linalg.js';
 import {
   checkCartesianOperations,
@@ -651,7 +651,9 @@ export function rotateTensor(
   checkSpec(resolved);
   const r = checkRotation(rotation, 'The rotation', 'the rotation', toleranceOf(options, 'operations'));
   const checked = checkTensor(tensor, resolved.rank);
-  return deepFreeze(rotated(checked, r.flat(), kindFactor(resolved.kind, r), resolved.rank));
+  return deepFreeze(
+    representable(rotated(checked, r.flat(), kindFactor(resolved.kind, r), resolved.rank), 'rotateTensor'),
+  );
 }
 
 /**
@@ -695,9 +697,12 @@ export function rotateTensors(
   // Array.from: a hole is undefined, and refused, not skipped.
   const checked = Array.from(tensors as unknown[]).map((t, i) => checkTensor(t, resolved.rank, i));
   return deepFreeze(
-    checked.map((t, i) => {
-      const { m, f } = rotations[list ? i : 0];
-      return rotated(t, m, f, resolved.rank);
-    }),
+    representable(
+      checked.map((t, i) => {
+        const { m, f } = rotations[list ? i : 0];
+        return rotated(t, m, f, resolved.rank);
+      }),
+      'rotateTensors',
+    ),
   );
 }

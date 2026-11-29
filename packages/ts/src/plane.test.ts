@@ -379,18 +379,15 @@ describe('wyckoffDistances', () => {
     expect(() => plane.wyckoffDistances('p2mg', { point: [1e16, 0.3] })).toThrow(RangeError);
   });
 
-  it('refuses a point group, a bad point or basis', () => {
+  it('refuses a point group, a bad point or basis; takes bases of large and small edges', () => {
     expect(() => plane.wyckoffDistances('4mm' as plane.PlaneGroupKey, { point: [0, 0] })).toThrow(RangeError);
     expect(() => plane.wyckoffDistances('p2', { point: 'x' as unknown as number[] })).toThrow(RangeError);
     expect(() => plane.wyckoffDistances('p2', { point: [0, 0] }, { basis: [[1, 2], [2, 4]] })).toThrow(RangeError); // prettier-ignore
-    // Bases whose products overflow or vanish are refused, as metricTensor refuses them: the
-    // metric of the distances is computed by the same function.
+    // Large and small bases are taken, the distances scaled with them; the metric of 1e±200·I is no double.
     for (const s of [1e200, 1e-200]) {
-      expect(() => plane.wyckoffDistances('p2', { point: [0.1, 0.2] }, { basis: [[s, 0], [0, s]] })).toThrow(RangeError); // prettier-ignore
-      expect(() => plane.metricTensor([[s, 0], [0, s]])).toThrow(RangeError); // prettier-ignore
+      expect(() => plane.metricTensor([[s, 0], [0, s]])).toThrow(/cannot be represented/); // prettier-ignore
     }
-    // Large and small bases that do not overflow are taken, the distances scaled with them.
-    for (const s of [1e100, 1e-100]) {
+    for (const s of [1e200, 1e100, 1e-100, 1e-200]) {
       const d = plane.wyckoffDistances('p2', { point: [0.1, 0.2] }, { basis: [[s, 0], [0, s]] }); // prettier-ignore
       expect(d.find((p) => p.letter === 'a')!.distance / s).toBeCloseTo(Math.hypot(0.1, 0.2), 12);
     }
@@ -634,8 +631,8 @@ describe('plane cells (#119)', () => {
       expect(() => plane.reciprocalBasis(b as never)).toThrow(RangeError);
       expect(() => plane.latticeParameters(b as never)).toThrow(RangeError);
     }
-    // Flat within rounding, and scales whose products overflow or vanish, are refused, as in the cell
-    // functions of the point groups.
+    // Flat within rounding is refused, as in the cell functions of the point groups. A cell of edges
+    // 1e±200 is regular: its parameters, reciprocal basis and basis are doubles, its metric (1e±400) is not.
     for (const gamma of [1e-8, 180 - 1e-7]) {
       expect(() => plane.latticeFromParameters({ a: 1, b: 1, gamma }), String(gamma)).toThrow(/gives no cell/);
     }
@@ -644,10 +641,10 @@ describe('plane cells (#119)', () => {
         [x, 0],
         [0, x],
       ];
-      expect(() => plane.metricTensor(b), String(x)).toThrow(/singular/);
-      expect(() => plane.reciprocalBasis(b)).toThrow(/singular/);
-      expect(() => plane.latticeParameters(b)).toThrow(/singular/);
-      expect(() => plane.latticeFromParameters({ a: x, b: x, gamma: 90 })).toThrow(/singular/);
+      expect(() => plane.metricTensor(b), String(x)).toThrow(/cannot be represented/);
+      expect(plane.reciprocalBasis(b)[0][0] / (1 / x)).toBeCloseTo(1, 15);
+      expect(plane.latticeParameters(b)).toEqual({ a: x, b: x, gamma: 90 });
+      expect(plane.latticeFromParameters({ a: x, b: x, gamma: 90 })[1][1]).toBe(x);
     }
     const small: plane.Mat2 = [
       [1e-150, 0],

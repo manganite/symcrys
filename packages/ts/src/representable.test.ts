@@ -39,28 +39,22 @@ const near = (actual: number, expected: number, ulps = 4) =>
   expect(Math.abs(actual - expected)).toBeLessThanOrEqual(ulps * Number.EPSILON * Math.max(Math.abs(expected), 1e-300));
 
 describe('a result beyond the range of a double is a RangeError', () => {
-  it.fails(
-    'rotateTensor and rotateTensors of [1.7e308, 1.7e308, 0] by 45° (√2·1.7e308), both entry points (#313)',
-    () => {
-      expect(() => classes.rotateTensor([1.7e308, 1.7e308, 0], R45, 'pyroelectric')).toThrow(RangeError);
-      expect(() => classes.rotateTensors([[1.7e308, 1.7e308, 0]], R45, 'pyroelectric')).toThrow(RangeError);
-      expect(() => magnetic.rotateTensor([1.7e308, 1.7e308, 0], R45, 'pyroelectric')).toThrow(RangeError);
-      expect(() => magnetic.rotateTensors([[1.7e308, 1.7e308, 0]], R45, 'pyroelectric')).toThrow(RangeError);
-    },
-  );
+  it('rotateTensor and rotateTensors of [1.7e308, 1.7e308, 0] by 45° (√2·1.7e308), both entry points (#313)', () => {
+    expect(() => classes.rotateTensor([1.7e308, 1.7e308, 0], R45, 'pyroelectric')).toThrow(RangeError);
+    expect(() => classes.rotateTensors([[1.7e308, 1.7e308, 0]], R45, 'pyroelectric')).toThrow(RangeError);
+    expect(() => magnetic.rotateTensor([1.7e308, 1.7e308, 0], R45, 'pyroelectric')).toThrow(RangeError);
+    expect(() => magnetic.rotateTensors([[1.7e308, 1.7e308, 0]], R45, 'pyroelectric')).toThrow(RangeError);
+  });
 
-  it.fails(
-    'toVoigt of a symmetric tensor with off-diagonal entries 1e308 and the factor 2 (2e308), both entry points (#313)',
-    () => {
-      const spec = { rank: 2, kind: 'polar', intrinsic: 'symmetric-last-pair' } as const;
-      expect(() => classes.toVoigt([0, 1e308, 0, 1e308, 0, 0, 0, 0, 0], spec, { factors: [2] })).toThrow(RangeError);
-      expect(() =>
-        magnetic.toVoigt([0, 1e308, 0, 1e308, 0, 0, 0, 0, 0], { ...spec, timeParity: 'even' }, { factors: [2] }),
-      ).toThrow(RangeError);
-    },
-  );
+  it('toVoigt of a symmetric tensor with off-diagonal entries 1e308 and the factor 2 (2e308), both entry points (#313)', () => {
+    const spec = { rank: 2, kind: 'polar', intrinsic: 'symmetric-last-pair' } as const;
+    expect(() => classes.toVoigt([0, 1e308, 0, 1e308, 0, 0, 0, 0, 0], spec, { factors: [2] })).toThrow(RangeError);
+    expect(() =>
+      magnetic.toVoigt([0, 1e308, 0, 1e308, 0, 0, 0, 0, 0], { ...spec, timeParity: 'even' }, { factors: [2] }),
+    ).toThrow(RangeError);
+  });
 
-  it.fails('metricTensor of diag(1e200, 1, 1e-200) (g₁₁ = 1e400), all three entry points (#313)', () => {
+  it('metricTensor of diag(1e200, 1, 1e-200) (g₁₁ = 1e400), all three entry points (#313)', () => {
     expect(() =>
       classes.metricTensor([
         [1e200, 0, 0],
@@ -83,113 +77,99 @@ describe('a result beyond the range of a double is a RangeError', () => {
     ).toThrow(RangeError);
   });
 
-  it.fails(
-    'metricTensor of diag(1, 1, 1e-200) and diag(1, 1e-200): 1e-400 is no double, and 0 would make the metric singular (#313)',
-    () => {
-      expect(() =>
-        classes.metricTensor([
-          [1, 0, 0],
-          [0, 1, 0],
-          [0, 0, 1e-200],
-        ]),
-      ).toThrow(RangeError);
-      expect(() =>
-        plane.metricTensor([
-          [1, 0],
-          [0, 1e-200],
-        ]),
-      ).toThrow(RangeError);
-    },
-  );
+  it('metricTensor of diag(1, 1, 1e-200) and diag(1, 1e-200): 1e-400 is no double, and 0 would make the metric singular (#313)', () => {
+    expect(() =>
+      classes.metricTensor([
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1e-200],
+      ]),
+    ).toThrow(RangeError);
+    expect(() =>
+      plane.metricTensor([
+        [1, 0],
+        [0, 1e-200],
+      ]),
+    ).toThrow(RangeError);
+  });
 
-  it.fails('reciprocalBasis of 1e-310·I (entries 1e310): the result, not the basis, is refused (#313)', () => {
+  it('reciprocalBasis of 1e-310·I (entries 1e310): the result, not the basis, is refused (#313)', () => {
     expect(() => classes.reciprocalBasis(I3(1e-310))).toThrow(/cannot be represented/);
     expect(() => plane.reciprocalBasis(I2(1e-310))).toThrow(/cannot be represented/);
   });
 
-  it.fails(
-    'changeOfCoordinates of a point, a direction, a plane or a metric whose new value is beyond the range (#313)',
-    () => {
-      const half: classes.CoordinateTransformation = {
-        linearPart: [
-          [0.5, 0, 0],
-          [0, 1, 0],
-          [0, 0, 1],
-        ],
-      };
-      // x′ = P⁻¹x and [uvw]′ = P⁻¹[uvw]: 2·1.7e308; (hkl)′ = (hkl)·P and G′ = PᵀGP with P = 2·1: 2 and 4·1.7e308.
-      expect(() => classes.changeOfCoordinates(half, { points: [[1.7e308, 0, 0]] })).toThrow(RangeError);
-      expect(() => classes.changeOfCoordinates(half, { directions: [[1.7e308, 0, 0]] })).toThrow(RangeError);
-      expect(() => classes.changeOfCoordinates({ linearPart: I3(2) }, { planes: [[1.7e308, 0, 0]] })).toThrow(
-        RangeError,
-      );
-      expect(() =>
-        magnetic.changeOfCoordinates(
-          { linearPart: I3(2) },
-          {
-            metric: [
-              [1.7e308, 0, 0],
-              [0, 1, 0],
-              [0, 0, 1],
-            ],
-          },
-        ),
-      ).toThrow(RangeError);
-      expect(() =>
-        classes.changeOfCoordinates(
-          { linearPart: I3(2) },
-          {
-            metric: [
-              [1.7e308, 0, 0],
-              [0, 1, 0],
-              [0, 0, 1],
-            ],
-          },
-        ),
-      ).toThrow(RangeError);
-      expect(() =>
-        plane.changeOfCoordinates(
-          { linearPart: I2(2) },
-          {
-            metric: [
-              [1.7e308, 0],
-              [0, 1],
-            ],
-          },
-        ),
-      ).toThrow(RangeError);
-    },
-  );
+  it('changeOfCoordinates of a point, a direction, a plane or a metric whose new value is beyond the range (#313)', () => {
+    const half: classes.CoordinateTransformation = {
+      linearPart: [
+        [0.5, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+      ],
+    };
+    // x′ = P⁻¹x and [uvw]′ = P⁻¹[uvw]: 2·1.7e308; (hkl)′ = (hkl)·P and G′ = PᵀGP with P = 2·1: 2 and 4·1.7e308.
+    expect(() => classes.changeOfCoordinates(half, { points: [[1.7e308, 0, 0]] })).toThrow(RangeError);
+    expect(() => classes.changeOfCoordinates(half, { directions: [[1.7e308, 0, 0]] })).toThrow(RangeError);
+    expect(() => classes.changeOfCoordinates({ linearPart: I3(2) }, { planes: [[1.7e308, 0, 0]] })).toThrow(RangeError);
+    expect(() =>
+      magnetic.changeOfCoordinates(
+        { linearPart: I3(2) },
+        {
+          metric: [
+            [1.7e308, 0, 0],
+            [0, 1, 0],
+            [0, 0, 1],
+          ],
+        },
+      ),
+    ).toThrow(RangeError);
+    expect(() =>
+      classes.changeOfCoordinates(
+        { linearPart: I3(2) },
+        {
+          metric: [
+            [1.7e308, 0, 0],
+            [0, 1, 0],
+            [0, 0, 1],
+          ],
+        },
+      ),
+    ).toThrow(RangeError);
+    expect(() =>
+      plane.changeOfCoordinates(
+        { linearPart: I2(2) },
+        {
+          metric: [
+            [1.7e308, 0],
+            [0, 1],
+          ],
+        },
+      ),
+    ).toThrow(RangeError);
+  });
 });
 
 describe('a result that a double holds is given, also when the input is near the ends of the range', () => {
   for (const s of [1e200, 1e-200, 1e-320]) {
-    it.fails(
-      `angleBetweenDirections and angleBetweenPlanes of [s, 0, 0] and [s, 2s, 0], s = ${s}: atan 2 (#313)`,
-      () => {
-        near(classes.angleBetweenDirections(I3(1), [s, 0, 0], [s, 2 * s, 0]), ATAN2);
-        near(classes.angleBetweenPlanes(I3(1), [s, 0, 0], [s, 2 * s, 0]), ATAN2);
-      },
-    );
+    it(`angleBetweenDirections and angleBetweenPlanes of [s, 0, 0] and [s, 2s, 0], s = ${s}: atan 2 (#313)`, () => {
+      near(classes.angleBetweenDirections(I3(1), [s, 0, 0], [s, 2 * s, 0]), ATAN2);
+      near(classes.angleBetweenPlanes(I3(1), [s, 0, 0], [s, 2 * s, 0]), ATAN2);
+    });
   }
 
-  it.fails('angleBetweenDirections of [1e-320, 0, 0] and [0, 1e-320, 0]: 90° (#313)', () => {
+  it('angleBetweenDirections of [1e-320, 0, 0] and [0, 1e-320, 0]: 90° (#313)', () => {
     expect(classes.angleBetweenDirections(I3(1), [1e-320, 0, 0], [0, 1e-320, 0])).toBe(90);
   });
 
   for (const s of [1e200, 1e-200]) {
-    it.fails(
-      `the angles and faceNormal in the basis s·I, s = ${s}, are those of I: the basis is regular (#313)`,
-      () => {
-        near(classes.angleBetweenDirections(I3(s), [1, 0, 0], [1, 2, 0]), ATAN2);
-        near(classes.angleBetweenPlanes(I3(s), [1, 0, 0], [1, 2, 0]), ATAN2);
-        const n = classes.faceNormal(I3(s), [1, 2, 3]);
-        [1, 2, 3].forEach((x, i) => near(n[i], x / Math.sqrt(14)));
-      },
-    );
+    it(`the angles and faceNormal in the basis s·I, s = ${s}, are those of I: the basis is regular (#313)`, () => {
+      near(classes.angleBetweenDirections(I3(s), [1, 0, 0], [1, 2, 0]), ATAN2);
+      near(classes.angleBetweenPlanes(I3(s), [1, 0, 0], [1, 2, 0]), ATAN2);
+      const n = classes.faceNormal(I3(s), [1, 2, 3]);
+      [1, 2, 3].forEach((x, i) => near(n[i], x / Math.sqrt(14)));
+    });
   }
 
-  it.fails('faceNormal of (1e-320, 0, 1e-320): (√½, 0, √½) (#313)', () => {
+  it('faceNormal of (1e-320, 0, 1e-320): (√½, 0, √½) (#313)', () => {
     const n = classes.faceNormal(I3(1), [1e-320, 0, 1e-320]);
     near(n[0], Math.SQRT1_2);
     expect(n[1]).toBe(0);
@@ -205,13 +185,13 @@ describe('a result that a double holds is given, also when the input is near the
     [1e-200, 0, 0, 0, 1, 0, 0, 0, 1e200].forEach((x, k) => near(r.flat()[k], x));
   });
 
-  it.fails('reciprocalBasis of 1e-200·I: 1e200·I, both dimensions (#313)', () => {
+  it('reciprocalBasis of 1e-200·I: 1e200·I, both dimensions (#313)', () => {
     [classes.reciprocalBasis(I3(1e-200)), plane.reciprocalBasis(I2(1e-200))].forEach((r) =>
       r.forEach((row, i) => row.forEach((x, j) => near(x, i === j ? 1e200 : 0))),
     );
   });
 
-  it.fails('latticeParameters of 1e200·I and of a cell with a = 1e200, b at 45°, c = 1 (#313)', () => {
+  it('latticeParameters of 1e200·I and of a cell with a = 1e200, b at 45°, c = 1 (#313)', () => {
     expect(classes.latticeParameters(I3(1e200))).toEqual({
       a: 1e200,
       b: 1e200,
@@ -245,7 +225,7 @@ describe('a result that a double holds is given, also when the input is near the
     expect(t[2][2]).toBe(1e-320);
   });
 
-  it.fails('latticeFromParameters of the plane with edges of 1e308: the basis is regular (#313)', () => {
+  it('latticeFromParameters of the plane with edges of 1e308: the basis is regular (#313)', () => {
     const b = plane.latticeFromParameters({ a: 1e308, b: 1e308, gamma: 120 });
     near(b[0][1], -0.5e308);
     near(b[1][1], (Math.sqrt(3) / 2) * 1e308);
@@ -267,12 +247,8 @@ describe('a result that a double holds is given, also when the input is near the
     ).toHaveLength(4);
   });
 
-  // The cell check scales the columns of the basis, so it passes both cells; the distances in 1e160·I still overflow.
-  for (const [s, test, issue] of [
-    [1e160, it.fails, '#313'],
-    [1e-160, it, '#311'],
-  ] as const) {
-    test(`wyckoffDistances of p2 in s·I, s = ${s}: s times the distances in I (${issue})`, () => {
+  for (const s of [1e160, 1e-160]) {
+    it(`wyckoffDistances of p2 in s·I, s = ${s}: s times the distances in I`, () => {
       // (0.1, 0.2) to a (0, 0), b (0, ½), c (½, 0), d (½, ½) and the general position e, Euclidean, by hand.
       const expected = [Math.hypot(0.1, 0.2), Math.hypot(0.1, 0.3), Math.hypot(0.4, 0.2), Math.hypot(0.4, 0.3), 0];
       const found = plane.wyckoffDistances('p2', { point: [0.1, 0.2] }, { basis: I2(s) });
