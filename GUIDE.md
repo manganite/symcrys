@@ -204,6 +204,16 @@ resultJson`.
   edited to turn green.
 - **Safety net first.** Before a change of data or mathematics, the relevant fixture is extended
   and green. A change of a pin is listed with its reason in the pull request, then re-captured.
+- **Tolerances below the internal constants.** A function that takes a tolerance is tested at
+  tolerances below every internal constant it uses, as well as at the public thresholds. Where a
+  key and a list answer the same question, the test compares them on both sides of the tolerance:
+  the point or direction, the indices of the operations, the multiplicity and the orbit
+  (`belowInternalConstants.test.ts`).
+- **Numbers that cannot be represented.** A function with a numeric result is tested with input
+  whose result or intermediate values overflow or underflow a double (entries of 10²⁰⁰ and
+  10⁻²⁰⁰, subnormal numbers). The result is finite and right, or a RangeError (in Python a
+  `SymcrysError`); never `Infinity`, `NaN` or `null` (`representable.test.ts`,
+  `test_representable.py`).
 - **`references/`** holds transcriptions of printed tables with source and printed page. A file
   changes only by transcription from print or by correction against it; its head note states the
   source, when the transcription was made and how it was checked, and follows the state of that
