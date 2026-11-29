@@ -38,6 +38,7 @@ OPTIONS = {"setting", "axes", "unique_axis", "tolerance", "form", "box", "basis"
 INT64_FIELDS = {
     "matrix",
     "operations",
+    "indices",
     "site_symmetry_operations",
     "hkl",
     "uvw",
@@ -62,6 +63,7 @@ INT64_FIELDS = {
 INT64_FIELDS_PLANE = {
     "matrix",
     "operations",
+    "indices",
     "site_symmetry_operations",
     "lattice",
     "direction",
@@ -222,9 +224,20 @@ def replay(pin: dict[str, Any], first: Any = None) -> list[str]:
         if first is not None:
             positional[0] = first
         try:
-            got = plain(fn(*positional, **keywords), name, rules)
+            result = fn(*positional, **keywords)
         except Exception as e:  # noqa: BLE001 - reported as a difference, with the call
             return [f"{label(pin)}: raised {type(e).__name__}: {e}"]
+        if name in KEEPS_RECORDS and isinstance(positional[0], list):
+            # The caller's own records come back as they are: compared by identity, not by the rules
+            # of a result; the indices by the rules.
+            given = positional[0]
+            kept = result["operations"]
+            wrong = [i for i, k in zip(result["indices"], kept) if k is not given[int(i)]]
+            if wrong or len(kept) != len(result["indices"]):
+                return [f"{label(pin)}: the records at {wrong} are not the caller's"]
+            got = {"operations": pin["value"]["operations"], "indices": plain(result["indices"], "indices", rules)}
+        else:
+            got = plain(result, name, rules)
     found = differences(got, pin["value"], tensor=name in TENSOR_RESULTS)
     return [f"{label(pin)}{d}" for d in rules.found + found]
 
@@ -236,6 +249,9 @@ def test_the_python_layer_gives_the_pinned_answer_to_every_call(entry: str) -> N
     found = [d for p in pins for d in replay(p)]
     assert found == [], f"{len(found)} differences, the first: " + "\n".join(found[:10])
 
+
+# The functions that give back the records of a list of mappings themselves (GUIDE.md, "The Python layer").
+KEEPS_RECORDS = {"residualOperationsOf"}
 
 # The functions of a list that read the Cartesian matrices, and so take a bare array of them in symcrys.
 TAKES_BARE = {
