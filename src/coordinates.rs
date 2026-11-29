@@ -13,6 +13,8 @@ use crate::tolerances::{
     ToleranceKind, ToleranceOptions,
 };
 
+pub(crate) mod magnetic;
+
 /// Change of coordinate system `(P, p)`: `(a', b', c') = (a, b, c) · P`, `O' = O + p`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]

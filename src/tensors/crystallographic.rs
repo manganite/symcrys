@@ -19,9 +19,9 @@ use crate::linalg::Mat3;
 use crate::operations::CartesianOperation;
 use crate::operations::RawCartesianOperation;
 use crate::point_groups::core::SettingOptions;
+use crate::point_groups::crystallographic::unwrap_infallible;
 use crate::point_groups::keys::{MagneticPointGroupKey, PointGroupKey};
 use crate::tolerances::ToleranceOptions;
-use crate::unwrap_infallible;
 
 /// Metadata of a named time-even tensor property (`pyroelectric`, `ferroaxial`, `piezoelectric`,
 /// `gyrotropic`).

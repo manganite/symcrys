@@ -16,10 +16,10 @@ use super::{
 use crate::error::ErrorKind;
 use crate::error::Result;
 use crate::linalg::Mat3;
-use crate::magnetic::{CartesianOperation, unwrap_infallible};
 use crate::operations::RawCartesianOperation;
 use crate::point_groups::core::SettingOptions;
 use crate::point_groups::keys::MagneticPointGroupKey;
+use crate::point_groups::magnetic::{CartesianOperation, unwrap_infallible};
 use crate::tolerances::ToleranceOptions;
 
 /// Metadata of a named magnetic tensor property (`pyroelectric`, ..., `piezomagnetic`).
