@@ -6,6 +6,31 @@ All notable changes to symcrys are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-11-29
+
+The three reviews of 0.15.0 carried out (#234): input that was answered silently and wrongly is
+refused or answered right (a tolerance below the accuracy of the operations, #235; integers beyond
+2⁵³, #236; Python input whose conversion changed its meaning, #237; a cell that contradicts the
+plane group, #238); the contracts of the entry points agree (#239, #273); tensors are rotated as a
+stack, and a form says how large its coefficients are (#240, #241); the library data are computed
+wherever `GUIDE.md` asks it (#233). The installed npm package and the Python package on Windows,
+macOS and Linux arm64 are tested in CI (#242). Seven changes break callers; each is marked
+**Breaking** below, and the table says what a caller changes.
+
+| Where                                              | 0.15.0                                                                                                 | 0.16.0: what a caller changes                                                                                                   |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| all three entry points                             | `residualOperations(operations, basis)` (Python `residual_operations`)                                 | `residualOperationsOf(operations, basis)` (Python `residual_operations_of`)                                                     |
+| `symcrys/plane` (types)                            | `pointGroupOf` and `planeGroupOf` typed without `undefined`                                            | typed `… \| undefined` (Python `Optional`), as in the point-group entry points: check the result                                |
+| `symcrys/magnetic`                                 | `changeOfCoordinates` drops `timeReversal`; matched by index                                           | the result keeps `timeReversal` when every operation gives it: give it on every operation or on none                            |
+| `symcrys/plane`                                    | `wyckoffDistances` measures in any `basis`                                                             | the basis keeps the cell restrictions of the group, within the new option `tolerance`                                           |
+| site symmetry and orbits of a direction or a point | the tolerance bounds how far an operation moves it, twice its distance from a mirror or a twofold axis | the tolerance bounds its distance from the element: half the tolerance of 0.15.0 accepts what it accepted for those elements    |
+| operation records                                  | a field the record does not take is ignored                                                            | refused: pass `{ matrix, cartesian }` (with `timeReversal` in `symcrys/magnetic`; `{ matrix, translation }` in `symcrys/plane`) |
+| `PlaneCellOperation` (types)                       | no field `timeReversal`                                                                                | `timeReversal?: false`: a `timeReversal` typed `boolean` is a type error; write `false as const` or leave it out                |
+
+Input refused now that 0.15.0 answered is listed under "Fixed": among it `timeReversal` in an
+operation of `symcrys/plane` (`false` too, except in `residualOperationsOf`), and a list that
+generates no finite group in `isEnantiomorphicOf`.
+
 ### Added
 
 - `TensorForm.largestCoefficient` (Python `largest_coefficient`): the largest magnitude of a
@@ -1471,7 +1496,8 @@ k=None, l=None)` (new in this version).
 - Project scaffold: TypeScript build to `dist/` (ES modules with type declarations), tests, lint,
   format check, CI and release workflow. The only export so far is `VERSION`.
 
-[Unreleased]: https://github.com/manganite/symcrys/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/manganite/symcrys/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/manganite/symcrys/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/manganite/symcrys/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/manganite/symcrys/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/manganite/symcrys/compare/v0.12.0...v0.13.0
