@@ -68,4 +68,14 @@ export default defineConfig([
     files: ['docs/examples/browser/**'],
     languageOptions: { globals: globals.browser },
   },
+  {
+    // The checks of the installed package (scripts/check-package.mjs): browser.js runs in a page, and
+    // require.cjs loads the package by require, as a CommonJS user does.
+    files: ['scripts/check-package/browser.js'],
+    languageOptions: { globals: globals.browser },
+  },
+  {
+    files: ['scripts/check-package/require.cjs'],
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
 ]);

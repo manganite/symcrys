@@ -23,5 +23,8 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["packages/ts/src", "scripts", "vitest.config.ts", "eslint.config.js"]
+  "include": ["packages/ts/src", "scripts", "vitest.config.ts", "eslint.config.js"],
+  // Copied into an empty project and checked there against the installed tarball
+  // (scripts/check-package.mjs): 'symcrys' does not resolve to the build of this checkout.
+  "exclude": ["scripts/check-package"]
 }

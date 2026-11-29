@@ -69,6 +69,11 @@ jobs:
       - name: Pack
         id: pack
         run: echo "file=$(npm pack --silent --ignore-scripts -w symcrys)" >> "$GITHUB_OUTPUT"
+      # The tarball just packed, installed and run as in the gate package of ci.yml.
+      - name: Check the tarball
+        env:
+          FILE: ${{ steps.pack.outputs.file }}
+        run: npm run check:package -- "${FILE}"
       # The Python package carries the dist/ just checked (bundle:python checks the versions).
       - name: Python gate and build
         env:
