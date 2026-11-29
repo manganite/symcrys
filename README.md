@@ -189,7 +189,8 @@ What this rests on:
    deployment branches and tags limited to tags `v*.*.*`.
 2. pypi.org, project `symcrys` › Publishing: the trusted publisher with owner `manganite`,
    repository `symcrys`, workflow `release.yml`, environment `pypi`.
-3. `python (3.10)` and `python (3.x)` among the required checks of the ruleset `main`.
+3. The checks of the gate `python` among the required checks of the ruleset `main` (`CLAUDE.md`,
+   "Repository settings").
 
 ## Licence
 
