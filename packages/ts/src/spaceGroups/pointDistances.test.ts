@@ -113,21 +113,18 @@ describe('wyckoffDistances of the plane at point positions in sheared bases (#33
     expect(cases).toBe(240);
   });
 
-  it.fails(
-    'a nearest point of a line too far along it to be given is named as such, not as Infinity translations (#333)',
-    () => {
-      expect(() =>
-        plane.wyckoffDistances(
-          'pm',
-          { point: [0.1, 0.2] },
-          {
-            basis: [
-              [1e300, 1e-308],
-              [0, 1e-300],
-            ],
-          },
-        ),
-      ).toThrow(/lies 2\^52 or more lattice translations along the line/);
-    },
-  );
+  it('a nearest point of a line too far along it to be given is named as such, not as Infinity translations (#333)', () => {
+    expect(() =>
+      plane.wyckoffDistances(
+        'pm',
+        { point: [0.1, 0.2] },
+        {
+          basis: [
+            [1e300, 1e-308],
+            [0, 1e-300],
+          ],
+        },
+      ),
+    ).toThrow(/lies 2\^52 or more lattice translations along the line/);
+  });
 });
