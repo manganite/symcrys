@@ -23,5 +23,9 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["packages/ts/src", "scripts", "vitest.config.ts", "eslint.config.js"]
+  "include": ["packages/ts/src", "scripts", "vitest.config.ts", "eslint.config.js"],
+  // Copied into an empty project and run there against the installed tarball
+  // (scripts/check-package.mjs): 'symcrys' resolves only after the build, which the gate typecheck
+  // precedes, and browser.js needs the DOM.
+  "exclude": ["scripts/check-package"]
 }
