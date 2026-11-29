@@ -8,21 +8,20 @@ use crate::tensors::property_table::{
     MAGNETIC_TENSOR_PROPERTY_NAMES, MagneticTensorPropertyName, TENSOR_PROPERTY_NAMES,
     TensorPropertyName,
 };
-use crate::tensors::tensor_form::{allows_tensor, caller_validated_group, check_spec};
+use crate::tensors::tensor_form::{allows_tensor, caller_validated_group};
 use crate::tolerances::ToleranceOptions;
 
 pub(crate) fn allows_property_raw(
     key: MagneticPointGroupKey,
     prop: MagneticTensorPropertyName,
 ) -> Result<bool> {
-    let spec = prop.raw_spec();
-    let perms = check_spec(spec)?;
+    let spec = prop.raw_spec().validate()?;
     let ops = operations_raw(key, &SettingOptions::default().with_index(1))?;
     let raw: Vec<RawCartesianOperation> = ops
         .iter()
         .map(|o| RawCartesianOperation::magnetic(o.cartesian, o.time_reversal))
         .collect();
-    Ok(allows_tensor(&raw, spec, &perms))
+    Ok(allows_tensor(&raw, &spec))
 }
 
 pub(crate) fn allows_property_of_raw(
@@ -30,10 +29,9 @@ pub(crate) fn allows_property_of_raw(
     prop: MagneticTensorPropertyName,
     options: ToleranceOptions,
 ) -> Result<bool> {
-    let spec = prop.raw_spec();
-    let perms = check_spec(spec)?;
+    let spec = prop.raw_spec().validate()?;
     let group = caller_validated_group(operations, options)?;
-    Ok(allows_tensor(group.operations(), spec, &perms))
+    Ok(allows_tensor(group.operations(), &spec))
 }
 
 pub(crate) fn allowed_properties_class_raw(
@@ -68,9 +66,8 @@ pub(crate) fn allowed_properties_class_of_raw(
     let mut out = Vec::new();
     for &p in &TENSOR_PROPERTY_NAMES {
         let mp: MagneticTensorPropertyName = p.into();
-        let spec = mp.raw_spec();
-        let perms = check_spec(spec)?;
-        if allows_tensor(group.operations(), spec, &perms) {
+        let spec = mp.raw_spec().validate()?;
+        if allows_tensor(group.operations(), &spec) {
             out.push(p);
         }
     }
@@ -84,9 +81,8 @@ pub(crate) fn allowed_properties_magnetic_of_raw(
     let group = caller_validated_group(operations, options)?;
     let mut out = Vec::new();
     for &p in &MAGNETIC_TENSOR_PROPERTY_NAMES {
-        let spec = p.raw_spec();
-        let perms = check_spec(spec)?;
-        if allows_tensor(group.operations(), spec, &perms) {
+        let spec = p.raw_spec().validate()?;
+        if allows_tensor(group.operations(), &spec) {
             out.push(p);
         }
     }

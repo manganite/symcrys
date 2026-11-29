@@ -295,14 +295,80 @@ pub(crate) struct SignedPermutation {
     pub sign: f64,
 }
 
-pub(crate) fn check_spec(spec: RawTensorSpec) -> Result<Vec<SignedPermutation>> {
-    if spec.rank > 4 {
-        return Err(SymcrysError::new(
-            ErrorKind::InvalidInput,
-            format!("Tensor rank must be 0 to 4, not {}", spec.rank),
-        ));
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub(super) enum TensorRank {
+    Zero,
+    One,
+    Two,
+    Three,
+    Four,
+}
+
+impl TensorRank {
+    const fn as_u8(self) -> u8 {
+        self as u8
     }
-    let rank = usize::from(spec.rank);
+
+    pub(super) const fn as_usize(self) -> usize {
+        self.as_u8() as usize
+    }
+
+    pub(super) const fn dimension(self) -> usize {
+        3_usize.pow(self.as_u8() as u32)
+    }
+}
+
+impl std::fmt::Display for TensorRank {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.as_u8().fmt(f)
+    }
+}
+
+pub(super) struct ValidatedTensorSpec {
+    pub(super) rank: TensorRank,
+    kind: TensorKind,
+    time_parity: TimeParity,
+    pub(super) intrinsic: IntrinsicSymmetry,
+    permutations: Vec<SignedPermutation>,
+}
+
+impl ValidatedTensorSpec {
+    pub(super) fn permutations(&self) -> &[SignedPermutation] {
+        &self.permutations
+    }
+}
+
+impl RawTensorSpec {
+    pub(super) fn validate(self) -> Result<ValidatedTensorSpec> {
+        let rank = match self.rank {
+            0 => TensorRank::Zero,
+            1 => TensorRank::One,
+            2 => TensorRank::Two,
+            3 => TensorRank::Three,
+            4 => TensorRank::Four,
+            _ => {
+                return Err(SymcrysError::new(
+                    ErrorKind::InvalidInput,
+                    format!("Tensor rank must be 0 to 4, not {}", self.rank),
+                ));
+            }
+        };
+        Ok(ValidatedTensorSpec {
+            rank,
+            kind: self.kind,
+            time_parity: self.time_parity,
+            intrinsic: self.intrinsic,
+            permutations: intrinsic_permutations(rank, self.intrinsic)?,
+        })
+    }
+}
+
+fn intrinsic_permutations(
+    rank: TensorRank,
+    intrinsic: IntrinsicSymmetry,
+) -> Result<Vec<SignedPermutation>> {
+    let rank = rank.as_usize();
     let swap = |a: usize, b: usize, sign: f64| -> SignedPermutation {
         let mut perm: Vec<usize> = (0..rank).collect();
         perm.swap(a, b);
@@ -314,14 +380,11 @@ pub(crate) fn check_spec(spec: RawTensorSpec) -> Result<Vec<SignedPermutation>> 
         } else {
             Err(SymcrysError::new(
                 ErrorKind::InvalidInput,
-                format!(
-                    "Intrinsic symmetry {:?} needs {what}, not rank {rank}",
-                    spec.intrinsic
-                ),
+                format!("Intrinsic symmetry {intrinsic:?} needs {what}, not rank {rank}"),
             ))
         }
     };
-    match spec.intrinsic {
+    match intrinsic {
         IntrinsicSymmetry::None => Ok(Vec::new()),
         IntrinsicSymmetry::SymmetricFirstPair => {
             needs(rank >= 2, "rank 2 or more")?;
@@ -357,8 +420,9 @@ pub(crate) fn check_spec(spec: RawTensorSpec) -> Result<Vec<SignedPermutation>> 
     }
 }
 
-pub(crate) fn digits_table(rank: usize) -> Vec<Vec<usize>> {
-    let dim = 3_usize.pow(u32::try_from(rank).expect("rank <= 4"));
+fn digits_table(rank: TensorRank) -> Vec<Vec<usize>> {
+    let dim = rank.dimension();
+    let rank = rank.as_usize();
     (0..dim)
         .map(|mut flat| {
             let mut d = vec![0_usize; rank];
@@ -403,7 +467,10 @@ fn perm_orbit(
     Some(out)
 }
 
-fn signed_operations(group: &[RawCartesianOperation], spec: RawTensorSpec) -> Vec<([f64; 9], f64)> {
+fn signed_operations(
+    group: &[RawCartesianOperation],
+    spec: &ValidatedTensorSpec,
+) -> Vec<([f64; 9], f64)> {
     group
         .iter()
         .map(|op| {
@@ -433,21 +500,17 @@ fn signed_operations(group: &[RawCartesianOperation], spec: RawTensorSpec) -> Ve
         .collect()
 }
 
-pub(crate) fn allows_tensor(
-    group: &[RawCartesianOperation],
-    spec: RawTensorSpec,
-    perms: &[SignedPermutation],
-) -> bool {
-    let rank = usize::from(spec.rank);
-    let dim = 3_usize.pow(u32::from(spec.rank));
-    let digits = digits_table(rank);
+pub(super) fn allows_tensor(group: &[RawCartesianOperation], spec: &ValidatedTensorSpec) -> bool {
+    let rank = spec.rank.as_usize();
+    let dim = spec.rank.dimension();
+    let digits = digits_table(spec.rank);
     let ops = signed_operations(group, spec);
     #[allow(clippy::cast_precision_loss)]
     let group_len = ops.len() as f64;
     let mut tr = 0.0_f64;
 
     for seed in 0..dim {
-        let Some(members) = perm_orbit(seed, rank, perms, &digits) else {
+        let Some(members) = perm_orbit(seed, rank, spec.permutations(), &digits) else {
             continue;
         };
         if seed != members[0].0 {
@@ -518,15 +581,14 @@ fn snap_entry(x: f64) -> f64 {
     }
 }
 
-pub(crate) fn project_tensor(
+fn project_tensor(
     group: &[RawCartesianOperation],
-    spec: RawTensorSpec,
-    perms: &[SignedPermutation],
+    spec: &ValidatedTensorSpec,
     deviation: f64,
 ) -> Result<TensorForm> {
-    let rank = usize::from(spec.rank);
-    let dim = 3_usize.pow(u32::from(spec.rank));
-    let digits = digits_table(rank);
+    let rank = spec.rank.as_usize();
+    let dim = spec.rank.dimension();
+    let digits = digits_table(spec.rank);
     let ops = signed_operations(group, spec);
     #[allow(clippy::cast_precision_loss)]
     let inv_ops = 1.0 / (ops.len() as f64);
@@ -535,7 +597,7 @@ pub(crate) fn project_tensor(
     let mut tr = 0.0_f64;
 
     for seed in 0..dim {
-        let Some(members) = perm_orbit(seed, rank, perms, &digits) else {
+        let Some(members) = perm_orbit(seed, rank, spec.permutations(), &digits) else {
             continue;
         };
         if seed != members[0].0 {
@@ -602,7 +664,7 @@ pub(crate) fn project_tensor(
         .fold(0.0_f64, |acc, &x| acc.max(x.abs()));
 
     Ok(TensorForm {
-        rank: spec.rank,
+        rank: spec.rank.as_u8(),
         basis,
         parameters,
         relations,
@@ -623,13 +685,13 @@ pub(crate) fn tensor_form_raw(
     spec: RawTensorSpec,
     options: &SettingOptions,
 ) -> Result<TensorForm> {
-    let perms = check_spec(spec)?;
+    let spec = spec.validate()?;
     let ops = operations_raw(key, options)?;
     let raw: Vec<RawCartesianOperation> = ops
         .iter()
         .map(|o| RawCartesianOperation::magnetic(o.cartesian, o.time_reversal))
         .collect();
-    project_tensor(&raw, spec, &perms, 0.0)
+    project_tensor(&raw, &spec, 0.0)
 }
 
 pub(crate) fn tensor_form_of_raw(
@@ -637,13 +699,13 @@ pub(crate) fn tensor_form_of_raw(
     spec: RawTensorSpec,
     options: ToleranceOptions,
 ) -> Result<TensorForm> {
-    let perms = check_spec(spec)?;
+    let spec = spec.validate()?;
     let group = caller_validated_group(operations, options)?;
-    project_tensor(group.operations(), spec, &perms, group.deviation())
+    project_tensor(group.operations(), &spec, group.deviation())
 }
 
-fn check_tensor_slice(tensor: &[f64], rank: u8, who: &str) -> Result<()> {
-    let dim = 3_usize.pow(u32::from(rank));
+fn check_tensor_slice(tensor: &[f64], rank: TensorRank, who: &str) -> Result<()> {
+    let dim = rank.dimension();
     if tensor.len() != dim {
         return Err(SymcrysError::new(
             ErrorKind::InvalidInput,
@@ -662,12 +724,18 @@ fn check_tensor_slice(tensor: &[f64], rank: u8, who: &str) -> Result<()> {
     Ok(())
 }
 
-fn rotate_one(tensor: &[f64], m: [f64; 9], factor: f64, rank: u8, who: &str) -> Result<Vec<f64>> {
-    let r = usize::from(rank);
-    let dim = 3_usize.pow(u32::from(rank));
+fn rotate_one(
+    tensor: &[f64],
+    m: [f64; 9],
+    factor: f64,
+    rank: TensorRank,
+    who: &str,
+) -> Result<Vec<f64>> {
+    let r = rank.as_u8();
+    let dim = rank.dimension();
     let mut current: Vec<f64> = tensor.iter().map(|&x| clean_zero(x)).collect();
     for k in 0..r {
-        let stride = 3_usize.pow(u32::try_from(r - 1 - k).expect("k < r <= 4"));
+        let stride = 3_usize.pow(u32::from(r - 1 - k));
         let mut next = vec![0.0_f64; dim];
         for (flat, slot) in next.iter_mut().enumerate() {
             let a = (flat / stride) % 3;
@@ -697,7 +765,7 @@ pub(crate) fn rotate_tensor_raw(
     spec: RawTensorSpec,
     options: ToleranceOptions,
 ) -> Result<Vec<f64>> {
-    check_spec(spec)?;
+    let spec = spec.validate()?;
     let tol = options.resolve(ToleranceKind::Operations)?;
     check_orthogonal_within(rotation, "The rotation", tol)?;
     check_tensor_slice(tensor, spec.rank, "rotate_tensor")?;
@@ -726,7 +794,7 @@ pub(crate) fn rotate_tensors_raw(
     spec: RawTensorSpec,
     options: ToleranceOptions,
 ) -> Result<Vec<Vec<f64>>> {
-    check_spec(spec)?;
+    let spec = spec.validate()?;
     let tol = options.resolve(ToleranceKind::Operations)?;
     let prepared: Vec<([f64; 9], f64)> = match rotation {
         RotationInput::Single(r) => {

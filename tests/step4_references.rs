@@ -567,6 +567,34 @@ fn representable_overflow_and_voigt_round_trip_checks() {
 }
 
 #[test]
+fn tensor_rank_is_checked_before_component_arithmetic() {
+    use symcrys::IDENTITY;
+
+    let invalid = TensorSpec::new(u8::MAX, TensorKind::Polar);
+    for error in [
+        tensor_form(PointGroupKey::Pg1, invalid).unwrap_err(),
+        rotate_tensor(&[], IDENTITY, invalid).unwrap_err(),
+        symcrys::to_voigt(&[], invalid).unwrap_err(),
+        symcrys::from_voigt(&VoigtArray::Rank2([0.0; 6]), invalid).unwrap_err(),
+    ] {
+        assert_eq!(error.kind(), ErrorKind::InvalidInput);
+        assert_eq!(error.message(), "Tensor rank must be 0 to 4, not 255");
+    }
+
+    let scalar = TensorSpec::new(0, TensorKind::Polar);
+    assert_eq!(rotate_tensor(&[2.0], IDENTITY, scalar).unwrap(), vec![2.0]);
+    assert_eq!(tensor_form(PointGroupKey::Pg1, scalar).unwrap().rank, 0);
+
+    let asymmetric_scalar = scalar.with_intrinsic(IntrinsicSymmetry::SymmetricPairs);
+    assert_eq!(
+        tensor_form(PointGroupKey::Pg1, asymmetric_scalar)
+            .unwrap_err()
+            .kind(),
+        ErrorKind::InvalidInput
+    );
+}
+
+#[test]
 fn api_pins_for_step4_crystallographic_and_magnetic_tensors() {
     let pins = load_pins();
     let mut checked = 0_usize;

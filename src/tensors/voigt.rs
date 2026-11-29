@@ -4,7 +4,7 @@ use crate::error::{ErrorKind, Result, SymcrysError};
 use crate::linalg::clean_zero;
 use crate::tensors::property_table::MagneticTensorPropertyName;
 use crate::tensors::tensor_form::{
-    IntrinsicSymmetry, RawTensorSpec, SignedPermutation, check_spec,
+    IntrinsicSymmetry, RawTensorSpec, SignedPermutation, TensorRank, ValidatedTensorSpec,
 };
 use crate::tolerances::{ToleranceKind, ToleranceOptions};
 
@@ -135,10 +135,10 @@ struct Layout {
     shape: VoigtShape,
 }
 
-fn layout_of(spec: RawTensorSpec, who: &str) -> Result<Layout> {
+fn layout_of(spec: &ValidatedTensorSpec, who: &str) -> Result<Layout> {
     match (spec.rank, spec.intrinsic) {
         (
-            2,
+            TensorRank::Two,
             IntrinsicSymmetry::SymmetricFirstPair
             | IntrinsicSymmetry::SymmetricLastPair
             | IntrinsicSymmetry::TotallySymmetric,
@@ -147,20 +147,21 @@ fn layout_of(spec: RawTensorSpec, who: &str) -> Result<Layout> {
             pairs: &[0],
             shape: VoigtShape::Vec6,
         }),
-        (3, IntrinsicSymmetry::SymmetricLastPair | IntrinsicSymmetry::TotallySymmetric) => {
-            Ok(Layout {
-                rank: 3,
-                pairs: &[1],
-                shape: VoigtShape::Mat3x6,
-            })
-        }
-        (3, IntrinsicSymmetry::SymmetricFirstPair) => Ok(Layout {
+        (
+            TensorRank::Three,
+            IntrinsicSymmetry::SymmetricLastPair | IntrinsicSymmetry::TotallySymmetric,
+        ) => Ok(Layout {
+            rank: 3,
+            pairs: &[1],
+            shape: VoigtShape::Mat3x6,
+        }),
+        (TensorRank::Three, IntrinsicSymmetry::SymmetricFirstPair) => Ok(Layout {
             rank: 3,
             pairs: &[0],
             shape: VoigtShape::Mat6x3,
         }),
         (
-            4,
+            TensorRank::Four,
             IntrinsicSymmetry::SymmetricPairs
             | IntrinsicSymmetry::SymmetricPairsExchangeable
             | IntrinsicSymmetry::TotallySymmetric,
@@ -294,15 +295,15 @@ pub(crate) fn to_voigt_raw(
     options: &VoigtOptions,
 ) -> Result<VoigtArray> {
     let who = "to_voigt";
-    let perms = check_spec(spec)?;
-    let layout = layout_of(spec, who)?;
+    let spec = spec.validate()?;
+    let layout = layout_of(&spec, who)?;
     let factors = factors_of(prop, layout, options, who)?;
     let tolerance = ToleranceOptions {
         tolerance: options.tolerance,
     }
     .resolve(ToleranceKind::Metric)?;
 
-    let dim = 3_usize.pow(u32::from(spec.rank));
+    let dim = spec.rank.dimension();
     if tensor.len() != dim || !tensor.iter().all(|x| x.is_finite()) {
         return Err(SymcrysError::new(
             ErrorKind::InvalidInput,
@@ -312,7 +313,7 @@ pub(crate) fn to_voigt_raw(
             ),
         ));
     }
-    check_symmetry(tensor, layout.rank, &perms, tolerance, who)?;
+    check_symmetry(tensor, layout.rank, spec.permutations(), tolerance, who)?;
 
     let mut out = match layout.shape {
         VoigtShape::Vec6 => VoigtArray::Rank2([0.0; 6]),
@@ -357,8 +358,8 @@ pub(crate) fn from_voigt_raw(
     options: &VoigtOptions,
 ) -> Result<Vec<f64>> {
     let who = "from_voigt";
-    let perms = check_spec(spec)?;
-    let layout = layout_of(spec, who)?;
+    let spec = spec.validate()?;
+    let layout = layout_of(&spec, who)?;
     let factors = factors_of(prop, layout, options, who)?;
     let tolerance = ToleranceOptions {
         tolerance: options.tolerance,
@@ -395,7 +396,7 @@ pub(crate) fn from_voigt_raw(
         ));
     }
 
-    let dim = 3_usize.pow(u32::from(spec.rank));
+    let dim = spec.rank.dimension();
     let mut out = vec![0.0_f64; dim];
     for (o, slot) in out.iter_mut().enumerate() {
         let (idx, _, factor) = voigt_index(o, layout, &factors);
@@ -408,6 +409,6 @@ pub(crate) fn from_voigt_raw(
         *slot = clean_zero(v / factor);
     }
 
-    check_symmetry(&out, layout.rank, &perms, tolerance, who)?;
+    check_symmetry(&out, layout.rank, spec.permutations(), tolerance, who)?;
     Ok(out)
 }
