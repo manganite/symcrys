@@ -1,5 +1,7 @@
 [workspace]
 members = ["crates/symcrys-next"]
+# Plain `cargo test`, `cargo clippy` and `cargo bench` at the root cover every crate.
+default-members = [".", "crates/symcrys-next"]
 
 [workspace.package]
 edition = "2024"

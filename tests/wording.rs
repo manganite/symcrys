@@ -18,10 +18,15 @@ fn skipped(path: &str) -> bool {
             .any(|ext| path.ends_with(ext))
 }
 
+/// Test-only files: under `tests/` or `benches/` of the root crate or of a crate in `crates/`, and
+/// fixtures.
 fn is_test(path: &str) -> bool {
-    ["tests/", "benches/"]
-        .iter()
-        .any(|dir| path.starts_with(dir) || path.contains(&format!("/{dir}")))
+    let in_crate = path
+        .strip_prefix("crates/")
+        .and_then(|rest| rest.split_once('/'))
+        .map_or(path, |(_, rest)| rest);
+    in_crate.starts_with("tests/")
+        || in_crate.starts_with("benches/")
         || path.ends_with(".fixtures.json")
 }
 
@@ -339,6 +344,8 @@ fn each_rule_finds_its_pattern_and_leaves_lookalikes_alone() {
     assert_eq!(check_text("tests/a.rs", "// decided on #5").len(), 1);
     let one = |path: &str, text: &str| check_text(path, text).len() == 1;
     assert!(one("crates/x/src/a.rs", "// see #12"));
+    assert!(one("src/x/tests/a.rs", "// see #12"));
+    assert!(one("crates/x/src/tests/a.rs", "// see #12"));
     assert_eq!(check_text("crates/x/tests/a.rs", "// see #12").len(), 0);
     assert!(one(
         "crates/x/src/a.rs",

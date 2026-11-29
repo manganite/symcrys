@@ -1,6 +1,7 @@
 //! The Markdown of the transcriptions in `references/`: a title, a head note with the source,
 //! sections under headings, `name: value` fields, and pipe tables with a header row and a separator
-//! row, in which `\|` is a literal bar.
+//! row, in which `\|` is a literal bar. Lines inside code fences (three backticks) are neither headings nor
+//! table rows.
 
 /// A transcription: its lines, with the headings indexed.
 pub struct Document {
@@ -34,39 +35,63 @@ impl Document {
         }
     }
 
-    /// The title: the text of the first line, which is a level-1 heading.
+    /// The title: the text of the first line, which is a level-1 heading with text.
     pub fn title(&self) -> Option<&str> {
-        self.lines.first()?.strip_prefix("# ")
+        let title = self.lines.first()?.strip_prefix("# ")?.trim();
+        (!title.is_empty()).then_some(title)
     }
 
-    /// The source of the transcription: the text after the first `Source:` of the head note, or,
-    /// for several sources, the list items after `Sources:`.
+    /// The head note: the lines between the title and the first heading.
+    pub fn head_note(&self) -> &[String] {
+        let headings = self.headings();
+        let end = headings.iter().map(|&(i, _)| i).find(|&i| i > 0);
+        &self.lines[1.min(self.lines.len())..end.unwrap_or(self.lines.len())]
+    }
+
+    /// The source of the transcription, from its head note: the paragraph after `Source:`, or, for
+    /// several sources, the list after `Sources:`, joined into one line.
     pub fn source(&self) -> Option<String> {
-        let (i, rest) = self.lines.iter().enumerate().find_map(|(i, l)| {
+        let note = self.head_note();
+        let (i, rest) = note.iter().enumerate().find_map(|(i, l)| {
             l.strip_prefix("Source:")
                 .or_else(|| l.strip_prefix("Sources:"))
                 .map(|rest| (i, rest.trim()))
         })?;
-        if !rest.is_empty() {
-            return Some(rest.to_string());
+        let mut parts: Vec<&str> = Vec::new();
+        if rest.is_empty() {
+            parts.extend(
+                note[i + 1..]
+                    .iter()
+                    .skip_while(|l| l.trim().is_empty())
+                    .take_while(|l| l.starts_with("- ") || l.starts_with("  "))
+                    .map(|l| l.trim()),
+            );
+        } else {
+            parts.push(rest);
+            parts.extend(
+                note[i + 1..]
+                    .iter()
+                    .take_while(|l| !l.trim().is_empty())
+                    .map(|l| l.trim()),
+            );
         }
-        let items: Vec<&str> = self.lines[i + 1..]
+        (!parts.is_empty()).then(|| parts.join(" "))
+    }
+
+    /// The headings outside code fences: line index and level.
+    fn headings(&self) -> Vec<(usize, usize)> {
+        let code = in_code(&self.lines);
+        self.lines
             .iter()
-            .skip_while(|l| l.trim().is_empty())
-            .take_while(|l| l.starts_with("- ") || l.starts_with("  "))
-            .map(|l| l.trim())
-            .collect();
-        (!items.is_empty()).then(|| items.join(" "))
+            .enumerate()
+            .filter(|&(i, _)| !code[i])
+            .filter_map(|(i, l)| heading_level(l).map(|level| (i, level)))
+            .collect()
     }
 
     /// The sections, in order.
     pub fn sections(&self) -> Vec<Section<'_>> {
-        let headings: Vec<(usize, usize)> = self
-            .lines
-            .iter()
-            .enumerate()
-            .filter_map(|(i, l)| heading_level(l).map(|level| (i, level)))
-            .collect();
+        let headings = self.headings();
         headings
             .iter()
             .enumerate()
@@ -84,11 +109,14 @@ impl Document {
             .collect()
     }
 
-    /// The first section whose heading starts with `prefix`.
-    pub fn section(&self, prefix: &str) -> Option<Section<'_>> {
-        self.sections()
-            .into_iter()
-            .find(|s| s.heading.starts_with(prefix))
+    /// The first section whose heading is `name` or begins with `name` followed by a character
+    /// that is not a letter or digit (`"Table 1"` names `Table 1: …` but not `Table 10`).
+    pub fn section(&self, name: &str) -> Option<Section<'_>> {
+        self.sections().into_iter().find(|s| {
+            s.heading
+                .strip_prefix(name)
+                .is_some_and(|rest| !rest.starts_with(char::is_alphanumeric))
+        })
     }
 
     /// Every table of the document, in order.
@@ -124,6 +152,22 @@ impl Table {
         let c = self.column(header)?;
         Some(self.rows.iter().map(|r| r[c].as_str()).collect())
     }
+}
+
+/// Which lines are inside a code fence, the fence lines included.
+fn in_code(lines: &[String]) -> Vec<bool> {
+    let mut inside = false;
+    lines
+        .iter()
+        .map(|l| {
+            if l.trim_start().starts_with("```") {
+                inside = !inside;
+                true
+            } else {
+                inside
+            }
+        })
+        .collect()
 }
 
 fn heading_level(line: &str) -> Option<usize> {
@@ -173,15 +217,17 @@ fn is_separator(line: &str) -> bool {
 /// header and the second the separator. A table without a separator, or with a row of another width
 /// than its header, is an error that names the line.
 pub fn tables(lines: &[String]) -> Result<Vec<Table>, String> {
+    let code = in_code(lines);
+    let is_row = |i: usize| !code[i] && lines[i].starts_with('|');
     let mut out = Vec::new();
     let mut i = 0;
     while i < lines.len() {
-        if !lines[i].starts_with('|') {
+        if !is_row(i) {
             i += 1;
             continue;
         }
         let start = i;
-        while i < lines.len() && lines[i].starts_with('|') {
+        while i < lines.len() && is_row(i) {
             i += 1;
         }
         let block = &lines[start..i];
