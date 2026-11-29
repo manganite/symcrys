@@ -1,22 +1,30 @@
 /**
- * Finite groups that are not crystallographic (decision A of #308): a list of orthogonal matrices
- * that is a finite group is taken by the functions of a list and computed correctly, whatever the
- * orders of its operations; a group of more than `MAX_GROUP_ORDER` (200) operations is a RangeError.
+ * Finite groups that are not crystallographic: a list of orthogonal matrices that is a finite group
+ * is taken by the functions of a list and computed correctly, whatever the orders of its operations;
+ * a group of more than `MAX_GROUP_ORDER` (200) operations is a RangeError, one of 200 is taken.
  *
- * Expected values from the structure of the groups, by hand: the cyclic group Cₙ of rotations about
- * z fixes [0, 0, 1] with all n operations (orbit 1) and a general direction with the identity alone
- * (orbit n); the dihedral group Dₙ, Cₙ with the twofold axis x, has the orbit [0, 0, ±1] (stabiliser
- * Cₙ), the orbit of [1, 0, 0] of n directions (stabiliser {1, 2ₓ}) and general orbits of 2n; the
- * rotation group I of the icosahedron (order 60) has stabilisers of order 5, 3 and 2 on its axes and
- * orbits of 12, 20 and 30. Besides, for every answer: orbit × stabiliser = order, the orbit splits
- * the indices of the group, and every operation of the site symmetry fixes the direction. The
- * groups are built with the independent algebra of testUtils.
+ * Expected values from the structure of the groups, by hand:
+ * - the cyclic group Cₙ of rotations about z fixes [0, 0, 1] with all n operations (orbit 1) and a
+ *   general direction with the identity alone (orbit n);
+ * - the dihedral group Dₙ, Cₙ with the twofold axis x, has the orbit [0, 0, ±1] (stabiliser Cₙ),
+ *   the orbit of [1, 0, 0] of n directions (stabiliser {1, 2ₓ}) and general orbits of 2n;
+ * - Cₙᵥ, Cₙ with the mirror y = 0, fixes [0, 0, 1] with all 2n operations and [1, 0, 0] with {1, m};
+ * - the rotoinversions 8̄ (order 8) and 5̄ (order 10) fix [0, 0, 1] with their 4 and 5 rotations and
+ *   map it onto −[0, 0, 1];
+ * - the rotation group I of the icosahedron (order 60, its vertices the cyclic permutations of
+ *   (0, ±1, ±φ)) has the fivefold axis (0, 1, φ) through a vertex, the threefold (1, 1, 1) through
+ *   the centre of a face and the twofold [1, 0, 0] through the middle of an edge, with stabilisers 5,
+ *   3 and 2 and orbits 12, 20 and 30.
+ * Besides, for every answer: orbit × stabiliser = order, the orbit splits the indices of the group,
+ * every operation of the site symmetry fixes the direction, and each pole of the orbit is the image
+ * of the direction under its operations. The groups are built with the independent algebra of
+ * testUtils.
  */
 
 import { describe, expect, it } from 'vitest';
 import * as classes from './index.js';
 import * as magnetic from './magnetic.js';
-import { close, rotationAbout, type M } from './testUtils/independentGroups.js';
+import { close, mirrorNormal, neg, rotationAbout, type M } from './testUtils/independentGroups.js';
 
 const Z = [0, 0, 1];
 const GENERAL = [0.31, 0.57, 0.76];
@@ -42,16 +50,19 @@ function holds(
   group: M[],
   direction: number[],
   stabiliser: number,
-  site: { readonly operations: readonly number[]; readonly multiplicity: number },
-  orbit: readonly { readonly operations: readonly number[] }[],
+  site: { readonly operations: readonly number[]; readonly multiplicity: number; readonly general: boolean },
+  orbit: readonly { readonly operations: readonly number[]; readonly direction: readonly number[] }[],
 ) {
   expect(site.operations, `[${direction}]`).toHaveLength(stabiliser);
   expect(site.multiplicity).toBe(group.length / stabiliser);
+  expect(site.general).toBe(stabiliser === 1);
   expect(orbit).toHaveLength(group.length / stabiliser);
   expect(orbit.flatMap((pole) => pole.operations).sort((a, b) => a - b)).toEqual(group.map((_, i) => i));
   const u = unit(direction);
-  for (const i of site.operations) {
-    expect(Math.max(...apply(group[i], u).map((x, k) => Math.abs(x - u[k])))).toBeLessThan(1e-12);
+  const apart = (a: number[], b: readonly number[]) => Math.max(...a.map((x, k) => Math.abs(x - b[k])));
+  for (const i of site.operations) expect(apart(apply(group[i], u), u)).toBeLessThan(1e-12);
+  for (const pole of orbit) {
+    for (const i of pole.operations) expect(apart(apply(group[i], u), pole.direction)).toBeLessThan(1e-12);
   }
 }
 
@@ -66,7 +77,6 @@ function check(group: M[], direction: number[], stabiliser: number) {
 
 describe('finite groups that are not crystallographic: site symmetry and orbit of a direction', () => {
   for (const n of [5, 7, 8, 10, 12]) {
-    // Up to order 6 the powers of an operation reach the identity within the fixed bound of 0.16.0.
     const test = n > 6 ? it.fails : it;
     test(`C${n}: [0, 0, 1] and a general direction${n > 6 ? ' (#315)' : ''}`, () => {
       const group = cyclic(n);
@@ -83,6 +93,32 @@ describe('finite groups that are not crystallographic: site symmetry and orbit o
     });
   }
 
+  for (const n of [5, 7]) {
+    const test = n > 6 ? it.fails : it;
+    test(`C${n}v: [0, 0, 1], [1, 0, 0] on a mirror and a general direction${n > 6 ? ' (#315)' : ''}`, () => {
+      const group = close([
+        { m: rotationAbout(Z, 1 / n), t: false },
+        { m: mirrorNormal([0, 1, 0]), t: false },
+      ]).map((op) => op.m);
+      expect(group).toHaveLength(2 * n);
+      check(group, Z, 2 * n);
+      check(group, [1, 0, 0], 2);
+      check(group, GENERAL, 1);
+    });
+  }
+
+  it.fails('8̄ and 5̄, rotoinversions of order 8 and 10: [0, 0, 1] and a general direction (#315)', () => {
+    for (const [n, order, rotations] of [
+      [8, 8, 4],
+      [5, 10, 5],
+    ]) {
+      const group = close([{ m: neg(rotationAbout(Z, 1 / n)), t: false }]).map((op) => op.m);
+      expect(group).toHaveLength(order);
+      check(group, Z, rotations);
+      check(group, GENERAL, 1);
+    }
+  });
+
   it('I, the rotations of the icosahedron: a fivefold, a threefold and a twofold axis', () => {
     const group = icosahedral();
     expect(group).toHaveLength(60);
@@ -92,14 +128,26 @@ describe('finite groups that are not crystallographic: site symmetry and orbit o
     check(group, GENERAL, 1);
   });
 
-  it.fails('C201, more than 200 operations, is a RangeError that names the bound (#315)', () => {
+  it.fails('C201, more than 200 operations, is a RangeError that names the bound, both entry points (#315)', () => {
     const group = Array.from({ length: 201 }, (_, k) => ({
       cartesian: rotationAbout(Z, k / 201) as unknown as classes.Mat3,
     }));
-    for (const call of [() => classes.siteSymmetryOf(group, [0, 0, 1]), () => classes.orbitOf(group, [0, 0, 1])]) {
+    const primed = group.map((op) => ({ ...op, timeReversal: false }));
+    for (const call of [
+      () => classes.siteSymmetryOf(group, [0, 0, 1]),
+      () => classes.orbitOf(group, [0, 0, 1]),
+      () => magnetic.siteSymmetryOf(primed, [0, 0, 1]),
+      () => magnetic.orbitOf(primed, [0, 0, 1]),
+    ]) {
       expect(call).toThrow(RangeError);
       expect(call).toThrow(/200/);
     }
+  });
+
+  it.fails('C200, 200 operations, is taken (#315)', () => {
+    const group = Array.from({ length: 200 }, (_, k) => rotationAbout(Z, k / 200));
+    check(group, Z, 200);
+    check(group, GENERAL, 1);
   });
 });
 
