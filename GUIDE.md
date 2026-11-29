@@ -85,6 +85,13 @@ Library code is everything in `packages/ts/src` except test-only code ("Correctn
   (`NodeNext`), and `scripts/check-dist.mjs` fails on any other import or type reference in `dist/`.
 - **One-way dependency.** symcrys knows nothing of the applications that use it. Only scripts under
   `audit/` may read sibling checkouts; they are run by hand, never by the build, the tests or CI.
+- **Integers in doubles, BigInt only to decide.** Integers of the API (indices, matrices W,
+  numerators and denominators) are computed in checked arithmetic, and a value beyond the safe
+  integers is a RangeError, not a rounded number. BigInt is computed with only for an exact
+  decision where the rounding of doubles would hide the answer (`metricCheck.ts`: det W,
+  whether W keeps a metric, and whether the product of two W, whose terms can exceed what a double
+  holds, is a given one), never for a value that is returned; ESLint allows it nowhere else.
+  Recognising a BigInt that a caller passes, to name it in an error message, is no computation.
 
 ## 5. The API
 
@@ -184,7 +191,8 @@ Library code is everything in `packages/ts/src` except test-only code ("Correctn
   by a TypedDict of the TypeScript interface's name, a named union of strings a Literal type; a list
   of operations becomes one `Operations` record of arrays (the operations of a change of coordinates
   `TransformedOperations`), an optional field of it `None` where no operation has it, and a function
-  that keeps some of the operations it is given returns them in the class given, and a tensor basis
+  that keeps some of the operations it is given returns them in the class given (a list of mappings
+  as the caller's own mappings) with their indices, and a tensor basis
   and its relations arrays of shape (3, …, 3) per tensor; input whose conversion would change its
   meaning is refused, on the raw input before it is converted (`_convert.py`, `_shared.py`): complex
   numbers, integers beyond 2⁵³ − 1, masked values, strings or objects where numbers are expected, a

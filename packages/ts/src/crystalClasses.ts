@@ -26,6 +26,9 @@ import * as wyckoff from './pointGroups/wyckoff.js';
 import * as directions from './pointGroups/directions.js';
 import type { CartesianDirection, DirectionInput } from './pointGroups/directions.js';
 import * as cell from './cell.js';
+import type { ResidualOperations } from './cell.js';
+
+export type { ResidualOperations } from './cell.js';
 import * as coordinates from './coordinates.js';
 import type { CoordinateTransformation, InverseTransformation } from './coordinates.js';
 import * as site from './siteSymmetry.js';
@@ -656,11 +659,13 @@ export function siteSymmetryOf(
 
 /**
  * The site symmetry of a face (field `hkl`), a lattice direction (`uvw`) or a Cartesian
- * direction (`cartesian`) under a crystal class in a setting: `siteSymmetryOf` applied to
- * `operations(key, options)`, so the indices refer to those operations; `direction` of the result is
- * the Cartesian unit vector (for a face its normal, `latticeBasis`). Throws a RangeError unless
- * exactly one of the three is given, for indices that are not three integers not all zero, and as
- * `siteSymmetryOf` does.
+ * direction (`cartesian`) under a crystal class in a setting; the indices refer to
+ * `operations(key, options)`. A face or a lattice direction is integer, and so is decided exactly:
+ * the operations whose integer matrix W fixes it (W·u = u, h·W⁻¹ = h); `tolerance` is checked and
+ * not used there. A Cartesian direction is read as `siteSymmetryOf` reads it, within `tolerance`.
+ * `direction` of the result is the Cartesian unit vector (for a face its normal, `latticeBasis`).
+ * Throws a RangeError unless exactly one of the three is given, for indices that are not three
+ * integers not all zero, and as `siteSymmetryOf` does.
  *
  * @remarks A bare array, which could be either kind of vector, is a RangeError.
  */
@@ -711,8 +716,10 @@ export function wyckoffPositions(key: PointGroupKey, options?: SettingOptions): 
 /**
  * The Wyckoff position of a face (field `hkl`), a lattice direction (`uvw`) or a Cartesian
  * direction (`cartesian`) in a crystal class: the position whose site symmetry is conjugate to that of the
- * direction (ITA's definition). `tolerance` as for `siteSymmetryOf`. Throws a RangeError as
- * `siteSymmetry` does, and if the operations found within the tolerance match no position.
+ * direction (ITA's definition), the site symmetry decided as `siteSymmetry` decides it: a face or a
+ * lattice direction exactly, `tolerance` checked and not used; a Cartesian direction within
+ * `tolerance`, as for `siteSymmetryOf`. Throws a RangeError as `siteSymmetry` does, and if the
+ * operations found within the tolerance match no position.
  */
 export function wyckoffPosition(
   key: PointGroupKey,
@@ -769,18 +776,22 @@ export function latticeBasis(key: PointGroupKey, options?: SettingOptions): Mat3
 /**
  * The operations of a list that keep the metric of a cell: W with WᵀGW = G, G the metric tensor
  * of `basis`. The operations are read by `matrix`, the integer matrix W on lattice coordinates, as
- * `operations` gives them; the list is taken as it is and the kept operations are the ones of the list, in its
- * order. The deviation is measured in the Cartesian frame, the largest entry of RᵀR − 1 for
- * R = B·W·B⁻¹ (`tolerance`, default `EPSILON`), so it does not depend on the basis of the cell;
- * where rounding could hide the answer it is decided exactly for the numbers given. Throws a
- * RangeError for a W with det W ≠ ±1. An operation combined with time reversal belongs to the
- * magnetic API.
+ * `operations` gives them; the list is taken as it is. The result is the kept records of the caller
+ * (`operations`, as they are, other fields included) and their indices in the list (`indices`,
+ * ascending), so that data of the caller's own can be filtered in step. The deviation is measured in
+ * the Cartesian frame, the largest entry of RᵀR − 1 for R = B·W·B⁻¹ (`tolerance`, default
+ * `EPSILON`), so it does not depend on the basis of the cell; where rounding could hide the answer
+ * it is decided exactly for the numbers given. The tolerance is not transitive: where two kept
+ * operations have a product that stands in the list and is dropped, the tolerance lies between two
+ * distortions of the cell, and a RangeError names the three (pass a smaller or a larger tolerance).
+ * Throws a RangeError as well for a W with det W ≠ ±1. An operation combined with time reversal
+ * belongs to the magnetic API.
  */
 export function residualOperationsOf<T extends CellOperation>(
   operations: readonly T[],
   basis: Mat3,
   options?: ToleranceOptions,
-): readonly T[] {
+): ResidualOperations<T> {
   checkArgumentCount('residualOperationsOf', arguments.length, 3);
   checkUnitary(operations);
   return cell.residualOperationsOf(operations, basis, options);

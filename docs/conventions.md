@@ -537,8 +537,8 @@ space group is not read as one of a plane group.
 
 Every result of the API is frozen, nested arrays and objects included, and typed `readonly`; a
 caller who wants to change one copies it (`entryPoints.test.ts` calls every function of the three
-entry points). `residualOperationsOf` freezes its list, not the operations in it, which are
-the caller's. "Not found" is `undefined`, never `null` (`findPointGroup`, `pointGroupOf`,
+entry points). `residualOperationsOf` freezes its result and the list in it, not the operations,
+which are the caller's. "Not found" is `undefined`, never `null` (`findPointGroup`, `pointGroupOf`,
 `zoneAxis`; in Python `None`).
 
 ## Indices and numbering
@@ -623,7 +623,7 @@ when they differ by less than the tolerance, in the metric of their kind:
 | Kind of object                            | Metric                                                                                   | Bound | Functions                                                                                                                                                                                                                                                                                  |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | operations                                | per matrix entry                                                                         | 0.1   | `pointGroupOf`, `describeOperationsOf` (also in `symcrys/plane`), `tensorFormOf`, `isCentrosymmetricOf`, `isEnantiomorphicOf`, `allowsPropertyOf`, `allowedPropertiesOf`, `rotateTensor`, `rotateTensors`; `changeOfCoordinates` (all three entry points) for the entries of P, p, W and w |
-| directions                                | Euclidean distance of the unit vector to the symmetry element                            | 1     | `siteSymmetryOf`, `siteSymmetry`, `wyckoffPosition`, `orbitOf`                                                                                                                                                                                                                             |
+| directions                                | Euclidean distance of the unit vector to the symmetry element                            | 1     | `siteSymmetryOf`, `siteSymmetry` and `wyckoffPosition` of a Cartesian direction, `orbitOf`                                                                                                                                                                                                 |
 | points of the plane                       | distance to the symmetry element per coordinate in the lattice basis, modulo the lattice | 1/2   | `siteSymmetry`, `wyckoffPosition`, `orbit`, `siteSymmetryOf`, `orbitOf` of `symcrys/plane`                                                                                                                                                                                                 |
 | the metric tensor G of a cell (W ᵀGW = G) | per entry of RᵀR − 1, R = B·W·B⁻¹ in the Cartesian frame                                 | 1     | `residualOperationsOf` (also in `symcrys/plane`); `wyckoffDistances` of `symcrys/plane` for the cell restrictions of its basis                                                                                                                                                             |
 | the index symmetry of a tensor            | per component, relative to its largest component                                         | 1     | `toVoigt`, `fromVoigt`                                                                                                                                                                                                                                                                     |
@@ -854,10 +854,15 @@ The multiplicity is the number of operations divided by the order of the site sy
 result is a list of indices into it, so a list that is not a group (only the generators of a
 group, an operation twice, a product missing with its time reversal) is a RangeError that says
 why, and an empty list is the trivial group of the identity. Time reversal does not change a
-direction, so it does not change the result. `siteSymmetry(key, { hkl } | { uvw } | { cartesian }, { setting, axes,
+direction, so it does not change the result. `siteSymmetry(key, { cartesian }, { setting, axes,
 uniqueAxis, tolerance })` is the same for the operations of a point group in a setting,
 `siteSymmetryOf(operations(key, options), …)`; the suffix `…Of` marks the functions of a list of
-operations.
+operations. A face `{ hkl }` or a lattice direction `{ uvw }` is integer, and the operations of a
+key are integer matrices W, so its site symmetry is decided exactly: the operations with W·u = u
+(h·W⁻¹ = h for a face), as `orbit` decides its images. A tolerance given with integer input is
+checked and not used, as for the directions and edges of the plane point groups: a direction near
+an element but not on it, [1, 0, 10⁶] in 4mm, has the site symmetry of the mirror it lies in, not
+that of the fourfold axis it is near.
 
 **Wyckoff positions** are ITA's: a Wyckoff position is the set of directions whose site
 symmetries are conjugate in the point group (ITA, 6th ed., § 3.2.1.2.2, "Definition", p. 722).
@@ -951,7 +956,8 @@ printed settings:
   from print or is undecided.
 
 `wyckoffPosition(key, { hkl } | { uvw } | { cartesian }, { setting, tolerance })` gives the
-Wyckoff position of any face or direction: the one whose first face has a site symmetry conjugate to that of the direction.
+Wyckoff position of any face or direction: the one whose first face has a site symmetry conjugate to that of the direction,
+the site symmetry decided as `siteSymmetry` decides it (exactly for integer input).
 
 **ITA 2006 and 2016.** The 5th edition prints these data as Table 10.1.2.2 (pp. 770–790), without
 coordinates ("for point coordinates see text", p. 770; § 10.1.2.3, p. 766) and without the point at the origin. Letters,
@@ -1168,8 +1174,15 @@ application that wants to avoid nearly flat cells passes its own limit (stereogr
 **Residual operations.** `residualOperationsOf(operations, basis, { tolerance })` keeps the operations
 whose matrix W in the lattice basis (`matrix`, as `operations` gives it) has WᵀGW = G; a matrix that
 is not integer is refused, so that a Cartesian matrix passed as `matrix` gives an error, not a wrong
-answer. The kept operations are the caller's records, other fields included, which it does not
-check. The
+answer. The result is `{ operations, indices }`: the kept records of the caller, other fields
+included, which it does not check, and their indices in the list, ascending, so that data of the
+caller's own can be filtered in step (in Python the kept operations in the class given, and for a
+list of mappings the caller's own mappings). The tolerance is not transitive, so the operations
+that keep a metric within it need not form a group: where two kept operations have a product that
+stands in the list and is dropped, the tolerance lies between two distortions of the cell, and the
+call is refused with a message that names the three; a smaller or a larger tolerance can give a
+closed set.
+A list that is not a group is taken as it is. The
 deviation is measured in the Cartesian frame, the largest entry of RᵀR − 1 for R = B·W·B⁻¹, so
 neither the unit of the lengths nor the basis of the cell matters; the default is `EPSILON`. A W
 with det W ≠ ±1 is refused, since it is no operation of a lattice. In a basis so skew that the

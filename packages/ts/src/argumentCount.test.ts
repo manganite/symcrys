@@ -61,7 +61,7 @@ describe('every export refuses a surplus argument (#281)', () => {
         if (typeof value !== 'function') continue;
         expect(counts[entry].has(name), `${entry} ${name} has a declared signature`).toBe(true);
         expect(
-          calls.some((c) => c.entry === entry && c.name === name && c.args),
+          calls.some((c) => c.entry === entry && c.name === name && c.args && !(c as { refused?: boolean }).refused),
           `${entry} ${name} has a call`,
         ).toBe(true);
       }
@@ -75,13 +75,19 @@ describe('every export refuses a surplus argument (#281)', () => {
         if (typeof value !== 'function') continue;
         const most = counts[entry].get(name)!;
         if (!Number.isFinite(most)) continue;
-        const call = calls.find((c) => c.entry === entry && c.name === name && c.args)!;
+        const call = calls.find(
+          (c) => c.entry === entry && c.name === name && c.args && !(c as { refused?: boolean }).refused,
+        )!;
         const args = [...call.args!, ...Array(Math.max(0, most - call.args!.length)).fill(undefined), 'surplus'];
         try {
           (value as (...a: unknown[]) => unknown)(...args);
           missing.push(name);
         } catch (e) {
-          if (!(e instanceof RangeError) || !e.message.includes(name) || !/takes/.test(e.message))
+          if (
+            !(e instanceof RangeError) ||
+            !e.message.includes(name) ||
+            !/takes (no arguments|one argument|at most \d+ arguments), not \d+/.test(e.message)
+          )
             missing.push(`${name} (${String(e)})`);
         }
       }
@@ -94,7 +100,9 @@ describe('every export refuses a surplus argument (#281)', () => {
       for (const [name, value] of Object.entries(ENTRY_POINTS[entry])) {
         if (typeof value !== 'function') continue;
         const most = counts[entry].get(name)!;
-        const call = calls.find((c) => c.entry === entry && c.name === name && c.args)!;
+        const call = calls.find(
+          (c) => c.entry === entry && c.name === name && c.args && !(c as { refused?: boolean }).refused,
+        )!;
         const args = Number.isFinite(most)
           ? [...call.args!, ...Array(Math.max(0, most - call.args!.length)).fill(undefined)]
           : call.args!;

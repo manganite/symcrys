@@ -30,7 +30,7 @@ import {
 import { checkTimeReversal, type CartesianOperation as MagneticOperation } from './operations.js';
 import { FLAT_CELL_RADICAND, INTEGER_EPSILON, toleranceOf, type ToleranceOptions } from './tolerances.js';
 import { deepFreeze } from './freeze.js';
-import { checkLatticeOperation, keepsMetric } from './metricCheck.js';
+import { keptIndices } from './residual.js';
 
 /** The lattice parameters of a cell: edge lengths and angles in degrees (α between b and c, β between a and c, γ between a and b). */
 export interface LatticeParameters {
@@ -62,6 +62,17 @@ export interface CellAngles {
 export interface CellOperation {
   /** The integer 3×3 matrix W acting on lattice coordinates (the `matrix` of an operation). */
   readonly matrix: Mat3;
+}
+
+/**
+ * The result of `residualOperationsOf`: the kept operations of the caller and their indices in the
+ * list given, so that data of the caller's own can be filtered in step.
+ */
+export interface ResidualOperations<T> {
+  /** The kept records of the caller, as they are, in the order of the list. */
+  readonly operations: readonly T[];
+  /** The indices of the kept operations in the list given, ascending. */
+  readonly indices: readonly number[];
 }
 
 /** Options of `isValidCell`. */
@@ -394,18 +405,21 @@ export function faceNormal(basis: Mat3, hkl: Vec3): Vec3 {
  * The operations that leave the metric of a cell unchanged: those W (`matrix`, the integer matrices
  * on the coordinates of a lattice direction, as `operations` gives them) with WᵀGW = G, G the metric
  * tensor of `basis`. It is the point symmetry of a distorted lattice among the operations of a group;
- * the list is taken as it is, not closed into a group, and the kept operations are the ones of the
- * list, in its order. The deviation is measured in the Cartesian frame: the largest entry of
- * RᵀR − 1 for R = B·W·B⁻¹, below `tolerance` (default `EPSILON`), so the result depends neither on
- * the unit of the edge lengths nor on the basis of the cell; where rounding could hide the answer
- * it is decided exactly for the numbers given. Throws a RangeError for a W that is not an integer
- * matrix with det W = ±1.
+ * the list is taken as it is, not closed into a group. The result is the kept records of the caller
+ * (`operations`, as they are, other fields included) and their indices in the list (`indices`,
+ * ascending). The deviation is measured in the Cartesian frame: the largest entry of RᵀR − 1 for
+ * R = B·W·B⁻¹, below `tolerance` (default `EPSILON`), so the result depends neither on the unit of
+ * the edge lengths nor on the basis of the cell; where rounding could hide the answer it is decided
+ * exactly for the numbers given. The tolerance is not transitive, so the kept operations need not
+ * form a group: where two of them have a product that stands in the list and is dropped, the
+ * tolerance lies between two distortions of the cell, and a RangeError names the three. Throws a
+ * RangeError as well for a W that is not an integer matrix with det W = ±1.
  */
 export function residualOperationsOf<T extends CellOperation>(
   operations: readonly T[],
   basis: Mat3,
   options?: ToleranceOptions,
-): readonly T[] {
+): ResidualOperations<T> {
   checkOptions(options, TOLERANCE_KEYS, 'residualOperationsOf');
   checkBasis(basis, 'residualOperationsOf');
   const tolerance = toleranceOf(options, 'metric');
@@ -428,9 +442,12 @@ export function residualOperationsOf<T extends CellOperation>(
       );
     }
   });
-  operations.forEach((op, i) => checkLatticeOperation(op.matrix, i, 'residualOperationsOf'));
-  // The list is frozen, not the operations in it, which are the caller's.
-  return Object.freeze(operations.filter((op) => keepsMetric(op.matrix, basis, tolerance)));
+  const indices = keptIndices(operations, basis, tolerance, 'residualOperationsOf', true);
+  // The result is frozen, not the operations in it, which are the caller's.
+  return Object.freeze({
+    operations: Object.freeze(indices.map((i) => operations[i])),
+    indices: Object.freeze(indices),
+  });
 }
 
 /**
@@ -447,19 +464,21 @@ export interface MagneticCellOperation extends CellOperation {
 /**
  * The operations of a list that keep the metric of a cell: W with WᵀGW = G, G the metric tensor
  * of `basis`. The operations are read by `matrix`, the integer matrix W on lattice coordinates, as
- * `operations` gives them; the list is taken as it is and the kept operations are the ones of the
- * list, in its order. The deviation is measured in the Cartesian frame, the largest entry of
- * RᵀR − 1 for R = B·W·B⁻¹ (`tolerance`, default `EPSILON`), so it does not depend on the basis of
- * the cell; where rounding could hide the answer it is decided exactly for the numbers given. Every
- * operation must say whether it is combined with time reversal (`timeReversal`), which is kept; one
- * that does not (an operation of the crystallographic API) is a RangeError, as is a W with
- * det W ≠ ±1.
+ * `operations` gives them; the list is taken as it is. The result is the kept records of the caller
+ * (`operations`, as they are) and their indices in the list (`indices`, ascending). The deviation
+ * is measured in the Cartesian frame, the largest entry of RᵀR − 1 for R = B·W·B⁻¹ (`tolerance`,
+ * default `EPSILON`), so it does not depend on the basis of the cell; where rounding could hide the
+ * answer it is decided exactly for the numbers given. Where two kept operations have a product
+ * (time reversal included) that stands in the list and is dropped, the tolerance lies between two
+ * distortions of the cell, and a RangeError names the three. Every operation must say whether it is
+ * combined with time reversal (`timeReversal`), which is kept; one that does not (an operation of
+ * the crystallographic API) is a RangeError, as is a W with det W ≠ ±1.
  */
 export function residualMagneticOperationsOf<T extends MagneticCellOperation>(
   operations: readonly T[],
   basis: Mat3,
   options?: ToleranceOptions,
-): readonly T[] {
+): ResidualOperations<T> {
   checkArgumentCount('residualOperationsOf', arguments.length, 3);
   if (Array.isArray(operations)) checkTimeReversal(operations as unknown as readonly MagneticOperation[]);
   return residualOperationsOf(operations, basis, options);

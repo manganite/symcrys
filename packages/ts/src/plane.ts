@@ -100,6 +100,8 @@ export {
 import { EPSILON, toleranceOf, type ToleranceOptions } from './tolerances.js';
 import { compactSymbol } from './notation.js';
 export type { PlaneSystem } from './spaceGroups/planeGroupData.js';
+export type { ResidualOperations } from './cell.js';
+import type { ResidualOperations } from './cell.js';
 export type {
   CellRestrictions,
   LatticeParameters,
@@ -1158,9 +1160,10 @@ export function wyckoffDistances(
     scale = pow2(Math.max(-1074, Math.min(1023, Math.round((Math.log2(la) + Math.log2(lb)) / 2))));
     basis = (options.basis as readonly (readonly number[])[]).map((row) => row.map((x) => x / scale));
     const ops = operations(k);
-    const kept = planeResidualOperations(ops, options.basis, tolerance, 'wyckoffDistances');
+    // Every operation must be kept: a contradiction is named by the operation lost, not by closure.
+    const kept = planeResidualOperations(ops, options.basis, tolerance, 'wyckoffDistances', false);
     if (kept.length !== ops.length) {
-      const lost = ops.find((op) => !kept.includes(op))!;
+      const lost = ops.find((_, i) => !kept.includes(i))!;
       const system = planeGroupSystem(k);
       throw new RangeError(
         `wyckoffDistances: the basis ${shown(options.basis)} contradicts the cell restrictions of ${k} (${system}; cellRestrictions('${system}')): ` +
@@ -1638,24 +1641,31 @@ export interface PlaneCellOperation {
  * `basis` (columns a, b). It is the point symmetry of a distorted lattice among the operations of a
  * group, e.g. those of p4mm that a rectangular cell keeps. The operations are read by `matrix`, the
  * integer matrix W on lattice coordinates, as `operations` gives them; the list is taken as it is,
- * not closed into a group, and the kept operations are the ones of the list, in its order. The
- * deviation is measured in the Cartesian frame, the largest entry of RᵀR − 1 for R = B·W·B⁻¹
- * (`tolerance`, default `EPSILON`), so the result depends neither on the unit of the edge lengths
- * nor on the basis of the cell; where rounding could hide the answer it is decided exactly for the
- * numbers given. Throws a RangeError for an operation without a 2 × 2 integer matrix or with
- * det W ≠ ±1, for one with time reversal (`timeReversal` other than `false`) and for a basis that is
- * not a non-singular 2 × 2 matrix.
+ * not closed into a group. The result is the kept records of the caller (`operations`, as they are,
+ * other fields included) and their indices in the list (`indices`, ascending). The deviation is
+ * measured in the Cartesian frame, the largest entry of RᵀR − 1 for R = B·W·B⁻¹ (`tolerance`,
+ * default `EPSILON`), so the result depends neither on the unit of the edge lengths nor on the basis
+ * of the cell; where rounding could hide the answer it is decided exactly for the numbers given.
+ * Where two kept operations have a product that stands in the list and is dropped, the tolerance
+ * lies between two distortions of the cell, and a RangeError names the three. Throws a RangeError
+ * as well for an operation without a 2 × 2 integer matrix or with det W ≠ ±1, for one with time
+ * reversal (`timeReversal` other than `false`) and for a basis that is not a non-singular 2 × 2
+ * matrix.
  */
 export function residualOperationsOf<T extends PlaneCellOperation>(
   operations: readonly T[],
   basis: Mat2,
   options?: ToleranceOptions,
-): readonly T[] {
+): ResidualOperations<T> {
   checkArgumentCount('residualOperationsOf', arguments.length, 3);
   checkOptions(options, TOLERANCE_KEYS, 'residualOperationsOf');
   const tolerance = toleranceOf(options, 'metric');
-  // The list is frozen, not the operations in it, which are the caller's.
-  return Object.freeze(planeResidualOperations(operations, basis, tolerance, 'residualOperationsOf'));
+  const indices = planeResidualOperations(operations, basis, tolerance, 'residualOperationsOf', true);
+  // The result is frozen, not the operations in it, which are the caller's.
+  return Object.freeze({
+    operations: Object.freeze(indices.map((i) => operations[i])),
+    indices: Object.freeze(indices),
+  });
 }
 
 // --- change of the coordinate system -------------------------------------------------------------

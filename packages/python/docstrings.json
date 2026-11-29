@@ -67,8 +67,8 @@
       "doc": "``operations`` int64 array of shape (n,), ``direction`` float64 array of shape (3,), ``multiplicity``, ``general``."
     },
     "residual_operations_of": {
-      "type": "Operations",
-      "doc": "The kept operations of the caller, in their order."
+      "type": "ResidualOperations",
+      "doc": "``operations``: the kept operations of the caller, in the class given (``Operations``, ``TransformedOperations``, or for a list of mappings the caller's own mappings, with their fields); ``indices``: int64 array of shape (n,), their indices in the list, ascending."
     },
     "to_voigt": {
       "type": "numpy.ndarray",
@@ -138,8 +138,8 @@
       "doc": "``operations`` int64 array of shape (n,), ``direction`` float64 array of shape (3,), ``multiplicity``, ``general``."
     },
     "residual_operations_of": {
-      "type": "Operations",
-      "doc": "The kept operations of the caller, in their order."
+      "type": "ResidualOperations",
+      "doc": "``operations``: the kept operations of the caller, in the class given (``Operations``, ``TransformedOperations``, or for a list of mappings the caller's own mappings, with their fields); ``indices``: int64 array of shape (n,), their indices in the list, ascending."
     },
     "to_voigt": {
       "type": "numpy.ndarray",
@@ -152,8 +152,8 @@
   },
   "symcrys.plane": {
     "residual_operations_of": {
-      "type": "Operations",
-      "doc": "The kept operations of the caller, in their order."
+      "type": "ResidualOperations",
+      "doc": "``operations``: the kept operations of the caller, in the class given (``Operations``, ``TransformedOperations``, or for a list of mappings the caller's own mappings, with their fields); ``indices``: int64 array of shape (n,), their indices in the list, ascending."
     },
     "plane_group": {
       "type": "dict",
