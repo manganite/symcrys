@@ -335,3 +335,62 @@ def test_a_misspelt_field_of_an_operation_record_is_named() -> None:
     # Without a stray key the hint stays.
     with pytest.raises(symcrys.SymcrysError, match="no key 'cartesian'.*its 'matrix' is the matrix W"):
         symcrys.point_group_of([{"matrix": m} for m in ops.matrix])
+
+
+# --- shape, mask and dtype checked on the raw input, booleans not numbers (#314) -----------------
+
+
+@pytest.mark.xfail(strict=True, reason="#314: an empty stack of the wrong shape is read as the group 1")
+def test_an_empty_stack_of_the_wrong_shape_is_refused() -> None:
+    for call in [
+        lambda: symcrys.point_group_of(np.empty((0, 2, 2))),
+        lambda: symcrys.point_group_of(np.empty((0, 3, 4))),
+        lambda: symcrys.tensor_form_of(np.empty((0, 2, 2)), "pyroelectric"),
+        lambda: plane.point_group_of(np.empty((0, 3, 3))),
+    ]:
+        with pytest.raises(symcrys.SymcrysError):
+            call()
+
+
+@pytest.mark.xfail(strict=True, reason="#314: a masked selection selects by its masked value")
+def test_a_masked_selection_of_operations_is_refused() -> None:
+    ops = symcrys.operations("2")
+    assert len(ops) == 2
+    with pytest.raises(symcrys.SymcrysError):
+        ops[np.ma.array([True, False], mask=[True, False])]
+
+
+@pytest.mark.xfail(strict=True, reason="#314: an empty stack of tensors checks only the first rotation")
+def test_every_rotation_is_checked_also_for_an_empty_stack_of_tensors() -> None:
+    rotations = np.stack([np.eye(3), 2 * np.eye(3)])
+    with pytest.raises(symcrys.SymcrysError, match="1"):
+        symcrys.rotate_tensor(np.empty((0, 2, 3)), rotations, "pyroelectric")
+
+
+@pytest.mark.xfail(strict=True, reason="#314: an int64 array in a list is promoted with a float array, and rounded")
+def test_an_integer_beyond_2_53_in_a_list_of_arrays_is_refused() -> None:
+    tensors = [np.array([2**53 + 1, 0, 0], dtype=np.int64), np.array([1.0, 0, 0])]
+    with pytest.raises(symcrys.SymcrysError, match="2\\*\\*53|9007199254740993"):
+        symcrys.rotate_tensors(tensors, np.eye(3), "pyroelectric")
+    with pytest.raises(symcrys.SymcrysError, match="2\\*\\*53|9007199254740993"):
+        symcrys.rotate_tensor(tensors, np.eye(3), "pyroelectric")
+
+
+def test_an_integer_beyond_2_53_in_a_lone_array_is_refused() -> None:
+    with pytest.raises(symcrys.SymcrysError):
+        symcrys.rotate_tensor(np.array([2**53 + 1, 0, 0], dtype=np.int64), np.eye(3), "pyroelectric")
+
+
+@pytest.mark.xfail(strict=True, reason="#314: a boolean is read as the number 1 or 0")
+def test_a_boolean_is_not_a_number() -> None:
+    with pytest.raises(symcrys.SymcrysError):
+        symcrys.zone_axis([True, 0, 0], [0, 1, 0])
+    with pytest.raises(symcrys.SymcrysError):
+        symcrys.rotate_tensor([True, False, True], np.eye(3), "pyroelectric")
+
+
+def test_a_boolean_array_is_not_a_number_and_time_reversal_stays_a_boolean() -> None:
+    with pytest.raises(symcrys.SymcrysError):
+        symcrys.zone_axis(np.array([True, False, False]), [0, 1, 0])
+    grey = [{"cartesian": np.eye(3), "time_reversal": False}, {"cartesian": np.eye(3), "time_reversal": True}]
+    assert magnetic.point_group_of(grey) == {"key": "11'", "setting": 1}
