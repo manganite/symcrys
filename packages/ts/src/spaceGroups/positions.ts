@@ -76,7 +76,7 @@ export function checkPlanePoint(point: readonly number[]): void {
   }
   if (point.some((x) => Math.abs(x) > MAX_COORDINATE)) {
     throw new RangeError(
-      `A point of the plane has coordinates of at most ${MAX_COORDINATE} in magnitude, not ${shown(point)}: reduce it modulo the lattice first`,
+      `A point of the plane has coordinates of at most ${MAX_COORDINATE} in magnitude, not ${shown(point)}: reduce it modulo the integer translations first`,
     );
   }
 }
@@ -104,9 +104,9 @@ function sameModLattice(p: readonly number[], q: readonly number[], tol: number)
 }
 
 /**
- * A plane group as a list of operations, one per coset of the lattice translations: the operations
- * as plain numbers and the group table modulo the lattice (`table[a][b]` is the index of the
- * operation that equals a∘b modulo the lattice), so that closing a set of operations works on
+ * A plane group as a list of operations, one per coset of the integer translations (the centred
+ * copies of a centred group included): the operations as plain numbers and the group table modulo
+ * them (`table[a][b]` is the index of the operation that equals a∘b modulo them), so that closing a set of operations works on
  * indices. Computed once per plane group, or per call for a list of a caller (`listGroupData`).
  */
 export interface GroupData {
@@ -138,8 +138,8 @@ const plainOperations = (key: string): readonly PlainOperation[] => groupData(ke
 
 /**
  * The group data of a list of operations of a caller (exact, in the lattice basis), checked to be a
- * group modulo the lattice: one operation per coset of the lattice translations, closed under
- * products. Throws a RangeError naming two operations equal modulo the lattice, or a product
+ * group modulo the integer translations: one operation per coset of them, closed under products.
+ * Throws a RangeError naming two operations equal modulo the integer translations, or a product
  * missing from the list. An empty list is the group 1.
  */
 export function listGroupData(operations: readonly ExactOperation[]): GroupData {
@@ -151,7 +151,7 @@ export function listGroupData(operations: readonly ExactOperation[]): GroupData 
     const j = operations.findIndex((b) => equalModLattice(a, b));
     if (j < i) {
       throw new RangeError(
-        `The operations ${j} and ${i} (${formatOperation(a)}) are equal modulo the lattice: give one operation per coset of the lattice translations`,
+        `The operations ${j} and ${i} (${formatOperation(a)}) are equal modulo the integer translations: give one operation per coset of the integer translations`,
       );
     }
   });
@@ -161,7 +161,7 @@ export function listGroupData(operations: readonly ExactOperation[]): GroupData 
       const k = operations.findIndex((op) => equalModLattice(op, product));
       if (k < 0) {
         throw new RangeError(
-          `The operations are not a group: ${i === j ? `the square of operation ${i}` : `the product of operations ${i} and ${j}`}, ${formatOperation(reduceModLattice(product))}, is not among them modulo the lattice (give all operations, not only generators)`,
+          `The operations are not a group: ${i === j ? `the square of operation ${i}` : `the product of operations ${i} and ${j}`}, ${formatOperation(reduceModLattice(product))}, is not among them modulo the integer translations (give all operations, not only generators)`,
         );
       }
       return k;

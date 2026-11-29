@@ -887,16 +887,14 @@ describe('lists of operations of the plane: siteSymmetryOf, orbitOf (#208)', () 
         translation: [1, 0],
       },
     ];
-    expect(() => plane.siteSymmetryOf(shifted, { point: [0.1, 0.2] })).toThrow(
-      /equal modulo the (lattice|integer translations)/,
-    );
+    expect(() => plane.siteSymmetryOf(shifted, { point: [0.1, 0.2] })).toThrow(/equal modulo the integer translations/);
     expect(() => plane.siteSymmetryOf('p2' as never, { point: [0, 0] })).toThrow(/a list of operations/);
   });
 
   // The operations of a plane group are one per coset of the integer translations, the centred
   // copies of cm and c2mm included: the messages say so, not "the lattice", which could be read as
   // the centred lattice.
-  it.fails('name the integer translations in the messages of a list that is not a group (#233)', () => {
+  it('name the integer translations in the messages of a list that is not a group (#233)', () => {
     const shifted = [
       ...plane.operations('p2'),
       {
@@ -917,7 +915,7 @@ describe('lists of operations of the plane: siteSymmetryOf, orbitOf (#208)', () 
 
   // A translation besides the integer translations that is not the centring of a rectangular group
   // is named, not the centring itself: cm with (1/2, 0) added holds (1/2, 0) and (0, 1/2).
-  it.fails('name the translation at fault, besides the integer translations (#233)', () => {
+  it('name the translation at fault, besides the integer translations (#233)', () => {
     const extra = [
       ...plane.operations('cm'),
       {
@@ -1034,7 +1032,7 @@ describe('the point group and the plane group of a list of operations (#208)', (
           [0.5, 0],
         ),
       ]),
-    ).toThrow(/translation x\+1\/2,y besides the lattice/);
+    ).toThrow(/translation x\+1\/2,y besides the integer translations/);
     // A fourfold rotation with the centring of a square cell: p4 in a cell twice too large.
     const quarter = op(
       [

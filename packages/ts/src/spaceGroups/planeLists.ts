@@ -261,13 +261,13 @@ const MIRROR_NORMAL_B: IntMatrix = [
 
 /**
  * The plane group of a list of operations of the plane in a conventional cell of their lattice, and
- * whether they are exactly its operations (setting 1). The list is closed modulo the lattice first.
- * The type follows from the point group, the centring and, per mirror direction, whether a
- * reflection (glide vector zero modulo the lattice) is among the operations; it does not depend on
- * the origin. Throws a RangeError for operations that are not in a conventional cell: a translation
- * besides the lattice translations other than the centring (1/2, 1/2) of a rectangular lattice, or
- * linear parts that no conventional cell gives (a mirror along a diagonal of a rectangular cell, a
- * square or hexagonal group in another basis).
+ * whether they are exactly its operations (setting 1). The list is closed modulo the integer
+ * translations first. The type follows from the point group, the centring and, per mirror
+ * direction, whether a reflection (glide vector zero modulo the integer translations) is among the
+ * operations; it does not depend on the origin. Throws a RangeError for operations that are not in
+ * a conventional cell: a translation besides the integer translations other than the centring
+ * (1/2, 1/2) of a rectangular lattice, named, or linear parts that no conventional cell gives (a
+ * mirror along a diagonal of a rectangular cell, a square or hexagonal group in another basis).
  */
 export function identifyPlaneGroup(operations: readonly ExactOperation[]): { key: string; setting?: number } {
   const group = closure(operations, { dimension: 2 });
@@ -277,8 +277,10 @@ export function identifyPlaneGroup(operations: readonly ExactOperation[]): { key
   const rectangular = point.key === 'm' || point.key === '2mm';
   const centred = pure.length === 1 && rectangular && isHalfHalf(pure[0].translation);
   if (pure.length > 0 && !centred) {
+    // The translation at fault: of a rectangular group not the centring, which it may hold.
+    const fault = pure.find((op) => !(rectangular && isHalfHalf(op.translation))) ?? pure[0];
     throw new RangeError(
-      `The operations hold the translation ${formatOperation(reduceModLattice(pure[0]))} besides the lattice translations: give them in a conventional cell of their lattice`,
+      `The operations hold the translation ${formatOperation(reduceModLattice(fault))} besides the integer translations: give them in a conventional cell of their lattice`,
     );
   }
   const orientationOk =

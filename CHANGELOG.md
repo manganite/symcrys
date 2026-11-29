@@ -116,6 +116,12 @@ All notable changes to symcrys are recorded here. The format follows
 
 ### Fixed
 
+- `planeGroupOf` of `symcrys/plane` names the translation at fault when a list holds a translation
+  besides the integer translations (#233): of a rectangular group not the centring (1/2, 1/2), which
+  it may hold. Before, `cm` with (1/2, 0) added was refused for the translation x+1/2,y+1/2. The
+  messages of the plane about a list that is not a group, or not in a conventional cell, say
+  "modulo the integer translations" and "besides the integer translations", where they said "the
+  lattice", which could be read as the centred lattice of `cm` and `c2mm`. Affected since 0.15.0.
 - `symcrys/plane` sets a point near a symmetry element onto it by one projection, for a key
   (`siteSymmetry`, `orbit`, `wyckoffPosition`, `wyckoffDistances` without a basis) and for a list
   (`siteSymmetryOf`, `orbitOf`): a rotation point as the nearest doubles of its fractions, on a line
