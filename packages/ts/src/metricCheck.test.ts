@@ -244,7 +244,7 @@ describe('the metric check does not depend on the basis of the cell', () => {
     });
   }
 
-  it('a valid hexagonal cell in a skew basis keeps all 12 operations of p6mm, or is refused where rounding hides it (#311)', () => {
+  it('a valid hexagonal cell in a skew basis keeps all 12 operations of p6mm (#311)', () => {
     // B = Q·B₀·U: Q a rotation by 0.37 rad, B₀ a hexagonal cell with a = 1.3, U = [[1, N], [0, 1]]·[[1, 0], [1, 1]].
     // The operations U⁻¹WU are isometries of B by construction.
     const q = [
@@ -255,8 +255,8 @@ describe('the metric check does not depend on the basis of the cell', () => {
       [1.3, -0.65],
       [0, (1.3 * Math.sqrt(3)) / 2],
     ];
-    // At N = 1000 the rounding of R in so skew a basis exceeds the default tolerance: only a refusal is right.
-    for (const n of [10, 100, 1000]) {
+    // From N ≈ 300 the rounding of R in so skew a basis exceeds the default tolerance; the exact check decides.
+    for (const n of [10, 100, 1000, 10000]) {
       const u = mul(
         [
           [1, n],
@@ -283,15 +283,101 @@ describe('the metric check does not depend on the basis of the cell', () => {
       ]);
       const ops = plane.operations('p6mm').map((op) => ({ matrix: mul(mul(uInverse, op.matrix as unknown as M), u) }));
       const basis = mul(mul(q, b0), u) as unknown as plane.Mat2;
-      let kept: readonly unknown[] | undefined;
-      try {
-        kept = plane.residualOperationsOf(ops, basis);
-      } catch (error) {
-        expect(error, `N = ${n}`).toBeInstanceOf(RangeError);
-        expect(n, 'refused only where rounding hides the answer').toBe(1000);
-        continue;
-      }
+      const kept = plane.residualOperationsOf(ops, basis);
       expect(kept, `N = ${n}`).toHaveLength(12);
+    }
+  });
+});
+
+describe('the metric check where rounding could hide the answer', () => {
+  it('W = −1 and W = 1 keep every metric, also in a basis with nearly parallel columns', () => {
+    // A valid cell in a basis whose columns are nearly parallel; ±1 keep every metric exactly.
+    const basis = [
+      [384.742361823655, 576.4651302504122, 192.44988210888314],
+      [-802.9354414977407, -1201.9885099686744, -400.58019248658553],
+      [-547.3605442843112, -819.1980899670799, -272.87358639051723],
+    ] as unknown as classes.Mat3;
+    expect(classes.residualOperationsOf(classes.operations('-1'), basis, { tolerance: 1e-9 })).toHaveLength(2);
+    expect(magnetic.residualOperationsOf(magnetic.operations("-1'"), basis, { tolerance: 1e-9 })).toHaveLength(2);
+  });
+
+  it('wyckoffDistances of p2 takes any basis of its lattice, also a skew one at a small tolerance', () => {
+    const q = [
+      [Math.cos(0.37), -Math.sin(0.37)],
+      [Math.sin(0.37), Math.cos(0.37)],
+    ];
+    for (const n of [1000, 10000]) {
+      const u = mul(
+        [
+          [1, n],
+          [0, 1],
+        ],
+        [
+          [1, 0],
+          [3, 1],
+        ],
+      );
+      const basis = mul(
+        mul(q, [
+          [1.3, 0.2],
+          [0, 1.1],
+        ]),
+        u,
+      ) as unknown as plane.Mat2;
+      expect(plane.wyckoffDistances('p2', { point: [0.1, 0.2] }, { basis, tolerance: 1e-9 })).toHaveLength(5);
+    }
+  });
+
+  it('a unimodular W with entries beyond the products a double holds exactly is no refused determinant', () => {
+    // U = [[1, N], [0, 1]]·[[1, 0], [1, 1]] with N = 10⁴: U⁻¹WU of p4mm has entries of about 10⁸, products of 10¹⁶.
+    const n = 10000;
+    const u = mul(
+      [
+        [1, n],
+        [0, 1],
+      ],
+      [
+        [1, 0],
+        [1, 1],
+      ],
+    );
+    const uInverse = mul(
+      [
+        [1, 0],
+        [-1, 1],
+      ],
+      [
+        [1, -n],
+        [0, 1],
+      ],
+    );
+    const ops = plane.operations('p4mm').map((op) => ({ matrix: mul(mul(uInverse, op.matrix as unknown as M), u) }));
+    expect(plane.residualOperationsOf(ops, u as unknown as plane.Mat2)).toHaveLength(8);
+  });
+
+  it('cells of latticeFromParameters, also rotated, keep their operations at a tolerance of 10⁻¹⁴', () => {
+    const rotation = mul(
+      [
+        [Math.cos(0.7), -Math.sin(0.7), 0],
+        [Math.sin(0.7), Math.cos(0.7), 0],
+        [0, 0, 1],
+      ],
+      [
+        [1, 0, 0],
+        [0, Math.cos(1.1), -Math.sin(1.1)],
+        [0, Math.sin(1.1), Math.cos(1.1)],
+      ],
+    );
+    for (const [key, a, c, gamma, order] of [
+      ['m-3m', 1.7, 1.7, 90, 48],
+      ['6/mmm', 1.3, 2.1, 120, 24],
+    ] as const) {
+      const cell = classes.latticeFromParameters({ a, b: a, c, alpha: 90, beta: 90, gamma }) as unknown as M;
+      for (const basis of [cell, mul(rotation, cell)]) {
+        expect(
+          classes.residualOperationsOf(classes.operations(key), basis as unknown as classes.Mat3, { tolerance: 1e-14 }),
+        ).toHaveLength(order);
+      }
     }
   });
 });

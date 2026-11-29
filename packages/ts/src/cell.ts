@@ -9,7 +9,7 @@ import { apply, cross, dot, inverse, isSingular, multiply, transpose, type Mat3,
 import { checkTimeReversal, type CartesianOperation as MagneticOperation } from './operations.js';
 import { FLAT_CELL_RADICAND, INTEGER_EPSILON, toleranceOf, type ToleranceOptions } from './tolerances.js';
 import { deepFreeze } from './freeze.js';
-import { checkLatticeOperation, keepsMetricOf } from './metricCheck.js';
+import { checkLatticeOperation, keepsMetric } from './metricCheck.js';
 
 /** The lattice parameters of a cell: edge lengths and angles in degrees (α between b and c, β between a and c, γ between a and b). */
 export interface LatticeParameters {
@@ -250,9 +250,9 @@ export function faceNormal(basis: Mat3, hkl: Vec3): Vec3 {
  * the list is taken as it is, not closed into a group, and the kept operations are the ones of the
  * list, in its order. The deviation is measured in the Cartesian frame: the largest entry of
  * RᵀR − 1 for R = B·W·B⁻¹, below `tolerance` (default `EPSILON`), so the result depends neither on
- * the unit of the edge lengths nor on the basis of the cell. Throws a RangeError for a W that is not
- * an integer matrix with det W = ±1, and where the basis is so skew that rounding hides whether W
- * keeps its metric (pass a reduced basis then).
+ * the unit of the edge lengths nor on the basis of the cell; where rounding could hide the answer
+ * it is decided exactly for the numbers given. Throws a RangeError for a W that is not an integer
+ * matrix with det W = ±1.
  */
 export function residualOperationsOf<T extends CellOperation>(
   operations: readonly T[],
@@ -283,9 +283,7 @@ export function residualOperationsOf<T extends CellOperation>(
   });
   operations.forEach((op, i) => checkLatticeOperation(op.matrix, i, 'residualOperationsOf'));
   // The list is frozen, not the operations in it, which are the caller's.
-  return Object.freeze(
-    operations.filter((op, i) => keepsMetricOf(op.matrix, basis, tolerance, i, 'residualOperationsOf')),
-  );
+  return Object.freeze(operations.filter((op) => keepsMetric(op.matrix, basis, tolerance)));
 }
 
 /**

@@ -6,7 +6,7 @@
  * entry point is `symcrys/plane`.
  */
 
-import { checkLatticeOperation, keepsMetricOf } from '../metricCheck.js';
+import { checkLatticeOperation, keepsMetric } from '../metricCheck.js';
 import { FLAT_CELL_RATIO, INTEGER_EPSILON, SINGULAR_RATIO } from '../tolerances.js';
 import { checkFields, checkObject, shown, everyEntry } from '../checks.js';
 import { nullspace } from '../integers.js';
@@ -275,8 +275,8 @@ export function planeMetricTensor(basis: unknown, who: string): Mat2 {
  * the largest entry of RᵀR − 1 for R = B·W·B⁻¹ within `tolerance` (`keepsMetric`); the list is taken
  * as it is and the kept operations are the ones of the list, in its order (the plane form of
  * `residualOperationsOf` of cell.ts). Throws a RangeError for a list that is not one, an operation
- * without a 2 × 2 matrix of integers (`matrix`, not a Cartesian matrix) or with det W ≠ ±1, a basis
- * as `planeBasisColumns`, and a basis so skew that rounding hides the answer.
+ * without a 2 × 2 matrix of integers (`matrix`, not a Cartesian matrix) or with det W ≠ ±1, and a
+ * basis as `planeBasisColumns`.
  */
 export function planeResidualOperations<T extends { readonly matrix: readonly (readonly number[])[] }>(
   operations: readonly T[],
@@ -284,7 +284,7 @@ export function planeResidualOperations<T extends { readonly matrix: readonly (r
   tolerance: number,
   who: string,
 ): T[] {
-  planeBasisColumns(basis, who);
+  const columns = planeBasisColumns(basis, who);
   if (!Array.isArray(operations)) throw new RangeError(`${who}: operations must be a list`);
   // Array.from: a hole of a sparse list is undefined, and refused, not skipped.
   Array.from(operations).forEach((op, i) => {
@@ -313,12 +313,11 @@ export function planeResidualOperations<T extends { readonly matrix: readonly (r
     }
   });
   operations.forEach(({ matrix }, i) => checkLatticeOperation(matrix, i, who));
-  const columns = planeBasisColumns(basis, who);
   const b = [
     [columns[0][0], columns[1][0]],
     [columns[0][1], columns[1][1]],
   ];
-  return operations.filter(({ matrix }, i) => keepsMetricOf(matrix, b, tolerance, i, who));
+  return operations.filter(({ matrix }) => keepsMetric(matrix, b, tolerance));
 }
 
 /** The reciprocal basis A⁻ᵀ of a basis A (columns a, b) as the columns a*, b*, with a_i · a*_j = δ_ij. */

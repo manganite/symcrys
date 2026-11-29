@@ -615,7 +615,7 @@ when they differ by less than the tolerance, in the metric of their kind:
   checks the input (the orthogonality of operations, at a tolerance of at least `EPSILON`; the index
   symmetry of a tensor). The tests take each kind at 0.9 and 1.1 times the tolerance
   (`tolerances.test.ts`). The metrics differ (an entry of a matrix, the distance of a unit vector,
-  a coordinate, a relative entry of G or of a tensor), so a number that suits one kind is not by that
+  a coordinate, an entry of RᵀR − 1, a relative component of a tensor), so a number that suits one kind is not by that
   a choice for another, nor for the `symprec` of another library. A script whose results are to be
   reproduced passes the tolerance it relies on, rather than the default of the version it runs with
   ([Cells, metric, angles and indices](cells.md) shows a strained cell and a tilted direction at two
@@ -1155,9 +1155,8 @@ check. The
 deviation is measured in the Cartesian frame, the largest entry of RᵀR − 1 for R = B·W·B⁻¹, so
 neither the unit of the lengths nor the basis of the cell matters; the default is `EPSILON`. A W
 with det W ≠ ±1 is refused, since it is no operation of a lattice. In a basis so skew that the
-rounding of R can be as large as the distance of the deviation from the tolerance, whether W keeps
-the metric cannot be decided: a RangeError asks for a reduced basis (`latticeFromParameters` gives
-one) or a larger tolerance.
+rounding of R could hide on which side of the tolerance the deviation lies, it is decided exactly,
+for the numbers given, in integers: RᵀR − 1 = adj(B)ᵀ·(WᵀGW − G)·adj(B)/det(B)².
 
 **Indices.** (hkl) ↔ (hkil) with i = −(h + k); [uvw] → [UVTW] with U = (2u − v)/3, V = (2v − u)/3,
 T = −(U + V), W = w, scaled to the smallest integers, and back with u = U − T, v = V − T, w = W,

@@ -11,21 +11,25 @@ All notable changes to symcrys are recorded here. The format follows
 - `residualOperationsOf` (all three entry points) and the check of the cell restrictions of
   `wyckoffDistances` measure whether W keeps the metric in the Cartesian frame: the largest entry of
   RᵀR − 1 for R = B·W·B⁻¹, below `tolerance` (#311). The answer no longer depends on the basis in
-  which the cell is given. Before, the deviation of WᵀGW from G counted relative to the largest
-  entry of G, which a long edge made small: a cell with a = (1, 0), b = (10⁶, 10⁶), γ = 45°, kept
-  all of p2mm and of mmm, and `wyckoffDistances('p2mm', …)` measured in it. A sheared long cell kept
-  a mirror up to a shear of 10³ times the tolerance. A valid cell in a skew basis lost operations
-  without notice (a hexagonal cell in the basis `B·[[1, 1000], [0, 1]]·[[1, 0], [1, 1]]` kept 4 of
-  the 12 operations of p6mm). Where the basis is so skew that rounding can hide the answer, a
-  RangeError now asks for a reduced basis; a cell from `latticeFromParameters` is reduced. The
-  columns of the basis are scaled to length 1 first, so that a cell with edges of 10²⁰⁰ and 10⁻²⁰⁰
-  keeps its operations (`diag(1e200, 1, 1e-200)` kept none of mmm). For a cell with edges of equal
-  length the tolerance measures as before. Affected since 0.8.0 (`symcrys`), 0.13.0
-  (`symcrys/plane`) and 0.16.0 (the cell check of `wyckoffDistances`).
+  which the cell is given, nor on the scale of its edges; where rounding could hide on which side of
+  the tolerance the deviation lies, it is decided exactly for the numbers given. Before, the
+  deviation of WᵀGW from G counted relative to the largest entry of G, which a long edge made small:
+  a cell with a = (1, 0), b = (10⁶, 10⁶), γ = 45°, kept all of p2mm and of mmm, and
+  `wyckoffDistances('p2mm', …)` measured in it; a square cell with b sheared by e and stretched to
+  10³ times the length of a kept its mirror up to e = 500 times the tolerance, where e = ½·tolerance
+  is right. A valid cell in a skew basis lost operations without notice (a hexagonal cell in the
+  basis `B·[[1, 1000], [0, 1]]·[[1, 0], [1, 1]]` kept 4 of the 12 operations of p6mm), and a cell
+  with edges of 10²⁰⁰ and 10⁻²⁰⁰ kept none of mmm (`diag(1e200, 1, 1e-200)`). The tolerance means a
+  different number than before except for a cell with G = a²·1: an operation that changes a metric
+  only a little can be kept or dropped at a tolerance where it was not (4/mmm in a cell with
+  a = 2, b = 2.1 keeps 8 operations at 0.1, before 16: the swap of a and b changes RᵀR by
+  (2.1/2)² − 1 = 0.1025). Affected since 0.8.0 (`symcrys` and `symcrys/magnetic`), 0.13.0
+  (`symcrys/plane`) and 0.16.0 (the cell check of `wyckoffDistances`, which also refused a basis
+  of 10⁻¹⁶⁰·1).
 - `residualOperationsOf` (all three entry points) refuses a matrix W with det W ≠ ±1, which is
   no operation of a lattice, naming it (#312). Before, such a matrix was dropped or, in a cell with
   edges of different lengths, kept (`[[0, 0], [0, 1]]` in `diag(1, 1e6)`). Affected since 0.8.0
-  (`symcrys`) and 0.13.0 (`symcrys/plane`).
+  (`symcrys` and `symcrys/magnetic`) and 0.13.0 (`symcrys/plane`).
 
 ## [0.16.0] - 2026-11-29
 

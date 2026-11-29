@@ -1,7 +1,7 @@
 /**
  * `residualOperationsOf` of the plane (#119): the operations of a list whose matrix W keeps the metric
- * of a cell, WᵀGW = G. Expected values by the definition, computed here independently of the
- * library, and by the lattice symmetry the restrictions of ITA Table 2.1.1.1 name (a square cell
+ * of a cell, WᵀGW = G. Expected values by the definition, R = A·W·A⁻¹ orthogonal (RᵀR − 1 below the
+ * tolerance), computed here independently of the library, and by the lattice symmetry the restrictions of ITA Table 2.1.1.1 name (a square cell
  * keeps 4mm, a rectangular one 2mm, an oblique one 2).
  */
 
@@ -16,17 +16,17 @@ const cell = (a: number, b: number, gammaDeg: number): M2 => {
     [0, b * Math.sin(g)],
   ];
 };
-/** WᵀGW = G by the definition, G = AᵀA, relative to the largest entry of G. */
+/** W keeps the metric by the definition: R = A·W·A⁻¹ orthogonal, every entry of RᵀR − 1 below the tolerance. */
 function keeps(w: M2, basis: M2, tol = 1e-6): boolean {
-  const g = [0, 1].map((i) => [0, 1].map((j) => basis[0][i] * basis[0][j] + basis[1][i] * basis[1][j]));
-  const scale = Math.max(...g.flat().map(Math.abs));
-  return [0, 1].every((i) =>
-    [0, 1].every((j) => {
-      let s = 0;
-      for (let k = 0; k < 2; k++) for (let l = 0; l < 2; l++) s += w[k][i] * g[k][l] * w[l][j];
-      return Math.abs(s - g[i][j]) < tol * scale;
-    }),
-  );
+  const det = basis[0][0] * basis[1][1] - basis[0][1] * basis[1][0];
+  const inv = [
+    [basis[1][1] / det, -basis[0][1] / det],
+    [-basis[1][0] / det, basis[0][0] / det],
+  ];
+  const mul = (a: M2, b: M2) => [0, 1].map((i) => [0, 1].map((j) => a[i][0] * b[0][j] + a[i][1] * b[1][j]));
+  const r = mul(mul(basis, w), inv);
+  const rtr = mul([[r[0][0], r[1][0]], [r[0][1], r[1][1]]], r); // prettier-ignore
+  return [0, 1].every((i) => [0, 1].every((j) => Math.abs(rtr[i][j] - (i === j ? 1 : 0)) < tol));
 }
 
 describe('residualOperationsOf of the plane', () => {

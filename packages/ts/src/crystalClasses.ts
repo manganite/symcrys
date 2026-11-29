@@ -752,9 +752,10 @@ export function latticeBasis(key: PointGroupKey, options?: SettingOptions): Mat3
  * of `basis`. The operations are read by `matrix`, the integer matrix W on lattice coordinates, as
  * `operations` gives them; the list is taken as it is and the kept operations are the ones of the list, in its
  * order. The deviation is measured in the Cartesian frame, the largest entry of RᵀR − 1 for
- * R = B·W·B⁻¹ (`tolerance`, default `EPSILON`), so it does not depend on the basis of the cell.
- * Throws a RangeError for a W with det W ≠ ±1 and where the basis is so skew that rounding hides
- * the answer. An operation combined with time reversal belongs to the magnetic API.
+ * R = B·W·B⁻¹ (`tolerance`, default `EPSILON`), so it does not depend on the basis of the cell;
+ * where rounding could hide the answer it is decided exactly for the numbers given. Throws a
+ * RangeError for a W with det W ≠ ±1. An operation combined with time reversal belongs to the
+ * magnetic API.
  */
 export function residualOperationsOf<T extends CellOperation>(
   operations: readonly T[],

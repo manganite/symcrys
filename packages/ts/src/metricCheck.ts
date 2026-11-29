@@ -43,50 +43,120 @@ const largest = (a: Matrix): number => Math.max(...a.flat().map(Math.abs));
  * lattice maps a cell onto a cell of the same volume.
  */
 export function checkLatticeOperation(w: Matrix, i: number, who: string): void {
-  const d = Math.round(determinant(w));
-  if (d !== 1 && d !== -1) {
+  // Exactly, in integers: the products of entries of a unimodular W can pass 2⁵³.
+  const { det } = exactAdjugate(w.map((row) => row.map((x) => BigInt(Math.round(x)))));
+  if (det !== 1n && det !== -1n) {
     throw new RangeError(
-      `${who}: the matrix of operation ${i} has the determinant ${d}, not ±1: it is no operation of a lattice: ${shown(w)}`,
+      `${who}: the matrix of operation ${i} has the determinant ${det}, not ±1: it is no operation of a lattice: ${shown(w)}`,
     );
   }
 }
+
+/** True for W = 1 or W = −1, which keep every metric exactly (R = ±1). */
+const isPlusMinusIdentity = (w: Matrix): boolean =>
+  [1, -1].some((sign) => w.every((row, i) => row.every((x, j) => x === (i === j ? sign : 0))));
 
 /**
  * How far the integer matrix W is from keeping the metric of `basis` (columns the basis vectors),
  * measured in the Cartesian frame, where the measure does not depend on the basis: the largest entry
  * of |RᵀR − 1| for R = B·W·B⁻¹, and a bound of its rounding. The columns of B are scaled to length 1
- * first (R does not change), so that edges of very different lengths do not overflow; the bound is
- * 4·n·ε·max(|B̃|·|W̃|·|B̃⁻¹|)·max(1, max|R|) for the scaled B̃ and W̃ = D·W·D⁻¹, D the edge lengths.
+ * first (R does not change), so that edges of very different lengths do not overflow.
+ *
+ * The bound follows the rounding of each step, with γ_k = k·ε (ε = 2⁻⁵²) per k terms: the product
+ * B̃·W̃·X (W̃ = D·W·D⁻¹, D the edge lengths, X the computed inverse of B̃) is off by at most
+ * γ_2n·P, P = max(|B̃|·|W̃|·|X|); X itself is off by X·E with the residual E = B̃·X − 1, which moves
+ * R by up to n·max|R|·max|E| (E computed, its own rounding γ_n·max(|B̃|·|X|) added); and RᵀR adds
+ * γ_n·max|R|²·n. An error ΔR of R moves RᵀR − 1 by at most 2·n·max|R|·max|ΔR|.
  */
 function metricDeviation(w: Matrix, basis: Matrix): { deviation: number; bound: number } {
   const n = basis.length;
+  const eps = Number.EPSILON;
   const lengths = basis[0].map((_, j) => Math.hypot(...basis.map((row) => row[j])));
   const b = basis.map((row) => row.map((x, j) => x / lengths[j]));
   const scaled = w.map((row, i) => row.map((x, j) => (x === 0 ? 0 : (x * lengths[i]) / lengths[j])));
-  const bInverse = inverseOf(b);
-  const r = times(times(b, scaled), bInverse);
+  const x = inverseOf(b);
+  const r = times(times(b, scaled), x);
   const rtr = times(
     r[0].map((_, j) => r.map((row) => row[j])),
     r,
   );
-  const deviation = Math.max(...rtr.flatMap((row, i) => row.map((x, j) => Math.abs(x - (i === j ? 1 : 0)))));
-  const bound =
-    4 *
-    n *
-    Number.EPSILON *
-    largest(times(times(absolute(b), absolute(scaled)), absolute(bInverse))) *
-    Math.max(1, largest(r));
+  const deviation = Math.max(...rtr.flatMap((row, i) => row.map((v, j) => Math.abs(v - (i === j ? 1 : 0)))));
+  const big = Math.max(1, largest(r));
+  const products = 2 * n * eps * largest(times(times(absolute(b), absolute(scaled)), absolute(x)));
+  const residual =
+    largest(times(b, x).map((row, i) => row.map((v, j) => v - (i === j ? 1 : 0)))) +
+    n * eps * largest(times(absolute(b), absolute(x)));
+  const errorOfR = products + n * big * residual;
+  const bound = 2 * n * big * errorOfR + n * n * eps * big * big;
   return { deviation, bound };
 }
 
+/** A finite double as an exact integer times a power of 2: x = m·2^e. */
+function binary(x: number): { m: bigint; e: number } {
+  if (x === 0) return { m: 0n, e: 0 };
+  const view = new DataView(new ArrayBuffer(8));
+  view.setFloat64(0, x);
+  const hi = view.getUint32(0);
+  const lo = view.getUint32(4);
+  const exponent = (hi >>> 20) & 0x7ff;
+  const fraction = (BigInt(hi & 0xfffff) << 32n) | BigInt(lo);
+  const m = exponent === 0 ? fraction : fraction | (1n << 52n);
+  const e = (exponent === 0 ? 1 : exponent) - 1075;
+  return { m: x < 0 ? -m : m, e };
+}
+
+/** The determinant and the adjugate of an integer matrix (2 × 2 or 3 × 3), exactly. */
+function exactAdjugate(m: readonly (readonly bigint[])[]): { det: bigint; adj: bigint[][] } {
+  if (m.length === 2) {
+    return {
+      det: m[0][0] * m[1][1] - m[0][1] * m[1][0],
+      adj: [
+        [m[1][1], -m[0][1]],
+        [-m[1][0], m[0][0]],
+      ],
+    };
+  }
+  const c = (i: number, j: number): bigint => {
+    const r = [0, 1, 2].filter((k) => k !== i);
+    const t = [0, 1, 2].filter((k) => k !== j);
+    return m[r[0]][t[0]] * m[r[1]][t[1]] - m[r[0]][t[1]] * m[r[1]][t[0]];
+  };
+  const adj = [0, 1, 2].map((i) => [0, 1, 2].map((j) => ((i + j) % 2 === 0 ? 1n : -1n) * c(j, i)));
+  return { det: m[0][0] * adj[0][0] + m[0][1] * adj[1][0] + m[0][2] * adj[2][0], adj };
+}
+
+const exactTimes = (a: readonly (readonly bigint[])[], b: readonly (readonly bigint[])[]): bigint[][] =>
+  a.map((row) => b[0].map((_, j) => row.reduce((s, x, k) => s + x * b[k][j], 0n)));
+const exactTranspose = (a: readonly (readonly bigint[])[]): bigint[][] => a[0].map((_, j) => a.map((row) => row[j]));
+
 /**
- * Whether the integer matrix W keeps the metric of `basis`: R = B·W·B⁻¹ orthogonal within
- * `tolerance` (`metricDeviation`). `true` if the deviation lies below the tolerance by more than its
- * rounding bound, `false` if it lies above it by the bound or more (or beyond the range of a
- * double), and `undefined` if the rounding of a skew basis hides the answer.
+ * Whether W keeps the metric of `basis`, decided exactly for the doubles given, where rounding hides
+ * the answer of `metricDeviation`: with B = B̂·2^e for an integer matrix B̂, RᵀR − 1 =
+ * B⁻ᵀ(WᵀGW − G)B⁻¹ = adj(B̂)ᵀ·(WᵀĜW − Ĝ)·adj(B̂)/det(B̂)², Ĝ = B̂ᵀB̂, in integers; the power of 2
+ * cancels.
  */
-export function keepsMetric(w: Matrix, basis: Matrix, tolerance: number): boolean | undefined {
-  const { deviation, bound } = metricDeviation(w, basis);
+function keepsMetricExactly(w: Matrix, basis: Matrix, tolerance: number): boolean {
+  const parts = basis.map((row) => row.map(binary));
+  const e = Math.min(...parts.flat().map((p) => p.e));
+  const b = parts.map((row) => row.map((p) => p.m << BigInt(p.e - e)));
+  const g = exactTimes(exactTranspose(b), b);
+  const wb = w.map((row) => row.map((x) => BigInt(x)));
+  const wgw = exactTimes(exactTimes(exactTranspose(wb), g), wb);
+  const delta = wgw.map((row, i) => row.map((x, j) => x - g[i][j]));
+  const { det, adj } = exactAdjugate(b);
+  const m = exactTimes(exactTimes(exactTranspose(adj), delta), adj);
+  // |m_ij| < tolerance·det², the tolerance t = tm·2^te exactly.
+  const t = binary(tolerance);
+  const right = t.m * det * det;
+  const abs = (x: bigint) => (x < 0n ? -x : x);
+  return m.every((row) =>
+    row.every((x) => (t.e >= 0 ? abs(x) < right << BigInt(t.e) : abs(x) << BigInt(-t.e) < right)),
+  );
+}
+
+/** The decision of the rounded measure: undefined where its rounding hides the answer. */
+function decide({ deviation, bound }: { deviation: number; bound: number }, tolerance: number): boolean | undefined {
+  // A deviation beyond the range of a double is not below the tolerance.
   if (!Number.isFinite(deviation)) return false;
   if (deviation + bound < tolerance) return true;
   if (deviation - bound >= tolerance) return false;
@@ -94,16 +164,13 @@ export function keepsMetric(w: Matrix, basis: Matrix, tolerance: number): boolea
 }
 
 /**
- * `keepsMetric` for operation `i` of a list, its undecided answer a RangeError that names the
- * operation, the deviation and the bound of its rounding.
+ * Whether the integer matrix W keeps the metric of `basis`: R = B·W·B⁻¹ orthogonal within
+ * `tolerance`, the largest entry of |RᵀR − 1| below it. W = ±1 keeps every metric; otherwise the
+ * rounded measure decides (`metricDeviation`), and where its rounding hides the answer, the exact
+ * one for the doubles given (`keepsMetricExactly`). The answer does not depend on the basis in which
+ * the cell is given, nor on the scale of its edges.
  */
-export function keepsMetricOf(w: Matrix, basis: Matrix, tolerance: number, i: number, who: string): boolean {
-  const kept = keepsMetric(w, basis, tolerance);
-  if (kept !== undefined) return kept;
-  const { deviation, bound } = metricDeviation(w, basis);
-  throw new RangeError(
-    `${who}: whether operation ${i} keeps the metric of the basis cannot be decided at the tolerance ${tolerance}: ` +
-      `R = B·W·B⁻¹ deviates from an orthogonal matrix by ${deviation.toPrecision(2)}, and rounding in so skew a basis ` +
-      `can be ${bound.toPrecision(2)}; pass a reduced basis of the cell (latticeFromParameters gives one) or a larger tolerance`,
-  );
+export function keepsMetric(w: Matrix, basis: Matrix, tolerance: number): boolean {
+  if (isPlusMinusIdentity(w)) return true;
+  return decide(metricDeviation(w, basis), tolerance) ?? keepsMetricExactly(w, basis, tolerance);
 }

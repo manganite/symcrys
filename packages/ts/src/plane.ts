@@ -1579,10 +1579,10 @@ export interface PlaneCellOperation {
  * not closed into a group, and the kept operations are the ones of the list, in its order. The
  * deviation is measured in the Cartesian frame, the largest entry of RᵀR − 1 for R = B·W·B⁻¹
  * (`tolerance`, default `EPSILON`), so the result depends neither on the unit of the edge lengths
- * nor on the basis of the cell. Throws a RangeError for an operation without a 2 × 2 integer
- * matrix or with det W ≠ ±1, for one with time reversal (`timeReversal` other than `false`), for a
- * basis that is not a non-singular 2 × 2 matrix, and where the basis is so skew that rounding hides
- * whether W keeps its metric (pass a reduced basis then).
+ * nor on the basis of the cell; where rounding could hide the answer it is decided exactly for the
+ * numbers given. Throws a RangeError for an operation without a 2 × 2 integer matrix or with
+ * det W ≠ ±1, for one with time reversal (`timeReversal` other than `false`) and for a basis that is
+ * not a non-singular 2 × 2 matrix.
  */
 export function residualOperationsOf<T extends PlaneCellOperation>(
   operations: readonly T[],

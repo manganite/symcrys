@@ -328,7 +328,7 @@ describe('residualOperationsOf: the operations that keep the metric', () => {
     expect(residualOperationsOf(ops, cell({ a: 1, b: 1, c: 1.6, gamma: 121 }))).toHaveLength(8);
   });
 
-  it('takes the tolerance relative to the largest entry of G, so that units do not matter', () => {
+  it('takes the tolerance per entry of RᵀR − 1, R = B·W·B⁻¹, so that units do not matter', () => {
     const ops = operations('4/mmm');
     const small = residualOperationsOf(ops, cell({ a: 1, b: 1 + 1e-9, c: 2 }));
     const big = residualOperationsOf(ops, cell({ a: 1e3, b: 1e3 * (1 + 1e-9), c: 2e3 }));
