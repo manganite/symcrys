@@ -19,7 +19,7 @@ pub(crate) fn allows_property_raw(
     let perms = check_spec(spec)?;
     let ops = operations_raw(key, &SettingOptions::default().with_index(1))?;
     let raw: Vec<RawCartesianOperation> = ops
-        .into_iter()
+        .iter()
         .map(|o| RawCartesianOperation::magnetic(o.cartesian, o.time_reversal))
         .collect();
     Ok(allows_tensor(&raw, spec, &perms))

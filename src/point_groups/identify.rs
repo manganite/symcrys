@@ -278,7 +278,7 @@ mod tests {
         for key in MAGNETIC_POINT_GROUP_KEYS {
             let mut ops: Vec<_> = operations_raw(key, &SettingOptions::default())
                 .unwrap()
-                .into_iter()
+                .iter()
                 .map(|op| RawCartesianOperation::magnetic(op.cartesian, op.time_reversal))
                 .collect();
             ops.reverse();

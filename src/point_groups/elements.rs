@@ -160,7 +160,7 @@ pub(crate) fn describe_operations_raw(
         .flat_map(|dirs| dirs.iter().map(|&d| axis_of(basis, d)))
         .collect();
     let what = format!("Point group {key}");
-    ops.into_iter()
+    ops.iter()
         .map(|op| {
             describe_op(
                 RawCartesianOperation::magnetic(op.cartesian, op.time_reversal),

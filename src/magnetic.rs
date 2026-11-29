@@ -469,7 +469,7 @@ pub fn operations_with(
     options: &SettingOptions,
 ) -> Result<Vec<Operation>> {
     Ok(operations_raw(key, options)?
-        .into_iter()
+        .iter()
         .map(|op| Operation {
             matrix: op.matrix,
             cartesian: op.cartesian,

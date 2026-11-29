@@ -164,7 +164,7 @@ pub fn operations(key: PointGroupKey) -> Vec<Operation> {
 /// Returns [`ErrorKind::InvalidKey`] if `options` does not select a valid setting of `key`.
 pub fn operations_with(key: PointGroupKey, options: &SettingOptions) -> Result<Vec<Operation>> {
     Ok(operations_raw(MagneticPointGroupKey::White(key), options)?
-        .into_iter()
+        .iter()
         .map(|op| Operation {
             matrix: op.matrix,
             cartesian: op.cartesian,

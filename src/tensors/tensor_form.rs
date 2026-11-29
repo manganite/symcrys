@@ -6,7 +6,7 @@ use crate::closure::ValidatedGroup;
 use crate::error::{ErrorKind, Result, SymcrysError};
 use crate::linalg::{Mat3, clean_zero, det};
 use crate::operations::{RawCartesianOperation, check_orthogonal_within};
-use crate::point_groups::core::{SettingOptions, operations_raw, setting_index_of};
+use crate::point_groups::core::{SettingOptions, operations_raw};
 use crate::point_groups::keys::MagneticPointGroupKey;
 use crate::tensors::property_table::{MagneticTensorPropertyName, TensorPropertyName};
 use crate::tensors::row_echelon::row_echelon_with_pivots;
@@ -624,10 +624,9 @@ pub(crate) fn tensor_form_raw(
     options: &SettingOptions,
 ) -> Result<TensorForm> {
     let perms = check_spec(spec)?;
-    let _ = setting_index_of(key, options)?;
     let ops = operations_raw(key, options)?;
     let raw: Vec<RawCartesianOperation> = ops
-        .into_iter()
+        .iter()
         .map(|o| RawCartesianOperation::magnetic(o.cartesian, o.time_reversal))
         .collect();
     project_tensor(&raw, spec, &perms, 0.0)

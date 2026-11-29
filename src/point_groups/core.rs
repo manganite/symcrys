@@ -611,6 +611,9 @@ pub(crate) fn setting_index_of(
     options: &SettingOptions,
 ) -> Result<usize> {
     let meta = meta_of(key);
+    if options.setting.is_none() && options.axes.is_none() && options.unique_axis.is_none() {
+        return Ok(default_setting_of(meta));
+    }
     validate_axes_criteria(meta, options.axes, options.unique_axis)?;
     let count = setting_count_of(meta);
     match &options.setting {
@@ -700,21 +703,45 @@ fn build_records(
         .collect())
 }
 
+type CachedOperations = OnceLock<Result<Box<[RawGroupRecord]>>>;
+
+static OPERATIONS_BY_SETTING: [OnceLock<Box<[CachedOperations]>>; MAGNETIC_POINT_GROUP_KEYS.len()] =
+    [const { OnceLock::new() }; MAGNETIC_POINT_GROUP_KEYS.len()];
+
+const fn catalogue_index(key: MagneticPointGroupKey) -> usize {
+    match key {
+        MagneticPointGroupKey::White(key) => key.ordinal(),
+        MagneticPointGroupKey::Grey(key) => POINT_GROUP_KEYS.len() + key.ordinal(),
+        MagneticPointGroupKey::BlackWhite(key) => 2 * POINT_GROUP_KEYS.len() + key.ordinal(),
+    }
+}
+
 pub(crate) fn operations_raw(
     key: MagneticPointGroupKey,
     options: &SettingOptions,
-) -> Result<Vec<RawGroupRecord>> {
-    let meta = meta_of(key);
+) -> Result<&'static [RawGroupRecord]> {
     let idx = setting_index_of(key, options)?;
-    let exact_w = (meta.group_type == PointGroupType::I)
-        .then(|| setting_lattice_operations(meta.crystal_class, idx))
-        .transpose()?;
-    build_records(
-        meta,
-        idx,
-        setting_cartesian_ops(meta, idx)?,
-        exact_w.as_deref(),
-    )
+    let meta = meta_of(key);
+    let settings = OPERATIONS_BY_SETTING[catalogue_index(key)].get_or_init(|| {
+        (0..setting_count_of(meta))
+            .map(|_| OnceLock::new())
+            .collect()
+    });
+    settings[idx - 1]
+        .get_or_init(|| {
+            let exact_w = (meta.group_type == PointGroupType::I)
+                .then(|| setting_lattice_operations(meta.crystal_class, idx))
+                .transpose()?;
+            build_records(
+                meta,
+                idx,
+                setting_cartesian_ops(meta, idx)?,
+                exact_w.as_deref(),
+            )
+            .map(Vec::into_boxed_slice)
+        })
+        .as_deref()
+        .map_err(Clone::clone)
 }
 
 pub(crate) fn generators_raw(
@@ -768,7 +795,7 @@ fn shubnikov_for(meta: GroupMeta) -> Result<String> {
     }
     let ops = operations_raw(meta.key, &SettingOptions::default())?;
     let cart: Vec<RawCartesianOperation> = ops
-        .into_iter()
+        .iter()
         .map(|o| RawCartesianOperation::magnetic(o.cartesian, o.time_reversal))
         .collect();
     Ok(format_shubnikov_unicode(&shubnikov_symbol(&cart)?))
@@ -1074,4 +1101,20 @@ pub(crate) fn distinct_lattice_systems_count() -> usize {
         }
     }
     set.len()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn catalogue_operations_are_shared_by_resolved_setting() {
+        for key in MAGNETIC_POINT_GROUP_KEYS {
+            let options = SettingOptions::default();
+            let index = setting_index_of(key, &options).unwrap();
+            let default = operations_raw(key, &options).unwrap();
+            let explicit = operations_raw(key, &options.with_index(index)).unwrap();
+            assert!(std::ptr::eq(default, explicit), "{key}");
+        }
+    }
 }

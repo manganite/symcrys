@@ -124,7 +124,7 @@ pub(crate) fn site_symmetry_raw(
     let v = cartesian_direction(key, direction, &set_opts)?;
     let ops = operations_raw(key, &set_opts)?;
     let raw_ops: Vec<RawCartesianOperation> = ops
-        .into_iter()
+        .iter()
         .map(|o| RawCartesianOperation::magnetic(o.cartesian, o.time_reversal))
         .collect();
     site_symmetry_of_exact_group(&raw_ops, v, tol)
@@ -160,7 +160,7 @@ pub(crate) fn wyckoff_position_raw(
         })
     };
 
-    for g in &ops {
+    for g in ops {
         let g_inv = transpose(g.cartesian);
         let mut conj: Vec<usize> = site
             .operations
