@@ -540,7 +540,7 @@ export type Uvw = readonly [number, number, number];
 export type Vec3 = readonly [number, number, number];
 
 // @public
-export const VERSION = "0.16.1";
+export const VERSION = "0.17.0";
 
 // @public
 export type VoigtFactor = 1 | 2;

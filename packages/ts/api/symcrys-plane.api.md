@@ -423,7 +423,7 @@ export interface TransformedOperation {
 }
 
 // @public
-export const VERSION = "0.16.1";
+export const VERSION = "0.17.0";
 
 // @public
 export interface WyckoffDistance extends WyckoffPosition {
