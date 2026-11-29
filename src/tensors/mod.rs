@@ -1,5 +1,7 @@
 //! Property tensors, Voigt notation, and named physical tensor properties.
 
+pub(crate) mod crystallographic;
+pub(crate) mod magnetic;
 pub(crate) mod property_table;
 pub(crate) mod row_echelon;
 pub(crate) mod tensor_form;
