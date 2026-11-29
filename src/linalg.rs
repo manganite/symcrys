@@ -325,6 +325,65 @@ pub fn is_singular(a: Mat3) -> bool {
     }
 }
 
+/// Decomposes a finite, nonzero value into a signed mantissa and a binary exponent.
+#[allow(clippy::cast_precision_loss)]
+pub(crate) fn binary_f64(x: f64) -> (f64, i32) {
+    let bits = x.to_bits();
+    let exp_bits = i32::try_from((bits >> 52) & 0x7ff).expect("11-bit exponent fits");
+    let frac = bits & ((1_u64 << 52) - 1);
+    let sign = if (bits >> 63) != 0 { -1.0 } else { 1.0 };
+    let (mant_bits, exp) = if exp_bits == 0 {
+        let lz = i32::try_from(frac.leading_zeros()).expect("u64 leading_zeros <= 64");
+        let shift = 52 - (63 - lz);
+        (
+            frac << u32::try_from(shift).expect("non-negative shift"),
+            -1022 - shift,
+        )
+    } else {
+        (frac | (1_u64 << 52), exp_bits - 1023)
+    };
+    let m = sign * ((mant_bits as f64) / ((1_u64 << 52) as f64));
+    (m, exp)
+}
+
+/// Returns the products' factors aligned to a common exponent. The powers of two
+/// remain separate until after division by the scaled determinant.
+fn wide_minor(a: f64, b: f64, c: f64, d: f64) -> (f64, i32) {
+    let product = |x: f64, y: f64| {
+        if x == 0.0 || y == 0.0 {
+            return None;
+        }
+        let (xm, xe) = binary_f64(x);
+        let (ym, ye) = binary_f64(y);
+        Some((xm, ym, xe + ye))
+    };
+    match (product(a, b), product(c, d)) {
+        (None, None) => (0.0, 0),
+        (Some((x, y, e)), None) => (x * y, e),
+        (None, Some((x, y, e))) => (-x * y, e),
+        (Some((a, b, p)), Some((c, d, q))) => {
+            let exp = p.max(q);
+            let a = a * pow2(p - exp);
+            let c = c * pow2(q - exp);
+            let cd = c * d;
+            (a.mul_add(b, -cd) + (-c).mul_add(d, cd), exp)
+        }
+    }
+}
+
+fn with_binary_exponent(value: f64, exponent: i32) -> f64 {
+    if value == 0.0 {
+        return value;
+    }
+    let (mantissa, local_exp) = binary_f64(value);
+    let exp = exponent + local_exp;
+    if exp < -1022 {
+        (mantissa * pow2(exp + 1022)) * f64::MIN_POSITIVE
+    } else {
+        mantissa * pow2(exp)
+    }
+}
+
 /// Inverse of a regular 3×3 matrix (by the adjugate of the matrix with columns scaled by powers of
 /// 2, `A = Ã · D`, so `A⁻¹ = D⁻¹ · Ã⁻¹`), independent of column scale.
 ///
@@ -341,18 +400,35 @@ pub fn inverse(a: Mat3) -> Result<Mat3> {
     }
     let (u, scales) = scaled_columns(a);
     let d = det(u);
-    let cofactor = |i: usize, j: usize| -> f64 {
-        let r0 = usize::from(i == 0);
-        let r1 = if i == 2 { 1 } else { 2 };
-        let c0 = usize::from(j == 0);
-        let c1 = if j == 2 { 1 } else { 2 };
-        let minor = u[r0][c0] * u[r1][c1] - u[r0][c1] * u[r1][c0];
-        if (i + j) % 2 == 0 { minor } else { -minor }
-    };
     let mut out = [[0.0; 3]; 3];
     for (i, row) in out.iter_mut().enumerate() {
         for (j, cell) in row.iter_mut().enumerate() {
-            let value = (cofactor(j, i) / d) / scales[i];
+            let r0 = usize::from(j == 0);
+            let r1 = if j == 2 { 1 } else { 2 };
+            let c0 = usize::from(i == 0);
+            let c1 = if i == 2 { 1 } else { 2 };
+            let p = u[r0][c0] * u[r1][c1];
+            let q = u[r0][c1] * u[r1][c0];
+            let sign = if (i + j) % 2 == 0 { 1.0 } else { -1.0 };
+            let quotient = sign * ((p - q) / d);
+            let product_loses_precision =
+                |product: f64, r: usize, c: usize, rr: usize, cc: usize| {
+                    a[r][c] != 0.0
+                        && a[rr][cc] != 0.0
+                        && (product.abs() < f64::MIN_POSITIVE
+                            || u[r][c].abs() < f64::MIN_POSITIVE
+                            || u[rr][cc].abs() < f64::MIN_POSITIVE)
+                };
+            let value = if product_loses_precision(p, r0, c0, r1, c1)
+                || product_loses_precision(q, r0, c1, r1, c0)
+                || ((p - q) != 0.0 && quotient.abs() < f64::MIN_POSITIVE)
+            {
+                let (minor, exp) = wide_minor(a[r0][c0], a[r1][c1], a[r0][c1], a[r1][c0]);
+                let scale_exp = scales.iter().map(|&s| binary_f64(s).1).sum::<i32>();
+                with_binary_exponent(sign * minor / d, exp - scale_exp)
+            } else {
+                quotient / scales[i]
+            };
             if !value.is_finite() {
                 return Err(SymcrysError::new(
                     ErrorKind::ArithmeticOverflow,
@@ -374,7 +450,16 @@ pub fn conjugate(a: Mat3, s: Mat3) -> Mat3 {
 /// Operator norm `||m||_2`: largest singular value, computed via Jacobi rotations of `m^T m`.
 #[must_use]
 pub fn operator_norm(m: Mat3) -> f64 {
-    let mut a = multiply(transpose(m), m);
+    if m.iter().flatten().any(|x| x.is_nan()) {
+        return f64::NAN;
+    }
+    let max_abs = m.iter().flatten().fold(0.0_f64, |max, x| max.max(x.abs()));
+    if !max_abs.is_finite() {
+        return max_abs;
+    }
+    let scale = scale_of(max_abs);
+    let scaled = m.map(|row| row.map(|x| x / scale));
+    let mut a = multiply(transpose(scaled), scaled);
     for _ in 0..50 {
         let off = a[0][1].abs() + a[0][2].abs() + a[1][2].abs();
         let diag = a[0][0].abs() + a[1][1].abs() + a[2][2].abs();
@@ -404,7 +489,7 @@ pub fn operator_norm(m: Mat3) -> f64 {
             }
         }
     }
-    a[0][0].max(a[1][1]).max(a[2][2]).max(0.0).sqrt()
+    a[0][0].max(a[1][1]).max(a[2][2]).max(0.0).sqrt() * scale
 }
 
 #[cfg(test)]

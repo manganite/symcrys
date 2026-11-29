@@ -2,9 +2,9 @@
 
 use crate::error::{ErrorKind, Result, SymcrysError};
 use crate::linalg::{
-    IntMat3, Mat3, Vec3, check_finite_mat3, check_finite_vec3, clean_zero, column_lengths, cross,
-    dot, inverse, is_singular, norm, normalize, pow2, scale_of, scaled_columns, transpose,
-    unit_columns,
+    IntMat3, Mat3, Vec3, binary_f64, check_finite_mat3, check_finite_vec3, clean_zero,
+    column_lengths, cross, dot, inverse, is_singular, norm, normalize, pow2, scale_of,
+    scaled_columns, transpose, unit_columns,
 };
 use crate::metric_check::{check_lattice_operation, keeps_metric};
 use crate::tolerances::{FLAT_CELL_RADICAND, ToleranceKind, ToleranceOptions};
@@ -242,26 +242,6 @@ fn angle_of(u: Vec3, v: Vec3) -> f64 {
     let p = scaled_vec3(u);
     let q = scaled_vec3(v);
     clean_zero(norm(cross(p, q)).atan2(dot(p, q)).to_degrees())
-}
-
-#[allow(clippy::cast_precision_loss)]
-fn binary_f64(x: f64) -> (f64, i32) {
-    let bits = x.to_bits();
-    let exp_bits = i32::try_from((bits >> 52) & 0x7ff).expect("11-bit exponent fits");
-    let frac = bits & ((1_u64 << 52) - 1);
-    let sign = if (bits >> 63) != 0 { -1.0 } else { 1.0 };
-    let (mant_bits, exp) = if exp_bits == 0 {
-        let lz = i32::try_from(frac.leading_zeros()).expect("u64 leading_zeros <= 64");
-        let shift = 52 - (63 - lz);
-        (
-            frac << u32::try_from(shift).expect("non-negative shift"),
-            -1022 - shift,
-        )
-    } else {
-        (frac | (1_u64 << 52), exp_bits - 1023)
-    };
-    let m = sign * ((mant_bits as f64) / ((1_u64 << 52) as f64));
-    (m, exp)
 }
 
 fn scaled_sum(u: Mat3, x: Vec3, lengths: Vec3, reciprocal: bool) -> Vec3 {

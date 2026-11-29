@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
 use crate::error::{ErrorKind, Result, SymcrysError};
-use crate::integers::gcd_u128;
+use crate::integers::{det2, gcd_u128};
 use crate::linalg::{pow2, scale_of};
 use crate::plane::affine::{
     ExactOperation2, IDENTITY_MAT2, IntMat2, IntVec2, Mat2, PlaneOperation, Vec2, apply_to_point2,
@@ -930,7 +930,7 @@ fn scan_rotation_sites(
     let d = op.matrix[1][1];
     let w = [mod1_f64(op.translation[0]), mod1_f64(op.translation[1])];
     let m = [[1 - a, -b], [-c, 1 - d]];
-    let dm = (m[0][0] * m[1][1] - m[0][1] * m[1][0]) as f64;
+    let dm = det2(m) as f64;
     let t0 = [
         ((m[0][0] as f64) * p[0] + (m[0][1] as f64) * p[1] - w[0]).round(),
         ((m[1][0] as f64) * p[0] + (m[1][1] as f64) * p[1] - w[1]).round(),
@@ -1020,7 +1020,6 @@ pub(crate) fn site_symmetry_in(
         let b = op.matrix[0][1];
         let c = op.matrix[1][0];
         let d = op.matrix[1][1];
-        let det = a * d - b * c;
         if a == 1 && b == 0 && c == 0 && d == 1 {
             if is_lattice_translation(op) {
                 consider_site_candidate(
@@ -1032,7 +1031,7 @@ pub(crate) fn site_symmetry_in(
                     0.0,
                 );
             }
-        } else if det == 1 {
+        } else if det2(op.matrix) == 1 {
             scan_rotation_sites(op, ops, p, tolerance, &mut best);
         } else {
             scan_reflection_sites(op, ops, p, tolerance, &mut best);

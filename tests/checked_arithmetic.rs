@@ -230,3 +230,38 @@ fn plane_wyckoff_distances_handle_extreme_aspect_ratios() {
         1
     );
 }
+
+#[test]
+fn extreme_column_scaling_preserves_representable_inverse_entries() {
+    let matrix = [[1e-300, 1e-300, 0.0], [0.0, 1e100, 0.0], [0.0, 0.0, 1.0]];
+    let result = inverse(matrix).unwrap();
+    assert!((result[0][1] / -1e-100 - 1.0).abs() < 1e-14);
+}
+
+#[test]
+fn operator_norm_preserves_extreme_finite_scales() {
+    use symcrys::linalg::operator_norm;
+
+    for scale in [1e-200, 1e200] {
+        let matrix = IDENTITY.map(|row| row.map(|entry| entry * scale));
+        assert!((operator_norm(matrix) / scale - 1.0).abs() < 1e-14);
+    }
+}
+
+#[test]
+fn plane_sites_and_orbits_use_wide_operation_determinants() {
+    use symcrys::plane::{OrbitEntry, PlaneOperation, SiteInput, orbit_of, site_symmetry_of};
+
+    let n = 4_000_000_000;
+    let operations = [
+        PlaneOperation::new([[1, 0], [0, 1]], [0.0; 2]),
+        PlaneOperation::new([[n, n - 1], [-n - 1, -n]], [0.0; 2]),
+    ];
+    let input = SiteInput::Point { point: [0.0; 2] };
+    let site = site_symmetry_of(&operations, input).unwrap();
+    let site = site.as_point().unwrap();
+    assert_eq!(site.operations, vec![0, 1]);
+    assert_eq!(site.multiplicity, 1);
+    let orbit = orbit_of(&operations, input).unwrap();
+    assert!(matches!(orbit.as_slice(), [OrbitEntry::Point(p)] if p.operations == [0, 1]));
+}
