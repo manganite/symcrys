@@ -164,7 +164,7 @@ jobs:
         run: '"$VENV_BIN/python" -m mypy'
       - name: Test (pytest, against the installed wheel)
         working-directory: packages/python
-        run: '"$VENV_BIN/python" -m pytest -p no:cacheprovider'
+        run: '"$VENV_BIN/python" -m pytest -p no:cacheprovider -rs' # -rs: the reason of each skip (no fork, long double a double)
 
   # The documentation site (docs/, #29): TypeDoc fails on an undocumented export, a broken link
   # or a referenced type that is not exported; the Python docstrings must be those written from
