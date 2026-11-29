@@ -264,10 +264,16 @@ and §5.
   that a result is the same bits as the plain `f64` computation in that order wherever that one
   stays within the normal range, and right where it would overflow or underflow on the way. A
   result in the subnormal range is rounded twice (to 53 bits, then to the subnormal grid) and can
-  differ there from the correctly rounded value by one unit. No function of a platform's library
-  (`hypot`, `log2`, `powi`) is used where an exact or compensated computation exists; the one
-  exception is `sin` and `cos` of an arbitrary angle of a caller's cell, which tests compare
-  within a named tolerance.
+  differ there from the correctly rounded value by one unit. Norms sum their squares in
+  double-double precision with fused multiply-adds (correctly rounded on every platform), so that
+  the edge of a hexagonal unit cell has length 1, not 1 − 2⁻⁵³. No function of a platform's library
+  (`hypot`, `log2`, `powi`) is used where an exact or compensated computation exists. The one
+  exception is the trigonometry of arbitrary angles: `sin` and `cos` of a caller's cell angles and
+  `atan2` of the angles between directions, between planes and of a cell from its basis, exact at
+  the multiples of 30° and 45° and at 0°, 90° and 180°; tests compare these results within a named
+  tolerance.
+- **Angles are `f64` in degrees** at the API: cell parameters and the results of angles between
+  directions and planes.
 - **A floating-point result is finite or refused**: an input that is not finite is
   `Error::NotFinite`, a result above `f64::MAX` in magnitude or a non-zero result that would
   underflow to zero is `Error::OutOfRange`, the zero vector where a direction is needed

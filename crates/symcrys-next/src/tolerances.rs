@@ -13,6 +13,18 @@ use crate::error::{Error, Result};
 /// The default tolerance, 10⁻⁵: operations rounded to 6 decimals pass with it in any orientation.
 pub const EPSILON: f64 = 1e-5;
 
+/// A basis is singular where the ratio of its determinant to the product of its edge lengths, for
+/// a cell V/(abc) and in the plane the area over ab, is at most this: one criterion, independent of
+/// the unit of the entries and of the lengths of the edges relative to each other.
+pub const SINGULAR_RATIO: f64 = 1e-9;
+
+/// A cell is flat where V/(abc), in the plane sin γ, is below this.
+pub const FLAT_CELL_RATIO: f64 = 1e-6;
+
+/// The square of [`FLAT_CELL_RATIO`], the bound of the radicand
+/// 1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ of a cell.
+pub const FLAT_CELL_RADICAND: f64 = 1e-12;
+
 mod sealed {
     pub trait Sealed {}
 }

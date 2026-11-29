@@ -2,6 +2,8 @@
 //! that differ by a power of two, the exact value where it is representable, and the correctly
 //! rounded quotient of exact integers.
 
+#![allow(clippy::float_cmp)] // exact comparisons are the point of these tests
+
 use proptest::prelude::*;
 use symcrys_next::Error;
 use symcrys_next::math::{Matrix, Rational, Vector};
@@ -44,6 +46,15 @@ fn spanning() -> impl Strategy<Value = f64> + Clone {
 /// Equal bits, or both zero.
 fn same(a: f64, b: f64) -> bool {
     a.to_bits() == b.to_bits() || (a == 0.0 && b == 0.0)
+}
+
+/// The distance of two finite numbers of one sign in units in the last place.
+fn ulps(a: f64, b: f64) -> u64 {
+    if a == b {
+        return 0;
+    }
+    a.abs().to_bits().abs_diff(b.abs().to_bits())
+        + u64::from(a.signum() != b.signum()) * u64::MAX / 2
 }
 
 /// Whether the plain computation stayed normal: finite, and zero or normal.
@@ -193,12 +204,15 @@ proptest! {
         }
         let n2 = plain::dot(&a, &a);
         if normal(n2) && n2 != 0.0 {
-            prop_assert!(u.norm().is_ok_and(|n| same(n, n2.sqrt())));
+            // The norm is computed more accurately than the plain formula (double-double sum of
+            // squares), so it lies within two units in the last place of it.
+            let n = u.norm().unwrap();
+            prop_assert!(ulps(n, n2.sqrt()) <= 2, "{n:e}, plain {:e}", n2.sqrt());
             let unit = u.normalize().unwrap();
             for (x, y) in unit.components().iter().zip(a) {
                 let expected = y / n2.sqrt() + 0.0;
                 if normal(expected) {
-                    prop_assert!(same(*x, expected), "{x:e}, plain {expected:e}");
+                    prop_assert!(ulps(*x, expected) <= 2, "{x:e}, plain {expected:e}");
                 }
             }
         }
@@ -231,7 +245,12 @@ proptest! {
         };
         prop_assert!(check(ms.det(), plain::det(&rows), 3));
         prop_assert!(check(us.dot(&vs), plain::dot(&a, &w), 2));
-        prop_assert!(check(us.norm(), plain::dot(&a, &a).sqrt(), 1));
+        // The norm is not the plain formula, but it scales exactly by a power of two.
+        if let (Ok(n), Ok(ns)) = (u.norm(), us.norm())
+            && comparable(n, scale(n, 1))
+        {
+            prop_assert!(same(ns, scale(n, 1)), "{ns:e}, {:e}", scale(n, 1));
+        }
         prop_assert!(check(ms.trace(), rows[0][0] + rows[1][1] + rows[2][2], 1));
         let c = plain::cross(&a, &w);
         if c.iter().all(|&x| comparable(x, scale(x, 2))) {
@@ -260,6 +279,15 @@ proptest! {
         }
         let dev = m.max_deviation(&b);
         prop_assert!(!comparable(dev, scale(dev, 1)) || same(ms.max_deviation(&bs), scale(dev, 1)));
+    }
+
+    #[test]
+    fn norms_of_integer_vectors_are_correctly_rounded(v in prop::array::uniform3(-(1_i64 << 25)..(1 << 25))) {
+        // Σ v_i² < 3·2⁵⁰ is exact in f64, and its IEEE square root is the correctly rounded norm.
+        let s: i64 = v.iter().map(|x| x * x).sum();
+        #[allow(clippy::cast_precision_loss)]
+        let (exact, float) = ((s as f64).sqrt(), Vector::new(v.map(|x| x as f64)));
+        prop_assert_eq!(float.norm().map(f64::to_bits), Ok(exact.to_bits()));
     }
 
     #[test]
