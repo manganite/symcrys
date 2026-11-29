@@ -183,7 +183,7 @@ pub struct CoordinateChange {
     pub operations: Option<Vec<TransformedOperation>>,
 }
 
-fn largest_denominator(tolerance: f64) -> i64 {
+pub(crate) fn largest_denominator(tolerance: f64) -> i64 {
     #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
     let start = ((1.0 / tolerance.cbrt()) * (1.0 + DENOMINATOR_START_MARGIN)).floor() + 1.0;
     #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
@@ -200,9 +200,31 @@ fn largest_denominator(tolerance: f64) -> i64 {
     q
 }
 
-fn exact_fraction(x: f64) -> Option<Rational> {
+pub(crate) fn exact_fraction(x: f64) -> Option<Rational> {
     let f = simplest_fraction(x, EXACT_FRACTION_EPSILON, "number").ok()?;
     (f.den() <= EXACT_DENOMINATOR).then_some(f)
+}
+
+pub(crate) fn parse_rational_entry(
+    x: f64,
+    tolerance: f64,
+    largest: i64,
+    who: &str,
+) -> Result<Rational> {
+    if let Some(f) = exact_fraction(x) {
+        return Ok(f);
+    }
+    let f = simplest_fraction(x, tolerance, "entry of P")?;
+    if f.den() > largest {
+        return Err(SymcrysError::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "{who}: the linear part P is not rational within the tolerance {tolerance}: entry {x} requires denominator {} > {largest}",
+                f.den()
+            ),
+        ));
+    }
+    Ok(f)
 }
 
 fn rational_mat_to_f64(m: [[Rational; 3]; 3]) -> Mat3 {
