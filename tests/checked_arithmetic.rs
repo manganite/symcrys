@@ -176,7 +176,17 @@ fn metric_tensor_preserves_tiny_off_diagonal_and_hexagonal_directions() {
             .flat_map(|p| &p.directions)
             .find(|d| d.lattice == [0, 1, 0])
             .unwrap();
-        assert_eq!(dir010.cartesian, [-0.5, 3.0_f64.sqrt() / 2.0, 0.0]);
+        // The unit vector of the column (-1/2, 0.8660254037844386, 0) of the hexagonal basis goes
+        // through `f64::hypot`, which rounds the norm to 1 where it is correctly rounded and to the
+        // next double below 1 on some CPUs; any other value, like that of a normalisation without
+        // power-of-two scaling (0.8660254037844385), is wrong.
+        let column = [-0.5, 0.866_025_403_784_438_6, 0.0];
+        let accepted = [1.0, 1.0 - f64::EPSILON / 2.0].map(|n: f64| column.map(|x| x / n));
+        assert!(
+            accepted.contains(&dir010.cartesian),
+            "{key}: {:?} is neither of {accepted:?}",
+            dir010.cartesian
+        );
     }
 }
 
