@@ -12,6 +12,8 @@
 //! - [`tensor`]: the forms of property tensors;
 //! - [`cartesian`]: operations given as Cartesian matrices;
 //! - [`notation`]: reading and writing symbols.
+//!
+//! Every fallible operation returns [`Result`], whose [`Error`] names what went wrong.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -19,9 +21,12 @@
 pub mod analysis;
 pub mod cartesian;
 pub mod catalogue;
+pub mod error;
 pub mod group;
 pub mod lattice;
 pub mod math;
 pub mod notation;
 pub mod op;
 pub mod tensor;
+
+pub use error::{Error, Result};

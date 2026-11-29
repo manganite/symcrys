@@ -233,3 +233,16 @@ Library code is everything in `src/` except `#[cfg(test)]` modules.
   warnings as errors.
 - **The published package** holds the library only: `references/`, `tests/`, `.github/` and the
   process documents are excluded in `Cargo.toml`, and `cargo package` builds what remains.
+
+## 10. The new implementation
+
+`crates/symcrys-next` is built beside the current crate until it replaces it. The rules above apply
+to it; where they differ, this section holds for it, and at the switchover it becomes part of §4
+and §5.
+
+- **Errors** are one `#[non_exhaustive]` enum `Error` with a variant per kind of failure, each
+  carrying the data that describe it (the operation that overflowed, the text that did not parse);
+  its `Display` form is a sentence for people. A caller reacts to the variant, never to the text.
+- **Exact rationals** (`math::Rational`) are in lowest terms with a positive denominator, and
+  numerator and denominator have a magnitude below 2⁶³, so that negation never fails. Every
+  intermediate value of their arithmetic is exact; a result out of range is `Error::Overflow`.

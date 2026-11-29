@@ -1,0 +1,442 @@
+//! Exact rational numbers of 64-bit integers.
+
+use std::cmp::Ordering;
+use std::fmt;
+use std::ops::Neg;
+use std::str::FromStr;
+
+use crate::error::{Error, Result};
+
+/// An exact rational number `n/d` in lowest terms.
+///
+/// The denominator is positive, and numerator and denominator have a magnitude below 2⁶³ (so
+/// `i64::MIN` never occurs and negation cannot fail). Equality and hashing are those of the value.
+/// Arithmetic that can leave this range is `checked_*` and returns [`Error::Overflow`]; every
+/// intermediate value is exact.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Rational {
+    num: i64,
+    den: i64,
+}
+
+/// Greatest common divisor; `gcd(0, 0) == 0`.
+const fn gcd(mut a: u128, mut b: u128) -> u128 {
+    while b != 0 {
+        let r = a % b;
+        a = b;
+        b = r;
+    }
+    a
+}
+
+impl Rational {
+    /// Zero.
+    pub const ZERO: Self = Self { num: 0, den: 1 };
+    /// One.
+    pub const ONE: Self = Self { num: 1, den: 1 };
+
+    /// The fraction `num/den` in lowest terms.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::DivisionByZero`] for `den == 0`; [`Error::Overflow`] when the reduced numerator or
+    /// denominator has the magnitude 2⁶³ (only for `i64::MIN`).
+    pub fn new(num: i64, den: i64) -> Result<Self> {
+        if den == 0 {
+            return Err(Error::DivisionByZero {
+                operation: "rational construction",
+            });
+        }
+        Self::from_signed(
+            (num < 0) != (den < 0),
+            u128::from(num.unsigned_abs()),
+            u128::from(den.unsigned_abs()),
+            "rational construction",
+        )
+    }
+
+    /// The integer `n` as a rational.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] for `i64::MIN`, whose magnitude is 2⁶³.
+    pub fn integer(n: i64) -> Result<Self> {
+        if n == i64::MIN {
+            return Err(Error::Overflow {
+                operation: "rational construction",
+            });
+        }
+        Ok(Self { num: n, den: 1 })
+    }
+
+    /// The reduced fraction of the magnitudes `num/den` with the given sign; `den` is non-zero.
+    fn from_signed(negative: bool, num: u128, den: u128, operation: &'static str) -> Result<Self> {
+        debug_assert!(den != 0);
+        let g = gcd(num, den);
+        let (num, den) = (num / g, den / g);
+        let limit = i64::MAX.unsigned_abs();
+        if num > u128::from(limit) || den > u128::from(limit) {
+            return Err(Error::Overflow { operation });
+        }
+        let num = i64::try_from(num).expect("checked against i64::MAX");
+        let den = i64::try_from(den).expect("checked against i64::MAX");
+        Ok(Self {
+            num: if negative { -num } else { num },
+            den,
+        })
+    }
+
+    /// The numerator, of the sign of the number.
+    #[must_use]
+    pub const fn numer(self) -> i64 {
+        self.num
+    }
+
+    /// The denominator, positive.
+    #[must_use]
+    pub const fn denom(self) -> i64 {
+        self.den
+    }
+
+    /// Whether the number is an integer.
+    #[must_use]
+    pub const fn is_integer(self) -> bool {
+        self.den == 1
+    }
+
+    /// Whether the number is zero.
+    #[must_use]
+    pub const fn is_zero(self) -> bool {
+        self.num == 0
+    }
+
+    /// The absolute value.
+    #[must_use]
+    pub const fn abs(self) -> Self {
+        Self {
+            num: self.num.abs(),
+            den: self.den,
+        }
+    }
+
+    /// `-1`, `0` or `1`, the sign of the number.
+    #[must_use]
+    pub const fn signum(self) -> i64 {
+        self.num.signum()
+    }
+
+    /// The largest integer not above the number.
+    #[must_use]
+    pub const fn floor(self) -> i64 {
+        self.num.div_euclid(self.den)
+    }
+
+    /// The smallest integer not below the number.
+    #[must_use]
+    pub const fn ceil(self) -> i64 {
+        -(-self.num).div_euclid(self.den)
+    }
+
+    /// The fractional part `self - floor(self)`, in `[0, 1)`: the coordinate modulo 1.
+    #[must_use]
+    pub const fn fract(self) -> Self {
+        // gcd(num, den) = 1 implies gcd(num mod den, den) = 1.
+        Self {
+            num: self.num.rem_euclid(self.den),
+            den: self.den,
+        }
+    }
+
+    /// The reciprocal.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::DivisionByZero`] for zero.
+    pub fn recip(self) -> Result<Self> {
+        if self.num == 0 {
+            return Err(Error::DivisionByZero {
+                operation: "rational reciprocal",
+            });
+        }
+        Ok(Self {
+            num: self.den * self.num.signum(),
+            den: self.num.abs(),
+        })
+    }
+
+    /// The exact sum.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] when the sum in lowest terms does not fit.
+    pub fn checked_add(self, other: Self) -> Result<Self> {
+        let (a, b, c, d) = (
+            i128::from(self.num),
+            i128::from(self.den),
+            i128::from(other.num),
+            i128::from(other.den),
+        );
+        // The gcd of two positive denominators below 2⁶³ is below 2⁶³ as well.
+        #[allow(clippy::cast_possible_wrap)]
+        let g = gcd(b.unsigned_abs(), d.unsigned_abs()) as i128;
+        let (b1, d1) = (b / g, d / g);
+        // Each product has a magnitude below 2¹²⁶, so their sum has a magnitude below 2¹²⁷.
+        let (t1, t2) = (a * d1, c * b1);
+        let sum = t1 + t2;
+        Self::from_signed(
+            sum < 0,
+            sum.unsigned_abs(),
+            (b1 * d).unsigned_abs(),
+            "rational addition",
+        )
+    }
+
+    /// The exact difference.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] when the difference in lowest terms does not fit.
+    pub fn checked_sub(self, other: Self) -> Result<Self> {
+        self.checked_add(-other).map_err(|_| Error::Overflow {
+            operation: "rational subtraction",
+        })
+    }
+
+    /// The exact product.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] when the product in lowest terms does not fit.
+    pub fn checked_mul(self, other: Self) -> Result<Self> {
+        let a = u128::from(self.num.unsigned_abs());
+        let b = u128::from(self.den.unsigned_abs());
+        let c = u128::from(other.num.unsigned_abs());
+        let d = u128::from(other.den.unsigned_abs());
+        if a == 0 || c == 0 {
+            return Ok(Self::ZERO);
+        }
+        let (g1, g2) = (gcd(a, d), gcd(c, b));
+        Self::from_signed(
+            (self.num < 0) != (other.num < 0),
+            (a / g1) * (c / g2),
+            (b / g2) * (d / g1),
+            "rational multiplication",
+        )
+    }
+
+    /// The exact quotient.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::DivisionByZero`] for a zero divisor; [`Error::Overflow`] when the quotient in lowest
+    /// terms does not fit.
+    pub fn checked_div(self, other: Self) -> Result<Self> {
+        let recip = other.recip().map_err(|_| Error::DivisionByZero {
+            operation: "rational division",
+        })?;
+        self.checked_mul(recip).map_err(|_| Error::Overflow {
+            operation: "rational division",
+        })
+    }
+
+    /// The nearest `f64`: exact for numerator and denominator up to 2⁵³ in magnitude, and in every
+    /// case the same on every platform (one IEEE division of the two converted integers).
+    #[must_use]
+    #[allow(clippy::cast_precision_loss)]
+    pub fn to_f64(self) -> f64 {
+        self.num as f64 / self.den as f64
+    }
+}
+
+impl Default for Rational {
+    fn default() -> Self {
+        Self::ZERO
+    }
+}
+
+impl Neg for Rational {
+    type Output = Self;
+
+    fn neg(self) -> Self {
+        Self {
+            num: -self.num,
+            den: self.den,
+        }
+    }
+}
+
+impl From<i32> for Rational {
+    fn from(n: i32) -> Self {
+        Self {
+            num: i64::from(n),
+            den: 1,
+        }
+    }
+}
+
+impl TryFrom<i64> for Rational {
+    type Error = Error;
+
+    fn try_from(n: i64) -> Result<Self> {
+        Self::integer(n)
+    }
+}
+
+impl Ord for Rational {
+    fn cmp(&self, other: &Self) -> Ordering {
+        // Products of two 64-bit integers are exact in i128.
+        (i128::from(self.num) * i128::from(other.den))
+            .cmp(&(i128::from(other.num) * i128::from(self.den)))
+    }
+}
+
+impl PartialOrd for Rational {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl fmt::Display for Rational {
+    /// `n` for an integer, `n/d` otherwise.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.den == 1 {
+            write!(f, "{}", self.num)
+        } else {
+            write!(f, "{}/{}", self.num, self.den)
+        }
+    }
+}
+
+impl fmt::Debug for Rational {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
+    }
+}
+
+impl FromStr for Rational {
+    type Err = Error;
+
+    /// Reads `n` or `n/d`: decimal integers, an optional sign on either, spaces around them and
+    /// around the bar; the result is in lowest terms (`"2/-4"` is `-1/2`).
+    fn from_str(s: &str) -> Result<Self> {
+        let parse_error = || Error::Parse {
+            input: s.to_string(),
+            expected: "an integer n or a fraction n/d of integers",
+        };
+        let integer = |t: &str| -> Result<i128> {
+            let t = t.trim();
+            let digits = t.strip_prefix(['+', '-']).unwrap_or(t);
+            if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+                return Err(parse_error());
+            }
+            // More digits than an i128 holds overflow in any case.
+            t.parse::<i128>().map_err(|_| Error::Overflow {
+                operation: "rational parsing",
+            })
+        };
+        let (num, den) = match s.split_once('/') {
+            Some((n, d)) => (integer(n)?, integer(d)?),
+            None => (integer(s)?, 1),
+        };
+        if den == 0 {
+            return Err(Error::DivisionByZero {
+                operation: "rational parsing",
+            });
+        }
+        Self::from_signed(
+            (num < 0) != (den < 0),
+            num.unsigned_abs(),
+            den.unsigned_abs(),
+            "rational parsing",
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn r(n: i64, d: i64) -> Rational {
+        Rational::new(n, d).unwrap()
+    }
+
+    #[test]
+    fn construction_reduces_and_puts_the_sign_on_the_numerator() {
+        assert_eq!(r(6, -4), r(-3, 2));
+        assert_eq!((r(6, -4).numer(), r(6, -4).denom()), (-3, 2));
+        assert_eq!(r(0, -7), Rational::ZERO);
+        assert_eq!(
+            Rational::new(1, 0),
+            Err(Error::DivisionByZero {
+                operation: "rational construction"
+            })
+        );
+        assert!(matches!(
+            Rational::new(i64::MIN, 1),
+            Err(Error::Overflow { .. })
+        ));
+        assert_eq!(Rational::new(i64::MIN, 2), Ok(r(-(1 << 62), 1)));
+        assert_eq!(Rational::new(i64::MIN, i64::MIN), Ok(Rational::ONE));
+    }
+
+    #[test]
+    fn floor_ceil_and_fract_reduce_modulo_one() {
+        assert_eq!((r(-7, 2).floor(), r(-7, 2).ceil()), (-4, -3));
+        assert_eq!(r(-7, 2).fract(), r(1, 2));
+        assert_eq!(r(7, 2).fract(), r(1, 2));
+        assert_eq!(r(-3, 1).fract(), Rational::ZERO);
+    }
+
+    #[test]
+    fn arithmetic_at_the_ends_of_the_range_is_exact_or_overflows() {
+        let max = Rational::integer(i64::MAX).unwrap();
+        assert!(matches!(
+            max.checked_add(Rational::ONE),
+            Err(Error::Overflow { .. })
+        ));
+        assert_eq!(max.checked_add(-max), Ok(Rational::ZERO));
+        // Opposite terms over one denominator cancel exactly.
+        let a = r(i64::MAX, i64::MAX - 1);
+        let b = r(-(i64::MAX - 2), i64::MAX - 1);
+        assert_eq!(a.checked_add(b), Ok(r(2, i64::MAX - 1)));
+        assert_eq!(max.checked_mul(r(1, i64::MAX)), Ok(Rational::ONE));
+        assert!(matches!(
+            max.checked_mul(r(2, 1)),
+            Err(Error::Overflow { .. })
+        ));
+        assert!(matches!(
+            Rational::ONE.checked_div(Rational::ZERO),
+            Err(Error::DivisionByZero { .. })
+        ));
+    }
+
+    #[test]
+    fn text_reads_and_writes_the_lowest_terms() {
+        assert_eq!("2/-4".parse(), Ok(r(-1, 2)));
+        assert_eq!(" +3 / 6 ".parse(), Ok(r(1, 2)));
+        assert_eq!("-5".parse(), Ok(r(-5, 1)));
+        assert_eq!(r(-1, 2).to_string(), "-1/2");
+        assert_eq!(r(4, 2).to_string(), "2");
+        assert!(matches!(
+            "1/x".parse::<Rational>(),
+            Err(Error::Parse { .. })
+        ));
+        assert!(matches!("1/".parse::<Rational>(), Err(Error::Parse { .. })));
+        assert!(matches!(
+            "--1".parse::<Rational>(),
+            Err(Error::Parse { .. })
+        ));
+        assert!(matches!(
+            "1/0".parse::<Rational>(),
+            Err(Error::DivisionByZero { .. })
+        ));
+        assert!(matches!(
+            "9223372036854775808".parse::<Rational>(),
+            Err(Error::Overflow { .. })
+        ));
+        assert_eq!(
+            "18446744073709551614/2".parse(),
+            Ok(Rational::integer(i64::MAX).unwrap())
+        );
+    }
+}
