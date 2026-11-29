@@ -10,7 +10,6 @@ import symcrys
 from symcrys import magnetic
 
 
-@pytest.mark.xfail(strict=True, reason="#318: integer input is read with a tolerance")
 @pytest.mark.parametrize("field", ["uvw", "hkl"])
 def test_an_integer_direction_near_an_axis_has_the_site_symmetry_of_its_mirror(field: str) -> None:
     site = symcrys.site_symmetry("4mm", **{field: [1, 0, 10**6]})
@@ -20,6 +19,5 @@ def test_an_integer_direction_near_an_axis_has_the_site_symmetry_of_its_mirror(f
     assert magnetic.site_symmetry("4mm", **{field: [1, 0, 10**6]})["multiplicity"] == 4
 
 
-@pytest.mark.xfail(strict=True, reason="#318: integer input is read with a tolerance")
 def test_a_tolerance_with_integer_input_is_not_used() -> None:
     assert symcrys.site_symmetry("4mm", uvw=[1, 0, 1000], tolerance=0.5)["multiplicity"] == 4

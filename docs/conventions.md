@@ -854,10 +854,15 @@ The multiplicity is the number of operations divided by the order of the site sy
 result is a list of indices into it, so a list that is not a group (only the generators of a
 group, an operation twice, a product missing with its time reversal) is a RangeError that says
 why, and an empty list is the trivial group of the identity. Time reversal does not change a
-direction, so it does not change the result. `siteSymmetry(key, { hkl } | { uvw } | { cartesian }, { setting, axes,
+direction, so it does not change the result. `siteSymmetry(key, { cartesian }, { setting, axes,
 uniqueAxis, tolerance })` is the same for the operations of a point group in a setting,
 `siteSymmetryOf(operations(key, options), …)`; the suffix `…Of` marks the functions of a list of
-operations.
+operations. A face `{ hkl }` or a lattice direction `{ uvw }` is integer, and the operations of a
+key are integer matrices W, so its site symmetry is decided exactly: the operations with W·u = u
+(h·W⁻¹ = h for a face), as `orbit` decides its images. A tolerance given with integer input is
+checked and not used, as for the directions and edges of the plane point groups: a direction near
+an element but not on it, [1, 0, 10⁶] in 4mm, has the site symmetry of the mirror it lies in, not
+that of the fourfold axis it is near.
 
 **Wyckoff positions** are ITA's: a Wyckoff position is the set of directions whose site
 symmetries are conjugate in the point group (ITA, 6th ed., § 3.2.1.2.2, "Definition", p. 722).
@@ -951,7 +956,8 @@ printed settings:
   from print or is undecided.
 
 `wyckoffPosition(key, { hkl } | { uvw } | { cartesian }, { setting, tolerance })` gives the
-Wyckoff position of any face or direction: the one whose first face has a site symmetry conjugate to that of the direction.
+Wyckoff position of any face or direction: the one whose first face has a site symmetry conjugate to that of the direction,
+the site symmetry decided as `siteSymmetry` decides it (exactly for integer input).
 
 **ITA 2006 and 2016.** The 5th edition prints these data as Table 10.1.2.2 (pp. 770–790), without
 coordinates ("for point coordinates see text", p. 770; § 10.1.2.3, p. 766) and without the point at the origin. Letters,

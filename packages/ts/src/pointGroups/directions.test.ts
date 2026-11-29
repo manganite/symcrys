@@ -28,6 +28,11 @@ describe('a direction given to a function of a key: { hkl }, { uvw } or { cartes
     }
   });
 
+  const sameSite = (a: classes.SiteSymmetry, b: classes.SiteSymmetry) => {
+    expect([a.operations, a.multiplicity, a.general]).toEqual([b.operations, b.multiplicity, b.general]);
+    a.direction.forEach((x, i) => expect(Math.abs(x - b.direction[i])).toBeLessThanOrEqual(4 * Number.EPSILON));
+  };
+
   it('reads [uvw] as B·u and (hkl) as its normal B⁻ᵀ·h, B = latticeBasis(key, { setting })', () => {
     for (const { key, s } of ALL_SETTINGS) {
       const options = { setting: s.index };
@@ -37,10 +42,14 @@ describe('a direction given to a function of a key: { hkl }, { uvw } or { cartes
         [1, -1, 3],
         [0, 0, 1],
       ] as Vec3[]) {
-        expect(classes.siteSymmetry(key, { uvw: v }, options)).toEqual(
+        // The same site; the direction of integer input is B·u itself, normalised, that of the
+        // Cartesian vector set onto its element: equal up to rounding.
+        sameSite(
+          classes.siteSymmetry(key, { uvw: v }, options),
           classes.siteSymmetry(key, { cartesian: apply(b, v) }, options),
         );
-        expect(classes.siteSymmetry(key, { hkl: v }, options)).toEqual(
+        sameSite(
+          classes.siteSymmetry(key, { hkl: v }, options),
           classes.siteSymmetry(key, { cartesian: apply(transpose(inverse(b)), v) }, options),
         );
       }
