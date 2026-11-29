@@ -587,7 +587,7 @@ export function planeWyckoffDistances(
       // The coordinate along the line modulo the lattice needs its digits below 1.
       if (!(Math.abs(t) < 2 ** 52)) {
         throw new RangeError(
-          `wyckoffDistances: the nearest point of a line position lies ${Math.abs(t)} lattice translations along the line in the basis ${shown(shownBasis)}: its coordinates cannot be given in doubles`,
+          `wyckoffDistances: the nearest point of a line position lies 2^52 or more lattice translations along the line in the basis ${shown(shownBasis)}: its coordinates cannot be given in doubles`,
         );
       }
       if (d < best.distance) best = { point: [origin[0] + t * v[0], origin[1] + t * v[1]], distance: d };
