@@ -434,7 +434,8 @@ pub fn describe_operations_of_with(
 ///
 /// # Errors
 ///
-/// Returns [`ErrorKind::InvalidInput`] if `input` is `[0, 0, 0]`.
+/// Returns [`ErrorKind::InvalidInput`] if `input` is `[0, 0, 0]` or
+/// [`ErrorKind::ArithmeticOverflow`] if an orbit component does not fit in `i64`.
 pub fn orbit(key: PointGroupKey, input: OrbitInput) -> Result<Vec<OrbitEntry>> {
     orbit_with(key, input, &SettingOptions::default())
 }
@@ -445,7 +446,8 @@ pub fn orbit(key: PointGroupKey, input: OrbitInput) -> Result<Vec<OrbitEntry>> {
 /// # Errors
 ///
 /// Returns [`ErrorKind::InvalidKey`] if `options` does not select a valid setting of `key`, or
-/// [`ErrorKind::InvalidInput`] if `input` is `[0, 0, 0]`.
+/// [`ErrorKind::InvalidInput`] if `input` is `[0, 0, 0]` or
+/// [`ErrorKind::ArithmeticOverflow`] if an orbit component does not fit in `i64`.
 pub fn orbit_with(
     key: PointGroupKey,
     input: OrbitInput,

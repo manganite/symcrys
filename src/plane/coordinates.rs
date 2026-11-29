@@ -2,7 +2,8 @@
 
 use crate::coordinates::{exact_fraction, largest_denominator, parse_rational_entry};
 use crate::error::{ErrorKind, Result, SymcrysError};
-use crate::plane::affine::{IntMat2, Mat2, Vec2, det2_int};
+use crate::metric_check::check_lattice_operation;
+use crate::plane::affine::{IntMat2, Mat2, Vec2};
 use crate::plane::lattice::HasPlaneLatticeMatrix;
 use crate::rational::Rational;
 use crate::tolerances::{ToleranceKind, ToleranceOptions};
@@ -342,13 +343,7 @@ fn transform_operation_2d(
     ctx: &TransformContext2,
     who: &str,
 ) -> Result<TransformedOperation> {
-    let d = det2_int(op.matrix)?;
-    if d != 1 && d != -1 {
-        return Err(SymcrysError::new(
-            ErrorKind::InvalidInput,
-            format!("{who}: the matrix W of operation {idx} must have det W = ±1"),
-        ));
-    }
+    check_lattice_operation(&op.matrix.each_ref().map(<[i64; 2]>::as_slice), idx, who)?;
     let w_rat = [
         [
             Rational::from_int(op.matrix[0][0]),

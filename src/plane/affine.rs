@@ -1,7 +1,7 @@
 //! Exact 2D affine operations `(W, w)` in the lattice basis (`x -> W x + w`).
 
 use crate::error::{ErrorKind, Result, SymcrysError};
-use crate::integers::{checked_add, checked_neg};
+use crate::integers::{checked_add, checked_i64, det2, multiply_int};
 use crate::rational::Rational;
 
 /// A 2×2 floating-point matrix (row-major).
@@ -81,9 +81,7 @@ pub(crate) fn checked_mul2(a: i64, b: i64, who: &str) -> Result<i64> {
 
 #[inline]
 pub(crate) fn det2_int(m: IntMat2) -> Result<i64> {
-    let p0 = checked_mul2(m[0][0], m[1][1], "det2")?;
-    let p1 = checked_mul2(m[0][1], m[1][0], "det2")?;
-    checked_add(p0, checked_neg(p1, "det2", "term")?, "det2", "determinant")
+    checked_i64(det2(m), "det2", "determinant")
 }
 
 #[inline]
@@ -105,15 +103,7 @@ pub(crate) const fn rotation_order2(twice_cosine: i64) -> Option<u8> {
 }
 
 pub(crate) fn mat2_mul_int(a: IntMat2, b: IntMat2) -> Result<IntMat2> {
-    let mut out = [[0_i64; 2]; 2];
-    for i in 0..2 {
-        for j in 0..2 {
-            let p0 = checked_mul2(a[i][0], b[0][j], "multiply_matrices")?;
-            let p1 = checked_mul2(a[i][1], b[1][j], "multiply_matrices")?;
-            out[i][j] = checked_add(p0, p1, "multiply_matrices", "matrix entry")?;
-        }
-    }
-    Ok(out)
+    multiply_int(a, b, "multiply_matrices")
 }
 
 pub(crate) fn apply_int_mat2_to_rational(m: IntMat2, v: [Rational; 2]) -> Result<[Rational; 2]> {
@@ -167,14 +157,14 @@ pub(crate) fn equal_mod_lattice2(a: ExactOperation2, b: ExactOperation2) -> Resu
 }
 
 pub(crate) fn check_unimodular2(m: IntMat2, who: &str) -> Result<i64> {
-    let d = det2_int(m)?;
+    let d = det2(m);
     if d != 1 && d != -1 {
         return Err(SymcrysError::new(
             ErrorKind::InvalidInput,
             format!("{who}: determinant {d} is not ±1: {m:?}"),
         ));
     }
-    Ok(d)
+    checked_i64(d, who, "determinant")
 }
 
 /// Parses an ITC rational token such as `"0"`, `"1/2"`, `"-2/3"`.
@@ -518,7 +508,7 @@ pub(crate) fn exact_operation_from_plain(
     let m = op.matrix;
     for row in m {
         for x in row {
-            if !(-1_000_000..=1_000_000).contains(&x) && x.abs() > i64::MAX / 4 {
+            if !(-(i64::MAX / 4)..=i64::MAX / 4).contains(&x) {
                 return Err(SymcrysError::new(
                     ErrorKind::ArithmeticOverflow,
                     format!("{who}: integer matrix entry {x} out of range"),

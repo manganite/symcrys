@@ -257,17 +257,13 @@ pub fn snap_with(a: Mat3, epsilon: f64) -> Mat3 {
     out
 }
 
-/// True if every entry of `a` and `b` agrees within [`EPSILON`].
+/// True if every entry of `a` and `b` is finite and agrees within [`EPSILON`].
 #[must_use]
 pub fn matrices_equal(a: Mat3, b: Mat3) -> bool {
-    for i in 0..3 {
-        for j in 0..3 {
-            if (a[i][j] - b[i][j]).abs() > EPSILON {
-                return false;
-            }
-        }
-    }
-    true
+    a.iter()
+        .flatten()
+        .zip(b.iter().flatten())
+        .all(|(x, y)| (x - y).abs() <= EPSILON)
 }
 
 /// True if `a` is singular within rounding: with its columns scaled to length 1, `|det|` at most
@@ -289,7 +285,8 @@ pub fn is_singular(a: Mat3) -> bool {
 ///
 /// # Errors
 ///
-/// Returns [`ErrorKind::InvalidGeometry`] if `a` is singular (`is_singular(a)`).
+/// Returns [`ErrorKind::InvalidGeometry`] if `a` is singular, or
+/// [`ErrorKind::ArithmeticOverflow`] if an inverse entry exceeds the finite `f64` range.
 pub fn inverse(a: Mat3) -> Result<Mat3> {
     if is_singular(a) {
         return Err(SymcrysError::new(
@@ -297,8 +294,10 @@ pub fn inverse(a: Mat3) -> Result<Mat3> {
             "inverse: singular matrix",
         ));
     }
-    let lengths = column_lengths(a);
-    let u = unit_columns(a);
+    let scales: Vec3 = std::array::from_fn(|j| a[0][j].abs().max(a[1][j].abs()).max(a[2][j].abs()));
+    let scaled: Mat3 = a.map(|row| std::array::from_fn(|j| row[j] / scales[j]));
+    let lengths = column_lengths(scaled);
+    let u = unit_columns(scaled);
     let d = det(u);
     let cofactor = |i: usize, j: usize| -> f64 {
         let r0 = usize::from(i == 0);
@@ -311,7 +310,14 @@ pub fn inverse(a: Mat3) -> Result<Mat3> {
     let mut out = [[0.0; 3]; 3];
     for (i, row) in out.iter_mut().enumerate() {
         for (j, cell) in row.iter_mut().enumerate() {
-            *cell = clean_zero((cofactor(j, i) / d) / lengths[i]);
+            let value = ((cofactor(j, i) / d) / lengths[i]) / scales[i];
+            if !value.is_finite() {
+                return Err(SymcrysError::new(
+                    ErrorKind::ArithmeticOverflow,
+                    "inverse: entry exceeds finite f64 range",
+                ));
+            }
+            *cell = clean_zero(value);
         }
     }
     Ok(out)

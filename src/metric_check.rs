@@ -4,6 +4,7 @@
 use std::cmp::Ordering;
 
 use crate::error::{ErrorKind, Result, SymcrysError};
+use crate::integers::{det2, det3_checked};
 
 /// Returns `true` if `w` is `+I` or `-I` (which preserves every metric identically).
 #[must_use]
@@ -49,18 +50,35 @@ fn exact_det_and_adjugate(m: &[Vec<BigInt>]) -> (BigInt, Vec<Vec<BigInt>>) {
 
 /// Checks `det(W) == ±1` in exact integers for a 2×2 or 3×3 matrix `w`.
 pub(crate) fn check_lattice_operation(w: &[&[i64]], index: usize, who: &str) -> Result<()> {
+    let error = |det: &dyn std::fmt::Display| {
+        SymcrysError::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "{who}: the matrix of operation {index} has determinant {det}, not ±1: it is no operation of a lattice"
+            ),
+        )
+    };
+    let fast_det = if w.len() == 2 {
+        Some(det2(std::array::from_fn(|i| {
+            std::array::from_fn(|j| w[i][j])
+        })))
+    } else {
+        det3_checked(std::array::from_fn(|i| std::array::from_fn(|j| w[i][j])))
+    };
+    if let Some(det) = fast_det {
+        return if matches!(det, -1 | 1) {
+            Ok(())
+        } else {
+            Err(error(&det))
+        };
+    }
     let m: Vec<Vec<BigInt>> = w
         .iter()
         .map(|row| row.iter().map(|&x| BigInt::from_i64(x)).collect())
         .collect();
     let (det, _) = exact_det_and_adjugate(&m);
     if !det.is_plus_minus_one() {
-        return Err(SymcrysError::new(
-            ErrorKind::InvalidInput,
-            format!(
-                "{who}: the matrix of operation {index} has determinant {det}, not ±1: it is no operation of a lattice"
-            ),
-        ));
+        return Err(error(&det));
     }
     Ok(())
 }

@@ -6,6 +6,7 @@ use crate::linalg::{
     IntMat3, Mat3, Vec3, apply, check_finite_mat3, check_finite_vec3, clean_zero, multiply,
     transpose,
 };
+use crate::metric_check::check_lattice_operation;
 use crate::rational::{Rational, mat3_apply, mat3_det, mat3_inv, mat3_mul, simplest_fraction};
 use crate::tolerances::{
     DENOMINATOR_BOUND_SLACK, DENOMINATOR_START_MARGIN, EXACT_DENOMINATOR, EXACT_FRACTION_EPSILON,
@@ -235,29 +236,6 @@ fn rational_mat_to_f64(m: [[Rational; 3]; 3]) -> Mat3 {
     ]
 }
 
-fn int_mat_det(w: IntMat3) -> i128 {
-    let a = [
-        [
-            i128::from(w[0][0]),
-            i128::from(w[0][1]),
-            i128::from(w[0][2]),
-        ],
-        [
-            i128::from(w[1][0]),
-            i128::from(w[1][1]),
-            i128::from(w[1][2]),
-        ],
-        [
-            i128::from(w[2][0]),
-            i128::from(w[2][1]),
-            i128::from(w[2][2]),
-        ],
-    ];
-    a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1])
-        - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0])
-        + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0])
-}
-
 /// Changes coordinate system by `(P, p)` using the default tolerance [`crate::EPSILON`].
 ///
 /// # Errors
@@ -374,13 +352,7 @@ fn transform_single_operation(
     ctx: &TransformContext,
     who: &str,
 ) -> Result<TransformedOperation> {
-    let d = int_mat_det(op.matrix);
-    if d != 1 && d != -1 {
-        return Err(SymcrysError::new(
-            ErrorKind::InvalidInput,
-            format!("{who}: the matrix W of operation {idx} must have det W = ±1"),
-        ));
-    }
+    check_lattice_operation(&op.matrix.each_ref().map(<[i64; 3]>::as_slice), idx, who)?;
     let w_rat = [
         [
             Rational::from_int(op.matrix[0][0]),

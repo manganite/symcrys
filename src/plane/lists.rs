@@ -2,10 +2,10 @@
 //! arbitrary operation lists.
 
 use crate::error::{ErrorKind, Result, SymcrysError};
-use crate::integers::checked_add;
+use crate::integers::{apply_int, checked_i64};
 use crate::plane::affine::{
-    ExactOperation2, IDENTITY_MAT2, IntMat2, IntVec2, Vec2, check_unimodular2, checked_mul2,
-    closure2, det2_int, mat2_mul_int, rotation_order2, trace2_int,
+    ExactOperation2, IDENTITY_MAT2, IntMat2, IntVec2, Vec2, check_unimodular2, closure2, det2_int,
+    mat2_mul_int, rotation_order2, trace2_int,
 };
 use crate::plane::forms::plane_point_group_position_rows;
 use crate::plane::group_data::{
@@ -243,7 +243,7 @@ pub(crate) fn check_vector(v: IntVec2, kind: VectorKind) -> Result<IntVec2> {
             format!("{what} must not be [0, 0]"),
         ));
     }
-    if v[0].abs() > MAX_INDEX || v[1].abs() > MAX_INDEX {
+    if v.iter().any(|&x| !(-MAX_INDEX..=MAX_INDEX).contains(&x)) {
         return Err(SymcrysError::new(
             ErrorKind::InvalidInput,
             format!("{what} has components exceeding {MAX_INDEX} in magnitude: {v:?}"),
@@ -255,46 +255,17 @@ pub(crate) fn check_vector(v: IntVec2, kind: VectorKind) -> Result<IntVec2> {
 fn image_of(kind: VectorKind, w: IntMat2, v: IntVec2) -> Result<IntVec2> {
     let who = "image_of";
     match kind {
-        VectorKind::Uv => {
-            let u0 = checked_add(
-                checked_mul2(w[0][0], v[0], who)?,
-                checked_mul2(w[0][1], v[1], who)?,
-                who,
-                "u'",
-            )?;
-            let u1 = checked_add(
-                checked_mul2(w[1][0], v[0], who)?,
-                checked_mul2(w[1][1], v[1], who)?,
-                who,
-                "v'",
-            )?;
-            Ok([u0, u1])
-        }
+        VectorKind::Uv => apply_int(w, v, who),
         VectorKind::Hk => {
-            let d = check_unimodular2(w, who)?;
-            let inv = [
-                [
-                    checked_mul2(w[1][1], d, who)?,
-                    checked_mul2(-w[0][1], d, who)?,
-                ],
-                [
-                    checked_mul2(-w[1][0], d, who)?,
-                    checked_mul2(w[0][0], d, who)?,
-                ],
+            let d = i128::from(check_unimodular2(w, who)?);
+            let entry = |value: i64, sign: i128| {
+                checked_i64(i128::from(value) * d * sign, who, "inverse transpose entry")
+            };
+            let inv_transpose = [
+                [entry(w[1][1], 1)?, entry(w[1][0], -1)?],
+                [entry(w[0][1], -1)?, entry(w[0][0], 1)?],
             ];
-            let h0 = checked_add(
-                checked_mul2(v[0], inv[0][0], who)?,
-                checked_mul2(v[1], inv[1][0], who)?,
-                who,
-                "h'",
-            )?;
-            let h1 = checked_add(
-                checked_mul2(v[0], inv[0][1], who)?,
-                checked_mul2(v[1], inv[1][1], who)?,
-                who,
-                "k'",
-            )?;
-            Ok([h0, h1])
+            apply_int(inv_transpose, v, who)
         }
     }
 }

@@ -3,10 +3,10 @@
 use std::fmt;
 
 use crate::error::{ErrorKind, Result, SymcrysError};
-use crate::integers::{checked_add, gcd_u128};
+use crate::integers::gcd_u128;
 use crate::plane::affine::{
-    ExactOperation2, IDENTITY_MAT2, IntMat2, IntVec2, Vec2, checked_mul2, det2_int, mat2_mul_int,
-    rotation_order2, trace2_int,
+    ExactOperation2, IDENTITY_MAT2, IntMat2, IntVec2, Vec2, check_unimodular2, det2_int,
+    mat2_mul_int, rotation_order2, trace2_int,
 };
 use crate::rational::Rational;
 
@@ -183,12 +183,7 @@ fn describe_rotation2(w: IntMat2, t: [Rational; 2]) -> Result<RawPlaneOperationD
     }
 
     let a = [[1 - w[0][0], -w[0][1]], [-w[1][0], 1 - w[1][1]]];
-    let d = checked_add(
-        checked_mul2(a[0][0], a[1][1], "describe_rotation")?,
-        -checked_mul2(a[0][1], a[1][0], "describe_rotation")?,
-        "describe_rotation",
-        "det(I-W)",
-    )?;
+    let d = det2_int(a)?;
     let inv = Rational::new(1, d)?;
     let lx = Rational::from_int(a[1][1])
         .checked_mul(t[0])?
@@ -269,16 +264,9 @@ fn describe_reflection2(w: IntMat2, t: [Rational; 2]) -> Result<RawPlaneOperatio
 pub(crate) fn describe_plane_operation_raw(
     op: ExactOperation2,
 ) -> Result<RawPlaneOperationDescription> {
-    let det = det2_int(op.matrix)?;
-    match det {
-        1 => describe_rotation2(op.matrix, op.translation),
-        -1 => describe_reflection2(op.matrix, op.translation),
-        _ => Err(SymcrysError::new(
-            ErrorKind::InvalidInput,
-            format!(
-                "Not a crystallographic plane operation (det != ±1): {:?}",
-                op.matrix
-            ),
-        )),
+    if check_unimodular2(op.matrix, "describe_operations")? == 1 {
+        describe_rotation2(op.matrix, op.translation)
+    } else {
+        describe_reflection2(op.matrix, op.translation)
     }
 }

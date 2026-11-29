@@ -48,6 +48,90 @@ pub(crate) fn checked_neg(a: i64, who: &str, what: &str) -> Result<i64> {
     })
 }
 
+/// The difference of two products of signed 64-bit integers fits in i128.
+pub(crate) fn det2(m: [[i64; 2]; 2]) -> i128 {
+    let [[a, b], [c, d]] = m.map(|row| row.map(i128::from));
+    a * d - b * c
+}
+
+/// Returns the determinant if the expanded terms and their sum fit in i128.
+pub(crate) fn det3_checked(m: [[i64; 3]; 3]) -> Option<i128> {
+    let [a, b, c] = m[0].map(i128::from);
+    let minor = |i, j| det2([[m[1][i], m[1][j]], [m[2][i], m[2][j]]]);
+    a.checked_mul(minor(1, 2))?
+        .checked_sub(b.checked_mul(minor(0, 2))?)?
+        .checked_add(c.checked_mul(minor(0, 1))?)
+}
+
+/// Computes an exact dot product before checking the range of the result.
+fn dot_i64<const N: usize>(a: [i64; N], b: [i64; N], who: &str) -> Result<i64> {
+    let mut positive = 0_u128;
+    let mut negative = 0_u128;
+    for (x, y) in a.into_iter().zip(b) {
+        let product = i128::from(x) * i128::from(y);
+        let total = if product >= 0 {
+            &mut positive
+        } else {
+            &mut negative
+        };
+        *total = total.checked_add(product.unsigned_abs()).ok_or_else(|| {
+            SymcrysError::new(
+                ErrorKind::ArithmeticOverflow,
+                format!("{who}: dot product overflow"),
+            )
+        })?;
+    }
+    let magnitude = positive.abs_diff(negative);
+    let limit = if positive < negative {
+        1_u128 << 63
+    } else {
+        (1_u128 << 63) - 1
+    };
+    if magnitude > limit {
+        return Err(SymcrysError::new(
+            ErrorKind::ArithmeticOverflow,
+            format!("{who}: dot product exceeds 64-bit signed integer bounds"),
+        ));
+    }
+    let magnitude = i128::try_from(magnitude).expect("magnitude is at most 2^63");
+    checked_i64(
+        if positive < negative {
+            -magnitude
+        } else {
+            magnitude
+        },
+        who,
+        "dot product",
+    )
+}
+
+pub(crate) fn apply_int<const N: usize>(
+    matrix: [[i64; N]; N],
+    vector: [i64; N],
+    who: &str,
+) -> Result<[i64; N]> {
+    let mut out = [0; N];
+    for (entry, row) in out.iter_mut().zip(matrix) {
+        *entry = dot_i64(row, vector, who)?;
+    }
+    Ok(out)
+}
+
+pub(crate) fn multiply_int<const N: usize>(
+    a: [[i64; N]; N],
+    b: [[i64; N]; N],
+    who: &str,
+) -> Result<[[i64; N]; N]> {
+    let mut out = [[0; N]; N];
+    for (j, _) in b.iter().enumerate() {
+        let column = std::array::from_fn(|i| b[i][j]);
+        for (row, entry) in a.iter().zip(&mut out) {
+            entry[j] = dot_i64(*row, column, who)?;
+        }
+    }
+    Ok(out)
+}
+
 /// Reduces a non-empty integer slice by the GCD of its components, preserving signs.
 pub(crate) fn primitive_slice(v: &[i64]) -> Vec<i64> {
     let g = v.iter().fold(0_u128, |acc, &x| {

@@ -1,6 +1,7 @@
 //! Orbits of Miller faces `(hkl)`, lattice directions `[uvw]`, and Cartesian unit vectors.
 
 use crate::error::{ErrorKind, Result, SymcrysError};
+use crate::integers::apply_int;
 use crate::linalg::{IntMat3, IntVec3, Vec3};
 use crate::operations::RawCartesianOperation;
 use crate::point_groups::core::{SettingOptions, operations_raw};
@@ -122,14 +123,6 @@ fn int_inv_transpose(w: IntMat3) -> IntMat3 {
     ]
 }
 
-fn int_apply(m: IntMat3, v: IntVec3) -> IntVec3 {
-    [
-        m[0][0] * v[0] + m[0][1] * v[1] + m[0][2] * v[2],
-        m[1][0] * v[0] + m[1][1] * v[1] + m[1][2] * v[2],
-        m[2][0] * v[0] + m[2][1] * v[1] + m[2][2] * v[2],
-    ]
-}
-
 pub(crate) fn orbit_raw(
     key: MagneticPointGroupKey,
     input: OrbitInput,
@@ -164,7 +157,7 @@ pub(crate) fn orbit_raw(
         } else {
             op.matrix
         };
-        let img = int_apply(w, v);
+        let img = apply_int(w, v, "orbit")?;
         if let Some((_, list)) = distinct.iter_mut().find(|(val, _)| *val == img) {
             list.push(idx);
         } else {
