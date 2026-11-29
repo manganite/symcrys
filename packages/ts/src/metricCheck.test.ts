@@ -355,6 +355,25 @@ describe('the metric check where rounding could hide the answer', () => {
     expect(plane.residualOperationsOf(ops, u as unknown as plane.Mat2)).toHaveLength(8);
   });
 
+  it('a deviation of exactly the tolerance drops the operation, one ulp below the tolerance keeps it', () => {
+    // B = [[1, e], [0, 1]] and W = diag(−1, 1): R = [[−1, 2e], [0, 1]] exactly, the largest entry of
+    // RᵀR − 1 is 2e. With e = 2⁻⁴⁰ the rounding of R hides the side of the tolerance 2e; the exact check decides.
+    const e = 2 ** -40;
+    const mirror = [{ matrix: [[-1, 0], [0, 1]] }]; // prettier-ignore
+    const basis = [[1, e], [0, 1]] as unknown as plane.Mat2; // prettier-ignore
+    expect(plane.residualOperationsOf(mirror, basis, { tolerance: 2 * e })).toHaveLength(0);
+    expect(plane.residualOperationsOf(mirror, basis, { tolerance: 2 * e * (1 + Number.EPSILON) })).toHaveLength(1);
+  });
+
+  it('a W within rounding of an integer matrix is that matrix, on either path', () => {
+    const near = [{ matrix: [[1, 0], [0, -1 + 1e-12]] }]; // prettier-ignore
+    const basis = [[1, 1e-3], [0, 1e3]] as unknown as plane.Mat2; // prettier-ignore
+    // R = [[1, −2e/L], [0, −1]] for e = 10⁻³, L = 10³: with the doubles of 10⁻³ and 2·10⁻⁶, 2e/L lies
+    // just above the tolerance 2·10⁻⁶ (2.00000000000000004·10⁻⁶ against 1.99999999999999991·10⁻⁶).
+    expect(plane.residualOperationsOf(near, basis, { tolerance: 2e-6 })).toHaveLength(0);
+    expect(plane.residualOperationsOf(near, basis, { tolerance: 3e-6 })).toHaveLength(1);
+  });
+
   it('cells of latticeFromParameters, also rotated, keep their operations at a tolerance of 10⁻¹⁴', () => {
     const rotation = mul(
       [

@@ -300,10 +300,13 @@ export interface MagneticCellOperation extends CellOperation {
 /**
  * The operations of a list that keep the metric of a cell: W with WᵀGW = G, G the metric tensor
  * of `basis`. The operations are read by `matrix`, the integer matrix W on lattice coordinates, as
- * `operations` gives them; the list is taken as it is and the kept operations are the ones of the list, in its
- * order. The deviation is measured as in `residualOperationsOf`: the largest entry of RᵀR − 1 for
- * R = B·W·B⁻¹ (`tolerance`, default `EPSILON`). Every operation must say whether it is combined with time reversal (`timeReversal`), which is
- * kept; one that does not (an operation of the crystallographic API) is a RangeError.
+ * `operations` gives them; the list is taken as it is and the kept operations are the ones of the
+ * list, in its order. The deviation is measured in the Cartesian frame, the largest entry of
+ * RᵀR − 1 for R = B·W·B⁻¹ (`tolerance`, default `EPSILON`), so it does not depend on the basis of
+ * the cell; where rounding could hide the answer it is decided exactly for the numbers given. Every
+ * operation must say whether it is combined with time reversal (`timeReversal`), which is kept; one
+ * that does not (an operation of the crystallographic API) is a RangeError, as is a W with
+ * det W ≠ ±1.
  */
 export function residualMagneticOperationsOf<T extends MagneticCellOperation>(
   operations: readonly T[],

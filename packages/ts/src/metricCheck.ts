@@ -73,7 +73,7 @@ function metricDeviation(w: Matrix, basis: Matrix): { deviation: number; bound: 
   const eps = Number.EPSILON;
   const lengths = basis[0].map((_, j) => Math.hypot(...basis.map((row) => row[j])));
   const b = basis.map((row) => row.map((x, j) => x / lengths[j]));
-  const scaled = w.map((row, i) => row.map((x, j) => (x === 0 ? 0 : (x * lengths[i]) / lengths[j])));
+  const scaled = w.map((row, i) => row.map((x, j) => (x === 0 ? 0 : x * (lengths[i] / lengths[j]))));
   const x = inverseOf(b);
   const r = times(times(b, scaled), x);
   const rtr = times(
@@ -156,21 +156,23 @@ function keepsMetricExactly(w: Matrix, basis: Matrix, tolerance: number): boolea
 
 /** The decision of the rounded measure: undefined where its rounding hides the answer. */
 function decide({ deviation, bound }: { deviation: number; bound: number }, tolerance: number): boolean | undefined {
-  // A deviation beyond the range of a double is not below the tolerance.
-  if (!Number.isFinite(deviation)) return false;
+  // An intermediate beyond the range of a double: the exact check decides.
+  if (!Number.isFinite(deviation) || !Number.isFinite(bound)) return undefined;
   if (deviation + bound < tolerance) return true;
   if (deviation - bound >= tolerance) return false;
   return undefined;
 }
 
 /**
- * Whether the integer matrix W keeps the metric of `basis`: R = B·W·B⁻¹ orthogonal within
+ * Whether the integer matrix W (its entries rounded to the nearest integers) keeps the metric of `basis`: R = B·W·B⁻¹ orthogonal within
  * `tolerance`, the largest entry of |RᵀR − 1| below it. W = ±1 keeps every metric; otherwise the
  * rounded measure decides (`metricDeviation`), and where its rounding hides the answer, the exact
  * one for the doubles given (`keepsMetricExactly`). The answer does not depend on the basis in which
  * the cell is given, nor on the scale of its edges.
  */
 export function keepsMetric(w: Matrix, basis: Matrix, tolerance: number): boolean {
-  if (isPlusMinusIdentity(w)) return true;
-  return decide(metricDeviation(w, basis), tolerance) ?? keepsMetricExactly(w, basis, tolerance);
+  // W within rounding of an integer matrix, as the callers take it, is that integer matrix.
+  const integer = w.map((row) => row.map((x) => Math.round(x) + 0));
+  if (isPlusMinusIdentity(integer)) return true;
+  return decide(metricDeviation(integer, basis), tolerance) ?? keepsMetricExactly(integer, basis, tolerance);
 }
