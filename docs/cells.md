@@ -40,7 +40,7 @@ len(symcrys.residual_operations_of(ops, basis)), len(symcrys.residual_operations
 ```
 
 A small distortion is a question of the tolerance. A cubic cell strained by 10⁻⁴ along c deviates
-from cubic metric by about 2·10⁻⁴ (relative to the largest entry of G): at the default tolerance
+from cubic metric by about 2·10⁻⁴ (per entry of RᵀR − 1, R = B·W·B⁻¹): at the default tolerance
 (`EPSILON`, 10⁻⁵) it keeps the 16 operations of 4/mmm, at 10⁻³ all 48 of m-3m. A direction 10⁻⁴
 off the fourfold axis of 4mm lies on a mirror at the default and on the axis at 10⁻³. What each
 tolerance measures is in [Conventions](conventions.md), "Tolerances"; a script whose results are

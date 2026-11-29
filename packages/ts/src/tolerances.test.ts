@@ -101,14 +101,15 @@ describe('points of the plane: per coordinate in the lattice basis, modulo the l
   }
 });
 
-describe('the metric of a cell: per entry of WᵀGW − G, relative to the largest entry of G', () => {
-  // A cubic cell of edge 3 stretched along c: G = diag(9, 9, 9c²). A W that takes c to a gives the
-  // entry 9(1 − c²), relative to 9c² the deviation r = 1 − 1/c², so c = 1/√(1 − r); the edge 3
-  // makes an absolute comparison of 9(c² − 1) ≈ 9r give another answer.
+describe('the metric of a cell: per entry of RᵀR − 1, R = B·W·B⁻¹ in the Cartesian frame', () => {
+  // A cubic cell of edge 3 stretched along c by the factor c: B = diag(3, 3, 3c). A W that takes c to
+  // a gives R with the entries c and 1/c, RᵀR = diag(…, c², …, 1/c²): the deviation r = c² − 1, so
+  // c = √(1 + r); the edge 3 makes an absolute comparison of WᵀGW − G, 9(c² − 1) = 9r, give another
+  // answer.
   const stretched = (r: number): Mat3 => [
     [3, 0, 0],
     [0, 3, 0],
-    [0, 0, 3 / Math.sqrt(1 - r)],
+    [0, 0, 3 * Math.sqrt(1 + r)],
   ];
   for (const t of TOLERANCES) {
     it(`at the tolerance ${t}: a deviation of ${BELOW}t keeps the 48 operations of m-3m, ${ABOVE}t the 16 of 4/mmm`, () => {

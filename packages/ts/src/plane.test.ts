@@ -1332,16 +1332,17 @@ describe('distances in long, skew, nearly singular and sheared cells (#238)', ()
   it('lines in a long, slightly skew cell that the cell check takes: the distance between the lines', () => {
     // pm with a = 1, b = 10⁴, γ = 88°: |a·b| > a²/2, so the reduction shears b by −349 a. The
     // lines x = k (positions a: 0,y and b: 1/2,y, ITA 2016 p. 179) lie |a|·sin γ apart, so the
-    // point [0.3, 0.49] lies 0.3·sin γ from a and 0.2·sin γ from b.
+    // point [0.3, 0.49] lies 0.3·sin γ from a and 0.2·sin γ from b. The mirror x ↦ −x keeps the
+    // metric of a cell with angle γ to within 2·cot γ (R = [[−1, 2·cot γ], [0, 1]]), 0.070 at 88°
+    // and 0.54 at 75°: the tolerances 0.1 and 0.6 take these cells.
     const gamma = (88 * Math.PI) / 180;
     const basis = [[1, 1e4 * Math.cos(gamma)], [0, 1e4 * Math.sin(gamma)]]; // prettier-ignore
-    const d = plane.wyckoffDistances('pm', { point: [0.3, 0.49] }, { basis });
+    const d = plane.wyckoffDistances('pm', { point: [0.3, 0.49] }, { basis, tolerance: 0.1 });
     expect(d.find((p) => p.letter === 'a')!.distance).toBeCloseTo(0.3 * Math.sin(gamma), 9);
     expect(d.find((p) => p.letter === 'b')!.distance).toBeCloseTo(0.2 * Math.sin(gamma), 9);
-    // The same with a tolerance that takes a cell of γ = 75°.
     const g75 = (75 * Math.PI) / 180;
     const wide = [[1, 100 * Math.cos(g75)], [0, 100 * Math.sin(g75)]]; // prettier-ignore
-    const e = plane.wyckoffDistances('pm', { point: [0.3, 0.49] }, { basis: wide, tolerance: 0.01 });
+    const e = plane.wyckoffDistances('pm', { point: [0.3, 0.49] }, { basis: wide, tolerance: 0.6 });
     expect(e.find((p) => p.letter === 'a')!.distance).toBeCloseTo(0.3 * Math.sin(g75), 9);
   });
 
