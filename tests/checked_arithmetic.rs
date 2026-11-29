@@ -176,7 +176,16 @@ fn metric_tensor_preserves_tiny_off_diagonal_and_hexagonal_directions() {
             .flat_map(|p| &p.directions)
             .find(|d| d.lattice == [0, 1, 0])
             .unwrap();
-        assert_eq!(dir010.cartesian, [-0.5, 3.0_f64.sqrt() / 2.0, 0.0]);
+        // The unit vector goes through the platform's `hypot`, which is not correctly rounded on
+        // every CPU: each component is within one unit in the last place of (-1/2, √3/2, 0).
+        let expected = [-0.5, 3.0_f64.sqrt() / 2.0, 0.0];
+        for (actual, expected) in dir010.cartesian.into_iter().zip(expected) {
+            assert!(
+                (actual - expected).abs() <= f64::EPSILON * expected.abs(),
+                "{key}: {:?} is not {expected:?} to one unit in the last place",
+                dir010.cartesian
+            );
+        }
     }
 }
 
