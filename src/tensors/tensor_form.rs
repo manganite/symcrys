@@ -2,12 +2,10 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::closure::{IdealGroup, ideal_group};
+use crate::closure::ValidatedGroup;
 use crate::error::{ErrorKind, Result, SymcrysError};
 use crate::linalg::{Mat3, clean_zero, det};
-use crate::operations::{
-    RawCartesianOperation, check_cartesian_operations, check_orthogonal_within,
-};
+use crate::operations::{RawCartesianOperation, check_orthogonal_within};
 use crate::point_groups::core::{SettingOptions, operations_raw, setting_index_of};
 use crate::point_groups::keys::MagneticPointGroupKey;
 use crate::tensors::property_table::{MagneticTensorPropertyName, TensorPropertyName};
@@ -612,13 +610,12 @@ pub(crate) fn project_tensor(
     })
 }
 
-pub(crate) fn caller_ideal_group(
+pub(crate) fn caller_validated_group(
     operations: &[RawCartesianOperation],
     options: ToleranceOptions,
-) -> Result<IdealGroup> {
+) -> Result<ValidatedGroup> {
     let tolerance = options.resolve(ToleranceKind::Operations)?;
-    check_cartesian_operations(operations, tolerance)?;
-    ideal_group(operations, tolerance)
+    ValidatedGroup::from_generators(operations, tolerance)
 }
 
 pub(crate) fn tensor_form_raw(
@@ -642,8 +639,8 @@ pub(crate) fn tensor_form_of_raw(
     options: ToleranceOptions,
 ) -> Result<TensorForm> {
     let perms = check_spec(spec)?;
-    let group = caller_ideal_group(operations, options)?;
-    project_tensor(&group.operations, spec, &perms, group.deviation)
+    let group = caller_validated_group(operations, options)?;
+    project_tensor(group.operations(), spec, &perms, group.deviation())
 }
 
 fn check_tensor_slice(tensor: &[f64], rank: u8, who: &str) -> Result<()> {

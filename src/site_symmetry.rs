@@ -1,17 +1,12 @@
 //! Site symmetry and Cartesian orbits of directions under point-group operations.
 
-use std::collections::{BTreeSet, HashMap};
-
-use crate::closure::{check_group, ideal_of_list};
+use crate::closure::ValidatedGroup;
 use crate::error::{ErrorKind, Result, SymcrysError};
 use crate::linalg::{
     IDENTITY, Mat3, Vec3, apply, check_finite_vec3, multiply, norm, normalize, operator_norm,
 };
-use crate::operations::{RawCartesianOperation, check_cartesian_operations};
-use crate::tolerances::{
-    EPSILON, EXACT_PRODUCT_EPSILON, MAX_GROUP_ORDER, ROUNDING_EPSILON, ToleranceKind,
-    ToleranceOptions,
-};
+use crate::operations::RawCartesianOperation;
+use crate::tolerances::{EPSILON, ROUNDING_EPSILON, ToleranceKind, ToleranceOptions};
 
 /// Site symmetry of a direction under a finite point group.
 #[derive(Debug, Clone, PartialEq)]
@@ -120,26 +115,18 @@ fn checked_exact_list(
     operations: &[RawCartesianOperation],
     tolerance: f64,
     who: &str,
-) -> Result<Vec<RawCartesianOperation>> {
-    let within = tolerance.min(ToleranceKind::Operations.upper_bound());
-    check_cartesian_operations(operations, within)?;
-    if operations.len() > MAX_GROUP_ORDER {
-        return Err(SymcrysError::new(
-            ErrorKind::InvalidInput,
-            format!(
-                "{who}: the list has {} operations, more than {MAX_GROUP_ORDER}",
-                operations.len()
-            ),
-        ));
-    }
-    check_group(operations, within.max(EPSILON), who)?;
-    let exact = ideal_of_list(operations, within.max(EPSILON))?;
-    let deviation = operations
-        .iter()
-        .zip(&exact)
-        .fold(0.0_f64, |acc, (given, aligned)| {
-            acc.max(operator_norm(mat_diff(given.cartesian, aligned.cartesian)))
-        });
+) -> Result<ValidatedGroup> {
+    let within = tolerance
+        .min(ToleranceKind::Operations.upper_bound())
+        .max(EPSILON);
+    let exact = ValidatedGroup::from_complete(operations, within, who)?;
+    let deviation =
+        operations
+            .iter()
+            .zip(exact.operations())
+            .fold(0.0_f64, |acc, (given, aligned)| {
+                acc.max(operator_norm(mat_diff(given.cartesian, aligned.cartesian)))
+            });
     if tolerance < deviation {
         return Err(SymcrysError::new(
             ErrorKind::InvalidTolerance,
@@ -222,7 +209,7 @@ pub(crate) fn site_symmetry_of_raw(
         });
     }
     let exact = checked_exact_list(operations, tolerance, "site_symmetry_of")?;
-    site_in_exact_group(&exact, v, tolerance)
+    site_in_exact_group(exact.operations(), v, tolerance)
 }
 
 pub(crate) fn orbit_of_raw(
@@ -236,46 +223,22 @@ pub(crate) fn orbit_of_raw(
         return Ok(vec![(v, Vec::new())]);
     }
     let exact = checked_exact_list(operations, tolerance, "orbit_of")?;
-    let site = site_in_exact_group(&exact, v, tolerance)?;
+    let site = site_in_exact_group(exact.operations(), v, tolerance)?;
 
-    let mut product_cache: HashMap<(usize, usize), usize> = HashMap::new();
-    let mut done = vec![false; exact.len()];
+    let mut done = vec![false; exact.operations().len()];
     let mut poles = Vec::new();
 
-    for (i, op) in exact.iter().enumerate() {
+    for (i, op) in exact.operations().iter().enumerate() {
         if done[i] {
             continue;
         }
-        let mut coset_set = BTreeSet::new();
-        for &h in &site.operations {
-            let k = if let Some(&cached) = product_cache.get(&(i, h)) {
-                cached
-            } else {
-                let prod_m = multiply(op.cartesian, exact[h].cartesian);
-                let prod_tr = op.time_reversal != exact[h].time_reversal;
-                let found = exact
-                    .iter()
-                    .position(|cand| {
-                        cand.time_reversal == prod_tr
-                            && (0..3).all(|r| {
-                                (0..3).all(|c| {
-                                    (cand.cartesian[r][c] - prod_m[r][c]).abs()
-                                        < EXACT_PRODUCT_EPSILON
-                                })
-                            })
-                    })
-                    .ok_or_else(|| {
-                        SymcrysError::new(
-                            ErrorKind::InvalidInput,
-                            "orbit_of: a product of the exact group is not in it",
-                        )
-                    })?;
-                product_cache.insert((i, h), found);
-                found
-            };
-            coset_set.insert(k);
-        }
-        let coset: Vec<usize> = coset_set.into_iter().collect();
+        let mut coset: Vec<usize> = site
+            .operations
+            .iter()
+            .map(|&h| exact.product(i, h))
+            .collect();
+        coset.sort_unstable();
+        coset.dedup();
         for &k in &coset {
             done[k] = true;
         }

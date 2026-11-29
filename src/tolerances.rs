@@ -122,8 +122,6 @@ pub(crate) const DENOMINATOR_START_MARGIN: f64 = 1e-12;
 #[allow(dead_code)]
 pub(crate) const BOUNDARY_EPSILON: f64 = 1e-12;
 #[allow(dead_code)]
-pub(crate) const EXACT_PRODUCT_EPSILON: f64 = 1e-6;
-#[allow(dead_code)]
 pub(crate) const REDUCED_SLACK: f64 = 1e-9;
 #[allow(dead_code)]
 pub(crate) const JACOBI_SETTLED: f64 = 1e-30;

@@ -8,7 +8,7 @@ use crate::tensors::property_table::{
     MAGNETIC_TENSOR_PROPERTY_NAMES, MagneticTensorPropertyName, TENSOR_PROPERTY_NAMES,
     TensorPropertyName,
 };
-use crate::tensors::tensor_form::{allows_tensor, caller_ideal_group, check_spec};
+use crate::tensors::tensor_form::{allows_tensor, caller_validated_group, check_spec};
 use crate::tolerances::ToleranceOptions;
 
 pub(crate) fn allows_property_raw(
@@ -32,8 +32,8 @@ pub(crate) fn allows_property_of_raw(
 ) -> Result<bool> {
     let spec = prop.raw_spec();
     let perms = check_spec(spec)?;
-    let group = caller_ideal_group(operations, options)?;
-    Ok(allows_tensor(&group.operations, spec, &perms))
+    let group = caller_validated_group(operations, options)?;
+    Ok(allows_tensor(group.operations(), spec, &perms))
 }
 
 pub(crate) fn allowed_properties_class_raw(
@@ -64,13 +64,13 @@ pub(crate) fn allowed_properties_class_of_raw(
     operations: &[RawCartesianOperation],
     options: ToleranceOptions,
 ) -> Result<Vec<TensorPropertyName>> {
-    let group = caller_ideal_group(operations, options)?;
+    let group = caller_validated_group(operations, options)?;
     let mut out = Vec::new();
     for &p in &TENSOR_PROPERTY_NAMES {
         let mp: MagneticTensorPropertyName = p.into();
         let spec = mp.raw_spec();
         let perms = check_spec(spec)?;
-        if allows_tensor(&group.operations, spec, &perms) {
+        if allows_tensor(group.operations(), spec, &perms) {
             out.push(p);
         }
     }
@@ -81,12 +81,12 @@ pub(crate) fn allowed_properties_magnetic_of_raw(
     operations: &[RawCartesianOperation],
     options: ToleranceOptions,
 ) -> Result<Vec<MagneticTensorPropertyName>> {
-    let group = caller_ideal_group(operations, options)?;
+    let group = caller_validated_group(operations, options)?;
     let mut out = Vec::new();
     for &p in &MAGNETIC_TENSOR_PROPERTY_NAMES {
         let spec = p.raw_spec();
         let perms = check_spec(spec)?;
-        if allows_tensor(&group.operations, spec, &perms) {
+        if allows_tensor(group.operations(), spec, &perms) {
             out.push(p);
         }
     }

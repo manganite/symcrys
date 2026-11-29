@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::f64::consts::PI;
 use std::sync::OnceLock;
 
-use crate::closure::{closed_group, ideal_of_closure, same_within};
+use crate::closure::{ValidatedGroup, same_within};
 use crate::error::{ErrorKind, Result, SymcrysError};
 use crate::linalg::{IDENTITY, Mat3, Vec3, det, dot, rotation_about, trace};
 use crate::operations::{RawCartesianOperation, check_cartesian_operations};
@@ -106,13 +106,13 @@ pub(crate) fn point_group_of_raw(
     options: ToleranceOptions,
 ) -> Result<Option<IdentifiedPointGroup<MagneticPointGroupKey>>> {
     let tolerance = options.resolve(ToleranceKind::Operations)?;
-    check_cartesian_operations(operations, tolerance)?;
-    let closed = closed_group(operations, tolerance)?;
-    if closed.len() > MAX_POINT_GROUP_ORDER {
+    let Some(group) =
+        ValidatedGroup::from_generators_up_to(operations, tolerance, MAX_POINT_GROUP_ORDER)?
+    else {
         return Ok(None);
-    }
-    let group = ideal_of_closure(operations, &closed, tolerance)?.operations;
-    let Some(key) = key_of_complete_group(&group) else {
+    };
+    let group = group.operations();
+    let Some(key) = key_of_complete_group(group) else {
         return Ok(None);
     };
 

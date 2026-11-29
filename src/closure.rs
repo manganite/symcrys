@@ -1,10 +1,10 @@
-//! Finite group closure, group validation, and idealization (`ideal_group`).
+//! Finite group closure, validation, and numerical idealization.
 
 use std::collections::{HashMap, HashSet};
 
 use crate::error::{ErrorKind, Result, SymcrysError};
 use crate::linalg::{IDENTITY, Mat3, det, inverse, multiply, snap_with, trace, transpose};
-use crate::operations::RawCartesianOperation;
+use crate::operations::{RawCartesianOperation, check_cartesian_operations};
 use crate::tolerances::{
     IDEAL_PASSES, IDEAL_RESIDUAL, IDEAL_SETTLED, IDEAL_SNAP, IDEAL_UNSETTLED, MAX_GROUP_ORDER,
     PRODUCT_MATCH,
@@ -152,12 +152,7 @@ pub(crate) fn group_defect(
 }
 
 /// Validates that `operations` already form a finite group within `tolerance`.
-#[allow(dead_code)]
-pub(crate) fn check_group(
-    operations: &[RawCartesianOperation],
-    tolerance: f64,
-    name: &str,
-) -> Result<()> {
+fn check_group(operations: &[RawCartesianOperation], tolerance: f64, name: &str) -> Result<()> {
     // Check identity separately first so `group_defect` doesn't return `None` via `?`.
     let n = operations.len();
     let has_id = (0..n).any(|i| {
@@ -262,10 +257,11 @@ fn near_copies(group: &[RawCartesianOperation], tolerance: f64) -> bool {
     false
 }
 
-pub(crate) fn closed_group(
+fn close_generators(
     operations: &[RawCartesianOperation],
     tolerance: f64,
 ) -> Result<Vec<RawCartesianOperation>> {
+    check_cartesian_operations(operations, tolerance)?;
     let group = close_within(operations, tolerance, MAX_GROUP_ORDER).ok_or_else(|| {
         SymcrysError::new(
             ErrorKind::InvalidInput,
@@ -302,11 +298,96 @@ fn square_roots(m: Mat3) -> Result<(Mat3, Mat3)> {
     Ok((y, z))
 }
 
-#[derive(Debug, Clone)]
-pub(crate) struct IdealGroup {
-    pub operations: Vec<RawCartesianOperation>,
-    #[allow(dead_code)]
-    pub deviation: f64,
+/// A finite point group with idealized Cartesian operations in product-table order.
+#[derive(Debug)]
+pub(crate) struct ValidatedGroup {
+    operations: Vec<RawCartesianOperation>,
+    deviation: f64,
+    products: Vec<Vec<usize>>,
+}
+
+impl ValidatedGroup {
+    /// Closes a set of generators and validates its idealization.
+    pub(crate) fn from_generators(
+        operations: &[RawCartesianOperation],
+        tolerance: f64,
+    ) -> Result<Self> {
+        let closed = close_generators(operations, tolerance)?;
+        Self::from_closure(operations, &closed, tolerance)
+    }
+
+    /// Skips idealization when the generated group exceeds the caller's order limit.
+    pub(crate) fn from_generators_up_to(
+        operations: &[RawCartesianOperation],
+        tolerance: f64,
+        max_order: usize,
+    ) -> Result<Option<Self>> {
+        let closed = close_generators(operations, tolerance)?;
+        if closed.len() > max_order {
+            return Ok(None);
+        }
+        Self::from_closure(operations, &closed, tolerance).map(Some)
+    }
+
+    /// Validates a complete operation list without adding elements or changing their indices.
+    pub(crate) fn from_complete(
+        operations: &[RawCartesianOperation],
+        tolerance: f64,
+        who: &str,
+    ) -> Result<Self> {
+        check_cartesian_operations(operations, tolerance)?;
+        if operations.len() > MAX_GROUP_ORDER {
+            return Err(SymcrysError::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "{who}: the list has {} operations, more than {MAX_GROUP_ORDER}",
+                    operations.len()
+                ),
+            ));
+        }
+        check_group(operations, tolerance, who)?;
+        idealize_group(operations, tolerance)
+    }
+
+    /// Projects a closed finite group `closed` onto the nearest exact orthogonal group and verifies
+    /// that every input operation lies within `tolerance` of an exact element.
+    fn from_closure(
+        operations: &[RawCartesianOperation],
+        closed: &[RawCartesianOperation],
+        tolerance: f64,
+    ) -> Result<Self> {
+        let ideal = idealize_group(closed, tolerance)?;
+        for &op in operations {
+            let d = ideal
+                .operations
+                .iter()
+                .filter(|e| e.time_reversal == op.time_reversal)
+                .fold(f64::INFINITY, |acc, e| {
+                    acc.min(mat_distance(e.cartesian, op.cartesian))
+                });
+            if d >= tolerance || d.is_nan() {
+                return Err(SymcrysError::new(
+                    ErrorKind::InvalidInput,
+                    format!(
+                        "The operations do not settle into a group within tolerance {tolerance}: an operation lies {d:.2} from the nearest exact element"
+                    ),
+                ));
+            }
+        }
+        Ok(ideal)
+    }
+
+    pub(crate) fn operations(&self) -> &[RawCartesianOperation] {
+        &self.operations
+    }
+
+    pub(crate) fn deviation(&self) -> f64 {
+        self.deviation
+    }
+
+    pub(crate) fn product(&self, left: usize, right: usize) -> usize {
+        self.products[left][right]
+    }
 }
 
 fn build_product_table(group: &[RawCartesianOperation], tolerance: f64) -> Result<Vec<Vec<usize>>> {
@@ -406,7 +487,7 @@ fn check_exact_group(
     Ok(())
 }
 
-fn idealize_group(group: &[RawCartesianOperation], tolerance: f64) -> Result<IdealGroup> {
+fn idealize_group(group: &[RawCartesianOperation], tolerance: f64) -> Result<ValidatedGroup> {
     let n = group.len();
     let table = build_product_table(group, tolerance)?;
     let mut g: Vec<Mat3> = group.iter().map(|op| op.cartesian).collect();
@@ -463,56 +544,11 @@ fn idealize_group(group: &[RawCartesianOperation], tolerance: f64) -> Result<Ide
         acc.max(mat_distance(a.cartesian, b.cartesian))
     });
 
-    Ok(IdealGroup {
+    Ok(ValidatedGroup {
         operations: exact,
         deviation,
+        products: table,
     })
-}
-
-/// Projects a closed finite group `closed` onto the nearest exact orthogonal group and verifies
-/// that every input operation lies within `tolerance` of an exact element.
-pub(crate) fn ideal_of_closure(
-    operations: &[RawCartesianOperation],
-    closed: &[RawCartesianOperation],
-    tolerance: f64,
-) -> Result<IdealGroup> {
-    let ideal = idealize_group(closed, tolerance)?;
-    for &op in operations {
-        let d = ideal
-            .operations
-            .iter()
-            .filter(|e| e.time_reversal == op.time_reversal)
-            .fold(f64::INFINITY, |acc, e| {
-                acc.min(mat_distance(e.cartesian, op.cartesian))
-            });
-        if d >= tolerance || d.is_nan() {
-            return Err(SymcrysError::new(
-                ErrorKind::InvalidInput,
-                format!(
-                    "The operations do not settle into a group within tolerance {tolerance}: an operation lies {d:.2} from the nearest exact element"
-                ),
-            ));
-        }
-    }
-    Ok(ideal)
-}
-
-/// Projects an already-checked complete group list onto the nearest exact group, preserving order.
-pub(crate) fn ideal_of_list(
-    operations: &[RawCartesianOperation],
-    tolerance: f64,
-) -> Result<Vec<RawCartesianOperation>> {
-    Ok(idealize_group(operations, tolerance)?.operations)
-}
-
-/// Closes `operations` into a finite point group within `tolerance` and projects onto the nearest
-/// exact orthogonal group.
-pub(crate) fn ideal_group(
-    operations: &[RawCartesianOperation],
-    tolerance: f64,
-) -> Result<IdealGroup> {
-    let closed = closed_group(operations, tolerance)?;
-    ideal_of_closure(operations, &closed, tolerance)
 }
 
 #[cfg(test)]
@@ -525,7 +561,36 @@ mod tests {
         let c = (1.0 - s * s).sqrt();
         // Slightly rotated 4-fold with small rounding noise.
         let rot4 = [[0.0, -1.0, s], [1.0, 0.0, 0.0], [0.0, 0.0, c]];
-        let ideal = ideal_group(&[RawCartesianOperation::spatial(rot4)], 1e-4).unwrap();
-        assert_eq!(ideal.operations.len(), 4);
+        let ideal =
+            ValidatedGroup::from_generators(&[RawCartesianOperation::spatial(rot4)], 1e-4).unwrap();
+        assert_eq!(ideal.operations().len(), 4);
+    }
+
+    #[test]
+    fn complete_groups_preserve_indices_and_generator_lists_are_closed() {
+        let primed = RawCartesianOperation::magnetic(IDENTITY, true);
+        let identity = RawCartesianOperation::spatial(IDENTITY);
+        let operations = [primed, identity];
+
+        assert_eq!(
+            ValidatedGroup::from_complete(&[primed], 1e-5, "test")
+                .unwrap_err()
+                .kind(),
+            ErrorKind::InvalidInput
+        );
+        assert_eq!(
+            ValidatedGroup::from_generators(&[primed], 1e-5)
+                .unwrap()
+                .operations()
+                .len(),
+            2
+        );
+
+        let group = ValidatedGroup::from_complete(&operations, 1e-5, "test").unwrap();
+        assert_eq!(group.operations(), &operations);
+        assert_eq!(group.product(0, 0), 1);
+        assert_eq!(group.product(0, 1), 0);
+        assert_eq!(group.product(1, 0), 0);
+        assert_eq!(group.product(1, 1), 1);
     }
 }
