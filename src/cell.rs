@@ -3,7 +3,8 @@
 use crate::error::{ErrorKind, Result, SymcrysError};
 use crate::linalg::{
     IntMat3, Mat3, Vec3, check_finite_mat3, check_finite_vec3, clean_zero, column_lengths, cross,
-    dot, inverse, is_singular, norm, normalize, transpose, unit_columns,
+    dot, inverse, is_singular, norm, normalize, pow2, scale_of, scaled_columns, transpose,
+    unit_columns,
 };
 use crate::metric_check::{check_lattice_operation, keeps_metric};
 use crate::tolerances::{FLAT_CELL_RADICAND, ToleranceKind, ToleranceOptions};
@@ -233,7 +234,7 @@ const fn columns(basis: Mat3) -> [Vec3; 3] {
 }
 
 fn scaled_vec3(v: Vec3) -> Vec3 {
-    let m = v[0].abs().max(v[1].abs()).max(v[2].abs());
+    let m = scale_of(v[0].abs().max(v[1].abs()).max(v[2].abs()));
     [v[0] / m, v[1] / m, v[2] / m]
 }
 
@@ -280,7 +281,7 @@ fn scaled_sum(u: Mat3, x: Vec3, lengths: Vec3, reciprocal: bool) -> Vec3 {
     let top = terms.iter().map(|t| t.2).max().unwrap_or(0);
     let mut f = [0.0_f64; 3];
     for (j, m, e) in terms {
-        f[j] = m * 2.0_f64.powi((e - top).max(-1074));
+        f[j] = m * pow2((e - top).max(-1074));
     }
     [
         u[0][0] * f[0] + u[0][1] * f[1] + u[0][2] * f[2],
@@ -327,6 +328,43 @@ pub fn lattice_parameters(basis: Mat3) -> Result<LatticeParameters> {
     })
 }
 
+/// A product below `f64::MIN_POSITIVE` (`2^-1022`) has lost at most `2^-1022`: harmless in a sum
+/// of three terms whose magnitude is at least `2^-960`.
+const UNDERFLOW_HARMLESS: f64 = 1.026_096_824_195_349_4e-289; // 2^-960
+
+/// `G = A^T A` term by term, or `None` when a product/sum overflows, a subnormal product enters
+/// an entry below `2^-960`, or a diagonal entry vanishes.
+fn unscaled_metric(basis: Mat3) -> Option<Mat3> {
+    let mut g = [[0.0_f64; 3]; 3];
+    for i in 0..3 {
+        for j in 0..3 {
+            let mut sum = 0.0_f64;
+            let mut lost = false;
+            for row in basis {
+                let x = row[i];
+                let y = row[j];
+                let term = x * y;
+                if !term.is_finite() {
+                    return None;
+                }
+                if x != 0.0 && y != 0.0 && term.abs() < f64::MIN_POSITIVE {
+                    lost = true;
+                }
+                sum += term;
+            }
+            if !sum.is_finite() || (lost && sum.abs() < UNDERFLOW_HARMLESS) {
+                return None;
+            }
+            g[i][j] = clean_zero(sum);
+        }
+    }
+    if g[0][0] > 0.0 && g[1][1] > 0.0 && g[2][2] > 0.0 {
+        Some(g)
+    } else {
+        None
+    }
+}
+
 /// Metric tensor `G = A^T A` of a basis `A` (columns `a, b, c`).
 ///
 /// # Errors
@@ -335,12 +373,20 @@ pub fn lattice_parameters(basis: Mat3) -> Result<LatticeParameters> {
 /// [`ErrorKind::ArithmeticOverflow`] if entries overflow or diagonal squares underflow `f64`.
 pub fn metric_tensor(basis: Mat3) -> Result<Mat3> {
     check_basis(basis, "metric_tensor")?;
-    let lengths = column_lengths(basis);
-    let unit_cols = columns(unit_columns(basis));
+    if let Some(plain) = unscaled_metric(basis) {
+        return Ok(plain);
+    }
+    let (u, scales) = scaled_columns(basis);
+    let cols = columns(u);
     let mut g = [[0.0_f64; 3]; 3];
     for i in 0..3 {
         for j in 0..3 {
-            let val = clean_zero(lengths[i] * lengths[j] * dot(unit_cols[i], unit_cols[j]));
+            let (big, small) = if scales[i] >= scales[j] {
+                (scales[i], scales[j])
+            } else {
+                (scales[j], scales[i])
+            };
+            let val = clean_zero(dot(cols[i], cols[j]) * big * small);
             if !val.is_finite() {
                 return Err(SymcrysError::new(
                     ErrorKind::ArithmeticOverflow,

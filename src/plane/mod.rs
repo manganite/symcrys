@@ -726,9 +726,17 @@ pub fn wyckoff_distances_with(
             let [a, b] = lattice::plane_basis_columns(basis, "wyckoff_distances")?;
             let la = a[0].hypot(a[1]);
             let lb = b[0].hypot(b[1]);
+            if (la.log2() - lb.log2()).abs() > 2000.0 && wyckoff_positions(key).len() > 1 {
+                return Err(SymcrysError::new(
+                    ErrorKind::InvalidGeometry,
+                    format!(
+                        "wyckoff_distances: the edges of the basis {basis:?} differ by a factor beyond 2^2000 (about 1e602), beyond the range of this computation"
+                    ),
+                ));
+            }
             #[allow(clippy::cast_possible_truncation)]
-            let exp = f64::midpoint(la.log2(), lb.log2()).round() as i32;
-            scale = 2.0_f64.powi(exp);
+            let exp = (f64::midpoint(la.log2(), lb.log2()).round() as i32).clamp(-1074, 1023);
+            scale = crate::linalg::pow2(exp);
             let sb = [
                 [basis[0][0] / scale, basis[0][1] / scale],
                 [basis[1][0] / scale, basis[1][1] / scale],

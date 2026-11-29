@@ -89,3 +89,144 @@ fn non_finite_entries_never_compare_equal() {
         assert!(!matrices_equal(matrix, matrix));
     }
 }
+
+#[test]
+#[allow(clippy::float_cmp, clippy::cast_precision_loss)]
+fn integer_cells_keep_exact_metric_and_correctly_rounded_reciprocal_basis() {
+    let cells_3d: [[[i64; 3]; 3]; 3] = [
+        [[1, 1, 1], [0, 2, 3], [0, 0, 5]],
+        [[3, -1, 2], [1, 4, 0], [-2, 1, 5]],
+        [[2, -3, 1], [4, 1, -2], [-1, 5, 3]],
+    ];
+    for a in cells_3d {
+        let af = a.map(|row| row.map(|x| x as f64));
+        let expected_g = std::array::from_fn(|i| {
+            std::array::from_fn(|j| {
+                (a[0][i] * a[0][j] + a[1][i] * a[1][j] + a[2][i] * a[2][j]) as f64
+            })
+        });
+        assert_eq!(symcrys::metric_tensor(af).unwrap(), expected_g);
+        assert_eq!(symcrys::magnetic::metric_tensor(af).unwrap(), expected_g);
+
+        let det = a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1])
+            - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0])
+            + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
+        let cofactor = |i: usize, j: usize| -> i64 {
+            let r0 = usize::from(i == 0);
+            let r1 = if i == 2 { 1 } else { 2 };
+            let c0 = usize::from(j == 0);
+            let c1 = if j == 2 { 1 } else { 2 };
+            let minor = a[r0][c0] * a[r1][c1] - a[r0][c1] * a[r1][c0];
+            if (i + j) % 2 == 0 { minor } else { -minor }
+        };
+        let expected_rec = std::array::from_fn(|i| {
+            std::array::from_fn(|j| {
+                let v = (cofactor(i, j) as f64) / (det as f64);
+                if v == 0.0 { 0.0 } else { v }
+            })
+        });
+        assert_eq!(symcrys::reciprocal_basis(af).unwrap(), expected_rec);
+        assert_eq!(
+            symcrys::magnetic::reciprocal_basis(af).unwrap(),
+            expected_rec
+        );
+    }
+
+    let cells_2d: [[[i64; 2]; 2]; 3] = [[[1, 2], [0, 1]], [[3, -1], [2, 7]], [[-4, 3], [5, -2]]];
+    for a in cells_2d {
+        let af = a.map(|row| row.map(|x| x as f64));
+        let expected_g = std::array::from_fn(|i| {
+            std::array::from_fn(|j| (a[0][i] * a[0][j] + a[1][i] * a[1][j]) as f64)
+        });
+        assert_eq!(symcrys::plane::metric_tensor(af).unwrap(), expected_g);
+
+        let det = a[0][0] * a[1][1] - a[0][1] * a[1][0];
+        let adj_t = [[a[1][1], -a[1][0]], [-a[0][1], a[0][0]]];
+        let expected_rec = adj_t.map(|row| {
+            row.map(|x| {
+                let v = (x as f64) / (det as f64);
+                if v == 0.0 { 0.0 } else { v }
+            })
+        });
+        assert_eq!(symcrys::plane::reciprocal_basis(af).unwrap(), expected_rec);
+    }
+}
+
+#[test]
+#[allow(clippy::float_cmp)]
+fn metric_tensor_preserves_tiny_off_diagonal_and_hexagonal_directions() {
+    let basis3 = [[1e150, 0.0, 0.0], [1e-300, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    assert_eq!(symcrys::metric_tensor(basis3).unwrap()[0][1], 1e-300);
+    assert_eq!(
+        symcrys::magnetic::metric_tensor(basis3).unwrap()[0][1],
+        1e-300
+    );
+    let basis2 = [[1e150, 0.0], [1e-300, 1.0]];
+    assert_eq!(symcrys::plane::metric_tensor(basis2).unwrap()[0][1], 1e-300);
+
+    for key in [
+        PointGroupKey::Pg6OverMmm,
+        PointGroupKey::Pg622,
+        PointGroupKey::PgBar6M2,
+        PointGroupKey::Pg6Mm,
+    ] {
+        let dirs = symcrys::symmetry_directions(key);
+        let dir010 = dirs
+            .iter()
+            .flat_map(|p| &p.directions)
+            .find(|d| d.lattice == [0, 1, 0])
+            .unwrap();
+        assert_eq!(dir010.cartesian, [-0.5, 3.0_f64.sqrt() / 2.0, 0.0]);
+    }
+}
+
+#[test]
+fn plane_wyckoff_distances_handle_extreme_aspect_ratios() {
+    use symcrys::plane::{PlaneGroupKey, WyckoffDistanceOptions, wyckoff_distances_with};
+
+    let (s30, c30) = 30.0_f64.to_radians().sin_cos();
+    let rotate = |b: [[f64; 2]; 2]| {
+        [
+            [c30 * b[0][0] - s30 * b[1][0], c30 * b[0][1] - s30 * b[1][1]],
+            [s30 * b[0][0] + c30 * b[1][0], s30 * b[0][1] + c30 * b[1][1]],
+        ]
+    };
+
+    for r in [1e10_f64, 1e100_f64] {
+        let rect = [[r, 0.0], [0.0, 1.0 / r]];
+        for basis in [rect, rotate(rect)] {
+            let opts = WyckoffDistanceOptions::new().with_basis(basis);
+            // pm has mirror lines along b at x = 0 and x = 0.5 (distance = 0.1 * r for x = 0.1)
+            let pm = wyckoff_distances_with(PlaneGroupKey::Pm, [0.1, 0.2], &opts).unwrap();
+            let line_a = pm.iter().find(|d| d.letter == "a").unwrap();
+            assert!((line_a.distance - 0.1 * r).abs() <= 1e-12 * 0.1 * r);
+
+            // p2mm has both point positions and lines along both edges
+            let p2mm = wyckoff_distances_with(PlaneGroupKey::P2mm, [0.1, 0.2], &opts).unwrap();
+            let pt_a = p2mm.iter().find(|d| d.letter == "a").unwrap();
+            assert!((pt_a.distance - 0.1 * r).abs() <= 1e-12 * 0.1 * r);
+            // Line e = (x, 0) along a: distance is 0.2 / r (short edge must not be swamped by r!)
+            let line_e = p2mm.iter().find(|d| d.letter == "e").unwrap();
+            assert!((line_e.distance - 0.2 / r).abs() <= 1e-12 * (0.2 / r));
+            // Line g = (0, y) along b: distance is 0.1 * r
+            let line_g = p2mm.iter().find(|d| d.letter == "g").unwrap();
+            assert!((line_g.distance - 0.1 * r).abs() <= 1e-12 * (0.1 * r));
+        }
+    }
+
+    // Aspect ratio > 2^2000 is rejected for groups with special positions, but allowed for p1.
+    let extreme = [[1e305, 0.0], [0.0, 1e-305]];
+    let opts = WyckoffDistanceOptions::new().with_basis(extreme);
+    assert_eq!(
+        wyckoff_distances_with(PlaneGroupKey::Pm, [0.1, 0.2], &opts)
+            .unwrap_err()
+            .kind(),
+        ErrorKind::InvalidGeometry
+    );
+    assert_eq!(
+        wyckoff_distances_with(PlaneGroupKey::P1, [0.1, 0.2], &opts)
+            .unwrap()
+            .len(),
+        1
+    );
+}

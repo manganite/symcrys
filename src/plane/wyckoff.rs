@@ -6,6 +6,7 @@ use std::sync::OnceLock;
 
 use crate::error::{ErrorKind, Result, SymcrysError};
 use crate::integers::gcd_u128;
+use crate::linalg::{pow2, scale_of};
 use crate::plane::affine::{
     ExactOperation2, IDENTITY_MAT2, IntMat2, IntVec2, Mat2, PlaneOperation, Vec2, apply_to_point2,
     compose2, det2_int, equal_mod_lattice2, format_operation2, mod1_rat, parse_operation2,
@@ -1101,13 +1102,45 @@ fn cartesian2(b: Mat2, r: Vec2) -> Vec2 {
     ]
 }
 
+/// `v` divided by a power of 2 near its largest component, together with that scale and exponent.
+#[allow(clippy::cast_possible_truncation)]
+fn scaled2(v: Vec2) -> (Vec2, f64, i32) {
+    let s = scale_of(v[0].abs().max(v[1].abs()));
+    ([v[0] / s, v[1] / s], s, s.log2().round() as i32)
+}
+
+/// `a·b/(b·b)` for power-of-two scaled vectors, returning `0.0` when orthogonal within rounding.
+fn projection_ratio(a: (Vec2, f64, i32), b: (Vec2, f64, i32)) -> f64 {
+    let q = dot2(a.0, b.0) / dot2(b.0, b.0);
+    let rounding = 4.0 * f64::EPSILON * a.0[0].hypot(a.0[1]) / b.0[0].hypot(b.0[1]);
+    if q.abs() <= rounding {
+        0.0
+    } else {
+        q * pow2(a.2 - b.2)
+    }
+}
+
+/// Nearest point of the line `R·v` (`v` a primitive integer vector) to `r`, both in lattice
+/// coordinates, in basis `b`: returns `(t, d)` where `t` is the multiple of `v` and `d` is the
+/// Euclidean distance. Computes in lattice coordinates so a long cell edge does not swamp a short
+/// one.
 #[allow(clippy::cast_precision_loss)]
 fn nearest_on_line(r: Vec2, v: IntVec2, b: Mat2) -> (f64, f64) {
-    let x = cartesian2(b, r);
-    let y = cartesian2(b, [v[0] as f64, v[1] as f64]);
-    let t = dot2(x, y) / dot2(y, y);
-    let d = (x[0] - t * y[0]).hypot(x[1] - t * y[1]);
-    (t, d)
+    let w = complement_vec2(v);
+    let along = r[0] * (w[1] as f64) - r[1] * (w[0] as f64);
+    let across = (v[0] as f64) * r[1] - (v[1] as f64) * r[0];
+    let y = scaled2(cartesian2(b, [v[0] as f64, v[1] as f64]));
+    let z = scaled2(cartesian2(b, [w[0] as f64, w[1] as f64]));
+    let p = scaled2([b[0][0], b[1][0]]);
+    let q = scaled2([b[0][1], b[1][1]]);
+    let det = (p.0[0] * q.0[1] - q.0[0] * p.0[1]).abs();
+    let height = (det / y.0[0].hypot(y.0[1])) * pow2(p.2 + q.2 - y.2);
+    let t = if across == 0.0 {
+        along
+    } else {
+        along + across * projection_ratio(z, y)
+    };
+    (t, across.abs() * height)
 }
 
 struct ReducedBasis2 {
@@ -1116,25 +1149,48 @@ struct ReducedBasis2 {
     b: Vec2,
 }
 
+const MAX_SAFE_INT_F64: f64 = 9_007_199_254_740_992.0; // 2^53
+const MAX_SAFE_INT_I64: i128 = 9_007_199_254_740_991; // 2^53 - 1
+const MAX_LINE_SHIFT_F64: f64 = 4_503_599_627_370_496.0; // 2^52
+
 fn reduced_basis2(basis: Mat2) -> Result<ReducedBasis2> {
     let mut a = [basis[0][0], basis[1][0]];
     let mut b = [basis[0][1], basis[1][1]];
     let mut ua = [1_i64, 0];
     let mut ub = [0_i64, 1];
     for _ in 0..200 {
-        if dot2(a, a) > dot2(b, b) {
+        let common = scaled2(a).1.max(scaled2(b).1);
+        let ac = [a[0] / common, a[1] / common];
+        let bc = [b[0] / common, b[1] / common];
+        if dot2(ac, ac) > dot2(bc, bc) {
             std::mem::swap(&mut a, &mut b);
             std::mem::swap(&mut ua, &mut ub);
         }
-        let mu = dot2(a, b) / dot2(a, a);
+        let mu = projection_ratio(scaled2(b), scaled2(a));
         if mu.abs() <= f64::midpoint(1.0, REDUCED_SLACK) {
             return Ok(ReducedBasis2 { u: [ua, ub], a, b });
         }
-        #[allow(clippy::cast_possible_truncation)]
-        let m_i64 = mu.round() as i64;
         let m = mu.round();
+        #[allow(clippy::cast_possible_truncation)]
+        let m_i128 = i128::from(m as i64);
+        let next0 = i128::from(ub[0]) - m_i128 * i128::from(ua[0]);
+        let next1 = i128::from(ub[1]) - m_i128 * i128::from(ua[1]);
+        if !(mu.abs() < MAX_SAFE_INT_F64
+            && next0.abs() <= MAX_SAFE_INT_I64
+            && next1.abs() <= MAX_SAFE_INT_I64)
+        {
+            return Err(SymcrysError::new(
+                ErrorKind::InvalidGeometry,
+                format!(
+                    "wyckoff_distances: the basis {basis:?} is too oblique to be reduced in doubles: a step of the reduction needs a multiple of one edge beyond 2^53"
+                ),
+            ));
+        }
         b = [b[0] - m * a[0], b[1] - m * a[1]];
-        ub = [ub[0] - m_i64 * ua[0], ub[1] - m_i64 * ua[1]];
+        ub = [
+            i64::try_from(next0).expect("bounded by 2^53"),
+            i64::try_from(next1).expect("bounded by 2^53"),
+        ];
     }
     Err(SymcrysError::new(
         ErrorKind::InvalidGeometry,
@@ -1167,7 +1223,7 @@ fn nearest_to_line_element(
     basis: Option<Mat2>,
     best_pt: &mut Vec2,
     best_dist: &mut f64,
-) {
+) -> Result<()> {
     let g_u = gcd_u128(
         u128::from(free_dir[0].unsigned_abs()),
         u128::from(free_dir[1].unsigned_abs()),
@@ -1182,6 +1238,15 @@ fn nearest_to_line_element(
             let origin = [c[0] + (k * w[0]) as f64, c[1] + (k * w[1]) as f64];
             let r = [point[0] - origin[0], point[1] - origin[1]];
             let (t, d) = nearest_on_line(r, v, b);
+            if !t.is_finite() || t.abs() >= MAX_LINE_SHIFT_F64 {
+                return Err(SymcrysError::new(
+                    ErrorKind::InvalidGeometry,
+                    format!(
+                        "wyckoff_distances: the nearest point of a line position lies {} lattice translations along the line in the basis {b:?}: its coordinates cannot be given in doubles",
+                        t.abs()
+                    ),
+                ));
+            }
             if d < *best_dist {
                 *best_dist = d;
                 *best_pt = [origin[0] + t * (v[0] as f64), origin[1] + t * (v[1] as f64)];
@@ -1195,6 +1260,7 @@ fn nearest_to_line_element(
             *best_pt = on;
         }
     }
+    Ok(())
 }
 
 #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
@@ -1207,10 +1273,13 @@ fn nearest_to_point_element(
 ) {
     let base = [(point[0] - c[0]).round(), (point[1] - c[1]).round()];
     if let Some((b, red)) = basis_pair {
-        let r_cart = cartesian2(b, [point[0] - c[0] - base[0], point[1] - c[1] - base[1]]);
-        let det = red.a[0] * red.b[1] - red.a[1] * red.b[0];
-        let m0_x = ((r_cart[0] * red.b[1] - r_cart[1] * red.b[0]) / det).round() as i64;
-        let m0_y = ((red.a[0] * r_cart[1] - red.a[1] * r_cart[0]) / det).round() as i64;
+        let q = [point[0] - c[0] - base[0], point[1] - c[1] - base[1]];
+        let r_cart = cartesian2(b, q);
+        let det_u = (red.u[0][0] * red.u[1][1] - red.u[1][0] * red.u[0][1]) as f64;
+        let m0_x =
+            (((red.u[1][1] as f64) * q[0] - (red.u[1][0] as f64) * q[1]) / det_u).round() as i64;
+        let m0_y =
+            (((red.u[0][0] as f64) * q[1] - (red.u[0][1] as f64) * q[0]) / det_u).round() as i64;
         for i in -1..=1 {
             for j in -1..=1 {
                 let mx = (m0_x + i) as f64;
@@ -1251,11 +1320,8 @@ pub(crate) fn plane_wyckoff_distances(
     basis: Option<Mat2>,
 ) -> Result<Vec<PositionDistance>> {
     check_plane_point(given)?;
-    let reduced = match basis {
-        Some(b) => Some(reduced_basis2(b)?),
-        None => None,
-    };
-    let basis_pair = basis.zip(reduced.as_ref());
+    // Reduced lazily when a point position needs it, so groups without one do not depend on it.
+    let mut reduced_once: Option<ReducedBasis2> = None;
     let point = [mod1_f64(given[0]), mod1_f64(given[1])];
     let entry = plane_group_entry(key);
     let mut centrings = vec![[0.0_f64, 0.0_f64]];
@@ -1277,8 +1343,23 @@ pub(crate) fn plane_wyckoff_distances(
                     best_pt = point;
                     best_dist = 0.0;
                 } else if free.len() == 1 {
-                    nearest_to_line_element(point, c, free[0], basis, &mut best_pt, &mut best_dist);
+                    nearest_to_line_element(
+                        point,
+                        c,
+                        free[0],
+                        basis,
+                        &mut best_pt,
+                        &mut best_dist,
+                    )?;
                 } else {
+                    let basis_pair = if let Some(b) = basis {
+                        if reduced_once.is_none() {
+                            reduced_once = Some(reduced_basis2(b)?);
+                        }
+                        Some((b, reduced_once.as_ref().expect("initialized above")))
+                    } else {
+                        None
+                    };
                     nearest_to_point_element(point, c, basis_pair, &mut best_pt, &mut best_dist);
                 }
             }

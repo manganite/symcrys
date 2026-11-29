@@ -6,7 +6,7 @@ use std::fmt;
 
 use crate::error::{ErrorKind, Result, SymcrysError};
 use crate::integers::nullspace_vec3;
-use crate::linalg::IntVec3;
+use crate::linalg::{IntVec3, scale_of};
 use crate::metric_check::{check_lattice_operation, keeps_metric};
 use crate::plane::affine::{IntMat2, Mat2, PlaneOperation, Vec2};
 use crate::plane::group_data::{
@@ -274,6 +274,13 @@ fn clean_zero(v: f64) -> f64 {
     if v == 0.0 { 0.0 } else { v }
 }
 
+/// Two 2D vectors divided by power-of-two scales near their largest entries (`v = s · x`).
+fn scaled_pair(a: Vec2, b: Vec2) -> [(Vec2, f64); 2] {
+    let sa = scale_of(a[0].abs().max(a[1].abs()));
+    let sb = scale_of(b[0].abs().max(b[1].abs()));
+    [([a[0] / sa, a[1] / sa], sa), ([b[0] / sb, b[1] / sb], sb)]
+}
+
 /// Validates and extracts columns `[a, b]` of a 2D Cartesian basis matrix `[[a_x, b_x], [a_y, b_y]]`.
 pub(crate) fn plane_basis_columns(basis: Mat2, who: &str) -> Result<[Vec2; 2]> {
     for row in basis {
@@ -288,14 +295,13 @@ pub(crate) fn plane_basis_columns(basis: Mat2, who: &str) -> Result<[Vec2; 2]> {
     }
     let a = [basis[0][0], basis[1][0]];
     let b = [basis[0][1], basis[1][1]];
-    let la = a[0].hypot(a[1]);
-    let lb = b[0].hypot(b[1]);
-    let det = if la.is_finite() && lb.is_finite() && la > 0.0 && lb > 0.0 {
-        (a[0] / la) * (b[1] / lb) - (b[0] / lb) * (a[1] / la)
-    } else {
-        0.0
-    };
-    if !la.is_finite() || !lb.is_finite() || la <= 0.0 || lb <= 0.0 || det.abs() <= SINGULAR_RATIO {
+    let [(u, _), (v, _)] = scaled_pair(a, b);
+    let bound = u[0].hypot(u[1]) * v[0].hypot(v[1]);
+    let lengths = a[0].hypot(a[1]).is_finite() && b[0].hypot(b[1]).is_finite();
+    let det = u[0] * v[1] - v[0] * u[1];
+    // Negated on purpose: a zero or NaN bound counts as singular.
+    #[allow(clippy::neg_cmp_op_on_partial_ord)]
+    if !(lengths && det.abs() > SINGULAR_RATIO * bound) {
         return Err(SymcrysError::new(
             ErrorKind::InvalidGeometry,
             format!("{who}: singular basis {basis:?}"),
@@ -368,17 +374,33 @@ pub(crate) fn dot2(u: Vec2, v: Vec2) -> f64 {
 /// Returns [`ErrorKind::InvalidGeometry`] if `basis` is non-finite or singular.
 pub fn lattice_parameters(basis: Mat2) -> Result<LatticeParameters> {
     let [a, b] = plane_basis_columns(basis, "lattice_parameters")?;
-    let la = a[0].hypot(a[1]);
-    let lb = b[0].hypot(b[1]);
-    let u = [a[0] / la, a[1] / la];
-    let v = [b[0] / lb, b[1] / lb];
+    let [(u, _), (v, _)] = scaled_pair(a, b);
     let cross = u[0] * v[1] - u[1] * v[0];
     let gamma = clean_zero(cross.abs().atan2(dot2(u, v)).to_degrees());
     Ok(LatticeParameters {
-        a: la,
-        b: lb,
+        a: a[0].hypot(a[1]),
+        b: b[0].hypot(b[1]),
         gamma,
     })
+}
+
+/// A product below `f64::MIN_POSITIVE` (`2^-1022`) has lost at most `2^-1022`: harmless in an
+/// entry of at least `2^-960`.
+const UNDERFLOW_HARMLESS: f64 = 1.026_096_824_195_349_4e-289; // 2^-960
+
+fn unscaled_dot2(u: Vec2, v: Vec2) -> Option<f64> {
+    let t0 = u[0] * v[0];
+    let t1 = u[1] * v[1];
+    if !t0.is_finite() || !t1.is_finite() {
+        return None;
+    }
+    let lost = (u[0] != 0.0 && v[0] != 0.0 && t0.abs() < f64::MIN_POSITIVE)
+        || (u[1] != 0.0 && v[1] != 0.0 && t1.abs() < f64::MIN_POSITIVE);
+    let sum = t0 + t1;
+    if !sum.is_finite() || (lost && sum.abs() < UNDERFLOW_HARMLESS) {
+        return None;
+    }
+    Some(clean_zero(sum))
 }
 
 /// Computes the 2×2 metric tensor `G = A^T A` (`g_ij = a_i · a_j`).
@@ -389,12 +411,22 @@ pub fn lattice_parameters(basis: Mat2) -> Result<LatticeParameters> {
 /// [`ErrorKind::ArithmeticOverflow`] if entries overflow or underflow `f64` range.
 pub fn metric_tensor(basis: Mat2) -> Result<Mat2> {
     let [a, b] = plane_basis_columns(basis, "metric_tensor")?;
-    let la = a[0].hypot(a[1]);
-    let lb = b[0].hypot(b[1]);
-    let u = [a[0] / la, a[1] / la];
-    let v = [b[0] / lb, b[1] / lb];
-    let ab = clean_zero(la * lb * dot2(u, v));
-    let g = [[la * la, ab], [ab, lb * lb]];
+    if let (Some(gaa), Some(gab), Some(gbb)) = (
+        unscaled_dot2(a, a),
+        unscaled_dot2(a, b),
+        unscaled_dot2(b, b),
+    ) && gaa > 0.0
+        && gbb > 0.0
+    {
+        return Ok([[gaa, gab], [gab, gbb]]);
+    }
+    let [(u, su), (v, sv)] = scaled_pair(a, b);
+    let times = |d: f64, s: f64, t: f64| clean_zero(if s >= t { d * s * t } else { d * t * s });
+    let ab = times(dot2(u, v), su, sv);
+    let g = [
+        [times(dot2(u, u), su, su), ab],
+        [ab, times(dot2(v, v), sv, sv)],
+    ];
     for row in g {
         for x in row {
             if !x.is_finite() {
@@ -422,10 +454,7 @@ pub fn metric_tensor(basis: Mat2) -> Result<Mat2> {
 /// [`ErrorKind::ArithmeticOverflow`] if any reciprocal-basis entry overflows `f64`.
 pub fn reciprocal_basis(basis: Mat2) -> Result<Mat2> {
     let [a, b] = plane_basis_columns(basis, "reciprocal_basis")?;
-    let la = a[0].hypot(a[1]);
-    let lb = b[0].hypot(b[1]);
-    let u = [a[0] / la, a[1] / la];
-    let v = [b[0] / lb, b[1] / lb];
+    let [(u, la), (v, lb)] = scaled_pair(a, b);
     let det = u[0] * v[1] - u[1] * v[0];
     let rec = [
         [clean_zero(v[1] / det / la), clean_zero(-u[1] / det / lb)],

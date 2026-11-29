@@ -92,32 +92,63 @@ pub fn cross(a: Vec3, b: Vec3) -> Vec3 {
     ]
 }
 
-/// Euclidean norm `||v||_2`, scaled by the largest component first (so subnormals don't lose
-/// precision and large vectors return `f64::INFINITY` only if `||v|| > f64::MAX`).
-#[inline]
+/// Exact `2^k` for any integer exponent `k` from `-1074` to `1023`.
 #[must_use]
-pub fn norm(v: Vec3) -> f64 {
-    let m = v[0].abs().max(v[1].abs()).max(v[2].abs());
-    if m == 0.0 {
-        0.0
-    } else if !m.is_finite() {
-        m
+pub(crate) fn pow2(k: i32) -> f64 {
+    if k > 1000 {
+        2.0_f64.powi(1000) * 2.0_f64.powi(k - 1000)
+    } else if k < -1000 {
+        2.0_f64.powi(-1000) * 2.0_f64.powi(k + 1000)
     } else {
-        let w0 = v[0] / m;
-        let w1 = v[1] / m;
-        let w2 = v[2] / m;
-        m * (w0 * w0 + w1 * w1 + w2 * w2).sqrt()
+        2.0_f64.powi(k)
     }
 }
 
-/// Unit vector in the direction of `v`, scaled by the largest component first (`NaN` components for
-/// the zero vector).
+/// Band of magnitudes within which a vector is not scaled: `2^-300` to `2^300` (~`10^-90` to `10^90`).
+const UNSCALED_BELOW: f64 = 2.037_035_976_334_486e90; // 2^300
+const UNSCALED_ABOVE: f64 = 4.909_093_465_297_727e-91; // 2^-300
+
+/// Exact power-of-two scale of a vector whose largest entry in magnitude is `x`: `1.0` inside
+/// `[2^-300, 2^300]` (where products of three numbers neither overflow nor underflow), and
+/// otherwise a power of 2 within a factor of 2 of `|x|`. Returns `1.0` for `0.0` or non-finite.
+#[must_use]
+#[allow(clippy::cast_possible_truncation)]
+pub(crate) fn scale_of(x: f64) -> f64 {
+    let m = x.abs();
+    if m == 0.0 || !m.is_finite() || (UNSCALED_ABOVE..=UNSCALED_BELOW).contains(&m) {
+        return 1.0;
+    }
+    pow2((m.log2().floor() as i32).clamp(-1074, 1023))
+}
+
+/// Euclidean norm `||v||_2`, scaled by a power of 2 near the largest component first (so
+/// subnormals don't lose precision and large vectors return `f64::INFINITY` only if
+/// `||v|| > f64::MAX`).
+#[inline]
+#[must_use]
+pub fn norm(v: Vec3) -> f64 {
+    let max_abs = v[0].abs().max(v[1].abs()).max(v[2].abs());
+    if max_abs == 0.0 {
+        0.0
+    } else if !max_abs.is_finite() {
+        max_abs
+    } else {
+        let m = scale_of(max_abs);
+        let w0 = v[0] / m;
+        let w1 = v[1] / m;
+        let w2 = v[2] / m;
+        m * w0.hypot(w1).hypot(w2)
+    }
+}
+
+/// Unit vector in the direction of `v`, scaled by a power of 2 near the largest component first
+/// (`NaN` components for the zero vector).
 #[inline]
 #[must_use]
 pub fn normalize(v: Vec3) -> Vec3 {
-    let m = v[0].abs().max(v[1].abs()).max(v[2].abs());
+    let m = scale_of(v[0].abs().max(v[1].abs()).max(v[2].abs()));
     let w = [v[0] / m, v[1] / m, v[2] / m];
-    let n = (w[0] * w[0] + w[1] * w[1] + w[2] * w[2]).sqrt();
+    let n = w[0].hypot(w[1]).hypot(w[2]);
     [
         clean_zero(w[0] / n),
         clean_zero(w[1] / n),
@@ -133,6 +164,15 @@ pub(crate) fn column_lengths(a: Mat3) -> Vec3 {
         norm([a[0][1], a[1][1], a[2][1]]),
         norm([a[0][2], a[1][2], a[2][2]]),
     ]
+}
+
+/// Columns of `a` divided by their power-of-two scales (`A = Ã · D`), returning `(Ã, D)`.
+#[must_use]
+pub(crate) fn scaled_columns(a: Mat3) -> (Mat3, Vec3) {
+    let scales: Vec3 =
+        std::array::from_fn(|j| scale_of(a[0][j].abs().max(a[1][j].abs()).max(a[2][j].abs())));
+    let cols: Mat3 = a.map(|row| std::array::from_fn(|j| row[j] / scales[j]));
+    (cols, scales)
 }
 
 /// Columns of `a` scaled to unit Euclidean length (`NaN` for a zero column).
@@ -266,22 +306,27 @@ pub fn matrices_equal(a: Mat3, b: Mat3) -> bool {
         .all(|(x, y)| (x - y).abs() <= EPSILON)
 }
 
-/// True if `a` is singular within rounding: with its columns scaled to length 1, `|det|` at most
-/// `SINGULAR_RATIO`, or if any column is zero or any entry is non-finite.
+/// True if `a` is singular within rounding: `|det(a)|` at most `SINGULAR_RATIO` times the product
+/// of its column lengths, decided on columns scaled by powers of 2 (`scaled_columns`), or if any
+/// column is zero or any entry is non-finite.
 #[must_use]
 pub fn is_singular(a: Mat3) -> bool {
     if !a.iter().all(|row| row.iter().all(|x| x.is_finite())) {
         return true;
     }
-    // Negated on purpose: a NaN determinant (e.g. a zero column) must count as singular.
+    let (u, _) = scaled_columns(a);
+    let bound = norm([u[0][0], u[1][0], u[2][0]])
+        * norm([u[0][1], u[1][1], u[2][1]])
+        * norm([u[0][2], u[1][2], u[2][2]]);
+    // Negated on purpose: a NaN or zero bound (e.g. a zero column) must count as singular.
     #[allow(clippy::neg_cmp_op_on_partial_ord)]
     {
-        !(det(unit_columns(a)).abs() > SINGULAR_RATIO)
+        !(det(u).abs() > SINGULAR_RATIO * bound)
     }
 }
 
-/// Inverse of a regular 3×3 matrix (by the adjugate of the column-normalized matrix), independent
-/// of column scale.
+/// Inverse of a regular 3×3 matrix (by the adjugate of the matrix with columns scaled by powers of
+/// 2, `A = Ã · D`, so `A⁻¹ = D⁻¹ · Ã⁻¹`), independent of column scale.
 ///
 /// # Errors
 ///
@@ -294,10 +339,7 @@ pub fn inverse(a: Mat3) -> Result<Mat3> {
             "inverse: singular matrix",
         ));
     }
-    let scales: Vec3 = std::array::from_fn(|j| a[0][j].abs().max(a[1][j].abs()).max(a[2][j].abs()));
-    let scaled: Mat3 = a.map(|row| std::array::from_fn(|j| row[j] / scales[j]));
-    let lengths = column_lengths(scaled);
-    let u = unit_columns(scaled);
+    let (u, scales) = scaled_columns(a);
     let d = det(u);
     let cofactor = |i: usize, j: usize| -> f64 {
         let r0 = usize::from(i == 0);
@@ -310,7 +352,7 @@ pub fn inverse(a: Mat3) -> Result<Mat3> {
     let mut out = [[0.0; 3]; 3];
     for (i, row) in out.iter_mut().enumerate() {
         for (j, cell) in row.iter_mut().enumerate() {
-            let value = ((cofactor(j, i) / d) / lengths[i]) / scales[i];
+            let value = (cofactor(j, i) / d) / scales[i];
             if !value.is_finite() {
                 return Err(SymcrysError::new(
                     ErrorKind::ArithmeticOverflow,
