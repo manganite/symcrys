@@ -167,4 +167,26 @@ proptest! {
             Err(e) => prop_assert!(false, "{e}"),
         }
     }
+
+    #[test]
+    fn four_indices_whose_i_is_minus_h_minus_k_substitute_to_the_face(
+        coefficients in prop::array::uniform3(prop::array::uniform4(-5_i64..=5)),
+        values in prop::array::uniform3(-1000_i64..=1000),
+    ) {
+        // The third index written as the form −(first + second): consistent for every value.
+        let [a, b, c] = coefficients;
+        let i: [i64; 4] = std::array::from_fn(|n| -(a[n] + b[n]));
+        let form = |x: [i64; 4]| IndexForm::new(x[0], x[1], x[2], x[3]).unwrap().to_string();
+        let text = format!("{},{},{},{}", form(a), form(b), form(i), form(c));
+        let indices: SymbolicIndices = text.parse().unwrap();
+        prop_assert!(indices.is_four());
+        let [h, k, l] = values;
+        let given = MillerValues { h: Some(h), k: Some(k), l: Some(l) };
+        let face = [a, b, c].map(|[x, y, z, d]| x * h + y * k + z * l + d);
+        match indices.substitute(given) {
+            Ok(got) => prop_assert_eq!(got, face),
+            Err(Error::InvalidInput { .. }) => prop_assert_eq!(face, [0, 0, 0]),
+            Err(e) => prop_assert!(false, "{e}"),
+        }
+    }
 }

@@ -20,5 +20,11 @@ These cases are covered by `tests/checked_arithmetic.rs`.
   values (cos 30° = 0.8660254037844386, √3/2); symcrys computes them from the
   radians (`Math.cos`, 0.8660254037844387).
 
-These cases are covered by `crates/symcrys-next/src/lattice/cell.rs` and
+- Symbolic Miller indices (`SymbolicIndices`) are computed exactly over the
+  range of `i64` below 2⁶³ in magnitude, with intermediate values in `i128`;
+  symcrys computes in safe integers and refuses a value or an intermediate one
+  beyond 2⁵³. A factor too large for the range is an overflow.
+
+These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
+`crates/symcrys-next/src/lattice/indices.rs` and
 `crates/symcrys-next/src/math/trig.rs`.

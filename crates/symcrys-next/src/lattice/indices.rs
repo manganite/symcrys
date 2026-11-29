@@ -8,7 +8,6 @@
 //! that does not fit is [`Error::Overflow`].
 
 use std::fmt;
-use std::hash::{Hash, Hasher};
 use std::str::FromStr;
 
 use crate::error::{Error, Result};
@@ -140,29 +139,14 @@ pub fn zone_axis(h1: [i64; 3], h2: [i64; 3]) -> Result<Option<[i64; 3]>> {
 ///
 /// A form read from text also knows which letters the text names: as in symcrys, a value is needed
 /// for every letter it names (`h-h` needs h, `i` needs h and k), even where the coefficients
-/// cancel.
-/// Equality and hashing are those of the coefficients.
-#[derive(Debug, Clone, Copy, Default)]
+/// cancel. Such a letter is part of the form: it is written as `0h` and compared.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct IndexForm {
     h: i64,
     k: i64,
     l: i64,
     constant: i64,
     named: [bool; 3],
-}
-
-impl PartialEq for IndexForm {
-    fn eq(&self, other: &Self) -> bool {
-        self.coefficients() == other.coefficients()
-    }
-}
-
-impl Eq for IndexForm {}
-
-impl Hash for IndexForm {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.coefficients().hash(state);
-    }
 }
 
 /// The values of h, k, l substituted into symbolic Miller indices; only the letters the indices
@@ -230,6 +214,9 @@ impl IndexForm {
                 continue;
             }
             let v = value.ok_or(Error::InvalidInput { operation, reason })?;
+            if v == i64::MIN {
+                return Err(Error::Overflow { operation });
+            }
             sum = sum
                 .checked_add(i128::from(coefficient) * i128::from(v))
                 .ok_or(Error::Overflow { operation })?;
@@ -242,23 +229,25 @@ impl IndexForm {
     /// # Errors
     ///
     /// [`Error::InvalidInput`] for a value of a letter the form names and `values` lacks;
-    /// [`Error::Overflow`] where the value does not fit.
+    /// [`Error::Overflow`] for a value of magnitude 2⁶³ or where the result does not fit.
     pub fn value(&self, values: MillerValues) -> Result<i64> {
         fit(self.value_i128(values)?, "symbolic Miller index")
     }
 }
 
 impl fmt::Display for IndexForm {
-    /// The terms in the order h, k, l, constant: `h`, `-2h`, `-h+2k`, `0`.
+    /// The terms in the order h, k, l, constant: `h`, `-2h`, `-h+2k`, `0`; a letter that is named
+    /// with the coefficient 0 as `0h`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut first = true;
-        for (c, letter) in [
-            (self.h, "h"),
-            (self.k, "k"),
-            (self.l, "l"),
-            (self.constant, ""),
-        ] {
-            if c == 0 {
+        let terms = [
+            (self.h, "h", self.named[0]),
+            (self.k, "k", self.named[1]),
+            (self.l, "l", self.named[2]),
+            (self.constant, "", false),
+        ];
+        for (c, letter, named) in terms {
+            if c == 0 && !named {
                 continue;
             }
             let sign = if c < 0 {
@@ -552,6 +541,25 @@ mod tests {
                 .unwrap()
                 .substitute(all),
             Err(Error::InvalidInput { .. })
+        ));
+    }
+
+    #[test]
+    fn a_named_letter_is_kept_through_text() {
+        let cancelled: SymbolicIndices = "h-h,0,l".parse().unwrap();
+        assert_eq!(cancelled.to_string(), "0h,0,l");
+        assert_eq!(cancelled.to_string().parse(), Ok(cancelled));
+        assert_ne!(cancelled, "0,0,l".parse().unwrap());
+        let i: SymbolicIndices = "h,k,i,l".parse().unwrap();
+        assert_eq!(i.to_string(), "h,k,-h-k,l");
+        let min = MillerValues {
+            h: Some(i64::MIN),
+            k: None,
+            l: Some(1),
+        };
+        assert!(matches!(
+            "h,0,l".parse::<SymbolicIndices>().unwrap().substitute(min),
+            Err(Error::Overflow { .. })
         ));
     }
 
