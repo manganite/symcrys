@@ -1154,50 +1154,63 @@ async function generate(name, cfg) {
       if (own.selects) {
         // A function that keeps some of the caller's operations (residualOperationsOf): the library is
         // given the caller's operations as they are, each with its index (so that it refuses what it
-        // refuses), and the result takes the kept ones from them, in the class given (Operations or
-        // TransformedOperations), a list of mappings as Operations.
+        // refuses), and gives back the indices it keeps. The result takes the kept operations from
+        // the caller's in the class given (Operations or TransformedOperations) and, for a list of
+        // mappings, the caller's own mappings, with their fields; with them the indices, int64.
         used.add(`functions.${d.name}.selects`);
         const rest = args.slice(1).map((a) => `        ${a},`);
         const transformedToo = params[0].includes('TransformedOperations');
         const classes = transformedToo ? '(Operations, TransformedOperations)' : 'Operations';
-        const selectOverloads = [];
-        if (transformedToo) {
-          const kws = keywords.length ? ['*', ...keywords.map((k) => `${k.py}: ${k.ann} = None`)] : [];
-          for (const [given, result] of [
-            ['TransformedOperations', 'TransformedOperations'],
-            ['Operations | Sequence[Mapping[str, Any]]', 'Operations'],
-          ]) {
-            const sigLines = [`operations: ${given}`, ...params.slice(1), ...kws];
-            const one = `def ${py}(${sigLines.join(', ')}) -> ${result}: ...`;
-            selectOverloads.push(
-              [
-                '@overload',
-                ...(one.length <= WIDTH
-                  ? [one]
-                  : [`def ${py}(`, ...sigLines.map((x) => `    ${x},`), `) -> ${result}: ...`]),
-              ].join('\n'),
-            );
-          }
+        const kinds = transformedToo ? 'Operations | TransformedOperations' : 'Operations';
+        // The TypedDict of the result, from the TypeScript interface of its name and its documentation.
+        const resultDecl = ctx.exports.get('ResidualOperations');
+        if (!resultDecl) throw new Error(`${where}: no export ResidualOperations for the result`);
+        const fieldDoc = (/** @type {string} */ n) =>
+          render(
+            (resultDecl.children ?? []).find((/** @type {Json} */ c) => c.name === n)?.comment?.summary,
+            `${where}.${n}`,
+          );
+        if (!ctx.records.has('ResidualOperations')) {
+          ctx.records.set('ResidualOperations', {
+            name: 'ResidualOperations',
+            doc: render(resultDecl.comment?.summary, where),
+            fields: [
+              {
+                name: 'operations',
+                py: `${kinds} | list[Mapping[str, Any]]`,
+                schema: '_V',
+                doc: fieldDoc('operations'),
+              },
+              {
+                name: 'indices',
+                py: `NDArray[np.${dtypeOf(ctx, 'indices', where)}]`,
+                schema: `("a", np.${dtypeOf(ctx, 'indices', where)}, None)`,
+                doc: fieldDoc('indices'),
+              },
+            ],
+          });
+          ctx.done.push('ResidualOperations');
         }
-        const resultAnn = transformedToo ? 'Operations | TransformedOperations' : ann;
-        const lines = defLines.map((l) => (transformedToo ? l.replace(`-> ${ann}:`, `-> ${resultAnn}:`) : l));
+        const lines = defLines.map((l) => l.replace(`-> ${ann}:`, '-> ResidualOperations:'));
         functions.push(
           [
-            ...selectOverloads,
-            [
-              ...lines,
-              ...doc,
-              `    given = ${args[0]}`,
-              `    kept = _call(`,
-              `        "${d.name}",`,
-              '        [{**op, "index": i} for i, op in enumerate(given)],',
-              ...rest,
-              '    )',
-              `    ops = operations if isinstance(operations, ${classes}) else _shared.operations_of(given, Operations)`,
-              `    result: ${resultAnn} = _shared.select(ops, kept)`,
-              '    return result',
-            ].join('\n'),
-          ].join('\n\n\n'),
+            ...lines,
+            ...doc,
+            `    given = ${args[0]}`,
+            `    kept = _call(`,
+            `        "${d.name}",`,
+            '        [{**op, "index": i} for i, op in enumerate(given)],',
+            ...rest,
+            '    )',
+            '    indices = np.asarray(kept["indices"], dtype=np.int64)',
+            `    if isinstance(operations, ${classes}):`,
+            '        selected: Any = _shared.operation_at(operations, indices)',
+            '    else:',
+            '        records = list(operations)',
+            '        selected = [records[i] for i in indices]',
+            '    result: ResidualOperations = {"operations": selected, "indices": indices}',
+            '    return result',
+          ].join('\n'),
         );
         continue;
       }

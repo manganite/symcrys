@@ -68,13 +68,35 @@ const isPlusMinusIdentity = (w: Matrix): boolean =>
  * R by up to n·max|R|·max|E| (E computed, its own rounding γ_n·max(|B̃|·|X|) added); and RᵀR adds
  * γ_n·max|R|²·n. An error ΔR of R moves RᵀR − 1 by at most 2·n·max|R|·max|ΔR|.
  */
-function metricDeviation(w: Matrix, basis: Matrix): { deviation: number; bound: number } {
+/** What `metricDeviation` takes from the basis alone: computed once for every W of a list. */
+interface BasisParts {
+  readonly n: number;
+  readonly lengths: readonly number[];
+  readonly b: number[][];
+  readonly x: number[][];
+  readonly absB: number[][];
+  readonly absX: number[][];
+  /** The largest entry of the residual B̃·X − 1 and its own rounding. */
+  readonly residual: number;
+}
+
+function basisParts(basis: Matrix): BasisParts {
   const n = basis.length;
   const eps = Number.EPSILON;
   const lengths = basis[0].map((_, j) => Math.hypot(...basis.map((row) => row[j])));
   const b = basis.map((row) => row.map((x, j) => x / lengths[j]));
-  const scaled = w.map((row, i) => row.map((x, j) => (x === 0 ? 0 : x * (lengths[i] / lengths[j]))));
   const x = inverseOf(b);
+  const [absB, absX] = [absolute(b), absolute(x)];
+  const residual =
+    largest(times(b, x).map((row, i) => row.map((v, j) => v - (i === j ? 1 : 0)))) +
+    n * eps * largest(times(absB, absX));
+  return { n, lengths, b, x, absB, absX, residual };
+}
+
+function metricDeviation(w: Matrix, parts: BasisParts): { deviation: number; bound: number } {
+  const { n, lengths, b, x, absB, absX, residual } = parts;
+  const eps = Number.EPSILON;
+  const scaled = w.map((row, i) => row.map((x, j) => (x === 0 ? 0 : x * (lengths[i] / lengths[j]))));
   const r = times(times(b, scaled), x);
   const rtr = times(
     r[0].map((_, j) => r.map((row) => row[j])),
@@ -82,10 +104,7 @@ function metricDeviation(w: Matrix, basis: Matrix): { deviation: number; bound: 
   );
   const deviation = Math.max(...rtr.flatMap((row, i) => row.map((v, j) => Math.abs(v - (i === j ? 1 : 0)))));
   const big = Math.max(1, largest(r));
-  const products = 2 * n * eps * largest(times(times(absolute(b), absolute(scaled)), absolute(x)));
-  const residual =
-    largest(times(b, x).map((row, i) => row.map((v, j) => v - (i === j ? 1 : 0)))) +
-    n * eps * largest(times(absolute(b), absolute(x)));
+  const products = 2 * n * eps * largest(times(times(absB, absolute(scaled)), absX));
   const errorOfR = products + n * big * residual;
   const bound = 2 * n * big * errorOfR + n * n * eps * big * big;
   return { deviation, bound };
@@ -171,8 +190,19 @@ function decide({ deviation, bound }: { deviation: number; bound: number }, tole
  * the cell is given, nor on the scale of its edges.
  */
 export function keepsMetric(w: Matrix, basis: Matrix, tolerance: number): boolean {
-  // W within rounding of an integer matrix, as the callers take it, is that integer matrix.
-  const integer = w.map((row) => row.map((x) => Math.round(x) + 0));
-  if (isPlusMinusIdentity(integer)) return true;
-  return decide(metricDeviation(integer, basis), tolerance) ?? keepsMetricExactly(integer, basis, tolerance);
+  return metricChecker(basis)(w, tolerance);
+}
+
+/**
+ * `keepsMetric` for one basis and any number of W: what depends on the basis alone (its edge
+ * lengths, the inverse of its unit columns and the rounding of that inverse) is computed once.
+ */
+export function metricChecker(basis: Matrix): (w: Matrix, tolerance: number) => boolean {
+  const parts = basisParts(basis);
+  return (w, tolerance) => {
+    // W within rounding of an integer matrix, as the callers take it, is that integer matrix.
+    const integer = w.map((row) => row.map((x) => Math.round(x) + 0));
+    if (isPlusMinusIdentity(integer)) return true;
+    return decide(metricDeviation(integer, parts), tolerance) ?? keepsMetricExactly(integer, basis, tolerance);
+  };
 }

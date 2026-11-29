@@ -210,11 +210,6 @@ def operations_of(given: list[dict[str, Any]], cls: Any) -> Any:
     return cls(**columns)
 
 
-def select(operations: Any, kept: list[dict[str, Any]]) -> Any:
-    """The operations at the indices the library kept (``index`` of each record it returned)."""
-    return operation_at(operations, np.asarray([k["index"] for k in kept], dtype=np.int64))
-
-
 def operation_at(operations: Any, index: Any) -> Any:
     """``ops[index]``: for an integer one operation as a dict (a bool for a field of one value per
     operation), otherwise the ``Operations`` of the rows that ``index`` selects (a slice, a sequence

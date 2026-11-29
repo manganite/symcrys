@@ -314,7 +314,7 @@ class Cell(TypedDict, total=False):
     standard setting, so ``{}`` is that cell.
     """
 
-    unique_axis: Literal["a", "b", "c"]
+    unique_axis: Literal["b", "a", "c"]
     """The unique axis of a monoclinic cell."""
     cell_choice: int
     """The cell choice of a monoclinic cell, 1, 2 or 3."""
@@ -446,7 +446,7 @@ class Setting(_SettingRequired, total=False):
     (docs/conventions.md, "Settings").
     """
 
-    unique_axis: Literal["a", "b", "c"]
+    unique_axis: Literal["b", "a", "c"]
     """Monoclinic settings only: the unique axis."""
     axes: Literal["hexagonal", "rhombohedral"]
     """Trigonal settings only: the axes of the conventional basis, ``'hexagonal'`` or
@@ -618,6 +618,18 @@ class WyckoffPosition(TypedDict):
     operations that fix its representative face (``miller_indices``) for values of h, k, l that keep the
     face in the position.
     """
+
+
+@final
+class ResidualOperations(TypedDict):
+    """The result of ``residual_operations_of``: the kept operations of the caller and their indices
+    in the list given, so that data of the caller's own can be filtered in step.
+    """
+
+    operations: Operations | TransformedOperations | list[Mapping[str, Any]]
+    """The kept records of the caller, as they are, in the order of the list."""
+    indices: NDArray[np.int64]
+    """The indices of the kept operations in the list given, ascending."""
 
 
 @final
@@ -877,6 +889,7 @@ _S_WyckoffPosition = (
         "siteSymmetryOperations": ("a", np.int64, None),
     },
 )
+_S_ResidualOperations = ("d", {"operations": _V, "indices": ("a", np.int64, None)})
 _S_FaceOrbitEntry = ("d", {"hkl": ("a", np.int64, None), "operations": ("a", np.int64, None)})
 _S_DirectionOrbitEntry = ("d", {"uvw": ("a", np.int64, None), "operations": ("a", np.int64, None)})
 _S_OrbitPole = ("d", {"direction": ("a", np.float64, None), "operations": ("a", np.int64, None)})
@@ -957,6 +970,7 @@ __all__ = [
     "Operations",
     "OrbitPole",
     "PointGroup",
+    "ResidualOperations",
     "Setting",
     "SiteSymmetry",
     "SymmetryDirection",
@@ -1328,7 +1342,7 @@ def find_point_group(
     symbol: str,
     *,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
 ) -> Optional[IdentifiedPointGroup]:
     """Finds a crystal class by a symbol, read tolerantly. It reads, spaces ignored
     (docs/conventions.md, "Reading symbols"): the key; the short or full symbol of a setting
@@ -1372,7 +1386,7 @@ def operations(
     key: str,
     *,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
 ) -> Operations:
     """All operations of the crystal class in the requested setting (default: the ITC default
@@ -1417,7 +1431,7 @@ def generators(
     key: str,
     *,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
 ) -> Operations:
     """Generators of the crystal class in the requested setting (docs/conventions.md, "Generators"):
@@ -1461,7 +1475,7 @@ def symbol(
     key: str,
     *,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
     form: Optional[Literal["short", "full", "schoenflies", "shubnikov"]] = None,
 ) -> str:
@@ -1656,7 +1670,7 @@ def describe_operations(
     key: str,
     *,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
 ) -> list[OperationDescription]:
     """Each operation of the crystal class described geometrically, in the order of ``operations``
@@ -1700,7 +1714,7 @@ def symmetry_directions(
     key: str,
     *,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
 ) -> list[SymmetryDirection]:
     """The positions of the full Hermann–Mauguin symbol in the requested setting, each with its
@@ -1793,7 +1807,7 @@ def site_symmetry(
     *,
     hkl: ArrayLike,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
     tolerance: Optional[float] = None,
 ) -> SiteSymmetry: ...
@@ -1805,7 +1819,7 @@ def site_symmetry(
     *,
     uvw: ArrayLike,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
     tolerance: Optional[float] = None,
 ) -> SiteSymmetry: ...
@@ -1817,7 +1831,7 @@ def site_symmetry(
     *,
     cartesian: ArrayLike,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
     tolerance: Optional[float] = None,
 ) -> SiteSymmetry: ...
@@ -1831,7 +1845,7 @@ def site_symmetry(
     uvw: Optional[ArrayLike] = None,
     cartesian: Optional[ArrayLike] = None,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
     tolerance: Optional[float] = None,
 ) -> SiteSymmetry:
@@ -1890,7 +1904,7 @@ def wyckoff_positions(
     key: str,
     *,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
 ) -> list[WyckoffPosition]:
     """The Wyckoff positions of a crystal class for directions, computed from its operations, with
@@ -1934,7 +1948,7 @@ def wyckoff_position(
     *,
     hkl: ArrayLike,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
     tolerance: Optional[float] = None,
 ) -> WyckoffPosition: ...
@@ -1946,7 +1960,7 @@ def wyckoff_position(
     *,
     uvw: ArrayLike,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
     tolerance: Optional[float] = None,
 ) -> WyckoffPosition: ...
@@ -1958,7 +1972,7 @@ def wyckoff_position(
     *,
     cartesian: ArrayLike,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
     tolerance: Optional[float] = None,
 ) -> WyckoffPosition: ...
@@ -1972,7 +1986,7 @@ def wyckoff_position(
     uvw: Optional[ArrayLike] = None,
     cartesian: Optional[ArrayLike] = None,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
     tolerance: Optional[float] = None,
 ) -> WyckoffPosition:
@@ -2029,7 +2043,7 @@ def lattice_basis(
     key: str,
     *,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
 ) -> NDArray[np.float64]:
     """The conventional basis a, b, c of a crystal class in a setting, as the columns of a Cartesian
@@ -2072,38 +2086,24 @@ def lattice_basis(
     return result
 
 
-@overload
-def residual_operations_of(
-    operations: TransformedOperations,
-    basis: ArrayLike,
-    *,
-    tolerance: Optional[float] = None,
-) -> TransformedOperations: ...
-
-
-@overload
-def residual_operations_of(
-    operations: Operations | Sequence[Mapping[str, Any]],
-    basis: ArrayLike,
-    *,
-    tolerance: Optional[float] = None,
-) -> Operations: ...
-
-
 def residual_operations_of(
     operations: Operations | TransformedOperations | Sequence[Mapping[str, Any]],
     basis: ArrayLike,
     *,
     tolerance: Optional[float] = None,
-) -> Operations | TransformedOperations:
+) -> ResidualOperations:
     """The operations of a list that keep the metric of a cell: W with WᵀGW = G, G the metric tensor
     of ``basis``. The operations are read by ``matrix``, the integer matrix W on lattice
-    coordinates, as ``operations`` gives them; the list is taken as it is and the kept operations
-    are the ones of the list, in its order. The deviation is measured in the Cartesian frame, the
-    largest entry of RᵀR − 1 for R = B·W·B⁻¹ (``tolerance``, default ``EPSILON``), so it does not
-    depend on the basis of the cell; where rounding could hide the answer it is decided exactly for
-    the numbers given. Raises SymcrysError for a W with det W ≠ ±1. An operation combined with time
-    reversal belongs to the magnetic API.
+    coordinates, as ``operations`` gives them; the list is taken as it is. The result is the kept
+    records of the caller (``operations``, as they are, other fields included) and their indices in
+    the list (``indices``, ascending), so that data of the caller's own can be filtered in step. The
+    deviation is measured in the Cartesian frame, the largest entry of RᵀR − 1 for R = B·W·B⁻¹
+    (``tolerance``, default ``EPSILON``), so it does not depend on the basis of the cell; where
+    rounding could hide the answer it is decided exactly for the numbers given. The tolerance is not
+    transitive: where two kept operations have a product that stands in the list and is dropped, the
+    tolerance lies between two distortions of the cell, and a SymcrysError names the three (pass a
+    smaller or a larger tolerance). Raises SymcrysError as well for a W with det W ≠ ±1. An
+    operation combined with time reversal belongs to the magnetic API.
 
     Parameters
     ----------
@@ -2114,8 +2114,10 @@ def residual_operations_of(
 
     Returns
     -------
-    Operations
-        The kept operations of the caller, in their order.
+    ResidualOperations
+        ``operations``: the kept operations of the caller, in the class given (``Operations``,
+        ``TransformedOperations``, or for a list of mappings the caller's own mappings, with their
+        fields); ``indices``: int64 array of shape (n,), their indices in the list, ascending.
     """
     given = _shared.operation_list(operations, ("matrix",), keeps_fields=True)
     kept = _call(
@@ -2124,8 +2126,13 @@ def residual_operations_of(
         _shared.array(basis, "basis", np.float64),
         _shared.options(tolerance=tolerance),
     )
-    ops = operations if isinstance(operations, (Operations, TransformedOperations)) else _shared.operations_of(given, Operations)
-    result: Operations | TransformedOperations = _shared.select(ops, kept)
+    indices = np.asarray(kept["indices"], dtype=np.int64)
+    if isinstance(operations, (Operations, TransformedOperations)):
+        selected: Any = _shared.operation_at(operations, indices)
+    else:
+        records = list(operations)
+        selected = [records[i] for i in indices]
+    result: ResidualOperations = {"operations": selected, "indices": indices}
     return result
 
 
@@ -2135,7 +2142,7 @@ def orbit(
     *,
     hkl: ArrayLike,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
 ) -> list[FaceOrbitEntry]: ...
 
@@ -2146,7 +2153,7 @@ def orbit(
     *,
     uvw: ArrayLike,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
 ) -> list[DirectionOrbitEntry]: ...
 
@@ -2158,7 +2165,7 @@ def orbit(
     hkl: Optional[ArrayLike] = None,
     uvw: Optional[ArrayLike] = None,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
 ) -> list[FaceOrbitEntry] | list[DirectionOrbitEntry]:
     """The orbit of a face (hkl) or of a lattice direction [uvw] under a crystal class, exactly, in
@@ -2254,7 +2261,7 @@ def crystal_forms(
     key: str,
     *,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
 ) -> list[CrystalForm]:
     """The crystal forms of a crystal class: for each Wyckoff position (general position first) its
@@ -2292,7 +2299,7 @@ def tensor_form(
     spec: TensorSpec | Mapping[str, Any] | TensorPropertyName,
     *,
     axes: Optional[Literal["hexagonal", "rhombohedral"]] = None,
-    unique_axis: Optional[Literal["a", "b", "c"]] = None,
+    unique_axis: Optional[Literal["b", "a", "c"]] = None,
     setting: Optional[Union[int, str]] = None,
 ) -> TensorForm:
     """The form of a tensor under a crystal class in the requested setting (default: the ITC default

@@ -599,6 +599,18 @@ class LatticeParameters(TypedDict):
 
 
 @final
+class ResidualOperations(TypedDict):
+    """The result of ``residual_operations_of``: the kept operations of the caller and their indices
+    in the list given, so that data of the caller's own can be filtered in step.
+    """
+
+    operations: Operations | TransformedOperations | list[Mapping[str, Any]]
+    """The kept records of the caller, as they are, in the order of the list."""
+    indices: NDArray[np.int64]
+    """The indices of the kept operations in the list given, ascending."""
+
+
+@final
 class InverseTransformation(TypedDict):
     """The inverse change of the coordinate system (Q, q) = (P, p)⁻¹."""
 
@@ -771,6 +783,7 @@ _S_CellRestrictions = (
     },
 )
 _S_LatticeParameters = ("d", {"a": _F, "b": _F, "gamma": _F})
+_S_ResidualOperations = ("d", {"operations": _V, "indices": ("a", np.int64, None)})
 _S_InverseTransformation = (
     "d",
     {
@@ -824,6 +837,7 @@ __all__ = [
     "PlaneSystem",
     "PointGroup",
     "PointOrbitEntry",
+    "ResidualOperations",
     "RotationPoint",
     "Setting",
     "SiteSymmetry",
@@ -1836,41 +1850,26 @@ def reciprocal_basis(basis: ArrayLike) -> NDArray[np.float64]:
     return result
 
 
-@overload
-def residual_operations_of(
-    operations: TransformedOperations,
-    basis: ArrayLike,
-    *,
-    tolerance: Optional[float] = None,
-) -> TransformedOperations: ...
-
-
-@overload
-def residual_operations_of(
-    operations: Operations | Sequence[Mapping[str, Any]],
-    basis: ArrayLike,
-    *,
-    tolerance: Optional[float] = None,
-) -> Operations: ...
-
-
 def residual_operations_of(
     operations: Operations | TransformedOperations | Sequence[Mapping[str, Any]],
     basis: ArrayLike,
     *,
     tolerance: Optional[float] = None,
-) -> Operations | TransformedOperations:
+) -> ResidualOperations:
     """The operations of a list that keep the metric of a cell: W with WᵀGW = G, G the metric tensor
     of ``basis`` (columns a, b). It is the point symmetry of a distorted lattice among the
     operations of a group, e.g. those of p4mm that a rectangular cell keeps. The operations are read
     by ``matrix``, the integer matrix W on lattice coordinates, as ``operations`` gives them; the
-    list is taken as it is, not closed into a group, and the kept operations are the ones of the
-    list, in its order. The deviation is measured in the Cartesian frame, the largest entry of RᵀR −
-    1 for R = B·W·B⁻¹ (``tolerance``, default ``EPSILON``), so the result depends neither on the
-    unit of the edge lengths nor on the basis of the cell; where rounding could hide the answer it
-    is decided exactly for the numbers given. Raises SymcrysError for an operation without a 2 × 2
-    integer matrix or with det W ≠ ±1, for one with time reversal (``time_reversal`` other than
-    ``False``) and for a basis that is not a non-singular 2 × 2 matrix.
+    list is taken as it is, not closed into a group. The result is the kept records of the caller
+    (``operations``, as they are, other fields included) and their indices in the list (``indices``,
+    ascending). The deviation is measured in the Cartesian frame, the largest entry of RᵀR − 1 for R
+    = B·W·B⁻¹ (``tolerance``, default ``EPSILON``), so the result depends neither on the unit of the
+    edge lengths nor on the basis of the cell; where rounding could hide the answer it is decided
+    exactly for the numbers given. Where two kept operations have a product that stands in the list
+    and is dropped, the tolerance lies between two distortions of the cell, and a SymcrysError names
+    the three. Raises SymcrysError as well for an operation without a 2 × 2 integer matrix or with
+    det W ≠ ±1, for one with time reversal (``time_reversal`` other than ``False``) and for a basis
+    that is not a non-singular 2 × 2 matrix.
 
     Parameters
     ----------
@@ -1881,8 +1880,10 @@ def residual_operations_of(
 
     Returns
     -------
-    Operations
-        The kept operations of the caller, in their order.
+    ResidualOperations
+        ``operations``: the kept operations of the caller, in the class given (``Operations``,
+        ``TransformedOperations``, or for a list of mappings the caller's own mappings, with their
+        fields); ``indices``: int64 array of shape (n,), their indices in the list, ascending.
     """
     given = _shared.operation_list(operations, ("matrix",), keeps_fields=True)
     kept = _call(
@@ -1891,8 +1892,13 @@ def residual_operations_of(
         _shared.array(basis, "basis", np.float64),
         _shared.options(tolerance=tolerance),
     )
-    ops = operations if isinstance(operations, (Operations, TransformedOperations)) else _shared.operations_of(given, Operations)
-    result: Operations | TransformedOperations = _shared.select(ops, kept)
+    indices = np.asarray(kept["indices"], dtype=np.int64)
+    if isinstance(operations, (Operations, TransformedOperations)):
+        selected: Any = _shared.operation_at(operations, indices)
+    else:
+        records = list(operations)
+        selected = [records[i] for i in indices]
+    result: ResidualOperations = {"operations": selected, "indices": indices}
     return result
 
 

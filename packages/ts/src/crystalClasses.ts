@@ -26,6 +26,9 @@ import * as wyckoff from './pointGroups/wyckoff.js';
 import * as directions from './pointGroups/directions.js';
 import type { CartesianDirection, DirectionInput } from './pointGroups/directions.js';
 import * as cell from './cell.js';
+import type { ResidualOperations } from './cell.js';
+
+export type { ResidualOperations } from './cell.js';
 import * as coordinates from './coordinates.js';
 import type { CoordinateTransformation, InverseTransformation } from './coordinates.js';
 import * as site from './siteSymmetry.js';
@@ -751,18 +754,22 @@ export function latticeBasis(key: PointGroupKey, options?: SettingOptions): Mat3
 /**
  * The operations of a list that keep the metric of a cell: W with WᵀGW = G, G the metric tensor
  * of `basis`. The operations are read by `matrix`, the integer matrix W on lattice coordinates, as
- * `operations` gives them; the list is taken as it is and the kept operations are the ones of the list, in its
- * order. The deviation is measured in the Cartesian frame, the largest entry of RᵀR − 1 for
- * R = B·W·B⁻¹ (`tolerance`, default `EPSILON`), so it does not depend on the basis of the cell;
- * where rounding could hide the answer it is decided exactly for the numbers given. Throws a
- * RangeError for a W with det W ≠ ±1. An operation combined with time reversal belongs to the
- * magnetic API.
+ * `operations` gives them; the list is taken as it is. The result is the kept records of the caller
+ * (`operations`, as they are, other fields included) and their indices in the list (`indices`,
+ * ascending), so that data of the caller's own can be filtered in step. The deviation is measured in
+ * the Cartesian frame, the largest entry of RᵀR − 1 for R = B·W·B⁻¹ (`tolerance`, default
+ * `EPSILON`), so it does not depend on the basis of the cell; where rounding could hide the answer
+ * it is decided exactly for the numbers given. The tolerance is not transitive: where two kept
+ * operations have a product that stands in the list and is dropped, the tolerance lies between two
+ * distortions of the cell, and a RangeError names the three (pass a smaller or a larger tolerance).
+ * Throws a RangeError as well for a W with det W ≠ ±1. An operation combined with time reversal
+ * belongs to the magnetic API.
  */
 export function residualOperationsOf<T extends CellOperation>(
   operations: readonly T[],
   basis: Mat3,
   options?: ToleranceOptions,
-): readonly T[] {
+): ResidualOperations<T> {
   checkUnitary(operations);
   return cell.residualOperationsOf(operations, basis, options);
 }

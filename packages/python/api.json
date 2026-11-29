@@ -58,7 +58,7 @@
         "planes",
         "metric"
       ],
-      "int64": ["lattice", "hkl", "uvw", "operations", "parameters", "siteSymmetryOperations"]
+      "int64": ["lattice", "hkl", "uvw", "operations", "parameters", "siteSymmetryOperations", "indices"]
     },
     "symcrys.plane": {
       "float64": [
@@ -74,7 +74,17 @@
         "planes",
         "metric"
       ],
-      "int64": ["direction", "operations", "edges", "inequalities", "siteSymmetryOperations", "lattice", "uv", "hk"]
+      "int64": [
+        "direction",
+        "operations",
+        "edges",
+        "inequalities",
+        "siteSymmetryOperations",
+        "lattice",
+        "uv",
+        "hk",
+        "indices"
+      ]
     }
   },
   "shapes": {

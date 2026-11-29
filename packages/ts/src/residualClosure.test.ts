@@ -65,7 +65,7 @@ const cubicCell = (t: number): number[][] => [
 ];
 
 describe('residualOperationsOf refuses a kept set that is not closed under products (#316)', () => {
-  it.fails('m-3m in diag(1, √(1+6e-6), √(1+12e-6)): x↔y and y↔z kept, their product x↔z dropped (#316)', () => {
+  it('m-3m in diag(1, √(1+6e-6), √(1+12e-6)): x↔y and y↔z kept, their product x↔z dropped (#316)', () => {
     const basis = cubicCell(1e-5);
     for (const [api, list] of [
       [classes, classes.operations('m-3m')],
@@ -77,7 +77,7 @@ describe('residualOperationsOf refuses a kept set that is not closed under produ
     }
   });
 
-  it.fails('p4mm in a = (1, 0), b = (5e-6, 1 + 1e-6): both mirrors kept, their product 4⁻ dropped (#316)', () => {
+  it('p4mm in a = (1, 0), b = (5e-6, 1 + 1e-6): both mirrors kept, their product 4⁻ dropped (#316)', () => {
     const basis = [
       [1, 5e-6],
       [0, 1 + 1e-6],
@@ -88,19 +88,16 @@ describe('residualOperationsOf refuses a kept set that is not closed under produ
     expectRefusedForAProduct(() => call(plane.residualOperationsOf, list, basis), list, kept);
   });
 
-  it.fails(
-    'at tolerances from 1e-6 to 1e-14, below the internal constants: refused exactly where a product is dropped (#316)',
-    () => {
-      for (const t of [1e-6, 1e-8, 1e-10, 1e-12, 1e-14]) {
-        const list = classes.operations('m-3m') as readonly Op[];
-        const basis = cubicCell(t);
-        const kept = keptExactly(list, basis, t);
-        const residual = () => call(classes.residualOperationsOf, list, basis, { tolerance: t });
-        if (droppedProduct(list, kept)) expectRefusedForAProduct(residual, list, kept);
-        else expect(() => residual()).not.toThrow();
-      }
-    },
-  );
+  it('at tolerances from 1e-6 to 1e-14, below the internal constants: refused exactly where a product is dropped (#316)', () => {
+    for (const t of [1e-6, 1e-8, 1e-10, 1e-12, 1e-14]) {
+      const list = classes.operations('m-3m') as readonly Op[];
+      const basis = cubicCell(t);
+      const kept = keptExactly(list, basis, t);
+      const residual = () => call(classes.residualOperationsOf, list, basis, { tolerance: t });
+      if (droppedProduct(list, kept)) expectRefusedForAProduct(residual, list, kept);
+      else expect(() => residual()).not.toThrow();
+    }
+  });
 
   it('a kept set that is closed is given as before: every class and plane group in its reference cell and in a cell distorted once', () => {
     for (const key of classes.POINT_GROUP_KEYS) {
