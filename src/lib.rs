@@ -28,6 +28,11 @@ pub mod symmetry_directions;
 mod tensors;
 pub mod tolerances;
 
+/// The examples of the README, run as doctests.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
+
 /// Crate version from `Cargo.toml`.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 

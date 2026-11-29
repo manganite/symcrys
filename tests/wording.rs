@@ -1,0 +1,336 @@
+//! Personal wording and traces of history in the files of the repository (GUIDE.md,
+//! "Documentation"): rules, documentation, comments and rustdoc state what holds, not who said it,
+//! when, or in which issue.
+
+use std::path::Path;
+use std::process::Command;
+
+/// Files that record history by their nature, or are not written by hand.
+fn skipped(path: &str) -> bool {
+    path == "CHANGELOG.md"
+        || path == "LICENSE"
+        || path.ends_with("/LICENSE")
+        || path == "Cargo.lock"
+        || path == "tests/wording.rs"
+        || path.ends_with(".pins.json")
+        || [".png", ".svg", ".ico", ".pdf", ".gz"]
+            .iter()
+            .any(|ext| path.ends_with(ext))
+}
+
+fn is_test(path: &str) -> bool {
+    path.starts_with("tests/") || path.starts_with("benches/") || path.ends_with(".fixtures.json")
+}
+
+fn is_reference(path: &str) -> bool {
+    path.starts_with("references/")
+}
+
+fn is_process(path: &str) -> bool {
+    path == "CLAUDE.md" || path.starts_with(".github/")
+}
+
+fn is_word_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_'
+}
+
+/// Byte offsets of `needle` in `hay` with a word boundary on both sides.
+fn find_word(hay: &str, needle: &str) -> Option<usize> {
+    let bytes = hay.as_bytes();
+    hay.match_indices(needle).map(|(i, _)| i).find(|&i| {
+        let end = i + needle.len();
+        (i == 0 || !is_word_byte(bytes[i - 1])) && (end == bytes.len() || !is_word_byte(bytes[end]))
+    })
+}
+
+fn person_named(line: &str) -> Option<String> {
+    // Lines that name the author or the holder of the copyright, as metadata.
+    let trimmed = line.trim_start();
+    let assigns = |key: &str| {
+        trimmed
+            .strip_prefix(key)
+            .is_some_and(|rest| rest.trim_start().starts_with('='))
+    };
+    if line.contains('©')
+        || assigns("author")
+        || assigns("authors")
+        || assigns("copyright")
+        || trimmed.starts_with("\"author\"")
+        || line.starts_with("Copyright (c)")
+    {
+        return None;
+    }
+    ["Thomas", "Lottermoser"]
+        .iter()
+        .find(|name| find_word(line, name).is_some())
+        .map(|name| (*name).to_string())
+}
+
+fn maintainer(line: &str) -> Option<String> {
+    let lower = line.to_lowercase();
+    ["maintainer", "maintainers"]
+        .iter()
+        .find(|word| find_word(&lower, word).is_some())
+        .map(|word| (*word).to_string())
+}
+
+fn decision_record(line: &str) -> Option<String> {
+    let lower = line.to_lowercase();
+    let phrases = [
+        "decided by the maintainer",
+        "decided by maintainer",
+        "decided by the owner",
+        "decided by owner",
+        "chosen while implementing",
+        "asked with options",
+        "asked with proposals",
+        "asked with a design",
+        "asked with a recommendation",
+        "asked before implementation",
+        "maintainer decision",
+    ];
+    let bytes = lower.as_bytes();
+    let at_word = |i: usize, len: usize| {
+        (i == 0 || !is_word_byte(bytes[i - 1]))
+            && (i + len == bytes.len() || !is_word_byte(bytes[i + len]))
+    };
+    for p in phrases {
+        if lower.match_indices(p).any(|(i, _)| at_word(i, p.len())) {
+            return Some(p.to_string());
+        }
+    }
+    lower.match_indices("decided on").find_map(|(i, m)| {
+        if i > 0 && is_word_byte(bytes[i - 1]) {
+            return None;
+        }
+        let rest = &lower[i + m.len()..];
+        let after = rest.trim_start();
+        let next = after.chars().next()?;
+        (after.len() < rest.len() && (next == '#' || next.is_ascii_digit())).then(|| m.to_string())
+    })
+}
+
+/// Digits starting at byte `i`, as their length.
+fn digits_at(bytes: &[u8], i: usize) -> usize {
+    bytes[i..].iter().take_while(|b| b.is_ascii_digit()).count()
+}
+
+/// `#12 B3`, `#12 item B3`: an item of an internal list.
+fn internal_id(line: &str) -> Option<String> {
+    let bytes = line.as_bytes();
+    for (i, _) in line.match_indices('#') {
+        let n = digits_at(bytes, i + 1);
+        if n == 0 {
+            continue;
+        }
+        let rest = &line[i + 1 + n..];
+        let after_space = rest.trim_start();
+        if after_space.len() == rest.len() {
+            continue;
+        }
+        let after_word = ["item", "step", "point", "question"]
+            .iter()
+            .find_map(|w| {
+                let rest = after_space.strip_prefix(w)?;
+                let trimmed = rest.trim_start();
+                (trimmed.len() < rest.len()).then_some(trimmed)
+            })
+            .unwrap_or(after_space);
+        let b = after_word.as_bytes();
+        if b.len() >= 2
+            && (b'A'..=b'H').contains(&b[0])
+            && b[1].is_ascii_digit()
+            && (b.len() == 2 || !is_word_byte(b[2]))
+        {
+            return Some(line[i..line.len() - after_word.len() + 2].to_string());
+        }
+    }
+    None
+}
+
+/// `#12` or `owner/repo#12`; not an anchor (`page.md#12`) or an entity (`&#38;`).
+fn issue_number(line: &str) -> Option<String> {
+    let bytes = line.as_bytes();
+    for (i, _) in line.match_indices('#') {
+        let n = digits_at(bytes, i + 1);
+        if n == 0 {
+            continue;
+        }
+        let end = i + 1 + n;
+        if end < bytes.len() && is_word_byte(bytes[end]) {
+            continue;
+        }
+        let repo_char = |b: u8| is_word_byte(b) || b == b'.' || b == b'-';
+        // owner/repo#12
+        let mut j = i;
+        while j > 0 && repo_char(bytes[j - 1]) {
+            j -= 1;
+        }
+        if j < i && j > 0 && bytes[j - 1] == b'/' {
+            let mut k = j - 1;
+            while k > 0 && repo_char(bytes[k - 1]) {
+                k -= 1;
+            }
+            if k < j - 1 {
+                return Some(line[k..end].to_string());
+            }
+        }
+        let preceded = i > 0 && {
+            let p = bytes[i - 1];
+            is_word_byte(p) || matches!(p, b'&' | b'/' | b'-')
+        };
+        if !preceded && n <= 4 {
+            return Some(line[i..end].to_string());
+        }
+    }
+    None
+}
+
+/// `YYYY-MM-DD` with a year of this century.
+fn date(line: &str) -> Option<String> {
+    let bytes = line.as_bytes();
+    (0..bytes.len().saturating_sub(9)).find_map(|i| {
+        let s = &bytes[i..i + 10];
+        let ok = s[0] == b'2'
+            && s[1] == b'0'
+            && s[2].is_ascii_digit()
+            && s[3].is_ascii_digit()
+            && s[4] == b'-'
+            && (b'0'..=b'1').contains(&s[5])
+            && s[6].is_ascii_digit()
+            && s[7] == b'-'
+            && (b'0'..=b'3').contains(&s[8])
+            && s[9].is_ascii_digit()
+            && (i == 0 || !is_word_byte(bytes[i - 1]))
+            && (i + 10 == bytes.len() || !is_word_byte(bytes[i + 10]));
+        ok.then(|| line[i..i + 10].to_string())
+    })
+}
+
+type Rule = (&'static str, fn(&str) -> Option<String>);
+
+/// The rules that apply to a file.
+fn rules_for(path: &str) -> Vec<Rule> {
+    let mut rules: Vec<Rule> = vec![
+        ("a person named", person_named),
+        ("a decision record", decision_record),
+        ("an internal issue id", internal_id),
+    ];
+    if is_reference(path) {
+        return rules;
+    }
+    if path != "CLAUDE.md" {
+        rules.push(("\"maintainer\"", maintainer));
+    }
+    if is_test(path) || is_process(path) {
+        return rules;
+    }
+    rules.push(("an issue number", issue_number));
+    rules.push(("a date", date));
+    rules
+}
+
+/// The findings in one file's text, as `path:line: message`. In a library source file, the unit
+/// tests from `#[cfg(test)] mod …` on are test code.
+fn check_text(path: &str, text: &str) -> Vec<String> {
+    let library_source =
+        path.starts_with("src/") && Path::new(path).extension().is_some_and(|e| e == "rs");
+    let library_rules = rules_for(path);
+    let test_rules = rules_for("tests/");
+    let mut in_tests = false;
+    let mut findings = Vec::new();
+    let lines: Vec<&str> = text.lines().collect();
+    for (index, line) in lines.iter().enumerate() {
+        if library_source && line.trim() == "#[cfg(test)]" {
+            let item = lines[index + 1..]
+                .iter()
+                .map(|l| l.trim())
+                .find(|l| !l.is_empty());
+            if item.is_some_and(|l| l.starts_with("mod ") || l.starts_with("pub(crate) mod ")) {
+                in_tests = true;
+            }
+        }
+        let rules = if in_tests {
+            &test_rules
+        } else {
+            &library_rules
+        };
+        for (what, rule) in rules {
+            if let Some(found) = rule(line) {
+                findings.push(format!("{path}:{}: {what} ({found:?})", index + 1));
+            }
+        }
+    }
+    findings
+}
+
+#[test]
+fn files_under_version_control_state_what_holds_without_persons_dates_or_issue_numbers() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let output = Command::new("git")
+        .args(["ls-files", "--cached", "--others", "--exclude-standard"])
+        .current_dir(root)
+        .output()
+        .expect("git runs in the checkout");
+    assert!(output.status.success(), "git ls-files fails");
+    let listing = String::from_utf8(output.stdout).expect("paths are UTF-8");
+
+    let mut findings = Vec::new();
+    for path in listing.lines().filter(|p| !skipped(p)) {
+        let Ok(bytes) = std::fs::read(root.join(path)) else {
+            continue; // deleted in the working tree
+        };
+        let Ok(text) = String::from_utf8(bytes) else {
+            continue; // a binary file
+        };
+        findings.extend(check_text(path, &text));
+    }
+    assert!(
+        findings.is_empty(),
+        "{}\n\n{} finding(s). State what holds, without persons, dates or issue numbers (GUIDE.md, \"Documentation\").",
+        findings.join("\n"),
+        findings.len()
+    );
+}
+
+#[test]
+fn each_rule_finds_its_pattern_and_leaves_lookalikes_alone() {
+    assert_eq!(check_text("src/a.rs", "// fixed in #318").len(), 1);
+    assert_eq!(
+        check_text("src/a.rs", "// see manganite/symcrys#12").len(),
+        1
+    );
+    assert_eq!(
+        check_text("src/a.rs", "// see page.md#12 and &#38;"),
+        [] as [std::string::String; 0]
+    );
+    assert_eq!(check_text("src/a.rs", "// as of 2026-11-29").len(), 1);
+    assert_eq!(check_text("src/a.rs", "// the maintainer said").len(), 1);
+    assert_eq!(
+        check_text("CLAUDE.md", "the maintainer decides, #12, 2026-11-29"),
+        [] as [std::string::String; 0]
+    );
+    assert_eq!(
+        check_text("tests/a.rs", "// pins of #318, 2026-11-29"),
+        [] as [std::string::String; 0]
+    );
+    assert_eq!(check_text("src/a.rs", "// Thomas wrote this").len(), 1);
+    assert_eq!(
+        check_text("Cargo.toml", "authors = [\"Thomas Lottermoser\"]"),
+        [] as [std::string::String; 0]
+    );
+    assert_eq!(
+        check_text("README.md", "[MIT](LICENSE) © 2026 Thomas Lottermoser"),
+        [] as [std::string::String; 0]
+    );
+    assert_eq!(check_text("src/a.rs", "// see #12 B3").len(), 2);
+    assert_eq!(check_text("tests/a.rs", "// decided on #5").len(), 1);
+    let one = |path: &str, text: &str| check_text(path, text).len() == 1;
+    assert!(one("src/a.rs", "// #12\n#[cfg(test)]\nmod tests {\n// #12"));
+    assert!(one("src/a.rs", "#[cfg(test)]\nfn helper() {}\n// #12"));
+    assert!(one("src/a.rs", "// undecided on 3, maintainer decisions"));
+    assert_eq!(check_text("src/a.rs", "// see #12  item  B3").len(), 2);
+    assert!(one("AGENTS.md", "the maintainer"));
+    assert!(one(".github/a.yml", "the maintainer"));
+    assert!(one("src/a.rs", "// authorship by Thomas"));
+}
