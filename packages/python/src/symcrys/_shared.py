@@ -11,6 +11,8 @@ from typing import Any, Callable, Mapping, TypeVar, cast
 import numpy as np
 from numpy.typing import NDArray
 
+_ma: Any = np.ma
+
 from . import _engine
 from ._convert import (
     MAX_SAFE as _MAX_SAFE,
@@ -98,6 +100,21 @@ def operation_list(
     zero_dimensional = isinstance(operations, np.ndarray) and operations.ndim == 0
     if isinstance(operations, (Mapping, str, bytes, type)) or not hasattr(operations, "__iter__") or zero_dimensional:
         raise _engine.SymcrysError(f"operations must be {wanted}, not {type(operations).__name__}", "RangeError")
+    if isinstance(operations, np.ndarray) and operations.dtype.kind != "O":
+        # A bare array, also an empty one: its shape and dtype are checked before list() loses them.
+        if bare is None:
+            hint = " (each says whether it carries time reversal)" if "time_reversal" in keys else ""
+            raise _engine.SymcrysError(
+                f"an array of matrices does not say what the operations are here: pass {wanted}{hint}", "RangeError"
+            )
+        if operations.ndim != 3 or operations.shape[1:] != (3, 3):
+            raise _engine.SymcrysError(
+                f"an array of {bare} matrices must have the shape (n, 3, 3), not {operations.shape}", "RangeError"
+            )
+        if operations.dtype.kind not in "iuf":
+            raise _engine.SymcrysError(
+                f"the matrices of the operations must hold real numbers, not {operations.dtype}", "RangeError"
+            )
     ops = list(operations)
     if not all(isinstance(op, Mapping) for op in ops):
         # An array of matrices, or a list of them.
@@ -109,7 +126,9 @@ def operation_list(
                 given = None
             if given is not None and given.dtype.kind == "c":
                 raise _engine.SymcrysError(f"the matrices of the operations must be real, not {given.dtype}")
-            if given is not None and given.size and given.dtype.kind not in "biuf":
+            if _holds_boolean(ops):
+                raise _engine.SymcrysError("the matrices of the operations must hold numbers, not booleans", "RangeError")
+            if given is not None and given.size and given.dtype.kind not in "iuf":
                 # Strings of digits would be read as numbers by the conversion below.
                 raise _engine.SymcrysError(
                     f"the matrices of the operations must hold real numbers, not {given.dtype}", "RangeError"
@@ -205,6 +224,10 @@ def operation_at(operations: Any, index: Any) -> Any:
             raise IndexError(f"operation {i} of {n}")
         row = {name: getattr(operations, name)[i] for name in fields}
         return {name: (v.item() if v.ndim == 0 else v) for name, v in row.items()}
+    if _ma.isMaskedArray(index):
+        if _ma.getmaskarray(index).any():
+            raise _engine.SymcrysError(f"a selection with masked values cannot select operations, not {index}", "RangeError")
+        index = _ma.getdata(index)
     if not isinstance(index, slice):
         selection = np.asarray(index)
         if selection.size == 0 and selection.dtype.kind != "b":
@@ -334,10 +357,13 @@ def rotate_tensor(call: Any, value: Any, tensor: Any, rotation: Any, spec_or_nam
     tensors = np.broadcast_to(t, lead + core).reshape(-1, 3**rank)
     stack = r.reshape(-1, 3, 3)
     try:
-        if len(stack) == 1 or (len(tensors) == 0 and len(stack)):
-            # One rotation for all, checked once; for an empty stack the first rotation given is
-            # still checked.
-            rotations: NDArray[Any] = stack[0]
+        if len(tensors) == 0 and len(stack) > 1:
+            # An empty stack of tensors: every rotation given is still checked, by its index.
+            call("rotateTensors", np.zeros((len(stack), 3**rank)), stack, given, options)
+            rotations: NDArray[Any] = stack[:0]
+        elif len(stack) == 1 or (len(tensors) == 0 and len(stack)):
+            # One rotation for all, checked once; for an empty stack the one rotation is still checked.
+            rotations = stack[0]
         elif len(tensors) == 0:
             rotations = stack
         else:
@@ -388,10 +414,30 @@ def spec(spec_or_name: Mapping[str, Any] | str) -> Any:
 
 
 
+def _holds_boolean(x: Any) -> bool:
+    """True if a list, a tuple or an array holds a boolean (``bool``, ``np.bool_``, an array of
+    them) where numbers are expected: NumPy would read it as 1 or 0."""
+    stack = [x]
+    while stack:
+        e = stack.pop()
+        if isinstance(e, (bool, np.bool_)):
+            return True
+        if isinstance(e, np.ndarray):
+            if e.dtype.kind == "b":
+                return True
+            if e.dtype.kind == "O":
+                stack.extend(e.flat)
+        elif isinstance(e, (list, tuple)):
+            stack.extend(e)
+    return False
+
+
 def array(value: Any, what: str, dtype: Any = None) -> NDArray[Any]:
     """An argument as a NumPy array of real numbers, or SymcrysError naming it (a ragged list, a
     string, complex numbers): the library checks the shape and the values."""
     check_raw(value, what)
+    if _holds_boolean(value):
+        raise _engine.SymcrysError(f"{what} must hold numbers, not booleans (True, False)", "RangeError")
     try:
         # Read first as it is, so that complex numbers are refused rather than cut to their real part.
         given = np.asarray(value)
@@ -402,7 +448,7 @@ def array(value: Any, what: str, dtype: Any = None) -> NDArray[Any]:
     if given.dtype.kind == "O" and given.size and all(isinstance(v, int) and not isinstance(v, bool) for v in given.flat):
         # Python integers too large for int64.
         given = np.asarray(given, dtype=object)
-    elif given.dtype.kind not in "biuf":
+    elif given.dtype.kind not in "iuf":
         raise _engine.SymcrysError(f"{what} must be an array of real numbers, not of {given.dtype}")
     if given.dtype.kind in "iuO" and given.size and (given.max() > _MAX_SAFE or given.min() < -_MAX_SAFE):
         raise _engine.SymcrysError(

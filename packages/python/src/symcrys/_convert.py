@@ -77,9 +77,13 @@ _PLAIN = _EXACT | _LARGE_INTEGERS
 
 
 def check_array(a: np.ndarray[Any, Any]) -> None:
-    """Refuses an array of floats that a double would round (``np.longdouble``)."""
+    """Refuses an array of floats that a double would round (``np.longdouble``), and an array of
+    integers beyond 2**53 - 1 in magnitude, which NumPy would round when it promotes it together
+    with an array of floats."""
     if a.dtype.kind == "f" and a.dtype.itemsize > 8 and a.size and not np.array_equal(a.astype(np.float64), a):
         raise InvalidInput(f"floats of {a.dtype} that a double would round cannot be passed to symcrys, not {a}")
+    if a.dtype.kind in "iu" and a.size and (int(a.max()) > MAX_SAFE or int(a.min()) < -MAX_SAFE):
+        raise _unsafe(int(a.max()) if int(a.max()) > MAX_SAFE else int(a.min()))
 
 
 def check_raw(x: Any) -> None:

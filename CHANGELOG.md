@@ -8,6 +8,18 @@ All notable changes to symcrys are recorded here. The format follows
 
 ### Fixed
 
+- Python: the input is checked on the raw input, before a conversion loses its shape, its mask or
+  its dtype (#314). Refused now with a SymcrysError, where 0.16.0 answered: an empty bare array of the
+  wrong shape (`point_group_of(np.empty((0, 2, 2)))` was the group 1), and any bare array in
+  `symcrys.magnetic` and `symcrys.plane`, whose functions of a list take none; a selection of
+  operations with masked values (`ops[np.ma.array([True, False], mask=[True, False])]` selected
+  by the masked value); an integer beyond 2⁵³ − 1 in one of several arrays of a list
+  (`rotate_tensors([np.array([2**53 + 1, 0, 0]), np.array([1., 0, 0])], …)` rounded it); a
+  boolean where a number is expected (`zone_axis([True, 0, 0], …)` read it as 1), also `np.bool_`
+  and arrays of booleans as tensors and matrices, as TypeScript refuses them; a boolean in its own
+  field, `time_reversal`, stays one. `rotate_tensor` of an empty stack of tensors checks every
+  rotation given, by its index, not only the first. Affected since 0.16.0 (the empty stacks, the
+  masks of a selection, the arrays of a list) and since the functions exist (booleans).
 - `siteSymmetryOf` and `orbitOf` of `symcrys/plane` give the site symmetry of the most special
   element within the tolerance, as `siteSymmetry` and `orbit` do, at every tolerance (#310). An
   element counts only by its own distance to the point: the whole plane is fixed by the identity
