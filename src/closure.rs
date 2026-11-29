@@ -469,14 +469,14 @@ fn idealize_group(group: &[RawCartesianOperation], tolerance: f64) -> Result<Ide
     })
 }
 
-/// Closes `operations` into a finite point group within `tolerance` and projects onto the nearest
-/// exact orthogonal group.
-pub(crate) fn ideal_group(
+/// Projects a closed finite group `closed` onto the nearest exact orthogonal group and verifies
+/// that every input operation lies within `tolerance` of an exact element.
+pub(crate) fn ideal_of_closure(
     operations: &[RawCartesianOperation],
+    closed: &[RawCartesianOperation],
     tolerance: f64,
 ) -> Result<IdealGroup> {
-    let closed = closed_group(operations, tolerance)?;
-    let ideal = idealize_group(&closed, tolerance)?;
+    let ideal = idealize_group(closed, tolerance)?;
     for &op in operations {
         let d = ideal
             .operations
@@ -495,6 +495,24 @@ pub(crate) fn ideal_group(
         }
     }
     Ok(ideal)
+}
+
+/// Projects an already-checked complete group list onto the nearest exact group, preserving order.
+pub(crate) fn ideal_of_list(
+    operations: &[RawCartesianOperation],
+    tolerance: f64,
+) -> Result<Vec<RawCartesianOperation>> {
+    Ok(idealize_group(operations, tolerance)?.operations)
+}
+
+/// Closes `operations` into a finite point group within `tolerance` and projects onto the nearest
+/// exact orthogonal group.
+pub(crate) fn ideal_group(
+    operations: &[RawCartesianOperation],
+    tolerance: f64,
+) -> Result<IdealGroup> {
+    let closed = closed_group(operations, tolerance)?;
+    ideal_of_closure(operations, &closed, tolerance)
 }
 
 #[cfg(test)]

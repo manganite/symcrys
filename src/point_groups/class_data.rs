@@ -338,7 +338,6 @@ pub(crate) fn setting_lattice_operations(key: PointGroupKey, index: usize) -> Re
 }
 
 /// Hexagonal basis expressed in the obverse rhombohedral basis (exact integer matrix).
-#[cfg(test)]
 pub(crate) fn hexagonal_in_rhombohedral() -> IntMat3 {
     // Inverse of obverse rhombohedral basis in hexagonal axes:
     // [[1, 0, 1], [-1, 1, 1], [0, -1, 1]].
