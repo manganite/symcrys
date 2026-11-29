@@ -1,16 +1,18 @@
 /**
  * Tolerances below the internal constants (GUIDE.md, "Correctness and tests"): where a key and a
  * list of its operations answer the same question, they are compared on both sides of the
- * tolerance, at tolerances from 10⁻¹⁵ to 10⁻⁴, below and above the internal constants
- * (`ROUNDING_EPSILON` = 10⁻⁹, `SNAP_EPSILON` = 10⁻⁹): the point or direction, the indices of the
- * operations, the multiplicity and the orbit.
+ * tolerance, at tolerances from 3·10⁻¹⁵ to 3·10⁻⁴, below and above the internal constants
+ * (`ROUNDING_EPSILON`, `SNAP_EPSILON`, `INTEGER_EPSILON`, `EXACT_FRACTION_EPSILON`, `IDEAL_RESIDUAL`,
+ * 10⁻⁹; `EXACT_PRODUCT_EPSILON`, 10⁻⁶): the point or direction, the indices of the operations, the
+ * multiplicity and the orbit. The other functions that take a tolerance give for an exact list at
+ * tolerances below these constants the answer of their key, or of the default tolerance.
  *
  * The expected values come from print and from the geometry of the offset:
  * - the plane groups: every special Wyckoff position of ITA (6th ed., 2016) Chapter 2.2,
- *   pp. 176–192 (references/itc/vol-a-2016-plane-groups.md), its first printed point at general
+ *   pp. 176–192 (references/itc/vol-a-2016-plane-groups.md), every printed point at general
  *   parameter values, moved by δ·(1, φ), φ = (√5 − 1)/2, so that its distance to the element (per
- *   coordinate, "Points" in docs/conventions.md) lies between 0.07·δ and δ; on the element the
- *   point is fixed by the operations of its site symmetry;
+ *   coordinate, "Points" in docs/conventions.md) lies between 0.07·δ and δ (0.07 for a line along
+ *   [2, 1]); on the element the point is fixed by the operations of its site symmetry;
  * - the point groups: the elements of the general positions of ITA (6th ed.) Table 3.2.3.2,
  *   pp. 745–769 (references/itc/vol-a-table-3.2.3.2-general-positions.md), each a rotation axis or
  *   a mirror plane of a printed W, a direction on it moved by δ off it; its site symmetry is the
@@ -38,10 +40,10 @@ const PARAMETERS = [rational(13, 97), rational(29, 101)];
 interface PlaneRow {
   multiplicity: number;
   letter: string;
-  point: number[];
+  points: number[][];
 }
 
-/** Per plane group: the general multiplicity and the special positions with their first printed point. */
+/** Per plane group: the general multiplicity and the special positions with their printed points (without the centring). */
 const PLANE_GROUPS = readReference('itc/vol-a-2016-plane-groups.md')
   .split('\n## ')
   .slice(1)
@@ -55,14 +57,17 @@ const PLANE_GROUPS = readReference('itc/vol-a-2016-plane-groups.md')
           .split('|')
           .slice(1, -1)
           .map((x) => x.trim());
-        const point = applyToPoint(parseOperation(coordinates.split('; ')[0]), PARAMETERS).map((v) => {
-          const x = toNumber(v);
-          return x - Math.floor(x);
-        });
-        return { multiplicity: Number(m), letter, point };
+        const points = coordinates.split('; ').map((c) =>
+          applyToPoint(parseOperation(c), PARAMETERS).map((v) => {
+            const x = toNumber(v);
+            return x - Math.floor(x);
+          }),
+        );
+        return { multiplicity: Number(m), letter, points };
       });
     return { symbol, general: rows[0].multiplicity, special: rows.slice(1) };
-  });
+  })
+  .filter((g) => g.special.length > 0);
 
 const mod1 = (x: number) => x - Math.floor(x);
 /** The distance per coordinate of two points modulo the lattice. */
@@ -89,11 +94,10 @@ function planeBoth(symbol: string, point: number[], tolerance: number) {
 
 describe('plane groups: a point near a Wyckoff position, by key and by list, on both sides of the tolerance', () => {
   for (const { symbol, general, special } of PLANE_GROUPS) {
-    const test = special.length > 0 ? it.fails : it;
-    test(`${symbol}: every special position, δ from 10⁻¹³ to 10⁻⁵${special.length > 0 ? ' (#310)' : ''}`, () => {
+    it.fails(`${symbol}: every point of every special position, δ from 10⁻¹³ to 10⁻⁵ (#310)`, () => {
       for (const row of special) {
-        for (const delta of DELTAS) {
-          const q = [mod1(row.point[0] + delta), mod1(row.point[1] + delta * PHI)];
+        for (const [point, delta] of row.points.flatMap((p) => DELTAS.map((d) => [p, d] as const))) {
+          const q = [mod1(point[0] + delta), mod1(point[1] + delta * PHI)];
           const on = planeBoth(symbol, q, 30 * delta);
           expect(on.multiplicity, `${row.multiplicity}${row.letter} at δ = ${delta}, tolerance 30δ`).toBe(
             row.multiplicity,
@@ -102,7 +106,7 @@ describe('plane groups: a point near a Wyckoff position, by key and by list, on 
           // than q lies from the printed point (the offset as a double).
           const ops = plane.operations(symbol as plane.PlaneGroupKey);
           for (const i of on.operations) expect(apart(image(ops[i], on.point), on.point), 'fixed').toBeLessThan(1e-15);
-          expect(apart(on.point, q)).toBeLessThanOrEqual(apart(q, row.point));
+          expect(apart(on.point, q)).toBeLessThanOrEqual(apart(q, point));
           const off = planeBoth(symbol, q, delta / 30);
           expect(off.multiplicity, `${row.multiplicity}${row.letter} at δ = ${delta}, tolerance δ/30`).toBe(general);
           expect(apart(off.point, q), 'left where it is').toBe(0);
@@ -236,7 +240,7 @@ function elements(ws: M[]): { u: V; off: (basis: M) => V }[] {
 }
 
 describe('point groups: a direction near an element, by key and by list, on both sides of the tolerance', () => {
-  for (const { label, key, setting, basis, ws } of POINT_GROUPS) {
+  for (const { label, key, setting, basis, ws } of POINT_GROUPS.filter((g) => elements(g.ws).length > 0)) {
     it(`${label}: every rotation axis and mirror plane, δ from 10⁻¹³ to 10⁻⁵, both entry points`, () => {
       for (const { u, off } of elements(ws)) {
         const stabiliser = ws.filter((w) => mulMV(w, u).every((x, i) => x === u[i])).length;
@@ -258,10 +262,93 @@ describe('point groups: a direction near an element, by key and by list, on both
               expect(l.operations, what).toEqual(k.operations);
               l.direction.forEach((x, i) => expect(Math.abs(x - k.direction[i]), what).toBeLessThan(1e-15));
               expect(api.orbitOf(ops, v, { tolerance }), what).toHaveLength(multiplicity);
+              if (api === classes) {
+                expect(classes.wyckoffPosition(key, { cartesian: v }, { setting, tolerance }).multiplicity, what).toBe(
+                  multiplicity,
+                );
+              }
             }
           }
         }
       }
     });
   }
+});
+
+// --- the other functions that take a tolerance ----------------------------------------------------
+
+const SMALL = [1e-14, 1e-12, 1e-10];
+
+describe('the other functions that take a tolerance answer an exact list below the internal constants', () => {
+  it('pointGroupOf, isCentrosymmetricOf, isEnantiomorphicOf, allowedPropertiesOf, tensorFormOf and describeOperationsOf of every crystal class', () => {
+    for (const key of classes.POINT_GROUP_KEYS) {
+      const ops = classes.operations(key);
+      const group = classes.pointGroup(key);
+      for (const tolerance of SMALL) {
+        expect(classes.pointGroupOf(ops, { tolerance }), `${key} at ${tolerance}`).toEqual({ key, setting: 1 });
+        expect(classes.isCentrosymmetricOf(ops, { tolerance })).toBe(group.centrosymmetric);
+        expect(classes.isEnantiomorphicOf(ops, { tolerance })).toBe(group.enantiomorphic);
+        expect(classes.allowedPropertiesOf(ops, { tolerance })).toEqual(classes.allowedProperties(key));
+        expect(classes.tensorFormOf(ops, 'piezoelectric', { tolerance }).parameters).toEqual(
+          classes.tensorForm(key, 'piezoelectric').parameters,
+        );
+        expect(classes.describeOperationsOf(ops, { tolerance })).toEqual(classes.describeOperationsOf(ops));
+      }
+    }
+  });
+
+  it('pointGroupOf and allowedPropertiesOf of every magnetic point group', () => {
+    for (const key of magnetic.POINT_GROUP_KEYS) {
+      const ops = magnetic.operations(key);
+      for (const tolerance of SMALL) {
+        expect(magnetic.pointGroupOf(ops, { tolerance }), `${key} at ${tolerance}`).toEqual({ key, setting: 1 });
+        expect(magnetic.allowedPropertiesOf(ops, { tolerance })).toEqual(magnetic.allowedProperties(key));
+      }
+    }
+  });
+
+  it('residualOperationsOf keeps every operation of a class in its reference basis', () => {
+    for (const key of classes.POINT_GROUP_KEYS) {
+      const ops = classes.operations(key);
+      for (const tolerance of SMALL) {
+        expect(classes.residualOperationsOf(ops, classes.latticeBasis(key), { tolerance }), key).toHaveLength(
+          ops.length,
+        );
+      }
+    }
+  });
+
+  it('changeOfCoordinates, toVoigt and fromVoigt of exact input', () => {
+    // a′ = b, b′ = a: x′ = (y, x, z).
+    const swap = {
+      linearPart: [
+        [0, 1, 0],
+        [1, 0, 0],
+        [0, 0, 1],
+      ],
+    } as const;
+    const spec = { rank: 2, kind: 'polar', intrinsic: 'symmetric-last-pair' } as const;
+    for (const tolerance of SMALL) {
+      expect(classes.changeOfCoordinates(swap, { points: [[0.25, 0.5, 0.75]] }, { tolerance }).points).toEqual([
+        [0.5, 0.25, 0.75],
+      ]);
+      expect(classes.toVoigt([1, 4, 5, 4, 2, 6, 5, 6, 3], spec, { tolerance, factors: [1] })).toEqual([
+        1, 2, 3, 6, 5, 4,
+      ]);
+      expect(classes.fromVoigt([1, 2, 3, 6, 5, 4], spec, { tolerance, factors: [1] })).toEqual([
+        1, 4, 5, 4, 2, 6, 5, 6, 3,
+      ]);
+    }
+  });
+
+  it('planeGroupOf, pointGroupOf and describeOperationsOf of every plane group, and wyckoffDistances in its cell', () => {
+    for (const key of plane.PLANE_GROUP_KEYS) {
+      const ops = plane.operations(key);
+      for (const tolerance of SMALL) {
+        expect(plane.planeGroupOf(ops, { tolerance }), `${key} at ${tolerance}`).toEqual({ key, setting: 1 });
+        expect(plane.describeOperationsOf(ops, { tolerance })).toEqual(plane.describeOperationsOf(ops));
+        expect(() => plane.wyckoffDistances(key, { point: [0.1, 0.2] }, { tolerance })).not.toThrow();
+      }
+    }
+  });
 });
