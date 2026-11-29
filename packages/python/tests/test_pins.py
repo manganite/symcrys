@@ -20,6 +20,7 @@ import numpy as np
 import pytest
 
 import symcrys
+from symcrys._engine import python_terms
 from symcrys import magnetic, plane
 from conftest import TS
 
@@ -213,6 +214,9 @@ def label(pin: dict[str, Any]) -> str:
 
 def replay(pin: dict[str, Any], first: Any = None) -> list[str]:
     """The differences of one pin; `first` replaces the first argument (another input form)."""
+    if "error" in pin:
+        # A pin of a refusal: checked by test_the_python_layer_refuses_every_pinned_refusal.
+        return []
     module = MODULES[pin["entry"]]
     name = pin["name"]
     rules = Rules(pin["entry"])
@@ -249,6 +253,26 @@ def test_the_python_layer_gives_the_pinned_answer_to_every_call(entry: str) -> N
     found = [d for p in pins for d in replay(p)]
     assert found == [], f"{len(found)} differences, the first: " + "\n".join(found[:10])
 
+
+@pytest.mark.parametrize("entry", list(MODULES))
+def test_the_python_layer_refuses_every_pinned_refusal(entry: str) -> None:
+    """A pin of an error ({"error": "RangeError", "message": ...}) is a call that TypeScript refuses:
+    Python refuses it with SymcrysError, with the same message in Python's terms (python_terms)."""
+    refused = [p for p in PINS if p["entry"] == entry and "error" in p]
+    assert refused
+    module = MODULES[entry]
+    answered = []
+    for pin in refused:
+        fn = getattr(module, snake(pin["name"]))
+        positional, keywords = arguments(fn, pin["args"])
+        try:
+            fn(*positional, **keywords)
+            answered.append(label(pin))
+        except symcrys.SymcrysError as e:
+            # Refused for the same reason: TypeScript's message in Python's terms.
+            if str(e) != python_terms(pin["message"]):
+                answered.append(f"{label(pin)}: refused with {e!s}, pinned {python_terms(pin['message'])}")
+    assert answered == []
 
 # The functions that give back the records of a list of mappings themselves (GUIDE.md, "The Python layer").
 KEEPS_RECORDS = {"residualOperationsOf"}
