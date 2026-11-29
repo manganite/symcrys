@@ -19,6 +19,10 @@ All notable changes to symcrys are recorded here. The format follows
   `POINT_GROUP_KEYS.map(pointGroup)` and `keys.filter(isPointGroupKey)` are written
   `.map((key) => pointGroup(key))`; the message says so.
 
+- The refusal of `wyckoffDistances` of `symcrys/plane` for a nearest point of a line position too
+  far along the line says "lies 2^52 or more lattice translations", where it could say "lies
+  Infinity lattice translations" (#333). Only the message changes. The conventions state the
+  accuracy of the distances with a basis.
 - **Breaking:** `siteSymmetry` (both point-group entry points) and `wyckoffPosition` decide the
   site symmetry of a face `{ hkl }` or a lattice direction `{ uvw }` exactly, in integers: the
   operations whose matrix W fixes it (#318). A tolerance given with integer input is checked and

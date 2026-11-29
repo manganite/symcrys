@@ -22,16 +22,47 @@ export const ENTRY_POINTS = {
 
 export type EntryPoint = keyof typeof ENTRY_POINTS;
 
-/** A call of the public API: a function with its arguments, or a constant (`args` absent). */
+/**
+ * A call of the public API: a function with its arguments, or a constant (`args` absent). A call
+ * marked `refused` must throw a RangeError; its pin records the error, not an answer, so that both
+ * languages check that it is refused.
+ */
 export interface ApiCall {
   readonly entry: EntryPoint;
   readonly name: string;
   readonly args?: readonly unknown[];
+  readonly refused?: true;
 }
 
-/** A pin: the call and the answer, normalised as the ITC baseline pins are. */
-export interface ApiPin extends ApiCall {
-  readonly value: unknown;
+/**
+ * A pin: the call and the answer, normalised as the ITC baseline pins are, or for a refused call the
+ * kind and the message of the error, so that a refusal for another reason is seen.
+ */
+export interface ApiPin {
+  readonly entry: EntryPoint;
+  readonly name: string;
+  readonly args?: readonly unknown[];
+  readonly value?: unknown;
+  readonly error?: string;
+  readonly message?: string;
+}
+
+/**
+ * The pin of a call: its answer, or for a refused call the kind and message of its RangeError. A
+ * refused call that answers, or throws another error (a fault of symcrys), is an error of the
+ * capture.
+ */
+export function pinOf(call: ApiCall): ApiPin {
+  const { refused, ...rest } = call;
+  if (!refused) return { ...rest, value: answer(call) };
+  try {
+    answer(call);
+  } catch (e) {
+    if (!(e instanceof RangeError))
+      throw new Error(`${call.entry} ${call.name}: refused with ${String(e)}, not a RangeError`, { cause: e });
+    return { ...rest, error: 'RangeError', message: e.message };
+  }
+  throw new Error(`${call.entry} ${call.name}: a call marked refused answered`);
 }
 
 /** The file of the API pins, relative to `packages/ts/src`. */
@@ -186,6 +217,32 @@ function pointGroupCalls(entry: 'symcrys' | 'symcrys/magnetic'): ApiCall[] {
       { tolerance },
     );
   }
+  // Calls that must be refused, so that the Python layer is checked to refuse them as well.
+  const refuse = (name: string, ...args: unknown[]): void => void out.push({ entry, name, args, refused: true });
+  // An entry beside 1/3 at a tolerance just above 1/27, which carries the denominator 2: a bound one
+  // too large would read it as 1/3.
+  refuse(
+    'changeOfCoordinates',
+    { linearPart: [[1, 0, 0], [0, 1, 0], [0, 0, 1 / 3 + 1e-8]] }, // prettier-ignore
+    { points: [[0, 0, 1]] },
+    { tolerance: 0.03703703703703718 },
+  );
+  // Two operations keep the metric within the tolerance, their product, a threefold rotation, does not: no group.
+  refuse(
+    'residualOperationsOf',
+    entry === 'symcrys'
+      ? classes.operations('m-3m').map((op) => ({ matrix: op.matrix }))
+      : magnetic.operations("m-3m1'").map((op) => ({ matrix: op.matrix, timeReversal: op.timeReversal })),
+    [[1, 0, 0], [0, Math.sqrt(1 + 6e-6), 0], [0, 0, Math.sqrt(1 + 12e-6)]], // prettier-ignore
+  );
+  // A matrix with det W = 0, no operation of a lattice.
+  refuse(
+    'residualOperationsOf',
+    [{ matrix: [[0, 0, 0], [0, 1, 0], [0, 0, 1]], ...(entry === 'symcrys/magnetic' ? { timeReversal: false } : {}) }], // prettier-ignore
+    unit,
+  );
+  // A metric beyond the range of a double.
+  refuse('metricTensor', [[1e200, 0, 0], [0, 1, 0], [0, 0, 1e-200]]); // prettier-ignore
   for (const name of ['POINT_GROUP_KEYS', 'TENSOR_PROPERTIES', 'LATTICE_SYMMETRY_DIRECTIONS', 'EPSILON']) {
     out.push({ entry, name });
   }
@@ -314,6 +371,22 @@ function planeCalls(): ApiCall[] {
       operations: plane.operations('p4mm').map((op) => ({ matrix: op.matrix, translation: op.translation })),
     },
   );
+  // Calls that must be refused, so that the Python layer is checked to refuse them as well.
+  const refuse = (name: string, ...args: unknown[]): void => void out.push({ entry, name, args, refused: true });
+  // The mirrors keep the metric within the tolerance, their products, the fourfold rotations, do not: no group.
+  refuse('residualOperationsOf', plane.operations('p4mm'), [[1, 5e-6], [0, 1 + 1e-6]]); // prettier-ignore
+  // An entry beside 1/3 at a tolerance just above 1/27, which carries the denominator 2.
+  refuse(
+    'changeOfCoordinates',
+    { linearPart: [[1, 0], [0, 1 / 3 + 1e-8]] }, // prettier-ignore
+    { points: [[0, 1]] },
+    { tolerance: 0.03703703703703718 },
+  );
+  // A metric beyond the range of a double, and a basis too oblique to be reduced in doubles.
+  refuse('metricTensor', [[1e200, 0], [0, 1e-200]]); // prettier-ignore
+  // (A reduction step needs the multiple 1e16 of a; the entries are no integers beyond 2⁵³, which
+  // Python would refuse for that reason.)
+  refuse('wyckoffDistances', 'p2', { point: [0.1, 0.2] }, { basis: [[1e-10, 1e6], [0, 1e6]] }); // prettier-ignore
   for (const name of ['PLANE_GROUP_KEYS', 'POINT_GROUP_KEYS', 'CRYSTAL_FORM_TYPES', 'EPSILON'])
     out.push({ entry, name });
   return out;
