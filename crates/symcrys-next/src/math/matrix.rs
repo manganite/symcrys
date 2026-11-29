@@ -85,9 +85,10 @@ mod sealed {
     pub trait Sealed {}
     impl Sealed for i64 {}
     impl Sealed for super::Rational {}
+    impl Sealed for f64 {}
 }
 
-/// The entry types of matrices and vectors with arithmetic: `i64` and [`Rational`].
+/// The entry types of matrices and vectors with arithmetic: `i64`, [`Rational`] and `f64`.
 pub trait Scalar: Copy + PartialEq + sealed::Sealed {
     /// Zero.
     const ZERO: Self;
@@ -103,6 +104,11 @@ impl Scalar for i64 {
 impl Scalar for Rational {
     const ZERO: Self = Rational::ZERO;
     const ONE: Self = Rational::ONE;
+}
+
+impl Scalar for f64 {
+    const ZERO: Self = 0.0;
+    const ONE: Self = 1.0;
 }
 
 impl<T: Scalar, const N: usize> Matrix<T, N> {
@@ -220,7 +226,7 @@ impl<T, const N: usize> Index<usize> for Vector<T, N> {
 }
 
 /// The permutations of `0..k` for `k <= 3`, each with whether it is odd.
-fn permutations(k: usize) -> &'static [([usize; 3], bool)] {
+pub(super) fn permutations(k: usize) -> &'static [([usize; 3], bool)] {
     const P0: [([usize; 3], bool); 1] = [([0, 0, 0], false)];
     const P1: [([usize; 3], bool); 1] = [([0, 0, 0], false)];
     const P2: [([usize; 3], bool); 2] = [([0, 1, 0], false), ([1, 0, 0], true)];
@@ -242,7 +248,7 @@ fn permutations(k: usize) -> &'static [([usize; 3], bool)] {
 }
 
 /// Refuses, at compile time, a dimension without determinant and inverse.
-const fn assert_small<const N: usize>() {
+pub(super) const fn assert_small<const N: usize>() {
     const {
         assert!(
             N >= 1 && N <= 3,

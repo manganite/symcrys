@@ -257,3 +257,28 @@ and §5.
   its denominators to an integer matrix and compute with it exactly. Intermediate values beyond
   `i128` are wide integers (up to 832 bits), never returned, so that an overflow means only that
   the result in lowest terms does not fit, and a zero determinant is always `Singular`.
+- **Floating point is the same on every platform** whose `f64` arithmetic is IEEE binary64 (not
+  the extended precision of x87). Floating-point results are computed on numbers with the 53-bit
+  significand of an `f64` and an exponent of 32 bits: each operation is one IEEE addition,
+  subtraction, multiplication, division or square root of the significands, in a fixed order, so
+  that a result is the same bits as the plain `f64` computation in that order wherever that one
+  stays within the normal range, and right where it would overflow or underflow on the way. A
+  result in the subnormal range is rounded twice (to 53 bits, then to the subnormal grid) and can
+  differ there from the correctly rounded value by one unit. No function of a platform's library
+  (`hypot`, `log2`, `powi`) is used where an exact or compensated computation exists; the one
+  exception is `sin` and `cos` of an arbitrary angle of a caller's cell, which tests compare
+  within a named tolerance.
+- **A floating-point result is finite or refused**: an input that is not finite is
+  `Error::NotFinite`, a result above `f64::MAX` in magnitude or a non-zero result that would
+  underflow to zero is `Error::OutOfRange`, the zero vector where a direction is needed
+  `Error::ZeroVector`, a zero determinant where an inverse is needed `Error::Singular`. Two kinds
+  of result are rounded instead: a component of a unit vector, which is below 1 and becomes zero
+  below the subnormal range, and a measure compared with a tolerance (a deviation, an
+  orthogonality defect), which becomes zero below the subnormal range and infinite above
+  `f64::MAX`. Whether a matrix is conditioned well enough for its purpose is judged where that
+  purpose is known, not by the inverse.
+- **Tolerances are typed by their kind**: `Tolerance<Operations>`, `Tolerance<Directions>`,
+  `Tolerance<Points>`, `Tolerance<Metric>`, `Tolerance<IndexSymmetry>`, with the metrics and bounds
+  of symcrys's conventions, validated once at construction (`Error::InvalidTolerance`), default
+  `EPSILON`, all in `src/tolerances.rs` of the crate. A tolerance of one kind cannot be passed
+  where another is compared.

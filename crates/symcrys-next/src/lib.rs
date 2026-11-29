@@ -28,5 +28,6 @@ pub mod math;
 pub mod notation;
 pub mod op;
 pub mod tensor;
+pub mod tolerances;
 
 pub use error::{Error, Result};

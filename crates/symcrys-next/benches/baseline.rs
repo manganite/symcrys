@@ -17,7 +17,7 @@ use symcrys::{
     CartesianOperation, PointGroupKey, SettingOptions, SymbolForm, SymbolOptions, TensorKind,
     TensorPropertyName, TensorSpec,
 };
-use symcrys_next::math::{Matrix, Rational};
+use symcrys_next::math::{Matrix, Rational, Vector};
 
 const BUDGET: Duration = Duration::from_millis(300);
 const BATCH: Duration = Duration::from_millis(10);
@@ -261,6 +261,38 @@ fn cases() -> Vec<Case> {
                     std::array::from_fn(|j| Rational::new(u[i][j], q[i] * p[j]).expect("rational"))
                 }));
                 call(move || black_box(m).inverse().expect("inverse"))
+            },
+        },
+        Case {
+            group: "New implementation: math",
+            label: "f64 3×3 determinant",
+            setup: || {
+                let m = Matrix::new([[0.5_f64, -0.866, 0.0], [0.866, 0.5, 0.0], [0.0, 0.0, 1.0]]);
+                call(move || black_box(m).det().expect("det"))
+            },
+        },
+        Case {
+            group: "New implementation: math",
+            label: "f64 3×3 inverse",
+            setup: || {
+                let m = Matrix::new([[0.5_f64, -0.866, 0.0], [0.866, 0.5, 0.0], [0.0, 0.0, 1.0]]);
+                call(move || black_box(m).inverse().expect("inverse"))
+            },
+        },
+        Case {
+            group: "New implementation: math",
+            label: "f64 3×3 product",
+            setup: || {
+                let m = Matrix::new([[0.5_f64, -0.866, 0.0], [0.866, 0.5, 0.0], [0.0, 0.0, 1.0]]);
+                call(move || black_box(m).checked_mul(&black_box(m)).expect("product"))
+            },
+        },
+        Case {
+            group: "New implementation: math",
+            label: "f64 unit vector",
+            setup: || {
+                let v = Vector::new([1.0_f64, 1.0, 0.0]);
+                call(move || black_box(v).normalize().expect("unit"))
             },
         },
         Case {

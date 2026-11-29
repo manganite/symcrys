@@ -25,6 +25,31 @@ pub enum Error {
         /// The operation that needs the inverse.
         operation: &'static str,
     },
+    /// A number that is not finite (`inf` or `NaN`) where a finite one is needed.
+    NotFinite {
+        /// The operation that reads the number.
+        operation: &'static str,
+    },
+    /// A floating-point result beyond the range of `f64`: above `f64::MAX` in magnitude, or a
+    /// non-zero value that would underflow to zero.
+    OutOfRange {
+        /// The operation whose result is out of range.
+        operation: &'static str,
+    },
+    /// The zero vector where a direction is needed.
+    ZeroVector {
+        /// The operation that needs a direction.
+        operation: &'static str,
+    },
+    /// A tolerance that is not finite, not above 0 or not below the bound of its kind.
+    InvalidTolerance {
+        /// The tolerance as given.
+        value: f64,
+        /// The kind of compared object.
+        kind: &'static str,
+        /// The bound of the kind.
+        bound: f64,
+    },
     /// A division by zero.
     DivisionByZero {
         /// The operation that divides.
@@ -49,6 +74,20 @@ impl fmt::Display for Error {
             Self::Singular { operation } => {
                 write!(f, "{operation}: the matrix has no such inverse")
             }
+            Self::NotFinite { operation } => {
+                write!(f, "{operation}: a number is not finite")
+            }
+            Self::OutOfRange { operation } => write!(
+                f,
+                "{operation}: the result is beyond the range of a double-precision number"
+            ),
+            Self::ZeroVector { operation } => {
+                write!(f, "{operation}: the zero vector has no direction")
+            }
+            Self::InvalidTolerance { value, kind, bound } => write!(
+                f,
+                "the tolerance for {kind} must be a finite number above 0 and below {bound}, not {value}"
+            ),
             Self::DivisionByZero { operation } => write!(f, "{operation}: division by zero"),
             Self::Parse { input, expected } => write!(f, "{input:?} is not {expected}"),
         }
