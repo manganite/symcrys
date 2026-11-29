@@ -42,6 +42,30 @@ jobs:
       - name: API report current (api-extractor)
         run: npm run api:check
 
+  # The npm package as a user installs it (#242): packed, installed into an empty project, run in
+  # Node as ES modules and by require, its declarations type-checked by TypeScript 6 and 7, and
+  # loaded in the runner's Chrome, bundled and unbundled (scripts/check-package.mjs).
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build
+        run: npm run build
+      - name: The installed package in Node, TypeScript and the browser
+        run: npm run check:package
+
   # The coverage of the library by the tests (#69): a report kept as the artefact "coverage", to see
   # which paths no test reaches. Not a gate: no percentage is required, and the ruleset does not
   # require this job.

@@ -85,6 +85,7 @@ npm test               # vitest
 npm run build          # packages/ts/dist/: JavaScript, .d.ts, source maps
 npm run check:dist     # dist/ loads, imports only relative .js paths, has no test-only code
 npm run api:check      # the API reports in packages/ts/api/ are current (npm run api:report writes them)
+npm run check:package  # the packed tarball in an empty project: Node, TypeScript, headless Chrome (CHROME=path)
 npm run benchmark      # times the heavy calls of dist/, to compare with the previous version
 npm run test:coverage  # the tests with a coverage report in build/coverage/ (not a gate)
 ```
@@ -126,7 +127,7 @@ stereography takes these data from symcrys, so the two audits of its catalogue r
 transcription at a fixed revision (`audit/stereography-2006.ts`); a full clone is needed.
 `npm run audit:itc-baseline` captures the ITC baseline pins (GUIDE.md, "Correctness and tests").
 
-CI runs these eight gates on every pull request, on Node 22 and 24, the gate `python` (bundle,
+CI runs these nine gates on every pull request, on Node 22 and 24, the gate `python` (bundle,
 build sdist and wheel, install the wheel, `mypy`, `pytest`) on Python 3.10 and the newest, on Linux
 x86-64 and, with the wheel built there, on Windows x86-64, macOS arm64 and Linux arm64, and the
 gate `docs` (`docs:check` and `docs:site` above); the external links (`docs:linkcheck`) are
