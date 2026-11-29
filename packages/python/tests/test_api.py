@@ -776,7 +776,7 @@ def test_operations_records_time_reversal_indices_and_copies() -> None:
         with pytest.raises(symcrys.SymcrysError, match="True or False"):
             magnetic.Operations(matrix=[eye], cartesian=[eye], time_reversal=bad)
     for bad_matrix in (np.full((1, 3, 3), 1e30), [1j * eye], [eye.astype(bool)]):
-        with pytest.raises(symcrys.SymcrysError, match="integers"):
+        with pytest.raises(symcrys.SymcrysError, match="integers|not booleans"):
             symcrys.Operations(matrix=bad_matrix, cartesian=[eye])
     # Indices: an IndexError or TypeError for what is no index, numpy integers as integers.
     ops = symcrys.operations("4/m")
@@ -927,7 +927,6 @@ def test_an_input_passed_by_position_names_its_keywords() -> None:
         symcrys.point_group_of(np.array(1))
 
 
-@pytest.mark.xfail(strict=True, raises=symcrys.SymcrysInternalError, reason="#315: an operation of order above 6 is an internal error")
 def test_a_finite_group_that_is_not_crystallographic_is_computed() -> None:
     # C7, the rotations by k·360°/7 about z: every operation fixes [0, 0, 1], a general direction only the identity.
     rotations = [

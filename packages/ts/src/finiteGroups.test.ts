@@ -77,14 +77,13 @@ function check(group: M[], direction: number[], stabiliser: number) {
 
 describe('finite groups that are not crystallographic: site symmetry and orbit of a direction', () => {
   for (const n of [5, 7, 8, 10, 12]) {
-    const test = n > 6 ? it.fails : it;
-    test(`C${n}: [0, 0, 1] and a general direction${n > 6 ? ' (#315)' : ''}`, () => {
+    it(`C${n}: [0, 0, 1] and a general direction`, () => {
       const group = cyclic(n);
       expect(group).toHaveLength(n);
       check(group, Z, n);
       check(group, GENERAL, 1);
     });
-    test(`D${n}: [0, 0, 1], [1, 0, 0] and a general direction${n > 6 ? ' (#315)' : ''}`, () => {
+    it(`D${n}: [0, 0, 1], [1, 0, 0] and a general direction`, () => {
       const group = dihedral(n);
       expect(group).toHaveLength(2 * n);
       check(group, Z, n);
@@ -94,8 +93,7 @@ describe('finite groups that are not crystallographic: site symmetry and orbit o
   }
 
   for (const n of [5, 7]) {
-    const test = n > 6 ? it.fails : it;
-    test(`C${n}v: [0, 0, 1], [1, 0, 0] on a mirror and a general direction${n > 6 ? ' (#315)' : ''}`, () => {
+    it(`C${n}v: [0, 0, 1], [1, 0, 0] on a mirror and a general direction`, () => {
       const group = close([
         { m: rotationAbout(Z, 1 / n), t: false },
         { m: mirrorNormal([0, 1, 0]), t: false },
@@ -107,7 +105,7 @@ describe('finite groups that are not crystallographic: site symmetry and orbit o
     });
   }
 
-  it.fails('8̄ and 5̄, rotoinversions of order 8 and 10: [0, 0, 1] and a general direction (#315)', () => {
+  it('8̄ and 5̄, rotoinversions of order 8 and 10: [0, 0, 1] and a general direction (#315)', () => {
     for (const [n, order, rotations] of [
       [8, 8, 4],
       [5, 10, 5],
@@ -128,23 +126,23 @@ describe('finite groups that are not crystallographic: site symmetry and orbit o
     check(group, GENERAL, 1);
   });
 
-  it.fails('C201, more than 200 operations, is a RangeError that names the bound, both entry points (#315)', () => {
+  it('C201, more than 200 operations, is a RangeError that names the bound, both entry points (#315)', () => {
     const group = Array.from({ length: 201 }, (_, k) => ({
       cartesian: rotationAbout(Z, k / 201) as unknown as classes.Mat3,
     }));
-    const primed = group.map((op) => ({ ...op, timeReversal: false }));
+    const white = group.map((op) => ({ ...op, timeReversal: false }));
     for (const call of [
       () => classes.siteSymmetryOf(group, [0, 0, 1]),
       () => classes.orbitOf(group, [0, 0, 1]),
-      () => magnetic.siteSymmetryOf(primed, [0, 0, 1]),
-      () => magnetic.orbitOf(primed, [0, 0, 1]),
+      () => magnetic.siteSymmetryOf(white, [0, 0, 1]),
+      () => magnetic.orbitOf(white, [0, 0, 1]),
     ]) {
       expect(call).toThrow(RangeError);
       expect(call).toThrow(/200/);
     }
   });
 
-  it.fails('C200, 200 operations, is taken (#315)', () => {
+  it('C200, 200 operations, is taken (#315)', () => {
     const group = Array.from({ length: 200 }, (_, k) => rotationAbout(Z, k / 200));
     check(group, Z, 200);
     check(group, GENERAL, 1);

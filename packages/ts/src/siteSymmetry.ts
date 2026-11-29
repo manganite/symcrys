@@ -15,6 +15,7 @@ import {
 import {
   EPSILON,
   EXACT_PRODUCT_EPSILON,
+  MAX_GROUP_ORDER,
   ROUNDING_EPSILON,
   TOLERANCE_BOUND,
   toleranceOf,
@@ -137,6 +138,11 @@ function checkedExactList(
   // Left out, time reversal is false (it does not move a direction).
   checkOptionalTimeReversal(operations, who);
   const ops = operations.map((op) => ({ cartesian: op.cartesian, timeReversal: op.timeReversal === true }));
+  if (ops.length > MAX_GROUP_ORDER) {
+    throw new RangeError(
+      `${who}: the list has ${ops.length} operations, more than ${MAX_GROUP_ORDER}, the largest group a list of operations may be`,
+    );
+  }
   checkGroup(ops, Math.max(within, EPSILON), who);
   const exact = exactList(ops, Math.max(within, EPSILON));
   if (tolerance < exact.deviation) {
@@ -156,14 +162,16 @@ const near = (a: Mat3, b: Mat3): boolean =>
   a.every((row, i) => row.every((v, j) => Math.abs(v - b[i][j]) < ROUNDING_EPSILON));
 
 /**
- * The projector onto the fixed space of an exact orthogonal matrix of finite order: the mean of its
- * powers (zero for the inversion and the rotoinversions, which fix no direction).
+ * The projector onto the fixed space of an exact orthogonal matrix W of an exact group of `order`
+ * elements: the mean of its powers (zero for the inversion and the rotoinversions, which fix no
+ * direction). The order of W divides the order of the group, so its powers reach the identity
+ * within `order` steps, for a group that is not crystallographic as well.
  */
-function fixedSpaceProjector(w: Mat3): Mat3 {
+function fixedSpaceProjector(w: Mat3, order: number): Mat3 {
   const powers: Mat3[] = [IDENTITY];
   for (let p = w; !near(p, IDENTITY); p = multiply(p, w)) {
     powers.push(p);
-    if (powers.length > 6) throw new Error(`Not an operation of a point group: ${shown(w)}`);
+    if (powers.length > order) throw new Error(`Not an operation of a group of ${order} elements: ${shown(w)}`);
   }
   return [0, 1, 2].map((i) =>
     [0, 1, 2].map((j) => powers.reduce((s, m) => s + m[i][j], 0) / powers.length),
@@ -188,7 +196,7 @@ function elementsOf(operations: readonly CartesianOperation[]): readonly Element
   if (!elements) {
     const projectors: Mat3[] = [IDENTITY];
     for (const op of operations) {
-      const P = fixedSpaceProjector(op.cartesian);
+      const P = fixedSpaceProjector(op.cartesian, operations.length);
       // The inversion and the rotoinversions fix no direction: no element.
       if (P.every((row) => row.every((x) => Math.abs(x) < ROUNDING_EPSILON))) continue;
       if (!projectors.some((Q) => near(P, Q))) projectors.push(P);
@@ -237,8 +245,9 @@ function siteInExactGroup(operations: readonly CartesianOperation[], v: Vec3, to
 }
 
 /**
- * The site symmetry of `direction` (any non-zero vector, Cartesian) under `operations`, a point
- * group given as the list of all its operations (for instance those of a distorted crystal). Time
+ * The site symmetry of `direction` (any non-zero vector, Cartesian) under `operations`, a finite
+ * group of orthogonal matrices given as the list of all its operations, crystallographic or not, of
+ * at most 200 operations (for instance those of a distorted crystal). Time
  * reversal is ignored: a direction or a face normal is not changed by it. The list is made an exact
  * group once, near it (its own matrices averaged over its product table); the site symmetry is that
  * of the most special symmetry element (a mirror plane or a rotation axis) whose distance to the
@@ -248,7 +257,7 @@ function siteInExactGroup(operations: readonly CartesianOperation[], v: Vec3, to
  * an operation without an orthogonal Cartesian matrix (`cartesian`; within `tolerance`, at least
  * `EPSILON`), for a list that is not closed under products (only generators, for instance; the error
  * names the missing product), for a tolerance below the deviation of the operations from the exact
- * group (the error names both), and for a zero vector.
+ * group (the error names both), for a list of more than 200 operations, and for a zero vector.
  */
 export function siteSymmetryOf(
   operations: readonly DirectionOperation[],

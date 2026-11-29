@@ -1104,9 +1104,9 @@ def change_of_coordinates(
             "changeOfCoordinates",
             _shared.options(linear_part=linear_part, origin_shift=origin_shift),
             _shared.options(
-                points=points,
-                directions=directions,
-                planes=planes,
+                points=None if points is None else _shared.rows(points, "points", 3),
+                directions=None if directions is None else _shared.rows(directions, "directions", 3),
+                planes=None if planes is None else _shared.rows(planes, "planes", 3),
                 metric=metric,
                 operations=None if operations is None else _shared.operation_list(operations, ("matrix",)),
             ),
@@ -1762,13 +1762,14 @@ def orbit_of(
     the site symmetry and turned by the operations, in the order in which the operations reach them,
     each with the indices of the operations that map the direction there; so the entry with the
     identity holds the operations of ``site_symmetry_of``, and the number of entries is its
-    multiplicity. The list is a point group given as all its operations; an empty list is the group
-    1, whose orbit is the direction itself. Time reversal does not move a direction; an operation
-    that leaves it out counts as one without it. Raises SymcrysError for a zero vector, for an
-    operation without an orthogonal Cartesian matrix (``cartesian``; within ``tolerance``, at least
-    ``EPSILON``), for a list that is not closed under products (only generators, for instance; the
-    error names the missing product) and for a tolerance below the deviation of the operations from
-    the exact group, as ``site_symmetry_of``.
+    multiplicity. The list is a finite group of orthogonal matrices given as all its operations,
+    crystallographic or not, of at most 200 operations; an empty list is the group 1, whose orbit is
+    the direction itself. Time reversal does not move a direction; an operation that leaves it out
+    counts as one without it. Raises SymcrysError for a zero vector, for an operation without an
+    orthogonal Cartesian matrix (``cartesian``; within ``tolerance``, at least ``EPSILON``), for a
+    list that is not closed under products (only generators, for instance; the error names the
+    missing product), for a list of more than 200 operations, and for a tolerance below the
+    deviation of the operations from the exact group, as ``site_symmetry_of``.
 
     Parameters
     ----------
@@ -2190,17 +2191,19 @@ def site_symmetry_of(
     tolerance: Optional[float] = None,
 ) -> SiteSymmetry:
     """The site symmetry of ``direction`` (any non-zero vector, Cartesian) under ``operations``, a
-    point group given as the list of all its operations (for instance those of a distorted crystal).
-    Time reversal is ignored: a direction or a face normal is not changed by it. The list is made an
-    exact group once, near it (its own matrices averaged over its product table); the site symmetry
-    is that of the most special symmetry element (a mirror plane or a rotation axis) whose distance
-    to the unit vector of the direction is below the tolerance, the direction set onto it; of
-    elements fixed by equally many operations, the nearest. The indices refer to the given list. An
-    empty list is the group 1. Each operation is read by its Cartesian matrix (``cartesian``).
-    Raises SymcrysError for an operation without an orthogonal Cartesian matrix (``cartesian``;
-    within ``tolerance``, at least ``EPSILON``), for a list that is not closed under products (only
-    generators, for instance; the error names the missing product), for a tolerance below the
-    deviation of the operations from the exact group (the error names both), and for a zero vector.
+    finite group of orthogonal matrices given as the list of all its operations, crystallographic or
+    not, of at most 200 operations (for instance those of a distorted crystal). Time reversal is
+    ignored: a direction or a face normal is not changed by it. The list is made an exact group
+    once, near it (its own matrices averaged over its product table); the site symmetry is that of
+    the most special symmetry element (a mirror plane or a rotation axis) whose distance to the unit
+    vector of the direction is below the tolerance, the direction set onto it; of elements fixed by
+    equally many operations, the nearest. The indices refer to the given list. An empty list is the
+    group 1. Each operation is read by its Cartesian matrix (``cartesian``). Raises SymcrysError for
+    an operation without an orthogonal Cartesian matrix (``cartesian``; within ``tolerance``, at
+    least ``EPSILON``), for a list that is not closed under products (only generators, for instance;
+    the error names the missing product), for a tolerance below the deviation of the operations from
+    the exact group (the error names both), for a list of more than 200 operations, and for a zero
+    vector.
 
     Parameters
     ----------
