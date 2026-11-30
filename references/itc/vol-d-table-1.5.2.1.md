@@ -4,7 +4,8 @@ Source: _International Tables for Crystallography_, Vol. D, 2nd edition (2013), 
 (Magnetic properties; A. S. Borovik-Romanov, H. Grimmer and M. Kenzelmann), Table 1.5.2.1, printed
 p. 110.
 
-Transcribed on 2026-11-30 from the page image at 600 dpi, primes and underlines as printed.
+Transcribed on 2026-11-30 from the page image, primes and underlines as printed; the rows of 422,
+42'2' and 4'22' checked against Table 1.5.2.3 (p. 111), which prints the same symbols.
 
 What the table covers: one example, the crystal class 422 with its grey group and two of its
 black-and-white groups, in Schoenflies, Hermann–Mauguin and Shubnikov notation. The Shubnikov

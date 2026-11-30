@@ -4,17 +4,20 @@ Source: _International Tables for Crystallography_, Vol. D, 2nd edition (2013), 
 (Magnetic properties; A. S. Borovik-Romanov, H. Grimmer and M. Kenzelmann), Table 1.5.8.3, printed
 p. 142.
 
-Transcribed on 2026-11-30 from the page image, primes and overbars read at 900 dpi; the row counts
-add up to 122 and to every sum the table prints.
+Transcribed on 2026-11-30 from the page image, primes and overbars as printed (an overbar of a line
+sits just below the line above it); checked by the counts, which add up to 122 and to every sum the
+table prints, and by the counts the text on the same page states (32 groups containing 1′, 58
+allowing EH).
 
 What the table covers: the 122 magnetic point groups in 19 types, by the inversions they contain
 (the inversion −1, time reversal 1′, their product −1′) and by the terms of the thermodynamic
 potential they permit: spontaneous polarization E and magnetization H, the linear magnetoelectric
 effect EH, and the nonlinear effects EHH and HEE (§ 1.5.8.2, p. 142: "Symmetry imposes on β_ijk the
 same restrictions as on the piezoelectric tensor and on γ_ijk the same restrictions as on the
-piezomagnetic tensor"). The text cites Schmid (1973) and Mercier (1974) as its sources. The symbols
-name the groups without fixing an orientation; several are written in another orientation than
-Table 1.5.2.3 (`m'm2'`, `m'm'm`, `-4'2'm`, `-6'm'2`, `6'/m'm'm`), and the grey group of 1 is `1'`.
+piezomagnetic tensor"). The text cites Schmid (1973) and Mercier (1974) as its sources. Several
+symbols are written in another orientation than in Table 1.5.2.3 (`m'm2'`, `m'm'm`, `-4'2'm`,
+`-6'm'2`, `6'/m'm'm` for `2'm'm`, `mm'm'`, `-4'm2'`, `-6'2m'`, `6'/m'mm'`), and the grey group of 1
+is `1'`.
 
 Transcription conventions:
 

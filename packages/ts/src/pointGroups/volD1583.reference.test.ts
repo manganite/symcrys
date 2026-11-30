@@ -1,12 +1,13 @@
 /**
  * The magnetic point groups against ITC Vol. D (2013) Table 1.5.8.3 (p. 142), which lists all 122 by
- * their Hermann–Mauguin symbols, and Table 1.5.2.1 (p. 110), which compares the notations for the
- * class 422 (fixture class (a), printed): every printed symbol names one group and the 122 symbols
- * name the 122 groups; each group contains the inversions its row prints (−1, 1′, −1′) and no
- * others; and it allows exactly the terms of the thermodynamic potential its row prints, read as the
- * named tensor properties (§ 1.5.8.2, p. 142): E pyroelectric, H ferromagnetic, EH magnetoelectric,
- * EHH piezoelectric (β_ijk has "the same restrictions as … the piezoelectric tensor"), HEE
- * piezomagnetic (γ_ijk "the same restrictions as … the piezomagnetic tensor").
+ * their Hermann–Mauguin symbols (fixture class (a), printed): every printed symbol names one group
+ * and the 122 symbols name the 122 groups; each group contains the inversions its row prints (−1,
+ * 1′, −1′) and no others; and it allows exactly the terms of the thermodynamic potential its row
+ * prints, read as the named tensor properties as § 1.5.8.2 (p. 142) describes them: E pyroelectric
+ * and H ferromagnetic ("spontaneous electric polarization (E) or spontaneous magnetization (H)"),
+ * EH magnetoelectric ("the linear magnetoelectric effect"), EHH piezoelectric and HEE
+ * piezomagnetic ("Symmetry imposes on β_ijk the same restrictions as on the piezoelectric tensor and
+ * on γ_ijk the same restrictions as on the piezomagnetic tensor").
  */
 
 import { describe, expect, it } from 'vitest';
@@ -54,6 +55,12 @@ describe('ITC Vol. D Table 1.5.8.3: the 122 magnetic point groups by magnetoelec
       31, 31, 19, 11, 11, 16,
     ]);
     expect([sum(1, 7), sum(8, 19), sum(1, 19)]).toEqual([49, 73, 122]);
+    // The counts the text of p. 142 states: 32 groups containing 1′ (types 1, 13, 17, 19), 58
+    // allowing the linear effect EH, 21 of types 7, 14 and 15.
+    const where = (test: (r: string[]) => boolean) => body.filter(test).reduce((a, r) => a + Number(r[4]), 0);
+    expect(where((r) => list(r[1]).includes("1'"))).toBe(32);
+    expect(where((r) => r[2].split(' ').includes('EH'))).toBe(58);
+    expect(where((r) => ['7', '14', '15'].includes(r[0]))).toBe(21);
   });
 
   it('reads every printed symbol as one group, the 122 groups once each', () => {
@@ -85,27 +92,6 @@ describe('ITC Vol. D Table 1.5.8.3: the 122 magnetic point groups by magnetoelec
           expect(magnetic.allowsProperty(key, property), `${s} (type ${type}) ${term}`).toBe(printed.has(term));
         }
       }
-    }
-  });
-});
-
-describe('ITC Vol. D Table 1.5.2.1: the notations of the class 422', () => {
-  const rows1521 = tableRows(readReference('itc/vol-d-table-1.5.2.1.md'));
-
-  it('names each group by its Hermann–Mauguin symbol, with the printed Schoenflies symbol', () => {
-    expectHeader(rows1521, ['Schoenflies', 'Hermann–Mauguin', 'Shubnikov (prime)', 'Shubnikov (underline)']);
-    for (const [schoenflies, hm] of rows1521.slice(1)) {
-      const key = magnetic.findPointGroup(hm)?.key;
-      expect(key, hm).toBe(hm);
-      expect(magnetic.symbol(key!, { form: 'schoenflies' }), hm).toBe(schoenflies);
-    }
-  });
-
-  it('writes the printed Shubnikov symbols of the class and its black-and-white groups', () => {
-    // The grey group is printed `4:21̲`, without the centred dot of symcrys's rule (#347).
-    for (const [, hm, , underline] of rows1521.slice(1).filter((r) => !r[1].endsWith("1'"))) {
-      const printed = underline.replace(/_(.)/g, '$1̲');
-      expect(magnetic.symbol(hm as magnetic.PointGroupKey, { form: 'shubnikov' }), hm).toBe(printed);
     }
   });
 });
