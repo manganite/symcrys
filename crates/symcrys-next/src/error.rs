@@ -128,21 +128,26 @@ impl fmt::Display for Error {
             ),
             Self::DivisionByZero { operation } => write!(f, "{operation}: division by zero"),
             Self::Parse { input, expected } => write!(f, "{input:?} is not {expected}"),
-            Self::NotAGroup(GroupDefect::MissingIdentity) => {
-                write!(f, "the operations are no group: the identity is missing")
-            }
-            Self::NotAGroup(GroupDefect::Duplicate { first, second }) => write!(
+            Self::NotAGroup(defect) => write!(f, "the operations are not a group: {defect}"),
+            Self::OrderExceeded { bound } => write!(
                 f,
-                "the operations are no group: operations {first} and {second} are the same"
+                "more than {bound} operations, the largest order of a group of this kind"
             ),
-            Self::NotAGroup(GroupDefect::ProductMissing { left, right }) => write!(
-                f,
-                "the operations are no group: the product of operations {left} and {right} is \
-                 not among them"
-            ),
-            Self::OrderExceeded { bound } => {
-                write!(f, "the group has more than {bound} elements")
+        }
+    }
+}
+
+impl fmt::Display for GroupDefect {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::MissingIdentity => write!(f, "the identity is missing"),
+            Self::Duplicate { first, second } => {
+                write!(f, "operations {first} and {second} are the same")
             }
+            Self::ProductMissing { left, right } => write!(
+                f,
+                "the product of operations {left} and {right} is not among them"
+            ),
         }
     }
 }
@@ -179,15 +184,15 @@ mod tests {
         );
         assert_eq!(
             Error::NotAGroup(GroupDefect::MissingIdentity).to_string(),
-            "the operations are no group: the identity is missing"
+            "the operations are not a group: the identity is missing"
         );
         assert_eq!(
             Error::NotAGroup(GroupDefect::ProductMissing { left: 2, right: 5 }).to_string(),
-            "the operations are no group: the product of operations 2 and 5 is not among them"
+            "the operations are not a group: the product of operations 2 and 5 is not among them"
         );
         assert_eq!(
             Error::OrderExceeded { bound: 240 }.to_string(),
-            "the group has more than 240 elements"
+            "more than 240 operations, the largest order of a group of this kind"
         );
     }
 }

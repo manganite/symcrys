@@ -29,6 +29,16 @@ pub(crate) trait Law {
     /// The identity, canonical.
     fn identity(&self) -> Self::Element;
 
+    /// Whether the law multiplies `e` as a group element: for affine operations modulo a
+    /// lattice, whether its linear part maps the lattice onto itself, without which the product of
+    /// canonical forms depends on the representatives.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidInput`] where it does not; [`Error::Overflow`] where a value on the way
+    /// does not fit.
+    fn admit(&self, e: &Self::Element) -> Result<()>;
+
     /// The canonical form of an element.
     ///
     /// # Errors
@@ -62,6 +72,10 @@ impl<const N: usize, T: TimeReversal> Law for PointLaw<N, T> {
 
     fn identity(&self) -> Self::Element {
         SymOp::identity()
+    }
+
+    fn admit(&self, _: &Self::Element) -> Result<()> {
+        Ok(())
     }
 
     fn canonical(&self, e: &Self::Element) -> Result<Self::Element> {
@@ -106,6 +120,23 @@ impl<const N: usize, T: TimeReversal> Law for AffineLaw<N, T> {
         SymOp::identity()
     }
 
+    fn admit(&self, e: &Self::Element) -> Result<()> {
+        // W maps L onto itself where W and W⁻¹ map each basis vector into L.
+        let inverse = e.inverse()?;
+        for w in [e.linear_part(), inverse.linear_part()] {
+            for b in self.lattice.basis() {
+                if !self.lattice.contains(&w.checked_apply(b)?.to_rational()?)? {
+                    return Err(Error::InvalidInput {
+                        operation: "group",
+                        reason: "the linear part of an operation does not map the lattice of \
+                                 translations onto itself",
+                    });
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn canonical(&self, e: &Self::Element) -> Result<Self::Element> {
         SymOp::new(
             *e.linear_part(),
@@ -138,8 +169,8 @@ pub(crate) struct Group<L: Law> {
     products: OnceLock<std::result::Result<Box<[u16]>, Error>>,
 }
 
-/// Indices are `u16`: a bound of order above this is a fault of the crate.
-const INDEX_LIMIT: usize = 1 << 16;
+/// Indices are `u16`: a bound of order of this or more is a fault of the crate.
+const INDEX_LIMIT: usize = u16::MAX as usize + 1;
 
 // Used from block 5 on, by the catalogues; until then unused outside the tests.
 #[cfg_attr(not(test), allow(dead_code))]
@@ -147,11 +178,15 @@ impl<L: Law> Group<L> {
     /// The group the `generators` generate, its elements listed coset by coset: the identity,
     /// then for each generator g not yet in the list, with H the group of the generators before
     /// it, the cosets gH, g²H, … and further cosets rH for products r of the generators until the
-    /// list is closed. Where each generator normalises the group of those before it, as ITA's
-    /// generators do, the list is H, gH, g²H, … in ITA's order of the positions.
+    /// list is closed. Where each generator normalises the group of those before it, the list is
+    /// H, gH, g²H, …: ITA's order of the general position for the point groups and the primitive
+    /// plane groups from their selected generators. For a centred group the centring translation,
+    /// a selected generator, interleaves its coset with those of the generators after it, where
+    /// ITA prints the set (0,0)+ before the centred one.
     ///
     /// # Errors
     ///
+    /// [`Error::InvalidInput`] where the law does not admit a generator ([`Law::admit`]);
     /// [`Error::OrderExceeded`] where the group has more than `bound` elements;
     /// [`Error::Overflow`] where an entry of a product, or a value on the way to it, does not fit.
     ///
@@ -160,9 +195,15 @@ impl<L: Law> Group<L> {
     /// Where `bound` is 2¹⁶ or more, a fault of the caller in the crate.
     pub(crate) fn from_generators(law: L, generators: &[L::Element], bound: usize) -> Result<Self> {
         assert!(bound < INDEX_LIMIT, "group indices are u16");
+        if bound == 0 {
+            return Err(Error::OrderExceeded { bound });
+        }
         let generators = generators
             .iter()
-            .map(|g| law.canonical(g))
+            .map(|g| {
+                law.admit(g)?;
+                law.canonical(g)
+            })
             .collect::<Result<Vec<_>>>()?;
         let mut elements = vec![law.identity()];
         let mut index = HashMap::from([(law.identity(), 0_u16)]);
@@ -190,7 +231,7 @@ impl<L: Law> Group<L> {
                     elements.push(e);
                 }
                 queue.push_back(law.product(g, &r)?);
-                for s in &used {
+                for s in used.iter().filter(|&&s| s != g) {
                     queue.push_back(law.product(s, &r)?);
                 }
             }
@@ -205,6 +246,7 @@ impl<L: Law> Group<L> {
     ///
     /// # Errors
     ///
+    /// [`Error::InvalidInput`] where the law does not admit an element ([`Law::admit`]);
     /// [`Error::NotAGroup`] with the first defect found, in this order: the missing identity, the
     /// first duplicate, the first missing product (by left, then right index);
     /// [`Error::OrderExceeded`] where there are more than `bound` elements; [`Error::Overflow`]
@@ -220,7 +262,10 @@ impl<L: Law> Group<L> {
         }
         let elements = elements
             .iter()
-            .map(|e| law.canonical(e))
+            .map(|e| {
+                law.admit(e)?;
+                law.canonical(e)
+            })
             .collect::<Result<Vec<_>>>()?;
         let identity = law.identity();
         let Some(identity) = elements.iter().position(|e| *e == identity) else {
@@ -316,6 +361,10 @@ impl<L: Law> Group<L> {
     }
 
     /// The index of the inverse of element `i`.
+    ///
+    /// # Panics
+    ///
+    /// Where `i` is no index of the group, a fault of the caller in the crate.
     pub(crate) fn inverse(&self, i: u16) -> u16 {
         self.inverses[usize::from(i)]
     }
@@ -351,6 +400,10 @@ impl<L: Law> Group<L> {
     /// # Errors
     ///
     /// As [`table`](Self::table).
+    ///
+    /// # Panics
+    ///
+    /// Where an index is no index of the group, a fault of the caller in the crate.
     pub(crate) fn product(&self, a: u16, b: u16) -> Result<u16> {
         Ok(self.table()?[usize::from(a) * self.order() + usize::from(b)])
     }
@@ -361,6 +414,10 @@ impl<L: Law> Group<L> {
     /// # Errors
     ///
     /// As [`table`](Self::table).
+    ///
+    /// # Panics
+    ///
+    /// Where an index is no index of the group, a fault of the caller in the crate.
     pub(crate) fn generated(&self, generators: &[u16]) -> Result<Vec<u16>> {
         let mut members = vec![self.identity];
         let mut seen = vec![false; self.order()];
@@ -383,7 +440,7 @@ impl<L: Law> Group<L> {
                     members.push(e);
                 }
                 queue.push_back(self.product(g, r)?);
-                for &s in &used {
+                for &s in used.iter().filter(|&&s| s != g) {
                     queue.push_back(self.product(s, r)?);
                 }
             }
@@ -397,6 +454,10 @@ impl<L: Law> Group<L> {
     /// # Errors
     ///
     /// As [`table`](Self::table).
+    ///
+    /// # Panics
+    ///
+    /// Where an index is no index of the group, a fault of the caller in the crate.
     pub(crate) fn is_subgroup(&self, set: &[u16]) -> Result<bool> {
         let mut member = vec![false; self.order()];
         for &i in set {
@@ -422,11 +483,15 @@ impl<L: Law> Group<L> {
     ///
     /// [`Error::InvalidInput`] where `subgroup` is no subgroup; otherwise as
     /// [`table`](Self::table).
+    ///
+    /// # Panics
+    ///
+    /// Where an index is no index of the group, a fault of the caller in the crate.
     pub(crate) fn left_coset_representatives(&self, subgroup: &[u16]) -> Result<Vec<u16>> {
         if !self.is_subgroup(subgroup)? {
             return Err(Error::InvalidInput {
                 operation: "cosets",
-                reason: "the elements given are no subgroup",
+                reason: "the elements given are not a subgroup",
             });
         }
         let mut covered = vec![false; self.order()];
