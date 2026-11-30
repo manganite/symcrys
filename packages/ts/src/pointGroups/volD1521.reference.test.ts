@@ -3,7 +3,8 @@
  * printed): each Hermann–Mauguin symbol names its group, with the printed Schoenflies symbol, and the
  * Shubnikov symbols are written as printed, with the underline for time reversal; the column with
  * the prime writes the same symbol with a prime in place of each underline. The grey group differs
- * from print by the centred dot of symcrys's rule (#347), and only by it.
+ * from print by the centred dot, and only by it: symcrys writes it as Shubnikov & Belov (1964) do
+ * (docs/conventions.md, "Symbols").
  */
 
 import { describe, expect, it } from 'vitest';

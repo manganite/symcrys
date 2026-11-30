@@ -454,10 +454,12 @@ writes; ITC Vol. D and the magnetic API write `S6`).
   and the underline (an element combined with time reversal) as the combining low line U+0332, each
   after its character, and `·` for the centred dot: `2̲:m̲` for `2'/m'`, `6̅/4` for `m-3m`. Shubnikov's
   overbar marks a rotoreflection (`2̅` is −1, `6̅` is −3), not Hermann–Mauguin's rotoinversion, so it is
-  not written as `-`. A grey group, for which ITC prints no Shubnikov symbol, has the symbol of its
-  class, a centred dot and an underlined 1 (`3:2·1̲` for `321'`), as Shubnikov & Belov, _Colored
-  Symmetry_ (1964), pp. 113–114, write it ("the addition of the symbol 1̲ [1′] to the symbol of the
-  polar group", `m·1̲ [m1′]`, `4·1̲ [41′]`; `references/shubnikov-belov/neutral-groups.md`). The symbol names no
+  not written as `-`. A grey group has the symbol of its class, a centred dot and an underlined 1
+  (`3:2·1̲` for `321'`), as Shubnikov & Belov, _Colored Symmetry_ (1964), pp. 113–114, write it
+  ("the addition of the symbol 1̲ [1′] to the symbol of the polar group", `m·1̲ [m1′]`, `4·1̲ [41′]`;
+  `references/shubnikov-belov/neutral-groups.md`). ITC Vol. D lists no grey groups in Table 1.5.2.3
+  and prints one in Table 1.5.2.1 (p. 110), without the dot: `4:21̲` for `4221'`; symcrys keeps the
+  dot of the original notation, which ITC's Shubnikov symbols follow. The symbol names no
   orientation, so every setting has the same one, as for Schoenflies. Birss Table 6 (pp. 91–98) prints the same
   symbols for the 90 groups (tested; `references/birss/table-6.md`). The low line comes before the
   overbar where both mark a digit, Unicode's canonical order, so that normalizing a symbol keeps it.
