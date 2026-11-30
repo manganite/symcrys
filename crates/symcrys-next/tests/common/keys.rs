@@ -83,3 +83,19 @@ pub fn find_group(symbol: &str) -> Option<MagneticPointGroup> {
 pub fn group(symbol: &str) -> MagneticPointGroup {
     find_group(symbol).unwrap_or_else(|| panic!("no group {symbol}"))
 }
+
+/// The short symbols of the classes as symcrys writes their keys, in the order of
+/// [`CrystalClass::ALL`].
+const CLASS_SYMBOLS: [&str; 32] = [
+    "1", "-1", "2", "m", "2/m", "222", "mm2", "mmm", "4", "-4", "4/m", "422", "4mm", "-42m",
+    "4/mmm", "3", "-3", "32", "3m", "-3m", "6", "-6", "6/m", "622", "6mm", "-6m2", "6/mmm", "23",
+    "m-3", "432", "-43m", "m-3m",
+];
+
+/// The key of a class as symcrys writes it: a table, whose entries the naming rule must map back
+/// to the class.
+pub fn class_symbol(c: CrystalClass) -> &'static str {
+    let s = CLASS_SYMBOLS[c.ordinal()];
+    assert_eq!(class(s), Some(c), "the naming rule gives {c:?} for {s}");
+    s
+}

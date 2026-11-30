@@ -9,19 +9,9 @@ use symcrys_next::catalogue::{CatalogueKey, CrystalClass, CrystalSystem, Lattice
 use symcrys_next::lattice::UniqueAxis;
 use symcrys_next::math::Matrix;
 
-/// The short symbols of the classes, in the order of [`CrystalClass::ALL`].
-const SYMBOLS: [&str; 32] = [
-    "1", "-1", "2", "m", "2/m", "222", "mm2", "mmm", "4", "-4", "4/m", "422", "4mm", "-42m",
-    "4/mmm", "3", "-3", "32", "3m", "-3m", "6", "-6", "6/m", "622", "6mm", "-6m2", "6/mmm", "23",
-    "m-3", "432", "-43m", "m-3m",
-];
-
+/// The class of a short symbol, which must be the key of one.
 fn class(symbol: &str) -> CrystalClass {
-    let i = SYMBOLS
-        .iter()
-        .position(|&s| s == symbol)
-        .unwrap_or_else(|| panic!("no class {symbol}"));
-    CrystalClass::ALL[i]
+    common::keys::class(symbol).unwrap_or_else(|| panic!("no class {symbol}"))
 }
 
 /// The class and setting of an entry of Table 3.2.3.2, by its short symbol and axes.

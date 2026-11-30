@@ -1,15 +1,20 @@
 //! The magnetic point groups and the crystal classes give what symcrys gives for them: the pins of
 //! `settings`, `operations` and `generators` by setting index, and of `pointGroup`, of both entry
-//! points of `api.pins.json`. The symbols of the settings and the selection of a setting by its
-//! symbol are compared where the catalogue writes and reads symbols.
+//! points of `api.pins.json`, the entry point `symcrys` through the API of the crystal classes.
+//! Not compared: the symbols of the settings (`symbol`, `fullSymbol`), the pins that select a
+//! setting by its symbol, and the Cartesian forms of the operations, which the catalogue does not
+//! give.
 
 mod common;
 
-use common::keys::{class, find_group};
+use common::keys::{class, class_symbol, find_group};
 use common::pins::{ApiPin, Outcome, api_pins};
 use serde_json::Value;
-use symcrys_next::catalogue::{CatalogueKey, CrystalClass, LatticeAxes, MagneticPointGroup};
+use symcrys_next::catalogue::{
+    CatalogueKey, CrystalClass, CrystalSystem, LatticeAxes, MagneticPointGroup,
+};
 use symcrys_next::lattice::UniqueAxis;
+use symcrys_next::op::{PointOp, TimeReversal};
 
 /// The setting of a group as symcrys lists it: index, whether it is the default, unique axis and
 /// axes.
@@ -80,32 +85,81 @@ fn index_option(pin: &ApiPin) -> Option<usize> {
         .map(|i| usize::try_from(i).expect("a small index"))
 }
 
-/// What the new catalogue gives for the call of a pin, as symcrys writes it, or `None` for a call
-/// this test does not compare.
-fn answer(pin: &ApiPin) -> Option<Value> {
-    let magnetic = match pin.entry.as_str() {
-        "symcrys" => false,
-        "symcrys/magnetic" => true,
-        _ => return None,
-    };
-    let key = pin.args.as_ref()?.first()?.as_str()?;
+/// Operations as symcrys writes them: the matrix W, and in the magnetic entry point the time
+/// reversal.
+fn operations<T: TimeReversal>(ops: &[PointOp<3, T>], magnetic: bool) -> Value {
+    ops.iter()
+        .map(|op| {
+            let mut v = serde_json::json!({ "matrix": op.linear_part().rows() });
+            if magnetic {
+                v["timeReversal"] = op.reverses_time().into();
+            }
+            v
+        })
+        .collect()
+}
+
+/// The fields of `pointGroup` both entry points have. `key` repeats the argument of the call.
+#[allow(clippy::fn_params_excessive_bools)]
+fn point_group(
+    key: &str,
+    system: CrystalSystem,
+    order: usize,
+    centrosymmetric: bool,
+    polar: bool,
+    enantiomorphic: bool,
+    laue: CrystalClass,
+) -> Value {
+    serde_json::json!({
+        "key": key,
+        "crystalSystem": format!("{system:?}").to_lowercase(),
+        "order": order,
+        "centrosymmetric": centrosymmetric,
+        "polar": polar,
+        "enantiomorphic": enantiomorphic,
+        "laueClass": class_symbol(laue),
+    })
+}
+
+/// What the crystal class gives for the call of a pin of the entry point `symcrys`, asked through
+/// the API of the classes, or `None` for a call this test does not compare.
+fn class_answer(pin: &ApiPin, key: &str) -> Option<Value> {
     // A symbol that is no key selects a setting by its symbol, or is refused.
-    let g = if magnetic {
-        find_group(key)?
-    } else {
-        MagneticPointGroup::White(class(key)?)
-    };
-    let operations = |ops: &[symcrys_next::op::PointOp<3, symcrys_next::op::Magnetic>]| -> Value {
-        ops.iter()
-            .map(|op| {
-                let mut v = serde_json::json!({ "matrix": op.linear_part().rows() });
-                if magnetic {
-                    v["timeReversal"] = op.reverses_time().into();
-                }
-                v
+    let c = class(key)?;
+    match pin.name.as_str() {
+        "settings" => Some(
+            c.settings()
+                .iter()
+                .map(|s| listed(s.index(), s.is_default(), s.unique_axis(), s.axes()))
+                .collect(),
+        ),
+        "operations" | "generators" => {
+            let setting = c
+                .setting(index_option(pin)?)
+                .expect("a pinned setting exists");
+            Some(if pin.name == "operations" {
+                operations(setting.operations(), false)
+            } else {
+                operations(setting.generators(), false)
             })
-            .collect()
-    };
+        }
+        "pointGroup" => Some(point_group(
+            key,
+            c.crystal_system(),
+            c.order(),
+            c.is_centrosymmetric(),
+            c.is_polar(),
+            c.is_enantiomorphic(),
+            c.laue_class(),
+        )),
+        _ => None,
+    }
+}
+
+/// What the magnetic point group gives for the call of a pin of the entry point
+/// `symcrys/magnetic`, or `None` for a call this test does not compare.
+fn magnetic_answer(pin: &ApiPin, key: &str) -> Option<Value> {
+    let g = find_group(key)?;
     match pin.name.as_str() {
         "settings" => Some(
             g.settings()
@@ -118,52 +172,49 @@ fn answer(pin: &ApiPin) -> Option<Value> {
                 .setting(index_option(pin)?)
                 .expect("a pinned setting exists");
             Some(if pin.name == "operations" {
-                operations(setting.operations())
+                operations(setting.operations(), true)
             } else {
-                operations(setting.generators())
+                operations(setting.generators(), true)
             })
         }
         "pointGroup" => {
-            let mut v = serde_json::json!({
-                "key": key,
-                "crystalSystem": format!("{:?}", g.crystal_system()).to_lowercase(),
-                "order": g.order(),
-                "centrosymmetric": g.is_centrosymmetric(),
-                "polar": g.is_polar(),
-                "enantiomorphic": g.is_enantiomorphic(),
-                "laueClass": symbol(g.laue_class()),
-            });
-            if magnetic {
-                v["type"] = match g {
-                    MagneticPointGroup::White(_) => "I",
-                    MagneticPointGroup::Grey(_) => "II",
-                    MagneticPointGroup::BlackWhite(_) => "III",
-                }
-                .into();
-                v["crystalClass"] = symbol(g.crystal_class()).into();
+            let mut v = point_group(
+                key,
+                g.crystal_system(),
+                g.order(),
+                g.is_centrosymmetric(),
+                g.is_polar(),
+                g.is_enantiomorphic(),
+                g.laue_class(),
+            );
+            v["type"] = match g {
+                MagneticPointGroup::White(_) => "I",
+                MagneticPointGroup::Grey(_) => "II",
+                MagneticPointGroup::BlackWhite(_) => "III",
             }
+            .into();
+            v["crystalClass"] = class_symbol(g.crystal_class()).into();
             Some(v)
         }
         _ => None,
     }
 }
 
-/// The key of a class as symcrys writes it, found by the naming rule.
-fn symbol(c: CrystalClass) -> &'static str {
-    const SYMBOLS: [&str; 32] = [
-        "1", "-1", "2", "m", "2/m", "222", "mm2", "mmm", "4", "-4", "4/m", "422", "4mm", "-42m",
-        "4/mmm", "3", "-3", "32", "3m", "-3m", "6", "-6", "6/m", "622", "6mm", "-6m2", "6/mmm",
-        "23", "m-3", "432", "-43m", "m-3m",
-    ];
-    let s = SYMBOLS[c.ordinal()];
-    assert_eq!(class(s), Some(c), "the naming rule gives {c:?} for {s}");
-    s
+/// What the new catalogue gives for the call of a pin, as symcrys writes it, or `None` for a call
+/// this test does not compare.
+fn answer(pin: &ApiPin) -> Option<Value> {
+    let key = pin.args.as_ref()?.first()?.as_str()?;
+    match pin.entry.as_str() {
+        "symcrys" => class_answer(pin, key),
+        "symcrys/magnetic" => magnetic_answer(pin, key),
+        _ => None,
+    }
 }
 
 #[test]
 fn every_pinned_setting_operation_generator_and_point_group_is_that_of_symcrys() {
     let mut compared = std::collections::BTreeMap::<(String, String), usize>::new();
-    let mut settings_covered = std::collections::BTreeSet::new();
+    let mut covered = std::collections::BTreeSet::new();
     for pin in api_pins() {
         let Some(answer) = answer(&pin) else { continue };
         let expected = match pin.name.as_str() {
@@ -177,10 +228,8 @@ fn every_pinned_setting_operation_generator_and_point_group_is_that_of_symcrys()
                 let ops = pinned_operations(value(&pin));
                 let got = pinned_operations(&answer);
                 assert_eq!(got, ops, "{} {} {:?}", pin.entry, pin.name, pin.args);
-                if pin.name == "operations" {
-                    let key = pin.args.as_ref().unwrap()[0].as_str().unwrap().to_string();
-                    settings_covered.insert((pin.entry.clone(), key, index_option(&pin)));
-                }
+                let key = pin.args.as_ref().unwrap()[0].as_str().unwrap().to_string();
+                covered.insert((pin.name.clone(), pin.entry.clone(), key, index_option(&pin)));
                 *compared
                     .entry((pin.entry.clone(), pin.name.clone()))
                     .or_default() += 1;
@@ -212,5 +261,8 @@ fn every_pinned_setting_operation_generator_and_point_group_is_that_of_symcrys()
         .map(|g| g.settings().len())
         .sum();
     let class_settings: usize = CrystalClass::ALL.iter().map(|c| c.settings().len()).sum();
-    assert_eq!(settings_covered.len(), all_settings + class_settings);
+    for name in ["operations", "generators"] {
+        let settings = covered.iter().filter(|c| c.0 == name).count();
+        assert_eq!(settings, all_settings + class_settings, "{name}");
+    }
 }
