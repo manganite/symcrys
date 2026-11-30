@@ -20,7 +20,9 @@ use symcrys::{
 use symcrys_next::catalogue::{
     BlackWhitePointGroup, CatalogueKey, CrystalClass, MagneticPointGroup, Setting,
 };
-use symcrys_next::lattice::{CoordinateChange, LatticeCell, RhombohedralCell, cell_transformation};
+use symcrys_next::lattice::{
+    CoordinateChange, Hkl, LatticeCell, RhombohedralCell, Uvw, cell_transformation,
+};
 use symcrys_next::math::{Matrix, Rational, Vector};
 use symcrys_next::tolerances::Tolerance;
 
@@ -422,6 +424,28 @@ fn cases() -> Vec<Case> {
             group: "New implementation: catalogue",
             label: "\"m-3m\".parse::<CrystalClass>()",
             setup: || call(|| black_box("m-3m").parse::<CrystalClass>()),
+        },
+        Case {
+            group: "New implementation: analysis",
+            label: "orbit(m-3m, (321))",
+            setup: || {
+                call(|| {
+                    CrystalClass::MBar3M
+                        .default_setting()
+                        .orbit(black_box(Hkl([3, 2, 1])))
+                })
+            },
+        },
+        Case {
+            group: "New implementation: analysis",
+            label: "site_symmetry(m-3m, [110])",
+            setup: || {
+                call(|| {
+                    CrystalClass::MBar3M
+                        .default_setting()
+                        .site_symmetry(black_box(Uvw([1, 1, 0])))
+                })
+            },
         },
         Case {
             group: "New implementation: catalogue",

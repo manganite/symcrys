@@ -13,6 +13,46 @@ use std::str::FromStr;
 use crate::error::{Error, Result};
 use crate::math::integer::{cross_i128, fit_i64, reduce_i128};
 
+/// A lattice direction `[uvw]`: integer coordinates in the basis a, b, c of a setting, three for
+/// hexagonal axes too. A point operation W carries it onto W·`[uvw]`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[must_use]
+pub struct Uvw(pub [i64; 3]);
+
+/// A face (hkl): Miller indices, coordinates in the reciprocal basis a*, b*, c* of a setting, three
+/// for hexagonal axes too (without i = −(h + k)). A point operation W carries it onto W⁻ᵀ·(hkl).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[must_use]
+pub struct Hkl(pub [i64; 3]);
+
+/// The indices as ITA writes them, with a minus sign for the overbar: `110`, `1-10`; with commas
+/// where an index has more than one digit (`10,-1,0`).
+fn write_indices(f: &mut fmt::Formatter<'_>, v: [i64; 3]) -> fmt::Result {
+    if v.iter().all(|x| x.unsigned_abs() < 10) {
+        v.iter().try_for_each(|x| write!(f, "{x}"))
+    } else {
+        write!(f, "{},{},{}", v[0], v[1], v[2])
+    }
+}
+
+impl fmt::Display for Uvw {
+    /// `[1-10]`.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("[")?;
+        write_indices(f, self.0)?;
+        f.write_str("]")
+    }
+}
+
+impl fmt::Display for Hkl {
+    /// `(1-10)`.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("(")?;
+        write_indices(f, self.0)?;
+        f.write_str(")")
+    }
+}
+
 fn fit(v: i128, operation: &'static str) -> Result<i64> {
     fit_i64(v).ok_or(Error::Overflow { operation })
 }
