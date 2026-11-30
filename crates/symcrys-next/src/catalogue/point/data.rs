@@ -165,3 +165,43 @@ pub(super) fn settings(class: CrystalClass) -> &'static [Source] {
         }
     }
 }
+
+/// The Schoenflies symbol of a class, subscripts inline, as ITA 2016 Table 3.2.3.2 (pp. 745–769)
+/// prints it: vocabulary, one name per class.
+pub(super) const fn schoenflies(class: CrystalClass) -> &'static str {
+    use CrystalClass as C;
+    match class {
+        C::_1 => "C1",
+        C::Bar1 => "Ci",
+        C::_2 => "C2",
+        C::M => "Cs",
+        C::_2OverM => "C2h",
+        C::_222 => "D2",
+        C::Mm2 => "C2v",
+        C::Mmm => "D2h",
+        C::_4 => "C4",
+        C::Bar4 => "S4",
+        C::_4OverM => "C4h",
+        C::_422 => "D4",
+        C::_4Mm => "C4v",
+        C::Bar42M => "D2d",
+        C::_4OverMmm => "D4h",
+        C::_3 => "C3",
+        C::Bar3 => "C3i",
+        C::_32 => "D3",
+        C::_3M => "C3v",
+        C::Bar3M => "D3d",
+        C::_6 => "C6",
+        C::Bar6 => "C3h",
+        C::_6OverM => "C6h",
+        C::_622 => "D6",
+        C::_6Mm => "C6v",
+        C::Bar6M2 => "D3h",
+        C::_6OverMmm => "D6h",
+        C::_23 => "T",
+        C::MBar3 => "Th",
+        C::_432 => "O",
+        C::Bar43M => "Td",
+        C::MBar3M => "Oh",
+    }
+}

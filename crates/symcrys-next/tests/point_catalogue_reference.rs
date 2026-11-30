@@ -1,5 +1,6 @@
 //! The crystal classes are as ITA prints them: the operations of every setting ITA prints are its
-//! general position in printed order (Table 3.2.3.2, pp. 745–769), their generators ITA's selected
+//! general position in printed order (Table 3.2.3.2, pp. 745–769) and its symbols those of the
+//! headline there, their generators ITA's selected
 //! ones (5th ed., Part 7), the further settings the operations their symbols name, and crystal
 //! system, Laue class, polarity and enantiomorphism those of Table 3.2.2.1 (p. 738).
 
@@ -87,6 +88,40 @@ fn selected_generators(operations: &str, short: &str, axes: &str) -> Vec<usize> 
     list.split("; ")
         .map(|n| n.trim_matches(|c| c == '(' || c == ')').parse().unwrap())
         .collect()
+}
+
+#[test]
+fn every_printed_setting_has_the_symbols_of_its_headline() {
+    let doc = common::markdown::Document::parse(&common::read(
+        "references/itc/vol-a-table-3.2.3.2-headlines.md",
+    ));
+    let table = &doc.tables().unwrap()[0];
+    let column = |name: &str| table.column(name).unwrap();
+    let (short, full, schoenflies, axes) = (
+        column("Short"),
+        column("Full"),
+        column("Schoenflies"),
+        column("Axes"),
+    );
+    for row in &table.rows {
+        let (class, index) = entry_setting(&row[short], &row[axes]);
+        let setting = class.setting(index).unwrap();
+        assert_eq!(setting.symbol(), row[short], "{} {}", row[short], row[axes]);
+        // The table prints the full symbol where it differs from the short one, the monoclinic
+        // ones not at all.
+        if !row[full].is_empty() {
+            assert_eq!(setting.full_symbol(), row[full], "{}", row[short]);
+        } else if class.crystal_system() != CrystalSystem::Monoclinic {
+            assert_eq!(
+                setting.full_symbol().replace(' ', ""),
+                row[short],
+                "{}",
+                row[short]
+            );
+        }
+        assert_eq!(class.schoenflies(), row[schoenflies], "{}", row[short]);
+    }
+    assert_eq!(table.rows.len(), 45);
 }
 
 #[test]

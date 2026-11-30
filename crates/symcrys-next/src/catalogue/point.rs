@@ -5,6 +5,7 @@
 
 mod data;
 
+use super::symbols;
 use super::{Cache, CatalogueKey, Setting, sealed, select};
 use crate::error::Result;
 use crate::group::{Group, PointLaw};
@@ -170,6 +171,8 @@ struct ClassEntry {
     centrosymmetric: bool,
     polar: bool,
     enantiomorphic: bool,
+    key: Box<str>,
+    shubnikov: Box<str>,
 }
 
 struct SettingEntry {
@@ -177,6 +180,8 @@ struct SettingEntry {
     group: Group<PointLaw<3, NonMagnetic>>,
     unique_axis: Option<UniqueAxis>,
     axes: Option<LatticeAxes>,
+    symbol: Box<str>,
+    full_symbol: Box<str>,
 }
 
 static CLASSES: Cache<CrystalClass, ClassEntry> = Cache::new();
@@ -263,6 +268,30 @@ impl CrystalClass {
             .find(|c| c.is_centrosymmetric() && c.crystal_system() == system && c.order() == order)
             .expect("every crystal system holds the centrosymmetric class of each Laue order")
     }
+
+    /// The Schoenflies symbol, subscripts written inline (`C3v`, `D2d`, `Oh`), as ITA 2016 Table
+    /// 3.2.3.2 (pp. 745–769) prints it: `C3i` for `-3`. It names no orientation.
+    #[must_use]
+    pub fn schoenflies(self) -> &'static str {
+        data::schoenflies(self)
+    }
+
+    /// The Shubnikov symbol of ITC Vol. D Table 1.5.2.3 (pp. 111–112), as print shows it: the
+    /// overbar, which marks a rotoreflection (`6̅` is 3̄), as the combining overbar U+0305 after
+    /// its digit, `·` for the centred dot (`m·2:m` for `mmm`, `6̅/4` for `m-3m`). It names no
+    /// orientation.
+    #[must_use]
+    pub fn shubnikov(self) -> &'static str {
+        &self.entry().shubnikov
+    }
+}
+
+impl std::fmt::Display for CrystalClass {
+    /// The key: the ITC short symbol of the class without the `1` that fixes an orientation
+    /// (`32`, `-3m`, `m-3m`; ITC Vol. D Table 1.5.2.3).
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.entry().key)
+    }
 }
 
 impl Setting<CrystalClass> {
@@ -297,6 +326,28 @@ impl Setting<CrystalClass> {
     #[must_use]
     pub fn generators(self) -> &'static [PointOp<3>] {
         &self.entry().generators
+    }
+
+    /// The short Hermann–Mauguin symbol, as the headlines of ITA 2016 Table 3.2.3.2 write it, with
+    /// the `1` that fixes the orientation (`321`, `31m`, `-3m1`; `32` with rhombohedral axes).
+    ///
+    /// It is computed from the elements along the symmetry directions of ITA 2016 Table 2.1.3.1
+    /// (p. 151): the full symbol without spaces, `2/m` written `m` (in the cubic system also `4/m`);
+    /// a monoclinic symbol keeps `2/m` and leaves out its `1`s (`2/m`, `m`).
+    #[must_use]
+    pub fn symbol(self) -> &'static str {
+        &self.entry().symbol
+    }
+
+    /// The full Hermann–Mauguin symbol: one entry per symmetry direction of ITA 2016 Table 2.1.3.1
+    /// (p. 151), separated by single spaces, `1` for a direction without symmetry (`-3 2/m 1`,
+    /// `1 2 1`, `4/m -3 2/m`). An entry is `n/m` for an even axis n with a mirror normal to it,
+    /// `-6` for a threefold axis with a mirror normal to it, otherwise `m`, `-3`, `-4`, `n` or `1`;
+    /// a symbol whose further entries are all `1` is its first (`4`, `-3`, `6/m`), except in the
+    /// monoclinic system, and a cubic symbol leaves out a last `1` (`2 3`).
+    #[must_use]
+    pub fn full_symbol(self) -> &'static str {
+        &self.entry().full_symbol
     }
 }
 
@@ -335,10 +386,18 @@ impl ClassEntry {
                     Group::from_generators(PointLaw::default(), &generators, CRYSTAL_CLASS_ORDER)
                         .expect("ITA's selected generators generate a crystal class");
                 let system = crystal_system(group.elements());
+                let axes = (system == CrystalSystem::Trigonal).then(|| axes(group.elements()));
+                let positions = symbols::positions(
+                    &symbols::elements(group.elements()),
+                    system,
+                    axes == Some(LatticeAxes::Rhombohedral),
+                );
                 SettingEntry {
                     unique_axis: (system == CrystalSystem::Monoclinic)
                         .then(|| unique_axis(group.elements())),
-                    axes: (system == CrystalSystem::Trigonal).then(|| axes(group.elements())),
+                    axes,
+                    symbol: symbols::short(&positions, system).into(),
+                    full_symbol: symbols::full(&positions).into(),
                     group,
                     generators,
                 }
@@ -351,9 +410,13 @@ impl ClassEntry {
             })
             .collect();
         let operations = groups[0].group.elements();
+        let system = crystal_system(operations);
+        let elements = symbols::elements(operations);
         Self {
             settings,
-            system: crystal_system(operations),
+            system,
+            key: symbols::key(&symbols::positions(&elements, system, false), system).into(),
+            shubnikov: symbols::shubnikov(&elements).into(),
             centrosymmetric: operations
                 .iter()
                 .any(|op| op.linear_part().rows() == &[[-1, 0, 0], [0, -1, 0], [0, 0, -1]]),
