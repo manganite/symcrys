@@ -5,7 +5,8 @@ use std::fmt;
 use std::str::FromStr;
 
 use crate::analysis::descriptions::{
-    DirectionElements, OperationDescription, OperationKind, Sense, direction_elements,
+    DirectionElements, OperationDescription, OperationKind, Sense, SymmetryPosition,
+    direction_elements,
 };
 use crate::catalogue::{Cache, CrystalClass, MagneticPointGroup, Setting};
 use crate::error::{Error, Result};
@@ -44,13 +45,15 @@ impl fmt::Display for OperationDescription {
 impl FromStr for OperationDescription {
     type Err = Error;
 
-    /// Reads a Seitz symbol as [`Display`](fmt::Display) writes it.
+    /// Reads a Seitz symbol as [`Display`](fmt::Display) writes it, spaces around it allowed: the
+    /// axis with coprime indices and a positive one, as a description gives it.
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for any other text, also for a symbol that describes no point operation
-    /// (a sense for n = 2, no axis for a rotation).
+    /// [`Error::Parse`] for any other text: a symbol of no point operation (a sense for n = 2, no
+    /// axis for a rotation), or an axis in another form (`2_002`, `4+_00-1` for `4-_001`).
     fn from_str(text: &str) -> Result<Self> {
+        let text = text.trim();
         let error = || Error::Parse {
             input: text.to_string(),
             expected: "a Seitz symbol such as 1, -1', 2_001, m_1-10, 3+_111 or -4-_001".into(),
@@ -87,7 +90,10 @@ impl FromStr for OperationDescription {
         let valid = (sense.is_some() == (n >= 3))
             && (axis.is_some()
                 == !matches!(kind, OperationKind::Identity | OperationKind::Inversion))
-            && axis.is_none_or(|a| a.0 != [0, 0, 0]);
+            && axis.is_none_or(|a| {
+                a.0.iter().any(|&x| x > 0)
+                    && crate::lattice::indices::reduce(a.0).is_ok_and(|r| r == a.0)
+            });
         if !valid {
             return Err(error());
         }
@@ -99,21 +105,6 @@ impl FromStr for OperationDescription {
             reverses_time,
         })
     }
-}
-
-/// One position of the full Hermann–Mauguin symbol of a setting: its symmetry directions with the
-/// elements along each.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[must_use]
-pub struct SymmetryPosition {
-    /// The 1-based position in the full symbol.
-    pub position: usize,
-    /// The entry of the full symbol at the position, with the primes of time reversal (`4'/m`); none
-    /// where the full symbol leaves the position out (the `4` of `4`, the last `1` of `2 3`).
-    pub symbol: Option<&'static str>,
-    /// The directions of the position (ITA 2016 Table 2.1.3.1, p. 151; for rhombohedral axes
-    /// `[111]` and `[1-10]`, `[01-1]`, `[-101]`), in printed order and with printed signs.
-    pub directions: Vec<DirectionElements>,
 }
 
 /// The symmetry positions of each setting of a group, with the entries of `full`.

@@ -9,11 +9,11 @@ use common::keys::{class, find_group};
 use common::pins::{Outcome, api_pins};
 use serde_json::{Value, json};
 use symcrys_next::analysis::{
-    DirectionElements, OperationDescription, OperationKind, Sense, lattice_symmetry_directions,
+    DirectionElements, OperationDescription, OperationKind, Sense, SymmetryPosition,
+    lattice_symmetry_directions,
 };
 use symcrys_next::catalogue::CrystalSystem;
 use symcrys_next::lattice::UniqueAxis;
-use symcrys_next::notation::SymmetryPosition;
 
 fn description(d: &OperationDescription, magnetic: bool) -> Value {
     let kind = match d.kind {
@@ -103,7 +103,8 @@ fn every_pinned_description_and_symmetry_direction_is_that_of_symcrys() {
             .map(|a| match a {
                 "a" => UniqueAxis::A,
                 "b" => UniqueAxis::B,
-                _ => UniqueAxis::C,
+                "c" => UniqueAxis::C,
+                other => panic!("no unique axis {other}"),
             });
         let index = options.get("setting").and_then(Value::as_u64);
         let got: Value = if magnetic {

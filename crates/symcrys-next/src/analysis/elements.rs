@@ -147,8 +147,8 @@ pub(crate) fn symmetry_directions(
 /// directions in printed order and with printed signs: primary, secondary, tertiary; the row
 /// "Hexagonal" for the trigonal and hexagonal systems (hexagonal axes); the monoclinic positions
 /// along a, b, c, of which only the unique axis carries an element; none for the triclinic system.
-/// The directions of a setting with rhombohedral axes are those of
-/// [`Setting::symmetry_directions`](crate::catalogue::Setting).
+/// The directions of a setting with rhombohedral axes are given by the `symmetry_directions` of the
+/// setting.
 #[must_use]
 pub fn lattice_symmetry_directions(system: CrystalSystem) -> &'static [&'static [Uvw]] {
     symmetry_directions(system, false)

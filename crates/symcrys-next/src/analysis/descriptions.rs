@@ -5,6 +5,7 @@
 use super::elements::{Element, direction, elements, symmetry_directions};
 use crate::catalogue::{Cache, CrystalClass, LatticeAxes, MagneticPointGroup, Setting};
 use crate::lattice::Uvw;
+use crate::math::Vector;
 use crate::op::{PointOp, TimeReversal};
 
 /// The kind of a point operation (ITA 2016 Table 2.1.2.1, p. 145).
@@ -31,7 +32,7 @@ pub enum OperationKind {
 pub enum Sense {
     /// `+`, counter-clockwise.
     Plus,
-    /// `−`, clockwise.
+    /// `-`, clockwise.
     Minus,
 }
 
@@ -46,9 +47,10 @@ pub struct OperationDescription {
     /// The n of n or n̄: 1 for the identity and the inversion, 2 for a reflection (m = 2̄).
     pub n: u8,
     /// The axis of a rotation or rotoinversion, the normal of a reflection: the lattice symmetry
-    /// direction of ITA 2016 Table 2.1.3.1 (p. 151) along it, reversed where none of its components
-    /// is positive, which gives the subscript of every printed Seitz symbol (Tables 1.4.2.1–1.4.2.3,
-    /// p. 52); none for the identity and the inversion.
+    /// direction along it (ITA 2016 Table 2.1.3.1, p. 151; for a monoclinic setting a, b or c,
+    /// [`lattice_symmetry_directions`](super::lattice_symmetry_directions)), reversed where none of
+    /// its components is positive, which gives the subscript of every printed Seitz symbol (Tables
+    /// 1.4.2.1–1.4.2.3, p. 52); none for the identity and the inversion.
     pub axis: Option<Uvw>,
     /// The sense, for n = 3, 4, 6; it refers to the sign of [`axis`](Self::axis).
     pub sense: Option<Sense>,
@@ -78,16 +80,18 @@ fn describe(element: &Element, directions: &[&[Uvw]]) -> OperationDescription {
         }
     });
     let sense = (n >= 3).then(|| {
-        let a = axis.expect("a rotation of order 3 or more has an axis").0;
-        // det[a, v, Rv] for a basis vector v off the axis: positive for a counter-clockwise turn,
+        // The axes, basis vectors and rotations of a point group have small entries.
+        const SMALL: &str = "the vectors of a point group have small components";
+        let a = Vector::new(axis.expect("a rotation of order 3 or more has an axis").0);
+        // a · (v × Rv) for a basis vector v off the axis: positive for a counter-clockwise turn,
         // in the right-handed basis of the setting.
         let v = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
             .into_iter()
-            .find(|v| cross(a, *v) != [0, 0, 0])
+            .map(Vector::new)
+            .find(|v| a.checked_cross(v).expect(SMALL).components() != &[0, 0, 0])
             .expect("a basis vector lies off the axis");
-        let r = element.rotation.rows();
-        let rv: [i64; 3] = std::array::from_fn(|i| (0..3).map(|k| r[i][k] * v[k]).sum());
-        if dot(a, cross(v, rv)) > 0 {
+        let rv = element.rotation.checked_apply(&v).expect(SMALL);
+        if a.dot(&v.checked_cross(&rv).expect(SMALL)).expect(SMALL) > 0 {
             Sense::Plus
         } else {
             Sense::Minus
@@ -102,25 +106,12 @@ fn describe(element: &Element, directions: &[&[Uvw]]) -> OperationDescription {
     }
 }
 
-// The components are those of symmetry directions and of the basis vectors, and the entries of a
-// rotation of a point group, all small: no product overflows.
-fn cross(a: [i64; 3], b: [i64; 3]) -> [i64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-
-fn dot(a: [i64; 3], b: [i64; 3]) -> i64 {
-    (0..3).map(|i| a[i] * b[i]).sum()
-}
-
 /// The elements along one lattice symmetry direction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub struct DirectionElements {
-    /// The direction, as ITA 2016 Table 2.1.3.1 (p. 151) prints it.
+    /// The direction, as [`lattice_symmetry_directions`](super::lattice_symmetry_directions) gives
+    /// it.
     pub direction: Uvw,
     /// The highest order of a rotation about it, 1 if there is none.
     pub rotation: u8,
@@ -128,6 +119,22 @@ pub struct DirectionElements {
     pub rotoinversion: u8,
     /// Whether a mirror is normal to it.
     pub mirror: bool,
+}
+
+/// One position of the full Hermann–Mauguin symbol of a setting: its symmetry directions with the
+/// elements along each.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[must_use]
+pub struct SymmetryPosition {
+    /// The 1-based position in the full symbol.
+    pub position: usize,
+    /// The entry of the full symbol at the position, with the primes of time reversal (`4'/m`); none
+    /// where the full symbol leaves the position out (positions 2 and 3 of the class 4, position 3
+    /// of 23, whose full symbol is `2 3`).
+    pub symbol: Option<&'static str>,
+    /// The directions of the position (ITA 2016 Table 2.1.3.1, p. 151; for rhombohedral axes
+    /// `[111]` and `[1-10]`, `[01-1]`, `[-101]`), in printed order and with printed signs.
+    pub directions: Vec<DirectionElements>,
 }
 
 /// The elements along each direction of each position of the symmetry directions of a setting.

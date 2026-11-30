@@ -4,5 +4,3 @@
 mod descriptions;
 mod point;
 mod reading;
-
-pub use descriptions::SymmetryPosition;

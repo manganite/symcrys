@@ -5,6 +5,8 @@ pub mod descriptions;
 pub(crate) mod elements;
 pub mod orbits;
 
-pub use descriptions::{DirectionElements, OperationDescription, OperationKind, Sense};
+pub use descriptions::{
+    DirectionElements, OperationDescription, OperationKind, Sense, SymmetryPosition,
+};
 pub use elements::lattice_symmetry_directions;
 pub use orbits::{Direction, OrbitEntry, SiteSymmetry};

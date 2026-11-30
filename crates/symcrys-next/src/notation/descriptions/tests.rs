@@ -13,8 +13,27 @@ fn every_seitz_symbol_reads_back() {
             }
         }
     }
+    assert_eq!(
+        " 2_110 "
+            .parse::<OperationDescription>()
+            .map(|d| d.to_string()),
+        Ok("2_110".into())
+    );
     for bad in [
-        "", "5", "2+_001", "3_111", "2", "1_001", "m_000", "3+111", "-2_001", "4-",
+        "",
+        "5",
+        "2+_001",
+        "3_111",
+        "2",
+        "1_001",
+        "m_000",
+        "3+111",
+        "-2_001",
+        "4-",
+        "2_002",
+        "4+_00-1",
+        "2_-1-10",
+        "2_-9223372036854775808,0,0",
     ] {
         assert!(bad.parse::<OperationDescription>().is_err(), "{bad}");
     }

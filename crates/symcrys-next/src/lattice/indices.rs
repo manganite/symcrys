@@ -90,6 +90,10 @@ fn read_indices(text: &str, open: char, close: char, expected: &'static str) -> 
         }
         values
     };
+    // An index of magnitude 2⁶³ is refused as input, as everywhere in the crate.
+    if values.contains(&i64::MIN) {
+        return Err(error());
+    }
     <[i64; 3]>::try_from(values).map_err(|_| error())
 }
 
