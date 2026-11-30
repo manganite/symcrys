@@ -46,6 +46,17 @@ impl Rational {
         )
     }
 
+    /// The exact value of a finite `f64`, a fraction m/2^k in lowest terms (0.1 is
+    /// 3602879701896397/2⁵⁵).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFinite`] for a number that is not finite; [`Error::Overflow`] where numerator or
+    /// denominator does not fit (2⁶³ and more, 10⁻³⁰).
+    pub fn from_f64(x: f64) -> Result<Self> {
+        super::fraction::exact_value(x, "rational from f64")
+    }
+
     /// The integer `n` as a rational.
     ///
     /// # Errors

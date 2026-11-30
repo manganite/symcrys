@@ -13,6 +13,22 @@ use crate::error::{Error, Result};
 /// The default tolerance, 10⁻⁵: operations rounded to 6 decimals pass with it in any orientation.
 pub const EPSILON: f64 = 1e-5;
 
+/// A number of a caller within this of a fraction with a denominator of at most
+/// [`EXACT_DENOMINATOR`] is that fraction written to rounding: 2/3 written to ten digits is 2/3,
+/// whatever the tolerance.
+pub const EXACT_FRACTION_EPSILON: f64 = 1e-9;
+
+/// The largest denominator of a fraction written to rounding ([`EXACT_FRACTION_EPSILON`]): 1/16
+/// stays 1/16 at a tolerance of 0.05, where the simplest fraction within the tolerance would be
+/// 1/9. A number without such a fraction lies so close to one with a chance of about
+/// 10⁶ · 10⁻⁹ = 10⁻³.
+pub const EXACT_DENOMINATOR: i64 = 1000;
+
+/// The slack of the test q · q · tolerance · q ≤ 1 + this that decides the largest denominator q of
+/// a fraction read within a tolerance, so that a tolerance written as 1/q³ (8·10⁻⁶ for q = 50)
+/// allows q although its binary value is a little above.
+pub const DENOMINATOR_BOUND_SLACK: f64 = 4.0 * f64::EPSILON;
+
 /// A basis is singular where the ratio of its determinant to the product of its edge lengths, for
 /// a cell V/(abc) and in the plane the area over ab, is at most this: one criterion, independent of
 /// the unit of the entries and of the lengths of the edges relative to each other.

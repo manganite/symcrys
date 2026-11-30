@@ -31,8 +31,22 @@ These cases are covered by `tests/checked_arithmetic.rs`.
   called cannot be written, and cells of two different lattices are
   `Error::InvalidInput`.
 
+- The simplest fraction within a tolerance is decided exactly on the binary
+  values of the number and the tolerance; symcrys computes the ends of the
+  interval in floating point, so that the two can differ for a fraction at the
+  end of the interval, and symcrys refuses an integer of 2⁵³ and more where the
+  crate reads integers exactly up to 2⁶³. The largest denominator of an entry
+  of P, the largest q with q · q · tolerance · q ≤ 1 + 4ε, is found without
+  `cbrt` and reaches 2⁶² instead of 2⁵³.
+- `CoordinateChange::from_f64` reads a component of the origin shift that is no
+  fraction written to rounding as the simplest fraction that rounds to it
+  (0.1234 is 617/5000), so that (P, p) and the inverse pair are exact; symcrys
+  keeps it as a floating-point number.
+
 These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
 `crates/symcrys-next/src/lattice/indices.rs`,
 `crates/symcrys-next/tests/cells_reference.rs`,
-`crates/symcrys-next/tests/cells_audit.rs` and
+`crates/symcrys-next/tests/cells_audit.rs`,
+`crates/symcrys-next/src/lattice/change.rs`,
+`crates/symcrys-next/src/math/fraction.rs` and
 `crates/symcrys-next/src/math/trig.rs`.

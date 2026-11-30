@@ -1,23 +1,25 @@
 //! The lattice functions give the answers that symcrys pins (`api.pins.json`, numbers rounded to
 //! 12 decimals): cells from and to parameters, metric tensors, reciprocal bases, angles between
 //! directions and planes, face normals and the validity of cell angles, in space and in the plane;
-//! the changes between the cells of a lattice.
+//! the changes between the cells of a lattice, and the changes of coordinates.
 
 mod common;
 
 use common::pins::{ApiPin, Outcome, api_pins};
 use serde_json::Value;
+use symcrys_next::Error;
 use symcrys_next::lattice::indices::{
     MillerValues, SymbolicIndices, direction_from_four_indices, direction_to_four_indices,
     plane_from_four_indices, plane_to_four_indices, reduce, zone_axis,
 };
 use symcrys_next::lattice::{
     BodyCentredTetragonalCell, BravaisLattice, CellAngles, CellChoice, CellParameters,
-    CentredCubicCell, CentredOrthorhombicCell, HexagonalCell, Lattice, LatticeCell, MonoclinicCell,
-    OrthorhombicSetting, PlaneCellParameters, PrimitiveTetragonalCell, RhombohedralCell,
-    RhombohedralSetting, TripleHexagonalCell, UniqueAxis, cell_transformation,
+    CentredCubicCell, CentredOrthorhombicCell, CoordinateChange, HexagonalCell, Lattice,
+    LatticeCell, MonoclinicCell, OrthorhombicSetting, PlaneCellParameters, PrimitiveTetragonalCell,
+    RhombohedralCell, RhombohedralSetting, TripleHexagonalCell, UniqueAxis, cell_transformation,
 };
 use symcrys_next::math::{Matrix, Rational, Vector};
+use symcrys_next::tolerances::Tolerance;
 
 const NAMES: [&str; 15] = [
     "reduceIndices",
@@ -417,5 +419,82 @@ fn the_cell_transformations_answer_as_symcrys_pins_them() {
         let pinned = matrix::<3>(&value(pin).expect("a value")["linearPart"]);
         let got = change.linear_part().map(Rational::to_f64);
         assert!(close_matrix(&got, &pinned), "{:?}: {got:?}", pin.args);
+    }
+}
+
+/// A quantity changed in floating point.
+type Map<const N: usize> =
+    fn(&CoordinateChange<N>, &Vector<f64, N>) -> symcrys_next::Result<Vector<f64, N>>;
+
+/// One change of coordinates of a pin in `N` dimensions: the inverse pair and the points,
+/// directions, planes and the metric; the operations are changed by the operation type and
+/// compared with their pins there.
+fn check_change<const N: usize>(pin: &ApiPin) -> bool {
+    let args = pin.args.as_ref().expect("a call");
+    let t = &args[0];
+    let linear = matrix::<N>(&t["linearPart"]);
+    let shift = t.get("originShift").map_or([0.0; N], array::<N>);
+    let tolerance = args
+        .get(2)
+        .and_then(|o| o.get("tolerance"))
+        .map_or(Tolerance::default(), |v| Tolerance::new(number(v)).unwrap());
+    let change = CoordinateChange::from_f64(&linear, &Vector::new(shift), tolerance);
+    let Some(expected) = value(pin) else {
+        return matches!(change, Err(Error::InvalidInput { .. }));
+    };
+    let change = change.unwrap();
+    let back = change.inverse().unwrap();
+    let inverse = &expected["inverse"];
+    let mut ok = close_matrix(
+        &back.linear_part().map(Rational::to_f64),
+        &matrix::<N>(&inverse["linearPart"]),
+    ) && close_vector(
+        &back.origin_shift().map(Rational::to_f64),
+        &array::<N>(&inverse["originShift"]),
+    );
+    let quantities = &args[1];
+    let list = |name: &str| -> Vec<[f64; N]> {
+        quantities.get(name).map_or(Vec::new(), |v| {
+            v.as_array().unwrap().iter().map(array::<N>).collect()
+        })
+    };
+    let maps: [(&str, Map<N>); 3] = [
+        ("points", CoordinateChange::point_f64),
+        ("directions", CoordinateChange::direction_f64),
+        ("planes", CoordinateChange::plane_f64),
+    ];
+    for (name, map) in maps {
+        for (x, pinned) in list(name).iter().zip(list_of::<N>(&expected[name])) {
+            ok &= close_vector(&map(&change, &Vector::new(*x)).unwrap(), &pinned);
+        }
+    }
+    if let Some(g) = quantities.get("metric") {
+        ok &= close_matrix(
+            &change.metric(&matrix::<N>(g)).unwrap(),
+            &matrix::<N>(&expected["metric"]),
+        );
+    }
+    ok
+}
+
+fn list_of<const N: usize>(v: &Value) -> Vec<[f64; N]> {
+    v.as_array()
+        .map_or(Vec::new(), |a| a.iter().map(array::<N>).collect())
+}
+
+#[test]
+fn the_changes_of_coordinates_answer_as_symcrys_pins_them() {
+    let pins: Vec<ApiPin> = api_pins()
+        .into_iter()
+        .filter(|p| p.name == "changeOfCoordinates")
+        .collect();
+    assert_eq!(pins.len(), 13);
+    for pin in &pins {
+        let ok = if pin.entry == "symcrys/plane" {
+            check_change::<2>(pin)
+        } else {
+            check_change::<3>(pin)
+        };
+        assert!(ok, "{} {:?}: {:?}", pin.entry, pin.args, pin.outcome);
     }
 }
