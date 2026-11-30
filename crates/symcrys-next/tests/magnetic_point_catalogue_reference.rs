@@ -7,74 +7,13 @@
 
 mod common;
 
+use common::keys::{group, key_name};
 use common::markdown::Document;
 use symcrys_next::catalogue::{
     BlackWhitePointGroup, CatalogueKey, CrystalClass, CrystalSystem, LatticeAxes,
     MagneticPointGroup, Setting,
 };
 use symcrys_next::op::{Magnetic, PointOp};
-
-/// The name of the key of a short Hermann–Mauguin symbol: an overbar is `Bar`, `/` is `Over`, a
-/// prime is `P`, a name that would begin with a digit begins with `_`, and a letter is upper case
-/// where it is the first letter of the symbol or follows `Bar`, `Over` or `P`.
-fn key_name(symbol: &str) -> String {
-    let mut name = String::new();
-    let mut upper = true;
-    for c in symbol.chars() {
-        match c {
-            '-' => {
-                name.push_str("Bar");
-                upper = true;
-            }
-            '/' => {
-                name.push_str("Over");
-                upper = true;
-            }
-            '\'' => {
-                name.push('P');
-                upper = true;
-            }
-            'm' => {
-                name.push(if upper { 'M' } else { 'm' });
-                upper = false;
-            }
-            '0'..='9' => name.push(c),
-            _ => panic!("a short symbol of digits, m, -, / and ': {symbol}"),
-        }
-    }
-    if name.starts_with(|c: char| c.is_ascii_digit()) {
-        name.insert(0, '_');
-    }
-    name
-}
-
-fn class(symbol: &str) -> Option<CrystalClass> {
-    let name = key_name(symbol);
-    CrystalClass::ALL
-        .iter()
-        .copied()
-        .find(|c| format!("{c:?}") == name)
-}
-
-/// The magnetic point group of a key as ITC Vol. D writes it: a grey group as its class followed
-/// by `1'`.
-fn group(symbol: &str) -> MagneticPointGroup {
-    if let Some(c) = class(symbol) {
-        return MagneticPointGroup::White(c);
-    }
-    if let Some(c) = symbol.strip_suffix("1'").and_then(class) {
-        return MagneticPointGroup::Grey(c);
-    }
-    let name = key_name(symbol);
-    BlackWhitePointGroup::ALL
-        .iter()
-        .copied()
-        .find(|g| format!("{g:?}") == name)
-        .map_or_else(
-            || panic!("no group {symbol}"),
-            MagneticPointGroup::BlackWhite,
-        )
-}
 
 /// An operation as the symbols of Table 1.5.2.3 describe it: the symbol of its kind, whether it
 /// is combined with time reversal, and the direction of its axis (for a reflection its normal) as
