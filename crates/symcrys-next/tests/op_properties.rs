@@ -21,12 +21,21 @@ const GENERATORS: [[[i64; 3]; 3]; 6] = [
     [[1, 1, 0], [0, 1, 0], [0, 0, 1]],
 ];
 
-fn linear() -> impl Strategy<Value = Matrix<i64, 3>> {
-    prop::collection::vec(0..GENERATORS.len(), 0..5).prop_map(|word| {
+/// The generators of the cubic point group m-3m among them: 3 along [111], 4 along [001], -1 and
+/// m along [1-10]. The group keeps the face-centred and the body-centred cubic lattices.
+const CUBIC: [usize; 4] = [0, 1, 2, 4];
+
+/// Products of up to four of the generators `among`.
+fn word(among: &'static [usize]) -> impl Strategy<Value = Matrix<i64, 3>> {
+    prop::collection::vec(prop::sample::select(among), 0..5).prop_map(|word| {
         word.iter().fold(Matrix::<i64, 3>::identity(), |m, &g| {
             m.checked_mul(&Matrix::new(GENERATORS[g])).unwrap()
         })
     })
+}
+
+fn linear() -> impl Strategy<Value = Matrix<i64, 3>> {
+    word(&[0, 1, 2, 3, 4, 5])
 }
 
 fn rational() -> impl Strategy<Value = Rational> {
@@ -38,20 +47,61 @@ fn rational_vector() -> impl Strategy<Value = Vector<Rational, 3>> {
     prop::array::uniform3(rational()).prop_map(Vector::new)
 }
 
-fn operation() -> impl Strategy<Value = AffineOp<3, Magnetic>> {
-    (linear(), rational_vector(), any::<bool>())
+fn operation_of(
+    linear: impl Strategy<Value = Matrix<i64, 3>>,
+) -> impl Strategy<Value = AffineOp<3, Magnetic>> {
+    (linear, rational_vector(), any::<bool>())
         .prop_map(|(w, t, r)| SymOp::new(w, t, Magnetic(r)).unwrap())
 }
 
-/// A change of coordinates (P, p): P of determinant ±1 in a third of the cases, else with
-/// rational entries; p rational.
+fn operation() -> impl Strategy<Value = AffineOp<3, Magnetic>> {
+    operation_of(linear())
+}
+
+/// An operation of the cubic point group m-3m with a rational translation.
+fn cubic_operation() -> impl Strategy<Value = AffineOp<3, Magnetic>> {
+    operation_of(word(&CUBIC))
+}
+
+/// A change of coordinates (P, p) with P of determinant ±1 and p rational: every operation is an
+/// integer matrix in the new basis.
 fn change() -> impl Strategy<Value = CoordinateChange<3>> {
-    let rational_p = prop::array::uniform3(prop::array::uniform3(rational()))
-        .prop_map(Matrix::new)
-        .prop_filter("not singular", |p| !p.is_singular());
-    let integer_p = linear().prop_map(|w| w.to_rational().unwrap());
-    (prop_oneof![integer_p, rational_p], rational_vector())
+    (linear(), rational_vector())
+        .prop_map(|(p, s)| CoordinateChange::new(p.to_rational().unwrap(), s).unwrap())
+}
+
+/// A change of coordinates (P, p) between a cubic cell and a cell of the lattice it spans or of
+/// one of its sublattices, p rational, under which the operations of m-3m stay integer matrices:
+/// F → P and I → P (ITA 2016 Table 1.5.1.1), and the P of determinant 2 of a pin of symcrys.
+fn centring_change() -> impl Strategy<Value = CoordinateChange<3>> {
+    let h = Rational::new(1, 2).unwrap();
+    let (z, o, m) = (Rational::ZERO, Rational::ONE, -h);
+    let cells = vec![
+        Matrix::new([[z, h, h], [h, z, h], [h, h, z]]),
+        Matrix::new([[m, h, h], [h, m, h], [h, h, m]]),
+        Matrix::new([[z, o, o], [o, z, o], [o, o, z]]),
+    ];
+    (prop::sample::select(cells), rational_vector())
         .prop_map(|(p, s)| CoordinateChange::new(p, s).unwrap())
+}
+
+/// The change of a product is the product of the changes; the change commutes with the action on
+/// points and is undone by the inverse change.
+fn check_homomorphism(
+    a: &AffineOp<3, Magnetic>,
+    b: &AffineOp<3, Magnetic>,
+    c: &CoordinateChange<3>,
+    x: &Vector<Rational, 3>,
+) -> Result<(), TestCaseError> {
+    let (a2, b2) = (a.transformed(c).unwrap(), b.transformed(c).unwrap());
+    let ab = a.compose(b).unwrap();
+    prop_assert_eq!(ab.transformed(c), a2.compose(&b2));
+    // The image of a point, in the new coordinates.
+    let image = c.point(&a.point(x).unwrap()).unwrap();
+    prop_assert_eq!(a2.point(&c.point(x).unwrap()), Ok(image));
+    prop_assert_eq!(a2.transformed(&c.inverse().unwrap()), Ok(*a));
+    prop_assert_eq!(a2.reverses_time(), a.reverses_time());
+    Ok(())
 }
 
 proptest! {
@@ -101,23 +151,40 @@ proptest! {
         c in change(),
         x in rational_vector(),
     ) {
-        let (Ok(a2), Ok(b2)) = (a.transformed(&c), b.transformed(&c)) else {
-            // P keeps no lattice that the operations keep.
-            return Ok(());
-        };
-        let ab = a.compose(&b).unwrap();
-        prop_assert_eq!(ab.transformed(&c), a2.compose(&b2));
-        // The image of a point, in the new coordinates.
-        let image = c.point(&a.point(&x).unwrap()).unwrap();
-        prop_assert_eq!(a2.point(&c.point(&x).unwrap()), Ok(image));
-        prop_assert_eq!(a2.transformed(&c.inverse().unwrap()), Ok(a));
-        prop_assert_eq!(a2.reverses_time(), a.reverses_time());
+        check_homomorphism(&a, &b, &c, &x)?;
     }
 
     #[test]
-    fn point_operations_change_as_affine_ones(w in linear(), c in change()) {
+    fn a_change_to_a_centred_or_primitive_cubic_cell_is_a_homomorphism(
+        a in cubic_operation(),
+        b in cubic_operation(),
+        c in centring_change(),
+        x in rational_vector(),
+    ) {
+        check_homomorphism(&a, &b, &c, &x)?;
+    }
+
+    #[test]
+    fn point_operations_change_as_affine_ones(
+        w in word(&CUBIC),
+        c in prop_oneof![change(), centring_change()],
+    ) {
         let point = PointOp::<3>::new(w, (), NonMagnetic).unwrap();
-        prop_assert_eq!(point.transformed(&c), point.to_affine().transformed(&c));
+        let changed = point.transformed(&c);
+        prop_assert!(changed.is_ok());
+        prop_assert_eq!(changed, point.to_affine().transformed(&c));
+    }
+
+    #[test]
+    fn a_change_that_keeps_no_lattice_of_the_operation_is_refused(w in word(&CUBIC)) {
+        // P = diag(2, 1, 1) doubles a: an operation that maps a onto b or c is no integer matrix
+        // in the new basis.
+        let two = Rational::integer(2).unwrap();
+        let (z, o) = (Rational::ZERO, Rational::ONE);
+        let c = CoordinateChange::of_basis(Matrix::new([[two, z, z], [z, o, z], [z, z, o]])).unwrap();
+        let point = PointOp::<3>::new(w, (), NonMagnetic).unwrap();
+        let keeps_a = w[(1, 0)] == 0 && w[(2, 0)] == 0;
+        prop_assert_eq!(point.transformed(&c).is_ok(), keeps_a, "{:?}", w);
     }
 
     #[test]

@@ -1,10 +1,13 @@
-//! Symmetry operations of any dimension: a linear part in the lattice basis, a translation part
+//! Symmetry operations in one, two and three dimensions: a linear part in the lattice basis, a translation part
 //! (none for point operations, rational for affine ones) and a time-reversal part (none for groups
 //! without time reversal).
 //!
 //! An operation (W, w) maps the point x to Wx + w; W is an integer matrix of determinant ±1 in
 //! the lattice basis. The product (W₁, w₁)(W₂, w₂) is (W₁W₂, W₁w₂ + w₁), the operation (W₂, w₂)
-//! applied first.
+//! applied first: (W₁, w₁) applied to W₂x + w₂.
+//!
+//! The arithmetic is exact. An [`Error::Overflow`] means that an entry of the result, or a value
+//! on the way to it (a product or partial sum of the rational arithmetic), does not fit.
 
 use std::fmt::Debug;
 use std::hash::Hash;
@@ -49,11 +52,13 @@ pub trait TranslationPart<const N: usize>:
 
 /// No time reversal: an operation of a group without time reversal. It has no size.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+#[must_use]
 pub struct NonMagnetic;
 
 /// The time reversal of an operation of a magnetic group: `Magnetic(true)` where the operation is
 /// combined with time reversal (its symbol carries a prime), `Magnetic(false)` where it is not.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+#[must_use]
 pub struct Magnetic(pub bool);
 
 impl sealed::TimeReversalPart for NonMagnetic {
@@ -145,9 +150,16 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] where W does not have determinant ±1.
+    /// [`Error::InvalidInput`] where W does not have determinant ±1; [`Error::Overflow`] for an
+    /// entry `i64::MIN`, which has no negation (the inverse of [[1, −2⁶³], [0, 1]] is
+    /// [[1, 2⁶³], [0, 1]]).
     pub fn new(linear: Matrix<i64, N>, translation: W, time_reversal: T) -> Result<Self> {
         assert_small::<N>();
+        if linear.rows().iter().flatten().any(|&x| x == i64::MIN) {
+            return Err(Error::Overflow {
+                operation: OPERATION,
+            });
+        }
         if !linear.is_unimodular() {
             return Err(Error::InvalidInput {
                 operation: OPERATION,
@@ -201,7 +213,7 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] where an entry does not fit.
+    /// [`Error::Overflow`] where an entry, or a value on the way to it, does not fit.
     pub fn compose(&self, other: &Self) -> Result<Self> {
         Ok(Self {
             linear: self.linear.checked_mul(&other.linear)?,
@@ -221,7 +233,7 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] where an entry does not fit.
+    /// [`Error::Overflow`] where an entry, or a value on the way to it, does not fit.
     pub fn inverse(&self) -> Result<Self> {
         let linear = self.linear.unimodular_inverse()?;
         Ok(Self {
@@ -235,7 +247,7 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] where a component does not fit.
+    /// [`Error::Overflow`] where a component, or a value on the way to it, does not fit.
     pub fn point(&self, x: &Vector<Rational, N>) -> Result<Vector<Rational, N>> {
         self.linear
             .to_rational()?
@@ -243,10 +255,12 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
             .checked_add(&sealed::TranslationPart::vector(&self.translation))
     }
 
-    /// The image Wx + w of the point x in floating point: the entries of W and w rounded once to
-    /// the nearest `f64`, each component one sum with an exponent of 32 bits, so that a result
-    /// within the range of `f64` is given even where a plain computation would overflow on the
-    /// way.
+    /// The image Wx + w of the point x in floating point: the entries of W and of w converted to
+    /// `f64` ([`Rational::to_f64`]), each component the products and sums in a fixed order, each
+    /// rounded with an exponent of 32 bits, so that a result within the range of `f64` is given
+    /// even where a plain computation would overflow on the way. The result is exact where every
+    /// value is a binary fraction that `f64` holds, and can differ from the correctly rounded
+    /// image by a unit in the last place otherwise.
     ///
     /// # Errors
     ///
@@ -277,7 +291,8 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     }
 
     /// The image of the face (hkl): the plane h·x = c is carried onto h·W⁻¹·x′ = c′, so that its
-    /// indices become (hkl)W⁻¹, as a column W⁻ᵀ(hkl). It keeps the incidence of planes and
+    /// indices become (hkl)W⁻¹, as a column W⁻ᵀ(hkl) (Miller indices are coordinates in the
+    /// reciprocal basis; symcrys `docs/conventions.md`, "Orbits"). It keeps the incidence of planes and
     /// directions: the image of (hkl) holds the image of `[uvw]` where (hkl) holds `[uvw]`.
     ///
     /// # Errors
@@ -300,7 +315,7 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     }
 
     /// The operation in the coordinate system the change (P, p) leads to:
-    /// W′ = P⁻¹WP, w′ = P⁻¹(w + (W − I)p) (ITA 2016 § 1.5.2, eqs. (1.5.2.12) and (1.5.2.13)), the
+    /// W′ = P⁻¹WP, w′ = P⁻¹(w + (W − I)p) (ITA 2016 § 1.5.2, eqs. (1.5.2.12) and (1.5.2.13), p. 84), the
     /// time reversal kept. The result is affine: a point operation (W, 0) whose fixed point, the
     /// old origin, is not the new origin has a translation part in the new coordinates.
     ///
@@ -308,8 +323,9 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     ///
     /// [`Error::InvalidInput`] where the origin shift is in floating point (the change of an
     /// operation is exact), and where W′ is not an integer matrix: P is then no change between
-    /// bases of a lattice that the operation keeps; [`Error::Overflow`] where an entry does not
-    /// fit.
+    /// bases of a lattice that the operation keeps; [`Error::Overflow`] where an entry, or a
+    /// value on the way to it (P⁻¹W, (W − I)p), does not fit, which is decided before whether W′
+    /// is an integer matrix.
     pub fn transformed(&self, change: &CoordinateChange<N>) -> Result<AffineOp<N, T>> {
         let OriginShift::Exact(p) = change.origin_shift() else {
             return Err(Error::InvalidInput {
@@ -387,8 +403,8 @@ mod tests {
 
     #[test]
     fn products_of_affine_operations_compose_the_translations() {
-        // 2₁ along [001] at x = y = 0 after the translation (1/2, 0, 0): x, y, z → −x + 1/2,
-        // −y, z + 1/2.
+        // The translation (1/2, 0, 0) followed by the screw rotation 2₁ along [001] at x = y = 0,
+        // −x, −y, z + 1/2: x, y, z → −x − 1/2, −y, z + 1/2.
         let screw = AffineOp::<3>::new(
             Matrix::new([[-1, 0, 0], [0, -1, 0], [0, 0, 1]]),
             Vector::new([Rational::ZERO, Rational::ZERO, r(1, 2)]),
@@ -456,10 +472,10 @@ mod tests {
     }
 
     #[test]
-    fn points_in_floating_point_are_the_exact_images_rounded() {
+    fn points_in_floating_point_are_exact_for_binary_fractions_and_finite_or_refused() {
         let screw = AffineOp::<3>::new(
             Matrix::new([[0, -1, 0], [1, -1, 0], [0, 0, 1]]),
-            Vector::new([Rational::ZERO, Rational::ZERO, r(1, 3)]),
+            Vector::new([Rational::ZERO, Rational::ZERO, r(1, 4)]),
             NonMagnetic,
         )
         .unwrap();
@@ -536,6 +552,10 @@ mod tests {
 
     #[test]
     fn entries_that_do_not_fit_are_overflow() {
+        assert!(matches!(
+            PointOp::<2>::new(Matrix::new([[1, i64::MIN], [0, 1]]), (), NonMagnetic),
+            Err(Error::Overflow { .. })
+        ));
         let big = 1_i64 << 62;
         let shear = point_op([[1, big, 0], [0, 1, 0], [0, 0, 1]]);
         assert!(matches!(
