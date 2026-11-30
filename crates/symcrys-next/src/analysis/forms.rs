@@ -164,13 +164,16 @@ fn listed<T>(table: &[(CrystalClass, usize, Vec<T>)], s: Setting<CrystalClass>) 
 
 /// A positive definite form whose average over a holohedry is the reciprocal metric of a cell of
 /// its family with no special ratio of lengths and no special angle, so that no form is special
-/// by the metric: with c = a a tetragonal dipyramid on (h0l) could be an octahedron. The ratios of
-/// its averages (5 : 7 : 11 orthorhombic, 6 : 11 tetragonal) are no ratios of squares.
-const GENERAL_FORM: [[i64; 3]; 3] = [[5, 1, 2], [1, 7, 3], [2, 3, 11]];
+/// by the metric: with c = a a tetragonal dipyramid on (hhl) could be an octahedron. Its averages
+/// are 5 : 7 : 13 (orthorhombic), 6 : 13 (tetragonal) and a*² : c*² = 22 : 39 with γ* = 60°
+/// (hexagonal), which make no two faces of a form orthogonal or of equal angle by accident; the
+/// tests check that the kinds of the forms of small faces do not depend on the general form.
+/// Sample data of the computation, not a tolerance.
+const GENERAL_FORM: [[i64; 3]; 3] = [[5, 1, 2], [1, 7, 3], [2, 3, 13]];
 
 /// The coefficients of the sample faces of a subspace of dimension 1, 2 and 3 in its basis: small
 /// and in general position, so that the face of least site symmetry in the holohedry is among
-/// them.
+/// them. Sample data of the computation, not a tolerance.
 const SAMPLES: [&[&[i64]]; 3] = [
     &[&[1]],
     &[&[1, 3], &[3, 1], &[2, 5], &[5, 2]],
@@ -180,7 +183,8 @@ const SAMPLES: [&[&[i64]]; 3] = [
 /// The kind of a form and, for the cubic forms on (hhl), the condition that tells it apart.
 type Kind = (CrystalFormType, Option<HhlCondition>);
 
-/// The geometry that tells apart two kinds of equal number of faces and eigensymmetry (ITA 2016
+/// Vocabulary (GUIDE.md §3), part of the definition of the kinds: the geometry that tells apart
+/// two kinds of equal number of faces and eigensymmetry (ITA 2016
 /// Table 3.2.1.3, pp. 724–726): the order of the rotation of the eigensymmetry about the normal of
 /// a mirror through the first face (a prism from a dipyramid: the mirror normal to the axis of a
 /// prism), and for the cubic forms on (hhl) the condition.
@@ -343,8 +347,9 @@ fn image(t: &Matrix<Rational, 3>, h: &Vector<Rational, 3>) -> Vector<Rational, 3
 
 /// The eigensymmetry of a form: every linear map T, orthogonal in the reciprocal metric `metric`,
 /// that permutes its faces (h ↦ h·T); for faces in one plane the map keeps the normal of the plane
-/// up to its sign. The faces of an orbit of a class have equal length in a metric of its family,
-/// so that T is rational. Three faces or more.
+/// up to its sign. T maps rational faces onto rational faces, so it is rational; the faces of an
+/// orbit of a class have equal length in a metric of its family, so that matching their mutual
+/// products makes T orthogonal. Three faces or more.
 fn eigensymmetry(faces: &[[i64; 3]], metric: &Matrix<i64, 3>) -> Vec<Matrix<Rational, 3>> {
     let dot = |a: [i64; 3], b: [i64; 3]| -> i64 {
         Vector::new(a)

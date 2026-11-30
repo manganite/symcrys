@@ -18,7 +18,8 @@ impl FromStr for CrystalFormType {
     type Err = Error;
 
     /// Reads the key as [`Display`](fmt::Display) writes it, in any case and with spaces for the
-    /// `-` (`Tetragonal prism`), spaces around it allowed.
+    /// `-` (`Tetragonal prism`), spaces around it allowed; the other names of a kind
+    /// ([`CrystalFormType::names`]: `hexahedron` for the cube) are not keys.
     ///
     /// # Errors
     ///

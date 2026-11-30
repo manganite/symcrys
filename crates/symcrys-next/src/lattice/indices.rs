@@ -372,7 +372,7 @@ impl IndexForm {
 }
 
 impl fmt::Display for IndexForm {
-    /// The terms with a positive coefficient first, as ITA writes them, each part in the order h,
+    /// The terms with a non-negative coefficient first, as ITA writes them, each part in the order h,
     /// k, l, constant: `h`, `-2h`, `2k-h`, `-h-k`, `0`; a letter that is named with the coefficient
     /// 0 as `0h`; `i` or `-i` where it was read so.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

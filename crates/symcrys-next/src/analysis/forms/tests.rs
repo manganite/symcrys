@@ -92,3 +92,69 @@ fn the_metric_has_no_special_ratio() {
     work.metric = Matrix::new([[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
     assert_eq!(work.form_type(&faces).0, CrystalFormType::Octahedron);
 }
+
+/// The kind of a form does not depend on the general metric: in another general form the kinds of
+/// the forms of every small face are the same, so that none is special by the metric.
+#[test]
+fn no_small_face_is_special_by_the_metric() {
+    let other = Matrix::new([[7, 2, 1], [2, 5, 1], [1, 1, 17]]);
+    for &class in CrystalClass::ALL {
+        for &s in class.settings() {
+            let work = Work::new(s);
+            let mut second = Work::new(s);
+            second.metric = work
+                .holohedry
+                .iter()
+                .fold(Matrix::new([[0; 3]; 3]), |sum, w| {
+                    let w = Matrix::new(*w);
+                    let term = w
+                        .checked_mul(&other)
+                        .and_then(|m| m.checked_mul(&w.transpose()))
+                        .unwrap();
+                    Matrix::new(std::array::from_fn(|i| {
+                        std::array::from_fn(|j| sum.rows()[i][j] + term.rows()[i][j])
+                    }))
+                });
+            for h in (-2..=2_i64)
+                .flat_map(|a| (-2..=2).flat_map(move |b| (-2..=2).map(move |c| [a, b, c])))
+                .filter(|h| h != &[0, 0, 0])
+            {
+                let faces = work.face_orbit(h);
+                assert_eq!(
+                    work.form_type(&faces).0,
+                    second.form_type(&faces).0,
+                    "{class:?} {} {h:?}",
+                    s.index()
+                );
+            }
+        }
+    }
+}
+
+/// In a hexagonal metric with c*² = 3a*²/2 the rhombohedron {111} of `-31m` would be a cube.
+#[test]
+fn a_rhombohedron_is_no_cube() {
+    let work = Work::new(CrystalClass::Bar3M.setting(2).unwrap());
+    let faces = work.face_orbit([1, 1, 1]);
+    assert_eq!(work.form_type(&faces).0, CrystalFormType::Rhombohedron);
+}
+
+/// A setting ITA does not print has the forms of the setting it is derived from, position by
+/// position, with the same kinds and letters.
+#[test]
+fn a_derived_setting_has_the_forms_of_its_source() {
+    for &class in CrystalClass::ALL {
+        for &s in class.settings() {
+            let Some((from, _)) = s.derivation() else {
+                continue;
+            };
+            let kinds = |s: Setting<CrystalClass>| -> Vec<(char, bool, CrystalFormType)> {
+                s.crystal_forms()
+                    .iter()
+                    .map(|f| (f.letter(), f.is_basic(), f.form_type()))
+                    .collect()
+            };
+            assert_eq!(kinds(s), kinds(from), "{class:?} {}", s.index());
+        }
+    }
+}
