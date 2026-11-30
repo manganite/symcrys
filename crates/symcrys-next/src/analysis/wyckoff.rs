@@ -167,14 +167,14 @@ fn listed(table: &Table, s: Setting<CrystalClass>) -> &[&'static str] {
         .map_or(&[], |(_, _, l)| l)
 }
 
-type Basis = Vec<[i64; 3]>;
+pub(super) type Basis = Vec<[i64; 3]>;
 
-fn rows(op: &PointOp<3>) -> [[i64; 3]; 3] {
+pub(super) fn rows(op: &PointOp<3>) -> [[i64; 3]; 3] {
     *op.linear_part().rows()
 }
 
 /// The entries of the operations and vectors of a class are small: no product overflows.
-const SMALL: &str = "the operations and subspaces of a class have small entries";
+pub(super) const SMALL: &str = "the operations and subspaces of a class have small entries";
 
 /// W·v.
 fn apply(w: &[[i64; 3]; 3], v: [i64; 3]) -> [i64; 3] {
@@ -185,7 +185,7 @@ fn apply(w: &[[i64; 3]; 3], v: [i64; 3]) -> [i64; 3] {
 }
 
 /// h·W: a face (a row) carried by the transpose; over a group the same set as h·W⁻¹.
-fn apply_to_face(w: &[[i64; 3]; 3], h: [i64; 3]) -> [i64; 3] {
+pub(super) fn apply_to_face(w: &[[i64; 3]; 3], h: [i64; 3]) -> [i64; 3] {
     *Matrix::new(*w)
         .transpose()
         .checked_apply(&Vector::new(h))
@@ -194,7 +194,7 @@ fn apply_to_face(w: &[[i64; 3]; 3], h: [i64; 3]) -> [i64; 3] {
 }
 
 /// Whether the setting writes faces with Bravais–Miller indices: hexagonal axes.
-fn bravais_miller(setting: Setting<CrystalClass>) -> bool {
+pub(super) fn bravais_miller(setting: Setting<CrystalClass>) -> bool {
     matches!(
         setting.key().crystal_system(),
         CrystalSystem::Trigonal | CrystalSystem::Hexagonal
@@ -214,7 +214,7 @@ fn transpose_minus_identity(w: &[[i64; 3]; 3]) -> Vec<[i64; 3]> {
 }
 
 /// The canonical form of a subspace, its reduced echelon form.
-fn key(basis: &[[i64; 3]]) -> Basis {
+pub(super) fn key(basis: &[[i64; 3]]) -> Basis {
     primitive_echelon(basis).0
 }
 
@@ -226,7 +226,7 @@ fn stabiliser(ops: &[[[i64; 3]; 3]], basis: &[[i64; 3]]) -> Vec<usize> {
 }
 
 /// The orbit of a subspace, each once, in the order the operations reach it, by canonical form.
-fn orbit(
+pub(super) fn orbit(
     ops: &[[[i64; 3]; 3]],
     basis: &[[i64; 3]],
     image: fn(&[[i64; 3]; 3], [i64; 3]) -> [i64; 3],
@@ -245,7 +245,7 @@ fn orbit(
 /// echelon form, the smallest greatest coefficient, then the fewest negative coefficients, then
 /// the fewest non-zero ones, then the earliest pivots, then the greatest coefficients in reading
 /// order.
-fn point_rank(basis: &[[i64; 3]]) -> Vec<i64> {
+pub(super) fn point_rank(basis: &[[i64; 3]]) -> Vec<i64> {
     let (rows, pivots) = primitive_echelon(basis);
     let flat: Vec<i64> = rows.iter().flatten().copied().collect();
     let mut rank = vec![
@@ -260,7 +260,7 @@ fn point_rank(basis: &[[i64; 3]]) -> Vec<i64> {
 
 /// The order of the rule for faces with hexagonal or rhombohedral axes: the smallest greatest
 /// coefficient, then the greatest coefficients in reading order.
-fn face_rank(basis: &[[i64; 3]]) -> Vec<i64> {
+pub(super) fn face_rank(basis: &[[i64; 3]]) -> Vec<i64> {
     let flat: Vec<i64> = primitive_echelon(basis)
         .0
         .iter()
@@ -304,7 +304,7 @@ fn coordinate_matrix(basis: &[[i64; 3]]) -> [[i64; 3]; 3] {
 /// A face as ITA writes it: numbers for a single face, otherwise the indices as linear forms in
 /// the parameters named after the pivots (h, k, l), a sum with its positive terms first (`2k-h`);
 /// with hexagonal axes Bravais–Miller indices, `i` where it is −h − k of two parameters.
-fn format_face(basis: &[[i64; 3]], bravais_miller: bool) -> String {
+pub(super) fn format_face(basis: &[[i64; 3]], bravais_miller: bool) -> String {
     let (rows, pivots) = primitive_echelon(basis);
     let names = ['h', 'k', 'l'];
     let components: Vec<Vec<i64>> = (0..3)
