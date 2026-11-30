@@ -146,6 +146,84 @@ pub(crate) fn hermite(rows: &[Vec<i64>], columns: usize) -> Result<Hermite> {
     Ok(Hermite { basis, pivots })
 }
 
+/// The reduced row echelon form of a set of vectors of dimension 3 over the rationals, each row
+/// scaled to coprime integers with a positive pivot, and the columns of the pivots: the same for
+/// every set that spans the same subspace. For the small vectors of a point group (entries far below
+/// 2⁶³), so that no value on the way overflows.
+///
+/// # Panics
+///
+/// Where a value on the way does not fit, a fault of the caller in the crate.
+pub(crate) fn primitive_echelon(vectors: &[[i64; 3]]) -> (Vec<[i64; 3]>, Vec<usize>) {
+    const SMALL: &str = "the vectors of a point group have small entries";
+    let primitive = |v: [i128; 3]| -> [i128; 3] {
+        let g = v.iter().fold(0_i128, |g, &x| gcd_i128(g, x));
+        if g == 0 { v } else { v.map(|x| x / g) }
+    };
+    let mut m: Vec<[i128; 3]> = vectors
+        .iter()
+        .map(|v| v.map(i128::from))
+        .filter(|v| v != &[0, 0, 0])
+        .collect();
+    let mut pivots = Vec::new();
+    let mut r = 0;
+    for c in 0..3 {
+        if r == m.len() {
+            break;
+        }
+        let Some(p) = (r..m.len()).find(|&i| m[i][c] != 0) else {
+            continue;
+        };
+        m.swap(r, p);
+        if m[r][c] < 0 {
+            m[r] = m[r].map(|x| -x);
+        }
+        for i in 0..m.len() {
+            if i == r || m[i][c] == 0 {
+                continue;
+            }
+            let (a, b) = (m[r][c], m[i][c]);
+            let row = m[r];
+            m[i] = primitive(std::array::from_fn(|j| a * m[i][j] - b * row[j]));
+        }
+        m[r] = primitive(m[r]);
+        pivots.push(c);
+        r += 1;
+    }
+    let rows = m[..r]
+        .iter()
+        .map(|row| row.map(|x| i64::try_from(x).expect(SMALL)))
+        .collect();
+    (rows, pivots)
+}
+
+/// A basis of the integer vectors v with A·v = 0 for the rows A, each primitive.
+pub(crate) fn nullspace(rows: &[[i64; 3]]) -> Vec<[i64; 3]> {
+    let (e, pivots) = primitive_echelon(rows);
+    (0..3)
+        .filter(|c| !pivots.contains(c))
+        .map(|free| {
+            // v[free] = L, v[pivot p] = −e[i][free]·L / e[i][p], L the lcm of the pivots.
+            let l = e.iter().enumerate().fold(1_i128, |acc, (i, row)| {
+                let p = i128::from(row[pivots[i]]);
+                acc / gcd_i128(acc, p) * p
+            });
+            let mut v = [0_i128; 3];
+            v[free] = l;
+            for (i, row) in e.iter().enumerate() {
+                v[pivots[i]] = -i128::from(row[free]) * l / i128::from(row[pivots[i]]);
+            }
+            let g = v.iter().fold(0_i128, |g, &x| gcd_i128(g, x));
+            v.map(|x| i64::try_from(x / g).expect("the null space of a point group is small"))
+        })
+        .collect()
+}
+
+fn gcd_i128(a: i128, b: i128) -> i128 {
+    i128::try_from(super::integer::gcd_u128(a.unsigned_abs(), b.unsigned_abs()))
+        .expect("the entries of a point group are small")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

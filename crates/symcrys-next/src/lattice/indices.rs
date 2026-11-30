@@ -255,7 +255,8 @@ pub fn zone_axis(h1: Hkl, h2: Hkl) -> Result<Option<Uvw>> {
 ///
 /// A form read from text also knows which letters the text names: as in symcrys, a value is needed
 /// for every letter it names (`h-h` needs h, `i` needs h and k), even where the coefficients
-/// cancel. Such a letter is part of the form: it is written as `0h` and compared.
+/// cancel. Such a letter is part of the form: it is written as `0h` and compared. A form read as
+/// `i` is written `i` again, as ITA writes the third of four indices.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct IndexForm {
     h: i64,
@@ -263,6 +264,7 @@ pub struct IndexForm {
     l: i64,
     constant: i64,
     named: [bool; 3],
+    written_i: bool,
 }
 
 /// The values of h, k, l substituted into symbolic Miller indices; only the letters the indices
@@ -304,6 +306,7 @@ impl IndexForm {
             l,
             constant,
             named: [h != 0, k != 0, l != 0],
+            written_i: false,
         })
     }
 
@@ -353,8 +356,11 @@ impl IndexForm {
 
 impl fmt::Display for IndexForm {
     /// The terms in the order h, k, l, constant: `h`, `-2h`, `-h+2k`, `0`; a letter that is named
-    /// with the coefficient 0 as `0h`.
+    /// with the coefficient 0 as `0h`; `i` where it was read as `i`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.written_i {
+            return f.write_str("i");
+        }
         let mut first = true;
         let terms = [
             (self.h, "h", self.named[0]),
@@ -464,6 +470,7 @@ impl FromStr for IndexForm {
             fit(constant, operation)?,
         )?;
         form.named = named;
+        form.written_i = s == "i";
         Ok(form)
     }
 }
@@ -678,8 +685,18 @@ mod tests {
         assert_eq!(cancelled.to_string(), "0h,0,l");
         assert_eq!(cancelled.to_string().parse(), Ok(cancelled));
         assert_ne!(cancelled, "0,0,l".parse().unwrap());
+        // i is written as it was read, as ITA writes it, and stands for -h-k.
         let i: SymbolicIndices = "h,k,i,l".parse().unwrap();
-        assert_eq!(i.to_string(), "h,k,-h-k,l");
+        assert_eq!(i.to_string(), "h,k,i,l");
+        assert_eq!(i.to_string().parse(), Ok(i));
+        let spelled: SymbolicIndices = "h,k,-h-k,l".parse().unwrap();
+        assert_eq!(spelled.to_string(), "h,k,-h-k,l");
+        let values = MillerValues {
+            h: Some(3),
+            k: Some(2),
+            l: Some(1),
+        };
+        assert_eq!(i.substitute(values), spelled.substitute(values));
         let min = MillerValues {
             h: Some(i64::MIN),
             k: None,
