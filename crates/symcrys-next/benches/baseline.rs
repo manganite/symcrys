@@ -17,7 +17,9 @@ use symcrys::{
     CartesianOperation, PointGroupKey, SettingOptions, SymbolForm, SymbolOptions, TensorKind,
     TensorPropertyName, TensorSpec,
 };
-use symcrys_next::catalogue::{CatalogueKey, CrystalClass, Setting};
+use symcrys_next::catalogue::{
+    BlackWhitePointGroup, CatalogueKey, CrystalClass, MagneticPointGroup, Setting,
+};
 use symcrys_next::lattice::{CoordinateChange, LatticeCell, RhombohedralCell, cell_transformation};
 use symcrys_next::math::{Matrix, Rational, Vector};
 use symcrys_next::tolerances::Tolerance;
@@ -364,7 +366,7 @@ fn cases() -> Vec<Case> {
                 call(|| {
                     black_box(CrystalClass::Bar3M)
                         .setting(3)
-                        .map(Setting::operations)
+                        .map(Setting::<CrystalClass>::operations)
                 })
             },
         },
@@ -376,6 +378,30 @@ fn cases() -> Vec<Case> {
                     CrystalClass::ALL
                         .iter()
                         .flat_map(|c| c.settings())
+                        .map(|s| s.operations().len())
+                        .sum::<usize>()
+                })
+            },
+        },
+        Case {
+            group: "New implementation: catalogue",
+            label: "magnetic operations(m'-3'm)",
+            setup: || {
+                call(|| {
+                    MagneticPointGroup::BlackWhite(black_box(BlackWhitePointGroup::MPBar3PM))
+                        .default_setting()
+                        .operations()
+                })
+            },
+        },
+        Case {
+            group: "New implementation: catalogue",
+            label: "operations of every setting of the 122 magnetic groups",
+            setup: || {
+                call(|| {
+                    MagneticPointGroup::ALL
+                        .iter()
+                        .flat_map(|g| g.settings())
                         .map(|s| s.operations().len())
                         .sum::<usize>()
                 })

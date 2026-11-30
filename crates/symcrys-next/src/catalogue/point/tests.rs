@@ -2,6 +2,7 @@
 //! data hold what the derivations rely on.
 
 use super::*;
+use crate::error::Error;
 
 #[test]
 fn every_class_is_at_its_ordinal() {

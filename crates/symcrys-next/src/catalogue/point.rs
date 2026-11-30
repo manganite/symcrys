@@ -5,8 +5,8 @@
 
 mod data;
 
-use super::{Cache, CatalogueKey, sealed};
-use crate::error::{Error, Result};
+use super::{Cache, CatalogueKey, Setting, sealed, select};
+use crate::error::Result;
 use crate::group::{Group, PointLaw};
 use crate::lattice::{CoordinateChange, UniqueAxis};
 use crate::math::Matrix;
@@ -162,36 +162,6 @@ pub enum LatticeAxes {
     Rhombohedral,
 }
 
-/// A setting of a group of a catalogue: the group placed in a coordinate system, one of those ITC
-/// prints. Settings are numbered from 1; setting 1 is the ITC default.
-///
-/// A setting is a handle: what it gives is computed once per group and handed out by reference.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[must_use]
-pub struct Setting<K> {
-    key: K,
-    index: u8,
-}
-
-impl<K: CatalogueKey> Setting<K> {
-    /// The group.
-    pub fn key(self) -> K {
-        self.key
-    }
-
-    /// The 1-based index of the setting.
-    #[must_use]
-    pub fn index(self) -> usize {
-        usize::from(self.index)
-    }
-
-    /// Whether this is the ITC default, setting 1.
-    #[must_use]
-    pub fn is_default(self) -> bool {
-        self.index == 1
-    }
-}
-
 /// What the catalogue derives for a crystal class, computed on first use.
 struct ClassEntry {
     settings: Box<[Setting<CrystalClass>]>,
@@ -234,17 +204,10 @@ impl CrystalClass {
     ///
     /// # Errors
     ///
-    /// [`Error::UnknownSetting`] where the class has no setting of that index.
+    /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) where the class has no setting of
+    /// that index.
     pub fn setting(self, index: usize) -> Result<Setting<Self>> {
-        let settings = self.settings();
-        index
-            .checked_sub(1)
-            .and_then(|i| settings.get(i))
-            .copied()
-            .ok_or(Error::UnknownSetting {
-                index,
-                count: settings.len(),
-            })
+        select(self.settings(), index)
     }
 
     /// The number of operations.

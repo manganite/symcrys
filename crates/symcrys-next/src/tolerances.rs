@@ -64,6 +64,9 @@ pub const CALLER_GROUP_ORDER: usize = 240;
 /// The largest order of a crystal class: `m-3m` has 48 operations.
 pub const CRYSTAL_CLASS_ORDER: usize = 48;
 
+/// The largest order of a magnetic point group: the grey group `m-3m1'` has 96 operations.
+pub const MAGNETIC_POINT_GROUP_ORDER: usize = 96;
+
 mod sealed {
     pub trait Sealed {}
 }
