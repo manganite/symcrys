@@ -1,7 +1,10 @@
 //! Questions asked of a group: site symmetry, orbits, Wyckoff positions, crystal forms, descriptions
 //! of operations, symmetry directions and the identification of a group.
 
+pub mod descriptions;
 pub(crate) mod elements;
 pub mod orbits;
 
+pub use descriptions::{DirectionElements, OperationDescription, OperationKind, Sense};
+pub use elements::lattice_symmetry_directions;
 pub use orbits::{Direction, OrbitEntry, SiteSymmetry};

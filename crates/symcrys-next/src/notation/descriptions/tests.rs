@@ -1,0 +1,34 @@
+//! A Seitz symbol reads back as the description it was written from, and malformed ones are
+//! refused.
+
+use super::*;
+use crate::catalogue::CatalogueKey;
+
+#[test]
+fn every_seitz_symbol_reads_back() {
+    for &group in MagneticPointGroup::ALL {
+        for &s in group.settings() {
+            for d in s.describe_operations() {
+                assert_eq!(d.to_string().parse::<OperationDescription>(), Ok(*d), "{d}");
+            }
+        }
+    }
+    for bad in [
+        "", "5", "2+_001", "3_111", "2", "1_001", "m_000", "3+111", "-2_001", "4-",
+    ] {
+        assert!(bad.parse::<OperationDescription>().is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn a_position_left_out_of_the_full_symbol_has_no_entry() {
+    let s = CrystalClass::_4.default_setting();
+    let positions = s.symmetry_directions();
+    assert_eq!(positions.len(), 3);
+    assert_eq!(positions[0].symbol, Some("4"));
+    assert_eq!((positions[1].symbol, positions[2].symbol), (None, None));
+    assert_eq!(
+        CrystalClass::_1.default_setting().symmetry_directions(),
+        &[] as &[SymmetryPosition]
+    );
+}

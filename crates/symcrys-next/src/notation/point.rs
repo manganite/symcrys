@@ -339,7 +339,7 @@ fn hermann_mauguin(
     let rhombohedral = axes == Some(LatticeAxes::Rhombohedral);
     let mut positions: Vec<String> = symmetry_directions(system, rhombohedral)
         .iter()
-        .map(|set| position(elements, direction(set[0])))
+        .map(|set| position(elements, direction(set[0].0)))
         .collect();
     if system == CrystalSystem::Cubic {
         if positions.last().is_some_and(|p| p == "1") {
