@@ -272,6 +272,31 @@ fn every_default_has_the_operators_of_the_table_of_magnetic_point_groups() {
     assert_eq!(ordinals, (64..122).collect::<Vec<_>>());
 }
 
+#[test]
+fn a_group_is_centrosymmetric_where_the_table_lists_the_inversion_without_time_reversal() {
+    let doc = Document::parse(&common::read("references/itc/vol-d-table-1.5.2.3.md"));
+    let table = &doc.tables().unwrap()[0];
+    let short = table.column("Short").unwrap();
+    let operators = table.column("Symmetry operators").unwrap();
+    let mut centrosymmetric = 0;
+    for row in &table.rows {
+        let g = group(&row[short]);
+        let inversion = row[operators].split(", ").any(|t| t == "-1");
+        assert_eq!(g.is_centrosymmetric(), inversion, "{}", row[short]);
+        // A grey group holds the operations of its class without time reversal.
+        if let MagneticPointGroup::White(class) = g {
+            assert_eq!(
+                MagneticPointGroup::Grey(class).is_centrosymmetric(),
+                inversion
+            );
+        }
+        centrosymmetric += usize::from(inversion);
+    }
+    // The 11 centrosymmetric classes and the 10 black-and-white groups that keep -1: m'm'm',
+    // 4/m'm'm' and the like list -1'.
+    assert_eq!(centrosymmetric, 21);
+}
+
 /// The directions along which the positions of a full symbol are read in the inventory of
 /// orientations: x, y, z for the monoclinic and orthorhombic groups, z, x, xy for the tetragonal
 /// ones and z, x, y for the trigonal and hexagonal ones, as lattice vectors.
@@ -356,7 +381,7 @@ fn the_settings_are_those_of_the_conventions() {
     // Monoclinic: unique axis b, c, a. Orthorhombic: the distinct orientations, six for 2'm'm.
     // Tetragonal, trigonal, hexagonal: two orientations where time reversal tells them apart,
     // and a trigonal group the setting with rhombohedral axes.
-    let counts: [(&[&str], usize); 6] = [
+    let counts: [(&[&str], usize); 5] = [
         (&["2'", "m'", "2'/m'", "2/m'", "2'/m"], 3),
         (&["2'2'2", "m'm'2", "mm'm'", "mmm'"], 3),
         (&["2'm'm"], 6),
@@ -368,7 +393,6 @@ fn the_settings_are_those_of_the_conventions() {
             2,
         ),
         (&["32'", "3m'", "-3m'", "-3'm'", "-3'm"], 3),
-        (&[], 1),
     ];
     for &g in BlackWhitePointGroup::ALL {
         let name = format!("{g:?}");
@@ -400,12 +424,15 @@ fn the_settings_are_those_of_the_conventions() {
         for (s, c) in grey.settings().iter().zip(class.settings()) {
             assert_eq!(s.class_setting(), *c);
         }
+        for (s, c) in white.settings().iter().zip(class.settings()) {
+            assert_eq!(s.class_setting(), *c);
+        }
     }
 }
 
 #[test]
 fn the_six_settings_of_2pmpm_are_those_print_uses() {
-    // Conventions, "The six settings of 2'm'm": setting, operations besides the identity.
+    // Conventions, "The six settings of 2'm'm": the operations of each setting in its order.
     let settings = [
         "1, 2'_x, m'_y, m_z",
         "1, m'_x, 2'_y, m_z",

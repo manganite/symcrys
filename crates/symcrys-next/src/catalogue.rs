@@ -33,7 +33,8 @@ pub trait CatalogueKey: sealed::Key + Copy + Eq + Hash + Debug + 'static {
 }
 
 /// A setting of a group of a catalogue: the group placed in a coordinate system, one of those ITC
-/// prints. Settings are numbered from 1; setting 1 is the ITC default.
+/// prints, or for a grey group one of its class (ITC Vol. D eq. (1.5.2.1), p. 110). Settings are
+/// numbered from 1; setting 1 is the ITC default.
 ///
 /// A setting is a handle: what it gives is computed once per group and handed out by reference.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

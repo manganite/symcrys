@@ -1,9 +1,13 @@
 //! The library data of the black-and-white point groups: the time-reversal assignment.
 //!
 //! A black-and-white group is its crystal class with half of the operations combined with time
-//! reversal. Its default setting is held as a setting of the class, the one whose frame ITC Vol. D
-//! Table 1.5.2.3 (pp. 111–112) prints the group in, and, for each of ITA's selected generators of
-//! that setting in their order, whether it is combined with time reversal. Dropping time reversal
+//! reversal. Its default setting is held as a setting of the class, the frame in which the short
+//! symbol of ITC Vol. D Table 1.5.2.3 (pp. 111–112), read along ITA's symmetry directions (ITA 2016
+//! Table 2.1.3.1, p. 151), describes the group: up to the tetragonal system the frame of the
+//! operators the table prints; for the trigonal and hexagonal groups, whose lateral operators it
+//! prints without axes, the frame follows from the symbol alone. With the setting, for each of
+//! ITA's selected generators of that setting in their order, whether it is combined with time
+//! reversal. Dropping time reversal
 //! maps the group one to one onto its class, so these generators generate the group, and its
 //! operations come in the order of the operations of the class.
 

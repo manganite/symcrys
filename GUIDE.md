@@ -276,10 +276,11 @@ and §5.
   tolerance.
 - **Keys are named after their family** as ITC names it: `CrystalClass`, `MagneticPointGroup`
   (white, grey and black-and-white), `BlackWhitePointGroup`, `PlaneGroup`, `PlanePointGroup`,
-  `FriezeGroup`, and so on for further families (`SpaceGroup`, `MagneticSpaceGroup`). A variant is
-  named after the short Hermann–Mauguin symbol: an overbar is `Bar`, `/` is `Over`, a prime `'` is
-  `P`, a name that would begin with a digit begins with `_`, and a letter is upper case where it is
-  the first letter of the symbol or follows `Bar`, `Over` or `P` (`MBar3M`, `_4POverMmmP`).
+  `FriezeGroup`, and so on for further families (`SpaceGroup`, `MagneticSpaceGroup`). A variant
+  that names one group is named after its short Hermann–Mauguin symbol: an overbar is `Bar`, `/`
+  is `Over`, a prime `'` is `P`, a name that would begin with a digit begins with `_`, and a letter
+  is upper case where it is the first letter of the symbol or the first letter after `Bar`, `Over`
+  or `P` (`MBar3M`, `_4Mm`, `_4POverMmmP`).
 - **Angles are `f64` in degrees** at the API: cell parameters and the results of angles between
   directions and planes.
 - **A floating-point result is finite or refused**: an input that is not finite is

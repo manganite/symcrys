@@ -25,6 +25,11 @@ fn every_assignment_reverses_time_on_half_of_the_operations_of_the_class() {
     for &group in BlackWhitePointGroup::ALL {
         let assignment = data::assignment(group);
         let class = assignment.class.setting(assignment.setting).unwrap();
+        // The settings of a monoclinic group are those of its class from setting 1 on, so its
+        // default is setting 1 of the class.
+        if assignment.class.crystal_system() == CrystalSystem::Monoclinic {
+            assert_eq!(assignment.setting, 1, "{group:?}");
+        }
         assert_eq!(
             assignment.reversed.len(),
             class.generators().len(),

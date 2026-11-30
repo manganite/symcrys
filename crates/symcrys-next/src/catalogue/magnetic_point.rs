@@ -23,6 +23,16 @@ use crate::tolerances::MAGNETIC_POINT_GROUP_ORDER;
 ///
 /// A variant is named after the short Hermann–Mauguin symbol of the group by the rule of
 /// [`CrystalClass`], with a prime `'` written `P`, after which a letter is upper case too.
+///
+/// The key names the group; its settings, operations and properties are asked of it as a
+/// magnetic point group:
+///
+/// ```
+/// use symcrys_next::catalogue::{BlackWhitePointGroup, MagneticPointGroup};
+///
+/// let group = MagneticPointGroup::from(BlackWhitePointGroup::_2PMPM);
+/// assert_eq!(group.settings().len(), 6);
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum BlackWhitePointGroup {
@@ -226,7 +236,7 @@ impl BlackWhitePointGroup {
 #[must_use]
 pub enum MagneticPointGroup {
     /// The white group of a crystal class (type I): its operations, none combined with time
-    /// reversal; the symmetry of a magnetically ordered crystal.
+    /// reversal; one of the symmetries a magnetically ordered crystal can have.
     White(CrystalClass),
     /// The grey group of a crystal class (type II): every operation of the class, with and
     /// without time reversal; the symmetry of a crystal without magnetic order (ITC Vol. D

@@ -90,14 +90,14 @@ impl<const N: usize, T: TimeReversal> Law for PointLaw<N, T> {
 /// Affine operations modulo a lattice of translations: the canonical form has the translation
 /// reduced modulo the lattice.
 #[derive(Debug, Clone)]
-// Used by the catalogues of the plane and frieze groups; until then unused outside the tests.
+// Not used outside the tests yet.
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct AffineLaw<const N: usize, T> {
     lattice: TranslationLattice<N>,
     reversal: PhantomData<T>,
 }
 
-// Used by the catalogues of the plane and frieze groups; until then unused outside the tests.
+// Not used outside the tests yet.
 #[cfg_attr(not(test), allow(dead_code))]
 impl<const N: usize, T> AffineLaw<N, T> {
     /// The law of affine operations modulo `lattice`.
@@ -166,8 +166,7 @@ pub(crate) struct Group<L: Law> {
 /// Indices are `u16`: a bound of order of this or more is a fault of the crate.
 const INDEX_LIMIT: usize = u16::MAX as usize + 1;
 
-// Partly used by the point-group catalogues; the rest (product tables, subgroups, cosets,
-// stabilisers) by later parts of the crate, and until then only by the tests.
+// Partly used by the catalogues; the rest is not used outside the tests yet.
 #[cfg_attr(not(test), allow(dead_code))]
 impl<L: Law> Group<L> {
     /// The group the `generators` generate, its elements listed coset by coset: the identity,
