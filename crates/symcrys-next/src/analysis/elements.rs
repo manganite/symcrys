@@ -4,6 +4,7 @@
 //! reverses the other.
 
 use crate::catalogue::CrystalSystem;
+use crate::lattice::Uvw;
 use crate::lattice::indices::reduce;
 use crate::math::{Matrix, Vector};
 use crate::op::{PointOp, TimeReversal, rotation_order};
@@ -91,28 +92,36 @@ pub(crate) fn direction(v: [i64; 3]) -> [i64; 3] {
 // set and which order cannot be derived. The monoclinic full symbol reads along a, b, c (ITA 2016
 // § 2.1.3.15, p. 171), the positions of the orthorhombic one.
 
-const ORTHORHOMBIC: [&[[i64; 3]]; 3] = [&[[1, 0, 0]], &[[0, 1, 0]], &[[0, 0, 1]]];
-const TETRAGONAL: [&[[i64; 3]]; 3] = [
-    &[[0, 0, 1]],
-    &[[1, 0, 0], [0, 1, 0]],
-    &[[1, -1, 0], [1, 1, 0]],
+const ORTHORHOMBIC: [&[Uvw]; 3] = [&[Uvw([1, 0, 0])], &[Uvw([0, 1, 0])], &[Uvw([0, 0, 1])]];
+const TETRAGONAL: [&[Uvw]; 3] = [
+    &[Uvw([0, 0, 1])],
+    &[Uvw([1, 0, 0]), Uvw([0, 1, 0])],
+    &[Uvw([1, -1, 0]), Uvw([1, 1, 0])],
 ];
-const HEXAGONAL: [&[[i64; 3]]; 3] = [
-    &[[0, 0, 1]],
-    &[[1, 0, 0], [0, 1, 0], [-1, -1, 0]],
-    &[[1, -1, 0], [1, 2, 0], [-2, -1, 0]],
+const HEXAGONAL: [&[Uvw]; 3] = [
+    &[Uvw([0, 0, 1])],
+    &[Uvw([1, 0, 0]), Uvw([0, 1, 0]), Uvw([-1, -1, 0])],
+    &[Uvw([1, -1, 0]), Uvw([1, 2, 0]), Uvw([-2, -1, 0])],
 ];
-const RHOMBOHEDRAL: [&[[i64; 3]]; 2] = [&[[1, 1, 1]], &[[1, -1, 0], [0, 1, -1], [-1, 0, 1]]];
-const CUBIC: [&[[i64; 3]]; 3] = [
-    &[[1, 0, 0], [0, 1, 0], [0, 0, 1]],
-    &[[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]],
+const RHOMBOHEDRAL: [&[Uvw]; 2] = [
+    &[Uvw([1, 1, 1])],
+    &[Uvw([1, -1, 0]), Uvw([0, 1, -1]), Uvw([-1, 0, 1])],
+];
+const CUBIC: [&[Uvw]; 3] = [
+    &[Uvw([1, 0, 0]), Uvw([0, 1, 0]), Uvw([0, 0, 1])],
     &[
-        [1, -1, 0],
-        [1, 1, 0],
-        [0, 1, -1],
-        [0, 1, 1],
-        [-1, 0, 1],
-        [1, 0, 1],
+        Uvw([1, 1, 1]),
+        Uvw([1, -1, -1]),
+        Uvw([-1, 1, -1]),
+        Uvw([-1, -1, 1]),
+    ],
+    &[
+        Uvw([1, -1, 0]),
+        Uvw([1, 1, 0]),
+        Uvw([0, 1, -1]),
+        Uvw([0, 1, 1]),
+        Uvw([-1, 0, 1]),
+        Uvw([1, 0, 1]),
     ],
 ];
 
@@ -122,7 +131,7 @@ const CUBIC: [&[[i64; 3]]; 3] = [
 pub(crate) fn symmetry_directions(
     system: CrystalSystem,
     rhombohedral: bool,
-) -> &'static [&'static [[i64; 3]]] {
+) -> &'static [&'static [Uvw]] {
     match system {
         CrystalSystem::Triclinic => &[],
         CrystalSystem::Monoclinic | CrystalSystem::Orthorhombic => &ORTHORHOMBIC,
@@ -131,6 +140,18 @@ pub(crate) fn symmetry_directions(
         CrystalSystem::Trigonal | CrystalSystem::Hexagonal => &HEXAGONAL,
         CrystalSystem::Cubic => &CUBIC,
     }
+}
+
+/// The lattice symmetry directions of ITA 2016 Table 2.1.3.1 (p. 151) for the lattices of a crystal
+/// system, by position of the full Hermann–Mauguin symbol, each position a set of equivalent
+/// directions in printed order and with printed signs: primary, secondary, tertiary; the row
+/// "Hexagonal" for the trigonal and hexagonal systems (hexagonal axes); the monoclinic positions
+/// along a, b, c, of which only the unique axis carries an element; none for the triclinic system.
+/// The directions of a setting with rhombohedral axes are given by the `symmetry_directions` of the
+/// setting.
+#[must_use]
+pub fn lattice_symmetry_directions(system: CrystalSystem) -> &'static [&'static [Uvw]] {
+    symmetry_directions(system, false)
 }
 
 /// The kinds of the elements, sorted: the same for every setting of a crystal class, and different

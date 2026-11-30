@@ -29,14 +29,14 @@ fn each_set_of_directions_is_one_orbit_of_the_holohedry() {
                 .map(|op| {
                     let image = op
                         .linear_part()
-                        .checked_apply(&Vector::new(set[0]))
+                        .checked_apply(&Vector::new(set[0].0))
                         .unwrap();
                     direction(*image.components())
                 })
                 .collect();
             orbit.sort_unstable();
             orbit.dedup();
-            let mut printed: Vec<[i64; 3]> = set.iter().map(|&d| direction(d)).collect();
+            let mut printed: Vec<[i64; 3]> = set.iter().map(|&d| direction(d.0)).collect();
             printed.sort_unstable();
             assert_eq!(orbit, printed, "{class:?} {set:?}");
         }
@@ -48,7 +48,7 @@ fn the_axis_of_an_element_is_a_symmetry_direction_up_to_sign() {
     let ops = CrystalClass::_6OverMmm.default_setting().operations();
     let all: Vec<[i64; 3]> = symmetry_directions(CrystalSystem::Hexagonal, false)
         .iter()
-        .flat_map(|set| set.iter().map(|&d| direction(d)))
+        .flat_map(|set| set.iter().map(|&d| direction(d.0)))
         .collect();
     for e in elements(ops) {
         if let Some(axis) = e.axis {
