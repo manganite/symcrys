@@ -69,3 +69,8 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   refuses it in the option `setting`; symcrys's `findPointGroup("D3")` gives the group with its
   default setting, which here is `default_setting()` of the class read. Covered by
   `crates/symcrys-next/tests/point_reading_reference.rs`.
+
+- Site symmetry and orbits of a lattice direction `Uvw` or a face `Hkl` take any component but
+  `i64::MIN`; symcrys refuses a component above ⌊(2⁵³ − 1)/3⌋ (about 3·10¹⁵). An orbit whose image
+  does not fit is `Error::Overflow`; a site symmetry is decided without the images and so has an
+  answer also there. Covered by `crates/symcrys-next/src/analysis/orbits/tests.rs`.

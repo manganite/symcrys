@@ -2,3 +2,6 @@
 //! of operations, symmetry directions and the identification of a group.
 
 pub(crate) mod elements;
+pub mod orbits;
+
+pub use orbits::{Direction, OrbitEntry, SiteSymmetry};

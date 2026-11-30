@@ -7,6 +7,7 @@ use symcrys_next::lattice::indices::{
     IndexForm, MillerValues, SymbolicIndices, direction_from_four_indices,
     direction_to_four_indices, plane_from_four_indices, plane_to_four_indices, reduce, zone_axis,
 };
+use symcrys_next::lattice::{Hkl, Uvw};
 
 fn integer() -> impl Strategy<Value = i64> + Clone {
     prop_oneof![
@@ -55,8 +56,8 @@ proptest! {
 
     #[test]
     fn planes_convert_to_four_indices_and_back(v in index()) {
-        match plane_to_four_indices(v) {
-            Ok(four) => prop_assert_eq!(plane_from_four_indices(four), Ok(v)),
+        match plane_to_four_indices(Hkl(v)) {
+            Ok(four) => prop_assert_eq!(plane_from_four_indices(four), Ok(Hkl(v))),
             Err(Error::ZeroVector { .. }) => prop_assert_eq!(v, [0, 0, 0]),
             Err(Error::Overflow { .. }) => {
                 let i = -(i128::from(v[0]) + i128::from(v[1]));
@@ -70,11 +71,11 @@ proptest! {
 
     #[test]
     fn directions_convert_to_four_indices_and_back_as_reduced_symbols(v in index()) {
-        match direction_to_four_indices(v) {
+        match direction_to_four_indices(Uvw(v)) {
             Ok(four) => {
                 prop_assert_eq!(four[2], -(four[0] + four[1]));
                 if let Ok(r) = reduce(v) {
-                    prop_assert_eq!(direction_from_four_indices(four), Ok(r));
+                    prop_assert_eq!(direction_from_four_indices(four), Ok(Uvw(r)));
                 }
             }
             Err(Error::ZeroVector { .. }) => prop_assert_eq!(v, [0, 0, 0]),
@@ -89,14 +90,14 @@ proptest! {
 
     #[test]
     fn the_zone_axis_obeys_the_zone_law(a in index(), b in index()) {
-        match zone_axis(a, b) {
-            Ok(Some(z)) => {
+        match zone_axis(Hkl(a), Hkl(b)) {
+            Ok(Some(Uvw(z))) => {
                 for h in [a, b] {
                     let s: i128 = (0..3).map(|i| i128::from(h[i]) * i128::from(z[i])).sum();
                     prop_assert_eq!(s, 0);
                 }
                 prop_assert_eq!(z.iter().fold(0, |g, &x| gcd(g, i128::from(x))), 1);
-                prop_assert_eq!(zone_axis(b, a), Ok(Some(z.map(|x| -x))));
+                prop_assert_eq!(zone_axis(Hkl(b), Hkl(a)), Ok(Some(Uvw(z.map(|x| -x)))));
             }
             Ok(None) => {
                 // Parallel: a × b is zero.

@@ -325,6 +325,11 @@ impl Setting<CrystalClass> {
         &self.key.entry().groups[usize::from(self.index) - 1]
     }
 
+    /// The operations of the setting as a group, for the analyses.
+    pub(crate) fn group(self) -> &'static Group<PointLaw<3, NonMagnetic>> {
+        &self.entry().group
+    }
+
     /// The unique axis of a setting of a monoclinic class: the basis vector along the twofold
     /// axis of rotation or normal to the mirror plane.
     #[must_use]

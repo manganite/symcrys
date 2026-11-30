@@ -13,6 +13,118 @@ use std::str::FromStr;
 use crate::error::{Error, Result};
 use crate::math::integer::{cross_i128, fit_i64, reduce_i128};
 
+/// A lattice direction `[uvw]`: integer coordinates in the basis a, b, c of a setting, three for
+/// hexagonal axes too. A point operation W carries it onto W·`[uvw]`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[must_use]
+pub struct Uvw(pub [i64; 3]);
+
+/// A face (hkl): Miller indices, coordinates in the reciprocal basis a*, b*, c* of a setting, three
+/// for hexagonal axes too (without i = −(h + k)). A point operation W carries it onto W⁻ᵀ·(hkl).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[must_use]
+pub struct Hkl(pub [i64; 3]);
+
+/// The indices in the plain spelling of the crate: digits side by side with a minus sign for the
+/// overbar (`110`, `1-10`), separated by commas where an index has more than one digit
+/// (`10,-1,0`), so that the text reads back unambiguously.
+fn write_indices(f: &mut fmt::Formatter<'_>, v: [i64; 3]) -> fmt::Result {
+    if v.iter().all(|x| x.unsigned_abs() < 10) {
+        v.iter().try_for_each(|x| write!(f, "{x}"))
+    } else {
+        write!(f, "{},{},{}", v[0], v[1], v[2])
+    }
+}
+
+impl fmt::Display for Uvw {
+    /// `[1-10]`.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("[")?;
+        write_indices(f, self.0)?;
+        f.write_str("]")
+    }
+}
+
+impl fmt::Display for Hkl {
+    /// `(1-10)`.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("(")?;
+        write_indices(f, self.0)?;
+        f.write_str(")")
+    }
+}
+
+/// The three indices inside the brackets `open` … `close`, as `Display` writes them: digits side by
+/// side with a minus sign before a negative one, or integers separated by commas; spaces allowed.
+fn read_indices(text: &str, open: char, close: char, expected: &'static str) -> Result<[i64; 3]> {
+    let error = || Error::Parse {
+        input: text.to_string(),
+        expected: expected.into(),
+    };
+    let inner = text
+        .trim()
+        .strip_prefix(open)
+        .and_then(|t| t.strip_suffix(close))
+        .ok_or_else(error)?;
+    let values: Vec<i64> = if inner.contains(',') {
+        inner
+            .split(',')
+            .map(|x| x.trim().parse::<i64>().map_err(|_| error()))
+            .collect::<Result<_>>()?
+    } else {
+        let mut values = Vec::new();
+        let mut negative = false;
+        for c in inner.chars().filter(|c| !c.is_whitespace()) {
+            match (c, c.to_digit(10)) {
+                ('-', _) if !negative => negative = true,
+                (_, Some(d)) => {
+                    let d = i64::from(d);
+                    values.push(if negative { -d } else { d });
+                    negative = false;
+                }
+                _ => return Err(error()),
+            }
+        }
+        if negative {
+            return Err(error());
+        }
+        values
+    };
+    <[i64; 3]>::try_from(values).map_err(|_| error())
+}
+
+impl FromStr for Uvw {
+    type Err = Error;
+
+    /// Reads `[1-10]`, `[1 -1 0]` or `[10,-1,0]`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
+        read_indices(
+            text,
+            '[',
+            ']',
+            "a lattice direction such as [1-10] or [10,-1,0]",
+        )
+        .map(Self)
+    }
+}
+
+impl FromStr for Hkl {
+    type Err = Error;
+
+    /// Reads `(1-10)`, `(1 -1 0)` or `(10,-1,0)`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
+        read_indices(text, '(', ')', "a face such as (1-10) or (10,-1,0)").map(Self)
+    }
+}
+
 fn fit(v: i128, operation: &'static str) -> Result<i64> {
     fit_i64(v).ok_or(Error::Overflow { operation })
 }
@@ -54,10 +166,10 @@ pub fn reduce<const N: usize>(indices: [i64; N]) -> Result<[i64; N]> {
 ///
 /// [`Error::ZeroVector`] for (000); [`Error::Overflow`] for an index of magnitude 2⁶³ or where i
 /// does not fit.
-pub fn plane_to_four_indices(hkl: [i64; 3]) -> Result<[i64; 4]> {
+pub fn plane_to_four_indices(hkl: Hkl) -> Result<[i64; 4]> {
     let operation = "plane to four indices";
-    check(&hkl, operation)?;
-    let [h, k, l] = hkl;
+    check(&hkl.0, operation)?;
+    let [h, k, l] = hkl.0;
     let i = fit(-(i128::from(h) + i128::from(k)), operation)?;
     Ok([h, k, i, l])
 }
@@ -68,7 +180,7 @@ pub fn plane_to_four_indices(hkl: [i64; 3]) -> Result<[i64; 4]> {
 ///
 /// [`Error::ZeroVector`] for (0000); [`Error::Overflow`] for an index of magnitude 2⁶³;
 /// [`Error::InvalidInput`] unless i = −(h + k).
-pub fn plane_from_four_indices(hkil: [i64; 4]) -> Result<[i64; 3]> {
+pub fn plane_from_four_indices(hkil: [i64; 4]) -> Result<Hkl> {
     let operation = "plane from four indices";
     check(&hkil, operation)?;
     let [h, k, i, l] = hkil;
@@ -78,7 +190,7 @@ pub fn plane_from_four_indices(hkil: [i64; 4]) -> Result<[i64; 3]> {
             reason: "i must be −(h + k)",
         });
     }
-    Ok([h, k, l])
+    Ok(Hkl([h, k, l]))
 }
 
 /// The direction `[uvw]` of hexagonal axes as `[UVTW]`, reduced: `[2u − v, 2v − u, −(u + v), 3w]`
@@ -88,10 +200,10 @@ pub fn plane_from_four_indices(hkil: [i64; 4]) -> Result<[i64; 3]> {
 ///
 /// [`Error::ZeroVector`] for `[000]`; [`Error::Overflow`] for an index of magnitude 2⁶³ or where
 /// a reduced index does not fit.
-pub fn direction_to_four_indices(uvw: [i64; 3]) -> Result<[i64; 4]> {
+pub fn direction_to_four_indices(uvw: Uvw) -> Result<[i64; 4]> {
     let operation = "direction to four indices";
-    check(&uvw, operation)?;
-    let [u, v, w] = uvw.map(i128::from);
+    check(&uvw.0, operation)?;
+    let [u, v, w] = uvw.0.map(i128::from);
     reduce_wide([2 * u - v, 2 * v - u, -(u + v), 3 * w], operation)
 }
 
@@ -102,7 +214,7 @@ pub fn direction_to_four_indices(uvw: [i64; 3]) -> Result<[i64; 4]> {
 ///
 /// [`Error::ZeroVector`] for `[0000]`; [`Error::Overflow`] for an index of magnitude 2⁶³ or where
 /// a reduced index does not fit; [`Error::InvalidInput`] unless T = −(U + V).
-pub fn direction_from_four_indices(uvtw: [i64; 4]) -> Result<[i64; 3]> {
+pub fn direction_from_four_indices(uvtw: [i64; 4]) -> Result<Uvw> {
     let operation = "direction from four indices";
     check(&uvtw, operation)?;
     let [u, v, t, w] = uvtw.map(i128::from);
@@ -112,7 +224,7 @@ pub fn direction_from_four_indices(uvtw: [i64; 4]) -> Result<[i64; 3]> {
             reason: "T must be −(U + V)",
         });
     }
-    reduce_wide([u - t, v - t, w], operation)
+    reduce_wide([u - t, v - t, w], operation).map(Uvw)
 }
 
 /// The zone axis `[uvw]` of two planes, the solution of the zone law hu + kv + lw = 0: the cross
@@ -123,15 +235,15 @@ pub fn direction_from_four_indices(uvtw: [i64; 4]) -> Result<[i64; 3]> {
 ///
 /// [`Error::ZeroVector`] for a plane (000); [`Error::Overflow`] for an index of magnitude 2⁶³ or
 /// where a reduced index does not fit.
-pub fn zone_axis(h1: [i64; 3], h2: [i64; 3]) -> Result<Option<[i64; 3]>> {
+pub fn zone_axis(h1: Hkl, h2: Hkl) -> Result<Option<Uvw>> {
     let operation = "zone axis";
-    check(&h1, operation)?;
-    check(&h2, operation)?;
-    let c = cross_i128(h1, h2);
+    check(&h1.0, operation)?;
+    check(&h2.0, operation)?;
+    let c = cross_i128(h1.0, h2.0);
     if c.iter().all(|&x| x == 0) {
         return Ok(None);
     }
-    reduce_wide(c, operation).map(Some)
+    reduce_wide(c, operation).map(|z| Some(Uvw(z)))
 }
 
 /// One symbolic Miller index: the linear form `a·h + b·k + c·l + d` of the values h, k, l, with
@@ -459,7 +571,7 @@ mod tests {
         assert!(matches!(reduce([0, 0]), Err(Error::ZeroVector { .. })));
         assert!(matches!(reduce([i64::MIN, 1]), Err(Error::Overflow { .. })));
         assert!(matches!(
-            plane_to_four_indices([0, 0, i64::MIN]),
+            plane_to_four_indices(Hkl([0, 0, i64::MIN])),
             Err(Error::Overflow { .. })
         ));
         assert!(matches!(
@@ -467,20 +579,32 @@ mod tests {
             Err(Error::Overflow { .. })
         ));
         assert_eq!(reduce([i64::MIN, 2]), Ok([-(1 << 62), 1]));
-        assert_eq!(plane_to_four_indices([1, 0, 0]), Ok([1, 0, -1, 0]));
-        assert_eq!(plane_from_four_indices([1, 0, -1, 0]), Ok([1, 0, 0]));
+        assert_eq!(plane_to_four_indices(Hkl([1, 0, 0])), Ok([1, 0, -1, 0]));
+        assert_eq!(plane_from_four_indices([1, 0, -1, 0]), Ok(Hkl([1, 0, 0])));
         assert!(plane_from_four_indices([1, 0, 0, 0]).is_err());
-        assert_eq!(direction_to_four_indices([1, 0, 0]), Ok([2, -1, -1, 0]));
-        assert_eq!(direction_to_four_indices([0, 0, 1]), Ok([0, 0, 0, 1]));
-        assert_eq!(direction_from_four_indices([2, -1, -1, 0]), Ok([1, 0, 0]));
-        assert_eq!(zone_axis([1, 0, 0], [0, 1, 0]), Ok(Some([0, 0, 1])));
-        assert_eq!(zone_axis([1, 1, 0], [2, 2, 0]), Ok(None));
+        assert_eq!(
+            direction_to_four_indices(Uvw([1, 0, 0])),
+            Ok([2, -1, -1, 0])
+        );
+        assert_eq!(direction_to_four_indices(Uvw([0, 0, 1])), Ok([0, 0, 0, 1]));
+        assert_eq!(
+            direction_from_four_indices([2, -1, -1, 0]),
+            Ok(Uvw([1, 0, 0]))
+        );
+        assert_eq!(
+            zone_axis(Hkl([1, 0, 0]), Hkl([0, 1, 0])),
+            Ok(Some(Uvw([0, 0, 1])))
+        );
+        assert_eq!(zone_axis(Hkl([1, 1, 0]), Hkl([2, 2, 0])), Ok(None));
         let big = i64::MAX;
         assert!(matches!(
-            plane_to_four_indices([big, big, 0]),
+            plane_to_four_indices(Hkl([big, big, 0])),
             Err(Error::Overflow { .. })
         ));
-        assert_eq!(direction_to_four_indices([big, big, 0]), Ok([1, 1, -2, 0]));
+        assert_eq!(
+            direction_to_four_indices(Uvw([big, big, 0])),
+            Ok([1, 1, -2, 0])
+        );
     }
 
     #[test]

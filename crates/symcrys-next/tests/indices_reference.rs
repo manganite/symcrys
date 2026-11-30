@@ -13,6 +13,7 @@ use symcrys_next::lattice::indices::{
     direction_from_four_indices, direction_to_four_indices, plane_from_four_indices,
     plane_to_four_indices, reduce,
 };
+use symcrys_next::lattice::{Hkl, Uvw};
 
 /// One row of the table: the letters of the symbol on the left and the linear expressions of the
 /// components on the right.
@@ -107,25 +108,25 @@ fn the_four_equations_of_frank_hold_for_generated_indices() {
                     let expected: [i64; 3] = evaluate(row, &four_direction).try_into().unwrap();
                     assert_eq!(
                         direction_from_four_indices(four_direction),
-                        reduce(expected),
+                        reduce(expected).map(Uvw),
                         "{four_direction:?}"
                     );
                 }
                 20 => {
                     let expected: [i64; 4] = evaluate(row, &[s, t, u]).try_into().unwrap();
                     assert_eq!(
-                        direction_to_four_indices([s, t, u]),
+                        direction_to_four_indices(Uvw([s, t, u])),
                         reduce(expected),
                         "{s} {t} {u}"
                     );
                 }
                 21 => {
                     let expected: [i64; 3] = evaluate(row, &four_plane).try_into().unwrap();
-                    assert_eq!(plane_from_four_indices(four_plane), Ok(expected));
+                    assert_eq!(plane_from_four_indices(four_plane), Ok(Hkl(expected)));
                 }
                 22 => {
                     let expected: [i64; 4] = evaluate(row, &[s, t, u]).try_into().unwrap();
-                    assert_eq!(plane_to_four_indices([s, t, u]), Ok(expected));
+                    assert_eq!(plane_to_four_indices(Hkl([s, t, u])), Ok(expected));
                 }
                 other => panic!("an unexpected equation {other}"),
             }
