@@ -325,6 +325,20 @@ impl Setting<CrystalClass> {
         &self.key.entry().groups[usize::from(self.index) - 1]
     }
 
+    /// The setting this one is derived from by a change of basis, and the basis P of this one in
+    /// that one (a vector x′ here is P·x′ there); none for a setting ITA prints.
+    pub(crate) fn derivation(self) -> Option<(Setting<CrystalClass>, Matrix<i64, 3>)> {
+        match data::settings(self.key)[usize::from(self.index) - 1] {
+            Source::Printed(_) => None,
+            Source::Changed { from, basis } => Some((
+                self.key
+                    .setting(from)
+                    .expect("a setting is derived from one of its class"),
+                basis.basis(),
+            )),
+        }
+    }
+
     /// The operations of the setting as a group, for the analyses.
     pub(crate) fn group(self) -> &'static Group<PointLaw<3, NonMagnetic>> {
         &self.entry().group

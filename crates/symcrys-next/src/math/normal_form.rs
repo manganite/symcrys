@@ -1,4 +1,5 @@
-//! The Hermite normal form of integer matrices.
+//! The Hermite normal form of integer matrices, and the reduced echelon form and null space of
+//! the small subspaces of a point group.
 //!
 //! The Hermite normal form H of an m × n matrix A (rows the generators of a lattice) is the matrix
 //! U·A, U an integer matrix of determinant ±1, in row echelon form: its first r rows (r the rank)
@@ -146,8 +147,132 @@ pub(crate) fn hermite(rows: &[Vec<i64>], columns: usize) -> Result<Hermite> {
     Ok(Hermite { basis, pivots })
 }
 
+/// The reduced row echelon form of a set of vectors of dimension 3 over the rationals, each row
+/// scaled to coprime integers with a positive pivot, and the columns of the pivots: the same for
+/// every set that spans the same subspace. Unlike the Hermite normal form it describes a subspace,
+/// not a lattice. For the small vectors of a point group; every step is checked.
+///
+/// # Panics
+///
+/// Where a value on the way does not fit, a fault of the caller in the crate.
+pub(crate) fn primitive_echelon(vectors: &[[i64; 3]]) -> (Vec<[i64; 3]>, Vec<usize>) {
+    const SMALL: &str = "the vectors of a point group have small entries";
+    let primitive = |v: [i128; 3]| -> [i128; 3] {
+        let g = v.iter().fold(0_i128, |g, &x| gcd_i128(g, x));
+        if g == 0 { v } else { v.map(|x| x / g) }
+    };
+    let mut m: Vec<[i128; 3]> = vectors
+        .iter()
+        .map(|v| v.map(i128::from))
+        .filter(|v| v != &[0, 0, 0])
+        .collect();
+    let mut pivots = Vec::new();
+    let mut r = 0;
+    for c in 0..3 {
+        if r == m.len() {
+            break;
+        }
+        let Some(p) = (r..m.len()).find(|&i| m[i][c] != 0) else {
+            continue;
+        };
+        m.swap(r, p);
+        if m[r][c] < 0 {
+            m[r] = m[r].map(|x| -x);
+        }
+        for i in 0..m.len() {
+            if i == r || m[i][c] == 0 {
+                continue;
+            }
+            let (a, b) = (m[r][c], m[i][c]);
+            let row = m[r];
+            m[i] = primitive(std::array::from_fn(|j| {
+                a.checked_mul(m[i][j])
+                    .zip(b.checked_mul(row[j]))
+                    .and_then(|(x, y)| x.checked_sub(y))
+                    .expect(SMALL)
+            }));
+        }
+        m[r] = primitive(m[r]);
+        pivots.push(c);
+        r += 1;
+    }
+    let rows = m[..r]
+        .iter()
+        .map(|row| row.map(|x| i64::try_from(x).expect(SMALL)))
+        .collect();
+    (rows, pivots)
+}
+
+/// A basis of the integer vectors v with A·v = 0 for the rows A, each primitive.
+pub(crate) fn nullspace(rows: &[[i64; 3]]) -> Vec<[i64; 3]> {
+    let (e, pivots) = primitive_echelon(rows);
+    (0..3)
+        .filter(|c| !pivots.contains(c))
+        .map(|free| {
+            // v[free] = L, v[pivot p] = −e[i][free]·L / e[i][p], L the lcm of the pivots.
+            const SMALL: &str = "the null space of a point group is small";
+            let l = e.iter().enumerate().fold(1_i128, |acc, (i, row)| {
+                let p = i128::from(row[pivots[i]]);
+                (acc / gcd_i128(acc, p)).checked_mul(p).expect(SMALL)
+            });
+            let mut v = [0_i128; 3];
+            v[free] = l;
+            for (i, row) in e.iter().enumerate() {
+                v[pivots[i]] = -i128::from(row[free]).checked_mul(l).expect(SMALL)
+                    / i128::from(row[pivots[i]]);
+            }
+            let g = v.iter().fold(0_i128, |g, &x| gcd_i128(g, x));
+            v.map(|x| i64::try_from(x / g).expect("the null space of a point group is small"))
+        })
+        .collect()
+}
+
+fn gcd_i128(a: i128, b: i128) -> i128 {
+    i128::try_from(super::integer::gcd_u128(a.unsigned_abs(), b.unsigned_abs()))
+        .expect("the entries of a point group are small")
+}
+
 #[cfg(test)]
 mod tests {
+    use super::{nullspace, primitive_echelon};
+
+    #[test]
+    fn the_echelon_form_is_the_same_for_every_basis_of_a_subspace() {
+        let plane = primitive_echelon(&[[1, 1, 0], [0, 0, 1]]);
+        assert_eq!(plane, (vec![[1, 1, 0], [0, 0, 1]], vec![0, 2]));
+        assert_eq!(
+            primitive_echelon(&[[2, 2, 3], [-1, -1, 1], [0, 0, 0]]),
+            plane
+        );
+        assert_eq!(
+            primitive_echelon(&[[0, -2, 4]]),
+            (vec![[0, 1, -2]], vec![1])
+        );
+        assert_eq!(primitive_echelon(&[]), (vec![], vec![]));
+    }
+
+    #[test]
+    fn the_null_space_is_normal_to_the_rows() {
+        for rows in [
+            vec![[1, 1, 0]],
+            vec![[1, -1, 0], [0, 1, -1]],
+            vec![[2, 1, 0], [0, 0, 3]],
+        ] {
+            let basis = nullspace(&rows);
+            assert_eq!(
+                basis.len() + primitive_echelon(&rows).0.len(),
+                3,
+                "{rows:?}"
+            );
+            for v in &basis {
+                for r in &rows {
+                    assert_eq!((0..3).map(|i| r[i] * v[i]).sum::<i64>(), 0, "{rows:?}");
+                }
+            }
+        }
+        assert_eq!(nullspace(&[[1, -1, 0], [0, 1, -1]]), vec![[1, 1, 1]]);
+    }
+
     use super::*;
     use proptest::prelude::*;
 

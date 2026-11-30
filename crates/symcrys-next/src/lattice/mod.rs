@@ -4,6 +4,7 @@
 mod cell;
 mod cells;
 mod change;
+mod coordinates;
 
 pub use cell::{CellAngles, CellParameters, Lattice, PlaneCellParameters};
 pub use cells::{
@@ -13,6 +14,7 @@ pub use cells::{
     UniqueAxis, cell_transformation,
 };
 pub use change::{CoordinateChange, OriginShift};
+pub use coordinates::CoordinateTriplet;
 pub mod indices;
 
 pub use indices::{Hkl, Uvw};
