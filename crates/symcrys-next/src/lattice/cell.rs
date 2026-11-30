@@ -551,6 +551,47 @@ mod tests {
     }
 
     #[test]
+    fn planes_of_a_basis_just_above_the_singular_ratio_have_normals_and_angles() {
+        // (#4) Edges a = (1, 0, 0), b = (0, 1, 0), c = (1, 1, δ): det = δ and abc = √(2 + δ²), so
+        // that the ratio V/(abc) is δ/√2 to rounding and reaches the singular ratio 10⁻⁹ at
+        // δ = √2·10⁻⁹: δ = 1.5·10⁻⁹ lies just above, δ = 1.4·10⁻⁹ just below.
+        let basis = |delta: f64| [[1.0, 0.0, 1.0], [0.0, 1.0, 1.0], [0.0, 0.0, delta]];
+        assert!(matches!(
+            Lattice::new(basis(1.4e-9)),
+            Err(Error::Singular { .. })
+        ));
+        let delta = 1.5e-9;
+        let l = Lattice::new(basis(delta)).unwrap();
+        // The normal of (hkl) is the vector product of the two edges the plane holds, divided by
+        // det > 0: (100) along b × c = (δ, 0, −1), (010) along c × a = (0, δ, −1), (001) along
+        // a × b = (0, 0, 1).
+        let close = |n: Vector<f64, 3>, expected: [f64; 3]| {
+            n.components()
+                .iter()
+                .zip(expected)
+                .all(|(x, e)| (x - e).abs() <= 1e-15)
+        };
+        let n100 = l.face_normal([1.0, 0.0, 0.0]).unwrap();
+        let n010 = l.face_normal([0.0, 1.0, 0.0]).unwrap();
+        assert!(close(n100, [delta, 0.0, -1.0]), "{n100:?}");
+        assert!(close(n010, [0.0, delta, -1.0]), "{n010:?}");
+        assert_eq!(
+            l.face_normal([0.0, 0.0, 1.0]),
+            Ok(Vector::new([0.0, 0.0, 1.0]))
+        );
+        // The angle between (100) and (010): |u × v| = δ·√(2 + δ²), u · v = 1, so atan(δ√2) to
+        // rounding.
+        let expected = (2.0_f64.sqrt() * delta).to_degrees();
+        let angle = l
+            .angle_between_planes([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
+            .unwrap();
+        assert!(
+            ((angle - expected) / expected).abs() < 1e-6,
+            "{angle} against {expected}"
+        );
+    }
+
+    #[test]
     fn cells_are_refused_where_the_angles_give_none() {
         let angles = |alpha, beta, gamma| CellAngles { alpha, beta, gamma };
         assert_eq!(angles(90.0, 90.0, 120.0).is_cell(), Ok(true));

@@ -249,7 +249,7 @@ fn rules_for(path: &str) -> Vec<Rule> {
 }
 
 /// The findings in one file's text, as `path:line: message`. In a library source file, the unit
-/// tests from `#[cfg(test)] mod …` on are test code.
+/// tests from `#[cfg(test)] mod …` on are test code, with other attributes between the two.
 fn check_text(path: &str, text: &str) -> Vec<String> {
     let library_source = is_library_source(path);
     let library_rules = rules_for(path);
@@ -262,7 +262,7 @@ fn check_text(path: &str, text: &str) -> Vec<String> {
             let item = lines[index + 1..]
                 .iter()
                 .map(|l| l.trim())
-                .find(|l| !l.is_empty());
+                .find(|l| !l.is_empty() && !l.starts_with("#["));
             if item.is_some_and(|l| l.starts_with("mod ") || l.starts_with("pub(crate) mod ")) {
                 in_tests = true;
             }
@@ -353,6 +353,10 @@ fn each_rule_finds_its_pattern_and_leaves_lookalikes_alone() {
     ));
     assert!(one("src/a.rs", "// #12\n#[cfg(test)]\nmod tests {\n// #12"));
     assert!(one("src/a.rs", "#[cfg(test)]\nfn helper() {}\n// #12"));
+    assert!(one(
+        "src/a.rs",
+        "// #12\n#[cfg(test)]\n#[allow(clippy::float_cmp)]\nmod tests {\n// #12"
+    ));
     assert!(one("src/a.rs", "// undecided on 3, maintainer decisions"));
     assert_eq!(check_text("src/a.rs", "// see #12  item  B3").len(), 2);
     assert!(one("AGENTS.md", "the maintainer"));
