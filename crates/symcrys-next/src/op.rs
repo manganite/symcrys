@@ -1,3 +1,554 @@
 //! Symmetry operations of any dimension: a linear part in the lattice basis, a translation part
 //! (none for point operations, rational for affine ones) and a time-reversal part (none for groups
 //! without time reversal).
+//!
+//! An operation (W, w) maps the point x to Wx + w; W is an integer matrix of determinant ±1 in
+//! the lattice basis. The product (W₁, w₁)(W₂, w₂) is (W₁W₂, W₁w₂ + w₁), the operation (W₂, w₂)
+//! applied first.
+
+use std::fmt::Debug;
+use std::hash::Hash;
+
+use crate::error::{Error, Result};
+use crate::lattice::{CoordinateChange, OriginShift};
+use crate::math::matrix::assert_small;
+use crate::math::{Ext, Matrix, Rational, Vector, dot_ext, ext};
+
+mod sealed {
+    use crate::error::Result;
+    use crate::math::{Matrix, Rational, Vector};
+
+    /// The arithmetic of a time-reversal part.
+    pub trait TimeReversalPart: Copy {
+        fn identity() -> Self;
+        fn compose(self, other: Self) -> Self;
+        fn reverses(self) -> bool;
+    }
+
+    /// The arithmetic of a translation part.
+    pub trait TranslationPart<const N: usize>: Copy {
+        fn zero() -> Self;
+        /// `linear · other + self`.
+        fn compose(&self, linear: &Matrix<i64, N>, other: &Self) -> Result<Self>;
+        /// `−inverse · self`.
+        fn inverse(&self, inverse: &Matrix<i64, N>) -> Result<Self>;
+        fn vector(&self) -> Vector<Rational, N>;
+    }
+}
+
+/// The time-reversal part of an operation: [`NonMagnetic`] for groups without time reversal,
+/// [`Magnetic`] for the magnetic groups.
+pub trait TimeReversal: sealed::TimeReversalPart + Eq + Hash + Debug + 'static {}
+
+/// The translation part of an operation: `()` for point operations, [`Vector<Rational, N>`] for
+/// affine ones.
+pub trait TranslationPart<const N: usize>:
+    sealed::TranslationPart<N> + Eq + Hash + Debug + 'static
+{
+}
+
+/// No time reversal: an operation of a group without time reversal. It has no size.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub struct NonMagnetic;
+
+/// The time reversal of an operation of a magnetic group: `Magnetic(true)` where the operation is
+/// combined with time reversal (its symbol carries a prime), `Magnetic(false)` where it is not.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub struct Magnetic(pub bool);
+
+impl sealed::TimeReversalPart for NonMagnetic {
+    fn identity() -> Self {
+        Self
+    }
+    fn compose(self, _: Self) -> Self {
+        Self
+    }
+    fn reverses(self) -> bool {
+        false
+    }
+}
+
+impl TimeReversal for NonMagnetic {}
+
+impl sealed::TimeReversalPart for Magnetic {
+    fn identity() -> Self {
+        Self(false)
+    }
+    fn compose(self, other: Self) -> Self {
+        Self(self.0 != other.0)
+    }
+    fn reverses(self) -> bool {
+        self.0
+    }
+}
+
+impl TimeReversal for Magnetic {}
+
+impl<const N: usize> sealed::TranslationPart<N> for () {
+    fn zero() -> Self {}
+    fn compose(&self, _: &Matrix<i64, N>, (): &Self) -> Result<Self> {
+        Ok(())
+    }
+    fn inverse(&self, _: &Matrix<i64, N>) -> Result<Self> {
+        Ok(())
+    }
+    fn vector(&self) -> Vector<Rational, N> {
+        Vector::zero()
+    }
+}
+
+impl<const N: usize> TranslationPart<N> for () {}
+
+impl<const N: usize> sealed::TranslationPart<N> for Vector<Rational, N> {
+    fn zero() -> Self {
+        Vector::zero()
+    }
+    fn compose(&self, linear: &Matrix<i64, N>, other: &Self) -> Result<Self> {
+        linear
+            .to_rational()?
+            .checked_apply(other)?
+            .checked_add(self)
+    }
+    fn inverse(&self, inverse: &Matrix<i64, N>) -> Result<Self> {
+        Ok(-inverse.to_rational()?.checked_apply(self)?)
+    }
+    fn vector(&self) -> Vector<Rational, N> {
+        *self
+    }
+}
+
+impl<const N: usize> TranslationPart<N> for Vector<Rational, N> {}
+
+/// A symmetry operation (W, w) of dimension `N` in the lattice basis, with the time-reversal part
+/// `T` and the translation part `W`: W is an integer matrix of determinant ±1, w is `()` for a
+/// point operation and a vector of rationals for an affine one.
+///
+/// `N` is 1, 2 or 3; another dimension is refused when the program is built.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[must_use]
+pub struct SymOp<const N: usize, T = NonMagnetic, W = ()> {
+    linear: Matrix<i64, N>,
+    translation: W,
+    time_reversal: T,
+}
+
+/// A point operation: a linear part and a time-reversal part.
+pub type PointOp<const N: usize, T = NonMagnetic> = SymOp<N, T, ()>;
+
+/// An affine operation: a linear part, a rational translation part and a time-reversal part.
+pub type AffineOp<const N: usize, T = NonMagnetic> = SymOp<N, T, Vector<Rational, N>>;
+
+const OPERATION: &str = "symmetry operation";
+
+impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
+    /// The operation (W, w) with its time-reversal part.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidInput`] where W does not have determinant ±1.
+    pub fn new(linear: Matrix<i64, N>, translation: W, time_reversal: T) -> Result<Self> {
+        assert_small::<N>();
+        if !linear.is_unimodular() {
+            return Err(Error::InvalidInput {
+                operation: OPERATION,
+                reason: "the linear part of an operation in the lattice basis is an integer \
+                         matrix of determinant 1 or -1",
+            });
+        }
+        Ok(Self {
+            linear,
+            translation,
+            time_reversal,
+        })
+    }
+
+    /// The identity (I, 0), without time reversal.
+    pub fn identity() -> Self {
+        assert_small::<N>();
+        Self {
+            linear: Matrix::identity(),
+            translation: sealed::TranslationPart::zero(),
+            time_reversal: sealed::TimeReversalPart::identity(),
+        }
+    }
+
+    /// The linear part W.
+    #[must_use]
+    pub const fn linear_part(&self) -> &Matrix<i64, N> {
+        &self.linear
+    }
+
+    /// The translation part w.
+    #[must_use]
+    pub const fn translation_part(&self) -> &W {
+        &self.translation
+    }
+
+    /// The time-reversal part.
+    #[must_use]
+    pub const fn time_reversal(&self) -> T {
+        self.time_reversal
+    }
+
+    /// Whether the operation is combined with time reversal.
+    #[must_use]
+    pub fn reverses_time(&self) -> bool {
+        sealed::TimeReversalPart::reverses(self.time_reversal)
+    }
+
+    /// The product `self · other`, `other` applied first: (W₁W₂, W₁w₂ + w₁), the time reversals
+    /// combined.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] where an entry does not fit.
+    pub fn compose(&self, other: &Self) -> Result<Self> {
+        Ok(Self {
+            linear: self.linear.checked_mul(&other.linear)?,
+            translation: sealed::TranslationPart::compose(
+                &self.translation,
+                &self.linear,
+                &other.translation,
+            )?,
+            time_reversal: sealed::TimeReversalPart::compose(
+                self.time_reversal,
+                other.time_reversal,
+            ),
+        })
+    }
+
+    /// The inverse (W⁻¹, −W⁻¹w), with the same time reversal.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] where an entry does not fit.
+    pub fn inverse(&self) -> Result<Self> {
+        let linear = self.linear.unimodular_inverse()?;
+        Ok(Self {
+            linear,
+            translation: sealed::TranslationPart::inverse(&self.translation, &linear)?,
+            time_reversal: self.time_reversal,
+        })
+    }
+
+    /// The image Wx + w of the point x.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] where a component does not fit.
+    pub fn point(&self, x: &Vector<Rational, N>) -> Result<Vector<Rational, N>> {
+        self.linear
+            .to_rational()?
+            .checked_apply(x)?
+            .checked_add(&sealed::TranslationPart::vector(&self.translation))
+    }
+
+    /// The image Wx + w of the point x in floating point: the entries of W and w rounded once to
+    /// the nearest `f64`, each component one sum with an exponent of 32 bits, so that a result
+    /// within the range of `f64` is given even where a plain computation would overflow on the
+    /// way.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFinite`] for a component that is not finite; [`Error::OutOfRange`] where a
+    /// component exceeds the range of `f64` or a non-zero one underflows to zero.
+    #[allow(clippy::cast_precision_loss)] // an entry of W beyond 2⁵³ is rounded once
+    pub fn point_f64(&self, x: &Vector<f64, N>) -> Result<Vector<f64, N>> {
+        let x = ext(x.components(), OPERATION)?;
+        let w = sealed::TranslationPart::vector(&self.translation);
+        let mut out = [0.0; N];
+        for (i, o) in out.iter_mut().enumerate() {
+            let row = self.linear.row(i).components().map(|v| Ext::new(v as f64));
+            *o = dot_ext(&row, &x)
+                .add(Ext::new(w[i].to_f64()))
+                .to_f64(OPERATION)?;
+        }
+        Ok(Vector::new(out))
+    }
+
+    /// The image W·`[uvw]` of the lattice direction `[uvw]`; the translation does not act on
+    /// directions.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] where a component does not fit.
+    pub fn direction(&self, uvw: &Vector<i64, N>) -> Result<Vector<i64, N>> {
+        self.linear.checked_apply(uvw)
+    }
+
+    /// The image of the face (hkl): the plane h·x = c is carried onto h·W⁻¹·x′ = c′, so that its
+    /// indices become (hkl)W⁻¹, as a column W⁻ᵀ(hkl). It keeps the incidence of planes and
+    /// directions: the image of (hkl) holds the image of `[uvw]` where (hkl) holds `[uvw]`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] where a component does not fit.
+    pub fn face(&self, hkl: &Vector<i64, N>) -> Result<Vector<i64, N>> {
+        self.linear
+            .unimodular_inverse()?
+            .transpose()
+            .checked_apply(hkl)
+    }
+
+    /// The operation as an affine one, with the translation 0 for a point operation.
+    pub fn to_affine(&self) -> AffineOp<N, T> {
+        SymOp {
+            linear: self.linear,
+            translation: sealed::TranslationPart::vector(&self.translation),
+            time_reversal: self.time_reversal,
+        }
+    }
+
+    /// The operation in the coordinate system the change (P, p) leads to:
+    /// W′ = P⁻¹WP, w′ = P⁻¹(w + (W − I)p) (ITA 2016 § 1.5.2, eqs. (1.5.2.12) and (1.5.2.13)), the
+    /// time reversal kept. The result is affine: a point operation (W, 0) whose fixed point, the
+    /// old origin, is not the new origin has a translation part in the new coordinates.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidInput`] where the origin shift is in floating point (the change of an
+    /// operation is exact), and where W′ is not an integer matrix: P is then no change between
+    /// bases of a lattice that the operation keeps; [`Error::Overflow`] where an entry does not
+    /// fit.
+    pub fn transformed(&self, change: &CoordinateChange<N>) -> Result<AffineOp<N, T>> {
+        let OriginShift::Exact(p) = change.origin_shift() else {
+            return Err(Error::InvalidInput {
+                operation: OPERATION,
+                reason: "the change of an operation is exact and needs an exact origin shift; \
+                         this change of coordinates has one in floating point",
+            });
+        };
+        let q = change.inverse_linear_part();
+        let w = self.linear.to_rational()?;
+        let linear = q
+            .checked_mul(&w)?
+            .checked_mul(change.linear_part())?
+            .to_integer()
+            .ok_or(Error::InvalidInput {
+                operation: OPERATION,
+                reason: "the operation is not an integer matrix in the new basis: the change of \
+                         basis P is no change between bases of a lattice the operation keeps",
+            })?;
+        let shifted = w.checked_apply(p)?.checked_sub(p)?;
+        let translation = q.checked_apply(
+            &sealed::TranslationPart::vector(&self.translation).checked_add(&shifted)?,
+        )?;
+        Ok(SymOp {
+            linear,
+            translation,
+            time_reversal: self.time_reversal,
+        })
+    }
+}
+
+impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> Default for SymOp<N, T, W> {
+    fn default() -> Self {
+        Self::identity()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn r(n: i64, d: i64) -> Rational {
+        Rational::new(n, d).unwrap()
+    }
+
+    fn point_op(rows: [[i64; 3]; 3]) -> PointOp<3> {
+        SymOp::new(Matrix::new(rows), (), NonMagnetic).unwrap()
+    }
+
+    #[test]
+    fn the_linear_part_has_determinant_one_or_minus_one() {
+        for rows in [
+            [[2, 0, 0], [0, 1, 0], [0, 0, 1]],
+            [[1, 1, 0], [1, 1, 0], [0, 0, 1]],
+        ] {
+            assert!(matches!(
+                PointOp::<3>::new(Matrix::new(rows), (), NonMagnetic),
+                Err(Error::InvalidInput { .. })
+            ));
+        }
+        let det_minus_one = point_op([[0, 1, 0], [1, 0, 0], [0, 0, 1]]);
+        assert_eq!(det_minus_one.linear_part().det(), Ok(-1));
+    }
+
+    #[test]
+    fn a_fourfold_rotation_has_order_four_and_its_inverse_is_its_cube() {
+        // The fourfold rotation about [001]: x, y, z → −y, x, z.
+        let four = point_op([[0, -1, 0], [1, 0, 0], [0, 0, 1]]);
+        let two = four.compose(&four).unwrap();
+        assert_eq!(two, point_op([[-1, 0, 0], [0, -1, 0], [0, 0, 1]]));
+        let cube = two.compose(&four).unwrap();
+        assert_eq!(four.inverse(), Ok(cube));
+        assert_eq!(cube.compose(&four), Ok(PointOp::identity()));
+    }
+
+    #[test]
+    fn products_of_affine_operations_compose_the_translations() {
+        // 2₁ along [001] at x = y = 0 after the translation (1/2, 0, 0): x, y, z → −x + 1/2,
+        // −y, z + 1/2.
+        let screw = AffineOp::<3>::new(
+            Matrix::new([[-1, 0, 0], [0, -1, 0], [0, 0, 1]]),
+            Vector::new([Rational::ZERO, Rational::ZERO, r(1, 2)]),
+            NonMagnetic,
+        )
+        .unwrap();
+        let t = AffineOp::<3>::new(
+            Matrix::identity(),
+            Vector::new([r(1, 2), Rational::ZERO, Rational::ZERO]),
+            NonMagnetic,
+        )
+        .unwrap();
+        let product = screw.compose(&t).unwrap();
+        assert_eq!(
+            product.translation_part(),
+            &Vector::new([r(-1, 2), Rational::ZERO, r(1, 2)])
+        );
+        // Applied to a point, the product is the two applied in turn.
+        let x = Vector::new([r(1, 3), r(1, 4), r(1, 5)]);
+        assert_eq!(product.point(&x), screw.point(&t.point(&x).unwrap()));
+        // The square of the screw rotation is the lattice translation (0, 0, 1).
+        let square = screw.compose(&screw).unwrap();
+        assert_eq!(square.linear_part(), &Matrix::identity());
+        assert_eq!(
+            square.translation_part(),
+            &Vector::new([Rational::ZERO, Rational::ZERO, Rational::ONE])
+        );
+        assert_eq!(
+            screw.inverse().unwrap().translation_part(),
+            &Vector::new([Rational::ZERO, Rational::ZERO, r(-1, 2)])
+        );
+    }
+
+    #[test]
+    fn time_reversals_combine() {
+        let primed = PointOp::<3, Magnetic>::new(Matrix::identity(), (), Magnetic(true)).unwrap();
+        assert!(primed.reverses_time());
+        let square = primed.compose(&primed).unwrap();
+        assert!(!square.reverses_time());
+        assert_eq!(square, PointOp::identity());
+        assert_eq!(primed.inverse(), Ok(primed));
+        assert!(!PointOp::<3>::identity().reverses_time());
+    }
+
+    #[test]
+    fn faces_and_directions_keep_their_incidence() {
+        // 3⁺ along [111]: x, y, z → z, x, y; W is orthogonal, so W⁻ᵀ = W.
+        let three = point_op([[0, 0, 1], [1, 0, 0], [0, 1, 0]]);
+        assert_eq!(
+            three.face(&Vector::new([1, 2, 3])),
+            Ok(Vector::new([3, 1, 2]))
+        );
+        assert_eq!(
+            three.direction(&Vector::new([1, 2, 3])),
+            Ok(Vector::new([3, 1, 2]))
+        );
+        // The sixfold rotation of the hexagonal lattice x, y, z → x − y, x, z: W⁻¹ is y, −x + y, z
+        // and W⁻ᵀ(hkl) = (−k, h + k, l). (110) holds [1-10]; so do their images.
+        let six = point_op([[1, -1, 0], [1, 0, 0], [0, 0, 1]]);
+        let (h, u) = (Vector::new([1, 1, 0]), Vector::new([1, -1, 0]));
+        let (h2, u2) = (six.face(&h).unwrap(), six.direction(&u).unwrap());
+        assert_eq!(h2.dot(&u2), Ok(0));
+        assert_eq!(h2, Vector::new([-1, 2, 0]));
+        assert_eq!(u2, Vector::new([2, 1, 0]));
+    }
+
+    #[test]
+    fn points_in_floating_point_are_the_exact_images_rounded() {
+        let screw = AffineOp::<3>::new(
+            Matrix::new([[0, -1, 0], [1, -1, 0], [0, 0, 1]]),
+            Vector::new([Rational::ZERO, Rational::ZERO, r(1, 3)]),
+            NonMagnetic,
+        )
+        .unwrap();
+        let x = [0.25, 0.5, 0.75];
+        let exact = screw
+            .point(&Vector::new(x.map(|v| Rational::from_f64(v).unwrap())))
+            .unwrap();
+        assert_eq!(
+            screw.point_f64(&Vector::new(x)),
+            Ok(exact.map(Rational::to_f64))
+        );
+        // x − y with x = y = 10³⁰⁸ is 0, although x + y would overflow on the way.
+        let six = point_op([[1, -1, 0], [1, 0, 0], [0, 0, 1]]);
+        assert_eq!(
+            six.point_f64(&Vector::new([1e308, 1e308, 0.0])),
+            Ok(Vector::new([0.0, 1e308, 0.0]))
+        );
+        let sum = point_op([[1, 1, 0], [0, 1, 0], [0, 0, 1]]);
+        assert!(matches!(
+            sum.point_f64(&Vector::new([1e308, 1e308, 0.0])),
+            Err(Error::OutOfRange { .. })
+        ));
+        assert!(matches!(
+            sum.point_f64(&Vector::new([f64::NAN, 0.0, 0.0])),
+            Err(Error::NotFinite { .. })
+        ));
+    }
+
+    #[test]
+    fn operations_change_with_the_coordinate_system() {
+        // A point operation under an origin shift gains a translation: the twofold rotation
+        // about [001] through the old origin, seen from the new origin p = (1/2, 0, 0), is
+        // x, y, z → −x − 1, −y, z, w′ = (W − I)p.
+        let two = point_op([[-1, 0, 0], [0, -1, 0], [0, 0, 1]]);
+        let shift = CoordinateChange::new(
+            Matrix::identity(),
+            Vector::new([r(1, 2), Rational::ZERO, Rational::ZERO]),
+        )
+        .unwrap();
+        let moved = two.transformed(&shift).unwrap();
+        assert_eq!(moved.linear_part(), two.linear_part());
+        assert_eq!(
+            moved.translation_part(),
+            &Vector::new([-Rational::ONE, Rational::ZERO, Rational::ZERO])
+        );
+        // A floating-point shift is refused.
+        let float = CoordinateChange::with_float_shift(
+            Matrix::identity(),
+            Vector::new([2.0_f64.sqrt() - 1.0, 0.0, 0.0]),
+        )
+        .unwrap();
+        assert!(matches!(
+            two.transformed(&float),
+            Err(Error::InvalidInput { .. })
+        ));
+        // The swap of x and y does not keep the lattice of the doubled cell a′ = 2a: W′ is not
+        // integral.
+        let swap = point_op([[0, 1, 0], [1, 0, 0], [0, 0, 1]]);
+        let two_a = Rational::integer(2).unwrap();
+        let doubled = CoordinateChange::of_basis(Matrix::new([
+            [two_a, Rational::ZERO, Rational::ZERO],
+            [Rational::ZERO, Rational::ONE, Rational::ZERO],
+            [Rational::ZERO, Rational::ZERO, Rational::ONE],
+        ]))
+        .unwrap();
+        assert!(matches!(
+            swap.transformed(&doubled),
+            Err(Error::InvalidInput { .. })
+        ));
+        // The time reversal is kept.
+        let primed = PointOp::<3, Magnetic>::new(*two.linear_part(), (), Magnetic(true)).unwrap();
+        assert!(primed.transformed(&shift).unwrap().reverses_time());
+    }
+
+    #[test]
+    fn entries_that_do_not_fit_are_overflow() {
+        let big = 1_i64 << 62;
+        let shear = point_op([[1, big, 0], [0, 1, 0], [0, 0, 1]]);
+        assert!(matches!(
+            shear.compose(&shear).and_then(|s| s.compose(&shear)),
+            Err(Error::Overflow { .. })
+        ));
+        assert!(matches!(
+            shear.direction(&Vector::new([0, 2, 0])),
+            Err(Error::Overflow { .. })
+        ));
+        assert_eq!(
+            shear.inverse().map(|s| *s.linear_part()),
+            Ok(Matrix::new([[1, -big, 0], [0, 1, 0], [0, 0, 1]]))
+        );
+    }
+}
