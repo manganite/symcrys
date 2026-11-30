@@ -59,6 +59,8 @@ fn combine(a: i128, x: i128, b: i128, y: i128) -> Result<i128> {
 
 /// The Hermite normal form of a matrix.
 #[derive(Debug, Clone, PartialEq, Eq)]
+// Used from block 5 on, through the lattices of translations; until then unused outside the tests.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct Hermite {
     /// The non-zero rows of H, in order.
     pub(crate) basis: Vec<Vec<i64>>,
@@ -76,6 +78,7 @@ pub(crate) struct Hermite {
 /// # Panics
 ///
 /// Where a row does not have `columns` entries, a fault of the caller in the crate.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn hermite(rows: &[Vec<i64>], columns: usize) -> Result<Hermite> {
     assert!(
         rows.iter().all(|r| r.len() == columns),
