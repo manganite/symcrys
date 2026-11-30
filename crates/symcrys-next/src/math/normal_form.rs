@@ -1,0 +1,344 @@
+//! The Hermite normal form of integer matrices.
+//!
+//! The Hermite normal form H of an m × n matrix A (rows the generators of a lattice) is the matrix
+//! U·A, U an integer matrix of determinant ±1, in row echelon form: its first r rows (r the rank)
+//! are not zero, the first non-zero entry of each (its pivot) is positive and lies right of the
+//! pivot of the row above, and every entry above a pivot lies in [0, pivot); the other rows are
+//! zero. The rows of H span the lattice the rows of A span, and H is the same for every A that
+//! spans that lattice. U itself is not formed.
+//!
+//! The matrices have any number of rows, more than the dimension where a lattice is given by more
+//! generators than its rank, so they are vectors of rows rather than the fixed matrices of
+//! [`Matrix`](super::Matrix). The arithmetic is exact, in `i128`: [`Error::Overflow`] means that
+//! an entry of H, or a value on the way to it, does not fit.
+
+use crate::error::{Error, Result};
+
+const OPERATION: &str = "Hermite normal form";
+
+fn overflow() -> Error {
+    Error::Overflow {
+        operation: OPERATION,
+    }
+}
+
+/// `(g, s, t)` with s·x + t·y = g = gcd(x, y) > 0 for (x, y) ≠ (0, 0); s = ±1 and t = 0 where x
+/// divides y, so that a combination keeps a pivot that divides the entry it clears.
+fn extended_gcd(x: i128, y: i128) -> Result<(i128, i128, i128)> {
+    if x != 0 && y.checked_rem(x).ok_or_else(overflow)? == 0 {
+        return Ok((x.checked_abs().ok_or_else(overflow)?, x.signum(), 0));
+    }
+    let (mut r0, mut r1) = (x, y);
+    let (mut s0, mut s1) = (1_i128, 0_i128);
+    let (mut t0, mut t1) = (0_i128, 1_i128);
+    while r1 != 0 {
+        let q = r0.checked_div_euclid(r1).ok_or_else(overflow)?;
+        let step = |a: i128, b: i128| {
+            q.checked_mul(b)
+                .and_then(|p| a.checked_sub(p))
+                .ok_or_else(overflow)
+        };
+        (r0, r1) = (r1, step(r0, r1)?);
+        (s0, s1) = (s1, step(s0, s1)?);
+        (t0, t1) = (t1, step(t0, t1)?);
+    }
+    if r0 < 0 {
+        let neg = |v: i128| v.checked_neg().ok_or_else(overflow);
+        return Ok((neg(r0)?, neg(s0)?, neg(t0)?));
+    }
+    Ok((r0, s0, t0))
+}
+
+/// `a·x + b·y`, checked.
+fn combine(a: i128, x: i128, b: i128, y: i128) -> Result<i128> {
+    a.checked_mul(x)
+        .zip(b.checked_mul(y))
+        .and_then(|(p, q)| p.checked_add(q))
+        .ok_or_else(overflow)
+}
+
+/// The Hermite normal form of a matrix.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Hermite {
+    /// The non-zero rows of H, in order.
+    pub(crate) basis: Vec<Vec<i64>>,
+    /// The column of the pivot of each row of `basis`.
+    pub(crate) pivots: Vec<usize>,
+}
+
+/// The Hermite normal form of the matrix whose rows are `rows`, each of `columns` entries.
+///
+/// # Errors
+///
+/// [`Error::Overflow`] where an entry of the form, or a value on the way to it, does not fit; an
+/// entry −2⁶³ of the form counts as not fitting, since it has no negation.
+///
+/// # Panics
+///
+/// Where a row does not have `columns` entries, a fault of the caller in the crate.
+pub(crate) fn hermite(rows: &[Vec<i64>], columns: usize) -> Result<Hermite> {
+    assert!(
+        rows.iter().all(|r| r.len() == columns),
+        "every row of the matrix has the given number of columns"
+    );
+    let mut m: Vec<Vec<i128>> = rows
+        .iter()
+        .map(|row| row.iter().map(|&v| i128::from(v)).collect())
+        .collect();
+    let mut pivots = Vec::new();
+    let mut row = 0;
+    for column in 0..columns {
+        if row == m.len() {
+            break;
+        }
+        // Gather the gcd of the column from `row` down into `row`: rows `row` and k become
+        // (s·r + t·rₖ, −y/g·r + x/g·rₖ), a combination of determinant (s·x + t·y)/g = 1.
+        for k in row + 1..m.len() {
+            let (x, y) = (m[row][column], m[k][column]);
+            if y == 0 {
+                continue;
+            }
+            let (g, s, t) = extended_gcd(x, y)?;
+            let (a, b) = (y.checked_neg().ok_or_else(overflow)? / g, x / g);
+            for c in column..columns {
+                let (r, rk) = (m[row][c], m[k][c]);
+                m[row][c] = combine(s, r, t, rk)?;
+                m[k][c] = combine(a, r, b, rk)?;
+            }
+        }
+        if m[row][column] == 0 {
+            continue;
+        }
+        if m[row][column] < 0 {
+            for v in &mut m[row][column..] {
+                *v = v.checked_neg().ok_or_else(overflow)?;
+            }
+        }
+        let pivot = m[row][column];
+        for i in 0..row {
+            let q = m[i][column].div_euclid(pivot);
+            if q != 0 {
+                let minus_q = q.checked_neg().ok_or_else(overflow)?;
+                for c in column..columns {
+                    m[i][c] = combine(1, m[i][c], minus_q, m[row][c])?;
+                }
+            }
+        }
+        pivots.push(column);
+        row += 1;
+    }
+    let basis = m[..pivots.len()]
+        .iter()
+        .map(|r| {
+            r.iter()
+                .map(|&v| {
+                    i64::try_from(v)
+                        .ok()
+                        .filter(|&v| v != i64::MIN)
+                        .ok_or_else(overflow)
+                })
+                .collect()
+        })
+        .collect::<Result<_>>()?;
+    Ok(Hermite { basis, pivots })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    /// The Hermite normal form as the module documentation defines it.
+    fn is_hermite(h: &Hermite) -> bool {
+        h.basis.iter().enumerate().all(|(i, row)| {
+            let p = h.pivots[i];
+            let pivot = row[p];
+            row[..p].iter().all(|&v| v == 0)
+                && pivot > 0
+                && (i == 0 || h.pivots[i - 1] < p)
+                && (0..i).all(|k| (0..pivot).contains(&h.basis[k][p]))
+        })
+    }
+
+    /// Whether the integer vector v is an integer combination of the rows of the echelon basis h:
+    /// solved from the first pivot on, exactly.
+    fn in_span(h: &Hermite, v: &[i64]) -> bool {
+        let mut v: Vec<i128> = v.iter().map(|&x| i128::from(x)).collect();
+        for (row, &p) in h.basis.iter().zip(&h.pivots) {
+            if v[..p].iter().any(|&x| x != 0) {
+                return false;
+            }
+            let pivot = i128::from(row[p]);
+            if v[p] % pivot != 0 {
+                return false;
+            }
+            let q = v[p] / pivot;
+            for (x, &b) in v.iter_mut().zip(row) {
+                *x -= q * i128::from(b);
+            }
+        }
+        v.iter().all(|&x| x == 0)
+    }
+
+    fn gcd(mut x: i128, mut y: i128) -> i128 {
+        while y != 0 {
+            (x, y) = (y, x % y);
+        }
+        x.abs()
+    }
+
+    /// The determinant of the n × n matrix of the rows `rows`, n ≤ 3.
+    fn det(rows: &[&Vec<i64>]) -> i128 {
+        let e = |i: usize, j: usize| i128::from(rows[i][j]);
+        match rows.len() {
+            1 => e(0, 0),
+            2 => e(0, 0) * e(1, 1) - e(0, 1) * e(1, 0),
+            _ => {
+                e(0, 0) * (e(1, 1) * e(2, 2) - e(1, 2) * e(2, 1))
+                    - e(0, 1) * (e(1, 0) * e(2, 2) - e(1, 2) * e(2, 0))
+                    + e(0, 2) * (e(1, 0) * e(2, 1) - e(1, 1) * e(2, 0))
+            }
+        }
+    }
+
+    /// The gcd of the n × n minors of an m × n matrix, n ≤ 3: the index in ℤⁿ of the lattice its
+    /// rows span where that lattice has rank n, 0 otherwise.
+    fn index(a: &[Vec<i64>], n: usize) -> i128 {
+        fn visit(a: &[Vec<i64>], n: usize, start: usize, chosen: &mut Vec<usize>, g: &mut i128) {
+            if chosen.len() == n {
+                let rows: Vec<&Vec<i64>> = chosen.iter().map(|&i| &a[i]).collect();
+                *g = gcd(*g, det(&rows));
+                return;
+            }
+            for i in start..a.len() {
+                chosen.push(i);
+                visit(a, n, i + 1, chosen, g);
+                chosen.pop();
+            }
+        }
+        let mut g = 0;
+        visit(a, n, 0, &mut Vec::new(), &mut g);
+        g
+    }
+
+    fn pivot_product(h: &Hermite) -> i128 {
+        h.basis
+            .iter()
+            .zip(&h.pivots)
+            .map(|(r, &p)| i128::from(r[p]))
+            .product()
+    }
+
+    #[test]
+    fn the_hermite_form_of_a_lattice_is_its_echelon_basis() {
+        // The rows (2, 4), (3, 3) span a lattice of index |det| = 6: (3, 3) − (2, 4) = (1, −1),
+        // (2, 4) − 2·(1, −1) = (0, 6), and (1, −1) + (0, 6) = (1, 5) has its entry above the pivot 6
+        // in [0, 6).
+        let h = hermite(&[vec![2, 4], vec![3, 3]], 2).unwrap();
+        assert_eq!(h.basis, vec![vec![1, 5], vec![0, 6]]);
+        assert_eq!(h.pivots, vec![0, 1]);
+        // A dependent row vanishes: ℤ × {0} from (2, 0) and (3, 0).
+        let h = hermite(&[vec![2, 0], vec![3, 0]], 2).unwrap();
+        assert_eq!(h.basis, vec![vec![1, 0]]);
+        assert_eq!(h.pivots, vec![0]);
+        // No rows, and rows of zeros.
+        assert_eq!(hermite(&[], 3).unwrap().pivots, Vec::<usize>::new());
+        let h = hermite(&[vec![0, 0, 0]], 3).unwrap();
+        assert_eq!(h.basis, Vec::<Vec<i64>>::new());
+        // A pivot in the second column: the lattice ℤ(0, 2, 1).
+        let h = hermite(&[vec![0, -2, -1]], 3).unwrap();
+        assert_eq!(h.basis, vec![vec![0, 2, 1]]);
+        assert_eq!(h.pivots, vec![1]);
+        // A pivot that divides the entry it clears stays.
+        let h = hermite(&[vec![0, -2], vec![-2, -2]], 2).unwrap();
+        assert_eq!(h.basis, vec![vec![2, 0], vec![0, 2]]);
+    }
+
+    #[test]
+    fn more_generators_than_the_rank_give_a_small_basis() {
+        // Six and four generators of lattices of rank 3: the forms are small, whatever the size
+        // of a transformation that reaches them.
+        let six = [
+            vec![4, -10, 10],
+            vec![-7, -2, 10],
+            vec![5, -4, -8],
+            vec![8, 9, 9],
+            vec![5, 4, 6],
+            vec![-9, -2, 9],
+        ];
+        let h = hermite(&six, 3).unwrap();
+        assert!(is_hermite(&h));
+        assert_eq!(h.pivots.len(), 3);
+        assert_eq!(pivot_product(&h), index(&six, 3));
+        let four = [
+            vec![-248, 971, 903],
+            vec![-527, -17, -801],
+            vec![565, 502, -146],
+            vec![-105, -250, -605],
+        ];
+        let h = hermite(&four, 3).unwrap();
+        assert_eq!(h.basis, vec![vec![1, 0, 0], vec![0, 1, 0], vec![0, 0, 1]]);
+    }
+
+    #[test]
+    fn entries_that_do_not_fit_are_overflow() {
+        // The pivot of (−2⁶³) is 2⁶³, which does not fit.
+        assert!(matches!(
+            hermite(&[vec![i64::MIN]], 1),
+            Err(Error::Overflow { .. })
+        ));
+        // Entries near 2⁶³ in the input and in the form.
+        let big = i64::MAX;
+        let h = hermite(&[vec![1, big], vec![0, big]], 2).unwrap();
+        assert_eq!(h.basis, vec![vec![1, 0], vec![0, big]]);
+        let h = hermite(&[vec![big, 1], vec![big - 1, 1]], 2).unwrap();
+        assert_eq!(h.basis, vec![vec![1, 0], vec![0, 1]]);
+    }
+
+    fn matrix(m: usize, n: usize, size: i64) -> impl Strategy<Value = Vec<Vec<i64>>> {
+        prop::collection::vec(prop::collection::vec(-size..=size, n), m)
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(1000))]
+
+        #[test]
+        fn hermite_forms_are_bases_of_the_lattice(
+            (a, n) in (0_usize..=8, 1_usize..=3, prop::sample::select(vec![6_i64, 100, 1000]))
+                .prop_flat_map(|(m, n, size)| (matrix(m, n, size), Just(n))),
+        ) {
+            let h = hermite(&a, n).unwrap();
+            prop_assert!(is_hermite(&h), "{h:?}");
+            // Every generator lies in the span of the form; the form lies in the lattice of the
+            // generators (it comes from them by unimodular steps), and for rank n both have the
+            // index that the gcd of the minors of the generators gives.
+            for row in &a {
+                prop_assert!(in_span(&h, row), "{row:?} not in {h:?}");
+            }
+            if h.pivots.len() == n {
+                prop_assert_eq!(pivot_product(&h), index(&a, n));
+            } else {
+                prop_assert_eq!(index(&a, n), 0);
+            }
+        }
+
+        #[test]
+        fn hermite_forms_depend_on_the_lattice_only(
+            a in matrix(3, 3, 6),
+            steps in prop::collection::vec((0_usize..3, 0_usize..3, -2_i64..=2), 0..8),
+        ) {
+            // Unimodular row steps: row i plus k times row j (i ≠ j), the negation of a row.
+            let mut b = a.clone();
+            for (i, j, k) in steps {
+                if i == j {
+                    b[i].iter_mut().for_each(|v| *v = -*v);
+                } else {
+                    for c in 0..3 {
+                        b[i][c] += k * b[j][c];
+                    }
+                }
+            }
+            prop_assert_eq!(hermite(&b, 3), hermite(&a, 3));
+        }
+    }
+}

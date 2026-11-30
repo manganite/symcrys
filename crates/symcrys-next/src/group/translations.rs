@@ -1,0 +1,324 @@
+//! Lattices of translations of rank 0 to N in the conventional cell: an integer basis in Hermite
+//! normal form, and translations reduced modulo it.
+//!
+//! A group of operations with translations is taken modulo such a lattice: the point groups modulo
+//! {0}, the frieze groups modulo ℤ×{0}, the plane groups modulo ℤ², later layer and rod groups
+//! modulo lattices of rank 2 and 1 in three dimensions and space groups modulo ℤ³. A centring
+//! translation such as (1/2, 1/2) is no vector of the lattice but an element of the group modulo
+//! it.
+
+use crate::error::{Error, Result};
+use crate::math::matrix::assert_small;
+use crate::math::normal_form::hermite;
+use crate::math::{Rational, Vector};
+
+/// A lattice of translations: the integer combinations of its basis vectors, which are the rows of
+/// a Hermite normal form (each with a positive pivot right of the pivot of the vector before, the
+/// entries above a pivot in [0, pivot)), so that equal lattices have equal bases.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "the group type of 4c takes its elements modulo a lattice"
+    )
+)]
+pub(crate) struct TranslationLattice<const N: usize> {
+    basis: Vec<Vector<i64, N>>,
+    pivots: Vec<usize>,
+}
+
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "the group type of 4c takes its elements modulo a lattice"
+    )
+)]
+impl<const N: usize> TranslationLattice<N> {
+    /// The lattice the integer vectors `generators` span.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] where an entry of the Hermite normal form, or a value on the way to it,
+    /// does not fit.
+    pub(crate) fn new(generators: &[Vector<i64, N>]) -> Result<Self> {
+        assert_small::<N>();
+        let rows: Vec<Vec<i64>> = generators.iter().map(|g| g.components().to_vec()).collect();
+        let h = hermite(&rows, N)?;
+        let basis = h
+            .basis
+            .iter()
+            .map(|row| Vector::new(std::array::from_fn(|j| row[j])))
+            .collect();
+        Ok(Self {
+            basis,
+            pivots: h.pivots,
+        })
+    }
+
+    /// The lattice {0} of rank 0, of the point groups.
+    pub(crate) fn zero() -> Self {
+        assert_small::<N>();
+        Self {
+            basis: Vec::new(),
+            pivots: Vec::new(),
+        }
+    }
+
+    /// The lattice ℤᴺ of the unit cell.
+    pub(crate) fn full() -> Self {
+        assert_small::<N>();
+        Self {
+            basis: (0..N)
+                .map(|i| Vector::new(std::array::from_fn(|j| i64::from(i == j))))
+                .collect(),
+            pivots: (0..N).collect(),
+        }
+    }
+
+    /// The rank, the number of basis vectors.
+    pub(crate) fn rank(&self) -> usize {
+        self.basis.len()
+    }
+
+    /// The basis in Hermite normal form.
+    pub(crate) fn basis(&self) -> &[Vector<i64, N>] {
+        &self.basis
+    }
+
+    /// The representative of t modulo the lattice: t minus the lattice vector that brings its
+    /// component at the pivot of each basis vector, in order, into [0, pivot). Two translations
+    /// differ by a lattice vector exactly when their representatives are equal.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] where a component, or a value on the way to it, does not fit.
+    pub(crate) fn reduce(&self, t: &Vector<Rational, N>) -> Result<Vector<Rational, N>> {
+        let mut t = *t;
+        for (b, &p) in self.basis.iter().zip(&self.pivots) {
+            // ⌊n / (m·d)⌋ for t_p = n/m and the pivot d, exact in i128.
+            let (n, m) = (i128::from(t[p].numer()), i128::from(t[p].denom()));
+            let q = n.div_euclid(m * i128::from(b[p]));
+            if q == 0 {
+                continue;
+            }
+            let q = i64::try_from(q)
+                .ok()
+                .map(Rational::integer)
+                .ok_or(Error::Overflow {
+                    operation: "lattice of translations",
+                })??;
+            for (j, &bj) in b.components().iter().enumerate() {
+                t[j] = t[j].checked_sub(q.checked_mul(Rational::integer(bj)?)?)?;
+            }
+        }
+        Ok(t)
+    }
+
+    /// Whether t is a vector of the lattice.
+    ///
+    /// # Errors
+    ///
+    /// As [`reduce`](Self::reduce): the decision goes through the representative, so that it is
+    /// [`Error::Overflow`] where the representative does not fit (−1/2 modulo (2⁶³ − 1)ℤ).
+    pub(crate) fn contains(&self, t: &Vector<Rational, N>) -> Result<bool> {
+        Ok(self.reduce(t)? == Vector::zero())
+    }
+
+    /// Whether s and t differ by a vector of the lattice.
+    ///
+    /// # Errors
+    ///
+    /// As [`contains`](Self::contains).
+    pub(crate) fn equivalent(
+        &self,
+        s: &Vector<Rational, N>,
+        t: &Vector<Rational, N>,
+    ) -> Result<bool> {
+        Ok(self.reduce(s)? == self.reduce(t)?)
+    }
+
+    /// Whether the lattice holds every vector of `other`.
+    ///
+    /// # Errors
+    ///
+    /// As [`reduce`](Self::reduce).
+    pub(crate) fn includes(&self, other: &Self) -> Result<bool> {
+        for b in &other.basis {
+            if !self.contains(&b.to_rational()?)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+}
+
+impl<const N: usize> Default for TranslationLattice<N> {
+    fn default() -> Self {
+        Self::zero()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    fn r(n: i64, d: i64) -> Rational {
+        Rational::new(n, d).unwrap()
+    }
+
+    fn v2(a: Rational, b: Rational) -> Vector<Rational, 2> {
+        Vector::new([a, b])
+    }
+
+    #[test]
+    fn the_frieze_lattice_reduces_the_first_component_only() {
+        let frieze = TranslationLattice::<2>::new(&[Vector::new([1, 0])]).unwrap();
+        assert_eq!(frieze.rank(), 1);
+        assert_eq!(
+            frieze.reduce(&v2(r(3, 2), r(4, 3))),
+            Ok(v2(r(1, 2), r(4, 3)))
+        );
+        assert_eq!(
+            frieze.reduce(&v2(r(-1, 2), r(-1, 3))),
+            Ok(v2(r(1, 2), r(-1, 3)))
+        );
+        assert_eq!(frieze.contains(&v2(r(5, 1), Rational::ZERO)), Ok(true));
+        assert_eq!(
+            frieze.contains(&v2(Rational::ZERO, Rational::ONE)),
+            Ok(false)
+        );
+        // Redundant generators span the same lattice, with the same basis.
+        let again =
+            TranslationLattice::<2>::new(&[Vector::new([2, 0]), Vector::new([-3, 0])]).unwrap();
+        assert_eq!(again, frieze);
+    }
+
+    #[test]
+    fn the_unit_cell_lattice_reduces_into_the_cell() {
+        let full = TranslationLattice::<3>::full();
+        assert_eq!(full.rank(), 3);
+        let t = Vector::new([r(7, 4), r(-1, 3), Rational::ONE]);
+        assert_eq!(
+            full.reduce(&t),
+            Ok(Vector::new([r(3, 4), r(2, 3), Rational::ZERO]))
+        );
+        assert_eq!(
+            TranslationLattice::<3>::new(&[
+                Vector::new([0, 0, 1]),
+                Vector::new([0, 1, 0]),
+                Vector::new([1, 0, 0]),
+            ]),
+            Ok(full.clone())
+        );
+        // The zero lattice keeps every translation.
+        let zero = TranslationLattice::<3>::zero();
+        assert_eq!(zero.rank(), 0);
+        assert_eq!(zero.reduce(&t), Ok(t));
+        assert_eq!(zero.contains(&Vector::zero()), Ok(true));
+        assert_eq!(TranslationLattice::<3>::new(&[]), Ok(zero.clone()));
+        assert_eq!(full.includes(&zero), Ok(true));
+        assert_eq!(zero.includes(&full), Ok(false));
+    }
+
+    #[test]
+    fn a_sublattice_reduces_by_its_hermite_basis() {
+        // (2, 0) and (1, 1) span the lattice with basis (1, 1), (0, 2): the points with x + y even.
+        let l = TranslationLattice::<2>::new(&[Vector::new([2, 0]), Vector::new([1, 1])]).unwrap();
+        assert_eq!(l.basis(), &[Vector::new([1, 1]), Vector::new([0, 2])]);
+        let one = Rational::ONE;
+        let z = Rational::ZERO;
+        assert_eq!(l.reduce(&v2(one, z)), Ok(v2(z, one)));
+        assert_eq!(l.equivalent(&v2(one, z), &v2(z, one)), Ok(true));
+        assert_eq!(l.contains(&v2(one, one)), Ok(true));
+        assert_eq!(l.contains(&v2(one, z)), Ok(false));
+        assert_eq!(TranslationLattice::<2>::full().includes(&l), Ok(true));
+        assert_eq!(l.includes(&TranslationLattice::full()), Ok(false));
+        // Four generators of ℤ³ with entries near 10³.
+        let four = [
+            [-248, 971, 903],
+            [-527, -17, -801],
+            [565, 502, -146],
+            [-105, -250, -605],
+        ]
+        .map(Vector::new);
+        assert_eq!(
+            TranslationLattice::new(&four),
+            Ok(TranslationLattice::full())
+        );
+        // A layer lattice in three dimensions: z is not reduced.
+        let layer = TranslationLattice::<3>::new(&[Vector::new([1, 0, 0]), Vector::new([0, 1, 0])])
+            .unwrap();
+        let t = Vector::new([r(3, 2), r(-1, 4), r(5, 2)]);
+        assert_eq!(
+            layer.reduce(&t),
+            Ok(Vector::new([r(1, 2), r(3, 4), r(5, 2)]))
+        );
+    }
+
+    #[test]
+    fn representatives_that_do_not_fit_are_overflow() {
+        // −1/2 modulo (2⁶³ − 1)ℤ is 2⁶³ − 3/2, whose numerator does not fit.
+        let wide = TranslationLattice::<1>::new(&[Vector::new([i64::MAX])]).unwrap();
+        assert!(matches!(
+            wide.reduce(&Vector::new([r(-1, 2)])),
+            Err(Error::Overflow { .. })
+        ));
+        assert_eq!(
+            wide.reduce(&Vector::new([r(1, 2)])),
+            Ok(Vector::new([r(1, 2)]))
+        );
+        // The pivot 2⁶³ of (−2⁶³) does not fit.
+        assert!(matches!(
+            TranslationLattice::<1>::new(&[Vector::new([i64::MIN])]),
+            Err(Error::Overflow { .. })
+        ));
+    }
+
+    fn rational() -> impl Strategy<Value = Rational> {
+        (-20_i64..=20, prop::sample::select(vec![1_i64, 2, 3, 4, 6]))
+            .prop_map(|(n, d)| Rational::new(n, d).unwrap())
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(500))]
+
+        #[test]
+        fn representatives_do_not_change_by_a_lattice_vector(
+            generators in prop::collection::vec(prop::array::uniform3(-4_i64..=4), 0..4),
+            t in prop::array::uniform3(rational()),
+            k in prop::collection::vec(-3_i64..=3, 4),
+        ) {
+            let generators: Vec<Vector<i64, 3>> = generators.into_iter().map(Vector::new).collect();
+            let l = TranslationLattice::new(&generators).unwrap();
+            let t = Vector::new(t);
+            let reduced = l.reduce(&t).unwrap();
+            // t plus an integer combination of the generators has the same representative.
+            let mut shifted = t;
+            for (g, &k) in generators.iter().zip(&k) {
+                for j in 0..3 {
+                    shifted[j] = shifted[j]
+                        .checked_add(Rational::integer(k * g[j]).unwrap())
+                        .unwrap();
+                }
+            }
+            prop_assert_eq!(l.reduce(&shifted), Ok(reduced));
+            prop_assert_eq!(l.reduce(&reduced), Ok(reduced));
+            // The representative differs from t by an integer combination of the generators: the
+            // difference lies in the lattice the generators span, decided by the normal form of
+            // the generators with the difference added.
+            let difference = t.checked_sub(&reduced).unwrap();
+            prop_assert!(difference.components().iter().all(|x| x.is_integer()));
+            let d = Vector::new(difference.components().map(Rational::numer));
+            let mut with = generators.clone();
+            with.push(d);
+            prop_assert_eq!(TranslationLattice::new(&with), Ok(l.clone()));
+            // Each pivot component of the representative lies in [0, pivot).
+            for (b, &p) in l.basis.iter().zip(&l.pivots) {
+                prop_assert!(reduced[p] >= Rational::ZERO && reduced[p] < Rational::integer(b[p]).unwrap());
+            }
+        }
+    }
+}

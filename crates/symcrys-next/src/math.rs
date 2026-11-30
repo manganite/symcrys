@@ -6,6 +6,7 @@ mod float;
 pub(crate) mod fraction;
 pub(crate) mod integer;
 pub mod matrix;
+pub(crate) mod normal_form;
 pub mod rational;
 pub(crate) mod trig;
 mod wide;
