@@ -5,10 +5,13 @@
 //! derives from the data of a key (operations, properties) is computed once, on the first question
 //! about that key, and handed out by reference from then on.
 
+pub mod magnetic_point;
 pub mod point;
 
-pub use point::{CrystalClass, CrystalSystem, LatticeAxes, Setting};
+pub use magnetic_point::{BlackWhitePointGroup, MagneticPointGroup};
+pub use point::{CrystalClass, CrystalSystem, LatticeAxes};
 
+use crate::error::{Error, Result};
 use std::fmt::Debug;
 use std::hash::Hash;
 use std::marker::PhantomData;
@@ -27,6 +30,49 @@ pub trait CatalogueKey: sealed::Key + Copy + Eq + Hash + Debug + 'static {
 
     /// The 0-based position of the key in [`ALL`](Self::ALL).
     fn ordinal(self) -> usize;
+}
+
+/// A setting of a group of a catalogue: the group placed in a coordinate system, one of those ITC
+/// prints, or for a grey group one of its class (ITC Vol. D eq. (1.5.2.1), p. 110). Settings are
+/// numbered from 1; setting 1 is the ITC default.
+///
+/// A setting is a handle: what it gives is computed once per group and handed out by reference.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[must_use]
+pub struct Setting<K> {
+    key: K,
+    index: u8,
+}
+
+impl<K: CatalogueKey> Setting<K> {
+    /// The group.
+    pub fn key(self) -> K {
+        self.key
+    }
+
+    /// The 1-based index of the setting.
+    #[must_use]
+    pub fn index(self) -> usize {
+        usize::from(self.index)
+    }
+
+    /// Whether this is the ITC default, setting 1.
+    #[must_use]
+    pub fn is_default(self) -> bool {
+        self.index == 1
+    }
+}
+
+/// The setting with the 1-based `index` among `settings`, those of one group in their order.
+fn select<K: CatalogueKey>(settings: &[Setting<K>], index: usize) -> Result<Setting<K>> {
+    index
+        .checked_sub(1)
+        .and_then(|i| settings.get(i))
+        .copied()
+        .ok_or(Error::UnknownSetting {
+            index,
+            count: settings.len(),
+        })
 }
 
 /// The cache of one derived quantity of a family: one slot per key, filled on the first question

@@ -20,8 +20,6 @@ use translations::TranslationLattice;
 
 /// The law of a group: its identity, the canonical form of an element (the representative that
 /// stands for it in the group) and the product of two canonical elements.
-// Used from block 5 on, by the catalogues; until then unused outside the tests.
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) trait Law {
     /// The elements, compared exactly.
     type Element: Clone + Eq + Hash + Debug;
@@ -63,8 +61,6 @@ pub(crate) trait Law {
 
 /// Point operations, multiplied as they are.
 #[derive(Debug, Clone, Copy, Default)]
-// Used from block 5 on, by the catalogues; until then unused outside the tests.
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct PointLaw<const N: usize, T>(PhantomData<T>);
 
 impl<const N: usize, T: TimeReversal> Law for PointLaw<N, T> {
@@ -94,14 +90,14 @@ impl<const N: usize, T: TimeReversal> Law for PointLaw<N, T> {
 /// Affine operations modulo a lattice of translations: the canonical form has the translation
 /// reduced modulo the lattice.
 #[derive(Debug, Clone)]
-// Used from block 5 on, by the catalogues; until then unused outside the tests.
+// Not used outside the tests yet.
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct AffineLaw<const N: usize, T> {
     lattice: TranslationLattice<N>,
     reversal: PhantomData<T>,
 }
 
-// Used from block 5 on, by the catalogues; until then unused outside the tests.
+// Not used outside the tests yet.
 #[cfg_attr(not(test), allow(dead_code))]
 impl<const N: usize, T> AffineLaw<N, T> {
     /// The law of affine operations modulo `lattice`.
@@ -157,8 +153,6 @@ impl<const N: usize, T: TimeReversal> Law for AffineLaw<N, T> {
 /// A finite group: its elements under a [`Law`], canonical and distinct, with their inverses and,
 /// computed on first use, the product table.
 #[derive(Debug)]
-// Used from block 5 on, by the catalogues; until then unused outside the tests.
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct Group<L: Law> {
     law: L,
     elements: Vec<L::Element>,
@@ -172,7 +166,7 @@ pub(crate) struct Group<L: Law> {
 /// Indices are `u16`: a bound of order of this or more is a fault of the crate.
 const INDEX_LIMIT: usize = u16::MAX as usize + 1;
 
-// Used from block 5 on, by the catalogues; until then unused outside the tests.
+// Partly used by the catalogues; the rest is not used outside the tests yet.
 #[cfg_attr(not(test), allow(dead_code))]
 impl<L: Law> Group<L> {
     /// The group the `generators` generate, its elements listed coset by coset: the identity,

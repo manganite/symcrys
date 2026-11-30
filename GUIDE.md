@@ -72,6 +72,8 @@ bypassed. How work in this repository is done is in [`CLAUDE.md`](CLAUDE.md).
   Wyckoff letters, Miller indices, group numbers) is used as it is. A print source is cited in a
   comment or in rustdoc, never in a name of library code; test-only code may be named after the
   anchor it checks.
+- **Equivalent things are named by one recognisable scheme**, so that the name of one tells the
+  names of the others.
 
 ## 4. Library code
 
@@ -272,6 +274,13 @@ and §5.
   `atan2` of the angles between directions, between planes and of a cell from its basis, exact at
   the multiples of 30° and 45° and at 0°, 90° and 180°; tests compare these results within a named
   tolerance.
+- **Keys are named after their family** as ITC names it: `CrystalClass`, `MagneticPointGroup`
+  (white, grey and black-and-white), `BlackWhitePointGroup`, `PlaneGroup`, `PlanePointGroup`,
+  `FriezeGroup`, and so on for further families (`SpaceGroup`, `MagneticSpaceGroup`). A variant
+  that names one group is named after its short Hermann–Mauguin symbol: an overbar is `Bar`, `/`
+  is `Over`, a prime `'` is `P`, a name that would begin with a digit begins with `_`, and a letter
+  is upper case where it is the first letter of the symbol or the first letter after `Bar`, `Over`
+  or `P` (`MBar3M`, `_4Mm`, `_4POverMmmP`).
 - **Angles are `f64` in degrees** at the API: cell parameters and the results of angles between
   directions and planes.
 - **A floating-point result is finite or refused**: an input that is not finite is
