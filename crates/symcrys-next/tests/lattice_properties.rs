@@ -14,14 +14,14 @@ use symcrys_next::math::Matrix;
 const LIBRARY_DEGREES: f64 = 1e-10;
 
 /// A cell from its parameters goes through `sin` and `cos` of the platform: its basis agrees with
-/// another computation within this, relative to the largest edge, divided by the flatness ratio
-/// (see [`flatness`]).
+/// another computation within this, relative to the largest edge (for the z component of the third
+/// edge, divided by [`flatness`] and sin γ).
 const LIBRARY_RELATIVE: f64 = 1e-14;
 
-/// The ratio V/(abc) = √D of a cell, D = 1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ. The third
-/// edge of the basis is c·√D/sin γ along z: an error δ of D, from the last bits of `sin` and `cos`,
-/// changes it by about c·δ/(2√D), so that two computations of a nearly flat cell agree only within
-/// a bound divided by √D.
+/// The ratio V/(abc) = √D of a cell, D = 1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ. The z
+/// component of the third edge of the basis is c·√D/sin γ: an error δ of D, from the last bits of
+/// `cos`, changes it by about c·δ/(2√D·sin γ), so that two computations of a nearly flat cell agree
+/// in that entry only within a bound divided by √D·sin γ.
 fn flatness(p: &CellParameters) -> f64 {
     let [ca, cb, cg] = [p.alpha, p.beta, p.gamma].map(|x| x.to_radians().cos());
     (1.0 - ca * ca - cb * cb - cg * cg + 2.0 * ca * cb * cg).sqrt()
@@ -64,6 +64,23 @@ fn relative(a: f64, b: f64) -> f64 {
     }
 }
 
+/// Two bases of the cell `p` agree: every entry within `LIBRARY_RELATIVE` times the largest edge,
+/// the z component of the third edge within that bound divided by √D·sin γ.
+fn close_basis(p: &CellParameters, a: &Matrix<f64, 3>, b: &[[f64; 3]; 3]) -> bool {
+    let size = p.a.max(p.b).max(p.c);
+    let condition = flatness(p) * p.gamma.to_radians().sin();
+    (0..3).all(|i| {
+        (0..3).all(|j| {
+            let bound = if (i, j) == (2, 2) {
+                LIBRARY_RELATIVE / condition
+            } else {
+                LIBRARY_RELATIVE
+            };
+            (a[(i, j)] - b[i][j]).abs() <= bound * size
+        })
+    })
+}
+
 fn close_matrix(a: &Matrix<f64, 3>, b: &[[f64; 3]; 3], scale: f64, bound: f64) -> bool {
     a.rows()
         .iter()
@@ -81,8 +98,7 @@ proptest! {
         let old = symcrys::LatticeParameters { a: p.a, b: p.b, c: p.c, alpha: p.alpha, beta: p.beta, gamma: p.gamma };
         let old_basis = symcrys::lattice_from_parameters(old).unwrap();
         let size = p.a.max(p.b).max(p.c);
-        let bound = LIBRARY_RELATIVE / flatness(&p);
-        prop_assert!(close_matrix(lattice.basis(), &old_basis, size, bound), "{:?} against {old_basis:?}", lattice.basis());
+        prop_assert!(close_basis(&p, lattice.basis(), &old_basis), "{:?} against {old_basis:?}", lattice.basis());
         let basis = *lattice.basis().rows();
         let back = lattice.parameters();
         let old_back = symcrys::lattice_parameters(basis).unwrap();
@@ -159,8 +175,8 @@ proptest! {
 
 #[test]
 fn a_nearly_flat_cell_agrees_with_the_current_crate_within_its_condition() {
-    // (#40) α + β + γ ≈ 359.86°: V/(abc) ≈ 0.056, and the third edge of the two computations
-    // differs by 1.03·10⁻¹⁷ for edges of 10⁻³, above 10⁻¹⁴ times the edge.
+    // (#40) α + β + γ ≈ 359.86°: V/(abc) = √D ≈ 0.056. The two computations of D differ by
+    // δ ≈ 10⁻¹⁵, and the z component of the third edge by c·δ/(2√D·sin γ) = 1.03·10⁻¹⁷.
     let p = CellParameters {
         a: 0.001,
         b: 0.001,
@@ -181,12 +197,11 @@ fn a_nearly_flat_cell_agrees_with_the_current_crate_within_its_condition() {
     .unwrap();
     let ratio = flatness(&p);
     assert!((0.05..0.06).contains(&ratio), "{ratio}");
-    assert!(close_matrix(
-        lattice.basis(),
-        &old,
-        0.001,
-        LIBRARY_RELATIVE / ratio
-    ));
+    assert!(
+        close_basis(&p, lattice.basis(), &old),
+        "{:?} against {old:?}",
+        lattice.basis()
+    );
 }
 
 #[test]
