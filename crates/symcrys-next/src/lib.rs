@@ -31,4 +31,4 @@ pub mod op;
 pub mod tensor;
 pub mod tolerances;
 
-pub use error::{Error, Result};
+pub use error::{Error, GroupDefect, Result};

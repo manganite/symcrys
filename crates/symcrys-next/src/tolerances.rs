@@ -56,6 +56,11 @@ pub const FLAT_CELL_RATIO: f64 = 1e-6;
 /// 1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ of a cell.
 pub const FLAT_CELL_RADICAND: f64 = 1e-12;
 
+/// The largest order of a group of operations given by a caller: the icosahedral point groups
+/// with time reversal have 240 elements. A catalogue family bounds its groups by the largest
+/// order among them.
+pub const CALLER_GROUP_ORDER: usize = 240;
+
 mod sealed {
     pub trait Sealed {}
 }

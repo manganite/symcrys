@@ -16,25 +16,15 @@ use crate::math::{Rational, Vector};
 /// a Hermite normal form (each with a positive pivot right of the pivot of the vector before, the
 /// entries above a pivot in [0, pivot)), so that equal lattices have equal bases.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the group type of 4c takes its elements modulo a lattice"
-    )
-)]
+// Used from block 5 on, by the catalogues; until then unused outside the tests.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct TranslationLattice<const N: usize> {
     basis: Vec<Vector<i64, N>>,
     pivots: Vec<usize>,
 }
 
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the group type of 4c takes its elements modulo a lattice"
-    )
-)]
+// Used from block 5 on, by the catalogues; until then unused outside the tests.
+#[cfg_attr(not(test), allow(dead_code))]
 impl<const N: usize> TranslationLattice<N> {
     /// The lattice the integer vectors `generators` span.
     ///

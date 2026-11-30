@@ -70,6 +70,35 @@ pub enum Error {
         /// What the text should have been.
         expected: &'static str,
     },
+    /// A list of operations that is not a group, for the reason given.
+    NotAGroup(GroupDefect),
+    /// A group with more elements than the bound of its kind.
+    OrderExceeded {
+        /// The largest order allowed.
+        bound: usize,
+    },
+}
+
+/// Why a list of operations is not a group; indices are 0-based positions in the list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum GroupDefect {
+    /// The identity is not in the list.
+    MissingIdentity,
+    /// Two entries are the same operation (modulo the lattice of translations of the group).
+    Duplicate {
+        /// The first of the two.
+        first: usize,
+        /// The second of the two.
+        second: usize,
+    },
+    /// The product `left · right` of two entries is not in the list.
+    ProductMissing {
+        /// The entry applied second.
+        left: usize,
+        /// The entry applied first.
+        right: usize,
+    },
 }
 
 impl fmt::Display for Error {
@@ -99,6 +128,21 @@ impl fmt::Display for Error {
             ),
             Self::DivisionByZero { operation } => write!(f, "{operation}: division by zero"),
             Self::Parse { input, expected } => write!(f, "{input:?} is not {expected}"),
+            Self::NotAGroup(GroupDefect::MissingIdentity) => {
+                write!(f, "the operations are no group: the identity is missing")
+            }
+            Self::NotAGroup(GroupDefect::Duplicate { first, second }) => write!(
+                f,
+                "the operations are no group: operations {first} and {second} are the same"
+            ),
+            Self::NotAGroup(GroupDefect::ProductMissing { left, right }) => write!(
+                f,
+                "the operations are no group: the product of operations {left} and {right} is \
+                 not among them"
+            ),
+            Self::OrderExceeded { bound } => {
+                write!(f, "the group has more than {bound} elements")
+            }
         }
     }
 }
@@ -132,6 +176,18 @@ mod tests {
             }
             .to_string(),
             "\"1/x\" is not a fraction n/d of integers"
+        );
+        assert_eq!(
+            Error::NotAGroup(GroupDefect::MissingIdentity).to_string(),
+            "the operations are no group: the identity is missing"
+        );
+        assert_eq!(
+            Error::NotAGroup(GroupDefect::ProductMissing { left: 2, right: 5 }).to_string(),
+            "the operations are no group: the product of operations 2 and 5 is not among them"
+        );
+        assert_eq!(
+            Error::OrderExceeded { bound: 240 }.to_string(),
+            "the group has more than 240 elements"
         );
     }
 }
