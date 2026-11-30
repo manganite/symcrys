@@ -75,6 +75,31 @@ fn select<K: CatalogueKey>(settings: &[Setting<K>], index: usize) -> Result<Sett
         })
 }
 
+/// The setting among `settings` that meets a criterion: the only one, or the default where it is
+/// one of several.
+fn meeting<K: CatalogueKey>(
+    settings: &[Setting<K>],
+    meets: impl Fn(Setting<K>) -> bool,
+    operation: &'static str,
+) -> Result<Setting<K>> {
+    let met: Vec<Setting<K>> = settings.iter().copied().filter(|&s| meets(s)).collect();
+    match met[..] {
+        [s] => Ok(s),
+        [] => Err(Error::InvalidInput {
+            operation,
+            reason: "the group has no such setting",
+        }),
+        _ => met
+            .iter()
+            .copied()
+            .find(|s| s.is_default())
+            .ok_or(Error::InvalidInput {
+                operation,
+                reason: "several settings meet it and none is the default; give the index",
+            }),
+    }
+}
+
 /// The cache of one derived quantity of a family: one slot per key, filled on the first question
 /// about that key.
 pub(crate) struct Cache<K, V> {

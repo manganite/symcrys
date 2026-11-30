@@ -355,6 +355,56 @@ impl MagneticPointGroup {
         select(self.settings(), index)
     }
 
+    /// The setting with the given axes, as the headlines of ITA 2016 Table 3.2.3.2 name them
+    /// ("rhombohedral axes"): the only one, or the default where several have them (every setting
+    /// of a trigonal group but the last, and every setting of a hexagonal group, has hexagonal
+    /// axes). It chooses among all settings of the group: a setting read from a symbol before is
+    /// not kept (`312` read, then rhombohedral axes, gives the setting with rhombohedral axes).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidInput`](crate::Error::InvalidInput) for a group that is neither trigonal nor
+    /// hexagonal, or that has no setting with these axes.
+    pub fn setting_with_axes(self, axes: LatticeAxes) -> Result<Setting<Self>> {
+        const OPERATION: &str = "setting with axes";
+        if !matches!(
+            self.crystal_system(),
+            CrystalSystem::Trigonal | CrystalSystem::Hexagonal
+        ) {
+            return Err(crate::Error::InvalidInput {
+                operation: OPERATION,
+                reason: "axes apply to the trigonal and hexagonal groups",
+            });
+        }
+        super::meeting(
+            self.settings(),
+            |s| s.axes().unwrap_or(LatticeAxes::Hexagonal) == axes,
+            OPERATION,
+        )
+    }
+
+    /// The setting with the given unique axis, as the headlines of ITA 2016 Table 3.2.3.2 name
+    /// them ("unique axis c").
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidInput`](crate::Error::InvalidInput) for a group that is not monoclinic;
+    /// every monoclinic group has a setting with each unique axis.
+    pub fn setting_with_unique_axis(self, axis: UniqueAxis) -> Result<Setting<Self>> {
+        const OPERATION: &str = "setting with unique axis";
+        if self.crystal_system() != CrystalSystem::Monoclinic {
+            return Err(crate::Error::InvalidInput {
+                operation: OPERATION,
+                reason: "a unique axis applies to the monoclinic groups",
+            });
+        }
+        super::meeting(
+            self.settings(),
+            |s| s.unique_axis() == Some(axis),
+            OPERATION,
+        )
+    }
+
     /// The number of operations.
     #[must_use]
     pub fn order(self) -> usize {

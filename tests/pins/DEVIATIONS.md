@@ -63,3 +63,9 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
 `crates/symcrys-next/src/op.rs`,
 `crates/symcrys-next/src/math/fraction.rs` and
 `crates/symcrys-next/src/math/trig.rs`.
+
+- A Schoenflies symbol names a point group and no setting: `"D3".parse::<CrystalClass>()` is the
+  class 32, and `"D3".parse::<Setting<CrystalClass>>()` is refused (`Error::Parse`), as symcrys
+  refuses it in the option `setting`; symcrys's `findPointGroup("D3")` gives the group with its
+  default setting, which here is `default_setting()` of the class read. Covered by
+  `crates/symcrys-next/tests/point_reading_reference.rs`.

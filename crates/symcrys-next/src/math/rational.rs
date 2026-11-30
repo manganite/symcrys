@@ -346,7 +346,7 @@ impl FromStr for Rational {
     fn from_str(s: &str) -> Result<Self> {
         let parse_error = || Error::Parse {
             input: s.to_string(),
-            expected: "an integer n or a fraction n/d of integers",
+            expected: "an integer n or a fraction n/d of integers".into(),
         };
         let integer = |t: &str| -> Result<i128> {
             let t = t.trim_matches(|c: char| c.is_ascii_whitespace());
