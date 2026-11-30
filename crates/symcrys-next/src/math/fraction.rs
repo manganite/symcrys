@@ -5,7 +5,10 @@ use super::Rational;
 use super::integer::fit_i64;
 use super::wide::Wide1152;
 use crate::error::{Error, Result};
-use crate::tolerances::{DENOMINATOR_BOUND_SLACK, EXACT_DENOMINATOR, EXACT_FRACTION_EPSILON};
+use crate::tolerances::{
+    CONTINUED_FRACTION_QUOTIENTS, DENOMINATOR_BOUND_SLACK, DENOMINATOR_CAP, EXACT_DENOMINATOR,
+    EXACT_FRACTION_EPSILON, FRACTION_BOUND,
+};
 
 /// A finite non-negative `f64` as `m · 2^e` with an integer `m` below 2⁵³, exactly.
 fn decompose(x: f64) -> (u64, i32) {
@@ -66,7 +69,7 @@ pub(crate) fn simplest_within(x: f64, tolerance: f64, operation: &'static str) -
     debug_assert!(tolerance > 0.0 && tolerance < 1.0);
     let overflow = Error::Overflow { operation };
     // |x| ≥ 2⁶³ with t < 1: every number of the interval is above 2⁶³ − 1 in magnitude, so is |p|.
-    if x.abs() >= 9_223_372_036_854_775_808.0 {
+    if x.abs() >= FRACTION_BOUND {
         return Err(overflow);
     }
     let half = decompose(tolerance);
@@ -89,10 +92,8 @@ pub(crate) fn simplest_within(x: f64, tolerance: f64, operation: &'static str) -
     let one = Wide1152::from_i64(1);
     let mut quotients: Vec<i128> = Vec::new();
     loop {
-        // The denominators of the continued fraction grow at least as the Fibonacci numbers: with
-        // n partial quotients after the first the denominator is at least F(n + 1), above 2⁶³
-        // from n = 92 on; the bound leaves a margin.
-        if quotients.len() > 93 {
+        // The denominators of the continued fraction grow at least as the Fibonacci numbers.
+        if quotients.len() > CONTINUED_FRACTION_QUOTIENTS {
             return Err(overflow);
         }
         let (floor, rest) = a.div_rem(b);
@@ -148,7 +149,7 @@ pub(crate) fn largest_denominator(tolerance: f64) -> i64 {
         q * q * tolerance * q <= 1.0 + DENOMINATOR_BOUND_SLACK
     };
     // The predicate is monotonic in q: each rounded product is.
-    let (mut lo, mut hi) = (1_i64, 1_i64 << 62);
+    let (mut lo, mut hi) = (1_i64, DENOMINATOR_CAP);
     if allows(hi) {
         return hi;
     }
@@ -205,6 +206,9 @@ mod tests {
         assert_eq!(simplest_within(0.25, 0.25, "t"), Ok(r(1, 3)));
         // (0.5, 1) holds neither end.
         assert_eq!(simplest_within(0.75, 0.25, "t"), Ok(r(2, 3)));
+        // Decided on the binary values: 1/2 lies 0.0499999999999999889 from 0.45, within 0.05,
+        // although 0.45 + 0.05 rounds to 0.5 in floating point (symcrys gives 3/7 here).
+        assert_eq!(simplest_within(0.45, 0.05, "t"), Ok(r(1, 2)));
         // Integers of 10¹² and more stay integers, exactly, up to 2⁶³.
         for n in [
             1e12,

@@ -464,7 +464,9 @@ fn check_change<const N: usize>(pin: &ApiPin) -> bool {
         ("planes", CoordinateChange::plane_f64),
     ];
     for (name, map) in maps {
-        for (x, pinned) in list(name).iter().zip(list_of::<N>(&expected[name])) {
+        let (given, pinned) = (list(name), list_of::<N>(&expected[name]));
+        assert_eq!(given.len(), pinned.len(), "{name}");
+        for (x, pinned) in given.iter().zip(pinned) {
             ok &= close_vector(&map(&change, &Vector::new(*x)).unwrap(), &pinned);
         }
     }

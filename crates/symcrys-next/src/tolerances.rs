@@ -24,6 +24,21 @@ pub const EXACT_FRACTION_EPSILON: f64 = 1e-9;
 /// 10⁶ · 10⁻⁹ = 10⁻³.
 pub const EXACT_DENOMINATOR: i64 = 1000;
 
+/// 2⁶³, the magnitude of a number that no numerator or denominator of a [`Rational`] reaches: a
+/// number at least this large has no fraction.
+///
+/// [`Rational`]: crate::math::Rational
+pub const FRACTION_BOUND: f64 = 9_223_372_036_854_775_808.0;
+
+/// The largest denominator of a fraction read within a tolerance, whatever the tolerance: 2⁶², the
+/// largest power of two below [`FRACTION_BOUND`].
+pub const DENOMINATOR_CAP: i64 = 1 << 62;
+
+/// The number of partial quotients of a continued fraction past which its denominator exceeds
+/// 2⁶³: with n quotients after the first the denominator is at least the Fibonacci number
+/// F(n + 1), above 2⁶³ from n = 92 on; one more leaves a margin.
+pub const CONTINUED_FRACTION_QUOTIENTS: usize = 93;
+
 /// The slack of the test q · q · tolerance · q ≤ 1 + this that decides the largest denominator q of
 /// a fraction read within a tolerance, so that a tolerance written as 1/q³ (8·10⁻⁶ for q = 50)
 /// allows q although its binary value is a little above.

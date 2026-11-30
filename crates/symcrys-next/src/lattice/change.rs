@@ -5,15 +5,16 @@ use crate::error::{Error, Result};
 use crate::math::fraction::{largest_denominator, simplest_within, written_fraction};
 use crate::math::matrix::assert_small;
 use crate::math::{Ext, Matrix, Rational, Vector, dot_ext, ext};
-use crate::tolerances::{Operations, Tolerance};
+use crate::tolerances::{FRACTION_BOUND, Operations, Tolerance};
 
-/// The shift of origin p of a change of coordinates: exact, or in floating point where it was
-/// given so and is no fraction (a shift computed from a structure, such as √2 − 1).
+/// The shift of origin p of a change of coordinates: exact, or in floating point (a shift computed
+/// from a structure, such as √2 − 1). Equality is that of the variant and its numbers: a shift of
+/// 1/4 in floating point is not equal to the exact 1/4.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum OriginShift<const N: usize> {
     /// Exact.
     Exact(Vector<Rational, N>),
-    /// In floating point, finite.
+    /// In floating point; finite in every [`CoordinateChange`].
     Float(Vector<f64, N>),
 }
 
@@ -27,7 +28,8 @@ impl<const N: usize> OriginShift<N> {
         }
     }
 
-    /// The shift in floating point, an exact one rounded to the nearest `f64` per component.
+    /// The shift in floating point, an exact one converted per component by
+    /// [`Rational::to_f64`].
     #[must_use]
     pub fn to_f64(&self) -> Vector<f64, N> {
         match self {
@@ -54,7 +56,8 @@ pub struct CoordinateChange<const N: usize> {
     shift: OriginShift<N>,
 }
 
-/// The entries of a rational matrix as extended floating-point numbers, each rounded once.
+/// The entries of a rational matrix as extended floating-point numbers, each converted by
+/// [`Rational::to_f64`].
 fn ext_rows<const N: usize>(m: &Matrix<Rational, N>) -> [[Ext; N]; N] {
     m.rows().map(|row| row.map(|x| Ext::new(x.to_f64())))
 }
@@ -113,22 +116,31 @@ impl<const N: usize> CoordinateChange<N> {
     /// the default), which must have a denominator of at most tolerance^(−1/3) (46 at 10⁻⁵): P is
     /// a change between lattice bases, as in ITA, whose entries are fractions such as 1/2 and 1/3,
     /// and an entry such as cos 30° meets a fraction of a larger denominator by chance. Each
-    /// decision is exact on the binary values of the numbers and the tolerance. The origin shift
-    /// is exact where each component is a fraction written to rounding (1/4, 0.3333333333), and in
-    /// floating point, as given, otherwise.
+    /// decision is exact on the binary values of the numbers and the tolerance.
+    ///
+    /// The origin shift is exact where each component is a fraction written to rounding
+    /// (1/4, 0.3333333333) and the shift q = −Qp of the inverse fits; otherwise it is in floating
+    /// point, each component that is a fraction written to rounding replaced by that fraction's
+    /// `f64` (0.3333333333 by 1/3), as symcrys does.
     ///
     /// # Errors
     ///
     /// [`Error::NotFinite`] for a number that is not finite; [`Error::InvalidInput`] for an entry
     /// of P without a fraction of a denominator at most tolerance^(−1/3) within the tolerance;
-    /// [`Error::Overflow`] for an entry of P of 2⁶³ or more in magnitude, or an inverse that does
-    /// not fit; [`Error::Singular`] where det P = 0.
+    /// [`Error::Overflow`] for an entry of P of 2⁶³ or more in magnitude, or an inverse Q that
+    /// does not fit; [`Error::Singular`] where det P = 0.
     pub fn from_f64(
         linear: &Matrix<f64, N>,
         shift: &Vector<f64, N>,
         tolerance: Tolerance<Operations>,
     ) -> Result<Self> {
         let operation = "change of coordinates";
+        let not_rational = || Error::InvalidInput {
+            operation,
+            reason: "an entry of P is no fraction with a denominator of at most tolerance^(-1/3) \
+                     within the tolerance: P is a change between lattice bases (entries such as \
+                     1, 1/2, 1/3)",
+        };
         let largest = largest_denominator(tolerance.value());
         let mut p = Matrix::<Rational, N>::zero();
         for i in 0..N {
@@ -137,14 +149,16 @@ impl<const N: usize> CoordinateChange<N> {
                 let fraction = if let Some(f) = written_fraction(x) {
                     f
                 } else {
-                    let f = simplest_within(x, tolerance.value(), operation)?;
+                    // A fraction that does not fit has a denominator above 2⁶², above every bound.
+                    let f = simplest_within(x, tolerance.value(), operation).map_err(|e| {
+                        if matches!(e, Error::Overflow { .. }) && x.abs() < FRACTION_BOUND {
+                            not_rational()
+                        } else {
+                            e
+                        }
+                    })?;
                     if f.denom() > largest {
-                        return Err(Error::InvalidInput {
-                            operation,
-                            reason: "an entry of P is no fraction with a denominator of at most \
-                                     tolerance^(-1/3) within the tolerance: P is a change between \
-                                     lattice bases (entries such as 1, 1/2, 1/3)",
-                        });
+                        return Err(not_rational());
                     }
                     f
                 };
@@ -154,14 +168,20 @@ impl<const N: usize> CoordinateChange<N> {
         if !shift.is_finite() {
             return Err(Error::NotFinite { operation });
         }
-        let mut exact = Vector::<Rational, N>::zero();
-        for i in 0..N {
-            match written_fraction(shift[i]) {
-                Some(f) => exact[i] = f,
-                None => return Self::with_float_shift(p, *shift),
+        let fractions = shift.components().map(written_fraction);
+        let snapped = Vector::new(std::array::from_fn(|i| {
+            fractions[i].map_or(shift[i], Rational::to_f64)
+        }));
+        if fractions.iter().all(Option::is_some) {
+            let exact = Vector::new(fractions.map(|f| f.unwrap_or(Rational::ZERO)));
+            let change = Self::new(p, exact)?;
+            // An exact shift whose inverse shift does not fit (a shift of 6·10¹⁸) stays in
+            // floating point, where the inverse is representable.
+            if change.inverse().is_ok() {
+                return Ok(change);
             }
         }
-        Self::new(p, exact)
+        Self::with_float_shift(p, snapped)
     }
 
     /// The identity (I, 0).
@@ -251,8 +271,8 @@ impl<const N: usize> CoordinateChange<N> {
 }
 
 /// The quantities in the new coordinate system (ITA 2016 § 1.5.2, pp. 83–84): exact for exact
-/// input, and in floating point for floating-point input, with the entries of P and Q rounded once
-/// to the nearest `f64` and every intermediate value with an exponent of 32 bits, so that a result
+/// input, and in floating point for floating-point input, with the entries of P and Q converted by
+/// [`Rational::to_f64`] and every intermediate value with an exponent of 32 bits, so that a result
 /// within the range of `f64` is given even where a plain computation would overflow or underflow
 /// on the way.
 impl<const N: usize> CoordinateChange<N> {
@@ -739,5 +759,89 @@ mod tests {
         let g = Matrix::new([[1.0, -0.5, 0.0], [-0.5, 1.0, 0.0], [0.0, 0.0, 7.3]]);
         let m = CoordinateChange::of_basis(hr).unwrap().metric(&g).unwrap();
         assert_eq!(m, m.transpose());
+    }
+
+    #[test]
+    fn shifts_read_from_floats_follow_symcrys() {
+        let unit = Matrix::new([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
+        let tolerance = Tolerance::default();
+        // A shift with a fraction and a computed number: in floating point, the fraction snapped.
+        let c = CoordinateChange::from_f64(
+            &unit,
+            &Vector::new([0.333_333_333_3, 0.123_4, 0.0]),
+            tolerance,
+        )
+        .unwrap();
+        let third = 1.0 / 3.0;
+        assert_eq!(
+            c.origin_shift(),
+            &OriginShift::Float(Vector::new([third, 0.123_4, 0.0]))
+        );
+        assert_eq!(
+            c.point_f64(&Vector::zero()).unwrap(),
+            Vector::new([-third, -0.123_4, 0.0])
+        );
+        // An integer shift whose exact inverse shift does not fit stays in floating point.
+        let half = Matrix::new([[0.5, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
+        let c =
+            CoordinateChange::from_f64(&half, &Vector::new([6e18, 0.0, 0.0]), tolerance).unwrap();
+        assert_eq!(
+            c.origin_shift(),
+            &OriginShift::Float(Vector::new([6e18, 0.0, 0.0]))
+        );
+        assert_eq!(
+            c.inverse().unwrap().origin_shift(),
+            &OriginShift::Float(Vector::new([-1.2e19, 0.0, 0.0]))
+        );
+        // An entry whose fraction within a tolerance far below the internal constants does not
+        // fit is no fraction of an admissible denominator.
+        let tiny = Matrix::new([[1e-5, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
+        let refused =
+            CoordinateChange::from_f64(&tiny, &Vector::zero(), Tolerance::new(1e-300).unwrap());
+        assert!(matches!(refused, Err(Error::InvalidInput { .. })));
+    }
+
+    #[test]
+    fn floating_point_shifts_compose_and_invert_within_the_range() {
+        let one = Rational::ONE;
+        let small = Rational::new(1, 1 << 62).unwrap();
+        let p = Matrix::new([[small, z(), z()], [z(), one, z()], [z(), z(), one]]);
+        // q = −2⁶² · 10³⁰⁰ exceeds f64::MAX.
+        let c = CoordinateChange::with_float_shift(p, Vector::new([1e300, 0.0, 0.0])).unwrap();
+        assert!(matches!(c.inverse(), Err(Error::OutOfRange { .. })));
+        // Exact then floating point, and floating point then exact: p + P·p′ in floating point.
+        let h = r(1, 2);
+        let f_to_p = Matrix::new([[z(), h, h], [h, z(), h], [h, h, z()]]);
+        let exact = CoordinateChange::new(f_to_p, Vector::new([r(1, 4), z(), z()])).unwrap();
+        let float =
+            CoordinateChange::with_float_shift(Matrix::identity(), Vector::new([0.1, 0.2, 0.3]))
+                .unwrap();
+        let ab = exact.then(&float).unwrap();
+        assert_eq!(ab.linear_part(), &f_to_p);
+        // p + P·p′ = (0.25 + 0.5·0.2 + 0.5·0.3, 0.5·0.1 + 0.5·0.3, 0.5·0.1 + 0.5·0.2), in this order.
+        let expected = [
+            0.25 + (0.0 * 0.1 + 0.5 * 0.2 + 0.5 * 0.3),
+            0.0 + (0.5 * 0.1 + 0.0 * 0.2 + 0.5 * 0.3),
+            0.0 + (0.5 * 0.1 + 0.5 * 0.2 + 0.0 * 0.3),
+        ];
+        assert_eq!(
+            ab.origin_shift(),
+            &OriginShift::Float(Vector::new(expected))
+        );
+        let ba = float.then(&exact).unwrap();
+        assert_eq!(
+            ba.origin_shift(),
+            &OriginShift::Float(Vector::new([0.1 + 0.25, 0.2, 0.3]))
+        );
+        // A metric that is not symmetric is changed entry by entry.
+        let g = Matrix::new([[1.0, 2.0, 0.0], [0.5, 1.0, 0.0], [0.0, 0.0, 1.0]]);
+        let m = exact.metric(&g).unwrap();
+        let pf = f_to_p.map(Rational::to_f64);
+        let plain = pf
+            .transpose()
+            .checked_mul(&g.checked_mul(&pf).unwrap())
+            .unwrap();
+        assert_eq!(m, plain);
+        assert_ne!(m, m.transpose());
     }
 }
