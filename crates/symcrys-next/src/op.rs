@@ -357,6 +357,31 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     }
 }
 
+impl<T: TimeReversal, W: TranslationPart<3>> SymOp<3, T, W> {
+    /// The rotation part det(W)·W: W for a rotation, −W for a rotoinversion or reflection.
+    pub(crate) fn rotation_part(&self) -> Matrix<i64, 3> {
+        let det = self
+            .linear
+            .det()
+            .expect("the linear part of an operation is unimodular");
+        self.linear.map(|x| det * x)
+    }
+}
+
+/// The order of a crystallographic rotation from its trace: 1, 2, 3, 4 or 6 for the traces 3, −1,
+/// 0, 1 and 2; `None` for any other trace. A rotation of infinite order with one of these traces
+/// is not told apart.
+pub(crate) fn rotation_order(rotation: &Matrix<i64, 3>) -> Option<u8> {
+    match rotation.trace().ok()? {
+        3 => Some(1),
+        -1 => Some(2),
+        0 => Some(3),
+        1 => Some(4),
+        2 => Some(6),
+        _ => None,
+    }
+}
+
 impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> Default for SymOp<N, T, W> {
     fn default() -> Self {
         Self::identity()

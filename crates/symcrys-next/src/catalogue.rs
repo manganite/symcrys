@@ -7,7 +7,6 @@
 
 pub mod magnetic_point;
 pub mod point;
-mod symbols;
 
 pub use magnetic_point::{BlackWhitePointGroup, MagneticPointGroup};
 pub use point::{CrystalClass, CrystalSystem, LatticeAxes};

@@ -1,8 +1,8 @@
 //! The crystal classes are as ITA prints them: the operations of every setting ITA prints are its
 //! general position in printed order (Table 3.2.3.2, pp. 745–769) and its symbols those of the
-//! headline there, their generators ITA's selected
-//! ones (5th ed., Part 7), the further settings the operations their symbols name, and crystal
-//! system, Laue class, polarity and enantiomorphism those of Table 3.2.2.1 (p. 738).
+//! headline there, their generators ITA's selected ones (5th ed., Part 7), the further settings
+//! the operations their symbols name, and crystal system, Laue class, polarity and enantiomorphism
+//! those of Table 3.2.2.1 (p. 738).
 
 mod common;
 

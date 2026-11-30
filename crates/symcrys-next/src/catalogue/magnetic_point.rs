@@ -5,7 +5,6 @@
 
 mod data;
 
-use super::symbols;
 use super::{
     Cache, CatalogueKey, CrystalClass, CrystalSystem, LatticeAxes, Setting, sealed, select,
 };
@@ -301,8 +300,6 @@ struct GroupEntry {
     settings: Box<[Setting<MagneticPointGroup>]>,
     groups: Box<[SettingEntry]>,
     centrosymmetric: bool,
-    key: Box<str>,
-    shubnikov: Box<str>,
 }
 
 /// What the catalogue derives for one setting.
@@ -310,12 +307,9 @@ struct SettingEntry {
     class_setting: Setting<CrystalClass>,
     generators: Box<[PointOp<3, Magnetic>]>,
     group: Group<PointLaw<3, Magnetic>>,
-    symbol: Box<str>,
-    full_symbol: Box<str>,
 }
 
 static GROUPS: Cache<MagneticPointGroup, GroupEntry> = Cache::new();
-static SCHOENFLIES: Cache<MagneticPointGroup, Box<str>> = Cache::new();
 
 impl MagneticPointGroup {
     fn entry(self) -> &'static GroupEntry {
@@ -395,67 +389,6 @@ impl MagneticPointGroup {
     pub fn laue_class(self) -> CrystalClass {
         self.crystal_class().laue_class()
     }
-
-    /// The Schoenflies symbol, subscripts inline, as ITC Vol. D writes it: that of the class for a
-    /// white group, `S6` for `-3` (ITA writes `C3i`); `GR` for a grey group (`D4R`; Table 1.5.2.1,
-    /// p. 110); `G(H)` for a black-and-white group, H the class of the operations without time
-    /// reversal (`D4h(D2d)`; Table 1.5.2.3, pp. 111–112). It names no orientation.
-    #[must_use]
-    pub fn schoenflies(self) -> &'static str {
-        SCHOENFLIES.get(self, schoenflies)
-    }
-
-    /// The Shubnikov symbol of ITC Vol. D Table 1.5.2.3 (pp. 111–112), as print shows it: the
-    /// overbar, a rotoreflection, as the combining overbar U+0305 and the underline, an element
-    /// combined with time reversal, as the combining low line U+0332, each after its character,
-    /// `·` for the centred dot (`m·4̲:m` for `4'/mmm'`). A grey group, for which ITC prints none,
-    /// is its class, a centred dot and an underlined 1 (`3:2·1̲` for `321'`), as Shubnikov and
-    /// Belov, _Colored Symmetry_ (1964), pp. 113–114, write it. It names no orientation.
-    #[must_use]
-    pub fn shubnikov(self) -> &'static str {
-        &self.entry().shubnikov
-    }
-}
-
-impl std::fmt::Display for MagneticPointGroup {
-    /// The key: the crystal class for a white group, the class followed by `1'` for a grey group
-    /// (`321'`), the short symbol of ITC Vol. D Table 1.5.2.3 for a black-and-white group
-    /// (`4'/mmm'`, `32'`).
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.entry().key)
-    }
-}
-
-impl std::fmt::Display for BlackWhitePointGroup {
-    /// The key, the short symbol of ITC Vol. D Table 1.5.2.3 (`4'/mmm'`).
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        MagneticPointGroup::BlackWhite(*self).fmt(f)
-    }
-}
-
-/// The Schoenflies symbol of a magnetic point group, as [`MagneticPointGroup::schoenflies`]
-/// describes it.
-fn schoenflies(group: MagneticPointGroup) -> Box<str> {
-    // ITC Vol. D writes S6 where ITA writes C3i.
-    let class = |c: CrystalClass| c.schoenflies().replace("C3i", "S6");
-    match group {
-        MagneticPointGroup::White(c) => class(c).into(),
-        MagneticPointGroup::Grey(c) => format!("{}R", class(c)).into(),
-        MagneticPointGroup::BlackWhite(g) => {
-            let elements = symbols::elements(group.default_setting().operations());
-            let unitary = symbols::signature(&symbols::unitary(&elements));
-            let subgroup = CrystalClass::ALL
-                .iter()
-                .copied()
-                .find(|c| {
-                    c.order() == unitary.len()
-                        && symbols::signature(&symbols::elements(c.default_setting().operations()))
-                            == unitary
-                })
-                .expect("the operations without time reversal are a crystal class");
-            format!("{}({})", class(g.crystal_class()), class(subgroup)).into()
-        }
-    }
 }
 
 impl Setting<MagneticPointGroup> {
@@ -497,23 +430,6 @@ impl Setting<MagneticPointGroup> {
     pub fn generators(self) -> &'static [PointOp<3, Magnetic>] {
         &self.entry().generators
     }
-
-    /// The short Hermann–Mauguin symbol. That of the setting of the class for a white group, each
-    /// element with a prime for a black-and-white group where the operation it names is combined
-    /// with time reversal (ITC Vol. D § 1.5.2.1, p. 111: `4'/mmm'`), followed by `1'` for a grey
-    /// group (`3121'`). The default of a grey or black-and-white group has its key, without the
-    /// `1` that fixes the orientation (`321'`, `32'`); the other settings keep it (`31m'`).
-    #[must_use]
-    pub fn symbol(self) -> &'static str {
-        &self.entry().symbol
-    }
-
-    /// The full Hermann–Mauguin symbol: that of the setting of the class with the primes of the
-    /// short symbol (`4'/m 2/m 2'/m'`), followed by ` 1'` for a grey group (`3 2 1 1'`).
-    #[must_use]
-    pub fn full_symbol(self) -> &'static str {
-        &self.entry().full_symbol
-    }
 }
 
 /// A setting of a black-and-white group: a setting of its class, and whether each of ITA's
@@ -537,13 +453,12 @@ impl Frame {
 
 impl GroupEntry {
     fn new(key: MagneticPointGroup) -> Self {
-        let mut groups: Box<[SettingEntry]> = match key {
+        let groups: Box<[SettingEntry]> = match key {
             MagneticPointGroup::White(class) => class
                 .settings()
                 .iter()
                 .map(|&s| {
                     SettingEntry::new(
-                        key,
                         s,
                         s.generators().iter().map(|g| magnetic(g, false)).collect(),
                     )
@@ -562,13 +477,13 @@ impl GroupEntry {
                             .map(|g| magnetic(g, false))
                             .chain([reversal])
                             .collect();
-                        SettingEntry::new(key, s, generators)
+                        SettingEntry::new(s, generators)
                     })
                     .collect()
             }
             MagneticPointGroup::BlackWhite(group) => black_white_frames(group)
                 .into_iter()
-                .map(|frame| SettingEntry::new(key, frame.setting, frame.generators()))
+                .map(|frame| SettingEntry::new(frame.setting, frame.generators()))
                 .collect(),
         };
         let settings = (1..=groups.len())
@@ -578,79 +493,25 @@ impl GroupEntry {
                     .expect("a magnetic point group has at most six settings"),
             })
             .collect();
-        let default = &groups[0];
-        let operations = default.group.elements();
-        let centrosymmetric = operations.iter().any(|op| {
+        let centrosymmetric = groups[0].group.elements().iter().any(|op| {
             !op.reverses_time() && op.linear_part().rows() == &[[-1, 0, 0], [0, -1, 0], [0, 0, -1]]
         });
-        let (key_symbol, shubnikov): (String, String) = match key {
-            MagneticPointGroup::White(class) => (class.to_string(), class.shubnikov().into()),
-            MagneticPointGroup::Grey(class) => (
-                format!("{class}1'"),
-                format!("{}\u{b7}1\u{332}", class.shubnikov()),
-            ),
-            MagneticPointGroup::BlackWhite(_) => (
-                symbols::key(
-                    &positions(default.class_setting, operations),
-                    key.crystal_system(),
-                ),
-                symbols::shubnikov(&symbols::elements(operations)),
-            ),
-        };
-        if !matches!(key, MagneticPointGroup::White(_)) {
-            // The default of a grey or black-and-white group has its key as short symbol.
-            groups[0].symbol = key_symbol.clone().into();
-        }
         Self {
             settings,
             groups,
             centrosymmetric,
-            key: key_symbol.into(),
-            shubnikov: shubnikov.into(),
         }
     }
 }
 
 impl SettingEntry {
-    fn new(
-        key: MagneticPointGroup,
-        class_setting: Setting<CrystalClass>,
-        generators: Box<[PointOp<3, Magnetic>]>,
-    ) -> Self {
-        let group = generate(&generators);
-        let (symbol, full_symbol) = if let MagneticPointGroup::Grey(_) = key {
-            (
-                format!("{}1'", class_setting.symbol()),
-                format!("{} 1'", class_setting.full_symbol()),
-            )
-        } else {
-            let positions = positions(class_setting, group.elements());
-            let system = class_setting.key().crystal_system();
-            (
-                symbols::short(&positions, system),
-                symbols::full(&positions),
-            )
-        };
+    fn new(class_setting: Setting<CrystalClass>, generators: Box<[PointOp<3, Magnetic>]>) -> Self {
         Self {
-            group,
+            group: generate(&generators),
             class_setting,
             generators,
-            symbol: symbol.into(),
-            full_symbol: full_symbol.into(),
         }
     }
-}
-
-/// The positions of the full symbol of operations in the frame of a setting of their class.
-fn positions(
-    class_setting: Setting<CrystalClass>,
-    operations: &[PointOp<3, Magnetic>],
-) -> Vec<String> {
-    symbols::positions(
-        &symbols::elements(operations),
-        class_setting.key().crystal_system(),
-        class_setting.axes() == Some(LatticeAxes::Rhombohedral),
-    )
 }
 
 fn magnetic(op: &PointOp<3>, reversed: bool) -> PointOp<3, Magnetic> {
