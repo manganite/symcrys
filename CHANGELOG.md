@@ -6,6 +6,20 @@ All notable changes to symcrys are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Documentation of the Shubnikov form (`symbol(…, { form: 'shubnikov' })`, Python alike): it said ITC
+  prints no Shubnikov symbol of a grey group; ITC Vol. D Table 1.5.2.1 (p. 110) prints one, `4:21̲`
+  for `4221'`, without the centred dot. symcrys keeps the dot of Shubnikov & Belov (1964), and the
+  documentation now says so (#347). The symbols are unchanged.
+
+### Added
+
+- Tests against ITC Vol. D Table 1.5.8.3 (p. 142), which lists all 122 magnetic point groups: each
+  printed symbol is read as one group, each group contains the printed inversions and allows the
+  printed magnetoelectric terms (pyroelectric, ferromagnetic, magnetoelectric, piezoelectric,
+  piezomagnetic); and against Table 1.5.2.1 (p. 110), the notations of the class 422.
+
 ## [0.17.0] - 2026-11-29
 
 The three contracts that the audits of 0.16.0 left for a minor release (#308), and the last known

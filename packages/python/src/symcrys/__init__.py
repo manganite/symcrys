@@ -1509,10 +1509,11 @@ def symbol(
         ITC's notation, with the combining overbar (U+0305) and the combining low line (U+0332, an
         element combined with time reversal) after their character and ``·`` for the centred dot:
         ``2̲:m̲`` for ``2'/m'``, ``6̅`` for ``-3`` (Shubnikov's overbar is a rotoreflection). A grey
-        group, for which ITC gives no Shubnikov symbol, has the symbol of its class, a centred dot
-        and an underlined 1, in Shubnikov's own notation (``3:2·1̲`` for ``321'``). The same in
-        every setting, since it names no orientation; ``find_point_group`` does not read it, since
-        it clashes with Hermann–Mauguin (``2̅`` is −1, ``6̅`` is −3).
+        group has the symbol of its class, a centred dot and an underlined 1, as Shubnikov and Belov
+        write it (``3:2·1̲`` for ``321'``); ITC Vol. D prints one grey group, without the dot
+        (``4:21̲``, Table 1.5.2.1). The same in every setting, since it names no orientation;
+        ``find_point_group`` does not read it, since it clashes with Hermann–Mauguin (``2̅`` is −1,
+        ``6̅`` is −3).
     """
     result: str = _shared.convert(
         _call(

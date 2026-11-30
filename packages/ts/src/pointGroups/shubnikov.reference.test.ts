@@ -2,8 +2,8 @@
  * The computed Shubnikov symbols against print (fixture class (a)): ITC Vol. D (2013) Table 1.5.2.3,
  * column 3 (pp. 111–112), re-parsed from references/itc/vol-d-table-1.5.2.3.md and written with
  * combining characters by this test's own reading of the transcription's notation (`_` underline,
- * `-` overbar, `.` centred dot). The grey groups, which ITC does not print, follow symcrys's rule
- * (the class's symbol and an underlined 1).
+ * `-` overbar, `.` centred dot). The grey groups, which Table 1.5.2.3 does not list, follow
+ * Shubnikov & Belov (the class's symbol, a centred dot and an underlined 1).
  */
 
 import { describe, expect, it } from 'vitest';

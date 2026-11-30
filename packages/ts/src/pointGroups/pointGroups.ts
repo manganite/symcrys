@@ -173,9 +173,9 @@ export interface SymbolOptions extends SettingOptions {
    * `'shubnikov'`: Shubnikov symbol in ITC's notation, with the combining overbar (U+0305) and the
    * combining low line (U+0332, an element combined with time reversal) after their character and
    * `·` for the centred dot: `2̲:m̲` for `2'/m'`, `6̅` for `-3` (Shubnikov's overbar is a
-   * rotoreflection). A grey group, for which ITC gives no Shubnikov symbol, has the symbol of its
-   * class, a centred dot and an underlined 1, in Shubnikov's own notation (`3:2·1̲` for `321'`). The
-   * same in every setting, since it names no orientation; `findPointGroup` does not read it, since it
+   * rotoreflection). A grey group has the symbol of its class, a centred dot and an underlined 1, as
+   * Shubnikov and Belov write it (`3:2·1̲` for `321'`); ITC Vol. D prints one grey group, without the
+   * dot (`4:21̲`, Table 1.5.2.1). The same in every setting, since it names no orientation; `findPointGroup` does not read it, since it
    * clashes with Hermann–Mauguin (`2̅` is −1, `6̅` is −3).
    *
    * @remarks Sources: ITA (2016), Table 3.2.3.2, pp. 745–769 (the short symbols of the classes); ITC
@@ -842,8 +842,8 @@ const shubnikovCache = new Map<string, string>();
 /**
  * The Shubnikov symbol of a group, computed from its operations (shubnikov.ts; equal to ITC Vol. D
  * Table 1.5.2.3, column 3, for types I and III), written with combining characters; for a grey
- * group, which ITC does not print, the symbol of its class, a centred dot and an underlined 1, as
- * Shubnikov & Belov (1964, pp. 113–114) write it (`m·1̲`, `4·1̲`).
+ * group the symbol of its class, a centred dot and an underlined 1, as Shubnikov & Belov (1964,
+ * pp. 113–114) write it (`m·1̲`, `4·1̲`; ITC Vol. D Table 1.5.2.1 prints `4:21̲` without the dot).
  */
 function shubnikov(d: GroupData): string {
   const cached = shubnikovCache.get(d.key);
