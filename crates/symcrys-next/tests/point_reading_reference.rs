@@ -155,7 +155,8 @@ fn every_symbol_of_the_magnetoelectric_table_is_read_as_one_group() {
 fn the_shubnikov_symbols_that_read_otherwise_in_hermann_mauguin_are_refused() {
     let refused =
         |text: &str| matches!(text.parse::<MagneticPointGroup>(), Err(Error::Parse { .. }));
-    // -3 and -1 in Shubnikov's notation, -6 and m in Hermann–Mauguin's: the error names both.
+    // -3 and -1 in Shubnikov's notation; the first is -6 in Hermann–Mauguin's, and the error names
+    // both, the second is no group there.
     for text in ["6\u{305}", "6\u{304}", "6\u{af}", "2\u{305}"] {
         assert!(refused(text), "{text}");
         assert!(text.parse::<CrystalClass>().is_err(), "{text}");
@@ -197,4 +198,20 @@ fn a_symbol_of_no_group_is_refused() {
         assert!(text.parse::<CrystalClass>().is_err(), "{text:?}");
     }
     assert!("P4mm".parse::<MagneticPointGroup>().is_err());
+}
+
+#[test]
+fn a_schoenflies_symbol_names_a_group_and_no_setting() {
+    // A deviation from symcrys's findPointGroup, which gives the default setting: the group is
+    // read, the setting is refused (tests/pins/DEVIATIONS.md).
+    assert_eq!("D3".parse::<CrystalClass>(), Ok(CrystalClass::_32));
+    assert!(matches!(
+        "D3".parse::<symcrys_next::catalogue::Setting<CrystalClass>>(),
+        Err(Error::Parse { .. })
+    ));
+    assert_eq!(
+        "D3".parse::<CrystalClass>()
+            .map(|c| c.default_setting().index()),
+        Ok(1)
+    );
 }

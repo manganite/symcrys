@@ -20,52 +20,68 @@ use crate::error::{Error, Result};
 
 /// A symbol in the spelling of the crate, without spaces: the overbar as `-` before its digit (also
 /// written as `−`, a hyphen, a combining overbar, macron or overline after the digit, `bar3`,
-/// `\bar{3}`, `\overline{3}`), the prime as `'` (also `′`, `ʹ`, `’`), Schoenflies subscripts as plain
-/// characters (also Unicode subscripts, `_{3v}`, `_3`).
+/// `\bar{3}`, `\overline{3}`), the prime as `'` (also `′`, `ʹ`, the Greek numeral sign U+0374 that looks like it, `’`),
+/// Schoenflies subscripts as plain characters (also Unicode subscripts, `_{3v}`, `_3`); white space
+/// and the byte order mark are dropped. It takes time linear in the length of the text.
 pub(crate) fn compact(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
-    let mut out = String::new();
+    // First the overbars, primes, minus signs, Unicode subscripts and spaces.
+    let mut spelled: Vec<char> = Vec::with_capacity(chars.len());
     let mut i = 0;
     while i < chars.len() {
         let c = chars[i];
-        let next = chars.get(i + 1).copied();
         // An overbar after its digit.
-        if c.is_ascii_digit() && matches!(next, Some('\u{304}' | '\u{305}' | '\u{af}')) {
-            out.push('-');
-            out.push(c);
+        if c.is_ascii_digit() && matches!(chars.get(i + 1), Some('\u{304}' | '\u{305}' | '\u{af}'))
+        {
+            spelled.extend(['-', c]);
             i += 2;
             continue;
         }
         // An overbar as a word before its digit: `bar3`, `bar{3}`, `\bar{3}`, `\overline 3`.
         if let Some((digit, used)) = bar_word(&chars[i..]) {
-            out.push('-');
-            out.push(digit);
+            spelled.extend(['-', digit]);
             i += used;
             continue;
         }
-        // A LaTeX subscript: `_{3v}` is `3v`, `_3` is `3`.
-        if c == '_' {
-            if next == Some('{')
-                && let Some(end) = chars[i + 2..].iter().position(|&x| x == '}')
-            {
-                out.extend(&chars[i + 2..i + 2 + end]);
-                i += end + 3;
-                continue;
-            }
-            i += 1;
-            continue;
-        }
         match c {
-            '\u{2032}' | '\u{2b9}' | '\u{2019}' => out.push('\''),
-            '\u{2212}' | '\u{2010}' | '\u{2011}' => out.push('-'),
-            '\u{2080}'..='\u{2089}' => out.push(
+            '\u{2032}' | '\u{2b9}' | '\u{374}' | '\u{2019}' => spelled.push('\''),
+            '\u{2212}' | '\u{2010}' | '\u{2011}' => spelled.push('-'),
+            '\u{2080}'..='\u{2089}' => spelled.push(
                 char::from_digit(u32::from(c) - 0x2080, 10).expect("a subscript digit is a digit"),
             ),
-            '\u{2095}' => out.push('h'),
-            '\u{1d65}' => out.push('v'),
-            '\u{1d62}' => out.push('i'),
-            '\u{209b}' => out.push('s'),
-            c if c.is_whitespace() => {}
+            '\u{2095}' => spelled.push('h'),
+            '\u{1d65}' => spelled.push('v'),
+            '\u{1d62}' => spelled.push('i'),
+            '\u{209b}' => spelled.push('s'),
+            c if c.is_whitespace() || c == '\u{feff}' => {}
+            c => spelled.push(c),
+        }
+        i += 1;
+    }
+    // Then the LaTeX subscripts: `_{3v}` is `3v` where the braces hold no brace, `_3` is `3`.
+    // The next brace after each position, found once, keeps this linear in the length.
+    let mut next_brace = vec![None; spelled.len() + 1];
+    for i in (0..spelled.len()).rev() {
+        next_brace[i] = if matches!(spelled[i], '{' | '}') {
+            Some(i)
+        } else {
+            next_brace[i + 1]
+        };
+    }
+    let mut closing = vec![false; spelled.len()];
+    let mut out = String::with_capacity(spelled.len());
+    let mut i = 0;
+    while i < spelled.len() {
+        match spelled[i] {
+            _ if closing[i] => {}
+            '_' => {
+                if spelled.get(i + 1) == Some(&'{')
+                    && let Some(end) = next_brace[i + 2].filter(|&e| spelled[e] == '}')
+                {
+                    closing[end] = true;
+                    i += 1;
+                }
+            }
             c => out.push(c),
         }
         i += 1;
@@ -73,21 +89,18 @@ pub(crate) fn compact(text: &str) -> String {
     out
 }
 
+/// Whether `chars` starts with `word`.
+fn starts_with(chars: &[char], word: &str) -> bool {
+    chars.len() >= word.len() && chars.iter().zip(word.chars()).all(|(&a, b)| a == b)
+}
+
 /// An overbar written as a word at the start of `chars`: the digit it marks and the characters it
 /// takes.
 fn bar_word(chars: &[char]) -> Option<(char, usize)> {
     let mut i = usize::from(chars.first() == Some(&'\\'));
-    let word: String = chars[i..]
-        .iter()
-        .take_while(|c| c.is_ascii_alphabetic())
-        .collect();
-    let word = if word.starts_with("overline") {
-        "overline"
-    } else if word.starts_with("bar") {
-        "bar"
-    } else {
-        return None;
-    };
+    let word = ["overline", "bar"]
+        .into_iter()
+        .find(|w| starts_with(&chars[i..], w))?;
     i += word.len();
     while chars.get(i).is_some_and(|c| c.is_whitespace()) {
         i += 1;
@@ -257,7 +270,7 @@ fn find(text: &str, index: &Index) -> Result<Option<Found>> {
     // 432); it is refused rather than read as either. `4̅` is -4 in both and is read.
     let raw: String = text
         .chars()
-        .filter(|c| !c.is_whitespace())
+        .filter(|c| !c.is_whitespace() && *c != '\u{feff}')
         .map(|c| {
             if matches!(c, '\u{304}' | '\u{af}') {
                 '\u{305}'
@@ -383,7 +396,8 @@ impl FromStr for CrystalClass {
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for a symbol of no class or a Shubnikov symbol; [`Error::Ambiguous`] for a
+    /// [`Error::Parse`] for a symbol of no class, or a Shubnikov symbol that does not read as the
+    /// same group in Hermann–Mauguin; [`Error::Ambiguous`] for a
     /// symbol of several classes, which no symbol of the crate is.
     fn from_str(text: &str) -> Result<Self> {
         group(text, class_index(), CLASS).map(MagneticPointGroup::crystal_class)
@@ -400,7 +414,8 @@ impl FromStr for MagneticPointGroup {
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for a symbol of no group or a Shubnikov symbol; [`Error::Ambiguous`] for a
+    /// [`Error::Parse`] for a symbol of no group, or a Shubnikov symbol that does not read as the
+    /// same group in Hermann–Mauguin; [`Error::Ambiguous`] for a
     /// symbol of several groups, which no symbol of the crate is.
     fn from_str(text: &str) -> Result<Self> {
         group(text, magnetic_index(), MAGNETIC)
@@ -437,7 +452,8 @@ impl FromStr for Setting<CrystalClass> {
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for a symbol of no setting, a Schoenflies symbol or a Shubnikov symbol;
+    /// [`Error::Parse`] for a symbol of no setting, a Schoenflies symbol, or a Shubnikov symbol
+    /// that does not read as the same group in Hermann–Mauguin;
     /// [`Error::Ambiguous`] for a symbol of several settings without the default.
     fn from_str(text: &str) -> Result<Self> {
         let (g, index) = setting(text, class_index(), CLASS)?;

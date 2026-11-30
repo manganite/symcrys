@@ -221,10 +221,10 @@ mod tests {
         assert_eq!(
             Error::Ambiguous {
                 input: "2".into(),
-                candidates: vec!["1: 2 (1 2 1)".into(), "2: 2 (1 1 2)".into()]
+                candidates: vec!["2 setting 1 (1 2 1)".into(), "2 setting 2 (1 1 2)".into()]
             }
             .to_string(),
-            "\"2\" names more than one: 1: 2 (1 2 1), 2: 2 (1 1 2); give one of them"
+            "\"2\" names more than one: 2 setting 1 (1 2 1), 2 setting 2 (1 1 2); give one of them"
         );
         assert_eq!(
             Error::UnknownSetting { index: 4, count: 3 }.to_string(),

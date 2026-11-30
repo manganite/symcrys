@@ -358,7 +358,8 @@ impl MagneticPointGroup {
     /// The setting with the given axes, as the headlines of ITA 2016 Table 3.2.3.2 name them
     /// ("rhombohedral axes"): the only one, or the default where several have them (every setting
     /// of a trigonal group but the last, and every setting of a hexagonal group, has hexagonal
-    /// axes).
+    /// axes). It chooses among all settings of the group: a setting read from a symbol before is
+    /// not kept (`312` read, then rhombohedral axes, gives the setting with rhombohedral axes).
     ///
     /// # Errors
     ///
@@ -387,7 +388,8 @@ impl MagneticPointGroup {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`](crate::Error::InvalidInput) for a group that is not monoclinic.
+    /// [`Error::InvalidInput`](crate::Error::InvalidInput) for a group that is not monoclinic;
+    /// every monoclinic group has a setting with each unique axis.
     pub fn setting_with_unique_axis(self, axis: UniqueAxis) -> Result<Setting<Self>> {
         const OPERATION: &str = "setting with unique axis";
         if self.crystal_system() != CrystalSystem::Monoclinic {
