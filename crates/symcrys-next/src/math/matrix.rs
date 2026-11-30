@@ -666,6 +666,19 @@ impl<const N: usize> Matrix<Rational, N> {
         (k, l)
     }
 
+    /// Whether the determinant is zero, decided exactly for every input, also where the
+    /// determinant itself does not fit: scaling a row by a positive integer keeps a zero
+    /// determinant zero and a non-zero one non-zero.
+    #[must_use]
+    pub fn is_singular(&self) -> bool {
+        assert_small::<N>();
+        if let Some((k, _)) = self.scaled_to_small_integers() {
+            return k.det_wide().is_zero();
+        }
+        let (k, _) = self.scaled_to_integers();
+        leibniz(N, |r, c| k[r][c]).is_zero()
+    }
+
     /// The exact determinant: `det K / (L₀ · … · L_{N-1})`, where row `i` of the integer matrix
     /// `K` is row `i` of `self` times `L_i`, the least common multiple of its denominators; every
     /// intermediate value is exact.

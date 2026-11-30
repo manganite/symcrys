@@ -1,6 +1,7 @@
 //! The lattice functions give the answers that symcrys pins (`api.pins.json`, numbers rounded to
 //! 12 decimals): cells from and to parameters, metric tensors, reciprocal bases, angles between
-//! directions and planes, face normals and the validity of cell angles, in space and in the plane.
+//! directions and planes, face normals and the validity of cell angles, in space and in the plane;
+//! the changes between the cells of a lattice.
 
 mod common;
 
@@ -10,8 +11,13 @@ use symcrys_next::lattice::indices::{
     MillerValues, SymbolicIndices, direction_from_four_indices, direction_to_four_indices,
     plane_from_four_indices, plane_to_four_indices, reduce, zone_axis,
 };
-use symcrys_next::lattice::{CellAngles, CellParameters, Lattice, PlaneCellParameters};
-use symcrys_next::math::{Matrix, Vector};
+use symcrys_next::lattice::{
+    BodyCentredTetragonalCell, BravaisLattice, CellAngles, CellChoice, CellParameters,
+    CentredCubicCell, CentredOrthorhombicCell, HexagonalCell, Lattice, LatticeCell, MonoclinicCell,
+    OrthorhombicSetting, PlaneCellParameters, PrimitiveTetragonalCell, RhombohedralCell,
+    RhombohedralSetting, TripleHexagonalCell, UniqueAxis, cell_transformation,
+};
+use symcrys_next::math::{Matrix, Rational, Vector};
 
 const NAMES: [&str; 15] = [
     "reduceIndices",
@@ -291,5 +297,125 @@ fn the_lattice_functions_answer_as_symcrys_pins_them() {
             "{} {} {:?}: {:?}",
             pin.entry, pin.name, pin.args, pin.outcome
         );
+    }
+}
+
+/// A cell named by the fields of symcrys's `Cell`, a field left out taking the value of the
+/// conventional cell in the standard setting (symcrys `docs/conventions.md`, "Cells of a lattice").
+fn cell(lattice: BravaisLattice, fields: &Value) -> LatticeCell {
+    use BravaisLattice as L;
+    let text = |name: &str| fields.get(name).map(|v| v.as_str().expect("a string"));
+    let index = || fields.get("cell").map(|v| v.as_u64().expect("an index"));
+    let centring = text("centring");
+    let setting = text("setting");
+    match lattice {
+        L::MP | L::MS => {
+            let m = MonoclinicCell {
+                unique_axis: text("uniqueAxis")
+                    .map_or(UniqueAxis::default(), |a| a.parse().unwrap()),
+                cell_choice: fields.get("cellChoice").map_or(CellChoice::One, |v| {
+                    CellChoice::try_from(u8::try_from(v.as_u64().unwrap()).unwrap()).unwrap()
+                }),
+            };
+            if lattice == L::MP {
+                LatticeCell::MP(m)
+            } else {
+                LatticeCell::MS(m)
+            }
+        }
+        L::OP | L::OS | L::OI | L::OF => {
+            let s = setting.map_or(OrthorhombicSetting::default(), |s| s.parse().unwrap());
+            let c = if centring == Some("P") && lattice != L::OP {
+                CentredOrthorhombicCell::Primitive
+            } else {
+                CentredOrthorhombicCell::Setting(s)
+            };
+            match lattice {
+                L::OP => LatticeCell::OP(s),
+                L::OS => LatticeCell::OS(s),
+                L::OI => LatticeCell::OI(c),
+                _ => LatticeCell::OF(c),
+            }
+        }
+        L::TP => LatticeCell::TP(match (centring, index()) {
+            (Some("C"), Some(1)) => PrimitiveTetragonalCell::C1,
+            (Some("C"), Some(2)) => PrimitiveTetragonalCell::C2,
+            (None | Some("P"), None) => PrimitiveTetragonalCell::Conventional,
+            other => panic!("no tP cell {other:?}"),
+        }),
+        L::TI => LatticeCell::TI(match (centring, index()) {
+            (Some("F"), Some(1)) => BodyCentredTetragonalCell::F1,
+            (Some("F"), Some(2)) => BodyCentredTetragonalCell::F2,
+            (Some("P"), None) => BodyCentredTetragonalCell::Primitive,
+            (None | Some("I"), None) => BodyCentredTetragonalCell::Conventional,
+            other => panic!("no tI cell {other:?}"),
+        }),
+        L::HP => {
+            use HexagonalCell as H;
+            LatticeCell::HP(match (centring, index()) {
+                (Some("C"), Some(1)) => H::C1,
+                (Some("C"), Some(2)) => H::C2,
+                (Some("C"), Some(3)) => H::C3,
+                (Some("H"), Some(1)) => H::H1,
+                (Some("H"), Some(2)) => H::H2,
+                (Some("H"), Some(3)) => H::H3,
+                (Some("D"), Some(1)) => H::D1,
+                (Some("D"), Some(2)) => H::D2,
+                (None | Some("P"), None) => H::Conventional,
+                other => panic!("no hP cell {other:?}"),
+            })
+        }
+        L::HR => {
+            use RhombohedralCell as R;
+            LatticeCell::HR(match (centring, index(), text("axes")) {
+                (Some("C"), Some(1), _) => R::C1,
+                (Some("C"), Some(2), _) => R::C2,
+                (Some("C"), Some(3), _) => R::C3,
+                (Some("A"), Some(1), _) => R::A1,
+                (Some("A"), Some(2), _) => R::A2,
+                (Some("A"), Some(3), _) => R::A3,
+                (None, _, Some("rhombohedral")) => R::Rhombohedral,
+                (None, k, _) => R::Hexagonal(
+                    match k {
+                        None | Some(1) => TripleHexagonalCell::R1,
+                        Some(2) => TripleHexagonalCell::R2,
+                        Some(3) => TripleHexagonalCell::R3,
+                        Some(k) => panic!("no hR cell {k}"),
+                    },
+                    setting.map_or(RhombohedralSetting::Obverse, |s| s.parse().unwrap()),
+                ),
+                other => panic!("no hR cell {other:?}"),
+            })
+        }
+        L::CI | L::CF => {
+            let c = if centring == Some("P") {
+                CentredCubicCell::Primitive
+            } else {
+                CentredCubicCell::Conventional
+            };
+            if lattice == L::CI {
+                LatticeCell::CI(c)
+            } else {
+                LatticeCell::CF(c)
+            }
+        }
+        L::AP | L::CP => lattice.conventional_cell(),
+    }
+}
+
+#[test]
+fn the_cell_transformations_answer_as_symcrys_pins_them() {
+    let pins: Vec<ApiPin> = api_pins()
+        .into_iter()
+        .filter(|p| p.name == "cellTransformation")
+        .collect();
+    assert_eq!(pins.len(), 4);
+    for pin in &pins {
+        let args = pin.args.as_ref().expect("a call");
+        let lattice: BravaisLattice = args[0].as_str().unwrap().parse().unwrap();
+        let change = cell_transformation(cell(lattice, &args[1]), cell(lattice, &args[2])).unwrap();
+        let pinned = matrix::<3>(&value(pin).expect("a value")["linearPart"]);
+        let got = change.linear_part().map(Rational::to_f64);
+        assert!(close_matrix(&got, &pinned), "{:?}: {got:?}", pin.args);
     }
 }
