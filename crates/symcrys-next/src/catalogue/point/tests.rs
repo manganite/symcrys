@@ -32,7 +32,7 @@ fn the_cache_computes_each_value_once_and_hands_out_the_same_reference() {
 fn a_derived_setting_comes_after_the_one_it_is_derived_from() {
     for &class in CrystalClass::ALL {
         for (i, setting) in data::settings(class).iter().enumerate() {
-            if let Source::Changed { from, .. } = setting.source {
+            if let Source::Changed { from, .. } = *setting {
                 assert!(from >= 1 && from <= i, "{class:?} setting {}", i + 1);
             }
         }

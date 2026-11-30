@@ -19,7 +19,7 @@ use data::Source;
 ///
 /// A variant is named after the short Hermann–Mauguin symbol of the class: an overbar is `Bar`,
 /// `/` is `Over`, an identifier that would begin with a digit begins with `_`, and a letter is
-/// upper case at the start and as the first letter after `Bar` or `Over`.
+/// upper case as the first letter of the symbol and as the first letter after `Bar` or `Over`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum CrystalClass {
@@ -152,7 +152,7 @@ pub enum CrystalSystem {
     Cubic,
 }
 
-/// The axes of a setting of a trigonal class (ITA 2016 Table 3.2.3.2, pp. 753–759).
+/// The axes of a setting of a trigonal class (ITA 2016 Table 3.2.3.2, pp. 752–759).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub enum LatticeAxes {
@@ -205,6 +205,8 @@ struct ClassEntry {
 struct SettingEntry {
     generators: Box<[PointOp<3>]>,
     group: Group<PointLaw<3, NonMagnetic>>,
+    unique_axis: Option<UniqueAxis>,
+    axes: Option<LatticeAxes>,
 }
 
 static CLASSES: Cache<CrystalClass, ClassEntry> = Cache::new();
@@ -305,24 +307,23 @@ impl Setting<CrystalClass> {
         &self.key.entry().groups[usize::from(self.index) - 1]
     }
 
-    fn data(self) -> &'static data::SettingData {
-        &data::settings(self.key)[usize::from(self.index) - 1]
-    }
-
-    /// The unique axis of a setting of a monoclinic class.
+    /// The unique axis of a setting of a monoclinic class: the basis vector along the twofold
+    /// axis of rotation or normal to the mirror plane.
     #[must_use]
     pub fn unique_axis(self) -> Option<UniqueAxis> {
-        self.data().unique_axis
+        self.entry().unique_axis
     }
 
-    /// The axes of a setting of a trigonal class.
+    /// The axes of a setting of a trigonal class: hexagonal where c is the threefold axis,
+    /// rhombohedral otherwise.
     #[must_use]
     pub fn axes(self) -> Option<LatticeAxes> {
-        self.data().axes
+        self.entry().axes
     }
 
-    /// The operations, in ITA's order of the general position (ITA 2016 Table 3.2.3.2), as
-    /// matrices W in the basis of the conventional coordinate system of the setting.
+    /// The operations, as matrices W in the basis of the conventional coordinate system of the
+    /// setting: in ITA's order of the general position (ITA 2016 Table 3.2.3.2) for a setting
+    /// ITA prints there, in the order of the setting it is derived from for the others.
     #[must_use]
     pub fn operations(self) -> &'static [PointOp<3>] {
         self.entry().group.elements()
@@ -341,7 +342,7 @@ impl ClassEntry {
         let data = data::settings(class);
         let mut generators: Vec<Box<[PointOp<3>]>> = Vec::with_capacity(data.len());
         for setting in data {
-            let list = match setting.source {
+            let list = match *setting {
                 Source::Printed(matrices) => matrices.iter().map(|&w| operation(w)).collect(),
                 Source::Changed { from, basis } => {
                     let change = CoordinateChange::of_basis(
@@ -366,14 +367,18 @@ impl ClassEntry {
         }
         let groups: Box<[SettingEntry]> = generators
             .into_iter()
-            .map(|generators| SettingEntry {
-                group: Group::from_generators(
-                    PointLaw::default(),
-                    &generators,
-                    CRYSTAL_CLASS_ORDER,
-                )
-                .expect("ITA's selected generators generate a crystal class"),
-                generators,
+            .map(|generators| {
+                let group =
+                    Group::from_generators(PointLaw::default(), &generators, CRYSTAL_CLASS_ORDER)
+                        .expect("ITA's selected generators generate a crystal class");
+                let system = crystal_system(group.elements());
+                SettingEntry {
+                    unique_axis: (system == CrystalSystem::Monoclinic)
+                        .then(|| unique_axis(group.elements())),
+                    axes: (system == CrystalSystem::Trigonal).then(|| axes(group.elements())),
+                    group,
+                    generators,
+                }
             })
             .collect();
         let settings = (1..=groups.len())
@@ -446,6 +451,36 @@ fn crystal_system(operations: &[PointOp<3>]) -> CrystalSystem {
         CrystalSystem::Monoclinic
     } else {
         CrystalSystem::Triclinic
+    }
+}
+
+/// The basis vector that the rotation det(W)·W of every operation of a monoclinic class keeps.
+fn unique_axis(operations: &[PointOp<3>]) -> UniqueAxis {
+    let fixed = |i: usize| {
+        operations
+            .iter()
+            .all(|op| rotation(op.linear_part()).column(i).components()[i] == 1)
+    };
+    match (fixed(0), fixed(1), fixed(2)) {
+        (true, false, false) => UniqueAxis::A,
+        (false, true, false) => UniqueAxis::B,
+        (false, false, true) => UniqueAxis::C,
+        _ => unreachable!("a monoclinic class keeps one basis vector"),
+    }
+}
+
+/// Hexagonal axes where the threefold rotations of a trigonal class keep c, rhombohedral
+/// otherwise.
+fn axes(operations: &[PointOp<3>]) -> LatticeAxes {
+    let keeps_c = operations
+        .iter()
+        .map(|op| rotation(op.linear_part()))
+        .filter(|r| rotation_order(r) == 3)
+        .all(|r| r.column(2).components() == &[0, 0, 1]);
+    if keeps_c {
+        LatticeAxes::Hexagonal
+    } else {
+        LatticeAxes::Rhombohedral
     }
 }
 

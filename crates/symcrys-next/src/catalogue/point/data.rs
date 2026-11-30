@@ -6,8 +6,8 @@
 //! rhombohedral axes, pp. 496, 502, 518, 530, 547), in their order, as matrices W in the basis of
 //! the conventional coordinate system.
 
-use super::{CrystalClass, LatticeAxes};
-use crate::lattice::{OrthorhombicSetting, UniqueAxis};
+use super::CrystalClass;
+use crate::lattice::OrthorhombicSetting;
 use crate::math::Matrix;
 
 const INVERSION: Matrix<i64, 3> = Matrix::new([[-1, 0, 0], [0, -1, 0], [0, 0, -1]]);
@@ -39,91 +39,41 @@ pub(super) enum Source {
     /// ITA's selected generators.
     Printed(&'static [Matrix<i64, 3>]),
     /// The generators of the setting with the 1-based index `from`, in the basis of the
-    /// orthorhombic setting `basis` of it (ITA 2016 Table 1.5.4.4, p. 98).
+    /// setting `basis` of it (ITA 2016 Table 1.5.4.4, pp. 97–98).
     Changed {
         from: usize,
         basis: OrthorhombicSetting,
     },
 }
 
-/// One setting of a class.
-pub(super) struct SettingData {
-    pub(super) unique_axis: Option<UniqueAxis>,
-    pub(super) axes: Option<LatticeAxes>,
-    pub(super) source: Source,
+const fn printed(generators: &'static [Matrix<i64, 3>]) -> Source {
+    Source::Printed(generators)
 }
 
-const fn printed(generators: &'static [Matrix<i64, 3>]) -> SettingData {
-    SettingData {
-        unique_axis: None,
-        axes: None,
-        source: Source::Printed(generators),
-    }
+const fn changed(from: usize, basis: OrthorhombicSetting) -> Source {
+    Source::Changed { from, basis }
 }
 
-const fn hexagonal(generators: &'static [Matrix<i64, 3>]) -> SettingData {
-    SettingData {
-        unique_axis: None,
-        axes: Some(LatticeAxes::Hexagonal),
-        source: Source::Printed(generators),
-    }
+/// Unique axis b and c from ITA's generators; unique axis a from b by a′ = b, b′ = c, c′ = a,
+/// whose column abc in the monoclinic part of ITA 2016 Table 1.5.4.4 (p. 97) is that of unique
+/// axis b.
+const fn monoclinic(b: &'static [Matrix<i64, 3>], c: &'static [Matrix<i64, 3>]) -> [Source; 3] {
+    [printed(b), printed(c), changed(1, OrthorhombicSetting::Bca)]
 }
 
-const fn rhombohedral(generators: &'static [Matrix<i64, 3>]) -> SettingData {
-    SettingData {
-        unique_axis: None,
-        axes: Some(LatticeAxes::Rhombohedral),
-        source: Source::Printed(generators),
-    }
-}
-
-const fn changed(from: usize, basis: OrthorhombicSetting) -> SettingData {
-    SettingData {
-        unique_axis: None,
-        axes: None,
-        source: Source::Changed { from, basis },
-    }
-}
-
-/// Unique axis b and c from ITA's generators; unique axis a from b by a′ = b, b′ = c, c′ = a.
-const fn monoclinic(
-    b: &'static [Matrix<i64, 3>],
-    c: &'static [Matrix<i64, 3>],
-) -> [SettingData; 3] {
-    [
-        SettingData {
-            unique_axis: Some(UniqueAxis::B),
-            axes: None,
-            source: Source::Printed(b),
-        },
-        SettingData {
-            unique_axis: Some(UniqueAxis::C),
-            axes: None,
-            source: Source::Printed(c),
-        },
-        SettingData {
-            unique_axis: Some(UniqueAxis::A),
-            axes: None,
-            source: Source::Changed {
-                from: 1,
-                basis: OrthorhombicSetting::Bca,
-            },
-        },
-    ]
-}
-
-const TWO: [SettingData; 3] = monoclinic(&[TWOFOLD_Y], &[TWOFOLD_Z]);
-const M: [SettingData; 3] = monoclinic(&[MIRROR_Y], &[MIRROR_Z]);
-const TWO_OVER_M: [SettingData; 3] = monoclinic(&[TWOFOLD_Y, INVERSION], &[TWOFOLD_Z, INVERSION]);
+const TWO: [Source; 3] = monoclinic(&[TWOFOLD_Y], &[TWOFOLD_Z]);
+const M: [Source; 3] = monoclinic(&[MIRROR_Y], &[MIRROR_Z]);
+const TWO_OVER_M: [Source; 3] = monoclinic(&[TWOFOLD_Y, INVERSION], &[TWOFOLD_Z, INVERSION]);
 /// `mm2`, then `2mm` and `m2m`: the settings cab and bca of it.
-const MM2: [SettingData; 3] = [
+const MM2: [Source; 3] = [
     printed(&[TWOFOLD_Z, MIRROR_Y]),
     changed(1, OrthorhombicSetting::Cab),
     changed(1, OrthorhombicSetting::Bca),
 ];
 
-/// The settings of a class, setting 1 the ITC default, in the order of their indices.
-pub(super) fn settings(class: CrystalClass) -> &'static [SettingData] {
+/// The settings of a class, setting 1 the ITC default, in the order of their indices: for a
+/// trigonal class those with hexagonal axes, then the one with rhombohedral axes.
+pub(super) fn settings(class: CrystalClass) -> &'static [Source] {
     use CrystalClass as C;
     match class {
         C::_1 => const { &[printed(&[])] },
@@ -148,39 +98,39 @@ pub(super) fn settings(class: CrystalClass) -> &'static [SettingData] {
             }
         }
         C::_4OverMmm => const { &[printed(&[TWOFOLD_Z, FOURFOLD_Z, TWOFOLD_Y, INVERSION])] },
-        C::_3 => const { &[hexagonal(&[THREEFOLD_C]), rhombohedral(&[THREEFOLD_111])] },
+        C::_3 => const { &[printed(&[THREEFOLD_C]), printed(&[THREEFOLD_111])] },
         C::Bar3 => {
             const {
                 &[
-                    hexagonal(&[THREEFOLD_C, INVERSION]),
-                    rhombohedral(&[THREEFOLD_111, INVERSION]),
+                    printed(&[THREEFOLD_C, INVERSION]),
+                    printed(&[THREEFOLD_111, INVERSION]),
                 ]
             }
         }
         C::_32 => {
             const {
                 &[
-                    hexagonal(&[THREEFOLD_C, TWOFOLD_110]),
-                    hexagonal(&[THREEFOLD_C, TWOFOLD_1_10]),
-                    rhombohedral(&[THREEFOLD_111, TWOFOLD_RHOMBOHEDRAL]),
+                    printed(&[THREEFOLD_C, TWOFOLD_110]),
+                    printed(&[THREEFOLD_C, TWOFOLD_1_10]),
+                    printed(&[THREEFOLD_111, TWOFOLD_RHOMBOHEDRAL]),
                 ]
             }
         }
         C::_3M => {
             const {
                 &[
-                    hexagonal(&[THREEFOLD_C, MIRROR_110]),
-                    hexagonal(&[THREEFOLD_C, MIRROR_1_10]),
-                    rhombohedral(&[THREEFOLD_111, MIRROR_RHOMBOHEDRAL]),
+                    printed(&[THREEFOLD_C, MIRROR_110]),
+                    printed(&[THREEFOLD_C, MIRROR_1_10]),
+                    printed(&[THREEFOLD_111, MIRROR_RHOMBOHEDRAL]),
                 ]
             }
         }
         C::Bar3M => {
             const {
                 &[
-                    hexagonal(&[THREEFOLD_C, TWOFOLD_110, INVERSION]),
-                    hexagonal(&[THREEFOLD_C, TWOFOLD_1_10, INVERSION]),
-                    rhombohedral(&[THREEFOLD_111, TWOFOLD_RHOMBOHEDRAL, INVERSION]),
+                    printed(&[THREEFOLD_C, TWOFOLD_110, INVERSION]),
+                    printed(&[THREEFOLD_C, TWOFOLD_1_10, INVERSION]),
+                    printed(&[THREEFOLD_111, TWOFOLD_RHOMBOHEDRAL, INVERSION]),
                 ]
             }
         }
