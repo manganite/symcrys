@@ -396,6 +396,25 @@ fn cases() -> Vec<Case> {
         },
         Case {
             group: "New implementation: catalogue",
+            label: "symbols of every setting of the 122 magnetic groups (four forms)",
+            setup: || {
+                call(|| {
+                    MagneticPointGroup::ALL
+                        .iter()
+                        .flat_map(|g| g.settings())
+                        .map(|s| {
+                            let g = s.key();
+                            s.symbol().len()
+                                + s.full_symbol().len()
+                                + g.schoenflies().len()
+                                + g.shubnikov().len()
+                        })
+                        .sum::<usize>()
+                })
+            },
+        },
+        Case {
+            group: "New implementation: catalogue",
             label: "operations of every setting of the 122 magnetic groups",
             setup: || {
                 call(|| {

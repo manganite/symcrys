@@ -357,6 +357,37 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     }
 }
 
+impl<T: TimeReversal, W: TranslationPart<3>> SymOp<3, T, W> {
+    /// The rotation part det(W)·W: W for a rotation, −W for a rotoinversion or reflection.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] where −W does not fit (an entry `i64::MIN` is refused by
+    /// [`SymOp::new`], so this does not happen for an operation of the crate).
+    pub(crate) fn rotation_part(&self) -> Result<Matrix<i64, 3>> {
+        if self.linear.det()? == 1 {
+            Ok(self.linear)
+        } else {
+            self.linear.checked_neg()
+        }
+    }
+}
+
+/// The order of a rotation part det(W)·W of an operation of finite order, from its trace: 1, 2,
+/// 3, 4 or 6 for the traces 3, −1, 0, 1 and 2, the crystallographic rotations; `None` for any
+/// other trace. The input must be a rotation part (determinant 1) of finite order: for a matrix of
+/// infinite order with one of these traces the result has no meaning.
+pub(crate) fn rotation_order(rotation: &Matrix<i64, 3>) -> Option<u8> {
+    match rotation.trace().ok()? {
+        3 => Some(1),
+        -1 => Some(2),
+        0 => Some(3),
+        1 => Some(4),
+        2 => Some(6),
+        _ => None,
+    }
+}
+
 impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> Default for SymOp<N, T, W> {
     fn default() -> Self {
         Self::identity()
@@ -373,6 +404,29 @@ mod tests {
 
     fn point_op(rows: [[i64; 3]; 3]) -> PointOp<3> {
         SymOp::new(Matrix::new(rows), (), NonMagnetic).unwrap()
+    }
+
+    #[test]
+    fn the_rotation_part_and_its_order_name_the_kind_of_operation() {
+        let cases = [
+            ([[1, 0, 0], [0, 1, 0], [0, 0, 1]], 1),
+            ([[-1, 0, 0], [0, -1, 0], [0, 0, -1]], 1),
+            ([[1, 0, 0], [0, 1, 0], [0, 0, -1]], 2),
+            ([[0, -1, 0], [1, -1, 0], [0, 0, 1]], 3),
+            ([[0, 1, 0], [-1, 0, 0], [0, 0, -1]], 4),
+            ([[1, -1, 0], [1, 0, 0], [0, 0, 1]], 6),
+        ];
+        for (rows, order) in cases {
+            let op = point_op(rows);
+            let rotation = op.rotation_part().unwrap();
+            assert_eq!(rotation.det(), Ok(1), "{rows:?}");
+            assert_eq!(rotation_order(&rotation), Some(order), "{rows:?}");
+        }
+        // A shear has a crystallographic trace but infinite order; a trace of 5 is no rotation.
+        assert_eq!(
+            rotation_order(&Matrix::new([[1, 2, 0], [1, 3, 0], [0, 0, 1]])),
+            None
+        );
     }
 
     #[test]

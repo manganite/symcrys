@@ -1,9 +1,10 @@
 //! The magnetic point groups are as ITC prints them: the default setting of every white and
 //! black-and-white group has the operators of ITC Vol. D Table 1.5.2.3 (pp. 111–112) with their
-//! primes, every orientation that ITC prints of a black-and-white or grey group
-//! (`references/itc/orientations.md`) is exactly one further setting of the group, and every
-//! further setting of a black-and-white group is printed; the settings are those of the
-//! conventions ("Settings of the magnetic groups").
+//! primes, and its key, full, Schoenflies and Shubnikov symbols as the table prints them; every
+//! orientation that ITC prints of a black-and-white or grey group (`references/itc/orientations.md`)
+//! is exactly one further setting of the group, whose full symbol it is, and every further setting
+//! of a black-and-white group is printed; the settings are those of the conventions ("Settings of
+//! the magnetic groups"); a grey group has the Shubnikov symbol Shubnikov and Belov (1964) give.
 
 mod common;
 
@@ -304,6 +305,8 @@ fn every_printed_orientation_is_one_further_setting_and_every_further_setting_is
             .collect();
         assert_eq!(matching.len(), 1, "{} {}", row[key], row[full]);
         assert!(!matching[0].is_default(), "{} {}", row[key], row[full]);
+        // The setting writes the printed orientation as its full symbol.
+        assert_eq!(matching[0].full_symbol(), row[full], "{}", row[key]);
         printed.push(matching[0]);
     }
     for &g in BlackWhitePointGroup::ALL {
@@ -386,5 +389,87 @@ fn the_six_settings_of_2pmpm_are_those_print_uses() {
         if let Err(e) = has_operators(*setting, operators) {
             panic!("setting {}: {e}", setting.index());
         }
+    }
+}
+
+/// A Shubnikov symbol in the transcription's characters: `_` before an underlined character, `-`
+/// before one with an overbar, `.` for the centred dot.
+fn transcribed(shubnikov: &str) -> String {
+    let mut out = String::new();
+    let mut pending: Option<char> = None;
+    let mut marks = (false, false);
+    let flush = |out: &mut String, c: Option<char>, marks: (bool, bool)| {
+        if let Some(c) = c {
+            if marks.0 {
+                out.push('_');
+            }
+            if marks.1 {
+                out.push('-');
+            }
+            out.push(if c == '\u{b7}' { '.' } else { c });
+        }
+    };
+    for c in shubnikov.chars() {
+        match c {
+            '\u{332}' => marks.0 = true,
+            '\u{305}' => marks.1 = true,
+            _ => {
+                flush(&mut out, pending, marks);
+                pending = Some(c);
+                marks = (false, false);
+            }
+        }
+    }
+    flush(&mut out, pending, marks);
+    out
+}
+
+#[test]
+fn every_group_of_the_table_has_its_printed_symbols() {
+    let doc = Document::parse(&common::read("references/itc/vol-d-table-1.5.2.3.md"));
+    let table = &doc.tables().unwrap()[0];
+    let column = |name: &str| table.column(name).unwrap();
+    let (schoenflies, shubnikov, short, full) = (
+        column("Schoenflies"),
+        column("Shubnikov"),
+        column("Short"),
+        column("Full"),
+    );
+    for row in &table.rows {
+        let g = group(&row[short]);
+        let default = g.default_setting();
+        assert_eq!(g.to_string(), row[short]);
+        assert_eq!(default.full_symbol(), row[full], "{}", row[short]);
+        if let MagneticPointGroup::BlackWhite(_) = g {
+            assert_eq!(default.symbol(), row[short]);
+        }
+        assert_eq!(g.schoenflies(), row[schoenflies], "{}", row[short]);
+        assert_eq!(transcribed(g.shubnikov()), row[shubnikov], "{}", row[short]);
+        // A white group has the Shubnikov symbol of its class.
+        if let MagneticPointGroup::White(c) = g {
+            assert_eq!(c.shubnikov(), g.shubnikov());
+        }
+    }
+}
+
+#[test]
+fn a_grey_group_has_the_shubnikov_symbol_of_its_class_with_an_underlined_1() {
+    let doc = Document::parse(&common::read(
+        "references/shubnikov-belov/neutral-groups.md",
+    ));
+    let table = &doc.tables().unwrap()[0];
+    let neutral = table.column("Neutral (gray) group").unwrap();
+    for row in &table.rows {
+        let (symbol, key) = row[neutral]
+            .split_once(" [")
+            .expect("a symbol and the international one in brackets");
+        let g = group(key.trim_end_matches(']'));
+        assert!(matches!(g, MagneticPointGroup::Grey(_)), "{key}");
+        assert_eq!(transcribed(g.shubnikov()), symbol, "{key}");
+    }
+    for &c in CrystalClass::ALL {
+        let grey = MagneticPointGroup::Grey(c);
+        assert_eq!(grey.shubnikov(), format!("{}\u{b7}1\u{332}", c.shubnikov()));
+        assert_eq!(grey.default_setting().symbol(), format!("{c}1'"));
     }
 }

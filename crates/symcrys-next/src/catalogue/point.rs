@@ -10,7 +10,7 @@ use crate::error::Result;
 use crate::group::{Group, PointLaw};
 use crate::lattice::{CoordinateChange, UniqueAxis};
 use crate::math::Matrix;
-use crate::op::{NonMagnetic, PointOp};
+use crate::op::{NonMagnetic, PointOp, rotation_order};
 use crate::tolerances::CRYSTAL_CLASS_ORDER;
 use data::Source;
 
@@ -263,6 +263,11 @@ impl CrystalClass {
             .find(|c| c.is_centrosymmetric() && c.crystal_system() == system && c.order() == order)
             .expect("every crystal system holds the centrosymmetric class of each Laue order")
     }
+
+    /// The Schoenflies symbol of the class, vocabulary of the class data.
+    pub(crate) fn schoenflies_name(self) -> &'static str {
+        data::schoenflies(self)
+    }
 }
 
 impl Setting<CrystalClass> {
@@ -368,25 +373,12 @@ fn operation(w: Matrix<i64, 3>) -> PointOp<3> {
     PointOp::new(w, (), NonMagnetic).expect("the generators of a class are unimodular")
 }
 
-/// The rotation det(W)·W of an operation W of a class.
-fn rotation(w: &Matrix<i64, 3>) -> Matrix<i64, 3> {
-    let det = w.det().expect("an operation of a class has determinant ±1");
-    w.map(|x| det * x)
-}
+/// The operations of the classes have small entries.
+const CLASS_DATA: &str = "an operation of a class has entries 0 and ±1";
 
-/// The order of a crystallographic rotation, from its trace.
-fn rotation_order(r: &Matrix<i64, 3>) -> u8 {
-    match r
-        .trace()
-        .expect("an operation of a class has a small trace")
-    {
-        3 => 1,
-        -1 => 2,
-        0 => 3,
-        1 => 4,
-        2 => 6,
-        _ => unreachable!("a crystallographic rotation has trace -1, 0, 1, 2 or 3"),
-    }
+/// The order of the rotation part of an operation of a class.
+fn order(rotation: &Matrix<i64, 3>) -> u8 {
+    rotation_order(rotation).expect("an operation of a class is crystallographic")
 }
 
 /// The crystal system from the distinct rotations det(W)·W of the operations: a rotoinversion
@@ -394,12 +386,12 @@ fn rotation_order(r: &Matrix<i64, 3>) -> u8 {
 fn crystal_system(operations: &[PointOp<3>]) -> CrystalSystem {
     let mut rotations: Vec<Matrix<i64, 3>> = Vec::with_capacity(operations.len());
     for op in operations {
-        let r = rotation(op.linear_part());
+        let r = op.rotation_part().expect(CLASS_DATA);
         if !rotations.contains(&r) {
             rotations.push(r);
         }
     }
-    let count = |n: u8| rotations.iter().filter(|r| rotation_order(r) == n).count();
+    let count = |n: u8| rotations.iter().filter(|r| order(r) == n).count();
     if count(3) > 2 {
         CrystalSystem::Cubic
     } else if count(6) > 0 {
@@ -422,7 +414,7 @@ fn unique_axis(operations: &[PointOp<3>]) -> UniqueAxis {
     let fixed = |i: usize| {
         operations
             .iter()
-            .all(|op| rotation(op.linear_part()).column(i).components()[i] == 1)
+            .all(|op| op.rotation_part().expect(CLASS_DATA).column(i).components()[i] == 1)
     };
     match (fixed(0), fixed(1), fixed(2)) {
         (true, false, false) => UniqueAxis::A,
@@ -437,8 +429,8 @@ fn unique_axis(operations: &[PointOp<3>]) -> UniqueAxis {
 fn axes(operations: &[PointOp<3>]) -> LatticeAxes {
     let keeps_c = operations
         .iter()
-        .map(|op| rotation(op.linear_part()))
-        .filter(|r| rotation_order(r) == 3)
+        .map(|op| op.rotation_part().expect(CLASS_DATA))
+        .filter(|r| order(r) == 3)
         .all(|r| r.column(2).components() == &[0, 0, 1]);
     if keeps_c {
         LatticeAxes::Hexagonal

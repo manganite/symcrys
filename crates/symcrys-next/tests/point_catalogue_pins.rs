@@ -1,9 +1,8 @@
 //! The magnetic point groups and the crystal classes give what symcrys gives for them: the pins of
-//! `settings`, `operations` and `generators` by setting index, and of `pointGroup`, of both entry
-//! points of `api.pins.json`, the entry point `symcrys` through the API of the crystal classes.
-//! Not compared: the symbols of the settings (`symbol`, `fullSymbol`), the pins that select a
-//! setting by its symbol, and the Cartesian forms of the operations, which the catalogue does not
-//! give.
+//! `settings`, of `operations`, `generators` and `symbol` (all four forms) by setting index, of
+//! `pointGroup` and of the keys, of both entry points of `api.pins.json`, the entry point `symcrys`
+//! through the API of the crystal classes. Not compared: the pins that select a setting by its
+//! symbol, and the Cartesian forms of the operations, which the catalogue does not give.
 
 mod common;
 
@@ -11,7 +10,8 @@ use common::keys::{class, class_symbol, find_group};
 use common::pins::{ApiPin, Outcome, api_pins};
 use serde_json::Value;
 use symcrys_next::catalogue::{
-    CatalogueKey, CrystalClass, CrystalSystem, LatticeAxes, MagneticPointGroup,
+    BlackWhitePointGroup, CatalogueKey, CrystalClass, CrystalSystem, LatticeAxes,
+    MagneticPointGroup,
 };
 use symcrys_next::lattice::UniqueAxis;
 use symcrys_next::op::{PointOp, TimeReversal};
@@ -19,12 +19,19 @@ use symcrys_next::op::{PointOp, TimeReversal};
 /// The setting of a group as symcrys lists it: index, whether it is the default, unique axis and
 /// axes.
 fn listed(
+    symbol: &str,
+    full: &str,
     index: usize,
     default: bool,
     unique: Option<UniqueAxis>,
     axes: Option<LatticeAxes>,
 ) -> Value {
-    let mut v = serde_json::json!({ "index": index, "isDefault": default });
+    let mut v = serde_json::json!({
+        "index": index,
+        "symbol": symbol,
+        "fullSymbol": full,
+        "isDefault": default,
+    });
     if let Some(u) = unique {
         let name = match u {
             UniqueAxis::A => "a",
@@ -40,15 +47,6 @@ fn listed(
         };
         v["axes"] = name.into();
     }
-    v
-}
-
-/// A pinned setting without its symbols.
-fn without_symbols(setting: &Value) -> Value {
-    let mut v = setting.clone();
-    let fields = v.as_object_mut().expect("a setting is an object");
-    fields.remove("symbol");
-    fields.remove("fullSymbol");
     v
 }
 
@@ -121,6 +119,14 @@ fn point_group(
     })
 }
 
+/// The 1-based setting index and the form of the options of a pin of `symbol`.
+fn symbol_option(pin: &ApiPin) -> Option<(usize, &str)> {
+    let fields = pin.args.as_ref()?.get(1)?.as_object()?;
+    let index = usize::try_from(fields.get("setting")?.as_u64()?).expect("a small index");
+    (fields.len() == 2).then_some(())?;
+    Some((index, fields.get("form")?.as_str()?))
+}
+
 /// What the crystal class gives for the call of a pin of the entry point `symcrys`, asked through
 /// the API of the classes, or `None` for a call this test does not compare.
 fn class_answer(pin: &ApiPin, key: &str) -> Option<Value> {
@@ -130,7 +136,16 @@ fn class_answer(pin: &ApiPin, key: &str) -> Option<Value> {
         "settings" => Some(
             c.settings()
                 .iter()
-                .map(|s| listed(s.index(), s.is_default(), s.unique_axis(), s.axes()))
+                .map(|s| {
+                    listed(
+                        s.symbol(),
+                        s.full_symbol(),
+                        s.index(),
+                        s.is_default(),
+                        s.unique_axis(),
+                        s.axes(),
+                    )
+                })
                 .collect(),
         ),
         "operations" | "generators" => {
@@ -142,6 +157,20 @@ fn class_answer(pin: &ApiPin, key: &str) -> Option<Value> {
             } else {
                 operations(setting.generators(), false)
             })
+        }
+        "symbol" => {
+            let (index, form) = symbol_option(pin)?;
+            let setting = c.setting(index).expect("a pinned setting exists");
+            Some(
+                match form {
+                    "short" => setting.symbol(),
+                    "full" => setting.full_symbol(),
+                    "schoenflies" => c.schoenflies(),
+                    "shubnikov" => c.shubnikov(),
+                    _ => panic!("no form {form}"),
+                }
+                .into(),
+            )
         }
         "pointGroup" => Some(point_group(
             key,
@@ -164,7 +193,16 @@ fn magnetic_answer(pin: &ApiPin, key: &str) -> Option<Value> {
         "settings" => Some(
             g.settings()
                 .iter()
-                .map(|s| listed(s.index(), s.is_default(), s.unique_axis(), s.axes()))
+                .map(|s| {
+                    listed(
+                        s.symbol(),
+                        s.full_symbol(),
+                        s.index(),
+                        s.is_default(),
+                        s.unique_axis(),
+                        s.axes(),
+                    )
+                })
                 .collect(),
         ),
         "operations" | "generators" => {
@@ -176,6 +214,20 @@ fn magnetic_answer(pin: &ApiPin, key: &str) -> Option<Value> {
             } else {
                 operations(setting.generators(), true)
             })
+        }
+        "symbol" => {
+            let (index, form) = symbol_option(pin)?;
+            let setting = g.setting(index).expect("a pinned setting exists");
+            Some(
+                match form {
+                    "short" => setting.symbol(),
+                    "full" => setting.full_symbol(),
+                    "schoenflies" => g.schoenflies(),
+                    "shubnikov" => g.shubnikov(),
+                    _ => panic!("no form {form}"),
+                }
+                .into(),
+            )
         }
         "pointGroup" => {
             let mut v = point_group(
@@ -212,7 +264,7 @@ fn answer(pin: &ApiPin) -> Option<Value> {
 }
 
 #[test]
-fn every_pinned_setting_operation_generator_and_point_group_is_that_of_symcrys() {
+fn every_pinned_setting_operation_generator_symbol_and_point_group_is_that_of_symcrys() {
     let mut compared = std::collections::BTreeMap::<(String, String), usize>::new();
     let mut covered = std::collections::BTreeSet::new();
     for pin in api_pins() {
@@ -222,7 +274,7 @@ fn every_pinned_setting_operation_generator_and_point_group_is_that_of_symcrys()
                 .as_array()
                 .expect("settings are an array")
                 .iter()
-                .map(without_symbols)
+                .cloned()
                 .collect(),
             "operations" | "generators" => {
                 let ops = pinned_operations(value(&pin));
@@ -256,6 +308,8 @@ fn every_pinned_setting_operation_generator_and_point_group_is_that_of_symcrys()
     assert_eq!(count("symcrys/magnetic", "pointGroup"), 122);
     assert_eq!(count("symcrys/magnetic", "operations"), 206);
     assert_eq!(count("symcrys/magnetic", "generators"), 206);
+    assert_eq!(count("symcrys", "symbol"), 4 * 50);
+    assert_eq!(count("symcrys/magnetic", "symbol"), 4 * 206);
     let all_settings: usize = MagneticPointGroup::ALL
         .iter()
         .map(|g| g.settings().len())
@@ -264,5 +318,43 @@ fn every_pinned_setting_operation_generator_and_point_group_is_that_of_symcrys()
     for name in ["operations", "generators"] {
         let settings = covered.iter().filter(|c| c.0 == name).count();
         assert_eq!(settings, all_settings + class_settings, "{name}");
+    }
+}
+
+#[test]
+fn the_keys_are_written_as_symcrys_writes_them() {
+    let list = |entry: &str, name: &str| -> Vec<String> {
+        let pin = api_pins()
+            .into_iter()
+            .find(|p| p.entry == entry && p.name == name)
+            .unwrap_or_else(|| panic!("no pin {entry} {name}"));
+        value(&pin)
+            .as_array()
+            .expect("a list of keys")
+            .iter()
+            .map(|k| k.as_str().expect("a key").to_string())
+            .collect()
+    };
+    let classes: Vec<String> = CrystalClass::ALL.iter().map(ToString::to_string).collect();
+    assert_eq!(classes, list("symcrys", "POINT_GROUP_KEYS"));
+    let magnetic: Vec<String> = MagneticPointGroup::ALL
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(magnetic, list("symcrys/magnetic", "POINT_GROUP_KEYS"));
+    let black_white: Vec<String> = BlackWhitePointGroup::ALL
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        black_white,
+        list("symcrys/magnetic", "BLACK_WHITE_POINT_GROUP_KEYS")
+    );
+    for (key, &c) in classes.iter().zip(CrystalClass::ALL) {
+        assert_eq!(class_symbol(c), key);
+    }
+    // The naming rule gives the name of each key from its symbol.
+    for (key, &g) in magnetic.iter().zip(MagneticPointGroup::ALL) {
+        assert_eq!(find_group(key), Some(g), "{key}");
     }
 }
