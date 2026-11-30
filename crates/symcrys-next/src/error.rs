@@ -1,6 +1,7 @@
 //! The error of every fallible operation of the crate: one variant per kind of failure, with the
 //! data that describe it.
 
+use std::borrow::Cow;
 use std::fmt;
 
 /// The result of a fallible operation of the crate.
@@ -68,7 +69,7 @@ pub enum Error {
         /// The text as given.
         input: String,
         /// What the text should have been.
-        expected: &'static str,
+        expected: Cow<'static, str>,
     },
     /// A list of operations that is not a group, for the reason given.
     NotAGroup(GroupDefect),
@@ -76,6 +77,13 @@ pub enum Error {
     OrderExceeded {
         /// The largest order allowed.
         bound: usize,
+    },
+    /// A symbol that names more than one group or setting, where one is needed.
+    Ambiguous {
+        /// The symbol as given.
+        input: String,
+        /// What it names: the keys of the groups, or the settings of one group.
+        candidates: Vec<String>,
     },
     /// A setting index that the group does not have.
     UnknownSetting {
@@ -135,6 +143,11 @@ impl fmt::Display for Error {
             ),
             Self::DivisionByZero { operation } => write!(f, "{operation}: division by zero"),
             Self::Parse { input, expected } => write!(f, "{input:?} is not {expected}"),
+            Self::Ambiguous { input, candidates } => write!(
+                f,
+                "{input:?} names more than one: {}; give one of them",
+                candidates.join(", ")
+            ),
             Self::NotAGroup(defect) => write!(f, "the operations are not a group: {defect}"),
             Self::OrderExceeded { bound } => write!(
                 f,
@@ -188,7 +201,7 @@ mod tests {
         assert_eq!(
             Error::Parse {
                 input: "1/x".into(),
-                expected: "a fraction n/d of integers"
+                expected: "a fraction n/d of integers".into()
             }
             .to_string(),
             "\"1/x\" is not a fraction n/d of integers"
@@ -204,6 +217,14 @@ mod tests {
         assert_eq!(
             Error::OrderExceeded { bound: 240 }.to_string(),
             "more than 240 operations, the largest order of a group of this kind"
+        );
+        assert_eq!(
+            Error::Ambiguous {
+                input: "2".into(),
+                candidates: vec!["1: 2 (1 2 1)".into(), "2: 2 (1 1 2)".into()]
+            }
+            .to_string(),
+            "\"2\" names more than one: 1: 2 (1 2 1), 2: 2 (1 1 2); give one of them"
         );
         assert_eq!(
             Error::UnknownSetting { index: 4, count: 3 }.to_string(),

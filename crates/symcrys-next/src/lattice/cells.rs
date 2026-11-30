@@ -142,7 +142,9 @@ impl FromStr for BravaisLattice {
             .find(|l| l.symbol() == t)
             .ok_or_else(|| Error::Parse {
                 input: s.to_string(),
-                expected: "a Bravais lattice: aP, mP, mS, oP, oS, oI, oF, tP, tI, hP, hR, cP, cI or cF",
+                expected:
+                    "a Bravais lattice: aP, mP, mS, oP, oS, oI, oF, tP, tI, hP, hR, cP, cI or cF"
+                        .into(),
             })
     }
 }
@@ -189,7 +191,7 @@ impl FromStr for UniqueAxis {
             "c" => Ok(Self::C),
             _ => Err(Error::Parse {
                 input: s.to_string(),
-                expected: "a unique axis: a, b or c",
+                expected: "a unique axis: a, b or c".into(),
             }),
         }
     }
@@ -238,7 +240,7 @@ impl FromStr for CellChoice {
             "3" => Ok(Self::Three),
             _ => Err(Error::Parse {
                 input: s.to_string(),
-                expected: "a cell choice: 1, 2 or 3",
+                expected: "a cell choice: 1, 2 or 3".into(),
             }),
         }
     }
@@ -358,7 +360,7 @@ impl FromStr for OrthorhombicSetting {
             .find(|x| x.symbol() == t)
             .ok_or_else(|| Error::Parse {
                 input: s.to_string(),
-                expected: "an orthorhombic setting: abc, ba-c, cab, -cba, bca or a-cb",
+                expected: "an orthorhombic setting: abc, ba-c, cab, -cba, bca or a-cb".into(),
             })
     }
 }
@@ -470,7 +472,7 @@ impl FromStr for RhombohedralSetting {
             "reverse" => Ok(Self::Reverse),
             _ => Err(Error::Parse {
                 input: s.to_string(),
-                expected: "obverse or reverse",
+                expected: "obverse or reverse".into(),
             }),
         }
     }

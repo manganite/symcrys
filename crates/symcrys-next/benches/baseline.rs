@@ -415,6 +415,16 @@ fn cases() -> Vec<Case> {
         },
         Case {
             group: "New implementation: catalogue",
+            label: "\"m'-3'm\".parse::<MagneticPointGroup>()",
+            setup: || call(|| black_box("m'-3'm").parse::<MagneticPointGroup>()),
+        },
+        Case {
+            group: "New implementation: catalogue",
+            label: "\"m-3m\".parse::<CrystalClass>()",
+            setup: || call(|| black_box("m-3m").parse::<CrystalClass>()),
+        },
+        Case {
+            group: "New implementation: catalogue",
             label: "operations of every setting of the 122 magnetic groups",
             setup: || {
                 call(|| {

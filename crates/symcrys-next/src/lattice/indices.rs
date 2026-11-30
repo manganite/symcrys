@@ -282,7 +282,7 @@ impl FromStr for IndexForm {
     fn from_str(s: &str) -> Result<Self> {
         let parse_error = || Error::Parse {
             input: s.to_string(),
-            expected: "a Miller index such as h, -2h, 0 or 2k-h",
+            expected: "a Miller index such as h, -2h, 0 or 2k-h".into(),
         };
         let operation = "symbolic Miller index";
         let bytes = s.as_bytes();
@@ -423,7 +423,7 @@ impl FromStr for SymbolicIndices {
     fn from_str(s: &str) -> Result<Self> {
         let parse_error = || Error::Parse {
             input: s.to_string(),
-            expected: "three or four Miller indices separated by commas, such as h,h,-2h,l",
+            expected: "three or four Miller indices separated by commas, such as h,h,-2h,l".into(),
         };
         let parts: Vec<&str> = s.split(',').map(str::trim).collect();
         let forms: Vec<IndexForm> = parts

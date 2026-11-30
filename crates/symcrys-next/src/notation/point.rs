@@ -11,12 +11,20 @@ use crate::catalogue::{
 };
 use crate::op::{PointOp, TimeReversal};
 
-/// The symbols of a group: short and full symbol of each setting, in the order of the settings,
-/// the key and the Shubnikov symbol.
-struct Symbols {
-    settings: Box<[(Box<str>, Box<str>)]>,
-    key: Box<str>,
-    shubnikov: Box<str>,
+/// The symbols of one setting: short and full symbol, and the short symbol by the rule, which the
+/// default of a grey or black-and-white group replaces by its key (`32'1` for `32'`).
+pub(super) struct SettingSymbols {
+    pub(super) short: Box<str>,
+    pub(super) full: Box<str>,
+    pub(super) rule: Box<str>,
+}
+
+/// The symbols of a group: those of each setting, in the order of the settings, the key and the
+/// Shubnikov symbol.
+pub(super) struct Symbols {
+    pub(super) settings: Box<[SettingSymbols]>,
+    pub(super) key: Box<str>,
+    pub(super) shubnikov: Box<str>,
 }
 
 static CLASSES: Cache<CrystalClass, Symbols> = Cache::new();
@@ -24,7 +32,7 @@ static MAGNETIC: Cache<MagneticPointGroup, Symbols> = Cache::new();
 static SCHOENFLIES: Cache<MagneticPointGroup, Box<str>> = Cache::new();
 
 impl CrystalClass {
-    fn symbols(self) -> &'static Symbols {
+    pub(super) fn symbols(self) -> &'static Symbols {
         CLASSES.get(self, class_symbols)
     }
 
@@ -61,7 +69,7 @@ impl Setting<CrystalClass> {
     /// suppressed as much as possible" (ITA 2016 § 2.1.3.4, p. 152).
     #[must_use]
     pub fn symbol(self) -> &'static str {
-        &self.key().symbols().settings[self.index() - 1].0
+        &self.key().symbols().settings[self.index() - 1].short
     }
 
     /// The full Hermann–Mauguin symbol: one entry per symmetry direction of ITA 2016 Table 2.1.3.1
@@ -72,12 +80,12 @@ impl Setting<CrystalClass> {
     /// monoclinic system, and a cubic symbol leaves out a last `1` (`2 3`).
     #[must_use]
     pub fn full_symbol(self) -> &'static str {
-        &self.key().symbols().settings[self.index() - 1].1
+        &self.key().symbols().settings[self.index() - 1].full
     }
 }
 
 impl MagneticPointGroup {
-    fn symbols(self) -> &'static Symbols {
+    pub(super) fn symbols(self) -> &'static Symbols {
         MAGNETIC.get(self, magnetic_symbols)
     }
 
@@ -130,7 +138,7 @@ impl Setting<MagneticPointGroup> {
     /// therefore have the same short symbol (`32'`); a white group writes `321` and `32`.
     #[must_use]
     pub fn symbol(self) -> &'static str {
-        &self.key().symbols().settings[self.index() - 1].0
+        &self.key().symbols().settings[self.index() - 1].short
     }
 
     /// The full Hermann–Mauguin symbol: that of the setting of the class, each element with a
@@ -138,7 +146,7 @@ impl Setting<MagneticPointGroup> {
     /// grey group followed by ` 1'` (`3 2 1 1'`).
     #[must_use]
     pub fn full_symbol(self) -> &'static str {
-        &self.key().symbols().settings[self.index() - 1].1
+        &self.key().symbols().settings[self.index() - 1].full
     }
 }
 
@@ -149,7 +157,12 @@ fn class_symbols(class: CrystalClass) -> Symbols {
         .iter()
         .map(|&s| {
             let p = positions(s.operations(), system, s.axes());
-            (short(&p, system).into(), full(&p).into())
+            let short: Box<str> = short(&p, system).into();
+            SettingSymbols {
+                rule: short.clone(),
+                short,
+                full: full(&p).into(),
+            }
         })
         .collect();
     let default = elements(class.default_setting().operations());
@@ -168,7 +181,11 @@ fn magnetic_symbols(group: MagneticPointGroup) -> Symbols {
             settings: c
                 .settings()
                 .iter()
-                .map(|s| (s.symbol().into(), s.full_symbol().into()))
+                .map(|s| SettingSymbols {
+                    short: s.symbol().into(),
+                    full: s.full_symbol().into(),
+                    rule: s.symbol().into(),
+                })
                 .collect(),
             key: c.to_string().into(),
             shubnikov: c.shubnikov().into(),
@@ -179,12 +196,17 @@ fn magnetic_symbols(group: MagneticPointGroup) -> Symbols {
                 .settings()
                 .iter()
                 .map(|s| {
-                    let short = if s.is_default() {
-                        key.clone()
-                    } else {
-                        format!("{}1'", s.symbol())
-                    };
-                    (short.into(), format!("{} 1'", s.full_symbol()).into())
+                    let rule = format!("{}1'", s.symbol());
+                    SettingSymbols {
+                        short: if s.is_default() {
+                            key.clone()
+                        } else {
+                            rule.clone()
+                        }
+                        .into(),
+                        full: format!("{} 1'", s.full_symbol()).into(),
+                        rule: rule.into(),
+                    }
                 })
                 .collect();
             Symbols {
@@ -205,12 +227,17 @@ fn magnetic_symbols(group: MagneticPointGroup) -> Symbols {
                 .iter()
                 .map(|s| {
                     let p = positions(s.operations(), system, s.axes());
-                    let short = if s.is_default() {
-                        key.clone()
-                    } else {
-                        short(&p, system)
-                    };
-                    (short.into(), full(&p).into())
+                    let rule = short(&p, system);
+                    SettingSymbols {
+                        short: if s.is_default() {
+                            key.clone()
+                        } else {
+                            rule.clone()
+                        }
+                        .into(),
+                        full: full(&p).into(),
+                        rule: rule.into(),
+                    }
                 })
                 .collect();
             Symbols {
