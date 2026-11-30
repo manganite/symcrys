@@ -7,15 +7,7 @@
 //! translation such as (1/2, 1/2) is no vector of the lattice but an element of the group modulo
 //! it.
 
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the group type takes its elements modulo a lattice"
-    )
-)]
-
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::math::matrix::assert_small;
 use crate::math::normal_form::hermite;
 use crate::math::{Rational, Vector};
@@ -24,11 +16,25 @@ use crate::math::{Rational, Vector};
 /// a Hermite normal form (each with a positive pivot right of the pivot of the vector before, the
 /// entries above a pivot in [0, pivot)), so that equal lattices have equal bases.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "the group type of 4c takes its elements modulo a lattice"
+    )
+)]
 pub(crate) struct TranslationLattice<const N: usize> {
     basis: Vec<Vector<i64, N>>,
     pivots: Vec<usize>,
 }
 
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "the group type of 4c takes its elements modulo a lattice"
+    )
+)]
 impl<const N: usize> TranslationLattice<N> {
     /// The lattice the integer vectors `generators` span.
     ///
@@ -39,11 +45,10 @@ impl<const N: usize> TranslationLattice<N> {
     pub(crate) fn new(generators: &[Vector<i64, N>]) -> Result<Self> {
         assert_small::<N>();
         let rows: Vec<Vec<i64>> = generators.iter().map(|g| g.components().to_vec()).collect();
-        let h = hermite(&rows)?;
+        let h = hermite(&rows, N)?;
         let basis = h
-            .form
+            .basis
             .iter()
-            .take(h.pivots.len())
             .map(|row| Vector::new(std::array::from_fn(|j| row[j])))
             .collect();
         Ok(Self {
@@ -98,13 +103,12 @@ impl<const N: usize> TranslationLattice<N> {
             if q == 0 {
                 continue;
             }
-            let q =
-                i64::try_from(q)
-                    .ok()
-                    .map(Rational::integer)
-                    .ok_or(crate::Error::Overflow {
-                        operation: "lattice of translations",
-                    })??;
+            let q = i64::try_from(q)
+                .ok()
+                .map(Rational::integer)
+                .ok_or(Error::Overflow {
+                    operation: "lattice of translations",
+                })??;
             for (j, &bj) in b.components().iter().enumerate() {
                 t[j] = t[j].checked_sub(q.checked_mul(Rational::integer(bj)?)?)?;
             }
@@ -116,7 +120,8 @@ impl<const N: usize> TranslationLattice<N> {
     ///
     /// # Errors
     ///
-    /// As [`reduce`](Self::reduce).
+    /// As [`reduce`](Self::reduce): the decision goes through the representative, so that it is
+    /// [`Error::Overflow`] where the representative does not fit (−1/2 modulo (2⁶³ − 1)ℤ).
     pub(crate) fn contains(&self, t: &Vector<Rational, N>) -> Result<bool> {
         Ok(self.reduce(t)? == Vector::zero())
     }
@@ -125,7 +130,7 @@ impl<const N: usize> TranslationLattice<N> {
     ///
     /// # Errors
     ///
-    /// As [`reduce`](Self::reduce).
+    /// As [`contains`](Self::contains).
     pub(crate) fn equivalent(
         &self,
         s: &Vector<Rational, N>,
@@ -231,6 +236,18 @@ mod tests {
         assert_eq!(l.contains(&v2(one, z)), Ok(false));
         assert_eq!(TranslationLattice::<2>::full().includes(&l), Ok(true));
         assert_eq!(l.includes(&TranslationLattice::full()), Ok(false));
+        // Four generators of ℤ³ with entries near 10³.
+        let four = [
+            [-248, 971, 903],
+            [-527, -17, -801],
+            [565, 502, -146],
+            [-105, -250, -605],
+        ]
+        .map(Vector::new);
+        assert_eq!(
+            TranslationLattice::new(&four),
+            Ok(TranslationLattice::full())
+        );
         // A layer lattice in three dimensions: z is not reduced.
         let layer = TranslationLattice::<3>::new(&[Vector::new([1, 0, 0]), Vector::new([0, 1, 0])])
             .unwrap();
@@ -247,7 +264,7 @@ mod tests {
         let wide = TranslationLattice::<1>::new(&[Vector::new([i64::MAX])]).unwrap();
         assert!(matches!(
             wide.reduce(&Vector::new([r(-1, 2)])),
-            Err(crate::Error::Overflow { .. })
+            Err(Error::Overflow { .. })
         ));
         assert_eq!(
             wide.reduce(&Vector::new([r(1, 2)])),
@@ -256,7 +273,7 @@ mod tests {
         // The pivot 2⁶³ of (−2⁶³) does not fit.
         assert!(matches!(
             TranslationLattice::<1>::new(&[Vector::new([i64::MIN])]),
-            Err(crate::Error::Overflow { .. })
+            Err(Error::Overflow { .. })
         ));
     }
 
