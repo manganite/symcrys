@@ -14,8 +14,18 @@ use symcrys_next::math::Matrix;
 const LIBRARY_DEGREES: f64 = 1e-10;
 
 /// A cell from its parameters goes through `sin` and `cos` of the platform: its basis agrees with
-/// another computation within this, relative to the largest edge.
+/// another computation within this, relative to the largest edge, divided by the flatness ratio
+/// (see [`flatness`]).
 const LIBRARY_RELATIVE: f64 = 1e-14;
+
+/// The ratio V/(abc) = √D of a cell, D = 1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ. The third
+/// edge of the basis is c·√D/sin γ along z: an error δ of D, from the last bits of `sin` and `cos`,
+/// changes it by about c·δ/(2√D), so that two computations of a nearly flat cell agree only within
+/// a bound divided by √D.
+fn flatness(p: &CellParameters) -> f64 {
+    let [ca, cb, cg] = [p.alpha, p.beta, p.gamma].map(|x| x.to_radians().cos());
+    (1.0 - ca * ca - cb * cb - cg * cg + 2.0 * ca * cb * cg).sqrt()
+}
 
 fn pow2(k: i32) -> f64 {
     f64::from_bits(u64::try_from(k + 1023).unwrap() << 52)
@@ -71,7 +81,8 @@ proptest! {
         let old = symcrys::LatticeParameters { a: p.a, b: p.b, c: p.c, alpha: p.alpha, beta: p.beta, gamma: p.gamma };
         let old_basis = symcrys::lattice_from_parameters(old).unwrap();
         let size = p.a.max(p.b).max(p.c);
-        prop_assert!(close_matrix(lattice.basis(), &old_basis, size, LIBRARY_RELATIVE), "{:?} against {old_basis:?}", lattice.basis());
+        let bound = LIBRARY_RELATIVE / flatness(&p);
+        prop_assert!(close_matrix(lattice.basis(), &old_basis, size, bound), "{:?} against {old_basis:?}", lattice.basis());
         let basis = *lattice.basis().rows();
         let back = lattice.parameters();
         let old_back = symcrys::lattice_parameters(basis).unwrap();
@@ -144,6 +155,38 @@ proptest! {
             }
         }
     }
+}
+
+#[test]
+fn a_nearly_flat_cell_agrees_with_the_current_crate_within_its_condition() {
+    // (#40) α + β + γ ≈ 359.86°: V/(abc) ≈ 0.056, and the third edge of the two computations
+    // differs by 1.03·10⁻¹⁷ for edges of 10⁻³, above 10⁻¹⁴ times the edge.
+    let p = CellParameters {
+        a: 0.001,
+        b: 0.001,
+        c: 0.001,
+        alpha: 123.258_608_629_481_84,
+        beta: 114.091_818_174_837_67,
+        gamma: 122.509_047_596_352_63,
+    };
+    let lattice = p.lattice().unwrap();
+    let old = symcrys::lattice_from_parameters(symcrys::LatticeParameters {
+        a: p.a,
+        b: p.b,
+        c: p.c,
+        alpha: p.alpha,
+        beta: p.beta,
+        gamma: p.gamma,
+    })
+    .unwrap();
+    let ratio = flatness(&p);
+    assert!((0.05..0.06).contains(&ratio), "{ratio}");
+    assert!(close_matrix(
+        lattice.basis(),
+        &old,
+        0.001,
+        LIBRARY_RELATIVE / ratio
+    ));
 }
 
 #[test]
