@@ -200,6 +200,12 @@ impl<const N: usize> CoordinateChange<N> {
         &self.linear
     }
 
+    /// Q = P⁻¹, the old basis vectors in the new basis as columns.
+    #[must_use]
+    pub const fn inverse_linear_part(&self) -> &Matrix<Rational, N> {
+        &self.inverse
+    }
+
     /// p, the new origin in the old coordinate system.
     #[must_use]
     pub const fn origin_shift(&self) -> &OriginShift<N> {

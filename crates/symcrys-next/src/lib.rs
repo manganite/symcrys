@@ -5,7 +5,8 @@
 //!
 //! - [`math`]: exact and floating-point numbers, matrices and vectors, checked arithmetic;
 //! - [`lattice`]: lattices, cells, indices, changes of basis and origin;
-//! - [`op`]: symmetry operations of any dimension, with or without translation and time reversal;
+//! - [`op`]: symmetry operations in one, two and three dimensions, with or without translation
+//!   and time reversal;
 //! - [`group`]: finite groups and groups modulo a lattice of translations;
 //! - [`catalogue`]: the groups ITC tabulates, from their generators;
 //! - [`analysis`]: site symmetry, orbits, Wyckoff positions, forms, descriptions, identification;

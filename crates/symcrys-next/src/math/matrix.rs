@@ -761,6 +761,23 @@ fn dot_rational<const N: usize>(
     })
 }
 
+impl<const N: usize> Matrix<Rational, N> {
+    /// The matrix of the integers its entries are, `None` where an entry is not an integer.
+    #[must_use]
+    pub fn to_integer(&self) -> Option<Matrix<i64, N>> {
+        let mut out = [[0; N]; N];
+        for (o, row) in out.iter_mut().zip(&self.0) {
+            for (o, x) in o.iter_mut().zip(row) {
+                if !x.is_integer() {
+                    return None;
+                }
+                *o = x.numer();
+            }
+        }
+        Some(Matrix(out))
+    }
+}
+
 impl<const N: usize> Vector<Rational, N> {
     /// The exact sum.
     ///

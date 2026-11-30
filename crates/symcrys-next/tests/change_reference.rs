@@ -1,7 +1,7 @@
 //! Changes of coordinates give the results that ITA 2016 Chapter 1.5 prints for its worked examples,
 //! re-parsed from `references/itc/vol-a-2016-1.5-transformations.md`: the inverse pair (Q, q),
 //! points, Miller indices, the metric tensor, and P as a product. The operations of the examples
-//! are changed by the operation type (block 4) and checked there.
+//! are checked in `op_reference.rs`.
 
 mod common;
 

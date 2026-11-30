@@ -47,10 +47,19 @@ These cases are covered by `tests/checked_arithmetic.rs`.
   symcrys computes (PᵀG)P, so that an entry can differ in its last bit; every
   floating-point quantity is computed without overflow or underflow on the way.
 
+- An operation (`SymOp`) has an integer matrix W and a rational translation w,
+  where symcrys reads both from floating point (W within the tolerance of
+  integers, w as a fraction written to rounding or else as given). It changes
+  with the coordinate system exactly (`SymOp::transformed`): W′ an integer
+  matrix, w′ rational; it is refused where the origin shift is in floating
+  point, where symcrys computes w′ in floating point for a shift or a
+  translation that is no fraction.
+
 These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
 `crates/symcrys-next/src/lattice/indices.rs`,
 `crates/symcrys-next/tests/cells_reference.rs`,
 `crates/symcrys-next/tests/cells_audit.rs`,
 `crates/symcrys-next/src/lattice/change.rs`,
+`crates/symcrys-next/src/op.rs`,
 `crates/symcrys-next/src/math/fraction.rs` and
 `crates/symcrys-next/src/math/trig.rs`.

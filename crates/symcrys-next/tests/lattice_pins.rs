@@ -427,8 +427,8 @@ type Map<const N: usize> =
     fn(&CoordinateChange<N>, &Vector<f64, N>) -> symcrys_next::Result<Vector<f64, N>>;
 
 /// One change of coordinates of a pin in `N` dimensions: the inverse pair and the points,
-/// directions, planes and the metric; the operations are changed by the operation type and
-/// compared with their pins there.
+/// directions, planes and the metric; the operations are compared with their pins in
+/// `op_pins.rs`.
 fn check_change<const N: usize>(pin: &ApiPin) -> bool {
     let args = pin.args.as_ref().expect("a call");
     let t = &args[0];
