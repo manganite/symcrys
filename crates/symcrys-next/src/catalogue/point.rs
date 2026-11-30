@@ -1,0 +1,502 @@
+//! The 32 crystal classes: their settings, their operations from ITA's selected generators, and
+//! the properties those operations decide.
+
+#![allow(clippy::used_underscore_items)]
+
+mod data;
+
+use super::{Cache, CatalogueKey, sealed};
+use crate::error::{Error, Result};
+use crate::group::{Group, PointLaw};
+use crate::lattice::{CoordinateChange, UniqueAxis};
+use crate::math::Matrix;
+use crate::op::{NonMagnetic, PointOp};
+use crate::tolerances::CRYSTAL_CLASS_ORDER;
+use data::Source;
+
+/// A crystal class: one of the 32 crystallographic point groups, in the order of ITA 2016 Table
+/// 3.2.3.2 (pp. 745–769).
+///
+/// A variant is named after the short Hermann–Mauguin symbol of the class: an overbar is `Bar`,
+/// `/` is `Over`, an identifier that would begin with a digit begins with `_`, and a letter is
+/// upper case as the first letter of the symbol and as the first letter after `Bar` or `Over`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[must_use]
+pub enum CrystalClass {
+    /// `1`
+    _1,
+    /// `-1`
+    Bar1,
+    /// `2`
+    _2,
+    /// `m`
+    M,
+    /// `2/m`
+    _2OverM,
+    /// `222`
+    _222,
+    /// `mm2`
+    Mm2,
+    /// `mmm`
+    Mmm,
+    /// `4`
+    _4,
+    /// `-4`
+    Bar4,
+    /// `4/m`
+    _4OverM,
+    /// `422`
+    _422,
+    /// `4mm`
+    _4Mm,
+    /// `-42m`
+    Bar42M,
+    /// `4/mmm`
+    _4OverMmm,
+    /// `3`
+    _3,
+    /// `-3`
+    Bar3,
+    /// `32`
+    _32,
+    /// `3m`
+    _3M,
+    /// `-3m`
+    Bar3M,
+    /// `6`
+    _6,
+    /// `-6`
+    Bar6,
+    /// `6/m`
+    _6OverM,
+    /// `622`
+    _622,
+    /// `6mm`
+    _6Mm,
+    /// `-6m2`
+    Bar6M2,
+    /// `6/mmm`
+    _6OverMmm,
+    /// `23`
+    _23,
+    /// `m-3`
+    MBar3,
+    /// `432`
+    _432,
+    /// `-43m`
+    Bar43M,
+    /// `m-3m`
+    MBar3M,
+}
+
+impl sealed::Key for CrystalClass {}
+
+impl CatalogueKey for CrystalClass {
+    const ALL: &'static [Self] = &[
+        Self::_1,
+        Self::Bar1,
+        Self::_2,
+        Self::M,
+        Self::_2OverM,
+        Self::_222,
+        Self::Mm2,
+        Self::Mmm,
+        Self::_4,
+        Self::Bar4,
+        Self::_4OverM,
+        Self::_422,
+        Self::_4Mm,
+        Self::Bar42M,
+        Self::_4OverMmm,
+        Self::_3,
+        Self::Bar3,
+        Self::_32,
+        Self::_3M,
+        Self::Bar3M,
+        Self::_6,
+        Self::Bar6,
+        Self::_6OverM,
+        Self::_622,
+        Self::_6Mm,
+        Self::Bar6M2,
+        Self::_6OverMmm,
+        Self::_23,
+        Self::MBar3,
+        Self::_432,
+        Self::Bar43M,
+        Self::MBar3M,
+    ];
+
+    fn ordinal(self) -> usize {
+        self as usize
+    }
+}
+
+/// A crystal system (ITA 2016 Table 3.2.2.1, p. 738).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[must_use]
+pub enum CrystalSystem {
+    /// Triclinic.
+    Triclinic,
+    /// Monoclinic.
+    Monoclinic,
+    /// Orthorhombic.
+    Orthorhombic,
+    /// Tetragonal.
+    Tetragonal,
+    /// Trigonal.
+    Trigonal,
+    /// Hexagonal.
+    Hexagonal,
+    /// Cubic.
+    Cubic,
+}
+
+/// The axes of a setting of a trigonal class (ITA 2016 Table 3.2.3.2, pp. 752–759).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[must_use]
+pub enum LatticeAxes {
+    /// Hexagonal axes.
+    Hexagonal,
+    /// Rhombohedral axes.
+    Rhombohedral,
+}
+
+/// A setting of a group of a catalogue: the group placed in a coordinate system, one of those ITC
+/// prints. Settings are numbered from 1; setting 1 is the ITC default.
+///
+/// A setting is a handle: what it gives is computed once per group and handed out by reference.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[must_use]
+pub struct Setting<K> {
+    key: K,
+    index: u8,
+}
+
+impl<K: CatalogueKey> Setting<K> {
+    /// The group.
+    pub fn key(self) -> K {
+        self.key
+    }
+
+    /// The 1-based index of the setting.
+    #[must_use]
+    pub fn index(self) -> usize {
+        usize::from(self.index)
+    }
+
+    /// Whether this is the ITC default, setting 1.
+    #[must_use]
+    pub fn is_default(self) -> bool {
+        self.index == 1
+    }
+}
+
+/// What the catalogue derives for a crystal class, computed on first use.
+struct ClassEntry {
+    settings: Box<[Setting<CrystalClass>]>,
+    groups: Box<[SettingEntry]>,
+    system: CrystalSystem,
+    centrosymmetric: bool,
+    polar: bool,
+    enantiomorphic: bool,
+}
+
+struct SettingEntry {
+    generators: Box<[PointOp<3>]>,
+    group: Group<PointLaw<3, NonMagnetic>>,
+    unique_axis: Option<UniqueAxis>,
+    axes: Option<LatticeAxes>,
+}
+
+static CLASSES: Cache<CrystalClass, ClassEntry> = Cache::new();
+
+impl CrystalClass {
+    fn entry(self) -> &'static ClassEntry {
+        CLASSES.get(self, ClassEntry::new)
+    }
+
+    /// The settings ITC prints, in the order of their indices.
+    #[must_use]
+    pub fn settings(self) -> &'static [Setting<Self>] {
+        &self.entry().settings
+    }
+
+    /// The ITC default setting, setting 1.
+    pub fn default_setting(self) -> Setting<Self> {
+        Setting {
+            key: self,
+            index: 1,
+        }
+    }
+
+    /// The setting with the 1-based `index`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownSetting`] where the class has no setting of that index.
+    pub fn setting(self, index: usize) -> Result<Setting<Self>> {
+        let settings = self.settings();
+        index
+            .checked_sub(1)
+            .and_then(|i| settings.get(i))
+            .copied()
+            .ok_or(Error::UnknownSetting {
+                index,
+                count: settings.len(),
+            })
+    }
+
+    /// The number of operations.
+    #[must_use]
+    pub fn order(self) -> usize {
+        self.entry().groups[0].group.order()
+    }
+
+    /// The crystal system: cubic with more than one threefold axis, hexagonal with a sixfold
+    /// axis of rotation or rotoinversion, trigonal with one threefold axis, tetragonal with a
+    /// fourfold axis, orthorhombic with three twofold axes (of rotation or normal to a mirror
+    /// plane), monoclinic with one, triclinic otherwise.
+    pub fn crystal_system(self) -> CrystalSystem {
+        self.entry().system
+    }
+
+    /// Whether the class contains the inversion.
+    #[must_use]
+    pub fn is_centrosymmetric(self) -> bool {
+        self.entry().centrosymmetric
+    }
+
+    /// Whether a direction is fixed by every operation: the 10 polar classes, which allow a
+    /// property vector such as the pyroelectric one (ITA 2016 Table 3.2.2.1, p. 738).
+    #[must_use]
+    pub fn is_polar(self) -> bool {
+        self.entry().polar
+    }
+
+    /// Whether every operation is a rotation: the 11 enantiomorphic classes, whose crystals occur
+    /// in a right- and a left-handed form (ITA 2016 Table 3.2.2.1, p. 738).
+    #[must_use]
+    pub fn is_enantiomorphic(self) -> bool {
+        self.entry().enantiomorphic
+    }
+
+    /// The Laue class: the class of the operations together with their products with the
+    /// inversion, the centrosymmetric class of the same crystal system and of that order.
+    ///
+    /// # Panics
+    ///
+    /// Where the catalogue lacks that class, a fault of the crate's data.
+    pub fn laue_class(self) -> Self {
+        let order = if self.is_centrosymmetric() {
+            self.order()
+        } else {
+            2 * self.order()
+        };
+        let system = self.crystal_system();
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|c| c.is_centrosymmetric() && c.crystal_system() == system && c.order() == order)
+            .expect("every crystal system holds the centrosymmetric class of each Laue order")
+    }
+}
+
+impl Setting<CrystalClass> {
+    fn entry(self) -> &'static SettingEntry {
+        &self.key.entry().groups[usize::from(self.index) - 1]
+    }
+
+    /// The unique axis of a setting of a monoclinic class: the basis vector along the twofold
+    /// axis of rotation or normal to the mirror plane.
+    #[must_use]
+    pub fn unique_axis(self) -> Option<UniqueAxis> {
+        self.entry().unique_axis
+    }
+
+    /// The axes of a setting of a trigonal class: hexagonal where c is the threefold axis,
+    /// rhombohedral otherwise.
+    #[must_use]
+    pub fn axes(self) -> Option<LatticeAxes> {
+        self.entry().axes
+    }
+
+    /// The operations, as matrices W in the basis of the conventional coordinate system of the
+    /// setting: in ITA's order of the general position (ITA 2016 Table 3.2.3.2) for a setting
+    /// ITA prints there, in the order of the setting it is derived from for the others.
+    #[must_use]
+    pub fn operations(self) -> &'static [PointOp<3>] {
+        self.entry().group.elements()
+    }
+
+    /// ITA's selected generators, in their order: those ITA prints for the setting, or those of
+    /// the setting it is derived from, in its basis.
+    #[must_use]
+    pub fn generators(self) -> &'static [PointOp<3>] {
+        &self.entry().generators
+    }
+}
+
+impl ClassEntry {
+    fn new(class: CrystalClass) -> Self {
+        let data = data::settings(class);
+        let mut generators: Vec<Box<[PointOp<3>]>> = Vec::with_capacity(data.len());
+        for setting in data {
+            let list = match *setting {
+                Source::Printed(matrices) => matrices.iter().map(|&w| operation(w)).collect(),
+                Source::Changed { from, basis } => {
+                    let change = CoordinateChange::of_basis(
+                        basis
+                            .basis()
+                            .to_rational()
+                            .expect("a setting basis has entries ±1"),
+                    )
+                    .expect("a setting basis is invertible");
+                    generators[from - 1]
+                        .iter()
+                        .map(|g| {
+                            let changed = g
+                                .transformed(&change)
+                                .expect("a setting basis keeps the lattice of a class");
+                            operation(*changed.linear_part())
+                        })
+                        .collect()
+                }
+            };
+            generators.push(list);
+        }
+        let groups: Box<[SettingEntry]> = generators
+            .into_iter()
+            .map(|generators| {
+                let group =
+                    Group::from_generators(PointLaw::default(), &generators, CRYSTAL_CLASS_ORDER)
+                        .expect("ITA's selected generators generate a crystal class");
+                let system = crystal_system(group.elements());
+                SettingEntry {
+                    unique_axis: (system == CrystalSystem::Monoclinic)
+                        .then(|| unique_axis(group.elements())),
+                    axes: (system == CrystalSystem::Trigonal).then(|| axes(group.elements())),
+                    group,
+                    generators,
+                }
+            })
+            .collect();
+        let settings = (1..=groups.len())
+            .map(|index| Setting {
+                key: class,
+                index: u8::try_from(index).expect("a class has at most three settings"),
+            })
+            .collect();
+        let operations = groups[0].group.elements();
+        Self {
+            settings,
+            system: crystal_system(operations),
+            centrosymmetric: operations
+                .iter()
+                .any(|op| op.linear_part().rows() == &[[-1, 0, 0], [0, -1, 0], [0, 0, -1]]),
+            polar: is_polar(operations),
+            enantiomorphic: operations.iter().all(|op| op.linear_part().det() == Ok(1)),
+            groups,
+        }
+    }
+}
+
+fn operation(w: Matrix<i64, 3>) -> PointOp<3> {
+    PointOp::new(w, (), NonMagnetic).expect("the generators of a class are unimodular")
+}
+
+/// The rotation det(W)·W of an operation W of a class.
+fn rotation(w: &Matrix<i64, 3>) -> Matrix<i64, 3> {
+    let det = w.det().expect("an operation of a class has determinant ±1");
+    w.map(|x| det * x)
+}
+
+/// The order of a crystallographic rotation, from its trace.
+fn rotation_order(r: &Matrix<i64, 3>) -> u8 {
+    match r
+        .trace()
+        .expect("an operation of a class has a small trace")
+    {
+        3 => 1,
+        -1 => 2,
+        0 => 3,
+        1 => 4,
+        2 => 6,
+        _ => unreachable!("a crystallographic rotation has trace -1, 0, 1, 2 or 3"),
+    }
+}
+
+/// The crystal system from the distinct rotations det(W)·W of the operations: a rotoinversion
+/// counts as its rotation, a reflection as the twofold rotation about its normal.
+fn crystal_system(operations: &[PointOp<3>]) -> CrystalSystem {
+    let mut rotations: Vec<Matrix<i64, 3>> = Vec::with_capacity(operations.len());
+    for op in operations {
+        let r = rotation(op.linear_part());
+        if !rotations.contains(&r) {
+            rotations.push(r);
+        }
+    }
+    let count = |n: u8| rotations.iter().filter(|r| rotation_order(r) == n).count();
+    if count(3) > 2 {
+        CrystalSystem::Cubic
+    } else if count(6) > 0 {
+        CrystalSystem::Hexagonal
+    } else if count(3) > 0 {
+        CrystalSystem::Trigonal
+    } else if count(4) > 0 {
+        CrystalSystem::Tetragonal
+    } else if count(2) >= 3 {
+        CrystalSystem::Orthorhombic
+    } else if count(2) > 0 {
+        CrystalSystem::Monoclinic
+    } else {
+        CrystalSystem::Triclinic
+    }
+}
+
+/// The basis vector that the rotation det(W)·W of every operation of a monoclinic class keeps.
+fn unique_axis(operations: &[PointOp<3>]) -> UniqueAxis {
+    let fixed = |i: usize| {
+        operations
+            .iter()
+            .all(|op| rotation(op.linear_part()).column(i).components()[i] == 1)
+    };
+    match (fixed(0), fixed(1), fixed(2)) {
+        (true, false, false) => UniqueAxis::A,
+        (false, true, false) => UniqueAxis::B,
+        (false, false, true) => UniqueAxis::C,
+        _ => unreachable!("a monoclinic class keeps one basis vector"),
+    }
+}
+
+/// Hexagonal axes where the threefold rotations of a trigonal class keep c, rhombohedral
+/// otherwise.
+fn axes(operations: &[PointOp<3>]) -> LatticeAxes {
+    let keeps_c = operations
+        .iter()
+        .map(|op| rotation(op.linear_part()))
+        .filter(|r| rotation_order(r) == 3)
+        .all(|r| r.column(2).components() == &[0, 0, 1]);
+    if keeps_c {
+        LatticeAxes::Hexagonal
+    } else {
+        LatticeAxes::Rhombohedral
+    }
+}
+
+/// Whether the sum of the matrices, |G| times the projection onto the directions every
+/// operation fixes, is not zero.
+fn is_polar(operations: &[PointOp<3>]) -> bool {
+    let mut sum = [[0_i64; 3]; 3];
+    for op in operations {
+        for (i, row) in op.linear_part().rows().iter().enumerate() {
+            for (j, x) in row.iter().enumerate() {
+                sum[i][j] += x;
+            }
+        }
+    }
+    sum.iter().flatten().any(|&x| x != 0)
+}
+
+#[cfg(test)]
+mod tests;

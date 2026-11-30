@@ -61,6 +61,9 @@ pub const FLAT_CELL_RADICAND: f64 = 1e-12;
 /// order among them.
 pub const CALLER_GROUP_ORDER: usize = 240;
 
+/// The largest order of a crystal class: `m-3m` has 48 operations.
+pub const CRYSTAL_CLASS_ORDER: usize = 48;
+
 mod sealed {
     pub trait Sealed {}
 }

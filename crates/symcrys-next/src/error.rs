@@ -77,6 +77,13 @@ pub enum Error {
         /// The largest order allowed.
         bound: usize,
     },
+    /// A setting index that the group does not have.
+    UnknownSetting {
+        /// The 1-based index as given.
+        index: usize,
+        /// The number of settings of the group, numbered from 1.
+        count: usize,
+    },
 }
 
 /// Why a list of operations is not a group; indices are 0-based positions in the list.
@@ -132,6 +139,10 @@ impl fmt::Display for Error {
             Self::OrderExceeded { bound } => write!(
                 f,
                 "more than {bound} operations, the largest order of a group of this kind"
+            ),
+            Self::UnknownSetting { index, count } => write!(
+                f,
+                "the group has no setting {index}: its settings are numbered 1 to {count}"
             ),
         }
     }
@@ -193,6 +204,10 @@ mod tests {
         assert_eq!(
             Error::OrderExceeded { bound: 240 }.to_string(),
             "more than 240 operations, the largest order of a group of this kind"
+        );
+        assert_eq!(
+            Error::UnknownSetting { index: 4, count: 3 }.to_string(),
+            "the group has no setting 4: its settings are numbered 1 to 3"
         );
     }
 }

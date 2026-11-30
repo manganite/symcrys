@@ -17,6 +17,7 @@ use symcrys::{
     CartesianOperation, PointGroupKey, SettingOptions, SymbolForm, SymbolOptions, TensorKind,
     TensorPropertyName, TensorSpec,
 };
+use symcrys_next::catalogue::{CatalogueKey, CrystalClass, Setting};
 use symcrys_next::lattice::{CoordinateChange, LatticeCell, RhombohedralCell, cell_transformation};
 use symcrys_next::math::{Matrix, Rational, Vector};
 use symcrys_next::tolerances::Tolerance;
@@ -343,6 +344,41 @@ fn cases() -> Vec<Case> {
             setup: || {
                 let ops = plane::operations(p6mm());
                 call(move || plane::plane_group_of(black_box(&ops)).expect("group"))
+            },
+        },
+        Case {
+            group: "New implementation: catalogue",
+            label: "operations(m-3m)",
+            setup: || {
+                call(|| {
+                    black_box(CrystalClass::MBar3M)
+                        .default_setting()
+                        .operations()
+                })
+            },
+        },
+        Case {
+            group: "New implementation: catalogue",
+            label: "operations(-3m, setting 3: rhombohedral axes)",
+            setup: || {
+                call(|| {
+                    black_box(CrystalClass::Bar3M)
+                        .setting(3)
+                        .map(Setting::operations)
+                })
+            },
+        },
+        Case {
+            group: "New implementation: catalogue",
+            label: "operations of every setting of the 32 classes",
+            setup: || {
+                call(|| {
+                    CrystalClass::ALL
+                        .iter()
+                        .flat_map(|c| c.settings())
+                        .map(|s| s.operations().len())
+                        .sum::<usize>()
+                })
             },
         },
     ]
