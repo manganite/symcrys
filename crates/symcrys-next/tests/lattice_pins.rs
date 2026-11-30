@@ -18,6 +18,7 @@ use symcrys_next::lattice::{
     LatticeCell, MonoclinicCell, OrthorhombicSetting, PlaneCellParameters, PrimitiveTetragonalCell,
     RhombohedralCell, RhombohedralSetting, TripleHexagonalCell, UniqueAxis, cell_transformation,
 };
+use symcrys_next::lattice::{Hkl, Uvw};
 use symcrys_next::math::{Matrix, Rational, Vector};
 use symcrys_next::tolerances::Tolerance;
 
@@ -108,27 +109,30 @@ fn check_indices(pin: &ApiPin) -> Option<bool> {
     Some(match pin.name.as_str() {
         "reduceIndices" => same(reduce::<3>(integers(&args[0])), expected, integers),
         "planeToFourIndices" => same(
-            plane_to_four_indices(integers(&args[0])),
+            plane_to_four_indices(Hkl(integers(&args[0]))),
             expected,
             integers,
         ),
         "planeFromFourIndices" => same(
-            plane_from_four_indices(integers(&args[0])),
+            plane_from_four_indices(integers(&args[0])).map(|h| h.0),
             expected,
             integers,
         ),
         "directionToFourIndices" => same(
-            direction_to_four_indices(integers(&args[0])),
+            direction_to_four_indices(Uvw(integers(&args[0]))),
             expected,
             integers,
         ),
         "directionFromFourIndices" => same(
-            direction_from_four_indices(integers(&args[0])),
+            direction_from_four_indices(integers(&args[0])).map(|u| u.0),
             expected,
             integers,
         ),
-        "zoneAxis" => match (zone_axis(integers(&args[0]), integers(&args[1])), expected) {
-            (Ok(z), Some(e)) => z == (!e.is_null()).then(|| integers(e)),
+        "zoneAxis" => match (
+            zone_axis(Hkl(integers(&args[0])), Hkl(integers(&args[1]))),
+            expected,
+        ) {
+            (Ok(z), Some(e)) => z.map(|z| z.0) == (!e.is_null()).then(|| integers(e)),
             (Err(_), None) => true,
             _ => false,
         },

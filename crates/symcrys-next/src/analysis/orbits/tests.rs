@@ -56,9 +56,28 @@ fn the_zero_vector_and_an_index_without_negation_are_refused() {
         s.orbit(Uvw([i64::MIN, 0, 0])),
         Err(Error::Overflow { .. })
     ));
-    // A component near the end of the range whose image fits.
+    // A component near the end of the range whose images fit; symcrys refuses components above
+    // about 3·10¹⁵ (tests/pins/DEVIATIONS.md).
     let big = s.orbit(Uvw([i64::MAX, 0, 0])).unwrap();
     assert_eq!(big.len(), 6);
+}
+
+#[test]
+fn the_site_symmetry_is_decided_where_an_image_would_not_fit() {
+    // Under the sixfold rotation of 6, [x, -1, 0] goes to [x + 1, x, 0]: beyond the range for
+    // x = i64::MAX, but only the identity fixes it.
+    let s = CrystalClass::_6.default_setting();
+    let site = s.site_symmetry(Uvw([i64::MAX, -1, 0])).unwrap();
+    assert_eq!(
+        (site.operations, site.multiplicity, site.general),
+        (vec![0], 6, true)
+    );
+    assert!(matches!(
+        s.orbit(Uvw([i64::MAX, -1, 0])),
+        Err(Error::Overflow {
+            operation: "site symmetry and orbit"
+        })
+    ));
 }
 
 #[test]
@@ -66,4 +85,19 @@ fn the_display_writes_the_indices_as_ita_does() {
     assert_eq!(Uvw([1, -1, 0]).to_string(), "[1-10]");
     assert_eq!(Hkl([1, 1, -2]).to_string(), "(11-2)");
     assert_eq!(Uvw([10, -1, 0]).to_string(), "[10,-1,0]");
+    for d in [
+        [1, -1, 0],
+        [10, -1, 0],
+        [-3, 0, 12],
+        [i64::MAX, -i64::MAX, 0],
+    ] {
+        assert_eq!(Uvw(d).to_string().parse::<Uvw>(), Ok(Uvw(d)));
+        assert_eq!(Hkl(d).to_string().parse::<Hkl>(), Ok(Hkl(d)));
+    }
+    assert_eq!("[1 -1 0]".parse::<Uvw>(), Ok(Uvw([1, -1, 0])));
+    for bad in [
+        "[11]", "(1-10)", "[1--10]", "[1-]", "[1,2]", "110", "[1,2,x]",
+    ] {
+        assert!(bad.parse::<Uvw>().is_err(), "{bad}");
+    }
 }

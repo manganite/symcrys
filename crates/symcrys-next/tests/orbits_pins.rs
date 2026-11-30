@@ -1,7 +1,7 @@
 //! Site symmetry and orbits of lattice directions and faces give what symcrys gives: every pin of
 //! `siteSymmetry` and `orbit` with `{ uvw }` or `{ hkl }` of both point-group entry points, for the
-//! setting chosen by index. The Cartesian direction of a site symmetry and the pins with
-//! `{ cartesian }` need a lattice basis and are compared with the Cartesian operations.
+//! setting chosen by index. Not compared here: the Cartesian direction of a site symmetry and the
+//! pins with `{ cartesian }`, which need a lattice basis.
 
 mod common;
 

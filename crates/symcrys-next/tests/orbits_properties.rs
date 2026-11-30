@@ -44,24 +44,20 @@ fn laws<D: Direction + Ord>(s: Setting<MagneticPointGroup>, d: D) {
 proptest! {
     #[test]
     fn orbits_and_site_symmetries_obey_their_laws(
-        index in 0usize..256,
+        s in prop::sample::select(settings()),
         v in prop::array::uniform3(-6i64..=6),
     ) {
         prop_assume!(v != [0, 0, 0]);
-        let all = settings();
-        let s = all[index % all.len()];
         laws(s, Uvw(v));
         laws(s, Hkl(v));
     }
 
     #[test]
     fn large_components_give_a_result_or_an_overflow(
-        index in 0usize..256,
+        s in prop::sample::select(settings()),
         v in prop::array::uniform3(prop_oneof![Just(i64::MAX), Just(i64::MIN + 1), Just(i64::MIN), -3i64..=3]),
     ) {
         prop_assume!(v != [0, 0, 0]);
-        let all = settings();
-        let s = all[index % all.len()];
         for result in [s.orbit(Uvw(v)).map(|o| o.len()), s.orbit(Hkl(v)).map(|o| o.len())] {
             match result {
                 Ok(n) => prop_assert!(n >= 1),
