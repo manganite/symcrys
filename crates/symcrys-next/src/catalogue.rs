@@ -5,9 +5,11 @@
 //! derives from the data of a key (operations, properties) is computed once, on the first question
 //! about that key, and handed out by reference from then on.
 
+pub mod forms;
 pub mod magnetic_point;
 pub mod point;
 
+pub use forms::{CrystalFormType, Eigensymmetry};
 pub use magnetic_point::{BlackWhitePointGroup, MagneticPointGroup};
 pub use point::{CrystalClass, CrystalSystem, LatticeAxes};
 

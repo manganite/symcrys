@@ -1,0 +1,143 @@
+//! The kinds of crystal forms, their eigensymmetries and the condition on (hhl) as text.
+
+use std::fmt;
+use std::str::FromStr;
+
+use crate::analysis::HhlCondition;
+use crate::catalogue::{CrystalFormType, Eigensymmetry};
+use crate::error::{Error, Result};
+
+impl fmt::Display for CrystalFormType {
+    /// The key: the first name with its words joined by `-` (`tetragonal-prism`).
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.key())
+    }
+}
+
+impl FromStr for CrystalFormType {
+    type Err = Error;
+
+    /// Reads the key as [`Display`](fmt::Display) writes it, in any case and with spaces for the
+    /// `-` (`Tetragonal prism`), spaces around it allowed; the other names of a kind
+    /// ([`CrystalFormType::names`]: `hexahedron` for the cube) are not keys.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
+        let normal = text.trim().to_ascii_lowercase().replace(' ', "-");
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|t| t.key() == normal)
+            .ok_or_else(|| Error::Parse {
+                input: text.to_string(),
+                expected: "the key of a kind of crystal form, such as tetragonal-prism".into(),
+            })
+    }
+}
+
+impl fmt::Display for Eigensymmetry {
+    /// The key of the class (`-6m2`), or `∞m` and `∞/mm`.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Class(c) => write!(f, "{c}"),
+            Self::Cone => f.write_str("∞m"),
+            Self::Cylinder => f.write_str("∞/mm"),
+        }
+    }
+}
+
+impl FromStr for Eigensymmetry {
+    type Err = Error;
+
+    /// Reads `∞m`, `∞/mm` or any symbol of a crystal class, in any orientation (`-62m` is the
+    /// class `-6m2`).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
+        let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+        match compact.as_str() {
+            "∞m" => Ok(Self::Cone),
+            "∞/mm" => Ok(Self::Cylinder),
+            _ => compact.parse().map(Self::Class).map_err(|_| Error::Parse {
+                input: text.to_string(),
+                expected: "∞m, ∞/mm or the symbol of a crystal class".into(),
+            }),
+        }
+    }
+}
+
+impl fmt::Display for HhlCondition {
+    /// `|h|<|l|` or `|h|>|l|`.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::HSmaller => "|h|<|l|",
+            Self::HLarger => "|h|>|l|",
+        })
+    }
+}
+
+impl FromStr for HhlCondition {
+    type Err = Error;
+
+    /// Reads `|h|<|l|` or `|h|>|l|`, spaces allowed.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
+        let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+        match compact.as_str() {
+            "|h|<|l|" => Ok(Self::HSmaller),
+            "|h|>|l|" => Ok(Self::HLarger),
+            _ => Err(Error::Parse {
+                input: text.to_string(),
+                expected: "|h|<|l| or |h|>|l|".into(),
+            }),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::catalogue::CrystalClass;
+
+    #[test]
+    fn every_text_form_reads_back() {
+        for &t in CrystalFormType::ALL {
+            assert_eq!(t.to_string().parse(), Ok(t));
+            assert_eq!(t.eigensymmetry().to_string().parse(), Ok(t.eigensymmetry()));
+        }
+        for c in [HhlCondition::HSmaller, HhlCondition::HLarger] {
+            assert_eq!(c.to_string().parse(), Ok(c));
+        }
+    }
+
+    #[test]
+    fn tolerant_input_keeps_the_meaning() {
+        assert_eq!(
+            " Rhomb dodecahedron ".parse(),
+            Ok(CrystalFormType::RhombDodecahedron)
+        );
+        assert_eq!(
+            "-62m".parse(),
+            Ok(Eigensymmetry::Class(CrystalClass::Bar6M2))
+        );
+        assert_eq!(
+            Eigensymmetry::Class(CrystalClass::Bar6M2).to_string(),
+            "-6m2"
+        );
+        assert_eq!(" | h | > | l | ".parse(), Ok(HhlCondition::HLarger));
+        for bad in ["prism", "tetragonal_prism", "rhombdodecahedron", ""] {
+            assert!(bad.parse::<CrystalFormType>().is_err(), "{bad}");
+        }
+        for bad in ["∞", "∞mm", "6'/m", "x"] {
+            assert!(bad.parse::<Eigensymmetry>().is_err(), "{bad}");
+        }
+        assert!("h<l".parse::<HhlCondition>().is_err());
+    }
+}

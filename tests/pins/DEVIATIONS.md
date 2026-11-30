@@ -74,3 +74,11 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   `i64::MIN`; symcrys refuses a component above ⌊(2⁵³ − 1)/3⌋ (about 3·10¹⁵). An orbit whose image
   does not fit is `Error::Overflow`; a site symmetry is decided without the images and so has an
   answer also there. Covered by `crates/symcrys-next/src/analysis/orbits/tests.rs`.
+
+- The eigensymmetry of a kind of crystal form is an `Eigensymmetry`: the crystal class it is, or
+  `Cone` (∞m) and `Cylinder` (∞/mm); symcrys gives the text ITA prints, in its orientation
+  (`-62m`), and the crate writes the key of the class (`-6m2`). The names of a kind are a list of
+  names in lower case (`["sphenoid", "dome", "dihedron"]`), where symcrys gives the printed text
+  (`Sphenoid, dome, or dihedron`). The kind of a form is decided exactly, in a rational metric of
+  its crystal family, where symcrys compares unit normals in floating point; the kinds are the
+  same. Covered by `crates/symcrys-next/tests/crystal_forms_pins.rs`.

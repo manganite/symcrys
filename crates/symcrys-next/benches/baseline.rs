@@ -438,6 +438,17 @@ fn cases() -> Vec<Case> {
         },
         Case {
             group: "New implementation: analysis",
+            label: "crystal_forms(m-3m)",
+            setup: || {
+                call(|| {
+                    black_box(CrystalClass::MBar3M)
+                        .default_setting()
+                        .crystal_forms()
+                })
+            },
+        },
+        Case {
+            group: "New implementation: analysis",
             label: "orbit(m-3m, (321))",
             setup: || {
                 call(|| {

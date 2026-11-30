@@ -372,8 +372,9 @@ impl IndexForm {
 }
 
 impl fmt::Display for IndexForm {
-    /// The terms in the order h, k, l, constant: `h`, `-2h`, `-h+2k`, `0`; a letter that is named
-    /// with the coefficient 0 as `0h`; `i` or `-i` where it was read so.
+    /// The terms with a non-negative coefficient first, as ITA writes them, each part in the order h,
+    /// k, l, constant: `h`, `-2h`, `2k-h`, `-h-k`, `0`; a letter that is named with the coefficient
+    /// 0 as `0h`; `i` or `-i` where it was read so.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.written_i {
             Some(true) => return f.write_str("i"),
@@ -387,7 +388,8 @@ impl fmt::Display for IndexForm {
             (self.l, "l", self.named[2]),
             (self.constant, "", false),
         ];
-        for (c, letter, named) in terms {
+        let positive = terms.iter().filter(|t| t.0 >= 0);
+        for &(c, letter, named) in positive.chain(terms.iter().filter(|t| t.0 < 0)) {
             if c == 0 && !named {
                 continue;
             }
@@ -652,7 +654,7 @@ mod tests {
         assert_eq!(s.substitute(values), Ok([3, 3, 1]));
         assert_eq!(s.to_string(), "h,h,-2h,l");
         let r: SymbolicIndices = "2k-h, -h-k , 0".parse().unwrap();
-        assert_eq!(r.to_string(), "-h+2k,-h-k,0");
+        assert_eq!(r.to_string(), "2k-h,-h-k,0");
         assert_eq!(r.to_string().parse(), Ok(r));
         let i: SymbolicIndices = "h,k,i,l".parse().unwrap();
         let all = MillerValues {
