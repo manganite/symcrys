@@ -1,18 +1,26 @@
-//! Every setting of every class has its Wyckoff positions, which partition its directions, and
-//! every entry of the convention data is in use.
+//! Every setting of every class has its Wyckoff positions, each the position of its first face,
+//! and every entry of the convention data is needed.
 
 use super::*;
 use crate::catalogue::CatalogueKey;
 use crate::lattice::Uvw;
 
 #[test]
-fn every_setting_has_positions_whose_first_faces_lie_in_them() {
+fn every_position_is_the_position_of_its_first_face() {
     for &class in CrystalClass::ALL {
         for &s in class.settings() {
             let positions = s.wyckoff_positions();
             assert_eq!(positions[0].multiplicity(), class.order(), "{class:?}");
             assert_eq!(positions[0].site_symmetry(), "1");
+            let [h, k, l] = REPRESENTATIVE_VALUES;
+            let values = MillerValues {
+                h: Some(h),
+                k: Some(k),
+                l: Some(l),
+            };
             for p in positions {
+                let face = Hkl(p.miller_indices().substitute(values).unwrap());
+                assert_eq!(s.wyckoff_position(face).unwrap().letter(), p.letter());
                 assert_eq!(
                     p.coordinates().len(),
                     p.multiplicity(),
@@ -41,8 +49,23 @@ fn the_triplets_read_back() {
         let read: CoordinateTriplet = t.parse().unwrap();
         assert_eq!(read.to_string(), t);
     }
+    assert_eq!(
+        "x , -x,z "
+            .parse::<CoordinateTriplet>()
+            .map(|t| t.to_string()),
+        Ok("x,-x,z".into())
+    );
     for bad in [
-        "x,y", "x,,z", "x,y,w", "xx,y,z", "x+,y,z", "0x,y,z", "+x,y,z", "x-x,y,z",
+        "x,y",
+        "x,,z",
+        "x,y,w",
+        "xx,y,z",
+        "x+,y,z",
+        "0x,y,z",
+        "+x,y,z",
+        "x-x,y,z",
+        "1 2x,y,z",
+        "x + y,y,z",
     ] {
         assert!(bad.parse::<CoordinateTriplet>().is_err(), "{bad}");
     }

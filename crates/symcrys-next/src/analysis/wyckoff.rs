@@ -13,8 +13,8 @@ use crate::catalogue::{Cache, CrystalClass, CrystalSystem, LatticeAxes, Setting}
 use crate::error::Result;
 use crate::lattice::indices::{MillerValues, SymbolicIndices};
 use crate::lattice::{CoordinateTriplet, Hkl};
-use crate::math::Matrix;
 use crate::math::normal_form::{nullspace, primitive_echelon};
+use crate::math::{Matrix, Vector};
 use crate::op::PointOp;
 
 /// One Wyckoff position of a crystal class for directions, as ITA 2016 Table 3.2.3.2 (pp. 745–769)
@@ -69,7 +69,7 @@ impl WyckoffPosition {
     }
 
     /// The 0-based indices into the operations of the setting of the site symmetry of the first
-    /// face, for values of h, k, l that keep it in the position.
+    /// face, for values of h, k, l that keep it in the position (3, 2, 1).
     #[must_use]
     pub fn site_symmetry_operations(&self) -> &[usize] {
         &self.site_symmetry_operations
@@ -77,7 +77,7 @@ impl WyckoffPosition {
 }
 
 // Convention data (GUIDE.md §3): where ITA's choice follows no rule. Each entry names the setting
-// by its class and index, with the short symbol of the setting.
+// by its class and index; where that is not the default setting, a comment gives its short symbol.
 
 /// The order of the Wyckoff letters among positions of equal multiplicity and dimension, for which
 /// print states no rule (ITA 2016 § 2.1.3.11 (ii), p. 162: the letter "is merely a coding scheme";
@@ -132,11 +132,8 @@ const FIRST_FACE_EXCEPTIONS: &[(CrystalClass, usize, &[&str])] = &[
 ];
 
 /// The values of h, k, l substituted into a printed face to find its site symmetry: any values
-/// that keep every printed face in its position give the same result. With rhombohedral axes 5, 2,
-/// 1: with 3, 2, 1 the face (h,k,l) would lie on the limiting form (h,k,2k-h) ITA prints there
-/// (Table 3.2.3.2, pp. 755–759).
+/// that keep every printed face in its position give the same result, with rhombohedral axes too.
 const REPRESENTATIVE_VALUES: [i64; 3] = [3, 2, 1];
-const RHOMBOHEDRAL_VALUES: [i64; 3] = [5, 2, 1];
 
 /// A table of convention data: per setting (class and index) a list of symbols or patterns.
 type Table = Vec<(CrystalClass, usize, Vec<&'static str>)>;
@@ -176,13 +173,32 @@ fn rows(op: &PointOp<3>) -> [[i64; 3]; 3] {
     *op.linear_part().rows()
 }
 
+/// The entries of the operations and vectors of a class are small: no product overflows.
+const SMALL: &str = "the operations and subspaces of a class have small entries";
+
+/// W·v.
 fn apply(w: &[[i64; 3]; 3], v: [i64; 3]) -> [i64; 3] {
-    std::array::from_fn(|i| (0..3).map(|k| w[i][k] * v[k]).sum())
+    *Matrix::new(*w)
+        .checked_apply(&Vector::new(v))
+        .expect(SMALL)
+        .components()
 }
 
 /// h·W: a face (a row) carried by the transpose; over a group the same set as h·W⁻¹.
 fn apply_to_face(w: &[[i64; 3]; 3], h: [i64; 3]) -> [i64; 3] {
-    std::array::from_fn(|j| (0..3).map(|k| h[k] * w[k][j]).sum())
+    *Matrix::new(*w)
+        .transpose()
+        .checked_apply(&Vector::new(h))
+        .expect(SMALL)
+        .components()
+}
+
+/// Whether the setting writes faces with Bravais–Miller indices: hexagonal axes.
+fn bravais_miller(setting: Setting<CrystalClass>) -> bool {
+    matches!(
+        setting.key().crystal_system(),
+        CrystalSystem::Trigonal | CrystalSystem::Hexagonal
+    ) && setting.axes() != Some(LatticeAxes::Rhombohedral)
 }
 
 fn minus_identity(w: &[[i64; 3]; 3]) -> Vec<[i64; 3]> {
@@ -375,7 +391,7 @@ fn oriented_symbol(setting: Setting<CrystalClass>, site: &[[[i64; 3]; 3]]) -> St
             .iter()
             .find(|w| **w != identity)
             .expect("a site group of order 2");
-        return if w[0][0] + w[1][1] + w[2][2] == -1 {
+        return if Matrix::new(*w).trace().expect(SMALL) == -1 {
             "2"
         } else {
             "m"
@@ -478,7 +494,7 @@ fn special_rows(setting: Setting<CrystalClass>, conventions: &Conventions) -> Ve
     let ops: Vec<[[i64; 3]; 3]> = setting.operations().iter().map(rows).collect();
     let system = setting.key().crystal_system();
     let hexagonal_family = matches!(system, CrystalSystem::Trigonal | CrystalSystem::Hexagonal);
-    let bravais_miller = hexagonal_family && setting.axes() != Some(LatticeAxes::Rhombohedral);
+    let bravais_miller = bravais_miller(setting);
     let point_exceptions: Vec<Basis> = listed(&conventions.first_points, setting)
         .iter()
         .map(|p| key(&pattern_span(p)))
@@ -507,10 +523,8 @@ fn special_rows(setting: Setting<CrystalClass>, conventions: &Conventions) -> Ve
             let m = coordinate_matrix(&first);
             let mut coordinates: Vec<CoordinateTriplet> = Vec::new();
             for w in &ops {
-                let image: [[i64; 3]; 3] = std::array::from_fn(|i| {
-                    std::array::from_fn(|j| (0..3).map(|k| w[i][k] * m[k][j]).sum())
-                });
-                let t = CoordinateTriplet(Matrix::new(image));
+                let image = Matrix::new(*w).checked_mul(&Matrix::new(m)).expect(SMALL);
+                let t = CoordinateTriplet(image);
                 if !coordinates.contains(&t) {
                     coordinates.push(t);
                 }
@@ -600,15 +614,8 @@ fn letter_tie<'a>(
 /// The Wyckoff positions of a setting, general position first, then by descending letter.
 fn positions(setting: Setting<CrystalClass>, conventions: &Conventions) -> Box<[WyckoffPosition]> {
     let ops = setting.operations();
-    let system = setting.key().crystal_system();
-    let rhombohedral = setting.axes() == Some(LatticeAxes::Rhombohedral);
-    let bravais_miller =
-        matches!(system, CrystalSystem::Trigonal | CrystalSystem::Hexagonal) && !rhombohedral;
-    let [h, k, l] = if rhombohedral {
-        RHOMBOHEDRAL_VALUES
-    } else {
-        REPRESENTATIVE_VALUES
-    };
+    let bravais_miller = bravais_miller(setting);
+    let [h, k, l] = REPRESENTATIVE_VALUES;
     let values = MillerValues {
         h: Some(h),
         k: Some(k),
@@ -702,7 +709,10 @@ impl Setting<CrystalClass> {
             .iter()
             .find(|p| {
                 (0..order).any(|g| {
-                    let inverse = usize::from(group.inverse(u16::try_from(g).expect("small")));
+                    let inverse = usize::from(
+                        group
+                            .inverse(u16::try_from(g).expect("the order of a class is at most 48")),
+                    );
                     let mut conjugate: Vec<usize> = site
                         .iter()
                         .map(|&h| product(product(g, h), inverse))
