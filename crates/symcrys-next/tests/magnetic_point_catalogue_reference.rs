@@ -5,6 +5,9 @@
 //! is exactly one further setting of the group, whose full symbol it is, and every further setting
 //! of a black-and-white group is printed; the settings are those of the conventions ("Settings of
 //! the magnetic groups"); a grey group has the Shubnikov symbol Shubnikov and Belov (1964) give.
+//! Every symbol of ITC Vol. D Table 1.5.8.3 (p. 142) is the key or a setting symbol of one group,
+//! the 122 groups once each, and each group contains the inversions the table prints; the
+//! notations of 422 are those of Table 1.5.2.1 (p. 110), but for the centred dot of the grey group.
 
 mod common;
 
@@ -14,6 +17,7 @@ use symcrys_next::catalogue::{
     BlackWhitePointGroup, CatalogueKey, CrystalClass, CrystalSystem, LatticeAxes,
     MagneticPointGroup, Setting,
 };
+use symcrys_next::math::Matrix;
 use symcrys_next::op::{Magnetic, PointOp};
 
 /// An operation as the symbols of Table 1.5.2.3 describe it: the symbol of its kind, whether it
@@ -471,5 +475,95 @@ fn a_grey_group_has_the_shubnikov_symbol_of_its_class_with_an_underlined_1() {
         let grey = MagneticPointGroup::Grey(c);
         assert_eq!(grey.shubnikov(), format!("{}\u{b7}1\u{332}", c.shubnikov()));
         assert_eq!(grey.default_setting().symbol(), format!("{c}1'"));
+    }
+}
+
+/// The magnetic point group a symbol of ITC Vol. D Table 1.5.8.3 names: the one whose key or the
+/// short symbol of one of whose settings it is; the table writes the grey group of 1 as `1'`.
+fn printed_group(symbol: &str) -> MagneticPointGroup {
+    let symbol = if symbol == "1'" { "11'" } else { symbol };
+    let found: Vec<MagneticPointGroup> = MagneticPointGroup::ALL
+        .iter()
+        .copied()
+        .filter(|g| g.to_string() == symbol || g.settings().iter().any(|s| s.symbol() == symbol))
+        .collect();
+    assert_eq!(found.len(), 1, "{symbol}: {found:?}");
+    found[0]
+}
+
+/// The inversions a group contains: −1 without time reversal, 1′ and −1′ with it.
+fn inversions(group: MagneticPointGroup) -> Vec<&'static str> {
+    let identity = Matrix::<i64, 3>::identity();
+    let mut found: Vec<&'static str> = group
+        .default_setting()
+        .operations()
+        .iter()
+        .filter_map(|op| {
+            let w = op.linear_part();
+            match (*w == identity, op.reverses_time()) {
+                (true, true) => Some("1'"),
+                (false, reversed) if w.map(|x| -x) == identity => {
+                    Some(if reversed { "-1'" } else { "-1" })
+                }
+                _ => None,
+            }
+        })
+        .collect();
+    found.sort_unstable();
+    found
+}
+
+#[test]
+fn every_group_of_the_magnetoelectric_table_has_the_printed_inversions() {
+    let doc = Document::parse(&common::read("references/itc/vol-d-table-1.5.8.3.md"));
+    let table = &doc.tables().unwrap()[0];
+    let column = |name: &str| table.column(name).unwrap();
+    let (inversion, groups, number) = (column("Inversions"), column("Groups"), column("Number"));
+    let mut seen = Vec::new();
+    for row in &table.rows {
+        let symbols: Vec<&str> = row[groups].split(", ").collect();
+        assert_eq!(symbols.len().to_string(), row[number]);
+        let mut printed: Vec<&str> = row[inversion]
+            .split(", ")
+            .filter(|s| !s.is_empty())
+            .collect();
+        printed.sort_unstable();
+        for symbol in symbols {
+            let g = printed_group(symbol);
+            assert_eq!(inversions(g), printed, "{symbol}");
+            // A group is centrosymmetric where it contains −1 without time reversal.
+            assert_eq!(g.is_centrosymmetric(), printed.contains(&"-1"), "{symbol}");
+            seen.push(g);
+        }
+    }
+    seen.sort();
+    seen.dedup();
+    assert_eq!(seen.len(), 122);
+}
+
+#[test]
+fn the_notations_of_422_are_those_of_the_table_of_symbols() {
+    let doc = Document::parse(&common::read("references/itc/vol-d-table-1.5.2.1.md"));
+    let table = &doc.tables().unwrap()[0];
+    let column = |name: &str| table.column(name).unwrap();
+    let (schoenflies, hm, underline) = (
+        column("Schoenflies"),
+        column("Hermann–Mauguin"),
+        column("Shubnikov (underline)"),
+    );
+    assert_eq!(table.rows.len(), 4);
+    for row in &table.rows {
+        let g = group(&row[hm]);
+        assert_eq!(g.to_string(), row[hm]);
+        assert_eq!(g.schoenflies(), row[schoenflies], "{}", row[hm]);
+        // The grey group is printed without the centred dot of Shubnikov and Belov, which the
+        // crate writes.
+        let written = transcribed(g.shubnikov());
+        if let MagneticPointGroup::Grey(_) = g {
+            assert_eq!(written.replace('.', ""), row[underline]);
+            assert_ne!(written, row[underline]);
+        } else {
+            assert_eq!(written, row[underline], "{}", row[hm]);
+        }
     }
 }

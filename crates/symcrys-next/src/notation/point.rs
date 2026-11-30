@@ -94,9 +94,10 @@ impl MagneticPointGroup {
     /// overbar, a rotoreflection, as the combining overbar U+0305 and the underline, an element
     /// combined with time reversal, as the combining low line U+0332, each after its character,
     /// the low line first where both mark one, and `·` for the centred dot (`m·4̲:m` for
-    /// `4'/mmm'`). A grey group, for which ITC prints none, is its class, a centred dot and an
-    /// underlined 1 (`3:2·1̲` for `321'`), as Shubnikov and Belov, _Colored Symmetry_ (1964),
-    /// pp. 113–114, write it. It names no orientation.
+    /// `4'/mmm'`). A grey group is its class, a centred dot and an underlined 1 (`3:2·1̲` for
+    /// `321'`), as Shubnikov and Belov, _Colored Symmetry_ (1964), pp. 113–114, write it; ITC Vol. D
+    /// prints one grey group, without the dot (`4:21̲`, Table 1.5.2.1, p. 110). It names no
+    /// orientation.
     #[must_use]
     pub fn shubnikov(self) -> &'static str {
         &self.symbols().shubnikov
