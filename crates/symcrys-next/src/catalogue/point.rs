@@ -373,6 +373,9 @@ fn operation(w: Matrix<i64, 3>) -> PointOp<3> {
     PointOp::new(w, (), NonMagnetic).expect("the generators of a class are unimodular")
 }
 
+/// The operations of the classes have small entries.
+const CLASS_DATA: &str = "an operation of a class has entries 0 and ±1";
+
 /// The order of the rotation part of an operation of a class.
 fn order(rotation: &Matrix<i64, 3>) -> u8 {
     rotation_order(rotation).expect("an operation of a class is crystallographic")
@@ -383,7 +386,7 @@ fn order(rotation: &Matrix<i64, 3>) -> u8 {
 fn crystal_system(operations: &[PointOp<3>]) -> CrystalSystem {
     let mut rotations: Vec<Matrix<i64, 3>> = Vec::with_capacity(operations.len());
     for op in operations {
-        let r = op.rotation_part();
+        let r = op.rotation_part().expect(CLASS_DATA);
         if !rotations.contains(&r) {
             rotations.push(r);
         }
@@ -411,7 +414,7 @@ fn unique_axis(operations: &[PointOp<3>]) -> UniqueAxis {
     let fixed = |i: usize| {
         operations
             .iter()
-            .all(|op| op.rotation_part().column(i).components()[i] == 1)
+            .all(|op| op.rotation_part().expect(CLASS_DATA).column(i).components()[i] == 1)
     };
     match (fixed(0), fixed(1), fixed(2)) {
         (true, false, false) => UniqueAxis::A,
@@ -426,7 +429,7 @@ fn unique_axis(operations: &[PointOp<3>]) -> UniqueAxis {
 fn axes(operations: &[PointOp<3>]) -> LatticeAxes {
     let keeps_c = operations
         .iter()
-        .map(PointOp::rotation_part)
+        .map(|op| op.rotation_part().expect(CLASS_DATA))
         .filter(|r| order(r) == 3)
         .all(|r| r.column(2).components() == &[0, 0, 1]);
     if keeps_c {

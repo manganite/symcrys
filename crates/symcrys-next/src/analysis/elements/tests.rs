@@ -19,6 +19,8 @@ fn each_set_of_directions_is_one_orbit_of_the_holohedry() {
     for (class, index) in HOLOHEDRIES {
         let setting = class.setting(index).unwrap();
         let rhombohedral = setting.axes() == Some(LatticeAxes::Rhombohedral);
+        // -3m in its setting 3 is the holohedry of rhombohedral axes.
+        assert_eq!(rhombohedral, class == CrystalClass::Bar3M, "{class:?}");
         let sets = symmetry_directions(class.crystal_system(), rhombohedral);
         for set in sets {
             let mut orbit: Vec<[i64; 3]> = setting

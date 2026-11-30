@@ -2,7 +2,6 @@
 //! the printed representative, for every setting of every magnetic point group.
 
 use super::*;
-use crate::analysis::elements::direction;
 
 #[test]
 fn every_representative_of_a_set_of_directions_gives_the_same_entry() {

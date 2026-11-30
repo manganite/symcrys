@@ -4,7 +4,7 @@
 
 use std::fmt;
 
-use crate::analysis::elements::{Element, elements, signature, symmetry_directions};
+use crate::analysis::elements::{Element, direction, elements, signature, symmetry_directions};
 use crate::catalogue::{
     BlackWhitePointGroup, Cache, CatalogueKey, CrystalClass, CrystalSystem, LatticeAxes,
     MagneticPointGroup, Setting,
@@ -125,8 +125,8 @@ impl Setting<MagneticPointGroup> {
     /// with time reversal (ITC Vol. D § 1.5.2.1, p. 111: `4'/mmm'`); for a grey group followed by
     /// `1'` (`3121'`). The default of a grey or black-and-white group has its key, without the `1`
     /// that fixes the orientation (`321'`, `32'`); the other settings keep it (`31m'`). The
-    /// default of a trigonal group and its setting with rhombohedral axes therefore have the same
-    /// short symbol (`32'`; for the classes `32` is the rhombohedral one only).
+    /// default of a trigonal grey or black-and-white group and its setting with rhombohedral axes
+    /// therefore have the same short symbol (`32'`); a white group writes `321` and `32`.
     #[must_use]
     pub fn symbol(self) -> &'static str {
         &self.key().symbols().settings[self.index() - 1].0
@@ -311,7 +311,7 @@ fn hermann_mauguin(
     let rhombohedral = axes == Some(LatticeAxes::Rhombohedral);
     let mut positions: Vec<String> = symmetry_directions(system, rhombohedral)
         .iter()
-        .map(|set| position(elements, crate::analysis::elements::direction(set[0])))
+        .map(|set| position(elements, direction(set[0])))
         .collect();
     if system == CrystalSystem::Cubic {
         if positions.last().is_some_and(|p| p == "1") {

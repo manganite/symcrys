@@ -38,12 +38,15 @@ impl Element {
     }
 }
 
-/// The elements of the operations of a point group.
+/// The elements of the operations of a finite point group (catalogue data): each of finite order,
+/// with a crystallographic rotation part and small entries.
 pub(crate) fn elements<T: TimeReversal>(operations: &[PointOp<3, T>]) -> Vec<Element> {
     operations
         .iter()
         .map(|op| {
-            let rotation = op.rotation_part();
+            let rotation = op
+                .rotation_part()
+                .expect("an operation of a point group has small entries");
             let order = rotation_order(&rotation)
                 .expect("an operation of a point group has a crystallographic rotation part");
             Element {
