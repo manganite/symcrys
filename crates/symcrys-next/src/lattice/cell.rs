@@ -551,6 +551,72 @@ mod tests {
     }
 
     #[test]
+    fn planes_of_a_basis_at_the_singular_ratio_have_normals_and_angles() {
+        // (#4) Edges a = (1, 0, 0), b = (0, 1, 0), c = (1, 1, ±δ), scaled by s: |det| = s³δ and
+        // abc = s³√(2 + δ²), so that the ratio V/(abc) is δ/√2 to rounding and reaches the
+        // singular ratio 10⁻⁹ at δ = √2·10⁻⁹.
+        let basis = |s: f64, sign: f64, delta: f64| {
+            [[s, 0.0, s], [0.0, s, s], [0.0, 0.0, s * sign * delta]]
+        };
+        // The smallest δ a lattice is built for, by bisection between 1.4·10⁻⁹ and 1.5·10⁻⁹.
+        let accepted = |delta: f64| Lattice::new(basis(1.0, 1.0, delta)).is_ok();
+        let (mut below, mut above) = (1.4e-9, 1.5e-9);
+        assert!(!accepted(below) && accepted(above));
+        loop {
+            let mid = below + (above - below) / 2.0;
+            if mid == below || mid == above {
+                break;
+            }
+            if accepted(mid) {
+                above = mid;
+            } else {
+                below = mid;
+            }
+        }
+        assert_eq!(below.next_up(), above);
+        // atan2 comes from the platform's library: the angle is compared within 10⁻¹².
+        let relative = 1e-12;
+        let big = 2.0_f64.powi(500);
+        for delta in [above, 1.5e-9] {
+            for s in [1.0, big, 1.0 / big] {
+                for sign in [1.0, -1.0] {
+                    let l = Lattice::new(basis(s, sign, delta)).unwrap();
+                    // The normal of (hkl) is the vector product of the two edges the plane holds,
+                    // divided by det: (100) along (b × c)/det = (δ, 0, ∓1), (010) along
+                    // (c × a)/det = (0, δ, ∓1), (001) along (a × b)/det = (0, 0, ±1); normalised,
+                    // as √(1 + δ²) rounds to 1.
+                    let case = format!("δ = {delta:e}, s = {s:e}, det {sign:+}");
+                    assert_eq!(
+                        l.face_normal([1.0, 0.0, 0.0]),
+                        Ok(Vector::new([delta, 0.0, -sign])),
+                        "{case}"
+                    );
+                    assert_eq!(
+                        l.face_normal([0.0, 1.0, 0.0]),
+                        Ok(Vector::new([0.0, delta, -sign])),
+                        "{case}"
+                    );
+                    assert_eq!(
+                        l.face_normal([0.0, 0.0, 1.0]),
+                        Ok(Vector::new([0.0, 0.0, sign])),
+                        "{case}"
+                    );
+                    // The angle between (100) and (010): |u × v| = δ·√(2 + δ²), u · v = 1, so
+                    // atan(δ√2) to rounding.
+                    let expected = (2.0_f64.sqrt() * delta).to_degrees();
+                    let angle = l
+                        .angle_between_planes([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
+                        .unwrap();
+                    assert!(
+                        ((angle - expected) / expected).abs() < relative,
+                        "{case}: {angle} against {expected}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn cells_are_refused_where_the_angles_give_none() {
         let angles = |alpha, beta, gamma| CellAngles { alpha, beta, gamma };
         assert_eq!(angles(90.0, 90.0, 120.0).is_cell(), Ok(true));
