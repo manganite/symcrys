@@ -3,6 +3,7 @@
 //! validated tolerances of comparisons.
 
 mod float;
+pub(crate) mod fraction;
 pub(crate) mod integer;
 pub mod matrix;
 pub mod rational;

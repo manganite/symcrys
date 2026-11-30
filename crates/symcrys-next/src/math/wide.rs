@@ -25,6 +25,11 @@ pub(crate) type Wide256 = Wide<4>;
 /// times a multiplier below 2⁵⁶⁹.
 pub(crate) type Wide832 = Wide<13>;
 
+/// 1152 bits: the ends x ± t of an interval about a finite `f64` x below 2⁶³ in magnitude, with
+/// 0 < t < 1, scaled by 2¹⁰⁷⁴ to integers (below 2¹¹³⁸), and the steps of the continued fraction
+/// between them.
+pub(crate) type Wide1152 = Wide<18>;
+
 impl<const L: usize> Wide<L> {
     pub(crate) const ZERO: Self = Self {
         negative: false,
@@ -137,6 +142,26 @@ impl<const L: usize> Wide<L> {
         (v != i64::MIN).then_some(v)
     }
 
+    /// The value times 2^`bits`.
+    pub(crate) fn shl(self, bits: u32) -> Self {
+        Self::from_magnitude(self.negative, shl(self.magnitude, bits))
+    }
+
+    /// The exact difference.
+    pub(crate) fn sub(self, other: Self) -> Self {
+        self.add(other.neg())
+    }
+
+    /// Quotient and remainder of non-negative values by a positive divisor.
+    pub(crate) fn div_rem(self, divisor: Self) -> (Self, Self) {
+        debug_assert!(!self.negative && !divisor.negative && !divisor.is_zero());
+        let (q, r) = div_rem_magnitudes(self.magnitude, &divisor.magnitude);
+        (
+            Self::from_magnitude(false, q),
+            Self::from_magnitude(false, r),
+        )
+    }
+
     /// The least common multiple of the magnitude and the positive `d`.
     pub(crate) fn lcm_i64(self, d: i64) -> Self {
         debug_assert!(d > 0);
@@ -180,6 +205,23 @@ impl<const L: usize> Wide<L> {
             small(n.magnitude_u128()?)?,
             small(d.magnitude_u128()?)?,
         ))
+    }
+}
+
+impl<const L: usize> PartialOrd for Wide<L> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl<const L: usize> Ord for Wide<L> {
+    fn cmp(&self, other: &Self) -> Ordering {
+        match (self.negative, other.negative) {
+            (false, true) => Ordering::Greater,
+            (true, false) => Ordering::Less,
+            (false, false) => cmp_magnitudes(&self.magnitude, &other.magnitude),
+            (true, true) => cmp_magnitudes(&other.magnitude, &self.magnitude),
+        }
     }
 }
 

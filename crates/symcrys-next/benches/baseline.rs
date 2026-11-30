@@ -17,7 +17,9 @@ use symcrys::{
     CartesianOperation, PointGroupKey, SettingOptions, SymbolForm, SymbolOptions, TensorKind,
     TensorPropertyName, TensorSpec,
 };
+use symcrys_next::lattice::{CoordinateChange, LatticeCell, RhombohedralCell, cell_transformation};
 use symcrys_next::math::{Matrix, Rational, Vector};
+use symcrys_next::tolerances::Tolerance;
 
 const BUDGET: Duration = Duration::from_millis(300);
 const BATCH: Duration = Duration::from_millis(10);
@@ -293,6 +295,36 @@ fn cases() -> Vec<Case> {
             setup: || {
                 let v = Vector::new([1.0_f64, 1.0, 0.0]);
                 call(move || black_box(v).normalize().expect("unit"))
+            },
+        },
+        Case {
+            group: "New implementation: lattice",
+            label: "change of coordinates from f64 (hR, 1/3)",
+            setup: || {
+                let third = 1.0 / 3.0;
+                let p = Matrix::new([
+                    [2.0 * third, -third, -third],
+                    [third, third, -2.0 * third],
+                    [third, third, third],
+                ]);
+                let shift = Vector::new([0.25, 0.0, 0.123_4]);
+                call(move || {
+                    CoordinateChange::from_f64(
+                        &black_box(p),
+                        &black_box(shift),
+                        Tolerance::default(),
+                    )
+                    .expect("a change")
+                })
+            },
+        },
+        Case {
+            group: "New implementation: lattice",
+            label: "cell_transformation(hR R1 → C3)",
+            setup: || {
+                let from = LatticeCell::HR(RhombohedralCell::default());
+                let to = LatticeCell::HR(RhombohedralCell::C3);
+                call(move || cell_transformation(black_box(from), black_box(to)).expect("cells"))
             },
         },
         Case {
