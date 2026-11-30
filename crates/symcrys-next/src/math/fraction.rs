@@ -54,81 +54,44 @@ pub(crate) fn exact_value(x: f64, operation: &'static str) -> Result<Rational> {
 /// The simplest fraction p/q (the smallest q, and for it the smallest |p|) with
 /// |p/q − x| < `tolerance`, decided exactly on the binary values of `x` and `tolerance`; for
 /// 0 < `tolerance` < 1.
+///
+/// The interval (|x| − t, |x| + t) is scaled by a power of two to integers, and its simplest
+/// fraction found by the continued fraction common to its ends: an integer strictly inside if
+/// there is one (the smallest), else ⌊lo⌋ + 1/y with y the simplest fraction of the interval
+/// (1/(hi − ⌊lo⌋), 1/(lo − ⌊lo⌋)); for negative `x` the result is negated.
 pub(crate) fn simplest_within(x: f64, tolerance: f64, operation: &'static str) -> Result<Rational> {
+    if !x.is_finite() {
+        return Err(Error::NotFinite { operation });
+    }
     debug_assert!(tolerance > 0.0 && tolerance < 1.0);
-    let half = decompose(tolerance);
-    simplest_about(x, half, half, operation)
-}
-
-/// The simplest fraction that rounds to `x`: the simplest one strictly inside the interval of the
-/// numbers that round to `x` (to nearest), half the spacing of the doubles below and above `x`
-/// (0.0001 is 1/10000, 0.1234 is 617/5000). Its ends are dyadic fractions of a larger denominator
-/// than `x` itself, which lies inside, so the ends are never the simplest.
-pub(crate) fn simplest_rounding_to(x: f64, operation: &'static str) -> Result<Rational> {
-    if !x.is_finite() {
-        return Err(Error::NotFinite { operation });
-    }
-    if x == 0.0 {
-        return Ok(Rational::ZERO);
-    }
-    let (m, e) = decompose(x.abs());
-    // Above |x| the spacing is 2^e; below it as well, but half of it at a power of two of the
-    // normal range, where the exponent changes.
-    let above = (1, e - 1);
-    let below = if m == 1 << 52 && e > -1074 {
-        (1, e - 2)
-    } else {
-        above
-    };
-    simplest_about(x, below, above, operation)
-}
-
-/// The simplest fraction of the open interval (x − below, x + above), the half-widths given as
-/// m · 2^e, decided exactly: the interval is scaled to integers, and its simplest fraction found by
-/// the continued fraction common to its ends: an integer strictly inside if there is one (the
-/// smallest), else ⌊lo⌋ + 1/y with y the simplest fraction of the interval
-/// (1/(hi − ⌊lo⌋), 1/(lo − ⌊lo⌋)). For negative `x` the interval is mirrored.
-fn simplest_about(
-    x: f64,
-    below: (u64, i32),
-    above: (u64, i32),
-    operation: &'static str,
-) -> Result<Rational> {
-    if !x.is_finite() {
-        return Err(Error::NotFinite { operation });
-    }
     let overflow = Error::Overflow { operation };
-    // |x| ≥ 2⁶³ with half-widths below 1: every number of the interval is above 2⁶³ − 1 in
-    // magnitude, so is |p|.
+    // |x| ≥ 2⁶³ with t < 1: every number of the interval is above 2⁶³ − 1 in magnitude, so is |p|.
     if x.abs() >= 9_223_372_036_854_775_808.0 {
         return Err(overflow);
     }
-    let (below, above) = if x < 0.0 {
-        (above, below)
-    } else {
-        (below, above)
-    };
+    let half = decompose(tolerance);
     let (m, e) = decompose(x.abs());
-    let k = (-e).max(-below.1).max(-above.1).max(0);
+    let k = (-e).max(-half.1).max(0);
     let scaled = |v: u64, exponent: i32| {
         let v = Wide1152::from_i64(i64::try_from(v).expect("below 2⁵³"));
         v.shl(u32::try_from(exponent + k).expect("a non-negative shift"))
     };
     let centre = scaled(m, e);
-    let denominator = Wide1152::from_i64(1).shl(u32::try_from(k).expect("at most 1076"));
-    let mut a = centre.sub(scaled(below.0, below.1));
+    let denominator = Wide1152::from_i64(1).shl(u32::try_from(k).expect("at most 1074"));
+    let mut a = centre.sub(scaled(half.0, half.1));
     if a < Wide1152::ZERO {
         // The interval holds 0.
         return Ok(Rational::ZERO);
     }
     let mut b = denominator;
-    let mut c = centre.add(scaled(above.0, above.1));
+    let mut c = centre.add(scaled(half.0, half.1));
     let mut d = Some(denominator);
     let one = Wide1152::from_i64(1);
     let mut quotients: Vec<i128> = Vec::new();
     loop {
-        // The denominators of the continued fraction grow at least as the Fibonacci numbers: past
-        // 93 partial quotients the denominator exceeds 2⁶³.
+        // The denominators of the continued fraction grow at least as the Fibonacci numbers: with
+        // n partial quotients after the first the denominator is at least F(n + 1), above 2⁶³
+        // from n = 92 on; the bound leaves a margin.
         if quotients.len() > 93 {
             return Err(overflow);
         }
@@ -173,7 +136,8 @@ pub(crate) fn written_fraction(x: f64) -> Option<Rational> {
 }
 
 /// The largest denominator q with q · q · `tolerance` · q ≤ 1 + [`DENOMINATOR_BOUND_SLACK`], the
-/// products in this order (exact for q up to 2⁵³; beyond, q is rounded to an `f64`), at most 2⁶².
+/// products rounded in this order (q converts to an `f64` exactly up to 2⁵³, rounded beyond), at
+/// most 2⁶².
 /// A number without a fraction (cos 30°) meets a fraction with a denominator of at most Q within
 /// the tolerance with a chance of about Q² · tolerance; with Q = tolerance^(−1/3) that chance is
 /// tolerance^(1/3), about 2 % at 10⁻⁵ (Q = 46).
@@ -208,10 +172,6 @@ mod tests {
         Rational::new(n, d).unwrap()
     }
 
-    fn gcd_i64(a: i64, b: i64) -> i64 {
-        if b == 0 { a.abs() } else { gcd_i64(b, a % b) }
-    }
-
     #[test]
     fn the_exact_value_of_a_double_is_its_binary_fraction() {
         assert_eq!(exact_value(0.5, "t"), Ok(r(1, 2)));
@@ -241,8 +201,8 @@ mod tests {
         assert_eq!(simplest_within(-0.666_666_7, 1e-5, "t"), Ok(r(-2, 3)));
         assert_eq!(simplest_within(0.4, 0.15, "t"), Ok(r(1, 2)));
         assert_eq!(simplest_within(0.04, 0.05, "t"), Ok(Rational::ZERO));
-        // The interval is open: 1/2 lies exactly at the distance 0.25 from 0.25.
-        assert_eq!(simplest_within(0.25, 0.25 - 1e-17, "t"), Ok(r(1, 3)));
+        // The interval is open: 0 and 1/2 lie exactly at the distance 0.25 from 0.25.
+        assert_eq!(simplest_within(0.25, 0.25, "t"), Ok(r(1, 3)));
         // (0.5, 1) holds neither end.
         assert_eq!(simplest_within(0.75, 0.25, "t"), Ok(r(2, 3)));
         // Integers of 10¹² and more stay integers, exactly, up to 2⁶³.
@@ -275,32 +235,6 @@ mod tests {
         ));
         assert_eq!(simplest_within(1e-30, 1e-20, "t"), Ok(Rational::ZERO));
         assert_eq!(simplest_within(5e-324, 1e-320, "t"), Ok(Rational::ZERO));
-    }
-
-    #[test]
-    fn the_simplest_fraction_rounding_to_a_double_is_the_one_written() {
-        assert_eq!(simplest_rounding_to(1e-4, "t"), Ok(r(1, 10_000)));
-        assert_eq!(simplest_rounding_to(0.123_4, "t"), Ok(r(617, 5000)));
-        assert_eq!(simplest_rounding_to(-0.1, "t"), Ok(r(-1, 10)));
-        assert_eq!(simplest_rounding_to(1.0 / 3.0, "t"), Ok(r(1, 3)));
-        assert_eq!(simplest_rounding_to(0.0, "t"), Ok(Rational::ZERO));
-        assert_eq!(simplest_rounding_to(1e12, "t"), Ok(r(1_000_000_000_000, 1)));
-        // Powers of two, where the spacing below is half the spacing above.
-        assert_eq!(simplest_rounding_to(0.5, "t"), Ok(r(1, 2)));
-        assert_eq!(simplest_rounding_to(-0.25, "t"), Ok(r(-1, 4)));
-        // A double whose simplest fraction does not fit.
-        assert!(matches!(
-            simplest_rounding_to(1e-30, "t"),
-            Err(Error::Overflow { .. })
-        ));
-        assert!(matches!(
-            simplest_rounding_to(f64::NAN, "t"),
-            Err(Error::NotFinite { .. })
-        ));
-        assert!(matches!(
-            simplest_rounding_to(5e-324, "t"),
-            Err(Error::Overflow { .. })
-        ));
     }
 
     #[test]
@@ -349,19 +283,6 @@ mod tests {
 
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(3000))]
-
-        #[test]
-        fn the_simplest_fraction_rounding_to_a_double_rounds_to_it(
-            n in -1_000_000_i64..=1_000_000,
-            d in 1_i64..=1_000_000,
-        ) {
-            #[allow(clippy::cast_precision_loss)]
-            let x = n as f64 / d as f64;
-            let f = simplest_rounding_to(x, "t").unwrap();
-            prop_assert_eq!(f.to_f64().to_bits(), x.to_bits());
-            // Never more complex than the fraction the double was made from.
-            prop_assert!(f.denom() <= d / gcd_i64(n, d));
-        }
 
         #[test]
         fn the_simplest_fraction_agrees_with_a_search(

@@ -12,5 +12,5 @@ pub use cells::{
     PrimitiveTetragonalCell, RhombohedralCell, RhombohedralSetting, TripleHexagonalCell,
     UniqueAxis, cell_transformation,
 };
-pub use change::CoordinateChange;
+pub use change::{CoordinateChange, OriginShift};
 pub mod indices;

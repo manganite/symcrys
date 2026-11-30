@@ -65,14 +65,14 @@ proptest! {
         prop_assert_eq!(ab.then(&c).unwrap(), a.then(&b.then(&c).unwrap()).unwrap());
         prop_assert_eq!(ab.inverse().unwrap(), b.inverse().unwrap().then(&inverse).unwrap());
         // The new origin p, in the new coordinates, is the origin: Q·p + q = 0.
-        let back = inverse.linear_part().checked_apply(a.origin_shift()).unwrap();
-        prop_assert!(back.checked_add(inverse.origin_shift()).unwrap().is_zero());
+        let back = inverse.linear_part().checked_apply(a.origin_shift().exact().unwrap()).unwrap();
+        prop_assert!(back.checked_add(inverse.origin_shift().exact().unwrap()).unwrap().is_zero());
     }
 
     #[test]
     fn changes_read_from_floats_agree_with_the_current_crate(
         p in prop::array::uniform3(prop::array::uniform3(entry())),
-        shift in prop::array::uniform3(prop::sample::select(vec![0.0, 0.25, -0.5, 1.0 / 3.0, -2.0 / 3.0, 0.1234, 1e-4])),
+        shift in prop::array::uniform3(prop::sample::select(vec![0.0, 0.25, -0.5, 1.0 / 3.0, -2.0 / 3.0, 0.1234, 1e-4, 0.414_213_562_373_095_1])),
         x in prop::array::uniform3(-10.0..10.0_f64),
         h in prop::array::uniform3(-5_i32..=5),
     ) {
@@ -95,7 +95,7 @@ proptest! {
         };
         let back = new.inverse().unwrap();
         prop_assert!(close_all(back.linear_part().map(Rational::to_f64).rows().as_flattened(), old.inverse.linear_part.as_flattened()));
-        prop_assert!(close_all(&back.origin_shift().map(Rational::to_f64).components()[..], &old.inverse.origin_shift));
+        prop_assert!(close_all(&back.origin_shift().to_f64().components()[..], &old.inverse.origin_shift));
         let point = new.point_f64(&Vector::new(x)).unwrap();
         prop_assert!(close_all(point.components(), &old.points.unwrap()[0]));
         let direction = new.direction_f64(&Vector::new(x)).unwrap();

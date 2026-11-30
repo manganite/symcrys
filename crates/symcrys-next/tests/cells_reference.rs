@@ -15,7 +15,7 @@ use symcrys_next::lattice::{
     OrthorhombicSetting, PrimitiveTetragonalCell as Tp, RhombohedralCell as Hr,
     RhombohedralSetting, TripleHexagonalCell, UniqueAxis, cell_transformation,
 };
-use symcrys_next::math::{Matrix, Rational};
+use symcrys_next::math::{Matrix, Rational, Vector};
 
 /// A fraction of the test's own, numerator and denominator in lowest terms.
 type Q = (i64, i64);
@@ -284,7 +284,10 @@ fn every_printed_row_is_the_change_between_its_cells() {
                 &exact(&row.p),
                 "row {n}: {from:?} → {to:?}"
             );
-            assert!(forward.origin_shift().is_zero());
+            assert_eq!(
+                forward.origin_shift().exact().map(Vector::is_zero),
+                Some(true)
+            );
             let back = cell_transformation(to, from).unwrap();
             assert_eq!(
                 back.linear_part(),

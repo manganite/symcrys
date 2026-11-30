@@ -449,7 +449,7 @@ fn check_change<const N: usize>(pin: &ApiPin) -> bool {
         &back.linear_part().map(Rational::to_f64),
         &matrix::<N>(&inverse["linearPart"]),
     ) && close_vector(
-        &back.origin_shift().map(Rational::to_f64),
+        &back.origin_shift().to_f64(),
         &array::<N>(&inverse["originShift"]),
     );
     let quantities = &args[1];
