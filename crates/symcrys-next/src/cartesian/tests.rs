@@ -58,9 +58,9 @@ fn check<T: TimeReversal, K: CatalogueKey>(
 }
 
 #[test]
-fn every_setting_of_every_class_is_identified_in_any_orientation() {
+fn every_setting_of_every_class_is_identified_turned_and_rounded() {
     let tolerance = Tolerance::default();
-    let r = turn([1.0, 2.0, 3.0], 0.7);
+    let rotations = [turn([1.0, 2.0, 3.0], 0.7), turn([-3.0, 0.5, 1.0], 2.9)];
     for &class in CrystalClass::ALL {
         let catalogue = class.default_setting().cartesian_operations();
         for &s in class.settings() {
@@ -81,22 +81,24 @@ fn every_setting_of_every_class_is_identified_in_any_orientation() {
             );
             check(ops, &p, catalogue, 1e-9);
             // Turned and rounded to 6 decimals: the key, no setting, an orientation.
-            let rough = turned(ops, &r, 6);
-            let g = CartesianGroup::new(&rough, tolerance).unwrap();
-            let p = g.point_group().unwrap();
-            assert_eq!(p.key(), class, "{s:?}");
-            if ops.len() > 2 {
-                assert_eq!(p.setting(), None, "{s:?}");
+            for r in &rotations {
+                let rough = turned(ops, r, 6);
+                let g = CartesianGroup::new(&rough, tolerance).unwrap();
+                let p = g.point_group().unwrap();
+                assert_eq!(p.key(), class, "{s:?}");
+                if ops.len() > 2 {
+                    assert_eq!(p.setting(), None, "{s:?}");
+                }
+                check(&rough, &p, catalogue, tolerance.value());
+                assert_eq!(g.is_centrosymmetric(), class.is_centrosymmetric());
+                assert_eq!(g.is_enantiomorphic(), class.is_enantiomorphic());
             }
-            check(&rough, &p, catalogue, tolerance.value());
-            assert_eq!(g.is_centrosymmetric(), class.is_centrosymmetric());
-            assert_eq!(g.is_enantiomorphic(), class.is_enantiomorphic());
         }
     }
 }
 
 #[test]
-fn every_magnetic_point_group_is_identified_in_any_orientation() {
+fn every_magnetic_point_group_is_identified_turned_and_rounded() {
     let tolerance = Tolerance::default();
     let r = turn([-2.0, 1.0, 5.0], 2.1);
     for &group in MagneticPointGroup::ALL {
@@ -129,8 +131,10 @@ fn the_cartesian_operations_of_a_setting_are_an_orthogonal_group() {
             let ops = s.cartesian_operations();
             for a in ops {
                 assert!(a.matrix().orthogonality_defect() < 1e-15, "{s:?}");
-                let ab = mul(a.matrix().rows(), ops[1 % ops.len()].matrix().rows());
-                assert!(ops.iter().any(|c| distance(c.matrix().rows(), &ab) < 1e-15));
+                for b in ops {
+                    let ab = mul(a.matrix().rows(), b.matrix().rows());
+                    assert!(ops.iter().any(|c| distance(c.matrix().rows(), &ab) < 1e-15));
+                }
             }
         }
     }
@@ -177,7 +181,8 @@ fn lists_that_are_no_group_within_the_tolerance_are_refused() {
         CartesianGroup::new(&[small], t(1e-5)),
         Err(Error::OrderExceeded { bound: 240 })
     ));
-    // m-3m rounded to 3 decimals at the default tolerance: errors too large for it.
+    // m-3m turned and rounded to 3 decimals: not orthogonal at 10⁻⁵, near copies at 0.002, the
+    // class at 0.01, about ten times the rounding.
     let r = turn([1.0, 2.0, 3.0], 0.7);
     let rough = turned(
         CrystalClass::MBar3M
@@ -186,20 +191,105 @@ fn lists_that_are_no_group_within_the_tolerance_are_refused() {
         &r,
         3,
     );
-    let refused = CartesianGroup::new(&rough, t(1e-5));
-    assert!(
-        matches!(
-            refused,
-            Err(Error::NotOrthogonal { .. }
-                | Error::OrderExceeded { .. }
-                | Error::NoGroupWithin(_))
-        ),
-        "{refused:?}"
-    );
-    // With a tolerance about ten times their rounding they pass.
+    assert!(matches!(
+        CartesianGroup::new(&rough, t(1e-5)),
+        Err(Error::NotOrthogonal { .. })
+    ));
+    assert!(matches!(
+        CartesianGroup::new(&rough, t(0.002)),
+        Err(Error::NoGroupWithin(ToleranceDefect::NearCopies { .. }))
+    ));
     let g = CartesianGroup::new(&rough, t(1e-2)).unwrap();
     assert_eq!(g.point_group().map(|p| p.key()), Some(CrystalClass::MBar3M));
-    let _ = ToleranceDefect::Unsettled;
+}
+
+#[test]
+fn the_ends_of_the_tolerance_and_of_the_numbers_are_decided() {
+    let t = |v: f64| Tolerance::new(v).unwrap();
+    let cubic = CrystalClass::MBar3M
+        .default_setting()
+        .cartesian_operations();
+    for tolerance in [5e-324, 1e-15, 0.099_999] {
+        let g = CartesianGroup::new(cubic, t(tolerance)).unwrap();
+        assert_eq!(
+            g.point_group().map(|p| p.key()),
+            Some(CrystalClass::MBar3M),
+            "{tolerance}"
+        );
+    }
+    // The rounding of √3/2 is too large for a tolerance of 10⁻¹⁶, not for 10⁻¹⁵.
+    let hexagonal = CrystalClass::_6OverMmm
+        .default_setting()
+        .cartesian_operations();
+    assert!(CartesianGroup::new(hexagonal, t(1e-16)).is_err());
+    assert!(CartesianGroup::new(hexagonal, t(1e-15)).is_ok());
+    // Entries that cannot be orthogonal, at either end of the range, and no number.
+    for x in [1e200, f64::MAX, 5e-324, 1e-310] {
+        let m = [[x, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+        let op = CartesianOp::new(m, NonMagnetic).unwrap();
+        assert!(
+            matches!(
+                CartesianGroup::new(&[op], t(1e-5)),
+                Err(Error::NotOrthogonal { index: 0, .. })
+            ),
+            "{x}"
+        );
+    }
+    assert!(matches!(
+        CartesianOp::new(
+            [[f64::NAN, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+            NonMagnetic
+        ),
+        Err(Error::NotFinite { .. })
+    ));
+    // An empty list is the group 1.
+    let empty: [CartesianOp; 0] = [];
+    let g = CartesianGroup::new(&empty, t(1e-5)).unwrap();
+    assert_eq!(g.point_group().map(|p| p.key()), Some(CrystalClass::_1));
+}
+
+#[test]
+fn the_icosahedral_group_with_time_reversal_has_240_elements() {
+    // The fivefold axis through the vertex (0, 1, φ) of an icosahedron and the threefold axis
+    // [111] generate I; with the inversion Ih, with time reversal 240 elements.
+    let phi = f64::midpoint(1.0, 5f64.sqrt());
+    let five = turn([0.0, 1.0, phi], std::f64::consts::TAU / 5.0);
+    let three = turn([1.0, 1.0, 1.0], std::f64::consts::TAU / 3.0);
+    let inversion = [[-1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, -1.0]];
+    let ops: Vec<CartesianOp<Magnetic>> = [
+        (five, false),
+        (three, false),
+        (inversion, false),
+        (super::operation::IDENTITY, true),
+    ]
+    .into_iter()
+    .map(|(m, t)| CartesianOp::new(m, Magnetic(t)).unwrap())
+    .collect();
+    let g = CartesianGroup::new(&ops, Tolerance::default()).unwrap();
+    assert_eq!(g.exact_operations().len(), 240);
+    assert!(g.point_group().is_none());
+    assert!(g.is_centrosymmetric() && !g.is_enantiomorphic());
+}
+
+/// A list that generates no finite group is no `CartesianGroup`, though each of its operations is
+/// described on its own: symcrys describes such a list (`tests/pins/DEVIATIONS.md`).
+#[test]
+fn a_list_that_generates_an_infinite_group_is_described_operation_by_operation() {
+    let tolerance = Tolerance::default();
+    let a = CartesianOp::new(
+        turn([0.0, 0.0, 1.0], std::f64::consts::FRAC_PI_2),
+        NonMagnetic,
+    )
+    .unwrap();
+    let b = CartesianOp::new(
+        turn([1.0, 2.0, 0.5], std::f64::consts::FRAC_PI_2),
+        NonMagnetic,
+    )
+    .unwrap();
+    assert!(CartesianGroup::new(&[a, b], tolerance).is_err());
+    for op in [a, b] {
+        assert_eq!(op.describe(tolerance).unwrap().n, 4);
+    }
 }
 
 #[test]

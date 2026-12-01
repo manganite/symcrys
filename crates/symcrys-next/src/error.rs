@@ -129,8 +129,10 @@ pub enum Error {
 /// are too large for it, or a tolerance too large for the distances of the operations. Indices
 /// are 0-based: of the closure for elements, of the caller's list for an operation.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub enum ToleranceDefect {
-    /// Two elements of the closure are one operation with different rounding errors.
+    /// Two elements of the closure are one operation with different rounding errors, or settle
+    /// onto one operation when the group is made exact.
     NearCopies {
         /// The first element.
         first: usize,
@@ -140,7 +142,8 @@ pub enum ToleranceDefect {
     /// The averaging that makes the group exact does not settle, or a product lies near no
     /// element.
     Unsettled,
-    /// The group made exact is orthogonal and closed under products only to these, not to 10⁻⁹.
+    /// The group made exact is orthogonal and closed under products only to these, not to
+    /// [`IDEAL_RESIDUAL`](crate::tolerances::IDEAL_RESIDUAL).
     Residual {
         /// The largest entry of `|MᵀM − 1|`.
         orthogonality: f64,
@@ -164,8 +167,9 @@ impl fmt::Display for ToleranceDefect {
         match self {
             Self::NearCopies { first, second } => write!(
                 f,
-                "elements {first} and {second} are one operation with different rounding \
-                 errors; {larger}"
+                "elements {first} and {second} are one operation: with rounding errors above the \
+                 tolerance pass a larger one (about ten times their rounding); where it merges \
+                 distinct operations, a smaller one"
             ),
             Self::Unsettled => write!(f, "the averaging does not settle into a group; {larger}"),
             Self::Residual {
@@ -174,7 +178,8 @@ impl fmt::Display for ToleranceDefect {
             } => write!(
                 f,
                 "the group made exact is orthogonal to {orthogonality:.2e} and closed under \
-                 products to {closure:.2e}, not to 1e-9; {smaller}"
+                 products to {closure:.2e}, not to {}; {smaller}",
+                crate::tolerances::IDEAL_RESIDUAL
             ),
             Self::FarFrom { index, deviation } => write!(
                 f,
@@ -242,7 +247,10 @@ impl fmt::Display for Error {
             Self::NotAGroup(defect) => write!(f, "the operations are not a group: {defect}"),
             Self::OrderExceeded { bound } => write!(
                 f,
-                "more than {bound} operations, the largest order of a group of this kind"
+                "the operations generate more than {bound} elements, the bound of a group of \
+                 this kind: for matrices with rounding errors pass a larger tolerance (about ten \
+                 times their rounding), or the operations hold a rotation by an angle that is not \
+                 360°/n"
             ),
             Self::UnknownSetting { index, count } => write!(
                 f,
@@ -333,7 +341,9 @@ mod tests {
         );
         assert_eq!(
             Error::OrderExceeded { bound: 240 }.to_string(),
-            "more than 240 operations, the largest order of a group of this kind"
+            "the operations generate more than 240 elements, the bound of a group of this kind: for \
+             matrices with rounding errors pass a larger tolerance (about ten times their \
+             rounding), or the operations hold a rotation by an angle that is not 360°/n"
         );
         assert_eq!(
             Error::Ambiguous {

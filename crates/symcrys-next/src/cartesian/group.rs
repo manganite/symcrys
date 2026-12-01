@@ -3,8 +3,8 @@
 
 use super::ideal::{close, idealise};
 use super::operation::{
-    CartesianDescription, CartesianOp, Rows, at_least_epsilon, axial, check_orthogonal, cross,
-    describe, det, distance, dot, mul, order_of_trace, rotation_axis, rotation_part, trace,
+    CartesianOp, CartesianOperationDescription, Rows, at_least_epsilon, axial, check_orthogonal,
+    cross, describe, det, distance, dot, mul, order_of_trace, rotation_axis, rotation_part, trace,
     transpose, unit,
 };
 use crate::catalogue::{CatalogueKey, CrystalClass, MagneticPointGroup, Setting};
@@ -39,16 +39,19 @@ impl<K: CatalogueKey> Identified<K> {
         self.setting
     }
 
-    /// The orthogonal matrix R, of determinant 1, that turns the default setting onto the caller's
+    /// An orthogonal matrix R, of determinant 1, that turns the default setting onto the caller's
     /// frame: each operation of the group made exact is R·C·Rᵀ for an operation C of
-    /// [`Setting::cartesian_operations`] of the default setting.
+    /// [`Setting::cartesian_operations`] of the default setting. R is unique only up to an
+    /// element of the normaliser of the group (any rotation about the axis of a group with one
+    /// axis); the one given is chosen deterministically from the operations.
     #[must_use]
     pub fn orientation(&self) -> &Matrix<f64, 3> {
         &self.orientation
     }
 
     /// For each operation of the caller, in its order, the 0-based index of the operation of the
-    /// default setting that R turns onto it.
+    /// default setting that [`orientation`](Self::orientation) turns onto it; it depends on the
+    /// choice of R.
     #[must_use]
     pub fn correspondence(&self) -> &[usize] {
         &self.correspondence
@@ -69,7 +72,10 @@ pub struct CartesianGroup<T: TimeReversal = NonMagnetic> {
 impl<T: TimeReversal> CartesianGroup<T> {
     /// The group the operations generate, two matrices equal where no entry differs by the
     /// tolerance or more, made exact: the identity first, then the operations of the list that are
-    /// new, then products in the order they are found.
+    /// new, then products in the order they are found. Exact matrices carry the rounding of
+    /// `f64` (√3/2), so a tolerance below about 3·10⁻¹⁶ is too small for a hexagonal group. The
+    /// list must close into a group: a list of operations that generate an infinite one is
+    /// described operation by operation with [`CartesianOp::describe`].
     ///
     /// # Errors
     ///
@@ -118,7 +124,7 @@ impl<T: TimeReversal> CartesianGroup<T> {
     ///
     /// [`Error::NotCrystallographic`](crate::Error::NotCrystallographic) for an operation that is
     /// no crystallographic point operation (a fivefold rotation).
-    pub fn describe_operations(&self) -> Result<Vec<CartesianDescription>> {
+    pub fn describe_operations(&self) -> Result<Vec<CartesianOperationDescription>> {
         self.operations
             .iter()
             .enumerate()

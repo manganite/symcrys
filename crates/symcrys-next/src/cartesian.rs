@@ -7,7 +7,7 @@ mod ideal;
 mod operation;
 
 pub use group::{CartesianGroup, Identified};
-pub use operation::{CartesianDescription, CartesianOp};
+pub use operation::{CartesianOp, CartesianOperationDescription};
 
 #[cfg(test)]
 mod tests;

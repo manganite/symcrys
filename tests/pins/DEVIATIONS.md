@@ -95,7 +95,9 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   `isEnantiomorphicOf`. Its closure is bounded by 240 elements (the icosahedral groups with time
   reversal), where symcrys refuses more than 200; the group is made exact also beyond 96 elements,
   where `pointGroupOf` of symcrys answers `undefined` without trying, so that such a list that does
-  not settle is refused here. The identification gives besides key and setting the orientation R
+  not settle is refused here. A list is described as a group only where it closes into one
+  (`CartesianGroup::describe_operations`); a list that generates an infinite group, which
+  `describeOperationsOf` describes, is described operation by operation (`CartesianOp::describe`). The identification gives besides key and setting the orientation R
   that turns the default setting onto the caller's frame, and the correspondence of the caller's
   operations, in any orientation. The refusals are typed (`Error::NotOrthogonal`,
   `Error::NotCrystallographic`, `Error::NoGroupWithin`). Covered by

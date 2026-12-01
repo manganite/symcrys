@@ -57,7 +57,8 @@ impl<T: TimeReversal> CartesianOp<T> {
     /// mirror normal) as a Cartesian unit vector whose first component of magnitude at least the
     /// tolerance (at least `EPSILON`), in the order x, y, z, is positive, and for n ≥ 3 the sense
     /// about that axis (symcrys `docs/conventions.md`, "Point group of a list of operations"). The
-    /// axis is not named by a lattice direction: the operation need not belong to a lattice.
+    /// axis is not named by a lattice direction: the operation need not belong to a lattice. An
+    /// error names the operation as operation 0.
     ///
     /// # Errors
     ///
@@ -65,7 +66,10 @@ impl<T: TimeReversal> CartesianOp<T> {
     /// least `EPSILON`); [`Error::NotCrystallographic`] for one that is no rotation by 360°/n,
     /// n = 1, 2, 3, 4, 6, about its axis, nor the product of one with the inversion, within three
     /// times the tolerance per entry.
-    pub fn describe(&self, tolerance: Tolerance<Operations>) -> Result<CartesianDescription> {
+    pub fn describe(
+        &self,
+        tolerance: Tolerance<Operations>,
+    ) -> Result<CartesianOperationDescription> {
         describe(self, 0, tolerance)
     }
 }
@@ -73,7 +77,7 @@ impl<T: TimeReversal> CartesianOp<T> {
 /// A Cartesian operation described as ITA names it, the axis as a unit vector.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[must_use]
-pub struct CartesianDescription {
+pub struct CartesianOperationDescription {
     /// The kind.
     pub kind: OperationKind,
     /// The n of n or n̄: 1 for the identity and the inversion, 2 for a reflection.
@@ -111,11 +115,15 @@ pub(crate) fn trace(m: &Rows) -> f64 {
     m[0][0] + m[1][1] + m[2][2]
 }
 
-/// The largest difference of an entry.
+/// The largest difference of an entry; `NaN` where an entry is not a number.
 pub(crate) fn distance(a: &Rows, b: &Rows) -> f64 {
     let mut d = 0.0_f64;
     for (x, y) in a.iter().flatten().zip(b.iter().flatten()) {
-        d = d.max((x - y).abs());
+        let e = (x - y).abs();
+        if e.is_nan() {
+            return e;
+        }
+        d = d.max(e);
     }
     d
 }
@@ -142,10 +150,17 @@ pub(crate) fn order_of_trace(trace: i64) -> Option<u8> {
 /// the axial vector (r − rᵀ)/2, sin θ times the axis, so that the rotation turns by +θ about it.
 pub(crate) fn rotation_axis(r: &Rows, n: u8) -> [f64; 3] {
     let v = if n == 2 {
-        (0..3)
-            .map(|j| std::array::from_fn(|i| r[i][j] + if i == j { 1.0 } else { 0.0 }))
-            .max_by(|a: &[f64; 3], b: &[f64; 3]| norm_squared(a).total_cmp(&norm_squared(b)))
-            .expect("three columns")
+        // The first of the longest columns.
+        let columns: [[f64; 3]; 3] = std::array::from_fn(|j| {
+            std::array::from_fn(|i| r[i][j] + if i == j { 1.0 } else { 0.0 })
+        });
+        let mut best = [0.0; 3];
+        for column in columns {
+            if norm_squared(&column) > norm_squared(&best) {
+                best = column;
+            }
+        }
+        best
     } else {
         axial(r)
     };
@@ -224,7 +239,7 @@ pub(crate) fn describe<T: TimeReversal>(
     op: &CartesianOp<T>,
     index: usize,
     tolerance: Tolerance<Operations>,
-) -> Result<CartesianDescription> {
+) -> Result<CartesianOperationDescription> {
     let t = at_least_epsilon(tolerance);
     check_orthogonal(&op.matrix, index, t)?;
     let bound = TRACE_FACTOR * t;
@@ -251,7 +266,7 @@ pub(crate) fn describe<T: TimeReversal>(
     };
     if n == 1 {
         near(&IDENTITY)?;
-        return Ok(CartesianDescription {
+        return Ok(CartesianOperationDescription {
             kind: if proper {
                 OperationKind::Identity
             } else {
@@ -275,7 +290,7 @@ pub(crate) fn describe<T: TimeReversal>(
         (false, 2) => OperationKind::Reflection,
         (false, _) => OperationKind::Rotoinversion,
     };
-    Ok(CartesianDescription {
+    Ok(CartesianOperationDescription {
         kind,
         n,
         axis: Some(Vector::new(axis)),

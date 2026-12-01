@@ -5,10 +5,10 @@
 //! then converted.
 
 use super::operation::CartesianOp;
-use crate::analysis::forms::rhombohedral_change;
 use crate::catalogue::{
     Cache, CrystalClass, CrystalSystem, LatticeAxes, MagneticPointGroup, Setting,
 };
+use crate::lattice::rhombohedral_change;
 use crate::math::{Matrix, Rational};
 use crate::op::{Magnetic, PointOp, TimeReversal};
 
@@ -110,7 +110,12 @@ fn cartesian<T: TimeReversal>(
                         .checked_mul(&Matrix::new(w))
                         .and_then(|m| m.checked_mul(&Matrix::new(q)))
                         .expect(SMALL);
-                    hexagonal(&m.rows().map(|row| row.map(|x| x / 3)))
+                    hexagonal(&m.rows().map(|row| {
+                        row.map(|x| {
+                            assert_eq!(x % 3, 0, "the operations keep the hexagonal lattice");
+                            x / 3
+                        })
+                    }))
                 }
             };
             CartesianOp::new(matrix, op.time_reversal()).expect("the entries are finite")
