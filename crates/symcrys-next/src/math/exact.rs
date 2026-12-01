@@ -277,7 +277,11 @@ mod tests {
     fn a_quotient_keeps_its_denominator_positive() {
         let r = |n, d| BigFraction::of(Rational::new(n, d).unwrap());
         let q = r(1, 3).div(&r(-2, 5)).unwrap();
+        assert!(!q.den.is_negative());
         assert_eq!(q.to_rational("test"), Rational::new(-5, 6));
+        let q = r(-1, 3).div(&r(-2, 5)).unwrap();
+        assert!(!q.den.is_negative());
+        assert_eq!(q.to_rational("test"), Rational::new(5, 6));
         assert!(r(1, 3).div(&r(0, 1)).is_none());
     }
 

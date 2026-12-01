@@ -11,7 +11,7 @@ use crate::lattice::{Coordinates, Uvw};
 use crate::math::exact::{self, BigFraction, exactly};
 use crate::math::integer::{fit_i64, reduce_i128};
 use crate::math::{Matrix, Rational, Vector};
-use crate::op::{AffineOp, plane_rotation_order};
+use crate::op::AffineOp;
 
 /// The kind of an operation with a translation part, as ITA names the symmetry operations (ITA
 /// 2016 Table 2.1.2.1, p. 145): in the plane the identity, a translation, a rotation, a reflection
@@ -104,7 +104,8 @@ fn not_crystallographic() -> Error {
     }
 }
 
-/// The entries of d·I + f·W, exact in `i128`: every entry of W is below 2⁶³ in magnitude.
+/// The entries of d·I + f·W for d, f ∈ {−1, 0, 1}, exact in `i128`: every entry of W is below 2⁶³
+/// in magnitude, so every entry of the result is at most 2⁶³ + 1.
 fn combination(d: i128, f: i128, w: &Matrix<i64, 2>) -> [[i128; 2]; 2] {
     let rows = w.rows();
     std::array::from_fn(|i| {
@@ -163,28 +164,18 @@ fn rationals(d: i64, f: i64, w: &Matrix<i64, 2>) -> Result<Matrix<Rational, 2>> 
     Ok(Matrix::new(out))
 }
 
-/// The centre of a rotation (W, t) of order above 1: p = (I − W)⁻¹t, that is adj(I − W)·t over
-/// det(I − W) = 2 − trace W. Exact: where a value on the way does not fit, it is computed again in
-/// fractions of integers of any length, so that an overflow means that the centre does not fit.
+/// The centre of a rotation (W, t) of order above 1: p = (I − W)⁻¹t.
 fn centre(w: &Matrix<i64, 2>, t: &Vector<Rational, 2>) -> Result<Vector<Rational, 2>> {
-    exactly(
-        || rationals(1, -1, w)?.inverse()?.checked_apply(t),
-        || {
-            let [[a, b], [c, d]] = fractions(1, -1, w)?;
-            let zero = BigFraction::of(Rational::ZERO);
-            let adjugate = [[d, zero.sub(&b)], [zero.sub(&c), a]];
-            // det(I − W) = 2 − trace W, 1 to 4 for a crystallographic rotation.
-            let scale = BigFraction::of(Rational::integer(2 - w.trace()?)?.recip()?);
-            let image = exact::image(&adjugate, &exact::components(t.components()));
-            let centre = image.map(|x| x.mul(&scale));
-            exact::to_rationals(&centre, OPERATION).map(Vector::new)
-        },
-    )
+    // For a rotation of finite order with entries above −2⁶³, I − W and its inverse
+    // adj(I − W)/(2 − trace W) fit, and the image is exact on the way: an overflow means that the
+    // centre does not fit.
+    rationals(1, -1, w)?.inverse()?.checked_apply(t)
 }
 
 /// The glide vector g = ½(I + W)·t of a reflection or glide reflection (W, t), and the point of
 /// its line, the points p with (I − W)p = t − g = ½(I − W)·t, on y = 0, or on x = 0 for a line
-/// along a. Exact as [`centre`]: an overflow means that g or the point does not fit.
+/// along a. Computed in rationals and, where a value on the way does not fit, again in fractions
+/// of integers of any length: an overflow means that g or the point does not fit.
 fn line(
     w: &Matrix<i64, 2>,
     t: &Vector<Rational, 2>,
@@ -218,8 +209,9 @@ fn line(
             let half = BigFraction::of(Rational::new(1, 2)?);
             let tt = exact::components(t.components());
             let glide = exact::image(&fractions(1, 1, w)?, &tt).map(|x| x.mul(&half));
-            let s = exact::image(&fractions(1, -1, w)?, &tt).map(|x| x.mul(&half));
-            let row = &fractions(1, -1, w)?[i];
+            let identity_minus = fractions(1, -1, w)?;
+            let s = exact::image(&identity_minus, &tt).map(|x| x.mul(&half));
+            let row = &identity_minus[i];
             let coefficient = if along_a { &row[1] } else { &row[0] };
             let on_line = s[i].div(coefficient).ok_or(Error::ZeroVector {
                 operation: OPERATION,
@@ -239,55 +231,56 @@ fn line(
 }
 
 /// The description of the linear part W of an operation of the plane: kind, n, sense, and for a
-/// reflection the normal of its line.
+/// reflection the normal of its line. W is decided by Cayley–Hamilton, W² − tr(W)·W + det(W)·I = 0,
+/// without its powers: with det W = 1, a trace −1, 0 or 1 is a rotation of order 3, 4 or 6, a trace
+/// 2 or −2 only the identity or the rotation −I; with det W = −1, a trace 0 is a reflection,
+/// W² = I.
 ///
 /// # Errors
 ///
 /// [`Error::InvalidInput`] where W is no operation of a crystallographic plane point group;
-/// [`Error::Overflow`] where a value on the way does not fit.
+/// [`Error::Overflow`] only where the normal of a reflection does not fit.
 pub(crate) fn describe_plane_point(w: &Matrix<i64, 2>) -> Result<OperationDescription<2>> {
-    match w.det()? {
-        1 => {
-            let n = plane_rotation_order(w).ok_or_else(not_crystallographic)?;
-            let mut power = Matrix::<i64, 2>::identity();
-            for _ in 0..n {
-                power = power.checked_mul(w)?;
-            }
-            if power != Matrix::identity() {
-                return Err(not_crystallographic());
-            }
-            Ok(OperationDescription {
-                kind: if n == 1 {
-                    OperationKind::Identity
-                } else {
-                    OperationKind::Rotation
-                },
-                n,
-                axis: None,
-                // The sign of a × W·a for a = (1, 0), the same in every right-handed basis.
-                sense: (n >= 3).then(|| {
-                    if w.rows()[1][0] > 0 {
-                        Sense::Plus
-                    } else {
-                        Sense::Minus
-                    }
-                }),
-                reverses_time: false,
-            })
-        }
-        // det W = −1 and trace W = 0 give W² = I (Cayley–Hamilton): a reflection.
-        -1 if w.trace()? == 0 => {
+    let rows = w.rows();
+    let trace = i128::from(rows[0][0]) + i128::from(rows[1][1]);
+    // A determinant that does not fit is not ±1.
+    let n = match (w.det().ok(), trace) {
+        (Some(1), 2) if *w == Matrix::identity() => 1,
+        (Some(1), -2) if *w == Matrix::new([[-1, 0], [0, -1]]) => 2,
+        (Some(1), -1) => 3,
+        (Some(1), 0) => 4,
+        (Some(1), 1) => 6,
+        // det W = −1 and trace W = 0 give W² = I: a reflection.
+        (Some(-1), 0) => {
             let normal = primitive_column(combination(-1, 1, w))?;
-            Ok(OperationDescription {
+            return Ok(OperationDescription {
                 kind: OperationKind::Reflection,
                 n: 2,
                 axis: Some(Uvw(normal)),
                 sense: None,
                 reverses_time: false,
-            })
+            });
         }
-        _ => Err(not_crystallographic()),
-    }
+        _ => return Err(not_crystallographic()),
+    };
+    Ok(OperationDescription {
+        kind: if n == 1 {
+            OperationKind::Identity
+        } else {
+            OperationKind::Rotation
+        },
+        n,
+        axis: None,
+        // The sign of a × W·a for a = (1, 0), the same in every right-handed basis.
+        sense: (n >= 3).then(|| {
+            if rows[1][0] > 0 {
+                Sense::Plus
+            } else {
+                Sense::Minus
+            }
+        }),
+        reverses_time: false,
+    })
 }
 
 /// The description of an operation (W, w) of the plane.
@@ -295,7 +288,9 @@ pub(crate) fn describe_plane_point(w: &Matrix<i64, 2>) -> Result<OperationDescri
 /// # Errors
 ///
 /// [`Error::InvalidInput`] where W is no operation of a crystallographic plane point group;
-/// [`Error::Overflow`] where a value on the way, or the location, does not fit.
+/// [`Error::Overflow`] only where a result does not fit: the glide vector, the point of the line
+/// or the centre of the location, the normal of a line or its direction. Every value on the way is
+/// exact.
 pub(crate) fn describe_plane(op: &AffineOp<2>) -> Result<AffineOperationDescription<2>> {
     let w = op.linear_part();
     let t = *op.translation_part();

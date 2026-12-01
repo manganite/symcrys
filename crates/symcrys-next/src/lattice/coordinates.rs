@@ -13,13 +13,33 @@ use crate::math::{Matrix, Rational, Vector};
 /// of M are the coefficients and c the constant terms. Without constant terms they are the
 /// positions of a point group; with them they are the positions and the locations of the symmetry
 /// elements of a group with translations. A coordinate with a coefficient `i64::MIN` is written but
-/// not read back. `N` is 2 or 3; reading, writing and [`from_linear`](Self::from_linear) refuse
-/// any other dimension at compile time:
+/// not read back.
+///
+/// `N` is 2 or 3. The fields are public, so that coordinates of another dimension can be built,
+/// but reading, writing and [`from_linear`](Self::from_linear) refuse them at compile time:
 ///
 /// ```compile_fail
 /// use symcrys_next::lattice::Coordinates;
 ///
 /// let four: Coordinates<4> = "x,y,z,0".parse().unwrap();
+/// ```
+///
+/// ```compile_fail
+/// use symcrys_next::lattice::Coordinates;
+/// use symcrys_next::math::Matrix;
+///
+/// let four = Coordinates::<4>::from_linear(Matrix::identity());
+/// ```
+///
+/// ```compile_fail
+/// use symcrys_next::lattice::Coordinates;
+/// use symcrys_next::math::{Matrix, Rational, Vector};
+///
+/// let four = Coordinates::<4> {
+///     linear: Matrix::identity(),
+///     constant: Vector::new([Rational::ZERO; 4]),
+/// };
+/// let text = four.to_string();
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
@@ -170,8 +190,8 @@ impl<const N: usize> FromStr for Coordinates<N> {
 
     /// Reads coordinates as [`Display`](fmt::Display) writes them, spaces allowed around the
     /// commas: `N` coordinates separated by commas, each a sum of terms such as `x`, `-2y` and at
-    /// most one constant term such as `1/2` or `-1/4`, last, or `0`. The parameters are x and y in the
-    /// plane, x, y and z in three dimensions.
+    /// most one constant term such as `1/2` or `-1/4`, last, or `0`. The parameters are x and y in
+    /// the plane, x, y and z in three dimensions.
     ///
     /// # Errors
     ///
@@ -252,6 +272,12 @@ mod tests {
             "x+-1/2,y",
             "x,y+1/-2",
             "+1/2,y",
+            "1-x,y",
+            "1+x,y",
+            "1/2-x,y",
+            "1/2+x,y",
+            "-1/4+y,x",
+            "1/2 x,y",
         ] {
             assert!(bad.parse::<CoordinateDoublet>().is_err(), "{bad}");
         }

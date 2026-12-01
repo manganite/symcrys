@@ -128,9 +128,19 @@ fn a_glide_vector_in_the_lattice_still_makes_a_glide_reflection() {
 
 #[test]
 fn an_operation_that_is_no_crystallographic_one_is_refused() {
-    // A shear has the trace of the identity, and a matrix of determinant −1 and trace 1 is of
-    // infinite order.
-    for w in [[[1, 1], [0, 1]], [[0, 1], [1, 1]], [[2, 1], [1, 1]]] {
+    // A shear has the trace of the identity or of −I, and a matrix of determinant −1 and trace 1
+    // is of infinite order; with large entries their powers do not fit, and the decision needs
+    // none. The last has determinant 1 and the trace 2⁶³, beyond the range.
+    let big = 1_i64 << 62;
+    for w in [
+        [[1, 1], [0, 1]],
+        [[0, 1], [1, 1]],
+        [[2, 1], [1, 1]],
+        [[-1, 1], [0, -1]],
+        [[-1, big], [0, -1]],
+        [[-1, 5_000_000_000_000_000_000], [0, -1]],
+        [[big, big - 1], [big + 1, big]],
+    ] {
         let m = Matrix::new(w);
         assert!(
             matches!(describe_plane_point(&m), Err(Error::InvalidInput { .. })),
@@ -183,10 +193,22 @@ fn a_glide_and_a_location_that_fit_are_given_where_a_sum_on_the_way_does_not() {
     assert_eq!(d.kind, AffineOperationKind::GlideReflection);
     assert_eq!(d.glide, Some(Vector::new([big, big])));
     assert_eq!(d.location.unwrap().to_string(), "x,x");
-    // −y + 2⁶², x − 2⁶²: the fourfold rotation about (2⁶², 0), where w₁ − w₂ = 2⁶³ on the way.
-    let d = describe_plane(&op([[0, -1], [1, 0]], [big, -big])).unwrap();
-    assert_eq!(
-        d.location.unwrap().constant,
-        Vector::new([big, Rational::ZERO])
-    );
+}
+
+#[test]
+fn the_point_of_a_line_is_given_where_a_value_on_the_way_to_it_does_not_fit() {
+    let big = Rational::integer(1 << 62).unwrap();
+    // x + 2⁶², −y + 1/2: (I + W)·t = (2⁶³, 0) does not fit; the glide (2⁶², 0) and the line
+    // x,1/4 along a, whose point is (I − W)·t = (0, 1) over the coefficient 2 of y, do.
+    let d = describe_plane(&op([[1, 0], [0, -1]], [big, r(1, 2)])).unwrap();
+    assert_eq!(d.kind, AffineOperationKind::GlideReflection);
+    assert_eq!(d.glide, Some(Vector::new([big, Rational::ZERO])));
+    assert_eq!(d.location.unwrap().to_string(), "x,1/4");
+    // y + 2⁶², x − 2⁶²: (I − W)·t = (2⁶³, −2⁶³) does not fit; the reflection in the line through
+    // (2⁶², 0) along [11] does.
+    let d = describe_plane(&op([[0, 1], [1, 0]], [big, -big])).unwrap();
+    assert_eq!(d.kind, AffineOperationKind::Reflection);
+    let location = d.location.unwrap();
+    assert_eq!(location.constant, Vector::new([big, Rational::ZERO]));
+    assert_eq!(location.to_string(), "x+4611686018427387904,x");
 }
