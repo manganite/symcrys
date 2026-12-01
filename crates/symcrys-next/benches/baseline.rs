@@ -437,6 +437,32 @@ fn cases() -> Vec<Case> {
             },
         },
         Case {
+            group: "New implementation: cartesian",
+            label: "CartesianGroup::new + point_group(m-3m rounded to 6 decimals)",
+            setup: || {
+                let ops: Vec<symcrys_next::cartesian::CartesianOp> = CrystalClass::MBar3M
+                    .default_setting()
+                    .cartesian_operations()
+                    .iter()
+                    .map(|o| {
+                        let m = o
+                            .matrix()
+                            .rows()
+                            .map(|r| r.map(|x| (x * 1e6).round() / 1e6));
+                        symcrys_next::cartesian::CartesianOp::new(m, o.time_reversal())
+                            .expect("finite")
+                    })
+                    .collect();
+                call(move || {
+                    symcrys_next::cartesian::CartesianGroup::new(
+                        black_box(&ops),
+                        symcrys_next::tolerances::Tolerance::default(),
+                    )
+                    .map(|g| g.point_group())
+                })
+            },
+        },
+        Case {
             group: "New implementation: analysis",
             label: "residual_operations_of(m-3m, tetragonal cell)",
             setup: || {
