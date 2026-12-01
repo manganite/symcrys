@@ -1,6 +1,8 @@
-//! The descriptions of the operations of a point group, as ITA names them (ITA 2016 Table 2.1.2.1,
-//! p. 145, and § 1.4.2, pp. 50–52), and the symmetry elements along its symmetry directions; exact,
-//! in the basis of a setting.
+//! The descriptions of the operations of a group, as ITA names them (ITA 2016 Table 2.1.2.1,
+//! p. 145, and § 1.4.2, pp. 50–53), and the symmetry elements along the symmetry directions of a
+//! point group; exact, in the basis of a setting. A point operation is described by the data of
+//! its Seitz symbol; an operation with a translation besides by the location of its symmetry
+//! element and its glide part, as ITA's block "Symmetry operations" gives them.
 
 use super::elements::{Element, direction, elements, symmetry_directions};
 use crate::catalogue::{Cache, CrystalClass, LatticeAxes, MagneticPointGroup, Setting};
@@ -8,7 +10,13 @@ use crate::lattice::Uvw;
 use crate::math::Vector;
 use crate::op::{PointOp, TimeReversal};
 
-/// The kind of a point operation (ITA 2016 Table 2.1.2.1, p. 145).
+mod plane;
+
+pub(crate) use plane::describe_plane;
+pub use plane::{AffineOperationDescription, AffineOperationKind};
+
+/// The kind of a point operation (ITA 2016 Table 2.1.2.1, p. 145). In the plane an operation is
+/// the identity, a rotation or a reflection in a line: the inversion of the plane is the rotation 2.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub enum OperationKind {
@@ -26,7 +34,7 @@ pub enum OperationKind {
 
 /// The sense of a rotation or rotoinversion of order 3, 4 or 6 (ITA 2016 § 1.4.2.1, p. 50): `+`
 /// for a rotation by +360°/n, counter-clockwise seen from the tip of the axis towards the origin;
-/// for a rotoinversion that of its rotation.
+/// for a rotoinversion that of its rotation. In the plane `+` is the sense that turns a towards b.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub enum Sense {
@@ -37,11 +45,12 @@ pub enum Sense {
 }
 
 /// A point operation described as ITA names it: kind, order, axis and sense, the data of its Seitz
-/// symbol (ITA 2016 § 1.4.2.2, pp. 51–52), whose text form `Display` writes (`3+_111`, `m_1-10`,
-/// `2'_001`).
+/// symbol (ITA 2016 § 1.4.2.2, pp. 51–53), whose text form `Display` writes (`3+_111`, `m_1-10`,
+/// `2'_001`; in the plane `4+`, `m_10`). `N` is the dimension: 3 for the point groups, 2 for the
+/// plane point groups and the linear parts of the plane groups.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
-pub struct OperationDescription {
+pub struct OperationDescription<const N: usize = 3> {
     /// The kind.
     pub kind: OperationKind,
     /// The n of n or n̄: 1 for the identity and the inversion, 2 for a reflection (m = 2̄).
@@ -51,7 +60,14 @@ pub struct OperationDescription {
     /// [`lattice_symmetry_directions`](super::lattice_symmetry_directions)), reversed where none of
     /// its components is positive, which gives the subscript of every printed Seitz symbol (Tables
     /// 1.4.2.1–1.4.2.3, p. 52); none for the identity and the inversion.
-    pub axis: Option<Uvw>,
+    ///
+    /// In the plane only a reflection has one: the normal of its line, the shortest lattice vector
+    /// along the image of W − I with its first non-zero component positive, which is the subscript
+    /// of every printed Seitz symbol of the plane (`m_10`, `m_12`, `m_1-1`; Tables 1.4.2.4 and
+    /// 1.4.2.5, p. 53). Without a metric it is not the perpendicular of the line: in hexagonal axes
+    /// the line along `[10]` has the normal `[12]`. The axis of a rotation of the plane is normal to
+    /// the plane, so its Seitz symbol has no subscript.
+    pub axis: Option<Uvw<N>>,
     /// The sense, for n = 3, 4, 6; it refers to the sign of [`axis`](Self::axis).
     pub sense: Option<Sense>,
     /// Whether the operation is combined with time reversal; `false` in a crystal class.

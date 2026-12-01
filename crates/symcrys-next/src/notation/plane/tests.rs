@@ -36,14 +36,14 @@ fn a_set_of_directions_is_m_before_g_before_1() {
     let identity = op([[1, 0], [0, 1]], [(0, 1), (0, 1)]);
     let mirror = op(MIRROR_X, [(0, 1), (0, 1)]);
     let glide = op(MIRROR_X, [(0, 1), (1, 2)]);
-    let along_a: &[[i64; 2]] = &[[1, 0]];
-    let along_b: &[[i64; 2]] = &[[0, 1]];
+    let along_a: &[Uvw<2>] = &[Uvw([1, 0])];
+    let along_b: &[Uvw<2>] = &[Uvw([0, 1])];
     assert_eq!(character(&[identity, glide, mirror], along_a), 'm');
     assert_eq!(character(&[identity, glide], along_a), 'g');
     assert_eq!(character(&[identity, mirror], along_b), '1');
     // A normal −[10] is along [10].
     let normal_reversed = op([[-1, 0], [0, 1]], [(0, 1), (0, 1)]);
-    assert_eq!(character(&[normal_reversed], &[[-1, 0]]), 'm');
+    assert_eq!(character(&[normal_reversed], &[Uvw([-1, 0])]), 'm');
 }
 
 #[test]

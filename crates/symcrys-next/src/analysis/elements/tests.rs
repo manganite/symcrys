@@ -108,7 +108,7 @@ fn the_symmetry_directions_of_the_plane_lattices_are_those_of_table_2_1_3_1() {
             .collect();
         let sets: Vec<Vec<[i64; 2]>> = plane_lattice_symmetry_directions(system)
             .iter()
-            .map(|set| set.to_vec())
+            .map(|set| set.iter().map(|d| d.0).collect())
             .collect();
         assert_eq!(sets, printed, "{system:?}");
     }

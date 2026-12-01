@@ -10,7 +10,8 @@ pub mod residual;
 pub mod wyckoff;
 
 pub use descriptions::{
-    DirectionElements, OperationDescription, OperationKind, Sense, SymmetryPosition,
+    AffineOperationDescription, AffineOperationKind, DirectionElements, OperationDescription,
+    OperationKind, Sense, SymmetryPosition,
 };
 pub use elements::lattice_symmetry_directions;
 pub use forms::{CrystalForm, HhlCondition};
