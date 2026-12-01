@@ -69,21 +69,21 @@ pub enum TimeParity {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub enum IntrinsicSymmetry {
-    /// No index symmetry, Vⁿ.
+    /// No index symmetry, `Vⁿ`.
     None,
-    /// The first two indices interchangeable, [V²]Vⁿ⁻²; rank 2 or more.
+    /// The first two indices interchangeable, `[V²]Vⁿ⁻²`; rank 2 or more.
     SymmetricFirstPair,
-    /// The last two indices interchangeable, Vⁿ⁻²[V²] (piezoelectric, second-harmonic
+    /// The last two indices interchangeable, `Vⁿ⁻²[V²]` (piezoelectric, second-harmonic
     /// generation); rank 2 or more.
     SymmetricLastPair,
-    /// Both pairs symmetric, not interchangeable, [V²][V²] (photoelasticity); rank 4.
+    /// Both pairs symmetric, not interchangeable, `[V²][V²]` (photoelasticity); rank 4.
     SymmetricPairs,
-    /// Both pairs symmetric and interchangeable, [[V²]²] (elastic stiffness, Voigt's notation);
+    /// Both pairs symmetric and interchangeable, `[[V²]²]` (elastic stiffness, Voigt's notation);
     /// rank 4.
     SymmetricPairsExchangeable,
-    /// The two indices antisymmetric, {V²}; rank 2.
+    /// The two indices antisymmetric, `{V²}`; rank 2.
     Antisymmetric,
-    /// Every index interchangeable, [Vⁿ] (second-harmonic generation under Kleinman's condition);
+    /// Every index interchangeable, `[Vⁿ]` (second-harmonic generation under Kleinman's condition);
     /// rank 2 or more.
     TotallySymmetric,
 }
