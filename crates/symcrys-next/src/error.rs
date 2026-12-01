@@ -92,6 +92,18 @@ pub enum Error {
         /// The number of settings of the group, numbered from 1.
         count: usize,
     },
+    /// The operations of a list kept within a tolerance are not closed under products: the
+    /// product of two kept ones stands in the list and is dropped. The tolerance lies between two
+    /// distortions of the cell; a smaller one keeps fewer operations, a larger one more. Indices
+    /// are 0-based positions in the list.
+    NotClosed {
+        /// The kept operation applied second.
+        left: usize,
+        /// The kept operation applied first.
+        right: usize,
+        /// Their product, dropped.
+        product: usize,
+    },
 }
 
 /// Why a list of operations is not a group; indices are 0-based positions in the list.
@@ -156,6 +168,17 @@ impl fmt::Display for Error {
             Self::UnknownSetting { index, count } => write!(
                 f,
                 "the group has no setting {index}: its settings are numbered 1 to {count}"
+            ),
+            Self::NotClosed {
+                left,
+                right,
+                product,
+            } => write!(
+                f,
+                "the kept operations are not closed under products: operations {left} and \
+                 {right} are kept within the tolerance, their product, operation {product}, is \
+                 not; the tolerance lies between two distortions of the cell: pass a smaller one \
+                 to keep fewer operations or a larger one to keep more"
             ),
         }
     }

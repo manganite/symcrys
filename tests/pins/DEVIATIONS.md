@@ -82,3 +82,10 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   (`Sphenoid, dome, or dihedron`). The kind of a form is decided exactly, in a rational metric of
   its crystal family, where symcrys compares unit normals in floating point; the kinds are the
   same. Covered by `crates/symcrys-next/tests/crystal_forms_pins.rs`.
+
+- `residual_operations_of` gives the indices of the kept operations; symcrys gives them with the
+  kept records. A matrix that is no operation of a lattice (det W ≠ ±1, or not integer) cannot
+  be passed: `PointOp::new` refuses it, where symcrys refuses it in `residualOperationsOf`. Every
+  operation is decided exactly, where symcrys decides from a rounded measure and only near the
+  tolerance exactly; the answers are the same. Covered by
+  `crates/symcrys-next/tests/residual_pins.rs`.
