@@ -58,8 +58,8 @@ pub struct AffineOperationDescription<const N: usize = 3> {
     pub translation: Option<Vector<Rational, N>>,
     /// The location of the symmetry element, as ITA writes it after the symbol (`2 1/4,1/4`,
     /// `b 1/4,y`, `m x+1/2,-x`): for a rotation its centre, the solution p of (I − W)p = w; for a
-    /// reflection or glide reflection its line, the points p with (I − W)p = w − g, written with the
-    /// one parameter named after the first non-zero component of its direction (the shortest
+    /// reflection or glide reflection its line, the points p with (I − W)p = w − g, written with
+    /// the one parameter named after the first non-zero component of its direction (the shortest
     /// lattice vector along the line, its first non-zero component positive) and as constant the
     /// point where the line meets y = 0, or x = 0 for a line along a; none for the identity and a
     /// translation.

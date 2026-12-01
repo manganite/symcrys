@@ -16,7 +16,8 @@ pub(crate) use plane::describe_plane;
 pub use plane::{AffineOperationDescription, AffineOperationKind};
 
 /// The kind of a point operation (ITA 2016 Table 2.1.2.1, p. 145). In the plane an operation is
-/// the identity, a rotation or a reflection in a line: the inversion of the plane is the rotation 2.
+/// the identity, a rotation or a reflection in a line: the inversion of the plane is the
+/// rotation 2.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub enum OperationKind {
@@ -65,8 +66,8 @@ pub struct OperationDescription<const N: usize = 3> {
     /// along the image of W − I with its first non-zero component positive, which is the subscript
     /// of every printed Seitz symbol of the plane (`m_10`, `m_12`, `m_1-1`; Tables 1.4.2.4 and
     /// 1.4.2.5, p. 53). Without a metric it is not the perpendicular of the line: in hexagonal axes
-    /// the line along `[10]` has the normal `[12]`. The axis of a rotation of the plane is normal to
-    /// the plane, so its Seitz symbol has no subscript.
+    /// the line along `[10]` has the normal `[12]`. The axis of a rotation of the plane is normal
+    /// to the plane, so its Seitz symbol has no subscript.
     pub axis: Option<Uvw<N>>,
     /// The sense, for n = 3, 4, 6; it refers to the sign of [`axis`](Self::axis).
     pub sense: Option<Sense>,
