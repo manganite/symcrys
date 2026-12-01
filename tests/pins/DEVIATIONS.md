@@ -135,3 +135,11 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   zero. Covered by
   `crates/symcrys-next/src/tensor/value/tests.rs`, `crates/symcrys-next/src/tensor/voigt/tests.rs`
   and `crates/symcrys-next/tests/tensor_pins.rs`.
+- The forms and properties of a caller's operations are methods of the group the operations
+  make (`CartesianGroup::tensor_form`, `allows_property`, `allowed_properties`), in place of
+  `tensorFormOf`, `allowsPropertyOf` and `allowedPropertiesOf`, which build the group from the
+  list on each call and keep the groups of the last 64 lists. The group keeps each form it
+  computes, and a clone starts without them. Projections that give another number of independent
+  components than the invariant tensors have dimensions at every pivot threshold are
+  `Error::FormUnresolved`, where symcrys throws an internal `Error`. Covered by
+  `crates/symcrys-next/tests/tensor_pins.rs` and `crates/symcrys-next/src/tensor/tests.rs`.

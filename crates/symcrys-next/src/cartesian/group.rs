@@ -8,6 +8,10 @@ use super::operation::{
     cross, describe, det, distance, dot, mul, order_of_trace, rotation_axis, rotation_part, trace,
     transpose, unit,
 };
+use std::any::Any;
+use std::fmt;
+use std::sync::OnceLock;
+
 use crate::catalogue::{CatalogueKey, CrystalClass, MagneticPointGroup, Setting};
 use crate::error::Result;
 use crate::math::Matrix;
@@ -59,9 +63,42 @@ impl<K: CatalogueKey> Identified<K> {
     }
 }
 
+/// The number of slots of a [`Memo`]: one per specification of a magnetic tensor.
+pub(crate) const MEMO_SLOTS: usize = 140;
+
+/// Results that a later layer computes for a group and keeps with it, each in its own slot, of the
+/// type that layer reads back; the layers below need not know the types. A clone starts empty.
+pub(crate) struct Memo(OnceLock<Box<[Slot]>>);
+
+/// One kept result, of a type the layer that keeps it knows.
+pub(crate) type Slot = OnceLock<Box<dyn Any + Send + Sync>>;
+
+impl Memo {
+    const fn new() -> Self {
+        Self(OnceLock::new())
+    }
+
+    /// The slot `index` (below [`MEMO_SLOTS`]).
+    pub(crate) fn slot(&self, index: usize) -> &Slot {
+        &self
+            .0
+            .get_or_init(|| (0..MEMO_SLOTS).map(|_| OnceLock::new()).collect())[index]
+    }
+}
+
+impl fmt::Debug for Memo {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let kept = self.0.get().map_or(0, |slots| {
+            slots.iter().filter(|s| s.get().is_some()).count()
+        });
+        write!(f, "Memo({kept} kept)")
+    }
+}
+
 /// The Cartesian operations of a caller as a group: checked for orthogonality, closed within a
 /// tolerance and made exact once (symcrys `docs/conventions.md`, "Tolerances"), and identified.
-#[derive(Debug, Clone)]
+/// The tensor forms it is asked for are computed once and kept with it.
+#[derive(Debug)]
 #[must_use]
 pub struct CartesianGroup<T: TimeReversal = NonMagnetic> {
     operations: Box<[CartesianOp<T>]>,
@@ -69,6 +106,20 @@ pub struct CartesianGroup<T: TimeReversal = NonMagnetic> {
     deviation: f64,
     operator_deviation: f64,
     tolerance: Tolerance<Operations>,
+    memo: Memo,
+}
+
+impl<T: TimeReversal> Clone for CartesianGroup<T> {
+    fn clone(&self) -> Self {
+        Self {
+            operations: self.operations.clone(),
+            exact: self.exact.clone(),
+            deviation: self.deviation,
+            operator_deviation: self.operator_deviation,
+            tolerance: self.tolerance,
+            memo: Memo::new(),
+        }
+    }
 }
 
 impl<T: TimeReversal> CartesianGroup<T> {
@@ -140,7 +191,13 @@ impl<T: TimeReversal> CartesianGroup<T> {
             deviation: ideal.deviation,
             operator_deviation,
             tolerance,
+            memo: Memo::new(),
         })
+    }
+
+    /// The results kept with the group.
+    pub(crate) fn memo(&self) -> &Memo {
+        &self.memo
     }
 
     /// The operations as the caller gave them.

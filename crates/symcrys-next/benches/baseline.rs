@@ -458,6 +458,37 @@ fn cases() -> Vec<Case> {
         },
         Case {
             group: "New implementation: tensor",
+            label: "CartesianGroup::new + tensor_form(m-3m rounded to 6 decimals, piezoelectric)",
+            setup: || {
+                use symcrys_next::tensor::TensorProperty;
+                let ops: Vec<symcrys_next::cartesian::CartesianOp> = CrystalClass::MBar3M
+                    .default_setting()
+                    .cartesian_operations()
+                    .iter()
+                    .map(|o| {
+                        let m = o
+                            .matrix()
+                            .rows()
+                            .map(|r| r.map(|x| (x * 1e6).round() / 1e6));
+                        symcrys_next::cartesian::CartesianOp::new(m, o.time_reversal())
+                            .expect("finite")
+                    })
+                    .collect();
+                call(move || {
+                    let g = symcrys_next::cartesian::CartesianGroup::new(
+                        black_box(&ops),
+                        Tolerance::new(1e-4).expect("a tolerance"),
+                    )
+                    .expect("a group");
+                    g.tensor_form(TensorProperty::Piezoelectric.spec())
+                        .expect("a form")
+                        .parameters()
+                        .len()
+                })
+            },
+        },
+        Case {
+            group: "New implementation: tensor",
             label: "Tensor::rotated(rank 4, components near 1)",
             setup: || rotation_case(0),
         },

@@ -250,3 +250,208 @@ fn time_reversal_acts_as_birss_reads_it() {
         }
     }
 }
+
+/// The operations of a setting as a caller gives them, rounded to 6 decimals.
+fn rounded<T: crate::op::TimeReversal>(
+    ops: &[crate::cartesian::CartesianOp<T>],
+) -> Vec<crate::cartesian::CartesianOp<T>> {
+    ops.iter()
+        .map(|o| {
+            let m = o
+                .matrix()
+                .rows()
+                .map(|r| r.map(|x| (x * 1e6).round() / 1e6));
+            crate::cartesian::CartesianOp::new(m, o.time_reversal()).unwrap()
+        })
+        .collect()
+}
+
+/// Whether two forms agree: the same parameters, the basis within 10⁻⁹.
+fn same_form(a: &TensorForm, b: &TensorForm) -> bool {
+    a.parameters() == b.parameters()
+        && a.basis()
+            .iter()
+            .zip(b.basis())
+            .all(|(x, y)| x.iter().zip(y.iter()).all(|(p, q)| (p - q).abs() < 1e-9))
+}
+
+/// Ranks 0 to 3 in the default setting of every group, the properties in every setting.
+#[test]
+fn a_callers_rounded_operations_give_the_forms_and_properties_of_the_setting() {
+    use crate::cartesian::CartesianGroup;
+    use crate::tolerances::Tolerance;
+    let tolerance = Tolerance::new(1e-4).unwrap();
+    for &group in MagneticPointGroup::ALL {
+        for &s in group.settings() {
+            let g = CartesianGroup::new(&rounded(s.cartesian_operations()), tolerance).unwrap();
+            assert!(g.deviation() > 0.0 || s.cartesian_operations() == g.exact_operations());
+            for p in MagneticTensorProperty::ALL {
+                assert_eq!(
+                    g.allows_property(p),
+                    group.allows_property(p),
+                    "{s:?} {p:?}"
+                );
+                let form = g.tensor_form(p.spec()).unwrap();
+                assert!(same_form(form, s.tensor_form(p.spec())), "{s:?} {p:?}");
+            }
+            assert_eq!(g.allowed_properties(), group.allowed_properties());
+            if s.index() > 1 {
+                continue;
+            }
+            for spec in specs().into_iter().filter(|s| s.rank().value() <= 3) {
+                for parity in [TimeParity::Even, TimeParity::Odd] {
+                    let m = MagneticTensorSpec::new(spec, parity);
+                    assert!(
+                        same_form(g.tensor_form(m).unwrap(), s.tensor_form(m)),
+                        "{s:?} {m:?}"
+                    );
+                }
+            }
+        }
+    }
+    for &class in CrystalClass::ALL {
+        let s = class.default_setting();
+        let g = CartesianGroup::new(&rounded(s.cartesian_operations()), tolerance).unwrap();
+        for spec in specs().into_iter().filter(|s| s.rank().value() <= 3) {
+            assert!(
+                same_form(g.tensor_form(spec).unwrap(), s.tensor_form(spec)),
+                "{s:?} {spec:?}"
+            );
+        }
+        assert_eq!(g.allowed_properties(), class.allowed_properties());
+    }
+}
+
+/// The forms of a class in a frame turned by a general rotation Q span the turned forms of the
+/// setting: each turned basis tensor is its own combination of the basis at the pivots.
+#[test]
+fn a_turned_frame_gives_the_turned_forms() {
+    use crate::cartesian::{CartesianGroup, CartesianOp, OrthogonalMatrix};
+    use crate::tensor::Tensor;
+    use crate::tolerances::Tolerance;
+    let (s, c) = 0.7_f64.sin_cos();
+    let q = [
+        [c, -s, 0.0],
+        [s * 0.6, c * 0.6, -0.8],
+        [s * 0.8, c * 0.8, 0.6],
+    ];
+    let qt: [[f64; 3]; 3] = std::array::from_fn(|i| std::array::from_fn(|j| q[j][i]));
+    let mul = |a: &[[f64; 3]; 3], b: &[[f64; 3]; 3]| -> [[f64; 3]; 3] {
+        std::array::from_fn(|i| std::array::from_fn(|j| (0..3).map(|k| a[i][k] * b[k][j]).sum()))
+    };
+    let turn = OrthogonalMatrix::new(q, Tolerance::default()).unwrap();
+    let cases = [
+        (
+            CrystalClass::MBar3M,
+            TensorRank::Four,
+            IntrinsicSymmetry::SymmetricPairsExchangeable,
+        ),
+        (
+            CrystalClass::_6OverMmm,
+            TensorRank::Four,
+            IntrinsicSymmetry::SymmetricPairs,
+        ),
+        (
+            CrystalClass::_6Mm,
+            TensorRank::Three,
+            IntrinsicSymmetry::SymmetricLastPair,
+        ),
+        (
+            CrystalClass::Bar42M,
+            TensorRank::Two,
+            IntrinsicSymmetry::General,
+        ),
+        (
+            CrystalClass::_32,
+            TensorRank::Three,
+            IntrinsicSymmetry::General,
+        ),
+    ];
+    // Unrounded, the group made exact is that of Q up to rounding; rounded to 6 decimals, its
+    // frame is that of the rounded matrices, about 10⁻⁶ from Q.
+    for (round, within) in [(false, 1e-9), (true, 1e-5)] {
+        for (class, rank, intrinsic) in cases {
+            for kind in [TensorKind::Polar, TensorKind::Axial] {
+                let spec = TensorSpec::new(rank, kind, intrinsic).unwrap();
+                let setting = class.default_setting();
+                let ops: Vec<CartesianOp> = setting
+                    .cartesian_operations()
+                    .iter()
+                    .map(|o| {
+                        let m = mul(&mul(&q, o.matrix().rows()), &qt)
+                            .map(|r| r.map(|x| if round { (x * 1e6).round() / 1e6 } else { x }));
+                        CartesianOp::new(m, o.time_reversal()).unwrap()
+                    })
+                    .collect();
+                let g = CartesianGroup::new(&ops, Tolerance::new(1e-4).unwrap()).unwrap();
+                let form = g.tensor_form(spec).unwrap();
+                let catalogue = setting.tensor_form(spec);
+                assert_eq!(
+                    form.parameters().len(),
+                    catalogue.parameters().len(),
+                    "{class:?} {spec:?}"
+                );
+                let pivots: Vec<usize> = form
+                    .parameters()
+                    .iter()
+                    .map(|p| p.iter().fold(0, |acc, &i| acc * 3 + usize::from(i)))
+                    .collect();
+                for row in catalogue.basis() {
+                    let t = Tensor::new(spec, row.clone(), Tolerance::default())
+                        .unwrap()
+                        .rotated(&turn)
+                        .unwrap();
+                    let t = t.components();
+                    for (c, &x) in t.iter().enumerate() {
+                        let combination: f64 = form
+                            .basis()
+                            .iter()
+                            .zip(&pivots)
+                            .map(|(b, &p)| t[p] * b[c])
+                            .sum();
+                        assert!((x - combination).abs() < within, "{class:?} {spec:?} {c}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_callers_group_computes_each_form_once_and_a_clone_anew() {
+    use crate::cartesian::CartesianGroup;
+    use crate::tolerances::Tolerance;
+    let ops = CrystalClass::_4Mm.default_setting().cartesian_operations();
+    let g = CartesianGroup::new(ops, Tolerance::default()).unwrap();
+    let spec = TensorProperty::Piezoelectric.spec();
+    let first = g.tensor_form(spec).unwrap();
+    assert!(std::ptr::eq(first, g.tensor_form(spec).unwrap()));
+    let copy = g.clone();
+    let again = copy.tensor_form(spec).unwrap();
+    assert!(!std::ptr::eq(first, again));
+    assert_eq!(first, again);
+}
+
+#[test]
+fn projections_that_miss_the_dimension_at_every_threshold_are_refused() {
+    use crate::error::Error;
+    // Not a group: the identity and diag(1, 1, −0.4). The average diag(1, 1, 0.3) has trace 2.3,
+    // so 2 dimensions, but its third row stays a pivot up to the threshold 10⁻².
+    let identity = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
+    let squeezed = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, -0.4];
+    let spec = TensorSpec::new(
+        TensorRank::One,
+        TensorKind::Polar,
+        IntrinsicSymmetry::General,
+    )
+    .unwrap();
+    let ops = [(identity, 1.0), (squeezed, 1.0)];
+    assert_eq!(
+        super::form::form_of(&ops, spec, 1e-3),
+        Err(Error::FormUnresolved {
+            dimension: 2,
+            pivots: 3
+        })
+    );
+    assert!(super::form::form_of(&[(identity, 1.0)], spec, 1e-3).is_ok());
+}
