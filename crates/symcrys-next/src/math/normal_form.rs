@@ -10,9 +10,12 @@
 //!
 //! The matrices have any number of rows, more than the dimension where a lattice is given by more
 //! generators than its rank, so they are vectors of rows rather than the fixed matrices of
-//! [`Matrix`](super::Matrix). The arithmetic is exact, in `i128`: [`Error::Overflow`] means that
-//! an entry of H, or a value on the way to it, does not fit.
+//! [`Matrix`](super::Matrix). The arithmetic is exact, in integers of any length, so that
+//! [`Error::Overflow`] means only that an entry of H does not fit in an `i64`. Each column is
+//! reduced as in Euclid's algorithm, the row with the least entry the pivot, which keeps the
+//! values on the way small.
 
+use super::wide::BigInt;
 use crate::error::{Error, Result};
 
 const OPERATION: &str = "Hermite normal form";
@@ -23,39 +26,12 @@ fn overflow() -> Error {
     }
 }
 
-/// `(g, s, t)` with s·x + t·y = g = gcd(x, y) > 0 for (x, y) ≠ (0, 0); s = ±1 and t = 0 where x
-/// divides y, so that a combination keeps a pivot that divides the entry it clears.
-fn extended_gcd(x: i128, y: i128) -> Result<(i128, i128, i128)> {
-    if x != 0 && y.checked_rem(x).ok_or_else(overflow)? == 0 {
-        return Ok((x.checked_abs().ok_or_else(overflow)?, x.signum(), 0));
+/// Row `target` minus q times row `source`, from column `from` on.
+fn subtract(m: &mut [Vec<BigInt>], target: usize, q: &BigInt, source: usize, from: usize) {
+    for c in from..m[target].len() {
+        let step = q.mul(&m[source][c]);
+        m[target][c] = m[target][c].sub(&step);
     }
-    let (mut r0, mut r1) = (x, y);
-    let (mut s0, mut s1) = (1_i128, 0_i128);
-    let (mut t0, mut t1) = (0_i128, 1_i128);
-    while r1 != 0 {
-        let q = r0.checked_div_euclid(r1).ok_or_else(overflow)?;
-        let step = |a: i128, b: i128| {
-            q.checked_mul(b)
-                .and_then(|p| a.checked_sub(p))
-                .ok_or_else(overflow)
-        };
-        (r0, r1) = (r1, step(r0, r1)?);
-        (s0, s1) = (s1, step(s0, s1)?);
-        (t0, t1) = (t1, step(t0, t1)?);
-    }
-    if r0 < 0 {
-        let neg = |v: i128| v.checked_neg().ok_or_else(overflow);
-        return Ok((neg(r0)?, neg(s0)?, neg(t0)?));
-    }
-    Ok((r0, s0, t0))
-}
-
-/// `a·x + b·y`, checked.
-fn combine(a: i128, x: i128, b: i128, y: i128) -> Result<i128> {
-    a.checked_mul(x)
-        .zip(b.checked_mul(y))
-        .and_then(|(p, q)| p.checked_add(q))
-        .ok_or_else(overflow)
 }
 
 /// The Hermite normal form of a matrix.
@@ -73,8 +49,8 @@ pub(crate) struct Hermite {
 ///
 /// # Errors
 ///
-/// [`Error::Overflow`] where an entry of the form, or a value on the way to it, does not fit; an
-/// entry −2⁶³ of the form counts as not fitting, since it has no negation.
+/// [`Error::Overflow`] where an entry of the form does not fit in an `i64`; an entry −2⁶³ counts
+/// as not fitting, since it has no negation.
 ///
 /// # Panics
 ///
@@ -85,9 +61,9 @@ pub(crate) fn hermite(rows: &[Vec<i64>], columns: usize) -> Result<Hermite> {
         rows.iter().all(|r| r.len() == columns),
         "every row of the matrix has the given number of columns"
     );
-    let mut m: Vec<Vec<i128>> = rows
+    let mut m: Vec<Vec<BigInt>> = rows
         .iter()
-        .map(|row| row.iter().map(|&v| i128::from(v)).collect())
+        .map(|row| row.iter().map(|&v| BigInt::from_i64(v)).collect())
         .collect();
     let mut pivots = Vec::new();
     let mut row = 0;
@@ -95,37 +71,41 @@ pub(crate) fn hermite(rows: &[Vec<i64>], columns: usize) -> Result<Hermite> {
         if row == m.len() {
             break;
         }
-        // Gather the gcd of the column from `row` down into `row`: rows `row` and k become
-        // (s·r + t·rₖ, −y/g·r + x/g·rₖ), a combination of determinant (s·x + t·y)/g = 1.
-        for k in row + 1..m.len() {
-            let (x, y) = (m[row][column], m[k][column]);
-            if y == 0 {
-                continue;
+        // Euclid's algorithm on the column from `row` down, by unimodular row steps: the row with
+        // the least non-zero entry is swapped into `row`, and every row below is reduced by it to a
+        // remainder, until no entry below is left. Each pass makes the least entry smaller.
+        loop {
+            let least = (row..m.len())
+                .filter(|&k| !m[k][column].is_zero())
+                .min_by(|&a, &b| m[a][column].cmp_magnitude(&m[b][column]));
+            let Some(least) = least else { break };
+            m.swap(row, least);
+            let mut cleared = true;
+            for k in row + 1..m.len() {
+                if m[k][column].is_zero() {
+                    continue;
+                }
+                let (q, _) = m[k][column].div_rem_euclid(&m[row][column]);
+                subtract(&mut m, k, &q, row, column);
+                cleared &= m[k][column].is_zero();
             }
-            let (g, s, t) = extended_gcd(x, y)?;
-            let (a, b) = (y.checked_neg().ok_or_else(overflow)? / g, x / g);
-            for c in column..columns {
-                let (r, rk) = (m[row][c], m[k][c]);
-                m[row][c] = combine(s, r, t, rk)?;
-                m[k][c] = combine(a, r, b, rk)?;
+            if cleared {
+                break;
             }
         }
-        if m[row][column] == 0 {
+        if m[row][column].is_zero() {
             continue;
         }
-        if m[row][column] < 0 {
+        if m[row][column].is_negative() {
             for v in &mut m[row][column..] {
-                *v = v.checked_neg().ok_or_else(overflow)?;
+                *v = v.neg();
             }
         }
-        let pivot = m[row][column];
+        // The entries above the pivot into [0, pivot).
         for i in 0..row {
-            let q = m[i][column].div_euclid(pivot);
-            if q != 0 {
-                let minus_q = q.checked_neg().ok_or_else(overflow)?;
-                for c in column..columns {
-                    m[i][c] = combine(1, m[i][c], minus_q, m[row][c])?;
-                }
+            let (q, _) = m[i][column].div_rem_euclid(&m[row][column]);
+            if !q.is_zero() {
+                subtract(&mut m, i, &q, row, column);
             }
         }
         pivots.push(column);
@@ -133,16 +113,7 @@ pub(crate) fn hermite(rows: &[Vec<i64>], columns: usize) -> Result<Hermite> {
     }
     let basis = m[..pivots.len()]
         .iter()
-        .map(|r| {
-            r.iter()
-                .map(|&v| {
-                    i64::try_from(v)
-                        .ok()
-                        .filter(|&v| v != i64::MIN)
-                        .ok_or_else(overflow)
-                })
-                .collect()
-        })
+        .map(|r| r.iter().map(|v| v.to_i64().ok_or_else(overflow)).collect())
         .collect::<Result<_>>()?;
     Ok(Hermite { basis, pivots })
 }
@@ -421,6 +392,32 @@ mod tests {
         assert_eq!(h.basis, vec![vec![1, 0], vec![0, big]]);
         let h = hermite(&[vec![big, 1], vec![big - 1, 1]], 2).unwrap();
         assert_eq!(h.basis, vec![vec![1, 0], vec![0, 1]]);
+    }
+
+    #[test]
+    fn the_values_on_the_way_stay_small() {
+        // Seven generators of entries up to 602, whose form gathered row by row passed i128 (#54).
+        let a = vec![
+            vec![-8, -212, 0],
+            vec![476, -144, 402],
+            vec![562, -60, 0],
+            vec![419, -188, 407],
+            vec![206, -602, 108],
+            vec![159, 515, 522],
+            vec![-504, -22, -36],
+        ];
+        let h = hermite(&a, 3).unwrap();
+        assert!(is_hermite(&h));
+        assert_eq!(pivot_product(&h), index(&a, 3));
+        for row in &a {
+            assert!(in_span(&h, row));
+        }
+        // Generators near the end of the range whose lattice is small.
+        let big = i64::MAX;
+        let h = hermite(&[vec![big, big - 1], vec![big - 1, big - 2]], 2).unwrap();
+        assert_eq!(h.basis, vec![vec![1, 0], vec![0, 1]]);
+        let h = hermite(&[vec![big, 0, 0], vec![0, big, 0], vec![0, 0, big]], 3).unwrap();
+        assert_eq!(h.pivots, vec![0, 1, 2]);
     }
 
     fn matrix(m: usize, n: usize, size: i64) -> impl Strategy<Value = Vec<Vec<i64>>> {
