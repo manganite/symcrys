@@ -8,9 +8,12 @@
 //! it.
 
 use crate::error::{Error, Result};
+use crate::math::exact::{self, BigFraction, exactly};
 use crate::math::matrix::assert_small;
 use crate::math::normal_form::hermite;
 use crate::math::{Rational, Vector};
+
+const OPERATION: &str = "lattice of translations";
 
 /// A lattice of translations: the integer combinations of its basis vectors, which are the rows of
 /// a Hermite normal form (each with a positive pivot right of the pivot of the vector before, the
@@ -82,8 +85,33 @@ impl<const N: usize> TranslationLattice<N> {
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] where a component, or a value on the way to it, does not fit.
+    /// [`Error::Overflow`] where a component does not fit; every value on the way is exact.
     pub(crate) fn reduce(&self, t: &Vector<Rational, N>) -> Result<Vector<Rational, N>> {
+        exactly(
+            || self.reduce_rational(t),
+            || {
+                let r = self.reduce_exact(exact::components(t.components()));
+                exact::to_rationals(&r, OPERATION).map(Vector::new)
+            },
+        )
+    }
+
+    /// [`reduce`](Self::reduce) in exact fractions.
+    fn reduce_exact(&self, mut t: [BigFraction; N]) -> [BigFraction; N] {
+        for (b, &p) in self.basis.iter().zip(&self.pivots) {
+            let q = t[p].floor_quotient(b[p]);
+            if q.is_zero() {
+                continue;
+            }
+            for (x, &bj) in t.iter_mut().zip(b.components()) {
+                *x = x.minus_multiple(&q, bj);
+            }
+        }
+        t
+    }
+
+    /// [`reduce`](Self::reduce) in rationals, checked on the way.
+    fn reduce_rational(&self, t: &Vector<Rational, N>) -> Result<Vector<Rational, N>> {
         let mut t = *t;
         for (b, &p) in self.basis.iter().zip(&self.pivots) {
             // ⌊n / (m·d)⌋ for t_p = n/m and the pivot d, exact in i128.
@@ -96,7 +124,7 @@ impl<const N: usize> TranslationLattice<N> {
                 .ok()
                 .map(Rational::integer)
                 .ok_or(Error::Overflow {
-                    operation: "lattice of translations",
+                    operation: OPERATION,
                 })??;
             for (j, &bj) in b.components().iter().enumerate() {
                 t[j] = t[j].checked_sub(q.checked_mul(Rational::integer(bj)?)?)?;
@@ -105,17 +133,24 @@ impl<const N: usize> TranslationLattice<N> {
         Ok(t)
     }
 
-    /// Whether t is a vector of the lattice.
+    /// Whether t is a vector of the lattice, decided exactly, also where its representative does
+    /// not fit (−1/2 modulo (2⁶³ − 1)ℤ).
     ///
     /// # Errors
     ///
-    /// As [`reduce`](Self::reduce): the decision goes through the representative, so that it is
-    /// [`Error::Overflow`] where the representative does not fit (−1/2 modulo (2⁶³ − 1)ℤ).
+    /// None in fact; the `Result` is that of the checked arithmetic of its fast path.
     pub(crate) fn contains(&self, t: &Vector<Rational, N>) -> Result<bool> {
-        Ok(self.reduce(t)? == Vector::zero())
+        exactly(
+            || Ok(self.reduce_rational(t)? == Vector::zero()),
+            || {
+                let r = self.reduce_exact(exact::components(t.components()));
+                Ok(r.iter().all(BigFraction::is_zero))
+            },
+        )
     }
 
-    /// Whether s and t differ by a vector of the lattice.
+    /// Whether s and t differ by a vector of the lattice, decided exactly as
+    /// [`contains`](Self::contains) for s − t.
     ///
     /// # Errors
     ///
@@ -125,14 +160,23 @@ impl<const N: usize> TranslationLattice<N> {
         s: &Vector<Rational, N>,
         t: &Vector<Rational, N>,
     ) -> Result<bool> {
-        Ok(self.reduce(s)? == self.reduce(t)?)
+        exactly(
+            || Ok(self.reduce_rational(s)? == self.reduce_rational(t)?),
+            || {
+                let d = exact::difference(
+                    &exact::components(s.components()),
+                    &exact::components(t.components()),
+                );
+                Ok(self.reduce_exact(d).iter().all(BigFraction::is_zero))
+            },
+        )
     }
 
     /// Whether the lattice holds every vector of `other`.
     ///
     /// # Errors
     ///
-    /// As [`reduce`](Self::reduce).
+    /// As [`contains`](Self::contains).
     pub(crate) fn includes(&self, other: &Self) -> Result<bool> {
         for b in &other.basis {
             if !self.contains(&b.to_rational()?)? {
@@ -264,6 +308,31 @@ mod tests {
             TranslationLattice::<1>::new(&[Vector::new([i64::MIN])]),
             Err(Error::Overflow { .. })
         ));
+    }
+
+    #[test]
+    fn membership_is_decided_also_where_the_representative_does_not_fit() {
+        // −1/2 modulo (2⁶³ − 1)ℤ is 2⁶³ − 3/2, which does not fit: no vector of the lattice,
+        // equivalent to itself, not to −3/2 nor to 1/2.
+        let wide = TranslationLattice::<1>::new(&[Vector::new([i64::MAX])]).unwrap();
+        let half = Vector::new([r(-1, 2)]);
+        assert!(wide.reduce(&half).is_err());
+        assert_eq!(wide.contains(&half), Ok(false));
+        assert_eq!(wide.contains(&Vector::new([r(-i64::MAX, 1)])), Ok(true));
+        assert_eq!(wide.equivalent(&half, &half), Ok(true));
+        assert_eq!(wide.equivalent(&half, &Vector::new([r(-3, 2)])), Ok(false));
+        assert_eq!(wide.equivalent(&half, &Vector::new([r(1, 2)])), Ok(false));
+    }
+
+    #[test]
+    fn values_on_the_way_beyond_i64_are_exact() {
+        // The lattice of (1, 2⁶²): (5/2, 2⁶³ − 1) − 2·(1, 2⁶²) = (1/2, −1), though 2·2⁶² does
+        // not fit; (2, 2⁶³ − 1) is no vector of it.
+        let l = TranslationLattice::<2>::new(&[Vector::new([1, 1 << 62])]).unwrap();
+        let t = v2(r(5, 2), r(i64::MAX, 1));
+        assert_eq!(l.reduce(&t), Ok(v2(r(1, 2), r(-1, 1))));
+        assert_eq!(l.contains(&v2(r(2, 1), r(i64::MAX, 1))), Ok(false));
+        assert_eq!(l.equivalent(&t, &v2(r(1, 2), r(-1, 1))), Ok(true));
     }
 
     fn rational() -> impl Strategy<Value = Rational> {

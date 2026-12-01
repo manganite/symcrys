@@ -1,8 +1,9 @@
 //! Signed integers for exact intermediate values: of `64 · L` bits ([`Wide`]) for determinants, dot
 //! products and fractions of 64-bit integers and rationals that do not fit in `i128`, and of any
 //! length ([`BigInt`]) where the values on the way have no bound known in advance: an exact
-//! decision on floating-point input (the metric of a cell) and the Hermite normal form where its
-//! values on the way pass `i128`. They are never returned to a caller; a result is converted back
+//! decision on floating-point input (the metric of a cell), the Hermite normal form where its
+//! values on the way pass `i128`, and the exact fractions of `math::exact`, whose size grows with
+//! each step of a formula. They are never returned to a caller; a result is converted back
 //! to `i64`, `i128` or a reduced fraction, refused as an overflow, or a decision.
 //!
 //! Both compute on their limbs with the same functions. Every operation of a `Wide<L>` keeps its
@@ -620,6 +621,22 @@ impl BigInt {
         Self::normalized(self.negative, out)
     }
 
+    /// The greatest common divisor of the magnitudes, `gcd(0, b) = |b|`, by Euclid's algorithm.
+    pub(crate) fn gcd(&self, other: &Self) -> Self {
+        let (mut a, mut b) = (self.abs(), other.abs());
+        while !b.is_zero() {
+            let r = a.div_rem_euclid(&b).1;
+            a = b;
+            b = r;
+        }
+        a
+    }
+
+    /// The magnitude.
+    pub(crate) fn abs(&self) -> Self {
+        Self::normalized(false, self.magnitude.clone())
+    }
+
     /// The order of the magnitudes.
     pub(crate) fn cmp_magnitude(&self, other: &Self) -> Ordering {
         cmp_limbs(&self.magnitude, &other.magnitude)
@@ -683,6 +700,18 @@ mod tests {
         assert_eq!(big(1).shl(63).neg().to_i64(), None);
         assert_eq!(big(i64::MAX).neg().to_i64(), Some(-i64::MAX));
         assert_eq!(big(-7).to_i64(), Some(-7));
+    }
+
+    #[test]
+    fn the_greatest_common_divisor_of_integers_of_any_length() {
+        let big = |v: i64| BigInt::from_i64(v);
+        assert_eq!(big(0).gcd(&big(-6)), big(6));
+        assert_eq!(big(-12).gcd(&big(18)), big(6));
+        assert_eq!(big(7).gcd(&big(0)), big(7));
+        // gcd(3·2³⁰⁰, 6·2²⁰⁰ + 0) = 3·2²⁰⁰·gcd(2¹⁰⁰, 2) = 6·2²⁰⁰.
+        let a = big(3).shl(300);
+        let b = big(-6).shl(200);
+        assert_eq!(a.gcd(&b), big(6).shl(200));
     }
 
     #[test]

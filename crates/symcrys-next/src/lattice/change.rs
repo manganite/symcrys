@@ -2,6 +2,7 @@
 //! in floating point.
 
 use crate::error::{Error, Result};
+use crate::math::exact;
 use crate::math::fraction::{largest_denominator, simplest_within, written_fraction};
 use crate::math::matrix::assert_small;
 use crate::math::{Ext, Matrix, Rational, Vector, dot_ext, ext};
@@ -250,9 +251,9 @@ impl<const N: usize> CoordinateChange<N> {
         let linear = self.linear.checked_mul(&next.linear)?;
         let inverse = next.inverse.checked_mul(&self.inverse)?;
         let shift = match (&self.shift, &next.shift) {
-            (OriginShift::Exact(p), OriginShift::Exact(p2)) => {
-                OriginShift::Exact(p.checked_add(&self.linear.checked_apply(p2)?)?)
-            }
+            (OriginShift::Exact(p), OriginShift::Exact(p2)) => OriginShift::Exact(
+                exact::affine_image(&self.linear, p2, p, "change of coordinates")?,
+            ),
             (a, b) => {
                 let operation = "change of coordinates";
                 let (p, p2) = (
@@ -296,7 +297,7 @@ impl<const N: usize> CoordinateChange<N> {
                          image; use point_f64",
             });
         };
-        self.inverse.checked_apply(&x.checked_sub(p)?)
+        exact::image_of_difference(&self.inverse, x, p, "change of coordinates")
     }
 
     /// [`point`](Self::point) in floating point, for either kind of origin shift.
@@ -424,6 +425,30 @@ mod tests {
 
     fn z() -> Rational {
         Rational::ZERO
+    }
+
+    #[test]
+    fn values_on_the_way_beyond_i64_are_exact() {
+        let big = r(1 << 62, 1);
+        // P = diag(2, 1), p = (−2⁶², 0): x′ = Q(x − p) of x = (2⁶², 0) is (2⁶², 0), though
+        // x − p = (2⁶³, 0).
+        let p = Matrix::new([[r(2, 1), z()], [z(), r(1, 1)]]);
+        let change = CoordinateChange::new(p, Vector::new([-big, z()])).unwrap();
+        assert_eq!(
+            change.point(&Vector::new([big, z()])),
+            Ok(Vector::new([big, z()]))
+        );
+        // Followed by (I, (2⁶², 0)): p + P·p′ = (2⁶², 0), though P·p′ = (2⁶³, 0).
+        let next = CoordinateChange::new(
+            Matrix::new([[r(1, 1), z()], [z(), r(1, 1)]]),
+            Vector::new([big, z()]),
+        )
+        .unwrap();
+        let both = change.then(&next).unwrap();
+        assert_eq!(
+            both.origin_shift(),
+            &OriginShift::Exact(Vector::new([big, z()]))
+        );
     }
 
     #[test]

@@ -2,6 +2,7 @@
 //! and vectors of any small dimension, checked arithmetic, normal forms of integer matrices, and the
 //! validated tolerances of comparisons.
 
+pub(crate) mod exact;
 mod float;
 pub(crate) mod fraction;
 pub(crate) mod integer;

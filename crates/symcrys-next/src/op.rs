@@ -6,14 +6,15 @@
 //! the lattice basis. The product (W₁, w₁)(W₂, w₂) is (W₁W₂, W₁w₂ + w₁), the operation (W₂, w₂)
 //! applied first: (W₁, w₁) applied to W₂x + w₂.
 //!
-//! The arithmetic is exact. An [`Error::Overflow`] means that an entry of the result, or a value
-//! on the way to it (a product or partial sum of the rational arithmetic), does not fit.
+//! The arithmetic is exact, every value on the way included. An [`Error::Overflow`] means that an
+//! entry of the result does not fit.
 
 use std::fmt::Debug;
 use std::hash::Hash;
 
 use crate::error::{Error, Result};
 use crate::lattice::{CoordinateChange, OriginShift};
+use crate::math::exact;
 use crate::math::matrix::assert_small;
 use crate::math::{Ext, Matrix, Rational, Vector, dot_ext, ext};
 
@@ -109,10 +110,7 @@ impl<const N: usize> sealed::TranslationPart<N> for Vector<Rational, N> {
         Vector::zero()
     }
     fn compose(&self, linear: &Matrix<i64, N>, other: &Self) -> Result<Self> {
-        linear
-            .to_rational()?
-            .checked_apply(other)?
-            .checked_add(self)
+        exact::affine_image(&linear.to_rational()?, other, self, OPERATION)
     }
     fn inverse(&self, inverse: &Matrix<i64, N>) -> Result<Self> {
         Ok(-inverse.to_rational()?.checked_apply(self)?)
@@ -213,7 +211,7 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] where an entry, or a value on the way to it, does not fit.
+    /// [`Error::Overflow`] where an entry does not fit; every value on the way is exact.
     pub fn compose(&self, other: &Self) -> Result<Self> {
         Ok(Self {
             linear: self.linear.checked_mul(&other.linear)?,
@@ -233,7 +231,7 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] where an entry, or a value on the way to it, does not fit.
+    /// [`Error::Overflow`] where an entry does not fit; every value on the way is exact.
     pub fn inverse(&self) -> Result<Self> {
         let linear = self.linear.unimodular_inverse()?;
         Ok(Self {
@@ -247,12 +245,14 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] where a component, or a value on the way to it, does not fit.
+    /// [`Error::Overflow`] where a component does not fit; every value on the way is exact.
     pub fn point(&self, x: &Vector<Rational, N>) -> Result<Vector<Rational, N>> {
-        self.linear
-            .to_rational()?
-            .checked_apply(x)?
-            .checked_add(&sealed::TranslationPart::vector(&self.translation))
+        exact::affine_image(
+            &self.linear.to_rational()?,
+            x,
+            &sealed::TranslationPart::vector(&self.translation),
+            OPERATION,
+        )
     }
 
     /// The image Wx + w of the point x in floating point: the entries of W and of w converted to
@@ -323,9 +323,9 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     ///
     /// [`Error::InvalidInput`] where the origin shift is in floating point (the change of an
     /// operation is exact), and where W′ is not an integer matrix: P is then no change between
-    /// bases of a lattice that the operation keeps; [`Error::Overflow`] where an entry, or a
-    /// value on the way to it (P⁻¹W, (W − I)p), does not fit, which is decided before whether W′
-    /// is an integer matrix.
+    /// bases of a lattice that the operation keeps; [`Error::Overflow`] where an entry of W′ or w′
+    /// does not fit, which is decided after whether W′ is an integer matrix. Every value on the way
+    /// (P⁻¹W, (W − I)p) is exact.
     pub fn transformed(&self, change: &CoordinateChange<N>) -> Result<AffineOp<N, T>> {
         let OriginShift::Exact(p) = change.origin_shift() else {
             return Err(Error::InvalidInput {
@@ -336,18 +336,19 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
         };
         let q = change.inverse_linear_part();
         let w = self.linear.to_rational()?;
-        let linear = q
-            .checked_mul(&w)?
-            .checked_mul(change.linear_part())?
-            .to_integer()
-            .ok_or(Error::InvalidInput {
+        let linear = exact::conjugated(q, &w, change.linear_part(), OPERATION)?.ok_or(
+            Error::InvalidInput {
                 operation: OPERATION,
                 reason: "the operation is not an integer matrix in the new basis: the change of \
                          basis P is no change between bases of a lattice the operation keeps",
-            })?;
-        let shifted = w.checked_apply(p)?.checked_sub(p)?;
-        let translation = q.checked_apply(
-            &sealed::TranslationPart::vector(&self.translation).checked_add(&shifted)?,
+            },
+        )?;
+        let translation = exact::shifted_translation(
+            q,
+            &w,
+            &sealed::TranslationPart::vector(&self.translation),
+            p,
+            OPERATION,
         )?;
         Ok(SymOp {
             linear,
@@ -404,6 +405,74 @@ mod tests {
 
     fn point_op(rows: [[i64; 3]; 3]) -> PointOp<3> {
         SymOp::new(Matrix::new(rows), (), NonMagnetic).unwrap()
+    }
+
+    #[test]
+    fn values_on_the_way_beyond_i64_are_exact() {
+        let big = r(1 << 62, 1);
+        let zero = Rational::ZERO;
+        // P = [[1, −(2⁶³ − 1)], [0, 1]] and W = [[1, 1], [0, 1]] commute, so W′ = W, though Q·W
+        // has the entry 2⁶³.
+        let p = Matrix::new([[r(1, 1), r(-i64::MAX, 1)], [zero, r(1, 1)]]);
+        let change = CoordinateChange::of_basis(p).unwrap();
+        let w = SymOp::new(Matrix::new([[1, 1], [0, 1]]), (), NonMagnetic).unwrap();
+        assert_eq!(
+            w.transformed(&change).unwrap().linear_part(),
+            w.linear_part()
+        );
+        // P = I, p = (2⁶², 0), W = diag(−1, 1), w = (2⁶², 0): w′ = (−2⁶², 0), though
+        // Wp − p = −2⁶³.
+        let change = CoordinateChange::new(
+            Matrix::new([[r(1, 1), zero], [zero, r(1, 1)]]),
+            Vector::new([big, zero]),
+        )
+        .unwrap();
+        let op = SymOp::new(
+            Matrix::new([[-1, 0], [0, 1]]),
+            Vector::new([big, zero]),
+            NonMagnetic,
+        )
+        .unwrap();
+        let t = op.transformed(&change).unwrap();
+        assert_eq!(t.translation_part(), &Vector::new([-big, zero]));
+        // Wx + w: Wx = (2⁶³, 2⁶²), w = (−2⁶², 0).
+        let shear = SymOp::new(
+            Matrix::new([[1, 1], [0, 1]]),
+            Vector::new([-big, zero]),
+            NonMagnetic,
+        )
+        .unwrap();
+        assert_eq!(
+            shear.point(&Vector::new([big, big])),
+            Ok(Vector::new([big, big]))
+        );
+        // W₁w₂ + w₁ in the product: W₁w₂ = (2⁶³, 2⁶²), w₁ = (−2⁶², 0).
+        let other = SymOp::new(
+            Matrix::new([[1, 0], [0, 1]]),
+            Vector::new([big, big]),
+            NonMagnetic,
+        )
+        .unwrap();
+        let product = shear.compose(&other).unwrap();
+        assert_eq!(product.linear_part(), &Matrix::new([[1, 1], [0, 1]]));
+        assert_eq!(product.translation_part(), &Vector::new([big, big]));
+        // A result that does not fit is still an overflow, and a W′ that is not an integer matrix
+        // is refused as such, before its size is looked at.
+        assert!(matches!(
+            shear.point(&Vector::new([r(i64::MAX, 1), r(i64::MAX, 1)])),
+            Err(Error::Overflow { .. })
+        ));
+        // P = diag(2, 2⁻⁶²): W′ of the swap has the entries 2⁻⁶³ and 2⁶³, neither of which fits,
+        // and the first is no integer.
+        let half =
+            CoordinateChange::of_basis(Matrix::new([[r(2, 1), zero], [zero, r(1, 1 << 62)]]))
+                .unwrap();
+        assert!(matches!(
+            SymOp::new(Matrix::new([[0, 1], [1, 0]]), (), NonMagnetic)
+                .unwrap()
+                .transformed(&half),
+            Err(Error::InvalidInput { .. })
+        ));
     }
 
     #[test]
