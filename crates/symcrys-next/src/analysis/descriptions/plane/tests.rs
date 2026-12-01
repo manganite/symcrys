@@ -173,3 +173,20 @@ fn the_point_groups_describe_every_setting() {
     }
     assert_eq!(counted, 54);
 }
+
+#[test]
+fn a_glide_and_a_location_that_fit_are_given_where_a_sum_on_the_way_does_not() {
+    // y + 2⁶², x + 2⁶²: t + W·t = (2⁶³, 2⁶³) does not fit, the glide (2⁶², 2⁶²) and the line
+    // x,x do.
+    let big = Rational::integer(1 << 62).unwrap();
+    let d = describe_plane(&op([[0, 1], [1, 0]], [big, big])).unwrap();
+    assert_eq!(d.kind, AffineOperationKind::GlideReflection);
+    assert_eq!(d.glide, Some(Vector::new([big, big])));
+    assert_eq!(d.location.unwrap().to_string(), "x,x");
+    // −y + 2⁶², x − 2⁶²: the fourfold rotation about (2⁶², 0), where w₁ − w₂ = 2⁶³ on the way.
+    let d = describe_plane(&op([[0, -1], [1, 0]], [big, -big])).unwrap();
+    assert_eq!(
+        d.location.unwrap().constant,
+        Vector::new([big, Rational::ZERO])
+    );
+}

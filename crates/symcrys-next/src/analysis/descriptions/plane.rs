@@ -7,8 +7,9 @@
 use super::{OperationDescription, OperationKind, Sense};
 use crate::catalogue::{Cache, PlaneGroup, PlanePointGroup, Setting};
 use crate::error::{Error, Result};
-use crate::lattice::indices::reduce;
 use crate::lattice::{Coordinates, Uvw};
+use crate::math::exact::{self, BigFraction, exactly};
+use crate::math::integer::{fit_i64, reduce_i128};
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, plane_rotation_order};
 
@@ -103,41 +104,138 @@ fn not_crystallographic() -> Error {
     }
 }
 
-/// The shortest lattice vector along a non-zero column of a 2 × 2 integer matrix of rank 1, its
-/// first non-zero component positive.
-fn primitive_column(m: &Matrix<i64, 2>) -> Result<[i64; 2]> {
-    let rows = m.rows();
-    let column = if rows[0][0] != 0 || rows[1][0] != 0 {
-        [rows[0][0], rows[1][0]]
-    } else {
-        [rows[0][1], rows[1][1]]
-    };
-    let reduced = reduce(column)?;
-    let sign = reduced.iter().find(|&&x| x != 0).map_or(1, |x| x.signum());
-    // A reduced component is above −2⁶³, so its negation fits.
-    Ok(reduced.map(|x| sign * x))
+/// The entries of d·I + f·W, exact in `i128`: every entry of W is below 2⁶³ in magnitude.
+fn combination(d: i128, f: i128, w: &Matrix<i64, 2>) -> [[i128; 2]; 2] {
+    let rows = w.rows();
+    std::array::from_fn(|i| {
+        std::array::from_fn(|j| f * i128::from(rows[i][j]) + if i == j { d } else { 0 })
+    })
 }
 
-/// s·I + f·W for s, f = ±1, checked.
-fn combination(s: i64, f: i64, w: &Matrix<i64, 2>) -> Result<Matrix<i64, 2>> {
+/// The shortest lattice vector along a non-zero column of a 2 × 2 integer matrix of rank 1, its
+/// first non-zero component positive.
+///
+/// # Errors
+///
+/// [`Error::Overflow`] where a component of it does not fit.
+fn primitive_column(m: [[i128; 2]; 2]) -> Result<[i64; 2]> {
+    let column = if m[0][0] != 0 || m[1][0] != 0 {
+        [m[0][0], m[1][0]]
+    } else {
+        [m[0][1], m[1][1]]
+    };
+    let reduced = reduce_i128(column).ok_or(Error::ZeroVector {
+        operation: OPERATION,
+    })?;
+    let sign = reduced.iter().find(|&&x| x != 0).map_or(1, |x| x.signum());
+    let mut out = [0; 2];
+    for (o, x) in out.iter_mut().zip(reduced) {
+        // A component is at most 2⁶³ + 1 in magnitude, so its negation is exact.
+        *o = fit_i64(sign * x).ok_or_else(overflow)?;
+    }
+    Ok(out)
+}
+
+/// An integer as an exact fraction.
+fn fraction(x: i64) -> Result<BigFraction> {
+    Ok(BigFraction::of(Rational::integer(x)?))
+}
+
+/// The matrix d·I + f·W as exact fractions.
+fn fractions(d: i64, f: i64, w: &Matrix<i64, 2>) -> Result<exact::Rows<2>> {
     let rows = w.rows();
-    let mut out = [[0_i64; 2]; 2];
-    for (i, row) in out.iter_mut().enumerate() {
-        for (j, x) in row.iter_mut().enumerate() {
-            let entry = rows[i][j].checked_mul(f).ok_or_else(overflow)?;
-            *x = if i == j {
-                entry.checked_add(s).ok_or_else(overflow)?
-            } else {
-                entry
-            };
+    let entry = |i: usize, j: usize| -> Result<BigFraction> {
+        let delta = fraction(if i == j { d } else { 0 })?;
+        Ok(delta.add(&fraction(rows[i][j])?.mul(&fraction(f)?)))
+    };
+    Ok([[entry(0, 0)?, entry(0, 1)?], [entry(1, 0)?, entry(1, 1)?]])
+}
+
+/// The matrix d·I + f·W in rationals, where its entries fit.
+fn rationals(d: i64, f: i64, w: &Matrix<i64, 2>) -> Result<Matrix<Rational, 2>> {
+    let m = combination(d.into(), f.into(), w);
+    let mut out = [[Rational::ZERO; 2]; 2];
+    for (o, row) in out.iter_mut().zip(m) {
+        for (x, v) in o.iter_mut().zip(row) {
+            *x = Rational::integer(fit_i64(v).ok_or_else(overflow)?)?;
         }
     }
     Ok(Matrix::new(out))
 }
 
-/// I − W.
-fn identity_minus(w: &Matrix<i64, 2>) -> Result<Matrix<i64, 2>> {
-    combination(1, -1, w)
+/// The centre of a rotation (W, t) of order above 1: p = (I − W)⁻¹t, that is adj(I − W)·t over
+/// det(I − W) = 2 − trace W. Exact: where a value on the way does not fit, it is computed again in
+/// fractions of integers of any length, so that an overflow means that the centre does not fit.
+fn centre(w: &Matrix<i64, 2>, t: &Vector<Rational, 2>) -> Result<Vector<Rational, 2>> {
+    exactly(
+        || rationals(1, -1, w)?.inverse()?.checked_apply(t),
+        || {
+            let [[a, b], [c, d]] = fractions(1, -1, w)?;
+            let zero = BigFraction::of(Rational::ZERO);
+            let adjugate = [[d, zero.sub(&b)], [zero.sub(&c), a]];
+            // det(I − W) = 2 − trace W, 1 to 4 for a crystallographic rotation.
+            let scale = BigFraction::of(Rational::integer(2 - w.trace()?)?.recip()?);
+            let image = exact::image(&adjugate, &exact::components(t.components()));
+            let centre = image.map(|x| x.mul(&scale));
+            exact::to_rationals(&centre, OPERATION).map(Vector::new)
+        },
+    )
+}
+
+/// The glide vector g = ½(I + W)·t of a reflection or glide reflection (W, t), and the point of
+/// its line, the points p with (I − W)p = t − g = ½(I − W)·t, on y = 0, or on x = 0 for a line
+/// along a. Exact as [`centre`]: an overflow means that g or the point does not fit.
+fn line(
+    w: &Matrix<i64, 2>,
+    t: &Vector<Rational, 2>,
+) -> Result<(Vector<Rational, 2>, Vector<Rational, 2>)> {
+    // (I − W) has rank 1; its non-zero row i, (α, β), gives α·x + β·y = s_i on the line, which
+    // meets y = 0 unless α = 0, a line along a.
+    let a = combination(1, -1, w);
+    let i = usize::from(a[0] == [0, 0]);
+    let along_a = a[i][0] == 0;
+    exactly(
+        || {
+            let half = Rational::new(1, 2)?;
+            let scaled = |v: Vector<Rational, 2>| -> Result<Vector<Rational, 2>> {
+                let [x, y] = *v.components();
+                Ok(Vector::new([x.checked_mul(half)?, y.checked_mul(half)?]))
+            };
+            let glide = scaled(rationals(1, 1, w)?.checked_apply(t)?)?;
+            let s = scaled(rationals(1, -1, w)?.checked_apply(t)?)?;
+            let coefficient = Rational::integer(
+                fit_i64(if along_a { a[i][1] } else { a[i][0] }).ok_or_else(overflow)?,
+            )?;
+            let on_line = s.components()[i].checked_div(coefficient)?;
+            let point = if along_a {
+                [Rational::ZERO, on_line]
+            } else {
+                [on_line, Rational::ZERO]
+            };
+            Ok((glide, Vector::new(point)))
+        },
+        || {
+            let half = BigFraction::of(Rational::new(1, 2)?);
+            let tt = exact::components(t.components());
+            let glide = exact::image(&fractions(1, 1, w)?, &tt).map(|x| x.mul(&half));
+            let s = exact::image(&fractions(1, -1, w)?, &tt).map(|x| x.mul(&half));
+            let row = &fractions(1, -1, w)?[i];
+            let coefficient = if along_a { &row[1] } else { &row[0] };
+            let on_line = s[i].div(coefficient).ok_or(Error::ZeroVector {
+                operation: OPERATION,
+            })?;
+            let zero = BigFraction::of(Rational::ZERO);
+            let point = if along_a {
+                [zero, on_line]
+            } else {
+                [on_line, zero]
+            };
+            Ok((
+                Vector::new(exact::to_rationals(&glide, OPERATION)?),
+                Vector::new(exact::to_rationals(&point, OPERATION)?),
+            ))
+        },
+    )
 }
 
 /// The description of the linear part W of an operation of the plane: kind, n, sense, and for a
@@ -179,7 +277,7 @@ pub(crate) fn describe_plane_point(w: &Matrix<i64, 2>) -> Result<OperationDescri
         }
         // det W = −1 and trace W = 0 give W² = I (Cayley–Hamilton): a reflection.
         -1 if w.trace()? == 0 => {
-            let normal = primitive_column(&combination(-1, 1, w)?)?;
+            let normal = primitive_column(combination(-1, 1, w))?;
             Ok(OperationDescription {
                 kind: OperationKind::Reflection,
                 n: 2,
@@ -222,8 +320,7 @@ pub(crate) fn describe_plane(op: &AffineOp<2>) -> Result<AffineOperationDescript
         )),
         // A point operation of the plane without an axis besides the identity is a rotation.
         (_, None) => {
-            // det(I − W) = 2 − trace W ≠ 0 for a rotation of order above 1.
-            let centre = identity_minus(w)?.inverse()?.checked_apply(&t)?;
+            let centre = centre(w, &t)?;
             let location = Coordinates {
                 linear: Matrix::zero(),
                 constant: centre,
@@ -237,38 +334,14 @@ pub(crate) fn describe_plane(op: &AffineOp<2>) -> Result<AffineOperationDescript
         }
         // Only a reflection has an axis in the plane.
         (_, Some(_)) => {
-            let image = w.to_rational()?.checked_apply(&t)?;
-            let half = Rational::new(1, 2)?;
-            let sum = t.checked_add(&image)?;
-            let glide = Vector::new([
-                sum.components()[0].checked_mul(half)?,
-                sum.components()[1].checked_mul(half)?,
-            ]);
-            let s = t.checked_sub(&glide)?;
-            let direction = primitive_column(&combination(1, 1, w)?)?;
-            // (I − W) has rank 1; a non-zero row (α, β) of it gives α·x + β·y = s_i on the line,
-            // which meets y = 0 unless α = 0, a line along a.
-            let a = identity_minus(w)?;
-            let i = usize::from(a.rows()[0] == [0, 0]);
-            let [alpha, beta] = a.rows()[i];
-            let s_i = s.components()[i];
-            let point = if alpha == 0 {
-                [
-                    Rational::default(),
-                    s_i.checked_div(Rational::integer(beta)?)?,
-                ]
-            } else {
-                [
-                    s_i.checked_div(Rational::integer(alpha)?)?,
-                    Rational::default(),
-                ]
-            };
+            let (glide, point) = line(w, &t)?;
+            let direction = primitive_column(combination(1, 1, w))?;
             let column = usize::from(direction[0] == 0);
             let location = Coordinates {
                 linear: Matrix::new(std::array::from_fn(|r| {
                     std::array::from_fn(|c| if c == column { direction[r] } else { 0 })
                 })),
-                constant: Vector::new(point),
+                constant: point,
             };
             let (kind, glide) = if glide == zero {
                 (AffineOperationKind::Reflection, None)

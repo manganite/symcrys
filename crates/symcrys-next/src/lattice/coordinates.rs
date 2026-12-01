@@ -13,7 +13,14 @@ use crate::math::{Matrix, Rational, Vector};
 /// of M are the coefficients and c the constant terms. Without constant terms they are the
 /// positions of a point group; with them they are the positions and the locations of the symmetry
 /// elements of a group with translations. A coordinate with a coefficient `i64::MIN` is written but
-/// not read back.
+/// not read back. `N` is 2 or 3; reading, writing and [`from_linear`](Self::from_linear) refuse
+/// any other dimension at compile time:
+///
+/// ```compile_fail
+/// use symcrys_next::lattice::Coordinates;
+///
+/// let four: Coordinates<4> = "x,y,z,0".parse().unwrap();
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub struct Coordinates<const N: usize = 3> {
@@ -32,9 +39,21 @@ pub type CoordinateDoublet = Coordinates<2>;
 /// The letters of the parameters, in their order.
 const LETTERS: [char; 3] = ['x', 'y', 'z'];
 
+/// Refuses, at compile time, a dimension other than 2 and 3: ITA writes coordinates in the plane
+/// and in space, with the parameters x, y and z.
+const fn assert_plane_or_space<const N: usize>() {
+    const {
+        assert!(
+            N == 2 || N == 3,
+            "coordinates are written in two and three dimensions"
+        );
+    };
+}
+
 impl<const N: usize> Coordinates<N> {
     /// The coordinates M·(x, y, z) without constant terms.
     pub fn from_linear(linear: Matrix<i64, N>) -> Self {
+        assert_plane_or_space::<N>();
         Self {
             linear,
             constant: Vector::new([Rational::default(); N]),
@@ -47,6 +66,7 @@ impl<const N: usize> fmt::Display for Coordinates<N> {
     /// than ±1 before its letter, then the constant term, `0` for a coordinate without terms:
     /// `-x+y,-x,z`, `x,2x,0`, `x+1/2,-x`, `1/4,y`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        assert_plane_or_space::<N>();
         for (i, (row, constant)) in self
             .linear
             .rows()
@@ -110,19 +130,12 @@ fn read_coordinate<const N: usize>(
         let digits = after.bytes().take_while(u8::is_ascii_digit).count();
         let next = after[digits..].chars().next();
         if next == Some('/') || next.is_none() || matches!(next, Some('+' | '-')) {
-            // A constant term: an integer or a fraction n/d, at most one per coordinate.
-            let end = after
-                .char_indices()
-                .skip(digits + 1)
-                .find(|&(_, c)| c == '+' || c == '-')
-                .map_or(after.len(), |(i, _)| i);
-            let text = &after[..end];
-            if digits == 0 || constant.is_some() || text.ends_with('/') {
-                return Err(error());
-            }
-            if let Some((_, d)) = text.split_once('/')
-                && (d.is_empty() || !d.bytes().all(|b| b.is_ascii_digit()))
-            {
+            // A constant term, an integer or a fraction n/d, ends the coordinate, as `Display`
+            // writes it: whatever follows it is refused.
+            let text = after;
+            let (numerator, denominator) = text.split_once('/').unwrap_or((text, "1"));
+            let decimal = |d: &str| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit());
+            if !decimal(numerator) || !decimal(denominator) {
                 return Err(error());
             }
             let value: Rational = text.parse().map_err(|_| error())?;
@@ -130,7 +143,7 @@ fn read_coordinate<const N: usize>(
                 return Err(error());
             }
             constant = Some(if sign < 0 { -value } else { value });
-            rest = &after[end..];
+            rest = "";
             continue;
         }
         let coefficient: i64 = if digits == 0 {
@@ -157,13 +170,14 @@ impl<const N: usize> FromStr for Coordinates<N> {
 
     /// Reads coordinates as [`Display`](fmt::Display) writes them, spaces allowed around the
     /// commas: `N` coordinates separated by commas, each a sum of terms such as `x`, `-2y` and at
-    /// most one constant term such as `1/2` or `-1/4`, or `0`. The parameters are x and y in the
+    /// most one constant term such as `1/2` or `-1/4`, last, or `0`. The parameters are x and y in the
     /// plane, x, y and z in three dimensions.
     ///
     /// # Errors
     ///
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
+        assert_plane_or_space::<N>();
         let error = || Error::Parse {
             input: text.to_string(),
             expected: if N == 2 {
@@ -173,7 +187,7 @@ impl<const N: usize> FromStr for Coordinates<N> {
             },
         };
         let parts: Vec<&str> = text.split(',').map(str::trim).collect();
-        if parts.len() != N || N > LETTERS.len() {
+        if parts.len() != N {
             return Err(error());
         }
         let mut rows = [[0_i64; N]; N];

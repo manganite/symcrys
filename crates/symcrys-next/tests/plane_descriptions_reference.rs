@@ -208,13 +208,21 @@ fn the_plane_point_groups_4mm_and_6mm_have_the_seitz_symbols_of_tables_1_4_2_4_a
     ] {
         let rows = seitz_rows(&document, table);
         let s = point_group.default_setting();
-        let lines = plane.default_setting().describe_operations();
+        let symmorphic = plane.default_setting();
+        let lines = symmorphic.describe_operations();
         assert_eq!(rows.len(), s.operations().len(), "{table}");
+        assert_eq!(rows.len(), symmorphic.operations().len(), "{table}");
         for (i, (w, orientation, seitz)) in rows.iter().enumerate() {
             // The sequence is that of the general position of p4mm and p6mm.
             assert_eq!(s.operations()[i].linear_part(), &Matrix::new(*w), "{table}");
             assert_eq!(&s.describe_operations()[i].to_string(), seitz, "{table}");
-            // The orientation of a mirror line is its location in the symmorphic plane group.
+            // The orientation of a mirror line is its location in the symmorphic plane group,
+            // whose operation i has the same W.
+            assert_eq!(
+                symmorphic.operations()[i].linear_part(),
+                &Matrix::new(*w),
+                "{table}"
+            );
             if !orientation.is_empty() {
                 let location = lines[i].location.expect("a mirror line has a location");
                 assert_eq!(&location.to_string(), orientation, "{table}");
