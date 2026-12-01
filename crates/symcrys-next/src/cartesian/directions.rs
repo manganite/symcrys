@@ -5,7 +5,7 @@
 
 use super::group::CartesianGroup;
 use super::operation::{IDENTITY, Rows, distance, mul, transpose};
-use crate::error::{Error, Result, ToleranceDefect};
+use crate::error::{Error, Result};
 use crate::math::Vector;
 use crate::op::{TimeReversal, time_reversal_product};
 use crate::tolerances::{
@@ -33,7 +33,7 @@ pub struct CartesianSiteSymmetry {
 #[must_use]
 pub struct CartesianOrbitEntry {
     /// The image of the direction set onto its element, a unit vector.
-    pub direction: Vector<f64, 3>,
+    pub image: Vector<f64, 3>,
     /// The 0-based indices of the elements in
     /// [`exact_operations`](CartesianGroup::exact_operations) that map the direction onto it,
     /// ascending.
@@ -143,9 +143,10 @@ impl<T: TimeReversal> CartesianGroup<T> {
     fn check_direction_tolerance(&self, tolerance: Tolerance<Directions>) -> Result<()> {
         let deviation = self.operator_deviation();
         if tolerance.value() < deviation {
-            return Err(Error::NoGroupWithin(ToleranceDefect::BelowDeviation {
+            return Err(Error::ToleranceBelowDeviation {
+                tolerance: tolerance.value(),
                 deviation,
-            }));
+            });
         }
         Ok(())
     }
@@ -153,14 +154,18 @@ impl<T: TimeReversal> CartesianGroup<T> {
     /// The site symmetry of a Cartesian direction (any non-zero vector, a face normal): of the
     /// symmetry elements of the group made exact (the whole space, a mirror plane, a rotation axis)
     /// whose distance ‖v − Pv‖ to the unit vector v is below the tolerance, the one fixed by the
-    /// most elements, of equal ones the nearest; the direction set onto it. Time reversal does not
-    /// move a direction.
+    /// most elements, of equal ones the nearest; the direction set onto it. The rule applies to the
+    /// direction given: the direction set onto its element can lie within the tolerance of a more
+    /// special one, so its site symmetry is not to be taken again at the tolerance. Time reversal
+    /// does not move a direction. An element perpendicular to the direction is no candidate, also
+    /// at a tolerance near 1. At a tolerance below the rounding of the projectors (about 10⁻¹⁶),
+    /// an exact direction such as (1/2, √3/2, 0) can miss its element.
     ///
     /// # Errors
     ///
     /// [`Error::ZeroVector`] and [`Error::NotFinite`] for such a direction;
-    /// [`Error::NoGroupWithin`] with [`ToleranceDefect::BelowDeviation`] for a tolerance below the
-    /// deviation of the caller's operations from the group made exact.
+    /// [`Error::ToleranceBelowDeviation`] for a tolerance below the deviation of the caller's
+    /// operations from the group made exact.
     pub fn site_symmetry(
         &self,
         direction: &Vector<f64, 3>,
@@ -179,6 +184,10 @@ impl<T: TimeReversal> CartesianGroup<T> {
         let mut best: Option<(Vec<usize>, f64, [f64; 3])> = None;
         for (p, fixing) in self.symmetry_elements() {
             let projected = apply(&p, v);
+            // An element perpendicular to v holds no direction near it.
+            if projected.iter().all(|&x| x == 0.0) {
+                continue;
+            }
             let d = (0..3)
                 .map(|i| (v[i] - projected[i]).powi(2))
                 .sum::<f64>()
@@ -254,7 +263,7 @@ impl<T: TimeReversal> CartesianGroup<T> {
             }
             let image = apply(ops[i].matrix().rows(), site.direction.components());
             entries.push(CartesianOrbitEntry {
-                direction: Vector::new(image)
+                image: Vector::new(image)
                     .normalize()
                     .expect("the image of a unit vector is not zero"),
                 operations: coset,

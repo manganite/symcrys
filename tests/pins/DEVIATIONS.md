@@ -92,17 +92,23 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
 
 - A caller's Cartesian operations are a `CartesianGroup`, checked, closed and made exact once,
   where symcrys repeats this in each of `pointGroupOf`, `isCentrosymmetricOf`,
-  `isEnantiomorphicOf`. Its closure is bounded by 240 elements (the icosahedral groups with time
-  reversal), where symcrys refuses more than 200; the group is made exact also beyond 96 elements,
-  where `pointGroupOf` of symcrys answers `undefined` without trying, so that such a list that does
-  not settle is refused here. A list is described as a group only where it closes into one
+  `isEnantiomorphicOf`, `siteSymmetryOf` and `orbitOf`. Its closure is bounded by 240 elements
+  (the icosahedral groups with time reversal), where symcrys refuses more than 200; the group is
+  made exact also beyond 96 elements, where `pointGroupOf` of symcrys answers `undefined` without
+  trying, so that such a list that does not settle is refused here. The identification gives
+  besides key and setting the orientation R that turns the default setting onto the caller's
+  frame, and the correspondence of the caller's operations, in any orientation. The refusals are
+  typed (`Error::NotOrthogonal`, `Error::NotCrystallographic`, `Error::NoGroupWithin`,
+  `Error::ToleranceBelowDeviation`). A list is described as a group only where it closes into one
   (`CartesianGroup::describe_operations`); a list that generates an infinite group, which
-  `describeOperationsOf` describes, is described operation by operation (`CartesianOp::describe`). The site symmetry and orbit of a Cartesian
-  direction (`CartesianGroup::site_symmetry`, `orbit`) index the elements of the group made exact;
-  where the caller's list is the whole group, each operation once, it keeps its order and these are
-  the caller's indices, as in `siteSymmetryOf` and `orbitOf`, and a list of generators is answered
-  too, where symcrys requires the whole group. The identification gives besides key and setting the orientation R
-  that turns the default setting onto the caller's frame, and the correspondence of the caller's
-  operations, in any orientation. The refusals are typed (`Error::NotOrthogonal`,
-  `Error::NotCrystallographic`, `Error::NoGroupWithin`). Covered by
+  `describeOperationsOf` describes, is described operation by operation (`CartesianOp::describe`).
+  The site symmetry and orbit of a Cartesian direction (`CartesianGroup::site_symmetry`, `orbit`)
+  index the elements of the group made exact: where the caller's list is the whole group, each
+  operation once, it keeps its order and these are the caller's indices, as in `siteSymmetryOf`
+  and `orbitOf`; a list of generators or one that repeats an operation is answered too, where
+  symcrys requires the whole group; and the empty list is the group of the identity, whose site
+  symmetry is `[0]`, where symcrys answers `[]`. The group is built with a tolerance for operations
+  and asked with one for directions; symcrys takes the first from the second. An element
+  perpendicular to the direction is no candidate, where symcrys at a tolerance near 1 can give a
+  direction of `NaN` (manganite/symcrys#350). Covered by
   `crates/symcrys-next/tests/cartesian_pins.rs` and `crates/symcrys-next/src/cartesian/tests.rs`.

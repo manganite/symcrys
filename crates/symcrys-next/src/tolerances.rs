@@ -101,7 +101,8 @@ pub const ORIENTATION_MATCH: f64 = 1e-6;
 
 /// Two projectors onto fixed spaces, or a product of an exact operation with a projector and the
 /// projector, are equal within this per entry; an entry of a projector within this of zero is
-/// zero.
+/// zero; a power of an exact operation, or an operation, within this of the identity is the
+/// identity.
 pub const FIXED_SPACE_MATCH: f64 = 1e-9;
 
 /// A product of two elements of a group made exact is matched with an element within this per

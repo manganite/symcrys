@@ -297,7 +297,7 @@ fn check_directions<T: TimeReversal>(
         assert_eq!(orbit.len(), pinned.len(), "{what}");
         for (e, p) in orbit.iter().zip(pinned) {
             assert_eq!(e.operations, indices(&p["operations"]), "{what}");
-            close_to(e.direction.components(), &p["direction"], what);
+            close_to(e.image.components(), &p["direction"], what);
         }
     }
 }

@@ -2,7 +2,7 @@
 //! identified with a point group of the catalogue, its setting and its orientation.
 
 use super::directions::operator_norm;
-use super::ideal::{close, idealise};
+use super::ideal::{close, idealise, same_within};
 use super::operation::{
     CartesianOp, CartesianOperationDescription, Rows, at_least_epsilon, axial, check_orthogonal,
     cross, describe, det, distance, dot, mul, order_of_trace, rotation_axis, rotation_part, trace,
@@ -99,8 +99,14 @@ impl<T: TimeReversal> CartesianGroup<T> {
             check_orthogonal(op.matrix(), index, t)?;
         }
         let closed = close(operations, tolerance.value())?;
-        // The list is the whole group, each operation once, where its closure is no larger.
-        let complete = closed.len() == operations.len();
+        // The list is the whole group, each operation once, where its closure is no larger and no
+        // two of its operations are equal within the tolerance.
+        let complete = closed.len() == operations.len()
+            && operations.iter().enumerate().all(|(i, a)| {
+                operations[i + 1..]
+                    .iter()
+                    .all(|b| !same_within(a, b, tolerance.value()))
+            });
         let group = if complete { operations } else { &closed };
         let ideal = idealise(operations, group, tolerance.value())?;
         // How far each operation of the caller moves a unit vector from where its exact
@@ -150,7 +156,8 @@ impl<T: TimeReversal> CartesianGroup<T> {
         &self.exact
     }
 
-    /// The largest difference of a matrix entry between the closure and the group made exact.
+    /// The largest difference of a matrix entry between the elements before and after they are made
+    /// exact: the caller's list where it is the whole group, else the closure.
     #[must_use]
     pub fn deviation(&self) -> f64 {
         self.deviation
