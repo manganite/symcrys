@@ -164,3 +164,15 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   setting chosen by its symbol is read together with its group
   (`"31m".parse::<Setting<PlanePointGroup>>()`), where symcrys takes the symbol as the option
   `setting` of a key. Covered by `crates/symcrys-next/tests/plane_catalogue_pins.rs`.
+- `describeOperations` of the plane is `describe_operations` of a setting. For a plane group it
+  gives an `AffineOperationDescription<2>`: the kind as an `AffineOperationKind`, the data of the
+  Seitz symbol of the linear part as an `OperationDescription<2>` (`linear`), and the translation,
+  the location and the glide vector exactly, as rationals, where symcrys gives numbers. The
+  location is a coordinate doublet as ITA prints it after the symbol (`1/4,y`, `x+1/2,-x`, `1/4,1/4`),
+  whose constant is symcrys's `point` and whose column is its `direction`
+  (`AffineOperationDescription::line_direction`); the axis of a reflection is a `Uvw<2>`, where
+  symcrys gives the record `{ lattice }`. A plane point group is described as the point groups of
+  space are, by an `OperationDescription<2>` per operation (kind, n, sense and the normal of a
+  mirror line); symcrys gives besides the `point` 0,0 and the `direction` of a mirror line, which
+  are the location in the plane group of the same operations without translations. Covered by
+  `crates/symcrys-next/tests/plane_descriptions_pins.rs`.
