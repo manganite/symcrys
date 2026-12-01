@@ -626,8 +626,8 @@ export function pointGroups(): readonly PointGroup[] {
 
 /**
  * Vocabulary: the short symbols of International Tables (1952) still in common use, for the plane
- * groups whose short symbol ITA (since 1983) writes with the twofold rotation or the full mirror
- * (ITA 2016 Table 2.1.3.2, p. 152).
+ * groups whose short symbol the present edition of ITA writes as the full symbol, with the twofold
+ * rotation or the full mirror (ITA 2016 Table 2.1.3.2, p. 152).
  */
 const OLD_SHORT_SYMBOLS: Readonly<Record<string, PlaneGroupKey>> = Object.freeze({
   pmm: 'p2mm',

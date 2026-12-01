@@ -373,8 +373,14 @@ def test_ita_2132_symbols_of_1952() -> None:
         found = symcrys.plane.find_plane_group(old)
         assert found == {"key": present, "setting": 1}
         assert symcrys.plane.symbol(present) == present
+        assert symcrys.plane.symbol(present, form="full").replace(" ", "") == present
         assert symcrys.plane.plane_group(present)["number"] == int(no)
-    further = table_rows(section(PLANE_1952, "## Further changes"))[1:]
-    assert [r[2] for r in further] == ["2mm", "p2"]
-    assert symcrys.plane.find_point_group("2mm") == {"key": "2mm", "setting": 1}
-    assert symcrys.plane.symbol("p2", form="full").replace(" ", "") == "p2"
+    point_group, full_symbol = table_rows(section(PLANE_1952, "## Further changes"))[1:]
+    assert "point group with two mutually perpendicular mirror lines" in point_group[0]
+    assert symcrys.plane.find_point_group(point_group[2]) == {"key": point_group[2], "setting": 1}
+    assert symcrys.plane.find_point_group(point_group[1]) is None
+    match = re.search(r"No\. (\d+)", full_symbol[0])
+    assert match is not None
+    key = next(k for k in symcrys.plane.PLANE_GROUP_KEYS if symcrys.plane.plane_group(k)["number"] == int(match[1]))
+    assert symcrys.plane.symbol(key, form="full").replace(" ", "") == full_symbol[2]
+    assert symcrys.plane.find_plane_group(full_symbol[1]) is None
