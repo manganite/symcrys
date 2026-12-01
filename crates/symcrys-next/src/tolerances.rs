@@ -116,6 +116,23 @@ pub const JACOBI_SETTLED: f64 = 1e-30;
 /// The largest number of sweeps of the Jacobi rotations.
 pub const JACOBI_SWEEPS: usize = 50;
 
+/// An entry below this does not serve as a pivot of the row reduction of a tensor form, so that
+/// rounding is never a new direction.
+pub const PIVOT_EPSILON: f64 = 1e-7;
+
+/// An entry below this is not eliminated by the row reduction of a tensor form and is set to zero.
+pub const ELIMINATION_EPSILON: f64 = 1e-12;
+
+/// The largest pivot threshold of a tensor form, raised to only in a general orientation.
+pub const MAX_PIVOT_THRESHOLD: f64 = 1e-2;
+
+/// An entry of a tensor form within this of a multiple of 1/[`FORM_DENOMINATOR`] is set to it, so
+/// that the forms of the point groups (0, ±1/2, ±1, ±2) come out exact.
+pub const FORM_SNAP: f64 = 1e-9;
+
+/// The denominator of the exact entries of the tensor forms of the point groups.
+pub const FORM_DENOMINATOR: f64 = 12.0;
+
 /// The largest order of a crystal class: `m-3m` has 48 operations.
 pub const CRYSTAL_CLASS_ORDER: usize = 48;
 

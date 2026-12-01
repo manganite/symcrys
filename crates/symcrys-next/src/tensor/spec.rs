@@ -1,0 +1,209 @@
+//! The kind of a tensor: rank, behaviour under improper operations and time reversal, and the
+//! symmetry under permutation of its own indices.
+
+use crate::error::{Error, Result};
+
+/// The number of indices of a tensor, 0 to 4.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[must_use]
+pub enum TensorRank {
+    /// A scalar.
+    Zero,
+    /// A vector.
+    One,
+    /// Rank 2.
+    Two,
+    /// Rank 3.
+    Three,
+    /// Rank 4.
+    Four,
+}
+
+impl TensorRank {
+    /// Every rank, ascending.
+    pub const ALL: [Self; 5] = [Self::Zero, Self::One, Self::Two, Self::Three, Self::Four];
+
+    /// The number of indices.
+    #[must_use]
+    pub const fn value(self) -> usize {
+        self as usize
+    }
+
+    /// The rank of a number of indices.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidInput`] for more than 4.
+    pub fn new(indices: usize) -> Result<Self> {
+        Self::ALL.get(indices).copied().ok_or(Error::InvalidInput {
+            operation: "tensor rank",
+            reason: "a tensor has 0 to 4 indices",
+        })
+    }
+}
+
+/// How a tensor transforms under an improper operation: a polar one with R, an axial one with
+/// det(R)·R. ITC calls the behaviour under the inversion parity, under which a polar vector is odd.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[must_use]
+pub enum TensorKind {
+    /// Transforms with R.
+    Polar,
+    /// Transforms with det(R)·R.
+    Axial,
+}
+
+/// Whether time reversal changes the sign of a tensor (ITC Vol. D: time-even, time-odd).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[must_use]
+pub enum TimeParity {
+    /// Unchanged by time reversal.
+    Even,
+    /// Changes sign under an operation with time reversal.
+    Odd,
+}
+
+/// The symmetry of a tensor under permutation of its own indices, independent of the crystal,
+/// named as the extended Jahn symbols of Gallego et al., _Acta Cryst._ A75, 438 (2019),
+/// pp. 439–440, after Jahn (1949), describe it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[must_use]
+pub enum IntrinsicSymmetry {
+    /// No index symmetry, Vⁿ.
+    None,
+    /// The first two indices interchangeable, [V²]Vⁿ⁻²; rank 2 or more.
+    SymmetricFirstPair,
+    /// The last two indices interchangeable, Vⁿ⁻²[V²] (piezoelectric, second-harmonic
+    /// generation); rank 2 or more.
+    SymmetricLastPair,
+    /// Both pairs symmetric, not interchangeable, [V²][V²] (photoelasticity); rank 4.
+    SymmetricPairs,
+    /// Both pairs symmetric and interchangeable, [[V²]²] (elastic stiffness, Voigt's notation);
+    /// rank 4.
+    SymmetricPairsExchangeable,
+    /// The two indices antisymmetric, {V²}; rank 2.
+    Antisymmetric,
+    /// Every index interchangeable, [Vⁿ] (second-harmonic generation under Kleinman's condition);
+    /// rank 2 or more.
+    TotallySymmetric,
+}
+
+impl IntrinsicSymmetry {
+    /// Every index symmetry, in the order of symcrys.
+    pub const ALL: [Self; 7] = [
+        Self::None,
+        Self::SymmetricFirstPair,
+        Self::SymmetricLastPair,
+        Self::SymmetricPairs,
+        Self::SymmetricPairsExchangeable,
+        Self::Antisymmetric,
+        Self::TotallySymmetric,
+    ];
+
+    /// Whether the index symmetry applies at the rank.
+    #[must_use]
+    pub fn applies_at(self, rank: TensorRank) -> bool {
+        let n = rank.value();
+        match self {
+            Self::None => true,
+            Self::SymmetricFirstPair | Self::SymmetricLastPair | Self::TotallySymmetric => n >= 2,
+            Self::SymmetricPairs | Self::SymmetricPairsExchangeable => n == 4,
+            Self::Antisymmetric => n == 2,
+        }
+    }
+
+    /// The signed permutations of the indices (`out[k] = in[perm[k]]`) that generate it.
+    pub(crate) fn permutations(self, rank: TensorRank) -> Vec<(Vec<usize>, f64)> {
+        let n = rank.value();
+        let swap = |a: usize, b: usize, sign: f64| {
+            let mut p: Vec<usize> = (0..n).collect();
+            p.swap(a, b);
+            (p, sign)
+        };
+        match self {
+            Self::None => vec![],
+            Self::SymmetricFirstPair => vec![swap(0, 1, 1.0)],
+            Self::SymmetricLastPair => vec![swap(n - 2, n - 1, 1.0)],
+            Self::SymmetricPairs => vec![swap(0, 1, 1.0), swap(2, 3, 1.0)],
+            Self::SymmetricPairsExchangeable => {
+                vec![swap(0, 1, 1.0), swap(2, 3, 1.0), (vec![2, 3, 0, 1], 1.0)]
+            }
+            Self::Antisymmetric => vec![swap(0, 1, -1.0)],
+            Self::TotallySymmetric => (0..n - 1).map(|k| swap(k, k + 1, 1.0)).collect(),
+        }
+    }
+}
+
+/// The kind of a property tensor: rank, behaviour under improper operations, time parity and
+/// index symmetry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[must_use]
+pub struct TensorSpec {
+    rank: TensorRank,
+    kind: TensorKind,
+    time_parity: TimeParity,
+    intrinsic: IntrinsicSymmetry,
+}
+
+impl TensorSpec {
+    /// A specification.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidInput`] for an index symmetry that does not apply at the rank (a symmetric
+    /// pair at rank 0 or 1, symmetric pairs at another rank than 4, antisymmetry at another rank
+    /// than 2).
+    pub fn new(
+        rank: TensorRank,
+        kind: TensorKind,
+        time_parity: TimeParity,
+        intrinsic: IntrinsicSymmetry,
+    ) -> Result<Self> {
+        if !intrinsic.applies_at(rank) {
+            return Err(Error::InvalidInput {
+                operation: "tensor specification",
+                reason: "the index symmetry does not apply at the rank: a symmetric pair needs \
+                         rank 2 or more, symmetric pairs rank 4, antisymmetry rank 2",
+            });
+        }
+        Ok(Self {
+            rank,
+            kind,
+            time_parity,
+            intrinsic,
+        })
+    }
+
+    /// The rank.
+    pub const fn rank(self) -> TensorRank {
+        self.rank
+    }
+
+    /// Polar or axial.
+    pub const fn kind(self) -> TensorKind {
+        self.kind
+    }
+
+    /// Even or odd under time reversal.
+    pub const fn time_parity(self) -> TimeParity {
+        self.time_parity
+    }
+
+    /// The index symmetry.
+    pub const fn intrinsic(self) -> IntrinsicSymmetry {
+        self.intrinsic
+    }
+
+    /// The 0-based position of the specification among all, for the caches.
+    pub(crate) fn ordinal(self) -> usize {
+        let intrinsic = IntrinsicSymmetry::ALL
+            .iter()
+            .position(|&i| i == self.intrinsic)
+            .expect("every index symmetry is listed");
+        ((self.rank.value() * 2 + self.kind as usize) * 2 + self.time_parity as usize) * 7
+            + intrinsic
+    }
+
+    /// The number of specifications.
+    pub(crate) const COUNT: usize = 5 * 2 * 2 * 7;
+}

@@ -10,8 +10,9 @@
 //! - [`group`]: finite groups and groups modulo a lattice of translations;
 //! - [`catalogue`]: the groups ITC tabulates, from their generators;
 //! - [`analysis`]: site symmetry, orbits, Wyckoff positions, forms, descriptions, identification;
+//! - [`cartesian`]: operations given as Cartesian matrices, and the Cartesian operations of the
+//!   settings of the catalogue;
 //! - [`tensor`]: the forms of property tensors;
-//! - [`cartesian`]: operations given as Cartesian matrices;
 //! - [`notation`]: reading and writing symbols.
 //!
 //! Every fallible operation returns [`Result`], whose [`Error`] names what went wrong.
