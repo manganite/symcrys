@@ -101,6 +101,14 @@ fn a_tensor_has_three_to_the_rank_finite_components_with_its_index_symmetry() {
             ));
         }
     }
+    // A deviation of exactly the tolerance is refused; a tolerance other than the default holds.
+    let loose = Tolerance::<IndexSymmetry>::new(0.25).unwrap();
+    let u = vec![1.0, 0.5, 0.0, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0];
+    assert!(matches!(
+        Tensor::new(s, u.clone(), loose),
+        Err(Error::NotIndexSymmetric { deviation, .. }) if deviation == 0.25
+    ));
+    assert!(Tensor::new(s, u, Tolerance::new(0.26).unwrap()).is_ok());
     // Antisymmetry: t_12 = −t_21, the diagonal zero.
     let a = spec(
         TensorRank::Two,
@@ -305,6 +313,20 @@ fn a_component_that_cannot_be_represented_is_refused() {
     )
     .unwrap();
     assert!(matches!(t.rotated(&tilt), Err(Error::OutOfRange { .. })));
+    // An entry of R below 2⁻¹⁰⁰ takes the computation off the plain path: t₁₁₁₁ = 1 turned about
+    // z by 10⁻⁹⁰ has t′₂₂₂₂ = sin⁴ ≈ 10⁻³⁶⁰, refused; by 10⁻⁸⁰ it is about 10⁻³²⁰, given.
+    let rank4 = general(TensorRank::Four, TensorKind::Polar);
+    let mut c = vec![0.0; 81];
+    c[0] = 1.0;
+    let t4 = Tensor::new(rank4, c, Tolerance::default()).unwrap();
+    let tiny_turn = orthogonal(rotation([0.0, 0.0, 1.0], 1e-90, 1.0));
+    assert!(matches!(
+        t4.rotated(&tiny_turn),
+        Err(Error::OutOfRange { .. })
+    ));
+    let small_turn = orthogonal(rotation([0.0, 0.0, 1.0], 1e-80, 1.0));
+    let y4 = t4.rotated(&small_turn).unwrap().components()[40];
+    assert!(y4 > 0.0 && (y4 / 1e-320 - 1.0).abs() < 1e-3, "{y4}");
     // The smallest subnormal number turned by 90° stays exact.
     let quarter_turn = orthogonal([[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]);
     assert_eq!(

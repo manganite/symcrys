@@ -189,6 +189,26 @@ fn a_voigt_array_that_is_no_tensor_of_the_specification_is_refused() {
         )
         .is_ok()
     );
+    // Within a tolerance other than the default: m₁₀ off by a fifth of the largest entry.
+    m[1][0] = 0.8;
+    assert!(
+        Tensor::from_voigt(
+            exchangeable,
+            &Voigt::SixBySix(m),
+            &factors,
+            Tolerance::default()
+        )
+        .is_err()
+    );
+    assert!(
+        Tensor::from_voigt(
+            exchangeable,
+            &Voigt::SixBySix(m),
+            &factors,
+            Tolerance::new(0.21).unwrap()
+        )
+        .is_ok()
+    );
     // A shape that does not fit.
     let d = spec(TensorRank::Three, IntrinsicSymmetry::SymmetricLastPair);
     assert!(matches!(

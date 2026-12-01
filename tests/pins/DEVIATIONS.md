@@ -130,7 +130,8 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   factors; the piezomagnetic factor `[2]`, which symcrys supplies when none is given, is
   `MagneticTensorProperty::Piezomagnetic.voigt_factors()`.
 - A rotated tensor whose components a double holds is given even where a sum on the way exceeds
-  `f64::MAX`, which symcrys refuses; a component that is not zero and underflows to zero is
-  refused (`Error::OutOfRange`), where symcrys gives zero. Covered by
+  `f64::MAX`, which symcrys refuses. A component of a rotated tensor or of `Tensor::from_voigt`
+  that is not zero and underflows to zero is refused (`Error::OutOfRange`), where symcrys gives
+  zero. Covered by
   `crates/symcrys-next/src/tensor/value/tests.rs`, `crates/symcrys-next/src/tensor/voigt/tests.rs`
   and `crates/symcrys-next/tests/tensor_pins.rs`.

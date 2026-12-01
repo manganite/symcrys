@@ -8,8 +8,10 @@ use crate::tolerances::{IndexSymmetry, Tolerance};
 
 /// A property tensor: a specification and its 3ⁿ Cartesian components, flat with the first index
 /// the slowest (`t_ijk` at `9i + 3j + k`, 0-based), as [`TensorForm::basis`](super::TensorForm::basis)
-/// gives a basis tensor. The components are finite and have the index symmetry of the
-/// specification within the tolerance it was checked with. Time parity plays no part in a value.
+/// gives a basis tensor. The components are finite; those given by a caller have the index
+/// symmetry of the specification within the tolerance they were checked with, and a rotated tensor
+/// has the symmetry of the tensor it was rotated from, up to rounding and to the change of the
+/// largest component under rotation. Time parity plays no part in a value.
 #[derive(Debug, Clone, PartialEq)]
 #[must_use]
 pub struct Tensor {
@@ -112,7 +114,9 @@ impl Tensor {
     /// The tensor in the frame of an orthogonal matrix R, whose rows are the new axes in the old
     /// frame: `t′_{i…} = f · Σ R_{ia} … t_{a…}`, f = det R for an axial tensor and 1 for a polar
     /// one (ITC Vol. D § 1.1.3.2, eq. (1.1.3.2), p. 7; the sign of an axial tensor,
-    /// § 1.1.4.5.3.3, p. 14). The index symmetry is kept up to rounding.
+    /// § 1.1.4.5.3.3, p. 14). An exact index symmetry is kept up to rounding; a deviation within the
+    /// tolerance stays one of the same size, relative to the largest component it may grow by a
+    /// factor up to 3ⁿ⸍² as the largest component changes.
     ///
     /// # Errors
     ///

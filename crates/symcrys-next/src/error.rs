@@ -94,7 +94,7 @@ pub enum Error {
     },
     /// A Cartesian matrix that is not orthogonal within the tolerance (at least `EPSILON`).
     NotOrthogonal {
-        /// The 0-based position of the operation in the list.
+        /// The 0-based position of the operation in the list; 0 for a single matrix.
         index: usize,
         /// The largest entry of `|MᵀM − 1|`.
         deviation: f64,
@@ -279,7 +279,7 @@ impl fmt::Display for Error {
             ),
             Self::NotOrthogonal { index, deviation } => write!(
                 f,
-                "operation {index} is not an orthogonal matrix within the tolerance (at least \
+                "matrix {index} is not orthogonal within the tolerance (at least \
                  EPSILON): the largest entry of |MᵀM − 1| is {deviation:.2e}; for matrices with \
                  rounding errors pass a larger tolerance (about ten times their rounding)"
             ),
