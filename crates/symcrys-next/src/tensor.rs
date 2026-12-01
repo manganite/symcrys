@@ -5,12 +5,16 @@
 mod form;
 mod property;
 mod spec;
+mod value;
+mod voigt;
 
 pub use form::TensorForm;
 pub use property::{MagneticTensorProperty, TensorProperty};
 pub use spec::{
     IntrinsicSymmetry, MagneticTensorSpec, TensorKind, TensorRank, TensorSpec, TimeParity,
 };
+pub use value::Tensor;
+pub use voigt::{Voigt, VoigtFactor};
 
 #[cfg(test)]
 mod tests;

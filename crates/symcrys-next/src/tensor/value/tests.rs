@@ -1,0 +1,314 @@
+//! A tensor value: its checks, and the laws of its rotation: the identity keeps it, rotations
+//! compose, an improper matrix gives an axial tensor the sign det R, a basis tensor of a form is
+//! kept by each operation of its group, and a tensor far from 1 in magnitude gives the bits of the
+//! same tensor scaled by a power of 2.
+
+#![allow(clippy::float_cmp)] // the values compared are exact
+
+use super::*;
+use crate::catalogue::{CatalogueKey, CrystalClass};
+use crate::tensor::{IntrinsicSymmetry, TensorRank};
+use crate::tolerances::{Operations, Tolerance};
+
+fn spec(rank: TensorRank, kind: TensorKind, intrinsic: IntrinsicSymmetry) -> TensorSpec {
+    TensorSpec::new(rank, kind, intrinsic).unwrap()
+}
+
+fn general(rank: TensorRank, kind: TensorKind) -> TensorSpec {
+    spec(rank, kind, IntrinsicSymmetry::General)
+}
+
+/// Deterministic components without symmetry.
+fn raw(rank: TensorRank) -> Vec<f64> {
+    let dim = 3_usize.pow(u32::try_from(rank.value()).unwrap());
+    #[allow(clippy::cast_precision_loss)]
+    (0..dim)
+        .map(|n| (1.7 * n as f64 + 0.3).sin() + 0.1 * n as f64)
+        .collect()
+}
+
+fn orthogonal(m: [[f64; 3]; 3]) -> OrthogonalMatrix {
+    OrthogonalMatrix::new(m, Tolerance::<Operations>::default()).unwrap()
+}
+
+/// A rotation by `angle` about the unit axis `u`, times `det` (±1).
+fn rotation(u: [f64; 3], angle: f64, det: f64) -> [[f64; 3]; 3] {
+    let (s, c) = angle.sin_cos();
+    std::array::from_fn(|i| {
+        std::array::from_fn(|j| {
+            let delta = if i == j { 1.0 } else { 0.0 };
+            let cross = match (i, j) {
+                (0, 1) => -u[2],
+                (0, 2) => u[1],
+                (1, 0) => u[2],
+                (1, 2) => -u[0],
+                (2, 0) => -u[1],
+                (2, 1) => u[0],
+                _ => 0.0,
+            };
+            det * (c * delta + (1.0 - c) * u[i] * u[j] + s * cross)
+        })
+    })
+}
+
+fn product(a: &[[f64; 3]; 3], b: &[[f64; 3]; 3]) -> [[f64; 3]; 3] {
+    std::array::from_fn(|i| std::array::from_fn(|j| (0..3).map(|k| a[i][k] * b[k][j]).sum()))
+}
+
+fn close(a: &[f64], b: &[f64]) {
+    for (x, y) in a.iter().zip(b) {
+        assert!((x - y).abs() < 1e-12, "{a:?} {b:?}");
+    }
+}
+
+#[test]
+fn a_tensor_has_three_to_the_rank_finite_components_with_its_index_symmetry() {
+    let s = spec(
+        TensorRank::Two,
+        TensorKind::Polar,
+        IntrinsicSymmetry::SymmetricLastPair,
+    );
+    let tolerance = Tolerance::default();
+    assert!(matches!(
+        Tensor::new(s, vec![0.0; 8], tolerance),
+        Err(Error::InvalidInput { .. })
+    ));
+    let mut t = vec![1.0, 2.0, 3.0, 2.0, 5.0, 6.0, 3.0, 6.0, 9.0];
+    assert_eq!(
+        Tensor::new(s, t.clone(), tolerance).unwrap().components(),
+        &t[..]
+    );
+    t[4] = f64::NAN;
+    assert!(matches!(
+        Tensor::new(s, t.clone(), tolerance),
+        Err(Error::NotFinite { .. })
+    ));
+    // t_12 and t_21 differ by 0.9 and 1.1 times the tolerance, relative to the largest component.
+    let eps = tolerance.value();
+    for (factor, holds) in [(0.9, true), (1.1, false)] {
+        let mut u = vec![10.0, 2.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+        u[3] = 2.0 + factor * eps * 10.0;
+        let result = Tensor::new(s, u, tolerance);
+        assert_eq!(result.is_ok(), holds, "{factor}");
+        if let Err(e) = result {
+            assert!(matches!(
+                e,
+                Error::NotIndexSymmetric {
+                    component: 1,
+                    partner: 3,
+                    ..
+                }
+            ));
+        }
+    }
+    // Antisymmetry: t_12 = −t_21, the diagonal zero.
+    let a = spec(
+        TensorRank::Two,
+        TensorKind::Axial,
+        IntrinsicSymmetry::Antisymmetric,
+    );
+    assert!(
+        Tensor::new(
+            a,
+            vec![0.0, 1.0, 0.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            tolerance
+        )
+        .is_ok()
+    );
+    assert!(
+        Tensor::new(
+            a,
+            vec![1.0, 1.0, 0.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            tolerance
+        )
+        .is_err()
+    );
+    // Components near f64::MAX of opposite sign: their difference is not formed unscaled.
+    let big = f64::MAX;
+    assert!(matches!(
+        Tensor::new(s, vec![0.0, big, 0.0, -big, 0.0, 0.0, 0.0, 0.0, 0.0], tolerance),
+        Err(Error::NotIndexSymmetric { deviation, .. }) if deviation == 2.0
+    ));
+    // The zero tensor has every index symmetry.
+    assert!(Tensor::new(a, vec![0.0; 9], tolerance).is_ok());
+}
+
+#[test]
+fn the_orthogonal_matrix_is_checked_once() {
+    assert!(matches!(
+        OrthogonalMatrix::new(
+            [[1.0, 0.0, 0.0], [0.0, 2.0, 0.0], [0.0, 0.0, 1.0]],
+            Tolerance::default()
+        ),
+        Err(Error::NotOrthogonal { index: 0, .. })
+    ));
+    assert!(matches!(
+        OrthogonalMatrix::new(
+            [[f64::NAN, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+            Tolerance::default()
+        ),
+        Err(Error::NotFinite { .. })
+    ));
+    // Within the tolerance: an entry off by 0.9 and 1.1 times it, at a tolerance above EPSILON.
+    let tolerance = Tolerance::<Operations>::new(1e-3).unwrap();
+    for (factor, holds) in [(0.9, true), (1.1, false)] {
+        let m = [
+            [1.0 + factor * 1e-3 / 2.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0],
+        ];
+        assert_eq!(
+            OrthogonalMatrix::new(m, tolerance).is_ok(),
+            holds,
+            "{factor}"
+        );
+    }
+    // Below EPSILON the check takes EPSILON.
+    let m = [[1.0 + 1e-7, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    assert!(OrthogonalMatrix::new(m, Tolerance::new(1e-12).unwrap()).is_ok());
+    assert!(orthogonal(rotation([0.0, 0.0, 1.0], 0.3, 1.0)).is_proper());
+    assert!(!orthogonal(rotation([0.0, 0.0, 1.0], 0.3, -1.0)).is_proper());
+}
+
+#[test]
+fn rotations_compose_and_axial_tensors_take_the_determinant() {
+    let r1 = rotation([0.6, 0.0, 0.8], 0.7, 1.0);
+    let r2 = rotation([0.0, 0.8, -0.6], -1.9, -1.0);
+    let both = product(&r2, &r1);
+    for rank in TensorRank::ALL {
+        for kind in [TensorKind::Polar, TensorKind::Axial] {
+            let t = Tensor::new(general(rank, kind), raw(rank), Tolerance::default()).unwrap();
+            // The identity keeps every bit.
+            let identity = orthogonal([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
+            assert_eq!(t.rotated(&identity).unwrap(), t);
+            // R₂ after R₁ is R₂R₁.
+            let stepwise = t
+                .rotated(&orthogonal(r1))
+                .unwrap()
+                .rotated(&orthogonal(r2))
+                .unwrap();
+            close(
+                stepwise.components(),
+                t.rotated(&orthogonal(both)).unwrap().components(),
+            );
+            // Rᵀ takes it back.
+            let back = t
+                .rotated(&orthogonal(r2))
+                .unwrap()
+                .rotated(&orthogonal(std::array::from_fn(|i| {
+                    std::array::from_fn(|j| r2[j][i])
+                })))
+                .unwrap();
+            close(back.components(), t.components());
+            // The inversion: (−1)ⁿ for a polar tensor, (−1)ⁿ⁺¹ for an axial one.
+            let inversion = orthogonal([[-1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, -1.0]]);
+            let odd = (rank.value() % 2 == 1) != (kind == TensorKind::Axial);
+            let sign = if odd { -1.0 } else { 1.0 };
+            let expected: Vec<f64> = t.components().iter().map(|x| sign * x).collect();
+            assert_eq!(t.rotated(&inversion).unwrap().components(), &expected[..]);
+        }
+    }
+}
+
+#[test]
+fn a_basis_tensor_of_a_form_is_kept_by_each_operation_of_its_group() {
+    for &class in CrystalClass::ALL {
+        let s = class.default_setting();
+        for rank in [TensorRank::One, TensorRank::Two, TensorRank::Three] {
+            for kind in [TensorKind::Polar, TensorKind::Axial] {
+                let spec = general(rank, kind);
+                for row in s.tensor_form(spec).basis() {
+                    let t = Tensor::new(spec, row.clone(), Tolerance::default()).unwrap();
+                    for op in s.cartesian_operations() {
+                        let m = orthogonal(*op.matrix().rows());
+                        close(t.rotated(&m).unwrap().components(), t.components());
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_tensor_far_from_one_rotates_as_the_tensor_scaled_by_a_power_of_two() {
+    let r = orthogonal(rotation([0.48, 0.6, 0.64], 1.1, -1.0));
+    for rank in TensorRank::ALL {
+        let spec = general(rank, TensorKind::Axial);
+        let unit = Tensor::new(spec, raw(rank), Tolerance::default()).unwrap();
+        let expected = unit.rotated(&r).unwrap();
+        for k in [700, -700, 1000, -1000] {
+            let scaled: Vec<f64> = raw(rank).iter().map(|x| x * 2f64.powi(k)).collect();
+            let t = Tensor::new(spec, scaled, Tolerance::default()).unwrap();
+            let rotated = t.rotated(&r).unwrap();
+            for (x, y) in rotated.components().iter().zip(expected.components()) {
+                // Exact while the scaled result stays normal.
+                assert_eq!(*x, y * 2f64.powi(k), "rank {} 2^{k}", rank.value());
+            }
+        }
+    }
+}
+
+#[test]
+fn a_component_that_cannot_be_represented_is_refused() {
+    let quarter = std::f64::consts::FRAC_PI_4;
+    let r = orthogonal(rotation([0.0, 0.0, 1.0], quarter, 1.0));
+    let vector = general(TensorRank::One, TensorKind::Polar);
+    // (MAX, −MAX, 0) turned by 45° has the component √2·MAX.
+    let t = Tensor::new(vector, vec![f64::MAX, -f64::MAX, 0.0], Tolerance::default()).unwrap();
+    assert!(matches!(t.rotated(&r), Err(Error::OutOfRange { .. })));
+    // (MAX/2, MAX/2, 0) turned by 45° is (0, MAX/√2, 0), up to the rounding of cos and sin.
+    let t = Tensor::new(
+        vector,
+        vec![f64::MAX / 2.0, f64::MAX / 2.0, 0.0],
+        Tolerance::default(),
+    )
+    .unwrap();
+    let rotated = t.rotated(&r).unwrap();
+    assert!(rotated.components()[0].abs() < 1e-15 * f64::MAX);
+    assert!(rotated.components()[1].is_finite());
+    // A sum beyond f64::MAX on the way to a result that is not: 0.9·MAX (1, 1, 1) under the
+    // reflection with rows (2, 2, −1)/3, (2, −1, 2)/3, (−1, 2, 2)/3, where 2/3 + 2/3 of it
+    // overflows; the result is that of the vector scaled by 2⁻¹⁰⁰⁰, scaled back.
+    let m = [
+        [2.0 / 3.0, 2.0 / 3.0, -1.0 / 3.0],
+        [2.0 / 3.0, -1.0 / 3.0, 2.0 / 3.0],
+        [-1.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0],
+    ];
+    let reflection = orthogonal(m);
+    let big = 0.9 * f64::MAX;
+    let t = Tensor::new(vector, vec![big; 3], Tolerance::default()).unwrap();
+    let small = Tensor::new(
+        vector,
+        vec![big * 2f64.powi(-1000); 3],
+        Tolerance::default(),
+    )
+    .unwrap();
+    let expected: Vec<f64> = small
+        .rotated(&reflection)
+        .unwrap()
+        .components()
+        .iter()
+        .map(|x| x * 2f64.powi(1000))
+        .collect();
+    assert_eq!(t.rotated(&reflection).unwrap().components(), &expected[..]);
+    assert!(
+        expected
+            .iter()
+            .all(|x| x.is_finite() && *x > 0.8 * f64::MAX)
+    );
+    // A non-zero component below the subnormal range is refused, not made zero.
+    let tilt = orthogonal(rotation([0.0, 0.0, 1.0], 1e-20, 1.0));
+    let t = Tensor::new(
+        vector,
+        vec![f64::from_bits(1), 0.0, 0.0],
+        Tolerance::default(),
+    )
+    .unwrap();
+    assert!(matches!(t.rotated(&tilt), Err(Error::OutOfRange { .. })));
+    // The smallest subnormal number turned by 90° stays exact.
+    let quarter_turn = orthogonal([[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]);
+    assert_eq!(
+        t.rotated(&quarter_turn).unwrap().components(),
+        &[0.0, -f64::from_bits(1), 0.0]
+    );
+}

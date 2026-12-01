@@ -1,16 +1,20 @@
-//! The tensor forms and allowed properties of the settings give what symcrys gives: every
-//! `tensorForm`, `allowsProperty` and `allowedProperties` pin of `symcrys` and `symcrys/magnetic`,
-//! numbers to the 12 decimals the pins keep.
+//! The tensor forms, allowed properties, rotations and Voigt arrays give what symcrys gives: every
+//! `tensorForm`, `allowsProperty`, `allowedProperties`, `rotateTensor`, `rotateTensors`, `toVoigt`
+//! and `fromVoigt` pin of `symcrys` and `symcrys/magnetic`, numbers to the 12 decimals the pins
+//! keep.
 
 mod common;
 
 use common::keys::{class, group};
 use common::pins::{Outcome, api_pins};
 use serde_json::Value;
+use symcrys_next::cartesian::OrthogonalMatrix;
 use symcrys_next::catalogue::{CrystalClass, MagneticPointGroup, Setting};
 use symcrys_next::tensor::{
-    MagneticTensorProperty, MagneticTensorSpec, TensorForm, TensorProperty, TensorRank, TensorSpec,
+    MagneticTensorProperty, MagneticTensorSpec, Tensor, TensorForm, TensorProperty, TensorRank,
+    TensorSpec, Voigt, VoigtFactor,
 };
+use symcrys_next::tolerances::Tolerance;
 
 fn class_spec(v: &Value) -> TensorSpec {
     #[allow(clippy::single_match_else)]
@@ -149,4 +153,107 @@ fn every_pinned_tensor_form_and_property_is_that_of_symcrys() {
         n += 1;
     }
     assert_eq!(n, 1850 + 154 + 154);
+}
+
+fn numbers(v: &Value) -> Vec<f64> {
+    v.as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x.as_f64().unwrap())
+        .collect()
+}
+
+fn matrix(v: &Value) -> OrthogonalMatrix {
+    let rows: Vec<Vec<f64>> = v.as_array().unwrap().iter().map(numbers).collect();
+    let m: [[f64; 3]; 3] = std::array::from_fn(|i| std::array::from_fn(|j| rows[i][j]));
+    OrthogonalMatrix::new(m, Tolerance::default()).unwrap()
+}
+
+fn close(a: &[f64], b: &[f64], what: &str) {
+    assert_eq!(a.len(), b.len(), "{what}");
+    for (x, y) in a.iter().zip(b) {
+        assert!((x - y).abs() < 1e-11, "{what}: {x} {y}");
+    }
+}
+
+/// The rows of a Voigt array, as symcrys writes it: a list of 6 or a list of rows.
+fn voigt_rows(v: &Voigt) -> Vec<Vec<f64>> {
+    match v {
+        Voigt::Vector(x) => vec![x.to_vec()],
+        Voigt::ThreeBySix(m) => m.iter().map(|r| r.to_vec()).collect(),
+        Voigt::SixByThree(m) => m.iter().map(|r| r.to_vec()).collect(),
+        Voigt::SixBySix(m) => m.iter().map(|r| r.to_vec()).collect(),
+    }
+}
+
+fn factors(v: &Value) -> Vec<VoigtFactor> {
+    numbers(&v["factors"])
+        .into_iter()
+        .map(|f| {
+            if f > 1.5 {
+                VoigtFactor::Two
+            } else {
+                VoigtFactor::One
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn every_pinned_rotation_and_voigt_array_is_that_of_symcrys() {
+    let mut n = 0;
+    for pin in api_pins()
+        .iter()
+        .filter(|p| p.entry == "symcrys" || p.entry == "symcrys/magnetic")
+    {
+        if !["rotateTensor", "rotateTensors", "toVoigt", "fromVoigt"].contains(&pin.name.as_str()) {
+            continue;
+        }
+        let (Some(args), Outcome::Value(pinned)) = (&pin.args, &pin.outcome) else {
+            panic!("{} has no value", pin.name);
+        };
+        let what = format!("{} {} {args:?}", pin.entry, pin.name);
+        // The specification is the third argument of a rotation, the second of a Voigt array.
+        let rotation = pin.name.starts_with("rotate");
+        let spec = class_spec(&args[if rotation { 2 } else { 1 }]);
+        let tensor = |v: &Value| Tensor::new(spec, numbers(v), Tolerance::default()).unwrap();
+        match pin.name.as_str() {
+            "rotateTensor" => {
+                let rotated = tensor(&args[0]).rotated(&matrix(&args[1])).unwrap();
+                close(rotated.components(), &numbers(pinned), &what);
+            }
+            "rotateTensors" => {
+                let tensors = args[0].as_array().unwrap();
+                let one = args[1][0][0].is_number();
+                for (i, t) in tensors.iter().enumerate() {
+                    let r = if one {
+                        matrix(&args[1])
+                    } else {
+                        matrix(&args[1][i])
+                    };
+                    let rotated = tensor(t).rotated(&r).unwrap();
+                    close(rotated.components(), &numbers(&pinned[i]), &what);
+                }
+            }
+            "toVoigt" => {
+                let rows = voigt_rows(&tensor(&args[0]).to_voigt(&factors(&args[2])).unwrap());
+                let expected: Vec<Vec<f64>> =
+                    pinned.as_array().unwrap().iter().map(numbers).collect();
+                assert_eq!(rows.len(), expected.len(), "{what}");
+                for (a, b) in rows.iter().zip(&expected) {
+                    close(a, b, &what);
+                }
+            }
+            _ => {
+                let rows: Vec<Vec<f64>> = args[0].as_array().unwrap().iter().map(numbers).collect();
+                let v =
+                    Voigt::ThreeBySix(std::array::from_fn(|i| std::array::from_fn(|a| rows[i][a])));
+                let t =
+                    Tensor::from_voigt(spec, &v, &factors(&args[2]), Tolerance::default()).unwrap();
+                close(t.components(), &numbers(pinned), &what);
+            }
+        }
+        n += 1;
+    }
+    assert_eq!(n, 2 + 4 + 2 + 2);
 }

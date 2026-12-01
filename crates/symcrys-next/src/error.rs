@@ -132,6 +132,17 @@ pub enum Error {
         /// Their product, dropped.
         product: usize,
     },
+    /// A tensor that lacks the index symmetry of its specification: two components that the
+    /// symmetry relates differ by the tolerance or more, relative to the largest component.
+    /// Components are numbered by their flat 0-based index, the first tensor index the slowest.
+    NotIndexSymmetric {
+        /// A component.
+        component: usize,
+        /// The component it should equal, up to the sign of the symmetry.
+        partner: usize,
+        /// Their difference relative to the largest component.
+        deviation: f64,
+    },
 }
 
 /// Why Cartesian operations do not settle into a group within a tolerance: matrices whose errors
@@ -291,6 +302,15 @@ impl fmt::Display for Error {
                 f,
                 "the operations do not settle into a group within the tolerance: {defect}"
             ),
+            Self::NotIndexSymmetric {
+                component,
+                partner,
+                deviation,
+            } => write!(
+                f,
+                "the tensor lacks the index symmetry of its specification: components \
+                 {component} and {partner} differ by {deviation:.2e} of the largest component"
+            ),
             Self::NotClosed {
                 left,
                 right,
@@ -376,6 +396,16 @@ mod tests {
         assert_eq!(
             Error::UnknownSetting { index: 4, count: 3 }.to_string(),
             "the group has no setting 4: its settings are numbered 1 to 3"
+        );
+        assert_eq!(
+            Error::NotIndexSymmetric {
+                component: 5,
+                partner: 7,
+                deviation: 0.25
+            }
+            .to_string(),
+            "the tensor lacks the index symmetry of its specification: components 5 and 7 differ \
+             by 2.50e-1 of the largest component"
         );
     }
 }

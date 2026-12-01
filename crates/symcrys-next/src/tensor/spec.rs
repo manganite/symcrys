@@ -29,6 +29,17 @@ impl TensorRank {
         self as usize
     }
 
+    /// The number of components, 3ⁿ.
+    pub(crate) const fn dimension(self) -> usize {
+        match self {
+            Self::Zero => 1,
+            Self::One => 3,
+            Self::Two => 9,
+            Self::Three => 27,
+            Self::Four => 81,
+        }
+    }
+
     /// The rank of a number of indices.
     ///
     /// # Errors

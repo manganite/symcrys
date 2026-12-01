@@ -12,7 +12,7 @@ pub mod rational;
 pub(crate) mod trig;
 pub(crate) mod wide;
 
-pub(crate) use float::{Ext, dot_ext, ext, leibniz_ext, unit_ext};
+pub(crate) use float::{Ext, dot_ext, ext, leibniz_ext, transform_tensor, unit_ext};
 
 pub use matrix::{Matrix, Scalar, Vector};
 pub use rational::Rational;
