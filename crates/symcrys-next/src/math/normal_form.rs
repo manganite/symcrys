@@ -10,10 +10,12 @@
 //!
 //! The matrices have any number of rows, more than the dimension where a lattice is given by more
 //! generators than its rank, so they are vectors of rows rather than the fixed matrices of
-//! [`Matrix`](super::Matrix). The arithmetic is exact, in integers of any length, so that
-//! [`Error::Overflow`] means only that an entry of H does not fit in an `i64`. Each column is
-//! reduced as in Euclid's algorithm, the row with the least entry the pivot, which keeps the
-//! values on the way small.
+//! [`Matrix`](super::Matrix). Each column is reduced as in Euclid's algorithm, the row with the
+//! least entry the pivot, which keeps the values on the way small in practice. The arithmetic is
+//! exact, in `i128` and, where a value on the way does not fit, again in integers of any length,
+//! so that [`Error::Overflow`] means only that an entry of H does not fit in an `i64`.
+
+use std::cmp::Ordering;
 
 use super::wide::BigInt;
 use crate::error::{Error, Result};
@@ -26,12 +28,87 @@ fn overflow() -> Error {
     }
 }
 
-/// Row `target` minus q times row `source`, from column `from` on.
-fn subtract(m: &mut [Vec<BigInt>], target: usize, q: &BigInt, source: usize, from: usize) {
-    for c in from..m[target].len() {
-        let step = q.mul(&m[source][c]);
-        m[target][c] = m[target][c].sub(&step);
+/// The integers the form is computed in: `i128`, where `None` is a value that does not fit, and
+/// integers of any length, where every value fits.
+trait Integer: Sized {
+    fn of(v: i64) -> Self;
+    fn is_zero(&self) -> bool;
+    fn is_negative(&self) -> bool;
+    fn cmp_magnitude(&self, other: &Self) -> Ordering;
+    fn negated(&self) -> Option<Self>;
+    /// `self − q·x`.
+    fn minus_product(&self, q: &Self, x: &Self) -> Option<Self>;
+    /// The Euclidean quotient by a non-zero `d`.
+    fn quotient(&self, d: &Self) -> Option<Self>;
+    fn to_i64(&self) -> Option<i64>;
+}
+
+impl Integer for i128 {
+    fn of(v: i64) -> Self {
+        i128::from(v)
     }
+    fn is_zero(&self) -> bool {
+        *self == 0
+    }
+    fn is_negative(&self) -> bool {
+        *self < 0
+    }
+    fn cmp_magnitude(&self, other: &Self) -> Ordering {
+        self.unsigned_abs().cmp(&other.unsigned_abs())
+    }
+    fn negated(&self) -> Option<Self> {
+        self.checked_neg()
+    }
+    fn minus_product(&self, q: &Self, x: &Self) -> Option<Self> {
+        self.checked_sub(q.checked_mul(*x)?)
+    }
+    fn quotient(&self, d: &Self) -> Option<Self> {
+        self.checked_div_euclid(*d)
+    }
+    fn to_i64(&self) -> Option<i64> {
+        i64::try_from(*self).ok().filter(|&v| v != i64::MIN)
+    }
+}
+
+impl Integer for BigInt {
+    fn of(v: i64) -> Self {
+        BigInt::from_i64(v)
+    }
+    fn is_zero(&self) -> bool {
+        BigInt::is_zero(self)
+    }
+    fn is_negative(&self) -> bool {
+        BigInt::is_negative(self)
+    }
+    fn cmp_magnitude(&self, other: &Self) -> Ordering {
+        BigInt::cmp_magnitude(self, other)
+    }
+    fn negated(&self) -> Option<Self> {
+        Some(self.neg())
+    }
+    fn minus_product(&self, q: &Self, x: &Self) -> Option<Self> {
+        Some(self.sub(&q.mul(x)))
+    }
+    fn quotient(&self, d: &Self) -> Option<Self> {
+        Some(self.div_rem_euclid(d).0)
+    }
+    fn to_i64(&self) -> Option<i64> {
+        BigInt::to_i64(self)
+    }
+}
+
+/// Row `target` minus q times row `source`, from column `from` on.
+fn subtract<T: Integer>(
+    m: &mut [Vec<T>],
+    target: usize,
+    q: &T,
+    source: usize,
+    from: usize,
+) -> Option<()> {
+    for c in from..m[target].len() {
+        m[target][c] = m[target][c].minus_product(q, &m[source][c])?;
+    }
+    Some(())
 }
 
 /// The Hermite normal form of a matrix.
@@ -61,9 +138,18 @@ pub(crate) fn hermite(rows: &[Vec<i64>], columns: usize) -> Result<Hermite> {
         rows.iter().all(|r| r.len() == columns),
         "every row of the matrix has the given number of columns"
     );
-    let mut m: Vec<Vec<BigInt>> = rows
+    match form::<i128>(rows, columns) {
+        Some(result) => result,
+        None => form::<BigInt>(rows, columns).expect("integers of any length do not overflow"),
+    }
+}
+
+/// The form computed in the integers `T`: `None` where a value on the way does not fit in them,
+/// [`Error::Overflow`] where an entry of the form does not fit in an `i64`.
+fn form<T: Integer>(rows: &[Vec<i64>], columns: usize) -> Option<Result<Hermite>> {
+    let mut m: Vec<Vec<T>> = rows
         .iter()
-        .map(|row| row.iter().map(|&v| BigInt::from_i64(v)).collect())
+        .map(|row| row.iter().map(|&v| T::of(v)).collect())
         .collect();
     let mut pivots = Vec::new();
     let mut row = 0;
@@ -85,8 +171,8 @@ pub(crate) fn hermite(rows: &[Vec<i64>], columns: usize) -> Result<Hermite> {
                 if m[k][column].is_zero() {
                     continue;
                 }
-                let (q, _) = m[k][column].div_rem_euclid(&m[row][column]);
-                subtract(&mut m, k, &q, row, column);
+                let q = m[k][column].quotient(&m[row][column])?;
+                subtract(&mut m, k, &q, row, column)?;
                 cleared &= m[k][column].is_zero();
             }
             if cleared {
@@ -98,14 +184,14 @@ pub(crate) fn hermite(rows: &[Vec<i64>], columns: usize) -> Result<Hermite> {
         }
         if m[row][column].is_negative() {
             for v in &mut m[row][column..] {
-                *v = v.neg();
+                *v = v.negated()?;
             }
         }
         // The entries above the pivot into [0, pivot).
         for i in 0..row {
-            let (q, _) = m[i][column].div_rem_euclid(&m[row][column]);
+            let q = m[i][column].quotient(&m[row][column])?;
             if !q.is_zero() {
-                subtract(&mut m, i, &q, row, column);
+                subtract(&mut m, i, &q, row, column)?;
             }
         }
         pivots.push(column);
@@ -114,8 +200,8 @@ pub(crate) fn hermite(rows: &[Vec<i64>], columns: usize) -> Result<Hermite> {
     let basis = m[..pivots.len()]
         .iter()
         .map(|r| r.iter().map(|v| v.to_i64().ok_or_else(overflow)).collect())
-        .collect::<Result<_>>()?;
-    Ok(Hermite { basis, pivots })
+        .collect::<Result<_>>();
+    Some(basis.map(|basis| Hermite { basis, pivots }))
 }
 
 /// The reduced row echelon form of a set of vectors of dimension 3 over the rationals, each row
@@ -395,8 +481,9 @@ mod tests {
     }
 
     #[test]
-    fn the_values_on_the_way_stay_small() {
-        // Seven generators of entries up to 602, whose form gathered row by row passed i128 (#54).
+    fn forms_with_large_values_on_the_way_are_exact() {
+        // Seven generators of entries up to 602: gathering the gcd of a column row by row takes
+        // the later columns beyond i128.
         let a = vec![
             vec![-8, -212, 0],
             vec![476, -144, 402],
@@ -407,17 +494,37 @@ mod tests {
             vec![-504, -22, -36],
         ];
         let h = hermite(&a, 3).unwrap();
-        assert!(is_hermite(&h));
+        assert_eq!(h.basis, vec![vec![1, 0, 1], vec![0, 1, 1], vec![0, 0, 2]]);
         assert_eq!(pivot_product(&h), index(&a, 3));
-        for row in &a {
-            assert!(in_span(&h, row));
-        }
-        // Generators near the end of the range whose lattice is small.
+        // Both arithmetics give the same form where both apply.
+        assert_eq!(form::<BigInt>(&a, 3), form::<i128>(&a, 3));
+        // Generators at the end of the range.
         let big = i64::MAX;
         let h = hermite(&[vec![big, big - 1], vec![big - 1, big - 2]], 2).unwrap();
         assert_eq!(h.basis, vec![vec![1, 0], vec![0, 1]]);
         let h = hermite(&[vec![big, 0, 0], vec![0, big, 0], vec![0, 0, big]], 3).unwrap();
-        assert_eq!(h.pivots, vec![0, 1, 2]);
+        assert_eq!(
+            h.basis,
+            vec![vec![big, 0, 0], vec![0, big, 0], vec![0, 0, big]]
+        );
+        // An entry −2⁶³ of the form, not a pivot, does not fit.
+        assert_eq!(hermite(&[vec![1, i64::MIN]], 2), Err(overflow()));
+    }
+
+    #[test]
+    fn a_value_beyond_i128_on_the_way_is_computed_in_integers_of_any_length() {
+        // Four generators of entries below 10⁹ that span ℤ³, whose Euclidean steps take a later
+        // column beyond i128.
+        let a = vec![
+            vec![-386_261_371, 28_089_572, 387_807_013],
+            vec![-588_337_361, 41_063_373, -328_014_418],
+            vec![-261_238_919, -677_959_141, -234_024_437],
+            vec![570_979_795, 485_013_704, -6_866_243],
+        ];
+        assert_eq!(form::<i128>(&a, 3), None);
+        let h = hermite(&a, 3).unwrap();
+        assert_eq!(h.basis, vec![vec![1, 0, 0], vec![0, 1, 0], vec![0, 0, 1]]);
+        assert_eq!(pivot_product(&h), index(&a, 3));
     }
 
     fn matrix(m: usize, n: usize, size: i64) -> impl Strategy<Value = Vec<Vec<i64>>> {

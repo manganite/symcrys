@@ -1,8 +1,9 @@
 //! Signed integers for exact intermediate values: of `64 · L` bits ([`Wide`]) for determinants, dot
 //! products and fractions of 64-bit integers and rationals that do not fit in `i128`, and of any
-//! length ([`BigInt`]) for exact decisions whose values have no bound known in advance (the metric
-//! of a cell read from floating point). They are never returned to a caller; a result is
-//! converted back to `i64`, `i128` or a reduced fraction, refused as an overflow, or a decision.
+//! length ([`BigInt`]) where the values on the way have no bound known in advance: an exact
+//! decision on floating-point input (the metric of a cell) and the Hermite normal form where its
+//! values on the way pass `i128`. They are never returned to a caller; a result is converted back
+//! to `i64`, `i128` or a reduced fraction, refused as an overflow, or a decision.
 //!
 //! Both compute on their limbs with the same functions. Every operation of a `Wide<L>` keeps its
 //! result below `2^(64 · L)`; the callers choose `L` so that this holds for every input
@@ -169,16 +170,12 @@ impl<const L: usize> Wide<L> {
         debug_assert!(d > 0);
         let d = d.unsigned_abs();
         // gcd(self, d) = gcd(self mod d, d), with one division by a single limb.
+        let mut divisor = [0_u64; L];
+        divisor[0] = d;
+        let remainder = div_rem_magnitudes(self.magnitude, &divisor).1[0];
         let mut g = [0_u64; L];
-        g[0] = u64::try_from(gcd_u128(
-            u128::from({
-                let mut divisor = [0_u64; L];
-                divisor[0] = d;
-                div_rem_magnitudes(self.magnitude, &divisor).1[0]
-            }),
-            u128::from(d),
-        ))
-        .expect("a divisor of a 64-bit number");
+        g[0] = u64::try_from(gcd_u128(u128::from(remainder), u128::from(d)))
+            .expect("a divisor of a 64-bit number");
         Self::from_magnitude(false, div_rem_magnitudes(self.magnitude, &g).0)
             .mul_i64(i64::try_from(d).expect("a positive i64"))
     }
@@ -441,6 +438,9 @@ fn div_rem_limbs(a: &[u64], b: &[u64], q: &mut [u64], r: &mut [u64], d: &mut [u6
     if na < nb {
         return;
     }
+    // a and b shifted to its top fit in the limbs of a's highest bit.
+    let k = (na as usize).div_ceil(64);
+    let (r, d) = (&mut r[..k], &mut d[..k]);
     let shift = na - nb;
     let overflow = shl_limbs(b, shift, d);
     debug_assert!(!overflow, "b shifted stays below 2^na");
@@ -661,15 +661,27 @@ mod tests {
                 assert_eq!(r.to_i64().map(i128::from), Some(er), "{a} {d}");
             }
         }
-        // A divisor of several limbs: (3·2⁶⁰⁰ + 5) = (2³⁰⁰ + 1)·q + r with r < 2³⁰⁰ + 1.
-        let a = big(3).shl(600).add(&big(5));
+        // Divisors of several limbs, with every sign, a smaller dividend, equal magnitudes and 0:
+        // a = q·d + r with 0 ≤ r < |d|.
+        let large = big(3).shl(600).add(&big(5));
         let d = big(1).shl(300).add(&big(1));
-        for (a, d) in [(a.clone(), d.clone()), (a.neg(), d.clone()), (a, d.neg())] {
-            let (q, r) = a.div_rem_euclid(&d);
-            assert_eq!(q.mul(&d).add(&r), a);
-            assert!(!r.is_negative() && r.cmp_magnitude(&d) == Ordering::Less);
+        for a in [large.clone(), big(5), d.clone(), big(0)] {
+            for (a, d) in [
+                (a.clone(), d.clone()),
+                (a.neg(), d.clone()),
+                (a.clone(), d.neg()),
+                (a.neg(), d.neg()),
+            ] {
+                let (q, r) = a.div_rem_euclid(&d);
+                assert_eq!(q.mul(&d).add(&r), a);
+                assert!(!r.is_negative() && r.cmp_magnitude(&d) == Ordering::Less);
+            }
         }
+        assert_eq!(d.div_rem_euclid(&d.neg()), (big(-1), big(0)));
         assert_eq!(big(5).shl(64).to_i64(), None);
+        assert_eq!(big(1).shl(63).to_i64(), None);
+        assert_eq!(big(1).shl(63).neg().to_i64(), None);
+        assert_eq!(big(i64::MAX).neg().to_i64(), Some(-i64::MAX));
         assert_eq!(big(-7).to_i64(), Some(-7));
     }
 
