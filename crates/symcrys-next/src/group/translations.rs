@@ -30,8 +30,7 @@ impl<const N: usize> TranslationLattice<N> {
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] where an entry of the Hermite normal form, or a value on the way to it,
-    /// does not fit.
+    /// [`Error::Overflow`] where an entry of the Hermite normal form does not fit in an `i64`.
     pub(crate) fn new(generators: &[Vector<i64, N>]) -> Result<Self> {
         assert_small::<N>();
         let rows: Vec<Vec<i64>> = generators.iter().map(|g| g.components().to_vec()).collect();

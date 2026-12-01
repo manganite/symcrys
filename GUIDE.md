@@ -260,7 +260,9 @@ and §5.
   `i128` are wide integers, of a fixed size where a bound is known (up to 1152 bits) and of any
   length for an exact decision on floating-point input (the metric of a cell), never returned, so
   that an overflow means only that the result in lowest terms does not fit, and a zero determinant
-  is always `Singular`.
+  is always `Singular`. The Hermite normal form computes in `i128` and, where a value on the way
+  does not fit, again in integers of any length: an overflow means only that an entry of the form
+  does not fit in an `i64`.
 - **Floating point is the same on every platform** whose `f64` arithmetic is IEEE binary64 (not
   the extended precision of x87). Floating-point results are computed on numbers with the 53-bit
   significand of an `f64` and an exponent of 32 bits: each operation is one IEEE addition,

@@ -1,8 +1,9 @@
 //! Signed integers for exact intermediate values: of `64 · L` bits ([`Wide`]) for determinants, dot
 //! products and fractions of 64-bit integers and rationals that do not fit in `i128`, and of any
-//! length ([`BigInt`]) for exact decisions whose values have no bound known in advance (the metric
-//! of a cell read from floating point). They are never returned to a caller; a result is
-//! converted back to `i64`, `i128` or a reduced fraction, refused as an overflow, or a decision.
+//! length ([`BigInt`]) where the values on the way have no bound known in advance: an exact
+//! decision on floating-point input (the metric of a cell) and the Hermite normal form where its
+//! values on the way pass `i128`. They are never returned to a caller; a result is converted back
+//! to `i64`, `i128` or a reduced fraction, refused as an overflow, or a decision.
 //!
 //! Both compute on their limbs with the same functions. Every operation of a `Wide<L>` keeps its
 //! result below `2^(64 · L)`; the callers choose `L` so that this holds for every input
@@ -169,12 +170,12 @@ impl<const L: usize> Wide<L> {
         debug_assert!(d > 0);
         let d = d.unsigned_abs();
         // gcd(self, d) = gcd(self mod d, d), with one division by a single limb.
+        let mut divisor = [0_u64; L];
+        divisor[0] = d;
+        let remainder = div_rem_magnitudes(self.magnitude, &divisor).1[0];
         let mut g = [0_u64; L];
-        g[0] = u64::try_from(gcd_u128(
-            u128::from(short_div_rem(&self.magnitude, d).1),
-            u128::from(d),
-        ))
-        .expect("a divisor of a 64-bit number");
+        g[0] = u64::try_from(gcd_u128(u128::from(remainder), u128::from(d)))
+            .expect("a divisor of a 64-bit number");
         Self::from_magnitude(false, div_rem_magnitudes(self.magnitude, &g).0)
             .mul_i64(i64::try_from(d).expect("a positive i64"))
     }
@@ -225,20 +226,6 @@ impl<const L: usize> Ord for Wide<L> {
             (true, true) => cmp_magnitudes(&other.magnitude, &self.magnitude),
         }
     }
-}
-
-/// Quotient and remainder by a single limb `d > 0`.
-#[allow(clippy::cast_possible_truncation)]
-fn short_div_rem<const L: usize>(a: &[u64; L], d: u64) -> ([u64; L], u64) {
-    let d = u128::from(d);
-    let mut q = [0_u64; L];
-    let mut rem = 0_u128;
-    for i in (0..L).rev() {
-        let cur = (rem << 64) | u128::from(a[i]);
-        q[i] = (cur / d) as u64;
-        rem = cur % d;
-    }
-    (q, rem as u64)
 }
 
 #[allow(clippy::cast_possible_truncation)]
@@ -297,11 +284,17 @@ fn add_limbs(a: &[u64], b: &[u64], out: &mut [u64]) -> bool {
 
 /// `out = a - b` for `a >= b`, `out` as long as `a`.
 fn sub_limbs(a: &[u64], b: &[u64], out: &mut [u64]) {
+    out.copy_from_slice(a);
+    sub_assign_limbs(out, b);
+}
+
+/// `a -= b` for `a >= b`.
+fn sub_assign_limbs(a: &mut [u64], b: &[u64]) {
     let mut borrow = false;
-    for (i, o) in out.iter_mut().enumerate() {
-        let (d, b1) = limb(a, i).overflowing_sub(limb(b, i));
+    for (i, x) in a.iter_mut().enumerate() {
+        let (d, b1) = x.overflowing_sub(limb(b, i));
         let (d, b2) = d.overflowing_sub(u64::from(borrow));
-        *o = d;
+        *x = d;
         borrow = b1 || b2;
     }
     debug_assert!(!borrow, "a difference of magnitudes is not negative");
@@ -341,6 +334,9 @@ fn mul_limbs(a: &[u64], b: &[u64], out: &mut [u64]) -> bool {
 
 /// The order of two magnitudes of any lengths.
 fn cmp_limbs(a: &[u64], b: &[u64]) -> Ordering {
+    if a.len() == b.len() {
+        return a.iter().rev().cmp(b.iter().rev());
+    }
     let n = a.len().max(b.len());
     (0..n)
         .rev()
@@ -401,39 +397,70 @@ fn shl<const L: usize>(a: [u64; L], bits: u32) -> [u64; L] {
 
 /// The number of significant bits.
 #[allow(clippy::cast_possible_truncation)]
-fn bit_length<const L: usize>(a: &[u64; L]) -> u32 {
+fn bit_length(a: &[u64]) -> u32 {
     a.iter()
         .rposition(|&x| x != 0)
         .map_or(0, |i| 64 * i as u32 + (64 - a[i].leading_zeros()))
 }
 
-/// Quotient and remainder of magnitudes; `b` is non-zero. A divisor of one limb divides limb by
-/// limb; a larger one by shift and subtraction, one step per bit of the quotient.
-#[allow(clippy::cast_possible_truncation)]
+/// Quotient and remainder of magnitudes; `b` is non-zero.
 fn div_rem_magnitudes<const L: usize>(a: [u64; L], b: &[u64; L]) -> ([u64; L], [u64; L]) {
-    debug_assert!(b.iter().any(|&x| x != 0));
-    if b.iter().skip(1).all(|&x| x == 0) {
-        let (q, rem) = short_div_rem(&a, b[0]);
-        let mut r = [0_u64; L];
-        r[0] = rem;
-        return (q, r);
-    }
-    let (na, nb) = (bit_length(&a), bit_length(b));
-    let mut q = [0_u64; L];
-    let mut r = a;
-    if na < nb {
-        return (q, r);
-    }
-    let shift = na - nb;
-    let mut d = shl(*b, shift);
-    for s in (0..=shift).rev() {
-        if cmp_magnitudes(&r, &d) != Ordering::Less {
-            r = sub_magnitudes(r, d);
-            q[(s / 64) as usize] |= 1 << (s % 64);
-        }
-        d = shr(d, 1);
-    }
+    let (mut q, mut r, mut d) = ([0_u64; L], [0_u64; L], [0_u64; L]);
+    div_rem_limbs(&a, b, &mut q, &mut r, &mut d);
     (q, r)
+}
+
+/// `q = a / b` and `r = a mod b` for magnitudes of any lengths, `b` non-zero; `q`, `r` and the
+/// scratch `d` zeroed, each at least as long as `a` and as the significant limbs of `b`. A divisor
+/// of one limb divides limb by limb; a larger one is shifted to the highest bit of `a`, then one
+/// step per bit of the quotient: subtract where it fits, shift right by one.
+#[allow(clippy::cast_possible_truncation)]
+fn div_rem_limbs(a: &[u64], b: &[u64], q: &mut [u64], r: &mut [u64], d: &mut [u64]) {
+    let n = b
+        .iter()
+        .rposition(|&x| x != 0)
+        .expect("a divisor is not zero")
+        + 1;
+    let b = &b[..n];
+    if n == 1 {
+        let divisor = u128::from(b[0]);
+        let mut rem = 0_u128;
+        for i in (0..a.len()).rev() {
+            let cur = (rem << 64) | u128::from(a[i]);
+            q[i] = (cur / divisor) as u64;
+            rem = cur % divisor;
+        }
+        r[0] = rem as u64;
+        return;
+    }
+    r[..a.len()].copy_from_slice(a);
+    let (na, nb) = (bit_length(a), bit_length(b));
+    if na < nb {
+        return;
+    }
+    // a and b shifted to its top fit in the limbs of a's highest bit.
+    let k = (na as usize).div_ceil(64);
+    let (r, d) = (&mut r[..k], &mut d[..k]);
+    let shift = na - nb;
+    let overflow = shl_limbs(b, shift, d);
+    debug_assert!(!overflow, "b shifted stays below 2^na");
+    for step in (0..=shift as usize).rev() {
+        if cmp_limbs(r, d) != Ordering::Less {
+            sub_assign_limbs(r, d);
+            q[step / 64] |= 1 << (step % 64);
+        }
+        shr1_assign_limbs(d);
+    }
+}
+
+/// `a >>= 1`.
+fn shr1_assign_limbs(a: &mut [u64]) {
+    let mut carry = 0;
+    for x in a.iter_mut().rev() {
+        let next = *x & 1;
+        *x = (*x >> 1) | (carry << 63);
+        carry = next;
+    }
 }
 
 /// The greatest common divisor of magnitudes, `gcd(0, b) = b`: Euclid's steps while the operands
@@ -509,6 +536,46 @@ impl BigInt {
         Self::normalized(v < 0, vec![v.unsigned_abs()])
     }
 
+    pub(crate) fn is_zero(&self) -> bool {
+        self.magnitude.is_empty()
+    }
+
+    pub(crate) fn is_negative(&self) -> bool {
+        self.negative
+    }
+
+    /// The value as an `i64` of magnitude below 2⁶³, if it is one.
+    pub(crate) fn to_i64(&self) -> Option<i64> {
+        match self.magnitude[..] {
+            [] => Some(0),
+            [m] => {
+                let v = i64::try_from(m).ok()?;
+                Some(if self.negative { -v } else { v })
+            }
+            _ => None,
+        }
+    }
+
+    /// The quotient q and remainder r of the Euclidean division by a non-zero `divisor`:
+    /// self = q·divisor + r with 0 ≤ r < |divisor|.
+    pub(crate) fn div_rem_euclid(&self, divisor: &Self) -> (Self, Self) {
+        let len = self.magnitude.len().max(divisor.magnitude.len());
+        let (mut q, mut r, mut d) = (vec![0; len], vec![0; len], vec![0; len]);
+        div_rem_limbs(&self.magnitude, &divisor.magnitude, &mut q, &mut r, &mut d);
+        let (q, r) = (Self::normalized(false, q), Self::normalized(false, r));
+        let sign = |v: Self| {
+            if divisor.negative { v.neg() } else { v }
+        };
+        if !self.negative {
+            (sign(q), r)
+        } else if r.is_zero() {
+            (sign(q).neg(), r)
+        } else {
+            let magnitude = Self::normalized(false, divisor.magnitude.clone());
+            (sign(q.add(&Self::from_i64(1))).neg(), magnitude.sub(&r))
+        }
+    }
+
     /// The exact product.
     pub(crate) fn mul(&self, other: &Self) -> Self {
         let mut out = vec![0; self.magnitude.len() + other.magnitude.len()];
@@ -581,6 +648,44 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_euclidean_division_of_integers_of_any_length() {
+        let big = |v: i64| BigInt::from_i64(v);
+        for a in [-17_i64, -16, -1, 0, 1, 16, 17, i64::MAX, -i64::MAX] {
+            for d in [-5_i64, -1, 1, 3, 16, i64::MAX] {
+                let (q, r) = big(a).div_rem_euclid(&big(d));
+                let (eq, er) = (
+                    i128::from(a).div_euclid(i128::from(d)),
+                    i128::from(a).rem_euclid(i128::from(d)),
+                );
+                assert_eq!(q.to_i64().map(i128::from), Some(eq), "{a} {d}");
+                assert_eq!(r.to_i64().map(i128::from), Some(er), "{a} {d}");
+            }
+        }
+        // Divisors of several limbs, with every sign, a smaller dividend, equal magnitudes and 0:
+        // a = q·d + r with 0 ≤ r < |d|.
+        let large = big(3).shl(600).add(&big(5));
+        let d = big(1).shl(300).add(&big(1));
+        for a in [large.clone(), big(5), d.clone(), big(0)] {
+            for (a, d) in [
+                (a.clone(), d.clone()),
+                (a.neg(), d.clone()),
+                (a.clone(), d.neg()),
+                (a.neg(), d.neg()),
+            ] {
+                let (q, r) = a.div_rem_euclid(&d);
+                assert_eq!(q.mul(&d).add(&r), a);
+                assert!(!r.is_negative() && r.cmp_magnitude(&d) == Ordering::Less);
+            }
+        }
+        assert_eq!(d.div_rem_euclid(&d.neg()), (big(-1), big(0)));
+        assert_eq!(big(5).shl(64).to_i64(), None);
+        assert_eq!(big(1).shl(63).to_i64(), None);
+        assert_eq!(big(1).shl(63).neg().to_i64(), None);
+        assert_eq!(big(i64::MAX).neg().to_i64(), Some(-i64::MAX));
+        assert_eq!(big(-7).to_i64(), Some(-7));
+    }
+
+    #[test]
     fn integers_of_any_length_are_exact() {
         let big = |v: i64| BigInt::from_i64(v);
         // (2⁶³ − 1)⁶ beside the same in Wide: one core.
@@ -595,7 +700,7 @@ mod tests {
             y = y.mul(&big(i64::MAX));
         }
         assert_eq!(x.sub(&y), big(0));
-        assert!(x.sub(&y).magnitude.is_empty() && !x.sub(&y).negative);
+        assert!(x.sub(&y).is_zero() && !x.sub(&y).is_negative());
         assert_eq!(x.magnitude, w.magnitude[..x.magnitude.len()].to_vec());
         // Far beyond any fixed size: 2⁵⁰⁰⁰ − 2⁵⁰⁰⁰ + 1, and signs.
         let huge = big(3).shl(5000);
