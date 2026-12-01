@@ -97,7 +97,11 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   where `pointGroupOf` of symcrys answers `undefined` without trying, so that such a list that does
   not settle is refused here. A list is described as a group only where it closes into one
   (`CartesianGroup::describe_operations`); a list that generates an infinite group, which
-  `describeOperationsOf` describes, is described operation by operation (`CartesianOp::describe`). The identification gives besides key and setting the orientation R
+  `describeOperationsOf` describes, is described operation by operation (`CartesianOp::describe`). The site symmetry and orbit of a Cartesian
+  direction (`CartesianGroup::site_symmetry`, `orbit`) index the elements of the group made exact;
+  where the caller's list is the whole group, each operation once, it keeps its order and these are
+  the caller's indices, as in `siteSymmetryOf` and `orbitOf`, and a list of generators is answered
+  too, where symcrys requires the whole group. The identification gives besides key and setting the orientation R
   that turns the default setting onto the caller's frame, and the correspondence of the caller's
   operations, in any orientation. The refusals are typed (`Error::NotOrthogonal`,
   `Error::NotCrystallographic`, `Error::NoGroupWithin`). Covered by

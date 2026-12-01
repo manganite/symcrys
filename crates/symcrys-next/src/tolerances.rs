@@ -99,6 +99,22 @@ pub const TRACE_FACTOR: f64 = 3.0;
 /// group made exact is exact to [`IDEAL_RESIDUAL`].
 pub const ORIENTATION_MATCH: f64 = 1e-6;
 
+/// Two projectors onto fixed spaces, or a product of an exact operation with a projector and the
+/// projector, are equal within this per entry; an entry of a projector within this of zero is
+/// zero.
+pub const FIXED_SPACE_MATCH: f64 = 1e-9;
+
+/// A product of two elements of a group made exact is matched with an element within this per
+/// entry.
+pub const EXACT_PRODUCT_MATCH: f64 = 1e-6;
+
+/// The Jacobi rotations of the operator norm stop when the off-diagonal entries of `MᵀM` sum to at
+/// most this times its diagonal, which is diagonal to the last bit then.
+pub const JACOBI_SETTLED: f64 = 1e-30;
+
+/// The largest number of sweeps of the Jacobi rotations.
+pub const JACOBI_SWEEPS: usize = 50;
+
 /// The largest order of a crystal class: `m-3m` has 48 operations.
 pub const CRYSTAL_CLASS_ORDER: usize = 48;
 

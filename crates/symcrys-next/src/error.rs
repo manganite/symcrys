@@ -150,6 +150,13 @@ pub enum ToleranceDefect {
         /// The largest entry by which a product differs from its element.
         closure: f64,
     },
+    /// A tolerance for directions below the deviation of the caller's operations from the group
+    /// made exact: below it the matrices cannot tell whether a direction lies on an element.
+    BelowDeviation {
+        /// The largest operator distance ‖A − E‖₂ of an operation from its exact counterpart, how
+        /// far it moves a unit vector from where the exact one moves it.
+        deviation: f64,
+    },
     /// An operation of the caller lies this far from the nearest element of the group made exact.
     FarFrom {
         /// The operation of the caller.
@@ -180,6 +187,12 @@ impl fmt::Display for ToleranceDefect {
                 "the group made exact is orthogonal to {orthogonality:.2e} and closed under \
                  products to {closure:.2e}, not to {}; {smaller}",
                 crate::tolerances::IDEAL_RESIDUAL
+            ),
+            Self::BelowDeviation { deviation } => write!(
+                f,
+                "the tolerance for directions is below the deviation {deviation:.2e} of the \
+                 operations from the group made exact: pass a tolerance of at least it, or more \
+                 accurate operations"
             ),
             Self::FarFrom { index, deviation } => write!(
                 f,

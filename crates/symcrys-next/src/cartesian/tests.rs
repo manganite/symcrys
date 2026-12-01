@@ -322,3 +322,141 @@ fn a_description_signs_its_axis_and_names_its_sense() {
         Some("-1'".to_string())
     );
 }
+
+/// The Cartesian vector B·u of a lattice direction in the frame of symcrys (not for rhombohedral
+/// axes).
+fn cartesian_of(u: [i64; 3], hexagonal: bool) -> crate::math::Vector<f64, 3> {
+    #[allow(clippy::cast_precision_loss)]
+    let [a, b, c] = u.map(|x| x as f64);
+    let v = if hexagonal {
+        [a - 0.5 * b, 3f64.sqrt() / 2.0 * b, c]
+    } else {
+        [a, b, c]
+    };
+    crate::math::Vector::new(v)
+}
+
+/// The site symmetry and orbit of a lattice direction given as a Cartesian vector are those the
+/// exact analysis gives, index for index: the list of a setting is the whole group and keeps its
+/// order.
+#[test]
+fn cartesian_directions_agree_with_the_exact_analysis() {
+    use crate::catalogue::{CrystalSystem, LatticeAxes};
+    use crate::lattice::Uvw;
+    let tolerance = Tolerance::default();
+    let directions = [
+        [1, 0, 0],
+        [0, 0, 1],
+        [1, 1, 0],
+        [1, -1, 0],
+        [1, 1, 1],
+        [1, 2, 0],
+        [2, 1, 3],
+        [1, 0, 1],
+    ];
+    for &class in CrystalClass::ALL {
+        let hexagonal = matches!(
+            class.crystal_system(),
+            CrystalSystem::Trigonal | CrystalSystem::Hexagonal
+        );
+        for &s in class.settings() {
+            if s.axes() == Some(LatticeAxes::Rhombohedral) {
+                continue;
+            }
+            let g = CartesianGroup::new(s.cartesian_operations(), tolerance).unwrap();
+            for u in directions {
+                let v = cartesian_of(u, hexagonal);
+                let exact = s.site_symmetry(Uvw(u)).unwrap();
+                let site = g.site_symmetry(&v, Tolerance::default()).unwrap();
+                assert_eq!(site.operations, exact.operations, "{s:?} {u:?}");
+                assert_eq!(site.multiplicity, exact.multiplicity);
+                assert_eq!(site.general, exact.general);
+                let orbit = g.orbit(&v, Tolerance::default()).unwrap();
+                let exact_orbit = s.orbit(Uvw(u)).unwrap();
+                assert_eq!(orbit.len(), exact_orbit.len(), "{s:?} {u:?}");
+                for (a, b) in orbit.iter().zip(&exact_orbit) {
+                    assert_eq!(a.operations, b.operations, "{s:?} {u:?}");
+                    let w = cartesian_of(b.image.0, hexagonal).normalize().unwrap();
+                    assert!(distance_v(a.direction.components(), w.components()) < 1e-12);
+                }
+            }
+        }
+    }
+}
+
+fn distance_v(a: &[f64; 3], b: &[f64; 3]) -> f64 {
+    (0..3).map(|i| (a[i] - b[i]).abs()).fold(0.0, f64::max)
+}
+
+#[test]
+fn the_tolerance_decides_on_which_element_a_direction_lies() {
+    let class = CrystalClass::_4Mm.default_setting();
+    let g = CartesianGroup::new(class.cartesian_operations(), Tolerance::default()).unwrap();
+    // A unit vector at the distance d from the fourfold axis z.
+    let d = 1e-3_f64;
+    let v = crate::math::Vector::new([d, 0.0, (1.0 - d * d).sqrt()]);
+    let below = g
+        .site_symmetry(&v, Tolerance::new(0.9 * d).unwrap())
+        .unwrap();
+    let above = g
+        .site_symmetry(&v, Tolerance::new(1.1 * d).unwrap())
+        .unwrap();
+    // Below: on the mirror x z only; above: on the axis, set onto it.
+    assert_eq!(below.multiplicity, 4);
+    assert_eq!(above.multiplicity, 1);
+    assert_eq!(*above.direction.components(), [0.0, 0.0, 1.0]);
+    assert!(matches!(
+        g.site_symmetry(&crate::math::Vector::new([0.0; 3]), Tolerance::default()),
+        Err(Error::ZeroVector { .. })
+    ));
+}
+
+#[test]
+fn a_tolerance_below_the_deviation_of_the_operations_is_refused() {
+    let r = turn([1.0, 2.0, 3.0], 0.7);
+    let rough = turned(
+        CrystalClass::_6OverMmm
+            .default_setting()
+            .cartesian_operations(),
+        &r,
+        6,
+    );
+    let g = CartesianGroup::new(&rough, Tolerance::default()).unwrap();
+    let deviation = g.operator_deviation();
+    assert!(deviation > 1e-7 && deviation < 1e-5, "{deviation}");
+    let v = crate::math::Vector::new([1.0, 2.0, 3.0]);
+    assert!(matches!(
+        g.site_symmetry(&v, Tolerance::new(0.5 * deviation).unwrap()),
+        Err(Error::NoGroupWithin(ToleranceDefect::BelowDeviation { .. }))
+    ));
+    assert_eq!(
+        g.site_symmetry(&v, Tolerance::default())
+            .unwrap()
+            .multiplicity,
+        24
+    );
+}
+
+#[test]
+fn directions_in_a_fivefold_group_have_their_site_symmetry_and_orbit() {
+    let five = CartesianOp::new(
+        turn([0.0, 0.0, 1.0], std::f64::consts::TAU / 5.0),
+        NonMagnetic,
+    )
+    .unwrap();
+    let g = CartesianGroup::new(&[five], Tolerance::default()).unwrap();
+    let axis = crate::math::Vector::new([0.0, 0.0, 2.0]);
+    assert_eq!(
+        g.site_symmetry(&axis, Tolerance::default())
+            .unwrap()
+            .multiplicity,
+        1
+    );
+    let general = crate::math::Vector::new([1.0, 0.0, 1.0]);
+    let orbit = g.orbit(&general, Tolerance::default()).unwrap();
+    assert_eq!(orbit.len(), 5);
+    // |orbit| · |stabiliser| = |G|, and the cosets partition the group.
+    let mut all: Vec<usize> = orbit.iter().flat_map(|e| e.operations.clone()).collect();
+    all.sort_unstable();
+    assert_eq!(all, (0..5).collect::<Vec<_>>());
+}
