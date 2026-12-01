@@ -6,7 +6,7 @@ use std::sync::OnceLock;
 
 use super::property::{MagneticTensorProperty, TensorProperty};
 use super::spec::{MagneticTensorSpec, TensorKind, TensorRank, TensorSpec, TimeParity};
-use crate::cartesian::{CartesianGroup, CartesianOp, MEMO_SLOTS, det};
+use crate::cartesian::{CartesianGroup, CartesianOp, det};
 use crate::catalogue::{Cache, CrystalClass, MagneticPointGroup, Setting};
 use crate::error::{Error, Result};
 use crate::op::{Magnetic, NonMagnetic, TimeReversal};
@@ -361,7 +361,8 @@ impl Setting<CrystalClass> {
     ///
     /// # Panics
     ///
-    /// Never: every form of the catalogue resolves, which the tests check for every setting.
+    /// Never: every form of the catalogue resolves, which the tests check for every specification
+    /// in every setting.
     pub fn tensor_form(self, spec: TensorSpec) -> &'static TensorForm {
         let all = CLASSES.get(self.key(), |c| empty(c.settings().len(), TensorSpec::COUNT));
         all[self.index() - 1][spec.ordinal()].get_or_init(|| {
@@ -377,7 +378,8 @@ impl Setting<MagneticPointGroup> {
     ///
     /// # Panics
     ///
-    /// Never: every form of the catalogue resolves, which the tests check for every setting.
+    /// Never: every form of the catalogue resolves, which the tests check for every specification
+    /// in every setting.
     pub fn tensor_form(self, spec: MagneticTensorSpec) -> &'static TensorForm {
         let all = MAGNETIC.get(self.key(), |g| {
             empty(g.settings().len(), MagneticTensorSpec::COUNT)
@@ -442,30 +444,32 @@ impl MagneticPointGroup {
     }
 }
 
-const _: () = assert!(MagneticTensorSpec::COUNT <= MEMO_SLOTS);
-
-/// The form kept in the memo of a caller's group, computed on the first call.
+/// The form kept with a caller's group, computed on the first call: the group keeps one table of
+/// `count` forms, one per specification.
 fn kept_form<T: TimeReversal>(
     group: &CartesianGroup<T>,
     spec: TensorSpec,
     time_odd: bool,
-    slot: usize,
+    (index, count): (usize, usize),
 ) -> Result<&TensorForm> {
-    let slot = group.memo().slot(slot);
-    if slot.get().is_none() {
-        let form = form_of(
-            &signed(group.exact_operations(), spec, time_odd),
-            spec,
-            group.deviation(),
-        )?;
-        // Another thread may have set it first, to the same form.
-        let _ = slot.set(Box::new(form));
+    let forms: &GroupForms = group
+        .memo()
+        .get_or_init(|| (0..count).map(|_| OnceLock::new()).collect());
+    let slot = &forms[index];
+    if let Some(form) = slot.get() {
+        return Ok(form);
     }
-    Ok(slot
-        .get()
-        .and_then(|kept| kept.downcast_ref::<TensorForm>())
-        .expect("the slot of a specification holds its form"))
+    let form = form_of(
+        &signed(group.exact_operations(), spec, time_odd),
+        spec,
+        group.deviation(),
+    )?;
+    // Another thread may have set it first, to the same form.
+    Ok(slot.get_or_init(|| form))
 }
+
+/// The forms of one group, one per specification.
+type GroupForms = Box<[OnceLock<TensorForm>]>;
 
 impl CartesianGroup<NonMagnetic> {
     /// The form of a time-even tensor under the group made exact, in the caller's frame; computed
@@ -478,12 +482,8 @@ impl CartesianGroup<NonMagnetic> {
     /// # Errors
     ///
     /// [`Error::FormUnresolved`] where no threshold gives that number of pivots.
-    ///
-    /// # Panics
-    ///
-    /// Never: the slot of a specification holds only its form.
     pub fn tensor_form(&self, spec: TensorSpec) -> Result<&TensorForm> {
-        kept_form(self, spec, false, spec.ordinal())
+        kept_form(self, spec, false, (spec.ordinal(), TensorSpec::COUNT))
     }
 
     /// Whether the group made exact allows the property: a non-zero tensor of its specification.
@@ -512,13 +512,14 @@ impl CartesianGroup<Magnetic> {
     ///
     /// [`Error::FormUnresolved`] where no threshold gives as many pivots as the invariant tensors
     /// have dimensions.
-    ///
-    /// # Panics
-    ///
-    /// Never: the slot of a specification holds only its form.
     pub fn tensor_form(&self, spec: MagneticTensorSpec) -> Result<&TensorForm> {
         let odd = spec.time_parity() == TimeParity::Odd;
-        kept_form(self, spec.spec(), odd, spec.ordinal())
+        kept_form(
+            self,
+            spec.spec(),
+            odd,
+            (spec.ordinal(), MagneticTensorSpec::COUNT),
+        )
     }
 
     /// Whether the group made exact allows the property.

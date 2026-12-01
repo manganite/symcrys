@@ -133,12 +133,12 @@ pub enum Error {
         product: usize,
     },
     /// The projections of a tensor form that give another number of independent components than
-    /// the invariant tensors have dimensions at every pivot threshold: the operations of a caller
-    /// deviate from the group made exact by about the size of a component of the form.
+    /// the invariant tensors have dimensions at every pivot threshold: a component of the form is
+    /// of the size of the deviation of a caller's operations from the group made exact.
     FormUnresolved {
         /// The dimension of the invariant tensors, the trace of the group average.
         dimension: usize,
-        /// The independent components at the first threshold tried.
+        /// The independent components at the first threshold tried, ten times the deviation.
         pivots: usize,
     },
     /// A tensor that lacks the index symmetry of its specification: two components that the
@@ -314,8 +314,8 @@ impl fmt::Display for Error {
             Self::FormUnresolved { dimension, pivots } => write!(
                 f,
                 "the tensor form is not resolved: the invariant tensors have {dimension} \
-                 dimensions, but the projections give {pivots} independent components at every \
-                 pivot threshold; pass more accurate operations or a smaller tolerance"
+                 dimensions, but the projections give another number at every pivot threshold \
+                 ({pivots} at the first); pass more accurate operations"
             ),
             Self::NotIndexSymmetric {
                 component,
@@ -419,8 +419,8 @@ mod tests {
             }
             .to_string(),
             "the tensor form is not resolved: the invariant tensors have 2 dimensions, but the \
-             projections give 3 independent components at every pivot threshold; pass more \
-             accurate operations or a smaller tolerance"
+             projections give another number at every pivot threshold (3 at the first); pass \
+             more accurate operations"
         );
         assert_eq!(
             Error::NotIndexSymmetric {

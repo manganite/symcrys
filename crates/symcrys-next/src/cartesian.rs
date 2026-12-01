@@ -9,7 +9,6 @@ mod operation;
 mod orthogonal;
 
 pub use directions::{CartesianOrbitEntry, CartesianSiteSymmetry};
-pub(crate) use group::MEMO_SLOTS;
 pub use group::{CartesianGroup, Identified};
 pub(crate) use operation::det;
 pub use operation::{CartesianOp, CartesianOperationDescription};

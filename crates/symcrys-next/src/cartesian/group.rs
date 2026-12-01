@@ -10,6 +10,7 @@ use super::operation::{
 };
 use std::any::Any;
 use std::fmt;
+use std::panic::{RefUnwindSafe, UnwindSafe};
 use std::sync::OnceLock;
 
 use crate::catalogue::{CatalogueKey, CrystalClass, MagneticPointGroup, Setting};
@@ -63,35 +64,40 @@ impl<K: CatalogueKey> Identified<K> {
     }
 }
 
-/// The number of slots of a [`Memo`]: one per specification of a magnetic tensor.
-pub(crate) const MEMO_SLOTS: usize = 140;
-
-/// Results that a later layer computes for a group and keeps with it, each in its own slot, of the
-/// type that layer reads back; the layers below need not know the types. A clone starts empty.
-pub(crate) struct Memo(OnceLock<Box<[Slot]>>);
-
-/// One kept result, of a type the layer that keeps it knows.
-pub(crate) type Slot = OnceLock<Box<dyn Any + Send + Sync>>;
+/// A value that a later layer computes for a group and keeps with it, of a type that layer knows
+/// and the layers above it need not: the tensor layer keeps its table of forms here. A clone
+/// starts empty.
+pub(crate) struct Memo(OnceLock<Box<dyn Any + Send + Sync + UnwindSafe + RefUnwindSafe>>);
 
 impl Memo {
     const fn new() -> Self {
         Self(OnceLock::new())
     }
 
-    /// The slot `index` (below [`MEMO_SLOTS`]).
-    pub(crate) fn slot(&self, index: usize) -> &Slot {
-        &self
-            .0
-            .get_or_init(|| (0..MEMO_SLOTS).map(|_| OnceLock::new()).collect())[index]
+    /// The value kept, made by `init` on the first call.
+    ///
+    /// # Panics
+    ///
+    /// Where the memo holds a value of another type: a fault of the crate, whose one caller keeps
+    /// one type.
+    pub(crate) fn get_or_init<V: Any + Send + Sync + UnwindSafe + RefUnwindSafe>(
+        &self,
+        init: impl FnOnce() -> V,
+    ) -> &V {
+        let kept: &(dyn Any + Send + Sync) = &**self.0.get_or_init(|| Box::new(init()));
+        kept.downcast_ref::<V>()
+            .expect("the memo of a group keeps one type")
     }
 }
 
 impl fmt::Debug for Memo {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let kept = self.0.get().map_or(0, |slots| {
-            slots.iter().filter(|s| s.get().is_some()).count()
-        });
-        write!(f, "Memo({kept} kept)")
+        let state = if self.0.get().is_some() {
+            "kept"
+        } else {
+            "empty"
+        };
+        write!(f, "Memo({state})")
     }
 }
 

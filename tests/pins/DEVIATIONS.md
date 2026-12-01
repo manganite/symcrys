@@ -141,5 +141,11 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   list on each call and keep the groups of the last 64 lists. The group keeps each form it
   computes, and a clone starts without them. Projections that give another number of independent
   components than the invariant tensors have dimensions at every pivot threshold are
-  `Error::FormUnresolved`, where symcrys throws an internal `Error`. Covered by
+  `Error::FormUnresolved`, where symcrys throws an internal `Error`. The forms and properties
+  come from the one group made exact that site symmetry and identification use: where the list
+  is the whole group, the list made exact index for index. symcrys makes the closure exact for
+  `tensorFormOf` (from the exact identity, the later operations replaced by products). For a
+  complete list with rounding errors the two differ by about the rounding, so a form differs by
+  that much, and where a component of the form is of that size its free parameters can differ;
+  a list of generators gives the same form. Covered by
   `crates/symcrys-next/tests/tensor_pins.rs` and `crates/symcrys-next/src/tensor/tests.rs`.
