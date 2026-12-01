@@ -112,9 +112,11 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   perpendicular to the direction is no candidate, where symcrys at a tolerance near 1 can give a
   direction of `NaN` (manganite/symcrys#350). Covered by
   `crates/symcrys-next/tests/cartesian_pins.rs` and `crates/symcrys-next/src/cartesian/tests.rs`.
-- A tensor specification is typed (`TensorSpec` of `TensorRank`, `TensorKind`, `TimeParity`,
-  `IntrinsicSymmetry`, checked at construction), so that the names of other conventions that
-  symcrys refuses with a message (`parity`, `'i'`/`'c'`, `'ij'`, `'voigt'`) cannot be written; a
-  named property is a `TensorProperty`. A crystal class refuses a time-odd specification or
-  property with `Error::InvalidInput`, as symcrys's crystallographic entry point does. Covered by
+- A tensor specification is typed and checked at construction, so that the names of other
+  conventions that symcrys refuses with a message (`parity`, `'i'`/`'c'`, `'ij'`, `'voigt'`) cannot be
+  written. The crystal classes take a `TensorSpec` without time parity and a `TensorProperty` of
+  the four time-even properties; the magnetic point groups a `MagneticTensorSpec` and a
+  `MagneticTensorProperty` of all eight. A time-odd tensor of a crystal class, which symcrys
+  refuses at run time, cannot be written. Whether a group allows a property is asked of the group
+  (`CrystalClass::allows_property`), not of a setting. Covered by
   `crates/symcrys-next/tests/tensor_pins.rs` and `crates/symcrys-next/src/tensor/tests.rs`.

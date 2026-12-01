@@ -440,13 +440,10 @@ fn cases() -> Vec<Case> {
             group: "New implementation: tensor",
             label: "tensor_form(m-3m, rank 4, pairs exchangeable), each setting new",
             setup: || {
-                use symcrys_next::tensor::{
-                    IntrinsicSymmetry, TensorKind, TensorRank, TensorSpec, TimeParity,
-                };
+                use symcrys_next::tensor::{IntrinsicSymmetry, TensorKind, TensorRank, TensorSpec};
                 let spec = TensorSpec::new(
                     TensorRank::Four,
                     TensorKind::Polar,
-                    TimeParity::Even,
                     IntrinsicSymmetry::SymmetricPairsExchangeable,
                 )
                 .expect("a specification");
@@ -454,7 +451,8 @@ fn cases() -> Vec<Case> {
                     black_box(CrystalClass::MBar3M)
                         .default_setting()
                         .tensor_form(black_box(spec))
-                        .map(|f| f.parameters().len())
+                        .parameters()
+                        .len()
                 })
             },
         },

@@ -7,8 +7,10 @@ mod property;
 mod spec;
 
 pub use form::TensorForm;
-pub use property::TensorProperty;
-pub use spec::{IntrinsicSymmetry, TensorKind, TensorRank, TensorSpec, TimeParity};
+pub use property::{MagneticTensorProperty, TensorProperty};
+pub use spec::{
+    IntrinsicSymmetry, MagneticTensorSpec, TensorKind, TensorRank, TensorSpec, TimeParity,
+};
 
 #[cfg(test)]
 mod tests;

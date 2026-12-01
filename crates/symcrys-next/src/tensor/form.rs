@@ -4,11 +4,10 @@
 
 use std::sync::OnceLock;
 
-use super::property::TensorProperty;
-use super::spec::{TensorKind, TensorRank, TensorSpec, TimeParity};
-use crate::cartesian::CartesianOp;
+use super::property::{MagneticTensorProperty, TensorProperty};
+use super::spec::{MagneticTensorSpec, TensorKind, TensorRank, TensorSpec, TimeParity};
+use crate::cartesian::{CartesianOp, det};
 use crate::catalogue::{Cache, CrystalClass, MagneticPointGroup, Setting};
-use crate::error::{Error, Result};
 use crate::op::TimeReversal;
 use crate::tolerances::{
     ELIMINATION_EPSILON, EPSILON, FORM_DENOMINATOR, FORM_SNAP, MAX_PIVOT_THRESHOLD, PIVOT_EPSILON,
@@ -102,24 +101,23 @@ fn orbit(flat: usize, d: &[Vec<usize>], perms: &[(Vec<usize>, f64)]) -> Option<V
     Some(seen)
 }
 
-/// The flat matrices of a group with the sign each gives a tensor of the specification.
+/// The flat matrices of a group with the sign each gives a tensor of the specification: det R
+/// for an axial tensor, −1 for an operation with time reversal where the tensor is time-odd.
 pub(crate) fn signed<T: TimeReversal>(
     group: &[CartesianOp<T>],
     spec: TensorSpec,
+    time_odd: bool,
 ) -> Vec<([f64; 9], f64)> {
     group
         .iter()
         .map(|op| {
             let m = op.matrix().rows();
-            let det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
-                - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
-                + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
-            let axial = if spec.kind() == TensorKind::Axial && det < 0.0 {
+            let axial = if spec.kind() == TensorKind::Axial && det(m) < 0.0 {
                 -1.0
             } else {
                 1.0
             };
-            let odd = if spec.time_parity() == TimeParity::Odd && op.reverses_time() {
+            let odd = if time_odd && op.reverses_time() {
                 -1.0
             } else {
                 1.0
@@ -245,6 +243,7 @@ pub(crate) fn form_of(ops: &[([f64; 9], f64)], spec: TensorSpec, deviation: f64)
     let start = (10.0 * deviation).max(PIVOT_EPSILON);
     let mut thresholds = Vec::new();
     let mut t = start;
+    // 0.999: the tenfold steps from a power of ten reach PIVOT_EPSILON itself despite rounding.
     while t >= PIVOT_EPSILON * 0.999 {
         thresholds.push(t);
         t /= 10.0;
@@ -340,79 +339,82 @@ type Forms = Box<[Box<[OnceLock<TensorForm>]>]>;
 static CLASSES: Cache<CrystalClass, Forms> = Cache::new();
 static MAGNETIC: Cache<MagneticPointGroup, Forms> = Cache::new();
 
-fn empty(settings: usize) -> Forms {
+fn empty(settings: usize, specs: usize) -> Forms {
     (0..settings)
-        .map(|_| (0..TensorSpec::COUNT).map(|_| OnceLock::new()).collect())
+        .map(|_| (0..specs).map(|_| OnceLock::new()).collect())
         .collect()
-}
-
-/// Refuses a time-odd tensor in a crystal class, which has no time reversal to tell it apart.
-fn time_even(spec: TensorSpec) -> Result<()> {
-    if spec.time_parity() == TimeParity::Odd {
-        return Err(Error::InvalidInput {
-            operation: "tensor form",
-            reason: "a crystal class takes time-even tensors only; ask the magnetic point group \
-                     (MagneticPointGroup) for a time-odd one",
-        });
-    }
-    Ok(())
 }
 
 impl Setting<CrystalClass> {
     /// The form of a time-even tensor under the class in this setting, in the Cartesian frame of
     /// [`cartesian_operations`](Self::cartesian_operations); computed once.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::InvalidInput`] for a time-odd specification.
-    pub fn tensor_form(self, spec: TensorSpec) -> Result<&'static TensorForm> {
-        time_even(spec)?;
-        let all = CLASSES.get(self.key(), |c| empty(c.settings().len()));
-        Ok(all[self.index() - 1][spec.ordinal()]
-            .get_or_init(|| form_of(&signed(self.cartesian_operations(), spec), spec, 0.0)))
-    }
-
-    /// Whether the class allows the property: a non-zero tensor of its specification.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::InvalidInput`] for a time-odd property, a question of the magnetic point groups.
-    pub fn allows_property(self, property: TensorProperty) -> Result<bool> {
-        let spec = property.spec();
-        time_even(spec)?;
-        Ok(allows(&signed(self.cartesian_operations(), spec), spec))
-    }
-
-    /// The time-even properties the class allows, in the order of [`TensorProperty::ALL`].
-    #[must_use]
-    pub fn allowed_properties(self) -> Vec<TensorProperty> {
-        TensorProperty::ALL
-            .into_iter()
-            .filter(|p| self.allows_property(*p).unwrap_or(false))
-            .collect()
+    pub fn tensor_form(self, spec: TensorSpec) -> &'static TensorForm {
+        let all = CLASSES.get(self.key(), |c| empty(c.settings().len(), TensorSpec::COUNT));
+        all[self.index() - 1][spec.ordinal()]
+            .get_or_init(|| form_of(&signed(self.cartesian_operations(), spec, false), spec, 0.0))
     }
 }
 
 impl Setting<MagneticPointGroup> {
     /// The form of a tensor under the group in this setting; a time-odd tensor changes sign under
     /// an operation with time reversal. Computed once.
-    pub fn tensor_form(self, spec: TensorSpec) -> &'static TensorForm {
-        let all = MAGNETIC.get(self.key(), |g| empty(g.settings().len()));
-        all[self.index() - 1][spec.ordinal()]
-            .get_or_init(|| form_of(&signed(self.cartesian_operations(), spec), spec, 0.0))
+    pub fn tensor_form(self, spec: MagneticTensorSpec) -> &'static TensorForm {
+        let all = MAGNETIC.get(self.key(), |g| {
+            empty(g.settings().len(), MagneticTensorSpec::COUNT)
+        });
+        let odd = spec.time_parity() == TimeParity::Odd;
+        all[self.index() - 1][spec.ordinal()].get_or_init(|| {
+            form_of(
+                &signed(self.cartesian_operations(), spec.spec(), odd),
+                spec.spec(),
+                0.0,
+            )
+        })
     }
+}
 
-    /// Whether the group allows the property.
+impl CrystalClass {
+    /// Whether the class allows the property: a non-zero tensor of its specification. It does not
+    /// depend on the setting.
     #[must_use]
     pub fn allows_property(self, property: TensorProperty) -> bool {
         let spec = property.spec();
-        allows(&signed(self.cartesian_operations(), spec), spec)
+        allows(
+            &signed(self.default_setting().cartesian_operations(), spec, false),
+            spec,
+        )
     }
 
-    /// The properties the group allows, in the order of [`TensorProperty::ALL`].
+    /// The properties the class allows, in the order of [`TensorProperty::ALL`].
     #[must_use]
     pub fn allowed_properties(self) -> Vec<TensorProperty> {
         TensorProperty::ALL
+            .into_iter()
+            .filter(|&p| self.allows_property(p))
+            .collect()
+    }
+}
+
+impl MagneticPointGroup {
+    /// Whether the group allows the property. It does not depend on the setting.
+    #[must_use]
+    pub fn allows_property(self, property: MagneticTensorProperty) -> bool {
+        let spec = property.spec();
+        let odd = spec.time_parity() == TimeParity::Odd;
+        allows(
+            &signed(
+                self.default_setting().cartesian_operations(),
+                spec.spec(),
+                odd,
+            ),
+            spec.spec(),
+        )
+    }
+
+    /// The properties the group allows, in the order of [`MagneticTensorProperty::ALL`].
+    #[must_use]
+    pub fn allowed_properties(self) -> Vec<MagneticTensorProperty> {
+        MagneticTensorProperty::ALL
             .into_iter()
             .filter(|&p| self.allows_property(p))
             .collect()

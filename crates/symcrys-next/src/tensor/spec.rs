@@ -69,8 +69,8 @@ pub enum TimeParity {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub enum IntrinsicSymmetry {
-    /// No index symmetry, `Vⁿ`.
-    None,
+    /// No index symmetry, `Vⁿ` (text form `none`).
+    General,
     /// The first two indices interchangeable, `[V²]Vⁿ⁻²`; rank 2 or more.
     SymmetricFirstPair,
     /// The last two indices interchangeable, `Vⁿ⁻²[V²]` (piezoelectric, second-harmonic
@@ -78,7 +78,7 @@ pub enum IntrinsicSymmetry {
     SymmetricLastPair,
     /// Both pairs symmetric, not interchangeable, `[V²][V²]` (photoelasticity); rank 4.
     SymmetricPairs,
-    /// Both pairs symmetric and interchangeable, `[[V²]²]` (elastic stiffness, Voigt's notation);
+    /// Both pairs symmetric and interchangeable, `[[V²][V²]]` (elastic stiffness, Voigt's notation);
     /// rank 4.
     SymmetricPairsExchangeable,
     /// The two indices antisymmetric, `{V²}`; rank 2.
@@ -91,7 +91,7 @@ pub enum IntrinsicSymmetry {
 impl IntrinsicSymmetry {
     /// Every index symmetry, in the order of symcrys.
     pub const ALL: [Self; 7] = [
-        Self::None,
+        Self::General,
         Self::SymmetricFirstPair,
         Self::SymmetricLastPair,
         Self::SymmetricPairs,
@@ -105,7 +105,7 @@ impl IntrinsicSymmetry {
     pub fn applies_at(self, rank: TensorRank) -> bool {
         let n = rank.value();
         match self {
-            Self::None => true,
+            Self::General => true,
             Self::SymmetricFirstPair | Self::SymmetricLastPair | Self::TotallySymmetric => n >= 2,
             Self::SymmetricPairs | Self::SymmetricPairsExchangeable => n == 4,
             Self::Antisymmetric => n == 2,
@@ -121,7 +121,7 @@ impl IntrinsicSymmetry {
             (p, sign)
         };
         match self {
-            Self::None => vec![],
+            Self::General => vec![],
             Self::SymmetricFirstPair => vec![swap(0, 1, 1.0)],
             Self::SymmetricLastPair => vec![swap(n - 2, n - 1, 1.0)],
             Self::SymmetricPairs => vec![swap(0, 1, 1.0), swap(2, 3, 1.0)],
@@ -134,14 +134,13 @@ impl IntrinsicSymmetry {
     }
 }
 
-/// The kind of a property tensor: rank, behaviour under improper operations, time parity and
-/// index symmetry.
+/// The kind of a time-even property tensor, as the crystal classes take it: rank, behaviour under
+/// improper operations and index symmetry. A time-odd tensor is a [`MagneticTensorSpec`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub struct TensorSpec {
     rank: TensorRank,
     kind: TensorKind,
-    time_parity: TimeParity,
     intrinsic: IntrinsicSymmetry,
 }
 
@@ -153,12 +152,7 @@ impl TensorSpec {
     /// [`Error::InvalidInput`] for an index symmetry that does not apply at the rank (a symmetric
     /// pair at rank 0 or 1, symmetric pairs at another rank than 4, antisymmetry at another rank
     /// than 2).
-    pub fn new(
-        rank: TensorRank,
-        kind: TensorKind,
-        time_parity: TimeParity,
-        intrinsic: IntrinsicSymmetry,
-    ) -> Result<Self> {
+    pub fn new(rank: TensorRank, kind: TensorKind, intrinsic: IntrinsicSymmetry) -> Result<Self> {
         if !intrinsic.applies_at(rank) {
             return Err(Error::InvalidInput {
                 operation: "tensor specification",
@@ -169,7 +163,6 @@ impl TensorSpec {
         Ok(Self {
             rank,
             kind,
-            time_parity,
             intrinsic,
         })
     }
@@ -184,11 +177,6 @@ impl TensorSpec {
         self.kind
     }
 
-    /// Even or odd under time reversal.
-    pub const fn time_parity(self) -> TimeParity {
-        self.time_parity
-    }
-
     /// The index symmetry.
     pub const fn intrinsic(self) -> IntrinsicSymmetry {
         self.intrinsic
@@ -200,10 +188,50 @@ impl TensorSpec {
             .iter()
             .position(|&i| i == self.intrinsic)
             .expect("every index symmetry is listed");
-        ((self.rank.value() * 2 + self.kind as usize) * 2 + self.time_parity as usize) * 7
-            + intrinsic
+        (self.rank.value() * 2 + self.kind as usize) * 7 + intrinsic
     }
 
     /// The number of specifications.
-    pub(crate) const COUNT: usize = 5 * 2 * 2 * 7;
+    pub(crate) const COUNT: usize = 5 * 2 * 7;
+}
+
+/// The kind of a property tensor of a magnetic point group: a [`TensorSpec`] and whether time
+/// reversal changes its sign.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[must_use]
+pub struct MagneticTensorSpec {
+    spec: TensorSpec,
+    time_parity: TimeParity,
+}
+
+impl MagneticTensorSpec {
+    /// The specification with a time parity.
+    pub const fn new(spec: TensorSpec, time_parity: TimeParity) -> Self {
+        Self { spec, time_parity }
+    }
+
+    /// The specification without time parity.
+    pub const fn spec(self) -> TensorSpec {
+        self.spec
+    }
+
+    /// Even or odd under time reversal.
+    pub const fn time_parity(self) -> TimeParity {
+        self.time_parity
+    }
+
+    /// The 0-based position of the specification among all, for the caches.
+    pub(crate) fn ordinal(self) -> usize {
+        self.spec.ordinal() * 2 + self.time_parity as usize
+    }
+
+    /// The number of specifications.
+    pub(crate) const COUNT: usize = TensorSpec::COUNT * 2;
+}
+
+impl From<TensorSpec> for MagneticTensorSpec {
+    /// The time-even specification.
+    fn from(spec: TensorSpec) -> Self {
+        Self::new(spec, TimeParity::Even)
+    }
 }

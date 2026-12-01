@@ -8,18 +8,38 @@ use common::keys::{class, group};
 use common::pins::{Outcome, api_pins};
 use serde_json::Value;
 use symcrys_next::catalogue::{CrystalClass, MagneticPointGroup, Setting};
-use symcrys_next::tensor::{TensorForm, TensorProperty, TensorRank, TensorSpec};
+use symcrys_next::tensor::{
+    MagneticTensorProperty, MagneticTensorSpec, TensorForm, TensorProperty, TensorRank, TensorSpec,
+};
 
-fn spec(v: &Value) -> TensorSpec {
+fn class_spec(v: &Value) -> TensorSpec {
+    #[allow(clippy::single_match_else)]
     match v {
         Value::String(name) => name.parse::<TensorProperty>().unwrap().spec(),
-        _ => TensorSpec::new(
-            TensorRank::new(usize::try_from(v["rank"].as_u64().unwrap()).unwrap()).unwrap(),
-            v["kind"].as_str().unwrap().parse().unwrap(),
+        _ => {
+            assert_eq!(v["timeParity"], "even");
+            TensorSpec::new(
+                TensorRank::new(usize::try_from(v["rank"].as_u64().unwrap()).unwrap()).unwrap(),
+                v["kind"].as_str().unwrap().parse().unwrap(),
+                v["intrinsic"].as_str().unwrap().parse().unwrap(),
+            )
+            .unwrap()
+        }
+    }
+}
+
+fn magnetic_spec(v: &Value) -> MagneticTensorSpec {
+    match v {
+        Value::String(name) => name.parse::<MagneticTensorProperty>().unwrap().spec(),
+        _ => MagneticTensorSpec::new(
+            TensorSpec::new(
+                TensorRank::new(usize::try_from(v["rank"].as_u64().unwrap()).unwrap()).unwrap(),
+                v["kind"].as_str().unwrap().parse().unwrap(),
+                v["intrinsic"].as_str().unwrap().parse().unwrap(),
+            )
+            .unwrap(),
             v["timeParity"].as_str().unwrap().parse().unwrap(),
-            v["intrinsic"].as_str().unwrap().parse().unwrap(),
-        )
-        .unwrap(),
+        ),
     }
 }
 
@@ -76,7 +96,7 @@ fn check(form: &TensorForm, pinned: &Value, what: &str) {
     );
 }
 
-fn names(properties: &[TensorProperty]) -> Vec<String> {
+fn names<P: ToString>(properties: &[P]) -> Vec<String> {
     properties.iter().map(ToString::to_string).collect()
 }
 
@@ -96,30 +116,32 @@ fn every_pinned_tensor_form_and_property_is_that_of_symcrys() {
         let what = format!("{} {} {args:?}", pin.entry, pin.name);
         let key = args[0].as_str().unwrap();
         if pin.entry == "symcrys" {
-            let s: Setting<CrystalClass> = class(key).unwrap().setting(index(args.get(2))).unwrap();
+            let c = class(key).unwrap();
+            let s: Setting<CrystalClass> = c.setting(index(args.get(2))).unwrap();
             match pin.name.as_str() {
-                "tensorForm" => check(s.tensor_form(spec(&args[1])).unwrap(), pinned, &what),
+                "tensorForm" => check(s.tensor_form(class_spec(&args[1])), pinned, &what),
                 "allowsProperty" => {
                     let p: TensorProperty = args[1].as_str().unwrap().parse().unwrap();
-                    assert_eq!(*pinned, s.allows_property(p).unwrap(), "{what}");
+                    assert_eq!(*pinned, c.allows_property(p), "{what}");
                 }
                 _ => assert_eq!(
                     *pinned,
-                    serde_json::json!(names(&s.allowed_properties())),
+                    serde_json::json!(names(&c.allowed_properties())),
                     "{what}"
                 ),
             }
         } else {
-            let s: Setting<MagneticPointGroup> = group(key).setting(index(args.get(2))).unwrap();
+            let g = group(key);
+            let s: Setting<MagneticPointGroup> = g.setting(index(args.get(2))).unwrap();
             match pin.name.as_str() {
-                "tensorForm" => check(s.tensor_form(spec(&args[1])), pinned, &what),
+                "tensorForm" => check(s.tensor_form(magnetic_spec(&args[1])), pinned, &what),
                 "allowsProperty" => {
-                    let p: TensorProperty = args[1].as_str().unwrap().parse().unwrap();
-                    assert_eq!(*pinned, s.allows_property(p), "{what}");
+                    let p: MagneticTensorProperty = args[1].as_str().unwrap().parse().unwrap();
+                    assert_eq!(*pinned, g.allows_property(p), "{what}");
                 }
                 _ => assert_eq!(
                     *pinned,
-                    serde_json::json!(names(&s.allowed_properties())),
+                    serde_json::json!(names(&g.allowed_properties())),
                     "{what}"
                 ),
             }
