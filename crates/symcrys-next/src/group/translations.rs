@@ -19,14 +19,12 @@ const OPERATION: &str = "lattice of translations";
 /// a Hermite normal form (each with a positive pivot right of the pivot of the vector before, the
 /// entries above a pivot in [0, pivot)), so that equal lattices have equal bases.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-// Used from block 5 on, by the catalogues; until then unused outside the tests.
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct TranslationLattice<const N: usize> {
     basis: Vec<Vector<i64, N>>,
     pivots: Vec<usize>,
 }
 
-// Used from block 5 on, by the catalogues; until then unused outside the tests.
+// Partly used by the catalogues; the rest is not used outside the tests yet.
 #[cfg_attr(not(test), allow(dead_code))]
 impl<const N: usize> TranslationLattice<N> {
     /// The lattice the integer vectors `generators` span.

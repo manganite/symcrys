@@ -7,10 +7,12 @@
 
 pub mod forms;
 pub mod magnetic_point;
+pub mod plane;
 pub mod point;
 
 pub use forms::{CrystalFormType, Eigensymmetry};
 pub use magnetic_point::{BlackWhitePointGroup, MagneticPointGroup};
+pub use plane::{PlaneBravaisLattice, PlaneGroup, PlanePointGroup, PlaneSystem};
 pub use point::{CrystalClass, CrystalSystem, LatticeAxes};
 
 use crate::error::{Error, Result};

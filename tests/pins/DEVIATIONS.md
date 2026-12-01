@@ -149,3 +149,18 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   that much, and where a component of the form is of that size its free parameters can differ;
   a list of generators gives the same form. Covered by
   `crates/symcrys-next/tests/tensor_pins.rs` and `crates/symcrys-next/src/tensor/tests.rs`.
+- The plane groups and the plane point groups are the keys `PlaneGroup` and `PlanePointGroup`, and
+  what symcrys's `settings`, `symbol`, `operations` and `generators` give for either kind of key
+  are methods of the two keys and of their settings, so that a key of the other kind cannot be
+  passed. The operations are exact: `AffineOp<2>` with rational translations for a plane group,
+  `PointOp<2>` without a translation for a plane point group, where symcrys gives numbers and the
+  translation zero. What `planeGroup` gives is asked of the key: the crystal system as a
+  `PlaneSystem`, the Bravais lattice as a `PlaneBravaisLattice`, the point group with its setting
+  as one `Setting<PlanePointGroup>`, the Patterson symmetry as a `PlaneGroup`, the centring
+  translations as exact vectors; likewise what `pointGroup` gives. `findPlaneGroup` and
+  `findPointGroup` are `FromStr` of the keys and of their settings, `Error::Parse` where symcrys
+  gives `undefined`; `isPlaneGroupKey`, `isPointGroupKey`, `planeGroups`, `pointGroups`,
+  `PLANE_GROUP_KEYS` and `POINT_GROUP_KEYS` are the keys, their `ALL` and their text forms. A
+  setting chosen by its symbol is read together with its group
+  (`"31m".parse::<Setting<PlanePointGroup>>()`), where symcrys takes the symbol as the option
+  `setting` of a key. Covered by `crates/symcrys-next/tests/plane_catalogue_pins.rs`.
