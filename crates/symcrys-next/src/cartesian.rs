@@ -9,6 +9,7 @@ mod operation;
 
 pub use directions::{CartesianOrbitEntry, CartesianSiteSymmetry};
 pub use group::{CartesianGroup, Identified};
+pub(crate) use operation::det;
 pub use operation::{CartesianOp, CartesianOperationDescription};
 
 #[cfg(test)]

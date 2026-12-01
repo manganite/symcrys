@@ -437,6 +437,26 @@ fn cases() -> Vec<Case> {
             },
         },
         Case {
+            group: "New implementation: tensor",
+            label: "tensor_form(m-3m, rank 4, pairs exchangeable), each setting new",
+            setup: || {
+                use symcrys_next::tensor::{IntrinsicSymmetry, TensorKind, TensorRank, TensorSpec};
+                let spec = TensorSpec::new(
+                    TensorRank::Four,
+                    TensorKind::Polar,
+                    IntrinsicSymmetry::SymmetricPairsExchangeable,
+                )
+                .expect("a specification");
+                call(move || {
+                    black_box(CrystalClass::MBar3M)
+                        .default_setting()
+                        .tensor_form(black_box(spec))
+                        .parameters()
+                        .len()
+                })
+            },
+        },
+        Case {
             group: "New implementation: cartesian",
             label: "CartesianGroup::new + point_group(m-3m rounded to 6 decimals)",
             setup: || {

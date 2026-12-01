@@ -1,0 +1,129 @@
+//! The named properties whose allowance is the question: one specification each.
+
+use super::spec::{
+    IntrinsicSymmetry, MagneticTensorSpec, TensorKind, TensorRank, TensorSpec, TimeParity,
+};
+
+/// A property of a crystal class that is the question whether a time-even tensor is allowed
+/// (symcrys `docs/conventions.md`, "Tensors", "Named properties"; the classes that allow them:
+/// ITA 2016 Table 3.2.2.1, p. 738).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[must_use]
+pub enum TensorProperty {
+    /// Spontaneous electric polarization, which changes with temperature: a polar vector `p_i` (ITC
+    /// Vol. D § 1.1.4.3, p. 11).
+    Pyroelectric,
+    /// Ferroaxial order, a net rotation of structural units about an axis: an axial vector, the
+    /// axial toroidal moment (Jahn symbol `eV`; Gallego et al., _Acta Cryst._ A75, 438 (2019),
+    /// p. 445).
+    Ferroaxial,
+    /// Polarization linear in stress, `P_i = d_ijk T_jk`: polar, rank 3, symmetric in j, k (ITC
+    /// Vol. D § 1.1.4.4.3, p. 12, and § 1.1.4.10.1, p. 24).
+    Piezoelectric,
+    /// Optical activity, `G = g_ij α_i α_j`: the symmetric part of the axial gyration tensor of
+    /// rank 2 (ITC Vol. D § 1.6.5.4, p. 167).
+    Gyrotropic,
+}
+
+impl TensorProperty {
+    /// Every property, in the order of symcrys.
+    pub const ALL: [Self; 4] = [
+        Self::Pyroelectric,
+        Self::Ferroaxial,
+        Self::Piezoelectric,
+        Self::Gyrotropic,
+    ];
+
+    /// The specification of its tensor.
+    ///
+    /// # Panics
+    ///
+    /// Never: the index symmetry of each property applies at its rank.
+    pub fn spec(self) -> TensorSpec {
+        use IntrinsicSymmetry as I;
+        let (rank, kind, intrinsic) = match self {
+            Self::Pyroelectric => (TensorRank::One, TensorKind::Polar, I::General),
+            Self::Ferroaxial => (TensorRank::One, TensorKind::Axial, I::General),
+            Self::Piezoelectric => (TensorRank::Three, TensorKind::Polar, I::SymmetricLastPair),
+            Self::Gyrotropic => (TensorRank::Two, TensorKind::Axial, I::SymmetricFirstPair),
+        };
+        TensorSpec::new(rank, kind, intrinsic).expect("the index symmetry applies")
+    }
+}
+
+/// A property of a magnetic point group: the four of the crystal classes, time-even, and four
+/// time-odd ones (ITC Vol. D § 1.5, pp. 105–149).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[must_use]
+pub enum MagneticTensorProperty {
+    /// [`TensorProperty::Pyroelectric`].
+    Pyroelectric,
+    /// [`TensorProperty::Ferroaxial`].
+    Ferroaxial,
+    /// [`TensorProperty::Piezoelectric`].
+    Piezoelectric,
+    /// [`TensorProperty::Gyrotropic`].
+    Gyrotropic,
+    /// Spontaneous magnetization of ferromagnets, ferrimagnets and weak ferromagnets: a time-odd
+    /// axial vector (ITC Vol. D § 1.5.2.4, Table 1.5.2.4, p. 113).
+    Ferromagnetic,
+    /// Spontaneous toroidal moment: a time-odd polar vector (Jahn symbol `aV`), allowed exactly
+    /// where the magnetoelectric tensor need not be symmetric (ITC Vol. D § 1.5.8.1, p. 139).
+    Ferrotoroidic,
+    /// The linear magnetoelectric effect, `P_i = α_ij H_j`: time-odd, axial, rank 2 (ITC Vol. D
+    /// § 1.5.8.1, Table 1.5.8.1, p. 139).
+    Magnetoelectric,
+    /// Magnetization linear in stress, `M_i = Λ_ijk T_jk`: time-odd, axial, rank 3, symmetric in
+    /// j, k (ITC Vol. D § 1.5.7.1, Table 1.5.7.1, p. 134).
+    Piezomagnetic,
+}
+
+impl MagneticTensorProperty {
+    /// Every property, in the order of symcrys.
+    pub const ALL: [Self; 8] = [
+        Self::Pyroelectric,
+        Self::Ferroaxial,
+        Self::Piezoelectric,
+        Self::Gyrotropic,
+        Self::Ferromagnetic,
+        Self::Ferrotoroidic,
+        Self::Magnetoelectric,
+        Self::Piezomagnetic,
+    ];
+
+    /// The specification of its tensor.
+    ///
+    /// # Panics
+    ///
+    /// Never: the index symmetry of each property applies at its rank.
+    pub fn spec(self) -> MagneticTensorSpec {
+        use IntrinsicSymmetry as I;
+        let odd = |rank, kind, intrinsic| {
+            MagneticTensorSpec::new(
+                TensorSpec::new(rank, kind, intrinsic).expect("the index symmetry applies"),
+                TimeParity::Odd,
+            )
+        };
+        match self {
+            Self::Pyroelectric => TensorProperty::Pyroelectric.spec().into(),
+            Self::Ferroaxial => TensorProperty::Ferroaxial.spec().into(),
+            Self::Piezoelectric => TensorProperty::Piezoelectric.spec().into(),
+            Self::Gyrotropic => TensorProperty::Gyrotropic.spec().into(),
+            Self::Ferromagnetic => odd(TensorRank::One, TensorKind::Axial, I::General),
+            Self::Ferrotoroidic => odd(TensorRank::One, TensorKind::Polar, I::General),
+            Self::Magnetoelectric => odd(TensorRank::Two, TensorKind::Axial, I::General),
+            Self::Piezomagnetic => odd(TensorRank::Three, TensorKind::Axial, I::SymmetricLastPair),
+        }
+    }
+}
+
+impl From<TensorProperty> for MagneticTensorProperty {
+    fn from(p: TensorProperty) -> Self {
+        match p {
+            TensorProperty::Pyroelectric => Self::Pyroelectric,
+            TensorProperty::Ferroaxial => Self::Ferroaxial,
+            TensorProperty::Piezoelectric => Self::Piezoelectric,
+            TensorProperty::Gyrotropic => Self::Gyrotropic,
+        }
+    }
+}
