@@ -132,6 +132,15 @@ pub enum Error {
         /// Their product, dropped.
         product: usize,
     },
+    /// The projections of a tensor form that give another number of independent components than
+    /// the invariant tensors have dimensions at every pivot threshold: a component of the form is
+    /// of the size of the deviation of a caller's operations from the group made exact.
+    FormUnresolved {
+        /// The dimension of the invariant tensors, the trace of the group average.
+        dimension: usize,
+        /// The independent components at the first threshold tried, ten times the deviation.
+        pivots: usize,
+    },
     /// A tensor that lacks the index symmetry of its specification: two components that the
     /// symmetry relates differ by the tolerance or more, relative to the largest component.
     /// Components are numbered by their flat 0-based index, the first tensor index the slowest.
@@ -302,6 +311,12 @@ impl fmt::Display for Error {
                 f,
                 "the operations do not settle into a group within the tolerance: {defect}"
             ),
+            Self::FormUnresolved { dimension, pivots } => write!(
+                f,
+                "the tensor form is not resolved: the invariant tensors have {dimension} \
+                 dimensions, but the projections give another number at every pivot threshold \
+                 ({pivots} at the first); pass more accurate operations"
+            ),
             Self::NotIndexSymmetric {
                 component,
                 partner,
@@ -396,6 +411,16 @@ mod tests {
         assert_eq!(
             Error::UnknownSetting { index: 4, count: 3 }.to_string(),
             "the group has no setting 4: its settings are numbered 1 to 3"
+        );
+        assert_eq!(
+            Error::FormUnresolved {
+                dimension: 2,
+                pivots: 3
+            }
+            .to_string(),
+            "the tensor form is not resolved: the invariant tensors have 2 dimensions, but the \
+             projections give another number at every pivot threshold (3 at the first); pass \
+             more accurate operations"
         );
         assert_eq!(
             Error::NotIndexSymmetric {

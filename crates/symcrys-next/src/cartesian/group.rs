@@ -8,6 +8,11 @@ use super::operation::{
     cross, describe, det, distance, dot, mul, order_of_trace, rotation_axis, rotation_part, trace,
     transpose, unit,
 };
+use std::any::Any;
+use std::fmt;
+use std::panic::{RefUnwindSafe, UnwindSafe};
+use std::sync::OnceLock;
+
 use crate::catalogue::{CatalogueKey, CrystalClass, MagneticPointGroup, Setting};
 use crate::error::Result;
 use crate::math::Matrix;
@@ -59,9 +64,47 @@ impl<K: CatalogueKey> Identified<K> {
     }
 }
 
+/// A value that a later layer computes for a group and keeps with it, of a type that layer knows
+/// and the layers above it need not: the tensor layer keeps its table of forms here. A clone
+/// starts empty.
+pub(crate) struct Memo(OnceLock<Box<dyn Any + Send + Sync + UnwindSafe + RefUnwindSafe>>);
+
+impl Memo {
+    const fn new() -> Self {
+        Self(OnceLock::new())
+    }
+
+    /// The value kept, made by `init` on the first call.
+    ///
+    /// # Panics
+    ///
+    /// Where the memo holds a value of another type: a fault of the crate, whose one caller keeps
+    /// one type.
+    pub(crate) fn get_or_init<V: Any + Send + Sync + UnwindSafe + RefUnwindSafe>(
+        &self,
+        init: impl FnOnce() -> V,
+    ) -> &V {
+        let kept: &(dyn Any + Send + Sync) = &**self.0.get_or_init(|| Box::new(init()));
+        kept.downcast_ref::<V>()
+            .expect("the memo of a group keeps one type")
+    }
+}
+
+impl fmt::Debug for Memo {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let state = if self.0.get().is_some() {
+            "kept"
+        } else {
+            "empty"
+        };
+        write!(f, "Memo({state})")
+    }
+}
+
 /// The Cartesian operations of a caller as a group: checked for orthogonality, closed within a
 /// tolerance and made exact once (symcrys `docs/conventions.md`, "Tolerances"), and identified.
-#[derive(Debug, Clone)]
+/// The tensor forms it is asked for are computed once and kept with it.
+#[derive(Debug)]
 #[must_use]
 pub struct CartesianGroup<T: TimeReversal = NonMagnetic> {
     operations: Box<[CartesianOp<T>]>,
@@ -69,6 +112,20 @@ pub struct CartesianGroup<T: TimeReversal = NonMagnetic> {
     deviation: f64,
     operator_deviation: f64,
     tolerance: Tolerance<Operations>,
+    memo: Memo,
+}
+
+impl<T: TimeReversal> Clone for CartesianGroup<T> {
+    fn clone(&self) -> Self {
+        Self {
+            operations: self.operations.clone(),
+            exact: self.exact.clone(),
+            deviation: self.deviation,
+            operator_deviation: self.operator_deviation,
+            tolerance: self.tolerance,
+            memo: Memo::new(),
+        }
+    }
 }
 
 impl<T: TimeReversal> CartesianGroup<T> {
@@ -140,7 +197,13 @@ impl<T: TimeReversal> CartesianGroup<T> {
             deviation: ideal.deviation,
             operator_deviation,
             tolerance,
+            memo: Memo::new(),
         })
+    }
+
+    /// The results kept with the group.
+    pub(crate) fn memo(&self) -> &Memo {
+        &self.memo
     }
 
     /// The operations as the caller gave them.

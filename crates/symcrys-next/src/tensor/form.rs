@@ -6,9 +6,10 @@ use std::sync::OnceLock;
 
 use super::property::{MagneticTensorProperty, TensorProperty};
 use super::spec::{MagneticTensorSpec, TensorKind, TensorRank, TensorSpec, TimeParity};
-use crate::cartesian::{CartesianOp, det};
+use crate::cartesian::{CartesianGroup, CartesianOp, det};
 use crate::catalogue::{Cache, CrystalClass, MagneticPointGroup, Setting};
-use crate::op::TimeReversal;
+use crate::error::{Error, Result};
+use crate::op::{Magnetic, NonMagnetic, TimeReversal};
 use crate::tolerances::{
     ELIMINATION_EPSILON, EPSILON, FORM_DENOMINATOR, FORM_SNAP, MAX_PIVOT_THRESHOLD, PIVOT_EPSILON,
 };
@@ -191,11 +192,15 @@ fn snap(x: f64) -> f64 {
 /// The form of a tensor of the specification under a group given as all its elements, which lie
 /// `deviation` from the operations they were made from (0 for a group of the catalogue).
 ///
-/// # Panics
+/// # Errors
 ///
-/// Where the projections give no basis of the dimension of the invariant subspace at any pivot
-/// threshold, a fault of the crate.
-pub(crate) fn form_of(ops: &[([f64; 9], f64)], spec: TensorSpec, deviation: f64) -> TensorForm {
+/// [`Error::FormUnresolved`] where the projections give no basis of the dimension of the
+/// invariant tensors at any pivot threshold.
+pub(crate) fn form_of(
+    ops: &[([f64; 9], f64)],
+    spec: TensorSpec,
+    deviation: f64,
+) -> Result<TensorForm> {
     let rank = spec.rank().value();
     let d = digits(rank);
     let dim = d.len();
@@ -253,11 +258,16 @@ pub(crate) fn form_of(ops: &[([f64; 9], f64)], spec: TensorSpec, deviation: f64)
         thresholds.push(t);
         t *= 10.0;
     }
-    let (rows, pivots) = thresholds
-        .into_iter()
-        .map(|t| row_echelon(&spanning, dim, t))
+    let Some((rows, pivots)) = thresholds
+        .iter()
+        .map(|&t| row_echelon(&spanning, dim, t))
         .find(|(_, p)| p.len() == dimension)
-        .expect("the projections give a basis of the dimension of the invariant subspace");
+    else {
+        return Err(Error::FormUnresolved {
+            dimension,
+            pivots: row_echelon(&spanning, dim, start).1.len(),
+        });
+    };
     let basis: Vec<Vec<f64>> = rows
         .iter()
         .map(|r| r.iter().map(|&x| snap(x)).collect())
@@ -276,7 +286,7 @@ pub(crate) fn form_of(ops: &[([f64; 9], f64)], spec: TensorSpec, deviation: f64)
         })
         .collect();
     let largest_coefficient = basis.iter().flatten().fold(0.0_f64, |m, x| m.max(x.abs()));
-    TensorForm {
+    Ok(TensorForm {
         rank: spec.rank(),
         parameters: pivots
             .iter()
@@ -289,7 +299,7 @@ pub(crate) fn form_of(ops: &[([f64; 9], f64)], spec: TensorSpec, deviation: f64)
         basis: basis.into_iter().map(Into::into).collect(),
         relations: relations.into(),
         largest_coefficient,
-    }
+    })
 }
 
 /// Whether a group allows a non-zero tensor of the specification: the trace of the group average
@@ -348,16 +358,28 @@ fn empty(settings: usize, specs: usize) -> Forms {
 impl Setting<CrystalClass> {
     /// The form of a time-even tensor under the class in this setting, in the Cartesian frame of
     /// [`cartesian_operations`](Self::cartesian_operations); computed once.
+    ///
+    /// # Panics
+    ///
+    /// Never: every form of the catalogue resolves, which the tests check for every specification
+    /// in every setting.
     pub fn tensor_form(self, spec: TensorSpec) -> &'static TensorForm {
         let all = CLASSES.get(self.key(), |c| empty(c.settings().len(), TensorSpec::COUNT));
-        all[self.index() - 1][spec.ordinal()]
-            .get_or_init(|| form_of(&signed(self.cartesian_operations(), spec, false), spec, 0.0))
+        all[self.index() - 1][spec.ordinal()].get_or_init(|| {
+            form_of(&signed(self.cartesian_operations(), spec, false), spec, 0.0)
+                .expect("every form of the catalogue resolves")
+        })
     }
 }
 
 impl Setting<MagneticPointGroup> {
     /// The form of a tensor under the group in this setting; a time-odd tensor changes sign under
     /// an operation with time reversal. Computed once.
+    ///
+    /// # Panics
+    ///
+    /// Never: every form of the catalogue resolves, which the tests check for every specification
+    /// in every setting.
     pub fn tensor_form(self, spec: MagneticTensorSpec) -> &'static TensorForm {
         let all = MAGNETIC.get(self.key(), |g| {
             empty(g.settings().len(), MagneticTensorSpec::COUNT)
@@ -369,6 +391,7 @@ impl Setting<MagneticPointGroup> {
                 spec.spec(),
                 0.0,
             )
+            .expect("every form of the catalogue resolves")
         })
     }
 }
@@ -414,6 +437,105 @@ impl MagneticPointGroup {
     /// The properties the group allows, in the order of [`MagneticTensorProperty::ALL`].
     #[must_use]
     pub fn allowed_properties(self) -> Vec<MagneticTensorProperty> {
+        MagneticTensorProperty::ALL
+            .into_iter()
+            .filter(|&p| self.allows_property(p))
+            .collect()
+    }
+}
+
+/// The form kept with a caller's group, computed on the first call: the group keeps one table of
+/// `count` forms, one per specification.
+fn kept_form<T: TimeReversal>(
+    group: &CartesianGroup<T>,
+    spec: TensorSpec,
+    time_odd: bool,
+    (index, count): (usize, usize),
+) -> Result<&TensorForm> {
+    let forms: &GroupForms = group
+        .memo()
+        .get_or_init(|| (0..count).map(|_| OnceLock::new()).collect());
+    let slot = &forms[index];
+    if let Some(form) = slot.get() {
+        return Ok(form);
+    }
+    let form = form_of(
+        &signed(group.exact_operations(), spec, time_odd),
+        spec,
+        group.deviation(),
+    )?;
+    // Another thread may have set it first, to the same form.
+    Ok(slot.get_or_init(|| form))
+}
+
+/// The forms of one group, one per specification.
+type GroupForms = Box<[OnceLock<TensorForm>]>;
+
+impl CartesianGroup<NonMagnetic> {
+    /// The form of a time-even tensor under the group made exact, in the caller's frame; computed
+    /// once and kept with the group. Pivots of the size of the deviation of the caller's
+    /// operations from the group made exact are not taken as independent: the pivot threshold
+    /// starts at ten times the deviation (at least 10⁻⁷) and is lowered tenfold, then raised to
+    /// 10⁻², until the pivots are as many as the invariant tensors have dimensions (symcrys
+    /// `docs/conventions.md`, "Tensors").
+    ///
+    /// # Errors
+    ///
+    /// [`Error::FormUnresolved`] where no threshold gives that number of pivots.
+    pub fn tensor_form(&self, spec: TensorSpec) -> Result<&TensorForm> {
+        kept_form(self, spec, false, (spec.ordinal(), TensorSpec::COUNT))
+    }
+
+    /// Whether the group made exact allows the property: a non-zero tensor of its specification.
+    #[must_use]
+    pub fn allows_property(&self, property: TensorProperty) -> bool {
+        let spec = property.spec();
+        allows(&signed(self.exact_operations(), spec, false), spec)
+    }
+
+    /// The properties the group allows, in the order of [`TensorProperty::ALL`].
+    #[must_use]
+    pub fn allowed_properties(&self) -> Vec<TensorProperty> {
+        TensorProperty::ALL
+            .into_iter()
+            .filter(|&p| self.allows_property(p))
+            .collect()
+    }
+}
+
+impl CartesianGroup<Magnetic> {
+    /// The form of a tensor under the group made exact, in the caller's frame; a time-odd tensor
+    /// changes sign under an operation with time reversal. Computed once and kept with the group,
+    /// with the pivot threshold of [`CartesianGroup::<NonMagnetic>::tensor_form`].
+    ///
+    /// # Errors
+    ///
+    /// [`Error::FormUnresolved`] where no threshold gives as many pivots as the invariant tensors
+    /// have dimensions.
+    pub fn tensor_form(&self, spec: MagneticTensorSpec) -> Result<&TensorForm> {
+        let odd = spec.time_parity() == TimeParity::Odd;
+        kept_form(
+            self,
+            spec.spec(),
+            odd,
+            (spec.ordinal(), MagneticTensorSpec::COUNT),
+        )
+    }
+
+    /// Whether the group made exact allows the property.
+    #[must_use]
+    pub fn allows_property(&self, property: MagneticTensorProperty) -> bool {
+        let spec = property.spec();
+        let odd = spec.time_parity() == TimeParity::Odd;
+        allows(
+            &signed(self.exact_operations(), spec.spec(), odd),
+            spec.spec(),
+        )
+    }
+
+    /// The properties the group allows, in the order of [`MagneticTensorProperty::ALL`].
+    #[must_use]
+    pub fn allowed_properties(&self) -> Vec<MagneticTensorProperty> {
         MagneticTensorProperty::ALL
             .into_iter()
             .filter(|&p| self.allows_property(p))
