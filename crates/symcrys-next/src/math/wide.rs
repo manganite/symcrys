@@ -281,7 +281,8 @@ fn limb(a: &[u64], i: usize) -> u64 {
     a.get(i).copied().unwrap_or(0)
 }
 
-/// `out = a + b`, `out` zeroed and as long as the longer of the two; the carry out of `out`.
+/// `out = a + b`, `out` at least as long as the longer of the two (overwritten); whether the sum
+/// has a bit beyond `out`.
 fn add_limbs(a: &[u64], b: &[u64], out: &mut [u64]) -> bool {
     let mut carry = false;
     for (i, o) in out.iter_mut().enumerate() {

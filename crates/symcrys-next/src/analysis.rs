@@ -1,5 +1,6 @@
 //! Questions asked of a group: site symmetry, orbits, Wyckoff positions, crystal forms, descriptions
-//! of operations, symmetry directions and the identification of a group.
+//! of operations, symmetry directions, the identification of a group, and the operations that keep
+//! the metric of a cell.
 
 pub mod descriptions;
 pub(crate) mod elements;

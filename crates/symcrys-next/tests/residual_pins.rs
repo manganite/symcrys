@@ -60,12 +60,28 @@ fn every_pinned_residual_operation_is_that_of_symcrys() {
                     .collect();
                 assert_eq!(got, Ok(pinned), "{args:?}");
             }
-            Outcome::Error { .. } => {
+            Outcome::Error { message, .. } => {
                 let error = got.unwrap_err();
                 if list.len() == 1 {
                     assert!(matches!(error, Error::InvalidInput { .. }), "{error:?}");
                 } else {
-                    assert!(matches!(error, Error::NotClosed { .. }), "{error:?}");
+                    // symcrys names the three: "operation a and operation b keep …, their
+                    // product, operation c, does not".
+                    let named: Vec<usize> = message
+                        .split("operation ")
+                        .skip(1)
+                        .map(|t| t.split(|c: char| !c.is_ascii_digit()).next().unwrap())
+                        .map(|t| t.parse().unwrap())
+                        .collect();
+                    let Error::NotClosed {
+                        left,
+                        right,
+                        product,
+                    } = error
+                    else {
+                        panic!("{error:?}")
+                    };
+                    assert_eq!(vec![left, right, product], named, "{args:?}");
                 }
             }
         }

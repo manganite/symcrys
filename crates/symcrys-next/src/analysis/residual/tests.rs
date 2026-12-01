@@ -58,7 +58,7 @@ fn a_number_is_an_integer_times_a_power_of_two() {
 }
 
 #[test]
-fn every_family_keeps_the_operations_of_its_lattice() {
+fn cubic_tetragonal_orthorhombic_and_hexagonal_cells_keep_their_operations() {
     let all = |n: usize| (0..n).collect::<Vec<_>>();
     let cubic = CrystalClass::MBar3M;
     assert_eq!(kept(cubic, &diagonal(1.0, 1.0, 1.0), 1e-5), Ok(all(48)));
@@ -74,19 +74,15 @@ fn every_family_keeps_the_operations_of_its_lattice() {
     let hexagonal_class = CrystalClass::_6OverMmm;
     assert_eq!(kept(hexagonal_class, &hexagonal(1.0), 1e-5), Ok(all(24)));
     // Far below the rounding of √3/2 only what keeps the rounded cell exactly stays: 1, −1, 2 and
-    // m along c, and the operations that keep the axes a and b each.
+    // m along c, and the four that take a to ±a and b to ±(a + b), as a·b = −1/2 exactly gives
+    // |a + b| = |b| (an exact computation in fractions gives these eight).
     let exact = kept(hexagonal_class, &hexagonal(1.0), 1e-300).unwrap();
+    assert_eq!(exact, vec![0, 3, 7, 10, 12, 15, 19, 22]);
     let ops = hexagonal_class.default_setting().operations();
-    assert!(exact.len() < 24);
-    for w in [
-        [[-1, 0, 0], [0, -1, 0], [0, 0, 1]],
-        [[1, 0, 0], [0, 1, 0], [0, 0, -1]],
-    ] {
-        let i = ops
-            .iter()
-            .position(|o| o.linear_part().rows() == &w)
-            .unwrap();
-        assert!(exact.contains(&i));
+    for i in exact {
+        let w = ops[i].linear_part().rows();
+        assert_eq!(w[2], [0, 0, w[2][2]]);
+        assert!(w[0][0].abs() == 1 && w[1][0] == 0, "{w:?}");
     }
 }
 
@@ -107,6 +103,34 @@ fn the_tolerance_decides_on_both_sides_of_the_deviation() {
     assert_eq!(below.len(), 16);
     assert!(above.contains(&swap));
     assert_eq!(above.len(), 48);
+}
+
+#[test]
+fn the_tolerance_decides_exactly_at_the_deviation() {
+    // b = 1 + 2⁻²⁰: swapping a and b deviates by exactly 2⁻¹⁹ + 2⁻⁴⁰, which is kept below the
+    // tolerance only, never at it.
+    let s = 1.0 + 2f64.powi(-20);
+    let deviation = 2f64.powi(-19) + 2f64.powi(-40);
+    assert_eq!(s * s - 1.0, deviation);
+    let cell = diagonal(1.0, s, 1.0);
+    let count = |t: f64| kept(CrystalClass::MBar3M, &cell, t).unwrap().len();
+    assert_eq!(count(deviation.next_down()), 16);
+    assert_eq!(count(deviation), 16);
+    assert_eq!(count(deviation.next_up()), 48);
+}
+
+#[test]
+fn the_ends_of_the_tolerance_and_of_the_numbers_are_decided() {
+    let cubic = CrystalClass::MBar3M;
+    let count = |l: &Lattice<3>, t: f64| kept(cubic, l, t).unwrap().len();
+    // The least and the greatest tolerance.
+    assert_eq!(count(&diagonal(1.0, 1.0, 1.0), 5e-324), 48);
+    assert_eq!(count(&diagonal(2.0, 2.0, 3.0), 0.999_999_999_999_999_9), 16);
+    // Subnormal edges, and edges at both ends of the range in one cell.
+    assert_eq!(count(&diagonal(1e-310, 1e-310, 1e-310), 1e-5), 48);
+    assert_eq!(count(&diagonal(1e308, 1e308, 1e-300), 1e-5), 16);
+    let skew = lattice([[1e308, 0.0, 0.0], [5e-324, 1.0, 0.0], [0.0, 0.0, 1.0]]);
+    assert!(kept(cubic, &skew, 1e-5).is_ok());
 }
 
 #[test]
@@ -199,13 +223,27 @@ fn the_list_is_taken_as_it_is() {
     let mut sorted = expected.clone();
     sorted.sort_unstable();
     assert_eq!(both, sorted);
+    // In a cubic cell every group whose matrices are signed permutations keeps all its
+    // operations, with and without time reversal.
+    let mut n = 0;
     for &g in MagneticPointGroup::ALL {
-        let s = g.default_setting();
-        let got = residual_operations_of(s.operations(), &diagonal(1.0, 1.0, 1.0), tolerance(1e-5));
-        if s.key().crystal_class().crystal_system() == crate::catalogue::CrystalSystem::Cubic {
-            assert_eq!(got.unwrap().len(), s.operations().len(), "{g:?}");
+        let ops = g.default_setting().operations();
+        let signed_permutation = ops.iter().all(|o| {
+            o.linear_part().rows().iter().all(|r| {
+                r.iter().filter(|x| **x != 0).count() == 1 && r.iter().all(|x| x.abs() <= 1)
+            })
+        });
+        if signed_permutation {
+            let all: Vec<usize> = (0..ops.len()).collect();
+            assert_eq!(
+                residual_operations_of(ops, &diagonal(1.0, 1.0, 1.0), tolerance(1e-5)),
+                Ok(all),
+                "{g:?}"
+            );
+            n += 1;
         }
     }
+    assert!(n > 60, "{n}");
     let primed: Vec<PointOp<3, Magnetic>> = [false, true]
         .into_iter()
         .map(|t| {
