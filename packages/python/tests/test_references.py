@@ -359,3 +359,28 @@ def test_ita_3231_plane_point_groups() -> None:
             [f["letter"], "basic" if f["basic"] else "limiting", kinds[f["form_type"]]["name"], f["miller_indices"]]
             for f in lib_forms
         ] == [[r[1], r[2], r[3], r[5].split(";")[0].strip()] for r in forms if r[0] == printed and r[1] != "o"]
+
+
+# --- ITA Table 2.1.3.2: the plane-group symbols of IT (1952) -------------------------------------
+
+PLANE_1952 = reference("itc/vol-a-table-2.1.3.2.md")
+
+
+def test_ita_2132_symbols_of_1952() -> None:
+    rows = table_rows(section(PLANE_1952, "## Table 2.1.3.2"))[1:]
+    assert [r[0] for r in rows] == ["6", "7", "8", "9", "11", "12", "17"]
+    for no, old, present in rows:
+        found = symcrys.plane.find_plane_group(old)
+        assert found == {"key": present, "setting": 1}
+        assert symcrys.plane.symbol(present) == present
+        assert symcrys.plane.symbol(present, form="full").replace(" ", "") == present
+        assert symcrys.plane.plane_group(present)["number"] == int(no)
+    point_group, full_symbol = table_rows(section(PLANE_1952, "## Further changes"))[1:]
+    assert "point group with two mutually perpendicular mirror lines" in point_group[0]
+    assert symcrys.plane.find_point_group(point_group[2]) == {"key": point_group[2], "setting": 1}
+    assert symcrys.plane.find_point_group(point_group[1]) is None
+    match = re.search(r"No\. (\d+)", full_symbol[0])
+    assert match is not None
+    key = next(k for k in symcrys.plane.PLANE_GROUP_KEYS if symcrys.plane.plane_group(k)["number"] == int(match[1]))
+    assert symcrys.plane.symbol(key, form="full").replace(" ", "") == full_symbol[2]
+    assert symcrys.plane.find_plane_group(full_symbol[1]) is None
