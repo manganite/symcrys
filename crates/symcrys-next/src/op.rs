@@ -44,6 +44,21 @@ mod sealed {
 /// [`Magnetic`] for the magnetic groups.
 pub trait TimeReversal: sealed::TimeReversalPart + Eq + Hash + Debug + 'static {}
 
+/// Whether a time-reversal part reverses time.
+pub(crate) fn reverses<T: TimeReversal>(t: T) -> bool {
+    sealed::TimeReversalPart::reverses(t)
+}
+
+/// The time-reversal part of a product.
+pub(crate) fn time_reversal_product<T: TimeReversal>(a: T, b: T) -> T {
+    sealed::TimeReversalPart::compose(a, b)
+}
+
+/// The time-reversal part without time reversal.
+pub(crate) fn no_time_reversal<T: TimeReversal>() -> T {
+    sealed::TimeReversalPart::identity()
+}
+
 /// The translation part of an operation: `()` for point operations, [`Vector<Rational, N>`] for
 /// affine ones.
 pub trait TranslationPart<const N: usize>:

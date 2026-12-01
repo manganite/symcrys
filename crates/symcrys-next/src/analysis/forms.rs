@@ -224,12 +224,12 @@ fn holohedry(setting: Setting<CrystalClass>) -> Setting<CrystalClass> {
 }
 
 /// Q and 3P of the change between rhombohedral and hexagonal axes.
-type Change = ([[i64; 3]; 3], [[i64; 3]; 3]);
+pub(crate) type Change = ([[i64; 3]; 3], [[i64; 3]; 3]);
 
 /// The change between rhombohedral axes and the obverse triple hexagonal cell R₁ (ITA 2016 Table
 /// 1.5.1.1, p. 78): Q, the hexagonal basis in the rhombohedral one, and 3P, P = Q⁻¹ the
 /// rhombohedral basis in the hexagonal one, both integer.
-fn rhombohedral_change() -> Change {
+pub(crate) fn rhombohedral_change() -> Change {
     let rhombohedral = LatticeCell::HR(RhombohedralCell::Rhombohedral);
     let hexagonal = LatticeCell::HR(RhombohedralCell::default());
     let q = cell_transformation(rhombohedral, hexagonal).expect("two cells of the lattice hR");

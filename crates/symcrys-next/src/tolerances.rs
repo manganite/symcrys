@@ -61,6 +61,44 @@ pub const FLAT_CELL_RADICAND: f64 = 1e-12;
 /// order among them.
 pub const CALLER_GROUP_ORDER: usize = 240;
 
+/// The products of the operations of a caller's group made exact are matched with its elements
+/// when they lie closer than this per entry: distinct operations of a point group differ by at
+/// least √2/3 ≈ 0.47 in some entry.
+pub const PRODUCT_MATCH: f64 = 0.25;
+
+/// The averaging that makes a caller's group exact has settled when no entry changes by this or
+/// more in a pass.
+pub const IDEAL_SETTLED: f64 = 1e-15;
+
+/// The averaging fails where after [`IDEAL_PASSES`] passes an entry still changes by this; it
+/// settles in one to six passes for every point group, exact or rounded.
+pub const IDEAL_UNSETTLED: f64 = 1e-12;
+
+/// The largest number of passes of the averaging and of the square root of its metric.
+pub const IDEAL_PASSES: usize = 50;
+
+/// An entry of a group made exact within this of 0, ±1/2, ±√2/2, ±√3/2 or ±1 is set to it, so
+/// that exact input stays exact.
+pub const IDEAL_SNAP: f64 = 1e-12;
+
+/// A group made exact must be orthogonal and closed under products to this per entry.
+pub const IDEAL_RESIDUAL: f64 = 1e-9;
+
+/// Two elements of a closure closer than this many times the tolerance, at most
+/// [`NEAR_COPIES_BOUND`], are one operation collected twice with different errors.
+pub const NEAR_COPIES_FACTOR: f64 = 10.0;
+
+/// The bound of the distance of near copies, below the least distance √2/3 of two operations.
+pub const NEAR_COPIES_BOUND: f64 = 0.1;
+
+/// The trace of a matrix with entries within the tolerance may lie this many times the tolerance
+/// (at least that of `EPSILON`) from an integer: three diagonal entries.
+pub const TRACE_FACTOR: f64 = 3.0;
+
+/// A catalogue group turned onto a caller's group made exact matches it to this per entry; the
+/// group made exact is exact to [`IDEAL_RESIDUAL`].
+pub const ORIENTATION_MATCH: f64 = 1e-6;
+
 /// The largest order of a crystal class: `m-3m` has 48 operations.
 pub const CRYSTAL_CLASS_ORDER: usize = 48;
 

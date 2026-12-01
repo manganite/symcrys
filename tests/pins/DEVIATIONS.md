@@ -89,3 +89,14 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   operation is decided exactly, where symcrys decides from a rounded measure and only near the
   tolerance exactly; the answers are the same. Covered by
   `crates/symcrys-next/tests/residual_pins.rs`.
+
+- A caller's Cartesian operations are a `CartesianGroup`, checked, closed and made exact once,
+  where symcrys repeats this in each of `pointGroupOf`, `isCentrosymmetricOf`,
+  `isEnantiomorphicOf`. Its closure is bounded by 240 elements (the icosahedral groups with time
+  reversal), where symcrys refuses more than 200; the group is made exact also beyond 96 elements,
+  where `pointGroupOf` of symcrys answers `undefined` without trying, so that such a list that does
+  not settle is refused here. The identification gives besides key and setting the orientation R
+  that turns the default setting onto the caller's frame, and the correspondence of the caller's
+  operations, in any orientation. The refusals are typed (`Error::NotOrthogonal`,
+  `Error::NotCrystallographic`, `Error::NoGroupWithin`). Covered by
+  `crates/symcrys-next/tests/cartesian_pins.rs` and `crates/symcrys-next/src/cartesian/tests.rs`.

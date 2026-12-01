@@ -92,6 +92,25 @@ pub enum Error {
         /// The number of settings of the group, numbered from 1.
         count: usize,
     },
+    /// A Cartesian matrix that is not orthogonal within the tolerance (at least `EPSILON`).
+    NotOrthogonal {
+        /// The 0-based position of the operation in the list.
+        index: usize,
+        /// The largest entry of `|MᵀM − 1|`.
+        deviation: f64,
+    },
+    /// A Cartesian matrix that is no crystallographic point operation within three times the
+    /// tolerance: no rotation by 360°/n, n = 1, 2, 3, 4, 6, nor its product with the inversion.
+    NotCrystallographic {
+        /// The 0-based position of the operation in the list.
+        index: usize,
+        /// How far the trace lies from an integer, or the largest entry by which the matrix
+        /// differs from the operation it reads as.
+        deviation: f64,
+    },
+    /// Cartesian operations that do not settle into a group within the tolerance, for the reason
+    /// given.
+    NoGroupWithin(ToleranceDefect),
     /// The operations of a list kept within a tolerance are not closed under products: the
     /// product of two kept ones stands in the list and is dropped. The tolerance lies between two
     /// distortions of the cell; a smaller one keeps fewer operations, a larger one more. Indices
@@ -104,6 +123,66 @@ pub enum Error {
         /// Their product, dropped.
         product: usize,
     },
+}
+
+/// Why Cartesian operations do not settle into a group within a tolerance: matrices whose errors
+/// are too large for it, or a tolerance too large for the distances of the operations. Indices
+/// are 0-based: of the closure for elements, of the caller's list for an operation.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ToleranceDefect {
+    /// Two elements of the closure are one operation with different rounding errors.
+    NearCopies {
+        /// The first element.
+        first: usize,
+        /// The second element.
+        second: usize,
+    },
+    /// The averaging that makes the group exact does not settle, or a product lies near no
+    /// element.
+    Unsettled,
+    /// The group made exact is orthogonal and closed under products only to these, not to 10⁻⁹.
+    Residual {
+        /// The largest entry of `|MᵀM − 1|`.
+        orthogonality: f64,
+        /// The largest entry by which a product differs from its element.
+        closure: f64,
+    },
+    /// An operation of the caller lies this far from the nearest element of the group made exact.
+    FarFrom {
+        /// The operation of the caller.
+        index: usize,
+        /// The largest difference of an entry from the nearest element.
+        deviation: f64,
+    },
+}
+
+impl fmt::Display for ToleranceDefect {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let larger = "matrices with errors too large for the tolerance: pass a larger one (about \
+                      ten times their rounding), or more accurate matrices";
+        let smaller = "pass a smaller tolerance, or more accurate matrices";
+        match self {
+            Self::NearCopies { first, second } => write!(
+                f,
+                "elements {first} and {second} are one operation with different rounding \
+                 errors; {larger}"
+            ),
+            Self::Unsettled => write!(f, "the averaging does not settle into a group; {larger}"),
+            Self::Residual {
+                orthogonality,
+                closure,
+            } => write!(
+                f,
+                "the group made exact is orthogonal to {orthogonality:.2e} and closed under \
+                 products to {closure:.2e}, not to 1e-9; {smaller}"
+            ),
+            Self::FarFrom { index, deviation } => write!(
+                f,
+                "operation {index} lies {deviation:.2e} from the nearest element of the group \
+                 made exact; {larger}"
+            ),
+        }
+    }
 }
 
 /// Why a list of operations is not a group; indices are 0-based positions in the list.
@@ -168,6 +247,21 @@ impl fmt::Display for Error {
             Self::UnknownSetting { index, count } => write!(
                 f,
                 "the group has no setting {index}: its settings are numbered 1 to {count}"
+            ),
+            Self::NotOrthogonal { index, deviation } => write!(
+                f,
+                "operation {index} is not an orthogonal matrix within the tolerance (at least \
+                 EPSILON): the largest entry of |MᵀM − 1| is {deviation:.2e}; for matrices with \
+                 rounding errors pass a larger tolerance (about ten times their rounding)"
+            ),
+            Self::NotCrystallographic { index, deviation } => write!(
+                f,
+                "operation {index} is not a crystallographic point operation within three times \
+                 the tolerance (at least EPSILON): it differs by {deviation:.2e}"
+            ),
+            Self::NoGroupWithin(defect) => write!(
+                f,
+                "the operations do not settle into a group within the tolerance: {defect}"
             ),
             Self::NotClosed {
                 left,
