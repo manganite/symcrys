@@ -15,6 +15,7 @@
 
 use std::ops::{Index, IndexMut, Neg};
 
+use super::exact::{self, BigFraction, exactly};
 use super::integer::{cross_i128, fit_i64, gcd_u128};
 use super::rational::Rational;
 use super::wide::{Wide, Wide256, Wide832};
@@ -595,32 +596,62 @@ impl Vector<i64, 3> {
 }
 
 impl<const N: usize> Matrix<Rational, N> {
-    /// The exact product `self · other`.
+    /// The exact product `self · other`; every value on the way is exact.
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] when an entry, or a value on the way to it, does not fit.
+    /// [`Error::Overflow`] when an entry does not fit.
     pub fn checked_mul(&self, other: &Self) -> Result<Self> {
-        let mut out = [[Rational::ZERO; N]; N];
-        for (row, out_row) in self.0.iter().zip(&mut out) {
-            for (j, entry) in out_row.iter_mut().enumerate() {
-                *entry = dot_rational(row, &other.column(j).0, "rational matrix product")?;
-            }
-        }
-        Ok(Self(out))
+        let operation = "rational matrix product";
+        exactly(
+            || {
+                let mut out = [[Rational::ZERO; N]; N];
+                for (row, out_row) in self.0.iter().zip(&mut out) {
+                    for (j, entry) in out_row.iter_mut().enumerate() {
+                        *entry = dot_rational(row, &other.column(j).0, operation)?;
+                    }
+                }
+                Ok(Self(out))
+            },
+            || {
+                let m = exact::product::<BigFraction, N>(
+                    &exact::rows(&self.0),
+                    &exact::rows(&other.0),
+                )?;
+                let rows: Vec<[Rational; N]> = m
+                    .iter()
+                    .map(|row| exact::to_rationals(row, operation))
+                    .collect::<Result<_>>()?;
+                Ok(Self(
+                    rows.try_into().unwrap_or_else(|_| unreachable!("N rows")),
+                ))
+            },
+        )
     }
 
-    /// The exact image `self · v`.
+    /// The exact image `self · v`; every value on the way is exact.
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] when a component, or a value on the way to it, does not fit.
+    /// [`Error::Overflow`] when a component does not fit.
     pub fn checked_apply(&self, v: &Vector<Rational, N>) -> Result<Vector<Rational, N>> {
-        let mut out = [Rational::ZERO; N];
-        for (row, component) in self.0.iter().zip(&mut out) {
-            *component = dot_rational(row, &v.0, "rational matrix application")?;
-        }
-        Ok(Vector(out))
+        let operation = "rational matrix application";
+        exactly(
+            || {
+                let mut out = [Rational::ZERO; N];
+                for (row, component) in self.0.iter().zip(&mut out) {
+                    *component = dot_rational(row, &v.0, operation)?;
+                }
+                Ok(Vector(out))
+            },
+            || {
+                let image = exact::image::<BigFraction, N>(
+                    &exact::rows(&self.0),
+                    &exact::components(&v.0),
+                )?;
+                exact::to_rationals(&image, operation).map(Vector)
+            },
+        )
     }
 
     /// The integer matrix `K` and the multipliers `L` of
@@ -831,6 +862,21 @@ impl<const N: usize> Neg for Vector<Rational, N> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rational_products_and_images_are_exact_on_the_way() {
+        let r = |n: i64| Rational::integer(n).unwrap();
+        let big = r(1 << 62);
+        // (2⁶², 2⁶², −2⁶²)·(1, 1, 1) = 2⁶², though 2⁶² + 2⁶² does not fit.
+        let a = Matrix::new([[big, big, -big], [r(0), r(1), r(0)], [r(0), r(0), r(1)]]);
+        let v = Vector::new([r(1), r(1), r(1)]);
+        assert_eq!(a.checked_apply(&v), Ok(Vector::new([big, r(1), r(1)])));
+        let ones = Matrix::new([[r(1), r(0), r(0)], [r(1), r(1), r(0)], [r(1), r(0), r(1)]]);
+        assert_eq!(a.checked_mul(&ones).unwrap().rows()[0], [big, big, -big]);
+        // A result that does not fit is an overflow.
+        let b = Matrix::new([[big, big, r(0)], [r(0), r(1), r(0)], [r(0), r(0), r(1)]]);
+        assert!(matches!(b.checked_apply(&v), Err(Error::Overflow { .. })));
+    }
 
     #[test]
     fn integer_matrices_multiply_and_invert_exactly() {

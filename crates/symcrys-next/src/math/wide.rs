@@ -1,8 +1,8 @@
 //! Signed integers for exact intermediate values: of `64 · L` bits ([`Wide`]) for determinants, dot
 //! products and fractions of 64-bit integers and rationals that do not fit in `i128`, and of any
 //! length ([`BigInt`]) where the values on the way have no bound known in advance: an exact
-//! decision on floating-point input (the metric of a cell) and the Hermite normal form where its
-//! values on the way pass `i128`. They are never returned to a caller; a result is converted back
+//! decision on floating-point input (the metric of a cell), and the Hermite normal form and the
+//! rational formulas of `math::exact` where their values on the way pass `i128` or `i64`. They are never returned to a caller; a result is converted back
 //! to `i64`, `i128` or a reduced fraction, refused as an overflow, or a decision.
 //!
 //! Both compute on their limbs with the same functions. Every operation of a `Wide<L>` keeps its
@@ -618,6 +618,22 @@ impl BigInt {
         let overflow = shl_limbs(&self.magnitude, bits, &mut out);
         debug_assert!(!overflow, "the shifted value has room");
         Self::normalized(self.negative, out)
+    }
+
+    /// The greatest common divisor of the magnitudes, `gcd(0, b) = |b|`, by Euclid's algorithm.
+    pub(crate) fn gcd(&self, other: &Self) -> Self {
+        let (mut a, mut b) = (self.abs(), other.abs());
+        while !b.is_zero() {
+            let r = a.div_rem_euclid(&b).1;
+            a = b;
+            b = r;
+        }
+        a
+    }
+
+    /// The magnitude.
+    pub(crate) fn abs(&self) -> Self {
+        Self::normalized(false, self.magnitude.clone())
     }
 
     /// The order of the magnitudes.
