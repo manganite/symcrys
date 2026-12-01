@@ -6,8 +6,8 @@
 //! the lattice basis. The product (W₁, w₁)(W₂, w₂) is (W₁W₂, W₁w₂ + w₁), the operation (W₂, w₂)
 //! applied first: (W₁, w₁) applied to W₂x + w₂.
 //!
-//! The arithmetic is exact. An [`Error::Overflow`] means that an entry of the result, or a value
-//! on the way to it (a product or partial sum of the rational arithmetic), does not fit.
+//! The arithmetic is exact, every value on the way included. An [`Error::Overflow`] means that an
+//! entry of the result does not fit.
 
 use std::fmt::Debug;
 use std::hash::Hash;
@@ -110,13 +110,7 @@ impl<const N: usize> sealed::TranslationPart<N> for Vector<Rational, N> {
         Vector::zero()
     }
     fn compose(&self, linear: &Matrix<i64, N>, other: &Self) -> Result<Self> {
-        exact::affine_image(
-            linear.to_rational()?.rows(),
-            other.components(),
-            self.components(),
-            OPERATION,
-        )
-        .map(Vector::new)
+        exact::affine_image(&linear.to_rational()?, other, self, OPERATION)
     }
     fn inverse(&self, inverse: &Matrix<i64, N>) -> Result<Self> {
         Ok(-inverse.to_rational()?.checked_apply(self)?)
@@ -254,12 +248,11 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     /// [`Error::Overflow`] where a component does not fit; every value on the way is exact.
     pub fn point(&self, x: &Vector<Rational, N>) -> Result<Vector<Rational, N>> {
         exact::affine_image(
-            self.linear.to_rational()?.rows(),
-            x.components(),
-            sealed::TranslationPart::vector(&self.translation).components(),
+            &self.linear.to_rational()?,
+            x,
+            &sealed::TranslationPart::vector(&self.translation),
             OPERATION,
         )
-        .map(Vector::new)
     }
 
     /// The image Wx + w of the point x in floating point: the entries of W and of w converted to
@@ -341,22 +334,22 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
                          this change of coordinates has one in floating point",
             });
         };
-        let q = change.inverse_linear_part().rows();
+        let q = change.inverse_linear_part();
         let w = self.linear.to_rational()?;
-        let linear = exact::conjugated(q, w.rows(), change.linear_part().rows(), OPERATION)?
-            .map(Matrix::new)
-            .ok_or(Error::InvalidInput {
+        let linear = exact::conjugated(q, &w, change.linear_part(), OPERATION)?.ok_or(
+            Error::InvalidInput {
                 operation: OPERATION,
                 reason: "the operation is not an integer matrix in the new basis: the change of \
                          basis P is no change between bases of a lattice the operation keeps",
-            })?;
-        let translation = Vector::new(exact::shifted_translation(
+            },
+        )?;
+        let translation = exact::shifted_translation(
             q,
-            w.rows(),
-            sealed::TranslationPart::vector(&self.translation).components(),
-            p.components(),
+            &w,
+            &sealed::TranslationPart::vector(&self.translation),
+            p,
             OPERATION,
-        )?);
+        )?;
         Ok(SymOp {
             linear,
             translation,

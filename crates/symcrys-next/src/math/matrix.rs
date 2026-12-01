@@ -15,7 +15,7 @@
 
 use std::ops::{Index, IndexMut, Neg};
 
-use super::exact::{self, BigFraction, exactly};
+use super::exact::{self, exactly};
 use super::integer::{cross_i128, fit_i64, gcd_u128};
 use super::rational::Rational;
 use super::wide::{Wide, Wide256, Wide832};
@@ -614,17 +614,12 @@ impl<const N: usize> Matrix<Rational, N> {
                 Ok(Self(out))
             },
             || {
-                let m = exact::product::<BigFraction, N>(
-                    &exact::rows(&self.0),
-                    &exact::rows(&other.0),
-                )?;
-                let rows: Vec<[Rational; N]> = m
-                    .iter()
-                    .map(|row| exact::to_rationals(row, operation))
-                    .collect::<Result<_>>()?;
-                Ok(Self(
-                    rows.try_into().unwrap_or_else(|_| unreachable!("N rows")),
-                ))
+                let m = exact::product(&exact::rows(&self.0), &exact::rows(&other.0));
+                let mut out = [[Rational::ZERO; N]; N];
+                for (o, row) in out.iter_mut().zip(&m) {
+                    *o = exact::to_rationals(row, operation)?;
+                }
+                Ok(Self(out))
             },
         )
     }
@@ -645,10 +640,7 @@ impl<const N: usize> Matrix<Rational, N> {
                 Ok(Vector(out))
             },
             || {
-                let image = exact::image::<BigFraction, N>(
-                    &exact::rows(&self.0),
-                    &exact::components(&v.0),
-                )?;
+                let image = exact::image(&exact::rows(&self.0), &exact::components(&v.0));
                 exact::to_rationals(&image, operation).map(Vector)
             },
         )

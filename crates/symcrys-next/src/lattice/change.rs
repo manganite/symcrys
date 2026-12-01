@@ -251,14 +251,9 @@ impl<const N: usize> CoordinateChange<N> {
         let linear = self.linear.checked_mul(&next.linear)?;
         let inverse = next.inverse.checked_mul(&self.inverse)?;
         let shift = match (&self.shift, &next.shift) {
-            (OriginShift::Exact(p), OriginShift::Exact(p2)) => {
-                OriginShift::Exact(Vector::new(exact::affine_image(
-                    self.linear.rows(),
-                    p2.components(),
-                    p.components(),
-                    "change of coordinates",
-                )?))
-            }
+            (OriginShift::Exact(p), OriginShift::Exact(p2)) => OriginShift::Exact(
+                exact::affine_image(&self.linear, p2, p, "change of coordinates")?,
+            ),
             (a, b) => {
                 let operation = "change of coordinates";
                 let (p, p2) = (
@@ -302,13 +297,7 @@ impl<const N: usize> CoordinateChange<N> {
                          image; use point_f64",
             });
         };
-        exact::image_of_difference(
-            self.inverse.rows(),
-            x.components(),
-            p.components(),
-            "change of coordinates",
-        )
-        .map(Vector::new)
+        exact::image_of_difference(&self.inverse, x, p, "change of coordinates")
     }
 
     /// [`point`](Self::point) in floating point, for either kind of origin shift.

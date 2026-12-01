@@ -2,37 +2,15 @@
 //! affine formulas of operations and changes of coordinates, so that an overflow means only that
 //! a result does not fit.
 //!
-//! A formula is written once, generic over [`Field`], and evaluated in [`Rational`] first, where
-//! every value on the way is checked; where one does not fit, it is evaluated again in
-//! [`BigFraction`], fractions of integers of any length, and only the results are reduced and
-//! converted ([`exactly`]).
+//! A formula is evaluated in [`Rational`] first, where every value on the way is checked; where
+//! one does not fit, it is evaluated again in [`BigFraction`], fractions of integers of any length
+//! whose size grows with each step, and only the results are reduced and converted
+//! ([`exactly`]).
 
+use super::matrix::{Matrix, Vector};
 use super::rational::Rational;
 use super::wide::BigInt;
 use crate::error::{Error, Result};
-
-/// The numbers a formula is evaluated in.
-pub(crate) trait Field: Clone + Sized {
-    fn of(x: Rational) -> Self;
-    fn add(&self, other: &Self) -> Result<Self>;
-    fn sub(&self, other: &Self) -> Result<Self>;
-    fn mul(&self, other: &Self) -> Result<Self>;
-}
-
-impl Field for Rational {
-    fn of(x: Rational) -> Self {
-        x
-    }
-    fn add(&self, other: &Self) -> Result<Self> {
-        self.checked_add(*other)
-    }
-    fn sub(&self, other: &Self) -> Result<Self> {
-        self.checked_sub(*other)
-    }
-    fn mul(&self, other: &Self) -> Result<Self> {
-        self.checked_mul(*other)
-    }
-}
 
 /// A fraction of integers of any length, the denominator positive; reduced only when converted.
 #[derive(Debug, Clone)]
@@ -42,6 +20,54 @@ pub(crate) struct BigFraction {
 }
 
 impl BigFraction {
+    pub(crate) fn of(x: Rational) -> Self {
+        Self {
+            num: BigInt::from_i64(x.numer()),
+            den: BigInt::from_i64(x.denom()),
+        }
+    }
+
+    pub(crate) fn add(&self, other: &Self) -> Self {
+        Self {
+            num: self.num.mul(&other.den).add(&other.num.mul(&self.den)),
+            den: self.den.mul(&other.den),
+        }
+    }
+
+    pub(crate) fn sub(&self, other: &Self) -> Self {
+        Self {
+            num: self.num.mul(&other.den).sub(&other.num.mul(&self.den)),
+            den: self.den.mul(&other.den),
+        }
+    }
+
+    pub(crate) fn mul(&self, other: &Self) -> Self {
+        Self {
+            num: self.num.mul(&other.num),
+            den: self.den.mul(&other.den),
+        }
+    }
+
+    pub(crate) fn is_zero(&self) -> bool {
+        self.num.is_zero()
+    }
+
+    /// ⌊self / d⌋ for a positive integer d.
+    pub(crate) fn floor_quotient(&self, d: i64) -> BigInt {
+        debug_assert!(d > 0);
+        self.num
+            .div_rem_euclid(&self.den.mul(&BigInt::from_i64(d)))
+            .0
+    }
+
+    /// self − q·b.
+    pub(crate) fn minus_multiple(&self, q: &BigInt, b: i64) -> Self {
+        Self {
+            num: self.num.sub(&q.mul(&BigInt::from_i64(b)).mul(&self.den)),
+            den: self.den.clone(),
+        }
+    }
+
     /// The fraction in lowest terms, as a [`Rational`] if it is one.
     ///
     /// # Errors
@@ -62,83 +88,45 @@ impl BigFraction {
     }
 }
 
-impl Field for BigFraction {
-    fn of(x: Rational) -> Self {
-        Self {
-            num: BigInt::from_i64(x.numer()),
-            den: BigInt::from_i64(x.denom()),
-        }
-    }
-    fn add(&self, other: &Self) -> Result<Self> {
-        Ok(Self {
-            num: self.num.mul(&other.den).add(&other.num.mul(&self.den)),
-            den: self.den.mul(&other.den),
+pub(crate) type Rows<const N: usize> = [[BigFraction; N]; N];
+
+/// The rows of a rational matrix as exact fractions.
+pub(crate) fn rows<const N: usize>(m: &[[Rational; N]; N]) -> Rows<N> {
+    m.map(|row| row.map(BigFraction::of))
+}
+
+/// The components of a rational vector as exact fractions.
+pub(crate) fn components<const N: usize>(v: &[Rational; N]) -> [BigFraction; N] {
+    v.map(BigFraction::of)
+}
+
+fn dot<const N: usize>(a: &[BigFraction; N], b: impl Fn(usize) -> BigFraction) -> BigFraction {
+    a.iter()
+        .enumerate()
+        .fold(BigFraction::of(Rational::ZERO), |sum, (k, x)| {
+            sum.add(&x.mul(&b(k)))
         })
-    }
-    fn sub(&self, other: &Self) -> Result<Self> {
-        Ok(Self {
-            num: self.num.mul(&other.den).sub(&other.num.mul(&self.den)),
-            den: self.den.mul(&other.den),
-        })
-    }
-    fn mul(&self, other: &Self) -> Result<Self> {
-        Ok(Self {
-            num: self.num.mul(&other.num),
-            den: self.den.mul(&other.den),
-        })
-    }
-}
-
-pub(crate) type Rows<F, const N: usize> = [[F; N]; N];
-
-/// The rows of a rational matrix in `F`.
-pub(crate) fn rows<F: Field, const N: usize>(m: &[[Rational; N]; N]) -> Rows<F, N> {
-    m.map(|row| row.map(F::of))
-}
-
-/// The components of a rational vector in `F`.
-pub(crate) fn components<F: Field, const N: usize>(v: &[Rational; N]) -> [F; N] {
-    v.map(F::of)
-}
-
-fn dot<F: Field, const N: usize>(a: &[F; N], b: impl Fn(usize) -> F) -> Result<F> {
-    let mut sum = F::of(Rational::ZERO);
-    for (k, x) in a.iter().enumerate() {
-        sum = sum.add(&x.mul(&b(k))?)?;
-    }
-    Ok(sum)
-}
-
-fn collect<T, const N: usize>(f: impl Fn(usize) -> Result<T>) -> Result<[T; N]> {
-    let v: Vec<T> = (0..N).map(f).collect::<Result<_>>()?;
-    Ok(v.try_into()
-        .unwrap_or_else(|_| unreachable!("N components")))
 }
 
 /// a·b.
-pub(crate) fn product<F: Field, const N: usize>(
-    a: &Rows<F, N>,
-    b: &Rows<F, N>,
-) -> Result<Rows<F, N>> {
-    let rows: Vec<[F; N]> = (0..N)
-        .map(|i| collect(|j| dot(&a[i], |k| b[k][j].clone())))
-        .collect::<Result<_>>()?;
-    Ok(rows.try_into().unwrap_or_else(|_| unreachable!("N rows")))
+pub(crate) fn product<const N: usize>(a: &Rows<N>, b: &Rows<N>) -> Rows<N> {
+    std::array::from_fn(|i| std::array::from_fn(|j| dot(&a[i], |k| b[k][j].clone())))
 }
 
 /// m·v.
-pub(crate) fn image<F: Field, const N: usize>(m: &Rows<F, N>, v: &[F; N]) -> Result<[F; N]> {
-    collect(|i| dot(&m[i], |k| v[k].clone()))
+pub(crate) fn image<const N: usize>(m: &Rows<N>, v: &[BigFraction; N]) -> [BigFraction; N] {
+    std::array::from_fn(|i| dot(&m[i], |k| v[k].clone()))
 }
 
-/// a + b.
-pub(crate) fn sum<F: Field, const N: usize>(a: &[F; N], b: &[F; N]) -> Result<[F; N]> {
-    collect(|i| a[i].add(&b[i]))
+fn sum<const N: usize>(a: &[BigFraction; N], b: &[BigFraction; N]) -> [BigFraction; N] {
+    std::array::from_fn(|i| a[i].add(&b[i]))
 }
 
-/// a − b.
-pub(crate) fn difference<F: Field, const N: usize>(a: &[F; N], b: &[F; N]) -> Result<[F; N]> {
-    collect(|i| a[i].sub(&b[i]))
+pub(crate) fn difference<const N: usize>(
+    a: &[BigFraction; N],
+    b: &[BigFraction; N],
+) -> [BigFraction; N] {
+    std::array::from_fn(|i| a[i].sub(&b[i]))
 }
 
 /// The value of a formula: evaluated in [`Rational`] (`fast`), and where a value on the way does
@@ -162,7 +150,11 @@ pub(crate) fn to_rationals<const N: usize>(
     v: &[BigFraction; N],
     operation: &'static str,
 ) -> Result<[Rational; N]> {
-    collect(|i| v[i].to_rational(operation))
+    let mut out = [Rational::ZERO; N];
+    for (o, x) in out.iter_mut().zip(v) {
+        *o = x.to_rational(operation)?;
+    }
+    Ok(out)
 }
 
 /// m·v + t, exactly.
@@ -171,21 +163,18 @@ pub(crate) fn to_rationals<const N: usize>(
 ///
 /// [`Error::Overflow`] where a component does not fit.
 pub(crate) fn affine_image<const N: usize>(
-    m: &[[Rational; N]; N],
-    v: &[Rational; N],
-    t: &[Rational; N],
+    m: &Matrix<Rational, N>,
+    v: &Vector<Rational, N>,
+    t: &Vector<Rational, N>,
     operation: &'static str,
-) -> Result<[Rational; N]> {
-    fn formula<F: Field, const N: usize>(
-        m: &[[Rational; N]; N],
-        v: &[Rational; N],
-        t: &[Rational; N],
-    ) -> Result<[F; N]> {
-        sum(&image(&rows(m), &components(v))?, &components(t))
-    }
+) -> Result<Vector<Rational, N>> {
     exactly(
-        || formula::<Rational, N>(m, v, t),
-        || to_rationals(&formula::<BigFraction, N>(m, v, t)?, operation),
+        || m.checked_apply(v)?.checked_add(t),
+        || {
+            let image = image(&rows(m.rows()), &components(v.components()));
+            let total = sum(&image, &components(t.components()));
+            to_rationals(&total, operation).map(Vector::new)
+        },
     )
 }
 
@@ -195,21 +184,17 @@ pub(crate) fn affine_image<const N: usize>(
 ///
 /// [`Error::Overflow`] where a component does not fit.
 pub(crate) fn image_of_difference<const N: usize>(
-    m: &[[Rational; N]; N],
-    v: &[Rational; N],
-    t: &[Rational; N],
+    m: &Matrix<Rational, N>,
+    v: &Vector<Rational, N>,
+    t: &Vector<Rational, N>,
     operation: &'static str,
-) -> Result<[Rational; N]> {
-    fn formula<F: Field, const N: usize>(
-        m: &[[Rational; N]; N],
-        v: &[Rational; N],
-        t: &[Rational; N],
-    ) -> Result<[F; N]> {
-        image(&rows(m), &difference(&components(v), &components(t))?)
-    }
+) -> Result<Vector<Rational, N>> {
     exactly(
-        || formula::<Rational, N>(m, v, t),
-        || to_rationals(&formula::<BigFraction, N>(m, v, t)?, operation),
+        || m.checked_apply(&v.checked_sub(t)?),
+        || {
+            let d = difference(&components(v.components()), &components(t.components()));
+            to_rationals(&image(&rows(m.rows()), &d), operation).map(Vector::new)
+        },
     )
 }
 
@@ -220,38 +205,23 @@ pub(crate) fn image_of_difference<const N: usize>(
 ///
 /// [`Error::Overflow`] where an entry, an integer, does not fit.
 pub(crate) fn conjugated<const N: usize>(
-    q: &[[Rational; N]; N],
-    w: &[[Rational; N]; N],
-    p: &[[Rational; N]; N],
+    q: &Matrix<Rational, N>,
+    w: &Matrix<Rational, N>,
+    p: &Matrix<Rational, N>,
     operation: &'static str,
-) -> Result<Option<[[i64; N]; N]>> {
-    fn formula<F: Field, const N: usize>(
-        q: &[[Rational; N]; N],
-        w: &[[Rational; N]; N],
-        p: &[[Rational; N]; N],
-    ) -> Result<Rows<F, N>> {
-        product(&product(&rows(q), &rows(w))?, &rows(p))
-    }
+) -> Result<Option<Matrix<i64, N>>> {
     exactly(
+        || Ok(q.checked_mul(w)?.checked_mul(p)?.to_integer()),
         || {
-            let m = formula::<Rational, N>(q, w, p)?;
-            Ok(m.iter()
-                .flatten()
-                .all(|x| x.is_integer())
-                .then(|| m.map(|row| row.map(Rational::numer))))
-        },
-        || {
-            let m = formula::<BigFraction, N>(q, w, p)?;
+            let m = product(&product(&rows(q.rows()), &rows(w.rows())), &rows(p.rows()));
             if !m.iter().flatten().all(BigFraction::is_integer) {
                 return Ok(None);
             }
-            let rows: Vec<[i64; N]> = m
-                .iter()
-                .map(|row| collect(|j| row[j].to_rational(operation).map(Rational::numer)))
-                .collect::<Result<_>>()?;
-            Ok(Some(
-                rows.try_into().unwrap_or_else(|_| unreachable!("N rows")),
-            ))
+            let mut out = [[0; N]; N];
+            for (o, row) in out.iter_mut().zip(&m) {
+                *o = to_rationals(row, operation)?.map(Rational::numer);
+            }
+            Ok(Some(Matrix::new(out)))
         },
     )
 }
@@ -262,25 +232,23 @@ pub(crate) fn conjugated<const N: usize>(
 ///
 /// [`Error::Overflow`] where a component does not fit.
 pub(crate) fn shifted_translation<const N: usize>(
-    q: &[[Rational; N]; N],
-    w: &[[Rational; N]; N],
-    t: &[Rational; N],
-    p: &[Rational; N],
+    q: &Matrix<Rational, N>,
+    w: &Matrix<Rational, N>,
+    t: &Vector<Rational, N>,
+    p: &Vector<Rational, N>,
     operation: &'static str,
-) -> Result<[Rational; N]> {
-    fn formula<F: Field, const N: usize>(
-        q: &[[Rational; N]; N],
-        w: &[[Rational; N]; N],
-        t: &[Rational; N],
-        p: &[Rational; N],
-    ) -> Result<[F; N]> {
-        let p = components::<F, N>(p);
-        let moved = difference(&image(&rows(w), &p)?, &p)?;
-        image(&rows(q), &sum(&components(t), &moved)?)
-    }
+) -> Result<Vector<Rational, N>> {
     exactly(
-        || formula::<Rational, N>(q, w, t, p),
-        || to_rationals(&formula::<BigFraction, N>(q, w, t, p)?, operation),
+        || {
+            let moved = w.checked_apply(p)?.checked_sub(p)?;
+            q.checked_apply(&t.checked_add(&moved)?)
+        },
+        || {
+            let p = components(p.components());
+            let moved = difference(&image(&rows(w.rows()), &p), &p);
+            let shifted = sum(&components(t.components()), &moved);
+            to_rationals(&image(&rows(q.rows()), &shifted), operation).map(Vector::new)
+        },
     )
 }
 
@@ -294,24 +262,31 @@ mod tests {
         let big = |x| BigFraction::of(x);
         // (2⁶² + 2⁶²) − 2⁶² passes i64 on the way and fits at the end.
         let x = big(r(1 << 62, 1));
-        let v = x.add(&x).unwrap().sub(&x).unwrap();
+        let v = x.add(&x).sub(&x);
         assert_eq!(v.to_rational("test"), Ok(r(1 << 62, 1)));
         assert!(r(1 << 62, 1).checked_add(r(1 << 62, 1)).is_err());
         // 1/3 · 3/7 · 7 = 1, an integer.
-        let one = big(r(1, 3))
-            .mul(&big(r(3, 7)))
-            .unwrap()
-            .mul(&big(r(7, 1)))
-            .unwrap();
+        let one = big(r(1, 3)).mul(&big(r(3, 7))).mul(&big(r(7, 1)));
         assert!(one.is_integer());
         assert_eq!(one.to_rational("test"), Ok(Rational::ONE));
         assert!(!big(r(1, 3)).is_integer());
         // A result that does not fit.
-        let huge = x.add(&x).unwrap();
+        let huge = x.add(&x);
         assert!(matches!(
             huge.to_rational("test"),
             Err(Error::Overflow { .. })
         ));
-        assert_eq!(big(r(-6, 4)).to_rational("test"), Ok(r(-3, 2)));
+        // (−2/3)·(3/4) = −6/12, reduced to −1/2; and 0 as 0/1.
+        let unreduced = big(r(-2, 3)).mul(&big(r(3, 4)));
+        assert_eq!(unreduced.to_rational("test"), Ok(r(-1, 2)));
+        assert_eq!(x.sub(&x).to_rational("test"), Ok(Rational::ZERO));
+        // ⌊(7/2) / 3⌋ = 1, ⌊(−7/2) / 3⌋ = −2, and 7/2 − 1·3 = 1/2.
+        let q = big(r(7, 2)).floor_quotient(3);
+        assert_eq!(q, BigInt::from_i64(1));
+        assert_eq!(big(r(-7, 2)).floor_quotient(3), BigInt::from_i64(-2));
+        assert_eq!(
+            big(r(7, 2)).minus_multiple(&q, 3).to_rational("test"),
+            Ok(r(1, 2))
+        );
     }
 }

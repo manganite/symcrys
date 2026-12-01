@@ -33,8 +33,8 @@ pub(crate) trait Law {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] where it does not; [`Error::Overflow`] where a value on the way
-    /// does not fit.
+    /// [`Error::InvalidInput`] where it does not; [`Error::Overflow`] where the inverse of the
+    /// element or the image of a basis vector does not fit.
     fn admit(&self, e: &Self::Element) -> Result<()>;
 
     /// The canonical form of an element.
@@ -48,14 +48,14 @@ pub(crate) trait Law {
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] where an entry, or a value on the way to it, does not fit.
+    /// [`Error::Overflow`] where an entry does not fit; every value on the way is exact.
     fn product(&self, a: &Self::Element, b: &Self::Element) -> Result<Self::Element>;
 
     /// The canonical inverse.
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] where an entry, or a value on the way to it, does not fit.
+    /// [`Error::Overflow`] where an entry does not fit; every value on the way is exact.
     fn inverse(&self, e: &Self::Element) -> Result<Self::Element>;
 }
 
@@ -182,7 +182,7 @@ impl<L: Law> Group<L> {
     ///
     /// [`Error::InvalidInput`] where the law does not admit a generator ([`Law::admit`]);
     /// [`Error::OrderExceeded`] where the group has more than `bound` elements;
-    /// [`Error::Overflow`] where an entry of a product, or a value on the way to it, does not fit.
+    /// [`Error::Overflow`] where an entry of a product does not fit; every value on the way is exact.
     ///
     /// # Panics
     ///
@@ -244,7 +244,7 @@ impl<L: Law> Group<L> {
     /// [`Error::NotAGroup`] with the first defect found, in this order: the missing identity, the
     /// first duplicate, the first missing product (by left, then right index);
     /// [`Error::OrderExceeded`] where there are more than `bound` elements; [`Error::Overflow`]
-    /// where an entry of a product, or a value on the way to it, does not fit.
+    /// where an entry of a product does not fit; every value on the way is exact.
     ///
     /// # Panics
     ///
@@ -367,7 +367,7 @@ impl<L: Law> Group<L> {
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] where an entry of a product, or a value on the way to it, does not fit.
+    /// [`Error::Overflow`] where an entry of a product does not fit; every value on the way is exact.
     pub(crate) fn table(&self) -> Result<&[u16]> {
         self.products
             .get_or_init(|| {

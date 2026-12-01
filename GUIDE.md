@@ -262,11 +262,12 @@ and §5.
   that an overflow means only that the result in lowest terms does not fit, and a zero determinant
   is always `Singular`. The Hermite normal form computes in `i128` and, where a value on the way
   does not fit, again in integers of any length: an overflow means only that an entry of the form
-  does not fit in an `i64`. Rational products and images, and the formulas of operations and of
-  changes of coordinates (W₁w₂ + w₁, Wx + w, P⁻¹WP, P⁻¹(w + (W − I)p)), are computed in rationals
-  and, where a value on the way does not fit, again in fractions of integers of any length: an
-  overflow means only that a result does not fit, and whether P⁻¹WP is an integer matrix is
-  decided before whether it fits.
+  does not fit in an `i64`. Rational products and images, the formulas of operations and of
+  changes of coordinates (W₁w₂ + w₁, Wx + w, P⁻¹WP, P⁻¹(w + (W − I)p), p + P·p′, Q(x − p)) and the
+  reduction of a translation modulo a lattice are computed in rationals and, where a value on the
+  way does not fit, again in fractions of integers of any length, reduced once at the end: an
+  overflow means only that a result does not fit, whether P⁻¹WP is an integer matrix is decided
+  before whether it fits, and whether a translation lies in a lattice is always decided.
 - **Floating point is the same on every platform** whose `f64` arithmetic is IEEE binary64 (not
   the extended precision of x87). Floating-point results are computed on numbers with the 53-bit
   significand of an `f64` and an exponent of 32 bits: each operation is one IEEE addition,
