@@ -462,9 +462,11 @@ fn projections_that_miss_the_dimension_at_every_threshold_are_refused() {
 }
 
 /// Every form of every specification in every setting of the 122 groups resolves, so that the
-/// forms of the catalogue never panic: the time-even ones are those of the 32 classes.
+/// forms of the catalogue never panic (the time-even ones are those of the 32 classes), and is
+/// exact: each entry of its basis and relations is a multiple of 1/12 (0, ±1/2, ±1, ±2, 1/3), as
+/// the snapping makes it, so that no form of the catalogue keeps a rounding error.
 #[test]
-fn every_form_of_the_catalogue_resolves() {
+fn every_form_of_the_catalogue_resolves_to_multiples_of_a_twelfth() {
     for &group in MagneticPointGroup::ALL {
         for &s in group.settings() {
             for spec in specs() {
@@ -478,7 +480,21 @@ fn every_form_of_the_catalogue_resolves() {
                         spec,
                         0.0,
                     );
-                    assert!(form.is_ok(), "{s:?} {spec:?} {parity:?}");
+                    let Ok(form) = form else {
+                        panic!("{s:?} {spec:?} {parity:?} does not resolve");
+                    };
+                    for x in form
+                        .basis()
+                        .iter()
+                        .chain(form.relations())
+                        .flat_map(|r| r.iter())
+                    {
+                        assert_eq!(
+                            (x * 12.0).round(),
+                            x * 12.0,
+                            "{s:?} {spec:?} {parity:?}: {x}"
+                        );
+                    }
                 }
             }
         }
