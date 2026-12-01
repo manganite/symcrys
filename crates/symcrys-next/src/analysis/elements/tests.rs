@@ -1,5 +1,6 @@
 //! The symmetry directions are the printed sets: each set is one orbit of directions under the
-//! holohedry of its lattice, and each representative of a set carries the same elements.
+//! holohedry of its lattice, and each representative of a set carries the same elements; those of
+//! the plane are the sets ITA 2016 Table 2.1.3.1 (p. 151) prints.
 
 use super::*;
 use crate::catalogue::{CrystalClass, LatticeAxes};
@@ -54,5 +55,61 @@ fn the_axis_of_an_element_is_a_symmetry_direction_up_to_sign() {
         if let Some(axis) = e.axis {
             assert!(all.contains(&axis), "{axis:?}");
         }
+    }
+}
+
+const PLANE_DIRECTIONS: &str =
+    include_str!("../../../../../references/itc/vol-a-table-2.1.3.1-plane.md");
+
+/// A printed set of directions, `{[10], [01], [-1-1]}` or `[10]`: its directions in order, a `-`
+/// before a digit its sign.
+fn direction_set(cell: &str) -> Vec<[i64; 2]> {
+    cell.trim_matches(|c| c == '{' || c == '}')
+        .split(", ")
+        .map(|d| {
+            let mut components = Vec::new();
+            let mut sign = 1;
+            for c in d.trim_matches(|c| c == '[' || c == ']').chars() {
+                if c == '-' {
+                    sign = -1;
+                } else {
+                    components.push(sign * i64::from(c.to_digit(10).expect("a digit")));
+                    sign = 1;
+                }
+            }
+            components.try_into().expect("two components")
+        })
+        .collect()
+}
+
+#[test]
+fn the_symmetry_directions_of_the_plane_lattices_are_those_of_table_2_1_3_1() {
+    let rows: Vec<Vec<&str>> = PLANE_DIRECTIONS
+        .lines()
+        .filter(|l| l.starts_with('|'))
+        .map(|l| l.trim_matches('|').split('|').map(str::trim).collect())
+        .collect();
+    assert_eq!(rows[0], ["Lattice", "Primary", "Secondary", "Tertiary"]);
+    assert!(rows[1].iter().all(|c| c.chars().all(|c| c == '-')));
+    assert_eq!(rows.len(), 6);
+    for row in &rows[2..] {
+        let system = match row[0] {
+            "Oblique" => PlaneCrystalSystem::Oblique,
+            "Rectangular" => PlaneCrystalSystem::Rectangular,
+            "Square" => PlaneCrystalSystem::Square,
+            "Hexagonal" => PlaneCrystalSystem::Hexagonal,
+            other => panic!("no lattice of the plane {other}"),
+        };
+        assert_eq!(row[1], "Rotation point in plane");
+        let printed: Vec<Vec<[i64; 2]>> = row[2..]
+            .iter()
+            .filter(|cell| !cell.is_empty())
+            .map(|cell| direction_set(cell))
+            .collect();
+        let sets: Vec<Vec<[i64; 2]>> = plane_lattice_symmetry_directions(system)
+            .iter()
+            .map(|set| set.to_vec())
+            .collect();
+        assert_eq!(sets, printed, "{system:?}");
     }
 }

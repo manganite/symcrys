@@ -12,7 +12,7 @@ pub mod wyckoff;
 pub use descriptions::{
     DirectionElements, OperationDescription, OperationKind, Sense, SymmetryPosition,
 };
-pub use elements::{lattice_symmetry_directions, plane_lattice_symmetry_directions};
+pub use elements::lattice_symmetry_directions;
 pub use forms::{CrystalForm, HhlCondition};
 pub use orbits::{Direction, OrbitEntry, SiteSymmetry};
 pub use residual::residual_operations_of;

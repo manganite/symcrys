@@ -168,8 +168,7 @@ const HEXAGONAL_PLANE: [&[[i64; 2]]; 2] =
 /// the rotation point (secondary, tertiary), each position a set of equivalent directions \[uv\]
 /// in printed order and with printed signs, the printed representative first; none for the oblique
 /// system.
-#[must_use]
-pub fn plane_lattice_symmetry_directions(
+pub(crate) fn plane_lattice_symmetry_directions(
     system: PlaneCrystalSystem,
 ) -> &'static [&'static [[i64; 2]]] {
     match system {
