@@ -26,7 +26,11 @@ fn kind_of(m: &Rows, reversed: bool) -> Kind {
     (trace(m).round() as i64, det(m) > 0.0, reversed)
 }
 
-fn same_within<T: TimeReversal>(a: &CartesianOp<T>, b: &CartesianOp<T>, tolerance: f64) -> bool {
+pub(crate) fn same_within<T: TimeReversal>(
+    a: &CartesianOp<T>,
+    b: &CartesianOp<T>,
+    tolerance: f64,
+) -> bool {
     a.time_reversal() == b.time_reversal()
         && distance(a.matrix().rows(), b.matrix().rows()) < tolerance
 }

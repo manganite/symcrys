@@ -1,7 +1,8 @@
 //! A caller's Cartesian operations as a group: checked, closed and made exact once, then
 //! identified with a point group of the catalogue, its setting and its orientation.
 
-use super::ideal::{close, idealise};
+use super::directions::operator_norm;
+use super::ideal::{close, idealise, same_within};
 use super::operation::{
     CartesianOp, CartesianOperationDescription, Rows, at_least_epsilon, axial, check_orthogonal,
     cross, describe, det, distance, dot, mul, order_of_trace, rotation_axis, rotation_part, trace,
@@ -66,13 +67,16 @@ pub struct CartesianGroup<T: TimeReversal = NonMagnetic> {
     operations: Box<[CartesianOp<T>]>,
     exact: Box<[CartesianOp<T>]>,
     deviation: f64,
+    operator_deviation: f64,
     tolerance: Tolerance<Operations>,
 }
 
 impl<T: TimeReversal> CartesianGroup<T> {
     /// The group the operations generate, two matrices equal where no entry differs by the
     /// tolerance or more, made exact: the identity first, then the operations of the list that are
-    /// new, then products in the order they are found. Exact matrices carry the rounding of
+    /// new, then products in the order they are found; where the list is the whole group already,
+    /// each operation once, it keeps its order and is made exact index for index, so that the
+    /// indices of the group are those of the list. Exact matrices carry the rounding of
     /// `f64` (√3/2), so a tolerance below about 3·10⁻¹⁶ is too small for a hexagonal group. The
     /// list must close into a group: a list of operations that generate an infinite one is
     /// described operation by operation with [`CartesianOp::describe`].
@@ -84,17 +88,57 @@ impl<T: TimeReversal> CartesianGroup<T> {
     /// beyond 240 elements (matrices with errors too large for the tolerance, or a rotation by an
     /// angle that is not 360°/n); [`Error::NoGroupWithin`](crate::Error::NoGroupWithin) where the
     /// closure does not settle into an exact group near the operations.
+    ///
+    /// # Panics
+    ///
+    /// Where an operation of the caller is near no element of the group made exact, a fault of
+    /// the crate: the group is checked to hold each of them within the tolerance when it is made.
     pub fn new(operations: &[CartesianOp<T>], tolerance: Tolerance<Operations>) -> Result<Self> {
         let t = at_least_epsilon(tolerance);
         for (index, op) in operations.iter().enumerate() {
             check_orthogonal(op.matrix(), index, t)?;
         }
         let closed = close(operations, tolerance.value())?;
-        let ideal = idealise(operations, &closed, tolerance.value())?;
+        // The list is the whole group, each operation once, where its closure is no larger and no
+        // two of its operations are equal within the tolerance.
+        let complete = closed.len() == operations.len()
+            && operations.iter().enumerate().all(|(i, a)| {
+                operations[i + 1..]
+                    .iter()
+                    .all(|b| !same_within(a, b, tolerance.value()))
+            });
+        let group = if complete { operations } else { &closed };
+        let ideal = idealise(operations, group, tolerance.value())?;
+        // How far each operation of the caller moves a unit vector from where its exact
+        // counterpart moves it.
+        let operator_deviation = operations
+            .iter()
+            .enumerate()
+            .map(|(i, op)| {
+                let exact = if complete {
+                    &ideal.operations[i]
+                } else {
+                    ideal
+                        .operations
+                        .iter()
+                        .filter(|e| e.time_reversal() == op.time_reversal())
+                        .min_by(|a, b| {
+                            distance(a.matrix().rows(), op.matrix().rows())
+                                .total_cmp(&distance(b.matrix().rows(), op.matrix().rows()))
+                        })
+                        .expect("every operation is near an element of its time reversal")
+                };
+                let (a, e) = (op.matrix().rows(), exact.matrix().rows());
+                operator_norm(&std::array::from_fn(|r| {
+                    std::array::from_fn(|c| a[r][c] - e[r][c])
+                }))
+            })
+            .fold(0.0, f64::max);
         Ok(Self {
             operations: operations.into(),
             exact: ideal.operations.into(),
             deviation: ideal.deviation,
+            operator_deviation,
             tolerance,
         })
     }
@@ -105,16 +149,25 @@ impl<T: TimeReversal> CartesianGroup<T> {
         &self.operations
     }
 
-    /// The elements of the group made exact, in the order of the closure.
+    /// The elements of the group made exact: in the order of the caller's list where it is the
+    /// whole group, each operation once, otherwise in the order of the closure.
     #[must_use]
     pub fn exact_operations(&self) -> &[CartesianOp<T>] {
         &self.exact
     }
 
-    /// The largest difference of a matrix entry between the closure and the group made exact.
+    /// The largest difference of a matrix entry between the elements before and after they are made
+    /// exact: the caller's list where it is the whole group, else the closure.
     #[must_use]
     pub fn deviation(&self) -> f64 {
         self.deviation
+    }
+
+    /// The largest operator distance ‖A − E‖₂ of an operation of the caller from its exact
+    /// counterpart: how far it moves a unit vector from where the exact one moves it.
+    #[must_use]
+    pub fn operator_deviation(&self) -> f64 {
+        self.operator_deviation
     }
 
     /// Each operation of the caller described ([`CartesianOp::describe`]), with the tolerance of

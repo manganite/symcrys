@@ -111,6 +111,15 @@ pub enum Error {
     /// Cartesian operations that do not settle into a group within the tolerance, for the reason
     /// given.
     NoGroupWithin(ToleranceDefect),
+    /// A tolerance for directions below the deviation of the caller's operations from the group
+    /// made exact: below it the matrices cannot tell whether a direction lies on an element.
+    ToleranceBelowDeviation {
+        /// The tolerance passed.
+        tolerance: f64,
+        /// The largest operator distance ‖A − E‖₂ of an operation from its exact counterpart, how
+        /// far it moves a unit vector from where the exact one moves it.
+        deviation: f64,
+    },
     /// The operations of a list kept within a tolerance are not closed under products: the
     /// product of two kept ones stands in the list and is dropped. The tolerance lies between two
     /// distortions of the cell; a smaller one keeps fewer operations, a larger one more. Indices
@@ -127,7 +136,8 @@ pub enum Error {
 
 /// Why Cartesian operations do not settle into a group within a tolerance: matrices whose errors
 /// are too large for it, or a tolerance too large for the distances of the operations. Indices
-/// are 0-based: of the closure for elements, of the caller's list for an operation.
+/// are 0-based: of the elements for elements (the caller's list where it is the whole group, else
+/// the closure), of the caller's list for an operation.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[non_exhaustive]
 pub enum ToleranceDefect {
@@ -266,6 +276,16 @@ impl fmt::Display for Error {
                 f,
                 "operation {index} is not a crystallographic point operation within three times \
                  the tolerance (at least EPSILON): it differs by {deviation:.2e}"
+            ),
+            Self::ToleranceBelowDeviation {
+                tolerance,
+                deviation,
+            } => write!(
+                f,
+                "the tolerance {tolerance} for directions is below the deviation {deviation:.2e} \
+                 of the operations from the group made exact (the largest distance by which one \
+                 moves a unit vector from where the exact operation moves it): pass a tolerance \
+                 of at least the deviation, or more accurate operations"
             ),
             Self::NoGroupWithin(defect) => write!(
                 f,

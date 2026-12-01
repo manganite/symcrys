@@ -11,6 +11,7 @@ use serde_json::Value;
 use symcrys_next::analysis::{OperationKind, Sense};
 use symcrys_next::cartesian::{CartesianGroup, CartesianOp, CartesianOperationDescription};
 use symcrys_next::catalogue::{CrystalClass, LatticeAxes, MagneticPointGroup, Setting};
+use symcrys_next::math::Vector;
 use symcrys_next::op::{Magnetic, NonMagnetic, TimeReversal};
 use symcrys_next::tolerances::Tolerance;
 
@@ -256,4 +257,79 @@ fn the_cartesian_operations_of_every_pinned_setting_are_those_of_symcrys() {
         n += 1;
     }
     assert_eq!(n, 512);
+}
+
+fn close_to(a: &[f64; 3], pinned: &Value, what: &str) {
+    for (x, y) in a.iter().zip(pinned.as_array().unwrap()) {
+        assert!(
+            (x - y.as_f64().unwrap()).abs() < 1e-11,
+            "{what}: {a:?} {pinned}"
+        );
+    }
+}
+
+fn indices(v: &Value) -> Vec<usize> {
+    v.as_array()
+        .unwrap()
+        .iter()
+        .map(|i| usize::try_from(i.as_u64().unwrap()).unwrap())
+        .collect()
+}
+
+fn check_directions<T: TimeReversal>(
+    g: &CartesianGroup<T>,
+    name: &str,
+    args: &[Value],
+    pinned: &Value,
+    what: &str,
+) {
+    let d = Vector::new(std::array::from_fn(|i| args[1][i].as_f64().unwrap()));
+    let tolerance = Tolerance::default();
+    if name == "siteSymmetryOf" {
+        let s = g.site_symmetry(&d, tolerance).unwrap();
+        assert_eq!(s.operations, indices(&pinned["operations"]), "{what}");
+        close_to(s.direction.components(), &pinned["direction"], what);
+        assert_eq!(pinned["multiplicity"], s.multiplicity as u64, "{what}");
+        assert_eq!(pinned["general"], s.general, "{what}");
+    } else {
+        let orbit = g.orbit(&d, tolerance).unwrap();
+        let pinned = pinned.as_array().unwrap();
+        assert_eq!(orbit.len(), pinned.len(), "{what}");
+        for (e, p) in orbit.iter().zip(pinned) {
+            assert_eq!(e.operations, indices(&p["operations"]), "{what}");
+            close_to(e.image.components(), &p["direction"], what);
+        }
+    }
+}
+
+#[test]
+fn every_pinned_site_symmetry_and_orbit_of_a_cartesian_direction_is_that_of_symcrys() {
+    let mut n = 0;
+    for pin in api_pins().iter().filter(|p| {
+        (p.name == "siteSymmetryOf" || p.name == "orbitOf")
+            && (p.entry == "symcrys" || p.entry == "symcrys/magnetic")
+    }) {
+        let (Some(args), Outcome::Value(pinned)) = (&pin.args, &pin.outcome) else {
+            panic!("{} has no value", pin.name);
+        };
+        let what = format!(
+            "{} {} {}",
+            pin.entry,
+            pin.name,
+            args[0].as_array().unwrap().len()
+        );
+        if pin.entry == "symcrys" {
+            let ops = operations(&args[0], |_| NonMagnetic);
+            let g = CartesianGroup::new(&ops, Tolerance::default()).unwrap();
+            check_directions(&g, &pin.name, args, pinned, &what);
+        } else {
+            let ops = operations(&args[0], |o| {
+                Magnetic(o["timeReversal"].as_bool().unwrap_or(false))
+            });
+            let g = CartesianGroup::new(&ops, Tolerance::default()).unwrap();
+            check_directions(&g, &pin.name, args, pinned, &what);
+        }
+        n += 1;
+    }
+    assert_eq!(n, 36);
 }
