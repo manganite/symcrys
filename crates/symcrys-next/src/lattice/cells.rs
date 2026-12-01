@@ -149,6 +149,69 @@ impl FromStr for BravaisLattice {
     }
 }
 
+/// The 5 Bravais lattices of the plane, by their symbols (ITA 2016 Table 2.1.1.1, p. 143): the
+/// symbol of the crystal family and the lattice letter. A variant is named after its symbol, the
+/// first letter upper case.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[must_use]
+pub enum PlaneBravaisLattice {
+    /// `mp`, oblique primitive.
+    Mp,
+    /// `op`, rectangular primitive.
+    Op,
+    /// `oc`, rectangular centred.
+    Oc,
+    /// `tp`, square primitive.
+    Tp,
+    /// `hp`, hexagonal primitive.
+    Hp,
+}
+
+impl PlaneBravaisLattice {
+    /// The 5 lattices in the order of ITA 2016 Table 2.1.1.1.
+    pub const ALL: [Self; 5] = [Self::Mp, Self::Op, Self::Oc, Self::Tp, Self::Hp];
+
+    /// The symbol, such as `oc`.
+    #[must_use]
+    pub const fn symbol(self) -> &'static str {
+        match self {
+            Self::Mp => "mp",
+            Self::Op => "op",
+            Self::Oc => "oc",
+            Self::Tp => "tp",
+            Self::Hp => "hp",
+        }
+    }
+
+    /// Whether the lattice is centred: its conventional cell holds the centring (1/2, 1/2).
+    #[must_use]
+    pub const fn is_centred(self) -> bool {
+        matches!(self, Self::Oc)
+    }
+}
+
+impl fmt::Display for PlaneBravaisLattice {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.symbol())
+    }
+}
+
+impl FromStr for PlaneBravaisLattice {
+    type Err = Error;
+
+    /// Reads a symbol such as `oc`, spaces around it allowed.
+    fn from_str(s: &str) -> Result<Self> {
+        let t = s.trim();
+        Self::ALL
+            .into_iter()
+            .find(|l| l.symbol() == t)
+            .ok_or_else(|| Error::Parse {
+                input: s.to_string(),
+                expected: "a Bravais lattice of the plane: mp, op, oc, tp or hp".into(),
+            })
+    }
+}
+
 /// The unique axis of a monoclinic cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[must_use]
@@ -863,5 +926,21 @@ mod tests {
     fn cells_of_two_lattices_are_refused() {
         let r = cell_transformation(LatticeCell::CP, LatticeCell::AP);
         assert!(matches!(r, Err(Error::InvalidInput { .. })));
+    }
+
+    #[test]
+    fn plane_bravais_lattices_are_written_and_read_by_their_symbols() {
+        for l in PlaneBravaisLattice::ALL {
+            assert_eq!(l.to_string().parse(), Ok(l));
+            assert_eq!(format!(" {l} ").parse(), Ok(l));
+        }
+        assert!(matches!(
+            "mP".parse::<PlaneBravaisLattice>(),
+            Err(Error::Parse { .. })
+        ));
+        assert!(matches!(
+            "hR".parse::<PlaneBravaisLattice>(),
+            Err(Error::Parse { .. })
+        ));
     }
 }

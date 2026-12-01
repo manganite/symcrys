@@ -155,9 +155,9 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   passed. The operations are exact: `AffineOp<2>` with rational translations for a plane group,
   `PointOp<2>` without a translation for a plane point group, where symcrys gives numbers and the
   translation zero. What `planeGroup` gives is asked of the key: the crystal system as a
-  `PlaneSystem`, the Bravais lattice as a `PlaneBravaisLattice`, the point group with its setting
-  as one `Setting<PlanePointGroup>`, the Patterson symmetry as a `PlaneGroup`, the centring
-  translations as exact vectors; likewise what `pointGroup` gives. `findPlaneGroup` and
+  `PlaneCrystalSystem`, the Bravais lattice as a `PlaneBravaisLattice`, the point group with its
+  setting as one `Setting<PlanePointGroup>`, the Patterson symmetry as a `PlaneGroup`, the
+  centring translations as exact vectors; likewise what `pointGroup` gives. `findPlaneGroup` and
   `findPointGroup` are `FromStr` of the keys and of their settings, `Error::Parse` where symcrys
   gives `undefined`; `isPlaneGroupKey`, `isPointGroupKey`, `planeGroups`, `pointGroups`,
   `PLANE_GROUP_KEYS` and `POINT_GROUP_KEYS` are the keys, their `ALL` and their text forms. A

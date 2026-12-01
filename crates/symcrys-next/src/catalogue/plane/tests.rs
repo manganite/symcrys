@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::error::Error;
+use crate::lattice::PlaneBravaisLattice;
 
 fn r(n: i64, d: i64) -> Rational {
     Rational::new(n, d).unwrap()
@@ -89,7 +90,7 @@ fn a_centred_group_lists_its_centred_copies_after_the_general_position() {
             g.default_setting().generators()[0].translation_part(),
             &Vector::new([h, h])
         );
-        assert_eq!(g.bravais_lattice(), PlaneBravaisLattice::OC);
+        assert_eq!(g.bravais_lattice(), PlaneBravaisLattice::Oc);
     }
 }
 
@@ -136,41 +137,91 @@ fn the_symmorphic_groups_are_those_with_each_linear_part_at_the_origin() {
 fn the_crystal_system_follows_from_rotations_and_reflections() {
     let m = |rows: [[i64; 2]; 2]| Matrix::new(rows);
     let identity = m([[1, 0], [0, 1]]);
-    assert_eq!(crystal_system([identity].into_iter()), PlaneSystem::Oblique);
+    assert_eq!(
+        crystal_system([identity].into_iter()),
+        PlaneCrystalSystem::Oblique
+    );
     assert_eq!(
         crystal_system([identity, m([[-1, 0], [0, -1]])].into_iter()),
-        PlaneSystem::Oblique
+        PlaneCrystalSystem::Oblique
     );
     assert_eq!(
         crystal_system([identity, m([[0, 1], [1, 0]])].into_iter()),
-        PlaneSystem::Rectangular
+        PlaneCrystalSystem::Rectangular
     );
     assert_eq!(
         crystal_system([identity, m([[0, -1], [1, 0]])].into_iter()),
-        PlaneSystem::Square
+        PlaneCrystalSystem::Square
     );
     assert_eq!(
         crystal_system([identity, m([[0, -1], [1, -1]])].into_iter()),
-        PlaneSystem::Hexagonal
+        PlaneCrystalSystem::Hexagonal
     );
     assert_eq!(
         crystal_system([identity, m([[1, -1], [1, 0]])].into_iter()),
-        PlaneSystem::Hexagonal
+        PlaneCrystalSystem::Hexagonal
     );
 }
 
 #[test]
-fn bravais_lattices_are_written_and_read_by_their_symbols() {
-    for l in PlaneBravaisLattice::ALL {
-        assert_eq!(l.to_string().parse(), Ok(l));
-        assert_eq!(format!(" {l} ").parse(), Ok(l));
+fn every_patterson_symmetry_is_symmorphic_centrosymmetric_and_of_the_same_lattice() {
+    let inversion =
+        AffineOp::new(Matrix::new([[-1, 0], [0, -1]]), Vector::zero(), NonMagnetic).unwrap();
+    for &g in PlaneGroup::ALL {
+        let p = g.patterson_symmetry();
+        assert!(is_symmorphic(p), "{g:?}: {p:?}");
+        assert!(
+            p.default_setting()
+                .group()
+                .find(&inversion)
+                .unwrap()
+                .is_some(),
+            "{g:?}: {p:?}"
+        );
+        assert_eq!(
+            p.bravais_lattice().is_centred(),
+            g.bravais_lattice().is_centred(),
+            "{g:?}"
+        );
+        assert_eq!(p.patterson_symmetry(), p, "{g:?}");
+        assert_eq!(p.point_group().key(), g.point_group().key().laue_class());
     }
-    assert!(matches!(
-        "mP".parse::<PlaneBravaisLattice>(),
-        Err(Error::Parse { .. })
-    ));
-    assert!(matches!(
-        "hR".parse::<PlaneBravaisLattice>(),
-        Err(Error::Parse { .. })
-    ));
+}
+
+#[test]
+fn the_settings_of_the_point_groups_are_the_primitive_symmorphic_plane_groups_in_order() {
+    use PlaneGroup as G;
+    let mut sources = Vec::new();
+    for &p in PlanePointGroup::ALL {
+        for &s in p.settings() {
+            let linear: Vec<Matrix<i64, 2>> =
+                s.operations().iter().map(|op| *op.linear_part()).collect();
+            assert_eq!(point_group_of(&linear), p);
+            assert_eq!(s.group().order(), s.operations().len());
+            sources.push(s.symmorphic_plane_group());
+        }
+    }
+    sources.sort();
+    assert_eq!(
+        sources,
+        [
+            G::P1,
+            G::P2,
+            G::Pm,
+            G::P2mm,
+            G::P4,
+            G::P4mm,
+            G::P3,
+            G::P3m1,
+            G::P31m,
+            G::P6,
+            G::P6mm
+        ]
+    );
+    let three_m: Vec<PlaneGroup> = PlanePointGroup::_3M
+        .settings()
+        .iter()
+        .map(|s| s.symmorphic_plane_group())
+        .collect();
+    assert_eq!(three_m, [G::P3m1, G::P31m]);
 }

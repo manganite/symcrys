@@ -3,20 +3,19 @@
 //!
 //! A plane group is a group modulo the lattice ℤ² of the integer translations: one operation per
 //! coset, its translation in [0, 1). A plane point group in a setting is the group of the linear
-//! parts of a symmorphic plane group, so that the point group of a plane group is the set of its
-//! linear parts.
+//! parts of a symmorphic plane group with a primitive lattice, so that the point group of a plane
+//! group is the set of its linear parts; its settings are those plane groups in ITA's order (`3m`:
+//! `p3m1`, then `p31m`).
 
 #![allow(clippy::used_underscore_items)]
 
 mod data;
 
-use std::fmt;
-use std::str::FromStr;
-
 use super::{Cache, CatalogueKey, Setting, sealed, select};
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::group::translations::TranslationLattice;
 use crate::group::{AffineLaw, Group, Law, PointLaw};
+use crate::lattice::PlaneBravaisLattice;
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic, PointOp, plane_rotation_order};
 use crate::tolerances::{PLANE_GROUP_ORDER, PLANE_POINT_GROUP_ORDER};
@@ -148,7 +147,7 @@ impl CatalogueKey for PlanePointGroup {
 /// A crystal system of the plane (ITA 2016 Table 2.1.1.1, p. 143).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
-pub enum PlaneSystem {
+pub enum PlaneCrystalSystem {
     /// Oblique.
     Oblique,
     /// Rectangular.
@@ -159,85 +158,13 @@ pub enum PlaneSystem {
     Hexagonal,
 }
 
-/// The 5 Bravais lattices of the plane, by their symbols (ITA 2016 Table 2.1.1.1, p. 143): the
-/// symbol of the crystal family and the lattice letter.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[must_use]
-pub enum PlaneBravaisLattice {
-    /// `mp`, oblique primitive.
-    MP,
-    /// `op`, rectangular primitive.
-    OP,
-    /// `oc`, rectangular centred.
-    OC,
-    /// `tp`, square primitive.
-    TP,
-    /// `hp`, hexagonal primitive.
-    HP,
-}
-
-impl PlaneBravaisLattice {
-    /// The 5 lattices in the order of ITA 2016 Table 2.1.1.1.
-    pub const ALL: [Self; 5] = [Self::MP, Self::OP, Self::OC, Self::TP, Self::HP];
-
-    /// The symbol, such as `oc`.
-    #[must_use]
-    pub const fn symbol(self) -> &'static str {
-        match self {
-            Self::MP => "mp",
-            Self::OP => "op",
-            Self::OC => "oc",
-            Self::TP => "tp",
-            Self::HP => "hp",
-        }
-    }
-
-    /// The crystal system of the lattice.
-    pub const fn crystal_system(self) -> PlaneSystem {
-        match self {
-            Self::MP => PlaneSystem::Oblique,
-            Self::OP | Self::OC => PlaneSystem::Rectangular,
-            Self::TP => PlaneSystem::Square,
-            Self::HP => PlaneSystem::Hexagonal,
-        }
-    }
-
-    /// Whether the lattice is centred: its conventional cell holds the centring (1/2, 1/2).
-    #[must_use]
-    pub const fn is_centred(self) -> bool {
-        matches!(self, Self::OC)
-    }
-}
-
-impl fmt::Display for PlaneBravaisLattice {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.symbol())
-    }
-}
-
-impl FromStr for PlaneBravaisLattice {
-    type Err = Error;
-
-    /// Reads a symbol such as `oc`, spaces around it allowed.
-    fn from_str(s: &str) -> Result<Self> {
-        let t = s.trim();
-        Self::ALL
-            .into_iter()
-            .find(|l| l.symbol() == t)
-            .ok_or_else(|| Error::Parse {
-                input: s.to_string(),
-                expected: "a Bravais lattice of the plane: mp, op, oc, tp or hp".into(),
-            })
-    }
-}
-
 /// What the catalogue derives for a plane group from its data, computed on first use.
 struct GroupEntry {
     settings: [Setting<PlaneGroup>; 1],
     generators: Box<[AffineOp<2>]>,
     group: Group<AffineLaw<2, NonMagnetic>>,
     centring: Box<[Vector<Rational, 2>]>,
-    system: PlaneSystem,
+    system: PlaneCrystalSystem,
 }
 
 /// What the catalogue derives for a plane group from the catalogue: its point group and its
@@ -251,10 +178,11 @@ struct Relations {
 struct PointEntry {
     settings: Box<[Setting<PlanePointGroup>]>,
     groups: Box<[PointSetting]>,
-    system: PlaneSystem,
+    system: PlaneCrystalSystem,
 }
 
 struct PointSetting {
+    source: PlaneGroup,
     generators: Box<[PointOp<2>]>,
     group: Group<PointLaw<2, NonMagnetic>>,
 }
@@ -290,7 +218,7 @@ impl PlaneGroup {
     ///
     /// # Errors
     ///
-    /// [`Error::UnknownSetting`] for any other index.
+    /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) for any other index.
     pub fn setting(self, index: usize) -> Result<Setting<Self>> {
         select(self.settings(), index)
     }
@@ -309,7 +237,7 @@ impl PlaneGroup {
 
     /// The crystal system: hexagonal with a threefold or sixfold rotation, square with a fourfold
     /// one, rectangular with a reflection or glide reflection, oblique otherwise.
-    pub fn crystal_system(self) -> PlaneSystem {
+    pub fn crystal_system(self) -> PlaneCrystalSystem {
         self.entry().system
     }
 
@@ -322,11 +250,11 @@ impl PlaneGroup {
     pub fn bravais_lattice(self) -> PlaneBravaisLattice {
         let centred = !self.centring_translations().is_empty();
         match (self.crystal_system(), centred) {
-            (PlaneSystem::Oblique, false) => PlaneBravaisLattice::MP,
-            (PlaneSystem::Rectangular, false) => PlaneBravaisLattice::OP,
-            (PlaneSystem::Rectangular, true) => PlaneBravaisLattice::OC,
-            (PlaneSystem::Square, false) => PlaneBravaisLattice::TP,
-            (PlaneSystem::Hexagonal, false) => PlaneBravaisLattice::HP,
+            (PlaneCrystalSystem::Oblique, false) => PlaneBravaisLattice::Mp,
+            (PlaneCrystalSystem::Rectangular, false) => PlaneBravaisLattice::Op,
+            (PlaneCrystalSystem::Rectangular, true) => PlaneBravaisLattice::Oc,
+            (PlaneCrystalSystem::Square, false) => PlaneBravaisLattice::Tp,
+            (PlaneCrystalSystem::Hexagonal, false) => PlaneBravaisLattice::Hp,
             (system, true) => unreachable!("a centred plane group is rectangular, not {system:?}"),
         }
     }
@@ -380,8 +308,10 @@ impl PlanePointGroup {
         POINT_GROUPS.get(self, PointEntry::new)
     }
 
-    /// The settings, in the order of their indices: `3m` has two, `3m1` (the default) and `31m`,
-    /// the two orientations ITA prints (ITA 2016 Chapter 3.2, p. 721, item (d)); the others one.
+    /// The settings, in the order of their indices: one per symmorphic plane group with a primitive
+    /// lattice whose linear parts are the group, in ITA's order of the plane groups. `3m` has two,
+    /// `3m1` (the default, from `p3m1`) and `31m` (from `p31m`), the two orientations ITA prints
+    /// (ITA 2016 Chapter 3.2, p. 721, item (d)); the others one.
     #[must_use]
     pub fn settings(self) -> &'static [Setting<Self>] {
         &self.entry().settings
@@ -399,7 +329,7 @@ impl PlanePointGroup {
     ///
     /// # Errors
     ///
-    /// [`Error::UnknownSetting`] where the group has no setting of that index.
+    /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) where the group has no setting of that index.
     pub fn setting(self, index: usize) -> Result<Setting<Self>> {
         select(self.settings(), index)
     }
@@ -412,7 +342,7 @@ impl PlanePointGroup {
 
     /// The crystal system: hexagonal with a threefold or sixfold rotation, square with a fourfold
     /// one, rectangular with a reflection, oblique otherwise.
-    pub fn crystal_system(self) -> PlaneSystem {
+    pub fn crystal_system(self) -> PlaneCrystalSystem {
         self.entry().system
     }
 
@@ -444,7 +374,8 @@ impl Setting<PlanePointGroup> {
     }
 
     /// The operations of the setting as a group, for the analyses.
-    #[allow(dead_code)] // For the analyses of the plane point groups, which do not use it yet.
+    // Not used outside the tests yet.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn group(self) -> &'static Group<PointLaw<2, NonMagnetic>> {
         &self.entry().group
     }
@@ -454,7 +385,7 @@ impl Setting<PlanePointGroup> {
     // Not used outside the tests yet.
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn symmorphic_plane_group(self) -> PlaneGroup {
-        data::symmorphic(self.key)[usize::from(self.index) - 1]
+        self.entry().source
     }
 
     /// The operations, as matrices W in the basis of the conventional cell: the linear parts of
@@ -526,12 +457,14 @@ impl Relations {
             .find(|s| same_set(s.operations().iter().map(PointOp::linear_part), &linear))
             .expect("the linear parts of a plane group are a plane point group in a setting");
         let laue = with_centre(&linear);
-        let centred = !key.centring_translations().is_empty();
-        let patterson = PlaneGroup::ALL
+        let centred = key.bravais_lattice().is_centred();
+        // Of the groups of the lattice whose linear parts are the Laue class, exactly one is
+        // symmorphic, whatever the order of the catalogue.
+        let candidates: Vec<PlaneGroup> = PlaneGroup::ALL
             .iter()
             .copied()
-            .find(|g| {
-                g.centring_translations().is_empty() != centred
+            .filter(|g| {
+                g.bravais_lattice().is_centred() == centred
                     && is_symmorphic(*g)
                     && same_set(
                         g.default_setting()
@@ -541,7 +474,10 @@ impl Relations {
                         &laue,
                     )
             })
-            .expect("the lattice of a plane group has a symmorphic group of each Laue class");
+            .collect();
+        let [patterson] = candidates[..] else {
+            unreachable!("the lattice of a plane group has one symmorphic group of each Laue class")
+        };
         Self {
             point_group,
             patterson,
@@ -551,15 +487,27 @@ impl Relations {
 
 impl PointEntry {
     fn new(key: PlanePointGroup) -> Self {
-        let groups: Box<[PointSetting]> = data::symmorphic(key)
+        let groups: Box<[PointSetting]> = PlaneGroup::ALL
             .iter()
-            .map(|plane| {
+            .filter(|&&plane| {
+                plane.centring_translations().is_empty()
+                    && is_symmorphic(plane)
+                    && point_group_of(&linear_parts(
+                        plane
+                            .default_setting()
+                            .operations()
+                            .iter()
+                            .map(|op| *op.linear_part()),
+                    )) == key
+            })
+            .map(|&plane| {
                 let setting = plane.default_setting();
                 let point = |op: &AffineOp<2>| {
                     PointOp::new(*op.linear_part(), (), NonMagnetic).expect(DATA)
                 };
                 let operations: Vec<PointOp<2>> = setting.operations().iter().map(point).collect();
                 PointSetting {
+                    source: plane,
                     generators: setting.generators().iter().map(point).collect(),
                     group: Group::from_elements(
                         PointLaw::default(),
@@ -587,6 +535,34 @@ impl PointEntry {
             settings,
             groups,
             system,
+        }
+    }
+}
+
+/// The plane point group of a group of linear parts, told by its order and whether it holds a
+/// reflection: a group without one is the cyclic group of its rotations, written by their order
+/// (`4`); a group with one is the dihedral group of rotations of half its order, written `m` for
+/// the reflection alone and with `mm` after the order otherwise, `3m` where the threefold rotation
+/// leaves one set of mirror lines (`4mm`, `3m`).
+///
+/// # Panics
+///
+/// Where the linear parts are no plane point group, a fault of the crate's data.
+fn point_group_of(linear: &[Matrix<i64, 2>]) -> PlanePointGroup {
+    let reflection = linear.iter().any(|w| w.det() == Ok(-1));
+    match (linear.len(), reflection) {
+        (1, false) => PlanePointGroup::_1,
+        (2, false) => PlanePointGroup::_2,
+        (2, true) => PlanePointGroup::M,
+        (4, true) => PlanePointGroup::_2Mm,
+        (4, false) => PlanePointGroup::_4,
+        (8, true) => PlanePointGroup::_4Mm,
+        (3, false) => PlanePointGroup::_3,
+        (6, true) => PlanePointGroup::_3M,
+        (6, false) => PlanePointGroup::_6,
+        (12, true) => PlanePointGroup::_6Mm,
+        (order, reflection) => {
+            unreachable!("no plane point group has {order} operations, reflection {reflection}")
         }
     }
 }
@@ -641,7 +617,7 @@ fn is_symmorphic(group: PlaneGroup) -> bool {
 /// The crystal system from the linear parts of the operations: hexagonal with a rotation of order
 /// 3 or 6, square with one of order 4, rectangular with a reflection (determinant −1), oblique
 /// otherwise.
-fn crystal_system(linear: impl Iterator<Item = Matrix<i64, 2>>) -> PlaneSystem {
+fn crystal_system(linear: impl Iterator<Item = Matrix<i64, 2>>) -> PlaneCrystalSystem {
     let mut highest = 1;
     let mut reflection = false;
     for w in linear {
@@ -654,10 +630,10 @@ fn crystal_system(linear: impl Iterator<Item = Matrix<i64, 2>>) -> PlaneSystem {
         }
     }
     match highest {
-        3 | 6 => PlaneSystem::Hexagonal,
-        4 => PlaneSystem::Square,
-        _ if reflection => PlaneSystem::Rectangular,
-        _ => PlaneSystem::Oblique,
+        3 | 6 => PlaneCrystalSystem::Hexagonal,
+        4 => PlaneCrystalSystem::Square,
+        _ if reflection => PlaneCrystalSystem::Rectangular,
+        _ => PlaneCrystalSystem::Oblique,
     }
 }
 

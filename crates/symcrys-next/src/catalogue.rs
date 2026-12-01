@@ -12,7 +12,7 @@ pub mod point;
 
 pub use forms::{CrystalFormType, Eigensymmetry};
 pub use magnetic_point::{BlackWhitePointGroup, MagneticPointGroup};
-pub use plane::{PlaneBravaisLattice, PlaneGroup, PlanePointGroup, PlaneSystem};
+pub use plane::{PlaneCrystalSystem, PlaneGroup, PlanePointGroup};
 pub use point::{CrystalClass, CrystalSystem, LatticeAxes};
 
 use crate::error::{Error, Result};

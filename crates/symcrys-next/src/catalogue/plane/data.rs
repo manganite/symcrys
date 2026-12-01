@@ -1,6 +1,5 @@
-//! The library data of the plane groups and the plane point groups: ITA's selected generators and
-//! the centring of every plane group, and the symmorphic plane group whose linear parts each
-//! setting of a plane point group is.
+//! The library data of the plane groups: ITA's selected generators and the centring of every plane
+//! group.
 //!
 //! The selected generators are those of the line "Generators selected" of ITA 2016 Chapter 2.2
 //! (pp. 176–192, plane group n on p. 175 + n), in their order, without the identity and the
@@ -8,7 +7,7 @@
 //! names first, is held apart as the centring. An operation is its matrix W and its translation w
 //! in the basis of the conventional cell.
 
-use super::{PlaneGroup, PlanePointGroup};
+use super::PlaneGroup;
 use crate::math::Matrix;
 
 /// A fraction n/d of a translation, held as its numerator and denominator.
@@ -92,30 +91,5 @@ pub(super) const fn plane_group(group: PlaneGroup) -> PlaneGroupData {
         G::P31m => data(&[], &[THREEFOLD, MIRROR_X_X]),
         G::P6 => data(&[], &[THREEFOLD, TWOFOLD]),
         G::P6mm => data(&[], &[THREEFOLD, TWOFOLD, MIRROR_X_BAR_X]),
-    }
-}
-
-// Convention data (GUIDE.md §3): a plane point group in a setting is the group of the linear parts
-// of a symmorphic plane group with a primitive lattice, so that the point group of a plane group is
-// the set of its linear parts; `3m` has the two orientations ITA prints, 3m1 (the linear parts of
-// p3m1) and 31m (of p31m) (ITA 2016 Chapter 3.2, p. 721, item (d); Table 3.2.3.1, p. 744). Which
-// orientation is the first cannot be derived.
-
-/// The symmorphic plane group of each setting of a plane point group, in the order of the
-/// settings.
-pub(super) const fn symmorphic(group: PlanePointGroup) -> &'static [PlaneGroup] {
-    use PlaneGroup as G;
-    use PlanePointGroup as P;
-    match group {
-        P::_1 => &[G::P1],
-        P::_2 => &[G::P2],
-        P::M => &[G::Pm],
-        P::_2Mm => &[G::P2mm],
-        P::_4 => &[G::P4],
-        P::_4Mm => &[G::P4mm],
-        P::_3 => &[G::P3],
-        P::_3M => &[G::P3m1, G::P31m],
-        P::_6 => &[G::P6],
-        P::_6Mm => &[G::P6mm],
     }
 }

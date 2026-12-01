@@ -2,8 +2,9 @@
 //! group, crystal system, Patterson symmetry, centring, symmetry operations and selected generators
 //! of every plane group as its page of Chapter 2.2 (pp. 176–192) prints them; the symbols of
 //! International Tables (1952) of Table 2.1.3.2 (p. 152); the crystal systems, their point groups,
-//! Laue classes and Bravais lattices of Table 2.1.1.1 (p. 143, two dimensions); and the settings of
-//! the plane point groups with their general positions of Table 3.2.3.1 (pp. 742–744).
+//! Laue classes and Bravais lattices of Table 2.1.1.1 (p. 143, two dimensions); the lattice symmetry
+//! directions of Table 2.1.3.1 (p. 151, two dimensions); and the settings of the plane point groups
+//! with their general positions of Table 3.2.3.1 (pp. 742–744).
 
 mod common;
 
@@ -11,9 +12,11 @@ use std::collections::BTreeSet;
 
 use common::keys::{plane_group, plane_point_group};
 use common::markdown::{Document, Section, Table};
+use symcrys_next::analysis::plane_lattice_symmetry_directions;
 use symcrys_next::catalogue::{
-    CatalogueKey, PlaneBravaisLattice, PlaneGroup, PlanePointGroup, PlaneSystem, Setting,
+    CatalogueKey, PlaneCrystalSystem, PlaneGroup, PlanePointGroup, Setting,
 };
+use symcrys_next::lattice::PlaneBravaisLattice;
 use symcrys_next::math::{Matrix, Rational, Vector};
 use symcrys_next::op::{AffineOp, NonMagnetic};
 
@@ -71,12 +74,12 @@ fn shifted(op: &AffineOp<2>, t: [Rational; 2]) -> AffineOp<2> {
     reduced(&shift.compose(op).unwrap())
 }
 
-fn system(name: &str) -> PlaneSystem {
+fn system(name: &str) -> PlaneCrystalSystem {
     match name {
-        "Oblique" => PlaneSystem::Oblique,
-        "Rectangular" => PlaneSystem::Rectangular,
-        "Square" => PlaneSystem::Square,
-        "Hexagonal" => PlaneSystem::Hexagonal,
+        "Oblique" => PlaneCrystalSystem::Oblique,
+        "Rectangular" => PlaneCrystalSystem::Rectangular,
+        "Square" => PlaneCrystalSystem::Square,
+        "Hexagonal" => PlaneCrystalSystem::Hexagonal,
         _ => panic!("no crystal system of the plane {name}"),
     }
 }
@@ -316,7 +319,6 @@ fn the_crystal_systems_of_the_plane_are_as_table_2_1_1_1_prints_them() {
         assert_eq!(lattices, printed, "{s:?}");
         for name in &printed {
             let lattice: PlaneBravaisLattice = name.parse().unwrap();
-            assert_eq!(lattice.crystal_system(), s);
             assert!(name.starts_with(row[column("Symbol")].as_str()));
             assert_eq!(lattice.is_centred(), name.ends_with('c'));
         }
@@ -381,4 +383,50 @@ fn the_plane_point_groups_have_the_settings_and_general_positions_of_table_3_2_3
             .sum::<usize>(),
         11
     );
+}
+
+/// A printed set of directions, `{[10], [01], [-1-1]}` or `[10]`: its directions in order, a `-`
+/// before a digit its sign.
+fn direction_set(cell: &str) -> Vec<[i64; 2]> {
+    cell.trim_matches(|c| c == '{' || c == '}')
+        .split(", ")
+        .map(|d| {
+            let mut components = Vec::new();
+            let mut sign = 1;
+            for c in d.trim_matches(|c| c == '[' || c == ']').chars() {
+                if c == '-' {
+                    sign = -1;
+                } else {
+                    components.push(sign * i64::from(c.to_digit(10).expect("a digit")));
+                    sign = 1;
+                }
+            }
+            components.try_into().expect("two components")
+        })
+        .collect()
+}
+
+#[test]
+fn the_symmetry_directions_of_the_plane_lattices_are_those_of_table_2_1_3_1() {
+    let text = common::read("references/itc/vol-a-table-2.1.3.1-plane.md");
+    let table = Document::parse(&text).tables().unwrap().remove(0);
+    assert_eq!(
+        table.header,
+        ["Lattice", "Primary", "Secondary", "Tertiary"]
+    );
+    assert_eq!(table.rows.len(), 4);
+    for row in &table.rows {
+        let s = system(&row[0]);
+        assert_eq!(row[1], "Rotation point in plane");
+        let printed: Vec<Vec<[i64; 2]>> = row[2..]
+            .iter()
+            .filter(|cell| !cell.is_empty())
+            .map(|cell| direction_set(cell))
+            .collect();
+        let sets: Vec<Vec<[i64; 2]>> = plane_lattice_symmetry_directions(s)
+            .iter()
+            .map(|set| set.to_vec())
+            .collect();
+        assert_eq!(sets, printed, "{s:?}");
+    }
 }

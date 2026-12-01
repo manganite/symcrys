@@ -49,15 +49,19 @@ fn a_set_of_directions_is_m_before_g_before_1() {
 #[test]
 fn the_short_symbol_leaves_out_the_ones_of_the_rectangular_groups_without_a_twofold_rotation() {
     assert_eq!(
-        short_positions(&['1', 'm', '1'], PlaneSystem::Rectangular),
+        short_positions(&['1', 'm', '1'], PlaneCrystalSystem::Rectangular),
         ['m']
     );
     assert_eq!(
-        short_positions(&['2', 'm', 'g'], PlaneSystem::Rectangular),
+        short_positions(&['2', 'm', 'g'], PlaneCrystalSystem::Rectangular),
         ['2', 'm', 'g']
     );
     assert_eq!(
-        short_positions(&['3', '1', 'm'], PlaneSystem::Hexagonal),
+        short_positions(&['1', 'g', '1'], PlaneCrystalSystem::Rectangular),
+        ['g']
+    );
+    assert_eq!(
+        short_positions(&['3', '1', 'm'], PlaneCrystalSystem::Hexagonal),
         ['3', '1', 'm']
     );
     assert_eq!(spaced(&['p', '1', 'm', '1']), "p 1 m 1");

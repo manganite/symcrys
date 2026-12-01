@@ -13,8 +13,10 @@ use std::str::FromStr;
 use std::sync::OnceLock;
 
 use super::reading::compact;
-use crate::analysis::elements::plane_symmetry_directions;
-use crate::catalogue::{Cache, CatalogueKey, PlaneGroup, PlanePointGroup, PlaneSystem, Setting};
+use crate::analysis::elements::plane_lattice_symmetry_directions;
+use crate::catalogue::{
+    Cache, CatalogueKey, PlaneCrystalSystem, PlaneGroup, PlanePointGroup, Setting,
+};
 use crate::error::{Error, Result};
 use crate::group::translations::TranslationLattice;
 use crate::math::Vector;
@@ -165,9 +167,10 @@ fn spaced(positions: &[char]) -> String {
 }
 
 /// The positions of the short symbol: those of the full symbol, without the `1`s in the
-/// rectangular system where the rotation is `1`.
-fn short_positions(positions: &[char], system: PlaneSystem) -> Vec<char> {
-    if system == PlaneSystem::Rectangular && positions.first() == Some(&'1') {
+/// rectangular system. These are the groups without a twofold rotation: one with a twofold
+/// rotation and a reflection has a mirror or glide line normal to both directions, and so no `1`.
+fn short_positions(positions: &[char], system: PlaneCrystalSystem) -> Vec<char> {
+    if system == PlaneCrystalSystem::Rectangular {
         positions.iter().copied().filter(|&c| c != '1').collect()
     } else {
         positions.to_vec()
@@ -177,7 +180,7 @@ fn short_positions(positions: &[char], system: PlaneSystem) -> Vec<char> {
 /// The positions of the full symbol after the lattice letter: the highest order of a rotation,
 /// then the character of each set of symmetry directions, left out in the square and hexagonal
 /// systems where all are `1`.
-fn positions(operations: &[AffineOp<2>], system: PlaneSystem) -> Vec<char> {
+fn positions(operations: &[AffineOp<2>], system: PlaneCrystalSystem) -> Vec<char> {
     let rotation = operations
         .iter()
         .filter(|op| op.linear_part().det() == Ok(1))
@@ -188,12 +191,14 @@ fn positions(operations: &[AffineOp<2>], system: PlaneSystem) -> Vec<char> {
         .max()
         .unwrap_or(1);
     let mut out = vec![char::from_digit(u32::from(rotation), 10).expect("an order below 10")];
-    let characters: Vec<char> = plane_symmetry_directions(system)
+    let characters: Vec<char> = plane_lattice_symmetry_directions(system)
         .iter()
         .map(|set| character(operations, set))
         .collect();
-    let omitted = matches!(system, PlaneSystem::Square | PlaneSystem::Hexagonal)
-        && characters.iter().all(|&c| c == '1');
+    let omitted = matches!(
+        system,
+        PlaneCrystalSystem::Square | PlaneCrystalSystem::Hexagonal
+    ) && characters.iter().all(|&c| c == '1');
     if !omitted {
         out.extend(characters);
     }
@@ -345,8 +350,10 @@ fn find<K: CatalogueKey + fmt::Display>(
     }
 }
 
-const GROUP: &str = "the symbol of a plane group";
-const POINT_GROUP: &str = "the symbol of a plane point group";
+const GROUP: &str = "the symbol of a plane group: its lattice letter lower case, then the full or \
+                     short symbol (p2mg, p 2 m g, pm), or a short symbol of 1952 (pmg)";
+const POINT_GROUP: &str = "the symbol of a plane point group or of a setting of one, without a \
+                           lattice letter (2mm, 3m, 3m1, 31m)";
 
 impl FromStr for PlaneGroup {
     type Err = Error;

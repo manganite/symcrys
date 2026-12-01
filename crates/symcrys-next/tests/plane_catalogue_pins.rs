@@ -17,7 +17,9 @@ use std::collections::BTreeMap;
 use common::keys::{plane_group, plane_point_group};
 use common::pins::{ApiPin, Outcome, api_pins, pin_file};
 use serde_json::{Value, json};
-use symcrys_next::catalogue::{CatalogueKey, PlaneGroup, PlanePointGroup, PlaneSystem, Setting};
+use symcrys_next::catalogue::{
+    CatalogueKey, PlaneCrystalSystem, PlaneGroup, PlanePointGroup, Setting,
+};
 use symcrys_next::math::Rational;
 use symcrys_next::op::{AffineOp, PointOp};
 
@@ -38,12 +40,12 @@ fn number(r: Rational) -> Value {
     }
 }
 
-fn system_name(system: PlaneSystem) -> &'static str {
+fn system_name(system: PlaneCrystalSystem) -> &'static str {
     match system {
-        PlaneSystem::Oblique => "oblique",
-        PlaneSystem::Rectangular => "rectangular",
-        PlaneSystem::Square => "square",
-        PlaneSystem::Hexagonal => "hexagonal",
+        PlaneCrystalSystem::Oblique => "oblique",
+        PlaneCrystalSystem::Rectangular => "rectangular",
+        PlaneCrystalSystem::Square => "square",
+        PlaneCrystalSystem::Hexagonal => "hexagonal",
     }
 }
 
