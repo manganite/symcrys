@@ -127,7 +127,7 @@ pub const ELIMINATION_EPSILON: f64 = 1e-12;
 pub const MAX_PIVOT_THRESHOLD: f64 = 1e-2;
 
 /// An entry of a tensor form within this of a multiple of 1/[`FORM_DENOMINATOR`] is set to it, so
-/// that the forms of the point groups (0, ±1/2, ±1, ±2) come out exact.
+/// that the forms of the point groups (0, ±1/3, ±1/2, ±1, ±2) come out exact.
 pub const FORM_SNAP: f64 = 1e-9;
 
 /// The denominator of the exact entries of the tensor forms of the point groups.

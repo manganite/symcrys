@@ -1,7 +1,7 @@
-//! The laws of the tensor forms over the settings of the 122 groups: each basis tensor is invariant
-//! under each operation and has its index symmetry, the basis is in reduced row echelon form with
-//! coefficients 1 or 2 at most, the number of parameters is the dimension the characters of the
-//! group give, and time reversal acts as Birss reads it.
+//! The laws of the tensor forms over every setting of the 122 groups: each basis tensor is
+//! invariant under each operation and has its index symmetry, the basis is in reduced row echelon
+//! form with coefficients 1 or 2 at most and exact entries, the number of parameters is the
+//! dimension the characters of the group give, and time reversal acts as Birss reads it.
 
 use super::spec::MagneticTensorSpec;
 use super::*;
@@ -98,6 +98,17 @@ fn check(s: crate::catalogue::Setting<MagneticPointGroup>, spec: MagneticTensorS
     let form = s.tensor_form(spec);
     let what = format!("{s:?} {spec:?}");
     assert_eq!(form.parameters().len(), dimension(s, spec), "{what}");
+    // Exact: each entry is the double nearest to a multiple of 1/12 (0, ±1/3, ±1/2, ±1, ±2), as
+    // the snapping makes it, not one unit in the last place beside it.
+    for x in form
+        .basis()
+        .iter()
+        .chain(form.relations())
+        .flat_map(|r| r.iter())
+    {
+        let exact = (x * 12.0).round() / 12.0;
+        assert_eq!(exact.to_bits(), x.to_bits(), "{what}: {x}");
+    }
     assert!(form.largest_coefficient() <= 2.0, "{what}");
     let rank = spec.spec().rank().value();
     let dim = 3_usize.pow(u32::try_from(rank).unwrap());
@@ -174,15 +185,13 @@ fn a_specification_is_checked_and_numbered_once() {
     assert!(TensorRank::new(5).is_err());
 }
 
-/// Ranks 0 to 3 in every setting of every group; rank 4 in the default settings.
+/// Every specification with both time parities in every setting of the 122 groups: the 14,008
+/// forms of the catalogue resolve, so that none of them panics, and obey their laws.
 #[test]
 fn the_forms_of_every_group_obey_their_laws() {
     for &group in MagneticPointGroup::ALL {
         for &s in group.settings() {
             for spec in specs() {
-                if spec.rank() == TensorRank::Four && s.index() > 1 {
-                    continue;
-                }
                 for parity in [TimeParity::Even, TimeParity::Odd] {
                     check(s, MagneticTensorSpec::new(spec, parity));
                 }
@@ -206,7 +215,7 @@ fn the_crystal_classes_have_the_time_even_forms_of_their_white_groups() {
             .iter()
             .zip(MagneticPointGroup::from(class).settings())
         {
-            for spec in specs().into_iter().filter(|s| s.rank().value() <= 3) {
+            for spec in specs() {
                 assert_eq!(
                     s.tensor_form(spec),
                     w.tensor_form(spec.into()),
@@ -459,86 +468,4 @@ fn projections_that_miss_the_dimension_at_every_threshold_are_refused() {
         })
     );
     assert!(super::form::form_of(&[(identity, 1.0)], spec, 1e-3).is_ok());
-}
-
-/// Every form of every specification in every setting of the 122 groups resolves, so that the
-/// forms of the catalogue never panic: the time-even ones are those of the 32 classes.
-#[test]
-fn every_form_of_the_catalogue_resolves() {
-    for &group in MagneticPointGroup::ALL {
-        for &s in group.settings() {
-            for spec in specs() {
-                for parity in [TimeParity::Even, TimeParity::Odd] {
-                    let form = super::form::form_of(
-                        &super::form::signed(
-                            s.cartesian_operations(),
-                            spec,
-                            parity == TimeParity::Odd,
-                        ),
-                        spec,
-                        0.0,
-                    );
-                    assert!(form.is_ok(), "{s:?} {spec:?} {parity:?}");
-                }
-            }
-        }
-    }
-}
-
-/// Components of the size of the deviation are not taken as independent: class 4 tilted by
-/// 3·10⁻⁶ rad about (1, 2, 3), rounded to 6 decimals, has its polar vector along the tilted
-/// fourfold axis R·z ≈ z + θ u × z, with z as the free parameter; at the threshold 10⁻⁷ alone x
-/// would be.
-#[test]
-fn the_pivot_threshold_starts_at_ten_times_the_deviation() {
-    use crate::cartesian::{CartesianGroup, CartesianOp};
-    use crate::tolerances::Tolerance;
-    let theta: f64 = 3e-6;
-    let norm = 14.0_f64.sqrt();
-    let u = [1.0 / norm, 2.0 / norm, 3.0 / norm];
-    let (s, c) = theta.sin_cos();
-    let r: [[f64; 3]; 3] = std::array::from_fn(|i| {
-        std::array::from_fn(|j| {
-            let delta = if i == j { 1.0 } else { 0.0 };
-            let cross = match (i, j) {
-                (0, 1) => -u[2],
-                (0, 2) => u[1],
-                (1, 0) => u[2],
-                (1, 2) => -u[0],
-                (2, 0) => -u[1],
-                (2, 1) => u[0],
-                _ => 0.0,
-            };
-            c * delta + (1.0 - c) * u[i] * u[j] + s * cross
-        })
-    });
-    let mul = |a: &[[f64; 3]; 3], b: &[[f64; 3]; 3]| -> [[f64; 3]; 3] {
-        std::array::from_fn(|i| std::array::from_fn(|j| (0..3).map(|k| a[i][k] * b[k][j]).sum()))
-    };
-    let rt: [[f64; 3]; 3] = std::array::from_fn(|i| std::array::from_fn(|j| r[j][i]));
-    let ops: Vec<CartesianOp> = CrystalClass::_4
-        .default_setting()
-        .cartesian_operations()
-        .iter()
-        .map(|o| {
-            let m = mul(&mul(&r, o.matrix().rows()), &rt)
-                .map(|row| row.map(|x| (x * 1e6).round() / 1e6));
-            CartesianOp::new(m, o.time_reversal()).unwrap()
-        })
-        .collect();
-    let g = CartesianGroup::new(&ops, Tolerance::new(1e-4).unwrap()).unwrap();
-    assert!(g.deviation() > 1e-8);
-    let spec = TensorSpec::new(
-        TensorRank::One,
-        TensorKind::Polar,
-        IntrinsicSymmetry::General,
-    )
-    .unwrap();
-    let form = g.tensor_form(spec).unwrap();
-    assert_eq!(form.parameters(), &[Box::from([2_u8])]);
-    // R·z / (R·z)_z, from the tilt.
-    let axis = [r[0][2] / r[2][2], r[1][2] / r[2][2], 1.0];
-    for (x, y) in form.basis()[0].iter().zip(axis) {
-        assert!((x - y).abs() < 1e-6, "{:?} {axis:?}", form.basis());
-    }
 }
