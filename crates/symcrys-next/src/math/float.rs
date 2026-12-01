@@ -338,6 +338,74 @@ fn leibniz_plain(k: usize, entry: impl Fn(usize, usize) -> f64) -> f64 {
     })
 }
 
+/// The smallest binary exponent of a non-zero entry of an orthogonal matrix for which
+/// [`transform_tensor`] computes in plain `f64`: with components from 2⁻³⁰⁰ to 2³⁰⁰, each of up to
+/// four steps multiplies by an entry of at least 2⁻¹⁰⁰ and a sum that cancels loses at most 53
+/// places, so that every value stays above 2⁻⁹¹², and the entries, at most √1.1 in magnitude,
+/// keep it below 2³¹⁰.
+const PLAIN_ROTATION_EXPONENT: i32 = -100;
+
+/// The components of a tensor of rank `rank` (3^rank, the first index the slowest) in the frame of
+/// the orthogonal matrix `m`, times `sign`: `t′_{i…} = sign · Σ m_{ia} … t_{a…}`, contracted one
+/// index after the other, each step `m_{a0} c_0 + m_{a1} c_1 + m_{a2} c_2` in order. Computed on
+/// [`Ext`] where a value on the way could leave the normal range.
+pub(crate) fn transform_tensor(
+    components: &[f64],
+    m: &[[f64; 3]; 3],
+    rank: usize,
+    sign: f64,
+    operation: &'static str,
+) -> Result<Box<[f64]>> {
+    let dim = components.len();
+    debug_assert_eq!(
+        dim,
+        3_usize.pow(u32::try_from(rank).expect("a rank of at most 4"))
+    );
+    let entries_plain = m
+        .iter()
+        .flatten()
+        .all(|&x| x == 0.0 || (x.is_finite() && exponent(x) >= PLAIN_ROTATION_EXPONENT));
+    if entries_plain && plain(components) {
+        let mut current: Vec<f64> = components.to_vec();
+        for k in 0..rank {
+            let stride = 3_usize.pow(u32::try_from(rank - 1 - k).expect("a rank of at most 4"));
+            current = (0..dim)
+                .map(|flat| {
+                    let a = flat / stride % 3;
+                    let base = flat - a * stride;
+                    m[a][0] * current[base]
+                        + m[a][1] * current[base + stride]
+                        + m[a][2] * current[base + 2 * stride]
+                })
+                .collect();
+        }
+        return Ok(current.into_iter().map(|x| sign * x + 0.0).collect());
+    }
+    if !components.iter().all(|x| x.is_finite()) {
+        return Err(Error::NotFinite { operation });
+    }
+    let r: [[Ext; 3]; 3] = m.map(|row| row.map(Ext::new));
+    let mut current: Vec<Ext> = components.iter().map(|&x| Ext::new(x)).collect();
+    for k in 0..rank {
+        let stride = 3_usize.pow(u32::try_from(rank - 1 - k).expect("a rank of at most 4"));
+        current = (0..dim)
+            .map(|flat| {
+                let a = flat / stride % 3;
+                let base = flat - a * stride;
+                r[a][0]
+                    .mul(current[base])
+                    .add(r[a][1].mul(current[base + stride]))
+                    .add(r[a][2].mul(current[base + 2 * stride]))
+            })
+            .collect();
+    }
+    let s = Ext::new(sign);
+    current
+        .into_iter()
+        .map(|x| x.mul(s).to_f64(operation))
+        .collect()
+}
+
 impl<const N: usize> Vector<f64, N> {
     /// Whether every component is finite.
     #[must_use]

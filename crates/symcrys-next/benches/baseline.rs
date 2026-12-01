@@ -457,6 +457,16 @@ fn cases() -> Vec<Case> {
             },
         },
         Case {
+            group: "New implementation: tensor",
+            label: "Tensor::rotated(rank 4, components near 1)",
+            setup: || rotation_case(0),
+        },
+        Case {
+            group: "New implementation: tensor",
+            label: "Tensor::rotated(rank 4, components near 2^700)",
+            setup: || rotation_case(700),
+        },
+        Case {
             group: "New implementation: cartesian",
             label: "CartesianGroup::new + point_group(m-3m rounded to 6 decimals)",
             setup: || {
@@ -582,6 +592,38 @@ fn run(case: &Case) {
         "{:<56} first {first:>12.3?}   repeated {repeated:>12.3?}   ({calls} calls)",
         case.label
     );
+}
+
+/// A rank-4 tensor without index symmetry, scaled by `2^k`, rotated by a general proper rotation.
+fn rotation_case(k: i32) -> Box<dyn FnMut()> {
+    use symcrys_next::cartesian::OrthogonalMatrix;
+    use symcrys_next::tensor::{IntrinsicSymmetry, Tensor, TensorKind, TensorRank, TensorSpec};
+    let spec = TensorSpec::new(
+        TensorRank::Four,
+        TensorKind::Axial,
+        IntrinsicSymmetry::General,
+    )
+    .expect("a specification");
+    let components: Vec<f64> = (0..81)
+        .map(f64::from)
+        .map(|n| ((1.7 * n + 0.3).sin() + 0.1 * n) * 2f64.powi(k))
+        .collect();
+    let tensor = Tensor::new(spec, components, Tolerance::default()).expect("a tensor");
+    let (s, c) = 0.7_f64.sin_cos();
+    let rotation = OrthogonalMatrix::new(
+        [
+            [c, -s, 0.0],
+            [s * 0.6, c * 0.6, -0.8],
+            [s * 0.8, c * 0.8, 0.6],
+        ],
+        Tolerance::default(),
+    )
+    .expect("orthogonal");
+    call(move || {
+        black_box(&tensor)
+            .rotated(black_box(&rotation))
+            .expect("representable")
+    })
 }
 
 fn main() {

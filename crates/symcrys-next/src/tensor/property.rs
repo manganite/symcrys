@@ -3,6 +3,7 @@
 use super::spec::{
     IntrinsicSymmetry, MagneticTensorSpec, TensorKind, TensorRank, TensorSpec, TimeParity,
 };
+use super::voigt::VoigtFactor;
 
 /// A property of a crystal class that is the question whether a time-even tensor is allowed
 /// (symcrys `docs/conventions.md`, "Tensors", "Named properties"; the classes that allow them:
@@ -90,6 +91,19 @@ impl MagneticTensorProperty {
         Self::Magnetoelectric,
         Self::Piezomagnetic,
     ];
+
+    /// The factors of Voigt's notation where ITC fixes them for the property: `[2]` for the
+    /// piezomagnetic Λ (ITC Vol. D eq. (1.5.7.4), p. 134). None for the piezoelectric tensor,
+    /// which serves both the piezoelectric d (`[2]`, § 1.1.4.10.3) and the susceptibility of
+    /// second-harmonic generation (`[1]`, § 1.7.2.2.1.3), and for the properties without a
+    /// contracted pair in ITC's notation.
+    #[must_use]
+    pub const fn voigt_factors(self) -> Option<&'static [VoigtFactor]> {
+        match self {
+            Self::Piezomagnetic => Some(&[VoigtFactor::Two]),
+            _ => None,
+        }
+    }
 
     /// The specification of its tensor.
     ///

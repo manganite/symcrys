@@ -120,3 +120,18 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   refuses at run time, cannot be written. Whether a group allows a property is asked of the group
   (`CrystalClass::allows_property`), not of a setting. Covered by
   `crates/symcrys-next/tests/tensor_pins.rs` and `crates/symcrys-next/src/tensor/tests.rs`.
+- A tensor is a value checked once (`Tensor::new`): 3ⁿ finite components with the index symmetry
+  of its specification, within the tolerance for index symmetries. symcrys checks the index
+  symmetry in `toVoigt` and `fromVoigt` only, so `rotateTensor` of a tensor without the symmetry
+  of its specification, which symcrys answers, is refused here (`Error::NotIndexSymmetric`). The
+  rotation is an `OrthogonalMatrix` checked once, in place of the check in every call;
+  `rotateTensors` has no counterpart, a caller rotates each tensor with one checked matrix. A
+  Voigt array is `Voigt`, one variant per shape. `to_voigt` and `from_voigt` always take the
+  factors; the piezomagnetic factor `[2]`, which symcrys supplies when none is given, is
+  `MagneticTensorProperty::Piezomagnetic.voigt_factors()`.
+- A rotated tensor whose components a double holds is given even where a sum on the way exceeds
+  `f64::MAX`, which symcrys refuses. A component of a rotated tensor or of `Tensor::from_voigt`
+  that is not zero and underflows to zero is refused (`Error::OutOfRange`), where symcrys gives
+  zero. Covered by
+  `crates/symcrys-next/src/tensor/value/tests.rs`, `crates/symcrys-next/src/tensor/voigt/tests.rs`
+  and `crates/symcrys-next/tests/tensor_pins.rs`.
