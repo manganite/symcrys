@@ -274,8 +274,11 @@ pub(super) fn face_rank(basis: &[[i64; 3]]) -> Vec<i64> {
 
 /// The span of a printed pattern (`x,2x,z`, `0,1,-1`): the columns of its triplet, or the vector.
 fn pattern_span(pattern: &str) -> Basis {
-    if let Ok(t) = pattern.parse::<CoordinateTriplet>() {
-        let m = t.0.rows();
+    // A vector such as `0,1,-1` reads as constant terms: it is no pattern of parameters.
+    if let Ok(t) = pattern.parse::<CoordinateTriplet>()
+        && t.constant.components().iter().all(|c| c.is_zero())
+    {
+        let m = t.linear.rows();
         return (0..3)
             .map(|j| [m[0][j], m[1][j], m[2][j]])
             .filter(|v| v != &[0, 0, 0])
@@ -524,7 +527,7 @@ fn special_rows(setting: Setting<CrystalClass>, conventions: &Conventions) -> Ve
             let mut coordinates: Vec<CoordinateTriplet> = Vec::new();
             for w in &ops {
                 let image = Matrix::new(*w).checked_mul(&Matrix::new(m)).expect(SMALL);
-                let t = CoordinateTriplet(image);
+                let t = CoordinateTriplet::from_linear(image);
                 if !coordinates.contains(&t) {
                     coordinates.push(t);
                 }
@@ -628,7 +631,7 @@ fn positions(setting: Setting<CrystalClass>, conventions: &Conventions) -> Box<[
         ops.len(),
         "1".to_string(),
         ops.iter()
-            .map(|op| CoordinateTriplet(*op.linear_part()))
+            .map(|op| CoordinateTriplet::from_linear(*op.linear_part()))
             .collect::<Vec<_>>(),
         if bravais_miller { "h,k,i,l" } else { "h,k,l" }.to_string(),
     );
