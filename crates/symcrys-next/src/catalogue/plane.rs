@@ -329,7 +329,8 @@ impl PlanePointGroup {
     ///
     /// # Errors
     ///
-    /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) where the group has no setting of that index.
+    /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) where the group has no setting of
+    /// that index.
     pub fn setting(self, index: usize) -> Result<Setting<Self>> {
         select(self.settings(), index)
     }
@@ -353,18 +354,12 @@ impl PlanePointGroup {
     ///
     /// Where the catalogue lacks that group, a fault of the crate's data.
     pub fn laue_class(self) -> Self {
-        let wanted = with_centre(&linear_parts(
+        point_group_of(&with_centre(&linear_parts(
             self.default_setting()
                 .operations()
                 .iter()
                 .map(|op| *op.linear_part()),
-        ));
-        Self::ALL
-            .iter()
-            .flat_map(|g| g.settings())
-            .find(|s| same_set(s.operations().iter().map(PointOp::linear_part), &wanted))
-            .map(|s| s.key())
-            .expect("the point group with the twofold rotation added is a plane point group")
+        )))
     }
 }
 
@@ -487,10 +482,13 @@ impl Relations {
 
 impl PointEntry {
     fn new(key: PlanePointGroup) -> Self {
+        // The settings follow ITA's numbering of the plane groups, the order of `PlaneGroup::ALL`:
+        // p3m1 (No. 14) before p31m (No. 15) makes 3m1 the default of 3m. Unlike the search of
+        // the Patterson symmetry, this depends on the order of the catalogue.
         let groups: Box<[PointSetting]> = PlaneGroup::ALL
             .iter()
             .filter(|&&plane| {
-                plane.centring_translations().is_empty()
+                !plane.bravais_lattice().is_centred()
                     && is_symmorphic(plane)
                     && point_group_of(&linear_parts(
                         plane

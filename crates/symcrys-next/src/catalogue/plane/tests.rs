@@ -191,37 +191,29 @@ fn every_patterson_symmetry_is_symmorphic_centrosymmetric_and_of_the_same_lattic
 #[test]
 fn the_settings_of_the_point_groups_are_the_primitive_symmorphic_plane_groups_in_order() {
     use PlaneGroup as G;
-    let mut sources = Vec::new();
-    for &p in PlanePointGroup::ALL {
+    use PlanePointGroup as P;
+    let expected: [(PlanePointGroup, &[PlaneGroup]); 10] = [
+        (P::_1, &[G::P1]),
+        (P::_2, &[G::P2]),
+        (P::M, &[G::Pm]),
+        (P::_2Mm, &[G::P2mm]),
+        (P::_4, &[G::P4]),
+        (P::_4Mm, &[G::P4mm]),
+        (P::_3, &[G::P3]),
+        (P::_3M, &[G::P3m1, G::P31m]),
+        (P::_6, &[G::P6]),
+        (P::_6Mm, &[G::P6mm]),
+    ];
+    assert_eq!(PlanePointGroup::ALL.len(), expected.len());
+    for (p, sources) in expected {
+        let got: Vec<PlaneGroup> = p
+            .settings()
+            .iter()
+            .map(|s| s.symmorphic_plane_group())
+            .collect();
+        assert_eq!(got, sources, "{p:?}");
         for &s in p.settings() {
-            let linear: Vec<Matrix<i64, 2>> =
-                s.operations().iter().map(|op| *op.linear_part()).collect();
-            assert_eq!(point_group_of(&linear), p);
             assert_eq!(s.group().order(), s.operations().len());
-            sources.push(s.symmorphic_plane_group());
         }
     }
-    sources.sort();
-    assert_eq!(
-        sources,
-        [
-            G::P1,
-            G::P2,
-            G::Pm,
-            G::P2mm,
-            G::P4,
-            G::P4mm,
-            G::P3,
-            G::P3m1,
-            G::P31m,
-            G::P6,
-            G::P6mm
-        ]
-    );
-    let three_m: Vec<PlaneGroup> = PlanePointGroup::_3M
-        .settings()
-        .iter()
-        .map(|s| s.symmorphic_plane_group())
-        .collect();
-    assert_eq!(three_m, [G::P3m1, G::P31m]);
 }

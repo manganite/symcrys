@@ -1,5 +1,6 @@
 //! The cells of the 14 Bravais lattices and the changes of basis between them (ITA 2016
-//! Table 1.5.1.1, pp. 77–80).
+//! Table 1.5.1.1, pp. 77–80), and the 5 Bravais lattices of the plane (ITA 2016 Table 2.1.1.1,
+//! p. 143).
 //!
 //! Each cell has a basis in the conventional cell of the standard setting, the matrix whose columns
 //! are its basis vectors in a, b, c; the change from one cell to another is P = B⁻¹·B′, computed
