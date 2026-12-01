@@ -15,6 +15,9 @@ All notable changes to symcrys are recorded here. The format follows
 
 ### Added
 
+- Tests against ITA 2016 Table 2.1.3.2 (p. 152), the plane-group symbols of International Tables
+  (1952): each printed symbol is read as the plane group of the present edition, with its symbol
+  and number; the point group 2mm and the full symbol p2, which the text beside the table names.
 - Tests against ITC Vol. D Table 1.5.8.3 (p. 142), which lists all 122 magnetic point groups: each
   printed symbol is read as one group, each group contains the printed inversions and allows the
   printed magnetoelectric terms (pyroelectric, ferromagnetic, magnetoelectric, piezoelectric,

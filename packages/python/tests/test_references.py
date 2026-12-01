@@ -359,3 +359,22 @@ def test_ita_3231_plane_point_groups() -> None:
             [f["letter"], "basic" if f["basic"] else "limiting", kinds[f["form_type"]]["name"], f["miller_indices"]]
             for f in lib_forms
         ] == [[r[1], r[2], r[3], r[5].split(";")[0].strip()] for r in forms if r[0] == printed and r[1] != "o"]
+
+
+# --- ITA Table 2.1.3.2: the plane-group symbols of IT (1952) -------------------------------------
+
+PLANE_1952 = reference("itc/vol-a-table-2.1.3.2.md")
+
+
+def test_ita_2132_symbols_of_1952() -> None:
+    rows = table_rows(section(PLANE_1952, "## Table 2.1.3.2"))[1:]
+    assert [r[0] for r in rows] == ["6", "7", "8", "9", "11", "12", "17"]
+    for no, old, present in rows:
+        found = symcrys.plane.find_plane_group(old)
+        assert found == {"key": present, "setting": 1}
+        assert symcrys.plane.symbol(present) == present
+        assert symcrys.plane.plane_group(present)["number"] == int(no)
+    further = table_rows(section(PLANE_1952, "## Further changes"))[1:]
+    assert [r[2] for r in further] == ["2mm", "p2"]
+    assert symcrys.plane.find_point_group("2mm") == {"key": "2mm", "setting": 1}
+    assert symcrys.plane.symbol("p2", form="full").replace(" ", "") == "p2"
