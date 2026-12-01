@@ -438,6 +438,26 @@ fn cases() -> Vec<Case> {
         },
         Case {
             group: "New implementation: analysis",
+            label: "residual_operations_of(m-3m, tetragonal cell)",
+            setup: || {
+                let lattice =
+                    symcrys_next::lattice::Lattice::new(symcrys_next::math::Matrix::new([
+                        [2.0, 0.0, 0.0],
+                        [0.0, 2.0, 0.0],
+                        [0.0, 0.0, 3.0],
+                    ]))
+                    .expect("a cell");
+                call(move || {
+                    symcrys_next::analysis::residual_operations_of(
+                        CrystalClass::MBar3M.default_setting().operations(),
+                        black_box(&lattice),
+                        symcrys_next::tolerances::Tolerance::default(),
+                    )
+                })
+            },
+        },
+        Case {
+            group: "New implementation: analysis",
             label: "crystal_forms(m-3m)",
             setup: || {
                 call(|| {

@@ -9,7 +9,7 @@ pub mod matrix;
 pub(crate) mod normal_form;
 pub mod rational;
 pub(crate) mod trig;
-mod wide;
+pub(crate) mod wide;
 
 pub(crate) use float::{Ext, dot_ext, ext, leibniz_ext, unit_ext};
 

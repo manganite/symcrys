@@ -1,10 +1,12 @@
-//! Signed integers of `64 · L` bits for exact intermediate values: determinants, dot products and
-//! fractions of 64-bit integers and rationals that do not fit in `i128`. They are never returned
-//! to a caller; a result is converted back to `i64`, `i128` or a reduced fraction, or refused as
-//! an overflow.
+//! Signed integers for exact intermediate values: of `64 · L` bits ([`Wide`]) for determinants, dot
+//! products and fractions of 64-bit integers and rationals that do not fit in `i128`, and of any
+//! length ([`BigInt`]) for exact decisions whose values have no bound known in advance (the metric
+//! of a cell read from floating point). They are never returned to a caller; a result is
+//! converted back to `i64`, `i128` or a reduced fraction, refused as an overflow, or a decision.
 //!
-//! Every operation keeps its result below `2^(64 · L)`; the callers choose `L` so that this holds
-//! for every input (`debug_assert`s check it).
+//! Both compute on their limbs with the same functions. Every operation of a `Wide<L>` keeps its
+//! result below `2^(64 · L)`; the callers choose `L` so that this holds for every input
+//! (`debug_assert`s check it).
 
 use std::cmp::Ordering;
 
@@ -242,47 +244,21 @@ fn short_div_rem<const L: usize>(a: &[u64; L], d: u64) -> ([u64; L], u64) {
 #[allow(clippy::cast_possible_truncation)]
 fn mul_small<const L: usize>(a: [u64; L], b: u64) -> [u64; L] {
     let mut out = [0_u64; L];
-    let mut carry = 0_u128;
-    for (o, &limb) in out.iter_mut().zip(&a) {
-        let t = u128::from(limb) * u128::from(b) + carry;
-        *o = t as u64;
-        carry = t >> 64;
-    }
-    debug_assert_eq!(carry, 0, "product beyond {} bits", 64 * L);
+    let overflow = mul_limbs(&a, &[b], &mut out);
+    debug_assert!(!overflow, "product beyond {} bits", 64 * L);
     out
 }
 
-#[allow(clippy::cast_possible_truncation)]
 fn mul_magnitudes<const L: usize>(a: [u64; L], b: [u64; L]) -> [u64; L] {
     let mut out = [0_u64; L];
-    for (i, &x) in a.iter().enumerate() {
-        if x == 0 {
-            continue;
-        }
-        let mut carry = 0_u128;
-        for (j, &y) in b.iter().enumerate() {
-            if i + j >= L {
-                debug_assert!(y == 0 && carry == 0, "product beyond {} bits", 64 * L);
-                continue;
-            }
-            let t = u128::from(out[i + j]) + u128::from(x) * u128::from(y) + carry;
-            out[i + j] = t as u64;
-            carry = t >> 64;
-        }
-        debug_assert_eq!(carry, 0, "product beyond {} bits", 64 * L);
-    }
+    let overflow = mul_limbs(&a, &b, &mut out);
+    debug_assert!(!overflow, "product beyond {} bits", 64 * L);
     out
 }
 
 fn add_magnitudes<const L: usize>(a: [u64; L], b: [u64; L]) -> [u64; L] {
     let mut out = [0_u64; L];
-    let mut carry = false;
-    for i in 0..L {
-        let (s, c1) = a[i].overflowing_add(b[i]);
-        let (s, c2) = s.overflowing_add(u64::from(carry));
-        out[i] = s;
-        carry = c1 || c2;
-    }
+    let carry = add_limbs(&a, &b, &mut out);
     debug_assert!(!carry, "sum beyond {} bits", 64 * L);
     out
 }
@@ -290,19 +266,103 @@ fn add_magnitudes<const L: usize>(a: [u64; L], b: [u64; L]) -> [u64; L] {
 /// `a - b` for `a >= b`.
 fn sub_magnitudes<const L: usize>(a: [u64; L], b: [u64; L]) -> [u64; L] {
     let mut out = [0_u64; L];
-    let mut borrow = false;
-    for i in 0..L {
-        let (d, b1) = a[i].overflowing_sub(b[i]);
-        let (d, b2) = d.overflowing_sub(u64::from(borrow));
-        out[i] = d;
-        borrow = b1 || b2;
-    }
-    debug_assert!(!borrow);
+    sub_limbs(&a, &b, &mut out);
     out
 }
 
 fn cmp_magnitudes<const L: usize>(a: &[u64; L], b: &[u64; L]) -> Ordering {
-    a.iter().rev().cmp(b.iter().rev())
+    cmp_limbs(a, b)
+}
+
+// The arithmetic of magnitudes on limbs, little-endian, of any length: the one core of `Wide` and
+// `BigInt`. A missing limb is zero.
+
+fn limb(a: &[u64], i: usize) -> u64 {
+    a.get(i).copied().unwrap_or(0)
+}
+
+/// `out = a + b`, `out` zeroed and as long as the longer of the two; the carry out of `out`.
+fn add_limbs(a: &[u64], b: &[u64], out: &mut [u64]) -> bool {
+    let mut carry = false;
+    for (i, o) in out.iter_mut().enumerate() {
+        let (s, c1) = limb(a, i).overflowing_add(limb(b, i));
+        let (s, c2) = s.overflowing_add(u64::from(carry));
+        *o = s;
+        carry = c1 || c2;
+    }
+    let beyond = |x: &[u64]| x.iter().skip(out.len()).any(|&v| v != 0);
+    carry || beyond(a) || beyond(b)
+}
+
+/// `out = a - b` for `a >= b`, `out` as long as `a`.
+fn sub_limbs(a: &[u64], b: &[u64], out: &mut [u64]) {
+    let mut borrow = false;
+    for (i, o) in out.iter_mut().enumerate() {
+        let (d, b1) = limb(a, i).overflowing_sub(limb(b, i));
+        let (d, b2) = d.overflowing_sub(u64::from(borrow));
+        *o = d;
+        borrow = b1 || b2;
+    }
+    debug_assert!(!borrow, "a difference of magnitudes is not negative");
+}
+
+/// `out = a · b`, `out` zeroed; whether a limb of the product falls beyond `out`.
+#[allow(clippy::cast_possible_truncation)]
+fn mul_limbs(a: &[u64], b: &[u64], out: &mut [u64]) -> bool {
+    let mut overflow = false;
+    for (i, &x) in a.iter().enumerate() {
+        if x == 0 {
+            continue;
+        }
+        let mut carry = 0_u128;
+        for (j, &y) in b.iter().enumerate() {
+            let t = u128::from(limb(out, i + j)) + u128::from(x) * u128::from(y) + carry;
+            match out.get_mut(i + j) {
+                Some(o) => *o = t as u64,
+                None => overflow |= t as u64 != 0,
+            }
+            carry = t >> 64;
+        }
+        let mut k = i + b.len();
+        while carry != 0 {
+            let t = u128::from(limb(out, k)) + carry;
+            let Some(o) = out.get_mut(k) else {
+                overflow = true;
+                break;
+            };
+            *o = t as u64;
+            carry = t >> 64;
+            k += 1;
+        }
+    }
+    overflow
+}
+
+/// The order of two magnitudes of any lengths.
+fn cmp_limbs(a: &[u64], b: &[u64]) -> Ordering {
+    let n = a.len().max(b.len());
+    (0..n)
+        .rev()
+        .map(|i| limb(a, i).cmp(&limb(b, i)))
+        .find(|o| *o != Ordering::Equal)
+        .unwrap_or(Ordering::Equal)
+}
+
+/// `out = a · 2^bits`, `out` zeroed; whether a bit falls beyond `out`.
+fn shl_limbs(a: &[u64], bits: u32, out: &mut [u64]) -> bool {
+    let (limbs, rest) = ((bits / 64) as usize, bits % 64);
+    let mut overflow = false;
+    for (i, &x) in a.iter().enumerate() {
+        let lo = x << rest;
+        let hi = if rest > 0 { x >> (64 - rest) } else { 0 };
+        for (k, v) in [(i + limbs, lo), (i + limbs + 1, hi)] {
+            match out.get_mut(k) {
+                Some(o) => *o |= v,
+                None => overflow |= v != 0,
+            }
+        }
+    }
+    overflow
 }
 
 fn trailing_zeros<const L: usize>(a: &[u64; L]) -> u32 {
@@ -332,18 +392,9 @@ fn shr<const L: usize>(a: [u64; L], bits: u32) -> [u64; L] {
 }
 
 fn shl<const L: usize>(a: [u64; L], bits: u32) -> [u64; L] {
-    let (limbs, rest) = ((bits / 64) as usize, bits % 64);
     let mut out = [0_u64; L];
-    for i in limbs..L {
-        let lo = a[i - limbs] << rest;
-        let hi = if rest > 0 && i > limbs {
-            a[i - limbs - 1] >> (64 - rest)
-        } else {
-            0
-        };
-        out[i] = lo | hi;
-    }
-    debug_assert_eq!(shr(out, bits), a, "shift beyond {} bits", 64 * L);
+    let overflow = shl_limbs(&a, bits, &mut out);
+    debug_assert!(!overflow, "shift beyond {} bits", 64 * L);
     out
 }
 
@@ -433,9 +484,131 @@ fn gcd_magnitudes<const L: usize>(mut a: [u64; L], mut b: [u64; L]) -> [u64; L] 
     }
 }
 
+/// A signed integer of any length: sign and magnitude, the magnitude in little-endian 64-bit limbs
+/// without zero limbs at the top (zero has none).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct BigInt {
+    negative: bool,
+    magnitude: Vec<u64>,
+}
+
+impl BigInt {
+    fn normalized(negative: bool, mut magnitude: Vec<u64>) -> Self {
+        while magnitude.last() == Some(&0) {
+            magnitude.pop();
+        }
+        Self {
+            negative: negative && !magnitude.is_empty(),
+            magnitude,
+        }
+    }
+
+    /// The exact value of an `i64`.
+    pub(crate) fn from_i64(v: i64) -> Self {
+        Self::normalized(v < 0, vec![v.unsigned_abs()])
+    }
+
+    /// The exact product.
+    pub(crate) fn mul(&self, other: &Self) -> Self {
+        let mut out = vec![0; self.magnitude.len() + other.magnitude.len()];
+        let overflow = mul_limbs(&self.magnitude, &other.magnitude, &mut out);
+        debug_assert!(!overflow, "a product has at most the limbs of its factors");
+        Self::normalized(self.negative != other.negative, out)
+    }
+
+    /// The exact sum.
+    pub(crate) fn add(&self, other: &Self) -> Self {
+        let n = self.magnitude.len().max(other.magnitude.len());
+        if self.negative == other.negative {
+            let mut out = vec![0; n + 1];
+            add_limbs(&self.magnitude, &other.magnitude, &mut out);
+            return Self::normalized(self.negative, out);
+        }
+        let (larger, smaller) = match self.cmp_magnitude(other) {
+            Ordering::Equal => return Self::normalized(false, Vec::new()),
+            Ordering::Greater => (self, other),
+            Ordering::Less => (other, self),
+        };
+        let mut out = vec![0; larger.magnitude.len()];
+        sub_limbs(&larger.magnitude, &smaller.magnitude, &mut out);
+        Self::normalized(larger.negative, out)
+    }
+
+    /// The exact difference.
+    pub(crate) fn sub(&self, other: &Self) -> Self {
+        self.add(&other.neg())
+    }
+
+    /// The negated value.
+    pub(crate) fn neg(&self) -> Self {
+        Self::normalized(!self.negative, self.magnitude.clone())
+    }
+
+    /// The value times 2^`bits`.
+    pub(crate) fn shl(&self, bits: u32) -> Self {
+        let mut out = vec![0; self.magnitude.len() + bits as usize / 64 + 1];
+        let overflow = shl_limbs(&self.magnitude, bits, &mut out);
+        debug_assert!(!overflow, "the shifted value has room");
+        Self::normalized(self.negative, out)
+    }
+
+    /// The order of the magnitudes.
+    pub(crate) fn cmp_magnitude(&self, other: &Self) -> Ordering {
+        cmp_limbs(&self.magnitude, &other.magnitude)
+    }
+}
+
+impl PartialOrd for BigInt {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for BigInt {
+    fn cmp(&self, other: &Self) -> Ordering {
+        match (self.negative, other.negative) {
+            (false, true) => Ordering::Greater,
+            (true, false) => Ordering::Less,
+            (false, false) => self.cmp_magnitude(other),
+            (true, true) => other.cmp_magnitude(self),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn integers_of_any_length_are_exact() {
+        let big = |v: i64| BigInt::from_i64(v);
+        // (2⁶³ − 1)⁶ beside the same in Wide: one core.
+        let mut x = big(1);
+        let mut w = Wide832::from_i64(1);
+        for _ in 0..6 {
+            x = x.mul(&big(i64::MAX));
+            w = w.mul_i64(i64::MAX);
+        }
+        let mut y = big(1);
+        for _ in 0..6 {
+            y = y.mul(&big(i64::MAX));
+        }
+        assert_eq!(x.sub(&y), big(0));
+        assert!(x.sub(&y).magnitude.is_empty() && !x.sub(&y).negative);
+        assert_eq!(x.magnitude, w.magnitude[..x.magnitude.len()].to_vec());
+        // Far beyond any fixed size: 2⁵⁰⁰⁰ − 2⁵⁰⁰⁰ + 1, and signs.
+        let huge = big(3).shl(5000);
+        assert_eq!(huge.sub(&huge).add(&big(1)), big(1));
+        assert_eq!(huge.neg().add(&huge.shl(1)), huge);
+        assert!(huge.neg() < big(-1) && big(-1) < big(0) && big(0) < huge);
+        assert_eq!(big(-6).mul(&big(7)), big(-42));
+        assert_eq!(big(-5).add(&big(3)), big(-2));
+        assert_eq!(big(i64::MIN).neg().sub(&big(1)), big(i64::MAX));
+        assert_eq!(
+            big(5).shl(63).cmp_magnitude(&big(-5).shl(63)),
+            Ordering::Equal
+        );
+    }
 
     #[test]
     fn products_and_sums_beyond_i128_are_exact() {
