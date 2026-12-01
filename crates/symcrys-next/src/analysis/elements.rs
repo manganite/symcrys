@@ -3,7 +3,7 @@
 //! its rotation part keeps, and an axis is normal to another where the twofold rotation about it
 //! reverses the other.
 
-use crate::catalogue::CrystalSystem;
+use crate::catalogue::{CrystalSystem, PlaneCrystalSystem};
 use crate::lattice::Uvw;
 use crate::lattice::indices::reduce;
 use crate::math::{Matrix, Vector};
@@ -152,6 +152,31 @@ pub(crate) fn symmetry_directions(
 #[must_use]
 pub fn lattice_symmetry_directions(system: CrystalSystem) -> &'static [&'static [Uvw]] {
     symmetry_directions(system, false)
+}
+
+// Convention data (GUIDE.md §3): the symmetry directions of the plane lattices after the rotation
+// point, ITA 2016 Table 2.1.3.1 (p. 151, "Two dimensions"), grouped by position of the full symbol,
+// in the printed order and with the printed signs.
+
+const RECTANGULAR: [&[[i64; 2]]; 2] = [&[[1, 0]], &[[0, 1]]];
+const SQUARE: [&[[i64; 2]]; 2] = [&[[1, 0], [0, 1]], &[[1, -1], [1, 1]]];
+const HEXAGONAL_PLANE: [&[[i64; 2]]; 2] =
+    [&[[1, 0], [0, 1], [-1, -1]], &[[1, -1], [1, 2], [-2, -1]]];
+
+/// The lattice symmetry directions of ITA 2016 Table 2.1.3.1 (p. 151, "Two dimensions") for the
+/// lattice of a crystal system of the plane, by position of the full Hermann–Mauguin symbol after
+/// the rotation point (secondary, tertiary), each position a set of equivalent directions \[uv\]
+/// in printed order and with printed signs, the printed representative first; none for the oblique
+/// system.
+pub(crate) fn plane_lattice_symmetry_directions(
+    system: PlaneCrystalSystem,
+) -> &'static [&'static [[i64; 2]]] {
+    match system {
+        PlaneCrystalSystem::Oblique => &[],
+        PlaneCrystalSystem::Rectangular => &RECTANGULAR,
+        PlaneCrystalSystem::Square => &SQUARE,
+        PlaneCrystalSystem::Hexagonal => &HEXAGONAL_PLANE,
+    }
 }
 
 /// The kinds of the elements, sorted: the same for every setting of a crystal class, and different

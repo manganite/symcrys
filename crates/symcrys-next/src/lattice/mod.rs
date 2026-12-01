@@ -11,8 +11,8 @@ pub use cell::{CellAngles, CellParameters, Lattice, PlaneCellParameters};
 pub use cells::{
     BodyCentredTetragonalCell, BravaisLattice, CellChoice, CentredCubicCell,
     CentredOrthorhombicCell, HexagonalCell, LatticeCell, MonoclinicCell, OrthorhombicSetting,
-    PrimitiveTetragonalCell, RhombohedralCell, RhombohedralSetting, TripleHexagonalCell,
-    UniqueAxis, cell_transformation,
+    PlaneBravaisLattice, PrimitiveTetragonalCell, RhombohedralCell, RhombohedralSetting,
+    TripleHexagonalCell, UniqueAxis, cell_transformation,
 };
 pub use change::{CoordinateChange, OriginShift};
 pub use coordinates::CoordinateTriplet;

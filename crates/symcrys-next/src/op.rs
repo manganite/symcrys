@@ -404,6 +404,20 @@ pub(crate) fn rotation_order(rotation: &Matrix<i64, 3>) -> Option<u8> {
     }
 }
 
+/// The order of a rotation of the plane (determinant 1) of finite order, from its trace: 1, 2, 3,
+/// 4 or 6 for the traces 2, −2, −1, 0 and 1, the crystallographic rotations; `None` for any other
+/// trace. For a matrix of infinite order with one of these traces the result has no meaning.
+pub(crate) fn plane_rotation_order(rotation: &Matrix<i64, 2>) -> Option<u8> {
+    match rotation.trace().ok()? {
+        2 => Some(1),
+        -2 => Some(2),
+        -1 => Some(3),
+        0 => Some(4),
+        1 => Some(6),
+        _ => None,
+    }
+}
+
 impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> Default for SymOp<N, T, W> {
     fn default() -> Self {
         Self::identity()

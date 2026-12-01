@@ -2,7 +2,8 @@
 //! follows from its short Hermann–Mauguin symbol by the naming rule of the keys.
 
 use symcrys_next::catalogue::{
-    BlackWhitePointGroup, CatalogueKey, CrystalClass, MagneticPointGroup,
+    BlackWhitePointGroup, CatalogueKey, CrystalClass, MagneticPointGroup, PlaneGroup,
+    PlanePointGroup,
 };
 
 /// The name of the key of a short Hermann–Mauguin symbol: an overbar is `Bar`, `/` is `Over`, a
@@ -25,12 +26,12 @@ pub fn key_name(symbol: &str) -> String {
                 name.push('P');
                 upper = true;
             }
-            'm' => {
-                name.push(if upper { 'M' } else { 'm' });
+            'a'..='z' => {
+                name.push(if upper { c.to_ascii_uppercase() } else { c });
                 upper = false;
             }
             '0'..='9' => name.push(c),
-            _ => panic!("a short symbol of digits, m, -, / and ': {symbol}"),
+            _ => panic!("a short symbol of digits, letters, -, / and ': {symbol}"),
         }
     }
     if name.starts_with(|c: char| c.is_ascii_digit()) {
@@ -82,6 +83,28 @@ pub fn find_group(symbol: &str) -> Option<MagneticPointGroup> {
 /// The magnetic point group of a key, which must be one.
 pub fn group(symbol: &str) -> MagneticPointGroup {
     find_group(symbol).unwrap_or_else(|| panic!("no group {symbol}"))
+}
+
+/// The key of a family whose `Debug` name the naming rule gives for `symbol`, or `None`.
+fn named<K: CatalogueKey>(symbol: &str) -> Option<K> {
+    let name = key_name(symbol);
+    K::ALL.iter().copied().find(|k| format!("{k:?}") == name)
+}
+
+/// The plane group of a short symbol (`p2mg`), or `None` for a text that is no key of one: a
+/// symbol of a plane group begins with its lattice letter, `p` or `c`.
+pub fn plane_group(symbol: &str) -> Option<PlaneGroup> {
+    let valid = symbol.starts_with(['p', 'c'])
+        && symbol
+            .chars()
+            .all(|c| matches!(c, '0'..='9' | 'p' | 'c' | 'm' | 'g'));
+    valid.then(|| named(symbol)).flatten()
+}
+
+/// The plane point group of a key (`2mm`), or `None` for a text that is no key of one.
+pub fn plane_point_group(symbol: &str) -> Option<PlanePointGroup> {
+    let valid = !symbol.is_empty() && symbol.chars().all(|c| matches!(c, '0'..='9' | 'm'));
+    valid.then(|| named(symbol)).flatten()
 }
 
 /// The short symbols of the classes as symcrys writes their keys, in the order of

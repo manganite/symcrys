@@ -139,6 +139,13 @@ pub const CRYSTAL_CLASS_ORDER: usize = 48;
 /// The largest order of a magnetic point group: the grey group `m-3m1'` has 96 operations.
 pub const MAGNETIC_POINT_GROUP_ORDER: usize = 96;
 
+/// The largest order of a plane point group: `6mm` has 12 operations.
+pub const PLANE_POINT_GROUP_ORDER: usize = 12;
+
+/// The largest number of operations of a plane group modulo the integer translations: `p6mm` has
+/// 12, `c2mm` 8 with its centred copies.
+pub const PLANE_GROUP_ORDER: usize = 12;
+
 mod sealed {
     pub trait Sealed {}
 }

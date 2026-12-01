@@ -90,15 +90,11 @@ impl<const N: usize, T: TimeReversal> Law for PointLaw<N, T> {
 /// Affine operations modulo a lattice of translations: the canonical form has the translation
 /// reduced modulo the lattice.
 #[derive(Debug, Clone)]
-// Not used outside the tests yet.
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct AffineLaw<const N: usize, T> {
     lattice: TranslationLattice<N>,
     reversal: PhantomData<T>,
 }
 
-// Not used outside the tests yet.
-#[cfg_attr(not(test), allow(dead_code))]
 impl<const N: usize, T> AffineLaw<N, T> {
     /// The law of affine operations modulo `lattice`.
     pub(crate) fn new(lattice: TranslationLattice<N>) -> Self {

@@ -18,7 +18,7 @@ use symcrys::{
     TensorPropertyName, TensorSpec,
 };
 use symcrys_next::catalogue::{
-    BlackWhitePointGroup, CatalogueKey, CrystalClass, MagneticPointGroup, Setting,
+    BlackWhitePointGroup, CatalogueKey, CrystalClass, MagneticPointGroup, PlaneGroup, Setting,
 };
 use symcrys_next::lattice::{
     CoordinateChange, Hkl, LatticeCell, RhombohedralCell, Uvw, cell_transformation,
@@ -424,6 +424,16 @@ fn cases() -> Vec<Case> {
             group: "New implementation: catalogue",
             label: "\"m-3m\".parse::<CrystalClass>()",
             setup: || call(|| black_box("m-3m").parse::<CrystalClass>()),
+        },
+        Case {
+            group: "New implementation: catalogue",
+            label: "operations(p6mm)",
+            setup: || call(|| black_box(PlaneGroup::P6mm).default_setting().operations()),
+        },
+        Case {
+            group: "New implementation: catalogue",
+            label: "\"p 4 g m\".parse::<PlaneGroup>()",
+            setup: || call(|| black_box("p 4 g m").parse::<PlaneGroup>()),
         },
         Case {
             group: "New implementation: analysis",
