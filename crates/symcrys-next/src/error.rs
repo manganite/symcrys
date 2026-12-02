@@ -78,6 +78,14 @@ pub enum Error {
         /// The largest order allowed.
         bound: usize,
     },
+    /// A box of the plane that meets more symmetry elements than the bound.
+    ElementsExceeded {
+        /// The number of rotation points and lines the box meets; `u128::MAX` where it is that
+        /// many or more.
+        count: u128,
+        /// The largest number allowed.
+        bound: usize,
+    },
     /// A symbol that names more than one group or setting, where one is needed.
     Ambiguous {
         /// The symbol as given.
@@ -279,6 +287,8 @@ pub enum GroupDefect {
 }
 
 impl fmt::Display for Error {
+    // One sentence per variant: the match grows with the variants.
+    #[allow(clippy::too_many_lines)]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Overflow { operation } => write!(
@@ -319,6 +329,14 @@ impl fmt::Display for Error {
                  by an angle that is not 360°/n, a shear) or, modulo the lattice, more \
                  translations than the bound allows"
             ),
+            Self::ElementsExceeded { count, bound } => {
+                let at_least = if *count == u128::MAX { "at least " } else { "" };
+                write!(
+                    f,
+                    "the box meets {at_least}{count} symmetry elements, more than the bound \
+                     {bound}: pass a smaller box"
+                )
+            }
             Self::UnknownSetting { index, count } => write!(
                 f,
                 "the group has no setting {index}: its settings are numbered 1 to {count}"
@@ -463,6 +481,23 @@ mod tests {
             }
             .to_string(),
             "\"2\" names more than one: 2 setting 1 (1 2 1), 2 setting 2 (1 1 2); give one of them"
+        );
+        assert_eq!(
+            Error::ElementsExceeded {
+                count: 4_000_004,
+                bound: 1_000_000
+            }
+            .to_string(),
+            "the box meets 4000004 symmetry elements, more than the bound 1000000: pass a smaller \
+             box"
+        );
+        assert!(
+            Error::ElementsExceeded {
+                count: u128::MAX,
+                bound: 1_000_000
+            }
+            .to_string()
+            .starts_with("the box meets at least 340282366920938463463374607431768211455 ")
         );
         assert_eq!(
             Error::UnknownSetting { index: 4, count: 3 }.to_string(),

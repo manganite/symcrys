@@ -9,6 +9,7 @@ pub mod forms;
 pub mod identification;
 pub mod orbits;
 pub mod residual;
+mod symmetry_elements;
 pub mod wyckoff;
 
 pub use asymmetric_unit::{AsymmetricUnit, Inequality};
@@ -21,4 +22,5 @@ pub use forms::{CrystalForm, HhlCondition};
 pub use identification::{AffineIdentified, LinearIdentified};
 pub use orbits::{AffineSiteSymmetry, Direction, OrbitEntry, Point, Site, SiteSymmetry};
 pub use residual::residual_operations_of;
+pub use symmetry_elements::{LineKind, PlaneSymmetryElements, RotationPoint, SymmetryLine};
 pub use wyckoff::{AffineWyckoffPosition, WyckoffPosition};
