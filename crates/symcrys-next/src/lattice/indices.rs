@@ -515,8 +515,8 @@ impl FromStr for IndexForm {
 }
 
 impl<const N: usize> SymbolicIndices<N> {
-    /// The forms of h, k, l (of h, k for an edge); with hexagonal axes, i is apart
-    /// ([`i_form`](Self::i_form)).
+    /// The forms of h, k, l (of h, k for an edge); with hexagonal axes, i is held
+    /// separately ([`i_form`](Self::i_form)).
     #[must_use]
     pub const fn forms(&self) -> &[IndexForm; N] {
         &self.forms
@@ -603,16 +603,14 @@ impl<const N: usize> FromStr for SymbolicIndices<N> {
     /// only among N + 1; an edge names no `l`. Indices exist in two and three dimensions only:
     /// another `N` is refused.
     fn from_str(s: &str) -> Result<Self> {
-        let parse_error = || {
-            Error::Parse {
+        let expected = match N {
+            2 => "two or three Miller indices of an edge separated by commas, such as h,k,i",
+            3 => "three or four Miller indices separated by commas, such as h,h,-2h,l",
+            _ => "Miller indices in two or three dimensions",
+        };
+        let parse_error = || Error::Parse {
             input: s.to_string(),
-            expected: match N {
-                2 => "two or three Miller indices of an edge separated by commas, such as h,k or h,k,i",
-                3 => "three or four Miller indices separated by commas, such as h,h,-2h,l",
-                _ => "Miller indices in two or three dimensions",
-            }
-            .into(),
-        }
+            expected: expected.into(),
         };
         if N != 2 && N != 3 {
             return Err(parse_error());
@@ -627,10 +625,10 @@ impl<const N: usize> FromStr for SymbolicIndices<N> {
                 other => other,
             })?;
         // A letter beyond the dimension (l of an edge) is no index of it.
-        if forms.iter().any(|f| f.named[N.min(3)..].contains(&true)) {
+        if forms.iter().any(|f| f.named[N..].contains(&true)) {
             return Err(parse_error());
         }
-        let (forms, i) = if N >= 2 && forms.len() == N + 1 {
+        let (forms, i) = if forms.len() == N + 1 {
             let mut rest = forms;
             let i = rest.remove(2);
             (rest, Some(i))
@@ -781,7 +779,6 @@ mod tests {
                 .substitute(values),
             Err(Error::InvalidInput { .. })
         ));
-        // An edge has no l, and i stands only among three.
         // Indices exist in two and three dimensions only.
         assert!(matches!(
             "h".parse::<SymbolicIndices<1>>(),
@@ -791,6 +788,7 @@ mod tests {
             "h,k,l,0".parse::<SymbolicIndices<4>>(),
             Err(Error::Parse { .. })
         ));
+        // An edge has no l, and i stands only among three.
         for text in ["h,l", "l,k,i", "h,k,l", "h,i", "h", "h,k,i,0"] {
             assert!(
                 matches!(text.parse::<SymbolicIndices<2>>(), Err(Error::Parse { .. })),
