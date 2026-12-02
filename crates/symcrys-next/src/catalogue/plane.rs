@@ -1,5 +1,7 @@
 //! The 17 plane groups and the 10 plane point groups: their settings, their operations from ITA's
-//! selected generators, and the properties those operations decide.
+//! selected generators, and the properties those operations decide; the asymmetric unit of each
+//! plane group as convention data; and the four crystal systems of the plane with the
+//! restrictions on their cells, from their holohedries.
 //!
 //! A plane group is a group modulo the lattice ℤ² of the integer translations: one operation per
 //! coset, its translation in [0, 1). A plane point group in a setting is the group of the linear
@@ -9,6 +11,7 @@
 
 #![allow(clippy::used_underscore_items)]
 
+mod cell;
 mod data;
 
 use super::{Cache, CatalogueKey, Setting, sealed, select};
@@ -300,6 +303,12 @@ impl Setting<PlaneGroup> {
     #[must_use]
     pub fn generators(self) -> &'static [AffineOp<2>] {
         &self.entry().generators
+    }
+
+    /// ITA's inequalities of the asymmetric unit, `[a, b, c]` for a·x + b·y ≤ c in the basis of
+    /// the conventional cell, in their printed order: convention data.
+    pub(crate) fn asymmetric_unit_bounds(self) -> &'static [[i64; 3]] {
+        data::plane_group(self.key).asymmetric_unit
     }
 }
 

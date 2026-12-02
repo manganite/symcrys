@@ -1,7 +1,8 @@
 //! Questions asked of a group: site symmetry, orbits, Wyckoff positions, crystal forms, descriptions
-//! of operations, symmetry directions, the identification of a group, and the operations that keep
-//! the metric of a cell.
+//! of operations, symmetry directions, the asymmetric unit, the identification of a group, and the
+//! operations that keep the metric of a cell.
 
+pub mod asymmetric_unit;
 pub mod descriptions;
 pub(crate) mod elements;
 pub mod forms;
@@ -9,6 +10,7 @@ pub mod orbits;
 pub mod residual;
 pub mod wyckoff;
 
+pub use asymmetric_unit::{AsymmetricUnit, Inequality};
 pub use descriptions::{
     AffineOperationDescription, AffineOperationKind, DirectionElements, OperationDescription,
     OperationKind, Sense, SymmetryPosition,

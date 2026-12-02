@@ -176,3 +176,12 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   mirror line); symcrys gives besides the `point` 0,0 and the `direction` of a mirror line, which
   are the location in the plane group of the same operations without translations. Covered by
   `crates/symcrys-next/tests/plane_descriptions_pins.rs`.
+- `asymmetricUnit` is `asymmetric_unit` of a setting of a plane group, an `AsymmetricUnit<2>`: the
+  inequalities as `Inequality<2>` (coefficients and bound), the vertices exactly, as rationals,
+  where symcrys gives triples and numbers; the edges are the same indices. `cellRestrictions` is
+  `cell_restrictions` of a `PlaneCrystalSystem`, so that no other system can be passed, where
+  symcrys throws a `RangeError`; the parameters are `CellParameter`s and the angles `CellAngle`s,
+  written as ITA's symbols (`a`, `γ`) and read also by the names symcrys gives (`gamma`); the fixed
+  angles are a list of pairs `(CellAngle::Gamma, 120.0)` and the non-acute angles `non_acute`,
+  where symcrys gives strings, the record `{ gamma: 120 }` and `nonAcute`. Covered by
+  `crates/symcrys-next/tests/plane_cell_pins.rs`.
