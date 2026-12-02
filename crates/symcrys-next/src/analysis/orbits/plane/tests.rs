@@ -140,11 +140,27 @@ fn an_exact_point_is_decided_where_its_images_do_not_fit() {
     let site = p2gg.site_symmetry(x).unwrap();
     assert!(site.general);
     assert!(matches!(p2gg.orbit(x), Err(Error::Overflow { .. })));
-    // On the twofold point 0,0 of p2 the images fit and the point is special.
+    // In p2 the images of the general point x fit; a point on the twofold point 1/2,1/2 with
+    // large numbers in its coordinates is special.
     let p2 = PlaneGroup::P2.default_setting();
     assert_eq!(p2.site_symmetry(x).unwrap().multiplicity, 2);
     let half = Vector::new([r(1, 2), r(q - 1, q).checked_add(r(1, q)).unwrap()]);
     assert_eq!(p2.site_symmetry(half).unwrap().operations, [0, 1]);
+}
+
+#[test]
+fn an_orbit_is_given_where_the_reduced_images_fit_and_values_on_the_way_do_not() {
+    // x + 1/2 of p2mg maps (d − 1)/d onto (3d − 2)/2d, beyond i64 for d = 7·10¹⁸; modulo the
+    // lattice it is (d − 2)/2d = (d/2 − 1)/d, which fits.
+    let d = 7_000_000_000_000_000_000;
+    let x = Vector::new([r(d - 1, d), r(1, 3)]);
+    let p2mg = PlaneGroup::P2mg.default_setting();
+    let orbit = p2mg.orbit(x).unwrap();
+    assert_eq!(orbit.len(), p2mg.site_symmetry(x).unwrap().multiplicity);
+    assert!(
+        orbit.iter().any(|e| e.image[0] == r(d / 2 - 1, d)),
+        "{orbit:?}"
+    );
 }
 
 #[test]

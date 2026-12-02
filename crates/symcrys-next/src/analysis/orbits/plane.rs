@@ -8,7 +8,7 @@
 //! are those of the point set there, so that the three questions never disagree.
 
 use super::OrbitEntry;
-use crate::analysis::elements::plane::{PlaneElement, fixing_translation};
+use crate::analysis::elements::plane::{PlaneElement, fixing_translation, reduced_image};
 use crate::analysis::wyckoff::AffineWyckoffPosition;
 use crate::analysis::wyckoff::plane::{place, position_of};
 use crate::catalogue::{PlaneGroup, Setting};
@@ -82,8 +82,9 @@ pub struct AffineSiteSymmetry<const N: usize, P> {
     pub general: bool,
 }
 
-/// A coordinate modulo the lattice, in [0, 1): exact for every finite double; a number just below
-/// 0, whose difference from its floor rounds to 1, gives 0, and −0 gives 0.
+/// A coordinate modulo the lattice, in [0, 1): x − ⌊x⌋, one rounding to the nearest double, exact
+/// for x ≥ 0 and for a negative x whose fractional part is a double; a number just below 0, whose
+/// difference from its floor rounds to 1, gives 0, and −0 gives 0.
 fn mod1(x: f64) -> f64 {
     let r = x - x.floor();
     if r >= 1.0 { 0.0 } else { r + 0.0 }
@@ -196,7 +197,7 @@ impl sealed::Point<2> for Vector<Rational, 2> {
     }
 
     fn image(&self, op: &AffineOp<2>) -> Result<Self> {
-        Ok(op.point(self)?.fract())
+        reduced_image(op, self)
     }
 }
 
@@ -290,6 +291,12 @@ impl Setting<PlaneGroup> {
     /// tolerance 0.02, although its image is 0.024 away. Onto a rotation point the point is set to
     /// the nearest doubles of its coordinates; onto a line parallel to an axis its fixed coordinate
     /// is set so and the other kept; onto another line both coordinates move by the same amount.
+    ///
+    /// The point is first reduced into [0, 1)² and its distances are measured in floating point:
+    /// a negative coordinate is rounded once by the reduction, and an element whose coordinates
+    /// are not doubles (1/3) is measured from their nearest doubles, so that a tolerance below a
+    /// few units of 2⁻⁵³ can miss an element the point lies on exactly. An exact point
+    /// ([`site_symmetry`](Self::site_symmetry) with a [`Vector<Rational, 2>`]) is decided exactly.
     ///
     /// # Errors
     ///

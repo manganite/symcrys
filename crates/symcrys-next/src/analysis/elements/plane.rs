@@ -85,7 +85,7 @@ impl PlaneElement {
     /// The image under an operation, with all its lattice translates.
     pub(crate) fn image(&self, op: &AffineOp<2>) -> Result<Self> {
         match *self {
-            Self::Point(p) => Ok(Self::Point(op.point(&p)?.fract())),
+            Self::Point(p) => Ok(Self::Point(reduced_image(op, &p)?)),
             Self::Line { normal, constant } => {
                 // y = Wx + w carries n·x = c onto (W⁻ᵀn)·y = c + (W⁻ᵀn)·w; W⁻ᵀn is the image
                 // of n as Miller indices.
@@ -141,6 +141,32 @@ pub(crate) fn fixing_translation(
 
 const OPERATION: &str = "site symmetry of a point";
 
+/// The image W·x + w modulo ℤ², in [0, 1)², reduced in fractions of integers of any length, so
+/// that an overflow means only that the reduced image does not fit.
+///
+/// # Errors
+///
+/// [`Error::Overflow`](crate::error::Error::Overflow) where a component of the reduced image does
+/// not fit.
+pub(crate) fn reduced_image(
+    op: &AffineOp<2>,
+    x: &Vector<Rational, 2>,
+) -> Result<Vector<Rational, 2>> {
+    let w = op.linear_part().rows();
+    let shift = op.translation_part();
+    let mut out = [Rational::ZERO; 2];
+    for (i, o) in out.iter_mut().enumerate() {
+        let mut sum = BigFraction::of(shift[i]);
+        for (j, &entry) in w[i].iter().enumerate() {
+            sum = sum.add(&BigFraction::of(Rational::integer(entry)?).mul(&BigFraction::of(x[j])));
+        }
+        *o = sum
+            .minus_multiple(&sum.floor_quotient(1), 1)
+            .to_rational(OPERATION)?;
+    }
+    Ok(Vector::new(out))
+}
+
 /// The rotation points and mirror lines of a group of operations of the plane modulo ℤ², each
 /// once, in the order of the operations whose fixed sets they are.
 ///
@@ -180,18 +206,10 @@ pub(crate) fn elements(ops: &[AffineOp<2>]) -> Result<Vec<PlaneElement>> {
 /// reflection, whose v does not.
 fn fixed_set(m: [[i64; 2]; 2], v: [Rational; 2]) -> Result<Option<PlaneElement>> {
     let r = Rational::integer;
-    let det = m[0][0] * m[1][1] - m[0][1] * m[1][0];
-    if det != 0 {
-        // Cramer's rule.
-        let x = r(m[1][1])?
-            .checked_mul(v[0])?
-            .checked_sub(r(m[0][1])?.checked_mul(v[1])?)?
-            .checked_div(r(det)?)?;
-        let y = r(m[0][0])?
-            .checked_mul(v[1])?
-            .checked_sub(r(m[1][0])?.checked_mul(v[0])?)?
-            .checked_div(r(det)?)?;
-        return Ok(Some(PlaneElement::Point(Vector::new([x, y]).fract())));
+    let matrix = Matrix::new(m);
+    if matrix.det()? != 0 {
+        let x = matrix.inverse()?.checked_apply(&Vector::new(v))?;
+        return Ok(Some(PlaneElement::Point(x.fract())));
     }
     // The rows are multiples of the normal; M·x = v is solvable where v is a multiple of a
     // non-zero column, the image of M.
@@ -238,8 +256,9 @@ pub(crate) fn oriented_symbol(system: PlaneCrystalSystem, site: &[&Matrix<i64, 2
         .collect();
     let parallel = |p: [i64; 2], q: [i64; 2]| p[0] * q[1] == p[1] * q[0];
     let image = |w: &Matrix<i64, 2>, u: Uvw<2>| {
-        let [[a, b], [c, d]] = *w.rows();
-        [a * u.0[0] + b * u.0[1], c * u.0[0] + d * u.0[1]]
+        *w.checked_apply(&Vector::new(u.0))
+            .expect("a matrix of a plane group maps a symmetry direction to a small vector")
+            .components()
     };
     let mut symbol = if rotations == 1 {
         ".".to_string()

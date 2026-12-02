@@ -193,9 +193,9 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   - **Floating-point point.** A `Vector<f64, 2>` is read as symcrys reads it, within the tolerance
     `EPSILON` or, through `site_symmetry_with`, `orbit_with` and `wyckoff_position_with`, a
     `Tolerance<Points>`.
-  - **Coordinates of any size.** A coordinate of any finite size is taken modulo the lattice
-    exactly, where symcrys refuses one beyond 10⁶. Beyond 2⁵³ a double is an integer, and such a
-    point is the origin.
+  - **Coordinates of any size.** A coordinate of any finite size is taken modulo the lattice, as
+    x − ⌊x⌋ rounded once to a double, where symcrys refuses one beyond 10⁶. Beyond 2⁵³ a double is
+    an integer, and such a point is the origin.
   - **Translations.** The site symmetry is an `AffineSiteSymmetry`. Besides the indices of its
     operations it gives, per operation, the lattice translation t with W·x + w + t = x, which
     symcrys keeps internal.
@@ -204,5 +204,6 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
     `Coordinates<2>`, where symcrys gives strings.
   - **Origin.** `originSiteSymmetry` of `planeGroup` is `origin_site_symmetry` of the key.
 
-  Covered by `crates/symcrys-next/tests/plane_points_pins.rs` and
+  Covered by `crates/symcrys-next/tests/plane_points_pins.rs`,
+  `crates/symcrys-next/tests/plane_catalogue_pins.rs` and
   `crates/symcrys-next/src/analysis/orbits/plane/tests.rs`.
