@@ -7,7 +7,8 @@
 //! each is written here as symcrys writes it, coordinates in their text form. The site symmetry
 //! carries besides the lattice translations of its operations, which symcrys does not give; the
 //! test checks that they make each operation fix the point. The pinned numbers are rounded to 12
-//! decimals and compared within that.
+//! decimals and compared within that. One pinned point lies on the boundary of its tolerance, where
+//! the crate, deciding exactly, differs from symcrys (`tests/pins/DEVIATIONS.md`).
 
 mod common;
 
@@ -100,6 +101,36 @@ fn pair(v: &Value) -> [f64; 2] {
     [v[0].as_f64().unwrap(), v[1].as_f64().unwrap()]
 }
 
+/// The one pinned point on the boundary of its tolerance (`tests/pins/DEVIATIONS.md`): in `p4gm`,
+/// at the tolerance 10⁻⁵, the point 0.50008,0.00006 lies within 10⁻⁵ of the mirror line x,x+1/2
+/// for the binary numbers given, by about 10⁻¹⁷, which the crate decides exactly; symcrys,
+/// measuring in doubles, puts it outside, in the general position.
+const ON_THE_BOUNDARY: [f64; 2] = [0.50008, 0.00006];
+
+/// The answer at the boundary: on the line, in the position c of multiplicity 4, where symcrys
+/// gives the general position.
+fn on_the_boundary(name: &str, got: &Value, pinned: &Value) {
+    assert!(
+        !close(got, pinned),
+        "{name}: symcrys's answer at the boundary"
+    );
+    match name {
+        "siteSymmetry" => {
+            assert_eq!(got["multiplicity"], 4);
+            assert_eq!(pinned["multiplicity"], 8);
+        }
+        "wyckoffPosition" => {
+            assert_eq!(got["letter"], "c");
+            assert_eq!(pinned["letter"], "d");
+        }
+        "orbit" => {
+            assert_eq!(got.as_array().map(Vec::len), Some(4));
+            assert_eq!(pinned.as_array().map(Vec::len), Some(8));
+        }
+        _ => panic!("no question {name} at the boundary"),
+    }
+}
+
 #[test]
 fn every_pinned_point_of_a_plane_group_gives_what_symcrys_gives() {
     let mut compared = BTreeMap::<String, usize>::new();
@@ -125,6 +156,18 @@ fn every_pinned_point_of_a_plane_group_gives_what_symcrys_gives() {
         let Outcome::Value(pinned) = &pin.outcome else {
             panic!("{} {args:?}: a pinned error", pin.name)
         };
+        if group == PlaneGroup::P4gm
+            && args
+                .get(1)
+                .is_some_and(|a| a["point"] == json!(ON_THE_BOUNDARY))
+            && args
+                .get(2)
+                .is_some_and(|o| o["tolerance"].as_f64() == Some(1e-5))
+        {
+            on_the_boundary(&pin.name, &got, pinned);
+            *compared.entry(pin.name.clone()).or_default() += 1;
+            continue;
+        }
         assert!(
             close(&got, pinned),
             "{} {args:?}\n{got}\n{pinned}",

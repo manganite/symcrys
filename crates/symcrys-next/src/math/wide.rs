@@ -843,4 +843,28 @@ mod tests {
         assert_eq!(shr([0, 3 << 6, 0, 0], 70), wide(3));
         assert_eq!(trailing_zeros(&[0, 0, 8, 0]), 131);
     }
+
+    #[test]
+    fn an_i128_converts_exactly_and_its_bits_are_counted() {
+        for v in [
+            0_i128,
+            1,
+            -1,
+            i128::from(i64::MAX) + 1,
+            -(1 << 100),
+            i128::MAX,
+            i128::MIN + 1,
+        ] {
+            let big = BigInt::from_i128(v);
+            assert_eq!(big.magnitude_u128(), Some(v.unsigned_abs()), "{v}");
+            assert_eq!(big.is_negative(), v < 0);
+            assert_eq!(
+                big.bits(),
+                u64::from(128 - v.unsigned_abs().leading_zeros())
+            );
+        }
+        let huge = BigInt::from_i128(i128::MAX).mul(&BigInt::from_i64(4));
+        assert_eq!(huge.magnitude_u128(), None);
+        assert_eq!(huge.bits(), 129);
+    }
 }

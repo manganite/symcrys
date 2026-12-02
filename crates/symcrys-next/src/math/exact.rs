@@ -441,4 +441,87 @@ mod tests {
             Ok(r(1, 2))
         );
     }
+
+    #[test]
+    fn a_double_is_the_binary_fraction_it_is_and_comes_back_unchanged() {
+        let values = [
+            0.0,
+            -0.0,
+            1.0,
+            0.1,
+            -2.5,
+            1.0 / 3.0,
+            1e-200,
+            1e200,
+            f64::MAX,
+            f64::MIN_POSITIVE,
+            5e-324,
+            -3e-310,
+            0.999_999_999_999_999_9,
+        ];
+        for x in values {
+            let exact = BigFraction::from_f64(x);
+            assert_eq!(exact.to_f64().to_bits(), (x + 0.0).to_bits(), "{x:e}");
+        }
+        // 0.1 is 3602879701896397/2⁵⁵, not 1/10.
+        let tenth = BigFraction::from_f64(0.1);
+        let r = |n, d| BigFraction::of(Rational::new(n, d).unwrap());
+        assert_eq!(tenth.cmp_value(&r(1, 10)), std::cmp::Ordering::Greater);
+        assert_eq!(
+            tenth.cmp_value(&BigFraction::of(
+                Rational::new(3_602_879_701_896_397, 1 << 55).unwrap()
+            )),
+            std::cmp::Ordering::Equal
+        );
+    }
+
+    #[test]
+    fn a_fraction_rounds_to_the_nearest_double_with_ties_to_even() {
+        let r = |n, d| BigFraction::of(Rational::new(n, d).unwrap());
+        for (n, d) in [
+            (1, 3),
+            (2, 3),
+            (-1, 7),
+            (1, 10),
+            (123_456_789, 1000),
+            (1, 1 << 62),
+        ] {
+            #[allow(clippy::cast_precision_loss)]
+            let expected = n as f64 / d as f64;
+            assert_eq!(r(n, d).to_f64(), expected, "{n}/{d}");
+        }
+        // 2⁵³ + 1 lies halfway between 2⁵³ and 2⁵³ + 2: the even one; 2⁵³ + 3 goes up.
+        let one = 1_i64 << 53;
+        assert_eq!(r(one + 1, 1).to_f64(), 9_007_199_254_740_992.0);
+        assert_eq!(r(one + 3, 1).to_f64(), 9_007_199_254_740_996.0);
+        // Just above the halfway point it rounds up: (2⁵³ + 1)·2 + 1 over 2.
+        assert_eq!(r(2 * one + 3, 2).to_f64(), 9_007_199_254_740_994.0);
+    }
+
+    #[test]
+    fn the_fractional_part_and_the_distance_to_the_nearest_integer() {
+        let r = |n, d| BigFraction::of(Rational::new(n, d).unwrap());
+        let rational = |x: BigFraction| x.to_rational("test").unwrap();
+        assert_eq!(rational(r(7, 3).fract()), Rational::new(1, 3).unwrap());
+        assert_eq!(rational(r(-7, 3).fract()), Rational::new(2, 3).unwrap());
+        assert_eq!(rational(r(3, 1).fract()), Rational::ZERO);
+        assert_eq!(
+            rational(r(7, 3).distance_to_integer()),
+            Rational::new(1, 3).unwrap()
+        );
+        assert_eq!(
+            rational(r(-7, 4).distance_to_integer()),
+            Rational::new(1, 4).unwrap()
+        );
+        assert_eq!(
+            rational(r(1, 2).distance_to_integer()),
+            Rational::new(1, 2).unwrap()
+        );
+        assert_eq!(r(-6, 2).to_i64(), Some(-3));
+        assert_eq!(r(1, 2).to_i64(), None);
+        assert_eq!(
+            r(-1, 2).abs().cmp_value(&r(1, 2)),
+            std::cmp::Ordering::Equal
+        );
+    }
 }

@@ -8,6 +8,7 @@ use crate::catalogue::{CatalogueKey, PlaneGroup, PlanePointGroup, Setting};
 use crate::error::{ConventionalDefect, Error, Result};
 use crate::group::AffineGroup;
 use crate::lattice::CoordinateChange;
+use crate::math::exact::{self, BigFraction};
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, PointOp};
 
@@ -24,6 +25,7 @@ pub struct AffineIdentified<K: CatalogueKey, const N: usize> {
 
 impl<K: CatalogueKey, const N: usize> AffineIdentified<K, N> {
     /// The group.
+    #[must_use]
     pub fn key(&self) -> K {
         self.key
     }
@@ -65,6 +67,7 @@ pub struct LinearIdentified<K: CatalogueKey> {
 
 impl<K: CatalogueKey> LinearIdentified<K> {
     /// The group.
+    #[must_use]
     pub fn key(&self) -> K {
         self.key
     }
@@ -96,9 +99,9 @@ const MIRROR_NORMAL_B: [[i64; 2]; 2] = [[1, 0], [0, -1]];
 const QUARTER_TURN: [[i64; 2]; 2] = [[0, -1], [1, 0]];
 
 impl AffineGroup<2> {
-    /// The plane point group of the linear parts, as symcrys's `pointGroupOf` gives it: named by
-    /// its order and whether it holds a reflection, with the setting whose matrices the linear
-    /// parts are, in any basis of the lattice. Every finite group of integer matrices of the
+    /// The plane point group of the linear parts (symcrys `docs/conventions.md`, "Plane groups"):
+    /// named by its order and whether it holds a reflection, with the setting whose matrices the
+    /// linear parts are, in any basis of the lattice. Every finite group of integer matrices of the
     /// plane is one of the ten plane point groups.
     ///
     /// # Panics
@@ -131,11 +134,11 @@ impl AffineGroup<2> {
     }
 
     /// The plane group of the operations, given in a conventional cell of their lattice (ITA 2016
-    /// Table 2.1.1.1, p. 143), as symcrys's `planeGroupOf` names it: from the point group, the
-    /// centring and, per direction of mirror lines, whether a reflection is among the operations
-    /// or only glide reflections, independent of the origin. With it come the setting where the
-    /// operations are those of the catalogue modulo ℤ², and a change (P, p) that carries the
-    /// catalogue's onto them: P is the identity, or for a rectangular group whose axes are
+    /// Table 2.1.1.1, p. 143; symcrys `docs/conventions.md`, "Plane groups"): from the point group,
+    /// the centring and, per direction of mirror lines, whether a reflection is among the
+    /// operations or only glide reflections, independent of the origin. With it come the setting
+    /// where the operations are those of the catalogue modulo ℤ², and a change (P, p) that carries
+    /// the catalogue's onto them: P is the identity, or for a rectangular group whose axes are
     /// exchanged the quarter turn (a′, b′) = (b, −a), which keeps the handedness; p is the least
     /// origin in [0, 1)², by x, then by y, of those that P admits. So the change is the identity
     /// exactly where there is a setting.
@@ -143,10 +146,8 @@ impl AffineGroup<2> {
     /// ```
     /// use symcrys_next::catalogue::PlaneGroup;
     /// use symcrys_next::group::AffineGroup;
-    /// use symcrys_next::math::{Rational, Vector};
-    ///
     /// use symcrys_next::lattice::CoordinateChange;
-    /// use symcrys_next::math::Matrix;
+    /// use symcrys_next::math::{Matrix, Rational, Vector};
     ///
     /// // p2mg with its origin moved to (3/4, 0), on a mirror line.
     /// let shift = Vector::new([Rational::new(3, 4)?, Rational::ZERO]);
@@ -269,10 +270,17 @@ impl AffineGroup<2> {
                     .iter()
                     .filter(|e| *e.linear_part() == image)
                 {
-                    // P·w′ − w.
-                    let target = p_matrix
-                        .checked_apply(element.translation_part())?
-                        .checked_sub(op.translation_part())?;
+                    // P·w′ − w, in exact fractions.
+                    let p_rows = turn
+                        .rows()
+                        .map(|r| r.map(|x| BigFraction::of(Rational::integer(x).expect(DATA))));
+                    let moved = exact::image(
+                        &p_rows,
+                        &exact::components(element.translation_part().components()),
+                    );
+                    let target: [BigFraction; 2] = std::array::from_fn(|i| {
+                        moved[i].sub(&BigFraction::of(op.translation_part()[i]))
+                    });
                     origins.extend(admitted(w, &target)?);
                 }
             }
@@ -317,8 +325,12 @@ impl AffineGroup<2> {
 }
 
 /// The origins p modulo ℤ², in [0, 1)², with (W − I)p ≡ `target` modulo ℤ²: for a rotation every
-/// solution, for the reflection diag(−1, 1) those with `p_y` = 0.
-fn admitted(w: &Matrix<i64, 2>, target: &Vector<Rational, 2>) -> Result<Vec<Vector<Rational, 2>>> {
+/// solution, for the reflection diag(−1, 1) those with `p_y` = 0. Computed in exact fractions and
+/// reduced modulo ℤ² before they are converted, so that an overflow means only that an origin does
+/// not fit.
+fn admitted(w: &Matrix<i64, 2>, target: &[BigFraction; 2]) -> Result<Vec<Vector<Rational, 2>>> {
+    const OPERATION: &str = "plane group of a caller's operations";
+    let int = |n: i64| BigFraction::of(Rational::integer(n).expect(DATA));
     let [[a, b], [c, d]] = *w.rows();
     let m = [[a - 1, b], [c, d - 1]];
     let det = m[0][0] * m[1][1] - m[0][1] * m[1][0];
@@ -333,30 +345,25 @@ fn admitted(w: &Matrix<i64, 2>, target: &Vector<Rational, 2>) -> Result<Vec<Vect
         // −2pₓ = targetₓ + n, n ∈ {0, 1}.
         for n in 0..2 {
             let x = target[0]
-                .checked_add(Rational::integer(n)?)?
-                .checked_div(Rational::integer(-2)?)?;
-            out.push(Vector::new([x.fract(), Rational::ZERO]));
+                .add(&int(n))
+                .div(&int(-2))
+                .expect("−2 is not zero")
+                .fract();
+            out.push(Vector::new([x.to_rational(OPERATION)?, Rational::ZERO]));
         }
         return Ok(out);
     }
-    let size = det.abs();
-    let det = Rational::integer(det)?;
-    for n0 in 0..size {
-        for n1 in 0..size {
-            let v = [
-                target[0].checked_add(Rational::integer(n0)?)?,
-                target[1].checked_add(Rational::integer(n1)?)?,
-            ];
+    for n0 in 0..det.abs() {
+        for n1 in 0..det.abs() {
+            let v = [target[0].add(&int(n0)), target[1].add(&int(n1))];
             // (W − I)⁻¹ = adj/det.
-            let x = Rational::integer(m[1][1])?
-                .checked_mul(v[0])?
-                .checked_sub(Rational::integer(m[0][1])?.checked_mul(v[1])?)?
-                .checked_div(det)?;
-            let y = Rational::integer(m[0][0])?
-                .checked_mul(v[1])?
-                .checked_sub(Rational::integer(m[1][0])?.checked_mul(v[0])?)?
-                .checked_div(det)?;
-            out.push(Vector::new([x.fract(), y.fract()]));
+            let x = int(m[1][1]).mul(&v[0]).sub(&int(m[0][1]).mul(&v[1]));
+            let y = int(m[0][0]).mul(&v[1]).sub(&int(m[1][0]).mul(&v[0]));
+            let p = [x, y].map(|c| c.div(&int(det)).expect("det is not zero").fract());
+            out.push(Vector::new([
+                p[0].to_rational(OPERATION)?,
+                p[1].to_rational(OPERATION)?,
+            ]));
         }
     }
     Ok(out)

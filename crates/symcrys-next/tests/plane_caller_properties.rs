@@ -106,10 +106,16 @@ proptest! {
         // x in the new coordinates.
         let image = change.point(&x).unwrap();
         let site = caller.site_symmetry(image).unwrap();
-        // The correspondence of the change found need not be that of the change made, both
-        // being changes onto the group: compare the orders of the sites, and the images.
         prop_assert_eq!(site.operations.len(), own.operations.len());
         prop_assert_eq!(site.multiplicity, own.multiplicity);
+        // The change found carries the catalogue's coordinates y onto those of the group: the site
+        // of the image is that of y, element for element through the correspondence.
+        let y = found.change().inverse().unwrap().point(&image).unwrap();
+        let at_y = setting.site_symmetry(y).unwrap();
+        let mut mapped: Vec<usize> =
+            site.operations.iter().map(|&i| found.correspondence()[i]).collect();
+        mapped.sort_unstable();
+        prop_assert_eq!(mapped, at_y.operations);
         let orbit = caller.orbit(image).unwrap();
         prop_assert_eq!(orbit.len(), own.multiplicity);
         for entry in &orbit {
@@ -155,12 +161,14 @@ proptest! {
     fn a_group_in_a_basis_of_large_entries_gives_the_right_answer_or_an_overflow(
         group in group(),
         n in prop_oneof![1i64..100, 1_000_000i64..1_100_000_000],
+        origin in prop::array::uniform2(rational(12)).prop_map(Vector::new),
         x in prop::array::uniform2(rational(12)).prop_map(Vector::new),
         point in prop::array::uniform2(0.0..1.0f64).prop_map(Vector::new),
     ) {
-        // P = [[n, n + 1], [n − 1, n]], det P = 1: a basis of the same lattice.
+        // P = [[n, n + 1], [n − 1, n]], det P = 1: a basis of the same lattice, with another
+        // origin.
         let linear = Matrix::new([[n, n + 1], [n - 1, n]]).to_rational().unwrap();
-        let change = CoordinateChange::of_basis(linear).unwrap();
+        let change = CoordinateChange::new(linear, origin).unwrap();
         let ops = match group
             .default_setting()
             .operations()
@@ -174,18 +182,43 @@ proptest! {
                 return Ok(());
             }
         };
-        let caller = AffineGroup::new(&ops).unwrap();
+        let caller = match AffineGroup::new(&ops) {
+            Ok(caller) => caller,
+            Err(e) => {
+                prop_assert!(matches!(e, Error::Overflow { .. }), "{:?}", e);
+                return Ok(());
+            }
+        };
+        prop_assert_eq!(caller.reduced_operations().len(), ops.len());
         prop_assert_eq!(caller.point_group().key(), group.point_group().key());
         let own = group.default_setting().site_symmetry(x).unwrap();
         match caller.site_symmetry(change.point(&x).unwrap()) {
             Ok(site) => {
+                // The group lists the catalogue's operations changed, in their order.
+                prop_assert!(caller.is_complete());
                 prop_assert_eq!(&site.operations, &own.operations);
                 prop_assert_eq!(site.multiplicity, own.multiplicity);
             }
             Err(e) => prop_assert!(matches!(e, Error::Overflow { .. }), "{:?}", e),
         }
         match caller.site_symmetry(point) {
-            Ok(site) => prop_assert_eq!(site.operations.len() * site.multiplicity, ops.len()),
+            Ok(site) => {
+                // A subgroup, whose cosets the orbit lists.
+                let elements = caller.reduced_operations();
+                for &a in &site.operations {
+                    for &b in &site.operations {
+                        let product = elements[a].compose(&elements[b]).unwrap();
+                        let in_site = site.operations.iter().any(|&c| same_coset(&elements[c], &product));
+                        prop_assert!(in_site, "{} · {} is not in {:?}", a, b, site.operations);
+                    }
+                }
+                prop_assert_eq!(site.general, site.operations.len() == 1);
+                let orbit = caller.orbit(point).unwrap();
+                prop_assert_eq!(orbit.len(), site.multiplicity);
+                let mut covered: Vec<usize> = orbit.iter().flat_map(|e| e.operations.clone()).collect();
+                covered.sort_unstable();
+                prop_assert_eq!(covered, (0..elements.len()).collect::<Vec<_>>());
+            }
             Err(e) => prop_assert!(matches!(e, Error::Overflow { .. }), "{:?}", e),
         }
         let oblique = group.crystal_system() == PlaneCrystalSystem::Oblique;

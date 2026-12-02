@@ -244,11 +244,13 @@ impl fmt::Display for ConventionalDefect {
         match self {
             Self::Translation { index } => write!(
                 f,
-                "element {index} is a translation besides those of the lattice other than the                  centring (1/2, 1/2) of a rectangular lattice"
+                "element {index} is a translation besides those of the lattice other than the \
+                 centring (1/2, 1/2) of a rectangular lattice"
             ),
             Self::LinearParts => write!(
                 f,
-                "the linear parts are those of no conventional cell (a mirror along a diagonal                  of a rectangular cell, a square or hexagonal group in another basis)"
+                "the linear parts are those of no conventional cell (a mirror along a diagonal \
+                 of a rectangular cell, a square or hexagonal group in another basis)"
             ),
         }
     }
@@ -441,6 +443,18 @@ mod tests {
              rounding), or the operations generate an infinite group (a rotation by an angle \
              that is not 360°/n, a shear) or, modulo the lattice, more translations than the \
              bound allows"
+        );
+        assert_eq!(
+            Error::NotConventional(ConventionalDefect::Translation { index: 2 }).to_string(),
+            "the operations lie in no conventional cell of their lattice: element 2 is a \
+             translation besides those of the lattice other than the centring (1/2, 1/2) of a \
+             rectangular lattice; give them in a conventional cell"
+        );
+        assert_eq!(
+            Error::NotConventional(ConventionalDefect::LinearParts).to_string(),
+            "the operations lie in no conventional cell of their lattice: the linear parts are \
+             those of no conventional cell (a mirror along a diagonal of a rectangular cell, a \
+             square or hexagonal group in another basis); give them in a conventional cell"
         );
         assert_eq!(
             Error::Ambiguous {

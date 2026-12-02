@@ -90,15 +90,18 @@ impl<const N: usize> sealed::Direction<N> for Hkl<N> {
 
 impl<const N: usize> Direction<N> for Hkl<N> {}
 
-/// The site symmetry of a direction: the operations of the setting that map it onto itself, a
-/// subgroup.
+/// The site symmetry of a direction: the operations of the setting, or of a caller's group, that
+/// map it onto itself, a subgroup.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[must_use]
 pub struct SiteSymmetry {
-    /// The 0-based indices of the operations in [`operations`](Setting::operations), ascending.
+    /// The 0-based indices of the operations, ascending, in [`operations`](Setting::operations)
+    /// of a setting or in [`reduced_operations`](crate::group::AffineGroup::reduced_operations)
+    /// of a caller's group.
     pub operations: Vec<usize>,
     /// The number of directions equivalent to it: the order of the group divided by the order of
-    /// the site symmetry.
+    /// the site symmetry, which for a caller's group with a centring or a supercell is the number
+    /// of distinct images under the linear parts.
     pub multiplicity: usize,
     /// Whether it lies in the general position: every operation of its site symmetry is the
     /// identity, with or without time reversal, which does not change a direction.
@@ -112,8 +115,9 @@ pub struct SiteSymmetry {
 pub struct OrbitEntry<D> {
     /// The direction, exactly as the operations give it; or the point, modulo the lattice.
     pub image: D,
-    /// The 0-based indices of the operations in [`operations`](Setting::operations) that map the
-    /// given direction or point onto it, ascending.
+    /// The 0-based indices of the operations that map the given direction or point onto it,
+    /// ascending, in [`operations`](Setting::operations) of a setting or in
+    /// [`reduced_operations`](crate::group::AffineGroup::reduced_operations) of a caller's group.
     pub operations: Vec<usize>,
 }
 

@@ -190,9 +190,14 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   `wyckoff_positions` of its setting. Each of the first three takes a point of either of two kinds.
   - **Exact point.** A `Vector<Rational, 2>` is decided exactly, without a tolerance, and its orbit
     is exact.
-  - **Floating-point point.** A `Vector<f64, 2>` is read as symcrys reads it, within the tolerance
+  - **Floating-point point.** A `Vector<f64, 2>` is read by symcrys's rule, within the tolerance
     `EPSILON` or, through `site_symmetry_with`, `orbit_with` and `wyckoff_position_with`, a
-    `Tolerance<Points>`.
+    `Tolerance<Points>`. Every decision is exact for the numbers given (the point is its binary
+    fraction, the elements and their distances are exact), where symcrys measures in doubles, so
+    that a key and a caller's list of its operations give the same answer. The two differ only
+    where a distance lies within rounding of the tolerance: one pinned point, `p4gm` at
+    0.50008,0.00006 with the tolerance 10⁻⁵, lies 10⁻⁵ minus about 10⁻¹⁷ from the mirror line
+    x,x+1/2, so on it, in the position c, where symcrys gives the general position d.
   - **Coordinates of any size.** A coordinate of any finite size is taken modulo the lattice, as
     x − ⌊x⌋ rounded once to a double, where symcrys refuses one beyond 10⁶. Beyond 2⁵³ a double is
     an integer, and such a point is the origin.
@@ -238,11 +243,10 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
     has the index 0, where symcrys gives no index. The group is bounded by 240 elements
     (`Error::OrderExceeded`), so a translation of any denominator is taken, also one that makes a
     supercell, as long as the group stays within the bound.
-  - **Site symmetry of a point in floating point.** It is decided exactly for the numbers given:
-    the point is the binary fraction it is, and the elements and their distances are exact, where
-    symcrys measures in doubles. Both give the same answer away from the boundary of the tolerance;
-    for matrices with large entries, where doubles lose the position of a point in its cell, the
-    crate's answer holds.
+  - **Site symmetry of a point in floating point.** It is decided exactly for the numbers given, as
+    for a key, where symcrys measures in doubles. Both give the same answer away from the boundary
+    of the tolerance; for matrices with large entries, where doubles lose the position of a point
+    in its cell, the crate's answer holds. Of candidates equally near, the first found wins.
   - **Directions and edges.** `site_symmetry` and `orbit` take a `Uvw<2>` or an `Hkl<2>`, where
     symcrys tells them apart by the field `uv` or `hk`.
   - **Identification.** `point_group` gives a `LinearIdentified<PlanePointGroup>`: the key, and

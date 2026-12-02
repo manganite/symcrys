@@ -94,6 +94,16 @@ impl<const N: usize> TranslationLattice<N> {
         )
     }
 
+    /// The representative of a translation given in exact fractions, as
+    /// [`reduce`](Self::reduce) gives it.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] where a component of the representative does not fit.
+    pub(crate) fn reduce_fractions(&self, t: [BigFraction; N]) -> Result<Vector<Rational, N>> {
+        exact::to_rationals(&self.reduce_exact(t), OPERATION).map(Vector::new)
+    }
+
     /// [`reduce`](Self::reduce) in exact fractions.
     fn reduce_exact(&self, mut t: [BigFraction; N]) -> [BigFraction; N] {
         for (b, &p) in self.basis.iter().zip(&self.pivots) {

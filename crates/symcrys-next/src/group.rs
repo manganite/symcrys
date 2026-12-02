@@ -21,7 +21,8 @@ use std::marker::PhantomData;
 use std::sync::OnceLock;
 
 use crate::error::{Error, GroupDefect, Result};
-use crate::op::{AffineOp, PointOp, SymOp, TimeReversal};
+use crate::math::exact::{self, BigFraction, exactly};
+use crate::op::{AffineOp, PointOp, SymOp, TimeReversal, time_reversal_product};
 use translations::TranslationLattice;
 
 /// The law of a group: its identity, the canonical form of an element (the representative that
@@ -120,8 +121,8 @@ impl<const N: usize, T: TimeReversal> Law for AffineLaw<N, T> {
 
     fn admit(&self, e: &Self::Element) -> Result<()> {
         // W maps L onto itself where W and W⁻¹ map each basis vector into L.
-        let inverse = e.inverse()?;
-        for w in [e.linear_part(), inverse.linear_part()] {
+        let inverse = e.linear_part().unimodular_inverse()?;
+        for w in [e.linear_part(), &inverse] {
             for b in self.lattice.basis() {
                 if !self.lattice.contains(&w.checked_apply(b)?.to_rational()?)? {
                     return Err(Error::InvalidInput {
@@ -143,12 +144,40 @@ impl<const N: usize, T: TimeReversal> Law for AffineLaw<N, T> {
         )
     }
 
+    /// The translation W₁w₂ + w₁ is reduced modulo the lattice in exact fractions where it does
+    /// not fit before the reduction, so that an overflow means only that the reduced one does not.
     fn product(&self, a: &Self::Element, b: &Self::Element) -> Result<Self::Element> {
-        self.canonical(&a.compose(b)?)
+        exactly(
+            || self.canonical(&a.compose(b)?),
+            || {
+                let linear = a.linear_part().checked_mul(b.linear_part())?;
+                let w = exact::rows(&a.linear_part().to_rational()?.rows().clone());
+                let image = exact::image(&w, &exact::components(b.translation_part().components()));
+                let t: [BigFraction; N] = std::array::from_fn(|i| {
+                    image[i].add(&BigFraction::of(a.translation_part()[i]))
+                });
+                SymOp::new(
+                    linear,
+                    self.lattice.reduce_fractions(t)?,
+                    time_reversal_product(a.time_reversal(), b.time_reversal()),
+                )
+            },
+        )
     }
 
+    /// The translation −W⁻¹w is reduced as in [`product`](Self::product).
     fn inverse(&self, e: &Self::Element) -> Result<Self::Element> {
-        self.canonical(&e.inverse()?)
+        exactly(
+            || self.canonical(&e.inverse()?),
+            || {
+                let linear = e.linear_part().unimodular_inverse()?;
+                let w = exact::rows(&linear.to_rational()?.rows().clone());
+                let image = exact::image(&w, &exact::components(e.translation_part().components()));
+                let zero = BigFraction::of(crate::math::Rational::ZERO);
+                let t: [BigFraction; N] = std::array::from_fn(|i| zero.sub(&image[i]));
+                SymOp::new(linear, self.lattice.reduce_fractions(t)?, e.time_reversal())
+            },
+        )
     }
 }
 

@@ -55,10 +55,10 @@ pub(super) mod sealed {
     }
 }
 
-/// What a caller's group ([`AffineGroup`]) acts on: a point ([`Point`](super::Point)), exact or in floating
-/// point, whose site symmetry is an [`AffineSiteSymmetry`]; or a lattice direction [`Uvw`] or an
-/// edge [`Hkl`], moved by the linear parts alone, whose site symmetry is a [`SiteSymmetry`]. `N`
-/// is the dimension.
+/// What a caller's group ([`AffineGroup`]) acts on: a point ([`Point`](super::Point)), exact or
+/// in floating point, whose site symmetry is an [`AffineSiteSymmetry`]; or a lattice direction
+/// [`Uvw`] or an edge [`Hkl`], moved by the linear parts alone, whose site symmetry is a
+/// [`SiteSymmetry`]. `N` is the dimension.
 ///
 /// The trait is sealed: the kinds are those of the crate.
 pub trait Site<const N: usize>: sealed::Site<N> {}
@@ -98,7 +98,7 @@ impl sealed::Site<2> for Vector<f64, 2> {
         group: &AffineGroup<2>,
         tolerance: Tolerance<Points>,
     ) -> Result<Self::Symmetry> {
-        let found = within(group, &self, tolerance)?;
+        let found = place(group.reduced_operations(), &self, tolerance, |_| Ok(0))?;
         let point = to_f64(&found.point);
         Ok(symmetry(group, point, found))
     }
@@ -108,7 +108,7 @@ impl sealed::Site<2> for Vector<f64, 2> {
         group: &AffineGroup<2>,
         tolerance: Tolerance<Points>,
     ) -> Result<Vec<OrbitEntry<Self>>> {
-        let found = within(group, &self, tolerance)?;
+        let found = place(group.reduced_operations(), &self, tolerance, |_| Ok(0))?;
         orbit(group, &found, |x| Ok(to_f64(x)))
     }
 }
@@ -204,10 +204,10 @@ fn direction_orbit<D: Direction<2>>(
 
 /// A point located in a group: the point in [0, 1)², exact, its site symmetry and the lattice
 /// translations that make each operation of it fix the point.
-struct Found {
-    point: [BigFraction; 2],
-    operations: Vec<usize>,
-    translations: Vec<Vector<i64, 2>>,
+pub(crate) struct Found {
+    pub(crate) point: [BigFraction; 2],
+    pub(crate) operations: Vec<usize>,
+    pub(crate) translations: Vec<Vector<i64, 2>>,
 }
 
 fn symmetry<P>(group: &AffineGroup<2>, point: P, found: Found) -> AffineSiteSymmetry<2, P> {
@@ -220,7 +220,7 @@ fn symmetry<P>(group: &AffineGroup<2>, point: P, found: Found) -> AffineSiteSymm
     }
 }
 
-fn to_f64(x: &[BigFraction; 2]) -> Vector<f64, 2> {
+pub(crate) fn to_f64(x: &[BigFraction; 2]) -> Vector<f64, 2> {
     // A value just below 1 can round to 1.
     Vector::new(x.clone().map(|c| {
         let v = c.to_f64();
@@ -268,7 +268,10 @@ fn image(op: &AffineOp<2>, x: &[BigFraction; 2]) -> [BigFraction; 2] {
 
 /// The site symmetry of an exact point: every element that fixes it modulo ℤ².
 fn exactly(group: &AffineGroup<2>, x: &Vector<Rational, 2>) -> Result<Found> {
-    exactly_at(group, x.fract().components().map(BigFraction::of))
+    exactly_at(
+        group.reduced_operations(),
+        x.fract().components().map(BigFraction::of),
+    )
 }
 
 /// A symmetry element of the group modulo ℤ²: a rotation point in [0, 1)², or the mirror lines
@@ -410,14 +413,35 @@ fn distance(element: &Element, q: &[BigFraction; 2]) -> ([BigFraction; 2], BigFr
     }
 }
 
-/// The site symmetry of a point in floating point: of the elements of the operations whose
-/// distance to the point is below the tolerance, the one fixed by the most operations, of those
-/// fixed by equally many the nearest, the first found where equally near; the plane, fixed by the
-/// identity, always qualifies.
-fn within(
-    group: &AffineGroup<2>,
+/// Whether the element (W, w) maps x onto itself modulo ℤ².
+fn fixes(op: &AffineOp<2>, x: &[BigFraction; 2]) -> bool {
+    let w = op.linear_part().rows();
+    let shift = op.translation_part();
+    (0..2).all(|i| {
+        let image = BigFraction::of(shift[i])
+            .add(&integer(w[i][0]).mul(&x[0]))
+            .add(&integer(w[i][1]).mul(&x[1]));
+        x[i].sub(&image).is_integer()
+    })
+}
+
+/// The site symmetry of a point in floating point under the elements `ops` of a group modulo ℤ²
+/// (symcrys `docs/conventions.md`, "Plane groups"): of the symmetry elements of the operations
+/// whose distance to the point, per coordinate modulo the lattice, is below the tolerance, the
+/// one fixed by the most operations, of those fixed by equally many the nearest; the plane, fixed
+/// by the identity, always qualifies. Of candidates equally near, the one with the least `rank`,
+/// the first found where that is equal too. The lattice translations are computed for the
+/// candidates of the best kind only.
+///
+/// # Errors
+///
+/// [`Error::NotFinite`] for a coordinate that is not finite; [`Error::Overflow`] where a lattice
+/// translation of a site symmetry of the best kind does not fit; an error of `rank`.
+pub(crate) fn place(
+    ops: &[AffineOp<2>],
     p: &Vector<f64, 2>,
     tolerance: Tolerance<Points>,
+    rank: impl Fn(&Found) -> Result<usize>,
 ) -> Result<Found> {
     if !p.components().iter().all(|x| x.is_finite()) {
         return Err(Error::NotFinite {
@@ -426,19 +450,11 @@ fn within(
     }
     let q = p.components().map(|x| BigFraction::from_f64(x).fract());
     let bound = BigFraction::from_f64(tolerance.value());
-    let elements = group.reduced_operations();
-    // The plane, at distance 0, is fixed pointwise by the identity alone.
-    let identity = elements
-        .iter()
-        .position(|op| *op == AffineOp::identity())
-        .expect("a group holds the identity");
-    let mut best = Found {
-        point: q.clone(),
-        operations: vec![identity],
-        translations: vec![Vector::zero()],
-    };
-    let mut best_distance = integer(0);
-    for op in elements {
+    // Candidates: the number of operations that fix them, the distance and the point set onto
+    // them; the plane, at distance 0, fixed pointwise by the identity alone, first.
+    let mut candidates: Vec<(usize, BigFraction, [BigFraction; 2])> =
+        vec![(1, integer(0), q.clone())];
+    for op in ops {
         if *op.linear_part() == Matrix::identity() {
             continue;
         }
@@ -450,24 +466,53 @@ fn within(
             // The operations that fix the point set onto a line are those that fix the line, unless
             // the point is a rotation point; then that point is a candidate of its own, at most as
             // far, with the same operations, and the choice is the same.
-            let found = exactly_at(group, on)?;
-            let better = found.operations.len() > best.operations.len()
-                || (found.operations.len() == best.operations.len()
-                    && d.cmp_value(&best_distance) == Ordering::Less);
-            if better {
-                best = found;
-                best_distance = d;
-            }
+            let count = ops.iter().filter(|op| fixes(op, &on)).count();
+            candidates.push((count, d, on));
         }
     }
-    Ok(best)
+    let most = candidates
+        .iter()
+        .map(|c| c.0)
+        .max()
+        .expect("the plane is a candidate");
+    let nearest = candidates
+        .iter()
+        .filter(|c| c.0 == most)
+        .map(|c| &c.1)
+        .min_by(|a, b| a.cmp_value(b))
+        .expect("a candidate has the most operations")
+        .clone();
+    let mut best: Option<(usize, Found)> = None;
+    for (count, d, on) in candidates {
+        if count != most || d.cmp_value(&nearest) != Ordering::Equal {
+            continue;
+        }
+        let found = if count == 1 {
+            let identity = ops
+                .iter()
+                .position(|op| *op == AffineOp::identity())
+                .expect("a group holds the identity");
+            Found {
+                point: on,
+                operations: vec![identity],
+                translations: vec![Vector::zero()],
+            }
+        } else {
+            exactly_at(ops, on)?
+        };
+        let r = rank(&found)?;
+        if best.as_ref().is_none_or(|(b, _)| r < *b) {
+            best = Some((r, found));
+        }
+    }
+    Ok(best.expect("a candidate is the best").1)
 }
 
 /// The site symmetry of an exact point of [0, 1)².
-fn exactly_at(group: &AffineGroup<2>, point: [BigFraction; 2]) -> Result<Found> {
+fn exactly_at(ops: &[AffineOp<2>], point: [BigFraction; 2]) -> Result<Found> {
     let mut operations = Vec::new();
     let mut translations = Vec::new();
-    for (i, op) in group.reduced_operations().iter().enumerate() {
+    for (i, op) in ops.iter().enumerate() {
         if let Some(t) = fixing(op, &point)? {
             operations.push(i);
             translations.push(t);
@@ -522,9 +567,12 @@ impl AffineGroup<2> {
     /// - A point in floating point ([`Vector<f64, 2>`]): set onto the most special symmetry element
     ///   of the group (a rotation point or a mirror line, the fixed set of an element) whose
     ///   distance to it, per coordinate modulo the lattice, is below the tolerance
-    ///   [`EPSILON`](crate::tolerances::EPSILON) ([`site_symmetry_with`](Self::site_symmetry_with)),
-    ///   the site symmetry being that of the point there. Of elements fixed by equally many
-    ///   operations the nearest. Every decision is exact for the numbers given.
+    ///   [`EPSILON`](crate::tolerances::EPSILON)
+    ///   ([`site_symmetry_with`](Self::site_symmetry_with)), the site symmetry being that of the
+    ///   point there. Of elements fixed by equally many operations the nearest, the first found
+    ///   where equally near. Every decision is exact for the numbers given, as for a setting of a
+    ///   plane group
+    ///   ([`Setting::site_symmetry_with`](crate::catalogue::Setting::site_symmetry_with)).
     /// - A lattice direction `[uv]` or an edge (hk): the elements whose linear part maps it onto
     ///   itself, exactly. Its multiplicity is the number of distinct images.
     ///

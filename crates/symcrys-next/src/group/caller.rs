@@ -5,6 +5,7 @@
 use super::translations::TranslationLattice;
 use super::{AffineLaw, Group};
 use crate::error::{Error, Result};
+use crate::math::Matrix;
 use crate::op::{AffineOp, NonMagnetic};
 use crate::tolerances::CALLER_GROUP_ORDER;
 use std::collections::HashSet;
@@ -61,12 +62,15 @@ impl<const N: usize> AffineGroup<N> {
     ///
     /// # Errors
     ///
-    /// [`Error::OrderExceeded`] for a group of more than
-    /// [`CALLER_GROUP_ORDER`] elements modulo ℤᴺ: an infinite group (a shear, which no lattice
-    /// keeps finite), or more translations modulo ℤᴺ than the bound allows (one with a large
-    /// denominator); [`Error::Overflow`] where an entry of a product does not fit. Every value on
-    /// the way is exact.
+    /// [`Error::OrderExceeded`] for a group of more than [`CALLER_GROUP_ORDER`] elements modulo
+    /// ℤᴺ: an infinite group (a linear part of infinite order, a shear or a hyperbolic matrix such
+    /// as [[2, 1], [1, 1]]), or more translations modulo ℤᴺ than the bound allows (one with a
+    /// large denominator); [`Error::Overflow`] where an entry of a product does not fit, its
+    /// translation reduced modulo ℤᴺ. Every value on the way is exact.
     pub fn new(operations: &[AffineOp<N>]) -> Result<Self> {
+        for op in operations {
+            finite_order(op.linear_part())?;
+        }
         let law = AffineLaw::new(TranslationLattice::full());
         match Group::from_elements(law.clone(), operations, CALLER_GROUP_ORDER) {
             Ok(group) => {
@@ -113,6 +117,23 @@ impl<const N: usize> AffineGroup<N> {
     pub(crate) fn group(&self) -> &Group<AffineLaw<N, NonMagnetic>> {
         &self.group
     }
+}
+
+/// Refuses a linear part of infinite order, whose powers would grow until they overflow: an
+/// integer matrix of finite order in one to three dimensions has the order 1, 2, 3, 4 or 6, so
+/// one of its first six powers is the identity, and their entries are those of elements of the
+/// group.
+fn finite_order<const N: usize>(w: &Matrix<i64, N>) -> Result<()> {
+    let mut power = *w;
+    for _ in 0..6 {
+        if power == Matrix::identity() {
+            return Ok(());
+        }
+        power = power.checked_mul(w)?;
+    }
+    Err(Error::OrderExceeded {
+        bound: CALLER_GROUP_ORDER,
+    })
 }
 
 /// The closure of the operations modulo the law's lattice: the identity, the operations that are
@@ -224,6 +245,13 @@ mod tests {
         let fine = op(I, [(1, 241), (0, 1)]);
         assert_eq!(
             AffineGroup::new(&[fine]).map(|_| ()),
+            Err(Error::OrderExceeded {
+                bound: CALLER_GROUP_ORDER
+            })
+        );
+        let hyperbolic = op([[2, 1], [1, 1]], [(0, 1), (0, 1)]);
+        assert_eq!(
+            AffineGroup::new(&[hyperbolic]).map(|_| ()),
             Err(Error::OrderExceeded {
                 bound: CALLER_GROUP_ORDER
             })

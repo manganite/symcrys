@@ -162,3 +162,113 @@ fn a_point_at_the_distance_of_the_tolerance_is_not_within_it() {
             .general
     );
 }
+
+#[test]
+fn bezout_gives_the_greatest_common_divisor_with_its_coefficients() {
+    for (a, b) in [
+        (2, 0),
+        (0, 2),
+        (-2, 4),
+        (6, -4),
+        (1, 1),
+        (i128::from(i64::MAX), 2),
+        (-3, -3),
+    ] {
+        let (g, u, v) = super::bezout(a, b);
+        assert!(g >= 0);
+        assert_eq!(u * a + v * b, g, "{a} {b}");
+        assert_eq!(a % g.max(1), 0);
+        assert_eq!(b % g.max(1), 0);
+    }
+}
+
+#[test]
+fn a_point_that_is_not_finite_is_refused_and_any_finite_one_is_taken() {
+    let p4mm = catalogue(PlaneGroup::P4mm);
+    for bad in [
+        [f64::NAN, 0.0],
+        [0.0, f64::INFINITY],
+        [f64::NEG_INFINITY, 1.0],
+    ] {
+        assert!(matches!(
+            p4mm.site_symmetry(Vector::new(bad)),
+            Err(Error::NotFinite { .. })
+        ));
+        assert!(matches!(
+            p4mm.orbit(Vector::new(bad)),
+            Err(Error::NotFinite { .. })
+        ));
+    }
+    // 10²⁰⁰ is an integer, so the origin, a fourfold point; 10⁻²⁰⁰ and a subnormal number lie
+    // within the tolerance of it.
+    for point in [[1e200, -1e200], [1e-200, 0.0], [5e-324, -5e-324]] {
+        let site = p4mm.site_symmetry(Vector::new(point)).unwrap();
+        assert_eq!(site.operations.len(), 8, "{point:?}");
+        assert_eq!(site.point, Vector::new([0.0, 0.0]));
+        assert_eq!(
+            PlaneGroup::P4mm
+                .default_setting()
+                .site_symmetry(Vector::new(point))
+                .unwrap(),
+            site
+        );
+    }
+    // Below a subnormal tolerance a point a subnormal away from the mirror x,0 is general.
+    let tiny = Tolerance::<Points>::new(1e-320).unwrap();
+    let site = p4mm
+        .site_symmetry_with(Vector::new([0.3, 1e-310]), tiny)
+        .unwrap();
+    assert!(site.general);
+}
+
+#[test]
+fn a_key_and_a_list_agree_on_both_sides_of_the_tolerance() {
+    // p3m1: 0.0063,0.9857 lies 0.004 − 1.04·10⁻¹⁷ from the mirror line x,2x (through the origin)
+    // for the binary numbers given, so within 0.004 and not within 0.004 − 2·10⁻¹⁷.
+    let setting = PlaneGroup::P3m1.default_setting();
+    let caller = catalogue(PlaneGroup::P3m1);
+    let point = Vector::new([0.0063, 0.9857]);
+    for (tolerance, on) in [
+        (0.004, true),
+        (0.004 - 2e-17, false),
+        (0.005, true),
+        (0.003, false),
+    ] {
+        let t = Tolerance::<Points>::new(tolerance).unwrap();
+        let list = caller.site_symmetry_with(point, t).unwrap();
+        let key = setting.site_symmetry_with(point, t).unwrap();
+        assert_eq!(list, key, "{tolerance}");
+        assert_eq!(!list.general, on, "{tolerance}");
+    }
+}
+
+#[test]
+fn a_group_in_a_basis_of_large_entries_with_another_origin_is_closed() {
+    // pg in the basis [[n, n + 1], [n − 1, n]], n = 10⁹, with its origin at 1/3,0: the products
+    // of the glide reflection have translations that fit only once reduced modulo ℤ².
+    let n: i64 = 1_000_000_000;
+    let linear = Matrix::new([[n, n + 1], [n - 1, n]]).to_rational().unwrap();
+    let change =
+        crate::lattice::CoordinateChange::new(linear, Vector::new([r(1, 3), Rational::ZERO]))
+            .unwrap();
+    for group in [
+        PlaneGroup::Pg,
+        PlaneGroup::P2gg,
+        PlaneGroup::P3,
+        PlaneGroup::P4,
+    ] {
+        let ops: Vec<AffineOp<2>> = group
+            .default_setting()
+            .operations()
+            .iter()
+            .map(|op| op.transformed(&change).unwrap())
+            .collect();
+        let caller = AffineGroup::new(&ops[1..]).unwrap();
+        assert_eq!(caller.reduced_operations().len(), ops.len(), "{group:?}");
+        assert_eq!(caller.point_group().key(), group.point_group().key());
+        let x = Vector::new([r(1, 5), r(2, 7)]);
+        let own = group.default_setting().site_symmetry(x).unwrap();
+        let site = caller.site_symmetry(change.point(&x).unwrap()).unwrap();
+        assert_eq!(site.multiplicity, own.multiplicity);
+    }
+}
