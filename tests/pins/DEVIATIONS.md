@@ -268,3 +268,23 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   `crates/symcrys-next/tests/plane_caller_properties.rs`,
   `crates/symcrys-next/src/analysis/identification/tests.rs` and
   `crates/symcrys-next/src/analysis/orbits/caller/tests.rs`.
+- `symmetryElements` of a plane group is `symmetry_elements` of its setting without a box and
+  `symmetry_elements_in(lower, upper)` with one.
+  - **Exact.** Points, glide vectors and the corners of the box are rationals, and whether an
+    element meets the box is decided exactly, boundary included, where symcrys compares doubles
+    within a small epsilon. So distant elements stay distinct: a box at 10¹⁷ gives the nine
+    twofold points of `p2` apart. A caller with a box in floating point reads its corners as
+    fractions first.
+  - **Typed results.** A `PlaneSymmetryElements` of `RotationPoint`s and `SymmetryLine`s. A line
+    is located by a coordinate doublet `Coordinates<2>` (`1/4,y`), whose constant is symcrys's
+    `point` and whose column is its `direction`. Its normal is a `Uvw<2>`, where symcrys gives the
+    record `{ lattice }`. The glide vector of a mirror line is none, where symcrys gives (0, 0).
+  - **Bound.** The number of elements a box meets, rotation points and lines together, is counted
+    exactly before any is listed, and a box that meets more than 10⁶ is
+    `Error::ElementsExceeded { count, bound }`. symcrys estimates the rotation points and the lines
+    separately, each against 10⁶, and throws a `RangeError`. A coordinate that does not fit is
+    `Error::Overflow`.
+
+  Covered by `crates/symcrys-next/tests/plane_elements_pins.rs`,
+  `crates/symcrys-next/tests/plane_elements_properties.rs` and
+  `crates/symcrys-next/src/analysis/symmetry_elements/tests.rs`.
