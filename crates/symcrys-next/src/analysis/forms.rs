@@ -17,8 +17,8 @@ use super::wyckoff::{
     orbit, point_rank, rows,
 };
 use crate::catalogue::{
-    Cache, CatalogueKey, CrystalClass, CrystalFormType, CrystalSystem, Eigensymmetry, LatticeAxes,
-    Setting,
+    Cache, CatalogueKey, CrystalClass, CrystalFormType, CrystalSystem, Dimension, Eigensymmetry,
+    FormTypes, LatticeAxes, Setting,
 };
 use crate::lattice::indices::{SymbolicIndices, reduce};
 use crate::lattice::{Change, rhombohedral_change};
@@ -38,20 +38,27 @@ pub enum HhlCondition {
 }
 
 /// One crystal form of a Wyckoff position of a crystal class, as ITA 2016 Table 3.2.3.2
-/// (pp. 745–769) prints it.
+/// (pp. 745–769) prints it. `N` is the dimension, which fixes the kind of the form
+/// ([`FormTypes`]): a [`CrystalFormType`] in three dimensions.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[must_use]
-pub struct CrystalForm {
+pub struct CrystalForm<const N: usize = 3>
+where
+    Dimension<N>: FormTypes,
+{
     letter: char,
     multiplicity: usize,
     site_symmetry: Box<str>,
     basic: bool,
-    form_type: CrystalFormType,
-    miller_indices: SymbolicIndices,
+    form_type: <Dimension<N> as FormTypes>::FormType,
+    miller_indices: SymbolicIndices<N>,
     condition: Option<HhlCondition>,
 }
 
-impl CrystalForm {
+impl<const N: usize> CrystalForm<N>
+where
+    Dimension<N>: FormTypes,
+{
     /// The Wyckoff letter of the position.
     #[must_use]
     pub fn letter(&self) -> char {
@@ -80,14 +87,14 @@ impl CrystalForm {
     }
 
     /// The kind of the form.
-    pub fn form_type(&self) -> CrystalFormType {
+    pub fn form_type(&self) -> <Dimension<N> as FormTypes>::FormType {
         self.form_type
     }
 
     /// ITA's first face, Miller indices with letters (`h,h,l`) or numbers (`1,0,0`); with hexagonal
     /// axes Bravais–Miller indices (`h,0,-h,l`). For a basic form the first face of the position.
     #[must_use]
-    pub fn miller_indices(&self) -> &SymbolicIndices {
+    pub fn miller_indices(&self) -> &SymbolicIndices<N> {
         &self.miller_indices
     }
 

@@ -12,7 +12,7 @@ use super::orbits::Direction;
 use crate::catalogue::{Cache, CrystalClass, CrystalSystem, LatticeAxes, Setting};
 use crate::error::Result;
 use crate::lattice::indices::{MillerValues, SymbolicIndices};
-use crate::lattice::{CoordinateTriplet, Hkl};
+use crate::lattice::{CoordinateTriplet, Coordinates, Hkl};
 use crate::math::normal_form::{nullspace, primitive_echelon};
 use crate::math::{Matrix, Vector};
 use crate::op::PointOp;
@@ -22,19 +22,19 @@ pub(crate) mod plane;
 pub use plane::AffineWyckoffPosition;
 
 /// One Wyckoff position of a crystal class for directions, as ITA 2016 Table 3.2.3.2 (pp. 745–769)
-/// prints it.
+/// prints it; `N` is the dimension.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[must_use]
-pub struct WyckoffPosition {
+pub struct WyckoffPosition<const N: usize = 3> {
     letter: char,
     multiplicity: usize,
     site_symmetry: Box<str>,
-    coordinates: Box<[CoordinateTriplet]>,
-    miller_indices: SymbolicIndices,
+    coordinates: Box<[Coordinates<N>]>,
+    miller_indices: SymbolicIndices<N>,
     site_symmetry_operations: Box<[usize]>,
 }
 
-impl WyckoffPosition {
+impl<const N: usize> WyckoffPosition<N> {
     /// ITA's Wyckoff letter.
     #[must_use]
     pub fn letter(&self) -> char {
@@ -60,7 +60,7 @@ impl WyckoffPosition {
     /// representative point: the images of the first under the operations in their order, each
     /// once.
     #[must_use]
-    pub fn coordinates(&self) -> &[CoordinateTriplet] {
+    pub fn coordinates(&self) -> &[Coordinates<N>] {
         &self.coordinates
     }
 
@@ -68,7 +68,7 @@ impl WyckoffPosition {
     /// axes Bravais–Miller indices (`h,h,-2h,l`). [`SymbolicIndices::substitute`] gives a face
     /// with numbers.
     #[must_use]
-    pub fn miller_indices(&self) -> &SymbolicIndices {
+    pub fn miller_indices(&self) -> &SymbolicIndices<N> {
         &self.miller_indices
     }
 

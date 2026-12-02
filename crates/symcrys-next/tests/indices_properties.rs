@@ -141,7 +141,7 @@ proptest! {
         }
         let text = parts.join(",");
         let indices: SymbolicIndices = text.parse().unwrap();
-        prop_assert_eq!(indices.is_four(), four);
+        prop_assert_eq!(indices.has_i(), four);
         prop_assert_eq!(indices.to_string().parse::<SymbolicIndices>(), Ok(indices));
         let [h, k, l] = values;
         let given = MillerValues { h: Some(h), k: Some(k), l: Some(l) };
@@ -180,7 +180,7 @@ proptest! {
         let form = |x: [i64; 4]| IndexForm::new(x[0], x[1], x[2], x[3]).unwrap().to_string();
         let text = format!("{},{},{},{}", form(a), form(b), form(i), form(c));
         let indices: SymbolicIndices = text.parse().unwrap();
-        prop_assert!(indices.is_four());
+        prop_assert!(indices.has_i());
         let [h, k, l] = values;
         let given = MillerValues { h: Some(h), k: Some(k), l: Some(l) };
         let face = [a, b, c].map(|[x, y, z, d]| x * h + y * k + z * l + d);
