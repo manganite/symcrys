@@ -17,6 +17,6 @@ pub use descriptions::{
 };
 pub use elements::lattice_symmetry_directions;
 pub use forms::{CrystalForm, HhlCondition};
-pub use orbits::{Direction, OrbitEntry, SiteSymmetry};
+pub use orbits::{AffineSiteSymmetry, Direction, OrbitEntry, Point, SiteSymmetry};
 pub use residual::residual_operations_of;
-pub use wyckoff::WyckoffPosition;
+pub use wyckoff::{AffineWyckoffPosition, WyckoffPosition};

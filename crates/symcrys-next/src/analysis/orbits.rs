@@ -8,6 +8,10 @@ use crate::lattice::{Hkl, Uvw};
 use crate::math::Vector;
 use crate::op::{PointOp, TimeReversal};
 
+mod plane;
+
+pub use plane::{AffineSiteSymmetry, Point};
+
 mod sealed {
     use crate::error::Result;
     use crate::op::{PointOp, TimeReversal};
@@ -95,14 +99,15 @@ pub struct SiteSymmetry {
     pub general: bool,
 }
 
-/// One direction of an orbit, with the operations that map the given direction onto it.
+/// One element of an orbit, a direction or a point, with the operations that map the given one
+/// onto it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[must_use]
 pub struct OrbitEntry<D> {
-    /// The direction, exactly as the operations give it.
+    /// The direction, exactly as the operations give it; or the point, modulo the lattice.
     pub image: D,
     /// The 0-based indices of the operations in [`operations`](Setting::operations) that map the
-    /// given direction onto it, ascending.
+    /// given direction or point onto it, ascending.
     pub operations: Vec<usize>,
 }
 

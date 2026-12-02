@@ -6,9 +6,7 @@
 //!
 //! The crate gives typed values where symcrys gives text and numbers (`tests/pins/DEVIATIONS.md`):
 //! each is written here as symcrys writes it, the crystal system and the Bravais lattice by their
-//! names, the point group and its setting as two fields, a translation as its value. The field
-//! `originSiteSymmetry` of `planeGroup` is not compared: it is the site symmetry of the origin, a
-//! question of the analysis of points.
+//! names, the point group and its setting as two fields, a translation as its value.
 
 mod common;
 
@@ -68,7 +66,7 @@ fn linear(ops: &[PointOp<2>]) -> Value {
         .collect()
 }
 
-/// `planeGroup` of symcrys without the field `originSiteSymmetry`.
+/// `planeGroup` of symcrys.
 fn plane_group_record(g: PlaneGroup) -> Value {
     let point = g.point_group();
     json!({
@@ -84,18 +82,8 @@ fn plane_group_record(g: PlaneGroup) -> Value {
             .iter()
             .map(|t| t.components().map(number).to_vec())
             .collect::<Vec<_>>(),
+        "originSiteSymmetry": g.origin_site_symmetry(),
     })
-}
-
-/// A pinned `planeGroup` record without the field `originSiteSymmetry`.
-fn without_origin(record: &Value) -> Value {
-    let mut record = record.clone();
-    record
-        .as_object_mut()
-        .expect("a plane group is a record")
-        .remove("originSiteSymmetry")
-        .expect("the record has the site symmetry of the origin");
-    record
 }
 
 fn point_group_record(p: PlanePointGroup) -> Value {
@@ -224,7 +212,7 @@ fn answer(pin: &ApiPin) -> Option<(Value, Value)> {
             .collect(),
         "planeGroup" => {
             let g = plane_group(text?).expect("a pinned key is a plane group");
-            return Some((plane_group_record(g), without_origin(&pinned)));
+            plane_group_record(g)
         }
         _ => {
             let key = text?;
@@ -234,16 +222,6 @@ fn answer(pin: &ApiPin) -> Option<(Value, Value)> {
                 point_answer(pin, plane_point_group(key)?)?
             }
         }
-    };
-    let pinned = if pin.name == "planeGroups" {
-        pinned
-            .as_array()
-            .expect("a list of plane groups")
-            .iter()
-            .map(without_origin)
-            .collect()
-    } else {
-        pinned
     };
     Some((got, pinned))
 }
@@ -366,12 +344,7 @@ fn every_pinned_call_of_the_plane_catalogue_in_the_itc_baseline_gives_what_symcr
             continue;
         };
         let question = id.split_once(": ").expect("an id names its question").1;
-        let pinned = if question == "planeGroup" {
-            without_origin(&pin["value"])
-        } else {
-            pin["value"].clone()
-        };
-        assert_eq!(got, pinned, "{id}");
+        assert_eq!(got, pin["value"], "{id}");
         *compared.entry(question.to_string()).or_default() += 1;
     }
     let expected = [

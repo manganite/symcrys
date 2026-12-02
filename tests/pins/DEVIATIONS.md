@@ -185,3 +185,26 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   angles are a list of pairs `(CellAngle::Gamma, 120.0)` and the non-acute angles `non_acute`,
   where symcrys gives strings, the record `{ gamma: 120 }` and `nonAcute`. Covered by
   `crates/symcrys-next/tests/plane_cell_pins.rs`.
+- `siteSymmetry`, `orbit` and `wyckoffPosition` of a plane group with a `{ point }`, and
+  `wyckoffPositions` of a plane group, are `site_symmetry`, `orbit`, `wyckoff_position` and
+  `wyckoff_positions` of its setting. Each of the first three takes a point of either of two kinds.
+  - **Exact point.** A `Vector<Rational, 2>` is decided exactly, without a tolerance, and its orbit
+    is exact.
+  - **Floating-point point.** A `Vector<f64, 2>` is read as symcrys reads it, within the tolerance
+    `EPSILON` or, through `site_symmetry_with`, `orbit_with` and `wyckoff_position_with`, a
+    `Tolerance<Points>`.
+  - **Coordinates of any size.** A coordinate of any finite size is taken modulo the lattice, as
+    x − ⌊x⌋ rounded once to a double, where symcrys refuses one beyond 10⁶. Beyond 2⁵³ a double is
+    an integer, and such a point is the origin.
+  - **Translations.** The site symmetry is an `AffineSiteSymmetry`. Besides the indices of its
+    operations it gives, per operation, the lattice translation t with W·x + w + t = x, which
+    symcrys keeps internal.
+  - **Orbit entries.** An entry of an orbit is an `OrbitEntry` whose `image` is the point.
+  - **Wyckoff positions.** A Wyckoff position is an `AffineWyckoffPosition<2>`, its coordinates
+    `Coordinates<2>`, where symcrys gives strings.
+  - **Origin.** `originSiteSymmetry` of `planeGroup` is `origin_site_symmetry` of the key.
+
+  Covered by `crates/symcrys-next/tests/plane_points_pins.rs`,
+  `crates/symcrys-next/tests/plane_points_properties.rs`,
+  `crates/symcrys-next/tests/plane_catalogue_pins.rs` and
+  `crates/symcrys-next/src/analysis/orbits/plane/tests.rs`.
