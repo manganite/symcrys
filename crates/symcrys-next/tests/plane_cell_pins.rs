@@ -4,17 +4,19 @@
 //!
 //! The crate gives typed and exact values (`tests/pins/DEVIATIONS.md`): the inequalities as
 //! `Inequality<2>`, the vertices as rationals, the parameters of a cell as `CellParameter` and
-//! `CellAngle`, and
-//! the fixed angles as a list of pairs, where symcrys gives triples, numbers, strings and a record.
+//! `CellAngle`, written as ITA's symbols and read also by the names symcrys gives, and the fixed
+//! angles as a list of pairs, where symcrys gives triples, numbers, strings and a record.
 
 mod common;
 
 use common::keys::plane_group;
 use common::pins::{ApiPin, Outcome, api_pins, pin_file};
+use std::str::FromStr;
+
 use serde_json::{Value, json};
 use symcrys_next::analysis::AsymmetricUnit;
 use symcrys_next::catalogue::PlaneCrystalSystem;
-use symcrys_next::lattice::{CellAngle, CellParameter, CellRestrictions};
+use symcrys_next::lattice::{CellAngle, CellParameter};
 use symcrys_next::math::Rational;
 
 /// A number as the pins write it: an integer as an integer, any other value rounded to 12
@@ -44,36 +46,28 @@ fn unit_record(unit: &AsymmetricUnit<2>) -> Value {
     })
 }
 
-fn name(p: CellParameter) -> &'static str {
-    match p {
-        CellParameter::A => "a",
-        CellParameter::B => "b",
-        CellParameter::Gamma => "gamma",
-        other => panic!("no parameter of a cell of the plane is {other:?}"),
-    }
-}
-
-/// The record symcrys gives for the restrictions on a cell of the plane.
-fn restrictions_record(r: &CellRestrictions) -> Value {
-    let names = |list: &[CellParameter]| list.iter().map(|&p| name(p)).collect::<Vec<_>>();
-    let angle_names = |list: &[CellAngle]| list.iter().map(|&a| name(a.into())).collect::<Vec<_>>();
-    let angles: serde_json::Map<String, Value> = r
-        .fixed_angles
+/// The names in a pin, read as the crate reads them: symcrys writes the angles by their names
+/// (`gamma`), which the crate reads besides ITA's symbols that it writes (`γ`).
+fn read<T>(names: &Value) -> Vec<T>
+where
+    T: FromStr + ToString + PartialEq + std::fmt::Debug,
+    T::Err: std::fmt::Debug,
+{
+    names
+        .as_array()
+        .expect("a list of names")
         .iter()
-        .map(|&(p, degrees)| {
-            assert_eq!(degrees.fract(), 0.0, "{p:?}");
-            // A whole number of degrees, as the pins write it.
-            #[allow(clippy::cast_possible_truncation)]
-            let whole = degrees as i64;
-            (name(p.into()).to_string(), json!(whole))
+        .map(|n| {
+            let name = n.as_str().expect("a name");
+            let t: T = name.parse().unwrap();
+            let written = t.to_string();
+            assert_eq!(written.parse::<T>().unwrap(), t, "{name}");
+            if name == "gamma" {
+                assert_eq!(written, "γ");
+            }
+            t
         })
-        .collect();
-    json!({
-        "parameters": names(&r.parameters),
-        "equal": r.equal.iter().map(|set| names(set)).collect::<Vec<_>>(),
-        "angles": angles,
-        "nonAcute": angle_names(&r.non_acute),
-    })
+        .collect()
 }
 
 fn system(name: &str) -> PlaneCrystalSystem {
@@ -141,11 +135,30 @@ fn every_pinned_restriction_on_a_cell_of_the_plane_gives_what_symcrys_gives() {
             continue;
         }
         let s = system(argument(&pin));
+        let r = s.cell_restrictions();
+        let pinned = value(&pin);
+        let keys: Vec<&String> = pinned.as_object().expect("a record").keys().collect();
+        assert_eq!(keys, ["angles", "equal", "nonAcute", "parameters"], "{s:?}");
         assert_eq!(
-            &restrictions_record(&s.cell_restrictions()),
-            value(&pin),
+            r.parameters,
+            read::<CellParameter>(&pinned["parameters"]),
             "{s:?}"
         );
+        let equal: Vec<Vec<CellParameter>> = pinned["equal"]
+            .as_array()
+            .expect("a list of sets")
+            .iter()
+            .map(read)
+            .collect();
+        assert_eq!(r.equal, equal, "{s:?}");
+        let angles: Vec<(CellAngle, f64)> = pinned["angles"]
+            .as_object()
+            .expect("a record of angles")
+            .iter()
+            .map(|(name, degrees)| (name.parse().unwrap(), degrees.as_f64().unwrap()))
+            .collect();
+        assert_eq!(r.fixed_angles, angles, "{s:?}");
+        assert_eq!(r.non_acute, read::<CellAngle>(&pinned["nonAcute"]), "{s:?}");
         compared += 1;
     }
     assert_eq!(compared, 4);

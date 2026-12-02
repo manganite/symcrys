@@ -61,8 +61,8 @@ impl AsymmetricUnit<2> {
     ///
     /// # Panics
     ///
-    /// Where the inequalities bound no bounded polygon, or their coefficients are not small: a
-    /// fault of the crate's data.
+    /// Where the inequalities bound no polygon (a bounded region with three vertices or more), or
+    /// their coefficients are not small: a fault of the crate's data.
     fn new(bounds: &[[i64; 3]]) -> Self {
         let inequalities: Box<[Inequality<2>]> = bounds
             .iter()
@@ -82,9 +82,9 @@ impl AsymmetricUnit<2> {
                 }
             }
         }
-        // An unbounded region with three vertices or more is refused below: the segment from its
-        // last vertex to its first lies on no line of an inequality, since a convex region whose
-        // boundary holds that segment is closed.
+        // An unbounded region with three vertices or more is refused below: the segment between
+        // the two ends of its chain of edges is an edge of the polygon of its vertices and lies on
+        // no line of an inequality, since a convex region whose boundary holds it is bounded.
         assert!(
             vertices.len() >= 3,
             "the inequalities of an asymmetric unit bound a polygon"

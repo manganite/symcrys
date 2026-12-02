@@ -28,9 +28,8 @@ impl PlaneCrystalSystem {
     /// where g₁₁ = g₂₂ throughout it; γ is fixed where cos γ is the same for every G of it, which
     /// for the four holohedries of the plane is where g₁₂ = 0 throughout (90°) or a = b and the
     /// space is a line (cos γ = g₁₂/g₁₁, 120° for the hexagonal system); the parameters to be
-    /// determined are the others. Convention data:
-    /// an angle that the holohedry leaves free, γ of the oblique system, is taken non-acute
-    /// (ITA 2016 Table 2.1.1.1, p. 143, footnote §).
+    /// determined are the others. Convention data: an angle that the holohedry leaves free, γ of
+    /// the oblique system, is taken non-acute (ITA 2016 Table 2.1.1.1, p. 143, footnote §).
     pub fn cell_restrictions(self) -> CellRestrictions {
         use CellParameter::{A, B};
         // One row per entry g₁₁, g₁₂, g₂₂ of WᵀGW − G, linear in (g₁₁, g₁₂, g₂₂).

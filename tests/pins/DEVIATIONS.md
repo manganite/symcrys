@@ -183,4 +183,5 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   symcrys throws a `RangeError`; the parameters are `CellParameter`s and the angles `CellAngle`s,
   written as ITA's symbols (`a`, `γ`) and read also by the names symcrys gives (`gamma`); the fixed
   angles are a list of pairs `(CellAngle::Gamma, 120.0)` and the non-acute angles `non_acute`,
-  where symcrys gives strings, the record `{ gamma: 120 }` and `nonAcute`. Covered by `crates/symcrys-next/tests/plane_cell_pins.rs`.
+  where symcrys gives strings, the record `{ gamma: 120 }` and `nonAcute`. Covered by
+  `crates/symcrys-next/tests/plane_cell_pins.rs`.

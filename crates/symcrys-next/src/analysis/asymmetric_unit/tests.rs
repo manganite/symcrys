@@ -80,6 +80,14 @@ fn an_unbounded_region_with_three_vertices_is_a_fault_of_the_data() {
 }
 
 #[test]
+#[should_panic(expected = "every edge of an asymmetric unit lies on one of its inequalities")]
+fn an_unbounded_region_open_downwards_is_a_fault_of_the_data() {
+    // y ≤ 1, y ≤ x + 1, y ≤ 2x + 2, y ≤ 2 − x: the vertices −1,0; 0,1; 1,1, open downwards, so
+    // that the segment between the ends of the chain is the edge from the first to the second.
+    let _ = AsymmetricUnit::new(&[[-2, 1, 2], [-1, 1, 1], [0, 1, 1], [1, 1, 2]]);
+}
+
+#[test]
 fn every_asymmetric_unit_is_a_convex_polygon_on_its_inequalities() {
     for group in PlaneGroup::ALL {
         let unit = group.default_setting().asymmetric_unit();
@@ -144,50 +152,73 @@ fn gcd(a: u64, b: u64) -> u64 {
     if b == 0 { a } else { gcd(b, a % b) }
 }
 
+/// Whether two convex polygons, each given by its vertices in order, have no inner point in
+/// common: some line through an edge of one of them has the other on or beyond it (the theorem of
+/// the separating axis for convex polygons). Exact.
+fn without_common_inside(p: &[Vector<Rational, 2>], q: &[Vector<Rational, 2>]) -> bool {
+    let separates = |a: &[Vector<Rational, 2>], b: &[Vector<Rational, 2>]| {
+        (0..a.len()).any(|i| {
+            let (s, t) = (&a[i], &a[(i + 1) % a.len()]);
+            // The side of the edge line on which a lies, from a vertex of a off that line.
+            let own = a
+                .iter()
+                .map(|x| turn(s, t, x).signum())
+                .find(|&side| side != 0)
+                .unwrap();
+            b.iter().all(|x| turn(s, t, x).signum() * own <= 0)
+        })
+    };
+    separates(p, q) || separates(q, p)
+}
+
 #[test]
-fn no_other_operation_maps_a_point_inside_an_asymmetric_unit_inside_it() {
-    // Inside points: the centroid of the vertices and the midpoints between it and each vertex.
-    // Their images under every operation of the cell other than the identity, with every lattice
-    // translation that can bring them back near the cell, lie outside or on the boundary.
+fn the_images_of_an_asymmetric_unit_under_the_other_operations_do_not_overlap_it() {
+    // Every operation of the cell with every lattice translation, except the identity without
+    // one, maps the unit onto a polygon that has no inner point in common with it: with the area
+    // of the cell over the number of operations, the unit is a fundamental region. The images of
+    // a unit in [0, 1]² lie in [−2, 3)², so translations in [−3, 3]² reach every image that can
+    // meet it.
     for group in PlaneGroup::ALL {
         let setting = group.default_setting();
-        let unit = setting.asymmetric_unit();
-        let v = unit.vertices();
-        let n = i64::try_from(v.len()).unwrap();
-        let centroid = v.iter().fold(point(r(0, 1), r(0, 1)), |sum, p| {
-            sum.checked_add(p).unwrap()
-        });
-        let centroid = centroid.map(|c| c.checked_div(r(n, 1)).unwrap());
-        let mut inside = vec![centroid];
-        inside.extend(v.iter().map(|p| {
-            centroid
-                .checked_add(p)
-                .unwrap()
-                .map(|c| c.checked_div(r(2, 1)).unwrap())
-        }));
-        let strictly_inside = |p: &Vector<Rational, 2>| {
-            unit.inequalities()
-                .iter()
-                .all(|e| excess(e, p).signum() < 0)
-        };
+        let unit = setting.asymmetric_unit().vertices();
         assert_eq!(setting.operations()[0], crate::op::AffineOp::identity());
-        for p in &inside {
-            assert!(strictly_inside(p), "{group:?}: {p:?}");
-            for (k, op) in setting.operations().iter().enumerate() {
-                let image = op.point(p).unwrap();
-                for i in -3..=3 {
-                    for j in -3..=3 {
-                        if k == 0 && i == 0 && j == 0 {
-                            continue;
-                        }
-                        let shifted = image.checked_add(&point(r(i, 1), r(j, 1))).unwrap();
-                        assert!(
-                            !strictly_inside(&shifted),
-                            "{group:?}: operation {k} + ({i}, {j}) maps {p:?} inside"
-                        );
+        for (k, op) in setting.operations().iter().enumerate() {
+            let image: Vec<Vector<Rational, 2>> =
+                unit.iter().map(|v| op.point(v).unwrap()).collect();
+            for i in -3..=3 {
+                for j in -3..=3 {
+                    if k == 0 && i == 0 && j == 0 {
+                        continue;
                     }
+                    let shift = point(r(i, 1), r(j, 1));
+                    let shifted: Vec<Vector<Rational, 2>> = image
+                        .iter()
+                        .map(|v| v.checked_add(&shift).unwrap())
+                        .collect();
+                    assert!(
+                        without_common_inside(unit, &shifted),
+                        "{group:?}: operation {k} + ({i}, {j}) overlaps the unit"
+                    );
                 }
             }
         }
     }
+}
+
+#[test]
+fn polygons_that_overlap_have_a_common_inside_and_those_that_touch_have_none() {
+    let square = |x: i64, y: i64| {
+        [(0, 0), (2, 0), (2, 2), (0, 2)].map(|(a, b)| point(r(x + a, 1), r(y + b, 1)))
+    };
+    assert!(!without_common_inside(&square(0, 0), &square(1, 1)));
+    assert!(without_common_inside(&square(0, 0), &square(2, 0)));
+    assert!(without_common_inside(&square(0, 0), &square(2, 2)));
+    // A triangle with its corner inside the square, its edges crossing none of the square's lines
+    // as a separating line.
+    let triangle = [
+        point(r(1, 1), r(1, 1)),
+        point(r(5, 1), r(-1, 1)),
+        point(r(5, 1), r(3, 1)),
+    ];
+    assert!(!without_common_inside(&square(0, 0), &triangle));
 }
