@@ -7,7 +7,9 @@ pub(crate) use cells::{Change, rhombohedral_change};
 mod change;
 mod coordinates;
 
-pub use cell::{CellAngles, CellParameters, Lattice, PlaneCellParameters};
+pub use cell::{
+    CellAngles, CellParameter, CellParameters, CellRestrictions, Lattice, PlaneCellParameters,
+};
 pub use cells::{
     BodyCentredTetragonalCell, BravaisLattice, CellChoice, CentredCubicCell,
     CentredOrthorhombicCell, HexagonalCell, LatticeCell, MonoclinicCell, OrthorhombicSetting,

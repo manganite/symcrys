@@ -9,6 +9,7 @@
 
 #![allow(clippy::used_underscore_items)]
 
+mod cell;
 mod data;
 
 use super::{Cache, CatalogueKey, Setting, sealed, select};
@@ -300,6 +301,12 @@ impl Setting<PlaneGroup> {
     #[must_use]
     pub fn generators(self) -> &'static [AffineOp<2>] {
         &self.entry().generators
+    }
+
+    /// ITA's inequalities of the asymmetric unit, `[a, b, c]` for a·x + b·y ≤ c in the basis of
+    /// the conventional cell, in their printed order: convention data.
+    pub(crate) fn asymmetric_unit_bounds(self) -> &'static [[i64; 3]] {
+        data::plane_group(self.key).asymmetric_unit
     }
 }
 

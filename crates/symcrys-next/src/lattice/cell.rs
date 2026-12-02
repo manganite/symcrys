@@ -65,6 +65,45 @@ pub struct PlaneCellParameters {
     pub gamma: f64,
 }
 
+/// A parameter of a cell: an edge length or an angle, in the order of ITA 2016 Table 2.1.1.1
+/// (p. 143).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[must_use]
+pub enum CellParameter {
+    /// The length of a.
+    A,
+    /// The length of b.
+    B,
+    /// The length of c.
+    C,
+    /// The angle α between b and c.
+    Alpha,
+    /// The angle β between a and c.
+    Beta,
+    /// The angle γ between a and b.
+    Gamma,
+}
+
+/// The restrictions on the parameters of the conventional cell of a crystal system, as ITA 2016
+/// Table 2.1.1.1 (p. 143) gives them: the parameters to be determined, the parameters that are
+/// equal, the angles the system fixes, and the angles conventionally taken non-acute. Each list
+/// is in the order of [`CellParameter`].
+#[derive(Debug, Clone, PartialEq)]
+#[must_use]
+pub struct CellRestrictions {
+    /// The parameters to be determined: those of the cell that the others do not give (`a` for
+    /// the square system, where b = a and γ = 90°).
+    pub parameters: Vec<CellParameter>,
+    /// The sets of parameters that are equal (`[[A, B]]` for the square system).
+    pub equal: Vec<Vec<CellParameter>>,
+    /// The angles the system fixes, with their values in degrees (`[(Gamma, 120.0)]` for the
+    /// hexagonal system of the plane).
+    pub fixed_angles: Vec<(CellParameter, f64)>,
+    /// The angles to be determined that are conventionally taken non-acute, at least 90° (`γ` of
+    /// the oblique system of the plane).
+    pub non_acute: Vec<CellParameter>,
+}
+
 impl PlaneCellParameters {
     /// The lattice of the cell of the plane: a along x, b at the angle γ from it with y > 0;
     /// a = (a, 0), b = (b cos γ, b sin γ).

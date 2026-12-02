@@ -217,3 +217,35 @@ fn the_settings_of_the_point_groups_are_the_primitive_symmorphic_plane_groups_in
         }
     }
 }
+
+const SYSTEMS: &str = include_str!("../../../../../references/itc/vol-a-table-2.1.1.1.md");
+
+#[test]
+fn the_holohedry_of_a_crystal_system_is_its_group_in_a_full_box_of_table_2_1_1_1() {
+    // The rows of the section "Two dimensions": "| Oblique (monoclinic) | m | Oblique | 1, 2 (H) | …".
+    let rows: Vec<Vec<&str>> = SYSTEMS
+        .split("## Two dimensions")
+        .nth(1)
+        .unwrap()
+        .lines()
+        .filter(|l| l.starts_with("| ") && !l.starts_with("| Crystal family"))
+        .map(|l| l.split('|').map(str::trim).collect())
+        .collect();
+    assert_eq!(rows.len(), 4);
+    for row in rows {
+        let system = match row[3] {
+            "Oblique" => PlaneCrystalSystem::Oblique,
+            "Rectangular" => PlaneCrystalSystem::Rectangular,
+            "Square" => PlaneCrystalSystem::Square,
+            "Hexagonal" => PlaneCrystalSystem::Hexagonal,
+            other => panic!("no crystal system of the plane {other}"),
+        };
+        let boxed: Vec<&str> = row[4]
+            .split(", ")
+            .filter_map(|g| g.strip_suffix(" (H)"))
+            .collect();
+        let holohedry = system.holohedry();
+        assert_eq!(boxed, [holohedry.to_string()], "{system:?}");
+        assert_eq!(holohedry.laue_class(), holohedry, "{system:?}");
+    }
+}
