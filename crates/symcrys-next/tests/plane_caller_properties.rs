@@ -1,0 +1,242 @@
+//! Laws of a caller's group of the plane, on generated input: the plane group of the catalogue in
+//! another origin and orientation, given by any generators in any order, is identified, and the
+//! change of coordinates found carries the catalogue's operations onto it; the site symmetry of a
+//! point of the catalogue's coordinates corresponds to that of its image; the catalogue's own
+//! operations give the catalogue's site symmetry for points in floating point; and a group in a
+//! basis with entries near the end of the integers gives the right answer or an overflow, never a
+//! panic.
+
+use proptest::prelude::*;
+use symcrys_next::Error;
+use symcrys_next::analysis::AffineSiteSymmetry;
+use symcrys_next::catalogue::{CatalogueKey, PlaneCrystalSystem, PlaneGroup};
+use symcrys_next::group::AffineGroup;
+use symcrys_next::lattice::CoordinateChange;
+use symcrys_next::math::{Matrix, Rational, Vector};
+use symcrys_next::op::AffineOp;
+use symcrys_next::tolerances::{Points, Tolerance};
+
+fn group() -> impl Strategy<Value = PlaneGroup> {
+    prop::sample::select(PlaneGroup::ALL.to_vec())
+}
+
+fn rational(max_den: i64) -> impl Strategy<Value = Rational> {
+    (1..=max_den).prop_flat_map(|d| (0..d).prop_map(move |n| Rational::new(n, d).unwrap()))
+}
+
+fn shift() -> impl Strategy<Value = Vector<Rational, 2>> {
+    prop_oneof![
+        3 => prop::array::uniform2(rational(12)),
+        1 => prop::array::uniform2(rational(1_000_003)),
+    ]
+    .prop_map(Vector::new)
+}
+
+const QUARTER_TURN: [[i64; 2]; 2] = [[0, -1], [1, 0]];
+
+/// The operations of the default setting changed by (P, p).
+fn changed(group: PlaneGroup, change: &CoordinateChange<2>) -> Vec<AffineOp<2>> {
+    group
+        .default_setting()
+        .operations()
+        .iter()
+        .map(|op| op.transformed(change).unwrap())
+        .collect()
+}
+
+/// Whether two operations are equal modulo ℤ².
+fn same_coset(a: &AffineOp<2>, b: &AffineOp<2>) -> bool {
+    a.linear_part() == b.linear_part()
+        && a.translation_part().fract() == b.translation_part().fract()
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(256))]
+
+    #[test]
+    fn a_plane_group_in_another_origin_and_orientation_is_identified(
+        group in group(),
+        turn in any::<bool>(),
+        p in shift(),
+        order in any::<prop::sample::Index>(),
+        keep in prop::collection::vec(any::<bool>(), 24),
+    ) {
+        let rectangular = group.crystal_system() == PlaneCrystalSystem::Rectangular;
+        let linear = if turn && rectangular { Matrix::new(QUARTER_TURN) } else { Matrix::identity() };
+        let change = CoordinateChange::new(linear.to_rational().unwrap(), p).unwrap();
+        let mut ops = changed(group, &change);
+        // A rotation of the list and a subset of it as generators.
+        let n = ops.len();
+        ops.rotate_left(order.index(n));
+        let generators: Vec<AffineOp<2>> =
+            ops.iter().zip(&keep).filter(|(_, k)| **k).map(|(op, _)| *op).collect();
+        // Generators of a subgroup are replaced by the whole list.
+        let mut caller = AffineGroup::new(&generators).unwrap();
+        if caller.reduced_operations().len() < n {
+            caller = AffineGroup::new(&ops).unwrap();
+        }
+        let elements = caller.reduced_operations();
+        let found = caller.plane_group().unwrap();
+        prop_assert_eq!(found.key(), group);
+        let own = group.default_setting().operations();
+        for (i, &j) in found.correspondence().iter().enumerate() {
+            let image = own[j].transformed(found.change()).unwrap();
+            prop_assert!(same_coset(&image, &elements[i]), "{:?} {:?}", image, elements[i]);
+        }
+        let identity = *found.change() == CoordinateChange::identity();
+        prop_assert_eq!(found.setting().is_some(), identity);
+        if linear == Matrix::identity() && p == Vector::zero() {
+            prop_assert!(identity);
+        }
+        let shift = found.change().origin_shift().exact().unwrap();
+        prop_assert!(shift.components().iter().all(|c| *c >= Rational::ZERO && *c < Rational::integer(1).unwrap()));
+    }
+
+    #[test]
+    fn the_site_symmetry_of_a_point_corresponds_to_that_of_its_image(
+        group in group(),
+        p in prop::array::uniform2(rational(12)).prop_map(Vector::new),
+        x in prop::array::uniform2(rational(24)).prop_map(Vector::new),
+    ) {
+        let change = CoordinateChange::new(Matrix::identity(), p).unwrap();
+        let caller = AffineGroup::new(&changed(group, &change)).unwrap();
+        let found = caller.plane_group().unwrap();
+        let setting = group.default_setting();
+        let own = setting.site_symmetry(x).unwrap();
+        // x in the new coordinates.
+        let image = change.point(&x).unwrap();
+        let site = caller.site_symmetry(image).unwrap();
+        // The correspondence of the change found need not be that of the change made, both
+        // being changes onto the group: compare the orders of the sites, and the images.
+        prop_assert_eq!(site.operations.len(), own.operations.len());
+        prop_assert_eq!(site.multiplicity, own.multiplicity);
+        let orbit = caller.orbit(image).unwrap();
+        prop_assert_eq!(orbit.len(), own.multiplicity);
+        for entry in &orbit {
+            for &i in &entry.operations {
+                let moved = caller.reduced_operations()[i].point(&image).unwrap().fract();
+                prop_assert_eq!(moved, entry.image);
+            }
+        }
+        prop_assert_eq!(found.key(), group);
+    }
+
+    #[test]
+    fn the_catalogue_operations_give_the_catalogue_site_symmetry_in_floating_point(
+        group in group(),
+        x in prop::array::uniform2(-2.0..2.0f64),
+        tolerance in prop_oneof![Just(1e-5), 1e-4..0.05f64],
+    ) {
+        let setting = group.default_setting();
+        let caller = AffineGroup::new(setting.operations()).unwrap();
+        let point = Vector::new(x);
+        let t = Tolerance::<Points>::new(tolerance).unwrap();
+        let site: AffineSiteSymmetry<2, Vector<f64, 2>> = caller.site_symmetry_with(point, t).unwrap();
+        let own = setting.site_symmetry_with(point, t).unwrap();
+        prop_assert_eq!(&site.operations, &own.operations);
+        prop_assert_eq!(&site.translations, &own.translations);
+        prop_assert_eq!(site.multiplicity, own.multiplicity);
+        for k in 0..2 {
+            prop_assert!((site.point[k] - own.point[k]).abs() < 1e-12, "{:?} {:?}", site, own);
+        }
+        let orbit = caller.orbit_with(point, t).unwrap();
+        let own_orbit = setting.orbit_with(point, t).unwrap();
+        prop_assert_eq!(orbit.len(), own_orbit.len());
+        for (a, b) in orbit.iter().zip(&own_orbit) {
+            prop_assert_eq!(&a.operations, &b.operations);
+            for k in 0..2 {
+                let d = a.image[k] - b.image[k];
+                prop_assert!((d - d.round()).abs() < 1e-12, "{:?} {:?}", a, b);
+            }
+        }
+    }
+
+    #[test]
+    fn a_group_in_a_basis_of_large_entries_gives_the_right_answer_or_an_overflow(
+        group in group(),
+        n in prop_oneof![1i64..100, 1_000_000i64..1_100_000_000],
+        x in prop::array::uniform2(rational(12)).prop_map(Vector::new),
+        point in prop::array::uniform2(0.0..1.0f64).prop_map(Vector::new),
+    ) {
+        // P = [[n, n + 1], [n − 1, n]], det P = 1: a basis of the same lattice.
+        let linear = Matrix::new([[n, n + 1], [n - 1, n]]).to_rational().unwrap();
+        let change = CoordinateChange::of_basis(linear).unwrap();
+        let ops = match group
+            .default_setting()
+            .operations()
+            .iter()
+            .map(|op| op.transformed(&change))
+            .collect::<Result<Vec<_>, _>>()
+        {
+            Ok(ops) => ops,
+            Err(e) => {
+                prop_assert!(matches!(e, Error::Overflow { .. }), "{:?}", e);
+                return Ok(());
+            }
+        };
+        let caller = AffineGroup::new(&ops).unwrap();
+        prop_assert_eq!(caller.point_group().key(), group.point_group().key());
+        let own = group.default_setting().site_symmetry(x).unwrap();
+        match caller.site_symmetry(change.point(&x).unwrap()) {
+            Ok(site) => {
+                prop_assert_eq!(&site.operations, &own.operations);
+                prop_assert_eq!(site.multiplicity, own.multiplicity);
+            }
+            Err(e) => prop_assert!(matches!(e, Error::Overflow { .. }), "{:?}", e),
+        }
+        match caller.site_symmetry(point) {
+            Ok(site) => prop_assert_eq!(site.operations.len() * site.multiplicity, ops.len()),
+            Err(e) => prop_assert!(matches!(e, Error::Overflow { .. }), "{:?}", e),
+        }
+        let oblique = group.crystal_system() == PlaneCrystalSystem::Oblique;
+        match caller.plane_group() {
+            Ok(found) => prop_assert!(oblique && found.key() == group, "{:?}", found.key()),
+            Err(e) => prop_assert!(matches!(e, Error::NotConventional(_)), "{:?}", e),
+        }
+    }
+}
+
+#[test]
+fn an_overflow_of_a_product_reaches_the_caller() {
+    // Two twofold rotations whose translations have coprime denominators near 2⁶²: their product
+    // is a translation of a denominator near 2¹²⁴.
+    let big = (1_i64 << 62) - 1;
+    let other = (1_i64 << 62) - 3;
+    let rotation = |d| {
+        AffineOp::new(
+            Matrix::new([[-1, 0], [0, -1]]),
+            Vector::new([Rational::new(1, d).unwrap(), Rational::ZERO]),
+            symcrys_next::op::NonMagnetic,
+        )
+        .unwrap()
+    };
+    assert!(matches!(
+        AffineGroup::new(&[rotation(big), rotation(other)]),
+        Err(Error::Overflow { .. })
+    ));
+    let identity = AffineOp::identity();
+    assert!(matches!(
+        AffineGroup::new(&[identity, rotation(big), rotation(other)]),
+        Err(Error::Overflow { .. })
+    ));
+}
+
+#[test]
+fn a_translation_is_read_as_the_fraction_it_is_with_no_tolerance() {
+    // A glide reflection by 1/3 squares to a translation by 2/3: three cosets of ℤ², a supercell.
+    let glide = |t: Rational| {
+        AffineOp::new(
+            Matrix::new([[-1, 0], [0, 1]]),
+            Vector::new([Rational::ZERO, t]),
+            symcrys_next::op::NonMagnetic,
+        )
+        .unwrap()
+    };
+    let third = AffineGroup::new(&[glide(Rational::new(1, 3).unwrap())]).unwrap();
+    assert_eq!(third.reduced_operations().len(), 6);
+    // 333333/1000000 is not 1/3: its translations modulo ℤ² exceed the bound.
+    assert!(matches!(
+        AffineGroup::new(&[glide(Rational::new(333_333, 1_000_000).unwrap())]),
+        Err(Error::OrderExceeded { .. })
+    ));
+}

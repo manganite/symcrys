@@ -6,6 +6,7 @@
 pub mod keys;
 pub mod markdown;
 pub mod pins;
+pub mod plane;
 
 use std::path::{Path, PathBuf};
 
