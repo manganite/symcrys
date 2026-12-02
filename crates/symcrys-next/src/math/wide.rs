@@ -537,6 +537,28 @@ impl BigInt {
         Self::normalized(v < 0, vec![v.unsigned_abs()])
     }
 
+    /// The exact value of an `i128`.
+    #[allow(clippy::cast_possible_truncation)]
+    pub(crate) fn from_i128(v: i128) -> Self {
+        let m = v.unsigned_abs();
+        Self::normalized(v < 0, vec![m as u64, (m >> 64) as u64])
+    }
+
+    /// The number of bits of the magnitude, 0 for zero.
+    pub(crate) fn bits(&self) -> u64 {
+        u64::from(bit_length(&self.magnitude))
+    }
+
+    /// The magnitude as a `u128`, if it fits.
+    pub(crate) fn magnitude_u128(&self) -> Option<u128> {
+        match self.magnitude[..] {
+            [] => Some(0),
+            [a] => Some(u128::from(a)),
+            [a, b] => Some(u128::from(a) | (u128::from(b) << 64)),
+            _ => None,
+        }
+    }
+
     pub(crate) fn is_zero(&self) -> bool {
         self.magnitude.is_empty()
     }

@@ -8,8 +8,10 @@ use crate::lattice::{Hkl, Uvw};
 use crate::math::Vector;
 use crate::op::{PointOp, TimeReversal};
 
+mod caller;
 mod plane;
 
+pub use caller::Site;
 pub use plane::{AffineSiteSymmetry, Point};
 
 mod sealed {

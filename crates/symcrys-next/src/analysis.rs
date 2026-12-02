@@ -6,6 +6,7 @@ pub mod asymmetric_unit;
 pub mod descriptions;
 pub(crate) mod elements;
 pub mod forms;
+pub mod identification;
 pub mod orbits;
 pub mod residual;
 pub mod wyckoff;
@@ -17,6 +18,7 @@ pub use descriptions::{
 };
 pub use elements::lattice_symmetry_directions;
 pub use forms::{CrystalForm, HhlCondition};
-pub use orbits::{AffineSiteSymmetry, Direction, OrbitEntry, Point, SiteSymmetry};
+pub use identification::{AffineIdentified, LinearIdentified};
+pub use orbits::{AffineSiteSymmetry, Direction, OrbitEntry, Point, Site, SiteSymmetry};
 pub use residual::residual_operations_of;
 pub use wyckoff::{AffineWyckoffPosition, WyckoffPosition};

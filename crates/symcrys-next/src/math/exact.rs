@@ -103,6 +103,129 @@ impl BigFraction {
     pub(crate) fn is_integer(&self) -> bool {
         self.num.div_rem_euclid(&self.den).1.is_zero()
     }
+
+    /// The exact value of an integer.
+    pub(crate) fn integer(n: &BigInt) -> Self {
+        Self {
+            num: n.clone(),
+            den: BigInt::from_i64(1),
+        }
+    }
+
+    /// The exact value of a finite `f64`, m·2^e with an integer m.
+    ///
+    /// # Panics
+    ///
+    /// For a number that is not finite, a fault of the caller in the crate.
+    pub(crate) fn from_f64(x: f64) -> Self {
+        assert!(x.is_finite(), "only a finite number has an exact value");
+        let bits = x.to_bits();
+        let negative = bits >> 63 == 1;
+        let exponent = i32::try_from((bits >> 52) & 0x7ff).expect("11 bits");
+        let fraction = bits & ((1 << 52) - 1);
+        // A subnormal number is fraction·2^(−1074); a normal one (2⁵² + fraction)·2^(e − 1075).
+        let (m, e) = if exponent == 0 {
+            (fraction, -1074)
+        } else {
+            (fraction | (1 << 52), exponent - 1075)
+        };
+        let m = BigInt::from_i64(i64::try_from(m).expect("53 bits"));
+        let m = if negative { m.neg() } else { m };
+        let one = BigInt::from_i64(1);
+        if e >= 0 {
+            Self {
+                num: m.shl(e.unsigned_abs()),
+                den: one,
+            }
+        } else {
+            Self {
+                num: m,
+                den: one.shl(e.unsigned_abs()),
+            }
+        }
+    }
+
+    /// The nearest `f64`, ties to even, where it lies in the normal range; a number of the
+    /// subnormal range is rounded twice, to 53 bits and then to the subnormal grid, and one beyond
+    /// `f64::MAX` gives an infinity.
+    pub(crate) fn to_f64(&self) -> f64 {
+        if self.num.is_zero() {
+            return 0.0;
+        }
+        // The quotient scaled by 2^k to 66 or 67 bits, the remainder a sticky bit below them.
+        let shift = 66 - (i128::from(self.num.bits()) - i128::from(self.den.bits()));
+        let shift = i32::try_from(shift).unwrap_or(i32::MAX);
+        let (a, b) = if shift >= 0 {
+            (self.num.abs().shl(shift.unsigned_abs()), self.den.clone())
+        } else {
+            (self.num.abs(), self.den.shl(shift.unsigned_abs()))
+        };
+        let (q, r) = a.div_rem_euclid(&b);
+        let mut q = q.magnitude_u128().expect("a quotient of at most 67 bits");
+        let length = 128 - q.leading_zeros();
+        let extra = length.saturating_sub(64);
+        let sticky = !r.is_zero() || q & ((1 << extra) - 1) != 0;
+        q >>= extra;
+        q |= u128::from(sticky);
+        #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+        let mantissa = (q as u64) as f64;
+        let value = scale(mantissa, i64::from(extra) - i64::from(shift));
+        if self.num.is_negative() {
+            -value
+        } else {
+            value
+        }
+    }
+
+    /// The order of the two values.
+    pub(crate) fn cmp_value(&self, other: &Self) -> std::cmp::Ordering {
+        self.num.mul(&other.den).cmp(&other.num.mul(&self.den))
+    }
+
+    /// The magnitude.
+    pub(crate) fn abs(&self) -> Self {
+        Self {
+            num: self.num.abs(),
+            den: self.den.clone(),
+        }
+    }
+
+    /// self − ⌊self⌋, in [0, 1).
+    pub(crate) fn fract(&self) -> Self {
+        self.minus_multiple(&self.floor_quotient(1), 1)
+    }
+
+    /// The distance to the nearest integer, in [0, 1/2].
+    pub(crate) fn distance_to_integer(&self) -> Self {
+        let f = self.fract();
+        let rest = Self::integer(&BigInt::from_i64(1)).sub(&f);
+        if f.cmp_value(&rest) == std::cmp::Ordering::Greater {
+            rest
+        } else {
+            f
+        }
+    }
+
+    /// The integer the fraction is, if it is one and fits an `i64`.
+    pub(crate) fn to_i64(&self) -> Option<i64> {
+        let (q, r) = self.num.div_rem_euclid(&self.den);
+        if r.is_zero() { q.to_i64() } else { None }
+    }
+}
+
+/// x·2^e, exact where the result lies in the normal range.
+fn scale(mut x: f64, mut e: i64) -> f64 {
+    // 2^±1000 in steps keeps each factor a normal number.
+    let step = |k: i32| f64::from_bits(u64::try_from(1023 + k).expect("a normal exponent") << 52);
+    while e > 1000 {
+        x *= step(1000);
+        e -= 1000;
+    }
+    while e < -1000 {
+        x *= step(-1000);
+        e += 1000;
+    }
+    x * step(i32::try_from(e).expect("within ±1000"))
 }
 
 pub(crate) type Rows<const N: usize> = [[BigFraction; N]; N];

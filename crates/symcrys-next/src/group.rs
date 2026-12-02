@@ -5,8 +5,14 @@
 //! they are, affine operations with the translation reduced modulo a lattice of translations, so
 //! that a plane group is a finite group modulo ℤ² and a frieze group modulo ℤ×{0}. Elements are
 //! referred to by their index in the list, a `u16`.
+//!
+//! The group type itself is internal; a caller's exact operations of a group with a lattice of
+//! translations are an [`AffineGroup`].
 
+mod caller;
 pub(crate) mod translations;
+
+pub use caller::AffineGroup;
 
 use std::collections::HashMap;
 use std::fmt::Debug;
@@ -148,7 +154,7 @@ impl<const N: usize, T: TimeReversal> Law for AffineLaw<N, T> {
 
 /// A finite group: its elements under a [`Law`], canonical and distinct, with their inverses and,
 /// computed on first use, the product table.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Group<L: Law> {
     law: L,
     elements: Vec<L::Element>,

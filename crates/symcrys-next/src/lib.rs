@@ -33,4 +33,4 @@ pub mod op;
 pub mod tensor;
 pub mod tolerances;
 
-pub use error::{Error, GroupDefect, Result, ToleranceDefect};
+pub use error::{ConventionalDefect, Error, GroupDefect, Result, ToleranceDefect};

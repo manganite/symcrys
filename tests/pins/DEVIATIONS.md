@@ -224,3 +224,39 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   Covered by `crates/symcrys-next/tests/plane_point_forms_pins.rs`,
   `crates/symcrys-next/tests/plane_point_forms_properties.rs` and
   `crates/symcrys-next/src/analysis/orbits/tests.rs`.
+- A caller's operations of the plane are an `AffineGroup<2>`, closed once modulo ℤ², where symcrys
+  checks the list in each of `siteSymmetryOf`, `orbitOf`, `pointGroupOf` and `planeGroupOf`.
+  - **Exact input.** The operations are `AffineOp<2>`: integer matrices with rational
+    translations, read exactly. symcrys reads numbers, each translation as a fraction of
+    denominator at most 12 within `EPSILON`, and refuses a tolerance of a point below the deviation
+    of the numbers from the fractions read. A caller with translations in floating point reads them
+    first, with a tolerance of its own.
+  - **Closure.** A list that is not the whole group is closed, as `planeGroupOf` closes it, where
+    `siteSymmetryOf` and `orbitOf` of symcrys refuse it. Where the list is the whole group, each
+    element once modulo ℤ², it keeps its order, and the indices are the caller's, as in symcrys;
+    otherwise they are those of `reduced_operations`. An empty list is the group 1, whose identity
+    has the index 0, where symcrys gives no index. The group is bounded by 240 elements
+    (`Error::OrderExceeded`), so a translation of any denominator is taken, also one that makes a
+    supercell, as long as the group stays within the bound.
+  - **Site symmetry of a point in floating point.** It is decided exactly for the numbers given:
+    the point is the binary fraction it is, and the elements and their distances are exact, where
+    symcrys measures in doubles. Both give the same answer away from the boundary of the tolerance;
+    for matrices with large entries, where doubles lose the position of a point in its cell, the
+    crate's answer holds.
+  - **Directions and edges.** `site_symmetry` and `orbit` take a `Uvw<2>` or an `Hkl<2>`, where
+    symcrys tells them apart by the field `uv` or `hk`.
+  - **Identification.** `point_group` gives a `LinearIdentified<PlanePointGroup>`: the key, and
+    where the linear parts are those of a setting, the setting with the correspondence of the
+    elements to its operations. `plane_group` gives an `AffineIdentified<PlaneGroup, 2>`: the key,
+    the setting where the operations are those of the catalogue modulo ℤ², and in every case a
+    change of coordinates (P, p) that carries the catalogue's operations onto the caller's, with
+    the correspondence. symcrys gives the key and the setting only. Operations in no conventional
+    cell are `Error::NotConventional`, with the translation or the linear parts at fault, where
+    symcrys throws a `RangeError`.
+  - **Descriptions.** `describeOperationsOf` is `AffineOp::describe` of each operation, and
+    `AffineGroup::describe_operations` of the elements of a group.
+
+  Covered by `crates/symcrys-next/tests/plane_caller_pins.rs`,
+  `crates/symcrys-next/tests/plane_caller_properties.rs`,
+  `crates/symcrys-next/src/analysis/identification/tests.rs` and
+  `crates/symcrys-next/src/analysis/orbits/caller/tests.rs`.
