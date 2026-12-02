@@ -157,3 +157,19 @@ fn the_directions_and_edges_of_the_plane_are_decided_by_the_same_rule() {
     assert_eq!(site_symmetry(group, far).unwrap().multiplicity, 3);
     assert!(matches!(orbit(group, far), Err(Error::Overflow { .. })));
 }
+
+#[test]
+fn the_zero_vector_is_no_direction_and_no_edge_of_a_plane_point_group() {
+    use crate::catalogue::PlanePointGroup;
+    for &group in PlanePointGroup::ALL {
+        let s = group.default_setting();
+        assert!(matches!(
+            s.site_symmetry(Uvw([0, 0])),
+            Err(Error::ZeroVector { .. })
+        ));
+        assert!(matches!(
+            s.orbit(Hkl([0, 0])),
+            Err(Error::ZeroVector { .. })
+        ));
+    }
+}

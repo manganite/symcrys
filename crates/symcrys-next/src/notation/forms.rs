@@ -4,7 +4,7 @@ use std::fmt;
 use std::str::FromStr;
 
 use crate::analysis::HhlCondition;
-use crate::catalogue::{CrystalFormType, Eigensymmetry};
+use crate::catalogue::{CrystalFormType, Eigensymmetry, PlaneCrystalFormType};
 use crate::error::{Error, Result};
 
 impl fmt::Display for CrystalFormType {
@@ -33,6 +33,35 @@ impl FromStr for CrystalFormType {
             .ok_or_else(|| Error::Parse {
                 input: text.to_string(),
                 expected: "the key of a kind of crystal form, such as tetragonal-prism".into(),
+            })
+    }
+}
+
+impl fmt::Display for PlaneCrystalFormType {
+    /// The key: the name with its words joined by `-` (`pair-of-parallel-edges`).
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.key())
+    }
+}
+
+impl FromStr for PlaneCrystalFormType {
+    type Err = Error;
+
+    /// Reads the key as [`Display`](fmt::Display) writes it, in any case and with spaces for the
+    /// `-` (`Pair of parallel edges`), spaces around it allowed.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
+        let normal = text.trim().to_ascii_lowercase().replace(' ', "-");
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|t| t.key() == normal)
+            .ok_or_else(|| Error::Parse {
+                input: text.to_string(),
+                expected: "the key of a kind of edge form, such as pair-of-parallel-edges".into(),
             })
     }
 }
@@ -111,6 +140,16 @@ mod tests {
         for &t in CrystalFormType::ALL {
             assert_eq!(t.to_string().parse(), Ok(t));
             assert_eq!(t.eigensymmetry().to_string().parse(), Ok(t.eigensymmetry()));
+        }
+        for &t in PlaneCrystalFormType::ALL {
+            assert_eq!(t.to_string().parse(), Ok(t));
+        }
+        assert_eq!(
+            " Pair of parallel edges ".parse(),
+            Ok(PlaneCrystalFormType::PairOfParallelEdges)
+        );
+        for bad in ["pair", "pedion", "pair_of_edges", ""] {
+            assert!(bad.parse::<PlaneCrystalFormType>().is_err(), "{bad}");
         }
         for c in [HhlCondition::HSmaller, HhlCondition::HLarger] {
             assert_eq!(c.to_string().parse(), Ok(c));

@@ -11,18 +11,20 @@ use super::elements::symmetry_directions;
 use super::orbits::Direction;
 use crate::catalogue::{Cache, CrystalClass, CrystalSystem, LatticeAxes, Setting};
 use crate::error::Result;
+use crate::group::{Group, PointLaw};
 use crate::lattice::indices::{MillerValues, SymbolicIndices};
 use crate::lattice::{CoordinateTriplet, Coordinates, Hkl};
 use crate::math::normal_form::{nullspace, primitive_echelon};
 use crate::math::{Matrix, Vector};
-use crate::op::PointOp;
+use crate::op::{PointOp, TimeReversal};
 
 pub(crate) mod plane;
 
 pub use plane::AffineWyckoffPosition;
 
-/// One Wyckoff position of a crystal class for directions, as ITA 2016 Table 3.2.3.2 (pp. 745–769)
-/// prints it; `N` is the dimension.
+/// One Wyckoff position of a point group for directions: of a crystal class as ITA 2016 Table
+/// 3.2.3.2 (pp. 745–769) prints it; in the plane (`N` = 2), of a plane point group for the
+/// directions and edges, as ITA 2016 Table 3.2.3.1 (pp. 742–744) prints it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[must_use]
 pub struct WyckoffPosition<const N: usize = 3> {
@@ -35,13 +37,32 @@ pub struct WyckoffPosition<const N: usize = 3> {
 }
 
 impl<const N: usize> WyckoffPosition<N> {
+    /// A position from the parts its computation gives.
+    pub(super) fn new(
+        letter: char,
+        multiplicity: usize,
+        site_symmetry: Box<str>,
+        coordinates: Box<[Coordinates<N>]>,
+        miller_indices: SymbolicIndices<N>,
+        site_symmetry_operations: Box<[usize]>,
+    ) -> Self {
+        Self {
+            letter,
+            multiplicity,
+            site_symmetry,
+            coordinates,
+            miller_indices,
+            site_symmetry_operations,
+        }
+    }
+
     /// ITA's Wyckoff letter.
     #[must_use]
     pub fn letter(&self) -> char {
         self.letter
     }
 
-    /// The number of equivalent directions, the faces of the form.
+    /// The number of equivalent directions, the faces (edges) of the form.
     #[must_use]
     pub fn multiplicity(&self) -> usize {
         self.multiplicity
@@ -50,30 +71,32 @@ impl<const N: usize> WyckoffPosition<N> {
     /// The oriented site-symmetry symbol (ITA 2016 § 2.1.3.12, p. 163): per set of symmetry
     /// directions one character per orbit of its directions under the site group that carries an
     /// element, in the order of the directions, a dot if none does (`..m`, `4m.m`); `1` for the
-    /// general position; a monoclinic one `2` or `m`, not oriented.
+    /// general position; a monoclinic one `2` or `m`, not oriented. In the plane the symbol of the
+    /// position in the symmorphic plane group of the setting (`.m.` in `m`).
     #[must_use]
     pub fn site_symmetry(&self) -> &str {
         &self.site_symmetry
     }
 
-    /// The coordinate triplets in ITA's order, one per equivalent direction, the first the
-    /// representative point: the images of the first under the operations in their order, each
-    /// once.
+    /// The coordinate triplets (doublets) in ITA's order, one per equivalent direction, the first
+    /// the representative point: the images of the first under the operations in their order,
+    /// each once.
     #[must_use]
     pub fn coordinates(&self) -> &[Coordinates<N>] {
         &self.coordinates
     }
 
-    /// ITA's first face, Miller indices with letters (`h,h,l`) or numbers (`0,0,1`); with hexagonal
-    /// axes Bravais–Miller indices (`h,h,-2h,l`). [`SymbolicIndices::substitute`] gives a face
-    /// with numbers.
+    /// ITA's first face (edge), Miller indices with letters (`h,h,l`, `h,k`) or numbers (`0,0,1`,
+    /// `1,0`); with hexagonal axes Bravais–Miller indices (`h,h,-2h,l`, `1,1,-2`).
+    /// [`SymbolicIndices::substitute`] gives a face with numbers.
     #[must_use]
     pub fn miller_indices(&self) -> &SymbolicIndices<N> {
         &self.miller_indices
     }
 
     /// The 0-based indices into the operations of the setting of the site symmetry of the first
-    /// face, for values of h, k, l that keep it in the position (3, 2, 1).
+    /// face (edge), for values of h, k, l that keep it in the position (3, 2, 1 for a face; 5, 2 for
+    /// an edge): the identity alone for the general position.
     #[must_use]
     pub fn site_symmetry_operations(&self) -> &[usize] {
         &self.site_symmetry_operations
@@ -707,29 +730,44 @@ impl Setting<CrystalClass> {
     /// Where a site symmetry is that of no position, a fault of the crate.
     pub fn wyckoff_position<D: Direction>(self, direction: D) -> Result<&'static WyckoffPosition> {
         let site = self.site_symmetry(direction)?.operations;
-        let group = self.group();
-        let table = group.table().expect("the product table of a class fits");
-        let order = group.order();
-        let product = |a: usize, b: usize| usize::from(table[a * order + b]);
-        Ok(self
-            .wyckoff_positions()
-            .iter()
-            .find(|p| {
-                (0..order).any(|g| {
-                    let inverse = usize::from(
-                        group
-                            .inverse(u16::try_from(g).expect("the order of a class is at most 48")),
-                    );
-                    let mut conjugate: Vec<usize> = site
-                        .iter()
-                        .map(|&h| product(product(g, h), inverse))
-                        .collect();
-                    conjugate.sort_unstable();
-                    conjugate[..] == p.site_symmetry_operations[..]
-                })
-            })
-            .expect("every site symmetry of a class is that of one of its positions"))
+        Ok(
+            conjugate_position(self.group(), &site, self.wyckoff_positions())
+                .expect("every site symmetry of a class is that of one of its positions"),
+        )
     }
+}
+
+/// The position among `positions` whose site symmetry, the operations that fix its first face or
+/// edge, is conjugate in the group to `site`: g·site·g⁻¹ for some g; `None` where none is.
+///
+/// # Panics
+///
+/// Where a product of two operations of the group overflows, a fault of the crate: the operations
+/// of a catalogue point group have small entries. Where an index in `site` is no operation of the
+/// group, a fault of the caller.
+pub(super) fn conjugate_position<'a, const N: usize, T: TimeReversal>(
+    group: &Group<PointLaw<N, T>>,
+    site: &[usize],
+    positions: &'a [WyckoffPosition<N>],
+) -> Option<&'a WyckoffPosition<N>> {
+    let table = group
+        .table()
+        .expect("the operations of a catalogue point group have small entries");
+    let order = group.order();
+    let product = |a: usize, b: usize| usize::from(table[a * order + b]);
+    positions.iter().find(|p| {
+        (0..order).any(|g| {
+            let inverse = usize::from(
+                group.inverse(u16::try_from(g).expect("the index of an operation fits in a u16")),
+            );
+            let mut conjugate: Vec<usize> = site
+                .iter()
+                .map(|&h| product(product(g, h), inverse))
+                .collect();
+            conjugate.sort_unstable();
+            conjugate[..] == p.site_symmetry_operations[..]
+        })
+    })
 }
 
 #[cfg(test)]

@@ -1,5 +1,7 @@
-//! The 47 kinds of crystal forms, vocabulary: their usual English names, numbers of faces and
-//! eigensymmetries, which define the names (ITA 2016 Table 3.2.1.3, pp. 724–726).
+//! The kinds of crystal forms, vocabulary: the 47 of three dimensions with their usual English
+//! names, numbers of faces and eigensymmetries, which define the names (ITA 2016 Table 3.2.1.3,
+//! pp. 724–726); the ten edge forms of the plane with their names and numbers of edges (ITA 2016
+//! Table 3.2.3.1, pp. 742–744).
 
 use super::CrystalClass;
 
@@ -26,7 +28,8 @@ mod sealed {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct Dimension<const N: usize>;
 
-/// The kinds of crystal forms of a dimension: [`CrystalFormType`] in three dimensions.
+/// The kinds of crystal forms of a dimension: [`CrystalFormType`] in three dimensions,
+/// [`PlaneCrystalFormType`] in the plane.
 ///
 /// The trait is sealed: the dimensions are those of the crate.
 pub trait FormTypes: sealed::FormTypes {
@@ -43,6 +46,111 @@ impl sealed::FormTypes for Dimension<3> {}
 
 impl FormTypes for Dimension<3> {
     type FormType = CrystalFormType;
+}
+
+impl sealed::FormTypes for Dimension<2> {}
+
+impl FormTypes for Dimension<2> {
+    type FormType = PlaneCrystalFormType;
+}
+
+/// A kind of edge form, the crystal form of a two-dimensional crystal, one of the ten of ITA 2016
+/// Table 3.2.3.1 (pp. 742–744), named after its usual name. [`ALL`](Self::ALL) holds them in the
+/// order in which they first occur among the plane point groups.
+///
+/// A kind follows from its number n of edges and whether a rotation of the lattice through 360°/n
+/// permutes them (regular: single edge, pair of parallel edges, trigon, square, hexagon).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[must_use]
+pub enum PlaneCrystalFormType {
+    /// One edge.
+    SingleEdge,
+    /// Two parallel edges, permuted by the twofold rotation of the lattice.
+    PairOfParallelEdges,
+    /// Two edges that the twofold rotation of the lattice does not permute.
+    PairOfEdges,
+    /// Four edges that no fourfold rotation of the lattice permutes.
+    Rhomb,
+    /// Four edges permuted by a fourfold rotation of the lattice.
+    Square,
+    /// Eight edges.
+    Ditetragon,
+    /// Three edges permuted by a threefold rotation of the lattice.
+    Trigon,
+    /// Six edges that no sixfold rotation of the lattice permutes.
+    Ditrigon,
+    /// Six edges permuted by a sixfold rotation of the lattice.
+    Hexagon,
+    /// Twelve edges.
+    Dihexagon,
+}
+
+impl PlaneCrystalFormType {
+    /// Every kind, in the order in which they first occur among the plane point groups.
+    pub const ALL: &'static [Self] = &[
+        Self::SingleEdge,
+        Self::PairOfParallelEdges,
+        Self::PairOfEdges,
+        Self::Rhomb,
+        Self::Square,
+        Self::Ditetragon,
+        Self::Trigon,
+        Self::Ditrigon,
+        Self::Hexagon,
+        Self::Dihexagon,
+    ];
+
+    /// The key, the name with its words joined by `-`, and the number of edges.
+    const fn entry(self) -> (&'static str, &'static [&'static str], usize) {
+        match self {
+            Self::SingleEdge => ("single-edge", &["single edge"], 1),
+            Self::PairOfParallelEdges => ("pair-of-parallel-edges", &["pair of parallel edges"], 2),
+            Self::PairOfEdges => ("pair-of-edges", &["pair of edges"], 2),
+            Self::Rhomb => ("rhomb", &["rhomb"], 4),
+            Self::Square => ("square", &["square"], 4),
+            Self::Ditetragon => ("ditetragon", &["ditetragon"], 8),
+            Self::Trigon => ("trigon", &["trigon"], 3),
+            Self::Ditrigon => ("ditrigon", &["ditrigon"], 6),
+            Self::Hexagon => ("hexagon", &["hexagon"], 6),
+            Self::Dihexagon => ("dihexagon", &["dihexagon"], 12),
+        }
+    }
+
+    /// The key, the name with its words joined by `-` (`pair-of-parallel-edges`), as `Display`
+    /// writes it.
+    pub(crate) const fn key(self) -> &'static str {
+        self.entry().0
+    }
+
+    /// The usual English names (ITA 2016 Table 3.2.3.1, pp. 742–744), in lower case: one per kind
+    /// (`["pair of parallel edges"]`).
+    #[must_use]
+    pub const fn names(self) -> &'static [&'static str] {
+        self.entry().1
+    }
+
+    /// The number of edges.
+    #[must_use]
+    pub const fn edges(self) -> usize {
+        self.entry().2
+    }
+
+    /// The kind of a form of n edges, regular where a rotation of the lattice through 360°/n
+    /// permutes them; `None` for a number no edge form has.
+    pub(crate) fn of(edges: usize, regular: bool) -> Option<Self> {
+        Self::ALL.iter().copied().find(|t| {
+            t.edges() == edges
+                && regular
+                    == matches!(
+                        t,
+                        Self::SingleEdge
+                            | Self::PairOfParallelEdges
+                            | Self::Trigon
+                            | Self::Square
+                            | Self::Hexagon
+                    )
+        })
+    }
 }
 
 /// A kind of crystal form, one of the 47 (ITA 2016 Table 3.2.1.3, pp. 724–726), named after the

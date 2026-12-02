@@ -1,7 +1,7 @@
 //! Site symmetry and orbits of the directions a point group acts on: lattice directions `[uvw]` and
 //! faces (hkl), decided exactly in integers.
 
-use crate::catalogue::{CrystalClass, MagneticPointGroup, Setting};
+use crate::catalogue::{CrystalClass, MagneticPointGroup, PlanePointGroup, Setting};
 use crate::error::{Error, Result};
 use crate::group::{Group, PointLaw};
 use crate::lattice::{Hkl, Uvw};
@@ -217,6 +217,42 @@ impl Setting<MagneticPointGroup> {
     ///
     /// As for [`Setting<CrystalClass>::orbit`].
     pub fn orbit<D: Direction>(self, direction: D) -> Result<Vec<OrbitEntry<D>>> {
+        orbit(self.group(), direction)
+    }
+}
+
+impl Setting<PlanePointGroup> {
+    /// The site symmetry of a lattice direction `[uv]` or an edge (hk), decided exactly: the
+    /// operations W with W·`[uv]` = `[uv]` ((hk)·W⁻¹ = (hk) for an edge), also where another image
+    /// would not fit.
+    ///
+    /// ```
+    /// use symcrys_next::catalogue::PlanePointGroup;
+    /// use symcrys_next::lattice::{Hkl, Uvw};
+    ///
+    /// let s = PlanePointGroup::_4Mm.default_setting();
+    /// assert_eq!(s.site_symmetry(Uvw([1, 1]))?.multiplicity, 4);
+    /// assert!(s.site_symmetry(Hkl([2, 1]))?.general);
+    /// # Ok::<(), symcrys_next::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::ZeroVector`] for `[00]` or (00); [`Error::Overflow`] for a component `i64::MIN`.
+    pub fn site_symmetry<D: Direction<2>>(self, direction: D) -> Result<SiteSymmetry> {
+        site_symmetry(self.group(), direction)
+    }
+
+    /// The orbit of a lattice direction `[uv]` or an edge (hk), exactly: the distinct images in the
+    /// order the operations reach them, the given one first, each with the operations that map the
+    /// given one onto it. Its length is the multiplicity of the
+    /// [`site_symmetry`](Self::site_symmetry).
+    ///
+    /// # Errors
+    ///
+    /// As [`site_symmetry`](Self::site_symmetry), and [`Error::Overflow`] where an image does not
+    /// fit.
+    pub fn orbit<D: Direction<2>>(self, direction: D) -> Result<Vec<OrbitEntry<D>>> {
         orbit(self.group(), direction)
     }
 }
