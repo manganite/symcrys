@@ -9,7 +9,7 @@ mod common;
 use common::keys::plane_group;
 use common::markdown::Document;
 use symcrys_next::catalogue::{CatalogueKey, PlaneCrystalSystem, PlaneGroup};
-use symcrys_next::lattice::CellParameter;
+use symcrys_next::lattice::{CellAngle, CellParameter};
 use symcrys_next::math::{Rational, Vector};
 
 fn r(n: i64, d: i64) -> Rational {
@@ -23,6 +23,13 @@ fn system(name: &str) -> PlaneCrystalSystem {
         "Square" => PlaneCrystalSystem::Square,
         "Hexagonal" => PlaneCrystalSystem::Hexagonal,
         _ => panic!("no crystal system of the plane {name}"),
+    }
+}
+
+fn angle(name: &str) -> CellAngle {
+    match name {
+        "gamma" => CellAngle::Gamma,
+        _ => panic!("no angle of a cell of the plane {name}"),
     }
 }
 
@@ -55,9 +62,9 @@ fn the_restrictions_on_the_cells_of_the_plane_are_as_table_2_1_1_1_prints_them()
         let printed = &row[column("Restrictions on cell parameters")];
         if printed != "None" {
             for part in printed.split("; ") {
-                if let Some(angle) = part.strip_suffix(" deg") {
-                    let (name, value) = angle.split_once(" = ").unwrap();
-                    fixed.push((parameter(name), value.parse::<f64>().unwrap()));
+                if let Some(fixed_angle) = part.strip_suffix(" deg") {
+                    let (name, value) = fixed_angle.split_once(" = ").unwrap();
+                    fixed.push((angle(name), value.parse::<f64>().unwrap()));
                 } else {
                     equal.push(part.split(" = ").map(parameter).collect::<Vec<_>>());
                 }
@@ -73,7 +80,7 @@ fn the_restrictions_on_the_cells_of_the_plane_are_as_table_2_1_1_1_prints_them()
             match name.strip_suffix(" (c)") {
                 Some(name) => {
                     parameters.push(parameter(name));
-                    non_acute.push(parameter(name));
+                    non_acute.push(angle(name));
                 }
                 None => parameters.push(parameter(name)),
             }

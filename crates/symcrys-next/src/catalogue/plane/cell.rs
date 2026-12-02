@@ -3,7 +3,7 @@
 
 use super::{PlaneCrystalSystem, PlanePointGroup};
 use crate::catalogue::CatalogueKey;
-use crate::lattice::{CellParameter, CellRestrictions};
+use crate::lattice::{CellAngle, CellParameter, CellRestrictions};
 use crate::math::normal_form::nullspace;
 
 impl PlaneCrystalSystem {
@@ -32,7 +32,7 @@ impl PlaneCrystalSystem {
     /// an angle that the holohedry leaves free, γ of the oblique system, is taken non-acute
     /// (ITA 2016 Table 2.1.1.1, p. 143, footnote §).
     pub fn cell_restrictions(self) -> CellRestrictions {
-        use CellParameter::{A, B, Gamma};
+        use CellParameter::{A, B};
         // One row per entry g₁₁, g₁₂, g₂₂ of WᵀGW − G, linear in (g₁₁, g₁₂, g₂₂).
         let mut rows = Vec::new();
         for op in self.holohedry().default_setting().operations() {
@@ -65,14 +65,17 @@ impl PlaneCrystalSystem {
             parameters.push(B);
         }
         if gamma.is_none() {
-            parameters.push(Gamma);
+            parameters.push(CellParameter::Gamma);
         }
         CellRestrictions {
             parameters,
             equal: if equal { vec![vec![A, B]] } else { Vec::new() },
-            fixed_angles: gamma.map(|angle| (Gamma, angle)).into_iter().collect(),
+            fixed_angles: gamma
+                .map(|angle| (CellAngle::Gamma, angle))
+                .into_iter()
+                .collect(),
             non_acute: if gamma.is_none() {
-                vec![Gamma]
+                vec![CellAngle::Gamma]
             } else {
                 Vec::new()
             },

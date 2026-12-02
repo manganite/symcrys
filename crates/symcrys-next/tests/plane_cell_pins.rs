@@ -4,6 +4,7 @@
 //!
 //! The crate gives typed and exact values (`tests/pins/DEVIATIONS.md`): the inequalities as
 //! `Inequality<2>`, the vertices as rationals, the parameters of a cell as `CellParameter` and
+//! `CellAngle`, and
 //! the fixed angles as a list of pairs, where symcrys gives triples, numbers, strings and a record.
 
 mod common;
@@ -13,7 +14,7 @@ use common::pins::{ApiPin, Outcome, api_pins, pin_file};
 use serde_json::{Value, json};
 use symcrys_next::analysis::AsymmetricUnit;
 use symcrys_next::catalogue::PlaneCrystalSystem;
-use symcrys_next::lattice::{CellParameter, CellRestrictions};
+use symcrys_next::lattice::{CellAngle, CellParameter, CellRestrictions};
 use symcrys_next::math::Rational;
 
 /// A number as the pins write it: an integer as an integer, any other value rounded to 12
@@ -55,6 +56,7 @@ fn name(p: CellParameter) -> &'static str {
 /// The record symcrys gives for the restrictions on a cell of the plane.
 fn restrictions_record(r: &CellRestrictions) -> Value {
     let names = |list: &[CellParameter]| list.iter().map(|&p| name(p)).collect::<Vec<_>>();
+    let angle_names = |list: &[CellAngle]| list.iter().map(|&a| name(a.into())).collect::<Vec<_>>();
     let angles: serde_json::Map<String, Value> = r
         .fixed_angles
         .iter()
@@ -63,14 +65,14 @@ fn restrictions_record(r: &CellRestrictions) -> Value {
             // A whole number of degrees, as the pins write it.
             #[allow(clippy::cast_possible_truncation)]
             let whole = degrees as i64;
-            (name(p).to_string(), json!(whole))
+            (name(p.into()).to_string(), json!(whole))
         })
         .collect();
     json!({
         "parameters": names(&r.parameters),
         "equal": r.equal.iter().map(|set| names(set)).collect::<Vec<_>>(),
         "angles": angles,
-        "nonAcute": names(&r.non_acute),
+        "nonAcute": angle_names(&r.non_acute),
     })
 }
 

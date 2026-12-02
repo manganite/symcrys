@@ -6,7 +6,7 @@
 
 use proptest::prelude::*;
 use symcrys_next::catalogue::{CatalogueKey, PlaneCrystalSystem, PlanePointGroup};
-use symcrys_next::lattice::{CellParameter, CellRestrictions, PlaneCellParameters};
+use symcrys_next::lattice::{CellAngle, CellParameter, CellRestrictions, PlaneCellParameters};
 
 const SYSTEMS: [PlaneCrystalSystem; 4] = [
     PlaneCrystalSystem::Oblique,
@@ -60,7 +60,7 @@ fn cell(r: &CellRestrictions, a: f64, b: f64, gamma: f64) -> PlaneCellParameters
     let fixed = r
         .fixed_angles
         .iter()
-        .find(|(p, _)| *p == CellParameter::Gamma)
+        .find(|(p, _)| *p == CellAngle::Gamma)
         .map(|&(_, v)| v);
     PlaneCellParameters {
         a,
@@ -76,13 +76,15 @@ fn the_parameters_to_be_determined_are_those_no_restriction_gives() {
         let r = s.cell_restrictions();
         let mut given: Vec<CellParameter> =
             r.equal.iter().flat_map(|set| set[1..].to_vec()).collect();
-        given.extend(r.fixed_angles.iter().map(|&(p, _)| p));
+        given.extend(r.fixed_angles.iter().map(|&(p, _)| CellParameter::from(p)));
         let mut all = r.parameters.clone();
         all.extend(&given);
         all.sort();
         assert_eq!(all, [A, B, Gamma], "{s:?}");
         assert!(
-            r.non_acute.iter().all(|p| r.parameters.contains(p)),
+            r.non_acute
+                .iter()
+                .all(|&p| r.parameters.contains(&p.into())),
             "{s:?}"
         );
     }
