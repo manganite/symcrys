@@ -282,8 +282,8 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   - **Bound.** The number of elements a box meets, rotation points and lines together, is counted
     exactly before any is listed, and a box that meets more than 10⁶ is
     `Error::ElementsExceeded { count, bound }`. symcrys estimates the rotation points and the lines
-    separately, each against 10⁶, and throws a `RangeError`. A coordinate that does not fit is
-    `Error::Overflow`.
+    separately, each against 10⁶, and throws a `RangeError`. The count and the values on the way to
+    it are exact; only a coordinate of an element listed that does not fit is `Error::Overflow`.
 
   Covered by `crates/symcrys-next/tests/plane_elements_pins.rs`,
   `crates/symcrys-next/tests/plane_elements_properties.rs` and

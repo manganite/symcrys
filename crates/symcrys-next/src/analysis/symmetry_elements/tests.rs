@@ -2,6 +2,7 @@ use super::LineKind;
 use crate::analysis::elements::plane::{PlaneElement, elements, fixing_translation};
 use crate::catalogue::{CatalogueKey, PlaneGroup};
 use crate::error::Error;
+use crate::lattice::Coordinates;
 use crate::math::{Matrix, Rational, Vector};
 use crate::tolerances::SYMMETRY_ELEMENTS;
 
@@ -128,13 +129,55 @@ fn a_box_far_from_the_origin_gives_distinct_exact_points() {
             assert_ne!(a.point, b.point);
         }
     }
-    // A box beyond the integers of the crate cannot be given; one that reaches their end gives an
-    // overflow where a translate does not fit.
-    let end = r(i64::MAX - 1, 1);
+    // Near the end of the integers a box of one point gives its elements, which fit, although
+    // values on the way to the count do not fit an i64.
+    let two62 = r(1 << 62, 1);
+    let p6 = PlaneGroup::P6
+        .default_setting()
+        .symmetry_elements_in(point(two62, two62), point(two62, two62))
+        .unwrap();
+    assert_eq!(p6.rotation_points.len(), 1);
+    assert_eq!(p6.rotation_points[0].n, 6);
+    let near = r(i64::MAX - 1, 1);
+    for group in [
+        PlaneGroup::P2,
+        PlaneGroup::P2mm,
+        PlaneGroup::Cm,
+        PlaneGroup::P3,
+    ] {
+        let found = group
+            .default_setting()
+            .symmetry_elements_in(point(near, near), point(near, near))
+            .unwrap();
+        for p in &found.rotation_points {
+            assert_eq!(p.point, point(near, near), "{group:?}");
+        }
+    }
+    let p2mm = PlaneGroup::P2mm
+        .default_setting()
+        .symmetry_elements_in(point(near, near), point(near, near))
+        .unwrap();
+    assert_eq!((p2mm.rotation_points.len(), p2mm.lines.len()), (1, 2));
+    // An element that does not fit is an overflow: the twofold point 1/2 beyond the last integer.
+    let last = r(i64::MAX, 1);
     assert!(matches!(
-        p2.symmetry_elements_in(point(end, end), point(r(i64::MAX, 1), r(i64::MAX, 1))),
-        Ok(_) | Err(Error::Overflow { .. })
+        PlaneGroup::P2
+            .default_setting()
+            .symmetry_elements_in(point(near, near), point(last, last)),
+        Err(Error::Overflow { .. })
     ));
+}
+
+#[test]
+fn an_empty_range_of_one_coordinate_is_not_walked() {
+    // p2 on a segment y = 1/3 of length 2·10¹⁸ meets no twofold point; the range of x is long,
+    // the range of y empty, and the call returns at once.
+    let p2 = PlaneGroup::P2.default_setting();
+    let far = r(1_000_000_000_000_000_000, 1);
+    let found = p2
+        .symmetry_elements_in(point(-far, r(1, 3)), point(far, r(1, 3)))
+        .unwrap();
+    assert_eq!(found.rotation_points, []);
 }
 
 #[test]
@@ -159,6 +202,24 @@ fn a_box_that_meets_more_elements_than_the_bound_is_refused_and_one_at_it_is_not
             .symmetry_elements_in(point(-huge, -huge), point(huge, huge)),
         Err(Error::ElementsExceeded { count, .. }) if count > u128::from(u64::MAX)
     ));
+    // The whole range of the integers: counted without an overflow on the way.
+    let max = r(i64::MAX, 1);
+    for group in [
+        PlaneGroup::P2,
+        PlaneGroup::Pm,
+        PlaneGroup::C2mm,
+        PlaneGroup::P6mm,
+    ] {
+        assert!(
+            matches!(
+                group
+                    .default_setting()
+                    .symmetry_elements_in(point(-max, -max), point(max, max)),
+                Err(Error::ElementsExceeded { .. })
+            ),
+            "{group:?}"
+        );
+    }
 }
 
 #[test]
@@ -203,6 +264,75 @@ fn a_box_translated_by_a_lattice_vector_translates_its_elements() {
             .collect();
         let got: Vec<Vector<Rational, 2>> = there.rotation_points.iter().map(|p| p.point).collect();
         assert_eq!(moved, got, "{group:?}");
-        assert_eq!(here.lines.len(), there.lines.len(), "{group:?}");
+        // A line moved by the shift: the line through its point moved, written from its point on
+        // y = 0, or x = 0 for a line along a.
+        let moved_lines: Vec<String> = here
+            .lines
+            .iter()
+            .map(|l| {
+                let d = l.direction().0;
+                let on = l.point().checked_add(&shift).unwrap();
+                let c = Rational::integer(-d[1])
+                    .unwrap()
+                    .checked_mul(on[0])
+                    .unwrap()
+                    .checked_add(Rational::integer(d[0]).unwrap().checked_mul(on[1]).unwrap())
+                    .unwrap();
+                let p = if d[1] == 0 {
+                    point(Rational::ZERO, c.checked_div(r(d[0], 1)).unwrap())
+                } else {
+                    point((-c).checked_div(r(d[1], 1)).unwrap(), Rational::ZERO)
+                };
+                format!(
+                    "{:?} {} {:?} {:?}",
+                    l.kind,
+                    Coordinates {
+                        linear: l.location.linear,
+                        constant: p
+                    },
+                    l.normal,
+                    l.glide
+                )
+            })
+            .collect();
+        let got_lines: Vec<String> = there
+            .lines
+            .iter()
+            .map(|l| format!("{:?} {} {:?} {:?}", l.kind, l.location, l.normal, l.glide))
+            .collect();
+        let mut a = moved_lines;
+        let mut b = got_lines;
+        a.sort();
+        b.sort();
+        assert_eq!(a, b, "{group:?}");
+    }
+}
+
+#[test]
+fn each_glide_line_carries_the_glide_of_an_operation_of_the_group() {
+    // Independent of the descriptions: some element (W, w) with a lattice translation t maps two
+    // points x of the line to x + g, and none maps them to x (a mirror) unless the line is one.
+    for &group in PlaneGroup::ALL {
+        let setting = group.default_setting();
+        for line in &setting.symmetry_elements().lines {
+            let d = line.direction().0;
+            let x0 = line.point();
+            let x1 = x0.checked_add(&point(r(d[0], 1), r(d[1], 1))).unwrap();
+            let g = line.glide.unwrap_or(Vector::zero());
+            // One element and one lattice translation for both points.
+            let moves = |shift: &Vector<Rational, 2>| {
+                setting.operations().iter().any(|op| {
+                    let [t0, t1] = [x0, x1].map(|x| {
+                        let image = op.point(&x).unwrap();
+                        image.checked_sub(&x.checked_add(shift).unwrap()).unwrap()
+                    });
+                    op.linear_part().det() == Ok(-1) && t0 == t1 && t0.fract() == Vector::zero()
+                })
+            };
+            assert!(moves(&g), "{group:?} {line:?}");
+            if line.kind == LineKind::Glide {
+                assert!(!moves(&Vector::zero()), "{group:?} {line:?}: a mirror line");
+            }
+        }
     }
 }

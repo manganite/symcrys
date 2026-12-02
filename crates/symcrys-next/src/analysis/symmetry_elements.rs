@@ -6,6 +6,8 @@
 use crate::catalogue::{Cache, PlaneGroup, Setting};
 use crate::error::{Error, Result};
 use crate::lattice::{Coordinates, Uvw};
+use crate::math::exact::BigFraction;
+use crate::math::wide::BigInt;
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic};
 use crate::tolerances::SYMMETRY_ELEMENTS;
@@ -48,7 +50,7 @@ pub struct SymmetryLine {
     /// The normal of the line in the lattice basis, as the
     /// [`axis`](super::OperationDescription::axis) of the reflection.
     pub normal: Uvw<2>,
-    /// For a glide line its glide vector s·d along the direction d, 0 < s < 1, the shortest of
+    /// For a glide line its glide vector s·d along the direction d, the one with 0 < s < 1 of
     /// the glide reflections about it; none for a mirror line.
     pub glide: Option<Vector<Rational, 2>>,
 }
@@ -89,8 +91,8 @@ fn r(n: i64) -> Rational {
     Rational::integer(n).expect(DATA)
 }
 
-/// A line class: the lines {x : (−`d_y`, `d_x`)·x = c + k·step}, k ∈ ℤ, its lattice translates, with
-/// the glide s·d of each of them.
+/// A line class: the lines {x : (−`d_y`, `d_x`)·x = c + k·step}, k ∈ ℤ, its lattice translates,
+/// with the glide s·d of each of them.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct LineClass {
     direction: [i64; 2],
@@ -164,8 +166,8 @@ fn line_step(d: [i64; 2], centrings: &[Vector<Rational, 2>]) -> Rational {
 }
 
 /// The offset of a line class, one for all its translates: of the translates c + k·step the one
-/// whose point on y = 0 (on x = 0 for a line along a) lies in [0, step/|d|), nearest to 0 from
-/// above.
+/// whose point on y = 0 lies in [0, `step/|d_y|`), nearest to 0 from above; for a line along a,
+/// whose point on x = 0 lies in [0, step).
 fn class_offset(d: [i64; 2], c: Rational, step: Rational) -> Rational {
     let reduced = modulo(c, step).expect(DATA);
     if d[1] == 0 {
@@ -199,7 +201,14 @@ fn class_point(p: Vector<Rational, 2>, centrings: &[Vector<Rational, 2>]) -> Vec
 /// entries of I − W at most 2 on the diagonal and 1 off it, so (I − W)p lies in [−2, 3]²; a line
 /// through p in the cell with its glide g, |gᵢ| ≤ 1, has t = (I − W)p + g − w, where for a
 /// reflection (I − W)p lies in [−1, 2]².
-fn classes(setting: Setting<PlaneGroup>) -> (Vec<RotationPoint>, Vec<LineClass>) {
+fn classes(setting: Setting<PlaneGroup>) -> (&'static [RotationPoint], &'static [LineClass]) {
+    let (rotations, lines) =
+        CLASSES.get(setting.key(), |group| find_classes(group.default_setting()));
+    (rotations, lines)
+}
+
+/// The classes of [`classes`], computed.
+fn find_classes(setting: Setting<PlaneGroup>) -> (Vec<RotationPoint>, Vec<LineClass>) {
     let centrings = setting.key().centring_translations();
     let mut rotations: Vec<RotationPoint> = Vec::new();
     let mut lines: Vec<LineClass> = Vec::new();
@@ -298,11 +307,32 @@ fn sorted(mut elements: PlaneSymmetryElements) -> PlaneSymmetryElements {
 
 static ELEMENTS: Cache<PlaneGroup, PlaneSymmetryElements> = Cache::new();
 
-/// The number of integers k with lo ≤ base + k ≤ hi, as `i128` bounds of k; empty where lo > hi.
-fn range(lo: Rational, hi: Rational, base: Rational, step: Rational) -> Result<(i128, i128)> {
-    let first = lo.checked_sub(base)?.checked_div(step)?.ceil();
-    let last = hi.checked_sub(base)?.checked_div(step)?.floor();
-    Ok((i128::from(first), i128::from(last)))
+static CLASSES: Cache<PlaneGroup, (Vec<RotationPoint>, Vec<LineClass>)> = Cache::new();
+
+/// The integer as an `i128`, if it is one.
+fn wide_integer(n: &BigInt) -> Option<i128> {
+    let magnitude = i128::try_from(n.magnitude_u128()?).ok()?;
+    Some(if n.is_negative() {
+        -magnitude
+    } else {
+        magnitude
+    })
+}
+
+/// The bounds of the integers k with lo ≤ base + k·step ≤ hi, an empty range where there are
+/// none; in exact fractions, so that no value on the way overflows. The corners of a box are below
+/// 2⁶³ in magnitude, the base below 2 and the step at least 1/2, so the bounds are below 2⁶⁵.
+fn range(lo: &BigFraction, hi: &BigFraction, base: Rational, step: Rational) -> (i128, i128) {
+    let step = BigFraction::of(step);
+    let base = BigFraction::of(base);
+    let quotient = |x: &BigFraction| x.sub(&base).div(&step).expect("a step is not zero");
+    let zero = BigFraction::of(Rational::ZERO);
+    // ⌈x⌉ = −⌊−x⌋.
+    let first = zero.sub(&quotient(lo)).floor_quotient(1).neg();
+    let last = quotient(hi).floor_quotient(1);
+    let bound =
+        |n: &BigInt| wide_integer(n).expect("the bounds of a box of the catalogue fit in i128");
+    (bound(&first), bound(&last))
 }
 
 fn count((first, last): (i128, i128)) -> u128 {
@@ -333,9 +363,9 @@ impl Setting<PlaneGroup> {
     /// Where an operation of the catalogue is not described, a fault of the crate: its operations
     /// are small exact data.
     pub fn symmetry_elements(self) -> &'static PlaneSymmetryElements {
-        ELEMENTS.get(self.key(), |group| {
-            let setting = group.default_setting();
-            let (rotation_points, classes) = classes(setting);
+        ELEMENTS.get(self.key(), |_| {
+            let (rotation_points, classes) = classes(self);
+            let rotation_points = rotation_points.to_vec();
             let lines = classes.iter().map(|l| l.line(l.c).expect(DATA)).collect();
             sorted(PlaneSymmetryElements {
                 rotation_points,
@@ -369,12 +399,14 @@ impl Setting<PlaneGroup> {
     /// [`Error::InvalidInput`] where a coordinate of `lower` exceeds that of `upper`;
     /// [`Error::ElementsExceeded`] where the box meets more than
     /// [`SYMMETRY_ELEMENTS`] elements;
-    /// [`Error::Overflow`] where a coordinate of an element, or a value on the way to the count,
-    /// does not fit.
+    /// [`Error::Overflow`] where a coordinate of an element listed does not fit; the count and the
+    /// values on the way to it are exact.
     ///
     /// # Panics
     ///
-    /// As [`symmetry_elements`](Self::symmetry_elements).
+    /// As [`symmetry_elements`](Self::symmetry_elements); where a bound of a range of translates
+    /// does not fit in `i128`, a fault of the crate: the corners of a box are below 2⁶³ in
+    /// magnitude and the steps at least 1/2, so the bounds are below 2⁶⁵.
     pub fn symmetry_elements_in(
         self,
         lower: Vector<Rational, 2>,
@@ -390,33 +422,41 @@ impl Setting<PlaneGroup> {
         let mut taus = vec![Vector::zero()];
         taus.extend_from_slice(self.key().centring_translations());
         let one = r(1);
-        // The ranges of the lattice translates, counted first.
+        let exact = |v: Vector<Rational, 2>| v.components().map(BigFraction::of);
+        let (low, high) = (exact(lower), exact(upper));
+        // The ranges of the lattice translates, counted first, in exact fractions.
         let mut points = Vec::new();
-        for rotation in &rotations {
+        for rotation in rotations {
             for tau in &taus {
                 let base = rotation.point.checked_add(tau)?;
-                let i = range(lower[0], upper[0], base[0], one)?;
-                let j = range(lower[1], upper[1], base[1], one)?;
-                points.push((rotation.n, base, i, j));
+                let i = range(&low[0], &high[0], base[0], one);
+                let j = range(&low[1], &high[1], base[1], one);
+                if count(i) > 0 && count(j) > 0 {
+                    points.push((rotation.n, base, i, j));
+                }
             }
         }
         let mut translates = Vec::new();
-        for class in &classes {
+        for class in classes {
             let d = class.direction;
             // (−d_y, d_x)·x over the corners of the box.
             let mut values = Vec::with_capacity(4);
-            for x in [lower[0], upper[0]] {
-                for y in [lower[1], upper[1]] {
+            for x in [&low[0], &high[0]] {
+                for y in [&low[1], &high[1]] {
                     values.push(
-                        r(-d[1])
-                            .checked_mul(x)?
-                            .checked_add(r(d[0]).checked_mul(y)?)?,
+                        BigFraction::of(r(-d[1]))
+                            .mul(x)
+                            .add(&BigFraction::of(r(d[0])).mul(y)),
                     );
                 }
             }
-            let lo = *values.iter().min().expect("four corners");
-            let hi = *values.iter().max().expect("four corners");
-            translates.push((class, range(lo, hi, class.c, class.step)?));
+            let order = |a: &&BigFraction, b: &&BigFraction| a.cmp_value(b);
+            let lo = values.iter().min_by(order).expect("four corners");
+            let hi = values.iter().max_by(order).expect("four corners");
+            let k = range(lo, hi, class.c, class.step);
+            if count(k) > 0 {
+                translates.push((class, k));
+            }
         }
         let total = points
             .iter()
@@ -448,7 +488,14 @@ impl Setting<PlaneGroup> {
         }
         for (class, (k0, k1)) in translates {
             for k in k0..=k1 {
-                let c = class.c.checked_add(integer(k)?.checked_mul(class.step)?)?;
+                // c + k·step in exact fractions: k·step can exceed the integers where c + k·step
+                // does not.
+                let c = BigFraction::of(class.c)
+                    .add(
+                        &BigFraction::integer(&BigInt::from_i128(k))
+                            .mul(&BigFraction::of(class.step)),
+                    )
+                    .to_rational(OPERATION)?;
                 elements.lines.push(class.line(c)?);
             }
         }
