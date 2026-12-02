@@ -198,15 +198,15 @@ fn the_most_special_position_within_the_tolerance_wins_and_the_nearest_of_equal_
     let position = p4mm.wyckoff_position_with(p, tolerance).unwrap();
     assert_eq!((position.letter(), position.multiplicity()), ('c', 2));
     // 0.012 from the line x,0 (d) and 0.019 from x,x (f), both of multiplicity 4 and 0.05 from
-    // the origin: the nearer line, although f comes first in ITA's order.
+    // the origin: the nearer line.
     let q = Vector::new([0.05, 0.012]);
     let position = p4mm.wyckoff_position_with(q, tolerance).unwrap();
     assert_eq!(position.letter(), 'd');
     let orbit = p4mm.orbit_with(q, tolerance).unwrap();
     assert_eq!(orbit[0].image, Vector::new([0.05, 0.0]));
     assert_eq!(orbit.len(), 4);
-    // Exactly 1/64 from both lines: the first in ITA's order, x,x, onto which both coordinates
-    // move by 1/64.
+    // Exactly 1/64 from both lines: the one whose point is least, 1/32,1/32 on x,x (both
+    // coordinates move by 1/64) before 3/64,0 on x,0.
     let tie = Vector::new([3.0 / 64.0, 1.0 / 64.0]);
     let site = p4mm.site_symmetry_with(tie, tolerance).unwrap();
     assert_eq!(

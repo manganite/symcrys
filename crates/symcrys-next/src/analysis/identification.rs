@@ -10,7 +10,7 @@ use crate::group::AffineGroup;
 use crate::lattice::CoordinateChange;
 use crate::math::exact::{self, BigFraction};
 use crate::math::{Matrix, Rational, Vector};
-use crate::op::{AffineOp, PointOp};
+use crate::op::{AffineOp, NonMagnetic, PointOp};
 
 /// A group of the catalogue identified from a caller's operations in the basis of a lattice, with
 /// the change of coordinates that carries the default setting onto them. `N` is the dimension.
@@ -87,6 +87,8 @@ impl<K: CatalogueKey> LinearIdentified<K> {
         self.setting.as_ref().map(|(_, c)| &c[..])
     }
 }
+
+const OPERATION: &str = "plane group of a caller's operations";
 
 const DATA: &str = "the plane catalogue holds small exact operations";
 
@@ -257,7 +259,7 @@ impl AffineGroup<2> {
             .filter(|op| op.linear_part().det() == Ok(1) && *op.linear_part() != Matrix::identity())
             .max_by_key(|op| op.linear_part().trace().expect(DATA));
         let reflection = ops.iter().find(|op| op.linear_part().det() == Ok(-1));
-        let mut origins: Vec<Vector<Rational, 2>> = Vec::new();
+        let mut origins: Vec<[BigFraction; 2]> = Vec::new();
         match (rotation, reflection) {
             (Some(&op), _) | (None, Some(&op)) => {
                 let w = op.linear_part();
@@ -281,37 +283,69 @@ impl AffineGroup<2> {
                     let target: [BigFraction; 2] = std::array::from_fn(|i| {
                         moved[i].sub(&BigFraction::of(op.translation_part()[i]))
                     });
-                    origins.extend(admitted(w, &target)?);
+                    origins.extend(admitted(w, &target));
                 }
             }
-            (None, None) => origins.push(Vector::zero()),
+            (None, None) => origins.push([
+                BigFraction::of(Rational::ZERO),
+                BigFraction::of(Rational::ZERO),
+            ]),
         }
-        origins.sort_by(|a, b| a.components().cmp(b.components()));
-        origins.dedup();
+        // The least first, by x, then by y; each is checked exactly, and only the one that carries
+        // the operations onto the group is converted.
+        origins.sort_by(|a, b| a[0].cmp_value(&b[0]).then_with(|| a[1].cmp_value(&b[1])));
+        origins.dedup_by(|a, b| a[0].cmp_value(&b[0]).is_eq() && a[1].cmp_value(&b[1]).is_eq());
         for p in origins {
-            let change = CoordinateChange::new(*basis.linear_part(), p)?;
-            if let Some(correspondence) = self.correspondence_under(ops, &change)? {
+            if let Some(correspondence) = self.correspondence_under(ops, &turn, &q, &p)? {
+                let p = Vector::new([p[0].to_rational(OPERATION)?, p[1].to_rational(OPERATION)?]);
+                let change = CoordinateChange::new(*basis.linear_part(), p)?;
                 return Ok(Some((change, correspondence)));
             }
         }
         Ok(None)
     }
 
-    /// For each element, the index of the operation of `ops` that `change` carries onto it
-    /// modulo ℤ²; none where the changed operations are not the group.
+    /// For each element, the index of the operation (W, w) of `ops` that the change (P, p) carries
+    /// onto it modulo ℤ²: (P⁻¹WP, P⁻¹(w + (W − I)p)), computed in exact fractions; none where the
+    /// changed operations are not the group. A changed translation that does not fit once reduced
+    /// is no translation of an element.
     fn correspondence_under(
         &self,
         ops: &[AffineOp<2>],
-        change: &CoordinateChange<2>,
+        turn: &Matrix<i64, 2>,
+        q: &Matrix<i64, 2>,
+        p: &[BigFraction; 2],
     ) -> Result<Option<Box<[usize]>>> {
         let group = self.group();
         if ops.len() != group.order() {
             return Ok(None);
         }
+        let int = |n: i64| BigFraction::of(Rational::integer(n).expect(DATA));
+        let q_rows = q.rows().map(|r| r.map(int));
         let mut correspondence = vec![usize::MAX; group.order()];
         for (j, op) in ops.iter().enumerate() {
-            let changed = op.transformed(change)?;
-            let Some(i) = group.find(&changed)? else {
+            let w = op.linear_part();
+            let linear = q
+                .checked_mul(w)
+                .and_then(|m| m.checked_mul(turn))
+                .expect(DATA);
+            let rows = w.rows();
+            // w + (W − I)p.
+            let moved: [BigFraction; 2] = std::array::from_fn(|i| {
+                let wp = int(rows[i][0]).mul(&p[0]).add(&int(rows[i][1]).mul(&p[1]));
+                BigFraction::of(op.translation_part()[i])
+                    .add(&wp)
+                    .sub(&p[i])
+            });
+            let changed = exact::image(&q_rows, &moved).map(|c| c.fract());
+            let (Ok(t0), Ok(t1)) = (
+                changed[0].to_rational(OPERATION),
+                changed[1].to_rational(OPERATION),
+            ) else {
+                return Ok(None);
+            };
+            let element = AffineOp::new(linear, Vector::new([t0, t1]), NonMagnetic)?;
+            let Some(i) = group.find(&element)? else {
                 return Ok(None);
             };
             let i = usize::from(i);
@@ -325,11 +359,9 @@ impl AffineGroup<2> {
 }
 
 /// The origins p modulo ℤ², in [0, 1)², with (W − I)p ≡ `target` modulo ℤ²: for a rotation every
-/// solution, for the reflection diag(−1, 1) those with `p_y` = 0. Computed in exact fractions and
-/// reduced modulo ℤ² before they are converted, so that an overflow means only that an origin does
-/// not fit.
-fn admitted(w: &Matrix<i64, 2>, target: &[BigFraction; 2]) -> Result<Vec<Vector<Rational, 2>>> {
-    const OPERATION: &str = "plane group of a caller's operations";
+/// solution, for the reflection diag(−1, 1) those with `p_y` = 0; in exact fractions, reduced
+/// modulo ℤ².
+fn admitted(w: &Matrix<i64, 2>, target: &[BigFraction; 2]) -> Vec<[BigFraction; 2]> {
     let int = |n: i64| BigFraction::of(Rational::integer(n).expect(DATA));
     let [[a, b], [c, d]] = *w.rows();
     let m = [[a - 1, b], [c, d - 1]];
@@ -349,9 +381,9 @@ fn admitted(w: &Matrix<i64, 2>, target: &[BigFraction; 2]) -> Result<Vec<Vector<
                 .div(&int(-2))
                 .expect("−2 is not zero")
                 .fract();
-            out.push(Vector::new([x.to_rational(OPERATION)?, Rational::ZERO]));
+            out.push([x, BigFraction::of(Rational::ZERO)]);
         }
-        return Ok(out);
+        return out;
     }
     for n0 in 0..det.abs() {
         for n1 in 0..det.abs() {
@@ -360,13 +392,10 @@ fn admitted(w: &Matrix<i64, 2>, target: &[BigFraction; 2]) -> Result<Vec<Vector<
             let x = int(m[1][1]).mul(&v[0]).sub(&int(m[0][1]).mul(&v[1]));
             let y = int(m[0][0]).mul(&v[1]).sub(&int(m[1][0]).mul(&v[0]));
             let p = [x, y].map(|c| c.div(&int(det)).expect("det is not zero").fract());
-            out.push(Vector::new([
-                p[0].to_rational(OPERATION)?,
-                p[1].to_rational(OPERATION)?,
-            ]));
+            out.push(p);
         }
     }
-    Ok(out)
+    out
 }
 
 /// The distinct linear parts of the elements, in the order in which they first occur.

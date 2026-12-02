@@ -119,21 +119,38 @@ impl<const N: usize> AffineGroup<N> {
     }
 }
 
-/// Refuses a linear part of infinite order, whose powers would grow until they overflow: an
-/// integer matrix of finite order in one to three dimensions has the order 1, 2, 3, 4 or 6, so
-/// one of its first six powers is the identity, and their entries are those of elements of the
-/// group.
+/// Refuses a linear part of infinite order, whose powers grow without bound. In the plane an
+/// integer matrix of determinant ±1 has finite order exactly where it is ±I or has determinant 1
+/// and a trace of −1, 0 or 1, or determinant −1 and the trace 0. In other dimensions one of the
+/// first six powers is the identity for a matrix of finite order (its order is 1, 2, 3, 4 or 6),
+/// and a power that does not fit is one of infinite order: the powers of a matrix of finite order
+/// are among its first five, which fit where the group does.
 fn finite_order<const N: usize>(w: &Matrix<i64, N>) -> Result<()> {
+    let infinite = Error::OrderExceeded {
+        bound: CALLER_GROUP_ORDER,
+    };
+    if N == 2 {
+        let finite = match (w.det()?, w.trace()) {
+            (1, Ok(t)) => {
+                (-1..=1).contains(&t)
+                    || *w == Matrix::identity()
+                    || w.checked_neg()? == Matrix::identity()
+            }
+            (-1, Ok(t)) => t == 0,
+            _ => false,
+        };
+        return if finite { Ok(()) } else { Err(infinite) };
+    }
     let mut power = *w;
-    for _ in 0..6 {
+    for k in 1..=6 {
         if power == Matrix::identity() {
             return Ok(());
         }
-        power = power.checked_mul(w)?;
+        if k < 6 {
+            power = power.checked_mul(w).map_err(|_| infinite.clone())?;
+        }
     }
-    Err(Error::OrderExceeded {
-        bound: CALLER_GROUP_ORDER,
-    })
+    Err(infinite)
 }
 
 /// The closure of the operations modulo the law's lattice: the identity, the operations that are
@@ -163,6 +180,8 @@ fn close<const N: usize>(
                 }
                 let p = law.product(&elements[i], &elements[j])?;
                 if seen.insert(p) {
+                    // A product of operations of finite order can have infinite order.
+                    finite_order(p.linear_part())?;
                     if elements.len() >= CALLER_GROUP_ORDER {
                         return Err(Error::OrderExceeded {
                             bound: CALLER_GROUP_ORDER,
@@ -249,9 +268,26 @@ mod tests {
                 bound: CALLER_GROUP_ORDER
             })
         );
-        let hyperbolic = op([[2, 1], [1, 1]], [(0, 1), (0, 1)]);
+        for infinite in [
+            [[2, 1], [1, 1]],
+            [[600, 1], [-1, 0]],
+            [[3_037_000_500, 1], [-1, 0]],
+        ] {
+            assert_eq!(
+                AffineGroup::new(&[op(infinite, [(0, 1), (0, 1)])]).map(|_| ()),
+                Err(Error::OrderExceeded {
+                    bound: CALLER_GROUP_ORDER
+                }),
+                "{infinite:?}"
+            );
+        }
+        // Two reflections whose product has infinite order.
+        let reflections = [
+            op([[0, 1], [1, 0]], [(0, 1), (0, 1)]),
+            op([[-1, 0], [5, 1]], [(0, 1), (0, 1)]),
+        ];
         assert_eq!(
-            AffineGroup::new(&[hyperbolic]).map(|_| ()),
+            AffineGroup::new(&reflections).map(|_| ()),
             Err(Error::OrderExceeded {
                 bound: CALLER_GROUP_ORDER
             })

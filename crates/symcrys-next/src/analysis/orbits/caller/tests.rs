@@ -240,6 +240,23 @@ fn a_key_and_a_list_agree_on_both_sides_of_the_tolerance() {
         assert_eq!(list, key, "{tolerance}");
         assert_eq!(!list.general, on, "{tolerance}");
     }
+    // p2: 0.25,0.1 is 1/4 from the twofold points 0,0 and 1/2,0 per coordinate: of the two the
+    // least, for the key and the list alike.
+    let p2 = PlaneGroup::P2.default_setting();
+    let point = Vector::new([0.25, 0.1]);
+    let t = Tolerance::<Points>::new(0.3).unwrap();
+    let list = catalogue(PlaneGroup::P2)
+        .site_symmetry_with(point, t)
+        .unwrap();
+    assert_eq!(list, p2.site_symmetry_with(point, t).unwrap());
+    assert_eq!(list.point, Vector::new([0.0, 0.0]));
+    // Listed in another order, the operations give the same point.
+    let reversed: Vec<AffineOp<2>> = p2.operations().iter().rev().copied().collect();
+    let site = AffineGroup::new(&reversed)
+        .unwrap()
+        .site_symmetry_with(point, t)
+        .unwrap();
+    assert_eq!(site.point, Vector::new([0.0, 0.0]));
 }
 
 #[test]

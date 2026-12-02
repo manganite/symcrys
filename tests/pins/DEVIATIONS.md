@@ -197,10 +197,13 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
     that a key and a caller's list of its operations give the same answer. The two differ only
     where a distance lies within rounding of the tolerance: one pinned point, `p4gm` at
     0.50008,0.00006 with the tolerance 10⁻⁵, lies 10⁻⁵ minus about 10⁻¹⁷ from the mirror line
-    x,x+1/2, so on it, in the position c, where symcrys gives the general position d.
-  - **Coordinates of any size.** A coordinate of any finite size is taken modulo the lattice, as
-    x − ⌊x⌋ rounded once to a double, where symcrys refuses one beyond 10⁶. Beyond 2⁵³ a double is
-    an integer, and such a point is the origin.
+    x,x+1/2, so on it, in the position c, where symcrys gives the general position d. Of
+    candidates equally near, fixed by equally many operations, the one whose point the given one
+    is set onto is least, by x, then by y, where symcrys takes the first in its order of positions
+    or operations; no pin lies on such a tie.
+  - **Coordinates of any size.** A coordinate of any finite size is taken modulo the lattice,
+    exactly, where symcrys refuses one beyond 10⁶. Beyond 2⁵³ a double is an integer, and such a
+    point is the origin.
   - **Translations.** The site symmetry is an `AffineSiteSymmetry`. Besides the indices of its
     operations it gives, per operation, the lattice translation t with W·x + w + t = x, which
     symcrys keeps internal.
@@ -246,7 +249,8 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   - **Site symmetry of a point in floating point.** It is decided exactly for the numbers given, as
     for a key, where symcrys measures in doubles. Both give the same answer away from the boundary
     of the tolerance; for matrices with large entries, where doubles lose the position of a point
-    in its cell, the crate's answer holds. Of candidates equally near, the first found wins.
+    in its cell, the crate's answer holds. Of candidates equally near, the one whose point the given one is set onto is least, by x, then
+    by y, as for a key.
   - **Directions and edges.** `site_symmetry` and `orbit` take a `Uvw<2>` or an `Hkl<2>`, where
     symcrys tells them apart by the field `uv` or `hk`.
   - **Identification.** `point_group` gives a `LinearIdentified<PlanePointGroup>`: the key, and

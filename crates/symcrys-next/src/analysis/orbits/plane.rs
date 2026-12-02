@@ -8,7 +8,7 @@
 //! are those of the point set there, so that the three questions never disagree.
 
 use super::OrbitEntry;
-use super::caller::{Found, place, to_f64};
+use super::caller::{place, to_f64};
 use crate::analysis::elements::plane::{PlaneElement, fixing_translation, reduced_image};
 use crate::analysis::wyckoff::AffineWyckoffPosition;
 use crate::analysis::wyckoff::plane::position_of;
@@ -134,18 +134,14 @@ impl sealed::Point<2> for Vector<f64, 2> {
         setting: Setting<PlaneGroup>,
         tolerance: Tolerance<Points>,
     ) -> Result<sealed::Located<Self, 2>> {
-        // A site is ranked by its position in ITA's order; a rotation point of the catalogue has
-        // small exact coordinates.
-        let position_of_site = |found: &Found| {
-            position(setting, &found.operations, &found.translations, || {
-                Ok(Vector::new([
-                    found.point[0].to_rational(OPERATION)?,
-                    found.point[1].to_rational(OPERATION)?,
-                ]))
-            })
-        };
-        let found = place(setting.operations(), &self, tolerance, position_of_site)?;
-        let position = position_of_site(&found)?;
+        let found = place(setting.operations(), &self, tolerance)?;
+        // A rotation point of the catalogue has small exact coordinates.
+        let position = position(setting, &found.operations, &found.translations, || {
+            Ok(Vector::new([
+                found.point[0].to_rational(OPERATION)?,
+                found.point[1].to_rational(OPERATION)?,
+            ]))
+        })?;
         Ok(sealed::Located {
             position,
             point: to_f64(&found.point),
@@ -275,8 +271,8 @@ impl Setting<PlaneGroup> {
     /// The site symmetry of a point in floating point, with its Wyckoff position decided within
     /// `tolerance`, per coordinate modulo the lattice: the point is set onto the most special
     /// position within the tolerance (the smallest multiplicity), of those of equal multiplicity
-    /// the nearest, the first in ITA's order where equally near, and its site symmetry is that of
-    /// the point there. The distance to a position decides, not that of an image: a point 0.012
+    /// the nearest, and where equally near the one whose point the given one is set onto is least,
+    /// by x, then by y; its site symmetry is that of the point there. The distance to a position decides, not that of an image: a point 0.012
     /// from the mirror line of `pm` lies on it at the tolerance 0.02, although its image is 0.024
     /// away. Onto a rotation point the point is set to it; onto a line parallel to an axis its
     /// fixed coordinate is set so and the other kept; onto another line both coordinates move by

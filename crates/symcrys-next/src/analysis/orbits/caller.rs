@@ -98,7 +98,7 @@ impl sealed::Site<2> for Vector<f64, 2> {
         group: &AffineGroup<2>,
         tolerance: Tolerance<Points>,
     ) -> Result<Self::Symmetry> {
-        let found = place(group.reduced_operations(), &self, tolerance, |_| Ok(0))?;
+        let found = place(group.reduced_operations(), &self, tolerance)?;
         let point = to_f64(&found.point);
         Ok(symmetry(group, point, found))
     }
@@ -108,7 +108,7 @@ impl sealed::Site<2> for Vector<f64, 2> {
         group: &AffineGroup<2>,
         tolerance: Tolerance<Points>,
     ) -> Result<Vec<OrbitEntry<Self>>> {
-        let found = place(group.reduced_operations(), &self, tolerance, |_| Ok(0))?;
+        let found = place(group.reduced_operations(), &self, tolerance)?;
         orbit(group, &found, |x| Ok(to_f64(x)))
     }
 }
@@ -429,19 +429,19 @@ fn fixes(op: &AffineOp<2>, x: &[BigFraction; 2]) -> bool {
 /// (symcrys `docs/conventions.md`, "Plane groups"): of the symmetry elements of the operations
 /// whose distance to the point, per coordinate modulo the lattice, is below the tolerance, the
 /// one fixed by the most operations, of those fixed by equally many the nearest; the plane, fixed
-/// by the identity, always qualifies. Of candidates equally near, the one with the least `rank`,
-/// the first found where that is equal too. The lattice translations are computed for the
-/// candidates of the best kind only.
+/// by the identity, always qualifies. Of candidates equally near, the one whose point the given
+/// one is set onto is least in [0, 1)², by x, then by y: a rule of the points alone, so that the
+/// answer does not depend on the order of the operations. The lattice translations are computed
+/// for the candidate chosen only.
 ///
 /// # Errors
 ///
 /// [`Error::NotFinite`] for a coordinate that is not finite; [`Error::Overflow`] where a lattice
-/// translation of a site symmetry of the best kind does not fit; an error of `rank`.
+/// translation of the site symmetry chosen does not fit.
 pub(crate) fn place(
     ops: &[AffineOp<2>],
     p: &Vector<f64, 2>,
     tolerance: Tolerance<Points>,
-    rank: impl Fn(&Found) -> Result<usize>,
 ) -> Result<Found> {
     if !p.components().iter().all(|x| x.is_finite()) {
         return Err(Error::NotFinite {
@@ -482,30 +482,26 @@ pub(crate) fn place(
         .min_by(|a, b| a.cmp_value(b))
         .expect("a candidate has the most operations")
         .clone();
-    let mut best: Option<(usize, Found)> = None;
-    for (count, d, on) in candidates {
-        if count != most || d.cmp_value(&nearest) != Ordering::Equal {
-            continue;
-        }
-        let found = if count == 1 {
-            let identity = ops
-                .iter()
-                .position(|op| *op == AffineOp::identity())
-                .expect("a group holds the identity");
-            Found {
-                point: on,
-                operations: vec![identity],
-                translations: vec![Vector::zero()],
-            }
-        } else {
-            exactly_at(ops, on)?
-        };
-        let r = rank(&found)?;
-        if best.as_ref().is_none_or(|(b, _)| r < *b) {
-            best = Some((r, found));
-        }
+    let least = |a: &[BigFraction; 2], b: &[BigFraction; 2]| {
+        a[0].cmp_value(&b[0]).then_with(|| a[1].cmp_value(&b[1]))
+    };
+    let (count, _, on) = candidates
+        .into_iter()
+        .filter(|c| c.0 == most && c.1.cmp_value(&nearest) == Ordering::Equal)
+        .min_by(|a, b| least(&a.2, &b.2))
+        .expect("a candidate is the best");
+    if count == 1 {
+        let identity = ops
+            .iter()
+            .position(|op| *op == AffineOp::identity())
+            .expect("a group holds the identity");
+        return Ok(Found {
+            point: on,
+            operations: vec![identity],
+            translations: vec![Vector::zero()],
+        });
     }
-    Ok(best.expect("a candidate is the best").1)
+    exactly_at(ops, on)
 }
 
 /// The site symmetry of an exact point of [0, 1)².
@@ -569,8 +565,8 @@ impl AffineGroup<2> {
     ///   distance to it, per coordinate modulo the lattice, is below the tolerance
     ///   [`EPSILON`](crate::tolerances::EPSILON)
     ///   ([`site_symmetry_with`](Self::site_symmetry_with)), the site symmetry being that of the
-    ///   point there. Of elements fixed by equally many operations the nearest, the first found
-    ///   where equally near. Every decision is exact for the numbers given, as for a setting of a
+    ///   point there. Of elements fixed by equally many operations the nearest, and where equally
+    ///   near the one whose point the given one is set onto is least, by x, then by y. Every decision is exact for the numbers given, as for a setting of a
     ///   plane group
     ///   ([`Setting::site_symmetry_with`](crate::catalogue::Setting::site_symmetry_with)).
     /// - A lattice direction `[uv]` or an edge (hk): the elements whose linear part maps it onto
