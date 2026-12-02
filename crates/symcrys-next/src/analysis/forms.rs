@@ -38,8 +38,10 @@ pub enum HhlCondition {
 }
 
 /// One crystal form of a Wyckoff position of a crystal class, as ITA 2016 Table 3.2.3.2
-/// (pp. 745–769) prints it. `N` is the dimension, which fixes the kind of the form
-/// ([`FormTypes`]): a [`CrystalFormType`] in three dimensions.
+/// (pp. 745–769) prints it; in the plane (`N` = 2), an edge form of a plane point group, as ITA 2016
+/// Table 3.2.3.1 (pp. 742–744) prints it. The dimension fixes the kind of the form ([`FormTypes`]):
+/// a [`CrystalFormType`] in three dimensions, a
+/// [`PlaneCrystalFormType`](crate::catalogue::PlaneCrystalFormType) in the plane.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[must_use]
 pub struct CrystalForm<const N: usize = 3>
@@ -65,7 +67,7 @@ where
         self.letter
     }
 
-    /// The multiplicity of the position, the number of faces of the form.
+    /// The multiplicity of the position, the number of faces (edges) of the form.
     #[must_use]
     pub fn multiplicity(&self) -> usize {
         self.multiplicity
@@ -91,14 +93,16 @@ where
         self.form_type
     }
 
-    /// ITA's first face, Miller indices with letters (`h,h,l`) or numbers (`1,0,0`); with hexagonal
-    /// axes Bravais–Miller indices (`h,0,-h,l`). For a basic form the first face of the position.
+    /// ITA's first face (edge), Miller indices with letters (`h,h,l`, `h,k`) or numbers (`1,0,0`,
+    /// `1,0`); with hexagonal axes Bravais–Miller indices (`h,0,-h,l`, `1,1,-2`). For a basic form
+    /// the first face of the position.
     #[must_use]
     pub fn miller_indices(&self) -> &SymbolicIndices<N> {
         &self.miller_indices
     }
 
-    /// The condition on the faces (hhl) where two cubic forms share them; none otherwise.
+    /// The condition on the faces (hhl) where two cubic forms share them; none otherwise, and
+    /// always none in the plane.
     #[must_use]
     pub fn condition(&self) -> Option<HhlCondition> {
         self.condition
@@ -868,6 +872,8 @@ impl Setting<CrystalClass> {
         &all[self.index() - 1]
     }
 }
+
+mod plane;
 
 #[cfg(test)]
 mod tests;

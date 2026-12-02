@@ -208,3 +208,19 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   `crates/symcrys-next/tests/plane_points_properties.rs`,
   `crates/symcrys-next/tests/plane_catalogue_pins.rs` and
   `crates/symcrys-next/src/analysis/orbits/plane/tests.rs`.
+- `siteSymmetry`, `orbit` and `wyckoffPosition` of a plane point group with a `{ uv }` or `{ hk }`,
+  and `wyckoffPositions` and `crystalForms` of a plane point group, are `site_symmetry`, `orbit`,
+  `wyckoff_position`, `wyckoff_positions` and `crystal_forms` of its setting.
+  - **Input.** The direction is a `Uvw<2>` and the edge an `Hkl<2>`, where symcrys tells them
+    apart by the field `uv` or `hk`. Any component but `i64::MIN` is taken, where symcrys refuses a
+    component above 2⁵². An orbit whose image does not fit is `Error::Overflow`; the site symmetry
+    and the position are decided without the images and so have an answer also there.
+  - **Typed results.** A position is a `WyckoffPosition<2>`, with `Coordinates<2>` and
+    `SymbolicIndices<2>` where symcrys gives strings; a form is a `CrystalForm<2>`, whose kind is a
+    `PlaneCrystalFormType`, written as symcrys's key (`pair-of-parallel-edges`). The names of a
+    kind are a list in lower case (`["pair of parallel edges"]`), where symcrys gives the printed
+    name (`Pair of parallel edges`); `CRYSTAL_FORM_TYPES` is `PlaneCrystalFormType::ALL`.
+
+  Covered by `crates/symcrys-next/tests/plane_point_forms_pins.rs`,
+  `crates/symcrys-next/tests/plane_point_forms_properties.rs` and
+  `crates/symcrys-next/src/analysis/orbits/tests.rs`.
