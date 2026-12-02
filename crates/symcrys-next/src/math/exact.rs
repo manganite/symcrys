@@ -48,6 +48,23 @@ impl BigFraction {
         }
     }
 
+    /// self / other; none where other is zero.
+    pub(crate) fn div(&self, other: &Self) -> Option<Self> {
+        if other.is_zero() {
+            return None;
+        }
+        let num = self.num.mul(&other.den);
+        let den = self.den.mul(&other.num);
+        Some(if den.is_negative() {
+            Self {
+                num: num.neg(),
+                den: den.neg(),
+            }
+        } else {
+            Self { num, den }
+        })
+    }
+
     pub(crate) fn is_zero(&self) -> bool {
         self.num.is_zero()
     }
@@ -255,6 +272,18 @@ pub(crate) fn shifted_translation<const N: usize>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_quotient_keeps_its_denominator_positive() {
+        let r = |n, d| BigFraction::of(Rational::new(n, d).unwrap());
+        let q = r(1, 3).div(&r(-2, 5)).unwrap();
+        assert!(!q.den.is_negative());
+        assert_eq!(q.to_rational("test"), Rational::new(-5, 6));
+        let q = r(-1, 3).div(&r(-2, 5)).unwrap();
+        assert!(!q.den.is_negative());
+        assert_eq!(q.to_rational("test"), Rational::new(5, 6));
+        assert!(r(1, 3).div(&r(0, 1)).is_none());
+    }
 
     #[test]
     fn exact_fractions_reduce_once() {

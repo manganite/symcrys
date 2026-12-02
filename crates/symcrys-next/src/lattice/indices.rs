@@ -14,30 +14,38 @@ use crate::error::{Error, Result};
 use crate::math::integer::{cross_i128, fit_i64, reduce_i128};
 
 /// A lattice direction `[uvw]`: integer coordinates in the basis a, b, c of a setting, three for
-/// hexagonal axes too. A point operation W carries it onto W·`[uvw]`.
+/// hexagonal axes too; in the plane (`N` = 2) a direction `[uv]` in the basis a, b. A point
+/// operation W carries it onto W·`[uvw]`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
-pub struct Uvw(pub [i64; 3]);
+pub struct Uvw<const N: usize = 3>(pub [i64; N]);
 
 /// A face (hkl): Miller indices, coordinates in the reciprocal basis a*, b*, c* of a setting, three
-/// for hexagonal axes too (without i = −(h + k)). A point operation W carries it onto W⁻ᵀ·(hkl).
+/// for hexagonal axes too (without i = −(h + k)); in the plane (`N` = 2) an edge (hk) in the basis
+/// a*, b*. A point operation W carries it onto W⁻ᵀ·(hkl).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
-pub struct Hkl(pub [i64; 3]);
+pub struct Hkl<const N: usize = 3>(pub [i64; N]);
 
 /// The indices in the plain spelling of the crate: digits side by side with a minus sign for the
 /// overbar (`110`, `1-10`), separated by commas where an index has more than one digit
 /// (`10,-1,0`), so that the text reads back unambiguously.
-fn write_indices(f: &mut fmt::Formatter<'_>, v: [i64; 3]) -> fmt::Result {
+fn write_indices<const N: usize>(f: &mut fmt::Formatter<'_>, v: [i64; N]) -> fmt::Result {
     if v.iter().all(|x| x.unsigned_abs() < 10) {
         v.iter().try_for_each(|x| write!(f, "{x}"))
     } else {
-        write!(f, "{},{},{}", v[0], v[1], v[2])
+        for (i, x) in v.iter().enumerate() {
+            if i > 0 {
+                f.write_str(",")?;
+            }
+            write!(f, "{x}")?;
+        }
+        Ok(())
     }
 }
 
-impl fmt::Display for Uvw {
-    /// `[1-10]`.
+impl<const N: usize> fmt::Display for Uvw<N> {
+    /// `[1-10]`; in the plane `[1-1]`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("[")?;
         write_indices(f, self.0)?;
@@ -45,8 +53,8 @@ impl fmt::Display for Uvw {
     }
 }
 
-impl fmt::Display for Hkl {
-    /// `(1-10)`.
+impl<const N: usize> fmt::Display for Hkl<N> {
+    /// `(1-10)`; in the plane `(1-1)`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("(")?;
         write_indices(f, self.0)?;
@@ -54,9 +62,14 @@ impl fmt::Display for Hkl {
     }
 }
 
-/// The three indices inside the brackets `open` … `close`, as `Display` writes them: digits side by
+/// The `N` indices inside the brackets `open` … `close`, as `Display` writes them: digits side by
 /// side with a minus sign before a negative one, or integers separated by commas; spaces allowed.
-fn read_indices(text: &str, open: char, close: char, expected: &'static str) -> Result<[i64; 3]> {
+fn read_indices<const N: usize>(
+    text: &str,
+    open: char,
+    close: char,
+    expected: &'static str,
+) -> Result<[i64; N]> {
     let error = || Error::Parse {
         input: text.to_string(),
         expected: expected.into(),
@@ -94,13 +107,13 @@ fn read_indices(text: &str, open: char, close: char, expected: &'static str) -> 
     if values.contains(&i64::MIN) {
         return Err(error());
     }
-    <[i64; 3]>::try_from(values).map_err(|_| error())
+    <[i64; N]>::try_from(values).map_err(|_| error())
 }
 
-impl FromStr for Uvw {
+impl<const N: usize> FromStr for Uvw<N> {
     type Err = Error;
 
-    /// Reads `[1-10]`, `[1 -1 0]` or `[10,-1,0]`.
+    /// Reads `[1-10]`, `[1 -1 0]` or `[10,-1,0]`, in the plane `[1-1]` or `[10,-1]`: `N` indices.
     ///
     /// # Errors
     ///
@@ -116,10 +129,10 @@ impl FromStr for Uvw {
     }
 }
 
-impl FromStr for Hkl {
+impl<const N: usize> FromStr for Hkl<N> {
     type Err = Error;
 
-    /// Reads `(1-10)`, `(1 -1 0)` or `(10,-1,0)`.
+    /// Reads `(1-10)`, `(1 -1 0)` or `(10,-1,0)`, in the plane `(1-1)` or `(10,-1)`: `N` indices.
     ///
     /// # Errors
     ///

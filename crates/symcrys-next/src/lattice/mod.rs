@@ -15,7 +15,7 @@ pub use cells::{
     TripleHexagonalCell, UniqueAxis, cell_transformation,
 };
 pub use change::{CoordinateChange, OriginShift};
-pub use coordinates::CoordinateTriplet;
+pub use coordinates::{CoordinateDoublet, CoordinateTriplet, Coordinates};
 pub mod indices;
 
 pub use indices::{Hkl, Uvw};

@@ -158,10 +158,12 @@ pub fn lattice_symmetry_directions(system: CrystalSystem) -> &'static [&'static 
 // point, ITA 2016 Table 2.1.3.1 (p. 151, "Two dimensions"), grouped by position of the full symbol,
 // in the printed order and with the printed signs.
 
-const RECTANGULAR: [&[[i64; 2]]; 2] = [&[[1, 0]], &[[0, 1]]];
-const SQUARE: [&[[i64; 2]]; 2] = [&[[1, 0], [0, 1]], &[[1, -1], [1, 1]]];
-const HEXAGONAL_PLANE: [&[[i64; 2]]; 2] =
-    [&[[1, 0], [0, 1], [-1, -1]], &[[1, -1], [1, 2], [-2, -1]]];
+const RECTANGULAR: [&[Uvw<2>]; 2] = [&[Uvw([1, 0])], &[Uvw([0, 1])]];
+const SQUARE: [&[Uvw<2>]; 2] = [&[Uvw([1, 0]), Uvw([0, 1])], &[Uvw([1, -1]), Uvw([1, 1])]];
+const HEXAGONAL_PLANE: [&[Uvw<2>]; 2] = [
+    &[Uvw([1, 0]), Uvw([0, 1]), Uvw([-1, -1])],
+    &[Uvw([1, -1]), Uvw([1, 2]), Uvw([-2, -1])],
+];
 
 /// The lattice symmetry directions of ITA 2016 Table 2.1.3.1 (p. 151, "Two dimensions") for the
 /// lattice of a crystal system of the plane, by position of the full Hermann–Mauguin symbol after
@@ -170,7 +172,7 @@ const HEXAGONAL_PLANE: [&[[i64; 2]]; 2] =
 /// system.
 pub(crate) fn plane_lattice_symmetry_directions(
     system: PlaneCrystalSystem,
-) -> &'static [&'static [[i64; 2]]] {
+) -> &'static [&'static [Uvw<2>]] {
     match system {
         PlaneCrystalSystem::Oblique => &[],
         PlaneCrystalSystem::Rectangular => &RECTANGULAR,

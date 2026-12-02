@@ -13,12 +13,14 @@ use std::str::FromStr;
 use std::sync::OnceLock;
 
 use super::reading::compact;
+use crate::analysis::descriptions::describe_plane;
 use crate::analysis::elements::plane_lattice_symmetry_directions;
 use crate::catalogue::{
     Cache, CatalogueKey, PlaneCrystalSystem, PlaneGroup, PlanePointGroup, Setting,
 };
 use crate::error::{Error, Result};
 use crate::group::translations::TranslationLattice;
+use crate::lattice::Uvw;
 use crate::math::Vector;
 use crate::op::{AffineOp, plane_rotation_order};
 
@@ -207,21 +209,16 @@ fn positions(operations: &[AffineOp<2>], system: PlaneCrystalSystem) -> Vec<char
 
 /// The character of a set of symmetry directions: `m` where an operation is a reflection in a line
 /// normal to one of them, modulo the integer translations, `g` where one is a glide reflection in
-/// such a line, `1` otherwise. The normal of the line of (W, w) is the image of W − I.
-fn character(operations: &[AffineOp<2>], set: &[[i64; 2]]) -> char {
+/// such a line, `1` otherwise. The normal of the line is the axis of the description of the
+/// operation.
+fn character(operations: &[AffineOp<2>], set: &[Uvw<2>]) -> char {
     let mut glide = false;
     for op in operations {
-        let w = op.linear_part().rows();
-        if op.linear_part().det() != Ok(-1) {
+        let Some(normal) = describe_plane(op).expect(DATA).linear.axis else {
             continue;
-        }
-        let columns = [[w[0][0] - 1, w[1][0]], [w[0][1], w[1][1] - 1]];
-        let normal = if columns[0] == [0, 0] {
-            columns[1]
-        } else {
-            columns[0]
         };
-        if !set.iter().any(|d| normal[0] * d[1] - normal[1] * d[0] == 0) {
+        let [u, v] = normal.0;
+        if !set.iter().any(|d| u * d.0[1] - v * d.0[0] == 0) {
             continue;
         }
         if is_reflection(op) {

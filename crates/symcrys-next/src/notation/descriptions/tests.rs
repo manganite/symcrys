@@ -51,3 +51,31 @@ fn a_position_left_out_of_the_full_symbol_has_no_entry() {
         &[] as &[SymmetryPosition]
     );
 }
+
+#[test]
+fn every_seitz_symbol_of_the_plane_reads_back() {
+    use crate::catalogue::PlanePointGroup;
+    for &group in PlanePointGroup::ALL {
+        for &s in group.settings() {
+            for d in s.describe_operations() {
+                assert_eq!(
+                    d.to_string().parse::<OperationDescription<2>>(),
+                    Ok(*d),
+                    "{d}"
+                );
+            }
+        }
+    }
+    assert_eq!(
+        " m_1-1 "
+            .parse::<OperationDescription<2>>()
+            .map(|d| d.to_string()),
+        Ok("m_1-1".into())
+    );
+    for bad in [
+        "", "-1", "-4+", "2'", "m'_10", "2_10", "4+_01", "m", "m_20", "m_-11", "m_00", "m_100",
+        "3", "2+", "4",
+    ] {
+        assert!(bad.parse::<OperationDescription<2>>().is_err(), "{bad}");
+    }
+}

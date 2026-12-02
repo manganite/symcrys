@@ -12,11 +12,11 @@ use crate::catalogue::{Cache, CrystalClass, MagneticPointGroup, Setting};
 use crate::error::{Error, Result};
 use crate::lattice::Uvw;
 
-impl fmt::Display for OperationDescription {
-    /// The Seitz symbol (ITA 2016 § 1.4.2.2, pp. 51–52) written plainly: the symbol, the sense as
+impl<const N: usize> fmt::Display for OperationDescription<N> {
+    /// The Seitz symbol (ITA 2016 § 1.4.2.2, pp. 51–53) written plainly: the symbol, the sense as
     /// `+` or `-`, a prime for time reversal, the axis after `_` with a minus sign for the overbar:
-    /// `1`, `-1'`, `2_001`, `m_1-10`, `3+_111`, `-4-_001`, `2'_110`. Rendering (superscripts,
-    /// subscripts, overbars) is left to the applications.
+    /// `1`, `-1'`, `2_001`, `m_1-10`, `3+_111`, `-4-_001`, `2'_110`; in the plane `2`, `4+`,
+    /// `m_10`, `m_1-1`. Rendering (superscripts, subscripts, overbars) is left to the applications.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let n = self.n;
         match self.kind {
@@ -42,6 +42,61 @@ impl fmt::Display for OperationDescription {
     }
 }
 
+/// The parts of a Seitz symbol as [`Display`](fmt::Display) writes it: kind, n, sense, time
+/// reversal and axis, checked only for their spelling.
+fn seitz_parts<const N: usize>(
+    text: &str,
+    error: &impl Fn() -> Error,
+) -> Result<OperationDescription<N>> {
+    let (head, axis) = match text.split_once('_') {
+        Some((head, axis)) => (
+            head,
+            Some(format!("[{axis}]").parse::<Uvw<N>>().map_err(|_| error())?),
+        ),
+        None => (text, None),
+    };
+    let (head, reverses_time) = match head.strip_suffix('\'') {
+        Some(h) => (h, true),
+        None => (head, false),
+    };
+    let (head, sense) = if head.len() > 1 && head.ends_with('+') {
+        (&head[..head.len() - 1], Some(Sense::Plus))
+    } else if head.len() > 1 && head.ends_with('-') {
+        (&head[..head.len() - 1], Some(Sense::Minus))
+    } else {
+        (head, None)
+    };
+    let (kind, n) = match head {
+        "1" => (OperationKind::Identity, 1),
+        "-1" => (OperationKind::Inversion, 1),
+        "m" => (OperationKind::Reflection, 2),
+        "2" | "3" | "4" | "6" => (OperationKind::Rotation, head.parse().map_err(|_| error())?),
+        "-3" | "-4" | "-6" => (
+            OperationKind::Rotoinversion,
+            head[1..].parse().map_err(|_| error())?,
+        ),
+        _ => return Err(error()),
+    };
+    Ok(OperationDescription {
+        kind,
+        n,
+        axis,
+        sense,
+        reverses_time,
+    })
+}
+
+/// Whether the axis of a description has coprime indices and is not reversed by the rule of its
+/// dimension.
+fn axis_as_described<const N: usize>(axis: Uvw<N>, first_positive: bool) -> bool {
+    let positive = if first_positive {
+        axis.0.iter().find(|&&x| x != 0).is_some_and(|&x| x > 0)
+    } else {
+        axis.0.iter().any(|&x| x > 0)
+    };
+    positive && crate::lattice::indices::reduce(axis.0).is_ok_and(|r| r == axis.0)
+}
+
 impl FromStr for OperationDescription {
     type Err = Error;
 
@@ -58,52 +113,50 @@ impl FromStr for OperationDescription {
             input: text.to_string(),
             expected: "a Seitz symbol such as 1, -1', 2_001, m_1-10, 3+_111 or -4-_001".into(),
         };
-        let (head, axis) = match text.split_once('_') {
-            Some((head, axis)) => (
-                head,
-                Some(format!("[{axis}]").parse::<Uvw>().map_err(|_| error())?),
-            ),
-            None => (text, None),
-        };
-        let (head, reverses_time) = match head.strip_suffix('\'') {
-            Some(h) => (h, true),
-            None => (head, false),
-        };
-        let (head, sense) = if head.len() > 1 && head.ends_with('+') {
-            (&head[..head.len() - 1], Some(Sense::Plus))
-        } else if head.len() > 1 && head.ends_with('-') {
-            (&head[..head.len() - 1], Some(Sense::Minus))
-        } else {
-            (head, None)
-        };
-        let (kind, n) = match head {
-            "1" => (OperationKind::Identity, 1),
-            "-1" => (OperationKind::Inversion, 1),
-            "m" => (OperationKind::Reflection, 2),
-            "2" | "3" | "4" | "6" => (OperationKind::Rotation, head.parse().map_err(|_| error())?),
-            "-3" | "-4" | "-6" => (
-                OperationKind::Rotoinversion,
-                head[1..].parse().map_err(|_| error())?,
-            ),
-            _ => return Err(error()),
-        };
-        let valid = (sense.is_some() == (n >= 3))
-            && (axis.is_some()
-                == !matches!(kind, OperationKind::Identity | OperationKind::Inversion))
-            && axis.is_none_or(|a| {
-                a.0.iter().any(|&x| x > 0)
-                    && crate::lattice::indices::reduce(a.0).is_ok_and(|r| r == a.0)
-            });
+        let d: Self = seitz_parts(text, &error)?;
+        let valid = (d.sense.is_some() == (d.n >= 3))
+            && (d.axis.is_some()
+                == !matches!(d.kind, OperationKind::Identity | OperationKind::Inversion))
+            && d.axis.is_none_or(|a| axis_as_described(a, false));
         if !valid {
             return Err(error());
         }
-        Ok(Self {
-            kind,
-            n,
-            axis,
-            sense,
-            reverses_time,
-        })
+        Ok(d)
+    }
+}
+
+impl FromStr for OperationDescription<2> {
+    type Err = Error;
+
+    /// Reads a Seitz symbol of the plane as [`Display`](fmt::Display) writes it, spaces around it
+    /// allowed: `1`, `2`, `3+`, `4-`, `6+`, or `m` with the normal of its line, coprime and its
+    /// first non-zero index positive, as a description gives it (`m_10`, `m_1-1`; ITA 2016 Tables
+    /// 1.4.2.4 and 1.4.2.5, p. 53).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text: a symbol of no operation of the plane (`-1`, `-4+`, a
+    /// prime, a rotation with an axis, `m` without one), or an axis in another form (`m_20`,
+    /// `m_-11` for `m_1-1`).
+    fn from_str(text: &str) -> Result<Self> {
+        let text = text.trim();
+        let error = || Error::Parse {
+            input: text.to_string(),
+            expected: "a Seitz symbol of the plane such as 1, 2, 4+, 3- or m_1-1".into(),
+        };
+        let d: Self = seitz_parts(text, &error)?;
+        let valid = !d.reverses_time
+            && matches!(
+                d.kind,
+                OperationKind::Identity | OperationKind::Rotation | OperationKind::Reflection
+            )
+            && (d.sense.is_some() == (d.n >= 3))
+            && (d.axis.is_some() == (d.kind == OperationKind::Reflection))
+            && d.axis.is_none_or(|a| axis_as_described(a, true));
+        if !valid {
+            return Err(error());
+        }
+        Ok(d)
     }
 }
 
