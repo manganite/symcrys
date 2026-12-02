@@ -306,3 +306,6 @@ and §5.
   of symcrys's conventions, validated once at construction (`Error::InvalidTolerance`), default
   `EPSILON`, all in `src/tolerances.rs` of the crate. A tolerance of one kind cannot be passed
   where another is compared.
+- **A call whose only option is a tolerance** takes it as such: `fn_with(…, tolerance)` takes the
+  `Tolerance<K>` itself, which has its default and is validated; the options struct of §5 comes
+  with a second option.
