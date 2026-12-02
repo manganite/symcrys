@@ -18,6 +18,33 @@ pub enum Eigensymmetry {
     Cylinder,
 }
 
+mod sealed {
+    pub trait FormTypes {}
+}
+
+/// The dimension `N` of a crystal form, which fixes the kinds of its forms ([`FormTypes`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub struct Dimension<const N: usize>;
+
+/// The kinds of crystal forms of a dimension: [`CrystalFormType`] in three dimensions.
+///
+/// The trait is sealed: the dimensions are those of the crate.
+pub trait FormTypes: sealed::FormTypes {
+    /// The kind of a crystal form of the dimension.
+    type FormType: Copy
+        + Eq
+        + std::hash::Hash
+        + std::fmt::Debug
+        + std::fmt::Display
+        + std::str::FromStr<Err = crate::error::Error>;
+}
+
+impl sealed::FormTypes for Dimension<3> {}
+
+impl FormTypes for Dimension<3> {
+    type FormType = CrystalFormType;
+}
+
 /// A kind of crystal form, one of the 47 (ITA 2016 Table 3.2.1.3, pp. 724–726), named after the
 /// first of its usual names. [`ALL`](Self::ALL) holds them in ITA's order, so that the 1-based
 /// position of a kind is its number in the table.

@@ -17,22 +17,22 @@ mod sealed {
     use crate::op::{PointOp, TimeReversal};
 
     /// What the analyses ask of a direction; not part of the public interface.
-    pub trait Direction: Sized + Copy {
+    pub trait Direction<const N: usize>: Sized + Copy {
         /// The components.
-        fn components(self) -> [i64; 3];
+        fn components(self) -> [i64; N];
 
         /// The image under a point operation: W·`[uvw]` for a lattice direction, W⁻ᵀ·(hkl) for a
         /// face.
-        fn image<T: TimeReversal>(self, op: &PointOp<3, T>) -> Result<Self>;
+        fn image<T: TimeReversal>(self, op: &PointOp<N, T>) -> Result<Self>;
 
         /// Whether the operation maps it onto itself, decided without the image, which need not
         /// fit: W·u = u for a lattice direction, Wᵀ·h = h for a face (h·W⁻¹ = h).
-        fn is_fixed_by<T: TimeReversal>(self, op: &PointOp<3, T>) -> bool {
+        fn is_fixed_by<T: TimeReversal>(self, op: &PointOp<N, T>) -> bool {
             let w = op.linear_part().rows();
             let v = self.components();
             let transpose = self.is_face();
-            (0..3).all(|i| {
-                let sum = (0..3).try_fold(0_i128, |acc, k| {
+            (0..N).all(|i| {
+                let sum = (0..N).try_fold(0_i128, |acc, k| {
                     let entry = if transpose { w[k][i] } else { w[i][k] };
                     acc.checked_add(i128::from(entry).checked_mul(i128::from(v[k]))?)
                 });
@@ -47,17 +47,21 @@ mod sealed {
 }
 
 /// A direction a point group acts on: a lattice direction [`Uvw`] or a face [`Hkl`], each in the
-/// basis of a setting. Its length matters: `[220]` is not `[110]`.
+/// basis of a setting; in the plane (`N` = 2) a lattice direction `[uv]` or an edge (hk). Its
+/// length matters: `[220]` is not `[110]`.
 ///
 /// The trait is sealed: the kinds are those of the crate.
-pub trait Direction: sealed::Direction + Copy + Eq + std::fmt::Debug {}
+pub trait Direction<const N: usize = 3>:
+    sealed::Direction<N> + Copy + Eq + std::fmt::Debug
+{
+}
 
-impl sealed::Direction for Uvw {
-    fn components(self) -> [i64; 3] {
+impl<const N: usize> sealed::Direction<N> for Uvw<N> {
+    fn components(self) -> [i64; N] {
         self.0
     }
 
-    fn image<T: TimeReversal>(self, op: &PointOp<3, T>) -> Result<Self> {
+    fn image<T: TimeReversal>(self, op: &PointOp<N, T>) -> Result<Self> {
         Ok(Self(*op.direction(&Vector::new(self.0))?.components()))
     }
 
@@ -66,14 +70,14 @@ impl sealed::Direction for Uvw {
     }
 }
 
-impl Direction for Uvw {}
+impl<const N: usize> Direction<N> for Uvw<N> {}
 
-impl sealed::Direction for Hkl {
-    fn components(self) -> [i64; 3] {
+impl<const N: usize> sealed::Direction<N> for Hkl<N> {
+    fn components(self) -> [i64; N] {
         self.0
     }
 
-    fn image<T: TimeReversal>(self, op: &PointOp<3, T>) -> Result<Self> {
+    fn image<T: TimeReversal>(self, op: &PointOp<N, T>) -> Result<Self> {
         Ok(Self(*op.face(&Vector::new(self.0))?.components()))
     }
 
@@ -82,7 +86,7 @@ impl sealed::Direction for Hkl {
     }
 }
 
-impl Direction for Hkl {}
+impl<const N: usize> Direction<N> for Hkl<N> {}
 
 /// The site symmetry of a direction: the operations of the setting that map it onto itself, a
 /// subgroup.
@@ -113,14 +117,14 @@ pub struct OrbitEntry<D> {
 
 const OPERATION: &str = "site symmetry and orbit";
 
-fn checked<D: Direction>(direction: D) -> Result<D> {
+fn checked<const N: usize, D: Direction<N>>(direction: D) -> Result<D> {
     let v = direction.components();
     if v.contains(&i64::MIN) {
         return Err(Error::Overflow {
             operation: OPERATION,
         });
     }
-    if v == [0, 0, 0] {
+    if v.iter().all(|&x| x == 0) {
         return Err(Error::ZeroVector {
             operation: OPERATION,
         });
@@ -128,8 +132,8 @@ fn checked<D: Direction>(direction: D) -> Result<D> {
     Ok(direction)
 }
 
-fn site_symmetry<T: TimeReversal, D: Direction>(
-    group: &Group<PointLaw<3, T>>,
+fn site_symmetry<const N: usize, T: TimeReversal, D: Direction<N>>(
+    group: &Group<PointLaw<N, T>>,
     direction: D,
 ) -> Result<SiteSymmetry> {
     let direction = checked(direction)?;
@@ -150,8 +154,8 @@ fn site_symmetry<T: TimeReversal, D: Direction>(
     })
 }
 
-fn orbit<T: TimeReversal, D: Direction>(
-    group: &Group<PointLaw<3, T>>,
+fn orbit<const N: usize, T: TimeReversal, D: Direction<N>>(
+    group: &Group<PointLaw<N, T>>,
     direction: D,
 ) -> Result<Vec<OrbitEntry<D>>> {
     let direction = checked(direction)?;

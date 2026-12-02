@@ -12,7 +12,7 @@ use super::orbits::Direction;
 use crate::catalogue::{Cache, CrystalClass, CrystalSystem, LatticeAxes, Setting};
 use crate::error::Result;
 use crate::lattice::indices::{MillerValues, SymbolicIndices};
-use crate::lattice::{CoordinateTriplet, Hkl};
+use crate::lattice::{CoordinateTriplet, Coordinates, Hkl};
 use crate::math::normal_form::{nullspace, primitive_echelon};
 use crate::math::{Matrix, Vector};
 use crate::op::PointOp;
@@ -21,27 +21,28 @@ pub(crate) mod plane;
 
 pub use plane::AffineWyckoffPosition;
 
-/// One Wyckoff position of a crystal class for directions, as ITA 2016 Table 3.2.3.2 (pp. 745–769)
-/// prints it.
+/// One Wyckoff position of a point group for directions, as ITA 2016 Table 3.2.3.2 (pp. 745–769)
+/// prints it for the crystal classes; in the plane (`N` = 2), of a plane point group for the
+/// directions and edges of the plane.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[must_use]
-pub struct WyckoffPosition {
+pub struct WyckoffPosition<const N: usize = 3> {
     letter: char,
     multiplicity: usize,
     site_symmetry: Box<str>,
-    coordinates: Box<[CoordinateTriplet]>,
-    miller_indices: SymbolicIndices,
+    coordinates: Box<[Coordinates<N>]>,
+    miller_indices: SymbolicIndices<N>,
     site_symmetry_operations: Box<[usize]>,
 }
 
-impl WyckoffPosition {
+impl<const N: usize> WyckoffPosition<N> {
     /// ITA's Wyckoff letter.
     #[must_use]
     pub fn letter(&self) -> char {
         self.letter
     }
 
-    /// The number of equivalent directions, the faces of the form.
+    /// The number of equivalent directions, the faces (edges) of the form.
     #[must_use]
     pub fn multiplicity(&self) -> usize {
         self.multiplicity
@@ -56,24 +57,24 @@ impl WyckoffPosition {
         &self.site_symmetry
     }
 
-    /// The coordinate triplets in ITA's order, one per equivalent direction, the first the
-    /// representative point: the images of the first under the operations in their order, each
-    /// once.
+    /// The coordinate triplets (doublets) in ITA's order, one per equivalent direction, the first
+    /// the representative point: the images of the first under the operations in their order,
+    /// each once.
     #[must_use]
-    pub fn coordinates(&self) -> &[CoordinateTriplet] {
+    pub fn coordinates(&self) -> &[Coordinates<N>] {
         &self.coordinates
     }
 
-    /// ITA's first face, Miller indices with letters (`h,h,l`) or numbers (`0,0,1`); with hexagonal
-    /// axes Bravais–Miller indices (`h,h,-2h,l`). [`SymbolicIndices::substitute`] gives a face
-    /// with numbers.
+    /// ITA's first face (edge), Miller indices with letters (`h,h,l`) or numbers (`0,0,1`); with
+    /// hexagonal axes Bravais–Miller indices (`h,h,-2h,l`). [`SymbolicIndices::substitute`] gives
+    /// a face with numbers.
     #[must_use]
-    pub fn miller_indices(&self) -> &SymbolicIndices {
+    pub fn miller_indices(&self) -> &SymbolicIndices<N> {
         &self.miller_indices
     }
 
     /// The 0-based indices into the operations of the setting of the site symmetry of the first
-    /// face, for values of h, k, l that keep it in the position (3, 2, 1).
+    /// face (edge), for values of h, k, l that keep it in the position (3, 2, 1 for a face).
     #[must_use]
     pub fn site_symmetry_operations(&self) -> &[usize] {
         &self.site_symmetry_operations

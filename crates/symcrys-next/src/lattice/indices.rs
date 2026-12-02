@@ -310,11 +310,12 @@ pub struct MillerValues {
 }
 
 /// Symbolic Miller indices of a face: three linear forms (hkl), or four (hkil) for hexagonal axes,
-/// whose third is i = −(h + k).
+/// whose third is i = −(h + k); in the plane (`N` = 2) of an edge: two forms (hk), or three (hki)
+/// for hexagonal axes. The forms of an edge name h and k only.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct SymbolicIndices {
-    forms: [IndexForm; 3],
-    /// The third of four indices, as written.
+pub struct SymbolicIndices<const N: usize = 3> {
+    forms: [IndexForm; N],
+    /// The third index of hexagonal axes, i = −(h + k), as written.
     i: Option<IndexForm>,
 }
 
@@ -513,78 +514,97 @@ impl FromStr for IndexForm {
     }
 }
 
-impl SymbolicIndices {
-    /// The three forms (hkl); for four indices, those of h, k and l.
+impl<const N: usize> SymbolicIndices<N> {
+    /// The forms (hkl), (hk) of an edge; with hexagonal axes those of h, k and l, of h and k.
     #[must_use]
-    pub const fn forms(&self) -> &[IndexForm; 3] {
+    pub const fn forms(&self) -> &[IndexForm; N] {
         &self.forms
     }
 
-    /// Whether the indices were read as four (hkil).
+    /// Whether the indices were read with i, as four (hkil) or, of an edge, three (hki).
     #[must_use]
     pub const fn is_four(&self) -> bool {
         self.i.is_some()
     }
 
-    /// The third of four indices, i, as written.
+    /// The index i of hexagonal axes, as written.
     #[must_use]
     pub const fn i_form(&self) -> Option<&IndexForm> {
         self.i.as_ref()
     }
 
-    /// The face (hkl) for the given h, k, l. The face is not reduced; whether the values keep it in
-    /// its position (a general face with h = k lies on a special one) is the caller's choice.
+    /// The face (hkl), or the edge (hk), for the given h, k, l. It is not reduced; whether the
+    /// values keep it in its position (a general face with h = k lies on a special one) is the
+    /// caller's choice.
     ///
     /// # Errors
     ///
     /// [`Error::InvalidInput`] for a value of a letter the indices name and `values` lacks, for
-    /// four indices whose i is not −(h + k) with these values, and for the face (000);
+    /// indices whose i is not −(h + k) with these values, and for the face (000) or the edge (00);
     /// [`Error::Overflow`] where an index does not fit.
-    pub fn substitute(&self, values: MillerValues) -> Result<[i64; 3]> {
+    pub fn substitute(&self, values: MillerValues) -> Result<[i64; N]> {
         let operation = "symbolic Miller indices";
-        let mut hkl = [0; 3];
+        let mut hkl = [0; N];
         for (o, form) in hkl.iter_mut().zip(&self.forms) {
             *o = fit(form.value_i128(values)?, operation)?;
         }
-        // h and k fit in i64, so −(h + k) is exact in i128.
+        // h and k fit in i64, so −(h + k) is exact in i128; i is read only where there are h and k.
         if let Some(i) = self.i
             && i.value_i128(values)? != -(i128::from(hkl[0]) + i128::from(hkl[1]))
         {
             return Err(Error::InvalidInput {
                 operation,
-                reason: "the third of four indices must be −(h + k)",
+                reason: "the index i of hexagonal axes must be −(h + k)",
             });
         }
         if hkl.iter().all(|&x| x == 0) {
             return Err(Error::InvalidInput {
                 operation,
-                reason: "the values give the face (000)",
+                reason: if N == 2 {
+                    "the values give the edge (00)"
+                } else {
+                    "the values give the face (000)"
+                },
             });
         }
         Ok(hkl)
     }
 }
 
-impl fmt::Display for SymbolicIndices {
-    /// The indices separated by commas, four where they were read as four.
+impl<const N: usize> fmt::Display for SymbolicIndices<N> {
+    /// The indices separated by commas, i after h and k where it was read: `h,k,i,l`, `h,k,i`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let [h, k, l] = &self.forms;
-        match &self.i {
-            Some(i) => write!(f, "{h},{k},{i},{l}"),
-            None => write!(f, "{h},{k},{l}"),
+        for (n, form) in self.forms.iter().enumerate() {
+            if n > 0 {
+                f.write_str(",")?;
+            }
+            write!(f, "{form}")?;
+            if n == 1
+                && let Some(i) = &self.i
+            {
+                write!(f, ",{i}")?;
+            }
         }
+        Ok(())
     }
 }
 
-impl FromStr for SymbolicIndices {
+impl<const N: usize> FromStr for SymbolicIndices<N> {
     type Err = Error;
 
-    /// Reads three indices (hkl), or four (hkil) of hexagonal axes, separated by commas with
-    /// optional spaces around them: `h,0,l`, `h, h, -2h, l`. `i` stands only among four.
+    /// Reads three indices (hkl), or four (hkil) of hexagonal axes; in the plane two (hk), or three
+    /// (hki). They are separated by commas with optional spaces around them: `h,0,l`,
+    /// `h, h, -2h, l`, `h,k,i`. Of N + 1 indices the third is i; `i` stands only among N + 1;
+    /// an edge names no `l`.
     fn from_str(s: &str) -> Result<Self> {
         let parse_error = || Error::Parse {
             input: s.to_string(),
-            expected: "three or four Miller indices separated by commas, such as h,h,-2h,l".into(),
+            expected: if N == 2 {
+                "two or three Miller indices of an edge separated by commas, such as h,k or h,k,i"
+            } else {
+                "three or four Miller indices separated by commas, such as h,h,-2h,l"
+            }
+            .into(),
         };
         let parts: Vec<&str> = s.split(',').map(str::trim).collect();
         let forms: Vec<IndexForm> = parts
@@ -595,17 +615,23 @@ impl FromStr for SymbolicIndices {
                 Error::Parse { .. } => parse_error(),
                 other => other,
             })?;
-        match forms.as_slice() {
-            [h, k, l] if !parts.iter().any(|p| p.contains('i')) => Ok(Self {
-                forms: [*h, *k, *l],
-                i: None,
-            }),
-            [h, k, i, l] => Ok(Self {
-                forms: [*h, *k, *l],
-                i: Some(*i),
-            }),
-            _ => Err(parse_error()),
+        // A letter beyond the dimension (l of an edge) is no index of it.
+        if forms.iter().any(|f| f.named[N.min(3)..].contains(&true)) {
+            return Err(parse_error());
         }
+        let (forms, i) = if N >= 2 && forms.len() == N + 1 {
+            let mut rest = forms;
+            let i = rest.remove(2);
+            (rest, Some(i))
+        } else if forms.len() == N && !parts.iter().any(|p| p.contains('i')) {
+            (forms, None)
+        } else {
+            return Err(parse_error());
+        };
+        Ok(Self {
+            forms: <[IndexForm; N]>::try_from(forms).map_err(|_| parse_error())?,
+            i,
+        })
     }
 }
 
@@ -713,6 +739,52 @@ mod tests {
                 .parse::<SymbolicIndices>()
                 .unwrap()
                 .substitute(all),
+            Err(Error::InvalidInput { .. })
+        ));
+    }
+
+    #[test]
+    fn the_indices_of_an_edge_are_two_or_three_with_i() {
+        let e: SymbolicIndices<2> = "h,k".parse().unwrap();
+        let values = MillerValues {
+            h: Some(5),
+            k: Some(2),
+            l: None,
+        };
+        assert_eq!(e.substitute(values), Ok([5, 2]));
+        assert_eq!(e.to_string(), "h,k");
+        assert!(!e.is_four());
+        let hexagonal: SymbolicIndices<2> = "h, k, i".parse().unwrap();
+        assert_eq!(hexagonal.to_string(), "h,k,i");
+        assert_eq!(hexagonal.to_string().parse(), Ok(hexagonal));
+        assert!(hexagonal.is_four());
+        assert_eq!(hexagonal, "h,k,-h-k".parse().unwrap());
+        assert_eq!(hexagonal.substitute(values), Ok([5, 2]));
+        let numbers: SymbolicIndices<2> = "1,1,-2".parse().unwrap();
+        assert_eq!(numbers.substitute(MillerValues::default()), Ok([1, 1]));
+        assert_eq!(numbers.to_string(), "1,1,-2");
+        assert!(matches!(
+            "1,1,-1"
+                .parse::<SymbolicIndices<2>>()
+                .unwrap()
+                .substitute(values),
+            Err(Error::InvalidInput { .. })
+        ));
+        // An edge has no l, and i stands only among three.
+        for text in ["h,l", "l,k,i", "h,k,l", "h,i", "h", "h,k,i,0"] {
+            assert!(
+                matches!(text.parse::<SymbolicIndices<2>>(), Err(Error::Parse { .. })),
+                "{text}"
+            );
+        }
+        assert!(matches!(
+            "h,0"
+                .parse::<SymbolicIndices<2>>()
+                .unwrap()
+                .substitute(MillerValues {
+                    h: Some(0),
+                    ..MillerValues::default()
+                }),
             Err(Error::InvalidInput { .. })
         ));
     }
