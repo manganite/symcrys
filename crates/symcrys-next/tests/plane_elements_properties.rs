@@ -41,8 +41,8 @@ fn translate(line: &SymmetryLine, on: Vector<Rational, 2>) -> SymmetryLine {
     }
 }
 
-/// The elements in the box by brute force: every translate by t + τ, |tᵢ| ≤ 28, beyond the boxes
-/// generated, that meets it.
+/// The elements in the box by brute force: every translate by t + τ, |tᵢ| ≤ 32, beyond the boxes
+/// generated (|x| ≤ 30), that meets it.
 fn brute_force(
     group: PlaneGroup,
     lower: Vector<Rational, 2>,
@@ -52,8 +52,8 @@ fn brute_force(
     let mut taus = vec![Vector::zero()];
     taus.extend_from_slice(group.centring_translations());
     let mut out = PlaneSymmetryElements::default();
-    for t0 in -28..=28 {
-        for t1 in -28..=28 {
+    for t0 in -32..=32 {
+        for t1 in -32..=32 {
             for tau in &taus {
                 let shift = Vector::new([r(t0, 1), r(t1, 1)]).checked_add(tau).unwrap();
                 for p in &classes.rotation_points {
