@@ -13,7 +13,7 @@ mod common;
 use std::collections::BTreeSet;
 
 use common::markdown::Document;
-use symcrys_next::catalogue::{CatalogueKey, PlanePointGroup, Setting};
+use symcrys_next::catalogue::{CatalogueKey, PlaneCrystalFormType, PlanePointGroup, Setting};
 use symcrys_next::lattice::Hkl;
 use symcrys_next::math::Matrix;
 
@@ -128,6 +128,23 @@ fn every_plane_point_group_has_the_positions_ita_prints() {
         }
     }
     assert_eq!(compared, 20);
+}
+
+#[test]
+fn the_kinds_of_edge_forms_are_in_the_order_of_their_first_printing() {
+    let (_, rows) = tables();
+    let mut printed: Vec<String> = Vec::new();
+    for row in rows.iter().filter(|r| !r[3].is_empty()) {
+        let name = row[3].to_lowercase();
+        if !printed.contains(&name) {
+            printed.push(name);
+        }
+    }
+    let ours: Vec<String> = PlaneCrystalFormType::ALL
+        .iter()
+        .map(|t| t.names()[0].to_string())
+        .collect();
+    assert_eq!(ours, printed);
 }
 
 #[test]

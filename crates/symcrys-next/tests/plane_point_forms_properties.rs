@@ -65,8 +65,19 @@ proptest! {
             let fine = matches!(result, Ok(_) | Err(Error::Overflow { .. }));
             prop_assert!(fine, "{:?}", result);
         }
-        // The site symmetry and the position are decided without the images.
-        if !v.contains(&i64::MIN) {
+        // A component i64::MIN is refused; otherwise the site symmetry and the position are
+        // decided without the images.
+        if v.contains(&i64::MIN) {
+            for refused in [
+                s.site_symmetry(Uvw(v)).map(|_| ()),
+                s.site_symmetry(Hkl(v)).map(|_| ()),
+                s.wyckoff_position(Uvw(v)).map(|_| ()),
+                s.wyckoff_position(Hkl(v)).map(|_| ()),
+            ] {
+                let overflow = matches!(refused, Err(Error::Overflow { .. }));
+                prop_assert!(overflow, "{:?}", refused);
+            }
+        } else {
             let site = s.site_symmetry(Uvw(v)).unwrap();
             prop_assert_eq!(s.wyckoff_position(Uvw(v)).unwrap().multiplicity(), site.multiplicity);
             let site = s.site_symmetry(Hkl(v)).unwrap();

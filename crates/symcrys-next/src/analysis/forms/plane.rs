@@ -21,12 +21,12 @@
 
 use super::CrystalForm;
 use crate::analysis::orbits::Direction;
-use crate::analysis::wyckoff::WyckoffPosition;
+use crate::analysis::wyckoff::{WyckoffPosition, conjugate_position};
 use crate::catalogue::{Cache, PlaneCrystalFormType, PlaneCrystalSystem, PlanePointGroup, Setting};
 use crate::error::Result;
 use crate::lattice::indices::SymbolicIndices;
-use crate::math::{Matrix, Vector};
-use crate::op::PointOp;
+use crate::math::Vector;
+use crate::op::{PointOp, plane_rotation_order};
 
 /// The operations of a plane point group have small entries: no image of a small edge overflows.
 const SMALL: &str = "the operations and edges of a plane point group have small entries";
@@ -84,18 +84,6 @@ fn stabiliser(ops: &[PointOp<2>], edge: [i64; 2]) -> Vec<usize> {
         .collect()
 }
 
-/// The order of a rotation of the plane (det 1) from its trace, 2 cos(360°/n).
-fn rotation_order(w: &Matrix<i64, 2>) -> Option<usize> {
-    match w.trace().expect(SMALL) {
-        2 => Some(1),
-        -2 => Some(2),
-        0 => Some(4),
-        -1 => Some(3),
-        1 => Some(6),
-        _ => None,
-    }
-}
-
 /// The kind of the form of an edge: its number n of edges, and whether a rotation of the holohedry
 /// through 360°/n permutes them.
 fn form_type(ops: &[PointOp<2>], holohedry: &[PointOp<2>], edge: [i64; 2]) -> PlaneCrystalFormType {
@@ -103,7 +91,7 @@ fn form_type(ops: &[PointOp<2>], holohedry: &[PointOp<2>], edge: [i64; 2]) -> Pl
     let n = orbit.len();
     let regular = holohedry.iter().any(|w| {
         w.linear_part().det() == Ok(1)
-            && rotation_order(w.linear_part()) == Some(n)
+            && plane_rotation_order(w.linear_part()).map(usize::from) == Some(n)
             && orbit.iter().all(|&e| orbit.contains(&image(w, e)))
     });
     PlaneCrystalFormType::of(n, regular).expect("every form of a plane point group has a kind")
@@ -176,21 +164,21 @@ fn rows(setting: Setting<PlanePointGroup>) -> Rows {
     let general = &plane[0];
     let letter =
         |i: usize| char::from(b'a' + u8::try_from(i).expect("at most two special positions"));
-    let general_position = WyckoffPosition {
-        letter: letter(lines.len()),
-        multiplicity: general.multiplicity(),
-        site_symmetry: general.site_symmetry().into(),
-        coordinates: general.coordinates().into(),
-        miller_indices: (if hexagonal { "h,k,i" } else { "h,k" })
+    let general_position = WyckoffPosition::new(
+        letter(lines.len()),
+        general.multiplicity(),
+        general.site_symmetry().into(),
+        general.coordinates().into(),
+        (if hexagonal { "h,k,i" } else { "h,k" })
             .parse()
             .expect("indices written by the crate read back"),
-        site_symmetry_operations: Box::new([0]),
-    };
+        Box::new([0]),
+    );
     let mut forms = vec![form(
         &general_position,
         true,
         general_type,
-        general_position.miller_indices,
+        *general_position.miller_indices(),
     )];
     // Limiting forms: one per orbit of the candidate edges fixed by a mirror of the lattice only.
     let mut seen: Vec<[i64; 2]> = Vec::new();
@@ -237,15 +225,15 @@ fn rows(setting: Setting<PlanePointGroup>) -> Rows {
             line.multiplicity(),
             "the form of the first edge of a position has its multiplicity"
         );
-        let position = WyckoffPosition {
-            letter: letter(i),
-            multiplicity: line.multiplicity(),
-            site_symmetry: line.site_symmetry().into(),
-            coordinates: line.coordinates().into(),
-            miller_indices: notation(edge, hexagonal),
-            site_symmetry_operations: stabiliser(ops, edge).into(),
-        };
-        special.push(form(&position, true, kind, position.miller_indices));
+        let position = WyckoffPosition::new(
+            letter(i),
+            line.multiplicity(),
+            line.site_symmetry().into(),
+            line.coordinates().into(),
+            notation(edge, hexagonal),
+            stabiliser(ops, edge).into(),
+        );
+        special.push(form(&position, true, kind, *position.miller_indices()));
         positions.push(position);
     }
     // The special positions and their forms from the last letter.
@@ -329,29 +317,11 @@ impl Setting<PlanePointGroup> {
         direction: D,
     ) -> Result<&'static WyckoffPosition<2>> {
         let site = self.site_symmetry(direction)?.operations;
-        let group = self.group();
-        let table = group
-            .table()
-            .expect("the product table of a plane point group fits");
-        let order = group.order();
-        let product = |a: usize, b: usize| usize::from(table[a * order + b]);
-        Ok(self
-            .wyckoff_positions()
-            .iter()
-            .find(|p| {
-                (0..order).any(|g| {
-                    let inverse = usize::from(group.inverse(
-                        u16::try_from(g).expect("the order of a plane point group is at most 12"),
-                    ));
-                    let mut conjugate: Vec<usize> = site
-                        .iter()
-                        .map(|&h| product(product(g, h), inverse))
-                        .collect();
-                    conjugate.sort_unstable();
-                    conjugate[..] == p.site_symmetry_operations[..]
-                })
-            })
-            .expect("every site symmetry of a plane point group is that of one of its positions"))
+        Ok(
+            conjugate_position(self.group(), &site, self.wyckoff_positions()).expect(
+                "every site symmetry of a plane point group is that of one of its positions",
+            ),
+        )
     }
 }
 

@@ -65,21 +65,21 @@ impl FormTypes for Dimension<2> {
 pub enum PlaneCrystalFormType {
     /// One edge.
     SingleEdge,
-    /// Two parallel edges, related by a twofold rotation.
+    /// Two parallel edges, permuted by the twofold rotation of the lattice.
     PairOfParallelEdges,
-    /// Two edges related by a mirror line.
+    /// Two edges that the twofold rotation of the lattice does not permute.
     PairOfEdges,
-    /// Four edges, not related by a fourfold rotation.
+    /// Four edges that no fourfold rotation of the lattice permutes.
     Rhomb,
-    /// Four edges related by a fourfold rotation.
+    /// Four edges permuted by a fourfold rotation of the lattice.
     Square,
     /// Eight edges.
     Ditetragon,
-    /// Three edges related by a threefold rotation.
+    /// Three edges permuted by a threefold rotation of the lattice.
     Trigon,
-    /// Six edges, not related by a sixfold rotation.
+    /// Six edges that no sixfold rotation of the lattice permutes.
     Ditrigon,
-    /// Six edges related by a sixfold rotation.
+    /// Six edges permuted by a sixfold rotation of the lattice.
     Hexagon,
     /// Twelve edges.
     Dihexagon,
@@ -122,7 +122,7 @@ impl PlaneCrystalFormType {
         self.entry().0
     }
 
-    /// The usual English names, in lower case, as ITA prints them: one per kind
+    /// The usual English names (ITA 2016 Table 3.2.3.1, pp. 742–744), in lower case: one per kind
     /// (`["pair of parallel edges"]`).
     #[must_use]
     pub const fn names(self) -> &'static [&'static str] {

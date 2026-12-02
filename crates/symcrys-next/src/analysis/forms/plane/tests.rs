@@ -24,9 +24,10 @@ fn every_form_has_the_multiplicity_of_its_position_as_its_number_of_edges() {
 
 #[test]
 fn a_limiting_form_needs_a_mirror_of_the_lattice_and_another_kind() {
-    // In 4 the edge (10) lies on a mirror of the square lattice, but its form is a square, as the
-    // general form is: no limiting form. In m the edge (10) gives a pair of parallel edges besides
-    // the pair of edges; in 2mm every edge on a mirror of the lattice lies on one of the group.
+    // In 4 the edge (10) is fixed by a mirror of the square lattice, but its form is a square, as
+    // the general form is: no limiting form. In m the edge (10) gives a pair of parallel edges
+    // besides the pair of edges; in 2mm every edge fixed by a mirror of the lattice is fixed by one
+    // of the group.
     let limiting = |g: PlanePointGroup| -> Vec<String> {
         g.default_setting()
             .crystal_forms()
@@ -74,4 +75,18 @@ fn the_first_edge_is_the_one_with_the_greatest_h_of_those_with_h_and_k_not_negat
     assert_eq!(first_edge(&[[-1, 1], [0, 1], [1, 0], [0, -1]]), [1, 0]);
     assert_eq!(first_edge(&[[0, 1], [1, 1], [1, 0]]), [1, 1]);
     assert_eq!(first_edge(&[[-2, 1], [1, -2], [1, 1]]), [1, 1]);
+}
+
+#[test]
+fn the_zero_vector_is_no_direction_and_no_edge() {
+    use crate::error::Error;
+    use crate::lattice::{Hkl, Uvw};
+    for &group in PlanePointGroup::ALL {
+        let s = group.default_setting();
+        let zero = |r: Result<()>| matches!(r, Err(Error::ZeroVector { .. }));
+        assert!(zero(s.site_symmetry(Uvw([0, 0])).map(|_| ())));
+        assert!(zero(s.orbit(Hkl([0, 0])).map(|_| ())));
+        assert!(zero(s.wyckoff_position(Uvw([0, 0])).map(|_| ())));
+        assert!(zero(s.wyckoff_position(Hkl([0, 0])).map(|_| ())));
+    }
 }
