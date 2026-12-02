@@ -20,7 +20,6 @@ use crate::catalogue::{Cache, PlaneGroup, Setting};
 use crate::lattice::Coordinates;
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::AffineOp;
-use crate::tolerances::{Points, Tolerance};
 
 /// One Wyckoff position of a group with a lattice of translations, as ITA prints it under
 /// "Positions" (ITA 2016 § 2.1.3.11, p. 162): in the plane those of the plane groups (Chapter 2.2,
@@ -366,95 +365,6 @@ pub(crate) fn position_of(setting: Setting<PlaneGroup>, element: &PlaneElement) 
         .iter()
         .position(|o| o.contains(element))
         .expect("every rotation point and mirror line lies in a Wyckoff position")
-}
-
-/// Where a point lies within a tolerance: the index of its position, the element of the position
-/// it was set onto (none for the general position) and the point set onto it.
-pub(crate) struct Placed {
-    pub(crate) position: usize,
-    pub(crate) element: Option<PlaneElement>,
-    pub(crate) point: Vector<f64, 2>,
-}
-
-/// The position a point of [0, 1)² lies on within the tolerance: the most special one (the
-/// smallest multiplicity) whose points lie within the tolerance, per coordinate modulo the lattice,
-/// and of those of equal multiplicity the nearest, the first in ITA's order where equally near; the
-/// general position always holds the point. The point is set onto the element by one projection
-/// ([`onto`]).
-pub(crate) fn place(
-    setting: Setting<PlaneGroup>,
-    p: Vector<f64, 2>,
-    tolerance: Tolerance<Points>,
-) -> Placed {
-    let data = data(setting);
-    let mut best: Option<(usize, f64, Placed)> = None;
-    for (index, (position, orbit)) in data.positions.iter().zip(&data.orbits).enumerate() {
-        let mut near = (if orbit.is_empty() { 0.0 } else { f64::INFINITY }, None, p);
-        for e in orbit {
-            let (distance, on) = onto(e, p);
-            if distance < near.0 {
-                near = (distance, Some(*e), on);
-            }
-        }
-        let (distance, element, point) = near;
-        if distance >= tolerance.value() {
-            continue;
-        }
-        let better = best.as_ref().is_none_or(|(m, d, _)| {
-            position.multiplicity < *m || (position.multiplicity == *m && distance < *d)
-        });
-        if better {
-            best = Some((
-                position.multiplicity,
-                distance,
-                Placed {
-                    position: index,
-                    element,
-                    point,
-                },
-            ));
-        }
-    }
-    best.expect("the general position holds every point").2
-}
-
-/// The distance of a point to the nearest lattice translate of an element, per coordinate, and the
-/// point set onto it: onto a rotation point its coordinates, the nearest doubles of their
-/// fractions; onto a line parallel to an axis its fixed coordinate, the nearest double of its
-/// fraction, the other coordinate kept; onto another line both coordinates moved by the same
-/// amount s, the distance |s| = |n·p − c − m|/‖n‖₁ to the line n·x = c + m nearest to p.
-fn onto(e: &PlaneElement, p: Vector<f64, 2>) -> (f64, Vector<f64, 2>) {
-    match *e {
-        PlaneElement::Point(x) => {
-            let on = x.map(Rational::to_f64);
-            let distance = (0..2)
-                .map(|k| {
-                    let d = p[k] - on[k];
-                    (d - d.round()).abs()
-                })
-                .fold(0.0, f64::max);
-            (distance, on)
-        }
-        PlaneElement::Line { normal, constant } => {
-            let n = normal.map(|x| f64::from(i32::try_from(x).expect(DATA)));
-            let np = n[0] * p[0] + n[1] * p[1];
-            // |n·p| ≤ ‖n‖₁ for p in [0, 1)², so m is small.
-            #[allow(clippy::cast_possible_truncation)]
-            let m = (np - constant.to_f64()).round() as i64;
-            let target = constant
-                .checked_add(Rational::integer(m).expect(DATA))
-                .expect(DATA);
-            let s = (np - target.to_f64()) / (n[0].abs() + n[1].abs());
-            let on = if normal[1] == 0 {
-                Vector::new([target.fract().to_f64(), p[1]])
-            } else if normal[0] == 0 {
-                Vector::new([p[0], target.fract().to_f64()])
-            } else {
-                Vector::new([p[0] - s * n[0].signum(), p[1] - s * n[1].signum()])
-            };
-            (s.abs(), on)
-        }
-    }
 }
 
 impl Setting<PlaneGroup> {

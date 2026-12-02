@@ -190,12 +190,20 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   `wyckoff_positions` of its setting. Each of the first three takes a point of either of two kinds.
   - **Exact point.** A `Vector<Rational, 2>` is decided exactly, without a tolerance, and its orbit
     is exact.
-  - **Floating-point point.** A `Vector<f64, 2>` is read as symcrys reads it, within the tolerance
+  - **Floating-point point.** A `Vector<f64, 2>` is read by symcrys's rule, within the tolerance
     `EPSILON` or, through `site_symmetry_with`, `orbit_with` and `wyckoff_position_with`, a
-    `Tolerance<Points>`.
-  - **Coordinates of any size.** A coordinate of any finite size is taken modulo the lattice, as
-    x − ⌊x⌋ rounded once to a double, where symcrys refuses one beyond 10⁶. Beyond 2⁵³ a double is
-    an integer, and such a point is the origin.
+    `Tolerance<Points>`. Every decision is exact for the numbers given (the point is its binary
+    fraction, the elements and their distances are exact), where symcrys measures in doubles, so
+    that a key and a caller's list of its operations give the same answer. The two differ only
+    where a distance lies within rounding of the tolerance: one pinned point, `p4gm` at
+    0.50008,0.00006 with the tolerance 10⁻⁵, lies 10⁻⁵ minus about 10⁻¹⁷ from the mirror line
+    x,x+1/2, so on it, in the position c, where symcrys gives the general position d. Of
+    candidates equally near, fixed by equally many operations, the one whose point the given one
+    is set onto is least, by x, then by y, where symcrys takes the first in its order of positions
+    or operations; no pin lies on such a tie.
+  - **Coordinates of any size.** A coordinate of any finite size is taken modulo the lattice,
+    exactly, where symcrys refuses one beyond 10⁶. Beyond 2⁵³ a double is an integer, and such a
+    point is the origin.
   - **Translations.** The site symmetry is an `AffineSiteSymmetry`. Besides the indices of its
     operations it gives, per operation, the lattice translation t with W·x + w + t = x, which
     symcrys keeps internal.
@@ -224,3 +232,39 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   Covered by `crates/symcrys-next/tests/plane_point_forms_pins.rs`,
   `crates/symcrys-next/tests/plane_point_forms_properties.rs` and
   `crates/symcrys-next/src/analysis/orbits/tests.rs`.
+- A caller's operations of the plane are an `AffineGroup<2>`, closed once modulo ℤ², where symcrys
+  checks the list in each of `siteSymmetryOf`, `orbitOf`, `pointGroupOf` and `planeGroupOf`.
+  - **Exact input.** The operations are `AffineOp<2>`: integer matrices with rational
+    translations, read exactly. symcrys reads numbers, each translation as a fraction of
+    denominator at most 12 within `EPSILON`, and refuses a tolerance of a point below the deviation
+    of the numbers from the fractions read. A caller with translations in floating point reads them
+    first, with a tolerance of its own.
+  - **Closure.** A list that is not the whole group is closed, as `planeGroupOf` closes it, where
+    `siteSymmetryOf` and `orbitOf` of symcrys refuse it. Where the list is the whole group, each
+    element once modulo ℤ², it keeps its order, and the indices are the caller's, as in symcrys;
+    otherwise they are those of `reduced_operations`. An empty list is the group 1, whose identity
+    has the index 0, where symcrys gives no index. The group is bounded by 240 elements
+    (`Error::OrderExceeded`), so a translation of any denominator is taken, also one that makes a
+    supercell, as long as the group stays within the bound.
+  - **Site symmetry of a point in floating point.** It is decided exactly for the numbers given, as
+    for a key, where symcrys measures in doubles. Both give the same answer away from the boundary
+    of the tolerance; for matrices with large entries, where doubles lose the position of a point in
+    its cell, the crate's answer holds. Of candidates equally near, the one whose point the given
+    one is set onto is least, by x, then by y, as for a key.
+  - **Directions and edges.** `site_symmetry` and `orbit` take a `Uvw<2>` or an `Hkl<2>`, where
+    symcrys tells them apart by the field `uv` or `hk`.
+  - **Identification.** `point_group` gives a `LinearIdentified<PlanePointGroup>`: the key, and
+    where the linear parts are those of a setting, the setting with the correspondence of the
+    elements to its operations. `plane_group` gives an `AffineIdentified<PlaneGroup, 2>`: the key,
+    the setting where the operations are those of the catalogue modulo ℤ², and in every case a
+    change of coordinates (P, p) that carries the catalogue's operations onto the caller's, with
+    the correspondence. symcrys gives the key and the setting only. Operations in no conventional
+    cell are `Error::NotConventional`, with the translation or the linear parts at fault, where
+    symcrys throws a `RangeError`.
+  - **Descriptions.** `describeOperationsOf` is `AffineOp::describe` of each operation, and
+    `AffineGroup::describe_operations` of the elements of a group.
+
+  Covered by `crates/symcrys-next/tests/plane_caller_pins.rs`,
+  `crates/symcrys-next/tests/plane_caller_properties.rs`,
+  `crates/symcrys-next/src/analysis/identification/tests.rs` and
+  `crates/symcrys-next/src/analysis/orbits/caller/tests.rs`.

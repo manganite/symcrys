@@ -7,6 +7,7 @@
 use super::{OperationDescription, OperationKind, Sense};
 use crate::catalogue::{Cache, PlaneGroup, PlanePointGroup, Setting};
 use crate::error::{Error, Result};
+use crate::group::AffineGroup;
 use crate::lattice::{Coordinates, Uvw};
 use crate::math::exact::{self, BigFraction, exactly};
 use crate::math::integer::{fit_i64, reduce_i128};
@@ -401,6 +402,61 @@ impl Setting<PlanePointGroup> {
                 .collect()
         });
         &all[self.index() - 1]
+    }
+}
+
+impl AffineOp<2> {
+    /// What the operation is, as [`describe_operations`](Setting::describe_operations) describes
+    /// each operation of a plane group: any operation of the plane in the basis of a lattice, for
+    /// instance a product of operations, an operation shifted by a lattice translation, or one of
+    /// a site-symmetry group (`(W, w + t)`). The translation is taken as it is, not modulo the
+    /// lattice: `x+1,y` is a translation, not the identity.
+    ///
+    /// ```
+    /// use symcrys_next::analysis::AffineOperationKind;
+    /// use symcrys_next::catalogue::PlaneGroup;
+    /// use symcrys_next::math::{Rational, Vector};
+    /// use symcrys_next::op::{AffineOp, NonMagnetic};
+    ///
+    /// // The glide reflection -x,y+1/2 of pg, shifted by one cell along a: its line is x = 1/2.
+    /// let glide = PlaneGroup::Pg.default_setting().operations()[1];
+    /// let cell = Vector::new([Rational::integer(1)?, Rational::ZERO]);
+    /// let shifted = AffineOp::new(
+    ///     *glide.linear_part(),
+    ///     glide.translation_part().checked_add(&cell)?,
+    ///     NonMagnetic,
+    /// )?;
+    /// let description = shifted.describe()?;
+    /// assert_eq!(description.kind, AffineOperationKind::GlideReflection);
+    /// assert_eq!(description.location.unwrap().to_string(), "1/2,y");
+    /// assert_eq!(glide.describe()?.location.unwrap().to_string(), "0,y");
+    /// # Ok::<(), symcrys_next::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidInput`] where W is no operation of a crystallographic plane point group (a
+    /// rotation of order 1, 2, 3, 4 or 6, or a reflection); [`Error::Overflow`] only where a result
+    /// does not fit: the glide vector, the point of the line or the centre of the rotation, the
+    /// normal of a line or its direction. Every value on the way is exact.
+    pub fn describe(&self) -> Result<AffineOperationDescription<2>> {
+        describe_plane(self)
+    }
+}
+
+impl AffineGroup<2> {
+    /// The description of each element, in the order of
+    /// [`reduced_operations`](AffineGroup::reduced_operations), as [`AffineOp::describe`] gives
+    /// it.
+    ///
+    /// # Errors
+    ///
+    /// As [`AffineOp::describe`].
+    pub fn describe_operations(&self) -> Result<Vec<AffineOperationDescription<2>>> {
+        self.reduced_operations()
+            .iter()
+            .map(AffineOp::describe)
+            .collect()
     }
 }
 

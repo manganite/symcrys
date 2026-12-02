@@ -537,6 +537,28 @@ impl BigInt {
         Self::normalized(v < 0, vec![v.unsigned_abs()])
     }
 
+    /// The exact value of an `i128`.
+    #[allow(clippy::cast_possible_truncation)]
+    pub(crate) fn from_i128(v: i128) -> Self {
+        let m = v.unsigned_abs();
+        Self::normalized(v < 0, vec![m as u64, (m >> 64) as u64])
+    }
+
+    /// The number of bits of the magnitude, 0 for zero.
+    pub(crate) fn bits(&self) -> u64 {
+        u64::from(bit_length(&self.magnitude))
+    }
+
+    /// The magnitude as a `u128`, if it fits.
+    pub(crate) fn magnitude_u128(&self) -> Option<u128> {
+        match self.magnitude[..] {
+            [] => Some(0),
+            [a] => Some(u128::from(a)),
+            [a, b] => Some(u128::from(a) | (u128::from(b) << 64)),
+            _ => None,
+        }
+    }
+
     pub(crate) fn is_zero(&self) -> bool {
         self.magnitude.is_empty()
     }
@@ -820,5 +842,29 @@ mod tests {
         assert_eq!(shl(wide(3), 70), [0, 3 << 6, 0, 0]);
         assert_eq!(shr([0, 3 << 6, 0, 0], 70), wide(3));
         assert_eq!(trailing_zeros(&[0, 0, 8, 0]), 131);
+    }
+
+    #[test]
+    fn an_i128_converts_exactly_and_its_bits_are_counted() {
+        for v in [
+            0_i128,
+            1,
+            -1,
+            i128::from(i64::MAX) + 1,
+            -(1 << 100),
+            i128::MAX,
+            i128::MIN + 1,
+        ] {
+            let big = BigInt::from_i128(v);
+            assert_eq!(big.magnitude_u128(), Some(v.unsigned_abs()), "{v}");
+            assert_eq!(big.is_negative(), v < 0);
+            assert_eq!(
+                big.bits(),
+                u64::from(128 - v.unsigned_abs().leading_zeros())
+            );
+        }
+        let huge = BigInt::from_i128(i128::MAX).mul(&BigInt::from_i64(4));
+        assert_eq!(huge.magnitude_u128(), None);
+        assert_eq!(huge.bits(), 129);
     }
 }

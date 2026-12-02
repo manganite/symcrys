@@ -120,6 +120,9 @@ pub enum Error {
         /// far it moves a unit vector from where the exact one moves it.
         deviation: f64,
     },
+    /// Operations of the plane, a group modulo ℤ², that lie in no conventional cell of their
+    /// lattice, so that no plane group of the catalogue is theirs in another origin or orientation.
+    NotConventional(ConventionalDefect),
     /// The operations of a list kept within a tolerance are not closed under products: the
     /// product of two kept ones stands in the list and is dropped. The tolerance lies between two
     /// distortions of the cell; a smaller one keeps fewer operations, a larger one more. Indices
@@ -220,6 +223,39 @@ impl fmt::Display for ToleranceDefect {
     }
 }
 
+/// Why operations of the plane lie in no conventional cell of their lattice (ITA 2016
+/// Table 2.1.1.1, p. 143). Indices are 0-based positions in the elements of the group.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ConventionalDefect {
+    /// A translation besides those of ℤ² other than the centring (1/2, 1/2) of a rectangular
+    /// lattice: the element (I, t) of this index.
+    Translation {
+        /// The element.
+        index: usize,
+    },
+    /// Linear parts that no conventional cell gives: a mirror along a diagonal of a rectangular
+    /// cell, a square or hexagonal group in another basis.
+    LinearParts,
+}
+
+impl fmt::Display for ConventionalDefect {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Translation { index } => write!(
+                f,
+                "element {index} is a translation besides those of the lattice other than the \
+                 centring (1/2, 1/2) of a rectangular lattice"
+            ),
+            Self::LinearParts => write!(
+                f,
+                "the linear parts are those of no conventional cell (a mirror along a diagonal \
+                 of a rectangular cell, a square or hexagonal group in another basis)"
+            ),
+        }
+    }
+}
+
 /// Why a list of operations is not a group; indices are 0-based positions in the list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -279,8 +315,9 @@ impl fmt::Display for Error {
                 f,
                 "the operations generate more than {bound} elements, the bound of a group of \
                  this kind: for matrices with rounding errors pass a larger tolerance (about ten \
-                 times their rounding), or the operations hold a rotation by an angle that is not \
-                 360°/n"
+                 times their rounding), or the operations generate an infinite group (a rotation \
+                 by an angle that is not 360°/n, a shear) or, modulo the lattice, more \
+                 translations than the bound allows"
             ),
             Self::UnknownSetting { index, count } => write!(
                 f,
@@ -306,6 +343,11 @@ impl fmt::Display for Error {
                  of the operations from the group made exact (the largest distance by which one \
                  moves a unit vector from where the exact operation moves it): pass a tolerance \
                  of at least the deviation, or more accurate operations"
+            ),
+            Self::NotConventional(defect) => write!(
+                f,
+                "the operations lie in no conventional cell of their lattice: {defect}; give \
+                 them in a conventional cell"
             ),
             Self::NoGroupWithin(defect) => write!(
                 f,
@@ -398,7 +440,21 @@ mod tests {
             Error::OrderExceeded { bound: 240 }.to_string(),
             "the operations generate more than 240 elements, the bound of a group of this kind: for \
              matrices with rounding errors pass a larger tolerance (about ten times their \
-             rounding), or the operations hold a rotation by an angle that is not 360°/n"
+             rounding), or the operations generate an infinite group (a rotation by an angle \
+             that is not 360°/n, a shear) or, modulo the lattice, more translations than the \
+             bound allows"
+        );
+        assert_eq!(
+            Error::NotConventional(ConventionalDefect::Translation { index: 2 }).to_string(),
+            "the operations lie in no conventional cell of their lattice: element 2 is a \
+             translation besides those of the lattice other than the centring (1/2, 1/2) of a \
+             rectangular lattice; give them in a conventional cell"
+        );
+        assert_eq!(
+            Error::NotConventional(ConventionalDefect::LinearParts).to_string(),
+            "the operations lie in no conventional cell of their lattice: the linear parts are \
+             those of no conventional cell (a mirror along a diagonal of a rectangular cell, a \
+             square or hexagonal group in another basis); give them in a conventional cell"
         );
         assert_eq!(
             Error::Ambiguous {

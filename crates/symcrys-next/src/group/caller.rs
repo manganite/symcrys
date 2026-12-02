@@ -1,0 +1,314 @@
+//! A caller's exact operations of a group with the lattice of translations ℤᴺ, as a group: closed
+//! modulo the lattice once, then asked for its site symmetry, orbits, descriptions and
+//! identification (in [`analysis`](crate::analysis)).
+
+use super::translations::TranslationLattice;
+use super::{AffineLaw, Group};
+use crate::error::{Error, Result};
+use crate::math::Matrix;
+use crate::op::{AffineOp, NonMagnetic};
+use crate::tolerances::CALLER_GROUP_ORDER;
+use std::collections::HashSet;
+
+/// The exact operations of a caller, in the basis of a lattice whose translations are ℤᴺ, as a
+/// group modulo ℤᴺ: in the plane (`N` = 2) a plane group, for instance the operations of a
+/// pattern. The operations are integer matrices W with rational translations w, read exactly; a
+/// caller with translations in floating point reads them as fractions first, with a tolerance of
+/// its own.
+///
+/// The group is closed once, modulo ℤᴺ, when it is made. Its elements are listed in
+/// [`reduced_operations`](Self::reduced_operations), and the indices that site symmetries and
+/// orbits give refer to that list.
+///
+/// ```
+/// use symcrys_next::group::AffineGroup;
+/// use symcrys_next::math::{Matrix, Rational, Vector};
+/// use symcrys_next::op::{AffineOp, NonMagnetic};
+///
+/// // A glide reflection x+1/2,-y generates pg, two operations modulo ℤ².
+/// let half = Rational::new(1, 2)?;
+/// let glide = AffineOp::new(
+///     Matrix::new([[1, 0], [0, -1]]),
+///     Vector::new([half, Rational::ZERO]),
+///     NonMagnetic,
+/// )?;
+/// let group = AffineGroup::new(&[glide])?;
+/// assert_eq!(group.reduced_operations().len(), 2);
+/// assert!(!group.is_complete());
+/// # Ok::<(), symcrys_next::Error>(())
+/// ```
+#[derive(Debug, Clone)]
+#[must_use]
+pub struct AffineGroup<const N: usize> {
+    operations: Box<[AffineOp<N>]>,
+    group: Group<AffineLaw<N, NonMagnetic>>,
+    complete: bool,
+}
+
+impl<const N: usize> PartialEq for AffineGroup<N> {
+    /// Two groups are equal where the caller gave the same operations.
+    fn eq(&self, other: &Self) -> bool {
+        self.operations == other.operations
+    }
+}
+
+impl<const N: usize> AffineGroup<N> {
+    /// The group the operations generate modulo ℤᴺ. Where the list is the whole group already,
+    /// each element once modulo ℤᴺ, the elements keep its order, so that the indices of site
+    /// symmetries and orbits are those of the list; otherwise they are the identity, then the
+    /// operations of the list that are new, then products in the order in which they are found.
+    /// An empty list is the group 1. A translation of any denominator is accepted, as long as the
+    /// group stays within the bound.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OrderExceeded`] for a group of more than [`CALLER_GROUP_ORDER`] elements modulo
+    /// ℤᴺ: an infinite group (a linear part of infinite order, a shear or a hyperbolic matrix such
+    /// as [[2, 1], [1, 1]]), or more translations modulo ℤᴺ than the bound allows (one with a
+    /// large denominator); [`Error::Overflow`] where an entry of a product does not fit, its
+    /// translation reduced modulo ℤᴺ. Every value on the way is exact.
+    pub fn new(operations: &[AffineOp<N>]) -> Result<Self> {
+        for op in operations {
+            finite_order(op.linear_part())?;
+        }
+        let law = AffineLaw::new(TranslationLattice::full());
+        match Group::from_elements(law.clone(), operations, CALLER_GROUP_ORDER) {
+            Ok(group) => {
+                return Ok(Self {
+                    operations: operations.into(),
+                    group,
+                    complete: true,
+                });
+            }
+            Err(Error::NotAGroup(_) | Error::OrderExceeded { .. }) => {}
+            Err(e) => return Err(e),
+        }
+        let elements = close(&law, operations)?;
+        let group = Group::from_elements(law, &elements, CALLER_GROUP_ORDER)?;
+        Ok(Self {
+            operations: operations.into(),
+            group,
+            complete: false,
+        })
+    }
+
+    /// The operations as the caller gave them.
+    #[must_use]
+    pub fn operations(&self) -> &[AffineOp<N>] {
+        &self.operations
+    }
+
+    /// The elements of the group, each with its translation reduced modulo ℤᴺ into [0, 1)ᴺ: in
+    /// the order of the caller's list where it is the whole group (see [`new`](Self::new)),
+    /// otherwise in the order of the closure.
+    #[must_use]
+    pub fn reduced_operations(&self) -> &[AffineOp<N>] {
+        self.group.elements()
+    }
+
+    /// Whether the caller's list is the whole group, each element once modulo ℤᴺ, so that the
+    /// indices of [`reduced_operations`](Self::reduced_operations) are those of the list.
+    #[must_use]
+    pub fn is_complete(&self) -> bool {
+        self.complete
+    }
+
+    /// The group, for the analyses.
+    pub(crate) fn group(&self) -> &Group<AffineLaw<N, NonMagnetic>> {
+        &self.group
+    }
+}
+
+/// Refuses a linear part of infinite order, whose powers grow without bound. In the plane an
+/// integer matrix of determinant ±1 has finite order exactly where it is ±I or has determinant 1
+/// and a trace of −1, 0 or 1, or determinant −1 and the trace 0. In other dimensions one of the
+/// first six powers is the identity for a matrix of finite order (its order is 1, 2, 3, 4 or 6),
+/// and a power that does not fit is one of infinite order: the powers of a matrix of finite order
+/// are among its first five, which fit where the group does.
+fn finite_order<const N: usize>(w: &Matrix<i64, N>) -> Result<()> {
+    let infinite = Error::OrderExceeded {
+        bound: CALLER_GROUP_ORDER,
+    };
+    if N == 2 {
+        let finite = match (w.det()?, w.trace()) {
+            (1, Ok(t)) => {
+                (-1..=1).contains(&t)
+                    || *w == Matrix::identity()
+                    || w.checked_neg()? == Matrix::identity()
+            }
+            (-1, Ok(t)) => t == 0,
+            _ => false,
+        };
+        return if finite { Ok(()) } else { Err(infinite) };
+    }
+    let mut power = *w;
+    for k in 1..=6 {
+        if power == Matrix::identity() {
+            return Ok(());
+        }
+        if k < 6 {
+            power = power.checked_mul(w).map_err(|_| infinite.clone())?;
+        }
+    }
+    Err(infinite)
+}
+
+/// The closure of the operations modulo the law's lattice: the identity, the operations that are
+/// new, then the products of two elements in the order in which they are found.
+fn close<const N: usize>(
+    law: &AffineLaw<N, NonMagnetic>,
+    operations: &[AffineOp<N>],
+) -> Result<Vec<AffineOp<N>>> {
+    use super::Law;
+    let mut elements = vec![law.identity()];
+    let mut seen: HashSet<AffineOp<N>> = elements.iter().copied().collect();
+    for op in operations {
+        law.admit(op)?;
+        let op = law.canonical(op)?;
+        if seen.insert(op) {
+            elements.push(op);
+        }
+    }
+    // Every pair (a, b) with a or b new since the last pass.
+    let mut done = 0;
+    while done < elements.len() {
+        let end = elements.len();
+        for i in 0..end {
+            for j in 0..end {
+                if i < done && j < done {
+                    continue;
+                }
+                let p = law.product(&elements[i], &elements[j])?;
+                if seen.insert(p) {
+                    // A product of operations of finite order can have infinite order.
+                    finite_order(p.linear_part())?;
+                    if elements.len() >= CALLER_GROUP_ORDER {
+                        return Err(Error::OrderExceeded {
+                            bound: CALLER_GROUP_ORDER,
+                        });
+                    }
+                    elements.push(p);
+                }
+            }
+        }
+        done = end;
+    }
+    Ok(elements)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::AffineGroup;
+    use crate::error::Error;
+    use crate::math::{Matrix, Rational, Vector};
+    use crate::op::{AffineOp, NonMagnetic};
+    use crate::tolerances::CALLER_GROUP_ORDER;
+
+    fn op(w: [[i64; 2]; 2], t: [(i64, i64); 2]) -> AffineOp<2> {
+        AffineOp::new(
+            Matrix::new(w),
+            Vector::new(t.map(|(n, d)| Rational::new(n, d).unwrap())),
+            NonMagnetic,
+        )
+        .unwrap()
+    }
+
+    const I: [[i64; 2]; 2] = [[1, 0], [0, 1]];
+
+    #[test]
+    fn a_complete_list_keeps_its_order_and_a_partial_one_is_closed() {
+        let two = op([[-1, 0], [0, -1]], [(0, 1), (0, 1)]);
+        let mirror = op([[-1, 0], [0, 1]], [(1, 2), (0, 1)]);
+        let glide = op([[1, 0], [0, -1]], [(1, 2), (0, 1)]);
+        let complete = [two, glide, op(I, [(0, 1), (0, 1)]), mirror];
+        let group = AffineGroup::new(&complete).unwrap();
+        assert!(group.is_complete());
+        assert_eq!(group.reduced_operations(), &complete);
+        // Generators: the identity first, the new operations, then their products.
+        let group = AffineGroup::new(&[mirror, two]).unwrap();
+        assert!(!group.is_complete());
+        assert_eq!(
+            group.reduced_operations()[..3],
+            [op(I, [(0, 1), (0, 1)]), mirror, two]
+        );
+        assert_eq!(group.reduced_operations().len(), 4);
+        // A translation by a lattice vector is reduced, so the list with it is complete.
+        let shifted = op([[-1, 0], [0, -1]], [(2, 1), (-3, 1)]);
+        let group = AffineGroup::new(&[op(I, [(0, 1), (0, 1)]), shifted]).unwrap();
+        assert!(group.is_complete());
+        assert_eq!(group.operations()[1], shifted);
+        assert_eq!(group.reduced_operations()[1], two);
+    }
+
+    #[test]
+    fn the_empty_list_is_the_group_one_and_a_duplicate_is_closed_away() {
+        let group = AffineGroup::new(&[]).unwrap();
+        assert_eq!(group.reduced_operations(), &[op(I, [(0, 1), (0, 1)])]);
+        assert!(!group.is_complete());
+        let twice = [op(I, [(0, 1), (0, 1)]), op(I, [(1, 1), (0, 1)])];
+        let group = AffineGroup::new(&twice).unwrap();
+        assert!(!group.is_complete());
+        assert_eq!(group.reduced_operations().len(), 1);
+    }
+
+    #[test]
+    fn translations_of_any_denominator_count_up_to_the_bound() {
+        let third = op(I, [(1, 3), (0, 1)]);
+        assert_eq!(
+            AffineGroup::new(&[third])
+                .unwrap()
+                .reduced_operations()
+                .len(),
+            3
+        );
+        let fine = op(I, [(1, 241), (0, 1)]);
+        assert_eq!(
+            AffineGroup::new(&[fine]).map(|_| ()),
+            Err(Error::OrderExceeded {
+                bound: CALLER_GROUP_ORDER
+            })
+        );
+        // A shear of a large entry, whose square does not fit, is refused as infinite too.
+        for infinite in [
+            [[2, 1], [1, 1]],
+            [[600, 1], [-1, 0]],
+            [[3_037_000_500, 1], [-1, 0]],
+            [[1, 1 << 62], [0, 1]],
+            [[-1, 1 << 62], [0, -1]],
+        ] {
+            assert_eq!(
+                AffineGroup::new(&[op(infinite, [(0, 1), (0, 1)])]).map(|_| ()),
+                Err(Error::OrderExceeded {
+                    bound: CALLER_GROUP_ORDER
+                }),
+                "{infinite:?}"
+            );
+        }
+        // Two reflections whose product has infinite order.
+        let reflections = [
+            op([[0, 1], [1, 0]], [(0, 1), (0, 1)]),
+            op([[-1, 0], [5, 1]], [(0, 1), (0, 1)]),
+        ];
+        assert_eq!(
+            AffineGroup::new(&reflections).map(|_| ()),
+            Err(Error::OrderExceeded {
+                bound: CALLER_GROUP_ORDER
+            })
+        );
+        let shear = op([[1, 1], [0, 1]], [(0, 1), (0, 1)]);
+        assert_eq!(
+            AffineGroup::new(&[shear]).map(|_| ()),
+            Err(Error::OrderExceeded {
+                bound: CALLER_GROUP_ORDER
+            })
+        );
+    }
+
+    #[test]
+    fn a_clone_is_the_same_group() {
+        let group = AffineGroup::new(&[op([[0, -1], [1, 0]], [(0, 1), (0, 1)])]).unwrap();
+        let clone = group.clone();
+        assert_eq!(clone, group);
+        assert_eq!(clone.reduced_operations(), group.reduced_operations());
+    }
+}
