@@ -368,7 +368,7 @@ impl Setting<PlaneGroup> {
     ///
     /// [`Error::InvalidInput`] where a coordinate of `lower` exceeds that of `upper`;
     /// [`Error::ElementsExceeded`] where the box meets more than
-    /// [`SYMMETRY_ELEMENTS`](crate::tolerances::SYMMETRY_ELEMENTS) elements;
+    /// [`SYMMETRY_ELEMENTS`] elements;
     /// [`Error::Overflow`] where a coordinate of an element, or a value on the way to the count,
     /// does not fit.
     ///

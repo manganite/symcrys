@@ -110,7 +110,7 @@ fn each_line_is_kept_by_a_reflection_with_its_glide() {
 
 #[test]
 fn a_box_far_from_the_origin_gives_distinct_exact_points() {
-    // p2 in the cell at 10¹⁷: its nine twofold points, distinct (#11).
+    // p2 in the cell at 10¹⁷: its nine twofold points, distinct.
     let p2 = PlaneGroup::P2.default_setting();
     let far = r(100_000_000_000_000_000, 1);
     let elements = p2
