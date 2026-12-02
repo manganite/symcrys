@@ -2,9 +2,9 @@
 //! another origin and orientation, given by any generators in any order, is identified, and the
 //! change of coordinates found carries the catalogue's operations onto it; the site symmetry of a
 //! point of the catalogue's coordinates corresponds to that of its image; the catalogue's own
-//! operations give the catalogue's site symmetry for points in floating point; and a group in a
-//! basis with entries near the end of the integers gives the right answer or an overflow, never a
-//! panic.
+//! operations give the catalogue's site symmetry and orbit, to the bit, for points in floating
+//! point; and a group in a basis with entries near the end of the integers gives the right answer
+//! or an overflow, never a panic.
 
 use proptest::prelude::*;
 use symcrys_next::Error;
@@ -142,19 +142,8 @@ proptest! {
         prop_assert_eq!(&site.operations, &own.operations);
         prop_assert_eq!(&site.translations, &own.translations);
         prop_assert_eq!(site.multiplicity, own.multiplicity);
-        for k in 0..2 {
-            prop_assert!((site.point[k] - own.point[k]).abs() < 1e-12, "{:?} {:?}", site, own);
-        }
-        let orbit = caller.orbit_with(point, t).unwrap();
-        let own_orbit = setting.orbit_with(point, t).unwrap();
-        prop_assert_eq!(orbit.len(), own_orbit.len());
-        for (a, b) in orbit.iter().zip(&own_orbit) {
-            prop_assert_eq!(&a.operations, &b.operations);
-            for k in 0..2 {
-                let d = a.image[k] - b.image[k];
-                prop_assert!((d - d.round()).abs() < 1e-12, "{:?} {:?}", a, b);
-            }
-        }
+        prop_assert_eq!(site.point, own.point);
+        prop_assert_eq!(caller.orbit_with(point, t).unwrap(), setting.orbit_with(point, t).unwrap());
     }
 
     #[test]

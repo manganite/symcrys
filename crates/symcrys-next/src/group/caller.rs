@@ -268,10 +268,13 @@ mod tests {
                 bound: CALLER_GROUP_ORDER
             })
         );
+        // A shear of a large entry, whose square does not fit, is refused as infinite too.
         for infinite in [
             [[2, 1], [1, 1]],
             [[600, 1], [-1, 0]],
             [[3_037_000_500, 1], [-1, 0]],
+            [[1, 1 << 62], [0, 1]],
+            [[-1, 1 << 62], [0, -1]],
         ] {
             assert_eq!(
                 AffineGroup::new(&[op(infinite, [(0, 1), (0, 1)])]).map(|_| ()),

@@ -11,7 +11,7 @@
 use super::plane::AffineSiteSymmetry;
 use super::{Direction, OrbitEntry, SiteSymmetry};
 use crate::error::{Error, Result};
-use crate::group::AffineGroup;
+use crate::group::{AffineGroup, AffineLaw, Group};
 use crate::lattice::{Hkl, Uvw};
 use crate::math::exact::BigFraction;
 use crate::math::wide::BigInt;
@@ -81,7 +81,7 @@ impl sealed::Site<2> for Vector<Rational, 2> {
         _: Tolerance<Points>,
     ) -> Result<Vec<OrbitEntry<Self>>> {
         let found = exactly(group, &self)?;
-        orbit(group, &found, |x| {
+        orbit(group.group(), &found, |x| {
             Ok(Vector::new([
                 x[0].to_rational(OPERATION)?,
                 x[1].to_rational(OPERATION)?,
@@ -109,7 +109,7 @@ impl sealed::Site<2> for Vector<f64, 2> {
         tolerance: Tolerance<Points>,
     ) -> Result<Vec<OrbitEntry<Self>>> {
         let found = place(group.reduced_operations(), &self, tolerance)?;
-        orbit(group, &found, |x| Ok(to_f64(x)))
+        orbit(group.group(), &found, |x| Ok(to_f64(x)))
     }
 }
 
@@ -505,7 +505,7 @@ pub(crate) fn place(
 }
 
 /// The site symmetry of an exact point of [0, 1)².
-fn exactly_at(ops: &[AffineOp<2>], point: [BigFraction; 2]) -> Result<Found> {
+pub(crate) fn exactly_at(ops: &[AffineOp<2>], point: [BigFraction; 2]) -> Result<Found> {
     let mut operations = Vec::new();
     let mut translations = Vec::new();
     for (i, op) in ops.iter().enumerate() {
@@ -523,12 +523,11 @@ fn exactly_at(ops: &[AffineOp<2>], point: [BigFraction; 2]) -> Result<Found> {
 
 /// The orbit of a located point: one entry per left coset g·H of its site symmetry H, in the
 /// order of the elements g, with the image of the point, exact, converted by `convert`.
-fn orbit<P>(
-    group: &AffineGroup<2>,
+pub(crate) fn orbit<P>(
+    g: &Group<AffineLaw<2, NonMagnetic>>,
     found: &Found,
     convert: impl Fn(&[BigFraction; 2]) -> Result<P>,
 ) -> Result<Vec<OrbitEntry<P>>> {
-    let g = group.group();
     let index = |i: usize| u16::try_from(i).expect("a caller's group has at most 240 elements");
     let mut done = vec![false; g.order()];
     let mut entries = Vec::new();
@@ -566,8 +565,8 @@ impl AffineGroup<2> {
     ///   [`EPSILON`](crate::tolerances::EPSILON)
     ///   ([`site_symmetry_with`](Self::site_symmetry_with)), the site symmetry being that of the
     ///   point there. Of elements fixed by equally many operations the nearest, and where equally
-    ///   near the one whose point the given one is set onto is least, by x, then by y. Every decision is exact for the numbers given, as for a setting of a
-    ///   plane group
+    ///   near the one whose point the given one is set onto is least, by x, then by y. Every
+    ///   decision is exact for the numbers given, as for a setting of a plane group
     ///   ([`Setting::site_symmetry_with`](crate::catalogue::Setting::site_symmetry_with)).
     /// - A lattice direction `[uv]` or an edge (hk): the elements whose linear part maps it onto
     ///   itself, exactly. Its multiplicity is the number of distinct images.

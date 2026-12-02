@@ -250,6 +250,33 @@ fn a_key_and_a_list_agree_on_both_sides_of_the_tolerance() {
         .unwrap();
     assert_eq!(list, p2.site_symmetry_with(point, t).unwrap());
     assert_eq!(list.point, Vector::new([0.0, 0.0]));
+    // The images of an orbit are computed exactly from the point set onto its element and rounded
+    // once, so a key and a list give the same doubles: pg at 0,2/3 (its image 0,1/6 is no double),
+    // and every group at a few points.
+    let pg = PlaneGroup::Pg.default_setting();
+    let near = Tolerance::<Points>::new(0.1).unwrap();
+    let third = Vector::new([0.0, 2.0 / 3.0]);
+    assert_eq!(
+        catalogue(PlaneGroup::Pg).orbit_with(third, near).unwrap(),
+        pg.orbit_with(third, near).unwrap()
+    );
+    for &group in PlaneGroup::ALL {
+        let setting = group.default_setting();
+        for point in [
+            [0.1, 0.7],
+            [1.0 / 3.0, 2.0 / 3.0],
+            [0.49, 0.01],
+            [-0.3, 2.2],
+        ] {
+            let point = Vector::new(point);
+            let t = Tolerance::<Points>::new(0.05).unwrap();
+            assert_eq!(
+                catalogue(group).orbit_with(point, t).unwrap(),
+                setting.orbit_with(point, t).unwrap(),
+                "{group:?} {point:?}"
+            );
+        }
+    }
     // Listed in another order, the operations give the same point.
     let reversed: Vec<AffineOp<2>> = p2.operations().iter().rev().copied().collect();
     let site = AffineGroup::new(&reversed)

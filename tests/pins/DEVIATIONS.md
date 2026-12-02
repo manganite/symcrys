@@ -248,9 +248,9 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
     supercell, as long as the group stays within the bound.
   - **Site symmetry of a point in floating point.** It is decided exactly for the numbers given, as
     for a key, where symcrys measures in doubles. Both give the same answer away from the boundary
-    of the tolerance; for matrices with large entries, where doubles lose the position of a point
-    in its cell, the crate's answer holds. Of candidates equally near, the one whose point the given one is set onto is least, by x, then
-    by y, as for a key.
+    of the tolerance; for matrices with large entries, where doubles lose the position of a point in
+    its cell, the crate's answer holds. Of candidates equally near, the one whose point the given
+    one is set onto is least, by x, then by y, as for a key.
   - **Directions and edges.** `site_symmetry` and `orbit` take a `Uvw<2>` or an `Hkl<2>`, where
     symcrys tells them apart by the field `uv` or `hk`.
   - **Identification.** `point_group` gives a `LinearIdentified<PlanePointGroup>`: the key, and

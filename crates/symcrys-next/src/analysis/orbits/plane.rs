@@ -8,14 +8,14 @@
 //! are those of the point set there, so that the three questions never disagree.
 
 use super::OrbitEntry;
-use super::caller::{place, to_f64};
-use crate::analysis::elements::plane::{PlaneElement, fixing_translation, reduced_image};
+use super::caller::{exactly_at, orbit, place, to_f64};
+use crate::analysis::elements::plane::{PlaneElement, fixing_translation};
 use crate::analysis::wyckoff::AffineWyckoffPosition;
 use crate::analysis::wyckoff::plane::position_of;
 use crate::catalogue::{PlaneGroup, Setting};
 use crate::error::Result;
+use crate::math::exact::BigFraction;
 use crate::math::{Matrix, Rational, Vector};
-use crate::op::AffineOp;
 use crate::tolerances::{Points, Tolerance};
 
 const OPERATION: &str = "site symmetry and orbit of a point";
@@ -24,7 +24,6 @@ mod sealed {
     use crate::catalogue::{PlaneGroup, Setting};
     use crate::error::Result;
     use crate::math::Vector;
-    use crate::op::AffineOp;
     use crate::tolerances::{Points, Tolerance};
 
     /// Where a point lies: its position, the point modulo the lattice (set onto its element for
@@ -45,8 +44,12 @@ mod sealed {
             tolerance: Tolerance<Points>,
         ) -> Result<Located<Self, N>>;
 
-        /// The image W·x + w modulo the lattice, in [0, 1)ᴺ.
-        fn image(&self, op: &AffineOp<N>) -> Result<Self>;
+        /// The orbit in a plane group, from the point placed exactly.
+        fn orbit_in(
+            self,
+            setting: Setting<PlaneGroup>,
+            tolerance: Tolerance<Points>,
+        ) -> Result<Vec<super::super::OrbitEntry<Self>>>;
     }
 }
 
@@ -84,14 +87,6 @@ pub struct AffineSiteSymmetry<const N: usize, P> {
     pub multiplicity: usize,
     /// Whether it lies in the general position: its site symmetry is the identity alone.
     pub general: bool,
-}
-
-/// A coordinate modulo the lattice, in [0, 1): x − ⌊x⌋, one rounding to the nearest double, exact
-/// for x ≥ 0 and for a negative x whose fractional part is a double; a number just below 0, whose
-/// difference from its floor rounds to 1, gives 0, and −0 gives 0.
-fn mod1(x: f64) -> f64 {
-    let r = x - x.floor();
-    if r >= 1.0 { 0.0 } else { r + 0.0 }
 }
 
 /// The Wyckoff position of a site: the general position for the identity alone; else the
@@ -150,8 +145,13 @@ impl sealed::Point<2> for Vector<f64, 2> {
         })
     }
 
-    fn image(&self, op: &AffineOp<2>) -> Result<Self> {
-        Ok(op.point_f64(self)?.map(mod1))
+    fn orbit_in(
+        self,
+        setting: Setting<PlaneGroup>,
+        tolerance: Tolerance<Points>,
+    ) -> Result<Vec<OrbitEntry<Self>>> {
+        let found = place(setting.operations(), &self, tolerance)?;
+        orbit(setting.group(), &found, |x| Ok(to_f64(x)))
     }
 }
 
@@ -180,8 +180,21 @@ impl sealed::Point<2> for Vector<Rational, 2> {
         })
     }
 
-    fn image(&self, op: &AffineOp<2>) -> Result<Self> {
-        reduced_image(op, self)
+    fn orbit_in(
+        self,
+        setting: Setting<PlaneGroup>,
+        _tolerance: Tolerance<Points>,
+    ) -> Result<Vec<OrbitEntry<Self>>> {
+        let found = exactly_at(
+            setting.operations(),
+            self.fract().components().map(BigFraction::of),
+        )?;
+        orbit(setting.group(), &found, |x| {
+            Ok(Vector::new([
+                x[0].to_rational(OPERATION)?,
+                x[1].to_rational(OPERATION)?,
+            ]))
+        })
     }
 }
 
@@ -204,38 +217,6 @@ fn site_symmetry<P: Point<2>>(
         operations: located.operations,
         translations: located.translations,
     }
-}
-
-fn orbit<P: Point<2>>(
-    setting: Setting<PlaneGroup>,
-    located: &sealed::Located<P, 2>,
-) -> Result<Vec<OrbitEntry<P>>> {
-    let group = setting.group();
-    let index = |i: usize| u16::try_from(i).expect("a plane group has at most 12 operations");
-    let mut done = vec![false; group.order()];
-    let mut entries = Vec::new();
-    for (i, op) in group.elements().iter().enumerate() {
-        if done[i] {
-            continue;
-        }
-        // The left coset g·H of the site symmetry H: the operations that map the point where g
-        // does.
-        let mut coset = located
-            .operations
-            .iter()
-            .map(|&h| group.product(index(i), index(h)).map(usize::from))
-            .collect::<Result<Vec<usize>>>()?;
-        coset.sort_unstable();
-        coset.dedup();
-        for &j in &coset {
-            done[j] = true;
-        }
-        entries.push(OrbitEntry {
-            image: located.point.image(op)?,
-            operations: coset,
-        });
-    }
-    Ok(entries)
 }
 
 impl Setting<PlaneGroup> {
@@ -272,11 +253,12 @@ impl Setting<PlaneGroup> {
     /// `tolerance`, per coordinate modulo the lattice: the point is set onto the most special
     /// position within the tolerance (the smallest multiplicity), of those of equal multiplicity
     /// the nearest, and where equally near the one whose point the given one is set onto is least,
-    /// by x, then by y; its site symmetry is that of the point there. The distance to a position decides, not that of an image: a point 0.012
-    /// from the mirror line of `pm` lies on it at the tolerance 0.02, although its image is 0.024
-    /// away. Onto a rotation point the point is set to it; onto a line parallel to an axis its
-    /// fixed coordinate is set so and the other kept; onto another line both coordinates move by
-    /// the same amount; the point set onto the element is then rounded to the nearest doubles.
+    /// by x, then by y; its site symmetry is that of the point there. The distance to a position
+    /// decides, not that of an image: a point 0.012 from the mirror line of `pm` lies on it at the
+    /// tolerance 0.02, although its image is 0.024 away. Onto a rotation point the point is set to
+    /// it; onto a line parallel to an axis its fixed coordinate is set so and the other kept; onto
+    /// another line both coordinates move by the same amount; the point set onto the element is
+    /// then rounded to the nearest doubles.
     ///
     /// Every decision is exact for the numbers given: the point is the binary fraction it is, the
     /// elements and their distances are exact, and each distance is compared with the tolerance
@@ -307,7 +289,7 @@ impl Setting<PlaneGroup> {
     /// finite; [`Error::Overflow`](crate::Error::Overflow) where an image of an exact point does
     /// not fit.
     pub fn orbit<P: Point<2>>(self, point: P) -> Result<Vec<OrbitEntry<P>>> {
-        orbit(self, &located(self, point, Tolerance::default())?)
+        sealed::Point::orbit_in(point, self, Tolerance::default())
     }
 
     /// The orbit of a point in floating point, set onto its Wyckoff position within `tolerance`
@@ -321,7 +303,7 @@ impl Setting<PlaneGroup> {
         point: Vector<f64, 2>,
         tolerance: Tolerance<Points>,
     ) -> Result<Vec<OrbitEntry<Vector<f64, 2>>>> {
-        orbit(self, &located(self, point, tolerance)?)
+        sealed::Point::orbit_in(point, self, tolerance)
     }
 
     /// The Wyckoff position of a point: for an exact point the one whose rotation points or mirror
