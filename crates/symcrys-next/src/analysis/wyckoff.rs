@@ -738,12 +738,13 @@ impl Setting<CrystalClass> {
 }
 
 /// The position among `positions` whose site symmetry, the operations that fix its first face or
-/// edge, is conjugate in the group to `site`: g·site·g⁻¹ for some g.
+/// edge, is conjugate in the group to `site`: g·site·g⁻¹ for some g; `None` where none is.
 ///
 /// # Panics
 ///
-/// Where the product table of the group does not fit, a fault of the crate: a point group has at
-/// most 48 operations.
+/// Where a product of two operations of the group overflows, a fault of the crate: the operations
+/// of a catalogue point group have small entries. Where an index in `site` is no operation of the
+/// group, a fault of the caller.
 pub(super) fn conjugate_position<'a, const N: usize, T: TimeReversal>(
     group: &Group<PointLaw<N, T>>,
     site: &[usize],
@@ -751,13 +752,13 @@ pub(super) fn conjugate_position<'a, const N: usize, T: TimeReversal>(
 ) -> Option<&'a WyckoffPosition<N>> {
     let table = group
         .table()
-        .expect("the product table of a point group fits");
+        .expect("the operations of a catalogue point group have small entries");
     let order = group.order();
     let product = |a: usize, b: usize| usize::from(table[a * order + b]);
     positions.iter().find(|p| {
         (0..order).any(|g| {
             let inverse = usize::from(
-                group.inverse(u16::try_from(g).expect("a point group has at most 48 operations")),
+                group.inverse(u16::try_from(g).expect("the index of an operation fits in a u16")),
             );
             let mut conjugate: Vec<usize> = site
                 .iter()

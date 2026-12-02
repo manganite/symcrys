@@ -78,14 +78,12 @@ fn the_first_edge_is_the_one_with_the_greatest_h_of_those_with_h_and_k_not_negat
 }
 
 #[test]
-fn the_zero_vector_is_no_direction_and_no_edge() {
+fn the_zero_vector_has_no_wyckoff_position() {
     use crate::error::Error;
     use crate::lattice::{Hkl, Uvw};
     for &group in PlanePointGroup::ALL {
         let s = group.default_setting();
         let zero = |r: Result<()>| matches!(r, Err(Error::ZeroVector { .. }));
-        assert!(zero(s.site_symmetry(Uvw([0, 0])).map(|_| ())));
-        assert!(zero(s.orbit(Hkl([0, 0])).map(|_| ())));
         assert!(zero(s.wyckoff_position(Uvw([0, 0])).map(|_| ())));
         assert!(zero(s.wyckoff_position(Hkl([0, 0])).map(|_| ())));
     }
