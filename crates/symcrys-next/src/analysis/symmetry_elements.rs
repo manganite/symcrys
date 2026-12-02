@@ -106,13 +106,22 @@ struct LineClass {
 }
 
 impl LineClass {
-    /// The translate with the offset c.
-    fn line(&self, c: Rational) -> Result<SymmetryLine> {
+    /// The translate with the offset c, exact: c can exceed the integers where the point of the
+    /// line, `c/d_x` or `−c/d_y`, does not.
+    fn line(&self, c: &BigFraction) -> Result<SymmetryLine> {
         let d = self.direction;
+        let exact = |n: i64| BigFraction::of(r(n));
+        let zero = exact(0);
         let point = if d[1] == 0 {
-            Vector::new([Rational::ZERO, c.checked_div(r(d[0]))?])
+            Vector::new([
+                Rational::ZERO,
+                c.div(&exact(d[0]))
+                    .expect("d₀ ≠ 0")
+                    .to_rational(OPERATION)?,
+            ])
         } else {
-            Vector::new([(-c).checked_div(r(d[1]))?, Rational::ZERO])
+            let x = zero.sub(c).div(&exact(d[1])).expect("d₁ ≠ 0");
+            Vector::new([x.to_rational(OPERATION)?, Rational::ZERO])
         };
         let column = usize::from(d[0] == 0);
         let linear = Matrix::new(std::array::from_fn(|i| {
@@ -321,7 +330,8 @@ fn wide_integer(n: &BigInt) -> Option<i128> {
 
 /// The bounds of the integers k with lo ≤ base + k·step ≤ hi, an empty range where there are
 /// none; in exact fractions, so that no value on the way overflows. The corners of a box are below
-/// 2⁶³ in magnitude, the base below 2 and the step at least 1/2, so the bounds are below 2⁶⁵.
+/// 2⁶³ in magnitude, a value (−`d_y`, `d_x`)·x at a corner below 3·2⁶³, the base below 2 and the
+/// step at least 1/2, so the bounds are below 2⁶⁶, far inside `i128`.
 fn range(lo: &BigFraction, hi: &BigFraction, base: Rational, step: Rational) -> (i128, i128) {
     let step = BigFraction::of(step);
     let base = BigFraction::of(base);
@@ -366,7 +376,10 @@ impl Setting<PlaneGroup> {
         ELEMENTS.get(self.key(), |_| {
             let (rotation_points, classes) = classes(self);
             let rotation_points = rotation_points.to_vec();
-            let lines = classes.iter().map(|l| l.line(l.c).expect(DATA)).collect();
+            let lines = classes
+                .iter()
+                .map(|l| l.line(&BigFraction::of(l.c)).expect(DATA))
+                .collect();
             sorted(PlaneSymmetryElements {
                 rotation_points,
                 lines,
@@ -405,8 +418,7 @@ impl Setting<PlaneGroup> {
     /// # Panics
     ///
     /// As [`symmetry_elements`](Self::symmetry_elements); where a bound of a range of translates
-    /// does not fit in `i128`, a fault of the crate: the corners of a box are below 2⁶³ in
-    /// magnitude and the steps at least 1/2, so the bounds are below 2⁶⁵.
+    /// does not fit in `i128`, a fault of the crate: the bounds are below 2⁶⁶.
     pub fn symmetry_elements_in(
         self,
         lower: Vector<Rational, 2>,
@@ -470,18 +482,16 @@ impl Setting<PlaneGroup> {
             });
         }
         let mut elements = PlaneSymmetryElements::default();
-        let integer = |k: i128| -> Result<Rational> {
-            Rational::integer(i64::try_from(k).map_err(|_| Error::Overflow {
-                operation: OPERATION,
-            })?)
-        };
         for (n, base, (i0, i1), (j0, j1)) in points {
             for i in i0..=i1 {
                 for j in j0..=j1 {
-                    let point = Vector::new([
-                        base[0].checked_add(integer(i)?)?,
-                        base[1].checked_add(integer(j)?)?,
-                    ]);
+                    // base + (i, j) in exact fractions: i can be −2⁶³ where the point fits.
+                    let shifted = |b: Rational, k: i128| {
+                        BigFraction::of(b)
+                            .add(&BigFraction::integer(&BigInt::from_i128(k)))
+                            .to_rational(OPERATION)
+                    };
+                    let point = Vector::new([shifted(base[0], i)?, shifted(base[1], j)?]);
                     elements.rotation_points.push(RotationPoint { n, point });
                 }
             }
@@ -490,13 +500,10 @@ impl Setting<PlaneGroup> {
             for k in k0..=k1 {
                 // c + k·step in exact fractions: k·step can exceed the integers where c + k·step
                 // does not.
-                let c = BigFraction::of(class.c)
-                    .add(
-                        &BigFraction::integer(&BigInt::from_i128(k))
-                            .mul(&BigFraction::of(class.step)),
-                    )
-                    .to_rational(OPERATION)?;
-                elements.lines.push(class.line(c)?);
+                let c = BigFraction::of(class.c).add(
+                    &BigFraction::integer(&BigInt::from_i128(k)).mul(&BigFraction::of(class.step)),
+                );
+                elements.lines.push(class.line(&c)?);
             }
         }
         Ok(sorted(elements))

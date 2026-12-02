@@ -169,6 +169,38 @@ fn a_box_far_from_the_origin_gives_distinct_exact_points() {
 }
 
 #[test]
+fn an_element_that_fits_is_given_where_its_offset_or_translation_does_not() {
+    // p6mm at (3·2⁶¹, 0): the line along [12] has the offset −2x + y = −3·2⁶², beyond the
+    // integers, and the point 3·2⁶¹ on y = 0, which fits.
+    let x = r(3 << 61, 1);
+    let at = point(x, Rational::ZERO);
+    let p6mm = PlaneGroup::P6mm
+        .default_setting()
+        .symmetry_elements_in(at, at)
+        .unwrap();
+    assert_eq!(p6mm.rotation_points.len(), 1);
+    assert_eq!(p6mm.rotation_points[0].n, 6);
+    assert_eq!(p6mm.lines.len(), 6);
+    let small = PlaneGroup::P6mm
+        .default_setting()
+        .symmetry_elements_in(
+            point(r(6, 1), Rational::ZERO),
+            point(r(6, 1), Rational::ZERO),
+        )
+        .unwrap();
+    assert_eq!(small.lines.len(), 6);
+    // c2mm at (−(2⁶³ − 1), 1/2): the twofold point (1, 1/2) translated by −2⁶³, which fits.
+    let min = r(-i64::MAX, 1);
+    let at = point(min, r(1, 2));
+    let c2mm = PlaneGroup::C2mm
+        .default_setting()
+        .symmetry_elements_in(at, at)
+        .unwrap();
+    assert_eq!(c2mm.rotation_points.len(), 1);
+    assert_eq!(c2mm.rotation_points[0].point, at);
+}
+
+#[test]
 fn an_empty_range_of_one_coordinate_is_not_walked() {
     // p2 on a segment y = 1/3 of length 2·10¹⁸ meets no twofold point; the range of x is long,
     // the range of y empty, and the call returns at once.
