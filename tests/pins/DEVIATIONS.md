@@ -205,5 +205,6 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   - **Origin.** `originSiteSymmetry` of `planeGroup` is `origin_site_symmetry` of the key.
 
   Covered by `crates/symcrys-next/tests/plane_points_pins.rs`,
+  `crates/symcrys-next/tests/plane_points_properties.rs`,
   `crates/symcrys-next/tests/plane_catalogue_pins.rs` and
   `crates/symcrys-next/src/analysis/orbits/plane/tests.rs`.

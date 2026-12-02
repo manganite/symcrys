@@ -254,7 +254,7 @@ pub(crate) fn oriented_symbol(system: PlaneCrystalSystem, site: &[&Matrix<i64, 2
             }
         })
         .collect();
-    let parallel = |p: [i64; 2], q: [i64; 2]| p[0] * q[1] == p[1] * q[0];
+    let parallel = |p: [i64; 2], q: [i64; 2]| Matrix::new([p, q]).det() == Ok(0);
     let image = |w: &Matrix<i64, 2>, u: Uvw<2>| {
         *w.checked_apply(&Vector::new(u.0))
             .expect("a matrix of a plane group maps a symmetry direction to a small vector")

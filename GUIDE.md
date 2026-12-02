@@ -307,5 +307,5 @@ and §5.
   `EPSILON`, all in `src/tolerances.rs` of the crate. A tolerance of one kind cannot be passed
   where another is compared.
 - **A call whose only option is a tolerance** takes it as such: `fn_with(…, tolerance)` takes the
-  `Tolerance<K>` itself, which has its default and is validated; the options struct of §5 comes
-  with a second option.
+  `Tolerance<K>` itself, which has its default and is validated; an options struct (§5) is
+  introduced only once a second option exists.
