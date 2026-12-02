@@ -143,4 +143,17 @@ fn the_directions_and_edges_of_the_plane_are_decided_by_the_same_rule() {
         orbit(group, Hkl([i64::MIN, 1])),
         Err(Error::Overflow { .. })
     ));
+    // [21] in 4mm lies in the general position.
+    let general = site_symmetry(group, Uvw([2, 1])).unwrap();
+    assert_eq!(
+        (general.operations, general.multiplicity, general.general),
+        (vec![0], 8, true)
+    );
+    assert_eq!(orbit(group, Uvw([2, 1])).unwrap().len(), 8);
+    // Under the threefold rotation of 3, [x, -x] goes to [x, 2x]: beyond the range for
+    // x = i64::MAX, while its site symmetry is still decided.
+    let group = PlanePointGroup::_3.default_setting().group();
+    let far = Uvw([i64::MAX, -i64::MAX]);
+    assert_eq!(site_symmetry(group, far).unwrap().multiplicity, 3);
+    assert!(matches!(orbit(group, far), Err(Error::Overflow { .. })));
 }

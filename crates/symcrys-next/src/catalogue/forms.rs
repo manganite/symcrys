@@ -22,7 +22,7 @@ mod sealed {
     pub trait FormTypes {}
 }
 
-/// The dimension `N` of a crystal form, which fixes the kinds of its forms ([`FormTypes`]).
+/// The dimension `N` of a crystal form, which fixes its kind ([`FormTypes`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct Dimension<const N: usize>;
 

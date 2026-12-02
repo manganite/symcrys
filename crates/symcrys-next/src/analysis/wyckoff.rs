@@ -21,9 +21,8 @@ pub(crate) mod plane;
 
 pub use plane::AffineWyckoffPosition;
 
-/// One Wyckoff position of a point group for directions, as ITA 2016 Table 3.2.3.2 (pp. 745–769)
-/// prints it for the crystal classes; in the plane (`N` = 2), of a plane point group for the
-/// directions and edges of the plane.
+/// One Wyckoff position of a crystal class for directions, as ITA 2016 Table 3.2.3.2 (pp. 745–769)
+/// prints it; `N` is the dimension.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[must_use]
 pub struct WyckoffPosition<const N: usize = 3> {
@@ -42,7 +41,7 @@ impl<const N: usize> WyckoffPosition<N> {
         self.letter
     }
 
-    /// The number of equivalent directions, the faces (edges) of the form.
+    /// The number of equivalent directions, the faces of the form.
     #[must_use]
     pub fn multiplicity(&self) -> usize {
         self.multiplicity
@@ -57,24 +56,24 @@ impl<const N: usize> WyckoffPosition<N> {
         &self.site_symmetry
     }
 
-    /// The coordinate triplets (doublets) in ITA's order, one per equivalent direction, the first
-    /// the representative point: the images of the first under the operations in their order,
-    /// each once.
+    /// The coordinate triplets in ITA's order, one per equivalent direction, the first the
+    /// representative point: the images of the first under the operations in their order, each
+    /// once.
     #[must_use]
     pub fn coordinates(&self) -> &[Coordinates<N>] {
         &self.coordinates
     }
 
-    /// ITA's first face (edge), Miller indices with letters (`h,h,l`) or numbers (`0,0,1`); with
-    /// hexagonal axes Bravais–Miller indices (`h,h,-2h,l`). [`SymbolicIndices::substitute`] gives
-    /// a face with numbers.
+    /// ITA's first face, Miller indices with letters (`h,h,l`) or numbers (`0,0,1`); with hexagonal
+    /// axes Bravais–Miller indices (`h,h,-2h,l`). [`SymbolicIndices::substitute`] gives a face
+    /// with numbers.
     #[must_use]
     pub fn miller_indices(&self) -> &SymbolicIndices<N> {
         &self.miller_indices
     }
 
     /// The 0-based indices into the operations of the setting of the site symmetry of the first
-    /// face (edge), for values of h, k, l that keep it in the position (3, 2, 1 for a face).
+    /// face, for values of h, k, l that keep it in the position (3, 2, 1).
     #[must_use]
     pub fn site_symmetry_operations(&self) -> &[usize] {
         &self.site_symmetry_operations

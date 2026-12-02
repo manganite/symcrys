@@ -515,15 +515,16 @@ impl FromStr for IndexForm {
 }
 
 impl<const N: usize> SymbolicIndices<N> {
-    /// The forms (hkl), (hk) of an edge; with hexagonal axes those of h, k and l, of h and k.
+    /// The forms of h, k, l (of h, k for an edge); with hexagonal axes, i is apart
+    /// ([`i_form`](Self::i_form)).
     #[must_use]
     pub const fn forms(&self) -> &[IndexForm; N] {
         &self.forms
     }
 
-    /// Whether the indices were read with i, as four (hkil) or, of an edge, three (hki).
+    /// Whether the indices were read with i: four (hkil), or three (hki) of an edge.
     #[must_use]
-    pub const fn is_four(&self) -> bool {
+    pub const fn has_i(&self) -> bool {
         self.i.is_some()
     }
 
@@ -554,7 +555,11 @@ impl<const N: usize> SymbolicIndices<N> {
         {
             return Err(Error::InvalidInput {
                 operation,
-                reason: "the index i of hexagonal axes must be −(h + k)",
+                reason: if N == 2 {
+                    "the third index of an edge, i, must be −(h + k)"
+                } else {
+                    "the third of four indices must be −(h + k)"
+                },
             });
         }
         if hkl.iter().all(|&x| x == 0) {
@@ -594,18 +599,24 @@ impl<const N: usize> FromStr for SymbolicIndices<N> {
 
     /// Reads three indices (hkl), or four (hkil) of hexagonal axes; in the plane two (hk), or three
     /// (hki). They are separated by commas with optional spaces around them: `h,0,l`,
-    /// `h, h, -2h, l`, `h,k,i`. Of N + 1 indices the third is i; `i` stands only among N + 1;
-    /// an edge names no `l`.
+    /// `h, h, -2h, l`, `h,k,i`. Of N + 1 indices the third is read as i; the letter `i` stands
+    /// only among N + 1; an edge names no `l`. Indices exist in two and three dimensions only:
+    /// another `N` is refused.
     fn from_str(s: &str) -> Result<Self> {
-        let parse_error = || Error::Parse {
+        let parse_error = || {
+            Error::Parse {
             input: s.to_string(),
-            expected: if N == 2 {
-                "two or three Miller indices of an edge separated by commas, such as h,k or h,k,i"
-            } else {
-                "three or four Miller indices separated by commas, such as h,h,-2h,l"
+            expected: match N {
+                2 => "two or three Miller indices of an edge separated by commas, such as h,k or h,k,i",
+                3 => "three or four Miller indices separated by commas, such as h,h,-2h,l",
+                _ => "Miller indices in two or three dimensions",
             }
             .into(),
+        }
         };
+        if N != 2 && N != 3 {
+            return Err(parse_error());
+        }
         let parts: Vec<&str> = s.split(',').map(str::trim).collect();
         let forms: Vec<IndexForm> = parts
             .iter()
@@ -753,11 +764,11 @@ mod tests {
         };
         assert_eq!(e.substitute(values), Ok([5, 2]));
         assert_eq!(e.to_string(), "h,k");
-        assert!(!e.is_four());
+        assert!(!e.has_i());
         let hexagonal: SymbolicIndices<2> = "h, k, i".parse().unwrap();
         assert_eq!(hexagonal.to_string(), "h,k,i");
         assert_eq!(hexagonal.to_string().parse(), Ok(hexagonal));
-        assert!(hexagonal.is_four());
+        assert!(hexagonal.has_i());
         assert_eq!(hexagonal, "h,k,-h-k".parse().unwrap());
         assert_eq!(hexagonal.substitute(values), Ok([5, 2]));
         let numbers: SymbolicIndices<2> = "1,1,-2".parse().unwrap();
@@ -771,6 +782,15 @@ mod tests {
             Err(Error::InvalidInput { .. })
         ));
         // An edge has no l, and i stands only among three.
+        // Indices exist in two and three dimensions only.
+        assert!(matches!(
+            "h".parse::<SymbolicIndices<1>>(),
+            Err(Error::Parse { .. })
+        ));
+        assert!(matches!(
+            "h,k,l,0".parse::<SymbolicIndices<4>>(),
+            Err(Error::Parse { .. })
+        ));
         for text in ["h,l", "l,k,i", "h,k,l", "h,i", "h", "h,k,i,0"] {
             assert!(
                 matches!(text.parse::<SymbolicIndices<2>>(), Err(Error::Parse { .. })),
@@ -862,7 +882,7 @@ mod tests {
             l: Some(1),
         };
         assert_eq!(four.substitute(large), Ok([1 << 62, 1 << 62, 1]));
-        assert!(four.is_four() && four.i_form().is_some());
+        assert!(four.has_i() && four.i_form().is_some());
         // Two indices near 2¹²⁶ are refused as out of range before i is compared with their sum.
         let near: SymbolicIndices = format!("-{n}h,-{n}h-4l-2,i,0").parse().unwrap();
         let ends = MillerValues {
