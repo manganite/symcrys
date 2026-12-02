@@ -9,7 +9,8 @@
 //!   and time reversal;
 //! - [`group`]: finite groups and groups modulo a lattice of translations;
 //! - [`catalogue`]: the groups ITC tabulates, from their generators;
-//! - [`analysis`]: site symmetry, orbits, Wyckoff positions, forms, descriptions, identification;
+//! - [`analysis`]: site symmetry, orbits, Wyckoff positions, forms, descriptions, asymmetric
+//!   units, identification;
 //! - [`cartesian`]: operations given as Cartesian matrices, and the Cartesian operations of the
 //!   settings of the catalogue;
 //! - [`tensor`]: the forms of property tensors;

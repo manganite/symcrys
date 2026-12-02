@@ -48,18 +48,6 @@ const fn generator(linear: [[i64; 2]; 2], translation: [Fraction; 2]) -> Generat
     }
 }
 
-const fn data(
-    centring: &'static [[Fraction; 2]],
-    generators: &'static [Generator],
-    asymmetric_unit: &'static [Bound],
-) -> PlaneGroupData {
-    PlaneGroupData {
-        centring,
-        generators,
-        asymmetric_unit,
-    }
-}
-
 /// The centring (1/2, 1/2) of the centred rectangular lattice.
 const CENTRED: &[[Fraction; 2]] = &[[HALF, HALF]];
 
@@ -82,80 +70,113 @@ const MIRROR_X_BAR_X: Generator = generator([[0, -1], [-1, 0]], [ZERO, ZERO]);
 /// y, x: the reflection in the line x, x.
 const MIRROR_X_X: Generator = generator([[0, 1], [1, 0]], [ZERO, ZERO]);
 
-/// 0 ≤ x ≤ 1; 0 ≤ y ≤ 1
-const CELL: &[Bound] = &[[-1, 0, 0], [1, 0, 1], [0, -1, 0], [0, 1, 1]];
-/// 0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1
-const HALF_BY_ONE: &[Bound] = &[[-1, 0, 0], [2, 0, 1], [0, -1, 0], [0, 1, 1]];
-/// 0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1/2
-const HALF_BY_HALF: &[Bound] = &[[-1, 0, 0], [2, 0, 1], [0, -1, 0], [0, 2, 1]];
-/// 0 ≤ x ≤ 1/4; 0 ≤ y ≤ 1
-const QUARTER_BY_ONE: &[Bound] = &[[-1, 0, 0], [4, 0, 1], [0, -1, 0], [0, 1, 1]];
-/// 0 ≤ x ≤ 1/4; 0 ≤ y ≤ 1/2
-const QUARTER_BY_HALF: &[Bound] = &[[-1, 0, 0], [4, 0, 1], [0, -1, 0], [0, 2, 1]];
-/// 0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1/2; x ≤ y
-const P4MM: &[Bound] = &[[-1, 0, 0], [2, 0, 1], [0, -1, 0], [0, 2, 1], [1, -1, 0]];
-/// 0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1/2; y ≤ 1/2 − x
-const P4GM: &[Bound] = &[[-1, 0, 0], [2, 0, 1], [0, -1, 0], [0, 2, 1], [2, 2, 1]];
-/// 0 ≤ x ≤ 2/3; 0 ≤ y ≤ 2/3; x ≤ (1 + y)/2; y ≤ min(1 − x, (1 + x)/2)
-const P3: &[Bound] = &[
-    [-1, 0, 0],
-    [3, 0, 2],
-    [0, -1, 0],
-    [0, 3, 2],
-    [2, -1, 1],
-    [1, 1, 1],
-    [-1, 2, 1],
-];
-/// 0 ≤ x ≤ 2/3; 0 ≤ y ≤ 2/3; x ≤ 2y; y ≤ min(1 − x, 2x)
-const P3M1: &[Bound] = &[
-    [-1, 0, 0],
-    [3, 0, 2],
-    [0, -1, 0],
-    [0, 3, 2],
-    [1, -2, 0],
-    [1, 1, 1],
-    [-2, 1, 0],
-];
-/// 0 ≤ x ≤ 2/3; 0 ≤ y ≤ 1/2; x ≤ (1 + y)/2; y ≤ min(1 − x, x): `p31m` and `p6`.
-const P31M: &[Bound] = &[
-    [-1, 0, 0],
-    [3, 0, 2],
-    [0, -1, 0],
-    [0, 2, 1],
-    [2, -1, 1],
-    [1, 1, 1],
-    [-1, 1, 0],
-];
-/// 0 ≤ x ≤ 2/3; 0 ≤ y ≤ 1/3; x ≤ (1 + y)/2; y ≤ x/2
-const P6MM: &[Bound] = &[
-    [-1, 0, 0],
-    [3, 0, 2],
-    [0, -1, 0],
-    [0, 3, 1],
-    [2, -1, 1],
-    [-1, 2, 0],
-];
-
 /// The data of a plane group.
 pub(super) const fn plane_group(group: PlaneGroup) -> PlaneGroupData {
     use PlaneGroup as G;
+    let (centring, generators): (&[[Fraction; 2]], &[Generator]) = match group {
+        G::P1 => (&[], &[]),
+        G::P2 => (&[], &[TWOFOLD]),
+        G::Pm => (&[], &[MIRROR_X]),
+        G::Pg => (&[], &[GLIDE_X]),
+        G::Cm => (CENTRED, &[MIRROR_X]),
+        G::P2mm => (&[], &[TWOFOLD, MIRROR_X]),
+        G::P2mg => (&[], &[TWOFOLD, MIRROR_QUARTER_X]),
+        G::P2gg => (&[], &[TWOFOLD, GLIDE_QUARTER_X]),
+        G::C2mm => (CENTRED, &[TWOFOLD, MIRROR_X]),
+        G::P4 => (&[], &[TWOFOLD, FOURFOLD]),
+        G::P4mm => (&[], &[TWOFOLD, FOURFOLD, MIRROR_X]),
+        G::P4gm => (&[], &[TWOFOLD, FOURFOLD, GLIDE_QUARTER_X]),
+        G::P3 => (&[], &[THREEFOLD]),
+        G::P3m1 => (&[], &[THREEFOLD, MIRROR_X_BAR_X]),
+        G::P31m => (&[], &[THREEFOLD, MIRROR_X_X]),
+        G::P6 => (&[], &[THREEFOLD, TWOFOLD]),
+        G::P6mm => (&[], &[THREEFOLD, TWOFOLD, MIRROR_X_BAR_X]),
+    };
+    PlaneGroupData {
+        centring,
+        generators,
+        asymmetric_unit: asymmetric_unit(group),
+    }
+}
+
+/// The inequalities of the asymmetric unit of a plane group, each list after its printed line.
+// Each group has its own list, as each has its own page, also where two lists are the same.
+#[allow(clippy::match_same_arms)]
+const fn asymmetric_unit(group: PlaneGroup) -> &'static [Bound] {
+    use PlaneGroup as G;
     match group {
-        G::P1 => data(&[], &[], CELL),
-        G::P2 => data(&[], &[TWOFOLD], HALF_BY_ONE),
-        G::Pm => data(&[], &[MIRROR_X], HALF_BY_ONE),
-        G::Pg => data(&[], &[GLIDE_X], HALF_BY_ONE),
-        G::Cm => data(CENTRED, &[MIRROR_X], HALF_BY_HALF),
-        G::P2mm => data(&[], &[TWOFOLD, MIRROR_X], HALF_BY_HALF),
-        G::P2mg => data(&[], &[TWOFOLD, MIRROR_QUARTER_X], QUARTER_BY_ONE),
-        G::P2gg => data(&[], &[TWOFOLD, GLIDE_QUARTER_X], HALF_BY_HALF),
-        G::C2mm => data(CENTRED, &[TWOFOLD, MIRROR_X], QUARTER_BY_HALF),
-        G::P4 => data(&[], &[TWOFOLD, FOURFOLD], HALF_BY_HALF),
-        G::P4mm => data(&[], &[TWOFOLD, FOURFOLD, MIRROR_X], P4MM),
-        G::P4gm => data(&[], &[TWOFOLD, FOURFOLD, GLIDE_QUARTER_X], P4GM),
-        G::P3 => data(&[], &[THREEFOLD], P3),
-        G::P3m1 => data(&[], &[THREEFOLD, MIRROR_X_BAR_X], P3M1),
-        G::P31m => data(&[], &[THREEFOLD, MIRROR_X_X], P31M),
-        G::P6 => data(&[], &[THREEFOLD, TWOFOLD], P31M),
-        G::P6mm => data(&[], &[THREEFOLD, TWOFOLD, MIRROR_X_BAR_X], P6MM),
+        // 0 ≤ x ≤ 1; 0 ≤ y ≤ 1
+        G::P1 => &[[-1, 0, 0], [1, 0, 1], [0, -1, 0], [0, 1, 1]],
+        // 0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1
+        G::P2 => &[[-1, 0, 0], [2, 0, 1], [0, -1, 0], [0, 1, 1]],
+        // 0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1
+        G::Pm => &[[-1, 0, 0], [2, 0, 1], [0, -1, 0], [0, 1, 1]],
+        // 0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1
+        G::Pg => &[[-1, 0, 0], [2, 0, 1], [0, -1, 0], [0, 1, 1]],
+        // 0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1/2
+        G::Cm => &[[-1, 0, 0], [2, 0, 1], [0, -1, 0], [0, 2, 1]],
+        // 0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1/2
+        G::P2mm => &[[-1, 0, 0], [2, 0, 1], [0, -1, 0], [0, 2, 1]],
+        // 0 ≤ x ≤ 1/4; 0 ≤ y ≤ 1
+        G::P2mg => &[[-1, 0, 0], [4, 0, 1], [0, -1, 0], [0, 1, 1]],
+        // 0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1/2
+        G::P2gg => &[[-1, 0, 0], [2, 0, 1], [0, -1, 0], [0, 2, 1]],
+        // 0 ≤ x ≤ 1/4; 0 ≤ y ≤ 1/2
+        G::C2mm => &[[-1, 0, 0], [4, 0, 1], [0, -1, 0], [0, 2, 1]],
+        // 0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1/2
+        G::P4 => &[[-1, 0, 0], [2, 0, 1], [0, -1, 0], [0, 2, 1]],
+        // 0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1/2; x ≤ y
+        G::P4mm => &[[-1, 0, 0], [2, 0, 1], [0, -1, 0], [0, 2, 1], [1, -1, 0]],
+        // 0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1/2; y ≤ 1/2 − x
+        G::P4gm => &[[-1, 0, 0], [2, 0, 1], [0, -1, 0], [0, 2, 1], [2, 2, 1]],
+        // 0 ≤ x ≤ 2/3; 0 ≤ y ≤ 2/3; x ≤ (1 + y)/2; y ≤ min(1 − x, (1 + x)/2)
+        G::P3 => &[
+            [-1, 0, 0],
+            [3, 0, 2],
+            [0, -1, 0],
+            [0, 3, 2],
+            [2, -1, 1],
+            [1, 1, 1],
+            [-1, 2, 1],
+        ],
+        // 0 ≤ x ≤ 2/3; 0 ≤ y ≤ 2/3; x ≤ 2y; y ≤ min(1 − x, 2x)
+        G::P3m1 => &[
+            [-1, 0, 0],
+            [3, 0, 2],
+            [0, -1, 0],
+            [0, 3, 2],
+            [1, -2, 0],
+            [1, 1, 1],
+            [-2, 1, 0],
+        ],
+        // 0 ≤ x ≤ 2/3; 0 ≤ y ≤ 1/2; x ≤ (1 + y)/2; y ≤ min(1 − x, x)
+        G::P31m => &[
+            [-1, 0, 0],
+            [3, 0, 2],
+            [0, -1, 0],
+            [0, 2, 1],
+            [2, -1, 1],
+            [1, 1, 1],
+            [-1, 1, 0],
+        ],
+        // 0 ≤ x ≤ 2/3; 0 ≤ y ≤ 1/2; x ≤ (1 + y)/2; y ≤ min(1 − x, x)
+        G::P6 => &[
+            [-1, 0, 0],
+            [3, 0, 2],
+            [0, -1, 0],
+            [0, 2, 1],
+            [2, -1, 1],
+            [1, 1, 1],
+            [-1, 1, 0],
+        ],
+        // 0 ≤ x ≤ 2/3; 0 ≤ y ≤ 1/3; x ≤ (1 + y)/2; y ≤ x/2
+        G::P6mm => &[
+            [-1, 0, 0],
+            [3, 0, 2],
+            [0, -1, 0],
+            [0, 3, 1],
+            [2, -1, 1],
+            [-1, 2, 0],
+        ],
     }
 }

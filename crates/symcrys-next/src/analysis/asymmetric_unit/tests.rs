@@ -21,7 +21,7 @@ fn twice_area(vertices: &[Vector<Rational, 2>]) -> Rational {
 
 #[test]
 fn the_vertices_are_counter_clockwise_from_the_lowest_and_shared_corners_count_once() {
-    // A triangle with a corner on three lines and a bound that holds no edge, in no order:
+    // A triangle with a corner on four lines and a bound that holds no edge, in no order:
     // y ≤ 1 − x, x ≤ 2y, −y ≤ 0, y ≤ 2x, −x ≤ 0, 3x ≤ 2.
     let unit = AsymmetricUnit::new(&[
         [1, 1, 1],
@@ -39,7 +39,7 @@ fn the_vertices_are_counter_clockwise_from_the_lowest_and_shared_corners_count_o
             point(r(1, 3), r(2, 3)),
         ]
     );
-    // Of the three lines through 0,0 the edge to 2/3,1/3 lies on x ≤ 2y, the one back on y ≤ 2x.
+    // Of the four lines through 0,0 the edge to 2/3,1/3 lies on x ≤ 2y, the one back on y ≤ 2x.
     assert_eq!(unit.edges(), [1, 0, 3]);
     assert_eq!(
         unit.inequalities()[5],
@@ -70,6 +70,13 @@ fn an_edge_on_two_inequalities_lies_on_the_first() {
 #[should_panic(expected = "the inequalities of an asymmetric unit bound a polygon")]
 fn inequalities_that_bound_no_polygon_are_a_fault_of_the_data() {
     let _ = AsymmetricUnit::new(&[[-1, 0, 0], [1, 0, 1], [0, -1, 0]]);
+}
+
+#[test]
+#[should_panic(expected = "every edge of an asymmetric unit lies on one of its inequalities")]
+fn an_unbounded_region_with_three_vertices_is_a_fault_of_the_data() {
+    // 0 ≤ x ≤ 2, y ≥ 0, x + y ≥ 1: the vertices 1,0; 2,0; 0,1, open upwards.
+    let _ = AsymmetricUnit::new(&[[-1, 0, 0], [0, -1, 0], [1, 0, 2], [-1, -1, -1]]);
 }
 
 #[test]
@@ -107,9 +114,9 @@ fn every_asymmetric_unit_is_a_convex_polygon_on_its_inequalities() {
 }
 
 #[test]
-fn every_asymmetric_unit_times_the_operations_of_its_cell_fills_the_cell() {
-    // An asymmetric unit is a region that, with its images under the operations of one cell,
-    // fills the cell: its area is 1 over their number (p3: 1/3, c2mm with the centring: 1/8).
+fn every_asymmetric_unit_has_the_area_of_the_cell_over_the_number_of_operations() {
+    // An asymmetric unit with its images under the operations of one cell fills the cell once, so
+    // that its area is 1 over their number (p3: 1/3, c2mm with the centring: 1/8).
     for group in PlaneGroup::ALL {
         let setting = group.default_setting();
         let count = i64::try_from(setting.operations().len()).unwrap();
@@ -135,4 +142,52 @@ fn every_inequality_of_the_data_has_integers_without_a_common_factor() {
 
 fn gcd(a: u64, b: u64) -> u64 {
     if b == 0 { a } else { gcd(b, a % b) }
+}
+
+#[test]
+fn no_other_operation_maps_a_point_inside_an_asymmetric_unit_inside_it() {
+    // Inside points: the centroid of the vertices and the midpoints between it and each vertex.
+    // Their images under every operation of the cell other than the identity, with every lattice
+    // translation that can bring them back near the cell, lie outside or on the boundary.
+    for group in PlaneGroup::ALL {
+        let setting = group.default_setting();
+        let unit = setting.asymmetric_unit();
+        let v = unit.vertices();
+        let n = i64::try_from(v.len()).unwrap();
+        let centroid = v.iter().fold(point(r(0, 1), r(0, 1)), |sum, p| {
+            sum.checked_add(p).unwrap()
+        });
+        let centroid = centroid.map(|c| c.checked_div(r(n, 1)).unwrap());
+        let mut inside = vec![centroid];
+        inside.extend(v.iter().map(|p| {
+            centroid
+                .checked_add(p)
+                .unwrap()
+                .map(|c| c.checked_div(r(2, 1)).unwrap())
+        }));
+        let strictly_inside = |p: &Vector<Rational, 2>| {
+            unit.inequalities()
+                .iter()
+                .all(|e| excess(e, p).signum() < 0)
+        };
+        assert_eq!(setting.operations()[0], crate::op::AffineOp::identity());
+        for p in &inside {
+            assert!(strictly_inside(p), "{group:?}: {p:?}");
+            for (k, op) in setting.operations().iter().enumerate() {
+                let image = op.point(p).unwrap();
+                for i in -3..=3 {
+                    for j in -3..=3 {
+                        if k == 0 && i == 0 && j == 0 {
+                            continue;
+                        }
+                        let shifted = image.checked_add(&point(r(i, 1), r(j, 1))).unwrap();
+                        assert!(
+                            !strictly_inside(&shifted),
+                            "{group:?}: operation {k} + ({i}, {j}) maps {p:?} inside"
+                        );
+                    }
+                }
+            }
+        }
+    }
 }

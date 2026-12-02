@@ -1,5 +1,7 @@
 //! The 17 plane groups and the 10 plane point groups: their settings, their operations from ITA's
-//! selected generators, and the properties those operations decide.
+//! selected generators, and the properties those operations decide; the asymmetric unit of each
+//! plane group as convention data; and the four crystal systems of the plane with the
+//! restrictions on their cells, from their holohedries.
 //!
 //! A plane group is a group modulo the lattice ℤ² of the integer translations: one operation per
 //! coset, its translation in [0, 1). A plane point group in a setting is the group of the linear

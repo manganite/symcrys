@@ -10,7 +10,8 @@ use crate::catalogue::{Cache, PlaneGroup, Setting};
 use crate::math::{Rational, Vector};
 
 /// An inequality a·x ≤ c of an asymmetric unit in the basis of the conventional cell: in the plane
-/// a·x + b·y ≤ c, its coefficients `[a, b]` and its bound c, integers without a common factor.
+/// a·x + b·y ≤ c, its coefficients `[a, b]` and its bound c. Those of the asymmetric units the
+/// crate gives are integers without a common factor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub struct Inequality<const N: usize> {
@@ -60,8 +61,8 @@ impl AsymmetricUnit<2> {
     ///
     /// # Panics
     ///
-    /// Where the inequalities bound no polygon, or their coefficients are not small: a fault of
-    /// the crate's data.
+    /// Where the inequalities bound no bounded polygon, or their coefficients are not small: a
+    /// fault of the crate's data.
     fn new(bounds: &[[i64; 3]]) -> Self {
         let inequalities: Box<[Inequality<2>]> = bounds
             .iter()
@@ -81,6 +82,9 @@ impl AsymmetricUnit<2> {
                 }
             }
         }
+        // An unbounded region with three vertices or more is refused below: the segment from its
+        // last vertex to its first lies on no line of an inequality, since a convex region whose
+        // boundary holds that segment is closed.
         assert!(
             vertices.len() >= 3,
             "the inequalities of an asymmetric unit bound a polygon"
@@ -167,6 +171,7 @@ impl Setting<PlaneGroup> {
     /// assert_eq!(unit.inequalities()[4].coefficients, [1, -1]); // x ≤ y
     /// assert_eq!(unit.edges(), [4, 3, 0]);
     /// ```
+    #[must_use]
     pub fn asymmetric_unit(self) -> &'static AsymmetricUnit<2> {
         // A plane group has one setting.
         UNITS.get(self.key(), |key| {

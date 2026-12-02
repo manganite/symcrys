@@ -1,5 +1,7 @@
 //! The groups ITC tabulates, held as their generators per setting and computed from them on first
-//! use: point groups, magnetic point groups, plane groups, plane point groups and frieze groups.
+//! use: point groups, magnetic point groups, plane groups, plane point groups and frieze groups;
+//! besides, as convention data, what symmetry does not decide, such as the asymmetric units of the
+//! plane groups.
 //!
 //! Each family has a key type ([`CatalogueKey`]) whose values are its groups. What the catalogue
 //! derives from the data of a key (operations, properties) is computed once, on the first question
