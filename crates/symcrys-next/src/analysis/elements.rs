@@ -9,6 +9,8 @@ use crate::lattice::indices::reduce;
 use crate::math::{Matrix, Vector};
 use crate::op::{PointOp, TimeReversal, rotation_order};
 
+pub(crate) mod plane;
+
 /// An operation of a point group as a symmetry element.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Element {

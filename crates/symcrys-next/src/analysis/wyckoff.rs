@@ -17,6 +17,10 @@ use crate::math::normal_form::{nullspace, primitive_echelon};
 use crate::math::{Matrix, Vector};
 use crate::op::PointOp;
 
+pub(crate) mod plane;
+
+pub use plane::AffineWyckoffPosition;
+
 /// One Wyckoff position of a crystal class for directions, as ITA 2016 Table 3.2.3.2 (pp. 745–769)
 /// prints it.
 #[derive(Debug, Clone, PartialEq, Eq)]
