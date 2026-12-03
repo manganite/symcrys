@@ -1,6 +1,6 @@
 //! Site symmetry, orbits and Wyckoff positions of a Cartesian direction under the operations of a
 //! setting of the catalogue, decided within a tolerance as for a caller's Cartesian group
-//! (symcrys `docs/conventions.md`, "Site symmetry and orbits of directions"): the setting's
+//! (symcrys `docs/conventions.md`, "Site symmetry and Wyckoff positions"): the setting's
 //! Cartesian operations, the whole group in its order, are its group, so that the indices are those
 //! of [`operations`](crate::Setting::operations).
 
@@ -55,12 +55,13 @@ impl Setting<CrystalClass> {
     /// # Ok::<(), symcrys_next::Error>(())
     /// ```
     ///
+    /// The operations of a setting are exact, so that every tolerance is accepted, the least
+    /// normal one too.
+    ///
     /// # Errors
     ///
-    /// As [`CartesianGroup::site_symmetry`]: [`Error::NotFinite`](crate::Error::NotFinite) for a
-    /// component that is not finite, [`Error::ZeroVector`](crate::Error::ZeroVector) for the zero
-    /// vector, [`Error::InvalidTolerance`](crate::Error::InvalidTolerance) for a tolerance the
-    /// operations cannot hold.
+    /// [`Error::NotFinite`](crate::Error::NotFinite) for a component that is not finite;
+    /// [`Error::ZeroVector`](crate::Error::ZeroVector) for the zero vector.
     pub fn site_symmetry_with(
         self,
         direction: Vector<f64, 3>,
@@ -87,7 +88,7 @@ impl Setting<CrystalClass> {
     /// The Wyckoff position of a Cartesian direction within `tolerance`: the one whose first face
     /// has a site symmetry conjugate to that of the direction, the site symmetry decided as
     /// [`site_symmetry_with`](Self::site_symmetry_with) decides it (symcrys
-    /// `docs/conventions.md`, "Wyckoff positions").
+    /// `docs/conventions.md`, "Site symmetry and Wyckoff positions").
     ///
     /// ```
     /// use symcrys_next::{CrystalClass, Tolerance, Vector};

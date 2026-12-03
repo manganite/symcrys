@@ -12,12 +12,14 @@ use crate::tolerances::{
     Directions, EXACT_PRODUCT_MATCH, FIXED_SPACE_MATCH, JACOBI_SETTLED, JACOBI_SWEEPS, Tolerance,
 };
 
-/// The site symmetry of a Cartesian direction in a caller's group.
+/// The site symmetry of a Cartesian direction in a caller's group or in a setting of the
+/// catalogue ([`Setting::site_symmetry_with`](crate::Setting::site_symmetry_with)).
 #[derive(Debug, Clone, PartialEq)]
 #[must_use]
 pub struct CartesianSiteSymmetry {
     /// The 0-based indices of the elements in
-    /// [`exact_operations`](CartesianGroup::exact_operations) that fix the direction, ascending.
+    /// [`exact_operations`](CartesianGroup::exact_operations) that fix the direction, ascending;
+    /// for a setting the indices of its [`operations`](crate::Setting::operations).
     pub operations: Vec<usize>,
     /// The unit vector of the direction set onto the symmetry element it lies on.
     pub direction: Vector<f64, 3>,
@@ -36,7 +38,7 @@ pub struct CartesianOrbitEntry {
     pub image: Vector<f64, 3>,
     /// The 0-based indices of the elements in
     /// [`exact_operations`](CartesianGroup::exact_operations) that map the direction onto it,
-    /// ascending.
+    /// ascending; for a setting the indices of its [`operations`](crate::Setting::operations).
     pub operations: Vec<usize>,
 }
 

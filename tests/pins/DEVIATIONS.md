@@ -326,3 +326,8 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   Covered by `crates/symcrys-next/tests/lattice_systems_pins.rs`,
   `crates/symcrys-next/tests/lattice_systems_reference.rs` and
   `crates/symcrys-next/src/cartesian/frame.rs`.
+- A Cartesian direction on a setting of a point group (`{ cartesian }` on a key in symcrys) is
+  `site_symmetry_with`, `orbit_with` and, for the crystal classes, `wyckoff_position_with` of the
+  setting, with a `Tolerance<Directions>`. symcrys refuses `orbit(key, { cartesian })` and asks for
+  `orbitOf` with the operations of the key; the crate gives the orbit, as `orbitOf` of those
+  operations gives it. Covered by `crates/symcrys-next/tests/cartesian_directions_audit.rs`.
