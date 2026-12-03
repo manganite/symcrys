@@ -1,10 +1,9 @@
 //! The frieze groups are as ITC Vol. E (2nd ed., 2010) prints them: number, symbol, point group,
 //! crystal system, Patterson symmetry, symmetry operations with their Seitz symbols, selected
 //! generators, general position and asymmetric unit of every frieze group as its page of Part 2
-//! (pp. 32–38) prints them; the
-//! crystal systems, their point groups and Laue groups of Table 1.2.1.3 (p. 6); the Patterson
-//! symmetries of Table 1.2.5.1(c) (p. 8); the symbols in the setting (ab) of Table 1.2.6.4 (p. 14);
-//! and the numbers and symbols of Table 1.2.17.1 (p. 22).
+//! (pp. 32–38) prints them; the crystal systems, their point groups and Laue groups of Table
+//! 1.2.1.3 (p. 6); the Patterson symmetries of Table 1.2.5.1(c) (p. 8); the symbols in the setting
+//! (ab) of Table 1.2.6.4 (p. 14); and the numbers and symbols of Table 1.2.17.1 (p. 22).
 
 mod common;
 
@@ -121,6 +120,20 @@ fn operation(entry: &str) -> (AffineOperationKind, Option<String>) {
     (kind, location)
 }
 
+/// The symbol of the linear part of a printed Seitz symbol, `m_x` of `(m_x|1/2,0)`, with n and the
+/// subscript: the reflections are named by their normal (Vol. E § 1.2.9, p. 15), `m_x` for the line
+/// x = 0 with the normal [10].
+fn seitz_linear(symbol: &str) -> (u8, Option<[i64; 2]>) {
+    let linear = symbol.trim_start_matches('(').split('|').next().unwrap();
+    match linear {
+        "1" => (1, None),
+        "2" => (2, None),
+        "m_x" => (2, Some([1, 0])),
+        "m_y" => (2, Some([0, 1])),
+        _ => panic!("no Seitz symbol of a frieze group {linear}"),
+    }
+}
+
 /// A printed Seitz symbol `(m_x|1/2,0)` as the operation (W, w): the matrix of the symbol of the
 /// linear part (the reflections named by their normal, `m_x` for the line x = 0), the translation
 /// as printed.
@@ -212,8 +225,19 @@ fn every_frieze_group_is_as_its_page_of_part_2_prints_it() {
             .collect();
         assert_eq!(described, entries, "{}", p.symbol);
         // The Seitz symbols (W|w) printed below the operations: W as its symbol, w as printed.
-        let seitz: Vec<AffineOp<2>> = field("Seitz symbols").split("; ").map(seitz).collect();
+        let symbols: Vec<&str> = field("Seitz symbols").split("; ").collect();
+        let seitz: Vec<AffineOp<2>> = symbols.iter().map(|s| seitz(s)).collect();
         assert_eq!(seitz, expected, "{}", p.symbol);
+        // The data of the Seitz symbol of the linear part: n, and the normal of a reflection as
+        // its subscript.
+        let linear: Vec<(u8, Option<[i64; 2]>)> = setting
+            .describe_operations()
+            .iter()
+            .map(|d| (d.linear.n, d.linear.axis.map(|a| a.0)))
+            .collect();
+        let printed: Vec<(u8, Option<[i64; 2]>)> =
+            symbols.iter().map(|s| seitz_linear(s)).collect();
+        assert_eq!(linear, printed, "{}", p.symbol);
         // The selected generators, by number.
         let line = field("Generators selected");
         let generators: Vec<AffineOp<2>> = if line == "none" {
