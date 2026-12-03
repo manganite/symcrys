@@ -276,7 +276,7 @@ fn exactly(group: &AffineGroup<2>, x: &Vector<Rational, 2>) -> Result<Found> {
 
 /// A symmetry element of the group modulo ℤ²: a rotation point in [0, 1)², or the mirror lines
 /// n·x = c + m, m ∈ ℤ, n a primitive row of integers.
-enum Element {
+pub(crate) enum Element {
     Point([BigFraction; 2]),
     Line {
         normal: [i128; 2],
@@ -367,7 +367,7 @@ fn same(a: &[BigFraction; 2], b: &[BigFraction; 2]) -> bool {
 /// of that translate the point is set onto: a rotation point itself; on a line parallel to an
 /// axis the point with the other coordinate of q; on another line q moved by the same amount s
 /// along both axes, |s| = |n·q − c − m|/‖n‖₁.
-fn distance(element: &Element, q: &[BigFraction; 2]) -> ([BigFraction; 2], BigFraction) {
+pub(crate) fn distance(element: &Element, q: &[BigFraction; 2]) -> ([BigFraction; 2], BigFraction) {
     match element {
         Element::Point(x) => {
             let d0 = q[0].sub(&x[0]).distance_to_integer();
@@ -382,14 +382,15 @@ fn distance(element: &Element, q: &[BigFraction; 2]) -> ([BigFraction; 2], BigFr
         Element::Line { normal, constant } => {
             let nq = wide(normal[0]).mul(&q[0]).add(&wide(normal[1]).mul(&q[1]));
             let offset = nq.sub(constant);
-            // The nearest translate: n·x = c + m, m the integer nearest to n·q − c.
+            // The nearest translate: n·x = c + m, m the integer nearest to n·q − c, ⌊n·q − c + 1/2⌋
+            // where two are equally near, as symcrys rounds.
             let f = offset.fract();
             let m = offset.sub(&f);
             let half = BigFraction::of(Rational::new(1, 2).expect("1/2"));
-            let m = if f.cmp_value(&half) == Ordering::Greater {
-                m.add(&integer(1))
-            } else {
+            let m = if f.cmp_value(&half) == Ordering::Less {
                 m
+            } else {
+                m.add(&integer(1))
             };
             let target = constant.add(&m);
             let norm = wide(normal[0].abs() + normal[1].abs());

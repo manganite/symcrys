@@ -177,6 +177,37 @@ impl BigFraction {
         }
     }
 
+    /// The square root of a value that is not negative, the nearest `f64` with ties to even where
+    /// it lies in the normal range (rounded twice in the subnormal range, as
+    /// [`to_f64`](Self::to_f64)).
+    ///
+    /// # Panics
+    ///
+    /// For a negative value, a fault of the caller in the crate.
+    pub(crate) fn sqrt_to_f64(&self) -> f64 {
+        assert!(!self.num.is_negative(), "a square root of a negative value");
+        if self.num.is_zero() {
+            return 0.0;
+        }
+        // ⌊√(num/den)·2^k⌋ = ⌊√⌊num·4^k/den⌋⌋ with 66 bits or more, the rest a sticky bit below
+        // them: the value is irrational or not exactly that where either is not exact.
+        let size = i64::try_from(self.num.bits()).expect("a size in bits")
+            - i64::try_from(self.den.bits()).expect("a size in bits");
+        let k = (140 - size).div_euclid(2).max(0);
+        let k = u32::try_from(k).expect("a shift of a few thousand bits at most");
+        let (scaled, rest) = self.num.shl(2 * k).div_rem_euclid(&self.den);
+        let root = scaled.isqrt();
+        let exact = rest.is_zero() && root.mul(&root) == scaled;
+        // The top 64 bits of the root, the bits below them and the inexactness as a sticky bit.
+        let drop = u32::try_from(root.bits().saturating_sub(64)).expect("a size in bits");
+        let (top, low) = root.div_rem_euclid(&BigInt::from_i64(1).shl(drop));
+        let sticky = !exact || !low.is_zero();
+        let q = top.magnitude_u128().expect("64 bits") | u128::from(sticky);
+        #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+        let mantissa = (q as u64) as f64;
+        scale(mantissa, i64::from(drop) - i64::from(k))
+    }
+
     /// The order of the two values.
     pub(crate) fn cmp_value(&self, other: &Self) -> std::cmp::Ordering {
         self.num.mul(&other.den).cmp(&other.num.mul(&self.den))

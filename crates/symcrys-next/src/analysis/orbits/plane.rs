@@ -44,6 +44,15 @@ mod sealed {
             tolerance: Tolerance<Points>,
         ) -> Result<Located<Self, N>>;
 
+        /// The distance per coordinate of a point of this kind.
+        type Distance: Copy + PartialEq + PartialOrd + std::fmt::Debug;
+
+        /// The distances per coordinate to the Wyckoff positions of a plane group.
+        fn wyckoff_distances_in(
+            self,
+            setting: Setting<PlaneGroup>,
+        ) -> Result<Vec<crate::analysis::WyckoffDistance<Self, Self::Distance>>>;
+
         /// The orbit in a plane group, from the point placed exactly.
         fn orbit_in(
             self,
@@ -124,6 +133,16 @@ fn position(
 }
 
 impl sealed::Point<2> for Vector<f64, 2> {
+    type Distance = f64;
+
+    fn wyckoff_distances_in(
+        self,
+        setting: Setting<PlaneGroup>,
+    ) -> Result<Vec<crate::analysis::WyckoffDistance<Self, f64>>> {
+        let q = crate::analysis::distances::exact_point(&self)?;
+        crate::analysis::distances::per_coordinate_f64(setting, &q)
+    }
+
     fn locate(
         self,
         setting: Setting<PlaneGroup>,
@@ -156,6 +175,15 @@ impl sealed::Point<2> for Vector<f64, 2> {
 }
 
 impl sealed::Point<2> for Vector<Rational, 2> {
+    type Distance = Rational;
+
+    fn wyckoff_distances_in(
+        self,
+        setting: Setting<PlaneGroup>,
+    ) -> Result<Vec<crate::analysis::WyckoffDistance<Self, Rational>>> {
+        crate::analysis::distances::per_coordinate_exact(setting, &self)
+    }
+
     fn locate(
         self,
         setting: Setting<PlaneGroup>,
