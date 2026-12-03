@@ -190,10 +190,11 @@ impl<T: TimeReversal> CartesianGroup<T> {
             if projected.iter().all(|&x| x == 0.0) {
                 continue;
             }
-            let d = (0..3)
-                .map(|i| (v[i] - projected[i]).powi(2))
-                .sum::<f64>()
-                .sqrt();
+            // The scaled norm of the difference: squares of distances such as 10⁻²⁰⁰ would
+            // underflow to zero and set the direction onto an element it is far from.
+            let d = Vector::<f64, 3>::new(std::array::from_fn(|i| v[i] - projected[i]))
+                .norm()
+                .expect("the difference of two directions of length at most 1 has a finite norm");
             if d >= tolerance.value() {
                 continue;
             }

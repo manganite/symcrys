@@ -317,12 +317,13 @@ and §5.
 - **A floating-point result is finite or refused**: an input that is not finite is
   `Error::NotFinite`, a result above `f64::MAX` in magnitude or a non-zero result that would
   underflow to zero is `Error::OutOfRange`, the zero vector where a direction is needed
-  `Error::ZeroVector`, a zero determinant where an inverse is needed `Error::Singular`. Two kinds
+  `Error::ZeroVector`, a zero determinant where an inverse is needed `Error::Singular`. Three kinds
   of result are rounded instead: a component of a unit vector, which is below 1 and becomes zero
-  below the subnormal range, and a measure compared with a tolerance (a deviation, an
-  orthogonality defect), which becomes zero below the subnormal range and infinite above
-  `f64::MAX`. Whether a matrix is conditioned well enough for its purpose is judged where that
-  purpose is known, not by the inverse.
+  below the subnormal range; a coordinate of a point in floating point set onto a symmetry element
+  (a site, a nearest point), which becomes zero below the subnormal range; and a measure compared
+  with a tolerance (a deviation, an orthogonality defect), which becomes zero below the subnormal
+  range and infinite above `f64::MAX`. Whether a matrix is conditioned well enough for its purpose
+  is judged where that purpose is known, not by the inverse.
 - **Tolerances are typed by their kind**: `Tolerance<Operations>`, `Tolerance<Directions>`,
   `Tolerance<Points>`, `Tolerance<Metric>`, `Tolerance<IndexSymmetry>`, with the metrics and bounds
   of symcrys's conventions, validated once at construction (`Error::InvalidTolerance`), default

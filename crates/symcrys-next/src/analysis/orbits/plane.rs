@@ -9,7 +9,7 @@
 //! are those of the point set there, so that the three questions never disagree.
 
 use super::OrbitEntry;
-use super::caller::{exactly_at, orbit, place, to_f64};
+use super::caller::{exactly_at, located_f64, orbit, place, to_f64};
 use crate::analysis::elements::plane::{PlaneElement, fixing_translation};
 use crate::analysis::wyckoff::AffineWyckoffPosition;
 use crate::analysis::wyckoff::plane::{PlaneSetting, position_of};
@@ -86,7 +86,9 @@ pub struct AffineSiteSymmetry<const N: usize, P> {
     /// The point modulo the lattice, in [0, 1)ᴺ (for a frieze group x in [0, 1), y as it is): an
     /// exact point as given; a point in floating point set onto the symmetry element it lies on
     /// within the tolerance (for a setting, the element of its Wyckoff position), which removes its
-    /// deviation.
+    /// deviation. The point set onto its element is exact, then each coordinate correctly rounded:
+    /// one below the subnormal range becomes zero, and one that rounds to 1 is written 0, with the
+    /// translations of that representative.
     pub point: P,
     /// The 0-based indices of the operations, ascending, in
     /// [`operations`](Setting::operations) of a setting or in
@@ -164,11 +166,12 @@ impl sealed::Point<2> for Vector<f64, 2> {
                 found.point[1].to_rational(OPERATION)?,
             ]))
         })?;
+        let written = located_f64(setting.operations(), found, t)?;
         Ok(sealed::Located {
             position,
-            point: to_f64(&found.point, t),
-            operations: found.operations,
-            translations: found.translations,
+            point: written.point,
+            operations: written.operations,
+            translations: written.translations,
         })
     }
 

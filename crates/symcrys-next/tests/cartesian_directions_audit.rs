@@ -239,3 +239,20 @@ fn zero_and_non_finite_directions_are_refused_and_extreme_ones_decided() {
         );
     }
 }
+
+#[test]
+fn a_direction_far_from_an_axis_by_a_tiny_amount_is_not_set_onto_it() {
+    // [10⁻²⁰⁰, 0, 1] is 10⁻²⁰⁰ from the twofold axis along z: at the least normal tolerance it is
+    // not on the axis but in the mirror y = 0, although the square of its distance underflows.
+    let mmm = CrystalClass::Mmm.default_setting();
+    let tiny = Tolerance::<Directions>::new(f64::MIN_POSITIVE).unwrap();
+    let site = mmm
+        .site_symmetry_with(Vector::new([1e-200, 0.0, 1.0]), tiny)
+        .unwrap();
+    assert_eq!((site.operations.len(), site.multiplicity), (2, 4));
+    let large = Tolerance::<Directions>::new(1e-199).unwrap();
+    let on = mmm
+        .site_symmetry_with(Vector::new([1e-200, 0.0, 1.0]), large)
+        .unwrap();
+    assert_eq!((on.operations.len(), on.multiplicity), (4, 2));
+}

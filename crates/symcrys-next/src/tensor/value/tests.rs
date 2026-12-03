@@ -334,3 +334,57 @@ fn a_component_that_cannot_be_represented_is_refused() {
         &[0.0, -f64::from_bits(1), 0.0]
     );
 }
+
+#[test]
+fn deviations_along_several_swaps_of_the_indices_do_not_add_up_past_the_tolerance() {
+    use crate::tensor::VoigtFactor;
+    // Totally symmetric of rank 3: around the hexagon of the index permutations of (0, 1, 2) each
+    // swap of two neighbours differs by 0.9·10⁻⁵, below the tolerance 10⁻⁵, while t₂₁₀ and t₀₁₂,
+    // also related by a swap (of the first and the last index), differ by 2.7·10⁻⁵.
+    let symmetric = spec(
+        TensorRank::new(3).unwrap(),
+        TensorKind::Polar,
+        IntrinsicSymmetry::TotallySymmetric,
+    );
+    let tolerance = Tolerance::<IndexSymmetry>::new(1e-5).unwrap();
+    let a = 0.9e-5;
+    let mut t = vec![0.0; 27];
+    t[0] = 1.0;
+    for (index, value) in [
+        ([0, 1, 2], 0.0),
+        ([1, 0, 2], a),
+        ([1, 2, 0], 2.0 * a),
+        ([2, 1, 0], 3.0 * a),
+        ([2, 0, 1], 2.0 * a),
+        ([0, 2, 1], a),
+    ] {
+        t[flat(&index)] = value;
+    }
+    let refused = Tensor::new(symmetric, t, tolerance);
+    let Err(Error::NotIndexSymmetric {
+        component,
+        partner,
+        deviation,
+    }) = refused
+    else {
+        panic!("{refused:?}")
+    };
+    assert!(deviation >= 1e-5, "{component} {partner} {deviation}");
+    // A tensor that is accepted keeps its own Voigt round trip.
+    let mut close_enough = vec![0.0; 27];
+    close_enough[0] = 1.0;
+    for index in [
+        [0, 1, 2],
+        [1, 0, 2],
+        [1, 2, 0],
+        [2, 1, 0],
+        [2, 0, 1],
+        [0, 2, 1],
+    ] {
+        close_enough[flat(&index)] = 0.5;
+    }
+    close_enough[flat(&[2, 1, 0])] = 0.5 + 0.9e-5;
+    let kept = Tensor::new(symmetric, close_enough, tolerance).unwrap();
+    let voigt = kept.to_voigt(&[VoigtFactor::One]).unwrap();
+    assert!(Tensor::from_voigt(symmetric, &voigt, &[VoigtFactor::One], tolerance).is_ok());
+}

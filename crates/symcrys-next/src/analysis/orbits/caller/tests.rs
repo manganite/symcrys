@@ -382,3 +382,26 @@ fn modulo_za_an_operation_has_the_elements_of_its_translations_along_a_only() {
     );
     assert_eq!(elements_of(mirror_x, [zero, half], Frieze), []);
 }
+
+#[test]
+fn a_point_written_as_0_where_its_coordinate_rounds_to_1_has_the_translations_of_0() {
+    // The mirror −x + (D − 1)/D, y with D = 10¹⁸ is the line x = (D − 1)/(2D), and its translate
+    // x = (D − 1)/(2D) + 1/2 = 1 − 1/(2D), which rounds to 1 and is written 0. The translations
+    // returned must make the operations fix the point as written: W·x + w + t = x.
+    let d = 1_000_000_000_000_000_000;
+    let mirror = op([[-1, 0], [0, 1]], [r(d - 1, d), Rational::ZERO]);
+    let group = AffineGroup::new(&[mirror]).unwrap();
+    let site = group.site_symmetry(Vector::new([0.0, 0.3])).unwrap();
+    assert_eq!(site.point, Vector::new([0.0, 0.3]));
+    assert_eq!(site.operations, [0, 1]);
+    let ops = group.reduced_operations();
+    for (&i, t) in site.operations.iter().zip(&site.translations) {
+        let image = ops[i].point_f64(&site.point).unwrap();
+        #[allow(clippy::cast_precision_loss)]
+        let moved = [image[0] + t[0] as f64, image[1] + t[1] as f64];
+        assert!(
+            (moved[0] - site.point[0]).abs() < 1e-12 && (moved[1] - site.point[1]).abs() < 1e-12,
+            "{i}: {moved:?}"
+        );
+    }
+}

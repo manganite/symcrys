@@ -35,8 +35,35 @@ pub(crate) fn flat(digits: &[usize]) -> usize {
     digits.iter().fold(0, |acc, &d| acc * 3 + d)
 }
 
+/// The components a component is related to by the index symmetry, each with its sign: its orbit
+/// under the group the signed permutations generate, not only under the permutations themselves,
+/// with both signs where the group relates it to a component with either (then that component is
+/// zero). The component itself is the first entry, with the sign 1.
+fn related(component: usize, rank: usize, perms: &[(Vec<usize>, f64)]) -> Vec<(usize, f64)> {
+    let mut seen: Vec<(usize, f64)> = vec![(component, 1.0)];
+    let mut next_unseen = 0;
+    while next_unseen < seen.len() {
+        let (current, current_sign) = seen[next_unseen];
+        let d = digits(current, rank);
+        for (perm, sign) in perms {
+            let permuted: Vec<usize> = perm.iter().map(|&k| d[k]).collect();
+            // The signs are ±1 exactly.
+            let entry = (flat(&permuted), current_sign * sign);
+            if !seen
+                .iter()
+                .any(|e| e.0 == entry.0 && e.1.to_bits() == entry.1.to_bits())
+            {
+                seen.push(entry);
+            }
+        }
+        next_unseen += 1;
+    }
+    seen
+}
+
 /// Refuses components that lack the index symmetry of the specification: two that a permutation
-/// of it relates differ by the tolerance or more, relative to the largest component.
+/// of the index symmetry relates (any product of its generating permutations) differ by the
+/// tolerance or more, relative to the largest component.
 pub(crate) fn check_index_symmetry(
     spec: TensorSpec,
     components: &[f64],
@@ -47,11 +74,9 @@ pub(crate) fn check_index_symmetry(
     if scale == 0.0 {
         return Ok(());
     }
-    for (perm, sign) in spec.intrinsic().permutations(spec.rank()) {
-        for (component, &x) in components.iter().enumerate() {
-            let d = digits(component, rank);
-            let permuted: Vec<usize> = perm.iter().map(|&k| d[k]).collect();
-            let partner = flat(&permuted);
+    let perms = spec.intrinsic().permutations(spec.rank());
+    for (component, &x) in components.iter().enumerate() {
+        for (partner, sign) in related(component, rank, &perms).into_iter().skip(1) {
             // Relative to the largest component first, so that no difference overflows.
             let deviation = (x / scale - sign * (components[partner] / scale)).abs();
             if deviation != 0.0 && deviation >= tolerance.value() {

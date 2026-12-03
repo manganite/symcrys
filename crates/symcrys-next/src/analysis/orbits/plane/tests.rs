@@ -374,3 +374,30 @@ fn the_origin_of_a_frieze_group_has_the_site_symmetry_of_its_position() {
     assert_eq!(FriezeGroup::P11m.origin_site_symmetry(), "..m");
     assert_eq!(FriezeGroup::P1m1.origin_site_symmetry(), ".m.");
 }
+
+#[test]
+fn a_point_of_a_setting_written_as_0_where_its_coordinate_rounds_to_1_has_the_translations_of_0() {
+    // −2⁻⁶⁰ is 1 − 2⁻⁶⁰ modulo 1, which rounds to 1 and is written 0; the translations returned
+    // must make the operations fix the point as written: W·x + w + t = x.
+    for group in PlaneGroup::ALL {
+        let setting = group.default_setting();
+        let ops = setting.operations();
+        for y in [0.0, 0.5, -(2f64.powi(-60))] {
+            let point = Vector::new([-(2f64.powi(-60)), y]);
+            let site = setting
+                .site_symmetry_with(point, Tolerance::<Points>::default())
+                .unwrap();
+            for (&i, t) in site.operations.iter().zip(&site.translations) {
+                let image = ops[i].point_f64(&site.point).unwrap();
+                #[allow(clippy::cast_precision_loss)]
+                let moved = [image[0] + t[0] as f64, image[1] + t[1] as f64];
+                assert!(
+                    (moved[0] - site.point[0]).abs() < 1e-12
+                        && (moved[1] - site.point[1]).abs() < 1e-12,
+                    "{group} {y} operation {i}: {moved:?} for {:?}",
+                    site.point
+                );
+            }
+        }
+    }
+}
