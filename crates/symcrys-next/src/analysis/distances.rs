@@ -120,7 +120,7 @@ fn set_of(coordinates: &Coordinates<2>, shift: &Vector<Rational, 2>) -> Set {
 }
 
 /// The integers nearest to x: one, or both where x lies halfway between two.
-fn nearest_integers(x: &BigFraction) -> Vec<BigInt> {
+pub(super) fn nearest_integers(x: &BigFraction) -> Vec<BigInt> {
     let floor = x.floor_quotient(1);
     let f = x.sub(&wide(&floor));
     let half = BigFraction::of(Rational::new(1, 2).expect("1/2"));
@@ -135,7 +135,7 @@ fn nearest_integers(x: &BigFraction) -> Vec<BigInt> {
 /// |n·q − n·through − m|/‖n‖₁: onto a line along an axis the point with the other coordinate of q,
 /// onto another line q moved by the same amount along both axes; both translates where two are
 /// equally near.
-fn onto_lines(
+pub(super) fn onto_lines(
     direction: [i64; 2],
     through: &[BigFraction; 2],
     q: &[BigFraction; 2],
@@ -255,7 +255,7 @@ fn nearest(x: &BigFraction) -> BigInt {
 /// columns u₁, u₂ of the reduced basis in lattice coordinates and the metric in it, with
 /// |g′₁₂| ≤ g′₁₁/2 and g′₁₁ ≤ g′₂₂. In a reduced basis the lattice vector nearest to a vector lies
 /// within ±1 of its rounded coordinates.
-fn reduced(g: &Metric2) -> ([[BigInt; 2]; 2], Metric2) {
+pub(super) fn reduced(g: &Metric2) -> ([[BigInt; 2]; 2], Metric2) {
     let one = BigInt::from_i64(1);
     let zero = BigInt::from_i64(0);
     // Columns u_a, u_b as rows of `u`, and the metric of (a, b).
@@ -416,7 +416,7 @@ pub(crate) fn euclidean(
 }
 
 /// The metric `G = BᵀB` of a basis, exact for the numbers given.
-fn metric(lattice: &Lattice<2>) -> Metric2 {
+pub(super) fn metric(lattice: &Lattice<2>) -> Metric2 {
     let b = lattice
         .basis()
         .rows()

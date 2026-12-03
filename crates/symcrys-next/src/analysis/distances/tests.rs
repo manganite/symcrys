@@ -205,3 +205,109 @@ fn the_square_root_is_rounded_once_to_the_nearest_double() {
         assert!(i128::from(root + 1).pow(2) > i128::from(n));
     }
 }
+
+#[test]
+fn both_translates_of_a_line_halfway_between_them_are_candidates() {
+    let half = BigFraction::of(r(1, 2));
+    let zero = BigFraction::of(Rational::ZERO);
+    assert_eq!(super::nearest_integers(&half).len(), 2);
+    assert_eq!(super::nearest_integers(&BigFraction::of(r(2, 5))).len(), 1);
+    // The lines x − y = m through the origin: q = (1/2, 0) lies halfway between m = 0 and m = 1,
+    // and both feet, (1/4, 1/4) and (3/4, −1/4), are candidates at the distance 1/4.
+    let candidates = super::onto_lines(
+        [1, 1],
+        &[zero.clone(), zero],
+        &[half, BigFraction::of(Rational::ZERO)],
+    );
+    assert_eq!(candidates.len(), 2);
+    let points: Vec<[Rational; 2]> = candidates
+        .iter()
+        .map(|(on, d)| {
+            assert_eq!(d.to_rational("test").unwrap(), r(1, 4));
+            [
+                on[0].to_rational("test").unwrap(),
+                on[1].to_rational("test").unwrap(),
+            ]
+        })
+        .collect();
+    assert!(points.contains(&[r(1, 4), r(1, 4)]), "{points:?}");
+    assert!(points.contains(&[r(3, 4), r(-1, 4)]), "{points:?}");
+}
+
+#[test]
+fn a_very_oblique_basis_gives_the_nearest_twofold_point_found_by_brute_force() {
+    // p2 in the basis a = (1, 0), b = (7.3, 0.2): the reduced basis is far from (a, b), and the
+    // nearest twofold point of each class lies many translates away in its coordinates.
+    let p2 = PlaneGroup::P2.default_setting();
+    let m = [[1.0, 7.3], [0.0, 0.2]];
+    let lattice = Lattice::new(Matrix::new(m)).unwrap();
+    let q = [0.37, 0.81];
+    let found = p2
+        .wyckoff_distances_with(
+            Vector::new(q),
+            &WyckoffDistanceOptions::default().basis(lattice),
+        )
+        .unwrap();
+    for d in &found[1..] {
+        let x = d.position.coordinates()[0].constant.map(Rational::to_f64);
+        let mut least = f64::INFINITY;
+        for i in -60..=60 {
+            for j in -60..=60 {
+                let r = [q[0] - x[0] - f64::from(i), q[1] - x[1] - f64::from(j)];
+                let c = [
+                    m[0][0] * r[0] + m[0][1] * r[1],
+                    m[1][0] * r[0] + m[1][1] * r[1],
+                ];
+                least = least.min(c[0].hypot(c[1]));
+            }
+        }
+        assert!(
+            (d.distance - least).abs() < 1e-12,
+            "{} {} {least}",
+            d.position.letter(),
+            d.distance
+        );
+    }
+}
+
+#[test]
+fn the_square_root_of_many_doubles_is_that_of_the_platform_correctly_rounded() {
+    // f64::sqrt is correctly rounded (IEEE 754); 20 000 doubles over many exponents meet values
+    // whose root lies near a halfway point, where the sticky bit decides.
+    let mut state: u64 = 0x2545_f491_4f6c_dd1d;
+    for _ in 0..20_000 {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        let bits = (state >> 12) | (u64::from(u16::try_from(state % 1600).unwrap() + 200) << 52);
+        let x = f64::from_bits(bits);
+        assert_eq!(BigFraction::from_f64(x).sqrt_to_f64(), x.sqrt(), "{x:e}");
+    }
+}
+
+#[test]
+fn a_basis_is_reduced_to_one_of_a_shortest_vector_and_an_angle_from_60_to_120_degrees() {
+    // Lagrange–Gauss: |g₁₂| ≤ g₁₁/2 and g₁₁ ≤ g₂₂ in the reduced basis, whatever the basis given.
+    let half = BigFraction::of(r(1, 2));
+    for b in [
+        [0.8, 0.1],
+        [7.3, 0.2],
+        [-0.6, 0.9],
+        [1e3, 1e-3],
+        [0.5, 0.866_025_403_784_438_6],
+    ] {
+        let lattice = Lattice::new(Matrix::new([[1.0, b[0]], [0.0, b[1]]])).unwrap();
+        let g = super::metric(&lattice);
+        let (u, m) = super::reduced(&g);
+        let det = u[0][0].mul(&u[1][1]).sub(&u[1][0].mul(&u[0][1]));
+        assert!(det.abs() == BigInt::from_i64(1), "{b:?}");
+        assert!(
+            m[0][1].abs().cmp_value(&m[0][0].mul(&half)) != std::cmp::Ordering::Greater,
+            "{b:?}"
+        );
+        assert!(
+            m[0][0].cmp_value(&m[1][1]) != std::cmp::Ordering::Greater,
+            "{b:?}"
+        );
+    }
+}
