@@ -123,7 +123,11 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
 - A tensor is a value checked once (`Tensor::new`): 3ⁿ finite components with the index symmetry
   of its specification, within the tolerance for index symmetries. symcrys checks the index
   symmetry in `toVoigt` and `fromVoigt` only, so `rotateTensor` of a tensor without the symmetry
-  of its specification, which symcrys answers, is refused here (`Error::NotIndexSymmetric`). The
+  of its specification, which symcrys answers, is refused here (`Error::NotIndexSymmetric`). Each
+  component is compared with every component the index symmetry relates it to, where symcrys
+  compares it with its partner under each generating permutation only; deviations below the
+  tolerance along several swaps, which symcrys accepts in `toVoigt` and `fromVoigt`, are refused
+  here (`crates/symcrys-next/src/tensor/value/tests.rs`). The
   rotation is an `OrthogonalMatrix` checked once, in place of the check in every call;
   `rotateTensors` has no counterpart, a caller rotates each tensor with one checked matrix. A
   Voigt array is `Voigt`, one variant per shape. `to_voigt` and `from_voigt` always take the

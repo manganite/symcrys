@@ -217,10 +217,11 @@ fn direction_orbit<D: Direction<2>>(
     Ok(entries)
 }
 
-/// A point located in a group: the point modulo the lattice, exact, its site symmetry and the
-/// lattice translations that make each operation of it fix the point.
-pub(crate) struct Found {
-    pub(crate) point: [BigFraction; 2],
+/// A point located in a group: the point modulo the lattice (exact, or as written in floating
+/// point), its site symmetry and the lattice translations that make each operation of it fix the
+/// point.
+pub(crate) struct Found<P = [BigFraction; 2]> {
+    pub(crate) point: P,
     pub(crate) operations: Vec<usize>,
     pub(crate) translations: Vec<Vector<i64, 2>>,
 }
@@ -247,7 +248,7 @@ pub(crate) fn located_f64(
     ops: &[AffineOp<2>],
     found: Found,
     lattice: Translations,
-) -> Result<Found64> {
+) -> Result<Found<Vector<f64, 2>>> {
     let rounded = found.point.clone().map(|c| c.to_f64());
     let wrapped: [bool; 2] = std::array::from_fn(|i| lattice.periodic(i) && rounded[i] >= 1.0);
     let point = Vector::new(std::array::from_fn(|i| {
@@ -256,28 +257,24 @@ pub(crate) fn located_f64(
     let mut translations = Vec::with_capacity(found.translations.len());
     for (&index, t) in found.operations.iter().zip(&found.translations) {
         let w = ops[index].linear_part().rows();
-        let mut t = *t.components();
-        for i in (0..2).filter(|&i| wrapped[i]) {
-            for (k, tk) in t.iter_mut().enumerate() {
-                let step = i64::from(k == i) - w[k][i];
-                *tk = tk.checked_sub(step).ok_or_else(overflow)?;
-            }
+        let t = t.components();
+        // t_k − Σᵢ (δ_ki − W_ki) over the wrapped i, in i128, so that only the result can overflow.
+        let mut adjusted = [0_i64; 2];
+        for (k, a) in adjusted.iter_mut().enumerate() {
+            let sum = (0..2)
+                .filter(|&i| wrapped[i])
+                .fold(i128::from(t[k]), |s, i| {
+                    s - i128::from(k == i) + i128::from(w[k][i])
+                });
+            *a = i64::try_from(sum).map_err(|_| overflow())?;
         }
-        translations.push(Vector::new(t));
+        translations.push(Vector::new(adjusted));
     }
-    Ok(Found64 {
+    Ok(Found {
         point,
         operations: found.operations,
         translations,
     })
-}
-
-/// A located point in floating point: the point written, its site symmetry and the lattice
-/// translations for the point written.
-pub(crate) struct Found64 {
-    pub(crate) point: Vector<f64, 2>,
-    pub(crate) operations: Vec<usize>,
-    pub(crate) translations: Vec<Vector<i64, 2>>,
 }
 
 /// The point in floating point, each coordinate correctly rounded; a periodic coordinate just
