@@ -360,6 +360,41 @@ fn not_found(text: &str, expected: &'static str) -> Error {
     }
 }
 
+/// The indices of the settings of `group` that a symbol names, read as a symbol of its family
+/// (`group` a white group for a crystal class), each setting whose symbol it is.
+///
+/// # Errors
+///
+/// [`Error::Parse`] for a symbol of no setting, a Schoenflies symbol, or a symbol of a setting
+/// of another group.
+pub(crate) fn settings_named(
+    text: &str,
+    group: MagneticPointGroup,
+    class: bool,
+) -> Result<Vec<usize>> {
+    let (index, expected) = if class {
+        (class_index(), CLASS)
+    } else {
+        (magnetic_index(), MAGNETIC)
+    };
+    match find(text, index)? {
+        Some(Found::Settings(g, named)) if g == group => Ok(named),
+        Some(Found::Settings(..)) => Err(not_found(
+            text,
+            if class {
+                "the symbol of a setting of this crystal class"
+            } else {
+                "the symbol of a setting of this magnetic point group"
+            },
+        )),
+        Some(Found::Group(_)) => Err(not_found(
+            text,
+            "the symbol of a setting; a Schoenflies symbol names no setting",
+        )),
+        None => Err(not_found(text, expected)),
+    }
+}
+
 /// The setting a symbol names in a family.
 fn setting(
     text: &str,

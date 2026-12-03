@@ -7,4 +7,6 @@ mod frieze;
 mod plane;
 mod point;
 mod reading;
+
+pub(crate) use reading::settings_named;
 mod tensor;

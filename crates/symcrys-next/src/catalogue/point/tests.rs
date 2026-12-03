@@ -64,3 +64,45 @@ fn setting_indices_outside_the_range_are_refused() {
     );
     assert_eq!(s.axes(), Some(LatticeAxes::Rhombohedral));
 }
+
+#[test]
+fn a_symbol_names_a_setting_of_its_class_among_those_with_the_criterion() {
+    use crate::lattice::UniqueAxis;
+    let m = CrystalClass::Bar3M;
+    // −3m is the symbol of the default (hexagonal axes) and of the setting with rhombohedral
+    // axes; each spelling of the overbar is read.
+    for symbol in ["-3m", "−3m", "-3 m"] {
+        assert!(m.setting_named(symbol).unwrap().is_default(), "{symbol}");
+        let r = m
+            .setting_named_with_axes(symbol, LatticeAxes::Rhombohedral)
+            .unwrap();
+        assert_eq!(r.axes(), Some(LatticeAxes::Rhombohedral), "{symbol}");
+        assert_eq!(
+            m.setting_named_with_axes(symbol, LatticeAxes::Hexagonal),
+            Ok(m.default_setting())
+        );
+    }
+    // A symbol of another class, a Schoenflies symbol, and criteria that do not apply.
+    assert!(matches!(m.setting_named("mm2"), Err(Error::Parse { .. })));
+    assert!(matches!(m.setting_named("D3d"), Err(Error::Parse { .. })));
+    assert!(matches!(
+        m.setting_named_with_unique_axis("-3m", UniqueAxis::B),
+        Err(Error::InvalidInput { .. })
+    ));
+    assert!(matches!(
+        CrystalClass::MBar3M.setting_named_with_axes("m-3m", LatticeAxes::Hexagonal),
+        Err(Error::InvalidInput { .. })
+    ));
+    // 3 1 2 has hexagonal axes only: no setting it names has rhombohedral axes.
+    assert!(matches!(
+        CrystalClass::_32.setting_named_with_axes("312", LatticeAxes::Rhombohedral),
+        Err(Error::InvalidInput { .. })
+    ));
+    // 2 names its settings with unique axis b, c and a; each criterion chooses one of them.
+    for axis in [UniqueAxis::A, UniqueAxis::B, UniqueAxis::C] {
+        let s = CrystalClass::_2
+            .setting_named_with_unique_axis("2", axis)
+            .unwrap();
+        assert_eq!(s.unique_axis(), Some(axis));
+    }
+}

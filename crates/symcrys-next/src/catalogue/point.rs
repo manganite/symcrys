@@ -5,7 +5,7 @@
 
 mod data;
 
-use super::{Cache, CatalogueKey, Setting, sealed, select};
+use super::{Cache, CatalogueKey, MagneticPointGroup, Setting, sealed, select};
 use crate::error::Result;
 use crate::group::{Group, PointLaw};
 use crate::lattice::{BravaisLattice, CoordinateChange, UniqueAxis};
@@ -354,8 +354,8 @@ impl CrystalClass {
     /// The setting with the given axes, as the headlines of ITA 2016 Table 3.2.3.2 name them
     /// ("rhombohedral axes"): the only one, or the default where several have them (every setting
     /// of a trigonal group but the last, and every setting of a hexagonal group, has hexagonal
-    /// axes). It chooses among all settings of the group: a setting read from a symbol before is
-    /// not kept (`312` read, then rhombohedral axes, gives the setting with rhombohedral axes).
+    /// axes). It chooses among all settings of the group; among those a symbol names, it is
+    /// [`setting_named_with_axes`](Self::setting_named_with_axes).
     ///
     /// # Errors
     ///
@@ -398,6 +398,87 @@ impl CrystalClass {
             self.settings(),
             |s| s.unique_axis() == Some(axis),
             OPERATION,
+        )
+    }
+
+    /// The setting of the class that `symbol` names (the key, the short or the full symbol of a
+    /// setting), read as [`Setting<CrystalClass>`](crate::Setting) reads it: a symbol several settings
+    /// share names the default.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`](crate::Error::Parse) for a symbol that names no setting of the class;
+    /// [`Error::Ambiguous`](crate::Error::Ambiguous) for a symbol of several settings without the
+    /// default.
+    pub fn setting_named(self, symbol: &str) -> Result<Setting<Self>> {
+        self.named(symbol, |_| true, "setting named")
+    }
+
+    /// The setting of the class that `symbol` names and that has the given axes: of the settings
+    /// whose symbol it is, the only one with these axes, or the default where several have them.
+    ///
+    /// ```
+    /// use symcrys_next::{CrystalClass, LatticeAxes};
+    ///
+    /// let m = CrystalClass::Bar3M;
+    /// assert!(m.setting_named("-3m")?.is_default());
+    /// let rhombohedral = m.setting_named_with_axes("−3m", LatticeAxes::Rhombohedral)?;
+    /// assert_eq!(rhombohedral.axes(), Some(LatticeAxes::Rhombohedral));
+    /// # Ok::<(), symcrys_next::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// As [`setting_named`](Self::setting_named) and
+    /// [`setting_with_axes`](Self::setting_with_axes);
+    /// [`Error::InvalidInput`](crate::Error::InvalidInput) where no setting the symbol names has
+    /// these axes.
+    pub fn setting_named_with_axes(self, symbol: &str, axes: LatticeAxes) -> Result<Setting<Self>> {
+        const OPERATION: &str = "setting named with axes";
+        // Axes that do not apply to the group are refused as `setting_with_axes` refuses them.
+        let _ = self.setting_with_axes(axes)?;
+        self.named(
+            symbol,
+            |s| s.axes().unwrap_or(LatticeAxes::Hexagonal) == axes,
+            OPERATION,
+        )
+    }
+
+    /// The setting of the class that `symbol` names and that has the given unique axis: of the
+    /// settings whose symbol it is, the only one with this unique axis, or the default where
+    /// several have it.
+    ///
+    /// # Errors
+    ///
+    /// As [`setting_named`](Self::setting_named) and
+    /// [`setting_with_unique_axis`](Self::setting_with_unique_axis);
+    /// [`Error::InvalidInput`](crate::Error::InvalidInput) where no setting the symbol names has
+    /// this unique axis.
+    pub fn setting_named_with_unique_axis(
+        self,
+        symbol: &str,
+        axis: UniqueAxis,
+    ) -> Result<Setting<Self>> {
+        const OPERATION: &str = "setting named with unique axis";
+        // A unique axis that does not apply is refused as `setting_with_unique_axis` refuses it.
+        let _ = self.setting_with_unique_axis(axis)?;
+        self.named(symbol, |s| s.unique_axis() == Some(axis), OPERATION)
+    }
+
+    fn named(
+        self,
+        symbol: &str,
+        meets: impl Fn(Setting<Self>) -> bool,
+        operation: &'static str,
+    ) -> Result<Setting<Self>> {
+        let named = crate::notation::settings_named(symbol, MagneticPointGroup::White(self), true)?;
+        super::named_meeting(
+            self.settings(),
+            symbol,
+            &named,
+            meets,
+            |s| format!("{self} setting {} ({})", s.index(), s.full_symbol()),
+            operation,
         )
     }
 
