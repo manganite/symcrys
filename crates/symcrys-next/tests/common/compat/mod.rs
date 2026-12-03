@@ -5,8 +5,9 @@
 //!
 //! An answer is a value, a refusal, a pin whose difference from symcrys `tests/pins/DEVIATIONS.md`
 //! records, or a pin the public API gives no answer for. Values agree with the pinned ones as JSON,
-//! numbers within the rounding of the pins to 12 decimals; a refusal agrees with a pinned error
-//! whatever the two messages say, since the crate words its own.
+//! numbers within the rounding of the pins to 12 decimals; a refusal agrees with a pinned error of
+//! the class `RangeError` with the same message, formatted as symcrys words it from the data of the
+//! crate's error.
 
 pub mod symcrys;
 
@@ -52,7 +53,14 @@ pub type Reply = Result<Value, Answer>;
 /// entry point or an export the layer does not map. A constant has no arguments.
 pub fn call(entry: &str, name: &str, args: Option<&[Value]>) -> Option<Answer> {
     let reply = match entry {
-        "symcrys" => symcrys::call(name, args)?,
+        "symcrys" => {
+            let checked = symcrys::options_of(name)
+                .map_or(Ok(()), |(i, keys)| check_options(name, arg(args, i), keys));
+            match checked {
+                Ok(()) => symcrys::call(name, args)?,
+                Err(refusal) => Err(refusal),
+            }
+        }
         _ => return None,
     };
     Some(match reply {
@@ -63,16 +71,47 @@ pub fn call(entry: &str, name: &str, args: Option<&[Value]>) -> Option<Answer> {
 }
 
 /// A number as JavaScript writes it (`Number.prototype.toString`): positional from 10⁻⁶ to below
-/// 10²¹, else with an exponent (`1e-7`, `1e+21`); the shortest digits that read back, as Rust's.
+/// 10²¹, else with an exponent (`1e-7`, `1e+21`); the shortest digits that read back, as Rust's;
+/// `0` for −0, `Infinity`, `-Infinity` and `NaN`.
 pub fn js_number(x: f64) -> String {
     let magnitude = x.abs();
-    if x == 0.0 || (1e-6..1e21).contains(&magnitude) {
+    if x == 0.0 {
+        return "0".into();
+    }
+    if x.is_nan() {
+        return "NaN".into();
+    }
+    if x.is_infinite() {
+        return if x > 0.0 { "Infinity" } else { "-Infinity" }.into();
+    }
+    if (1e-6..1e21).contains(&magnitude) {
         return format!("{x}");
     }
     let text = format!("{x:e}");
     match text.split_once('e') {
         Some((digits, exponent)) if !exponent.starts_with('-') => format!("{digits}e+{exponent}"),
         _ => text,
+    }
+}
+
+/// A JSON value as JavaScript's `JSON.stringify` writes it: no spaces, numbers as [`js_number`].
+pub fn js_json(v: &Value) -> String {
+    match v {
+        Value::Number(n) => match (n.as_i64(), n.as_u64(), n.as_f64()) {
+            (Some(i), _, _) => i.to_string(),
+            (_, Some(u), _) => u.to_string(),
+            (_, _, Some(x)) => js_number(x),
+            _ => n.to_string(),
+        },
+        Value::Array(a) => format!("[{}]", a.iter().map(js_json).collect::<Vec<_>>().join(",")),
+        Value::Object(o) => format!(
+            "{{{}}}",
+            o.iter()
+                .map(|(k, x)| format!("{}:{}", Value::String(k.clone()), js_json(x)))
+                .collect::<Vec<_>>()
+                .join(",")
+        ),
+        other => other.to_string(),
     }
 }
 
@@ -90,16 +129,18 @@ pub fn agree(got: &Answer, pinned: &Outcome) -> bool {
 }
 
 /// Whether a value equals a pinned one as JSON: the same structure and keys, strings and booleans
-/// equal, numbers within the rounding of the pins to 12 decimals (with the rounding of `f64`
-/// beyond).
+/// equal, numbers within the rounding of the pins to 12 decimals, or of `f64` (8 units of the last
+/// place) where that is coarser. A pinned `null` agrees with nothing: `json!` writes a number that
+/// is not finite as `null`, so that it would hide one.
 pub fn same(got: &Value, pinned: &Value) -> bool {
     match (got, pinned) {
+        (_, Value::Null) => false,
         (Value::Number(a), Value::Number(p)) => {
             let (a, p) = (
                 a.as_f64().unwrap_or(f64::NAN),
                 p.as_f64().unwrap_or(f64::NAN),
             );
-            (a - p).abs() <= 1e-12 * p.abs().max(1.0)
+            (a - p).abs() <= 1e-12_f64.max(p.abs() * 8.0 * f64::EPSILON)
         }
         (Value::Array(a), Value::Array(p)) => {
             a.len() == p.len() && a.iter().zip(p).all(|(x, y)| same(x, y))
@@ -133,9 +174,13 @@ pub fn number(v: &Value) -> Result<f64, Answer> {
 pub fn integer(v: &Value) -> Result<i64, Answer> {
     v.as_i64()
         .or_else(|| {
-            // An integer written as a number with a fraction of zero.
+            // An integer written as a number with a fraction of zero, within the range of `i64`
+            // ([−2⁶³, 2⁶³), where the cast does not saturate).
             let x = v.as_f64()?;
-            #[allow(clippy::cast_possible_truncation, clippy::float_cmp)]
+            if !(-9_223_372_036_854_775_808.0..9_223_372_036_854_775_808.0).contains(&x) {
+                return None;
+            }
+            #[allow(clippy::cast_possible_truncation)]
             let i = x as i64;
             #[allow(clippy::cast_precision_loss, clippy::float_cmp)]
             (i as f64 == x).then_some(i)
@@ -215,6 +260,37 @@ pub fn integer_matrix<const N: usize>(v: &Value) -> Result<[[i64; N]; N], Answer
     Ok(out)
 }
 
+/// The option keys `setting`, `axes`, `uniqueAxis` (symcrys `SETTING_KEYS`).
+pub const SETTING_KEYS: &[&str] = &["setting", "axes", "uniqueAxis"];
+
+/// Refuses an option object of `name` that is no object or has a key not among `keys`, with
+/// symcrys's message (`checkOptions`); `null` is no options.
+pub fn check_options(name: &str, options: &Value, keys: &[&str]) -> Result<(), Answer> {
+    let shown = keys.join(", ");
+    match options {
+        Value::Null => Ok(()),
+        Value::Object(o) => {
+            let unknown: Vec<String> = o
+                .keys()
+                .filter(|k| !keys.contains(&k.as_str()))
+                .map(|k| Value::String(k.clone()).to_string())
+                .collect();
+            if unknown.is_empty() {
+                Ok(())
+            } else {
+                Err(refuse(format!(
+                    "{name} takes the options {shown}, not {}",
+                    unknown.join(", ")
+                )))
+            }
+        }
+        other => Err(refuse(format!(
+            "{name} takes its options as an object {{ {shown} }}, not {}",
+            js_json(other)
+        ))),
+    }
+}
+
 /// The field `name` of an option object, `null` where the object or the field is absent.
 pub fn field<'a>(options: &'a Value, name: &str) -> &'a Value {
     options.get(name).unwrap_or(&Value::Null)
@@ -266,12 +342,24 @@ where
     fn setting_with_axes(self, axes: LatticeAxes) -> symcrys_next::Result<Setting<Self>>;
     /// The setting with the unique axis.
     fn setting_with_unique_axis(self, axis: UniqueAxis) -> symcrys_next::Result<Setting<Self>>;
+    /// The setting a symbol names.
+    fn setting_named(self, symbol: &str) -> symcrys_next::Result<Setting<Self>>;
+    /// The setting a symbol names with the axes.
+    fn setting_named_with_axes(
+        self,
+        symbol: &str,
+        axes: LatticeAxes,
+    ) -> symcrys_next::Result<Setting<Self>>;
+    /// The setting a symbol names with the unique axis.
+    fn setting_named_with_unique_axis(
+        self,
+        symbol: &str,
+        axis: UniqueAxis,
+    ) -> symcrys_next::Result<Setting<Self>>;
     /// The axes of a setting of a trigonal group.
     fn axes(setting: Setting<Self>) -> Option<LatticeAxes>;
     /// The unique axis of a setting of a monoclinic group.
     fn unique_axis(setting: Setting<Self>) -> Option<UniqueAxis>;
-    /// The short and the full symbol of a setting.
-    fn symbols(setting: Setting<Self>) -> [&'static str; 2];
 }
 
 impl PointFamily for CrystalClass {
@@ -287,14 +375,28 @@ impl PointFamily for CrystalClass {
     fn setting_with_unique_axis(self, axis: UniqueAxis) -> symcrys_next::Result<Setting<Self>> {
         CrystalClass::setting_with_unique_axis(self, axis)
     }
+    fn setting_named(self, symbol: &str) -> symcrys_next::Result<Setting<Self>> {
+        CrystalClass::setting_named(self, symbol)
+    }
+    fn setting_named_with_axes(
+        self,
+        symbol: &str,
+        axes: LatticeAxes,
+    ) -> symcrys_next::Result<Setting<Self>> {
+        CrystalClass::setting_named_with_axes(self, symbol, axes)
+    }
+    fn setting_named_with_unique_axis(
+        self,
+        symbol: &str,
+        axis: UniqueAxis,
+    ) -> symcrys_next::Result<Setting<Self>> {
+        CrystalClass::setting_named_with_unique_axis(self, symbol, axis)
+    }
     fn axes(setting: Setting<Self>) -> Option<LatticeAxes> {
         setting.axes()
     }
     fn unique_axis(setting: Setting<Self>) -> Option<UniqueAxis> {
         setting.unique_axis()
-    }
-    fn symbols(setting: Setting<Self>) -> [&'static str; 2] {
-        [setting.symbol(), setting.full_symbol()]
     }
 }
 
@@ -333,10 +435,10 @@ pub fn axes_name(axes: LatticeAxes) -> &'static str {
     }
 }
 
-/// The setting of `key` an option object chooses, as symcrys chooses it: by its index, by a symbol
-/// (where several settings share it, the default), by the criteria `axes` and `uniqueAxis` alone, or
-/// by a symbol and the criteria, where the symbol must name the setting the criteria choose; the
-/// default where the object chooses nothing.
+/// The setting of `key` an option object chooses, as symcrys chooses it: by a symbol among the
+/// settings it names, by its index, or by the criteria `axes` and `uniqueAxis` alone; the choice is
+/// the crate's (`setting_named_with_axes` and its relatives), the layer only reads the options. An
+/// index with a criterion must meet it.
 pub fn setting<K: PointFamily>(k: K, options: &Value) -> Result<Setting<K>, Answer>
 where
     Setting<K>: FromStr<Err = Error>,
@@ -346,51 +448,41 @@ where
         Value::Null => None,
         v => Some(text(v)?.parse::<UniqueAxis>()?),
     };
-    let meets = |s: Setting<K>| {
-        axes.is_none_or(|a| K::axes(s).unwrap_or(LatticeAxes::Hexagonal) == a)
-            && unique.is_none_or(|u| K::unique_axis(s) == Some(u))
-    };
-    let by_criteria = || -> Result<Option<Setting<K>>, Answer> {
-        Ok(match (axes, unique) {
-            (None, None) => None,
-            (Some(a), None) => Some(k.setting_with_axes(a)?),
-            (None, Some(u)) => Some(k.setting_with_unique_axis(u)?),
-            (Some(_), Some(_)) => return Err(refuse("both axes and a unique axis")),
-        })
-    };
-    let chosen = match field(options, "setting") {
-        Value::Null => return Ok(by_criteria()?.unwrap_or_else(|| k.default_setting())),
-        Value::String(symbol) => {
-            let named: Setting<K> = symbol.parse()?;
-            if named.key() != k {
-                return Err(refuse(format!(
-                    "{symbol} names a setting of {}",
-                    named.key()
-                )));
-            }
-            if meets(named) {
-                return Ok(named);
-            }
-            let other = by_criteria()?.expect("a setting that does not meet criteria has some");
-            // The symbol must name the setting the criteria choose too.
-            let compact = |s: &str| s.split_whitespace().collect::<String>();
-            if K::symbols(other)
-                .iter()
-                .any(|s| compact(s) == compact(symbol))
-            {
-                other
+    if axes.is_some() && unique.is_some() {
+        return Err(refuse("both axes and a unique axis"));
+    }
+    match field(options, "setting") {
+        Value::Null => Ok(match (axes, unique) {
+            (Some(a), _) => k.setting_with_axes(a)?,
+            (_, Some(u)) => k.setting_with_unique_axis(u)?,
+            _ => k.default_setting(),
+        }),
+        Value::String(symbol) => Ok(match (axes, unique) {
+            (Some(a), _) => k.setting_named_with_axes(symbol, a)?,
+            (_, Some(u)) => k.setting_named_with_unique_axis(symbol, u)?,
+            _ => k.setting_named(symbol)?,
+        }),
+        n => {
+            let s = k.setting(count(n)?)?;
+            // A criterion that does not apply to the group, or that no setting of it meets, is
+            // refused by the crate.
+            let meets = match (axes, unique) {
+                (Some(a), _) => {
+                    let _ = k.setting_with_axes(a)?;
+                    K::axes(s).unwrap_or(LatticeAxes::Hexagonal) == a
+                }
+                (_, Some(u)) => {
+                    let _ = k.setting_with_unique_axis(u)?;
+                    K::unique_axis(s) == Some(u)
+                }
+                _ => true,
+            };
+            if meets {
+                Ok(s)
             } else {
-                return Err(refuse(format!(
-                    "{symbol} names no setting of {k} that meets the criteria"
-                )));
+                Err(refuse("the setting does not meet the criteria"))
             }
         }
-        n => k.setting(count(n)?)?,
-    };
-    if meets(chosen) {
-        Ok(chosen)
-    } else {
-        Err(refuse("the setting does not meet the criteria"))
     }
 }
 

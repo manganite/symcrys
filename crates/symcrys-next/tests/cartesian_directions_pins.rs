@@ -5,6 +5,7 @@
 
 mod common;
 
+use common::compat::same;
 use common::keys::find_group;
 use common::pins::{Outcome, api_pins};
 use serde_json::{Value, json};
@@ -29,22 +30,6 @@ fn site(s: &CartesianSiteSymmetry) -> Value {
     })
 }
 
-/// Whether a value agrees with a pinned one, numbers within the rounding to 12 decimals.
-fn agree(got: &Value, pinned: &Value) -> bool {
-    match (got, pinned) {
-        (Value::Number(a), Value::Number(b)) => {
-            (a.as_f64().unwrap() - b.as_f64().unwrap()).abs() <= 1e-12
-        }
-        (Value::Array(a), Value::Array(b)) => {
-            a.len() == b.len() && a.iter().zip(b).all(|(x, y)| agree(x, y))
-        }
-        (Value::Object(a), Value::Object(b)) => {
-            a.len() == b.len() && a.iter().all(|(k, v)| b.get(k).is_some_and(|w| agree(v, w)))
-        }
-        _ => got == pinned,
-    }
-}
-
 #[test]
 fn every_pinned_cartesian_direction_of_a_magnetic_setting_is_that_of_symcrys() {
     let mut count = 0;
@@ -67,7 +52,7 @@ fn every_pinned_cartesian_direction_of_a_magnetic_setting_is_that_of_symcrys() {
         let v = vector(cartesian);
         let s = find_group(key).unwrap().setting(index).unwrap();
         let got = site(&s.site_symmetry_with(v, tolerance).unwrap());
-        assert!(agree(&got, pinned), "{pin:?}: {got}");
+        assert!(same(&got, pinned), "{pin:?}: {got}");
         count += 1;
     }
     assert_eq!(count, 618);

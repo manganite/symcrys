@@ -89,7 +89,7 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   be passed: `PointOp::new` refuses it, where symcrys refuses it in `residualOperationsOf`. Every
   operation is decided exactly, where symcrys decides from a rounded measure and only near the
   tolerance exactly; the answers are the same. Covered by
-  `crates/symcrys-next/tests/residual_pins.rs` and `crates/symcrys-next/tests/api_pins.rs`.
+  `crates/symcrys-next/tests/residual_pins.rs`.
 
 - A caller's Cartesian operations are a `CartesianGroup`, checked, closed and made exact once,
   where symcrys repeats this in each of `pointGroupOf`, `isCentrosymmetricOf`,
@@ -112,8 +112,7 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   and asked with one for directions; symcrys takes the first from the second. An element
   perpendicular to the direction is no candidate, where symcrys at a tolerance near 1 can give a
   direction of `NaN` (manganite/symcrys#350). Covered by
-  `crates/symcrys-next/tests/cartesian_pins.rs`, `crates/symcrys-next/tests/api_pins.rs` and
-  `crates/symcrys-next/src/cartesian/tests.rs`.
+  `crates/symcrys-next/tests/cartesian_pins.rs` and `crates/symcrys-next/src/cartesian/tests.rs`.
 - A tensor specification is typed and checked at construction, so that the names of other
   conventions that symcrys refuses with a message (`parity`, `'i'`/`'c'`, `'ij'`, `'voigt'`) cannot be
   written. The crystal classes take a `TensorSpec` without time parity and a `TensorProperty` of
@@ -121,8 +120,7 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   `MagneticTensorProperty` of all eight. A time-odd tensor of a crystal class, which symcrys
   refuses at run time, cannot be written. Whether a group allows a property is asked of the group
   (`CrystalClass::allows_property`), not of a setting. Covered by
-  `crates/symcrys-next/tests/tensor_pins.rs`, `crates/symcrys-next/tests/api_pins.rs` and
-  `crates/symcrys-next/src/tensor/tests.rs`.
+  `crates/symcrys-next/tests/tensor_pins.rs` and `crates/symcrys-next/src/tensor/tests.rs`.
 - A tensor is a value checked once (`Tensor::new`): 3ⁿ finite components with the index symmetry
   of its specification, within the tolerance for index symmetries. symcrys checks the index
   symmetry in `toVoigt` and `fromVoigt` only, so `rotateTensor` of a tensor without the symmetry
@@ -151,8 +149,7 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   complete list with rounding errors the two differ by about the rounding, so a form differs by
   that much, and where a component of the form is of that size its free parameters can differ;
   a list of generators gives the same form. Covered by
-  `crates/symcrys-next/tests/tensor_pins.rs`, `crates/symcrys-next/tests/api_pins.rs` and
-  `crates/symcrys-next/src/tensor/tests.rs`.
+  `crates/symcrys-next/tests/tensor_pins.rs` and `crates/symcrys-next/src/tensor/tests.rs`.
 - The plane groups and the plane point groups are the keys `PlaneGroup` and `PlanePointGroup`, and
   what symcrys's `settings`, `symbol`, `operations` and `generators` give for either kind of key
   are methods of the two keys and of their settings, so that a key of the other kind cannot be
@@ -328,7 +325,6 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   crystal system (`holohedry('trigonal')`), which symcrys refuses with a message that names the
   lattice systems, cannot be written, nor a crystal family where a crystal system is asked for.
   Covered by `crates/symcrys-next/tests/lattice_systems_pins.rs`,
-  `crates/symcrys-next/tests/api_pins.rs`,
   `crates/symcrys-next/tests/lattice_systems_reference.rs` and
   `crates/symcrys-next/src/cartesian/frame.rs`.
 - A Cartesian direction on a setting of a point group (`{ cartesian }` on a key in symcrys) is

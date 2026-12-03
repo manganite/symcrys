@@ -11,6 +11,7 @@ use std::fmt::Write;
 
 use common::compat::{self, Answer};
 use common::pins::{Outcome, api_pins};
+use serde_json::{Value, json};
 
 /// The entry points the layer maps.
 const MAPPED: [&str; 1] = ["symcrys"];
@@ -144,7 +145,6 @@ fn every_pin_of_a_mapped_entry_point_agrees_or_is_listed() {
 
 #[test]
 fn a_value_agrees_with_a_pin_within_its_rounding_and_a_refusal_with_a_pinned_error() {
-    use serde_json::json;
     let error = Outcome::Error {
         class: "RangeError".into(),
         message: "a message of symcrys".into(),
@@ -165,6 +165,18 @@ fn a_value_agrees_with_a_pin_within_its_rounding_and_a_refusal_with_a_pinned_err
     ));
     assert!(!compat::same(&json!([1]), &json!([1, 2])));
     assert!(!compat::same(&json!("1"), &json!(1)));
+    // Above 1, within the 12 decimals of the pin or 8 units of the last place, not relative to it.
+    assert!(compat::same(
+        &json!(109.471_220_634_491),
+        &json!(109.471_220_634_491)
+    ));
+    assert!(!compat::same(
+        &json!(109.471_220_634_58),
+        &json!(109.471_220_634_491)
+    ));
+    // A number that is not finite, which `json!` writes as null, agrees with nothing.
+    assert!(!compat::same(&json!(f64::NAN), &json!(null)));
+    assert!(!compat::same(&json!([f64::INFINITY]), &json!([null])));
     // Numbers in messages as JavaScript writes them.
     for (x, text) in [
         (1e-5, "0.00001"),
@@ -176,9 +188,28 @@ fn a_value_agrees_with_a_pin_within_its_rounding_and_a_refusal_with_a_pinned_err
         (-0.5, "-0.5"),
         (1e21, "1e+21"),
         (1e20, "100000000000000000000"),
+        (5e-6, "0.000005"),
+        (1e17, "100000000000000000"),
+        (1.234_567_890_123_456_8e20, "123456789012345680000"),
+        (-0.0, "0"),
+        (f64::INFINITY, "Infinity"),
+        (f64::NEG_INFINITY, "-Infinity"),
+        (f64::NAN, "NaN"),
     ] {
         assert_eq!(compat::js_number(x), text, "{x}");
     }
+    // Echoed arguments as `JSON.stringify` writes them.
+    assert_eq!(
+        compat::js_json(&json!([[5e-6, 1, -2.5], { "a": 1e17 }])),
+        "[[0.000005,1,-2.5],{\"a\":100000000000000000}]"
+    );
+    // An integer beyond the range of i64 is refused, not saturated.
+    assert!(compat::integer(&json!(9_223_372_036_854_775_808.0_f64)).is_err());
+    assert_eq!(
+        compat::integer(&json!(-9_223_372_036_854_775_808.0_f64)),
+        Ok(i64::MIN)
+    );
+    assert_eq!(compat::integer(&json!(3.0)), Ok(3));
     // A refusal agrees with a RangeError of the same message, and with nothing else.
     assert!(compat::agree(
         &Answer::Error("a message of symcrys".into()),
@@ -218,4 +249,43 @@ fn the_tensor_properties_are_those_of_symcrys_without_their_descriptions() {
         assert!(removed.is_some_and(|d| d.is_string()), "{name}");
     }
     assert!(compat::same(&compat::symcrys::tensor_properties(), &pinned));
+}
+
+#[test]
+fn the_layer_refuses_options_symcrys_refuses_and_reads_the_others_through_the_crate() {
+    let call =
+        |name: &str, args: Value| compat::call("symcrys", name, Some(args.as_array().unwrap()));
+    // An option a function does not take, as symcrys's `checkOptions` refuses it.
+    assert_eq!(
+        call("operations", json!(["2", { "settng": 3 }])),
+        Some(Answer::Error(
+            "operations takes the options setting, axes, uniqueAxis, not \"settng\"".into()
+        ))
+    );
+    // The setting a symbol names with a criterion, read with the crate's spellings.
+    assert_eq!(
+        call("findPointGroup", json!(["−3m", { "axes": "rhombohedral" }])),
+        Some(Answer::Value(json!({ "key": "-3m", "setting": 3 })))
+    );
+    // The tolerance of a rotation is that of the options.
+    let tilted = json!([[1.0, 2e-3, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
+    let spec = json!({ "rank": 1, "kind": "polar", "intrinsic": "none" });
+    assert!(matches!(
+        call(
+            "rotateTensor",
+            json!([[1, 0, 0], tilted, spec, { "tolerance": 0.01 }])
+        ),
+        Some(Answer::Value(_))
+    ));
+    assert!(matches!(
+        call("rotateTensor", json!([[1, 0, 0], tilted, spec])),
+        Some(Answer::Error(_))
+    ));
+    // The orbit of a Cartesian direction on a key is a recorded deviation.
+    assert_eq!(
+        call("orbit", json!(["mmm", { "cartesian": [1, 0, 0] }])),
+        Some(Answer::Deviation(
+            "A Cartesian direction on a setting of a point group"
+        ))
+    );
 }

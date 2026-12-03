@@ -18,10 +18,10 @@ use symcrys_next::{
 };
 
 use super::{
-    Answer, CRYSTAL_SYSTEMS, Reply, arg, axes_name, cartesian_group, count, crystal_family_name,
-    crystal_system, crystal_system_name, field, integer, integer_matrix, integers, js_number, key,
-    lattice_system, lattice_system_name, list, matrix, number, numbers, refuse, rows, setting,
-    text, tolerance, unique_axis_name,
+    Answer, CRYSTAL_SYSTEMS, Reply, SETTING_KEYS, arg, axes_name, cartesian_group, count,
+    crystal_family_name, crystal_system, crystal_system_name, field, integer, integer_matrix,
+    integers, js_json, js_number, key, lattice_system, lattice_system_name, list, matrix, number,
+    numbers, refuse, rows, setting, text, tolerance, unique_axis_name,
 };
 
 /// The answer of the crate to a call of an export of `symcrys`; `None` for an export the layer
@@ -89,8 +89,8 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
         "allowedPropertiesOf" => {
             cartesian_group(a(0), a(1)).map(|g| property_names(&g.allowed_properties()))
         }
-        "rotateTensor" => rotate_tensor(a(0), a(1), a(2)),
-        "rotateTensors" => rotate_tensors(a(0), a(1), a(2)),
+        "rotateTensor" => rotate_tensor(a(0), a(1), a(2), a(3)),
+        "rotateTensors" => rotate_tensors(a(0), a(1), a(2), a(3)),
         "toVoigt" => to_voigt(a(0), a(1), a(2)),
         "fromVoigt" => from_voigt(a(0), a(1), a(2)),
         // Indices.
@@ -135,6 +135,35 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
     })
 }
 
+/// The argument that holds the options of an export of `symcrys`, and the keys it takes (symcrys
+/// `checkOptions`).
+pub fn options_of(name: &str) -> Option<(usize, &'static [&'static str])> {
+    const TOLERANCE: &[&str] = &["tolerance"];
+    Some(match name {
+        "findPointGroup" => (1, &["axes", "uniqueAxis"]),
+        "operations" | "generators" | "latticeBasis" | "describeOperations"
+        | "symmetryDirections" | "wyckoffPositions" | "crystalForms" => (1, SETTING_KEYS),
+        "symbol" => (1, &["setting", "axes", "uniqueAxis", "form"]),
+        "siteSymmetry" | "wyckoffPosition" => (2, &["setting", "axes", "uniqueAxis", "tolerance"]),
+        "orbit" | "tensorForm" => (2, SETTING_KEYS),
+        "pointGroupOf"
+        | "describeOperationsOf"
+        | "isCentrosymmetricOf"
+        | "isEnantiomorphicOf"
+        | "allowedPropertiesOf" => (1, TOLERANCE),
+        "siteSymmetryOf"
+        | "orbitOf"
+        | "residualOperationsOf"
+        | "tensorFormOf"
+        | "allowsPropertyOf"
+        | "changeOfCoordinates" => (2, TOLERANCE),
+        "rotateTensor" | "rotateTensors" => (3, TOLERANCE),
+        "toVoigt" | "fromVoigt" => (2, &["factors", "tolerance"]),
+        "isValidCell" => (1, &["minVolumeRatio"]),
+        _ => return None,
+    })
+}
+
 // --- the catalogue -------------------------------------------------------------------------------
 
 /// The setting of a class an option object chooses.
@@ -161,14 +190,20 @@ fn find_point_group(symbol: &Value, options: &Value) -> Reply {
             .ok_or_else(|| refuse(format!("not an option object: {o}")))?
             .clone(),
     };
-    let found = if let Ok(s) = t.parse::<Setting<CrystalClass>>() {
-        let mut with_symbol = options;
-        with_symbol.insert("setting".into(), json!(t));
-        setting(s.key(), &Value::Object(with_symbol))?
-    } else if let Ok(c) = t.parse::<CrystalClass>() {
-        setting(c, &Value::Object(options))?
-    } else {
-        return Ok(Value::Null);
+    // A symbol of a setting, else of the class alone; `null` where it names no class. A refusal
+    // other than "no such symbol" is the answer.
+    let found = match t.parse::<Setting<CrystalClass>>() {
+        Ok(s) => {
+            let mut with_symbol = options;
+            with_symbol.insert("setting".into(), json!(t));
+            setting(s.key(), &Value::Object(with_symbol))?
+        }
+        Err(Error::Parse { .. }) => match t.parse::<CrystalClass>() {
+            Ok(c) => setting(c, &Value::Object(options))?,
+            Err(Error::Parse { .. }) => return Ok(Value::Null),
+            Err(e) => return Err(e.into()),
+        },
+        Err(e) => return Err(e.into()),
     };
     Ok(json!({ "key": found.key().to_string(), "setting": found.index() }))
 }
@@ -268,15 +303,23 @@ fn setting_lattice(s: Setting<CrystalClass>) -> Lattice<3> {
     Lattice::new(s.lattice_basis()).expect("the basis of a setting is a lattice")
 }
 
-/// Indices as numbers, for the functions of a lattice.
-#[allow(clippy::cast_precision_loss)]
-fn float(indices: [i64; 3]) -> [f64; 3] {
-    indices.map(|x| x as f64)
+/// Indices as numbers, for the functions of a lattice: exact, or refused above 2⁵³ in magnitude,
+/// where a double does not hold every integer.
+fn float(indices: [i64; 3]) -> Result<[f64; 3], Answer> {
+    const EXACT: i64 = 1 << 53;
+    if indices.iter().all(|x| (-EXACT..=EXACT).contains(x)) {
+        #[allow(clippy::cast_precision_loss)]
+        Ok(indices.map(|x| x as f64))
+    } else {
+        Err(refuse(format!(
+            "indices beyond 2^53 have no exact double: {indices:?}"
+        )))
+    }
 }
 
 /// A lattice direction with its Cartesian unit vector in the basis of the setting.
 fn axis(l: &Lattice<3>, u: Uvw) -> Result<Value, Answer> {
-    Ok(json!({ "lattice": u.0, "cartesian": l.direction(float(u.0))?.components() }))
+    Ok(json!({ "lattice": u.0, "cartesian": l.direction(float(u.0)?)?.components() }))
 }
 
 fn kind_name(kind: OperationKind) -> &'static str {
@@ -384,10 +427,12 @@ fn site_symmetry(k: &Value, input: &Value, options: &Value) -> Reply {
     let t: Tolerance<Directions> = tolerance(options)?;
     let l = setting_lattice(s);
     Ok(match direction_input(input)? {
-        DirectionInput::Uvw(u) => site(&s.site_symmetry(u)?, l.direction(float(u.0))?.components()),
+        DirectionInput::Uvw(u) => {
+            site(&s.site_symmetry(u)?, l.direction(float(u.0)?)?.components())
+        }
         DirectionInput::Hkl(h) => site(
             &s.site_symmetry(h)?,
-            l.face_normal(float(h.0))?.components(),
+            l.face_normal(float(h.0)?)?.components(),
         ),
         DirectionInput::Cartesian(v) => {
             let c = s.site_symmetry_with(Vector::new(v), t)?;
@@ -418,9 +463,13 @@ fn orbit(k: &Value, input: &Value, options: &Value) -> Reply {
     match direction_input(input)? {
         DirectionInput::Uvw(u) => Ok(orbit_entries(&s.orbit(u)?, "uvw")),
         DirectionInput::Hkl(h) => Ok(orbit_entries(&s.orbit(h)?, "hkl")),
-        DirectionInput::Cartesian(_) => Err(refuse(
-            "the orbit of a crystal class takes a lattice direction or a face",
-        )),
+        // symcrys refuses it; the crate answers (`orbit_with`).
+        DirectionInput::Cartesian(v) => {
+            s.orbit_with(Vector::new(v), Tolerance::default())?;
+            Err(Answer::Deviation(
+                "A Cartesian direction on a setting of a point group",
+            ))
+        }
     }
 }
 
@@ -490,9 +539,24 @@ fn cartesian_description(d: &CartesianOperationDescription) -> Value {
 /// Each operation of the caller described, in the caller's order (`CartesianOp::describe`).
 fn describe_operations_of(ops: &Value, options: &Value) -> Reply {
     let t = tolerance(options)?;
+    // The crate describes one operation, index 0; the index of the caller's list is set here.
     super::cartesian_operations(ops)?
         .iter()
-        .map(|op| Ok(cartesian_description(&op.describe(t)?)))
+        .enumerate()
+        .map(|(i, op)| {
+            let d = op.describe(t).map_err(|e| match e {
+                Error::NotOrthogonal { deviation, .. } => Error::NotOrthogonal {
+                    index: i,
+                    deviation,
+                },
+                Error::NotCrystallographic { deviation, .. } => Error::NotCrystallographic {
+                    index: i,
+                    deviation,
+                },
+                e => e,
+            })?;
+            Ok(cartesian_description(&d))
+        })
         .collect()
 }
 
@@ -529,7 +593,8 @@ fn residual_operations(ops: &Value, basis: &Value, options: &Value) -> Reply {
                 match e {
                     Error::NotUnimodular { determinant } => Answer::Error(format!(
                         "residualOperationsOf: the matrix of operation {i} has the determinant \
-                         {determinant}, not ±1: it is no operation of a lattice: {matrix}"
+                         {determinant}, not ±1: it is no operation of a lattice: {}",
+                        js_json(matrix)
                     )),
                     e => e.into(),
                 }
@@ -634,32 +699,30 @@ fn tensor(v: &Value, spec: TensorSpec) -> Result<Tensor, Answer> {
     Ok(Tensor::new(spec, components, Tolerance::default())?)
 }
 
-fn rotation(v: &Value) -> Result<OrthogonalMatrix, Answer> {
-    Ok(OrthogonalMatrix::new(
-        matrix::<3>(v)?,
-        Tolerance::default(),
-    )?)
+/// A rotation, orthogonal within the tolerance of the options.
+fn rotation(v: &Value, options: &Value) -> Result<OrthogonalMatrix, Answer> {
+    Ok(OrthogonalMatrix::new(matrix::<3>(v)?, tolerance(options)?)?)
 }
 
-fn rotate_tensor(t: &Value, r: &Value, s: &Value) -> Reply {
-    let rotated = tensor(t, spec(s)?)?.rotated(&rotation(r)?)?;
+fn rotate_tensor(t: &Value, r: &Value, s: &Value, options: &Value) -> Reply {
+    let rotated = tensor(t, spec(s)?)?.rotated(&rotation(r, options)?)?;
     Ok(json!(rotated.components()))
 }
 
 /// Each tensor rotated by one matrix, or by the matrix of the same index.
-fn rotate_tensors(ts: &Value, r: &Value, s: &Value) -> Reply {
+fn rotate_tensors(ts: &Value, r: &Value, s: &Value, options: &Value) -> Reply {
     let spec = spec(s)?;
     let tensors = list(ts)?;
     let one = matrix::<3>(r).is_ok();
     let rotations = if one {
-        vec![rotation(r)?; tensors.len()]
+        vec![rotation(r, options)?; tensors.len()]
     } else {
         let rs = list(r)?;
         if rs.len() != tensors.len() {
             return Err(refuse("one matrix, or one per tensor"));
         }
         rs.iter()
-            .map(rotation)
+            .map(|r| rotation(r, options))
             .collect::<Result<Vec<_>, Answer>>()?
     };
     tensors
@@ -844,10 +907,17 @@ pub fn cell(lattice: BravaisLattice, fields: &Value) -> Result<LatticeCell, Answ
         }
         L::OP | L::OS | L::OI | L::OF => {
             let s = setting.map_or(Ok(OrthorhombicSetting::default()), str::parse)?;
-            let c = if centring == Some("P") && lattice != L::OP {
-                CentredOrthorhombicCell::Primitive
-            } else {
-                CentredOrthorhombicCell::Setting(s)
+            let own = match lattice {
+                L::OP => "P",
+                L::OS => "C",
+                L::OI => "I",
+                _ => "F",
+            };
+            let c = match (centring, index) {
+                (Some("P"), None) if lattice != L::OP => CentredOrthorhombicCell::Primitive,
+                (None, None) => CentredOrthorhombicCell::Setting(s),
+                (Some(c), None) if c == own => CentredOrthorhombicCell::Setting(s),
+                _ => return Err(no_cell()),
             };
             match lattice {
                 L::OP => LatticeCell::OP(s),
@@ -874,10 +944,12 @@ pub fn cell(lattice: BravaisLattice, fields: &Value) -> Result<LatticeCell, Answ
             rhombohedral_cell(centring, index, name("axes")?, setting)?.ok_or_else(no_cell)?,
         ),
         L::CI | L::CF => {
-            let c = if centring == Some("P") {
-                CentredCubicCell::Primitive
-            } else {
-                CentredCubicCell::Conventional
+            let own = if lattice == L::CI { "I" } else { "F" };
+            let c = match (centring, index) {
+                (Some("P"), None) => CentredCubicCell::Primitive,
+                (None, None) => CentredCubicCell::Conventional,
+                (Some(c), None) if c == own => CentredCubicCell::Conventional,
+                _ => return Err(no_cell()),
             };
             if lattice == L::CI {
                 LatticeCell::CI(c)
@@ -1044,13 +1116,22 @@ pub fn message(name: &str, args: Option<&[Value]>, error: &Error) -> String {
                  distortions of the cell {}: pass a smaller one to keep fewer operations or a \
                  larger one to keep more",
                 js_number(tolerance),
-                a(1),
+                js_json(a(1)),
             )
         }
-        ("metricTensor", Error::OutOfRange { .. }) => "metricTensor: the result cannot be \
-             represented: it, or a value on the way to it, lies beyond the range of a double \
-             (about 1.8e308)"
-            .into(),
+        (
+            "metricTensor"
+            | "reciprocalBasis"
+            | "changeOfCoordinates"
+            | "rotateTensor"
+            | "rotateTensors"
+            | "toVoigt"
+            | "fromVoigt",
+            Error::OutOfRange { .. },
+        ) => format!(
+            "{name}: the result cannot be represented: it, or a value on the way to it, lies \
+             beyond the range of a double (about 1.8e308)"
+        ),
         (name, error) => format!("{name}: {error}"),
     }
 }
