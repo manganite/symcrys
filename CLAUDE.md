@@ -116,14 +116,15 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   under "Review".
 - **Merging.** A pull request that builds a block of the new implementation (a sub-issue of the
   epic "Target architecture", except the switchover), or that fixes a bug of
-  `crates/symcrys-next`, is merged by Claude once CI is green on a branch up to date with `main`
-  and every finding of the independent review is fixed; Claude reports it to the maintainer
-  afterwards. It waits for the maintainer's OK instead when a finding
-  is answered rather than fixed, when it raises a question of convention or design or leaves
-  something open, when it adds a dependency that the epic has not decided, or when it changes
-  `GUIDE.md` or this file beyond a decision recorded in the epic or its issue. Every other pull
-  request (the switchover, process, rules, releases, dependency updates) is merged only on the
-  maintainer's explicit OK.
+  `crates/symcrys-next` (its code, tests or benchmarks) recorded in an issue or adds the marked
+  test of such a bug, is merged by Claude once CI is green on a branch up to date with `main` and
+  every finding of the independent review is fixed; Claude reports it to the maintainer
+  afterwards. It waits for the maintainer's OK instead when a finding is answered rather than
+  fixed, when it raises a question of convention or design or leaves something open, when it adds
+  or updates a dependency that the epic has not decided, or when it changes `GUIDE.md` or this
+  file beyond a decision recorded in the epic, in the sub-issue of the block or in the issue of
+  the bug. Every other pull request (the switchover, process, rules, releases, dependency updates)
+  is merged only on the maintainer's explicit OK.
 - Commits end with `Co-Authored-By: …`, in sessions with a link (claude.ai) also with
   `Claude-Session: …`. On the maintainer's computer commit and tag with
   `git config user.email 6277652+manganite@users.noreply.github.com` (GitHub rejects the private
