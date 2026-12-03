@@ -83,18 +83,18 @@ fn select<K: CatalogueKey>(settings: &[Setting<K>], index: usize) -> Result<Sett
         })
 }
 
-/// The setting among `settings` that meets a criterion: the only one, or the default where it is
-/// one of several.
 /// The setting among `named` (indices of settings that one symbol names) that meets a criterion:
 /// the only one, or the default where several meet it; where several meet it without the default,
-/// [`Error::Ambiguous`] lists them, each with `describe`.
+/// [`Error::Ambiguous`] lists them, each with `describe` (no symbol of the catalogue names such
+/// settings); where none meets it, [`Error::Parse`] says what the symbol should have named,
+/// `criterion`.
 fn named_meeting<K: CatalogueKey>(
     settings: &[Setting<K>],
     symbol: &str,
     named: &[usize],
     meets: impl Fn(Setting<K>) -> bool,
     describe: impl Fn(Setting<K>) -> String,
-    operation: &'static str,
+    criterion: String,
 ) -> Result<Setting<K>> {
     let met: Vec<Setting<K>> = settings
         .iter()
@@ -103,9 +103,9 @@ fn named_meeting<K: CatalogueKey>(
         .collect();
     match met[..] {
         [s] => Ok(s),
-        [] => Err(Error::InvalidInput {
-            operation,
-            reason: "the symbol names no setting that meets it",
+        [] => Err(Error::Parse {
+            input: symbol.to_string(),
+            expected: criterion.into(),
         }),
         _ => met
             .iter()
@@ -118,6 +118,8 @@ fn named_meeting<K: CatalogueKey>(
     }
 }
 
+/// The setting among `settings` that meets a criterion: the only one, or the default where it is
+/// one of several.
 fn meeting<K: CatalogueKey>(
     settings: &[Setting<K>],
     meets: impl Fn(Setting<K>) -> bool,

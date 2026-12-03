@@ -331,3 +331,10 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   setting, with a `Tolerance<Directions>`. symcrys refuses `orbit(key, { cartesian })` and asks for
   `orbitOf` with the operations of the key; the crate gives the orbit, as `orbitOf` of those
   operations gives it. Covered by `crates/symcrys-next/tests/cartesian_directions_audit.rs`.
+- The setting a symbol names (`setting_named`, `setting_named_with_axes`,
+  `setting_named_with_unique_axis`) reads the symbol as reading the group does:
+  a Shubnikov symbol that reads as another group in Hermann–Mauguin (`6̅`, which
+  is −3 in Shubnikov's notation and −6 in Hermann–Mauguin's) is refused, as
+  symcrys's `findPointGroup` refuses it, where symcrys's choice of a setting by
+  `{setting: '6̅'}` accepts it. Covered by
+  `crates/symcrys-next/src/catalogue/point/tests.rs`.

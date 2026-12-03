@@ -79,7 +79,8 @@ fn a_symbol_names_a_setting_of_its_class_among_those_with_the_criterion() {
         assert_eq!(r.axes(), Some(LatticeAxes::Rhombohedral), "{symbol}");
         assert_eq!(
             m.setting_named_with_axes(symbol, LatticeAxes::Hexagonal),
-            Ok(m.default_setting())
+            Ok(m.default_setting()),
+            "{symbol}"
         );
     }
     // A symbol of another class, a Schoenflies symbol, and criteria that do not apply.
@@ -93,11 +94,30 @@ fn a_symbol_names_a_setting_of_its_class_among_those_with_the_criterion() {
         CrystalClass::MBar3M.setting_named_with_axes("m-3m", LatticeAxes::Hexagonal),
         Err(Error::InvalidInput { .. })
     ));
-    // 3 1 2 has hexagonal axes only: no setting it names has rhombohedral axes.
+    // 3 1 2 has hexagonal axes only: no setting it names has rhombohedral axes; 6/mmm has no
+    // setting with rhombohedral axes at all.
+    assert_eq!(
+        CrystalClass::_32
+            .setting_named_with_axes("312", LatticeAxes::Rhombohedral)
+            .unwrap_err()
+            .to_string(),
+        "\"312\" is not the symbol of a setting of 32 with rhombohedral axes"
+    );
     assert!(matches!(
-        CrystalClass::_32.setting_named_with_axes("312", LatticeAxes::Rhombohedral),
-        Err(Error::InvalidInput { .. })
+        CrystalClass::_6OverMmm.setting_named_with_axes("6/mmm", LatticeAxes::Rhombohedral),
+        Err(Error::Parse { .. })
     ));
+    assert_eq!(
+        m.setting_named("mm2").unwrap_err().to_string(),
+        "\"mm2\" is not the symbol of a setting of -3m"
+    );
+    // A Shubnikov symbol that reads as another group in Hermann–Mauguin is refused, as reading
+    // the class refuses it.
+    assert!(matches!(
+        CrystalClass::Bar6.setting_named("6\u{305}"),
+        Err(Error::Parse { .. })
+    ));
+    assert!("6\u{305}".parse::<CrystalClass>().is_err());
     // 2 names its settings with unique axis b, c and a; each criterion chooses one of them.
     for axis in [UniqueAxis::A, UniqueAxis::B, UniqueAxis::C] {
         let s = CrystalClass::_2

@@ -201,18 +201,26 @@ impl Index {
         index
     }
 
-    /// The settings `compact` names, by group: a printed spelling of a key names the default of
-    /// that group, every other symbol the settings it is a symbol of.
+    /// The settings `compact` names, by group: every setting it is a symbol of; a printed spelling
+    /// of a key names what the key names, the default of that group and every setting whose symbol
+    /// the key is.
     fn named(&self, compact: &str) -> Vec<(MagneticPointGroup, Vec<usize>)> {
         let mut found: Vec<(MagneticPointGroup, Vec<usize>)> = Vec::new();
-        let spelled = key_spelling(compact).and_then(|k| self.keys.get(&k).copied());
+        let spelled = key_spelling(compact).filter(|k| self.keys.contains_key(k));
+        let by_key = spelled.as_ref().and_then(|k| self.keys.get(k).copied());
         let pairs = self
             .settings
             .get(compact)
             .into_iter()
             .flatten()
+            .chain(
+                spelled
+                    .and_then(|k| self.settings.get(&k))
+                    .into_iter()
+                    .flatten(),
+            )
             .copied()
-            .chain(spelled.map(|g| (g, 1)));
+            .chain(by_key.map(|g| (g, 1)));
         for (g, i) in pairs {
             match found.iter_mut().find(|(h, _)| *h == g) {
                 Some((_, named)) if !named.contains(&i) => named.push(i),
@@ -360,33 +368,38 @@ fn not_found(text: &str, expected: &'static str) -> Error {
     }
 }
 
-/// The indices of the settings of `group` that a symbol names, read as a symbol of its family
+/// The family a symbol is read in: the crystal classes, through their white groups, or the
+/// magnetic point groups.
+#[derive(Clone, Copy)]
+pub(crate) enum Family {
+    Classes,
+    Magnetic,
+}
+
+/// The indices of the settings of `group` that a symbol names, read as a symbol of `family`
 /// (`group` a white group for a crystal class), each setting whose symbol it is.
 ///
 /// # Errors
 ///
-/// [`Error::Parse`] for a symbol of no setting, a Schoenflies symbol, or a symbol of a setting
-/// of another group.
+/// [`Error::Parse`] for a symbol of no setting, a Schoenflies symbol, a symbol of a setting of
+/// another group, or a Shubnikov symbol that does not read as the same group in Hermann–Mauguin;
+/// [`Error::Ambiguous`] for a symbol of settings of several groups, which no symbol of the crate
+/// is.
 pub(crate) fn settings_named(
     text: &str,
     group: MagneticPointGroup,
-    class: bool,
+    family: Family,
 ) -> Result<Vec<usize>> {
-    let (index, expected) = if class {
-        (class_index(), CLASS)
-    } else {
-        (magnetic_index(), MAGNETIC)
+    let (index, expected) = match family {
+        Family::Classes => (class_index(), CLASS),
+        Family::Magnetic => (magnetic_index(), MAGNETIC),
     };
     match find(text, index)? {
         Some(Found::Settings(g, named)) if g == group => Ok(named),
-        Some(Found::Settings(..)) => Err(not_found(
-            text,
-            if class {
-                "the symbol of a setting of this crystal class"
-            } else {
-                "the symbol of a setting of this magnetic point group"
-            },
-        )),
+        Some(Found::Settings(..)) => Err(Error::Parse {
+            input: text.to_string(),
+            expected: format!("the symbol of a setting of {group}").into(),
+        }),
         Some(Found::Group(_)) => Err(not_found(
             text,
             "the symbol of a setting; a Schoenflies symbol names no setting",
