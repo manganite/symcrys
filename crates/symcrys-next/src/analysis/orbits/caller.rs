@@ -426,10 +426,10 @@ fn elements_of(op: &AffineOp<2>, translations: Translations) -> Vec<Element> {
     lines
 }
 
-/// The mirror lines of a reflection (W, w) of a frieze group modulo ℤa: the solutions of
-/// (I − W)·x = w + (t, 0), t ∈ ℤ. The linear part being diagonal, the rows of I − W are c₀·n and
-/// c₁·n for n = (1, 0) or (0, 1), one of c₀, c₁ zero. With c₁ ≠ 0 the line is y = w₁/c₁, kept where
-/// the first row holds, w₀ being 0 then; with c₀ ≠ 0 the lines are x = (w₀ + t)/c₀, modulo 1 those
+/// The mirror lines of a reflection (W, w) of a frieze group modulo ℤa: the solutions of (I − W)·x
+/// = w + (t, 0), t ∈ ℤ. The linear part being diagonal, the rows of I − W are c₀·n and c₁·n for n =
+/// (1, 0) or (0, 1), one of c₀, c₁ zero. With c₁ ≠ 0 the line is y = w₁/c₁, kept where the first
+/// row holds, w₀ being an integer then; with c₀ ≠ 0 the lines are x = (w₀ + t)/c₀, modulo 1 those
 /// for t = 0, …, |c₀| − 1, kept where w₁ is 0; a glide reflection has none.
 fn frieze_lines(m: [[i128; 2]; 2], w: &[BigFraction; 2]) -> Vec<Element> {
     let diagonal = "the linear part of a frieze group is diagonal";
@@ -447,21 +447,13 @@ fn frieze_lines(m: [[i128; 2]; 2], w: &[BigFraction; 2]) -> Vec<Element> {
     if !w[1].is_zero() {
         return Vec::new();
     }
-    let mut lines: Vec<Element> = Vec::new();
-    for t in 0..c0.abs() {
-        let s = w[0].add(&wide(t)).div(&wide(c0)).expect("c₀ is not zero");
-        let candidate = line([1, 0], &s, Translations::Frieze);
-        let Element::Line { constant, .. } = &candidate else {
-            unreachable!("a line")
-        };
-        let known = lines.iter().any(|l| {
-            matches!(l, Element::Line { constant: c, .. } if c.cmp_value(constant) == Ordering::Equal)
-        });
-        if !known {
-            lines.push(candidate);
-        }
-    }
-    lines
+    // The values (w₀ + t)/c₀ for t < |c₀| differ by less than 1: distinct modulo 1.
+    (0..c0.abs())
+        .map(|t| {
+            let s = w[0].add(&wide(t)).div(&wide(c0)).expect("c₀ is not zero");
+            line([1, 0], &s, Translations::Frieze)
+        })
+        .collect()
 }
 
 fn same(a: &[BigFraction; 2], b: &[BigFraction; 2]) -> bool {

@@ -505,7 +505,7 @@ impl Setting<FriezeGroup> {
 
 #[cfg(test)]
 mod tests {
-    use super::{FIRST_POINTS, first_points, line_key, positions};
+    use super::{FIRST_POINTS, centred, first_points, line_key, positions};
     use crate::analysis::elements::plane::{PlaneElement, Translations};
     use crate::catalogue::{CatalogueKey, PlaneGroup};
     use crate::math::Rational;
@@ -531,6 +531,15 @@ mod tests {
         }
         // x,2x has a larger component than x,x.
         assert!(line_key(&line([1, -1], 0), plane) < line_key(&line([2, -1], 0), plane));
+    }
+
+    #[test]
+    fn a_periodic_coordinate_is_centred_and_another_kept() {
+        let r = |n, d| Rational::new(n, d).unwrap();
+        assert_eq!(centred(r(3, 4), true), r(-1, 4));
+        assert_eq!(centred(r(-1, 2), true), r(1, 2));
+        assert_eq!(centred(r(3, 4), false), r(3, 4));
+        assert_eq!(centred(r(-7, 2), false), r(-7, 2));
     }
 
     #[test]

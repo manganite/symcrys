@@ -329,3 +329,56 @@ fn of_two_equally_near_translates_of_a_line_the_least_point_is_taken() {
         assert_eq!(site.operations, [0, 1]);
     }
 }
+
+/// The elements of one operation modulo the lattice, as (point or line, normal, constant) in
+/// rationals.
+fn elements_of(
+    w: [[i64; 2]; 2],
+    t: [Rational; 2],
+    translations: super::Translations,
+) -> Vec<(Option<[i128; 2]>, Vec<Rational>)> {
+    let to = |x: &crate::math::exact::BigFraction| x.to_rational("test").unwrap();
+    super::elements_of(&op(w, t), translations)
+        .iter()
+        .map(|e| match e {
+            super::Element::Point(x) => (None, x.iter().map(to).collect()),
+            super::Element::Line {
+                normal, constant, ..
+            } => (Some(*normal), vec![to(constant)]),
+        })
+        .collect()
+}
+
+#[test]
+fn modulo_za_an_operation_has_the_elements_of_its_translations_along_a_only() {
+    use super::Translations::{Frieze, Plane};
+    let (zero, half) = (Rational::ZERO, r(1, 2));
+    // -x,-y: the twofold points 0,0 and 1/2,0; modulo ℤ² also 0,1/2 and 1/2,1/2.
+    let twofold = [[-1, 0], [0, -1]];
+    assert_eq!(
+        elements_of(twofold, [zero, zero], Frieze),
+        [(None, vec![zero, zero]), (None, vec![half, zero])]
+    );
+    assert_eq!(elements_of(twofold, [zero, zero], Plane).len(), 4);
+    // x,-y: the line y = 0; modulo ℤ² also y = 1/2. x+1/2,-y: none, a glide reflection.
+    let mirror_y = [[1, 0], [0, -1]];
+    assert_eq!(
+        elements_of(mirror_y, [zero, zero], Frieze),
+        [(Some([0, 1]), vec![zero])]
+    );
+    assert_eq!(elements_of(mirror_y, [zero, zero], Plane).len(), 2);
+    assert_eq!(elements_of(mirror_y, [half, zero], Frieze), []);
+    // x,-y+1/2: the line y = 1/4, its constant kept.
+    assert_eq!(
+        elements_of(mirror_y, [zero, half], Frieze),
+        [(Some([0, 1]), vec![r(1, 4)])]
+    );
+    // -x+1/2,y: the lines x = 1/4 and x = 3/4. -x,y+1/2: none, a translation along b being no
+    // lattice vector of ℤa.
+    let mirror_x = [[-1, 0], [0, 1]];
+    assert_eq!(
+        elements_of(mirror_x, [half, zero], Frieze),
+        [(Some([1, 0]), vec![r(1, 4)]), (Some([1, 0]), vec![r(3, 4)])]
+    );
+    assert_eq!(elements_of(mirror_x, [zero, half], Frieze), []);
+}
