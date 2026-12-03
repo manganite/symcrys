@@ -1,0 +1,275 @@
+//! The frieze groups are as ITC Vol. E (2nd ed., 2010) prints them: number, symbol, point group,
+//! crystal system, Patterson symmetry, symmetry operations, selected generators, general position
+//! and asymmetric unit of every frieze group as its page of Part 2 (pp. 30–36) prints them; the
+//! crystal systems and their point groups of Table 1.2.1.3 (p. 6); the symbols in the setting (ab)
+//! of Table 1.2.6.4 (p. 14); and the numbers and symbols of Table 1.2.17.1 (p. 20).
+
+mod common;
+
+use std::collections::BTreeSet;
+
+use common::markdown::{Document, Section};
+use symcrys_next::analysis::{AffineOperationKind, Inequality};
+use symcrys_next::catalogue::{CatalogueKey, FriezeGroup, PlaneCrystalSystem};
+use symcrys_next::math::{Matrix, Rational, Vector};
+use symcrys_next::op::{AffineOp, NonMagnetic};
+
+const FRIEZE_GROUPS: &str = "references/itc/vol-e-2010-frieze-groups.md";
+
+fn r(n: i64, d: i64) -> Rational {
+    Rational::new(n, d).unwrap()
+}
+
+/// A number as printed, `1/2` or `-1`.
+fn number(s: &str) -> Rational {
+    let (n, d) = s.split_once('/').unwrap_or((s, "1"));
+    r(n.parse().unwrap(), d.parse().unwrap())
+}
+
+/// A coordinate pair such as `-x+1/2,y` as the affine operation that maps x, y onto it.
+fn pair(s: &str) -> AffineOp<2> {
+    let mut w = [[0; 2]; 2];
+    let mut t = [Rational::ZERO; 2];
+    for (i, component) in s.split(',').enumerate() {
+        let mut terms: Vec<String> = Vec::new();
+        for c in component.chars() {
+            if (c == '+' || c == '-') && terms.last().is_some_and(|t| !t.is_empty()) {
+                terms.push(String::new());
+            }
+            if terms.is_empty() {
+                terms.push(String::new());
+            }
+            terms.last_mut().unwrap().push(c);
+        }
+        for term in terms {
+            let (sign, body) = match term.strip_prefix('-') {
+                Some(b) => (-1, b),
+                None => (1, term.trim_start_matches('+')),
+            };
+            match body {
+                "x" => w[i][0] += sign,
+                "y" => w[i][1] += sign,
+                f => {
+                    let v = number(f);
+                    t[i] = t[i].checked_add(if sign < 0 { -v } else { v }).unwrap();
+                }
+            }
+        }
+    }
+    AffineOp::new(Matrix::new(w), Vector::new(t), NonMagnetic).unwrap()
+}
+
+/// An operation with its translation along a reduced into [0, 1): modulo the lattice ℤa.
+fn reduced(op: &AffineOp<2>) -> AffineOp<2> {
+    let t = op.translation_part();
+    AffineOp::new(
+        *op.linear_part(),
+        Vector::new([t[0].fract(), t[1]]),
+        NonMagnetic,
+    )
+    .unwrap()
+}
+
+fn system(name: &str) -> PlaneCrystalSystem {
+    match name {
+        "Oblique" => PlaneCrystalSystem::Oblique,
+        "Rectangular" => PlaneCrystalSystem::Rectangular,
+        _ => panic!("no crystal system of a frieze group {name}"),
+    }
+}
+
+/// The printed asymmetric unit, `0 <= x <= 1/2; 0 <= y`, as inequalities a·x + b·y ≤ c in the
+/// printed order, a double inequality as one per bound, with integer coefficients.
+fn inequalities(line: &str) -> Vec<([i64; 2], i64)> {
+    let mut out = Vec::new();
+    for part in line.split("; ") {
+        let terms: Vec<&str> = part.split(" <= ").collect();
+        for pair in terms.windows(2) {
+            let (low, high) = (pair[0], pair[1]);
+            // low ≤ high, one side a coordinate and the other a number.
+            let (coefficient, value, upper) = match (low, high) {
+                ("x" | "y", v) => (low, number(v), true),
+                (v, "x" | "y") => (high, number(v), false),
+                _ => panic!("no bound {part}"),
+            };
+            let unit = if coefficient == "x" { [1, 0] } else { [0, 1] };
+            // c·x ≤ v as d·c·x ≤ d·v with d the denominator of v; −c·x ≤ −v for a lower bound.
+            let d = value.denom();
+            let sign = if upper { 1 } else { -1 };
+            out.push((unit.map(|u| sign * d * u), sign * value.numer()));
+        }
+    }
+    out
+}
+
+/// A printed symmetry operation `(2) m 1/4,y`: its kind and the location as printed.
+fn operation(entry: &str) -> (AffineOperationKind, Option<String>) {
+    let (_, rest) = entry.split_once(") ").expect("(n) symbol");
+    let (symbol, location) = match rest.split_once(' ') {
+        Some((s, l)) => (s, Some(l.to_string())),
+        None => (rest, None),
+    };
+    let kind = match symbol {
+        "1" => AffineOperationKind::Identity,
+        "2" => AffineOperationKind::Rotation,
+        "m" => AffineOperationKind::Reflection,
+        "g" => AffineOperationKind::GlideReflection,
+        _ => panic!("no operation of a frieze group {symbol}"),
+    };
+    (kind, location)
+}
+
+struct Printed<'a> {
+    number: u8,
+    symbol: &'a str,
+    section: Section<'a>,
+}
+
+fn printed_groups(document: &Document) -> Vec<Printed<'_>> {
+    document
+        .sections()
+        .into_iter()
+        .filter(|s| s.level == 2 && !s.heading.starts_with("Table"))
+        .map(|section| {
+            let (number, rest) = section.heading.split_once(" — ").expect("n — symbol");
+            let symbol = rest.split_once(',').expect("symbol, page").0;
+            Printed {
+                number: number.parse().unwrap(),
+                symbol,
+                section,
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn every_frieze_group_is_as_its_page_of_part_2_prints_it() {
+    let text = common::read(FRIEZE_GROUPS);
+    let document = Document::parse(&text);
+    let printed = printed_groups(&document);
+    assert_eq!(printed.len(), 7);
+    let mut operations_compared = 0;
+    for (p, &g) in printed.iter().zip(FriezeGroup::ALL) {
+        let field = |name: &str| {
+            p.section
+                .field(name)
+                .unwrap_or_else(|| panic!("{}: no {name}", p.symbol))
+        };
+        // The headline.
+        assert_eq!(g.number(), p.number);
+        assert_eq!(g.to_string(), p.symbol);
+        assert_eq!(p.symbol.parse::<FriezeGroup>(), Ok(g));
+        assert_eq!(g.point_group().to_string(), field("Point group"));
+        assert_eq!(g.crystal_system(), system(field("System")));
+        // Vol. E writes the Patterson symmetry of p1 short, p2, for p211.
+        let patterson = field("Patterson symmetry");
+        let patterson = if patterson == "p2" { "p211" } else { patterson };
+        assert_eq!(
+            g.patterson_symmetry().to_string(),
+            patterson,
+            "{}",
+            p.symbol
+        );
+        // The general position, first row of the table of positions, in printed order.
+        let table = p.section.tables().unwrap().remove(0);
+        let coordinates = &table.rows[0][table.column("Coordinates").unwrap()];
+        let general: Vec<AffineOp<2>> = coordinates.split("; ").map(pair).collect();
+        let expected: Vec<AffineOp<2>> = general.iter().map(reduced).collect();
+        let setting = g.default_setting();
+        assert_eq!(setting.operations(), expected.as_slice(), "{}", p.symbol);
+        operations_compared += expected.len();
+        // The symmetry operations, as their block prints them.
+        let entries: Vec<(AffineOperationKind, Option<String>)> = field("Symmetry operations")
+            .split("; ")
+            .map(operation)
+            .collect();
+        let described: Vec<(AffineOperationKind, Option<String>)> = setting
+            .describe_operations()
+            .iter()
+            .map(|d| (d.kind, d.location.map(|l| l.to_string())))
+            .collect();
+        assert_eq!(described, entries, "{}", p.symbol);
+        // The selected generators, by number.
+        let line = field("Generators selected");
+        let generators: Vec<AffineOp<2>> = if line == "none" {
+            Vec::new()
+        } else {
+            line.split("; ")
+                .map(|n| {
+                    let i: usize = n.trim_matches(|c| c == '(' || c == ')').parse().unwrap();
+                    expected[i - 1]
+                })
+                .collect()
+        };
+        assert_eq!(setting.generators(), generators.as_slice(), "{}", p.symbol);
+        // The asymmetric unit.
+        let unit: Vec<([i64; 2], i64)> = setting
+            .asymmetric_unit()
+            .iter()
+            .map(|q: &Inequality<2>| (q.coefficients, q.bound))
+            .collect();
+        assert_eq!(unit, inequalities(field("Asymmetric unit")), "{}", p.symbol);
+    }
+    assert_eq!(operations_compared, 1 + 2 + 2 + 2 + 2 + 4 + 4);
+}
+
+#[test]
+fn the_crystal_systems_and_symbols_of_the_frieze_groups_are_as_the_tables_of_chapter_1_2_print_them()
+ {
+    let text = common::read(FRIEZE_GROUPS);
+    let document = Document::parse(&text);
+    // Table 1.2.1.3: the point groups and the number of frieze groups of each crystal system.
+    let classification = document
+        .section("Table 1.2.1.3")
+        .expect("Table 1.2.1.3")
+        .tables()
+        .unwrap()
+        .remove(0);
+    for row in &classification.rows {
+        let s = system(&row[0]);
+        let points: BTreeSet<String> = row[1].split(", ").map(String::from).collect();
+        let members: Vec<FriezeGroup> = FriezeGroup::ALL
+            .iter()
+            .copied()
+            .filter(|g| g.crystal_system() == s)
+            .collect();
+        assert_eq!(
+            members.len(),
+            row[2].parse::<usize>().unwrap(),
+            "{}",
+            row[0]
+        );
+        let own: BTreeSet<String> = members
+            .iter()
+            .map(|g| g.point_group().to_string())
+            .collect();
+        assert_eq!(own, points, "{}", row[0]);
+    }
+    // Table 1.2.6.4: the symbol in the setting (ab), its subscript naming the setting.
+    let settings = document
+        .section("Table 1.2.6.4")
+        .expect("Table 1.2.6.4")
+        .tables()
+        .unwrap()
+        .remove(0);
+    for (row, &g) in settings.rows.iter().zip(FriezeGroup::ALL) {
+        assert_eq!(row[0], format!("F{}", g.number()));
+        assert_eq!(row[1].parse::<FriezeGroup>(), Ok(g), "{}", row[1]);
+        assert_eq!(row[1].replacen("pa", "p", 1), g.to_string());
+        // The setting (ba) is not held: its symbols name no group.
+        assert!(row[2].parse::<FriezeGroup>().is_err(), "{}", row[2]);
+    }
+    // Table 1.2.17.1: numbers and symbols.
+    let symbols = document
+        .section("Table 1.2.17.1")
+        .expect("Table 1.2.17.1")
+        .tables()
+        .unwrap()
+        .remove(0);
+    assert_eq!(symbols.rows.len(), 7);
+    for (row, &g) in symbols.rows.iter().zip(FriezeGroup::ALL) {
+        assert_eq!(g.crystal_system(), system(&row[0]));
+        assert_eq!(row[1].parse::<u8>().unwrap(), g.number());
+        assert_eq!(row[2], g.to_string());
+    }
+}

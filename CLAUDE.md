@@ -32,7 +32,7 @@ document disagrees on process, this file wins.
 | `tests/`                       | integration tests; `tests/pins/` the pins and fixtures of symcrys, with `SOURCE.md`           |
 | `benches/`                     | dependency-free benchmarks of the current crate (`cargo bench -p symcrys`)                    |
 | `crates/symcrys-next/`         | the new implementation, built beside the current crate until it replaces it; its `benches/` measure both (`cargo bench -p symcrys-next`) |
-| `references/`                  | print transcriptions, copied from symcrys, read by the tests                                  |
+| `references/`                  | print transcriptions, copied from symcrys (made here for a family symcrys lacks), read by the tests |
 | `crates/`                      | workspace members: `symcrys-next`, and the bindings (`symcrys-py`, `symcrys-wasm`) once they exist |
 
 ## Where things go
@@ -45,7 +45,7 @@ document disagrees on process, this file wins.
 | Changes per version                                                          | `CHANGELOG.md` (Keep a Changelog)                                |
 | Supported versions, how to report a vulnerability                            | `SECURITY.md`                                                    |
 | Open work, ideas, questions; reasons and history of decisions                | GitHub issues and pull requests                                  |
-| Conventions (frames, settings, symbols, tolerances) with their print anchors | symcrys, `docs/conventions.md`                                   |
+| Conventions (frames, settings, symbols, tolerances) with their print anchors | symcrys, `docs/conventions.md`; for a family symcrys lacks, `GUIDE.md` §2 |
 | Deliberate differences in behaviour from symcrys                             | `tests/pins/DEVIATIONS.md`                                       |
 | The symcrys version of `references/` and `tests/pins/`                       | `tests/pins/SOURCE.md`                                           |
 | What a function or type does                                                 | its rustdoc comment in `src/`                                    |

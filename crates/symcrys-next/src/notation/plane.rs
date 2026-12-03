@@ -211,7 +211,7 @@ fn positions(operations: &[AffineOp<2>], system: PlaneCrystalSystem) -> Vec<char
 /// normal to one of them, modulo the integer translations, `g` where one is a glide reflection in
 /// such a line, `1` otherwise. The normal of the line is the axis of the description of the
 /// operation.
-fn character(operations: &[AffineOp<2>], set: &[Uvw<2>]) -> char {
+pub(super) fn character(operations: &[AffineOp<2>], set: &[Uvw<2>]) -> char {
     let mut glide = false;
     for op in operations {
         let Some(normal) = describe_plane(op).expect(DATA).linear.axis else {

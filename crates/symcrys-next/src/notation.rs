@@ -3,6 +3,7 @@
 
 mod descriptions;
 mod forms;
+mod frieze;
 mod plane;
 mod point;
 mod reading;

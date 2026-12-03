@@ -146,6 +146,10 @@ pub const PLANE_POINT_GROUP_ORDER: usize = 12;
 /// 12, `c2mm` 8 with its centred copies.
 pub const PLANE_GROUP_ORDER: usize = 12;
 
+/// The largest number of operations of a frieze group modulo its lattice translations ℤa: `p2mm`
+/// and `p2mg` have 4.
+pub const FRIEZE_GROUP_ORDER: usize = 4;
+
 /// The most symmetry elements a box of the plane may meet, rotation points and lines together: a
 /// guard against a box far larger than any drawing, whose list would not fit in memory.
 pub const SYMMETRY_ELEMENTS: usize = 1_000_000;
