@@ -1,10 +1,12 @@
 name: CI
 
-# On every pull request, and on demand. Not again on `main` after a merge: a pull request is
-# merged only up to date with `main`, so its run already tested the merged code. Actions minutes
-# of the private repository are limited.
+# When CI runs: CLAUDE.md, "Git and pull requests". On `main` only where the dependencies, the
+# toolchain's manifest or this workflow change, which renews the caches the pull requests use.
 on:
   pull_request:
+  push:
+    branches: ['main']
+    paths: ['Cargo.lock', 'Cargo.toml', '**/Cargo.toml', '.github/workflows/ci.yml']
   workflow_dispatch:
 
 # A newer push to the same pull request cancels the run it makes obsolete.
@@ -33,6 +35,9 @@ jobs:
           components: rustfmt, clippy
       - name: Cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Saved on `main` only; a pull request reads it and keeps no copy of its own.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: fmt
         run: cargo fmt --all -- --check
       - name: clippy
@@ -65,35 +70,8 @@ jobs:
           toolchain: ${{ steps.msrv.outputs.version }}
       - name: Cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Saved on `main` only; a pull request reads it and keeps no copy of its own.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: msrv
         run: cargo test --workspace --all-features --locked
-
-  # The coverage of the crate by the tests: a report kept as the artefact "coverage", to see which
-  # paths no test reaches. Not a gate: no percentage is required; it runs on demand only
-  # (Actions → CI → Run workflow).
-  coverage:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up Rust
-        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
-        with:
-          toolchain: stable
-          components: llvm-tools-preview
-      - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
-        with:
-          tool: cargo-llvm-cov
-      - name: Cache
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Test with coverage
-        run: cargo llvm-cov --workspace --all-features --html --output-dir target/coverage
-      - name: Keep the report
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coverage
-          path: target/coverage
-          if-no-files-found: error
