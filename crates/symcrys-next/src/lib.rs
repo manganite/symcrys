@@ -13,10 +13,11 @@
 //!   caller's group [`AffineGroup`]), Cartesian operations and groups given by a caller, tensors,
 //!   tolerances and errors;
 //! - [`magnetic`]: the 122 magnetic point groups, and the tensor specifications and properties
-//!   with a time parity, which only they ask for;
+//!   with a time parity, which they and a caller's group with time reversal ask for;
 //! - [`plane`]: the 17 plane groups and the 10 plane point groups, and the types only the plane
 //!   has; their results are otherwise the types of the root;
-//! - [`frieze`]: the 7 frieze groups, whose results are the types of the root.
+//! - [`frieze`]: the 7 frieze groups, whose results are the types of the root, but their point
+//!   groups and crystal systems, which are those of the plane.
 //!
 //! The numeric bounds behind the results and messages of the crate are in [`tolerances`]. Every
 //! fallible operation returns [`Result`], whose [`Error`] names what went wrong.

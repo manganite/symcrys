@@ -1,9 +1,11 @@
-//! Tolerances of comparisons and the numeric bounds of the crate, in one place.  Every function
-//! that compares numbers of a caller takes a [`Tolerance`] of the kind of object it compares: two
-//! numbers count as equal when they differ by less than the tolerance, in the metric of that kind.
-//! A tolerance is finite, above 0 and below the bound of its kind, beyond which it says nothing;
-//! its default is [`EPSILON`]. The tolerance type, its kinds and the default are at the root of the
-//! crate; this module holds the bounds and thresholds behind the results and messages of the crate.
+//! Tolerances of comparisons and the numeric bounds of the crate, in one place.
+//!
+//! Every function that compares numbers of a caller takes a [`Tolerance`] of the kind of object it
+//! compares: two numbers count as equal when they differ by less than the tolerance, in the metric
+//! of that kind. A tolerance is finite, above 0 and below the bound of its kind, beyond which it
+//! says nothing; its default is [`EPSILON`]. The tolerance type, its kinds and the default are at
+//! the root of the crate; this module holds the bounds and thresholds behind the results and
+//! messages of the crate.
 
 pub(crate) mod kinds;
 

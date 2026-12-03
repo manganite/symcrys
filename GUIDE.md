@@ -113,8 +113,8 @@ Library code is everything in `src/` except `#[cfg(test)]` modules.
   interface has proven itself.
 - **Types over strings.** Invariants are typed (`(det, trace, time_reversal)`), not string
   signatures; an input whose range is fixed by the domain is a type validated at construction.
-- **All numeric tolerances and bounds live in the module `tolerances`**; no other module holds a magic
-  literal.
+- **All numeric tolerances and bounds live in the module `tolerances`**; no other module holds a
+  magic literal.
 - **One cache mechanism** for resolved settings and other expensive catalogue results. Performance
   work is driven by the benchmarks in `benches/`.
 - `clippy::pedantic` is clean; every public item has rustdoc (`#![warn(missing_docs)]`).
@@ -260,11 +260,12 @@ and §5.
   and analyses, and the types every family shares (numbers, matrices and vectors, operations and
   their time reversal, lattices, cells and indices, the analyses of point groups and the affine
   analyses of groups with a lattice of translations, generic in the dimension, Cartesian operations
-  and groups, tensors, tolerances, errors); `magnetic` the magnetic point groups and what only they
-  ask for, the tensor specifications and properties with a time parity; `plane` the plane groups and
-  plane point groups and the types only the plane has; `frieze` the frieze groups. The layers are
-  private modules, so that every public item has exactly one public path; `tolerances` is public
-  with the numeric bounds only, `Tolerance`, its kinds and `EPSILON` being at the root.
+  and groups, tensors, tolerances, errors); `magnetic` the magnetic point groups and the tensor
+  specifications and properties with a time parity, which they and a caller's group with time
+  reversal ask for; `plane` the plane groups and plane point groups and the types only the plane
+  has; `frieze` the frieze groups. The layers are private modules, so that every public item has
+  exactly one public path; `tolerances` is public with the numeric bounds only, `Tolerance`, its
+  kinds and `EPSILON` being at the root.
 - **Errors** are one `#[non_exhaustive]` enum `Error` with a variant per kind of failure, each
   carrying the data that describe it (the operation that overflowed, the text that did not parse);
   its `Display` form is a sentence for people. A caller reacts to the variant, never to the text.
