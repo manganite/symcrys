@@ -57,8 +57,8 @@ pub(crate) enum PlaneElement {
     Point(Vector<Rational, 2>),
     /// The mirror lines n·x = c + m·p, m ∈ ℤ, with p the step of the lattice for n
     /// ([`Translations::step`]): `normal` is n, primitive, its first non-zero component positive;
-    /// `constant` is c, in [0, p), or any value where p is 0. A lattice translation s moves the line
-    /// n·x = c onto n·x = c + n·s, and n·s takes every multiple of p.
+    /// `constant` is c, in [0, p), or any value where p is 0. A lattice translation s moves the
+    /// line n·x = c onto n·x = c + n·s, and n·s takes every multiple of p.
     Line {
         /// The normal n, a row of integers.
         normal: [i64; 2],
