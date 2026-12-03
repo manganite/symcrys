@@ -6,7 +6,8 @@
 mod data;
 
 use super::{
-    Cache, CatalogueKey, CrystalClass, CrystalSystem, LatticeAxes, Setting, sealed, select,
+    Cache, CatalogueKey, CrystalClass, CrystalSystem, LatticeAxes, LatticeSystem, Setting, sealed,
+    select,
 };
 use crate::error::Result;
 use crate::group::{Group, PointLaw};
@@ -414,6 +415,13 @@ impl MagneticPointGroup {
     /// The crystal system: that of the crystal class.
     pub fn crystal_system(self) -> CrystalSystem {
         self.crystal_class().crystal_system()
+    }
+
+    /// The lattice systems: those of the crystal class
+    /// ([`CrystalClass::lattice_systems`]).
+    #[must_use]
+    pub fn lattice_systems(self) -> &'static [LatticeSystem] {
+        self.crystal_class().lattice_systems()
     }
 
     /// Whether the group contains the inversion without time reversal: `m'm'm'`, which holds the

@@ -59,28 +59,58 @@ impl Surd {
     }
 }
 
-/// B·W·B⁻¹ for the hexagonal basis B = [[1, −1/2, 0], [0, √3/2, 0], [0, 0, 1]],
-/// B⁻¹ = [[1, √3/3, 0], [0, 2√3/3, 0], [0, 0, 1]].
-fn hexagonal(w: &[[i64; 3]; 3]) -> Matrix<f64, 3> {
+/// A 3×3 matrix of numbers of ℚ(√3).
+type SurdMatrix = [[Surd; 3]; 3];
+
+fn product(p: &SurdMatrix, q: &SurdMatrix) -> SurdMatrix {
+    let zero = Surd::new((0, 1), (0, 1));
+    std::array::from_fn(|i| {
+        std::array::from_fn(|j| (0..3).fold(zero, |s, k| s.add(p[i][k].mul(q[k][j]))))
+    })
+}
+
+/// The hexagonal basis B = [[1, −1/2, 0], [0, √3/2, 0], [0, 0, 1]], columns a, b, c.
+fn hexagonal_basis() -> SurdMatrix {
     let zero = Surd::new((0, 1), (0, 1));
     let one = Surd::new((1, 1), (0, 1));
-    let b = [
+    [
         [one, Surd::new((-1, 2), (0, 1)), zero],
         [zero, Surd::new((0, 1), (1, 2)), zero],
         [zero, zero, one],
-    ];
+    ]
+}
+
+/// B·W·B⁻¹ for the hexagonal basis B, B⁻¹ = [[1, √3/3, 0], [0, 2√3/3, 0], [0, 0, 1]].
+fn hexagonal(w: &[[i64; 3]; 3]) -> Matrix<f64, 3> {
+    let zero = Surd::new((0, 1), (0, 1));
+    let one = Surd::new((1, 1), (0, 1));
+    let b = hexagonal_basis();
     let b_inverse = [
         [one, Surd::new((0, 1), (1, 3)), zero],
         [zero, Surd::new((0, 1), (2, 3)), zero],
         [zero, zero, one],
     ];
     let w = w.map(|row| row.map(|x| Surd::new((x, 1), (0, 1))));
-    let product = |p: &[[Surd; 3]; 3], q: &[[Surd; 3]; 3]| -> [[Surd; 3]; 3] {
-        std::array::from_fn(|i| {
-            std::array::from_fn(|j| (0..3).fold(zero, |s, k| s.add(p[i][k].mul(q[k][j]))))
-        })
-    };
     Matrix::new(product(&product(&b, &w), &b_inverse).map(|row| row.map(Surd::to_f64)))
+}
+
+/// The basis B of a setting with the given system and axes in the frame, columns a, b, c: the
+/// identity, but the hexagonal basis for the hexagonal family and, with rhombohedral axes, the
+/// obverse rhombohedral basis in that hexagonal cell, B·P with P the rhombohedral basis in the
+/// hexagonal one (`a_R` = (2a + b + c)/3, `b_R` = (−a + b + c)/3, `c_R` = (−a − 2b + c)/3).
+fn lattice_basis(system: CrystalSystem, axes: Option<LatticeAxes>) -> Matrix<f64, 3> {
+    if !matches!(system, CrystalSystem::Trigonal | CrystalSystem::Hexagonal) {
+        return Matrix::identity();
+    }
+    let b = hexagonal_basis();
+    let basis = if axes == Some(LatticeAxes::Rhombohedral) {
+        let (_, p3) = rhombohedral_change();
+        let p = p3.map(|row| row.map(|x| Surd::new((x, 3), (0, 1))));
+        product(&b, &p)
+    } else {
+        b
+    };
+    Matrix::new(basis.map(|row| row.map(Surd::to_f64)))
 }
 
 /// The Cartesian operations of a setting with the given system and axes.
@@ -145,6 +175,29 @@ impl Setting<CrystalClass> {
         });
         &all[self.index() - 1]
     }
+
+    /// The lattice basis B of the setting in the frame of symcrys, its columns the basis vectors a,
+    /// b, c of the cell of unit edges a = c = 1, so that R = B·W·B⁻¹ for every operation (symcrys
+    /// `docs/conventions.md`, "Cartesian frame"): the identity, but for hexagonal axes [[1, −1/2,
+    /// 0], [0, √3/2, 0], [0, 0, 1]] and for rhombohedral axes the obverse basis `a_R` = (2a + b +
+    /// c)/3, `b_R` = (−a + b + c)/3, `c_R` = (−a − 2b + c)/3 of that hexagonal cell (ITA 2016 Table
+    /// 1.5.1.1, p. 78). For the monoclinic and triclinic classes it is the basis in which their
+    /// operations are taken, a, b, c along x, y, z; the basis of a crystal's own cell is
+    /// [`CellParameters::lattice`](crate::lattice::CellParameters::lattice). Computed exactly in
+    /// ℚ(√3), each entry rounded once.
+    ///
+    /// ```
+    /// use symcrys_next::catalogue::{CrystalClass, LatticeAxes};
+    ///
+    /// let b = CrystalClass::_3.setting_with_axes(LatticeAxes::Hexagonal)?.lattice_basis();
+    /// assert_eq!(b.rows()[0], [1.0, -0.5, 0.0]);
+    /// assert_eq!(b.rows()[1][1], 3.0_f64.sqrt() / 2.0);
+    /// # Ok::<(), symcrys_next::Error>(())
+    /// ```
+    #[must_use]
+    pub fn lattice_basis(self) -> Matrix<f64, 3> {
+        lattice_basis(self.key().crystal_system(), self.axes())
+    }
 }
 
 impl Setting<MagneticPointGroup> {
@@ -159,5 +212,12 @@ impl Setting<MagneticPointGroup> {
                 .collect()
         });
         &all[self.index() - 1]
+    }
+
+    /// The lattice basis B of the setting, that of the crystal class in its setting
+    /// ([`Setting::<CrystalClass>::lattice_basis`](crate::catalogue::Setting::lattice_basis)).
+    #[must_use]
+    pub fn lattice_basis(self) -> Matrix<f64, 3> {
+        lattice_basis(self.key().crystal_system(), self.axes())
     }
 }
