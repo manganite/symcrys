@@ -17,7 +17,7 @@ pub use forms::{CrystalFormType, Dimension, Eigensymmetry, FormTypes, PlaneCryst
 pub use frieze::FriezeGroup;
 pub use magnetic_point::{BlackWhitePointGroup, MagneticPointGroup};
 pub use plane::{PlaneCrystalSystem, PlaneGroup, PlanePointGroup};
-pub use point::{CrystalClass, CrystalSystem, LatticeAxes};
+pub use point::{CrystalClass, CrystalFamily, CrystalSystem, LatticeAxes, LatticeSystem};
 
 use crate::error::{Error, Result};
 use std::fmt::Debug;

@@ -215,17 +215,18 @@ const fn distinction(t: CrystalFormType) -> (Option<u8>, Option<HhlCondition>) {
     }
 }
 
-/// The holohedry of the crystal family of a setting: that of the lattice system named as the
-/// family (`6/mmm` also with rhombohedral axes), with the unique axis of a monoclinic setting.
+/// The holohedry of the crystal family of a setting: that of the lattice system of the highest
+/// holohedry among those of its crystal system and of the systems of its family, `6/mmm` for the
+/// hexagonal family also with rhombohedral axes, with the unique axis of a monoclinic setting.
 fn holohedry(setting: Setting<CrystalClass>) -> Setting<CrystalClass> {
-    let class = match setting.key().crystal_system() {
-        CrystalSystem::Triclinic => CrystalClass::Bar1,
-        CrystalSystem::Monoclinic => CrystalClass::_2OverM,
-        CrystalSystem::Orthorhombic => CrystalClass::Mmm,
-        CrystalSystem::Tetragonal => CrystalClass::_4OverMmm,
-        CrystalSystem::Trigonal | CrystalSystem::Hexagonal => CrystalClass::_6OverMmm,
-        CrystalSystem::Cubic => CrystalClass::MBar3M,
-    };
+    let family = setting.key().crystal_system().family();
+    let class = CrystalClass::ALL
+        .iter()
+        .filter(|c| c.crystal_system().family() == family)
+        .flat_map(|c| c.lattice_systems())
+        .map(|l| l.holohedry())
+        .max_by_key(|h| h.order())
+        .expect("every crystal family has a lattice system");
     match setting.unique_axis() {
         Some(axis) => class
             .setting_with_unique_axis(axis)
