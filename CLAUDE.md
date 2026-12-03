@@ -115,9 +115,10 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   domain claims against code and sources. Findings are verified, then fixed or answered, and listed in the pull request
   under "Review".
 - **Merging.** A pull request that builds a block of the new implementation (a sub-issue of the
-  epic "Target architecture", except the switchover) is merged by Claude once CI is green on a
-  branch up to date with `main` and every finding of the independent review is fixed; Claude
-  reports it to the maintainer afterwards. It waits for the maintainer's OK instead when a finding
+  epic "Target architecture", except the switchover), or that fixes a bug of
+  `crates/symcrys-next`, is merged by Claude once CI is green on a branch up to date with `main`
+  and every finding of the independent review is fixed; Claude reports it to the maintainer
+  afterwards. It waits for the maintainer's OK instead when a finding
   is answered rather than fixed, when it raises a question of convention or design or leaves
   something open, when it adds a dependency that the epic has not decided, or when it changes
   `GUIDE.md` or this file beyond a decision recorded in the epic or its issue. Every other pull
