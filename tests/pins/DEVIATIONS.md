@@ -323,7 +323,6 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   `lattice_basis` of a setting. Their inputs are typed: `holohedry` takes a `LatticeSystem`, so a
   crystal system (`holohedry('trigonal')`), which symcrys refuses with a message that names the
   lattice systems, cannot be written, nor a crystal family where a crystal system is asked for.
-  `lattice_basis` is the correctly rounded value of each entry, computed exactly in ℚ(√3); symcrys
-  multiplies in floating point. Covered by `crates/symcrys-next/tests/lattice_systems_pins.rs`,
+  Covered by `crates/symcrys-next/tests/lattice_systems_pins.rs`,
   `crates/symcrys-next/tests/lattice_systems_reference.rs` and
   `crates/symcrys-next/src/cartesian/frame.rs`.

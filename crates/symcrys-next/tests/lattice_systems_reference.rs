@@ -185,13 +185,13 @@ fn the_lattice_systems_hold_the_bravais_lattices_of_table_1_3_4_1() {
             .split(", ")
             .map(|b| position(b.parse().unwrap()))
             .collect();
-        let mut ours: Vec<usize> = lattice_system(&row[0])
+        let ours: Vec<usize> = lattice_system(&row[0])
             .bravais_lattices()
             .iter()
             .map(|&b| position(b))
             .collect();
+        // In the order of `BravaisLattice::ALL`, the printed one sorted into it.
         printed.sort_unstable();
-        ours.sort_unstable();
         assert_eq!(ours, printed, "{}", row[0]);
     }
     // Every Bravais lattice lies in one lattice system.

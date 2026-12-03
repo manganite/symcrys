@@ -71,14 +71,16 @@ fn setting(g: MagneticPointGroup, options: &Value) -> Setting<MagneticPointGroup
 
 /// Whether a matrix agrees with a pinned one, rounded to 12 decimals.
 fn close(m: &Matrix<f64, 3>, pinned: &Value) -> bool {
-    m.rows()
-        .iter()
-        .zip(pinned.as_array().unwrap())
-        .all(|(row, p)| {
-            row.iter()
-                .zip(p.as_array().unwrap())
-                .all(|(x, y)| (x - y.as_f64().unwrap()).abs() <= 5e-13)
-        })
+    let rows = pinned.as_array().unwrap();
+    assert!(
+        rows.len() == 3 && rows.iter().all(|r| r.as_array().unwrap().len() == 3),
+        "a pinned basis is 3 rows of 3: {pinned}"
+    );
+    m.rows().iter().zip(rows).all(|(row, p)| {
+        row.iter()
+            .zip(p.as_array().unwrap())
+            .all(|(x, y)| (x - y.as_f64().unwrap()).abs() <= 5e-13)
+    })
 }
 
 #[test]
