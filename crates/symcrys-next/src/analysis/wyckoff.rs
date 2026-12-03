@@ -745,7 +745,7 @@ impl Setting<CrystalClass> {
 /// Where a product of two operations of the group overflows, a fault of the crate: the operations
 /// of a catalogue point group have small entries. Where an index in `site` is no operation of the
 /// group, a fault of the caller.
-pub(super) fn conjugate_position<'a, const N: usize, T: TimeReversal>(
+pub(crate) fn conjugate_position<'a, const N: usize, T: TimeReversal>(
     group: &Group<PointLaw<N, T>>,
     site: &[usize],
     positions: &'a [WyckoffPosition<N>],
