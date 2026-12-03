@@ -565,10 +565,17 @@ mod tests {
             [[cos30, -0.5, 0.0], [0.5, cos30, 0.0], [0.0, 0.0, 1.0]],
             [0.0; 3],
         );
-        assert!(matches!(
-            refused,
-            Err(Error::NotRational { entry, largest_denominator: 46 }) if entry.to_bits() == cos30.to_bits()
-        ));
+        let Err(Error::NotRational {
+            entry,
+            largest_denominator,
+        }) = refused
+        else {
+            panic!("{refused:?}")
+        };
+        assert_eq!(
+            (entry.to_bits(), largest_denominator),
+            (cos30.to_bits(), 46)
+        );
         let singular = f(
             [[1.0, 1.0, 0.0], [1.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
             [0.0; 3],
@@ -636,10 +643,10 @@ mod tests {
             [0.0, 0.0, 1.0],
         ];
         let refused = CoordinateChange::from_f64(&Matrix::new(rows), &Vector::zero(), wide);
-        assert!(
-            matches!(refused, Err(Error::NotRational { entry, .. }) if entry.to_bits() == rows[0][0].to_bits()),
-            "{refused:?}"
-        );
+        let Err(Error::NotRational { entry, .. }) = refused else {
+            panic!("{refused:?}")
+        };
+        assert_eq!(entry.to_bits(), rows[0][0].to_bits());
         let rows = [
             [0.450_012_345_6, 0.0, 0.0],
             [0.0, 1.0, 0.0],
@@ -833,10 +840,10 @@ mod tests {
         let tiny = Matrix::new([[1e-5, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
         let refused =
             CoordinateChange::from_f64(&tiny, &Vector::zero(), Tolerance::new(1e-300).unwrap());
-        assert!(
-            matches!(refused, Err(Error::NotRational { entry, .. }) if entry.to_bits() == 1e-5_f64.to_bits()),
-            "{refused:?}"
-        );
+        let Err(Error::NotRational { entry, .. }) = refused else {
+            panic!("{refused:?}")
+        };
+        assert_eq!(entry.to_bits(), 1e-5_f64.to_bits());
     }
 
     #[test]
