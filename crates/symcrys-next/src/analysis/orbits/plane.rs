@@ -1,7 +1,7 @@
 //! Site symmetry, orbits and Wyckoff positions of the points of a plane group, modulo the lattice
 //! ℤ², and of a frieze group, modulo the lattice ℤa, in the basis of the conventional cell (symcrys
 //! `docs/conventions.md`, "Plane groups", "Points"; for the frieze groups the convention of this
-//! crate, the same rules with y kept as it is).
+//! crate, `GUIDE.md` §2, the same rules with y kept as it is).
 //!
 //! An exact point is decided exactly. A point in floating point is set onto the Wyckoff position
 //! it lies on within a tolerance, per coordinate modulo the lattice: the most special position

@@ -575,7 +575,7 @@ fn fixes(op: &AffineOp<2>, x: &[BigFraction; 2], translations: Translations) -> 
 
 /// The site symmetry of a point in floating point under the elements `ops` of a group modulo its
 /// lattice, ℤ² or ℤa (symcrys `docs/conventions.md`, "Plane groups"; for the frieze groups the
-/// convention of this crate): of the symmetry elements of the operations whose distance to the
+/// convention of this crate, `GUIDE.md` §2): of the symmetry elements of the operations whose distance to the
 /// point, per coordinate modulo the lattice (along a coordinate that is not periodic the plain
 /// distance), is below the tolerance, the one fixed by the most operations, of those fixed by
 /// equally many the nearest; the plane, fixed by the identity, always qualifies. Of candidates

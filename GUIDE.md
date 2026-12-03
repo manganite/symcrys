@@ -50,8 +50,10 @@ bypassed. How work in this repository is done is in [`CLAUDE.md`](CLAUDE.md).
     asymmetric units are those printed there. The point group of a frieze group is the plane point
     group of its geometric class, as Vol. E names it, without a setting. A point is taken modulo
     ℤa: x modulo 1, y as it is, and a multiplicity counts the points per period a. A point in
-    floating point is decided as in the plane groups, the tolerance per coordinate in units of a
-    and b, the distance along a modulo 1 and along b as it is.
+    floating point is set onto the most special Wyckoff position within the tolerance, of those of
+    equal multiplicity the nearest, and of those equally near the one whose point it is set onto
+    is least, by x, then by y; the tolerance is taken per coordinate in units of a and b, the
+    distance along a modulo 1 and along b as it is.
 - **No special solutions for applications.** An application's choice is no reason for behaviour of
   the API; an application whose frame, setting or symbol differs from ITC converts in the
   application.
