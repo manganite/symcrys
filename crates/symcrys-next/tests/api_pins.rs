@@ -322,6 +322,14 @@ fn the_layer_refuses_options_symcrys_refuses_and_reads_the_others_through_the_cr
         call("isCentrosymmetricOf", json!([[{ "cartesian": identity, "timeReversal": "yes" }]])),
         Some(Answer::Error(m)) if m == "Operation 0: timeReversal must be false or absent, not \"yes\""
     ));
+    // The records before the options, as symcrys checks them.
+    assert!(matches!(
+        call(
+            "residualOperationsOf",
+            json!([[{ "matrix": identity, "timeReversal": true }], identity, { "tol": 1 }])
+        ),
+        Some(Answer::Error(m)) if m.starts_with("Operation 0 is combined with time reversal")
+    ));
     // Cells symcrys's `cellKey` refuses.
     for (lattice, cell) in [
         ("oI", json!({ "centring": "P", "setting": "cab" })),

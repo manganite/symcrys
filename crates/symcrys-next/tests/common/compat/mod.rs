@@ -54,8 +54,11 @@ pub type Reply = Result<Value, Answer>;
 pub fn call(entry: &str, name: &str, args: Option<&[Value]>) -> Option<Answer> {
     let reply = match entry {
         "symcrys" => {
-            let checked = symcrys::options_of(name).map_or(Ok(()), |(i, keys)| {
-                check_options(name, args.and_then(|a| a.get(i)), keys)
+            // The records first where symcrys checks them first, then the options.
+            let checked = symcrys::records_first(name, args).and_then(|()| {
+                symcrys::options_of(name).map_or(Ok(()), |(i, keys)| {
+                    check_options(name, args.and_then(|a| a.get(i)), keys)
+                })
             });
             match checked {
                 Ok(()) => symcrys::call(name, args)?,

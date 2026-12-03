@@ -136,6 +136,22 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
     })
 }
 
+/// The check of time reversal on the records of the exports that make it before they read their
+/// options (`residualOperationsOf`, `changeOfCoordinates`).
+pub fn records_first(name: &str, args: Option<&[Value]>) -> Result<(), Answer> {
+    match (name, arg(args, 0), arg(args, 1)) {
+        ("residualOperationsOf", Value::Array(records), _) => check_unitary(records),
+        ("changeOfCoordinates", _, quantities) => match field(quantities, "operations") {
+            Value::Array(ops) => check_unitary(ops).map_err(|e| match e {
+                Answer::Error(m) => Answer::Error(format!("changeOfCoordinates: {m}")),
+                other => other,
+            }),
+            _ => Ok(()),
+        },
+        _ => Ok(()),
+    }
+}
+
 /// The argument that holds the options of an export of `symcrys`, and the keys it takes (symcrys
 /// `checkOptions`).
 pub fn options_of(name: &str) -> Option<(usize, &'static [&'static str])> {
