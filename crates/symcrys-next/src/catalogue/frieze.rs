@@ -7,6 +7,7 @@
 //! translations, its translation along a in [0, 1). Its coordinates along b are not taken modulo
 //! anything: a frieze is no lattice along b.
 
+use super::plane::{linear_parts, point_group_of};
 use super::{Cache, CatalogueKey, PlaneCrystalSystem, PlanePointGroup, Setting, sealed, select};
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
@@ -139,17 +140,6 @@ impl Entry {
 static ENTRIES: Cache<FriezeGroup, Entry> = Cache::new();
 static PATTERSON: Cache<FriezeGroup, FriezeGroup> = Cache::new();
 
-/// The distinct linear parts of operations, in the order in which they first occur.
-fn linear_parts(operations: &[AffineOp<2>]) -> Vec<Matrix<i64, 2>> {
-    let mut out: Vec<Matrix<i64, 2>> = Vec::new();
-    for op in operations {
-        if !out.contains(op.linear_part()) {
-            out.push(*op.linear_part());
-        }
-    }
-    out
-}
-
 impl FriezeGroup {
     fn entry(self) -> &'static Entry {
         ENTRIES.get(self, Entry::new)
@@ -194,20 +184,9 @@ impl FriezeGroup {
     /// Vol. E names it in the headline (1, 2, m, 2mm), without a setting: the mirror of `p11m`,
     /// x,−y, is no operation of a setting of `m` among the plane point groups. The orientation is
     /// in the operations and in the symbol of the frieze group.
-    ///
-    /// # Panics
-    ///
-    /// Where the linear parts have an order that no frieze group has, a fault of the crate.
     pub fn point_group(self) -> PlanePointGroup {
-        let linear = linear_parts(self.default_setting().operations());
-        let reflection = linear.iter().any(|m| m.det() == Ok(-1));
-        match (linear.len(), reflection) {
-            (1, _) => PlanePointGroup::_1,
-            (2, false) => PlanePointGroup::_2,
-            (2, true) => PlanePointGroup::M,
-            (4, true) => PlanePointGroup::_2Mm,
-            (order, _) => unreachable!("a frieze group has no point group of order {order}"),
-        }
+        let operations = self.default_setting().operations();
+        point_group_of(&linear_parts(operations.iter().map(|op| *op.linear_part())))
     }
 
     /// The crystal system (Vol. E Table 1.2.1.3, p. 6): rectangular with a reflection or glide
@@ -225,37 +204,31 @@ impl FriezeGroup {
         }
     }
 
-    /// The Patterson symmetry: the symmorphic frieze group whose point group is the Laue class of
-    /// the group, its point group with the twofold rotation added: `p211` for the oblique groups,
-    /// `p2mm` for the rectangular ones. A group is symmorphic where with each operation (W, w) it
-    /// holds (W, 0).
+    /// The Patterson symmetry (ITC Vol. E § 1.2.5 and Table 1.2.5.1(c), p. 8): the symmorphic
+    /// frieze group whose point group is the Laue class of the group, its point group with the
+    /// twofold rotation added: `p211` for the oblique groups, `p2mm` for the rectangular ones. A
+    /// group is symmorphic where with each operation (W, w) it holds (W, 0).
     ///
     /// # Panics
     ///
     /// Where not exactly one symmorphic frieze group has the Laue class, a fault of the crate.
     pub fn patterson_symmetry(self) -> FriezeGroup {
         *PATTERSON.get(self, |key| {
-            let mut laue = linear_parts(key.default_setting().operations());
-            for m in laue.clone() {
-                let negated = m.checked_neg().expect(DATA);
-                if !laue.contains(&negated) {
-                    laue.push(negated);
-                }
-            }
-            // Of the frieze groups whose linear parts are the Laue class, exactly one is
+            let laue = key.point_group().laue_class();
+            // Of the frieze groups whose point group is the Laue class, exactly one is
             // symmorphic, whatever the order of the catalogue.
             let candidates: Vec<FriezeGroup> = FriezeGroup::ALL
                 .iter()
                 .copied()
                 .filter(|g| {
                     let ops = g.default_setting().operations();
-                    let own = linear_parts(ops);
-                    let symmorphic = own.iter().all(|w| {
-                        ops.iter().any(|op| {
-                            op.linear_part() == w && *op.translation_part() == Vector::zero()
+                    let symmorphic = ops.iter().all(|op| {
+                        ops.iter().any(|o| {
+                            o.linear_part() == op.linear_part()
+                                && *o.translation_part() == Vector::zero()
                         })
                     });
-                    symmorphic && own.len() == laue.len() && laue.iter().all(|m| own.contains(m))
+                    symmorphic && g.point_group() == laue
                 })
                 .collect();
             match candidates[..] {

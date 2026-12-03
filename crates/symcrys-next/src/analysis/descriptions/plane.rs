@@ -1,8 +1,9 @@
-//! The descriptions of the operations of the plane groups and the plane point groups: what each
-//! operation is, its n and sense, the location of its symmetry element and its glide part, as ITA
-//! gives them in the block "Symmetry operations" of each plane group (ITA 2016 § 2.1.3.9,
-//! pp. 160–161; Chapter 2.2, pp. 176–192), and the data of the Seitz symbol of its linear part
-//! (Tables 1.4.2.4 and 1.4.2.5, p. 53). Exact, in the basis of the conventional cell.
+//! The descriptions of the operations of the plane groups, the plane point groups and the frieze
+//! groups: what each operation is, its n and sense, the location of its symmetry element and its
+//! glide part, as ITA gives them in the block "Symmetry operations" of each plane group (ITA 2016
+//! § 2.1.3.9, pp. 160–161; Chapter 2.2, pp. 176–192) and ITC Vol. E in that of each frieze group
+//! (Part 2, pp. 30–36), and the data of the Seitz symbol of its linear part (ITA 2016 Tables
+//! 1.4.2.4 and 1.4.2.5, p. 53). Exact, in the basis of the conventional cell.
 
 use super::{OperationDescription, OperationKind, Sense};
 use crate::catalogue::{Cache, FriezeGroup, PlaneGroup, PlanePointGroup, Setting};

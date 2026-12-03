@@ -210,7 +210,8 @@ fn positions(operations: &[AffineOp<2>], system: PlaneCrystalSystem) -> Vec<char
 /// The character of a set of symmetry directions: `m` where an operation is a reflection in a line
 /// normal to one of them, modulo the integer translations, `g` where one is a glide reflection in
 /// such a line, `1` otherwise. The normal of the line is the axis of the description of the
-/// operation.
+/// operation. It also serves the frieze groups, whose lattice is ℤa: their translations are (t, 0),
+/// so that w + Ww lies in (I + W)ℤ² exactly where it lies in (I + W)ℤa.
 pub(super) fn character(operations: &[AffineOp<2>], set: &[Uvw<2>]) -> char {
     let mut glide = false;
     for op in operations {

@@ -1,8 +1,9 @@
 //! The frieze groups are as ITC Vol. E (2nd ed., 2010) prints them: number, symbol, point group,
 //! crystal system, Patterson symmetry, symmetry operations, selected generators, general position
 //! and asymmetric unit of every frieze group as its page of Part 2 (pp. 30–36) prints them; the
-//! crystal systems and their point groups of Table 1.2.1.3 (p. 6); the symbols in the setting (ab)
-//! of Table 1.2.6.4 (p. 14); and the numbers and symbols of Table 1.2.17.1 (p. 20).
+//! crystal systems, their point groups and Laue groups of Table 1.2.1.3 (p. 6); the Patterson
+//! symmetries of Table 1.2.5.1(c) (p. 8); the symbols in the setting (ab) of Table 1.2.6.4 (p. 14);
+//! and the numbers and symbols of Table 1.2.17.1 (p. 20).
 
 mod common;
 
@@ -10,7 +11,7 @@ use std::collections::BTreeSet;
 
 use common::markdown::{Document, Section};
 use symcrys_next::analysis::{AffineOperationKind, Inequality};
-use symcrys_next::catalogue::{CatalogueKey, FriezeGroup, PlaneCrystalSystem};
+use symcrys_next::catalogue::{CatalogueKey, FriezeGroup, PlaneCrystalSystem, PlanePointGroup};
 use symcrys_next::math::{Matrix, Rational, Vector};
 use symcrys_next::op::{AffineOp, NonMagnetic};
 
@@ -161,13 +162,12 @@ fn every_frieze_group_is_as_its_page_of_part_2_prints_it() {
         assert_eq!(p.symbol.parse::<FriezeGroup>(), Ok(g));
         assert_eq!(g.point_group().to_string(), field("Point group"));
         assert_eq!(g.crystal_system(), system(field("System")));
-        // Vol. E writes the Patterson symmetry of p1 short, p2, for p211.
-        let patterson = field("Patterson symmetry");
-        let patterson = if patterson == "p2" { "p211" } else { patterson };
-        assert_eq!(
-            g.patterson_symmetry().to_string(),
-            patterson,
-            "{}",
+        // The headline of p1 writes its Patterson symmetry, p211 in Table 1.2.5.1(c), short: p2.
+        let patterson = g.patterson_symmetry().to_string();
+        let printed = field("Patterson symmetry");
+        assert!(
+            printed == patterson || (g, printed) == (FriezeGroup::P1, "p2"),
+            "{}: {printed}",
             p.symbol
         );
         // The general position, first row of the table of positions, in printed order.
@@ -227,7 +227,19 @@ fn the_crystal_systems_and_symbols_of_the_frieze_groups_are_as_the_tables_of_cha
         .remove(0);
     for row in &classification.rows {
         let s = system(&row[0]);
-        let points: BTreeSet<String> = row[1].split(", ").map(String::from).collect();
+        // The point groups, those in bold, the Laue groups, marked (L).
+        let marked: Vec<(&str, bool)> = row[1]
+            .split(", ")
+            .map(|g| {
+                g.strip_suffix(" (L)")
+                    .map_or((g, false), |name| (name, true))
+            })
+            .collect();
+        for &(name, laue) in &marked {
+            let point: PlanePointGroup = name.parse().unwrap();
+            assert_eq!(point.laue_class() == point, laue, "{name}");
+        }
+        let points: BTreeSet<String> = marked.iter().map(|&(g, _)| g.to_string()).collect();
         let members: Vec<FriezeGroup> = FriezeGroup::ALL
             .iter()
             .copied()
@@ -245,6 +257,31 @@ fn the_crystal_systems_and_symbols_of_the_frieze_groups_are_as_the_tables_of_cha
             .collect();
         assert_eq!(own, points, "{}", row[0]);
     }
+    // Table 1.2.5.1(c): the Patterson symmetry of each Laue class, with its number.
+    let patterson = document
+        .section("Table 1.2.5.1(c)")
+        .expect("Table 1.2.5.1(c)")
+        .tables()
+        .unwrap()
+        .remove(0);
+    let mut classes = BTreeSet::new();
+    for &g in FriezeGroup::ALL {
+        let laue = g.point_group().laue_class().to_string();
+        let row = patterson
+            .rows
+            .iter()
+            .find(|row| row[0] == laue)
+            .unwrap_or_else(|| panic!("{g}: no Laue class {laue}"));
+        assert_eq!(row[1], "p");
+        let symmetry = g.patterson_symmetry();
+        assert_eq!(
+            row[2],
+            format!("{symmetry} (F{})", symmetry.number()),
+            "{g}"
+        );
+        classes.insert(laue);
+    }
+    assert_eq!(classes.len(), patterson.rows.len());
     // Table 1.2.6.4: the symbol in the setting (ab), its subscript naming the setting.
     let settings = document
         .section("Table 1.2.6.4")
@@ -256,7 +293,7 @@ fn the_crystal_systems_and_symbols_of_the_frieze_groups_are_as_the_tables_of_cha
         assert_eq!(row[0], format!("F{}", g.number()));
         assert_eq!(row[1].parse::<FriezeGroup>(), Ok(g), "{}", row[1]);
         assert_eq!(row[1].replacen("pa", "p", 1), g.to_string());
-        // The setting (ba) is not held: its symbols name no group.
+        // The setting (bā) is not held: its symbols name no group.
         assert!(row[2].parse::<FriezeGroup>().is_err(), "{}", row[2]);
     }
     // Table 1.2.17.1: numbers and symbols.

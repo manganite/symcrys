@@ -1,9 +1,10 @@
 //! The symbols of the frieze groups, written from their operations and read back.
 //!
-//! A symbol of a frieze group (ITC Vol. E, 2nd ed., 2010, § 1.2.3 and Table 1.2.17.1, p. 20) is
-//! the lattice letter `p`, then the highest order of a rotation and one character for each of the
-//! directions \[10\] and \[01\]: `m` where a reflection has its line normal to it, `g` where only a
-//! glide reflection has, `1` otherwise. The group without symmetry is `p1`. Vol. E prints the
+//! A symbol of a frieze group (ITC Vol. E § 1.2.4 and Table 1.2.4.1(b), pp. 7–8) is the lattice
+//! letter `p`, then the highest order of a rotation and one character for each of the directions
+//! \[10\] and \[01\]: `m` where a reflection has its line normal to it, `g` where only a glide
+//! reflection has, `1` otherwise. The group without symmetry, `p1`, has one entry after the
+//! lattice letter. The symbols are those of Table 1.2.17.1 (p. 20). Vol. E prints the
 //! lattice letter as a script 𝓅; it is written `p`, and the symbol `pa2mg` of Table 1.2.6.4, which
 //! names the setting (ab) by the subscript a, is read as the same group.
 
@@ -78,7 +79,7 @@ impl FromStr for FriezeGroup {
     /// # Errors
     ///
     /// [`Error::Parse`] for a symbol of no frieze group in the setting (ab): `P2mg`, `p2gm` (the
-    /// group p2mg in the setting (ba), `pb2gm`), `pm`.
+    /// group p2mg in the setting (bā), `pb2gm`), `pm`.
     fn from_str(text: &str) -> Result<Self> {
         let compacted = compact(text);
         let name = compacted
