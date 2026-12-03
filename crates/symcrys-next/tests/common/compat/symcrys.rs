@@ -18,10 +18,11 @@ use symcrys_next::{
 };
 
 use super::{
-    Answer, CRYSTAL_SYSTEMS, Reply, SETTING_KEYS, arg, axes_name, cartesian_group, count,
-    crystal_family_name, crystal_system, crystal_system_name, field, integer, integer_matrix,
-    integers, js_json, js_number, key, lattice_system, lattice_system_name, list, matrix, number,
-    numbers, refuse, rows, setting, text, tolerance, unique_axis_name,
+    Answer, CRYSTAL_SYSTEMS, Reply, SETTING_KEYS, arg, axes_name, cartesian_group, check_fields,
+    count, crystal_family_name, crystal_system, crystal_system_name, field, integer,
+    integer_matrix, integers, js_json, js_number, key, lattice_system, lattice_system_name, list,
+    matrix, number, numbers, refuse, rows, setting, text, tolerance, unique_axis_name,
+    unknown_fields,
 };
 
 /// The answer of the crate to a call of an export of `symcrys`; `None` for an export the layer
@@ -306,8 +307,8 @@ fn setting_lattice(s: Setting<CrystalClass>) -> Lattice<3> {
 /// Indices as numbers, for the functions of a lattice: exact, or refused above 2⁵³ in magnitude,
 /// where a double does not hold every integer.
 fn float(indices: [i64; 3]) -> Result<[f64; 3], Answer> {
-    const EXACT: i64 = 1 << 53;
-    if indices.iter().all(|x| (-EXACT..=EXACT).contains(x)) {
+    // Safe integers of JavaScript: below 2⁵³ in magnitude.
+    if indices.iter().all(|x| x.unsigned_abs() < 1 << 53) {
         #[allow(clippy::cast_precision_loss)]
         Ok(indices.map(|x| x as f64))
     } else {
@@ -463,13 +464,16 @@ fn orbit(k: &Value, input: &Value, options: &Value) -> Reply {
     match direction_input(input)? {
         DirectionInput::Uvw(u) => Ok(orbit_entries(&s.orbit(u)?, "uvw")),
         DirectionInput::Hkl(h) => Ok(orbit_entries(&s.orbit(h)?, "hkl")),
-        // symcrys refuses it; the crate answers (`orbit_with`).
-        DirectionInput::Cartesian(v) => {
-            s.orbit_with(Vector::new(v), Tolerance::default())?;
-            Err(Answer::Deviation(
+        // symcrys refuses it; the crate answers (`orbit_with`) where it can.
+        DirectionInput::Cartesian(v) => match s.orbit_with(Vector::new(v), Tolerance::default()) {
+            Ok(_) => Err(Answer::Deviation(
                 "A Cartesian direction on a setting of a point group",
-            ))
-        }
+            )),
+            Err(_) => Err(refuse(
+                "orbit gives faces or lattice directions, exactly; for a Cartesian vector use \
+                 orbitOf with the operations of the key",
+            )),
+        },
     }
 }
 
@@ -616,6 +620,11 @@ fn residual_operations(ops: &Value, basis: &Value, options: &Value) -> Reply {
 fn spec(v: &Value) -> Result<TensorSpec, Answer> {
     if let Value::String(name) = v {
         return Ok(name.parse::<TensorProperty>()?.spec());
+    }
+    if let Some(first) = unknown_fields(v, &["rank", "kind", "timeParity", "intrinsic"]).first() {
+        return Err(refuse(format!(
+            "Unknown field {first} of a tensor specification (rank, kind, timeParity, intrinsic)"
+        )));
     }
     match field(v, "timeParity") {
         Value::Null => {}
@@ -838,6 +847,11 @@ fn lattice(basis: &Value) -> Result<Lattice<3>, Answer> {
 }
 
 fn parameters(v: &Value) -> Result<CellParameters, Answer> {
+    check_fields(
+        v,
+        &["a", "b", "c", "alpha", "beta", "gamma"],
+        "latticeFromParameters: the record of the parameters",
+    )?;
     let n = |name: &str| number(field(v, name));
     Ok(CellParameters {
         a: n("a")?,
@@ -861,6 +875,11 @@ fn lattice_parameters(basis: &Value) -> Reply {
 }
 
 fn is_valid_cell(angles: &Value, options: &Value) -> Reply {
+    check_fields(
+        angles,
+        &["alpha", "beta", "gamma", "a", "b", "c"],
+        "isValidCell: the record of the angles",
+    )?;
     let n = |name: &str| number(field(angles, name));
     let angles = CellAngles {
         alpha: n("alpha")?,
@@ -890,8 +909,14 @@ pub fn cell(lattice: BravaisLattice, fields: &Value) -> Result<LatticeCell, Answ
     let centring = name("centring")?;
     let setting = name("setting")?;
     let no_cell = || refuse(format!("no {lattice} cell {fields}"));
+    if !unknown_fields(fields, cell_fields(lattice)).is_empty() {
+        return Err(no_cell());
+    }
     Ok(match lattice {
         L::MP | L::MS => {
+            if !matches!(centring, None | Some("P")) {
+                return Err(no_cell());
+            }
             let m = MonoclinicCell {
                 unique_axis: name("uniqueAxis")?.map_or(Ok(UniqueAxis::default()), str::parse)?,
                 cell_choice: match field(fields, "cellChoice") {
@@ -957,8 +982,25 @@ pub fn cell(lattice: BravaisLattice, fields: &Value) -> Result<LatticeCell, Answ
                 LatticeCell::CF(c)
             }
         }
-        L::AP | L::CP => lattice.conventional_cell(),
+        L::AP | L::CP => match centring {
+            None | Some("P") => lattice.conventional_cell(),
+            _ => return Err(no_cell()),
+        },
     })
+}
+
+/// The fields a cell of the lattice takes (symcrys `fieldsOf`).
+fn cell_fields(lattice: BravaisLattice) -> &'static [&'static str] {
+    use BravaisLattice as L;
+    match lattice {
+        L::MP => &["uniqueAxis", "cellChoice", "centring"],
+        L::MS => &["uniqueAxis", "cellChoice"],
+        L::OS => &["setting"],
+        L::OP | L::OI | L::OF => &["setting", "centring"],
+        L::TP | L::TI | L::HP => &["centring", "cell"],
+        L::HR => &["axes", "cell", "setting", "centring"],
+        _ => &["centring"],
+    }
 }
 
 /// A cell of the hexagonal lattice hP by its centring and index.
@@ -1019,6 +1061,19 @@ type Map3 = fn(&CoordinateChange<3>, &Vector<f64, 3>) -> symcrys_next::Result<Ve
 /// A change of coordinates and the quantities it changes: the inverse, and each kind of quantity
 /// given, the operations exactly.
 fn change_of_coordinates(transformation: &Value, quantities: &Value, options: &Value) -> Reply {
+    const WHO: &str = "changeOfCoordinates";
+    const QUANTITIES: [&str; 5] = ["points", "directions", "planes", "metric", "operations"];
+    if let Some(k) = unknown_fields(transformation, &["linearPart", "originShift"]).first() {
+        return Err(refuse(format!(
+            "{WHO}: unknown field {k} of the transformation (linearPart, originShift)"
+        )));
+    }
+    if let Some(k) = unknown_fields(quantities, &QUANTITIES).first() {
+        return Err(refuse(format!(
+            "{WHO}: unknown quantity {k} ({})",
+            QUANTITIES.join(", ")
+        )));
+    }
     let linear = Matrix::new(matrix::<3>(field(transformation, "linearPart"))?);
     let shift = match field(transformation, "originShift") {
         Value::Null => [0.0; 3],
@@ -1051,7 +1106,13 @@ fn change_of_coordinates(transformation: &Value, quantities: &Value, options: &V
     if let Value::Array(ops) = field(quantities, "operations") {
         out["operations"] = ops
             .iter()
-            .map(|o| {
+            .enumerate()
+            .map(|(n, o)| {
+                check_fields(
+                    o,
+                    &["matrix", "translation", "cartesian", "timeReversal"],
+                    &format!("{WHO}: operation {n}"),
+                )?;
                 let w = match field(o, "translation") {
                     Value::Null => [0.0; 3],
                     t => numbers(t)?,

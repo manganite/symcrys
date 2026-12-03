@@ -54,8 +54,9 @@ pub type Reply = Result<Value, Answer>;
 pub fn call(entry: &str, name: &str, args: Option<&[Value]>) -> Option<Answer> {
     let reply = match entry {
         "symcrys" => {
-            let checked = symcrys::options_of(name)
-                .map_or(Ok(()), |(i, keys)| check_options(name, arg(args, i), keys));
+            let checked = symcrys::options_of(name).map_or(Ok(()), |(i, keys)| {
+                check_options(name, args.and_then(|a| a.get(i)), keys)
+            });
             match checked {
                 Ok(()) => symcrys::call(name, args)?,
                 Err(refusal) => Err(refusal),
@@ -94,7 +95,8 @@ pub fn js_number(x: f64) -> String {
     }
 }
 
-/// A JSON value as JavaScript's `JSON.stringify` writes it: no spaces, numbers as [`js_number`].
+/// A JSON value as JavaScript's `JSON.stringify` writes it: no spaces, numbers as [`js_number`];
+/// the keys of an object in the order of their names, as `serde_json` reads them.
 pub fn js_json(v: &Value) -> String {
     match v {
         Value::Number(n) => match (n.as_i64(), n.as_u64(), n.as_f64()) {
@@ -263,13 +265,14 @@ pub fn integer_matrix<const N: usize>(v: &Value) -> Result<[[i64; N]; N], Answer
 /// The option keys `setting`, `axes`, `uniqueAxis` (symcrys `SETTING_KEYS`).
 pub const SETTING_KEYS: &[&str] = &["setting", "axes", "uniqueAxis"];
 
-/// Refuses an option object of `name` that is no object or has a key not among `keys`, with
-/// symcrys's message (`checkOptions`); `null` is no options.
-pub fn check_options(name: &str, options: &Value, keys: &[&str]) -> Result<(), Answer> {
+/// Refuses an option object of `name` that is no object (`null` too) or has a key not among `keys`,
+/// with symcrys's message (`checkOptions`); options left out are none. Unknown keys are named in
+/// the order of their names, as `serde_json` reads an object, where symcrys names them as given.
+pub fn check_options(name: &str, options: Option<&Value>, keys: &[&str]) -> Result<(), Answer> {
     let shown = keys.join(", ");
     match options {
-        Value::Null => Ok(()),
-        Value::Object(o) => {
+        None => Ok(()),
+        Some(Value::Object(o)) => {
             let unknown: Vec<String> = o
                 .keys()
                 .filter(|k| !keys.contains(&k.as_str()))
@@ -284,11 +287,37 @@ pub fn check_options(name: &str, options: &Value, keys: &[&str]) -> Result<(), A
                 )))
             }
         }
-        other => Err(refuse(format!(
+        Some(other) => Err(refuse(format!(
             "{name} takes its options as an object {{ {shown} }}, not {}",
             js_json(other)
         ))),
     }
+}
+
+/// The fields of a record not among `fields`, each as a JSON string, in the order of their names;
+/// none for a value that is no object.
+pub fn unknown_fields(record: &Value, fields: &[&str]) -> Vec<String> {
+    record.as_object().map_or_else(Vec::new, |o| {
+        o.keys()
+            .filter(|k| !fields.contains(&k.as_str()))
+            .map(|k| Value::String(k.clone()).to_string())
+            .collect()
+    })
+}
+
+/// Refuses a record with a field not among `fields`, with symcrys's message (`checkFields`);
+/// `what` names the record.
+pub fn check_fields(record: &Value, fields: &[&str], what: &str) -> Result<(), Answer> {
+    let unknown = unknown_fields(record, fields);
+    if unknown.is_empty() {
+        return Ok(());
+    }
+    Err(refuse(format!(
+        "{what} has the unknown field{} {} (it takes {})",
+        if unknown.len() > 1 { "s" } else { "" },
+        unknown.join(", "),
+        fields.join(", ")
+    )))
 }
 
 /// The field `name` of an option object, `null` where the object or the field is absent.
@@ -309,7 +338,13 @@ pub fn tolerance<K: ToleranceKind>(options: &Value) -> Result<Tolerance<K>, Answ
 pub fn cartesian_operations(v: &Value) -> Result<Vec<CartesianOp>, Answer> {
     list(v)?
         .iter()
-        .map(|o| {
+        .enumerate()
+        .map(|(i, o)| {
+            check_fields(
+                o,
+                &["matrix", "cartesian", "timeReversal"],
+                &format!("Operation {i}"),
+            )?;
             Ok(CartesianOp::new(
                 matrix::<3>(field(o, "cartesian"))?,
                 NonMagnetic,
@@ -448,8 +483,10 @@ where
         Value::Null => None,
         v => Some(text(v)?.parse::<UniqueAxis>()?),
     };
-    if axes.is_some() && unique.is_some() {
-        return Err(refuse("both axes and a unique axis"));
+    if let (Some(a), Some(u)) = (axes, unique) {
+        // No group takes both: the crate refuses the one that does not apply.
+        let _ = k.setting_with_axes(a)?;
+        let _ = k.setting_with_unique_axis(u)?;
     }
     match field(options, "setting") {
         Value::Null => Ok(match (axes, unique) {

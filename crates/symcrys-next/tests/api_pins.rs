@@ -281,6 +281,37 @@ fn the_layer_refuses_options_symcrys_refuses_and_reads_the_others_through_the_cr
         call("rotateTensor", json!([[1, 0, 0], tilted, spec])),
         Some(Answer::Error(_))
     ));
+    // Options given as null, and fields a record does not take, are refused.
+    assert!(matches!(
+        call("operations", json!(["2", null])),
+        Some(Answer::Error(_))
+    ));
+    assert!(matches!(
+        call("operations", json!(["2"])),
+        Some(Answer::Value(_))
+    ));
+    assert_eq!(
+        call(
+            "tensorForm",
+            json!(["mmm", { "rank": 2, "kind": "polar", "intrinsic": "none", "timeparity": "odd" }])
+        ),
+        Some(Answer::Error(
+            "Unknown field \"timeparity\" of a tensor specification (rank, kind, timeParity, \
+             intrinsic)"
+                .into()
+        ))
+    );
+    assert!(matches!(
+        call(
+            "changeOfCoordinates",
+            json!([{ "linearPart": [[1, 0, 0], [0, 1, 0], [0, 0, 1]], "originshift": [0, 0, 0] }, {}])
+        ),
+        Some(Answer::Error(_))
+    ));
+    assert!(matches!(
+        call("cellTransformation", json!(["cP", { "centring": "F" }, {}])),
+        Some(Answer::Error(_))
+    ));
     // The orbit of a Cartesian direction on a key is a recorded deviation.
     assert_eq!(
         call("orbit", json!(["mmm", { "cartesian": [1, 0, 0] }])),
