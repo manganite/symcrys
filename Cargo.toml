@@ -61,3 +61,8 @@ workspace = true
 [[bench]]
 name = "catalogue"
 harness = false
+
+# The tests build with the optimisations of level 1, which run them several times faster; overflow
+# checks and debug assertions stay on, as `test` inherits them from `dev`.
+[profile.test]
+opt-level = 1
