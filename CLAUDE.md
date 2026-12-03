@@ -99,7 +99,12 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   `fmt`, `clippy`, `test`, `test (all features)`, `doc` and `package` (the published crate
   `symcrys`); job `msrv`: build and test with the `rust-version` of `Cargo.toml`. A report names
   all seven with their result, a skipped one as skipped. Not a gate: `coverage` (a report of
-  untested paths, no percentage to reach). The commands: `README.md`, "Development".
+  untested paths, no percentage to reach), run on demand. The commands: `README.md`,
+  "Development".
+- **Actions minutes are limited** (a private repository). The gates run locally before a push; a
+  branch of a pull request is pushed once per round of work or of review, not after every commit.
+  CI runs on pull requests and on demand, not again on `main` after a merge (a pull request is
+  merged only up to date with `main`), and a newer push cancels the run it makes obsolete.
 - **Review by an independent agent** on every pull request, before it is merged or reported to
   the maintainer: an agent that does not know the work gets only repository, branch and purpose,
   and checks the diff for errors, edge cases, contradictions with `GUIDE.md` and this file, and

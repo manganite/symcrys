@@ -1,9 +1,16 @@
 name: CI
 
+# On every pull request, and on demand. Not again on `main` after a merge: a pull request is
+# merged only up to date with `main`, so its run already tested the merged code. Actions minutes
+# of the private repository are limited.
 on:
-  push:
-    branches: ['main']
   pull_request:
+  workflow_dispatch:
+
+# A newer push to the same pull request cancels the run it makes obsolete.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -15,6 +22,7 @@ jobs:
   # The gates, in this order, on stable Rust (CLAUDE.md, "Git and pull requests").
   gates:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,6 +52,7 @@ jobs:
   # The oldest Rust the crate claims (`rust-version` in Cargo.toml), so that the claim stays true.
   msrv:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -60,9 +69,12 @@ jobs:
         run: cargo test --workspace --all-features --locked
 
   # The coverage of the crate by the tests: a report kept as the artefact "coverage", to see which
-  # paths no test reaches. Not a gate: no percentage is required.
+  # paths no test reaches. Not a gate: no percentage is required; it runs on demand only
+  # (Actions → CI → Run workflow).
   coverage:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
