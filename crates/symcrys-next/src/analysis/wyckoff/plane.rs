@@ -160,7 +160,8 @@ impl<const N: usize> AffineWyckoffPosition<N> {
 const FIRST_POINTS: &[(PlaneGroup, &[&str])] = &[(PlaneGroup::C2mm, &["0,1/2", "1/4,1/4"])];
 
 /// The positions are computed from small exact data.
-const DATA: &str = "the Wyckoff positions of a plane group are computed from small exact data";
+const DATA: &str =
+    "the Wyckoff positions of a group of the plane are computed from small exact data";
 
 /// The Wyckoff positions of a group of the plane with the orbits of their elements.
 pub(crate) struct Positions {
@@ -189,7 +190,7 @@ type LineKey = (usize, usize, i64, usize, Rational);
 /// The order of the special positions after the multiplicity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Order {
-    /// A point position, by the point of its orbit lowest by x, then y, in [0, 1).
+    /// A point position, by the point of its orbit lowest by x, then y, modulo the lattice.
     Point([Rational; 2]),
     /// A line position, by the least key of its lines.
     Line(LineKey),

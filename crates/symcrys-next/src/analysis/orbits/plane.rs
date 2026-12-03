@@ -1,7 +1,7 @@
 //! Site symmetry, orbits and Wyckoff positions of the points of a plane group, modulo the lattice
 //! ℤ², and of a frieze group, modulo the lattice ℤa, in the basis of the conventional cell (symcrys
-//! `docs/conventions.md`, "Plane groups", "Points"; for the frieze groups the same rules with y
-//! kept as it is).
+//! `docs/conventions.md`, "Plane groups", "Points"; for the frieze groups the convention of this
+//! crate, the same rules with y kept as it is).
 //!
 //! An exact point is decided exactly. A point in floating point is set onto the Wyckoff position
 //! it lies on within a tolerance, per coordinate modulo the lattice: the most special position
@@ -96,10 +96,10 @@ pub struct AffineSiteSymmetry<const N: usize, P> {
     /// Per operation (W, w), in the same order, the lattice translation t with W·x + w + t = x:
     /// the operations of the site-symmetry group are (W, w + t).
     pub translations: Vec<Vector<i64, N>>,
-    /// The number of points equivalent to it in the cell of the lattice ℤᴺ of the group, the
-    /// centring included (for a caller's group in a supercell, every translation besides ℤᴺ; for a
-    /// frieze group per period a of its lattice ℤa): the order of the group modulo its lattice
-    /// divided by that of the site symmetry.
+    /// The number of points equivalent to it per cell of the lattice of the group, the centring
+    /// included: of ℤᴺ for a plane group and a caller's group (in a supercell, every translation
+    /// besides ℤᴺ), per period a of ℤa for a frieze group. The order of the group modulo its
+    /// lattice divided by that of the site symmetry.
     pub multiplicity: usize,
     /// Whether it lies in the general position: its site symmetry is the identity alone.
     pub general: bool,
@@ -454,10 +454,13 @@ impl Setting<FriezeGroup> {
     }
 
     /// The site symmetry of a point in floating point, with its Wyckoff position decided within
-    /// `tolerance` as for a plane group
-    /// ([`Setting::<PlaneGroup>::site_symmetry_with`](crate::catalogue::Setting::site_symmetry_with)),
-    /// modulo ℤa: the distance along a is that to the nearest translate, the distance along b the
-    /// plain one, both in the basis (a, b).
+    /// `tolerance`, modulo ℤa: the point is set onto the most special position within the
+    /// tolerance (the smallest multiplicity), of those of equal multiplicity the nearest, and where
+    /// equally near the one whose point the given one is set onto is least, by x, then by y. The
+    /// distance is taken per coordinate in the basis (a, b): along a to the nearest translate,
+    /// along b the plain one. Onto a rotation point the point is set to it; onto a mirror line its
+    /// fixed coordinate is set so and the other kept. Every decision is exact for the numbers
+    /// given, as for a plane group.
     ///
     /// # Errors
     ///

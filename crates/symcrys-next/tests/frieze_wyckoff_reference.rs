@@ -129,6 +129,24 @@ fn every_printed_position_holds_the_points_its_coordinates_name_with_their_orbit
                     at_parameters(&w, &t)
                 })
                 .collect();
+            // The operations of the position fix its first coordinates, and only they, modulo ℤa.
+            let fixing: Vec<usize> = (0..setting.operations().len())
+                .filter(|&i| {
+                    let d = setting.operations()[i]
+                        .point(&printed[0])
+                        .unwrap()
+                        .checked_sub(&printed[0])
+                        .unwrap();
+                    d[0].is_integer() && d[1] == Rational::ZERO
+                })
+                .collect();
+            let first = setting.wyckoff_position(printed[0]).unwrap();
+            assert_eq!(
+                first.site_symmetry_operations(),
+                fixing.as_slice(),
+                "{group} {}",
+                row[1]
+            );
             for point in &printed {
                 let position = setting.wyckoff_position(*point).unwrap();
                 assert_eq!(position.letter().to_string(), row[1], "{group} {point:?}");

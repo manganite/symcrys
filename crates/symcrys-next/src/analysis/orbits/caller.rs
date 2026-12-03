@@ -330,8 +330,7 @@ pub(crate) enum Element {
 
 /// The mirror lines n·x = s with the step of the lattice, s reduced modulo it.
 fn line(normal: [i128; 2], s: &BigFraction, translations: Translations) -> Element {
-    let n = normal.map(|x| i64::try_from(x).expect("a normal of a group of the plane is small"));
-    let step = i128::from(translations.step(n));
+    let step = translations.step(normal);
     let constant = if step == 0 {
         s.clone()
     } else {
@@ -475,8 +474,8 @@ pub(crate) fn nearest_integers(x: &BigFraction) -> Vec<BigInt> {
 /// The points per coordinate of the lines n·x = c + m·p nearest to q, with their distance
 /// |n·q − c − m·p|/‖n‖₁: onto a line along an axis the point with the other coordinate of q, onto
 /// another line q moved by the same amount along both axes; both translates where two are equally
-/// near. The step p is 1 in ℤ², and 0 for a line without translates. The points are not reduced
-/// modulo the lattice.
+/// near. The step p is that of the lattice for n ([`Translations::step`]): 1 in ℤ², |n₀| in ℤa,
+/// and 0 for a line without translates. The points are not reduced modulo the lattice.
 pub(crate) fn onto_lines(
     normal: [i128; 2],
     constant: &BigFraction,
@@ -574,12 +573,14 @@ fn fixes(op: &AffineOp<2>, x: &[BigFraction; 2], translations: Translations) -> 
     })
 }
 
-/// The site symmetry of a point in floating point under the elements `ops` of a group modulo ℤ²
-/// (symcrys `docs/conventions.md`, "Plane groups"): of the symmetry elements of the operations
-/// whose distance to the point, per coordinate modulo the lattice, is below the tolerance, the
-/// one fixed by the most operations, of those fixed by equally many the nearest; the plane, fixed
-/// by the identity, always qualifies. Of candidates equally near, the one whose point the given
-/// one is set onto is least in [0, 1)², by x, then by y: a rule of the points alone, so that the
+/// The site symmetry of a point in floating point under the elements `ops` of a group modulo its
+/// lattice, ℤ² or ℤa (symcrys `docs/conventions.md`, "Plane groups"; for the frieze groups the
+/// convention of this crate): of the symmetry elements of the operations whose distance to the
+/// point, per coordinate modulo the lattice (along a coordinate that is not periodic the plain
+/// distance), is below the tolerance, the one fixed by the most operations, of those fixed by
+/// equally many the nearest; the plane, fixed by the identity, always qualifies. Of candidates
+/// equally near, the one whose point the given one is set onto, modulo the lattice, is least, by
+/// x, then by y: a rule of the points alone, so that the
 /// answer does not depend on the order of the operations. The lattice translations are computed
 /// for the candidate chosen only.
 ///

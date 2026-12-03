@@ -239,7 +239,7 @@ fn a_frieze_point_is_taken_modulo_a_only() {
     let orbit = p11m.orbit(up).unwrap();
     assert_eq!(orbit.len(), 2);
     assert_eq!(orbit[1].image, Vector::new([r(1, 4), r(-1, 1)]));
-    // In floating point 10⁻¹⁷ below y = 1 is as far from the line as y = 1; 10⁻¹⁷ above y = 0 is
+    // In floating point 10⁻¹⁶ below y = 1 is as far from the line as y = 1; 10⁻¹⁷ above y = 0 is
     // on it.
     let below_one = p11m.site_symmetry(Vector::new([0.3, 1.0 - 1e-16])).unwrap();
     assert!(below_one.general);
@@ -303,9 +303,9 @@ fn a_frieze_point_far_out_or_tiny_along_b_is_decided_exactly() {
     let far = p211.orbit(Vector::new([0.5, 1e200])).unwrap();
     assert_eq!(far.len(), 2);
     assert_eq!(far[1].image, Vector::new([0.5, -1e200]));
-    // y = 10⁻²⁰⁰ and the subnormal 5·10⁻³²⁴ lie on the twofold point 1/2,0 at the default
-    // tolerance; below them, at the least normal tolerance, the subnormal is still on it, 10⁻³⁰⁰
-    // not.
+    // y = 10⁻²⁰⁰ and the subnormal 5·10⁻³²⁴ lie on the twofold point 1/2,0 of p211 at the
+    // default tolerance. At the least normal tolerance, below 10⁻³⁰⁰, the subnormal lies on the
+    // mirror line y = 0 of p11m and 10⁻³⁰⁰ does not.
     let p11m = FriezeGroup::P11m.default_setting();
     for y in [1e-200, 5e-324] {
         let site = p211.site_symmetry(Vector::new([0.5, y])).unwrap();
@@ -332,6 +332,12 @@ fn a_frieze_point_far_out_or_tiny_along_b_is_decided_exactly() {
         orbit[1].image,
         Vector::new([Rational::ZERO, r(-i64::MAX, 1)])
     );
+    // x = (q − 1)/q with q = 2⁶³ − 1: x + 1/2 of p11g has the denominator 2q, beyond i64, which
+    // the site symmetry does not need and the orbit does.
+    let p11g = FriezeGroup::P11g.default_setting();
+    let x = Vector::new([r(i64::MAX - 1, i64::MAX), Rational::ZERO]);
+    assert!(p11g.site_symmetry(x).unwrap().general);
+    assert!(matches!(p11g.orbit(x), Err(Error::Overflow { .. })));
 }
 
 #[test]

@@ -42,7 +42,7 @@ impl Translations {
 
     /// The step of the values n·s for the lattice translations s and a primitive row n: every
     /// multiple of it, 0 where n·s is 0 for all of them. In ℤ² it is 1; in ℤa it is |n₀|.
-    pub(crate) fn step(self, normal: [i64; 2]) -> i64 {
+    pub(crate) fn step(self, normal: [i128; 2]) -> i128 {
         match self {
             Self::Plane => 1,
             Self::Frieze => normal[0].abs(),
@@ -89,7 +89,8 @@ impl PlaneElement {
         };
         let constant = constant.checked_div(Rational::integer(g * sign)?)?;
         let normal = primitive.map(|x| x * sign);
-        let step = translations.step(normal);
+        let step = i64::try_from(translations.step(normal.map(i128::from)))
+            .expect("the step of a primitive row of i64 fits in i64");
         let constant = if step == 0 {
             constant
         } else {
