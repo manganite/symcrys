@@ -331,9 +331,7 @@ fn a_basis_of_fibonacci_shears_is_reduced_in_integers_without_growth() {
             [x * f1, x * (f1 + f0)],
             [x * f0 * 1.000_000_1, x * f1 + 0.7 * x],
         ];
-        let Ok(lattice) = Lattice::new(Matrix::new(m)) else {
-            continue;
-        };
+        let lattice = Lattice::new(Matrix::new(m)).unwrap();
         let start = std::time::Instant::now();
         let found = p2
             .wyckoff_distances_with(
