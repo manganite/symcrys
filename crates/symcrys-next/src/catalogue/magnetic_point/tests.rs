@@ -74,3 +74,18 @@ fn setting_indices_outside_the_range_are_refused() {
     );
     assert_eq!(group.setting(6).unwrap().index(), 6);
 }
+
+#[test]
+fn a_printed_spelling_of_a_key_names_every_setting_whose_symbol_the_key_is() {
+    use crate::lattice::UniqueAxis;
+    // 21'/m is the printed spelling of the key 2/m1', the short symbol of all three settings of
+    // the grey group; each unique axis chooses one of them, as the key itself does.
+    let grey: MagneticPointGroup = "2/m1'".parse().unwrap();
+    for axis in [UniqueAxis::A, UniqueAxis::B, UniqueAxis::C] {
+        let by_key = grey.setting_named_with_unique_axis("2/m1'", axis).unwrap();
+        let by_spelling = grey.setting_named_with_unique_axis("21'/m", axis).unwrap();
+        assert_eq!(by_spelling, by_key, "{axis}");
+        assert_eq!(by_spelling.unique_axis(), Some(axis));
+    }
+    assert!(grey.setting_named("21'/m").unwrap().is_default());
+}

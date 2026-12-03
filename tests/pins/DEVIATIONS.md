@@ -340,3 +340,11 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   words; the crate gives the specification (`TensorProperty::spec`, `MagneticTensorProperty::spec`)
   and holds no description, which is presentation and stays in the applications (GUIDE.md §1).
   Covered by `crates/symcrys-next/tests/api_pins.rs`.
+- The setting a symbol names (`setting_named`, `setting_named_with_axes`,
+  `setting_named_with_unique_axis`) reads the symbol as reading the group does:
+  a Shubnikov symbol that reads as another group in Hermann–Mauguin is refused,
+  for −6 on both surfaces in each spelling with the overbar after the digit
+  (`6̅`, `6̄`, `6¯`, which is −3 in Shubnikov's notation), as
+  symcrys's `findPointGroup` refuses it, where symcrys's choice of a setting by
+  `{setting: '6̅'}` accepts it. Covered by
+  `crates/symcrys-next/src/catalogue/point/tests.rs`.
