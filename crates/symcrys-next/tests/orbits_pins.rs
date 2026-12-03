@@ -1,11 +1,12 @@
-//! Site symmetry and orbits of lattice directions and faces give what symcrys gives: every pin of
-//! `siteSymmetry` and `orbit` with `{ uvw }` or `{ hkl }` of both point-group entry points, for the
-//! setting chosen by index. Not compared here: the Cartesian direction of a site symmetry and the
-//! pins with `{ cartesian }`, which need a lattice basis.
+//! Site symmetry and orbits of lattice directions and faces of the magnetic point groups give what
+//! symcrys gives: every pin of `siteSymmetry` and `orbit` with `{ uvw }` or `{ hkl }` of
+//! `symcrys/magnetic`, for the setting chosen by index. Not compared here: the Cartesian direction of
+//! a site symmetry and the pins with `{ cartesian }`, which need a lattice basis. The entry point
+//! `symcrys` is replayed by `api_pins.rs`.
 
 mod common;
 
-use common::keys::{class, find_group};
+use common::keys::find_group;
 use common::pins::{Outcome, api_pins};
 use serde_json::Value;
 use symcrys_next::{Direction, Hkl, OrbitEntry, SiteSymmetry, Uvw};
@@ -48,17 +49,16 @@ fn check_orbit<D: Direction>(orbit: &[OrbitEntry<D>], pinned: &Value, field: &st
 }
 
 #[test]
-fn every_pinned_site_symmetry_and_orbit_of_a_direction_or_face_is_that_of_symcrys() {
+fn every_pinned_site_symmetry_and_orbit_of_a_direction_or_face_of_a_magnetic_group_is_that_of_symcrys()
+ {
     let mut counts = std::collections::BTreeMap::<(String, String, String), usize>::new();
     for pin in api_pins() {
         if !matches!(pin.name.as_str(), "siteSymmetry" | "orbit") {
             continue;
         }
-        let magnetic = match pin.entry.as_str() {
-            "symcrys" => false,
-            "symcrys/magnetic" => true,
-            _ => continue,
-        };
+        if pin.entry != "symcrys/magnetic" {
+            continue;
+        }
         let args = pin.args.as_ref().unwrap();
         let input = args[1].as_object().unwrap();
         let Some((field, value)) = input.iter().next() else {
@@ -74,29 +74,21 @@ fn every_pinned_site_symmetry_and_orbit_of_a_direction_or_face_is_that_of_symcry
             panic!("{what}: an error")
         };
         let d = triple(value);
-        macro_rules! compare {
-            ($setting:expr) => {
-                match (pin.name.as_str(), field.as_str()) {
-                    ("siteSymmetry", "uvw") => {
-                        check_site(&$setting.site_symmetry(Uvw(d)).unwrap(), pinned, &what)
-                    }
-                    ("siteSymmetry", "hkl") => {
-                        check_site(&$setting.site_symmetry(Hkl(d)).unwrap(), pinned, &what)
-                    }
-                    ("orbit", "uvw") => {
-                        check_orbit(&$setting.orbit(Uvw(d)).unwrap(), pinned, "uvw", &what)
-                    }
-                    ("orbit", "hkl") => {
-                        check_orbit(&$setting.orbit(Hkl(d)).unwrap(), pinned, "hkl", &what)
-                    }
-                    _ => panic!("{what}"),
-                }
-            };
-        }
-        if magnetic {
-            compare!(find_group(key).unwrap().setting(index).unwrap());
-        } else {
-            compare!(class(key).unwrap().setting(index).unwrap());
+        let setting = find_group(key).unwrap().setting(index).unwrap();
+        match (pin.name.as_str(), field.as_str()) {
+            ("siteSymmetry", "uvw") => {
+                check_site(&setting.site_symmetry(Uvw(d)).unwrap(), pinned, &what);
+            }
+            ("siteSymmetry", "hkl") => {
+                check_site(&setting.site_symmetry(Hkl(d)).unwrap(), pinned, &what);
+            }
+            ("orbit", "uvw") => {
+                check_orbit(&setting.orbit(Uvw(d)).unwrap(), pinned, "uvw", &what);
+            }
+            ("orbit", "hkl") => {
+                check_orbit(&setting.orbit(Hkl(d)).unwrap(), pinned, "hkl", &what);
+            }
+            _ => panic!("{what}"),
         }
         *counts
             .entry((pin.entry.clone(), pin.name.clone(), field.clone()))
@@ -104,17 +96,6 @@ fn every_pinned_site_symmetry_and_orbit_of_a_direction_or_face_is_that_of_symcry
     }
     let n =
         |e: &str, name: &str, f: &str| counts[&(e.to_string(), name.to_string(), f.to_string())];
-    assert_eq!(
-        [
-            n("symcrys", "siteSymmetry", "uvw"),
-            n("symcrys", "siteSymmetry", "hkl")
-        ],
-        [50, 50]
-    );
-    assert_eq!(
-        [n("symcrys", "orbit", "uvw"), n("symcrys", "orbit", "hkl")],
-        [50, 50]
-    );
     assert_eq!(
         [
             n("symcrys/magnetic", "siteSymmetry", "uvw"),

@@ -1,52 +1,14 @@
-//! The crystal forms give what symcrys gives: every `crystalForms` pin (the 50 settings of the
-//! crystal classes) and the `CRYSTAL_FORM_TYPES` pin with the names, numbers of faces and
-//! eigensymmetries of the 47 kinds. symcrys gives an eigensymmetry as printed text (`-62m`), the
-//! crate as the class it names (`Eigensymmetry::Class(CrystalClass::Bar6M2)`, written `-6m2`;
-//! `tests/pins/DEVIATIONS.md`).
+//! The kinds of crystal forms are those of symcrys: the `CRYSTAL_FORM_TYPES` pin with the names,
+//! numbers of faces and eigensymmetries of the 47 kinds. symcrys gives an eigensymmetry as printed
+//! text (`-62m`), the crate as the class it names (`Eigensymmetry::Class(CrystalClass::Bar6M2)`,
+//! written `-6m2`), and the names as one text, the crate as a list (`tests/pins/DEVIATIONS.md`).
+//! The pins of `crystalForms` are replayed by `api_pins.rs`.
 
 mod common;
 
-use common::keys::class;
 use common::pins::{Outcome, api_pins};
 use serde_json::{Value, json};
-use symcrys_next::{CrystalForm, CrystalFormType, Eigensymmetry};
-
-fn record(f: &CrystalForm) -> Value {
-    let mut r = json!({
-        "letter": f.letter().to_string(),
-        "multiplicity": f.multiplicity(),
-        "siteSymmetry": f.site_symmetry(),
-        "basic": f.is_basic(),
-        "formType": f.form_type().to_string(),
-        "millerIndices": f.miller_indices().to_string(),
-    });
-    if let Some(c) = f.condition() {
-        r["condition"] = json!(c.to_string());
-    }
-    r
-}
-
-#[test]
-fn every_pinned_crystal_form_is_that_of_symcrys() {
-    let mut n = 0;
-    for pin in api_pins().iter().filter(|p| p.entry == "symcrys") {
-        let (Some(args), Outcome::Value(pinned)) = (&pin.args, &pin.outcome) else {
-            continue;
-        };
-        if pin.name != "crystalForms" {
-            continue;
-        }
-        let index = usize::try_from(args[1]["setting"].as_u64().unwrap()).unwrap();
-        let s = class(args[0].as_str().unwrap())
-            .unwrap()
-            .setting(index)
-            .unwrap();
-        let got: Vec<Value> = s.crystal_forms().iter().map(record).collect();
-        assert_eq!(json!(got), *pinned, "{args:?}");
-        n += 1;
-    }
-    assert_eq!(n, 50);
-}
+use symcrys_next::{CrystalFormType, Eigensymmetry};
 
 #[test]
 fn every_kind_of_crystal_form_is_that_of_symcrys() {

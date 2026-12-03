@@ -1,17 +1,17 @@
-//! The tensor forms, allowed properties, rotations and Voigt arrays give what symcrys gives: every
-//! `tensorForm`, `allowsProperty`, `allowedProperties`, `tensorFormOf`, `allowsPropertyOf`,
-//! `allowedPropertiesOf`, `rotateTensor`, `rotateTensors`, `toVoigt` and `fromVoigt` pin of
-//! `symcrys` and `symcrys/magnetic`, numbers to the 12 decimals the pins keep.
+//! The tensor forms, allowed properties, rotations and Voigt arrays of the magnetic point groups
+//! give what symcrys gives: every `tensorForm`, `allowsProperty`, `allowedProperties`,
+//! `tensorFormOf`, `allowsPropertyOf`, `allowedPropertiesOf`, `rotateTensor`, `rotateTensors`,
+//! `toVoigt` and `fromVoigt` pin of `symcrys/magnetic`, numbers to the 12 decimals the pins keep.
+//! The entry point `symcrys` is replayed by `api_pins.rs`.
 
 mod common;
 
-use common::keys::{class, group};
+use common::keys::group;
 use common::pins::{Outcome, api_pins};
 use serde_json::Value;
 use symcrys_next::{
-    CartesianGroup, CartesianOp, CrystalClass, Magnetic, NonMagnetic, OrthogonalMatrix, Setting,
-    Tensor, TensorForm, TensorProperty, TensorRank, TensorSpec, TimeReversal, Tolerance, Voigt,
-    VoigtFactor,
+    CartesianGroup, CartesianOp, Magnetic, OrthogonalMatrix, Setting, Tensor, TensorForm,
+    TensorProperty, TensorRank, TensorSpec, TimeReversal, Tolerance, Voigt, VoigtFactor,
     magnetic::{MagneticPointGroup, MagneticTensorProperty, MagneticTensorSpec},
 };
 
@@ -104,12 +104,9 @@ fn names<P: ToString>(properties: &[P]) -> Vec<String> {
 }
 
 #[test]
-fn every_pinned_tensor_form_and_property_is_that_of_symcrys() {
+fn every_pinned_tensor_form_and_property_of_a_magnetic_point_group_is_that_of_symcrys() {
     let mut n = 0;
-    for pin in api_pins()
-        .iter()
-        .filter(|p| p.entry == "symcrys" || p.entry == "symcrys/magnetic")
-    {
+    for pin in api_pins().iter().filter(|p| p.entry == "symcrys/magnetic") {
         if !["tensorForm", "allowsProperty", "allowedProperties"].contains(&pin.name.as_str()) {
             continue;
         }
@@ -118,40 +115,23 @@ fn every_pinned_tensor_form_and_property_is_that_of_symcrys() {
         };
         let what = format!("{} {} {args:?}", pin.entry, pin.name);
         let key = args[0].as_str().unwrap();
-        if pin.entry == "symcrys" {
-            let c = class(key).unwrap();
-            let s: Setting<CrystalClass> = c.setting(index(args.get(2))).unwrap();
-            match pin.name.as_str() {
-                "tensorForm" => check(s.tensor_form(class_spec(&args[1])), pinned, &what),
-                "allowsProperty" => {
-                    let p: TensorProperty = args[1].as_str().unwrap().parse().unwrap();
-                    assert_eq!(*pinned, c.allows_property(p), "{what}");
-                }
-                _ => assert_eq!(
-                    *pinned,
-                    serde_json::json!(names(&c.allowed_properties())),
-                    "{what}"
-                ),
+        let g = group(key);
+        let s: Setting<MagneticPointGroup> = g.setting(index(args.get(2))).unwrap();
+        match pin.name.as_str() {
+            "tensorForm" => check(s.tensor_form(magnetic_spec(&args[1])), pinned, &what),
+            "allowsProperty" => {
+                let p: MagneticTensorProperty = args[1].as_str().unwrap().parse().unwrap();
+                assert_eq!(*pinned, g.allows_property(p), "{what}");
             }
-        } else {
-            let g = group(key);
-            let s: Setting<MagneticPointGroup> = g.setting(index(args.get(2))).unwrap();
-            match pin.name.as_str() {
-                "tensorForm" => check(s.tensor_form(magnetic_spec(&args[1])), pinned, &what),
-                "allowsProperty" => {
-                    let p: MagneticTensorProperty = args[1].as_str().unwrap().parse().unwrap();
-                    assert_eq!(*pinned, g.allows_property(p), "{what}");
-                }
-                _ => assert_eq!(
-                    *pinned,
-                    serde_json::json!(names(&g.allowed_properties())),
-                    "{what}"
-                ),
-            }
+            _ => assert_eq!(
+                *pinned,
+                serde_json::json!(names(&g.allowed_properties())),
+                "{what}"
+            ),
         }
         n += 1;
     }
-    assert_eq!(n, 1850 + 154 + 154);
+    assert_eq!(n, 1649 + 122 + 122);
 }
 
 fn numbers(v: &Value) -> Vec<f64> {
@@ -199,12 +179,9 @@ fn factors(v: &Value) -> Vec<VoigtFactor> {
 }
 
 #[test]
-fn every_pinned_rotation_and_voigt_array_is_that_of_symcrys() {
+fn every_pinned_rotation_and_voigt_array_of_the_magnetic_entry_point_is_that_of_symcrys() {
     let mut n = 0;
-    for pin in api_pins()
-        .iter()
-        .filter(|p| p.entry == "symcrys" || p.entry == "symcrys/magnetic")
-    {
+    for pin in api_pins().iter().filter(|p| p.entry == "symcrys/magnetic") {
         if !["rotateTensor", "rotateTensors", "toVoigt", "fromVoigt"].contains(&pin.name.as_str()) {
             continue;
         }
@@ -254,7 +231,7 @@ fn every_pinned_rotation_and_voigt_array_is_that_of_symcrys() {
         }
         n += 1;
     }
-    assert_eq!(n, 2 + 4 + 2 + 2);
+    assert_eq!(n, 1 + 2 + 1 + 1);
 }
 
 fn caller_operations<T: TimeReversal>(
@@ -274,12 +251,9 @@ fn caller_operations<T: TimeReversal>(
 }
 
 #[test]
-fn every_pinned_form_and_property_of_a_callers_operations_is_that_of_symcrys() {
+fn every_pinned_form_and_property_of_a_callers_operations_with_time_reversal_is_that_of_symcrys() {
     let mut n = 0;
-    for pin in api_pins()
-        .iter()
-        .filter(|p| p.entry == "symcrys" || p.entry == "symcrys/magnetic")
-    {
+    for pin in api_pins().iter().filter(|p| p.entry == "symcrys/magnetic") {
         if !["tensorFormOf", "allowsPropertyOf", "allowedPropertiesOf"].contains(&pin.name.as_str())
         {
             continue;
@@ -292,50 +266,31 @@ fn every_pinned_form_and_property_of_a_callers_operations_is_that_of_symcrys() {
             .iter()
             .find_map(|a| a.get("tolerance").and_then(Value::as_f64))
             .map_or_else(Tolerance::default, |t| Tolerance::new(t).unwrap());
-        if pin.entry == "symcrys" {
-            let ops = caller_operations(&args[0], |_| NonMagnetic);
-            let g = CartesianGroup::new(&ops, tolerance).unwrap();
-            match pin.name.as_str() {
-                "tensorFormOf" => {
-                    check(g.tensor_form(class_spec(&args[1])).unwrap(), pinned, &what);
-                }
-                "allowsPropertyOf" => {
-                    let p: TensorProperty = args[1].as_str().unwrap().parse().unwrap();
-                    assert_eq!(*pinned, g.allows_property(p), "{what}");
-                }
-                _ => assert_eq!(
-                    *pinned,
-                    serde_json::json!(names(&g.allowed_properties())),
-                    "{what}"
-                ),
+        let ops = caller_operations(&args[0], |o| {
+            Magnetic(
+                o.get("timeReversal")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+            )
+        });
+        let g = CartesianGroup::new(&ops, tolerance).unwrap();
+        match pin.name.as_str() {
+            "tensorFormOf" => check(
+                g.tensor_form(magnetic_spec(&args[1])).unwrap(),
+                pinned,
+                &what,
+            ),
+            "allowsPropertyOf" => {
+                let p: MagneticTensorProperty = args[1].as_str().unwrap().parse().unwrap();
+                assert_eq!(*pinned, g.allows_property(p), "{what}");
             }
-        } else {
-            let ops = caller_operations(&args[0], |o| {
-                Magnetic(
-                    o.get("timeReversal")
-                        .and_then(Value::as_bool)
-                        .unwrap_or(false),
-                )
-            });
-            let g = CartesianGroup::new(&ops, tolerance).unwrap();
-            match pin.name.as_str() {
-                "tensorFormOf" => check(
-                    g.tensor_form(magnetic_spec(&args[1])).unwrap(),
-                    pinned,
-                    &what,
-                ),
-                "allowsPropertyOf" => {
-                    let p: MagneticTensorProperty = args[1].as_str().unwrap().parse().unwrap();
-                    assert_eq!(*pinned, g.allows_property(p), "{what}");
-                }
-                _ => assert_eq!(
-                    *pinned,
-                    serde_json::json!(names(&g.allowed_properties())),
-                    "{what}"
-                ),
-            }
+            _ => assert_eq!(
+                *pinned,
+                serde_json::json!(names(&g.allowed_properties())),
+                "{what}"
+            ),
         }
         n += 1;
     }
-    assert_eq!(n, 3 * 7 + 3 * 11);
+    assert_eq!(n, 3 * 11);
 }

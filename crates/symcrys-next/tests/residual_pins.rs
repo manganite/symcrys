@@ -1,8 +1,9 @@
-//! The residual operations give what symcrys gives: every `residualOperationsOf` pin of the point
-//! groups, with and without time reversal, and of the plane, by the indices of the kept
-//! operations. A pinned error
+//! The residual operations give what symcrys gives: every `residualOperationsOf` pin of the
+//! magnetic point groups and of the plane, by the indices of the kept operations. A pinned error
 //! is either a kept set that is not closed (`Error::NotClosed`) or a matrix that is no operation of
-//! a lattice (det W = 0), which the crate refuses when the operation is made (`PointOp::new`).
+//! a lattice (det W = 0), which the crate refuses when the operation is made (`PointOp::new`). The
+//! entry point `symcrys` is replayed by `api_pins.rs`; a set of it that is not closed is refused
+//! here with the operations symcrys names.
 
 mod common;
 
@@ -21,32 +22,23 @@ fn numbers(v: &Value) -> [[f64; 3]; 3] {
 }
 
 #[test]
-fn every_pinned_residual_operation_is_that_of_symcrys() {
+fn every_pinned_residual_operation_of_a_magnetic_point_group_is_that_of_symcrys() {
     let mut n = 0;
     for pin in api_pins()
         .iter()
-        .filter(|p| p.name == "residualOperationsOf" && p.entry != "symcrys/plane")
+        .filter(|p| p.name == "residualOperationsOf" && p.entry == "symcrys/magnetic")
     {
         let args = pin.args.as_ref().unwrap();
         let lattice = Lattice::new(Matrix::new(numbers(&args[1]))).unwrap();
         let list = args[0].as_array().unwrap();
-        let magnetic = pin.entry == "symcrys/magnetic";
-        let got = if magnetic {
-            let ops: Result<Vec<PointOp<3, Magnetic>>, Error> = list
-                .iter()
-                .map(|o| {
-                    let t = Magnetic(o["timeReversal"].as_bool().unwrap());
-                    PointOp::new(Matrix::new(integers(&o["matrix"])), (), t)
-                })
-                .collect();
-            ops.and_then(|ops| residual_operations_of(&ops, &lattice, Tolerance::default()))
-        } else {
-            let ops: Result<Vec<PointOp<3>>, Error> = list
-                .iter()
-                .map(|o| PointOp::new(Matrix::new(integers(&o["matrix"])), (), NonMagnetic))
-                .collect();
-            ops.and_then(|ops| residual_operations_of(&ops, &lattice, Tolerance::default()))
-        };
+        let ops: Result<Vec<PointOp<3, Magnetic>>, Error> = list
+            .iter()
+            .map(|o| {
+                let t = Magnetic(o["timeReversal"].as_bool().unwrap());
+                PointOp::new(Matrix::new(integers(&o["matrix"])), (), t)
+            })
+            .collect();
+        let got = ops.and_then(|ops| residual_operations_of(&ops, &lattice, Tolerance::default()));
         #[allow(clippy::single_match_else)]
         match &pin.outcome {
             Outcome::Value(v) => {
@@ -74,12 +66,7 @@ fn every_pinned_residual_operation_is_that_of_symcrys() {
                 } else {
                     // symcrys names the three: "operation a and operation b keep …, their
                     // product, operation c, does not".
-                    let named: Vec<usize> = message
-                        .split("operation ")
-                        .skip(1)
-                        .map(|t| t.split(|c: char| !c.is_ascii_digit()).next().unwrap())
-                        .map(|t| t.parse().unwrap())
-                        .collect();
+                    let named = named_operations(message);
                     let Error::NotClosed {
                         left,
                         right,
@@ -94,7 +81,56 @@ fn every_pinned_residual_operation_is_that_of_symcrys() {
         }
         n += 1;
     }
-    assert_eq!(n, 22);
+    assert_eq!(n, 13);
+}
+
+/// The operations a message of symcrys names: "operation a and operation b keep …, their product,
+/// operation c, does not".
+fn named_operations(message: &str) -> Vec<usize> {
+    message
+        .split("operation ")
+        .skip(1)
+        .map(|t| t.split(|c: char| !c.is_ascii_digit()).next().unwrap())
+        .map(|t| t.parse().unwrap())
+        .collect()
+}
+
+#[test]
+fn a_kept_set_of_a_crystal_class_that_is_not_closed_is_refused_naming_the_operations_of_symcrys() {
+    let mut n = 0;
+    for pin in api_pins()
+        .iter()
+        .filter(|p| p.name == "residualOperationsOf" && p.entry == "symcrys")
+    {
+        let args = pin.args.as_ref().unwrap();
+        let list = args[0].as_array().unwrap();
+        let Outcome::Error { message, .. } = &pin.outcome else {
+            continue;
+        };
+        if list.len() == 1 {
+            continue;
+        }
+        let lattice = Lattice::new(Matrix::new(numbers(&args[1]))).unwrap();
+        let ops: Vec<PointOp<3>> = list
+            .iter()
+            .map(|o| PointOp::new(Matrix::new(integers(&o["matrix"])), (), NonMagnetic).unwrap())
+            .collect();
+        let Err(Error::NotClosed {
+            left,
+            right,
+            product,
+        }) = residual_operations_of(&ops, &lattice, Tolerance::default())
+        else {
+            panic!("{args:?}")
+        };
+        assert_eq!(
+            vec![left, right, product],
+            named_operations(message),
+            "{args:?}"
+        );
+        n += 1;
+    }
+    assert_eq!(n, 1);
 }
 
 fn plane_matrix(v: &Value) -> [[i64; 2]; 2] {
@@ -134,12 +170,7 @@ fn every_pinned_residual_operation_of_the_plane_is_that_of_symcrys() {
                 assert_eq!(got, Ok(pinned), "{args:?}");
             }
             Outcome::Error { message, .. } => {
-                let named: Vec<usize> = message
-                    .split("operation ")
-                    .skip(1)
-                    .map(|t| t.split(|c: char| !c.is_ascii_digit()).next().unwrap())
-                    .map(|t| t.parse().unwrap())
-                    .collect();
+                let named = named_operations(message);
                 let Err(Error::NotClosed {
                     left,
                     right,
