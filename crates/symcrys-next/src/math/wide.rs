@@ -738,9 +738,10 @@ impl Ord for BigInt {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn a_wide_integer_is_written_in_decimal_digits() {
-        use super::Wide256;
         assert_eq!(Wide256::from_i64(0).to_decimal(), "0");
         assert_eq!(Wide256::from_i64(-1).to_decimal(), "-1");
         assert_eq!(
@@ -761,8 +762,6 @@ mod tests {
         assert_eq!(ten_36.to_decimal(), format!("1{}", "0".repeat(36)));
         assert_eq!(ten_36.neg().to_decimal(), format!("-1{}", "0".repeat(36)));
     }
-
-    use super::*;
 
     #[test]
     fn the_euclidean_division_of_integers_of_any_length() {

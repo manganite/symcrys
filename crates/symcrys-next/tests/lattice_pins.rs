@@ -71,7 +71,6 @@ fn close_vector<const N: usize>(actual: &Vector<f64, N>, pinned: &[f64; N]) -> b
         .all(|(&a, &p)| close(a, p))
 }
 
-/// The pin's answer: `Some(value)`, or `None` for a pinned error.
 /// The text between `before` and `after` in a message.
 fn between<'a>(message: &'a str, before: &str, after: &str) -> &'a str {
     let start = message.find(before).expect("the text before") + before.len();
@@ -107,6 +106,7 @@ fn refused_as_pinned<const N: usize>(
         && *largest_denominator == pinned_bound
 }
 
+/// The pin's answer: `Some(value)`, or `None` for a pinned error.
 fn value(pin: &ApiPin) -> Option<&Value> {
     match &pin.outcome {
         Outcome::Value(v) => Some(v),
