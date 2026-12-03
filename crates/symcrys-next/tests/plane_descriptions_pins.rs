@@ -18,8 +18,9 @@ use common::keys::{plane_group, plane_point_group};
 use common::pins::{ApiPin, Outcome, api_pins, pin_file};
 use common::plane::record;
 use serde_json::Value;
-use symcrys_next::analysis::OperationDescription;
-use symcrys_next::catalogue::{CatalogueKey, PlaneGroup, PlanePointGroup, Setting};
+use symcrys_next::OperationDescription;
+use symcrys_next::plane::{PlaneGroup, PlanePointGroup};
+use symcrys_next::{CatalogueKey, Setting};
 
 fn plane_group_records(g: PlaneGroup) -> Value {
     g.default_setting()

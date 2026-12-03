@@ -263,7 +263,7 @@ impl Setting<PlanePointGroup> {
     /// is left out.
     ///
     /// ```
-    /// use symcrys_next::catalogue::PlanePointGroup;
+    /// use symcrys_next::plane::PlanePointGroup;
     ///
     /// let positions = PlanePointGroup::_4Mm.default_setting().wyckoff_positions();
     /// let b = &positions[1];
@@ -283,7 +283,7 @@ impl Setting<PlanePointGroup> {
     /// hexagonal axes).
     ///
     /// ```
-    /// use symcrys_next::catalogue::{PlaneCrystalFormType, PlanePointGroup};
+    /// use symcrys_next::plane::{PlaneCrystalFormType, PlanePointGroup};
     ///
     /// let forms = PlanePointGroup::_3M.default_setting().crystal_forms();
     /// let kinds: Vec<_> = forms.iter().map(|f| f.form_type()).collect();

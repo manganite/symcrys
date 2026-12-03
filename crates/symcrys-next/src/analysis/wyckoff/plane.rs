@@ -470,7 +470,7 @@ impl Setting<PlaneGroup> {
     /// operations that fix its first coordinates. Computed from the operations of the group.
     ///
     /// ```
-    /// use symcrys_next::catalogue::PlaneGroup;
+    /// use symcrys_next::plane::PlaneGroup;
     ///
     /// let positions = PlaneGroup::P4gm.default_setting().wyckoff_positions();
     /// let c = &positions[1];
@@ -491,7 +491,7 @@ impl Setting<FriezeGroup> {
     /// of the group modulo the lattice ℤa, by the rules of the plane groups.
     ///
     /// ```
-    /// use symcrys_next::catalogue::FriezeGroup;
+    /// use symcrys_next::frieze::FriezeGroup;
     ///
     /// let positions = FriezeGroup::P2mg.default_setting().wyckoff_positions();
     /// let b = &positions[1];

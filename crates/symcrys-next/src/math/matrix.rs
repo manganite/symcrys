@@ -9,7 +9,7 @@
 //! built (`cargo check` alone does not evaluate the check):
 //!
 //! ```compile_fail
-//! let m = symcrys_next::math::Matrix::<i64, 4>::identity();
+//! let m = symcrys_next::Matrix::<i64, 4>::identity();
 //! let _ = m.det();
 //! ```
 

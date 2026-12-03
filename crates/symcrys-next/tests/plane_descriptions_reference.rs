@@ -9,9 +9,11 @@ mod common;
 
 use common::keys::plane_group;
 use common::markdown::{Document, Section};
-use symcrys_next::analysis::{AffineOperationDescription, AffineOperationKind, Sense};
-use symcrys_next::catalogue::{CatalogueKey, PlaneCrystalSystem, PlaneGroup, PlanePointGroup};
-use symcrys_next::math::{Matrix, Rational, Vector};
+use symcrys_next::CatalogueKey;
+use symcrys_next::Sense;
+use symcrys_next::plane::{AffineOperationDescription, AffineOperationKind};
+use symcrys_next::plane::{PlaneCrystalSystem, PlaneGroup, PlanePointGroup};
+use symcrys_next::{Matrix, Rational, Vector};
 
 const PLANE_GROUPS: &str = "references/itc/vol-a-2016-plane-groups.md";
 const SEITZ: &str = "references/itc/vol-a-2016-tables-1.4.2-seitz.md";

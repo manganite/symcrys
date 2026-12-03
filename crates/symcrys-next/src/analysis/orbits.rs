@@ -233,8 +233,8 @@ impl Setting<PlanePointGroup> {
     /// would not fit.
     ///
     /// ```
-    /// use symcrys_next::catalogue::PlanePointGroup;
-    /// use symcrys_next::lattice::{Hkl, Uvw};
+    /// use symcrys_next::plane::PlanePointGroup;
+    /// use symcrys_next::{Hkl, Uvw};
     ///
     /// let s = PlanePointGroup::_4Mm.default_setting();
     /// assert_eq!(s.site_symmetry(Uvw([1, 1]))?.multiplicity, 4);

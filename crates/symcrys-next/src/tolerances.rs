@@ -1,17 +1,15 @@
 //! Tolerances of comparisons and the numeric bounds of the crate, in one place.
 //!
-//! Every function that compares numbers of a caller takes a [`Tolerance`] of the kind of object it
-//! compares: two numbers count as equal when they differ by less than the tolerance, in the metric
-//! of that kind. A tolerance is finite, above 0 and below the bound of its kind, beyond which it
-//! says nothing; its default is [`EPSILON`].
+//! Every function that compares numbers of a caller takes a [`Tolerance`] of the
+//! kind of object it compares: two numbers count as equal when they differ by less than the
+//! tolerance, in the metric of that kind. A tolerance is finite, above 0 and below the bound of its
+//! kind, beyond which it says nothing; its default is [`EPSILON`]. The tolerance
+//! type, its kinds and the default are at the root of the crate; this module holds the bounds and
+//! thresholds behind the results and messages of the crate.
 
-use std::fmt;
-use std::marker::PhantomData;
+pub(crate) mod kinds;
 
-use crate::error::{Error, Result};
-
-/// The default tolerance, 10⁻⁵: operations rounded to 6 decimals pass with it in any orientation.
-pub const EPSILON: f64 = 1e-5;
+pub(crate) use kinds::{Directions, EPSILON, IndexSymmetry, Metric, Operations, Points, Tolerance};
 
 /// A number of a caller within this of a fraction with a denominator of at most
 /// [`EXACT_DENOMINATOR`] is that fraction written to rounding: 2/3 written to ten digits is 2/3,
@@ -154,113 +152,11 @@ pub const FRIEZE_GROUP_ORDER: usize = 4;
 /// guard against a box far larger than any drawing, whose list would not fit in memory.
 pub const SYMMETRY_ELEMENTS: usize = 1_000_000;
 
-mod sealed {
-    pub trait Sealed {}
-}
-
-/// A kind of compared object, with the metric of its tolerance and the bound of that metric.
-pub trait ToleranceKind: sealed::Sealed + Copy + fmt::Debug + Default + 'static {
-    /// The bound below which a tolerance of the kind says something.
-    const BOUND: f64;
-    /// The name of the kind, for messages.
-    const NAME: &'static str;
-}
-
-macro_rules! kinds {
-    ($($(#[$doc:meta])* $name:ident = $bound:expr, $text:literal;)*) => {$(
-        $(#[$doc])*
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-        pub struct $name;
-
-        impl sealed::Sealed for $name {}
-
-        impl ToleranceKind for $name {
-            const BOUND: f64 = $bound;
-            const NAME: &'static str = $text;
-        }
-    )*};
-}
-
-kinds! {
-    /// Operations, per matrix entry. Bound 0.1: two distinct operations of a crystallographic
-    /// point group differ in some entry by at least √2/3 ≈ 0.47 in any orthonormal frame.
-    Operations = 0.1, "operations";
-    /// Directions, by the Euclidean distance of the unit vector to the symmetry element. Bound 1:
-    /// two unit vectors are at most 2 apart.
-    Directions = 1.0, "directions";
-    /// Points of a pattern with a lattice of translations (the plane groups; the frieze and space
-    /// groups in turn), per coordinate in the lattice basis, modulo the lattice. Bound 1/2: two
-    /// points modulo the lattice are at most 1/2 apart per coordinate.
-    Points = 0.5, "points";
-    /// The metric tensor of a cell, per entry of `RᵀR − 1` for `R = B·W·B⁻¹`. Bound 1.
-    Metric = 1.0, "metric tensors";
-    /// The index symmetry of a tensor, per component, relative to its largest component. Bound 1.
-    IndexSymmetry = 1.0, "index symmetries of tensors";
-}
-
-/// A validated tolerance for objects of kind `K`.
-#[derive(Clone, Copy, PartialEq, PartialOrd)]
-pub struct Tolerance<K: ToleranceKind> {
-    value: f64,
-    kind: PhantomData<K>,
-}
-
-impl<K: ToleranceKind> Tolerance<K> {
-    /// The tolerance `value`.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::InvalidTolerance`] unless `value` is finite, above 0 and below `K::BOUND`.
-    pub const fn new(value: f64) -> Result<Self> {
-        if value.is_finite() && value > 0.0 && value < K::BOUND {
-            Ok(Self {
-                value,
-                kind: PhantomData,
-            })
-        } else {
-            Err(Error::InvalidTolerance {
-                value,
-                kind: K::NAME,
-                bound: K::BOUND,
-            })
-        }
-    }
-
-    /// The value.
-    #[must_use]
-    pub const fn value(self) -> f64 {
-        self.value
-    }
-}
-
-impl<K: ToleranceKind> Default for Tolerance<K> {
-    /// [`EPSILON`].
-    fn default() -> Self {
-        Self {
-            value: EPSILON,
-            kind: PhantomData,
-        }
-    }
-}
-
-impl<K: ToleranceKind> fmt::Debug for Tolerance<K> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "Tolerance<{}>({:e})", K::NAME, self.value)
-    }
-}
-
-impl<K: ToleranceKind> TryFrom<f64> for Tolerance<K> {
-    type Error = Error;
-
-    fn try_from(value: f64) -> Result<Self> {
-        Self::new(value)
-    }
-}
-
 #[cfg(test)]
 #[allow(clippy::float_cmp)] // the values are given exactly
 mod tests {
     use super::*;
+    use crate::error::Error;
 
     #[test]
     fn a_tolerance_is_finite_above_zero_and_below_the_bound_of_its_kind() {

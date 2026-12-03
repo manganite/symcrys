@@ -256,6 +256,13 @@ Library code is everything in `src/` except `#[cfg(test)]` modules.
 to it; where they differ, this section holds for it, and at the switchover it becomes part of §4
 and §5.
 
+- **Four surfaces, one path per item.** The crate root holds the crystal classes and the types
+  every family shares (numbers, matrices and vectors, operations, lattices, cells and indices,
+  Cartesian operations and groups, tensors, tolerances, errors); `magnetic` the magnetic point
+  groups; `plane` the plane groups and plane point groups and every type of the two-dimensional
+  analyses, which the frieze groups share; `frieze` the frieze groups. The layers are private
+  modules, so that every public item has exactly one public path; `tolerances` is public with the
+  numeric bounds only, `Tolerance`, its kinds and `EPSILON` being at the root.
 - **Errors** are one `#[non_exhaustive]` enum `Error` with a variant per kind of failure, each
   carrying the data that describe it (the operation that overflowed, the text that did not parse);
   its `Display` form is a sentence for people. A caller reacts to the variant, never to the text.

@@ -3,11 +3,12 @@
 
 use proptest::prelude::*;
 use symcrys_next::Error;
-use symcrys_next::lattice::indices::{
+use symcrys_next::{Hkl, Uvw};
+use symcrys_next::{
     IndexForm, MillerValues, SymbolicIndices, direction_from_four_indices,
-    direction_to_four_indices, plane_from_four_indices, plane_to_four_indices, reduce, zone_axis,
+    direction_to_four_indices, plane_from_four_indices, plane_to_four_indices, reduce_indices,
+    zone_axis,
 };
-use symcrys_next::lattice::{Hkl, Uvw};
 
 fn integer() -> impl Strategy<Value = i64> + Clone {
     prop_oneof![
@@ -42,7 +43,7 @@ proptest! {
 
     #[test]
     fn reduced_indices_are_coprime_multiples_of_the_given_ones(v in index()) {
-        match reduce(v) {
+        match reduce_indices(v) {
             Ok(r) => {
                 prop_assert_eq!(r.iter().fold(0, |g, &x| gcd(g, i128::from(x))), 1);
                 let g = v.iter().fold(0, |g, &x| gcd(g, i128::from(x)));
@@ -74,7 +75,7 @@ proptest! {
         match direction_to_four_indices(Uvw(v)) {
             Ok(four) => {
                 prop_assert_eq!(four[2], -(four[0] + four[1]));
-                if let Ok(r) = reduce(v) {
+                if let Ok(r) = reduce_indices(v) {
                     prop_assert_eq!(direction_from_four_indices(four), Ok(Uvw(r)));
                 }
             }

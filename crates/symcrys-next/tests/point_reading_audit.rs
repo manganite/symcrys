@@ -6,9 +6,8 @@
 //! reversal.
 
 use symcrys_next::Error;
-use symcrys_next::catalogue::{
-    BlackWhitePointGroup, CatalogueKey, CrystalClass, MagneticPointGroup, Setting,
-};
+use symcrys_next::magnetic::{BlackWhitePointGroup, MagneticPointGroup};
+use symcrys_next::{CatalogueKey, CrystalClass, Setting};
 
 #[test]
 fn every_symbol_of_a_crystal_class_reads_back_as_its_class_and_setting() {

@@ -261,7 +261,7 @@ impl LatticeSystem {
     /// `4/mmm`, `6/mmm` (hexagonal), `-3m` (rhombohedral), `m-3m`.
     ///
     /// ```
-    /// use symcrys_next::catalogue::{CrystalClass, LatticeSystem};
+    /// use symcrys_next::{CrystalClass, LatticeSystem};
     ///
     /// assert_eq!(LatticeSystem::Rhombohedral.holohedry(), CrystalClass::Bar3M);
     /// assert_eq!(LatticeSystem::Hexagonal.holohedry(), CrystalClass::_6OverMmm);

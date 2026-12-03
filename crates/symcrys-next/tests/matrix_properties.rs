@@ -4,7 +4,7 @@
 
 use proptest::prelude::*;
 use symcrys_next::Error;
-use symcrys_next::math::{Matrix, Rational, Vector};
+use symcrys_next::{Matrix, Rational, Vector};
 
 /// Integers of every size, as for the rationals: small, products near the range, any, the ends.
 fn integer() -> impl Strategy<Value = i64> + Clone {

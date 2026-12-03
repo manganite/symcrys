@@ -11,7 +11,7 @@ use super::plane_lattice_symmetry_directions;
 use crate::catalogue::PlaneCrystalSystem;
 use crate::error::Result;
 use crate::lattice::Uvw;
-use crate::lattice::indices::reduce;
+use crate::lattice::indices::reduce_indices;
 use crate::math::exact::BigFraction;
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::AffineOp;
@@ -75,7 +75,7 @@ impl PlaneElement {
         normal: [i64; 2],
         constant: Rational,
     ) -> Result<Self> {
-        let primitive = reduce(normal)?;
+        let primitive = reduce_indices(normal)?;
         // n = g·n′, so n·x = c is n′·x = c/g.
         let g = if normal[0] == 0 {
             normal[1] / primitive[1]

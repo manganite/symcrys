@@ -6,9 +6,9 @@
 //! change; it agrees with the current crate.
 
 use proptest::prelude::*;
-use symcrys_next::lattice::CoordinateChange;
-use symcrys_next::math::{Matrix, Rational, Vector};
-use symcrys_next::op::{AffineOp, Magnetic, NonMagnetic, PointOp, SymOp};
+use symcrys_next::CoordinateChange;
+use symcrys_next::{AffineOp, Magnetic, NonMagnetic, PointOp, SymOp};
+use symcrys_next::{Matrix, Rational, Vector};
 
 /// Generators of integer matrices of determinant ±1: the cubic and hexagonal point operations and
 /// a shear, so that products leave the orthogonal matrices.

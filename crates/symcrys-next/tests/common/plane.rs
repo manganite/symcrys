@@ -1,8 +1,9 @@
 //! Records of the plane as symcrys writes them.
 
 use serde_json::{Value, json};
-use symcrys_next::analysis::{AffineOperationDescription, AffineOperationKind, Sense};
-use symcrys_next::math::{Rational, Vector};
+use symcrys_next::Sense;
+use symcrys_next::plane::{AffineOperationDescription, AffineOperationKind};
+use symcrys_next::{Rational, Vector};
 
 /// A number as the pins write it: an integer as an integer, any other value rounded to 12
 /// decimals.

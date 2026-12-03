@@ -10,10 +10,12 @@ mod common;
 use std::collections::BTreeSet;
 
 use common::markdown::{Document, Section};
-use symcrys_next::analysis::{AffineOperationKind, Inequality};
-use symcrys_next::catalogue::{CatalogueKey, FriezeGroup, PlaneCrystalSystem, PlanePointGroup};
-use symcrys_next::math::{Matrix, Rational, Vector};
-use symcrys_next::op::{AffineOp, NonMagnetic};
+use symcrys_next::CatalogueKey;
+use symcrys_next::frieze::FriezeGroup;
+use symcrys_next::plane::{AffineOperationKind, Inequality};
+use symcrys_next::plane::{PlaneCrystalSystem, PlanePointGroup};
+use symcrys_next::{AffineOp, NonMagnetic};
+use symcrys_next::{Matrix, Rational, Vector};
 
 const FRIEZE_GROUPS: &str = "references/itc/vol-e-2010-frieze-groups.md";
 

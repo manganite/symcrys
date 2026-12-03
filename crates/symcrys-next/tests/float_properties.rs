@@ -6,7 +6,7 @@
 
 use proptest::prelude::*;
 use symcrys_next::Error;
-use symcrys_next::math::{Matrix, Rational, Vector};
+use symcrys_next::{Matrix, Rational, Vector};
 
 /// `2^k` for `k` from -1022 to 1023, exactly.
 fn pow2(k: i32) -> f64 {

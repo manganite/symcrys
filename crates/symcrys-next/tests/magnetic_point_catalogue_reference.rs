@@ -14,12 +14,10 @@ mod common;
 
 use common::keys::{group, key_name};
 use common::markdown::Document;
-use symcrys_next::catalogue::{
-    BlackWhitePointGroup, CatalogueKey, CrystalClass, CrystalSystem, LatticeAxes,
-    MagneticPointGroup, Setting,
-};
-use symcrys_next::math::Matrix;
-use symcrys_next::op::{Magnetic, PointOp};
+use symcrys_next::Matrix;
+use symcrys_next::magnetic::{BlackWhitePointGroup, MagneticPointGroup};
+use symcrys_next::{CatalogueKey, CrystalClass, CrystalSystem, LatticeAxes, Setting};
+use symcrys_next::{Magnetic, PointOp};
 
 /// An operation as the symbols of Table 1.5.2.3 describe it: the symbol of its kind, whether it
 /// is combined with time reversal, and the direction of its axis (for a reflection its normal) as

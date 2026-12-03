@@ -6,8 +6,8 @@
 
 use proptest::prelude::*;
 use symcrys_next::Error;
-use symcrys_next::lattice::{CellParameters, Lattice};
-use symcrys_next::math::Matrix;
+use symcrys_next::Matrix;
+use symcrys_next::{CellParameters, Lattice};
 
 /// Angles come from the platform's `atan2` (GUIDE.md §10): two computations of one angle agree
 /// within this many degrees.

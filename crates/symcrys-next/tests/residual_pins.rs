@@ -9,11 +9,11 @@ mod common;
 use common::pins::{Outcome, api_pins};
 use serde_json::Value;
 use symcrys_next::Error;
-use symcrys_next::analysis::residual_operations_of;
-use symcrys_next::lattice::Lattice;
-use symcrys_next::math::Matrix;
-use symcrys_next::op::{Magnetic, NonMagnetic, PointOp};
-use symcrys_next::tolerances::Tolerance;
+use symcrys_next::Lattice;
+use symcrys_next::Matrix;
+use symcrys_next::Tolerance;
+use symcrys_next::residual_operations_of;
+use symcrys_next::{Magnetic, NonMagnetic, PointOp};
 
 fn integers(v: &Value) -> [[i64; 3]; 3] {
     std::array::from_fn(|i| std::array::from_fn(|j| v[i][j].as_i64().unwrap()))

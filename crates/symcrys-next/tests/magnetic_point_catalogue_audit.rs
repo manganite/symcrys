@@ -4,11 +4,10 @@
 
 use symcrys::SettingOptions;
 use symcrys::magnetic::{MagneticPointGroupKey, PointGroupType};
-use symcrys_next::catalogue::{
-    BlackWhitePointGroup, CatalogueKey, CrystalClass, LatticeAxes, MagneticPointGroup,
-};
-use symcrys_next::lattice::UniqueAxis;
-use symcrys_next::op::{Magnetic, PointOp};
+use symcrys_next::UniqueAxis;
+use symcrys_next::magnetic::{BlackWhitePointGroup, MagneticPointGroup};
+use symcrys_next::{CatalogueKey, CrystalClass, LatticeAxes};
+use symcrys_next::{Magnetic, PointOp};
 
 fn old_key(group: MagneticPointGroup) -> MagneticPointGroupKey {
     symcrys::magnetic::MAGNETIC_POINT_GROUP_KEYS[group.ordinal()]

@@ -6,7 +6,7 @@ use proptest::prelude::*;
 use proptest::strategy::ValueTree;
 use proptest::test_runner::TestRunner;
 use symcrys_next::Error;
-use symcrys_next::math::Rational;
+use symcrys_next::Rational;
 
 /// Integers of every size: small ones, ones whose products stay in range or just leave it, any
 /// 64-bit integer, and the ends of the range.

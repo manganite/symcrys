@@ -7,8 +7,9 @@
 mod common;
 
 use common::markdown::{Document, Section};
-use symcrys_next::catalogue::{CatalogueKey, FriezeGroup};
-use symcrys_next::math::{Matrix, Rational, Vector};
+use symcrys_next::CatalogueKey;
+use symcrys_next::frieze::FriezeGroup;
+use symcrys_next::{Matrix, Rational, Vector};
 
 const FRIEZE_GROUPS: &str = "references/itc/vol-e-2010-frieze-groups.md";
 

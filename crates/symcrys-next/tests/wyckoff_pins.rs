@@ -7,8 +7,8 @@ mod common;
 use common::keys::class;
 use common::pins::{Outcome, api_pins};
 use serde_json::{Value, json};
-use symcrys_next::analysis::WyckoffPosition;
-use symcrys_next::lattice::{Hkl, Uvw};
+use symcrys_next::WyckoffPosition;
+use symcrys_next::{Hkl, Uvw};
 
 fn record(p: &WyckoffPosition) -> Value {
     json!({

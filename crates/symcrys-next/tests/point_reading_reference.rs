@@ -11,8 +11,9 @@ mod common;
 use std::collections::BTreeSet;
 
 use common::markdown::Document;
+use symcrys_next::CrystalClass;
 use symcrys_next::Error;
-use symcrys_next::catalogue::{CrystalClass, MagneticPointGroup};
+use symcrys_next::magnetic::MagneticPointGroup;
 
 /// The rows of a transcription's first table.
 fn rows(file: &str) -> Vec<Vec<String>> {
@@ -206,7 +207,7 @@ fn a_schoenflies_symbol_names_a_group_and_no_setting() {
     // read, the setting is refused (tests/pins/DEVIATIONS.md).
     assert_eq!("D3".parse::<CrystalClass>(), Ok(CrystalClass::_32));
     assert!(matches!(
-        "D3".parse::<symcrys_next::catalogue::Setting<CrystalClass>>(),
+        "D3".parse::<symcrys_next::Setting<CrystalClass>>(),
         Err(Error::Parse { .. })
     ));
     assert_eq!(

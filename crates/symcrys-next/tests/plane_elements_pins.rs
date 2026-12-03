@@ -16,9 +16,10 @@ use common::keys::plane_group;
 use common::pins::{Outcome, api_pins, pin_file};
 use common::plane::numbers;
 use serde_json::{Value, json};
-use symcrys_next::analysis::{LineKind, PlaneSymmetryElements};
-use symcrys_next::catalogue::{CatalogueKey, PlaneGroup};
-use symcrys_next::math::{Rational, Vector};
+use symcrys_next::CatalogueKey;
+use symcrys_next::plane::PlaneGroup;
+use symcrys_next::plane::{LineKind, PlaneSymmetryElements};
+use symcrys_next::{Rational, Vector};
 
 fn record(elements: &PlaneSymmetryElements) -> Value {
     json!({

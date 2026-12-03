@@ -5,7 +5,7 @@
 
 use crate::catalogue::{CrystalSystem, PlaneCrystalSystem};
 use crate::lattice::Uvw;
-use crate::lattice::indices::reduce;
+use crate::lattice::indices::reduce_indices;
 use crate::math::{Matrix, Vector};
 use crate::op::{PointOp, TimeReversal, rotation_order};
 
@@ -84,7 +84,8 @@ fn axis(rotation: &Matrix<i64, 3>, n: u8) -> [i64; 3] {
 
 /// A lattice direction with coprime components, the first non-zero one positive.
 pub(crate) fn direction(v: [i64; 3]) -> [i64; 3] {
-    let reduced = reduce(v).expect("a direction of a point group is a small non-zero vector");
+    let reduced =
+        reduce_indices(v).expect("a direction of a point group is a small non-zero vector");
     let sign = reduced.iter().find(|&&x| x != 0).map_or(1, |x| x.signum());
     reduced.map(|x| sign * x)
 }

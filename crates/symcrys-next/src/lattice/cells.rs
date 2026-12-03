@@ -844,8 +844,8 @@ fn rhombohedral_basis(cell: RhombohedralCell) -> Matrix<Rational, 3> {
 /// is R₁ obverse.
 ///
 /// ```
-/// use symcrys_next::lattice::{LatticeCell, RhombohedralCell, cell_transformation};
-/// use symcrys_next::math::Rational;
+/// use symcrys_next::{LatticeCell, RhombohedralCell, cell_transformation};
+/// use symcrys_next::Rational;
 ///
 /// // Primitive rhombohedral cell → triple hexagonal cell R₁, obverse (Table 1.5.1.1, p. 78).
 /// let rhombohedral = LatticeCell::HR(RhombohedralCell::Rhombohedral);

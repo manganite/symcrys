@@ -16,8 +16,8 @@ use crate::tolerances::{FLAT_CELL_RADICAND, FLAT_CELL_RATIO, SINGULAR_RATIO};
 /// [`SINGULAR_RATIO`]). `N` is 1, 2 or 3; another `N` is refused when the program is built:
 ///
 /// ```compile_fail
-/// use symcrys_next::lattice::Lattice;
-/// use symcrys_next::math::Matrix;
+/// use symcrys_next::Lattice;
+/// use symcrys_next::Matrix;
 /// let _ = Lattice::new(Matrix::<f64, 4>::identity());
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq)]

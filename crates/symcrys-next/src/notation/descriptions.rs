@@ -94,7 +94,7 @@ fn axis_as_described<const N: usize>(axis: Uvw<N>, first_positive: bool) -> bool
     } else {
         axis.0.iter().any(|&x| x > 0)
     };
-    positive && crate::lattice::indices::reduce(axis.0).is_ok_and(|r| r == axis.0)
+    positive && crate::lattice::indices::reduce_indices(axis.0).is_ok_and(|r| r == axis.0)
 }
 
 impl FromStr for OperationDescription {

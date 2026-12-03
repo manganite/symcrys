@@ -8,11 +8,10 @@ use std::str::FromStr;
 
 use common::pins::{ApiPin, Outcome, api_pins};
 use serde_json::Value;
-use symcrys_next::catalogue::{
-    CatalogueKey, CrystalClass, LatticeAxes, MagneticPointGroup, Setting,
-};
-use symcrys_next::lattice::UniqueAxis;
-use symcrys_next::op::{PointOp, TimeReversal};
+use symcrys_next::UniqueAxis;
+use symcrys_next::magnetic::MagneticPointGroup;
+use symcrys_next::{CatalogueKey, CrystalClass, LatticeAxes, Setting};
+use symcrys_next::{PointOp, TimeReversal};
 
 /// A family of keys as an entry point of symcrys reads them.
 trait Entry: CatalogueKey + FromStr + ToString
@@ -29,7 +28,7 @@ where
 }
 
 impl Entry for CrystalClass {
-    type Reversal = symcrys_next::op::NonMagnetic;
+    type Reversal = symcrys_next::NonMagnetic;
     fn with_axes(self, axes: LatticeAxes) -> Setting<Self> {
         self.setting_with_axes(axes).unwrap()
     }
@@ -51,7 +50,7 @@ impl Entry for CrystalClass {
 }
 
 impl Entry for MagneticPointGroup {
-    type Reversal = symcrys_next::op::Magnetic;
+    type Reversal = symcrys_next::Magnetic;
     fn with_axes(self, axes: LatticeAxes) -> Setting<Self> {
         self.setting_with_axes(axes).unwrap()
     }

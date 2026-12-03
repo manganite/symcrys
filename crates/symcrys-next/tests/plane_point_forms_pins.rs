@@ -14,9 +14,9 @@ use std::collections::BTreeMap;
 use common::keys::plane_point_group;
 use common::pins::{Outcome, api_pins};
 use serde_json::{Value, json};
-use symcrys_next::analysis::{CrystalForm, OrbitEntry, SiteSymmetry, WyckoffPosition};
-use symcrys_next::catalogue::PlaneCrystalFormType;
-use symcrys_next::lattice::{Hkl, Uvw};
+use symcrys_next::plane::PlaneCrystalFormType;
+use symcrys_next::{CrystalForm, OrbitEntry, SiteSymmetry, WyckoffPosition};
+use symcrys_next::{Hkl, Uvw};
 
 fn position_record(p: &WyckoffPosition<2>) -> Value {
     json!({

@@ -1,36 +1,91 @@
 //! Crystallographic symmetry following the _International Tables for Crystallography_ (ITC): the
 //! new implementation of the crate `symcrys`, on one exact core for every family of groups.
 //!
-//! The layers depend on the ones above them in this list only:
+//! The crate has four surfaces, one per family of groups, with the same names wherever the
+//! notion is the same:
 //!
-//! - [`math`]: exact and floating-point numbers, matrices and vectors, checked arithmetic;
-//! - [`lattice`]: lattices, cells, indices, changes of basis and origin;
-//! - [`op`]: symmetry operations in one, two and three dimensions, with or without translation
-//!   and time reversal;
-//! - [`group`]: finite groups and groups modulo a lattice of translations;
-//! - [`catalogue`]: the groups ITC tabulates, from their generators;
-//! - [`analysis`]: site symmetry, orbits, Wyckoff positions, forms, descriptions, asymmetric
-//!   units, identification;
-//! - [`cartesian`]: operations given as Cartesian matrices, and the Cartesian operations of the
-//!   settings of the catalogue;
-//! - [`tensor`]: the forms of property tensors;
-//! - [`notation`]: reading and writing symbols.
+//! - this root: the 32 crystal classes ([`CrystalClass`]) without time reversal, and the types
+//!   every family shares: numbers ([`Rational`]), matrices and vectors, symmetry operations,
+//!   lattices, cells and indices, Cartesian operations and groups given by a caller, tensors,
+//!   tolerances and errors;
+//! - [`magnetic`]: the 122 magnetic point groups, with time reversal;
+//! - [`plane`]: the 17 plane groups and the 10 plane point groups, and the types of every
+//!   two-dimensional analysis;
+//! - [`frieze`]: the 7 frieze groups, whose results are the types of [`plane`].
 //!
-//! Every fallible operation returns [`Result`], whose [`Error`] names what went wrong.
+//! The numeric bounds behind the results and messages of the crate are in [`tolerances`]. Every
+//! fallible operation returns [`Result`], whose [`Error`] names what went wrong.
+//!
+//! A group is a key; its setting ([`Setting`]) gives its operations and what they decide, each
+//! computed once and handed out by reference:
+//!
+//! ```
+//! use symcrys_next::{CrystalClass, Uvw};
+//!
+//! let class: CrystalClass = "m-3m".parse()?;
+//! assert_eq!(class.order(), 48);
+//! let setting = class.default_setting();
+//! let site = setting.site_symmetry(Uvw([1, 1, 0]))?;
+//! assert_eq!(site.multiplicity, 12);
+//! # Ok::<(), symcrys_next::Error>(())
+//! ```
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
-pub mod analysis;
-pub mod cartesian;
-pub mod catalogue;
-pub mod error;
-pub mod group;
-pub mod lattice;
-pub mod math;
-pub mod notation;
-pub mod op;
-pub mod tensor;
+mod analysis;
+mod cartesian;
+mod catalogue;
+mod error;
+mod group;
+mod lattice;
+mod math;
+mod notation;
+mod op;
+mod tensor;
 pub mod tolerances;
 
+pub mod frieze;
+pub mod magnetic;
+pub mod plane;
+
 pub use error::{ConventionalDefect, Error, GroupDefect, Result, ToleranceDefect};
+pub use math::{Matrix, Rational, Scalar, Vector};
+pub use op::{AffineOp, Magnetic, NonMagnetic, PointOp, SymOp, TimeReversal, TranslationPart};
+pub use tolerances::kinds::{
+    Directions, EPSILON, IndexSymmetry, Metric, Operations, Points, Tolerance, ToleranceKind,
+};
+
+pub use catalogue::{
+    CatalogueKey, CrystalClass, CrystalFamily, CrystalFormType, CrystalSystem, Dimension,
+    Eigensymmetry, FormTypes, LatticeAxes, LatticeSystem, Setting,
+};
+
+pub use analysis::{
+    CrystalForm, Direction, DirectionElements, HhlCondition, LinearIdentified,
+    OperationDescription, OperationKind, OrbitEntry, Sense, Site, SiteSymmetry, SymmetryPosition,
+    WyckoffPosition, lattice_symmetry_directions, residual_operations_of,
+};
+
+pub use lattice::indices::{
+    IndexForm, MillerValues, SymbolicIndices, direction_from_four_indices,
+    direction_to_four_indices, plane_from_four_indices, plane_to_four_indices, reduce_indices,
+    zone_axis,
+};
+pub use lattice::{
+    BodyCentredTetragonalCell, BravaisLattice, CellAngle, CellAngles, CellChoice, CellParameter,
+    CellParameters, CellRestrictions, CentredCubicCell, CentredOrthorhombicCell, CoordinateChange,
+    CoordinateTriplet, Coordinates, HexagonalCell, Hkl, Lattice, LatticeCell, MonoclinicCell,
+    OriginShift, OrthorhombicSetting, PrimitiveTetragonalCell, RhombohedralCell,
+    RhombohedralSetting, TripleHexagonalCell, UniqueAxis, Uvw, cell_transformation,
+};
+
+pub use cartesian::{
+    CartesianGroup, CartesianOp, CartesianOperationDescription, CartesianOrbitEntry,
+    CartesianSiteSymmetry, Identified, OrthogonalMatrix,
+};
+
+pub use tensor::{
+    IntrinsicSymmetry, Tensor, TensorForm, TensorKind, TensorProperty, TensorRank, TensorSpec,
+    Voigt, VoigtFactor,
+};

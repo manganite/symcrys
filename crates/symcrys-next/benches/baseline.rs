@@ -17,14 +17,14 @@ use symcrys::{
     CartesianOperation, PointGroupKey, SettingOptions, SymbolForm, SymbolOptions, TensorKind,
     TensorPropertyName, TensorSpec,
 };
-use symcrys_next::catalogue::{
-    BlackWhitePointGroup, CatalogueKey, CrystalClass, MagneticPointGroup, PlaneGroup, Setting,
-};
-use symcrys_next::lattice::{
+use symcrys_next::Tolerance;
+use symcrys_next::magnetic::{BlackWhitePointGroup, MagneticPointGroup};
+use symcrys_next::plane::PlaneGroup;
+use symcrys_next::{CatalogueKey, CrystalClass, Setting};
+use symcrys_next::{
     CoordinateChange, Hkl, LatticeCell, RhombohedralCell, Uvw, cell_transformation,
 };
-use symcrys_next::math::{Matrix, Rational, Vector};
-use symcrys_next::tolerances::Tolerance;
+use symcrys_next::{Matrix, Rational, Vector};
 
 const BUDGET: Duration = Duration::from_millis(300);
 const BATCH: Duration = Duration::from_millis(10);
@@ -450,7 +450,7 @@ fn cases() -> Vec<Case> {
             group: "New implementation: tensor",
             label: "tensor_form(m-3m, rank 4, pairs exchangeable), each setting new",
             setup: || {
-                use symcrys_next::tensor::{IntrinsicSymmetry, TensorKind, TensorRank, TensorSpec};
+                use symcrys_next::{IntrinsicSymmetry, TensorKind, TensorRank, TensorSpec};
                 let spec = TensorSpec::new(
                     TensorRank::Four,
                     TensorKind::Polar,
@@ -470,8 +470,8 @@ fn cases() -> Vec<Case> {
             group: "New implementation: tensor",
             label: "CartesianGroup::new + tensor_form(m-3m rounded to 6 decimals, piezoelectric)",
             setup: || {
-                use symcrys_next::tensor::TensorProperty;
-                let ops: Vec<symcrys_next::cartesian::CartesianOp> = CrystalClass::MBar3M
+                use symcrys_next::TensorProperty;
+                let ops: Vec<symcrys_next::CartesianOp> = CrystalClass::MBar3M
                     .default_setting()
                     .cartesian_operations()
                     .iter()
@@ -480,12 +480,11 @@ fn cases() -> Vec<Case> {
                             .matrix()
                             .rows()
                             .map(|r| r.map(|x| (x * 1e6).round() / 1e6));
-                        symcrys_next::cartesian::CartesianOp::new(m, o.time_reversal())
-                            .expect("finite")
+                        symcrys_next::CartesianOp::new(m, o.time_reversal()).expect("finite")
                     })
                     .collect();
                 call(move || {
-                    let g = symcrys_next::cartesian::CartesianGroup::new(
+                    let g = symcrys_next::CartesianGroup::new(
                         black_box(&ops),
                         Tolerance::new(1e-4).expect("a tolerance"),
                     )
@@ -511,7 +510,7 @@ fn cases() -> Vec<Case> {
             group: "New implementation: cartesian",
             label: "CartesianGroup::new + point_group(m-3m rounded to 6 decimals)",
             setup: || {
-                let ops: Vec<symcrys_next::cartesian::CartesianOp> = CrystalClass::MBar3M
+                let ops: Vec<symcrys_next::CartesianOp> = CrystalClass::MBar3M
                     .default_setting()
                     .cartesian_operations()
                     .iter()
@@ -520,14 +519,13 @@ fn cases() -> Vec<Case> {
                             .matrix()
                             .rows()
                             .map(|r| r.map(|x| (x * 1e6).round() / 1e6));
-                        symcrys_next::cartesian::CartesianOp::new(m, o.time_reversal())
-                            .expect("finite")
+                        symcrys_next::CartesianOp::new(m, o.time_reversal()).expect("finite")
                     })
                     .collect();
                 call(move || {
-                    symcrys_next::cartesian::CartesianGroup::new(
+                    symcrys_next::CartesianGroup::new(
                         black_box(&ops),
-                        symcrys_next::tolerances::Tolerance::default(),
+                        symcrys_next::Tolerance::default(),
                     )
                     .map(|g| g.point_group())
                 })
@@ -537,18 +535,17 @@ fn cases() -> Vec<Case> {
             group: "New implementation: analysis",
             label: "residual_operations_of(m-3m, tetragonal cell)",
             setup: || {
-                let lattice =
-                    symcrys_next::lattice::Lattice::new(symcrys_next::math::Matrix::new([
-                        [2.0, 0.0, 0.0],
-                        [0.0, 2.0, 0.0],
-                        [0.0, 0.0, 3.0],
-                    ]))
-                    .expect("a cell");
+                let lattice = symcrys_next::Lattice::new(symcrys_next::Matrix::new([
+                    [2.0, 0.0, 0.0],
+                    [0.0, 2.0, 0.0],
+                    [0.0, 0.0, 3.0],
+                ]))
+                .expect("a cell");
                 call(move || {
-                    symcrys_next::analysis::residual_operations_of(
+                    symcrys_next::residual_operations_of(
                         CrystalClass::MBar3M.default_setting().operations(),
                         black_box(&lattice),
-                        symcrys_next::tolerances::Tolerance::default(),
+                        symcrys_next::Tolerance::default(),
                     )
                 })
             },
@@ -637,8 +634,8 @@ fn run(case: &Case) {
 
 /// A rank-4 tensor without index symmetry, scaled by `2^k`, rotated by a general proper rotation.
 fn rotation_case(k: i32) -> Box<dyn FnMut()> {
-    use symcrys_next::cartesian::OrthogonalMatrix;
-    use symcrys_next::tensor::{IntrinsicSymmetry, Tensor, TensorKind, TensorRank, TensorSpec};
+    use symcrys_next::OrthogonalMatrix;
+    use symcrys_next::{IntrinsicSymmetry, Tensor, TensorKind, TensorRank, TensorSpec};
     let spec = TensorSpec::new(
         TensorRank::Four,
         TensorKind::Axial,

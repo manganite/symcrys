@@ -9,11 +9,11 @@ use common::markdown::Document;
 use proptest::prelude::*;
 use proptest::strategy::ValueTree;
 use proptest::test_runner::TestRunner;
-use symcrys_next::lattice::indices::{
+use symcrys_next::{Hkl, Uvw};
+use symcrys_next::{
     direction_from_four_indices, direction_to_four_indices, plane_from_four_indices,
-    plane_to_four_indices, reduce,
+    plane_to_four_indices, reduce_indices,
 };
-use symcrys_next::lattice::{Hkl, Uvw};
 
 /// One row of the table: the letters of the symbol on the left and the linear expressions of the
 /// components on the right.
@@ -108,7 +108,7 @@ fn the_four_equations_of_frank_hold_for_generated_indices() {
                     let expected: [i64; 3] = evaluate(row, &four_direction).try_into().unwrap();
                     assert_eq!(
                         direction_from_four_indices(four_direction),
-                        reduce(expected).map(Uvw),
+                        reduce_indices(expected).map(Uvw),
                         "{four_direction:?}"
                     );
                 }
@@ -116,7 +116,7 @@ fn the_four_equations_of_frank_hold_for_generated_indices() {
                     let expected: [i64; 4] = evaluate(row, &[s, t, u]).try_into().unwrap();
                     assert_eq!(
                         direction_to_four_indices(Uvw([s, t, u])),
-                        reduce(expected),
+                        reduce_indices(expected),
                         "{s} {t} {u}"
                     );
                 }
