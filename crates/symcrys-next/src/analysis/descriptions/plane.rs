@@ -1,11 +1,12 @@
-//! The descriptions of the operations of the plane groups and the plane point groups: what each
-//! operation is, its n and sense, the location of its symmetry element and its glide part, as ITA
-//! gives them in the block "Symmetry operations" of each plane group (ITA 2016 § 2.1.3.9,
-//! pp. 160–161; Chapter 2.2, pp. 176–192), and the data of the Seitz symbol of its linear part
-//! (Tables 1.4.2.4 and 1.4.2.5, p. 53). Exact, in the basis of the conventional cell.
+//! The descriptions of the operations of the plane groups, the plane point groups and the frieze
+//! groups: what each operation is, its n and sense, the location of its symmetry element and its
+//! glide part, as ITA gives them in the block "Symmetry operations" of each plane group (ITA 2016
+//! § 2.1.3.9, pp. 160–161; Chapter 2.2, pp. 176–192) and ITC Vol. E in that of each frieze group
+//! (Part 2, pp. 32–38), and the data of the Seitz symbol of its linear part (ITA 2016 Tables
+//! 1.4.2.4 and 1.4.2.5, p. 53). Exact, in the basis of the conventional cell.
 
 use super::{OperationDescription, OperationKind, Sense};
-use crate::catalogue::{Cache, PlaneGroup, PlanePointGroup, Setting};
+use crate::catalogue::{Cache, FriezeGroup, PlaneGroup, PlanePointGroup, Setting};
 use crate::error::{Error, Result};
 use crate::group::AffineGroup;
 use crate::lattice::{Coordinates, Uvw};
@@ -402,6 +403,35 @@ impl Setting<PlanePointGroup> {
                 .collect()
         });
         &all[self.index() - 1]
+    }
+}
+
+static FRIEZE_GROUPS: Cache<FriezeGroup, Box<[AffineOperationDescription<2>]>> = Cache::new();
+
+impl Setting<FriezeGroup> {
+    /// The description of each operation, in the order of [`operations`](Self::operations): what
+    /// it is, the data of the Seitz symbol of its linear part, the location of its symmetry element
+    /// and its glide part, as the block "Symmetry operations" of ITC Vol. E gives them (Part 2,
+    /// pp. 32–38: `2 0,0`, `m 1/4,y`, `g x,0`).
+    ///
+    /// ```
+    /// use symcrys_next::catalogue::FriezeGroup;
+    ///
+    /// let p2mg = FriezeGroup::P2mg.default_setting().describe_operations();
+    /// assert_eq!(p2mg[2].location.unwrap().to_string(), "1/4,y");
+    /// assert_eq!(p2mg[3].location.unwrap().to_string(), "x,0");
+    /// ```
+    #[must_use]
+    pub fn describe_operations(self) -> &'static [AffineOperationDescription<2>] {
+        // A frieze group has one setting.
+        FRIEZE_GROUPS.get(self.key(), |group| {
+            group
+                .default_setting()
+                .operations()
+                .iter()
+                .map(described)
+                .collect()
+        })
     }
 }
 

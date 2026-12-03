@@ -1,12 +1,13 @@
-//! The asymmetric unit of a plane group: ITA's inequalities and the convex polygon they bound
-//! (ITA 2016 § 2.1.3.8, pp. 159–160). Exact, in the basis of the conventional cell.
+//! The asymmetric unit of a plane group: ITA's inequalities and the convex polygon they bound (ITA
+//! 2016 § 2.1.3.8, pp. 159–160); of a frieze group: the inequalities of ITC Vol. E, which bound an
+//! unbounded region (§ 1.2.8.1, p. 15). Exact, in the basis of the conventional cell.
 //!
-//! The inequalities are convention data of the catalogue; the polygon is computed from them: its
-//! vertices are the points where two of the lines a·x = c meet and every inequality holds, and
-//! each edge lies on the first inequality, in ITA's order, that holds both of its ends with
-//! equality.
+//! The inequalities are convention data of the catalogue; the polygon of a plane group is computed
+//! from them: its vertices are the points where two of the lines a·x = c meet and every inequality
+//! holds, and each edge lies on the first inequality, in ITA's order, that holds both of its ends
+//! with equality.
 
-use crate::catalogue::{Cache, PlaneGroup, Setting};
+use crate::catalogue::{Cache, FriezeGroup, PlaneGroup, Setting};
 use crate::math::{Rational, Vector};
 
 /// An inequality a·x ≤ c of an asymmetric unit in the basis of the conventional cell: in the plane
@@ -176,6 +177,39 @@ impl Setting<PlaneGroup> {
         // A plane group has one setting.
         UNITS.get(self.key(), |key| {
             AsymmetricUnit::new(key.default_setting().asymmetric_unit_bounds())
+        })
+    }
+}
+
+static FRIEZE_UNITS: Cache<FriezeGroup, Box<[Inequality<2>]>> = Cache::new();
+
+impl Setting<FriezeGroup> {
+    /// The asymmetric unit as ITC Vol. E gives it in the block "Asymmetric unit" (Part 2,
+    /// pp. 32–38; § 1.2.8.1, p. 15): its inequalities in their printed order. The region is
+    /// unbounded, since the translations of a frieze are those of a line: Vol. E bounds x between 0
+    /// and an upper limit and y, where at all, from below by 0, so the asymmetric unit is the
+    /// inequalities themselves, a strip or a half-strip without a polygon. `p2mm`:
+    /// 0 ≤ x ≤ 1/2; 0 ≤ y.
+    ///
+    /// ```
+    /// use symcrys_next::catalogue::FriezeGroup;
+    ///
+    /// let unit = FriezeGroup::P2mm.default_setting().asymmetric_unit();
+    /// assert_eq!(unit.len(), 3);
+    /// assert_eq!((unit[1].coefficients, unit[1].bound), ([2, 0], 1)); // 2x ≤ 1
+    /// assert_eq!((unit[2].coefficients, unit[2].bound), ([0, -1], 0)); // 0 ≤ y
+    /// ```
+    #[must_use]
+    pub fn asymmetric_unit(self) -> &'static [Inequality<2>] {
+        FRIEZE_UNITS.get(self.key(), |key| {
+            key.default_setting()
+                .asymmetric_unit_bounds()
+                .iter()
+                .map(|&[a, b, c]| Inequality {
+                    coefficients: [a, b],
+                    bound: c,
+                })
+                .collect()
         })
     }
 }

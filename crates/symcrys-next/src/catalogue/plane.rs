@@ -555,7 +555,7 @@ impl PointEntry {
 /// # Panics
 ///
 /// Where the linear parts are no plane point group, a fault of the crate's data.
-fn point_group_of(linear: &[Matrix<i64, 2>]) -> PlanePointGroup {
+pub(super) fn point_group_of(linear: &[Matrix<i64, 2>]) -> PlanePointGroup {
     let reflection = linear.iter().any(|w| w.det() == Ok(-1));
     match (linear.len(), reflection) {
         (1, false) => PlanePointGroup::_1,
@@ -582,7 +582,7 @@ fn translation(t: [data::Fraction; 2]) -> Vector<Rational, 2> {
 }
 
 /// The distinct matrices of a list, in the order of their first occurrence.
-fn linear_parts(matrices: impl Iterator<Item = Matrix<i64, 2>>) -> Vec<Matrix<i64, 2>> {
+pub(super) fn linear_parts(matrices: impl Iterator<Item = Matrix<i64, 2>>) -> Vec<Matrix<i64, 2>> {
     let mut distinct = Vec::new();
     for w in matrices {
         if !distinct.contains(&w) {

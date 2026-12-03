@@ -35,14 +35,20 @@ bypassed. How work in this repository is done is in [`CLAUDE.md`](CLAUDE.md).
 
 - **One convention: ITC.** Conventions, symbols and nomenclature follow the _International Tables
   for Crystallography_: Vol. A for the crystal classes and the plane groups, Vol. D for the
-  magnetic point groups and property tensors. There is no other convention and no option to choose
-  one.
+  magnetic point groups and property tensors, Vol. E for the frieze groups. There is no other
+  convention and no option to choose one.
 - **Reference edition:** ITA 6th ed. (2016). Exception: what comes from the space-group tables
   (Ch. 2.3) is anchored in the 5th ed. (2006, Part 7).
 - **The conventions** (frames, settings, symbols, keys, tolerances) are those of symcrys's
   [`docs/conventions.md`](https://github.com/manganite/symcrys/blob/main/docs/conventions.md), at
   the version recorded in `tests/pins/SOURCE.md`. A convention is decided there, not here; a
   question of convention that arises in this crate is taken to symcrys.
+- **Families symcrys does not have** are the exception: their conventions are decided in this
+  repository and stated here, and their print transcriptions live in its `references/`.
+  - **Frieze groups:** ITC Vol. E, 2nd ed. (2010), Part 2, pp. 32–38. One setting per group, (ab):
+    the lattice translations are ℤa, a along x. The symbols, origins, Wyckoff positions and
+    asymmetric units are those printed there. The point group of a frieze group is the plane point
+    group of its geometric class, as Vol. E names it, without a setting.
 - **No special solutions for applications.** An application's choice is no reason for behaviour of
   the API; an application whose frame, setting or symbol differs from ITC converts in the
   application.
@@ -194,7 +200,8 @@ Library code is everything in `src/` except `#[cfg(test)]` modules.
   error; never `inf`, `NaN`, a wrapped integer or a panic.
 - **`references/`** holds transcriptions of printed tables with source and printed page, copied
   from symcrys. A file changes only by transcription from print or by correction against it, and
-  such a change is made in symcrys first.
+  such a change is made in symcrys first; the transcriptions of a family symcrys does not have (§2)
+  are made and corrected here.
 - **Where tests sit.** Unit tests are a `#[cfg(test)] mod tests` in their module. Integration tests
   in `tests/` are named by what they check, one domain per file, with shared helpers in
   `tests/common/`; their kind is given by the suffix: `_reference` re-parse print transcriptions,

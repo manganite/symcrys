@@ -8,11 +8,13 @@
 //! about that key, and handed out by reference from then on.
 
 pub mod forms;
+pub mod frieze;
 pub mod magnetic_point;
 pub mod plane;
 pub mod point;
 
 pub use forms::{CrystalFormType, Dimension, Eigensymmetry, FormTypes, PlaneCrystalFormType};
+pub use frieze::FriezeGroup;
 pub use magnetic_point::{BlackWhitePointGroup, MagneticPointGroup};
 pub use plane::{PlaneCrystalSystem, PlaneGroup, PlanePointGroup};
 pub use point::{CrystalClass, CrystalSystem, LatticeAxes};
