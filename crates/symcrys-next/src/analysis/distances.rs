@@ -7,8 +7,8 @@
 //! translation: a point, a family of parallel lines, or the plane.
 
 use super::AffineWyckoffPosition;
-use super::orbits::caller::{Element, distance};
-use super::residual::ExactMetric;
+use super::orbits::caller::{self, Element, distance, nearest_integers};
+use super::residual::{ExactMetric, binary};
 use crate::catalogue::{PlaneGroup, Setting};
 use crate::error::{Error, Result};
 use crate::lattice::{Coordinates, Lattice};
@@ -119,22 +119,9 @@ fn set_of(coordinates: &Coordinates<2>, shift: &Vector<Rational, 2>) -> Set {
     }
 }
 
-/// The integers nearest to x: one, or both where x lies halfway between two.
-pub(super) fn nearest_integers(x: &BigFraction) -> Vec<BigInt> {
-    let floor = x.floor_quotient(1);
-    let f = x.sub(&wide(&floor));
-    let half = BigFraction::of(Rational::new(1, 2).expect("1/2"));
-    match f.cmp_value(&half) {
-        Ordering::Less => vec![floor],
-        Ordering::Greater => vec![floor.add(&BigInt::from_i64(1))],
-        Ordering::Equal => vec![floor.clone(), floor.add(&BigInt::from_i64(1))],
-    }
-}
-
-/// The points per coordinate of the lines n·x = n·through + m nearest to q, with their distance
-/// |n·q − n·through − m|/‖n‖₁: onto a line along an axis the point with the other coordinate of q,
-/// onto another line q moved by the same amount along both axes; both translates where two are
-/// equally near.
+/// The points per coordinate of the lines through `through` along a primitive direction nearest
+/// to q, as [`onto_lines`](super::orbits::caller::onto_lines) gives them for the normal
+/// (−`d_y`, `d_x`).
 pub(super) fn onto_lines(
     direction: [i64; 2],
     through: &[BigFraction; 2],
@@ -144,30 +131,7 @@ pub(super) fn onto_lines(
     let c = integer(n[0])
         .mul(&through[0])
         .add(&integer(n[1]).mul(&through[1]));
-    let nq = integer(n[0]).mul(&q[0]).add(&integer(n[1]).mul(&q[1]));
-    let norm = integer(n[0].abs() + n[1].abs());
-    nearest_integers(&nq.sub(&c))
-        .into_iter()
-        .map(|m| {
-            let target = c.add(&wide(&m));
-            let s = nq.sub(&target).div(&norm).expect("a normal is not zero");
-            let on = if n[1] == 0 {
-                [target.div(&integer(n[0])).expect("n₀ ≠ 0"), q[1].clone()]
-            } else if n[0] == 0 {
-                [q[0].clone(), target.div(&integer(n[1])).expect("n₁ ≠ 0")]
-            } else {
-                let step = |k: usize| {
-                    if n[k] > 0 {
-                        s.clone()
-                    } else {
-                        integer(0).sub(&s)
-                    }
-                };
-                [q[0].sub(&step(0)), q[1].sub(&step(1))]
-            };
-            (on, s.abs())
-        })
-        .collect()
+    caller::onto_lines(n.map(i128::from), &c, q)
 }
 
 /// Whether a candidate is nearer than the best so far, or as near with a point least by x, then by
@@ -213,7 +177,7 @@ pub(crate) fn per_coordinate(setting: Setting<PlaneGroup>, q: &[BigFraction; 2])
                 for shift in &shifts {
                     let candidates = match set_of(coordinates, shift) {
                         Set::Plane => vec![(q.clone(), integer(0))],
-                        Set::Point(x) => vec![distance(&Element::Point(x.map(|c| c.fract())), q)],
+                        Set::Point(x) => distance(&Element::Point(x.map(|c| c.fract())), q),
                         Set::Line { direction, through } => onto_lines(direction, &through, q),
                     };
                     for (on, d) in candidates {
@@ -416,14 +380,40 @@ pub(crate) fn euclidean(
 }
 
 /// The metric `G = BᵀB` of a basis, exact for the numbers given.
-pub(super) fn metric(lattice: &Lattice<2>) -> Metric2 {
-    let b = lattice
-        .basis()
-        .rows()
-        .map(|row| row.map(BigFraction::from_f64));
-    std::array::from_fn(|i| {
+pub(super) fn metric(lattice: &Lattice<2>) -> (Metric2, i32) {
+    // B = B̂·2^e with B̂ an integer matrix (each entry of an f64 is an integer times a power of 2),
+    // so that the metric Ĝ = B̂ᵀB̂ and every step of the reduction are integers.
+    let parts = lattice.basis().rows().map(|row| row.map(binary));
+    let e = parts
+        .iter()
+        .flatten()
+        .filter(|(m, _)| *m != 0)
+        .map(|&(_, e)| e)
+        .min()
+        .expect("a basis is not zero");
+    let b = parts.map(|row| {
+        row.map(|(m, ex)| {
+            if m == 0 {
+                return BigFraction::integer(&BigInt::from_i64(0));
+            }
+            let shift = u32::try_from(ex - e).expect("the least exponent of a non-zero entry");
+            BigFraction::integer(&BigInt::from_i64(m).shl(shift))
+        })
+    });
+    let g = std::array::from_fn(|i| {
         std::array::from_fn(|j| b[0][i].mul(&b[0][j]).add(&b[1][i].mul(&b[1][j])))
-    })
+    });
+    (g, 2 * e)
+}
+
+/// x·2^e, exactly.
+fn times_power_of_two(x: &BigFraction, e: i32) -> BigFraction {
+    let power = BigFraction::integer(&BigInt::from_i64(1).shl(e.unsigned_abs()));
+    if e >= 0 {
+        x.mul(&power)
+    } else {
+        x.div(&power).expect("a power of 2 is not zero")
+    }
 }
 
 /// A point in floating point as the binary fractions of its coordinates, modulo the lattice.
@@ -511,7 +501,7 @@ impl Setting<PlaneGroup> {
     /// let pm = PlaneGroup::Pm.default_setting();
     /// let q = Vector::new([Rational::new(1, 10)?, Rational::new(1, 3)?]);
     /// let distances = pm.wyckoff_distances(q)?;
-    /// // a: 0,y, b: 1/2,y, c: the general position.
+    /// // c: the general position, then b: 1/2,y, then a: 0,y.
     /// let to_a = &distances[2];
     /// assert_eq!(to_a.position.letter(), 'a');
     /// assert_eq!(to_a.distance, Rational::new(1, 10)?);
@@ -523,7 +513,9 @@ impl Setting<PlaneGroup> {
     ///
     /// [`Error::NotFinite`] for a coordinate in floating point that is not finite;
     /// [`Error::Overflow`] where an exact distance or point does not fit;
-    /// [`Error::OutOfRange`] where a distance in floating point is beyond the range of `f64`.
+    /// [`Error::OutOfRange`] where a distance in floating point is not zero and rounds to zero
+    /// (a point within the subnormal range of a line). A coordinate of a nearest point, below 1,
+    /// is rounded to the nearest double, which below the subnormal range is 0.
     pub fn wyckoff_distances<P: super::Point<2>>(
         self,
         point: P,
@@ -538,9 +530,10 @@ impl Setting<PlaneGroup> {
     /// point and the basis: the lattice translate of a point position nearest to the point is
     /// sought in a basis reduced exactly (Lagrange and Gauss), the nearest line of a line
     /// position by its normal, and the squared distance is exact; its square root is rounded once.
-    /// The basis may be any basis of the lattice of the group, of edges of any length and any
-    /// obliquity; it must keep the metric under every operation of the group within the
-    /// tolerance, as [`residual_operations_of`](super::residual_operations_of) decides it.
+    /// The basis may have edges of any length and any obliquity that [`Lattice::new`] takes; it
+    /// must keep the metric under every operation of the group within the tolerance, as
+    /// [`residual_operations_of`](super::residual_operations_of) decides it, which for a group
+    /// other than `p1` and `p2` takes only a basis of its conventional cell.
     ///
     /// # Errors
     ///
@@ -566,15 +559,17 @@ impl Setting<PlaneGroup> {
                 });
             }
         }
-        let g = metric(&lattice);
+        // The squared distances in the metric Ĝ of the integer basis, times 2^(2e).
+        let (g, e) = metric(&lattice);
         let positions = self.wyckoff_positions();
         euclidean(self, &q, &g)
             .into_iter()
-            .map(|e| {
+            .map(|d| {
+                let squared = times_power_of_two(&d.distance, e);
                 Ok(WyckoffDistance {
-                    position: &positions[e.position],
-                    point: point_f64(&e.point),
-                    distance: finite(e.distance.sqrt_to_f64(), e.distance.is_zero())?,
+                    position: &positions[d.position],
+                    point: point_f64(&d.point),
+                    distance: finite(squared.sqrt_to_f64(), squared.is_zero())?,
                 })
             })
             .collect()

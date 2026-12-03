@@ -363,37 +363,33 @@ fn same(a: &[BigFraction; 2], b: &[BigFraction; 2]) -> bool {
     a[0].cmp_value(&b[0]) == Ordering::Equal && a[1].cmp_value(&b[1]) == Ordering::Equal
 }
 
-/// The distance per coordinate of q to the nearest lattice translate of an element, and the point
-/// of that translate the point is set onto: a rotation point itself; on a line parallel to an
-/// axis the point with the other coordinate of q; on another line q moved by the same amount s
-/// along both axes, |s| = |n·q − c − m|/‖n‖₁.
-pub(crate) fn distance(element: &Element, q: &[BigFraction; 2]) -> ([BigFraction; 2], BigFraction) {
-    match element {
-        Element::Point(x) => {
-            let d0 = q[0].sub(&x[0]).distance_to_integer();
-            let d1 = q[1].sub(&x[1]).distance_to_integer();
-            let d = if d0.cmp_value(&d1) == Ordering::Less {
-                d1
-            } else {
-                d0
-            };
-            (x.clone(), d)
-        }
-        Element::Line { normal, constant } => {
-            let nq = wide(normal[0]).mul(&q[0]).add(&wide(normal[1]).mul(&q[1]));
-            let offset = nq.sub(constant);
-            // The nearest translate: n·x = c + m, m the integer nearest to n·q − c, ⌊n·q − c + 1/2⌋
-            // where two are equally near, as symcrys rounds.
-            let f = offset.fract();
-            let m = offset.sub(&f);
-            let half = BigFraction::of(Rational::new(1, 2).expect("1/2"));
-            let m = if f.cmp_value(&half) == Ordering::Less {
-                m
-            } else {
-                m.add(&integer(1))
-            };
-            let target = constant.add(&m);
-            let norm = wide(normal[0].abs() + normal[1].abs());
+/// The integers nearest to x: one, or both where x lies halfway between two.
+pub(crate) fn nearest_integers(x: &BigFraction) -> Vec<BigInt> {
+    let floor = x.floor_quotient(1);
+    let f = x.sub(&BigFraction::integer(&floor));
+    let half = BigFraction::of(Rational::new(1, 2).expect("1/2"));
+    match f.cmp_value(&half) {
+        Ordering::Less => vec![floor],
+        Ordering::Greater => vec![floor.add(&BigInt::from_i64(1))],
+        Ordering::Equal => vec![floor.clone(), floor.add(&BigInt::from_i64(1))],
+    }
+}
+
+/// The points per coordinate of the lines n·x = c + m nearest to q, with their distance
+/// |n·q − c − m|/‖n‖₁: onto a line along an axis the point with the other coordinate of q, onto
+/// another line q moved by the same amount along both axes; both translates where two are equally
+/// near. The points are not reduced modulo the lattice.
+pub(crate) fn onto_lines(
+    normal: [i128; 2],
+    constant: &BigFraction,
+    q: &[BigFraction; 2],
+) -> Vec<([BigFraction; 2], BigFraction)> {
+    let nq = wide(normal[0]).mul(&q[0]).add(&wide(normal[1]).mul(&q[1]));
+    let norm = wide(normal[0].abs() + normal[1].abs());
+    nearest_integers(&nq.sub(constant))
+        .into_iter()
+        .map(|m| {
+            let target = constant.add(&BigFraction::integer(&m));
             let s = nq.sub(&target).div(&norm).expect("n is not zero");
             let on = if normal[1] == 0 {
                 [target.div(&wide(normal[0])).expect("n₀ ≠ 0"), q[1].clone()]
@@ -409,8 +405,33 @@ pub(crate) fn distance(element: &Element, q: &[BigFraction; 2]) -> ([BigFraction
                 };
                 [q[0].sub(&step(0)), q[1].sub(&step(1))]
             };
-            (on.map(|c| c.fract()), s.abs())
+            (on, s.abs())
+        })
+        .collect()
+}
+
+/// The distance per coordinate of q to the nearest lattice translates of an element, and the
+/// points of them the point is set onto, in [0, 1)²: a rotation point itself; on a line the
+/// points of [`onto_lines`], both where two translates are equally near.
+pub(crate) fn distance(
+    element: &Element,
+    q: &[BigFraction; 2],
+) -> Vec<([BigFraction; 2], BigFraction)> {
+    match element {
+        Element::Point(x) => {
+            let d0 = q[0].sub(&x[0]).distance_to_integer();
+            let d1 = q[1].sub(&x[1]).distance_to_integer();
+            let d = if d0.cmp_value(&d1) == Ordering::Less {
+                d1
+            } else {
+                d0
+            };
+            vec![(x.clone(), d)]
         }
+        Element::Line { normal, constant } => onto_lines(*normal, constant, q)
+            .into_iter()
+            .map(|(on, d)| (on.map(|c| c.fract()), d))
+            .collect(),
     }
 }
 
@@ -460,15 +481,16 @@ pub(crate) fn place(
             continue;
         }
         for element in elements_of(op) {
-            let (on, d) = distance(&element, &q);
-            if d.cmp_value(&bound) != Ordering::Less {
-                continue;
+            for (on, d) in distance(&element, &q) {
+                if d.cmp_value(&bound) != Ordering::Less {
+                    continue;
+                }
+                // The operations that fix the point set onto a line are those that fix the line,
+                // unless the point is a rotation point; then that point is a candidate of its own,
+                // at most as far, with the same operations, and the choice is the same.
+                let count = ops.iter().filter(|op| fixes(op, &on)).count();
+                candidates.push((count, d, on));
             }
-            // The operations that fix the point set onto a line are those that fix the line, unless
-            // the point is a rotation point; then that point is a candidate of its own, at most as
-            // far, with the same operations, and the choice is the same.
-            let count = ops.iter().filter(|op| fixes(op, &on)).count();
-            candidates.push((count, d, on));
         }
     }
     let most = candidates

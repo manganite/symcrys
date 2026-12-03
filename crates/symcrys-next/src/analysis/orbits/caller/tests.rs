@@ -316,3 +316,16 @@ fn a_group_in_a_basis_of_large_entries_with_another_origin_is_closed() {
         assert_eq!(site.multiplicity, own.multiplicity);
     }
 }
+
+#[test]
+fn of_two_equally_near_translates_of_a_line_the_least_point_is_taken() {
+    // x,y and y,x: the mirror lines x − y = m. The points 1/2,0 and 0,1/2 lie halfway between two
+    // of them, at 1/4 per coordinate; set onto either, the least point is 1/4,1/4.
+    let group = AffineGroup::new(&[op([[0, 1], [1, 0]], [Rational::ZERO; 2])]).unwrap();
+    let t = Tolerance::<Points>::new(0.3).unwrap();
+    for p in [[0.5, 0.0], [0.0, 0.5]] {
+        let site = group.site_symmetry_with(Vector::new(p), t).unwrap();
+        assert_eq!(site.point, Vector::new([0.25, 0.25]), "{p:?}");
+        assert_eq!(site.operations, [0, 1]);
+    }
+}

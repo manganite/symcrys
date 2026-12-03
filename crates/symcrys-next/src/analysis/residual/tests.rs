@@ -260,3 +260,17 @@ fn the_list_is_taken_as_it_is() {
         Ok(vec![0, 1])
     );
 }
+
+#[test]
+fn a_line_of_one_dimension_keeps_the_reflection_of_its_lattice() {
+    use crate::op::NonMagnetic;
+    let ops = [
+        PointOp::new(Matrix::new([[1]]), (), NonMagnetic).unwrap(),
+        PointOp::new(Matrix::new([[-1]]), (), NonMagnetic).unwrap(),
+    ];
+    let lattice = Lattice::new(Matrix::new([[2.0]])).unwrap();
+    assert_eq!(
+        residual_operations_of(&ops, &lattice, Tolerance::default()),
+        Ok(vec![0, 1])
+    );
+}

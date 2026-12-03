@@ -36,8 +36,8 @@ fn length(v: [f64; 2]) -> f64 {
 }
 
 /// The least Euclidean distance of q to the points or lines of a position, over the translates
-/// by |tᵢ| ≤ 4 and the centrings.
-fn brute_force(group: PlaneGroup, m: &[[f64; 2]; 2], q: [f64; 2], index: usize) -> f64 {
+/// by |tᵢ| ≤ `reach` and the centrings.
+fn brute_force(group: PlaneGroup, m: &[[f64; 2]; 2], q: [f64; 2], index: usize, reach: i32) -> f64 {
     let position = &group.default_setting().wyckoff_positions()[index];
     let mut shifts = vec![[0.0, 0.0]];
     shifts.extend(
@@ -59,8 +59,8 @@ fn brute_force(group: PlaneGroup, m: &[[f64; 2]; 2], q: [f64; 2], index: usize) 
             [w[0][j] as f64, w[1][j] as f64]
         });
         for s in &shifts {
-            for i in -4..=4 {
-                for j in -4..=4 {
+            for i in -reach..=reach {
+                for j in -reach..=reach {
                     let x = [k[0] + s[0] + f64::from(i), k[1] + s[1] + f64::from(j)];
                     let r = cartesian(m, [q[0] - x[0], q[1] - x[1]]);
                     let d = match direction {
@@ -93,7 +93,7 @@ fn least_over_the_translates(
         .wyckoff_distances_with(Vector::new(q), &options)
         .unwrap();
     for (index, d) in found.iter().enumerate() {
-        let expected = brute_force(group, &m, q, index);
+        let expected = brute_force(group, &m, q, index, 4);
         prop_assert!(
             (d.distance - expected).abs() <= 1e-12 * a.max(b),
             "{:?} {} {} {}",
@@ -175,6 +175,36 @@ fn same_for_another_basis(
     Ok(())
 }
 
+fn oblique_least(
+    group: PlaneGroup,
+    a: f64,
+    ratio: f64,
+    gamma: f64,
+    q: [f64; 2],
+) -> Result<(), TestCaseError> {
+    let (s, c) = gamma.to_radians().sin_cos();
+    let b = a * ratio;
+    let m = [[a, b * c], [0.0, b * s]];
+    let lattice = Lattice::new(Matrix::new(m)).unwrap();
+    let options = WyckoffDistanceOptions::default().basis(lattice);
+    let found = group
+        .default_setting()
+        .wyckoff_distances_with(Vector::new(q), &options)
+        .unwrap();
+    for (index, d) in found.iter().enumerate() {
+        let expected = brute_force(group, &m, q, index, 60);
+        prop_assert!(
+            (d.distance - expected).abs() <= 1e-9 * a.max(b),
+            "{:?} {} {} {}",
+            group,
+            d.position.letter(),
+            d.distance,
+            expected
+        );
+    }
+    Ok(())
+}
+
 /// Changes of basis U with det U = ±1, shears and an exchange of the axes.
 const UNIMODULAR: [[[i32; 2]; 2]; 4] = [
     [[1, 1], [0, 1]],
@@ -195,6 +225,17 @@ proptest! {
         q in prop::array::uniform2(0.0f64..1.0),
     ) {
         least_over_the_translates(group, a, b, gamma, q)?;
+    }
+
+    #[test]
+    fn a_euclidean_distance_in_a_very_oblique_cell_is_the_least_over_the_translates(
+        group in prop::sample::select(vec![PlaneGroup::P1, PlaneGroup::P2]),
+        a in 0.5f64..2.0,
+        ratio in 1.0f64..20.0,
+        gamma in prop_oneof![3.0f64..30.0, 150.0f64..177.0],
+        q in prop::array::uniform2(0.0f64..1.0),
+    ) {
+        oblique_least(group, a, ratio, gamma, q)?;
     }
 
     #[test]

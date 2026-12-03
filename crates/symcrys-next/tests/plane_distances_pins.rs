@@ -5,8 +5,8 @@
 //! The crate gives typed values (`tests/pins/DEVIATIONS.md`): each distance with its Wyckoff
 //! position, written here as symcrys writes it. The pinned numbers are rounded to 12 decimals and
 //! compared within that. The one pinned error, a basis too oblique to be reduced in doubles, has an
-//! answer in the crate, which reduces it exactly; the test checks that answer by the distances per
-//! coordinate where they must agree, and the deviation is recorded. Where two points of a position
+//! answer in the crate, which reduces it exactly; the test checks that answer, derived by hand, and
+//! the deviation is recorded. Where two points of a position
 //! are equally near, the crate names the least (four pins), symcrys another.
 
 mod common;
@@ -109,15 +109,20 @@ fn every_pinned_wyckoff_distance_gives_what_symcrys_gives() {
                 compared += 1;
             }
             Outcome::Error { message, .. } => {
-                // A basis too oblique for doubles: the crate reduces it exactly. A distance of 0
-                // per coordinate is 0 in any metric.
+                // A basis too oblique for doubles, a = (10⁻¹⁰, 0), b = (10⁶, 10⁶): the crate
+                // reduces it exactly. The short edge a cancels the first Cartesian component of
+                // B·(q − x), so the distance to a twofold point is 10⁶ times that of the y.
                 assert!(message.contains("too oblique"), "{message}");
-                let euclidean = got.unwrap();
-                let per_coordinate = setting.wyckoff_distances(point).unwrap();
-                for (e, c) in euclidean.iter().zip(&per_coordinate) {
-                    assert_eq!(e.position, c.position);
-                    assert_eq!(e.distance == 0.0, c.distance == 0.0, "{args:?}");
-                }
+                let euclidean: Vec<(char, f64)> = got
+                    .unwrap()
+                    .iter()
+                    .map(|d| (d.position.letter(), d.distance))
+                    .collect();
+                assert_eq!(
+                    euclidean,
+                    [('e', 0.0), ('d', 3e5), ('c', 2e5), ('b', 3e5), ('a', 2e5)],
+                    "{args:?}"
+                );
                 deviations += 1;
             }
         }
