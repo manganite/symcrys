@@ -1,11 +1,9 @@
-//! Tolerances of comparisons and the numeric bounds of the crate, in one place.
-//!
-//! Every function that compares numbers of a caller takes a [`Tolerance`] of the
-//! kind of object it compares: two numbers count as equal when they differ by less than the
-//! tolerance, in the metric of that kind. A tolerance is finite, above 0 and below the bound of its
-//! kind, beyond which it says nothing; its default is [`EPSILON`]. The tolerance
-//! type, its kinds and the default are at the root of the crate; this module holds the bounds and
-//! thresholds behind the results and messages of the crate.
+//! Tolerances of comparisons and the numeric bounds of the crate, in one place.  Every function
+//! that compares numbers of a caller takes a [`Tolerance`] of the kind of object it compares: two
+//! numbers count as equal when they differ by less than the tolerance, in the metric of that kind.
+//! A tolerance is finite, above 0 and below the bound of its kind, beyond which it says nothing;
+//! its default is [`EPSILON`]. The tolerance type, its kinds and the default are at the root of the
+//! crate; this module holds the bounds and thresholds behind the results and messages of the crate.
 
 pub(crate) mod kinds;
 
@@ -151,34 +149,3 @@ pub const FRIEZE_GROUP_ORDER: usize = 4;
 /// The most symmetry elements a box of the plane may meet, rotation points and lines together: a
 /// guard against a box far larger than any drawing, whose list would not fit in memory.
 pub const SYMMETRY_ELEMENTS: usize = 1_000_000;
-
-#[cfg(test)]
-#[allow(clippy::float_cmp)] // the values are given exactly
-mod tests {
-    use super::*;
-    use crate::error::Error;
-
-    #[test]
-    fn a_tolerance_is_finite_above_zero_and_below_the_bound_of_its_kind() {
-        assert_eq!(Tolerance::<Operations>::default().value(), EPSILON);
-        assert_eq!(
-            Tolerance::<Operations>::new(0.05).map(Tolerance::value),
-            Ok(0.05)
-        );
-        for bad in [0.0, -1e-5, 0.1, f64::NAN, f64::INFINITY] {
-            let refused = matches!(
-                Tolerance::<Operations>::new(bad),
-                Err(Error::InvalidTolerance { value, kind: "operations", bound })
-                    if bound == 0.1 && (value == bad || value.is_nan() && bad.is_nan())
-            );
-            assert!(refused, "{bad}");
-        }
-        assert!(Tolerance::<Directions>::new(0.99).is_ok());
-        assert!(Tolerance::<Points>::new(0.5).is_err());
-        assert!(Tolerance::<Points>::new(0.49).is_ok());
-        assert_eq!(
-            format!("{:?}", Tolerance::<Metric>::default()),
-            "Tolerance<metric tensors>(1e-5)"
-        );
-    }
-}

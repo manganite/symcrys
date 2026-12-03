@@ -6,9 +6,9 @@ pub(crate) mod exact;
 mod float;
 pub(crate) mod fraction;
 pub(crate) mod integer;
-pub mod matrix;
+pub(crate) mod matrix;
 pub(crate) mod normal_form;
-pub mod rational;
+pub(crate) mod rational;
 pub(crate) mod trig;
 pub(crate) mod wide;
 

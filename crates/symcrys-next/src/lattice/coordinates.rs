@@ -25,15 +25,13 @@ use crate::math::{Matrix, Rational, Vector};
 /// ```
 ///
 /// ```compile_fail
-/// use symcrys_next::Coordinates;
-/// use symcrys_next::Matrix;
+/// use symcrys_next::{Coordinates, Matrix};
 ///
 /// let four = Coordinates::<4>::from_linear(Matrix::identity());
 /// ```
 ///
 /// ```compile_fail
-/// use symcrys_next::Coordinates;
-/// use symcrys_next::{Matrix, Rational, Vector};
+/// use symcrys_next::{Coordinates, Matrix, Rational, Vector};
 ///
 /// let four = Coordinates::<4> {
 ///     linear: Matrix::identity(),

@@ -7,11 +7,9 @@
 //! position.
 
 use proptest::prelude::*;
-use symcrys_next::AffineOp;
-use symcrys_next::CatalogueKey;
-use symcrys_next::frieze::FriezeGroup;
-use symcrys_next::{Points, Tolerance};
-use symcrys_next::{Rational, Vector};
+use symcrys_next::{
+    AffineOp, CatalogueKey, Points, Rational, Tolerance, Vector, frieze::FriezeGroup,
+};
 
 fn group() -> impl Strategy<Value = FriezeGroup> {
     (0..FriezeGroup::ALL.len()).prop_map(|i| FriezeGroup::ALL[i])

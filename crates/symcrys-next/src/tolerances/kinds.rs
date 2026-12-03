@@ -110,3 +110,33 @@ impl<K: ToleranceKind> TryFrom<f64> for Tolerance<K> {
         Self::new(value)
     }
 }
+
+#[cfg(test)]
+#[allow(clippy::float_cmp)] // the values are given exactly
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_tolerance_is_finite_above_zero_and_below_the_bound_of_its_kind() {
+        assert_eq!(Tolerance::<Operations>::default().value(), EPSILON);
+        assert_eq!(
+            Tolerance::<Operations>::new(0.05).map(Tolerance::value),
+            Ok(0.05)
+        );
+        for bad in [0.0, -1e-5, 0.1, f64::NAN, f64::INFINITY] {
+            let refused = matches!(
+                Tolerance::<Operations>::new(bad),
+                Err(Error::InvalidTolerance { value, kind: "operations", bound })
+                    if bound == 0.1 && (value == bad || value.is_nan() && bad.is_nan())
+            );
+            assert!(refused, "{bad}");
+        }
+        assert!(Tolerance::<Directions>::new(0.99).is_ok());
+        assert!(Tolerance::<Points>::new(0.5).is_err());
+        assert!(Tolerance::<Points>::new(0.49).is_ok());
+        assert_eq!(
+            format!("{:?}", Tolerance::<Metric>::default()),
+            "Tolerance<metric tensors>(1e-5)"
+        );
+    }
+}

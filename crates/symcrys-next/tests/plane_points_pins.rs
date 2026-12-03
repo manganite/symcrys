@@ -17,12 +17,10 @@ use std::collections::BTreeMap;
 use common::keys::plane_group;
 use common::pins::{Outcome, api_pins, pin_file};
 use serde_json::{Value, json};
-use symcrys_next::OrbitEntry;
-use symcrys_next::Setting;
-use symcrys_next::Vector;
-use symcrys_next::plane::PlaneGroup;
-use symcrys_next::plane::{AffineSiteSymmetry, AffineWyckoffPosition};
-use symcrys_next::{Points, Tolerance};
+use symcrys_next::{
+    AffineSiteSymmetry, AffineWyckoffPosition, OrbitEntry, Points, Setting, Tolerance, Vector,
+    plane::PlaneGroup,
+};
 
 fn position_record(p: &AffineWyckoffPosition<2>) -> Value {
     json!({

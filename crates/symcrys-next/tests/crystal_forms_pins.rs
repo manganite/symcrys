@@ -9,8 +9,7 @@ mod common;
 use common::keys::class;
 use common::pins::{Outcome, api_pins};
 use serde_json::{Value, json};
-use symcrys_next::CrystalForm;
-use symcrys_next::{CrystalFormType, Eigensymmetry};
+use symcrys_next::{CrystalForm, CrystalFormType, Eigensymmetry};
 
 fn record(f: &CrystalForm) -> Value {
     let mut r = json!({

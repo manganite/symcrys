@@ -17,14 +17,12 @@ use symcrys::{
     CartesianOperation, PointGroupKey, SettingOptions, SymbolForm, SymbolOptions, TensorKind,
     TensorPropertyName, TensorSpec,
 };
-use symcrys_next::Tolerance;
-use symcrys_next::magnetic::{BlackWhitePointGroup, MagneticPointGroup};
-use symcrys_next::plane::PlaneGroup;
-use symcrys_next::{CatalogueKey, CrystalClass, Setting};
 use symcrys_next::{
-    CoordinateChange, Hkl, LatticeCell, RhombohedralCell, Uvw, cell_transformation,
+    CatalogueKey, CoordinateChange, CrystalClass, Hkl, LatticeCell, Matrix, Rational,
+    RhombohedralCell, Setting, Tolerance, Uvw, Vector, cell_transformation,
+    magnetic::{BlackWhitePointGroup, MagneticPointGroup},
+    plane::PlaneGroup,
 };
-use symcrys_next::{Matrix, Rational, Vector};
 
 const BUDGET: Duration = Duration::from_millis(300);
 const BATCH: Duration = Duration::from_millis(10);
@@ -634,8 +632,9 @@ fn run(case: &Case) {
 
 /// A rank-4 tensor without index symmetry, scaled by `2^k`, rotated by a general proper rotation.
 fn rotation_case(k: i32) -> Box<dyn FnMut()> {
-    use symcrys_next::OrthogonalMatrix;
-    use symcrys_next::{IntrinsicSymmetry, Tensor, TensorKind, TensorRank, TensorSpec};
+    use symcrys_next::{
+        IntrinsicSymmetry, OrthogonalMatrix, Tensor, TensorKind, TensorRank, TensorSpec,
+    };
     let spec = TensorSpec::new(
         TensorRank::Four,
         TensorKind::Axial,

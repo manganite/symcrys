@@ -8,14 +8,11 @@ mod common;
 use common::keys::{class, group};
 use common::pins::{Outcome, api_pins};
 use serde_json::Value;
-use symcrys_next::Tolerance;
-use symcrys_next::magnetic::MagneticPointGroup;
-use symcrys_next::magnetic::{MagneticTensorProperty, MagneticTensorSpec};
-use symcrys_next::{CartesianGroup, CartesianOp, OrthogonalMatrix};
-use symcrys_next::{CrystalClass, Setting};
-use symcrys_next::{Magnetic, NonMagnetic, TimeReversal};
 use symcrys_next::{
-    Tensor, TensorForm, TensorProperty, TensorRank, TensorSpec, Voigt, VoigtFactor,
+    CartesianGroup, CartesianOp, CrystalClass, Magnetic, NonMagnetic, OrthogonalMatrix, Setting,
+    Tensor, TensorForm, TensorProperty, TensorRank, TensorSpec, TimeReversal, Tolerance, Voigt,
+    VoigtFactor,
+    magnetic::{MagneticPointGroup, MagneticTensorProperty, MagneticTensorSpec},
 };
 
 fn class_spec(v: &Value) -> TensorSpec {

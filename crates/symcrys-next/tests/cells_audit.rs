@@ -2,11 +2,10 @@
 //! lattice, a primitive cell spans the lattice, and the changes between cells compose, invert and
 //! give the identity from a cell to itself.
 
-use symcrys_next::Rational;
 use symcrys_next::{
     BodyCentredTetragonalCell, BravaisLattice, CellChoice, CentredCubicCell,
     CentredOrthorhombicCell, CoordinateChange, HexagonalCell, LatticeCell, MonoclinicCell,
-    OrthorhombicSetting, PrimitiveTetragonalCell, RhombohedralCell, RhombohedralSetting,
+    OrthorhombicSetting, PrimitiveTetragonalCell, Rational, RhombohedralCell, RhombohedralSetting,
     TripleHexagonalCell, UniqueAxis, cell_transformation,
 };
 

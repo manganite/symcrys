@@ -11,11 +11,10 @@ use std::collections::BTreeSet;
 
 use common::keys::{plane_group, plane_point_group};
 use common::markdown::{Document, Section, Table};
-use symcrys_next::plane::PlaneBravaisLattice;
-use symcrys_next::plane::{PlaneCrystalSystem, PlaneGroup, PlanePointGroup};
-use symcrys_next::{AffineOp, NonMagnetic};
-use symcrys_next::{CatalogueKey, Setting};
-use symcrys_next::{Matrix, Rational, Vector};
+use symcrys_next::{
+    AffineOp, CatalogueKey, Matrix, NonMagnetic, Rational, Setting, Vector,
+    plane::{PlaneBravaisLattice, PlaneCrystalSystem, PlaneGroup, PlanePointGroup},
+};
 
 fn r(n: i64, d: i64) -> Rational {
     Rational::new(n, d).unwrap()

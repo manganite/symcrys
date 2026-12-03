@@ -12,10 +12,10 @@ use common::markdown::Document;
 use std::collections::BTreeSet;
 use symcrys_next::{CrystalClass, Setting};
 
-use symcrys_next::CatalogueKey;
-use symcrys_next::magnetic::MagneticPointGroup;
-use symcrys_next::magnetic::MagneticTensorProperty;
-use symcrys_next::{IntrinsicSymmetry, TensorKind, TensorProperty, TensorRank, TensorSpec};
+use symcrys_next::{
+    CatalogueKey, IntrinsicSymmetry, TensorKind, TensorProperty, TensorRank, TensorSpec,
+    magnetic::{MagneticPointGroup, MagneticTensorProperty},
+};
 
 /// A group as the table prints it, read as a class.
 fn printed(group: &str) -> CrystalClass {

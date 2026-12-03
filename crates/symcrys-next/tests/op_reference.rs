@@ -6,9 +6,7 @@
 mod common;
 
 use common::markdown::{Document, Section};
-use symcrys_next::CoordinateChange;
-use symcrys_next::{AffineOp, NonMagnetic};
-use symcrys_next::{Matrix, Rational, Vector};
+use symcrys_next::{AffineOp, CoordinateChange, Matrix, NonMagnetic, Rational, Vector};
 
 fn number(s: &str) -> Rational {
     match s.split_once('/') {

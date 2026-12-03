@@ -4,9 +4,7 @@
 //! changed back is the point.
 
 use proptest::prelude::*;
-use symcrys_next::CoordinateChange;
-use symcrys_next::Tolerance;
-use symcrys_next::{Matrix, Rational, Vector};
+use symcrys_next::{CoordinateChange, Matrix, Rational, Tolerance, Vector};
 
 /// Entries of a change between lattice bases, written in floating point.
 fn entry() -> impl Strategy<Value = f64> {

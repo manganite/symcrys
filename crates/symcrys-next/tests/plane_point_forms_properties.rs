@@ -5,13 +5,9 @@
 //! it; and input near the end of the integer range gives a result or an overflow, never a panic.
 
 use proptest::prelude::*;
-use symcrys_next::Direction;
-use symcrys_next::Error;
-use symcrys_next::MillerValues;
-use symcrys_next::Vector;
-use symcrys_next::plane::PlanePointGroup;
-use symcrys_next::{CatalogueKey, Setting};
-use symcrys_next::{Hkl, Uvw};
+use symcrys_next::{
+    CatalogueKey, Direction, Error, Hkl, MillerValues, Setting, Uvw, Vector, plane::PlanePointGroup,
+};
 
 fn settings() -> Vec<Setting<PlanePointGroup>> {
     PlanePointGroup::ALL

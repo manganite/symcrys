@@ -1,11 +1,13 @@
-//! The 122 magnetic point groups (ITC Vol. D, Chapter 1.5): the white groups, which are the
+//! The 122 magnetic point groups (ITC Vol. D Table 1.2.6.12, p. 66): the white groups, which are the
 //! crystal classes, the grey groups, which hold time reversal itself, and the black-and-white
 //! groups, in which it is combined with half of the operations.
 //!
 //! A key reads as the surface of a family reads it: `32` is the white group of the crystal class
 //! `32`, and a crystal without magnetic order has the grey group `321'`. The groups have the
 //! questions of the crystal classes, with the same names; what they share with the crystal classes
-//! (operations, indices, lattices, Cartesian operations, tensors) is at the root of the crate.
+//! (operations with their time reversal, indices, lattices, Cartesian operations, tensors) is at the
+//! root of the crate. Here are the groups and what only they ask for: the tensor specifications
+//! and properties with a time parity.
 //!
 //! ```
 //! use symcrys_next::magnetic::MagneticPointGroup;

@@ -1,7 +1,7 @@
-//! The 7 frieze groups (ITC Vol. E, 2nd ed., 2010, Part 2): two-dimensional groups whose
+//! The 7 frieze groups (ITC Vol. E, 2nd ed., 2010, Part 2, pp. 32–38): two-dimensional groups whose
 //! translations are those of a line, ℤa, in the one setting the tables print, (ab). Their results
 //! (Wyckoff positions, site symmetries, orbits, descriptions of operations, asymmetric units) are
-//! the types of [`crate::plane`].
+//! the types of the crate root, generic in the dimension, as those of the plane groups are.
 //!
 //! ```
 //! use symcrys_next::frieze::FriezeGroup;

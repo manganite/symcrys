@@ -6,10 +6,9 @@ mod common;
 
 use common::pins::{Outcome, api_pins};
 use serde_json::Value;
-use symcrys_next::CoordinateChange;
-use symcrys_next::Tolerance;
-use symcrys_next::{AffineOp, Magnetic, TimeReversal};
-use symcrys_next::{Matrix, Rational, Vector};
+use symcrys_next::{
+    AffineOp, CoordinateChange, Magnetic, Matrix, Rational, TimeReversal, Tolerance, Vector,
+};
 
 fn number(v: &Value) -> f64 {
     v.as_f64().expect("a number")

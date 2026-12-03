@@ -7,15 +7,11 @@
 //! or an overflow, never a panic.
 
 use proptest::prelude::*;
-use symcrys_next::AffineOp;
-use symcrys_next::CatalogueKey;
-use symcrys_next::CoordinateChange;
-use symcrys_next::Error;
-use symcrys_next::plane::AffineGroup;
-use symcrys_next::plane::AffineSiteSymmetry;
-use symcrys_next::plane::{PlaneCrystalSystem, PlaneGroup};
-use symcrys_next::{Matrix, Rational, Vector};
-use symcrys_next::{Points, Tolerance};
+use symcrys_next::{
+    AffineGroup, AffineOp, AffineSiteSymmetry, CatalogueKey, CoordinateChange, Error, Matrix,
+    Points, Rational, Tolerance, Vector,
+    plane::{PlaneCrystalSystem, PlaneGroup},
+};
 
 fn group() -> impl Strategy<Value = PlaneGroup> {
     prop::sample::select(PlaneGroup::ALL.to_vec())

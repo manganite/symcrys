@@ -4,11 +4,10 @@
 //! each line meets it.
 
 use proptest::prelude::*;
-use symcrys_next::CatalogueKey;
-use symcrys_next::Coordinates;
-use symcrys_next::plane::PlaneGroup;
-use symcrys_next::plane::{PlaneSymmetryElements, SymmetryLine};
-use symcrys_next::{Rational, Vector};
+use symcrys_next::{
+    CatalogueKey, Coordinates, Rational, Vector,
+    plane::{PlaneGroup, PlaneSymmetryElements, SymmetryLine},
+};
 
 fn r(n: i64, d: i64) -> Rational {
     Rational::new(n, d).unwrap()

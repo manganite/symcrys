@@ -8,11 +8,9 @@ mod common;
 use common::keys::{class, find_group};
 use common::pins::{Outcome, api_pins};
 use serde_json::{Value, json};
-use symcrys_next::CrystalSystem;
-use symcrys_next::UniqueAxis;
 use symcrys_next::{
-    DirectionElements, OperationDescription, OperationKind, Sense, SymmetryPosition,
-    lattice_symmetry_directions,
+    CrystalSystem, DirectionElements, OperationDescription, OperationKind, Sense, SymmetryPosition,
+    UniqueAxis, lattice_symmetry_directions,
 };
 
 fn description(d: &OperationDescription, magnetic: bool) -> Value {

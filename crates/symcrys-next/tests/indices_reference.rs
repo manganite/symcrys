@@ -9,9 +9,8 @@ use common::markdown::Document;
 use proptest::prelude::*;
 use proptest::strategy::ValueTree;
 use proptest::test_runner::TestRunner;
-use symcrys_next::{Hkl, Uvw};
 use symcrys_next::{
-    direction_from_four_indices, direction_to_four_indices, plane_from_four_indices,
+    Hkl, Uvw, direction_from_four_indices, direction_to_four_indices, plane_from_four_indices,
     plane_to_four_indices, reduce_indices,
 };
 

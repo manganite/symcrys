@@ -2,16 +2,16 @@
 //! of operations, symmetry directions, the asymmetric unit, the identification of a group, and the
 //! operations that keep the metric of a cell.
 
-pub mod asymmetric_unit;
-pub mod descriptions;
+pub(crate) mod asymmetric_unit;
+pub(crate) mod descriptions;
 pub(crate) mod distances;
 pub(crate) mod elements;
-pub mod forms;
-pub mod identification;
-pub mod orbits;
-pub mod residual;
+pub(crate) mod forms;
+pub(crate) mod identification;
+pub(crate) mod orbits;
+pub(crate) mod residual;
 mod symmetry_elements;
-pub mod wyckoff;
+pub(crate) mod wyckoff;
 
 pub use asymmetric_unit::{AsymmetricUnit, Inequality};
 pub use descriptions::{

@@ -14,10 +14,7 @@ use common::pins::{ApiPin, Outcome, api_pins, pin_file};
 use std::str::FromStr;
 
 use serde_json::{Value, json};
-use symcrys_next::Rational;
-use symcrys_next::plane::AsymmetricUnit;
-use symcrys_next::plane::PlaneCrystalSystem;
-use symcrys_next::{CellAngle, CellParameter};
+use symcrys_next::{AsymmetricUnit, CellAngle, CellParameter, Rational, plane::PlaneCrystalSystem};
 
 /// A number as the pins write it: an integer as an integer, any other value rounded to 12
 /// decimals.

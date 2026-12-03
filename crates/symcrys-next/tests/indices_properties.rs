@@ -2,10 +2,8 @@
 //! overflow, never a panic or a wrapped value, at the ends of the range.
 
 use proptest::prelude::*;
-use symcrys_next::Error;
-use symcrys_next::{Hkl, Uvw};
 use symcrys_next::{
-    IndexForm, MillerValues, SymbolicIndices, direction_from_four_indices,
+    Error, Hkl, IndexForm, MillerValues, SymbolicIndices, Uvw, direction_from_four_indices,
     direction_to_four_indices, plane_from_four_indices, plane_to_four_indices, reduce_indices,
     zone_axis,
 };

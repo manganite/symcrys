@@ -1,9 +1,11 @@
 //! The keys of the point-group catalogues read from the symbols symcrys and ITC write: a key's name
 //! follows from its short Hermann–Mauguin symbol by the naming rule of the keys.
 
-use symcrys_next::magnetic::{BlackWhitePointGroup, MagneticPointGroup};
-use symcrys_next::plane::{PlaneGroup, PlanePointGroup};
-use symcrys_next::{CatalogueKey, CrystalClass};
+use symcrys_next::{
+    CatalogueKey, CrystalClass,
+    magnetic::{BlackWhitePointGroup, MagneticPointGroup},
+    plane::{PlaneGroup, PlanePointGroup},
+};
 
 /// The name of the key of a short Hermann–Mauguin symbol: an overbar is `Bar`, `/` is `Over`, a
 /// prime is `P`, a name that would begin with a digit begins with `_`, and a letter is upper case

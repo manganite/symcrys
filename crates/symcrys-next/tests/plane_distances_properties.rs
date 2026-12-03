@@ -5,11 +5,10 @@
 //! the same distances, as a set.
 
 use proptest::prelude::*;
-use symcrys_next::CatalogueKey;
-use symcrys_next::Lattice;
-use symcrys_next::plane::WyckoffDistanceOptions;
-use symcrys_next::plane::{PlaneCrystalSystem, PlaneGroup};
-use symcrys_next::{Matrix, Vector};
+use symcrys_next::{
+    CatalogueKey, Lattice, Matrix, Vector,
+    plane::{PlaneCrystalSystem, PlaneGroup, WyckoffDistanceOptions},
+};
 
 /// A cell of the crystal system: edges and angle as its restrictions allow.
 fn basis(system: PlaneCrystalSystem, a: f64, b: f64, gamma: f64) -> [[f64; 2]; 2] {

@@ -8,10 +8,10 @@ use std::str::FromStr;
 
 use common::pins::{ApiPin, Outcome, api_pins};
 use serde_json::Value;
-use symcrys_next::UniqueAxis;
-use symcrys_next::magnetic::MagneticPointGroup;
-use symcrys_next::{CatalogueKey, CrystalClass, LatticeAxes, Setting};
-use symcrys_next::{PointOp, TimeReversal};
+use symcrys_next::{
+    CatalogueKey, CrystalClass, LatticeAxes, PointOp, Setting, TimeReversal, UniqueAxis,
+    magnetic::MagneticPointGroup,
+};
 
 /// A family of keys as an entry point of symcrys reads them.
 trait Entry: CatalogueKey + FromStr + ToString

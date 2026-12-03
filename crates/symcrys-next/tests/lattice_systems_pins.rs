@@ -7,9 +7,10 @@ mod common;
 use common::keys::{class, group};
 use common::pins::{Outcome, api_pins};
 use serde_json::Value;
-use symcrys_next::Matrix;
-use symcrys_next::magnetic::MagneticPointGroup;
-use symcrys_next::{CrystalFamily, CrystalSystem, LatticeAxes, LatticeSystem, Setting};
+use symcrys_next::{
+    CrystalFamily, CrystalSystem, LatticeAxes, LatticeSystem, Matrix, Setting,
+    magnetic::MagneticPointGroup,
+};
 
 fn system(name: &str) -> CrystalSystem {
     match name {

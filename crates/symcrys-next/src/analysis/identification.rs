@@ -147,9 +147,7 @@ impl AffineGroup<2> {
     ///
     /// ```
     /// use symcrys_next::plane::PlaneGroup;
-    /// use symcrys_next::plane::AffineGroup;
-    /// use symcrys_next::CoordinateChange;
-    /// use symcrys_next::{Matrix, Rational, Vector};
+    /// use symcrys_next::{AffineGroup, CoordinateChange, Matrix, Rational, Vector};
     ///
     /// // p2mg with its origin moved to (3/4, 0), on a mirror line.
     /// let shift = Vector::new([Rational::new(3, 4)?, Rational::ZERO]);

@@ -6,11 +6,9 @@
 //! special position.
 
 use proptest::prelude::*;
-use symcrys_next::AffineOp;
-use symcrys_next::CatalogueKey;
-use symcrys_next::plane::PlaneGroup;
-use symcrys_next::{Points, Tolerance};
-use symcrys_next::{Rational, Vector};
+use symcrys_next::{
+    AffineOp, CatalogueKey, Points, Rational, Tolerance, Vector, plane::PlaneGroup,
+};
 
 fn group() -> impl Strategy<Value = PlaneGroup> {
     (0..PlaneGroup::ALL.len()).prop_map(|i| PlaneGroup::ALL[i])

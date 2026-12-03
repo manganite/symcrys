@@ -18,14 +18,10 @@ use common::keys::plane_group;
 use common::pins::{Outcome, api_pins, pin_file};
 use common::plane::record;
 use serde_json::{Value, json};
-use symcrys_next::CatalogueKey;
-use symcrys_next::plane::AffineGroup;
-use symcrys_next::plane::AffineSiteSymmetry;
-use symcrys_next::plane::PlaneGroup;
-use symcrys_next::{AffineOp, NonMagnetic};
-use symcrys_next::{Hkl, Uvw};
-use symcrys_next::{Matrix, Rational, Vector};
-use symcrys_next::{OrbitEntry, SiteSymmetry};
+use symcrys_next::{
+    AffineGroup, AffineOp, AffineSiteSymmetry, CatalogueKey, Hkl, Matrix, NonMagnetic, OrbitEntry,
+    Rational, SiteSymmetry, Uvw, Vector, plane::PlaneGroup,
+};
 
 /// A translation component of a pin, a decimal, as the fraction of denominator at most 12 it is.
 fn fraction(x: f64) -> Rational {

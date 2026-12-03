@@ -7,11 +7,11 @@
 //! derives from the data of a key (operations, properties) is computed once, on the first question
 //! about that key, and handed out by reference from then on.
 
-pub mod forms;
-pub mod frieze;
-pub mod magnetic_point;
-pub mod plane;
-pub mod point;
+pub(crate) mod forms;
+pub(crate) mod frieze;
+pub(crate) mod magnetic_point;
+pub(crate) mod plane;
+pub(crate) mod point;
 
 pub use forms::{CrystalFormType, Dimension, Eigensymmetry, FormTypes, PlaneCrystalFormType};
 pub use frieze::FriezeGroup;

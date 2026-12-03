@@ -5,8 +5,7 @@
 #![allow(clippy::float_cmp)] // exact comparisons are the point of these tests
 
 use proptest::prelude::*;
-use symcrys_next::Error;
-use symcrys_next::{Matrix, Rational, Vector};
+use symcrys_next::{Error, Matrix, Rational, Vector};
 
 /// `2^k` for `k` from -1022 to 1023, exactly.
 fn pow2(k: i32) -> f64 {

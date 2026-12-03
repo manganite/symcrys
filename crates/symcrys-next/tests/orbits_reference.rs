@@ -8,8 +8,7 @@
 mod common;
 
 use common::markdown::Document;
-use symcrys_next::Hkl;
-use symcrys_next::{CrystalClass, LatticeAxes, Setting};
+use symcrys_next::{CrystalClass, Hkl, LatticeAxes, Setting};
 
 /// General values of h, k, l: no face of the form lies on a symmetry element.
 const H: i64 = 7;

@@ -18,12 +18,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use common::keys;
 use common::markdown::{Document, Table};
-use symcrys_next::OrthogonalMatrix;
-use symcrys_next::Tolerance;
-use symcrys_next::UniqueAxis;
-use symcrys_next::{CrystalClass, Setting};
 use symcrys_next::{
-    IntrinsicSymmetry, Tensor, TensorKind, TensorRank, TensorSpec, Voigt, VoigtFactor,
+    CrystalClass, IntrinsicSymmetry, OrthogonalMatrix, Setting, Tensor, TensorKind, TensorRank,
+    TensorSpec, Tolerance, UniqueAxis, Voigt, VoigtFactor,
 };
 
 /// The largest difference of two entries taken as equal, and the smallest entry taken as non-zero.

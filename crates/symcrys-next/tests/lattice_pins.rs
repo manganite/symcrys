@@ -7,19 +7,13 @@ mod common;
 
 use common::pins::{ApiPin, Outcome, api_pins};
 use serde_json::Value;
-use symcrys_next::Error;
-use symcrys_next::Tolerance;
-use symcrys_next::plane::PlaneCellParameters;
 use symcrys_next::{
     BodyCentredTetragonalCell, BravaisLattice, CellAngles, CellChoice, CellParameters,
-    CentredCubicCell, CentredOrthorhombicCell, CoordinateChange, HexagonalCell, Lattice,
-    LatticeCell, MonoclinicCell, OrthorhombicSetting, PrimitiveTetragonalCell, RhombohedralCell,
-    RhombohedralSetting, TripleHexagonalCell, UniqueAxis, cell_transformation,
-};
-use symcrys_next::{Hkl, Uvw};
-use symcrys_next::{Matrix, Rational, Vector};
-use symcrys_next::{
-    MillerValues, SymbolicIndices, direction_from_four_indices, direction_to_four_indices,
+    CentredCubicCell, CentredOrthorhombicCell, CoordinateChange, Error, HexagonalCell, Hkl,
+    Lattice, LatticeCell, Matrix, MillerValues, MonoclinicCell, OrthorhombicSetting,
+    PrimitiveTetragonalCell, Rational, RhombohedralCell, RhombohedralSetting, SymbolicIndices,
+    Tolerance, TripleHexagonalCell, UniqueAxis, Uvw, Vector, cell_transformation,
+    direction_from_four_indices, direction_to_four_indices, plane::PlaneCellParameters,
     plane_from_four_indices, plane_to_four_indices, reduce_indices, zone_axis,
 };
 

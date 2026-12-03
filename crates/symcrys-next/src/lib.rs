@@ -4,14 +4,19 @@
 //! The crate has four surfaces, one per family of groups, with the same names wherever the
 //! notion is the same:
 //!
-//! - this root: the 32 crystal classes ([`CrystalClass`]) without time reversal, and the types
-//!   every family shares: numbers ([`Rational`]), matrices and vectors, symmetry operations,
-//!   lattices, cells and indices, Cartesian operations and groups given by a caller, tensors,
+//! - this root: the 32 crystal classes ([`CrystalClass`]) without time reversal, with their
+//!   settings ([`Setting`]) and analyses (Wyckoff positions, site symmetry, orbits, crystal forms,
+//!   descriptions of operations), and the types every family shares: numbers ([`Rational`]),
+//!   matrices and vectors, symmetry operations and their time reversal, lattices, cells and
+//!   indices, the affine analyses of groups with a lattice of translations (Wyckoff positions,
+//!   site symmetries and orbits of points, descriptions of affine operations, asymmetric units, a
+//!   caller's group [`AffineGroup`]), Cartesian operations and groups given by a caller, tensors,
 //!   tolerances and errors;
-//! - [`magnetic`]: the 122 magnetic point groups, with time reversal;
-//! - [`plane`]: the 17 plane groups and the 10 plane point groups, and the types of every
-//!   two-dimensional analysis;
-//! - [`frieze`]: the 7 frieze groups, whose results are the types of [`plane`].
+//! - [`magnetic`]: the 122 magnetic point groups, and the tensor specifications and properties
+//!   with a time parity, which only they ask for;
+//! - [`plane`]: the 17 plane groups and the 10 plane point groups, and the types only the plane
+//!   has; their results are otherwise the types of the root;
+//! - [`frieze`]: the 7 frieze groups, whose results are the types of the root.
 //!
 //! The numeric bounds behind the results and messages of the crate are in [`tolerances`]. Every
 //! fallible operation returns [`Result`], whose [`Error`] names what went wrong.
@@ -62,9 +67,11 @@ pub use catalogue::{
 };
 
 pub use analysis::{
-    CrystalForm, Direction, DirectionElements, HhlCondition, LinearIdentified,
-    OperationDescription, OperationKind, OrbitEntry, Sense, Site, SiteSymmetry, SymmetryPosition,
-    WyckoffPosition, lattice_symmetry_directions, residual_operations_of,
+    AffineIdentified, AffineOperationDescription, AffineOperationKind, AffineSiteSymmetry,
+    AffineWyckoffPosition, AsymmetricUnit, CrystalForm, Direction, DirectionElements, HhlCondition,
+    Inequality, LinearIdentified, OperationDescription, OperationKind, OrbitEntry, Point, Sense,
+    Site, SiteSymmetry, SymmetryPosition, WyckoffPosition, lattice_symmetry_directions,
+    residual_operations_of,
 };
 
 pub use lattice::indices::{
@@ -79,6 +86,8 @@ pub use lattice::{
     OriginShift, OrthorhombicSetting, PrimitiveTetragonalCell, RhombohedralCell,
     RhombohedralSetting, TripleHexagonalCell, UniqueAxis, Uvw, cell_transformation,
 };
+
+pub use group::AffineGroup;
 
 pub use cartesian::{
     CartesianGroup, CartesianOp, CartesianOperationDescription, CartesianOrbitEntry,

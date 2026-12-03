@@ -358,8 +358,7 @@ impl Setting<PlaneGroup> {
     /// is no lattice vector is a glide line, with its shortest glide vector along the line.
     ///
     /// ```
-    /// use symcrys_next::plane::LineKind;
-    /// use symcrys_next::plane::PlaneGroup;
+    /// use symcrys_next::plane::{LineKind, PlaneGroup};
     ///
     /// let cm = PlaneGroup::Cm.default_setting().symmetry_elements();
     /// assert!(cm.rotation_points.is_empty());
@@ -395,8 +394,7 @@ impl Setting<PlaneGroup> {
     /// counted exactly before any is listed.
     ///
     /// ```
-    /// use symcrys_next::plane::PlaneGroup;
-    /// use symcrys_next::{Rational, Vector};
+    /// use symcrys_next::{Rational, Vector, plane::PlaneGroup};
     ///
     /// let p4 = PlaneGroup::P4.default_setting();
     /// let one = Vector::new([Rational::integer(1)?; 2]);

@@ -729,10 +729,7 @@ impl AffineGroup<2> {
     ///   itself, exactly. Its multiplicity is the number of distinct images.
     ///
     /// ```
-    /// use symcrys_next::plane::AffineGroup;
-    /// use symcrys_next::Uvw;
-    /// use symcrys_next::{Matrix, Rational, Vector};
-    /// use symcrys_next::{AffineOp, NonMagnetic};
+    /// use symcrys_next::{AffineGroup, AffineOp, Matrix, NonMagnetic, Rational, Uvw, Vector};
     ///
     /// // pm: x,y and -x,y, the mirror lines x = 0 and x = 1/2.
     /// let mirror = AffineOp::new(Matrix::new([[-1, 0], [0, 1]]), Vector::zero(), NonMagnetic)?;

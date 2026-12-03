@@ -443,10 +443,8 @@ impl AffineOp<2> {
     /// lattice: `x+1,y` is a translation, not the identity.
     ///
     /// ```
-    /// use symcrys_next::plane::AffineOperationKind;
     /// use symcrys_next::plane::PlaneGroup;
-    /// use symcrys_next::{Rational, Vector};
-    /// use symcrys_next::{AffineOp, NonMagnetic};
+    /// use symcrys_next::{AffineOp, AffineOperationKind, NonMagnetic, Rational, Vector};
     ///
     /// // The glide reflection -x,y+1/2 of pg, shifted by one cell along a: its line is x = 1/2.
     /// let glide = PlaneGroup::Pg.default_setting().operations()[1];

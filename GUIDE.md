@@ -113,7 +113,7 @@ Library code is everything in `src/` except `#[cfg(test)]` modules.
   interface has proven itself.
 - **Types over strings.** Invariants are typed (`(det, trace, time_reversal)`), not string
   signatures; an input whose range is fixed by the domain is a type validated at construction.
-- **All numeric tolerances and bounds live in `src/tolerances.rs`**; no other module holds a magic
+- **All numeric tolerances and bounds live in the module `tolerances`**; no other module holds a magic
   literal.
 - **One cache mechanism** for resolved settings and other expensive catalogue results. Performance
   work is driven by the benchmarks in `benches/`.
@@ -256,22 +256,24 @@ Library code is everything in `src/` except `#[cfg(test)]` modules.
 to it; where they differ, this section holds for it, and at the switchover it becomes part of §4
 and §5.
 
-- **Four surfaces, one path per item.** The crate root holds the crystal classes and the types
-  every family shares (numbers, matrices and vectors, operations, lattices, cells and indices,
-  Cartesian operations and groups, tensors, tolerances, errors); `magnetic` the magnetic point
-  groups; `plane` the plane groups and plane point groups and every type of the two-dimensional
-  analyses, which the frieze groups share; `frieze` the frieze groups. The layers are private
-  modules, so that every public item has exactly one public path; `tolerances` is public with the
-  numeric bounds only, `Tolerance`, its kinds and `EPSILON` being at the root.
+- **Four surfaces, one path per item.** The crate root holds the crystal classes with their settings
+  and analyses, and the types every family shares (numbers, matrices and vectors, operations and
+  their time reversal, lattices, cells and indices, the analyses of point groups and the affine
+  analyses of groups with a lattice of translations, generic in the dimension, Cartesian operations
+  and groups, tensors, tolerances, errors); `magnetic` the magnetic point groups and what only they
+  ask for, the tensor specifications and properties with a time parity; `plane` the plane groups and
+  plane point groups and the types only the plane has; `frieze` the frieze groups. The layers are
+  private modules, so that every public item has exactly one public path; `tolerances` is public
+  with the numeric bounds only, `Tolerance`, its kinds and `EPSILON` being at the root.
 - **Errors** are one `#[non_exhaustive]` enum `Error` with a variant per kind of failure, each
   carrying the data that describe it (the operation that overflowed, the text that did not parse);
   its `Display` form is a sentence for people. A caller reacts to the variant, never to the text.
-- **Exact rationals** (`math::Rational`) are in lowest terms with a positive denominator, and
+- **Exact rationals** (`Rational`) are in lowest terms with a positive denominator, and
   numerator and denominator have a magnitude below 2⁶³, so that negation never fails. Every
   intermediate value of their arithmetic is exact; a result out of range is `Error::Overflow`.
   An operator is implemented only where it cannot fail (`-x`); addition, subtraction,
   multiplication and division are `checked_*` and return a `Result`.
-- **Matrices and vectors** are the newtypes `math::Matrix<T, N>` and `math::Vector<T, N>`, which
+- **Matrices and vectors** are the newtypes `Matrix<T, N>` and `Vector<T, N>`, which
   convert from and into arrays in both directions. With integer entries, products, images,
   determinants and inverses are exact, and decisions (a determinant, unimodularity) hold for every
   64-bit input. Rational determinants and inverses scale each row by the least common multiple of
@@ -323,7 +325,7 @@ and §5.
 - **Tolerances are typed by their kind**: `Tolerance<Operations>`, `Tolerance<Directions>`,
   `Tolerance<Points>`, `Tolerance<Metric>`, `Tolerance<IndexSymmetry>`, with the metrics and bounds
   of symcrys's conventions, validated once at construction (`Error::InvalidTolerance`), default
-  `EPSILON`, all in `src/tolerances.rs` of the crate. A tolerance of one kind cannot be passed
+  `EPSILON`, all in the module `tolerances` of the crate. A tolerance of one kind cannot be passed
   where another is compared.
 - **A call whose only option is a tolerance** takes it as such: `fn_with(…, tolerance)` takes the
   `Tolerance<K>` itself, which has its default and is validated; an options struct (§5) is
