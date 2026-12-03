@@ -414,10 +414,22 @@ impl MagneticPointGroup {
     ///
     /// As [`setting_named`](Self::setting_named) and
     /// [`setting_with_axes`](Self::setting_with_axes);
-    /// [`Error::Parse`](crate::Error::Parse) where no setting the symbol names has these axes.
+    /// [`Error::InvalidInput`](crate::Error::InvalidInput) where no setting of the group has these
+    /// axes; [`Error::Parse`](crate::Error::Parse) where no setting the symbol names has them.
     pub fn setting_named_with_axes(self, symbol: &str, axes: LatticeAxes) -> Result<Setting<Self>> {
         const OPERATION: &str = "setting named with axes";
         self.axes_apply(OPERATION)?;
+        // Axes no setting of the group has are refused as such, not as the symbol.
+        if !self
+            .settings()
+            .iter()
+            .any(|s| s.axes().unwrap_or(LatticeAxes::Hexagonal) == axes)
+        {
+            return Err(crate::Error::InvalidInput {
+                operation: OPERATION,
+                reason: "the group has no setting with these axes",
+            });
+        }
         let axes_name = match axes {
             LatticeAxes::Hexagonal => "hexagonal",
             LatticeAxes::Rhombohedral => "rhombohedral",

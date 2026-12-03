@@ -105,7 +105,7 @@ fn a_symbol_names_a_setting_of_its_class_among_those_with_the_criterion() {
     );
     assert!(matches!(
         CrystalClass::_6OverMmm.setting_named_with_axes("6/mmm", LatticeAxes::Rhombohedral),
-        Err(Error::Parse { .. })
+        Err(Error::InvalidInput { .. })
     ));
     assert_eq!(
         m.setting_named("mm2").unwrap_err().to_string(),
