@@ -223,3 +223,148 @@ fn the_origin_has_the_site_symmetry_of_its_position() {
     assert_eq!(PlaneGroup::C2mm.origin_site_symmetry(), "2mm");
     assert_eq!(PlaneGroup::P31m.origin_site_symmetry(), "3.m");
 }
+
+// The frieze groups: modulo ℤa, y kept as it is.
+
+use crate::catalogue::FriezeGroup;
+
+#[test]
+fn a_frieze_point_is_taken_modulo_a_only() {
+    let p11m = FriezeGroup::P11m.default_setting();
+    // y = 1 is no translate of the mirror line y = 0: the point is general; x + 2 changes nothing.
+    let up = Vector::new([r(9, 4), r(1, 1)]);
+    let site = p11m.site_symmetry(up).unwrap();
+    assert!(site.general);
+    assert_eq!(site.point, Vector::new([r(1, 4), r(1, 1)]));
+    let orbit = p11m.orbit(up).unwrap();
+    assert_eq!(orbit.len(), 2);
+    assert_eq!(orbit[1].image, Vector::new([r(1, 4), r(-1, 1)]));
+    // In floating point 10⁻¹⁷ below y = 1 is as far from the line as y = 1; 10⁻¹⁷ above y = 0 is
+    // on it.
+    let below_one = p11m.site_symmetry(Vector::new([0.3, 1.0 - 1e-16])).unwrap();
+    assert!(below_one.general);
+    assert_eq!(below_one.point[1], 1.0 - 1e-16);
+    let above_zero = p11m.site_symmetry(Vector::new([2.3, 1e-17])).unwrap();
+    assert_eq!(above_zero.multiplicity, 1);
+    assert_eq!(
+        above_zero.point,
+        Vector::new([0.299_999_999_999_999_8, 0.0])
+    );
+    assert_eq!(
+        p11m.wyckoff_position(Vector::new([0.3, -1e-17]))
+            .unwrap()
+            .letter(),
+        'a'
+    );
+}
+
+#[test]
+fn a_frieze_rotation_point_lies_on_y_0_only() {
+    let p211 = FriezeGroup::P211.default_setting();
+    let half = r(1, 2);
+    for (point, special) in [
+        ([half, Rational::ZERO], true),
+        ([Rational::ZERO, Rational::ZERO], true),
+        ([Rational::ZERO, half], false),
+        ([half, half], false),
+    ] {
+        let site = p211.site_symmetry(Vector::new(point)).unwrap();
+        assert_eq!(!site.general, special, "{point:?}");
+    }
+    // The twofold point 1/2,0 is fixed by -x,-y with the translation (1, 0).
+    let site = p211
+        .site_symmetry(Vector::new([half, Rational::ZERO]))
+        .unwrap();
+    assert_eq!(site.translations, [Vector::zero(), Vector::new([1, 0])]);
+}
+
+#[test]
+fn a_frieze_coordinate_that_is_not_finite_is_refused() {
+    let p2mg = FriezeGroup::P2mg.default_setting();
+    for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        for point in [Vector::new([0.25, bad]), Vector::new([bad, 0.0])] {
+            assert!(matches!(
+                p2mg.site_symmetry(point),
+                Err(Error::NotFinite { .. })
+            ));
+            assert!(matches!(p2mg.orbit(point), Err(Error::NotFinite { .. })));
+            assert!(matches!(
+                p2mg.wyckoff_position(point),
+                Err(Error::NotFinite { .. })
+            ));
+        }
+    }
+}
+
+#[test]
+fn a_frieze_point_far_out_or_tiny_along_b_is_decided_exactly() {
+    let p211 = FriezeGroup::P211.default_setting();
+    // y = 10²⁰⁰ is kept: the image under -x,-y is -10²⁰⁰, the point general.
+    let far = p211.orbit(Vector::new([0.5, 1e200])).unwrap();
+    assert_eq!(far.len(), 2);
+    assert_eq!(far[1].image, Vector::new([0.5, -1e200]));
+    // y = 10⁻²⁰⁰ and the subnormal 5·10⁻³²⁴ lie on the twofold point 1/2,0 at the default
+    // tolerance; below them, at the least normal tolerance, the subnormal is still on it, 10⁻³⁰⁰
+    // not.
+    let p11m = FriezeGroup::P11m.default_setting();
+    for y in [1e-200, 5e-324] {
+        let site = p211.site_symmetry(Vector::new([0.5, y])).unwrap();
+        assert_eq!(site.point, Vector::new([0.5, 0.0]), "{y}");
+    }
+    let tiny = Tolerance::<Points>::new(f64::MIN_POSITIVE).unwrap();
+    assert_eq!(
+        p11m.site_symmetry_with(Vector::new([0.1, 5e-324]), tiny)
+            .unwrap()
+            .multiplicity,
+        1
+    );
+    assert!(
+        p11m.site_symmetry_with(Vector::new([0.1, 1e-300]), tiny)
+            .unwrap()
+            .general
+    );
+    // An exact y = 2⁶³ − 1 on the mirror line x = 0 of p2mm: its image -y fits.
+    let p2mm = FriezeGroup::P2mm.default_setting();
+    let top = Vector::new([Rational::ZERO, r(i64::MAX, 1)]);
+    assert_eq!(p2mm.wyckoff_position(top).unwrap().letter(), 'd');
+    let orbit = p2mm.orbit(top).unwrap();
+    assert_eq!(
+        orbit[1].image,
+        Vector::new([Rational::ZERO, r(-i64::MAX, 1)])
+    );
+}
+
+#[test]
+fn a_frieze_point_equally_near_two_mirror_lines_goes_onto_the_least_point() {
+    let p1m1 = FriezeGroup::P1m1.default_setting();
+    let tolerance = Tolerance::<Points>::new(0.3).unwrap();
+    // 1/4 from x = 0 and from x = 1/2: onto 0,y.
+    let site = p1m1
+        .site_symmetry_with(Vector::new([0.25, 7.0]), tolerance)
+        .unwrap();
+    assert_eq!(site.point, Vector::new([0.0, 7.0]));
+    assert_eq!(
+        p1m1.wyckoff_position_with(Vector::new([0.25, 7.0]), tolerance)
+            .unwrap()
+            .letter(),
+        'a'
+    );
+    // In p2mg the twofold points (a) and the mirror lines 1/4,y (b) both have the multiplicity 2:
+    // a point on the line, 1/4 from either twofold point, goes onto the nearer, the line.
+    let p2mg = FriezeGroup::P2mg.default_setting();
+    let near = Vector::new([0.25, -0.2]);
+    assert_eq!(
+        p2mg.wyckoff_position_with(near, tolerance)
+            .unwrap()
+            .letter(),
+        'b'
+    );
+}
+
+#[test]
+fn the_origin_of_a_frieze_group_has_the_site_symmetry_of_its_position() {
+    assert_eq!(FriezeGroup::P2mg.origin_site_symmetry(), "2..");
+    assert_eq!(FriezeGroup::P11g.origin_site_symmetry(), "1");
+    assert_eq!(FriezeGroup::P11m.origin_site_symmetry(), "..m");
+    assert_eq!(FriezeGroup::P1m1.origin_site_symmetry(), ".m.");
+}

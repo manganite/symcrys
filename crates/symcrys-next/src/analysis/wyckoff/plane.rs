@@ -1,6 +1,6 @@
 //! The Wyckoff positions of the plane groups (ITA 2016 Chapter 2.2, pp. 176–192, the block
-//! "Positions"), computed from the operations of the group, and the position on which a point
-//! lies.
+//! "Positions") and of the frieze groups (ITC Vol. E Part 2, pp. 32–38), computed from the
+//! operations of the group modulo its lattice, ℤ² or ℤa, and the position on which a point lies.
 //!
 //! The special positions are the orbits of the rotation points and mirror lines; the multiplicity
 //! is the order of the group over that of the site symmetry. The letters run by increasing
@@ -14,16 +14,93 @@
 //! data below. The coordinates are the images of the first under the operations of the (0,0)+ set
 //! in their order, an image left out that repeats one before it modulo the lattice and the
 //! centring (ITA 2016 § 2.1.3.11 (iv), p. 162). symcrys `docs/conventions.md`, "Plane groups".
+//! The frieze groups follow the same rules modulo ℤa, a coordinate y kept as it is; they give the
+//! letters and first representatives Vol. E prints.
 
-use crate::analysis::elements::plane::{PlaneElement, elements, oriented_symbol};
-use crate::catalogue::{Cache, PlaneGroup, Setting};
+use crate::analysis::elements::plane::{PlaneElement, Translations, elements, oriented_symbol};
+use crate::catalogue::{Cache, FriezeGroup, PlaneCrystalSystem, PlaneGroup, Setting};
+use crate::group::{AffineLaw, Group};
 use crate::lattice::Coordinates;
 use crate::math::{Matrix, Rational, Vector};
-use crate::op::AffineOp;
+use crate::op::{AffineOp, NonMagnetic};
+
+/// A setting of a group of the plane with a lattice of translations, a plane group (ℤ²) or a
+/// frieze group (ℤa): what its Wyckoff positions and the analyses of its points ask of it.
+pub(crate) trait PlaneSetting: Copy {
+    /// The operations, the (0,0)+ set first, then for a centred group its centred copies.
+    fn operations(self) -> &'static [AffineOp<2>];
+    /// The operations as a group modulo the lattice.
+    fn group(self) -> &'static Group<AffineLaw<2, NonMagnetic>>;
+    /// The centring translations besides (0, 0).
+    fn centring(self) -> &'static [Vector<Rational, 2>];
+    /// The crystal system, which gives the symmetry directions of the site symbols.
+    fn system(self) -> PlaneCrystalSystem;
+    /// The lattice of translations.
+    fn translations(self) -> Translations;
+    /// The Wyckoff positions with the orbits of their elements, computed once.
+    fn positions(self) -> &'static Positions;
+}
+
+impl PlaneSetting for Setting<PlaneGroup> {
+    fn operations(self) -> &'static [AffineOp<2>] {
+        Setting::<PlaneGroup>::operations(self)
+    }
+
+    fn group(self) -> &'static Group<AffineLaw<2, NonMagnetic>> {
+        Setting::<PlaneGroup>::group(self)
+    }
+
+    fn centring(self) -> &'static [Vector<Rational, 2>] {
+        self.key().centring_translations()
+    }
+
+    fn system(self) -> PlaneCrystalSystem {
+        self.key().crystal_system()
+    }
+
+    fn translations(self) -> Translations {
+        Translations::Plane
+    }
+
+    fn positions(self) -> &'static Positions {
+        // A plane group has one setting.
+        POSITIONS.get(self.key(), |group| {
+            positions(group.default_setting(), &first_points(group))
+        })
+    }
+}
+
+impl PlaneSetting for Setting<FriezeGroup> {
+    fn operations(self) -> &'static [AffineOp<2>] {
+        Setting::<FriezeGroup>::operations(self)
+    }
+
+    fn group(self) -> &'static Group<AffineLaw<2, NonMagnetic>> {
+        Setting::<FriezeGroup>::group(self)
+    }
+
+    fn centring(self) -> &'static [Vector<Rational, 2>] {
+        &[]
+    }
+
+    fn system(self) -> PlaneCrystalSystem {
+        self.key().crystal_system()
+    }
+
+    fn translations(self) -> Translations {
+        Translations::Frieze
+    }
+
+    fn positions(self) -> &'static Positions {
+        // A frieze group has one setting; Vol. E's letters and first representatives follow the
+        // rules.
+        FRIEZE_POSITIONS.get(self.key(), |group| positions(group.default_setting(), &[]))
+    }
+}
 
 /// One Wyckoff position of a group with a lattice of translations, as ITA prints it under
 /// "Positions" (ITA 2016 § 2.1.3.11, p. 162): in the plane those of the plane groups (Chapter 2.2,
-/// pp. 176–192). `N` is the dimension.
+/// pp. 176–192) and of the frieze groups (ITC Vol. E Part 2, pp. 32–38). `N` is the dimension.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[must_use]
 pub struct AffineWyckoffPosition<const N: usize = 3> {
@@ -41,7 +118,8 @@ impl<const N: usize> AffineWyckoffPosition<N> {
         self.letter
     }
 
-    /// The number of equivalent points in the conventional cell, the centring included.
+    /// The number of equivalent points in the conventional cell, the centring included; for a
+    /// frieze group per period a.
     #[must_use]
     pub fn multiplicity(&self) -> usize {
         self.multiplicity
@@ -58,7 +136,8 @@ impl<const N: usize> AffineWyckoffPosition<N> {
 
     /// The coordinates of the (0,0)+ set as ITA writes them (`x,x+1/2`, `1/2,0`), the first the
     /// representative: its images under the operations of the (0,0)+ set in their order, each
-    /// image once modulo the lattice and the centring, its constant terms in [0, 1).
+    /// image once modulo the lattice and the centring, its constant terms in [0, 1) (for a frieze
+    /// group that along a; along b as it is).
     #[must_use]
     pub fn coordinates(&self) -> &[Coordinates<N>] {
         &self.coordinates
@@ -83,13 +162,23 @@ const FIRST_POINTS: &[(PlaneGroup, &[&str])] = &[(PlaneGroup::C2mm, &["0,1/2", "
 /// The positions are computed from small exact data.
 const DATA: &str = "the Wyckoff positions of a plane group are computed from small exact data";
 
-/// The Wyckoff positions of a plane group with the orbits of their elements.
-struct Positions {
+/// The Wyckoff positions of a group of the plane with the orbits of their elements.
+pub(crate) struct Positions {
     /// In ITA's order: the general position, then the letters downwards.
     positions: Box<[AffineWyckoffPosition<2>]>,
-    /// Per position, the rotation points or mirror lines of its orbit modulo ℤ², in the order of
-    /// its coordinates and per coordinates with each centring; none for the general position.
+    /// Per position, the rotation points or mirror lines of its orbit modulo the lattice, in the
+    /// order of its coordinates and per coordinates with each centring; none for the general
+    /// position.
     orbits: Box<[Box<[PlaneElement]>]>,
+}
+
+/// The first representatives of a plane group in the convention data.
+fn first_points(group: PlaneGroup) -> Vec<&'static str> {
+    FIRST_POINTS
+        .iter()
+        .filter(|(g, _)| *g == group)
+        .flat_map(|(_, points)| points.iter().copied())
+        .collect()
 }
 
 /// The key of a line for the letters and the first representative: the parameter (0 for x, 1 for
@@ -106,8 +195,11 @@ enum Order {
     Line(LineKey),
 }
 
-/// A coordinate in (−1/2, 1/2].
-fn centred(x: Rational) -> Rational {
+/// A periodic coordinate in (−1/2, 1/2]; another as it is.
+fn centred(x: Rational, periodic: bool) -> Rational {
+    if !periodic {
+        return x;
+    }
     let r = x.fract();
     if r > Rational::new(1, 2).expect(DATA) {
         r.checked_sub(Rational::ONE).expect(DATA)
@@ -117,8 +209,9 @@ fn centred(x: Rational) -> Rational {
 }
 
 /// A line as ITA writes it: the parameter named after the first non-zero component of the direction
-/// d (0 for x, 1 for y), and the point of the line where that coordinate is 0, the other in [0, 1).
-fn line_form(e: &PlaneElement) -> (usize, Vector<Rational, 2>) {
+/// d (0 for x, 1 for y), and the point of the line where that coordinate is 0, the other modulo the
+/// lattice.
+fn line_form(e: &PlaneElement, translations: Translations) -> (usize, Vector<Rational, 2>) {
     let PlaneElement::Line { normal, constant } = *e else {
         unreachable!("only a line has a form of a line")
     };
@@ -131,13 +224,13 @@ fn line_form(e: &PlaneElement) -> (usize, Vector<Rational, 2>) {
         let y = constant
             .checked_div(Rational::integer(normal[1]).expect(DATA))
             .expect(DATA);
-        (0, Vector::new([Rational::ZERO, y.fract()]))
+        (0, translations.reduce(&Vector::new([Rational::ZERO, y])))
     }
 }
 
-fn line_key(e: &PlaneElement) -> LineKey {
+fn line_key(e: &PlaneElement, translations: Translations) -> LineKey {
     let d = e.direction().expect(DATA);
-    let (pivot, point) = line_form(e);
+    let (pivot, point) = line_form(e, translations);
     (
         pivot,
         d.iter().filter(|&&x| x != 0).count(),
@@ -149,7 +242,7 @@ fn line_key(e: &PlaneElement) -> LineKey {
 
 /// The element as coordinates of its parameters: a point constant, a line the point of
 /// [`line_form`] plus its parameter times its direction.
-fn parametrization(e: &PlaneElement) -> Coordinates<2> {
+fn parametrization(e: &PlaneElement, translations: Translations) -> Coordinates<2> {
     match e {
         PlaneElement::Point(p) => Coordinates {
             linear: Matrix::zero(),
@@ -157,7 +250,7 @@ fn parametrization(e: &PlaneElement) -> Coordinates<2> {
         },
         PlaneElement::Line { .. } => {
             let d = e.direction().expect(DATA);
-            let (pivot, point) = line_form(e);
+            let (pivot, point) = line_form(e, translations);
             let column = |i: usize| {
                 if pivot == 0 { [d[i], 0] } else { [0, d[i]] }
             };
@@ -178,24 +271,26 @@ struct Special {
     orbit: Vec<PlaneElement>,
 }
 
-/// The operations of a plane group split into the (0,0)+ set and the centring shifts: the
+/// The operations of a group of the plane split into the (0,0)+ set and the centring shifts: the
 /// operations are the (0,0)+ set, then the same with each centring added.
 struct Sets {
     ops: &'static [AffineOp<2>],
     shifts: Vec<Vector<Rational, 2>>,
     own: usize,
+    translations: Translations,
 }
 
 impl Sets {
-    fn new(setting: Setting<PlaneGroup>) -> Self {
+    fn new<S: PlaneSetting>(setting: S) -> Self {
         let ops = setting.operations();
         let shifts: Vec<Vector<Rational, 2>> = std::iter::once(Vector::new([Rational::ZERO; 2]))
-            .chain(setting.key().centring_translations().iter().copied())
+            .chain(setting.centring().iter().copied())
             .collect();
         Self {
             ops,
             own: ops.len() / shifts.len(),
             shifts,
+            translations: setting.translations(),
         }
     }
 
@@ -205,7 +300,9 @@ impl Sets {
         let mut orbit: Vec<PlaneElement> = Vec::new();
         for i in 0..self.own {
             for k in 0..self.shifts.len() {
-                let image = e.image(&self.ops[i + k * self.own]).expect(DATA);
+                let image = e
+                    .image(&self.ops[i + k * self.own], self.translations)
+                    .expect(DATA);
                 if !orbit.contains(&image) {
                     orbit.push(image);
                 }
@@ -217,18 +314,19 @@ impl Sets {
     /// The coordinates of a position: the images of the first under the operations of the (0,0)+
     /// set, each once modulo the lattice and the centring.
     fn coordinates(&self, first: Coordinates<2>) -> Vec<Coordinates<2>> {
+        let reduce = |x: &Vector<Rational, 2>| self.translations.reduce(x);
         let same = |a: &Coordinates<2>, b: &Coordinates<2>| {
             a.linear == b.linear
                 && self
                     .shifts
                     .iter()
-                    .any(|s| a.constant.checked_add(s).expect(DATA).fract() == b.constant)
+                    .any(|s| reduce(&a.constant.checked_add(s).expect(DATA)) == b.constant)
         };
         let mut out: Vec<Coordinates<2>> = Vec::new();
         for op in &self.ops[..self.own] {
             let image = Coordinates {
                 linear: op.linear_part().checked_mul(&first.linear).expect(DATA),
-                constant: op.point(&first.constant).expect(DATA).fract(),
+                constant: reduce(&op.point(&first.constant).expect(DATA)),
             };
             if !out.iter().any(|x| same(x, &image)) {
                 out.push(image);
@@ -246,10 +344,11 @@ impl Sets {
         used: &mut [bool],
     ) -> Special {
         let first = "an orbit has elements";
+        let t = self.translations;
         let (representative, order) = if let PlaneElement::Point(_) = orbit[0] {
             let listed_here = listed
                 .iter()
-                .position(|p| orbit.contains(&PlaneElement::Point(p.fract())));
+                .position(|p| orbit.contains(&PlaneElement::Point(t.reduce(p))));
             let representative = if let Some(j) = listed_here {
                 used[j] = true;
                 PlaneElement::Point(listed[j])
@@ -258,7 +357,7 @@ impl Sets {
                     .iter()
                     .min_by_key(|e| {
                         let p = e.point().expect(DATA);
-                        (centred(p[1]), centred(p[0]))
+                        (centred(p[1], t.periodic(1)), centred(p[0], t.periodic(0)))
                     })
                     .expect(first)
             };
@@ -269,12 +368,12 @@ impl Sets {
                 .expect(first);
             (representative, Order::Point(lowest))
         } else {
-            let representative = *orbit.iter().min_by_key(|e| line_key(e)).expect(first);
-            let least = orbit.iter().map(line_key).min().expect(first);
+            let representative = *orbit.iter().min_by_key(|e| line_key(e, t)).expect(first);
+            let least = orbit.iter().map(|e| line_key(e, t)).min().expect(first);
             (representative, Order::Line(least))
         };
         let site: Vec<usize> = (0..self.ops.len())
-            .filter(|&i| representative.is_fixed_by(&self.ops[i]).expect(DATA))
+            .filter(|&i| representative.is_fixed_by(&self.ops[i], t).expect(DATA))
             .collect();
         Special {
             multiplicity: self.ops.len() / site.len(),
@@ -286,22 +385,20 @@ impl Sets {
     }
 }
 
-/// The positions of a plane group, with `first_points` as the convention data of the first
+/// The positions of a group of the plane, with `first_points` as the convention data of its first
 /// representatives.
-fn positions(setting: Setting<PlaneGroup>, first_points: &[(PlaneGroup, &[&str])]) -> Positions {
-    let group = setting.key();
+fn positions<S: PlaneSetting>(setting: S, first_points: &[&str]) -> Positions {
     let sets = Sets::new(setting);
     let ops = sets.ops;
+    let t = setting.translations();
     let mut orbits: Vec<Vec<PlaneElement>> = Vec::new();
-    for e in elements(ops).expect(DATA) {
+    for e in elements(ops, t).expect(DATA) {
         if !orbits.iter().any(|o| o.contains(&e)) {
             orbits.push(sets.orbit(&e));
         }
     }
     let listed: Vec<Vector<Rational, 2>> = first_points
         .iter()
-        .filter(|(g, _)| *g == group)
-        .flat_map(|(_, points)| points.iter())
         .map(|text| text.parse::<Coordinates<2>>().expect(DATA).constant)
         .collect();
     let mut used = vec![false; listed.len()];
@@ -314,9 +411,10 @@ fn positions(setting: Setting<PlaneGroup>, first_points: &[(PlaneGroup, &[&str])
         "every first representative of the convention data lies in an orbit of its group"
     );
     special.sort_by_key(|s| (s.multiplicity, s.order));
-    let system = group.crystal_system();
-    let letter =
-        |i: usize| char::from(b'a' + u8::try_from(i).expect("a plane group has few positions"));
+    let system = setting.system();
+    let letter = |i: usize| {
+        char::from(b'a' + u8::try_from(i).expect("a group of the plane has few positions"))
+    };
     let general = AffineWyckoffPosition {
         letter: letter(special.len()),
         multiplicity: ops.len(),
@@ -338,7 +436,9 @@ fn positions(setting: Setting<PlaneGroup>, first_points: &[(PlaneGroup, &[&str])
             letter: letter(i),
             multiplicity: s.multiplicity,
             site_symmetry: oriented_symbol(system, &linear).into(),
-            coordinates: sets.coordinates(parametrization(&s.representative)).into(),
+            coordinates: sets
+                .coordinates(parametrization(&s.representative, t))
+                .into(),
             site_symmetry_operations: s.site.into(),
         });
         element_orbits.push(s.orbit.into());
@@ -350,17 +450,12 @@ fn positions(setting: Setting<PlaneGroup>, first_points: &[(PlaneGroup, &[&str])
 }
 
 static POSITIONS: Cache<PlaneGroup, Positions> = Cache::new();
-
-fn data(setting: Setting<PlaneGroup>) -> &'static Positions {
-    // A plane group has one setting.
-    POSITIONS.get(setting.key(), |group| {
-        positions(group.default_setting(), FIRST_POINTS)
-    })
-}
+static FRIEZE_POSITIONS: Cache<FriezeGroup, Positions> = Cache::new();
 
 /// The index of the position whose orbit holds a rotation point or mirror line.
-pub(crate) fn position_of(setting: Setting<PlaneGroup>, element: &PlaneElement) -> usize {
-    data(setting)
+pub(crate) fn position_of<S: PlaneSetting>(setting: S, element: &PlaneElement) -> usize {
+    setting
+        .positions()
         .orbits
         .iter()
         .position(|o| o.contains(element))
@@ -383,20 +478,42 @@ impl Setting<PlaneGroup> {
     /// ```
     #[must_use]
     pub fn wyckoff_positions(self) -> &'static [AffineWyckoffPosition<2>] {
-        &data(self).positions
+        &PlaneSetting::positions(self).positions
+    }
+}
+
+impl Setting<FriezeGroup> {
+    /// The Wyckoff positions as ITC Vol. E prints them under "Positions" (Part 2, pp. 32–38): the
+    /// general position first, then by descending letter, each with its multiplicity (the points
+    /// per period a), oriented site-symmetry symbol (the rotation, then \[10\] and \[01\]), its
+    /// coordinates and the operations that fix its first coordinates. Computed from the operations
+    /// of the group modulo the lattice ℤa, by the rules of the plane groups.
+    ///
+    /// ```
+    /// use symcrys_next::catalogue::FriezeGroup;
+    ///
+    /// let positions = FriezeGroup::P2mg.default_setting().wyckoff_positions();
+    /// let b = &positions[1];
+    /// assert_eq!((b.letter(), b.multiplicity(), b.site_symmetry()), ('b', 2, ".m."));
+    /// assert_eq!(b.coordinates()[1].to_string(), "3/4,-y");
+    /// ```
+    #[must_use]
+    pub fn wyckoff_positions(self) -> &'static [AffineWyckoffPosition<2>] {
+        &PlaneSetting::positions(self).positions
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{FIRST_POINTS, line_key, positions};
-    use crate::analysis::elements::plane::PlaneElement;
+    use super::{FIRST_POINTS, first_points, line_key, positions};
+    use crate::analysis::elements::plane::{PlaneElement, Translations};
     use crate::catalogue::{CatalogueKey, PlaneGroup};
     use crate::math::Rational;
 
     #[test]
     fn lines_are_ordered_by_parameter_direction_and_constant() {
-        let line = |n, c| PlaneElement::line(n, Rational::new(c, 2).unwrap()).unwrap();
+        let plane = Translations::Plane;
+        let line = |n, c| PlaneElement::line(plane, n, Rational::new(c, 2).unwrap()).unwrap();
         // x,0 · x,1/2 · x,x · x,-x · 0,y: the parameter, then fewer non-zero components, then
         // fewer minus signs, then the constant.
         let ordered = [
@@ -407,17 +524,20 @@ mod tests {
             line([1, 0], 0),
         ];
         for pair in ordered.windows(2) {
-            assert!(line_key(&pair[0]) < line_key(&pair[1]), "{pair:?}");
+            assert!(
+                line_key(&pair[0], plane) < line_key(&pair[1], plane),
+                "{pair:?}"
+            );
         }
         // x,2x has a larger component than x,x.
-        assert!(line_key(&line([1, -1], 0)) < line_key(&line([2, -1], 0)));
+        assert!(line_key(&line([1, -1], 0), plane) < line_key(&line([2, -1], 0), plane));
     }
 
     #[test]
     fn without_the_convention_data_c2mm_prints_other_first_points() {
         for &(group, points) in FIRST_POINTS {
             let setting = group.default_setting();
-            let with = positions(setting, FIRST_POINTS);
+            let with = positions(setting, &first_points(group));
             let without = positions(setting, &[]);
             for point in points {
                 let first = |p: &super::Positions| {

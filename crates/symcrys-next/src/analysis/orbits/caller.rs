@@ -10,6 +10,7 @@
 
 use super::plane::AffineSiteSymmetry;
 use super::{Direction, OrbitEntry, SiteSymmetry};
+use crate::analysis::elements::plane::Translations;
 use crate::error::{Error, Result};
 use crate::group::{AffineGroup, AffineLaw, Group};
 use crate::lattice::{Hkl, Uvw};
@@ -81,7 +82,7 @@ impl sealed::Site<2> for Vector<Rational, 2> {
         _: Tolerance<Points>,
     ) -> Result<Vec<OrbitEntry<Self>>> {
         let found = exactly(group, &self)?;
-        orbit(group.group(), &found, |x| {
+        orbit(group.group(), &found, Translations::Plane, |x| {
             Ok(Vector::new([
                 x[0].to_rational(OPERATION)?,
                 x[1].to_rational(OPERATION)?,
@@ -98,8 +99,13 @@ impl sealed::Site<2> for Vector<f64, 2> {
         group: &AffineGroup<2>,
         tolerance: Tolerance<Points>,
     ) -> Result<Self::Symmetry> {
-        let found = place(group.reduced_operations(), &self, tolerance)?;
-        let point = to_f64(&found.point);
+        let found = place(
+            group.reduced_operations(),
+            &self,
+            tolerance,
+            Translations::Plane,
+        )?;
+        let point = to_f64(&found.point, Translations::Plane);
         Ok(symmetry(group, point, found))
     }
 
@@ -108,8 +114,15 @@ impl sealed::Site<2> for Vector<f64, 2> {
         group: &AffineGroup<2>,
         tolerance: Tolerance<Points>,
     ) -> Result<Vec<OrbitEntry<Self>>> {
-        let found = place(group.reduced_operations(), &self, tolerance)?;
-        orbit(group.group(), &found, |x| Ok(to_f64(x)))
+        let found = place(
+            group.reduced_operations(),
+            &self,
+            tolerance,
+            Translations::Plane,
+        )?;
+        orbit(group.group(), &found, Translations::Plane, |x| {
+            Ok(to_f64(x, Translations::Plane))
+        })
     }
 }
 
@@ -202,8 +215,8 @@ fn direction_orbit<D: Direction<2>>(
     Ok(entries)
 }
 
-/// A point located in a group: the point in [0, 1)², exact, its site symmetry and the lattice
-/// translations that make each operation of it fix the point.
+/// A point located in a group: the point modulo the lattice, exact, its site symmetry and the
+/// lattice translations that make each operation of it fix the point.
 pub(crate) struct Found {
     pub(crate) point: [BigFraction; 2],
     pub(crate) operations: Vec<usize>,
@@ -220,12 +233,36 @@ fn symmetry<P>(group: &AffineGroup<2>, point: P, found: Found) -> AffineSiteSymm
     }
 }
 
-pub(crate) fn to_f64(x: &[BigFraction; 2]) -> Vector<f64, 2> {
-    // A value just below 1 can round to 1.
-    Vector::new(x.clone().map(|c| {
-        let v = c.to_f64();
-        if v >= 1.0 { 0.0 } else { v }
+/// The point in floating point, each coordinate correctly rounded; a periodic coordinate just
+/// below 1, which rounds to 1, becomes 0.
+pub(crate) fn to_f64(x: &[BigFraction; 2], translations: Translations) -> Vector<f64, 2> {
+    Vector::new(std::array::from_fn(|i| {
+        let v = x[i].to_f64();
+        if translations.periodic(i) && v >= 1.0 {
+            0.0
+        } else {
+            v
+        }
     }))
+}
+
+/// The coordinate i modulo the lattice: in [0, 1) where it is periodic, else as it is.
+fn reduced(x: BigFraction, i: usize, translations: Translations) -> BigFraction {
+    if translations.periodic(i) {
+        x.fract()
+    } else {
+        x
+    }
+}
+
+/// Whether a difference of the coordinate i is one of a lattice translation: an integer where the
+/// coordinate is periodic, else zero.
+fn in_lattice(difference: &BigFraction, i: usize, translations: Translations) -> bool {
+    if translations.periodic(i) {
+        difference.is_integer()
+    } else {
+        difference.is_zero()
+    }
 }
 
 fn integer(n: i64) -> BigFraction {
@@ -236,8 +273,12 @@ fn wide(n: i128) -> BigFraction {
     BigFraction::integer(&BigInt::from_i128(n))
 }
 
-/// The lattice translation t with W·x + w + t = x; none where W·x + w − x is no integer vector.
-fn fixing(op: &AffineOp<2>, x: &[BigFraction; 2]) -> Result<Option<Vector<i64, 2>>> {
+/// The lattice translation t with W·x + w + t = x; none where W·x + w − x is no lattice vector.
+fn fixing(
+    op: &AffineOp<2>,
+    x: &[BigFraction; 2],
+    translations: Translations,
+) -> Result<Option<Vector<i64, 2>>> {
     let w = op.linear_part().rows();
     let shift = op.translation_part();
     let mut t = [0; 2];
@@ -246,7 +287,7 @@ fn fixing(op: &AffineOp<2>, x: &[BigFraction; 2]) -> Result<Option<Vector<i64, 2
             .add(&integer(w[i][0]).mul(&x[0]))
             .add(&integer(w[i][1]).mul(&x[1]));
         let difference = x[i].sub(&image);
-        if !difference.is_integer() {
+        if !in_lattice(&difference, i, translations) {
             return Ok(None);
         }
         t[i] = difference.to_i64().ok_or_else(overflow)?;
@@ -254,15 +295,15 @@ fn fixing(op: &AffineOp<2>, x: &[BigFraction; 2]) -> Result<Option<Vector<i64, 2
     Ok(Some(Vector::new(t)))
 }
 
-/// The image W·x + w modulo ℤ², in [0, 1)².
-fn image(op: &AffineOp<2>, x: &[BigFraction; 2]) -> [BigFraction; 2] {
+/// The image W·x + w modulo the lattice.
+fn image(op: &AffineOp<2>, x: &[BigFraction; 2], translations: Translations) -> [BigFraction; 2] {
     let w = op.linear_part().rows();
     let shift = op.translation_part();
     std::array::from_fn(|i| {
-        BigFraction::of(shift[i])
+        let image = BigFraction::of(shift[i])
             .add(&integer(w[i][0]).mul(&x[0]))
-            .add(&integer(w[i][1]).mul(&x[1]))
-            .fract()
+            .add(&integer(w[i][1]).mul(&x[1]));
+        reduced(image, i, translations)
     })
 }
 
@@ -271,17 +312,37 @@ fn exactly(group: &AffineGroup<2>, x: &Vector<Rational, 2>) -> Result<Found> {
     exactly_at(
         group.reduced_operations(),
         x.fract().components().map(BigFraction::of),
+        Translations::Plane,
     )
 }
 
-/// A symmetry element of the group modulo ℤ²: a rotation point in [0, 1)², or the mirror lines
-/// n·x = c + m, m ∈ ℤ, n a primitive row of integers.
+/// A symmetry element of the group modulo its lattice: a rotation point modulo the lattice, or the
+/// mirror lines n·x = c + m·p, m ∈ ℤ, n a primitive row of integers, p the step of the lattice
+/// for n ([`Translations::step`]), c in [0, p) or, where p is 0, any value.
 pub(crate) enum Element {
     Point([BigFraction; 2]),
     Line {
         normal: [i128; 2],
         constant: BigFraction,
+        step: i128,
     },
+}
+
+/// The mirror lines n·x = s with the step of the lattice, s reduced modulo it.
+fn line(normal: [i128; 2], s: &BigFraction, translations: Translations) -> Element {
+    let n = normal.map(|x| i64::try_from(x).expect("a normal of a group of the plane is small"));
+    let step = i128::from(translations.step(n));
+    let constant = if step == 0 {
+        s.clone()
+    } else {
+        let p = wide(step);
+        s.div(&p).expect("the step is not zero").fract().mul(&p)
+    };
+    Element::Line {
+        normal,
+        constant,
+        step,
+    }
 }
 
 /// The greatest common divisor and Bézout's coefficients: (λ, u, v) with u·a + v·b = λ ≥ 0.
@@ -302,34 +363,43 @@ fn bezout(a: i128, b: i128) -> (i128, i128, i128) {
     }
 }
 
-/// The elements of an operation (W, w) with W ≠ I modulo ℤ²: the solutions of (I − W)·x = w + t,
-/// t ∈ ℤ². For a rotation I − W is invertible with m = det(I − W) ∈ {1, 2, 3, 4}, and the points
-/// for t ∈ {0, …, m − 1}² are all of them modulo ℤ², m·ℤ² lying in (I − W)ℤ². For a reflection the
-/// rows of I − W are g·n and h·n for a primitive n, and with u·g + v·h = λ = gcd(g, h) the lines
-/// n·x = s have λ·s = u(w + t)ₖ + v(w + t)₁₋ₖ, so s modulo 1 is among (u·wₖ + v·w₁₋ₖ + t)/λ,
-/// t = 0, …, λ − 1, kept where both rows hold; a glide reflection has none.
-fn elements_of(op: &AffineOp<2>) -> Vec<Element> {
+/// The elements of an operation (W, w) with W ≠ I modulo the lattice: the solutions of
+/// (I − W)·x = w + t, t in the lattice. For a rotation I − W is invertible with
+/// m = det(I − W) ∈ {1, 2, 3, 4}, and the points for t ∈ {0, …, m − 1}² are all of them modulo ℤ²,
+/// m·ℤ² lying in (I − W)ℤ²; in ℤa those for t ∈ {0, …, m − 1} × {0}, the linear parts of a frieze
+/// group being diagonal. For a reflection the rows of I − W are g·n and h·n for a primitive n. In
+/// ℤ², with u·g + v·h = λ = gcd(g, h) the lines n·x = s have λ·s = u(w + t)ₖ + v(w + t)₁₋ₖ, so s
+/// modulo 1 is among (u·wₖ + v·w₁₋ₖ + t)/λ, t = 0, …, λ − 1, kept where both rows hold. In ℤa see
+/// [`frieze_lines`]. A glide reflection has none.
+fn elements_of(op: &AffineOp<2>, translations: Translations) -> Vec<Element> {
     let [[a, b], [c, d]] = op.linear_part().rows().map(|r| r.map(i128::from));
     let m = [[1 - a, -b], [-c, 1 - d]];
     let w = op.translation_part().components().map(BigFraction::of);
     let det = m[0][0] * m[1][1] - m[0][1] * m[1][0];
     if det != 0 {
         let size = det.abs();
+        let along_b = if translations.periodic(1) { size } else { 1 };
         let mut points: Vec<[BigFraction; 2]> = Vec::new();
         for t0 in 0..size {
-            for t1 in 0..size {
+            for t1 in 0..along_b {
                 let v = [w[0].add(&wide(t0)), w[1].add(&wide(t1))];
-                let x: [BigFraction; 2] = [
+                let x = [
                     wide(m[1][1]).mul(&v[0]).sub(&wide(m[0][1]).mul(&v[1])),
                     wide(m[0][0]).mul(&v[1]).sub(&wide(m[1][0]).mul(&v[0])),
-                ]
-                .map(|c| c.div(&wide(det)).expect("det is not zero").fract());
+                ];
+                let x: [BigFraction; 2] = std::array::from_fn(|i| {
+                    let c = x[i].div(&wide(det)).expect("det is not zero");
+                    reduced(c, i, translations)
+                });
                 if !points.iter().any(|p| same(p, &x)) {
                     points.push(x);
                 }
             }
         }
         return points.into_iter().map(Element::Point).collect();
+    }
+    if translations == Translations::Frieze {
+        return frieze_lines(m, &w);
     }
     let k = usize::from(m[0] == [0, 0]);
     let row = m[k];
@@ -350,10 +420,45 @@ fn elements_of(op: &AffineOp<2>) -> Vec<Element> {
             .div(&wide(lambda))
             .expect("λ is not zero");
         if wide(g).mul(&s).sub(&w[k]).is_integer() && wide(h).mul(&s).sub(&w[1 - k]).is_integer() {
-            lines.push(Element::Line {
-                normal: n,
-                constant: s.fract(),
-            });
+            lines.push(line(n, &s, translations));
+        }
+    }
+    lines
+}
+
+/// The mirror lines of a reflection (W, w) of a frieze group modulo ℤa: the solutions of
+/// (I − W)·x = w + (t, 0), t ∈ ℤ. The linear part being diagonal, the rows of I − W are c₀·n and
+/// c₁·n for n = (1, 0) or (0, 1), one of c₀, c₁ zero. With c₁ ≠ 0 the line is y = w₁/c₁, kept where
+/// the first row holds, w₀ being 0 then; with c₀ ≠ 0 the lines are x = (w₀ + t)/c₀, modulo 1 those
+/// for t = 0, …, |c₀| − 1, kept where w₁ is 0; a glide reflection has none.
+fn frieze_lines(m: [[i128; 2]; 2], w: &[BigFraction; 2]) -> Vec<Element> {
+    let diagonal = "the linear part of a frieze group is diagonal";
+    assert!(m[0][1] == 0 && m[1][0] == 0, "{diagonal}");
+    let (c0, c1) = (m[0][0], m[1][1]);
+    if c1 != 0 {
+        let s = w[1].div(&wide(c1)).expect("c₁ is not zero");
+        let holds = wide(c0).mul(&s).sub(&w[0]).is_integer();
+        return if holds {
+            vec![line([0, 1], &s, Translations::Frieze)]
+        } else {
+            Vec::new()
+        };
+    }
+    if !w[1].is_zero() {
+        return Vec::new();
+    }
+    let mut lines: Vec<Element> = Vec::new();
+    for t in 0..c0.abs() {
+        let s = w[0].add(&wide(t)).div(&wide(c0)).expect("c₀ is not zero");
+        let candidate = line([1, 0], &s, Translations::Frieze);
+        let Element::Line { constant, .. } = &candidate else {
+            unreachable!("a line")
+        };
+        let known = lines.iter().any(|l| {
+            matches!(l, Element::Line { constant: c, .. } if c.cmp_value(constant) == Ordering::Equal)
+        });
+        if !known {
+            lines.push(candidate);
         }
     }
     lines
@@ -375,21 +480,32 @@ pub(crate) fn nearest_integers(x: &BigFraction) -> Vec<BigInt> {
     }
 }
 
-/// The points per coordinate of the lines n·x = c + m nearest to q, with their distance
-/// |n·q − c − m|/‖n‖₁: onto a line along an axis the point with the other coordinate of q, onto
+/// The points per coordinate of the lines n·x = c + m·p nearest to q, with their distance
+/// |n·q − c − m·p|/‖n‖₁: onto a line along an axis the point with the other coordinate of q, onto
 /// another line q moved by the same amount along both axes; both translates where two are equally
-/// near. The points are not reduced modulo the lattice.
+/// near. The step p is 1 in ℤ², and 0 for a line without translates. The points are not reduced
+/// modulo the lattice.
 pub(crate) fn onto_lines(
     normal: [i128; 2],
     constant: &BigFraction,
+    step: i128,
     q: &[BigFraction; 2],
 ) -> Vec<([BigFraction; 2], BigFraction)> {
     let nq = wide(normal[0]).mul(&q[0]).add(&wide(normal[1]).mul(&q[1]));
     let norm = wide(normal[0].abs() + normal[1].abs());
-    nearest_integers(&nq.sub(constant))
+    let translates = if step == 0 {
+        vec![integer(0)]
+    } else {
+        let p = wide(step);
+        nearest_integers(&nq.sub(constant).div(&p).expect("the step is not zero"))
+            .into_iter()
+            .map(|m| BigFraction::integer(&m).mul(&p))
+            .collect()
+    };
+    translates
         .into_iter()
-        .map(|m| {
-            let target = constant.add(&BigFraction::integer(&m));
+        .map(|shift| {
+            let target = constant.add(&shift);
             let s = nq.sub(&target).div(&norm).expect("n is not zero");
             let on = if normal[1] == 0 {
                 [target.div(&wide(normal[0])).expect("n₀ ≠ 0"), q[1].clone()]
@@ -411,16 +527,25 @@ pub(crate) fn onto_lines(
 }
 
 /// The distance per coordinate of q to the nearest lattice translates of an element, and the
-/// points of them the point is set onto, in [0, 1)²: a rotation point itself; on a line the
-/// points of [`onto_lines`], both where two translates are equally near.
+/// points of them the point is set onto, modulo the lattice: a rotation point itself; on a line
+/// the points of [`onto_lines`], both where two translates are equally near. Along a periodic
+/// coordinate the distance is that to the nearest translate, along another the plain one.
 pub(crate) fn distance(
     element: &Element,
     q: &[BigFraction; 2],
+    translations: Translations,
 ) -> Vec<([BigFraction; 2], BigFraction)> {
     match element {
         Element::Point(x) => {
-            let d0 = q[0].sub(&x[0]).distance_to_integer();
-            let d1 = q[1].sub(&x[1]).distance_to_integer();
+            let along = |i: usize| {
+                let d = q[i].sub(&x[i]);
+                if translations.periodic(i) {
+                    d.distance_to_integer()
+                } else {
+                    d.abs()
+                }
+            };
+            let (d0, d1) = (along(0), along(1));
             let d = if d0.cmp_value(&d1) == Ordering::Less {
                 d1
             } else {
@@ -428,22 +553,32 @@ pub(crate) fn distance(
             };
             vec![(x.clone(), d)]
         }
-        Element::Line { normal, constant } => onto_lines(*normal, constant, q)
+        Element::Line {
+            normal,
+            constant,
+            step,
+        } => onto_lines(*normal, constant, *step, q)
             .into_iter()
-            .map(|(on, d)| (on.map(|c| c.fract()), d))
+            .map(|(on, d)| {
+                let [x, y] = on;
+                (
+                    [reduced(x, 0, translations), reduced(y, 1, translations)],
+                    d,
+                )
+            })
             .collect(),
     }
 }
 
-/// Whether the element (W, w) maps x onto itself modulo ℤ².
-fn fixes(op: &AffineOp<2>, x: &[BigFraction; 2]) -> bool {
+/// Whether the element (W, w) maps x onto itself modulo the lattice.
+fn fixes(op: &AffineOp<2>, x: &[BigFraction; 2], translations: Translations) -> bool {
     let w = op.linear_part().rows();
     let shift = op.translation_part();
     (0..2).all(|i| {
         let image = BigFraction::of(shift[i])
             .add(&integer(w[i][0]).mul(&x[0]))
             .add(&integer(w[i][1]).mul(&x[1]));
-        x[i].sub(&image).is_integer()
+        in_lattice(&x[i].sub(&image), i, translations)
     })
 }
 
@@ -464,13 +599,15 @@ pub(crate) fn place(
     ops: &[AffineOp<2>],
     p: &Vector<f64, 2>,
     tolerance: Tolerance<Points>,
+    translations: Translations,
 ) -> Result<Found> {
     if !p.components().iter().all(|x| x.is_finite()) {
         return Err(Error::NotFinite {
             operation: OPERATION,
         });
     }
-    let q = p.components().map(|x| BigFraction::from_f64(x).fract());
+    let q: [BigFraction; 2] =
+        std::array::from_fn(|i| reduced(BigFraction::from_f64(p[i]), i, translations));
     let bound = BigFraction::from_f64(tolerance.value());
     // Candidates: the number of operations that fix them, the distance and the point set onto
     // them; the plane, at distance 0, fixed pointwise by the identity alone, first.
@@ -480,15 +617,15 @@ pub(crate) fn place(
         if *op.linear_part() == Matrix::identity() {
             continue;
         }
-        for element in elements_of(op) {
-            for (on, d) in distance(&element, &q) {
+        for element in elements_of(op, translations) {
+            for (on, d) in distance(&element, &q, translations) {
                 if d.cmp_value(&bound) != Ordering::Less {
                     continue;
                 }
                 // The operations that fix the point set onto a line are those that fix the line,
                 // unless the point is a rotation point; then that point is a candidate of its own,
                 // at most as far, with the same operations, and the choice is the same.
-                let count = ops.iter().filter(|op| fixes(op, &on)).count();
+                let count = ops.iter().filter(|op| fixes(op, &on, translations)).count();
                 candidates.push((count, d, on));
             }
         }
@@ -524,15 +661,19 @@ pub(crate) fn place(
             translations: vec![Vector::zero()],
         });
     }
-    exactly_at(ops, on)
+    exactly_at(ops, on, translations)
 }
 
-/// The site symmetry of an exact point of [0, 1)².
-pub(crate) fn exactly_at(ops: &[AffineOp<2>], point: [BigFraction; 2]) -> Result<Found> {
+/// The site symmetry of an exact point modulo the lattice.
+pub(crate) fn exactly_at(
+    ops: &[AffineOp<2>],
+    point: [BigFraction; 2],
+    lattice: Translations,
+) -> Result<Found> {
     let mut operations = Vec::new();
     let mut translations = Vec::new();
     for (i, op) in ops.iter().enumerate() {
-        if let Some(t) = fixing(op, &point)? {
+        if let Some(t) = fixing(op, &point, lattice)? {
             operations.push(i);
             translations.push(t);
         }
@@ -549,6 +690,7 @@ pub(crate) fn exactly_at(ops: &[AffineOp<2>], point: [BigFraction; 2]) -> Result
 pub(crate) fn orbit<P>(
     g: &Group<AffineLaw<2, NonMagnetic>>,
     found: &Found,
+    translations: Translations,
     convert: impl Fn(&[BigFraction; 2]) -> Result<P>,
 ) -> Result<Vec<OrbitEntry<P>>> {
     let index = |i: usize| u16::try_from(i).expect("a caller's group has at most 240 elements");
@@ -569,7 +711,7 @@ pub(crate) fn orbit<P>(
             done[j] = true;
         }
         entries.push(OrbitEntry {
-            image: convert(&image(op, &found.point))?,
+            image: convert(&image(op, &found.point, translations))?,
             operations: coset,
         });
     }
