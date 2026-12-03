@@ -156,6 +156,34 @@ impl<const L: usize> Wide<L> {
         self.add(other.neg())
     }
 
+    /// The value in decimal digits, with a minus sign where it is negative.
+    pub(crate) fn to_decimal(self) -> String {
+        use std::fmt::Write;
+        const CHUNK: i64 = 1_000_000_000_000_000_000;
+        let base = Self::from_i64(CHUNK);
+        let negative = self.negative;
+        let mut rest = Self::from_magnitude(false, self.magnitude);
+        let mut chunks: Vec<i64> = Vec::new();
+        while !rest.is_zero() {
+            let (q, r) = rest.div_rem(base);
+            chunks.push(r.to_i64().expect("a remainder below 10^18 fits in i64"));
+            rest = q;
+        }
+        let Some((&top, lower)) = chunks.split_last() else {
+            return "0".into();
+        };
+        let mut out = if negative {
+            String::from("-")
+        } else {
+            String::new()
+        };
+        out.push_str(&top.to_string());
+        for chunk in lower.iter().rev() {
+            write!(out, "{chunk:018}").expect("writing to a String does not fail");
+        }
+        out
+    }
+
     /// Quotient and remainder of non-negative values by a positive divisor.
     pub(crate) fn div_rem(self, divisor: Self) -> (Self, Self) {
         debug_assert!(!self.negative && !divisor.negative && !divisor.is_zero());
@@ -711,6 +739,29 @@ impl Ord for BigInt {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_wide_integer_is_written_in_decimal_digits() {
+        assert_eq!(Wide256::from_i64(0).to_decimal(), "0");
+        assert_eq!(Wide256::from_i64(-1).to_decimal(), "-1");
+        assert_eq!(
+            Wide256::from_i64(1_000_000_000_000_000_000).to_decimal(),
+            "1000000000000000000"
+        );
+        assert_eq!(
+            Wide256::from_i64(i64::MIN).to_decimal(),
+            "-9223372036854775808"
+        );
+        // 2¹⁹¹: four chunks of 18 digits; 10³⁶ with chunks of zeros, kept as 18 zeros each.
+        let two_191 = Wide256::from_i64(1).shl(191);
+        assert_eq!(
+            two_191.to_decimal(),
+            "3138550867693340381917894711603833208051177722232017256448"
+        );
+        let ten_36 = Wide256::from_i128(10_i128.pow(36));
+        assert_eq!(ten_36.to_decimal(), format!("1{}", "0".repeat(36)));
+        assert_eq!(ten_36.neg().to_decimal(), format!("-1{}", "0".repeat(36)));
+    }
 
     #[test]
     fn the_euclidean_division_of_integers_of_any_length() {
