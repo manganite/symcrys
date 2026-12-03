@@ -7,6 +7,7 @@
 //! translation: a point, a family of parallel lines, or the plane.
 
 use super::AffineWyckoffPosition;
+use super::elements::plane::Translations;
 use super::orbits::caller::{self, Element, distance, nearest_integers};
 use super::residual::{ExactMetric, binary};
 use crate::catalogue::{PlaneGroup, Setting};
@@ -131,7 +132,8 @@ pub(super) fn onto_lines(
     let c = integer(n[0])
         .mul(&through[0])
         .add(&integer(n[1]).mul(&through[1]));
-    caller::onto_lines(n.map(i128::from), &c, q)
+    // A line through an arbitrary point: all its translates by ℤ², step 1.
+    caller::onto_lines(n.map(i128::from), &c, 1, q)
 }
 
 /// Whether a candidate is nearer than the best so far, or as near with a point least by x, then by
@@ -177,7 +179,11 @@ pub(crate) fn per_coordinate(setting: Setting<PlaneGroup>, q: &[BigFraction; 2])
                 for shift in &shifts {
                     let candidates = match set_of(coordinates, shift) {
                         Set::Plane => vec![(q.clone(), integer(0))],
-                        Set::Point(x) => distance(&Element::Point(x.map(|c| c.fract())), q),
+                        Set::Point(x) => distance(
+                            &Element::Point(x.map(|c| c.fract())),
+                            q,
+                            Translations::Plane,
+                        ),
                         Set::Line { direction, through } => onto_lines(direction, &through, q),
                     };
                     for (on, d) in candidates {

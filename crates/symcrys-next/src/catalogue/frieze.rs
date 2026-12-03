@@ -248,6 +248,11 @@ impl Setting<FriezeGroup> {
         self.key.entry()
     }
 
+    /// The operations of the setting as a group modulo ℤa, for the analyses.
+    pub(crate) fn group(self) -> &'static Group<AffineLaw<2, NonMagnetic>> {
+        &self.entry().group
+    }
+
     /// The operations, one per coset of the lattice translations ℤa, their translations along a in
     /// [0, 1), in the basis (a, b): the general position in the order of Vol. E (Part 2,
     /// pp. 32–38), which is that of ITA's rule (ITA 2016 § 1.4.3, p. 60): from the identity, each

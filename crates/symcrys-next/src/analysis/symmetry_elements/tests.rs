@@ -1,5 +1,5 @@
 use super::LineKind;
-use crate::analysis::elements::plane::{PlaneElement, elements, fixing_translation};
+use crate::analysis::elements::plane::{PlaneElement, Translations, elements, fixing_translation};
 use crate::catalogue::{CatalogueKey, PlaneGroup};
 use crate::error::Error;
 use crate::lattice::Coordinates;
@@ -25,7 +25,9 @@ fn each_rotation_point_has_the_highest_order_of_a_rotation_about_it() {
                 .filter(|op| {
                     *op.linear_part() != Matrix::identity()
                         && op.linear_part().det() == Ok(1)
-                        && fixing_translation(op, &p.point).unwrap().is_some()
+                        && fixing_translation(op, &p.point, Translations::Plane)
+                            .unwrap()
+                            .is_some()
                 })
                 .map(|op| op.describe().unwrap().linear.n)
                 .collect();
@@ -42,7 +44,7 @@ fn the_rotation_points_and_mirror_lines_are_those_the_wyckoff_positions_are_buil
     // rotation points and mirror lines given here with their centred translates.
     for &group in PlaneGroup::ALL {
         let setting = group.default_setting();
-        let own = elements(setting.operations()).unwrap();
+        let own = elements(setting.operations(), Translations::Plane).unwrap();
         let mut taus = vec![Vector::zero()];
         taus.extend_from_slice(group.centring_translations());
         let found = setting.symmetry_elements();
@@ -68,7 +70,7 @@ fn the_rotation_points_and_mirror_lines_are_those_the_wyckoff_positions_are_buil
                             .unwrap(),
                     )
                     .unwrap();
-                expected.push(PlaneElement::line(normal, c).unwrap());
+                expected.push(PlaneElement::line(Translations::Plane, normal, c).unwrap());
             }
         }
         for e in &own {
