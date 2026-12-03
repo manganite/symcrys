@@ -126,7 +126,7 @@ impl<const N: usize> CoordinateChange<N> {
     ///
     /// # Errors
     ///
-    /// [`Error::NotFinite`] for a number that is not finite; [`Error::InvalidInput`] for an entry
+    /// [`Error::NotFinite`] for a number that is not finite; [`Error::NotRational`] for an entry
     /// of P without a fraction of a denominator at most tolerance^(−1/3) within the tolerance;
     /// [`Error::Overflow`] for an entry of P of 2⁶³ or more in magnitude, or an inverse Q that
     /// does not fit; [`Error::Singular`] where det P = 0.
@@ -136,13 +136,12 @@ impl<const N: usize> CoordinateChange<N> {
         tolerance: Tolerance<Operations>,
     ) -> Result<Self> {
         let operation = "change of coordinates";
-        let not_rational = || Error::InvalidInput {
-            operation,
-            reason: "an entry of P is no fraction with a denominator of at most tolerance^(-1/3) \
-                     within the tolerance: P is a change between lattice bases (entries such as \
-                     1, 1/2, 1/3)",
-        };
         let largest = largest_denominator(tolerance.value());
+        let not_rational = |entry: f64| Error::NotRational {
+            entry,
+            tolerance: tolerance.value(),
+            largest_denominator: largest,
+        };
         let mut p = Matrix::<Rational, N>::zero();
         for i in 0..N {
             for j in 0..N {
@@ -153,13 +152,13 @@ impl<const N: usize> CoordinateChange<N> {
                     // A fraction that does not fit has a denominator above 2⁶², above every bound.
                     let f = simplest_within(x, tolerance.value(), operation).map_err(|e| {
                         if matches!(e, Error::Overflow { .. }) && x.abs() < FRACTION_BOUND {
-                            not_rational()
+                            not_rational(x)
                         } else {
                             e
                         }
                     })?;
                     if f.denom() > largest {
-                        return Err(not_rational());
+                        return Err(not_rational(x));
                     }
                     f
                 };
@@ -567,7 +566,18 @@ mod tests {
             [[cos30, -0.5, 0.0], [0.5, cos30, 0.0], [0.0, 0.0, 1.0]],
             [0.0; 3],
         );
-        assert!(matches!(refused, Err(Error::InvalidInput { .. })));
+        let Err(Error::NotRational {
+            entry,
+            largest_denominator,
+            ..
+        }) = refused
+        else {
+            panic!("{refused:?}")
+        };
+        assert_eq!(
+            (entry.to_bits(), largest_denominator),
+            (cos30.to_bits(), 46)
+        );
         let singular = f(
             [[1.0, 1.0, 0.0], [1.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
             [0.0; 3],
@@ -635,7 +645,10 @@ mod tests {
             [0.0, 0.0, 1.0],
         ];
         let refused = CoordinateChange::from_f64(&Matrix::new(rows), &Vector::zero(), wide);
-        assert!(matches!(refused, Err(Error::InvalidInput { .. })));
+        let Err(Error::NotRational { entry, .. }) = refused else {
+            panic!("{refused:?}")
+        };
+        assert_eq!(entry.to_bits(), rows[0][0].to_bits());
         let rows = [
             [0.450_012_345_6, 0.0, 0.0],
             [0.0, 1.0, 0.0],
@@ -829,7 +842,10 @@ mod tests {
         let tiny = Matrix::new([[1e-5, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
         let refused =
             CoordinateChange::from_f64(&tiny, &Vector::zero(), Tolerance::new(1e-300).unwrap());
-        assert!(matches!(refused, Err(Error::InvalidInput { .. })));
+        let Err(Error::NotRational { entry, .. }) = refused else {
+            panic!("{refused:?}")
+        };
+        assert_eq!(entry.to_bits(), 1e-5_f64.to_bits());
     }
 
     #[test]
