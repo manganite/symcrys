@@ -165,7 +165,7 @@ impl Setting<PlaneGroup> {
     /// 0,0; 1/2,0; 2/3,1/3; 1/3,2/3; 0,1/2.
     ///
     /// ```
-    /// use symcrys_next::catalogue::PlaneGroup;
+    /// use symcrys_next::plane::PlaneGroup;
     ///
     /// let unit = PlaneGroup::P4mm.default_setting().asymmetric_unit();
     /// assert_eq!(unit.vertices().len(), 3); // 0,0; 1/2,1/2; 0,1/2
@@ -192,7 +192,7 @@ impl Setting<FriezeGroup> {
     /// 0 ≤ x ≤ 1/2; 0 ≤ y.
     ///
     /// ```
-    /// use symcrys_next::catalogue::FriezeGroup;
+    /// use symcrys_next::frieze::FriezeGroup;
     ///
     /// let unit = FriezeGroup::P2mm.default_setting().asymmetric_unit();
     /// assert_eq!(unit.len(), 3);

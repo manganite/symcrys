@@ -501,8 +501,7 @@ impl Setting<PlaneGroup> {
     /// points, a point in floating point their nearest doubles.
     ///
     /// ```
-    /// use symcrys_next::catalogue::PlaneGroup;
-    /// use symcrys_next::math::{Rational, Vector};
+    /// use symcrys_next::{Rational, Vector, plane::PlaneGroup};
     ///
     /// let pm = PlaneGroup::Pm.default_setting();
     /// let q = Vector::new([Rational::new(1, 10)?, Rational::new(1, 3)?]);

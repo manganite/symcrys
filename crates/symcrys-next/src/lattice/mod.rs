@@ -18,6 +18,6 @@ pub use cells::{
 pub use change::{CoordinateChange, OriginShift};
 pub use coordinates::{CoordinateDoublet, CoordinateTriplet, Coordinates};
 pub use restrictions::{CellAngle, CellParameter, CellRestrictions};
-pub mod indices;
+pub(crate) mod indices;
 
 pub use indices::{Hkl, Uvw};

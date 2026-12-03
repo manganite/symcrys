@@ -47,7 +47,7 @@ impl Setting<FriezeGroup> {
     /// operations.
     ///
     /// ```
-    /// use symcrys_next::catalogue::FriezeGroup;
+    /// use symcrys_next::frieze::FriezeGroup;
     ///
     /// assert_eq!(FriezeGroup::P2mg.default_setting().symbol(), "p2mg");
     /// assert_eq!(FriezeGroup::P1.default_setting().symbol(), "p1");

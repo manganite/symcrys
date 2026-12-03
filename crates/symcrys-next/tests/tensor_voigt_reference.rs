@@ -12,12 +12,10 @@ mod common;
 use std::collections::BTreeMap;
 
 use common::markdown::{Document, Table};
-use symcrys_next::tensor::{
-    IntrinsicSymmetry, MagneticTensorProperty, TensorKind, TensorRank, TensorSpec, TimeParity,
-    Voigt, VoigtFactor,
+use symcrys_next::{
+    IntrinsicSymmetry, Tensor, TensorKind, TensorRank, TensorSpec, Tolerance, Voigt, VoigtFactor,
+    magnetic::{MagneticTensorProperty, MagneticTensorSpec, TimeParity},
 };
-use symcrys_next::tensor::{MagneticTensorSpec, Tensor};
-use symcrys_next::tolerances::Tolerance;
 
 const FILE: &str = "references/itc/vol-d-1.1.4.10-voigt.md";
 

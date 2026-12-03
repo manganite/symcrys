@@ -7,14 +7,11 @@
 //! or an overflow, never a panic.
 
 use proptest::prelude::*;
-use symcrys_next::Error;
-use symcrys_next::analysis::AffineSiteSymmetry;
-use symcrys_next::catalogue::{CatalogueKey, PlaneCrystalSystem, PlaneGroup};
-use symcrys_next::group::AffineGroup;
-use symcrys_next::lattice::CoordinateChange;
-use symcrys_next::math::{Matrix, Rational, Vector};
-use symcrys_next::op::AffineOp;
-use symcrys_next::tolerances::{Points, Tolerance};
+use symcrys_next::{
+    AffineGroup, AffineOp, AffineSiteSymmetry, CatalogueKey, CoordinateChange, Error, Matrix,
+    Points, Rational, Tolerance, Vector,
+    plane::{PlaneCrystalSystem, PlaneGroup},
+};
 
 fn group() -> impl Strategy<Value = PlaneGroup> {
     prop::sample::select(PlaneGroup::ALL.to_vec())
@@ -228,7 +225,7 @@ fn an_overflow_of_a_product_reaches_the_caller() {
         AffineOp::new(
             Matrix::new([[-1, 0], [0, -1]]),
             Vector::new([Rational::new(1, d).unwrap(), Rational::ZERO]),
-            symcrys_next::op::NonMagnetic,
+            symcrys_next::NonMagnetic,
         )
         .unwrap()
     };
@@ -250,7 +247,7 @@ fn a_translation_is_read_as_the_fraction_it_is_with_no_tolerance() {
         AffineOp::new(
             Matrix::new([[-1, 0], [0, 1]]),
             Vector::new([Rational::ZERO, t]),
-            symcrys_next::op::NonMagnetic,
+            symcrys_next::NonMagnetic,
         )
         .unwrap()
     };

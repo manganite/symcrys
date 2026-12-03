@@ -173,7 +173,7 @@ fn reduce_wide<const N: usize>(values: [i128; N], operation: &'static str) -> Re
 ///
 /// [`Error::ZeroVector`] for all zeros; [`Error::Overflow`] for a reduced index of magnitude 2⁶³
 /// (`i64::MIN` with a divisor 1).
-pub fn reduce<const N: usize>(indices: [i64; N]) -> Result<[i64; N]> {
+pub fn reduce_indices<const N: usize>(indices: [i64; N]) -> Result<[i64; N]> {
     reduce_wide(indices.map(i128::from), "index reduction")
 }
 
@@ -650,10 +650,16 @@ mod tests {
 
     #[test]
     fn indices_convert_as_frank_gives_them() {
-        assert_eq!(reduce([2, 4, 6]), Ok([1, 2, 3]));
-        assert_eq!(reduce([0, -4, 6]), Ok([0, -2, 3]));
-        assert!(matches!(reduce([0, 0]), Err(Error::ZeroVector { .. })));
-        assert!(matches!(reduce([i64::MIN, 1]), Err(Error::Overflow { .. })));
+        assert_eq!(reduce_indices([2, 4, 6]), Ok([1, 2, 3]));
+        assert_eq!(reduce_indices([0, -4, 6]), Ok([0, -2, 3]));
+        assert!(matches!(
+            reduce_indices([0, 0]),
+            Err(Error::ZeroVector { .. })
+        ));
+        assert!(matches!(
+            reduce_indices([i64::MIN, 1]),
+            Err(Error::Overflow { .. })
+        ));
         assert!(matches!(
             plane_to_four_indices(Hkl([0, 0, i64::MIN])),
             Err(Error::Overflow { .. })
@@ -662,7 +668,7 @@ mod tests {
             plane_from_four_indices([1, i64::MIN, i64::MAX, 0]),
             Err(Error::Overflow { .. })
         ));
-        assert_eq!(reduce([i64::MIN, 2]), Ok([-(1 << 62), 1]));
+        assert_eq!(reduce_indices([i64::MIN, 2]), Ok([-(1 << 62), 1]));
         assert_eq!(plane_to_four_indices(Hkl([1, 0, 0])), Ok([1, 0, -1, 0]));
         assert_eq!(plane_from_four_indices([1, 0, -1, 0]), Ok(Hkl([1, 0, 0])));
         assert!(plane_from_four_indices([1, 0, 0, 0]).is_err());

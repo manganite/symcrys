@@ -8,12 +8,10 @@ mod common;
 use common::keys::{class, find_group};
 use common::pins::{Outcome, api_pins};
 use serde_json::{Value, json};
-use symcrys_next::analysis::{
-    DirectionElements, OperationDescription, OperationKind, Sense, SymmetryPosition,
-    lattice_symmetry_directions,
+use symcrys_next::{
+    CrystalSystem, DirectionElements, OperationDescription, OperationKind, Sense, SymmetryPosition,
+    UniqueAxis, lattice_symmetry_directions,
 };
-use symcrys_next::catalogue::CrystalSystem;
-use symcrys_next::lattice::UniqueAxis;
 
 fn description(d: &OperationDescription, magnetic: bool) -> Value {
     let kind = match d.kind {

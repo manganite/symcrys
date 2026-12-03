@@ -5,10 +5,9 @@
 //! gives a result or an overflow, never a panic.
 
 use proptest::prelude::*;
-use symcrys_next::Error;
-use symcrys_next::analysis::Direction;
-use symcrys_next::catalogue::{CatalogueKey, MagneticPointGroup, Setting};
-use symcrys_next::lattice::{Hkl, Uvw};
+use symcrys_next::{
+    CatalogueKey, Direction, Error, Hkl, Setting, Uvw, magnetic::MagneticPointGroup,
+};
 
 fn settings() -> Vec<Setting<MagneticPointGroup>> {
     MagneticPointGroup::ALL

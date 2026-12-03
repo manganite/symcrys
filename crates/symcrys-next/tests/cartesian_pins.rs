@@ -8,12 +8,11 @@ mod common;
 use common::keys::{class, group};
 use common::pins::{Outcome, api_pins};
 use serde_json::Value;
-use symcrys_next::analysis::{OperationKind, Sense};
-use symcrys_next::cartesian::{CartesianGroup, CartesianOp, CartesianOperationDescription};
-use symcrys_next::catalogue::{CrystalClass, LatticeAxes, MagneticPointGroup, Setting};
-use symcrys_next::math::Vector;
-use symcrys_next::op::{Magnetic, NonMagnetic, TimeReversal};
-use symcrys_next::tolerances::Tolerance;
+use symcrys_next::{
+    CartesianGroup, CartesianOp, CartesianOperationDescription, CrystalClass, LatticeAxes,
+    Magnetic, NonMagnetic, OperationKind, Sense, Setting, TimeReversal, Tolerance, Vector,
+    magnetic::MagneticPointGroup,
+};
 
 fn matrix(v: &Value) -> [[f64; 3]; 3] {
     std::array::from_fn(|i| std::array::from_fn(|j| v[i][j].as_f64().unwrap()))

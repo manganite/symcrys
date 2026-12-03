@@ -8,8 +8,7 @@ mod common;
 use common::keys::{class, find_group};
 use common::pins::{Outcome, api_pins};
 use serde_json::Value;
-use symcrys_next::analysis::{Direction, OrbitEntry, SiteSymmetry};
-use symcrys_next::lattice::{Hkl, Uvw};
+use symcrys_next::{Direction, Hkl, OrbitEntry, SiteSymmetry, Uvw};
 
 fn indices(v: &Value) -> Vec<usize> {
     v.as_array()

@@ -19,21 +19,19 @@ use crate::math::{Matrix, Rational, Vector};
 /// but reading, writing and [`from_linear`](Self::from_linear) refuse them at compile time:
 ///
 /// ```compile_fail
-/// use symcrys_next::lattice::Coordinates;
+/// use symcrys_next::Coordinates;
 ///
 /// let four: Coordinates<4> = "x,y,z,0".parse().unwrap();
 /// ```
 ///
 /// ```compile_fail
-/// use symcrys_next::lattice::Coordinates;
-/// use symcrys_next::math::Matrix;
+/// use symcrys_next::{Coordinates, Matrix};
 ///
 /// let four = Coordinates::<4>::from_linear(Matrix::identity());
 /// ```
 ///
 /// ```compile_fail
-/// use symcrys_next::lattice::Coordinates;
-/// use symcrys_next::math::{Matrix, Rational, Vector};
+/// use symcrys_next::{Coordinates, Matrix, Rational, Vector};
 ///
 /// let four = Coordinates::<4> {
 ///     linear: Matrix::identity(),

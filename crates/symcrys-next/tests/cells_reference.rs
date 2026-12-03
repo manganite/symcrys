@@ -9,13 +9,12 @@
 mod common;
 
 use common::markdown::Document;
-use symcrys_next::lattice::{
+use symcrys_next::{
     BodyCentredTetragonalCell as Ti, CellChoice, CentredCubicCell as Cubic,
-    CentredOrthorhombicCell as Centred, HexagonalCell as Hp, LatticeCell, MonoclinicCell,
-    OrthorhombicSetting, PrimitiveTetragonalCell as Tp, RhombohedralCell as Hr,
-    RhombohedralSetting, TripleHexagonalCell, UniqueAxis, cell_transformation,
+    CentredOrthorhombicCell as Centred, HexagonalCell as Hp, LatticeCell, Matrix, MonoclinicCell,
+    OrthorhombicSetting, PrimitiveTetragonalCell as Tp, Rational, RhombohedralCell as Hr,
+    RhombohedralSetting, TripleHexagonalCell, UniqueAxis, Vector, cell_transformation,
 };
-use symcrys_next::math::{Matrix, Rational, Vector};
 
 /// A fraction of the test's own, numerator and denominator in lowest terms.
 type Q = (i64, i64);

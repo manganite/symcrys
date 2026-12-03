@@ -29,7 +29,7 @@ use crate::tolerances::MAGNETIC_POINT_GROUP_ORDER;
 /// magnetic point group:
 ///
 /// ```
-/// use symcrys_next::catalogue::{BlackWhitePointGroup, MagneticPointGroup};
+/// use symcrys_next::magnetic::{BlackWhitePointGroup, MagneticPointGroup};
 ///
 /// let group = MagneticPointGroup::from(BlackWhitePointGroup::_2PMPM);
 /// assert_eq!(group.settings().len(), 6);

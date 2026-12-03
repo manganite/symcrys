@@ -21,9 +21,7 @@ use std::collections::HashSet;
 /// orbits give refer to that list.
 ///
 /// ```
-/// use symcrys_next::group::AffineGroup;
-/// use symcrys_next::math::{Matrix, Rational, Vector};
-/// use symcrys_next::op::{AffineOp, NonMagnetic};
+/// use symcrys_next::{AffineGroup, AffineOp, Matrix, NonMagnetic, Rational, Vector};
 ///
 /// // A glide reflection x+1/2,-y generates pg, two operations modulo ℤ².
 /// let half = Rational::new(1, 2)?;

@@ -8,14 +8,12 @@ mod common;
 use common::keys::{class, group};
 use common::pins::{Outcome, api_pins};
 use serde_json::Value;
-use symcrys_next::cartesian::{CartesianGroup, CartesianOp, OrthogonalMatrix};
-use symcrys_next::catalogue::{CrystalClass, MagneticPointGroup, Setting};
-use symcrys_next::op::{Magnetic, NonMagnetic, TimeReversal};
-use symcrys_next::tensor::{
-    MagneticTensorProperty, MagneticTensorSpec, Tensor, TensorForm, TensorProperty, TensorRank,
-    TensorSpec, Voigt, VoigtFactor,
+use symcrys_next::{
+    CartesianGroup, CartesianOp, CrystalClass, Magnetic, NonMagnetic, OrthogonalMatrix, Setting,
+    Tensor, TensorForm, TensorProperty, TensorRank, TensorSpec, TimeReversal, Tolerance, Voigt,
+    VoigtFactor,
+    magnetic::{MagneticPointGroup, MagneticTensorProperty, MagneticTensorSpec},
 };
-use symcrys_next::tolerances::Tolerance;
 
 fn class_spec(v: &Value) -> TensorSpec {
     #[allow(clippy::single_match_else)]

@@ -15,11 +15,10 @@ use std::collections::BTreeMap;
 use common::keys::{plane_group, plane_point_group};
 use common::pins::{ApiPin, Outcome, api_pins, pin_file};
 use serde_json::{Value, json};
-use symcrys_next::catalogue::{
-    CatalogueKey, PlaneCrystalSystem, PlaneGroup, PlanePointGroup, Setting,
+use symcrys_next::{
+    AffineOp, CatalogueKey, PointOp, Rational, Setting,
+    plane::{PlaneCrystalSystem, PlaneGroup, PlanePointGroup},
 };
-use symcrys_next::math::Rational;
-use symcrys_next::op::{AffineOp, PointOp};
 
 fn value(pin: &ApiPin) -> &Value {
     match &pin.outcome {

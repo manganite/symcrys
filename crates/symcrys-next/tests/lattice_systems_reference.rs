@@ -10,11 +10,10 @@ use std::collections::BTreeSet;
 
 use common::keys::class;
 use common::markdown::{Document, Table};
-use symcrys_next::catalogue::{
-    CatalogueKey, CrystalClass, CrystalFamily, CrystalSystem, LatticeAxes, LatticeSystem,
+use symcrys_next::{
+    BravaisLattice, CatalogueKey, CrystalClass, CrystalFamily, CrystalSystem, LatticeAxes,
+    LatticeSystem, Rational,
 };
-use symcrys_next::lattice::BravaisLattice;
-use symcrys_next::math::Rational;
 
 fn family(name: &str) -> CrystalFamily {
     match name {

@@ -6,10 +6,9 @@ mod common;
 
 use common::pins::{Outcome, api_pins};
 use serde_json::Value;
-use symcrys_next::lattice::CoordinateChange;
-use symcrys_next::math::{Matrix, Rational, Vector};
-use symcrys_next::op::{AffineOp, Magnetic, TimeReversal};
-use symcrys_next::tolerances::Tolerance;
+use symcrys_next::{
+    AffineOp, CoordinateChange, Magnetic, Matrix, Rational, TimeReversal, Tolerance, Vector,
+};
 
 fn number(v: &Value) -> f64 {
     v.as_f64().expect("a number")
@@ -98,11 +97,11 @@ fn operations_change_as_pinned() {
             panic!("a pinned change of operations without an answer: {args:?}");
         };
         operations += match pin.entry.as_str() {
-            "symcrys" => check::<3, _>(args, expected, |_| symcrys_next::op::NonMagnetic),
+            "symcrys" => check::<3, _>(args, expected, |_| symcrys_next::NonMagnetic),
             "symcrys/magnetic" => check::<3, _>(args, expected, |v| {
                 Magnetic(v.get("timeReversal").is_some_and(|t| t.as_bool().unwrap()))
             }),
-            "symcrys/plane" => check::<2, _>(args, expected, |_| symcrys_next::op::NonMagnetic),
+            "symcrys/plane" => check::<2, _>(args, expected, |_| symcrys_next::NonMagnetic),
             other => panic!("an entry point {other}"),
         };
         pins += 1;

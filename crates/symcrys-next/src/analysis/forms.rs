@@ -20,7 +20,7 @@ use crate::catalogue::{
     Cache, CatalogueKey, CrystalClass, CrystalFormType, CrystalSystem, Dimension, Eigensymmetry,
     FormTypes, LatticeAxes, Setting,
 };
-use crate::lattice::indices::{SymbolicIndices, reduce};
+use crate::lattice::indices::{SymbolicIndices, reduce_indices};
 use crate::lattice::{Change, rhombohedral_change};
 use crate::math::normal_form::{nullspace, primitive_echelon};
 use crate::math::{Matrix, Rational, Vector};
@@ -258,7 +258,7 @@ fn combine(basis: &[[i64; 3]], c: &[i64]) -> [i64; 3] {
 }
 
 fn primitive(v: [i64; 3]) -> [i64; 3] {
-    reduce(v).expect("a face of a class is small and not zero")
+    reduce_indices(v).expect("a face of a class is small and not zero")
 }
 
 /// A basis of the coefficient vectors c of length n with A·c = 0, A of n columns.

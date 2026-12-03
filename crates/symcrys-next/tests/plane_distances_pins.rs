@@ -14,9 +14,10 @@ mod common;
 use common::keys::plane_group;
 use common::pins::{Outcome, api_pins};
 use serde_json::{Value, json};
-use symcrys_next::analysis::{WyckoffDistance, WyckoffDistanceOptions};
-use symcrys_next::lattice::Lattice;
-use symcrys_next::math::{Matrix, Vector};
+use symcrys_next::{
+    Lattice, Matrix, Vector,
+    plane::{WyckoffDistance, WyckoffDistanceOptions},
+};
 
 fn record(d: &WyckoffDistance<Vector<f64, 2>, f64>) -> Value {
     let p = d.position;

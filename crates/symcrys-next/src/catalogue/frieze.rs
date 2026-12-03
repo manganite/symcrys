@@ -260,7 +260,7 @@ impl Setting<FriezeGroup> {
     /// of g lies in H.
     ///
     /// ```
-    /// use symcrys_next::catalogue::FriezeGroup;
+    /// use symcrys_next::frieze::FriezeGroup;
     ///
     /// let p2mg = FriezeGroup::P2mg.default_setting();
     /// let ops = p2mg.operations();

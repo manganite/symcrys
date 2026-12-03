@@ -10,11 +10,11 @@ mod common;
 
 use common::markdown::Document;
 use std::collections::BTreeSet;
-use symcrys_next::catalogue::{CrystalClass, Setting};
+use symcrys_next::{CrystalClass, Setting};
 
-use symcrys_next::catalogue::{CatalogueKey, MagneticPointGroup};
-use symcrys_next::tensor::{
-    IntrinsicSymmetry, MagneticTensorProperty, TensorKind, TensorProperty, TensorRank, TensorSpec,
+use symcrys_next::{
+    CatalogueKey, IntrinsicSymmetry, TensorKind, TensorProperty, TensorRank, TensorSpec,
+    magnetic::{MagneticPointGroup, MagneticTensorProperty},
 };
 
 /// A group as the table prints it, read as a class.

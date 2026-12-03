@@ -6,8 +6,7 @@
 mod common;
 
 use common::markdown::{Document, Section};
-use symcrys_next::lattice::CoordinateChange;
-use symcrys_next::math::{Matrix, Rational, Vector};
+use symcrys_next::{CoordinateChange, Matrix, Rational, Vector};
 
 fn document() -> Document {
     Document::parse(&common::read(

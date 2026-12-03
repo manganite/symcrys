@@ -2,9 +2,7 @@
 //! current crate, and operations that form a group with their generators as listed.
 
 use symcrys::{PointGroupKey, SettingOptions};
-use symcrys_next::catalogue::{CatalogueKey, CrystalClass, CrystalSystem, LatticeAxes};
-use symcrys_next::lattice::UniqueAxis;
-use symcrys_next::op::PointOp;
+use symcrys_next::{CatalogueKey, CrystalClass, CrystalSystem, LatticeAxes, PointOp, UniqueAxis};
 
 fn old_key(class: CrystalClass) -> PointGroupKey {
     symcrys::POINT_GROUP_KEYS[class.ordinal()]

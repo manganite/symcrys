@@ -7,20 +7,15 @@ mod common;
 
 use common::pins::{ApiPin, Outcome, api_pins};
 use serde_json::Value;
-use symcrys_next::Error;
-use symcrys_next::lattice::indices::{
-    MillerValues, SymbolicIndices, direction_from_four_indices, direction_to_four_indices,
-    plane_from_four_indices, plane_to_four_indices, reduce, zone_axis,
-};
-use symcrys_next::lattice::{
+use symcrys_next::{
     BodyCentredTetragonalCell, BravaisLattice, CellAngles, CellChoice, CellParameters,
-    CentredCubicCell, CentredOrthorhombicCell, CoordinateChange, HexagonalCell, Lattice,
-    LatticeCell, MonoclinicCell, OrthorhombicSetting, PlaneCellParameters, PrimitiveTetragonalCell,
-    RhombohedralCell, RhombohedralSetting, TripleHexagonalCell, UniqueAxis, cell_transformation,
+    CentredCubicCell, CentredOrthorhombicCell, CoordinateChange, Error, HexagonalCell, Hkl,
+    Lattice, LatticeCell, Matrix, MillerValues, MonoclinicCell, OrthorhombicSetting,
+    PrimitiveTetragonalCell, Rational, RhombohedralCell, RhombohedralSetting, SymbolicIndices,
+    Tolerance, TripleHexagonalCell, UniqueAxis, Uvw, Vector, cell_transformation,
+    direction_from_four_indices, direction_to_four_indices, plane::PlaneCellParameters,
+    plane_from_four_indices, plane_to_four_indices, reduce_indices, zone_axis,
 };
-use symcrys_next::lattice::{Hkl, Uvw};
-use symcrys_next::math::{Matrix, Rational, Vector};
-use symcrys_next::tolerances::Tolerance;
 
 const NAMES: [&str; 15] = [
     "reduceIndices",
@@ -107,7 +102,7 @@ fn check_indices(pin: &ApiPin) -> Option<bool> {
     let args = pin.args.as_ref().expect("a call");
     let expected = value(pin);
     Some(match pin.name.as_str() {
-        "reduceIndices" => same(reduce::<3>(integers(&args[0])), expected, integers),
+        "reduceIndices" => same(reduce_indices::<3>(integers(&args[0])), expected, integers),
         "planeToFourIndices" => same(
             plane_to_four_indices(Hkl(integers(&args[0]))),
             expected,

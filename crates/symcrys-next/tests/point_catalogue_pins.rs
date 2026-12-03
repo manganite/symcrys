@@ -9,12 +9,10 @@ mod common;
 use common::keys::{class, class_symbol, find_group};
 use common::pins::{ApiPin, Outcome, api_pins};
 use serde_json::Value;
-use symcrys_next::catalogue::{
-    BlackWhitePointGroup, CatalogueKey, CrystalClass, CrystalSystem, LatticeAxes,
-    MagneticPointGroup,
+use symcrys_next::{
+    CatalogueKey, CrystalClass, CrystalSystem, LatticeAxes, PointOp, TimeReversal, UniqueAxis,
+    magnetic::{BlackWhitePointGroup, MagneticPointGroup},
 };
-use symcrys_next::lattice::UniqueAxis;
-use symcrys_next::op::{PointOp, TimeReversal};
 
 /// The setting of a group as symcrys lists it: index, whether it is the default, unique axis and
 /// axes.

@@ -5,9 +5,7 @@
 #![allow(clippy::float_cmp)] // exact comparisons are the point of these tests
 
 use proptest::prelude::*;
-use symcrys_next::Error;
-use symcrys_next::lattice::{CellParameters, Lattice};
-use symcrys_next::math::Matrix;
+use symcrys_next::{CellParameters, Error, Lattice, Matrix};
 
 /// Angles come from the platform's `atan2` (GUIDE.md §10): two computations of one angle agree
 /// within this many degrees.
