@@ -7,6 +7,7 @@ mod group;
 mod ideal;
 mod operation;
 mod orthogonal;
+mod sites;
 
 pub use directions::{CartesianOrbitEntry, CartesianSiteSymmetry};
 pub use group::{CartesianGroup, Identified};
