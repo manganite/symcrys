@@ -2,7 +2,7 @@
 //! groups: what each operation is, its n and sense, the location of its symmetry element and its
 //! glide part, as ITA gives them in the block "Symmetry operations" of each plane group (ITA 2016
 //! § 2.1.3.9, pp. 160–161; Chapter 2.2, pp. 176–192) and ITC Vol. E in that of each frieze group
-//! (Part 2, pp. 30–36), and the data of the Seitz symbol of its linear part (ITA 2016 Tables
+//! (Part 2, pp. 32–38), and the data of the Seitz symbol of its linear part (ITA 2016 Tables
 //! 1.4.2.4 and 1.4.2.5, p. 53). Exact, in the basis of the conventional cell.
 
 use super::{OperationDescription, OperationKind, Sense};
@@ -412,7 +412,7 @@ impl Setting<FriezeGroup> {
     /// The description of each operation, in the order of [`operations`](Self::operations): what
     /// it is, the data of the Seitz symbol of its linear part, the location of its symmetry element
     /// and its glide part, as the block "Symmetry operations" of ITC Vol. E gives them (Part 2,
-    /// pp. 30–36: `2 0,0`, `m 1/4,y`, `g x,0`).
+    /// pp. 32–38: `2 0,0`, `m 1/4,y`, `g x,0`).
     ///
     /// ```
     /// use symcrys_next::catalogue::FriezeGroup;

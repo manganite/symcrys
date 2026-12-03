@@ -1,12 +1,11 @@
-//! The asymmetric unit of a plane group: ITA's inequalities and the convex polygon they bound
-//! (ITA 2016 § 2.1.3.8, pp. 159–160); of a frieze group: the inequalities of ITC Vol. E, which bound
-//! an unbounded region (§ 1.2.8.1, p. 14). Exact, in the basis of the conventional cell.
+//! The asymmetric unit of a plane group: ITA's inequalities and the convex polygon they bound (ITA
+//! 2016 § 2.1.3.8, pp. 159–160); of a frieze group: the inequalities of ITC Vol. E, which bound an
+//! unbounded region (§ 1.2.8.1, p. 15). Exact, in the basis of the conventional cell.
 //!
 //! The inequalities are convention data of the catalogue; the polygon of a plane group is computed
-//! from them: its
-//! vertices are the points where two of the lines a·x = c meet and every inequality holds, and
-//! each edge lies on the first inequality, in ITA's order, that holds both of its ends with
-//! equality.
+//! from them: its vertices are the points where two of the lines a·x = c meet and every inequality
+//! holds, and each edge lies on the first inequality, in ITA's order, that holds both of its ends
+//! with equality.
 
 use crate::catalogue::{Cache, FriezeGroup, PlaneGroup, Setting};
 use crate::math::{Rational, Vector};
@@ -186,7 +185,7 @@ static FRIEZE_UNITS: Cache<FriezeGroup, Box<[Inequality<2>]>> = Cache::new();
 
 impl Setting<FriezeGroup> {
     /// The asymmetric unit as ITC Vol. E gives it in the block "Asymmetric unit" (Part 2,
-    /// pp. 30–36; § 1.2.8.1, p. 14): its inequalities in their printed order. The region is
+    /// pp. 32–38; § 1.2.8.1, p. 15): its inequalities in their printed order. The region is
     /// unbounded, since the translations of a frieze are those of a line: Vol. E bounds x between 0
     /// and an upper limit and y, where at all, from below by 0, so the asymmetric unit is the
     /// inequalities themselves, a strip or a half-strip without a polygon. `p2mm`:

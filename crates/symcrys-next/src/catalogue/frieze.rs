@@ -1,5 +1,5 @@
 //! The 7 frieze groups: two-dimensional groups whose translations are those of a line, ℤa
-//! (ITC Vol. E, 2nd ed., 2010, Part 2, pp. 30–36), in the one setting the tables print, (ab), with
+//! (ITC Vol. E, 2nd ed., 2010, Part 2, pp. 32–38), in the one setting the tables print, (ab), with
 //! a along x; their operations from the selected generators of Vol. E, and the properties those
 //! operations decide.
 //!
@@ -184,6 +184,10 @@ impl FriezeGroup {
     /// Vol. E names it in the headline (1, 2, m, 2mm), without a setting: the mirror of `p11m`,
     /// x,−y, is no operation of a setting of `m` among the plane point groups. The orientation is
     /// in the operations and in the symbol of the frieze group.
+    ///
+    /// # Panics
+    ///
+    /// Where the linear parts are no plane point group, a fault of the crate's data.
     pub fn point_group(self) -> PlanePointGroup {
         let operations = self.default_setting().operations();
         point_group_of(&linear_parts(operations.iter().map(|op| *op.linear_part())))
@@ -246,7 +250,7 @@ impl Setting<FriezeGroup> {
 
     /// The operations, one per coset of the lattice translations ℤa, their translations along a in
     /// [0, 1), in the basis (a, b): the general position in the order of Vol. E (Part 2,
-    /// pp. 30–36), which is that of ITA's rule (ITA 2016 § 1.4.3, p. 60): from the identity, each
+    /// pp. 32–38), which is that of ITA's rule (ITA 2016 § 1.4.3, p. 60): from the identity, each
     /// selected generator g extends the group H built so far by the cosets gH, g²H, … until a power
     /// of g lies in H.
     ///

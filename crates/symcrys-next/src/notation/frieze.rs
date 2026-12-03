@@ -4,7 +4,7 @@
 //! letter `p`, then the highest order of a rotation and one character for each of the directions
 //! \[10\] and \[01\]: `m` where a reflection has its line normal to it, `g` where only a glide
 //! reflection has, `1` otherwise. The group without symmetry, `p1`, has one entry after the
-//! lattice letter. The symbols are those of Table 1.2.17.1 (p. 20). Vol. E prints the
+//! lattice letter. The symbols are those of Table 1.2.17.1 (p. 22). Vol. E prints the
 //! lattice letter as a script 𝓅; it is written `p`, and the symbol `pa2mg` of Table 1.2.6.4, which
 //! names the setting (ab) by the subscript a, is read as the same group.
 

@@ -45,7 +45,7 @@ bypassed. How work in this repository is done is in [`CLAUDE.md`](CLAUDE.md).
   question of convention that arises in this crate is taken to symcrys.
 - **Families symcrys does not have** are the exception: their conventions are decided in this
   repository and stated here, and their print transcriptions live in its `references/`.
-  - **Frieze groups:** ITC Vol. E, 2nd ed. (2010), Part 2, pp. 30–36. One setting per group, (ab):
+  - **Frieze groups:** ITC Vol. E, 2nd ed. (2010), Part 2, pp. 32–38. One setting per group, (ab):
     the lattice translations are ℤa, a along x. The symbols, origins, Wyckoff positions and
     asymmetric units are those printed there. The point group of a frieze group is the plane point
     group of its geometric class, as Vol. E names it, without a setting.

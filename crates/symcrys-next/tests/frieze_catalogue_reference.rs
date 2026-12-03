@@ -1,9 +1,10 @@
 //! The frieze groups are as ITC Vol. E (2nd ed., 2010) prints them: number, symbol, point group,
-//! crystal system, Patterson symmetry, symmetry operations, selected generators, general position
-//! and asymmetric unit of every frieze group as its page of Part 2 (pp. 30–36) prints them; the
+//! crystal system, Patterson symmetry, symmetry operations with their Seitz symbols, selected
+//! generators, general position and asymmetric unit of every frieze group as its page of Part 2
+//! (pp. 32–38) prints them; the
 //! crystal systems, their point groups and Laue groups of Table 1.2.1.3 (p. 6); the Patterson
 //! symmetries of Table 1.2.5.1(c) (p. 8); the symbols in the setting (ab) of Table 1.2.6.4 (p. 14);
-//! and the numbers and symbols of Table 1.2.17.1 (p. 20).
+//! and the numbers and symbols of Table 1.2.17.1 (p. 22).
 
 mod common;
 
@@ -120,6 +121,26 @@ fn operation(entry: &str) -> (AffineOperationKind, Option<String>) {
     (kind, location)
 }
 
+/// A printed Seitz symbol `(m_x|1/2,0)` as the operation (W, w): the matrix of the symbol of the
+/// linear part (the reflections named by their normal, `m_x` for the line x = 0), the translation
+/// as printed.
+fn seitz(symbol: &str) -> AffineOp<2> {
+    let inner = symbol
+        .strip_prefix('(')
+        .and_then(|s| s.strip_suffix(')'))
+        .expect("(W|w)");
+    let (linear, translation) = inner.split_once('|').expect("W|w");
+    let w = match linear {
+        "1" => [[1, 0], [0, 1]],
+        "2" => [[-1, 0], [0, -1]],
+        "m_x" => [[-1, 0], [0, 1]],
+        "m_y" => [[1, 0], [0, -1]],
+        _ => panic!("no Seitz symbol of a frieze group {linear}"),
+    };
+    let t: Vec<Rational> = translation.split(',').map(number).collect();
+    AffineOp::new(Matrix::new(w), Vector::new([t[0], t[1]]), NonMagnetic).unwrap()
+}
+
 struct Printed<'a> {
     number: u8,
     symbol: &'a str,
@@ -166,7 +187,8 @@ fn every_frieze_group_is_as_its_page_of_part_2_prints_it() {
         let patterson = g.patterson_symmetry().to_string();
         let printed = field("Patterson symmetry");
         assert!(
-            printed == patterson || (g, printed) == (FriezeGroup::P1, "p2"),
+            printed == patterson
+                || (g, printed, patterson.as_str()) == (FriezeGroup::P1, "p2", "p211"),
             "{}: {printed}",
             p.symbol
         );
@@ -189,6 +211,9 @@ fn every_frieze_group_is_as_its_page_of_part_2_prints_it() {
             .map(|d| (d.kind, d.location.map(|l| l.to_string())))
             .collect();
         assert_eq!(described, entries, "{}", p.symbol);
+        // The Seitz symbols (W|w) printed below the operations: W as its symbol, w as printed.
+        let seitz: Vec<AffineOp<2>> = field("Seitz symbols").split("; ").map(seitz).collect();
+        assert_eq!(seitz, expected, "{}", p.symbol);
         // The selected generators, by number.
         let line = field("Generators selected");
         let generators: Vec<AffineOp<2>> = if line == "none" {
