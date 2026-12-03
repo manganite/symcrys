@@ -3,10 +3,9 @@
 //! taken to Cartesian coordinates, B·[uvw], has the site symmetry, orbit and Wyckoff position of
 //! [uvw], and so has the direction moved by less than the tolerance; moved by more than the
 //! tolerance, on a setting of a crystal class, it has those that a caller's Cartesian group of the
-//! same operations gives. Where
-//! B·[uvw] is exact (a basis that is the identity, or a direction such as the c axis), this holds at
-//! tolerances below every internal constant too; in hexagonal axes B·[uvw] is otherwise rounded,
-//! by about 10⁻¹⁶, and the tolerance must exceed the rounding.
+//! same operations gives. Where B·[uvw] is exact (a basis that is the identity, or a direction such
+//! as the c axis), this holds at tolerances below every internal constant too; in hexagonal axes
+//! B·[uvw] is otherwise rounded, by about 10⁻¹⁶, and the tolerance must exceed the rounding.
 
 use symcrys_next::magnetic::MagneticPointGroup;
 use symcrys_next::{
