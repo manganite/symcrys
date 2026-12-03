@@ -14,13 +14,14 @@ use std::collections::HashMap;
 use crate::error::{Error, Result};
 use crate::lattice::Lattice;
 use crate::math::Matrix;
+use crate::math::exact::BigFraction;
 use crate::math::wide::BigInt;
 use crate::op::{PointOp, TimeReversal};
 use crate::tolerances::{Metric, Tolerance};
 
 /// A finite `f64` as m·2^e, m an integer of at most 53 bits with the sign of the number.
 #[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
-fn binary(x: f64) -> (i64, i32) {
+pub(crate) fn binary(x: f64) -> (i64, i32) {
     if x == 0.0 {
         return (0, 0);
     }
@@ -35,32 +36,52 @@ fn binary(x: f64) -> (i64, i32) {
     (if x < 0.0 { -m } else { m }, e)
 }
 
-type Exact = [[BigInt; 3]; 3];
+type Exact<const N: usize> = [[BigInt; N]; N];
 
-fn product(a: &Exact, b: &Exact) -> Exact {
+fn product<const N: usize>(a: &Exact<N>, b: &Exact<N>) -> Exact<N> {
     std::array::from_fn(|i| {
         std::array::from_fn(|j| {
-            (0..3).fold(BigInt::from_i64(0), |s, k| s.add(&a[i][k].mul(&b[k][j])))
+            (0..N).fold(BigInt::from_i64(0), |s, k| s.add(&a[i][k].mul(&b[k][j])))
         })
     })
 }
 
-fn transpose(a: &Exact) -> Exact {
+fn transpose<const N: usize>(a: &Exact<N>) -> Exact<N> {
     std::array::from_fn(|i| std::array::from_fn(|j| a[j][i].clone()))
 }
 
+/// The cofactor of entry (i, j) of an integer matrix of dimension 1, 2 or 3; that of a 1 × 1
+/// matrix is 1, the determinant of its empty minor.
+fn cofactor<const N: usize>(b: &Exact<N>, i: usize, j: usize) -> BigInt {
+    let r: Vec<usize> = (0..N).filter(|&k| k != i).collect();
+    let c: Vec<usize> = (0..N).filter(|&k| k != j).collect();
+    let minor = match N {
+        1 => BigInt::from_i64(1),
+        2 => b[r[0]][c[0]].clone(),
+        3 => b[r[0]][c[0]]
+            .mul(&b[r[1]][c[1]])
+            .sub(&b[r[0]][c[1]].mul(&b[r[1]][c[0]])),
+        _ => unreachable!("a lattice has dimension 1, 2 or 3, which `Lattice::new` checks"),
+    };
+    if (i + j).is_multiple_of(2) {
+        minor
+    } else {
+        minor.neg()
+    }
+}
+
 /// The metric of a cell in integers, with what the deviation of every W needs.
-struct ExactMetric {
+pub(crate) struct ExactMetric<const N: usize> {
     /// Ĝ = B̂ᵀB̂.
-    g: Exact,
+    g: Exact<N>,
     /// adj(B̂).
-    adjugate: Exact,
+    adjugate: Exact<N>,
     /// det(B̂)².
     det_squared: BigInt,
 }
 
-impl ExactMetric {
-    fn new(lattice: &Lattice<3>) -> Self {
+impl<const N: usize> ExactMetric<N> {
+    pub(crate) fn new(lattice: &Lattice<N>) -> Self {
         let parts = lattice.basis().rows().map(|row| row.map(binary));
         let e = parts
             .iter()
@@ -69,7 +90,7 @@ impl ExactMetric {
             .map(|&(_, e)| e)
             .min()
             .expect("a basis is not zero");
-        let b: Exact = parts.map(|row| {
+        let b: Exact<N> = parts.map(|row| {
             row.map(|(m, ex)| {
                 if m == 0 {
                     return BigInt::from_i64(0);
@@ -78,21 +99,10 @@ impl ExactMetric {
                 BigInt::from_i64(m).shl(shift)
             })
         });
-        let cofactor = |i: usize, j: usize| {
-            let r: Vec<usize> = (0..3).filter(|&k| k != i).collect();
-            let c: Vec<usize> = (0..3).filter(|&k| k != j).collect();
-            let minor = b[r[0]][c[0]]
-                .mul(&b[r[1]][c[1]])
-                .sub(&b[r[0]][c[1]].mul(&b[r[1]][c[0]]));
-            if (i + j).is_multiple_of(2) {
-                minor
-            } else {
-                minor.neg()
-            }
-        };
         // adj(B)_ij is the cofactor of entry (j, i).
-        let adjugate: Exact = std::array::from_fn(|i| std::array::from_fn(|j| cofactor(j, i)));
-        let det = (0..3).fold(BigInt::from_i64(0), |s, k| {
+        let adjugate: Exact<N> =
+            std::array::from_fn(|i| std::array::from_fn(|j| cofactor(&b, j, i)));
+        let det = (0..N).fold(BigInt::from_i64(0), |s, k| {
             s.add(&b[0][k].mul(&adjugate[k][0]))
         });
         Self {
@@ -102,17 +112,21 @@ impl ExactMetric {
         }
     }
 
-    /// Whether every entry of `|RᵀR − 1|` for W is below the tolerance `m·2^e`.
-    fn keeps(&self, w: &Matrix<i64, 3>, (m, e): (i64, i32)) -> bool {
-        let w: Exact = w.rows().map(|row| row.map(BigInt::from_i64));
+    /// The entries of `adj(B̂)ᵀ·(WᵀĜW − Ĝ)·adj(B̂)`, which are `(RᵀR − 1)·det(B̂)²`.
+    fn deviations(&self, w: &Matrix<i64, N>) -> Exact<N> {
+        let w: Exact<N> = w.rows().map(|row| row.map(BigInt::from_i64));
         let wgw = product(&product(&transpose(&w), &self.g), &w);
-        let delta: Exact =
+        let delta: Exact<N> =
             std::array::from_fn(|i| std::array::from_fn(|j| wgw[i][j].sub(&self.g[i][j])));
-        let deviation = product(&product(&transpose(&self.adjugate), &delta), &self.adjugate);
+        product(&product(&transpose(&self.adjugate), &delta), &self.adjugate)
+    }
+
+    /// Whether every entry of `|RᵀR − 1|` for W is below the tolerance `m·2^e`.
+    fn keeps(&self, w: &Matrix<i64, N>, (m, e): (i64, i32)) -> bool {
         // |d| / det² < m·2^e.
         let right = BigInt::from_i64(m).mul(&self.det_squared);
         let shift = e.unsigned_abs();
-        deviation.iter().flatten().all(|d| {
+        self.deviations(w).iter().flatten().all(|d| {
             let ordering = if e >= 0 {
                 d.cmp_magnitude(&right.shl(shift))
             } else {
@@ -121,25 +135,47 @@ impl ExactMetric {
             ordering == Ordering::Less
         })
     }
+
+    /// The largest entry of `|RᵀR − 1|` for W, rounded to an `f64`.
+    pub(crate) fn deviation(&self, w: &Matrix<i64, N>) -> f64 {
+        let denominator = BigFraction::integer(&self.det_squared);
+        self.deviations(w)
+            .iter()
+            .flatten()
+            .map(|d| {
+                BigFraction::integer(&d.abs())
+                    .div(&denominator)
+                    .expect("a basis is not singular")
+                    .to_f64()
+            })
+            .fold(0.0, f64::max)
+    }
+
+    /// Whether W keeps the metric within the tolerance, decided exactly.
+    pub(crate) fn keeps_within(&self, w: &Matrix<i64, N>, tolerance: Tolerance<Metric>) -> bool {
+        self.keeps(w, binary(tolerance.value()))
+    }
 }
 
 /// The indices of the operations of a list that keep the metric of a cell within a tolerance,
 /// ascending: W with `WᵀGW = G`, the largest entry of `|RᵀR − 1|` for `R = B·W·B⁻¹` below the
 /// tolerance (symcrys `docs/conventions.md`, "Residual operations"). Decided exactly for the
 /// numbers of the basis given, so that the answer depends neither on the unit of the lengths nor
-/// on the basis in which the cell is given. The list is taken as it is, with or without time
-/// reversal; equal operations are kept or dropped together.
+/// on the basis in which the cell is given. In space (`N` = 3), in the plane (`N` = 2) and on a
+/// line (`N` = 1): an
+/// operation of a plane group is passed by its linear part. The list is taken as it is, with or
+/// without time reversal; equal operations are kept or dropped together.
 ///
 /// # Errors
 ///
 /// [`Error::NotClosed`] where the product of two kept operations stands in the list and is
 /// dropped: the tolerance is not transitive, and it lies between two distortions of the cell.
-pub fn residual_operations_of<T: TimeReversal>(
-    operations: &[PointOp<3, T>],
-    lattice: &Lattice<3>,
+pub fn residual_operations_of<const N: usize, T: TimeReversal>(
+    operations: &[PointOp<N, T>],
+    lattice: &Lattice<N>,
     tolerance: Tolerance<Metric>,
 ) -> Result<Vec<usize>> {
-    let mut first: HashMap<&PointOp<3, T>, usize> = HashMap::new();
+    let mut first: HashMap<&PointOp<N, T>, usize> = HashMap::new();
     let class_of: Vec<usize> = operations
         .iter()
         .enumerate()

@@ -1,0 +1,252 @@
+//! Laws of the Wyckoff distances of the plane groups, on generated cells and points: the
+//! Euclidean distance to each position is the least distance to its points or lines among their
+//! lattice translates, found here by brute force in floating point; the nearest point lies on the
+//! position at that distance; and for the oblique groups another basis of the same lattice gives
+//! the same distances, as a set.
+
+use proptest::prelude::*;
+use symcrys_next::analysis::WyckoffDistanceOptions;
+use symcrys_next::catalogue::{CatalogueKey, PlaneCrystalSystem, PlaneGroup};
+use symcrys_next::lattice::Lattice;
+use symcrys_next::math::{Matrix, Vector};
+
+/// A cell of the crystal system: edges and angle as its restrictions allow.
+fn basis(system: PlaneCrystalSystem, a: f64, b: f64, gamma: f64) -> [[f64; 2]; 2] {
+    // The exact cosines of the fixed angles: 0 for 90°, −1/2 for 120°.
+    match system {
+        PlaneCrystalSystem::Oblique => {
+            let (s, c) = gamma.to_radians().sin_cos();
+            [[a, b * c], [0.0, b * s]]
+        }
+        PlaneCrystalSystem::Rectangular => [[a, 0.0], [0.0, b]],
+        PlaneCrystalSystem::Square => [[a, 0.0], [0.0, a]],
+        PlaneCrystalSystem::Hexagonal => [[a, -a / 2.0], [0.0, a * 3f64.sqrt() / 2.0]],
+    }
+}
+
+fn cartesian(m: &[[f64; 2]; 2], x: [f64; 2]) -> [f64; 2] {
+    [
+        m[0][0] * x[0] + m[0][1] * x[1],
+        m[1][0] * x[0] + m[1][1] * x[1],
+    ]
+}
+
+fn length(v: [f64; 2]) -> f64 {
+    v[0].hypot(v[1])
+}
+
+/// The least Euclidean distance of q to the points or lines of a position, over the translates
+/// by |tᵢ| ≤ `reach` and the centrings.
+fn brute_force(group: PlaneGroup, m: &[[f64; 2]; 2], q: [f64; 2], index: usize, reach: i32) -> f64 {
+    let position = &group.default_setting().wyckoff_positions()[index];
+    let mut shifts = vec![[0.0, 0.0]];
+    shifts.extend(
+        group
+            .centring_translations()
+            .iter()
+            .map(|t| [t[0].to_f64(), t[1].to_f64()]),
+    );
+    let mut best = f64::INFINITY;
+    for c in position.coordinates() {
+        let w = c.linear.rows();
+        let k = [c.constant[0].to_f64(), c.constant[1].to_f64()];
+        let det = w[0][0] * w[1][1] - w[0][1] * w[1][0];
+        if det != 0 {
+            return 0.0;
+        }
+        let direction = (0..2).find(|&j| w[0][j] != 0 || w[1][j] != 0).map(|j| {
+            #[allow(clippy::cast_precision_loss)]
+            [w[0][j] as f64, w[1][j] as f64]
+        });
+        for s in &shifts {
+            for i in -reach..=reach {
+                for j in -reach..=reach {
+                    let x = [k[0] + s[0] + f64::from(i), k[1] + s[1] + f64::from(j)];
+                    let r = cartesian(m, [q[0] - x[0], q[1] - x[1]]);
+                    let d = match direction {
+                        None => length(r),
+                        Some(v) => {
+                            let v = cartesian(m, v);
+                            (r[0] * v[1] - r[1] * v[0]).abs() / length(v)
+                        }
+                    };
+                    best = best.min(d);
+                }
+            }
+        }
+    }
+    best
+}
+
+fn least_over_the_translates(
+    group: PlaneGroup,
+    a: f64,
+    b: f64,
+    gamma: f64,
+    q: [f64; 2],
+) -> Result<(), TestCaseError> {
+    let m = basis(group.crystal_system(), a, b, gamma);
+    let lattice = Lattice::new(Matrix::new(m)).unwrap();
+    let options = WyckoffDistanceOptions::default().basis(lattice);
+    let found = group
+        .default_setting()
+        .wyckoff_distances_with(Vector::new(q), &options)
+        .unwrap();
+    for (index, d) in found.iter().enumerate() {
+        let expected = brute_force(group, &m, q, index, 4);
+        prop_assert!(
+            (d.distance - expected).abs() <= 1e-12 * a.max(b),
+            "{:?} {} {} {}",
+            group,
+            d.position.letter(),
+            d.distance,
+            expected
+        );
+        // The nearest point is that far from q, modulo the lattice.
+        let mut least = f64::INFINITY;
+        for i in -2..=2 {
+            for j in -2..=2 {
+                let r = [
+                    q[0] - d.point[0] - f64::from(i),
+                    q[1] - d.point[1] - f64::from(j),
+                ];
+                least = least.min(length(cartesian(&m, r)));
+            }
+        }
+        prop_assert!(
+            (least - d.distance).abs() <= 1e-12 * a.max(b),
+            "{:?} {} {}",
+            group,
+            least,
+            d.distance
+        );
+    }
+    Ok(())
+}
+
+fn same_for_another_basis(
+    group: PlaneGroup,
+    a: f64,
+    b: f64,
+    gamma: f64,
+    q: [f64; 2],
+    u: [[i32; 2]; 2],
+) -> Result<(), TestCaseError> {
+    let m = basis(PlaneCrystalSystem::Oblique, a, b, gamma);
+    // B′ = B·U, and the coordinates q′ = U⁻¹·q of the same point.
+    let mu: [[f64; 2]; 2] = std::array::from_fn(|i| {
+        std::array::from_fn(|j| (0..2).map(|k| m[i][k] * f64::from(u[k][j])).sum())
+    });
+    let det = f64::from(u[0][0] * u[1][1] - u[0][1] * u[1][0]);
+    let inverse = [
+        [f64::from(u[1][1]) / det, -f64::from(u[0][1]) / det],
+        [-f64::from(u[1][0]) / det, f64::from(u[0][0]) / det],
+    ];
+    let q2 = [
+        inverse[0][0] * q[0] + inverse[0][1] * q[1],
+        inverse[1][0] * q[0] + inverse[1][1] * q[1],
+    ];
+    let setting = group.default_setting();
+    let one = setting
+        .wyckoff_distances_with(
+            Vector::new(q),
+            &WyckoffDistanceOptions::default().basis(Lattice::new(Matrix::new(m)).unwrap()),
+        )
+        .unwrap();
+    let two = setting
+        .wyckoff_distances_with(
+            Vector::new(q2),
+            &WyckoffDistanceOptions::default().basis(Lattice::new(Matrix::new(mu)).unwrap()),
+        )
+        .unwrap();
+    // The twofold points of p2 are other positions in another basis: the distances agree as
+    // a set, the origin's and the general position's one by one.
+    let sorted = |v: &[symcrys_next::analysis::WyckoffDistance<Vector<f64, 2>, f64>]| {
+        let mut d: Vec<f64> = v.iter().map(|x| x.distance).collect();
+        d.sort_by(f64::total_cmp);
+        d
+    };
+    for (x, y) in sorted(&one).iter().zip(sorted(&two)) {
+        prop_assert!((x - y).abs() <= 1e-12 * a.max(b), "{} {}", x, y);
+    }
+    prop_assert!((one[0].distance - two[0].distance).abs() <= 1e-12 * a.max(b));
+    let last = one.len() - 1;
+    prop_assert!((one[last].distance - two[last].distance).abs() <= 1e-12 * a.max(b));
+    Ok(())
+}
+
+fn oblique_least(
+    group: PlaneGroup,
+    a: f64,
+    ratio: f64,
+    gamma: f64,
+    q: [f64; 2],
+) -> Result<(), TestCaseError> {
+    let (s, c) = gamma.to_radians().sin_cos();
+    let b = a * ratio;
+    let m = [[a, b * c], [0.0, b * s]];
+    let lattice = Lattice::new(Matrix::new(m)).unwrap();
+    let options = WyckoffDistanceOptions::default().basis(lattice);
+    let found = group
+        .default_setting()
+        .wyckoff_distances_with(Vector::new(q), &options)
+        .unwrap();
+    for (index, d) in found.iter().enumerate() {
+        let expected = brute_force(group, &m, q, index, 60);
+        prop_assert!(
+            (d.distance - expected).abs() <= 1e-9 * a.max(b),
+            "{:?} {} {} {}",
+            group,
+            d.position.letter(),
+            d.distance,
+            expected
+        );
+    }
+    Ok(())
+}
+
+/// Changes of basis U with det U = ±1, shears and an exchange of the axes.
+const UNIMODULAR: [[[i32; 2]; 2]; 4] = [
+    [[1, 1], [0, 1]],
+    [[2, 1], [1, 1]],
+    [[1, 0], [-3, 1]],
+    [[0, 1], [1, 0]],
+];
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(256))]
+
+    #[test]
+    fn a_euclidean_distance_is_the_least_over_the_translates(
+        group in prop::sample::select(PlaneGroup::ALL.to_vec()),
+        a in 0.5f64..3.0,
+        b in 0.5f64..3.0,
+        gamma in 60.0f64..120.0,
+        q in prop::array::uniform2(0.0f64..1.0),
+    ) {
+        least_over_the_translates(group, a, b, gamma, q)?;
+    }
+
+    #[test]
+    fn a_euclidean_distance_in_a_very_oblique_cell_is_the_least_over_the_translates(
+        group in prop::sample::select(vec![PlaneGroup::P1, PlaneGroup::P2]),
+        a in 0.5f64..2.0,
+        ratio in 1.0f64..20.0,
+        gamma in prop_oneof![3.0f64..30.0, 150.0f64..177.0],
+        q in prop::array::uniform2(0.0f64..1.0),
+    ) {
+        oblique_least(group, a, ratio, gamma, q)?;
+    }
+
+    #[test]
+    fn another_basis_of_the_lattice_gives_the_same_oblique_distances(
+        group in prop::sample::select(vec![PlaneGroup::P1, PlaneGroup::P2]),
+        a in 0.5f64..3.0,
+        b in 0.5f64..3.0,
+        gamma in 60.0f64..120.0,
+        q in prop::array::uniform2(0.0f64..1.0),
+        u in prop::sample::select(UNIMODULAR.to_vec()),
+    ) {
+        same_for_another_basis(group, a, b, gamma, q, u)?;
+    }
+}

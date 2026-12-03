@@ -4,6 +4,7 @@
 
 pub mod asymmetric_unit;
 pub mod descriptions;
+pub(crate) mod distances;
 pub(crate) mod elements;
 pub mod forms;
 pub mod identification;
@@ -17,6 +18,7 @@ pub use descriptions::{
     AffineOperationDescription, AffineOperationKind, DirectionElements, OperationDescription,
     OperationKind, Sense, SymmetryPosition,
 };
+pub use distances::{WyckoffDistance, WyckoffDistanceOptions};
 pub use elements::lattice_symmetry_directions;
 pub use forms::{CrystalForm, HhlCondition};
 pub use identification::{AffineIdentified, LinearIdentified};

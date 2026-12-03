@@ -288,3 +288,33 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   Covered by `crates/symcrys-next/tests/plane_elements_pins.rs`,
   `crates/symcrys-next/tests/plane_elements_properties.rs` and
   `crates/symcrys-next/src/analysis/symmetry_elements/tests.rs`.
+- `wyckoffDistances` of a plane group is `wyckoff_distances` of its setting, per coordinate, and
+  `wyckoff_distances_with` with a `WyckoffDistanceOptions` of a basis and a `Tolerance<Metric>`.
+  - **Typed results.** A `WyckoffDistance` gives the position (`&AffineWyckoffPosition<2>`), the
+    nearest point and the distance, where symcrys spreads the fields of the position into the
+    record. An exact point gives exact distances and nearest points per coordinate.
+  - **Exact.** Every decision is exact for the numbers of the point and the basis:
+    - the reduction of the basis (Lagrange and Gauss);
+    - the nearest lattice translate;
+    - the nearest line;
+    - the squared distance.
+
+    The square root is rounded once. So no basis is too oblique: the basis
+    `[[1e-10, 1e6], [0, 1e6]]` of `p2`, which symcrys refuses as too oblique to be reduced in
+    doubles, has its distances.
+  - **Ties.** Where two points of a position are exactly equally near, the crate names the least, by
+    x, then by y. symcrys names one decided by the order of its loops and by rounding. The
+    distance is the same; four pins at 0.5,0 differ in the point:
+    - `p4mm` f: 1/4,1/4 for 3/4,3/4;
+    - `p31m` b, `p6` b and `p6mm` b: 1/3,2/3 for 2/3,1/3.
+  - **Errors.** A basis that an operation of the group does not keep is
+    `Error::MetricNotKept { index, deviation }`, where symcrys throws a `RangeError` naming the
+    matrix. A distance that is not zero and rounds to zero is `Error::OutOfRange`. A coordinate of
+    any finite size is taken, where symcrys refuses one beyond 10⁶.
+
+  Covered by `crates/symcrys-next/tests/plane_distances_pins.rs`,
+  `crates/symcrys-next/tests/plane_distances_properties.rs` and
+  `crates/symcrys-next/src/analysis/distances/tests.rs`.
+- `residualOperationsOf` of the plane is `residual_operations_of` of `PointOp<2>`, by the linear
+  parts, and gives the indices; symcrys takes the records of a plane group and gives them back with
+  the indices. Covered by `crates/symcrys-next/tests/residual_pins.rs`.

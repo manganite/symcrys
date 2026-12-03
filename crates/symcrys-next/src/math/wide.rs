@@ -544,6 +544,32 @@ impl BigInt {
         Self::normalized(v < 0, vec![m as u64, (m >> 64) as u64])
     }
 
+    /// ⌊√self⌋ for a value that is not negative, by Newton's iteration from above.
+    ///
+    /// # Panics
+    ///
+    /// For a negative value, a fault of the caller in the crate.
+    pub(crate) fn isqrt(&self) -> Self {
+        assert!(!self.negative, "a square root of a negative integer");
+        if self.is_zero() {
+            return self.clone();
+        }
+        // 2^⌈bits/2⌉ is at least √self.
+        let one = Self::from_i64(1);
+        let mut x = one.shl(u32::try_from(self.bits().div_ceil(2)).expect("a size in bits"));
+        loop {
+            // y = ⌊(x + ⌊self/x⌋)/2⌋ decreases until it reaches ⌊√self⌋.
+            let y = x
+                .add(&self.div_rem_euclid(&x).0)
+                .div_rem_euclid(&Self::from_i64(2))
+                .0;
+            if y >= x {
+                return x;
+            }
+            x = y;
+        }
+    }
+
     /// The number of bits of the magnitude, 0 for zero.
     pub(crate) fn bits(&self) -> u64 {
         u64::from(bit_length(&self.magnitude))

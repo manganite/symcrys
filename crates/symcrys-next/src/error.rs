@@ -78,6 +78,14 @@ pub enum Error {
         /// The largest order allowed.
         bound: usize,
     },
+    /// A basis whose metric an operation of a group does not keep within the tolerance: it
+    /// contradicts the restrictions on the cell of the group.
+    MetricNotKept {
+        /// The 0-based index of the first such operation of the group.
+        index: usize,
+        /// The largest entry of `|RᵀR − 1|` for it, `R = B·W·B⁻¹`.
+        deviation: f64,
+    },
     /// A box of the plane that meets more symmetry elements than the bound.
     ElementsExceeded {
         /// The number of rotation points and lines the box meets; `u128::MAX` where it is that
@@ -328,6 +336,12 @@ impl fmt::Display for Error {
                  times their rounding), or the operations generate an infinite group (a rotation \
                  by an angle that is not 360°/n, a shear) or, modulo the lattice, more \
                  translations than the bound allows"
+            ),
+            Self::MetricNotKept { index, deviation } => write!(
+                f,
+                "the basis contradicts the restrictions on the cell of the group: operation \
+                 {index} does not keep its metric within the tolerance (it deviates by \
+                 {deviation:.2e}); pass a basis of the conventional cell"
             ),
             Self::ElementsExceeded { count, bound } => {
                 let at_least = if *count == u128::MAX { "at least " } else { "" };
