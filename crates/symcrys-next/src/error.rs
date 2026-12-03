@@ -50,6 +50,21 @@ pub enum Error {
         /// What is wrong with it.
         reason: &'static str,
     },
+    /// A linear part of an operation in the lattice basis whose determinant is not `1` or `-1`, so
+    /// that the operation maps no lattice onto itself.
+    NotUnimodular {
+        /// The determinant; `None` where it is beyond the range of `i64`.
+        determinant: Option<i64>,
+    },
+    /// An entry of a change of basis P that is no fraction with a denominator of at most
+    /// `largest_denominator` within the tolerance: P is a change between lattice bases, whose
+    /// entries are fractions such as 1/2 and 1/3.
+    NotRational {
+        /// The entry as given.
+        entry: f64,
+        /// The largest denominator the tolerance admits.
+        largest_denominator: i64,
+    },
     /// A tolerance that is not finite, not above 0 or not below the bound of its kind.
     InvalidTolerance {
         /// The tolerance as given.
@@ -317,6 +332,27 @@ impl fmt::Display for Error {
                 write!(f, "{operation}: the zero vector has no direction")
             }
             Self::InvalidInput { operation, reason } => write!(f, "{operation}: {reason}"),
+            Self::NotUnimodular {
+                determinant: Some(d),
+            } => write!(
+                f,
+                "the linear part of an operation in the lattice basis has the determinant {d}, \
+                 not 1 or -1: it maps no lattice onto itself"
+            ),
+            Self::NotUnimodular { determinant: None } => write!(
+                f,
+                "the linear part of an operation in the lattice basis has a determinant beyond \
+                 2^63, not 1 or -1: it maps no lattice onto itself"
+            ),
+            Self::NotRational {
+                entry,
+                largest_denominator,
+            } => write!(
+                f,
+                "change of coordinates: the entry {entry} of P is no fraction with a denominator \
+                 of at most {largest_denominator} within the tolerance: P is a change between \
+                 lattice bases (entries such as 1, 1/2, 1/3)"
+            ),
             Self::InvalidTolerance { value, kind, bound } => write!(
                 f,
                 "the tolerance for {kind} must be a finite number above 0 and below {bound}, not {value}"

@@ -61,7 +61,14 @@ fn every_pinned_residual_operation_is_that_of_symcrys() {
             Outcome::Error { message, .. } => {
                 let error = got.unwrap_err();
                 if list.len() == 1 {
-                    assert!(matches!(error, Error::InvalidInput { .. }), "{error:?}");
+                    // symcrys: "the matrix of operation 0 has the determinant 0, not ±1".
+                    assert!(message.contains("the determinant 0"), "{message}");
+                    assert_eq!(
+                        error,
+                        Error::NotUnimodular {
+                            determinant: Some(0)
+                        }
+                    );
                 } else {
                     // symcrys names the three: "operation a and operation b keep …, their
                     // product, operation c, does not".

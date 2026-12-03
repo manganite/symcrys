@@ -439,7 +439,7 @@ fn check_change<const N: usize>(pin: &ApiPin) -> bool {
         .map_or(Tolerance::default(), |v| Tolerance::new(number(v)).unwrap());
     let change = CoordinateChange::from_f64(&linear, &Vector::new(shift), tolerance);
     let Some(expected) = value(pin) else {
-        return matches!(change, Err(Error::InvalidInput { .. }));
+        return matches!(change, Err(Error::NotRational { .. }));
     };
     let change = change.unwrap();
     let back = change.inverse().unwrap();
