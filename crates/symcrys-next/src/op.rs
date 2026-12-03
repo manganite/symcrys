@@ -163,19 +163,19 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     ///
     /// # Errors
     ///
-    /// [`Error::NotUnimodular`] where W does not have determinant ±1; [`Error::Overflow`] for an
-    /// entry `i64::MIN`, which has no negation (the inverse of [[1, −2⁶³], [0, 1]] is
-    /// [[1, 2⁶³], [0, 1]]).
+    /// [`Error::NotUnimodular`] where W does not have determinant ±1, whatever its entries;
+    /// [`Error::Overflow`] for a W of determinant ±1 with an entry `i64::MIN`, which has no
+    /// negation (the inverse of [[1, −2⁶³], [0, 1]] is [[1, 2⁶³], [0, 1]]).
     pub fn new(linear: Matrix<i64, N>, translation: W, time_reversal: T) -> Result<Self> {
         assert_small::<N>();
+        if !linear.is_unimodular() {
+            return Err(Error::NotUnimodular {
+                determinant: linear.det_decimal(),
+            });
+        }
         if linear.rows().iter().flatten().any(|&x| x == i64::MIN) {
             return Err(Error::Overflow {
                 operation: OPERATION,
-            });
-        }
-        if !linear.is_unimodular() {
-            return Err(Error::NotUnimodular {
-                determinant: linear.det().ok(),
             });
         }
         Ok(Self {
@@ -529,28 +529,44 @@ mod tests {
     fn the_linear_part_has_determinant_one_or_minus_one() {
         let big = 1 << 62;
         for (rows, determinant) in [
-            ([[2, 0, 0], [0, 1, 0], [0, 0, 1]], Some(2)),
-            ([[1, 1, 0], [1, 1, 0], [0, 0, 1]], Some(0)),
-            ([[big, 0, 0], [0, big, 0], [0, 0, 1]], None),
+            ([[2, 0, 0], [0, 1, 0], [0, 0, 1]], "2"),
+            ([[1, 1, 0], [1, 1, 0], [0, 0, 1]], "0"),
+            // Beyond i64: 2¹²⁴; and −2⁶³ from an entry i64::MIN, which the determinant names
+            // before the entry overflows.
+            (
+                [[big, 0, 0], [0, big, 0], [0, 0, 1]],
+                "21267647932558653966460912964485513216",
+            ),
+            (
+                [[i64::MIN, 0, 0], [0, 1, 0], [0, 0, 1]],
+                "-9223372036854775808",
+            ),
         ] {
             let refused = PointOp::<3>::new(Matrix::new(rows), (), NonMagnetic);
-            assert_eq!(refused, Err(Error::NotUnimodular { determinant }));
+            let expected = Error::NotUnimodular {
+                determinant: determinant.into(),
+            };
+            assert_eq!(refused, Err(expected));
         }
+        let message = Error::NotUnimodular {
+            determinant: "0".into(),
+        }
+        .to_string();
         assert!(
-            Error::NotUnimodular {
-                determinant: Some(0)
-            }
-            .to_string()
-            .contains("the determinant 0, not 1 or -1")
+            message.contains("the determinant 0, not 1 or -1"),
+            "{message}"
         );
+        let message = Error::NotRational {
+            entry: 1e-7,
+            tolerance: 0.25,
+            largest_denominator: 2,
+        }
+        .to_string();
         assert!(
-            Error::NotRational {
-                entry: 0.25,
-                largest_denominator: 2
-            }
-            .to_string()
-            .contains("the entry 0.25 of P is no fraction with a denominator of at most 2")
+            message.contains("the entry 1e-7 of P is no fraction with a denominator of at most 2"),
+            "{message}"
         );
+        assert!(message.contains("within the tolerance 0.25"), "{message}");
         let det_minus_one = point_op([[0, 1, 0], [1, 0, 0], [0, 0, 1]]);
         assert_eq!(det_minus_one.linear_part().det(), Ok(-1));
     }

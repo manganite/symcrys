@@ -72,6 +72,41 @@ fn close_vector<const N: usize>(actual: &Vector<f64, N>, pinned: &[f64; N]) -> b
 }
 
 /// The pin's answer: `Some(value)`, or `None` for a pinned error.
+/// The text between `before` and `after` in a message.
+fn between<'a>(message: &'a str, before: &str, after: &str) -> &'a str {
+    let start = message.find(before).expect("the text before") + before.len();
+    let end = message[start..].find(after).expect("the text after") + start;
+    &message[start..end]
+}
+
+/// Whether a change of coordinates is refused with the data of symcrys's message: "the linear
+/// part P is not rational within the tolerance t: its entry x is no fraction with a denominator of
+/// at most d".
+fn refused_as_pinned<const N: usize>(
+    pin: &ApiPin,
+    change: &symcrys_next::Result<CoordinateChange<N>>,
+) -> bool {
+    let Outcome::Error { message, .. } = &pin.outcome else {
+        return false;
+    };
+    let Err(Error::NotRational {
+        entry,
+        tolerance,
+        largest_denominator,
+    }) = change
+    else {
+        return false;
+    };
+    let pinned_tolerance: f64 = between(message, "within the tolerance ", ":")
+        .parse()
+        .unwrap();
+    let pinned_entry: f64 = between(message, "its entry ", " is no").parse().unwrap();
+    let pinned_bound: i64 = between(message, "at most ", ".").parse().unwrap();
+    entry.to_bits() == pinned_entry.to_bits()
+        && tolerance.to_bits() == pinned_tolerance.to_bits()
+        && *largest_denominator == pinned_bound
+}
+
 fn value(pin: &ApiPin) -> Option<&Value> {
     match &pin.outcome {
         Outcome::Value(v) => Some(v),
@@ -439,7 +474,7 @@ fn check_change<const N: usize>(pin: &ApiPin) -> bool {
         .map_or(Tolerance::default(), |v| Tolerance::new(number(v)).unwrap());
     let change = CoordinateChange::from_f64(&linear, &Vector::new(shift), tolerance);
     let Some(expected) = value(pin) else {
-        return matches!(change, Err(Error::NotRational { .. }));
+        return refused_as_pinned(pin, &change);
     };
     let change = change.unwrap();
     let back = change.inverse().unwrap();

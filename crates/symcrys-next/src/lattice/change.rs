@@ -139,6 +139,7 @@ impl<const N: usize> CoordinateChange<N> {
         let largest = largest_denominator(tolerance.value());
         let not_rational = |entry: f64| Error::NotRational {
             entry,
+            tolerance: tolerance.value(),
             largest_denominator: largest,
         };
         let mut p = Matrix::<Rational, N>::zero();
@@ -568,6 +569,7 @@ mod tests {
         let Err(Error::NotRational {
             entry,
             largest_denominator,
+            ..
         }) = refused
         else {
             panic!("{refused:?}")

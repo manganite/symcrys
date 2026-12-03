@@ -367,6 +367,11 @@ impl<const N: usize> Matrix<i64, N> {
         self.0.iter().flatten().all(|x| x.unsigned_abs() < SMALL)
     }
 
+    /// The determinant, exactly, in decimal digits: also where it does not fit in `i64`.
+    pub(crate) fn det_decimal(&self) -> String {
+        self.det_wide().to_decimal()
+    }
+
     fn det_wide(&self) -> Wide256 {
         assert_small::<N>();
         if self.is_small() {
