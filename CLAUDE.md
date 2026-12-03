@@ -99,7 +99,16 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   `fmt`, `clippy`, `test`, `test (all features)`, `doc` and `package` (the published crate
   `symcrys`); job `msrv`: build and test with the `rust-version` of `Cargo.toml`. A report names
   all seven with their result, a skipped one as skipped. Not a gate: `coverage` (a report of
-  untested paths, no percentage to reach). The commands: `README.md`, "Development".
+  untested paths, no percentage to reach), run on demand. The commands: `README.md`,
+  "Development".
+- **Actions minutes are limited** (a private repository). The gates run locally before a push, as
+  far as the local toolchains allow (`msrv` otherwise in CI); a branch of a pull request is pushed
+  once per round of work or of review, not after every commit. CI runs on pull requests and on
+  demand. On `main` it runs only where the dependencies or the workflow change, to renew the
+  caches the pull requests read; a pull request is merged only up to date with `main`, so its run
+  already tested the merged code. After a new stable Rust or a week without CI, a run on demand on
+  `main` renews the caches. A newer push cancels the run it makes obsolete. `coverage` is a
+  workflow of its own, run on demand.
 - **Review by an independent agent** on every pull request, before it is merged or reported to
   the maintainer: an agent that does not know the work gets only repository, branch and purpose,
   and checks the diff for errors, edge cases, contradictions with `GUIDE.md` and this file, and
