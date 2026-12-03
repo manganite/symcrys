@@ -338,7 +338,8 @@ pub fn tolerance<K: ToleranceKind>(options: &Value) -> Result<Tolerance<K>, Answ
 /// symcrys's message (`checkUnitary`): `timeReversal` is `false` or absent.
 pub fn check_unitary(records: &[Value]) -> Result<(), Answer> {
     for (i, op) in records.iter().enumerate() {
-        if !op.is_object() {
+        // An array is an object in JavaScript; its shape is refused later.
+        if !(op.is_object() || op.is_array()) {
             return Err(refuse(format!("Operation {i} is not an object")));
         }
         match op.get("timeReversal") {
