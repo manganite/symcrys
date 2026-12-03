@@ -232,7 +232,7 @@ impl FriezeGroup {
     ///
     /// # Panics
     ///
-    /// Where no symmorphic frieze group has the Laue class, a fault of the crate.
+    /// Where not exactly one symmorphic frieze group has the Laue class, a fault of the crate.
     pub fn patterson_symmetry(self) -> FriezeGroup {
         *PATTERSON.get(self, |key| {
             let mut laue = linear_parts(key.default_setting().operations());
@@ -242,10 +242,12 @@ impl FriezeGroup {
                     laue.push(negated);
                 }
             }
-            FriezeGroup::ALL
+            // Of the frieze groups whose linear parts are the Laue class, exactly one is
+            // symmorphic, whatever the order of the catalogue.
+            let candidates: Vec<FriezeGroup> = FriezeGroup::ALL
                 .iter()
                 .copied()
-                .find(|g| {
+                .filter(|g| {
                     let ops = g.default_setting().operations();
                     let own = linear_parts(ops);
                     let symmorphic = own.iter().all(|w| {
@@ -255,7 +257,11 @@ impl FriezeGroup {
                     });
                     symmorphic && own.len() == laue.len() && laue.iter().all(|m| own.contains(m))
                 })
-                .expect("a symmorphic frieze group has every Laue class")
+                .collect();
+            match candidates[..] {
+                [g] => g,
+                _ => unreachable!("one symmorphic frieze group per Laue class, not {candidates:?}"),
+            }
         })
     }
 }
