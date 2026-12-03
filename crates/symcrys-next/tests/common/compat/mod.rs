@@ -334,9 +334,39 @@ pub fn tolerance<K: ToleranceKind>(options: &Value) -> Result<Tolerance<K>, Answ
     }
 }
 
-/// A caller's Cartesian operations, the field `cartesian` of each record `{ matrix, cartesian }`.
+/// Refuses a list of operation records of the crystal classes where one has time reversal, with
+/// symcrys's message (`checkUnitary`): `timeReversal` is `false` or absent.
+pub fn check_unitary(records: &[Value]) -> Result<(), Answer> {
+    for (i, op) in records.iter().enumerate() {
+        if !op.is_object() {
+            return Err(refuse(format!("Operation {i} is not an object")));
+        }
+        match op.get("timeReversal") {
+            None | Some(Value::Bool(false)) => {}
+            Some(Value::Bool(true)) => {
+                return Err(refuse(format!(
+                    "Operation {i} is combined with time reversal: the crystallographic API has \
+                     no time reversal; use the magnetic API ('symcrys/magnetic', in Python \
+                     symcrys.magnetic)"
+                )));
+            }
+            Some(other) => {
+                return Err(refuse(format!(
+                    "Operation {i}: timeReversal must be false or absent, not {}",
+                    js_json(other)
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// A caller's Cartesian operations, the field `cartesian` of each record `{ matrix, cartesian }`,
+/// none with time reversal.
 pub fn cartesian_operations(v: &Value) -> Result<Vec<CartesianOp>, Answer> {
-    list(v)?
+    let records = list(v)?;
+    check_unitary(records)?;
+    records
         .iter()
         .enumerate()
         .map(|(i, o)| {

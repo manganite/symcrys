@@ -312,6 +312,35 @@ fn the_layer_refuses_options_symcrys_refuses_and_reads_the_others_through_the_cr
         call("cellTransformation", json!(["cP", { "centring": "F" }, {}])),
         Some(Answer::Error(_))
     ));
+    // An operation with time reversal is refused on the crystal classes.
+    let identity = json!([[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+    assert!(matches!(
+        call("pointGroupOf", json!([[{ "cartesian": identity, "timeReversal": true }]])),
+        Some(Answer::Error(m)) if m.starts_with("Operation 0 is combined with time reversal")
+    ));
+    assert!(matches!(
+        call("isCentrosymmetricOf", json!([[{ "cartesian": identity, "timeReversal": "yes" }]])),
+        Some(Answer::Error(m)) if m == "Operation 0: timeReversal must be false or absent, not \"yes\""
+    ));
+    // Cells symcrys's `cellKey` refuses.
+    for (lattice, cell) in [
+        ("oI", json!({ "centring": "P", "setting": "cab" })),
+        (
+            "hR",
+            json!({ "centring": "C", "cell": 1, "setting": "reverse" }),
+        ),
+        ("hR", json!({ "axes": "rhombohedral", "cell": 2 })),
+        ("hR", json!({ "axes": "foo" })),
+        ("cP", json!({ "centring": null })),
+    ] {
+        assert!(
+            matches!(
+                call("cellTransformation", json!([lattice, cell, {}])),
+                Some(Answer::Error(_))
+            ),
+            "{lattice} {cell}"
+        );
+    }
     // The orbit of a Cartesian direction on a key is a recorded deviation.
     assert_eq!(
         call("orbit", json!(["mmm", { "cartesian": [1, 0, 0] }])),

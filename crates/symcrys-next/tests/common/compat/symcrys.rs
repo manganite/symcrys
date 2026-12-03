@@ -19,7 +19,7 @@ use symcrys_next::{
 
 use super::{
     Answer, CRYSTAL_SYSTEMS, Reply, SETTING_KEYS, arg, axes_name, cartesian_group, check_fields,
-    count, crystal_family_name, crystal_system, crystal_system_name, field, integer,
+    check_unitary, count, crystal_family_name, crystal_system, crystal_system_name, field, integer,
     integer_matrix, integers, js_json, js_number, key, lattice_system, lattice_system_name, list,
     matrix, number, numbers, refuse, rows, setting, text, tolerance, unique_axis_name,
     unknown_fields,
@@ -588,6 +588,7 @@ fn orbit_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
 /// The operations a lattice keeps: the indices the crate gives, and the caller's records at them.
 fn residual_operations(ops: &Value, basis: &Value, options: &Value) -> Reply {
     let records = list(ops)?;
+    check_unitary(records)?;
     let operations = records
         .iter()
         .enumerate()
@@ -909,7 +910,12 @@ pub fn cell(lattice: BravaisLattice, fields: &Value) -> Result<LatticeCell, Answ
     let centring = name("centring")?;
     let setting = name("setting")?;
     let no_cell = || refuse(format!("no {lattice} cell {fields}"));
-    if !unknown_fields(fields, cell_fields(lattice)).is_empty() {
+    // A field it does not take, or one given as null, names no cell (symcrys `cellKey`).
+    if !unknown_fields(fields, cell_fields(lattice)).is_empty()
+        || fields
+            .as_object()
+            .is_some_and(|o| o.values().any(Value::is_null))
+    {
         return Err(no_cell());
     }
     Ok(match lattice {
@@ -939,7 +945,10 @@ pub fn cell(lattice: BravaisLattice, fields: &Value) -> Result<LatticeCell, Answ
                 _ => "F",
             };
             let c = match (centring, index) {
-                (Some("P"), None) if lattice != L::OP => CentredOrthorhombicCell::Primitive,
+                // The primitive cell is given for the setting abc only.
+                (Some("P"), None) if lattice != L::OP && s == OrthorhombicSetting::default() => {
+                    CentredOrthorhombicCell::Primitive
+                }
                 (None, None) => CentredOrthorhombicCell::Setting(s),
                 (Some(c), None) if c == own => CentredOrthorhombicCell::Setting(s),
                 _ => return Err(no_cell()),
@@ -1028,6 +1037,13 @@ fn rhombohedral_cell(
     setting: Option<&str>,
 ) -> Result<Option<RhombohedralCell>, Answer> {
     use RhombohedralCell as R;
+    // A centred cell takes its index alone; rhombohedral axes have one cell; axes are hexagonal
+    // or rhombohedral.
+    if (centring.is_some() && (axes.is_some() || setting.is_some()))
+        || !matches!(axes, None | Some("hexagonal" | "rhombohedral"))
+    {
+        return Ok(None);
+    }
     Ok(Some(match (centring, index, axes) {
         (Some("C"), Some(1), _) => R::C1,
         (Some("C"), Some(2), _) => R::C2,
@@ -1035,7 +1051,8 @@ fn rhombohedral_cell(
         (Some("A"), Some(1), _) => R::A1,
         (Some("A"), Some(2), _) => R::A2,
         (Some("A"), Some(3), _) => R::A3,
-        (None, _, Some("rhombohedral")) => R::Rhombohedral,
+        (None, None, Some("rhombohedral")) if setting.is_none() => R::Rhombohedral,
+        (None, _, Some("rhombohedral")) => return Ok(None),
         (None, k, _) => R::Hexagonal(
             match k {
                 None | Some(1) => TripleHexagonalCell::R1,
@@ -1063,6 +1080,12 @@ type Map3 = fn(&CoordinateChange<3>, &Vector<f64, 3>) -> symcrys_next::Result<Ve
 fn change_of_coordinates(transformation: &Value, quantities: &Value, options: &Value) -> Reply {
     const WHO: &str = "changeOfCoordinates";
     const QUANTITIES: [&str; 5] = ["points", "directions", "planes", "metric", "operations"];
+    if let Value::Array(ops) = field(quantities, "operations") {
+        check_unitary(ops).map_err(|e| match e {
+            Answer::Error(m) => Answer::Error(format!("{WHO}: {m}")),
+            other => other,
+        })?;
+    }
     if let Some(k) = unknown_fields(transformation, &["linearPart", "originShift"]).first() {
         return Err(refuse(format!(
             "{WHO}: unknown field {k} of the transformation (linearPart, originShift)"
