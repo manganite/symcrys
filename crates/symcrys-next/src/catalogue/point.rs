@@ -8,7 +8,7 @@ mod data;
 use super::{Cache, CatalogueKey, Setting, sealed, select};
 use crate::error::Result;
 use crate::group::{Group, PointLaw};
-use crate::lattice::{CoordinateChange, UniqueAxis};
+use crate::lattice::{BravaisLattice, CoordinateChange, UniqueAxis};
 use crate::math::Matrix;
 use crate::op::{NonMagnetic, PointOp, rotation_order};
 use crate::tolerances::CRYSTAL_CLASS_ORDER;
@@ -154,7 +154,8 @@ pub enum CrystalSystem {
 
 impl CrystalSystem {
     /// The crystal family (ITA 2016 Table 2.1.1.1, p. 143): the trigonal and the hexagonal systems
-    /// form the hexagonal family, every other system the family of its name. Vocabulary.
+    /// form the hexagonal family, every other system the family of its name. Convention data: the
+    /// classification of that table.
     pub const fn family(self) -> CrystalFamily {
         match self {
             Self::Triclinic => CrystalFamily::Triclinic,
@@ -166,11 +167,11 @@ impl CrystalSystem {
         }
     }
 
-    /// The lattice systems of the lattices the classes of the system act on (ITA 2016
-    /// § 1.3.4.4.2 and Table 1.3.4.1, p. 39): a trigonal class acts on a primitive hexagonal
-    /// lattice (hP) or on a rhombohedrally centred one (hR), so the trigonal system has the
-    /// hexagonal and the rhombohedral lattice system; every other system has the lattice system of
-    /// its name. Convention data: lattice systems classify lattices, not point groups.
+    /// The lattice systems the classes of the system belong to (ITA 2016 § 1.3.4.4.2 and Table
+    /// 1.3.4.1, p. 39): those of the Bravais lattices of the crystal system in ITA 2016 Table
+    /// 2.1.1.1 (p. 143). A trigonal class belongs, depending on the basis, to the hexagonal (hP) or
+    /// to the rhombohedral (hR) lattice system; every other class to the lattice system of the name
+    /// of its crystal system. Convention data: lattice systems classify lattices, not point groups.
     #[must_use]
     pub const fn lattice_systems(self) -> &'static [LatticeSystem] {
         match self {
@@ -185,8 +186,10 @@ impl CrystalSystem {
     }
 }
 
-/// A crystal family (ITA 2016 Table 2.1.1.1, p. 143): the crystal systems whose classes act on the
-/// lattices of one family; the hexagonal family holds the trigonal and the hexagonal system.
+/// A crystal family (ITA 2016 Table 2.1.1.1, p. 143), with its symbol: a classification of the
+/// crystal systems, one family per system, but the hexagonal family, which holds the trigonal and
+/// the hexagonal system, whose lattices are those of the hexagonal and rhombohedral lattice
+/// systems.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum CrystalFamily {
@@ -204,7 +207,7 @@ pub enum CrystalFamily {
     Cubic,
 }
 
-/// A lattice system (ITA 2016 Table 1.3.4.1, p. 39): the lattices of one holohedry.
+/// A lattice system (ITA 2016 Table 1.3.4.1, p. 39): the Bravais lattices of one holohedry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum LatticeSystem {
@@ -236,9 +239,26 @@ impl LatticeSystem {
         Self::Cubic,
     ];
 
+    /// The Bravais lattices of the system (ITA 2016 Table 1.3.4.1, p. 39), in the order of
+    /// [`BravaisLattice::ALL`]. Convention data: the classification of that table.
+    #[must_use]
+    pub const fn bravais_lattices(self) -> &'static [BravaisLattice] {
+        use BravaisLattice as B;
+        match self {
+            Self::Triclinic => &[B::AP],
+            Self::Monoclinic => &[B::MP, B::MS],
+            Self::Orthorhombic => &[B::OP, B::OS, B::OI, B::OF],
+            Self::Tetragonal => &[B::TP, B::TI],
+            Self::Hexagonal => &[B::HP],
+            Self::Rhombohedral => &[B::HR],
+            Self::Cubic => &[B::CP, B::CI, B::CF],
+        }
+    }
+
     /// The holohedry, the point symmetry of the lattices of the system (ITA 2016 § 1.3.4.4.2 and
-    /// Table 1.3.4.1, p. 39): of the classes that act on its lattices, the one of the highest
-    /// order: `-1`, `2/m`, `mmm`, `4/mmm`, `6/mmm` (hexagonal), `-3m` (rhombohedral), `m-3m`.
+    /// Table 1.3.4.1, p. 39): of the classes that belong to the system
+    /// ([`CrystalClass::lattice_systems`]), the one of the highest order: `-1`, `2/m`, `mmm`,
+    /// `4/mmm`, `6/mmm` (hexagonal), `-3m` (rhombohedral), `m-3m`.
     ///
     /// ```
     /// use symcrys_next::catalogue::{CrystalClass, LatticeSystem};
@@ -395,7 +415,7 @@ impl CrystalClass {
         self.entry().system
     }
 
-    /// The lattice systems of the lattices the class acts on, those of its crystal system
+    /// The lattice systems the class belongs to, those of its crystal system
     /// ([`CrystalSystem::lattice_systems`]): hexagonal and rhombohedral for a trigonal class.
     #[must_use]
     pub fn lattice_systems(self) -> &'static [LatticeSystem] {

@@ -11,8 +11,10 @@ use std::collections::BTreeSet;
 use common::keys::class;
 use common::markdown::{Document, Table};
 use symcrys_next::catalogue::{
-    CatalogueKey, CrystalClass, CrystalFamily, CrystalSystem, LatticeSystem,
+    CatalogueKey, CrystalClass, CrystalFamily, CrystalSystem, LatticeAxes, LatticeSystem,
 };
+use symcrys_next::lattice::BravaisLattice;
+use symcrys_next::math::Rational;
 
 fn family(name: &str) -> CrystalFamily {
     match name {
@@ -79,13 +81,23 @@ fn rows_2_1_1_1() -> Vec<(CrystalFamily, CrystalSystem, String, Vec<String>)> {
         if !row[s].is_empty() {
             current_system = Some(system(row[s].trim()));
         }
-        // The Bravais lattices before the parenthesised other settings: "mP, mS (d) (mC, mA, mI)".
-        let lattices: Vec<String> = row[b]
-            .split(" (")
-            .next()
-            .unwrap()
-            .split(", ")
-            .map(|x| x.split(' ').next().unwrap().to_string())
+        // The Bravais lattices without the parenthesised footnote marks and other settings:
+        // "oP, oS (d) (oC, oA, oB), oI, oF" holds oP, oS, oI and oF.
+        let mut plain = String::new();
+        let mut depth = 0;
+        for ch in row[b].chars() {
+            match ch {
+                '(' => depth += 1,
+                ')' => depth -= 1,
+                _ if depth == 0 => plain.push(ch),
+                _ => {}
+            }
+        }
+        let lattices: Vec<String> = plain
+            .split(',')
+            .map(str::trim)
+            .filter(|x| !x.is_empty())
+            .map(String::from)
             .collect();
         out.push((
             current_family.unwrap(),
@@ -158,4 +170,79 @@ fn every_class_has_the_lattice_systems_of_the_bravais_lattices_of_its_crystal_sy
         seen += 1;
     }
     assert_eq!(seen, 32);
+}
+
+/// The position of a Bravais lattice in the order of Table 1.3.4.1.
+fn position(b: BravaisLattice) -> usize {
+    BravaisLattice::ALL.iter().position(|&x| x == b).unwrap()
+}
+
+#[test]
+fn the_lattice_systems_hold_the_bravais_lattices_of_table_1_3_4_1() {
+    let t = table("references/itc/vol-a-table-1.3.4.1.md");
+    for row in &t.rows {
+        let mut printed: Vec<usize> = row[1]
+            .split(", ")
+            .map(|b| position(b.parse().unwrap()))
+            .collect();
+        let mut ours: Vec<usize> = lattice_system(&row[0])
+            .bravais_lattices()
+            .iter()
+            .map(|&b| position(b))
+            .collect();
+        printed.sort_unstable();
+        ours.sort_unstable();
+        assert_eq!(ours, printed, "{}", row[0]);
+    }
+    // Every Bravais lattice lies in one lattice system.
+    let all: usize = LatticeSystem::ALL
+        .iter()
+        .map(|l| l.bravais_lattices().len())
+        .sum();
+    assert_eq!(all, BravaisLattice::ALL.len());
+}
+
+/// A matrix printed as "2/3 -1/3 -1/3; 1/3 1/3 -2/3; 1/3 1/3 1/3", its rows.
+fn printed_matrix(cell: &str) -> [[f64; 3]; 3] {
+    let rows: Vec<Vec<f64>> = cell
+        .split("; ")
+        .map(|row| {
+            row.split(' ')
+                .map(|x| {
+                    let (n, d) = x.split_once('/').unwrap_or((x, "1"));
+                    Rational::new(n.parse().unwrap(), d.parse().unwrap())
+                        .unwrap()
+                        .to_f64()
+                })
+                .collect()
+        })
+        .collect();
+    std::array::from_fn(|i| std::array::from_fn(|j| rows[i][j]))
+}
+
+#[test]
+fn the_rhombohedral_lattice_basis_is_the_obverse_cell_of_table_1_5_1_1() {
+    // Row 16 (p. 78): rhombohedral cell → triple hexagonal cell R₁, obverse; the columns of Q are
+    // the rhombohedral basis vectors in the hexagonal basis, so the rhombohedral basis is B·Q.
+    let t = table("references/itc/vol-a-2016-table-1.5.1.1.md");
+    let row = t.rows.iter().find(|r| r[0] == "16").expect("row 16");
+    let q = printed_matrix(&row[t.column("Q").unwrap()]);
+    let mut compared = 0;
+    for &c in CrystalClass::ALL {
+        let (Ok(hexagonal), Ok(rhombohedral)) = (
+            c.setting_with_axes(LatticeAxes::Hexagonal),
+            c.setting_with_axes(LatticeAxes::Rhombohedral),
+        ) else {
+            continue;
+        };
+        let (h, r) = (hexagonal.lattice_basis(), rhombohedral.lattice_basis());
+        for (i, row) in r.rows().iter().enumerate() {
+            for (j, &entry) in row.iter().enumerate() {
+                let expected: f64 = (0..3).map(|k| h.rows()[i][k] * q[k][j]).sum();
+                assert!((entry - expected).abs() < 1e-15, "{c:?} {i} {j}");
+            }
+        }
+        compared += 1;
+    }
+    assert_eq!(compared, 5);
 }

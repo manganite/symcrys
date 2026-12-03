@@ -318,3 +318,12 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
 - `residualOperationsOf` of the plane is `residual_operations_of` of `PointOp<2>`, by the linear
   parts, and gives the indices; symcrys takes the records of a plane group and gives them back with
   the indices. Covered by `crates/symcrys-next/tests/residual_pins.rs`.
+- `crystalFamily`, `holohedry`, `latticeSystems` and `latticeBasis` are `CrystalSystem::family`,
+  `LatticeSystem::holohedry`, `lattice_systems` of a class or magnetic point group and
+  `lattice_basis` of a setting. Their inputs are typed: `holohedry` takes a `LatticeSystem`, so a
+  crystal system (`holohedry('trigonal')`), which symcrys refuses with a message that names the
+  lattice systems, cannot be written, nor a crystal family where a crystal system is asked for.
+  `lattice_basis` is the correctly rounded value of each entry, computed exactly in ℚ(√3); symcrys
+  multiplies in floating point. Covered by `crates/symcrys-next/tests/lattice_systems_pins.rs`,
+  `crates/symcrys-next/tests/lattice_systems_reference.rs` and
+  `crates/symcrys-next/src/cartesian/frame.rs`.

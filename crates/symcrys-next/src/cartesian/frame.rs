@@ -9,6 +9,7 @@ use crate::catalogue::{
     Cache, CrystalClass, CrystalSystem, LatticeAxes, MagneticPointGroup, Setting,
 };
 use crate::lattice::rhombohedral_change;
+use crate::math::exact::BigFraction;
 use crate::math::{Matrix, Rational};
 use crate::op::{Magnetic, PointOp, TimeReversal};
 
@@ -48,13 +49,23 @@ impl Surd {
         }
     }
 
-    /// The value; the entries of a hexagonal rotation are rational or a rational multiple of √3.
+    /// The value. The entries of a hexagonal rotation and of the hexagonal and rhombohedral bases
+    /// are rational or a rational multiple b√3 of √3, and these are correctly rounded: b√3 as the
+    /// square root of 3b², computed exactly, with the sign of b.
     fn to_f64(self) -> f64 {
-        let sqrt_3 = 3.0_f64.sqrt();
         match (self.a.is_zero(), self.b.is_zero()) {
             (_, true) => self.a.to_f64(),
-            (true, false) => self.b.to_f64() * sqrt_3,
-            (false, false) => self.a.to_f64() + self.b.to_f64() * sqrt_3,
+            (true, false) => {
+                let b = BigFraction::of(self.b);
+                let three = BigFraction::of(Rational::integer(3).expect(SMALL));
+                let magnitude = b.mul(&b).mul(&three).sqrt_to_f64();
+                if self.b < Rational::ZERO {
+                    -magnitude
+                } else {
+                    magnitude
+                }
+            }
+            (false, false) => self.a.to_f64() + self.b.to_f64() * 3.0_f64.sqrt(),
         }
     }
 }
@@ -176,15 +187,16 @@ impl Setting<CrystalClass> {
         &all[self.index() - 1]
     }
 
-    /// The lattice basis B of the setting in the frame of symcrys, its columns the basis vectors a,
-    /// b, c of the cell of unit edges a = c = 1, so that R = B·W·B⁻¹ for every operation (symcrys
-    /// `docs/conventions.md`, "Cartesian frame"): the identity, but for hexagonal axes [[1, −1/2,
-    /// 0], [0, √3/2, 0], [0, 0, 1]] and for rhombohedral axes the obverse basis `a_R` = (2a + b +
-    /// c)/3, `b_R` = (−a + b + c)/3, `c_R` = (−a − 2b + c)/3 of that hexagonal cell (ITA 2016 Table
-    /// 1.5.1.1, p. 78). For the monoclinic and triclinic classes it is the basis in which their
-    /// operations are taken, a, b, c along x, y, z; the basis of a crystal's own cell is
+    /// The lattice basis B of the setting in the frame of symcrys, its columns the basis vectors
+    /// a, b, c, so that R = B·W·B⁻¹ for every operation (symcrys `docs/conventions.md`,
+    /// "Cartesian frame"). It is the identity, but for hexagonal axes the hexagonal basis
+    /// [[1, −1/2, 0], [0, √3/2, 0], [0, 0, 1]] of the cell of edges a = c = 1, and for rhombohedral
+    /// axes the obverse basis of that hexagonal cell (ITA 2016 Table 1.5.1.1, p. 78), its columns
+    /// `a_R` = (2a + b + c)/3, `b_R` = (−a + b + c)/3 and `c_R` = (−a − 2b + c)/3 of length 2/3.
+    /// For the monoclinic and triclinic classes it is the basis in which their operations are
+    /// taken, a, b, c along x, y, z; the basis of a crystal's own cell is
     /// [`CellParameters::lattice`](crate::lattice::CellParameters::lattice). Computed exactly in
-    /// ℚ(√3), each entry rounded once.
+    /// ℚ(√3); each entry is the correctly rounded value of the exact one.
     ///
     /// ```
     /// use symcrys_next::catalogue::{CrystalClass, LatticeAxes};
@@ -218,6 +230,99 @@ impl Setting<MagneticPointGroup> {
     /// ([`Setting::<CrystalClass>::lattice_basis`](crate::catalogue::Setting::lattice_basis)).
     #[must_use]
     pub fn lattice_basis(self) -> Matrix<f64, 3> {
-        lattice_basis(self.key().crystal_system(), self.axes())
+        self.class_setting().lattice_basis()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{LatticeAxes, Surd, hexagonal_basis, product};
+    use crate::catalogue::CrystalClass;
+    use crate::math::Rational;
+    use crate::math::exact::BigFraction;
+    use std::cmp::Ordering;
+
+    #[test]
+    fn every_entry_of_a_basis_is_rational_or_a_multiple_of_root_3_correctly_rounded() {
+        let (_, p3) = crate::lattice::rhombohedral_change();
+        let p = p3.map(|row| row.map(|x| Surd::new((x, 3), (0, 1))));
+        let mut checked = 0;
+        for basis in [hexagonal_basis(), product(&hexagonal_basis(), &p)] {
+            for entry in basis.iter().flatten() {
+                assert!(entry.a.is_zero() || entry.b.is_zero());
+                if entry.b.is_zero() {
+                    continue;
+                }
+                // |v| is the correctly rounded √(3b²) where 3b² lies between the squares of the
+                // midpoints between |v| and its neighbours, exactly.
+                let v = entry.to_f64();
+                assert_eq!(v < 0.0, entry.b < Rational::ZERO);
+                let b = BigFraction::of(entry.b);
+                let x = b
+                    .mul(&b)
+                    .mul(&BigFraction::of(Rational::integer(3).unwrap()));
+                let m = v.abs();
+                let half = BigFraction::of(Rational::new(1, 2).unwrap());
+                let mid = |n: f64| {
+                    BigFraction::from_f64(m)
+                        .add(&BigFraction::from_f64(n))
+                        .mul(&half)
+                };
+                let (low, high) = (mid(m.next_down()), mid(m.next_up()));
+                assert_ne!(low.mul(&low).cmp_value(&x), Ordering::Greater, "{v}");
+                assert_ne!(x.cmp_value(&high.mul(&high)), Ordering::Greater, "{v}");
+                checked += 1;
+            }
+        }
+        assert_eq!(checked, 1 + 3);
+        let b = CrystalClass::_3
+            .setting_with_axes(LatticeAxes::Rhombohedral)
+            .unwrap()
+            .lattice_basis();
+        assert_eq!(b.rows()[1][2], -(3.0_f64.sqrt() / 3.0));
+    }
+
+    #[test]
+    #[allow(clippy::needless_range_loop)] // rows and columns of matrices
+    fn the_basis_carries_the_lattice_operations_onto_the_cartesian_ones() {
+        use crate::catalogue::{CatalogueKey, MagneticPointGroup};
+        // B·W = R·B for every operation of every setting.
+        let check = |b: &crate::math::Matrix<f64, 3>, w: &[[i64; 3]; 3], r: &[[f64; 3]; 3]| {
+            for (i, b_row) in b.rows().iter().enumerate() {
+                for j in 0..3 {
+                    #[allow(clippy::cast_precision_loss)]
+                    let bw: f64 = (0..3).map(|k| b_row[k] * w[k][j] as f64).sum();
+                    let rb: f64 = (0..3).map(|k| r[i][k] * b.rows()[k][j]).sum();
+                    assert!((bw - rb).abs() < 1e-14);
+                }
+            }
+        };
+        let mut settings = 0;
+        for &c in CrystalClass::ALL {
+            for s in c.settings() {
+                for (op, r) in s.operations().iter().zip(s.cartesian_operations()) {
+                    check(
+                        &s.lattice_basis(),
+                        op.linear_part().rows(),
+                        r.matrix().rows(),
+                    );
+                }
+                settings += 1;
+            }
+        }
+        for &g in MagneticPointGroup::ALL {
+            for s in g.settings() {
+                assert_eq!(s.lattice_basis(), s.class_setting().lattice_basis());
+                for (op, r) in s.operations().iter().zip(s.cartesian_operations()) {
+                    check(
+                        &s.lattice_basis(),
+                        op.linear_part().rows(),
+                        r.matrix().rows(),
+                    );
+                }
+                settings += 1;
+            }
+        }
+        assert_eq!(settings, 50 + 206);
     }
 }
