@@ -1,15 +1,16 @@
 //! The crystal families, holohedries, lattice systems and lattice bases give what symcrys gives:
-//! the pins of `crystalFamily`, `holohedry`, `latticeSystems` and `latticeBasis` of the entry
-//! points `symcrys` and `symcrys/magnetic` of `api.pins.json`.
+//! the pins of `crystalFamily`, `holohedry`, `latticeSystems` and `latticeBasis` of the entry point
+//! `symcrys/magnetic` of `api.pins.json`; a crystal class has the lattice systems and the lattice
+//! bases of its white group. The entry point `symcrys` is replayed by `api_pins.rs`.
 
 mod common;
 
-use common::keys::{class, group};
+use common::keys::group;
 use common::pins::{Outcome, api_pins};
 use serde_json::Value;
 use symcrys_next::{
-    CrystalFamily, CrystalSystem, LatticeAxes, LatticeSystem, Matrix, Setting,
-    magnetic::MagneticPointGroup,
+    CatalogueKey, CrystalClass, CrystalFamily, CrystalSystem, LatticeAxes, LatticeSystem, Matrix,
+    Setting, magnetic::MagneticPointGroup,
 };
 
 fn system(name: &str) -> CrystalSystem {
@@ -84,10 +85,10 @@ fn close(m: &Matrix<f64, 3>, pinned: &Value) -> bool {
 }
 
 #[test]
-fn every_pinned_family_holohedry_lattice_system_and_basis_is_given() {
+fn every_pinned_family_holohedry_lattice_system_and_basis_of_the_magnetic_entry_point_is_given() {
     let mut compared = [0; 4];
     for pin in api_pins() {
-        if pin.entry == "symcrys/plane" {
+        if pin.entry != "symcrys/magnetic" {
             continue;
         }
         let Outcome::Value(value) = &pin.outcome else {
@@ -95,14 +96,6 @@ fn every_pinned_family_holohedry_lattice_system_and_basis_is_given() {
         };
         let args = pin.args.clone().unwrap_or_default();
         let key = || args[0].as_str().unwrap();
-        // A key of the entry point `symcrys` is a crystal class, white in the magnetic surface.
-        let magnetic = || {
-            if pin.entry == "symcrys" {
-                MagneticPointGroup::White(class(key()).unwrap())
-            } else {
-                group(key())
-            }
-        };
         match pin.name.as_str() {
             "crystalFamily" => {
                 assert_eq!(family_name(system(key()).family()), value, "{pin:?}");
@@ -114,30 +107,33 @@ fn every_pinned_family_holohedry_lattice_system_and_basis_is_given() {
                 compared[1] += 1;
             }
             "latticeSystems" => {
-                let names: Vec<&str> = magnetic()
+                let names: Vec<&str> = group(key())
                     .lattice_systems()
                     .iter()
                     .map(|&l| lattice_system_name(l))
                     .collect();
                 assert_eq!(serde_json::json!(names), *value, "{pin:?}");
-                if pin.entry == "symcrys" {
-                    let c = class(key()).unwrap();
-                    assert_eq!(c.lattice_systems(), magnetic().lattice_systems());
-                }
                 compared[2] += 1;
             }
             "latticeBasis" => {
-                let s = setting(magnetic(), &args[1]);
+                let s = setting(group(key()), &args[1]);
                 assert!(close(&s.lattice_basis(), value), "{pin:?}");
-                if pin.entry == "symcrys" {
-                    let c = class(key()).unwrap();
-                    let cs = c.setting(s.index()).unwrap();
-                    assert_eq!(cs.lattice_basis(), s.lattice_basis());
-                }
                 compared[3] += 1;
             }
             _ => {}
         }
     }
-    assert_eq!(compared, [2, 2, 32 + 122, 63 + 249]);
+    assert_eq!(compared, [1, 1, 122, 249]);
+}
+
+#[test]
+fn a_crystal_class_has_the_lattice_systems_and_bases_of_its_white_group() {
+    for &c in CrystalClass::ALL {
+        let white = MagneticPointGroup::White(c);
+        assert_eq!(c.lattice_systems(), white.lattice_systems(), "{c}");
+        for s in c.settings() {
+            let w = white.setting(s.index()).unwrap();
+            assert_eq!(s.lattice_basis(), w.lattice_basis(), "{c} {}", s.index());
+        }
+    }
 }

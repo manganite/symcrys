@@ -1,11 +1,13 @@
 //! Operations change with the coordinate system as symcrys pins (`api.pins.json`, numbers rounded
-//! to 12 decimals): the operations of the pins of `changeOfCoordinates` of the three entry points,
-//! W′ exact, w′ unreduced, the time reversal kept.
+//! to 12 decimals): the operations of the pins of `changeOfCoordinates` of `symcrys/magnetic` and
+//! `symcrys/plane`, W′ exact, w′ unreduced, the time reversal kept. The entry point `symcrys` is
+//! replayed by `api_pins.rs`.
 
 mod common;
 
+use common::compat::same;
 use common::pins::{Outcome, api_pins};
-use serde_json::Value;
+use serde_json::{Value, json};
 use symcrys_next::{
     AffineOp, CoordinateChange, Magnetic, Matrix, Rational, TimeReversal, Tolerance, Vector,
 };
@@ -27,11 +29,6 @@ fn integers<const N: usize>(v: &Value) -> Matrix<i64, N> {
         let row = rows[i].as_array().expect("a row");
         std::array::from_fn(|j| row[j].as_i64().expect("an integer"))
     }))
-}
-
-/// Equal to the pinned value, which is rounded to 12 decimals.
-fn close(actual: f64, pinned: f64) -> bool {
-    (actual - pinned).abs() <= 1e-12 * pinned.abs().max(1.0)
 }
 
 /// An operation of a pin: `matrix`, `translation` (0 where absent; the pinned inputs are exact
@@ -73,7 +70,7 @@ fn check<const N: usize, T: TimeReversal>(
             w.components()
                 .iter()
                 .zip(pinned_w)
-                .all(|(&a, b)| close(a, b)),
+                .all(|(&a, b)| same(&json!(a), &json!(b))),
             "{g}: {w:?} against {pinned_w:?}"
         );
         assert_eq!(changed.time_reversal(), reversal(p), "{g}");
@@ -97,7 +94,7 @@ fn operations_change_as_pinned() {
             panic!("a pinned change of operations without an answer: {args:?}");
         };
         operations += match pin.entry.as_str() {
-            "symcrys" => check::<3, _>(args, expected, |_| symcrys_next::NonMagnetic),
+            "symcrys" => continue,
             "symcrys/magnetic" => check::<3, _>(args, expected, |v| {
                 Magnetic(v.get("timeReversal").is_some_and(|t| t.as_bool().unwrap()))
             }),
@@ -106,5 +103,5 @@ fn operations_change_as_pinned() {
         };
         pins += 1;
     }
-    assert_eq!((pins, operations), (4, 48 + 48 + 12 + 8));
+    assert_eq!((pins, operations), (3, 48 + 12 + 8));
 }

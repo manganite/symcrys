@@ -81,7 +81,8 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   names in lower case (`["sphenoid", "dome", "dihedron"]`), where symcrys gives the printed text
   (`Sphenoid, dome, or dihedron`). The kind of a form is decided exactly, in a rational metric of
   its crystal family, where symcrys compares unit normals in floating point; the kinds are the
-  same. Covered by `crates/symcrys-next/tests/crystal_forms_pins.rs`.
+  same. Covered by `crates/symcrys-next/tests/crystal_forms_pins.rs` and
+  `crates/symcrys-next/tests/api_pins.rs`.
 
 - `residual_operations_of` gives the indices of the kept operations; symcrys gives them with the
   kept records. A matrix that is no operation of a lattice (det W ≠ ±1, or not integer) cannot
@@ -331,6 +332,10 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   setting, with a `Tolerance<Directions>`. symcrys refuses `orbit(key, { cartesian })` and asks for
   `orbitOf` with the operations of the key; the crate gives the orbit, as `orbitOf` of those
   operations gives it. Covered by `crates/symcrys-next/tests/cartesian_directions_audit.rs`.
+- `TENSOR_PROPERTIES` of symcrys gives each property with its specification and a description in
+  words; the crate gives the specification (`TensorProperty::spec`, `MagneticTensorProperty::spec`)
+  and holds no description, which is presentation and stays in the applications (GUIDE.md §1).
+  Covered by `crates/symcrys-next/tests/api_pins.rs`.
 - The setting a symbol names (`setting_named`, `setting_named_with_axes`,
   `setting_named_with_unique_axis`) reads the symbol as reading the group does:
   a Shubnikov symbol that reads as another group in Hermann–Mauguin is refused,

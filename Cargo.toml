@@ -22,7 +22,8 @@ similar_names = "allow"
 
 [workspace.dependencies]
 proptest = { version = "1", default-features = false, features = ["std"] }
-serde_json = "1"
+# `float_roundtrip`: the pins are read as the doubles they write, not rounded once more.
+serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [package]
 name = "symcrys"
