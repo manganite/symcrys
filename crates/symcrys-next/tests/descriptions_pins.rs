@@ -1,11 +1,12 @@
-//! The descriptions of the operations and the symmetry directions give what symcrys gives: every
-//! pin of `describeOperations` and `symmetryDirections` of both point-group entry points (the
-//! setting chosen by index or unique axis), and `LATTICE_SYMMETRY_DIRECTIONS`. Not compared here:
-//! the Cartesian unit vectors of the axes and directions, which need a lattice basis.
+//! The descriptions of the operations and the symmetry directions of the magnetic point groups give
+//! what symcrys gives: every pin of `describeOperations` and `symmetryDirections` of
+//! `symcrys/magnetic` (the setting chosen by index or unique axis), and its
+//! `LATTICE_SYMMETRY_DIRECTIONS`. Not compared here: the Cartesian unit vectors of the axes and
+//! directions, which need a lattice basis. The entry point `symcrys` is replayed by `api_pins.rs`.
 
 mod common;
 
-use common::keys::{class, find_group};
+use common::keys::find_group;
 use common::pins::{Outcome, api_pins};
 use serde_json::{Value, json};
 use symcrys_next::{
@@ -13,7 +14,7 @@ use symcrys_next::{
     UniqueAxis, lattice_symmetry_directions,
 };
 
-fn description(d: &OperationDescription, magnetic: bool) -> Value {
+fn description(d: &OperationDescription) -> Value {
     let kind = match d.kind {
         OperationKind::Identity => "identity",
         OperationKind::Inversion => "inversion",
@@ -28,9 +29,7 @@ fn description(d: &OperationDescription, magnetic: bool) -> Value {
     if let Some(sense) = d.sense {
         v["sense"] = json!(if sense == Sense::Plus { "+" } else { "-" });
     }
-    if magnetic {
-        v["timeReversal"] = json!(d.reverses_time);
-    }
+    v["timeReversal"] = json!(d.reverses_time);
     v
 }
 
@@ -74,14 +73,12 @@ fn without_cartesian(mut v: Value) -> Value {
 }
 
 #[test]
-fn every_pinned_description_and_symmetry_direction_is_that_of_symcrys() {
+fn every_pinned_description_and_symmetry_direction_of_a_magnetic_group_is_that_of_symcrys() {
     let mut counts = std::collections::BTreeMap::<(String, String), usize>::new();
     for pin in api_pins() {
-        let magnetic = match pin.entry.as_str() {
-            "symcrys" => false,
-            "symcrys/magnetic" => true,
-            _ => continue,
-        };
+        if pin.entry != "symcrys/magnetic" {
+            continue;
+        }
         if !matches!(
             pin.name.as_str(),
             "describeOperations" | "symmetryDirections"
@@ -105,36 +102,16 @@ fn every_pinned_description_and_symmetry_direction_is_that_of_symcrys() {
                 other => panic!("no unique axis {other}"),
             });
         let index = options.get("setting").and_then(Value::as_u64);
-        let got: Value = if magnetic {
-            let g = find_group(key).unwrap();
-            let s = match (index, unique) {
-                (Some(i), _) => g.setting(usize::try_from(i).unwrap()).unwrap(),
-                (None, Some(u)) => g.setting_with_unique_axis(u).unwrap(),
-                _ => panic!("{key}: no setting"),
-            };
-            if pin.name == "describeOperations" {
-                s.describe_operations()
-                    .iter()
-                    .map(|d| description(d, true))
-                    .collect()
-            } else {
-                s.symmetry_directions().iter().map(position).collect()
-            }
+        let g = find_group(key).unwrap();
+        let s = match (index, unique) {
+            (Some(i), _) => g.setting(usize::try_from(i).unwrap()).unwrap(),
+            (None, Some(u)) => g.setting_with_unique_axis(u).unwrap(),
+            _ => panic!("{key}: no setting"),
+        };
+        let got: Value = if pin.name == "describeOperations" {
+            s.describe_operations().iter().map(description).collect()
         } else {
-            let c = class(key).unwrap();
-            let s = match (index, unique) {
-                (Some(i), _) => c.setting(usize::try_from(i).unwrap()).unwrap(),
-                (None, Some(u)) => c.setting_with_unique_axis(u).unwrap(),
-                _ => panic!("{key}: no setting"),
-            };
-            if pin.name == "describeOperations" {
-                s.describe_operations()
-                    .iter()
-                    .map(|d| description(d, false))
-                    .collect()
-            } else {
-                s.symmetry_directions().iter().map(position).collect()
-            }
+            s.symmetry_directions().iter().map(position).collect()
         };
         assert_eq!(got, pinned, "{} {} {key} {options}", pin.entry, pin.name);
         *counts
@@ -142,13 +119,6 @@ fn every_pinned_description_and_symmetry_direction_is_that_of_symcrys() {
             .or_default() += 1;
     }
     let n = |e: &str, name: &str| counts[&(e.to_string(), name.to_string())];
-    assert_eq!(
-        [
-            n("symcrys", "describeOperations"),
-            n("symcrys", "symmetryDirections")
-        ],
-        [50, 59]
-    );
     assert_eq!(
         [
             n("symcrys/magnetic", "describeOperations"),
@@ -160,31 +130,33 @@ fn every_pinned_description_and_symmetry_direction_is_that_of_symcrys() {
 
 #[test]
 fn the_lattice_symmetry_directions_are_those_of_symcrys() {
-    for entry in ["symcrys", "symcrys/magnetic"] {
-        let pin = api_pins()
-            .into_iter()
-            .find(|p| p.entry == entry && p.name == "LATTICE_SYMMETRY_DIRECTIONS")
-            .unwrap();
-        let Outcome::Value(pinned) = &pin.outcome else {
-            panic!()
-        };
-        for (family, system) in [
-            ("triclinic", CrystalSystem::Triclinic),
-            ("monoclinic", CrystalSystem::Monoclinic),
-            ("orthorhombic", CrystalSystem::Orthorhombic),
-            ("tetragonal", CrystalSystem::Tetragonal),
-            ("hexagonal", CrystalSystem::Hexagonal),
-            ("cubic", CrystalSystem::Cubic),
-        ] {
-            let got: Value = lattice_symmetry_directions(system)
-                .iter()
-                .map(|set| set.iter().map(|d| json!(d.0)).collect::<Vec<_>>())
-                .collect();
-            assert_eq!(got, pinned[family], "{family}");
-        }
-        assert_eq!(
-            lattice_symmetry_directions(CrystalSystem::Trigonal),
-            lattice_symmetry_directions(CrystalSystem::Hexagonal)
-        );
+    let pin = api_pins()
+        .into_iter()
+        .find(|p| p.entry == "symcrys/magnetic" && p.name == "LATTICE_SYMMETRY_DIRECTIONS")
+        .unwrap();
+    let Outcome::Value(pinned) = &pin.outcome else {
+        panic!()
+    };
+    for (family, system) in [
+        ("triclinic", CrystalSystem::Triclinic),
+        ("monoclinic", CrystalSystem::Monoclinic),
+        ("orthorhombic", CrystalSystem::Orthorhombic),
+        ("tetragonal", CrystalSystem::Tetragonal),
+        ("hexagonal", CrystalSystem::Hexagonal),
+        ("cubic", CrystalSystem::Cubic),
+    ] {
+        let got: Value = lattice_symmetry_directions(system)
+            .iter()
+            .map(|set| set.iter().map(|d| json!(d.0)).collect::<Vec<_>>())
+            .collect();
+        assert_eq!(got, pinned[family], "{family}");
     }
+}
+
+#[test]
+fn the_trigonal_and_the_hexagonal_system_have_the_same_lattice_symmetry_directions() {
+    assert_eq!(
+        lattice_symmetry_directions(CrystalSystem::Trigonal),
+        lattice_symmetry_directions(CrystalSystem::Hexagonal)
+    );
 }

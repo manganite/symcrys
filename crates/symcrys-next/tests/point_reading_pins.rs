@@ -1,6 +1,6 @@
-//! Reading the symbols of the point groups gives what symcrys gives: the pins of `findPointGroup`,
-//! `isPointGroupKey` and `operations` with a setting chosen by its symbol, of the entry points
-//! `symcrys` (read as crystal classes) and `symcrys/magnetic` (read as magnetic point groups).
+//! Reading the symbols of the magnetic point groups gives what symcrys gives: the pins of
+//! `findPointGroup`, `isPointGroupKey` and `operations` with a setting chosen by its symbol, of the
+//! entry point `symcrys/magnetic`. The entry point `symcrys` is replayed by `api_pins.rs`.
 
 mod common;
 
@@ -9,11 +9,11 @@ use std::str::FromStr;
 use common::pins::{ApiPin, Outcome, api_pins};
 use serde_json::Value;
 use symcrys_next::{
-    CatalogueKey, CrystalClass, LatticeAxes, PointOp, Setting, TimeReversal, UniqueAxis,
+    CatalogueKey, LatticeAxes, PointOp, Setting, TimeReversal, UniqueAxis,
     magnetic::MagneticPointGroup,
 };
 
-/// A family of keys as an entry point of symcrys reads them.
+/// A family of keys as an entry point of symcrys reads them: the magnetic point groups here.
 trait Entry: CatalogueKey + FromStr + ToString
 where
     Setting<Self>: FromStr,
@@ -25,28 +25,6 @@ where
     fn unique_axis(setting: Setting<Self>) -> Option<UniqueAxis>;
     fn operations(setting: Setting<Self>) -> &'static [PointOp<3, Self::Reversal>];
     fn symbols(setting: Setting<Self>) -> [&'static str; 2];
-}
-
-impl Entry for CrystalClass {
-    type Reversal = symcrys_next::NonMagnetic;
-    fn with_axes(self, axes: LatticeAxes) -> Setting<Self> {
-        self.setting_with_axes(axes).unwrap()
-    }
-    fn with_unique_axis(self, axis: UniqueAxis) -> Setting<Self> {
-        self.setting_with_unique_axis(axis).unwrap()
-    }
-    fn axes(s: Setting<Self>) -> Option<LatticeAxes> {
-        s.axes()
-    }
-    fn unique_axis(s: Setting<Self>) -> Option<UniqueAxis> {
-        s.unique_axis()
-    }
-    fn operations(s: Setting<Self>) -> &'static [PointOp<3, Self::Reversal>] {
-        s.operations()
-    }
-    fn symbols(s: Setting<Self>) -> [&'static str; 2] {
-        [s.symbol(), s.full_symbol()]
-    }
 }
 
 impl Entry for MagneticPointGroup {
@@ -199,7 +177,6 @@ where
 
 #[test]
 fn every_pinned_reading_of_a_symbol_is_that_of_symcrys() {
-    assert_eq!(compare::<CrystalClass>("symcrys"), [45, 32, 50]);
     assert_eq!(
         compare::<MagneticPointGroup>("symcrys/magnetic"),
         [165, 122, 206]

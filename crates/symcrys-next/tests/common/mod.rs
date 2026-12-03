@@ -1,8 +1,10 @@
 //! Readers of the shared test data: print transcriptions under `references/` and pins and fixtures
-//! under `tests/pins/` of the repository. Each test binary uses part of them.
+//! under `tests/pins/` of the repository, and the layer that replays the API pins through the
+//! crate (`compat`). Each test binary uses part of them.
 
 #![allow(dead_code)]
 
+pub mod compat;
 pub mod keys;
 pub mod markdown;
 pub mod pins;
