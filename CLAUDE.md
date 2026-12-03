@@ -104,10 +104,11 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
 - **Actions minutes are limited** (a private repository). The gates run locally before a push, as
   far as the local toolchains allow (`msrv` otherwise in CI); a branch of a pull request is pushed
   once per round of work or of review, not after every commit. CI runs on pull requests and on
-  demand; on `main` only where the dependencies or the workflow change, which renews the caches
-  the pull requests read, since a pull request is merged only up to date with `main` (after a new
-  stable Rust, a run on demand on `main` renews them). A newer push cancels the run it makes
-  obsolete. `coverage` is a workflow of its own, run on demand.
+  demand. On `main` it runs only where the dependencies or the workflow change, to renew the
+  caches the pull requests read; a pull request is merged only up to date with `main`, so its run
+  already tested the merged code. After a new stable Rust or a week without CI, a run on demand on
+  `main` renews the caches. A newer push cancels the run it makes obsolete. `coverage` is a
+  workflow of its own, run on demand.
 - **Review by an independent agent** on every pull request, before it is merged or reported to
   the maintainer: an agent that does not know the work gets only repository, branch and purpose,
   and checks the diff for errors, edge cases, contradictions with `GUIDE.md` and this file, and

@@ -1,7 +1,7 @@
 name: CI
 
-# When CI runs: CLAUDE.md, "Git and pull requests". On `main` only where the dependencies, the
-# toolchain's manifest or this workflow change, which renews the caches the pull requests use.
+# When CI runs: CLAUDE.md, "Git and pull requests". On `main` only where the manifests, the
+# lockfile or this workflow change, which renews the caches the pull requests read.
 on:
   pull_request:
   push:
