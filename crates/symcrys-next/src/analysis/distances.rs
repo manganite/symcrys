@@ -710,10 +710,8 @@ impl Setting<FriezeGroup> {
     /// # Errors
     ///
     /// [`Error::NotFinite`] for a coordinate in floating point that is not finite;
-    /// [`Error::Overflow`] where an exact distance or point does not fit;
-    /// [`Error::OutOfRange`] where a distance in floating point is not zero and rounds to zero
-    /// (a point within the subnormal range of a line). A coordinate of a nearest point is rounded
-    /// to the nearest double, which below the subnormal range is 0.
+    /// [`Error::Overflow`] where an exact distance or point does not fit. A coordinate of a
+    /// nearest point is rounded to the nearest double, which below the subnormal range is 0.
     pub fn wyckoff_distances<P: super::Point<2>>(
         self,
         point: P,
