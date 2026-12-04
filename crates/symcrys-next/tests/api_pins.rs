@@ -142,6 +142,7 @@ fn every_pin_of_a_mapped_entry_point_agrees_or_is_listed() {
     assert_eq!(replayed, mapped);
     let exports = |entry: &str| counts.keys().filter(|(e, _)| *e == entry).count();
     assert_eq!(exports("symcrys"), 58);
+    assert_eq!(exports("symcrys/magnetic"), 57);
 }
 
 #[test]
@@ -380,8 +381,86 @@ fn the_magnetic_layer_takes_time_reversal_and_reads_options_as_the_crystal_class
         ),
         Some(Answer::Value(json!({ "key": "11'", "setting": 1 })))
     );
-    assert!(matches!(
+    assert_eq!(
         magnetic("operations", json!(["21'", { "settng": 1 }])),
-        Some(Answer::Error(_))
+        Some(Answer::Error(
+            "operations takes the options setting, axes, uniqueAxis, not \"settng\"".into()
+        ))
+    );
+    // Time reversal is required where symcrys requires it, optional where it may be left out, and
+    // given for every operation of a change of coordinates or for none.
+    assert!(matches!(
+        magnetic("pointGroupOf", json!([[{ "cartesian": identity }]])),
+        Some(Answer::Error(m)) if m.starts_with("Operation 0: timeReversal must be true or false, not undefined")
     ));
+    assert!(matches!(
+        magnetic("orbitOf", json!([[{ "cartesian": identity }], [1, 0, 0]])),
+        Some(Answer::Value(_))
+    ));
+    assert_eq!(
+        magnetic(
+            "orbitOf",
+            json!([[{ "cartesian": identity, "timeReversal": null }], [1, 0, 0]])
+        ),
+        Some(Answer::Error(
+            "orbitOf: operation 0: timeReversal must be true, false or absent, not null".into()
+        ))
+    );
+    let change = json!({ "linearPart": identity });
+    assert_eq!(
+        magnetic(
+            "changeOfCoordinates",
+            json!([change, { "operations": [
+                { "matrix": identity, "timeReversal": true },
+                { "matrix": identity }
+            ] }])
+        ),
+        Some(Answer::Error(
+            "changeOfCoordinates: operation 0 has timeReversal and operation 1 has not: give \
+             timeReversal for every operation or for none"
+                .into()
+        ))
+    );
+    // A Voigt array of a named property without factors is the recorded deviation.
+    assert_eq!(
+        magnetic("toVoigt", json!([vec![0; 27], "piezomagnetic"])),
+        Some(Answer::Deviation("A tensor is a value checked once"))
+    );
+}
+
+#[test]
+fn the_pins_give_the_operations_and_generators_of_every_setting_of_every_point_group() {
+    use symcrys_next::magnetic::MagneticPointGroup;
+    use symcrys_next::{CatalogueKey, CrystalClass};
+    let covered = |entry: &str, name: &str| -> BTreeSet<(String, u64)> {
+        api_pins()
+            .into_iter()
+            .filter(|p| p.entry == entry && p.name == name)
+            .filter_map(|p| {
+                let args = p.args?;
+                Some((args[0].as_str()?.to_string(), args[1]["setting"].as_u64()?))
+            })
+            .collect()
+    };
+    let classes: BTreeSet<(String, u64)> = CrystalClass::ALL
+        .iter()
+        .flat_map(|c| {
+            c.settings()
+                .iter()
+                .map(|s| (c.to_string(), s.index() as u64))
+        })
+        .collect();
+    let magnetic: BTreeSet<(String, u64)> = MagneticPointGroup::ALL
+        .iter()
+        .flat_map(|g| {
+            g.settings()
+                .iter()
+                .map(|s| (g.to_string(), s.index() as u64))
+        })
+        .collect();
+    assert_eq!((classes.len(), magnetic.len()), (50, 206));
+    for name in ["operations", "generators"] {
+        assert_eq!(covered("symcrys", name), classes, "{name}");
+        assert_eq!(covered("symcrys/magnetic", name), magnetic, "{name}");
+    }
 }

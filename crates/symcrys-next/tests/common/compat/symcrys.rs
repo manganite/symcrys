@@ -41,7 +41,7 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
             "`TENSOR_PROPERTIES` of symcrys gives each property with its specification",
         )),
         // The catalogue.
-        "isPointGroupKey" => is_point_group_key(a(0)),
+        "isPointGroupKey" => Ok(is_point_group_key(a(0))),
         "findPointGroup" => find_point_group(a(0), a(1)),
         "pointGroup" => key(a(0)).map(point_group),
         "pointGroups" => Ok(CrystalClass::ALL.iter().map(|&c| point_group(c)).collect()),
@@ -188,11 +188,12 @@ fn class_setting(k: &Value, options: &Value) -> Result<Setting<CrystalClass>, An
     setting(key::<CrystalClass>(k)?, options)
 }
 
-fn is_point_group_key(t: &Value) -> Reply {
-    let t = text(t)?;
-    Ok(json!(
-        t.parse::<CrystalClass>().is_ok_and(|c| c.to_string() == t)
-    ))
+/// Whether a value is the key of a class; anything but a string is not.
+fn is_point_group_key(t: &Value) -> Value {
+    json!(
+        t.as_str()
+            .is_some_and(|t| { t.parse::<CrystalClass>().is_ok_and(|c| c.to_string() == t) })
+    )
 }
 
 /// The class a symbol names, with the setting it and the criteria choose: a symbol of a setting,

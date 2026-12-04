@@ -68,8 +68,11 @@ pub fn call(entry: &str, name: &str, args: Option<&[Value]>) -> Option<Answer> {
             }
         }
         "symcrys/magnetic" => {
-            let checked = symcrys::options_of(name).map_or(Ok(()), |(i, keys)| {
-                check_options(name, args.and_then(|a| a.get(i)), keys)
+            // The records first where symcrys checks them first, then the options.
+            let checked = magnetic::records_first(name, args).and_then(|()| {
+                symcrys::options_of(name).map_or(Ok(()), |(i, keys)| {
+                    check_options(name, args.and_then(|a| a.get(i)), keys)
+                })
             });
             match checked {
                 Ok(()) => magnetic::call(name, args)?,
@@ -524,12 +527,13 @@ pub fn key<K: PointFamily>(v: &Value) -> Result<K, Answer>
 where
     Setting<K>: FromStr<Err = Error>,
 {
-    let t = text(v)?;
-    let k: K = t.parse()?;
+    let unknown = || refuse(format!("Unknown point group key: {}", js_json(v)));
+    let t = v.as_str().ok_or_else(unknown)?;
+    let k: K = t.parse().map_err(|_| unknown())?;
     if k.to_string() == t {
         Ok(k)
     } else {
-        Err(refuse(format!("unknown point group key: {t}")))
+        Err(unknown())
     }
 }
 

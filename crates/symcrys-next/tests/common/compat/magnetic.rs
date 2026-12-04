@@ -66,12 +66,11 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
             "`TENSOR_PROPERTIES` of symcrys gives each property with its specification",
         )),
         // The catalogue.
-        "isPointGroupKey" => text(a(0)).map(|t| {
-            json!(
-                t.parse::<MagneticPointGroup>()
-                    .is_ok_and(|g| g.to_string() == t)
-            )
-        }),
+        // Anything but a string is not a key.
+        "isPointGroupKey" => Ok(json!(a(0).as_str().is_some_and(|t| {
+            t.parse::<MagneticPointGroup>()
+                .is_ok_and(|g| g.to_string() == t)
+        }))),
         "findPointGroup" => find_point_group(a(0), a(1)),
         "pointGroup" => key(a(0)).map(point_group),
         "pointGroups" => Ok(MagneticPointGroup::ALL
@@ -240,10 +239,9 @@ fn describe_operations(k: &Value, options: &Value) -> Reply {
     let l = setting_lattice(s);
     s.describe_operations()
         .iter()
-        .zip(s.operations())
-        .map(|(d, op)| {
+        .map(|d| {
             let mut v = description(d, &l)?;
-            v["timeReversal"] = json!(op.reverses_time());
+            v["timeReversal"] = json!(d.reverses_time);
             Ok(v)
         })
         .collect()
@@ -303,24 +301,68 @@ fn orbit(k: &Value, input: &Value, options: &Value) -> Reply {
 
 // --- a caller's Cartesian operations -------------------------------------------------------------
 
-/// The time reversal of an operation record: `false` where it is absent.
-fn time_reversal(o: &Value, i: usize) -> Result<Magnetic, Answer> {
-    match field(o, "timeReversal") {
-        Value::Null => Ok(Magnetic(false)),
-        Value::Bool(t) => Ok(Magnetic(*t)),
+/// A value as symcrys's `shown` writes it: `undefined` for a field that is absent.
+fn shown(v: Option<&Value>) -> String {
+    v.map_or_else(|| "undefined".into(), js_json)
+}
+
+/// The time reversal a record must give, true or false (symcrys `checkTimeReversal`).
+pub fn required_time_reversal(o: &Value, i: usize) -> Result<Magnetic, Answer> {
+    match o.get("timeReversal") {
+        Some(Value::Bool(t)) => Ok(Magnetic(*t)),
         other => Err(refuse(format!(
-            "Operation {i}: timeReversal must be true or false, not {}",
-            js_json(other)
+            "Operation {i}: timeReversal must be true or false, not {}; an operation of the \
+             magnetic API says whether it is combined with time reversal",
+            shown(other)
         ))),
     }
 }
 
-/// A caller's Cartesian operations with their time reversal.
-fn cartesian_operations(v: &Value) -> Result<Vec<CartesianOp<Magnetic>>, Answer> {
+/// The time reversal a record may give: `false` where it is absent, refused where it is neither
+/// true nor false (symcrys `checkOptionalTimeReversal`, `who` the export).
+pub fn optional_time_reversal(o: &Value, i: usize, who: &str) -> Result<Magnetic, Answer> {
+    match o.get("timeReversal") {
+        None => Ok(Magnetic(false)),
+        Some(Value::Bool(t)) => Ok(Magnetic(*t)),
+        other => Err(refuse(format!(
+            "{who}: operation {i}: timeReversal must be true, false or absent, not {}",
+            shown(other)
+        ))),
+    }
+}
+
+/// The records of the exports that check their time reversal before their options
+/// (`residualOperationsOf`, `changeOfCoordinates`).
+pub fn records_first(name: &str, args: Option<&[Value]>) -> Result<(), Answer> {
+    match (name, arg(args, 0), arg(args, 1)) {
+        ("residualOperationsOf", Value::Array(records), _) => records
+            .iter()
+            .enumerate()
+            .try_for_each(|(i, o)| required_time_reversal(o, i).map(|_| ())),
+        ("changeOfCoordinates", _, quantities) => match field(quantities, "operations") {
+            Value::Array(ops) => ops.iter().enumerate().try_for_each(|(i, o)| {
+                optional_time_reversal(o, i, "changeOfCoordinates").map(|_| ())
+            }),
+            _ => Ok(()),
+        },
+        _ => Ok(()),
+    }
+}
+
+/// A caller's Cartesian operations with their time reversal: required, or for `who` (the exports
+/// that take it as optional) `false` where it is absent.
+fn cartesian_operations(
+    v: &Value,
+    who: Option<&str>,
+) -> Result<Vec<CartesianOp<Magnetic>>, Answer> {
     list(v)?
         .iter()
         .enumerate()
         .map(|(i, o)| {
+            let reversal = match who {
+                None => required_time_reversal(o, i)?,
+                Some(who) => optional_time_reversal(o, i, who)?,
+            };
             check_fields(
                 o,
                 &["matrix", "cartesian", "timeReversal"],
@@ -328,18 +370,28 @@ fn cartesian_operations(v: &Value) -> Result<Vec<CartesianOp<Magnetic>>, Answer>
             )?;
             Ok(CartesianOp::new(
                 matrix::<3>(field(o, "cartesian"))?,
-                time_reversal(o, i)?,
+                reversal,
             )?)
         })
         .collect()
 }
 
-/// The group of a caller's operations, made with the tolerance of the options.
-fn group(operations: &Value, options: &Value) -> Result<CartesianGroup<Magnetic>, Answer> {
+/// The group of a caller's operations, made with the tolerance of the options; their time
+/// reversal required, or optional for `who`.
+fn group_of(
+    operations: &Value,
+    options: &Value,
+    who: Option<&str>,
+) -> Result<CartesianGroup<Magnetic>, Answer> {
     Ok(CartesianGroup::new(
-        &cartesian_operations(operations)?,
+        &cartesian_operations(operations, who)?,
         tolerance(options)?,
     )?)
+}
+
+/// The group of a caller's operations, each with its time reversal.
+fn group(operations: &Value, options: &Value) -> Result<CartesianGroup<Magnetic>, Answer> {
+    group_of(operations, options, None)
 }
 
 fn point_group_of(ops: &Value, options: &Value) -> Reply {
@@ -359,7 +411,7 @@ fn point_group_of(ops: &Value, options: &Value) -> Reply {
 /// Each operation of the caller described, with its time reversal, in the caller's order.
 fn describe_operations_of(ops: &Value, options: &Value) -> Reply {
     let t = tolerance(options)?;
-    cartesian_operations(ops)?
+    cartesian_operations(ops, None)?
         .iter()
         .enumerate()
         .map(|(i, op)| {
@@ -381,14 +433,14 @@ fn describe_operations_of(ops: &Value, options: &Value) -> Reply {
                 e => e,
             })?;
             let mut v = cartesian_description(&d);
-            v["timeReversal"] = json!(op.reverses_time());
+            v["timeReversal"] = json!(d.reverses_time);
             Ok(v)
         })
         .collect()
 }
 
 fn site_symmetry_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
-    let g = group(ops, options)?;
+    let g = group_of(ops, options, Some("siteSymmetryOf"))?;
     let s = g.site_symmetry(&Vector::new(numbers(direction)?), tolerance(options)?)?;
     Ok(json!({
         "operations": s.operations,
@@ -399,7 +451,7 @@ fn site_symmetry_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
 }
 
 fn orbit_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
-    let g = group(ops, options)?;
+    let g = group_of(ops, options, Some("orbitOf"))?;
     let orbit = g.orbit(&Vector::new(numbers(direction)?), tolerance(options)?)?;
     Ok(orbit
         .iter()
@@ -418,7 +470,7 @@ fn residual_operations(ops: &Value, basis: &Value, options: &Value) -> Reply {
             PointOp::new(
                 Matrix::new(integer_matrix::<3>(matrix)?),
                 (),
-                time_reversal(o, i)?,
+                required_time_reversal(o, i)?,
             )
             .map_err(|e| match e {
                 symcrys_next::Error::NotUnimodular { determinant } => Answer::Error(format!(
@@ -457,7 +509,15 @@ fn spec(v: &Value) -> Result<MagneticTensorSpec, Answer> {
             text(field(v, "kind"))?.parse::<TensorKind>()?,
             text(field(v, "intrinsic"))?.parse::<IntrinsicSymmetry>()?,
         )?,
-        text(field(v, "timeParity"))?.parse()?,
+        match v.get("timeParity") {
+            Some(Value::String(p)) => p.parse()?,
+            other => {
+                return Err(refuse(format!(
+                    "The time parity of a tensor is 'even' or 'odd', not {}",
+                    shown(other)
+                )));
+            }
+        },
     ))
 }
 
@@ -536,7 +596,18 @@ fn rotate_tensors(ts: &Value, r: &Value, s: &Value, options: &Value) -> Reply {
         .collect()
 }
 
+/// A Voigt array of a named property without factors: symcrys supplies the factors of the property
+/// (`[2]` for `piezomagnetic`), the crate takes them always (a recorded deviation).
+fn factors_supplied(s: &Value, options: &Value) -> Option<Answer> {
+    let named = s.as_str()?.parse::<MagneticTensorProperty>().ok()?;
+    (field(options, "factors").is_null() && named.voigt_factors().is_some())
+        .then_some(Answer::Deviation("A tensor is a value checked once"))
+}
+
 fn to_voigt(t: &Value, s: &Value, options: &Value) -> Reply {
+    if let Some(deviation) = factors_supplied(s, options) {
+        return Err(deviation);
+    }
     let spec = spec(s)?.spec();
     let t = Tensor::new(
         spec,
@@ -550,6 +621,9 @@ fn to_voigt(t: &Value, s: &Value, options: &Value) -> Reply {
 }
 
 fn from_voigt(v: &Value, s: &Value, options: &Value) -> Reply {
+    if let Some(deviation) = factors_supplied(s, options) {
+        return Err(deviation);
+    }
     let t = Tensor::from_voigt(
         spec(s)?.spec(),
         &voigt(v)?,
@@ -629,19 +703,30 @@ fn change_of_coordinates(transformation: &Value, quantities: &Value, options: &V
                 let op = AffineOp::new(
                     Matrix::new(integer_matrix::<3>(field(o, "matrix"))?),
                     Vector::new([w[0], w[1], w[2]]),
-                    time_reversal(o, n)?,
+                    optional_time_reversal(o, n, WHO)?,
                 )?;
                 let changed = op.transformed(&change)?;
                 let mut v = json!({
                     "matrix": changed.linear_part().rows(),
                     "translation": changed.translation_part().map(Rational::to_f64).components(),
                 });
-                if field(o, "timeReversal") != &Value::Null {
+                if o.get("timeReversal").is_some() {
                     v["timeReversal"] = json!(changed.reverses_time());
                 }
                 Ok(v)
             })
             .collect::<Result<Value, Answer>>()?;
+        // Time reversal for every operation or for none, checked after the change.
+        let given = |o: &Value| o.get("timeReversal").is_some();
+        if let (Some(with), Some(without)) = (
+            ops.iter().position(given),
+            ops.iter().position(|o| !given(o)),
+        ) {
+            return Err(refuse(format!(
+                "{WHO}: operation {with} has timeReversal and operation {without} has not: give \
+                 timeReversal for every operation or for none"
+            )));
+        }
     }
     Ok(out)
 }
