@@ -22,9 +22,9 @@ const NOT_MAPPED: [&str; 0] = [];
 
 /// The pins whose difference from symcrys `tests/pins/DEVIATIONS.md` records: entry point,
 /// export, number of pins. Of the plane: the point of `p4gm` on the boundary of its tolerance
-/// (`siteSymmetry`, `orbit`, `wyckoffPosition`); for `wyckoffDistances` the seven points at
-/// 0.5,0 where two points of a position are equally near, of which symcrys names another than the
-/// least in four, and the basis too oblique for doubles.
+/// (`siteSymmetry`, `orbit`, `wyckoffPosition`); for `wyckoffDistances` the four pins at 0.5,0
+/// where points of a position are equally near and symcrys names another than the least, and the
+/// basis too oblique for doubles.
 const DEVIATIONS: [(&str, &str, usize); 8] = [
     ("symcrys", "CRYSTAL_FORM_TYPES", 1),
     ("symcrys", "TENSOR_PROPERTIES", 1),

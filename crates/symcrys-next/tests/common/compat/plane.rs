@@ -39,8 +39,6 @@ pub mod deviation {
     /// The Wyckoff distances.
     pub const DISTANCES: &str =
         "`wyckoffDistances` of a plane group is `wyckoff_distances` of its setting";
-    /// An operation changed with the coordinate system.
-    pub const OPERATION: &str = "An operation (`SymOp`) has an integer matrix W";
 }
 
 /// The largest coordinate of a point of the plane symcrys takes, in magnitude (`MAX_COORDINATE`).

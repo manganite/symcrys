@@ -267,6 +267,14 @@ impl LatticeSystem {
     /// assert_eq!(LatticeSystem::Hexagonal.holohedry(), CrystalClass::_6OverMmm);
     /// ```
     ///
+    /// A crystal system has no holohedry of its own (the trigonal system has two lattice systems),
+    /// so the call does not compile:
+    ///
+    /// ```compile_fail
+    /// use symcrys_next::CrystalSystem;
+    /// let _ = CrystalSystem::Trigonal.holohedry();
+    /// ```
+    ///
     /// # Panics
     ///
     /// Where no class or more than one of the highest order acts on the lattices of the system, a

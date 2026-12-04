@@ -4,7 +4,7 @@ use crate::group::AffineGroup;
 use crate::lattice::{Hkl, Uvw};
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic};
-use crate::tolerances::{Points, Tolerance};
+use crate::tolerances::{CALLER_GROUP_ORDER, Points, Tolerance};
 
 fn r(n: i64, d: i64) -> Rational {
     Rational::new(n, d).unwrap()
@@ -95,6 +95,65 @@ fn a_direction_and_an_edge_are_moved_by_the_linear_parts_alone() {
         c2mm.site_symmetry(Uvw([0, 0])),
         Err(Error::ZeroVector {
             operation: "site symmetry and orbit"
+        })
+    );
+}
+
+#[test]
+fn a_list_that_is_not_the_whole_group_is_closed_and_indexed_by_its_reduced_operations() {
+    let identity = op([[1, 0], [0, 1]], [Rational::ZERO; 2]);
+    let mirror = op([[-1, 0], [0, 1]], [Rational::ZERO; 2]);
+    let glide = op([[-1, 0], [0, 1]], [r(1, 2), Rational::ZERO]);
+    // The mirror and the glide close with the translation 1/2,0 into four elements modulo ℤ²;
+    // symcrys indexes a direction into the caller's three (0, 1, 2).
+    let group = AffineGroup::new(&[identity, mirror, glide]).unwrap();
+    assert!(!group.is_complete());
+    assert_eq!(group.reduced_operations().len(), 4);
+    assert_eq!(
+        group.site_symmetry(Uvw([0, 1])).unwrap().operations,
+        [0, 1, 2, 3]
+    );
+    // A list that repeats an operation is the group of its distinct elements.
+    let twofold = op([[-1, 0], [0, -1]], [Rational::ZERO; 2]);
+    let group = AffineGroup::new(&[identity, twofold, twofold]).unwrap();
+    assert!(!group.is_complete());
+    let site = group.site_symmetry(Uvw([0, 1])).unwrap();
+    assert_eq!((site.operations, site.multiplicity), (vec![0], 2));
+    // The orbit names each distinct element once, where symcrys names the twofold rotation twice
+    // ([1, 2]); and the identity given twice is one element, where symcrys keeps both ([0, 1]).
+    assert_eq!(group.orbit(Uvw([0, 1])).unwrap()[1].operations, [1]);
+    let twice = AffineGroup::new(&[identity, identity, twofold]).unwrap();
+    assert_eq!(twice.site_symmetry(Uvw([0, 1])).unwrap().operations, [0]);
+    // The empty list is the group 1: its identity has the index 0, where symcrys gives none.
+    let one = AffineGroup::new(&[]).unwrap();
+    assert_eq!(one.site_symmetry(Uvw([0, 1])).unwrap().operations, [0]);
+    assert_eq!(
+        one.site_symmetry(Vector::new([r(1, 3), r(1, 5)]))
+            .unwrap()
+            .operations,
+        [0]
+    );
+    assert_eq!(one.orbit(Hkl([1, 2])).unwrap()[0].operations, [0]);
+}
+
+#[test]
+fn a_whole_group_of_more_elements_than_the_bound_is_refused() {
+    // The 288 operations of 2 with the translations i/12, j/12: a whole group, each element
+    // once modulo ℤ², which symcrys's `siteSymmetryOf` and `orbitOf` take.
+    let twelfths: Vec<Rational> = (0..12).map(|n| r(n, 12)).collect();
+    let mut list = Vec::new();
+    for w in [[[1, 0], [0, 1]], [[-1, 0], [0, -1]]] {
+        for x in &twelfths {
+            for y in &twelfths {
+                list.push(op(w, [*x, *y]));
+            }
+        }
+    }
+    assert_eq!(list.len(), 288);
+    assert_eq!(
+        AffineGroup::new(&list).map(|_| ()),
+        Err(Error::OrderExceeded {
+            bound: CALLER_GROUP_ORDER
         })
     );
 }

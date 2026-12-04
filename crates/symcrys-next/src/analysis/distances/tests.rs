@@ -133,6 +133,37 @@ fn a_basis_too_oblique_for_doubles_is_reduced_exactly() {
 }
 
 #[test]
+fn edges_that_differ_by_more_than_two_to_the_two_thousand_give_their_distances() {
+    // a = 10³⁰⁸, b = 5·10⁻³²⁴: symcrys refuses edges that differ beyond 2²⁰⁰⁰ for a group with
+    // more than the general position. The distance to a twofold point is 10³⁰⁸·|Δx|: 0.1 to the
+    // points on x = 0 (a, b), 0.4 to those on x = 1/2 (c, d).
+    let p2 = PlaneGroup::P2.default_setting();
+    let uneven = Lattice::new(Matrix::new([[1e308, 0.0], [0.0, 5e-324]])).unwrap();
+    let found = p2
+        .wyckoff_distances_with(
+            Vector::new([0.1, 0.2]),
+            &WyckoffDistanceOptions::default().basis(uneven),
+        )
+        .unwrap();
+    let expected = [
+        ('e', 0.0),
+        ('d', 4e307),
+        ('c', 4e307),
+        ('b', 1e307),
+        ('a', 1e307),
+    ];
+    assert_eq!(found.len(), expected.len());
+    for (d, (letter, distance)) in found.iter().zip(expected) {
+        assert_eq!(d.position.letter(), letter);
+        assert!(
+            (d.distance - distance).abs() <= 1e-15 * distance,
+            "{letter}: {}",
+            d.distance
+        );
+    }
+}
+
+#[test]
 fn cells_of_edges_near_either_end_of_the_range_give_finite_distances() {
     let p4 = PlaneGroup::P4.default_setting();
     let point = Vector::new([0.3, 0.1]);

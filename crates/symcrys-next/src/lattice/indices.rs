@@ -3,9 +3,10 @@
 //! Planes (hkl) and directions `[uvw]` are integer triples; for hexagonal axes a plane has the four
 //! indices (hkil) with i = −(h + k) and a direction the four `[UVTW]` with U = (2u − v)/3,
 //! V = (2v − u)/3, T = −(U + V), W = w, scaled to the smallest integers (Frank,
-//! _Acta Cryst._ **18**, 862 (1965), Eqs. (19)–(22), p. 864). Every value is computed exactly;
-//! an index of magnitude 2⁶³ (`i64::MIN`) is refused as input and never returned, and a result
-//! that does not fit is [`Error::Overflow`].
+//! _Acta Cryst._ **18**, 862 (1965), Eqs. (19)–(22), p. 864). Every value is computed exactly,
+//! with intermediate values in `i128`; an index of magnitude 2⁶³ (`i64::MIN`) is never returned
+//! and is refused as input, except by [`reduce_indices`], which divides it by the greatest common
+//! divisor first; a result that does not fit is [`Error::Overflow`].
 
 use std::fmt;
 use std::str::FromStr;
@@ -694,6 +695,34 @@ mod tests {
         assert_eq!(
             direction_to_four_indices(Uvw([big, big, 0])),
             Ok([1, 1, -2, 0])
+        );
+    }
+
+    #[test]
+    fn the_index_functions_compute_exactly_beyond_two_to_the_fifty_three() {
+        // symcrys refuses an index or a value on the way of 2⁵³ or more in magnitude in each of
+        // these.
+        let p = |e: u32| 1_i64 << e;
+        assert_eq!(
+            zone_axis(Hkl([p(30), 1, 0]), Hkl([0, p(30), 1])),
+            Ok(Some(Uvw([1, -p(30), p(60)])))
+        );
+        assert_eq!(
+            plane_to_four_indices(Hkl([p(52), p(52), 0])),
+            Ok([p(52), p(52), -p(53), 0])
+        );
+        assert_eq!(
+            plane_from_four_indices([p(61), p(61), -p(62), 1]),
+            Ok(Hkl([p(61), p(61), 1]))
+        );
+        assert_eq!(reduce_indices([p(53), 2, 0]), Ok([p(52), 1, 0]));
+        assert_eq!(
+            direction_to_four_indices(Uvw([p(60), 0, 1])),
+            Ok([p(61), -p(60), -p(60), 3])
+        );
+        assert_eq!(
+            direction_from_four_indices([p(60), p(60), -p(61), 1]),
+            Ok(Uvw([3 * p(60), 3 * p(60), 1]))
         );
     }
 

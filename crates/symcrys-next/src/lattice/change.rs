@@ -516,6 +516,21 @@ mod tests {
     }
 
     #[test]
+    fn an_entry_at_an_end_of_its_interval_is_decided_on_the_binary_values() {
+        // symcrys computes the ends of the interval in floating point: it refuses 0.4877 at
+        // 0.0123 and reads 0.7363 at 0.0137 as 3/4.
+        let f = |entry: f64, tolerance: f64| {
+            CoordinateChange::from_f64(
+                &Matrix::new([[entry, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]),
+                &Vector::new([0.0; 3]),
+                Tolerance::new(tolerance).unwrap(),
+            )
+        };
+        assert_eq!(f(0.4877, 0.0123).unwrap().linear_part()[(0, 0)], r(1, 2));
+        assert!(matches!(f(0.7363, 0.0137), Err(Error::NotRational { .. })));
+    }
+
+    #[test]
     fn changes_read_from_floats_are_exact() {
         let tolerance = Tolerance::default();
         let f = |rows: [[f64; 3]; 3], shift: [f64; 3]| {

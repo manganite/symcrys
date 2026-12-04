@@ -96,6 +96,7 @@ mod tests {
         }
         assert_eq!(cos_deg(30.0), 3.0_f64.sqrt() / 2.0);
         assert_eq!(cos_deg(135.0), -(2.0_f64.sqrt() / 2.0));
+        assert_eq!(sin_deg(45.0), 2.0_f64.sqrt() / 2.0);
         for (x, s) in [
             (0.0, 0.0),
             (30.0, 0.5),
