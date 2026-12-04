@@ -1,16 +1,14 @@
 //! Operations change with the coordinate system as symcrys pins (`api.pins.json`, numbers rounded
-//! to 12 decimals): the operations of the pins of `changeOfCoordinates` of `symcrys/magnetic` and
-//! `symcrys/plane`, W′ exact, w′ unreduced, the time reversal kept. The entry point `symcrys` is
-//! replayed by `api_pins.rs`.
+//! to 12 decimals): the operations of the pins of `changeOfCoordinates` of `symcrys/plane`, W′
+//! exact, w′ unreduced. The entry points `symcrys` and `symcrys/magnetic` are replayed by
+//! `api_pins.rs`.
 
 mod common;
 
 use common::compat::same;
 use common::pins::{Outcome, api_pins};
 use serde_json::{Value, json};
-use symcrys_next::{
-    AffineOp, CoordinateChange, Magnetic, Matrix, Rational, TimeReversal, Tolerance, Vector,
-};
+use symcrys_next::{AffineOp, CoordinateChange, Matrix, Rational, TimeReversal, Tolerance, Vector};
 
 fn number(v: &Value) -> f64 {
     v.as_f64().expect("a number")
@@ -94,14 +92,11 @@ fn operations_change_as_pinned() {
             panic!("a pinned change of operations without an answer: {args:?}");
         };
         operations += match pin.entry.as_str() {
-            "symcrys" => continue,
-            "symcrys/magnetic" => check::<3, _>(args, expected, |v| {
-                Magnetic(v.get("timeReversal").is_some_and(|t| t.as_bool().unwrap()))
-            }),
+            "symcrys" | "symcrys/magnetic" => continue,
             "symcrys/plane" => check::<2, _>(args, expected, |_| symcrys_next::NonMagnetic),
             other => panic!("an entry point {other}"),
         };
         pins += 1;
     }
-    assert_eq!((pins, operations), (3, 48 + 12 + 8));
+    assert_eq!((pins, operations), (1, 8));
 }

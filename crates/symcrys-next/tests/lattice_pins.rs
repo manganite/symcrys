@@ -1,17 +1,15 @@
-//! The lattice functions give the answers that symcrys pins (`api.pins.json`, numbers rounded to
-//! 12 decimals): cells from and to parameters, metric tensors and reciprocal bases in the plane;
-//! the changes between the cells of a lattice of `symcrys/magnetic`, and the changes of coordinates
-//! of `symcrys/magnetic` and `symcrys/plane`. The entry point `symcrys` is replayed by
-//! `api_pins.rs`, whose layer reads the cells for the changes between cells here too.
+//! The lattice functions of the plane give the answers that symcrys pins (`api.pins.json`, numbers
+//! rounded to 12 decimals): cells from and to parameters, metric tensors and reciprocal bases, and
+//! the changes of coordinates of `symcrys/plane`. The entry points `symcrys` and
+//! `symcrys/magnetic` are replayed by `api_pins.rs`.
 
 mod common;
 
-use common::compat::symcrys::cell;
 use common::pins::{ApiPin, Outcome, api_pins};
 use serde_json::Value;
 use symcrys_next::{
-    BravaisLattice, CoordinateChange, Error, Lattice, Matrix, Rational, Tolerance, Vector,
-    cell_transformation, plane::PlaneCellParameters,
+    CoordinateChange, Error, Lattice, Matrix, Rational, Tolerance, Vector,
+    plane::PlaneCellParameters,
 };
 
 fn number(v: &Value) -> f64 {
@@ -155,27 +153,6 @@ fn the_lattice_functions_of_the_plane_answer_as_symcrys_pins_them() {
     }
 }
 
-#[test]
-fn the_cell_transformations_of_the_magnetic_entry_point_answer_as_symcrys_pins_them() {
-    let pins: Vec<ApiPin> = api_pins()
-        .into_iter()
-        .filter(|p| p.name == "cellTransformation" && p.entry == "symcrys/magnetic")
-        .collect();
-    assert_eq!(pins.len(), 2);
-    for pin in &pins {
-        let args = pin.args.as_ref().expect("a call");
-        let lattice: BravaisLattice = args[0].as_str().unwrap().parse().unwrap();
-        let change = cell_transformation(
-            cell(lattice, &args[1]).unwrap(),
-            cell(lattice, &args[2]).unwrap(),
-        )
-        .unwrap();
-        let pinned = matrix::<3>(&value(pin).expect("a value")["linearPart"]);
-        let got = change.linear_part().map(Rational::to_f64);
-        assert!(close_matrix(&got, &pinned), "{:?}: {got:?}", pin.args);
-    }
-}
-
 /// A quantity changed in floating point.
 type Map<const N: usize> =
     fn(&CoordinateChange<N>, &Vector<f64, N>) -> symcrys_next::Result<Vector<f64, N>>;
@@ -239,19 +216,19 @@ fn list_of<const N: usize>(v: &Value) -> Vec<[f64; N]> {
 }
 
 #[test]
-fn the_changes_of_coordinates_of_the_magnetic_and_the_plane_entry_points_answer_as_symcrys_pins_them()
- {
+fn the_changes_of_coordinates_of_the_plane_answer_as_symcrys_pins_them() {
     let pins: Vec<ApiPin> = api_pins()
         .into_iter()
-        .filter(|p| p.name == "changeOfCoordinates" && p.entry != "symcrys")
+        .filter(|p| p.name == "changeOfCoordinates" && p.entry == "symcrys/plane")
         .collect();
-    assert_eq!(pins.len(), 8);
+    assert_eq!(pins.len(), 2);
     for pin in &pins {
-        let ok = if pin.entry == "symcrys/plane" {
-            check_change::<2>(pin)
-        } else {
-            check_change::<3>(pin)
-        };
-        assert!(ok, "{} {:?}: {:?}", pin.entry, pin.args, pin.outcome);
+        assert!(
+            check_change::<2>(pin),
+            "{} {:?}: {:?}",
+            pin.entry,
+            pin.args,
+            pin.outcome
+        );
     }
 }

@@ -14,16 +14,17 @@ use common::pins::{Outcome, api_pins};
 use serde_json::{Value, json};
 
 /// The entry points the layer maps.
-const MAPPED: [&str; 1] = ["symcrys"];
+const MAPPED: [&str; 2] = ["symcrys", "symcrys/magnetic"];
 
 /// The entry points the layer does not map yet.
-const NOT_MAPPED: [&str; 2] = ["symcrys/magnetic", "symcrys/plane"];
+const NOT_MAPPED: [&str; 1] = ["symcrys/plane"];
 
 /// The pins whose difference from symcrys `tests/pins/DEVIATIONS.md` records: entry point,
 /// export, number of pins.
-const DEVIATIONS: [(&str, &str, usize); 2] = [
+const DEVIATIONS: [(&str, &str, usize); 3] = [
     ("symcrys", "CRYSTAL_FORM_TYPES", 1),
     ("symcrys", "TENSOR_PROPERTIES", 1),
+    ("symcrys/magnetic", "TENSOR_PROPERTIES", 1),
 ];
 
 /// The pins the public API gives no answer for: entry point, export, number of pins.
@@ -236,19 +237,24 @@ fn a_value_agrees_with_a_pin_within_its_rounding_and_a_refusal_with_a_pinned_err
 
 #[test]
 fn the_tensor_properties_are_those_of_symcrys_without_their_descriptions() {
-    let pin = api_pins()
-        .into_iter()
-        .find(|p| p.entry == "symcrys" && p.name == "TENSOR_PROPERTIES")
-        .expect("a pin of TENSOR_PROPERTIES");
-    let Outcome::Value(mut pinned) = pin.outcome else {
-        panic!("TENSOR_PROPERTIES is a value")
-    };
-    // Every property has a description in symcrys, and that is all the crate leaves out.
-    for (name, entry) in pinned.as_object_mut().unwrap() {
-        let removed = entry.as_object_mut().unwrap().remove("description");
-        assert!(removed.is_some_and(|d| d.is_string()), "{name}");
+    for (entry, ours) in [
+        ("symcrys", compat::symcrys::tensor_properties()),
+        ("symcrys/magnetic", compat::magnetic::tensor_properties()),
+    ] {
+        let pin = api_pins()
+            .into_iter()
+            .find(|p| p.entry == entry && p.name == "TENSOR_PROPERTIES")
+            .expect("a pin of TENSOR_PROPERTIES");
+        let Outcome::Value(mut pinned) = pin.outcome else {
+            panic!("TENSOR_PROPERTIES is a value")
+        };
+        // Every property has a description in symcrys, and that is all the crate leaves out.
+        for (name, entry) in pinned.as_object_mut().unwrap() {
+            let removed = entry.as_object_mut().unwrap().remove("description");
+            assert!(removed.is_some_and(|d| d.is_string()), "{name}");
+        }
+        assert!(compat::same(&ours, &pinned), "{entry}");
     }
-    assert!(compat::same(&compat::symcrys::tensor_properties(), &pinned));
 }
 
 #[test]
@@ -356,4 +362,26 @@ fn the_layer_refuses_options_symcrys_refuses_and_reads_the_others_through_the_cr
             "A Cartesian direction on a setting of a point group"
         ))
     );
+}
+
+#[test]
+fn the_magnetic_layer_takes_time_reversal_and_reads_options_as_the_crystal_classes_do() {
+    let identity = json!([[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+    let magnetic = |name: &str, args: Value| {
+        compat::call("symcrys/magnetic", name, Some(args.as_array().unwrap()))
+    };
+    assert_eq!(
+        magnetic(
+            "pointGroupOf",
+            json!([[
+                { "cartesian": identity, "timeReversal": false },
+                { "cartesian": identity, "timeReversal": true }
+            ]])
+        ),
+        Some(Answer::Value(json!({ "key": "11'", "setting": 1 })))
+    );
+    assert!(matches!(
+        magnetic("operations", json!(["21'", { "settng": 1 }])),
+        Some(Answer::Error(_))
+    ));
 }

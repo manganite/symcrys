@@ -9,12 +9,14 @@
 //! the class `RangeError` with the same message, formatted as symcrys words it from the data of the
 //! crate's error.
 
+pub mod magnetic;
 pub mod symcrys;
 
 use std::fmt::Display;
 use std::str::FromStr;
 
 use serde_json::{Value, json};
+use symcrys_next::magnetic::MagneticPointGroup;
 use symcrys_next::{
     CartesianGroup, CartesianOp, CatalogueKey, CrystalClass, CrystalFamily, CrystalSystem, Error,
     LatticeAxes, LatticeSystem, NonMagnetic, Setting, Tolerance, ToleranceKind, UniqueAxis,
@@ -62,6 +64,15 @@ pub fn call(entry: &str, name: &str, args: Option<&[Value]>) -> Option<Answer> {
             });
             match checked {
                 Ok(()) => symcrys::call(name, args)?,
+                Err(refusal) => Err(refusal),
+            }
+        }
+        "symcrys/magnetic" => {
+            let checked = symcrys::options_of(name).map_or(Ok(()), |(i, keys)| {
+                check_options(name, args.and_then(|a| a.get(i)), keys)
+            });
+            match checked {
+                Ok(()) => magnetic::call(name, args)?,
                 Err(refusal) => Err(refusal),
             }
         }
@@ -460,6 +471,44 @@ impl PointFamily for CrystalClass {
         axis: UniqueAxis,
     ) -> symcrys_next::Result<Setting<Self>> {
         CrystalClass::setting_named_with_unique_axis(self, symbol, axis)
+    }
+    fn axes(setting: Setting<Self>) -> Option<LatticeAxes> {
+        setting.axes()
+    }
+    fn unique_axis(setting: Setting<Self>) -> Option<UniqueAxis> {
+        setting.unique_axis()
+    }
+}
+
+impl PointFamily for MagneticPointGroup {
+    fn setting(self, index: usize) -> symcrys_next::Result<Setting<Self>> {
+        MagneticPointGroup::setting(self, index)
+    }
+    fn default_setting(self) -> Setting<Self> {
+        MagneticPointGroup::default_setting(self)
+    }
+    fn setting_with_axes(self, axes: LatticeAxes) -> symcrys_next::Result<Setting<Self>> {
+        MagneticPointGroup::setting_with_axes(self, axes)
+    }
+    fn setting_with_unique_axis(self, axis: UniqueAxis) -> symcrys_next::Result<Setting<Self>> {
+        MagneticPointGroup::setting_with_unique_axis(self, axis)
+    }
+    fn setting_named(self, symbol: &str) -> symcrys_next::Result<Setting<Self>> {
+        MagneticPointGroup::setting_named(self, symbol)
+    }
+    fn setting_named_with_axes(
+        self,
+        symbol: &str,
+        axes: LatticeAxes,
+    ) -> symcrys_next::Result<Setting<Self>> {
+        MagneticPointGroup::setting_named_with_axes(self, symbol, axes)
+    }
+    fn setting_named_with_unique_axis(
+        self,
+        symbol: &str,
+        axis: UniqueAxis,
+    ) -> symcrys_next::Result<Setting<Self>> {
+        MagneticPointGroup::setting_named_with_unique_axis(self, symbol, axis)
     }
     fn axes(setting: Setting<Self>) -> Option<LatticeAxes> {
         setting.axes()
