@@ -20,6 +20,7 @@ use crate::op::AffineOp;
 /// in a line or a glide reflection; in space besides a screw rotation, the inversion and a
 /// rotoinversion.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[must_use]
 pub enum AffineOperationKind {
     /// The identity 1.
@@ -48,6 +49,11 @@ pub enum AffineOperationKind {
 /// The location is that of the operation as given, not of another member of its coset modulo the
 /// lattice: the centre of `-y,x+1/2` is (−1/4, 1/4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(
+    feature = "serde",
+    serde(bound(deserialize = "OperationDescription<N>: serde::Deserialize<'de>"))
+)]
 #[must_use]
 pub struct AffineOperationDescription<const N: usize = 3> {
     /// The kind. An operation whose glide vector is a non-zero lattice vector is a glide

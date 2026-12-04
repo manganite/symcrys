@@ -8,7 +8,13 @@ repository.workspace = true
 description = "The new implementation of the crate symcrys, built beside the current one until it replaces it."
 publish = false
 
+[features]
+default = []
+# `Serialize` and `Deserialize` for the public value types.
+serde = ["dep:serde"]
+
 [dependencies]
+serde = { version = "1", features = ["derive"], optional = true }
 
 [dev-dependencies]
 proptest.workspace = true

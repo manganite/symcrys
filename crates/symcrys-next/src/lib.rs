@@ -22,6 +22,13 @@
 //! The numeric bounds behind the results and messages of the crate are in [`tolerances`]. Every
 //! fallible operation returns [`Result`], whose [`Error`] names what went wrong.
 //!
+//! With the feature `serde`, the value types implement `Serialize` and `Deserialize`. Keys,
+//! rationals, indices, coordinates and the other types with a text form are written in it; a
+//! setting is its key and its 1-based index. A value with an invariant (a setting, a rational, a
+//! tolerance, a lattice, an operation, a group, a tensor) is checked when it is read, as its
+//! constructor checks it. Results that only the crate makes (Wyckoff positions, crystal forms,
+//! identifications, tensor forms) are written only; [`Error`] is not serialised.
+//!
 //! A group is a key; its setting ([`Setting`]) gives its operations and what they decide, each
 //! computed once and handed out by reference:
 //!
@@ -48,6 +55,8 @@ mod lattice;
 mod math;
 mod notation;
 mod op;
+#[cfg(feature = "serde")]
+mod serde;
 mod tensor;
 pub mod tolerances;
 

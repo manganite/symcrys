@@ -26,6 +26,7 @@ pub use plane::AffineWyckoffPosition;
 /// 3.2.3.2 (pp. 745–769) prints it; in the plane (`N` = 2), of a plane point group for the
 /// directions and edges, as ITA 2016 Table 3.2.3.1 (pp. 742–744) prints it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[must_use]
 pub struct WyckoffPosition<const N: usize = 3> {
     letter: char,

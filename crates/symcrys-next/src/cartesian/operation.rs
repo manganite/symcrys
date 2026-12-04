@@ -76,6 +76,7 @@ impl<T: TimeReversal> CartesianOp<T> {
 
 /// A Cartesian operation described as ITA names it, the axis as a unit vector.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[must_use]
 pub struct CartesianOperationDescription {
     /// The kind.

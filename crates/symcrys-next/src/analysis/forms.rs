@@ -43,6 +43,11 @@ pub enum HhlCondition {
 /// a [`CrystalFormType`] in three dimensions, a
 /// [`PlaneCrystalFormType`](crate::catalogue::PlaneCrystalFormType) in the plane.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(
+    feature = "serde",
+    serde(bound(serialize = "<Dimension<N> as FormTypes>::FormType: serde::Serialize"))
+)]
 #[must_use]
 pub struct CrystalForm<const N: usize = 3>
 where

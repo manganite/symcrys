@@ -15,6 +15,11 @@ use crate::op::{AffineOp, NonMagnetic, PointOp};
 /// A group of the catalogue identified from a caller's operations in the basis of a lattice, with
 /// the change of coordinates that carries the default setting onto them. `N` is the dimension.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(
+    feature = "serde",
+    serde(bound(serialize = "K: serde::Serialize, Setting<K>: serde::Serialize"))
+)]
 #[must_use]
 pub struct AffineIdentified<K: CatalogueKey, const N: usize> {
     key: K,
@@ -59,6 +64,11 @@ impl<K: CatalogueKey, const N: usize> AffineIdentified<K, N> {
 /// basis of a lattice: the key, and the setting whose matrices they are, with the correspondence
 /// of the operations.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(
+    feature = "serde",
+    serde(bound(serialize = "K: serde::Serialize, Setting<K>: serde::Serialize"))
+)]
 #[must_use]
 pub struct LinearIdentified<K: CatalogueKey> {
     key: K,

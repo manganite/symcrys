@@ -23,6 +23,11 @@ use crate::tolerances::{
 
 /// A point group of the catalogue identified from a caller's operations.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(
+    feature = "serde",
+    serde(bound(serialize = "K: serde::Serialize, Setting<K>: serde::Serialize"))
+)]
 #[must_use]
 pub struct Identified<K: CatalogueKey> {
     key: K,
@@ -210,6 +215,12 @@ impl<T: TimeReversal> CartesianGroup<T> {
     #[must_use]
     pub fn operations(&self) -> &[CartesianOp<T>] {
         &self.operations
+    }
+
+    /// The tolerance the group was made with.
+    #[cfg(feature = "serde")]
+    pub(crate) fn tolerance(&self) -> Tolerance<Operations> {
+        self.tolerance
     }
 
     /// The elements of the group made exact: in the order of the caller's list where it is the

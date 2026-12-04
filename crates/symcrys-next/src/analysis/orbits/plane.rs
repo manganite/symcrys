@@ -81,6 +81,7 @@ impl Point<2> for Vector<f64, 2> {}
 /// group that map it onto itself modulo the lattice, a subgroup, each with the lattice translation
 /// that makes it fix the point. `N` is the dimension, `P` the kind of point ([`Point`]).
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[must_use]
 pub struct AffineSiteSymmetry<const N: usize, P> {
     /// The point modulo the lattice, in [0, 1)ᴺ (for a frieze group x in [0, 1), y as it is): an

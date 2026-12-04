@@ -19,6 +19,7 @@ pub use plane::{AffineOperationDescription, AffineOperationKind};
 /// the identity, a rotation or a reflection in a line: the inversion of the plane is the
 /// rotation 2.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[must_use]
 pub enum OperationKind {
     /// The identity 1.
@@ -37,6 +38,7 @@ pub enum OperationKind {
 /// for a rotation by +360°/n, counter-clockwise seen from the tip of the axis towards the origin;
 /// for a rotoinversion that of its rotation. In the plane `+` is the sense that turns a towards b.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[must_use]
 pub enum Sense {
     /// `+`, counter-clockwise.
@@ -125,6 +127,7 @@ fn describe(element: &Element, directions: &[&[Uvw]]) -> OperationDescription {
 
 /// The elements along one lattice symmetry direction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[must_use]
 pub struct DirectionElements {
     /// The direction, as [`lattice_symmetry_directions`](super::lattice_symmetry_directions) gives
@@ -141,6 +144,7 @@ pub struct DirectionElements {
 /// One position of the full Hermann–Mauguin symbol of a setting: its symmetry directions with the
 /// elements along each.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[must_use]
 pub struct SymmetryPosition {
     /// The 1-based position in the full symbol.

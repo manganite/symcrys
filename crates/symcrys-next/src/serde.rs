@@ -1,0 +1,554 @@
+//! `Serialize` and `Deserialize` of the public value types, behind the feature `serde`.
+//!
+//! - Keys, `Rational`, index and coordinate triplets, symbolic indices, descriptions of
+//!   operations, the names of tensor kinds and properties and the other types with a text form
+//!   are written in it, as `Display` writes it, and read as `FromStr` reads it.
+//! - A setting is `{ "key": …, "setting": n }`, its index counted from 1; a tensor rank is its
+//!   number; a tolerance is its value; matrices and vectors are lists (of rows), arrays of a
+//!   length `N` lists of exactly `N`.
+//! - An operation is `{ "linear_part", "translation_part", "time_reversal" }`, the translation
+//!   only where it is affine and the time reversal, a flag, only where it is magnetic; a field the
+//!   kind of operation does not have is refused.
+//! - A type with invariants is read through its constructor, so that no invalid value comes into
+//!   being: `Setting`, `Rational`, `Tolerance`, `TensorRank`, `TensorSpec`, `Lattice`,
+//!   `CoordinateChange`, `SymOp`, `CartesianOp`, `OrthogonalMatrix` (within `EPSILON`), `Tensor`
+//!   (within `EPSILON`), `AffineGroup` (its operations) and `CartesianGroup` (its operations and
+//!   tolerance).
+//! - A type whose fields are public is read as it is written. Results with private fields that
+//!   only the crate makes (Wyckoff positions, crystal forms, asymmetric units, identifications,
+//!   tensor forms) and those that refer to the catalogue (`WyckoffDistance`, `SymmetryPosition`)
+//!   are `Serialize` only. `Error` is not serialised.
+
+use std::fmt;
+use std::marker::PhantomData;
+use std::str::FromStr;
+
+use serde::de::{self, Deserializer, SeqAccess, Visitor};
+use serde::ser::{SerializeSeq, SerializeStruct, Serializer};
+use serde::{Deserialize, Serialize};
+
+use crate::cartesian::{CartesianGroup, CartesianOp, OrthogonalMatrix};
+use crate::catalogue::{
+    BlackWhitePointGroup, CrystalClass, CrystalFormType, Eigensymmetry, FriezeGroup,
+    MagneticPointGroup, PlaneCrystalFormType, PlaneGroup, PlanePointGroup, Setting,
+};
+use crate::group::AffineGroup;
+use crate::lattice::{
+    BravaisLattice, CellAngle, CellChoice, CellParameter, CoordinateChange, Coordinates, Hkl,
+    Lattice, OrthorhombicSetting, PlaneBravaisLattice, RhombohedralSetting, UniqueAxis, Uvw,
+};
+use crate::math::{Matrix, Rational, Vector};
+use crate::op::{
+    AffineOp, SymOp, TimeReversal, TranslationPart, is_affine, is_magnetic, no_translation,
+    reverses, time_reversal_from,
+};
+use crate::tensor::{
+    IntrinsicSymmetry, MagneticTensorProperty, MagneticTensorSpec, Tensor, TensorKind,
+    TensorProperty, TensorRank, TensorSpec, TimeParity,
+};
+use crate::{HhlCondition, IndexForm, OperationDescription, SymbolicIndices};
+use crate::{Operations, Tolerance, ToleranceKind};
+
+/// The text form of a type, written by `Display` and read by `FromStr`.
+macro_rules! text {
+    ($($t:ty),* $(,)?) => {$(
+        impl Serialize for $t {
+            fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                serializer.collect_str(self)
+            }
+        }
+
+        impl<'de> Deserialize<'de> for $t {
+            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                let text = String::deserialize(deserializer)?;
+                text.parse().map_err(de::Error::custom)
+            }
+        }
+    )*};
+}
+
+text!(
+    CrystalClass,
+    MagneticPointGroup,
+    BlackWhitePointGroup,
+    PlaneGroup,
+    PlanePointGroup,
+    FriezeGroup,
+    CrystalFormType,
+    PlaneCrystalFormType,
+    Eigensymmetry,
+    BravaisLattice,
+    PlaneBravaisLattice,
+    CellAngle,
+    CellChoice,
+    CellParameter,
+    HhlCondition,
+    IndexForm,
+    OrthorhombicSetting,
+    RhombohedralSetting,
+    UniqueAxis,
+    Rational,
+    TensorKind,
+    TimeParity,
+    IntrinsicSymmetry,
+    TensorProperty,
+    MagneticTensorProperty,
+);
+
+/// The text form of a type generic in the dimension.
+macro_rules! text_n {
+    ($($t:ident),* $(,)?) => {$(
+        impl<const N: usize> Serialize for $t<N>
+        where
+            $t<N>: fmt::Display,
+        {
+            fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                serializer.collect_str(self)
+            }
+        }
+
+        impl<'de, const N: usize> Deserialize<'de> for $t<N>
+        where
+            $t<N>: FromStr,
+            <$t<N> as FromStr>::Err: fmt::Display,
+        {
+            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                let text = String::deserialize(deserializer)?;
+                text.parse().map_err(de::Error::custom)
+            }
+        }
+    )*};
+}
+
+text_n!(Uvw, Hkl, Coordinates, SymbolicIndices, OperationDescription);
+
+// --- matrices and vectors ------------------------------------------------------------------------
+
+impl<T: Serialize + Copy, const N: usize> Serialize for Vector<T, N> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut seq = serializer.serialize_seq(Some(N))?;
+        for x in self.components() {
+            seq.serialize_element(x)?;
+        }
+        seq.end()
+    }
+}
+
+impl<T: Serialize + Copy, const N: usize> Serialize for Matrix<T, N> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut seq = serializer.serialize_seq(Some(N))?;
+        for row in self.rows() {
+            seq.serialize_element(&row[..])?;
+        }
+        seq.end()
+    }
+}
+
+/// A list of exactly `N` elements.
+struct Exactly<T, const N: usize>(PhantomData<T>);
+
+impl<'de, T: Deserialize<'de>, const N: usize> Visitor<'de> for Exactly<T, N> {
+    type Value = [T; N];
+
+    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "a list of {N} elements")
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+        let mut items = Vec::with_capacity(N);
+        while let Some(x) = seq.next_element()? {
+            if items.len() == N {
+                return Err(de::Error::invalid_length(N + 1, &self));
+            }
+            items.push(x);
+        }
+        items
+            .try_into()
+            .map_err(|v: Vec<T>| de::Error::invalid_length(v.len(), &self))
+    }
+}
+
+/// An array of any length `N`, as a list of exactly `N` elements: for a field
+/// `#[serde(with = "crate::serde::array")]`.
+pub(crate) mod array {
+    use super::{Deserialize, Deserializer, Serialize, Serializer, exactly};
+
+    pub(crate) fn serialize<S: Serializer, T: Serialize, const N: usize>(
+        array: &[T; N],
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        array[..].serialize(serializer)
+    }
+
+    pub(crate) fn deserialize<'de, D: Deserializer<'de>, T: Deserialize<'de>, const N: usize>(
+        deserializer: D,
+    ) -> Result<[T; N], D::Error> {
+        exactly(deserializer)
+    }
+}
+
+fn exactly<'de, D: Deserializer<'de>, T: Deserialize<'de>, const N: usize>(
+    deserializer: D,
+) -> Result<[T; N], D::Error> {
+    deserializer.deserialize_seq(Exactly::<T, N>(PhantomData))
+}
+
+/// The rows of a matrix, `N` lists of `N`.
+struct Rows<T, const N: usize>([[T; N]; N]);
+
+impl<'de, T: Deserialize<'de>, const N: usize> Deserialize<'de> for Rows<T, N> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let rows: [Row<T, N>; N] = exactly(deserializer)?;
+        Ok(Self(rows.map(|r| r.0)))
+    }
+}
+
+/// One row of a matrix, `N` elements.
+struct Row<T, const N: usize>([T; N]);
+
+impl<'de, T: Deserialize<'de>, const N: usize> Deserialize<'de> for Row<T, N> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        exactly(deserializer).map(Self)
+    }
+}
+
+impl<'de, T: Deserialize<'de> + Copy, const N: usize> Deserialize<'de> for Vector<T, N> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        exactly(deserializer).map(Self::new)
+    }
+}
+
+impl<'de, T: Deserialize<'de> + Copy, const N: usize> Deserialize<'de> for Matrix<T, N> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Rows::deserialize(deserializer).map(|r| Self::new(r.0))
+    }
+}
+
+// --- settings, ranks and tolerances --------------------------------------------------------------
+
+/// A setting: its key and its 1-based index.
+macro_rules! setting {
+    ($($k:ty),* $(,)?) => {$(
+        impl Serialize for Setting<$k> {
+            fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                let mut s = serializer.serialize_struct("Setting", 2)?;
+                s.serialize_field("key", &self.key())?;
+                s.serialize_field("setting", &self.index())?;
+                s.end()
+            }
+        }
+
+        impl<'de> Deserialize<'de> for Setting<$k> {
+            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                #[derive(Deserialize)]
+                #[serde(deny_unknown_fields)]
+                struct Raw {
+                    key: $k,
+                    setting: usize,
+                }
+                let raw = Raw::deserialize(deserializer)?;
+                raw.key.setting(raw.setting).map_err(de::Error::custom)
+            }
+        }
+    )*};
+}
+
+setting!(
+    CrystalClass,
+    MagneticPointGroup,
+    PlaneGroup,
+    PlanePointGroup,
+    FriezeGroup
+);
+
+impl Serialize for TensorRank {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_u64(self.value() as u64)
+    }
+}
+
+impl<'de> Deserialize<'de> for TensorRank {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let n = usize::deserialize(deserializer)?;
+        Self::new(n).map_err(de::Error::custom)
+    }
+}
+
+impl<K: ToleranceKind> Serialize for Tolerance<K> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_f64(self.value())
+    }
+}
+
+impl<'de, K: ToleranceKind> Deserialize<'de> for Tolerance<K> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = f64::deserialize(deserializer)?;
+        Self::new(value).map_err(de::Error::custom)
+    }
+}
+
+// --- lattices, changes of coordinates and operations ---------------------------------------------
+
+impl<const N: usize> Serialize for Lattice<N> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.basis().serialize(serializer)
+    }
+}
+
+impl<'de, const N: usize> Deserialize<'de> for Lattice<N> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let basis = Matrix::<f64, N>::deserialize(deserializer)?;
+        Self::new(basis).map_err(de::Error::custom)
+    }
+}
+
+impl<const N: usize> Serialize for CoordinateChange<N> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut s = serializer.serialize_struct("CoordinateChange", 2)?;
+        s.serialize_field("linear_part", self.linear_part())?;
+        s.serialize_field("origin_shift", self.origin_shift())?;
+        s.end()
+    }
+}
+
+impl<'de, const N: usize> Deserialize<'de> for CoordinateChange<N> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Raw<const N: usize> {
+            linear_part: Matrix<Rational, N>,
+            origin_shift: crate::lattice::OriginShift<N>,
+        }
+        let raw = Raw::<N>::deserialize(deserializer)?;
+        match raw.origin_shift {
+            crate::lattice::OriginShift::Exact(p) => Self::new(raw.linear_part, p),
+            crate::lattice::OriginShift::Float(p) => Self::with_float_shift(raw.linear_part, p),
+        }
+        .map_err(de::Error::custom)
+    }
+}
+
+impl<const N: usize, T, W> Serialize for SymOp<N, T, W>
+where
+    T: TimeReversal,
+    W: TranslationPart<N> + Serialize,
+{
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let affine = is_affine::<N, W>();
+        let magnetic = is_magnetic::<T>();
+        let fields = 1 + usize::from(affine) + usize::from(magnetic);
+        let mut s = serializer.serialize_struct("SymOp", fields)?;
+        s.serialize_field("linear_part", self.linear_part())?;
+        if affine {
+            s.serialize_field("translation_part", self.translation_part())?;
+        }
+        if magnetic {
+            s.serialize_field("time_reversal", &reverses(self.time_reversal()))?;
+        }
+        s.end()
+    }
+}
+
+impl<'de, const N: usize, T, W> Deserialize<'de> for SymOp<N, T, W>
+where
+    T: TimeReversal,
+    W: TranslationPart<N> + Deserialize<'de>,
+{
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Raw<const N: usize, W> {
+            linear_part: Matrix<i64, N>,
+            #[serde(default = "Option::default", bound = "Part<N, W>: Deserialize<'de>")]
+            translation_part: Option<Part<N, W>>,
+            time_reversal: Option<bool>,
+        }
+        let raw = Raw::<N, W>::deserialize(deserializer)?;
+        let translation = match raw.translation_part {
+            Some(Part(w)) => w,
+            None if is_affine::<N, W>() => {
+                return Err(de::Error::missing_field("translation_part"));
+            }
+            None => no_translation(),
+        };
+        let time_reversal = time_reversal::<T, D::Error>(raw.time_reversal)?;
+        Self::new(raw.linear_part, translation, time_reversal).map_err(de::Error::custom)
+    }
+}
+
+/// The translation part of an affine operation; a point operation refuses one.
+struct Part<const N: usize, W>(W);
+
+impl<'de, const N: usize, W: TranslationPart<N> + Deserialize<'de>> Deserialize<'de>
+    for Part<N, W>
+{
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        if is_affine::<N, W>() {
+            W::deserialize(deserializer).map(Self)
+        } else {
+            de::IgnoredAny::deserialize(deserializer)?;
+            Err(de::Error::custom(
+                "a point operation has no translation part `translation_part`",
+            ))
+        }
+    }
+}
+
+/// The time-reversal part as it was read: a flag for a magnetic operation, which it needs, and
+/// none for an operation without time reversal, which refuses one.
+fn time_reversal<T: TimeReversal, E: de::Error>(flag: Option<bool>) -> Result<T, E> {
+    match (is_magnetic::<T>(), flag) {
+        (true, None) => Err(E::missing_field("time_reversal")),
+        (false, Some(_)) => Err(E::custom(
+            "an operation without time reversal has no field `time_reversal`",
+        )),
+        (_, flag) => Ok(time_reversal_from(flag.unwrap_or(false))
+            .expect("a magnetic part takes either flag, a part without time reversal none")),
+    }
+}
+
+impl<T: TimeReversal> Serialize for CartesianOp<T> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let magnetic = is_magnetic::<T>();
+        let mut s = serializer.serialize_struct("CartesianOp", 1 + usize::from(magnetic))?;
+        s.serialize_field("matrix", self.matrix())?;
+        if magnetic {
+            s.serialize_field("time_reversal", &reverses(self.time_reversal()))?;
+        }
+        s.end()
+    }
+}
+
+impl<'de, T: TimeReversal> Deserialize<'de> for CartesianOp<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Raw {
+            matrix: Matrix<f64, 3>,
+            time_reversal: Option<bool>,
+        }
+        let raw = Raw::deserialize(deserializer)?;
+        let time_reversal = time_reversal::<T, D::Error>(raw.time_reversal)?;
+        Self::new(raw.matrix, time_reversal).map_err(de::Error::custom)
+    }
+}
+
+// --- groups --------------------------------------------------------------------------------------
+
+impl<const N: usize> Serialize for AffineGroup<N> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.operations().serialize(serializer)
+    }
+}
+
+impl<'de, const N: usize> Deserialize<'de> for AffineGroup<N> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let operations = Vec::<AffineOp<N>>::deserialize(deserializer)?;
+        Self::new(&operations).map_err(de::Error::custom)
+    }
+}
+
+impl<T: TimeReversal> Serialize for CartesianGroup<T> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut s = serializer.serialize_struct("CartesianGroup", 2)?;
+        s.serialize_field("operations", self.operations())?;
+        s.serialize_field("tolerance", &self.tolerance())?;
+        s.end()
+    }
+}
+
+impl<'de, T: TimeReversal> Deserialize<'de> for CartesianGroup<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields, bound = "")]
+        struct Raw<T: TimeReversal> {
+            operations: Vec<CartesianOp<T>>,
+            tolerance: Tolerance<Operations>,
+        }
+        let raw = Raw::<T>::deserialize(deserializer)?;
+        Self::new(&raw.operations, raw.tolerance).map_err(de::Error::custom)
+    }
+}
+
+impl Serialize for OrthogonalMatrix {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.matrix().serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for OrthogonalMatrix {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let matrix = Matrix::<f64, 3>::deserialize(deserializer)?;
+        Self::new(matrix, Tolerance::default()).map_err(de::Error::custom)
+    }
+}
+
+// --- tensors -------------------------------------------------------------------------------------
+
+impl Serialize for TensorSpec {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut s = serializer.serialize_struct("TensorSpec", 3)?;
+        s.serialize_field("rank", &self.rank())?;
+        s.serialize_field("kind", &self.kind())?;
+        s.serialize_field("intrinsic", &self.intrinsic())?;
+        s.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for TensorSpec {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Raw {
+            rank: TensorRank,
+            kind: TensorKind,
+            intrinsic: IntrinsicSymmetry,
+        }
+        let raw = Raw::deserialize(deserializer)?;
+        Self::new(raw.rank, raw.kind, raw.intrinsic).map_err(de::Error::custom)
+    }
+}
+
+impl Serialize for MagneticTensorSpec {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut s = serializer.serialize_struct("MagneticTensorSpec", 2)?;
+        s.serialize_field("spec", &self.spec())?;
+        s.serialize_field("time_parity", &self.time_parity())?;
+        s.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for MagneticTensorSpec {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Raw {
+            spec: TensorSpec,
+            time_parity: TimeParity,
+        }
+        let raw = Raw::deserialize(deserializer)?;
+        Ok(Self::new(raw.spec, raw.time_parity))
+    }
+}
+
+impl Serialize for Tensor {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut s = serializer.serialize_struct("Tensor", 2)?;
+        s.serialize_field("spec", &self.spec())?;
+        s.serialize_field("components", self.components())?;
+        s.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for Tensor {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Raw {
+            spec: TensorSpec,
+            components: Vec<f64>,
+        }
+        let raw = Raw::deserialize(deserializer)?;
+        Self::new(raw.spec, raw.components, Tolerance::default()).map_err(de::Error::custom)
+    }
+}

@@ -18,6 +18,7 @@ use crate::tolerances::{
 /// on each other (symcrys `docs/conventions.md`, "Tensors"). A component is named by its flat
 /// index, i₁·3ⁿ⁻¹ + … + iₙ with x, y, z = 0, 1, 2, the first index varying slowest.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[must_use]
 pub struct TensorForm {
     rank: TensorRank,

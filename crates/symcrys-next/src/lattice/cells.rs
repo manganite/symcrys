@@ -329,6 +329,7 @@ impl TryFrom<u8> for CellChoice {
 
 /// A cell of a monoclinic lattice: its unique axis and cell choice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[must_use]
 pub struct MonoclinicCell {
     /// The unique axis, standard b.
@@ -431,6 +432,7 @@ impl FromStr for OrthorhombicSetting {
 
 /// A cell of an `oI` or `oF` lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[must_use]
 pub enum CentredOrthorhombicCell {
     /// The conventional cell in a setting.
@@ -447,6 +449,7 @@ impl Default for CentredOrthorhombicCell {
 
 /// A cell of a `tP` lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[must_use]
 pub enum PrimitiveTetragonalCell {
     /// The conventional cell P.
@@ -460,6 +463,7 @@ pub enum PrimitiveTetragonalCell {
 
 /// A cell of a `tI` lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[must_use]
 pub enum BodyCentredTetragonalCell {
     /// The conventional cell I.
@@ -475,6 +479,7 @@ pub enum BodyCentredTetragonalCell {
 
 /// A cell of an `hP` lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[must_use]
 pub enum HexagonalCell {
     /// The conventional cell P.
@@ -544,6 +549,7 @@ impl FromStr for RhombohedralSetting {
 
 /// One of the three triple hexagonal cells R₁, R₂, R₃ of an `hR` lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[must_use]
 pub enum TripleHexagonalCell {
     /// R₁, the standard.
@@ -561,6 +567,7 @@ pub enum TripleHexagonalCell {
 /// centred alike, and their unique axes are the three twofold axes of the lattice, 120° apart
 /// (ITA 2016 Figs. 1.5.1.9 and 1.5.1.10, p. 82).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[must_use]
 pub enum RhombohedralCell {
     /// The primitive cell of rhombohedral axes.
@@ -590,6 +597,7 @@ impl Default for RhombohedralCell {
 
 /// A cell of a `cI` or `cF` lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[must_use]
 pub enum CentredCubicCell {
     /// The conventional cell.
@@ -603,6 +611,7 @@ pub enum CentredCubicCell {
 /// pp. 77–80). The default of each lattice is its conventional cell in the standard setting
 /// ([`BravaisLattice::conventional_cell`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[must_use]
 pub enum LatticeCell {
     /// A cell of `aP`: the conventional cell only.
