@@ -266,8 +266,8 @@ and §5.
   analyses of groups with a lattice of translations, generic in the dimension, Cartesian operations
   and groups, tensors, tolerances, errors); `magnetic` the magnetic point groups and the tensor
   specifications and properties with a time parity, which they and a caller's group with time
-  reversal ask for; `plane` the plane groups and plane point groups and the types only the plane
-  has; `frieze` the frieze groups. The layers are private modules, so that every public item has
+  reversal ask for; `plane` the plane groups and plane point groups and the two-dimensional types
+  the root does not hold, which the frieze groups use too; `frieze` the frieze groups. The layers are private modules, so that every public item has
   exactly one public path; `tolerances` is public with the numeric bounds only, `Tolerance`, its
   kinds and `EPSILON` being at the root.
 - **Errors** are one `#[non_exhaustive]` enum `Error` with a variant per kind of failure, each
