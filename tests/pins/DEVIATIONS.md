@@ -53,8 +53,9 @@ together with them.
 - `reduce_indices`, `plane_to_four_indices`, `plane_from_four_indices`,
   `direction_to_four_indices`, `direction_from_four_indices` and `zone_axis` compute exactly with
   intermediate values in `i128` and take any index but `i64::MIN`, which only `reduce_indices`
-  takes, where a common divisor brings it into the range; symcrys refuses a value on the way of
-  2⁵³ or more in magnitude (`zoneAxis([2³⁰, 1, 0], [0, 2³⁰, 1])`, which is [1, −2³⁰, 2⁶⁰] here). A
+  takes, where a common divisor brings it into the range; symcrys refuses an index or a value on
+  the way of 2⁵³ or more in magnitude (`zoneAxis([2³⁰, 1, 0], [0, 2³⁰, 1])`, which is
+  [1, −2³⁰, 2⁶⁰] here). A
   result that does not fit is `Error::Overflow`. Covered by
   `crates/symcrys-next/src/lattice/indices.rs`.
 
@@ -84,7 +85,8 @@ together with them.
 
 - An operation (`SymOp`) has an integer matrix W and, for an `AffineOp`, a rational translation
   w, where symcrys reads both from floating point (W within the tolerance of integers, w as a
-  fraction written to rounding or else as given) and refuses an entry of 2²⁴ or more. It changes
+  fraction written to rounding or else as given) and refuses a translation of 2²⁴ or more in
+  magnitude. It changes
   with the coordinate system exactly (`SymOp::transformed`): W′ an integer matrix, w′ rational; it
   is refused where the origin shift is in floating point, where symcrys computes w′ in floating
   point for a shift or a translation that is no fraction. A translation whose exact value is no
@@ -180,9 +182,9 @@ together with them.
     0.1 to below 1, which `siteSymmetryOf` and `orbitOf` of symcrys take, is refused for the
     group. An element perpendicular to the direction is no candidate, where `orbitOf` of symcrys
     at a tolerance near 1 can give a direction of `NaN`. The first element of an orbit carries the
-    site symmetry, where `orbitOf` of symcrys normalises the direction twice and can give another
-    set at a tolerance of 0.3 and more (`-43m`, (−0.875, −0.5, −0.125), 0.3: [0, 16], its site
-    symmetry [0, 12]).
+    site symmetry, where `orbitOf` of symcrys normalises the direction twice and, where two
+    elements of equal order are equally near, can give another set at a large tolerance (`-43m`,
+    (−0.875, −0.5, −0.125), 0.3: [0, 16], its site symmetry [0, 12]).
 
   Covered by `crates/symcrys-next/src/cartesian/tests.rs` and
   `crates/symcrys-next/tests/api_pins.rs`.
@@ -346,7 +348,8 @@ together with them.
     `orbitOf`, a tolerance of a point below the deviation of the numbers from the fractions read.
     A caller with translations in floating point reads them first, with a tolerance of its own; a
     number whose exact value is no `Rational` (10⁻³⁰) cannot be passed. symcrys refuses a list
-    whose products leave the safe integers (a mirror with entries of 2·10¹²); the crate computes
+    whose products leave the safe integers (the mirror P·diag(−1, 1)·P⁻¹ with entries of about
+    2·10¹², whose products need about 4·10²⁴ on the way); the crate computes
     them exactly and refuses only a result beyond `i64` (`Error::Overflow`).
   - **Coordinates of any size.** A point with a coordinate of any finite size and a direction or an
     edge with any component but `i64::MIN` are taken, as for a key, where symcrys refuses a

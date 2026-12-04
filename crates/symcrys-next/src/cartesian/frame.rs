@@ -207,8 +207,8 @@ impl Setting<CrystalClass> {
     /// # Ok::<(), symcrys_next::Error>(())
     /// ```
     ///
-    /// It is asked of a setting of a class; a crystal family has none, and the call is not
-    /// written:
+    /// It is asked of a setting of a class; a crystal family has none, so the call does not
+    /// compile:
     ///
     /// ```compile_fail
     /// use symcrys_next::CrystalFamily;

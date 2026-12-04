@@ -61,8 +61,8 @@ fn the_zero_vector_and_an_index_without_negation_are_refused() {
     // position.
     let big = s.orbit(Uvw([i64::MAX, 0, 0])).unwrap();
     assert_eq!(big.len(), 6);
-    let general = s.wyckoff_position(Uvw([i64::MAX, 1, 0])).unwrap();
-    assert_eq!(general.letter(), 'd');
+    let hk0 = s.wyckoff_position(Uvw([i64::MAX, 1, 0])).unwrap();
+    assert_eq!(hk0.letter(), 'd');
 }
 
 #[test]

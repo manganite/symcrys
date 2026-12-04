@@ -700,7 +700,8 @@ mod tests {
 
     #[test]
     fn the_index_functions_compute_exactly_beyond_two_to_the_fifty_three() {
-        // symcrys refuses a value on the way of 2⁵³ or more in magnitude in each of these.
+        // symcrys refuses an index or a value on the way of 2⁵³ or more in magnitude in each of
+        // these.
         let p = |e: u32| 1_i64 << e;
         assert_eq!(
             zone_axis(Hkl([p(30), 1, 0]), Hkl([0, p(30), 1])),

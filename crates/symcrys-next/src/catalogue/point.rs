@@ -268,7 +268,7 @@ impl LatticeSystem {
     /// ```
     ///
     /// A crystal system has no holohedry of its own (the trigonal system has two lattice systems),
-    /// and the call is not written:
+    /// so the call does not compile:
     ///
     /// ```compile_fail
     /// use symcrys_next::CrystalSystem;

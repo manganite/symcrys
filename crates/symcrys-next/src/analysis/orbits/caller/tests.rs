@@ -119,6 +119,11 @@ fn a_list_that_is_not_the_whole_group_is_closed_and_indexed_by_its_reduced_opera
     assert!(!group.is_complete());
     let site = group.site_symmetry(Uvw([0, 1])).unwrap();
     assert_eq!((site.operations, site.multiplicity), (vec![0], 2));
+    // The orbit names each distinct element once, where symcrys names the twofold rotation twice
+    // ([1, 2]); and the identity given twice is one element, where symcrys keeps both ([0, 1]).
+    assert_eq!(group.orbit(Uvw([0, 1])).unwrap()[1].operations, [1]);
+    let twice = AffineGroup::new(&[identity, identity, twofold]).unwrap();
+    assert_eq!(twice.site_symmetry(Uvw([0, 1])).unwrap().operations, [0]);
     // The empty list is the group 1: its identity has the index 0, where symcrys gives none.
     let one = AffineGroup::new(&[]).unwrap();
     assert_eq!(one.site_symmetry(Uvw([0, 1])).unwrap().operations, [0]);
