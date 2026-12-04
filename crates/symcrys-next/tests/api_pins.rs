@@ -14,16 +14,17 @@ use common::pins::{Outcome, api_pins};
 use serde_json::{Value, json};
 
 /// The entry points the layer maps.
-const MAPPED: [&str; 1] = ["symcrys"];
+const MAPPED: [&str; 2] = ["symcrys", "symcrys/magnetic"];
 
 /// The entry points the layer does not map yet.
-const NOT_MAPPED: [&str; 2] = ["symcrys/magnetic", "symcrys/plane"];
+const NOT_MAPPED: [&str; 1] = ["symcrys/plane"];
 
 /// The pins whose difference from symcrys `tests/pins/DEVIATIONS.md` records: entry point,
 /// export, number of pins.
-const DEVIATIONS: [(&str, &str, usize); 2] = [
+const DEVIATIONS: [(&str, &str, usize); 3] = [
     ("symcrys", "CRYSTAL_FORM_TYPES", 1),
     ("symcrys", "TENSOR_PROPERTIES", 1),
+    ("symcrys/magnetic", "TENSOR_PROPERTIES", 1),
 ];
 
 /// The pins the public API gives no answer for: entry point, export, number of pins.
@@ -141,6 +142,7 @@ fn every_pin_of_a_mapped_entry_point_agrees_or_is_listed() {
     assert_eq!(replayed, mapped);
     let exports = |entry: &str| counts.keys().filter(|(e, _)| *e == entry).count();
     assert_eq!(exports("symcrys"), 58);
+    assert_eq!(exports("symcrys/magnetic"), 57);
 }
 
 #[test]
@@ -236,19 +238,24 @@ fn a_value_agrees_with_a_pin_within_its_rounding_and_a_refusal_with_a_pinned_err
 
 #[test]
 fn the_tensor_properties_are_those_of_symcrys_without_their_descriptions() {
-    let pin = api_pins()
-        .into_iter()
-        .find(|p| p.entry == "symcrys" && p.name == "TENSOR_PROPERTIES")
-        .expect("a pin of TENSOR_PROPERTIES");
-    let Outcome::Value(mut pinned) = pin.outcome else {
-        panic!("TENSOR_PROPERTIES is a value")
-    };
-    // Every property has a description in symcrys, and that is all the crate leaves out.
-    for (name, entry) in pinned.as_object_mut().unwrap() {
-        let removed = entry.as_object_mut().unwrap().remove("description");
-        assert!(removed.is_some_and(|d| d.is_string()), "{name}");
+    for (entry, ours) in [
+        ("symcrys", compat::symcrys::tensor_properties()),
+        ("symcrys/magnetic", compat::magnetic::tensor_properties()),
+    ] {
+        let pin = api_pins()
+            .into_iter()
+            .find(|p| p.entry == entry && p.name == "TENSOR_PROPERTIES")
+            .expect("a pin of TENSOR_PROPERTIES");
+        let Outcome::Value(mut pinned) = pin.outcome else {
+            panic!("TENSOR_PROPERTIES is a value")
+        };
+        // Every property has a description in symcrys, and that is all the crate leaves out.
+        for (name, entry) in pinned.as_object_mut().unwrap() {
+            let removed = entry.as_object_mut().unwrap().remove("description");
+            assert!(removed.is_some_and(|d| d.is_string()), "{name}");
+        }
+        assert!(compat::same(&ours, &pinned), "{entry}");
     }
-    assert!(compat::same(&compat::symcrys::tensor_properties(), &pinned));
 }
 
 #[test]
@@ -355,5 +362,183 @@ fn the_layer_refuses_options_symcrys_refuses_and_reads_the_others_through_the_cr
         Some(Answer::Deviation(
             "A Cartesian direction on a setting of a point group"
         ))
+    );
+}
+
+#[test]
+fn the_magnetic_layer_takes_time_reversal_where_symcrys_does() {
+    let identity = json!([[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+    let magnetic = |name: &str, args: Value| {
+        compat::call("symcrys/magnetic", name, Some(args.as_array().unwrap()))
+    };
+    assert_eq!(
+        magnetic(
+            "pointGroupOf",
+            json!([[
+                { "cartesian": identity, "timeReversal": false },
+                { "cartesian": identity, "timeReversal": true }
+            ]])
+        ),
+        Some(Answer::Value(json!({ "key": "11'", "setting": 1 })))
+    );
+    assert_eq!(
+        magnetic("operations", json!(["21'", { "settng": 1 }])),
+        Some(Answer::Error(
+            "operations takes the options setting, axes, uniqueAxis, not \"settng\"".into()
+        ))
+    );
+    // Time reversal is required where symcrys requires it, optional where it may be left out, and
+    // given for every operation of a change of coordinates or for none.
+    assert!(matches!(
+        magnetic("pointGroupOf", json!([[{ "cartesian": identity }]])),
+        Some(Answer::Error(m)) if m.starts_with("Operation 0: timeReversal must be true or false, not undefined")
+    ));
+    assert!(matches!(
+        magnetic("orbitOf", json!([[{ "cartesian": identity }], [1, 0, 0]])),
+        Some(Answer::Value(_))
+    ));
+    assert_eq!(
+        magnetic(
+            "orbitOf",
+            json!([[{ "cartesian": identity, "timeReversal": null }], [1, 0, 0]])
+        ),
+        Some(Answer::Error(
+            "orbitOf: operation 0: timeReversal must be true, false or absent, not null".into()
+        ))
+    );
+    let change = json!({ "linearPart": identity });
+    assert_eq!(
+        magnetic(
+            "changeOfCoordinates",
+            json!([change, { "operations": [
+                { "matrix": identity, "timeReversal": true },
+                { "matrix": identity }
+            ] }])
+        ),
+        Some(Answer::Error(
+            "changeOfCoordinates: operation 0 has timeReversal and operation 1 has not: give \
+             timeReversal for every operation or for none"
+                .into()
+        ))
+    );
+}
+
+#[test]
+fn the_pins_give_the_operations_and_generators_of_every_setting_of_every_point_group() {
+    use symcrys_next::magnetic::MagneticPointGroup;
+    use symcrys_next::{CatalogueKey, CrystalClass};
+    let covered = |entry: &str, name: &str| -> BTreeSet<(String, u64)> {
+        api_pins()
+            .into_iter()
+            .filter(|p| p.entry == entry && p.name == name)
+            .filter_map(|p| {
+                let args = p.args?;
+                Some((args[0].as_str()?.to_string(), args[1]["setting"].as_u64()?))
+            })
+            .collect()
+    };
+    let classes: BTreeSet<(String, u64)> = CrystalClass::ALL
+        .iter()
+        .flat_map(|c| {
+            c.settings()
+                .iter()
+                .map(|s| (c.to_string(), s.index() as u64))
+        })
+        .collect();
+    let magnetic: BTreeSet<(String, u64)> = MagneticPointGroup::ALL
+        .iter()
+        .flat_map(|g| {
+            g.settings()
+                .iter()
+                .map(|s| (g.to_string(), s.index() as u64))
+        })
+        .collect();
+    assert_eq!((classes.len(), magnetic.len()), (50, 206));
+    for name in ["operations", "generators"] {
+        assert_eq!(covered("symcrys", name), classes, "{name}");
+        assert_eq!(covered("symcrys/magnetic", name), magnetic, "{name}");
+    }
+}
+
+#[test]
+fn the_layers_refuse_what_symcrys_refuses_with_its_messages() {
+    let identity = json!([[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+    let call =
+        |name: &str, args: Value| compat::call("symcrys", name, Some(args.as_array().unwrap()));
+    let magnetic = |name: &str, args: Value| {
+        compat::call("symcrys/magnetic", name, Some(args.as_array().unwrap()))
+    };
+    // The fields and matrices of the records before their time reversal, as symcrys checks them.
+    assert_eq!(
+        magnetic(
+            "pointGroupOf",
+            json!([[{ "cartesian": identity, "foo": 1 }]])
+        ),
+        Some(Answer::Error(
+            "Operation 0 has the unknown field \"foo\" (it takes matrix, cartesian, timeReversal)"
+                .into()
+        ))
+    );
+    // A time parity of another convention, with the name it stands for.
+    assert_eq!(
+        magnetic(
+            "tensorForm",
+            json!(["1", { "rank": 1, "kind": "polar", "timeParity": "c", "intrinsic": "none" }])
+        ),
+        Some(Answer::Error(
+            "The time parity of a tensor is 'even' or 'odd', not \"c\" ('c' is 'odd')".into()
+        ))
+    );
+    // A magnetic key where a crystal class is asked for.
+    assert!(matches!(
+        call("pointGroup", json!(["4'"])),
+        Some(Answer::Error(m)) if m.starts_with("\"4'\" is a magnetic point group, not a crystal class")
+    ));
+    // W within the tolerance of integers, which symcrys reads as those integers, is the recorded
+    // deviation.
+    assert_eq!(
+        magnetic(
+            "changeOfCoordinates",
+            json!([{ "linearPart": identity }, { "operations": [
+                { "matrix": [[0.999_999_999_999_9, 0, 0], [0, 1, 0], [0, 0, 1]] }
+            ] }])
+        ),
+        Some(Answer::Deviation(
+            "An operation (`SymOp`) has an integer matrix W"
+        ))
+    );
+    // The specification of a Voigt array before its factors.
+    assert_eq!(
+        magnetic(
+            "toVoigt",
+            json!([vec![0; 9], { "rank": 2, "kind": "polar", "timeParity": "x", "intrinsic": "symmetric-first-pair" }])
+        ),
+        Some(Answer::Error(
+            "The time parity of a tensor is 'even' or 'odd', not \"x\"".into()
+        ))
+    );
+    // A matrix W of a changed operation that is not unimodular.
+    assert_eq!(
+        magnetic(
+            "changeOfCoordinates",
+            json!([{ "linearPart": identity }, { "operations": [
+                { "matrix": [[2, 0, 0], [0, 1, 0], [0, 0, 1]] }
+            ] }])
+        ),
+        Some(Answer::Error(
+            "changeOfCoordinates: the matrix W of operation 0 has det W = ±1, not \
+             [[2,0,0],[0,1,0],[0,0,1]]"
+                .into()
+        ))
+    );
+    // A Voigt array of a named property without factors is the recorded deviation, where the
+    // crate answers with them; where it refuses, its refusal is the answer.
+    assert!(matches!(
+        magnetic("toVoigt", json!([[1, 2, 3], "piezomagnetic"])),
+        Some(Answer::Error(_))
+    ));
+    assert_eq!(
+        magnetic("toVoigt", json!([vec![0; 27], "piezomagnetic"])),
+        Some(Answer::Deviation("A tensor is a value checked once"))
     );
 }

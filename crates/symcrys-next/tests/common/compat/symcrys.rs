@@ -21,8 +21,8 @@ use super::{
     Answer, CRYSTAL_SYSTEMS, Reply, SETTING_KEYS, arg, axes_name, cartesian_group, check_fields,
     check_unitary, count, crystal_family_name, crystal_system, crystal_system_name, field, integer,
     integer_matrix, integers, js_json, js_number, key, lattice_system, lattice_system_name, list,
-    matrix, number, numbers, refuse, rows, setting, text, tolerance, unique_axis_name,
-    unknown_fields,
+    matrix, number, numbers, operation_matrix, refuse, rows, setting, text, tolerance,
+    unique_axis_name, unknown_fields,
 };
 
 /// The answer of the crate to a call of an export of `symcrys`; `None` for an export the layer
@@ -41,7 +41,7 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
             "`TENSOR_PROPERTIES` of symcrys gives each property with its specification",
         )),
         // The catalogue.
-        "isPointGroupKey" => is_point_group_key(a(0)),
+        "isPointGroupKey" => Ok(is_point_group_key(a(0))),
         "findPointGroup" => find_point_group(a(0), a(1)),
         "pointGroup" => key(a(0)).map(point_group),
         "pointGroups" => Ok(CrystalClass::ALL.iter().map(|&c| point_group(c)).collect()),
@@ -188,11 +188,12 @@ fn class_setting(k: &Value, options: &Value) -> Result<Setting<CrystalClass>, An
     setting(key::<CrystalClass>(k)?, options)
 }
 
-fn is_point_group_key(t: &Value) -> Reply {
-    let t = text(t)?;
-    Ok(json!(
-        t.parse::<CrystalClass>().is_ok_and(|c| c.to_string() == t)
-    ))
+/// Whether a value is the key of a class; anything but a string is not.
+fn is_point_group_key(t: &Value) -> Value {
+    json!(
+        t.as_str()
+            .is_some_and(|t| { t.parse::<CrystalClass>().is_ok_and(|c| c.to_string() == t) })
+    )
 }
 
 /// The class a symbol names, with the setting it and the criteria choose: a symbol of a setting,
@@ -322,7 +323,7 @@ fn setting_lattice(s: Setting<CrystalClass>) -> Lattice<3> {
 
 /// Indices as numbers, for the functions of a lattice: exact, or refused above 2⁵³ in magnitude,
 /// where a double does not hold every integer.
-fn float(indices: [i64; 3]) -> Result<[f64; 3], Answer> {
+pub(super) fn float(indices: [i64; 3]) -> Result<[f64; 3], Answer> {
     // Safe integers of JavaScript: below 2⁵³ in magnitude.
     if indices.iter().all(|x| x.unsigned_abs() < 1 << 53) {
         #[allow(clippy::cast_precision_loss)]
@@ -335,11 +336,11 @@ fn float(indices: [i64; 3]) -> Result<[f64; 3], Answer> {
 }
 
 /// A lattice direction with its Cartesian unit vector in the basis of the setting.
-fn axis(l: &Lattice<3>, u: Uvw) -> Result<Value, Answer> {
+pub(super) fn axis(l: &Lattice<3>, u: Uvw) -> Result<Value, Answer> {
     Ok(json!({ "lattice": u.0, "cartesian": l.direction(float(u.0)?)?.components() }))
 }
 
-fn kind_name(kind: OperationKind) -> &'static str {
+pub(super) fn kind_name(kind: OperationKind) -> &'static str {
     match kind {
         OperationKind::Identity => "identity",
         OperationKind::Inversion => "inversion",
@@ -349,14 +350,14 @@ fn kind_name(kind: OperationKind) -> &'static str {
     }
 }
 
-fn sense_name(sense: Sense) -> &'static str {
+pub(super) fn sense_name(sense: Sense) -> &'static str {
     match sense {
         Sense::Plus => "+",
         Sense::Minus => "-",
     }
 }
 
-fn description(d: &OperationDescription, l: &Lattice<3>) -> Result<Value, Answer> {
+pub(super) fn description(d: &OperationDescription, l: &Lattice<3>) -> Result<Value, Answer> {
     let mut v = json!({ "kind": kind_name(d.kind), "n": d.n });
     if let Some(u) = d.axis {
         v["axis"] = axis(l, u)?;
@@ -376,7 +377,7 @@ fn describe_operations(k: &Value, options: &Value) -> Reply {
         .collect()
 }
 
-fn symmetry_position(p: &SymmetryPosition, l: &Lattice<3>) -> Result<Value, Answer> {
+pub(super) fn symmetry_position(p: &SymmetryPosition, l: &Lattice<3>) -> Result<Value, Answer> {
     let directions = p
         .directions
         .iter()
@@ -407,13 +408,13 @@ fn symmetry_directions(k: &Value, options: &Value) -> Reply {
 // --- directions and faces ------------------------------------------------------------------------
 
 /// A direction input of symcrys: `{ uvw }`, `{ hkl }` or `{ cartesian }`.
-enum DirectionInput {
+pub(super) enum DirectionInput {
     Uvw(Uvw),
     Hkl(Hkl),
     Cartesian([f64; 3]),
 }
 
-fn direction_input(v: &Value) -> Result<DirectionInput, Answer> {
+pub(super) fn direction_input(v: &Value) -> Result<DirectionInput, Answer> {
     let fields = v
         .as_object()
         .filter(|o| o.len() == 1)
@@ -427,7 +428,7 @@ fn direction_input(v: &Value) -> Result<DirectionInput, Answer> {
     }
 }
 
-fn site(s: &SiteSymmetry, direction: &[f64; 3]) -> Value {
+pub(super) fn site(s: &SiteSymmetry, direction: &[f64; 3]) -> Value {
     json!({
         "operations": s.operations,
         "direction": direction,
@@ -463,7 +464,7 @@ fn site_symmetry(k: &Value, input: &Value, options: &Value) -> Reply {
     })
 }
 
-fn orbit_entries<D: Direction>(orbit: &[OrbitEntry<D>], name: &str) -> Value {
+pub(super) fn orbit_entries<D: Direction>(orbit: &[OrbitEntry<D>], name: &str) -> Value {
     orbit
         .iter()
         .map(|e| {
@@ -545,7 +546,7 @@ fn point_group_of(ops: &Value, options: &Value) -> Reply {
     })
 }
 
-fn cartesian_description(d: &CartesianOperationDescription) -> Value {
+pub(super) fn cartesian_description(d: &CartesianOperationDescription) -> Value {
     let mut v = json!({ "kind": kind_name(d.kind), "n": d.n });
     if let Some(a) = d.axis {
         v["axis"] = json!({ "cartesian": a.components() });
@@ -659,7 +660,7 @@ fn spec(v: &Value) -> Result<TensorSpec, Answer> {
     )?)
 }
 
-fn form(f: &TensorForm) -> Value {
+pub(super) fn form(f: &TensorForm) -> Value {
     json!({
         "rank": f.rank().value(),
         "basis": f.basis(),
@@ -717,7 +718,7 @@ fn allows_property_of(ops: &Value, name: &Value, options: &Value) -> Reply {
     ))
 }
 
-fn tensor(v: &Value, spec: TensorSpec) -> Result<Tensor, Answer> {
+pub(super) fn tensor(v: &Value, spec: TensorSpec) -> Result<Tensor, Answer> {
     let components = list(v)?
         .iter()
         .map(number)
@@ -726,7 +727,7 @@ fn tensor(v: &Value, spec: TensorSpec) -> Result<Tensor, Answer> {
 }
 
 /// A rotation, orthogonal within the tolerance of the options.
-fn rotation(v: &Value, options: &Value) -> Result<OrthogonalMatrix, Answer> {
+pub(super) fn rotation(v: &Value, options: &Value) -> Result<OrthogonalMatrix, Answer> {
     Ok(OrthogonalMatrix::new(matrix::<3>(v)?, tolerance(options)?)?)
 }
 
@@ -758,7 +759,7 @@ fn rotate_tensors(ts: &Value, r: &Value, s: &Value, options: &Value) -> Reply {
         .collect()
 }
 
-fn factors(options: &Value) -> Result<Vec<VoigtFactor>, Answer> {
+pub(super) fn factors(options: &Value) -> Result<Vec<VoigtFactor>, Answer> {
     match field(options, "factors") {
         Value::Null => Err(refuse("give the factors of the index pairs")),
         v => list(v)?
@@ -772,7 +773,7 @@ fn factors(options: &Value) -> Result<Vec<VoigtFactor>, Answer> {
     }
 }
 
-fn voigt_value(v: &Voigt) -> Value {
+pub(super) fn voigt_value(v: &Voigt) -> Value {
     match v {
         Voigt::Vector(x) => json!(x),
         Voigt::ThreeBySix(m) => json!(m),
@@ -782,7 +783,7 @@ fn voigt_value(v: &Voigt) -> Value {
 }
 
 /// A Voigt array by its shape: 6 numbers, or 3 × 6, 6 × 3 or 6 × 6 rows.
-fn voigt(v: &Value) -> Result<Voigt, Answer> {
+pub(super) fn voigt(v: &Value) -> Result<Voigt, Answer> {
     let outer = list(v)?;
     if outer.first().is_some_and(Value::is_number) {
         return Ok(Voigt::Vector(numbers(v)?));
@@ -859,7 +860,7 @@ fn miller_indices(symbolic: &Value, values: &Value) -> Reply {
 
 // --- the lattice ---------------------------------------------------------------------------------
 
-fn lattice(basis: &Value) -> Result<Lattice<3>, Answer> {
+pub(super) fn lattice(basis: &Value) -> Result<Lattice<3>, Answer> {
     Ok(Lattice::new(matrix::<3>(basis)?)?)
 }
 
@@ -1161,10 +1162,11 @@ fn change_of_coordinates(transformation: &Value, quantities: &Value, options: &V
                     .into_iter()
                     .collect::<symcrys_next::Result<Vec<Rational>>>()?;
                 let op = AffineOp::new(
-                    Matrix::new(integer_matrix::<3>(field(o, "matrix"))?),
+                    Matrix::new(operation_matrix(field(o, "matrix"), options)?),
                     Vector::new([w[0], w[1], w[2]]),
                     NonMagnetic,
-                )?;
+                )
+                .map_err(|e| unimodular(e, WHO, n, field(o, "matrix")))?;
                 let changed = op.transformed(&change)?;
                 Ok(json!({
                     "matrix": changed.linear_part().rows(),
@@ -1174,6 +1176,18 @@ fn change_of_coordinates(transformation: &Value, quantities: &Value, options: &V
             .collect::<Result<Value, Answer>>()?;
     }
     Ok(out)
+}
+
+/// A matrix W of a changed operation that is not unimodular, with symcrys's message; any other
+/// refusal as it is.
+pub(super) fn unimodular(e: Error, who: &str, n: usize, matrix: &Value) -> Answer {
+    match e {
+        Error::NotUnimodular { .. } => Answer::Error(format!(
+            "{who}: the matrix W of operation {n} has det W = ±1, not {}",
+            js_json(matrix)
+        )),
+        e => e.into(),
+    }
 }
 
 /// The message symcrys gives where the crate refuses a call: formatted from the data of the error

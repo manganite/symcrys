@@ -9,12 +9,14 @@
 //! the class `RangeError` with the same message, formatted as symcrys words it from the data of the
 //! crate's error.
 
+pub mod magnetic;
 pub mod symcrys;
 
 use std::fmt::Display;
 use std::str::FromStr;
 
 use serde_json::{Value, json};
+use symcrys_next::magnetic::MagneticPointGroup;
 use symcrys_next::{
     CartesianGroup, CartesianOp, CatalogueKey, CrystalClass, CrystalFamily, CrystalSystem, Error,
     LatticeAxes, LatticeSystem, NonMagnetic, Setting, Tolerance, ToleranceKind, UniqueAxis,
@@ -62,6 +64,18 @@ pub fn call(entry: &str, name: &str, args: Option<&[Value]>) -> Option<Answer> {
             });
             match checked {
                 Ok(()) => symcrys::call(name, args)?,
+                Err(refusal) => Err(refusal),
+            }
+        }
+        "symcrys/magnetic" => {
+            // The records first where symcrys checks them first, then the options.
+            let checked = magnetic::records_first(name, args).and_then(|()| {
+                symcrys::options_of(name).map_or(Ok(()), |(i, keys)| {
+                    check_options(name, args.and_then(|a| a.get(i)), keys)
+                })
+            });
+            match checked {
+                Ok(()) => magnetic::call(name, args)?,
                 Err(refusal) => Err(refusal),
             }
         }
@@ -323,6 +337,26 @@ pub fn check_fields(record: &Value, fields: &[&str], what: &str) -> Result<(), A
     )))
 }
 
+/// The integer matrix W of an operation record. Entries within the tolerance of integers, which
+/// symcrys reads as those integers, are the recorded deviation: the crate takes W as integers.
+pub fn operation_matrix(v: &Value, options: &Value) -> Result<[[i64; 3]; 3], Answer> {
+    integer_matrix::<3>(v).or_else(|refusal| {
+        let t: Tolerance<symcrys_next::Operations> = tolerance(options)?;
+        match matrix::<3>(v) {
+            Ok(m)
+                if m.iter()
+                    .flatten()
+                    .all(|x| (x - x.round()).abs() <= t.value()) =>
+            {
+                Err(Answer::Deviation(
+                    "An operation (`SymOp`) has an integer matrix W",
+                ))
+            }
+            _ => Err(refusal),
+        }
+    })
+}
+
 /// The field `name` of an option object, `null` where the object or the field is absent.
 pub fn field<'a>(options: &'a Value, name: &str) -> &'a Value {
     options.get(name).unwrap_or(&Value::Null)
@@ -469,18 +503,74 @@ impl PointFamily for CrystalClass {
     }
 }
 
+impl PointFamily for MagneticPointGroup {
+    fn setting(self, index: usize) -> symcrys_next::Result<Setting<Self>> {
+        MagneticPointGroup::setting(self, index)
+    }
+    fn default_setting(self) -> Setting<Self> {
+        MagneticPointGroup::default_setting(self)
+    }
+    fn setting_with_axes(self, axes: LatticeAxes) -> symcrys_next::Result<Setting<Self>> {
+        MagneticPointGroup::setting_with_axes(self, axes)
+    }
+    fn setting_with_unique_axis(self, axis: UniqueAxis) -> symcrys_next::Result<Setting<Self>> {
+        MagneticPointGroup::setting_with_unique_axis(self, axis)
+    }
+    fn setting_named(self, symbol: &str) -> symcrys_next::Result<Setting<Self>> {
+        MagneticPointGroup::setting_named(self, symbol)
+    }
+    fn setting_named_with_axes(
+        self,
+        symbol: &str,
+        axes: LatticeAxes,
+    ) -> symcrys_next::Result<Setting<Self>> {
+        MagneticPointGroup::setting_named_with_axes(self, symbol, axes)
+    }
+    fn setting_named_with_unique_axis(
+        self,
+        symbol: &str,
+        axis: UniqueAxis,
+    ) -> symcrys_next::Result<Setting<Self>> {
+        MagneticPointGroup::setting_named_with_unique_axis(self, symbol, axis)
+    }
+    fn axes(setting: Setting<Self>) -> Option<LatticeAxes> {
+        setting.axes()
+    }
+    fn unique_axis(setting: Setting<Self>) -> Option<UniqueAxis> {
+        setting.unique_axis()
+    }
+}
+
 /// The key a text names: read by the crate, and written back as the same text (symcrys takes a key
 /// as it writes it, not another symbol of the group).
 pub fn key<K: PointFamily>(v: &Value) -> Result<K, Answer>
 where
     Setting<K>: FromStr<Err = Error>,
 {
-    let t = text(v)?;
-    let k: K = t.parse()?;
+    let unknown = || {
+        // A magnetic key where a crystal class is asked for (symcrys `classKey`).
+        let magnetic = v.as_str().is_some_and(|t| {
+            std::any::TypeId::of::<K>() == std::any::TypeId::of::<CrystalClass>()
+                && t.parse::<MagneticPointGroup>()
+                    .is_ok_and(|g| g.to_string() == t)
+        });
+        if magnetic {
+            refuse(format!(
+                "{} is a magnetic point group, not a crystal class: the crystallographic API has \
+                 no time reversal; use the magnetic API ('symcrys/magnetic', in Python \
+                 symcrys.magnetic)",
+                js_json(v)
+            ))
+        } else {
+            refuse(format!("Unknown point group key: {}", js_json(v)))
+        }
+    };
+    let t = v.as_str().ok_or_else(unknown)?;
+    let k: K = t.parse().map_err(|_| unknown())?;
     if k.to_string() == t {
         Ok(k)
     } else {
-        Err(refuse(format!("unknown point group key: {t}")))
+        Err(unknown())
     }
 }
 
