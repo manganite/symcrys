@@ -9,7 +9,8 @@ mod common;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
-use common::compat::{self, Answer};
+use common::compat::plane::deviation::{CALLER, DIRECTIONS, DISTANCES, ELEMENTS, POINTS, SETTING};
+use common::compat::{self, Answer, SYMOP_DEVIATION};
 use common::pins::{ApiPin, Outcome, api_pins};
 use serde_json::{Value, json};
 
@@ -35,62 +36,96 @@ const DEVIATIONS: [(&str, &str, usize); 8] = [
     ("symcrys/plane", "wyckoffPosition", 1),
 ];
 
+/// How a pin of [`PIN_DEVIATIONS`] differs from the crate's answer, as `tests/pins/DEVIATIONS.md`
+/// records it.
+#[derive(Debug, Clone, Copy)]
+enum Expected {
+    /// The point lies within rounding of the tolerance from a mirror line: on it for the crate,
+    /// in the position c of multiplicity 4, off it for symcrys, in the general position d of 8.
+    OnTheLine,
+    /// Two points of the position `letter` are equally near: the crate names the least, `least`,
+    /// symcrys the other; every other record, and the distance, agree.
+    Tie {
+        letter: &'static str,
+        least: [f64; 2],
+    },
+    /// symcrys refuses the basis as too oblique to be reduced in doubles; the crate answers.
+    TooOblique,
+}
+
 /// The pins whose answer differs from the pinned one as `tests/pins/DEVIATIONS.md` records for
-/// these inputs: entry point, export, arguments, the first words of the entry. Each must differ;
-/// every other pin of the export is compared.
-const PIN_DEVIATIONS: [(&str, &str, &str, &str); 8] = [
+/// these inputs: entry point, export, arguments, the first words of the entry, and the difference
+/// each must show; every other pin of the export is compared.
+const PIN_DEVIATIONS: [(&str, &str, &str, &str, Expected); 8] = [
     (
         "symcrys/plane",
         "siteSymmetry",
         r#"["p4gm",{"point":[0.50008,0.00006]},{"tolerance":0.00001}]"#,
         POINTS,
+        Expected::OnTheLine,
     ),
     (
         "symcrys/plane",
         "orbit",
         r#"["p4gm",{"point":[0.50008,0.00006]},{"tolerance":0.00001}]"#,
         POINTS,
+        Expected::OnTheLine,
     ),
     (
         "symcrys/plane",
         "wyckoffPosition",
         r#"["p4gm",{"point":[0.50008,0.00006]},{"tolerance":0.00001}]"#,
         POINTS,
+        Expected::OnTheLine,
     ),
     (
         "symcrys/plane",
         "wyckoffDistances",
         r#"["p4mm",{"point":[0.5,0]}]"#,
         DISTANCES,
+        Expected::Tie {
+            letter: "f",
+            least: [0.25, 0.25],
+        },
     ),
     (
         "symcrys/plane",
         "wyckoffDistances",
         r#"["p31m",{"point":[0.5,0]}]"#,
         DISTANCES,
+        Expected::Tie {
+            letter: "b",
+            least: [1.0 / 3.0, 2.0 / 3.0],
+        },
     ),
     (
         "symcrys/plane",
         "wyckoffDistances",
         r#"["p6",{"point":[0.5,0]}]"#,
         DISTANCES,
+        Expected::Tie {
+            letter: "b",
+            least: [1.0 / 3.0, 2.0 / 3.0],
+        },
     ),
     (
         "symcrys/plane",
         "wyckoffDistances",
         r#"["p6mm",{"point":[0.5,0]}]"#,
         DISTANCES,
+        Expected::Tie {
+            letter: "b",
+            least: [1.0 / 3.0, 2.0 / 3.0],
+        },
     ),
     (
         "symcrys/plane",
         "wyckoffDistances",
         r#"["p2",{"point":[0.1,0.2]},{"basis":[[1e-10,1000000],[0,1000000]]}]"#,
         DISTANCES,
+        Expected::TooOblique,
     ),
 ];
-const POINTS: &str =
-    "`siteSymmetry`, `orbit` and `wyckoffPosition` of a plane group with a `{ point }`";
-const DISTANCES: &str = "`wyckoffDistances` of a plane group is `wyckoff_distances` of its setting";
 
 /// The pins the public API gives no answer for: entry point, export, number of pins.
 const UNSUPPORTED: [(&str, &str, usize); 0] = [];
@@ -104,13 +139,13 @@ struct Counts {
     disagree: usize,
 }
 
-/// The entry of `tests/pins/DEVIATIONS.md` that records the difference of this pin, where it is
-/// listed in [`PIN_DEVIATIONS`].
-fn pin_deviation(pin: &ApiPin) -> Option<&'static str> {
+/// The entry of `tests/pins/DEVIATIONS.md` that records the difference of this pin, and the
+/// difference, where it is listed in [`PIN_DEVIATIONS`].
+fn pin_deviation(pin: &ApiPin) -> Option<(&'static str, Expected)> {
     let args = serde_json::Value::from(pin.args.clone()?);
     PIN_DEVIATIONS
         .iter()
-        .find(|(entry, name, given, _)| {
+        .find(|(entry, name, given, ..)| {
             *entry == pin.entry
                 && *name == pin.name
                 && serde_json::from_str::<serde_json::Value>(given)
@@ -118,7 +153,60 @@ fn pin_deviation(pin: &ApiPin) -> Option<&'static str> {
                     .as_ref()
                     == Some(&args)
         })
-        .map(|&(.., cited)| cited)
+        .map(|&(.., cited, expected)| (cited, expected))
+}
+
+/// A record without one of its fields.
+fn without(record: &Value, name: &str) -> Value {
+    let mut r = record.clone();
+    if let Some(o) = r.as_object_mut() {
+        o.remove(name);
+    }
+    r
+}
+
+/// Whether the crate's answer to a pin of [`PIN_DEVIATIONS`] differs from the pinned one as
+/// `expected` says, and agrees with it otherwise; why not, where it does not.
+fn differs_as_recorded(
+    name: &str,
+    expected: Expected,
+    got: &Answer,
+    pinned: &Outcome,
+) -> Result<(), String> {
+    let differs = match (expected, got, pinned) {
+        (Expected::OnTheLine, Answer::Value(got), Outcome::Value(pinned)) => match name {
+            "siteSymmetry" => got["multiplicity"] == 4 && pinned["multiplicity"] == 8,
+            "orbit" => {
+                got.as_array().map(Vec::len) == Some(4)
+                    && pinned.as_array().map(Vec::len) == Some(8)
+            }
+            _ => got["letter"] == "c" && pinned["letter"] == "d",
+        },
+        (Expected::Tie { letter, least }, Answer::Value(got), Outcome::Value(pinned)) => {
+            let (got, pinned) = (got.as_array(), pinned.as_array());
+            got.zip(pinned).is_some_and(|(got, pinned)| {
+                got.len() == pinned.len()
+                    && got.iter().zip(pinned).all(|(g, p)| {
+                        if g["letter"] != letter {
+                            return compat::same(g, p);
+                        }
+                        // The tied record: the same but for the point, the crate's the least.
+                        compat::same(&without(g, "point"), &without(p, "point"))
+                            && compat::same(&g["point"], &json!(least))
+                            && !compat::same(&p["point"], &json!(least))
+                    })
+            })
+        }
+        (Expected::TooOblique, Answer::Value(_), Outcome::Error { message, .. }) => {
+            message.contains("too oblique to be reduced in doubles")
+        }
+        _ => false,
+    };
+    if differs {
+        Ok(())
+    } else {
+        Err(format!("not the recorded difference {expected:?}: {got:?}"))
+    }
 }
 
 /// How the answer to a pin compares with it.
@@ -129,18 +217,21 @@ enum Verdict {
     Disagree(String),
 }
 
-/// The verdict on the answer to a pin: a deviation or an unsupported pin as the layer answers it,
-/// a pin of [`PIN_DEVIATIONS`] that differs, or the comparison with the pinned outcome.
+/// The verdict on the answer to a pin: a pin of [`PIN_DEVIATIONS`] by its recorded difference, a
+/// deviation or an unsupported pin as the layer answers it, or the comparison with the pinned
+/// outcome.
 fn verdict(pin: &ApiPin, answer: Answer) -> Verdict {
-    match (answer, pin_deviation(pin)) {
-        (Answer::Deviation(entry), _) => Verdict::Deviation(entry),
-        (Answer::Unsupported(why), _) => Verdict::Unsupported(why),
-        (got, listed) if compat::agree(&got, &pin.outcome) => match listed {
-            None => Verdict::Agree,
-            Some(_) => Verdict::Disagree(format!("{} {}: listed, but agrees", pin.entry, pin.name)),
-        },
-        (_, Some(entry)) => Verdict::Deviation(entry),
-        (got, None) => {
+    if let Some((entry, expected)) = pin_deviation(pin) {
+        return match differs_as_recorded(&pin.name, expected, &answer, &pin.outcome) {
+            Ok(()) => Verdict::Deviation(entry),
+            Err(why) => Verdict::Disagree(format!("{} {}: {why}", pin.entry, pin.name)),
+        };
+    }
+    match answer {
+        Answer::Deviation(entry) => Verdict::Deviation(entry),
+        Answer::Unsupported(why) => Verdict::Unsupported(why),
+        got if compat::agree(&got, &pin.outcome) => Verdict::Agree,
+        got => {
             let pinned = match &pin.outcome {
                 Outcome::Value(v) => v.to_string(),
                 Outcome::Error { class, message } => format!("{class}: {message}"),
@@ -934,21 +1025,6 @@ fn the_plane_layer_refuses_bases_boxes_and_changes_of_coordinates_as_symcrys_ref
     );
 }
 
-/// The first words of the entries of `tests/pins/DEVIATIONS.md` the layer of `symcrys/plane`
-/// answers with.
-mod recorded {
-    pub const POINTS: &str =
-        "`siteSymmetry`, `orbit` and `wyckoffPosition` of a plane group with a `{ point }`";
-    pub const DIRECTIONS: &str =
-        "`siteSymmetry`, `orbit` and `wyckoffPosition` of a plane point group with a `{ uv }`";
-    pub const CALLER: &str = "A caller's operations of the plane are an `AffineGroup<2>`";
-    pub const DISTANCES: &str =
-        "`wyckoffDistances` of a plane group is `wyckoff_distances` of its setting";
-    pub const ELEMENTS: &str =
-        "`symmetryElements` of a plane group is `symmetry_elements` of its setting";
-    pub const OPERATION: &str = "An operation (`SymOp`) has an integer matrix W";
-}
-
 /// Asserts that the layer of `symcrys/plane` answers a call with the recorded deviation `entry`,
 /// an entry of `tests/pins/DEVIATIONS.md`.
 fn deviates(name: &str, args: &Value, entry: &'static str) {
@@ -965,7 +1041,6 @@ fn deviates(name: &str, args: &Value, entry: &'static str) {
 
 #[test]
 fn the_plane_layer_answers_the_recorded_deviation_for_points_directions_and_elements() {
-    use recorded::{DIRECTIONS, DISTANCES, ELEMENTS, POINTS};
     // Coordinates and components beyond the bounds of symcrys, which the crate takes.
     deviates(
         "siteSymmetry",
@@ -998,7 +1073,6 @@ fn the_plane_layer_answers_the_recorded_deviation_for_points_directions_and_elem
 
 #[test]
 fn the_plane_layer_answers_the_recorded_deviation_where_symcrys_reads_operations_otherwise() {
-    use recorded::{CALLER, OPERATION};
     let identity = json!({ "matrix": [[1, 0], [0, 1]], "translation": [0, 0] });
     let twofold = json!({ "matrix": [[-1, 0], [0, -1]], "translation": [0, 0] });
     // W within the tolerance of integers, a translation that is no fraction of denominator at
@@ -1016,7 +1090,7 @@ fn the_plane_layer_answers_the_recorded_deviation_where_symcrys_reads_operations
             { "linearPart": [[0.5, 0], [0, 1]] },
             { "operations": [{ "matrix": [[1, 0], [0, 0.999_999_9]] }] }
         ]),
-        OPERATION,
+        SYMOP_DEVIATION,
     );
     // A fraction within the tolerance of another one of denominator at most 12, which symcrys
     // refuses as ambiguous.
@@ -1045,4 +1119,240 @@ fn the_plane_layer_answers_the_recorded_deviation_where_symcrys_reads_operations
         ),
         Some(Answer::Value(_))
     ));
+}
+
+#[test]
+fn the_plane_layer_answers_the_recorded_deviation_for_settings_bounds_and_boxes() {
+    // A short symbol of 1952 as the setting of its plane group, which symcrys refuses; the key and
+    // the full symbol, also with spaces, are answered.
+    for (key, symbol) in [
+        ("p2mg", "pmg"),
+        ("c2mm", "cmm"),
+        ("p4mm", "p4m"),
+        ("p4gm", "p4g"),
+        ("p6mm", "p6m"),
+    ] {
+        deviates("operations", &json!([key, { "setting": symbol }]), SETTING);
+    }
+    for symbol in ["p2mg", "p 2 m g"] {
+        assert!(matches!(
+            plane("operations", &json!(["p2mg", { "setting": symbol }])),
+            Some(Answer::Value(_))
+        ));
+    }
+    // The bounds of symcrys on a caller's list, as on a key.
+    let p2 = json!([
+        { "matrix": [[1, 0], [0, 1]], "translation": [0, 0] },
+        { "matrix": [[-1, 0], [0, -1]], "translation": [0, 0] }
+    ]);
+    deviates(
+        "siteSymmetryOf",
+        &json!([p2, { "point": [2e6, 0.3] }]),
+        CALLER,
+    );
+    deviates(
+        "orbitOf",
+        &json!([p2, { "hk": [4_503_599_627_370_496_i64, 1] }]),
+        CALLER,
+    );
+    // Edges that differ by a factor beyond 2²⁰⁰⁰, which symcrys refuses where the group has more
+    // than the general position.
+    let flat = json!({ "basis": [[1e308, 0], [0, 5e-324]] });
+    deviates(
+        "wyckoffDistances",
+        &json!(["p2", { "point": [0.1, 0.2] }, flat]),
+        DISTANCES,
+    );
+    assert!(matches!(
+        plane(
+            "wyckoffDistances",
+            &json!(["p1", { "point": [0.1, 0.2] }, flat])
+        ),
+        Some(Answer::Value(_))
+    ));
+    // Boxes symcrys refuses by its estimates or its safe integers, and a corner the crate cannot
+    // read exactly; a box within them is answered.
+    for b in [
+        json!([[0, 0], [0, 250_000]]),
+        json!([[1e17, 1e17], [1e17, 1e17]]),
+        json!([[9e15, 0], [9e15, 0]]),
+        json!([[1e-320, 0], [1, 1]]),
+    ] {
+        deviates("symmetryElements", &json!(["p2", { "box": b }]), ELEMENTS);
+    }
+    deviates(
+        "symmetryElements",
+        &json!(["pm", { "box": [[0, 0], [2e6, 0]] }]),
+        ELEMENTS,
+    );
+    let within = plane(
+        "symmetryElements",
+        &json!(["p2", { "box": [[4e15, 0], [4e15, 0]] }]),
+    );
+    let one = json!({ "rotationPoints": [{ "n": 2, "point": [4e15, 0] }], "lines": [] });
+    assert!(
+        matches!(&within, Some(Answer::Value(v)) if compat::same(v, &one)),
+        "{within:?}"
+    );
+    // The linear parts of a point group whose translations make more than the bound of a caller's
+    // group, which symcrys's `pointGroupOf` does not close.
+    let fourfold = json!([
+        { "matrix": [[0, -1], [1, 0]], "translation": [0, 0] },
+        { "matrix": [[1, 0], [0, 1]], "translation": [0.125, 0] }
+    ]);
+    deviates("pointGroupOf", &json!([fourfold]), CALLER);
+}
+
+#[test]
+fn the_layers_read_tolerances_as_symcrys_reads_them() {
+    let call = |entry: &str, name: &str, args: &Value| {
+        compat::call(entry, name, Some(args.as_array().unwrap()))
+    };
+    let error = |m: &str| Some(Answer::Error(m.into()));
+    for (entry, args) in [
+        (
+            "symcrys/plane",
+            json!(["p2", { "point": [0.1, 0.2] }, { "tolerance": null }]),
+        ),
+        (
+            "symcrys/magnetic",
+            json!(["2", { "uvw": [1, 0, 0] }, { "tolerance": null }]),
+        ),
+        (
+            "symcrys",
+            json!(["2", { "uvw": [1, 0, 0] }, { "tolerance": null }]),
+        ),
+    ] {
+        let bound = if entry == "symcrys/plane" { "0.5" } else { "1" };
+        assert_eq!(
+            call(entry, "siteSymmetry", &args),
+            error(&format!(
+                "The tolerance must be a number above 0 and below {bound}, not null"
+            )),
+            "{entry}"
+        );
+    }
+    assert_eq!(
+        call(
+            "symcrys",
+            "siteSymmetryOf",
+            &json!([[{ "cartesian": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] }], [1, 0, 0], { "tolerance": "x" }])
+        ),
+        error("The tolerance must be a number above 0 and below 1, not \"x\"")
+    );
+}
+
+#[test]
+fn the_layers_read_changes_of_coordinates_as_symcrys_reads_them() {
+    let call = |entry: &str, name: &str, args: &Value| {
+        compat::call(entry, name, Some(args.as_array().unwrap()))
+    };
+    let error = |m: &str| Some(Answer::Error(m.into()));
+    let identity = |n: usize| -> Value {
+        (0..n)
+            .map(|i| (0..n).map(|j| json!(u8::from(i == j))).collect::<Value>())
+            .collect()
+    };
+    for (entry, n) in [
+        ("symcrys", 3),
+        ("symcrys/magnetic", 3),
+        ("symcrys/plane", 2),
+    ] {
+        let p = json!({ "linearPart": identity(n) });
+        let refused = |quantities: Value, message: String| {
+            assert_eq!(
+                call(entry, "changeOfCoordinates", &json!([p, quantities])),
+                error(&format!("changeOfCoordinates{message}")),
+                "{entry} {quantities}"
+            );
+        };
+        refused(
+            json!({ "operations": "x" }),
+            ": operations must be a list, not \"x\"".into(),
+        );
+        refused(
+            json!({ "points": null }),
+            format!(": points must be a list of vectors of {n} numbers, not null"),
+        );
+        refused(
+            json!({ "metric": "x" }),
+            format!(": the metric must be a {n} × {n} matrix, not \"x\""),
+        );
+        refused(
+            json!({ "operations": [{ "matrix": identity(n), "translation": null }] }),
+            format!(": the translation of operation 0 must be {n} numbers, not null"),
+        );
+        let mut huge = identity(n);
+        huge[0][0] = json!(1e20);
+        refused(
+            json!({ "operations": [{ "matrix": huge }] }),
+            ": Numerator must be a safe integer, not 100000000000000000000".into(),
+        );
+        refused(
+            json!(null),
+            " takes the quantities { points, directions, planes, metric, operations }, not null"
+                .into(),
+        );
+        assert_eq!(
+            call(
+                entry,
+                "changeOfCoordinates",
+                &json!([{ "linearPart": identity(n), "originShift": null }, {}])
+            ),
+            error(&format!(
+                "changeOfCoordinates: the origin shift p must be {n} numbers, not null"
+            ))
+        );
+        assert_eq!(
+            call(entry, "changeOfCoordinates", &json!([p])),
+            error(
+                "changeOfCoordinates takes the quantities { points, directions, planes, metric, \
+                 operations }, not undefined"
+            )
+        );
+        assert_eq!(
+            call(
+                entry,
+                "changeOfCoordinates",
+                &json!([p, {}, { "tolerance": 2 }])
+            ),
+            error(
+                "changeOfCoordinates: The tolerance must be a number above 0 and below 0.1, not 2"
+            )
+        );
+    }
+}
+
+#[test]
+fn the_plane_layer_reads_a_callers_matrices_as_symcrys_reads_them() {
+    let op = |m: Value| json!([[{ "matrix": m, "translation": [0, 0] }]]);
+    // A fraction of denominator at most 12 alone within the tolerance is read.
+    assert!(matches!(
+        plane(
+            "describeOperationsOf",
+            &json!([[{ "matrix": [[1, 0], [0, 1]], "translation": [0, 0] }], { "tolerance": 0.09 }])
+        ),
+        Some(Answer::Value(_))
+    ));
+    refused(
+        "describeOperationsOf",
+        &op(json!([[1e20, 0], [0, 1]])),
+        "A matrix entry must be a safe integer, not 100000000000000000000",
+    );
+    for name in ["planeGroupOf", "pointGroupOf"] {
+        refused(
+            name,
+            &op(json!([[2, 0], [0, 1]])),
+            "Determinant 2 is not ±1: [[2,0],[0,1]]",
+        );
+    }
+    let mut args = op(json!([[2, 0], [0, 1]]));
+    args.as_array_mut()
+        .unwrap()
+        .push(json!({ "point": [0.1, 0.2] }));
+    refused(
+        "siteSymmetryOf",
+        &args,
+        "Determinant 2 is not ±1: [[2,0],[0,1]]",
+    );
 }

@@ -9,20 +9,22 @@ use symcrys_next::plane::{
 };
 use symcrys_next::{
     AffineGroup, AffineOp, AffineOperationDescription, AffineOperationKind, AffineSiteSymmetry,
-    AffineWyckoffPosition, CatalogueKey, CellAngle, CellParameter, ConventionalDefect,
-    CoordinateChange, Coordinates, CrystalForm, Directions, Error, Hkl, Lattice, Matrix, Metric,
-    NonMagnetic, Operations, OrbitEntry, PointOp, Points, Rational, Setting, SiteSymmetry,
-    Tolerance, Uvw, Vector, WyckoffPosition, residual_operations_of,
+    AffineWyckoffPosition, CatalogueKey, CellAngle, CellParameter, ConventionalDefect, Coordinates,
+    CrystalForm, Directions, Error, Hkl, Lattice, Matrix, Metric, NonMagnetic, Operations,
+    OrbitEntry, PointOp, Points, Rational, Setting, SiteSymmetry, Tolerance, Uvw, Vector,
+    WyckoffPosition, residual_operations_of,
 };
 
-use super::symcrys::{kind_name, sense_name, unimodular};
+use super::symcrys::{kind_name, sense_name};
 use super::{
-    Answer, Reply, arg, check_fields, field, integer, integer_matrix, js_json, js_number, matrix,
-    number, numbers, refuse, tolerance, unknown_fields,
+    Answer, Reply, SAFE_INTEGER, arg, check_fields, field, integer, integer_matrix, js_json,
+    js_number, matrix, number, numbers, refuse, tolerance,
 };
 
 /// The first words of the entries of `tests/pins/DEVIATIONS.md` that the layer answers with.
-mod deviation {
+pub mod deviation {
+    /// The setting of a plane group named by a symbol.
+    pub const SETTING: &str = "The setting of a plane group named by a symbol";
     /// The points of a plane group.
     pub const POINTS: &str =
         "`siteSymmetry`, `orbit` and `wyckoffPosition` of a plane group with a `{ point }`";
@@ -48,8 +50,9 @@ const MAX_COORDINATE: f64 = 1e6;
 /// (`MAX_INDEX`, ⌊(2⁵³ − 1)/2⌋).
 const MAX_INDEX: i64 = 4_503_599_627_370_495;
 
-/// The largest integer symcrys reads as one (`Number.MAX_SAFE_INTEGER`, 2⁵³ − 1).
-const SAFE_INTEGER: i64 = 9_007_199_254_740_991;
+/// The binary exponent of the largest ratio of the edges of a basis symcrys takes for the Wyckoff
+/// distances (2²⁰⁰⁰).
+const EDGE_RATIO_EXPONENT: f64 = 2000.0;
 
 /// The largest denominator of a translation of a caller symcrys reads (`nearestFraction`).
 const TRANSLATION_DENOMINATOR: i64 = 12;
@@ -106,7 +109,12 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
         }),
         "metricTensor" => lattice(a(0)).and_then(|l| Ok(json!(l.metric()?.rows()))),
         "reciprocalBasis" => lattice(a(0)).and_then(|l| Ok(json!(l.reciprocal()?.rows()))),
-        "changeOfCoordinates" => change_of_coordinates(a(0), a(1), a(2)),
+        "changeOfCoordinates" => super::change_of_coordinates::<2, NonMagnetic>(
+            args,
+            &OPERATION_FIELDS,
+            &|_, _| Ok(NonMagnetic),
+            false,
+        ),
         _ => return None,
     })
 }
@@ -251,15 +259,21 @@ impl Settings for PlanePointGroup {
     }
 }
 
-/// The setting of a plane group the options choose.
+/// The setting of a plane group the options choose. symcrys takes as a symbol of it only its key
+/// and its full symbol, spaces left out; another symbol the crate reads as the group (a short
+/// symbol of 1952, `pmg`) is the recorded deviation.
 fn group_setting(g: PlaneGroup, options: &Value) -> Result<Setting<PlaneGroup>, Answer> {
     let s = g.default_setting();
-    let symbols = format!(
-        "its symbols: {}, {}",
-        s.symbol(),
-        s.full_symbol().replace(' ', "")
-    );
-    setting_of(g, options, "plane group", &symbols)
+    let full = s.full_symbol().replace(' ', "");
+    let symbols = format!("its symbols: {}, {full}", s.symbol());
+    let found = setting_of(g, options, "plane group", &symbols)?;
+    if let Some(Value::String(symbol)) = options.get("setting") {
+        let compact: String = symbol.split_whitespace().collect();
+        if compact != s.symbol() && compact != full {
+            return Err(Answer::Deviation(deviation::SETTING));
+        }
+    }
+    Ok(found)
 }
 
 /// The setting of a plane point group the options choose.
@@ -609,11 +623,7 @@ fn site_input<'a>(v: &'a Value, who: &str) -> Result<SiteInput<'a>, Answer> {
         ))
     };
     let components = super::integers::<2>(value).map_err(|_| not_two())?;
-    if components
-        .iter()
-        .any(|x| x.unsigned_abs() > SAFE_INTEGER.unsigned_abs())
-        || components == [0, 0]
-    {
+    if components.iter().any(|x| x.unsigned_abs() >= 1 << 53) || components == [0, 0] {
         return Err(not_two());
     }
     let beyond = components
@@ -679,10 +689,10 @@ fn vector_orbit<D>(
 }
 
 /// The answer for a direction or an edge with a component beyond symcrys's bound: the recorded
-/// deviation where the crate answers, symcrys's refusal where it does not.
-fn beyond_index(reply: &Reply, input: &Value, what: &str) -> Reply {
+/// deviation `entry` where the crate answers, symcrys's refusal where it does not.
+fn beyond_index(reply: &Reply, input: &Value, what: &str, entry: &'static str) -> Reply {
     match reply {
-        Ok(_) => Err(Answer::Deviation(deviation::DIRECTIONS)),
+        Ok(_) => Err(Answer::Deviation(entry)),
         Err(_) => Err(refuse(format!(
             "{what} has components of at most {MAX_INDEX} in magnitude, so that its images are \
              exact, not {}",
@@ -745,7 +755,9 @@ fn site(who: &str, k: &Value, input: &Value, options: &Value) -> Reply {
             }
             .map_err(Answer::from);
             match d.beyond {
-                Some(what) => beyond_index(&reply, &json!(d.components), what),
+                Some(what) => {
+                    beyond_index(&reply, &json!(d.components), what, deviation::DIRECTIONS)
+                }
                 None => reply,
             }
         }
@@ -760,7 +772,9 @@ fn site(who: &str, k: &Value, input: &Value, options: &Value) -> Reply {
             }
             .map_err(Answer::from);
             match d.beyond {
-                Some(what) => beyond_index(&reply, &json!(d.components), what),
+                Some(what) => {
+                    beyond_index(&reply, &json!(d.components), what, deviation::DIRECTIONS)
+                }
                 None => reply,
             }
         }
@@ -803,6 +817,8 @@ fn apart(p: &Vector<Rational, 2>, q: &Vector<Rational, 2>) -> symcrys_next::Resu
     Ok(largest)
 }
 
+/// The Wyckoff distances, checked in symcrys's order: the key, the tolerance, the basis (its
+/// shape, the ratio of its edges, its metric against the group), then the point.
 fn wyckoff_distances(k: &Value, input: &Value, options: &Value) -> Reply {
     const WHO: &str = "wyckoffDistances";
     let g = only_group(k, WHO)?;
@@ -810,7 +826,17 @@ fn wyckoff_distances(k: &Value, input: &Value, options: &Value) -> Reply {
     let s = g.default_setting();
     let mut with = WyckoffDistanceOptions::default().tolerance(t);
     if let Some(b) = options.get("basis") {
-        with = with.basis(basis(b, WHO)?);
+        let l = basis(b, WHO)?;
+        // symcrys refuses edges that differ by a factor beyond 2²⁰⁰⁰ where the group has a
+        // position besides the general one; the crate takes any.
+        let p = l.parameters();
+        if (p.a.log2() - p.b.log2()).abs() > EDGE_RATIO_EXPONENT && s.wyckoff_positions().len() > 1
+        {
+            return Err(Answer::Deviation(deviation::DISTANCES));
+        }
+        with = with.basis(l);
+        s.wyckoff_distances_with(Vector::zero(), &with)
+            .map_err(|e| kept(e, g, s, options, t))?;
     }
     let point = match input.as_object() {
         Some(o) if o.len() == 1 && o.contains_key("point") => &o["point"],
@@ -821,16 +847,7 @@ fn wyckoff_distances(k: &Value, input: &Value, options: &Value) -> Reply {
             )));
         }
     };
-    // The basis is checked against the group before the point, as symcrys checks it: where the
-    // point is refused, the crate is asked at the origin first.
-    let x = match plane_point(point) {
-        Ok(x) => x,
-        Err(refusal) => {
-            s.wyckoff_distances_with(Vector::zero(), &with)
-                .map_err(|e| kept(e, g, s, options, t))?;
-            return Err(refusal);
-        }
-    };
+    let x = plane_point(point)?;
     let distances = s
         .wyckoff_distances_with(Vector::new(x), &with)
         .map_err(|e| kept(e, g, s, options, t))?;
@@ -889,8 +906,83 @@ fn elements(e: &PlaneSymmetryElements) -> Value {
     })
 }
 
+/// The largest number of rotation points, and of lines, symcrys lists in a box (`MAX_ELEMENTS`).
+const MAX_ELEMENTS: f64 = 1e6;
+
+/// The step between the translates of a line along `d` in the value `−d_y·x + d_x·y`: 1, or the
+/// least positive shift a centring translation makes (symcrys `lineStep`).
+fn line_step(d: [i64; 2], centrings: &[Vector<Rational, 2>]) -> Rational {
+    let mut step = Rational::ONE;
+    for t in centrings {
+        let shift = Rational::integer(-d[1])
+            .and_then(|a| a.checked_mul(t[0]))
+            .and_then(|a| Rational::integer(d[0])?.checked_mul(t[1])?.checked_add(a))
+            .map(Rational::fract);
+        if let Ok(shift) = shift
+            && !shift.is_zero()
+            && shift < step
+        {
+            step = shift;
+        }
+    }
+    step
+}
+
+/// Whether symcrys refuses a box of the elements of a plane group before it lists them, by its
+/// estimates (`planeElementsInBox`) or because its exact arithmetic leaves the safe integers: of
+/// the rotation points, the classes modulo the lattice times the centrings times
+/// (x₁ − x₀ + 2)(y₁ − y₀ + 2); of the lines, per class the range of `−d_y·x + d_x·y` over the corners
+/// in steps, plus one; each more than `MAX_ELEMENTS`. The safe integers are left where a
+/// coordinate of the box, in units of the denominators of an element, reaches 2⁵³. The classes are
+/// the elements of the setting modulo the lattice, as the crate gives them.
+fn box_refused(g: PlaneGroup, lower: [f64; 2], upper: [f64; 2]) -> bool {
+    let classes = g.default_setting().symmetry_elements();
+    let centrings = g.centring_translations();
+    #[allow(clippy::cast_precision_loss)]
+    let (rotations, taus) = (
+        classes.rotation_points.len() as f64,
+        (centrings.len() + 1) as f64,
+    );
+    let estimate = rotations * taus * (upper[0] - lower[0] + 2.0) * (upper[1] - lower[1] + 2.0);
+    let corners = [lower, [lower[0], upper[1]], [upper[0], lower[1]], upper];
+    let reach = 2.0
+        + lower
+            .iter()
+            .chain(&upper)
+            .fold(0.0_f64, |m, x| m.max(x.abs()));
+    #[allow(clippy::cast_precision_loss)]
+    let denominator = |v: &Vector<Rational, 2>| v[0].denom().max(v[1].denom()) as f64;
+    let mut lines = 0.0;
+    let mut unsafe_lines = false;
+    for l in &classes.lines {
+        let [dx, dy] = l.direction().0;
+        #[allow(clippy::cast_precision_loss)]
+        let (dx, dy) = (dx as f64, dy as f64);
+        let values = corners.map(|c| -dy * c[0] + dx * c[1]);
+        let range = values.iter().fold(f64::MIN, |m, &v| m.max(v))
+            - values.iter().fold(f64::MAX, |m, &v| m.min(v));
+        let step = line_step(l.direction().0, centrings);
+        lines += range / step.to_f64() + 1.0;
+        #[allow(clippy::cast_precision_loss)]
+        let scale = (dx.abs() + dy.abs()) * denominator(&l.point()).max(step.denom() as f64);
+        unsafe_lines |= reach * scale > SAFE_INTEGER;
+    }
+    let unsafe_points = classes.rotation_points.iter().any(|p| {
+        std::iter::once(Vector::zero())
+            .chain(centrings.iter().copied())
+            .any(|t| {
+                p.point
+                    .checked_add(&t)
+                    .is_ok_and(|q| reach * denominator(&q) > SAFE_INTEGER)
+            })
+    });
+    estimate > MAX_ELEMENTS || lines > MAX_ELEMENTS || unsafe_lines || unsafe_points
+}
+
 /// The symmetry elements modulo the lattice, or those that meet a box: its corners in floating
-/// point read as the fractions they are.
+/// point read as the fractions they are. A box symcrys refuses before it lists the elements
+/// (`box_refused`), one the crate refuses as meeting more elements than its bound, and one whose
+/// corner is no fraction of the crate are the recorded deviation.
 fn symmetry_elements(k: &Value, options: &Value) -> Reply {
     let g = only_group(k, "symmetryElements")?;
     let s = g.default_setting();
@@ -904,15 +996,19 @@ fn symmetry_elements(k: &Value, options: &Value) -> Reply {
         ))
     };
     let corners = matrix::<2>(b).map_err(|_| not_a_box())?;
+    if !(corners[0][0] <= corners[1][0] && corners[0][1] <= corners[1][1]) {
+        return Err(not_a_box());
+    }
+    if box_refused(g, corners[0], corners[1]) {
+        return Err(Answer::Deviation(deviation::ELEMENTS));
+    }
     let corner = |c: [f64; 2]| -> Result<Vector<Rational, 2>, Answer> {
-        Ok(Vector::new([
-            Rational::from_f64(c[0])?,
-            Rational::from_f64(c[1])?,
-        ]))
+        let exact =
+            |x: f64| Rational::from_f64(x).map_err(|_| Answer::Deviation(deviation::ELEMENTS));
+        Ok(Vector::new([exact(c[0])?, exact(c[1])?]))
     };
     match s.symmetry_elements_in(corner(corners[0])?, corner(corners[1])?) {
         Ok(e) => Ok(elements(&e)),
-        Err(Error::InvalidInput { .. }) => Err(not_a_box()),
         Err(Error::ElementsExceeded { .. }) => Err(Answer::Deviation(deviation::ELEMENTS)),
         Err(e) => Err(e.into()),
     }
@@ -936,26 +1032,23 @@ fn asymmetric_unit(g: PlaneGroup) -> Value {
 /// The fields of an operation record of the plane.
 const OPERATION_FIELDS: [&str; 2] = ["matrix", "translation"];
 
-/// Whether another fraction of denominator at most 12 than the translation `x` lies within `t`
-/// of it, so that symcrys refuses it as ambiguous (`nearestFraction`).
+/// Whether symcrys finds, besides the translation `x` (a fraction of denominator at most 12),
+/// another fraction n/d within `t` of it and so refuses it as ambiguous: as its `nearestFraction`
+/// looks, n is ⌊x·d⌋ or ⌈x·d⌉ for each d from 1 to 12, compared in floating point.
 fn ambiguous(x: Rational, t: f64) -> bool {
-    (1..=TRANSLATION_DENOMINATOR).any(|q| {
-        let Ok(scaled) = Rational::integer(q).and_then(|q| x.checked_mul(q)) else {
-            return false;
-        };
-        // |x·q − p| < t·q < 2 for a fraction p/q within t of x.
-        let p0 = scaled.floor();
-        [
-            p0.checked_sub(1),
-            Some(p0),
-            p0.checked_add(1),
-            p0.checked_add(2),
-        ]
-        .into_iter()
-        .flatten()
-        .any(|p| {
-            Rational::new(p, q)
-                .is_ok_and(|f| f != x && f.checked_sub(x).is_ok_and(|d| d.abs().to_f64() < t))
+    let value = x.to_f64();
+    (1..=TRANSLATION_DENOMINATOR).any(|d| {
+        #[allow(clippy::cast_precision_loss)]
+        let d_f = d as f64;
+        let scaled = value * d_f;
+        [scaled.floor(), scaled.ceil()].into_iter().any(|n| {
+            if n.abs() > SAFE_INTEGER || (value - n / d_f).abs() >= t {
+                return false;
+            }
+            // A safe integer, exactly.
+            #[allow(clippy::cast_possible_truncation)]
+            let n = n as i64;
+            Rational::new(n, d).is_ok_and(|f| f != x)
         })
     })
 }
@@ -964,7 +1057,9 @@ fn ambiguous(x: Rational, t: f64) -> bool {
 /// number is. Where symcrys reads another operation or refuses one the crate takes (an entry of W
 /// within `t` of an integer; a translation that is no fraction of denominator at most 12, which
 /// symcrys sets to the nearest one or refuses, or one within `t` of another such fraction), the
-/// answer is the recorded deviation.
+/// answer is the recorded deviation. An entry of W beyond the safe integers, and for the exports
+/// that read a group (`who` other than `describeOperationsOf`) a determinant other than ±1, are
+/// refused with symcrys's messages.
 fn caller_operation(o: &Value, i: usize, who: &str, t: f64) -> Result<AffineOp<2>, Answer> {
     check_fields(o, &OPERATION_FIELDS, &format!("{who}: operation {i}"))?;
     let (Ok(m), Ok(w)) = (
@@ -982,9 +1077,7 @@ fn caller_operation(o: &Value, i: usize, who: &str, t: f64) -> Result<AffineOp<2
             js_json(field(o, "matrix"))
         )));
     }
-    let Ok(m) = integer_matrix::<2>(field(o, "matrix")) else {
-        return Err(Answer::Deviation(deviation::CALLER));
-    };
+    let near = m.iter().flatten().any(|x| (x.round() - x).abs() > 0.0);
     // A number whose exact value does not fit is no fraction of denominator at most 12 either.
     let exact = |x: f64| Rational::from_f64(x).map_err(|_| Answer::Deviation(deviation::CALLER));
     let w = [exact(w[0])?, exact(w[1])?];
@@ -993,7 +1086,23 @@ fn caller_operation(o: &Value, i: usize, who: &str, t: f64) -> Result<AffineOp<2
     {
         return Err(Answer::Deviation(deviation::CALLER));
     }
-    Ok(AffineOp::new(Matrix::new(m), Vector::new(w), NonMagnetic)?)
+    if let Some(x) = m.iter().flatten().find(|x| x.round().abs() > SAFE_INTEGER) {
+        return Err(refuse(format!(
+            "A matrix entry must be a safe integer, not {}",
+            js_number(x.round())
+        )));
+    }
+    if near {
+        return Err(Answer::Deviation(deviation::CALLER));
+    }
+    let m = integer_matrix::<2>(field(o, "matrix")).expect("safe integers");
+    AffineOp::new(Matrix::new(m), Vector::new(w), NonMagnetic).map_err(|e| match e {
+        Error::NotUnimodular { determinant } if who != "describeOperationsOf" => refuse(format!(
+            "Determinant {determinant} is not ±1: {}",
+            js_json(field(o, "matrix"))
+        )),
+        e => e.into(),
+    })
 }
 
 /// A caller's list of operations of the plane, read with the tolerance `t`.
@@ -1028,7 +1137,19 @@ fn describe_operations_of(ops: &Value, options: &Value) -> Reply {
 /// The point group or the plane group of a caller's operations: key and setting.
 fn identify(who: &str, ops: &Value, options: &Value) -> Reply {
     let t: Tolerance<Operations> = tolerance(options)?;
-    let group = AffineGroup::new(&caller_operations(ops, who, t.value())?)?;
+    let operations = caller_operations(ops, who, t.value())?;
+    let group = match AffineGroup::new(&operations) {
+        Ok(group) => group,
+        // symcrys's `pointGroupOf` closes the linear parts alone: where they are a group and the
+        // translations make the closure exceed the bound, the crate's refusal is the recorded
+        // deviation.
+        Err(Error::OrderExceeded { .. })
+            if who == "pointGroupOf" && AffineGroup::new(&linear_parts(&operations)).is_ok() =>
+        {
+            return Err(Answer::Deviation(deviation::CALLER));
+        }
+        Err(e) => return Err(e.into()),
+    };
     let (key, setting) = if who == "pointGroupOf" {
         let found = group.point_group();
         (found.key().to_string(), found.setting().map(Setting::index))
@@ -1041,6 +1162,17 @@ fn identify(who: &str, ops: &Value, options: &Value) -> Reply {
         v["setting"] = json!(index);
     }
     Ok(v)
+}
+
+/// The operations without their translations.
+fn linear_parts(operations: &[AffineOp<2>]) -> Vec<AffineOp<2>> {
+    operations
+        .iter()
+        .map(|op| {
+            AffineOp::new(*op.linear_part(), Vector::zero(), NonMagnetic)
+                .expect("the linear part of an operation is unimodular")
+        })
+        .collect()
 }
 
 /// Operations in no conventional cell, with symcrys's message: the translation besides the integer
@@ -1092,33 +1224,50 @@ fn site_of(who: &str, ops: &Value, input: &Value, options: &Value) -> Reply {
         return Err(Answer::Deviation(deviation::CALLER));
     }
     let orbit = who == "orbitOf";
-    Ok(match input {
+    // Coordinates and components beyond symcrys's bounds are the recorded deviation where the
+    // crate answers.
+    match input {
         SiteInput::Point(p) => {
-            let x = Vector::new(plane_point(p)?);
+            let x = plane_point(p)?;
             let t = points.expect("a tolerance of a point");
-            if orbit {
-                point_orbit(&group.orbit_with(x, t)?)
+            let point = Vector::new(x);
+            let reply = if orbit {
+                point_orbit(&group.orbit_with(point, t)?)
             } else {
-                point_site(&group.site_symmetry_with(x, t)?)
+                point_site(&group.site_symmetry_with(point, t)?)
+            };
+            if x.iter().any(|c| c.abs() > MAX_COORDINATE) {
+                return Err(Answer::Deviation(deviation::CALLER));
             }
+            Ok(reply)
         }
         SiteInput::Uv(d) => {
             let u = Uvw(d.components);
-            if orbit {
-                vector_orbit(&group.orbit(u)?, "uv", |u| u.0)
+            let reply = if orbit {
+                group.orbit(u).map(|o| vector_orbit(&o, "uv", |u| u.0))
             } else {
-                direction_site(&group.site_symmetry(u)?)
+                group.site_symmetry(u).map(|s| direction_site(&s))
+            }
+            .map_err(Answer::from);
+            match d.beyond {
+                Some(what) => beyond_index(&reply, &json!(d.components), what, deviation::CALLER),
+                None => reply,
             }
         }
         SiteInput::Hk(d) => {
             let h = Hkl(d.components);
-            if orbit {
-                vector_orbit(&group.orbit(h)?, "hk", |h| h.0)
+            let reply = if orbit {
+                group.orbit(h).map(|o| vector_orbit(&o, "hk", |h| h.0))
             } else {
-                direction_site(&group.site_symmetry(h)?)
+                group.site_symmetry(h).map(|s| direction_site(&s))
+            }
+            .map_err(Answer::from);
+            match d.beyond {
+                Some(what) => beyond_index(&reply, &json!(d.components), what, deviation::CALLER),
+                None => reply,
             }
         }
-    })
+    }
 }
 
 /// The operations a lattice keeps: the indices the crate gives, and the caller's records at them,
@@ -1241,94 +1390,6 @@ fn lattice(v: &Value) -> Result<Lattice<2>, Answer> {
     Ok(Lattice::new(matrix::<2>(v)?)?)
 }
 
-/// A quantity changed in floating point.
-type Map2 = fn(&CoordinateChange<2>, &Vector<f64, 2>) -> symcrys_next::Result<Vector<f64, 2>>;
-
-/// A change of coordinates of the plane and the quantities it changes: the inverse, and each kind
-/// of quantity given, the operations exactly.
-fn change_of_coordinates(transformation: &Value, quantities: &Value, options: &Value) -> Reply {
-    const WHO: &str = "changeOfCoordinates";
-    const QUANTITIES: [&str; 5] = ["points", "directions", "planes", "metric", "operations"];
-    let t: Tolerance<Operations> = tolerance(options)?;
-    if let Some(k) = unknown_fields(transformation, &["linearPart", "originShift"]).first() {
-        return Err(refuse(format!(
-            "{WHO}: unknown field {k} of the transformation (linearPart, originShift)"
-        )));
-    }
-    if let Some(k) = unknown_fields(quantities, &QUANTITIES).first() {
-        return Err(refuse(format!(
-            "{WHO}: unknown quantity {k} ({})",
-            QUANTITIES.join(", ")
-        )));
-    }
-    let linear = Matrix::new(matrix::<2>(field(transformation, "linearPart"))?);
-    let shift = match field(transformation, "originShift") {
-        Value::Null => [0.0; 2],
-        v => numbers(v)?,
-    };
-    let change = CoordinateChange::from_f64(&linear, &Vector::new(shift), t)?;
-    let back = change.inverse()?;
-    let mut out = json!({
-        "inverse": {
-            "linearPart": back.linear_part().map(Rational::to_f64).rows(),
-            "originShift": back.origin_shift().to_f64().components(),
-        },
-    });
-    let maps: [(&str, Map2); 3] = [
-        ("points", CoordinateChange::point_f64),
-        ("directions", CoordinateChange::direction_f64),
-        ("planes", CoordinateChange::plane_f64),
-    ];
-    for (name, map) in maps {
-        if let Value::Array(given) = field(quantities, name) {
-            out[name] = given
-                .iter()
-                .map(|x| Ok(json!(map(&change, &Vector::new(numbers(x)?))?.components())))
-                .collect::<Result<Value, Answer>>()?;
-        }
-    }
-    if let g @ Value::Array(_) = field(quantities, "metric") {
-        out["metric"] = json!(change.metric(&Matrix::new(matrix::<2>(g)?))?.rows());
-    }
-    if let Value::Array(ops) = field(quantities, "operations") {
-        out["operations"] = ops
-            .iter()
-            .enumerate()
-            .map(|(n, o)| {
-                check_fields(o, &OPERATION_FIELDS, &format!("{WHO}: operation {n}"))?;
-                let w = match field(o, "translation") {
-                    Value::Null => [0.0; 2],
-                    v => numbers(v)?,
-                };
-                let op = AffineOp::new(
-                    Matrix::new(operation_matrix(field(o, "matrix"), t.value())?),
-                    Vector::new([Rational::from_f64(w[0])?, Rational::from_f64(w[1])?]),
-                    NonMagnetic,
-                )
-                .map_err(|e| unimodular(e, WHO, n, field(o, "matrix")))?;
-                let changed = op.transformed(&change)?;
-                Ok(json!({
-                    "matrix": changed.linear_part().rows(),
-                    "translation": rational(changed.translation_part()),
-                }))
-            })
-            .collect::<Result<Value, Answer>>()?;
-    }
-    Ok(out)
-}
-
-/// The integer matrix W of an operation record of the plane. Entries within the tolerance of
-/// integers, which symcrys reads as those integers, are the recorded deviation: the crate takes W
-/// as integers.
-fn operation_matrix(v: &Value, t: f64) -> Result<[[i64; 2]; 2], Answer> {
-    integer_matrix::<2>(v).map_err(|refusal| match matrix::<2>(v) {
-        Ok(m) if m.iter().flatten().all(|x| (x - x.round()).abs() < t) => {
-            Answer::Deviation(deviation::OPERATION)
-        }
-        _ => refusal,
-    })
-}
-
 /// The message symcrys gives where the crate refuses a call of `symcrys/plane`: formatted from the
 /// data of the error and the arguments of the call, numbers as JavaScript writes them; the others
 /// as for `symcrys`.
@@ -1349,17 +1410,9 @@ pub fn message(name: &str, args: Option<&[Value]>, error: &Error) -> String {
             js_number(*tolerance),
             js_number(*entry),
         ),
-        ("changeOfCoordinates", Error::Singular { .. }) => {
-            "changeOfCoordinates: the linear part P is singular (det P = 0)".into()
-        }
         ("metricTensor" | "reciprocalBasis" | "latticeParameters", Error::Singular { .. }) => {
             format!("{name}: singular basis {}", js_json(a(0)))
         }
-        (_, Error::InvalidTolerance { value, bound, .. }) => format!(
-            "The tolerance must be a number above 0 and below {}, not {}",
-            js_number(*bound),
-            js_number(*value)
-        ),
         _ => super::symcrys::message(name, args, error),
     }
 }

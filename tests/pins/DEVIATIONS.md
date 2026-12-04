@@ -53,7 +53,8 @@ These cases are covered by `tests/checked_arithmetic.rs`.
   with the coordinate system exactly (`SymOp::transformed`): W′ an integer
   matrix, w′ rational; it is refused where the origin shift is in floating
   point, where symcrys computes w′ in floating point for a shift or a
-  translation that is no fraction.
+  translation that is no fraction. A translation whose exact value is no
+  `Rational` (10⁻³⁰) cannot be passed.
 
 These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
 `crates/symcrys-next/src/lattice/indices.rs`,
@@ -170,6 +171,11 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   (`"31m".parse::<Setting<PlanePointGroup>>()`), where symcrys takes the symbol as the option
   `setting` of a key. Covered by `crates/symcrys-next/tests/api_pins.rs` and
   `crates/symcrys-next/tests/plane_catalogue_pins.rs`.
+- The setting of a plane group named by a symbol is read as the group is read, so that the short
+  symbols of International Tables (1952) name it too (`"pmg".parse::<Setting<PlaneGroup>>()` is
+  the setting of `p2mg`); symcrys takes as the option `setting` of a plane group only its key and
+  its full symbol and refuses `{ setting: 'pmg' }` for `p2mg`. Covered by
+  `crates/symcrys-next/tests/api_pins.rs`.
 - `describeOperations` of the plane is `describe_operations` of a setting. For a plane group it
   gives an `AffineOperationDescription<2>`: the kind as an `AffineOperationKind`, the data of the
   Seitz symbol of the linear part as an `OperationDescription<2>` (`linear`), and the translation,
@@ -191,7 +197,8 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   written as ITA's symbols (`a`, `γ`) and read also by the names symcrys gives (`gamma`); the fixed
   angles are a list of pairs `(CellAngle::Gamma, 120.0)` and the non-acute angles `non_acute`,
   where symcrys gives strings, the record `{ gamma: 120 }` and `nonAcute`. Covered by
-  `crates/symcrys-next/tests/api_pins.rs` and `crates/symcrys-next/tests/plane_cell_pins.rs`.
+  `crates/symcrys-next/src/lattice/restrictions.rs`, `crates/symcrys-next/tests/api_pins.rs` and
+  `crates/symcrys-next/tests/plane_cell_pins.rs`.
 - `siteSymmetry`, `orbit` and `wyckoffPosition` of a plane group with a `{ point }`, and
   `wyckoffPositions` of a plane group, are `site_symmetry`, `orbit`, `wyckoff_position` and
   `wyckoff_positions` of its setting. Each of the first three takes a point of either of two kinds.
@@ -228,8 +235,8 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   and `wyckoffPositions` and `crystalForms` of a plane point group, are `site_symmetry`, `orbit`,
   `wyckoff_position`, `wyckoff_positions` and `crystal_forms` of its setting.
   - **Input.** The direction is a `Uvw<2>` and the edge an `Hkl<2>`, where symcrys tells them
-    apart by the field `uv` or `hk`. Any component but `i64::MIN` is taken, where symcrys refuses a
-    component above 2⁵². An orbit whose image does not fit is `Error::Overflow`; the site symmetry
+    apart by the field `uv` or `hk`. Any component but `i64::MIN` is taken, where symcrys takes
+    components of at most 2⁵² − 1 in magnitude and refuses 2⁵² and more. An orbit whose image does not fit is `Error::Overflow`; the site symmetry
     and the position are decided without the images and so have an answer also there.
   - **Typed results.** A position is a `WyckoffPosition<2>`, with `Coordinates<2>` and
     `SymbolicIndices<2>` where symcrys gives strings; a form is a `CrystalForm<2>`, whose kind is a
@@ -243,17 +250,25 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
 - A caller's operations of the plane are an `AffineGroup<2>`, closed once modulo ℤ², where symcrys
   checks the list in each of `siteSymmetryOf`, `orbitOf`, `pointGroupOf` and `planeGroupOf`.
   - **Exact input.** The operations are `AffineOp<2>`: integer matrices with rational
-    translations, read exactly. symcrys reads numbers, each translation as a fraction of
-    denominator at most 12 within `EPSILON`, and refuses a tolerance of a point below the deviation
-    of the numbers from the fractions read. A caller with translations in floating point reads them
-    first, with a tolerance of its own.
+    translations, read exactly. symcrys reads numbers, each entry of W as an integer and each
+    translation as a fraction of denominator at most 12 within `EPSILON` (in `siteSymmetryOf` and
+    `orbitOf`) or the tolerance of the call, refuses a translation within that tolerance of two
+    such fractions (0.5 at 0.05, near 5/11 and 6/11), and refuses a tolerance of a point below the
+    deviation of the numbers from the fractions read. A caller with translations in floating point
+    reads them first, with a tolerance of its own; a number whose exact value is no `Rational`
+    (10⁻³⁰) cannot be passed.
+  - **Coordinates of any size.** A point with a coordinate of any finite size and a direction or an
+    edge with any component but `i64::MIN` are taken, as for a key, where symcrys refuses a
+    coordinate beyond 10⁶ and a component of 2⁵² or more in magnitude.
   - **Closure.** A list that is not the whole group is closed, as `planeGroupOf` closes it, where
     `siteSymmetryOf` and `orbitOf` of symcrys refuse it. Where the list is the whole group, each
     element once modulo ℤ², it keeps its order, and the indices are the caller's, as in symcrys;
     otherwise they are those of `reduced_operations`. An empty list is the group 1, whose identity
     has the index 0, where symcrys gives no index. The group is bounded by 240 elements
     (`Error::OrderExceeded`), so a translation of any denominator is taken, also one that makes a
-    supercell, as long as the group stays within the bound.
+    supercell, as long as the group stays within the bound. `point_group` is asked of this group,
+    so a list whose translations take it beyond the bound (a fourfold rotation with the translation
+    1/8,0) is refused, where symcrys's `pointGroupOf` closes the linear parts alone and answers.
   - **Site symmetry of a point in floating point.** It is decided exactly for the numbers given, as
     for a key, where symcrys measures in doubles. Both give the same answer away from the boundary
     of the tolerance; for matrices with large entries, where doubles lose the position of a point in
@@ -282,8 +297,10 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   - **Exact.** Points, glide vectors and the corners of the box are rationals, and whether an
     element meets the box is decided exactly, boundary included, where symcrys compares doubles
     within a small epsilon. So distant elements stay distinct: a box at 10¹⁷ gives the nine
-    twofold points of `p2` apart. A caller with a box in floating point reads its corners as
-    fractions first.
+    twofold points of `p2` apart, where symcrys refuses a box whose exact arithmetic leaves the
+    safe integers (a box at 10¹⁷, or at 9·10¹⁵ around a point of denominator 2). A caller with a
+    box in floating point reads its corners as fractions first; a corner whose exact value is no
+    `Rational` (10⁻³²⁰) cannot be passed.
   - **Typed results.** A `PlaneSymmetryElements` of `RotationPoint`s and `SymmetryLine`s. A line
     is located by a coordinate doublet `Coordinates<2>` (`1/4,y`), whose constant is symcrys's
     `point` and whose column is its `direction`. Its normal is a `Uvw<2>`, where symcrys gives the
@@ -291,7 +308,9 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   - **Bound.** The number of elements a box meets, rotation points and lines together, is counted
     exactly before any is listed, and a box that meets more than 10⁶ is
     `Error::ElementsExceeded { count, bound }`. symcrys estimates the rotation points and the lines
-    separately, each against 10⁶, and throws a `RangeError`. The count and the values on the way to
+    separately, each against 10⁶, and throws a `RangeError`: a thin box can exceed its estimate of
+    the rotation points, (x₁ − x₀ + 2)(y₁ − y₀ + 2) per class and centring, and be answered here
+    (`p2` in [0, 0]–[0, 250000]). The count and the values on the way to
     it are exact; only a coordinate of an element listed that does not fit is `Error::Overflow`.
 
   Covered by `crates/symcrys-next/tests/api_pins.rs`,
@@ -311,7 +330,9 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
 
     The square root is rounded once. So no basis is too oblique: the basis
     `[[1e-10, 1e6], [0, 1e6]]` of `p2`, which symcrys refuses as too oblique to be reduced in
-    doubles, has its distances.
+    doubles, has its distances. Nor are its edges too different: symcrys refuses edges that differ
+    by a factor beyond 2²⁰⁰⁰ for a group with more than the general position
+    (`[[1e308, 0], [0, 5e-324]]` of `p2`), the crate takes any basis `Lattice::new` takes.
   - **Ties.** Where two points of a position are exactly equally near, the crate names the least, by
     x, then by y. symcrys names one decided by the order of its loops and by rounding. The
     distance is the same; four pins at 0.5,0 differ in the point:
