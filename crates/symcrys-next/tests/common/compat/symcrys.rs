@@ -146,7 +146,6 @@ pub fn records_first(name: &str, args: Option<&[Value]>) -> Result<(), Answer> {
             | "describeOperationsOf"
             | "isCentrosymmetricOf"
             | "isEnantiomorphicOf"
-            | "allowedPropertiesOf"
             | "tensorFormOf"
             | "siteSymmetryOf"
             | "orbitOf",
@@ -595,8 +594,8 @@ fn describe_operations_of(ops: &Value, options: &Value) -> Reply {
 
 /// The group of a caller's operations, made and asked with the one tolerance of the options.
 fn site_symmetry_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
-    let t = super::directions_tolerance(options)?;
-    let g = cartesian_group(ops, options)?;
+    let t: Tolerance<Directions> = tolerance(options)?;
+    let g = super::directions_group(&super::cartesian_operations(ops)?, options)?;
     let s = g.site_symmetry(&Vector::new(numbers(direction)?), t)?;
     Ok(json!({
         "operations": s.operations,
@@ -607,8 +606,8 @@ fn site_symmetry_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
 }
 
 fn orbit_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
-    let t = super::directions_tolerance(options)?;
-    let g = cartesian_group(ops, options)?;
+    let t: Tolerance<Directions> = tolerance(options)?;
+    let g = super::directions_group(&super::cartesian_operations(ops)?, options)?;
     let orbit = g.orbit(&Vector::new(numbers(direction)?), t)?;
     Ok(orbit
         .iter()
@@ -618,8 +617,10 @@ fn orbit_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
 
 /// The operations a lattice keeps: the indices the crate gives, and the caller's records at them.
 fn residual_operations(ops: &Value, basis: &Value, options: &Value) -> Reply {
-    let records = list(ops)?;
+    let records = super::operations_list(ops)?;
     check_unitary(records)?;
+    // The tolerance before the shape of the records, as symcrys reads them.
+    let tolerance = tolerance(options)?;
     let operations = records
         .iter()
         .enumerate()
@@ -638,7 +639,7 @@ fn residual_operations(ops: &Value, basis: &Value, options: &Value) -> Reply {
         })
         .collect::<Result<Vec<PointOp<3>>, Answer>>()?;
     let lattice = Lattice::new(matrix::<3>(basis)?)?;
-    let indices = residual_operations_of(&operations, &lattice, tolerance(options)?)?;
+    let indices = residual_operations_of(&operations, &lattice, tolerance)?;
     Ok(json!({
         "operations": indices.iter().map(|&i| records[i].clone()).collect::<Vec<_>>(),
         "indices": indices,
@@ -650,8 +651,8 @@ fn residual_operations(ops: &Value, basis: &Value, options: &Value) -> Reply {
 /// A tensor specification: the name of a property, or `{ rank, kind, intrinsic }` with the time
 /// parity even where it is given.
 fn spec(v: &Value) -> Result<TensorSpec, Answer> {
-    if let Value::String(name) = v {
-        return Ok(name.parse::<TensorProperty>()?.spec());
+    if v.is_string() {
+        return Ok(property(v)?.spec());
     }
     if let Some(first) = unknown_fields(v, &["rank", "kind", "timeParity", "intrinsic"]).first() {
         return Err(refuse(format!(
@@ -712,8 +713,11 @@ pub fn tensor_properties() -> Value {
         .into()
 }
 
+/// A property by its name; an unknown one refused with symcrys's message, which lists the known.
 fn property(v: &Value) -> Result<TensorProperty, Answer> {
-    Ok(text(v)?.parse()?)
+    v.as_str().and_then(|t| t.parse().ok()).ok_or_else(|| {
+        super::unknown_property(v, TensorProperty::ALL.iter().map(ToString::to_string))
+    })
 }
 
 fn property_names(properties: &[TensorProperty]) -> Value {

@@ -1461,3 +1461,46 @@ fn the_plane_layer_answers_tiny_numbers_and_missing_fields_as_symcrys_reads_them
         DISTANCES,
     );
 }
+
+#[test]
+fn the_point_group_layers_word_their_refusals_of_properties_and_operations_as_symcrys_does() {
+    let identity = json!([[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+    let answer = |entry: &str, name: &str, args: Value| {
+        compat::call(entry, name, Some(args.as_array().unwrap()))
+    };
+    let refused = |text: &str| Some(Answer::Error(text.into()));
+    assert_eq!(
+        answer("symcrys", "allowsProperty", json!(["1", "nope"])),
+        refused(
+            "Unknown tensor property: \"nope\" (known: pyroelectric, ferroaxial, piezoelectric, \
+             gyrotropic)"
+        )
+    );
+    assert_eq!(
+        answer("symcrys", "tensorForm", json!(["1", "nope"])),
+        refused(
+            "Unknown tensor property: \"nope\" (known: pyroelectric, ferroaxial, piezoelectric, \
+             gyrotropic)"
+        )
+    );
+    assert_eq!(
+        answer("symcrys/magnetic", "allowsProperty", json!(["1", "nope"])),
+        refused(
+            "Unknown tensor property: \"nope\" (known: pyroelectric, ferroaxial, piezoelectric, \
+             gyrotropic, ferromagnetic, ferrotoroidic, magnetoelectric, piezomagnetic)"
+        )
+    );
+    assert_eq!(
+        answer("symcrys", "pointGroupOf", json!(["x"])),
+        refused("The operations must be an array")
+    );
+    // The tolerance before the shape of the records.
+    assert_eq!(
+        answer(
+            "symcrys",
+            "residualOperationsOf",
+            json!([[{ "matrix": null }], identity, { "tolerance": null }])
+        ),
+        refused("The tolerance must be a number above 0 and below 1, not null")
+    );
+}

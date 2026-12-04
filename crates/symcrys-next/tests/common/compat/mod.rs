@@ -20,8 +20,8 @@ use serde_json::{Value, json};
 use symcrys_next::magnetic::MagneticPointGroup;
 use symcrys_next::{
     AffineOp, CartesianGroup, CartesianOp, CatalogueKey, CoordinateChange, CrystalClass,
-    CrystalFamily, CrystalSystem, Directions, Error, LatticeAxes, LatticeSystem, Matrix,
-    NonMagnetic, Rational, Setting, TimeReversal, Tolerance, ToleranceKind, UniqueAxis, Vector,
+    CrystalFamily, CrystalSystem, Error, LatticeAxes, LatticeSystem, Matrix, NonMagnetic, Rational,
+    Setting, TimeReversal, Tolerance, ToleranceKind, UniqueAxis, Vector,
 };
 
 use super::pins::Outcome;
@@ -355,15 +355,19 @@ pub fn check_fields(record: &Value, fields: &[&str], what: &str) -> Result<(), A
 /// The first words of the entry of `tests/pins/DEVIATIONS.md` on a caller's Cartesian operations.
 pub const CARTESIAN_DEVIATION: &str = "A caller's Cartesian operations are a `CartesianGroup`";
 
-/// The tolerance of directions of the options of `siteSymmetryOf` and `orbitOf`, as symcrys
-/// checks it; one the crate does not take for its operations as well, which symcrys takes from it,
-/// is the recorded deviation.
-pub fn directions_tolerance(options: &Value) -> Result<Tolerance<Directions>, Answer> {
-    let t = tolerance::<Directions>(options)?;
-    match tolerance::<symcrys_next::Operations>(options) {
-        Ok(_) => Ok(t),
-        Err(_) => Err(Answer::Deviation(CARTESIAN_DEVIATION)),
+/// The group of a caller's Cartesian operations for `siteSymmetryOf` and `orbitOf`, made with the
+/// tolerance of the options, which symcrys takes for operations from the one for directions. Where
+/// the crate does not take it for operations, the operations are made into a group at `EPSILON`,
+/// so that what symcrys refuses of them is refused, and the answer is the recorded deviation.
+pub fn directions_group<T: symcrys_next::TimeReversal>(
+    ops: &[CartesianOp<T>],
+    options: &Value,
+) -> Result<CartesianGroup<T>, Answer> {
+    if let Ok(t) = tolerance::<symcrys_next::Operations>(options) {
+        return Ok(CartesianGroup::new(ops, t)?);
     }
+    let _ = CartesianGroup::new(ops, Tolerance::default())?;
+    Err(Answer::Deviation(CARTESIAN_DEVIATION))
 }
 
 /// The first words of the entry of `tests/pins/DEVIATIONS.md` on operations changed with the
@@ -648,6 +652,22 @@ pub fn tolerance<K: ToleranceKind>(options: &Value) -> Result<Tolerance<K>, Answ
     }
 }
 
+/// A list of operation records, refused with symcrys's message where it is no list.
+pub fn operations_list(v: &Value) -> Result<&[Value], Answer> {
+    v.as_array()
+        .map(Vec::as_slice)
+        .ok_or_else(|| refuse("The operations must be an array"))
+}
+
+/// An unknown tensor property, refused with symcrys's message that lists the known ones.
+pub fn unknown_property(v: &Value, known: impl Iterator<Item = String>) -> Answer {
+    refuse(format!(
+        "Unknown tensor property: {} (known: {})",
+        js_json(v),
+        known.collect::<Vec<_>>().join(", ")
+    ))
+}
+
 /// Refuses a list of operation records of the crystal classes where one has time reversal, with
 /// symcrys's message (`checkUnitary`): `timeReversal` is `false` or absent.
 pub fn check_unitary(records: &[Value]) -> Result<(), Answer> {
@@ -679,7 +699,7 @@ pub fn check_unitary(records: &[Value]) -> Result<(), Answer> {
 /// A caller's Cartesian operations, the field `cartesian` of each record `{ matrix, cartesian }`,
 /// none with time reversal.
 pub fn cartesian_operations(v: &Value) -> Result<Vec<CartesianOp>, Answer> {
-    let records = list(v)?;
+    let records = operations_list(v)?;
     check_unitary(records)?;
     records
         .iter()

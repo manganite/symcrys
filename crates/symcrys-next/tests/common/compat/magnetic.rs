@@ -356,7 +356,7 @@ fn cartesian_operations(
     v: &Value,
     who: Option<&str>,
 ) -> Result<Vec<CartesianOp<Magnetic>>, Answer> {
-    let records = list(v)?;
+    let records = super::operations_list(v)?;
     let reversals = |records: &[Value]| -> Result<Vec<Magnetic>, Answer> {
         records
             .iter()
@@ -460,9 +460,10 @@ fn describe_operations_of(ops: &Value, options: &Value) -> Reply {
         .collect()
 }
 
+/// The tolerance first, then the records, as symcrys reads them.
 fn site_symmetry_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
-    let t = super::directions_tolerance(options)?;
-    let g = group_of(ops, options, Some("siteSymmetryOf"))?;
+    let t: Tolerance<symcrys_next::Directions> = tolerance(options)?;
+    let g = super::directions_group(&cartesian_operations(ops, Some("siteSymmetryOf"))?, options)?;
     let s = g.site_symmetry(&Vector::new(numbers(direction)?), t)?;
     Ok(json!({
         "operations": s.operations,
@@ -472,9 +473,11 @@ fn site_symmetry_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
     }))
 }
 
+/// The time reversal of the records first, then the tolerance, as symcrys reads them.
 fn orbit_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
-    let t = super::directions_tolerance(options)?;
-    let g = group_of(ops, options, Some("orbitOf"))?;
+    let ops = cartesian_operations(ops, Some("orbitOf"))?;
+    let t: Tolerance<symcrys_next::Directions> = tolerance(options)?;
+    let g = super::directions_group(&ops, options)?;
     let orbit = g.orbit(&Vector::new(numbers(direction)?), t)?;
     Ok(orbit
         .iter()
@@ -484,7 +487,7 @@ fn orbit_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
 
 /// The operations a lattice keeps: the indices the crate gives, and the caller's records at them.
 fn residual_operations(ops: &Value, basis: &Value, options: &Value) -> Reply {
-    let records = list(ops)?;
+    let records = super::operations_list(ops)?;
     let operations = records
         .iter()
         .enumerate()
@@ -518,8 +521,8 @@ fn residual_operations(ops: &Value, basis: &Value, options: &Value) -> Reply {
 /// A tensor specification with its time parity: the name of a property, or
 /// `{ rank, kind, timeParity, intrinsic }`.
 fn spec(v: &Value) -> Result<MagneticTensorSpec, Answer> {
-    if let Value::String(name) = v {
-        return Ok(name.parse::<MagneticTensorProperty>()?.spec());
+    if v.is_string() {
+        return Ok(property(v)?.spec());
     }
     if let Some(first) = unknown_fields(v, &["rank", "kind", "timeParity", "intrinsic"]).first() {
         return Err(refuse(format!(
@@ -581,8 +584,14 @@ pub fn tensor_properties() -> Value {
         .into()
 }
 
+/// A property by its name; an unknown one refused with symcrys's message, which lists the known.
 fn property(v: &Value) -> Result<MagneticTensorProperty, Answer> {
-    Ok(text(v)?.parse()?)
+    v.as_str().and_then(|t| t.parse().ok()).ok_or_else(|| {
+        super::unknown_property(
+            v,
+            MagneticTensorProperty::ALL.iter().map(ToString::to_string),
+        )
+    })
 }
 
 fn property_names(properties: &[MagneticTensorProperty]) -> Value {
