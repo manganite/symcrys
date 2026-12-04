@@ -365,11 +365,73 @@ pub fn directions_group<T: symcrys_next::TimeReversal>(
     options: &Value,
 ) -> Result<CartesianGroup<T>, Answer> {
     if let Ok(t) = tolerance::<symcrys_next::Operations>(options) {
-        return Ok(CartesianGroup::new(ops, t)?);
+        let g = CartesianGroup::new(ops, t)?;
+        // symcrys takes the whole group only, each element once, of at most 200 elements: the
+        // crate answers for the empty list, generators, repeated operations and more elements.
+        let whole = !ops.is_empty() && g.exact_operations().len() == ops.len() && ops.len() <= 200;
+        return if whole {
+            Ok(g)
+        } else {
+            Err(Answer::Deviation(CARTESIAN_DEVIATION))
+        };
     }
     let largest = f64::from_bits(0.1_f64.to_bits() - 1);
     let _ = CartesianGroup::new(ops, Tolerance::new(largest)?)?;
     Err(Answer::Deviation(CARTESIAN_DEVIATION))
+}
+
+/// The first words of the entries of `tests/pins/DEVIATIONS.md` on lattice directions and faces
+/// of any size, on residual operations, on the setting a symbol names and on tensors.
+pub const LARGE_INDICES: &str =
+    "Site symmetry, orbits and Wyckoff positions of a lattice direction `Uvw` or a face `Hkl`";
+/// See [`LARGE_INDICES`].
+pub const RESIDUAL_DEVIATION: &str = "`residual_operations_of` gives the indices";
+/// See [`LARGE_INDICES`].
+pub const SETTING_NAMED: &str = "The setting a symbol names";
+/// See [`LARGE_INDICES`].
+pub const TENSOR_VALUE: &str = "A tensor is a value checked once";
+
+/// The largest component of a lattice direction or face symcrys takes in space, ⌊(2⁵³ − 1)/3⌋.
+pub const LARGEST_INDEX: i64 = 3_002_399_751_580_330;
+
+/// The answer to a lattice direction or face beyond symcrys's bound: the recorded deviation where
+/// the crate answers, its refusal where it refuses.
+pub fn beyond_bound(input: &Value, reply: Reply) -> Reply {
+    let large = ["uvw", "hkl"].iter().any(|f| {
+        input.get(f).and_then(Value::as_array).is_some_and(|c| {
+            c.iter()
+                .filter_map(Value::as_i64)
+                .any(|x| x.unsigned_abs() > LARGEST_INDEX.unsigned_abs())
+        })
+    });
+    if large {
+        reply.and(Err(Answer::Deviation(LARGE_INDICES)))
+    } else {
+        reply
+    }
+}
+
+/// A rotation of a tensor without the index symmetry of its specification: symcrys rotates it, the
+/// crate refuses it (the recorded deviation).
+pub fn rotated(reply: Reply) -> Reply {
+    match reply {
+        Err(Answer::Refused(Error::NotIndexSymmetric { .. })) => {
+            Err(Answer::Deviation(TENSOR_VALUE))
+        }
+        other => other,
+    }
+}
+
+/// The integer matrix W of a record of `residualOperationsOf`. Entries within 10⁻⁹ of integers,
+/// which symcrys reads as those integers, are the recorded deviation: the crate takes W as
+/// integers.
+pub fn residual_matrix<const N: usize>(v: &Value) -> Result<[[i64; N]; N], Answer> {
+    integer_matrix::<N>(v).map_err(|refusal| match matrix::<N>(v) {
+        Ok(m) if m.iter().flatten().all(|x| (x - x.round()).abs() <= 1e-9) => {
+            Answer::Deviation(RESIDUAL_DEVIATION)
+        }
+        _ => refusal,
+    })
 }
 
 /// The first words of the entry of `tests/pins/DEVIATIONS.md` on operations changed with the
@@ -608,12 +670,29 @@ fn changed_operation<const N: usize, T: TimeReversal>(
             ))
         })?,
     };
-    // A translation whose exact value does not fit is no rational of the crate: symcrys takes it
-    // in floating point.
-    let mut exact = [Rational::ZERO; N];
-    for (e, x) in exact.iter_mut().zip(translation) {
-        *e = Rational::from_f64(x).map_err(|_| Answer::Deviation(SYMOP_DEVIATION))?;
-    }
+    // symcrys reads a translation as the fraction it is written to rounding, else as given: the
+    // crate reads it so as the origin shift of a change (0.3333333333 as 1/3). A translation
+    // whose exact value does not fit is no rational of the crate: symcrys takes it in floating
+    // point.
+    let read = symcrys_next::CoordinateChange::<N>::from_f64(
+        &Matrix::identity(),
+        &symcrys_next::Vector::new(translation),
+        Tolerance::default(),
+    );
+    let exact = match read
+        .as_ref()
+        .map(symcrys_next::CoordinateChange::origin_shift)
+    {
+        Ok(symcrys_next::OriginShift::Exact(v)) => *v.components(),
+        Ok(symcrys_next::OriginShift::Float(v)) => {
+            let mut exact = [Rational::ZERO; N];
+            for (e, &x) in exact.iter_mut().zip(v.components()) {
+                *e = Rational::from_f64(x).map_err(|_| Answer::Deviation(SYMOP_DEVIATION))?;
+            }
+            exact
+        }
+        Err(_) => return Err(Answer::Deviation(SYMOP_DEVIATION)),
+    };
     let op = AffineOp::new(w, Vector::new(exact), reversal(o, n)?)?;
     let changed = op.transformed(change)?;
     let mut v = json!({
@@ -926,6 +1005,14 @@ where
             (_, Some(u)) => k.setting_with_unique_axis(u)?,
             _ => k.default_setting(),
         }),
+        // `6̅` names -6 as a setting in symcrys, where reading refuses it (the recorded deviation).
+        Value::String(symbol)
+            if k.to_string() == "-6"
+                && ["6\u{305}", "6\u{304}", "6\u{af}"]
+                    .contains(&symbol.split_whitespace().collect::<String>().as_str()) =>
+        {
+            Err(Answer::Deviation(SETTING_NAMED))
+        }
         Value::String(symbol) => Ok(match (axes, unique) {
             (Some(a), _) => k.setting_named_with_axes(symbol, a)?,
             (_, Some(u)) => k.setting_named_with_unique_axis(symbol, u)?,

@@ -19,9 +19,8 @@ use symcrys_next::{
 use super::{
     Answer, CRYSTAL_SYSTEMS, Reply, SETTING_KEYS, arg, axes_name, cartesian_group, check_fields,
     check_unitary, count, crystal_family_name, crystal_system, crystal_system_name, field, integer,
-    integer_matrix, integers, js_json, js_number, key, lattice_system, lattice_system_name, list,
-    matrix, number, numbers, refuse, rows, setting, text, tolerance, unique_axis_name,
-    unknown_fields,
+    integers, js_json, js_number, key, lattice_system, lattice_system_name, list, matrix, number,
+    numbers, refuse, rows, setting, text, tolerance, unique_axis_name, unknown_fields,
 };
 
 /// The answer of the crate to a call of an export of `symcrys`; `None` for an export the layer
@@ -61,12 +60,12 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
         "describeOperations" => describe_operations(a(0), a(1)),
         "symmetryDirections" => symmetry_directions(a(0), a(1)),
         // Directions and faces.
-        "siteSymmetry" => site_symmetry(a(0), a(1), a(2)),
-        "orbit" => orbit(a(0), a(1), a(2)),
+        "siteSymmetry" => super::beyond_bound(a(1), site_symmetry(a(0), a(1), a(2))),
+        "orbit" => super::beyond_bound(a(1), orbit(a(0), a(1), a(2))),
         "wyckoffPositions" => {
             class_setting(a(0), a(1)).map(|s| s.wyckoff_positions().iter().map(wyckoff).collect())
         }
-        "wyckoffPosition" => wyckoff_position(a(0), a(1), a(2)),
+        "wyckoffPosition" => super::beyond_bound(a(1), wyckoff_position(a(0), a(1), a(2))),
         "crystalForms" => {
             class_setting(a(0), a(1)).map(|s| s.crystal_forms().iter().map(crystal_form).collect())
         }
@@ -89,8 +88,8 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
         "allowedPropertiesOf" => {
             cartesian_group(a(0), a(1)).map(|g| property_names(g.allowed_properties()))
         }
-        "rotateTensor" => rotate_tensor(a(0), a(1), a(2), a(3)),
-        "rotateTensors" => rotate_tensors(a(0), a(1), a(2), a(3)),
+        "rotateTensor" => super::rotated(rotate_tensor(a(0), a(1), a(2), a(3))),
+        "rotateTensors" => super::rotated(rotate_tensors(a(0), a(1), a(2), a(3))),
         "toVoigt" => to_voigt(a(0), a(1), a(2)),
         "fromVoigt" => from_voigt(a(0), a(1), a(2)),
         // Indices.
@@ -635,15 +634,18 @@ fn residual_operations(ops: &Value, basis: &Value, options: &Value) -> Reply {
         .enumerate()
         .map(|(i, o)| {
             let matrix = field(o, "matrix");
-            PointOp::new(Matrix::new(integer_matrix::<3>(matrix)?), (), NonMagnetic).map_err(|e| {
-                match e {
-                    Error::NotUnimodular { determinant } => Answer::Error(format!(
-                        "residualOperationsOf: the matrix of operation {i} has the determinant \
+            PointOp::new(
+                Matrix::new(super::residual_matrix::<3>(matrix)?),
+                (),
+                NonMagnetic,
+            )
+            .map_err(|e| match e {
+                Error::NotUnimodular { determinant } => Answer::Error(format!(
+                    "residualOperationsOf: the matrix of operation {i} has the determinant \
                          {determinant}, not ±1: it is no operation of a lattice: {}",
-                        js_json(matrix)
-                    )),
-                    e => e.into(),
-                }
+                    js_json(matrix)
+                )),
+                e => e.into(),
             })
         })
         .collect::<Result<Vec<PointOp<3>>, Answer>>()?;

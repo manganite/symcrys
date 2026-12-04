@@ -107,13 +107,14 @@ together with them.
   that reads as another group in Hermann–Mauguin is refused, for `-6` on both surfaces in each
   spelling with the overbar after the digit (`6̅`, `6̄`, `6¯`, which is `-3` in Shubnikov's
   notation), as symcrys's `findPointGroup` refuses it, where symcrys's choice of a setting by
-  `{ setting: '6̅' }` accepts it. Covered by `crates/symcrys-next/src/catalogue/point/tests.rs`.
+  `{ setting: '6̅' }` accepts it. Covered by `crates/symcrys-next/src/catalogue/point/tests.rs` and
+  `crates/symcrys-next/tests/api_pins.rs`.
 
 - Site symmetry, orbits and Wyckoff positions of a lattice direction `Uvw` or a face `Hkl` take any
   component but `i64::MIN`; symcrys refuses a component above ⌊(2⁵³ − 1)/3⌋ (about 3·10¹⁵). An
   orbit whose image does not fit is `Error::Overflow`; a site symmetry and a Wyckoff position are
   decided without the images and so have an answer also there. Covered by
-  `crates/symcrys-next/src/analysis/orbits/tests.rs`.
+  `crates/symcrys-next/src/analysis/orbits/tests.rs` and `crates/symcrys-next/tests/api_pins.rs`.
 
 - The eigensymmetry of a kind of crystal form is an `Eigensymmetry`: the crystal class it is, or
   `Cone` (∞m) and `Cylinder` (∞/mm); symcrys gives the text ITA prints, in its orientation

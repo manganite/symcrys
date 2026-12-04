@@ -17,9 +17,9 @@ use super::symcrys::{
     orbit_entries, rotation, site, symmetry_position, tensor, voigt, voigt_value,
 };
 use super::{
-    Answer, Reply, arg, axes_name, check_fields, count, crystal_system_name, field, integer_matrix,
-    js_json, key, lattice_system_name, list, matrix, numbers, refuse, rows, setting, text,
-    tolerance, unique_axis_name, unknown_fields,
+    Answer, Reply, arg, axes_name, check_fields, count, crystal_system_name, field, js_json, key,
+    lattice_system_name, list, matrix, numbers, refuse, rows, setting, text, tolerance,
+    unique_axis_name, unknown_fields,
 };
 
 /// The answer of the crate to a call of an export of `symcrys/magnetic`; `None` for an export
@@ -92,8 +92,8 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
         "describeOperations" => describe_operations(a(0), a(1)),
         "symmetryDirections" => symmetry_directions(a(0), a(1)),
         // Directions and faces.
-        "siteSymmetry" => site_symmetry(a(0), a(1), a(2)),
-        "orbit" => orbit(a(0), a(1), a(2)),
+        "siteSymmetry" => super::beyond_bound(a(1), site_symmetry(a(0), a(1), a(2))),
+        "orbit" => super::beyond_bound(a(1), orbit(a(0), a(1), a(2))),
         // A caller's Cartesian operations.
         "pointGroupOf" => point_group_of(a(0), a(1)),
         "describeOperationsOf" => describe_operations_of(a(0), a(1)),
@@ -111,8 +111,8 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
         "tensorFormOf" => tensor_form_of(a(0), a(1), a(2)),
         "allowsPropertyOf" => allows_property_of(a(0), a(1), a(2)),
         "allowedPropertiesOf" => group(a(0), a(1)).map(|g| property_names(g.allowed_properties())),
-        "rotateTensor" => rotate_tensor(a(0), a(1), a(2), a(3)),
-        "rotateTensors" => rotate_tensors(a(0), a(1), a(2), a(3)),
+        "rotateTensor" => super::rotated(rotate_tensor(a(0), a(1), a(2), a(3))),
+        "rotateTensors" => super::rotated(rotate_tensors(a(0), a(1), a(2), a(3))),
         "toVoigt" => to_voigt(a(0), a(1), a(2)),
         "fromVoigt" => from_voigt(a(0), a(1), a(2)),
         "changeOfCoordinates" => change_of_coordinates(args),
@@ -494,7 +494,7 @@ fn residual_operations(ops: &Value, basis: &Value, options: &Value) -> Reply {
         .map(|(i, o)| {
             let matrix = field(o, "matrix");
             PointOp::new(
-                Matrix::new(integer_matrix::<3>(matrix)?),
+                Matrix::new(super::residual_matrix::<3>(matrix)?),
                 (),
                 required_time_reversal(o, i)?,
             )
