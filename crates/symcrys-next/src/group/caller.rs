@@ -164,7 +164,8 @@ fn close<const N: usize>(
         law.admit(op)?;
         let op = law.canonical(op)?;
         if seen.insert(op) {
-            elements.push(op);
+            // The bound before any product: a list of many distinct elements is refused at once.
+            push_within_bound(&mut elements, op)?;
         }
     }
     // Every pair (a, b) with a or b new since the last pass.
@@ -180,18 +181,27 @@ fn close<const N: usize>(
                 if seen.insert(p) {
                     // A product of operations of finite order can have infinite order.
                     finite_order(p.linear_part())?;
-                    if elements.len() >= CALLER_GROUP_ORDER {
-                        return Err(Error::OrderExceeded {
-                            bound: CALLER_GROUP_ORDER,
-                        });
-                    }
-                    elements.push(p);
+                    push_within_bound(&mut elements, p)?;
                 }
             }
         }
         done = end;
     }
     Ok(elements)
+}
+
+/// Adds an element, or refuses a group of more than [`CALLER_GROUP_ORDER`] elements.
+fn push_within_bound<const N: usize>(
+    elements: &mut Vec<AffineOp<N>>,
+    element: AffineOp<N>,
+) -> Result<()> {
+    if elements.len() >= CALLER_GROUP_ORDER {
+        return Err(Error::OrderExceeded {
+            bound: CALLER_GROUP_ORDER,
+        });
+    }
+    elements.push(element);
+    Ok(())
 }
 
 #[cfg(test)]
@@ -300,6 +310,22 @@ mod tests {
                 bound: CALLER_GROUP_ORDER
             })
         );
+    }
+
+    #[test]
+    fn a_long_list_of_distinct_elements_is_refused_before_its_products() {
+        // The 10⁴ translations k/10⁴ along x, a complete group far beyond the bound: refused
+        // while the list is read, not after 10⁸ products.
+        let n = 10_000;
+        let list: Vec<_> = (0..n).map(|k| op(I, [(k, n), (0, 1)])).collect();
+        let start = std::time::Instant::now();
+        assert_eq!(
+            AffineGroup::new(&list).map(|_| ()),
+            Err(Error::OrderExceeded {
+                bound: CALLER_GROUP_ORDER
+            })
+        );
+        assert!(start.elapsed().as_secs_f64() < 2.0, "{:?}", start.elapsed());
     }
 
     #[test]

@@ -193,6 +193,7 @@ struct PointSetting {
 static GROUPS: Cache<PlaneGroup, GroupEntry> = Cache::new();
 static RELATIONS: Cache<PlaneGroup, Relations> = Cache::new();
 static POINT_GROUPS: Cache<PlanePointGroup, PointEntry> = Cache::new();
+static LAUE_CLASSES: Cache<PlanePointGroup, PlanePointGroup> = Cache::new();
 
 impl PlaneGroup {
     fn entry(self) -> &'static GroupEntry {
@@ -363,12 +364,15 @@ impl PlanePointGroup {
     ///
     /// Where the catalogue lacks that group, a fault of the crate's data.
     pub fn laue_class(self) -> Self {
-        point_group_of(&with_centre(&linear_parts(
-            self.default_setting()
-                .operations()
-                .iter()
-                .map(|op| *op.linear_part()),
-        )))
+        *LAUE_CLASSES.get(self, |group| {
+            point_group_of(&with_centre(&linear_parts(
+                group
+                    .default_setting()
+                    .operations()
+                    .iter()
+                    .map(|op| *op.linear_part()),
+            )))
+        })
     }
 }
 
