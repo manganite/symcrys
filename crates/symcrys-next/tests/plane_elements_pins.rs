@@ -1,7 +1,7 @@
 //! The symmetry elements of the plane groups give what symcrys gives: every pin of
-//! `symmetryElements` of the entry point `symcrys/plane` in `api.pins.json`, without a box and
-//! with one, and the pins of `symmetryElements` in `space_groups_itc_baseline.pins.json`, which
-//! ask for the elements in the box [0, 1]².
+//! `symmetryElements` in `space_groups_itc_baseline.pins.json`, which ask for the elements in the
+//! box [0, 1]². The pins of the entry point `symcrys/plane` of `api.pins.json` are replayed by
+//! `api_pins.rs`.
 //!
 //! The crate gives typed and exact values (`tests/pins/DEVIATIONS.md`): a line is located by a
 //! coordinate doublet, whose constant is symcrys's `point` and whose column is its `direction`;
@@ -10,10 +10,8 @@
 
 mod common;
 
-use std::collections::BTreeMap;
-
 use common::keys::plane_group;
-use common::pins::{Outcome, api_pins, pin_file};
+use common::pins::pin_file;
 use common::plane::numbers;
 use serde_json::{Value, json};
 use symcrys_next::{
@@ -40,47 +38,6 @@ fn record(elements: &PlaneSymmetryElements) -> Value {
             }))
             .collect::<Vec<_>>(),
     })
-}
-
-/// A corner of a box of the pins, integers.
-fn corner(v: &Value) -> Vector<Rational, 2> {
-    Vector::new(
-        [0, 1].map(|i| Rational::integer(v[i].as_i64().expect("an integer corner")).unwrap()),
-    )
-}
-
-#[test]
-fn every_pinned_symmetry_element_gives_what_symcrys_gives() {
-    let mut compared = BTreeMap::<&str, usize>::new();
-    for pin in api_pins() {
-        if pin.entry != "symcrys/plane" || pin.name != "symmetryElements" {
-            continue;
-        }
-        let args = pin.args.as_ref().expect("arguments");
-        let group = plane_group(args[0].as_str().expect("a key")).expect("a plane group");
-        let setting = group.default_setting();
-        let (got, kind) = match args.get(1).and_then(|o| o.get("box")) {
-            None => (record(setting.symmetry_elements()), "modulo the lattice"),
-            Some(b) => (
-                record(
-                    &setting
-                        .symmetry_elements_in(corner(&b[0]), corner(&b[1]))
-                        .unwrap(),
-                ),
-                "in a box",
-            ),
-        };
-        let Outcome::Value(pinned) = &pin.outcome else {
-            panic!("{args:?}: a pinned error")
-        };
-        assert_eq!(&got, pinned, "{args:?}");
-        *compared.entry(kind).or_default() += 1;
-    }
-    assert_eq!(
-        compared.get("modulo the lattice"),
-        Some(&PlaneGroup::ALL.len())
-    );
-    assert_eq!(compared.get("in a box"), Some(&PlaneGroup::ALL.len()));
 }
 
 #[test]

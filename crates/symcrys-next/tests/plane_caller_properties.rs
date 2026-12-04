@@ -1,7 +1,8 @@
 //! Laws of a caller's group of the plane, on generated input: the plane group of the catalogue in
 //! another origin and orientation, given by any generators in any order, is identified, and the
 //! change of coordinates found carries the catalogue's operations onto it; the site symmetry of a
-//! point of the catalogue's coordinates corresponds to that of its image; the catalogue's own
+//! point of the catalogue's coordinates corresponds to that of its image, and its translations
+//! make each operation fix the point, in any origin and orientation; the catalogue's own
 //! operations give the catalogue's site symmetry and orbit, to the bit, for points in floating
 //! point; and a group in a basis with entries near the end of the integers gives the right answer
 //! or an overflow, never a panic.
@@ -122,6 +123,38 @@ proptest! {
             }
         }
         prop_assert_eq!(found.key(), group);
+    }
+
+    #[test]
+    fn the_translations_of_a_site_symmetry_make_each_operation_fix_the_point(
+        group in group(),
+        turn in any::<bool>(),
+        p in shift(),
+        x in prop::array::uniform2(rational(24)).prop_map(Vector::new),
+        y in prop::array::uniform2(-2.0..2.0f64),
+    ) {
+        let rectangular = group.crystal_system() == PlaneCrystalSystem::Rectangular;
+        let linear = if turn && rectangular { Matrix::new(QUARTER_TURN) } else { Matrix::identity() };
+        let change = CoordinateChange::new(linear.to_rational().unwrap(), p).unwrap();
+        let caller = AffineGroup::new(&changed(group, &change)).unwrap();
+        let elements = caller.reduced_operations();
+        // An exact point: W·x + w + t = x exactly.
+        let site = caller.site_symmetry(x).unwrap();
+        for (&i, t) in site.operations.iter().zip(&site.translations) {
+            let t = Vector::new(t.components().map(|c| Rational::integer(c).unwrap()));
+            let fixed = elements[i].point(&x).unwrap().checked_add(&t).unwrap();
+            prop_assert_eq!(fixed, x);
+        }
+        // A point in floating point, set onto its element: to rounding.
+        let site = caller.site_symmetry(Vector::new(y)).unwrap();
+        for (&i, t) in site.operations.iter().zip(&site.translations) {
+            let image = elements[i].point_f64(&site.point).unwrap();
+            for k in 0..2 {
+                #[allow(clippy::cast_precision_loss)]
+                let shifted = image[k] + t[k] as f64;
+                prop_assert!((shifted - site.point[k]).abs() < 1e-12, "{:?}", site);
+            }
+        }
     }
 
     #[test]

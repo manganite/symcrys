@@ -3,26 +3,25 @@
 
 use serde_json::{Map, Value, json};
 use symcrys_next::{
-    AffineOp, BodyCentredTetragonalCell, BravaisLattice, CartesianOperationDescription,
-    CatalogueKey, CellAngles, CellChoice, CellParameters, CentredCubicCell,
-    CentredOrthorhombicCell, CoordinateChange, CrystalClass, CrystalForm, Direction, Directions,
-    EPSILON, Error, HexagonalCell, Hkl, IntrinsicSymmetry, Lattice, LatticeCell, Matrix,
-    MillerValues, MonoclinicCell, NonMagnetic, OperationDescription, OperationKind, OrbitEntry,
-    OrthogonalMatrix, OrthorhombicSetting, PointOp, PrimitiveTetragonalCell, Rational,
-    RhombohedralCell, RhombohedralSetting, Sense, Setting, SiteSymmetry, SymbolicIndices,
-    SymmetryPosition, Tensor, TensorForm, TensorKind, TensorProperty, TensorRank, TensorSpec,
-    Tolerance, TripleHexagonalCell, UniqueAxis, Uvw, Vector, Voigt, VoigtFactor, WyckoffPosition,
-    cell_transformation, direction_from_four_indices, direction_to_four_indices,
-    lattice_symmetry_directions, plane_from_four_indices, plane_to_four_indices, reduce_indices,
-    residual_operations_of, zone_axis,
+    BodyCentredTetragonalCell, BravaisLattice, CartesianOperationDescription, CatalogueKey,
+    CellAngles, CellChoice, CellParameters, CentredCubicCell, CentredOrthorhombicCell,
+    CrystalClass, CrystalForm, Direction, Directions, EPSILON, Error, HexagonalCell, Hkl,
+    IntrinsicSymmetry, Lattice, LatticeCell, Matrix, MillerValues, MonoclinicCell, NonMagnetic,
+    OperationDescription, OperationKind, OrbitEntry, OrthogonalMatrix, OrthorhombicSetting,
+    PointOp, PrimitiveTetragonalCell, Rational, RhombohedralCell, RhombohedralSetting, Sense,
+    Setting, SiteSymmetry, SymbolicIndices, SymmetryPosition, Tensor, TensorForm, TensorKind,
+    TensorProperty, TensorRank, TensorSpec, Tolerance, TripleHexagonalCell, UniqueAxis, Uvw,
+    Vector, Voigt, VoigtFactor, WyckoffPosition, cell_transformation, direction_from_four_indices,
+    direction_to_four_indices, lattice_symmetry_directions, plane_from_four_indices,
+    plane_to_four_indices, reduce_indices, residual_operations_of, zone_axis,
 };
 
 use super::{
     Answer, CRYSTAL_SYSTEMS, Reply, SETTING_KEYS, arg, axes_name, cartesian_group, check_fields,
     check_unitary, count, crystal_family_name, crystal_system, crystal_system_name, field, integer,
     integer_matrix, integers, js_json, js_number, key, lattice_system, lattice_system_name, list,
-    matrix, number, numbers, operation_matrix, refuse, rows, setting, text, tolerance,
-    unique_axis_name, unknown_fields,
+    matrix, number, numbers, refuse, rows, setting, text, tolerance, unique_axis_name,
+    unknown_fields,
 };
 
 /// The answer of the crate to a call of an export of `symcrys`; `None` for an export the layer
@@ -131,16 +130,37 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
         }
         "isValidCell" => is_valid_cell(a(0), a(1)),
         "cellTransformation" => cell_change(a(0), a(1), a(2)),
-        "changeOfCoordinates" => change_of_coordinates(a(0), a(1), a(2)),
+        "changeOfCoordinates" => change_of_coordinates(args),
         _ => return None,
     })
 }
 
 /// The check of time reversal on the records of the exports that make it before they read their
-/// options (`residualOperationsOf`, `changeOfCoordinates`).
+/// options: those that take a caller's operations first, but `allowsPropertyOf`, which reads its
+/// property first, and `changeOfCoordinates`.
 pub fn records_first(name: &str, args: Option<&[Value]>) -> Result<(), Answer> {
     match (name, arg(args, 0), arg(args, 1)) {
-        ("residualOperationsOf", Value::Array(records), _) => check_unitary(records),
+        (
+            "residualOperationsOf"
+            | "pointGroupOf"
+            | "describeOperationsOf"
+            | "isCentrosymmetricOf"
+            | "isEnantiomorphicOf"
+            | "siteSymmetryOf"
+            | "orbitOf",
+            Value::Array(records),
+            _,
+        ) => check_unitary(records),
+        // The records, then a specification that is no record, then the options (and then the
+        // fields of a record).
+        ("tensorFormOf", records, s) => {
+            check_unitary(super::operations_list(records)?)?;
+            if s.is_object() || s.is_array() {
+                Ok(())
+            } else {
+                spec(s).map(|_| ())
+            }
+        }
         ("changeOfCoordinates", _, quantities) => match field(quantities, "operations") {
             Value::Array(ops) => check_unitary(ops).map_err(|e| match e {
                 Answer::Error(m) => Answer::Error(format!("changeOfCoordinates: {m}")),
@@ -583,8 +603,9 @@ fn describe_operations_of(ops: &Value, options: &Value) -> Reply {
 
 /// The group of a caller's operations, made and asked with the one tolerance of the options.
 fn site_symmetry_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
-    let g = cartesian_group(ops, options)?;
-    let s = g.site_symmetry(&Vector::new(numbers(direction)?), tolerance(options)?)?;
+    let t: Tolerance<Directions> = tolerance(options)?;
+    let g = super::directions_group(&super::cartesian_operations(ops)?, options)?;
+    let s = g.site_symmetry(&Vector::new(numbers(direction)?), t)?;
     Ok(json!({
         "operations": s.operations,
         "direction": s.direction.components(),
@@ -594,8 +615,9 @@ fn site_symmetry_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
 }
 
 fn orbit_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
-    let g = cartesian_group(ops, options)?;
-    let orbit = g.orbit(&Vector::new(numbers(direction)?), tolerance(options)?)?;
+    let t: Tolerance<Directions> = tolerance(options)?;
+    let g = super::directions_group(&super::cartesian_operations(ops)?, options)?;
+    let orbit = g.orbit(&Vector::new(numbers(direction)?), t)?;
     Ok(orbit
         .iter()
         .map(|e| json!({ "direction": e.image.components(), "operations": e.operations }))
@@ -604,8 +626,10 @@ fn orbit_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
 
 /// The operations a lattice keeps: the indices the crate gives, and the caller's records at them.
 fn residual_operations(ops: &Value, basis: &Value, options: &Value) -> Reply {
-    let records = list(ops)?;
+    let records = super::operations_list(ops)?;
     check_unitary(records)?;
+    // The tolerance before the shape of the records, as symcrys reads them.
+    let tolerance = tolerance(options)?;
     let operations = records
         .iter()
         .enumerate()
@@ -624,7 +648,7 @@ fn residual_operations(ops: &Value, basis: &Value, options: &Value) -> Reply {
         })
         .collect::<Result<Vec<PointOp<3>>, Answer>>()?;
     let lattice = Lattice::new(matrix::<3>(basis)?)?;
-    let indices = residual_operations_of(&operations, &lattice, tolerance(options)?)?;
+    let indices = residual_operations_of(&operations, &lattice, tolerance)?;
     Ok(json!({
         "operations": indices.iter().map(|&i| records[i].clone()).collect::<Vec<_>>(),
         "indices": indices,
@@ -636,8 +660,20 @@ fn residual_operations(ops: &Value, basis: &Value, options: &Value) -> Reply {
 /// A tensor specification: the name of a property, or `{ rank, kind, intrinsic }` with the time
 /// parity even where it is given.
 fn spec(v: &Value) -> Result<TensorSpec, Answer> {
-    if let Value::String(name) = v {
-        return Ok(name.parse::<TensorProperty>()?.spec());
+    if v.is_string() {
+        return Ok(property(v)?.spec());
+    }
+    // An array is an object in JavaScript: its indices are fields a specification does not take.
+    if v.as_array().is_some_and(|a| !a.is_empty()) {
+        return Err(refuse(
+            "Unknown field \"0\" of a tensor specification (rank, kind, timeParity, intrinsic)",
+        ));
+    }
+    if !v.is_object() && !v.is_array() {
+        return Err(refuse(format!(
+            "Not a tensor specification: {}",
+            js_json(v)
+        )));
     }
     if let Some(first) = unknown_fields(v, &["rank", "kind", "timeParity", "intrinsic"]).first() {
         return Err(refuse(format!(
@@ -698,8 +734,26 @@ pub fn tensor_properties() -> Value {
         .into()
 }
 
+/// A property by its name; an unknown one refused with symcrys's message, which lists the known.
 fn property(v: &Value) -> Result<TensorProperty, Answer> {
-    Ok(text(v)?.parse()?)
+    v.as_str().and_then(|t| t.parse().ok()).ok_or_else(|| {
+        // A property of a time-odd tensor, which only the magnetic point groups have.
+        if v.as_str().is_some_and(|t| {
+            t.parse::<symcrys_next::magnetic::MagneticTensorProperty>()
+                .is_ok()
+        }) {
+            return refuse(format!(
+                "{} is the property of a time-odd tensor: the crystallographic API has no time \
+                 reversal; use the magnetic API ('symcrys/magnetic', in Python symcrys.magnetic)",
+                js_json(v)
+            ));
+        }
+        super::unknown_property(
+            v,
+            TensorProperty::ALL.iter().map(ToString::to_string),
+            false,
+        )
+    })
 }
 
 fn property_names(properties: &[TensorProperty]) -> Value {
@@ -712,9 +766,11 @@ fn allows_property(k: &Value, name: &Value) -> Reply {
     ))
 }
 
+/// The property first, then the operations, as symcrys reads them.
 fn allows_property_of(ops: &Value, name: &Value, options: &Value) -> Reply {
+    let property = property(name)?;
     Ok(json!(
-        cartesian_group(ops, options)?.allows_property(property(name)?)
+        cartesian_group(ops, options)?.allows_property(property)
     ))
 }
 
@@ -1089,105 +1145,14 @@ fn cell_change(lattice: &Value, from: &Value, to: &Value) -> Reply {
     Ok(json!({ "linearPart": change.linear_part().map(Rational::to_f64).rows() }))
 }
 
-/// A quantity changed in floating point.
-type Map3 = fn(&CoordinateChange<3>, &Vector<f64, 3>) -> symcrys_next::Result<Vector<f64, 3>>;
-
-/// A change of coordinates and the quantities it changes: the inverse, and each kind of quantity
-/// given, the operations exactly.
-fn change_of_coordinates(transformation: &Value, quantities: &Value, options: &Value) -> Reply {
-    const WHO: &str = "changeOfCoordinates";
-    const QUANTITIES: [&str; 5] = ["points", "directions", "planes", "metric", "operations"];
-    if let Value::Array(ops) = field(quantities, "operations") {
-        check_unitary(ops).map_err(|e| match e {
-            Answer::Error(m) => Answer::Error(format!("{WHO}: {m}")),
-            other => other,
-        })?;
-    }
-    if let Some(k) = unknown_fields(transformation, &["linearPart", "originShift"]).first() {
-        return Err(refuse(format!(
-            "{WHO}: unknown field {k} of the transformation (linearPart, originShift)"
-        )));
-    }
-    if let Some(k) = unknown_fields(quantities, &QUANTITIES).first() {
-        return Err(refuse(format!(
-            "{WHO}: unknown quantity {k} ({})",
-            QUANTITIES.join(", ")
-        )));
-    }
-    let linear = Matrix::new(matrix::<3>(field(transformation, "linearPart"))?);
-    let shift = match field(transformation, "originShift") {
-        Value::Null => [0.0; 3],
-        v => numbers(v)?,
-    };
-    let change = CoordinateChange::from_f64(&linear, &Vector::new(shift), tolerance(options)?)?;
-    let back = change.inverse()?;
-    let mut out = json!({
-        "inverse": {
-            "linearPart": back.linear_part().map(Rational::to_f64).rows(),
-            "originShift": back.origin_shift().to_f64().components(),
-        },
-    });
-    let maps: [(&str, Map3); 3] = [
-        ("points", CoordinateChange::point_f64),
-        ("directions", CoordinateChange::direction_f64),
-        ("planes", CoordinateChange::plane_f64),
-    ];
-    for (name, map) in maps {
-        if let Value::Array(given) = field(quantities, name) {
-            out[name] = given
-                .iter()
-                .map(|x| Ok(json!(map(&change, &Vector::new(numbers(x)?))?.components())))
-                .collect::<Result<Value, Answer>>()?;
-        }
-    }
-    if let g @ Value::Array(_) = field(quantities, "metric") {
-        out["metric"] = rows(change.metric(&Matrix::new(matrix::<3>(g)?))?.rows());
-    }
-    if let Value::Array(ops) = field(quantities, "operations") {
-        out["operations"] = ops
-            .iter()
-            .enumerate()
-            .map(|(n, o)| {
-                check_fields(
-                    o,
-                    &["matrix", "translation", "cartesian", "timeReversal"],
-                    &format!("{WHO}: operation {n}"),
-                )?;
-                let w = match field(o, "translation") {
-                    Value::Null => [0.0; 3],
-                    t => numbers(t)?,
-                };
-                let w = w
-                    .map(Rational::from_f64)
-                    .into_iter()
-                    .collect::<symcrys_next::Result<Vec<Rational>>>()?;
-                let op = AffineOp::new(
-                    Matrix::new(operation_matrix(field(o, "matrix"), options)?),
-                    Vector::new([w[0], w[1], w[2]]),
-                    NonMagnetic,
-                )
-                .map_err(|e| unimodular(e, WHO, n, field(o, "matrix")))?;
-                let changed = op.transformed(&change)?;
-                Ok(json!({
-                    "matrix": changed.linear_part().rows(),
-                    "translation": changed.translation_part().map(Rational::to_f64).components(),
-                }))
-            })
-            .collect::<Result<Value, Answer>>()?;
-    }
-    Ok(out)
-}
-
-/// A matrix W of a changed operation that is not unimodular, with symcrys's message; any other
-/// refusal as it is.
-pub(super) fn unimodular(e: Error, who: &str, n: usize, matrix: &Value) -> Answer {
-    match e {
-        Error::NotUnimodular { .. } => Answer::Error(format!(
-            "{who}: the matrix W of operation {n} has det W = ±1, not {}",
-            js_json(matrix)
-        )),
-        e => e.into(),
-    }
+/// A change of coordinates and the quantities it changes, the operations without time reversal.
+fn change_of_coordinates(args: Option<&[Value]>) -> Reply {
+    super::change_of_coordinates::<3, NonMagnetic>(
+        args,
+        &["matrix", "translation", "cartesian", "timeReversal"],
+        &|_, _| Ok(NonMagnetic),
+        false,
+    )
 }
 
 /// The message symcrys gives where the crate refuses a call: formatted from the data of the error

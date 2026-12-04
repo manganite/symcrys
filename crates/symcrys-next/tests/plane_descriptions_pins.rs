@@ -1,7 +1,7 @@
 //! The descriptions of the operations of the plane give what symcrys gives: every pin of
-//! `describeOperations` of the entry point `symcrys/plane` in `api.pins.json` and in
-//! `space_groups_itc_baseline.pins.json`, for the 17 plane groups and the 11 settings of the plane
-//! point groups.
+//! `describeOperations` in `space_groups_itc_baseline.pins.json`, for the 17 plane groups and the
+//! 11 settings of the plane point groups. The pins of the entry point `symcrys/plane` of
+//! `api.pins.json` are replayed by `api_pins.rs`.
 //!
 //! The crate gives typed and exact values (`tests/pins/DEVIATIONS.md`): the location of a symmetry
 //! element as a coordinate doublet, whose constant is symcrys's `point` and whose column is its
@@ -15,7 +15,7 @@ mod common;
 use std::collections::BTreeMap;
 
 use common::keys::{plane_group, plane_point_group};
-use common::pins::{ApiPin, Outcome, api_pins, pin_file};
+use common::pins::pin_file;
 use common::plane::record;
 use serde_json::Value;
 use symcrys_next::{
@@ -66,48 +66,6 @@ fn point_group_records(s: Setting<PlanePointGroup>) -> Value {
             record(located)
         })
         .collect()
-}
-
-fn value(pin: &ApiPin) -> &Value {
-    match &pin.outcome {
-        Outcome::Value(v) => v,
-        Outcome::Error { message, .. } => panic!("{} {:?}: {message}", pin.name, pin.args),
-    }
-}
-
-/// The option `setting` of a pin, an index; 1 where there is none.
-fn setting_index(pin: &ApiPin) -> usize {
-    pin.args
-        .as_ref()
-        .and_then(|a| a.get(1))
-        .and_then(|o| o.get("setting"))
-        .map_or(1, |s| {
-            usize::try_from(s.as_u64().expect("an index")).expect("a small index")
-        })
-}
-
-#[test]
-fn every_pinned_description_of_the_plane_gives_what_symcrys_gives() {
-    let mut compared = BTreeMap::<&str, usize>::new();
-    for pin in api_pins() {
-        if pin.entry != "symcrys/plane" || pin.name != "describeOperations" {
-            continue;
-        }
-        let key = pin.args.as_ref().expect("arguments")[0]
-            .as_str()
-            .expect("a key");
-        let (got, kind) = if let Some(g) = plane_group(key) {
-            (plane_group_records(g), "plane group")
-        } else {
-            let p = plane_point_group(key).unwrap_or_else(|| panic!("no key {key}"));
-            let s = p.setting(setting_index(&pin)).expect("a pinned setting");
-            (point_group_records(s), "point group")
-        };
-        assert_eq!(&got, value(&pin), "{key} {:?}", pin.args);
-        *compared.entry(kind).or_default() += 1;
-    }
-    assert_eq!(compared.get("plane group"), Some(&17));
-    assert_eq!(compared.get("point group"), Some(&11));
 }
 
 #[test]
