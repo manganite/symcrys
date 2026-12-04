@@ -302,6 +302,7 @@ impl std::hash::Hash for IndexForm {
 /// name are needed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct MillerValues {
     /// The value of h.
     pub h: Option<i64>,

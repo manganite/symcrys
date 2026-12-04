@@ -130,6 +130,7 @@ fn describe(element: &Element, directions: &[&[Uvw]]) -> OperationDescription {
 /// The elements along one lattice symmetry direction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
 pub struct DirectionElements {
     /// The direction, as [`lattice_symmetry_directions`](super::lattice_symmetry_directions) gives

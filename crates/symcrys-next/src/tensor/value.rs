@@ -105,7 +105,14 @@ impl Tensor {
         components: impl Into<Box<[f64]>>,
         tolerance: Tolerance<IndexSymmetry>,
     ) -> Result<Self> {
-        let components = components.into();
+        let tensor = Self::of_form(spec, components.into())?;
+        check_index_symmetry(spec, &tensor.components, tolerance)?;
+        Ok(tensor)
+    }
+
+    /// The tensor of the components, checked for their number and finiteness only: a value the
+    /// crate wrote, whose index symmetry was checked where it was made.
+    pub(crate) fn of_form(spec: TensorSpec, components: Box<[f64]>) -> Result<Self> {
         let operation = "tensor";
         if components.len() != spec.rank().dimension() {
             return Err(Error::InvalidInput {
@@ -116,7 +123,6 @@ impl Tensor {
         if !components.iter().all(|x| x.is_finite()) {
             return Err(Error::NotFinite { operation });
         }
-        check_index_symmetry(spec, &components, tolerance)?;
         Ok(Self { spec, components })
     }
 

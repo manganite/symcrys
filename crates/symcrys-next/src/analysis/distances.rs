@@ -45,6 +45,7 @@ pub struct WyckoffDistance<P, D> {
 /// distances are measured in, and how closely the operations of the group must keep it.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[cfg_attr(feature = "serde", serde(default))]
 #[must_use]
 pub struct WyckoffDistanceOptions {

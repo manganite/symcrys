@@ -382,13 +382,6 @@ fn tensors_are_read_back_or_refused() {
         "3ⁿ components",
         json!({"spec": spec_json, "components": [1.0, 2.0, 3.0]}),
     );
-    refused::<Tensor>(
-        "lacks the index symmetry",
-        json!({
-            "spec": spec_json,
-            "components": [1.0, 6.0, 3.0, -6.0, 4.0, 5.0, 3.0, 5.0, 6.0],
-        }),
-    );
     for &class in CrystalClass::ALL {
         for property in TensorProperty::ALL {
             serde_json::to_value(class.settings()[0].tensor_form(property.spec()))
@@ -482,40 +475,40 @@ fn the_results_of_the_catalogue_are_written() {
 }
 
 #[test]
-fn a_tensor_and_an_orthogonal_matrix_are_read_at_the_largest_tolerance_of_their_kind() {
+fn a_tensor_is_read_by_its_form_and_every_tensor_the_crate_holds_is_read_back() {
     let spec = TensorSpec::new(
         TensorRank::new(2).expect("rank"),
         TensorKind::Polar,
         IntrinsicSymmetry::SymmetricFirstPair,
     )
     .expect("a specification");
-    // A tensor the crate rotated: its deviation grows beyond EPSILON.
-    let tensor = Tensor::new(
-        spec,
-        [1.0, 0.9e-5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-        Tolerance::default(),
-    )
-    .expect("symmetric within EPSILON");
-    let (c, s) = (
-        std::f64::consts::FRAC_1_SQRT_2,
-        std::f64::consts::FRAC_1_SQRT_2,
-    );
+    let c = std::f64::consts::FRAC_1_SQRT_2;
     let turn = OrthogonalMatrix::new(
-        [[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]],
+        [[c, -c, 0.0], [c, c, 0.0], [0.0, 0.0, 1.0]],
         Tolerance::default(),
     )
     .expect("a rotation");
+    // Made at the tolerance 0.995 with a deviation of 0.99 of the largest component, the tensor
+    // turned by 45° about z has one of 1.96.
+    let tensor = Tensor::new(
+        spec,
+        [0.0, 1.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0],
+        Tolerance::new(0.995).expect("valid"),
+    )
+    .expect("within 0.995");
+    round_trip(&tensor);
     round_trip(&tensor.rotated(&turn).expect("rotated"));
-    // Values made at a larger tolerance.
-    let loose = Tolerance::new(1e-3).expect("valid");
-    round_trip(
-        &Tensor::new(
-            spec,
-            [1.0, 2.0001, 0.0, 2.0, 1.0, 0.0, 0.0, 0.0, 1.0],
-            loose,
-        )
-        .expect("within 1e-3"),
-    );
+    // Components without the index symmetry are read as they are: it is checked by `new`.
+    let spec_json = serde_json::to_value(spec).expect("written");
+    let read: Tensor = serde_json::from_value(
+        json!({"spec": spec_json, "components": [1.0, -1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0]}),
+    )
+    .expect("read by its form");
+    assert_eq!(read.components()[1], -1.0);
+}
+
+#[test]
+fn an_orthogonal_matrix_is_read_at_the_largest_tolerance_of_operations() {
     round_trip(
         &OrthogonalMatrix::new(
             [[1.0001, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
@@ -523,16 +516,7 @@ fn a_tensor_and_an_orthogonal_matrix_are_read_at_the_largest_tolerance_of_their_
         )
         .expect("within 1e-3"),
     );
-    // Either side of the bound: components (0, 1) and (1, 0) that differ by 1/2 and by 2 of the
-    // largest component, against the bound 1; |MᵀM − 1| of 0.0816 and 0.1025, against the bound 0.1.
-    let spec_json = serde_json::to_value(spec).expect("written");
-    let near =
-        json!({"spec": spec_json, "components": [1.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]});
-    let _ = serde_json::from_value::<Tensor>(near).expect("below the bound");
-    refused::<Tensor>(
-        "lacks the index symmetry",
-        json!({"spec": spec_json, "components": [1.0, -1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0]}),
-    );
+    // |MᵀM − 1| of 0.0816 and 0.1025, either side of the bound 0.1.
     let _ = serde_json::from_value::<OrthogonalMatrix>(json!([
         [1.04, 0.0, 0.0],
         [0.0, 1.0, 0.0],
@@ -631,4 +615,64 @@ fn enums_are_written_in_kebab_case_and_lattice_cells_by_their_symbol() {
 fn options_read_from_what_is_given_and_default_the_rest() {
     let read: WyckoffDistanceOptions = serde_json::from_value(json!({})).expect("defaults");
     assert_eq!(read, WyckoffDistanceOptions::default());
+}
+
+#[test]
+fn every_derived_enum_writes_its_variants_in_kebab_case() {
+    use symcrys_next::plane::LineKind;
+    use symcrys_next::{
+        AffineOperationKind, BodyCentredTetragonalCell, CentredCubicCell, CentredOrthorhombicCell,
+        CrystalFamily, CrystalSystem, HexagonalCell, LatticeAxes, LatticeSystem, OperationKind,
+        PrimitiveTetragonalCell, RhombohedralCell, Sense, TripleHexagonalCell, VoigtFactor,
+    };
+    assert_eq!(
+        round_trip(&CrystalSystem::Orthorhombic),
+        json!("orthorhombic")
+    );
+    assert_eq!(round_trip(&CrystalFamily::Tetragonal), json!("tetragonal"));
+    assert_eq!(
+        round_trip(&LatticeSystem::Rhombohedral),
+        json!("rhombohedral")
+    );
+    assert_eq!(round_trip(&LatticeAxes::Hexagonal), json!("hexagonal"));
+    assert_eq!(
+        round_trip(&PlaneCrystalSystem::Rectangular),
+        json!("rectangular")
+    );
+    assert_eq!(
+        round_trip(&OperationKind::Rotoinversion),
+        json!("rotoinversion")
+    );
+    assert_eq!(round_trip(&Sense::Minus), json!("minus"));
+    assert_eq!(
+        round_trip(&AffineOperationKind::ScrewRotation),
+        json!("screw-rotation")
+    );
+    assert_eq!(round_trip(&LineKind::Glide), json!("glide"));
+    assert_eq!(round_trip(&VoigtFactor::Two), json!("two"));
+    assert_eq!(
+        round_trip(&CentredOrthorhombicCell::Primitive),
+        json!("primitive")
+    );
+    assert_eq!(round_trip(&PrimitiveTetragonalCell::C1), json!("c1"));
+    assert_eq!(round_trip(&BodyCentredTetragonalCell::F2), json!("f2"));
+    assert_eq!(round_trip(&HexagonalCell::H3), json!("h3"));
+    assert_eq!(round_trip(&TripleHexagonalCell::R1), json!("r1"));
+    assert_eq!(
+        round_trip(&RhombohedralCell::Rhombohedral),
+        json!("rhombohedral")
+    );
+    assert_eq!(
+        round_trip(&CentredCubicCell::Conventional),
+        json!("conventional")
+    );
+}
+
+#[test]
+fn a_field_a_struct_does_not_have_is_refused() {
+    refused::<WyckoffDistanceOptions>("unknown field `tolerence`", json!({"tolerence": 1e-3}));
+    refused::<PlaneCellParameters>(
+        "unknown field `c`",
+        json!({"a": 1.0, "b": 1.0, "gamma": 90.0, "c": 1.0}),
+    );
 }

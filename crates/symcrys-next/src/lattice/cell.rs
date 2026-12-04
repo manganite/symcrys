@@ -27,6 +27,7 @@ pub struct Lattice<const N: usize> {
 /// The angles of a cell in degrees.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[allow(clippy::struct_field_names)]
 pub struct CellAngles {
     /// The angle between b and c.
@@ -40,6 +41,7 @@ pub struct CellAngles {
 /// The parameters of a cell: edge lengths and angles in degrees.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct CellParameters {
     /// The length of a.
     pub a: f64,
@@ -58,6 +60,7 @@ pub struct CellParameters {
 /// The parameters of a cell of the plane: edge lengths and the angle in degrees.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct PlaneCellParameters {
     /// The length of a.
     pub a: f64,

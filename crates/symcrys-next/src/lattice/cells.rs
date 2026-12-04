@@ -330,6 +330,7 @@ impl TryFrom<u8> for CellChoice {
 /// A cell of a monoclinic lattice: its unique axis and cell choice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
 pub struct MonoclinicCell {
     /// The unique axis, standard b.

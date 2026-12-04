@@ -43,8 +43,10 @@
 //! - A value with an invariant is read through its constructor, so that no invalid value comes
 //!   into being: a setting the group has, a rational in range, a tolerance below its bound, a
 //!   lattice of a basis, a change of coordinates of an invertible P, an operation with a
-//!   unimodular W, a group within its bound. A [`Tensor`] and an [`OrthogonalMatrix`] are checked
-//!   at the largest tolerance of their kind, so that every value they can hold is read.
+//!   unimodular W, a group within its bound, an [`OrthogonalMatrix`] at the largest tolerance of
+//!   its kind. A [`Tensor`] is read by its form (its specification, 3ⁿ finite components): its
+//!   index symmetry is checked where it is made with [`Tensor::new`], and
+//!   [`rotated`](Tensor::rotated) keeps it only up to rounding.
 //! - A type whose fields are public is read as it is written. Results that only the crate makes
 //!   (Wyckoff positions, crystal forms, asymmetric units, identifications, tensor forms) and
 //!   those that refer to the catalogue ([`plane::WyckoffDistance`], [`SymmetryPosition`]) are

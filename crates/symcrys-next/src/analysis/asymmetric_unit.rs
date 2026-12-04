@@ -15,6 +15,7 @@ use crate::math::{Rational, Vector};
 /// crate gives are integers without a common factor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
 pub struct Inequality<const N: usize> {
     /// The coefficients of the coordinates x, y (in space x, y, z).

@@ -558,6 +558,6 @@ impl<'de> Deserialize<'de> for Tensor {
             components: Vec<f64>,
         }
         let raw = Raw::deserialize(deserializer)?;
-        Self::new(raw.spec, raw.components, Tolerance::widest()).map_err(de::Error::custom)
+        Self::of_form(raw.spec, raw.components.into()).map_err(de::Error::custom)
     }
 }

@@ -94,6 +94,7 @@ impl<const N: usize> Direction<N> for Hkl<N> {}
 /// map it onto itself, a subgroup.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
 pub struct SiteSymmetry {
     /// The 0-based indices of the operations, ascending, in [`operations`](Setting::operations)
@@ -113,6 +114,7 @@ pub struct SiteSymmetry {
 /// onto it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
 pub struct OrbitEntry<D> {
     /// The direction, exactly as the operations give it; or the point, modulo the lattice.

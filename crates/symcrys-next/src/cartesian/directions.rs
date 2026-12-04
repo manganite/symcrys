@@ -16,6 +16,7 @@ use crate::tolerances::{
 /// catalogue ([`Setting::site_symmetry_with`](crate::Setting::site_symmetry_with)).
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
 pub struct CartesianSiteSymmetry {
     /// The 0-based indices of the elements in
@@ -34,6 +35,7 @@ pub struct CartesianSiteSymmetry {
 /// One direction of the orbit of a Cartesian direction, with the elements that lead there.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
 pub struct CartesianOrbitEntry {
     /// The image of the direction set onto its element, a unit vector.

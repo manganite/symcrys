@@ -50,6 +50,7 @@ impl From<CellAngle> for CellParameter {
 /// is in the order of [`CellParameter`] and [`CellAngle`].
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
 pub struct CellRestrictions {
     /// The parameters to be determined: those of the cell that the others do not give (`a` for

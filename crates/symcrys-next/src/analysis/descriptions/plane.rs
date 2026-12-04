@@ -51,6 +51,7 @@ pub enum AffineOperationKind {
 /// lattice: the centre of `-y,x+1/2` is (−1/4, 1/4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[cfg_attr(
     feature = "serde",
     serde(bound(
