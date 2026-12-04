@@ -6,9 +6,10 @@
 //! operation is one IEEE operation on the significands, and rounding does not depend on the
 //! exponent, so a result is the same bits as the plain `f64` computation in the same order
 //! wherever that one stays within the normal range, and right where it would overflow or
-//! underflow on the way. A result in the subnormal range is rounded once, as IEEE rounds it: the
-//! last operation keeps the sign of its rounding error, which decides a value that lies on the
-//! midpoint of two subnormal numbers after its rounding to 53 bits. Norms and
+//! underflow on the way. A result in the subnormal range is rounded once from the exact result of
+//! its operation on the 53-bit values, as IEEE rounds that operation: each operation keeps the
+//! sign of its rounding error (an exact one the sign of the error before it), which decides a
+//! value that its rounding to 53 bits puts on the midpoint of two subnormal numbers. Norms and
 //! unit vectors are more accurate than the plain formula: their sums of squares are computed in
 //! double-double precision. No function of a platform's library (`hypot`, `log2`, `powi`) is used.
 
@@ -93,6 +94,19 @@ fn sign(x: f64) -> i8 {
     i8::from(x > 0.0) - i8::from(x < 0.0)
 }
 
+/// The sign of the error of an exact operation on two rounded operands, from the signs `a` and
+/// `b` of the errors they add to it: the one that is not zero, their common sign, or 0 where they
+/// differ.
+fn carried(a: i8, b: i8) -> i8 {
+    if a == 0 || a == b {
+        b
+    } else if b == 0 {
+        a
+    } else {
+        0
+    }
+}
+
 impl Ext {
     pub(crate) const ZERO: Self = Self {
         m: 0.0,
@@ -148,7 +162,12 @@ impl Ext {
             return Self::ZERO;
         }
         let p = self.m * other.m;
-        Self::normalised(p, self.e + other.e, sign(self.m.mul_add(other.m, -p)))
+        let low = match sign(self.m.mul_add(other.m, -p)) {
+            // Exact: the errors of the operands, each times the other operand, carry over.
+            0 => carried(self.low * sign(other.m), other.low * sign(self.m)),
+            rounded => rounded,
+        };
+        Self::normalised(p, self.e + other.e, low)
     }
 
     /// The correctly rounded quotient; `other` is not zero.
@@ -160,11 +179,17 @@ impl Ext {
         let q = self.m / other.m;
         // The exact remainder a − q·b has the sign of the error of q times that of b.
         let r = (-q).mul_add(other.m, self.m);
-        Self::normalised(q, self.e - other.e, sign(r) * sign(other.m))
+        let low = match sign(r) * sign(other.m) {
+            // Exact: an error of the dividend carries over, one of the divisor with the
+            // opposite sign.
+            0 => carried(self.low * sign(other.m), -other.low * sign(self.m)),
+            rounded => rounded,
+        };
+        Self::normalised(q, self.e - other.e, low)
     }
 
     /// The correctly rounded sum: the smaller operand is aligned to the larger by an exact power of
-    /// two, or, more than 1100 binary places below it, cannot change it.
+    /// two, or, more than 60 binary places below it, cannot change it.
     pub(crate) fn add(self, other: Self) -> Self {
         if self.is_zero() {
             return other;
@@ -187,7 +212,12 @@ impl Ext {
         }
         // Exact: a significand moved by at most 60 places stays a normal number.
         let (s, error) = two_sum(big.m, scale2(small.m, -d));
-        Self::normalised(s, big.e, sign(error))
+        let low = match sign(error) {
+            // Exact: the errors of the operands carry over.
+            0 => carried(big.low, small.low),
+            rounded => rounded,
+        };
+        Self::normalised(s, big.e, low)
     }
 
     pub(crate) fn neg(self) -> Self {
@@ -276,11 +306,13 @@ pub(crate) fn unit_ext<const N: usize>(
     v: [Ext; N],
     operation: &'static str,
 ) -> Result<Vector<f64, N>> {
-    let Some((w, _)) = scaled_by_largest(&v) else {
+    let Some((w, e)) = scaled_by_largest(&v) else {
         return Err(Error::ZeroVector { operation });
     };
-    let n = hypot_scaled(&w);
-    Ok(Vector::new(w.map(|x| x / n + 0.0)))
+    // Each component divided by the norm from its exact value, so that a subnormal one is rounded
+    // once.
+    let n = Ext::normalised(hypot_scaled(&w), e, 0);
+    Ok(Vector::new(v.map(|x| x.div(n).to_f64_saturating())))
 }
 
 /// The components divided by the power of two of the largest one, so that they lie in `(-2, 2)`,
@@ -987,6 +1019,45 @@ mod tests {
             }
         }
         assert!(inverses > 1000, "{inverses}");
+    }
+
+    #[test]
+    fn an_exact_operation_keeps_the_sign_of_the_error_before_it() {
+        // x · y ≈ 1.5 · 2⁻¹⁰⁷⁴, just below: rounded to 53 bits it is the midpoint; an exact
+        // operation after it (a sum with 2⁻¹⁰⁷⁰, a product with 1) must not send it to even.
+        let x = 3.0 * f64::from(1_u32 << 27 | 1) * pow2(-600);
+        let y = f64::from((1_u32 << 27) - 1) * pow2(-529);
+        let z = f64::from_bits(16);
+        let dot = Vector::new([x, 1.0, 0.0]).dot(&Vector::new([y, z, 0.0]));
+        assert_eq!(dot, Ok(x * y + z));
+        assert_eq!(dot, Ok(f64::from_bits(17)));
+        let diagonal = Matrix::new([[x, 0.0, 0.0], [0.0, y, 0.0], [0.0, 0.0, 1.0]]);
+        assert_eq!(diagonal.det(), Ok(f64::from_bits(1)));
+        let m = Matrix::new([[x, 1.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
+        assert_eq!(
+            m.checked_apply(&Vector::new([y, z, 0.0])).map(|v| v[0]),
+            Ok(f64::from_bits(17))
+        );
+        // A product with −1 and a quotient by 1 keep it too.
+        let p = Ext::new(x).mul(Ext::new(y));
+        assert_eq!(
+            p.mul(Ext::new(-1.0)).to_f64_saturating(),
+            -f64::from_bits(1)
+        );
+        assert_eq!(p.div(Ext::new(1.0)).to_f64_saturating(), f64::from_bits(1));
+    }
+
+    #[test]
+    fn a_subnormal_component_of_a_unit_vector_is_rounded_once() {
+        let v = [
+            2.550_747_155_455_628e60,
+            2.615_306_767_986_563_8e60,
+            1.190_808_145_034_356_4e-259,
+        ];
+        let unit = Vector::new(v).normalize().unwrap();
+        let n = Vector::new(v).norm().unwrap();
+        assert_eq!(unit[2], v[2] / n);
+        assert_eq!(unit[2].to_bits(), 6597);
     }
 
     #[test]

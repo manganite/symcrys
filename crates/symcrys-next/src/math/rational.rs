@@ -255,13 +255,17 @@ impl Rational {
         })
     }
 
-    /// The `f64` of the number: numerator and denominator converted to `f64` and divided once.
-    /// Where both are at most 2⁵³ in magnitude they convert exactly and the result is the correctly
-    /// rounded value; beyond that it is rounded twice. Either way it is the same on every platform.
+    /// The `f64` of the number, correctly rounded (ties to even): where numerator and denominator
+    /// are at most 2⁵³ in magnitude they convert exactly and are divided once, otherwise the
+    /// quotient is rounded from its exact value.
     #[must_use]
-    #[allow(clippy::cast_precision_loss)]
     pub fn to_f64(self) -> f64 {
-        self.num as f64 / self.den as f64
+        const EXACT: u64 = 1 << 53;
+        if self.num.unsigned_abs() <= EXACT && self.den.unsigned_abs() <= EXACT {
+            #[allow(clippy::cast_precision_loss)]
+            return self.num as f64 / self.den as f64;
+        }
+        super::exact::BigFraction::of(self).to_f64()
     }
 }
 
@@ -380,6 +384,15 @@ impl FromStr for Rational {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_quotient_beyond_two_to_the_53_is_rounded_once() {
+        // Converted to doubles first, numerator and denominator would round the quotient twice
+        // (1986977063.2633502).
+        let r = Rational::new(587_739_936_949_243_097, 295_796_035).unwrap();
+        assert_eq!(r.to_f64(), 1_986_977_063.263_35);
+        assert_eq!(Rational::new(1, 3).unwrap().to_f64(), 1.0 / 3.0);
+    }
 
     fn r(n: i64, d: i64) -> Rational {
         Rational::new(n, d).unwrap()

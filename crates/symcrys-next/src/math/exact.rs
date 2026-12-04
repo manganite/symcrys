@@ -238,7 +238,6 @@ impl BigFraction {
     }
 }
 
-/// x·2^e, exact where the result lies in the normal range.
 /// `q · 2^exp` rounded once to the nearest `f64`, ties to even, in the normal and the subnormal
 /// range, infinite beyond `f64::MAX`: `q` has more than 54 bits, its last one a sticky bit, set
 /// where bits below it were dropped, so that a value between two neighbours is never taken for
@@ -264,6 +263,7 @@ fn round_once(q: u128, exp: i64) -> f64 {
     scale(m, quantum)
 }
 
+/// x·2^e, exact where the result lies in the normal range.
 fn scale(mut x: f64, mut e: i64) -> f64 {
     // 2^±1000 in steps keeps each factor a normal number.
     let step = |k: i32| f64::from_bits(u64::try_from(1023 + k).expect("a normal exponent") << 52);
