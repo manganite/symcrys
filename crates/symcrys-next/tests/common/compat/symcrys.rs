@@ -88,8 +88,8 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
         "allowedPropertiesOf" => {
             cartesian_group(a(0), a(1)).map(|g| property_names(g.allowed_properties()))
         }
-        "rotateTensor" => super::rotated(rotate_tensor(a(0), a(1), a(2), a(3))),
-        "rotateTensors" => super::rotated(rotate_tensors(a(0), a(1), a(2), a(3))),
+        "rotateTensor" => rotate_tensor(a(0), a(1), a(2), a(3)),
+        "rotateTensors" => rotate_tensors(a(0), a(1), a(2), a(3)),
         "toVoigt" => to_voigt(a(0), a(1), a(2)),
         "fromVoigt" => from_voigt(a(0), a(1), a(2)),
         // Indices.
@@ -340,18 +340,13 @@ fn setting_lattice(s: Setting<CrystalClass>) -> Lattice<3> {
     Lattice::new(s.lattice_basis()).expect("the basis of a setting is a lattice")
 }
 
-/// Indices as numbers, for the functions of a lattice: exact, or refused above 2⁵³ in magnitude,
-/// where a double does not hold every integer.
+/// Indices as numbers, for the functions of a lattice: exact below 2⁵³ in magnitude; beyond, where
+/// a double does not hold every integer, the nearest, for an answer that is the recorded deviation
+/// (`beyond_bound`: symcrys refuses a component above ⌊(2⁵³ − 1)/3⌋), so that it is never compared.
+#[allow(clippy::unnecessary_wraps)]
 pub(super) fn float(indices: [i64; 3]) -> Result<[f64; 3], Answer> {
-    // Safe integers of JavaScript: below 2⁵³ in magnitude.
-    if indices.iter().all(|x| x.unsigned_abs() < 1 << 53) {
-        #[allow(clippy::cast_precision_loss)]
-        Ok(indices.map(|x| x as f64))
-    } else {
-        Err(refuse(format!(
-            "indices beyond 2^53 have no exact double: {indices:?}"
-        )))
-    }
+    #[allow(clippy::cast_precision_loss)]
+    Ok(indices.map(|x| x as f64))
 }
 
 /// A lattice direction with its Cartesian unit vector in the basis of the setting.
@@ -603,24 +598,30 @@ fn describe_operations_of(ops: &Value, options: &Value) -> Reply {
 /// The group of a caller's operations, made and asked with the one tolerance of the options.
 fn site_symmetry_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
     let t: Tolerance<Directions> = tolerance(options)?;
-    let g = super::directions_group(&super::cartesian_operations(ops)?, options)?;
-    let s = g.site_symmetry(&Vector::new(numbers(direction)?), t)?;
-    Ok(json!({
+    let (g, deviates) = super::directions_group(&super::cartesian_operations(ops)?, options)?;
+    let reply = (|| {
+        let s = g.site_symmetry(&Vector::new(numbers(direction)?), t)?;
+        Ok(json!({
         "operations": s.operations,
         "direction": s.direction.components(),
         "multiplicity": s.multiplicity,
         "general": s.general,
-    }))
+        }))
+    })();
+    super::directions_reply(reply, deviates)
 }
 
 fn orbit_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
     let t: Tolerance<Directions> = tolerance(options)?;
-    let g = super::directions_group(&super::cartesian_operations(ops)?, options)?;
-    let orbit = g.orbit(&Vector::new(numbers(direction)?), t)?;
-    Ok(orbit
-        .iter()
-        .map(|e| json!({ "direction": e.image.components(), "operations": e.operations }))
-        .collect())
+    let (g, deviates) = super::directions_group(&super::cartesian_operations(ops)?, options)?;
+    let reply = (|| {
+        let orbit = g.orbit(&Vector::new(numbers(direction)?), t)?;
+        Ok(orbit
+            .iter()
+            .map(|e| json!({ "direction": e.image.components(), "operations": e.operations }))
+            .collect())
+    })();
+    super::directions_reply(reply, deviates)
 }
 
 /// The operations a lattice keeps: the indices the crate gives, and the caller's records at them.
@@ -635,7 +636,7 @@ fn residual_operations(ops: &Value, basis: &Value, options: &Value) -> Reply {
         .map(|(i, o)| {
             let matrix = field(o, "matrix");
             PointOp::new(
-                Matrix::new(super::residual_matrix::<3>(matrix)?),
+                Matrix::new(super::integer_matrix::<3>(matrix)?),
                 (),
                 NonMagnetic,
             )

@@ -1267,13 +1267,12 @@ fn residual_operations(ops: &Value, b: &Value, options: &Value) -> Reply {
                     "{WHO}: operation {i} has no 2 × 2 matrix of finite numbers"
                 )));
             }
-            let w = super::residual_matrix::<2>(m).map_err(|e| match e {
-                Answer::Deviation(entry) => Answer::Deviation(entry),
-                _ => refuse(format!(
+            let w = integer_matrix::<2>(m).map_err(|_| {
+                refuse(format!(
                     "{WHO}: the matrix of operation {i} is not an integer matrix in the lattice \
                      basis: {}",
                     js_json(m)
-                )),
+                ))
             })?;
             match o.get("timeReversal") {
                 None | Some(Value::Bool(false)) => Ok(w),
