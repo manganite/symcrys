@@ -164,6 +164,12 @@ fn close<const N: usize>(
         law.admit(op)?;
         let op = law.canonical(op)?;
         if seen.insert(op) {
+            // The bound before any product: a list of many distinct elements is refused at once.
+            if elements.len() >= CALLER_GROUP_ORDER {
+                return Err(Error::OrderExceeded {
+                    bound: CALLER_GROUP_ORDER,
+                });
+            }
             elements.push(op);
         }
     }
@@ -300,6 +306,22 @@ mod tests {
                 bound: CALLER_GROUP_ORDER
             })
         );
+    }
+
+    #[test]
+    fn a_long_list_of_distinct_elements_is_refused_before_its_products() {
+        // The 10⁴ translations k/10⁴ along x, a complete group far beyond the bound: refused
+        // while the list is read, not after 10⁸ products.
+        let n = 10_000;
+        let list: Vec<_> = (0..n).map(|k| op(I, [(k, n), (0, 1)])).collect();
+        let start = std::time::Instant::now();
+        assert_eq!(
+            AffineGroup::new(&list).map(|_| ()),
+            Err(Error::OrderExceeded {
+                bound: CALLER_GROUP_ORDER
+            })
+        );
+        assert!(start.elapsed().as_secs_f64() < 2.0, "{:?}", start.elapsed());
     }
 
     #[test]

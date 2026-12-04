@@ -22,6 +22,15 @@ use super::wide::{Wide, Wide256, Wide832};
 use crate::error::{Error, Result};
 
 /// A square matrix of `N` rows of `N` entries.
+///
+/// Every `N` holds construction, conversion from and into arrays, indexing, transposition and
+/// mapping; determinants and inverses exist for `N` from 1 to 3, and another `N` is refused when
+/// the program is built:
+///
+/// ```compile_fail
+/// let m = symcrys_next::Matrix::<i64, 4>::identity();
+/// let _ = m.det();
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Matrix<T, const N: usize>([[T; N]; N]);
 

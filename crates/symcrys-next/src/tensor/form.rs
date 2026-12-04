@@ -348,6 +348,8 @@ type Forms = Box<[Box<[OnceLock<TensorForm>]>]>;
 
 static CLASSES: Cache<CrystalClass, Forms> = Cache::new();
 static MAGNETIC: Cache<MagneticPointGroup, Forms> = Cache::new();
+static CLASS_PROPERTIES: Cache<CrystalClass, Box<[TensorProperty]>> = Cache::new();
+static MAGNETIC_PROPERTIES: Cache<MagneticPointGroup, Box<[MagneticTensorProperty]>> = Cache::new();
 
 fn empty(settings: usize, specs: usize) -> Forms {
     (0..settings)
@@ -401,20 +403,19 @@ impl CrystalClass {
     /// depend on the setting.
     #[must_use]
     pub fn allows_property(self, property: TensorProperty) -> bool {
-        let spec = property.spec();
-        allows(
-            &signed(self.default_setting().cartesian_operations(), spec, false),
-            spec,
-        )
+        self.allowed_properties().contains(&property)
     }
 
-    /// The properties the class allows, in the order of [`TensorProperty::ALL`].
+    /// The properties the class allows, in the order of [`TensorProperty::ALL`]; computed once.
     #[must_use]
-    pub fn allowed_properties(self) -> Vec<TensorProperty> {
-        TensorProperty::ALL
-            .into_iter()
-            .filter(|&p| self.allows_property(p))
-            .collect()
+    pub fn allowed_properties(self) -> &'static [TensorProperty] {
+        CLASS_PROPERTIES.get(self, |class| {
+            let ops = class.default_setting().cartesian_operations();
+            TensorProperty::ALL
+                .into_iter()
+                .filter(|p| allows(&signed(ops, p.spec(), false), p.spec()))
+                .collect()
+        })
     }
 }
 
@@ -422,25 +423,24 @@ impl MagneticPointGroup {
     /// Whether the group allows the property. It does not depend on the setting.
     #[must_use]
     pub fn allows_property(self, property: MagneticTensorProperty) -> bool {
-        let spec = property.spec();
-        let odd = spec.time_parity() == TimeParity::Odd;
-        allows(
-            &signed(
-                self.default_setting().cartesian_operations(),
-                spec.spec(),
-                odd,
-            ),
-            spec.spec(),
-        )
+        self.allowed_properties().contains(&property)
     }
 
-    /// The properties the group allows, in the order of [`MagneticTensorProperty::ALL`].
+    /// The properties the group allows, in the order of [`MagneticTensorProperty::ALL`]; computed
+    /// once.
     #[must_use]
-    pub fn allowed_properties(self) -> Vec<MagneticTensorProperty> {
-        MagneticTensorProperty::ALL
-            .into_iter()
-            .filter(|&p| self.allows_property(p))
-            .collect()
+    pub fn allowed_properties(self) -> &'static [MagneticTensorProperty] {
+        MAGNETIC_PROPERTIES.get(self, |group| {
+            let ops = group.default_setting().cartesian_operations();
+            MagneticTensorProperty::ALL
+                .into_iter()
+                .filter(|p| {
+                    let spec = p.spec();
+                    let odd = spec.time_parity() == TimeParity::Odd;
+                    allows(&signed(ops, spec.spec(), odd), spec.spec())
+                })
+                .collect()
+        })
     }
 }
 
@@ -455,21 +455,21 @@ fn kept_form<T: TimeReversal>(
     let forms: &GroupForms = group
         .memo()
         .get_or_init(|| (0..count).map(|_| OnceLock::new()).collect());
-    let slot = &forms[index];
-    if let Some(form) = slot.get() {
-        return Ok(form);
-    }
-    let form = form_of(
-        &signed(group.exact_operations(), spec, time_odd),
-        spec,
-        group.deviation(),
-    )?;
-    // Another thread may have set it first, to the same form.
-    Ok(slot.get_or_init(|| form))
+    // One thread computes it; the others wait for its result, the refusal too.
+    forms[index]
+        .get_or_init(|| {
+            form_of(
+                &signed(group.exact_operations(), spec, time_odd),
+                spec,
+                group.deviation(),
+            )
+        })
+        .as_ref()
+        .map_err(Clone::clone)
 }
 
-/// The forms of one group, one per specification.
-type GroupForms = Box<[OnceLock<TensorForm>]>;
+/// The forms of one group, one per specification, or the refusal to give one.
+type GroupForms = Box<[OnceLock<Result<TensorForm>>]>;
 
 impl CartesianGroup<NonMagnetic> {
     /// The form of a time-even tensor under the group made exact, in the caller's frame; computed

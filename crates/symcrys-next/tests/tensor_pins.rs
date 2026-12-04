@@ -71,9 +71,7 @@ fn check(form: &TensorForm, pinned: &Value, what: &str) {
         let expected = rows(&pinned[name]);
         assert_eq!(got.len(), expected.len(), "{what} {name}");
         for (a, b) in got.iter().zip(&expected) {
-            for (x, y) in a.iter().zip(b) {
-                assert!((x - y).abs() < 1e-11, "{what} {name}: {x} {y}");
-            }
+            close(a, b, &format!("{what} {name}"));
         }
     }
     let parameters: Vec<Vec<u64>> = form
@@ -125,7 +123,7 @@ fn every_pinned_tensor_form_and_property_of_a_magnetic_point_group_is_that_of_sy
             }
             _ => assert_eq!(
                 *pinned,
-                serde_json::json!(names(&g.allowed_properties())),
+                serde_json::json!(names(g.allowed_properties())),
                 "{what}"
             ),
         }
