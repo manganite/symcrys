@@ -363,8 +363,9 @@ fn angle<const N: usize>(u: &Vector<f64, N>, v: &Vector<f64, N>) -> f64 {
 
 impl Lattice<3> {
     /// The lattice of a cell: a along x, b in the xy plane (y > 0), c towards +z, so that z ∥ c*;
-    /// a = (a, 0, 0), b = (b cos γ, b sin γ, 0),
-    /// c = (c cos β, c (cos α − cos β cos γ)/sin γ, c·V/(abc)/sin γ).
+    /// a = (a, 0, 0), b = (b cos γ, b sin γ, 0), c = c (cos β, q, √(1 − cos²β − q²)) with
+    /// q = (cos α − cos β cos γ)/sin γ, so that the z component is c·V/(abc)/sin γ and is c exactly
+    /// where α = β = 90°.
     ///
     /// # Errors
     ///
@@ -382,13 +383,22 @@ impl Lattice<3> {
         }
         let (ca, cb, cg) = (cos_deg(p.alpha), cos_deg(p.beta), cos_deg(p.gamma));
         let sg = sin_deg(p.gamma);
-        let ratio = p.angles().radicand().sqrt();
+        // The direction of c: its y component q and its z component from the unit length, with
+        // fused multiply-adds, so that α = β = 90° gives q = 0 and the z component 1 exactly.
+        let q = (ca - cb * cg) / sg;
+        let z = (-q).mul_add(q, (-cb).mul_add(cb, 1.0));
+        if z.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
+            return Err(Error::InvalidInput {
+                operation,
+                reason: "the angles give no cell",
+            });
+        }
         let (a, b, c) = (Ext::new(p.a), Ext::new(p.b), Ext::new(p.c));
         let e = Ext::new;
         let entries = [
             [a, b.mul(e(cg)), c.mul(e(cb))],
-            [Ext::ZERO, b.mul(e(sg)), c.mul(e(ca - cb * cg)).div(e(sg))],
-            [Ext::ZERO, Ext::ZERO, c.mul(e(ratio)).div(e(sg))],
+            [Ext::ZERO, b.mul(e(sg)), c.mul(e(q))],
+            [Ext::ZERO, Ext::ZERO, c.mul(e(z.sqrt()))],
         ];
         let mut basis = [[0.0; 3]; 3];
         for (row, out) in entries.iter().zip(&mut basis) {
@@ -478,6 +488,42 @@ mod tests {
         }
         .lattice()
         .unwrap()
+    }
+
+    #[test]
+    fn c_is_along_z_with_its_length_exactly_where_alpha_and_beta_are_right_angles() {
+        for gamma in [30.0, 45.0, 60.0, 90.0, 120.0, 135.0, 150.0, 37.3, 101.9] {
+            for c in [1.0, 2.5, 1e-200, 1e200] {
+                let l = CellParameters {
+                    a: 1.0,
+                    b: 1.3,
+                    c,
+                    alpha: 90.0,
+                    beta: 90.0,
+                    gamma,
+                }
+                .lattice()
+                .unwrap();
+                let rows = l.basis().rows();
+                assert_eq!(
+                    [rows[0][2], rows[1][2], rows[2][2]],
+                    [0.0, 0.0, c],
+                    "{gamma} {c}"
+                );
+            }
+        }
+        // In general the z component is c·V/(abc)/sin γ, to rounding.
+        let p = CellParameters {
+            a: 1.0,
+            b: 1.0,
+            c: 1.0,
+            alpha: 70.0,
+            beta: 80.0,
+            gamma: 100.0,
+        };
+        let z = p.lattice().unwrap().basis().rows()[2][2];
+        let expected = p.angles().radicand().sqrt() / sin_deg(100.0);
+        assert!((z - expected).abs() <= 4.0 * f64::EPSILON, "{z} {expected}");
     }
 
     #[test]
