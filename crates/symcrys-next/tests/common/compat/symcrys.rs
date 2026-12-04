@@ -21,8 +21,8 @@ use super::{
     Answer, CRYSTAL_SYSTEMS, Reply, SETTING_KEYS, arg, axes_name, cartesian_group, check_fields,
     check_unitary, count, crystal_family_name, crystal_system, crystal_system_name, field, integer,
     integer_matrix, integers, js_json, js_number, key, lattice_system, lattice_system_name, list,
-    matrix, number, numbers, refuse, rows, setting, text, tolerance, unique_axis_name,
-    unknown_fields,
+    matrix, number, numbers, operation_matrix, refuse, rows, setting, text, tolerance,
+    unique_axis_name, unknown_fields,
 };
 
 /// The answer of the crate to a call of an export of `symcrys`; `None` for an export the layer
@@ -1162,7 +1162,7 @@ fn change_of_coordinates(transformation: &Value, quantities: &Value, options: &V
                     .into_iter()
                     .collect::<symcrys_next::Result<Vec<Rational>>>()?;
                 let op = AffineOp::new(
-                    Matrix::new(integer_matrix::<3>(field(o, "matrix"))?),
+                    Matrix::new(operation_matrix(field(o, "matrix"), options)?),
                     Vector::new([w[0], w[1], w[2]]),
                     NonMagnetic,
                 )

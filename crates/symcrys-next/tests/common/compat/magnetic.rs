@@ -18,8 +18,8 @@ use super::symcrys::{
 };
 use super::{
     Answer, Reply, arg, axes_name, check_fields, count, crystal_system_name, field, integer_matrix,
-    js_json, key, lattice_system_name, list, matrix, numbers, refuse, rows, setting, text,
-    tolerance, unique_axis_name, unknown_fields,
+    js_json, key, lattice_system_name, list, matrix, numbers, operation_matrix, refuse, rows,
+    setting, text, tolerance, unique_axis_name, unknown_fields,
 };
 
 /// The answer of the crate to a call of an export of `symcrys/magnetic`; `None` for an export
@@ -643,15 +643,16 @@ fn deviation_with(answer: Reply) -> Reply {
     answer.and(Err(Answer::Deviation("A tensor is a value checked once")))
 }
 
+/// The specification first, then the factors, as symcrys resolves them.
 fn to_voigt(t: &Value, s: &Value, options: &Value) -> Reply {
+    let spec = spec(s)?.spec();
     if let Some(supplied) = supplied_factors(s, options) {
-        return deviation_with(to_voigt_with(t, s, options, supplied));
+        return deviation_with(to_voigt_with(t, spec, options, supplied));
     }
-    to_voigt_with(t, s, options, &factors(options)?)
+    to_voigt_with(t, spec, options, &factors(options)?)
 }
 
-fn to_voigt_with(t: &Value, s: &Value, options: &Value, factors: &[VoigtFactor]) -> Reply {
-    let spec = spec(s)?.spec();
+fn to_voigt_with(t: &Value, spec: TensorSpec, options: &Value, factors: &[VoigtFactor]) -> Reply {
     let t = Tensor::new(
         spec,
         list(t)?
@@ -663,15 +664,17 @@ fn to_voigt_with(t: &Value, s: &Value, options: &Value, factors: &[VoigtFactor])
     Ok(voigt_value(&t.to_voigt(factors)?))
 }
 
+/// The specification first, then the factors, as symcrys resolves them.
 fn from_voigt(v: &Value, s: &Value, options: &Value) -> Reply {
+    let spec = spec(s)?.spec();
     if let Some(supplied) = supplied_factors(s, options) {
-        return deviation_with(from_voigt_with(v, s, options, supplied));
+        return deviation_with(from_voigt_with(v, spec, options, supplied));
     }
-    from_voigt_with(v, s, options, &factors(options)?)
+    from_voigt_with(v, spec, options, &factors(options)?)
 }
 
-fn from_voigt_with(v: &Value, s: &Value, options: &Value, factors: &[VoigtFactor]) -> Reply {
-    let t = Tensor::from_voigt(spec(s)?.spec(), &voigt(v)?, factors, tolerance(options)?)?;
+fn from_voigt_with(v: &Value, spec: TensorSpec, options: &Value, factors: &[VoigtFactor]) -> Reply {
+    let t = Tensor::from_voigt(spec, &voigt(v)?, factors, tolerance(options)?)?;
     Ok(json!(t.components()))
 }
 
@@ -743,7 +746,7 @@ fn change_of_coordinates(transformation: &Value, quantities: &Value, options: &V
                     .into_iter()
                     .collect::<symcrys_next::Result<Vec<Rational>>>()?;
                 let op = AffineOp::new(
-                    Matrix::new(integer_matrix::<3>(field(o, "matrix"))?),
+                    Matrix::new(operation_matrix(field(o, "matrix"), options)?),
                     Vector::new([w[0], w[1], w[2]]),
                     optional_time_reversal(o, n, WHO)?,
                 )

@@ -337,6 +337,26 @@ pub fn check_fields(record: &Value, fields: &[&str], what: &str) -> Result<(), A
     )))
 }
 
+/// The integer matrix W of an operation record. Entries within the tolerance of integers, which
+/// symcrys reads as those integers, are the recorded deviation: the crate takes W as integers.
+pub fn operation_matrix(v: &Value, options: &Value) -> Result<[[i64; 3]; 3], Answer> {
+    integer_matrix::<3>(v).or_else(|refusal| {
+        let t: Tolerance<symcrys_next::Operations> = tolerance(options)?;
+        match matrix::<3>(v) {
+            Ok(m)
+                if m.iter()
+                    .flatten()
+                    .all(|x| (x - x.round()).abs() <= t.value()) =>
+            {
+                Err(Answer::Deviation(
+                    "An operation (`SymOp`) has an integer matrix W",
+                ))
+            }
+            _ => Err(refusal),
+        }
+    })
+}
+
 /// The field `name` of an option object, `null` where the object or the field is absent.
 pub fn field<'a>(options: &'a Value, name: &str) -> &'a Value {
     options.get(name).unwrap_or(&Value::Null)
