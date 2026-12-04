@@ -291,7 +291,7 @@ pub(crate) fn to_f64(x: &[BigFraction; 2], translations: Translations) -> Vector
 }
 
 /// The coordinate i modulo the lattice: in [0, 1) where it is periodic, else as it is.
-fn reduced(x: BigFraction, i: usize, translations: Translations) -> BigFraction {
+pub(crate) fn reduced(x: BigFraction, i: usize, translations: Translations) -> BigFraction {
     if translations.periodic(i) {
         x.fract()
     } else {

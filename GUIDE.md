@@ -53,7 +53,11 @@ bypassed. How work in this repository is done is in [`CLAUDE.md`](CLAUDE.md).
     floating point is set onto the most special Wyckoff position within the tolerance, of those of
     equal multiplicity the nearest, and of those equally near the one whose point it is set onto
     is least, by x, then by y; the tolerance is taken per coordinate in units of a and b, the
-    distance along a modulo 1 and along b as it is.
+    distance along a modulo 1 and along b as it is. The Wyckoff distances are measured as in the
+    plane: per coordinate, to a point the larger of the two coordinate differences and to a line
+    the amount by which both coordinates move at once onto it, x modulo 1 and y as it is; in a
+    basis (a, b), which the operations of the group must keep, Euclidean in its metric; of points
+    equally near, the least, by x, then by y.
 - **No special solutions for applications.** An application's choice is no reason for behaviour of
   the API; an application whose frame, setting or symbol differs from ITC converts in the
   application.
