@@ -524,6 +524,13 @@ fn spec(v: &Value) -> Result<MagneticTensorSpec, Answer> {
     if v.is_string() {
         return Ok(property(v)?.spec());
     }
+    if !v.is_object() {
+        return Err(refuse(format!(
+            "A tensor is given by its specification {{ rank, kind, timeParity, intrinsic }} or \
+             the name of a property, not {}",
+            js_json(v)
+        )));
+    }
     if let Some(first) = unknown_fields(v, &["rank", "kind", "timeParity", "intrinsic"]).first() {
         return Err(refuse(format!(
             "Unknown field {first} of a tensor specification (rank, kind, timeParity, intrinsic)"

@@ -357,8 +357,9 @@ pub const CARTESIAN_DEVIATION: &str = "A caller's Cartesian operations are a `Ca
 
 /// The group of a caller's Cartesian operations for `siteSymmetryOf` and `orbitOf`, made with the
 /// tolerance of the options, which symcrys takes for operations from the one for directions. Where
-/// the crate does not take it for operations, the operations are made into a group at `EPSILON`,
-/// so that what symcrys refuses of them is refused, and the answer is the recorded deviation.
+/// the crate does not take it for operations, the operations are made into a group at the largest
+/// tolerance it takes (the double below its bound 0.1, as symcrys holds one above it to 0.1), so
+/// that what symcrys refuses of them is refused, and the answer is the recorded deviation.
 pub fn directions_group<T: symcrys_next::TimeReversal>(
     ops: &[CartesianOp<T>],
     options: &Value,
@@ -366,7 +367,8 @@ pub fn directions_group<T: symcrys_next::TimeReversal>(
     if let Ok(t) = tolerance::<symcrys_next::Operations>(options) {
         return Ok(CartesianGroup::new(ops, t)?);
     }
-    let _ = CartesianGroup::new(ops, Tolerance::default())?;
+    let largest = f64::from_bits(0.1_f64.to_bits() - 1);
+    let _ = CartesianGroup::new(ops, Tolerance::new(largest)?)?;
     Err(Answer::Deviation(CARTESIAN_DEVIATION))
 }
 
@@ -659,13 +661,18 @@ pub fn operations_list(v: &Value) -> Result<&[Value], Answer> {
         .ok_or_else(|| refuse("The operations must be an array"))
 }
 
-/// An unknown tensor property, refused with symcrys's message that lists the known ones.
+/// An unknown tensor property, refused with symcrys's message: a name with the list of the known
+/// ones, anything else as it is.
 pub fn unknown_property(v: &Value, known: impl Iterator<Item = String>) -> Answer {
-    refuse(format!(
-        "Unknown tensor property: {} (known: {})",
-        js_json(v),
-        known.collect::<Vec<_>>().join(", ")
-    ))
+    if v.is_string() {
+        refuse(format!(
+            "Unknown tensor property: {} (known: {})",
+            js_json(v),
+            known.collect::<Vec<_>>().join(", ")
+        ))
+    } else {
+        refuse(format!("Unknown tensor property: {}", js_json(v)))
+    }
 }
 
 /// Refuses a list of operation records of the crystal classes where one has time reversal, with

@@ -146,12 +146,16 @@ pub fn records_first(name: &str, args: Option<&[Value]>) -> Result<(), Answer> {
             | "describeOperationsOf"
             | "isCentrosymmetricOf"
             | "isEnantiomorphicOf"
-            | "tensorFormOf"
             | "siteSymmetryOf"
             | "orbitOf",
             Value::Array(records),
             _,
         ) => check_unitary(records),
+        // The records, then the specification, then the options.
+        ("tensorFormOf", Value::Array(records), s) => {
+            check_unitary(records)?;
+            spec(s).map(|_| ())
+        }
         ("changeOfCoordinates", _, quantities) => match field(quantities, "operations") {
             Value::Array(ops) => check_unitary(ops).map_err(|e| match e {
                 Answer::Error(m) => Answer::Error(format!("changeOfCoordinates: {m}")),
@@ -654,6 +658,12 @@ fn spec(v: &Value) -> Result<TensorSpec, Answer> {
     if v.is_string() {
         return Ok(property(v)?.spec());
     }
+    if !v.is_object() {
+        return Err(refuse(format!(
+            "Not a tensor specification: {}",
+            js_json(v)
+        )));
+    }
     if let Some(first) = unknown_fields(v, &["rank", "kind", "timeParity", "intrinsic"]).first() {
         return Err(refuse(format!(
             "Unknown field {first} of a tensor specification (rank, kind, timeParity, intrinsic)"
@@ -716,6 +726,17 @@ pub fn tensor_properties() -> Value {
 /// A property by its name; an unknown one refused with symcrys's message, which lists the known.
 fn property(v: &Value) -> Result<TensorProperty, Answer> {
     v.as_str().and_then(|t| t.parse().ok()).ok_or_else(|| {
+        // A property of a time-odd tensor, which only the magnetic point groups have.
+        if v.as_str().is_some_and(|t| {
+            t.parse::<symcrys_next::magnetic::MagneticTensorProperty>()
+                .is_ok()
+        }) {
+            return refuse(format!(
+                "{} is the property of a time-odd tensor: the crystallographic API has no time \
+                 reversal; use the magnetic API ('symcrys/magnetic', in Python symcrys.magnetic)",
+                js_json(v)
+            ));
+        }
         super::unknown_property(v, TensorProperty::ALL.iter().map(ToString::to_string))
     })
 }

@@ -1504,3 +1504,54 @@ fn the_point_group_layers_word_their_refusals_of_properties_and_operations_as_sy
         refused("The tolerance must be a number above 0 and below 1, not null")
     );
 }
+
+#[test]
+fn the_crystal_classes_name_a_time_odd_property_and_read_a_specification_as_symcrys_does() {
+    let ops = json!([{ "cartesian": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] }]);
+    let answer = |entry: &str, name: &str, args: Value| {
+        compat::call(entry, name, Some(args.as_array().unwrap()))
+    };
+    let refused = |text: &str| Some(Answer::Error(text.into()));
+    assert_eq!(
+        answer("symcrys", "allowsProperty", json!(["2", "ferromagnetic"])),
+        refused(
+            "\"ferromagnetic\" is the property of a time-odd tensor: the crystallographic API has \
+             no time reversal; use the magnetic API ('symcrys/magnetic', in Python \
+             symcrys.magnetic)"
+        )
+    );
+    assert_eq!(
+        answer("symcrys", "allowsProperty", json!(["2", 5])),
+        refused("Unknown tensor property: 5")
+    );
+    assert_eq!(
+        answer("symcrys", "tensorForm", json!(["2", 5])),
+        refused("Not a tensor specification: 5")
+    );
+    assert_eq!(
+        answer("symcrys/magnetic", "tensorForm", json!(["2", 5])),
+        refused(
+            "A tensor is given by its specification { rank, kind, timeParity, intrinsic } or the \
+             name of a property, not 5"
+        )
+    );
+    // The specification of `tensorFormOf` before its options.
+    assert!(matches!(
+        answer("symcrys", "tensorFormOf", json!([ops, "foo", { "tol": 1 }])),
+        Some(Answer::Error(m)) if m.starts_with("Unknown tensor property: \"foo\"")
+    ));
+    // Operations near an orthogonal matrix are a group at the tolerance symcrys holds for them,
+    // and the answer at a tolerance of directions the crate does not take is the deviation.
+    let near = json!([
+        { "cartesian": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] },
+        { "cartesian": [[-0.99, 0, 0], [0, -1, 0], [0, 0, 1]] }
+    ]);
+    assert!(matches!(
+        answer(
+            "symcrys",
+            "siteSymmetryOf",
+            json!([near, [0, 0, 1], { "tolerance": 0.5 }])
+        ),
+        Some(Answer::Deviation(_))
+    ));
+}
