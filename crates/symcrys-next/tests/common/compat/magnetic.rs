@@ -17,9 +17,9 @@ use super::symcrys::{
     orbit_entries, rotation, site, symmetry_position, tensor, voigt, voigt_value,
 };
 use super::{
-    Answer, Reply, arg, axes_name, check_fields, count, crystal_system_name, field, integer_matrix,
-    js_json, key, lattice_system_name, list, matrix, numbers, refuse, rows, setting, text,
-    tolerance, unique_axis_name, unknown_fields,
+    Answer, Reply, arg, axes_name, check_fields, count, crystal_system_name, field, js_json, key,
+    lattice_system_name, list, matrix, numbers, refuse, rows, setting, text, tolerance,
+    unique_axis_name, unknown_fields,
 };
 
 /// The answer of the crate to a call of an export of `symcrys/magnetic`; `None` for an export
@@ -92,8 +92,8 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
         "describeOperations" => describe_operations(a(0), a(1)),
         "symmetryDirections" => symmetry_directions(a(0), a(1)),
         // Directions and faces.
-        "siteSymmetry" => site_symmetry(a(0), a(1), a(2)),
-        "orbit" => orbit(a(0), a(1), a(2)),
+        "siteSymmetry" => super::beyond_bound(a(1), site_symmetry(a(0), a(1), a(2))),
+        "orbit" => super::beyond_bound(a(1), orbit(a(0), a(1), a(2))),
         // A caller's Cartesian operations.
         "pointGroupOf" => point_group_of(a(0), a(1)),
         "describeOperationsOf" => describe_operations_of(a(0), a(1)),
@@ -463,26 +463,33 @@ fn describe_operations_of(ops: &Value, options: &Value) -> Reply {
 /// The tolerance first, then the records, as symcrys reads them.
 fn site_symmetry_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
     let t: Tolerance<symcrys_next::Directions> = tolerance(options)?;
-    let g = super::directions_group(&cartesian_operations(ops, Some("siteSymmetryOf"))?, options)?;
-    let s = g.site_symmetry(&Vector::new(numbers(direction)?), t)?;
-    Ok(json!({
+    let (g, deviates) =
+        super::directions_group(&cartesian_operations(ops, Some("siteSymmetryOf"))?, options)?;
+    let reply = (|| {
+        let s = g.site_symmetry(&Vector::new(numbers(direction)?), t)?;
+        Ok(json!({
         "operations": s.operations,
         "direction": s.direction.components(),
         "multiplicity": s.multiplicity,
         "general": s.general,
-    }))
+        }))
+    })();
+    super::directions_reply(reply, deviates)
 }
 
 /// The time reversal of the records first, then the tolerance, as symcrys reads them.
 fn orbit_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
     let ops = cartesian_operations(ops, Some("orbitOf"))?;
     let t: Tolerance<symcrys_next::Directions> = tolerance(options)?;
-    let g = super::directions_group(&ops, options)?;
-    let orbit = g.orbit(&Vector::new(numbers(direction)?), t)?;
-    Ok(orbit
-        .iter()
-        .map(|e| json!({ "direction": e.image.components(), "operations": e.operations }))
-        .collect())
+    let (g, deviates) = super::directions_group(&ops, options)?;
+    let reply = (|| {
+        let orbit = g.orbit(&Vector::new(numbers(direction)?), t)?;
+        Ok(orbit
+            .iter()
+            .map(|e| json!({ "direction": e.image.components(), "operations": e.operations }))
+            .collect())
+    })();
+    super::directions_reply(reply, deviates)
 }
 
 /// The operations a lattice keeps: the indices the crate gives, and the caller's records at them.
@@ -494,7 +501,7 @@ fn residual_operations(ops: &Value, basis: &Value, options: &Value) -> Reply {
         .map(|(i, o)| {
             let matrix = field(o, "matrix");
             PointOp::new(
-                Matrix::new(integer_matrix::<3>(matrix)?),
+                Matrix::new(super::integer_matrix::<3>(matrix)?),
                 (),
                 required_time_reversal(o, i)?,
             )
@@ -716,7 +723,12 @@ fn change_of_coordinates(args: Option<&[Value]>) -> Reply {
         &["matrix", "translation", "cartesian", "timeReversal"],
         &|o, n| optional_time_reversal(o, n, WHO),
         true,
-    )?;
+    );
+    // After the change, as symcrys checks it: a refusal of the change stands, a recorded
+    // deviation does not hide the refusal of mixed time reversal.
+    if matches!(out, Err(ref e) if !matches!(e, Answer::Deviation(_))) {
+        return out;
+    }
     if let Value::Array(ops) = field(arg(args, 1), "operations") {
         let given = |o: &Value| o.get("timeReversal").is_some();
         if let (Some(with), Some(without)) = (
@@ -729,5 +741,5 @@ fn change_of_coordinates(args: Option<&[Value]>) -> Reply {
             )));
         }
     }
-    Ok(out)
+    out
 }
