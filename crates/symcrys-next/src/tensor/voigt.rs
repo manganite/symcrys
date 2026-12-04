@@ -146,6 +146,8 @@ impl Tensor {
     /// of its pair (ITC Vol. D § 1.1.4.10, pp. 24–27; the index pairs, eq. (1.1.4.6), p. 24).
     /// A named property whose factors ITC fixes gives them:
     /// [`MagneticTensorProperty::voigt_factors`](super::MagneticTensorProperty::voigt_factors).
+    /// Of each contracted pair the component with i ≤ j is taken; the index symmetry is that of
+    /// the tensor, which [`Tensor::new`] checks (see [`Tensor`]).
     ///
     /// # Errors
     ///
