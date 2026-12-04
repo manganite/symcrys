@@ -165,12 +165,7 @@ fn close<const N: usize>(
         let op = law.canonical(op)?;
         if seen.insert(op) {
             // The bound before any product: a list of many distinct elements is refused at once.
-            if elements.len() >= CALLER_GROUP_ORDER {
-                return Err(Error::OrderExceeded {
-                    bound: CALLER_GROUP_ORDER,
-                });
-            }
-            elements.push(op);
+            push_within_bound(&mut elements, op)?;
         }
     }
     // Every pair (a, b) with a or b new since the last pass.
@@ -186,18 +181,27 @@ fn close<const N: usize>(
                 if seen.insert(p) {
                     // A product of operations of finite order can have infinite order.
                     finite_order(p.linear_part())?;
-                    if elements.len() >= CALLER_GROUP_ORDER {
-                        return Err(Error::OrderExceeded {
-                            bound: CALLER_GROUP_ORDER,
-                        });
-                    }
-                    elements.push(p);
+                    push_within_bound(&mut elements, p)?;
                 }
             }
         }
         done = end;
     }
     Ok(elements)
+}
+
+/// Adds an element, or refuses a group of more than [`CALLER_GROUP_ORDER`] elements.
+fn push_within_bound<const N: usize>(
+    elements: &mut Vec<AffineOp<N>>,
+    element: AffineOp<N>,
+) -> Result<()> {
+    if elements.len() >= CALLER_GROUP_ORDER {
+        return Err(Error::OrderExceeded {
+            bound: CALLER_GROUP_ORDER,
+        });
+    }
+    elements.push(element);
+    Ok(())
 }
 
 #[cfg(test)]

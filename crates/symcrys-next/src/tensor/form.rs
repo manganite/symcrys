@@ -446,17 +446,14 @@ impl MagneticPointGroup {
 
 /// The form kept with a caller's group, computed on the first call: the group keeps one table of
 /// `count` forms, one per specification.
-fn kept_form<T: TimeReversal>(
+fn kept_form<T: TimeReversal, P: Property>(
     group: &CartesianGroup<T>,
     spec: TensorSpec,
     time_odd: bool,
-    (index, count): (usize, usize),
+    index: usize,
 ) -> Result<&TensorForm> {
-    let forms: &GroupForms = group
-        .memo()
-        .get_or_init(|| (0..count).map(|_| OnceLock::new()).collect());
     // One thread computes it; the others wait for its result, the refusal too.
-    forms[index]
+    kept::<T, P>(group).forms[index]
         .get_or_init(|| {
             form_of(
                 &signed(group.exact_operations(), spec, time_odd),
@@ -468,8 +465,35 @@ fn kept_form<T: TimeReversal>(
         .map_err(Clone::clone)
 }
 
-/// The forms of one group, one per specification, or the refusal to give one.
-type GroupForms = Box<[OnceLock<Result<TensorForm>>]>;
+/// What a caller's group keeps of its tensors: its form of each specification, or the refusal to
+/// give one, and the properties it allows, each computed on the first call.
+struct Kept<P> {
+    forms: Box<[OnceLock<Result<TensorForm>>]>,
+    properties: OnceLock<Box<[P]>>,
+}
+
+/// The properties of a family of groups, with the number of its tensor specifications.
+trait Property:
+    Copy + Send + Sync + std::panic::RefUnwindSafe + std::panic::UnwindSafe + 'static
+{
+    const SPECIFICATIONS: usize;
+}
+
+impl Property for TensorProperty {
+    const SPECIFICATIONS: usize = TensorSpec::COUNT;
+}
+
+impl Property for MagneticTensorProperty {
+    const SPECIFICATIONS: usize = MagneticTensorSpec::COUNT;
+}
+
+/// What the group keeps, made empty on the first call.
+fn kept<T: TimeReversal, P: Property>(group: &CartesianGroup<T>) -> &Kept<P> {
+    group.memo().get_or_init(|| Kept {
+        forms: (0..P::SPECIFICATIONS).map(|_| OnceLock::new()).collect(),
+        properties: OnceLock::new(),
+    })
+}
 
 impl CartesianGroup<NonMagnetic> {
     /// The form of a time-even tensor under the group made exact, in the caller's frame; computed
@@ -481,25 +505,29 @@ impl CartesianGroup<NonMagnetic> {
     ///
     /// # Errors
     ///
-    /// [`Error::FormUnresolved`] where no threshold gives that number of pivots.
+    /// [`Error::FormUnresolved`] where no threshold gives that number of pivots; the refusal is
+    /// kept with the group too.
     pub fn tensor_form(&self, spec: TensorSpec) -> Result<&TensorForm> {
-        kept_form(self, spec, false, (spec.ordinal(), TensorSpec::COUNT))
+        kept_form::<_, TensorProperty>(self, spec, false, spec.ordinal())
     }
 
     /// Whether the group made exact allows the property: a non-zero tensor of its specification.
     #[must_use]
     pub fn allows_property(&self, property: TensorProperty) -> bool {
-        let spec = property.spec();
-        allows(&signed(self.exact_operations(), spec, false), spec)
+        self.allowed_properties().contains(&property)
     }
 
-    /// The properties the group allows, in the order of [`TensorProperty::ALL`].
+    /// The properties the group allows, in the order of [`TensorProperty::ALL`]; computed once
+    /// and kept with the group.
     #[must_use]
-    pub fn allowed_properties(&self) -> Vec<TensorProperty> {
-        TensorProperty::ALL
-            .into_iter()
-            .filter(|&p| self.allows_property(p))
-            .collect()
+    pub fn allowed_properties(&self) -> &[TensorProperty] {
+        kept::<_, TensorProperty>(self).properties.get_or_init(|| {
+            let ops = self.exact_operations();
+            TensorProperty::ALL
+                .into_iter()
+                .filter(|p| allows(&signed(ops, p.spec(), false), p.spec()))
+                .collect()
+        })
     }
 }
 
@@ -511,34 +539,34 @@ impl CartesianGroup<Magnetic> {
     /// # Errors
     ///
     /// [`Error::FormUnresolved`] where no threshold gives as many pivots as the invariant tensors
-    /// have dimensions.
+    /// have dimensions; the refusal is kept with the group too.
     pub fn tensor_form(&self, spec: MagneticTensorSpec) -> Result<&TensorForm> {
         let odd = spec.time_parity() == TimeParity::Odd;
-        kept_form(
-            self,
-            spec.spec(),
-            odd,
-            (spec.ordinal(), MagneticTensorSpec::COUNT),
-        )
+        kept_form::<_, MagneticTensorProperty>(self, spec.spec(), odd, spec.ordinal())
     }
 
     /// Whether the group made exact allows the property.
     #[must_use]
     pub fn allows_property(&self, property: MagneticTensorProperty) -> bool {
-        let spec = property.spec();
-        let odd = spec.time_parity() == TimeParity::Odd;
-        allows(
-            &signed(self.exact_operations(), spec.spec(), odd),
-            spec.spec(),
-        )
+        self.allowed_properties().contains(&property)
     }
 
-    /// The properties the group allows, in the order of [`MagneticTensorProperty::ALL`].
+    /// The properties the group allows, in the order of [`MagneticTensorProperty::ALL`]; computed
+    /// once and kept with the group.
     #[must_use]
-    pub fn allowed_properties(&self) -> Vec<MagneticTensorProperty> {
-        MagneticTensorProperty::ALL
-            .into_iter()
-            .filter(|&p| self.allows_property(p))
-            .collect()
+    pub fn allowed_properties(&self) -> &[MagneticTensorProperty] {
+        kept::<_, MagneticTensorProperty>(self)
+            .properties
+            .get_or_init(|| {
+                let ops = self.exact_operations();
+                MagneticTensorProperty::ALL
+                    .into_iter()
+                    .filter(|p| {
+                        let spec = p.spec();
+                        let odd = spec.time_parity() == TimeParity::Odd;
+                        allows(&signed(ops, spec.spec(), odd), spec.spec())
+                    })
+                    .collect()
+            })
     }
 }

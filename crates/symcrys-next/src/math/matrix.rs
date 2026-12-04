@@ -5,13 +5,7 @@
 //! arithmetic: a result that does not fit is [`Error::Overflow`], and decisions (a determinant, a
 //! product, unimodularity) are exact for every 64-bit input.
 //!
-//! Determinants and inverses exist for `N` from 1 to 3; another `N` is refused when the program is
-//! built (`cargo check` alone does not evaluate the check):
-//!
-//! ```compile_fail
-//! let m = symcrys_next::Matrix::<i64, 4>::identity();
-//! let _ = m.det();
-//! ```
+//! Which functions exist for which `N` is said on [`Matrix`].
 
 use std::ops::{Index, IndexMut, Neg};
 
@@ -24,8 +18,14 @@ use crate::error::{Error, Result};
 /// A square matrix of `N` rows of `N` entries.
 ///
 /// Every `N` holds construction, conversion from and into arrays, indexing, transposition and
-/// mapping; determinants and inverses exist for `N` from 1 to 3, and another `N` is refused when
-/// the program is built:
+/// mapping. Determinants, inverses, unimodularity and the test of singularity exist for `N` from 1
+/// to 3; another `N` is refused when the program is built (`cargo check` alone does not evaluate
+/// the check):
+///
+/// ```
+/// let m = symcrys_next::Matrix::<i64, 3>::identity();
+/// assert_eq!(m.det(), Ok(1));
+/// ```
 ///
 /// ```compile_fail
 /// let m = symcrys_next::Matrix::<i64, 4>::identity();

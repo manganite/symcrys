@@ -94,12 +94,9 @@ fn every_pinned_answer_about_cartesian_operations_with_time_reversal_is_that_of_
                 );
             }
             "describeOperationsOf" => {
-                for (d, p) in g
-                    .describe_operations()
-                    .unwrap()
-                    .iter()
-                    .zip(pinned.as_array().unwrap())
-                {
+                let described = g.describe_operations().unwrap();
+                assert_eq!(described.len(), pinned.as_array().unwrap().len(), "{what}");
+                for (d, p) in described.iter().zip(pinned.as_array().unwrap()) {
                     check_description(d, p, &what);
                 }
             }

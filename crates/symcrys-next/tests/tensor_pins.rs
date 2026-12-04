@@ -198,6 +198,7 @@ fn every_pinned_rotation_and_voigt_array_of_the_magnetic_entry_point_is_that_of_
             }
             "rotateTensors" => {
                 let tensors = args[0].as_array().unwrap();
+                assert_eq!(tensors.len(), pinned.as_array().unwrap().len(), "{what}");
                 let one = args[1][0][0].is_number();
                 for (i, t) in tensors.iter().enumerate() {
                     let r = if one {
@@ -284,7 +285,7 @@ fn every_pinned_form_and_property_of_a_callers_operations_with_time_reversal_is_
             }
             _ => assert_eq!(
                 *pinned,
-                serde_json::json!(names(&g.allowed_properties())),
+                serde_json::json!(names(g.allowed_properties())),
                 "{what}"
             ),
         }
