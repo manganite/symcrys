@@ -56,8 +56,8 @@ bypassed. How work in this repository is done is in [`CLAUDE.md`](CLAUDE.md).
     distance along a modulo 1 and along b as it is. The Wyckoff distances are measured as in the
     plane: per coordinate, to a point the larger of the two coordinate differences and to a line
     the amount by which both coordinates move at once onto it (along an axis, the one that
-    moves), x modulo 1 and y as it is; in a basis (a, b), which the operations of the group must keep, Euclidean in its metric; of points
-    equally near, the least, by x, then by y.
+    moves), x modulo 1 and y as it is; in a basis (a, b), which the operations of the group must
+    keep, Euclidean in its metric; of points equally near, the least, by x, then by y.
 - **No special solutions for applications.** An application's choice is no reason for behaviour of
   the API; an application whose frame, setting or symbol differs from ITC converts in the
   application.
@@ -268,8 +268,9 @@ and §5.
   specifications and properties with a time parity, which they and a caller's group with time
   reversal ask for; `plane` the plane groups and plane point groups and the two-dimensional types
   the root does not hold, among them those the frieze groups use too; `frieze` the frieze groups.
-  The layers are private modules, so that every public item has exactly one public path; `tolerances` is public with the numeric bounds only, `Tolerance`, its
-  kinds and `EPSILON` being at the root.
+  The layers are private modules, so that every public item has exactly one public path;
+  `tolerances` is public with the numeric bounds only, `Tolerance`, its kinds and `EPSILON` being
+  at the root.
 - **Errors** are one `#[non_exhaustive]` enum `Error` with a variant per kind of failure, each
   carrying the data that describe it (the operation that overflowed, the text that did not parse);
   its `Display` form is a sentence for people. A caller reacts to the variant, never to the text.
