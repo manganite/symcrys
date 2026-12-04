@@ -147,8 +147,10 @@ impl CellAngles {
 
 impl CellParameters {
     /// The lattice of the cell: a along x, b in the xy plane (y > 0), c towards +z, so that
-    /// z ∥ c*; a = (a, 0, 0), b = (b cos γ, b sin γ, 0),
-    /// c = (c cos β, c (cos α − cos β cos γ)/sin γ, c·V/(abc)/sin γ).
+    /// z ∥ c*; a = (a, 0, 0), b = (b cos γ, b sin γ, 0), c = c (cos β, q, √(sin²β − q²)) with
+    /// q = (cos α − cos β cos γ)/sin γ, whose z component is c·V/(abc)/sin γ. Where α = γ = 90°,
+    /// c is c (cos β, 0, sin β) with the sine and cosine of β, and where α = β = 90° it is
+    /// (0, 0, c), exactly.
     ///
     /// # Errors
     ///
@@ -363,9 +365,7 @@ fn angle<const N: usize>(u: &Vector<f64, N>, v: &Vector<f64, N>) -> f64 {
 }
 
 impl Lattice<3> {
-    /// The lattice of a cell: a along x, b in the xy plane (y > 0), c towards +z, so that z ∥ c*;
-    /// a = (a, 0, 0), b = (b cos γ, b sin γ, 0),
-    /// c = (c cos β, c (cos α − cos β cos γ)/sin γ, c·V/(abc)/sin γ).
+    /// The lattice of a cell, as [`CellParameters::lattice`] gives it.
     ///
     /// # Errors
     ///
@@ -383,13 +383,24 @@ impl Lattice<3> {
         }
         let (ca, cb, cg) = (cos_deg(p.alpha), cos_deg(p.beta), cos_deg(p.gamma));
         let sg = sin_deg(p.gamma);
-        let ratio = p.angles().radicand().sqrt();
+        // The direction of c: its y component q and its z component from the unit length,
+        // sin²β − q² by a fused multiply-add, so that α = γ = 90° gives q = 0 and the z component
+        // sin β, and α = β = 90° gives 1, exactly (the root of a rounded square is the number).
+        let q = (ca - cb * cg) / sg;
+        let sb = sin_deg(p.beta);
+        let z = (-q).mul_add(q, sb * sb);
+        if z.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
+            return Err(Error::InvalidInput {
+                operation,
+                reason: "the angles give no cell",
+            });
+        }
         let (a, b, c) = (Ext::new(p.a), Ext::new(p.b), Ext::new(p.c));
         let e = Ext::new;
         let entries = [
             [a, b.mul(e(cg)), c.mul(e(cb))],
-            [Ext::ZERO, b.mul(e(sg)), c.mul(e(ca - cb * cg)).div(e(sg))],
-            [Ext::ZERO, Ext::ZERO, c.mul(e(ratio)).div(e(sg))],
+            [Ext::ZERO, b.mul(e(sg)), c.mul(e(q))],
+            [Ext::ZERO, Ext::ZERO, c.mul(e(z.sqrt()))],
         ];
         let mut basis = [[0.0; 3]; 3];
         for (row, out) in entries.iter().zip(&mut basis) {
@@ -479,6 +490,65 @@ mod tests {
         }
         .lattice()
         .unwrap()
+    }
+
+    #[test]
+    fn c_lies_exactly_where_two_of_its_angles_are_right_angles_and_keeps_its_length() {
+        for gamma in [30.0, 45.0, 60.0, 90.0, 120.0, 135.0, 150.0, 37.3, 101.9] {
+            for c in [1.0, 2.5, 1e-200, 1e200, f64::MAX, 5e-324] {
+                let l = CellParameters {
+                    a: 1.0,
+                    b: 1.3,
+                    c,
+                    alpha: 90.0,
+                    beta: 90.0,
+                    gamma,
+                }
+                .lattice()
+                .unwrap();
+                let rows = l.basis().rows();
+                assert_eq!(
+                    [rows[0][2], rows[1][2], rows[2][2]],
+                    [0.0, 0.0, c],
+                    "{gamma} {c}"
+                );
+            }
+        }
+        // The monoclinic setting with unique axis b: c = c (cos β, 0, sin β) exactly.
+        for beta in [30.0, 45.0, 100.0, 120.0, 135.0, 150.0] {
+            let l = CellParameters {
+                a: 1.0,
+                b: 1.3,
+                c: 2.5,
+                alpha: 90.0,
+                beta,
+                gamma: 90.0,
+            }
+            .lattice()
+            .unwrap();
+            let rows = l.basis().rows();
+            assert_eq!(
+                [rows[0][2], rows[1][2], rows[2][2]],
+                [2.5 * cos_deg(beta), 0.0, 2.5 * sin_deg(beta)],
+                "{beta}"
+            );
+        }
+        // The third edge has its length also in a nearly flat cell (γ near 0° and 180°).
+        for (alpha, beta, gamma) in [(90.0, 90.0, 1e-3), (60.0, 60.5, 0.6), (120.0, 59.8, 179.5)] {
+            let p = CellParameters {
+                a: 1.0,
+                b: 1.0,
+                c: 3.0,
+                alpha,
+                beta,
+                gamma,
+            };
+            let c = p.lattice().unwrap().parameters().c;
+            assert!(
+                (c - 3.0).abs() <= 8.0 * f64::EPSILON * 3.0,
+                "{alpha} {beta} {gamma}: {c}"
+            );
+        }
     }
 
     #[test]
