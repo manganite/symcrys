@@ -145,9 +145,8 @@ impl BigFraction {
         }
     }
 
-    /// The nearest `f64`, ties to even, where it lies in the normal range; a number of the
-    /// subnormal range is rounded twice, to 53 bits and then to the subnormal grid, and one beyond
-    /// `f64::MAX` gives an infinity.
+    /// The nearest `f64`, ties to even, in the normal and the subnormal range (rounded once), and
+    /// an infinity beyond `f64::MAX`.
     pub(crate) fn to_f64(&self) -> f64 {
         if self.num.is_zero() {
             return 0.0;
@@ -167,9 +166,7 @@ impl BigFraction {
         let sticky = !r.is_zero() || q & ((1 << extra) - 1) != 0;
         q >>= extra;
         q |= u128::from(sticky);
-        #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
-        let mantissa = (q as u64) as f64;
-        let value = scale(mantissa, i64::from(extra) - i64::from(shift));
+        let value = round_once(q, i64::from(extra) - i64::from(shift));
         if self.num.is_negative() {
             -value
         } else {
@@ -177,9 +174,8 @@ impl BigFraction {
         }
     }
 
-    /// The square root of a value that is not negative, the nearest `f64` with ties to even where
-    /// it lies in the normal range (rounded twice in the subnormal range, as
-    /// [`to_f64`](Self::to_f64)).
+    /// The square root of a value that is not negative, the nearest `f64` with ties to even, in
+    /// the normal and the subnormal range, as [`to_f64`](Self::to_f64).
     ///
     /// # Panics
     ///
@@ -203,9 +199,7 @@ impl BigFraction {
         let (top, low) = root.div_rem_euclid(&BigInt::from_i64(1).shl(drop));
         let sticky = !exact || !low.is_zero();
         let q = top.magnitude_u128().expect("64 bits") | u128::from(sticky);
-        #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
-        let mantissa = (q as u64) as f64;
-        scale(mantissa, i64::from(drop) - i64::from(k))
+        round_once(q, i64::from(drop) - i64::from(k))
     }
 
     /// The order of the two values.
@@ -245,6 +239,31 @@ impl BigFraction {
 }
 
 /// x·2^e, exact where the result lies in the normal range.
+/// `q · 2^exp` rounded once to the nearest `f64`, ties to even, in the normal and the subnormal
+/// range, infinite beyond `f64::MAX`: `q` has more than 54 bits, its last one a sticky bit, set
+/// where bits below it were dropped, so that a value between two neighbours is never taken for
+/// their midpoint.
+fn round_once(q: u128, exp: i64) -> f64 {
+    let bits = 128 - i64::from(q.leading_zeros());
+    debug_assert!(bits > 54, "{q}");
+    // The place of the last bit of the result: 52 below the first, but not below 2⁻¹⁰⁷⁴.
+    let quantum = (exp + bits - 1 - 52).max(-1074);
+    let dropped = quantum - exp;
+    if dropped > 127 {
+        // Below a quarter of the least subnormal number.
+        return 0.0;
+    }
+    let dropped = u32::try_from(dropped).expect("at least one bit is dropped");
+    let kept = q >> dropped;
+    let rest = q & ((1 << dropped) - 1);
+    let half = 1 << (dropped - 1);
+    let up = rest > half || (rest == half && kept & 1 == 1);
+    // At most 2⁵³, so that the product with a power of two is exact or infinite.
+    #[allow(clippy::cast_precision_loss)]
+    let m = (kept + u128::from(up)) as f64;
+    scale(m, quantum)
+}
+
 fn scale(mut x: f64, mut e: i64) -> f64 {
     // 2^±1000 in steps keeps each factor a normal number.
     let step = |k: i32| f64::from_bits(u64::try_from(1023 + k).expect("a normal exponent") << 52);
@@ -426,6 +445,43 @@ pub(crate) fn shifted_translation<const N: usize>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_value_in_the_subnormal_range_is_rounded_once() {
+        let two = |k: i64| {
+            let n = BigInt::from_i64(1).shl(u32::try_from(k.abs()).unwrap());
+            if k >= 0 {
+                BigFraction::integer(&n)
+            } else {
+                BigFraction::integer(&BigInt::from_i64(1))
+                    .div(&BigFraction::integer(&n))
+                    .unwrap()
+            }
+        };
+        // (1/2 + 2⁻⁵⁴) · 2⁻¹⁰⁷⁴ lies above the midpoint of 0 and 2⁻¹⁰⁷⁴: it is 2⁻¹⁰⁷⁴, not 0,
+        // although rounded to 53 bits first it would be the midpoint and go to even.
+        let above = two(-1075).add(&two(-1128));
+        assert_eq!(above.to_f64(), f64::from_bits(1));
+        assert_eq!(two(-1075).to_f64(), 0.0);
+        assert_eq!(two(-1075).add(&two(-1074)).to_f64(), f64::from_bits(2));
+        // Its square root: √((1/2 + 2⁻⁵⁴)² · 2⁻²¹⁴⁸) is the same value.
+        assert_eq!(above.mul(&above).sqrt_to_f64(), f64::from_bits(1));
+        // Quotients of doubles with a subnormal result are the bits of IEEE's.
+        let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+        for _ in 0..5_000 {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            #[allow(clippy::cast_precision_loss)]
+            let a = (1.0 + (state >> 11) as f64 / 9_007_199_254_740_992.0) * 1e-300;
+            #[allow(clippy::cast_precision_loss)]
+            let b = (1.0 + (state >> 20) as f64 / 17_592_186_044_416.0) * 1e15;
+            let q = BigFraction::from_f64(a)
+                .div(&BigFraction::from_f64(b))
+                .unwrap();
+            assert_eq!(q.to_f64().to_bits(), (a / b).to_bits(), "{a:e} {b:e}");
+        }
+    }
 
     #[test]
     fn a_quotient_keeps_its_denominator_positive() {

@@ -6,8 +6,9 @@
 //! operation is one IEEE operation on the significands, and rounding does not depend on the
 //! exponent, so a result is the same bits as the plain `f64` computation in the same order
 //! wherever that one stays within the normal range, and right where it would overflow or
-//! underflow on the way. A result in the subnormal range is rounded twice, to 53 bits and then to
-//! the subnormal grid, and can differ from the correctly rounded value by one unit there. Norms and
+//! underflow on the way. A result in the subnormal range is rounded once, as IEEE rounds it: the
+//! last operation keeps the sign of its rounding error, which decides a value that lies on the
+//! midpoint of two subnormal numbers after its rounding to 53 bits. Norms and
 //! unit vectors are more accurate than the plain formula: their sums of squares are computed in
 //! double-double precision. No function of a platform's library (`hypot`, `log2`, `powi`) is used.
 
@@ -70,16 +71,39 @@ fn scale2(x: f64, k: i32) -> f64 {
 }
 
 /// A floating-point number `m · 2^e` with `m` zero or in `[1, 2)` in magnitude and an exponent of
-/// 32 bits: the arithmetic of `f64` without its limits of range.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// 32 bits: the arithmetic of `f64` without its limits of range. `low` is the sign of the rounding
+/// error of the operation that gave it (the exact value minus `m · 2^e`), 0 where it is exact; it
+/// rounds the value once into the subnormal range.
+#[derive(Debug, Clone, Copy)]
 pub(crate) struct Ext {
     m: f64,
     e: i32,
+    low: i8,
+}
+
+impl PartialEq for Ext {
+    /// Equal values; the rounding errors behind them do not count.
+    fn eq(&self, other: &Self) -> bool {
+        (self.m, self.e) == (other.m, other.e)
+    }
+}
+
+/// The sign of a finite `x`: -1, 0 or 1.
+fn sign(x: f64) -> i8 {
+    i8::from(x > 0.0) - i8::from(x < 0.0)
 }
 
 impl Ext {
-    pub(crate) const ZERO: Self = Self { m: 0.0, e: 0 };
-    pub(crate) const ONE: Self = Self { m: 1.0, e: 0 };
+    pub(crate) const ZERO: Self = Self {
+        m: 0.0,
+        e: 0,
+        low: 0,
+    };
+    pub(crate) const ONE: Self = Self {
+        m: 1.0,
+        e: 0,
+        low: 0,
+    };
 
     /// The value of a finite `x`, exactly.
     pub(crate) fn new(x: f64) -> Self {
@@ -90,18 +114,22 @@ impl Ext {
             Self {
                 m: mantissa(x),
                 e: exponent(x),
+                low: 0,
             }
         }
     }
 
-    /// `s · 2^e` for a finite `s` (the result of an operation on significands), normalised.
-    fn normalised(s: f64, e: i32) -> Self {
+    /// `s · 2^e` for a finite `s` (the result of an operation on significands), normalised, with
+    /// the sign `low` of its rounding error.
+    fn normalised(s: f64, e: i32, low: i8) -> Self {
         if s == 0.0 {
+            // An exact zero; a sum or product that rounds to zero does not occur on significands.
             Self::ZERO
         } else {
             Self {
                 m: mantissa(s),
                 e: e + exponent(s),
+                low,
             }
         }
     }
@@ -119,7 +147,8 @@ impl Ext {
         if self.is_zero() || other.is_zero() {
             return Self::ZERO;
         }
-        Self::normalised(self.m * other.m, self.e + other.e)
+        let p = self.m * other.m;
+        Self::normalised(p, self.e + other.e, sign(self.m.mul_add(other.m, -p)))
     }
 
     /// The correctly rounded quotient; `other` is not zero.
@@ -128,7 +157,10 @@ impl Ext {
         if self.is_zero() {
             return Self::ZERO;
         }
-        Self::normalised(self.m / other.m, self.e - other.e)
+        let q = self.m / other.m;
+        // The exact remainder a − q·b has the sign of the error of q times that of b.
+        let r = (-q).mul_add(other.m, self.m);
+        Self::normalised(q, self.e - other.e, sign(r) * sign(other.m))
     }
 
     /// The correctly rounded sum: the smaller operand is aligned to the larger by an exact power of
@@ -146,16 +178,23 @@ impl Ext {
             (other, self)
         };
         let d = big.e - small.e;
-        if d > 1100 {
-            return big;
+        if d > 60 {
+            // Below half a unit of the last place of the larger one: the sum rounds to it.
+            return Self {
+                low: sign(small.m),
+                ..big
+            };
         }
-        Self::normalised(big.m + scale2(small.m, -d), big.e)
+        // Exact: a significand moved by at most 60 places stays a normal number.
+        let (s, error) = two_sum(big.m, scale2(small.m, -d));
+        Self::normalised(s, big.e, sign(error))
     }
 
     pub(crate) fn neg(self) -> Self {
         Self {
             m: -self.m,
             e: self.e,
+            low: -self.low,
         }
     }
 
@@ -164,10 +203,39 @@ impl Ext {
     }
 
     pub(crate) fn abs(self) -> Self {
-        Self {
-            m: self.m.abs(),
-            e: self.e,
+        if self.is_negative() { self.neg() } else { self }
+    }
+
+    /// The nearest `f64`, rounded once: as [`scale2`] where the value is normal or beyond, and
+    /// onto the subnormal grid from the exact value where it is subnormal.
+    fn rounded(self) -> f64 {
+        if self.e >= -1022 {
+            return scale2(self.m, self.e.min(2000));
         }
+        if self.e < -1022 - 54 {
+            // Below half the least subnormal number.
+            return self.m * 0.0;
+        }
+        // In units of 2⁻¹⁰⁷⁴, below 2⁵²: exact, and so are its integer part and fraction.
+        let x = scale2(self.m.abs(), self.e + 1074);
+        let whole = x.floor();
+        let fraction = x - whole;
+        let low = if self.is_negative() {
+            -self.low
+        } else {
+            self.low
+        };
+        // A count of units of 2⁻¹⁰⁷⁴ up to 2⁵², which are the bits of the subnormal number (or
+        // of 2⁻¹⁰²² for 2⁵²).
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let whole_units = whole as u64;
+        // The fraction is exact, so that a tie is exactly one half.
+        #[allow(clippy::float_cmp)]
+        let tie = fraction == 0.5;
+        let up = fraction > 0.5 || (tie && (low > 0 || (low == 0 && whole_units & 1 == 1)));
+        let units = whole_units + u64::from(up);
+        let y = f64::from_bits(units);
+        if self.is_negative() { -y } else { y }
     }
 
     /// Whether `|self| < |other|`.
@@ -184,7 +252,7 @@ impl Ext {
         if self.is_zero() {
             return Ok(0.0);
         }
-        let y = scale2(self.m, self.e.clamp(-2000, 2000));
+        let y = self.rounded();
         if y.is_finite() && y != 0.0 {
             Ok(y)
         } else {
@@ -198,7 +266,7 @@ impl Ext {
         if self.is_zero() {
             0.0
         } else {
-            scale2(self.m, self.e.clamp(-2000, 2000)) + 0.0
+            self.rounded() + 0.0
         }
     }
 }
@@ -244,6 +312,12 @@ fn two_sum(a: f64, b: f64) -> (f64, f64) {
 /// on every platform) and the square root corrected once, so that the result is the correctly
 /// rounded norm except in rare cases near the midpoint of two doubles.
 fn hypot_scaled(w: &[f64]) -> f64 {
+    hypot_scaled_with_error(w).0
+}
+
+/// [`hypot_scaled`] with the sign of its rounding error, as the double-double sum of squares
+/// tells it: the sign of `Σ w_i² − n²`.
+fn hypot_scaled_with_error(w: &[f64]) -> (f64, i8) {
     let (mut hi, mut lo) = (0.0_f64, 0.0_f64);
     for &x in w {
         let p = x * x;
@@ -255,10 +329,11 @@ fn hypot_scaled(w: &[f64]) -> f64 {
     let (s, t) = two_sum(hi, lo);
     let n = s.sqrt();
     if n == 0.0 {
-        return 0.0;
+        return (0.0, 0);
     }
     let r = (-n).mul_add(n, s) + t;
-    n + r / (2.0 * n)
+    let n = n + r / (2.0 * n);
+    (n, sign((-n).mul_add(n, s) + t))
 }
 
 /// The exact values of finite entries; an error for one that is not.
@@ -426,7 +501,8 @@ impl<const N: usize> Vector<f64, N> {
         let Some((w, e)) = scaled_by_largest(&x) else {
             return Ok(0.0);
         };
-        Ext::normalised(hypot_scaled(&w), e).to_f64(operation)
+        let (n, low) = hypot_scaled_with_error(&w);
+        Ext::normalised(n, e, low).to_f64(operation)
     }
 
     /// The unit vector `x_i / |x|` in the direction of `self`, with the norm of
@@ -914,14 +990,53 @@ mod tests {
     }
 
     #[test]
-    fn a_result_in_the_subnormal_range_is_rounded_twice() {
-        // x · y = 3 (2⁵⁴ - 1) · 2⁻¹¹²⁹ ≈ 1.5 · 2⁻¹⁰⁷⁴: rounded to 53 bits it is a tie on the
-        // subnormal grid and goes to even (2⁻¹⁰⁷³); IEEE rounds the exact product once (2⁻¹⁰⁷⁴).
+    fn a_result_in_the_subnormal_range_is_rounded_once_as_ieee_rounds_it() {
+        // x · y = 3 (2⁵⁴ - 1) · 2⁻¹¹²⁹ ≈ 1.5 · 2⁻¹⁰⁷⁴: rounded to 53 bits it would be a tie on
+        // the subnormal grid and go to even (2⁻¹⁰⁷³); IEEE rounds the exact product once
+        // (2⁻¹⁰⁷⁴), and so does the crate.
         let x = 3.0 * f64::from(1_u32 << 27 | 1) * pow2(-600);
         let y = f64::from((1_u32 << 27) - 1) * pow2(-529);
         let v = Vector::new([x, 0.0, 0.0]);
-        assert_eq!(v.dot(&Vector::new([y, 0.0, 0.0])), Ok(f64::from_bits(2)));
+        assert_eq!(v.dot(&Vector::new([y, 0.0, 0.0])), Ok(f64::from_bits(1)));
         assert_eq!((x * y).to_bits(), 1);
+        // Products, quotients and sums whose results are subnormal are the bits of IEEE's.
+        let mut state = 0x2545_f491_4f6c_dd1d_u64;
+        let mut next = |lo: i32, hi: i32| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            #[allow(clippy::cast_precision_loss, clippy::cast_possible_wrap)]
+            let m = 1.0 + (state >> 11) as f64 / (1_u64 << 53) as f64;
+            #[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
+            let k = lo + ((state >> 3) % u64::from(u32::try_from(hi - lo).unwrap())) as i32;
+            let s = if state & 1 == 0 { 1.0 } else { -1.0 };
+            s * m * pow2(k)
+        };
+        for _ in 0..20_000 {
+            let (a, b) = (next(-600, -470), next(-600, -470));
+            let p = Ext::new(a).mul(Ext::new(b));
+            assert_eq!(
+                p.to_f64_saturating().to_bits(),
+                (a * b + 0.0).to_bits(),
+                "{a:e} {b:e}"
+            );
+            let c = next(-1000, -900);
+            let d = next(100, 180);
+            let quotient = Ext::new(c).div(Ext::new(d));
+            assert_eq!(
+                quotient.to_f64_saturating().to_bits(),
+                (c / d + 0.0).to_bits(),
+                "{c:e} {d:e}"
+            );
+            // A sum of normal numbers rounds to a subnormal one exactly; the crate agrees.
+            let (e, f) = (next(-1022, -1020), next(-1022, -1020));
+            let sum = Ext::new(e).add(Ext::new(f));
+            assert_eq!(
+                sum.to_f64_saturating().to_bits(),
+                (e + f + 0.0).to_bits(),
+                "{e:e} {f:e}"
+            );
+        }
     }
 
     #[test]
