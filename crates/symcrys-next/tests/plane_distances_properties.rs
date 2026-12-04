@@ -2,11 +2,12 @@
 //! Euclidean distance to each position is the least distance to its points or lines among their
 //! lattice translates, found here by brute force in floating point; the nearest point lies on the
 //! position at that distance; and for the oblique groups another basis of the same lattice gives
-//! the same distances, as a set.
+//! the same distances, as a set. Exactly: of two points of a position equally near the least is
+//! named, and a basis too oblique to be reduced in doubles has the distances derived by hand.
 
 use proptest::prelude::*;
 use symcrys_next::{
-    CatalogueKey, Lattice, Matrix, Vector,
+    CatalogueKey, Lattice, Matrix, Rational, Vector,
     plane::{PlaneCrystalSystem, PlaneGroup, WyckoffDistanceOptions},
 };
 
@@ -249,4 +250,48 @@ proptest! {
     ) {
         same_for_another_basis(group, a, b, gamma, q, u)?;
     }
+}
+
+#[test]
+fn of_two_points_of_a_position_equally_near_the_least_is_named() {
+    // At 1/2,0, per coordinate: in p4mm the points 1/4,1/4 and 3/4,3/4 of f lie 1/4 away, in
+    // p31m, p6 and p6mm the points 1/3,2/3 and 2/3,1/3 of b lie 1/3 away.
+    let r = |n, d| Rational::new(n, d).unwrap();
+    let x = Vector::new([r(1, 2), Rational::ZERO]);
+    for (group, letter, least, distance) in [
+        (PlaneGroup::P4mm, 'f', [r(1, 4), r(1, 4)], r(1, 4)),
+        (PlaneGroup::P31m, 'b', [r(1, 3), r(2, 3)], r(1, 3)),
+        (PlaneGroup::P6, 'b', [r(1, 3), r(2, 3)], r(1, 3)),
+        (PlaneGroup::P6mm, 'b', [r(1, 3), r(2, 3)], r(1, 3)),
+    ] {
+        let found = group
+            .default_setting()
+            .wyckoff_distances(x)
+            .unwrap()
+            .into_iter()
+            .find(|d| d.position.letter() == letter)
+            .unwrap();
+        assert_eq!(found.point, Vector::new(least), "{group:?}");
+        assert_eq!(found.distance, distance, "{group:?}");
+    }
+}
+
+#[test]
+fn a_basis_too_oblique_for_a_reduction_in_doubles_is_reduced_exactly() {
+    // a = (10⁻¹⁰, 0), b = (10⁶, 10⁶): reducing b by a in doubles needs a multiple of 10¹⁶, beyond
+    // 2⁵³. The short edge a cancels the first Cartesian component of B·(q − x), so the distance
+    // to a twofold point is 10⁶ times the difference of the y.
+    let basis = Lattice::new(Matrix::new([[1e-10, 1e6], [0.0, 1e6]])).unwrap();
+    let options = WyckoffDistanceOptions::default().basis(basis);
+    let distances: Vec<(char, f64)> = PlaneGroup::P2
+        .default_setting()
+        .wyckoff_distances_with(Vector::new([0.1, 0.2]), &options)
+        .unwrap()
+        .iter()
+        .map(|d| (d.position.letter(), d.distance))
+        .collect();
+    assert_eq!(
+        distances,
+        [('e', 0.0), ('d', 3e5), ('c', 2e5), ('b', 3e5), ('a', 2e5)]
+    );
 }

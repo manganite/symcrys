@@ -3,7 +3,7 @@
 //! image is the conjugate of that of the point, every point of an orbit lies in the same Wyckoff
 //! position, and a lattice translation of the point changes nothing. A point in floating point is
 //! set onto its position by less than the tolerance, and a larger tolerance never gives a less
-//! special position.
+//! special position; one within rounding of the tolerance from an element is decided exactly.
 
 use proptest::prelude::*;
 use symcrys_next::{
@@ -136,4 +136,28 @@ proptest! {
                 <= s.wyckoff_position_with(point, small).unwrap().multiplicity()
         );
     }
+}
+
+#[test]
+fn a_point_within_rounding_of_its_tolerance_from_a_mirror_line_lies_on_it() {
+    // In p4gm the point 0.50008,0.00006, as the binary numbers given, lies 10⁻⁵ minus about 10⁻¹⁷
+    // from the mirror line x,x+1/2, per coordinate: on it at the tolerance 10⁻⁵, in the position
+    // c of multiplicity 4, decided exactly.
+    let s = PlaneGroup::P4gm.default_setting();
+    let t = Tolerance::<Points>::new(1e-5).unwrap();
+    let x = Vector::new([0.50008, 0.00006]);
+    let c = s
+        .wyckoff_distances(x)
+        .unwrap()
+        .into_iter()
+        .find(|d| d.position.letter() == 'c')
+        .unwrap();
+    assert!(
+        c.distance < 1e-5 && 1e-5 - c.distance < 1e-16,
+        "{}",
+        c.distance
+    );
+    assert_eq!(s.wyckoff_position_with(x, t).unwrap().letter(), 'c');
+    assert_eq!(s.site_symmetry_with(x, t).unwrap().multiplicity, 4);
+    assert_eq!(s.orbit_with(x, t).unwrap().len(), 4);
 }

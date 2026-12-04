@@ -14,17 +14,25 @@ use common::pins::{Outcome, api_pins};
 use serde_json::{Value, json};
 
 /// The entry points the layer maps.
-const MAPPED: [&str; 2] = ["symcrys", "symcrys/magnetic"];
+const MAPPED: [&str; 3] = ["symcrys", "symcrys/magnetic", "symcrys/plane"];
 
 /// The entry points the layer does not map yet.
-const NOT_MAPPED: [&str; 1] = ["symcrys/plane"];
+const NOT_MAPPED: [&str; 0] = [];
 
 /// The pins whose difference from symcrys `tests/pins/DEVIATIONS.md` records: entry point,
-/// export, number of pins.
-const DEVIATIONS: [(&str, &str, usize); 3] = [
+/// export, number of pins. Of the plane: the point of `p4gm` on the boundary of its tolerance
+/// (`siteSymmetry`, `orbit`, `wyckoffPosition`); for `wyckoffDistances` the seven points at
+/// 0.5,0 where two points of a position are equally near, of which symcrys names another than the
+/// least in four, and the basis too oblique for doubles.
+const DEVIATIONS: [(&str, &str, usize); 8] = [
     ("symcrys", "CRYSTAL_FORM_TYPES", 1),
     ("symcrys", "TENSOR_PROPERTIES", 1),
     ("symcrys/magnetic", "TENSOR_PROPERTIES", 1),
+    ("symcrys/plane", "CRYSTAL_FORM_TYPES", 1),
+    ("symcrys/plane", "orbit", 1),
+    ("symcrys/plane", "siteSymmetry", 1),
+    ("symcrys/plane", "wyckoffDistances", 8),
+    ("symcrys/plane", "wyckoffPosition", 1),
 ];
 
 /// The pins the public API gives no answer for: entry point, export, number of pins.
@@ -143,6 +151,7 @@ fn every_pin_of_a_mapped_entry_point_agrees_or_is_listed() {
     let exports = |entry: &str| counts.keys().filter(|(e, _)| *e == entry).count();
     assert_eq!(exports("symcrys"), 58);
     assert_eq!(exports("symcrys/magnetic"), 57);
+    assert_eq!(exports("symcrys/plane"), 37);
 }
 
 #[test]
@@ -541,4 +550,413 @@ fn the_layers_refuse_what_symcrys_refuses_with_its_messages() {
         magnetic("toVoigt", json!([vec![0; 27], "piezomagnetic"])),
         Some(Answer::Deviation("A tensor is a value checked once"))
     );
+}
+
+#[test]
+fn the_kinds_of_edge_forms_are_those_of_symcrys_with_their_names_in_lower_case() {
+    use symcrys_next::plane::PlaneCrystalFormType;
+    let pin = api_pins()
+        .into_iter()
+        .find(|p| p.entry == "symcrys/plane" && p.name == "CRYSTAL_FORM_TYPES")
+        .expect("a pin of CRYSTAL_FORM_TYPES");
+    let Outcome::Value(Value::Object(pinned)) = pin.outcome else {
+        panic!("CRYSTAL_FORM_TYPES is a map")
+    };
+    let ours: BTreeSet<String> = PlaneCrystalFormType::ALL
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(pinned.keys().cloned().collect::<BTreeSet<_>>(), ours);
+    // The number of edges is the same; the one name of each kind differs in its case only.
+    for &t in PlaneCrystalFormType::ALL {
+        let p = &pinned[&t.to_string()];
+        assert_eq!(p["edges"], json!(t.edges()), "{t}");
+        let name = p["name"].as_str().unwrap().to_lowercase();
+        assert_eq!(t.names(), [name.as_str()], "{t}");
+    }
+}
+
+#[test]
+fn the_pins_give_every_plane_group_and_every_setting_of_every_plane_point_group() {
+    use symcrys_next::CatalogueKey;
+    use symcrys_next::plane::{PlaneGroup, PlanePointGroup};
+    // The key and setting of each pin of an export whose second argument has the field `kind`.
+    let covered = |name: &str, kind: Option<&str>| -> BTreeSet<(String, u64)> {
+        api_pins()
+            .into_iter()
+            .filter(|p| p.entry == "symcrys/plane" && p.name == name)
+            .filter_map(|p| {
+                let args = p.args?;
+                let given = args.get(1).and_then(Value::as_object);
+                if kind.is_some_and(|k| !given.is_some_and(|o| o.contains_key(k))) {
+                    return None;
+                }
+                let options = args.iter().skip(1).find(|a| a.get("setting").is_some());
+                let setting = options.map_or(Some(1), |o| o["setting"].as_u64())?;
+                Some((args[0].as_str()?.to_string(), setting))
+            })
+            .collect()
+    };
+    let groups: BTreeSet<(String, u64)> =
+        PlaneGroup::ALL.iter().map(|g| (g.to_string(), 1)).collect();
+    let settings: BTreeSet<(String, u64)> = PlanePointGroup::ALL
+        .iter()
+        .flat_map(|p| {
+            p.settings()
+                .iter()
+                .map(|s| (p.to_string(), s.index() as u64))
+        })
+        .collect();
+    assert_eq!((groups.len(), settings.len()), (17, 11));
+    let both: BTreeSet<(String, u64)> = groups.union(&settings).cloned().collect();
+    for name in [
+        "operations",
+        "generators",
+        "describeOperations",
+        "wyckoffPositions",
+        "symbol",
+    ] {
+        assert_eq!(covered(name, None), both, "{name}");
+    }
+    assert_eq!(covered("crystalForms", None), settings);
+    for name in ["planeGroup", "asymmetricUnit", "symmetryElements"] {
+        assert_eq!(covered(name, None), groups, "{name}");
+    }
+    for name in ["siteSymmetry", "orbit", "wyckoffPosition"] {
+        assert_eq!(covered(name, Some("point")), groups, "{name}");
+        assert_eq!(covered(name, Some("uv")), settings, "{name}");
+        assert_eq!(covered(name, Some("hk")), settings, "{name}");
+    }
+}
+
+/// The answer of the layer of `symcrys/plane` to a call.
+fn plane(name: &str, args: &Value) -> Option<Answer> {
+    compat::call("symcrys/plane", name, Some(args.as_array().unwrap()))
+}
+
+/// Asserts that the layer of `symcrys/plane` refuses a call with the message.
+fn refused(name: &str, args: &Value, message: &str) {
+    assert_eq!(
+        plane(name, args),
+        Some(Answer::Error(message.into())),
+        "{name} {args}"
+    );
+}
+
+#[test]
+fn the_plane_layer_refuses_keys_settings_and_forms_as_symcrys_refuses_them() {
+    // Options and keys of the other kind, or of no group.
+    refused(
+        "operations",
+        &json!(["p2", { "settng": 1 }]),
+        "operations takes the options setting, not \"settng\"",
+    );
+    refused(
+        "planeGroup",
+        &json!(["2mm"]),
+        "planeGroup takes the key of a plane group, not of the point group 2mm",
+    );
+    refused(
+        "pointGroup",
+        &json!(["p2"]),
+        "pointGroup takes the key of a plane point group; p2 is a plane group (planeGroup)",
+    );
+    refused(
+        "operations",
+        &json!(["P2mg"]),
+        "Unknown plane group or plane point group: \"P2mg\"",
+    );
+    refused(
+        "settings",
+        &json!(["x"]),
+        "Unknown plane point group: \"x\"",
+    );
+    refused("findPlaneGroup", &json!([3]), "A symbol is a string, not 3");
+    // Settings a key does not have, read by the crate.
+    refused(
+        "operations",
+        &json!(["p2mg", { "setting": 2 }]),
+        "The plane group p2mg has no setting 2",
+    );
+    refused(
+        "operations",
+        &json!(["3m", { "setting": "foo" }]),
+        "The plane point group 3m has no setting \"foo\" (settings: 3m1, 31m)",
+    );
+    refused(
+        "symbol",
+        &json!(["pm", { "setting": "foo" }]),
+        "The plane group pm has no setting \"foo\" (its symbols: pm, p1m1)",
+    );
+    refused(
+        "operations",
+        &json!(["3m", { "setting": 1.5 }]),
+        "The plane point group 3m has no setting 1.5",
+    );
+    refused(
+        "symbol",
+        &json!(["pm", { "form": "schoenflies" }]),
+        "Unknown symbol form: \"schoenflies\" (short or full)",
+    );
+    assert_eq!(
+        plane("symbol", &json!(["pm", { "form": null }])),
+        Some(Answer::Value(json!("pm")))
+    );
+}
+
+#[test]
+fn the_plane_layer_refuses_sites_and_records_as_symcrys_refuses_them() {
+    // The input of a site, of the kind of the key, by one field.
+    refused(
+        "siteSymmetry",
+        &json!(["p2", { "uv": [1, 0] }]),
+        "siteSymmetry of a plane group takes a point { point }, not { uv } (that is for a plane \
+         point group)",
+    );
+    refused(
+        "siteSymmetry",
+        &json!(["2", { "point": [0, 0] }]),
+        "siteSymmetry of a plane point group takes a lattice direction { uv } or an edge { hk }, \
+         not a point (that is for a plane group)",
+    );
+    refused(
+        "orbit",
+        &json!(["2", { "hk": [1, 0], "uv": [1, 0] }]),
+        "orbit takes a point { point } (lattice coordinates x, y), a lattice direction { uv } or \
+         an edge { hk }, by one field, not {\"hk\":[1,0],\"uv\":[1,0]}",
+    );
+    refused(
+        "siteSymmetry",
+        &json!(["2", { "uv": [0, 0] }]),
+        "A lattice direction [uv] is two integers, not both zero, not [0,0]",
+    );
+    refused(
+        "siteSymmetry",
+        &json!(["p2", { "point": [0, 0] }, { "tolerance": 0.6 }]),
+        "The tolerance must be a number above 0 and below 0.5, not 0.6",
+    );
+    // A caller's records and their reading.
+    refused(
+        "siteSymmetryOf",
+        &json!([
+            [{ "matrix": [[1, 0], [0, 1]], "translation": [0, 0], "timeReversal": false }],
+            { "point": [0.2, 0.3] }
+        ]),
+        "siteSymmetryOf: operation 0 has the unknown field \"timeReversal\" (it takes matrix, \
+         translation)",
+    );
+    refused(
+        "describeOperationsOf",
+        &json!([[{ "matrix": [[0.5, 0], [0, 1]], "translation": [0, 0] }]]),
+        "The matrix of a plane operation has integer entries, not [[0.5,0],[0,1]]",
+    );
+    refused(
+        "planeGroupOf",
+        &json!([[{ "matrix": [[0, 1], [1, 0]], "translation": [0, 0] }]]),
+        "The linear parts of the operations are those of the plane point group m, but in no \
+         conventional cell: give the operations in a conventional cell of their lattice",
+    );
+    refused(
+        "planeGroupOf",
+        &json!([[{ "matrix": [[1, 0], [0, 1]], "translation": [0.25, 0.75] }]]),
+        "The operations hold the translation x+1/4,y+3/4 besides the integer translations: give \
+         them in a conventional cell of their lattice",
+    );
+    refused(
+        "residualOperationsOf",
+        &json!([[{ "matrix": [[1, 0], [0, 1]], "timeReversal": true }], [[1, 0], [0, 1]]]),
+        "residualOperationsOf: operation 0 has timeReversal true; the plane has no time reversal \
+         (leave timeReversal out or set it false)",
+    );
+    refused(
+        "residualOperationsOf",
+        &json!([[{ "matrix": [[2, 0], [0, 1]] }], [[1, 0], [0, 1]]]),
+        "residualOperationsOf: the matrix of operation 0 has the determinant 2, not ±1: it is no \
+         operation of a lattice: [[2,0],[0,1]]",
+    );
+    refused(
+        "residualOperationsOf",
+        &json!([[{ "matrix": [[1, 0], [0, 1]] }], [[1, 0], [0, 0]]]),
+        "residualOperationsOf: singular basis [[1,0],[0,0]]",
+    );
+}
+
+#[test]
+fn the_plane_layer_refuses_bases_boxes_and_changes_of_coordinates_as_symcrys_refuses_them() {
+    // The basis of the Wyckoff distances against the group, before the point.
+    let contradicted = "wyckoffDistances: the basis [[2,0],[0,3]] contradicts the cell \
+                        restrictions of p4mm (square; cellRestrictions('square')): the operation \
+                        [[0,-1],[1,0]] of the group does not keep its metric within the \
+                        tolerance 0.00001; pass a basis of the conventional cell";
+    for point in [json!([0.1, 0.2]), json!([0.1])] {
+        refused(
+            "wyckoffDistances",
+            &json!(["p4mm", { "point": point }, { "basis": [[2, 0], [0, 3]] }]),
+            contradicted,
+        );
+    }
+    // Boxes, crystal systems, bases and changes of coordinates.
+    refused(
+        "symmetryElements",
+        &json!(["p2", { "box": [[1, 0], [0, 1]] }]),
+        "A box is two corners [[x0, y0], [x1, y1]] with x0 <= x1 and y0 <= y1, not \
+         [[1,0],[0,1]]",
+    );
+    refused(
+        "cellRestrictions",
+        &json!(["trigonal"]),
+        "Unknown crystal system of the plane: \"trigonal\" (oblique, rectangular, square, \
+         hexagonal)",
+    );
+    refused(
+        "metricTensor",
+        &json!([[[1, 0], [0, 0]]]),
+        "metricTensor: singular basis [[1,0],[0,0]]",
+    );
+    refused(
+        "changeOfCoordinates",
+        &json!([{ "linearPart": [[1, 0], [0, 0]] }, {}]),
+        "changeOfCoordinates: the linear part P is singular (det P = 0)",
+    );
+    refused(
+        "changeOfCoordinates",
+        &json!([
+            { "linearPart": [[1, 0], [0, 1]] },
+            { "operations": [{ "matrix": [[2, 0], [0, 1]] }] }
+        ]),
+        "changeOfCoordinates: the matrix W of operation 0 has det W = ±1, not [[2,0],[0,1]]",
+    );
+    refused(
+        "changeOfCoordinates",
+        &json!([
+            { "linearPart": [[1, 0], [0, 1]] },
+            { "operations": [{ "matrix": [[1, 0], [0, 1]], "timeReversal": false }] }
+        ]),
+        "changeOfCoordinates: operation 0 has the unknown field \"timeReversal\" (it takes \
+         matrix, translation)",
+    );
+}
+
+/// The first words of the entries of `tests/pins/DEVIATIONS.md` the layer of `symcrys/plane`
+/// answers with.
+mod recorded {
+    pub const POINTS: &str =
+        "`siteSymmetry`, `orbit` and `wyckoffPosition` of a plane group with a `{ point }`";
+    pub const DIRECTIONS: &str =
+        "`siteSymmetry`, `orbit` and `wyckoffPosition` of a plane point group with a `{ uv }`";
+    pub const CALLER: &str = "A caller's operations of the plane are an `AffineGroup<2>`";
+    pub const DISTANCES: &str =
+        "`wyckoffDistances` of a plane group is `wyckoff_distances` of its setting";
+    pub const ELEMENTS: &str =
+        "`symmetryElements` of a plane group is `symmetry_elements` of its setting";
+    pub const OPERATION: &str = "An operation (`SymOp`) has an integer matrix W";
+}
+
+/// Asserts that the layer of `symcrys/plane` answers a call with the recorded deviation `entry`,
+/// an entry of `tests/pins/DEVIATIONS.md`.
+fn deviates(name: &str, args: &Value, entry: &'static str) {
+    assert!(
+        common::read("tests/pins/DEVIATIONS.md").contains(entry),
+        "{entry}"
+    );
+    assert_eq!(
+        plane(name, args),
+        Some(Answer::Deviation(entry)),
+        "{name} {args}"
+    );
+}
+
+#[test]
+fn the_plane_layer_answers_the_recorded_deviation_for_points_directions_and_elements() {
+    use recorded::{DIRECTIONS, DISTANCES, ELEMENTS, POINTS};
+    // Coordinates and components beyond the bounds of symcrys, which the crate takes.
+    deviates(
+        "siteSymmetry",
+        &json!(["p2", { "point": [1e7, 0] }]),
+        POINTS,
+    );
+    deviates(
+        "wyckoffDistances",
+        &json!(["p2", { "point": [3e6, 0.2] }]),
+        DISTANCES,
+    );
+    deviates(
+        "wyckoffPosition",
+        &json!(["4mm", { "uv": [4_503_599_627_370_496_i64, 1] }]),
+        DIRECTIONS,
+    );
+    // A point within rounding of the boundary of its tolerance, decided exactly.
+    deviates(
+        "wyckoffPosition",
+        &json!(["p4gm", { "point": [0.50008, 0.00006] }, { "tolerance": 1e-5 }]),
+        POINTS,
+    );
+    // A box that meets more elements than the bound, which symcrys counts otherwise.
+    deviates(
+        "symmetryElements",
+        &json!(["p2", { "box": [[0, 0], [1e4, 1e4]] }]),
+        ELEMENTS,
+    );
+    // Points of a position equally near, where the crate names the least, also where symcrys
+    // names the same point; a point with one nearest point of each position is answered.
+    deviates(
+        "wyckoffDistances",
+        &json!(["p4mm", { "point": [0.25, 0] }]),
+        DISTANCES,
+    );
+    assert!(matches!(
+        plane("wyckoffDistances", &json!(["p3", { "point": [0.5, 0] }])),
+        Some(Answer::Value(_))
+    ));
+}
+
+#[test]
+fn the_plane_layer_answers_the_recorded_deviation_where_symcrys_reads_operations_otherwise() {
+    use recorded::{CALLER, OPERATION};
+    let identity = json!({ "matrix": [[1, 0], [0, 1]], "translation": [0, 0] });
+    let twofold = json!({ "matrix": [[-1, 0], [0, -1]], "translation": [0, 0] });
+    // W within the tolerance of integers, a translation that is no fraction of denominator at
+    // most 12, or whose exact value does not fit.
+    for operation in [
+        json!({ "matrix": [[0.999_999_9, 0], [0, 1]], "translation": [0, 0] }),
+        json!({ "matrix": [[1, 0], [0, 1]], "translation": [0.333_333_333_333, 0] }),
+        json!({ "matrix": [[1, 0], [0, 1]], "translation": [1e-30, 0] }),
+    ] {
+        deviates("describeOperationsOf", &json!([[operation]]), CALLER);
+    }
+    deviates(
+        "changeOfCoordinates",
+        &json!([
+            { "linearPart": [[0.5, 0], [0, 1]] },
+            { "operations": [{ "matrix": [[1, 0], [0, 0.999_999_9]] }] }
+        ]),
+        OPERATION,
+    );
+    // A fraction within the tolerance of another one of denominator at most 12, which symcrys
+    // refuses as ambiguous.
+    let glide = json!([{ "matrix": [[-1, 0], [0, 1]], "translation": [0.5, 0] }]);
+    deviates(
+        "planeGroupOf",
+        &json!([glide, { "tolerance": 0.05 }]),
+        CALLER,
+    );
+    assert_eq!(
+        plane("planeGroupOf", &json!([glide, { "tolerance": 0.005 }])),
+        Some(Answer::Value(json!({ "key": "pm" })))
+    );
+    // The empty list, the group 1 with its identity, and a list that is not the whole group.
+    deviates("siteSymmetryOf", &json!([[], { "uv": [1, 0] }]), CALLER);
+    deviates("orbitOf", &json!([[], { "point": [0.2, 0.3] }]), CALLER);
+    deviates(
+        "siteSymmetryOf",
+        &json!([[twofold], { "point": [0.2, 0.3] }]),
+        CALLER,
+    );
+    assert!(matches!(
+        plane(
+            "siteSymmetryOf",
+            &json!([[identity, twofold], { "point": [0.2, 0.3] }])
+        ),
+        Some(Answer::Value(_))
+    ));
 }

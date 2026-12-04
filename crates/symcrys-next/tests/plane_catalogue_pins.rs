@@ -1,8 +1,7 @@
-//! The plane groups and the plane point groups give what symcrys gives for them: every pin of the
-//! entry point `symcrys/plane` of `api.pins.json` for `symbol`, `settings`, `operations`,
-//! `generators`, `planeGroup`, `pointGroup`, `findPlaneGroup`, `findPointGroup`,
-//! `isPlaneGroupKey`, `isPointGroupKey`, `planeGroups`, `pointGroups`, `PLANE_GROUP_KEYS` and
-//! `POINT_GROUP_KEYS`, and the pins of the same calls in `space_groups_itc_baseline.pins.json`.
+//! The plane groups and the plane point groups give what symcrys gives for them: every pin of
+//! `planeGroup`, `symbol`, `operations`, `generators`, `pointGroup` and `settings` of the plane in
+//! `space_groups_itc_baseline.pins.json`. The pins of the entry point `symcrys/plane` of
+//! `api.pins.json` are replayed by `api_pins.rs`.
 //!
 //! The crate gives typed values where symcrys gives text and numbers (`tests/pins/DEVIATIONS.md`):
 //! each is written here as symcrys writes it, the crystal system and the Bravais lattice by their
@@ -13,19 +12,12 @@ mod common;
 use std::collections::BTreeMap;
 
 use common::keys::{plane_group, plane_point_group};
-use common::pins::{ApiPin, Outcome, api_pins, pin_file};
+use common::pins::pin_file;
 use serde_json::{Value, json};
 use symcrys_next::{
     AffineOp, CatalogueKey, PointOp, Rational, Setting,
     plane::{PlaneCrystalSystem, PlaneGroup, PlanePointGroup},
 };
-
-fn value(pin: &ApiPin) -> &Value {
-    match &pin.outcome {
-        Outcome::Value(v) => v,
-        Outcome::Error { message, .. } => panic!("{} {:?}: {message}", pin.name, pin.args),
-    }
-}
 
 /// A number as the pins write it: an integer as an integer, any other value rounded to 12
 /// decimals.
@@ -102,177 +94,6 @@ fn settings_list<K: CatalogueKey>(
         .iter()
         .map(|&s| json!({ "index": s.index(), "symbol": symbol(s), "isDefault": s.is_default() }))
         .collect()
-}
-
-/// The option `setting` of a pin, an index; 1 where there is none.
-fn setting_index(pin: &ApiPin) -> usize {
-    pin.args
-        .as_ref()
-        .and_then(|a| a.get(1))
-        .and_then(|o| o.get("setting"))
-        .map_or(1, |s| {
-            usize::try_from(s.as_u64().expect("an index")).expect("a small index")
-        })
-}
-
-/// The option `form` of a pin of `symbol`.
-fn form(pin: &ApiPin) -> &str {
-    pin.args
-        .as_ref()
-        .and_then(|a| a.get(1))
-        .and_then(|o| o.get("form"))
-        .map_or("short", |f| f.as_str().expect("a form"))
-}
-
-/// What the plane group gives for a call of `symcrys/plane` with its key.
-fn group_answer(pin: &ApiPin, g: PlaneGroup) -> Option<Value> {
-    let s = g
-        .setting(setting_index(pin))
-        .expect("a pinned setting exists");
-    Some(match pin.name.as_str() {
-        "symbol" => match form(pin) {
-            "full" => s.full_symbol().into(),
-            _ => s.symbol().into(),
-        },
-        "settings" => settings_list(g.settings(), Setting::<PlaneGroup>::symbol),
-        "operations" => affine(s.operations()),
-        "generators" => affine(s.generators()),
-        "planeGroup" => plane_group_record(g),
-        _ => return None,
-    })
-}
-
-/// What the plane point group gives for a call of `symcrys/plane` with its key.
-fn point_answer(pin: &ApiPin, p: PlanePointGroup) -> Option<Value> {
-    let s = p
-        .setting(setting_index(pin))
-        .expect("a pinned setting exists");
-    Some(match pin.name.as_str() {
-        "symbol" => match form(pin) {
-            "full" => s.full_symbol().into(),
-            _ => s.symbol().into(),
-        },
-        "settings" => settings_list(p.settings(), Setting::<PlanePointGroup>::symbol),
-        "operations" => linear(s.operations()),
-        "generators" => linear(s.generators()),
-        "pointGroup" => point_group_record(p),
-        _ => return None,
-    })
-}
-
-/// The answer to a pin of `symcrys/plane`, written as symcrys writes it, and the value pinned to
-/// compare it with; `None` for a call this test does not compare.
-fn answer(pin: &ApiPin) -> Option<(Value, Value)> {
-    let text = pin
-        .args
-        .as_ref()
-        .and_then(|a| a.first())
-        .and_then(Value::as_str);
-    let pinned = value(pin).clone();
-    let found = |found: Option<(String, usize)>| {
-        found.map_or(
-            Value::Null,
-            |(key, setting)| json!({ "key": key, "setting": setting }),
-        )
-    };
-    let got = match pin.name.as_str() {
-        "findPlaneGroup" => found(
-            text?
-                .parse::<Setting<PlaneGroup>>()
-                .ok()
-                .map(|s| (s.key().to_string(), s.index())),
-        ),
-        "findPointGroup" => found(
-            text?
-                .parse::<Setting<PlanePointGroup>>()
-                .ok()
-                .map(|s| (s.key().to_string(), s.index())),
-        ),
-        "isPlaneGroupKey" => PlaneGroup::ALL
-            .iter()
-            .any(|g| Some(g.to_string().as_str()) == text)
-            .into(),
-        "isPointGroupKey" => PlanePointGroup::ALL
-            .iter()
-            .any(|p| Some(p.to_string().as_str()) == text)
-            .into(),
-        "planeGroups" => PlaneGroup::ALL
-            .iter()
-            .map(|&g| plane_group_record(g))
-            .collect(),
-        "pointGroups" => PlanePointGroup::ALL
-            .iter()
-            .map(|&p| point_group_record(p))
-            .collect(),
-        "PLANE_GROUP_KEYS" => PlaneGroup::ALL.iter().map(ToString::to_string).collect(),
-        "POINT_GROUP_KEYS" => PlanePointGroup::ALL
-            .iter()
-            .map(ToString::to_string)
-            .collect(),
-        "planeGroup" => {
-            let g = plane_group(text?).expect("a pinned key is a plane group");
-            plane_group_record(g)
-        }
-        _ => {
-            let key = text?;
-            if let Some(g) = plane_group(key) {
-                group_answer(pin, g)?
-            } else {
-                point_answer(pin, plane_point_group(key)?)?
-            }
-        }
-    };
-    Some((got, pinned))
-}
-
-const NAMES: [&str; 14] = [
-    "symbol",
-    "settings",
-    "operations",
-    "generators",
-    "planeGroup",
-    "pointGroup",
-    "findPlaneGroup",
-    "findPointGroup",
-    "isPlaneGroupKey",
-    "isPointGroupKey",
-    "planeGroups",
-    "pointGroups",
-    "PLANE_GROUP_KEYS",
-    "POINT_GROUP_KEYS",
-];
-
-#[test]
-fn every_pinned_call_of_the_plane_catalogue_gives_what_symcrys_gives() {
-    let mut compared = BTreeMap::<String, usize>::new();
-    for pin in api_pins() {
-        if pin.entry != "symcrys/plane" || !NAMES.contains(&pin.name.as_str()) {
-            continue;
-        }
-        let (got, pinned) =
-            answer(&pin).unwrap_or_else(|| panic!("{} {:?} not compared", pin.name, pin.args));
-        assert_eq!(got, pinned, "{} {:?}", pin.name, pin.args);
-        *compared.entry(pin.name.clone()).or_default() += 1;
-    }
-    let expected = [
-        ("symbol", 28),
-        ("settings", 27),
-        ("operations", 28),
-        ("generators", 28),
-        ("planeGroup", 17),
-        ("pointGroup", 10),
-        ("findPlaneGroup", 17),
-        ("findPointGroup", 11),
-        ("isPlaneGroupKey", 17),
-        ("isPointGroupKey", 10),
-        ("planeGroups", 1),
-        ("pointGroups", 1),
-        ("PLANE_GROUP_KEYS", 1),
-        ("POINT_GROUP_KEYS", 1),
-    ];
-    for (name, count) in expected {
-        assert_eq!(compared.get(name), Some(&count), "{name}");
-    }
 }
 
 #[test]

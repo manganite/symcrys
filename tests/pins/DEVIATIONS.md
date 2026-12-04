@@ -168,7 +168,8 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   `PLANE_GROUP_KEYS` and `POINT_GROUP_KEYS` are the keys, their `ALL` and their text forms. A
   setting chosen by its symbol is read together with its group
   (`"31m".parse::<Setting<PlanePointGroup>>()`), where symcrys takes the symbol as the option
-  `setting` of a key. Covered by `crates/symcrys-next/tests/plane_catalogue_pins.rs`.
+  `setting` of a key. Covered by `crates/symcrys-next/tests/api_pins.rs` and
+  `crates/symcrys-next/tests/plane_catalogue_pins.rs`.
 - `describeOperations` of the plane is `describe_operations` of a setting. For a plane group it
   gives an `AffineOperationDescription<2>`: the kind as an `AffineOperationKind`, the data of the
   Seitz symbol of the linear part as an `OperationDescription<2>` (`linear`), and the translation,
@@ -180,6 +181,7 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   space are, by an `OperationDescription<2>` per operation (kind, n, sense and the normal of a
   mirror line); symcrys gives besides the `point` 0,0 and the `direction` of a mirror line, which
   are the location in the plane group of the same operations without translations. Covered by
+  `crates/symcrys-next/tests/api_pins.rs` and
   `crates/symcrys-next/tests/plane_descriptions_pins.rs`.
 - `asymmetricUnit` is `asymmetric_unit` of a setting of a plane group, an `AsymmetricUnit<2>`: the
   inequalities as `Inequality<2>` (coefficients and bound), the vertices exactly, as rationals,
@@ -189,7 +191,7 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   written as ITA's symbols (`a`, `γ`) and read also by the names symcrys gives (`gamma`); the fixed
   angles are a list of pairs `(CellAngle::Gamma, 120.0)` and the non-acute angles `non_acute`,
   where symcrys gives strings, the record `{ gamma: 120 }` and `nonAcute`. Covered by
-  `crates/symcrys-next/tests/plane_cell_pins.rs`.
+  `crates/symcrys-next/tests/api_pins.rs` and `crates/symcrys-next/tests/plane_cell_pins.rs`.
 - `siteSymmetry`, `orbit` and `wyckoffPosition` of a plane group with a `{ point }`, and
   `wyckoffPositions` of a plane group, are `site_symmetry`, `orbit`, `wyckoff_position` and
   `wyckoff_positions` of its setting. Each of the first three takes a point of either of two kinds.
@@ -217,7 +219,8 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
     `Coordinates<2>`, where symcrys gives strings.
   - **Origin.** `originSiteSymmetry` of `planeGroup` is `origin_site_symmetry` of the key.
 
-  Covered by `crates/symcrys-next/tests/plane_points_pins.rs`,
+  Covered by `crates/symcrys-next/tests/api_pins.rs`,
+  `crates/symcrys-next/tests/plane_points_pins.rs`,
   `crates/symcrys-next/tests/plane_points_properties.rs`,
   `crates/symcrys-next/tests/plane_catalogue_pins.rs` and
   `crates/symcrys-next/src/analysis/orbits/plane/tests.rs`.
@@ -234,7 +237,7 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
     kind are a list in lower case (`["pair of parallel edges"]`), where symcrys gives the printed
     name (`Pair of parallel edges`); `CRYSTAL_FORM_TYPES` is `PlaneCrystalFormType::ALL`.
 
-  Covered by `crates/symcrys-next/tests/plane_point_forms_pins.rs`,
+  Covered by `crates/symcrys-next/tests/api_pins.rs`,
   `crates/symcrys-next/tests/plane_point_forms_properties.rs` and
   `crates/symcrys-next/src/analysis/orbits/tests.rs`.
 - A caller's operations of the plane are an `AffineGroup<2>`, closed once modulo ℤ², where symcrys
@@ -269,7 +272,8 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   - **Descriptions.** `describeOperationsOf` is `AffineOp::describe` of each operation, and
     `AffineGroup::describe_operations` of the elements of a group.
 
-  Covered by `crates/symcrys-next/tests/plane_caller_pins.rs`,
+  Covered by `crates/symcrys-next/tests/api_pins.rs`,
+  `crates/symcrys-next/tests/plane_caller_pins.rs`,
   `crates/symcrys-next/tests/plane_caller_properties.rs`,
   `crates/symcrys-next/src/analysis/identification/tests.rs` and
   `crates/symcrys-next/src/analysis/orbits/caller/tests.rs`.
@@ -290,7 +294,8 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
     separately, each against 10⁶, and throws a `RangeError`. The count and the values on the way to
     it are exact; only a coordinate of an element listed that does not fit is `Error::Overflow`.
 
-  Covered by `crates/symcrys-next/tests/plane_elements_pins.rs`,
+  Covered by `crates/symcrys-next/tests/api_pins.rs`,
+  `crates/symcrys-next/tests/plane_elements_pins.rs`,
   `crates/symcrys-next/tests/plane_elements_properties.rs` and
   `crates/symcrys-next/src/analysis/symmetry_elements/tests.rs`.
 - `wyckoffDistances` of a plane group is `wyckoff_distances` of its setting, per coordinate, and
@@ -317,12 +322,12 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
     matrix. A distance that is not zero and rounds to zero is `Error::OutOfRange`. A coordinate of
     any finite size is taken, where symcrys refuses one beyond 10⁶.
 
-  Covered by `crates/symcrys-next/tests/plane_distances_pins.rs`,
+  Covered by `crates/symcrys-next/tests/api_pins.rs`,
   `crates/symcrys-next/tests/plane_distances_properties.rs` and
   `crates/symcrys-next/src/analysis/distances/tests.rs`.
 - `residualOperationsOf` of the plane is `residual_operations_of` of `PointOp<2>`, by the linear
   parts, and gives the indices; symcrys takes the records of a plane group and gives them back with
-  the indices. Covered by `crates/symcrys-next/tests/residual_pins.rs`.
+  the indices. Covered by `crates/symcrys-next/tests/api_pins.rs`.
 - `crystalFamily`, `holohedry`, `latticeSystems` and `latticeBasis` are `CrystalSystem::family`,
   `LatticeSystem::holohedry`, `lattice_systems` of a class or magnetic point group and
   `lattice_basis` of a setting. Their inputs are typed: `holohedry` takes a `LatticeSystem`, so a

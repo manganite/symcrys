@@ -10,6 +10,7 @@
 //! crate's error.
 
 pub mod magnetic;
+pub mod plane;
 pub mod symcrys;
 
 use std::fmt::Display;
@@ -79,10 +80,23 @@ pub fn call(entry: &str, name: &str, args: Option<&[Value]>) -> Option<Answer> {
                 Err(refusal) => Err(refusal),
             }
         }
+        "symcrys/plane" => {
+            // The options first: no export of the plane checks a record before them.
+            let checked = plane::options_of(name).map_or(Ok(()), |(i, keys)| {
+                check_options(name, args.and_then(|a| a.get(i)), keys)
+            });
+            match checked {
+                Ok(()) => plane::call(name, args)?,
+                Err(refusal) => Err(refusal),
+            }
+        }
         _ => return None,
     };
     Some(match reply {
         Ok(value) => Answer::Value(value),
+        Err(Answer::Refused(e)) if entry == "symcrys/plane" => {
+            Answer::Error(plane::message(name, args, &e))
+        }
         Err(Answer::Refused(e)) => Answer::Error(symcrys::message(name, args, &e)),
         Err(answer) => answer,
     })

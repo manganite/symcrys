@@ -1,8 +1,6 @@
-//! The residual operations give what symcrys gives: every `residualOperationsOf` pin of the plane,
-//! by the indices of the kept operations, a pinned error being a kept set that is not closed
-//! (`Error::NotClosed`). The entry points `symcrys` and `symcrys/magnetic` are replayed by
-//! `api_pins.rs`; a set of a crystal class that is not closed is refused here with the typed
-//! error and the operations symcrys names.
+//! A kept set of operations of a crystal class that is not closed is refused with the typed error
+//! (`Error::NotClosed`) and the operations symcrys names in its pinned message. Every pin of
+//! `residualOperationsOf` is replayed by `api_pins.rs`.
 
 mod common;
 
@@ -67,58 +65,4 @@ fn a_kept_set_of_a_crystal_class_that_is_not_closed_is_refused_naming_the_operat
         n += 1;
     }
     assert_eq!(n, 1);
-}
-
-fn plane_matrix(v: &Value) -> [[i64; 2]; 2] {
-    std::array::from_fn(|i| std::array::from_fn(|j| v[i][j].as_i64().unwrap()))
-}
-
-#[test]
-fn every_pinned_residual_operation_of_the_plane_is_that_of_symcrys() {
-    // symcrys takes operations with their translations and keeps the records; the crate decides by
-    // the linear parts, as symcrys does, and gives the indices.
-    let mut n = 0;
-    for pin in api_pins()
-        .iter()
-        .filter(|p| p.name == "residualOperationsOf" && p.entry == "symcrys/plane")
-    {
-        let args = pin.args.as_ref().unwrap();
-        let basis: [[f64; 2]; 2] =
-            std::array::from_fn(|i| std::array::from_fn(|j| args[1][i][j].as_f64().unwrap()));
-        let lattice = Lattice::new(Matrix::new(basis)).unwrap();
-        let ops: Vec<PointOp<2>> = args[0]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|o| {
-                PointOp::new(Matrix::new(plane_matrix(&o["matrix"])), (), NonMagnetic).unwrap()
-            })
-            .collect();
-        let got = residual_operations_of(&ops, &lattice, Tolerance::default());
-        match &pin.outcome {
-            Outcome::Value(v) => {
-                let pinned: Vec<usize> = v["indices"]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .map(|i| usize::try_from(i.as_u64().unwrap()).unwrap())
-                    .collect();
-                assert_eq!(got, Ok(pinned), "{args:?}");
-            }
-            Outcome::Error { message, .. } => {
-                let named = named_operations(message);
-                let Err(Error::NotClosed {
-                    left,
-                    right,
-                    product,
-                }) = got
-                else {
-                    panic!("{got:?}")
-                };
-                assert_eq!(vec![left, right, product], named, "{args:?}");
-            }
-        }
-        n += 1;
-    }
-    assert_eq!(n, 18);
 }
