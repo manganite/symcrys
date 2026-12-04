@@ -368,6 +368,8 @@ fn the_layer_refuses_options_symcrys_refuses_and_reads_the_others_through_the_cr
 #[test]
 fn the_magnetic_layer_takes_time_reversal_and_reads_options_as_the_crystal_classes_do() {
     let identity = json!([[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+    let call =
+        |name: &str, args: Value| compat::call("symcrys", name, Some(args.as_array().unwrap()));
     let magnetic = |name: &str, args: Value| {
         compat::call("symcrys/magnetic", name, Some(args.as_array().unwrap()))
     };
@@ -421,7 +423,52 @@ fn the_magnetic_layer_takes_time_reversal_and_reads_options_as_the_crystal_class
                 .into()
         ))
     );
-    // A Voigt array of a named property without factors is the recorded deviation.
+    // The fields and matrices of the records before their time reversal, as symcrys checks them.
+    assert_eq!(
+        magnetic(
+            "pointGroupOf",
+            json!([[{ "cartesian": identity, "foo": 1 }]])
+        ),
+        Some(Answer::Error(
+            "Operation 0 has the unknown field \"foo\" (it takes matrix, cartesian, timeReversal)"
+                .into()
+        ))
+    );
+    // A time parity of another convention, with the name it stands for.
+    assert_eq!(
+        magnetic(
+            "tensorForm",
+            json!(["1", { "rank": 1, "kind": "polar", "timeParity": "c", "intrinsic": "none" }])
+        ),
+        Some(Answer::Error(
+            "The time parity of a tensor is 'even' or 'odd', not \"c\" ('c' is 'odd')".into()
+        ))
+    );
+    // A magnetic key where a crystal class is asked for.
+    assert!(matches!(
+        call("pointGroup", json!(["4'"])),
+        Some(Answer::Error(m)) if m.starts_with("\"4'\" is a magnetic point group, not a crystal class")
+    ));
+    // A matrix W of a changed operation that is not unimodular.
+    assert_eq!(
+        magnetic(
+            "changeOfCoordinates",
+            json!([{ "linearPart": identity }, { "operations": [
+                { "matrix": [[2, 0, 0], [0, 1, 0], [0, 0, 1]] }
+            ] }])
+        ),
+        Some(Answer::Error(
+            "changeOfCoordinates: the matrix W of operation 0 has det W = ±1, not \
+             [[2,0,0],[0,1,0],[0,0,1]]"
+                .into()
+        ))
+    );
+    // A Voigt array of a named property without factors is the recorded deviation, where the
+    // crate answers with them; where it refuses, its refusal is the answer.
+    assert!(matches!(
+        magnetic("toVoigt", json!([[1, 2, 3], "piezomagnetic"])),
+        Some(Answer::Error(_))
+    ));
     assert_eq!(
         magnetic("toVoigt", json!([vec![0; 27], "piezomagnetic"])),
         Some(Answer::Deviation("A tensor is a value checked once"))

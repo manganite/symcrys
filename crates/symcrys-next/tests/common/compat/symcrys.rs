@@ -1165,7 +1165,8 @@ fn change_of_coordinates(transformation: &Value, quantities: &Value, options: &V
                     Matrix::new(integer_matrix::<3>(field(o, "matrix"))?),
                     Vector::new([w[0], w[1], w[2]]),
                     NonMagnetic,
-                )?;
+                )
+                .map_err(|e| unimodular(e, WHO, n, field(o, "matrix")))?;
                 let changed = op.transformed(&change)?;
                 Ok(json!({
                     "matrix": changed.linear_part().rows(),
@@ -1175,6 +1176,18 @@ fn change_of_coordinates(transformation: &Value, quantities: &Value, options: &V
             .collect::<Result<Value, Answer>>()?;
     }
     Ok(out)
+}
+
+/// A matrix W of a changed operation that is not unimodular, with symcrys's message; any other
+/// refusal as it is.
+pub(super) fn unimodular(e: Error, who: &str, n: usize, matrix: &Value) -> Answer {
+    match e {
+        Error::NotUnimodular { .. } => Answer::Error(format!(
+            "{who}: the matrix W of operation {n} has det W = ±1, not {}",
+            js_json(matrix)
+        )),
+        e => e.into(),
+    }
 }
 
 /// The message symcrys gives where the crate refuses a call: formatted from the data of the error

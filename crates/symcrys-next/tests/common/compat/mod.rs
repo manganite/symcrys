@@ -527,7 +527,24 @@ pub fn key<K: PointFamily>(v: &Value) -> Result<K, Answer>
 where
     Setting<K>: FromStr<Err = Error>,
 {
-    let unknown = || refuse(format!("Unknown point group key: {}", js_json(v)));
+    let unknown = || {
+        // A magnetic key where a crystal class is asked for (symcrys `classKey`).
+        let magnetic = v.as_str().is_some_and(|t| {
+            std::any::TypeId::of::<K>() == std::any::TypeId::of::<CrystalClass>()
+                && t.parse::<MagneticPointGroup>()
+                    .is_ok_and(|g| g.to_string() == t)
+        });
+        if magnetic {
+            refuse(format!(
+                "{} is a magnetic point group, not a crystal class: the crystallographic API has \
+                 no time reversal; use the magnetic API ('symcrys/magnetic', in Python \
+                 symcrys.magnetic)",
+                js_json(v)
+            ))
+        } else {
+            refuse(format!("Unknown point group key: {}", js_json(v)))
+        }
+    };
     let t = v.as_str().ok_or_else(unknown)?;
     let k: K = t.parse().map_err(|_| unknown())?;
     if k.to_string() == t {

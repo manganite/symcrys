@@ -9,12 +9,12 @@ use symcrys_next::magnetic::{
 use symcrys_next::{
     AffineOp, CartesianGroup, CartesianOp, CatalogueKey, CoordinateChange, CrystalClass,
     IntrinsicSymmetry, Lattice, Magnetic, Matrix, PointOp, Rational, Setting, Tensor, TensorKind,
-    TensorRank, TensorSpec, Tolerance, Vector, residual_operations_of,
+    TensorRank, TensorSpec, Tolerance, Vector, VoigtFactor, residual_operations_of,
 };
 
 use super::symcrys::{
     DirectionInput, cartesian_description, description, direction_input, factors, float, form,
-    orbit_entries, rotation, site, symmetry_position, tensor, voigt, voigt_value,
+    orbit_entries, rotation, site, symmetry_position, tensor, unimodular, voigt, voigt_value,
 };
 use super::{
     Answer, Reply, arg, axes_name, check_fields, count, crystal_system_name, field, integer_matrix,
@@ -355,24 +355,43 @@ fn cartesian_operations(
     v: &Value,
     who: Option<&str>,
 ) -> Result<Vec<CartesianOp<Magnetic>>, Answer> {
-    list(v)?
+    let records = list(v)?;
+    let reversals = |records: &[Value]| -> Result<Vec<Magnetic>, Answer> {
+        records
+            .iter()
+            .enumerate()
+            .map(|(i, o)| match who {
+                None => required_time_reversal(o, i),
+                Some(who) => optional_time_reversal(o, i, who),
+            })
+            .collect()
+    };
+    // `orbitOf` checks the time reversal first, the others the records and their matrices.
+    let early = if who == Some("orbitOf") {
+        Some(reversals(records)?)
+    } else {
+        None
+    };
+    let matrices = records
         .iter()
         .enumerate()
         .map(|(i, o)| {
-            let reversal = match who {
-                None => required_time_reversal(o, i)?,
-                Some(who) => optional_time_reversal(o, i, who)?,
-            };
             check_fields(
                 o,
                 &["matrix", "cartesian", "timeReversal"],
                 &format!("Operation {i}"),
             )?;
-            Ok(CartesianOp::new(
-                matrix::<3>(field(o, "cartesian"))?,
-                reversal,
-            )?)
+            matrix::<3>(field(o, "cartesian"))
         })
+        .collect::<Result<Vec<_>, Answer>>()?;
+    let reversals = match early {
+        Some(r) => r,
+        None => reversals(records)?,
+    };
+    matrices
+        .into_iter()
+        .zip(reversals)
+        .map(|(m, t)| Ok(CartesianOp::new(m, t)?))
         .collect()
 }
 
@@ -503,21 +522,27 @@ fn spec(v: &Value) -> Result<MagneticTensorSpec, Answer> {
             "Unknown field {first} of a tensor specification (rank, kind, timeParity, intrinsic)"
         )));
     }
+    // In symcrys's order: rank, kind, time parity, intrinsic symmetry.
+    let rank = TensorRank::new(count(field(v, "rank"))?)?;
+    let kind = text(field(v, "kind"))?.parse::<TensorKind>()?;
+    let parity = match v.get("timeParity") {
+        Some(Value::String(p)) if p == "even" || p == "odd" => p.parse()?,
+        other => {
+            let hint = match other.and_then(Value::as_str) {
+                Some("i") => " ('i' is 'even')",
+                Some("c") => " ('c' is 'odd')",
+                _ => "",
+            };
+            return Err(refuse(format!(
+                "The time parity of a tensor is 'even' or 'odd', not {}{hint}",
+                shown(other)
+            )));
+        }
+    };
+    let intrinsic = text(field(v, "intrinsic"))?.parse::<IntrinsicSymmetry>()?;
     Ok(MagneticTensorSpec::new(
-        TensorSpec::new(
-            TensorRank::new(count(field(v, "rank"))?)?,
-            text(field(v, "kind"))?.parse::<TensorKind>()?,
-            text(field(v, "intrinsic"))?.parse::<IntrinsicSymmetry>()?,
-        )?,
-        match v.get("timeParity") {
-            Some(Value::String(p)) => p.parse()?,
-            other => {
-                return Err(refuse(format!(
-                    "The time parity of a tensor is 'even' or 'odd', not {}",
-                    shown(other)
-                )));
-            }
-        },
+        TensorSpec::new(rank, kind, intrinsic)?,
+        parity,
     ))
 }
 
@@ -526,9 +551,11 @@ fn tensor_form(k: &Value, s: &Value, options: &Value) -> Reply {
     Ok(form(setting.tensor_form(spec(s)?)))
 }
 
+/// The specification first, then the operations, as symcrys reads them.
 fn tensor_form_of(ops: &Value, s: &Value, options: &Value) -> Reply {
+    let spec = spec(s)?;
     let g = group(ops, options)?;
-    Ok(form(g.tensor_form(spec(s)?)?))
+    Ok(form(g.tensor_form(spec)?))
 }
 
 /// The tensor properties with their specifications and time parities, as symcrys writes
@@ -564,8 +591,10 @@ fn allows_property(k: &Value, name: &Value) -> Reply {
     ))
 }
 
+/// The property first, then the operations, as symcrys reads them.
 fn allows_property_of(ops: &Value, name: &Value, options: &Value) -> Reply {
-    Ok(json!(group(ops, options)?.allows_property(property(name)?)))
+    let property = property(name)?;
+    Ok(json!(group(ops, options)?.allows_property(property)))
 }
 
 /// A rotation does not depend on the time parity: the tensor of the specification without it.
@@ -596,18 +625,32 @@ fn rotate_tensors(ts: &Value, r: &Value, s: &Value, options: &Value) -> Reply {
         .collect()
 }
 
-/// A Voigt array of a named property without factors: symcrys supplies the factors of the property
-/// (`[2]` for `piezomagnetic`), the crate takes them always (a recorded deviation).
-fn factors_supplied(s: &Value, options: &Value) -> Option<Answer> {
-    let named = s.as_str()?.parse::<MagneticTensorProperty>().ok()?;
-    (field(options, "factors").is_null() && named.voigt_factors().is_some())
-        .then_some(Answer::Deviation("A tensor is a value checked once"))
+/// The factors of a named property where the options leave them out: symcrys supplies them (`[2]`
+/// for `piezomagnetic`), the crate takes them always, so that an answer with them is the recorded
+/// deviation.
+fn supplied_factors(s: &Value, options: &Value) -> Option<&'static [VoigtFactor]> {
+    if options.get("factors").is_some() {
+        return None;
+    }
+    s.as_str()?
+        .parse::<MagneticTensorProperty>()
+        .ok()?
+        .voigt_factors()
+}
+
+/// The deviation where the crate answers with the supplied factors, its refusal where it does not.
+fn deviation_with(answer: Reply) -> Reply {
+    answer.and(Err(Answer::Deviation("A tensor is a value checked once")))
 }
 
 fn to_voigt(t: &Value, s: &Value, options: &Value) -> Reply {
-    if let Some(deviation) = factors_supplied(s, options) {
-        return Err(deviation);
+    if let Some(supplied) = supplied_factors(s, options) {
+        return deviation_with(to_voigt_with(t, s, options, supplied));
     }
+    to_voigt_with(t, s, options, &factors(options)?)
+}
+
+fn to_voigt_with(t: &Value, s: &Value, options: &Value, factors: &[VoigtFactor]) -> Reply {
     let spec = spec(s)?.spec();
     let t = Tensor::new(
         spec,
@@ -617,19 +660,18 @@ fn to_voigt(t: &Value, s: &Value, options: &Value) -> Reply {
             .collect::<Result<Vec<f64>, Answer>>()?,
         tolerance(options)?,
     )?;
-    Ok(voigt_value(&t.to_voigt(&factors(options)?)?))
+    Ok(voigt_value(&t.to_voigt(factors)?))
 }
 
 fn from_voigt(v: &Value, s: &Value, options: &Value) -> Reply {
-    if let Some(deviation) = factors_supplied(s, options) {
-        return Err(deviation);
+    if let Some(supplied) = supplied_factors(s, options) {
+        return deviation_with(from_voigt_with(v, s, options, supplied));
     }
-    let t = Tensor::from_voigt(
-        spec(s)?.spec(),
-        &voigt(v)?,
-        &factors(options)?,
-        tolerance(options)?,
-    )?;
+    from_voigt_with(v, s, options, &factors(options)?)
+}
+
+fn from_voigt_with(v: &Value, s: &Value, options: &Value, factors: &[VoigtFactor]) -> Reply {
+    let t = Tensor::from_voigt(spec(s)?.spec(), &voigt(v)?, factors, tolerance(options)?)?;
     Ok(json!(t.components()))
 }
 
@@ -704,7 +746,8 @@ fn change_of_coordinates(transformation: &Value, quantities: &Value, options: &V
                     Matrix::new(integer_matrix::<3>(field(o, "matrix"))?),
                     Vector::new([w[0], w[1], w[2]]),
                     optional_time_reversal(o, n, WHO)?,
-                )?;
+                )
+                .map_err(|e| unimodular(e, WHO, n, field(o, "matrix")))?;
                 let changed = op.transformed(&change)?;
                 let mut v = json!({
                     "matrix": changed.linear_part().rows(),
