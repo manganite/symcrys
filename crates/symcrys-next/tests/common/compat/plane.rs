@@ -691,18 +691,6 @@ fn beyond_index(reply: &Reply, input: &Value, what: &str) -> Reply {
     }
 }
 
-/// Whether a point in floating point lies, for a position of the setting, within rounding of the
-/// tolerance: there the crate's exact decision and symcrys's in doubles can differ. The distances
-/// are the crate's, per coordinate, as the tolerance measures them.
-fn at_the_boundary(s: Setting<PlaneGroup>, x: [f64; 2], t: Tolerance<Points>) -> bool {
-    let rounding = 8.0 * f64::EPSILON * (1.0 + x[0].abs().max(x[1].abs()));
-    s.wyckoff_distances(Vector::new(x)).is_ok_and(|distances| {
-        distances
-            .iter()
-            .any(|d| (d.distance - t.value()).abs() <= rounding)
-    })
-}
-
 /// `siteSymmetry`, `orbit` and `wyckoffPosition` of a key: of a point under a plane group, of a
 /// direction or an edge under a plane point group, checked in symcrys's order (`readKeyInput`).
 fn site(who: &str, k: &Value, input: &Value, options: &Value) -> Reply {
@@ -741,7 +729,7 @@ fn site(who: &str, k: &Value, input: &Value, options: &Value) -> Reply {
                 _ => s.wyckoff_position_with(point, t).map(affine_position),
             };
             let reply = reply.map_err(Answer::from)?;
-            if x.iter().any(|c| c.abs() > MAX_COORDINATE) || at_the_boundary(s, x, t) {
+            if x.iter().any(|c| c.abs() > MAX_COORDINATE) {
                 return Err(Answer::Deviation(deviation::POINTS));
             }
             Ok(reply)
@@ -815,48 +803,14 @@ fn apart(p: &Vector<Rational, 2>, q: &Vector<Rational, 2>) -> symcrys_next::Resu
     Ok(largest)
 }
 
-/// Whether two points of a position are exactly equally near the given point x, measured per
-/// coordinate: an operation of the site symmetry of x maps the point of a position the crate names
-/// onto another point of the position, modulo the lattice, as near to x. symcrys names one of
-/// them by the order of its loops, the crate the least. Points, distances and images are the
-/// crate's, exact.
-fn tie(s: Setting<PlaneGroup>, x: [f64; 2]) -> symcrys_next::Result<bool> {
-    let q = Vector::new([Rational::from_f64(x[0])?, Rational::from_f64(x[1])?]);
-    let site = s.site_symmetry(q)?;
-    for d in s.wyckoff_distances(q)? {
-        for &i in &site.operations {
-            let image = s.operations()[i].point(&d.point)?;
-            let other = image.map(Rational::fract) != d.point.map(Rational::fract);
-            if other && apart(&q, &image)? == d.distance {
-                return Ok(true);
-            }
-        }
-    }
-    Ok(false)
-}
-
-/// Whether symcrys's reduction of the basis in doubles (Lagrange and Gauss) needs in its first
-/// step a multiple of the shorter edge beyond 2⁵³, a·b/(a·a) from the crate's metric: symcrys
-/// refuses such a basis as too oblique.
-fn too_oblique(l: &Lattice<2>) -> bool {
-    l.metric().is_ok_and(|g| {
-        let g = g.rows();
-        let shorter = g[0][0].min(g[1][1]);
-        (g[0][1] / shorter).abs() >= 2f64.powi(53)
-    })
-}
-
 fn wyckoff_distances(k: &Value, input: &Value, options: &Value) -> Reply {
     const WHO: &str = "wyckoffDistances";
     let g = only_group(k, WHO)?;
     let t: Tolerance<Metric> = tolerance(options)?;
     let s = g.default_setting();
     let mut with = WyckoffDistanceOptions::default().tolerance(t);
-    let mut oblique = false;
     if let Some(b) = options.get("basis") {
-        let l = basis(b, WHO)?;
-        oblique = too_oblique(&l);
-        with = with.basis(l);
+        with = with.basis(basis(b, WHO)?);
     }
     let point = match input.as_object() {
         Some(o) if o.len() == 1 && o.contains_key("point") => &o["point"],
@@ -880,9 +834,7 @@ fn wyckoff_distances(k: &Value, input: &Value, options: &Value) -> Reply {
     let distances = s
         .wyckoff_distances_with(Vector::new(x), &with)
         .map_err(|e| kept(e, g, s, options, t))?;
-    // A tie is decided per coordinate; with a basis the distances are Euclidean.
-    let tied = options.get("basis").is_none() && tie(s, x).unwrap_or(false);
-    if oblique || tied || x.iter().any(|c| c.abs() > MAX_COORDINATE) {
+    if x.iter().any(|c| c.abs() > MAX_COORDINATE) {
         return Err(Answer::Deviation(deviation::DISTANCES));
     }
     Ok(distances.iter().map(distance_record).collect())

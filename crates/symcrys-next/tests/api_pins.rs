@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
 use common::compat::{self, Answer};
-use common::pins::{Outcome, api_pins};
+use common::pins::{ApiPin, Outcome, api_pins};
 use serde_json::{Value, json};
 
 /// The entry points the layer maps.
@@ -31,9 +31,66 @@ const DEVIATIONS: [(&str, &str, usize); 8] = [
     ("symcrys/plane", "CRYSTAL_FORM_TYPES", 1),
     ("symcrys/plane", "orbit", 1),
     ("symcrys/plane", "siteSymmetry", 1),
-    ("symcrys/plane", "wyckoffDistances", 8),
+    ("symcrys/plane", "wyckoffDistances", 5),
     ("symcrys/plane", "wyckoffPosition", 1),
 ];
+
+/// The pins whose answer differs from the pinned one as `tests/pins/DEVIATIONS.md` records for
+/// these inputs: entry point, export, arguments, the first words of the entry. Each must differ;
+/// every other pin of the export is compared.
+const PIN_DEVIATIONS: [(&str, &str, &str, &str); 8] = [
+    (
+        "symcrys/plane",
+        "siteSymmetry",
+        r#"["p4gm",{"point":[0.50008,0.00006]},{"tolerance":0.00001}]"#,
+        POINTS,
+    ),
+    (
+        "symcrys/plane",
+        "orbit",
+        r#"["p4gm",{"point":[0.50008,0.00006]},{"tolerance":0.00001}]"#,
+        POINTS,
+    ),
+    (
+        "symcrys/plane",
+        "wyckoffPosition",
+        r#"["p4gm",{"point":[0.50008,0.00006]},{"tolerance":0.00001}]"#,
+        POINTS,
+    ),
+    (
+        "symcrys/plane",
+        "wyckoffDistances",
+        r#"["p4mm",{"point":[0.5,0]}]"#,
+        DISTANCES,
+    ),
+    (
+        "symcrys/plane",
+        "wyckoffDistances",
+        r#"["p31m",{"point":[0.5,0]}]"#,
+        DISTANCES,
+    ),
+    (
+        "symcrys/plane",
+        "wyckoffDistances",
+        r#"["p6",{"point":[0.5,0]}]"#,
+        DISTANCES,
+    ),
+    (
+        "symcrys/plane",
+        "wyckoffDistances",
+        r#"["p6mm",{"point":[0.5,0]}]"#,
+        DISTANCES,
+    ),
+    (
+        "symcrys/plane",
+        "wyckoffDistances",
+        r#"["p2",{"point":[0.1,0.2]},{"basis":[[1e-10,1000000],[0,1000000]]}]"#,
+        DISTANCES,
+    ),
+];
+const POINTS: &str =
+    "`siteSymmetry`, `orbit` and `wyckoffPosition` of a plane group with a `{ point }`";
+const DISTANCES: &str = "`wyckoffDistances` of a plane group is `wyckoff_distances` of its setting";
 
 /// The pins the public API gives no answer for: entry point, export, number of pins.
 const UNSUPPORTED: [(&str, &str, usize); 0] = [];
@@ -45,6 +102,58 @@ struct Counts {
     deviation: usize,
     unsupported: usize,
     disagree: usize,
+}
+
+/// The entry of `tests/pins/DEVIATIONS.md` that records the difference of this pin, where it is
+/// listed in [`PIN_DEVIATIONS`].
+fn pin_deviation(pin: &ApiPin) -> Option<&'static str> {
+    let args = serde_json::Value::from(pin.args.clone()?);
+    PIN_DEVIATIONS
+        .iter()
+        .find(|(entry, name, given, _)| {
+            *entry == pin.entry
+                && *name == pin.name
+                && serde_json::from_str::<serde_json::Value>(given)
+                    .ok()
+                    .as_ref()
+                    == Some(&args)
+        })
+        .map(|&(.., cited)| cited)
+}
+
+/// How the answer to a pin compares with it.
+enum Verdict {
+    Agree,
+    Deviation(&'static str),
+    Unsupported(&'static str),
+    Disagree(String),
+}
+
+/// The verdict on the answer to a pin: a deviation or an unsupported pin as the layer answers it,
+/// a pin of [`PIN_DEVIATIONS`] that differs, or the comparison with the pinned outcome.
+fn verdict(pin: &ApiPin, answer: Answer) -> Verdict {
+    match (answer, pin_deviation(pin)) {
+        (Answer::Deviation(entry), _) => Verdict::Deviation(entry),
+        (Answer::Unsupported(why), _) => Verdict::Unsupported(why),
+        (got, listed) if compat::agree(&got, &pin.outcome) => match listed {
+            None => Verdict::Agree,
+            Some(_) => Verdict::Disagree(format!("{} {}: listed, but agrees", pin.entry, pin.name)),
+        },
+        (_, Some(entry)) => Verdict::Deviation(entry),
+        (got, None) => {
+            let pinned = match &pin.outcome {
+                Outcome::Value(v) => v.to_string(),
+                Outcome::Error { class, message } => format!("{class}: {message}"),
+            };
+            let args = pin.args.as_ref().map_or_else(String::new, |a| {
+                serde_json::Value::from(a.clone()).to_string()
+            });
+            Verdict::Disagree(format!(
+                "{} {} {args}\n  got:    {got:?}\n  pinned: {pinned}",
+                pin.entry, pin.name
+            ))
+        }
+    }
 }
 
 #[test]
@@ -71,34 +180,22 @@ fn every_pin_of_a_mapped_entry_point_agrees_or_is_listed() {
             failures.push(format!("{} {}: not mapped", pin.entry, pin.name));
             continue;
         };
-        match answer {
-            Answer::Deviation(entry) => {
+        match verdict(pin, answer) {
+            Verdict::Agree => c.agree += 1,
+            Verdict::Deviation(entry) => {
                 c.deviation += 1;
                 cited.insert(entry);
             }
-            Answer::Unsupported(why) => {
+            Verdict::Unsupported(why) => {
                 c.unsupported += 1;
                 reasons
                     .entry((&pin.entry, &pin.name))
                     .or_default()
                     .insert(why);
             }
-            got if compat::agree(&got, &pin.outcome) => c.agree += 1,
-            got => {
+            Verdict::Disagree(failure) => {
                 c.disagree += 1;
-                let pinned = match &pin.outcome {
-                    Outcome::Value(v) => v.to_string(),
-                    Outcome::Error { class, message } => format!("{class}: {message}"),
-                };
-                failures.push(format!(
-                    "{} {} {}\n  got:    {got:?}\n  pinned: {pinned}",
-                    pin.entry,
-                    pin.name,
-                    pin.args
-                        .as_ref()
-                        .map_or_else(String::new, |a| serde_json::Value::from(a.clone())
-                            .to_string()),
-                ));
+                failures.push(failure);
             }
         }
     }
@@ -885,27 +982,16 @@ fn the_plane_layer_answers_the_recorded_deviation_for_points_directions_and_elem
         &json!(["4mm", { "uv": [4_503_599_627_370_496_i64, 1] }]),
         DIRECTIONS,
     );
-    // A point within rounding of the boundary of its tolerance, decided exactly.
-    deviates(
-        "wyckoffPosition",
-        &json!(["p4gm", { "point": [0.50008, 0.00006] }, { "tolerance": 1e-5 }]),
-        POINTS,
-    );
     // A box that meets more elements than the bound, which symcrys counts otherwise.
     deviates(
         "symmetryElements",
         &json!(["p2", { "box": [[0, 0], [1e4, 1e4]] }]),
         ELEMENTS,
     );
-    // Points of a position equally near, where the crate names the least, also where symcrys
-    // names the same point; a point with one nearest point of each position is answered.
-    deviates(
-        "wyckoffDistances",
-        &json!(["p4mm", { "point": [0.25, 0] }]),
-        DISTANCES,
-    );
+    // Points of a position equally near are answered: the crate names the least, and the pins
+    // where symcrys names another are listed in `PIN_DEVIATIONS`.
     assert!(matches!(
-        plane("wyckoffDistances", &json!(["p3", { "point": [0.5, 0] }])),
+        plane("wyckoffDistances", &json!(["p4mm", { "point": [0.25, 0] }])),
         Some(Answer::Value(_))
     ));
 }
