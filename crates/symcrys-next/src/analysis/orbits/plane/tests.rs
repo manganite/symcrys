@@ -105,10 +105,15 @@ fn a_point_outside_the_cell_is_taken_modulo_the_lattice() {
     let far = p4mm.site_symmetry(Vector::new([2.5, -7.0])).unwrap();
     assert_eq!(far.point, Vector::new([0.5, 0.0]));
     assert_eq!(far.multiplicity, 2);
-    // Beyond 2⁵³ a double is an integer: the point is the origin.
+    // From 2⁵² on a double is an integer, so that such a coordinate is 0 modulo the lattice:
+    // here both are, and the point is the origin; with one of them, the other is kept.
     let huge = p4mm.site_symmetry(Vector::new([1e300, -3e17])).unwrap();
     assert_eq!(huge.point, Vector::new([0.0, 0.0]));
     assert_eq!(huge.multiplicity, 1);
+    let one = p4mm
+        .site_symmetry(Vector::new([4_503_599_627_370_497.0, 0.3]))
+        .unwrap();
+    assert_eq!(one.point, Vector::new([0.0, 0.3]));
     // A number just below 0 is 0 modulo the lattice, not 1.
     let below = p4mm.site_symmetry(Vector::new([-1e-17, -5e-324])).unwrap();
     assert_eq!(below.point, Vector::new([0.0, 0.0]));

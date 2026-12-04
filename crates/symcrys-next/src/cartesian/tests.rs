@@ -577,4 +577,38 @@ fn directions_at_the_ends_of_the_range_and_the_tolerance_are_answered() {
         .unwrap();
     assert_eq!(site.operations, vec![0]);
     assert!(site.general && site.multiplicity == 1);
+    let orbit = one
+        .orbit(
+            &crate::math::Vector::new([0.0, 0.0, 1.0]),
+            Tolerance::default(),
+        )
+        .unwrap();
+    assert_eq!(orbit.len(), 1);
+    assert_eq!(orbit[0].operations, vec![0]);
+}
+
+#[test]
+fn the_first_element_of_an_orbit_carries_the_site_symmetry_at_a_large_tolerance() {
+    // symcrys's `orbitOf` normalises the direction twice and gives here the first coset [0, 16]
+    // where its `siteSymmetryOf` gives [0, 12].
+    let g = CartesianGroup::new(
+        CrystalClass::Bar43M
+            .default_setting()
+            .cartesian_operations(),
+        Tolerance::default(),
+    )
+    .unwrap();
+    for (d, t) in [
+        ([-0.875, -0.5, -0.125], 0.3),
+        ([-0.875, -0.5, -0.125], 0.5),
+        ([-0.875, -0.5, 0.125], 0.3),
+    ] {
+        let v = crate::math::Vector::new(d);
+        let t = Tolerance::new(t).unwrap();
+        let site = g.site_symmetry(&v, t).unwrap();
+        let orbit = g.orbit(&v, t).unwrap();
+        assert_eq!(site.operations, [0, 12], "{d:?}");
+        assert_eq!(orbit[0].operations, site.operations, "{d:?}");
+        assert_eq!(orbit.len(), site.multiplicity);
+    }
 }

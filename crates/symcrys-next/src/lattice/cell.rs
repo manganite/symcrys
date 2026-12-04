@@ -113,7 +113,8 @@ impl CellAngles {
 
     /// Whether the angles belong to a cell, as [`is_cell`](Self::is_cell), whose V/(abc) is at
     /// least `min_volume_ratio` (from 0 to 1): a limit an application sets to avoid nearly flat
-    /// cells. The ratio is checked before the angles.
+    /// cells. The angles are checked to be finite first, then the ratio, then the range of the
+    /// angles, so that a ratio outside `[0, 1]` is refused also for angles of no cell.
     ///
     /// # Errors
     ///
@@ -613,6 +614,30 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_ratio_outside_zero_to_one_is_refused_also_for_angles_of_no_cell() {
+        // symcrys's `isValidCell` gives false here: it checks the range of the angles first.
+        let flat = CellAngles {
+            alpha: 180.0,
+            beta: 90.0,
+            gamma: 90.0,
+        };
+        assert!(matches!(
+            flat.is_cell_with_volume_ratio(1.5),
+            Err(Error::InvalidInput { .. })
+        ));
+        assert_eq!(flat.is_cell_with_volume_ratio(0.5), Ok(false));
+        // An angle that is not finite is refused first, on both sides.
+        let nan = CellAngles {
+            alpha: f64::NAN,
+            ..flat
+        };
+        assert!(matches!(
+            nan.is_cell_with_volume_ratio(1.5),
+            Err(Error::NotFinite { .. })
+        ));
     }
 
     #[test]
