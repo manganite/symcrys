@@ -1170,16 +1170,22 @@ fn the_plane_layer_answers_the_recorded_deviation_for_settings_bounds_and_boxes(
         ),
         Some(Answer::Value(_))
     ));
-    // Boxes symcrys refuses by its estimates or its safe integers, and a corner the crate cannot
-    // read exactly; a box within them is answered.
-    for b in [
-        json!([[0, 0], [0, 250_000]]),
-        json!([[1e17, 1e17], [1e17, 1e17]]),
-        json!([[9e15, 0], [9e15, 0]]),
-        json!([[1e-320, 0], [1, 1]]),
-    ] {
+    // Boxes symcrys refuses by its estimates, and a corner the crate cannot read exactly; a box
+    // within them is answered.
+    for b in [json!([[0, 0], [0, 250_000]]), json!([[1e-320, 0], [1, 1]])] {
         deviates("symmetryElements", &json!(["p2", { "box": b }]), ELEMENTS);
     }
+    // A box where symcrys's exact arithmetic leaves the safe integers, which DEVIATIONS.md records,
+    // is answered with the elements, so that a pin of it shows as a disagreement.
+    let far = plane(
+        "symmetryElements",
+        &json!(["p2", { "box": [[1e17, 1e17], [1e17, 1e17]] }]),
+    );
+    let one = json!({ "rotationPoints": [{ "n": 2, "point": [1e17, 1e17] }], "lines": [] });
+    assert!(
+        matches!(&far, Some(Answer::Value(v)) if compat::same(v, &one)),
+        "{far:?}"
+    );
     deviates(
         "symmetryElements",
         &json!(["pm", { "box": [[0, 0], [2e6, 0]] }]),
@@ -1354,5 +1360,104 @@ fn the_plane_layer_reads_a_callers_matrices_as_symcrys_reads_them() {
         "siteSymmetryOf",
         &args,
         "Determinant 2 is not ±1: [[2,0],[0,1]]",
+    );
+}
+
+#[test]
+fn the_point_group_layers_answer_the_recorded_deviation_for_a_tolerance_of_directions() {
+    let identity = json!([[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+    let recorded = common::read("tests/pins/DEVIATIONS.md");
+    assert!(recorded.contains(compat::CARTESIAN_DEVIATION));
+    // A tolerance from 0.1 to below 1: symcrys takes it for directions, the crate refuses it for
+    // the operations of the group.
+    for (entry, record) in [
+        ("symcrys", json!({ "cartesian": identity })),
+        (
+            "symcrys/magnetic",
+            json!({ "cartesian": identity, "timeReversal": false }),
+        ),
+    ] {
+        for name in ["siteSymmetryOf", "orbitOf"] {
+            let args = json!([[record], [1, 0, 0], { "tolerance": 0.5 }]);
+            assert_eq!(
+                compat::call(entry, name, Some(args.as_array().unwrap())),
+                Some(Answer::Deviation(compat::CARTESIAN_DEVIATION)),
+                "{entry} {name}"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_magnetic_layer_checks_the_tolerance_before_the_records_where_symcrys_does() {
+    let identity = json!([[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+    let magnetic = |name: &str, args: &Value| {
+        compat::call("symcrys/magnetic", name, Some(args.as_array().unwrap()))
+    };
+    // A record without its time reversal and a tolerance symcrys refuses: the tolerance first.
+    for t in [json!(null), json!(0.5)] {
+        let given = t.clone();
+        assert_eq!(
+            magnetic(
+                "pointGroupOf",
+                &json!([[{ "cartesian": identity }], { "tolerance": t }])
+            ),
+            Some(Answer::Error(format!(
+                "The tolerance must be a number above 0 and below 0.1, not {given}"
+            )))
+        );
+    }
+    // The property before the tolerance, and the records of `residualOperationsOf` before it.
+    assert!(matches!(
+        magnetic(
+            "tensorFormOf",
+            &json!([[{ "cartesian": identity }], "nope", { "tolerance": null }])
+        ),
+        Some(Answer::Error(m)) if !m.starts_with("The tolerance")
+    ));
+    assert!(matches!(
+        magnetic(
+            "residualOperationsOf",
+            &json!([[{ "matrix": identity }], identity, { "tolerance": null }])
+        ),
+        Some(Answer::Error(m)) if m.starts_with("Operation 0: timeReversal must be true or false")
+    ));
+}
+
+#[test]
+fn the_plane_layer_answers_tiny_numbers_and_missing_fields_as_symcrys_reads_them() {
+    // W beyond the safe integers before the translation.
+    refused(
+        "describeOperationsOf",
+        &json!([[{ "matrix": [[1e20, 0], [0, 1]], "translation": [0.1, 0] }]]),
+        "A matrix entry must be a safe integer, not 100000000000000000000",
+    );
+    // A translation whose exact value is no `Rational`, which symcrys takes in floating point.
+    for (entry, n) in [("symcrys/plane", 2), ("symcrys", 3)] {
+        let identity: Value = (0..n)
+            .map(|i| (0..n).map(|j| json!(u8::from(i == j))).collect::<Value>())
+            .collect();
+        let mut tiny = vec![json!(0); n];
+        tiny[0] = json!(1e-30);
+        let args = json!([
+            { "linearPart": identity },
+            { "operations": [{ "matrix": identity, "translation": tiny }] }
+        ]);
+        assert_eq!(
+            compat::call(entry, "changeOfCoordinates", Some(args.as_array().unwrap())),
+            Some(Answer::Deviation(SYMOP_DEVIATION)),
+            "{entry}"
+        );
+    }
+    refused(
+        "changeOfCoordinates",
+        &json!([{ "originShift": [0, 0] }, {}]),
+        "changeOfCoordinates: the linear part P must be a 2 × 2 matrix, not undefined",
+    );
+    // Distances that round to zero in a basis of subnormal edges, which symcrys gives as zero.
+    deviates(
+        "wyckoffDistances",
+        &json!(["p2", { "point": [0.1, 0.2] }, { "basis": [[5e-324, 0], [0, 5e-324]] }]),
+        DISTANCES,
     );
 }

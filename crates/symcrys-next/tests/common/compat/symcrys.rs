@@ -136,10 +136,23 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
 }
 
 /// The check of time reversal on the records of the exports that make it before they read their
-/// options (`residualOperationsOf`, `changeOfCoordinates`).
+/// options: those that take a caller's operations first, but `allowsPropertyOf`, which reads its
+/// property first, and `changeOfCoordinates`.
 pub fn records_first(name: &str, args: Option<&[Value]>) -> Result<(), Answer> {
     match (name, arg(args, 0), arg(args, 1)) {
-        ("residualOperationsOf", Value::Array(records), _) => check_unitary(records),
+        (
+            "residualOperationsOf"
+            | "pointGroupOf"
+            | "describeOperationsOf"
+            | "isCentrosymmetricOf"
+            | "isEnantiomorphicOf"
+            | "allowedPropertiesOf"
+            | "tensorFormOf"
+            | "siteSymmetryOf"
+            | "orbitOf",
+            Value::Array(records),
+            _,
+        ) => check_unitary(records),
         ("changeOfCoordinates", _, quantities) => match field(quantities, "operations") {
             Value::Array(ops) => check_unitary(ops).map_err(|e| match e {
                 Answer::Error(m) => Answer::Error(format!("changeOfCoordinates: {m}")),
@@ -713,9 +726,11 @@ fn allows_property(k: &Value, name: &Value) -> Reply {
     ))
 }
 
+/// The property first, then the operations, as symcrys reads them.
 fn allows_property_of(ops: &Value, name: &Value, options: &Value) -> Reply {
+    let property = property(name)?;
     Ok(json!(
-        cartesian_group(ops, options)?.allows_property(property(name)?)
+        cartesian_group(ops, options)?.allows_property(property)
     ))
 }
 

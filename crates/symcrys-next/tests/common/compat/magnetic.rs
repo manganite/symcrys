@@ -396,16 +396,17 @@ fn cartesian_operations(
         .collect()
 }
 
-/// The group of a caller's operations, made with the tolerance of the options; their time
-/// reversal required, or optional for `who`.
+/// The group of a caller's operations, made with the tolerance of the options, which symcrys
+/// checks before the records; their time reversal required, or optional for `who`.
 fn group_of(
     operations: &Value,
     options: &Value,
     who: Option<&str>,
 ) -> Result<CartesianGroup<Magnetic>, Answer> {
+    let t = tolerance(options)?;
     Ok(CartesianGroup::new(
         &cartesian_operations(operations, who)?,
-        tolerance(options)?,
+        t,
     )?)
 }
 

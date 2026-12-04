@@ -433,11 +433,11 @@ fn transformation_of<const N: usize>(
     t: Tolerance<symcrys_next::Operations>,
 ) -> Result<CoordinateChange<N>, Answer> {
     const WHO: &str = "changeOfCoordinates";
-    let p = field(transformation, "linearPart");
-    let Ok(linear) = matrix::<N>(p) else {
+    let p = transformation.get("linearPart");
+    let Some(Ok(linear)) = p.map(matrix::<N>) else {
         return Err(refuse(format!(
             "{WHO}: the linear part P must be a {N} × {N} matrix, not {}",
-            js_json(p)
+            p.map_or_else(|| "undefined".into(), js_json)
         )));
     };
     let linear = Matrix::new(linear);

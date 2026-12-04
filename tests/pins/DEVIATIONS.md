@@ -110,10 +110,11 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   and `orbitOf`; a list of generators or one that repeats an operation is answered too, where
   symcrys requires the whole group; and the empty list is the group of the identity, whose site
   symmetry is `[0]`, where symcrys answers `[]`. The group is built with a tolerance for operations
-  and asked with one for directions; symcrys takes the first from the second. An element
-  perpendicular to the direction is no candidate, where symcrys at a tolerance near 1 can give a
-  direction of `NaN` (manganite/symcrys#350). Covered by
-  `crates/symcrys-next/src/cartesian/tests.rs`.
+  and asked with one for directions; symcrys takes the first from the second, so that a tolerance
+  from 0.1 to below 1, which `siteSymmetryOf` and `orbitOf` of symcrys take, is refused for the
+  group. An element perpendicular to the direction is no candidate, where symcrys at a tolerance
+  near 1 can give a direction of `NaN` (manganite/symcrys#350). Covered by
+  `crates/symcrys-next/src/cartesian/tests.rs` and `crates/symcrys-next/tests/api_pins.rs`.
 - A tensor specification is typed and checked at construction, so that the names of other
   conventions that symcrys refuses with a message (`parity`, `'i'`/`'c'`, `'ij'`, `'voigt'`) cannot be
   written. The crystal classes take a `TensorSpec` without time parity and a `TensorProperty` of
@@ -236,8 +237,9 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
   `wyckoff_position`, `wyckoff_positions` and `crystal_forms` of its setting.
   - **Input.** The direction is a `Uvw<2>` and the edge an `Hkl<2>`, where symcrys tells them
     apart by the field `uv` or `hk`. Any component but `i64::MIN` is taken, where symcrys takes
-    components of at most 2⁵² − 1 in magnitude and refuses 2⁵² and more. An orbit whose image does not fit is `Error::Overflow`; the site symmetry
-    and the position are decided without the images and so have an answer also there.
+    components of at most 2⁵² − 1 in magnitude and refuses 2⁵² and more. An orbit whose image
+    does not fit is `Error::Overflow`; the site symmetry and the position are decided without the
+    images and so have an answer also there.
   - **Typed results.** A position is a `WyckoffPosition<2>`, with `Coordinates<2>` and
     `SymbolicIndices<2>` where symcrys gives strings; a form is a `CrystalForm<2>`, whose kind is a
     `PlaneCrystalFormType`, written as symcrys's key (`pair-of-parallel-edges`). The names of a
@@ -298,9 +300,8 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
     element meets the box is decided exactly, boundary included, where symcrys compares doubles
     within a small epsilon. So distant elements stay distinct: a box at 10¹⁷ gives the nine
     twofold points of `p2` apart, where symcrys refuses a box whose exact arithmetic leaves the
-    safe integers (a box at 10¹⁷, or at 9·10¹⁵ around a point of denominator 2). A caller with a
-    box in floating point reads its corners as fractions first; a corner whose exact value is no
-    `Rational` (10⁻³²⁰) cannot be passed.
+    safe integers (a box at 10¹⁷). A caller with a box in floating point reads its corners as
+    fractions first; a corner whose exact value is no `Rational` (10⁻³²⁰) cannot be passed.
   - **Typed results.** A `PlaneSymmetryElements` of `RotationPoint`s and `SymmetryLine`s. A line
     is located by a coordinate doublet `Coordinates<2>` (`1/4,y`), whose constant is symcrys's
     `point` and whose column is its `direction`. Its normal is a `Uvw<2>`, where symcrys gives the
@@ -340,7 +341,8 @@ These cases are covered by `crates/symcrys-next/src/lattice/cell.rs`,
     - `p31m` b, `p6` b and `p6mm` b: 1/3,2/3 for 2/3,1/3.
   - **Errors.** A basis that an operation of the group does not keep is
     `Error::MetricNotKept { index, deviation }`, where symcrys throws a `RangeError` naming the
-    matrix. A distance that is not zero and rounds to zero is `Error::OutOfRange`. A coordinate of
+    matrix. A distance that is not zero and rounds to zero is `Error::OutOfRange`, where symcrys
+    gives zero (the basis `[[5e-324, 0], [0, 5e-324]]` of `p2`). A coordinate of
     any finite size is taken, where symcrys refuses one beyond 10⁶.
 
   Covered by `crates/symcrys-next/tests/api_pins.rs`,

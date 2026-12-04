@@ -857,8 +857,9 @@ fn wyckoff_distances(k: &Value, input: &Value, options: &Value) -> Reply {
     Ok(distances.iter().map(distance_record).collect())
 }
 
-/// A basis whose metric an operation of the group does not keep, with symcrys's message; any
-/// other refusal as it is.
+/// A basis whose metric an operation of the group does not keep, with symcrys's message; a
+/// distance that is not zero and rounds to zero, which symcrys gives as zero, the recorded
+/// deviation; any other refusal as it is.
 fn kept(
     e: Error,
     g: PlaneGroup,
@@ -879,6 +880,7 @@ fn kept(
                 js_number(t.value()),
             ))
         }
+        Error::OutOfRange { .. } => Answer::Deviation(deviation::DISTANCES),
         e => e.into(),
     }
 }
@@ -928,13 +930,11 @@ fn line_step(d: [i64; 2], centrings: &[Vector<Rational, 2>]) -> Rational {
     step
 }
 
-/// Whether symcrys refuses a box of the elements of a plane group before it lists them, by its
-/// estimates (`planeElementsInBox`) or because its exact arithmetic leaves the safe integers: of
-/// the rotation points, the classes modulo the lattice times the centrings times
-/// (x₁ − x₀ + 2)(y₁ − y₀ + 2); of the lines, per class the range of `−d_y·x + d_x·y` over the corners
-/// in steps, plus one; each more than `MAX_ELEMENTS`. The safe integers are left where a
-/// coordinate of the box, in units of the denominators of an element, reaches 2⁵³. The classes are
-/// the elements of the setting modulo the lattice, as the crate gives them.
+/// Whether symcrys refuses a box of the elements of a plane group by its estimates before it
+/// lists them (`planeElementsInBox`): of the rotation points, the classes modulo the lattice times
+/// the centrings times (x₁ − x₀ + 2)(y₁ − y₀ + 2); of the lines, per class the range of
+/// `−d_y·x + d_x·y` over the corners in steps, plus one; each more than `MAX_ELEMENTS`. The
+/// classes are the elements of the setting modulo the lattice, as the crate gives them.
 fn box_refused(g: PlaneGroup, lower: [f64; 2], upper: [f64; 2]) -> bool {
     let classes = g.default_setting().symmetry_elements();
     let centrings = g.centring_translations();
@@ -945,15 +945,7 @@ fn box_refused(g: PlaneGroup, lower: [f64; 2], upper: [f64; 2]) -> bool {
     );
     let estimate = rotations * taus * (upper[0] - lower[0] + 2.0) * (upper[1] - lower[1] + 2.0);
     let corners = [lower, [lower[0], upper[1]], [upper[0], lower[1]], upper];
-    let reach = 2.0
-        + lower
-            .iter()
-            .chain(&upper)
-            .fold(0.0_f64, |m, x| m.max(x.abs()));
-    #[allow(clippy::cast_precision_loss)]
-    let denominator = |v: &Vector<Rational, 2>| v[0].denom().max(v[1].denom()) as f64;
     let mut lines = 0.0;
-    let mut unsafe_lines = false;
     for l in &classes.lines {
         let [dx, dy] = l.direction().0;
         #[allow(clippy::cast_precision_loss)]
@@ -961,26 +953,13 @@ fn box_refused(g: PlaneGroup, lower: [f64; 2], upper: [f64; 2]) -> bool {
         let values = corners.map(|c| -dy * c[0] + dx * c[1]);
         let range = values.iter().fold(f64::MIN, |m, &v| m.max(v))
             - values.iter().fold(f64::MAX, |m, &v| m.min(v));
-        let step = line_step(l.direction().0, centrings);
-        lines += range / step.to_f64() + 1.0;
-        #[allow(clippy::cast_precision_loss)]
-        let scale = (dx.abs() + dy.abs()) * denominator(&l.point()).max(step.denom() as f64);
-        unsafe_lines |= reach * scale > SAFE_INTEGER;
+        lines += range / line_step(l.direction().0, centrings).to_f64() + 1.0;
     }
-    let unsafe_points = classes.rotation_points.iter().any(|p| {
-        std::iter::once(Vector::zero())
-            .chain(centrings.iter().copied())
-            .any(|t| {
-                p.point
-                    .checked_add(&t)
-                    .is_ok_and(|q| reach * denominator(&q) > SAFE_INTEGER)
-            })
-    });
-    estimate > MAX_ELEMENTS || lines > MAX_ELEMENTS || unsafe_lines || unsafe_points
+    !(estimate <= MAX_ELEMENTS && lines <= MAX_ELEMENTS)
 }
 
 /// The symmetry elements modulo the lattice, or those that meet a box: its corners in floating
-/// point read as the fractions they are. A box symcrys refuses before it lists the elements
+/// point read as the fractions they are. A box symcrys refuses by its estimates
 /// (`box_refused`), one the crate refuses as meeting more elements than its bound, and one whose
 /// corner is no fraction of the crate are the recorded deviation.
 fn symmetry_elements(k: &Value, options: &Value) -> Reply {
@@ -1077,6 +1056,12 @@ fn caller_operation(o: &Value, i: usize, who: &str, t: f64) -> Result<AffineOp<2
             js_json(field(o, "matrix"))
         )));
     }
+    if let Some(x) = m.iter().flatten().find(|x| x.round().abs() > SAFE_INTEGER) {
+        return Err(refuse(format!(
+            "A matrix entry must be a safe integer, not {}",
+            js_number(x.round())
+        )));
+    }
     let near = m.iter().flatten().any(|x| (x.round() - x).abs() > 0.0);
     // A number whose exact value does not fit is no fraction of denominator at most 12 either.
     let exact = |x: f64| Rational::from_f64(x).map_err(|_| Answer::Deviation(deviation::CALLER));
@@ -1085,12 +1070,6 @@ fn caller_operation(o: &Value, i: usize, who: &str, t: f64) -> Result<AffineOp<2
         .any(|&x| x.denom() > TRANSLATION_DENOMINATOR || ambiguous(x, t))
     {
         return Err(Answer::Deviation(deviation::CALLER));
-    }
-    if let Some(x) = m.iter().flatten().find(|x| x.round().abs() > SAFE_INTEGER) {
-        return Err(refuse(format!(
-            "A matrix entry must be a safe integer, not {}",
-            js_number(x.round())
-        )));
     }
     if near {
         return Err(Answer::Deviation(deviation::CALLER));
