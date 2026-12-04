@@ -57,9 +57,12 @@ fn the_zero_vector_and_an_index_without_negation_are_refused() {
         Err(Error::Overflow { .. })
     ));
     // A component near the end of the range whose images fit; symcrys refuses components above
-    // about 3·10¹⁵ (tests/pins/DEVIATIONS.md).
+    // about 3·10¹⁵ (tests/pins/DEVIATIONS.md), in the orbit, the site symmetry and the Wyckoff
+    // position.
     let big = s.orbit(Uvw([i64::MAX, 0, 0])).unwrap();
     assert_eq!(big.len(), 6);
+    let general = s.wyckoff_position(Uvw([i64::MAX, 1, 0])).unwrap();
+    assert_eq!(general.letter(), 'd');
 }
 
 #[test]

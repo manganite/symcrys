@@ -206,6 +206,14 @@ impl Setting<CrystalClass> {
     /// assert_eq!(b.rows()[1][1], 3.0_f64.sqrt() / 2.0);
     /// # Ok::<(), symcrys_next::Error>(())
     /// ```
+    ///
+    /// It is asked of a setting of a class; a crystal family has none, and the call is not
+    /// written:
+    ///
+    /// ```compile_fail
+    /// use symcrys_next::CrystalFamily;
+    /// let _ = CrystalFamily::Hexagonal.lattice_basis();
+    /// ```
     #[must_use]
     pub fn lattice_basis(self) -> Matrix<f64, 3> {
         lattice_basis(self.key().crystal_system(), self.axes())
