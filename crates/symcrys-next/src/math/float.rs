@@ -8,8 +8,9 @@
 //! wherever that one stays within the normal range, and right where it would overflow or
 //! underflow on the way. A result in the subnormal range is rounded once from the exact result of
 //! its operation on the 53-bit values, as IEEE rounds that operation: each operation keeps the
-//! sign of its rounding error (an exact one the sign of the error before it), which decides a
-//! value that its rounding to 53 bits puts on the midpoint of two subnormal numbers. Norms and
+//! sign of its rounding error (an exact one the sign of the errors before it, ties to even where
+//! they differ), which decides a value that its rounding to 53 bits puts on the midpoint of two
+//! subnormal numbers. Norms and
 //! unit vectors are more accurate than the plain formula: their sums of squares are computed in
 //! double-double precision. No function of a platform's library (`hypot`, `log2`, `powi`) is used.
 
@@ -72,9 +73,10 @@ fn scale2(x: f64, k: i32) -> f64 {
 }
 
 /// A floating-point number `m · 2^e` with `m` zero or in `[1, 2)` in magnitude and an exponent of
-/// 32 bits: the arithmetic of `f64` without its limits of range. `low` is the sign of the rounding
-/// error of the operation that gave it (the exact value minus `m · 2^e`), 0 where it is exact; it
-/// rounds the value once into the subnormal range.
+/// 32 bits: the arithmetic of `f64` without its limits of range. `low` is the sign of the error of
+/// the value (the exact result minus `m · 2^e`): that of the operation that gave it, or, for an
+/// exact operation, the common sign of the errors of its operands; 0 where it is exact or where
+/// those signs differ. It rounds the value once into the subnormal range.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Ext {
     m: f64,
@@ -538,8 +540,8 @@ impl<const N: usize> Vector<f64, N> {
     }
 
     /// The unit vector `x_i / |x|` in the direction of `self`, with the norm of
-    /// [`norm`](Self::norm); a component below the smallest subnormal number becomes zero, as it is
-    /// below 1 by far.
+    /// [`norm`](Self::norm) before its rounding to `f64`; a component below the smallest subnormal
+    /// number becomes zero, as it is below 1 by far.
     ///
     /// # Errors
     ///

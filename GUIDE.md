@@ -298,15 +298,15 @@ and §5.
   stays within the normal range, and right where it would overflow or underflow on the way. A
   result in the subnormal range is rounded once from the exact result of its operation on the
   53-bit values, as IEEE rounds that operation: each operation keeps the sign of its rounding
-  error, and an exact one the sign of the error before it. A value computed exactly (a fraction,
-  a distance, its square root) is correctly rounded to `f64` in the normal and the subnormal
-  range. Norms sum their squares in double-double precision with fused multiply-adds (correctly
-  rounded on every platform), so that the edge of a hexagonal unit cell has length 1, not
-  1 − 2⁻⁵³. No function of a platform's library (`hypot`, `log2`, `powi`) is used where an exact
-  or compensated computation exists. The one exception is the trigonometry of arbitrary angles:
-  `sin` and `cos` of a caller's cell angles and `atan2` of the angles between directions, between
-  planes and of a cell from its basis, exact at the multiples of 30° and 45° and at 0°, 90° and
-  180°; tests compare these results within a named tolerance.
+  error, and an exact one the sign of the errors before it (ties to even where they differ). A
+  value computed exactly (a fraction, a distance, its square root) is correctly rounded to `f64`
+  in the normal and the subnormal range. Norms sum their squares in double-double precision with
+  fused multiply-adds (correctly rounded on every platform), so that the edge of a hexagonal unit
+  cell has length 1, not 1 − 2⁻⁵³. No function of a platform's library (`hypot`, `log2`, `powi`)
+  is used where an exact or compensated computation exists. The one exception is the
+  trigonometry of arbitrary angles: `sin` and `cos` of a caller's cell angles and `atan2` of the
+  angles between directions, between planes and of a cell from its basis, exact at the multiples
+  of 30° and 45° and at 0°, 90° and 180°; tests compare these results within a named tolerance.
 - **Keys are named after their family** as ITC names it: `CrystalClass`, `MagneticPointGroup`
   (white, grey and black-and-white), `BlackWhitePointGroup`, `PlaneGroup`, `PlanePointGroup`,
   `FriezeGroup`, and so on for further families (`SpaceGroup`, `MagneticSpaceGroup`). A variant
