@@ -5,6 +5,7 @@
 #![allow(dead_code)]
 
 pub mod compat;
+pub mod frieze;
 pub mod keys;
 pub mod markdown;
 pub mod pins;

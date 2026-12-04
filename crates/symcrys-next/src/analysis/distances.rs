@@ -1,16 +1,20 @@
 //! The distance of a point to every Wyckoff position of a plane group (symcrys
-//! `docs/conventions.md`, "Plane groups"), with the nearest point of each, decided exactly: per
-//! coordinate modulo the lattice, or Euclidean in the metric of a basis, whose square root is taken
-//! once at the end.
+//! `docs/conventions.md`, "Plane groups") or of a frieze group (the convention of this crate,
+//! `GUIDE.md` §2, the same rules with y kept as it is), with the nearest point of each, decided
+//! exactly: per coordinate modulo the lattice, ℤ² or ℤa, or Euclidean in the metric of a basis,
+//! whose square root is taken once at the end.
 //!
 //! The point set of a position is the union of its coordinates with every centring and lattice
-//! translation: a point, a family of parallel lines, or the plane.
+//! translation: a point, a family of parallel lines (in ℤa a single line where it runs along a),
+//! or the plane.
 
 use super::AffineWyckoffPosition;
 use super::elements::plane::Translations;
 use super::orbits::caller::{self, Element, distance, nearest_integers};
+use super::orbits::plane::sealed::Of;
 use super::residual::{ExactMetric, binary};
-use crate::catalogue::{PlaneGroup, Setting};
+use super::wyckoff::plane::PlaneSetting;
+use crate::catalogue::{FriezeGroup, PlaneGroup, Setting};
 use crate::error::{Error, Result};
 use crate::lattice::{Coordinates, Lattice};
 use crate::math::exact::BigFraction;
@@ -21,15 +25,16 @@ use std::cmp::Ordering;
 
 const OPERATION: &str = "Wyckoff distances";
 
-/// The distance of a point to one Wyckoff position of a plane group, with the point of the
-/// position nearest to it. `P` is the kind of point, `D` that of the distance.
+/// The distance of a point to one Wyckoff position of a plane group or a frieze group, with the
+/// point of the position nearest to it. `P` is the kind of point, `D` that of the distance.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[must_use]
 pub struct WyckoffDistance<P, D> {
     /// The position, as [`wyckoff_positions`](Setting::wyckoff_positions) gives it.
     pub position: &'static AffineWyckoffPosition<2>,
-    /// The point of the position nearest to the given one, modulo the lattice, in [0, 1)².
+    /// The point of the position nearest to the given one, modulo the lattice: in [0, 1)² for a
+    /// plane group, for a frieze group x in [0, 1) and y as it is.
     pub point: P,
     /// The distance of the given point to the position.
     pub distance: D,
@@ -63,8 +68,8 @@ impl WyckoffDistanceOptions {
     }
 }
 
-/// A distance found exactly: the index of the position, its nearest point in [0, 1)², and the
-/// distance per coordinate or the square of the Euclidean one.
+/// A distance found exactly: the index of the position, its nearest point modulo the lattice, and
+/// the distance per coordinate or the square of the Euclidean one.
 pub(crate) struct Exact {
     pub(crate) position: usize,
     pub(crate) point: [BigFraction; 2],
@@ -124,18 +129,33 @@ fn set_of(coordinates: &Coordinates<2>, shift: &Vector<Rational, 2>) -> Set {
 
 /// The points per coordinate of the lines through `through` along a primitive direction nearest
 /// to q, as [`onto_lines`](super::orbits::caller::onto_lines) gives them for the normal
-/// (−`d_y`, `d_x`).
+/// (−`d_y`, `d_x`), with the translates the lattice gives the line
+/// ([`Translations::step`]).
 pub(super) fn onto_lines(
     direction: [i64; 2],
     through: &[BigFraction; 2],
     q: &[BigFraction; 2],
+    translations: Translations,
 ) -> Vec<([BigFraction; 2], BigFraction)> {
-    let n = [-direction[1], direction[0]];
-    let c = integer(n[0])
+    let n = [-direction[1], direction[0]].map(i128::from);
+    let c = wide_i128(n[0])
         .mul(&through[0])
-        .add(&integer(n[1]).mul(&through[1]));
-    // A line through an arbitrary point: all its translates by ℤ², step 1.
-    caller::onto_lines(n.map(i128::from), &c, 1, q)
+        .add(&wide_i128(n[1]).mul(&through[1]));
+    // A line through an arbitrary point: its translates n·x = c + m·p, p the step of the lattice.
+    caller::onto_lines(n, &c, translations.step(n), q)
+}
+
+fn wide_i128(n: i128) -> BigFraction {
+    BigFraction::integer(&BigInt::from_i128(n))
+}
+
+/// The point modulo the lattice: its periodic coordinates in [0, 1), the others as they are.
+fn modulo(x: [BigFraction; 2], translations: Translations) -> [BigFraction; 2] {
+    let [a, b] = x;
+    [
+        caller::reduced(a, 0, translations),
+        caller::reduced(b, 1, translations),
+    ]
 }
 
 /// Whether a candidate is nearer than the best so far, or as near with a point least by x, then by
@@ -160,17 +180,19 @@ fn better(
 }
 
 /// The shifts of the coordinates: (0, 0) and the centrings.
-fn shifts(setting: Setting<PlaneGroup>) -> Vec<Vector<Rational, 2>> {
+fn shifts<S: PlaneSetting>(setting: S) -> Vec<Vector<Rational, 2>> {
     let mut out = vec![Vector::zero()];
-    out.extend_from_slice(setting.key().centring_translations());
+    out.extend_from_slice(setting.centring());
     out
 }
 
-/// The distances per coordinate modulo the lattice of a point of [0, 1)², exact: to a point the
-/// larger of the two coordinate differences, to a line the distance along both axes at once
-/// (|n·q − c − m|/‖n‖₁), as the site symmetry measures them; of equally near points the least.
-pub(crate) fn per_coordinate(setting: Setting<PlaneGroup>, q: &[BigFraction; 2]) -> Vec<Exact> {
+/// The distances per coordinate modulo the lattice of a point modulo the lattice, exact: to a
+/// point the larger of the two coordinate differences, to a line the distance along both axes at
+/// once (|n·q − c − m·p|/‖n‖₁), as the site symmetry measures them, a periodic coordinate to the
+/// nearest translate and another plainly; of equally near points the least.
+pub(crate) fn per_coordinate<S: PlaneSetting>(setting: S, q: &[BigFraction; 2]) -> Vec<Exact> {
     let shifts = shifts(setting);
+    let translations = setting.translations();
     setting
         .wyckoff_positions()
         .iter()
@@ -181,15 +203,15 @@ pub(crate) fn per_coordinate(setting: Setting<PlaneGroup>, q: &[BigFraction; 2])
                 for shift in &shifts {
                     let candidates = match set_of(coordinates, shift) {
                         Set::Plane => vec![(q.clone(), integer(0))],
-                        Set::Point(x) => distance(
-                            &Element::Point(x.map(|c| c.fract())),
-                            q,
-                            Translations::Plane,
-                        ),
-                        Set::Line { direction, through } => onto_lines(direction, &through, q),
+                        Set::Point(x) => {
+                            distance(&Element::Point(modulo(x, translations)), q, translations)
+                        }
+                        Set::Line { direction, through } => {
+                            onto_lines(direction, &through, q, translations)
+                        }
                     };
                     for (on, d) in candidates {
-                        let on = on.map(|c| c.fract());
+                        let on = modulo(on, translations);
                         if better(&on, &d, best.as_ref()) {
                             best = Some((on, d));
                         }
@@ -199,7 +221,7 @@ pub(crate) fn per_coordinate(setting: Setting<PlaneGroup>, q: &[BigFraction; 2])
             let (point, distance) = best.expect("a position has coordinates");
             Exact {
                 position: index,
-                point: point.map(|c| c.fract()),
+                point: modulo(point, translations),
                 distance,
             }
         })
@@ -304,16 +326,44 @@ fn point_translates(
     out
 }
 
-/// The squared Euclidean distances of a point of [0, 1)² in the metric g, exact: to a point
-/// position the nearest of its lattice translates, found within ±1 of the rounded coordinates in a
-/// reduced basis; to a line position the nearest line of the family c + k·w + ℝv (w with
-/// det[v w] = 1), whose distance is |n·r|/√(n·G⁻¹·n) for its normal n.
-pub(crate) fn euclidean(
-    setting: Setting<PlaneGroup>,
+/// The translates x + k·a of a point nearest to q in the metric g, with their squared distances:
+/// of (r₀ − k, r₁)·G·(r₀ − k, r₁) with r = q − x, least at k = r₀ + r₁·g₁₂/g₁₁, the integers
+/// nearest to that, both where two are equally near.
+fn translates_along_a(
+    x: &[BigFraction; 2],
+    q: &[BigFraction; 2],
+    g: &Metric2,
+) -> Vec<([BigFraction; 2], BigFraction)> {
+    let r = [q[0].sub(&x[0]), q[1].sub(&x[1])];
+    let centre = r[0].add(
+        &r[1]
+            .mul(&g[0][1])
+            .div(&g[0][0])
+            .expect("a basis vector is not zero"),
+    );
+    nearest_integers(&centre)
+        .into_iter()
+        .map(|k| {
+            let k = wide(&k);
+            let rest = [r[0].sub(&k), r[1].clone()];
+            ([x[0].add(&k), x[1].clone()], form(g, &rest, &rest))
+        })
+        .collect()
+}
+
+/// The squared Euclidean distances of a point modulo the lattice in the metric g, exact: to a
+/// point position the nearest of its lattice translates, in ℤ² found within ±1 of the rounded
+/// coordinates in a reduced basis, in ℤa by the least of a quadratic in the translation along a;
+/// to a line position the nearest line of the family n·x = n·c + m·p (p the step of the lattice
+/// for the normal n, [`Translations::step`]; a single line where p is 0), whose distance is
+/// |n·r|/√(n·G⁻¹·n).
+pub(crate) fn euclidean<S: PlaneSetting>(
+    setting: S,
     q: &[BigFraction; 2],
     g: &Metric2,
 ) -> Vec<Exact> {
     let shifts = shifts(setting);
+    let translations = setting.translations();
     // G⁻¹ = adj(G)/det(G).
     let det = g[0][0].mul(&g[1][1]).sub(&g[0][1].mul(&g[1][0]));
     let inverse: Metric2 = [
@@ -340,7 +390,7 @@ pub(crate) fn euclidean(
         .map(|(index, position)| {
             let mut best: Option<([BigFraction; 2], BigFraction)> = None;
             let mut consider = |on: [BigFraction; 2], d: BigFraction| {
-                let on = on.map(|c| c.fract());
+                let on = modulo(on, translations);
                 if better(&on, &d, best.as_ref()) {
                     best = Some((on, d));
                 }
@@ -350,7 +400,10 @@ pub(crate) fn euclidean(
                     match set_of(coordinates, shift) {
                         Set::Plane => consider(q.clone(), integer(0)),
                         Set::Line { direction, through } => {
-                            // n·x = n·through + k; the k nearest to n·(q − through).
+                            // n·x = n·through + k for the multiples k of the step p; the k nearest
+                            // to n·(q − through), or 0 for a line without translates.
+                            let step =
+                                translations.step([-direction[1], direction[0]].map(i128::from));
                             let n = [integer(-direction[1]), integer(direction[0])];
                             let r = [q[0].sub(&through[0]), q[1].sub(&through[1])];
                             let offset = n[0].mul(&r[0]).add(&n[1].mul(&r[1]));
@@ -361,16 +414,31 @@ pub(crate) fn euclidean(
                                 inverse[1][0].mul(&n[0]).add(&inverse[1][1].mul(&n[1])),
                             ];
                             let norm = n[0].mul(&gn[0]).add(&n[1].mul(&gn[1]));
-                            for k in nearest_integers(&offset) {
-                                let s = offset.sub(&wide(&k));
+                            let translates = if step == 0 {
+                                vec![integer(0)]
+                            } else {
+                                let p = wide_i128(step);
+                                nearest_integers(&offset.div(&p).expect("the step is not zero"))
+                                    .into_iter()
+                                    .map(|m| wide(&m).mul(&p))
+                                    .collect()
+                            };
+                            for k in translates {
+                                let s = offset.sub(&k);
                                 let t = s.div(&norm).expect("a normal is not zero");
                                 let on = [q[0].sub(&t.mul(&gn[0])), q[1].sub(&t.mul(&gn[1]))];
                                 consider(on, s.mul(&s).div(&norm).expect("a normal is not zero"));
                             }
                         }
                         Set::Point(x) => {
-                            let (u, m) = reduction.get_or_insert_with(|| reduced(g));
-                            for (on, d) in point_translates(&x, q, u, m) {
+                            let candidates = match translations {
+                                Translations::Plane => {
+                                    let (u, m) = reduction.get_or_insert_with(|| reduced(g));
+                                    point_translates(&x, q, u, m)
+                                }
+                                Translations::Frieze => translates_along_a(&x, q, g),
+                            };
+                            for (on, d) in candidates {
                                 consider(on, d);
                             }
                         }
@@ -380,7 +448,7 @@ pub(crate) fn euclidean(
             let (point, distance) = best.expect("a position has coordinates");
             Exact {
                 position: index,
-                point: point.map(|c| c.fract()),
+                point: modulo(point, translations),
                 distance,
             }
         })
@@ -425,13 +493,19 @@ fn times_power_of_two(x: &BigFraction, e: i32) -> BigFraction {
 }
 
 /// A point in floating point as the binary fractions of its coordinates, modulo the lattice.
-pub(crate) fn exact_point(p: &Vector<f64, 2>) -> Result<[BigFraction; 2]> {
+pub(crate) fn exact_point(
+    p: &Vector<f64, 2>,
+    translations: Translations,
+) -> Result<[BigFraction; 2]> {
     if !p.components().iter().all(|x| x.is_finite()) {
         return Err(Error::NotFinite {
             operation: OPERATION,
         });
     }
-    Ok(p.components().map(|x| BigFraction::from_f64(x).fract()))
+    Ok(modulo(
+        p.components().map(BigFraction::from_f64),
+        translations,
+    ))
 }
 
 /// An `f64` that is finite and, where the value is not zero, not zero: a distance beyond the range
@@ -446,37 +520,48 @@ fn finite(x: f64, zero: bool) -> Result<f64> {
     }
 }
 
-/// The point in [0, 1)² as `f64`, a value just below 1 rounded to 0.
-fn point_f64(x: &[BigFraction; 2]) -> Vector<f64, 2> {
-    Vector::new(x.clone().map(|c| {
-        let v = c.to_f64();
-        if v >= 1.0 { 0.0 } else { v }
-    }))
+/// The point modulo the lattice as `f64`, each coordinate correctly rounded, a periodic one just
+/// below 1 rounded to 0; a coordinate that is not periodic and beyond the range of `f64` is
+/// refused.
+fn point_f64(x: &[BigFraction; 2], translations: Translations) -> Result<Vector<f64, 2>> {
+    let point = caller::to_f64(x, translations);
+    if point.components().iter().all(|c| c.is_finite()) {
+        Ok(point)
+    } else {
+        Err(Error::OutOfRange {
+            operation: OPERATION,
+        })
+    }
 }
 
-pub(crate) fn per_coordinate_f64(
-    setting: Setting<PlaneGroup>,
+pub(crate) fn per_coordinate_f64<S: PlaneSetting>(
+    setting: S,
     q: &[BigFraction; 2],
 ) -> Result<Vec<WyckoffDistance<Vector<f64, 2>, f64>>> {
     let positions = setting.wyckoff_positions();
+    let translations = setting.translations();
     per_coordinate(setting, q)
         .into_iter()
         .map(|e| {
             Ok(WyckoffDistance {
                 position: &positions[e.position],
-                point: point_f64(&e.point),
+                point: point_f64(&e.point, translations)?,
                 distance: finite(e.distance.to_f64(), e.distance.is_zero())?,
             })
         })
         .collect()
 }
 
-pub(crate) fn per_coordinate_exact(
-    setting: Setting<PlaneGroup>,
+pub(crate) fn per_coordinate_exact<S: PlaneSetting>(
+    setting: S,
     q: &Vector<Rational, 2>,
 ) -> Result<Vec<WyckoffDistance<Vector<Rational, 2>, Rational>>> {
     let positions = setting.wyckoff_positions();
-    let q = q.fract().components().map(BigFraction::of);
+    let q = setting
+        .translations()
+        .reduce(q)
+        .components()
+        .map(BigFraction::of);
     per_coordinate(setting, &q)
         .into_iter()
         .map(|e| {
@@ -487,6 +572,43 @@ pub(crate) fn per_coordinate_exact(
                     e.point[1].to_rational(OPERATION)?,
                 ]),
                 distance: e.distance.to_rational(OPERATION)?,
+            })
+        })
+        .collect()
+}
+
+/// The distances of a point in floating point with the options: per coordinate without a basis,
+/// else Euclidean in its metric, once every operation of the group keeps it within the tolerance.
+fn distances_with<S: PlaneSetting>(
+    setting: S,
+    point: Vector<f64, 2>,
+    options: &WyckoffDistanceOptions,
+) -> Result<Vec<WyckoffDistance<Vector<f64, 2>, f64>>> {
+    let translations = setting.translations();
+    let q = exact_point(&point, translations)?;
+    let Some(lattice) = options.basis else {
+        return per_coordinate_f64(setting, &q);
+    };
+    let exact = ExactMetric::new(&lattice);
+    for (index, op) in setting.operations().iter().enumerate() {
+        if !exact.keeps_within(op.linear_part(), options.tolerance) {
+            return Err(Error::MetricNotKept {
+                index,
+                deviation: exact.deviation(op.linear_part()),
+            });
+        }
+    }
+    // The squared distances in the metric Ĝ of the integer basis, times 2^(2e).
+    let (g, e) = metric(&lattice);
+    let positions = setting.wyckoff_positions();
+    euclidean(setting, &q, &g)
+        .into_iter()
+        .map(|d| {
+            let squared = times_power_of_two(&d.distance, e);
+            Ok(WyckoffDistance {
+                position: &positions[d.position],
+                point: point_f64(&d.point, translations)?,
+                distance: finite(squared.sqrt_to_f64(), squared.is_zero())?,
             })
         })
         .collect()
@@ -527,7 +649,7 @@ impl Setting<PlaneGroup> {
         self,
         point: P,
     ) -> Result<Vec<WyckoffDistance<P, P::Distance>>> {
-        point.wyckoff_distances_in(self)
+        point.wyckoff_distances_in(Of::Plane(self))
     }
 
     /// The distance of a point to every Wyckoff position, as
@@ -553,33 +675,99 @@ impl Setting<PlaneGroup> {
         point: Vector<f64, 2>,
         options: &WyckoffDistanceOptions,
     ) -> Result<Vec<WyckoffDistance<Vector<f64, 2>, f64>>> {
-        let q = exact_point(&point)?;
-        let Some(lattice) = options.basis else {
-            return per_coordinate_f64(self, &q);
-        };
-        let exact = ExactMetric::new(&lattice);
-        for (index, op) in self.operations().iter().enumerate() {
-            if !exact.keeps_within(op.linear_part(), options.tolerance) {
-                return Err(Error::MetricNotKept {
-                    index,
-                    deviation: exact.deviation(op.linear_part()),
-                });
-            }
-        }
-        // The squared distances in the metric Ĝ of the integer basis, times 2^(2e).
-        let (g, e) = metric(&lattice);
-        let positions = self.wyckoff_positions();
-        euclidean(self, &q, &g)
-            .into_iter()
-            .map(|d| {
-                let squared = times_power_of_two(&d.distance, e);
-                Ok(WyckoffDistance {
-                    position: &positions[d.position],
-                    point: point_f64(&d.point),
-                    distance: finite(squared.sqrt_to_f64(), squared.is_zero())?,
-                })
-            })
-            .collect()
+        distances_with(self, point, options)
+    }
+}
+
+impl Setting<FriezeGroup> {
+    /// The distance of a point to every Wyckoff position, in the order of
+    /// [`wyckoff_positions`](Self::wyckoff_positions), each with the nearest point of the
+    /// position, measured per coordinate modulo the lattice ℤa as the site symmetry measures it:
+    /// to a point the larger of the two coordinate differences, along a to the nearest translate
+    /// and along b plainly; to a line the amount by which the one coordinate moves onto it, a line
+    /// x = c with its translates along a, a line y = c alone. The point set of a position is the
+    /// union of its coordinates with every lattice translation along a; of points equally near
+    /// the least is named, by x, then by y, x in [0, 1) and y as it is. Decided exactly; an exact
+    /// point ([`Vector<Rational, 2>`]) gives exact distances and nearest points, a point in
+    /// floating point their nearest doubles. The results are those of the plane groups,
+    /// [`plane::WyckoffDistance`](crate::plane::WyckoffDistance).
+    ///
+    /// ```
+    /// use symcrys_next::{Rational, Vector, frieze::FriezeGroup};
+    ///
+    /// let p2mg = FriezeGroup::P2mg.default_setting();
+    /// let q = Vector::new([Rational::new(1, 10)?, Rational::new(7, 3)?]);
+    /// let distances = p2mg.wyckoff_distances(q)?;
+    /// // c: the general position, then b: 1/4,y; 3/4,-y, then a: 0,0; 1/2,0.
+    /// let to_b = &distances[1];
+    /// assert_eq!(to_b.distance, Rational::new(3, 20)?);
+    /// assert_eq!(to_b.point, Vector::new([Rational::new(1, 4)?, Rational::new(7, 3)?]));
+    /// // y is not reduced: the twofold points on y = 0 are 7/3 away.
+    /// let to_a = &distances[2];
+    /// assert_eq!(to_a.distance, Rational::new(7, 3)?);
+    /// assert_eq!(to_a.point, Vector::new([Rational::ZERO, Rational::ZERO]));
+    /// # Ok::<(), symcrys_next::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFinite`] for a coordinate in floating point that is not finite;
+    /// [`Error::Overflow`] where an exact distance or point does not fit. A coordinate of a
+    /// nearest point is rounded to the nearest double, which below the subnormal range is 0.
+    pub fn wyckoff_distances<P: super::Point<2>>(
+        self,
+        point: P,
+    ) -> Result<Vec<WyckoffDistance<P, P::Distance>>> {
+        point.wyckoff_distances_in(Of::Frieze(self))
+    }
+
+    /// The distance of a point to every Wyckoff position, as
+    /// [`wyckoff_distances`](Self::wyckoff_distances) gives them, in floating point: with a basis
+    /// ([`WyckoffDistanceOptions::basis`], the Cartesian vectors a and b of the setting (ab))
+    /// Euclidean in its metric, the nearest point the Euclidean nearest one, without one per
+    /// coordinate. Decided exactly for the numbers of the point and the basis: the translate along
+    /// a of a point position nearest to the point is the least of a quadratic in the translation,
+    /// the nearest line of a line position is found by its normal, and the squared distance is
+    /// exact; its square root is rounded once. The basis may have edges of any length and any
+    /// obliquity that [`Lattice::new`] takes; it must keep the metric under every operation of
+    /// the group within the tolerance, as
+    /// [`residual_operations_of`](super::residual_operations_of) decides it, which for a group
+    /// with a reflection or glide reflection takes only a basis with a ⟂ b (ITC Vol. E
+    /// Table 1.2.1.3, p. 6: γ = 90° for the rectangular frieze groups, no restriction for the
+    /// oblique ones). The options and results are those of the plane groups,
+    /// [`plane::WyckoffDistanceOptions`](crate::plane::WyckoffDistanceOptions) and
+    /// [`plane::WyckoffDistance`](crate::plane::WyckoffDistance).
+    ///
+    /// ```
+    /// use symcrys_next::{Lattice, Matrix, Vector, frieze::FriezeGroup};
+    /// use symcrys_next::plane::WyckoffDistanceOptions;
+    ///
+    /// // p2mm with a = 2 and b = 3: the point 0.2,0.5 lies 0.4 from the mirror line 0,y (d) and
+    /// // 1.5 from the mirror line x,0 (c).
+    /// let p2mm = FriezeGroup::P2mm.default_setting();
+    /// let basis = Lattice::new(Matrix::new([[2.0, 0.0], [0.0, 3.0]]))?;
+    /// let options = WyckoffDistanceOptions::default().basis(basis);
+    /// let distances = p2mm.wyckoff_distances_with(Vector::new([0.2, 0.5]), &options)?;
+    /// let by = |letter| distances.iter().find(|d| d.position.letter() == letter).unwrap();
+    /// assert_eq!(by('d').distance, 0.4);
+    /// assert_eq!(by('d').point, Vector::new([0.0, 0.5]));
+    /// assert_eq!(by('c').distance, 1.5);
+    /// # Ok::<(), symcrys_next::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFinite`] for a coordinate that is not finite; [`Error::MetricNotKept`] for a
+    /// basis whose metric an operation of the group does not keep within the tolerance (it
+    /// contradicts the cell restrictions of the group); [`Error::OutOfRange`] for a distance or a
+    /// coordinate y of a nearest point beyond the range of `f64`, or a distance that is not zero
+    /// and rounds to zero.
+    pub fn wyckoff_distances_with(
+        self,
+        point: Vector<f64, 2>,
+        options: &WyckoffDistanceOptions,
+    ) -> Result<Vec<WyckoffDistance<Vector<f64, 2>, f64>>> {
+        distances_with(self, point, options)
     }
 }
 

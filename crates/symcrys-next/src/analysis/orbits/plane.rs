@@ -21,7 +21,7 @@ use crate::tolerances::{Points, Tolerance};
 
 const OPERATION: &str = "site symmetry and orbit of a point";
 
-mod sealed {
+pub(crate) mod sealed {
     use crate::catalogue::{FriezeGroup, PlaneGroup, Setting};
     use crate::error::Result;
     use crate::math::Vector;
@@ -52,10 +52,11 @@ mod sealed {
         /// The distance per coordinate of a point of this kind.
         type Distance: Copy + PartialEq + PartialOrd + std::fmt::Debug;
 
-        /// The distances per coordinate to the Wyckoff positions of a plane group.
+        /// The distances per coordinate to the Wyckoff positions of a plane group or a frieze
+        /// group.
         fn wyckoff_distances_in(
             self,
-            setting: Setting<PlaneGroup>,
+            setting: Of,
         ) -> Result<Vec<crate::analysis::WyckoffDistance<Self, Self::Distance>>>;
 
         /// The orbit in a plane group or a frieze group, from the point placed exactly.
@@ -147,9 +148,9 @@ impl sealed::Point<2> for Vector<f64, 2> {
 
     fn wyckoff_distances_in(
         self,
-        setting: Setting<PlaneGroup>,
+        setting: sealed::Of,
     ) -> Result<Vec<crate::analysis::WyckoffDistance<Self, f64>>> {
-        let q = crate::analysis::distances::exact_point(&self)?;
+        let q = crate::analysis::distances::exact_point(&self, setting.translations())?;
         crate::analysis::distances::per_coordinate_f64(setting, &q)
     }
 
@@ -192,7 +193,7 @@ impl sealed::Point<2> for Vector<Rational, 2> {
 
     fn wyckoff_distances_in(
         self,
-        setting: Setting<PlaneGroup>,
+        setting: sealed::Of,
     ) -> Result<Vec<crate::analysis::WyckoffDistance<Self, Rational>>> {
         crate::analysis::distances::per_coordinate_exact(setting, &self)
     }
