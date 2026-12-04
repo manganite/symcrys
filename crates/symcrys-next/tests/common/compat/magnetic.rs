@@ -524,7 +524,13 @@ fn spec(v: &Value) -> Result<MagneticTensorSpec, Answer> {
     if v.is_string() {
         return Ok(property(v)?.spec());
     }
-    if !v.is_object() {
+    // An array is an object in JavaScript: its indices are fields a specification does not take.
+    if v.as_array().is_some_and(|a| !a.is_empty()) {
+        return Err(refuse(
+            "Unknown field \"0\" of a tensor specification (rank, kind, timeParity, intrinsic)",
+        ));
+    }
+    if !v.is_object() && !v.is_array() {
         return Err(refuse(format!(
             "A tensor is given by its specification {{ rank, kind, timeParity, intrinsic }} or \
              the name of a property, not {}",
@@ -597,6 +603,7 @@ fn property(v: &Value) -> Result<MagneticTensorProperty, Answer> {
         super::unknown_property(
             v,
             MagneticTensorProperty::ALL.iter().map(ToString::to_string),
+            true,
         )
     })
 }

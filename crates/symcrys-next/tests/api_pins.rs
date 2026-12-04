@@ -1522,7 +1522,27 @@ fn the_crystal_classes_name_a_time_odd_property_and_read_a_specification_as_symc
     );
     assert_eq!(
         answer("symcrys", "allowsProperty", json!(["2", 5])),
+        refused(
+            "Unknown tensor property: 5 (known: pyroelectric, ferroaxial, piezoelectric, gyrotropic)"
+        )
+    );
+    assert_eq!(
+        answer("symcrys/magnetic", "allowsProperty", json!(["2", 5])),
         refused("Unknown tensor property: 5")
+    );
+    assert_eq!(
+        answer("symcrys", "tensorForm", json!(["2", [1]])),
+        refused(
+            "Unknown field \"0\" of a tensor specification (rank, kind, timeParity, intrinsic)"
+        )
+    );
+    assert_eq!(
+        answer(
+            "symcrys",
+            "tensorFormOf",
+            json!(["x", "pyroelectric", { "tol": 1 }])
+        ),
+        refused("The operations must be an array")
     );
     assert_eq!(
         answer("symcrys", "tensorForm", json!(["2", 5])),

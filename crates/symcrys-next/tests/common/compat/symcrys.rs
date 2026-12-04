@@ -151,10 +151,15 @@ pub fn records_first(name: &str, args: Option<&[Value]>) -> Result<(), Answer> {
             Value::Array(records),
             _,
         ) => check_unitary(records),
-        // The records, then the specification, then the options.
-        ("tensorFormOf", Value::Array(records), s) => {
-            check_unitary(records)?;
-            spec(s).map(|_| ())
+        // The records, then a specification that is no record, then the options (and then the
+        // fields of a record).
+        ("tensorFormOf", records, s) => {
+            check_unitary(super::operations_list(records)?)?;
+            if s.is_object() || s.is_array() {
+                Ok(())
+            } else {
+                spec(s).map(|_| ())
+            }
         }
         ("changeOfCoordinates", _, quantities) => match field(quantities, "operations") {
             Value::Array(ops) => check_unitary(ops).map_err(|e| match e {
@@ -658,7 +663,13 @@ fn spec(v: &Value) -> Result<TensorSpec, Answer> {
     if v.is_string() {
         return Ok(property(v)?.spec());
     }
-    if !v.is_object() {
+    // An array is an object in JavaScript: its indices are fields a specification does not take.
+    if v.as_array().is_some_and(|a| !a.is_empty()) {
+        return Err(refuse(
+            "Unknown field \"0\" of a tensor specification (rank, kind, timeParity, intrinsic)",
+        ));
+    }
+    if !v.is_object() && !v.is_array() {
         return Err(refuse(format!(
             "Not a tensor specification: {}",
             js_json(v)
@@ -737,7 +748,11 @@ fn property(v: &Value) -> Result<TensorProperty, Answer> {
                 js_json(v)
             ));
         }
-        super::unknown_property(v, TensorProperty::ALL.iter().map(ToString::to_string))
+        super::unknown_property(
+            v,
+            TensorProperty::ALL.iter().map(ToString::to_string),
+            false,
+        )
     })
 }
 

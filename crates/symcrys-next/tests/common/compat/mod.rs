@@ -661,10 +661,14 @@ pub fn operations_list(v: &Value) -> Result<&[Value], Answer> {
         .ok_or_else(|| refuse("The operations must be an array"))
 }
 
-/// An unknown tensor property, refused with symcrys's message: a name with the list of the known
-/// ones, anything else as it is.
-pub fn unknown_property(v: &Value, known: impl Iterator<Item = String>) -> Answer {
-    if v.is_string() {
+/// An unknown tensor property, refused with symcrys's message with the list of the known ones, which
+/// the magnetic entry gives for a name only (`listed_for_names_only`).
+pub fn unknown_property(
+    v: &Value,
+    known: impl Iterator<Item = String>,
+    listed_for_names_only: bool,
+) -> Answer {
+    if v.is_string() || !listed_for_names_only {
         refuse(format!(
             "Unknown tensor property: {} (known: {})",
             js_json(v),
