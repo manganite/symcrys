@@ -83,12 +83,12 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
         "tensorForm" => tensor_form(a(0), a(1), a(2)),
         "allowsProperty" => allows_property(a(0), a(1)),
         "allowedProperties" => {
-            key::<CrystalClass>(a(0)).map(|c| property_names(&c.allowed_properties()))
+            key::<CrystalClass>(a(0)).map(|c| property_names(c.allowed_properties()))
         }
         "tensorFormOf" => tensor_form_of(a(0), a(1), a(2)),
         "allowsPropertyOf" => allows_property_of(a(0), a(1), a(2)),
         "allowedPropertiesOf" => {
-            cartesian_group(a(0), a(1)).map(|g| property_names(&g.allowed_properties()))
+            cartesian_group(a(0), a(1)).map(|g| property_names(g.allowed_properties()))
         }
         "rotateTensor" => rotate_tensor(a(0), a(1), a(2), a(3)),
         "rotateTensors" => rotate_tensors(a(0), a(1), a(2), a(3)),

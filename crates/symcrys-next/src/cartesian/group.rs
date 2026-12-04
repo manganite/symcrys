@@ -65,8 +65,8 @@ impl<K: CatalogueKey> Identified<K> {
 }
 
 /// A value that a later layer computes for a group and keeps with it, of a type that layer knows
-/// and the layers above it need not: the tensor layer keeps its table of forms here. A clone
-/// starts empty.
+/// and the layers above it need not: the tensor layer keeps its forms (or the refusals to give
+/// them) and the properties the group allows here. A clone starts empty.
 pub(crate) struct Memo(OnceLock<Box<dyn Any + Send + Sync + UnwindSafe + RefUnwindSafe>>);
 
 impl Memo {
