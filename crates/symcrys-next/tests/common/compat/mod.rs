@@ -56,7 +56,135 @@ pub type Reply = Result<Value, Answer>;
 /// The answer of the crate to a call of an export of an entry point of symcrys; `None` for an
 /// entry point or an export the layer does not map. A constant has no arguments.
 pub fn call(entry: &str, name: &str, args: Option<&[Value]>) -> Option<Answer> {
-    let reply = match entry {
+    // An input symcrys reads otherwise than the crate: the answer to the input as symcrys reads
+    // it is the recorded deviation where the crate gives one, the crate's refusal where not.
+    let reply = match read_as_symcrys(entry, name, args) {
+        Some((read, cited)) => {
+            entry_call(entry, name, Some(&read))?.and(Err(Answer::Deviation(cited)))
+        }
+        None => match entry_call(entry, name, args)? {
+            // A tensor without its index symmetry, which symcrys rotates: the rotation of the
+            // tensor made zero decides whether the rest of the call is answered.
+            Err(Answer::Refused(Error::NotIndexSymmetric { .. }))
+                if name == "rotateTensor" || name == "rotateTensors" =>
+            {
+                let mut zeroed = args.unwrap_or_default().to_vec();
+                zeroed[0] = zero_numbers(&zeroed[0]);
+                entry_call(entry, name, Some(&zeroed))?.and(Err(Answer::Deviation(TENSOR_VALUE)))
+            }
+            reply => reply,
+        },
+    };
+    Some(match reply {
+        Ok(value) => Answer::Value(value),
+        Err(Answer::Refused(e)) if entry == "symcrys/plane" => {
+            Answer::Error(plane::message(name, args, &e))
+        }
+        Err(Answer::Refused(e)) => Answer::Error(symcrys::message(name, args, &e)),
+        Err(answer) => answer,
+    })
+}
+
+/// Every number of a value made 0, the rest kept: a tensor with the index symmetry of any
+/// specification, of the shape given.
+fn zero_numbers(v: &Value) -> Value {
+    match v {
+        Value::Number(_) => json!(0),
+        Value::Array(a) => Value::Array(a.iter().map(zero_numbers).collect()),
+        other => other.clone(),
+    }
+}
+
+/// The arguments as symcrys reads them, where it reads them otherwise than the crate, with the
+/// first words of the entry of `tests/pins/DEVIATIONS.md` that records it:
+/// - the setting `6̅` of -6 in the point-group entries, which symcrys reads as -6;
+/// - in `residualOperationsOf`, W within 10⁻⁹ of integers, which symcrys reads as those integers;
+/// - in `changeOfCoordinates`, a number of P, of the shift or of a translation of 2²⁴ or more in
+///   magnitude, which symcrys refuses (the arguments stay).
+#[allow(clippy::float_cmp)] // an entry with a fraction is no integer
+fn read_as_symcrys(
+    entry: &str,
+    name: &str,
+    args: Option<&[Value]>,
+) -> Option<(Vec<Value>, &'static str)> {
+    let args = args?;
+    if matches!(entry, "symcrys" | "symcrys/magnetic")
+        && args.first() == Some(&json!("-6"))
+        && let Some((i, _)) = symcrys::options_of(name)
+        && let Some(Value::String(s)) = args.get(i).and_then(|o| o.get("setting"))
+        && ["6\u{305}", "6\u{304}", "6\u{af}"]
+            .contains(&s.split_whitespace().collect::<String>().as_str())
+    {
+        let mut read = args.to_vec();
+        read[i]["setting"] = json!("-6");
+        return Some((read, SETTING_NAMED));
+    }
+    if name == "residualOperationsOf" {
+        let records = args.first()?.as_array()?;
+        let near = |x: f64| (x - x.round()).abs() < 1e-9;
+        let mut any = false;
+        let read: Vec<Value> = records
+            .iter()
+            .map(|o| {
+                let entries = o.get("matrix").and_then(Value::as_array);
+                let numbers: Option<Vec<Vec<f64>>> = entries.and_then(|rows| {
+                    rows.iter()
+                        .map(|r| r.as_array()?.iter().map(Value::as_f64).collect())
+                        .collect()
+                });
+                match numbers {
+                    Some(m)
+                        if m.iter().flatten().all(|&x| near(x))
+                            && m.iter().flatten().any(|&x| x.fract() != 0.0) =>
+                    {
+                        any = true;
+                        let mut o = o.clone();
+                        o["matrix"] = json!(
+                            m.iter()
+                                .map(|r| r.iter().map(|x| x.round()).collect::<Vec<_>>())
+                                .collect::<Vec<_>>()
+                        );
+                        o
+                    }
+                    _ => o.clone(),
+                }
+            })
+            .collect();
+        if any {
+            let mut all = args.to_vec();
+            all[0] = Value::Array(read);
+            return Some((all, RESIDUAL_DEVIATION));
+        }
+    }
+    if name == "changeOfCoordinates" {
+        let large = |v: Option<&Value>| {
+            fn any(v: &Value) -> bool {
+                match v {
+                    Value::Number(n) => n.as_f64().is_some_and(|x| x.abs() >= 16_777_216.0),
+                    Value::Array(a) => a.iter().any(any),
+                    _ => false,
+                }
+            }
+            v.is_some_and(any)
+        };
+        let t = args.first();
+        let ops = args
+            .get(1)
+            .and_then(|q| q.get("operations"))
+            .and_then(Value::as_array);
+        if large(t.and_then(|t| t.get("linearPart")))
+            || large(t.and_then(|t| t.get("originShift")))
+            || ops.is_some_and(|ops| ops.iter().any(|o| large(o.get("translation"))))
+        {
+            return Some((args.to_vec(), SIMPLEST_FRACTION));
+        }
+    }
+    None
+}
+
+/// The answer of an entry point to a call, before refusals are worded as symcrys words them.
+fn entry_call(entry: &str, name: &str, args: Option<&[Value]>) -> Option<Reply> {
+    Some(match entry {
         "symcrys" => {
             // The records first where symcrys checks them first, then the options.
             let checked = symcrys::records_first(name, args).and_then(|()| {
@@ -92,14 +220,6 @@ pub fn call(entry: &str, name: &str, args: Option<&[Value]>) -> Option<Answer> {
             }
         }
         _ => return None,
-    };
-    Some(match reply {
-        Ok(value) => Answer::Value(value),
-        Err(Answer::Refused(e)) if entry == "symcrys/plane" => {
-            Answer::Error(plane::message(name, args, &e))
-        }
-        Err(Answer::Refused(e)) => Answer::Error(symcrys::message(name, args, &e)),
-        Err(answer) => answer,
     })
 }
 
@@ -356,20 +476,76 @@ pub fn check_fields(record: &Value, fields: &[&str], what: &str) -> Result<(), A
 pub const CARTESIAN_DEVIATION: &str = "A caller's Cartesian operations are a `CartesianGroup`";
 
 /// The group of a caller's Cartesian operations for `siteSymmetryOf` and `orbitOf`, made with the
-/// tolerance of the options, which symcrys takes for operations from the one for directions. Where
-/// the crate does not take it for operations, the operations are made into a group at the largest
-/// tolerance it takes (the double below its bound 0.1, as symcrys holds one above it to 0.1), so
-/// that what symcrys refuses of them is refused, and the answer is the recorded deviation.
+/// tolerance of the options, which symcrys takes for operations from the one for directions, and
+/// whether the answer is the recorded deviation: where the crate does not take the tolerance for
+/// operations (the group is then made at the largest one it takes, the double below its bound
+/// 0.1, as symcrys holds one above it to 0.1), and where the list is no whole group, each element
+/// once, of at most 200 elements.
 pub fn directions_group<T: symcrys_next::TimeReversal>(
     ops: &[CartesianOp<T>],
     options: &Value,
-) -> Result<CartesianGroup<T>, Answer> {
-    if let Ok(t) = tolerance::<symcrys_next::Operations>(options) {
-        return Ok(CartesianGroup::new(ops, t)?);
+) -> Result<(CartesianGroup<T>, bool), Answer> {
+    let Ok(t) = tolerance::<symcrys_next::Operations>(options) else {
+        let largest = f64::from_bits(0.1_f64.to_bits() - 1);
+        return Ok((CartesianGroup::new(ops, Tolerance::new(largest)?)?, true));
+    };
+    let g = CartesianGroup::new(ops, t)?;
+    // symcrys answers the whole group, each element once, of at most 200 elements, and the empty
+    // list otherwise than the crate; generators and a repeated operation it refuses.
+    // Equal as symcrys compares them: within the tolerance, at least `EPSILON`.
+    let within = t.value().max(symcrys_next::EPSILON);
+    let once = ops.iter().enumerate().all(|(i, a)| {
+        ops[i + 1..].iter().all(|b| {
+            a.reverses_time() != b.reverses_time() || a.matrix().max_deviation(b.matrix()) > within
+        })
+    });
+    let whole =
+        !ops.is_empty() && once && g.exact_operations().len() == ops.len() && ops.len() <= 200;
+    Ok((g, !whole))
+}
+
+/// The answer of a group of a caller's directions: the recorded deviation where the group is
+/// one symcrys takes otherwise and the crate answers, the crate's answer or refusal otherwise.
+pub fn directions_reply(reply: Reply, deviates: bool) -> Reply {
+    if deviates {
+        reply.and(Err(Answer::Deviation(CARTESIAN_DEVIATION)))
+    } else {
+        reply
     }
-    let largest = f64::from_bits(0.1_f64.to_bits() - 1);
-    let _ = CartesianGroup::new(ops, Tolerance::new(largest)?)?;
-    Err(Answer::Deviation(CARTESIAN_DEVIATION))
+}
+
+/// The first words of the entries of `tests/pins/DEVIATIONS.md` on lattice directions and faces
+/// of any size, on residual operations, on the setting a symbol names and on tensors.
+pub const LARGE_INDICES: &str =
+    "Site symmetry, orbits and Wyckoff positions of a lattice direction `Uvw` or a face `Hkl`";
+/// See [`LARGE_INDICES`].
+pub const RESIDUAL_DEVIATION: &str = "`residual_operations_of` gives the indices";
+/// See [`LARGE_INDICES`].
+pub const SETTING_NAMED: &str = "The setting a symbol names";
+/// See [`LARGE_INDICES`].
+pub const TENSOR_VALUE: &str = "A tensor is a value checked once";
+/// See [`LARGE_INDICES`].
+pub const SIMPLEST_FRACTION: &str = "The simplest fraction within a tolerance";
+
+/// The largest component of a lattice direction or face symcrys takes in space, ⌊(2⁵³ − 1)/3⌋.
+pub const LARGEST_INDEX: i64 = 3_002_399_751_580_330;
+
+/// The answer to a lattice direction or face beyond symcrys's bound: the recorded deviation where
+/// the crate answers, its refusal where it refuses.
+pub fn beyond_bound(input: &Value, reply: Reply) -> Reply {
+    let large = ["uvw", "hkl"].iter().any(|f| {
+        input.get(f).and_then(Value::as_array).is_some_and(|c| {
+            // As numbers: a component written 3002399751580331.0 is as large.
+            #[allow(clippy::cast_precision_loss)]
+            let bound = LARGEST_INDEX as f64;
+            c.iter().filter_map(Value::as_f64).any(|x| x.abs() > bound)
+        })
+    });
+    if large {
+        reply.and(Err(Answer::Deviation(LARGE_INDICES)))
+    } else {
+        reply
+    }
 }
 
 /// The first words of the entry of `tests/pins/DEVIATIONS.md` on operations changed with the
@@ -564,11 +740,20 @@ pub fn change_of_coordinates<const N: usize, T: TimeReversal>(
                 js_json(ops)
             )));
         };
-        out["operations"] = ops
-            .iter()
-            .enumerate()
-            .map(|(n, o)| changed_operation(&change, o, n, fields, reversal, written, t.value()))
-            .collect::<Result<Value, Answer>>()?;
+        // A recorded deviation of one operation stands only where the others are answered.
+        let mut changed = Vec::with_capacity(ops.len());
+        let mut deviation = None;
+        for (n, o) in ops.iter().enumerate() {
+            match changed_operation(&change, o, n, fields, reversal, written, t.value()) {
+                Ok(v) => changed.push(v),
+                Err(Answer::Deviation(cited)) => deviation = deviation.or(Some(cited)),
+                Err(refusal) => return Err(refusal),
+            }
+        }
+        if let Some(cited) = deviation {
+            return Err(Answer::Deviation(cited));
+        }
+        out["operations"] = Value::Array(changed);
     }
     Ok(out)
 }
@@ -608,13 +793,40 @@ fn changed_operation<const N: usize, T: TimeReversal>(
             ))
         })?,
     };
-    // A translation whose exact value does not fit is no rational of the crate: symcrys takes it
-    // in floating point.
-    let mut exact = [Rational::ZERO; N];
-    for (e, x) in exact.iter_mut().zip(translation) {
-        *e = Rational::from_f64(x).map_err(|_| Answer::Deviation(SYMOP_DEVIATION))?;
-    }
-    let op = AffineOp::new(w, Vector::new(exact), reversal(o, n)?)?;
+    let reversal = reversal(o, n)?;
+    // symcrys reads a translation as the fraction it is written to rounding, else as given: the
+    // crate reads it so as the origin shift of a change (0.3333333333 as 1/3). A translation
+    // whose exact value does not fit is no rational of the crate: symcrys takes it in floating
+    // point.
+    let read = symcrys_next::CoordinateChange::<N>::from_f64(
+        &Matrix::identity(),
+        &symcrys_next::Vector::new(translation),
+        Tolerance::default(),
+    );
+    // Where the translation is no rational of the crate, W′ decides first, as in symcrys: an
+    // operation that is no integer matrix in the new basis is refused, the rest is the deviation.
+    let deviation = || -> Reply {
+        let _ = AffineOp::new(w, Vector::zero(), reversal)?.transformed(change)?;
+        Err(Answer::Deviation(SYMOP_DEVIATION))
+    };
+    let exact = match read
+        .as_ref()
+        .map(symcrys_next::CoordinateChange::origin_shift)
+    {
+        Ok(symcrys_next::OriginShift::Exact(v)) => *v.components(),
+        Ok(symcrys_next::OriginShift::Float(v)) => {
+            let mut exact = [Rational::ZERO; N];
+            for (e, &x) in exact.iter_mut().zip(v.components()) {
+                match Rational::from_f64(x) {
+                    Ok(r) => *e = r,
+                    Err(_) => return deviation(),
+                }
+            }
+            exact
+        }
+        Err(_) => return deviation(),
+    };
+    let op = AffineOp::new(w, Vector::new(exact), reversal)?;
     let changed = op.transformed(change)?;
     let mut v = json!({
         "matrix": changed.linear_part().rows().iter().map(|r| r.to_vec()).collect::<Vec<_>>(),

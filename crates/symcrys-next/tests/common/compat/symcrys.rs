@@ -19,9 +19,8 @@ use symcrys_next::{
 use super::{
     Answer, CRYSTAL_SYSTEMS, Reply, SETTING_KEYS, arg, axes_name, cartesian_group, check_fields,
     check_unitary, count, crystal_family_name, crystal_system, crystal_system_name, field, integer,
-    integer_matrix, integers, js_json, js_number, key, lattice_system, lattice_system_name, list,
-    matrix, number, numbers, refuse, rows, setting, text, tolerance, unique_axis_name,
-    unknown_fields,
+    integers, js_json, js_number, key, lattice_system, lattice_system_name, list, matrix, number,
+    numbers, refuse, rows, setting, text, tolerance, unique_axis_name, unknown_fields,
 };
 
 /// The answer of the crate to a call of an export of `symcrys`; `None` for an export the layer
@@ -61,12 +60,12 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
         "describeOperations" => describe_operations(a(0), a(1)),
         "symmetryDirections" => symmetry_directions(a(0), a(1)),
         // Directions and faces.
-        "siteSymmetry" => site_symmetry(a(0), a(1), a(2)),
-        "orbit" => orbit(a(0), a(1), a(2)),
+        "siteSymmetry" => super::beyond_bound(a(1), site_symmetry(a(0), a(1), a(2))),
+        "orbit" => super::beyond_bound(a(1), orbit(a(0), a(1), a(2))),
         "wyckoffPositions" => {
             class_setting(a(0), a(1)).map(|s| s.wyckoff_positions().iter().map(wyckoff).collect())
         }
-        "wyckoffPosition" => wyckoff_position(a(0), a(1), a(2)),
+        "wyckoffPosition" => super::beyond_bound(a(1), wyckoff_position(a(0), a(1), a(2))),
         "crystalForms" => {
             class_setting(a(0), a(1)).map(|s| s.crystal_forms().iter().map(crystal_form).collect())
         }
@@ -341,18 +340,13 @@ fn setting_lattice(s: Setting<CrystalClass>) -> Lattice<3> {
     Lattice::new(s.lattice_basis()).expect("the basis of a setting is a lattice")
 }
 
-/// Indices as numbers, for the functions of a lattice: exact, or refused above 2⁵³ in magnitude,
-/// where a double does not hold every integer.
+/// Indices as numbers, for the functions of a lattice: exact below 2⁵³ in magnitude; beyond, where
+/// a double does not hold every integer, the nearest, for an answer that is the recorded deviation
+/// (`beyond_bound`: symcrys refuses a component above ⌊(2⁵³ − 1)/3⌋), so that it is never compared.
+#[allow(clippy::unnecessary_wraps)]
 pub(super) fn float(indices: [i64; 3]) -> Result<[f64; 3], Answer> {
-    // Safe integers of JavaScript: below 2⁵³ in magnitude.
-    if indices.iter().all(|x| x.unsigned_abs() < 1 << 53) {
-        #[allow(clippy::cast_precision_loss)]
-        Ok(indices.map(|x| x as f64))
-    } else {
-        Err(refuse(format!(
-            "indices beyond 2^53 have no exact double: {indices:?}"
-        )))
-    }
+    #[allow(clippy::cast_precision_loss)]
+    Ok(indices.map(|x| x as f64))
 }
 
 /// A lattice direction with its Cartesian unit vector in the basis of the setting.
@@ -604,24 +598,30 @@ fn describe_operations_of(ops: &Value, options: &Value) -> Reply {
 /// The group of a caller's operations, made and asked with the one tolerance of the options.
 fn site_symmetry_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
     let t: Tolerance<Directions> = tolerance(options)?;
-    let g = super::directions_group(&super::cartesian_operations(ops)?, options)?;
-    let s = g.site_symmetry(&Vector::new(numbers(direction)?), t)?;
-    Ok(json!({
+    let (g, deviates) = super::directions_group(&super::cartesian_operations(ops)?, options)?;
+    let reply = (|| {
+        let s = g.site_symmetry(&Vector::new(numbers(direction)?), t)?;
+        Ok(json!({
         "operations": s.operations,
         "direction": s.direction.components(),
         "multiplicity": s.multiplicity,
         "general": s.general,
-    }))
+        }))
+    })();
+    super::directions_reply(reply, deviates)
 }
 
 fn orbit_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
     let t: Tolerance<Directions> = tolerance(options)?;
-    let g = super::directions_group(&super::cartesian_operations(ops)?, options)?;
-    let orbit = g.orbit(&Vector::new(numbers(direction)?), t)?;
-    Ok(orbit
-        .iter()
-        .map(|e| json!({ "direction": e.image.components(), "operations": e.operations }))
-        .collect())
+    let (g, deviates) = super::directions_group(&super::cartesian_operations(ops)?, options)?;
+    let reply = (|| {
+        let orbit = g.orbit(&Vector::new(numbers(direction)?), t)?;
+        Ok(orbit
+            .iter()
+            .map(|e| json!({ "direction": e.image.components(), "operations": e.operations }))
+            .collect())
+    })();
+    super::directions_reply(reply, deviates)
 }
 
 /// The operations a lattice keeps: the indices the crate gives, and the caller's records at them.
@@ -635,15 +635,18 @@ fn residual_operations(ops: &Value, basis: &Value, options: &Value) -> Reply {
         .enumerate()
         .map(|(i, o)| {
             let matrix = field(o, "matrix");
-            PointOp::new(Matrix::new(integer_matrix::<3>(matrix)?), (), NonMagnetic).map_err(|e| {
-                match e {
-                    Error::NotUnimodular { determinant } => Answer::Error(format!(
-                        "residualOperationsOf: the matrix of operation {i} has the determinant \
+            PointOp::new(
+                Matrix::new(super::integer_matrix::<3>(matrix)?),
+                (),
+                NonMagnetic,
+            )
+            .map_err(|e| match e {
+                Error::NotUnimodular { determinant } => Answer::Error(format!(
+                    "residualOperationsOf: the matrix of operation {i} has the determinant \
                          {determinant}, not ±1: it is no operation of a lattice: {}",
-                        js_json(matrix)
-                    )),
-                    e => e.into(),
-                }
+                    js_json(matrix)
+                )),
+                e => e.into(),
             })
         })
         .collect::<Result<Vec<PointOp<3>>, Answer>>()?;

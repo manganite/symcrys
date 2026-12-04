@@ -1432,7 +1432,8 @@ fn the_plane_layer_answers_tiny_numbers_and_missing_fields_as_symcrys_reads_them
         &json!([[{ "matrix": [[1e20, 0], [0, 1]], "translation": [0.1, 0] }]]),
         "A matrix entry must be a safe integer, not 100000000000000000000",
     );
-    // A translation whose exact value is no `Rational`, which symcrys takes in floating point.
+    // A translation is read as the fraction it is written to rounding, as symcrys reads it: 10⁻³⁰
+    // as 0, 0.3333333333 as 1/3.
     for (entry, n) in [("symcrys/plane", 2), ("symcrys", 3)] {
         let identity: Value = (0..n)
             .map(|i| (0..n).map(|j| json!(u8::from(i == j))).collect::<Value>())
@@ -1443,9 +1444,30 @@ fn the_plane_layer_answers_tiny_numbers_and_missing_fields_as_symcrys_reads_them
             { "linearPart": identity },
             { "operations": [{ "matrix": identity, "translation": tiny }] }
         ]);
+        let Some(Answer::Value(changed)) =
+            compat::call(entry, "changeOfCoordinates", Some(args.as_array().unwrap()))
+        else {
+            panic!("{entry}")
+        };
         assert_eq!(
-            compat::call(entry, "changeOfCoordinates", Some(args.as_array().unwrap())),
-            Some(Answer::Deviation(SYMOP_DEVIATION)),
+            changed["operations"][0]["translation"][0],
+            json!(0.0),
+            "{entry}"
+        );
+        let mut third = vec![json!(0); n];
+        third[0] = json!(0.333_333_333_3);
+        let args = json!([
+            { "linearPart": identity },
+            { "operations": [{ "matrix": identity, "translation": third }] }
+        ]);
+        let Some(Answer::Value(changed)) =
+            compat::call(entry, "changeOfCoordinates", Some(args.as_array().unwrap()))
+        else {
+            panic!("{entry}")
+        };
+        assert_eq!(
+            changed["operations"][0]["translation"][0],
+            json!(1.0 / 3.0),
             "{entry}"
         );
     }
@@ -1574,4 +1596,195 @@ fn the_crystal_classes_name_a_time_odd_property_and_read_a_specification_as_symc
         ),
         Some(Answer::Deviation(_))
     ));
+}
+
+#[test]
+fn the_layers_answer_the_recorded_deviation_for_inputs_symcrys_refuses_or_reads_otherwise() {
+    let answer = |entry: &str, name: &str, args: Value| {
+        compat::call(entry, name, Some(args.as_array().unwrap()))
+    };
+    let deviates = |entry: &str, name: &str, args: Value, cited: &'static str| {
+        assert_eq!(
+            answer(entry, name, args.clone()),
+            Some(Answer::Deviation(cited)),
+            "{entry} {name} {args}"
+        );
+        assert!(
+            common::read("tests/pins/DEVIATIONS.md").contains(cited),
+            "{cited}"
+        );
+    };
+    let identity = json!([[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+    let large = 3_002_399_751_580_331_i64;
+    for entry in ["symcrys", "symcrys/magnetic"] {
+        // A lattice direction beyond ⌊(2⁵³ − 1)/3⌋, which symcrys refuses.
+        for name in ["siteSymmetry", "orbit"] {
+            deviates(
+                entry,
+                name,
+                json!(["m-3m", { "uvw": [large, 1, 0] }]),
+                compat::LARGE_INDICES,
+            );
+        }
+        // The setting `6̅` of -6, which symcrys takes and reading refuses.
+        deviates(
+            entry,
+            "operations",
+            json!(["-6", { "setting": "6\u{305}" }]),
+            compat::SETTING_NAMED,
+        );
+        // A tensor without the index symmetry of its specification, which symcrys rotates.
+        let mut t = vec![json!(0); 9];
+        t[1] = json!(1);
+        deviates(
+            entry,
+            "rotateTensor",
+            json!([t, identity, "gyrotropic"]),
+            compat::TENSOR_VALUE,
+        );
+        // W within 10⁻⁹ of integers, which symcrys reads as those integers.
+        deviates(
+            entry,
+            "residualOperationsOf",
+            json!([
+                [{ "matrix": [[1.000_000_000_1, 0, 0], [0, 1, 0], [0, 0, 1]], "timeReversal": false }],
+                identity
+            ]),
+            compat::RESIDUAL_DEVIATION,
+        );
+    }
+    deviates(
+        "symcrys/plane",
+        "residualOperationsOf",
+        json!([
+            [{ "matrix": [[1.000_000_000_1, 0], [0, 1]] }],
+            [[1, 0], [0, 1]]
+        ]),
+        compat::RESIDUAL_DEVIATION,
+    );
+    // Lists of a caller that are no whole group, each element once: symcrys refuses generators
+    // and a repeated operation in `siteSymmetryOf` and `orbitOf`, and answers the empty list
+    // otherwise than the crate (`[]` for `[0]`).
+    let two = json!([[-1, 0, 0], [0, -1, 0], [0, 0, 1]]);
+    for list in [
+        json!([]),
+        json!([{ "cartesian": two }]),
+        json!([{ "cartesian": identity }, { "cartesian": two }, { "cartesian": two }]),
+    ] {
+        for name in ["siteSymmetryOf", "orbitOf"] {
+            deviates(
+                "symcrys",
+                name,
+                json!([list, [0, 0, 1]]),
+                "A caller's Cartesian operations are a `CartesianGroup`",
+            );
+        }
+    }
+    // The whole group is answered.
+    assert!(matches!(
+        answer(
+            "symcrys",
+            "siteSymmetryOf",
+            json!([[{ "cartesian": identity }, { "cartesian": two }], [0, 0, 1]])
+        ),
+        Some(Answer::Value(_))
+    ));
+}
+
+#[test]
+fn a_refusal_both_libraries_give_stays_where_the_input_is_also_one_symcrys_reads_otherwise() {
+    let answer = |entry: &str, name: &str, args: Value| {
+        compat::call(entry, name, Some(args.as_array().unwrap()))
+    };
+    let refused = |entry: &str, name: &str, args: Value| {
+        let got = answer(entry, name, args.clone());
+        assert!(
+            matches!(got, Some(Answer::Error(_))),
+            "{entry} {name} {args}: {got:?}"
+        );
+    };
+    let identity = json!([[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+    let two = json!([[-1, 0, 0], [0, -1, 0], [0, 0, 1]]);
+    for entry in ["symcrys", "symcrys/magnetic"] {
+        // The empty list and a generator, with a direction that is none.
+        refused(entry, "siteSymmetryOf", json!([[], [0, 0, 0]]));
+        refused(
+            entry,
+            "orbitOf",
+            json!([[{ "cartesian": two, "timeReversal": false }], [0, 0, 0]]),
+        );
+        // A tensor without its symmetry, rotated by a matrix that is not orthogonal.
+        let mut t = vec![json!(0); 9];
+        t[1] = json!(1);
+        refused(
+            entry,
+            "rotateTensor",
+            json!([t, [[2, 0, 0], [0, 1, 0], [0, 0, 1]], "gyrotropic"]),
+        );
+        // The setting `6̅` with axes -6 does not have.
+        refused(
+            entry,
+            "operations",
+            json!(["-6", { "setting": "6\u{305}", "axes": "rhombohedral" }]),
+        );
+        // W within 10⁻⁹ of a matrix of determinant 2, and a singular basis.
+        refused(
+            entry,
+            "residualOperationsOf",
+            json!([
+                [{ "matrix": [[2.000_000_000_1, 0, 0], [0, 1, 0], [0, 0, 1]], "timeReversal": false }],
+                identity
+            ]),
+        );
+    }
+    // A list that repeats an operation within a whole group's number of elements is no whole group.
+    let x = json!([[1, 0, 0], [0, -1, 0], [0, 0, -1]]);
+    let z = json!([[-1, 0, 0], [0, -1, 0], [0, 0, 1]]);
+    assert_eq!(
+        answer(
+            "symcrys",
+            "siteSymmetryOf",
+            json!([
+                [{ "cartesian": identity }, { "cartesian": z }, { "cartesian": z }, { "cartesian": x }],
+                [0, 0, 1]
+            ])
+        ),
+        Some(Answer::Deviation(
+            "A caller's Cartesian operations are a `CartesianGroup`"
+        ))
+    );
+    // An entry exactly 10⁻⁹ from an integer, which symcrys refuses: the crate refuses it too.
+    refused(
+        "symcrys",
+        "residualOperationsOf",
+        json!([[{ "matrix": [[1, 1e-9, 0], [0, 1, 0], [0, 0, 1]] }], identity]),
+    );
+    // A translation that is no rational of the crate does not hide an operation that is no integer
+    // matrix in the new basis, nor mixed time reversal.
+    refused(
+        "symcrys",
+        "changeOfCoordinates",
+        json!([{ "linearPart": [[2, 0, 0], [0, 1, 0], [0, 0, 1]] }, { "operations": [
+            { "matrix": [[0, -1, 0], [1, 0, 0], [0, 0, 1]], "translation": [1.5e-9, 0, 0] }
+        ] }]),
+    );
+    refused(
+        "symcrys/magnetic",
+        "changeOfCoordinates",
+        json!([{ "linearPart": identity }, { "operations": [
+            { "matrix": identity, "translation": [1.5e-9, 0, 0], "timeReversal": true },
+            { "matrix": identity }
+        ] }]),
+    );
+    // A translation of 2²⁴ in a change of coordinates, which symcrys refuses.
+    assert_eq!(
+        answer(
+            "symcrys",
+            "changeOfCoordinates",
+            json!([{ "linearPart": identity }, { "operations": [
+                { "matrix": identity, "translation": [16_777_216, 0, 0] }
+            ] }])
+        ),
+        Some(Answer::Deviation(compat::SIMPLEST_FRACTION))
+    );
 }
