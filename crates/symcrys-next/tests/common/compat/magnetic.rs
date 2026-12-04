@@ -723,7 +723,12 @@ fn change_of_coordinates(args: Option<&[Value]>) -> Reply {
         &["matrix", "translation", "cartesian", "timeReversal"],
         &|o, n| optional_time_reversal(o, n, WHO),
         true,
-    )?;
+    );
+    // After the change, as symcrys checks it: a refusal of the change stands, a recorded
+    // deviation does not hide the refusal of mixed time reversal.
+    if matches!(out, Err(ref e) if !matches!(e, Answer::Deviation(_))) {
+        return out;
+    }
     if let Value::Array(ops) = field(arg(args, 1), "operations") {
         let given = |o: &Value| o.get("timeReversal").is_some();
         if let (Some(with), Some(without)) = (
@@ -736,5 +741,5 @@ fn change_of_coordinates(args: Option<&[Value]>) -> Reply {
             )));
         }
     }
-    Ok(out)
+    out
 }

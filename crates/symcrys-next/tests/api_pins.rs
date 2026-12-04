@@ -1759,6 +1759,23 @@ fn a_refusal_both_libraries_give_stays_where_the_input_is_also_one_symcrys_reads
         "residualOperationsOf",
         json!([[{ "matrix": [[1, 1e-9, 0], [0, 1, 0], [0, 0, 1]] }], identity]),
     );
+    // A translation that is no rational of the crate does not hide an operation that is no integer
+    // matrix in the new basis, nor mixed time reversal.
+    refused(
+        "symcrys",
+        "changeOfCoordinates",
+        json!([{ "linearPart": [[2, 0, 0], [0, 1, 0], [0, 0, 1]] }, { "operations": [
+            { "matrix": [[0, -1, 0], [1, 0, 0], [0, 0, 1]], "translation": [1.5e-9, 0, 0] }
+        ] }]),
+    );
+    refused(
+        "symcrys/magnetic",
+        "changeOfCoordinates",
+        json!([{ "linearPart": identity }, { "operations": [
+            { "matrix": identity, "translation": [1.5e-9, 0, 0], "timeReversal": true },
+            { "matrix": identity }
+        ] }]),
+    );
     // A translation of 2²⁴ in a change of coordinates, which symcrys refuses.
     assert_eq!(
         answer(

@@ -492,10 +492,11 @@ pub fn directions_group<T: symcrys_next::TimeReversal>(
     let g = CartesianGroup::new(ops, t)?;
     // symcrys answers the whole group, each element once, of at most 200 elements, and the empty
     // list otherwise than the crate; generators and a repeated operation it refuses.
+    // Equal as symcrys compares them: within the tolerance, at least `EPSILON`.
+    let within = t.value().max(symcrys_next::EPSILON);
     let once = ops.iter().enumerate().all(|(i, a)| {
         ops[i + 1..].iter().all(|b| {
-            a.reverses_time() != b.reverses_time()
-                || a.matrix().max_deviation(b.matrix()) > t.value()
+            a.reverses_time() != b.reverses_time() || a.matrix().max_deviation(b.matrix()) > within
         })
     });
     let whole =
@@ -802,6 +803,12 @@ fn changed_operation<const N: usize, T: TimeReversal>(
         &symcrys_next::Vector::new(translation),
         Tolerance::default(),
     );
+    // Where the translation is no rational of the crate, W′ decides first, as in symcrys: an
+    // operation that is no integer matrix in the new basis is refused, the rest is the deviation.
+    let deviation = || -> Reply {
+        let _ = AffineOp::new(w, Vector::zero(), reversal)?.transformed(change)?;
+        Err(Answer::Deviation(SYMOP_DEVIATION))
+    };
     let exact = match read
         .as_ref()
         .map(symcrys_next::CoordinateChange::origin_shift)
@@ -810,11 +817,14 @@ fn changed_operation<const N: usize, T: TimeReversal>(
         Ok(symcrys_next::OriginShift::Float(v)) => {
             let mut exact = [Rational::ZERO; N];
             for (e, &x) in exact.iter_mut().zip(v.components()) {
-                *e = Rational::from_f64(x).map_err(|_| Answer::Deviation(SYMOP_DEVIATION))?;
+                match Rational::from_f64(x) {
+                    Ok(r) => *e = r,
+                    Err(_) => return deviation(),
+                }
             }
             exact
         }
-        Err(_) => return Err(Answer::Deviation(SYMOP_DEVIATION)),
+        Err(_) => return deviation(),
     };
     let op = AffineOp::new(w, Vector::new(exact), reversal)?;
     let changed = op.transformed(change)?;
