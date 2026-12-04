@@ -39,6 +39,10 @@ pub(crate) trait PlaneSetting: Copy {
     fn translations(self) -> Translations;
     /// The Wyckoff positions with the orbits of their elements, computed once.
     fn positions(self) -> &'static Positions;
+    /// The Wyckoff positions, in ITA's order.
+    fn wyckoff_positions(self) -> &'static [AffineWyckoffPosition<2>] {
+        &self.positions().positions
+    }
 }
 
 impl PlaneSetting for Setting<PlaneGroup> {

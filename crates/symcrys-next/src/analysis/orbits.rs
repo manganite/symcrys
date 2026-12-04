@@ -9,7 +9,7 @@ use crate::math::Vector;
 use crate::op::{PointOp, TimeReversal};
 
 pub(crate) mod caller;
-mod plane;
+pub(crate) mod plane;
 
 pub use caller::Site;
 pub use plane::{AffineSiteSymmetry, Point};

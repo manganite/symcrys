@@ -1,5 +1,5 @@
-use super::WyckoffDistanceOptions;
-use crate::catalogue::{CatalogueKey, PlaneGroup};
+use super::{Translations, WyckoffDistance, WyckoffDistanceOptions};
+use crate::catalogue::{CatalogueKey, FriezeGroup, PlaneGroup, Setting};
 use crate::error::Error;
 use crate::lattice::Lattice;
 use crate::math::exact::BigFraction;
@@ -254,6 +254,7 @@ fn both_translates_of_a_line_halfway_between_them_are_candidates() {
         [1, 1],
         &[zero.clone(), zero],
         &[half, BigFraction::of(Rational::ZERO)],
+        Translations::Plane,
     );
     assert_eq!(candidates.len(), 2);
     let points: Vec<[Rational; 2]> = candidates
@@ -409,5 +410,298 @@ fn a_basis_is_refused_exactly_where_the_residual_operations_drop_an_operation() 
                 (0..point_ops.len()).find(|i| !kept.contains(i)).unwrap()
             );
         }
+    }
+}
+
+fn frieze(group: FriezeGroup) -> Setting<FriezeGroup> {
+    group.default_setting()
+}
+
+fn letter_of<P, D>(found: &[WyckoffDistance<P, D>], letter: char) -> &WyckoffDistance<P, D> {
+    found
+        .iter()
+        .find(|d| d.position.letter() == letter)
+        .unwrap()
+}
+
+#[test]
+fn a_frieze_coordinate_y_far_from_the_axis_is_measured_as_it_is() {
+    // p211: the twofold points 0,0 (a) and 1/2,0 (b) lie on y = 0 only, so a point at y is |y|
+    // from them along b, whatever y; x is taken modulo 1.
+    let p211 = frieze(FriezeGroup::P211);
+    for y in [
+        1e300,
+        -1e300,
+        f64::MAX,
+        -f64::MAX,
+        1e-300,
+        5e-324,
+        2.0,
+        -7.5,
+    ] {
+        let found = p211.wyckoff_distances(Vector::new([3.1, y])).unwrap();
+        for (letter, along_a) in [('a', 3.1 - 3.0), ('b', 3.5 - 3.1)] {
+            let d = letter_of(&found, letter);
+            assert_eq!(d.distance, f64::max(along_a, y.abs()), "{letter} {y:e}");
+            assert_eq!(d.point[1], 0.0);
+        }
+        // The general position holds the point itself, x modulo 1 and y as it is.
+        assert_eq!(found[0].distance, 0.0);
+        assert_eq!(found[0].point, Vector::new([3.1 - 3.0, y]));
+    }
+    // An exact y of ±(2⁶³ − 1): the exact distance to the points on y = 0.
+    let big = Rational::integer(i64::MAX).unwrap();
+    let found = p211.wyckoff_distances(Vector::new([r(1, 3), big])).unwrap();
+    assert_eq!(letter_of(&found, 'a').distance, big);
+    assert_eq!(found[0].point, Vector::new([r(1, 3), big]));
+    let below = Rational::ZERO.checked_sub(big).unwrap();
+    let found = p211
+        .wyckoff_distances(Vector::new([r(-5, 3), below]))
+        .unwrap();
+    assert_eq!(letter_of(&found, 'b').distance, big);
+    assert_eq!(
+        letter_of(&found, 'b').point,
+        Vector::new([r(1, 2), Rational::ZERO])
+    );
+    assert_eq!(found[0].point, Vector::new([r(1, 3), below]));
+}
+
+#[test]
+fn a_frieze_mirror_line_along_a_has_no_translate_along_b() {
+    // p11m: the mirror line x,0 (a). In the plane y = 1 would lie on a translate of it; in the
+    // frieze it is 1 away, and 10⁻¹⁶ below 1 is that far.
+    let p11m = frieze(FriezeGroup::P11m);
+    for y in [1.0, 1.0 - 1e-16, -1.0, 0.75] {
+        let found = p11m.wyckoff_distances(Vector::new([0.25, y])).unwrap();
+        let a = letter_of(&found, 'a');
+        assert_eq!(a.distance, f64::abs(y), "{y}");
+        assert_eq!(a.point, Vector::new([0.25, 0.0]), "{y}");
+    }
+    let found = p11m
+        .wyckoff_distances(Vector::new([r(1, 4), r(3, 1)]))
+        .unwrap();
+    assert_eq!(letter_of(&found, 'a').distance, r(3, 1));
+}
+
+#[test]
+fn a_frieze_point_that_is_not_finite_is_refused() {
+    let p2mm = frieze(FriezeGroup::P2mm);
+    let basis = Lattice::new(Matrix::new([[1.0, 0.0], [0.0, 1.0]])).unwrap();
+    let options = WyckoffDistanceOptions::default().basis(basis);
+    for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        for point in [Vector::new([bad, 0.0]), Vector::new([0.0, bad])] {
+            assert!(matches!(
+                p2mm.wyckoff_distances(point),
+                Err(Error::NotFinite { .. })
+            ));
+            assert!(matches!(
+                p2mm.wyckoff_distances_with(point, &options),
+                Err(Error::NotFinite { .. })
+            ));
+        }
+    }
+}
+
+#[test]
+fn a_frieze_distance_or_nearest_point_beyond_the_range_of_doubles_is_refused() {
+    // p211 with b of 10¹⁰: a point at y = 10³⁰⁰ is 10³¹⁰ from the twofold points.
+    let p211 = frieze(FriezeGroup::P211);
+    let long = Lattice::new(Matrix::new([[1.0, 0.0], [0.0, 1e10]])).unwrap();
+    let found = p211.wyckoff_distances_with(
+        Vector::new([0.1, 1e300]),
+        &WyckoffDistanceOptions::default().basis(long),
+    );
+    assert!(matches!(found, Err(Error::OutOfRange { .. })), "{found:?}");
+    // p11m with b of 10⁻¹⁰: a point at y = 5·10⁻³²⁴ is 5·10⁻³³⁴ from the mirror line, not zero,
+    // which no double holds.
+    let p11m = frieze(FriezeGroup::P11m);
+    let short = Lattice::new(Matrix::new([[1.0, 0.0], [0.0, 1e-10]])).unwrap();
+    let found = p11m.wyckoff_distances_with(
+        Vector::new([0.1, 5e-324]),
+        &WyckoffDistanceOptions::default().basis(short),
+    );
+    assert!(matches!(found, Err(Error::OutOfRange { .. })), "{found:?}");
+    // p1m1 with a = (10³⁰⁰, 0) and b = (10⁻³⁰⁹, 10⁻³⁰⁰), a ⟂ b within the tolerance (the mirror
+    // deviates by 2·10⁻⁹): the foot of the perpendicular onto the mirror line 0,y lies about
+    // 10⁵⁹⁰ along b, beyond the range of a coordinate.
+    let p1m1 = frieze(FriezeGroup::P1m1);
+    let skew = Lattice::new(Matrix::new([[1e300, 1e-309], [0.0, 1e-300]])).unwrap();
+    let found = p1m1.wyckoff_distances_with(
+        Vector::new([0.1, 0.0]),
+        &WyckoffDistanceOptions::default().basis(skew),
+    );
+    assert!(matches!(found, Err(Error::OutOfRange { .. })), "{found:?}");
+    // The same edges at right angles put the foot at y = 0, 10²⁹⁹ away.
+    let rectangular = Lattice::new(Matrix::new([[1e300, 0.0], [0.0, 1e-300]])).unwrap();
+    let found = p1m1
+        .wyckoff_distances_with(
+            Vector::new([0.1, 0.0]),
+            &WyckoffDistanceOptions::default().basis(rectangular),
+        )
+        .unwrap();
+    let a = letter_of(&found, 'a');
+    assert_eq!(a.point, Vector::new([0.0, 0.0]));
+    assert!(
+        (a.distance - 1e299).abs() <= 1e-15 * 1e299,
+        "{}",
+        a.distance
+    );
+}
+
+#[test]
+fn frieze_cells_of_edges_near_either_end_of_the_range_give_finite_distances() {
+    let p2mg = frieze(FriezeGroup::P2mg);
+    let point = Vector::new([0.3, 0.1]);
+    let unit = p2mg
+        .wyckoff_distances_with(
+            point,
+            &WyckoffDistanceOptions::default()
+                .basis(Lattice::new(Matrix::new([[1.0, 0.0], [0.0, 1.0]])).unwrap()),
+        )
+        .unwrap();
+    for scale in [1e200, 1e-200, 2f64.powi(-1000)] {
+        let lattice = Lattice::new(Matrix::new([[scale, 0.0], [0.0, scale]])).unwrap();
+        let found = p2mg
+            .wyckoff_distances_with(point, &WyckoffDistanceOptions::default().basis(lattice))
+            .unwrap();
+        for (a, b) in found.iter().zip(&unit) {
+            assert!(
+                ((a.distance / scale) - b.distance).abs() <= 1e-15 * b.distance,
+                "{scale:e}"
+            );
+            assert_eq!(a.point, b.point, "{scale:e}");
+        }
+    }
+    // Edges of 10³⁰⁸ and 5·10⁻³²⁴: the distances along a, to the mirror line 1/4,y (b) 0.05·10³⁰⁸
+    // and to the twofold point 1/2,0 (a) 0.2·10³⁰⁸; the part along b is negligible.
+    let uneven = Lattice::new(Matrix::new([[1e308, 0.0], [0.0, 5e-324]])).unwrap();
+    let found = p2mg
+        .wyckoff_distances_with(point, &WyckoffDistanceOptions::default().basis(uneven))
+        .unwrap();
+    for (letter, expected) in [('b', 0.05e308), ('a', 0.2e308)] {
+        let d = letter_of(&found, letter).distance;
+        assert!((d - expected).abs() <= 1e-15 * expected, "{letter}: {d}");
+    }
+}
+
+#[test]
+fn a_frieze_basis_is_refused_exactly_where_the_residual_operations_drop_an_operation() {
+    // In the basis a = (1, 0), b = (δ, 1) a reflection or glide reflection deviates by 2δ
+    // (RᵀR − 1 has the entry −2δ). Tolerances on both sides of it, down to the least positive
+    // double; the first operation refused is the first reflection.
+    for (group, first) in [
+        (FriezeGroup::P11m, 1),
+        (FriezeGroup::P1m1, 1),
+        (FriezeGroup::P11g, 1),
+        (FriezeGroup::P2mg, 2),
+    ] {
+        let setting = frieze(group);
+        let point_ops: Vec<crate::op::PointOp<2>> = setting
+            .operations()
+            .iter()
+            .map(|op| {
+                crate::op::PointOp::new(*op.linear_part(), (), crate::op::NonMagnetic).unwrap()
+            })
+            .collect();
+        for delta in [2f64.powi(-60), 1e-3, 1e-300] {
+            let lattice = Lattice::new(Matrix::new([[1.0, delta], [0.0, 1.0]])).unwrap();
+            for tolerance in [
+                5e-324,
+                f64::MIN_POSITIVE,
+                delta * 1.999,
+                delta * 2.001,
+                1e-5,
+                0.5,
+            ] {
+                let t = Tolerance::<Metric>::new(tolerance).unwrap();
+                let kept = super::super::residual_operations_of(&point_ops, &lattice, t).unwrap();
+                let options = WyckoffDistanceOptions::default()
+                    .basis(lattice)
+                    .tolerance(t);
+                let result = setting.wyckoff_distances_with(Vector::new([0.1, 0.2]), &options);
+                let label = format!("{group:?} {delta:e} {tolerance:e}");
+                if kept.len() == point_ops.len() {
+                    assert!(result.is_ok(), "{label}");
+                    assert!(tolerance > 2.0 * delta, "{label}");
+                } else {
+                    let Err(Error::MetricNotKept { index, deviation }) = result else {
+                        panic!("{label}: {result:?}");
+                    };
+                    assert_eq!(index, first, "{label}");
+                    assert!(!kept.contains(&index), "{label}");
+                    assert!(tolerance < 2.0 * delta, "{label}");
+                    assert_eq!(deviation, 2.0 * delta, "{label}");
+                }
+            }
+        }
+        // An exactly rectangular basis is kept at the least positive tolerance.
+        let rectangular = Lattice::new(Matrix::new([[1.0, 0.0], [0.0, 3.0]])).unwrap();
+        let options = WyckoffDistanceOptions::default()
+            .basis(rectangular)
+            .tolerance(Tolerance::<Metric>::new(5e-324).unwrap());
+        assert!(
+            setting
+                .wyckoff_distances_with(Vector::new([0.1, 0.2]), &options)
+                .is_ok()
+        );
+    }
+}
+
+#[test]
+fn both_translates_along_a_of_a_frieze_line_halfway_between_them_are_candidates() {
+    let half = BigFraction::of(r(1, 2));
+    let zero = BigFraction::of(Rational::ZERO);
+    let y = BigFraction::of(r(7, 3));
+    let exact = |on: &[BigFraction; 2]| {
+        [
+            on[0].to_rational("test").unwrap(),
+            on[1].to_rational("test").unwrap(),
+        ]
+    };
+    // The lines x = m: q = (1/2, 7/3) lies halfway between m = 0 and m = 1; both feet keep y.
+    let candidates = super::onto_lines(
+        [0, 1],
+        &[zero.clone(), zero.clone()],
+        &[half.clone(), y.clone()],
+        Translations::Frieze,
+    );
+    assert_eq!(candidates.len(), 2);
+    for (on, d) in &candidates {
+        assert_eq!(d.to_rational("test").unwrap(), r(1, 2));
+        let on = exact(on);
+        assert!(
+            on == [r(0, 1), r(7, 3)] || on == [r(1, 1), r(7, 3)],
+            "{on:?}"
+        );
+    }
+    // The line y = 0 alone: q = (1/2, 7/3) is 7/3 from it, not 1/3 from a translate y = 2.
+    let candidates = super::onto_lines(
+        [1, 0],
+        &[zero.clone(), zero.clone()],
+        &[half.clone(), y],
+        Translations::Frieze,
+    );
+    assert_eq!(candidates.len(), 1);
+    assert_eq!(candidates[0].1.to_rational("test").unwrap(), r(7, 3));
+    assert_eq!(exact(&candidates[0].0), [r(1, 2), Rational::ZERO]);
+    // A point x + k·a in an oblique metric: the translates nearest to q by the least of the
+    // quadratic, both where it lies halfway. G = [[4, 2], [2, 5]]: for r = (0, 1/2) the least
+    // lies at k = 1/4, so k = 0; for r = (1/4, 1/2) at k = 1/2, both 0 and 1.
+    let g = [
+        [BigFraction::of(r(4, 1)), BigFraction::of(r(2, 1))],
+        [BigFraction::of(r(2, 1)), BigFraction::of(r(5, 1))],
+    ];
+    let origin = [zero.clone(), zero.clone()];
+    let one = super::translates_along_a(&origin, &[zero, half.clone()], &g);
+    assert_eq!(one.len(), 1);
+    // (0, 1/2)·G·(0, 1/2) = 5/4.
+    assert_eq!(exact(&one[0].0), [Rational::ZERO, Rational::ZERO]);
+    assert_eq!(one[0].1.to_rational("test").unwrap(), r(5, 4));
+    let two = super::translates_along_a(&origin, &[BigFraction::of(r(1, 4)), half], &g);
+    let ks: Vec<[Rational; 2]> = two.iter().map(|(on, _)| exact(on)).collect();
+    assert_eq!(ks, [[Rational::ZERO; 2], [r(1, 1), Rational::ZERO]]);
+    // (1/4, 1/2) and (−3/4, 1/2): 1/4 + 1/2 + 5/4 = 2 and 9/4 − 3/2 + 5/4 = 2.
+    for (_, d) in &two {
+        assert_eq!(d.to_rational("test").unwrap(), r(2, 1));
     }
 }
