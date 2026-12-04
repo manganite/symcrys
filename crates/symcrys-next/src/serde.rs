@@ -1,30 +1,12 @@
-//! `Serialize` and `Deserialize` of the public value types, behind the feature `serde`.
-//!
-//! - Keys, `Rational`, index and coordinate triplets, symbolic indices, descriptions of
-//!   operations, the names of tensor kinds and properties and the other types with a text form
-//!   are written in it, as `Display` writes it, and read as `FromStr` reads it.
-//! - A setting is `{ "key": …, "setting": n }`, its index counted from 1; a tensor rank is its
-//!   number; a tolerance is its value; matrices and vectors are lists (of rows), arrays of a
-//!   length `N` lists of exactly `N`.
-//! - An operation is `{ "linear_part", "translation_part", "time_reversal" }`, the translation
-//!   only where it is affine and the time reversal, a flag, only where it is magnetic; a field the
-//!   kind of operation does not have is refused.
-//! - A type with invariants is read through its constructor, so that no invalid value comes into
-//!   being: `Setting`, `Rational`, `Tolerance`, `TensorRank`, `TensorSpec`, `Lattice`,
-//!   `CoordinateChange`, `SymOp`, `CartesianOp`, `OrthogonalMatrix` (within `EPSILON`), `Tensor`
-//!   (within `EPSILON`), `AffineGroup` (its operations) and `CartesianGroup` (its operations and
-//!   tolerance).
-//! - A type whose fields are public is read as it is written. Results with private fields that
-//!   only the crate makes (Wyckoff positions, crystal forms, asymmetric units, identifications,
-//!   tensor forms) and those that refer to the catalogue (`WyckoffDistance`, `SymmetryPosition`)
-//!   are `Serialize` only. `Error` is not serialised.
+//! `Serialize` and `Deserialize` of the public value types, behind the feature `serde`; the forms
+//! are described in the documentation of the crate.
 
 use std::fmt;
 use std::marker::PhantomData;
 use std::str::FromStr;
 
 use serde::de::{self, Deserializer, SeqAccess, Visitor};
-use serde::ser::{SerializeSeq, SerializeStruct, Serializer};
+use serde::ser::{self, SerializeSeq, SerializeStruct, Serializer};
 use serde::{Deserialize, Serialize};
 
 use crate::cartesian::{CartesianGroup, CartesianOp, OrthogonalMatrix};
@@ -49,12 +31,29 @@ use crate::tensor::{
 use crate::{HhlCondition, IndexForm, OperationDescription, SymbolicIndices};
 use crate::{Operations, Tolerance, ToleranceKind};
 
+/// The text form of a value, refused where it would not be read back as the same value (a value
+/// with public fields that no symbol writes, an integer that the text form does not read).
+fn written<T, S>(value: &T, serializer: S) -> Result<S::Ok, S::Error>
+where
+    T: fmt::Display + FromStr + PartialEq + fmt::Debug,
+    S: Serializer,
+{
+    let text = value.to_string();
+    if text.parse::<T>().ok().as_ref() == Some(value) {
+        serializer.serialize_str(&text)
+    } else {
+        Err(ser::Error::custom(format_args!(
+            "{value:?} has no text form that is read back as it: `{text}` is not"
+        )))
+    }
+}
+
 /// The text form of a type, written by `Display` and read by `FromStr`.
 macro_rules! text {
     ($($t:ty),* $(,)?) => {$(
         impl Serialize for $t {
             fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-                serializer.collect_str(self)
+                written(self, serializer)
             }
         }
 
@@ -100,10 +99,10 @@ macro_rules! text_n {
     ($($t:ident),* $(,)?) => {$(
         impl<const N: usize> Serialize for $t<N>
         where
-            $t<N>: fmt::Display,
+            $t<N>: fmt::Display + FromStr + PartialEq + fmt::Debug,
         {
             fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-                serializer.collect_str(self)
+                written(self, serializer)
             }
         }
 
@@ -356,11 +355,12 @@ where
 {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         #[derive(Deserialize)]
-        #[serde(deny_unknown_fields)]
+        #[serde(deny_unknown_fields, bound = "Part<N, W>: Deserialize<'de>")]
         struct Raw<const N: usize, W> {
             linear_part: Matrix<i64, N>,
-            #[serde(default = "Option::default", bound = "Part<N, W>: Deserialize<'de>")]
+            #[serde(default, deserialize_with = "present")]
             translation_part: Option<Part<N, W>>,
+            #[serde(default, deserialize_with = "present")]
             time_reversal: Option<bool>,
         }
         let raw = Raw::<N, W>::deserialize(deserializer)?;
@@ -374,6 +374,14 @@ where
         let time_reversal = time_reversal::<T, D::Error>(raw.time_reversal)?;
         Self::new(raw.linear_part, translation, time_reversal).map_err(de::Error::custom)
     }
+}
+
+/// A field that is there, whatever its value: `null` is read as the field's type reads it, not as
+/// its absence.
+fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    deserializer: D,
+) -> Result<Option<T>, D::Error> {
+    T::deserialize(deserializer).map(Some)
 }
 
 /// The translation part of an affine operation; a point operation refuses one.
@@ -425,6 +433,7 @@ impl<'de, T: TimeReversal> Deserialize<'de> for CartesianOp<T> {
         #[serde(deny_unknown_fields)]
         struct Raw {
             matrix: Matrix<f64, 3>,
+            #[serde(default, deserialize_with = "present")]
             time_reversal: Option<bool>,
         }
         let raw = Raw::deserialize(deserializer)?;
@@ -479,7 +488,7 @@ impl Serialize for OrthogonalMatrix {
 impl<'de> Deserialize<'de> for OrthogonalMatrix {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let matrix = Matrix::<f64, 3>::deserialize(deserializer)?;
-        Self::new(matrix, Tolerance::default()).map_err(de::Error::custom)
+        Self::new(matrix, Tolerance::widest()).map_err(de::Error::custom)
     }
 }
 
@@ -549,6 +558,6 @@ impl<'de> Deserialize<'de> for Tensor {
             components: Vec<f64>,
         }
         let raw = Raw::deserialize(deserializer)?;
-        Self::new(raw.spec, raw.components, Tolerance::default()).map_err(de::Error::custom)
+        Self::new(raw.spec, raw.components, Tolerance::widest()).map_err(de::Error::custom)
     }
 }

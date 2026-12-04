@@ -17,10 +17,10 @@ use symcrys_next::plane::{
     WyckoffDistanceOptions,
 };
 use symcrys_next::{
-    AffineGroup, AffineOp, BravaisLattice, CartesianGroup, CatalogueKey, CellParameters,
-    CoordinateChange, CrystalClass, IntrinsicSymmetry, Lattice, Magnetic, Matrix, OrthogonalMatrix,
-    PointOp, Rational, Tensor, TensorKind, TensorProperty, TensorRank, TensorSpec, Tolerance,
-    Vector,
+    AffineGroup, AffineOp, BravaisLattice, CartesianGroup, CartesianOp, CatalogueKey,
+    CellParameters, CoordinateChange, CrystalClass, IntrinsicSymmetry, Lattice, Magnetic, Matrix,
+    OrthogonalMatrix, PointOp, Rational, Tensor, TensorKind, TensorProperty, TensorRank,
+    TensorSpec, Tolerance, Vector,
 };
 
 /// The value written and read back, equal to itself; its JSON.
@@ -323,6 +323,8 @@ fn cells_and_changes_of_coordinates_are_read_back_or_refused() {
     ]);
     let exact = CoordinateChange::new(p, Vector::new([half, Rational::from(0)])).expect("P");
     let json = round_trip(&exact);
+    // A matrix is the list of its rows.
+    assert_eq!(json["linear_part"], json!([["1", "1/2"], ["0", "1"]]));
     assert_eq!(json["origin_shift"], json!({"exact": ["1/2", "0"]}));
     let float = CoordinateChange::with_float_shift(p, Vector::new([0.25, -0.5])).expect("P");
     round_trip(&float);
@@ -384,7 +386,7 @@ fn tensors_are_read_back_or_refused() {
         "lacks the index symmetry",
         json!({
             "spec": spec_json,
-            "components": [1.0, 2.0, 3.0, 0.0, 4.0, 5.0, 3.0, 5.0, 6.0],
+            "components": [1.0, 6.0, 3.0, -6.0, 4.0, 5.0, 3.0, 5.0, 6.0],
         }),
     );
     for &class in CrystalClass::ALL {
@@ -477,4 +479,156 @@ fn the_results_of_the_catalogue_are_written() {
             .expect("a cell"),
         ),
     );
+}
+
+#[test]
+fn a_tensor_and_an_orthogonal_matrix_are_read_at_the_largest_tolerance_of_their_kind() {
+    let spec = TensorSpec::new(
+        TensorRank::new(2).expect("rank"),
+        TensorKind::Polar,
+        IntrinsicSymmetry::SymmetricFirstPair,
+    )
+    .expect("a specification");
+    // A tensor the crate rotated: its deviation grows beyond EPSILON.
+    let tensor = Tensor::new(
+        spec,
+        [1.0, 0.9e-5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        Tolerance::default(),
+    )
+    .expect("symmetric within EPSILON");
+    let (c, s) = (
+        std::f64::consts::FRAC_1_SQRT_2,
+        std::f64::consts::FRAC_1_SQRT_2,
+    );
+    let turn = OrthogonalMatrix::new(
+        [[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]],
+        Tolerance::default(),
+    )
+    .expect("a rotation");
+    round_trip(&tensor.rotated(&turn).expect("rotated"));
+    // Values made at a larger tolerance.
+    let loose = Tolerance::new(1e-3).expect("valid");
+    round_trip(
+        &Tensor::new(
+            spec,
+            [1.0, 2.0001, 0.0, 2.0, 1.0, 0.0, 0.0, 0.0, 1.0],
+            loose,
+        )
+        .expect("within 1e-3"),
+    );
+    round_trip(
+        &OrthogonalMatrix::new(
+            [[1.0001, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+            Tolerance::new(1e-3).expect("valid"),
+        )
+        .expect("within 1e-3"),
+    );
+    // Either side of the bound: components (0, 1) and (1, 0) that differ by 1/2 and by 2 of the
+    // largest component, against the bound 1; |MᵀM − 1| of 0.0816 and 0.1025, against the bound 0.1.
+    let spec_json = serde_json::to_value(spec).expect("written");
+    let near =
+        json!({"spec": spec_json, "components": [1.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]});
+    let _ = serde_json::from_value::<Tensor>(near).expect("below the bound");
+    refused::<Tensor>(
+        "lacks the index symmetry",
+        json!({"spec": spec_json, "components": [1.0, -1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0]}),
+    );
+    let _ = serde_json::from_value::<OrthogonalMatrix>(json!([
+        [1.04, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [0.0, 0.0, 1.0]
+    ]))
+    .expect("below the bound");
+    refused::<OrthogonalMatrix>(
+        "not orthogonal",
+        json!([[1.05, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]),
+    );
+}
+
+#[test]
+fn null_is_no_absent_field_of_an_operation() {
+    let identity = json!([[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+    refused::<PointOp<3>>(
+        "no translation part",
+        json!({"linear_part": identity, "translation_part": null}),
+    );
+    refused::<PointOp<3>>(
+        "expected a boolean",
+        json!({"linear_part": identity, "time_reversal": null}),
+    );
+    refused::<PointOp<3, Magnetic>>(
+        "expected a boolean",
+        json!({"linear_part": identity, "time_reversal": null}),
+    );
+    refused::<AffineOp<3>>(
+        "invalid type: null",
+        json!({"linear_part": identity, "translation_part": null}),
+    );
+    refused::<CartesianOp>(
+        "expected a boolean",
+        json!({"matrix": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], "time_reversal": null}),
+    );
+}
+
+#[test]
+fn a_number_that_is_not_finite_is_refused_in_any_format() {
+    use serde::Deserialize;
+    use serde::de::IntoDeserializer;
+    use serde::de::value::Error;
+    let rows = || {
+        vec![
+            vec![f64::NAN, 0.0, 0.0],
+            vec![0.0, 1.0, 0.0],
+            vec![0.0, 0.0, f64::INFINITY],
+        ]
+    };
+    assert!(
+        Lattice::<3>::deserialize(
+            rows().into_deserializer() as serde::de::value::SeqDeserializer<_, Error>
+        )
+        .is_err()
+    );
+    assert!(
+        OrthogonalMatrix::deserialize(
+            rows().into_deserializer() as serde::de::value::SeqDeserializer<_, Error>
+        )
+        .is_err()
+    );
+    for x in [f64::NAN, f64::INFINITY] {
+        let read = Tolerance::<symcrys_next::Operations>::deserialize(
+            IntoDeserializer::<Error>::into_deserializer(x),
+        );
+        assert!(read.is_err(), "{x}");
+    }
+}
+
+#[test]
+fn a_value_whose_text_form_reads_back_as_another_is_not_written() {
+    use symcrys_next::{OperationDescription, OperationKind, Uvw};
+    let seven = OperationDescription::<3> {
+        kind: OperationKind::Identity,
+        n: 7,
+        axis: None,
+        sense: None,
+        reverses_time: false,
+    };
+    assert!(serde_json::to_value(seven).is_err());
+    assert!(serde_json::to_value(Uvw([i64::MIN, 0, 0])).is_err());
+}
+
+#[test]
+fn enums_are_written_in_kebab_case_and_lattice_cells_by_their_symbol() {
+    use symcrys_next::{CrystalSystem, LatticeCell, Voigt};
+    assert_eq!(round_trip(&CrystalSystem::Triclinic), json!("triclinic"));
+    assert_eq!(round_trip(&LatticeCell::AP), json!("aP"));
+    let json = round_trip(&BravaisLattice::HR.conventional_cell());
+    assert!(json.get("hR").is_some(), "{json}");
+    let json = round_trip(&Voigt::ThreeBySix([[0.0; 6]; 3]));
+    assert!(json.get("three-by-six").is_some(), "{json}");
+}
+
+#[test]
+fn options_read_from_what_is_given_and_default_the_rest() {
+    let read: WyckoffDistanceOptions = serde_json::from_value(json!({})).expect("defaults");
+    assert_eq!(read, WyckoffDistanceOptions::default());
 }

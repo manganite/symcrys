@@ -21,6 +21,7 @@ use crate::op::AffineOp;
 /// rotoinversion.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum AffineOperationKind {
     /// The identity 1.
@@ -52,7 +53,10 @@ pub enum AffineOperationKind {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(
     feature = "serde",
-    serde(bound(deserialize = "OperationDescription<N>: serde::Deserialize<'de>"))
+    serde(bound(
+        serialize = "OperationDescription<N>: serde::Serialize",
+        deserialize = "OperationDescription<N>: serde::Deserialize<'de>"
+    ))
 )]
 #[must_use]
 pub struct AffineOperationDescription<const N: usize = 3> {

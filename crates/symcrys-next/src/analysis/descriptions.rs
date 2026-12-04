@@ -20,6 +20,7 @@ pub use plane::{AffineOperationDescription, AffineOperationKind};
 /// rotation 2.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum OperationKind {
     /// The identity 1.
@@ -39,6 +40,7 @@ pub enum OperationKind {
 /// for a rotoinversion that of its rotation. In the plane `+` is the sense that turns a towards b.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum Sense {
     /// `+`, counter-clockwise.

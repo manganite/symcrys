@@ -15,6 +15,7 @@ use crate::tolerances::{IndexSymmetry, Tolerance};
 /// eq. (1.5.7.4), p. 134.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum VoigtFactor {
     /// The component itself.
@@ -40,6 +41,7 @@ impl VoigtFactor {
 /// (`s_αβ`, `c_αβ`). Indices are 0-based: `α − 1`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum Voigt {
     /// Rank 2: `v[α]`.

@@ -29,6 +29,7 @@ pub struct RotationPoint {
 /// Whether a line of a plane group is a mirror line or a glide line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum LineKind {
     /// A mirror line, the line of a reflection.

@@ -13,7 +13,7 @@ use crate::tolerances::{FRACTION_BOUND, Operations, Tolerance};
 /// 1/4 in floating point is not equal to the exact 1/4.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 pub enum OriginShift<const N: usize> {
     /// Exact.
     Exact(Vector<Rational, N>),

@@ -135,6 +135,7 @@ impl CatalogueKey for CrystalClass {
 /// A crystal system (ITA 2016 Table 3.2.2.1, p. 738).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum CrystalSystem {
     /// Triclinic.
@@ -193,6 +194,7 @@ impl CrystalSystem {
 /// systems.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum CrystalFamily {
     /// Triclinic (anorthic), a.
@@ -212,6 +214,7 @@ pub enum CrystalFamily {
 /// A lattice system (ITA 2016 Table 1.3.4.1, p. 39): the Bravais lattices of one holohedry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum LatticeSystem {
     /// Triclinic (anorthic): aP.
@@ -307,6 +310,7 @@ impl LatticeSystem {
 /// The axes of a setting of a trigonal class (ITA 2016 Table 3.2.3.2, pp. 752–759).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum LatticeAxes {
     /// Hexagonal axes.
