@@ -444,16 +444,16 @@ impl MagneticPointGroup {
     }
 }
 
-/// The form kept with a caller's group, computed on the first call: the group keeps one table of
-/// `count` forms, one per specification.
-fn kept_form<T: TimeReversal, P: Property>(
+/// The form kept with a caller's group, computed on the first call: the group keeps one form per
+/// specification of its family.
+fn kept_form<T: Family>(
     group: &CartesianGroup<T>,
     spec: TensorSpec,
     time_odd: bool,
     index: usize,
 ) -> Result<&TensorForm> {
     // One thread computes it; the others wait for its result, the refusal too.
-    kept::<T, P>(group).forms[index]
+    kept(group).forms[index]
         .get_or_init(|| {
             form_of(
                 &signed(group.exact_operations(), spec, time_odd),
@@ -487,10 +487,25 @@ impl Property for MagneticTensorProperty {
     const SPECIFICATIONS: usize = MagneticTensorSpec::COUNT;
 }
 
+/// The family of a caller's group, by its time reversal, with the properties it is asked for.
+trait Family: TimeReversal {
+    type Property: Property;
+}
+
+impl Family for NonMagnetic {
+    type Property = TensorProperty;
+}
+
+impl Family for Magnetic {
+    type Property = MagneticTensorProperty;
+}
+
 /// What the group keeps, made empty on the first call.
-fn kept<T: TimeReversal, P: Property>(group: &CartesianGroup<T>) -> &Kept<P> {
+fn kept<T: Family>(group: &CartesianGroup<T>) -> &Kept<T::Property> {
     group.memo().get_or_init(|| Kept {
-        forms: (0..P::SPECIFICATIONS).map(|_| OnceLock::new()).collect(),
+        forms: (0..T::Property::SPECIFICATIONS)
+            .map(|_| OnceLock::new())
+            .collect(),
         properties: OnceLock::new(),
     })
 }
@@ -508,7 +523,7 @@ impl CartesianGroup<NonMagnetic> {
     /// [`Error::FormUnresolved`] where no threshold gives that number of pivots; the refusal is
     /// kept with the group too.
     pub fn tensor_form(&self, spec: TensorSpec) -> Result<&TensorForm> {
-        kept_form::<_, TensorProperty>(self, spec, false, spec.ordinal())
+        kept_form(self, spec, false, spec.ordinal())
     }
 
     /// Whether the group made exact allows the property: a non-zero tensor of its specification.
@@ -521,7 +536,7 @@ impl CartesianGroup<NonMagnetic> {
     /// and kept with the group.
     #[must_use]
     pub fn allowed_properties(&self) -> &[TensorProperty] {
-        kept::<_, TensorProperty>(self).properties.get_or_init(|| {
+        kept(self).properties.get_or_init(|| {
             let ops = self.exact_operations();
             TensorProperty::ALL
                 .into_iter()
@@ -542,7 +557,7 @@ impl CartesianGroup<Magnetic> {
     /// have dimensions; the refusal is kept with the group too.
     pub fn tensor_form(&self, spec: MagneticTensorSpec) -> Result<&TensorForm> {
         let odd = spec.time_parity() == TimeParity::Odd;
-        kept_form::<_, MagneticTensorProperty>(self, spec.spec(), odd, spec.ordinal())
+        kept_form(self, spec.spec(), odd, spec.ordinal())
     }
 
     /// Whether the group made exact allows the property.
@@ -555,18 +570,16 @@ impl CartesianGroup<Magnetic> {
     /// once and kept with the group.
     #[must_use]
     pub fn allowed_properties(&self) -> &[MagneticTensorProperty] {
-        kept::<_, MagneticTensorProperty>(self)
-            .properties
-            .get_or_init(|| {
-                let ops = self.exact_operations();
-                MagneticTensorProperty::ALL
-                    .into_iter()
-                    .filter(|p| {
-                        let spec = p.spec();
-                        let odd = spec.time_parity() == TimeParity::Odd;
-                        allows(&signed(ops, spec.spec(), odd), spec.spec())
-                    })
-                    .collect()
-            })
+        kept(self).properties.get_or_init(|| {
+            let ops = self.exact_operations();
+            MagneticTensorProperty::ALL
+                .into_iter()
+                .filter(|p| {
+                    let spec = p.spec();
+                    let odd = spec.time_parity() == TimeParity::Odd;
+                    allows(&signed(ops, spec.spec(), odd), spec.spec())
+                })
+                .collect()
+        })
     }
 }
