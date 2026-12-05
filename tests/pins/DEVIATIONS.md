@@ -4,8 +4,9 @@ The differences in computed results (an operation, a position, a form, a symbol,
 the crates of this repository and symcrys at the version recorded in [`SOURCE.md`](SOURCE.md), for
 inputs that both answer; all are of `crates/symcrys-next`. Each entry says what the crate computes and what symcrys computes, and ends with
 the tests that show it. A difference in the API, the input checks, the errors or the behaviour
-around a result is no deviation and is not recorded here (`GUIDE.md` §1). The test that replays
-the pins of symcrys (`crates/symcrys-next/tests/api_pins.rs`) cites an entry by its first words,
+around a result is no deviation and is not recorded here (`GUIDE.md` §1). The tests that replay
+the pins of symcrys (`crates/symcrys-next/tests/api_pins.rs`, `point_groups_baseline_pins.rs` and
+`tensors_baseline_pins.rs`, through `tests/common/results.rs`) cite an entry by its first words,
 which change only together with it.
 
 ## Numbers and lattices
@@ -26,14 +27,17 @@ which change only together with it.
 
 - The eigensymmetry of a kind of crystal form is the crystal class it names, written as its key,
   where symcrys gives the symbol in the orientation ITA prints: `-6m2` for `-62m` (trigonal and
-  ditrigonal prisms and dipyramids). Covered by `crates/symcrys-next/tests/api_pins.rs`.
+  ditrigonal prisms and dipyramids). Covered by `crates/symcrys-next/tests/api_pins.rs` and
+  `crates/symcrys-next/tests/point_groups_baseline_pins.rs`.
 
 - The named properties a group allows are listed in the order of their tensors
   (`docs/conventions.md`, "Named properties"): gyrotropic before piezoelectric, ferrotoroidic
   before ferromagnetic, where symcrys lists piezoelectric before gyrotropic and ferromagnetic
-  before ferrotoroidic. The names are the same; 63 pins of the allowed properties of a group or of
-  a list of operations list them in the other order. Covered by
-  `crates/symcrys-next/tests/api_pins.rs` and `crates/symcrys-next/src/tensor/tests.rs`.
+  before ferrotoroidic. The names are the same; the pins of the allowed properties of a group or of
+  a list of operations that list them in the other order are 63 of `api.pins.json` and 142 of
+  `point_groups_itc_baseline.pins.json`. Covered by `crates/symcrys-next/tests/api_pins.rs`,
+  `crates/symcrys-next/tests/point_groups_baseline_pins.rs` and
+  `crates/symcrys-next/src/tensor/tests.rs`.
 
 ## A caller's Cartesian operations
 

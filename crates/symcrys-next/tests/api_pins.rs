@@ -13,8 +13,10 @@ use std::fmt::Write;
 
 use common::compat::{self, Answer};
 use common::pins::{ApiPin, Outcome, api_pins};
+use common::results::{
+    CLASS_KEY, PROPERTY_ORDER, differs_by_class_key, reordered, result_part, without,
+};
 use serde_json::{Value, json};
-use symcrys_next::magnetic::MagneticTensorProperty;
 
 /// The entry points the layer maps.
 const MAPPED: [&str; 3] = ["symcrys", "symcrys/magnetic", "symcrys/plane"];
@@ -129,33 +131,7 @@ const REORDERED: [(&str, &str, usize); 4] = [
 /// The first words of the entries of `tests/pins/DEVIATIONS.md` that [`PIN_DEVIATIONS`] cites.
 const ON_THE_LINE: &str = "A point within rounding of the tolerance from a symmetry element";
 /// See [`ON_THE_LINE`].
-const CLASS_KEY: &str = "The eigensymmetry of a kind of crystal form";
-/// See [`ON_THE_LINE`].
 const TIE: &str = "Of points of a Wyckoff position equally near";
-/// The entry that [`REORDERED`] cites.
-const PROPERTY_ORDER: &str = "The named properties a group allows are listed in the order";
-
-/// Whether `got` is `pinned` in another order, the order of the named properties: the pinned names,
-/// each a property, sorted by their place in [`MagneticTensorProperty::ALL`].
-fn reordered(got: &Value, pinned: &Value) -> bool {
-    let Some(pinned) = pinned.as_array() else {
-        return false;
-    };
-    let place = |name: &Value| {
-        MagneticTensorProperty::ALL
-            .iter()
-            .position(|p| name.as_str() == Some(p.to_string().as_str()))
-    };
-    let Some(mut places) = pinned.iter().map(place).collect::<Option<Vec<usize>>>() else {
-        return false;
-    };
-    places.sort_unstable();
-    let ordered: Vec<Value> = places
-        .into_iter()
-        .map(|i| json!(MagneticTensorProperty::ALL[i].to_string()))
-        .collect();
-    got.as_array() == Some(&ordered) && ordered != *pinned
-}
 
 /// The pins with a value whose input the crate refuses or the layer does not read, by entry point
 /// and export.
@@ -189,15 +165,6 @@ fn pin_deviation(pin: &ApiPin) -> Option<(&'static str, Expected)> {
         .map(|&(.., cited, expected)| (cited, expected))
 }
 
-/// A record without one of its fields.
-fn without(record: &Value, name: &str) -> Value {
-    let mut r = record.clone();
-    if let Some(o) = r.as_object_mut() {
-        o.remove(name);
-    }
-    r
-}
-
 /// Whether the result of a pin of [`PIN_DEVIATIONS`] differs from the pinned one as `expected`
 /// says, and agrees with it otherwise.
 fn differs_as_recorded(name: &str, expected: Expected, got: &Value, pinned: &Value) -> bool {
@@ -225,50 +192,8 @@ fn differs_as_recorded(name: &str, expected: Expected, got: &Value, pinned: &Val
                         && !compat::same(&p["point"], &json!(least))
                 })
         }
-        Expected::ClassKey { printed, key } => {
-            let (Some(got), Some(pinned)) = (got.as_object(), pinned.as_object()) else {
-                return false;
-            };
-            let mut differing = 0;
-            let agree = got.len() == pinned.len()
-                && got.iter().all(|(kind, g)| {
-                    let Some(p) = pinned.get(kind) else {
-                        return false;
-                    };
-                    if p["eigensymmetry"] != printed {
-                        return compat::same(g, p);
-                    }
-                    differing += 1;
-                    g["eigensymmetry"] == key
-                        && compat::same(&without(g, "eigensymmetry"), &without(p, "eigensymmetry"))
-                });
-            agree && differing > 0
-        }
+        Expected::ClassKey { printed, key } => differs_by_class_key(got, pinned, printed, key),
     }
-}
-
-/// The pinned value of a constant as far as it is a result of the crate: the tensor properties
-/// without their descriptions in words, the kinds of crystal forms without their names.
-fn result_part(pin: &ApiPin, pinned: &Value) -> Value {
-    let mut v = pinned.clone();
-    let Some(records) = v.as_object_mut() else {
-        return v;
-    };
-    for record in records.values_mut() {
-        let Some(r) = record.as_object_mut() else {
-            continue;
-        };
-        match pin.name.as_str() {
-            "TENSOR_PROPERTIES" => {
-                r.remove("description");
-            }
-            "CRYSTAL_FORM_TYPES" => {
-                r.remove("name");
-            }
-            _ => {}
-        }
-    }
-    v
 }
 
 /// How the result of a pin compares with it.
@@ -285,7 +210,7 @@ fn verdict(pin: &ApiPin, pinned: &Value, answer: Answer) -> Verdict {
         Answer::Value(got) => got,
         Answer::NotCompared(why) => return Verdict::NotCompared(why),
     };
-    let pinned = result_part(pin, pinned);
+    let pinned = result_part(&pin.name, pinned);
     if let Some((entry, expected)) = pin_deviation(pin) {
         return if differs_as_recorded(&pin.name, expected, &got, &pinned) {
             Verdict::Deviation(entry)
