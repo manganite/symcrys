@@ -1,0 +1,95 @@
+# The allowlist of tests/architecture.rs: check path count kind reason.
+# permanent: the mathematical reason; how an entry is added is a rule of CLAUDE.md.
+# temporary: the item of the plan that removes the entry; none is added after the first list.
+
+# Permanent: code whose mathematics belongs to one dimension or one family.
+fixed-impl catalogue/forms.rs 4 permanent the names of the crystal forms of two and three dimensions (vocabulary)
+fixed-impl lattice/cell.rs 4 permanent the parameters of a cell: a, b, c, α, β, γ in three dimensions and a, b, γ in two
+fixed-size lattice/cell.rs 2 permanent the parameters of a cell: a, b, c, α, β, γ in three dimensions and a, b, γ in two
+fixed-size lattice/cells.rs 25 permanent the cells of the 14 Bravais lattices of three dimensions and the changes between them (ITA 2016 Table 1.5.1.1)
+fixed-size catalogue/point/data.rs 18 permanent the selected generators of the crystal classes, matrices of three dimensions (data)
+fixed-size catalogue/plane/data.rs 3 permanent the selected generators and centrings of the plane groups, of two dimensions (data)
+fixed-size catalogue/frieze.rs 5 permanent the selected generators and asymmetric units of the frieze groups, of two dimensions (data)
+fixed-size tensor/voigt.rs 2 permanent Voigt's notation of tensors of three dimensions (ITC Vol. D § 1.1.4.10)
+fixed-size notation/point.rs 3 permanent the Hermann–Mauguin symbols of the crystal classes, along the symmetry directions of three dimensions (ITA 2016 Table 2.1.3.1)
+fixed-impl notation/descriptions.rs 1 permanent the text form of the descriptions of operations of two dimensions, which ITA prints differently from those of three
+
+# Temporary: removed by the item of the plan named (#100).
+symcrys analysis/distances.rs 1 temporary 0.3
+symcrys analysis/elements/plane.rs 1 temporary 0.3
+symcrys analysis/forms.rs 1 temporary 0.3
+symcrys analysis/forms/plane.rs 1 temporary 0.3
+symcrys analysis/identification.rs 3 temporary 0.3
+symcrys analysis/orbits/caller.rs 2 temporary 0.3
+symcrys analysis/orbits/plane.rs 1 temporary 0.3
+symcrys analysis/residual.rs 2 temporary 0.3
+symcrys analysis/symmetry_elements.rs 1 temporary 0.3
+symcrys analysis/wyckoff.rs 1 temporary 0.3
+symcrys analysis/wyckoff/plane.rs 1 temporary 0.3
+symcrys cartesian/directions.rs 1 temporary 0.3
+symcrys cartesian/frame.rs 5 temporary 0.3
+symcrys cartesian/group.rs 4 temporary 0.3
+symcrys cartesian/ideal.rs 1 temporary 0.3
+symcrys cartesian/operation.rs 1 temporary 0.3
+symcrys cartesian/sites.rs 2 temporary 0.3
+symcrys notation/tensor.rs 2 temporary 0.3
+symcrys op.rs 1 temporary 0.3
+symcrys tensor.rs 1 temporary 0.3
+symcrys tensor/form.rs 2 temporary 0.3
+symcrys tensor/property.rs 3 temporary 0.3
+symcrys tensor/spec.rs 1 temporary 0.3
+symcrys tensor/value.rs 1 temporary 0.3
+
+fixed-size analysis/elements.rs 6 temporary 1.1
+fixed-size catalogue/point.rs 5 temporary 1.1
+fixed-size op.rs 3 temporary 1.1
+fixed-impl op.rs 1 temporary 1.1
+
+point-to-affine op.rs 1 temporary 1.2
+point-to-affine notation/plane.rs 1 temporary 1.2
+
+fixed-size analysis/orbits/caller.rs 40 temporary 1.3
+fixed-impl analysis/orbits/caller.rs 9 temporary 1.3
+fixed-size analysis/orbits/plane.rs 21 temporary 1.3
+fixed-impl analysis/orbits/plane.rs 4 temporary 1.3
+family-module analysis/orbits/plane.rs 1 temporary 1.3
+
+fixed-size cartesian/directions.rs 8 temporary 1.4
+fixed-size cartesian/frame.rs 4 temporary 1.4
+fixed-size cartesian/group.rs 7 temporary 1.4
+fixed-size cartesian/ideal.rs 2 temporary 1.4
+fixed-size cartesian/operation.rs 15 temporary 1.4
+fixed-size cartesian/orthogonal.rs 3 temporary 1.4
+fixed-size cartesian/sites.rs 5 temporary 1.4
+fixed-size serde.rs 1 temporary 1.4
+
+symcrys lattice/change.rs 1 temporary 1.5
+
+fixed-size catalogue/plane.rs 11 temporary 2.1
+fixed-size analysis/forms/plane.rs 12 temporary 2.1
+family-module analysis/forms/plane.rs 1 temporary 2.1
+fixed-size analysis/wyckoff.rs 30 temporary 2.1
+
+fixed-size catalogue/plane/cell.rs 1 temporary 2.7 (proposed: the restrictions on a cell from its holohedry, generic in N)
+
+fixed-size analysis/descriptions/plane.rs 14 temporary 4.1
+fixed-impl analysis/descriptions/plane.rs 2 temporary 4.1
+family-module analysis/descriptions/plane.rs 1 temporary 4.1
+
+fixed-size analysis/distances.rs 42 temporary 4.2
+fixed-size analysis/elements/plane.rs 20 temporary 4.2
+family-module analysis/elements/plane.rs 1 temporary 4.2
+fixed-size analysis/symmetry_elements.rs 11 temporary 4.2
+fixed-size analysis/wyckoff/plane.rs 11 temporary 4.2
+family-module analysis/wyckoff/plane.rs 1 temporary 4.2
+fixed-size analysis/asymmetric_unit.rs 4 temporary 4.2
+fixed-impl analysis/asymmetric_unit.rs 1 temporary 4.2
+
+fixed-size analysis/forms.rs 40 temporary 4.3
+
+fixed-size analysis/identification.rs 16 temporary 4.4
+fixed-impl analysis/identification.rs 1 temporary 4.4
+
+symcrys lattice/indices.rs 1 temporary 5.1
+
+fixed-size catalogue/magnetic_point.rs 3 temporary 6.1
