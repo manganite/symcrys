@@ -1,4 +1,4 @@
-//! The symmetry elements of a plane group (symcrys `docs/conventions.md`, "Plane groups"): its
+//! The symmetry elements of a plane group (`docs/conventions.md`, "Plane groups"): its
 //! rotation points with the highest n of a rotation about each, and its mirror and glide lines,
 //! exact in the basis of the setting, once modulo the lattice or every translate that meets a box.
 //! Drawing them stays with the applications.

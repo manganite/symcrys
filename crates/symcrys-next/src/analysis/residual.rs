@@ -3,7 +3,7 @@
 //!
 //! The deviation is measured in the Cartesian frame, the largest entry of `|RᵀR − 1|` for
 //! `R = B·W·B⁻¹`, so that neither the unit of the lengths nor the basis of the cell matters
-//! (symcrys `docs/conventions.md`, "Residual operations"). With `B = B̂·2^e` for an integer matrix
+//! (`docs/conventions.md`, "Metric of a cell"). With `B = B̂·2^e` for an integer matrix
 //! B̂ (each entry of an `f64` is an integer times a power of 2),
 //! `RᵀR − 1 = adj(B̂)ᵀ·(WᵀĜW − Ĝ)·adj(B̂) / det(B̂)²`, `Ĝ = B̂ᵀB̂`: the power of 2 cancels, and the
 //! comparison with the tolerance is one of integers.
@@ -159,7 +159,7 @@ impl<const N: usize> ExactMetric<N> {
 
 /// The indices of the operations of a list that keep the metric of a cell within a tolerance,
 /// ascending: W with `WᵀGW = G`, the largest entry of `|RᵀR − 1|` for `R = B·W·B⁻¹` below the
-/// tolerance (symcrys `docs/conventions.md`, "Residual operations"). Decided exactly for the
+/// tolerance (`docs/conventions.md`, "Metric of a cell"). Decided exactly for the
 /// numbers of the basis given, so that the answer depends neither on the unit of the lengths nor
 /// on the basis in which the cell is given. In space (`N` = 3), in the plane (`N` = 2) and on a
 /// line (`N` = 1): an

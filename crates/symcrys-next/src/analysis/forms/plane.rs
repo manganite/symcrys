@@ -3,8 +3,7 @@
 //! plane with their coordinate doublets, and per position its edge forms, the crystal forms of a
 //! two-dimensional crystal, basic form first, then a limiting form where there is one.
 //!
-//! The rules are those of symcrys `docs/conventions.md`, "Positions and edge forms of the plane
-//! point groups":
+//! The rules are those of `docs/conventions.md`, "Crystal forms":
 //!
 //! - The positions are those of the symmorphic plane group of the setting (`p3m1` for `3m1`) that
 //!   consist of lines through the origin, with their doublets and oriented symbols and in their

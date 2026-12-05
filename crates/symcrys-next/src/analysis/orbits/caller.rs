@@ -2,8 +2,8 @@
 //! exact or in floating point, and of lattice directions and edges, by its linear parts.
 //!
 //! An exact point is decided exactly. A point in floating point is set onto the most special
-//! symmetry element of the group within the tolerance (symcrys `docs/conventions.md`, "Plane
-//! groups"), and every decision on the way is exact: the point is the binary fraction it is, the
+//! symmetry element of the group within the tolerance (`docs/conventions.md`, "Points of the
+//! plane"), and every decision on the way is exact: the point is the binary fraction it is, the
 //! elements (rotation points and mirror lines, the fixed sets of the operations) are exact, and
 //! their distances are compared with the tolerance exactly, so that the answer holds for the
 //! numbers given also where the matrices have large entries.
@@ -618,14 +618,14 @@ fn fixes(op: &AffineOp<2>, x: &[BigFraction; 2], translations: Translations) -> 
 }
 
 /// The site symmetry of a point in floating point under the elements `ops` of a group modulo its
-/// lattice, ℤ² or ℤa (symcrys `docs/conventions.md`, "Plane groups"; for the frieze groups the
-/// convention of this crate, `GUIDE.md` §2): of the symmetry elements of the operations whose
-/// distance to the point, per coordinate modulo the lattice (along a coordinate that is not
-/// periodic the plain distance), is below the tolerance, the one fixed by the most operations, of
-/// those fixed by equally many the nearest; the plane, fixed by the identity, always qualifies. Of
-/// candidates equally near, the one whose point the given one is set onto, modulo the lattice, is
-/// least, by x, then by y: a rule of the points alone, so that the answer does not depend on the
-/// order of the operations. The lattice translations are computed for the candidate chosen only.
+/// lattice, ℤ² or ℤa (`docs/conventions.md`, "Points of the plane", "Frieze groups"): of the
+/// symmetry elements of the operations whose distance to the point, per coordinate modulo the
+/// lattice (along a coordinate that is not periodic the plain distance), is below the tolerance,
+/// the one fixed by the most operations, of those fixed by equally many the nearest; the plane,
+/// fixed by the identity, always qualifies. Of candidates equally near, the one whose point the
+/// given one is set onto, modulo the lattice, is least, by x, then by y: a rule of the points
+/// alone, so that the answer does not depend on the order of the operations. The lattice
+/// translations are computed for the candidate chosen only.
 ///
 /// # Errors
 ///

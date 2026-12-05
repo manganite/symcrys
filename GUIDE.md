@@ -46,10 +46,9 @@ bypassed. How work in this repository is done is in [`CLAUDE.md`](CLAUDE.md).
 - **Reference edition:** ITA 6th ed. (2016). Exception: what comes from the space-group tables
   (Ch. 2.3) is anchored in the 5th ed. (2006, Part 7).
 - **The conventions** (frames, settings, symbols, keys, tolerances) are decided in this repository
-  and stated in [`docs/conventions.md`](docs/conventions.md), each with its print anchor. A
-  convention of symcrys that the crate uses is restated there, anchored in print, without the API
-  of symcrys; until it is restated, symcrys's `docs/conventions.md` at the version of
-  `tests/pins/SOURCE.md` holds for its crystallographic content.
+  and stated in [`docs/conventions.md`](docs/conventions.md), each with its print anchor, or
+  marked as the crate's own where print states no rule. Library code cites that file for a
+  convention, never the documentation of another library.
 - **No special solutions for applications.** An application's choice is no reason for behaviour of
   the API; an application whose frame, setting or symbol differs from ITC converts in the
   application.

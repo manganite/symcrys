@@ -4,8 +4,8 @@
 //! The special positions are the orbits of the lines and planes through the origin that are the
 //! fixed space of their stabiliser; multiplicity, oriented site-symmetry symbol, coordinate
 //! triplets and first face follow from them. Where ITA's choice follows no rule, the choice is
-//! named convention data below (symcrys `docs/conventions.md`, "Site symmetry and Wyckoff
-//! positions"). The point at the origin (letter o) is not a direction and is left out.
+//! named convention data below (`docs/conventions.md`, "Site symmetry and Wyckoff positions of
+//! the point groups"). The point at the origin (letter o) is not a direction and is left out.
 
 use super::elements::symmetry_directions;
 use super::orbits::Direction;
