@@ -14,7 +14,7 @@
 //! unit vectors are more accurate than the plain formula: their sums of squares are computed in
 //! double-double precision. No function of a platform's library (`hypot`, `log2`, `powi`) is used.
 
-use super::matrix::{Matrix, Vector, assert_small, permutations};
+use super::matrix::{Matrix, Ring, Vector, assert_small, cofactor, leibniz};
 use crate::error::{Error, Result};
 use crate::tolerances::{Operations, Tolerance};
 
@@ -389,12 +389,28 @@ pub(crate) fn dot_ext<const N: usize>(a: &[Ext; N], b: &[Ext; N]) -> Ext {
 /// The determinant of the `k × k` matrix `entry(r, c)` (`k <= 3`) by the Leibniz formula, in a
 /// fixed order.
 pub(crate) fn leibniz_ext(k: usize, entry: impl Fn(usize, usize) -> Ext) -> Ext {
-    permutations(k)
-        .iter()
-        .fold(Ext::ZERO, |sum, &(sigma, odd)| {
-            let term = (0..k).fold(Ext::ONE, |p, r| p.mul(entry(r, sigma[r])));
-            if odd { sum.sub(term) } else { sum.add(term) }
-        })
+    leibniz(k, entry)
+}
+
+impl Ring for Ext {
+    fn zero() -> Self {
+        Self::ZERO
+    }
+    fn one() -> Self {
+        Self::ONE
+    }
+    fn plus(&self, other: &Self) -> Self {
+        self.add(*other)
+    }
+    fn minus(&self, other: &Self) -> Self {
+        self.sub(*other)
+    }
+    fn times(&self, other: &Self) -> Self {
+        self.mul(*other)
+    }
+    fn negated(&self) -> Self {
+        self.neg()
+    }
 }
 
 /// The largest `|a_i - b_i|`, `NaN` if a value is not finite, infinite beyond `f64::MAX`.
@@ -438,13 +454,6 @@ fn plain_quotient(numerator: f64, denominator: f64) -> Option<f64> {
 
 fn dot_plain<const N: usize>(a: &[f64; N], b: &[f64; N]) -> f64 {
     a.iter().zip(b).fold(0.0, |s, (x, y)| s + x * y)
-}
-
-fn leibniz_plain(k: usize, entry: impl Fn(usize, usize) -> f64) -> f64 {
-    permutations(k).iter().fold(0.0, |sum, &(sigma, odd)| {
-        let term = (0..k).fold(1.0, |p, r| p * entry(r, sigma[r]));
-        if odd { sum - term } else { sum + term }
-    })
 }
 
 /// The smallest binary exponent of a non-zero entry of an orthogonal matrix for which
@@ -798,7 +807,7 @@ impl<const N: usize> Matrix<f64, N> {
     pub fn det(&self) -> Result<f64> {
         assert_small::<N>();
         if plain(self.rows().iter().flatten()) {
-            return Ok(leibniz_plain(N, |r, c| self.rows()[r][c]) + 0.0);
+            return Ok(leibniz(N, |r, c| self.rows()[r][c]) + 0.0);
         }
         self.det_ext()
     }
@@ -821,23 +830,14 @@ impl<const N: usize> Matrix<f64, N> {
         assert_small::<N>();
         if plain(self.rows().iter().flatten()) {
             let rows = self.rows();
-            let d = leibniz_plain(N, |r, c| rows[r][c]);
+            let d = leibniz(N, |r, c| rows[r][c]);
             if d == 0.0 {
                 return Err(Error::Singular {
                     operation: "matrix inverse",
                 });
             }
-            let skip = |k: usize, removed: usize| if k < removed { k } else { k + 1 };
             let inv: [[Option<f64>; N]; N] = std::array::from_fn(|i| {
-                std::array::from_fn(|j| {
-                    let minor = leibniz_plain(N - 1, |r, c| rows[skip(r, j)][skip(c, i)]);
-                    let cofactor = if (i + j).is_multiple_of(2) {
-                        minor
-                    } else {
-                        -minor
-                    };
-                    plain_quotient(cofactor, d)
-                })
+                std::array::from_fn(|j| plain_quotient(cofactor(N, j, i, |r, c| rows[r][c]), d))
             });
             if inv.iter().flatten().all(Option::is_some) {
                 return Ok(Self::new(inv.map(|row| row.map(|x| x.unwrap_or(0.0)))));
@@ -853,17 +853,10 @@ impl<const N: usize> Matrix<f64, N> {
         if d.is_zero() {
             return Err(Error::Singular { operation });
         }
-        let skip = |k: usize, removed: usize| if k < removed { k } else { k + 1 };
         let mut out = [[0.0; N]; N];
         for (i, row) in out.iter_mut().enumerate() {
             for (j, entry) in row.iter_mut().enumerate() {
-                let minor = leibniz_ext(N - 1, |r, c| a[skip(r, j)][skip(c, i)]);
-                let cofactor = if (i + j).is_multiple_of(2) {
-                    minor
-                } else {
-                    minor.neg()
-                };
-                *entry = cofactor.div(d).to_f64(operation)?;
+                *entry = cofactor(N, j, i, |r, c| a[r][c]).div(d).to_f64(operation)?;
             }
         }
         Ok(Self::new(out))

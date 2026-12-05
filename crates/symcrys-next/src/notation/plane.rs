@@ -13,6 +13,7 @@ use std::str::FromStr;
 use std::sync::OnceLock;
 
 use super::reading::compact;
+use crate::analysis::classification::classify;
 use crate::analysis::descriptions::describe_plane;
 use crate::analysis::elements::plane_lattice_symmetry_directions;
 use crate::catalogue::{
@@ -22,7 +23,7 @@ use crate::error::{Error, Result};
 use crate::group::translations::TranslationLattice;
 use crate::lattice::Uvw;
 use crate::math::Vector;
-use crate::op::{AffineOp, plane_rotation_order};
+use crate::op::AffineOp;
 
 /// The short and the full symbol of a setting.
 struct SettingSymbols {
@@ -187,8 +188,9 @@ fn positions(operations: &[AffineOp<2>], system: PlaneCrystalSystem) -> Vec<char
         .iter()
         .filter(|op| op.linear_part().det() == Ok(1))
         .map(|op| {
-            plane_rotation_order(op.linear_part())
+            classify(op.linear_part())
                 .expect("a rotation of a plane group is crystallographic")
+                .n
         })
         .max()
         .unwrap_or(1);

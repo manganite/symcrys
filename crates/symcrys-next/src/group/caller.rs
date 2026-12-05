@@ -117,28 +117,14 @@ impl<const N: usize> AffineGroup<N> {
     }
 }
 
-/// Refuses a linear part of infinite order, whose powers grow without bound. In the plane an
-/// integer matrix of determinant ±1 has finite order exactly where it is ±I or has determinant 1
-/// and a trace of −1, 0 or 1, or determinant −1 and the trace 0. In other dimensions one of the
-/// first six powers is the identity for a matrix of finite order (its order is 1, 2, 3, 4 or 6),
-/// and a power that does not fit is one of infinite order: the powers of a matrix of finite order
-/// are among its first five, which fit where the group does.
+/// Refuses a linear part of infinite order, whose powers grow without bound. One of the first six
+/// powers is the identity for a matrix of finite order (its order is 1, 2, 3, 4 or 6 in every
+/// dimension up to 3), and a power that does not fit is one of infinite order: the powers of a
+/// matrix of finite order are among its first five, which fit where the group does.
 fn finite_order<const N: usize>(w: &Matrix<i64, N>) -> Result<()> {
     let infinite = Error::OrderExceeded {
         bound: CALLER_GROUP_ORDER,
     };
-    if N == 2 {
-        let finite = match (w.det()?, w.trace()) {
-            (1, Ok(t)) => {
-                (-1..=1).contains(&t)
-                    || *w == Matrix::identity()
-                    || w.checked_neg()? == Matrix::identity()
-            }
-            (-1, Ok(t)) => t == 0,
-            _ => false,
-        };
-        return if finite { Ok(()) } else { Err(infinite) };
-    }
     let mut power = *w;
     for k in 1..=6 {
         if power == Matrix::identity() {

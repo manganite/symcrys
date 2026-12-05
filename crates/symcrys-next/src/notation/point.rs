@@ -9,6 +9,7 @@ use crate::catalogue::{
     BlackWhitePointGroup, Cache, CatalogueKey, CrystalClass, CrystalSystem, LatticeAxes,
     MagneticPointGroup, Setting,
 };
+use crate::lattice::Uvw;
 use crate::op::{PointOp, TimeReversal};
 
 /// The symbols of one setting: short and full symbol, and the short symbol by the rule, which the
@@ -168,7 +169,11 @@ fn class_symbols(class: CrystalClass) -> Symbols {
     let default = elements(class.default_setting().operations());
     Symbols {
         settings,
-        key: key(&hermann_mauguin(&default, system, None), system).into(),
+        key: key(
+            &positions(class.default_setting().operations(), system, None),
+            system,
+        )
+        .into(),
         shubnikov: shubnikov(&default).into(),
     }
 }
@@ -217,9 +222,8 @@ fn magnetic_symbols(group: MagneticPointGroup) -> Symbols {
         }
         MagneticPointGroup::BlackWhite(_) => {
             let default = group.default_setting();
-            let default_elements = elements(default.operations());
             let key = key(
-                &hermann_mauguin(&default_elements, system, default.axes()),
+                &positions(default.operations(), system, default.axes()),
                 system,
             );
             let settings = group
@@ -243,7 +247,7 @@ fn magnetic_symbols(group: MagneticPointGroup) -> Symbols {
             Symbols {
                 settings,
                 key: key.into(),
-                shubnikov: shubnikov(&default_elements).into(),
+                shubnikov: shubnikov(&elements(default.operations())).into(),
             }
         }
     }
@@ -258,7 +262,7 @@ fn schoenflies(group: MagneticPointGroup) -> Box<str> {
         MagneticPointGroup::White(c) => name(c).into(),
         MagneticPointGroup::Grey(c) => format!("{}R", name(c)).into(),
         MagneticPointGroup::BlackWhite(g) => {
-            let unitary: Vec<Element> = elements(group.default_setting().operations())
+            let unitary: Vec<_> = elements(group.default_setting().operations())
                 .into_iter()
                 .filter(|e| !e.reversed)
                 .collect();
@@ -282,7 +286,12 @@ fn positions<T: TimeReversal>(
     system: CrystalSystem,
     axes: Option<LatticeAxes>,
 ) -> Vec<String> {
-    hermann_mauguin(&elements(operations), system, axes)
+    let rhombohedral = axes == Some(LatticeAxes::Rhombohedral);
+    hermann_mauguin(
+        &elements(operations),
+        system,
+        symmetry_directions(system, rhombohedral),
+    )
 }
 
 fn prime(reversed: bool) -> &'static str {
@@ -290,7 +299,12 @@ fn prime(reversed: bool) -> &'static str {
 }
 
 /// The time reversal of the element of a kind along `direction`.
-fn reversed(elements: &[Element], direction: [i64; 3], proper: bool, order: u8) -> bool {
+fn reversed<const N: usize>(
+    elements: &[Element<N>],
+    direction: [i64; N],
+    proper: bool,
+    order: u8,
+) -> bool {
     elements
         .iter()
         .find(|e| e.proper == proper && e.order == order && e.axis == Some(direction))
@@ -301,7 +315,7 @@ fn reversed(elements: &[Element], direction: [i64; 3], proper: bool, order: u8) 
 /// The entry of one position of the full symbol: the elements along `direction`, each with a
 /// prime where it is combined with time reversal. `n/m` for an even rotation n with a mirror normal
 /// to it, `-6` for a threefold one with a mirror, otherwise `m`, `-3`, `-4`, `n` or `1`.
-fn position(elements: &[Element], direction: [i64; 3]) -> String {
+fn position<const N: usize>(elements: &[Element<N>], direction: [i64; N]) -> String {
     let along = |proper: bool| {
         elements
             .iter()
@@ -327,17 +341,16 @@ fn position(elements: &[Element], direction: [i64; 3]) -> String {
 /// triclinic group `1` or `-1`; a symbol whose further positions are all `1` is its first
 /// position, except in the monoclinic system, whose full symbol names the unique axis by its
 /// position; a cubic symbol leaves out a last `1`.
-fn hermann_mauguin(
-    elements: &[Element],
+fn hermann_mauguin<const N: usize>(
+    elements: &[Element<N>],
     system: CrystalSystem,
-    axes: Option<LatticeAxes>,
+    directions: &[&[Uvw<N>]],
 ) -> Vec<String> {
     if system == CrystalSystem::Triclinic {
         let inversion = elements.iter().find(|e| !e.proper && e.order == 1);
         return vec![inversion.map_or("1".to_string(), |e| format!("-1{}", prime(e.reversed)))];
     }
-    let rhombohedral = axes == Some(LatticeAxes::Rhombohedral);
-    let mut positions: Vec<String> = symmetry_directions(system, rhombohedral)
+    let mut positions: Vec<String> = directions
         .iter()
         .map(|set| position(elements, direction(set[0].0)))
         .collect();
@@ -392,15 +405,15 @@ fn key(positions: &[String], system: CrystalSystem) -> String {
 /// `2̅` for 1̄, `m` for one reflection; with `m·n:m` for mirrors normal to and containing the
 /// axis, `n:m` for the first only, `n·m` for the second only, `n:2` for twofold axes normal to it.
 /// An element is underlined where every operation of its role is combined with time reversal.
-fn shubnikov(elements: &[Element]) -> String {
-    let of = |proper: bool, n: u8| -> Vec<&Element> {
+fn shubnikov<const N: usize>(elements: &[Element<N>]) -> String {
+    let of = |proper: bool, n: u8| -> Vec<&Element<N>> {
         elements
             .iter()
             .filter(|e| e.proper == proper && e.order == n)
             .collect()
     };
     let inversion = of(false, 1);
-    let mut threefold_axes: Vec<[i64; 3]> = Vec::new();
+    let mut threefold_axes: Vec<[i64; N]> = Vec::new();
     for e in of(true, 3) {
         let a = e.axis.expect("a threefold rotation has an axis");
         if !threefold_axes.contains(&a) {
@@ -436,7 +449,7 @@ fn shubnikov(elements: &[Element]) -> String {
 }
 
 /// The underline of a role: where every operation of it is combined with time reversal.
-fn mark(role: &[&Element]) -> &'static str {
+fn mark<const N: usize>(role: &[&Element<N>]) -> &'static str {
     if !role.is_empty() && role.iter().all(|e| e.reversed) {
         "_"
     } else {
@@ -445,9 +458,9 @@ fn mark(role: &[&Element]) -> &'static str {
 }
 
 /// The Shubnikov symbol of a group with one main axis, in the ASCII form of [`unicode`].
-fn axial(elements: &[Element], inversion: &[&Element]) -> String {
+fn axial<const N: usize>(elements: &[Element<N>], inversion: &[&Element<N>]) -> String {
     let top = elements.iter().map(|e| e.order).max().unwrap_or(1);
-    let candidates: Vec<&Element> = elements
+    let candidates: Vec<&Element<N>> = elements
         .iter()
         .filter(|e| e.order == top && e.axis.is_some())
         .collect();
@@ -458,18 +471,18 @@ fn axial(elements: &[Element], inversion: &[&Element]) -> String {
         .or_else(|| candidates.iter().copied().find(|e| e.proper))
         .unwrap_or(candidates[0]);
     let c = main.axis.expect("a candidate has an axis");
-    let about = |proper: bool, n: u8| -> Vec<&Element> {
+    let about = |proper: bool, n: u8| -> Vec<&Element<N>> {
         elements
             .iter()
             .filter(|e| e.proper == proper && e.order == n && e.axis == Some(c))
             .collect()
     };
     let horizontal_mirror = about(false, 2);
-    let vertical_mirrors: Vec<&Element> = elements
+    let vertical_mirrors: Vec<&Element<N>> = elements
         .iter()
         .filter(|e| !e.proper && e.is_normal_to(c))
         .collect();
-    let horizontal_twofold: Vec<&Element> = elements
+    let horizontal_twofold: Vec<&Element<N>> = elements
         .iter()
         .filter(|e| e.proper && e.is_normal_to(c))
         .collect();

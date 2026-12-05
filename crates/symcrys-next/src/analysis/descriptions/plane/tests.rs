@@ -5,6 +5,7 @@
 //! not fit, is refused.
 
 use super::*;
+use crate::analysis::Sense;
 use crate::catalogue::CatalogueKey;
 use crate::error::Error;
 use crate::op::NonMagnetic;
@@ -38,7 +39,7 @@ fn every_operation_of_a_plane_group_obeys_the_law_of_its_kind() {
         for (op, d) in s.operations().iter().zip(s.describe_operations()) {
             let w = op.linear_part();
             let t = *op.translation_part();
-            assert_eq!(d.linear, describe_plane_point(w).unwrap());
+            assert_eq!(d.linear, describe_point(w).unwrap());
             match d.kind {
                 AffineOperationKind::Identity => {
                     assert_eq!(
@@ -143,7 +144,7 @@ fn an_operation_that_is_no_crystallographic_one_is_refused() {
     ] {
         let m = Matrix::new(w);
         assert!(
-            matches!(describe_plane_point(&m), Err(Error::InvalidInput { .. })),
+            matches!(describe_point(&m), Err(Error::InvalidInput { .. })),
             "{w:?}"
         );
         let shear = op(w, [Rational::ZERO; 2]);

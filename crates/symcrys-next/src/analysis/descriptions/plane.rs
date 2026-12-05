@@ -5,7 +5,7 @@
 //! (Part 2, pp. 32–38), and the data of the Seitz symbol of its linear part (ITA 2016 Tables
 //! 1.4.2.4 and 1.4.2.5, p. 53). Exact, in the basis of the conventional cell.
 
-use super::{OperationDescription, OperationKind, Sense};
+use super::{OperationDescription, OperationKind, describe_point};
 use crate::catalogue::{Cache, FriezeGroup, PlaneGroup, PlanePointGroup, Setting};
 use crate::error::{Error, Result};
 use crate::group::AffineGroup;
@@ -106,14 +106,6 @@ const OPERATION: &str = "description of an operation of the plane";
 fn overflow() -> Error {
     Error::Overflow {
         operation: OPERATION,
-    }
-}
-
-fn not_crystallographic() -> Error {
-    Error::InvalidInput {
-        operation: OPERATION,
-        reason: "the linear part is no operation of a crystallographic plane point group: a \
-                 rotation of order 1, 2, 3, 4 or 6, or a reflection",
     }
 }
 
@@ -243,59 +235,6 @@ fn line(
     )
 }
 
-/// The description of the linear part W of an operation of the plane: kind, n, sense, and for a
-/// reflection the normal of its line. W is decided by Cayley–Hamilton, W² − tr(W)·W + det(W)·I = 0,
-/// without its powers: with det W = 1, a trace −1, 0 or 1 is a rotation of order 3, 4 or 6, a trace
-/// 2 or −2 only the identity or the rotation −I; with det W = −1, a trace 0 is a reflection,
-/// W² = I.
-///
-/// # Errors
-///
-/// [`Error::InvalidInput`] where W is no operation of a crystallographic plane point group;
-/// [`Error::Overflow`] only where the normal of a reflection does not fit.
-pub(crate) fn describe_plane_point(w: &Matrix<i64, 2>) -> Result<OperationDescription<2>> {
-    let rows = w.rows();
-    let trace = i128::from(rows[0][0]) + i128::from(rows[1][1]);
-    // A determinant that does not fit is not ±1.
-    let n = match (w.det().ok(), trace) {
-        (Some(1), 2) if *w == Matrix::identity() => 1,
-        (Some(1), -2) if *w == Matrix::new([[-1, 0], [0, -1]]) => 2,
-        (Some(1), -1) => 3,
-        (Some(1), 0) => 4,
-        (Some(1), 1) => 6,
-        // det W = −1 and trace W = 0 give W² = I: a reflection.
-        (Some(-1), 0) => {
-            let normal = primitive_column(combination(-1, 1, w))?;
-            return Ok(OperationDescription {
-                kind: OperationKind::Reflection,
-                n: 2,
-                axis: Some(Uvw(normal)),
-                sense: None,
-                reverses_time: false,
-            });
-        }
-        _ => return Err(not_crystallographic()),
-    };
-    Ok(OperationDescription {
-        kind: if n == 1 {
-            OperationKind::Identity
-        } else {
-            OperationKind::Rotation
-        },
-        n,
-        axis: None,
-        // The sign of a × W·a for a = (1, 0), the same in every right-handed basis.
-        sense: (n >= 3).then(|| {
-            if rows[1][0] > 0 {
-                Sense::Plus
-            } else {
-                Sense::Minus
-            }
-        }),
-        reverses_time: false,
-    })
-}
-
 /// The description of an operation (W, w) of the plane.
 ///
 /// # Errors
@@ -307,7 +246,7 @@ pub(crate) fn describe_plane_point(w: &Matrix<i64, 2>) -> Result<OperationDescri
 pub(crate) fn describe_plane(op: &AffineOp<2>) -> Result<AffineOperationDescription<2>> {
     let w = op.linear_part();
     let t = *op.translation_part();
-    let linear = describe_plane_point(w)?;
+    let linear = describe_point(w)?;
     let zero = Vector::new([Rational::default(); 2]);
     let description = |kind, translation, location, glide| AffineOperationDescription {
         kind,
@@ -369,8 +308,8 @@ fn described(op: &AffineOp<2>) -> AffineOperationDescription<2> {
 }
 
 /// The description of the linear part of an operation of the catalogue.
-fn described_point(w: &Matrix<i64, 2>) -> OperationDescription<2> {
-    describe_plane_point(w).expect(DATA)
+fn described_point<const N: usize>(w: &Matrix<i64, N>) -> OperationDescription<N> {
+    describe_point(w).expect(DATA)
 }
 
 static PLANE_GROUPS: Cache<PlaneGroup, Box<[Box<[AffineOperationDescription<2>]>]>> = Cache::new();

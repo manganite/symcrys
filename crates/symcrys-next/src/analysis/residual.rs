@@ -15,6 +15,7 @@ use crate::error::{Error, Result};
 use crate::lattice::Lattice;
 use crate::math::Matrix;
 use crate::math::exact::BigFraction;
+use crate::math::matrix::cofactor;
 use crate::math::wide::BigInt;
 use crate::op::{PointOp, TimeReversal};
 use crate::tolerances::{Metric, Tolerance};
@@ -50,26 +51,6 @@ fn transpose<const N: usize>(a: &Exact<N>) -> Exact<N> {
     std::array::from_fn(|i| std::array::from_fn(|j| a[j][i].clone()))
 }
 
-/// The cofactor of entry (i, j) of an integer matrix of dimension 1, 2 or 3; that of a 1 × 1
-/// matrix is 1, the determinant of its empty minor.
-fn cofactor<const N: usize>(b: &Exact<N>, i: usize, j: usize) -> BigInt {
-    let r: Vec<usize> = (0..N).filter(|&k| k != i).collect();
-    let c: Vec<usize> = (0..N).filter(|&k| k != j).collect();
-    let minor = match N {
-        1 => BigInt::from_i64(1),
-        2 => b[r[0]][c[0]].clone(),
-        3 => b[r[0]][c[0]]
-            .mul(&b[r[1]][c[1]])
-            .sub(&b[r[0]][c[1]].mul(&b[r[1]][c[0]])),
-        _ => unreachable!("a lattice has dimension 1, 2 or 3, which `Lattice::new` checks"),
-    };
-    if (i + j).is_multiple_of(2) {
-        minor
-    } else {
-        minor.neg()
-    }
-}
-
 /// The metric of a cell in integers, with what the deviation of every W needs.
 pub(crate) struct ExactMetric<const N: usize> {
     /// Ĝ = B̂ᵀB̂.
@@ -100,8 +81,9 @@ impl<const N: usize> ExactMetric<N> {
             })
         });
         // adj(B)_ij is the cofactor of entry (j, i).
-        let adjugate: Exact<N> =
-            std::array::from_fn(|i| std::array::from_fn(|j| cofactor(&b, j, i)));
+        let adjugate: Exact<N> = std::array::from_fn(|i| {
+            std::array::from_fn(|j| cofactor(N, j, i, |r, c| b[r][c].clone()))
+        });
         let det = (0..N).fold(BigInt::from_i64(0), |s, k| {
             s.add(&b[0][k].mul(&adjugate[k][0]))
         });
