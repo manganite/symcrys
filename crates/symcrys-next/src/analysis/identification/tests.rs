@@ -37,7 +37,14 @@ fn every_plane_point_group_of_the_catalogue_is_found_in_each_setting() {
             let ops: Vec<AffineOp<2>> = setting
                 .operations()
                 .iter()
-                .map(crate::op::SymOp::to_affine)
+                .map(|op| {
+                    AffineOp::new(
+                        *op.linear_part(),
+                        Vector::new([Rational::ZERO; 2]),
+                        NonMagnetic,
+                    )
+                    .unwrap()
+                })
                 .collect();
             let found = AffineGroup::new(&ops).unwrap().point_group();
             assert_eq!(found.key(), group);

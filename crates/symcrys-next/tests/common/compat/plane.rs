@@ -381,7 +381,13 @@ fn describe_operations(k: &Value, options: &Value) -> Reply {
                 .iter()
                 .zip(s.describe_operations())
                 .map(|(op, d)| {
-                    let located = op.to_affine().describe()?;
+                    // symcrys locates the element of a point operation through the origin.
+                    let affine = AffineOp::new(
+                        *op.linear_part(),
+                        Vector::new([Rational::ZERO; 2]),
+                        NonMagnetic,
+                    )?;
+                    let located = affine.describe()?;
                     let mut v = json!({ "kind": kind_name(d.kind), "n": d.n });
                     if let Some(sense) = d.sense {
                         v["sense"] = json!(sense_name(sense));

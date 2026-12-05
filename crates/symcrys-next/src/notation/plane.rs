@@ -13,17 +13,18 @@ use std::str::FromStr;
 use std::sync::OnceLock;
 
 use super::reading::compact;
+use crate::analysis::OperationKind;
 use crate::analysis::classification::classify;
 use crate::analysis::descriptions::describe_plane;
-use crate::analysis::elements::plane_lattice_symmetry_directions;
+use crate::analysis::elements::{direction, plane_lattice_symmetry_directions};
 use crate::catalogue::{
     Cache, CatalogueKey, PlaneCrystalSystem, PlaneGroup, PlanePointGroup, Setting,
 };
 use crate::error::{Error, Result};
 use crate::group::translations::TranslationLattice;
 use crate::lattice::Uvw;
-use crate::math::Vector;
-use crate::op::AffineOp;
+use crate::math::{Matrix, Vector};
+use crate::op::{AffineOp, PointOp, SymOp, TimeReversal};
 
 /// The short and the full symbol of a setting.
 struct SettingSymbols {
@@ -133,12 +134,16 @@ fn point_symbols(group: PlanePointGroup) -> PointSymbols {
         .settings()
         .iter()
         .map(|s| {
-            let affine: Vec<AffineOp<2>> = s
-                .operations()
+            let operations = s.operations();
+            let characters = plane_lattice_symmetry_directions(system)
                 .iter()
-                .map(crate::op::SymOp::to_affine)
+                .map(|set| point_character(operations, set))
                 .collect();
-            let short = short_positions(&positions(&affine, system), system);
+            let rotation = highest_rotation(operations.iter().map(SymOp::linear_part));
+            let short = short_positions(
+                &assembled(rotation, characters, system.omits_ones()),
+                system,
+            );
             SettingSymbols {
                 short: short.iter().collect::<String>().into(),
                 full: spaced(&short).into(),
@@ -184,29 +189,51 @@ fn short_positions(positions: &[char], system: PlaneCrystalSystem) -> Vec<char> 
 /// then the character of each set of symmetry directions, left out in the square and hexagonal
 /// systems where all are `1`.
 fn positions(operations: &[AffineOp<2>], system: PlaneCrystalSystem) -> Vec<char> {
-    let rotation = operations
-        .iter()
-        .filter(|op| op.linear_part().det() == Ok(1))
-        .map(|op| {
-            classify(op.linear_part())
-                .expect("a rotation of a plane group is crystallographic")
-                .n
-        })
-        .max()
-        .unwrap_or(1);
-    let mut out = vec![char::from_digit(u32::from(rotation), 10).expect("an order below 10")];
     let characters: Vec<char> = plane_lattice_symmetry_directions(system)
         .iter()
         .map(|set| character(operations, set))
         .collect();
-    let omitted = matches!(
-        system,
-        PlaneCrystalSystem::Square | PlaneCrystalSystem::Hexagonal
-    ) && characters.iter().all(|&c| c == '1');
+    let rotation = highest_rotation(operations.iter().map(SymOp::linear_part));
+    assembled(rotation, characters, system.omits_ones())
+}
+
+/// The highest order of a rotation among the linear parts, 1 if there is none.
+fn highest_rotation<'a, const N: usize>(linear: impl Iterator<Item = &'a Matrix<i64, N>>) -> u8 {
+    linear
+        .filter(|w| w.det() == Ok(1))
+        .map(|w| {
+            classify(w)
+                .expect("a rotation of a group of the catalogue is crystallographic")
+                .n
+        })
+        .max()
+        .unwrap_or(1)
+}
+
+/// The positions of the full symbol from the highest order of a rotation and the characters of
+/// the sets of symmetry directions, which are left out where `omit_ones` and all are `1`.
+fn assembled(rotation: u8, characters: Vec<char>, omit_ones: bool) -> Vec<char> {
+    let mut out = vec![char::from_digit(u32::from(rotation), 10).expect("an order below 10")];
+    let omitted = omit_ones && characters.iter().all(|&c| c == '1');
     if !omitted {
         out.extend(characters);
     }
     out
+}
+
+/// The character of a set of symmetry directions in the symbol of a point group: `m` where an
+/// operation is a reflection whose normal lies along one of them, `1` otherwise.
+fn point_character<const N: usize, T: TimeReversal>(
+    operations: &[PointOp<N, T>],
+    set: &[Uvw<N>],
+) -> char {
+    let along = |normal: [i64; N]| set.iter().any(|d| direction(d.0) == normal);
+    let reflection = operations.iter().any(|op| {
+        let class = classify(op.linear_part())
+            .expect("an operation of a point group of the catalogue is crystallographic");
+        class.kind == OperationKind::Reflection && class.axis.is_some_and(along)
+    });
+    if reflection { 'm' } else { '1' }
 }
 
 /// The character of a set of symmetry directions: `m` where an operation is a reflection in a line

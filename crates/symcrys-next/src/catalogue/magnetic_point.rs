@@ -761,11 +761,8 @@ fn image(
     operations
         .iter()
         .map(|op| {
-            let changed = op
-                .transformed(&change)
-                .expect("the operations of the default keep the lattice of the cell");
-            PointOp::new(*changed.linear_part(), (), changed.time_reversal())
-                .expect("a changed operation is unimodular")
+            op.transformed(&change)
+                .expect("the operations of the default keep the lattice of the cell")
         })
         .collect()
 }
