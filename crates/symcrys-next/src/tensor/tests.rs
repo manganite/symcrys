@@ -469,3 +469,124 @@ fn projections_that_miss_the_dimension_at_every_threshold_are_refused() {
     );
     assert!(super::form::form_of(&[(identity, 1.0)], spec, 1e-3).is_ok());
 }
+
+/// The group of signed permutations of `n` indices that the generators of an index symmetry
+/// generate, each as the images of the indices and a sign.
+fn index_group(intrinsic: IntrinsicSymmetry, rank: TensorRank) -> Vec<(Vec<usize>, i8)> {
+    let n = rank.value();
+    let generators: Vec<(Vec<usize>, i8)> = intrinsic
+        .permutations(rank)
+        .into_iter()
+        .map(|(p, sign)| (p, if sign < 0.0 { -1 } else { 1 }))
+        .collect();
+    let mut group = vec![((0..n).collect::<Vec<_>>(), 1)];
+    let mut k = 0;
+    while k < group.len() {
+        for (g, s) in &generators {
+            let (h, t): &(Vec<usize>, i8) = &group[k];
+            let product: (Vec<usize>, i8) = (g.iter().map(|&i| h[i]).collect(), s * t);
+            if !group.contains(&product) {
+                group.push(product);
+            }
+        }
+        k += 1;
+    }
+    group
+}
+
+/// The least rank at which an index symmetry applies.
+fn least_rank(intrinsic: IntrinsicSymmetry) -> usize {
+    TensorRank::ALL
+        .iter()
+        .find(|&&r| intrinsic.applies_at(r))
+        .expect("every index symmetry applies at some rank")
+        .value()
+}
+
+/// The highest rank at which an index symmetry applies.
+fn highest_rank(intrinsic: IntrinsicSymmetry) -> TensorRank {
+    TensorRank::ALL
+        .into_iter()
+        .rev()
+        .find(|&r| intrinsic.applies_at(r))
+        .expect("every index symmetry applies at some rank")
+}
+
+/// Whether `a` implies `b`: at every rank at which both apply, the group of `b` lies in that of
+/// `a`, and there is such a rank.
+fn implies(a: IntrinsicSymmetry, b: IntrinsicSymmetry) -> bool {
+    let common: Vec<TensorRank> = TensorRank::ALL
+        .into_iter()
+        .filter(|&r| a.applies_at(r) && b.applies_at(r))
+        .collect();
+    !common.is_empty()
+        && common.iter().all(|&r| {
+            let ga = index_group(a, r);
+            index_group(b, r).iter().all(|g| ga.contains(g))
+        })
+}
+
+#[test]
+fn the_index_symmetries_are_ordered_by_the_rule_of_the_conventions() {
+    // By the least rank at which they apply; a symmetry that implies another after it; where
+    // neither implies the other, symmetric before antisymmetric and the first pair before the last
+    // (docs/conventions.md, "Tensors").
+    let all = IntrinsicSymmetry::ALL;
+    let antisymmetric = |s: IntrinsicSymmetry| {
+        s.permutations(highest_rank(s))
+            .iter()
+            .any(|(_, sign)| *sign < 0.0)
+    };
+    let first_moved = |s: IntrinsicSymmetry| {
+        s.permutations(highest_rank(s))
+            .iter()
+            .flat_map(|(p, _)| {
+                p.iter()
+                    .enumerate()
+                    .filter(|(i, j)| i != *j)
+                    .map(|(i, _)| i)
+            })
+            .min()
+    };
+    for (i, &a) in all.iter().enumerate() {
+        for &b in &all[i + 1..] {
+            let before = if least_rank(a) != least_rank(b) {
+                least_rank(a) < least_rank(b)
+            } else if implies(a, b) || implies(b, a) {
+                implies(b, a)
+            } else if antisymmetric(a) != antisymmetric(b) {
+                !antisymmetric(a)
+            } else {
+                first_moved(a) < first_moved(b)
+            };
+            assert!(before, "{a} before {b}");
+        }
+    }
+}
+
+#[test]
+fn the_properties_are_ordered_by_their_tensors() {
+    // Time parity, rank, polar before axial, index symmetry (docs/conventions.md, "Tensors").
+    let key = |s: MagneticTensorSpec| {
+        let intrinsic = IntrinsicSymmetry::ALL
+            .iter()
+            .position(|&i| i == s.spec().intrinsic());
+        (
+            s.time_parity() == TimeParity::Odd,
+            s.spec().rank().value(),
+            s.spec().kind() == TensorKind::Axial,
+            intrinsic,
+        )
+    };
+    let keys: Vec<_> = MagneticTensorProperty::ALL
+        .iter()
+        .map(|p| key(p.spec()))
+        .collect();
+    assert!(keys.windows(2).all(|w| w[0] < w[1]), "{keys:?}");
+    // The properties of the crystal classes are the beginning of those of the magnetic groups.
+    let classes: Vec<MagneticTensorProperty> = TensorProperty::ALL.map(Into::into).into();
+    assert_eq!(
+        classes,
+        MagneticTensorProperty::ALL[..TensorProperty::ALL.len()]
+    );
+}

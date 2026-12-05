@@ -100,15 +100,15 @@ pub enum IntrinsicSymmetry {
 }
 
 impl IntrinsicSymmetry {
-    /// Every index symmetry, in the order of `docs/conventions.md`, "Tensors".
+    /// Every index symmetry, in the order of `docs/conventions.md`, "Order of kinds of tensors".
     pub const ALL: [Self; 7] = [
         Self::General,
         Self::SymmetricFirstPair,
         Self::SymmetricLastPair,
+        Self::TotallySymmetric,
+        Self::Antisymmetric,
         Self::SymmetricPairs,
         Self::SymmetricPairsExchangeable,
-        Self::Antisymmetric,
-        Self::TotallySymmetric,
     ];
 
     /// Whether the index symmetry applies at the rank.

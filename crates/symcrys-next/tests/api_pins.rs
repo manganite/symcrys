@@ -115,12 +115,36 @@ const PIN_DEVIATIONS: [(&str, &str, &str, &str, Expected); 8] = [
     ),
 ];
 
+/// The exports whose lists of named properties the crate gives in the order of their tensors, with
+/// the number of pins whose list holds the same names in another order (`PROPERTY_ORDER`); every
+/// other pin of these exports agrees.
+const REORDERED: [(&str, &str, usize); 4] = [
+    ("symcrys", "allowedProperties", 14),
+    ("symcrys", "allowedPropertiesOf", 2),
+    ("symcrys/magnetic", "allowedProperties", 44),
+    ("symcrys/magnetic", "allowedPropertiesOf", 3),
+];
+
 /// The first words of the entries of `tests/pins/DEVIATIONS.md` that [`PIN_DEVIATIONS`] cites.
 const ON_THE_LINE: &str = "A point within rounding of the tolerance from a symmetry element";
 /// See [`ON_THE_LINE`].
 const CLASS_KEY: &str = "The eigensymmetry of a kind of crystal form";
 /// See [`ON_THE_LINE`].
 const TIE: &str = "Of points of a Wyckoff position equally near";
+/// The entry that [`REORDERED`] cites.
+const PROPERTY_ORDER: &str = "The named properties a group allows are listed in the order";
+
+/// Whether two lists of names hold the same names in another order.
+fn reordered(got: &Value, pinned: &Value) -> bool {
+    let sorted = |v: &Value| {
+        v.as_array().map(|a| {
+            let mut names: Vec<String> = a.iter().map(ToString::to_string).collect();
+            names.sort();
+            names
+        })
+    };
+    got != pinned && sorted(got).is_some() && sorted(got) == sorted(pinned)
+}
 
 /// The pins with a value whose input the crate refuses or the layer does not read, by entry point
 /// and export.
@@ -264,6 +288,12 @@ fn verdict(pin: &ApiPin, pinned: &Value, answer: Answer) -> Verdict {
     if compat::same(&got, &pinned) {
         return Verdict::Agree;
     }
+    let listed = REORDERED
+        .iter()
+        .any(|(entry, name, _)| *entry == pin.entry && *name == pin.name);
+    if listed && reordered(&got, &pinned) {
+        return Verdict::Deviation(PROPERTY_ORDER);
+    }
     let args = pin
         .args
         .as_ref()
@@ -350,11 +380,15 @@ fn every_pin_of_a_value_agrees_or_is_listed() {
         "{summary}\n{reasons:#?}"
     );
     let deviations: usize = counts.values().map(|c| c.deviation).sum();
+    let reordered: usize = REORDERED.iter().map(|(.., n)| n).sum();
     assert_eq!(
         deviations,
-        PIN_DEVIATIONS.len(),
+        PIN_DEVIATIONS.len() + reordered,
         "every listed deviation is a pin"
     );
+    for (entry, name, n) in REORDERED {
+        assert_eq!(counts[&(entry, name)].deviation, n, "{entry} {name}");
+    }
     let recorded = common::read("tests/pins/DEVIATIONS.md");
     for entry in cited {
         assert!(

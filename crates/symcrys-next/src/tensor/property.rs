@@ -27,12 +27,12 @@ pub enum TensorProperty {
 }
 
 impl TensorProperty {
-    /// Every property, in the order of `docs/conventions.md`, "Named properties".
+    /// Every property, ordered by its tensor (`docs/conventions.md`, "Named properties").
     pub const ALL: [Self; 4] = [
         Self::Pyroelectric,
         Self::Ferroaxial,
-        Self::Piezoelectric,
         Self::Gyrotropic,
+        Self::Piezoelectric,
     ];
 
     /// The specification of its tensor.
@@ -80,14 +80,14 @@ pub enum MagneticTensorProperty {
 }
 
 impl MagneticTensorProperty {
-    /// Every property, in the order of `docs/conventions.md`, "Named properties".
+    /// Every property, ordered by its tensor (`docs/conventions.md`, "Named properties").
     pub const ALL: [Self; 8] = [
         Self::Pyroelectric,
         Self::Ferroaxial,
-        Self::Piezoelectric,
         Self::Gyrotropic,
-        Self::Ferromagnetic,
+        Self::Piezoelectric,
         Self::Ferrotoroidic,
+        Self::Ferromagnetic,
         Self::Magnetoelectric,
         Self::Piezomagnetic,
     ];

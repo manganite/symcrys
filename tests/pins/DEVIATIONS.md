@@ -28,6 +28,13 @@ which change only together with it.
   where symcrys gives the symbol in the orientation ITA prints: `-6m2` for `-62m` (trigonal and
   ditrigonal prisms and dipyramids). Covered by `crates/symcrys-next/tests/api_pins.rs`.
 
+- The named properties a group allows are listed in the order of their tensors
+  (`docs/conventions.md`, "Named properties"): gyrotropic before piezoelectric, ferrotoroidic
+  before ferromagnetic, where symcrys lists piezoelectric before gyrotropic and ferromagnetic
+  before ferrotoroidic. The names are the same; 63 pins of the allowed properties of a group or of
+  a list of operations list them in the other order. Covered by
+  `crates/symcrys-next/tests/api_pins.rs` and `crates/symcrys-next/src/tensor/tests.rs`.
+
 ## A caller's Cartesian operations
 
 - The empty list is the group of the identity: the site symmetry of a direction is `[0]`, and its
