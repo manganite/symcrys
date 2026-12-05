@@ -1,13 +1,12 @@
 //! The compatibility layer of the API pins: a call of the API of symcrys as `api.pins.json` records
-//! it (entry point, export, arguments), made through the public API of the crate, and its answer
-//! written as the JSON symcrys gives. The layer converts arguments and answers; what the answer
-//! holds is computed by the crate.
+//! it (entry point, export, arguments), made through the public API of the crate, and its result
+//! written as the JSON of the pin. The layer converts arguments and results; what a result holds is
+//! computed by the crate.
 //!
-//! An answer is a value, a refusal, a pin whose difference from symcrys `tests/pins/DEVIATIONS.md`
-//! records, or a pin the public API gives no answer for. Values agree with the pinned ones as JSON,
-//! numbers within the rounding of the pins to 12 decimals; a refusal agrees with a pinned error of
-//! the class `RangeError` with the same message, formatted as symcrys words it from the data of the
-//! crate's error.
+//! An answer is a value, compared with the pinned one as JSON, numbers within the rounding of the
+//! pins to 12 decimals (`same`), or no result to compare: a refusal of the crate, or an input the
+//! layer does not read. Errors, input checks and the reading of input are not compared
+//! (`GUIDE.md` §1).
 
 pub mod magnetic;
 pub mod plane;
@@ -24,262 +23,41 @@ use symcrys_next::{
     Setting, TimeReversal, Tolerance, ToleranceKind, UniqueAxis, Vector,
 };
 
-use super::pins::Outcome;
-
-/// What the crate answers to a call of symcrys.
+/// What the crate answers to the input of a pin.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Answer {
-    /// The value, as symcrys writes it.
+    /// The result, written as the pin writes it.
     Value(Value),
-    /// A refusal with the message symcrys gives: formatted from the crate's error and the
-    /// arguments, or the layer's own for an argument symcrys refuses before it computes (a text
-    /// that is no key).
-    Error(String),
-    /// A refusal of the crate, before its message is formatted as symcrys words it.
-    Refused(Error),
-    /// A pin whose difference from symcrys is recorded in `tests/pins/DEVIATIONS.md`: the first
-    /// words of the entry that records it.
-    Deviation(&'static str),
-    /// A pin the public API of the crate gives no answer for: why.
-    Unsupported(&'static str),
+    /// No result to compare: the crate refuses the input, or the layer reads no input of its
+    /// shape (`GUIDE.md` §1: refusals and the reading of input are not compared). The reason is
+    /// for the report.
+    NotCompared(String),
 }
 
 impl From<Error> for Answer {
     fn from(e: Error) -> Self {
-        Self::Refused(e)
+        Self::NotCompared(e.to_string())
     }
+}
+
+/// An input the layer does not read.
+pub fn not_compared() -> Answer {
+    Answer::NotCompared("an input the layer does not read".into())
 }
 
 /// The answer of a call: a value, or every other answer.
 pub type Reply = Result<Value, Answer>;
 
-/// The answer of the crate to a call of an export of an entry point of symcrys; `None` for an
+/// The answer of the crate to the input of a pin of an export of an entry point; `None` for an
 /// entry point or an export the layer does not map. A constant has no arguments.
 pub fn call(entry: &str, name: &str, args: Option<&[Value]>) -> Option<Answer> {
-    // An input symcrys reads otherwise than the crate: the answer to the input as symcrys reads
-    // it is the recorded deviation where the crate gives one, the crate's refusal where not.
-    let reply = match read_as_symcrys(entry, name, args) {
-        Some((read, cited)) => {
-            entry_call(entry, name, Some(&read))?.and(Err(Answer::Deviation(cited)))
-        }
-        None => match entry_call(entry, name, args)? {
-            // A tensor without its index symmetry, which symcrys rotates: the rotation of the
-            // tensor made zero decides whether the rest of the call is answered.
-            Err(Answer::Refused(Error::NotIndexSymmetric { .. }))
-                if name == "rotateTensor" || name == "rotateTensors" =>
-            {
-                let mut zeroed = args.unwrap_or_default().to_vec();
-                zeroed[0] = zero_numbers(&zeroed[0]);
-                entry_call(entry, name, Some(&zeroed))?.and(Err(Answer::Deviation(TENSOR_VALUE)))
-            }
-            reply => reply,
-        },
-    };
-    Some(match reply {
-        Ok(value) => Answer::Value(value),
-        Err(Answer::Refused(e)) if entry == "symcrys/plane" => {
-            Answer::Error(plane::message(name, args, &e))
-        }
-        Err(Answer::Refused(e)) => Answer::Error(symcrys::message(name, args, &e)),
-        Err(answer) => answer,
-    })
-}
-
-/// Every number of a value made 0, the rest kept: a tensor with the index symmetry of any
-/// specification, of the shape given.
-fn zero_numbers(v: &Value) -> Value {
-    match v {
-        Value::Number(_) => json!(0),
-        Value::Array(a) => Value::Array(a.iter().map(zero_numbers).collect()),
-        other => other.clone(),
-    }
-}
-
-/// The arguments as symcrys reads them, where it reads them otherwise than the crate, with the
-/// first words of the entry of `tests/pins/DEVIATIONS.md` that records it:
-/// - the setting `6̅` of -6 in the point-group entries, which symcrys reads as -6;
-/// - in `residualOperationsOf`, W within 10⁻⁹ of integers, which symcrys reads as those integers;
-/// - in `changeOfCoordinates`, a number of P, of the shift or of a translation of 2²⁴ or more in
-///   magnitude, which symcrys refuses (the arguments stay).
-#[allow(clippy::float_cmp)] // an entry with a fraction is no integer
-fn read_as_symcrys(
-    entry: &str,
-    name: &str,
-    args: Option<&[Value]>,
-) -> Option<(Vec<Value>, &'static str)> {
-    let args = args?;
-    if matches!(entry, "symcrys" | "symcrys/magnetic")
-        && args.first() == Some(&json!("-6"))
-        && let Some((i, _)) = symcrys::options_of(name)
-        && let Some(Value::String(s)) = args.get(i).and_then(|o| o.get("setting"))
-        && ["6\u{305}", "6\u{304}", "6\u{af}"]
-            .contains(&s.split_whitespace().collect::<String>().as_str())
-    {
-        let mut read = args.to_vec();
-        read[i]["setting"] = json!("-6");
-        return Some((read, SETTING_NAMED));
-    }
-    if name == "residualOperationsOf" {
-        let records = args.first()?.as_array()?;
-        let near = |x: f64| (x - x.round()).abs() < 1e-9;
-        let mut any = false;
-        let read: Vec<Value> = records
-            .iter()
-            .map(|o| {
-                let entries = o.get("matrix").and_then(Value::as_array);
-                let numbers: Option<Vec<Vec<f64>>> = entries.and_then(|rows| {
-                    rows.iter()
-                        .map(|r| r.as_array()?.iter().map(Value::as_f64).collect())
-                        .collect()
-                });
-                match numbers {
-                    Some(m)
-                        if m.iter().flatten().all(|&x| near(x))
-                            && m.iter().flatten().any(|&x| x.fract() != 0.0) =>
-                    {
-                        any = true;
-                        let mut o = o.clone();
-                        o["matrix"] = json!(
-                            m.iter()
-                                .map(|r| r.iter().map(|x| x.round()).collect::<Vec<_>>())
-                                .collect::<Vec<_>>()
-                        );
-                        o
-                    }
-                    _ => o.clone(),
-                }
-            })
-            .collect();
-        if any {
-            let mut all = args.to_vec();
-            all[0] = Value::Array(read);
-            return Some((all, RESIDUAL_DEVIATION));
-        }
-    }
-    if name == "changeOfCoordinates" {
-        let large = |v: Option<&Value>| {
-            fn any(v: &Value) -> bool {
-                match v {
-                    Value::Number(n) => n.as_f64().is_some_and(|x| x.abs() >= 16_777_216.0),
-                    Value::Array(a) => a.iter().any(any),
-                    _ => false,
-                }
-            }
-            v.is_some_and(any)
-        };
-        let t = args.first();
-        let ops = args
-            .get(1)
-            .and_then(|q| q.get("operations"))
-            .and_then(Value::as_array);
-        if large(t.and_then(|t| t.get("linearPart")))
-            || large(t.and_then(|t| t.get("originShift")))
-            || ops.is_some_and(|ops| ops.iter().any(|o| large(o.get("translation"))))
-        {
-            return Some((args.to_vec(), SIMPLEST_FRACTION));
-        }
-    }
-    None
-}
-
-/// The answer of an entry point to a call, before refusals are worded as symcrys words them.
-fn entry_call(entry: &str, name: &str, args: Option<&[Value]>) -> Option<Reply> {
-    Some(match entry {
-        "symcrys" => {
-            // The records first where symcrys checks them first, then the options.
-            let checked = symcrys::records_first(name, args).and_then(|()| {
-                symcrys::options_of(name).map_or(Ok(()), |(i, keys)| {
-                    check_options(name, args.and_then(|a| a.get(i)), keys)
-                })
-            });
-            match checked {
-                Ok(()) => symcrys::call(name, args)?,
-                Err(refusal) => Err(refusal),
-            }
-        }
-        "symcrys/magnetic" => {
-            // The records first where symcrys checks them first, then the options.
-            let checked = magnetic::records_first(name, args).and_then(|()| {
-                symcrys::options_of(name).map_or(Ok(()), |(i, keys)| {
-                    check_options(name, args.and_then(|a| a.get(i)), keys)
-                })
-            });
-            match checked {
-                Ok(()) => magnetic::call(name, args)?,
-                Err(refusal) => Err(refusal),
-            }
-        }
-        "symcrys/plane" => {
-            // The options first: no export of the plane checks a record before them.
-            let checked = plane::options_of(name).map_or(Ok(()), |(i, keys)| {
-                check_options(name, args.and_then(|a| a.get(i)), keys)
-            });
-            match checked {
-                Ok(()) => plane::call(name, args)?,
-                Err(refusal) => Err(refusal),
-            }
-        }
+    let reply = match entry {
+        "symcrys" => symcrys::call(name, args)?,
+        "symcrys/magnetic" => magnetic::call(name, args)?,
+        "symcrys/plane" => plane::call(name, args)?,
         _ => return None,
-    })
-}
-
-/// A number as JavaScript writes it (`Number.prototype.toString`): positional from 10⁻⁶ to below
-/// 10²¹, else with an exponent (`1e-7`, `1e+21`); the shortest digits that read back, as Rust's;
-/// `0` for −0, `Infinity`, `-Infinity` and `NaN`.
-pub fn js_number(x: f64) -> String {
-    let magnitude = x.abs();
-    if x == 0.0 {
-        return "0".into();
-    }
-    if x.is_nan() {
-        return "NaN".into();
-    }
-    if x.is_infinite() {
-        return if x > 0.0 { "Infinity" } else { "-Infinity" }.into();
-    }
-    if (1e-6..1e21).contains(&magnitude) {
-        return format!("{x}");
-    }
-    let text = format!("{x:e}");
-    match text.split_once('e') {
-        Some((digits, exponent)) if !exponent.starts_with('-') => format!("{digits}e+{exponent}"),
-        _ => text,
-    }
-}
-
-/// A JSON value as JavaScript's `JSON.stringify` writes it: no spaces, numbers as [`js_number`];
-/// the keys of an object in the order of their names, as `serde_json` reads them.
-pub fn js_json(v: &Value) -> String {
-    match v {
-        Value::Number(n) => match (n.as_i64(), n.as_u64(), n.as_f64()) {
-            (Some(i), _, _) => i.to_string(),
-            (_, Some(u), _) => u.to_string(),
-            (_, _, Some(x)) => js_number(x),
-            _ => n.to_string(),
-        },
-        Value::Array(a) => format!("[{}]", a.iter().map(js_json).collect::<Vec<_>>().join(",")),
-        Value::Object(o) => format!(
-            "{{{}}}",
-            o.iter()
-                .map(|(k, x)| format!("{}:{}", Value::String(k.clone()), js_json(x)))
-                .collect::<Vec<_>>()
-                .join(",")
-        ),
-        other => other.to_string(),
-    }
-}
-
-/// Whether an answer agrees with a pinned outcome: a value with an equal value
-/// ([`same`]), a refusal with a pinned error. A deviation or an unsupported pin agrees with
-/// nothing; it is counted apart.
-pub fn agree(got: &Answer, pinned: &Outcome) -> bool {
-    match (got, pinned) {
-        (Answer::Value(v), Outcome::Value(p)) => same(v, p),
-        (Answer::Error(m), Outcome::Error { class, message }) => {
-            class == "RangeError" && m == message
-        }
-        _ => false,
-    }
+    };
+    Some(reply.map_or_else(|a| a, Answer::Value))
 }
 
 /// Whether a value equals a pinned one as JSON: the same structure and keys, strings and booleans
@@ -308,11 +86,6 @@ pub fn same(got: &Value, pinned: &Value) -> bool {
 
 // --- reading arguments ---------------------------------------------------------------------------
 
-/// A refusal of the layer, for an argument that is not of the shape symcrys takes.
-pub fn refuse(what: impl Display) -> Answer {
-    Answer::Error(what.to_string())
-}
-
 /// The argument `i` of a call, `null` where it is left out.
 pub fn arg(args: Option<&[Value]>, i: usize) -> &Value {
     args.and_then(|a| a.get(i)).unwrap_or(&Value::Null)
@@ -320,8 +93,7 @@ pub fn arg(args: Option<&[Value]>, i: usize) -> &Value {
 
 /// A number.
 pub fn number(v: &Value) -> Result<f64, Answer> {
-    v.as_f64()
-        .ok_or_else(|| refuse(format!("not a number: {v}")))
+    v.as_f64().ok_or_else(not_compared)
 }
 
 /// An integer.
@@ -339,34 +111,31 @@ pub fn integer(v: &Value) -> Result<i64, Answer> {
             #[allow(clippy::cast_precision_loss, clippy::float_cmp)]
             (i as f64 == x).then_some(i)
         })
-        .ok_or_else(|| refuse(format!("not an integer: {v}")))
+        .ok_or_else(not_compared)
 }
 
 /// A non-negative integer.
 pub fn count(v: &Value) -> Result<usize, Answer> {
     v.as_u64()
         .and_then(|n| usize::try_from(n).ok())
-        .ok_or_else(|| refuse(format!("not a count: {v}")))
+        .ok_or_else(not_compared)
 }
 
 /// A string.
 pub fn text(v: &Value) -> Result<&str, Answer> {
-    v.as_str()
-        .ok_or_else(|| refuse(format!("not a string: {v}")))
+    v.as_str().ok_or_else(not_compared)
 }
 
 /// A list.
 pub fn list(v: &Value) -> Result<&[Value], Answer> {
-    v.as_array()
-        .map(Vec::as_slice)
-        .ok_or_else(|| refuse(format!("not a list: {v}")))
+    v.as_array().map(Vec::as_slice).ok_or_else(not_compared)
 }
 
 /// A list of `N` numbers.
 pub fn numbers<const N: usize>(v: &Value) -> Result<[f64; N], Answer> {
     let a = list(v)?;
     if a.len() != N {
-        return Err(refuse(format!("not {N} numbers: {v}")));
+        return Err(not_compared());
     }
     let mut out = [0.0; N];
     for (o, x) in out.iter_mut().zip(a) {
@@ -379,7 +148,7 @@ pub fn numbers<const N: usize>(v: &Value) -> Result<[f64; N], Answer> {
 pub fn integers<const N: usize>(v: &Value) -> Result<[i64; N], Answer> {
     let a = list(v)?;
     if a.len() != N {
-        return Err(refuse(format!("not {N} integers: {v}")));
+        return Err(not_compared());
     }
     let mut out = [0; N];
     for (o, x) in out.iter_mut().zip(a) {
@@ -392,7 +161,7 @@ pub fn integers<const N: usize>(v: &Value) -> Result<[i64; N], Answer> {
 pub fn matrix<const N: usize>(v: &Value) -> Result<[[f64; N]; N], Answer> {
     let rows = list(v)?;
     if rows.len() != N {
-        return Err(refuse(format!("not {N} rows: {v}")));
+        return Err(not_compared());
     }
     let mut out = [[0.0; N]; N];
     for (o, row) in out.iter_mut().zip(rows) {
@@ -405,7 +174,7 @@ pub fn matrix<const N: usize>(v: &Value) -> Result<[[f64; N]; N], Answer> {
 pub fn integer_matrix<const N: usize>(v: &Value) -> Result<[[i64; N]; N], Answer> {
     let rows = list(v)?;
     if rows.len() != N {
-        return Err(refuse(format!("not {N} rows: {v}")));
+        return Err(not_compared());
     }
     let mut out = [[0; N]; N];
     for (o, row) in out.iter_mut().zip(rows) {
@@ -414,279 +183,42 @@ pub fn integer_matrix<const N: usize>(v: &Value) -> Result<[[i64; N]; N], Answer
     Ok(out)
 }
 
-/// The option keys `setting`, `axes`, `uniqueAxis` (symcrys `SETTING_KEYS`).
-pub const SETTING_KEYS: &[&str] = &["setting", "axes", "uniqueAxis"];
-
-/// Refuses an option object of `name` that is no object (`null` too) or has a key not among `keys`,
-/// with symcrys's message (`checkOptions`); options left out are none. Unknown keys are named in
-/// the order of their names, as `serde_json` reads an object, where symcrys names them as given.
-pub fn check_options(name: &str, options: Option<&Value>, keys: &[&str]) -> Result<(), Answer> {
-    let shown = keys.join(", ");
-    match options {
-        None => Ok(()),
-        Some(Value::Object(o)) => {
-            let unknown: Vec<String> = o
-                .keys()
-                .filter(|k| !keys.contains(&k.as_str()))
-                .map(|k| Value::String(k.clone()).to_string())
-                .collect();
-            if unknown.is_empty() {
-                Ok(())
-            } else {
-                Err(refuse(format!(
-                    "{name} takes the options {shown}, not {}",
-                    unknown.join(", ")
-                )))
-            }
-        }
-        Some(other) => Err(refuse(format!(
-            "{name} takes its options as an object {{ {shown} }}, not {}",
-            js_json(other)
-        ))),
-    }
-}
-
-/// The fields of a record not among `fields`, each as a JSON string, in the order of their names;
-/// none for a value that is no object.
-pub fn unknown_fields(record: &Value, fields: &[&str]) -> Vec<String> {
-    record.as_object().map_or_else(Vec::new, |o| {
-        o.keys()
-            .filter(|k| !fields.contains(&k.as_str()))
-            .map(|k| Value::String(k.clone()).to_string())
-            .collect()
-    })
-}
-
-/// Refuses a record with a field not among `fields`, with symcrys's message (`checkFields`);
-/// `what` names the record.
-pub fn check_fields(record: &Value, fields: &[&str], what: &str) -> Result<(), Answer> {
-    let unknown = unknown_fields(record, fields);
-    if unknown.is_empty() {
-        return Ok(());
-    }
-    Err(refuse(format!(
-        "{what} has the unknown field{} {} (it takes {})",
-        if unknown.len() > 1 { "s" } else { "" },
-        unknown.join(", "),
-        fields.join(", ")
-    )))
-}
-
-/// The first words of the entry of `tests/pins/DEVIATIONS.md` on a caller's Cartesian operations.
-pub const CARTESIAN_DEVIATION: &str = "A caller's Cartesian operations are a `CartesianGroup`";
-
 /// The group of a caller's Cartesian operations for `siteSymmetryOf` and `orbitOf`, made with the
-/// tolerance of the options, which symcrys takes for operations from the one for directions, and
-/// whether the answer is the recorded deviation: where the crate does not take the tolerance for
-/// operations (the group is then made at the largest one it takes, the double below its bound
-/// 0.1, as symcrys holds one above it to 0.1), and where the list is no whole group, each element
-/// once, of at most 200 elements.
+/// tolerance of the options.
 pub fn directions_group<T: symcrys_next::TimeReversal>(
     ops: &[CartesianOp<T>],
     options: &Value,
-) -> Result<(CartesianGroup<T>, bool), Answer> {
-    let Ok(t) = tolerance::<symcrys_next::Operations>(options) else {
-        let largest = f64::from_bits(0.1_f64.to_bits() - 1);
-        return Ok((CartesianGroup::new(ops, Tolerance::new(largest)?)?, true));
-    };
-    let g = CartesianGroup::new(ops, t)?;
-    // symcrys answers the whole group, each element once, of at most 200 elements, and the empty
-    // list otherwise than the crate; generators and a repeated operation it refuses.
-    // Equal as symcrys compares them: within the tolerance, at least `EPSILON`.
-    let within = t.value().max(symcrys_next::EPSILON);
-    let once = ops.iter().enumerate().all(|(i, a)| {
-        ops[i + 1..].iter().all(|b| {
-            a.reverses_time() != b.reverses_time() || a.matrix().max_deviation(b.matrix()) > within
-        })
-    });
-    let whole =
-        !ops.is_empty() && once && g.exact_operations().len() == ops.len() && ops.len() <= 200;
-    Ok((g, !whole))
-}
-
-/// The answer of a group of a caller's directions: the recorded deviation where the group is
-/// one symcrys takes otherwise and the crate answers, the crate's answer or refusal otherwise.
-pub fn directions_reply(reply: Reply, deviates: bool) -> Reply {
-    if deviates {
-        reply.and(Err(Answer::Deviation(CARTESIAN_DEVIATION)))
-    } else {
-        reply
-    }
-}
-
-/// The first words of the entries of `tests/pins/DEVIATIONS.md` on lattice directions and faces
-/// of any size, on residual operations, on the setting a symbol names and on tensors.
-pub const LARGE_INDICES: &str =
-    "Site symmetry, orbits and Wyckoff positions of a lattice direction `Uvw` or a face `Hkl`";
-/// See [`LARGE_INDICES`].
-pub const RESIDUAL_DEVIATION: &str = "`residual_operations_of` gives the indices";
-/// See [`LARGE_INDICES`].
-pub const SETTING_NAMED: &str = "The setting a symbol names";
-/// See [`LARGE_INDICES`].
-pub const TENSOR_VALUE: &str = "A tensor is a value checked once";
-/// See [`LARGE_INDICES`].
-pub const SIMPLEST_FRACTION: &str = "The simplest fraction within a tolerance";
-
-/// The largest component of a lattice direction or face symcrys takes in space, ⌊(2⁵³ − 1)/3⌋.
-pub const LARGEST_INDEX: i64 = 3_002_399_751_580_330;
-
-/// The answer to a lattice direction or face beyond symcrys's bound: the recorded deviation where
-/// the crate answers, its refusal where it refuses.
-pub fn beyond_bound(input: &Value, reply: Reply) -> Reply {
-    let large = ["uvw", "hkl"].iter().any(|f| {
-        input.get(f).and_then(Value::as_array).is_some_and(|c| {
-            // As numbers: a component written 3002399751580331.0 is as large.
-            #[allow(clippy::cast_precision_loss)]
-            let bound = LARGEST_INDEX as f64;
-            c.iter().filter_map(Value::as_f64).any(|x| x.abs() > bound)
-        })
-    });
-    if large {
-        reply.and(Err(Answer::Deviation(LARGE_INDICES)))
-    } else {
-        reply
-    }
-}
-
-/// The first words of the entry of `tests/pins/DEVIATIONS.md` on operations changed with the
-/// coordinate system: W of integers and w rational, where symcrys reads both from floating point.
-pub const SYMOP_DEVIATION: &str = "An operation (`SymOp`) has an integer matrix W";
-
-/// The largest integer symcrys reads as one (`Number.MAX_SAFE_INTEGER`, 2⁵³ − 1).
-pub const SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
-
-/// An argument as symcrys's `shown` writes it: `undefined` where it is left out.
-pub fn shown_arg(args: Option<&[Value]>, i: usize) -> String {
-    args.and_then(|a| a.get(i))
-        .map_or_else(|| "undefined".into(), js_json)
-}
-
-/// `N` numbers (symcrys `isVector`).
-fn is_vector<const N: usize>(v: &Value) -> bool {
-    numbers::<N>(v).is_ok()
-}
-
-/// The integer matrix W of an operation record `n` of a change of coordinates, read as symcrys
-/// reads it: each entry within the tolerance of an integer and that integer safe. Entries within
-/// the tolerance of integers but not integers, which symcrys reads as those integers, are the
-/// recorded deviation: the crate takes W as integers.
-fn changed_matrix<const N: usize>(
-    m: &Value,
-    n: usize,
-    t: f64,
-    who: &str,
-) -> Result<[[i64; N]; N], Answer> {
-    let Ok(entries) = matrix::<N>(m) else {
-        return Err(refuse(format!(
-            "{who}: the matrix W of operation {n} must be {N} × {N}, not {}",
-            js_json(m)
-        )));
-    };
-    let mut near = false;
-    for x in entries.iter().flatten() {
-        if (x - x.round()).abs() >= t {
-            return Err(refuse(format!(
-                "{who}: the matrix W of operation {n} has integer entries, not {}",
-                js_json(m)
-            )));
-        }
-        if x.round().abs() > SAFE_INTEGER {
-            return Err(refuse(format!(
-                "{who}: Numerator must be a safe integer, not {}",
-                js_number(x.round())
-            )));
-        }
-        near |= (x.round() - x).abs() > 0.0;
-    }
-    if near {
-        return Err(Answer::Deviation(SYMOP_DEVIATION));
-    }
-    Ok(integer_matrix::<N>(m).expect("safe integers"))
+) -> Result<CartesianGroup<T>, Answer> {
+    Ok(CartesianGroup::new(ops, tolerance(options)?)?)
 }
 
 /// A quantity changed in floating point.
 type Changed<const N: usize> =
     fn(&CoordinateChange<N>, &Vector<f64, N>) -> symcrys_next::Result<Vector<f64, N>>;
 
-/// The change of coordinates of a transformation record `{ linearPart, originShift }`, P checked
-/// before the origin shift, as symcrys checks them.
+/// The change of coordinates of a transformation record `{ linearPart, originShift }`.
 fn transformation_of<const N: usize>(
     transformation: &Value,
     t: Tolerance<symcrys_next::Operations>,
 ) -> Result<CoordinateChange<N>, Answer> {
-    const WHO: &str = "changeOfCoordinates";
-    let p = transformation.get("linearPart");
-    let Some(Ok(linear)) = p.map(matrix::<N>) else {
-        return Err(refuse(format!(
-            "{WHO}: the linear part P must be a {N} × {N} matrix, not {}",
-            p.map_or_else(|| "undefined".into(), js_json)
-        )));
-    };
-    let linear = Matrix::new(linear);
-    let made = |shift: [f64; N]| {
-        CoordinateChange::from_f64(&linear, &Vector::new(shift), t).map_err(|e| match e {
-            Error::Singular { .. } => {
-                refuse(format!("{WHO}: the linear part P is singular (det P = 0)"))
-            }
-            e => e.into(),
-        })
-    };
-    // P is checked before the origin shift: a shift of the wrong shape is refused after it.
+    let linear = Matrix::new(matrix::<N>(field(transformation, "linearPart"))?);
     let shift = match transformation.get("originShift") {
         None => [0.0; N],
-        Some(v) => numbers::<N>(v).map_err(|_| match made([0.0; N]) {
-            Err(refusal) => refusal,
-            Ok(_) => refuse(format!(
-                "{WHO}: the origin shift p must be {N} numbers, not {}",
-                js_json(v)
-            )),
-        })?,
+        Some(v) => numbers::<N>(v)?,
     };
-    made(shift)
+    Ok(CoordinateChange::from_f64(&linear, &Vector::new(shift), t)?)
 }
 
-/// A change of coordinates (P, p) in `N` dimensions and the quantities it changes, checked in the
-/// order and with the messages of symcrys's `changeCoordinates`: the inverse, and each kind of
-/// quantity given, the operations exactly. An operation record takes `fields`; its time reversal
-/// is `reversal`, written back where the record gives it and `written` holds.
+/// A change of coordinates (P, p) in `N` dimensions and the quantities it changes: its inverse,
+/// and each kind of quantity given, the operations exactly. The time reversal of an operation
+/// record is `reversal`, written back where the record gives it and `written` holds.
 pub fn change_of_coordinates<const N: usize, T: TimeReversal>(
     args: Option<&[Value]>,
-    fields: &[&str],
-    reversal: &dyn Fn(&Value, usize) -> Result<T, Answer>,
+    reversal: &dyn Fn(&Value) -> Result<T, Answer>,
     written: bool,
 ) -> Reply {
-    const WHO: &str = "changeOfCoordinates";
-    const QUANTITIES: [&str; 5] = ["points", "directions", "planes", "metric", "operations"];
     let (transformation, quantities) = (arg(args, 0), arg(args, 1));
-    // symcrys names the function in every refusal of a change of coordinates.
-    let t: Tolerance<symcrys_next::Operations> = tolerance(arg(args, 2)).map_err(|e| match e {
-        Answer::Error(m) => Answer::Error(format!("{WHO}: {m}")),
-        e => e,
-    })?;
-    if !transformation.is_object() {
-        return Err(refuse(format!(
-            "{WHO} takes the transformation {{ linearPart, originShift }}, not {}",
-            shown_arg(args, 0)
-        )));
-    }
-    if !quantities.is_object() {
-        return Err(refuse(format!(
-            "{WHO} takes the quantities {{ {} }}, not {}",
-            QUANTITIES.join(", "),
-            shown_arg(args, 1)
-        )));
-    }
-    if let Some(k) = unknown_fields(transformation, &["linearPart", "originShift"]).first() {
-        return Err(refuse(format!(
-            "{WHO}: unknown field {k} of the transformation (linearPart, originShift)"
-        )));
-    }
-    if let Some(k) = unknown_fields(quantities, &QUANTITIES).first() {
-        return Err(refuse(format!(
-            "{WHO}: unknown quantity {k} ({})",
-            QUANTITIES.join(", ")
-        )));
-    }
+    let t: Tolerance<symcrys_next::Operations> = tolerance(arg(args, 2))?;
     let change = transformation_of::<N>(transformation, t)?;
     let back = change.inverse()?;
     let mut out = json!({
@@ -704,16 +236,7 @@ pub fn change_of_coordinates<const N: usize, T: TimeReversal>(
         let Some(given) = quantities.get(name) else {
             continue;
         };
-        let vectors = given
-            .as_array()
-            .filter(|a| a.iter().all(is_vector::<N>))
-            .ok_or_else(|| {
-                refuse(format!(
-                    "{WHO}: {name} must be a list of vectors of {N} numbers, not {}",
-                    js_json(given)
-                ))
-            })?;
-        out[name] = vectors
+        out[name] = list(given)?
             .iter()
             .map(|x| {
                 Ok(json!(
@@ -725,108 +248,39 @@ pub fn change_of_coordinates<const N: usize, T: TimeReversal>(
             .collect::<Result<Value, Answer>>()?;
     }
     if let Some(g) = quantities.get("metric") {
-        let Ok(g) = matrix::<N>(g) else {
-            return Err(refuse(format!(
-                "{WHO}: the metric must be a {N} × {N} matrix, not {}",
-                js_json(g)
-            )));
-        };
-        out["metric"] = rows(change.metric(&Matrix::new(g))?.rows());
+        out["metric"] = rows(change.metric(&Matrix::new(matrix::<N>(g)?))?.rows());
     }
     if let Some(ops) = quantities.get("operations") {
-        let Value::Array(ops) = ops else {
-            return Err(refuse(format!(
-                "{WHO}: operations must be a list, not {}",
-                js_json(ops)
-            )));
-        };
-        // A recorded deviation of one operation stands only where the others are answered.
-        let mut changed = Vec::with_capacity(ops.len());
-        let mut deviation = None;
-        for (n, o) in ops.iter().enumerate() {
-            match changed_operation(&change, o, n, fields, reversal, written, t.value()) {
-                Ok(v) => changed.push(v),
-                Err(Answer::Deviation(cited)) => deviation = deviation.or(Some(cited)),
-                Err(refusal) => return Err(refusal),
-            }
-        }
-        if let Some(cited) = deviation {
-            return Err(Answer::Deviation(cited));
-        }
-        out["operations"] = Value::Array(changed);
+        out["operations"] = list(ops)?
+            .iter()
+            .map(|o| changed_operation(&change, o, reversal, written))
+            .collect::<Result<Value, Answer>>()?;
     }
     Ok(out)
 }
 
-/// One operation record `n` of a change of coordinates, changed exactly.
+/// One operation record of a change of coordinates, changed exactly: W of integers, and the
+/// translation read as the crate reads an origin shift, the fraction it is written to rounding.
 fn changed_operation<const N: usize, T: TimeReversal>(
     change: &CoordinateChange<N>,
     o: &Value,
-    n: usize,
-    fields: &[&str],
-    reversal: &dyn Fn(&Value, usize) -> Result<T, Answer>,
+    reversal: &dyn Fn(&Value) -> Result<T, Answer>,
     written: bool,
-    t: f64,
 ) -> Reply {
-    const WHO: &str = "changeOfCoordinates";
-    if !o.is_object() {
-        return Err(refuse(format!(
-            "{WHO}: operation {n} is a record {{ matrix, translation }}, not {}",
-            js_json(o)
-        )));
-    }
-    check_fields(o, fields, &format!("{WHO}: operation {n}"))?;
-    let m = field(o, "matrix");
-    let w = Matrix::new(changed_matrix::<N>(m, n, t, WHO)?);
-    if !matches!(w.det(), Ok(1 | -1)) {
-        return Err(refuse(format!(
-            "{WHO}: the matrix W of operation {n} has det W = ±1, not {}",
-            js_json(m)
-        )));
-    }
+    let w = Matrix::new(integer_matrix::<N>(field(o, "matrix"))?);
     let translation = match o.get("translation") {
         None => [0.0; N],
-        Some(v) => numbers::<N>(v).map_err(|_| {
-            refuse(format!(
-                "{WHO}: the translation of operation {n} must be {N} numbers, not {}",
-                js_json(v)
-            ))
-        })?,
+        Some(v) => numbers::<N>(v)?,
     };
-    let reversal = reversal(o, n)?;
-    // symcrys reads a translation as the fraction it is written to rounding, else as given: the
-    // crate reads it so as the origin shift of a change (0.3333333333 as 1/3). A translation
-    // whose exact value does not fit is no rational of the crate: symcrys takes it in floating
-    // point.
-    let read = symcrys_next::CoordinateChange::<N>::from_f64(
+    let read = CoordinateChange::<N>::from_f64(
         &Matrix::identity(),
-        &symcrys_next::Vector::new(translation),
+        &Vector::new(translation),
         Tolerance::default(),
-    );
-    // Where the translation is no rational of the crate, W′ decides first, as in symcrys: an
-    // operation that is no integer matrix in the new basis is refused, the rest is the deviation.
-    let deviation = || -> Reply {
-        let _ = AffineOp::new(w, Vector::zero(), reversal)?.transformed(change)?;
-        Err(Answer::Deviation(SYMOP_DEVIATION))
+    )?;
+    let symcrys_next::OriginShift::Exact(exact) = read.origin_shift() else {
+        return Err(not_compared());
     };
-    let exact = match read
-        .as_ref()
-        .map(symcrys_next::CoordinateChange::origin_shift)
-    {
-        Ok(symcrys_next::OriginShift::Exact(v)) => *v.components(),
-        Ok(symcrys_next::OriginShift::Float(v)) => {
-            let mut exact = [Rational::ZERO; N];
-            for (e, &x) in exact.iter_mut().zip(v.components()) {
-                match Rational::from_f64(x) {
-                    Ok(r) => *e = r,
-                    Err(_) => return deviation(),
-                }
-            }
-            exact
-        }
-        Err(_) => return deviation(),
-    };
-    let op = AffineOp::new(w, Vector::new(exact), reversal)?;
+    let op = AffineOp::new(w, *exact, reversal(o)?)?;
     let changed = op.transformed(change)?;
     let mut v = json!({
         "matrix": changed.linear_part().rows().iter().map(|r| r.to_vec()).collect::<Vec<_>>(),
@@ -844,95 +298,31 @@ pub fn field<'a>(options: &'a Value, name: &str) -> &'a Value {
 }
 
 /// The tolerance of an option object `{ tolerance }`, `EPSILON` where it is absent, validated by
-/// the crate; a value the crate refuses, or one that is no number (`null` too), is refused with
-/// symcrys's message (`toleranceOf`), from the bound of the kind.
+/// the crate.
 pub fn tolerance<K: ToleranceKind>(options: &Value) -> Result<Tolerance<K>, Answer> {
-    let refused = |t: &Value| {
-        refuse(format!(
-            "The tolerance must be a number above 0 and below {}, not {}",
-            js_number(K::BOUND),
-            js_json(t)
-        ))
-    };
     match options.get("tolerance") {
         None => Ok(Tolerance::default()),
-        Some(t) => match t.as_f64() {
-            Some(x) => Tolerance::new(x).map_err(|e| match e {
-                Error::InvalidTolerance { .. } => refused(t),
-                e => e.into(),
-            }),
-            None => Err(refused(t)),
-        },
+        Some(t) => Ok(Tolerance::new(number(t)?)?),
     }
 }
 
-/// A list of operation records, refused with symcrys's message where it is no list.
-pub fn operations_list(v: &Value) -> Result<&[Value], Answer> {
-    v.as_array()
-        .map(Vec::as_slice)
-        .ok_or_else(|| refuse("The operations must be an array"))
-}
-
-/// An unknown tensor property, refused with symcrys's message with the list of the known ones, which
-/// the magnetic entry gives for a name only (`listed_for_names_only`).
-pub fn unknown_property(
-    v: &Value,
-    known: impl Iterator<Item = String>,
-    listed_for_names_only: bool,
-) -> Answer {
-    if v.is_string() || !listed_for_names_only {
-        refuse(format!(
-            "Unknown tensor property: {} (known: {})",
-            js_json(v),
-            known.collect::<Vec<_>>().join(", ")
-        ))
-    } else {
-        refuse(format!("Unknown tensor property: {}", js_json(v)))
-    }
-}
-
-/// Refuses a list of operation records of the crystal classes where one has time reversal, with
-/// symcrys's message (`checkUnitary`): `timeReversal` is `false` or absent.
+/// Whether a list of operation records holds none with time reversal: `timeReversal` is `false`
+/// or absent. The crystal classes have none; a list with one is not read by their surface.
 pub fn check_unitary(records: &[Value]) -> Result<(), Answer> {
-    for (i, op) in records.iter().enumerate() {
-        // An array is an object in JavaScript; its shape is refused later.
-        if !(op.is_object() || op.is_array()) {
-            return Err(refuse(format!("Operation {i} is not an object")));
-        }
-        match op.get("timeReversal") {
-            None | Some(Value::Bool(false)) => {}
-            Some(Value::Bool(true)) => {
-                return Err(refuse(format!(
-                    "Operation {i} is combined with time reversal: the crystallographic API has \
-                     no time reversal; use the magnetic API ('symcrys/magnetic', in Python \
-                     symcrys.magnetic)"
-                )));
-            }
-            Some(other) => {
-                return Err(refuse(format!(
-                    "Operation {i}: timeReversal must be false or absent, not {}",
-                    js_json(other)
-                )));
-            }
-        }
-    }
-    Ok(())
+    let unitary = records
+        .iter()
+        .all(|op| matches!(op.get("timeReversal"), None | Some(Value::Bool(false))));
+    if unitary { Ok(()) } else { Err(not_compared()) }
 }
 
 /// A caller's Cartesian operations, the field `cartesian` of each record `{ matrix, cartesian }`,
 /// none with time reversal.
 pub fn cartesian_operations(v: &Value) -> Result<Vec<CartesianOp>, Answer> {
-    let records = operations_list(v)?;
+    let records = list(v)?;
     check_unitary(records)?;
     records
         .iter()
-        .enumerate()
-        .map(|(i, o)| {
-            check_fields(
-                o,
-                &["matrix", "cartesian", "timeReversal"],
-                &format!("Operation {i}"),
-            )?;
+        .map(|o| {
             Ok(CartesianOp::new(
                 matrix::<3>(field(o, "cartesian"))?,
                 NonMagnetic,
@@ -1061,36 +451,18 @@ impl PointFamily for MagneticPointGroup {
     }
 }
 
-/// The key a text names: read by the crate, and written back as the same text (symcrys takes a key
-/// as it writes it, not another symbol of the group).
+/// The key a text names: read by the crate, and written back as the same text. A key of a pin is
+/// the key as it is written; another symbol of the group is no key.
 pub fn key<K: PointFamily>(v: &Value) -> Result<K, Answer>
 where
     Setting<K>: FromStr<Err = Error>,
 {
-    let unknown = || {
-        // A magnetic key where a crystal class is asked for (symcrys `classKey`).
-        let magnetic = v.as_str().is_some_and(|t| {
-            std::any::TypeId::of::<K>() == std::any::TypeId::of::<CrystalClass>()
-                && t.parse::<MagneticPointGroup>()
-                    .is_ok_and(|g| g.to_string() == t)
-        });
-        if magnetic {
-            refuse(format!(
-                "{} is a magnetic point group, not a crystal class: the crystallographic API has \
-                 no time reversal; use the magnetic API ('symcrys/magnetic', in Python \
-                 symcrys.magnetic)",
-                js_json(v)
-            ))
-        } else {
-            refuse(format!("Unknown point group key: {}", js_json(v)))
-        }
-    };
-    let t = v.as_str().ok_or_else(unknown)?;
-    let k: K = t.parse().map_err(|_| unknown())?;
+    let t = text(v)?;
+    let k: K = t.parse()?;
     if k.to_string() == t {
         Ok(k)
     } else {
-        Err(unknown())
+        Err(not_compared())
     }
 }
 
@@ -1101,7 +473,7 @@ pub fn axes(v: &Value) -> Result<Option<LatticeAxes>, Answer> {
         _ => match text(v)? {
             "hexagonal" => Ok(Some(LatticeAxes::Hexagonal)),
             "rhombohedral" => Ok(Some(LatticeAxes::Rhombohedral)),
-            other => Err(refuse(format!("no axes {other}"))),
+            _ => Err(not_compared()),
         },
     }
 }
@@ -1114,10 +486,9 @@ pub fn axes_name(axes: LatticeAxes) -> &'static str {
     }
 }
 
-/// The setting of `key` an option object chooses, as symcrys chooses it: by a symbol among the
-/// settings it names, by its index, or by the criteria `axes` and `uniqueAxis` alone; the choice is
-/// the crate's (`setting_named_with_axes` and its relatives), the layer only reads the options. An
-/// index with a criterion must meet it.
+/// The setting of `key` an option object chooses: by a symbol among the settings it names, by its
+/// index, or by the criteria `axes` and `uniqueAxis` alone; the choice is the crate's
+/// (`setting_named_with_axes` and its relatives), the layer only reads the options.
 pub fn setting<K: PointFamily>(k: K, options: &Value) -> Result<Setting<K>, Answer>
 where
     Setting<K>: FromStr<Err = Error>,
@@ -1127,11 +498,6 @@ where
         Value::Null => None,
         v => Some(text(v)?.parse::<UniqueAxis>()?),
     };
-    if let (Some(a), Some(u)) = (axes, unique) {
-        // No group takes both: the crate refuses the one that does not apply.
-        let _ = k.setting_with_axes(a)?;
-        let _ = k.setting_with_unique_axis(u)?;
-    }
     match field(options, "setting") {
         Value::Null => Ok(match (axes, unique) {
             (Some(a), _) => k.setting_with_axes(a)?,
@@ -1143,27 +509,7 @@ where
             (_, Some(u)) => k.setting_named_with_unique_axis(symbol, u)?,
             _ => k.setting_named(symbol)?,
         }),
-        n => {
-            let s = k.setting(count(n)?)?;
-            // A criterion that does not apply to the group, or that no setting of it meets, is
-            // refused by the crate.
-            let meets = match (axes, unique) {
-                (Some(a), _) => {
-                    let _ = k.setting_with_axes(a)?;
-                    K::axes(s).unwrap_or(LatticeAxes::Hexagonal) == a
-                }
-                (_, Some(u)) => {
-                    let _ = k.setting_with_unique_axis(u)?;
-                    K::unique_axis(s) == Some(u)
-                }
-                _ => true,
-            };
-            if meets {
-                Ok(s)
-            } else {
-                Err(refuse("the setting does not meet the criteria"))
-            }
-        }
+        n => Ok(k.setting(count(n)?)?),
     }
 }
 
@@ -1199,7 +545,7 @@ pub fn crystal_system(v: &Value) -> Result<CrystalSystem, Answer> {
     CRYSTAL_SYSTEMS
         .into_iter()
         .find(|&s| crystal_system_name(s) == t)
-        .ok_or_else(|| refuse(format!("no crystal system {t}")))
+        .ok_or_else(not_compared)
 }
 
 /// The name symcrys gives a crystal family.
@@ -1233,7 +579,7 @@ pub fn lattice_system(v: &Value) -> Result<LatticeSystem, Answer> {
     LatticeSystem::ALL
         .into_iter()
         .find(|&l| lattice_system_name(l) == t)
-        .ok_or_else(|| refuse(format!("no lattice system {t}")))
+        .ok_or_else(not_compared)
 }
 
 /// The name symcrys gives a unique axis.

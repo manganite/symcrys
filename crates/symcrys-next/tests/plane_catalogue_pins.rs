@@ -3,9 +3,9 @@
 //! `space_groups_itc_baseline.pins.json`. The pins of the entry point `symcrys/plane` of
 //! `api.pins.json` are replayed by `api_pins.rs`.
 //!
-//! The crate gives typed values where symcrys gives text and numbers (`tests/pins/DEVIATIONS.md`):
-//! each is written here as symcrys writes it, the crystal system and the Bravais lattice by their
-//! names, the point group and its setting as two fields, a translation as its value.
+//! The crate gives typed values where symcrys gives text and numbers: each is written here as
+//! symcrys writes it, the crystal system and the Bravais lattice by their names, the point group
+//! and its setting as two fields, a translation as its value.
 
 mod common;
 

@@ -201,8 +201,7 @@ fn a_symbol_of_no_group_is_refused() {
 
 #[test]
 fn a_schoenflies_symbol_names_a_group_and_no_setting() {
-    // A deviation from symcrys's findPointGroup, which gives the default setting: the group is
-    // read, the setting is refused (tests/pins/DEVIATIONS.md).
+    // The group is read; the setting is refused, and the default setting is that of the group.
     assert_eq!("D3".parse::<CrystalClass>(), Ok(CrystalClass::_32));
     assert!(matches!(
         "D3".parse::<symcrys_next::Setting<CrystalClass>>(),

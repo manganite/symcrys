@@ -1,7 +1,7 @@
 //! The kinds of crystal forms are those of symcrys: the `CRYSTAL_FORM_TYPES` pin with the names,
 //! numbers of faces and eigensymmetries of the 47 kinds. symcrys gives an eigensymmetry as printed
 //! text (`-62m`), the crate as the class it names (`Eigensymmetry::Class(CrystalClass::Bar6M2)`,
-//! written `-6m2`), and the names as one text, the crate as a list (`tests/pins/DEVIATIONS.md`).
+//! written `-6m2`), and the names as one text, the crate as a list.
 //! The pins of `crystalForms` are replayed by `api_pins.rs`.
 
 mod common;

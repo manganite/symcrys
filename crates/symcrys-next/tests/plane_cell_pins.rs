@@ -2,8 +2,8 @@
 //! `asymmetricUnit` in `space_groups_itc_baseline.pins.json`. The pins of the entry point
 //! `symcrys/plane` of `api.pins.json` are replayed by `api_pins.rs`.
 //!
-//! The crate gives typed and exact values (`tests/pins/DEVIATIONS.md`): the inequalities as
-//! `Inequality<2>`, the vertices as rationals, where symcrys gives triples and numbers.
+//! The crate gives typed and exact values: the inequalities as `Inequality<2>`, the vertices as
+//! rationals, where symcrys gives triples and numbers.
 
 mod common;
 

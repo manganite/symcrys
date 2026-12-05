@@ -3,11 +3,10 @@
 //! `space_groups_itc_baseline.pins.json`. The pins of the entry point `symcrys/plane` of
 //! `api.pins.json` are replayed by `api_pins.rs`.
 //!
-//! The crate gives typed values where symcrys gives text and numbers (`tests/pins/DEVIATIONS.md`):
-//! each is written here as symcrys writes it, coordinates in their text form. The site symmetry
-//! carries besides the lattice translations of its operations, which symcrys does not give; the
-//! test checks that they make each operation fix the point. The pinned numbers are rounded to 12
-//! decimals and compared within that.
+//! The crate gives typed values where symcrys gives text and numbers: each is written here as
+//! symcrys writes it, coordinates in their text form. The site symmetry carries besides the lattice
+//! translations of its operations, which symcrys does not give; the test checks that they make each
+//! operation fix the point. The pinned numbers are rounded to 12 decimals and compared within that.
 
 mod common;
 

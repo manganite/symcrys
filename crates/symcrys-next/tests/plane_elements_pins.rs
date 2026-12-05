@@ -3,10 +3,10 @@
 //! box [0, 1]². The pins of the entry point `symcrys/plane` of `api.pins.json` are replayed by
 //! `api_pins.rs`.
 //!
-//! The crate gives typed and exact values (`tests/pins/DEVIATIONS.md`): a line is located by a
-//! coordinate doublet, whose constant is symcrys's `point` and whose column is its `direction`;
-//! the glide vector of a mirror line is none, where symcrys gives (0, 0); the normal is a `Uvw<2>`,
-//! where symcrys gives the record `{ lattice }`. They are written here as symcrys writes them.
+//! The crate gives typed and exact values: a line is located by a coordinate doublet, whose
+//! constant is symcrys's `point` and whose column is its `direction`; the glide vector of a mirror
+//! line is none, where symcrys gives (0, 0); the normal is a `Uvw<2>`, where symcrys gives the
+//! record `{ lattice }`. They are written here as symcrys writes them.
 
 mod common;
 
@@ -59,4 +59,18 @@ fn every_symmetry_element_in_the_itc_baseline_gives_what_symcrys_gives() {
         compared += 1;
     }
     assert_eq!(compared, PlaneGroup::ALL.len());
+}
+
+#[test]
+fn an_element_just_outside_a_box_is_not_listed() {
+    // The box [0, 0.4999999999999]² of p2, its corner read as the fraction it is: of the twofold
+    // points 0,0, 1/2,0, 0,1/2 and 1/2,1/2 only the origin lies in it, where symcrys lists all
+    // four, comparing within a small epsilon (tests/pins/DEVIATIONS.md).
+    let corner = Rational::from_f64(0.5 - 1e-13).unwrap();
+    let elements = PlaneGroup::P2
+        .default_setting()
+        .symmetry_elements_in(Vector::zero(), Vector::new([corner; 2]))
+        .unwrap();
+    let points: Vec<_> = elements.rotation_points.iter().map(|p| p.point).collect();
+    assert_eq!(points, [Vector::zero()]);
 }
