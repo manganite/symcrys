@@ -355,9 +355,17 @@ those printed there.
   permutations of its own indices, named by what it is, with its Jahn symbol as Gallego et al.
   (_Acta Cryst._ A75, 438 (2019), pp. 439–440) write it. Their names in text: `polar`, `axial`;
   `even`, `odd`; `none`, `symmetric-first-pair`, `symmetric-last-pair` (rank 2 or more; at rank 2
-  both a symmetric tensor), `symmetric-pairs` (rank 4, both pairs symmetric, not interchangeable),
-  `symmetric-pairs-exchangeable` (rank 4, the pairs interchangeable too), `antisymmetric` (rank 2),
-  `totally-symmetric` (rank 2 or more). The crystal classes take time-even tensors only.
+  both a symmetric tensor), `totally-symmetric` (rank 2 or more), `antisymmetric` (rank 2),
+  `symmetric-pairs` (rank 4, both pairs symmetric, not interchangeable),
+  `symmetric-pairs-exchangeable` (rank 4, the pairs interchangeable too). The crystal classes take
+  time-even tensors only.
+- **Order of kinds of tensors**, a rule of the crate wherever kinds of tensors are listed: by time
+  parity (even before odd), then by rank, then polar before axial, then by index symmetry. Index
+  symmetries are ordered by the criteria that apply to them: by the least rank at which they apply;
+  within one rank a symmetry that implies another after it (`totally-symmetric` after both
+  `symmetric-*-pair`, `symmetric-pairs-exchangeable` after `symmetric-pairs`); where neither
+  implies the other, symmetric before antisymmetric and the first pair before the last. This gives
+  the order of the names above.
 - **Components** are numbered by the flat index i₁·3ⁿ⁻¹ + … + iₙ with x, y, z = 0, 1, 2, the first
   index varying slowest (xyz of rank 3 is 5), a numbering of the crate.
 - **A form** is the space of allowed tensors as the rows of a basis in reduced row echelon form,
@@ -397,10 +405,10 @@ definition and of the groups that have it:
 | ----------------- | -------------------------------------- |
 | `pyroelectric`    | rank 1, polar, even                    |
 | `ferroaxial`      | rank 1, axial, even                    |
-| `piezoelectric`   | rank 3, polar, even, symmetric in j, k |
 | `gyrotropic`      | rank 2, axial, even, symmetric         |
-| `ferromagnetic`   | rank 1, axial, odd                     |
+| `piezoelectric`   | rank 3, polar, even, symmetric in j, k |
 | `ferrotoroidic`   | rank 1, polar, odd                     |
+| `ferromagnetic`   | rank 1, axial, odd                     |
 | `magnetoelectric` | rank 2, axial, odd                     |
 | `piezomagnetic`   | rank 3, axial, odd, symmetric in j, k  |
 
@@ -411,9 +419,10 @@ definition and of the groups that have it:
   (2019, p. 440) call the vector the axial toroidal moment. "axial" alone already names a kind of
   tensor. Each kind of tensor has one name: second-harmonic generation has the tensor of
   `piezoelectric`.
-- **Order.** The time-even properties first, those of the crystal classes, then the time-odd
-  ones; within each, the order of the table. The index symmetries are listed in the order of
-  "Tensors" above. These orders are the crate's.
+- **Order.** The properties are ordered by their tensors, by the order of kinds of tensors
+  ("Tensors" above); no two of them have the same kind. The time-even properties, those of the
+  crystal classes, come first, so that the list of a crystal class is the beginning of the list of
+  a magnetic point group. A property added later takes the place its tensor gives it.
 
 ## Magnetic groups
 
