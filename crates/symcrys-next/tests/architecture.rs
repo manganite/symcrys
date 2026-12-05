@@ -5,9 +5,10 @@
 //! fails and a removed one asks for its entry to shrink.
 //!
 //! **Library code** is every file under `src/` except test files (`tests.rs`, a directory
-//! `tests/`) and except every item marked `#[cfg(test)]` or `#[cfg(all(test, …))]` (the attribute
-//! and the item after it: up to a `;` or a `,` that ends it, or a block up to its closing brace). The checks of code read the code with its comments and the contents
-//! of its string and character literals blanked; the check `symcrys` reads the comments.
+//! `tests/`) and except every item marked `#[cfg(test)]` or `#[cfg(all(test, …))]`: the attribute
+//! and the item after it, up to the `;` or `,` outside brackets that ends it or to the closing
+//! brace of its block. The checks of code read the code with its comments and the contents of its
+//! string and character literals blanked; the check `symcrys` reads the comments.
 //!
 //! **The checks:**
 //!
@@ -283,8 +284,9 @@ fn test_attribute(code: &str) -> Option<usize> {
     (only_tests && !condition.contains("not(")).then_some(code.len() - t.len() + end + 1)
 }
 
-/// The lines of the items marked for tests: the attribute and the item after it, a line ending in
-/// `;` or `,` outside brackets or a block up to its closing brace, read on the code (literals and comments blanked).
+/// The lines of the items marked for tests: the attribute and the item after it, up to the `;` or
+/// `,` outside brackets that ends it or to the closing brace of its block, read on the code
+/// (literals and comments blanked).
 fn test_item_lines(code: &[String]) -> BTreeSet<usize> {
     let mut out = BTreeSet::new();
     let mut i = 0;
@@ -574,9 +576,10 @@ fn is_use(line: &str) -> bool {
 }
 
 /// Whether a type with a default dimension, named at `start..end` of a line, stands where a type
-/// is written, so that the default applies: after `->`, `for`, `impl` or `dyn`; or after `:`, `&`,
-/// `[`, `<`, `,` or `(` before a `,` and not followed by `(`, `{` or `::` (an expression or a path, where `N` is
-/// inferred); never inside a macro call.
+/// is written, so that the default applies: after `->`, `for`, `impl` or `dyn`; after `:`, `&`
+/// (also with a lifetime or `mut`), `[`, `<` or `,` and not followed by `(`, `{` or `::` (an
+/// expression or a path, where `N` is inferred); after `(` as the first type of a tuple; never
+/// inside a macro call.
 fn type_position(chars: &[char], start: usize, end: usize) -> bool {
     let before: String = chars[..start].iter().collect();
     if before.contains("!(") {
