@@ -488,8 +488,7 @@ pub fn axes_name(axes: LatticeAxes) -> &'static str {
 
 /// The setting of `key` an option object chooses: by a symbol among the settings it names, by its
 /// index, or by the criteria `axes` and `uniqueAxis` alone; the choice is the crate's
-/// (`setting_named_with_axes` and its relatives), the layer only reads the options. An index with
-/// a criterion must meet it.
+/// (`setting_named_with_axes` and its relatives), the layer only reads the options.
 pub fn setting<K: PointFamily>(k: K, options: &Value) -> Result<Setting<K>, Answer>
 where
     Setting<K>: FromStr<Err = Error>,
@@ -510,16 +509,7 @@ where
             (_, Some(u)) => k.setting_named_with_unique_axis(symbol, u)?,
             _ => k.setting_named(symbol)?,
         }),
-        n => {
-            let s = k.setting(count(n)?)?;
-            // A setting without a choice of axes has hexagonal axes where it has any.
-            let meets = match (axes, unique) {
-                (Some(a), _) => K::axes(s).unwrap_or(LatticeAxes::Hexagonal) == a,
-                (_, Some(u)) => K::unique_axis(s) == Some(u),
-                _ => true,
-            };
-            if meets { Ok(s) } else { Err(not_compared()) }
-        }
+        n => Ok(k.setting(count(n)?)?),
     }
 }
 

@@ -835,13 +835,6 @@ pub fn cell(lattice: BravaisLattice, fields: &Value) -> Result<LatticeCell, Answ
     let centring = name("centring")?;
     let setting = name("setting")?;
     let no_cell = || not_compared();
-    // A field it does not take, or one given as null, names no cell (symcrys `cellKey`).
-    if fields
-        .as_object()
-        .is_some_and(|o| o.values().any(Value::is_null))
-    {
-        return Err(no_cell());
-    }
     Ok(match lattice {
         L::MP | L::MS => {
             if !matches!(centring, None | Some("P")) {

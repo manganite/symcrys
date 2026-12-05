@@ -10,8 +10,8 @@ use symcrys_next::plane::{
 use symcrys_next::{
     AffineGroup, AffineOp, AffineOperationDescription, AffineOperationKind, AffineSiteSymmetry,
     AffineWyckoffPosition, CatalogueKey, CellAngle, CellParameter, CrystalForm, Error, Hkl,
-    Lattice, Matrix, Metric, NonMagnetic, Operations, OrbitEntry, PointOp, Points, Rational,
-    Setting, SiteSymmetry, Tolerance, Uvw, Vector, WyckoffPosition, residual_operations_of,
+    Lattice, Matrix, Metric, NonMagnetic, OrbitEntry, PointOp, Points, Rational, Setting,
+    SiteSymmetry, Tolerance, Uvw, Vector, WyckoffPosition, residual_operations_of,
 };
 
 use super::symcrys::{kind_name, sense_name};
@@ -63,8 +63,8 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
         "symmetryElements" => symmetry_elements(a(0), a(1)),
         "asymmetricUnit" => only_group(a(0)).map(asymmetric_unit),
         // A caller's operations.
-        "describeOperationsOf" => describe_operations_of(a(0), a(1)),
-        "pointGroupOf" | "planeGroupOf" => identify(name, a(0), a(1)),
+        "describeOperationsOf" => describe_operations_of(a(0)),
+        "pointGroupOf" | "planeGroupOf" => identify(name, a(0)),
         "siteSymmetryOf" | "orbitOf" => site_of(name, a(0), a(1), a(2)),
         "residualOperationsOf" => residual_operations(a(0), a(1), a(2)),
         // The lattice.
@@ -678,8 +678,7 @@ fn caller_operations(v: &Value) -> Result<Vec<AffineOp<2>>, Answer> {
 }
 
 /// Each operation described, in the caller's order (`AffineOp::describe`).
-fn describe_operations_of(ops: &Value, options: &Value) -> Reply {
-    let _: Tolerance<Operations> = tolerance(options)?;
+fn describe_operations_of(ops: &Value) -> Reply {
     caller_operations(ops)?
         .iter()
         .map(|op| description(&op.describe()?))
@@ -687,8 +686,7 @@ fn describe_operations_of(ops: &Value, options: &Value) -> Reply {
 }
 
 /// The point group or the plane group of a caller's operations: key and setting.
-fn identify(who: &str, ops: &Value, options: &Value) -> Reply {
-    let _: Tolerance<Operations> = tolerance(options)?;
+fn identify(who: &str, ops: &Value) -> Reply {
     let operations = caller_operations(ops)?;
     let group = AffineGroup::new(&operations)?;
     let (key, setting) = if who == "pointGroupOf" {

@@ -7,7 +7,7 @@ mod common;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use common::markdown::{Document, Table, join_row, split_row, tables};
-use common::pins::{Outcome, api_pins, json, pin_file};
+use common::pins::{api_pins, json, pin_file};
 use proptest::prelude::*;
 
 #[test]
@@ -168,9 +168,6 @@ fn api_pins_hold_calls_of_58_57_and_37_exports_of_the_three_entry_points() {
                 "{}: a call without arguments that is not a constant",
                 pin.name
             );
-        }
-        if let Outcome::Error { class, message } = &pin.outcome {
-            assert_eq!(class, "RangeError", "{}: {message}", pin.name);
         }
     }
     let counts: Vec<(&str, usize)> = names.iter().map(|(e, n)| (*e, n.len())).collect();

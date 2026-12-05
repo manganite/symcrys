@@ -1,8 +1,8 @@
 # Deviations from symcrys
 
 The differences in computed results (an operation, a position, a form, a symbol, a number) between
-`crates/symcrys-next` and symcrys at the version recorded in [`SOURCE.md`](SOURCE.md), for inputs
-that both answer. Each entry says what the crate computes and what symcrys computes, and ends with
+the crates of this repository and symcrys at the version recorded in [`SOURCE.md`](SOURCE.md), for
+inputs that both answer; all are of `crates/symcrys-next`. Each entry says what the crate computes and what symcrys computes, and ends with
 the tests that show it. A difference in the API, the input checks, the errors or the behaviour
 around a result is no deviation and is not recorded here (`GUIDE.md` §1). The test that replays
 the pins of symcrys (`crates/symcrys-next/tests/api_pins.rs`) cites an entry by its first words,
@@ -21,6 +21,12 @@ which change only together with it.
   one for a G symmetric bit for bit, where symcrys computes (PᵀG)P, so that an entry can differ in
   its last bit and symcrys's G′ need not be symmetric. Covered by
   `crates/symcrys-next/src/lattice/change.rs`.
+
+## Point groups
+
+- The eigensymmetry of a kind of crystal form is the crystal class it names, written as its key,
+  where symcrys gives the symbol in the orientation ITA prints: `-6m2` for `-62m` (trigonal and
+  ditrigonal prisms and dipyramids). Covered by `crates/symcrys-next/tests/api_pins.rs`.
 
 ## A caller's Cartesian operations
 
@@ -57,6 +63,11 @@ which change only together with it.
   operation is one element, which symcrys names twice. The empty list is the group 1, whose
   identity has the index 0, where symcrys gives no index. Covered by
   `crates/symcrys-next/src/analysis/orbits/caller/tests.rs`.
+
+- Whether a symmetry element of a plane group meets a box is decided exactly, its corners the
+  fractions they are, where symcrys compares within a small epsilon: in the box
+  [0, 0.4999999999999]² of `p2` only the twofold point 0,0 lies, where symcrys lists also 1/2,0,
+  0,1/2 and 1/2,1/2. Covered by `crates/symcrys-next/tests/plane_elements_pins.rs`.
 
 - Of points of a Wyckoff position equally near a given point, `wyckoff_distances` names the least,
   by x, then by y; symcrys names one decided by the order of its loops and by rounding. The

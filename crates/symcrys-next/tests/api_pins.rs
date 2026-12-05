@@ -14,7 +14,6 @@ use std::fmt::Write;
 use common::compat::{self, Answer};
 use common::pins::{ApiPin, Outcome, api_pins};
 use serde_json::{Value, json};
-use symcrys_next::Eigensymmetry;
 
 /// The entry points the layer maps.
 const MAPPED: [&str; 3] = ["symcrys", "symcrys/magnetic", "symcrys/plane"];
@@ -31,12 +30,28 @@ enum Expected {
         letter: &'static str,
         least: [f64; 2],
     },
+    /// The eigensymmetry of a kind of crystal form that the pin gives in the orientation ITA
+    /// prints, `printed`, is the key of the class it names, `key`; every other field agrees.
+    ClassKey {
+        printed: &'static str,
+        key: &'static str,
+    },
 }
 
 /// The pins whose result differs from the pinned one as `tests/pins/DEVIATIONS.md` records:
-/// entry point, export, arguments, the first words of the entry, and the difference each must
-/// show; every other pin of the export is compared.
-const PIN_DEVIATIONS: [(&str, &str, &str, &str, Expected); 7] = [
+/// entry point, export, arguments (`null` for a constant), the first words of the entry, and the
+/// difference each must show; every other pin of the export is compared.
+const PIN_DEVIATIONS: [(&str, &str, &str, &str, Expected); 8] = [
+    (
+        "symcrys",
+        "CRYSTAL_FORM_TYPES",
+        "null",
+        CLASS_KEY,
+        Expected::ClassKey {
+            printed: "-62m",
+            key: "-6m2",
+        },
+    ),
     (
         "symcrys/plane",
         "siteSymmetry",
@@ -103,6 +118,8 @@ const PIN_DEVIATIONS: [(&str, &str, &str, &str, Expected); 7] = [
 /// The first words of the entries of `tests/pins/DEVIATIONS.md` that [`PIN_DEVIATIONS`] cites.
 const ON_THE_LINE: &str = "A point within rounding of the tolerance from a symmetry element";
 /// See [`ON_THE_LINE`].
+const CLASS_KEY: &str = "The eigensymmetry of a kind of crystal form";
+/// See [`ON_THE_LINE`].
 const TIE: &str = "Of points of a Wyckoff position equally near";
 
 /// The pins with a value whose input the crate refuses or the layer does not read, by entry point
@@ -126,7 +143,7 @@ struct Counts {
 
 /// The entry of `tests/pins/DEVIATIONS.md` and the difference of a pin of [`PIN_DEVIATIONS`].
 fn pin_deviation(pin: &ApiPin) -> Option<(&'static str, Expected)> {
-    let args = Value::from(pin.args.clone()?);
+    let args = pin.args.clone().map_or(Value::Null, Value::from);
     PIN_DEVIATIONS
         .iter()
         .find(|(entry, name, given, ..)| {
@@ -173,12 +190,30 @@ fn differs_as_recorded(name: &str, expected: Expected, got: &Value, pinned: &Val
                         && !compat::same(&p["point"], &json!(least))
                 })
         }
+        Expected::ClassKey { printed, key } => {
+            let (Some(got), Some(pinned)) = (got.as_object(), pinned.as_object()) else {
+                return false;
+            };
+            let mut differing = 0;
+            let agree = got.len() == pinned.len()
+                && got.iter().all(|(kind, g)| {
+                    let Some(p) = pinned.get(kind) else {
+                        return false;
+                    };
+                    if p["eigensymmetry"] != printed {
+                        return compat::same(g, p);
+                    }
+                    differing += 1;
+                    g["eigensymmetry"] == key
+                        && compat::same(&without(g, "eigensymmetry"), &without(p, "eigensymmetry"))
+                });
+            agree && differing > 0
+        }
     }
 }
 
 /// The pinned value of a constant as far as it is a result of the crate: the tensor properties
-/// without their descriptions in words, the kinds of crystal forms without their names, and the
-/// eigensymmetry of a kind as the crate writes the group it names (`-62m` is the class `-6m2`).
+/// without their descriptions in words, the kinds of crystal forms without their names.
 fn result_part(pin: &ApiPin, pinned: &Value) -> Value {
     let mut v = pinned.clone();
     let Some(records) = v.as_object_mut() else {
@@ -194,13 +229,6 @@ fn result_part(pin: &ApiPin, pinned: &Value) -> Value {
             }
             "CRYSTAL_FORM_TYPES" => {
                 r.remove("name");
-                if let Some(e) = r.get_mut("eigensymmetry") {
-                    let printed: Eigensymmetry = e
-                        .as_str()
-                        .and_then(|t| t.parse().ok())
-                        .expect("a pinned eigensymmetry the crate reads");
-                    *e = json!(printed.to_string());
-                }
             }
             _ => {}
         }
