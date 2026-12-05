@@ -327,8 +327,8 @@ impl MagneticPointGroup {
 
     /// Every setting, in the order of their indices.
     ///
-    /// A white or grey group has the settings of its class. A black-and-white group has the
-    /// orientations ITC prints: unique axis b, c and a for a monoclinic group; for an
+    /// A white or grey group has the settings of its class. A black-and-white group has those of
+    /// `docs/conventions.md`, "Settings": unique axis b, c and a for a monoclinic group; for an
     /// orthorhombic one the distinct images of the default under the six orientations of ITA 2016
     /// Table 1.5.4.4 (p. 98), in its column order; for a tetragonal one the default and the
     /// default turned by 45° about c, for a trigonal or hexagonal one by 30°, where the two
