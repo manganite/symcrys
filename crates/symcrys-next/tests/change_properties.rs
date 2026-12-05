@@ -1,10 +1,10 @@
 //! Changes of coordinates (P, p) form a group: composition is associative, the identity is
 //! neutral, and a change followed by its inverse, or the inverse followed by the change, is the
-//! identity. Read from floating point, they agree with the current crate, and a point changed and
-//! changed back is the point.
+//! identity. Read from floating point, a change carries a point to one that the inverse change
+//! carries back to it.
 
 use proptest::prelude::*;
-use symcrys_next::{CoordinateChange, Matrix, Rational, Tolerance, Vector};
+use symcrys_next::{CoordinateChange, Error, Matrix, Rational, Tolerance, Vector};
 
 /// Entries of a change between lattice bases, written in floating point.
 fn entry() -> impl Strategy<Value = f64> {
@@ -68,41 +68,21 @@ proptest! {
     }
 
     #[test]
-    fn changes_read_from_floats_agree_with_the_current_crate(
+    fn a_change_read_from_floats_changes_a_point_and_back_to_the_point(
         p in prop::array::uniform3(prop::array::uniform3(entry())),
         shift in prop::array::uniform3(prop::sample::select(vec![0.0, 0.25, -0.5, 1.0 / 3.0, -2.0 / 3.0, 0.1234, 1e-4, 0.414_213_562_373_095_1])),
         x in prop::array::uniform3(-10.0..10.0_f64),
-        h in prop::array::uniform3(-5_i32..=5),
     ) {
-        let new = CoordinateChange::from_f64(&Matrix::new(p), &Vector::new(shift), Tolerance::default());
-        let transformation = symcrys::CoordinateTransformation { linear_part: p, origin_shift: Some(shift) };
-        let h = h.map(f64::from);
-        let quantities = symcrys::CoordinateQuantities {
-            points: Some(vec![x]),
-            directions: Some(vec![x]),
-            planes: Some(vec![h]),
-            metric: Some([[1.0, 0.2, 0.0], [0.2, 2.0, 0.3], [0.0, 0.3, 3.0]]),
-            operations: None,
+        let change = match CoordinateChange::from_f64(&Matrix::new(p), &Vector::new(shift), Tolerance::default()) {
+            Ok(change) => change,
+            Err(e) => {
+                // The entries are fractions of small denominators: only a singular P is refused.
+                prop_assert!(matches!(e, Error::Singular { .. }), "{e:?}");
+                return Ok(());
+            }
         };
-        let old = symcrys::change_of_coordinates(&transformation, &quantities);
-        let (Ok(new), Ok(old)) = (new, old) else {
-            // Both refuse a singular P.
-            prop_assert!(CoordinateChange::from_f64(&Matrix::new(p), &Vector::new(shift), Tolerance::default()).is_err());
-            prop_assert!(symcrys::change_of_coordinates(&transformation, &quantities).is_err());
-            return Ok(());
-        };
-        let back = new.inverse().unwrap();
-        prop_assert!(close_all(back.linear_part().map(Rational::to_f64).rows().as_flattened(), old.inverse.linear_part.as_flattened()));
-        prop_assert!(close_all(&back.origin_shift().to_f64().components()[..], &old.inverse.origin_shift));
-        let point = new.point_f64(&Vector::new(x)).unwrap();
-        prop_assert!(close_all(point.components(), &old.points.unwrap()[0]));
-        let direction = new.direction_f64(&Vector::new(x)).unwrap();
-        prop_assert!(close_all(direction.components(), &old.directions.unwrap()[0]));
-        let plane = new.plane_f64(&Vector::new(h)).unwrap();
-        prop_assert!(close_all(plane.components(), &old.planes.unwrap()[0]));
-        let metric = new.metric(&Matrix::new(quantities.metric.unwrap())).unwrap();
-        prop_assert!(close_all(metric.rows().as_flattened(), old.metric.unwrap().as_flattened()));
-        // Changed and changed back: the point.
+        let back = change.inverse().unwrap();
+        let point = change.point_f64(&Vector::new(x)).unwrap();
         let again = back.point_f64(&point).unwrap();
         prop_assert!(close_all(again.components(), &x), "{again:?} against {x:?}");
     }

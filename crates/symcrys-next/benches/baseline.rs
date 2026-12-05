@@ -1,8 +1,5 @@
 //! Timings of the heavy calls, first use and repeated, without dependencies.
 //!
-//! Until the switchover they measure the current crate `symcrys`, the baseline the new
-//! implementation is compared with; each building block adds its calls beside them.
-//!
 //! Every case runs in a process of its own, so that "first" is the first use with cold caches:
 //! without `--case N` the binary runs itself once per case. The clock is read once per batch of
 //! calls, and a batch lasts at least `BATCH`.
@@ -11,12 +8,6 @@ use std::hint::black_box;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use symcrys::magnetic::{self, MagneticPointGroupKey, TimeParity};
-use symcrys::plane::{self, PlaneGroupKey};
-use symcrys::{
-    CartesianOperation, PointGroupKey, SettingOptions, SymbolForm, SymbolOptions, TensorKind,
-    TensorPropertyName, TensorSpec,
-};
 use symcrys_next::{
     CatalogueKey, CoordinateChange, CrystalClass, Hkl, LatticeCell, Matrix, Rational,
     RhombohedralCell, Setting, Tolerance, Uvw, Vector, cell_transformation,
@@ -41,182 +32,11 @@ fn call<T>(mut query: impl FnMut() -> T + 'static) -> Box<dyn FnMut()> {
     })
 }
 
-fn m3m() -> PointGroupKey {
-    PointGroupKey::PgMBar3M
-}
-
-fn primed_m3m() -> MagneticPointGroupKey {
-    "m'-3'm".parse().expect("magnetic key")
-}
-
-fn p6mm() -> PlaneGroupKey {
-    "p6mm".parse().expect("plane group key")
-}
-
-fn caller_m3m() -> Vec<CartesianOperation> {
-    symcrys::operations(m3m()).iter().map(Into::into).collect()
-}
-
 #[allow(clippy::too_many_lines)]
 fn cases() -> Vec<Case> {
     vec![
         Case {
-            group: "Point groups (catalogue)",
-            label: "operations of all 122 magnetic groups",
-            setup: || {
-                call(|| {
-                    magnetic::MAGNETIC_POINT_GROUP_KEYS
-                        .iter()
-                        .map(|&k| magnetic::operations(k).len())
-                        .sum::<usize>()
-                })
-            },
-        },
-        Case {
-            group: "Point groups (catalogue)",
-            label: "operations(m-3m)",
-            setup: || call(|| symcrys::operations(black_box(m3m()))),
-        },
-        Case {
-            group: "Point groups (catalogue)",
-            label: "operations(-3m, setting 3: rhombohedral axes)",
-            setup: || {
-                let options = SettingOptions::new().with_index(3);
-                call(move || {
-                    symcrys::operations_with(black_box(PointGroupKey::PgBar3M), &options)
-                        .expect("setting 3")
-                })
-            },
-        },
-        Case {
-            group: "Point groups (catalogue)",
-            label: "magnetic operations(m'-3'm)",
-            setup: || call(|| magnetic::operations(black_box(primed_m3m()))),
-        },
-        Case {
-            group: "Point groups (catalogue)",
-            label: "point_group(m-3m)",
-            setup: || call(|| symcrys::point_group(black_box(m3m()))),
-        },
-        Case {
-            group: "Point groups (catalogue)",
-            label: "settings(m-3m)",
-            setup: || call(|| symcrys::settings(black_box(m3m()))),
-        },
-        Case {
-            group: "Point groups (catalogue)",
-            label: "symbol(m-3m, full)",
-            setup: || {
-                let full = SymbolOptions::new().with_form(SymbolForm::Full);
-                call(move || symcrys::symbol_with(black_box(m3m()), &full).expect("symbol"))
-            },
-        },
-        Case {
-            group: "Point groups (catalogue)",
-            label: "find_point_group(\"m-3m\")",
-            setup: || call(|| symcrys::find_point_group(black_box("m-3m")).expect("found")),
-        },
-        Case {
-            group: "Point groups (catalogue)",
-            label: "magnetic find_point_group(\"m'-3'm\")",
-            setup: || call(|| magnetic::find_point_group(black_box("m'-3'm")).expect("found")),
-        },
-        Case {
-            group: "Point groups (catalogue)",
-            label: "wyckoff_positions(m-3m)",
-            setup: || call(|| symcrys::wyckoff_positions(black_box(m3m()))),
-        },
-        Case {
-            group: "Point groups (catalogue)",
-            label: "crystal_forms(m-3m)",
-            setup: || call(|| symcrys::crystal_forms(black_box(m3m()))),
-        },
-        Case {
-            group: "Tensors (catalogue)",
-            label: "tensor_form(m-3m, rank 4 polar)",
-            setup: || {
-                let spec = TensorSpec::new(4, TensorKind::Polar);
-                call(move || symcrys::tensor_form(black_box(m3m()), spec).expect("form"))
-            },
-        },
-        Case {
-            group: "Tensors (catalogue)",
-            label: "tensor_form(6/mmm, rank 4 polar)",
-            setup: || {
-                let spec = TensorSpec::new(4, TensorKind::Polar);
-                call(move || {
-                    symcrys::tensor_form(black_box(PointGroupKey::Pg6OverMmm), spec).expect("form")
-                })
-            },
-        },
-        Case {
-            group: "Tensors (catalogue)",
-            label: "magnetic tensor_form(m-3m1', rank 4 polar, time-odd)",
-            setup: || {
-                let key: MagneticPointGroupKey = "m-3m1'".parse().expect("grey key");
-                let spec = magnetic::TensorSpec::new(4, TensorKind::Polar, TimeParity::Odd);
-                call(move || magnetic::tensor_form(black_box(key), spec).expect("form"))
-            },
-        },
-        Case {
-            group: "Tensors (catalogue)",
-            label: "tensor_form(m-3m, piezoelectric)",
-            setup: || {
-                call(|| {
-                    symcrys::tensor_form(black_box(m3m()), TensorPropertyName::Piezoelectric)
-                        .expect("form")
-                })
-            },
-        },
-        Case {
-            group: "Tensors (catalogue)",
-            label: "allowed_properties(m-3m)",
-            setup: || call(|| symcrys::allowed_properties(black_box(m3m()))),
-        },
-        Case {
-            group: "Tensors (catalogue)",
-            label: "magnetic allowed_properties(m'-3'm)",
-            setup: || call(|| magnetic::allowed_properties(black_box(primed_m3m()))),
-        },
-        Case {
-            group: "Operations of a caller (m-3m as Cartesian matrices)",
-            label: "point_group_of",
-            setup: || {
-                let ops = caller_m3m();
-                call(move || symcrys::point_group_of(black_box(&ops)).expect("group"))
-            },
-        },
-        Case {
-            group: "Operations of a caller (m-3m as Cartesian matrices)",
-            label: "site_symmetry_of [1, 1, 0]",
-            setup: || {
-                let ops = caller_m3m();
-                call(move || {
-                    symcrys::site_symmetry_of(black_box(&ops), [1.0, 1.0, 0.0]).expect("site")
-                })
-            },
-        },
-        Case {
-            group: "Operations of a caller (m-3m as Cartesian matrices)",
-            label: "orbit_of [1, 1, 0]",
-            setup: || {
-                let ops = caller_m3m();
-                call(move || symcrys::orbit_of(black_box(&ops), [1.0, 1.0, 0.0]).expect("orbit"))
-            },
-        },
-        Case {
-            group: "Operations of a caller (m-3m as Cartesian matrices)",
-            label: "tensor_form_of piezoelectric",
-            setup: || {
-                let ops = caller_m3m();
-                call(move || {
-                    symcrys::tensor_form_of(black_box(&ops), TensorPropertyName::Piezoelectric)
-                        .expect("form")
-                })
-            },
-        },
-        Case {
-            group: "New implementation: math",
+            group: "Numbers and matrices",
             label: "integer 3×3 product (entries below 2³¹)",
             setup: || {
                 let w = Matrix::new([[0_i64, -1, 0], [1, -1, 0], [0, 0, 1]]);
@@ -224,7 +44,7 @@ fn cases() -> Vec<Case> {
             },
         },
         Case {
-            group: "New implementation: math",
+            group: "Numbers and matrices",
             label: "integer 3×3 determinant",
             setup: || {
                 let w = Matrix::new([[2_i64, -1, 3], [1, 4, 0], [5, 0, 1]]);
@@ -232,7 +52,7 @@ fn cases() -> Vec<Case> {
             },
         },
         Case {
-            group: "New implementation: math",
+            group: "Numbers and matrices",
             label: "integer 3×3 inverse (rational)",
             setup: || {
                 let w = Matrix::new([[2_i64, -1, 3], [1, 4, 0], [5, 0, 1]]);
@@ -240,7 +60,7 @@ fn cases() -> Vec<Case> {
             },
         },
         Case {
-            group: "New implementation: math",
+            group: "Numbers and matrices",
             label: "rational 3×3 inverse (small denominators)",
             setup: || {
                 let r = |n, d| Rational::new(n, d).expect("rational");
@@ -253,7 +73,7 @@ fn cases() -> Vec<Case> {
             },
         },
         Case {
-            group: "New implementation: math",
+            group: "Numbers and matrices",
             label: "rational 3×3 inverse (denominators near 2⁹⁰ per row, wide path)",
             setup: || {
                 // diag(1/q) · U · diag(1/p) with U unimodular: an inverse that fits.
@@ -269,7 +89,7 @@ fn cases() -> Vec<Case> {
             },
         },
         Case {
-            group: "New implementation: math",
+            group: "Numbers and matrices",
             label: "f64 3×3 determinant",
             setup: || {
                 let m = Matrix::new([[0.5_f64, -0.866, 0.0], [0.866, 0.5, 0.0], [0.0, 0.0, 1.0]]);
@@ -277,7 +97,7 @@ fn cases() -> Vec<Case> {
             },
         },
         Case {
-            group: "New implementation: math",
+            group: "Numbers and matrices",
             label: "f64 3×3 inverse",
             setup: || {
                 let m = Matrix::new([[0.5_f64, -0.866, 0.0], [0.866, 0.5, 0.0], [0.0, 0.0, 1.0]]);
@@ -285,7 +105,7 @@ fn cases() -> Vec<Case> {
             },
         },
         Case {
-            group: "New implementation: math",
+            group: "Numbers and matrices",
             label: "f64 3×3 product",
             setup: || {
                 let m = Matrix::new([[0.5_f64, -0.866, 0.0], [0.866, 0.5, 0.0], [0.0, 0.0, 1.0]]);
@@ -293,7 +113,7 @@ fn cases() -> Vec<Case> {
             },
         },
         Case {
-            group: "New implementation: math",
+            group: "Numbers and matrices",
             label: "f64 unit vector",
             setup: || {
                 let v = Vector::new([1.0_f64, 1.0, 0.0]);
@@ -301,7 +121,7 @@ fn cases() -> Vec<Case> {
             },
         },
         Case {
-            group: "New implementation: lattice",
+            group: "Lattices",
             label: "change of coordinates from f64 (hR, 1/3)",
             setup: || {
                 let third = 1.0 / 3.0;
@@ -322,7 +142,7 @@ fn cases() -> Vec<Case> {
             },
         },
         Case {
-            group: "New implementation: lattice",
+            group: "Lattices",
             label: "cell_transformation(hR R1 → C3)",
             setup: || {
                 let from = LatticeCell::HR(RhombohedralCell::default());
@@ -331,25 +151,7 @@ fn cases() -> Vec<Case> {
             },
         },
         Case {
-            group: "Plane groups",
-            label: "operations(p6mm)",
-            setup: || call(|| plane::operations(black_box(p6mm()))),
-        },
-        Case {
-            group: "Plane groups",
-            label: "wyckoff_positions(p6mm)",
-            setup: || call(|| plane::wyckoff_positions(black_box(p6mm()))),
-        },
-        Case {
-            group: "Plane groups",
-            label: "plane_group_of(p6mm)",
-            setup: || {
-                let ops = plane::operations(p6mm());
-                call(move || plane::plane_group_of(black_box(&ops)).expect("group"))
-            },
-        },
-        Case {
-            group: "New implementation: catalogue",
+            group: "Catalogue",
             label: "operations(m-3m)",
             setup: || {
                 call(|| {
@@ -360,7 +162,7 @@ fn cases() -> Vec<Case> {
             },
         },
         Case {
-            group: "New implementation: catalogue",
+            group: "Catalogue",
             label: "operations(-3m, setting 3: rhombohedral axes)",
             setup: || {
                 call(|| {
@@ -371,7 +173,7 @@ fn cases() -> Vec<Case> {
             },
         },
         Case {
-            group: "New implementation: catalogue",
+            group: "Catalogue",
             label: "operations of every setting of the 32 classes",
             setup: || {
                 call(|| {
@@ -384,7 +186,7 @@ fn cases() -> Vec<Case> {
             },
         },
         Case {
-            group: "New implementation: catalogue",
+            group: "Catalogue",
             label: "magnetic operations(m'-3'm)",
             setup: || {
                 call(|| {
@@ -395,7 +197,7 @@ fn cases() -> Vec<Case> {
             },
         },
         Case {
-            group: "New implementation: catalogue",
+            group: "Catalogue",
             label: "symbols of every setting of the 122 magnetic groups (four forms)",
             setup: || {
                 call(|| {
@@ -414,27 +216,40 @@ fn cases() -> Vec<Case> {
             },
         },
         Case {
-            group: "New implementation: catalogue",
+            group: "Catalogue",
             label: "\"m'-3'm\".parse::<MagneticPointGroup>()",
             setup: || call(|| black_box("m'-3'm").parse::<MagneticPointGroup>()),
         },
         Case {
-            group: "New implementation: catalogue",
+            group: "Catalogue",
             label: "\"m-3m\".parse::<CrystalClass>()",
             setup: || call(|| black_box("m-3m").parse::<CrystalClass>()),
         },
         Case {
-            group: "New implementation: catalogue",
+            group: "Catalogue",
             label: "operations(p6mm)",
             setup: || call(|| black_box(PlaneGroup::P6mm).default_setting().operations()),
         },
         Case {
-            group: "New implementation: catalogue",
+            group: "Catalogue",
             label: "\"p 4 g m\".parse::<PlaneGroup>()",
             setup: || call(|| black_box("p 4 g m").parse::<PlaneGroup>()),
         },
         Case {
-            group: "New implementation: analysis",
+            group: "Catalogue",
+            label: "operations of every setting of the 122 magnetic groups",
+            setup: || {
+                call(|| {
+                    MagneticPointGroup::ALL
+                        .iter()
+                        .flat_map(|g| g.settings())
+                        .map(|s| s.operations().len())
+                        .sum::<usize>()
+                })
+            },
+        },
+        Case {
+            group: "Analysis",
             label: "wyckoff_positions(m-3m)",
             setup: || {
                 call(|| {
@@ -445,7 +260,70 @@ fn cases() -> Vec<Case> {
             },
         },
         Case {
-            group: "New implementation: tensor",
+            group: "Analysis",
+            label: "residual_operations_of(m-3m, tetragonal cell)",
+            setup: || {
+                let lattice = symcrys_next::Lattice::new(symcrys_next::Matrix::new([
+                    [2.0, 0.0, 0.0],
+                    [0.0, 2.0, 0.0],
+                    [0.0, 0.0, 3.0],
+                ]))
+                .expect("a cell");
+                call(move || {
+                    symcrys_next::residual_operations_of(
+                        CrystalClass::MBar3M.default_setting().operations(),
+                        black_box(&lattice),
+                        symcrys_next::Tolerance::default(),
+                    )
+                })
+            },
+        },
+        Case {
+            group: "Analysis",
+            label: "crystal_forms(m-3m)",
+            setup: || {
+                call(|| {
+                    black_box(CrystalClass::MBar3M)
+                        .default_setting()
+                        .crystal_forms()
+                })
+            },
+        },
+        Case {
+            group: "Analysis",
+            label: "orbit(m-3m, (321))",
+            setup: || {
+                call(|| {
+                    CrystalClass::MBar3M
+                        .default_setting()
+                        .orbit(black_box(Hkl([3, 2, 1])))
+                })
+            },
+        },
+        Case {
+            group: "Analysis",
+            label: "site_symmetry(m-3m, [110])",
+            setup: || {
+                call(|| {
+                    CrystalClass::MBar3M
+                        .default_setting()
+                        .site_symmetry(black_box(Uvw([1, 1, 0])))
+                })
+            },
+        },
+        Case {
+            group: "Analysis",
+            label: "wyckoff_positions(p6mm)",
+            setup: || {
+                call(|| {
+                    black_box(PlaneGroup::P6mm)
+                        .default_setting()
+                        .wyckoff_positions()
+                })
+            },
+        },
+        Case {
+            group: "Tensors",
             label: "tensor_form(m-3m, rank 4, pairs exchangeable), each setting new",
             setup: || {
                 use symcrys_next::{IntrinsicSymmetry, TensorKind, TensorRank, TensorSpec};
@@ -465,7 +343,86 @@ fn cases() -> Vec<Case> {
             },
         },
         Case {
-            group: "New implementation: tensor",
+            group: "Tensors",
+            label: "Tensor::rotated(rank 4, components near 1)",
+            setup: || rotation_case(0),
+        },
+        Case {
+            group: "Tensors",
+            label: "Tensor::rotated(rank 4, components near 2^700)",
+            setup: || rotation_case(700),
+        },
+        Case {
+            group: "Tensors",
+            label: "tensor_form(6/mmm, rank 4 polar)",
+            setup: || {
+                use symcrys_next::{IntrinsicSymmetry, TensorKind, TensorRank, TensorSpec};
+                let spec = TensorSpec::new(
+                    TensorRank::Four,
+                    TensorKind::Polar,
+                    IntrinsicSymmetry::General,
+                )
+                .expect("a specification");
+                call(move || {
+                    black_box(CrystalClass::_6OverMmm)
+                        .default_setting()
+                        .tensor_form(black_box(spec))
+                        .parameters()
+                        .len()
+                })
+            },
+        },
+        Case {
+            group: "Tensors",
+            label: "magnetic tensor_form(m-3m1', rank 4 polar, time-odd)",
+            setup: || {
+                use symcrys_next::magnetic::{MagneticTensorSpec, TimeParity};
+                use symcrys_next::{IntrinsicSymmetry, TensorKind, TensorRank, TensorSpec};
+                let spec = TensorSpec::new(
+                    TensorRank::Four,
+                    TensorKind::Polar,
+                    IntrinsicSymmetry::General,
+                )
+                .expect("a specification");
+                let spec = MagneticTensorSpec::new(spec, TimeParity::Odd);
+                call(move || {
+                    black_box(MagneticPointGroup::Grey(CrystalClass::MBar3M))
+                        .default_setting()
+                        .tensor_form(black_box(spec))
+                        .parameters()
+                        .len()
+                })
+            },
+        },
+        Case {
+            group: "Tensors",
+            label: "tensor_form(m-3m, piezoelectric)",
+            setup: || {
+                use symcrys_next::TensorProperty;
+                call(|| {
+                    black_box(CrystalClass::MBar3M)
+                        .default_setting()
+                        .tensor_form(TensorProperty::Piezoelectric.spec())
+                        .parameters()
+                        .len()
+                })
+            },
+        },
+        Case {
+            group: "Tensors",
+            label: "allowed_properties(m-3m)",
+            setup: || call(|| black_box(CrystalClass::MBar3M).allowed_properties().len()),
+        },
+        Case {
+            group: "Tensors",
+            label: "magnetic allowed_properties(m'-3'm)",
+            setup: || {
+                let group: MagneticPointGroup = "m'-3'm".parse().expect("a magnetic point group");
+                call(move || black_box(group).allowed_properties().len())
+            },
+        },
+        Case {
+            group: "Groups of a caller",
             label: "CartesianGroup::new + tensor_form(m-3m rounded to 6 decimals, piezoelectric)",
             setup: || {
                 use symcrys_next::TensorProperty;
@@ -495,17 +452,7 @@ fn cases() -> Vec<Case> {
             },
         },
         Case {
-            group: "New implementation: tensor",
-            label: "Tensor::rotated(rank 4, components near 1)",
-            setup: || rotation_case(0),
-        },
-        Case {
-            group: "New implementation: tensor",
-            label: "Tensor::rotated(rank 4, components near 2^700)",
-            setup: || rotation_case(700),
-        },
-        Case {
-            group: "New implementation: cartesian",
+            group: "Groups of a caller",
             label: "CartesianGroup::new + point_group(m-3m rounded to 6 decimals)",
             setup: || {
                 let ops: Vec<symcrys_next::CartesianOp> = CrystalClass::MBar3M
@@ -530,67 +477,53 @@ fn cases() -> Vec<Case> {
             },
         },
         Case {
-            group: "New implementation: analysis",
-            label: "residual_operations_of(m-3m, tetragonal cell)",
+            group: "Groups of a caller",
+            label: "CartesianGroup::site_symmetry(m-3m, [110])",
             setup: || {
-                let lattice = symcrys_next::Lattice::new(symcrys_next::Matrix::new([
-                    [2.0, 0.0, 0.0],
-                    [0.0, 2.0, 0.0],
-                    [0.0, 0.0, 3.0],
-                ]))
-                .expect("a cell");
+                let group = symcrys_next::CartesianGroup::new(
+                    CrystalClass::MBar3M
+                        .default_setting()
+                        .cartesian_operations(),
+                    Tolerance::default(),
+                )
+                .expect("a group");
+                let direction = Vector::new([1.0, 1.0, 0.0]);
                 call(move || {
-                    symcrys_next::residual_operations_of(
-                        CrystalClass::MBar3M.default_setting().operations(),
-                        black_box(&lattice),
-                        symcrys_next::Tolerance::default(),
-                    )
+                    group
+                        .site_symmetry(black_box(&direction), Tolerance::default())
+                        .expect("a site symmetry")
                 })
             },
         },
         Case {
-            group: "New implementation: analysis",
-            label: "crystal_forms(m-3m)",
+            group: "Groups of a caller",
+            label: "CartesianGroup::orbit(m-3m, [110])",
             setup: || {
-                call(|| {
-                    black_box(CrystalClass::MBar3M)
-                        .default_setting()
-                        .crystal_forms()
-                })
-            },
-        },
-        Case {
-            group: "New implementation: analysis",
-            label: "orbit(m-3m, (321))",
-            setup: || {
-                call(|| {
+                let group = symcrys_next::CartesianGroup::new(
                     CrystalClass::MBar3M
                         .default_setting()
-                        .orbit(black_box(Hkl([3, 2, 1])))
+                        .cartesian_operations(),
+                    Tolerance::default(),
+                )
+                .expect("a group");
+                let direction = Vector::new([1.0, 1.0, 0.0]);
+                call(move || {
+                    group
+                        .orbit(black_box(&direction), Tolerance::default())
+                        .expect("an orbit")
                 })
             },
         },
         Case {
-            group: "New implementation: analysis",
-            label: "site_symmetry(m-3m, [110])",
+            group: "Groups of a caller",
+            label: "AffineGroup::new + plane_group(p6mm)",
             setup: || {
-                call(|| {
-                    CrystalClass::MBar3M
-                        .default_setting()
-                        .site_symmetry(black_box(Uvw([1, 1, 0])))
-                })
-            },
-        },
-        Case {
-            group: "New implementation: catalogue",
-            label: "operations of every setting of the 122 magnetic groups",
-            setup: || {
-                call(|| {
-                    MagneticPointGroup::ALL
-                        .iter()
-                        .flat_map(|g| g.settings())
-                        .map(|s| s.operations().len())
-                        .sum::<usize>()
+                let ops = PlaneGroup::P6mm.default_setting().operations();
+                call(move || {
+                    symcrys_next::AffineGroup::new(black_box(ops))
+                        .expect("a group")
+                        .plane_group()
+                        .expect("identified")
                 })
             },
         },

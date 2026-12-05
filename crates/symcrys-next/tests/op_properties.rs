@@ -3,7 +3,7 @@
 //! a point is the two applied in turn, and a face holds a direction after the operation where it
 //! held it before. A change of coordinates is a homomorphism (the change of a product is the
 //! product of the changes), commutes with the action on points, and is undone by the inverse
-//! change; it agrees with the current crate.
+//! change.
 
 use proptest::prelude::*;
 use symcrys_next::{
@@ -187,34 +187,4 @@ proptest! {
         prop_assert_eq!(point.transformed(&c).is_ok(), keeps_a, "{:?}", w);
     }
 
-    #[test]
-    fn operations_change_as_in_the_current_crate(
-        a in operation(),
-        p in linear(),
-        s in rational_vector(),
-    ) {
-        let c = CoordinateChange::new(p.to_rational().unwrap(), s).unwrap();
-        let new = a.transformed(&c).unwrap();
-        // The entries are small: exact in f64.
-        #[allow(clippy::cast_precision_loss)]
-        let to_f64 = |m: &Matrix<i64, 3>| m.rows().map(|r| r.map(|x| x as f64));
-        let transformation = symcrys::CoordinateTransformation {
-            linear_part: to_f64(&p),
-            origin_shift: Some(*s.map(Rational::to_f64).components()),
-        };
-        let quantities = symcrys::CoordinateQuantities {
-            operations: Some(vec![symcrys::AffineOperation {
-                matrix: *a.linear_part().rows(),
-                translation: Some(*a.translation_part().map(Rational::to_f64).components()),
-            }]),
-            ..symcrys::CoordinateQuantities::new()
-        };
-        let old = symcrys::change_of_coordinates(&transformation, &quantities).unwrap();
-        let old = &old.operations.unwrap()[0];
-        prop_assert_eq!(*new.linear_part().rows(), old.matrix);
-        let w = new.translation_part().map(Rational::to_f64);
-        for (x, y) in w.components().iter().zip(old.translation) {
-            prop_assert!((x - y).abs() <= 1e-12 * x.abs().max(1.0), "{x} against {y}");
-        }
-    }
 }

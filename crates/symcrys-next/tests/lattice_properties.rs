@@ -1,6 +1,6 @@
-//! Lattices agree with the current crate, keep exact what scaling by a power of two keeps, give
-//! back their parameters, and give finite results or errors for cells of edges near either end of
-//! the range.
+//! Lattices agree with the textbook computation in plain floating point, keep exact what scaling by
+//! a power of two keeps, give back their parameters, and give finite results or errors for cells
+//! of edges near either end of the range.
 
 #![allow(clippy::float_cmp)] // exact comparisons are the point of these tests
 
@@ -23,6 +23,91 @@ const LIBRARY_RELATIVE: f64 = 1e-14;
 fn flatness(p: &CellParameters) -> f64 {
     let [ca, cb, cg] = [p.alpha, p.beta, p.gamma].map(|x| x.to_radians().cos());
     (1.0 - ca * ca - cb * cb - cg * cg + 2.0 * ca * cb * cg).sqrt()
+}
+
+/// The textbook computation in plain floating point, the reference of these tests: the basis with a
+/// along x and b in the xy plane, edges as columns; its metric `AᵀA`; its reciprocal basis A⁻ᵀ from
+/// cross products over the volume; and angles as `atan2` of the cross and the dot product of
+/// Cartesian vectors.
+mod plain {
+    use symcrys_next::CellParameters;
+
+    pub fn basis(p: &CellParameters) -> [[f64; 3]; 3] {
+        let [ca, cb, cg] = [p.alpha, p.beta, p.gamma].map(|x| x.to_radians().cos());
+        let sg = p.gamma.to_radians().sin();
+        let d = 1.0 - ca * ca - cb * cb - cg * cg + 2.0 * ca * cb * cg;
+        [
+            [p.a, p.b * cg, p.c * cb],
+            [0.0, p.b * sg, p.c * (ca - cb * cg) / sg],
+            [0.0, 0.0, p.c * d.sqrt() / sg],
+        ]
+    }
+
+    fn column(m: &[[f64; 3]; 3], j: usize) -> [f64; 3] {
+        [m[0][j], m[1][j], m[2][j]]
+    }
+
+    fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+        a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    }
+
+    fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+        [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        ]
+    }
+
+    pub fn metric(a: &[[f64; 3]; 3]) -> [[f64; 3]; 3] {
+        let mut g = [[0.0; 3]; 3];
+        for (i, row) in g.iter_mut().enumerate() {
+            for (j, x) in row.iter_mut().enumerate() {
+                *x = dot(column(a, i), column(a, j));
+            }
+        }
+        g
+    }
+
+    /// A⁻ᵀ: its columns are b × c, c × a, a × b over the volume.
+    pub fn reciprocal(a: &[[f64; 3]; 3]) -> [[f64; 3]; 3] {
+        let [x, y, z] = [0, 1, 2].map(|j| column(a, j));
+        let volume = dot(x, cross(y, z));
+        let columns = [cross(y, z), cross(z, x), cross(x, y)];
+        let mut r = [[0.0; 3]; 3];
+        for (j, c) in columns.iter().enumerate() {
+            for i in 0..3 {
+                r[i][j] = c[i] / volume;
+            }
+        }
+        r
+    }
+
+    fn apply(m: &[[f64; 3]; 3], v: [f64; 3]) -> [f64; 3] {
+        [0, 1, 2].map(|i| dot(m[i], v))
+    }
+
+    fn angle(a: [f64; 3], b: [f64; 3]) -> f64 {
+        dot(cross(a, b), cross(a, b))
+            .sqrt()
+            .atan2(dot(a, b))
+            .to_degrees()
+    }
+
+    pub fn angle_between_directions(a: &[[f64; 3]; 3], u: [f64; 3], v: [f64; 3]) -> f64 {
+        angle(apply(a, u), apply(a, v))
+    }
+
+    pub fn angle_between_planes(a: &[[f64; 3]; 3], h: [f64; 3], k: [f64; 3]) -> f64 {
+        let r = reciprocal(a);
+        angle(apply(&r, h), apply(&r, k))
+    }
+
+    pub fn face_normal(a: &[[f64; 3]; 3], h: [f64; 3]) -> [f64; 3] {
+        let n = apply(&reciprocal(a), h);
+        let length = dot(n, n).sqrt();
+        n.map(|x| x / length)
+    }
 }
 
 fn pow2(k: i32) -> f64 {
@@ -91,34 +176,25 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(1000))]
 
     #[test]
-    fn lattices_agree_with_the_current_crate(p in parameters(), u in index(), v in index()) {
+    fn lattices_agree_with_the_textbook_computation(p in parameters(), u in index(), v in index()) {
         let lattice = p.lattice().unwrap();
-        let old = symcrys::LatticeParameters { a: p.a, b: p.b, c: p.c, alpha: p.alpha, beta: p.beta, gamma: p.gamma };
-        let old_basis = symcrys::lattice_from_parameters(old).unwrap();
+        let plain_basis = plain::basis(&p);
         let size = p.a.max(p.b).max(p.c);
-        prop_assert!(close_basis(&p, lattice.basis(), &old_basis), "{:?} against {old_basis:?}", lattice.basis());
+        prop_assert!(close_basis(&p, lattice.basis(), &plain_basis), "{:?} against {plain_basis:?}", lattice.basis());
         let basis = *lattice.basis().rows();
-        let back = lattice.parameters();
-        let old_back = symcrys::lattice_parameters(basis).unwrap();
-        for (x, y) in [(back.a, old_back.a), (back.b, old_back.b), (back.c, old_back.c)] {
-            prop_assert!(relative(x, y) <= 4.0 * f64::EPSILON, "{x} against {y}");
-        }
-        for (x, y) in [(back.alpha, old_back.alpha), (back.beta, old_back.beta), (back.gamma, old_back.gamma)] {
-            prop_assert!((x - y).abs() <= LIBRARY_DEGREES, "{x} against {y}");
-        }
         let g = lattice.metric().unwrap();
-        prop_assert!(close_matrix(&g, &symcrys::metric_tensor(basis).unwrap(), size * size, 1e-14));
+        prop_assert!(close_matrix(&g, &plain::metric(&basis), size * size, 1e-14));
         let r = lattice.reciprocal().unwrap();
-        let old_r = symcrys::reciprocal_basis(basis).unwrap();
-        let r_size = old_r.iter().flatten().fold(0.0_f64, |m, x| m.max(x.abs()));
-        prop_assert!(close_matrix(&r, &old_r, r_size, 1e-12), "{r:?} against {old_r:?}");
+        let plain_r = plain::reciprocal(&basis);
+        let r_size = plain_r.iter().flatten().fold(0.0_f64, |m, x| m.max(x.abs()));
+        prop_assert!(close_matrix(&r, &plain_r, r_size, 1e-12), "{r:?} against {plain_r:?}");
         let angle = lattice.angle_between_directions(u, v).unwrap();
-        prop_assert!((angle - symcrys::angle_between_directions(basis, u, v).unwrap()).abs() <= LIBRARY_DEGREES);
+        prop_assert!((angle - plain::angle_between_directions(&basis, u, v)).abs() <= LIBRARY_DEGREES);
         let angle = lattice.angle_between_planes(u, v).unwrap();
-        prop_assert!((angle - symcrys::angle_between_planes(basis, u, v).unwrap()).abs() <= LIBRARY_DEGREES);
+        prop_assert!((angle - plain::angle_between_planes(&basis, u, v)).abs() <= LIBRARY_DEGREES);
         let n = lattice.face_normal(u).unwrap();
-        let old_n = symcrys::face_normal(basis, u).unwrap();
-        prop_assert!(n.components().iter().zip(old_n).all(|(x, y)| (x - y).abs() <= 1e-12), "{n:?} against {old_n:?}");
+        let plain_n = plain::face_normal(&basis, u);
+        prop_assert!(n.components().iter().zip(plain_n).all(|(x, y)| (x - y).abs() <= 1e-12), "{n:?} against {plain_n:?}");
     }
 
     #[test]
@@ -172,9 +248,9 @@ proptest! {
 }
 
 #[test]
-fn a_nearly_flat_cell_agrees_with_the_current_crate_within_its_condition() {
-    // (#40) α + β + γ ≈ 359.86°: V/(abc) = √D ≈ 0.056. The two computations of D differ by
-    // δ ≈ 10⁻¹⁵, and the z component of the third edge by c·δ/(2√D·sin γ) = 1.03·10⁻¹⁷.
+fn a_nearly_flat_cell_agrees_with_the_textbook_computation_within_its_condition() {
+    // (#40) α + β + γ ≈ 359.86°: V/(abc) = √D ≈ 0.056. Two computations of D differ by about
+    // 10⁻¹⁵, and the z component of the third edge by c·δ/(2√D·sin γ) ≈ 10⁻¹⁷.
     let p = CellParameters {
         a: 0.001,
         b: 0.001,
@@ -184,20 +260,12 @@ fn a_nearly_flat_cell_agrees_with_the_current_crate_within_its_condition() {
         gamma: 122.509_047_596_352_63,
     };
     let lattice = p.lattice().unwrap();
-    let old = symcrys::lattice_from_parameters(symcrys::LatticeParameters {
-        a: p.a,
-        b: p.b,
-        c: p.c,
-        alpha: p.alpha,
-        beta: p.beta,
-        gamma: p.gamma,
-    })
-    .unwrap();
+    let plain_basis = plain::basis(&p);
     let ratio = flatness(&p);
     assert!((0.05..0.06).contains(&ratio), "{ratio}");
     assert!(
-        close_basis(&p, lattice.basis(), &old),
-        "{:?} against {old:?}",
+        close_basis(&p, lattice.basis(), &plain_basis),
+        "{:?} against {plain_basis:?}",
         lattice.basis()
     );
 }

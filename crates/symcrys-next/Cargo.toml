@@ -19,9 +19,6 @@ serde = { version = "1", features = ["derive"], optional = true }
 [dev-dependencies]
 proptest.workspace = true
 serde_json.workspace = true
-# The current implementation, the reference for differential tests and the baseline of the
-# benchmarks until the switchover.
-symcrys = { path = "../.." }
 
 [lints]
 workspace = true
