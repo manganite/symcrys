@@ -156,13 +156,14 @@ the order of the further settings, are the crate's.
   plane normal to it, whatever the angle between the two other axes, and those of `1` and `-1`
   are ±I.
 - **The cell of a crystal** from its parameters: a along x, b in the xy plane with y > 0, c
-  towards +z, so that z ∥ c*. It is the Cartesian system of ITC Vol. B (2008) § 1.1.5.2
+  towards +z, so that z ∥ c*. It is the Cartesian system of ITC Vol. B, 3rd ed. (2008), § 1.1.5.2
   (eqs. (1.1.5.12)–(1.1.5.14), p. 8): e₁ along a vector r_L of the direct lattice, e₂ along a
   vector r* of the reciprocal lattice perpendicular to it, e₃ = e₁ × e₂, here with r_L = a and
   r* = c*, the axes named x = e₁, y = −e₃, z = e₂. The choice of r_L and r* and the names of the
   axes are a rule of the crate; print makes other choices too (Paufler, _Physikalische
-  Kristallographie_ (1986), Fig. 1.1, p. 7, and Table 1.4, p. 8: c along e₃ and b in the e₂e₃
-  plane for triclinic and monoclinic cells, r_L = c and r* = a*). A cell of the plane: a along x,
+  Kristallographie_ (1986), Fig. 1.1, p. 7, and Table 1.4, p. 8: for a triclinic cell and the
+  second monoclinic setting c along e₃, a in the e₁e₃ plane and e₂ ∥ b*, r_L = c and r* = b*; for
+  the first monoclinic setting the frame of the crate). A cell of the plane: a along x,
   b at the angle γ from it with y > 0, the section z = 0 of the frame of a cell with
   α = β = 90°. For a cell with the angles the settings take (right angles; γ = 120° for hexagonal
   axes) it is the frame of the settings (above); for rhombohedral axes it is not, since the

@@ -170,13 +170,9 @@ fn the_formulas_computed_are_those_transcribed() {
 }
 
 #[test]
-fn the_vectors_of_the_frame_are_perpendicular_as_print_requires() {
-    // r_L · r* = u^i h_i = 0 (p. 8).
-    assert_eq!((0..3).map(|i| U[i] * H[i]).sum::<f64>(), 0.0);
-}
-
-#[test]
 fn the_basis_of_a_cell_is_that_of_the_printed_construction_with_r_l_a_and_r_star_c_star() {
+    // r_L · r* = u^i h_i = 0, as print requires (p. 8).
+    assert_eq!((0..3).map(|i| U[i] * H[i]).sum::<f64>(), 0.0);
     let cells = cells();
     assert!(cells.len() > 500, "{} cells", cells.len());
     for p in cells {
@@ -200,17 +196,12 @@ fn the_basis_of_a_cell_is_that_of_the_printed_construction_with_r_l_a_and_r_star
 
 #[test]
 fn a_cell_of_the_plane_is_the_section_z_0_of_the_frame_of_a_cell() {
+    let (a, b) = (3.2, 4.7);
     for gamma in [55.0, 60.0, 90.0, 104.5, 120.0, 128.0] {
-        let plane = PlaneCellParameters {
-            a: 3.2,
-            b: 4.7,
-            gamma,
-        }
-        .lattice()
-        .unwrap();
+        let plane = PlaneCellParameters { a, b, gamma }.lattice().unwrap();
         let space = CellParameters {
-            a: 3.2,
-            b: 4.7,
+            a,
+            b,
             c: 1.0,
             alpha: 90.0,
             beta: 90.0,
@@ -222,7 +213,7 @@ fn a_cell_of_the_plane_is_the_section_z_0_of_the_frame_of_a_cell() {
         for i in 0..2 {
             for j in 0..2 {
                 assert!(
-                    (plane[i][j] - space[i][j]).abs() <= LIBRARY_RELATIVE * 4.7,
+                    (plane[i][j] - space[i][j]).abs() <= LIBRARY_RELATIVE * b,
                     "γ = {gamma}: {plane:?} against {space:?}"
                 );
             }
