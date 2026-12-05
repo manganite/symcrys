@@ -111,10 +111,10 @@ fixed-dimension catalogue/plane/data.rs permanent the selected generators, centr
     pub(super) translation: [Fraction; 2],
     pub(super) type Bound = [i64; 3];
     pub(super) centring: &'static [[Fraction; 2]],
+    pub(super) asymmetric_unit: &'static [Bound],
     const fn generator(linear: [[i64; 2]; 2], translation: [Fraction; 2]) -> Generator {
     const CENTRED: &[[Fraction; 2]] = &[[HALF, HALF]];
     let (centring, generators): (&[[Fraction; 2]], &[Generator]) = match group {
-    pub(super) asymmetric_unit: &'static [Bound],
     const fn asymmetric_unit(group: PlaneGroup) -> &'static [Bound] {
 
 fixed-dimension catalogue/point.rs permanent the crystal classes, a family of three dimensions: their operations, group and derived settings
@@ -186,7 +186,6 @@ fixed-dimension lattice/cells.rs permanent the cells of the 14 Bravais lattices 
     pub fn basis(self) -> Matrix<Rational, 3> {
     fn rhombohedral_basis(cell: RhombohedralCell) -> Matrix<Rational, 3> {
     pub fn cell_transformation(from: LatticeCell, to: LatticeCell) -> Result<CoordinateChange<3>> {
-    pub(crate) type Change = ([[i64; 3]; 3], [[i64; 3]; 3]);
     let integer = |m: &Matrix<Rational, 3>, factor: i64| {
 
 fixed-dimension lattice/indices.rs permanent the Miller–Bravais indices of the hexagonal lattices, which are of three dimensions
@@ -197,9 +196,6 @@ fixed-dimension lattice/indices.rs permanent the Miller–Bravais indices of the
 
 fixed-dimension lattice/indices.rs permanent the cross product, which exists in three dimensions only
     pub fn zone_axis(h1: Hkl, h2: Hkl) -> Result<Option<Uvw>> {
-
-fixed-dimension lattice/mod.rs permanent the cells of the 14 Bravais lattices of three dimensions and the changes between them (ITA 2016 Table 1.5.1.1)
-    pub(crate) use cells::{Change, rhombohedral_change};
 
 fixed-dimension math/float.rs permanent the cross product, which exists in three dimensions only
     impl Vector<f64, 3> {
@@ -574,6 +570,10 @@ fixed-dimension cartesian/group.rs temporary 1.4
     let parallel = |a: &[f64; 3], b: &[f64; 3]| dot(a, b).abs() > 1.0 - ORIENTATION_MATCH;
     let matching = |c: &Axis| -> Vec<[f64; 3]> {
     let targets: Vec<Option<[f64; 3]>> = match second {
+    CartesianOp, CartesianOperationDescription, Rows, at_least_epsilon, axial, check_orthogonal,
+    let turned: Vec<Rows> = catalogue
+    ) -> Option<Rows> {
+    let fits = |r: &Rows| {
 
 fixed-dimension cartesian/ideal.rs temporary 1.4
     use super::operation::{CartesianOp, IDENTITY, Rows, det, distance, mul, trace, transpose};
@@ -597,6 +597,13 @@ fixed-dimension cartesian/operation.rs temporary 1.4
     pub const fn matrix(&self) -> &Matrix<f64, 3> {
     pub axis: Option<Vector<f64, 3>>,
     pub(crate) type Rows = [[f64; 3]; 3];
+    pub(crate) const IDENTITY: Rows = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    pub(crate) fn mul(a: &Rows, b: &Rows) -> Rows {
+    pub(crate) fn transpose(a: &Rows) -> Rows {
+    pub(crate) fn det(m: &Rows) -> f64 {
+    pub(crate) fn trace(m: &Rows) -> f64 {
+    pub(crate) fn distance(a: &Rows, b: &Rows) -> f64 {
+    pub(crate) fn rotation_part(m: &Rows) -> (bool, Rows) {
     pub(crate) fn rotation_axis(r: &Rows, n: u8) -> [f64; 3] {
     let columns: [[f64; 3]; 3] = std::array::from_fn(|j| {
     let mut best = [0.0; 3];
@@ -607,13 +614,6 @@ fixed-dimension cartesian/operation.rs temporary 1.4
     pub(crate) fn cross(a: &[f64; 3], b: &[f64; 3]) -> [f64; 3] {
     pub(crate) fn rotation_about(axis: &[f64; 3], n: u8, plus: bool) -> Rows {
     pub(crate) fn check_orthogonal(m: &Matrix<f64, 3>, index: usize, tolerance: f64) -> Result<()> {
-    pub(crate) const IDENTITY: Rows = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
-    pub(crate) fn mul(a: &Rows, b: &Rows) -> Rows {
-    pub(crate) fn transpose(a: &Rows) -> Rows {
-    pub(crate) fn det(m: &Rows) -> f64 {
-    pub(crate) fn trace(m: &Rows) -> f64 {
-    pub(crate) fn distance(a: &Rows, b: &Rows) -> f64 {
-    pub(crate) fn rotation_part(m: &Rows) -> (bool, Rows) {
     let near = |ideal: &Rows| {
 
 fixed-dimension cartesian/orthogonal.rs temporary 1.4
@@ -663,12 +663,12 @@ fixed-dimension analysis/forms/plane.rs temporary 2.1
     ) -> Result<&'static WyckoffPosition<2>> {
 
 fixed-dimension analysis/orbits.rs temporary 2.1
+    pub fn site_symmetry<D: Direction>(self, direction: D) -> Result<SiteSymmetry> {
+    pub fn orbit<D: Direction>(self, direction: D) -> Result<Vec<OrbitEntry<D>>> {
+    pub fn site_symmetry<D: Direction>(self, direction: D) -> Result<SiteSymmetry> {
+    pub fn orbit<D: Direction>(self, direction: D) -> Result<Vec<OrbitEntry<D>>> {
     pub fn site_symmetry<D: Direction<2>>(self, direction: D) -> Result<SiteSymmetry> {
     pub fn orbit<D: Direction<2>>(self, direction: D) -> Result<Vec<OrbitEntry<D>>> {
-    pub fn site_symmetry<D: Direction>(self, direction: D) -> Result<SiteSymmetry> {
-    pub fn orbit<D: Direction>(self, direction: D) -> Result<Vec<OrbitEntry<D>>> {
-    pub fn site_symmetry<D: Direction>(self, direction: D) -> Result<SiteSymmetry> {
-    pub fn orbit<D: Direction>(self, direction: D) -> Result<Vec<OrbitEntry<D>>> {
 
 fixed-dimension analysis/wyckoff.rs temporary 2.1
     use crate::lattice::{CoordinateTriplet, Coordinates, Hkl};
@@ -684,8 +684,11 @@ fixed-dimension analysis/wyckoff.rs temporary 2.1
     ops: &[[[i64; 3]; 3]],
     basis: &[[i64; 3]],
     image: fn(&[[i64; 3]; 3], [i64; 3]) -> [i64; 3],
+    ) -> Vec<Basis> {
+    let mut out: Vec<Basis> = Vec::new();
     pub(super) fn point_rank(basis: &[[i64; 3]]) -> Vec<i64> {
     pub(super) fn face_rank(basis: &[[i64; 3]]) -> Vec<i64> {
+    fn pattern_span(pattern: &str) -> Basis {
     if let Ok(t) = pattern.parse::<CoordinateTriplet>()
     fn coordinate_matrix(basis: &[[i64; 3]]) -> [[i64; 3]; 3] {
     let mut m = [[0; 3]; 3];
@@ -695,34 +698,31 @@ fixed-dimension analysis/wyckoff.rs temporary 2.1
     fn oriented_symbol(setting: Setting<CrystalClass>, site: &[[[i64; 3]; 3]]) -> String {
     let parallel = |a: [i64; 3], b: [i64; 3]| key(&[a]) == key(&[b]);
     let mut seen: Vec<[i64; 3]> = Vec::new();
+    orbit: Vec<Basis>,
     fn special_positions(ops: &[[[i64; 3]; 3]]) -> Vec<Special> {
     let mut candidates: Vec<(Basis, Vec<[i64; 3]>)> = Vec::new();
     let add = |equations: Vec<[i64; 3]>, candidates: &mut Vec<(Basis, Vec<[i64; 3]>)>| {
     let list: Vec<Vec<[i64; 3]>> = candidates.iter().map(|(_, e)| e.clone()).collect();
+    let mut done: Vec<Basis> = Vec::new();
     let equations: Vec<[i64; 3]> = stab.iter().flat_map(|&i| minus_identity(&ops[i])).collect();
     coordinates: Vec<CoordinateTriplet>,
+    first: Basis,
+    orbit: Vec<Basis>,
     let ops: Vec<[[i64; 3]; 3]> = setting.operations().iter().map(rows).collect();
+    let point_exceptions: Vec<Basis> = listed(&conventions.first_points, setting)
+    let face_exceptions: Vec<Basis> = listed(&conventions.first_faces, setting)
     let mut coordinates: Vec<CoordinateTriplet> = Vec::new();
     let t = CoordinateTriplet::from_linear(image);
     let site: Vec<[[i64; 3]; 3]> =
     let equations: Vec<[i64; 3]> = site.iter().flat_map(transpose_minus_identity).collect();
-    .map(|op| CoordinateTriplet::from_linear(*op.linear_part()))
-    let miller: SymbolicIndices = face.parse().expect("a face of print reads back");
-    pub fn wyckoff_position<D: Direction>(self, direction: D) -> Result<&'static WyckoffPosition> {
-    ) -> Vec<Basis> {
-    let mut out: Vec<Basis> = Vec::new();
-    fn pattern_span(pattern: &str) -> Basis {
-    orbit: Vec<Basis>,
-    let mut done: Vec<Basis> = Vec::new();
-    first: Basis,
-    orbit: Vec<Basis>,
-    let point_exceptions: Vec<Basis> = listed(&conventions.first_points, setting)
-    let face_exceptions: Vec<Basis> = listed(&conventions.first_faces, setting)
     let printed: Vec<Basis> = special_rows(from, conventions)
     let carried: Vec<Basis> = row
     fn positions(setting: Setting<CrystalClass>, conventions: &Conventions) -> Box<[WyckoffPosition]> {
+    .map(|op| CoordinateTriplet::from_linear(*op.linear_part()))
+    let miller: SymbolicIndices = face.parse().expect("a face of print reads back");
     static POSITIONS: Cache<CrystalClass, Box<[Box<[WyckoffPosition]>]>> = Cache::new();
     pub fn wyckoff_positions(self) -> &'static [WyckoffPosition] {
+    pub fn wyckoff_position<D: Direction>(self, direction: D) -> Result<&'static WyckoffPosition> {
 
 fixed-dimension catalogue/frieze.rs temporary 2.1
     let generators: Box<[AffineOp<2>]> = data(key)
@@ -733,6 +733,9 @@ fixed-dimension catalogue/plane.rs temporary 2.1
     pub(crate) fn group(self) -> &'static Group<PointLaw<2, NonMagnetic>> {
     pub fn operations(self) -> &'static [PointOp<2>] {
     pub fn generators(self) -> &'static [PointOp<2>] {
+    let selected: Vec<AffineOp<2>> = data
+    let shifts: Vec<AffineOp<2>> = centring
+    let mut elements: Vec<AffineOp<2>> = general.elements().to_vec();
     let point = |op: &AffineOp<2>| {
     let operations: Vec<PointOp<2>> = setting.operations().iter().map(point).collect();
     pub(super) fn linear_parts(matrices: impl Iterator<Item = Matrix<i64, 2>>) -> Vec<Matrix<i64, 2>> {
@@ -740,9 +743,6 @@ fixed-dimension catalogue/plane.rs temporary 2.1
     matrices: impl Iterator<Item = &'a Matrix<i64, 2>>,
     set: &[Matrix<i64, 2>],
     fn crystal_system(linear: impl Iterator<Item = Matrix<i64, 2>>) -> PlaneCrystalSystem {
-    let selected: Vec<AffineOp<2>> = data
-    let shifts: Vec<AffineOp<2>> = centring
-    let mut elements: Vec<AffineOp<2>> = general.elements().to_vec();
 
 fixed-dimension catalogue/point.rs temporary 2.1
     fn order(rotation: &Matrix<i64, 3>) -> u8 {
@@ -848,14 +848,14 @@ family-type analysis/forms.rs temporary 2.6
 
 family-type analysis/forms/plane.rs temporary 2.6
     use crate::catalogue::{Cache, PlaneCrystalFormType, PlaneCrystalSystem, PlanePointGroup, Setting};
+    fn form_type(ops: &[PointOp<2>], holohedry: &[PointOp<2>], edge: [i64; 2]) -> PlaneCrystalFormType {
+    PlaneCrystalFormType::of(n, regular).expect("every form of a plane point group has a kind")
+    form_type: PlaneCrystalFormType,
     fn rows(setting: Setting<PlanePointGroup>) -> Rows {
     let hexagonal = system == PlaneCrystalSystem::Hexagonal;
     static ROWS: Cache<PlanePointGroup, Box<[Rows]>> = Cache::new();
     fn of(setting: Setting<PlanePointGroup>) -> &'static Rows {
     impl Setting<PlanePointGroup> {
-    fn form_type(ops: &[PointOp<2>], holohedry: &[PointOp<2>], edge: [i64; 2]) -> PlaneCrystalFormType {
-    PlaneCrystalFormType::of(n, regular).expect("every form of a plane point group has a kind")
-    form_type: PlaneCrystalFormType,
 
 family-type analysis/identification.rs temporary 2.6
     use crate::catalogue::{CatalogueKey, PlaneGroup, PlanePointGroup, Setting};
@@ -1060,6 +1060,9 @@ fixed-dimension lattice/indices.rs temporary 2.6
     pub struct Hkl<const N: usize = 3>(pub [i64; N]);
     pub struct SymbolicIndices<const N: usize = 3> {
 
+fixed-dimension lib.rs temporary 2.6
+    CoordinateTriplet, Coordinates, HexagonalCell, Hkl, Lattice, LatticeCell, MonoclinicCell,
+
 family-type analysis/descriptions.rs temporary 2.7
     axes: Option<LatticeAxes>,
     symmetry_directions(system, axes == Some(LatticeAxes::Rhombohedral))
@@ -1089,6 +1092,10 @@ fixed-dimension lattice/cells.rs temporary 2.7
     let mut m = [[t; 3]; 3];
     fn rhombohedral_primitive() -> Matrix<Rational, 3> {
     pub(crate) fn rhombohedral_change() -> Change {
+    pub(crate) type Change = ([[i64; 3]; 3], [[i64; 3]; 3]);
+
+fixed-dimension lattice/mod.rs temporary 2.7
+    pub(crate) use cells::{Change, rhombohedral_change};
 
 family-module notation/frieze.rs temporary 2.8
     (the file)
@@ -1239,6 +1246,7 @@ fixed-dimension lattice/mod.rs temporary 2.8
 
 fixed-dimension notation/descriptions.rs temporary 2.8
     impl FromStr for OperationDescription<2> {
+    impl FromStr for OperationDescription {
 
 fixed-dimension notation/plane.rs temporary 2.8
     let affine: Vec<AffineOp<2>> = s
@@ -1481,6 +1489,22 @@ fixed-dimension analysis/forms.rs temporary 4.3
     let mut out: Vec<CrystalForm> = Vec::new();
     static FORMS: Cache<CrystalClass, Box<[Box<[CrystalForm]>]>> = Cache::new();
     pub fn crystal_forms(self) -> &'static [CrystalForm] {
+    Basis, SMALL, WyckoffPosition, apply_to_face, bravais_miller, face_rank, format_face, key,
+    holohedry_positions: &'static [WyckoffPosition],
+    listed: &[Basis],
+    used: &mut Vec<Basis>,
+    ) -> Basis {
+    let spaces: Vec<Basis> = orbit(&self.ops, space, apply_to_face)
+    let in_basic = |s: &Basis| key(&[basic.clone(), s.clone()].concat()) == basic;
+    let integral = |s: &Basis| {
+    let rank = |s: &Basis| {
+    let mut found: Vec<Basis> = Vec::new();
+    let add = |s: Basis, found: &mut Vec<Basis>| {
+    let listed_faces: Vec<Basis> = listed(&conventions.first_faces, setting)
+    let mut used: Vec<Basis> = Vec::new();
+    let mut limiting: Vec<(Basis, Kind)> = Vec::new();
+    let mut seen: Vec<Basis> = Vec::new();
+    let mut reordered: Vec<(Basis, Kind)> =
 
 fixed-dimension analysis/identification.rs temporary 4.4
     const MIRROR_NORMAL_A: [[i64; 2]; 2] = [[-1, 0], [0, 1]];
@@ -1518,6 +1542,8 @@ symcrys lattice/indices.rs temporary 5.1
     /// A form read from text also knows which letters the text names: as in symcrys, a value is needed
 
 fixed-dimension catalogue/magnetic_point.rs temporary 6.1
+    fn generators(&self) -> Box<[PointOp<3, Magnetic>]> {
+    fn new(class_setting: Setting<CrystalClass>, generators: Box<[PointOp<3, Magnetic>]>) -> Self {
     fn magnetic(op: &PointOp<3>, reversed: bool) -> PointOp<3, Magnetic> {
     fn generate(generators: &[PointOp<3, Magnetic>]) -> Group<PointLaw<3, Magnetic>> {
     let turns: Vec<Matrix<Rational, 3>> = match system {
@@ -1526,5 +1552,3 @@ fixed-dimension catalogue/magnetic_point.rs temporary 6.1
     ) -> Vec<PointOp<3, Magnetic>> {
     operations: &[PointOp<3, Magnetic>],
     let find = |w: &Matrix<i64, 3>| operations.iter().find(|op| op.linear_part() == w);
-    fn generators(&self) -> Box<[PointOp<3, Magnetic>]> {
-    fn new(class_setting: Setting<CrystalClass>, generators: Box<[PointOp<3, Magnetic>]>) -> Self {

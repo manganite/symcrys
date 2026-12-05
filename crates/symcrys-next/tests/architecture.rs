@@ -28,23 +28,29 @@
 //!     operations by their trace.
 //! - `family-type`: in a generic layer (`analysis`, `group`, `lattice`, `cartesian`, `tensor`,
 //!   `math`, `notation`, `op`, each with its module file), a line that names the key or
-//!   vocabulary type of a family (see [`FAMILY_TYPES`]) or dispatches on a family (`Plane` or
-//!   `Frieze` as a variant: `X::Plane` with `X` other than `Set`, or `Plane(…)`).
+//!   vocabulary type of a family (see [`FAMILY_TYPES`], and every type that implements
+//!   `CatalogueKey`) or dispatches on a family (`Plane` or `Frieze` as a variant: `X::Plane` with
+//!   `X` other than `Set`, `Plane(…)` or `Plane { … }`).
 //! - `family-module`: a file of a generic layer whose path has a part, or a part of a name
-//!   separated by `_`, that names a family or a dimension ([`FAMILY_WORDS`]); once per file, listed
-//!   as the line `(the file)`.
+//!   separated by `_`, that names a family or a dimension ([`FAMILY_WORDS`], also in the plural or
+//!   followed by `group`, and `dimensional`); once per file, listed as the line `(the file)`.
 //! - `point-to-affine`: a line with `to_affine`, a conversion `From<PointOp…>` into an affine
-//!   operation, or the signature (also over several lines) of a function of an `impl` of `SymOp`
-//!   generic over its translation part `W` that returns an `AffineOp`.
-//! - `symcrys`: a comment line that names symcrys (in any case) as a source or a reason; the name
-//!   of the crate (``crate `symcrys` ``, `symcrys::`, `symcrys-next`, `symcrys_next`) does not
-//!   count.
+//!   operation, or the signature (also over several lines) of a function that returns an
+//!   `AffineOp` from a point operation: in an `impl` of `PointOp` or of `SymOp` generic over its
+//!   translation part `W`, or with a parameter that names `PointOp`.
+//! - `symcrys`: a comment line that names symcrys (in any case), as a source, a reason or
+//!   otherwise; the name of the crate (``crate `symcrys` ``, `symcrys::`, `symcrys-next`,
+//!   `symcrys_next`) does not count.
 //!
-//! **Limits.** The checks see what the text of a line shows. Code of a fixed dimension in the
-//! bodies of functions (loops over `0..3`, written-out products of 3 × 3 matrices, destructuring
-//! `let [x, y, z]`) and words in string literals or `#[doc = "…"]` are not found; the audits of
-//! the checkpoints of the plan and the independent review find them (`CLAUDE.md`, "Staying on
-//! the plan").
+//! **Limits.** The checks see what the text of a line shows. Not found are: code of a fixed
+//! dimension in the bodies of functions (loops over `0..3`, written-out products of 3 × 3
+//! matrices, destructuring `let [x, y, z]`); a dimension given by a named constant
+//! (`Matrix<i64, D>`) or as a middle argument (`Foo<T, 3, U>`); arrays of references
+//! (`[&str; 3]`); a family whose key does not implement `CatalogueKey` and is not in
+//! [`FAMILY_TYPES`]; words in string literals or `#[doc = "…"]`. The comparison with the allowlist
+//! is by check and file, not by entry: a line moved from one entry of a file to another, or an
+//! entry that grows while another shrinks, passes. The audits of the checkpoints of the plan and
+//! the independent review find these (`CLAUDE.md`, "Staying on the plan").
 //!
 //! **The allowlist** is a sequence of entries. An entry is a line `check path kind reason`,
 //! followed by the lines it allows, indented, each with its text as it stands in the file
@@ -507,6 +513,8 @@ struct FixedNames {
     declared_in: BTreeMap<String, BTreeSet<String>>,
     /// Of these, the types with a default dimension, which count only where used without `<`.
     defaulted: BTreeSet<String>,
+    /// The aliases declared without parameters: `Name<…>` is another type.
+    parameterless: BTreeSet<String>,
 }
 
 impl FixedNames {
@@ -534,6 +542,7 @@ fn fixed_names(sources: &[Source]) -> FixedNames {
         shared: BTreeSet::new(),
         declared_in: BTreeMap::new(),
         defaulted: BTreeSet::new(),
+        parameterless: BTreeSet::new(),
     };
     loop {
         let before = names.len();
@@ -549,6 +558,11 @@ fn fixed_names(sources: &[Source]) -> FixedNames {
                     .filter(|(_, _, rest)| default_dimension(rest));
                 if let Some((name, _, _)) = &default {
                     names.defaulted.insert(name.clone());
+                }
+                if let Some((name, _, rest)) = &alias
+                    && !rest[name.len()..].trim_start().starts_with('<')
+                {
+                    names.parameterless.insert(name.clone());
                 }
                 for (name, public, _) in alias.into_iter().chain(default) {
                     names
@@ -573,6 +587,20 @@ fn fixed_names(sources: &[Source]) -> FixedNames {
 fn is_use(line: &str) -> bool {
     let t = line.trim_start();
     t.starts_with("use ") || t.starts_with("pub use ") || t.starts_with("pub(crate) use ")
+}
+
+/// The lines of the `use` statements of a file, each up to its `;`.
+fn use_lines(code: &[String]) -> BTreeSet<usize> {
+    let mut out = BTreeSet::new();
+    let mut open = false;
+    for (n, line) in code.iter().enumerate() {
+        open = open || is_use(line);
+        if open {
+            out.insert(n);
+            open = !line.contains(';');
+        }
+    }
+    out
 }
 
 /// Whether a type with a default dimension, named at `start..end` of a line, stands where a type
@@ -617,11 +645,10 @@ fn type_position(chars: &[char], start: usize, end: usize) -> bool {
 /// imported (`use`) or named by a path; a type with a default dimension at its declaration and
 /// where it stands as a type without `<` (outside `use` lines).
 fn fixed_name_lines(s: &Source, names: &FixedNames) -> BTreeSet<usize> {
-    let imported: BTreeSet<&str> = s
-        .code
+    let uses = use_lines(&s.code);
+    let imported: BTreeSet<&str> = uses
         .iter()
-        .filter(|l| is_use(l))
-        .flat_map(|l| words(l))
+        .flat_map(|&n| words(&s.code[n]))
         .filter(|w| names.shared.contains(*w))
         .collect();
     let local = names.local.get(&s.path);
@@ -658,9 +685,10 @@ fn fixed_name_lines(s: &Source, names: &FixedNames) -> BTreeSet<usize> {
                     .find(|c| !c.is_whitespace())
                     .is_some_and(|&c| c == '<');
                 let counts = if names.defaulted.contains(&word) {
-                    !generics && !is_use(line) && type_position(&chars, start, end)
+                    !generics && !uses.contains(&n) && type_position(&chars, start, end)
                 } else {
-                    true
+                    // An alias without parameters followed by `<` is another type of that name.
+                    !(generics && names.parameterless.contains(&word))
                 };
                 if counts {
                     out.insert(n);
@@ -728,10 +756,13 @@ fn in_generic_layer(path: &str) -> bool {
 
 fn family_module(path: &str) -> bool {
     in_generic_layer(path)
-        && path
-            .trim_end_matches(".rs")
-            .split(['/', '_'])
-            .any(|part| FAMILY_WORDS.contains(&part))
+        && path.trim_end_matches(".rs").split(['/', '_']).any(|part| {
+            part == "dimensional"
+                || FAMILY_WORDS.iter().any(|w| {
+                    part.strip_prefix(w)
+                        .is_some_and(|rest| ["", "s", "group", "groups"].contains(&rest))
+                })
+        })
 }
 
 fn family_type(code: &str) -> bool {
@@ -758,17 +789,19 @@ fn family_type(code: &str) -> bool {
                     .map_or(0, |p| p + 1);
                 chars[q_start..q_end].iter().collect::<String>()
             });
-            qualifier.is_some_and(|q| q != "Set") || chars.get(end) == Some(&'(')
+            let next = chars[end..].iter().find(|c| !c.is_whitespace());
+            qualifier.is_some_and(|q| q != "Set") || matches!(next, Some('(' | '{'))
         })
     })
 }
 
-/// The first lines of signatures (also over several lines) that return an `AffineOp` in an `impl`
-/// of `SymOp` generic over `W`.
+/// The first lines of signatures (also over several lines) that return an `AffineOp` from a point
+/// operation: in an `impl` of `PointOp`, or of `SymOp` generic over its translation part `W`, or
+/// with a parameter that names `PointOp`.
 fn affine_from_generic(code: &[String]) -> BTreeSet<usize> {
     let mut out = BTreeSet::new();
     let mut depth = 0_i32;
-    let mut generic_impl_depth: Option<i32> = None;
+    let mut point_impl_depth: Option<i32> = None;
     let mut header = String::new();
     let mut in_header = false;
     let mut signature: Option<(usize, String)> = None;
@@ -782,19 +815,22 @@ fn affine_from_generic(code: &[String]) -> BTreeSet<usize> {
             header.push_str(line);
             if line.contains('{') {
                 in_header = false;
-                if header.contains("SymOp<") && words(&header).any(|w| w == "W") {
-                    generic_impl_depth = Some(depth);
+                let generic = header.contains("SymOp<") && words(&header).any(|w| w == "W");
+                if generic || header.contains("PointOp<") {
+                    point_impl_depth = Some(depth);
                 }
             }
-        } else if generic_impl_depth.is_some() {
+        } else {
             if signature.is_none() && words(t).any(|w| w == "fn") {
                 signature = Some((n, String::new()));
             }
             if let Some((start, text)) = signature.as_mut() {
                 text.push_str(line);
                 if line.contains('{') || line.trim_end().ends_with(';') {
-                    let returned = text.split_once("->").map_or("", |(_, r)| r);
-                    if returned.contains("AffineOp<") {
+                    let (parameters, returned) = text.split_once("->").unwrap_or((text, ""));
+                    let from_point =
+                        point_impl_depth.is_some() || words(parameters).any(|w| w == "PointOp");
+                    if from_point && returned.contains("AffineOp<") {
                         out.insert(*start);
                     }
                     signature = None;
@@ -806,13 +842,19 @@ fn affine_from_generic(code: &[String]) -> BTreeSet<usize> {
                 depth += 1;
             } else if c == '}' {
                 depth -= 1;
-                if generic_impl_depth == Some(depth) {
-                    generic_impl_depth = None;
+                if point_impl_depth == Some(depth) {
+                    point_impl_depth = None;
                 }
             }
         }
     }
     out
+}
+
+/// `to_affine`, or a conversion `From<PointOp…>` into an `AffineOp`.
+fn converts_point(code: &str) -> bool {
+    words(code).any(|w| w == "to_affine")
+        || (code.contains("From<PointOp") && code.contains("AffineOp"))
 }
 
 fn names_symcrys(comment: &str) -> bool {
@@ -834,10 +876,24 @@ fn names_symcrys(comment: &str) -> bool {
 
 type Found = BTreeMap<(String, String), BTreeMap<usize, String>>;
 
+/// The key types of the families: every type that implements `CatalogueKey`.
+fn family_keys(sources: &[Source]) -> BTreeSet<String> {
+    sources
+        .iter()
+        .flat_map(|s| &s.code)
+        .filter_map(|line| {
+            let (_, rest) = line.split_once("CatalogueKey for ")?;
+            let name: String = rest.chars().take_while(|&c| is_ident(c)).collect();
+            (!name.is_empty()).then_some(name)
+        })
+        .collect()
+}
+
 /// The found lines (0-based, with their text) of every check and file, without empty ones.
 fn found() -> Found {
     let sources = sources();
     let names = fixed_names(&sources);
+    let keys = family_keys(&sources);
     let mut out = BTreeMap::new();
     for s in &sources {
         let mut add = |check: &str, lines: BTreeSet<usize>| {
@@ -866,7 +922,9 @@ fn found() -> Found {
             add(
                 "family-type",
                 (0..s.code.len())
-                    .filter(|&n| family_type(&s.code[n]))
+                    .filter(|&n| {
+                        family_type(&s.code[n]) || words(&s.code[n]).any(|w| keys.contains(w))
+                    })
                     .collect(),
             );
         }
@@ -874,11 +932,7 @@ fn found() -> Found {
             add("family-module", BTreeSet::from([0]));
         }
         let mut affine: BTreeSet<usize> = (0..s.code.len())
-            .filter(|&n| {
-                let code = &s.code[n];
-                words(code).any(|w| w == "to_affine")
-                    || (code.contains("From<PointOp") && code.contains("AffineOp"))
-            })
+            .filter(|&n| converts_point(&s.code[n]))
             .collect();
         affine.extend(affine_from_generic(&s.code));
         add("point-to-affine", affine);
@@ -1206,6 +1260,10 @@ fn the_lexer_and_the_other_patterns_match_what_they_name() {
     assert!(!names_symcrys("// the crate symcrys-next"));
 
     assert!(family_module("analysis/orbits/plane.rs"));
+    assert!(family_module("analysis/planes.rs"));
+    assert!(family_module("group/layergroup.rs"));
+    assert!(family_module("analysis/three_dimensional.rs"));
+    assert!(!family_module("analysis/linear.rs"));
     assert!(family_module("analysis/wyckoff/frieze_points.rs"));
     assert!(family_module("analysis/plane_groups.rs"));
     assert!(!family_module("catalogue/plane.rs"));
@@ -1218,6 +1276,7 @@ fn the_lexer_and_the_other_patterns_match_what_they_name() {
     assert!(family_type("if system == CrystalSystem::Cubic {"));
     assert!(!family_type("fn f(s: Setting<K>) {"));
     assert!(!family_type("Set::Plane => 0,"));
+    assert!(family_type("Plane { x } => x,"));
     assert!(!family_type("use crate::catalogue::PlaneGroupKeys;"));
 
     let generic = [
@@ -1236,4 +1295,95 @@ fn the_lexer_and_the_other_patterns_match_what_they_name() {
     ]
     .map(str::to_string);
     assert_eq!(affine_from_generic(&generic), BTreeSet::from([1, 7]));
+    let lifted = [
+        "impl<const N: usize, T: TimeReversal> PointOp<N, T> {",
+        "    fn lift(&self) -> AffineOp<N, T> { x }",
+        "}",
+        "fn lift<const N: usize>(op: &PointOp<N>) -> AffineOp<N> { x }",
+        "fn compose<const N: usize>(a: &AffineOp<N>) -> AffineOp<N> { x }",
+    ]
+    .map(str::to_string);
+    assert_eq!(affine_from_generic(&lifted), BTreeSet::from([1, 3]));
+    assert!(converts_point("    let a = op.to_affine();"));
+    assert!(converts_point(
+        "impl<const N: usize> From<PointOp<N>> for AffineOp<N> {"
+    ));
+    assert!(!converts_point(
+        "impl From<Matrix<i64, 2>> for AffineOp<2> {"
+    ));
+}
+
+#[test]
+fn the_fixed_names_count_where_they_are_visible() {
+    let source = |path: &str, lines: &[&str]| {
+        let raw: Vec<String> = lines.iter().map(|l| (*l).to_string()).collect();
+        let (code, comments) = split(&raw);
+        Source {
+            path: path.to_string(),
+            raw,
+            code,
+            comments,
+        }
+    };
+    let declaring = source(
+        "a.rs",
+        &[
+            "pub(crate) type Rows = [[f64; 3]; 3];",
+            "type Pair = (Rows, u8);",
+            "pub struct Uvw<const N: usize = 3>(pub [i64; N]);",
+            "fn f(r: &Rows, p: Pair) -> Uvw { Uvw([0; 3]) }",
+        ],
+    );
+    let using = source(
+        "b.rs",
+        &[
+            "use crate::a::{",
+            "    Rows, Uvw,",
+            "};",
+            "fn g(r: Rows) {}",
+            "fn h(u: Uvw<2>) -> Uvw { x }",
+            "fn k(r: exact::Rows<N>) {}",
+            "let u = Uvw([1, 0, 0]);",
+        ],
+    );
+    let other = source("c.rs", &["fn m(p: Pair) {}", "fn n(r: crate::a::Rows) {}"]);
+    let names = fixed_names(&[declaring, using, other]);
+    assert_eq!(
+        names.shared,
+        BTreeSet::from(["Rows".to_string(), "Uvw".to_string()])
+    );
+    assert!(names.local["a.rs"].contains("Pair"));
+    assert_eq!(names.defaulted, BTreeSet::from(["Uvw".to_string()]));
+    let lines = |path: &str, lines: &[&str]| fixed_name_lines(&source(path, lines), &names);
+    assert_eq!(
+        lines(
+            "a.rs",
+            &[
+                "pub(crate) type Rows = [[f64; 3]; 3];",
+                "type Pair = (Rows, u8);",
+                "pub struct Uvw<const N: usize = 3>(pub [i64; N]);",
+                "fn f(r: &Rows, p: Pair) -> Uvw { Uvw([0; 3]) }",
+            ]
+        ),
+        BTreeSet::from([0, 1, 2, 3])
+    );
+    assert_eq!(
+        lines(
+            "b.rs",
+            &[
+                "use crate::a::{",
+                "    Rows, Uvw,",
+                "};",
+                "fn g(r: Rows) {}",
+                "fn h(u: Uvw<2>) -> Uvw { x }",
+                "fn k(r: exact::Rows<N>) {}",
+                "let u = Uvw([1, 0, 0]);",
+            ]
+        ),
+        BTreeSet::from([1, 3, 4])
+    );
+    assert_eq!(
+        lines("c.rs", &["fn m(p: Pair) {}", "fn n(r: crate::a::Rows) {}"]),
+        BTreeSet::from([1])
+    );
 }
