@@ -31,7 +31,7 @@ document disagrees on process, this file wins.
 | `src/`                         | the crate `symcrys`: `lib.rs` (crystal classes), `magnetic.rs`, `plane/`, the domain modules  |
 | `tests/`                       | integration tests; `tests/pins/` the pins and fixtures of symcrys, with `SOURCE.md`           |
 | `benches/`                     | dependency-free benchmarks of the current crate (`cargo bench -p symcrys`)                    |
-| `crates/symcrys-next/`         | the new implementation, built beside the current crate until it replaces it; its `benches/` measure both (`cargo bench -p symcrys-next`) |
+| `crates/symcrys-next/`         | the new implementation, built beside the current crate until it replaces it; its `benches/` time its heavy calls (`cargo bench -p symcrys-next`) |
 | `references/`                  | print transcriptions, made here or copied from symcrys, read by the tests                     |
 | `docs/conventions.md`          | the conventions of the crate with their print anchors                                         |
 | `crates/`                      | workspace members: `symcrys-next`, and the bindings (`symcrys-py`, `symcrys-wasm`) once they exist |

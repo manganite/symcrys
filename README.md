@@ -43,8 +43,8 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features   # do
 cargo package --locked -p symcrys          # package: the published crate builds alone
                                            #   (add --allow-dirty on uncommitted changes)
 cargo +<rust-version> test --workspace --all-features --locked       # msrv
-cargo bench -p symcrys-next                # timings of the heavy calls, each case in a fresh
-                                           #   process; the baseline of the new implementation
+cargo bench -p symcrys-next                # timings of the heavy calls of the new implementation,
+                                           #   each case in a fresh process; not a gate
 cargo bench -p symcrys                     # timings of the current crate (benches/), not a gate
 ```
 
