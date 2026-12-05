@@ -389,15 +389,16 @@ proptest! {
     }
 
     #[test]
-    fn unit_vectors_and_norms_agree_with_the_current_crate(v in vector(moderate())) {
+    fn unit_vectors_and_norms_agree_with_the_plain_computation(v in vector(moderate())) {
         let (Ok(u), Ok(n)) = (v.normalize(), v.norm()) else { return Ok(()) };
-        let old_u = symcrys::linalg::normalize(*v.components());
-        let old_n = symcrys::linalg::norm(*v.components());
-        // The current crate uses hypot; both are within a few units in the last place.
-        for (a, b) in u.components().iter().zip(old_u) {
-            prop_assert!((a - b).abs() <= 4.0 * f64::EPSILON, "{u:?} against {old_u:?}");
+        let plain_n = plain::dot(v.components(), v.components()).sqrt();
+        // The plain sum of squares rounds at each product and sum, the square root and the quotient
+        // once more: both are within a few units in the last place.
+        for (a, x) in u.components().iter().zip(v.components()) {
+            let b = x / plain_n;
+            prop_assert!((a - b).abs() <= 4.0 * f64::EPSILON, "{u:?} against {b} of {v:?}");
         }
-        prop_assert!((n - old_n).abs() <= 4.0 * f64::EPSILON * n, "{n} against {old_n}");
+        prop_assert!((n - plain_n).abs() <= 4.0 * f64::EPSILON * n, "{n} against {plain_n}");
     }
 }
 

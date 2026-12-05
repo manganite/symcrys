@@ -214,7 +214,6 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
- "symcrys",
 ]
 
 [[package]]

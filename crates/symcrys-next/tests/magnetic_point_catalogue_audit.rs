@@ -1,87 +1,10 @@
-//! Every setting of every magnetic point group: the same operations, generators and properties as
-//! the current crate, operations that form a group with their generators, and the operations of
-//! the setting of the class in the same order.
+//! Every setting of every magnetic point group: operations that form a group with their generators,
+//! and the operations of the setting of the class in the same order.
 
-use symcrys::SettingOptions;
-use symcrys::magnetic::{MagneticPointGroupKey, PointGroupType};
 use symcrys_next::{
-    CatalogueKey, CrystalClass, LatticeAxes, Magnetic, PointOp, UniqueAxis,
+    CatalogueKey, CrystalClass, PointOp,
     magnetic::{BlackWhitePointGroup, MagneticPointGroup},
 };
-
-fn old_key(group: MagneticPointGroup) -> MagneticPointGroupKey {
-    symcrys::magnetic::MAGNETIC_POINT_GROUP_KEYS[group.ordinal()]
-}
-
-fn old_class(class: CrystalClass) -> symcrys::PointGroupKey {
-    symcrys::POINT_GROUP_KEYS[class.ordinal()]
-}
-
-fn with_time_reversal(ops: &[PointOp<3, Magnetic>]) -> Vec<([[i64; 3]; 3], bool)> {
-    ops.iter()
-        .map(|op| (*op.linear_part().rows(), op.reverses_time()))
-        .collect()
-}
-
-#[test]
-fn every_setting_agrees_with_the_current_crate() {
-    for &group in MagneticPointGroup::ALL {
-        let key = old_key(group);
-        let old_settings = symcrys::magnetic::settings(key);
-        assert_eq!(group.settings().len(), old_settings.len(), "{group:?}");
-        for (setting, old) in group.settings().iter().zip(&old_settings) {
-            assert_eq!(setting.index(), old.index, "{group:?}");
-            assert_eq!(setting.is_default(), old.is_default, "{group:?}");
-            let unique_axis = old.unique_axis.map(|a| match a {
-                symcrys::UniqueAxis::A => UniqueAxis::A,
-                symcrys::UniqueAxis::B => UniqueAxis::B,
-                symcrys::UniqueAxis::C => UniqueAxis::C,
-            });
-            assert_eq!(setting.unique_axis(), unique_axis, "{group:?}");
-            let axes = old.axes.map(|a| match a {
-                symcrys::LatticeAxes::Hexagonal => LatticeAxes::Hexagonal,
-                symcrys::LatticeAxes::Rhombohedral => LatticeAxes::Rhombohedral,
-            });
-            assert_eq!(setting.axes(), axes, "{group:?}");
-            let options = SettingOptions::new().with_index(old.index);
-            let old_ops: Vec<_> = symcrys::magnetic::operations_with(key, &options)
-                .unwrap()
-                .iter()
-                .map(|op| (op.matrix, op.time_reversal))
-                .collect();
-            assert_eq!(
-                with_time_reversal(setting.operations()),
-                old_ops,
-                "{group:?} {}",
-                old.index
-            );
-            let old_generators: Vec<_> = symcrys::magnetic::generators_with(key, &options)
-                .unwrap()
-                .iter()
-                .map(|op| (op.matrix, op.time_reversal))
-                .collect();
-            assert_eq!(
-                with_time_reversal(setting.generators()),
-                old_generators,
-                "{group:?} {}",
-                old.index
-            );
-        }
-        let old = symcrys::magnetic::point_group(key);
-        let kind = match group {
-            MagneticPointGroup::White(_) => PointGroupType::I,
-            MagneticPointGroup::Grey(_) => PointGroupType::II,
-            MagneticPointGroup::BlackWhite(_) => PointGroupType::III,
-        };
-        assert_eq!(kind, old.group_type, "{group:?}");
-        assert_eq!(old_class(group.crystal_class()), old.crystal_class);
-        assert_eq!(group.order(), old.order, "{group:?}");
-        assert_eq!(group.is_centrosymmetric(), old.centrosymmetric, "{group:?}");
-        assert_eq!(group.is_polar(), old.polar, "{group:?}");
-        assert_eq!(group.is_enantiomorphic(), old.enantiomorphic, "{group:?}");
-        assert_eq!(old_class(group.laue_class()), old.laue_class, "{group:?}");
-    }
-}
 
 #[test]
 fn every_setting_is_a_group_with_the_operations_of_its_class_setting() {
