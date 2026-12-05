@@ -346,8 +346,8 @@ fn a_description_signs_its_axis_and_names_its_sense() {
     );
 }
 
-/// The Cartesian vector B·u of a lattice direction in the frame of symcrys (not for rhombohedral
-/// axes).
+/// The Cartesian vector B·u of a lattice direction in the Cartesian frame of the crate, a along x
+/// and b in the xy plane (`docs/conventions.md`; not for rhombohedral axes).
 fn cartesian_of(u: [i64; 3], hexagonal: bool) -> crate::math::Vector<f64, 3> {
     #[allow(clippy::cast_precision_loss)]
     let [a, b, c] = u.map(|x| x as f64);
@@ -612,8 +612,8 @@ fn directions_at_the_ends_of_the_range_and_the_tolerance_are_answered() {
 
 #[test]
 fn the_first_element_of_an_orbit_carries_the_site_symmetry_at_a_large_tolerance() {
-    // symcrys's `orbitOf` normalises the direction twice and gives here the first coset [0, 16]
-    // where its `siteSymmetryOf` gives [0, 12].
+    // The direction itself is the first element of its orbit: its operations are those of its
+    // site symmetry, [0, 12], at the same tolerance, not those of a direction found again from it.
     let g = CartesianGroup::new(
         CrystalClass::Bar43M
             .default_setting()

@@ -99,6 +99,11 @@ pub(crate) fn component_count<const N: usize>(rank: usize) -> usize {
 /// symmetry, each with the product of the signs on the way, every pair of index and sign once,
 /// depth first: the orbit of a component under the index symmetry. A component reached with both
 /// signs vanishes.
+///
+/// It is not the engine of orbits of the symmetry groups (`group::action`): the index symmetry is
+/// no symmetry group of the crystal but signed permutations of the places of the tensor, given by
+/// generators, not as a list of all elements, and a component vanishes where its orbit meets
+/// both signs.
 pub(crate) fn signed_orbit<const N: usize>(
     flat: usize,
     rank: usize,
@@ -338,6 +343,33 @@ pub(crate) fn form_of<const N: usize>(
     })
 }
 
+/// The properties of `all` that the operations allow, in the order of `all`: those of whose
+/// specification they leave a non-zero tensor, `spec` giving the specification of a property and
+/// whether it is time-odd.
+fn allowed<const N: usize, T: TimeReversal, P: Copy, C: FromIterator<P>>(
+    ops: &[CartesianOp<N, T>],
+    all: impl IntoIterator<Item = P>,
+    spec: impl Fn(P) -> (TensorSpec, bool),
+) -> C {
+    all.into_iter()
+        .filter(|&p| {
+            let (spec, odd) = spec(p);
+            allows(&signed(ops, spec, odd), spec)
+        })
+        .collect()
+}
+
+/// The specification of a time-even property.
+fn time_even(property: TensorProperty) -> (TensorSpec, bool) {
+    (property.spec(), false)
+}
+
+/// The specification of a property of a magnetic group and whether it is time-odd.
+fn with_parity(property: MagneticTensorProperty) -> (TensorSpec, bool) {
+    let spec = property.spec();
+    (spec.spec(), spec.time_parity() == TimeParity::Odd)
+}
+
 /// Whether a group allows a non-zero tensor of the specification: the trace of the group average
 /// on the tensors of the index symmetry, summed orbit by orbit, reaches 1/2.
 pub(crate) fn allows<const N: usize>(ops: &[(Matrix<f64, N>, f64)], spec: TensorSpec) -> bool {
@@ -447,10 +479,7 @@ impl CrystalClass {
     pub fn allowed_properties(self) -> &'static [TensorProperty] {
         CLASS_PROPERTIES.get(self, |class| {
             let ops = class.default_setting().cartesian_operations();
-            TensorProperty::ALL
-                .into_iter()
-                .filter(|p| allows(&signed(ops, p.spec(), false), p.spec()))
-                .collect()
+            allowed(ops, TensorProperty::ALL, time_even)
         })
     }
 }
@@ -468,14 +497,7 @@ impl MagneticPointGroup {
     pub fn allowed_properties(self) -> &'static [MagneticTensorProperty] {
         MAGNETIC_PROPERTIES.get(self, |group| {
             let ops = group.default_setting().cartesian_operations();
-            MagneticTensorProperty::ALL
-                .into_iter()
-                .filter(|p| {
-                    let spec = p.spec();
-                    let odd = spec.time_parity() == TimeParity::Odd;
-                    allows(&signed(ops, spec.spec(), odd), spec.spec())
-                })
-                .collect()
+            allowed(ops, MagneticTensorProperty::ALL, with_parity)
         })
     }
 }
@@ -577,10 +599,7 @@ impl CartesianGroup<3, NonMagnetic> {
     pub fn allowed_properties(&self) -> &[TensorProperty] {
         kept(self).properties.get_or_init(|| {
             let ops = self.exact_operations();
-            TensorProperty::ALL
-                .into_iter()
-                .filter(|p| allows(&signed(ops, p.spec(), false), p.spec()))
-                .collect()
+            allowed(ops, TensorProperty::ALL, time_even)
         })
     }
 }
@@ -614,14 +633,7 @@ impl CartesianGroup<3, Magnetic> {
     pub fn allowed_properties(&self) -> &[MagneticTensorProperty] {
         kept(self).properties.get_or_init(|| {
             let ops = self.exact_operations();
-            MagneticTensorProperty::ALL
-                .into_iter()
-                .filter(|p| {
-                    let spec = p.spec();
-                    let odd = spec.time_parity() == TimeParity::Odd;
-                    allows(&signed(ops, spec.spec(), odd), spec.spec())
-                })
-                .collect()
+            allowed(ops, MagneticTensorProperty::ALL, with_parity)
         })
     }
 }

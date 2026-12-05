@@ -49,7 +49,7 @@ fn the_printed_spellings_of_a_key_are_the_key() {
 #[test]
 fn the_normalisation_takes_time_linear_in_the_length_of_the_text() {
     // Texts that would take quadratic time if each position scanned the rest: a long word of
-    // letters, and many `_{` without a closing brace, whose braces are kept as symcrys keeps them.
+    // letters, and many `_{` without a closing brace, whose braces are kept.
     let letters = "b".repeat(200_000);
     let braces = "_{".repeat(100_000);
     let start = std::time::Instant::now();

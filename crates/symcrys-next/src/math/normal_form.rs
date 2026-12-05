@@ -365,13 +365,6 @@ mod tests {
         v.iter().all(|&x| x == 0)
     }
 
-    fn gcd(mut x: i128, mut y: i128) -> i128 {
-        while y != 0 {
-            (x, y) = (y, x % y);
-        }
-        x.abs()
-    }
-
     /// The determinant of the n × n matrix of the rows `rows`, n ≤ 3.
     fn det(rows: &[&Vec<i64>]) -> i128 {
         let e = |i: usize, j: usize| i128::from(rows[i][j]);
@@ -392,7 +385,7 @@ mod tests {
         fn visit(a: &[Vec<i64>], n: usize, start: usize, chosen: &mut Vec<usize>, g: &mut i128) {
             if chosen.len() == n {
                 let rows: Vec<&Vec<i64>> = chosen.iter().map(|&i| &a[i]).collect();
-                *g = gcd(*g, det(&rows));
+                *g = gcd_i128(*g, det(&rows));
                 return;
             }
             for i in start..a.len() {
