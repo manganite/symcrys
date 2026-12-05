@@ -4,9 +4,12 @@
 //! axis; of those nearer to the unit vector than the tolerance the most special wins, of equal ones
 //! the nearest.
 
+use std::convert::Infallible;
+
 use super::group::CartesianGroup;
 use super::operation::{IDENTITY, Rows, distance, mul, transpose};
 use crate::error::{Error, Result};
+use crate::group::action;
 use crate::math::Vector;
 use crate::op::{TimeReversal, time_reversal_product};
 use crate::tolerances::{
@@ -257,26 +260,20 @@ impl<T: TimeReversal> CartesianGroup<T> {
                 })
                 .expect("the group made exact is closed under products")
         };
-        let mut done = vec![false; ops.len()];
-        let mut entries = Vec::new();
-        for i in 0..ops.len() {
-            if done[i] {
-                continue;
-            }
-            let mut coset: Vec<usize> = site.operations.iter().map(|&h| product(i, h)).collect();
-            coset.sort_unstable();
-            coset.dedup();
-            for &k in &coset {
-                done[k] = true;
-            }
-            let image = apply(ops[i].matrix().rows(), site.direction.components());
-            entries.push(CartesianOrbitEntry {
-                image: Vector::new(image)
-                    .normalize()
-                    .expect("the image of a unit vector is not zero"),
-                operations: coset,
-            });
-        }
-        Ok(entries)
+        let Ok(cosets) = action::cosets(ops.len(), &site.operations, |a, b| {
+            Ok::<_, Infallible>(product(a, b))
+        });
+        Ok(cosets
+            .into_iter()
+            .map(|coset| {
+                let image = apply(ops[coset[0]].matrix().rows(), site.direction.components());
+                CartesianOrbitEntry {
+                    image: Vector::new(image)
+                        .normalize()
+                        .expect("the image of a unit vector is not zero"),
+                    operations: coset,
+                }
+            })
+            .collect())
     }
 }

@@ -3,7 +3,7 @@
 
 use crate::catalogue::{CrystalClass, MagneticPointGroup, PlanePointGroup, Setting};
 use crate::error::{Error, Result};
-use crate::group::{Group, PointLaw};
+use crate::group::{Group, PointLaw, action};
 use crate::lattice::{Hkl, Uvw};
 use crate::math::Vector;
 use crate::op::{PointOp, TimeReversal};
@@ -147,13 +147,7 @@ fn site_symmetry<const N: usize, T: TimeReversal, D: Direction<N>>(
     direction: D,
 ) -> Result<SiteSymmetry> {
     let direction = checked(direction)?;
-    let operations: Vec<usize> = group
-        .elements()
-        .iter()
-        .enumerate()
-        .filter(|(_, op)| direction.is_fixed_by(op))
-        .map(|(i, _)| i)
-        .collect();
+    let operations = action::stabiliser(group.elements(), |op| Ok(direction.is_fixed_by(op)))?;
     let identity = crate::math::Matrix::identity();
     Ok(SiteSymmetry {
         multiplicity: group.order() / operations.len(),
@@ -169,20 +163,15 @@ fn orbit<const N: usize, T: TimeReversal, D: Direction<N>>(
     direction: D,
 ) -> Result<Vec<OrbitEntry<D>>> {
     let direction = checked(direction)?;
-    let mut entries: Vec<OrbitEntry<D>> = Vec::new();
-    for (i, op) in group.elements().iter().enumerate() {
-        let image = direction.image(op).map_err(|_| Error::Overflow {
+    let orbit = action::orbit(group.elements(), |op| {
+        direction.image(op).map_err(|_| Error::Overflow {
             operation: OPERATION,
-        })?;
-        match entries.iter_mut().find(|e| e.image == image) {
-            Some(entry) => entry.operations.push(i),
-            None => entries.push(OrbitEntry {
-                image,
-                operations: vec![i],
-            }),
-        }
-    }
-    Ok(entries)
+        })
+    })?;
+    Ok(orbit
+        .into_iter()
+        .map(|(image, operations)| OrbitEntry { image, operations })
+        .collect())
 }
 
 impl Setting<CrystalClass> {

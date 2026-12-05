@@ -10,6 +10,7 @@
 //! (`docs/conventions.md`, "Crystal forms").
 
 use std::cmp::Reverse;
+use std::convert::Infallible;
 
 use super::classification::order_of_angle;
 use super::elements::{elements, signature};
@@ -21,6 +22,7 @@ use crate::catalogue::{
     Cache, CatalogueKey, CrystalClass, CrystalFormType, CrystalSystem, Dimension, Eigensymmetry,
     FormTypes, LatticeAxes, Setting,
 };
+use crate::group::action;
 use crate::lattice::indices::{SymbolicIndices, reduce_indices};
 use crate::lattice::{Change, rhombohedral_change};
 use crate::math::normal_form::{nullspace, primitive_echelon};
@@ -543,19 +545,15 @@ impl Work {
     }
 
     fn face_stabiliser(group: &[[[i64; 3]; 3]], h: [i64; 3]) -> usize {
-        group.iter().filter(|w| apply_to_face(w, h) == h).count()
+        let Ok(stabiliser) =
+            action::stabiliser(group, |w| Ok::<_, Infallible>(apply_to_face(w, h) == h));
+        stabiliser.len()
     }
 
     /// The faces of the form of h, each once, in the order of the operations.
     fn face_orbit(&self, h: [i64; 3]) -> Vec<[i64; 3]> {
-        let mut out: Vec<[i64; 3]> = Vec::new();
-        for w in &self.ops {
-            let image = apply_to_face(w, h);
-            if !out.contains(&image) {
-                out.push(image);
-            }
-        }
-        out
+        let Ok(faces) = action::images(&self.ops, |w| Ok::<_, Infallible>(apply_to_face(w, h)));
+        faces
     }
 
     /// The sample faces of a subspace with the least site symmetry in the holohedry.

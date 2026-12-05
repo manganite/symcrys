@@ -9,6 +9,7 @@
 //! The group type itself is internal; a caller's exact operations of a group with a lattice of
 //! translations are an [`AffineGroup`].
 
+pub(crate) mod action;
 mod caller;
 pub(crate) mod translations;
 
@@ -535,7 +536,7 @@ impl<L: Law> Group<L> {
     }
 
     /// The indices of the elements that map `x` onto itself under `act`, in order: the stabiliser
-    /// of x.
+    /// of x ([`action::stabiliser`]).
     ///
     /// # Errors
     ///
@@ -545,13 +546,12 @@ impl<L: Law> Group<L> {
         x: &X,
         act: impl Fn(&L::Element, &X) -> Result<X>,
     ) -> Result<Vec<u16>> {
-        let mut out = Vec::new();
-        for (i, e) in self.elements.iter().enumerate() {
-            if act(e, x)? == *x {
-                out.push(u16::try_from(i).expect("indices are u16"));
-            }
-        }
-        Ok(out)
+        Ok(
+            action::stabiliser(&self.elements, |e| Ok(act(e, x)? == *x))?
+                .into_iter()
+                .map(|i| u16::try_from(i).expect("indices are u16"))
+                .collect(),
+        )
     }
 }
 

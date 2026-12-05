@@ -12,7 +12,7 @@ use super::plane::AffineSiteSymmetry;
 use super::{Direction, OrbitEntry, SiteSymmetry};
 use crate::analysis::elements::plane::Translations;
 use crate::error::{Error, Result};
-use crate::group::{AffineGroup, AffineLaw, Group};
+use crate::group::{AffineGroup, AffineLaw, Group, action};
 use crate::lattice::{Hkl, Uvw};
 use crate::math::exact::BigFraction;
 use crate::math::wide::BigInt;
@@ -186,9 +186,7 @@ fn direction_site_symmetry<D: Direction<2>>(
 ) -> Result<SiteSymmetry> {
     let direction = super::checked(direction)?;
     let elements = group.reduced_operations();
-    let operations: Vec<usize> = (0..elements.len())
-        .filter(|&i| direction.is_fixed_by(&linear(&elements[i])))
-        .collect();
+    let operations = action::stabiliser(elements, |op| Ok(direction.is_fixed_by(&linear(op))))?;
     Ok(SiteSymmetry {
         multiplicity: elements.len() / operations.len(),
         general: operations
@@ -203,18 +201,13 @@ fn direction_orbit<D: Direction<2>>(
     direction: D,
 ) -> Result<Vec<OrbitEntry<D>>> {
     let direction = super::checked(direction)?;
-    let mut entries: Vec<OrbitEntry<D>> = Vec::new();
-    for (i, op) in group.reduced_operations().iter().enumerate() {
-        let image = direction.image(&linear(op)).map_err(|_| overflow())?;
-        match entries.iter_mut().find(|e| e.image == image) {
-            Some(entry) => entry.operations.push(i),
-            None => entries.push(OrbitEntry {
-                image,
-                operations: vec![i],
-            }),
-        }
-    }
-    Ok(entries)
+    let orbit = action::orbit(group.reduced_operations(), |op| {
+        direction.image(&linear(op)).map_err(|_| overflow())
+    })?;
+    Ok(orbit
+        .into_iter()
+        .map(|(image, operations)| OrbitEntry { image, operations })
+        .collect())
 }
 
 /// A point located in a group: the point modulo the lattice (exact, or as written in floating
@@ -706,14 +699,12 @@ pub(crate) fn exactly_at(
     point: [BigFraction; 2],
     lattice: Translations,
 ) -> Result<Found> {
-    let mut operations = Vec::new();
     let mut translations = Vec::new();
-    for (i, op) in ops.iter().enumerate() {
-        if let Some(t) = fixing(op, &point, lattice)? {
-            operations.push(i);
-            translations.push(t);
-        }
-    }
+    let operations = action::stabiliser(ops, |op| {
+        Ok(fixing(op, &point, lattice)?
+            .map(|t| translations.push(t))
+            .is_some())
+    })?;
     Ok(Found {
         point,
         operations,
@@ -730,28 +721,17 @@ pub(crate) fn orbit<P>(
     convert: impl Fn(&[BigFraction; 2]) -> Result<P>,
 ) -> Result<Vec<OrbitEntry<P>>> {
     let index = |i: usize| u16::try_from(i).expect("a caller's group has at most 240 elements");
-    let mut done = vec![false; g.order()];
-    let mut entries = Vec::new();
-    for (i, op) in g.elements().iter().enumerate() {
-        if done[i] {
-            continue;
-        }
-        let mut coset = found
-            .operations
-            .iter()
-            .map(|&h| g.product(index(i), index(h)).map(usize::from))
-            .collect::<Result<Vec<usize>>>()?;
-        coset.sort_unstable();
-        coset.dedup();
-        for &j in &coset {
-            done[j] = true;
-        }
-        entries.push(OrbitEntry {
-            image: convert(&image(op, &found.point, translations))?,
+    action::cosets(g.order(), &found.operations, |a, b| {
+        g.product(index(a), index(b)).map(usize::from)
+    })?
+    .into_iter()
+    .map(|coset| {
+        Ok(OrbitEntry {
+            image: convert(&image(&g.elements()[coset[0]], &found.point, translations))?,
             operations: coset,
-        });
-    }
-    Ok(entries)
+        })
+    })
+    .collect()
 }
 
 impl AffineGroup<2> {

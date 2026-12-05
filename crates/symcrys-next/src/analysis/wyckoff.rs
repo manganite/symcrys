@@ -7,11 +7,13 @@
 //! named convention data below (`docs/conventions.md`, "Site symmetry and Wyckoff positions of
 //! the point groups"). The point at the origin (letter o) is not a direction and is left out.
 
+use std::convert::Infallible;
+
 use super::elements::symmetry_directions;
 use super::orbits::Direction;
 use crate::catalogue::{Cache, CrystalClass, CrystalSystem, LatticeAxes, Setting};
 use crate::error::Result;
-use crate::group::{Group, PointLaw};
+use crate::group::{Group, PointLaw, action};
 use crate::lattice::indices::{MillerValues, SymbolicIndices};
 use crate::lattice::{CoordinateTriplet, Coordinates, Hkl};
 use crate::math::normal_form::{nullspace, primitive_echelon};
@@ -248,9 +250,10 @@ pub(super) fn key(basis: &[[i64; 3]]) -> Basis {
 
 /// The indices of the operations that fix every vector of a basis.
 fn stabiliser(ops: &[[[i64; 3]; 3]], basis: &[[i64; 3]]) -> Vec<usize> {
-    (0..ops.len())
-        .filter(|&i| basis.iter().all(|&v| apply(&ops[i], v) == v))
-        .collect()
+    let Ok(h) = action::stabiliser(ops, |w| {
+        Ok::<_, Infallible>(basis.iter().all(|&v| apply(w, v) == v))
+    });
+    h
 }
 
 /// The orbit of a subspace, each once, in the order the operations reach it, by canonical form.
@@ -259,13 +262,9 @@ pub(super) fn orbit(
     basis: &[[i64; 3]],
     image: fn(&[[i64; 3]; 3], [i64; 3]) -> [i64; 3],
 ) -> Vec<Basis> {
-    let mut out: Vec<Basis> = Vec::new();
-    for w in ops {
-        let k = key(&basis.iter().map(|&v| image(w, v)).collect::<Vec<_>>());
-        if !out.contains(&k) {
-            out.push(k);
-        }
-    }
+    let Ok(out) = action::images(ops, |w| {
+        Ok::<_, Infallible>(key(&basis.iter().map(|&v| image(w, v)).collect::<Vec<_>>()))
+    });
     out
 }
 
