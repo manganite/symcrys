@@ -144,7 +144,7 @@ fn check(s: crate::catalogue::Setting<MagneticPointGroup>, spec: MagneticTensorS
                     let mut p = *sign * ti;
                     let (mut a, mut b) = (o, i);
                     for _ in 0..rank {
-                        p *= m[(a % 3) * 3 + b % 3];
+                        p *= m[(a % 3, b % 3)];
                         a /= 3;
                         b /= 3;
                     }
@@ -262,8 +262,8 @@ fn time_reversal_acts_as_birss_reads_it() {
 
 /// The operations of a setting as a caller gives them, rounded to 6 decimals.
 fn rounded<T: crate::op::TimeReversal>(
-    ops: &[crate::cartesian::CartesianOp<T>],
-) -> Vec<crate::cartesian::CartesianOp<T>> {
+    ops: &[crate::cartesian::CartesianOp<3, T>],
+) -> Vec<crate::cartesian::CartesianOp<3, T>> {
     ops.iter()
         .map(|o| {
             let m = o
@@ -383,7 +383,7 @@ fn a_turned_frame_gives_the_turned_forms() {
             for kind in [TensorKind::Polar, TensorKind::Axial] {
                 let spec = TensorSpec::new(rank, kind, intrinsic).unwrap();
                 let setting = class.default_setting();
-                let ops: Vec<CartesianOp> = setting
+                let ops: Vec<CartesianOp<3>> = setting
                     .cartesian_operations()
                     .iter()
                     .map(|o| {
@@ -443,7 +443,7 @@ fn a_callers_group_computes_each_form_once_and_a_clone_anew() {
     assert_eq!(first, again);
     // Keeping forms leaves the group shareable between threads and across a caught panic.
     shareable(&g);
-    shareable(&CartesianGroup::<crate::op::Magnetic>::new(&[], Tolerance::default()).unwrap());
+    shareable(&CartesianGroup::<3, crate::op::Magnetic>::new(&[], Tolerance::default()).unwrap());
 }
 
 #[test]
@@ -451,8 +451,8 @@ fn projections_that_miss_the_dimension_at_every_threshold_are_refused() {
     use crate::error::Error;
     // Not a group: the identity and diag(1, 1, −0.4). The average diag(1, 1, 0.3) has trace 2.3,
     // so 2 dimensions, but its third row stays a pivot up to the threshold 10⁻².
-    let identity = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
-    let squeezed = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, -0.4];
+    let identity = crate::math::Matrix::new([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
+    let squeezed = crate::math::Matrix::new([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, -0.4]]);
     let spec = TensorSpec::new(
         TensorRank::One,
         TensorKind::Polar,
@@ -589,4 +589,117 @@ fn the_properties_are_ordered_by_their_tensors() {
         classes,
         MagneticTensorProperty::ALL[..TensorProperty::ALL.len()]
     );
+}
+
+fn spec(rank: TensorRank, kind: TensorKind, intrinsic: IntrinsicSymmetry) -> TensorSpec {
+    TensorSpec::new(rank, kind, intrinsic).unwrap()
+}
+
+/// The forms and allowances in one and two dimensions, components numbered in base N, and in
+/// three, where the group of a setting gives the form of the catalogue.
+#[test]
+fn forms_are_computed_in_one_two_and_three_dimensions() {
+    use super::form::{allows, form_of};
+    let polar_vector = spec(
+        TensorRank::One,
+        TensorKind::Polar,
+        IntrinsicSymmetry::General,
+    );
+    let symmetric = spec(
+        TensorRank::Two,
+        TensorKind::Polar,
+        IntrinsicSymmetry::SymmetricFirstPair,
+    );
+    let general = spec(
+        TensorRank::Two,
+        TensorKind::Polar,
+        IntrinsicSymmetry::General,
+    );
+    // One dimension, the point group m = {1, m}: a polar vector vanishes, a rank-2 tensor keeps
+    // its one component; under 1 the vector is free.
+    let m: [(Matrix<f64, 1>, f64); 2] = [(Matrix::new([[1.0]]), 1.0), (Matrix::new([[-1.0]]), 1.0)];
+    let vector = form_of(&m, polar_vector, 0.0).unwrap();
+    assert_eq!(vector.basis(), []);
+    assert_eq!(&*vector.relations()[0], &[1.0]);
+    assert!(!allows(&m, polar_vector));
+    let tensor = form_of(&m, symmetric, 0.0).unwrap();
+    assert_eq!(tensor.basis().len(), 1);
+    assert_eq!(&*tensor.basis()[0], &[1.0]);
+    assert!(allows(&m[..1], polar_vector));
+    // Two dimensions, the plane point group 4: a symmetric rank-2 tensor has two equal diagonal
+    // entries (xx = yy, the flat indices 0 and 3 of 2²), a general one also the antisymmetric
+    // part xy = −yx; a polar vector vanishes.
+    let quarter = Matrix::new([[0.0, -1.0], [1.0, 0.0]]);
+    let mut four: Vec<(Matrix<f64, 2>, f64)> = vec![(Matrix::identity(), 1.0)];
+    for _ in 0..3 {
+        let last = four.last().unwrap().0;
+        four.push((last.checked_mul(&quarter).unwrap(), 1.0));
+    }
+    let form = form_of(&four, symmetric, 0.0).unwrap();
+    assert_eq!(form.basis().len(), 1);
+    assert_eq!(&*form.basis()[0], &[1.0, 0.0, 0.0, 1.0]);
+    assert_eq!(&*form.parameters()[0], &[0, 0]);
+    let form = form_of(&four, general, 0.0).unwrap();
+    assert_eq!(form.basis().len(), 2);
+    assert_eq!(&*form.basis()[0], &[1.0, 0.0, 0.0, 1.0]);
+    assert_eq!(&*form.basis()[1], &[0.0, 1.0, -1.0, 0.0]);
+    assert!(!allows(&four, polar_vector));
+    assert!(allows(&four, symmetric));
+    // An axial vector of the plane, with the sign det R: zero under 4, along y under the
+    // reflection y → −y.
+    let axial = spec(
+        TensorRank::One,
+        TensorKind::Axial,
+        IntrinsicSymmetry::General,
+    );
+    let mirror = [
+        (Matrix::identity(), 1.0),
+        (Matrix::new([[1.0, 0.0], [0.0, -1.0]]), -1.0),
+    ];
+    assert_eq!(form_of(&four, axial, 0.0).unwrap().basis(), []);
+    let along = form_of(&mirror, axial, 0.0).unwrap();
+    assert_eq!(along.basis().len(), 1);
+    assert_eq!(&*along.basis()[0], &[0.0, 1.0]);
+    // Three dimensions: the operations of a setting give the form of the catalogue.
+    let s = CrystalClass::_4.default_setting();
+    let ops = super::form::signed(s.cartesian_operations(), symmetric, false);
+    assert_eq!(
+        &form_of(&ops, symmetric, 0.0).unwrap(),
+        s.tensor_form(symmetric)
+    );
+    // The class 4 is polar, along z.
+    assert!(allows(&ops, symmetric) && allows(&ops, polar_vector));
+    assert_eq!(&*s.tensor_form(polar_vector).basis()[0], &[0.0, 0.0, 1.0]);
+}
+
+/// A caller's group of two dimensions gives its tensor forms in base 2.
+#[test]
+fn a_callers_group_of_the_plane_has_its_forms() {
+    use crate::cartesian::{CartesianGroup, CartesianOp};
+    use crate::tolerances::Tolerance;
+    // The sixfold rotation of the plane, rounded to 6 decimals.
+    let six = CartesianOp::new(
+        [[0.5, -0.866_025], [0.866_025, 0.5]],
+        crate::op::NonMagnetic,
+    )
+    .unwrap();
+    let g = CartesianGroup::new(&[six], Tolerance::new(1e-5).unwrap()).unwrap();
+    assert_eq!(g.exact_operations().len(), 6);
+    let form = g
+        .tensor_form(spec(
+            TensorRank::Two,
+            TensorKind::Polar,
+            IntrinsicSymmetry::SymmetricFirstPair,
+        ))
+        .unwrap();
+    assert_eq!(form.basis().len(), 1);
+    assert_eq!(&*form.basis()[0], &[1.0, 0.0, 0.0, 1.0]);
+    let third = g
+        .tensor_form(spec(
+            TensorRank::Three,
+            TensorKind::Polar,
+            IntrinsicSymmetry::General,
+        ))
+        .unwrap();
+    assert_eq!(third.basis(), []);
 }

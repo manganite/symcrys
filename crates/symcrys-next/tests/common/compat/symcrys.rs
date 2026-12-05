@@ -474,7 +474,7 @@ fn point_group_of(ops: &Value, options: &Value) -> Reply {
     })
 }
 
-pub(super) fn cartesian_description(d: &CartesianOperationDescription) -> Value {
+pub(super) fn cartesian_description(d: &CartesianOperationDescription<3>) -> Value {
     let mut v = json!({ "kind": kind_name(d.kind), "n": d.n });
     if let Some(a) = d.axis {
         v["axis"] = json!({ "cartesian": a.components() });
@@ -645,7 +645,7 @@ pub(super) fn tensor(v: &Value, spec: TensorSpec) -> Result<Tensor, Answer> {
 }
 
 /// A rotation, orthogonal within the tolerance of the options.
-pub(super) fn rotation(v: &Value, options: &Value) -> Result<OrthogonalMatrix, Answer> {
+pub(super) fn rotation(v: &Value, options: &Value) -> Result<OrthogonalMatrix<3>, Answer> {
     Ok(OrthogonalMatrix::new(matrix::<3>(v)?, tolerance(options)?)?)
 }
 

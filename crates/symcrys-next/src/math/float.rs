@@ -16,7 +16,7 @@
 
 use super::matrix::{Matrix, Ring, Vector, assert_small, cofactor, leibniz};
 use crate::error::{Error, Result};
-use crate::tolerances::{Operations, Tolerance};
+use crate::tolerances::{JACOBI_SETTLED, JACOBI_SWEEPS, Operations, Tolerance};
 
 /// The binary exponent `e` of a finite non-zero `x`: `2^e <= |x| < 2^(e + 1)`.
 #[allow(clippy::cast_possible_wrap, clippy::cast_possible_truncation)]
@@ -700,18 +700,19 @@ impl<const N: usize> Matrix<f64, N> {
     /// exceeds `f64::MAX` or a non-zero entry underflows to zero.
     pub fn checked_mul(&self, other: &Self) -> Result<Self> {
         let operation = "matrix product";
+        self.mul_with(other, operation, Rounding::Refused(operation))
+    }
+
+    fn mul_with(&self, other: &Self, operation: &'static str, rounding: Rounding) -> Result<Self> {
         if plain(self.rows().iter().flatten()) && plain(other.rows().iter().flatten()) {
-            let columns = other.transpose();
-            return Ok(Self::new(std::array::from_fn(|i| {
-                std::array::from_fn(|j| dot_plain(&self.rows()[i], &columns.rows()[j]) + 0.0)
-            })));
+            return Ok(self.product_plain(other));
         }
         let (a, b) = (self.ext_rows(operation)?, other.ext_rows(operation)?);
         let mut out = [[0.0; N]; N];
         for (i, row) in out.iter_mut().enumerate() {
             for (j, entry) in row.iter_mut().enumerate() {
                 let column: [Ext; N] = std::array::from_fn(|k| b[k][j]);
-                *entry = dot_ext(&a[i], &column).to_f64(operation)?;
+                *entry = rounding.to_f64(dot_ext(&a[i], &column))?;
             }
         }
         Ok(Self::new(out))
@@ -725,15 +726,22 @@ impl<const N: usize> Matrix<f64, N> {
     /// component exceeds `f64::MAX` or a non-zero component underflows to zero.
     pub fn checked_apply(&self, v: &Vector<f64, N>) -> Result<Vector<f64, N>> {
         let operation = "matrix application";
+        self.apply_with(v, operation, Rounding::Refused(operation))
+    }
+
+    fn apply_with(
+        &self,
+        v: &Vector<f64, N>,
+        operation: &'static str,
+        rounding: Rounding,
+    ) -> Result<Vector<f64, N>> {
         if plain(self.rows().iter().flatten()) && plain(v.components()) {
-            return Ok(Vector::new(std::array::from_fn(|i| {
-                dot_plain(&self.rows()[i], v.components()) + 0.0
-            })));
+            return Ok(self.image_plain(v));
         }
         let (a, x) = (self.ext_rows(operation)?, ext(v.components(), operation)?);
         let mut out = [0.0; N];
         for (o, row) in out.iter_mut().zip(&a) {
-            *o = dot_ext(row, &x).to_f64(operation)?;
+            *o = rounding.to_f64(dot_ext(row, &x))?;
         }
         Ok(Vector::new(out))
     }
@@ -821,6 +829,10 @@ impl<const N: usize> Matrix<f64, N> {
     /// determinant; [`Error::OutOfRange`] when an entry exceeds `f64::MAX` or a non-zero entry
     /// underflows to zero.
     pub fn inverse(&self) -> Result<Self> {
+        self.inverse_with(Rounding::Refused("matrix inverse"))
+    }
+
+    fn inverse_with(&self, rounding: Rounding) -> Result<Self> {
         assert_small::<N>();
         if plain(self.rows().iter().flatten()) {
             let rows = self.rows();
@@ -837,10 +849,10 @@ impl<const N: usize> Matrix<f64, N> {
                 return Ok(Self::new(inv.map(|row| row.map(|x| x.unwrap_or(0.0)))));
             }
         }
-        self.inverse_ext()
+        self.inverse_ext(rounding)
     }
 
-    fn inverse_ext(&self) -> Result<Self> {
+    fn inverse_ext(&self, rounding: Rounding) -> Result<Self> {
         let operation = "matrix inverse";
         let a = self.ext_rows(operation)?;
         let d = leibniz(N, |r, c| a[r][c]);
@@ -850,7 +862,7 @@ impl<const N: usize> Matrix<f64, N> {
         let mut out = [[0.0; N]; N];
         for (i, row) in out.iter_mut().enumerate() {
             for (j, entry) in row.iter_mut().enumerate() {
-                *entry = cofactor(N, j, i, |r, c| a[r][c]).div(d).to_f64(operation)?;
+                *entry = rounding.to_f64(cofactor(N, j, i, |r, c| a[r][c]).div(d))?;
             }
         }
         Ok(Self::new(out))
@@ -935,6 +947,198 @@ impl<const N: usize> std::ops::Neg for Matrix<f64, N> {
     }
 }
 
+/// What becomes of a result that `f64` cannot hold.
+#[derive(Clone, Copy)]
+enum Rounding {
+    /// It is refused, with the operation named.
+    Refused(&'static str),
+    /// It is rounded: zero below the subnormal range, infinite above `f64::MAX`.
+    Rounded,
+}
+
+impl Rounding {
+    fn to_f64(self, x: Ext) -> Result<f64> {
+        match self {
+            Self::Refused(operation) => x.to_f64(operation),
+            Self::Rounded => Ok(x.to_f64_saturating()),
+        }
+    }
+}
+
+/// `p(x, y)` for plain or non-finite operands, else `e` on their exact values, rounded.
+fn rounded_entry(x: f64, y: f64, e: fn(Ext, Ext) -> Ext, p: fn(f64, f64) -> f64) -> f64 {
+    if plain([&x, &y]) || !x.is_finite() || !y.is_finite() {
+        // Two numbers from 2⁻³⁰⁰ to 2³⁰⁰ have a sum and a product that is zero or normal.
+        p(x, y) + 0.0
+    } else {
+        e(Ext::new(x), Ext::new(y)).to_f64_saturating()
+    }
+}
+
+/// The operations of the Cartesian layer, on matrices of the size of orthogonal ones (orthogonal
+/// matrices with rounding errors, their products, means and differences) and on vectors of the
+/// size of unit vectors, whose results are compared with a tolerance or are components of unit
+/// vectors: a value below the subnormal range is rounded to zero and one above `f64::MAX` to
+/// infinity, instead of being refused. Each is computed as its checked counterpart, the same bits
+/// wherever that one gives a result; operands that are not finite give the plain `f64`
+/// computation.
+impl<const N: usize> Matrix<f64, N> {
+    fn product_plain(&self, other: &Self) -> Self {
+        let columns = other.transpose();
+        Self::new(std::array::from_fn(|i| {
+            std::array::from_fn(|j| dot_plain(&self.rows()[i], &columns.rows()[j]) + 0.0)
+        }))
+    }
+
+    fn image_plain(&self, v: &Vector<f64, N>) -> Vector<f64, N> {
+        Vector::new(std::array::from_fn(|i| {
+            dot_plain(&self.rows()[i], v.components()) + 0.0
+        }))
+    }
+
+    /// The product `self · other`, as [`checked_mul`](Self::checked_mul), rounded.
+    pub(crate) fn rounded_mul(&self, other: &Self) -> Self {
+        self.mul_with(other, "matrix product", Rounding::Rounded)
+            .unwrap_or_else(|_| self.product_plain(other))
+    }
+
+    /// The image `self · v`, as [`checked_apply`](Self::checked_apply), rounded.
+    pub(crate) fn rounded_apply(&self, v: &Vector<f64, N>) -> Vector<f64, N> {
+        self.apply_with(v, "matrix application", Rounding::Rounded)
+            .unwrap_or_else(|_| self.image_plain(v))
+    }
+
+    fn rounded_zip(&self, other: &Self, e: fn(Ext, Ext) -> Ext, p: fn(f64, f64) -> f64) -> Self {
+        Self::new(std::array::from_fn(|i| {
+            std::array::from_fn(|j| rounded_entry(self[(i, j)], other[(i, j)], e, p))
+        }))
+    }
+
+    /// The sum, as [`checked_add`](Self::checked_add), rounded.
+    pub(crate) fn rounded_add(&self, other: &Self) -> Self {
+        self.rounded_zip(other, Ext::add, |x, y| x + y)
+    }
+
+    /// The difference, as [`checked_sub`](Self::checked_sub), rounded.
+    pub(crate) fn rounded_sub(&self, other: &Self) -> Self {
+        self.rounded_zip(other, Ext::sub, |x, y| x - y)
+    }
+
+    /// The matrix times `factor`, as [`checked_scale`](Self::checked_scale), rounded.
+    pub(crate) fn rounded_scale(&self, factor: f64) -> Self {
+        self.map(|x| rounded_entry(x, factor, Ext::mul, |x, y| x * y))
+    }
+
+    /// The determinant, as [`det`](Self::det), rounded.
+    pub(crate) fn rounded_det(&self) -> f64 {
+        assert_small::<N>();
+        if self.is_finite() && !plain(self.rows().iter().flatten()) {
+            let a = self.rows().map(|row| row.map(Ext::new));
+            return leibniz(N, |r, c| a[r][c]).to_f64_saturating();
+        }
+        leibniz(N, |r, c| self.rows()[r][c]) + 0.0
+    }
+
+    /// The trace, as [`trace`](Self::trace), rounded.
+    pub(crate) fn rounded_trace(&self) -> f64 {
+        if self.is_finite() && !plain(self.rows().iter().flatten()) {
+            return (0..N)
+                .fold(Ext::ZERO, |t, i| t.add(Ext::new(self[(i, i)])))
+                .to_f64_saturating();
+        }
+        (0..N).fold(0.0, |t, i| t + self[(i, i)]) + 0.0
+    }
+
+    /// The inverse, as [`inverse`](Self::inverse), rounded.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFinite`] for an entry that is not finite; [`Error::Singular`] for a zero
+    /// determinant.
+    pub(crate) fn rounded_inverse(&self) -> Result<Self> {
+        self.inverse_with(Rounding::Rounded)
+    }
+
+    /// The largest singular value ‖M‖₂: the square root of the largest eigenvalue of `MᵀM`, by
+    /// Jacobi rotations over the pairs of rows and columns in order, until the off-diagonal entries
+    /// sum to at most [`JACOBI_SETTLED`] times the diagonal ones. The matrix is first scaled by
+    /// the power of two that brings its largest entry into [1, 2) and the norm scaled back once,
+    /// so that the result is that of the plain computation wherever it stays in the normal range
+    /// and is rounded once where it does not. `NaN` for an entry that is not a number, infinite
+    /// for an infinite one.
+    pub(crate) fn operator_norm(&self) -> f64 {
+        let entries = || self.rows().iter().flatten();
+        if entries().any(|x| x.is_nan()) {
+            return f64::NAN;
+        }
+        if entries().any(|x| x.is_infinite()) {
+            return f64::INFINITY;
+        }
+        let Some(e) = entries().filter(|&&x| x != 0.0).map(|&x| exponent(x)).max() else {
+            return 0.0;
+        };
+        let m = self.map(|x| scale2(x, -e));
+        let mut a = *m.transpose().rounded_mul(&m).rows();
+        for _ in 0..JACOBI_SWEEPS {
+            // The entries above the diagonal, row by row.
+            let off = a.iter().enumerate().fold(0.0, |s, (p, row)| {
+                row[p + 1..].iter().fold(s, |s, x| s + x.abs())
+            });
+            let diagonal = (0..N).fold(0.0, |s, i| s + a[i][i].abs());
+            if off == 0.0 || off <= JACOBI_SETTLED * diagonal {
+                break;
+            }
+            for p in 0..N {
+                for q in p + 1..N {
+                    if a[p][q] == 0.0 {
+                        continue;
+                    }
+                    let theta = (a[q][q] - a[p][p]) / (2.0 * a[p][q]);
+                    let sign = if theta < 0.0 { -1.0 } else { 1.0 };
+                    let t = sign / (theta.abs() + (theta * theta + 1.0).sqrt());
+                    let c = 1.0 / (t * t + 1.0).sqrt();
+                    let s = t * c;
+                    for row in &mut a {
+                        let (akp, akq) = (row[p], row[q]);
+                        row[p] = c * akp - s * akq;
+                        row[q] = s * akp + c * akq;
+                    }
+                    for k in 0..N {
+                        let (apk, aqk) = (a[p][k], a[q][k]);
+                        a[p][k] = c * apk - s * aqk;
+                        a[q][k] = s * apk + c * aqk;
+                    }
+                }
+            }
+        }
+        let largest = (0..N).fold(0.0_f64, |x, i| x.max(a[i][i]));
+        scale2(largest.sqrt(), e)
+    }
+}
+
+impl<const N: usize> Vector<f64, N> {
+    /// The dot product, as [`dot`](Self::dot), rounded.
+    pub(crate) fn rounded_dot(&self, other: &Self) -> f64 {
+        let (a, b) = (self.components(), other.components());
+        if self.is_finite() && other.is_finite() && !(plain(a) && plain(b)) {
+            return dot_ext(&a.map(Ext::new), &b.map(Ext::new)).to_f64_saturating();
+        }
+        dot_plain(a, b) + 0.0
+    }
+
+    /// The difference, as [`checked_sub`](Self::checked_sub), rounded.
+    pub(crate) fn rounded_sub(&self, other: &Self) -> Self {
+        Self::new(std::array::from_fn(|i| {
+            rounded_entry(self[i], other[i], Ext::sub, |x, y| x - y)
+        }))
+    }
+
+    /// The vector times `factor`, as [`checked_scale`](Self::checked_scale), rounded.
+    pub(crate) fn rounded_scale(&self, factor: f64) -> Self {
+        self.map(|x| rounded_entry(x, factor, Ext::mul, |x, y| x * y))
+    }
+}
+
 /// An error with its operation renamed to the calling one.
 fn rename(error: Error, operation: &'static str) -> Error {
     match error {
@@ -1004,7 +1208,11 @@ mod tests {
             assert_eq!(m.det(), m.det_ext(), "{m:?}");
             if let Ok(inv) = m.inverse() {
                 inverses += 1;
-                assert_eq!(Ok(inv), m.inverse_ext(), "{m:?}");
+                assert_eq!(
+                    Ok(inv),
+                    m.inverse_ext(Rounding::Refused("matrix inverse")),
+                    "{m:?}"
+                );
             }
         }
         assert!(inverses > 1000, "{inverses}");
@@ -1163,5 +1371,88 @@ mod tests {
         let rotation = Matrix::new([[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]);
         assert_eq!(rotation.orthogonality_defect(), 0.0);
         assert_eq!(rotation.inverse(), Ok(rotation.transpose()));
+    }
+
+    /// The rounded operations give the results of the checked ones where those succeed, and zero
+    /// where a non-zero result falls below the subnormal range.
+    fn rounded_agree<const N: usize>(a: Matrix<f64, N>, b: Matrix<f64, N>, v: Vector<f64, N>) {
+        assert_eq!(Ok(a.rounded_mul(&b)), a.checked_mul(&b));
+        assert_eq!(Ok(a.rounded_apply(&v)), a.checked_apply(&v));
+        assert_eq!(Ok(a.rounded_add(&b)), a.checked_add(&b));
+        assert_eq!(Ok(a.rounded_sub(&b)), a.checked_sub(&b));
+        assert_eq!(Ok(a.rounded_scale(0.3)), a.checked_scale(0.3));
+        assert_eq!(Ok(a.rounded_det()), a.det());
+        assert_eq!(Ok(a.rounded_trace()), a.trace());
+        assert_eq!(a.rounded_inverse(), a.inverse());
+        assert_eq!(Ok(v.rounded_dot(&v)), v.dot(&v));
+        assert_eq!(Ok(v.rounded_sub(&a.row(0))), v.checked_sub(&a.row(0)));
+        assert_eq!(Ok(v.rounded_scale(-2.5)), v.checked_scale(-2.5));
+        // Scaled by 10⁻²⁰⁰, products fall below the subnormal range and become zero.
+        let tiny = a.rounded_scale(1e-200);
+        assert!(tiny.checked_mul(&tiny).is_err());
+        assert!(tiny.rounded_mul(&tiny).is_zero());
+        let w = v.rounded_scale(1e-200);
+        assert!(w.dot(&w).is_err());
+        assert_eq!(w.rounded_dot(&w), 0.0);
+        assert!(tiny.rounded_apply(&w).is_zero());
+        if N > 1 {
+            assert_eq!(tiny.rounded_det(), 0.0);
+        }
+    }
+
+    #[test]
+    fn the_rounded_operations_agree_with_the_checked_ones_in_every_dimension() {
+        rounded_agree(
+            Matrix::new([[0.6]]),
+            Matrix::new([[-1.5]]),
+            Vector::new([0.25]),
+        );
+        rounded_agree(
+            Matrix::new([[0.6, -0.8], [0.8, 0.6]]),
+            Matrix::new([[0.5, 1.5], [-2.0, 0.25]]),
+            Vector::new([0.1, -0.7]),
+        );
+        rounded_agree(
+            Matrix::new([[0.6, -0.8, 0.1], [0.8, 0.6, 0.0], [0.3, 0.0, 1.0]]),
+            Matrix::new([[0.5, 1.5, 0.0], [-2.0, 0.25, 1.0], [0.0, 0.5, -1.0]]),
+            Vector::new([0.1, -0.7, 0.3]),
+        );
+        // Subnormal results are rounded once, as the checked ones are.
+        let x = Matrix::new([[1e-160, 0.0], [0.0, 1.0]]);
+        assert_eq!(Ok(x.rounded_mul(&x)), x.checked_mul(&x));
+        assert!(x.rounded_mul(&x)[(0, 0)] > 0.0);
+        assert!(matches!(
+            Matrix::new([[1.0, 2.0], [2.0, 4.0]]).rounded_inverse(),
+            Err(Error::Singular { .. })
+        ));
+    }
+
+    #[test]
+    fn the_operator_norm_is_the_largest_singular_value_in_every_dimension() {
+        assert_eq!(Matrix::new([[-3.0]]).operator_norm(), 3.0);
+        assert_eq!(Matrix::new([[0.0, 2.0], [-1.0, 0.0]]).operator_norm(), 2.0);
+        let rotation = Matrix::new([[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]);
+        assert_eq!(rotation.rounded_scale(5.0).operator_norm(), 5.0);
+        // A rank-1 matrix u vᵀ has the norm |u|·|v|: (3, 4)·(1, 0) → 5.
+        let outer = Matrix::new([[3.0, 0.0], [4.0, 0.0]]);
+        assert!((outer.operator_norm() - 5.0).abs() < 1e-15);
+        let general = Matrix::new([[1.0, 2.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.5]]);
+        // ‖[[1, 2], [0, 1]]‖₂ = 1 + √2.
+        assert!((general.operator_norm() - (1.0 + 2.0_f64.sqrt())).abs() < 1e-14);
+        // Scaled by a power of two at either end of the range, the norm scales exactly.
+        for k in [-1060, -600, 600, 1000] {
+            let scaled = general.map(|x| scale2(x, k));
+            assert_eq!(
+                scaled.operator_norm(),
+                scale2(general.operator_norm(), k),
+                "{k}"
+            );
+        }
+        assert_eq!(Matrix::<f64, 3>::zero().operator_norm(), 0.0);
+        assert!(Matrix::new([[f64::NAN]]).operator_norm().is_nan());
+        assert_eq!(
+            Matrix::new([[f64::INFINITY, 0.0], [0.0, 1.0]]).operator_norm(),
+            f64::INFINITY
+        );
     }
 }

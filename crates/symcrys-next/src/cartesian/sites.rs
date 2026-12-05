@@ -15,7 +15,7 @@ use crate::op::{Magnetic, NonMagnetic};
 use crate::tolerances::{Directions, Tolerance};
 
 /// The Cartesian operations of each setting of a group as a Cartesian group.
-type Groups<T> = Box<[CartesianGroup<T>]>;
+type Groups<T> = Box<[CartesianGroup<3, T>]>;
 
 static CLASSES: Cache<CrystalClass, Groups<NonMagnetic>> = Cache::new();
 static MAGNETIC: Cache<MagneticPointGroup, Groups<Magnetic>> = Cache::new();
@@ -24,7 +24,7 @@ const CATALOGUE: &str =
     "the Cartesian operations of a setting of the catalogue are an orthogonal group";
 
 impl Setting<CrystalClass> {
-    fn cartesian_group(self) -> &'static CartesianGroup<NonMagnetic> {
+    fn cartesian_group(self) -> &'static CartesianGroup<3, NonMagnetic> {
         let all = CLASSES.get(self.key(), |class| {
             class
                 .settings()
@@ -66,7 +66,7 @@ impl Setting<CrystalClass> {
         self,
         direction: Vector<f64, 3>,
         tolerance: Tolerance<Directions>,
-    ) -> Result<CartesianSiteSymmetry> {
+    ) -> Result<CartesianSiteSymmetry<3>> {
         self.cartesian_group().site_symmetry(&direction, tolerance)
     }
 
@@ -81,7 +81,7 @@ impl Setting<CrystalClass> {
         self,
         direction: Vector<f64, 3>,
         tolerance: Tolerance<Directions>,
-    ) -> Result<Vec<CartesianOrbitEntry>> {
+    ) -> Result<Vec<CartesianOrbitEntry<3>>> {
         self.cartesian_group().orbit(&direction, tolerance)
     }
 
@@ -120,7 +120,7 @@ impl Setting<CrystalClass> {
 }
 
 impl Setting<MagneticPointGroup> {
-    fn cartesian_group(self) -> &'static CartesianGroup<Magnetic> {
+    fn cartesian_group(self) -> &'static CartesianGroup<3, Magnetic> {
         let all = MAGNETIC.get(self.key(), |group| {
             group
                 .settings()
@@ -145,7 +145,7 @@ impl Setting<MagneticPointGroup> {
         self,
         direction: Vector<f64, 3>,
         tolerance: Tolerance<Directions>,
-    ) -> Result<CartesianSiteSymmetry> {
+    ) -> Result<CartesianSiteSymmetry<3>> {
         self.cartesian_group().site_symmetry(&direction, tolerance)
     }
 
@@ -158,7 +158,7 @@ impl Setting<MagneticPointGroup> {
         self,
         direction: Vector<f64, 3>,
         tolerance: Tolerance<Directions>,
-    ) -> Result<Vec<CartesianOrbitEntry>> {
+    ) -> Result<Vec<CartesianOrbitEntry<3>>> {
         self.cartesian_group().orbit(&direction, tolerance)
     }
 }

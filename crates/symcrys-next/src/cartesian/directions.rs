@@ -7,14 +7,12 @@
 use std::convert::Infallible;
 
 use super::group::CartesianGroup;
-use super::operation::{IDENTITY, Rows, distance, mul, transpose};
+use super::operation::projector;
 use crate::error::{Error, Result};
 use crate::group::action;
-use crate::math::Vector;
+use crate::math::{Matrix, Vector};
 use crate::op::{TimeReversal, time_reversal_product};
-use crate::tolerances::{
-    Directions, EXACT_PRODUCT_MATCH, FIXED_SPACE_MATCH, JACOBI_SETTLED, JACOBI_SWEEPS, Tolerance,
-};
+use crate::tolerances::{Directions, EXACT_PRODUCT_MATCH, FIXED_SPACE_MATCH, Tolerance};
 
 /// The site symmetry of a Cartesian direction in a caller's group or in a setting of the
 /// catalogue ([`Setting::site_symmetry_with`](crate::Setting::site_symmetry_with)).
@@ -22,13 +20,13 @@ use crate::tolerances::{
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
-pub struct CartesianSiteSymmetry {
+pub struct CartesianSiteSymmetry<const N: usize> {
     /// The 0-based indices of the elements in
     /// [`exact_operations`](CartesianGroup::exact_operations) that fix the direction, ascending;
     /// for a setting the indices of its [`operations`](crate::Setting::operations).
     pub operations: Vec<usize>,
     /// The unit vector of the direction set onto the symmetry element it lies on.
-    pub direction: Vector<f64, 3>,
+    pub direction: Vector<f64, N>,
     /// The order of the group divided by the order of the site symmetry.
     pub multiplicity: usize,
     /// Whether every operation of the site symmetry is the identity, with or without time
@@ -41,98 +39,58 @@ pub struct CartesianSiteSymmetry {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
-pub struct CartesianOrbitEntry {
+pub struct CartesianOrbitEntry<const N: usize> {
     /// The image of the direction set onto its element, a unit vector.
-    pub image: Vector<f64, 3>,
+    pub image: Vector<f64, N>,
     /// The 0-based indices of the elements in
     /// [`exact_operations`](CartesianGroup::exact_operations) that map the direction onto it,
     /// ascending; for a setting the indices of its [`operations`](crate::Setting::operations).
     pub operations: Vec<usize>,
 }
 
-/// The largest singular value of a matrix, ‖M‖₂: the square root of the largest eigenvalue of `MᵀM`,
-/// by Jacobi rotations.
-pub(crate) fn operator_norm(m: &Rows) -> f64 {
-    let mut a = mul(&transpose(m), m);
-    for _ in 0..JACOBI_SWEEPS {
-        let off = a[0][1].abs() + a[0][2].abs() + a[1][2].abs();
-        if off == 0.0 || off <= JACOBI_SETTLED * (a[0][0].abs() + a[1][1].abs() + a[2][2].abs()) {
-            break;
-        }
-        for (p, q) in [(0, 1), (0, 2), (1, 2)] {
-            if a[p][q] == 0.0 {
-                continue;
-            }
-            let theta = (a[q][q] - a[p][p]) / (2.0 * a[p][q]);
-            let sign = if theta < 0.0 { -1.0 } else { 1.0 };
-            let t = sign / (theta.abs() + (theta * theta + 1.0).sqrt());
-            let c = 1.0 / (t * t + 1.0).sqrt();
-            let s = t * c;
-            for row in &mut a {
-                let (akp, akq) = (row[p], row[q]);
-                row[p] = c * akp - s * akq;
-                row[q] = s * akp + c * akq;
-            }
-            for k in 0..3 {
-                let (apk, aqk) = (a[p][k], a[q][k]);
-                a[p][k] = c * apk - s * aqk;
-                a[q][k] = s * apk + c * aqk;
-            }
-        }
-    }
-    a[0][0].max(a[1][1]).max(a[2][2]).max(0.0).sqrt()
-}
-
-/// The projector onto the fixed space of an element of a group of `order` elements: the mean of its
-/// powers, zero for the inversion and the rotoinversions.
-fn projector(w: &Rows, order: usize) -> Rows {
-    let mut powers = vec![IDENTITY];
+/// The order of an element of a group of `order` elements: the least k with wᵏ = 1.
+fn element_order<const N: usize>(w: &Matrix<f64, N>, order: usize) -> usize {
+    let identity = Matrix::identity();
+    let mut k = 1;
     let mut p = *w;
-    while distance(&p, &IDENTITY) >= FIXED_SPACE_MATCH {
-        powers.push(p);
-        assert!(
-            powers.len() <= order,
-            "an element of a group has an order dividing it"
-        );
-        p = mul(&p, w);
+    while p.max_deviation(&identity) >= FIXED_SPACE_MATCH {
+        k += 1;
+        assert!(k <= order, "an element of a group has an order dividing it");
+        p = p.rounded_mul(w);
     }
-    #[allow(clippy::cast_precision_loss)]
-    let weight = 1.0 / powers.len() as f64;
-    std::array::from_fn(|i| {
-        std::array::from_fn(|j| powers.iter().map(|m| m[i][j]).sum::<f64>() * weight)
-    })
-}
-
-fn apply(m: &Rows, v: &[f64; 3]) -> [f64; 3] {
-    std::array::from_fn(|i| m[i][0] * v[0] + m[i][1] * v[1] + m[i][2] * v[2])
+    k
 }
 
 /// The unit vector of a direction of a caller.
-fn unit_direction(direction: &Vector<f64, 3>) -> Result<[f64; 3]> {
+fn unit_direction<const N: usize>(direction: &Vector<f64, N>) -> Result<Vector<f64, N>> {
     let operation = "Cartesian direction";
     if !direction.is_finite() {
         return Err(Error::NotFinite { operation });
     }
-    if direction.components().iter().all(|&x| x == 0.0) {
+    if direction.is_zero() {
         return Err(Error::ZeroVector { operation });
     }
-    Ok(*direction.normalize()?.components())
+    direction.normalize()
 }
 
-impl<T: TimeReversal> CartesianGroup<T> {
+impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     /// The symmetry elements: the whole space and the fixed space of each element, once each, with
     /// the elements that fix them pointwise.
-    fn symmetry_elements(&self) -> Vec<(Rows, Vec<usize>)> {
+    fn symmetry_elements(&self) -> Vec<(Matrix<f64, N>, Vec<usize>)> {
         let ops = self.exact_operations();
-        let mut projectors = vec![IDENTITY];
+        let mut projectors = vec![Matrix::identity()];
         for op in ops {
-            let p = projector(op.matrix().rows(), ops.len());
-            if p.iter().flatten().all(|x| x.abs() < FIXED_SPACE_MATCH) {
+            let p = projector(op.matrix(), element_order(op.matrix(), ops.len()));
+            if p.rows()
+                .iter()
+                .flatten()
+                .all(|x| x.abs() < FIXED_SPACE_MATCH)
+            {
                 continue;
             }
             if !projectors
                 .iter()
-                .any(|q| distance(&p, q) < FIXED_SPACE_MATCH)
+                .any(|q| p.max_deviation(q) < FIXED_SPACE_MATCH)
             {
                 projectors.push(p);
             }
@@ -142,7 +100,7 @@ impl<T: TimeReversal> CartesianGroup<T> {
             .map(|p| {
                 let Ok(fixing) = action::stabiliser(ops, |op| {
                     Ok::<_, Infallible>(
-                        distance(&mul(op.matrix().rows(), &p), &p) < FIXED_SPACE_MATCH,
+                        op.matrix().rounded_mul(&p).max_deviation(&p) < FIXED_SPACE_MATCH,
                     )
                 });
                 (p, fixing)
@@ -180,9 +138,9 @@ impl<T: TimeReversal> CartesianGroup<T> {
     /// operations from the group made exact.
     pub fn site_symmetry(
         &self,
-        direction: &Vector<f64, 3>,
+        direction: &Vector<f64, N>,
         tolerance: Tolerance<Directions>,
-    ) -> Result<CartesianSiteSymmetry> {
+    ) -> Result<CartesianSiteSymmetry<N>> {
         let v = unit_direction(direction)?;
         self.check_direction_tolerance(tolerance)?;
         Ok(self.site_of_unit(&v, tolerance))
@@ -190,20 +148,21 @@ impl<T: TimeReversal> CartesianGroup<T> {
 
     fn site_of_unit(
         &self,
-        v: &[f64; 3],
+        v: &Vector<f64, N>,
         tolerance: Tolerance<Directions>,
-    ) -> CartesianSiteSymmetry {
-        let mut best: Option<(Vec<usize>, f64, [f64; 3])> = None;
+    ) -> CartesianSiteSymmetry<N> {
+        let mut best: Option<(Vec<usize>, f64, Vector<f64, N>)> = None;
         for (p, fixing) in self.symmetry_elements() {
-            let projected = apply(&p, v);
+            let projected = p.rounded_apply(v);
             // An element perpendicular to v holds no direction near it.
-            if projected.iter().all(|&x| x == 0.0) {
+            if projected.is_zero() {
                 continue;
             }
             // The scaled norm of the difference: squares of distances such as 10⁻²⁰⁰ would
             // underflow to zero and set the direction onto an element it is far from.
-            let d = Vector::<f64, 3>::new(std::array::from_fn(|i| v[i] - projected[i]))
-                .norm()
+            let d = v
+                .checked_sub(&projected)
+                .and_then(|d| d.norm())
                 .expect("the difference of two directions of length at most 1 has a finite norm");
             if d >= tolerance.value() {
                 continue;
@@ -217,14 +176,15 @@ impl<T: TimeReversal> CartesianGroup<T> {
         }
         let (operations, _, projected) = best.expect("the whole space is at distance 0");
         let ops = self.exact_operations();
-        let direction = Vector::new(projected)
+        let direction = projected
             .normalize()
             .expect("a direction set onto its element is not zero");
+        let identity = Matrix::identity();
         CartesianSiteSymmetry {
             multiplicity: ops.len() / operations.len().max(1),
             general: operations
                 .iter()
-                .all(|&i| distance(ops[i].matrix().rows(), &IDENTITY) < FIXED_SPACE_MATCH),
+                .all(|&i| ops[i].matrix().max_deviation(&identity) < FIXED_SPACE_MATCH),
             operations,
             direction,
         }
@@ -245,20 +205,20 @@ impl<T: TimeReversal> CartesianGroup<T> {
     /// checked closed to 10⁻⁹ when it is made.
     pub fn orbit(
         &self,
-        direction: &Vector<f64, 3>,
+        direction: &Vector<f64, N>,
         tolerance: Tolerance<Directions>,
-    ) -> Result<Vec<CartesianOrbitEntry>> {
+    ) -> Result<Vec<CartesianOrbitEntry<N>>> {
         let v = unit_direction(direction)?;
         self.check_direction_tolerance(tolerance)?;
         let site = self.site_of_unit(&v, tolerance);
         let ops = self.exact_operations();
         let product = |a: usize, b: usize| {
-            let m = mul(ops[a].matrix().rows(), ops[b].matrix().rows());
+            let m = ops[a].matrix().rounded_mul(ops[b].matrix());
             let t = time_reversal_product(ops[a].time_reversal(), ops[b].time_reversal());
             (0..ops.len())
                 .find(|&k| {
                     ops[k].time_reversal() == t
-                        && distance(ops[k].matrix().rows(), &m) < EXACT_PRODUCT_MATCH
+                        && ops[k].matrix().max_deviation(&m) < EXACT_PRODUCT_MATCH
                 })
                 .expect("the group made exact is closed under products")
         };
@@ -268,12 +228,9 @@ impl<T: TimeReversal> CartesianGroup<T> {
         Ok(cosets
             .into_iter()
             .map(|(representative, coset)| {
-                let image = apply(
-                    ops[representative].matrix().rows(),
-                    site.direction.components(),
-                );
+                let image = ops[representative].matrix().rounded_apply(&site.direction);
                 CartesianOrbitEntry {
-                    image: Vector::new(image)
+                    image: image
                         .normalize()
                         .expect("the image of a unit vector is not zero"),
                     operations: coset,

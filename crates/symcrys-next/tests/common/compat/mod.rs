@@ -186,9 +186,9 @@ pub fn integer_matrix<const N: usize>(v: &Value) -> Result<[[i64; N]; N], Answer
 /// The group of a caller's Cartesian operations for `siteSymmetryOf` and `orbitOf`, made with the
 /// tolerance of the options.
 pub fn directions_group<T: symcrys_next::TimeReversal>(
-    ops: &[CartesianOp<T>],
+    ops: &[CartesianOp<3, T>],
     options: &Value,
-) -> Result<CartesianGroup<T>, Answer> {
+) -> Result<CartesianGroup<3, T>, Answer> {
     Ok(CartesianGroup::new(ops, tolerance(options)?)?)
 }
 
@@ -315,7 +315,7 @@ pub fn check_unitary(records: &[Value]) -> Result<(), Answer> {
 
 /// A caller's Cartesian operations, the field `cartesian` of each record `{ matrix, cartesian }`,
 /// none with time reversal.
-pub fn cartesian_operations(v: &Value) -> Result<Vec<CartesianOp>, Answer> {
+pub fn cartesian_operations(v: &Value) -> Result<Vec<CartesianOp<3>>, Answer> {
     let records = list(v)?;
     check_unitary(records)?;
     records
@@ -330,7 +330,7 @@ pub fn cartesian_operations(v: &Value) -> Result<Vec<CartesianOp>, Answer> {
 }
 
 /// The group of a caller's Cartesian operations, made with the tolerance of the options.
-pub fn cartesian_group(operations: &Value, options: &Value) -> Result<CartesianGroup, Answer> {
+pub fn cartesian_group(operations: &Value, options: &Value) -> Result<CartesianGroup<3>, Answer> {
     Ok(CartesianGroup::new(
         &cartesian_operations(operations)?,
         tolerance(options)?,

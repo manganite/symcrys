@@ -27,7 +27,7 @@ fn raw(rank: TensorRank) -> Vec<f64> {
         .collect()
 }
 
-fn orthogonal(m: [[f64; 3]; 3]) -> OrthogonalMatrix {
+fn orthogonal(m: [[f64; 3]; 3]) -> OrthogonalMatrix<3> {
     OrthogonalMatrix::new(m, Tolerance::<Operations>::default()).unwrap()
 }
 

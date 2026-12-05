@@ -154,7 +154,7 @@ impl Tensor {
     ///
     /// [`Error::OutOfRange`] for a component beyond `f64::MAX`, or one that is not zero and
     /// underflows to zero.
-    pub fn rotated(&self, matrix: &OrthogonalMatrix) -> Result<Self> {
+    pub fn rotated(&self, matrix: &OrthogonalMatrix<3>) -> Result<Self> {
         let sign = if self.spec.kind() == TensorKind::Axial && !matrix.is_proper() {
             -1.0
         } else {
