@@ -58,8 +58,8 @@ request. There is no folder of decision records: reasons live in issues and pull
 
 ## Literature and sources
 
-- `references/` and `tests/pins/` are the test oracle. Tables are not derived again from the
-  primary PDFs unless the maintainer asks for it.
+- `references/` is the test oracle; `tests/pins/` is a regression test of results (`GUIDE.md` §6).
+  Tables are not derived again from the primary PDFs unless the maintainer asks for it.
 - The handling of literature is that of symcrys: its `CLAUDE.md`, "Literature and sources" (the
   Zotero collection, the sources to consult before a question of convention or group theory, where
   each source is and how its printed pages are counted, how print is read). A source cited here for
@@ -88,17 +88,22 @@ which it is accepted, built on the systematics of `GUIDE.md` §10.
   way.
 - **A question that would change the plan, a rule or a convention stops the item.** It goes to the
   maintainer with the options and a recommendation; work on the item resumes with the answer.
+  Items that do not depend on the question go on.
 - **The goal before the details.** The independent review (below) checks first that the change
   keeps the systematics and the invariants of `GUIDE.md` §10 (one core generic in the dimension,
   point groups first, linear and affine questions apart, no duplicates, nothing because symcrys
   does it so), then its correctness in detail. A difference from symcrys alone is no finding.
-- **Architecture tests** (`tests/architecture.rs`, `GUIDE.md` §10) are a gate. An entry of their
-  allowlist is added or kept only with the maintainer's consent, with its mathematical reason.
-- **Checkpoints.** At the end of each phase the audits of the epic run again with their recorded
-  briefs: whether the core is generic in the dimension, whether point groups and groups with
-  translations are kept apart, and what in the crate is shaped by symcrys. Their figures (lines
-  specific to a dimension or a family, entries of the allowlist, justifications by symcrys) go to
-  the epic. The next phase begins on the maintainer's OK.
+- **Architecture tests** (`tests/architecture.rs`, `GUIDE.md` §10) run in the gate `test` once they
+  exist (item 0.1 of the plan). A permanent entry of their allowlist is added only with the
+  maintainer's consent, with its mathematical reason. Temporary entries are those of the first
+  allowlist, each with the item that removes it; none is added later. An item removes its
+  entries; removing an entry needs no consent.
+- **Checkpoints.** Before the first phase and at the end of each phase, independent read-only agents
+  run the audits of the epic with their recorded briefs: whether the core is generic in the
+  dimension, whether point groups and groups with translations are kept apart, and what in the crate
+  is shaped by symcrys. Their figures (lines specific to a dimension or a family, entries of the
+  allowlist, justifications by symcrys) go to the epic. The next phase begins on the maintainer's
+  OK.
 
 ## Making a change
 
@@ -112,8 +117,9 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   for it, not where it came from ("what the review found", "before", "on 0.1.0"); a bare `(#N)` in
   a comment may name the issue. Once the mark of a test is removed, so is every note about it.
 - **A new public function** goes into the generic layer it belongs to (`GUIDE.md` §10), not into a
-  family. It gets a test against print or an independent derivation calibrated against print, and
-  an entry in `CHANGELOG.md`; the pins of symcrys are a regression test, not its oracle.
+  family, unless its mathematics belongs to one family or dimension. It gets a test against print or
+  an independent derivation calibrated against print, and an entry in `CHANGELOG.md`; the pins of
+  symcrys are a regression test, not its oracle.
 - **A difference in a computed result from symcrys** gets its entry in `tests/pins/DEVIATIONS.md`
   and a test that shows it, in the same pull request.
 
@@ -145,11 +151,12 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
 - **Merging.** A pull request that implements an item of the plan (except the switchover), or that
   fixes a bug of `crates/symcrys-next` (its code, tests or benchmarks) recorded in an issue or adds
   the marked test of such a bug, is merged by Claude once CI is green on a branch up to date with
-  `main`, the architecture tests pass without a new entry in their allowlist, and every finding of
-  the independent review is fixed; Claude reports it to the maintainer afterwards. It waits for the
-  maintainer's OK instead when a finding is answered rather than fixed, when it raises a question of
-  convention or design or leaves something open, when it changes the allowlist of the architecture
-  tests, when it adds or updates a dependency that the epic has not decided, or when it changes
+  `main`, the architecture tests pass (once they exist) without a new permanent entry in their
+  allowlist, and every finding of the independent review is fixed; Claude reports it to the
+  maintainer afterwards. It waits for the maintainer's OK instead when a finding is answered rather
+  than fixed, when it raises a question of convention or design or leaves something open, when it
+  adds or changes an entry of the allowlist of the architecture tests (removing one is part of an
+  item), when it adds or updates a dependency that the epic has not decided, or when it changes
   `GUIDE.md`, `docs/conventions.md` or this file beyond a decision recorded in the epic or the
   issue. Every other pull request (the switchover, process, rules, releases, dependency updates) is
   merged only on the maintainer's explicit OK.

@@ -14,7 +14,7 @@ bypassed. How work in this repository is done is in [`CLAUDE.md`](CLAUDE.md).
   display names in other languages stay in the applications.
 - **Symmetry only.** Applications of the results (second-harmonic source terms, laboratory
   geometry, simulation) are not part of the crate.
-- It is a library in its own right: usable without any particular application, built for every
+- It is a library in its own right: usable without any particular application, designed for every
   family of crystallographic groups in one, two and three dimensions (§10), English throughout
   (identifiers, comments, documentation, commit messages).
 - **The domain is that of the International Tables** (§2). The TypeScript and Python library
@@ -37,10 +37,12 @@ bypassed. How work in this repository is done is in [`CLAUDE.md`](CLAUDE.md).
 - **One convention: ITC.** Conventions, symbols and nomenclature follow the _International Tables
   for Crystallography_: Vol. A for the point groups and the groups with a lattice of full rank,
   Vol. E for the groups with a lattice of lower rank (frieze, rod and layer groups), Vol. D for the
-  magnetic point groups and property tensors. Where ITC has no tables (the magnetic groups with
-  translations, the groups of one dimension), the tables of D. B. Litvin, _Magnetic Space Groups_
-  (2007), are the print source; they follow the format and content of ITC. There is no other
-  convention and no option to choose one.
+  magnetic point groups and property tensors, and ITA 2016 Ch. 3.6 for the magnetic groups of
+  every family. Where ITC gives a group only by reference to tables outside it (the magnetic
+  groups with translations, the groups of one dimension), those tables are the print source:
+  D. B. Litvin, _Magnetic Group Tables_ (2013), and its predecessor _Magnetic Space Groups_ (2007)
+  for the magnetic space groups of one, two and three dimensions. There is no other convention
+  and no option to choose one.
 - **Reference edition:** ITA 6th ed. (2016). Exception: what comes from the space-group tables
   (Ch. 2.3) is anchored in the 5th ed. (2006, Part 7).
 - **The conventions** (frames, settings, symbols, keys, tolerances) are decided in this repository
@@ -52,7 +54,8 @@ bypassed. How work in this repository is done is in [`CLAUDE.md`](CLAUDE.md).
   the API; an application whose frame, setting or symbol differs from ITC converts in the
   application.
 - **Settings are those ITC prints.** A setting is selected by its ITC symbol, with its index as a
-  second handle.
+  second handle. A setting of a point group whose operations ITC prints as the linear parts of a
+  group of another family counts as printed (the reflection x,ȳ of `p11m`, ITC Vol. E p. 35).
 - **Signs of axes:** the axis of an operation (for a reflection, its normal) carries the sign of
   its Seitz symbol (ITA 2016 § 1.4.2), in every entry point.
 - **Birss is a second print check**, not a source: Birss's tables are carried into the ITC frame
@@ -62,8 +65,8 @@ bypassed. How work in this repository is done is in [`CLAUDE.md`](CLAUDE.md).
 
 - **Library data are only:**
   - generators and centrings;
-  - the time-reversal assignment of a magnetic group: which of its generators, lattice
-    translations included, are combined with time reversal (§10);
+  - the time-reversal assignment of a magnetic group F(D): which of the generators of F, its
+    centring and lattice translations included, are combined with time reversal (§10);
   - vocabulary (names of crystal forms, of lattices; the Schoenflies symbol of each of the 32
     classes);
   - explicitly named convention data that cannot be derived (each one marked as such in the code).
@@ -201,8 +204,10 @@ Library code is everything in `src/` except `#[cfg(test)]` modules.
   numbers, integers near `i64::MAX`, singular matrices). The result is finite and right, or an
   error; never `inf`, `NaN`, a wrapped integer or a panic.
 - **`references/`** holds transcriptions of printed tables with source and printed page, made here
-  or copied from symcrys. A file changes only by transcription from print or by correction against
-  it; an error found in a file copied from symcrys is corrected here and reported there.
+  or copied from symcrys. Each file states its source and printed pages in its head;
+  `tests/pins/SOURCE.md` lists those copied from symcrys. A file changes only by transcription from
+  print or by correction against it; an error found in a file copied from symcrys is corrected here
+  and reported there.
 - **Where tests sit.** Unit tests are a `#[cfg(test)] mod tests` in their module. Integration tests
   in `tests/` are named by what they check, one domain per file, with shared helpers in
   `tests/common/`; their kind is given by the suffix: `_reference` re-parse print transcriptions,
@@ -217,7 +222,9 @@ Library code is everything in `src/` except `#[cfg(test)]` modules.
 
 - **Every kind of information has one place** (`CLAUDE.md`, "Where things go"); elsewhere it is
   linked, not repeated.
-- **The current state only.** Documentation, comments and rustdoc describe what holds now. How it
+- **The current state only.** Documentation, comments and rustdoc describe what holds now; the
+  rules of §10 and the conventions are the binding target, and where the code does not hold them
+  yet, the allowlist of the architecture tests and the plan of the work list it. How it
   was reached (alternatives, discussions, earlier versions) is kept in issues, pull requests,
   `CHANGELOG.md` and git.
 - **Neutral wording.** Rules and documentation state what holds, not who said it or when: no names
@@ -254,8 +261,11 @@ and §5.
 
 ### The systematics of the groups
 
-The crate is organised by the systematics of the crystallographic groups, not by dimension, not by
-family and not by the API of a predecessor. Every module, type and algorithm has its place in it.
+The crate is organised by the systematics of the crystallographic groups: its algorithms and types
+by what they compute, not by dimension, not by family and not by the API of a predecessor; its
+public surface by family (below). Every module, type and algorithm has its place in it. These
+rules are binding for every change; where the code does not hold them yet, the allowlist of the
+architecture tests and the plan of the work (`CLAUDE.md`) list it, and no change adds to it.
 
 - **A family is given by three things:** the dimension N of the space (1 ≤ N ≤ 3), the rank r of its
   lattice of translations (0 ≤ r ≤ N), and whether its operations carry time reversal. A group of
@@ -265,12 +275,13 @@ family and not by the API of a predecessor. Every module, type and algorithm has
 
   | N \ r | 0: point groups    | 1               | 2               | 3                |
   | ----- | ------------------ | --------------- | --------------- | ---------------- |
-  | 1     | 2 (1, m)           | 2 space groups  |                 |                  |
+  | 1     | 2                  | 2 space groups  |                 |                  |
   | 2     | 10 plane point gr. | 7 frieze groups | 17 plane groups |                  |
   | 3     | 32 crystal classes | 75 rod groups   | 80 layer groups | 230 space groups |
 
-  Each family has its magnetic superfamily (below). A family is added by data and conventions; it
-  needs no algorithm of its own.
+  Each group F of a family has its magnetic superfamily (below), so that each family has a
+  magnetic family beside it (ITA 2016 Table 3.6.2.1, p. 853). A family is added by data and
+  conventions; it needs no algorithm of its own.
 - **One core, generic in the dimension.** Arithmetic, operations, groups, lattices of translations
   of every rank, changes of coordinates and every analysis exist once, generic over `N` and over the
   lattice, and are the same code for every family. Code specific to a dimension exists only where
@@ -279,12 +290,13 @@ family and not by the API of a predecessor. Every module, type and algorithm has
   with its reason, in the allowlist of the architecture tests.
 - **Point groups first.** A point group is the case r = 0: a finite matrix group in a basis, its
   type the geometric crystal class (ITA 2016 § 1.3.4.2, p. 33). A group with translations is built
-  from a point group, a lattice and translation parts; its point group is the image of the
+  from a point group, a lattice and translation parts. Its point group is the image of the
   homomorphism (W, w) ↦ W, isomorphic to the group modulo its translations, with the one-to-one
-  correspondence between the operations of the point group and the cosets of the translations (ITA
-  2016 § 1.3.3, pp. 28–30). Nothing is derived the other way: no point group is obtained from a
-  group with translations by dropping them, and no point operation turns into an affine one except
-  where a group with translations is built.
+  correspondence between the operations of the point group and the cosets of the translations
+  (ITA 2016 § 1.3.3, pp. 28–30); it is computed by that map and identified as a setting of a point
+  group of the catalogue. Nothing of a point group of the catalogue (its key, data, settings,
+  positions, forms, symbols) is derived from a group with translations, and no point operation
+  turns into an affine one except where a group with translations is built.
 - **Linear and affine questions.** Directions, faces, crystal forms, tensors and magnetic moments
   are questions of the linear parts: a point group answers them, and a group with translations
   answers them through its point group. Points, site symmetry, orbits of points, Wyckoff
@@ -292,33 +304,41 @@ family and not by the API of a predecessor. Every module, type and algorithm has
   algorithm for every rank of lattice, r = 0 included: the Wyckoff positions of a point group are
   points (ITA 2016 Table 3.2.3.2), its faces and face forms a linear question.
 - **One engine for orbits and stabilisers**, generic over what the group acts on (directions,
-  faces, points, later lines and planes): the same law of cosets holds for all of them (ITC Vol. E
-  § 5.2.1, p. 395). The site symmetry of a point in a group with translations consists of affine
+  faces, points, lines, planes): the orbit–stabilizer theorem holds for every action (ITA 2016
+  § 1.1.7, p. 9). The site symmetry of a point in a group with translations consists of affine
   operations; their linear parts form a point group.
-- **Magnetic groups.** The magnetic superfamily of a group F (Litvin 2007, § 1.2) consists of F, the
-  grey group F1′ and the groups F(D) = D + (F − D)1′ for the subgroups D of index 2 of F, D with the
-  translations of F (type III) or with half of them (type IV, with anti-translations). Point
-  groups have types I to III only. A magnetic group is given by F and the time-reversal assignment
-  of its generators (§3). Its relations are computed maps, never data: the family group F
-  (time reversal dropped), the unitary subgroup D, the magnetic point group (W, w, θ) ↦ (W, θ)
-  (grey for type IV), and the magnetic site symmetry; a magnetic moment at a position is the form
-  of an axial time-odd vector under the site symmetry.
-- **No duplicates.** One key type per family and one key per group type; a group that appears in
-  another family's orientation is a setting, not a key of its own (the point groups of the frieze
-  groups are settings of the plane point groups). One algorithm per question.
+- **Magnetic groups.** The magnetic superfamily of a crystallographic group F of any family
+  consists of F, the grey group F1′ and the groups F(D) = D + (F − D)1′ for the subgroups D of
+  index 2 of F, D with the translations of F (equi-translational) or with half of them
+  (equi-class, with anti-translations); the reduced superfamily keeps one group of each class of
+  affinely equivalent pairs (F, D), and its groups are the magnetic group types (ITA 2016
+  § 3.6.2.1, p. 852; types I, II, III and IV in the terms of Shubnikov groups). Point groups have
+  types I to III only. A group F1′ is given by F; a group F(D) by F and the time-reversal
+  assignment of the generators of F (§3). Its relations are computed maps, never data: the family
+  group F (time reversal dropped), the unitary subgroup D, the magnetic point group
+  (W, w, θ) ↦ (W, θ), grey for type IV, and the magnetic site symmetry; a magnetic moment at a
+  position is the form of an axial time-odd vector under the site symmetry.
+- **No duplicates.** One key per group type, in the key type of its family (a subset that ITC names
+  may have a key type of its own that converts into the family's, as the black-and-white point
+  groups into the magnetic point groups); a group that appears in the orientation of another
+  family is a setting, not a key of its own (the point groups of the frieze groups are settings of
+  the plane point groups). One algorithm per question.
 - **Keys carry their family.** A Hermann–Mauguin symbol names a group only with its family (the
   rod and frieze groups share `p1`, `p211`, `p11m`, ITC Vol. E § 1.2.3, p. 7).
 - **The public surface is organised by family.** The generic types and analyses (operations,
   groups, lattices, changes of coordinates, settings, site symmetry, orbits, Wyckoff positions,
   forms, tensors, tolerances, errors) have one path at the crate root; each family has a module
-  with its key type and its data (point groups of each dimension, frieze, plane, and later line,
-  rod, layer and space groups), the magnetic families beside them. The layers are private
+  with its key type and its data (the point groups of each dimension, the frieze and plane groups,
+  and every family added), the magnetic families beside them. The layers are private
   modules, so that every public item has exactly one public path.
-- **Architecture tests** (`tests/architecture.rs`) enforce what can be checked by the text of the
-  code: no analysis written for one dimension or one family, no matrix or vector of fixed size
-  outside `math` and the boundary of the API, no conversion of a point operation into an affine
-  one, no justification of behaviour by symcrys. An exception is an entry of their allowlist with
-  its mathematical reason; how the allowlist changes is a rule of the process (`CLAUDE.md`).
+- **Architecture tests** (`tests/architecture.rs`, part of the gate `test`) enforce what the text of
+  the code shows: no analysis written for one dimension or one family, no matrix or vector of
+  fixed size outside `math` and the boundary of the API, no conversion of a point operation into
+  an affine one, no justification of behaviour by symcrys. Their patterns are stated in the
+  documentation of the test. An exception is an entry of their allowlist, of one of two kinds:
+  permanent, with its mathematical reason (a cross product, Miller–Bravais indices), or
+  temporary, with the item of the plan that removes it; how the allowlist changes is a rule of the
+  process (`CLAUDE.md`).
 
 ### Rules of the code
 
@@ -371,9 +391,9 @@ family and not by the API of a predecessor. Every module, type and algorithm has
   is upper case where it is the first letter of the symbol or the first letter after `Bar`, `Over`
   or `P` (`MBar3M`, `_4Mm`, `_4POverMmmP`).
 - **Changes of coordinates are exact.** A change (P, p) is a pair of rationals; read from floating
-  point, every entry of P is a fraction (written to rounding, or the simplest within the
-  tolerance), every component of p a fraction written to rounding, and any other number is
-  refused with an error that says so. A computed shift (√2 − 1) is subtracted from the points by
+  point, every entry of P is a fraction (written to rounding, or the simplest within the tolerance),
+  every component of p a fraction written to rounding (`docs/conventions.md`), and any other number
+  is refused with an error that says so. A computed shift (√2 − 1) is subtracted from the points by
   the caller; the change itself stays a change between coordinate systems (ITA 2016 § 1.5.1).
 - **Angles are `f64` in degrees** at the API: cell parameters and the results of angles between
   directions and planes.

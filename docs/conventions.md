@@ -1,8 +1,9 @@
 # Conventions
 
 The conventions of the crate: frames, settings, symbols, keys and tolerances, each with its print
-anchor. They are decided in this repository (`GUIDE.md` §2) and worded as what holds. A convention
-the crate takes over from its predecessor symcrys is restated here, anchored in print; until it is,
+anchor. They are decided in this repository (`GUIDE.md` §2) and worded as what holds; where the
+code does not follow one yet, the plan of the work lists it (`GUIDE.md` §7). A convention the
+crate takes over from its predecessor symcrys is restated here, anchored in print; until it is,
 symcrys's `docs/conventions.md` at the version of `tests/pins/SOURCE.md` holds for its
 crystallographic content.
 
@@ -12,8 +13,10 @@ crystallographic content.
 | ----------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | Point groups, plane groups, space groups                    | ITA, 6th ed. (2016); the space-group tables in the 5th ed. (2006), Part 7     |
 | Frieze, rod and layer groups                                | ITC Vol. E, 2nd ed. (2010)                                                   |
-| Magnetic point groups, property tensors                     | ITC Vol. D, 2nd ed. (2013), Ch. 1.5 and Part 1                               |
-| Magnetic groups with translations; groups of one dimension | D. B. Litvin, _Magnetic Space Groups_ (2007), following the format of ITC    |
+| Magnetic point groups                                       | ITC Vol. D, 2nd ed. (2013), Ch. 1.5                                          |
+| Property tensors                                            | ITC Vol. D, 2nd ed. (2013), Part 1                                           |
+| Magnetic groups of every family                             | ITA 2016 Ch. 3.6, pp. 852–865                                                |
+| Tables of magnetic groups with translations; 1D groups      | D. B. Litvin, _Magnetic Group Tables_ (2013); _Magnetic Space Groups_ (2007) |
 
 ## Frieze groups
 
@@ -38,10 +41,15 @@ those printed there.
   operations of the group must keep, Euclidean in its metric; of points equally near, the least, by
   x, then by y.
 
+## Fractions written to rounding
+
+A number given in floating point is the fraction it is written to rounding when it lies within
+10⁻⁹ of a fraction with a denominator of at most 1000 (2/3 written to ten digits is 2/3).
+
 ## Magnetic groups
 
 - **Point groups** carry the symbols of ITC Vol. D Table 1.5.2.3 (pp. 111–112).
-- **Groups with translations.** Two notations exist for the groups of type IV, the
-  Opechowski–Guccione symbols (built on the family group F; Litvin 2007, § 1.3.2) and the
-  Belov–Neronova–Smirnova symbols (built on the unitary subgroup D; Litvin 2007, § 1.5). The choice
-  is made before the first family of magnetic groups with translations is added.
+- **Groups with translations.** ITA 2016 Ch. 3.6 gives the Opechowski–Guccione symbols, built on
+  the family group F (§ 3.6.2.2.4, pp. 854–855), and compares the Belov–Neronova–Smirnova symbols,
+  built on the unitary subgroup D for the groups of type IV (§ 3.6.4). The crate has no family of
+  magnetic groups with translations and no convention for their symbols.
