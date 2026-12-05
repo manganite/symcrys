@@ -197,14 +197,12 @@ pub(super) fn integer(n: i64) -> BigFraction {
 }
 
 /// The image W·x + w, exact.
-fn affine_image<const N: usize>(op: &AffineOp<N>, x: &[BigFraction; N]) -> [BigFraction; N] {
-    let w = op.linear_part().rows();
-    let shift = op.translation_part();
-    std::array::from_fn(|i| {
-        (0..N).fold(BigFraction::of(shift[i]), |s, j| {
-            s.add(&integer(w[i][j]).mul(&x[j]))
-        })
-    })
+fn affine_image_exact<const N: usize>(op: &AffineOp<N>, x: &[BigFraction; N]) -> [BigFraction; N] {
+    let w = op.linear_part().rows().map(|row| row.map(integer));
+    exact::sum(
+        &exact::image(&w, x),
+        &exact::components(op.translation_part().components()),
+    )
 }
 
 /// The lattice translation t with W·x + w + t = x; none where x − W·x − w is no lattice vector.
@@ -217,8 +215,7 @@ pub(crate) fn fixing<const N: usize>(
     x: &[BigFraction; N],
     lattice: &TranslationLattice<N>,
 ) -> Result<Option<Vector<i64, N>>> {
-    let image = affine_image(op, x);
-    let difference: [BigFraction; N] = std::array::from_fn(|i| x[i].sub(&image[i]));
+    let difference = exact::difference(x, &affine_image_exact(op, x));
     if !lattice
         .reduce_exact(difference.clone())
         .iter()
@@ -240,7 +237,7 @@ pub(crate) fn image<const N: usize>(
     x: &[BigFraction; N],
     lattice: &TranslationLattice<N>,
 ) -> [BigFraction; N] {
-    lattice.reduce_exact(affine_image(op, x))
+    lattice.reduce_exact(affine_image_exact(op, x))
 }
 
 /// The site symmetry of an exact point: every element that fixes it modulo the lattice of the
