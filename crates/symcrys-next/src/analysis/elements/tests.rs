@@ -1,6 +1,6 @@
 //! The symmetry directions are the printed sets: each set is one orbit of directions under the
 //! holohedry of its lattice, and each representative of a set carries the same elements; those of
-//! the plane are the sets ITA 2016 Table 2.1.3.1 (p. 151) prints.
+//! space and of the plane are the sets ITA 2016 Table 2.1.3.1 (p. 151) prints.
 
 use super::*;
 use crate::catalogue::{CrystalClass, LatticeAxes};
@@ -62,10 +62,12 @@ const PLANE_DIRECTIONS: &str =
     include_str!("../../../../../references/itc/vol-a-table-2.1.3.1-plane.md");
 
 /// A printed set of directions, `{[10], [01], [-1-1]}` or `[10]`: its directions in order, a `-`
-/// before a digit its sign.
-fn direction_set(cell: &str) -> Vec<[i64; 2]> {
+/// before a digit its sign; directions printed side by side in one entry (`[1-10] [110]`) are
+/// taken in turn.
+fn direction_set<const N: usize>(cell: &str) -> Vec<[i64; N]> {
     cell.trim_matches(|c| c == '{' || c == '}')
         .split(", ")
+        .flat_map(|entry| entry.split(' '))
         .map(|d| {
             let mut components = Vec::new();
             let mut sign = 1;
@@ -77,7 +79,7 @@ fn direction_set(cell: &str) -> Vec<[i64; 2]> {
                     sign = 1;
                 }
             }
-            components.try_into().expect("two components")
+            components.try_into().expect("a component per dimension")
         })
         .collect()
 }
@@ -104,12 +106,79 @@ fn the_symmetry_directions_of_the_plane_lattices_are_those_of_table_2_1_3_1() {
         let printed: Vec<Vec<[i64; 2]>> = row[2..]
             .iter()
             .filter(|cell| !cell.is_empty())
-            .map(|cell| direction_set(cell))
+            .map(|cell| direction_set::<2>(cell))
             .collect();
         let sets: Vec<Vec<[i64; 2]>> = plane_lattice_symmetry_directions(system)
             .iter()
             .map(|set| set.iter().map(|d| d.0).collect())
             .collect();
         assert_eq!(sets, printed, "{system:?}");
+    }
+}
+
+const DIRECTIONS: &str = include_str!("../../../../../references/itc/vol-a-table-2.1.3.1.md");
+
+/// The sets of directions of a system as the crate gives them.
+fn sets_of(system: CrystalSystem, rhombohedral: bool) -> Vec<Vec<[i64; 3]>> {
+    symmetry_directions(system, rhombohedral)
+        .iter()
+        .map(|set| set.iter().map(|d| d.0).collect())
+        .collect()
+}
+
+#[test]
+fn the_symmetry_directions_of_the_lattices_are_those_of_table_2_1_3_1() {
+    let rows: Vec<Vec<&str>> = DIRECTIONS
+        .lines()
+        .filter(|l| l.starts_with('|'))
+        .map(|l| l.trim_matches('|').split('|').map(str::trim).collect())
+        .collect();
+    assert_eq!(rows[0], ["Lattice", "Primary", "Secondary", "Tertiary"]);
+    assert!(rows[1].iter().all(|c| c.chars().all(|c| c == '-')));
+    assert_eq!(rows.len(), 10);
+    for row in &rows[2..] {
+        match row[0] {
+            "Triclinic" => {
+                assert_eq!(row[1], "None");
+                assert_eq!(
+                    sets_of(CrystalSystem::Triclinic, false),
+                    Vec::<Vec<[i64; 3]>>::new()
+                );
+            }
+            // The positions along a, b and c, of which only the unique axis carries an element:
+            // the print gives the unique axes b and c.
+            "Monoclinic (a)" => {
+                assert_eq!(
+                    row[1], "[010] (unique axis b) / [001] (unique axis c)",
+                    "the printed entry"
+                );
+                let sets = sets_of(CrystalSystem::Monoclinic, false);
+                assert_eq!(sets[1], [[0, 1, 0]]);
+                assert_eq!(sets[2], [[0, 0, 1]]);
+            }
+            lattice => {
+                let (system, rhombohedral) = match lattice {
+                    "Orthorhombic" => (CrystalSystem::Orthorhombic, false),
+                    "Tetragonal" => (CrystalSystem::Tetragonal, false),
+                    "Hexagonal" => (CrystalSystem::Hexagonal, false),
+                    "Rhombohedral (hexagonal axes)" => (CrystalSystem::Trigonal, false),
+                    "Rhombohedral (rhombohedral axes)" => (CrystalSystem::Trigonal, true),
+                    "Cubic" => (CrystalSystem::Cubic, false),
+                    other => panic!("no lattice {other}"),
+                };
+                let printed: Vec<Vec<[i64; 3]>> = row[1..]
+                    .iter()
+                    .filter(|cell| !cell.is_empty())
+                    .map(|cell| direction_set::<3>(cell))
+                    .collect();
+                let sets = sets_of(system, rhombohedral);
+                // The rhombohedral lattice in hexagonal axes has the primary and secondary
+                // directions of the hexagonal one; its symbols have no tertiary position.
+                assert_eq!(sets[..printed.len()], printed[..], "{lattice}");
+                if lattice != "Rhombohedral (hexagonal axes)" {
+                    assert_eq!(sets.len(), printed.len(), "{lattice}");
+                }
+            }
+        }
     }
 }
