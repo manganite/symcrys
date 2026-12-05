@@ -16,7 +16,7 @@ pub enum TensorProperty {
     Pyroelectric,
     /// Ferroaxial order, a net rotation of structural units about an axis: an axial vector, the
     /// axial toroidal moment (Jahn symbol `eV`; Gallego et al., _Acta Cryst._ A75, 438 (2019),
-    /// p. 445).
+    /// p. 440).
     Ferroaxial,
     /// Polarization linear in stress, `P_i = d_ijk T_jk`: polar, rank 3, symmetric in j, k (ITC
     /// Vol. D § 1.1.4.4.3, p. 12, and § 1.1.4.10.1, p. 24).

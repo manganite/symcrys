@@ -27,10 +27,10 @@ ITA means Vol. A, 6th edition (2016), unless the 5th edition (2006) is named.
   orientation (`32`, `-3m`), as ITC Vol. D Table 1.5.2.3 (pp. 111–112) writes the classes. In
   text an overbar is `-` before its digit (`-6m2`, `m-3m`).
 - **Magnetic point groups.** The 122 groups of types I, II and III (ITC Vol. D Table 1.2.6.12,
-  p. 66), in the order white, grey, black-and-white. A white group has the key of its class; a
-  grey group the key of its class followed by `1'` (`321'`; ITC Vol. D eq. (1.5.2.1), p. 110); a
-  black-and-white group the short symbol of ITC Vol. D Table 1.5.2.3, in the order of that table,
-  a prime written `'`.
+  p. 66), in the order white, grey, black-and-white, an order of the crate. A white group has the
+  key of its class; a grey group the key of its class followed by `1'` (`321'`; ITC Vol. D
+  eq. (1.5.2.1), p. 110); a black-and-white group the short symbol of ITC Vol. D Table 1.5.2.3, in
+  the order of that table, a prime written `'`.
 - **Which group a key names** depends on the family it is read in (`GUIDE.md` §5): `32` read as a
   magnetic point group is the white group, and a crystal without magnetic order has the grey group
   `321'` ("Tensors" below).
@@ -44,17 +44,32 @@ ITA means Vol. A, 6th edition (2016), unless the 5th edition (2006) is named.
 
 ## Symbols
 
-- **Short and full symbols** of a setting are written from its operations, one position per set
-  of symmetry directions of ITA Table 2.1.3.1 (p. 151; positions of the symbol: ITA § 2.1.3.4,
-  p. 151). A direction without symmetry has `1` (ITA 5th ed. § 2.2.4.1 (iv), p. 18). The full
-  symbol separates its positions by spaces (`2/m 2/m 2/m`, `1 2/m 1`, `p 2 m g`); a monoclinic
-  full symbol names the unique axis by its position (ITA § 2.1.3.15, p. 171). Trigonal settings
-  with hexagonal axes keep the `1` (`321`, `312`), the setting with rhombohedral axes has none
-  (`32`). The full symbol of a plane point group is its symbol with the positions spaced (`3 m 1`,
-  `2 m m`): ITA prints no other ("The full Hermann–Mauguin symbol, if different, is given below
-  the short symbol", Ch. 3.2, p. 721; Table 3.2.3.1, pp. 742–744, gives none).
-- **Schoenflies symbols** as ITA Table 3.2.3.2 prints them, subscripts inline (`C3v`, `D2d`):
-  `C3i` for `-3`. They are vocabulary, one per class, and name no orientation.
+- **Full symbols** of a setting are written from its operations, one entry per position of the
+  symbol, the positions those of the symmetry directions of ITA Table 2.1.3.1 (p. 151), separated
+  by single spaces (`2/m 2/m 2/m`, `-3 2/m 1`, `1 2/m 1`, `p 2 m g`); `1` stands for a position
+  without symmetry. A symbol whose further entries are all `1` is its first entry (`4`, `-3`,
+  `6/m`), except in the monoclinic system, whose full symbol reads along a, b, c (ITA § 2.1.3.15,
+  p. 171), and a cubic symbol leaves out a last `1` (`2 3`). They equal the full symbols of the
+  headlines of ITA Table 3.2.3.2 (pp. 745–769) where those print one. The full symbol of a plane
+  point group is its symbol with the positions spaced (`3 m 1`, `2 m m`): ITA prints no other
+  ("The full Hermann–Mauguin symbol, if different, is given below the short symbol", Ch. 3.2,
+  p. 721; Table 3.2.3.1, pp. 742–744, gives none).
+- **Short symbols** as the headlines of ITA Table 3.2.3.2 write them: the full symbol without
+  spaces, `2/m` written `m` (in the cubic system also `4/m`); a monoclinic symbol keeps `2/m` and
+  leaves out its `1`s, as "symmetry axes are suppressed as much as possible" (ITA § 2.1.3.4,
+  p. 152). A crystal class keeps the `1` that fixes the orientation with hexagonal axes (`321`,
+  `31m`, `-3m1`), and has none with rhombohedral axes (`32`). A magnetic group: that of the class
+  setting for a white group; for a black-and-white group each element with a prime where the
+  operation it names is combined with time reversal (ITC Vol. D § 1.5.2.1, p. 111); for a grey
+  group followed by `1'`. The default of a grey or black-and-white group has its key, without the
+  `1` that fixes the orientation (`321'`, `32'`), so that the default of a trigonal one and its
+  setting with rhombohedral axes have the same short symbol; the other settings keep the `1`
+  (`31m'`).
+- **Schoenflies symbols**, subscripts inline (`C3v`, `D2d`), name no orientation. Of a crystal
+  class as ITA Table 3.2.3.2 prints them, `C3i` for `-3`: vocabulary, one per class. Of a
+  magnetic group as ITC Vol. D writes them: that of the class for a white group, `S6` for `-3`;
+  `GR` for a grey group (`D4R`; Table 1.5.2.1, p. 110); `G(H)` for a black-and-white group, H the
+  class of the operations without time reversal (`D4h(D2d)`; Table 1.5.2.3, pp. 111–112).
 - **Shubnikov symbols** as ITC Vol. D Table 1.5.2.3 prints them; a grey group as Shubnikov and
   Belov, _Colored Symmetry_ (1964), pp. 113–114, write it (`3:2·1̲`).
 - **Reading** is tolerant (`GUIDE.md` §5): every spelling of print and the Schoenflies symbols
@@ -65,7 +80,8 @@ ITA means Vol. A, 6th edition (2016), unless the 5th edition (2006) is named.
 
 A setting is one orientation of a group in the basis of its conventional cell that ITC prints
 (`GUIDE.md` §2), numbered from 1; setting 1 is the ITC default. It is selected by its ITC symbol,
-with its index as a second handle; a symbol several settings share names the default.
+with its index as a second handle; a symbol several settings share names the default. The order
+of the further settings is the crate's.
 
 | Groups                                   | Settings, in the order of their indices                                                       |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -99,7 +115,7 @@ with its index as a second handle; a symbol several settings share names the def
 ## Operations and their order
 
 - **Order.** From the identity, each generator g extends the group H built so far by the cosets
-  gH, g²H, … until a power of g lies in H (ITA § 1.4.3, p. 60, Table 1.4.3.2; § 2.1.3.11 (iv),
+  gH, g²H, … until a power of g lies in H (ITA § 1.4.3, p. 60; § 2.1.3.11 (iv),
   p. 162). This gives the numbering of the general positions of ITA Table 3.2.3.2 for every
   setting it prints, and of Chapter 2.2 for every plane group.
 - **Centred plane groups** (`cm`, `c2mm`) list the (0,0)+ set, then the same sequence with the
@@ -141,12 +157,11 @@ with its index as a second handle; a symbol several settings share names the def
 
 ## Indices
 
-- **Hexagonal axes.** Planes and directions have three indices (hkl), [uvw]. Four indices are
-  (hkil) with i = −(h + k), and [UVTW] with U = (2u − v)/3, V = (2v − u)/3, T = −(U + V), W = w,
-  scaled to the smallest integers, and back u = U − T, v = V − T, w = W, reduced (Frank,
-  _Acta Cryst._ **18**, 862 (1965), Eqs. (18)–(22), p. 864; ITA gives the four indices of planes
-  only, Ch. 2.1, p. 165). The faces of the Wyckoff positions and crystal forms of a setting with
-  hexagonal axes are written with four indices, as ITA Table 3.2.3.2 prints them.
+- **Hexagonal axes.** Planes and directions have three indices (hkl), [uvw]. Four indices are (hkil)
+  with i = −(h + k), and [UVTW] with U = (2u − v)/3, V = (2v − u)/3, T = −(U + V), W = w, scaled to
+  the smallest integers, and back u = U − T, v = V − T, w = W, reduced (Frank, _Acta Cryst._ **18**,
+  862 (1965), Eqs. (18)–(22), p. 864). The faces of the Wyckoff positions and crystal forms of a
+  setting with hexagonal axes are written with four indices, as ITA Table 3.2.3.2 prints them.
 - **The zone axis** of two planes is the cross product h₁ × h₂, reduced (zone law
   hu + kv + lw = 0); its sign follows the order of the planes.
 
@@ -160,21 +175,24 @@ with its index as a second handle; a symbol several settings share names the def
   lattices by their symbols (ITA Table 1.3.4.1, p. 39; the plane: Table 2.1.1.1, p. 143). The
   first cell of each kind is convention data, as ITA defines it; the others follow by rules
   (rustdoc of `cell_transformation`). The three monoclinic cells of an `hR` lattice with one
-  centring, C₁–C₃ and A₁–A₃, are numbered by their unique axis, not as cell choices: they are equally centred, their unique axes the three
-  twofold axes of the lattice (ITA Figs. 1.5.1.9, 1.5.1.10, p. 80), where a cell choice of a
-  monoclinic lattice keeps the unique axis and changes the centring.
+  centring, C₁–C₃ and A₁–A₃, are numbered by their unique axis, not as cell choices: they are
+  centred alike, their unique axes the three twofold axes of the lattice (ITA Figs. 1.5.1.9,
+  1.5.1.10, p. 82), where a cell choice of a monoclinic lattice keeps the unique axis and changes
+  the centring. This naming is the crate's.
 
 ## Fractions written to rounding
 
 A number given in floating point is the fraction it is written to rounding when it lies within
-10⁻⁹ of a fraction with a denominator of at most 1000 (2/3 written to ten digits is 2/3).
+10⁻⁹ of a fraction with a denominator of at most 1000 (2/3 written to ten digits is 2/3). Both
+bounds are the crate's.
 
 ## Tolerances
 
 Every comparison of numbers of a caller takes a tolerance of the kind of object it compares, in
 the metric of that kind; two objects count as equal when they differ by less than the tolerance.
 A tolerance is finite, above 0 and below the bound of its kind. The default is `EPSILON` = 10⁻⁵:
-operations rounded to six decimals pass with it in any orientation.
+operations rounded to six decimals pass with it in any orientation. The kinds, their metrics, the
+bounds and the default are the crate's.
 
 | Kind            | Metric                                                        | Bound | Reason of the bound                                                                          |
 | --------------- | ------------------------------------------------------------- | ----- | -------------------------------------------------------------------------------------------- |
@@ -192,10 +210,11 @@ operations rounded to six decimals pass with it in any orientation.
 
 ## Metric of a cell
 
-The operations of a list that keep the metric of a cell are those whose integer matrix W has
-WᵀGW = G within the tolerance, measured in the Cartesian frame: the largest entry of |RᵀR − 1| for
-R = B·W·B⁻¹, so that neither the unit of the lengths nor the basis in which the cell is given
-matters. Where a basis is given with a group (the Wyckoff distances of the plane), every operation
+The operations of a list that keep the metric of a cell are those whose integer matrix W has WᵀGW =
+G within the tolerance, measured in the Cartesian frame: the largest entry of |RᵀR − 1| for R =
+B·W·B⁻¹, so that neither the unit of the lengths nor the basis in which the cell is given matters;
+this measure is the crate's. Where a basis is given with a group (the Wyckoff distances of the
+plane), every operation
 of the group must keep its metric in this measure.
 
 ## Site symmetry and Wyckoff positions of the point groups
@@ -214,7 +233,8 @@ of the group must keep its metric in this measure.
   reading order. Where ITA prints another element, the choice is convention data
   (`FIRST_POINT_EXCEPTIONS`, `FIRST_FACE_EXCEPTIONS`).
 - **Settings ITA does not print** (`2mm`, `m2m`, monoclinic unique axis a) have the positions of
-  the setting they are derived from carried into their frame, each with the letter it has there.
+  the setting they are derived from carried into their frame, each with the letter it has there,
+  a rule of the crate.
 - **A Cartesian direction** within a tolerance lies on the most special symmetry element of the
   group nearer to it than the tolerance (the fixed space of the most operations: a rotation axis,
   a mirror plane, the whole space), of equally special ones the nearest; its site symmetry and
@@ -224,7 +244,7 @@ of the group must keep its metric in this measure.
 ## Crystal forms
 
 - **Kinds.** The 47 kinds of crystal forms of ITA Table 3.2.1.3 (pp. 724–726) are vocabulary: a
-  key, the first of the usual English names in lower case with its words joined by `-`
+  key of the crate, the first of the usual English names in lower case with its words joined by `-`
   (`pedion`, `tetragonal-prism`, `rhomb-dodecahedron`), the names, the number of faces and the
   eigensymmetry. The eigensymmetry is the crystal class it is, written as its key (`-6m2` where
   ITA prints `-62m`), and `∞m`, `∞/mm` for the pedion and the pinacoid. Where the number of faces
@@ -233,12 +253,11 @@ of the group must keep its metric in this measure.
   condition |h| < |l| or |h| > |l|).
 - **Forms of a class** as ITA Table 3.2.3.2 prints them: by Wyckoff position; for each its basic
   form (for the cubic faces (hhl) two, |h| < |l| first), then its limiting forms (§ 3.2.1.2.2,
-  p. 723). ITA states no order of the limiting forms; the crate's: more free indices first, then
-  the faces parallel to c, then by the letter of their position in the holohedry, descending.
-  Where ITA departs from it (32: the trigonal dipyramid before the rhombohedron) and where ITA
-  prints another first face of a limiting form than the rule of the first faces gives (32, 3m and
-  -3m with rhombohedral axes), the choice is convention data (`LIMITING_ORDER`,
-  `FIRST_LIMITING_FACES`).
+  p. 723). ITA states no order of the limiting forms; the crate's: more free indices first, then the
+  faces parallel to c, then by the letter of their position in the holohedry, descending. Where
+  ITA departs from it (32: the trigonal dipyramid before the rhombohedron) and where ITA prints
+  another first face of a limiting form than the rule of the first faces gives (32, 3m and -3m with
+  rhombohedral axes), the choice is convention data (`LIMITING_ORDER`, `FIRST_LIMITING_FACES`).
 - **Edge forms of the plane point groups** as ITA Table 3.2.3.1 (pp. 742–744) prints them: the
   positions are those of the symmorphic plane group of the setting that consist of lines through
   the origin, with their letters counted from a; the first edge of a special position is, of the
@@ -263,12 +282,12 @@ of the group must keep its metric in this measure.
 
 ## Plane groups
 
-- **Wyckoff positions** as ITA Chapter 2.2 prints them. The letters run by multiplicity (ITA
-  § 1.4.4.2, p. 63), then points before lines; among points by the point of the orbit lowest by x,
-  then y (coordinates in [0, 1)); among lines by the least key of a line over the orbit: the free
-  parameter (x before y), the direction (fewer non-zero components, smaller components, fewer
-  minus signs), the constant. ITA states no rule beyond the multiplicity (its letters follow the
-  order of its data file, § 2.1.4, p. 173); this rule, the crate's, gives its letters.
+- **Wyckoff positions** as ITA Chapter 2.2 prints them. The letters run by multiplicity
+  (ITA § 1.4.4.2, p. 63), then points before lines; among points by the point of the orbit lowest by
+  x, then y (coordinates in [0, 1)); among lines by the least key of a line over the orbit: the free
+  parameter (x before y), the direction (fewer non-zero components, smaller components, fewer minus
+  signs), the constant. ITA states no rule beyond the multiplicity (its letters follow the order of
+  its data file, § 2.1.4, p. 173); this rule, the crate's, gives its letters.
 - **First representatives.** Of a point position the point of the orbit lowest by y, then x, its
   coordinates in (−1/2, 1/2]; of a line position the least line of the orbit by the key above,
   written with the parameter named after the first non-zero component of its direction (`x,-x`,
@@ -300,7 +319,7 @@ of the group must keep its metric in this measure.
   most special symmetry element (a rotation point or a mirror line) by the same rule.
 - **Setting onto an element** without a basis is one projection: onto a rotation point its
   coordinates; onto a line parallel to an axis its fixed coordinate, the other one the caller's;
-  onto another line both coordinates move by the same amount.
+  onto another line both coordinates move by the same amount. This projection is the crate's.
 - **Wyckoff distances** give, for every position in ITA's order, the nearest point of its point
   set (its coordinates with every centring and lattice translation) and the distance to it, per
   coordinate modulo the lattice without a basis and Euclidean in the metric of a basis with one;
@@ -330,17 +349,17 @@ those printed there.
 
 ## Tensors
 
-- **Kind of a tensor.** A rank from 0 to 4; polar (transforms with R) or axial (with det(R)·R);
-  for a magnetic point group time-even or time-odd (the terms of ITC Vol. D: a time-odd tensor
-  changes sign under an operation combined with time reversal); and its index symmetry, the symmetry under
+- **Kind of a tensor.** A rank from 0 to 4; polar (transforms with R) or axial (with det(R)·R); for
+  a magnetic point group time-even or time-odd (the terms of ITC Vol. D: a time-odd tensor changes
+  sign under an operation combined with time reversal); and its index symmetry, the symmetry under
   permutations of its own indices, named by what it is, with its Jahn symbol as Gallego et al.
   (_Acta Cryst._ A75, 438 (2019), pp. 439–440) write it. Their names in text: `polar`, `axial`;
   `even`, `odd`; `none`, `symmetric-first-pair`, `symmetric-last-pair` (rank 2 or more; at rank 2
   both a symmetric tensor), `symmetric-pairs` (rank 4, both pairs symmetric, not interchangeable),
-  `symmetric-pairs-exchangeable` (rank 4, the pairs interchangeable too), `antisymmetric`
-  (rank 2), `totally-symmetric` (rank 2 or more). The crystal classes take time-even tensors only.
+  `symmetric-pairs-exchangeable` (rank 4, the pairs interchangeable too), `antisymmetric` (rank 2),
+  `totally-symmetric` (rank 2 or more). The crystal classes take time-even tensors only.
 - **Components** are numbered by the flat index i₁·3ⁿ⁻¹ + … + iₙ with x, y, z = 0, 1, 2, the first
-  index varying slowest (xyz of rank 3 is 5).
+  index varying slowest (xyz of rank 3 is 5), a numbering of the crate.
 - **A form** is the space of allowed tensors as the rows of a basis in reduced row echelon form,
   one row per free parameter. The parameter of a row is its pivot, the lowest component that is
   independent of those before it. This rule is the crate's: the tables of ITC Vol. D name the
@@ -351,7 +370,8 @@ those printed there.
   forms of the point groups in their settings come out exact. A pivot of a form of the catalogue
   is at least 10⁻⁷; for a caller's operations the pivot threshold starts at ten times their
   deviation from the group made exact (at least 10⁻⁷) and is lowered tenfold, then raised to
-  10⁻², until the pivots are as many as the invariant tensors have dimensions.
+  10⁻², until the pivots are as many as the invariant tensors have dimensions. These bounds are
+  the crate's.
 - **Voigt's notation** as ITC Vol. D § 1.1.4.10 (pp. 24–27) defines it: a symmetric pair ij
   becomes α = 1 … 6 for 11, 22, 33, 23, 31, 12 (eq. (1.1.4.6)). ITC fixes the factor of the
   components α = 4, 5, 6 per quantity, 2 (the strain, d, Λ, s, Q) or 1 (the stress, e, c, p), so
@@ -360,29 +380,29 @@ those printed there.
   since it is also the susceptibility of second-harmonic generation, which ITC contracts without
   the factor 2 (§ 1.7.2.2.1.3, p. 185, eq. (1.7.2.41)).
 - **Time reversal.** A grey group contains time reversal, so its time-odd tensors vanish and its
-  time-even forms are those of its class: it is the group of a crystal without magnetic order. A
-  white group has no operation with time reversal, so its time-odd forms equal its time-even
-  ones: it is a group of a magnetically ordered crystal, as the black-and-white groups are (Birss,
-  _Symmetry and Magnetism_ (1966), pp. 84, 102; Litvin, _Acta Cryst._ A**64**, 419 (2008), p. 419;
-  Paufler, _Physikalische Kristallographie_ (1986), § 4.3.2, pp. 60–62).
+  time-even forms are those of its class: it is the group of a crystal without magnetic order
+  (ITC Vol. D eq. (1.5.2.1), p. 110). A white group has no operation with time reversal, so its
+  time-odd forms equal its time-even ones: it is a group of a magnetically ordered crystal, as the
+  black-and-white groups are. Birss, _Symmetry and Magnetism_ (1966), pp. 84, 102, reads the
+  groups so, a second print check.
 
 ### Named properties
 
 A property that a group has if and only if a tensor of a certain kind does not vanish is named
 (`GUIDE.md` §5). The crystal classes have the four time-even properties, the magnetic point groups
-all eight, in this order; the rustdoc of each cites the print source of its definition and of the
-groups that have it:
+all eight, in this order; the rustdoc of each states what it is, with the print source of its
+definition and of the groups that have it:
 
-| Name              | Tensor                                 | Property                                             |
-| ----------------- | -------------------------------------- | ---------------------------------------------------- |
-| `pyroelectric`    | rank 1, polar, even                    | spontaneous polarization                             |
-| `ferroaxial`      | rank 1, axial, even                    | the axial toroidal moment                            |
-| `piezoelectric`   | rank 3, polar, even, symmetric in j, k | P_i = d_ijk T_jk                                     |
-| `gyrotropic`      | rank 2, axial, even, symmetric         | optical activity: the gyration tensor g_ij           |
-| `ferromagnetic`   | rank 1, axial, odd                     | spontaneous magnetization (also ferri-, weak ferro-) |
-| `ferrotoroidic`   | rank 1, polar, odd                     | spontaneous toroidal moment                          |
-| `magnetoelectric` | rank 2, axial, odd                     | linear magnetoelectric effect, P_i = α_ij H_j        |
-| `piezomagnetic`   | rank 3, axial, odd, symmetric in j, k  | M_i = Λ_ijk T_jk                                     |
+| Name              | Tensor                                 |
+| ----------------- | -------------------------------------- |
+| `pyroelectric`    | rank 1, polar, even                    |
+| `ferroaxial`      | rank 1, axial, even                    |
+| `piezoelectric`   | rank 3, polar, even, symmetric in j, k |
+| `gyrotropic`      | rank 2, axial, even, symmetric         |
+| `ferromagnetic`   | rank 1, axial, odd                     |
+| `ferrotoroidic`   | rank 1, polar, odd                     |
+| `magnetoelectric` | rank 2, axial, odd                     |
+| `piezomagnetic`   | rank 3, axial, odd, symmetric in j, k  |
 
 - **Names** follow the terms of print: ITC Vol. D for the time-odd properties and for
   `gyrotropic` (ITA Table 3.2.2.1 titles the same classes "optical activity"), ITA and ITC Vol. D

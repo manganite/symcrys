@@ -147,14 +147,13 @@ impl AffineGroup<2> {
 
     /// The plane group of the operations, given in a conventional cell of their lattice (ITA 2016
     /// Table 2.1.1.1, p. 143; `docs/conventions.md`, "Point group of a list of operations"): from
-    /// the point group,
-    /// the centring and, per direction of mirror lines, whether a reflection is among the
-    /// operations or only glide reflections, independent of the origin. With it come the setting
-    /// where the operations are those of the catalogue modulo ℤ², and a change (P, p) that carries
-    /// the catalogue's onto them: P is the identity, or for a rectangular group whose axes are
-    /// exchanged the quarter turn (a′, b′) = (b, −a), which keeps the handedness; p is the least
-    /// origin in [0, 1)², by x, then by y, of those that P admits. So the change is the identity
-    /// exactly where there is a setting.
+    /// the point group, the centring and, per direction of mirror lines, whether a reflection is
+    /// among the operations or only glide reflections, independent of the origin. With it come the
+    /// setting where the operations are those of the catalogue modulo ℤ², and a change (P, p) that
+    /// carries the catalogue's onto them: P is the identity, or for a rectangular group whose axes
+    /// are exchanged the quarter turn (a′, b′) = (b, −a), which keeps the handedness; p is the
+    /// least origin in [0, 1)², by x, then by y, of those that P admits. So the change is the
+    /// identity exactly where there is a setting.
     ///
     /// ```
     /// use symcrys_next::plane::PlaneGroup;
