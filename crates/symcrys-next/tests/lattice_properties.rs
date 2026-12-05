@@ -179,11 +179,16 @@ proptest! {
     fn lattices_agree_with_the_textbook_computation(p in parameters(), u in index(), v in index()) {
         let lattice = p.lattice().unwrap();
         let plain_basis = plain::basis(&p);
-        let size = p.a.max(p.b).max(p.c);
         prop_assert!(close_basis(&p, lattice.basis(), &plain_basis), "{:?} against {plain_basis:?}", lattice.basis());
         let basis = *lattice.basis().rows();
+        // Each entry of the metric within a few roundings of |a_i| |a_j|, the size of its products.
         let g = lattice.metric().unwrap();
-        prop_assert!(close_matrix(&g, &plain::metric(&basis), size * size, 1e-14));
+        let plain_g = plain::metric(&basis);
+        let edges = [p.a, p.b, p.c];
+        for (i, j) in (0..3).flat_map(|i| (0..3).map(move |j| (i, j))) {
+            let bound = 4.0 * f64::EPSILON * edges[i] * edges[j];
+            prop_assert!((g[(i, j)] - plain_g[i][j]).abs() <= bound, "{g:?} against {plain_g:?}");
+        }
         let r = lattice.reciprocal().unwrap();
         let plain_r = plain::reciprocal(&basis);
         let r_size = plain_r.iter().flatten().fold(0.0_f64, |m, x| m.max(x.abs()));

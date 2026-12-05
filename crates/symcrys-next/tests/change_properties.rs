@@ -1,7 +1,7 @@
 //! Changes of coordinates (P, p) form a group: composition is associative, the identity is
 //! neutral, and a change followed by its inverse, or the inverse followed by the change, is the
-//! identity. Read from floating point, a change carries a point to one that the inverse change
-//! carries back to it.
+//! identity. Read from floating point, a change carries points, directions, planes and the metric
+//! as the textbook computation in plain floating point does, and its inverse carries them back.
 
 use proptest::prelude::*;
 use symcrys_next::{CoordinateChange, Error, Matrix, Rational, Tolerance, Vector};
@@ -25,12 +25,50 @@ fn entry() -> impl Strategy<Value = f64> {
     ])
 }
 
-fn close(a: f64, b: f64) -> bool {
-    (a - b).abs() <= 1e-12 * a.abs().max(b.abs()).max(1.0)
+/// The largest magnitude of the entries.
+fn size(a: &[f64]) -> f64 {
+    a.iter().fold(0.0_f64, |m, x| m.max(x.abs()))
 }
 
-fn close_all(a: &[f64], b: &[f64]) -> bool {
-    a.iter().zip(b).all(|(&x, &y)| close(x, y))
+/// Two computations agree within a few hundred units of rounding of `scale`, the size of the
+/// terms they sum.
+fn near(a: &[f64], b: &[f64], scale: f64) -> bool {
+    a.iter()
+        .zip(b)
+        .all(|(&x, &y)| (x - y).abs() <= 1e-13 * scale.max(f64::MIN_POSITIVE))
+}
+
+/// The textbook computation in plain floating point (ITA 2016 eqs. (1.5.1.7), (1.5.2.2)–(1.5.2.4),
+/// pp. 83–84): x′ = Q(x − p), u′ = Qu, h′ = hP, G′ = `PᵀGP`, with Q = P⁻¹ by cofactors.
+mod plain {
+    pub type M = [[f64; 3]; 3];
+
+    pub fn inverse(m: &M) -> M {
+        let c = |i: usize, j: usize| {
+            let (r, s) = ((i + 1) % 3, (i + 2) % 3);
+            let (u, v) = ((j + 1) % 3, (j + 2) % 3);
+            m[r][u] * m[s][v] - m[r][v] * m[s][u]
+        };
+        let det = m[0][0] * c(0, 0) + m[0][1] * c(0, 1) + m[0][2] * c(0, 2);
+        std::array::from_fn(|i| std::array::from_fn(|j| c(j, i) / det))
+    }
+
+    pub fn apply(m: &M, v: [f64; 3]) -> [f64; 3] {
+        std::array::from_fn(|i| (0..3).map(|k| m[i][k] * v[k]).sum())
+    }
+
+    /// The row vector h times m.
+    pub fn row_times(h: [f64; 3], m: &M) -> [f64; 3] {
+        std::array::from_fn(|j| (0..3).map(|k| h[k] * m[k][j]).sum())
+    }
+
+    pub fn product(a: &M, b: &M) -> M {
+        std::array::from_fn(|i| std::array::from_fn(|j| (0..3).map(|k| a[i][k] * b[k][j]).sum()))
+    }
+
+    pub fn transpose(m: &M) -> M {
+        std::array::from_fn(|i| std::array::from_fn(|j| m[j][i]))
+    }
 }
 
 fn rational() -> impl Strategy<Value = Rational> {
@@ -68,10 +106,11 @@ proptest! {
     }
 
     #[test]
-    fn a_change_read_from_floats_changes_a_point_and_back_to_the_point(
+    fn a_change_read_from_floats_agrees_with_the_textbook_computation(
         p in prop::array::uniform3(prop::array::uniform3(entry())),
         shift in prop::array::uniform3(prop::sample::select(vec![0.0, 0.25, -0.5, 1.0 / 3.0, -2.0 / 3.0, 0.1234, 1e-4, 0.414_213_562_373_095_1])),
         x in prop::array::uniform3(-10.0..10.0_f64),
+        h in prop::array::uniform3(-5_i32..=5),
     ) {
         let change = match CoordinateChange::from_f64(&Matrix::new(p), &Vector::new(shift), Tolerance::default()) {
             Ok(change) => change,
@@ -81,9 +120,35 @@ proptest! {
                 return Ok(());
             }
         };
-        let back = change.inverse().unwrap();
+        // P as the change reads it: each entry the fraction it is written to.
+        let pf = *change.linear_part().map(Rational::to_f64).rows();
+        let origin = *change.origin_shift().to_f64().components();
+        let q = plain::inverse(&pf);
+        let h = h.map(f64::from);
+        let g = [[1.0, 0.2, 0.0], [0.2, 2.0, 0.3], [0.0, 0.3, 3.0]];
+        let moved: [f64; 3] = std::array::from_fn(|i| x[i] - origin[i]);
+        // Q from cofactors carries a relative error of about the condition of P times ε: the
+        // bounds of what goes through Q grow with it.
+        let condition = 3.0 * size(pf.as_flattened()) * size(q.as_flattened());
         let point = change.point_f64(&Vector::new(x)).unwrap();
+        let scale = condition * 3.0 * size(q.as_flattened()) * size(&moved);
+        prop_assert!(near(point.components(), &plain::apply(&q, moved), scale), "{point:?}");
+        let direction = change.direction_f64(&Vector::new(x)).unwrap();
+        let scale = condition * 3.0 * size(q.as_flattened()) * size(&x);
+        prop_assert!(near(direction.components(), &plain::apply(&q, x), scale), "{direction:?}");
+        let plane = change.plane_f64(&Vector::new(h)).unwrap();
+        let scale = 3.0 * size(&h) * size(pf.as_flattened());
+        prop_assert!(near(plane.components(), &plain::row_times(h, &pf), scale), "{plane:?}");
+        let metric = change.metric(&Matrix::new(g)).unwrap();
+        let expected = plain::product(&plain::transpose(&pf), &plain::product(&g, &pf));
+        let scale = 9.0 * size(pf.as_flattened()).powi(2) * size(g.as_flattened());
+        prop_assert!(near(metric.rows().as_flattened(), expected.as_flattened(), scale), "{metric:?}");
+        // The inverse change (Q, −Qp) carries the point back.
+        let back = change.inverse().unwrap();
+        let inverse = back.linear_part().map(Rational::to_f64);
+        prop_assert!(near(inverse.rows().as_flattened(), q.as_flattened(), condition * size(q.as_flattened())));
         let again = back.point_f64(&point).unwrap();
-        prop_assert!(close_all(again.components(), &x), "{again:?} against {x:?}");
+        let scale = condition * 9.0 * (size(&x) + size(&origin) + 1.0);
+        prop_assert!(near(again.components(), &x, scale), "{again:?} against {x:?}");
     }
 }

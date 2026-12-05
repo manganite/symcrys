@@ -163,6 +163,39 @@ fn cases() -> Vec<Case> {
         },
         Case {
             group: "Catalogue",
+            label: "settings(m-3m)",
+            setup: || call(|| black_box(CrystalClass::MBar3M).settings().len()),
+        },
+        Case {
+            group: "Catalogue",
+            label: "properties(m-3m): order, system, centrosymmetric, polar, enantiomorphic, Laue class",
+            setup: || {
+                call(|| {
+                    let c = black_box(CrystalClass::MBar3M);
+                    (
+                        c.order(),
+                        c.crystal_system(),
+                        c.is_centrosymmetric(),
+                        c.is_polar(),
+                        c.is_enantiomorphic(),
+                        c.laue_class(),
+                    )
+                })
+            },
+        },
+        Case {
+            group: "Catalogue",
+            label: "full_symbol(m-3m)",
+            setup: || {
+                call(|| {
+                    black_box(CrystalClass::MBar3M)
+                        .default_setting()
+                        .full_symbol()
+                })
+            },
+        },
+        Case {
+            group: "Catalogue",
             label: "operations(-3m, setting 3: rhombohedral axes)",
             setup: || {
                 call(|| {
@@ -324,7 +357,7 @@ fn cases() -> Vec<Case> {
         },
         Case {
             group: "Tensors",
-            label: "tensor_form(m-3m, rank 4, pairs exchangeable), each setting new",
+            label: "tensor_form(m-3m, rank 4, pairs exchangeable)",
             setup: || {
                 use symcrys_next::{IntrinsicSymmetry, TensorKind, TensorRank, TensorSpec};
                 let spec = TensorSpec::new(
@@ -351,6 +384,26 @@ fn cases() -> Vec<Case> {
             group: "Tensors",
             label: "Tensor::rotated(rank 4, components near 2^700)",
             setup: || rotation_case(700),
+        },
+        Case {
+            group: "Tensors",
+            label: "tensor_form(m-3m, rank 4 polar)",
+            setup: || {
+                use symcrys_next::{IntrinsicSymmetry, TensorKind, TensorRank, TensorSpec};
+                let spec = TensorSpec::new(
+                    TensorRank::Four,
+                    TensorKind::Polar,
+                    IntrinsicSymmetry::General,
+                )
+                .expect("a specification");
+                call(move || {
+                    black_box(CrystalClass::MBar3M)
+                        .default_setting()
+                        .tensor_form(black_box(spec))
+                        .parameters()
+                        .len()
+                })
+            },
         },
         Case {
             group: "Tensors",

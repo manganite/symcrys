@@ -392,8 +392,8 @@ proptest! {
     fn unit_vectors_and_norms_agree_with_the_plain_computation(v in vector(moderate())) {
         let (Ok(u), Ok(n)) = (v.normalize(), v.norm()) else { return Ok(()) };
         let plain_n = plain::dot(v.components(), v.components()).sqrt();
-        // The plain sum of squares rounds three times: both are within a few units in the last
-        // place.
+        // The plain sum of squares rounds at each product and sum, the square root and the quotient
+        // once more: both are within a few units in the last place.
         for (a, x) in u.components().iter().zip(v.components()) {
             let b = x / plain_n;
             prop_assert!((a - b).abs() <= 4.0 * f64::EPSILON, "{u:?} against {b} of {v:?}");
