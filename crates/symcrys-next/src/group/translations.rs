@@ -105,7 +105,7 @@ impl<const N: usize> TranslationLattice<N> {
     }
 
     /// [`reduce`](Self::reduce) in exact fractions.
-    fn reduce_exact(&self, mut t: [BigFraction; N]) -> [BigFraction; N] {
+    pub(crate) fn reduce_exact(&self, mut t: [BigFraction; N]) -> [BigFraction; N] {
         for (b, &p) in self.basis.iter().zip(&self.pivots) {
             let q = t[p].floor_quotient(b[p]);
             if q.is_zero() {
@@ -180,6 +180,51 @@ impl<const N: usize> TranslationLattice<N> {
         )
     }
 
+    /// Whether the basis vector eᵢ of the coordinate system is a vector of the lattice: whether
+    /// the coordinate i is taken modulo 1 (in ℤᴺ every one, in ℤa the first). Per coordinate this
+    /// describes the lattice only where it is spanned by basis vectors eᵢ, as the lattices of the
+    /// catalogue are ([`is_spanned_by_unit_vectors`](Self::is_spanned_by_unit_vectors)); the
+    /// analyses of the plane that compute per coordinate rely on that.
+    pub(crate) fn periodic(&self, i: usize) -> bool {
+        let unit = Vector::new(std::array::from_fn(|j| {
+            if i == j {
+                Rational::ONE
+            } else {
+                Rational::ZERO
+            }
+        }));
+        self.contains(&unit)
+            .expect("a unit vector is decided in the narrow path")
+    }
+
+    /// The step of the values n·s over the lattice vectors s for a row of integers n: their
+    /// greatest common divisor, of which every n·s is a multiple and which some n·s is; 0 where n
+    /// is normal to the lattice. In ℤᴺ it is the greatest common divisor of n, in ℤa |n₀|.
+    ///
+    /// # Panics
+    ///
+    /// Where a value n·b does not fit in an `i128`, which a normal below 2⁶⁴ in magnitude and a
+    /// lattice spanned by basis vectors eᵢ exclude.
+    pub(crate) fn step(&self, normal: [i128; N]) -> i128 {
+        self.basis.iter().fold(0_i128, |g, b| {
+            let value = (0..N)
+                .try_fold(0_i128, |s, j| {
+                    s.checked_add(normal[j].checked_mul(i128::from(b[j]))?)
+                })
+                .expect("a normal below 2⁶⁴ and a lattice of unit vectors");
+            gcd(g, value)
+        })
+    }
+
+    /// Whether the lattice is spanned by basis vectors eᵢ of the coordinate system, so that it is
+    /// a product of ℤ in the periodic coordinates and {0} in the others.
+    pub(crate) fn is_spanned_by_unit_vectors(&self) -> bool {
+        self.basis.iter().all(|b| {
+            b.components().iter().filter(|&&x| x != 0).count() == 1
+                && b.components().iter().all(|&x| x == 0 || x == 1)
+        })
+    }
+
     /// Whether the lattice holds every vector of `other`.
     ///
     /// # Errors
@@ -193,6 +238,14 @@ impl<const N: usize> TranslationLattice<N> {
         }
         Ok(true)
     }
+}
+
+fn gcd(a: i128, b: i128) -> i128 {
+    let (mut a, mut b) = (a.abs(), b.abs());
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    a
 }
 
 impl<const N: usize> Default for TranslationLattice<N> {
@@ -386,5 +439,25 @@ mod tests {
                 prop_assert!(reduced[p] >= Rational::ZERO && reduced[p] < Rational::integer(b[p]).unwrap());
             }
         }
+    }
+
+    #[test]
+    fn the_periodic_coordinates_and_the_step_of_lattices_of_every_rank() {
+        let line = TranslationLattice::<1>::full();
+        assert!(line.periodic(0));
+        assert_eq!(line.step([3]), 3);
+        let za = TranslationLattice::new(&[Vector::new([1, 0])]).unwrap();
+        assert_eq!((za.periodic(0), za.periodic(1)), (true, false));
+        assert_eq!((za.step([2, 5]), za.step([0, 1])), (2, 0));
+        let plane = TranslationLattice::<2>::full();
+        assert_eq!(plane.step([2, 4]), 2);
+        // A layer lattice ℤa + ℤb of three dimensions, and the lattice of rank 0.
+        let layer =
+            TranslationLattice::new(&[Vector::new([1, 0, 0]), Vector::new([0, 1, 0])]).unwrap();
+        assert_eq!([0, 1, 2].map(|i| layer.periodic(i)), [true, true, false]);
+        assert_eq!(layer.step([0, 0, 1]), 0);
+        assert_eq!(layer.step([4, 6, 1]), 2);
+        assert!(!TranslationLattice::<3>::zero().periodic(0));
+        assert_eq!(TranslationLattice::<3>::zero().step([1, 1, 1]), 0);
     }
 }

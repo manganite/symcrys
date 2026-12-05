@@ -1,6 +1,8 @@
+use crate::catalogue::FriezeGroup;
 use crate::catalogue::{CatalogueKey, PlaneGroup};
 use crate::error::Error;
 use crate::group::AffineGroup;
+use crate::group::translations::TranslationLattice;
 use crate::lattice::{Hkl, Uvw};
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic};
@@ -233,7 +235,7 @@ fn bezout_gives_the_greatest_common_divisor_with_its_coefficients() {
         (i128::from(i64::MAX), 2),
         (-3, -3),
     ] {
-        let (g, u, v) = super::bezout(a, b);
+        let (g, u, v) = super::super::placement::bezout(a, b);
         assert!(g >= 0);
         assert_eq!(u * a + v * b, g, "{a} {b}");
         assert_eq!(a % g.max(1), 0);
@@ -394,14 +396,14 @@ fn of_two_equally_near_translates_of_a_line_the_least_point_is_taken() {
 fn elements_of(
     w: [[i64; 2]; 2],
     t: [Rational; 2],
-    translations: super::Translations,
+    translations: &TranslationLattice<2>,
 ) -> Vec<(Option<[i128; 2]>, Vec<Rational>)> {
     let to = |x: &crate::math::exact::BigFraction| x.to_rational("test").unwrap();
-    super::elements_of(&op(w, t), translations)
+    super::super::placement::elements_of(&op(w, t), translations)
         .iter()
         .map(|e| match e {
-            super::Element::Point(x) => (None, x.iter().map(to).collect()),
-            super::Element::Line {
+            super::super::placement::Element::Point(x) => (None, x.iter().map(to).collect()),
+            super::super::placement::Element::Line {
                 normal, constant, ..
             } => (Some(*normal), vec![to(constant)]),
         })
@@ -410,36 +412,47 @@ fn elements_of(
 
 #[test]
 fn modulo_za_an_operation_has_the_elements_of_its_translations_along_a_only() {
-    use super::Translations::{Frieze, Plane};
     let (zero, half) = (Rational::ZERO, r(1, 2));
     // -x,-y: the twofold points 0,0 and 1/2,0; modulo ℤ² also 0,1/2 and 1/2,1/2.
     let twofold = [[-1, 0], [0, -1]];
     assert_eq!(
-        elements_of(twofold, [zero, zero], Frieze),
+        elements_of(twofold, [zero, zero], &FriezeGroup::lattice()),
         [(None, vec![zero, zero]), (None, vec![half, zero])]
     );
-    assert_eq!(elements_of(twofold, [zero, zero], Plane).len(), 4);
+    assert_eq!(
+        elements_of(twofold, [zero, zero], &TranslationLattice::full()).len(),
+        4
+    );
     // x,-y: the line y = 0; modulo ℤ² also y = 1/2. x+1/2,-y: none, a glide reflection.
     let mirror_y = [[1, 0], [0, -1]];
     assert_eq!(
-        elements_of(mirror_y, [zero, zero], Frieze),
+        elements_of(mirror_y, [zero, zero], &FriezeGroup::lattice()),
         [(Some([0, 1]), vec![zero])]
     );
-    assert_eq!(elements_of(mirror_y, [zero, zero], Plane).len(), 2);
-    assert_eq!(elements_of(mirror_y, [half, zero], Frieze), []);
+    assert_eq!(
+        elements_of(mirror_y, [zero, zero], &TranslationLattice::full()).len(),
+        2
+    );
+    assert_eq!(
+        elements_of(mirror_y, [half, zero], &FriezeGroup::lattice()),
+        []
+    );
     // x,-y+1/2: the line y = 1/4, its constant kept.
     assert_eq!(
-        elements_of(mirror_y, [zero, half], Frieze),
+        elements_of(mirror_y, [zero, half], &FriezeGroup::lattice()),
         [(Some([0, 1]), vec![r(1, 4)])]
     );
     // -x+1/2,y: the lines x = 1/4 and x = 3/4. -x,y+1/2: none, a translation along b being no
     // lattice vector of ℤa.
     let mirror_x = [[-1, 0], [0, 1]];
     assert_eq!(
-        elements_of(mirror_x, [half, zero], Frieze),
+        elements_of(mirror_x, [half, zero], &FriezeGroup::lattice()),
         [(Some([1, 0]), vec![r(1, 4)]), (Some([1, 0]), vec![r(3, 4)])]
     );
-    assert_eq!(elements_of(mirror_x, [zero, half], Frieze), []);
+    assert_eq!(
+        elements_of(mirror_x, [zero, half], &FriezeGroup::lattice()),
+        []
+    );
 }
 
 #[test]
@@ -463,4 +476,131 @@ fn a_point_written_as_0_where_its_coordinate_rounds_to_1_has_the_translations_of
             "{i}: {moved:?}"
         );
     }
+}
+
+#[test]
+fn exact_points_have_their_site_symmetry_and_orbit_in_one_two_and_three_dimensions() {
+    // The space group pm of one dimension, x and −x: the point 1/2 is fixed by −x with the
+    // translation 1; 1/3 has the orbit 1/3, 2/3.
+    let m = AffineOp::new(Matrix::new([[-1]]), Vector::zero(), NonMagnetic).unwrap();
+    let line = AffineGroup::new(&[m]).unwrap();
+    let half = line.site_symmetry(Vector::new([r(1, 2)])).unwrap();
+    assert_eq!(half.operations, [0, 1]);
+    assert_eq!(half.translations[1], Vector::new([1]));
+    let third: Vec<Vector<Rational, 1>> = line
+        .orbit(Vector::new([r(1, 3)]))
+        .unwrap()
+        .into_iter()
+        .map(|e| e.image)
+        .collect();
+    assert_eq!(third, [Vector::new([r(1, 3)]), Vector::new([r(2, 3)])]);
+    // P-1 in three dimensions: (1/2, 0, 1/2) is a centre of inversion with the translation
+    // (1, 0, 1); a general point has two images, the second −x modulo ℤ³.
+    let inversion = AffineOp::new(
+        Matrix::new([[-1, 0, 0], [0, -1, 0], [0, 0, -1]]),
+        Vector::zero(),
+        NonMagnetic,
+    )
+    .unwrap();
+    let p1 = AffineGroup::new(&[inversion]).unwrap();
+    let centre = p1
+        .site_symmetry(Vector::new([r(1, 2), Rational::ZERO, r(1, 2)]))
+        .unwrap();
+    assert_eq!(centre.operations, [0, 1]);
+    assert_eq!(centre.translations[1], Vector::new([1, 0, 1]));
+    assert_eq!(centre.multiplicity, 1);
+    let general = p1.orbit(Vector::new([r(1, 5), r(2, 7), r(-1, 3)])).unwrap();
+    assert_eq!(general.len(), 2);
+    assert_eq!(general[1].image, Vector::new([r(4, 5), r(5, 7), r(1, 3)]));
+    // A direction of three dimensions by the linear parts.
+    assert_eq!(p1.site_symmetry(Uvw([1, 0, 0])).unwrap().multiplicity, 2);
+}
+
+#[test]
+fn modulo_the_lattice_zero_a_point_group_fixes_the_origin_only() {
+    use super::exactly_at;
+    use crate::math::exact;
+    // The operations x and −x of the plane as a group of rank 0: the origin is fixed by both,
+    // (1/2, 0) only by the identity, for no lattice vector brings −1/2 back.
+    let ops = [
+        op([[1, 0], [0, 1]], [Rational::ZERO; 2]),
+        op([[-1, 0], [0, -1]], [Rational::ZERO; 2]),
+    ];
+    let zero = TranslationLattice::zero();
+    let origin = exactly_at(&ops, exact::components(&[Rational::ZERO; 2]), &zero).unwrap();
+    assert_eq!(origin.operations, [0, 1]);
+    let off = exactly_at(&ops, exact::components(&[r(1, 2), Rational::ZERO]), &zero).unwrap();
+    assert_eq!(off.operations, [0]);
+}
+
+#[test]
+fn directions_and_faces_in_one_and_three_dimensions() {
+    let m = AffineOp::new(Matrix::new([[-1]]), Vector::zero(), NonMagnetic).unwrap();
+    let line = AffineGroup::new(&[m]).unwrap();
+    assert_eq!(line.site_symmetry(Uvw([1])).unwrap().operations, [0]);
+    assert_eq!(line.orbit(Hkl([1])).unwrap().len(), 2);
+    let two_z = AffineOp::new(
+        Matrix::new([[-1, 0, 0], [0, -1, 0], [0, 0, 1]]),
+        Vector::zero(),
+        NonMagnetic,
+    )
+    .unwrap();
+    let p2 = AffineGroup::new(&[two_z]).unwrap();
+    assert_eq!(p2.site_symmetry(Hkl([0, 0, 1])).unwrap().operations, [0, 1]);
+    let faces: Vec<Hkl<3>> = p2
+        .orbit(Hkl([1, 1, 0]))
+        .unwrap()
+        .into_iter()
+        .map(|e| e.image)
+        .collect();
+    assert_eq!(faces, [Hkl([1, 1, 0]), Hkl([-1, -1, 0])]);
+}
+
+#[test]
+fn site_symmetry_and_orbit_modulo_lattices_of_every_rank() {
+    use super::{exactly_at, fixing, image};
+    use crate::math::exact;
+    let x3 = |v: [Rational; 3]| exact::components(&v);
+    // The twofold rotation about c in three dimensions modulo the layer lattice ℤa + ℤb: the
+    // point (1/2, 0, 5) is fixed with the translation (1, 0, 0); modulo ℤ³ also, z kept.
+    let two_z = AffineOp::new(
+        Matrix::new([[-1, 0, 0], [0, -1, 0], [0, 0, 1]]),
+        Vector::zero(),
+        NonMagnetic,
+    )
+    .unwrap();
+    let layer = TranslationLattice::new(&[Vector::new([1, 0, 0]), Vector::new([0, 1, 0])]).unwrap();
+    let p = x3([r(1, 2), Rational::ZERO, Rational::integer(5).unwrap()]);
+    assert_eq!(
+        fixing(&two_z, &p, &layer).unwrap(),
+        Some(Vector::new([1, 0, 0]))
+    );
+    // Modulo the rod lattice ℤc the same point is not fixed: −1/2 differs from 1/2 along a.
+    let rod = TranslationLattice::new(&[Vector::new([0, 0, 1])]).unwrap();
+    assert_eq!(fixing(&two_z, &p, &rod).unwrap(), None);
+    // The image of (1/3, 1/4, 7/2) modulo the rod lattice keeps x and y and reduces z.
+    let q = x3([r(1, 3), r(1, 4), r(7, 2)]);
+    let reduced = exact::to_rationals(&image(&two_z, &q, &rod), "test").unwrap();
+    assert_eq!(reduced, [r(-1, 3), r(-1, 4), r(1, 2)]);
+    // A lattice not spanned by unit vectors, ⟨(2, 0), (0, 1)⟩ in the plane: x = 1 is fixed by −x
+    // with the translation (2, 0); x = 1/2 is not, for 1 is no vector of the lattice.
+    let doubled = TranslationLattice::new(&[Vector::new([2, 0]), Vector::new([0, 1])]).unwrap();
+    let minus_x = op([[-1, 0], [0, 1]], [Rational::ZERO; 2]);
+    let one = exact::components(&[Rational::ONE, Rational::ZERO]);
+    assert_eq!(
+        fixing(&minus_x, &one, &doubled).unwrap(),
+        Some(Vector::new([2, 0]))
+    );
+    let half = exact::components(&[r(1, 2), Rational::ZERO]);
+    assert_eq!(fixing(&minus_x, &half, &doubled).unwrap(), None);
+    // Modulo the lattice zero, the orbit of (1/2, 0) under x and −x has two points.
+    let ops = [op([[1, 0], [0, 1]], [Rational::ZERO; 2]), minus_x];
+    let zero = TranslationLattice::zero();
+    let group =
+        crate::group::Group::from_elements(crate::group::AffineLaw::new(zero.clone()), &ops, 2)
+            .unwrap();
+    let found = exactly_at(&ops, half.clone(), &zero).unwrap();
+    let images = super::orbit(&group, &found, |x| exact::to_rationals(x, "test")).unwrap();
+    assert_eq!(images.len(), 2);
+    assert_eq!(images[1].image, [r(-1, 2), Rational::ZERO]);
 }

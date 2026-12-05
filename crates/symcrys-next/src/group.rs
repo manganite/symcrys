@@ -111,6 +111,11 @@ impl<const N: usize, T> AffineLaw<N, T> {
             reversal: PhantomData,
         }
     }
+
+    /// The lattice modulo which the operations are taken.
+    pub(crate) fn lattice(&self) -> &TranslationLattice<N> {
+        &self.lattice
+    }
 }
 
 impl<const N: usize, T: TimeReversal> Law for AffineLaw<N, T> {
@@ -357,6 +362,11 @@ impl<L: Law> Group<L> {
     }
 
     /// The elements, canonical, in order.
+    pub(crate) fn law(&self) -> &L {
+        &self.law
+    }
+
+    /// The elements, in order.
     pub(crate) fn elements(&self) -> &[L::Element] {
         &self.elements
     }

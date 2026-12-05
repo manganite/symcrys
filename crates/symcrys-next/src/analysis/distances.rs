@@ -8,13 +8,13 @@
 //! or the plane.
 
 use super::AffineWyckoffPosition;
-use super::elements::plane::Translations;
-use super::orbits::caller::{self, Element, distance, nearest_integers};
+use super::orbits::placement::{self, Element, distance, nearest_integers};
 use super::orbits::plane::sealed::Of;
 use super::residual::{ExactMetric, binary};
 use super::wyckoff::plane::PlaneSetting;
 use crate::catalogue::{FriezeGroup, PlaneGroup, Setting};
 use crate::error::{Error, Result};
+use crate::group::translations::TranslationLattice;
 use crate::lattice::{Coordinates, Lattice};
 use crate::math::exact::BigFraction;
 use crate::math::wide::BigInt;
@@ -129,21 +129,21 @@ fn set_of(coordinates: &Coordinates<2>, shift: &Vector<Rational, 2>) -> Set {
 }
 
 /// The points per coordinate of the lines through `through` along a primitive direction nearest
-/// to q, as [`onto_lines`](super::orbits::caller::onto_lines) gives them for the normal
+/// to q, as [`onto_lines`](super::orbits::placement::onto_lines) gives them for the normal
 /// (−`d_y`, `d_x`), with the translates the lattice gives the line
-/// ([`Translations::step`]).
+/// ([`TranslationLattice::step`]).
 pub(super) fn onto_lines(
     direction: [i64; 2],
     through: &[BigFraction; 2],
     q: &[BigFraction; 2],
-    translations: Translations,
+    translations: &TranslationLattice<2>,
 ) -> Vec<([BigFraction; 2], BigFraction)> {
     let n = [-direction[1], direction[0]].map(i128::from);
     let c = wide_i128(n[0])
         .mul(&through[0])
         .add(&wide_i128(n[1]).mul(&through[1]));
     // A line through an arbitrary point: its translates n·x = c + m·p, p the step of the lattice.
-    caller::onto_lines(n, &c, translations.step(n), q)
+    placement::onto_lines(n, &c, translations.step(n), q)
 }
 
 fn wide_i128(n: i128) -> BigFraction {
@@ -151,11 +151,11 @@ fn wide_i128(n: i128) -> BigFraction {
 }
 
 /// The point modulo the lattice: its periodic coordinates in [0, 1), the others as they are.
-fn modulo(x: [BigFraction; 2], translations: Translations) -> [BigFraction; 2] {
+fn modulo(x: [BigFraction; 2], translations: &TranslationLattice<2>) -> [BigFraction; 2] {
     let [a, b] = x;
     [
-        caller::reduced(a, 0, translations),
-        caller::reduced(b, 1, translations),
+        placement::reduced(a, 0, translations),
+        placement::reduced(b, 1, translations),
     ]
 }
 
@@ -356,7 +356,7 @@ fn translates_along_a(
 /// point position the nearest of its lattice translates, in ℤ² found within ±1 of the rounded
 /// coordinates in a reduced basis, in ℤa by the least of a quadratic in the translation along a;
 /// to a line position the nearest line of the family n·x = n·c + m·p (p the step of the lattice
-/// for the normal n, [`Translations::step`]; a single line where p is 0), whose distance is
+/// for the normal n, [`TranslationLattice::step`]; a single line where p is 0), whose distance is
 /// |n·r|/√(n·G⁻¹·n).
 pub(crate) fn euclidean<S: PlaneSetting>(
     setting: S,
@@ -432,12 +432,11 @@ pub(crate) fn euclidean<S: PlaneSetting>(
                             }
                         }
                         Set::Point(x) => {
-                            let candidates = match translations {
-                                Translations::Plane => {
-                                    let (u, m) = reduction.get_or_insert_with(|| reduced(g));
-                                    point_translates(&x, q, u, m)
-                                }
-                                Translations::Frieze => translates_along_a(&x, q, g),
+                            let candidates = if translations.periodic(1) {
+                                let (u, m) = reduction.get_or_insert_with(|| reduced(g));
+                                point_translates(&x, q, u, m)
+                            } else {
+                                translates_along_a(&x, q, g)
                             };
                             for (on, d) in candidates {
                                 consider(on, d);
@@ -496,7 +495,7 @@ fn times_power_of_two(x: &BigFraction, e: i32) -> BigFraction {
 /// A point in floating point as the binary fractions of its coordinates, modulo the lattice.
 pub(crate) fn exact_point(
     p: &Vector<f64, 2>,
-    translations: Translations,
+    translations: &TranslationLattice<2>,
 ) -> Result<[BigFraction; 2]> {
     if !p.components().iter().all(|x| x.is_finite()) {
         return Err(Error::NotFinite {
@@ -524,8 +523,8 @@ fn finite(x: f64, zero: bool) -> Result<f64> {
 /// The point modulo the lattice as `f64`, each coordinate correctly rounded, a periodic one just
 /// below 1 rounded to 0; a coordinate that is not periodic and beyond the range of `f64` is
 /// refused.
-fn point_f64(x: &[BigFraction; 2], translations: Translations) -> Result<Vector<f64, 2>> {
-    let point = caller::to_f64(x, translations);
+fn point_f64(x: &[BigFraction; 2], translations: &TranslationLattice<2>) -> Result<Vector<f64, 2>> {
+    let point = placement::to_f64(x, translations);
     if point.components().iter().all(|c| c.is_finite()) {
         Ok(point)
     } else {
@@ -560,7 +559,7 @@ pub(crate) fn per_coordinate_exact<S: PlaneSetting>(
     let positions = setting.wyckoff_positions();
     let q = setting
         .translations()
-        .reduce(q)
+        .reduce(q)?
         .components()
         .map(BigFraction::of);
     per_coordinate(setting, &q)
@@ -650,7 +649,7 @@ impl Setting<PlaneGroup> {
         self,
         point: P,
     ) -> Result<Vec<WyckoffDistance<P, P::Distance>>> {
-        point.wyckoff_distances_in(Of::Plane(self))
+        point.wyckoff_distances_in(Of::from_settings(self.key().settings(), self.index()))
     }
 
     /// The distance of a point to every Wyckoff position, as
@@ -719,7 +718,7 @@ impl Setting<FriezeGroup> {
         self,
         point: P,
     ) -> Result<Vec<WyckoffDistance<P, P::Distance>>> {
-        point.wyckoff_distances_in(Of::Frieze(self))
+        point.wyckoff_distances_in(Of::from_settings(self.key().settings(), self.index()))
     }
 
     /// The distance of a point to every Wyckoff position, as

@@ -17,9 +17,11 @@
 //! The frieze groups follow the same rules modulo ℤa, a coordinate y kept as it is; they give the
 //! letters and first representatives Vol. E prints.
 
+use crate::group::translations::TranslationLattice;
 use std::convert::Infallible;
+use std::sync::OnceLock;
 
-use crate::analysis::elements::plane::{PlaneElement, Translations, elements, oriented_symbol};
+use crate::analysis::elements::plane::{PlaneElement, elements, oriented_symbol};
 use crate::catalogue::{Cache, FriezeGroup, PlaneCrystalSystem, PlaneGroup, Setting};
 use crate::group::{AffineLaw, Group, action};
 use crate::lattice::Coordinates;
@@ -38,12 +40,55 @@ pub(crate) trait PlaneSetting: Copy {
     /// The crystal system, which gives the symmetry directions of the site symbols.
     fn system(self) -> PlaneCrystalSystem;
     /// The lattice of translations.
-    fn translations(self) -> Translations;
+    fn translations(self) -> &'static TranslationLattice<2>;
     /// The Wyckoff positions with the orbits of their elements, computed once.
     fn positions(self) -> &'static Positions;
     /// The Wyckoff positions, in ITA's order.
     fn wyckoff_positions(self) -> &'static [AffineWyckoffPosition<2>] {
         &self.positions().positions
+    }
+}
+
+/// A setting of [`PlaneSetting`] behind a reference, for an analysis that a public trait passes it
+/// to without its type.
+pub(crate) trait AnySetting: Sync {
+    /// [`PlaneSetting::operations`].
+    fn any_operations(&self) -> &'static [AffineOp<2>];
+    /// [`PlaneSetting::group`].
+    fn any_group(&self) -> &'static Group<AffineLaw<2, NonMagnetic>>;
+    /// [`PlaneSetting::centring`].
+    fn any_centring(&self) -> &'static [Vector<Rational, 2>];
+    /// [`PlaneSetting::system`].
+    fn any_system(&self) -> PlaneCrystalSystem;
+    /// [`PlaneSetting::translations`].
+    fn any_translations(&self) -> &'static TranslationLattice<2>;
+    /// [`PlaneSetting::positions`].
+    fn any_positions(&self) -> &'static Positions;
+}
+
+impl<S: PlaneSetting + Sync> AnySetting for S {
+    fn any_operations(&self) -> &'static [AffineOp<2>] {
+        self.operations()
+    }
+
+    fn any_group(&self) -> &'static Group<AffineLaw<2, NonMagnetic>> {
+        self.group()
+    }
+
+    fn any_centring(&self) -> &'static [Vector<Rational, 2>] {
+        self.centring()
+    }
+
+    fn any_system(&self) -> PlaneCrystalSystem {
+        self.system()
+    }
+
+    fn any_translations(&self) -> &'static TranslationLattice<2> {
+        self.translations()
+    }
+
+    fn any_positions(&self) -> &'static Positions {
+        self.positions()
     }
 }
 
@@ -64,8 +109,9 @@ impl PlaneSetting for Setting<PlaneGroup> {
         self.key().crystal_system()
     }
 
-    fn translations(self) -> Translations {
-        Translations::Plane
+    fn translations(self) -> &'static TranslationLattice<2> {
+        static FULL: OnceLock<TranslationLattice<2>> = OnceLock::new();
+        FULL.get_or_init(TranslationLattice::full)
     }
 
     fn positions(self) -> &'static Positions {
@@ -93,8 +139,9 @@ impl PlaneSetting for Setting<FriezeGroup> {
         self.key().crystal_system()
     }
 
-    fn translations(self) -> Translations {
-        Translations::Frieze
+    fn translations(self) -> &'static TranslationLattice<2> {
+        static ALONG_A: OnceLock<TranslationLattice<2>> = OnceLock::new();
+        ALONG_A.get_or_init(FriezeGroup::lattice)
     }
 
     fn positions(self) -> &'static Positions {
@@ -219,7 +266,10 @@ fn centred(x: Rational, periodic: bool) -> Rational {
 /// A line as ITA writes it: the parameter named after the first non-zero component of the direction
 /// d (0 for x, 1 for y), and the point of the line where that coordinate is 0, the other modulo the
 /// lattice.
-fn line_form(e: &PlaneElement, translations: Translations) -> (usize, Vector<Rational, 2>) {
+fn line_form(
+    e: &PlaneElement,
+    translations: &TranslationLattice<2>,
+) -> (usize, Vector<Rational, 2>) {
     let PlaneElement::Line { normal, constant } = *e else {
         unreachable!("only a line has a form of a line")
     };
@@ -232,11 +282,16 @@ fn line_form(e: &PlaneElement, translations: Translations) -> (usize, Vector<Rat
         let y = constant
             .checked_div(Rational::integer(normal[1]).expect(DATA))
             .expect(DATA);
-        (0, translations.reduce(&Vector::new([Rational::ZERO, y])))
+        (
+            0,
+            translations
+                .reduce(&Vector::new([Rational::ZERO, y]))
+                .expect("a reduction modulo a lattice of unit steps stays in range"),
+        )
     }
 }
 
-fn line_key(e: &PlaneElement, translations: Translations) -> LineKey {
+fn line_key(e: &PlaneElement, translations: &TranslationLattice<2>) -> LineKey {
     let d = e.direction().expect(DATA);
     let (pivot, point) = line_form(e, translations);
     (
@@ -250,7 +305,7 @@ fn line_key(e: &PlaneElement, translations: Translations) -> LineKey {
 
 /// The element as coordinates of its parameters: a point constant, a line the point of
 /// [`line_form`] plus its parameter times its direction.
-fn parametrization(e: &PlaneElement, translations: Translations) -> Coordinates<2> {
+fn parametrization(e: &PlaneElement, translations: &TranslationLattice<2>) -> Coordinates<2> {
     match e {
         PlaneElement::Point(p) => Coordinates {
             linear: Matrix::zero(),
@@ -285,7 +340,7 @@ struct Sets {
     ops: &'static [AffineOp<2>],
     shifts: Vec<Vector<Rational, 2>>,
     own: usize,
-    translations: Translations,
+    translations: &'static TranslationLattice<2>,
 }
 
 impl Sets {
@@ -317,7 +372,11 @@ impl Sets {
     /// The coordinates of a position: the images of the first under the operations of the (0,0)+
     /// set, each once modulo the lattice and the centring.
     fn coordinates(&self, first: Coordinates<2>) -> Vec<Coordinates<2>> {
-        let reduce = |x: &Vector<Rational, 2>| self.translations.reduce(x);
+        let reduce = |x: &Vector<Rational, 2>| {
+            self.translations
+                .reduce(x)
+                .expect("a reduction modulo a lattice of unit steps stays in range")
+        };
         let same = |a: &Coordinates<2>, b: &Coordinates<2>| {
             a.linear == b.linear
                 && self
@@ -349,9 +408,12 @@ impl Sets {
         let first = "an orbit has elements";
         let t = self.translations;
         let (representative, order) = if let PlaneElement::Point(_) = orbit[0] {
-            let listed_here = listed
-                .iter()
-                .position(|p| orbit.contains(&PlaneElement::Point(t.reduce(p))));
+            let listed_here = listed.iter().position(|p| {
+                orbit
+                    .contains(&PlaneElement::Point(t.reduce(p).expect(
+                        "a reduction modulo a lattice of unit steps stays in range",
+                    )))
+            });
             let representative = if let Some(j) = listed_here {
                 used[j] = true;
                 PlaneElement::Point(listed[j])
@@ -508,13 +570,14 @@ impl Setting<FriezeGroup> {
 #[cfg(test)]
 mod tests {
     use super::{FIRST_POINTS, centred, first_points, line_key, positions};
-    use crate::analysis::elements::plane::{PlaneElement, Translations};
+    use crate::analysis::elements::plane::PlaneElement;
     use crate::catalogue::{CatalogueKey, PlaneGroup};
+    use crate::group::translations::TranslationLattice;
     use crate::math::Rational;
 
     #[test]
     fn lines_are_ordered_by_parameter_direction_and_constant() {
-        let plane = Translations::Plane;
+        let plane = &TranslationLattice::full();
         let line = |n, c| PlaneElement::line(plane, n, Rational::new(c, 2).unwrap()).unwrap();
         // x,0 · x,1/2 · x,x · x,-x · 0,y: the parameter, then fewer non-zero components, then
         // fewer minus signs, then the constant.

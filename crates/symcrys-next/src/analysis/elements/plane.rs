@@ -8,47 +8,15 @@
 //! Chapter 2.2; `docs/conventions.md`, "Plane groups").
 
 use super::plane_lattice_symmetry_directions;
+use crate::analysis::orbits::caller::{fixing, image};
 use crate::catalogue::PlaneCrystalSystem;
 use crate::error::Result;
+use crate::group::translations::TranslationLattice;
 use crate::lattice::Uvw;
 use crate::lattice::indices::reduce_indices;
-use crate::math::exact::BigFraction;
+use crate::math::exact;
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::AffineOp;
-
-/// The lattice of translations modulo which the analyses of the plane compute: ℤ², that of a plane
-/// group and of a caller's group, or ℤa, that of a frieze group. Both are spanned by basis vectors,
-/// so that a coordinate is either taken modulo 1 or kept as it is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Translations {
-    /// ℤ²: both coordinates are taken modulo 1.
-    Plane,
-    /// ℤa: x is taken modulo 1, y is kept.
-    Frieze,
-}
-
-impl Translations {
-    /// Whether the coordinate `i` is taken modulo 1.
-    pub(crate) fn periodic(self, i: usize) -> bool {
-        self == Self::Plane || i == 0
-    }
-
-    /// The point modulo the lattice: its periodic coordinates in [0, 1), the others as they are.
-    pub(crate) fn reduce(self, x: &Vector<Rational, 2>) -> Vector<Rational, 2> {
-        Vector::new(std::array::from_fn(|i| {
-            if self.periodic(i) { x[i].fract() } else { x[i] }
-        }))
-    }
-
-    /// The step of the values n·s for the lattice translations s and a primitive row n: every
-    /// multiple of it, 0 where n·s is 0 for all of them. In ℤ² it is 1; in ℤa it is |n₀|.
-    pub(crate) fn step(self, normal: [i128; 2]) -> i128 {
-        match self {
-            Self::Plane => 1,
-            Self::Frieze => normal[0].abs(),
-        }
-    }
-}
 
 /// A rotation point or a mirror line of a group of the plane with all its lattice translates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,7 +24,7 @@ pub(crate) enum PlaneElement {
     /// A rotation point modulo the lattice, its periodic coordinates in [0, 1).
     Point(Vector<Rational, 2>),
     /// The mirror lines n·x = c + m·p, m ∈ ℤ, with p the step of the lattice for n
-    /// ([`Translations::step`]): `normal` is n, primitive, its first non-zero component positive;
+    /// ([`TranslationLattice::step`]): `normal` is n, primitive, its first non-zero component positive;
     /// `constant` is c, in [0, p), or any value where p is 0. A lattice translation s moves the
     /// line n·x = c onto n·x = c + n·s, and n·s takes every multiple of p.
     Line {
@@ -71,7 +39,7 @@ impl PlaneElement {
     /// The lines n·x = c with their lattice translates, for a non-zero row n of integers, not
     /// necessarily primitive.
     pub(crate) fn line(
-        translations: Translations,
+        translations: &TranslationLattice<2>,
         normal: [i64; 2],
         constant: Rational,
     ) -> Result<Self> {
@@ -131,7 +99,11 @@ impl PlaneElement {
     }
 
     /// The image under an operation, with all its lattice translates.
-    pub(crate) fn image(&self, op: &AffineOp<2>, translations: Translations) -> Result<Self> {
+    pub(crate) fn image(
+        &self,
+        op: &AffineOp<2>,
+        translations: &TranslationLattice<2>,
+    ) -> Result<Self> {
         match *self {
             Self::Point(p) => Ok(Self::Point(reduced_image(op, &p, translations)?)),
             Self::Line { normal, constant } => {
@@ -149,7 +121,11 @@ impl PlaneElement {
 
     /// Whether the operation, with some lattice translation, fixes every point of the element:
     /// W·x + w ≡ x modulo the lattice for a point x of it, and for a line W·d = d.
-    pub(crate) fn is_fixed_by(&self, op: &AffineOp<2>, translations: Translations) -> Result<bool> {
+    pub(crate) fn is_fixed_by(
+        &self,
+        op: &AffineOp<2>,
+        translations: &TranslationLattice<2>,
+    ) -> Result<bool> {
         if let Some(d) = self.direction() {
             let d = Vector::new(d);
             if op.linear_part().checked_apply(&d)? != d {
@@ -170,28 +146,9 @@ impl PlaneElement {
 pub(crate) fn fixing_translation(
     op: &AffineOp<2>,
     x: &Vector<Rational, 2>,
-    translations: Translations,
+    translations: &TranslationLattice<2>,
 ) -> Result<Option<Vector<i64, 2>>> {
-    let w = op.linear_part().rows();
-    let shift = op.translation_part();
-    let mut t = [0; 2];
-    for i in 0..2 {
-        // x − W·x − w.
-        let mut sum = BigFraction::of(x[i]).sub(&BigFraction::of(shift[i]));
-        for (j, &entry) in w[i].iter().enumerate() {
-            sum = sum.sub(&BigFraction::of(Rational::integer(entry)?).mul(&BigFraction::of(x[j])));
-        }
-        let in_lattice = if translations.periodic(i) {
-            sum.is_integer()
-        } else {
-            sum.is_zero()
-        };
-        if !in_lattice {
-            return Ok(None);
-        }
-        t[i] = sum.to_rational(OPERATION)?.numer();
-    }
-    Ok(Some(Vector::new(t)))
+    fixing(op, &exact::components(x.components()), translations)
 }
 
 const OPERATION: &str = "site symmetry of a point";
@@ -206,22 +163,10 @@ const OPERATION: &str = "site symmetry of a point";
 pub(crate) fn reduced_image(
     op: &AffineOp<2>,
     x: &Vector<Rational, 2>,
-    translations: Translations,
+    translations: &TranslationLattice<2>,
 ) -> Result<Vector<Rational, 2>> {
-    let w = op.linear_part().rows();
-    let shift = op.translation_part();
-    let mut out = [Rational::ZERO; 2];
-    for (i, o) in out.iter_mut().enumerate() {
-        let mut sum = BigFraction::of(shift[i]);
-        for (j, &entry) in w[i].iter().enumerate() {
-            sum = sum.add(&BigFraction::of(Rational::integer(entry)?).mul(&BigFraction::of(x[j])));
-        }
-        if translations.periodic(i) {
-            sum = sum.minus_multiple(&sum.floor_quotient(1), 1);
-        }
-        *o = sum.to_rational(OPERATION)?;
-    }
-    Ok(Vector::new(out))
+    let reduced = image(op, &exact::components(x.components()), translations);
+    Ok(Vector::new(exact::to_rationals(&reduced, OPERATION)?))
 }
 
 /// The rotation points and mirror lines of a group of operations of the plane modulo its lattice,
@@ -236,7 +181,7 @@ pub(crate) fn reduced_image(
 /// t₁ = 0 and w₁ as it is.
 pub(crate) fn elements(
     ops: &[AffineOp<2>],
-    translations: Translations,
+    translations: &TranslationLattice<2>,
 ) -> Result<Vec<PlaneElement>> {
     let mut found: Vec<PlaneElement> = Vec::new();
     for op in ops {
@@ -245,7 +190,7 @@ pub(crate) fn elements(
         if m == [[0, 0], [0, 0]] {
             continue;
         }
-        let w = translations.reduce(op.translation_part());
+        let w = translations.reduce(op.translation_part())?;
         let bound = m.map(|row| row[0].abs() + row[1].abs());
         let t1_range = if translations.periodic(1) {
             -bound[1] - 1..=bound[1]
@@ -275,13 +220,13 @@ pub(crate) fn elements(
 fn fixed_set(
     m: [[i64; 2]; 2],
     v: [Rational; 2],
-    translations: Translations,
+    translations: &TranslationLattice<2>,
 ) -> Result<Option<PlaneElement>> {
     let r = Rational::integer;
     let matrix = Matrix::new(m);
     if matrix.det()? != 0 {
         let x = matrix.inverse()?.checked_apply(&Vector::new(v))?;
-        return Ok(Some(PlaneElement::Point(translations.reduce(&x))));
+        return Ok(Some(PlaneElement::Point(translations.reduce(&x)?)));
     }
     // The rows are multiples of the normal; M·x = v is solvable where v is a multiple of a
     // non-zero column, the image of M.
@@ -365,17 +310,21 @@ pub(crate) fn oriented_symbol(system: PlaneCrystalSystem, site: &[&Matrix<i64, 2
 
 #[cfg(test)]
 mod tests {
-    use super::{PlaneElement, Translations, elements, fixing_translation, oriented_symbol};
+    use super::{PlaneElement, elements, fixing_translation, oriented_symbol};
     use crate::catalogue::{CatalogueKey, FriezeGroup, PlaneCrystalSystem, PlaneGroup};
+    use crate::group::translations::TranslationLattice;
     use crate::math::{Matrix, Rational, Vector};
-    use Translations::Plane;
 
     fn r(n: i64, d: i64) -> Rational {
         Rational::new(n, d).unwrap()
     }
 
     fn found(group: PlaneGroup) -> Vec<PlaneElement> {
-        elements(group.default_setting().operations(), Plane).unwrap()
+        elements(
+            group.default_setting().operations(),
+            &TranslationLattice::full(),
+        )
+        .unwrap()
     }
 
     #[test]
@@ -403,8 +352,8 @@ mod tests {
         assert_eq!(
             lines,
             [
-                PlaneElement::line(Plane, [1, 0], r(1, 2)).unwrap(),
-                PlaneElement::line(Plane, [1, 0], r(0, 1)).unwrap(),
+                PlaneElement::line(&TranslationLattice::full(), [1, 0], r(1, 2)).unwrap(),
+                PlaneElement::line(&TranslationLattice::full(), [1, 0], r(0, 1)).unwrap(),
             ]
         );
         // cm: the mirror line 0,y once, its translate by the centring 1/2,y too.
@@ -414,13 +363,13 @@ mod tests {
     #[test]
     fn a_line_is_kept_with_a_primitive_normal_and_its_constant_modulo_one() {
         assert_eq!(
-            PlaneElement::line(Plane, [-2, 2], r(3, 1)).unwrap(),
+            PlaneElement::line(&TranslationLattice::full(), [-2, 2], r(3, 1)).unwrap(),
             PlaneElement::Line {
                 normal: [1, -1],
                 constant: r(1, 2),
             }
         );
-        let line = PlaneElement::line(Plane, [0, -3], r(1, 1)).unwrap();
+        let line = PlaneElement::line(&TranslationLattice::full(), [0, -3], r(1, 1)).unwrap();
         assert_eq!(line.direction(), Some([1, 0]));
         assert_eq!(
             line.point().unwrap(),
@@ -428,13 +377,13 @@ mod tests {
             "0·x + y = 2/3"
         );
         assert_eq!(
-            PlaneElement::line(Plane, [1, 1], r(0, 1))
+            PlaneElement::line(&TranslationLattice::full(), [1, 1], r(0, 1))
                 .unwrap()
                 .direction(),
             Some([1, -1])
         );
         assert_eq!(
-            PlaneElement::line(Plane, [1, 0], r(0, 1))
+            PlaneElement::line(&TranslationLattice::full(), [1, 0], r(0, 1))
                 .unwrap()
                 .direction(),
             Some([0, 1])
@@ -451,10 +400,10 @@ mod tests {
             NonMagnetic,
         )
         .unwrap();
-        let line = PlaneElement::line(Plane, [1, 1], r(0, 1)).unwrap();
+        let line = PlaneElement::line(&TranslationLattice::full(), [1, 1], r(0, 1)).unwrap();
         assert_eq!(
-            line.image(&shift, Plane).unwrap(),
-            PlaneElement::line(Plane, [1, 1], r(7, 12)).unwrap()
+            line.image(&shift, &TranslationLattice::full()).unwrap(),
+            PlaneElement::line(&TranslationLattice::full(), [1, 1], r(7, 12)).unwrap()
         );
         // y = 1/3 under the fourfold rotation -y,x followed by (1/4, 0) is x = -1/3 + 1/4.
         let rotation = AffineOp::new(
@@ -463,10 +412,10 @@ mod tests {
             NonMagnetic,
         )
         .unwrap();
-        let line = PlaneElement::line(Plane, [0, 1], r(1, 3)).unwrap();
+        let line = PlaneElement::line(&TranslationLattice::full(), [0, 1], r(1, 3)).unwrap();
         assert_eq!(
-            line.image(&rotation, Plane).unwrap(),
-            PlaneElement::line(Plane, [1, 0], r(-1, 12)).unwrap()
+            line.image(&rotation, &TranslationLattice::full()).unwrap(),
+            PlaneElement::line(&TranslationLattice::full(), [1, 0], r(-1, 12)).unwrap()
         );
     }
 
@@ -479,11 +428,11 @@ mod tests {
                 assert!(
                     ops.iter()
                         .skip(1)
-                        .any(|op| e.is_fixed_by(op, Plane).unwrap())
+                        .any(|op| e.is_fixed_by(op, &TranslationLattice::full()).unwrap())
                 );
                 for op in ops {
                     assert!(
-                        all.contains(&e.image(op, Plane).unwrap()),
+                        all.contains(&e.image(op, &TranslationLattice::full()).unwrap()),
                         "{group:?} {e:?}"
                     );
                 }
@@ -514,28 +463,31 @@ mod tests {
     }
 
     fn frieze(group: FriezeGroup) -> Vec<PlaneElement> {
-        elements(group.default_setting().operations(), Translations::Frieze).unwrap()
+        elements(
+            group.default_setting().operations(),
+            &FriezeGroup::lattice(),
+        )
+        .unwrap()
     }
 
     #[test]
     fn modulo_za_the_mirror_line_y_0_has_no_translates_and_x_0_has_them_along_a() {
-        use Translations::Frieze;
         // p11m: the one line y = 0; modulo ℤ² there would be y = 1/2 as well.
         assert_eq!(
             frieze(FriezeGroup::P11m),
-            [PlaneElement::line(Frieze, [0, 1], r(0, 1)).unwrap()]
+            [PlaneElement::line(&FriezeGroup::lattice(), [0, 1], r(0, 1)).unwrap()]
         );
         // The constant of y = c is kept, that of x = c is taken modulo 1.
         assert_eq!(
-            PlaneElement::line(Frieze, [0, 2], r(3, 1)).unwrap(),
+            PlaneElement::line(&FriezeGroup::lattice(), [0, 2], r(3, 1)).unwrap(),
             PlaneElement::Line {
                 normal: [0, 1],
                 constant: r(3, 2),
             }
         );
         assert_eq!(
-            PlaneElement::line(Frieze, [1, 0], r(5, 4)).unwrap(),
-            PlaneElement::line(Frieze, [1, 0], r(1, 4)).unwrap()
+            PlaneElement::line(&FriezeGroup::lattice(), [1, 0], r(5, 4)).unwrap(),
+            PlaneElement::line(&FriezeGroup::lattice(), [1, 0], r(1, 4)).unwrap()
         );
         // p1m1: x = 0 and x = 1/2; p11g and p1 have none.
         assert_eq!(frieze(FriezeGroup::P1m1).len(), 2);
@@ -556,18 +508,18 @@ mod tests {
         let up = Vector::new([r(0, 1), r(1, 2)]);
         // x,-y maps 0,1/2 onto 0,-1/2: a translation along b, which ℤa does not hold.
         assert_eq!(
-            fixing_translation(&p11m[1], &up, Translations::Frieze),
+            fixing_translation(&p11m[1], &up, &FriezeGroup::lattice()),
             Ok(None)
         );
         assert_eq!(
-            fixing_translation(&p11m[1], &up, Plane),
+            fixing_translation(&p11m[1], &up, &TranslationLattice::full()),
             Ok(Some(Vector::new([0, 1])))
         );
         // -x,-y fixes 1/2,0 with the translation (1, 0).
         let p211 = FriezeGroup::P211.default_setting().operations();
         let half = Vector::new([r(1, 2), r(0, 1)]);
         assert_eq!(
-            fixing_translation(&p211[1], &half, Translations::Frieze),
+            fixing_translation(&p211[1], &half, &FriezeGroup::lattice()),
             Ok(Some(Vector::new([1, 0])))
         );
     }
@@ -581,10 +533,10 @@ mod tests {
                 assert!(
                     ops.iter()
                         .skip(1)
-                        .any(|op| e.is_fixed_by(op, Translations::Frieze).unwrap())
+                        .any(|op| e.is_fixed_by(op, &FriezeGroup::lattice()).unwrap())
                 );
                 for op in ops {
-                    let image = e.image(op, Translations::Frieze).unwrap();
+                    let image = e.image(op, &FriezeGroup::lattice()).unwrap();
                     assert!(all.contains(&image), "{group:?} {e:?}");
                 }
             }

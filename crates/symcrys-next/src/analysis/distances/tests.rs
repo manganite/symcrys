@@ -1,6 +1,7 @@
-use super::{Translations, WyckoffDistance, WyckoffDistanceOptions};
+use super::{WyckoffDistance, WyckoffDistanceOptions};
 use crate::catalogue::{CatalogueKey, FriezeGroup, PlaneGroup, Setting};
 use crate::error::Error;
+use crate::group::translations::TranslationLattice;
 use crate::lattice::Lattice;
 use crate::math::exact::BigFraction;
 use crate::math::wide::BigInt;
@@ -254,7 +255,7 @@ fn both_translates_of_a_line_halfway_between_them_are_candidates() {
         [1, 1],
         &[zero.clone(), zero],
         &[half, BigFraction::of(Rational::ZERO)],
-        Translations::Plane,
+        &TranslationLattice::full(),
     );
     assert_eq!(candidates.len(), 2);
     let points: Vec<[Rational; 2]> = candidates
@@ -663,7 +664,7 @@ fn both_translates_along_a_of_a_frieze_line_halfway_between_them_are_candidates(
         [0, 1],
         &[zero.clone(), zero.clone()],
         &[half.clone(), y.clone()],
-        Translations::Frieze,
+        &FriezeGroup::lattice(),
     );
     assert_eq!(candidates.len(), 2);
     for (on, d) in &candidates {
@@ -679,7 +680,7 @@ fn both_translates_along_a_of_a_frieze_line_halfway_between_them_are_candidates(
         [1, 0],
         &[zero.clone(), zero.clone()],
         &[half.clone(), y],
-        Translations::Frieze,
+        &FriezeGroup::lattice(),
     );
     assert_eq!(candidates.len(), 1);
     assert_eq!(candidates[0].1.to_rational("test").unwrap(), r(7, 3));

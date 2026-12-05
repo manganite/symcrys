@@ -9,21 +9,21 @@
 //! are those of the point set there, so that the three questions never disagree.
 
 use super::OrbitEntry;
-use super::caller::{exactly_at, located_f64, orbit, place, to_f64};
-use crate::analysis::elements::plane::{PlaneElement, fixing_translation};
+use super::caller::{exactly_at, orbit};
+use super::placement::{located_f64, place, to_f64};
+use crate::analysis::elements::plane::PlaneElement;
 use crate::analysis::wyckoff::AffineWyckoffPosition;
 use crate::analysis::wyckoff::plane::{PlaneSetting, position_of};
 use crate::catalogue::{FriezeGroup, PlaneGroup, Setting};
 use crate::error::Result;
-use crate::group::action;
-use crate::math::exact::BigFraction;
+use crate::group::translations::TranslationLattice;
+use crate::math::exact::{self, BigFraction};
 use crate::math::{Matrix, Rational, Vector};
 use crate::tolerances::{Points, Tolerance};
 
 const OPERATION: &str = "site symmetry and orbit of a point";
 
 pub(crate) mod sealed {
-    use crate::catalogue::{FriezeGroup, PlaneGroup, Setting};
     use crate::error::Result;
     use crate::math::Vector;
     use crate::tolerances::{Points, Tolerance};
@@ -37,11 +37,19 @@ pub(crate) mod sealed {
         pub translations: Vec<Vector<i64, N>>,
     }
 
-    /// The setting a point is analysed in: of a plane group or of a frieze group.
-    #[derive(Debug, Clone, Copy)]
-    pub enum Of {
-        Plane(Setting<PlaneGroup>),
-        Frieze(Setting<FriezeGroup>),
+    /// The setting a point is analysed in, a setting of a group with a lattice of translations of
+    /// the catalogue.
+    #[derive(Clone, Copy)]
+    pub struct Of(pub(crate) &'static dyn crate::analysis::wyckoff::plane::AnySetting);
+
+    impl Of {
+        /// The setting with the 1-based `index` among `settings`.
+        pub(crate) fn from_settings<S>(settings: &'static [S], index: usize) -> Self
+        where
+            S: crate::analysis::wyckoff::plane::PlaneSetting + Sync,
+        {
+            Self(&settings[index - 1])
+        }
     }
 
     /// What the analyses ask of a point; not part of the public interface.
@@ -186,7 +194,7 @@ impl sealed::Point<2> for Vector<f64, 2> {
     ) -> Result<Vec<OrbitEntry<Self>>> {
         let t = setting.translations();
         let found = place(setting.operations(), &self, tolerance, t)?;
-        orbit(setting.group(), &found, t, |x| Ok(to_f64(x, t)))
+        orbit(setting.group(), &found, |x| Ok(to_f64(x, t)))
     }
 }
 
@@ -206,20 +214,18 @@ impl sealed::Point<2> for Vector<Rational, 2> {
         _tolerance: Tolerance<Points>,
     ) -> Result<sealed::Located<Self, 2>> {
         let lattice = setting.translations();
-        let x = lattice.reduce(&self);
-        let ops = setting.operations();
-        let mut translations = Vec::new();
-        let operations = action::stabiliser(ops, |op| {
-            Ok(fixing_translation(op, &x, lattice)?
-                .map(|t| translations.push(t))
-                .is_some())
-        })?;
-        let position = position(setting, &operations, &translations, || Ok(x))?;
+        let x = lattice.reduce(&self)?;
+        let found = exactly_at(
+            setting.operations(),
+            exact::components(x.components()),
+            lattice,
+        )?;
+        let position = position(setting, &found.operations, &found.translations, || Ok(x))?;
         Ok(sealed::Located {
             position,
             point: x,
-            operations,
-            translations,
+            operations: found.operations,
+            translations: found.translations,
         })
     }
 
@@ -231,61 +237,40 @@ impl sealed::Point<2> for Vector<Rational, 2> {
         let t = setting.translations();
         let found = exactly_at(
             setting.operations(),
-            t.reduce(&self).components().map(BigFraction::of),
+            t.reduce(&self)?.components().map(BigFraction::of),
             t,
         )?;
-        orbit(setting.group(), &found, t, |x| {
-            Ok(Vector::new([
-                x[0].to_rational(OPERATION)?,
-                x[1].to_rational(OPERATION)?,
-            ]))
+        orbit(setting.group(), &found, |x| {
+            Ok(Vector::new(exact::to_rationals(x, OPERATION)?))
         })
     }
 }
 
 impl PlaneSetting for sealed::Of {
     fn operations(self) -> &'static [crate::op::AffineOp<2>] {
-        match self {
-            Self::Plane(s) => PlaneSetting::operations(s),
-            Self::Frieze(s) => PlaneSetting::operations(s),
-        }
+        self.0.any_operations()
     }
 
     fn group(
         self,
     ) -> &'static crate::group::Group<crate::group::AffineLaw<2, crate::op::NonMagnetic>> {
-        match self {
-            Self::Plane(s) => PlaneSetting::group(s),
-            Self::Frieze(s) => PlaneSetting::group(s),
-        }
+        self.0.any_group()
     }
 
     fn centring(self) -> &'static [Vector<Rational, 2>] {
-        match self {
-            Self::Plane(s) => PlaneSetting::centring(s),
-            Self::Frieze(s) => PlaneSetting::centring(s),
-        }
+        self.0.any_centring()
     }
 
     fn system(self) -> crate::catalogue::PlaneCrystalSystem {
-        match self {
-            Self::Plane(s) => PlaneSetting::system(s),
-            Self::Frieze(s) => PlaneSetting::system(s),
-        }
+        self.0.any_system()
     }
 
-    fn translations(self) -> crate::analysis::elements::plane::Translations {
-        match self {
-            Self::Plane(s) => PlaneSetting::translations(s),
-            Self::Frieze(s) => PlaneSetting::translations(s),
-        }
+    fn translations(self) -> &'static TranslationLattice<2> {
+        self.0.any_translations()
     }
 
     fn positions(self) -> &'static crate::analysis::wyckoff::plane::Positions {
-        match self {
-            Self::Plane(s) => PlaneSetting::positions(s),
-            Self::Frieze(s) => PlaneSetting::positions(s),
-        }
+        self.0.any_positions()
     }
 }
 
@@ -333,7 +318,7 @@ impl Setting<PlaneGroup> {
     /// [`Error::NotFinite`](crate::Error::NotFinite) for a coordinate in floating point that is not
     /// finite.
     pub fn site_symmetry<P: Point<2>>(self, point: P) -> Result<AffineSiteSymmetry<2, P>> {
-        let of = sealed::Of::Plane(self);
+        let of = sealed::Of::from_settings(self.key().settings(), self.index());
         Ok(site_symmetry(of, located(of, point, Tolerance::default())?))
     }
 
@@ -362,7 +347,7 @@ impl Setting<PlaneGroup> {
         point: Vector<f64, 2>,
         tolerance: Tolerance<Points>,
     ) -> Result<AffineSiteSymmetry<2, Vector<f64, 2>>> {
-        let of = sealed::Of::Plane(self);
+        let of = sealed::Of::from_settings(self.key().settings(), self.index());
         Ok(site_symmetry(of, located(of, point, tolerance)?))
     }
 
@@ -378,7 +363,11 @@ impl Setting<PlaneGroup> {
     /// finite; [`Error::Overflow`](crate::Error::Overflow) where an image of an exact point does
     /// not fit.
     pub fn orbit<P: Point<2>>(self, point: P) -> Result<Vec<OrbitEntry<P>>> {
-        sealed::Point::orbit_in(point, sealed::Of::Plane(self), Tolerance::default())
+        sealed::Point::orbit_in(
+            point,
+            sealed::Of::from_settings(self.key().settings(), self.index()),
+            Tolerance::default(),
+        )
     }
 
     /// The orbit of a point in floating point, set onto its Wyckoff position within `tolerance`
@@ -392,7 +381,11 @@ impl Setting<PlaneGroup> {
         point: Vector<f64, 2>,
         tolerance: Tolerance<Points>,
     ) -> Result<Vec<OrbitEntry<Vector<f64, 2>>>> {
-        sealed::Point::orbit_in(point, sealed::Of::Plane(self), tolerance)
+        sealed::Point::orbit_in(
+            point,
+            sealed::Of::from_settings(self.key().settings(), self.index()),
+            tolerance,
+        )
     }
 
     /// The Wyckoff position of a point: for an exact point the one whose rotation points or mirror
@@ -408,7 +401,12 @@ impl Setting<PlaneGroup> {
         self,
         point: P,
     ) -> Result<&'static AffineWyckoffPosition<2>> {
-        let position = located(sealed::Of::Plane(self), point, Tolerance::default())?.position;
+        let position = located(
+            sealed::Of::from_settings(self.key().settings(), self.index()),
+            point,
+            Tolerance::default(),
+        )?
+        .position;
         Ok(&self.wyckoff_positions()[position])
     }
 
@@ -423,7 +421,12 @@ impl Setting<PlaneGroup> {
         point: Vector<f64, 2>,
         tolerance: Tolerance<Points>,
     ) -> Result<&'static AffineWyckoffPosition<2>> {
-        let position = located(sealed::Of::Plane(self), point, tolerance)?.position;
+        let position = located(
+            sealed::Of::from_settings(self.key().settings(), self.index()),
+            point,
+            tolerance,
+        )?
+        .position;
         Ok(&self.wyckoff_positions()[position])
     }
 }
@@ -452,7 +455,7 @@ impl Setting<FriezeGroup> {
     /// [`Error::NotFinite`](crate::Error::NotFinite) for a coordinate in floating point that is not
     /// finite.
     pub fn site_symmetry<P: Point<2>>(self, point: P) -> Result<AffineSiteSymmetry<2, P>> {
-        let of = sealed::Of::Frieze(self);
+        let of = sealed::Of::from_settings(self.key().settings(), self.index());
         Ok(site_symmetry(of, located(of, point, Tolerance::default())?))
     }
 
@@ -473,7 +476,7 @@ impl Setting<FriezeGroup> {
         point: Vector<f64, 2>,
         tolerance: Tolerance<Points>,
     ) -> Result<AffineSiteSymmetry<2, Vector<f64, 2>>> {
-        let of = sealed::Of::Frieze(self);
+        let of = sealed::Of::from_settings(self.key().settings(), self.index());
         Ok(site_symmetry(of, located(of, point, tolerance)?))
     }
 
@@ -489,7 +492,11 @@ impl Setting<FriezeGroup> {
     /// finite; [`Error::Overflow`](crate::Error::Overflow) where an image of an exact point does
     /// not fit.
     pub fn orbit<P: Point<2>>(self, point: P) -> Result<Vec<OrbitEntry<P>>> {
-        sealed::Point::orbit_in(point, sealed::Of::Frieze(self), Tolerance::default())
+        sealed::Point::orbit_in(
+            point,
+            sealed::Of::from_settings(self.key().settings(), self.index()),
+            Tolerance::default(),
+        )
     }
 
     /// The orbit of a point in floating point, set onto its Wyckoff position within `tolerance`
@@ -503,7 +510,11 @@ impl Setting<FriezeGroup> {
         point: Vector<f64, 2>,
         tolerance: Tolerance<Points>,
     ) -> Result<Vec<OrbitEntry<Vector<f64, 2>>>> {
-        sealed::Point::orbit_in(point, sealed::Of::Frieze(self), tolerance)
+        sealed::Point::orbit_in(
+            point,
+            sealed::Of::from_settings(self.key().settings(), self.index()),
+            tolerance,
+        )
     }
 
     /// The Wyckoff position of a point: for an exact point the one whose rotation points or mirror
@@ -519,7 +530,12 @@ impl Setting<FriezeGroup> {
         self,
         point: P,
     ) -> Result<&'static AffineWyckoffPosition<2>> {
-        let position = located(sealed::Of::Frieze(self), point, Tolerance::default())?.position;
+        let position = located(
+            sealed::Of::from_settings(self.key().settings(), self.index()),
+            point,
+            Tolerance::default(),
+        )?
+        .position;
         Ok(&self.wyckoff_positions()[position])
     }
 
@@ -534,7 +550,12 @@ impl Setting<FriezeGroup> {
         point: Vector<f64, 2>,
         tolerance: Tolerance<Points>,
     ) -> Result<&'static AffineWyckoffPosition<2>> {
-        let position = located(sealed::Of::Frieze(self), point, tolerance)?.position;
+        let position = located(
+            sealed::Of::from_settings(self.key().settings(), self.index()),
+            point,
+            tolerance,
+        )?
+        .position;
         Ok(&self.wyckoff_positions()[position])
     }
 }
