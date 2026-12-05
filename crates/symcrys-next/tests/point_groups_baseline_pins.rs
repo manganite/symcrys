@@ -40,6 +40,8 @@ const NEAR_DIRECTIONS: [[f64; 3]; 4] = [
 const FACES: [[i64; 3]; 3] = [[3, 2, 1], [1, 1, 0], [0, 0, 1]];
 const LATTICE_DIRECTIONS: [[i64; 3]; 2] = [[1, 0, 0], [1, 1, 1]];
 
+/// The spellings the capture searches on both surfaces: what they find is how input is read, which
+/// is not compared ([`READING`]). The symbols the crate writes are read back in [`point_group`].
 const SEARCHED_SYMBOLS: [&str; 13] = [
     "m3m",
     "m-3m",
@@ -55,6 +57,9 @@ const SEARCHED_SYMBOLS: [&str; 13] = [
     "",
     "xyz",
 ];
+
+/// Why the pins of [`SEARCHED_SYMBOLS`] are not compared.
+const READING: &str = "the reading of a spelling is input, not a result (GUIDE.md §1)";
 
 /// The cells of the cell functions: a, b, c, α, β, γ.
 const CELLS: [[f64; 6]; 6] = [
@@ -91,18 +96,12 @@ fn general(r: &mut Replay) {
     );
     for symbol in SEARCHED_SYMBOLS {
         let quoted = serde_json::to_string(symbol).unwrap();
-        r.call(
-            format!("classes.findPointGroup {quoted}"),
-            CLASSES,
-            "findPointGroup",
-            &[json!(symbol)],
-        );
-        r.call(
-            format!("magnetic.findPointGroup {quoted}"),
-            MAGNETIC,
-            "findPointGroup",
-            &[json!(symbol)],
-        );
+        for surface in ["classes", "magnetic"] {
+            r.add(
+                format!("{surface}.findPointGroup {quoted}"),
+                Answer::NotCompared(READING.into()),
+            );
+        }
     }
     for (family, key) in [
         ("orthorhombic", "mmm"),
@@ -259,7 +258,7 @@ fn general(r: &mut Replay) {
         "directionFromFourIndices",
         &[json!([2, -1, -1, 0])],
     );
-    r.add_parts(
+    r.add_parts_or_not_found(
         "zoneAxis",
         [json!([0, 1, 0]), json!([2, 0, 0])]
             .map(|v| call(CLASSES, "zoneAxis", Some(&[json!([1, 0, 0]), v]))),
@@ -484,7 +483,10 @@ fn every_point_group_pin_of_a_value_of_the_itc_baseline_agrees_or_is_listed() {
     }
     let counts = r.check(FILE);
     assert_eq!(counts.error, 16);
-    assert_eq!(counts.not_compared, BTreeMap::new());
+    assert_eq!(
+        counts.not_compared,
+        BTreeMap::from([(READING.to_string(), 2 * SEARCHED_SYMBOLS.len())])
+    );
     assert_eq!(
         counts.deviations,
         BTreeMap::from([(CLASS_KEY, 1), (PROPERTY_ORDER, 142)])

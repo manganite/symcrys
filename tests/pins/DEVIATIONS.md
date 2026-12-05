@@ -4,8 +4,9 @@ The differences in computed results (an operation, a position, a form, a symbol,
 the crates of this repository and symcrys at the version recorded in [`SOURCE.md`](SOURCE.md), for
 inputs that both answer; all are of `crates/symcrys-next`. Each entry says what the crate computes and what symcrys computes, and ends with
 the tests that show it. A difference in the API, the input checks, the errors or the behaviour
-around a result is no deviation and is not recorded here (`GUIDE.md` §1). The test that replays
-the pins of symcrys (`crates/symcrys-next/tests/api_pins.rs`) cites an entry by its first words,
+around a result is no deviation and is not recorded here (`GUIDE.md` §1). The tests that replay
+the pins of symcrys (`crates/symcrys-next/tests/api_pins.rs`, `point_groups_baseline_pins.rs` and
+`tensors_baseline_pins.rs`, through `tests/common/results.rs`) cite an entry by its first words,
 which change only together with it.
 
 ## Numbers and lattices

@@ -153,17 +153,25 @@ fn the_symmetry_directions_of_the_lattices_are_those_of_table_2_1_3_1() {
                     "the printed entry"
                 );
                 let sets = sets_of(CrystalSystem::Monoclinic, false);
+                assert_eq!(sets.len(), 3);
                 assert_eq!(sets[1], [[0, 1, 0]]);
                 assert_eq!(sets[2], [[0, 0, 1]]);
             }
             lattice => {
-                let (system, rhombohedral) = match lattice {
-                    "Orthorhombic" => (CrystalSystem::Orthorhombic, false),
-                    "Tetragonal" => (CrystalSystem::Tetragonal, false),
-                    "Hexagonal" => (CrystalSystem::Hexagonal, false),
-                    "Rhombohedral (hexagonal axes)" => (CrystalSystem::Trigonal, false),
-                    "Rhombohedral (rhombohedral axes)" => (CrystalSystem::Trigonal, true),
-                    "Cubic" => (CrystalSystem::Cubic, false),
+                // The systems whose lattice the row prints, and whether the row gives all their
+                // sets or the first ones. The trigonal system in hexagonal axes has the sets of
+                // the row Hexagonal, its lattices hP and hR; the row of hR in hexagonal axes gives
+                // the primary and secondary sets only, its symbols having no tertiary position.
+                let systems: &[(CrystalSystem, bool, bool)] = match lattice {
+                    "Orthorhombic" => &[(CrystalSystem::Orthorhombic, false, true)],
+                    "Tetragonal" => &[(CrystalSystem::Tetragonal, false, true)],
+                    "Hexagonal" => &[
+                        (CrystalSystem::Hexagonal, false, true),
+                        (CrystalSystem::Trigonal, false, true),
+                    ],
+                    "Rhombohedral (hexagonal axes)" => &[(CrystalSystem::Trigonal, false, false)],
+                    "Rhombohedral (rhombohedral axes)" => &[(CrystalSystem::Trigonal, true, true)],
+                    "Cubic" => &[(CrystalSystem::Cubic, false, true)],
                     other => panic!("no lattice {other}"),
                 };
                 let printed: Vec<Vec<[i64; 3]>> = row[1..]
@@ -171,12 +179,13 @@ fn the_symmetry_directions_of_the_lattices_are_those_of_table_2_1_3_1() {
                     .filter(|cell| !cell.is_empty())
                     .map(|cell| direction_set::<3>(cell))
                     .collect();
-                let sets = sets_of(system, rhombohedral);
-                // The rhombohedral lattice in hexagonal axes has the primary and secondary
-                // directions of the hexagonal one; its symbols have no tertiary position.
-                assert_eq!(sets[..printed.len()], printed[..], "{lattice}");
-                if lattice != "Rhombohedral (hexagonal axes)" {
-                    assert_eq!(sets.len(), printed.len(), "{lattice}");
+                for &(system, rhombohedral, all) in systems {
+                    let sets = sets_of(system, rhombohedral);
+                    if all {
+                        assert_eq!(sets, printed, "{lattice}: {system:?}");
+                    } else {
+                        assert_eq!(sets[..printed.len()], printed[..], "{lattice}: {system:?}");
+                    }
                 }
             }
         }

@@ -1,18 +1,20 @@
-//! The replay of the ITC baseline pins of symcrys (`*_itc_baseline.pins.json`) as a regression test
+//! The replay of the ITC baseline pins of symcrys for the point groups and the tensors
+//! (`point_groups_itc_baseline.pins.json`, `tensors_itc_baseline.pins.json`) as a regression test
 //! of results. Each pin is the result of symcrys for a call that its capture makes in a fixed order
 //! and names by an id; the ids are only the address of the pins. The calls are made again here, in
 //! the same order and under the same ids, through the compatibility layer (`compat`), and each
 //! result is compared with the pinned one by content.
 //!
 //! A pin of an error is not replayed: errors and input checks are no results (`GUIDE.md` §1). A
-//! pin whose input the crate refuses or the layer does not read is not compared, and counted. A
+//! pin whose input the crate refuses or the layer does not read, and a pin of the reading of input,
+//! is not compared, and counted. A
 //! result that differs is a failure, unless it is a difference that `tests/pins/DEVIATIONS.md`
 //! records and [`super::results`] recognises.
 
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use super::compat::{self, Answer};
 use super::pins::pin_file;
@@ -23,11 +25,16 @@ pub const CLASSES: &str = "symcrys";
 pub const MAGNETIC: &str = "symcrys/magnetic";
 
 /// What the replay gives for one pin: the answer to one call, or the answers to several calls
-/// that the pin lists as an array, each of which may be `null` ("not found").
+/// that the pin lists as an array.
 #[derive(Debug, Clone)]
 enum Replayed {
     One(Answer),
-    Parts(Vec<Answer>),
+    /// The answers, and whether a part may be `null` for "not found", which then agrees with a
+    /// pinned `null`. Elsewhere a pinned `null` agrees with nothing (`compat::same`).
+    Parts {
+        answers: Vec<Answer>,
+        not_found: bool,
+    },
 }
 
 /// The calls of a capture, in its order: each id with the export it calls and the crate's answer.
@@ -64,10 +71,32 @@ impl Replay {
 
     /// Adds the answers to several calls that the pin `id` lists as an array.
     pub fn add_parts(&mut self, id: impl Into<String>, answers: impl IntoIterator<Item = Answer>) {
+        self.push_parts(id, answers, false);
+    }
+
+    /// Adds the answers to several calls that the pin `id` lists as an array, each a result or
+    /// `null` for "not found".
+    pub fn add_parts_or_not_found(
+        &mut self,
+        id: impl Into<String>,
+        answers: impl IntoIterator<Item = Answer>,
+    ) {
+        self.push_parts(id, answers, true);
+    }
+
+    fn push_parts(
+        &mut self,
+        id: impl Into<String>,
+        answers: impl IntoIterator<Item = Answer>,
+        not_found: bool,
+    ) {
         self.answers.push((
             id.into(),
             None,
-            Replayed::Parts(answers.into_iter().collect()),
+            Replayed::Parts {
+                answers: answers.into_iter().collect(),
+                not_found,
+            },
         ));
     }
 
@@ -113,11 +142,7 @@ impl Replay {
         }
         let mut failures = Vec::new();
         for ((id, pinned), (_, name, replayed)) in values.iter().zip(&self.answers) {
-            let pinned = if **pinned == json!({ "undefined": true }) {
-                Value::Null
-            } else {
-                result_part(name.as_deref().unwrap_or(""), pinned)
-            };
+            let pinned = result_part(name.as_deref().unwrap_or(""), pinned);
             match verdict(replayed, &pinned) {
                 Verdict::Agree => counts.agree += 1,
                 Verdict::Deviation(entry) => *counts.deviations.entry(entry).or_default() += 1,
@@ -168,9 +193,9 @@ fn verdict(replayed: &Replayed, pinned: &Value) -> Verdict {
             Answer::Value(v) => v.clone(),
             Answer::NotCompared(why) => return Verdict::NotCompared(why.clone()),
         },
-        Replayed::Parts(parts) => {
+        Replayed::Parts { answers, .. } => {
             let mut values = Vec::new();
-            for part in parts {
+            for part in answers {
                 match part {
                     Answer::Value(v) => values.push(v.clone()),
                     Answer::NotCompared(why) => return Verdict::NotCompared(why.clone()),
@@ -181,8 +206,12 @@ fn verdict(replayed: &Replayed, pinned: &Value) -> Verdict {
     };
     let agrees = match (replayed, pinned) {
         // "Not found" is `null` in both.
-        (_, Value::Null) => got.is_null(),
-        (Replayed::Parts(_), Value::Array(p)) => {
+        (
+            Replayed::Parts {
+                not_found: true, ..
+            },
+            Value::Array(p),
+        ) => {
             let parts = got.as_array().expect("the parts");
             parts.len() == p.len()
                 && parts.iter().zip(p).all(|(g, p)| {
@@ -221,8 +250,9 @@ pub fn value(answer: Answer) -> Result<Value, Answer> {
     }
 }
 
-/// A list of numbers as it stands in an id: `1,0.00003,0` (the shortest decimal that reads back
-/// as the number, as JavaScript writes the numbers of these ids).
+/// A list of numbers as it stands in an id: `1,0.00003,0`, each the shortest decimal that reads
+/// back as the number. JavaScript writes the numbers of these ids so, which lie between 10⁻⁶ and
+/// 10²¹; outside that range it writes an exponent, and the comparison of the ids fails.
 pub fn id_list(v: &[f64]) -> String {
     v.iter().map(f64::to_string).collect::<Vec<_>>().join(",")
 }
