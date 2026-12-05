@@ -18,6 +18,7 @@ lists it (`GUIDE.md` §7).
 | Magnetic groups of every family                             | ITA 2016 Ch. 3.6, pp. 852–865                                                |
 | Tables of magnetic groups with translations; 1D groups      | D. B. Litvin, _Magnetic Group Tables_ (2013); _Magnetic Space Groups_ (2007) |
 | Geometry of lattices (reciprocal basis, zones, angles)      | ITC Vol. C (2006), Ch. 1.1                                                   |
+| The Cartesian system of a cell                              | ITC Vol. B, 3rd ed. (2008), Ch. 1.1                                          |
 
 ITA means Vol. A, 6th edition (2016), unless the 5th edition (2006) is named.
 
@@ -155,11 +156,18 @@ the order of the further settings, are the crate's.
   plane normal to it, whatever the angle between the two other axes, and those of `1` and `-1`
   are ±I.
 - **The cell of a crystal** from its parameters: a along x, b in the xy plane with y > 0, c
-  towards +z, so that z ∥ c*. A cell of the plane: a along x, b at the angle γ from it with
-  y > 0. For a cell with the angles the settings take (right angles; γ = 120° for hexagonal axes)
-  it is the frame of the settings (above); for rhombohedral axes it is not, since the settings have
-  c of the hexagonal cell along z. This frame is a rule of the crate: the print sources of the
-  crate fix the frame of the settings, not that of a cell given by its parameters.
+  towards +z, so that z ∥ c*. It is the Cartesian system of ITC Vol. B, 3rd ed. (2008), § 1.1.5.2
+  (eqs. (1.1.5.12)–(1.1.5.14), p. 8): e₁ along a vector r_L of the direct lattice, e₂ along a
+  vector r* of the reciprocal lattice perpendicular to it, e₃ = e₁ × e₂, here with r_L = a and
+  r* = c*, the axes named x = e₁, y = −e₃, z = e₂. The choice of r_L and r* and the names of the
+  axes are a rule of the crate; print makes other choices too (Paufler, _Physikalische
+  Kristallographie_ (1986), Fig. 1.1, p. 7, and Table 1.4, p. 8: for a triclinic cell and the
+  second monoclinic setting c along e₃, a in the e₁e₃ plane and e₂ ∥ b*, r_L = c and r* = b*; for
+  the first monoclinic setting the frame of the crate). A cell of the plane: a along x,
+  b at the angle γ from it with y > 0, the section z = 0 of the frame of a cell with
+  α = β = 90°. For a cell with the angles the settings take (right angles; γ = 120° for hexagonal
+  axes) it is the frame of the settings (above); for rhombohedral axes it is not, since the
+  settings have c of the hexagonal cell along z.
 - **The reciprocal basis** has a_i · a*_j = δ_ij, without a factor 2π (ITA § 1.3.2.5, p. 27, with
   its remark on the factor 2π of physics; ITC Vol. C (2006) eq. (1.1.1.2), p. 2). The angle of
   two planes is that of their normals, the angle of their vectors of the reciprocal lattice (ITC
