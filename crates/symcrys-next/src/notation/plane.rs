@@ -12,11 +12,11 @@ use std::fmt;
 use std::str::FromStr;
 use std::sync::OnceLock;
 
+use super::point::position;
 use super::reading::compact;
-use crate::analysis::OperationKind;
 use crate::analysis::classification::classify;
 use crate::analysis::descriptions::describe_plane;
-use crate::analysis::elements::{direction, plane_lattice_symmetry_directions};
+use crate::analysis::elements::{direction, elements, plane_lattice_symmetry_directions};
 use crate::catalogue::{
     Cache, CatalogueKey, PlaneCrystalSystem, PlaneGroup, PlanePointGroup, Setting,
 };
@@ -24,7 +24,7 @@ use crate::error::{Error, Result};
 use crate::group::translations::TranslationLattice;
 use crate::lattice::Uvw;
 use crate::math::{Matrix, Vector};
-use crate::op::{AffineOp, PointOp, SymOp, TimeReversal};
+use crate::op::{AffineOp, SymOp};
 
 /// The short and the full symbol of a setting.
 struct SettingSymbols {
@@ -135,9 +135,17 @@ fn point_symbols(group: PlanePointGroup) -> PointSymbols {
         .iter()
         .map(|s| {
             let operations = s.operations();
+            let elements = elements(operations);
+            // The entry of a position of a plane point group is `m` or `1`: its rotations have no
+            // axis in the plane, and they permute each set, so that its representative decides.
             let characters = plane_lattice_symmetry_directions(system)
                 .iter()
-                .map(|set| point_character(operations, set))
+                .map(|set| {
+                    position(&elements, direction(set[0].0))
+                        .chars()
+                        .next()
+                        .expect("a position has an entry")
+                })
                 .collect();
             let rotation = highest_rotation(operations.iter().map(SymOp::linear_part));
             let short = short_positions(
@@ -219,21 +227,6 @@ fn assembled(rotation: u8, characters: Vec<char>, omit_ones: bool) -> Vec<char> 
         out.extend(characters);
     }
     out
-}
-
-/// The character of a set of symmetry directions in the symbol of a point group: `m` where an
-/// operation is a reflection whose normal lies along one of them, `1` otherwise.
-fn point_character<const N: usize, T: TimeReversal>(
-    operations: &[PointOp<N, T>],
-    set: &[Uvw<N>],
-) -> char {
-    let along = |normal: [i64; N]| set.iter().any(|d| direction(d.0) == normal);
-    let reflection = operations.iter().any(|op| {
-        let class = classify(op.linear_part())
-            .expect("an operation of a point group of the catalogue is crystallographic");
-        class.kind == OperationKind::Reflection && class.axis.is_some_and(along)
-    });
-    if reflection { 'm' } else { '1' }
 }
 
 /// The character of a set of symmetry directions: `m` where an operation is a reflection in a line

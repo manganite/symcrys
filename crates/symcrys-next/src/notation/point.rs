@@ -315,7 +315,7 @@ fn reversed<const N: usize>(
 /// The entry of one position of the full symbol: the elements along `direction`, each with a
 /// prime where it is combined with time reversal. `n/m` for an even rotation n with a mirror normal
 /// to it, `-6` for a threefold one with a mirror, otherwise `m`, `-3`, `-4`, `n` or `1`.
-fn position<const N: usize>(elements: &[Element<N>], direction: [i64; N]) -> String {
+pub(super) fn position<const N: usize>(elements: &[Element<N>], direction: [i64; N]) -> String {
     let along = |proper: bool| {
         elements
             .iter()
