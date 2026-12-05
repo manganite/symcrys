@@ -17,6 +17,7 @@ lists it (`GUIDE.md` §7).
 | Property tensors                                            | ITC Vol. D, 2nd ed. (2013), Part 1                                           |
 | Magnetic groups of every family                             | ITA 2016 Ch. 3.6, pp. 852–865                                                |
 | Tables of magnetic groups with translations; 1D groups      | D. B. Litvin, _Magnetic Group Tables_ (2013); _Magnetic Space Groups_ (2007) |
+| Geometry of lattices (reciprocal basis, zones, angles)      | ITC Vol. C (2006), Ch. 1.1                                                   |
 
 ITA means Vol. A, 6th edition (2016), unless the 5th edition (2006) is named.
 
@@ -108,9 +109,13 @@ of the further settings is the crate's.
   the group. The further settings: unique axis b, c and a for a monoclinic group; for an
   orthorhombic one the distinct images of the default under the six orientations of ITA Table
   1.5.4.4 (p. 98), in its column order (the six of `2'm'm`); for a tetragonal one the default
-  turned by 45° about c, for a trigonal or hexagonal one by 30°, where the two differ; for a
-  trigonal one, last, the default with rhombohedral axes. Each group is given by its class
-  setting and the time reversal of each of its generators (`GUIDE.md` §3).
+  turned by 45° about c, in the cell C₁ of tP (a′ = a − b, b′ = a + b; ITA Table 1.5.1.1, p. 78),
+  for a trigonal or hexagonal one by 30°, in the cell H₁ of hP (p. 79), where the two differ; for
+  a trigonal one, last, the default with rhombohedral axes, obverse (p. 78). Each of them is a
+  setting of the class that ITA Table 3.2.3.2 prints, with the time reversal of the default.
+  Which of these images are further settings, and their order, is the crate's: a black-and-white
+  group has a setting in every orientation in which its class has one. Each group is given by its
+  class setting and the time reversal of each of its generators (`GUIDE.md` §3).
 
 ## Operations and their order
 
@@ -121,25 +126,39 @@ of the further settings is the crate's.
 - **Centred plane groups** (`cm`, `c2mm`) list the (0,0)+ set, then the same sequence with the
   centring (1/2, 1/2) added, as ITA prints the (1/2,1/2)+ set.
 - **Magnetic point groups.** Operation k of a white or black-and-white group is operation k of its
-  class setting, with its time reversal; a grey group lists the operations of its class, then the
-  same ones combined with time reversal.
+  class setting, with its time reversal, so that the map (W, θ) ↦ W keeps the index. A grey group
+  is F1′ = F × 1′ (ITA § 3.6.2.1, p. 852); it lists the operations of its class F, then the same
+  ones combined with time reversal, in that order, a rule of the crate.
 - **Matrices** W act on the coordinates of a point or a lattice direction in the basis of the
   setting: x ↦ Wx + w. A face (hkl) is carried onto W⁻ᵀ(hkl), since Miller indices are
   coordinates in the reciprocal basis.
 
 ## Cartesian frame
 
-- **Settings of the catalogue.** x ∥ a, y ∥ b, z ∥ c, but for hexagonal axes x ∥ a, z ∥ c and b
-  at 120° from a in the plane z = 0, the cell of edges a = c = 1; rhombohedral axes are the
-  obverse ones of that hexagonal cell (ITA Table 1.5.1.1, p. 78): a_R = (2a + b + c)/3,
-  b_R = (−a + b + c)/3, c_R = (−a − 2b + c)/3. The Cartesian operations are R = B·W·B⁻¹ with B the
-  basis of the setting in this frame. The operations of a monoclinic or triclinic class are taken
-  with a, b, c along x, y, z.
+- **Settings of the catalogue.** An orthonormal frame x, y, z, as ITC Vol. D § 1.1.4.6.1 (p. 15)
+  assumes for the forms of tensors, with z along the threefold, fourfold or sixfold axis (Ox3,
+  there), the twofold axis of a monoclinic class of unique axis b along y (§ 1.1.4.10.4.2, p. 25)
+  and that of `321` along x (§ 1.1.4.10.4.4, p. 25): x ∥ a, y ∥ b, z ∥ c, but for hexagonal axes
+  x ∥ a, z ∥ c and b at 120° from a in the plane z = 0. The Cartesian operations are R = B·W·B⁻¹
+  with B the basis of the setting in this frame. The crate takes edges of length 1; R does not
+  depend on them, since the lengths a class admits scale only subspaces that each of its
+  operations keeps: the axis z and the plane z = 0 in the tetragonal, trigonal and hexagonal
+  systems, each axis in the orthorhombic one, all of space alike in the cubic one. Rhombohedral
+  axes are the obverse ones of that hexagonal cell (ITA Table 1.5.1.1, p. 78):
+  a_R = (2a + b + c)/3, b_R = (−a + b + c)/3, c_R = (−a − 2b + c)/3. The operations of a
+  monoclinic or triclinic class are taken with a, b, c along x, y, z, a rule of the crate that
+  does not change R: an operation of a monoclinic class is ±1 on the axis y and ±1 on the plane
+  y = 0, whatever the angle between a and c, and those of `1` and `-1` are ±I.
 - **The cell of a crystal** from its parameters: a along x, b in the xy plane with y > 0, c
   towards +z, so that z ∥ c*. A cell of the plane: a along x, b at the angle γ from it with
-  y > 0. Where a setting has a frame of its own (above), the two agree.
-- **The reciprocal basis** has a_i · a*_j = δ_ij, without a factor 2π. The angle of two planes is
-  that of their normals.
+  y > 0. For a cell with the angles the settings take (right angles; γ = 120° for hexagonal axes)
+  it is the frame of the settings (above); for rhombohedral axes it is not, since the settings have
+  c of the hexagonal cell along z. This frame is a rule of the crate: print fixes the frame of the
+  settings, not that of a cell given by its parameters.
+- **The reciprocal basis** has a_i · a*_j = δ_ij, without a factor 2π (ITA § 1.3.2.5, p. 27, with
+  its remark on the factor 2π of physics; ITC Vol. C (2006) eq. (1.1.1.2), p. 2). The angle of
+  two planes is that of their normals, the angle of their vectors of the reciprocal lattice (ITC
+  Vol. C (2006) § 1.1.3, eq. (1.1.3.6), p. 4).
 - **An application** whose frame differs converts in the application (`GUIDE.md` §2).
 
 ## Axes of operations
@@ -162,8 +181,10 @@ of the further settings is the crate's.
   the smallest integers, and back u = U − T, v = V − T, w = W, reduced (Frank, _Acta Cryst._ **18**,
   862 (1965), Eqs. (18)–(22), p. 864). The faces of the Wyckoff positions and crystal forms of a
   setting with hexagonal axes are written with four indices, as ITA Table 3.2.3.2 prints them.
-- **The zone axis** of two planes is the cross product h₁ × h₂, reduced (zone law
-  hu + kv + lw = 0); its sign follows the order of the planes.
+- **The zone axis** of two planes is the cross product h₁ × h₂, reduced: the zone law
+  hu + kv + lw = 0 holds for both planes, and u : v : w are the minors of their indices (ITC
+  Vol. C (2006) § 1.1.2, eqs. (1.1.2.7), (1.1.2.8), p. 4). Print fixes the axis up to its sign;
+  that the sign follows the order of the planes, h₁ × h₂ and not h₂ × h₁, is a rule of the crate.
 
 ## Changes of coordinates
 
@@ -239,7 +260,9 @@ of the group must keep its metric in this measure.
   group nearer to it than the tolerance (the fixed space of the most operations: a rotation axis,
   a mirror plane, the whole space), of equally special ones the nearest; its site symmetry and
   orbit are those of the direction set onto it, and its Wyckoff position is the one whose site
-  symmetry is conjugate to it.
+  symmetry is conjugate to it. This rule is the crate's: print knows directions only as exact
+  ones; a direction within the tolerance of several elements gets one answer, the greatest site
+  symmetry the tolerance admits.
 
 ## Crystal forms
 
@@ -269,9 +292,12 @@ of the group must keep its metric in this measure.
 
 - **The setting** of a caller's Cartesian group is the setting of the catalogue whose operations,
   in the frame of "Cartesian frame", it equals within the tolerance; a group in another
-  orientation has none. `1` and `-1` have no orientation and always setting 1.
-- **The plane point group** of a caller's operations of the plane is the one their linear parts
-  form, with the setting whose matrices they are, in any basis of the lattice.
+  orientation has none. `1` and `-1` have one setting each, whose operations, I and −I, are the
+  same in every frame, so that they always have setting 1.
+- **The plane point group** of a caller's operations of the plane is the group of their linear
+  parts (ITA § 1.3.3.1, p. 28), named by its order and whether it holds a reflection, in any basis
+  of the lattice. Its setting is the setting of the catalogue whose matrices the linear parts are,
+  and none where no setting has them, a rule of the crate.
 - **The plane group** of a caller's operations is read in a conventional cell of their lattice
   (ITA Table 2.1.1.1, p. 143), independently of the origin, from the point group, the centring and,
   per direction of mirror lines, whether a reflection is among the operations or only glide
