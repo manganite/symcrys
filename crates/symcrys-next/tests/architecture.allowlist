@@ -43,39 +43,22 @@ family-type lattice/mod.rs permanent the names of the Bravais lattices of two an
 family-type lattice/mod.rs permanent the parameters of a cell: a, b, c, α, β, γ in three dimensions and a, b, γ in two
     pub use cell::{CellAngles, CellParameters, Lattice, PlaneCellParameters};
 
+family-type notation/forms.rs permanent the names of the crystal forms of two and three dimensions (vocabulary)
+    use crate::catalogue::{CrystalFormType, Eigensymmetry, PlaneCrystalFormType};
+    impl fmt::Display for CrystalFormType {
+    impl FromStr for CrystalFormType {
+    impl fmt::Display for PlaneCrystalFormType {
+    impl FromStr for PlaneCrystalFormType {
+
 fixed-dimension analysis/elements.rs permanent the symmetry directions of the lattices of each dimension (ITA 2016 Table 2.1.3.1), convention data
     const ORTHORHOMBIC: [&[Uvw]; 3] = [&[Uvw([1, 0, 0])], &[Uvw([0, 1, 0])], &[Uvw([0, 0, 1])]];
     const TETRAGONAL: [&[Uvw]; 3] = [
-    &[Uvw([0, 0, 1])],
-    &[Uvw([1, 0, 0]), Uvw([0, 1, 0])],
-    &[Uvw([1, -1, 0]), Uvw([1, 1, 0])],
     const HEXAGONAL: [&[Uvw]; 3] = [
-    &[Uvw([0, 0, 1])],
-    &[Uvw([1, 0, 0]), Uvw([0, 1, 0]), Uvw([-1, -1, 0])],
-    &[Uvw([1, -1, 0]), Uvw([1, 2, 0]), Uvw([-2, -1, 0])],
     const RHOMBOHEDRAL: [&[Uvw]; 2] = [
-    &[Uvw([1, 1, 1])],
-    &[Uvw([1, -1, 0]), Uvw([0, 1, -1]), Uvw([-1, 0, 1])],
     const CUBIC: [&[Uvw]; 3] = [
-    &[Uvw([1, 0, 0]), Uvw([0, 1, 0]), Uvw([0, 0, 1])],
-    Uvw([1, 1, 1]),
-    Uvw([1, -1, -1]),
-    Uvw([-1, 1, -1]),
-    Uvw([-1, -1, 1]),
-    Uvw([1, -1, 0]),
-    Uvw([1, 1, 0]),
-    Uvw([0, 1, -1]),
-    Uvw([0, 1, 1]),
-    Uvw([-1, 0, 1]),
-    Uvw([1, 0, 1]),
-    ) -> &'static [&'static [Uvw]] {
-    pub fn lattice_symmetry_directions(system: CrystalSystem) -> &'static [&'static [Uvw]] {
     const RECTANGULAR: [&[Uvw<2>]; 2] = [&[Uvw([1, 0])], &[Uvw([0, 1])]];
     const SQUARE: [&[Uvw<2>]; 2] = [&[Uvw([1, 0]), Uvw([0, 1])], &[Uvw([1, -1]), Uvw([1, 1])]];
     const HEXAGONAL_PLANE: [&[Uvw<2>]; 2] = [
-    &[Uvw([1, 0]), Uvw([0, 1]), Uvw([-1, -1])],
-    &[Uvw([1, -1]), Uvw([1, 2]), Uvw([-2, -1])],
-    ) -> &'static [&'static [Uvw<2>]] {
 
 fixed-dimension catalogue/forms.rs permanent the names of the crystal forms of two and three dimensions (vocabulary)
     impl sealed::FormTypes for Dimension<3> {}
@@ -97,7 +80,6 @@ fixed-dimension catalogue/frieze.rs permanent the frieze groups, a family of two
     settings: [Setting<FriezeGroup>; 1],
     generators: Box<[AffineOp<2>]>,
     group: Group<AffineLaw<2, NonMagnetic>>,
-    let generators: Box<[AffineOp<2>]> = data(key)
     pub(crate) fn lattice() -> TranslationLattice<2> {
     pub(crate) fn group(self) -> &'static Group<AffineLaw<2, NonMagnetic>> {
     pub fn operations(self) -> &'static [AffineOp<2>] {
@@ -110,8 +92,6 @@ fixed-dimension catalogue/magnetic_point.rs permanent the magnetic point groups 
     pub(crate) fn group(self) -> &'static Group<PointLaw<3, Magnetic>> {
     pub fn operations(self) -> &'static [PointOp<3, Magnetic>] {
     pub fn generators(self) -> &'static [PointOp<3, Magnetic>] {
-    fn generators(&self) -> Box<[PointOp<3, Magnetic>]> {
-    fn new(class_setting: Setting<CrystalClass>, generators: Box<[PointOp<3, Magnetic>]>) -> Self {
 
 fixed-dimension catalogue/plane.rs permanent the plane groups, a family of two dimensions: their data, centrings, operations and group
     settings: [Setting<PlaneGroup>; 1],
@@ -124,12 +104,9 @@ fixed-dimension catalogue/plane.rs permanent the plane groups, a family of two d
     pub fn generators(self) -> &'static [AffineOp<2>] {
     pub(crate) fn asymmetric_unit_bounds(self) -> &'static [[i64; 3]] {
     let centring: Box<[Vector<Rational, 2>]> =
-    let selected: Vec<AffineOp<2>> = data
-    let shifts: Vec<AffineOp<2>> = centring
-    let mut elements: Vec<AffineOp<2>> = general.elements().to_vec();
     fn translation(t: [data::Fraction; 2]) -> Vector<Rational, 2> {
 
-fixed-dimension catalogue/plane/data.rs permanent the selected generators and centrings of the plane groups, of two dimensions (data)
+fixed-dimension catalogue/plane/data.rs permanent the selected generators, centrings and asymmetric units of the plane groups, of two dimensions (data)
     pub(super) linear: Matrix<i64, 2>,
     pub(super) translation: [Fraction; 2],
     pub(super) type Bound = [i64; 3];
@@ -137,6 +114,8 @@ fixed-dimension catalogue/plane/data.rs permanent the selected generators and ce
     const fn generator(linear: [[i64; 2]; 2], translation: [Fraction; 2]) -> Generator {
     const CENTRED: &[[Fraction; 2]] = &[[HALF, HALF]];
     let (centring, generators): (&[[Fraction; 2]], &[Generator]) = match group {
+    pub(super) asymmetric_unit: &'static [Bound],
+    const fn asymmetric_unit(group: PlaneGroup) -> &'static [Bound] {
 
 fixed-dimension catalogue/point.rs permanent the crystal classes, a family of three dimensions: their operations, group and derived settings
     generators: Box<[PointOp<3>]>,
@@ -210,6 +189,15 @@ fixed-dimension lattice/cells.rs permanent the cells of the 14 Bravais lattices 
     pub(crate) type Change = ([[i64; 3]; 3], [[i64; 3]; 3]);
     let integer = |m: &Matrix<Rational, 3>, factor: i64| {
 
+fixed-dimension lattice/indices.rs permanent the Miller–Bravais indices of the hexagonal lattices, which are of three dimensions
+    pub fn plane_to_four_indices(hkl: Hkl) -> Result<[i64; 4]> {
+    pub fn plane_from_four_indices(hkil: [i64; 4]) -> Result<Hkl> {
+    pub fn direction_to_four_indices(uvw: Uvw) -> Result<[i64; 4]> {
+    pub fn direction_from_four_indices(uvtw: [i64; 4]) -> Result<Uvw> {
+
+fixed-dimension lattice/indices.rs permanent the cross product, which exists in three dimensions only
+    pub fn zone_axis(h1: Hkl, h2: Hkl) -> Result<Option<Uvw>> {
+
 fixed-dimension lattice/mod.rs permanent the cells of the 14 Bravais lattices of three dimensions and the changes between them (ITA 2016 Table 1.5.1.1)
     pub(crate) use cells::{Change, rhombohedral_change};
 
@@ -228,7 +216,7 @@ fixed-dimension math/matrix.rs permanent the cross product, which exists in thre
     impl Vector<i64, 3> {
     let mut out = [0; 3];
 
-fixed-dimension math/matrix.rs permanent the permutations of the Leibniz formula for N from 1 to 3, the bound of the crate (GUIDE.md §10)
+fixed-dimension math/matrix.rs permanent the permutations of the Leibniz formula, written out for N from 1 to 3, the bound of the crate (GUIDE.md §10)
     pub(super) fn permutations(k: usize) -> &'static [([usize; 3], bool)] {
     const P0: [([usize; 3], bool); 1] = [([0, 0, 0], false)];
     const P1: [([usize; 3], bool); 1] = [([0, 0, 0], false)];
@@ -335,10 +323,19 @@ symcrys tensor/value.rs temporary 0.3
 
 fixed-dimension analysis/descriptions.rs temporary 1.1
     fn describe(element: &Element, directions: &[&[Uvw]]) -> OperationDescription {
-    Uvw(printed.0.map(|x| -x))
     pub direction: Uvw,
     operations: &[PointOp<3, T>],
     operations: &[PointOp<3, T>],
+    ) -> Box<[OperationDescription]> {
+    static CLASSES: Cache<CrystalClass, Box<[Box<[OperationDescription]>]>> = Cache::new();
+    static MAGNETIC: Cache<MagneticPointGroup, Box<[Box<[OperationDescription]>]>> = Cache::new();
+    pub fn describe_operations(self) -> &'static [OperationDescription] {
+    pub fn describe_operations(self) -> &'static [OperationDescription] {
+
+fixed-dimension analysis/descriptions/plane.rs temporary 1.1
+    pub(crate) fn describe_plane_point(w: &Matrix<i64, 2>) -> Result<OperationDescription<2>> {
+    let n = match (w.det().ok(), trace) {
+    fn described_point(w: &Matrix<i64, 2>) -> OperationDescription<2> {
 
 fixed-dimension analysis/elements.rs temporary 1.1
     pub(crate) rotation: Matrix<i64, 3>,
@@ -348,6 +345,15 @@ fixed-dimension analysis/elements.rs temporary 1.1
     fn axis(rotation: &Matrix<i64, 3>, n: u8) -> [i64; 3] {
     let mut sum = Vector::new([0; 3]);
     pub(crate) fn direction(v: [i64; 3]) -> [i64; 3] {
+
+fixed-dimension analysis/forms.rs temporary 1.1
+    let order = match rotation_trace {
+
+fixed-dimension analysis/residual.rs temporary 1.1
+    let minor = match N {
+
+fixed-dimension cartesian/operation.rs temporary 1.1
+    match trace {
 
 fixed-dimension group/caller.rs temporary 1.1
     if N == 2 {
@@ -369,7 +375,7 @@ point-to-affine op.rs temporary 1.2
     pub fn transformed(&self, change: &CoordinateChange<N>) -> Result<AffineOp<N, T>> {
 
 family-module analysis/orbits/plane.rs temporary 1.3
-    //! Site symmetry, orbits and Wyckoff positions of the points of a plane group, modulo the lattice
+    (the file)
 
 family-type analysis/distances.rs temporary 1.3
     Translations::Plane => {
@@ -591,7 +597,6 @@ fixed-dimension cartesian/operation.rs temporary 1.4
     pub const fn matrix(&self) -> &Matrix<f64, 3> {
     pub axis: Option<Vector<f64, 3>>,
     pub(crate) type Rows = [[f64; 3]; 3];
-    match trace {
     pub(crate) fn rotation_axis(r: &Rows, n: u8) -> [f64; 3] {
     let columns: [[f64; 3]; 3] = std::array::from_fn(|j| {
     let mut best = [0.0; 3];
@@ -602,6 +607,14 @@ fixed-dimension cartesian/operation.rs temporary 1.4
     pub(crate) fn cross(a: &[f64; 3], b: &[f64; 3]) -> [f64; 3] {
     pub(crate) fn rotation_about(axis: &[f64; 3], n: u8, plus: bool) -> Rows {
     pub(crate) fn check_orthogonal(m: &Matrix<f64, 3>, index: usize, tolerance: f64) -> Result<()> {
+    pub(crate) const IDENTITY: Rows = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    pub(crate) fn mul(a: &Rows, b: &Rows) -> Rows {
+    pub(crate) fn transpose(a: &Rows) -> Rows {
+    pub(crate) fn det(m: &Rows) -> f64 {
+    pub(crate) fn trace(m: &Rows) -> f64 {
+    pub(crate) fn distance(a: &Rows, b: &Rows) -> f64 {
+    pub(crate) fn rotation_part(m: &Rows) -> (bool, Rows) {
+    let near = |ideal: &Rows| {
 
 fixed-dimension cartesian/orthogonal.rs temporary 1.4
     matrix: Matrix<f64, 3>,
@@ -624,7 +637,7 @@ symcrys lattice/change.rs temporary 1.5
     /// `f64` (0.3333333333 by 1/3), as symcrys does.
 
 family-module analysis/forms/plane.rs temporary 2.1
-    //! The Wyckoff positions and edge forms of the ten plane point groups (ITA 2016 Table 3.2.3.1,
+    (the file)
 
 fixed-dimension analysis/forms/plane.rs temporary 2.1
     const GENERAL_EDGE: [i64; 2] = [5, 2];
@@ -642,11 +655,8 @@ fixed-dimension analysis/forms/plane.rs temporary 2.1
     position: &WyckoffPosition<2>,
     miller_indices: SymbolicIndices<2>,
     ) -> CrystalForm<2> {
-    CrystalForm {
-    let general_position = WyckoffPosition::new(
     let mut seen: Vec<[i64; 2]> = Vec::new();
     let edges: Vec<[i64; 2]> = candidates
-    let position = WyckoffPosition::new(
     pub fn wyckoff_positions(self) -> &'static [WyckoffPosition<2>] {
     pub fn crystal_forms(self) -> &'static [CrystalForm<2>] {
     pub fn wyckoff_position<D: Direction<2>>(
@@ -655,6 +665,10 @@ fixed-dimension analysis/forms/plane.rs temporary 2.1
 fixed-dimension analysis/orbits.rs temporary 2.1
     pub fn site_symmetry<D: Direction<2>>(self, direction: D) -> Result<SiteSymmetry> {
     pub fn orbit<D: Direction<2>>(self, direction: D) -> Result<Vec<OrbitEntry<D>>> {
+    pub fn site_symmetry<D: Direction>(self, direction: D) -> Result<SiteSymmetry> {
+    pub fn orbit<D: Direction>(self, direction: D) -> Result<Vec<OrbitEntry<D>>> {
+    pub fn site_symmetry<D: Direction>(self, direction: D) -> Result<SiteSymmetry> {
+    pub fn orbit<D: Direction>(self, direction: D) -> Result<Vec<OrbitEntry<D>>> {
 
 fixed-dimension analysis/wyckoff.rs temporary 2.1
     use crate::lattice::{CoordinateTriplet, Coordinates, Hkl};
@@ -694,8 +708,24 @@ fixed-dimension analysis/wyckoff.rs temporary 2.1
     let equations: Vec<[i64; 3]> = site.iter().flat_map(transpose_minus_identity).collect();
     .map(|op| CoordinateTriplet::from_linear(*op.linear_part()))
     let miller: SymbolicIndices = face.parse().expect("a face of print reads back");
-    .site_symmetry(Hkl(numbers))
     pub fn wyckoff_position<D: Direction>(self, direction: D) -> Result<&'static WyckoffPosition> {
+    ) -> Vec<Basis> {
+    let mut out: Vec<Basis> = Vec::new();
+    fn pattern_span(pattern: &str) -> Basis {
+    orbit: Vec<Basis>,
+    let mut done: Vec<Basis> = Vec::new();
+    first: Basis,
+    orbit: Vec<Basis>,
+    let point_exceptions: Vec<Basis> = listed(&conventions.first_points, setting)
+    let face_exceptions: Vec<Basis> = listed(&conventions.first_faces, setting)
+    let printed: Vec<Basis> = special_rows(from, conventions)
+    let carried: Vec<Basis> = row
+    fn positions(setting: Setting<CrystalClass>, conventions: &Conventions) -> Box<[WyckoffPosition]> {
+    static POSITIONS: Cache<CrystalClass, Box<[Box<[WyckoffPosition]>]>> = Cache::new();
+    pub fn wyckoff_positions(self) -> &'static [WyckoffPosition] {
+
+fixed-dimension catalogue/frieze.rs temporary 2.1
+    let generators: Box<[AffineOp<2>]> = data(key)
 
 fixed-dimension catalogue/plane.rs temporary 2.1
     generators: Box<[PointOp<2>]>,
@@ -705,12 +735,14 @@ fixed-dimension catalogue/plane.rs temporary 2.1
     pub fn generators(self) -> &'static [PointOp<2>] {
     let point = |op: &AffineOp<2>| {
     let operations: Vec<PointOp<2>> = setting.operations().iter().map(point).collect();
-    pub(super) fn point_group_of(linear: &[Matrix<i64, 2>]) -> PlanePointGroup {
     pub(super) fn linear_parts(matrices: impl Iterator<Item = Matrix<i64, 2>>) -> Vec<Matrix<i64, 2>> {
     fn with_centre(matrices: &[Matrix<i64, 2>]) -> Vec<Matrix<i64, 2>> {
     matrices: impl Iterator<Item = &'a Matrix<i64, 2>>,
     set: &[Matrix<i64, 2>],
     fn crystal_system(linear: impl Iterator<Item = Matrix<i64, 2>>) -> PlaneCrystalSystem {
+    let selected: Vec<AffineOp<2>> = data
+    let shifts: Vec<AffineOp<2>> = centring
+    let mut elements: Vec<AffineOp<2>> = general.elements().to_vec();
 
 fixed-dimension catalogue/point.rs temporary 2.1
     fn order(rotation: &Matrix<i64, 3>) -> u8 {
@@ -821,6 +853,9 @@ family-type analysis/forms/plane.rs temporary 2.6
     static ROWS: Cache<PlanePointGroup, Box<[Rows]>> = Cache::new();
     fn of(setting: Setting<PlanePointGroup>) -> &'static Rows {
     impl Setting<PlanePointGroup> {
+    fn form_type(ops: &[PointOp<2>], holohedry: &[PointOp<2>], edge: [i64; 2]) -> PlaneCrystalFormType {
+    PlaneCrystalFormType::of(n, regular).expect("every form of a plane point group has a kind")
+    form_type: PlaneCrystalFormType,
 
 family-type analysis/identification.rs temporary 2.6
     use crate::catalogue::{CatalogueKey, PlaneGroup, PlanePointGroup, Setting};
@@ -999,11 +1034,50 @@ family-type tensor/form.rs temporary 2.6
     impl CrystalClass {
     impl MagneticPointGroup {
 
-fixed-dimension serde.rs temporary 2.6
-    text_n!(Uvw, Hkl, Coordinates, SymbolicIndices, OperationDescription);
+fixed-dimension analysis/descriptions.rs temporary 2.6
+    pub struct OperationDescription<const N: usize = 3> {
 
-fixed-dimension analysis/residual.rs temporary 2.7
-    let minor = match N {
+fixed-dimension analysis/descriptions/plane.rs temporary 2.6
+    pub struct AffineOperationDescription<const N: usize = 3> {
+
+fixed-dimension analysis/forms.rs temporary 2.6
+    pub struct CrystalForm<const N: usize = 3>
+
+fixed-dimension analysis/orbits.rs temporary 2.6
+    pub trait Direction<const N: usize = 3>:
+
+fixed-dimension analysis/wyckoff.rs temporary 2.6
+    pub struct WyckoffPosition<const N: usize = 3> {
+
+fixed-dimension analysis/wyckoff/plane.rs temporary 2.6
+    pub struct AffineWyckoffPosition<const N: usize = 3> {
+
+fixed-dimension lattice/coordinates.rs temporary 2.6
+    pub struct Coordinates<const N: usize = 3> {
+
+fixed-dimension lattice/indices.rs temporary 2.6
+    pub struct Uvw<const N: usize = 3>(pub [i64; N]);
+    pub struct Hkl<const N: usize = 3>(pub [i64; N]);
+    pub struct SymbolicIndices<const N: usize = 3> {
+
+family-type analysis/descriptions.rs temporary 2.7
+    axes: Option<LatticeAxes>,
+    symmetry_directions(system, axes == Some(LatticeAxes::Rhombohedral))
+    axes: Option<LatticeAxes>,
+    let directions = symmetry_directions(system, axes == Some(LatticeAxes::Rhombohedral));
+
+family-type analysis/forms.rs temporary 2.7
+    FormTypes, LatticeAxes, Setting,
+    let change = (setting.axes() == Some(LatticeAxes::Rhombohedral)).then(rhombohedral_change);
+
+family-type analysis/wyckoff.rs temporary 2.7
+    ) && setting.axes() != Some(LatticeAxes::Rhombohedral)
+    symmetry_directions(system, setting.axes() == Some(LatticeAxes::Rhombohedral))
+
+family-type cartesian/frame.rs temporary 2.7
+    let basis = if axes == Some(LatticeAxes::Rhombohedral) {
+    axes: Option<LatticeAxes>,
+    let change = (axes == Some(LatticeAxes::Rhombohedral)).then(rhombohedral_change);
 
 fixed-dimension catalogue/plane/cell.rs temporary 2.7
     let mut row = [0; 3];
@@ -1014,6 +1088,138 @@ fixed-dimension lattice/cells.rs temporary 2.7
     fn face_centred_primitive() -> Matrix<Rational, 3> {
     let mut m = [[t; 3]; 3];
     fn rhombohedral_primitive() -> Matrix<Rational, 3> {
+    pub(crate) fn rhombohedral_change() -> Change {
+
+family-module notation/frieze.rs temporary 2.8
+    (the file)
+
+family-module notation/plane.rs temporary 2.8
+    (the file)
+
+family-type notation/descriptions.rs temporary 2.8
+    use crate::catalogue::{Cache, CrystalClass, MagneticPointGroup, Setting};
+    static CLASSES: Cache<CrystalClass, Box<[Box<[SymmetryPosition]>]>> = Cache::new();
+    static MAGNETIC: Cache<MagneticPointGroup, Box<[Box<[SymmetryPosition]>]>> = Cache::new();
+    impl Setting<CrystalClass> {
+    impl Setting<MagneticPointGroup> {
+
+family-type notation/frieze.rs temporary 2.8
+    use crate::catalogue::{Cache, CatalogueKey, FriezeGroup, Setting};
+    static SYMBOLS: Cache<FriezeGroup, Box<str>> = Cache::new();
+    fn symbol(group: FriezeGroup) -> Box<str> {
+    impl Setting<FriezeGroup> {
+    impl fmt::Display for FriezeGroup {
+    impl FromStr for FriezeGroup {
+    FriezeGroup::ALL
+    impl FromStr for Setting<FriezeGroup> {
+    text.parse::<FriezeGroup>()
+    .map(FriezeGroup::default_setting)
+
+family-type notation/plane.rs temporary 2.8
+    Cache, CatalogueKey, PlaneCrystalSystem, PlaneGroup, PlanePointGroup, Setting,
+    static GROUPS: Cache<PlaneGroup, SettingSymbols> = Cache::new();
+    static POINT_GROUPS: Cache<PlanePointGroup, PointSymbols> = Cache::new();
+    impl PlaneGroup {
+    impl fmt::Display for PlaneGroup {
+    impl Setting<PlaneGroup> {
+    impl PlanePointGroup {
+    impl fmt::Display for PlanePointGroup {
+    impl Setting<PlanePointGroup> {
+    fn group_symbols(group: PlaneGroup) -> SettingSymbols {
+    fn point_symbols(group: PlanePointGroup) -> PointSymbols {
+    fn short_positions(positions: &[char], system: PlaneCrystalSystem) -> Vec<char> {
+    if system == PlaneCrystalSystem::Rectangular {
+    fn positions(operations: &[AffineOp<2>], system: PlaneCrystalSystem) -> Vec<char> {
+    PlaneCrystalSystem::Square | PlaneCrystalSystem::Hexagonal
+    const FORMER_SHORT_SYMBOLS: [(&str, PlaneGroup); 7] = [
+    ("pmm", PlaneGroup::P2mm),
+    ("pmg", PlaneGroup::P2mg),
+    ("pgg", PlaneGroup::P2gg),
+    ("cmm", PlaneGroup::C2mm),
+    ("p4m", PlaneGroup::P4mm),
+    ("p4g", PlaneGroup::P4gm),
+    ("p6m", PlaneGroup::P6mm),
+    static GROUP_INDEX: OnceLock<Index<PlaneGroup>> = OnceLock::new();
+    static POINT_INDEX: OnceLock<Index<PlanePointGroup>> = OnceLock::new();
+    fn group_index() -> &'static Index<PlaneGroup> {
+    for &g in PlaneGroup::ALL {
+    fn point_index() -> &'static Index<PlanePointGroup> {
+    for &g in PlanePointGroup::ALL {
+    impl FromStr for PlaneGroup {
+    impl FromStr for Setting<PlaneGroup> {
+    impl FromStr for PlanePointGroup {
+    impl FromStr for Setting<PlanePointGroup> {
+
+family-type notation/point.rs temporary 2.8
+    BlackWhitePointGroup, Cache, CatalogueKey, CrystalClass, CrystalSystem, LatticeAxes,
+    MagneticPointGroup, Setting,
+    static CLASSES: Cache<CrystalClass, Symbols> = Cache::new();
+    static MAGNETIC: Cache<MagneticPointGroup, Symbols> = Cache::new();
+    static SCHOENFLIES: Cache<MagneticPointGroup, Box<str>> = Cache::new();
+    impl CrystalClass {
+    impl fmt::Display for CrystalClass {
+    impl Setting<CrystalClass> {
+    impl MagneticPointGroup {
+    impl fmt::Display for MagneticPointGroup {
+    impl fmt::Display for BlackWhitePointGroup {
+    MagneticPointGroup::BlackWhite(*self).fmt(f)
+    impl Setting<MagneticPointGroup> {
+    fn class_symbols(class: CrystalClass) -> Symbols {
+    fn magnetic_symbols(group: MagneticPointGroup) -> Symbols {
+    MagneticPointGroup::White(c) => Symbols {
+    MagneticPointGroup::Grey(c) => {
+    MagneticPointGroup::BlackWhite(_) => {
+    fn schoenflies(group: MagneticPointGroup) -> Box<str> {
+    let name = |c: CrystalClass| c.schoenflies().replace("C3i", "S6");
+    MagneticPointGroup::White(c) => name(c).into(),
+    MagneticPointGroup::Grey(c) => format!("{}R", name(c)).into(),
+    MagneticPointGroup::BlackWhite(g) => {
+    let subgroup = CrystalClass::ALL
+    system: CrystalSystem,
+    axes: Option<LatticeAxes>,
+    system: CrystalSystem,
+    axes: Option<LatticeAxes>,
+    if system == CrystalSystem::Triclinic {
+    let rhombohedral = axes == Some(LatticeAxes::Rhombohedral);
+    if system == CrystalSystem::Cubic {
+    } else if system != CrystalSystem::Monoclinic && positions[1..].iter().all(|p| p == "1") {
+    fn short(positions: &[String], system: CrystalSystem) -> String {
+    .filter(|p| system != CrystalSystem::Monoclinic || *p != "1")
+    if (axis.trim_end_matches('\'') == "2" && system != CrystalSystem::Monoclinic)
+    || (axis.trim_end_matches('\'') == "4" && system == CrystalSystem::Cubic) =>
+    fn key(positions: &[String], system: CrystalSystem) -> String {
+
+family-type notation/reading.rs temporary 2.8
+    BlackWhitePointGroup, CatalogueKey, CrystalClass, MagneticPointGroup, Setting,
+    settings: HashMap<String, Vec<(MagneticPointGroup, usize)>>,
+    keys: HashMap<String, MagneticPointGroup>,
+    schoenflies: HashMap<String, Vec<MagneticPointGroup>>,
+    shubnikov: HashMap<String, MagneticPointGroup>,
+    fn new(groups: &[MagneticPointGroup]) -> Self {
+    fn named(&self, compact: &str) -> Vec<(MagneticPointGroup, Vec<usize>)> {
+    let mut found: Vec<(MagneticPointGroup, Vec<usize>)> = Vec::new();
+    let white: Vec<MagneticPointGroup> = CrystalClass::ALL
+    .map(|&c| MagneticPointGroup::White(c))
+    MAGNETIC_INDEX.get_or_init(|| Index::new(MagneticPointGroup::ALL))
+    Settings(MagneticPointGroup, Vec<usize>),
+    Group(MagneticPointGroup),
+    fn choose(text: &str, group: MagneticPointGroup, named: &[usize]) -> Result<usize> {
+    group: MagneticPointGroup,
+    ) -> Result<(MagneticPointGroup, usize)> {
+    fn group(text: &str, index: &Index, expected: &'static str) -> Result<MagneticPointGroup> {
+    impl FromStr for CrystalClass {
+    group(text, class_index(), CLASS).map(MagneticPointGroup::crystal_class)
+    impl FromStr for MagneticPointGroup {
+    impl FromStr for BlackWhitePointGroup {
+    match text.parse::<MagneticPointGroup>()? {
+    MagneticPointGroup::BlackWhite(g) => Ok(g),
+    impl FromStr for Setting<CrystalClass> {
+    impl FromStr for Setting<MagneticPointGroup> {
+
+fixed-dimension analysis/elements.rs temporary 2.8
+    ) -> &'static [&'static [Uvw]] {
+    pub fn lattice_symmetry_directions(system: CrystalSystem) -> &'static [&'static [Uvw]] {
+    ) -> &'static [&'static [Uvw<2>]] {
 
 fixed-dimension lattice/coordinates.rs temporary 2.8
     pub type CoordinateTriplet = Coordinates<3>;
@@ -1034,10 +1240,6 @@ fixed-dimension lattice/mod.rs temporary 2.8
 fixed-dimension notation/descriptions.rs temporary 2.8
     impl FromStr for OperationDescription<2> {
 
-fixed-dimension notation/frieze.rs temporary 2.8
-    out.push(character(operations, &[Uvw([1, 0])]));
-    out.push(character(operations, &[Uvw([0, 1])]));
-
 fixed-dimension notation/plane.rs temporary 2.8
     let affine: Vec<AffineOp<2>> = s
     fn positions(operations: &[AffineOp<2>], system: PlaneCrystalSystem) -> Vec<char> {
@@ -1054,10 +1256,9 @@ fixed-dimension plane.rs temporary 2.8
     pub use crate::lattice::{CoordinateDoublet, PlaneBravaisLattice, PlaneCellParameters};
 
 family-module analysis/descriptions/plane.rs temporary 4.1
-    //! The descriptions of the operations of the plane groups, the plane point groups and the frieze
+    (the file)
 
 fixed-dimension analysis/descriptions/plane.rs temporary 4.1
-    .map(|j| Uvw(std::array::from_fn(|i| rows[i][j])))
     fn combination(d: i128, f: i128, w: &Matrix<i64, 2>) -> [[i128; 2]; 2] {
     fn primitive_column(m: [[i128; 2]; 2]) -> Result<[i64; 2]> {
     let mut out = [0; 2];
@@ -1069,17 +1270,9 @@ fixed-dimension analysis/descriptions/plane.rs temporary 4.1
     t: &Vector<Rational, 2>,
     ) -> Result<(Vector<Rational, 2>, Vector<Rational, 2>)> {
     let scaled = |v: Vector<Rational, 2>| -> Result<Vector<Rational, 2>> {
-    pub(crate) fn describe_plane_point(w: &Matrix<i64, 2>) -> Result<OperationDescription<2>> {
-    let n = match (w.det().ok(), trace) {
-    return Ok(OperationDescription {
-    axis: Some(Uvw(normal)),
-    Ok(OperationDescription {
     pub(crate) fn describe_plane(op: &AffineOp<2>) -> Result<AffineOperationDescription<2>> {
     let zero = Vector::new([Rational::default(); 2]);
-    let location = Coordinates {
-    let location = Coordinates {
     fn described(op: &AffineOp<2>) -> AffineOperationDescription<2> {
-    fn described_point(w: &Matrix<i64, 2>) -> OperationDescription<2> {
     static PLANE_GROUPS: Cache<PlaneGroup, Box<[Box<[AffineOperationDescription<2>]>]>> = Cache::new();
     static PLANE_POINT_GROUPS: Cache<PlanePointGroup, Box<[Box<[OperationDescription<2>]>]>> =
     pub fn describe_operations(self) -> &'static [AffineOperationDescription<2>] {
@@ -1092,10 +1285,10 @@ fixed-dimension analysis/descriptions/plane.rs temporary 4.1
     pub fn describe_operations(&self) -> Result<Vec<AffineOperationDescription<2>>> {
 
 family-module analysis/elements/plane.rs temporary 4.2
-    //! The rotation points and mirror lines of a group of the plane modulo its lattice of translations,
+    (the file)
 
 family-module analysis/wyckoff/plane.rs temporary 4.2
-    //! The Wyckoff positions of the plane groups (ITA 2016 Chapter 2.2, pp. 176–192, the block
+    (the file)
 
 family-type analysis.rs temporary 4.2
     pub use symmetry_elements::{LineKind, PlaneSymmetryElements, RotationPoint, SymmetryLine};
@@ -1200,11 +1393,9 @@ fixed-dimension analysis/symmetry_elements.rs temporary 4.2
     pub normal: Uvw<2>,
     pub glide: Option<Vector<Rational, 2>>,
     pub fn direction(&self) -> Uvw<2> {
-    Uvw([rows[0][column], rows[1][column]])
     pub fn point(&self) -> Vector<Rational, 2> {
     direction: [i64; 2],
     normal: Uvw<2>,
-    location: Coordinates {
     fn line_step(d: [i64; 2], centrings: &[Vector<Rational, 2>]) -> Rational {
     fn class_offset(d: [i64; 2], c: Rational, step: Rational) -> Rational {
     fn class_point(p: Vector<Rational, 2>, centrings: &[Vector<Rational, 2>]) -> Vector<Rational, 2> {
@@ -1227,8 +1418,6 @@ fixed-dimension analysis/wyckoff/plane.rs temporary 4.2
     Point([Rational; 2]),
     fn line_form(e: &PlaneElement, translations: Translations) -> (usize, Vector<Rational, 2>) {
     fn parametrization(e: &PlaneElement, translations: Translations) -> Coordinates<2> {
-    PlaneElement::Point(p) => Coordinates {
-    Coordinates {
     ops: &'static [AffineOp<2>],
     shifts: Vec<Vector<Rational, 2>>,
     let shifts: Vec<Vector<Rational, 2>> = std::iter::once(Vector::new([Rational::ZERO; 2]))
@@ -1236,11 +1425,9 @@ fixed-dimension analysis/wyckoff/plane.rs temporary 4.2
     let reduce = |x: &Vector<Rational, 2>| self.translations.reduce(x);
     let same = |a: &Coordinates<2>, b: &Coordinates<2>| {
     let mut out: Vec<Coordinates<2>> = Vec::new();
-    let image = Coordinates {
     listed: &[Vector<Rational, 2>],
     let listed: Vec<Vector<Rational, 2>> = first_points
     .map(|text| text.parse::<Coordinates<2>>().expect(DATA).constant)
-    .map(|op| Coordinates {
     let linear: Vec<&Matrix<i64, 2>> = s.site.iter().map(|&j| ops[j].linear_part()).collect();
     pub fn wyckoff_positions(self) -> &'static [AffineWyckoffPosition<2>] {
     pub fn wyckoff_positions(self) -> &'static [AffineWyckoffPosition<2>] {
@@ -1255,7 +1442,6 @@ fixed-dimension analysis/forms.rs temporary 4.3
     let mut rows: Vec<[i64; 3]> = equations
     fn intersection(a: &[[i64; 3]], b: &[[i64; 3]]) -> Basis {
     fn cubic_rank(basis: &[[i64; 3]]) -> Vec<i64> {
-    let order = match rotation_trace {
     fn trace(m: &Matrix<Rational, 3>) -> Rational {
     fn rational(v: [i64; 3]) -> Vector<Rational, 3> {
     fn image(t: &Matrix<Rational, 3>, h: &Vector<Rational, 3>) -> Vector<Rational, 3> {
@@ -1291,6 +1477,10 @@ fixed-dimension analysis/forms.rs temporary 4.3
     fn contained(&self, a: &[[i64; 3]], b: &[[i64; 3]]) -> bool {
     fn face(&self, space: &[[i64; 3]]) -> SymbolicIndices {
     fn special_subspaces(work: &Work, f: &[[i64; 3]]) -> Vec<Basis> {
+    fn forms(setting: Setting<CrystalClass>, conventions: &Conventions) -> Box<[CrystalForm]> {
+    let mut out: Vec<CrystalForm> = Vec::new();
+    static FORMS: Cache<CrystalClass, Box<[Box<[CrystalForm]>]>> = Cache::new();
+    pub fn crystal_forms(self) -> &'static [CrystalForm] {
 
 fixed-dimension analysis/identification.rs temporary 4.4
     const MIRROR_NORMAL_A: [[i64; 2]; 2] = [[-1, 0], [0, 1]];
@@ -1317,6 +1507,9 @@ fixed-dimension analysis/identification.rs temporary 4.4
     let is_mirror = |op: &AffineOp<2>| -> Result<bool> {
     let mirror_along = |m: [[i64; 2]; 2]| -> Result<bool> {
 
+fixed-dimension catalogue/plane.rs temporary 4.4
+    pub(super) fn point_group_of(linear: &[Matrix<i64, 2>]) -> PlanePointGroup {
+
 fixed-dimension lattice/indices.rs temporary 5.1
     named: [bool; 3],
     let mut named = [false; 3];
@@ -1333,3 +1526,5 @@ fixed-dimension catalogue/magnetic_point.rs temporary 6.1
     ) -> Vec<PointOp<3, Magnetic>> {
     operations: &[PointOp<3, Magnetic>],
     let find = |w: &Matrix<i64, 3>| operations.iter().find(|op| op.linear_part() == w);
+    fn generators(&self) -> Box<[PointOp<3, Magnetic>]> {
+    fn new(class_setting: Setting<CrystalClass>, generators: Box<[PointOp<3, Magnetic>]>) -> Self {

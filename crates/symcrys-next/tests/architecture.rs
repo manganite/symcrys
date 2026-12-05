@@ -5,8 +5,8 @@
 //! fails and a removed one asks for its entry to shrink.
 //!
 //! **Library code** is every file under `src/` except test files (`tests.rs`, a directory
-//! `tests/`) and except every item marked `#[cfg(test)]` or `#[cfg(any(test, …))]` (the attribute
-//! and the item after it). The checks of code read the code with its comments and the contents
+//! `tests/`) and except every item marked `#[cfg(test)]` or `#[cfg(all(test, …))]` (the attribute
+//! and the item after it: up to a `;` or a `,` that ends it, or a block up to its closing brace). The checks of code read the code with its comments and the contents
 //! of its string and character literals blanked; the check `symcrys` reads the comments.
 //!
 //! **The checks:**
@@ -18,19 +18,23 @@
 //!     three dimensions), unless its element is `Self` or a reference;
 //!   - a type alias at the top level of a file that stands for one of these, and its uses (in its
 //!     own file, or where it is imported or named by a path);
-//!   - a type declared with a default dimension (`struct Uvw<const N: usize = 3>`), and its uses
-//!     without arguments, which take the default;
-//!   - a comparison of `N` with 1, 2 or 3, or `match N`;
-//!   - a `match` on a value named `trace`: a table of the orders of operations by their trace.
+//!   - a type declared with a default dimension (`struct Uvw<const N: usize = 3>`), its
+//!     declaration, and its uses without arguments in the position of a type (after `:`, `->`,
+//!     `for`, `impl`, in a list of types), where the default applies; not in an expression
+//!     (`Uvw(…)`, `Uvw { … }`, `Uvw::new`) or a macro call, where `N` is inferred;
+//!   - a comparison of `N` with 1, 2 or 3, `match N` or `matches!(N, …)`;
+//!   - a `match` on a value named `trace` (also over several lines): a table of the orders of
+//!     operations by their trace.
 //! - `family-type`: in a generic layer (`analysis`, `group`, `lattice`, `cartesian`, `tensor`,
-//!   `math`, `op`, each with its module file), a line that names the key or vocabulary type of a
-//!   family (see [`FAMILY_TYPES`]) or dispatches on a family (`Plane` or `Frieze` as a variant:
-//!   `X::Plane` with `X` other than `Set`, or `Plane(…)`).
+//!   `math`, `notation`, `op`, each with its module file), a line that names the key or
+//!   vocabulary type of a family (see [`FAMILY_TYPES`]) or dispatches on a family (`Plane` or
+//!   `Frieze` as a variant: `X::Plane` with `X` other than `Set`, or `Plane(…)`).
 //! - `family-module`: a file of a generic layer whose path has a part, or a part of a name
-//!   separated by `_`, that names a family or a dimension ([`FAMILY_WORDS`]); once per file, at
-//!   its first line.
-//! - `point-to-affine`: a line with `to_affine`, or the signature of a function of an `impl` of
-//!   `SymOp` generic over its translation part `W` that returns an `AffineOp`.
+//!   separated by `_`, that names a family or a dimension ([`FAMILY_WORDS`]); once per file, listed
+//!   as the line `(the file)`.
+//! - `point-to-affine`: a line with `to_affine`, a conversion `From<PointOp…>` into an affine
+//!   operation, or the signature (also over several lines) of a function of an `impl` of `SymOp`
+//!   generic over its translation part `W` that returns an `AffineOp`.
 //! - `symcrys`: a comment line that names symcrys (in any case) as a source or a reason; the name
 //!   of the crate (``crate `symcrys` ``, `symcrys::`, `symcrys-next`, `symcrys_next`) does not
 //!   count.
@@ -45,8 +49,9 @@
 //! followed by the lines it allows, indented, each with its text as it stands in the file
 //! (compared without the white space at both ends). `kind` is `permanent`, with the mathematical
 //! reason, or `temporary`, with the item of the plan that removes it as the first word of the
-//! reason, one of [`ITEMS`]. A file may have several entries for one check. Set
-//! `ARCHITECTURE_PRINT=1` to print every found line in the form of the allowlist.
+//! reason, one of [`ITEMS`]. A file may have several entries for one check; every entry lists at
+//! least one line. Run the test with `ARCHITECTURE_PRINT=1` and `-- --nocapture` to print every
+//! found line in the form of the allowlist.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -65,18 +70,19 @@ const ITEMS: [&str; 22] = [
     "2.7", "2.8", "3.1", "4.1", "4.2", "4.3", "4.4", "5.1", "6.1",
 ];
 
-const GENERIC_LAYERS: [&str; 7] = [
+const GENERIC_LAYERS: [&str; 8] = [
     "analysis",
     "group",
     "lattice",
     "cartesian",
     "tensor",
     "math",
+    "notation",
     "op",
 ];
 
 /// The key and vocabulary types of the families.
-const FAMILY_TYPES: [&str; 14] = [
+const FAMILY_TYPES: [&str; 16] = [
     "CrystalClass",
     "MagneticPointGroup",
     "BlackWhitePointGroup",
@@ -91,6 +97,8 @@ const FAMILY_TYPES: [&str; 14] = [
     "LatticeSystem",
     "PlaneCellParameters",
     "PlaneSymmetryElements",
+    "PlaneCrystalFormType",
+    "LatticeAxes",
 ];
 
 const FAMILY_WORDS: [&str; 9] = [
@@ -239,7 +247,10 @@ fn split(lines: &[String]) -> (Vec<String>, Vec<String>) {
                     }
                 }
                 State::Raw(hashes) => {
-                    if c == '"' && chars[i + 1..].iter().take(hashes).all(|&h| h == '#') {
+                    if c == '"'
+                        && chars.len() > i + hashes
+                        && chars[i + 1..=i + hashes].iter().all(|&h| h == '#')
+                    {
                         state = State::Code;
                         c_out.push('"');
                         i += 1 + hashes;
@@ -266,12 +277,14 @@ fn test_attribute(code: &str) -> Option<usize> {
     let inner = t.strip_prefix("#[cfg(")?;
     let end = t.find(']')?;
     let condition = &inner[..end.saturating_sub("#[cfg(".len())];
-    let names_test = words(condition).any(|w| w == "test");
-    (names_test && !condition.contains("not(")).then_some(code.len() - t.len() + end + 1)
+    let condition = condition.trim().strip_suffix(')')?.trim();
+    let only_tests = condition == "test"
+        || (condition.starts_with("all(") && words(condition).any(|w| w == "test"));
+    (only_tests && !condition.contains("not(")).then_some(code.len() - t.len() + end + 1)
 }
 
 /// The lines of the items marked for tests: the attribute and the item after it, a line ending in
-/// `;` or a block up to its closing brace, read on the code (literals and comments blanked).
+/// `;` or `,` outside brackets or a block up to its closing brace, read on the code (literals and comments blanked).
 fn test_item_lines(code: &[String]) -> BTreeSet<usize> {
     let mut out = BTreeSet::new();
     let mut i = 0;
@@ -281,6 +294,7 @@ fn test_item_lines(code: &[String]) -> BTreeSet<usize> {
             continue;
         };
         let mut depth = 0_i32;
+        let mut nesting = 0_i32;
         let mut opened = false;
         let mut j = i;
         loop {
@@ -296,12 +310,17 @@ fn test_item_lines(code: &[String]) -> BTreeSet<usize> {
                     opened = true;
                 } else if c == '}' {
                     depth -= 1;
+                } else if c == '(' || c == '[' {
+                    nesting += 1;
+                } else if c == ')' || c == ']' {
+                    nesting -= 1;
                 }
             }
             let ended = if opened {
                 depth <= 0
             } else {
-                text.trim_end().ends_with(';')
+                let t = text.trim_end();
+                nesting <= 0 && (t.ends_with(';') || t.ends_with(','))
             };
             if ended || j + 1 >= code.len() {
                 break;
@@ -482,6 +501,8 @@ fn declared(line: &str, keywords: &[&str]) -> Option<(String, bool, String)> {
 struct FixedNames {
     local: BTreeMap<String, BTreeSet<String>>,
     shared: BTreeSet<String>,
+    /// The names each file declares.
+    declared_in: BTreeMap<String, BTreeSet<String>>,
     /// Of these, the types with a default dimension, which count only where used without `<`.
     defaulted: BTreeSet<String>,
 }
@@ -509,6 +530,7 @@ fn fixed_names(sources: &[Source]) -> FixedNames {
     let mut names = FixedNames {
         local: BTreeMap::new(),
         shared: BTreeSet::new(),
+        declared_in: BTreeMap::new(),
         defaulted: BTreeSet::new(),
     };
     loop {
@@ -527,6 +549,11 @@ fn fixed_names(sources: &[Source]) -> FixedNames {
                     names.defaulted.insert(name.clone());
                 }
                 for (name, public, _) in alias.into_iter().chain(default) {
+                    names
+                        .declared_in
+                        .entry(s.path.clone())
+                        .or_default()
+                        .insert(name.clone());
                     if public {
                         names.shared.insert(name);
                     } else {
@@ -546,9 +573,46 @@ fn is_use(line: &str) -> bool {
     t.starts_with("use ") || t.starts_with("pub use ") || t.starts_with("pub(crate) use ")
 }
 
+/// Whether a type with a default dimension, named at `start..end` of a line, stands where a type
+/// is written, so that the default applies: after `->`, `for`, `impl` or `dyn`; or after `:`, `&`,
+/// `[`, `<`, `,` or `(` before a `,` and not followed by `(`, `{` or `::` (an expression or a path, where `N` is
+/// inferred); never inside a macro call.
+fn type_position(chars: &[char], start: usize, end: usize) -> bool {
+    let before: String = chars[..start].iter().collect();
+    if before.contains("!(") {
+        return false;
+    }
+    let mut previous = before.trim_end();
+    // A lifetime or `mut` after `&` (`&'static T`, `&mut T`) stands for the `&`.
+    let word = previous.trim_end_matches(is_ident);
+    let word = word.strip_suffix('\'').unwrap_or(word).trim_end();
+    if word.len() < previous.len() && word.ends_with('&') {
+        previous = word;
+    }
+    let keyword = ["for", "impl", "dyn"].iter().any(|k| {
+        previous.ends_with(k)
+            && previous[..previous.len() - k.len()]
+                .chars()
+                .next_back()
+                .is_none_or(|c| !is_ident(c))
+    });
+    if previous.ends_with("->") || keyword {
+        return true;
+    }
+    let rest: String = chars[end..].iter().collect();
+    let rest = rest.trim_start();
+    let expression = rest.starts_with('(') || rest.starts_with('{') || rest.starts_with("::");
+    let single_colon = previous.ends_with(':') && !previous.ends_with("::");
+    // After `(` only as the first type of a tuple, `(Uvw, Hkl)`, not as a function, `.map(Uvw)`.
+    let after_type_token = single_colon
+        || ['&', '[', '<', ','].iter().any(|c| previous.ends_with(*c))
+        || (previous.ends_with('(') && rest.starts_with(','));
+    after_type_token && !expression
+}
+
 /// The lines of a file that use a fixed name: in the file that declares it, or where it is
-/// imported (`use`) or named by a path; a type with a default dimension only where its name is
-/// not followed by `<` and outside `use` lines.
+/// imported (`use`) or named by a path; a type with a default dimension at its declaration and
+/// where it stands as a type without `<` (outside `use` lines).
 fn fixed_name_lines(s: &Source, names: &FixedNames) -> BTreeSet<usize> {
     let imported: BTreeSet<&str> = s
         .code
@@ -558,8 +622,15 @@ fn fixed_name_lines(s: &Source, names: &FixedNames) -> BTreeSet<usize> {
         .filter(|w| names.shared.contains(*w))
         .collect();
     let local = names.local.get(&s.path);
+    let own = names.declared_in.get(&s.path);
     let mut out = BTreeSet::new();
     for (n, line) in s.code.iter().enumerate() {
+        if declared(line, &["struct", "enum", "trait", "type"])
+            .is_some_and(|(_, _, rest)| default_dimension(&rest))
+        {
+            out.insert(n);
+            continue;
+        }
         let chars: Vec<char> = line.chars().collect();
         let mut start = 0;
         while start < chars.len() {
@@ -573,6 +644,7 @@ fn fixed_name_lines(s: &Source, names: &FixedNames) -> BTreeSet<usize> {
                 .map_or(chars.len(), |p| start + p);
             let word: String = chars[start..end].iter().collect();
             let visible = local.is_some_and(|l| l.contains(&word))
+                || own.is_some_and(|l| l.contains(&word))
                 || imported.contains(word.as_str())
                 || (names.shared.contains(&word)
                     && start >= 2
@@ -582,7 +654,12 @@ fn fixed_name_lines(s: &Source, names: &FixedNames) -> BTreeSet<usize> {
                     .iter()
                     .find(|c| !c.is_whitespace())
                     .is_some_and(|&c| c == '<');
-                if !names.defaulted.contains(&word) || (!generics && !is_use(line)) {
+                let counts = if names.defaulted.contains(&word) {
+                    !generics && !is_use(line) && type_position(&chars, start, end)
+                } else {
+                    true
+                };
+                if counts {
                     out.insert(n);
                 }
             }
@@ -598,22 +675,46 @@ fn branches_on_dimension(code: &str) -> bool {
         .split(|c: char| c.is_whitespace() || matches!(c, '(' | ')' | '{' | ','))
         .filter(|t| !t.is_empty())
         .collect();
-    tokens.windows(2).any(|w| w[0] == "match" && w[1] == "N")
+    code.contains("matches!(N,")
+        || tokens.windows(2).any(|w| w[0] == "match" && w[1] == "N")
         || tokens.windows(3).any(|w| {
             let comparison = matches!(w[1], "==" | "!=" | "<" | ">" | "<=" | ">=");
             comparison && ((w[0] == "N" && size(w[2], 3)) || (size(w[0], 3) && w[2] == "N"))
         })
 }
 
-/// A `match` on a value named `trace`, or on a tuple with it.
-fn trace_table(code: &str) -> bool {
-    let t = code.trim_start();
-    let matching = t.starts_with("match ") || t.contains(" match ");
-    let scrutinee = t.split_once("match ").map_or("", |(_, rest)| rest);
-    matching
-        && words(scrutinee)
-            .take_while(|w| *w != "if")
+/// The lines of a `match` whose scrutinee (up to its `{`, also over several lines) names a value
+/// `trace`, `…_trace` or `trace_…`.
+fn trace_tables(chars: &[char], line_of: &[usize]) -> BTreeSet<usize> {
+    let mut out = BTreeSet::new();
+    for i in 0..chars.len() {
+        let end = i + "match".len();
+        if end > chars.len() || chars[i..end] != ['m', 'a', 't', 'c', 'h'] {
+            continue;
+        }
+        let whole = (i == 0 || !is_ident(chars[i - 1]))
+            && chars
+                .get(end)
+                .is_some_and(|c| c.is_whitespace() || *c == '(');
+        if !whole {
+            continue;
+        }
+        let scrutinee: String = chars[end..]
+            .iter()
+            .take_while(|&&c| c != '{' && c != ';')
+            .collect();
+        if words(&scrutinee)
             .any(|w| w == "trace" || w.ends_with("_trace") || w.starts_with("trace_"))
+        {
+            out.insert(line_of[i]);
+        }
+    }
+    out
+}
+
+fn trace_table(code: &str) -> bool {
+    let (chars, line_of) = joined(&[code.to_string()]);
+    !trace_tables(&chars, &line_of).is_empty()
 }
 
 fn in_generic_layer(path: &str) -> bool {
@@ -659,13 +760,15 @@ fn family_type(code: &str) -> bool {
     })
 }
 
-/// The lines of signatures that return an `AffineOp` in an `impl` of `SymOp` generic over `W`.
+/// The first lines of signatures (also over several lines) that return an `AffineOp` in an `impl`
+/// of `SymOp` generic over `W`.
 fn affine_from_generic(code: &[String]) -> BTreeSet<usize> {
     let mut out = BTreeSet::new();
     let mut depth = 0_i32;
     let mut generic_impl_depth: Option<i32> = None;
     let mut header = String::new();
     let mut in_header = false;
+    let mut signature: Option<(usize, String)> = None;
     for (n, line) in code.iter().enumerate() {
         let t = line.trim_start();
         if !in_header && (t.starts_with("impl<") || t.starts_with("impl ")) {
@@ -680,9 +783,20 @@ fn affine_from_generic(code: &[String]) -> BTreeSet<usize> {
                     generic_impl_depth = Some(depth);
                 }
             }
-        }
-        if generic_impl_depth.is_some() && t.contains("fn ") && t.contains("AffineOp<") {
-            out.insert(n);
+        } else if generic_impl_depth.is_some() {
+            if signature.is_none() && words(t).any(|w| w == "fn") {
+                signature = Some((n, String::new()));
+            }
+            if let Some((start, text)) = signature.as_mut() {
+                text.push_str(line);
+                if line.contains('{') || line.trim_end().ends_with(';') {
+                    let returned = text.split_once("->").map_or("", |(_, r)| r);
+                    if returned.contains("AffineOp<") {
+                        out.insert(*start);
+                    }
+                    signature = None;
+                }
+            }
         }
         for c in line.chars() {
             if c == '{' {
@@ -727,7 +841,14 @@ fn found() -> Found {
             if !lines.is_empty() {
                 let texts = lines
                     .into_iter()
-                    .map(|n| (n, s.raw[n].trim().to_string()))
+                    .map(|n| {
+                        let text = if check == "family-module" {
+                            "(the file)".to_string()
+                        } else {
+                            s.raw[n].trim().to_string()
+                        };
+                        (n, text)
+                    })
                     .collect();
                 out.insert((check.to_string(), s.path.clone()), texts);
             }
@@ -735,10 +856,8 @@ fn found() -> Found {
         let (chars, line_of) = joined(&s.code);
         let mut fixed_lines = fixed_dimension_lines(&chars, &line_of);
         fixed_lines.extend(fixed_name_lines(s, &names));
-        fixed_lines.extend(
-            (0..s.code.len())
-                .filter(|&n| branches_on_dimension(&s.code[n]) || trace_table(&s.code[n])),
-        );
+        fixed_lines.extend(trace_tables(&chars, &line_of));
+        fixed_lines.extend((0..s.code.len()).filter(|&n| branches_on_dimension(&s.code[n])));
         add("fixed-dimension", fixed_lines);
         if in_generic_layer(&s.path) {
             add(
@@ -752,7 +871,11 @@ fn found() -> Found {
             add("family-module", BTreeSet::from([0]));
         }
         let mut affine: BTreeSet<usize> = (0..s.code.len())
-            .filter(|&n| words(&s.code[n]).any(|w| w == "to_affine"))
+            .filter(|&n| {
+                let code = &s.code[n];
+                words(code).any(|w| w == "to_affine")
+                    || (code.contains("From<PointOp") && code.contains("AffineOp"))
+            })
             .collect();
         affine.extend(affine_from_generic(&s.code));
         add("point-to-affine", affine);
@@ -889,17 +1012,11 @@ fn findings_of(
     let gone = without(&listed, &found_texts);
     let mut out = Vec::new();
     if !new.is_empty() {
-        let mut remaining = new.clone();
+        // Every line whose text is found more often than listed: a new one is among them.
         let at: Vec<String> = lines
             .into_iter()
             .flatten()
-            .filter(|(_, t)| {
-                remaining
-                    .iter()
-                    .position(|r| r == t)
-                    .map(|p| remaining.remove(p))
-                    .is_some()
-            })
+            .filter(|(_, t)| new.contains(&t.as_str()))
             .map(|(n, t)| format!("    {path}:{}: {t}", n + 1))
             .collect();
         out.push(format!(
@@ -939,6 +1056,16 @@ fn the_library_code_holds_the_architecture_up_to_its_allowlist() {
             for text in lines.values() {
                 println!("    {text}");
             }
+        }
+    }
+    for ((check, path), entries) in &allowed {
+        for e in entries {
+            assert!(
+                !e.lines.is_empty(),
+                "the entry {check} {path} {} {} lists no line",
+                e.kind,
+                e.reason
+            );
         }
     }
     let keys: BTreeSet<&(String, String)> = found.keys().chain(allowed.keys()).collect();
@@ -993,7 +1120,33 @@ fn the_patterns_of_fixed_dimensions_match_what_they_name() {
     assert!(branches_on_dimension("    match N {"));
     assert!(branches_on_dimension("if 3 != N && x {"));
     assert!(!branches_on_dimension("if n == 2 {"));
+    assert!(branches_on_dimension("    matches!(N, 2 | 3)"));
     assert!(trace_table("    match trace {"));
+    let (chars, line_of) = joined(&[
+        "let order = match (".to_string(),
+        "    det,".to_string(),
+        "    trace,".to_string(),
+        ") {".to_string(),
+        "let t = match kind { _ => trace };".to_string(),
+    ]);
+    assert_eq!(trace_tables(&chars, &line_of), BTreeSet::from([0]));
+    let typed = |line: &str, name: &str| {
+        let chars: Vec<char> = line.chars().collect();
+        let start = line.find(name).expect("the name is in the line");
+        type_position(&chars, start, start + name.len())
+    };
+    assert!(typed("fn f(u: Uvw) -> Hkl {", "Uvw"));
+    assert!(typed("fn f(u: Uvw) -> Hkl {", "Hkl"));
+    assert!(typed("    ) -> Result<&'static Position> {", "Position"));
+    assert!(typed("let v: Vec<Uvw> = x;", "Uvw"));
+    assert!(typed("impl Direction for Uvw {", "Uvw"));
+    assert!(typed("fn f(x: &mut Uvw, y: (Hkl, Uvw)) {}", "Hkl"));
+    assert!(!typed("let u = Uvw([1, 0, 0]);", "Uvw"));
+    assert!(!typed("x(&[Uvw([0, 0, 1])]);", "Uvw"));
+    assert!(!typed("let c = Coordinates { x };", "Coordinates"));
+    assert!(!typed("let u: Uvw<3> = Uvw::new(x);", "Uvw::"));
+    assert!(!typed("text_n!(Uvw, Hkl);", "Hkl"));
+    assert!(!typed("reduce(x).map(Uvw)", "Uvw"));
     assert!(trace_table("let order = match (det, trace) {"));
     assert!(!trace_table("let t = op.trace();"));
     assert!(default_dimension(
@@ -1009,17 +1162,27 @@ fn the_lexer_and_the_other_patterns_match_what_they_name() {
         "#[cfg(test)]",
         "fn h() { let s = \"{\"; }",
         "fn c(m: Matrix<i64, 2>) {}",
-        "#[cfg(any(test, feature = \"x\"))]",
+        "#[cfg(all(test, feature = \"x\"))]",
         "mod tests {",
         "    fn b() {}",
         "}",
         "#[cfg(not(test))]",
         "fn d() {}",
+        "#[cfg(any(test, feature = \"y\"))]",
+        "fn e() {}",
+        "#[cfg(test)]",
+        "const C: [i64; 3] = [1, 2,",
+        "    3];",
+        "#[cfg(test)]",
+        "use x::y,",
     ]
     .map(str::to_string)
     .to_vec();
     let (code, _) = split(&lines);
-    assert_eq!(test_item_lines(&code), BTreeSet::from([1, 2, 4, 5, 6, 7]));
+    assert_eq!(
+        test_item_lines(&code),
+        BTreeSet::from([1, 2, 4, 5, 6, 7, 12, 13, 14, 15, 16])
+    );
 
     let (code, comments) = split(&[
         "let s = \"[0; 3]\"; // [0; 3] as symcrys does".to_string(),
@@ -1061,7 +1224,13 @@ fn the_lexer_and_the_other_patterns_match_what_they_name() {
         "impl<const N: usize, T: TimeReversal> SymOp<N, T, Vector<Rational, N>> {",
         "    pub fn compose(&self) -> AffineOp<N, T> { x }",
         "}",
+        "impl<const N: usize, W: TranslationPart<N>> SymOp<N, Plain, W> {",
+        "    pub fn shifted(",
+        "        &self,",
+        "    ) -> Result<AffineOp<N, Plain>> {",
+        "    }",
+        "}",
     ]
     .map(str::to_string);
-    assert_eq!(affine_from_generic(&generic), BTreeSet::from([1]));
+    assert_eq!(affine_from_generic(&generic), BTreeSet::from([1, 7]));
 }
