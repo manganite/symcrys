@@ -116,7 +116,7 @@ impl FromStr for OperationDescription {
         let d: Self = seitz_parts(text, &error)?;
         let valid = (d.sense.is_some() == (d.n >= 3))
             && (d.axis.is_some()
-                == !matches!(d.kind, OperationKind::Identity | OperationKind::Inversion))
+                != matches!(d.kind, OperationKind::Identity | OperationKind::Inversion))
             && d.axis.is_none_or(|a| axis_as_described(a, false));
         if !valid {
             return Err(error());
