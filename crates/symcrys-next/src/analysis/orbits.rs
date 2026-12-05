@@ -93,6 +93,8 @@ impl<const N: usize> Direction<N> for Hkl<N> {}
 /// The site symmetry of a direction: the operations of the setting, or of a caller's group, that
 /// map it onto itself, a subgroup.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
 pub struct SiteSymmetry {
     /// The 0-based indices of the operations, ascending, in [`operations`](Setting::operations)
@@ -111,6 +113,8 @@ pub struct SiteSymmetry {
 /// One element of an orbit, a direction or a point, with the operations that map the given one
 /// onto it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
 pub struct OrbitEntry<D> {
     /// The direction, exactly as the operations give it; or the point, modulo the lattice.

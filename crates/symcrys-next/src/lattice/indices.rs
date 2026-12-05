@@ -301,6 +301,8 @@ impl std::hash::Hash for IndexForm {
 /// The values of h, k, l substituted into symbolic Miller indices; only the letters the indices
 /// name are needed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct MillerValues {
     /// The value of h.
     pub h: Option<i64>,

@@ -17,6 +17,8 @@ use super::AffineOperationKind;
 /// A rotation point of a plane group: the symmetry element of its rotations about a point (ITA
 /// 2016 Table 2.1.2.1, p. 145).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
 pub struct RotationPoint {
     /// The highest n of an n-fold rotation about it: 2, 3, 4 or 6.
@@ -27,6 +29,8 @@ pub struct RotationPoint {
 
 /// Whether a line of a plane group is a mirror line or a glide line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum LineKind {
     /// A mirror line, the line of a reflection.
@@ -37,6 +41,8 @@ pub enum LineKind {
 
 /// A mirror or glide line of a plane group (ITA 2016 Table 2.1.2.1, p. 145).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
 pub struct SymmetryLine {
     /// Mirror or glide.
@@ -75,6 +81,8 @@ impl SymmetryLine {
 /// x; and its mirror and glide lines, by direction, then by the coordinate of their point that is
 /// not 0, mirror before glide.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
 pub struct PlaneSymmetryElements {
     /// The rotation points.

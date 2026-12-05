@@ -106,6 +106,7 @@ impl PlaneSetting for Setting<FriezeGroup> {
 /// "Positions" (ITA 2016 § 2.1.3.11, p. 162): in the plane those of the plane groups (Chapter 2.2,
 /// pp. 176–192) and of the frieze groups (ITC Vol. E Part 2, pp. 32–38). `N` is the dimension.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[must_use]
 pub struct AffineWyckoffPosition<const N: usize = 3> {
     letter: char,

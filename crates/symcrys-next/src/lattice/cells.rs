@@ -329,6 +329,8 @@ impl TryFrom<u8> for CellChoice {
 
 /// A cell of a monoclinic lattice: its unique axis and cell choice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
 pub struct MonoclinicCell {
     /// The unique axis, standard b.
@@ -431,6 +433,8 @@ impl FromStr for OrthorhombicSetting {
 
 /// A cell of an `oI` or `oF` lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum CentredOrthorhombicCell {
     /// The conventional cell in a setting.
@@ -447,6 +451,8 @@ impl Default for CentredOrthorhombicCell {
 
 /// A cell of a `tP` lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum PrimitiveTetragonalCell {
     /// The conventional cell P.
@@ -460,6 +466,8 @@ pub enum PrimitiveTetragonalCell {
 
 /// A cell of a `tI` lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum BodyCentredTetragonalCell {
     /// The conventional cell I.
@@ -475,6 +483,8 @@ pub enum BodyCentredTetragonalCell {
 
 /// A cell of an `hP` lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum HexagonalCell {
     /// The conventional cell P.
@@ -544,6 +554,8 @@ impl FromStr for RhombohedralSetting {
 
 /// One of the three triple hexagonal cells R₁, R₂, R₃ of an `hR` lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum TripleHexagonalCell {
     /// R₁, the standard.
@@ -561,6 +573,8 @@ pub enum TripleHexagonalCell {
 /// centred alike, and their unique axes are the three twofold axes of the lattice, 120° apart
 /// (ITA 2016 Figs. 1.5.1.9 and 1.5.1.10, p. 82).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum RhombohedralCell {
     /// The primitive cell of rhombohedral axes.
@@ -590,6 +604,8 @@ impl Default for RhombohedralCell {
 
 /// A cell of a `cI` or `cF` lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum CentredCubicCell {
     /// The conventional cell.
@@ -603,35 +619,51 @@ pub enum CentredCubicCell {
 /// pp. 77–80). The default of each lattice is its conventional cell in the standard setting
 /// ([`BravaisLattice::conventional_cell`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum LatticeCell {
     /// A cell of `aP`: the conventional cell only.
+    #[cfg_attr(feature = "serde", serde(rename = "aP"))]
     AP,
     /// A cell of `mP`.
+    #[cfg_attr(feature = "serde", serde(rename = "mP"))]
     MP(MonoclinicCell),
     /// A cell of `mS`.
+    #[cfg_attr(feature = "serde", serde(rename = "mS"))]
     MS(MonoclinicCell),
     /// A cell of `oP`.
+    #[cfg_attr(feature = "serde", serde(rename = "oP"))]
     OP(OrthorhombicSetting),
     /// A cell of `oS`.
+    #[cfg_attr(feature = "serde", serde(rename = "oS"))]
     OS(OrthorhombicSetting),
     /// A cell of `oI`.
+    #[cfg_attr(feature = "serde", serde(rename = "oI"))]
     OI(CentredOrthorhombicCell),
     /// A cell of `oF`.
+    #[cfg_attr(feature = "serde", serde(rename = "oF"))]
     OF(CentredOrthorhombicCell),
     /// A cell of `tP`.
+    #[cfg_attr(feature = "serde", serde(rename = "tP"))]
     TP(PrimitiveTetragonalCell),
     /// A cell of `tI`.
+    #[cfg_attr(feature = "serde", serde(rename = "tI"))]
     TI(BodyCentredTetragonalCell),
     /// A cell of `hP`.
+    #[cfg_attr(feature = "serde", serde(rename = "hP"))]
     HP(HexagonalCell),
     /// A cell of `hR`.
+    #[cfg_attr(feature = "serde", serde(rename = "hR"))]
     HR(RhombohedralCell),
     /// A cell of `cP`: the conventional cell only.
+    #[cfg_attr(feature = "serde", serde(rename = "cP"))]
     CP,
     /// A cell of `cI`.
+    #[cfg_attr(feature = "serde", serde(rename = "cI"))]
     CI(CentredCubicCell),
     /// A cell of `cF`.
+    #[cfg_attr(feature = "serde", serde(rename = "cF"))]
     CF(CentredCubicCell),
 }
 

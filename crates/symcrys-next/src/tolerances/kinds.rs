@@ -85,6 +85,15 @@ impl<K: ToleranceKind> Tolerance<K> {
     pub const fn value(self) -> f64 {
         self.value
     }
+
+    /// The largest tolerance of the kind, the double below its bound.
+    #[cfg(feature = "serde")]
+    pub(crate) fn widest() -> Self {
+        Self {
+            value: K::BOUND.next_down(),
+            kind: PhantomData,
+        }
+    }
 }
 
 impl<K: ToleranceKind> Default for Tolerance<K> {

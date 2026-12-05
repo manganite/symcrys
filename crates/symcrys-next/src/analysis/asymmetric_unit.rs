@@ -14,9 +14,12 @@ use crate::math::{Rational, Vector};
 /// a·x + b·y ≤ c, its coefficients `[a, b]` and its bound c. Those of the asymmetric units the
 /// crate gives are integers without a common factor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
 pub struct Inequality<const N: usize> {
     /// The coefficients of the coordinates x, y (in space x, y, z).
+    #[cfg_attr(feature = "serde", serde(with = "crate::serde::array"))]
     pub coefficients: [i64; N],
     /// The bound c.
     pub bound: i64,
@@ -25,6 +28,7 @@ pub struct Inequality<const N: usize> {
 /// The asymmetric unit of a group as ITA gives it: its inequalities, and the convex region they
 /// bound, given by its vertices and, in the plane, its edges.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[must_use]
 pub struct AsymmetricUnit<const N: usize> {
     inequalities: Box<[Inequality<N>]>,

@@ -8,10 +8,11 @@ use crate::tolerances::{IndexSymmetry, Tolerance};
 
 /// A property tensor: a specification and its 3ⁿ Cartesian components, flat with the first index
 /// the slowest (`t_ijk` at `9i + 3j + k`, 0-based), as [`TensorForm::basis`](super::TensorForm::basis)
-/// gives a basis tensor. The components are finite; those given by a caller have the index
-/// symmetry of the specification within the tolerance they were checked with, and a rotated tensor
-/// has the symmetry of the tensor it was rotated from, up to rounding and to the change of the
-/// largest component under rotation. Time parity plays no part in a value.
+/// gives a basis tensor. The components are finite. The index symmetry of the specification is
+/// checked by [`new`](Self::new) only, within the tolerance given there; a rotated tensor has the
+/// symmetry of the tensor it was rotated from, up to rounding and to the change of the largest
+/// component under rotation, and a tensor read with the feature `serde` is read by its form and
+/// may lack it. Time parity plays no part in a value.
 #[derive(Debug, Clone, PartialEq)]
 #[must_use]
 pub struct Tensor {
@@ -105,7 +106,14 @@ impl Tensor {
         components: impl Into<Box<[f64]>>,
         tolerance: Tolerance<IndexSymmetry>,
     ) -> Result<Self> {
-        let components = components.into();
+        let tensor = Self::of_form(spec, components.into())?;
+        check_index_symmetry(spec, &tensor.components, tolerance)?;
+        Ok(tensor)
+    }
+
+    /// The tensor of the components, checked for their number and finiteness only, not for the
+    /// index symmetry of the specification.
+    pub(crate) fn of_form(spec: TensorSpec, components: Box<[f64]>) -> Result<Self> {
         let operation = "tensor";
         if components.len() != spec.rank().dimension() {
             return Err(Error::InvalidInput {
@@ -116,7 +124,6 @@ impl Tensor {
         if !components.iter().all(|x| x.is_finite()) {
             return Err(Error::NotFinite { operation });
         }
-        check_index_symmetry(spec, &components, tolerance)?;
         Ok(Self { spec, components })
     }
 

@@ -149,6 +149,8 @@ impl CatalogueKey for PlanePointGroup {
 
 /// A crystal system of the plane (ITA 2016 Table 2.1.1.1, p. 143).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum PlaneCrystalSystem {
     /// Oblique.

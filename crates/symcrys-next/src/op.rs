@@ -27,11 +27,20 @@ mod sealed {
         fn identity() -> Self;
         fn compose(self, other: Self) -> Self;
         fn reverses(self) -> bool;
+        /// Whether the operations carry a time-reversal part at all.
+        #[cfg_attr(not(feature = "serde"), allow(dead_code))]
+        const MAGNETIC: bool;
+        /// The part that reverses time or not; `None` where time reversal is not a part.
+        #[cfg_attr(not(feature = "serde"), allow(dead_code))]
+        fn from_reverses(reverses: bool) -> Option<Self>;
     }
 
     /// The arithmetic of a translation part.
     pub trait TranslationPart<const N: usize>: Copy {
         fn zero() -> Self;
+        /// Whether the operations carry a translation part at all.
+        #[cfg_attr(not(feature = "serde"), allow(dead_code))]
+        const AFFINE: bool;
         /// `linear · other + self`.
         fn compose(&self, linear: &Matrix<i64, N>, other: &Self) -> Result<Self>;
         /// `−inverse · self`.
@@ -43,6 +52,30 @@ mod sealed {
 /// The time-reversal part of an operation: [`NonMagnetic`] for groups without time reversal,
 /// [`Magnetic`] for the magnetic groups.
 pub trait TimeReversal: sealed::TimeReversalPart + Eq + Hash + Debug + 'static {}
+
+/// Whether the operations of a time-reversal part carry time reversal at all.
+#[cfg(feature = "serde")]
+pub(crate) const fn is_magnetic<T: TimeReversal>() -> bool {
+    <T as sealed::TimeReversalPart>::MAGNETIC
+}
+
+/// The time-reversal part that reverses time or not; `None` where it is not a part.
+#[cfg(feature = "serde")]
+pub(crate) fn time_reversal_from<T: TimeReversal>(reverses: bool) -> Option<T> {
+    sealed::TimeReversalPart::from_reverses(reverses)
+}
+
+/// Whether the operations of a translation part carry a translation at all.
+#[cfg(feature = "serde")]
+pub(crate) const fn is_affine<const N: usize, W: TranslationPart<N>>() -> bool {
+    <W as sealed::TranslationPart<N>>::AFFINE
+}
+
+/// The translation part of no translation.
+#[cfg(feature = "serde")]
+pub(crate) fn no_translation<const N: usize, W: TranslationPart<N>>() -> W {
+    sealed::TranslationPart::zero()
+}
 
 /// Whether a time-reversal part reverses time.
 pub(crate) fn reverses<T: TimeReversal>(t: T) -> bool {
@@ -68,12 +101,14 @@ pub trait TranslationPart<const N: usize>:
 
 /// No time reversal: an operation of a group without time reversal. It has no size.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[must_use]
 pub struct NonMagnetic;
 
 /// The time reversal of an operation of a magnetic group: `Magnetic(true)` where the operation is
 /// combined with time reversal (its symbol carries a prime), `Magnetic(false)` where it is not.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[must_use]
 pub struct Magnetic(pub bool);
 
@@ -86,6 +121,10 @@ impl sealed::TimeReversalPart for NonMagnetic {
     }
     fn reverses(self) -> bool {
         false
+    }
+    const MAGNETIC: bool = false;
+    fn from_reverses(reverses: bool) -> Option<Self> {
+        (!reverses).then_some(Self)
     }
 }
 
@@ -101,11 +140,16 @@ impl sealed::TimeReversalPart for Magnetic {
     fn reverses(self) -> bool {
         self.0
     }
+    const MAGNETIC: bool = true;
+    fn from_reverses(reverses: bool) -> Option<Self> {
+        Some(Self(reverses))
+    }
 }
 
 impl TimeReversal for Magnetic {}
 
 impl<const N: usize> sealed::TranslationPart<N> for () {
+    const AFFINE: bool = false;
     fn zero() -> Self {}
     fn compose(&self, _: &Matrix<i64, N>, (): &Self) -> Result<Self> {
         Ok(())
@@ -121,6 +165,7 @@ impl<const N: usize> sealed::TranslationPart<N> for () {
 impl<const N: usize> TranslationPart<N> for () {}
 
 impl<const N: usize> sealed::TranslationPart<N> for Vector<Rational, N> {
+    const AFFINE: bool = true;
     fn zero() -> Self {
         Vector::zero()
     }

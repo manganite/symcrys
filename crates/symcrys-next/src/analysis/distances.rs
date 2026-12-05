@@ -28,6 +28,7 @@ const OPERATION: &str = "Wyckoff distances";
 /// The distance of a point to one Wyckoff position of a plane group or a frieze group, with the
 /// point of the position nearest to it. `P` is the kind of point, `D` that of the distance.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[must_use]
 pub struct WyckoffDistance<P, D> {
     /// The position, as [`wyckoff_positions`](Setting::wyckoff_positions) gives it.
@@ -43,6 +44,9 @@ pub struct WyckoffDistance<P, D> {
 /// [`wyckoff_distances_with`](Setting::wyckoff_distances_with): the basis whose metric the
 /// distances are measured in, and how closely the operations of the group must keep it.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "serde", serde(default))]
 #[must_use]
 pub struct WyckoffDistanceOptions {
     basis: Option<Lattice<2>>,

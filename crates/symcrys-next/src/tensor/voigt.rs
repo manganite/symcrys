@@ -14,6 +14,8 @@ use crate::tolerances::{IndexSymmetry, Tolerance};
 /// generation). Sources: ITC Vol. D § 1.1.4.10, pp. 24–27; § 1.7.2.2.1.3, p. 185;
 /// eq. (1.5.7.4), p. 134.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum VoigtFactor {
     /// The component itself.
@@ -38,6 +40,8 @@ impl VoigtFactor {
 /// first pair as a 6 × 3 matrix (`e_αk`), one of rank 4 with symmetric pairs as a 6 × 6 matrix
 /// (`s_αβ`, `c_αβ`). Indices are 0-based: `α − 1`.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum Voigt {
     /// Rank 2: `v[α]`.
@@ -142,6 +146,8 @@ impl Tensor {
     /// of its pair (ITC Vol. D § 1.1.4.10, pp. 24–27; the index pairs, eq. (1.1.4.6), p. 24).
     /// A named property whose factors ITC fixes gives them:
     /// [`MagneticTensorProperty::voigt_factors`](super::MagneticTensorProperty::voigt_factors).
+    /// Of each contracted pair the component with i ≤ j is taken; the index symmetry is that of
+    /// the tensor, which [`Tensor::new`] checks (see [`Tensor`]).
     ///
     /// # Errors
     ///

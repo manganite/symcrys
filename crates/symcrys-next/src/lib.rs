@@ -22,6 +22,36 @@
 //! The numeric bounds behind the results and messages of the crate are in [`tolerances`]. Every
 //! fallible operation returns [`Result`], whose [`Error`] names what went wrong.
 //!
+//! With the feature `serde`, the value types implement `Serialize` and `Deserialize`, in forms for
+//! self-describing formats (JSON, CBOR, `MessagePack` and the like):
+//!
+//! - Keys, [`Rational`] (`"1/3"`), [`Uvw`], [`Hkl`], [`Coordinates`], [`SymbolicIndices`],
+//!   [`OperationDescription`], the names of lattices, settings, cell parameters, crystal form
+//!   types, tensor kinds and properties are written in their text form, as `Display` writes it,
+//!   and read as `FromStr` reads it. A value whose text form would be read back as another value
+//!   (a description with public fields that no symbol writes) is refused when it is written.
+//! - A [`Setting`] is `{"key": …, "setting": n}`, its index counted from 1; a tensor rank is its
+//!   number; a tolerance is its value; a matrix is the list of its rows, a vector the list of its
+//!   components, an array of a length `N` a list of exactly `N`. The variants of other enums are
+//!   written in kebab-case (`"triclinic"`); those of [`LatticeCell`] by their Bravais symbol
+//!   (`"hR"`).
+//! - An operation ([`SymOp`], [`CartesianOp`]) has the fields `linear_part` (or `matrix`),
+//!   `translation_part` where it is affine and `time_reversal`, a flag, where it is magnetic; a
+//!   field the kind of operation does not have, `null` included, is refused, and so is one it
+//!   lacks. An [`AffineGroup`] is the list of the operations it was given, a [`CartesianGroup`]
+//!   `{"operations": …, "tolerance": …}`.
+//! - A value with an invariant is read through its constructor, so that no invalid value comes
+//!   into being: a setting the group has, a rational in range, a tolerance below its bound, a
+//!   lattice of a basis, a change of coordinates of an invertible P, an operation with a
+//!   unimodular W, a group within its bound, an [`OrthogonalMatrix`] at the largest tolerance of
+//!   its kind. A [`Tensor`] is read by its form (its specification, 3ⁿ finite components): its
+//!   index symmetry is checked where it is made with [`Tensor::new`], and
+//!   [`rotated`](Tensor::rotated) keeps it only up to rounding.
+//! - A type whose fields are public is read as it is written. Results that only the crate makes
+//!   (Wyckoff positions, crystal forms, asymmetric units, identifications, tensor forms) and
+//!   those that refer to the catalogue ([`plane::WyckoffDistance`], [`SymmetryPosition`]) are
+//!   written only; [`Error`] is not serialised.
+//!
 //! A group is a key; its setting ([`Setting`]) gives its operations and what they decide, each
 //! computed once and handed out by reference:
 //!
@@ -48,6 +78,8 @@ mod lattice;
 mod math;
 mod notation;
 mod op;
+#[cfg(feature = "serde")]
+mod serde;
 mod tensor;
 pub mod tolerances;
 
