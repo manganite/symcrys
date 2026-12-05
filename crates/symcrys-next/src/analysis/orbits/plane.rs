@@ -15,6 +15,7 @@ use crate::analysis::wyckoff::AffineWyckoffPosition;
 use crate::analysis::wyckoff::plane::{PlaneSetting, position_of};
 use crate::catalogue::{FriezeGroup, PlaneGroup, Setting};
 use crate::error::Result;
+use crate::group::action;
 use crate::math::exact::BigFraction;
 use crate::math::{Matrix, Rational, Vector};
 use crate::tolerances::{Points, Tolerance};
@@ -207,14 +208,12 @@ impl sealed::Point<2> for Vector<Rational, 2> {
         let lattice = setting.translations();
         let x = lattice.reduce(&self);
         let ops = setting.operations();
-        let mut operations = Vec::new();
         let mut translations = Vec::new();
-        for (i, op) in ops.iter().enumerate() {
-            if let Some(t) = fixing_translation(op, &x, lattice)? {
-                operations.push(i);
-                translations.push(t);
-            }
-        }
+        let operations = action::stabiliser(ops, |op| {
+            Ok(fixing_translation(op, &x, lattice)?
+                .map(|t| translations.push(t))
+                .is_some())
+        })?;
         let position = position(setting, &operations, &translations, || Ok(x))?;
         Ok(sealed::Located {
             position,

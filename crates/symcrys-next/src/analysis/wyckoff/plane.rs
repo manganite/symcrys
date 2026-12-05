@@ -17,9 +17,11 @@
 //! The frieze groups follow the same rules modulo ℤa, a coordinate y kept as it is; they give the
 //! letters and first representatives Vol. E prints.
 
+use std::convert::Infallible;
+
 use crate::analysis::elements::plane::{PlaneElement, Translations, elements, oriented_symbol};
 use crate::catalogue::{Cache, FriezeGroup, PlaneCrystalSystem, PlaneGroup, Setting};
-use crate::group::{AffineLaw, Group};
+use crate::group::{AffineLaw, Group, action};
 use crate::lattice::Coordinates;
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic};
@@ -303,17 +305,12 @@ impl Sets {
     /// The images of an element in the order of the coordinates: per operation of the (0,0)+ set,
     /// then with each centring.
     fn orbit(&self, e: &PlaneElement) -> Vec<PlaneElement> {
-        let mut orbit: Vec<PlaneElement> = Vec::new();
-        for i in 0..self.own {
-            for k in 0..self.shifts.len() {
-                let image = e
-                    .image(&self.ops[i + k * self.own], self.translations)
-                    .expect(DATA);
-                if !orbit.contains(&image) {
-                    orbit.push(image);
-                }
-            }
-        }
+        let order: Vec<_> = (0..self.own)
+            .flat_map(|i| (0..self.shifts.len()).map(move |k| &self.ops[i + k * self.own]))
+            .collect();
+        let Ok(orbit) = action::images(&order, |op| {
+            Ok::<_, Infallible>(e.image(op, self.translations).expect(DATA))
+        });
         orbit
     }
 
@@ -378,9 +375,8 @@ impl Sets {
             let least = orbit.iter().map(|e| line_key(e, t)).min().expect(first);
             (representative, Order::Line(least))
         };
-        let site: Vec<usize> = (0..self.ops.len())
-            .filter(|&i| representative.is_fixed_by(&self.ops[i], t).expect(DATA))
-            .collect();
+        let site =
+            action::stabiliser(self.ops, |op| representative.is_fixed_by(op, t)).expect(DATA);
         Special {
             multiplicity: self.ops.len() / site.len(),
             order,

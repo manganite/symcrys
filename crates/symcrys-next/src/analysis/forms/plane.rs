@@ -18,12 +18,15 @@
 //!   group but by a mirror of the lattice, where its kind differs from that of the general form
 //!   (ITA 2016 § 3.2.1.2.2, p. 723).
 
+use std::convert::Infallible;
+
 use super::CrystalForm;
 use crate::analysis::classification::classify;
 use crate::analysis::orbits::Direction;
 use crate::analysis::wyckoff::{WyckoffPosition, conjugate_position};
 use crate::catalogue::{Cache, PlaneCrystalFormType, PlaneCrystalSystem, PlanePointGroup, Setting};
 use crate::error::Result;
+use crate::group::action;
 use crate::lattice::indices::SymbolicIndices;
 use crate::math::Vector;
 use crate::op::PointOp;
@@ -67,21 +70,14 @@ fn image(op: &PointOp<2>, edge: [i64; 2]) -> [i64; 2] {
 
 /// The edges of the form of an edge, each once, in the order the operations reach them.
 fn edge_orbit(ops: &[PointOp<2>], edge: [i64; 2]) -> Vec<[i64; 2]> {
-    let mut orbit: Vec<[i64; 2]> = Vec::new();
-    for op in ops {
-        let e = image(op, edge);
-        if !orbit.contains(&e) {
-            orbit.push(e);
-        }
-    }
-    orbit
+    let Ok(edges) = action::images(ops, |op| Ok::<_, Infallible>(image(op, edge)));
+    edges
 }
 
 /// The indices of the operations that fix an edge.
 fn stabiliser(ops: &[PointOp<2>], edge: [i64; 2]) -> Vec<usize> {
-    (0..ops.len())
-        .filter(|&i| image(&ops[i], edge) == edge)
-        .collect()
+    let Ok(h) = action::stabiliser(ops, |op| Ok::<_, Infallible>(image(op, edge) == edge));
+    h
 }
 
 /// The kind of the form of an edge: its number n of edges, and whether a rotation of the holohedry
@@ -207,9 +203,9 @@ fn rows(setting: Setting<PlanePointGroup>) -> Rows {
             .linear
             .checked_apply(&Vector::new([1, 1]))
             .expect(SMALL);
-        let site: Vec<usize> = (0..ops.len())
-            .filter(|&j| ops[j].linear_part().checked_apply(&direction) == Ok(direction))
-            .collect();
+        let Ok(site) = action::stabiliser(ops, |op| {
+            Ok::<_, Infallible>(op.linear_part().checked_apply(&direction) == Ok(direction))
+        });
         // The edges fixed by the stabiliser of the first direction, and their images: the
         // stabiliser of g·e is g·stab(e)·g⁻¹, so these are the edges fixed by the stabiliser of
         // some direction of the position.

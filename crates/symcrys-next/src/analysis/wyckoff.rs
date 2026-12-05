@@ -7,11 +7,13 @@
 //! named convention data below (`docs/conventions.md`, "Site symmetry and Wyckoff positions of
 //! the point groups"). The point at the origin (letter o) is not a direction and is left out.
 
+use std::convert::Infallible;
+
 use super::elements::symmetry_directions;
 use super::orbits::Direction;
 use crate::catalogue::{Cache, CrystalClass, CrystalSystem, LatticeAxes, Setting};
 use crate::error::Result;
-use crate::group::{Group, PointLaw};
+use crate::group::{Group, PointLaw, action};
 use crate::lattice::indices::{MillerValues, SymbolicIndices};
 use crate::lattice::{CoordinateTriplet, Coordinates, Hkl};
 use crate::math::normal_form::{nullspace, primitive_echelon};
@@ -248,9 +250,10 @@ pub(super) fn key(basis: &[[i64; 3]]) -> Basis {
 
 /// The indices of the operations that fix every vector of a basis.
 fn stabiliser(ops: &[[[i64; 3]; 3]], basis: &[[i64; 3]]) -> Vec<usize> {
-    (0..ops.len())
-        .filter(|&i| basis.iter().all(|&v| apply(&ops[i], v) == v))
-        .collect()
+    let Ok(h) = action::stabiliser(ops, |w| {
+        Ok::<_, Infallible>(basis.iter().all(|&v| apply(w, v) == v))
+    });
+    h
 }
 
 /// The orbit of a subspace, each once, in the order the operations reach it, by canonical form.
@@ -259,13 +262,9 @@ pub(super) fn orbit(
     basis: &[[i64; 3]],
     image: fn(&[[i64; 3]; 3], [i64; 3]) -> [i64; 3],
 ) -> Vec<Basis> {
-    let mut out: Vec<Basis> = Vec::new();
-    for w in ops {
-        let k = key(&basis.iter().map(|&v| image(w, v)).collect::<Vec<_>>());
-        if !out.contains(&k) {
-            out.push(k);
-        }
-    }
+    let Ok(out) = action::images(ops, |w| {
+        Ok::<_, Infallible>(key(&basis.iter().map(|&v| image(w, v)).collect::<Vec<_>>()))
+    });
     out
 }
 
@@ -394,10 +393,10 @@ fn direction_character(site: &[[[i64; 3]; 3]], d: [i64; 3]) -> String {
             .det()
             .expect("an operation of a class has determinant ±1")
     };
-    let n = site
-        .iter()
-        .filter(|w| det(w) == 1 && apply(w, d) == d)
-        .count();
+    let Ok(rotations) = action::stabiliser(site, |w| {
+        Ok::<_, Infallible>(det(w) == 1 && apply(w, d) == d)
+    });
+    let n = rotations.len();
     if n >= 2 {
         n.to_string()
     } else if site
@@ -552,14 +551,11 @@ fn special_rows(setting: Setting<CrystalClass>, conventions: &Conventions) -> Ve
                     .clone()
             });
             let m = coordinate_matrix(&first);
-            let mut coordinates: Vec<CoordinateTriplet> = Vec::new();
-            for w in &ops {
+            let Ok(coordinates) = action::images(&ops, |w| {
                 let image = Matrix::new(*w).checked_mul(&Matrix::new(m)).expect(SMALL);
                 let t = CoordinateTriplet::from_linear(image);
-                if !coordinates.contains(&t) {
-                    coordinates.push(t);
-                }
-            }
+                Ok::<_, Infallible>(t)
+            });
             let site: Vec<[[i64; 3]; 3]> =
                 stabiliser(&ops, &first).iter().map(|&i| ops[i]).collect();
             let equations: Vec<[i64; 3]> = site.iter().flat_map(transpose_minus_identity).collect();
