@@ -7,6 +7,7 @@
 
 use super::*;
 use crate::catalogue::{CatalogueKey, CrystalClass};
+use crate::tensor::form::index_flat;
 use crate::tensor::{IntrinsicSymmetry, TensorRank};
 use crate::tolerances::{Operations, Tolerance};
 
@@ -70,17 +71,19 @@ fn a_tensor_has_three_to_the_rank_finite_components_with_its_index_symmetry() {
     );
     let tolerance = Tolerance::default();
     assert!(matches!(
-        Tensor::new(s, vec![0.0; 8], tolerance),
+        Tensor::<3>::new(s, vec![0.0; 8], tolerance),
         Err(Error::InvalidInput { .. })
     ));
     let mut t = vec![1.0, 2.0, 3.0, 2.0, 5.0, 6.0, 3.0, 6.0, 9.0];
     assert_eq!(
-        Tensor::new(s, t.clone(), tolerance).unwrap().components(),
+        Tensor::<3>::new(s, t.clone(), tolerance)
+            .unwrap()
+            .components(),
         &t[..]
     );
     t[4] = f64::NAN;
     assert!(matches!(
-        Tensor::new(s, t.clone(), tolerance),
+        Tensor::<3>::new(s, t.clone(), tolerance),
         Err(Error::NotFinite { .. })
     ));
     // t_12 and t_21 differ by 0.9 and 1.1 times the tolerance, relative to the largest component.
@@ -88,7 +91,7 @@ fn a_tensor_has_three_to_the_rank_finite_components_with_its_index_symmetry() {
     for (factor, holds) in [(0.9, true), (1.1, false)] {
         let mut u = vec![10.0, 2.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0];
         u[3] = 2.0 + factor * eps * 10.0;
-        let result = Tensor::new(s, u, tolerance);
+        let result = Tensor::<3>::new(s, u, tolerance);
         assert_eq!(result.is_ok(), holds, "{factor}");
         if let Err(e) = result {
             assert!(matches!(
@@ -105,10 +108,10 @@ fn a_tensor_has_three_to_the_rank_finite_components_with_its_index_symmetry() {
     let loose = Tolerance::<IndexSymmetry>::new(0.25).unwrap();
     let u = vec![1.0, 0.5, 0.0, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0];
     assert!(matches!(
-        Tensor::new(s, u.clone(), loose),
+        Tensor::<3>::new(s, u.clone(), loose),
         Err(Error::NotIndexSymmetric { deviation, .. }) if deviation == 0.25
     ));
-    assert!(Tensor::new(s, u, Tolerance::new(0.26).unwrap()).is_ok());
+    assert!(Tensor::<3>::new(s, u, Tolerance::new(0.26).unwrap()).is_ok());
     // Antisymmetry: t_12 = −t_21, the diagonal zero.
     let a = spec(
         TensorRank::Two,
@@ -116,7 +119,7 @@ fn a_tensor_has_three_to_the_rank_finite_components_with_its_index_symmetry() {
         IntrinsicSymmetry::Antisymmetric,
     );
     assert!(
-        Tensor::new(
+        Tensor::<3>::new(
             a,
             vec![0.0, 1.0, 0.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
             tolerance
@@ -124,7 +127,7 @@ fn a_tensor_has_three_to_the_rank_finite_components_with_its_index_symmetry() {
         .is_ok()
     );
     assert!(
-        Tensor::new(
+        Tensor::<3>::new(
             a,
             vec![1.0, 1.0, 0.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
             tolerance
@@ -134,11 +137,11 @@ fn a_tensor_has_three_to_the_rank_finite_components_with_its_index_symmetry() {
     // Components near f64::MAX of opposite sign: their difference is not formed unscaled.
     let big = f64::MAX;
     assert!(matches!(
-        Tensor::new(s, vec![0.0, big, 0.0, -big, 0.0, 0.0, 0.0, 0.0, 0.0], tolerance),
+        Tensor::<3>::new(s, vec![0.0, big, 0.0, -big, 0.0, 0.0, 0.0, 0.0, 0.0], tolerance),
         Err(Error::NotIndexSymmetric { deviation, .. }) if deviation == 2.0
     ));
     // The zero tensor has every index symmetry.
-    assert!(Tensor::new(a, vec![0.0; 9], tolerance).is_ok());
+    assert!(Tensor::<3>::new(a, vec![0.0; 9], tolerance).is_ok());
 }
 
 #[test]
@@ -185,7 +188,7 @@ fn rotations_compose_and_axial_tensors_take_the_determinant() {
     let both = product(&r2, &r1);
     for rank in TensorRank::ALL {
         for kind in [TensorKind::Polar, TensorKind::Axial] {
-            let t = Tensor::new(general(rank, kind), raw(rank), Tolerance::default()).unwrap();
+            let t = Tensor::<3>::new(general(rank, kind), raw(rank), Tolerance::default()).unwrap();
             // The identity keeps every bit.
             let identity = orthogonal([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
             assert_eq!(t.rotated(&identity).unwrap(), t);
@@ -226,7 +229,7 @@ fn a_basis_tensor_of_a_form_is_kept_by_each_operation_of_its_group() {
             for kind in [TensorKind::Polar, TensorKind::Axial] {
                 let spec = general(rank, kind);
                 for row in s.tensor_form(spec).basis() {
-                    let t = Tensor::new(spec, row.clone(), Tolerance::default()).unwrap();
+                    let t = Tensor::<3>::new(spec, row.clone(), Tolerance::default()).unwrap();
                     for op in s.cartesian_operations() {
                         let m = orthogonal(*op.matrix().rows());
                         close(t.rotated(&m).unwrap().components(), t.components());
@@ -242,11 +245,11 @@ fn a_tensor_far_from_one_rotates_as_the_tensor_scaled_by_a_power_of_two() {
     let r = orthogonal(rotation([0.48, 0.6, 0.64], 1.1, -1.0));
     for rank in TensorRank::ALL {
         let spec = general(rank, TensorKind::Axial);
-        let unit = Tensor::new(spec, raw(rank), Tolerance::default()).unwrap();
+        let unit = Tensor::<3>::new(spec, raw(rank), Tolerance::default()).unwrap();
         let expected = unit.rotated(&r).unwrap();
         for k in [700, -700, 1000, -1000] {
             let scaled: Vec<f64> = raw(rank).iter().map(|x| x * 2f64.powi(k)).collect();
-            let t = Tensor::new(spec, scaled, Tolerance::default()).unwrap();
+            let t = Tensor::<3>::new(spec, scaled, Tolerance::default()).unwrap();
             let rotated = t.rotated(&r).unwrap();
             for (x, y) in rotated.components().iter().zip(expected.components()) {
                 // Exact while the scaled result stays normal.
@@ -262,10 +265,10 @@ fn a_component_that_cannot_be_represented_is_refused() {
     let r = orthogonal(rotation([0.0, 0.0, 1.0], quarter, 1.0));
     let vector = general(TensorRank::One, TensorKind::Polar);
     // (MAX, −MAX, 0) turned by 45° has the component √2·MAX.
-    let t = Tensor::new(vector, vec![f64::MAX, -f64::MAX, 0.0], Tolerance::default()).unwrap();
+    let t = Tensor::<3>::new(vector, vec![f64::MAX, -f64::MAX, 0.0], Tolerance::default()).unwrap();
     assert!(matches!(t.rotated(&r), Err(Error::OutOfRange { .. })));
     // (MAX/2, MAX/2, 0) turned by 45° is (0, MAX/√2, 0), up to the rounding of cos and sin.
-    let t = Tensor::new(
+    let t = Tensor::<3>::new(
         vector,
         vec![f64::MAX / 2.0, f64::MAX / 2.0, 0.0],
         Tolerance::default(),
@@ -284,8 +287,8 @@ fn a_component_that_cannot_be_represented_is_refused() {
     ];
     let reflection = orthogonal(m);
     let big = 0.9 * f64::MAX;
-    let t = Tensor::new(vector, vec![big; 3], Tolerance::default()).unwrap();
-    let small = Tensor::new(
+    let t = Tensor::<3>::new(vector, vec![big; 3], Tolerance::default()).unwrap();
+    let small = Tensor::<3>::new(
         vector,
         vec![big * 2f64.powi(-1000); 3],
         Tolerance::default(),
@@ -306,7 +309,7 @@ fn a_component_that_cannot_be_represented_is_refused() {
     );
     // A non-zero component below the subnormal range is refused, not made zero.
     let tilt = orthogonal(rotation([0.0, 0.0, 1.0], 1e-20, 1.0));
-    let t = Tensor::new(
+    let t = Tensor::<3>::new(
         vector,
         vec![f64::from_bits(1), 0.0, 0.0],
         Tolerance::default(),
@@ -318,7 +321,7 @@ fn a_component_that_cannot_be_represented_is_refused() {
     let rank4 = general(TensorRank::Four, TensorKind::Polar);
     let mut c = vec![0.0; 81];
     c[0] = 1.0;
-    let t4 = Tensor::new(rank4, c, Tolerance::default()).unwrap();
+    let t4 = Tensor::<3>::new(rank4, c, Tolerance::default()).unwrap();
     let tiny_turn = orthogonal(rotation([0.0, 0.0, 1.0], 1e-90, 1.0));
     assert!(matches!(
         t4.rotated(&tiny_turn),
@@ -358,9 +361,9 @@ fn deviations_along_several_swaps_of_the_indices_do_not_add_up_past_the_toleranc
         ([2, 0, 1], 2.0 * a),
         ([0, 2, 1], a),
     ] {
-        t[flat(&index)] = value;
+        t[index_flat::<3>(&index)] = value;
     }
-    let refused = Tensor::new(symmetric, t, tolerance);
+    let refused = Tensor::<3>::new(symmetric, t, tolerance);
     let Err(Error::NotIndexSymmetric {
         component,
         partner,
@@ -381,10 +384,10 @@ fn deviations_along_several_swaps_of_the_indices_do_not_add_up_past_the_toleranc
         [2, 0, 1],
         [0, 2, 1],
     ] {
-        close_enough[flat(&index)] = 0.5;
+        close_enough[index_flat::<3>(&index)] = 0.5;
     }
-    close_enough[flat(&[2, 1, 0])] = 0.5 + 0.9e-5;
-    let kept = Tensor::new(symmetric, close_enough, tolerance).unwrap();
+    close_enough[index_flat::<3>(&[2, 1, 0])] = 0.5 + 0.9e-5;
+    let kept = Tensor::<3>::new(symmetric, close_enough, tolerance).unwrap();
     let voigt = kept.to_voigt(&[VoigtFactor::One]).unwrap();
-    assert!(Tensor::from_voigt(symmetric, &voigt, &[VoigtFactor::One], tolerance).is_ok());
+    assert!(Tensor::<3>::from_voigt(symmetric, &voigt, &[VoigtFactor::One], tolerance).is_ok());
 }

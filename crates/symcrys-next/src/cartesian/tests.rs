@@ -726,3 +726,94 @@ fn caller_groups_of_one_and_two_dimensions_have_sites_and_orbits() {
         [[1.0], [-1.0]]
     );
 }
+
+/// Orthogonal matrices, the group made exact and its deviations, and the tensor form of a magnetic
+/// group, in one and two dimensions.
+#[test]
+fn orthogonal_matrices_exact_groups_and_forms_of_one_and_two_dimensions() {
+    use crate::cartesian::OrthogonalMatrix;
+    use crate::op::Magnetic;
+    use crate::tensor::IntrinsicSymmetry as Intrinsic;
+    use crate::tensor::{MagneticTensorSpec, TensorKind, TensorRank, TensorSpec, TimeParity};
+    let t = Tolerance::default();
+    // One dimension: ±1 are orthogonal, −1 improper; 2 is not orthogonal.
+    assert!(!OrthogonalMatrix::new([[-1.0]], t).unwrap().is_proper());
+    assert!(OrthogonalMatrix::new([[1.0]], t).unwrap().is_proper());
+    assert!(matches!(
+        OrthogonalMatrix::new([[2.0]], t),
+        Err(Error::NotOrthogonal { .. })
+    ));
+    // Two dimensions: a mirror is improper, a shear not orthogonal.
+    assert!(
+        !OrthogonalMatrix::new([[1.0, 0.0], [0.0, -1.0]], t)
+            .unwrap()
+            .is_proper()
+    );
+    assert!(matches!(
+        OrthogonalMatrix::new([[1.0, 0.5], [0.0, 1.0]], t),
+        Err(Error::NotOrthogonal { .. })
+    ));
+    // The sixfold rotation rounded to six decimals generates the group 6, made exact: its entries
+    // are 0, ±1/2, ±√3/2 and ±1. Its deviation from the operations generated is at least that of
+    // the generator, |0.866025 − √3/2| ≈ 4·10⁻⁷, and below the tolerance.
+    let six = CartesianOp::new([[0.5, -0.866_025], [0.866_025, 0.5]], NonMagnetic).unwrap();
+    let g = CartesianGroup::new(&[six], Tolerance::new(1e-5).unwrap()).unwrap();
+    let half_root = 3.0_f64.sqrt() / 2.0;
+    let allowed = [0.0, 0.5, half_root, 1.0];
+    for op in g.exact_operations() {
+        assert!(
+            op.matrix()
+                .rows()
+                .iter()
+                .flatten()
+                .all(|x| allowed.iter().any(|a| (x.abs() - a).abs() < 1e-15)),
+            "{op:?}"
+        );
+    }
+    let generator = (0.866_025 - half_root).abs();
+    assert!(
+        g.deviation() >= generator && g.deviation() < 1e-5,
+        "{}",
+        g.deviation()
+    );
+    assert!(g.operator_deviation() >= generator && g.operator_deviation() < 1e-5);
+    // The magnetic group 4' of the plane: a polar time-odd vector is not allowed (4' and its
+    // square, the rotation 2, leave none).
+    let four_primed = CartesianOp::new([[0.0, -1.0], [1.0, 0.0]], Magnetic(true)).unwrap();
+    let g = CartesianGroup::new(&[four_primed], t).unwrap();
+    assert_eq!(g.exact_operations().len(), 4);
+    let polar = TensorSpec::new(TensorRank::One, TensorKind::Polar, Intrinsic::General).unwrap();
+    let odd = g
+        .tensor_form(MagneticTensorSpec::new(polar, TimeParity::Odd))
+        .unwrap();
+    assert_eq!(odd.basis().len(), 0);
+    // A symmetric rank-2 time-even tensor under 4': xx = yy, xy = 0.
+    let symmetric = TensorSpec::new(
+        TensorRank::Two,
+        TensorKind::Polar,
+        Intrinsic::TotallySymmetric,
+    )
+    .unwrap();
+    let even = g
+        .tensor_form(MagneticTensorSpec::new(symmetric, TimeParity::Even))
+        .unwrap();
+    assert_eq!(even.basis().len(), 1);
+    assert_eq!(&*even.basis()[0], &[1.0, 0.0, 0.0, 1.0]);
+}
+
+/// A tensor of the plane turned by the fourfold rotation: t′ = R t Rᵀ.
+#[test]
+fn a_tensor_of_the_plane_is_rotated() {
+    use crate::cartesian::OrthogonalMatrix;
+    use crate::tensor::IntrinsicSymmetry as Intrinsic;
+    use crate::tensor::{Tensor, TensorKind, TensorRank, TensorSpec};
+    let spec = TensorSpec::new(TensorRank::Two, TensorKind::Polar, Intrinsic::General).unwrap();
+    let t = Tensor::<2>::new(spec, vec![1.0, 2.0, 3.0, 4.0], Tolerance::default()).unwrap();
+    let four = OrthogonalMatrix::new([[0.0, -1.0], [1.0, 0.0]], Tolerance::default()).unwrap();
+    // R t Rᵀ = [[d, −c], [−b, a]] for t = [[a, b], [c, d]].
+    assert_eq!(
+        t.rotated(&four).unwrap().components(),
+        &[4.0, -3.0, -2.0, 1.0]
+    );
+    assert!(Tensor::<2>::new(spec, vec![1.0; 9], Tolerance::default()).is_err());
+}

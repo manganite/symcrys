@@ -1,6 +1,6 @@
 //! An operation given as an orthogonal Cartesian matrix, with time reversal, and its description.
 
-use crate::analysis::classification::rotation_order_of_trace;
+use crate::analysis::classification::{order_of_angle, rotation_order_of_trace};
 use crate::analysis::{OperationKind, Sense};
 use crate::error::{Error, Result};
 use crate::math::{Matrix, Vector};
@@ -199,26 +199,29 @@ pub(crate) fn rotation_about<const N: usize>(
     n: u8,
     plus: bool,
 ) -> Matrix<f64, N> {
-    let half_sqrt_3 = 3.0_f64.sqrt() / 2.0;
-    let (c, s) = match n {
-        2 => (-1.0, 0.0),
-        3 => (-0.5, half_sqrt_3),
-        4 => (0.0, 1.0),
-        _ => (0.5, half_sqrt_3),
-    };
+    // 2 cos θ for θ = 360°/n, the τ whose order is n; c and s exact, sin θ = √(1 − cos²θ)
+    // correctly rounded.
+    let tau = (-2..=2)
+        .find(|&t| order_of_angle(t) == Some(n))
+        .expect("a crystallographic order");
+    #[allow(clippy::cast_precision_loss)]
+    let c = tau as f64 / 2.0;
+    let s = (1.0 - c * c).sqrt();
     let s = if plus { s } else { -s };
     let k = 1.0 - c;
     let a = axis.copied().unwrap_or_else(Vector::zero);
-    // The columns of J: the images of the basis vectors under the turn.
-    let turns: [Vector<f64, N>; N] = std::array::from_fn(|j| {
-        let vectors: Vec<Vector<f64, N>> =
-            axis.into_iter().copied().chain([basis_vector(j)]).collect();
-        normal_of(&vectors)
+    // The columns of J: the images of the basis vectors under the turn; none needed for s = 0.
+    let turns: Option<[Vector<f64, N>; N]> = (s != 0.0).then(|| {
+        std::array::from_fn(|j| {
+            let vectors: Vec<Vector<f64, N>> =
+                axis.into_iter().copied().chain([basis_vector(j)]).collect();
+            normal_of(&vectors)
+        })
     });
     Matrix::new(std::array::from_fn(|i| {
         std::array::from_fn(|j| {
             let diagonal = if i == j { c } else { 0.0 };
-            let turn = if s == 0.0 { 0.0 } else { s * turns[j][i] };
+            let turn = turns.as_ref().map_or(0.0, |t| s * t[j][i]);
             diagonal + a[i] * a[j] * k + turn
         })
     }))

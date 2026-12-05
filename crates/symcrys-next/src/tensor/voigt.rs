@@ -2,8 +2,9 @@
 //! pp. 24–27): an index pair ij becomes one index α = 1…6 for 11, 22, 33, 23, 31, 12
 //! (eq. (1.1.4.6)), and a component with α = 4, 5, 6 carries the factor of its pair.
 
+use super::form::{component_count, index_digits};
 use super::spec::{IntrinsicSymmetry, TensorRank, TensorSpec};
-use super::value::{Tensor, check_index_symmetry, digits};
+use super::value::{Tensor, check_index_symmetry};
 use crate::error::{Error, Result};
 use crate::tolerances::{IndexSymmetry, Tolerance};
 
@@ -111,7 +112,7 @@ fn voigt_index(
     pairs: &[usize],
     factors: &[VoigtFactor],
 ) -> ([usize; 2], f64, bool) {
-    let d = digits(flat, rank);
+    let d = index_digits::<3>(flat, rank);
     let mut index = [0; 2];
     let mut n = 0;
     let mut factor = 1.0;
@@ -140,7 +141,7 @@ fn voigt_index(
     (index, factor, canonical)
 }
 
-impl Tensor {
+impl Tensor<3> {
     /// The tensor in Voigt's notation: each contracted index pair ij becomes α = 1…6 for 11, 22,
     /// 33, 23, 31, 12, and a component with α = 4, 5, 6 is the tensor component times the factor
     /// of its pair (ITC Vol. D § 1.1.4.10, pp. 24–27; the index pairs, eq. (1.1.4.6), p. 24).
@@ -223,7 +224,7 @@ impl Tensor {
             }
         };
         let rank = spec.rank().value();
-        let dim = spec.rank().dimension();
+        let dim = component_count::<3>(rank);
         let mut components = Vec::with_capacity(dim);
         for flat in 0..dim {
             let (index, factor, _) = voigt_index(flat, rank, pairs, factors);
@@ -237,7 +238,7 @@ impl Tensor {
             }
             components.push(x);
         }
-        check_index_symmetry(spec, &components, tolerance)?;
+        check_index_symmetry::<3>(spec, &components, tolerance)?;
         Ok(Self::unchecked(spec, components.into_boxed_slice()))
     }
 }

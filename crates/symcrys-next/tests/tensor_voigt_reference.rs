@@ -166,13 +166,13 @@ fn tables_of(heading: &str) -> Vec<Table> {
 }
 
 /// The tensor of a specification and the components, checked.
-fn tensor(spec: TensorSpec, components: &[f64]) -> Tensor {
-    Tensor::new(spec, components.to_vec(), Tolerance::default()).unwrap()
+fn tensor(spec: TensorSpec, components: &[f64]) -> Tensor<3> {
+    Tensor::<3>::new(spec, components.to_vec(), Tolerance::default()).unwrap()
 }
 
 /// `from_voigt` gives the tensor back.
 fn check_back(name: &str, q: &Quantity, t: &[f64], v: &Voigt) {
-    let back = Tensor::from_voigt(q.spec, v, q.factors, Tolerance::default()).unwrap();
+    let back = Tensor::<3>::from_voigt(q.spec, v, q.factors, Tolerance::default()).unwrap();
     for (n, (&x, &y)) in back.components().iter().zip(t).enumerate() {
         close(x, y, &format!("{name}: from_voigt at {n}"));
     }

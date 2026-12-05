@@ -406,7 +406,7 @@ fn a_turned_frame_gives_the_turned_forms() {
                     .map(|p| p.iter().fold(0, |acc, &i| acc * 3 + usize::from(i)))
                     .collect();
                 for row in catalogue.basis() {
-                    let t = Tensor::new(spec, row.clone(), Tolerance::default())
+                    let t = Tensor::<3>::new(spec, row.clone(), Tolerance::default())
                         .unwrap()
                         .rotated(&turn)
                         .unwrap();

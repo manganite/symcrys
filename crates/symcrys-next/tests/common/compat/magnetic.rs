@@ -510,7 +510,7 @@ fn to_voigt(t: &Value, s: &Value, options: &Value) -> Reply {
 }
 
 fn to_voigt_with(t: &Value, spec: TensorSpec, options: &Value, factors: &[VoigtFactor]) -> Reply {
-    let t = Tensor::new(
+    let t = Tensor::<3>::new(
         spec,
         list(t)?
             .iter()
@@ -526,7 +526,7 @@ fn from_voigt(v: &Value, s: &Value, options: &Value) -> Reply {
 }
 
 fn from_voigt_with(v: &Value, spec: TensorSpec, options: &Value, factors: &[VoigtFactor]) -> Reply {
-    let t = Tensor::from_voigt(spec, &voigt(v)?, factors, tolerance(options)?)?;
+    let t = Tensor::<3>::from_voigt(spec, &voigt(v)?, factors, tolerance(options)?)?;
     Ok(json!(t.components()))
 }
 

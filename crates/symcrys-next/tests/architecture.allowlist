@@ -201,10 +201,6 @@ fixed-dimension math/float.rs permanent the cross product, which exists in three
     impl Vector<f64, 3> {
     let mut out = [0.0; 3];
 
-fixed-dimension math/float.rs permanent the transformation of physical property tensors, which are of three dimensions (ITC Vol. D Part 1)
-    m: &[[f64; 3]; 3],
-    let r: [[Ext; 3]; 3] = m.map(|row| row.map(Ext::new));
-
 fixed-dimension math/integer.rs permanent the cross product, which exists in three dimensions only
     pub(crate) fn cross_i128(a: [i64; 3], b: [i64; 3]) -> [i128; 3] {
 
@@ -224,10 +220,11 @@ fixed-dimension tensor/form.rs permanent the property tensors of ITC Vol. D are 
     impl CartesianGroup<3, NonMagnetic> {
     impl CartesianGroup<3, Magnetic> {
 
-fixed-dimension tensor/value.rs permanent the property tensors of ITC Vol. D are three-dimensional: a tensor of 3ⁿ components turned into another frame
-    pub fn rotated(&self, matrix: &OrthogonalMatrix<3>) -> Result<Self> {
-
 fixed-dimension tensor/voigt.rs permanent Voigt's notation of tensors of three dimensions (ITC Vol. D § 1.1.4.10)
+    let d = index_digits::<3>(flat, rank);
+    impl Tensor<3> {
+    let dim = component_count::<3>(rank);
+    check_index_symmetry::<3>(spec, &components, tolerance)?;
     ThreeBySix([[f64; 6]; 3]),
     SixByThree([[f64; 3]; 6]),
     const ALPHA: [[usize; 3]; 3] = [[0, 5, 4], [5, 1, 3], [4, 3, 2]];

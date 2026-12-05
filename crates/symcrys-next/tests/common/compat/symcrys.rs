@@ -636,12 +636,12 @@ fn allows_property_of(ops: &Value, name: &Value, options: &Value) -> Reply {
     ))
 }
 
-pub(super) fn tensor(v: &Value, spec: TensorSpec) -> Result<Tensor, Answer> {
+pub(super) fn tensor(v: &Value, spec: TensorSpec) -> Result<Tensor<3>, Answer> {
     let components = list(v)?
         .iter()
         .map(number)
         .collect::<Result<Vec<f64>, Answer>>()?;
-    Ok(Tensor::new(spec, components, Tolerance::default())?)
+    Ok(Tensor::<3>::new(spec, components, Tolerance::default())?)
 }
 
 /// A rotation, orthogonal within the tolerance of the options.
@@ -730,7 +730,7 @@ pub(super) fn voigt(v: &Value) -> Result<Voigt, Answer> {
 
 fn to_voigt(t: &Value, s: &Value, options: &Value) -> Reply {
     let spec = spec(s)?;
-    let t = Tensor::new(
+    let t = Tensor::<3>::new(
         spec,
         list(t)?
             .iter()
@@ -742,7 +742,7 @@ fn to_voigt(t: &Value, s: &Value, options: &Value) -> Reply {
 }
 
 fn from_voigt(v: &Value, s: &Value, options: &Value) -> Reply {
-    let t = Tensor::from_voigt(
+    let t = Tensor::<3>::from_voigt(
         spec(s)?,
         &voigt(v)?,
         &factors(options)?,

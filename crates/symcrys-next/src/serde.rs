@@ -536,7 +536,7 @@ impl<'de> Deserialize<'de> for MagneticTensorSpec {
     }
 }
 
-impl Serialize for Tensor {
+impl<const N: usize> Serialize for Tensor<N> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut s = serializer.serialize_struct("Tensor", 2)?;
         s.serialize_field("spec", &self.spec())?;
@@ -545,7 +545,7 @@ impl Serialize for Tensor {
     }
 }
 
-impl<'de> Deserialize<'de> for Tensor {
+impl<'de, const N: usize> Deserialize<'de> for Tensor<N> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]

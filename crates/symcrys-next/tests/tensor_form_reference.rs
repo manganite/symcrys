@@ -434,7 +434,7 @@ fn voigt_rows(basis: &[Vec<f64>], tensor: Tensor4, spec: TensorSpec) -> Rows {
     let matrices: Vec<[[f64; 6]; 6]> = basis
         .iter()
         .map(|row| {
-            let t = Tensor::new(spec, row.clone(), Tolerance::default()).unwrap();
+            let t = Tensor::<3>::new(spec, row.clone(), Tolerance::default()).unwrap();
             match t.to_voigt(&tensor.voigt_factors()).unwrap() {
                 Voigt::SixBySix(m) => m,
                 other => panic!("not 6 × 6: {other:?}"),
@@ -653,7 +653,7 @@ fn the_isotropic_tensors_have_the_printed_spherical_form() {
     .unwrap();
     let spec = rank_4_spec(IntrinsicSymmetry::SymmetricPairs);
     for tensor in &isotropic {
-        let rotated = Tensor::new(spec, tensor.clone(), Tolerance::default())
+        let rotated = Tensor::<3>::new(spec, tensor.clone(), Tolerance::default())
             .unwrap()
             .rotated(&rotation)
             .unwrap();
