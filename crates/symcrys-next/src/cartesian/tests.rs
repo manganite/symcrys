@@ -272,7 +272,7 @@ fn the_icosahedral_group_with_time_reversal_has_240_elements() {
 }
 
 /// A list that generates no finite group is no `CartesianGroup`, though each of its operations is
-/// described on its own: symcrys describes such a list (`tests/pins/DEVIATIONS.md`).
+/// described on its own.
 #[test]
 fn a_list_that_generates_an_infinite_group_is_described_operation_by_operation() {
     let tolerance = Tolerance::default();

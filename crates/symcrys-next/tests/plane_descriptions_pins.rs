@@ -3,12 +3,12 @@
 //! 11 settings of the plane point groups. The pins of the entry point `symcrys/plane` of
 //! `api.pins.json` are replayed by `api_pins.rs`.
 //!
-//! The crate gives typed and exact values (`tests/pins/DEVIATIONS.md`): the location of a symmetry
-//! element as a coordinate doublet, whose constant is symcrys's `point` and whose column is its
-//! `direction`. A plane point group is described by its linear parts only, as the point groups of
-//! space are; symcrys gives besides the `point` 0,0 and the `direction` of a mirror line, which
-//! are compared here from the plane group with the same operations and no translations, whose
-//! linear parts the point group describes alike.
+//! The crate gives typed and exact values: the location of a symmetry element as a coordinate
+//! doublet, whose constant is symcrys's `point` and whose column is its `direction`. A plane point
+//! group is described by its linear parts only, as the point groups of space are; symcrys gives
+//! besides the `point` 0,0 and the `direction` of a mirror line, which are compared here from the
+//! plane group with the same operations and no translations, whose linear parts the point group
+//! describes alike.
 
 mod common;
 

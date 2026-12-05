@@ -104,8 +104,8 @@ fn a_lattice_direction_in_cartesian_coordinates_is_decided_as_the_lattice_direct
 
 #[test]
 fn beyond_the_tolerance_a_setting_answers_as_a_caller_s_group_of_its_operations() {
-    // The orbit of a Cartesian direction on a setting, which symcrys refuses for a key and gives
-    // for the operations of the key (`orbitOf`), is that of a caller's group of the operations.
+    // The orbit of a Cartesian direction on a setting is that of a caller's group of the
+    // operations.
     // Moved by ten times the tolerance from B·[uvw]: the site symmetry and orbit of a caller's
     // Cartesian group of the same operations, made exact without any deviation.
     let t = 1e-4;

@@ -17,9 +17,8 @@ use super::symcrys::{
     orbit_entries, rotation, site, symmetry_position, tensor, voigt, voigt_value,
 };
 use super::{
-    Answer, Reply, arg, axes_name, check_fields, count, crystal_system_name, field, js_json, key,
-    lattice_system_name, list, matrix, numbers, refuse, rows, setting, text, tolerance,
-    unique_axis_name, unknown_fields,
+    Answer, Reply, arg, axes_name, count, crystal_system_name, field, key, lattice_system_name,
+    list, matrix, not_compared, numbers, rows, setting, text, tolerance, unique_axis_name,
 };
 
 /// The answer of the crate to a call of an export of `symcrys/magnetic`; `None` for an export
@@ -62,9 +61,7 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
             .iter()
             .map(ToString::to_string)
             .collect()),
-        "TENSOR_PROPERTIES" => Err(Answer::Deviation(
-            "`TENSOR_PROPERTIES` of symcrys gives each property with its specification",
-        )),
+        "TENSOR_PROPERTIES" => Ok(tensor_properties()),
         // The catalogue.
         // Anything but a string is not a key.
         "isPointGroupKey" => Ok(json!(a(0).as_str().is_some_and(|t| {
@@ -92,8 +89,8 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
         "describeOperations" => describe_operations(a(0), a(1)),
         "symmetryDirections" => symmetry_directions(a(0), a(1)),
         // Directions and faces.
-        "siteSymmetry" => super::beyond_bound(a(1), site_symmetry(a(0), a(1), a(2))),
-        "orbit" => super::beyond_bound(a(1), orbit(a(0), a(1), a(2))),
+        "siteSymmetry" => site_symmetry(a(0), a(1), a(2)),
+        "orbit" => orbit(a(0), a(1), a(2)),
         // A caller's Cartesian operations.
         "pointGroupOf" => point_group_of(a(0), a(1)),
         "describeOperationsOf" => describe_operations_of(a(0), a(1)),
@@ -133,10 +130,7 @@ fn find_point_group(symbol: &Value, options: &Value) -> Reply {
     let t = text(symbol)?;
     let mut options = match options {
         Value::Null => serde_json::Map::new(),
-        o => o
-            .as_object()
-            .ok_or_else(|| refuse(format!("not an option object: {o}")))?
-            .clone(),
+        o => o.as_object().ok_or_else(not_compared)?.clone(),
     };
     let found = match t.parse::<Setting<MagneticPointGroup>>() {
         Ok(s) => {
@@ -222,7 +216,7 @@ fn symbol(k: &Value, options: &Value) -> Reply {
             "full" => s.full_symbol(),
             "schoenflies" => g.schoenflies(),
             "shubnikov" => g.shubnikov(),
-            other => return Err(refuse(format!("no form {other}"))),
+            _ => return Err(not_compared()),
         },
     }))
 }
@@ -287,132 +281,40 @@ fn orbit(k: &Value, input: &Value, options: &Value) -> Reply {
     match direction_input(input)? {
         DirectionInput::Uvw(u) => Ok(orbit_entries(&s.orbit(u)?, "uvw")),
         DirectionInput::Hkl(h) => Ok(orbit_entries(&s.orbit(h)?, "hkl")),
-        // symcrys refuses it; the crate answers (`orbit_with`) where it can.
-        DirectionInput::Cartesian(v) => match s.orbit_with(Vector::new(v), Tolerance::default()) {
-            Ok(_) => Err(Answer::Deviation(
-                "A Cartesian direction on a setting of a point group",
-            )),
-            Err(_) => Err(refuse(
-                "orbit gives faces or lattice directions, exactly; for a Cartesian vector use \
-                 orbitOf with the operations of the key",
-            )),
-        },
+        DirectionInput::Cartesian(_) => Err(not_compared()),
     }
 }
 
 // --- a caller's Cartesian operations -------------------------------------------------------------
 
-/// A value as symcrys's `shown` writes it: `undefined` for a field that is absent.
-fn shown(v: Option<&Value>) -> String {
-    v.map_or_else(|| "undefined".into(), js_json)
-}
-
-/// The time reversal a record must give, true or false (symcrys `checkTimeReversal`).
-pub fn required_time_reversal(o: &Value, i: usize) -> Result<Magnetic, Answer> {
+/// The time reversal of a record: `false` where it is absent and `optional` holds.
+fn time_reversal(o: &Value, optional: bool) -> Result<Magnetic, Answer> {
     match o.get("timeReversal") {
+        None if optional => Ok(Magnetic(false)),
         Some(Value::Bool(t)) => Ok(Magnetic(*t)),
-        other => Err(refuse(format!(
-            "Operation {i}: timeReversal must be true or false, not {}; an operation of the \
-             magnetic API says whether it is combined with time reversal",
-            shown(other)
-        ))),
+        _ => Err(not_compared()),
     }
 }
 
-/// The time reversal a record may give: `false` where it is absent, refused where it is neither
-/// true nor false (symcrys `checkOptionalTimeReversal`, `who` the export).
-pub fn optional_time_reversal(o: &Value, i: usize, who: &str) -> Result<Magnetic, Answer> {
-    match o.get("timeReversal") {
-        None => Ok(Magnetic(false)),
-        Some(Value::Bool(t)) => Ok(Magnetic(*t)),
-        other => Err(refuse(format!(
-            "{who}: operation {i}: timeReversal must be true, false or absent, not {}",
-            shown(other)
-        ))),
-    }
-}
-
-/// The records of the exports that check their time reversal before their options
-/// (`residualOperationsOf`, `changeOfCoordinates`).
-pub fn records_first(name: &str, args: Option<&[Value]>) -> Result<(), Answer> {
-    match (name, arg(args, 0), arg(args, 1)) {
-        ("residualOperationsOf", Value::Array(records), _) => records
-            .iter()
-            .enumerate()
-            .try_for_each(|(i, o)| required_time_reversal(o, i).map(|_| ())),
-        ("changeOfCoordinates", _, quantities) => match field(quantities, "operations") {
-            Value::Array(ops) => ops.iter().enumerate().try_for_each(|(i, o)| {
-                optional_time_reversal(o, i, "changeOfCoordinates").map(|_| ())
-            }),
-            _ => Ok(()),
-        },
-        _ => Ok(()),
-    }
-}
-
-/// A caller's Cartesian operations with their time reversal: required, or for `who` (the exports
-/// that take it as optional) `false` where it is absent.
-fn cartesian_operations(
-    v: &Value,
-    who: Option<&str>,
-) -> Result<Vec<CartesianOp<Magnetic>>, Answer> {
-    let records = super::operations_list(v)?;
-    let reversals = |records: &[Value]| -> Result<Vec<Magnetic>, Answer> {
-        records
-            .iter()
-            .enumerate()
-            .map(|(i, o)| match who {
-                None => required_time_reversal(o, i),
-                Some(who) => optional_time_reversal(o, i, who),
-            })
-            .collect()
-    };
-    // `orbitOf` checks the time reversal first, the others the records and their matrices.
-    let early = if who == Some("orbitOf") {
-        Some(reversals(records)?)
-    } else {
-        None
-    };
-    let matrices = records
+/// A caller's Cartesian operations with their time reversal, `false` where it is absent and
+/// `optional` holds.
+fn cartesian_operations(v: &Value, optional: bool) -> Result<Vec<CartesianOp<Magnetic>>, Answer> {
+    list(v)?
         .iter()
-        .enumerate()
-        .map(|(i, o)| {
-            check_fields(
-                o,
-                &["matrix", "cartesian", "timeReversal"],
-                &format!("Operation {i}"),
-            )?;
-            matrix::<3>(field(o, "cartesian"))
+        .map(|o| {
+            let m = matrix::<3>(field(o, "cartesian"))?;
+            Ok(CartesianOp::new(m, time_reversal(o, optional)?)?)
         })
-        .collect::<Result<Vec<_>, Answer>>()?;
-    let reversals = match early {
-        Some(r) => r,
-        None => reversals(records)?,
-    };
-    matrices
-        .into_iter()
-        .zip(reversals)
-        .map(|(m, t)| Ok(CartesianOp::new(m, t)?))
         .collect()
 }
 
-/// The group of a caller's operations, made with the tolerance of the options, which symcrys
-/// checks before the records; their time reversal required, or optional for `who`.
-fn group_of(
-    operations: &Value,
-    options: &Value,
-    who: Option<&str>,
-) -> Result<CartesianGroup<Magnetic>, Answer> {
-    let t = tolerance(options)?;
-    Ok(CartesianGroup::new(
-        &cartesian_operations(operations, who)?,
-        t,
-    )?)
-}
-
-/// The group of a caller's operations, each with its time reversal.
+/// The group of a caller's operations, each with its time reversal, made with the tolerance of
+/// the options.
 fn group(operations: &Value, options: &Value) -> Result<CartesianGroup<Magnetic>, Answer> {
-    group_of(operations, options, None)
+    Ok(CartesianGroup::new(
+        &cartesian_operations(operations, false)?,
+        tolerance(options)?,
+    )?)
 }
 
 fn point_group_of(ops: &Value, options: &Value) -> Reply {
@@ -432,27 +334,10 @@ fn point_group_of(ops: &Value, options: &Value) -> Reply {
 /// Each operation of the caller described, with its time reversal, in the caller's order.
 fn describe_operations_of(ops: &Value, options: &Value) -> Reply {
     let t = tolerance(options)?;
-    cartesian_operations(ops, None)?
+    cartesian_operations(ops, false)?
         .iter()
-        .enumerate()
-        .map(|(i, op)| {
-            // The crate describes one operation, index 0; the index of the caller's list is set
-            // here.
-            let d = op.describe(t).map_err(|e| match e {
-                symcrys_next::Error::NotOrthogonal { deviation, .. } => {
-                    symcrys_next::Error::NotOrthogonal {
-                        index: i,
-                        deviation,
-                    }
-                }
-                symcrys_next::Error::NotCrystallographic { deviation, .. } => {
-                    symcrys_next::Error::NotCrystallographic {
-                        index: i,
-                        deviation,
-                    }
-                }
-                e => e,
-            })?;
+        .map(|op| {
+            let d = op.describe(t)?;
             let mut v = cartesian_description(&d);
             v["timeReversal"] = json!(d.reverses_time);
             Ok(v)
@@ -460,59 +345,36 @@ fn describe_operations_of(ops: &Value, options: &Value) -> Reply {
         .collect()
 }
 
-/// The tolerance first, then the records, as symcrys reads them.
 fn site_symmetry_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
     let t: Tolerance<symcrys_next::Directions> = tolerance(options)?;
-    let (g, deviates) =
-        super::directions_group(&cartesian_operations(ops, Some("siteSymmetryOf"))?, options)?;
-    let reply = (|| {
-        let s = g.site_symmetry(&Vector::new(numbers(direction)?), t)?;
-        Ok(json!({
+    let g = super::directions_group(&cartesian_operations(ops, true)?, options)?;
+    let s = g.site_symmetry(&Vector::new(numbers(direction)?), t)?;
+    Ok(json!({
         "operations": s.operations,
         "direction": s.direction.components(),
         "multiplicity": s.multiplicity,
         "general": s.general,
-        }))
-    })();
-    super::directions_reply(reply, deviates)
+    }))
 }
 
-/// The time reversal of the records first, then the tolerance, as symcrys reads them.
 fn orbit_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
-    let ops = cartesian_operations(ops, Some("orbitOf"))?;
     let t: Tolerance<symcrys_next::Directions> = tolerance(options)?;
-    let (g, deviates) = super::directions_group(&ops, options)?;
-    let reply = (|| {
-        let orbit = g.orbit(&Vector::new(numbers(direction)?), t)?;
-        Ok(orbit
-            .iter()
-            .map(|e| json!({ "direction": e.image.components(), "operations": e.operations }))
-            .collect())
-    })();
-    super::directions_reply(reply, deviates)
+    let g = super::directions_group(&cartesian_operations(ops, true)?, options)?;
+    let orbit = g.orbit(&Vector::new(numbers(direction)?), t)?;
+    Ok(orbit
+        .iter()
+        .map(|e| json!({ "direction": e.image.components(), "operations": e.operations }))
+        .collect())
 }
 
 /// The operations a lattice keeps: the indices the crate gives, and the caller's records at them.
 fn residual_operations(ops: &Value, basis: &Value, options: &Value) -> Reply {
-    let records = super::operations_list(ops)?;
+    let records = list(ops)?;
     let operations = records
         .iter()
-        .enumerate()
-        .map(|(i, o)| {
-            let matrix = field(o, "matrix");
-            PointOp::new(
-                Matrix::new(super::integer_matrix::<3>(matrix)?),
-                (),
-                required_time_reversal(o, i)?,
-            )
-            .map_err(|e| match e {
-                symcrys_next::Error::NotUnimodular { determinant } => Answer::Error(format!(
-                    "residualOperationsOf: the matrix of operation {i} has the determinant \
-                     {determinant}, not ±1: it is no operation of a lattice: {}",
-                    js_json(matrix)
-                )),
-                e => e.into(),
-            })
+        .map(|o| {
+            let w = super::integer_matrix::<3>(field(o, "matrix"))?;
+            Ok(PointOp::new(Matrix::new(w), (), time_reversal(o, false)?)?)
         })
         .collect::<Result<Vec<PointOp<3, Magnetic>>, Answer>>()?;
     let lattice = Lattice::new(matrix::<3>(basis)?)?;
@@ -531,40 +393,14 @@ fn spec(v: &Value) -> Result<MagneticTensorSpec, Answer> {
     if v.is_string() {
         return Ok(property(v)?.spec());
     }
-    // An array is an object in JavaScript: its indices are fields a specification does not take.
-    if v.as_array().is_some_and(|a| !a.is_empty()) {
-        return Err(refuse(
-            "Unknown field \"0\" of a tensor specification (rank, kind, timeParity, intrinsic)",
-        ));
+    if !v.is_object() {
+        return Err(not_compared());
     }
-    if !v.is_object() && !v.is_array() {
-        return Err(refuse(format!(
-            "A tensor is given by its specification {{ rank, kind, timeParity, intrinsic }} or \
-             the name of a property, not {}",
-            js_json(v)
-        )));
-    }
-    if let Some(first) = unknown_fields(v, &["rank", "kind", "timeParity", "intrinsic"]).first() {
-        return Err(refuse(format!(
-            "Unknown field {first} of a tensor specification (rank, kind, timeParity, intrinsic)"
-        )));
-    }
-    // In symcrys's order: rank, kind, time parity, intrinsic symmetry.
     let rank = TensorRank::new(count(field(v, "rank"))?)?;
     let kind = text(field(v, "kind"))?.parse::<TensorKind>()?;
     let parity = match v.get("timeParity") {
         Some(Value::String(p)) if p == "even" || p == "odd" => p.parse()?,
-        other => {
-            let hint = match other.and_then(Value::as_str) {
-                Some("i") => " ('i' is 'even')",
-                Some("c") => " ('c' is 'odd')",
-                _ => "",
-            };
-            return Err(refuse(format!(
-                "The time parity of a tensor is 'even' or 'odd', not {}{hint}",
-                shown(other)
-            )));
-        }
+        _ => return Err(not_compared()),
     };
     let intrinsic = text(field(v, "intrinsic"))?.parse::<IntrinsicSymmetry>()?;
     Ok(MagneticTensorSpec::new(
@@ -578,15 +414,14 @@ fn tensor_form(k: &Value, s: &Value, options: &Value) -> Reply {
     Ok(form(setting.tensor_form(spec(s)?)))
 }
 
-/// The specification first, then the operations, as symcrys reads them.
 fn tensor_form_of(ops: &Value, s: &Value, options: &Value) -> Reply {
     let spec = spec(s)?;
     let g = group(ops, options)?;
     Ok(form(g.tensor_form(spec)?))
 }
 
-/// The tensor properties with their specifications and time parities, as symcrys writes
-/// `TENSOR_PROPERTIES`, without the description in words, which the crate does not hold.
+/// The tensor properties with their specifications and time parities, without their
+/// descriptions.
 pub fn tensor_properties() -> Value {
     MagneticTensorProperty::ALL
         .iter()
@@ -604,15 +439,11 @@ pub fn tensor_properties() -> Value {
         .into()
 }
 
-/// A property by its name; an unknown one refused with symcrys's message, which lists the known.
+/// A property by its name.
 fn property(v: &Value) -> Result<MagneticTensorProperty, Answer> {
-    v.as_str().and_then(|t| t.parse().ok()).ok_or_else(|| {
-        super::unknown_property(
-            v,
-            MagneticTensorProperty::ALL.iter().map(ToString::to_string),
-            true,
-        )
-    })
+    v.as_str()
+        .and_then(|t| t.parse().ok())
+        .ok_or_else(not_compared)
 }
 
 fn property_names(properties: &[MagneticTensorProperty]) -> Value {
@@ -625,7 +456,6 @@ fn allows_property(k: &Value, name: &Value) -> Reply {
     ))
 }
 
-/// The property first, then the operations, as symcrys reads them.
 fn allows_property_of(ops: &Value, name: &Value, options: &Value) -> Reply {
     let property = property(name)?;
     Ok(json!(group(ops, options)?.allows_property(property)))
@@ -646,7 +476,7 @@ fn rotate_tensors(ts: &Value, r: &Value, s: &Value, options: &Value) -> Reply {
     } else {
         let rs = list(r)?;
         if rs.len() != tensors.len() {
-            return Err(refuse("one matrix, or one per tensor"));
+            return Err(not_compared());
         }
         rs.iter()
             .map(|r| rotation(r, options))
@@ -659,31 +489,21 @@ fn rotate_tensors(ts: &Value, r: &Value, s: &Value, options: &Value) -> Reply {
         .collect()
 }
 
-/// The factors of a named property where the options leave them out: symcrys supplies them (`[2]`
-/// for `piezomagnetic`), the crate takes them always, so that an answer with them is the recorded
-/// deviation.
-fn supplied_factors(s: &Value, options: &Value) -> Option<&'static [VoigtFactor]> {
-    if options.get("factors").is_some() {
-        return None;
+/// The Voigt factors of the options, or where they leave them out those of a named property
+/// (`[2]` for `piezomagnetic`), which the crate takes as an argument.
+fn factors_of(s: &Value, options: &Value) -> Result<Vec<VoigtFactor>, Answer> {
+    let named = s
+        .as_str()
+        .and_then(|p| p.parse::<MagneticTensorProperty>().ok())
+        .and_then(MagneticTensorProperty::voigt_factors);
+    match named {
+        Some(f) if options.get("factors").is_none() => Ok(f.to_vec()),
+        _ => factors(options),
     }
-    s.as_str()?
-        .parse::<MagneticTensorProperty>()
-        .ok()?
-        .voigt_factors()
 }
 
-/// The deviation where the crate answers with the supplied factors, its refusal where it does not.
-fn deviation_with(answer: Reply) -> Reply {
-    answer.and(Err(Answer::Deviation("A tensor is a value checked once")))
-}
-
-/// The specification first, then the factors, as symcrys resolves them.
 fn to_voigt(t: &Value, s: &Value, options: &Value) -> Reply {
-    let spec = spec(s)?.spec();
-    if let Some(supplied) = supplied_factors(s, options) {
-        return deviation_with(to_voigt_with(t, spec, options, supplied));
-    }
-    to_voigt_with(t, spec, options, &factors(options)?)
+    to_voigt_with(t, spec(s)?.spec(), options, &factors_of(s, options)?)
 }
 
 fn to_voigt_with(t: &Value, spec: TensorSpec, options: &Value, factors: &[VoigtFactor]) -> Reply {
@@ -698,13 +518,8 @@ fn to_voigt_with(t: &Value, spec: TensorSpec, options: &Value, factors: &[VoigtF
     Ok(voigt_value(&t.to_voigt(factors)?))
 }
 
-/// The specification first, then the factors, as symcrys resolves them.
 fn from_voigt(v: &Value, s: &Value, options: &Value) -> Reply {
-    let spec = spec(s)?.spec();
-    if let Some(supplied) = supplied_factors(s, options) {
-        return deviation_with(from_voigt_with(v, spec, options, supplied));
-    }
-    from_voigt_with(v, spec, options, &factors(options)?)
+    from_voigt_with(v, spec(s)?.spec(), options, &factors_of(s, options)?)
 }
 
 fn from_voigt_with(v: &Value, spec: TensorSpec, options: &Value, factors: &[VoigtFactor]) -> Reply {
@@ -715,31 +530,7 @@ fn from_voigt_with(v: &Value, spec: TensorSpec, options: &Value, factors: &[Voig
 // --- changes of coordinates ----------------------------------------------------------------------
 
 /// A change of coordinates and the quantities it changes, the operations with their time
-/// reversal, given for every operation or for none, which symcrys checks after the change.
+/// reversal, `false` where a record leaves it out.
 fn change_of_coordinates(args: Option<&[Value]>) -> Reply {
-    const WHO: &str = "changeOfCoordinates";
-    let out = super::change_of_coordinates::<3, Magnetic>(
-        args,
-        &["matrix", "translation", "cartesian", "timeReversal"],
-        &|o, n| optional_time_reversal(o, n, WHO),
-        true,
-    );
-    // After the change, as symcrys checks it: a refusal of the change stands, a recorded
-    // deviation does not hide the refusal of mixed time reversal.
-    if matches!(out, Err(ref e) if !matches!(e, Answer::Deviation(_))) {
-        return out;
-    }
-    if let Value::Array(ops) = field(arg(args, 1), "operations") {
-        let given = |o: &Value| o.get("timeReversal").is_some();
-        if let (Some(with), Some(without)) = (
-            ops.iter().position(given),
-            ops.iter().position(|o| !given(o)),
-        ) {
-            return Err(refuse(format!(
-                "{WHO}: operation {with} has timeReversal and operation {without} has not: give \
-                 timeReversal for every operation or for none"
-            )));
-        }
-    }
-    out
+    super::change_of_coordinates::<3, Magnetic>(args, &|o| time_reversal(o, true), true)
 }

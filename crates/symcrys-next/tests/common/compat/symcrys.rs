@@ -17,10 +17,10 @@ use symcrys_next::{
 };
 
 use super::{
-    Answer, CRYSTAL_SYSTEMS, Reply, SETTING_KEYS, arg, axes_name, cartesian_group, check_fields,
-    check_unitary, count, crystal_family_name, crystal_system, crystal_system_name, field, integer,
-    integers, js_json, js_number, key, lattice_system, lattice_system_name, list, matrix, number,
-    numbers, refuse, rows, setting, text, tolerance, unique_axis_name, unknown_fields,
+    Answer, CRYSTAL_SYSTEMS, Reply, arg, axes_name, cartesian_group, check_unitary, count,
+    crystal_family_name, crystal_system, crystal_system_name, field, integer, integers, key,
+    lattice_system, lattice_system_name, list, matrix, not_compared, number, numbers, rows,
+    setting, text, tolerance, unique_axis_name,
 };
 
 /// The answer of the crate to a call of an export of `symcrys`; `None` for an export the layer
@@ -29,15 +29,11 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
     let a = |i| arg(args, i);
     Some(match name {
         // Constants.
-        "CRYSTAL_FORM_TYPES" => Err(Answer::Deviation(
-            "The eigensymmetry of a kind of crystal form is an `Eigensymmetry`",
-        )),
+        "CRYSTAL_FORM_TYPES" => Ok(crystal_form_types()),
         "EPSILON" => Ok(json!(EPSILON)),
         "LATTICE_SYMMETRY_DIRECTIONS" => lattice_symmetry_directions_by_family(),
         "POINT_GROUP_KEYS" => Ok(CrystalClass::ALL.iter().map(ToString::to_string).collect()),
-        "TENSOR_PROPERTIES" => Err(Answer::Deviation(
-            "`TENSOR_PROPERTIES` of symcrys gives each property with its specification",
-        )),
+        "TENSOR_PROPERTIES" => Ok(tensor_properties()),
         // The catalogue.
         "isPointGroupKey" => Ok(is_point_group_key(a(0))),
         "findPointGroup" => find_point_group(a(0), a(1)),
@@ -60,12 +56,12 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
         "describeOperations" => describe_operations(a(0), a(1)),
         "symmetryDirections" => symmetry_directions(a(0), a(1)),
         // Directions and faces.
-        "siteSymmetry" => super::beyond_bound(a(1), site_symmetry(a(0), a(1), a(2))),
-        "orbit" => super::beyond_bound(a(1), orbit(a(0), a(1), a(2))),
+        "siteSymmetry" => site_symmetry(a(0), a(1), a(2)),
+        "orbit" => orbit(a(0), a(1), a(2)),
         "wyckoffPositions" => {
             class_setting(a(0), a(1)).map(|s| s.wyckoff_positions().iter().map(wyckoff).collect())
         }
-        "wyckoffPosition" => super::beyond_bound(a(1), wyckoff_position(a(0), a(1), a(2))),
+        "wyckoffPosition" => wyckoff_position(a(0), a(1), a(2)),
         "crystalForms" => {
             class_setting(a(0), a(1)).map(|s| s.crystal_forms().iter().map(crystal_form).collect())
         }
@@ -134,72 +130,6 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
     })
 }
 
-/// The check of time reversal on the records of the exports that make it before they read their
-/// options: those that take a caller's operations first, but `allowsPropertyOf`, which reads its
-/// property first, and `changeOfCoordinates`.
-pub fn records_first(name: &str, args: Option<&[Value]>) -> Result<(), Answer> {
-    match (name, arg(args, 0), arg(args, 1)) {
-        (
-            "residualOperationsOf"
-            | "pointGroupOf"
-            | "describeOperationsOf"
-            | "isCentrosymmetricOf"
-            | "isEnantiomorphicOf"
-            | "siteSymmetryOf"
-            | "orbitOf",
-            Value::Array(records),
-            _,
-        ) => check_unitary(records),
-        // The records, then a specification that is no record, then the options (and then the
-        // fields of a record).
-        ("tensorFormOf", records, s) => {
-            check_unitary(super::operations_list(records)?)?;
-            if s.is_object() || s.is_array() {
-                Ok(())
-            } else {
-                spec(s).map(|_| ())
-            }
-        }
-        ("changeOfCoordinates", _, quantities) => match field(quantities, "operations") {
-            Value::Array(ops) => check_unitary(ops).map_err(|e| match e {
-                Answer::Error(m) => Answer::Error(format!("changeOfCoordinates: {m}")),
-                other => other,
-            }),
-            _ => Ok(()),
-        },
-        _ => Ok(()),
-    }
-}
-
-/// The argument that holds the options of an export of `symcrys`, and the keys it takes (symcrys
-/// `checkOptions`).
-pub fn options_of(name: &str) -> Option<(usize, &'static [&'static str])> {
-    const TOLERANCE: &[&str] = &["tolerance"];
-    Some(match name {
-        "findPointGroup" => (1, &["axes", "uniqueAxis"]),
-        "operations" | "generators" | "latticeBasis" | "describeOperations"
-        | "symmetryDirections" | "wyckoffPositions" | "crystalForms" => (1, SETTING_KEYS),
-        "symbol" => (1, &["setting", "axes", "uniqueAxis", "form"]),
-        "siteSymmetry" | "wyckoffPosition" => (2, &["setting", "axes", "uniqueAxis", "tolerance"]),
-        "orbit" | "tensorForm" => (2, SETTING_KEYS),
-        "pointGroupOf"
-        | "describeOperationsOf"
-        | "isCentrosymmetricOf"
-        | "isEnantiomorphicOf"
-        | "allowedPropertiesOf" => (1, TOLERANCE),
-        "siteSymmetryOf"
-        | "orbitOf"
-        | "residualOperationsOf"
-        | "tensorFormOf"
-        | "allowsPropertyOf"
-        | "changeOfCoordinates" => (2, TOLERANCE),
-        "rotateTensor" | "rotateTensors" => (3, TOLERANCE),
-        "toVoigt" | "fromVoigt" => (2, &["factors", "tolerance"]),
-        "isValidCell" => (1, &["minVolumeRatio"]),
-        _ => return None,
-    })
-}
-
 // --- the catalogue -------------------------------------------------------------------------------
 
 /// The setting of a class an option object chooses.
@@ -222,13 +152,9 @@ fn find_point_group(symbol: &Value, options: &Value) -> Reply {
     let t = text(symbol)?;
     let options = match options {
         Value::Null => Map::new(),
-        o => o
-            .as_object()
-            .ok_or_else(|| refuse(format!("not an option object: {o}")))?
-            .clone(),
+        o => o.as_object().ok_or_else(not_compared)?.clone(),
     };
-    // A symbol of a setting, else of the class alone; `null` where it names no class. A refusal
-    // other than "no such symbol" is the answer.
+    // A symbol of a setting, else of the class alone; `null` where it names no class.
     let found = match t.parse::<Setting<CrystalClass>>() {
         Ok(s) => {
             let mut with_symbol = options;
@@ -307,7 +233,7 @@ fn symbol(k: &Value, options: &Value) -> Reply {
             "full" => s.full_symbol(),
             "schoenflies" => c.schoenflies(),
             "shubnikov" => c.shubnikov(),
-            other => return Err(refuse(format!("no form {other}"))),
+            _ => return Err(not_compared()),
         },
     }))
 }
@@ -325,9 +251,7 @@ fn lattice_symmetry_directions_by_family() -> Reply {
         if let Some(other) = by_family.insert(family.to_string(), directions.clone())
             && other != directions
         {
-            return Err(refuse(format!(
-                "the crystal systems of the family {family} differ"
-            )));
+            return Err(not_compared());
         }
     }
     Ok(Value::Object(by_family))
@@ -340,9 +264,8 @@ fn setting_lattice(s: Setting<CrystalClass>) -> Lattice<3> {
     Lattice::new(s.lattice_basis()).expect("the basis of a setting is a lattice")
 }
 
-/// Indices as numbers, for the functions of a lattice: exact below 2⁵³ in magnitude; beyond, where
-/// a double does not hold every integer, the nearest, for an answer that is the recorded deviation
-/// (`beyond_bound`: symcrys refuses a component above ⌊(2⁵³ − 1)/3⌋), so that it is never compared.
+/// Indices as numbers, for the functions of a lattice: exact below 2⁵³ in magnitude, the nearest
+/// beyond.
 #[allow(clippy::unnecessary_wraps)]
 pub(super) fn float(indices: [i64; 3]) -> Result<[f64; 3], Answer> {
     #[allow(clippy::cast_precision_loss)]
@@ -432,13 +355,13 @@ pub(super) fn direction_input(v: &Value) -> Result<DirectionInput, Answer> {
     let fields = v
         .as_object()
         .filter(|o| o.len() == 1)
-        .ok_or_else(|| refuse(format!("not one of uvw, hkl, cartesian: {v}")))?;
+        .ok_or_else(not_compared)?;
     let (name, value) = fields.iter().next().expect("one field");
     match name.as_str() {
         "uvw" => Ok(DirectionInput::Uvw(Uvw(integers(value)?))),
         "hkl" => Ok(DirectionInput::Hkl(Hkl(integers(value)?))),
         "cartesian" => Ok(DirectionInput::Cartesian(numbers(value)?)),
-        other => Err(refuse(format!("no direction field {other}"))),
+        _ => Err(not_compared()),
     }
 }
 
@@ -495,16 +418,7 @@ fn orbit(k: &Value, input: &Value, options: &Value) -> Reply {
     match direction_input(input)? {
         DirectionInput::Uvw(u) => Ok(orbit_entries(&s.orbit(u)?, "uvw")),
         DirectionInput::Hkl(h) => Ok(orbit_entries(&s.orbit(h)?, "hkl")),
-        // symcrys refuses it; the crate answers (`orbit_with`) where it can.
-        DirectionInput::Cartesian(v) => match s.orbit_with(Vector::new(v), Tolerance::default()) {
-            Ok(_) => Err(Answer::Deviation(
-                "A Cartesian direction on a setting of a point group",
-            )),
-            Err(_) => Err(refuse(
-                "orbit gives faces or lattice directions, exactly; for a Cartesian vector use \
-                 orbitOf with the operations of the key",
-            )),
-        },
+        DirectionInput::Cartesian(_) => Err(not_compared()),
     }
 }
 
@@ -574,80 +488,45 @@ pub(super) fn cartesian_description(d: &CartesianOperationDescription) -> Value 
 /// Each operation of the caller described, in the caller's order (`CartesianOp::describe`).
 fn describe_operations_of(ops: &Value, options: &Value) -> Reply {
     let t = tolerance(options)?;
-    // The crate describes one operation, index 0; the index of the caller's list is set here.
     super::cartesian_operations(ops)?
         .iter()
-        .enumerate()
-        .map(|(i, op)| {
-            let d = op.describe(t).map_err(|e| match e {
-                Error::NotOrthogonal { deviation, .. } => Error::NotOrthogonal {
-                    index: i,
-                    deviation,
-                },
-                Error::NotCrystallographic { deviation, .. } => Error::NotCrystallographic {
-                    index: i,
-                    deviation,
-                },
-                e => e,
-            })?;
-            Ok(cartesian_description(&d))
-        })
+        .map(|op| Ok(cartesian_description(&op.describe(t)?)))
         .collect()
 }
 
 /// The group of a caller's operations, made and asked with the one tolerance of the options.
 fn site_symmetry_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
     let t: Tolerance<Directions> = tolerance(options)?;
-    let (g, deviates) = super::directions_group(&super::cartesian_operations(ops)?, options)?;
-    let reply = (|| {
-        let s = g.site_symmetry(&Vector::new(numbers(direction)?), t)?;
-        Ok(json!({
+    let g = super::directions_group(&super::cartesian_operations(ops)?, options)?;
+    let s = g.site_symmetry(&Vector::new(numbers(direction)?), t)?;
+    Ok(json!({
         "operations": s.operations,
         "direction": s.direction.components(),
         "multiplicity": s.multiplicity,
         "general": s.general,
-        }))
-    })();
-    super::directions_reply(reply, deviates)
+    }))
 }
 
 fn orbit_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
     let t: Tolerance<Directions> = tolerance(options)?;
-    let (g, deviates) = super::directions_group(&super::cartesian_operations(ops)?, options)?;
-    let reply = (|| {
-        let orbit = g.orbit(&Vector::new(numbers(direction)?), t)?;
-        Ok(orbit
-            .iter()
-            .map(|e| json!({ "direction": e.image.components(), "operations": e.operations }))
-            .collect())
-    })();
-    super::directions_reply(reply, deviates)
+    let g = super::directions_group(&super::cartesian_operations(ops)?, options)?;
+    let orbit = g.orbit(&Vector::new(numbers(direction)?), t)?;
+    Ok(orbit
+        .iter()
+        .map(|e| json!({ "direction": e.image.components(), "operations": e.operations }))
+        .collect())
 }
 
 /// The operations a lattice keeps: the indices the crate gives, and the caller's records at them.
 fn residual_operations(ops: &Value, basis: &Value, options: &Value) -> Reply {
-    let records = super::operations_list(ops)?;
+    let records = list(ops)?;
     check_unitary(records)?;
-    // The tolerance before the shape of the records, as symcrys reads them.
     let tolerance = tolerance(options)?;
     let operations = records
         .iter()
-        .enumerate()
-        .map(|(i, o)| {
-            let matrix = field(o, "matrix");
-            PointOp::new(
-                Matrix::new(super::integer_matrix::<3>(matrix)?),
-                (),
-                NonMagnetic,
-            )
-            .map_err(|e| match e {
-                Error::NotUnimodular { determinant } => Answer::Error(format!(
-                    "residualOperationsOf: the matrix of operation {i} has the determinant \
-                         {determinant}, not ±1: it is no operation of a lattice: {}",
-                    js_json(matrix)
-                )),
-                e => e.into(),
-            })
+        .map(|o| {
+            let w = super::integer_matrix::<3>(field(o, "matrix"))?;
+            Ok(PointOp::new(Matrix::new(w), (), NonMagnetic)?)
         })
         .collect::<Result<Vec<PointOp<3>>, Answer>>()?;
     let lattice = Lattice::new(matrix::<3>(basis)?)?;
@@ -666,31 +545,13 @@ fn spec(v: &Value) -> Result<TensorSpec, Answer> {
     if v.is_string() {
         return Ok(property(v)?.spec());
     }
-    // An array is an object in JavaScript: its indices are fields a specification does not take.
-    if v.as_array().is_some_and(|a| !a.is_empty()) {
-        return Err(refuse(
-            "Unknown field \"0\" of a tensor specification (rank, kind, timeParity, intrinsic)",
-        ));
-    }
-    if !v.is_object() && !v.is_array() {
-        return Err(refuse(format!(
-            "Not a tensor specification: {}",
-            js_json(v)
-        )));
-    }
-    if let Some(first) = unknown_fields(v, &["rank", "kind", "timeParity", "intrinsic"]).first() {
-        return Err(refuse(format!(
-            "Unknown field {first} of a tensor specification (rank, kind, timeParity, intrinsic)"
-        )));
+    if !v.is_object() {
+        return Err(not_compared());
     }
     match field(v, "timeParity") {
         Value::Null => {}
         p if text(p)? == "even" => {}
-        p => {
-            return Err(refuse(format!(
-                "the time parity {p}: a crystal class takes time-even tensors"
-            )));
-        }
+        _ => return Err(not_compared()),
     }
     Ok(TensorSpec::new(
         TensorRank::new(count(field(v, "rank"))?)?,
@@ -719,8 +580,22 @@ fn tensor_form_of(ops: &Value, s: &Value, options: &Value) -> Reply {
     Ok(form(g.tensor_form(spec(s)?)?))
 }
 
-/// The tensor properties of a crystal class with their specifications, as symcrys writes
-/// `TENSOR_PROPERTIES`, without the description in words, which the crate does not hold.
+/// The kinds of crystal forms with their number of faces and eigensymmetry, without their names.
+pub fn crystal_form_types() -> Value {
+    symcrys_next::CrystalFormType::ALL
+        .iter()
+        .map(|t| {
+            let record = json!({
+                "faces": t.faces(),
+                "eigensymmetry": t.eigensymmetry().to_string(),
+            });
+            (t.to_string(), record)
+        })
+        .collect::<serde_json::Map<String, Value>>()
+        .into()
+}
+
+/// The tensor properties with their specifications, without their descriptions.
 pub fn tensor_properties() -> Value {
     TensorProperty::ALL
         .iter()
@@ -737,26 +612,11 @@ pub fn tensor_properties() -> Value {
         .into()
 }
 
-/// A property by its name; an unknown one refused with symcrys's message, which lists the known.
+/// A property of the crystal classes by its name.
 fn property(v: &Value) -> Result<TensorProperty, Answer> {
-    v.as_str().and_then(|t| t.parse().ok()).ok_or_else(|| {
-        // A property of a time-odd tensor, which only the magnetic point groups have.
-        if v.as_str().is_some_and(|t| {
-            t.parse::<symcrys_next::magnetic::MagneticTensorProperty>()
-                .is_ok()
-        }) {
-            return refuse(format!(
-                "{} is the property of a time-odd tensor: the crystallographic API has no time \
-                 reversal; use the magnetic API ('symcrys/magnetic', in Python symcrys.magnetic)",
-                js_json(v)
-            ));
-        }
-        super::unknown_property(
-            v,
-            TensorProperty::ALL.iter().map(ToString::to_string),
-            false,
-        )
-    })
+    v.as_str()
+        .and_then(|t| t.parse().ok())
+        .ok_or_else(not_compared)
 }
 
 fn property_names(properties: &[TensorProperty]) -> Value {
@@ -769,7 +629,6 @@ fn allows_property(k: &Value, name: &Value) -> Reply {
     ))
 }
 
-/// The property first, then the operations, as symcrys reads them.
 fn allows_property_of(ops: &Value, name: &Value, options: &Value) -> Reply {
     let property = property(name)?;
     Ok(json!(
@@ -805,7 +664,7 @@ fn rotate_tensors(ts: &Value, r: &Value, s: &Value, options: &Value) -> Reply {
     } else {
         let rs = list(r)?;
         if rs.len() != tensors.len() {
-            return Err(refuse("one matrix, or one per tensor"));
+            return Err(not_compared());
         }
         rs.iter()
             .map(|r| rotation(r, options))
@@ -820,13 +679,13 @@ fn rotate_tensors(ts: &Value, r: &Value, s: &Value, options: &Value) -> Reply {
 
 pub(super) fn factors(options: &Value) -> Result<Vec<VoigtFactor>, Answer> {
     match field(options, "factors") {
-        Value::Null => Err(refuse("give the factors of the index pairs")),
+        Value::Null => Err(not_compared()),
         v => list(v)?
             .iter()
             .map(|f| match integer(f)? {
                 1 => Ok(VoigtFactor::One),
                 2 => Ok(VoigtFactor::Two),
-                other => Err(refuse(format!("a factor is 1 or 2, not {other}"))),
+                _ => Err(not_compared()),
             })
             .collect(),
     }
@@ -865,7 +724,7 @@ pub(super) fn voigt(v: &Value) -> Result<Voigt, Answer> {
             Ok(Voigt::SixByThree(m))
         }
         (6, 6) => Ok(Voigt::SixBySix(matrix::<6>(v)?)),
-        _ => Err(refuse(format!("no Voigt array: {v}"))),
+        _ => Err(not_compared()),
     }
 }
 
@@ -924,11 +783,6 @@ pub(super) fn lattice(basis: &Value) -> Result<Lattice<3>, Answer> {
 }
 
 fn parameters(v: &Value) -> Result<CellParameters, Answer> {
-    check_fields(
-        v,
-        &["a", "b", "c", "alpha", "beta", "gamma"],
-        "latticeFromParameters: the record of the parameters",
-    )?;
     let n = |name: &str| number(field(v, name));
     Ok(CellParameters {
         a: n("a")?,
@@ -952,11 +806,6 @@ fn lattice_parameters(basis: &Value) -> Reply {
 }
 
 fn is_valid_cell(angles: &Value, options: &Value) -> Reply {
-    check_fields(
-        angles,
-        &["alpha", "beta", "gamma", "a", "b", "c"],
-        "isValidCell: the record of the angles",
-    )?;
     let n = |name: &str| number(field(angles, name));
     let angles = CellAngles {
         alpha: n("alpha")?,
@@ -985,12 +834,11 @@ pub fn cell(lattice: BravaisLattice, fields: &Value) -> Result<LatticeCell, Answ
     };
     let centring = name("centring")?;
     let setting = name("setting")?;
-    let no_cell = || refuse(format!("no {lattice} cell {fields}"));
+    let no_cell = || not_compared();
     // A field it does not take, or one given as null, names no cell (symcrys `cellKey`).
-    if !unknown_fields(fields, cell_fields(lattice)).is_empty()
-        || fields
-            .as_object()
-            .is_some_and(|o| o.values().any(Value::is_null))
+    if fields
+        .as_object()
+        .is_some_and(|o| o.values().any(Value::is_null))
     {
         return Err(no_cell());
     }
@@ -1074,20 +922,6 @@ pub fn cell(lattice: BravaisLattice, fields: &Value) -> Result<LatticeCell, Answ
     })
 }
 
-/// The fields a cell of the lattice takes (symcrys `fieldsOf`).
-fn cell_fields(lattice: BravaisLattice) -> &'static [&'static str] {
-    use BravaisLattice as L;
-    match lattice {
-        L::MP => &["uniqueAxis", "cellChoice", "centring"],
-        L::MS => &["uniqueAxis", "cellChoice"],
-        L::OS => &["setting"],
-        L::OP | L::OI | L::OF => &["setting", "centring"],
-        L::TP | L::TI | L::HP => &["centring", "cell"],
-        L::HR => &["axes", "cell", "setting", "centring"],
-        _ => &["centring"],
-    }
-}
-
 /// A cell of the hexagonal lattice hP by its centring and index.
 fn hexagonal_cell(centring: Option<&str>, index: Option<usize>) -> Option<HexagonalCell> {
     use HexagonalCell as H;
@@ -1150,70 +984,5 @@ fn cell_change(lattice: &Value, from: &Value, to: &Value) -> Reply {
 
 /// A change of coordinates and the quantities it changes, the operations without time reversal.
 fn change_of_coordinates(args: Option<&[Value]>) -> Reply {
-    super::change_of_coordinates::<3, NonMagnetic>(
-        args,
-        &["matrix", "translation", "cartesian", "timeReversal"],
-        &|_, _| Ok(NonMagnetic),
-        false,
-    )
-}
-
-/// The message symcrys gives where the crate refuses a call: formatted from the data of the error
-/// and the arguments of the call, numbers as JavaScript writes them; for an error no pin of
-/// symcrys names, the export followed by the crate's own message.
-pub fn message(name: &str, args: Option<&[Value]>, error: &Error) -> String {
-    let a = |i| arg(args, i);
-    match (name, error) {
-        (
-            "changeOfCoordinates",
-            Error::NotRational {
-                entry,
-                tolerance,
-                largest_denominator,
-            },
-        ) => format!(
-            "changeOfCoordinates: the linear part P is not rational within the tolerance {}: its \
-             entry {} is no fraction with a denominator of at most {largest_denominator}. P is a \
-             change of basis between lattice bases (entries such as 1, 1/2, 1/3); to turn a tensor \
-             by a rotation, use rotateTensor",
-            js_number(*tolerance),
-            js_number(*entry),
-        ),
-        (
-            "residualOperationsOf",
-            Error::NotClosed {
-                left,
-                right,
-                product,
-            },
-        ) => {
-            let tolerance = a(2)
-                .get("tolerance")
-                .and_then(Value::as_f64)
-                .unwrap_or(EPSILON);
-            format!(
-                "residualOperationsOf: the kept operations are not closed under products: \
-                 operation {left} and operation {right} keep the metric within the tolerance {}, \
-                 their product, operation {product}, does not; the tolerance lies between two \
-                 distortions of the cell {}: pass a smaller one to keep fewer operations or a \
-                 larger one to keep more",
-                js_number(tolerance),
-                js_json(a(1)),
-            )
-        }
-        (
-            "metricTensor"
-            | "reciprocalBasis"
-            | "changeOfCoordinates"
-            | "rotateTensor"
-            | "rotateTensors"
-            | "toVoigt"
-            | "fromVoigt",
-            Error::OutOfRange { .. },
-        ) => format!(
-            "{name}: the result cannot be represented: it, or a value on the way to it, lies \
-             beyond the range of a double (about 1.8e308)"
-        ),
-        (name, error) => format!("{name}: {error}"),
-    }
+    super::change_of_coordinates::<3, NonMagnetic>(args, &|_| Ok(NonMagnetic), false)
 }

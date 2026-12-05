@@ -3,10 +3,10 @@
 //! box [0, 1]². The pins of the entry point `symcrys/plane` of `api.pins.json` are replayed by
 //! `api_pins.rs`.
 //!
-//! The crate gives typed and exact values (`tests/pins/DEVIATIONS.md`): a line is located by a
-//! coordinate doublet, whose constant is symcrys's `point` and whose column is its `direction`;
-//! the glide vector of a mirror line is none, where symcrys gives (0, 0); the normal is a `Uvw<2>`,
-//! where symcrys gives the record `{ lattice }`. They are written here as symcrys writes them.
+//! The crate gives typed and exact values: a line is located by a coordinate doublet, whose
+//! constant is symcrys's `point` and whose column is its `direction`; the glide vector of a mirror
+//! line is none, where symcrys gives (0, 0); the normal is a `Uvw<2>`, where symcrys gives the
+//! record `{ lattice }`. They are written here as symcrys writes them.
 
 mod common;
 
