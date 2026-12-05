@@ -4,10 +4,11 @@
 //! its Seitz symbol; an operation with a translation besides by the location of its symmetry
 //! element and its glide part, as ITA's block "Symmetry operations" gives them.
 
+use super::classification::classify;
 use super::elements::{Element, direction, elements, symmetry_directions};
 use crate::catalogue::{Cache, CrystalClass, LatticeAxes, MagneticPointGroup, Setting};
 use crate::lattice::Uvw;
-use crate::math::Vector;
+use crate::math::Matrix;
 use crate::op::{PointOp, TimeReversal};
 
 mod plane;
@@ -79,16 +80,15 @@ pub struct OperationDescription<const N: usize = 3> {
     pub reverses_time: bool,
 }
 
-/// The description of an operation of a setting whose symmetry directions are `directions`.
-fn describe(element: &Element, directions: &[&[Uvw]]) -> OperationDescription {
-    let (kind, n) = match (element.proper, element.order) {
-        (true, 1) => (OperationKind::Identity, 1),
-        (false, 1) => (OperationKind::Inversion, 1),
-        (true, n) => (OperationKind::Rotation, n),
-        (false, 2) => (OperationKind::Reflection, 2),
-        (false, n) => (OperationKind::Rotoinversion, n),
-    };
-    let axis = element.axis.map(|a| {
+/// The description of an operation of a setting whose symmetry directions are `directions`: its
+/// axis the printed direction along it, reversed where none of its components is positive, and
+/// its sense about that axis.
+fn describe<const N: usize>(
+    element: &Element<N>,
+    directions: &[&[Uvw<N>]],
+) -> OperationDescription<N> {
+    let class = &element.class;
+    let axis = element.axis().map(|a| {
         let printed = directions
             .iter()
             .flat_map(|set| set.iter())
@@ -100,31 +100,39 @@ fn describe(element: &Element, directions: &[&[Uvw]]) -> OperationDescription {
             Uvw(printed.0.map(|x| -x))
         }
     });
-    let sense = (n >= 3).then(|| {
-        // The axes, basis vectors and rotations of a point group have small entries.
-        const SMALL: &str = "the vectors of a point group have small components";
-        let a = Vector::new(axis.expect("a rotation of order 3 or more has an axis").0);
-        // a · (v × Rv) for a basis vector v off the axis: positive for a counter-clockwise turn,
-        // in the right-handed basis of the setting.
-        let v = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
-            .into_iter()
-            .map(Vector::new)
-            .find(|v| a.checked_cross(v).expect(SMALL).components() != &[0, 0, 0])
-            .expect("a basis vector lies off the axis");
-        let rv = element.rotation.checked_apply(&v).expect(SMALL);
-        if a.dot(&v.checked_cross(&rv).expect(SMALL)).expect(SMALL) > 0 {
-            Sense::Plus
-        } else {
-            Sense::Minus
-        }
-    });
     OperationDescription {
-        kind,
-        n,
+        kind: class.kind,
+        n: class.n,
         axis,
-        sense,
+        sense: class.sense(axis.as_ref().map(|a| &a.0)),
         reverses_time: element.reversed,
     }
+}
+
+/// The description of the point operation W without symmetry directions: kind, n, the axis or
+/// normal of [`classify`], its first non-zero component positive, and the sense about it. In the
+/// plane the normal is the subscript of the printed Seitz symbol (ITA 2016 Tables 1.4.2.4 and
+/// 1.4.2.5, p. 53). In space the printed axis is the symmetry direction along it with a positive
+/// component, which may be the opposite vector (−z, −x, y is 3⁺ about [-111] in ITA 2016 Table
+/// 1.4.2.1, p. 52, and here 3⁻ about [1-1-1]): a setting describes its operations along its
+/// symmetry directions (`describe`).
+///
+/// # Errors
+///
+/// [`Error::InvalidInput`](crate::Error::InvalidInput) where W is no operation of a
+/// crystallographic point group; [`Error::Overflow`](crate::Error::Overflow) only where a
+/// component of the normal does not fit.
+pub(crate) fn describe_point<const N: usize>(
+    w: &Matrix<i64, N>,
+) -> crate::error::Result<OperationDescription<N>> {
+    let class = classify(w)?;
+    Ok(OperationDescription {
+        kind: class.kind,
+        n: class.n,
+        axis: class.axis.map(Uvw),
+        sense: class.sense(class.axis.as_ref()),
+        reverses_time: false,
+    })
 }
 
 /// The elements along one lattice symmetry direction.
@@ -177,8 +185,8 @@ pub(crate) fn direction_elements<T: TimeReversal>(
                     let along = |proper: bool| {
                         elements
                             .iter()
-                            .filter(move |e| e.proper == proper && e.axis == Some(a))
-                            .map(|e| e.order)
+                            .filter(move |e| e.proper() == proper && e.axis() == Some(a))
+                            .map(Element::order)
                     };
                     DirectionElements {
                         direction: d,

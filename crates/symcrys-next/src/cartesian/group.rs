@@ -5,9 +5,9 @@ use super::directions::operator_norm;
 use super::ideal::{close, idealise, same_within};
 use super::operation::{
     CartesianOp, CartesianOperationDescription, Rows, at_least_epsilon, axial, check_orthogonal,
-    cross, describe, det, distance, dot, mul, order_of_trace, rotation_axis, rotation_part, trace,
-    transpose, unit,
+    cross, describe, det, distance, dot, mul, rotation_axis, rotation_part, trace, transpose, unit,
 };
+use crate::analysis::classification::rotation_order_of_trace;
 use std::any::Any;
 use std::fmt;
 use std::panic::{RefUnwindSafe, UnwindSafe};
@@ -408,8 +408,8 @@ struct Axis {
 
 fn axis_of<U: TimeReversal>(op: &CartesianOp<U>) -> Option<Axis> {
     let (proper, r) = rotation_part(op.matrix().rows());
-    #[allow(clippy::cast_possible_truncation)]
-    let n = order_of_trace(trace(&r).round() as i64)?;
+    // The operation belongs to a group made exact: its trace is rounded without a bound.
+    let n = rotation_order_of_trace(&Matrix::new(r), f64::INFINITY).ok()?;
     (n >= 2).then(|| Axis {
         proper,
         n,

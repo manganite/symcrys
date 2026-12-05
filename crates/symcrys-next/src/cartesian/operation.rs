@@ -1,5 +1,6 @@
 //! An operation given as an orthogonal Cartesian matrix, with time reversal, and its description.
 
+use crate::analysis::classification::rotation_order_of_trace;
 use crate::analysis::{OperationKind, Sense};
 use crate::error::{Error, Result};
 use crate::math::{Matrix, Vector};
@@ -136,18 +137,6 @@ pub(crate) fn rotation_part(m: &Rows) -> (bool, Rows) {
     (proper, if proper { *m } else { m.map(|r| r.map(|x| -x)) })
 }
 
-/// The order of a rotation from its trace 1 + 2 cos(360°/n): 3, −1, 0, 1, 2 for n = 1, 2, 3, 4, 6.
-pub(crate) fn order_of_trace(trace: i64) -> Option<u8> {
-    match trace {
-        3 => Some(1),
-        -1 => Some(2),
-        0 => Some(3),
-        1 => Some(4),
-        2 => Some(6),
-        _ => None,
-    }
-}
-
 /// The axis of a rotation of order n ≥ 2: for n = 2 the longest column of r + 1, of rank 1; else
 /// the axial vector (r − rᵀ)/2, sin θ times the axis, so that the rotation turns by +θ about it.
 pub(crate) fn rotation_axis(r: &Rows, n: u8) -> [f64; 3] {
@@ -246,17 +235,8 @@ pub(crate) fn describe<T: TimeReversal>(
     check_orthogonal(&op.matrix, index, t)?;
     let bound = TRACE_FACTOR * t;
     let (proper, r) = rotation_part(op.matrix.rows());
-    let tr = trace(&r);
-    let rounded = tr.round();
-    let off = (tr - rounded).abs();
-    #[allow(clippy::cast_possible_truncation)]
-    let n = (off <= bound)
-        .then(|| order_of_trace(rounded as i64))
-        .flatten()
-        .ok_or(Error::NotCrystallographic {
-            index,
-            deviation: off,
-        })?;
+    let n = rotation_order_of_trace(&Matrix::new(r), bound)
+        .map_err(|deviation| Error::NotCrystallographic { index, deviation })?;
     let reverses_time = op.reverses_time();
     let near = |ideal: &Rows| {
         let deviation = distance(&r, ideal);

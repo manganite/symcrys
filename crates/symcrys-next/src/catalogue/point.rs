@@ -6,11 +6,12 @@
 mod data;
 
 use super::{Cache, CatalogueKey, MagneticPointGroup, Setting, sealed, select};
+use crate::analysis::classification::classify;
 use crate::error::Result;
 use crate::group::{Group, PointLaw};
 use crate::lattice::{BravaisLattice, CoordinateChange, UniqueAxis};
 use crate::math::Matrix;
-use crate::op::{NonMagnetic, PointOp, rotation_order};
+use crate::op::{NonMagnetic, PointOp};
 use crate::tolerances::CRYSTAL_CLASS_ORDER;
 use data::Source;
 
@@ -726,24 +727,21 @@ fn operation(w: Matrix<i64, 3>) -> PointOp<3> {
 }
 
 /// The operations of the classes have small entries.
-const CLASS_DATA: &str = "an operation of a class has entries 0 and ±1";
-
-/// The order of the rotation part of an operation of a class.
-fn order(rotation: &Matrix<i64, 3>) -> u8 {
-    rotation_order(rotation).expect("an operation of a class is crystallographic")
-}
+const CLASS_DATA: &str = "an operation of a class is crystallographic, with entries 0 and ±1";
 
 /// The crystal system from the distinct rotations det(W)·W of the operations: a rotoinversion
-/// counts as its rotation, a reflection as the twofold rotation about its normal.
+/// counts as its rotation, a reflection as the twofold rotation about its normal. A rotation is
+/// given by its order, axis and sense.
 fn crystal_system(operations: &[PointOp<3>]) -> CrystalSystem {
-    let mut rotations: Vec<Matrix<i64, 3>> = Vec::with_capacity(operations.len());
+    let mut rotations = Vec::with_capacity(operations.len());
     for op in operations {
-        let r = op.rotation_part().expect(CLASS_DATA);
-        if !rotations.contains(&r) {
-            rotations.push(r);
+        let c = classify(op.linear_part()).expect(CLASS_DATA);
+        let rotation = (c.n, c.axis, c.sense(c.axis.as_ref()));
+        if !rotations.contains(&rotation) {
+            rotations.push(rotation);
         }
     }
-    let count = |n: u8| rotations.iter().filter(|r| order(r) == n).count();
+    let count = |n: u8| rotations.iter().filter(|r| r.0 == n).count();
     if count(3) > 2 {
         CrystalSystem::Cubic
     } else if count(6) > 0 {
@@ -761,17 +759,17 @@ fn crystal_system(operations: &[PointOp<3>]) -> CrystalSystem {
     }
 }
 
-/// The basis vector that the rotation det(W)·W of every operation of a monoclinic class keeps.
+/// The basis vector along the axis of the twofold rotation or the normal of the mirror of a
+/// monoclinic class.
 fn unique_axis(operations: &[PointOp<3>]) -> UniqueAxis {
-    let fixed = |i: usize| {
-        operations
-            .iter()
-            .all(|op| op.rotation_part().expect(CLASS_DATA).column(i).components()[i] == 1)
-    };
-    match (fixed(0), fixed(1), fixed(2)) {
-        (true, false, false) => UniqueAxis::A,
-        (false, true, false) => UniqueAxis::B,
-        (false, false, true) => UniqueAxis::C,
+    let axis = operations
+        .iter()
+        .find_map(|op| classify(op.linear_part()).expect(CLASS_DATA).axis)
+        .expect("a monoclinic class has a twofold axis or a mirror");
+    match axis {
+        [1, 0, 0] => UniqueAxis::A,
+        [0, 1, 0] => UniqueAxis::B,
+        [0, 0, 1] => UniqueAxis::C,
         _ => unreachable!("a monoclinic class keeps one basis vector"),
     }
 }
@@ -781,9 +779,9 @@ fn unique_axis(operations: &[PointOp<3>]) -> UniqueAxis {
 fn axes(operations: &[PointOp<3>]) -> LatticeAxes {
     let keeps_c = operations
         .iter()
-        .map(|op| op.rotation_part().expect(CLASS_DATA))
-        .filter(|r| order(r) == 3)
-        .all(|r| r.column(2).components() == &[0, 0, 1]);
+        .map(|op| classify(op.linear_part()).expect(CLASS_DATA))
+        .filter(|c| c.n == 3)
+        .all(|c| c.axis == Some([0, 0, 1]));
     if keeps_c {
         LatticeAxes::Hexagonal
     } else {

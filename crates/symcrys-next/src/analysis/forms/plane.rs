@@ -19,13 +19,14 @@
 //!   (ITA 2016 § 3.2.1.2.2, p. 723).
 
 use super::CrystalForm;
+use crate::analysis::classification::classify;
 use crate::analysis::orbits::Direction;
 use crate::analysis::wyckoff::{WyckoffPosition, conjugate_position};
 use crate::catalogue::{Cache, PlaneCrystalFormType, PlaneCrystalSystem, PlanePointGroup, Setting};
 use crate::error::Result;
 use crate::lattice::indices::SymbolicIndices;
 use crate::math::Vector;
-use crate::op::{PointOp, plane_rotation_order};
+use crate::op::PointOp;
 
 /// The operations of a plane point group have small entries: no image of a small edge overflows.
 const SMALL: &str = "the operations and edges of a plane point group have small entries";
@@ -90,7 +91,7 @@ fn form_type(ops: &[PointOp<2>], holohedry: &[PointOp<2>], edge: [i64; 2]) -> Pl
     let n = orbit.len();
     let regular = holohedry.iter().any(|w| {
         w.linear_part().det() == Ok(1)
-            && plane_rotation_order(w.linear_part()).map(usize::from) == Some(n)
+            && classify(w.linear_part()).ok().map(|c| usize::from(c.n)) == Some(n)
             && orbit.iter().all(|&e| orbit.contains(&image(w, e)))
     });
     PlaneCrystalFormType::of(n, regular).expect("every form of a plane point group has a kind")

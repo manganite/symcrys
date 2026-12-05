@@ -13,10 +13,10 @@ use std::str::FromStr;
 
 use super::plane::character;
 use super::reading::compact;
+use crate::analysis::classification::classify;
 use crate::catalogue::{Cache, CatalogueKey, FriezeGroup, Setting};
 use crate::error::{Error, Result};
 use crate::lattice::Uvw;
-use crate::op::plane_rotation_order;
 
 static SYMBOLS: Cache<FriezeGroup, Box<str>> = Cache::new();
 
@@ -29,8 +29,9 @@ fn symbol(group: FriezeGroup) -> Box<str> {
         .iter()
         .filter(|op| op.linear_part().det() == Ok(1))
         .map(|op| {
-            plane_rotation_order(op.linear_part())
+            classify(op.linear_part())
                 .expect("a rotation of a frieze group is crystallographic")
+                .n
         })
         .max()
         .unwrap_or(1);

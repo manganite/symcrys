@@ -15,12 +15,13 @@ mod cell;
 mod data;
 
 use super::{Cache, CatalogueKey, Setting, sealed, select};
+use crate::analysis::classification::classify;
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
 use crate::group::{AffineLaw, Group, Law, PointLaw};
 use crate::lattice::PlaneBravaisLattice;
 use crate::math::{Matrix, Rational, Vector};
-use crate::op::{AffineOp, NonMagnetic, PointOp, plane_rotation_order};
+use crate::op::{AffineOp, NonMagnetic, PointOp};
 use crate::tolerances::{PLANE_GROUP_ORDER, PLANE_POINT_GROUP_ORDER};
 
 /// A plane group: one of the 17 two-dimensional space groups, in ITA's order (ITA 2016 Chapter
@@ -635,8 +636,9 @@ fn crystal_system(linear: impl Iterator<Item = Matrix<i64, 2>>) -> PlaneCrystalS
     let mut reflection = false;
     for w in linear {
         if w.det().expect(DATA) == 1 {
-            let n =
-                plane_rotation_order(&w).expect("a rotation of a plane group is crystallographic");
+            let n = classify(&w)
+                .expect("a rotation of a plane group is crystallographic")
+                .n;
             highest = highest.max(n);
         } else {
             reflection = true;

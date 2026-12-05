@@ -3,87 +3,68 @@
 //! its rotation part keeps, and an axis is normal to another where the twofold rotation about it
 //! reverses the other.
 
+use super::classification::{PointClass, classify};
 use crate::catalogue::{CrystalSystem, PlaneCrystalSystem};
 use crate::lattice::Uvw;
 use crate::lattice::indices::reduce_indices;
-use crate::math::{Matrix, Vector};
-use crate::op::{PointOp, TimeReversal, rotation_order};
+use crate::op::{PointOp, TimeReversal};
 
 pub(crate) mod plane;
 
-/// An operation of a point group as a symmetry element.
+/// An operation of a point group as a symmetry element: its classification and its time reversal.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct Element {
-    /// Whether it is a rotation (determinant 1).
-    pub(crate) proper: bool,
-    /// The order of its rotation part det(W)·W: n of n or n̄.
-    pub(crate) order: u8,
-    /// The rotation part det(W)·W.
-    pub(crate) rotation: Matrix<i64, 3>,
-    /// The direction of the axis (for a reflection its normal) as a lattice vector, with coprime
-    /// components and the first non-zero one positive; none for the identity and the inversion.
-    pub(crate) axis: Option<[i64; 3]>,
+pub(crate) struct Element<const N: usize> {
+    /// The classification of the operation.
+    pub(crate) class: PointClass<N>,
     /// Whether it is combined with time reversal.
     pub(crate) reversed: bool,
 }
 
-impl Element {
+impl<const N: usize> Element<N> {
+    /// Whether it is a rotation (determinant 1).
+    pub(crate) fn proper(&self) -> bool {
+        self.class.is_proper()
+    }
+
+    /// The n of n or n̄: the order of its rotation part, 2 for a reflection.
+    pub(crate) fn order(&self) -> u8 {
+        self.class.n
+    }
+
+    /// The direction of the axis (for a reflection its normal) as a lattice vector, with coprime
+    /// components and the first non-zero one positive; none for the identity, the inversion and a
+    /// rotation of the plane.
+    pub(crate) fn axis(&self) -> Option<[i64; N]> {
+        self.class.axis
+    }
+
     /// Whether the element is a twofold rotation, or a reflection, whose axis is normal to `c`:
     /// its rotation part reverses `c`.
-    pub(crate) fn is_normal_to(&self, c: [i64; 3]) -> bool {
-        self.order == 2
-            && self
-                .rotation
-                .checked_apply(&Vector::new(c))
-                .expect("a rotation of a point group keeps the lattice")
-                .components()
-                == &c.map(|x| -x)
+    pub(crate) fn is_normal_to(&self, c: [i64; N]) -> bool {
+        self.order() == 2 && self.class.reverses(&c)
     }
 }
 
 /// The elements of the operations of a finite point group (catalogue data): each of finite order,
-/// with a crystallographic rotation part and small entries.
-pub(crate) fn elements<T: TimeReversal>(operations: &[PointOp<3, T>]) -> Vec<Element> {
+/// crystallographic, with small entries.
+pub(crate) fn elements<const N: usize, T: TimeReversal>(
+    operations: &[PointOp<N, T>],
+) -> Vec<Element<N>> {
     operations
         .iter()
         .map(|op| {
-            let rotation = op
-                .rotation_part()
-                .expect("an operation of a point group has small entries");
-            let order = rotation_order(&rotation)
-                .expect("an operation of a point group has a crystallographic rotation part");
+            let class = classify(op.linear_part())
+                .expect("an operation of a point group of the catalogue is crystallographic");
             Element {
-                proper: op.linear_part() == &rotation,
-                order,
-                axis: (order > 1).then(|| axis(&rotation, order)),
-                rotation,
+                class,
                 reversed: op.reverses_time(),
             }
         })
         .collect()
 }
 
-/// The axis of a rotation of order `n` > 1: a non-zero sum v + Rv + … + Rⁿ⁻¹v over the basis
-/// vectors v, which the sum of the powers of R projects onto the axis.
-fn axis(rotation: &Matrix<i64, 3>, n: u8) -> [i64; 3] {
-    const SMALL: &str = "the powers of a rotation of a point group have small entries";
-    (0..3)
-        .map(|j| {
-            let mut v = Vector::new([0, 1, 2].map(|i| i64::from(i == j)));
-            let mut sum = Vector::new([0; 3]);
-            for _ in 0..n {
-                sum = sum.checked_add(&v).expect(SMALL);
-                v = rotation.checked_apply(&v).expect(SMALL);
-            }
-            *sum.components()
-        })
-        .find(|c| c != &[0, 0, 0])
-        .map(direction)
-        .expect("a rotation of order above 1 has an axis")
-}
-
 /// A lattice direction with coprime components, the first non-zero one positive.
-pub(crate) fn direction(v: [i64; 3]) -> [i64; 3] {
+pub(crate) fn direction<const N: usize>(v: [i64; N]) -> [i64; N] {
     let reduced =
         reduce_indices(v).expect("a direction of a point group is a small non-zero vector");
     let sign = reduced.iter().find(|&&x| x != 0).map_or(1, |x| x.signum());
@@ -186,8 +167,8 @@ pub(crate) fn plane_lattice_symmetry_directions(
 
 /// The kinds of the elements, sorted: the same for every setting of a crystal class, and different
 /// for two classes.
-pub(crate) fn signature(elements: &[Element]) -> Vec<(bool, u8)> {
-    let mut kinds: Vec<(bool, u8)> = elements.iter().map(|e| (e.proper, e.order)).collect();
+pub(crate) fn signature<const N: usize>(elements: &[Element<N>]) -> Vec<(bool, u8)> {
+    let mut kinds: Vec<(bool, u8)> = elements.iter().map(|e| (e.proper(), e.order())).collect();
     kinds.sort_unstable();
     kinds
 }

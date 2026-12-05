@@ -541,6 +541,48 @@ fn gcd_magnitudes<const L: usize>(mut a: [u64; L], mut b: [u64; L]) -> [u64; L] 
     }
 }
 
+impl<const L: usize> super::matrix::Ring for Wide<L> {
+    fn zero() -> Self {
+        Self::ZERO
+    }
+    fn one() -> Self {
+        Self::from_i64(1)
+    }
+    fn plus(&self, other: &Self) -> Self {
+        self.add(*other)
+    }
+    fn minus(&self, other: &Self) -> Self {
+        self.sub(*other)
+    }
+    fn times(&self, other: &Self) -> Self {
+        self.mul(*other)
+    }
+    fn negated(&self) -> Self {
+        self.neg()
+    }
+}
+
+impl super::matrix::Ring for BigInt {
+    fn zero() -> Self {
+        Self::from_i64(0)
+    }
+    fn one() -> Self {
+        Self::from_i64(1)
+    }
+    fn plus(&self, other: &Self) -> Self {
+        self.add(other)
+    }
+    fn minus(&self, other: &Self) -> Self {
+        self.sub(other)
+    }
+    fn times(&self, other: &Self) -> Self {
+        self.mul(other)
+    }
+    fn negated(&self) -> Self {
+        self.neg()
+    }
+}
+
 /// A signed integer of any length: sign and magnitude, the magnitude in little-endian 64-bit limbs
 /// without zero limbs at the top (zero has none).
 #[derive(Debug, Clone, PartialEq, Eq)]

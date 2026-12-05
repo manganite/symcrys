@@ -3,6 +3,7 @@
 //! operations that keep the metric of a cell.
 
 pub(crate) mod asymmetric_unit;
+pub(crate) mod classification;
 pub(crate) mod descriptions;
 pub(crate) mod distances;
 pub(crate) mod elements;

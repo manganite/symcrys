@@ -14,7 +14,12 @@ fn every_operation_is_described_with_an_axis_it_keeps() {
                 assert_eq!(d.reverses_time, op.reverses_time());
                 if let Some(axis) = d.axis {
                     assert!(axis.0.iter().any(|&x| x > 0), "{group:?} {d:?}");
-                    let rotation = op.rotation_part().unwrap();
+                    let w = op.linear_part();
+                    let rotation = if w.det() == Ok(1) {
+                        *w
+                    } else {
+                        w.checked_neg().unwrap()
+                    };
                     let image: [i64; 3] = std::array::from_fn(|i| {
                         (0..3).map(|k| rotation.rows()[i][k] * axis.0[k]).sum()
                     });
@@ -33,4 +38,30 @@ fn the_fourfold_rotation_about_c_is_positive_and_its_inverse_negative() {
     assert_eq!(d[2].sense, Some(Sense::Plus));
     assert_eq!(d[3].sense, Some(Sense::Minus));
     assert_eq!(d[2].axis, Some(Uvw([0, 0, 1])));
+}
+
+#[test]
+fn a_point_operation_is_described_in_one_two_and_three_dimensions() {
+    let line = describe_point(&Matrix::new([[-1]])).unwrap();
+    assert_eq!(
+        (line.kind, line.n, line.axis, line.sense),
+        (OperationKind::Reflection, 2, Some(Uvw([1])), None)
+    );
+    let plane = describe_point(&Matrix::new([[0, -1], [1, 0]])).unwrap();
+    assert_eq!(
+        (plane.kind, plane.n, plane.axis, plane.sense),
+        (OperationKind::Rotation, 4, None, Some(Sense::Plus))
+    );
+    // −y, x, z is 4⁺ about [001] (ITA 2016 Table 1.4.2.1, p. 52).
+    let space = describe_point(&Matrix::new([[0, -1, 0], [1, 0, 0], [0, 0, 1]])).unwrap();
+    assert_eq!(
+        (space.kind, space.n, space.axis, space.sense),
+        (
+            OperationKind::Rotation,
+            4,
+            Some(Uvw([0, 0, 1])),
+            Some(Sense::Plus)
+        )
+    );
+    assert!(describe_point(&Matrix::new([[1, 1], [0, 1]])).is_err());
 }

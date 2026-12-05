@@ -11,6 +11,7 @@
 
 use std::cmp::Reverse;
 
+use super::classification::order_of_angle;
 use super::elements::{elements, signature};
 use super::wyckoff::{
     Basis, SMALL, WyckoffPosition, apply_to_face, bravais_miller, face_rank, format_face, key,
@@ -301,29 +302,35 @@ fn cubic_rank(basis: &[[i64; 3]]) -> Vec<i64> {
     rank
 }
 
-/// The kind of an operation of a point group from its determinant and trace: whether it is proper,
-/// and the order of its rotation part, as [`signature`] counts them.
-fn kind_of(det: Rational, trace: Rational) -> (bool, u8) {
+/// The kind of an operation of a point group, as [`signature`] counts them: whether it is proper,
+/// and the n of n or n̄, from its determinant and trace. The rotation part ±W of an operation of
+/// odd dimension turns by θ with ±tr W = (N − 2) + 2 cos θ ([`order_of_angle`]); an improper
+/// operation of even dimension is a reflection.
+fn kind_of<const N: usize>(t: &Matrix<Rational, N>) -> (bool, u8) {
+    let trace = trace(t);
     assert!(trace.is_integer(), "an eigensymmetry is crystallographic");
-    let proper = det.signum() > 0;
-    let rotation_trace = if proper {
+    let proper = t.det().expect(SMALL).signum() > 0;
+    if !proper && N.is_multiple_of(2) {
+        // det W = −1 with eigenvalues ±1 and tr W = N − 2 only for one −1: a reflection.
+        assert!(
+            trace.numer() == i64::try_from(N).expect("a small dimension") - 2,
+            "an eigensymmetry of a form is crystallographic"
+        );
+        return (false, 2);
+    }
+    let hyperplane = i128::try_from(N).expect("a small dimension") - 2;
+    let rotation_trace = i128::from(if proper {
         trace.numer()
     } else {
         -trace.numer()
-    };
-    let order = match rotation_trace {
-        3 => 1,
-        -1 => 2,
-        0 => 3,
-        1 => 4,
-        2 => 6,
-        _ => panic!("an eigensymmetry of a form is crystallographic"),
-    };
+    });
+    let order = order_of_angle(rotation_trace - hyperplane)
+        .expect("an eigensymmetry of a form is crystallographic");
     (proper, order)
 }
 
-fn trace(m: &Matrix<Rational, 3>) -> Rational {
-    (0..3)
+fn trace<const N: usize>(m: &Matrix<Rational, N>) -> Rational {
+    (0..N)
         .try_fold(Rational::default(), |s, i| s.checked_add(m.rows()[i][i]))
         .expect(SMALL)
 }
@@ -415,10 +422,7 @@ fn eigensymmetry(faces: &[[i64; 3]], metric: &Matrix<i64, 3>) -> Vec<Matrix<Rati
 
 /// The crystal class of an eigensymmetry, by the kinds of its operations.
 fn class_of(group: &[Matrix<Rational, 3>]) -> CrystalClass {
-    let mut kinds: Vec<(bool, u8)> = group
-        .iter()
-        .map(|t| kind_of(t.det().expect(SMALL), trace(t)))
-        .collect();
+    let mut kinds: Vec<(bool, u8)> = group.iter().map(kind_of).collect();
     kinds.sort_unstable();
     CrystalClass::ALL
         .iter()

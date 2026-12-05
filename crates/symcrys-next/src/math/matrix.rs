@@ -12,7 +12,7 @@ use std::ops::{Index, IndexMut, Neg};
 use super::exact::{self, exactly};
 use super::integer::{cross_i128, fit_i64, gcd_u128};
 use super::rational::Rational;
-use super::wide::{Wide, Wide256, Wide832};
+use super::wide::{Wide256, Wide832};
 use crate::error::{Error, Result};
 
 /// A square matrix of `N` rows of `N` entries.
@@ -268,38 +268,96 @@ pub(crate) const fn assert_small<const N: usize>() {
     };
 }
 
-/// The exact determinant of the `k × k` matrix `entry(r, c)` (`k <= 3`).
-fn leibniz<const L: usize>(k: usize, entry: impl Fn(usize, usize) -> Wide<L>) -> Wide<L> {
+/// The arithmetic of the Leibniz formula: a commutative ring whose operations do not fail where
+/// it is used (wide integers of a fixed size below their bound, integers of any length, `i128` of
+/// small entries, floating point in a fixed order).
+pub(crate) trait Ring: Clone {
+    /// 0.
+    fn zero() -> Self;
+    /// 1.
+    fn one() -> Self;
+    /// `self + other`.
+    fn plus(&self, other: &Self) -> Self;
+    /// `self − other`.
+    fn minus(&self, other: &Self) -> Self;
+    /// `self · other`.
+    fn times(&self, other: &Self) -> Self;
+    /// `−self`.
+    fn negated(&self) -> Self;
+}
+
+impl Ring for i128 {
+    fn zero() -> Self {
+        0
+    }
+    fn one() -> Self {
+        1
+    }
+    fn plus(&self, other: &Self) -> Self {
+        self + other
+    }
+    fn minus(&self, other: &Self) -> Self {
+        self - other
+    }
+    fn times(&self, other: &Self) -> Self {
+        self * other
+    }
+    fn negated(&self) -> Self {
+        -self
+    }
+}
+
+impl Ring for f64 {
+    fn zero() -> Self {
+        0.0
+    }
+    fn one() -> Self {
+        1.0
+    }
+    fn plus(&self, other: &Self) -> Self {
+        self + other
+    }
+    fn minus(&self, other: &Self) -> Self {
+        self - other
+    }
+    fn times(&self, other: &Self) -> Self {
+        self * other
+    }
+    fn negated(&self) -> Self {
+        -self
+    }
+}
+
+/// The determinant of the `k × k` matrix `entry(r, c)` (`k <= 3`) by the Leibniz formula, in a
+/// fixed order: each term the product of its entries row by row, the terms summed in the order of
+/// [`permutations`], an odd one subtracted.
+pub(crate) fn leibniz<R: Ring>(k: usize, entry: impl Fn(usize, usize) -> R) -> R {
     permutations(k)
         .iter()
-        .fold(Wide::ZERO, |sum, &(sigma, odd)| {
-            let term = (0..k).fold(Wide::from_i64(1), |p, r| p.mul(entry(r, sigma[r])));
-            sum.add(if odd { term.neg() } else { term })
+        .fold(R::zero(), |sum, &(sigma, odd)| {
+            let term = (0..k).fold(R::one(), |p, r| p.times(&entry(r, sigma[r])));
+            if odd {
+                sum.minus(&term)
+            } else {
+                sum.plus(&term)
+            }
         })
 }
 
-/// The exact determinant of the `k × k` matrix `entry(r, c)` of integers below 2³¹ in magnitude
-/// (`k <= 3`): each term is below 2⁹³, so `i128` holds the sum.
-fn leibniz_small(k: usize, entry: impl Fn(usize, usize) -> i64) -> i128 {
-    permutations(k).iter().fold(0, |sum, &(sigma, odd)| {
-        let term = (0..k).fold(1_i128, |p, r| p * i128::from(entry(r, sigma[r])));
-        if odd { sum - term } else { sum + term }
-    })
-}
-
-/// The cofactor of entry `(i, j)` of the `n × n` matrix `entry(r, c)` (`n <= 3`).
-fn cofactor<const L: usize>(
+/// The cofactor of entry `(i, j)` of the `n × n` matrix `entry(r, c)` (`n <= 3`): the determinant
+/// of the minor without row `i` and column `j`, negated where `i + j` is odd.
+pub(crate) fn cofactor<R: Ring>(
     n: usize,
     i: usize,
     j: usize,
-    entry: impl Fn(usize, usize) -> Wide<L>,
-) -> Wide<L> {
+    entry: impl Fn(usize, usize) -> R,
+) -> R {
     let skip = |k: usize, removed: usize| if k < removed { k } else { k + 1 };
     let minor = leibniz(n - 1, |r, c| entry(skip(r, i), skip(c, j)));
     if (i + j).is_multiple_of(2) {
         minor
     } else {
-        minor.neg()
+        minor.negated()
     }
 }
 
@@ -384,7 +442,8 @@ impl<const N: usize> Matrix<i64, N> {
     fn det_wide(&self) -> Wide256 {
         assert_small::<N>();
         if self.is_small() {
-            return Wide256::from_i128(leibniz_small(N, |r, c| self.0[r][c]));
+            // Entries below 2³¹: each term is below 2⁹³, so `i128` holds the sum.
+            return Wide256::from_i128(leibniz(N, |r, c| i128::from(self.0[r][c])));
         }
         leibniz(N, |r, c| Wide256::from_i64(self.0[r][c]))
     }
@@ -409,13 +468,8 @@ impl<const N: usize> Matrix<i64, N> {
     /// The cofactor of entry `(i, j)` (`N <= 3`, so it fits in `i128`).
     fn cofactor(&self, i: usize, j: usize) -> i128 {
         if self.is_small() {
-            let skip = |k: usize, removed: usize| if k < removed { k } else { k + 1 };
-            let minor = leibniz_small(N - 1, |r, c| self.0[skip(r, i)][skip(c, j)]);
-            return if (i + j).is_multiple_of(2) {
-                minor
-            } else {
-                -minor
-            };
+            // Entries below 2³¹: each term is below 2⁹³, so `i128` holds the sum.
+            return cofactor(N, i, j, |r, c| i128::from(self.0[r][c]));
         }
         cofactor(N, i, j, |r, c| Wide256::from_i64(self.0[r][c]))
             .to_i128()
@@ -868,6 +922,41 @@ impl<const N: usize> Neg for Vector<Rational, N> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The adjugate of `a` (the transposed cofactors) times `a` is det(a)·I, for one ring.
+    fn adjugate_law<R: Ring + PartialEq + std::fmt::Debug, const N: usize>(
+        a: [[i64; N]; N],
+        of: impl Fn(i64) -> R,
+    ) {
+        let det = leibniz(N, |r, c| of(a[r][c]));
+        for i in 0..N {
+            for j in 0..N {
+                let sum = (0..N).fold(R::zero(), |s, k| {
+                    s.plus(&cofactor(N, k, i, |r, c| of(a[r][c])).times(&of(a[k][j])))
+                });
+                let expected = if i == j { det.clone() } else { R::zero() };
+                assert_eq!(sum, expected, "{a:?} {i} {j}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_cofactors_of_every_ring_give_the_determinant_in_one_two_and_three_dimensions() {
+        use super::super::wide::BigInt;
+        fn all<const N: usize>(a: [[i64; N]; N]) {
+            adjugate_law(a, i128::from);
+            adjugate_law(a, BigInt::from_i64);
+            adjugate_law(a, Wide256::from_i64);
+            #[allow(clippy::cast_precision_loss)]
+            adjugate_law(a, |x| x as f64);
+        }
+        all([[-7]]);
+        all([[2, -3], [5, 4]]);
+        all([[2, -3, 1], [5, 4, -2], [0, 6, 7]]);
+        // The determinant of the empty minor is 1.
+        assert_eq!(cofactor(1, 0, 0, |_, _| 5_i128), 1);
+        assert_eq!(leibniz(3, |r, c| i128::from(r == c) * 2), 8);
+    }
 
     #[test]
     fn rational_products_and_images_are_exact_on_the_way() {
