@@ -120,7 +120,7 @@ proptest! {
                 let written = |x: f64| [0.0, 0.25, -0.5, 1.0 / 3.0, -2.0 / 3.0].contains(&x);
                 prop_assert!(
                     matches!(e, Error::Singular { .. })
-                        || matches!(e, Error::NotWrittenFraction { value } if !written(value)),
+                        || matches!(e, Error::NotWrittenFraction { value, .. } if !written(value)),
                     "{e:?}"
                 );
                 return Ok(());

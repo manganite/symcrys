@@ -77,8 +77,8 @@ impl<const N: usize> CoordinateChange<N> {
     /// [`Error::NotFinite`] for a number that is not finite; [`Error::NotRational`] for an entry
     /// of P without a fraction of a denominator at most tolerance^(−1/3) within the tolerance;
     /// [`Error::NotWrittenFraction`] for a component of the shift that is no fraction written to
-    /// rounding; [`Error::Overflow`] for an entry of P of 2⁶³ or more in magnitude, or an inverse
-    /// Q that does not fit; [`Error::Singular`] where det P = 0.
+    /// rounding; [`Error::Overflow`] for an entry of P or a component of the shift of 2⁶³ or more in
+    /// magnitude, or an inverse Q that does not fit; [`Error::Singular`] where det P = 0.
     pub fn from_f64(
         linear: &Matrix<f64, N>,
         shift: &Vector<f64, N>,
@@ -117,12 +117,19 @@ impl<const N: usize> CoordinateChange<N> {
         if !shift.is_finite() {
             return Err(Error::NotFinite { operation });
         }
-        let mut p_shift = Vector::<Rational, N>::zero();
+        // P first, so that a singular P is named as such whatever the shift.
+        let mut change = Self::new(p, Vector::zero())?;
         for i in 0..N {
-            p_shift[i] =
-                written_fraction(shift[i]).ok_or(Error::NotWrittenFraction { value: shift[i] })?;
+            let value = shift[i];
+            if value.abs() >= FRACTION_BOUND {
+                return Err(Error::Overflow { operation });
+            }
+            change.shift[i] = written_fraction(value).ok_or(Error::NotWrittenFraction {
+                component: i,
+                value,
+            })?;
         }
-        Self::new(p, p_shift)
+        Ok(change)
     }
 
     /// The identity (I, 0).
@@ -638,14 +645,36 @@ mod tests {
             &Vector::new([computed, 0.0, 0.0]),
             Tolerance::default(),
         );
-        let Err(Error::NotWrittenFraction { value }) = refused else {
+        let Err(Error::NotWrittenFraction {
+            component: 0,
+            value,
+        }) = refused
+        else {
             panic!("{refused:?}")
         };
         assert_eq!(value.to_bits(), computed.to_bits());
-        // The change of basis, with the shift subtracted from the point first.
+        // The caller subtracts the shift from the point and applies the change of basis: the new
+        // origin x = s goes to 0, and x = s + (1/2, 1/2, 0) = s + a′ to (1, 0, 0).
         let c = CoordinateChange::from_f64(&unit, &Vector::zero(), Tolerance::default()).unwrap();
-        let origin = c.point_f64(&Vector::new([0.0, 0.0, 0.0])).unwrap();
-        assert!(origin.components().iter().all(|x| *x == 0.0));
+        let s = [computed, 0.0, 0.0];
+        let shifted = |x: [f64; 3]| Vector::new(std::array::from_fn(|i| x[i] - s[i]));
+        assert_eq!(c.point_f64(&shifted(s)).unwrap(), Vector::zero());
+        let a = c.point_f64(&shifted([computed, 0.5, 0.5])).unwrap();
+        assert_eq!(a, Vector::new([1.0, 0.0, 0.0]));
+        // A shift of 2⁶³ or more does not fit; with a singular P the singular P is named.
+        assert!(matches!(
+            CoordinateChange::from_f64(&unit, &Vector::new([1e19, 0.0, 0.0]), Tolerance::default()),
+            Err(Error::Overflow { .. })
+        ));
+        let flat = Matrix::new([[1.0, 1.0, 0.0], [1.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
+        assert!(matches!(
+            CoordinateChange::from_f64(
+                &flat,
+                &Vector::new([computed, 0.0, 0.0]),
+                Tolerance::default()
+            ),
+            Err(Error::Singular { .. })
+        ));
     }
 
     #[test]
@@ -674,12 +703,15 @@ mod tests {
             ])),
             Err(Error::OutOfRange { .. })
         ));
-        // Q(x − p) with x − p = f64::MAX + 2⁶² rounded once, then halved.
-        let two = Rational::integer(2).unwrap();
-        let c = CoordinateChange::new(diag(two, one), Vector::new([-big, z(), z()])).unwrap();
+        // Q(x − p) with the row (2, −1) of Q: 2·MAX − MAX leaves the range on the way only.
+        let h = r(1, 2);
+        let wide = Matrix::new([[h, h, z()], [z(), one, z()], [z(), z(), one]]);
+        let c = CoordinateChange::of_basis(wide).unwrap();
+        assert_eq!(c.inverse_linear_part().rows()[0], [r(2, 1), r(-1, 1), z()]);
         assert_eq!(
-            c.point_f64(&Vector::new([f64::MAX, 0.0, 0.0])).unwrap()[0],
-            f64::MAX / 2.0
+            c.point_f64(&Vector::new([f64::MAX, f64::MAX, 0.0]))
+                .unwrap()[0],
+            f64::MAX
         );
         // Planes: (hkl)P with h = 10³⁰⁰ and P₀₀ = 2⁻⁶², then 2⁶² · 2⁻⁶².
         let c = CoordinateChange::of_basis(diag(small, one)).unwrap();

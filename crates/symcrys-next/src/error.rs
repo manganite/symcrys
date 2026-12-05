@@ -75,6 +75,8 @@ pub enum Error {
     /// no fraction written to rounding: a change is exact, and a shift computed from a structure
     /// is subtracted from the points by the caller.
     NotWrittenFraction {
+        /// The index of the component, from 0.
+        component: usize,
         /// The component as given.
         value: f64,
     },
@@ -365,9 +367,9 @@ impl fmt::Display for Error {
                  only: this change of coordinates has a shift of origin, which would give the \
                  operation a translation part, of a group with translations",
             ),
-            Self::NotWrittenFraction { value } => write!(
+            Self::NotWrittenFraction { component, value } => write!(
                 f,
-                "change of coordinates: the component {value:?} of the origin shift is no \
+                "change of coordinates: component {component} ({value:?}) of the origin shift is no \
                  fraction written to rounding (such as 0.25 or 0.3333333333): a change of \
                  coordinates is exact; subtract a shift computed from a structure from the points"
             ),

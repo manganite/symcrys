@@ -37,9 +37,9 @@ pub const DENOMINATOR_CAP: i64 = 1 << 62;
 /// F(n + 1), above 2⁶³ from n = 92 on; one more leaves a margin.
 pub const CONTINUED_FRACTION_QUOTIENTS: usize = 93;
 
-/// The slack of the test q · q · tolerance · q ≤ 1 + this that decides the largest denominator q of
-/// a fraction read within a tolerance, so that a tolerance written as 1/q³ (8·10⁻⁶ for q = 50)
-/// allows q although its binary value is a little above.
+/// The slack of the test q³ · tolerance ≤ 1 + this, decided exactly on the binary values, that
+/// decides the largest denominator q of a fraction read within a tolerance, so that a tolerance
+/// written as 1/q³ (8·10⁻⁶ for q = 50) allows q although its binary value is a little above.
 pub const DENOMINATOR_BOUND_SLACK: f64 = 4.0 * f64::EPSILON;
 
 /// A basis is singular where the ratio of its determinant to the product of its edge lengths, for

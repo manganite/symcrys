@@ -389,8 +389,9 @@ impl<const N: usize, T: TimeReversal> PointOp<N, T> {
     ///
     /// # Errors
     ///
-    /// [`Error::NotChangeOfBasis`] where the change has a shift of origin; [`Error::InvalidInput`] where W′ is not an integer matrix: P is then no
-    /// change between bases of a lattice that the operation keeps;
+    /// [`Error::NotChangeOfBasis`] where the change has a shift of origin;
+    /// [`Error::InvalidInput`] where W′ is not an integer matrix: P is then no change between
+    /// bases of a lattice that the operation keeps;
     /// [`Error::Overflow`] where an entry of W′ does not fit, which is decided after whether W′ is
     /// an integer matrix. Every value on the way is exact.
     pub fn transformed(&self, change: &CoordinateChange<N>) -> Result<Self> {
