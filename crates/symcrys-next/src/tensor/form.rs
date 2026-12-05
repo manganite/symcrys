@@ -100,10 +100,9 @@ pub(crate) fn component_count<const N: usize>(rank: usize) -> usize {
 /// depth first: the orbit of a component under the index symmetry. A component reached with both
 /// signs vanishes.
 ///
-/// It is not the engine of orbits of the symmetry groups (`group::action`): the index symmetry is
-/// no symmetry group of the crystal but signed permutations of the places of the tensor, given by
-/// generators, not as a list of all elements, and a component vanishes where its orbit meets
-/// both signs.
+/// It is not the engine of orbits of the symmetry groups (`group::action`), which takes a list of
+/// all elements: the index symmetry is no symmetry group of the crystal but signed permutations of
+/// the places of the tensor, given by generators.
 pub(crate) fn signed_orbit<const N: usize>(
     flat: usize,
     rank: usize,

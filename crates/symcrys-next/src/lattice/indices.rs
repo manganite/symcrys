@@ -702,8 +702,8 @@ mod tests {
 
     #[test]
     fn the_index_functions_compute_exactly_beyond_two_to_the_fifty_three() {
-        // Indices and values on the way of 2⁵³ or more in magnitude, beyond the integers an f64
-        // holds exactly, are exact in each of these.
+        // Indices and values on the way of 2⁵³ or more in magnitude, beyond the range in which an
+        // f64 holds every integer, are exact in each of these.
         let p = |e: u32| 1_i64 << e;
         assert_eq!(
             zone_axis(Hkl([p(30), 1, 0]), Hkl([0, p(30), 1])),

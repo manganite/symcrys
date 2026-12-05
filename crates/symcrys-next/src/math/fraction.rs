@@ -224,7 +224,7 @@ mod tests {
         // (0.5, 1) holds neither end.
         assert_eq!(simplest_within(0.75, 0.25, "t"), Ok(r(2, 3)));
         // Decided on the binary values: 1/2 lies 0.0499999999999999889 from 0.45, within 0.05,
-        // although 0.45 + 0.05 rounds to 0.5 in floating point (symcrys gives 3/7 here).
+        // although 0.45 + 0.05 rounds to 0.5 in floating point.
         assert_eq!(simplest_within(0.45, 0.05, "t"), Ok(r(1, 2)));
         // Integers of 10¹² and more stay integers, exactly, up to 2⁶³.
         for n in [

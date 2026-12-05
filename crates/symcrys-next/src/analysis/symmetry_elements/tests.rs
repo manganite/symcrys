@@ -259,9 +259,8 @@ fn a_box_that_meets_more_elements_than_the_bound_is_refused_and_one_at_it_is_not
 
 #[test]
 fn rotation_points_and_lines_are_counted_together_against_the_bound() {
-    // p2 on the segment from 0,0 to 0,250000: 500 001 twofold points, listed. symcrys estimates
-    // the rotation points of a box as (x₁ − x₀ + 2)(y₁ − y₀ + 2) per class and centring, beyond
-    // 10⁶ here, and refuses it.
+    // p2 on the segment from 0,0 to 0,250000: 500 001 twofold points, listed: the bound counts
+    // the elements found, not the area of the box.
     let p2 = PlaneGroup::P2.default_setting();
     let found = p2
         .symmetry_elements_in(Vector::zero(), point(r(0, 1), r(250_000, 1)))
@@ -269,7 +268,7 @@ fn rotation_points_and_lines_are_counted_together_against_the_bound() {
     assert_eq!(found.rotation_points.len(), 500_001);
     assert_eq!(found.lines, []);
     // p6mm on the segment from 0,0 to 83331,0: rotation points and lines together exceed 10⁶,
-    // each kind alone does not; symcrys checks each against its own estimate and lists them.
+    // each kind alone does not; refused.
     assert_eq!(
         PlaneGroup::P6mm
             .default_setting()

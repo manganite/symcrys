@@ -113,7 +113,7 @@ fn euclidean_distances_in_a_hexagonal_cell_are_those_of_its_geometry() {
 
 #[test]
 fn a_basis_too_oblique_for_doubles_is_reduced_exactly() {
-    // The basis of the pin that symcrys refuses: a = (10⁻¹⁰, 0), b = (10⁶, 10⁶).
+    // a = (10⁻¹⁰, 0), b = (10⁶, 10⁶): a basis too oblique for a reduction in doubles.
     let p2 = PlaneGroup::P2.default_setting();
     let oblique = Lattice::new(Matrix::new([[1e-10, 1e6], [0.0, 1e6]])).unwrap();
     let options = WyckoffDistanceOptions::default().basis(oblique);
@@ -135,8 +135,8 @@ fn a_basis_too_oblique_for_doubles_is_reduced_exactly() {
 
 #[test]
 fn edges_that_differ_by_more_than_two_to_the_two_thousand_give_their_distances() {
-    // a = 10³⁰⁸, b = 5·10⁻³²⁴: symcrys refuses edges that differ beyond 2²⁰⁰⁰ for a group with
-    // more than the general position. The distance to a twofold point is 10³⁰⁸·|Δx|: 0.1 to the
+    // a = 10³⁰⁸, b = 5·10⁻³²⁴, edges that differ beyond 2²⁰⁰⁰, for a group with more than the
+    // general position. The distance to a twofold point is 10³⁰⁸·|Δx|: 0.1 to the
     // points on x = 0 (a, b), 0.4 to those on x = 1/2 (c, d).
     let p2 = PlaneGroup::P2.default_setting();
     let uneven = Lattice::new(Matrix::new([[1e308, 0.0], [0.0, 5e-324]])).unwrap();
