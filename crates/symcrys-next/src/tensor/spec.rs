@@ -87,20 +87,20 @@ pub enum IntrinsicSymmetry {
     /// The last two indices interchangeable, `Vⁿ⁻²[V²]` (piezoelectric, second-harmonic
     /// generation); rank 2 or more.
     SymmetricLastPair,
+    /// Every index interchangeable, `[Vⁿ]` (second-harmonic generation under Kleinman's condition);
+    /// rank 2 or more.
+    TotallySymmetric,
+    /// The two indices antisymmetric, `{V²}`; rank 2.
+    Antisymmetric,
     /// Both pairs symmetric, not interchangeable, `[V²][V²]` (photoelasticity); rank 4.
     SymmetricPairs,
     /// Both pairs symmetric and interchangeable, `[[V²][V²]]` (elastic stiffness, Voigt's notation);
     /// rank 4.
     SymmetricPairsExchangeable,
-    /// The two indices antisymmetric, `{V²}`; rank 2.
-    Antisymmetric,
-    /// Every index interchangeable, `[Vⁿ]` (second-harmonic generation under Kleinman's condition);
-    /// rank 2 or more.
-    TotallySymmetric,
 }
 
 impl IntrinsicSymmetry {
-    /// Every index symmetry, in the order of `docs/conventions.md`, "Order of kinds of tensors".
+    /// Every index symmetry, in the order of kinds of tensors (`docs/conventions.md`, "Tensors").
     pub const ALL: [Self; 7] = [
         Self::General,
         Self::SymmetricFirstPair,
@@ -118,8 +118,8 @@ impl IntrinsicSymmetry {
         match self {
             Self::General => true,
             Self::SymmetricFirstPair | Self::SymmetricLastPair | Self::TotallySymmetric => n >= 2,
-            Self::SymmetricPairs | Self::SymmetricPairsExchangeable => n == 4,
             Self::Antisymmetric => n == 2,
+            Self::SymmetricPairs | Self::SymmetricPairsExchangeable => n == 4,
         }
     }
 
@@ -135,12 +135,12 @@ impl IntrinsicSymmetry {
             Self::General => vec![],
             Self::SymmetricFirstPair => vec![swap(0, 1, 1.0)],
             Self::SymmetricLastPair => vec![swap(n - 2, n - 1, 1.0)],
+            Self::TotallySymmetric => (0..n - 1).map(|k| swap(k, k + 1, 1.0)).collect(),
+            Self::Antisymmetric => vec![swap(0, 1, -1.0)],
             Self::SymmetricPairs => vec![swap(0, 1, 1.0), swap(2, 3, 1.0)],
             Self::SymmetricPairsExchangeable => {
                 vec![swap(0, 1, 1.0), swap(2, 3, 1.0), (vec![2, 3, 0, 1], 1.0)]
             }
-            Self::Antisymmetric => vec![swap(0, 1, -1.0)],
-            Self::TotallySymmetric => (0..n - 1).map(|k| swap(k, k + 1, 1.0)).collect(),
         }
     }
 }

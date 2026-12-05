@@ -14,6 +14,7 @@ use std::fmt::Write;
 use common::compat::{self, Answer};
 use common::pins::{ApiPin, Outcome, api_pins};
 use serde_json::{Value, json};
+use symcrys_next::magnetic::MagneticTensorProperty;
 
 /// The entry points the layer maps.
 const MAPPED: [&str; 3] = ["symcrys", "symcrys/magnetic", "symcrys/plane"];
@@ -134,16 +135,26 @@ const TIE: &str = "Of points of a Wyckoff position equally near";
 /// The entry that [`REORDERED`] cites.
 const PROPERTY_ORDER: &str = "The named properties a group allows are listed in the order";
 
-/// Whether two lists of names hold the same names in another order.
+/// Whether `got` is `pinned` in another order, the order of the named properties: the pinned names,
+/// each a property, sorted by their place in [`MagneticTensorProperty::ALL`].
 fn reordered(got: &Value, pinned: &Value) -> bool {
-    let sorted = |v: &Value| {
-        v.as_array().map(|a| {
-            let mut names: Vec<String> = a.iter().map(ToString::to_string).collect();
-            names.sort();
-            names
-        })
+    let Some(pinned) = pinned.as_array() else {
+        return false;
     };
-    got != pinned && sorted(got).is_some() && sorted(got) == sorted(pinned)
+    let place = |name: &Value| {
+        MagneticTensorProperty::ALL
+            .iter()
+            .position(|p| name.as_str() == Some(p.to_string().as_str()))
+    };
+    let Some(mut places) = pinned.iter().map(place).collect::<Option<Vec<usize>>>() else {
+        return false;
+    };
+    places.sort_unstable();
+    let ordered: Vec<Value> = places
+        .into_iter()
+        .map(|i| json!(MagneticTensorProperty::ALL[i].to_string()))
+        .collect();
+    got.as_array() == Some(&ordered) && ordered != *pinned
 }
 
 /// The pins with a value whose input the crate refuses or the layer does not read, by entry point
