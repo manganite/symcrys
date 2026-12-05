@@ -228,6 +228,9 @@ fixed-dimension tensor/voigt.rs permanent Voigt's notation of tensors of three d
     ) -> ([usize; 2], f64, bool) {
     let mut index = [0; 2];
     let entry: Box<dyn Fn([usize; 2]) -> f64> = match (shape, voigt) {
+    Vector([f64; 6]),
+    SixBySix([[f64; 6]; 6]),
+    let mut matrix = [[0.0; 6]; 6];
 
 fixed-dimension analysis/descriptions.rs temporary 1.1
     fn describe(element: &Element, directions: &[&[Uvw]]) -> OperationDescription {
@@ -244,6 +247,13 @@ fixed-dimension analysis/descriptions/plane.rs temporary 1.1
     pub(crate) fn describe_plane_point(w: &Matrix<i64, 2>) -> Result<OperationDescription<2>> {
     let n = match (w.det().ok(), trace) {
     fn described_point(w: &Matrix<i64, 2>) -> OperationDescription<2> {
+    (Some(1), 2) if *w == Matrix::identity() => 1,
+    (Some(1), -2) if *w == Matrix::new([[-1, 0], [0, -1]]) => 2,
+    (Some(1), -1) => 3,
+    (Some(1), 0) => 4,
+    (Some(1), 1) => 6,
+    (Some(-1), 0) => {
+    _ => return Err(not_crystallographic()),
 
 fixed-dimension analysis/elements.rs temporary 1.1
     pub(crate) rotation: Matrix<i64, 3>,
@@ -256,27 +266,60 @@ fixed-dimension analysis/elements.rs temporary 1.1
 
 fixed-dimension analysis/forms.rs temporary 1.1
     let order = match rotation_trace {
+    3 => 1,
+    -1 => 2,
+    0 => 3,
+    1 => 4,
+    2 => 6,
+    _ => panic!("an eigensymmetry of a form is crystallographic"),
 
 fixed-dimension analysis/residual.rs temporary 1.1
     let minor = match N {
 
 fixed-dimension cartesian/operation.rs temporary 1.1
     match trace {
+    3 => Some(1),
+    -1 => Some(2),
+    0 => Some(3),
+    1 => Some(4),
+    2 => Some(6),
+    _ => None,
 
 fixed-dimension group/caller.rs temporary 1.1
     if N == 2 {
     let finite = match (w.det()?, w.trace()) {
+    (1, Ok(t)) => {
+    (-1, Ok(t)) => t == 0,
+    _ => false,
 
 fixed-dimension op.rs temporary 1.1
     impl<T: TimeReversal, W: TranslationPart<3>> SymOp<3, T, W> {
     pub(crate) fn rotation_part(&self) -> Result<Matrix<i64, 3>> {
     pub(crate) fn rotation_order(rotation: &Matrix<i64, 3>) -> Option<u8> {
     match rotation.trace().ok()? {
+    3 => Some(1),
+    -1 => Some(2),
+    0 => Some(3),
+    1 => Some(4),
+    2 => Some(6),
+    _ => None,
     pub(crate) fn plane_rotation_order(rotation: &Matrix<i64, 2>) -> Option<u8> {
     match rotation.trace().ok()? {
+    2 => Some(1),
+    -2 => Some(2),
+    -1 => Some(3),
+    0 => Some(4),
+    1 => Some(6),
+    _ => None,
 
 point-to-affine notation/plane.rs temporary 1.2
     .map(crate::op::SymOp::to_affine)
+
+point-to-affine catalogue/magnetic_point.rs temporary 1.2
+    .transformed(&change)
+
+point-to-affine catalogue/point.rs temporary 1.2
+    .transformed(&change)
 
 point-to-affine op.rs temporary 1.2
     pub fn to_affine(&self) -> AffineOp<N, T> {
@@ -544,6 +587,12 @@ fixed-dimension cartesian/sites.rs temporary 1.4
 fixed-dimension serde.rs temporary 1.4
     matrix: Matrix<f64, 3>,
     let matrix = Matrix::<f64, 3>::deserialize(deserializer)?;
+
+fixed-dimension tensor/form.rs temporary 1.4
+    ) -> Vec<([f64; 9], f64)> {
+    let flat: [f64; 9] = std::array::from_fn(|k| m[k / 3][k % 3]);
+    ops: &[([f64; 9], f64)],
+    pub(crate) fn allows(ops: &[([f64; 9], f64)], spec: TensorSpec) -> bool {
 
 symcrys lattice/change.rs temporary 1.5
     /// `f64` (0.3333333333 by 1/3), as symcrys does.
@@ -1417,6 +1466,7 @@ fixed-dimension analysis/forms.rs temporary 4.3
     let mut limiting: Vec<(Basis, Kind)> = Vec::new();
     let mut seen: Vec<Basis> = Vec::new();
     let mut reordered: Vec<(Basis, Kind)> =
+    const SAMPLES: [&[&[i64]]; 3] = [
 
 fixed-dimension analysis/identification.rs temporary 4.4
     const MIRROR_NORMAL_A: [[i64; 2]; 2] = [[-1, 0], [0, 1]];
