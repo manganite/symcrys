@@ -14,19 +14,20 @@ bypassed. How work in this repository is done is in [`CLAUDE.md`](CLAUDE.md).
   display names in other languages stay in the applications.
 - **Symmetry only.** Applications of the results (second-harmonic source terms, laboratory
   geometry, simulation) are not part of the crate.
-- It is a library in its own right: usable without any particular application, extensible to
-  further kinds of groups (frieze, layer, rod and space groups), English throughout (identifiers,
-  comments, documentation, commit messages).
-- **The domain is that of [symcrys](https://github.com/manganite/symcrys)**, the TypeScript and
-  Python library: the same ITC conventions, symbols and settings, and the same order of results
-  wherever results refer to each other by the index of an operation. The version this crate
-  follows is recorded in [`tests/pins/SOURCE.md`](tests/pins/SOURCE.md).
-- **Rust first.** The crate is not a port that mirrors the structure of symcrys. Its API, module
-  layout, internal data flow and numeric contracts follow the best Rust design; where that differs
-  from symcrys in behaviour (stricter input types, an overflow error where symcrys gives a rounded
-  number, other defaults), the difference is recorded per pin or function in
-  [`tests/pins/DEVIATIONS.md`](tests/pins/DEVIATIONS.md) and covered by a test. A workaround that
-  symcrys needs for its language is not carried over.
+- It is a library in its own right: usable without any particular application, built for every
+  family of crystallographic groups in one, two and three dimensions (§10), English throughout
+  (identifiers, comments, documentation, commit messages).
+- **The domain is that of the International Tables** (§2). The TypeScript and Python library
+  [symcrys](https://github.com/manganite/symcrys) is its predecessor: its pins
+  ([`tests/pins/`](tests/pins/), version in [`tests/pins/SOURCE.md`](tests/pins/SOURCE.md)) are a
+  regression test of computed results, and nothing more.
+- **Rust first, no legacy.** The crate is not a port. Its API, module layout, internal data flow
+  and numeric contracts follow the systematics of the groups (§10) and the best Rust design. Nothing
+  exists in the crate because symcrys does it so: not its API shapes, its order of checks, its
+  error texts, its numeric limits or a workaround it needs for its language. A difference in a
+  computed result (an operation, a position, a form, a symbol, a number) is recorded in
+  [`tests/pins/DEVIATIONS.md`](tests/pins/DEVIATIONS.md) with a test that shows it; a difference in
+  API, input checks, errors or behaviour around the result is no deviation and is not recorded.
 - **Bindings** for Python (`PyO3`, `maturin`, NumPy) and for browsers and Node (`wasm-bindgen`) are
   workspace members under `crates/` (`crates/symcrys-py`, `crates/symcrys-wasm`). They convert at
   the boundary and compute nothing of their own.
@@ -34,30 +35,19 @@ bypassed. How work in this repository is done is in [`CLAUDE.md`](CLAUDE.md).
 ## 2. ITC as the standard
 
 - **One convention: ITC.** Conventions, symbols and nomenclature follow the _International Tables
-  for Crystallography_: Vol. A for the crystal classes and the plane groups, Vol. D for the
-  magnetic point groups and property tensors, Vol. E for the frieze groups. There is no other
+  for Crystallography_: Vol. A for the point groups and the groups with a lattice of full rank,
+  Vol. E for the groups with a lattice of lower rank (frieze, rod and layer groups), Vol. D for the
+  magnetic point groups and property tensors. Where ITC has no tables (the magnetic groups with
+  translations, the groups of one dimension), the tables of D. B. Litvin, _Magnetic Space Groups_
+  (2007), are the print source; they follow the format and content of ITC. There is no other
   convention and no option to choose one.
 - **Reference edition:** ITA 6th ed. (2016). Exception: what comes from the space-group tables
   (Ch. 2.3) is anchored in the 5th ed. (2006, Part 7).
-- **The conventions** (frames, settings, symbols, keys, tolerances) are those of symcrys's
-  [`docs/conventions.md`](https://github.com/manganite/symcrys/blob/main/docs/conventions.md), at
-  the version recorded in `tests/pins/SOURCE.md`. A convention is decided there, not here; a
-  question of convention that arises in this crate is taken to symcrys.
-- **Families symcrys does not have** are the exception: their conventions are decided in this
-  repository and stated here, and their print transcriptions live in its `references/`.
-  - **Frieze groups:** ITC Vol. E, 2nd ed. (2010), Part 2, pp. 32–38. One setting per group, (ab):
-    the lattice translations are ℤa, a along x. The symbols, origins, Wyckoff positions and
-    asymmetric units are those printed there. The point group of a frieze group is the plane point
-    group of its geometric class, as Vol. E names it, without a setting. A point is taken modulo
-    ℤa: x modulo 1, y as it is, and a multiplicity counts the points per period a. A point in
-    floating point is set onto the most special Wyckoff position within the tolerance, of those of
-    equal multiplicity the nearest, and of those equally near the one whose point it is set onto
-    is least, by x, then by y; the tolerance is taken per coordinate in units of a and b, the
-    distance along a modulo 1 and along b as it is. The Wyckoff distances are measured as in the
-    plane: per coordinate, to a point the larger of the two coordinate differences and to a line
-    the amount by which both coordinates move at once onto it (along an axis, the one that
-    moves), x modulo 1 and y as it is; in a basis (a, b), which the operations of the group must
-    keep, Euclidean in its metric; of points equally near, the least, by x, then by y.
+- **The conventions** (frames, settings, symbols, keys, tolerances) are decided in this repository
+  and stated in [`docs/conventions.md`](docs/conventions.md), each with its print anchor. A
+  convention of symcrys that the crate uses is restated there, anchored in print, without the API
+  of symcrys; until it is restated, symcrys's `docs/conventions.md` at the version of
+  `tests/pins/SOURCE.md` holds for its crystallographic content.
 - **No special solutions for applications.** An application's choice is no reason for behaviour of
   the API; an application whose frame, setting or symbol differs from ITC converts in the
   application.
@@ -72,7 +62,8 @@ bypassed. How work in this repository is done is in [`CLAUDE.md`](CLAUDE.md).
 
 - **Library data are only:**
   - generators and centrings;
-  - the time-reversal assignment of the black-and-white groups;
+  - the time-reversal assignment of a magnetic group: which of its generators, lattice
+    translations included, are combined with time reversal (§10);
   - vocabulary (names of crystal forms, of lattices; the Schoenflies symbol of each of the 32
     classes);
   - explicitly named convention data that cannot be derived (each one marked as such in the code).
@@ -194,10 +185,12 @@ Library code is everything in `src/` except `#[cfg(test)]` modules.
 - **Three classes of fixtures**, recorded in each fixture's `source` or `note`: (a) print-verified;
   (b) independently derived and calibrated against (a); (c) behavioural pins captured from a
   known-good revision. Pins detect regressions and are no authority.
-- **Pins come from symcrys.** `tests/pins/` holds the pins and fixtures of the symcrys version
-  recorded in `tests/pins/SOURCE.md`, copied unchanged; they are compared by content, not by the
-  length of a list. They are replaced by a newer copy, never edited to turn green. Where the crate
-  deviates, the test states the deviation and `DEVIATIONS.md` lists it.
+- **Pins come from symcrys and test results only.** `tests/pins/` holds the pins and fixtures of
+  the symcrys version recorded in `tests/pins/SOURCE.md`, copied unchanged; they are replaced by a
+  newer copy, never edited to turn green. A test compares the results the crate computes for the
+  same group and input with the pinned ones, by content, not by the length of a list; it does not
+  reproduce the API of symcrys, its arguments, its errors or its texts. Where a result differs,
+  the test states it and `DEVIATIONS.md` lists it.
 - **Safety net first.** Before a change of data or mathematics, the relevant fixture is extended
   and green.
 - **Tolerances below the internal constants.** A function that takes a tolerance is tested at
@@ -207,10 +200,9 @@ Library code is everything in `src/` except `#[cfg(test)]` modules.
   whose result or intermediate values overflow or underflow (entries of 10²⁰⁰ and 10⁻²⁰⁰, subnormal
   numbers, integers near `i64::MAX`, singular matrices). The result is finite and right, or an
   error; never `inf`, `NaN`, a wrapped integer or a panic.
-- **`references/`** holds transcriptions of printed tables with source and printed page, copied
-  from symcrys. A file changes only by transcription from print or by correction against it, and
-  such a change is made in symcrys first; the transcriptions of a family symcrys does not have (§2)
-  are made and corrected here.
+- **`references/`** holds transcriptions of printed tables with source and printed page, made here
+  or copied from symcrys. A file changes only by transcription from print or by correction against
+  it; an error found in a file copied from symcrys is corrected here and reported there.
 - **Where tests sit.** Unit tests are a `#[cfg(test)] mod tests` in their module. Integration tests
   in `tests/` are named by what they check, one domain per file, with shared helpers in
   `tests/common/`; their kind is given by the suffix: `_reference` re-parse print transcriptions,
@@ -260,17 +252,76 @@ Library code is everything in `src/` except `#[cfg(test)]` modules.
 to it; where they differ, this section holds for it, and at the switchover it becomes part of §4
 and §5.
 
-- **Four surfaces, one path per item.** The crate root holds the crystal classes with their settings
-  and analyses, and the types every family shares (numbers, matrices and vectors, operations and
-  their time reversal, lattices, cells and indices, the analyses of point groups and the affine
-  analyses of groups with a lattice of translations, generic in the dimension, Cartesian operations
-  and groups, tensors, tolerances, errors); `magnetic` the magnetic point groups and the tensor
-  specifications and properties with a time parity, which they and a caller's group with time
-  reversal ask for; `plane` the plane groups and plane point groups and the two-dimensional types
-  the root does not hold, among them those the frieze groups use too; `frieze` the frieze groups.
-  The layers are private modules, so that every public item has exactly one public path;
-  `tolerances` is public with the numeric bounds only, `Tolerance`, its kinds and `EPSILON` being
-  at the root.
+### The systematics of the groups
+
+The crate is organised by the systematics of the crystallographic groups, not by dimension, not by
+family and not by the API of a predecessor. Every module, type and algorithm has its place in it.
+
+- **A family is given by three things:** the dimension N of the space (1 ≤ N ≤ 3), the rank r of its
+  lattice of translations (0 ≤ r ≤ N), and whether its operations carry time reversal. A group of
+  the family is a group of operations (W, w) of N-dimensional space, w taken modulo a lattice of
+  rank r in an N-dimensional crystallographic basis whose basis vectors need not all be lattice
+  vectors (ITA 2016 § 1.3.1, p. 22; ITC Vol. E, 2nd ed. (2010), § 1.2.1, pp. 5–6).
+
+  | N \ r | 0: point groups    | 1               | 2               | 3                |
+  | ----- | ------------------ | --------------- | --------------- | ---------------- |
+  | 1     | 2 (1, m)           | 2 space groups  |                 |                  |
+  | 2     | 10 plane point gr. | 7 frieze groups | 17 plane groups |                  |
+  | 3     | 32 crystal classes | 75 rod groups   | 80 layer groups | 230 space groups |
+
+  Each family has its magnetic superfamily (below). A family is added by data and conventions; it
+  needs no algorithm of its own.
+- **One core, generic in the dimension.** Arithmetic, operations, groups, lattices of translations
+  of every rank, changes of coordinates and every analysis exist once, generic over `N` and over the
+  lattice, and are the same code for every family. Code specific to a dimension exists only where
+  the mathematics depends on it (a cross product, Miller–Bravais indices, the parameters of a cell,
+  the names of geometric elements) and is isolated behind a trait or a small module; it is listed,
+  with its reason, in the allowlist of the architecture tests.
+- **Point groups first.** A point group is the case r = 0: a finite matrix group in a basis, its
+  type the geometric crystal class (ITA 2016 § 1.3.4.2, p. 33). A group with translations is built
+  from a point group, a lattice and translation parts; its point group is the image of the
+  homomorphism (W, w) ↦ W, isomorphic to the group modulo its translations, with the one-to-one
+  correspondence between the operations of the point group and the cosets of the translations (ITA
+  2016 § 1.3.3, pp. 28–30). Nothing is derived the other way: no point group is obtained from a
+  group with translations by dropping them, and no point operation turns into an affine one except
+  where a group with translations is built.
+- **Linear and affine questions.** Directions, faces, crystal forms, tensors and magnetic moments
+  are questions of the linear parts: a point group answers them, and a group with translations
+  answers them through its point group. Points, site symmetry, orbits of points, Wyckoff
+  positions, symmetry elements and asymmetric units are affine questions, answered by one
+  algorithm for every rank of lattice, r = 0 included: the Wyckoff positions of a point group are
+  points (ITA 2016 Table 3.2.3.2), its faces and face forms a linear question.
+- **One engine for orbits and stabilisers**, generic over what the group acts on (directions,
+  faces, points, later lines and planes): the same law of cosets holds for all of them (ITC Vol. E
+  § 5.2.1, p. 395). The site symmetry of a point in a group with translations consists of affine
+  operations; their linear parts form a point group.
+- **Magnetic groups.** The magnetic superfamily of a group F (Litvin 2007, § 1.2) consists of F, the
+  grey group F1′ and the groups F(D) = D + (F − D)1′ for the subgroups D of index 2 of F, D with the
+  translations of F (type III) or with half of them (type IV, with anti-translations). Point
+  groups have types I to III only. A magnetic group is given by F and the time-reversal assignment
+  of its generators (§3). Its relations are computed maps, never data: the family group F
+  (time reversal dropped), the unitary subgroup D, the magnetic point group (W, w, θ) ↦ (W, θ)
+  (grey for type IV), and the magnetic site symmetry; a magnetic moment at a position is the form
+  of an axial time-odd vector under the site symmetry.
+- **No duplicates.** One key type per family and one key per group type; a group that appears in
+  another family's orientation is a setting, not a key of its own (the point groups of the frieze
+  groups are settings of the plane point groups). One algorithm per question.
+- **Keys carry their family.** A Hermann–Mauguin symbol names a group only with its family (the
+  rod and frieze groups share `p1`, `p211`, `p11m`, ITC Vol. E § 1.2.3, p. 7).
+- **The public surface is organised by family.** The generic types and analyses (operations,
+  groups, lattices, changes of coordinates, settings, site symmetry, orbits, Wyckoff positions,
+  forms, tensors, tolerances, errors) have one path at the crate root; each family has a module
+  with its key type and its data (point groups of each dimension, frieze, plane, and later line,
+  rod, layer and space groups), the magnetic families beside them. The layers are private
+  modules, so that every public item has exactly one public path.
+- **Architecture tests** (`tests/architecture.rs`) enforce what can be checked by the text of the
+  code: no analysis written for one dimension or one family, no matrix or vector of fixed size
+  outside `math` and the boundary of the API, no conversion of a point operation into an affine
+  one, no justification of behaviour by symcrys. An exception is an entry of their allowlist with
+  its mathematical reason; how the allowlist changes is a rule of the process (`CLAUDE.md`).
+
+### Rules of the code
+
 - **Errors** are one `#[non_exhaustive]` enum `Error` with a variant per kind of failure, each
   carrying the data that describe it (the operation that overflowed, the text that did not parse);
   its `Display` form is a sentence for people. A caller reacts to the variant, never to the text.
@@ -319,6 +370,11 @@ and §5.
   is `Over`, a prime `'` is `P`, a name that would begin with a digit begins with `_`, and a letter
   is upper case where it is the first letter of the symbol or the first letter after `Bar`, `Over`
   or `P` (`MBar3M`, `_4Mm`, `_4POverMmmP`).
+- **Changes of coordinates are exact.** A change (P, p) is a pair of rationals; read from floating
+  point, every entry of P is a fraction (written to rounding, or the simplest within the
+  tolerance), every component of p a fraction written to rounding, and any other number is
+  refused with an error that says so. A computed shift (√2 − 1) is subtracted from the points by
+  the caller; the change itself stays a change between coordinate systems (ITA 2016 § 1.5.1).
 - **Angles are `f64` in degrees** at the API: cell parameters and the results of angles between
   directions and planes.
 - **A floating-point result is finite or refused**: an input that is not finite is
@@ -333,7 +389,7 @@ and §5.
   is judged where that purpose is known, not by the inverse.
 - **Tolerances are typed by their kind**: `Tolerance<Operations>`, `Tolerance<Directions>`,
   `Tolerance<Points>`, `Tolerance<Metric>`, `Tolerance<IndexSymmetry>`, with the metrics and bounds
-  of symcrys's conventions, validated once at construction (`Error::InvalidTolerance`), default
+  of `docs/conventions.md`, validated once at construction (`Error::InvalidTolerance`), default
   `EPSILON`, all in the module `tolerances` of the crate. A tolerance of one kind cannot be passed
   where another is compared.
 - **A call whose only option is a tolerance** takes it as such: `fn_with(…, tolerance)` takes the
