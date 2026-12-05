@@ -116,8 +116,8 @@ pub use lattice::{
     BodyCentredTetragonalCell, BravaisLattice, CellAngle, CellAngles, CellChoice, CellParameter,
     CellParameters, CellRestrictions, CentredCubicCell, CentredOrthorhombicCell, CoordinateChange,
     CoordinateTriplet, Coordinates, HexagonalCell, Hkl, Lattice, LatticeCell, MonoclinicCell,
-    OriginShift, OrthorhombicSetting, PrimitiveTetragonalCell, RhombohedralCell,
-    RhombohedralSetting, TripleHexagonalCell, UniqueAxis, Uvw, cell_transformation,
+    OrthorhombicSetting, PrimitiveTetragonalCell, RhombohedralCell, RhombohedralSetting,
+    TripleHexagonalCell, UniqueAxis, Uvw, cell_transformation,
 };
 
 pub use group::AffineGroup;

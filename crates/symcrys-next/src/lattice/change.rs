@@ -1,5 +1,4 @@
-//! Changes of the coordinate system: an exact change of basis P and a shift of origin p, exact or
-//! in floating point.
+//! Changes of the coordinate system: an exact change of basis P and an exact shift of origin p.
 
 use crate::error::{Error, Result};
 use crate::math::exact;
@@ -8,44 +7,11 @@ use crate::math::matrix::assert_small;
 use crate::math::{Ext, Matrix, Rational, Vector, dot_ext, ext};
 use crate::tolerances::{FRACTION_BOUND, Operations, Tolerance};
 
-/// The shift of origin p of a change of coordinates: exact, or in floating point (a shift computed
-/// from a structure, such as √2 − 1). Equality is that of the variant and its numbers: a shift of
-/// 1/4 in floating point is not equal to the exact 1/4.
-#[derive(Debug, Clone, Copy, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
-pub enum OriginShift<const N: usize> {
-    /// Exact.
-    Exact(Vector<Rational, N>),
-    /// In floating point; finite in every [`CoordinateChange`].
-    Float(Vector<f64, N>),
-}
-
-impl<const N: usize> OriginShift<N> {
-    /// The exact shift, `None` for one in floating point.
-    #[must_use]
-    pub const fn exact(&self) -> Option<&Vector<Rational, N>> {
-        match self {
-            Self::Exact(p) => Some(p),
-            Self::Float(_) => None,
-        }
-    }
-
-    /// The shift in floating point, an exact one converted per component by
-    /// [`Rational::to_f64`].
-    #[must_use]
-    pub fn to_f64(&self) -> Vector<f64, N> {
-        match self {
-            Self::Exact(p) => p.map(Rational::to_f64),
-            Self::Float(p) => *p,
-        }
-    }
-}
-
 /// A change of the coordinate system (P, p): the new basis is (a′, b′, c′) = (a, b, c)·P, the
 /// columns of P being the new basis vectors in the old basis (ITA 2016 eq. (1.5.1.4), p. 76), and
-/// p is the new origin in the old coordinate system (§ 1.5.1.3, p. 83). P and its inverse Q are
-/// exact; p is exact or in floating point ([`OriginShift`]).
+/// p is the new origin in the old coordinate system (§ 1.5.1.3, p. 83). P, its inverse Q and p are
+/// exact: a change is one between coordinate systems, and a shift computed from a structure
+/// (√2 − 1) is subtracted from the points by the caller.
 ///
 /// P is not singular. Its determinant may be negative, a change from a right-handed to a
 /// left-handed coordinate system or back; ITA prefers a positive one (§ 1.5.1.2, p. 76).
@@ -56,7 +22,7 @@ impl<const N: usize> OriginShift<N> {
 pub struct CoordinateChange<const N: usize> {
     linear: Matrix<Rational, N>,
     inverse: Matrix<Rational, N>,
-    shift: OriginShift<N>,
+    shift: Vector<Rational, N>,
 }
 
 /// The entries of a rational matrix as extended floating-point numbers, each converted by
@@ -66,7 +32,13 @@ fn ext_rows<const N: usize>(m: &Matrix<Rational, N>) -> [[Ext; N]; N] {
 }
 
 impl<const N: usize> CoordinateChange<N> {
-    fn with_shift(linear: Matrix<Rational, N>, shift: OriginShift<N>) -> Result<Self> {
+    /// The change (P, p), exact.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Singular`] where det P = 0, decided exactly for every P; [`Error::Overflow`] where
+    /// an entry of Q = P⁻¹ does not fit.
+    pub fn new(linear: Matrix<Rational, N>, shift: Vector<Rational, N>) -> Result<Self> {
         let inverse = linear.inverse().map_err(|e| match e {
             Error::Singular { .. } => Error::Singular {
                 operation: "change of coordinates",
@@ -78,30 +50,6 @@ impl<const N: usize> CoordinateChange<N> {
             inverse,
             shift,
         })
-    }
-
-    /// The change (P, p), exact.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::Singular`] where det P = 0, decided exactly for every P; [`Error::Overflow`] where
-    /// an entry of Q = P⁻¹ does not fit.
-    pub fn new(linear: Matrix<Rational, N>, shift: Vector<Rational, N>) -> Result<Self> {
-        Self::with_shift(linear, OriginShift::Exact(shift))
-    }
-
-    /// The change (P, p) with p in floating point.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::NotFinite`] for a component of p that is not finite; as [`new`](Self::new).
-    pub fn with_float_shift(linear: Matrix<Rational, N>, shift: Vector<f64, N>) -> Result<Self> {
-        if !shift.is_finite() {
-            return Err(Error::NotFinite {
-                operation: "change of coordinates",
-            });
-        }
-        Self::with_shift(linear, OriginShift::Float(shift))
     }
 
     /// The change of basis (P, 0), the origin kept.
@@ -121,17 +69,16 @@ impl<const N: usize> CoordinateChange<N> {
     /// and an entry such as cos 30° meets a fraction of a larger denominator by chance. Each
     /// decision is exact on the binary values of the numbers and the tolerance.
     ///
-    /// The origin shift is exact where each component is a fraction written to rounding
-    /// (1/4, 0.3333333333) and the shift q = −Qp of the inverse fits; otherwise it is in floating
-    /// point, each component that is a fraction written to rounding replaced by that fraction's
-    /// `f64` (0.3333333333 by 1/3), as symcrys does.
+    /// Each component of the origin shift is the fraction it is written to rounding (1/4,
+    /// 0.3333333333; `docs/conventions.md`, "Fractions written to rounding").
     ///
     /// # Errors
     ///
     /// [`Error::NotFinite`] for a number that is not finite; [`Error::NotRational`] for an entry
     /// of P without a fraction of a denominator at most tolerance^(−1/3) within the tolerance;
-    /// [`Error::Overflow`] for an entry of P of 2⁶³ or more in magnitude, or an inverse Q that
-    /// does not fit; [`Error::Singular`] where det P = 0.
+    /// [`Error::NotWrittenFraction`] for a component of the shift that is no fraction written to
+    /// rounding; [`Error::Overflow`] for an entry of P of 2⁶³ or more in magnitude, or an inverse
+    /// Q that does not fit; [`Error::Singular`] where det P = 0.
     pub fn from_f64(
         linear: &Matrix<f64, N>,
         shift: &Vector<f64, N>,
@@ -170,20 +117,12 @@ impl<const N: usize> CoordinateChange<N> {
         if !shift.is_finite() {
             return Err(Error::NotFinite { operation });
         }
-        let fractions = shift.components().map(written_fraction);
-        let snapped = Vector::new(std::array::from_fn(|i| {
-            fractions[i].map_or(shift[i], Rational::to_f64)
-        }));
-        if fractions.iter().all(Option::is_some) {
-            let exact = Vector::new(fractions.map(|f| f.unwrap_or(Rational::ZERO)));
-            let change = Self::new(p, exact)?;
-            // An exact shift whose inverse shift does not fit (a shift of 6·10¹⁸) stays in
-            // floating point, where the inverse is representable.
-            if change.inverse().is_ok() {
-                return Ok(change);
-            }
+        let mut p_shift = Vector::<Rational, N>::zero();
+        for i in 0..N {
+            p_shift[i] =
+                written_fraction(shift[i]).ok_or(Error::NotWrittenFraction { value: shift[i] })?;
         }
-        Self::with_float_shift(p, snapped)
+        Self::new(p, p_shift)
     }
 
     /// The identity (I, 0).
@@ -192,7 +131,7 @@ impl<const N: usize> CoordinateChange<N> {
         Self {
             linear: Matrix::identity(),
             inverse: Matrix::identity(),
-            shift: OriginShift::Exact(Vector::zero()),
+            shift: Vector::zero(),
         }
     }
 
@@ -210,65 +149,38 @@ impl<const N: usize> CoordinateChange<N> {
 
     /// p, the new origin in the old coordinate system.
     #[must_use]
-    pub const fn origin_shift(&self) -> &OriginShift<N> {
+    pub const fn origin_shift(&self) -> &Vector<Rational, N> {
         &self.shift
     }
 
-    /// The change back, (Q, q) = (P⁻¹, −P⁻¹p) (ITA 2016 § 1.5.1.3, p. 83); q is exact where p
-    /// is, and in floating point otherwise.
+    /// The change back, (Q, q) = (P⁻¹, −P⁻¹p) (ITA 2016 § 1.5.1.3, p. 83).
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] where an exact component of q does not fit; [`Error::OutOfRange`]
-    /// where a floating-point one exceeds the range of `f64` or a non-zero one underflows to zero.
+    /// [`Error::Overflow`] where a component of q does not fit.
     pub fn inverse(&self) -> Result<Self> {
-        let shift = match &self.shift {
-            OriginShift::Exact(p) => OriginShift::Exact(-self.inverse.checked_apply(p)?),
-            OriginShift::Float(p) => {
-                let p = ext(p.components(), "change of coordinates")?;
-                let q = ext_rows(&self.inverse);
-                let mut out = [0.0; N];
-                for (o, row) in out.iter_mut().zip(&q) {
-                    *o = dot_ext(row, &p).neg().to_f64("change of coordinates")?;
-                }
-                OriginShift::Float(Vector::new(out))
-            }
-        };
         Ok(Self {
             linear: self.inverse,
             inverse: self.linear,
-            shift,
+            shift: -self.inverse.checked_apply(&self.shift)?,
         })
     }
 
     /// This change followed by `next`, given in the coordinates this one leads to:
-    /// (P, p) then (P′, p′) is (P·P′, p + P·p′), exact where both shifts are.
+    /// (P, p) then (P′, p′) is (P·P′, p + P·p′).
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] where an exact entry does not fit; [`Error::OutOfRange`] as
-    /// [`inverse`](Self::inverse).
+    /// [`Error::Overflow`] where an entry does not fit.
     pub fn then(&self, next: &Self) -> Result<Self> {
         let linear = self.linear.checked_mul(&next.linear)?;
         let inverse = next.inverse.checked_mul(&self.inverse)?;
-        let shift = match (&self.shift, &next.shift) {
-            (OriginShift::Exact(p), OriginShift::Exact(p2)) => OriginShift::Exact(
-                exact::affine_image(&self.linear, p2, p, "change of coordinates")?,
-            ),
-            (a, b) => {
-                let operation = "change of coordinates";
-                let (p, p2) = (
-                    ext(a.to_f64().components(), operation)?,
-                    ext(b.to_f64().components(), operation)?,
-                );
-                let rows = ext_rows(&self.linear);
-                let mut out = [0.0; N];
-                for i in 0..N {
-                    out[i] = p[i].add(dot_ext(&rows[i], &p2)).to_f64(operation)?;
-                }
-                OriginShift::Float(Vector::new(out))
-            }
-        };
+        let shift = exact::affine_image(
+            &self.linear,
+            &next.shift,
+            &self.shift,
+            "change of coordinates",
+        )?;
         // The product of two matrices that are not singular is not singular.
         Ok(Self {
             linear,
@@ -288,20 +200,13 @@ impl<const N: usize> CoordinateChange<N> {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] where the origin shift is in floating point (use
-    /// [`point_f64`](Self::point_f64)); [`Error::Overflow`] where a component does not fit.
+    /// [`Error::Overflow`] where a component does not fit.
     pub fn point(&self, x: &Vector<Rational, N>) -> Result<Vector<Rational, N>> {
-        let Some(p) = self.shift.exact() else {
-            return Err(Error::InvalidInput {
-                operation: "change of coordinates",
-                reason: "the origin shift is in floating point: an exact point has no exact \
-                         image; use point_f64",
-            });
-        };
-        exact::image_of_difference(&self.inverse, x, p, "change of coordinates")
+        exact::image_of_difference(&self.inverse, x, &self.shift, "change of coordinates")
     }
 
-    /// [`point`](Self::point) in floating point, for either kind of origin shift.
+    /// [`point`](Self::point) in floating point, with p converted per component by
+    /// [`Rational::to_f64`].
     ///
     /// # Errors
     ///
@@ -310,7 +215,7 @@ impl<const N: usize> CoordinateChange<N> {
     pub fn point_f64(&self, x: &Vector<f64, N>) -> Result<Vector<f64, N>> {
         let operation = "change of coordinates";
         let x = ext(x.components(), operation)?;
-        let p = ext(self.shift.to_f64().components(), operation)?;
+        let p = ext(self.shift.map(Rational::to_f64).components(), operation)?;
         let d: [Ext; N] = std::array::from_fn(|j| x[j].sub(p[j]));
         apply(&ext_rows(&self.inverse), &d, operation)
     }
@@ -446,10 +351,7 @@ mod tests {
         )
         .unwrap();
         let both = change.then(&next).unwrap();
-        assert_eq!(
-            both.origin_shift(),
-            &OriginShift::Exact(Vector::new([big, z()]))
-        );
+        assert_eq!(both.origin_shift(), &Vector::new([big, z()]));
     }
 
     #[test]
@@ -519,8 +421,8 @@ mod tests {
 
     #[test]
     fn an_entry_at_an_end_of_its_interval_is_decided_on_the_binary_values() {
-        // symcrys computes the ends of the interval in floating point: it refuses 0.4877 at
-        // 0.0123 and reads 0.7363 at 0.0137 as 3/4.
+        // Ends of the interval computed in floating point would refuse 0.4877 at 0.0123 and read
+        // 0.7363 at 0.0137 as 3/4.
         let f = |entry: f64, tolerance: f64| {
             CoordinateChange::from_f64(
                 &Matrix::new([[entry, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]),
@@ -547,7 +449,7 @@ mod tests {
                 [0.333_333_3, 1.0, 0.0],
                 [-2.0 * third, 0.0, 1.0],
             ],
-            [0.123_4, 0.25, 1e12],
+            [0.75, 0.25, 1e12],
         )
         .unwrap();
         assert_eq!(c.linear_part()[(0, 0)], r(2, 3));
@@ -555,7 +457,11 @@ mod tests {
         assert_eq!(c.linear_part()[(2, 0)], r(-2, 3));
         assert_eq!(
             c.origin_shift(),
-            &OriginShift::Float(Vector::new([0.123_4, 0.25, 1e12]))
+            &Vector::new([
+                r(3, 4),
+                r(1, 4),
+                Rational::integer(1_000_000_000_000).unwrap()
+            ])
         );
         // Integers of P of 10¹² and more are read exactly (#5).
         let big = f(
@@ -611,10 +517,12 @@ mod tests {
         let exact = f(unit, [1e-30, third, 0.25]).unwrap();
         assert_eq!(
             exact.origin_shift(),
-            &OriginShift::Exact(Vector::new([Rational::ZERO, r(1, 3), r(1, 4)]))
+            &Vector::new([Rational::ZERO, r(1, 3), r(1, 4)])
         );
-        let fine = f(unit, [1e-4, 0.0, 0.0]).unwrap();
-        assert_eq!(fine.origin_shift().exact(), None);
+        assert!(matches!(
+            f(unit, [1e-4, 0.0, 0.0]),
+            Err(Error::NotWrittenFraction { .. })
+        ));
         let nan = f(
             [[f64::NAN, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
             [0.0; 3],
@@ -625,17 +533,11 @@ mod tests {
             [f64::INFINITY, 0.0, 0.0],
         );
         assert!(matches!(inf, Err(Error::NotFinite { .. })));
-        // A computed shift with a P whose inverse has the denominator 257: q = −Qp in floating
-        // point.
-        let odd = f(
-            [[257.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
-            [0.123_4, 0.0, 0.0],
-        )
-        .unwrap();
-        assert_eq!(
-            odd.inverse().unwrap().origin_shift(),
-            &OriginShift::Float(Vector::new([-(1.0 / 257.0_f64) * 0.123_4, 0.0, 0.0]))
-        );
+        // A shift that is no fraction written to rounding is refused.
+        assert!(matches!(
+            f(unit, [0.123_4, 0.0, 0.0]),
+            Err(Error::NotWrittenFraction { .. })
+        ));
     }
 
     #[test]
@@ -688,7 +590,7 @@ mod tests {
         assert_eq!(
             p.checked_apply(&x2)
                 .unwrap()
-                .checked_add(c.origin_shift().exact().unwrap())
+                .checked_add(c.origin_shift())
                 .unwrap(),
             x
         );
@@ -727,42 +629,23 @@ mod tests {
     }
 
     #[test]
-    fn a_shift_in_floating_point_changes_points_in_floating_point_only() {
-        // F → P with the computed shift (√2 − 1, √3 − 1, √5 − 2).
-        let h = r(1, 2);
-        let p = Matrix::new([[z(), h, h], [h, z(), h], [h, h, z()]]);
-        let shift = [
-            2.0_f64.sqrt() - 1.0,
-            3.0_f64.sqrt() - 1.0,
-            5.0_f64.sqrt() - 2.0,
-        ];
-        let c = CoordinateChange::with_float_shift(p, Vector::new(shift)).unwrap();
-        let back = c.inverse().unwrap();
-        // q = −Qp with Q = (−1 1 1; 1 −1 1; 1 1 −1), in this order.
-        let [a, b, d] = shift;
-        let q = [-(-a + b + d), -(a - b + d), -(a + b - d)];
-        assert_eq!(back.origin_shift(), &OriginShift::Float(Vector::new(q)));
-        assert!(matches!(
-            c.point(&Vector::zero()),
-            Err(Error::InvalidInput { .. })
-        ));
-        let origin = c.point_f64(&Vector::new(shift)).unwrap();
-        assert!(origin.components().iter().all(|x| x.abs() < 1e-15));
-        // There and back: the composition is the identity up to rounding of the shift.
-        let round = c.then(&back).unwrap();
-        assert_eq!(round.linear_part(), &Matrix::identity());
-        assert!(
-            round
-                .origin_shift()
-                .to_f64()
-                .components()
-                .iter()
-                .all(|x| x.abs() < 1e-15)
+    fn a_computed_shift_is_refused_and_subtracted_from_the_points_by_the_caller() {
+        // F → P with the computed shift (√2 − 1, 0, 0): no change of coordinates.
+        let unit = Matrix::new([[0.0, 0.5, 0.5], [0.5, 0.0, 0.5], [0.5, 0.5, 0.0]]);
+        let computed = 2.0_f64.sqrt() - 1.0;
+        let refused = CoordinateChange::from_f64(
+            &unit,
+            &Vector::new([computed, 0.0, 0.0]),
+            Tolerance::default(),
         );
-        assert!(matches!(
-            CoordinateChange::with_float_shift(p, Vector::new([f64::NAN, 0.0, 0.0])),
-            Err(Error::NotFinite { .. })
-        ));
+        let Err(Error::NotWrittenFraction { value }) = refused else {
+            panic!("{refused:?}")
+        };
+        assert_eq!(value.to_bits(), computed.to_bits());
+        // The change of basis, with the shift subtracted from the point first.
+        let c = CoordinateChange::from_f64(&unit, &Vector::zero(), Tolerance::default()).unwrap();
+        let origin = c.point_f64(&Vector::new([0.0, 0.0, 0.0])).unwrap();
+        assert!(origin.components().iter().all(|x| *x == 0.0));
     }
 
     #[test]
@@ -791,14 +674,12 @@ mod tests {
             ])),
             Err(Error::OutOfRange { .. })
         ));
-        // x − p = 2 · f64::MAX on the way, Q(x − p) = f64::MAX.
+        // Q(x − p) with x − p = f64::MAX + 2⁶² rounded once, then halved.
         let two = Rational::integer(2).unwrap();
-        let c =
-            CoordinateChange::with_float_shift(diag(two, one), Vector::new([-f64::MAX, 0.0, 0.0]))
-                .unwrap();
+        let c = CoordinateChange::new(diag(two, one), Vector::new([-big, z(), z()])).unwrap();
         assert_eq!(
             c.point_f64(&Vector::new([f64::MAX, 0.0, 0.0])).unwrap()[0],
-            f64::MAX
+            f64::MAX / 2.0
         );
         // Planes: (hkl)P with h = 10³⁰⁰ and P₀₀ = 2⁻⁶², then 2⁶² · 2⁻⁶².
         let c = CoordinateChange::of_basis(diag(small, one)).unwrap();
@@ -823,37 +704,22 @@ mod tests {
     }
 
     #[test]
-    fn shifts_read_from_floats_follow_symcrys() {
-        let unit = Matrix::new([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
+    fn shifts_read_from_floats_are_exact_and_their_inverses_decided_on_use() {
         let tolerance = Tolerance::default();
-        // A shift with a fraction and a computed number: in floating point, the fraction snapped.
-        let c = CoordinateChange::from_f64(
-            &unit,
-            &Vector::new([0.333_333_333_3, 0.123_4, 0.0]),
-            tolerance,
-        )
-        .unwrap();
-        let third = 1.0 / 3.0;
-        assert_eq!(
-            c.origin_shift(),
-            &OriginShift::Float(Vector::new([third, 0.123_4, 0.0]))
-        );
-        assert_eq!(
-            c.point_f64(&Vector::zero()).unwrap(),
-            Vector::new([-third, -0.123_4, 0.0])
-        );
-        // An integer shift whose exact inverse shift does not fit stays in floating point.
+        // An integer shift whose inverse shift −Qp = −1.2·10¹⁹ does not fit: the change is read,
+        // its inverse is an overflow.
         let half = Matrix::new([[0.5, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
         let c =
             CoordinateChange::from_f64(&half, &Vector::new([6e18, 0.0, 0.0]), tolerance).unwrap();
         assert_eq!(
             c.origin_shift(),
-            &OriginShift::Float(Vector::new([6e18, 0.0, 0.0]))
+            &Vector::new([
+                Rational::integer(6_000_000_000_000_000_000).unwrap(),
+                z(),
+                z()
+            ])
         );
-        assert_eq!(
-            c.inverse().unwrap().origin_shift(),
-            &OriginShift::Float(Vector::new([-1.2e19, 0.0, 0.0]))
-        );
+        assert!(matches!(c.inverse(), Err(Error::Overflow { .. })));
         // An entry whose fraction within a tolerance far below the internal constants does not
         // fit is no fraction of an admissible denominator.
         let tiny = Matrix::new([[1e-5, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
@@ -866,40 +732,24 @@ mod tests {
     }
 
     #[test]
-    fn floating_point_shifts_compose_and_invert_within_the_range() {
-        let one = Rational::ONE;
-        let small = Rational::new(1, 1 << 62).unwrap();
-        let p = Matrix::new([[small, z(), z()], [z(), one, z()], [z(), z(), one]]);
-        // q = −2⁶² · 10³⁰⁰ exceeds f64::MAX.
-        let c = CoordinateChange::with_float_shift(p, Vector::new([1e300, 0.0, 0.0])).unwrap();
-        assert!(matches!(c.inverse(), Err(Error::OutOfRange { .. })));
-        // Exact then floating point, and floating point then exact: p + P·p′ in floating point.
+    fn changes_compose_with_their_shifts() {
+        // (P, p) then (I, p′) is (P, p + P·p′).
         let h = r(1, 2);
         let f_to_p = Matrix::new([[z(), h, h], [h, z(), h], [h, h, z()]]);
-        let exact = CoordinateChange::new(f_to_p, Vector::new([r(1, 4), z(), z()])).unwrap();
-        let float =
-            CoordinateChange::with_float_shift(Matrix::identity(), Vector::new([0.1, 0.2, 0.3]))
-                .unwrap();
-        let ab = exact.then(&float).unwrap();
-        assert_eq!(ab.linear_part(), &f_to_p);
-        // p + P·p′ = (0.25 + 0.5·0.2 + 0.5·0.3, 0.5·0.1 + 0.5·0.3, 0.5·0.1 + 0.5·0.2), in this order.
-        let expected = [
-            0.25 + (0.0 * 0.1 + 0.5 * 0.2 + 0.5 * 0.3),
-            0.0 + (0.5 * 0.1 + 0.0 * 0.2 + 0.5 * 0.3),
-            0.0 + (0.5 * 0.1 + 0.5 * 0.2 + 0.0 * 0.3),
-        ];
+        let first = CoordinateChange::new(f_to_p, Vector::new([r(1, 4), z(), z()])).unwrap();
+        let second =
+            CoordinateChange::new(Matrix::identity(), Vector::new([r(1, 2), z(), z()])).unwrap();
+        let both = first.then(&second).unwrap();
+        assert_eq!(both.linear_part(), &f_to_p);
         assert_eq!(
-            ab.origin_shift(),
-            &OriginShift::Float(Vector::new(expected))
+            both.origin_shift(),
+            &Vector::new([r(1, 4), r(1, 4), r(1, 4)])
         );
-        let ba = float.then(&exact).unwrap();
-        assert_eq!(
-            ba.origin_shift(),
-            &OriginShift::Float(Vector::new([0.1 + 0.25, 0.2, 0.3]))
-        );
+        let round = both.then(&both.inverse().unwrap()).unwrap();
+        assert_eq!(round, CoordinateChange::identity());
         // A metric that is not symmetric is changed entry by entry.
         let g = Matrix::new([[1.0, 2.0, 0.0], [0.5, 1.0, 0.0], [0.0, 0.0, 1.0]]);
-        let m = exact.metric(&g).unwrap();
+        let m = first.metric(&g).unwrap();
         let pf = f_to_p.map(Rational::to_f64);
         let plain = pf
             .transpose()

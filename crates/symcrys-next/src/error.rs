@@ -71,6 +71,13 @@ pub enum Error {
     /// A change of coordinates with a shift of origin applied to a point operation, which acts
     /// about the origin and is changed by a change of basis only.
     NotChangeOfBasis,
+    /// A component of the origin shift of a change of coordinates given in floating point that is
+    /// no fraction written to rounding: a change is exact, and a shift computed from a structure
+    /// is subtracted from the points by the caller.
+    NotWrittenFraction {
+        /// The component as given.
+        value: f64,
+    },
     /// A tolerance that is not finite, not above 0 or not below the bound of its kind.
     InvalidTolerance {
         /// The tolerance as given.
@@ -357,6 +364,12 @@ impl fmt::Display for Error {
                 "a point operation acts about the origin and is changed by a change of basis \
                  only: this change of coordinates has a shift of origin, which would give the \
                  operation a translation part, of a group with translations",
+            ),
+            Self::NotWrittenFraction { value } => write!(
+                f,
+                "change of coordinates: the component {value:?} of the origin shift is no \
+                 fraction written to rounding (such as 0.25 or 0.3333333333): a change of \
+                 coordinates is exact; subtract a shift computed from a structure from the points"
             ),
             Self::InvalidTolerance { value, kind, bound } => write!(
                 f,

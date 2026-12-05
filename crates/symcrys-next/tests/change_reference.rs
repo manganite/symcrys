@@ -66,10 +66,7 @@ fn the_inverse_pairs_are_those_printed() {
     }
     let ge_te = example(&doc, 3);
     let back = change(&ge_te).inverse().unwrap();
-    assert_eq!(
-        back.origin_shift().exact(),
-        Some(&vector(ge_te.field("q").unwrap()))
-    );
+    assert_eq!(back.origin_shift(), &vector(ge_te.field("q").unwrap()));
     // Example 7: rows of Table 1.5.1.1.
     let table = example(&doc, 7)
         .tables()

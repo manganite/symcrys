@@ -178,7 +178,7 @@ proptest! {
         let changed = point.transformed(&basis).unwrap();
         let affine_changed = affine.transformed(&c).unwrap();
         prop_assert_eq!(changed.linear_part(), affine_changed.linear_part());
-        let moves = c.origin_shift().exact().is_some_and(|p| !p.is_zero());
+        let moves = !c.origin_shift().is_zero();
         prop_assert_eq!(point.transformed(&c).is_err(), moves);
     }
 

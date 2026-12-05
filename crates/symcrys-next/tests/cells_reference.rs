@@ -13,7 +13,7 @@ use symcrys_next::{
     BodyCentredTetragonalCell as Ti, CellChoice, CentredCubicCell as Cubic,
     CentredOrthorhombicCell as Centred, HexagonalCell as Hp, LatticeCell, Matrix, MonoclinicCell,
     OrthorhombicSetting, PrimitiveTetragonalCell as Tp, Rational, RhombohedralCell as Hr,
-    RhombohedralSetting, TripleHexagonalCell, UniqueAxis, Vector, cell_transformation,
+    RhombohedralSetting, TripleHexagonalCell, UniqueAxis, cell_transformation,
 };
 
 /// A fraction of the test's own, numerator and denominator in lowest terms.
@@ -283,10 +283,7 @@ fn every_printed_row_is_the_change_between_its_cells() {
                 &exact(&row.p),
                 "row {n}: {from:?} → {to:?}"
             );
-            assert_eq!(
-                forward.origin_shift().exact().map(Vector::is_zero),
-                Some(true)
-            );
+            assert!(forward.origin_shift().is_zero());
             let back = cell_transformation(to, from).unwrap();
             assert_eq!(
                 back.linear_part(),

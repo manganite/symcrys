@@ -15,7 +15,7 @@ pub use cells::{
     PlaneBravaisLattice, PrimitiveTetragonalCell, RhombohedralCell, RhombohedralSetting,
     TripleHexagonalCell, UniqueAxis, cell_transformation,
 };
-pub use change::{CoordinateChange, OriginShift};
+pub use change::CoordinateChange;
 pub use coordinates::{CoordinateDoublet, CoordinateTriplet, Coordinates};
 pub use restrictions::{CellAngle, CellParameter, CellRestrictions};
 pub(crate) mod indices;

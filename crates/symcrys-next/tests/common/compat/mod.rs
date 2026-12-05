@@ -224,7 +224,7 @@ pub fn change_of_coordinates<const N: usize, T: TimeReversal>(
     let mut out = json!({
         "inverse": {
             "linearPart": rows(back.linear_part().map(Rational::to_f64).rows()),
-            "originShift": back.origin_shift().to_f64().components().to_vec(),
+            "originShift": back.origin_shift().map(Rational::to_f64).components().to_vec(),
         },
     });
     let maps: [(&str, Changed<N>); 3] = [
@@ -277,9 +277,7 @@ fn changed_operation<const N: usize, T: TimeReversal>(
         &Vector::new(translation),
         Tolerance::default(),
     )?;
-    let symcrys_next::OriginShift::Exact(exact) = read.origin_shift() else {
-        return Err(not_compared());
-    };
+    let exact = read.origin_shift();
     let op = AffineOp::new(w, *exact, reversal(o)?)?;
     let changed = op.transformed(change)?;
     let mut v = json!({

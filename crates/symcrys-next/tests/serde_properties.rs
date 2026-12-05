@@ -100,13 +100,9 @@ proptest! {
     fn a_change_of_coordinates_is_read_back(
         rows in [[rational(), rational()], [rational(), rational()]],
         exact in [rational(), rational()],
-        float in [float(), float()],
     ) {
         let p = Matrix::new(rows);
         if let Ok(change) = CoordinateChange::new(p, Vector::new(exact)) {
-            prop_assert_eq!(read_back(&change), change);
-        }
-        if let Ok(change) = CoordinateChange::with_float_shift(p, Vector::new(float)) {
             prop_assert_eq!(read_back(&change), change);
         }
     }
