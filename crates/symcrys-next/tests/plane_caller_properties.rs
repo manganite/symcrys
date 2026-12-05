@@ -86,7 +86,7 @@ proptest! {
         if linear == Matrix::identity() && p == Vector::zero() {
             prop_assert!(identity);
         }
-        let shift = found.change().origin_shift().exact().unwrap();
+        let shift = found.change().origin_shift();
         prop_assert!(shift.components().iter().all(|c| *c >= Rational::ZERO && *c < Rational::integer(1).unwrap()));
     }
 

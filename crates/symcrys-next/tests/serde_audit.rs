@@ -325,14 +325,12 @@ fn cells_and_changes_of_coordinates_are_read_back_or_refused() {
     let json = round_trip(&exact);
     // A matrix is the list of its rows.
     assert_eq!(json["linear_part"], json!([["1", "1/2"], ["0", "1"]]));
-    assert_eq!(json["origin_shift"], json!({"exact": ["1/2", "0"]}));
-    let float = CoordinateChange::with_float_shift(p, Vector::new([0.25, -0.5])).expect("P");
-    round_trip(&float);
+    assert_eq!(json["origin_shift"], json!(["1/2", "0"]));
     refused::<CoordinateChange<2>>(
         "no such inverse",
         json!({
             "linear_part": [["1", "1"], ["1", "1"]],
-            "origin_shift": {"exact": ["0", "0"]},
+            "origin_shift": ["0", "0"],
         }),
     );
 }

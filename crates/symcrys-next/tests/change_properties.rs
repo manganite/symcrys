@@ -101,8 +101,8 @@ proptest! {
         prop_assert_eq!(ab.then(&c).unwrap(), a.then(&b.then(&c).unwrap()).unwrap());
         prop_assert_eq!(ab.inverse().unwrap(), b.inverse().unwrap().then(&inverse).unwrap());
         // The new origin p, in the new coordinates, is the origin: Q·p + q = 0.
-        let back = inverse.linear_part().checked_apply(a.origin_shift().exact().unwrap()).unwrap();
-        prop_assert!(back.checked_add(inverse.origin_shift().exact().unwrap()).unwrap().is_zero());
+        let back = inverse.linear_part().checked_apply(a.origin_shift()).unwrap();
+        prop_assert!(back.checked_add(inverse.origin_shift()).unwrap().is_zero());
     }
 
     #[test]
@@ -115,14 +115,21 @@ proptest! {
         let change = match CoordinateChange::from_f64(&Matrix::new(p), &Vector::new(shift), Tolerance::default()) {
             Ok(change) => change,
             Err(e) => {
-                // The entries are fractions of small denominators: only a singular P is refused.
-                prop_assert!(matches!(e, Error::Singular { .. }), "{e:?}");
+                // The entries are fractions of small denominators: only a singular P is refused,
+                // and a shift that is no fraction written to rounding.
+                let written = |x: f64| [0.0, 0.25, -0.5, 1.0 / 3.0, -2.0 / 3.0].contains(&x);
+                prop_assert!(
+                    matches!(e, Error::Singular { .. })
+                        || matches!(e, Error::NotWrittenFraction { value, .. } if !written(value)),
+                    "{e:?}"
+                );
                 return Ok(());
             }
         };
+        prop_assert!(shift.iter().all(|&x| [0.0, 0.25, -0.5, 1.0 / 3.0, -2.0 / 3.0].contains(&x)));
         // P as the change reads it: each entry the fraction it is written to.
         let pf = *change.linear_part().map(Rational::to_f64).rows();
-        let origin = *change.origin_shift().to_f64().components();
+        let origin = *change.origin_shift().map(Rational::to_f64).components();
         let q = plain::inverse(&pf);
         let h = h.map(f64::from);
         let g = [[1.0, 0.2, 0.0], [0.2, 2.0, 0.3], [0.0, 0.3, 3.0]];

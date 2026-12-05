@@ -205,7 +205,7 @@ fn the_origin_found_is_the_least_of_those_the_basis_admits() {
                     .find(|&p| carries(&group, key, linear, p))
                     .expect("the shift made is on the grid");
                 assert_eq!(
-                    found.change().origin_shift().exact(),
+                    Some(found.change().origin_shift()),
                     Some(&least),
                     "{key:?} {p0:?}"
                 );
@@ -234,7 +234,7 @@ fn an_origin_of_a_large_denominator_is_found_where_other_candidates_do_not_fit()
             assert_eq!(found.key(), key);
             let least = Vector::new([Rational::new((d - 1) / 2, d).unwrap(), Rational::ZERO]);
             assert_eq!(
-                found.change().origin_shift().exact(),
+                Some(found.change().origin_shift()),
                 Some(&least),
                 "{key:?} {d}"
             );

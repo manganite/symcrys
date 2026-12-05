@@ -173,7 +173,7 @@ impl AffineGroup<2> {
     /// assert_eq!(found.setting(), None);
     /// // The translation (1/2, 0) maps p2mg onto itself, so the least origin is (1/4, 0).
     /// let least = Vector::new([Rational::new(1, 4)?, Rational::ZERO]);
-    /// assert_eq!(found.change().origin_shift().exact(), Some(&least));
+    /// assert_eq!(found.change().origin_shift(), &least);
     /// # Ok::<(), symcrys_next::Error>(())
     /// ```
     ///

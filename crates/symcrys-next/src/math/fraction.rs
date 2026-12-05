@@ -3,7 +3,7 @@
 
 use super::Rational;
 use super::integer::fit_i64;
-use super::wide::Wide1152;
+use super::wide::{BigInt, Wide1152};
 use crate::error::{Error, Result};
 use crate::tolerances::{
     CONTINUED_FRACTION_QUOTIENTS, DENOMINATOR_BOUND_SLACK, DENOMINATOR_CAP, EXACT_DENOMINATOR,
@@ -136,19 +136,24 @@ pub(crate) fn written_fraction(x: f64) -> Option<Rational> {
         .filter(|f| f.denom() <= EXACT_DENOMINATOR)
 }
 
-/// The largest denominator q with q · q · `tolerance` · q ≤ 1 + [`DENOMINATOR_BOUND_SLACK`], the
-/// products rounded in this order (q converts to an `f64` exactly up to 2⁵³, rounded beyond), at
-/// most 2⁶².
+/// The largest denominator q with q³ · `tolerance` ≤ 1 + [`DENOMINATOR_BOUND_SLACK`], decided
+/// exactly on the binary values of the tolerance and the bound, at most 2⁶².
 /// A number without a fraction (cos 30°) meets a fraction with a denominator of at most Q within
 /// the tolerance with a chance of about Q² · tolerance; with Q = tolerance^(−1/3) that chance is
 /// tolerance^(1/3), about 2 % at 10⁻⁵ (Q = 46).
-#[allow(clippy::cast_precision_loss)]
 pub(crate) fn largest_denominator(tolerance: f64) -> i64 {
+    let (tm, te) = binary(tolerance);
+    let (bm, be) = binary(1.0 + DENOMINATOR_BOUND_SLACK);
+    // q³ · tm · 2^te ≤ bm · 2^be, both sides scaled to integers by the smaller exponent.
+    let low = te.min(be);
+    let shift = |e: i32| u32::try_from(e - low).expect("the difference of two exponents");
+    let bound = BigInt::from_i64(bm).shl(shift(be));
     let allows = |q: i64| {
-        let q = q as f64;
-        q * q * tolerance * q <= 1.0 + DENOMINATOR_BOUND_SLACK
+        let q = BigInt::from_i64(q);
+        let left = q.mul(&q).mul(&q).mul(&BigInt::from_i64(tm)).shl(shift(te));
+        left <= bound
     };
-    // The predicate is monotonic in q: each rounded product is.
+    // The predicate is monotonic in q.
     let (mut lo, mut hi) = (1_i64, DENOMINATOR_CAP);
     if allows(hi) {
         return hi;
@@ -162,6 +167,18 @@ pub(crate) fn largest_denominator(tolerance: f64) -> i64 {
         }
     }
     lo
+}
+
+/// A positive finite `x` as m · 2^e with an integer m below 2⁵³.
+fn binary(x: f64) -> (i64, i32) {
+    let bits = x.to_bits();
+    let exponent = i32::try_from((bits >> 52) & 0x7ff).expect("eleven bits");
+    let fraction = i64::try_from(bits & ((1 << 52) - 1)).expect("52 bits");
+    if exponent == 0 {
+        (fraction, -1074)
+    } else {
+        (fraction | (1 << 52), exponent - 1075)
+    }
 }
 
 #[cfg(test)]

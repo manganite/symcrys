@@ -316,14 +316,10 @@ impl<'de, const N: usize> Deserialize<'de> for CoordinateChange<N> {
         #[serde(deny_unknown_fields)]
         struct Raw<const N: usize> {
             linear_part: Matrix<Rational, N>,
-            origin_shift: crate::lattice::OriginShift<N>,
+            origin_shift: Vector<Rational, N>,
         }
         let raw = Raw::<N>::deserialize(deserializer)?;
-        match raw.origin_shift {
-            crate::lattice::OriginShift::Exact(p) => Self::new(raw.linear_part, p),
-            crate::lattice::OriginShift::Float(p) => Self::with_float_shift(raw.linear_part, p),
-        }
-        .map_err(de::Error::custom)
+        Self::new(raw.linear_part, raw.origin_shift).map_err(de::Error::custom)
     }
 }
 

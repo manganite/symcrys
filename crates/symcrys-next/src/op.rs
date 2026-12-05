@@ -13,7 +13,7 @@ use std::fmt::Debug;
 use std::hash::Hash;
 
 use crate::error::{Error, Result};
-use crate::lattice::{CoordinateChange, OriginShift};
+use crate::lattice::CoordinateChange;
 use crate::math::exact;
 use crate::math::matrix::assert_small;
 use crate::math::{Ext, Matrix, Rational, Vector, dot_ext, ext};
@@ -389,13 +389,13 @@ impl<const N: usize, T: TimeReversal> PointOp<N, T> {
     ///
     /// # Errors
     ///
-    /// [`Error::NotChangeOfBasis`] where the change has a shift of origin (in floating point or a
-    /// non-zero exact one); [`Error::InvalidInput`] where W′ is not an integer matrix: P is then no
-    /// change between bases of a lattice that the operation keeps;
+    /// [`Error::NotChangeOfBasis`] where the change has a shift of origin;
+    /// [`Error::InvalidInput`] where W′ is not an integer matrix: P is then no change between
+    /// bases of a lattice that the operation keeps;
     /// [`Error::Overflow`] where an entry of W′ does not fit, which is decided after whether W′ is
     /// an integer matrix. Every value on the way is exact.
     pub fn transformed(&self, change: &CoordinateChange<N>) -> Result<Self> {
-        if change.origin_shift().exact().is_none_or(|p| !p.is_zero()) {
+        if !change.origin_shift().is_zero() {
             return Err(Error::NotChangeOfBasis);
         }
         Ok(SymOp {
@@ -413,19 +413,12 @@ impl<const N: usize, T: TimeReversal> AffineOp<N, T> {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] where the origin shift is in floating point (the change of an
-    /// operation is exact), and where W′ is not an integer matrix: P is then no change between
+    /// [`Error::InvalidInput`] where W′ is not an integer matrix: P is then no change between
     /// bases of a lattice that the operation keeps; [`Error::Overflow`] where an entry of W′ or w′
     /// does not fit, which is decided after whether W′ is an integer matrix. Every value on the way
     /// (P⁻¹W, (W − I)p) is exact.
     pub fn transformed(&self, change: &CoordinateChange<N>) -> Result<Self> {
-        let OriginShift::Exact(p) = change.origin_shift() else {
-            return Err(Error::InvalidInput {
-                operation: OPERATION,
-                reason: "the change of an operation is exact and needs an exact origin shift; \
-                         this change of coordinates has one in floating point",
-            });
-        };
+        let p = change.origin_shift();
         let linear = self.changed_linear_part(change)?;
         let w = self.linear.to_rational()?;
         let translation = exact::shifted_translation(
@@ -728,17 +721,6 @@ mod tests {
             four.transformed(&swap_basis).unwrap(),
             point_op([[0, 1, 0], [-1, 0, 0], [0, 0, 1]])
         );
-        // A floating-point shift is refused.
-        let float = CoordinateChange::with_float_shift(
-            Matrix::identity(),
-            Vector::new([2.0_f64.sqrt() - 1.0, 0.0, 0.0]),
-        )
-        .unwrap();
-        assert!(matches!(
-            affine_two.transformed(&float),
-            Err(Error::InvalidInput { .. })
-        ));
-        assert_eq!(two.transformed(&float), Err(Error::NotChangeOfBasis));
         // In one and two dimensions: the reflection of the line under the doubled cell, and the
         // fourfold rotation of the plane in the basis (b, a), whose sense turns; both refuse an
         // origin shift.
