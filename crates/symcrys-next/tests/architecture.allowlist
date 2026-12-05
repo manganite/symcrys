@@ -1,20 +1,22 @@
 # The allowlist of tests/architecture.rs: check path count kind reason.
 # permanent: the mathematical reason; how an entry is added is a rule of CLAUDE.md.
-# temporary: the item of the plan that removes the entry; none is added after the first list.
+# temporary: the item of the plan (#100) that removes the entry, first word of the reason.
+# Items 2.7 and 2.8 and the wording of 2.1 marked as proposed are not yet in the plan.
 
-# Permanent: code whose mathematics belongs to one dimension or one family.
-fixed-impl catalogue/forms.rs 4 permanent the names of the crystal forms of two and three dimensions (vocabulary)
-fixed-impl lattice/cell.rs 4 permanent the parameters of a cell: a, b, c, α, β, γ in three dimensions and a, b, γ in two
-fixed-size lattice/cell.rs 2 permanent the parameters of a cell: a, b, c, α, β, γ in three dimensions and a, b, γ in two
-fixed-size lattice/cells.rs 25 permanent the cells of the 14 Bravais lattices of three dimensions and the changes between them (ITA 2016 Table 1.5.1.1)
-fixed-size catalogue/point/data.rs 18 permanent the selected generators of the crystal classes, matrices of three dimensions (data)
-fixed-size catalogue/plane/data.rs 3 permanent the selected generators and centrings of the plane groups, of two dimensions (data)
-fixed-size catalogue/frieze.rs 5 permanent the selected generators and asymmetric units of the frieze groups, of two dimensions (data)
-fixed-size tensor/voigt.rs 2 permanent Voigt's notation of tensors of three dimensions (ITC Vol. D § 1.1.4.10)
-fixed-size notation/point.rs 3 permanent the Hermann–Mauguin symbols of the crystal classes, along the symmetry directions of three dimensions (ITA 2016 Table 2.1.3.1)
-fixed-impl notation/descriptions.rs 1 permanent the text form of the descriptions of operations of two dimensions, which ITA prints differently from those of three
+# Permanent.
+fixed-dimension catalogue/forms.rs 4 permanent the names of the crystal forms of two and three dimensions (vocabulary)
+fixed-dimension catalogue/frieze.rs 19 permanent the frieze groups, a family of two dimensions: their data, operations and group
+fixed-dimension catalogue/magnetic_point.rs 7 permanent the magnetic point groups of three dimensions: their operations and group
+fixed-dimension catalogue/plane.rs 14 permanent the plane groups, a family of two dimensions: their data, centrings, operations and group
+fixed-dimension catalogue/plane/data.rs 9 permanent the selected generators and centrings of the plane groups, of two dimensions (data)
+fixed-dimension catalogue/point.rs 8 permanent the crystal classes, a family of three dimensions: their operations, group and derived settings
+fixed-dimension catalogue/point/data.rs 22 permanent the selected generators of the crystal classes, matrices of three dimensions (data)
+fixed-dimension lattice/cell.rs 10 permanent the parameters of a cell: a, b, c, α, β, γ in three dimensions and a, b, γ in two
+fixed-dimension lattice/cells.rs 24 permanent the cells of the 14 Bravais lattices of three dimensions and the changes between them (ITA 2016 Table 1.5.1.1)
+fixed-dimension lattice/mod.rs 1 permanent the cells of the 14 Bravais lattices of three dimensions (re-export)
+fixed-dimension tensor/voigt.rs 7 permanent Voigt's notation of tensors of three dimensions (ITC Vol. D § 1.1.4.10)
 
-# Temporary: removed by the item of the plan named (#100).
+# Temporary.
 symcrys analysis/distances.rs 1 temporary 0.3
 symcrys analysis/elements/plane.rs 1 temporary 0.3
 symcrys analysis/forms.rs 1 temporary 0.3
@@ -39,57 +41,66 @@ symcrys tensor/form.rs 2 temporary 0.3
 symcrys tensor/property.rs 3 temporary 0.3
 symcrys tensor/spec.rs 1 temporary 0.3
 symcrys tensor/value.rs 1 temporary 0.3
-
-fixed-size analysis/elements.rs 6 temporary 1.1
-fixed-size catalogue/point.rs 5 temporary 1.1
-fixed-size op.rs 3 temporary 1.1
-fixed-impl op.rs 1 temporary 1.1
-
-point-to-affine op.rs 1 temporary 1.2
+fixed-dimension analysis/descriptions.rs 2 temporary 1.1
+fixed-dimension analysis/elements.rs 11 temporary 1.1
+fixed-dimension op.rs 4 temporary 1.1
 point-to-affine notation/plane.rs 1 temporary 1.2
-
-fixed-size analysis/orbits/caller.rs 40 temporary 1.3
-fixed-impl analysis/orbits/caller.rs 9 temporary 1.3
-fixed-size analysis/orbits/plane.rs 21 temporary 1.3
-fixed-impl analysis/orbits/plane.rs 4 temporary 1.3
+point-to-affine op.rs 2 temporary 1.2
 family-module analysis/orbits/plane.rs 1 temporary 1.3
-
-fixed-size cartesian/directions.rs 8 temporary 1.4
-fixed-size cartesian/frame.rs 4 temporary 1.4
-fixed-size cartesian/group.rs 7 temporary 1.4
-fixed-size cartesian/ideal.rs 2 temporary 1.4
-fixed-size cartesian/operation.rs 15 temporary 1.4
-fixed-size cartesian/orthogonal.rs 3 temporary 1.4
-fixed-size cartesian/sites.rs 5 temporary 1.4
-fixed-size serde.rs 1 temporary 1.4
-
+fixed-dimension analysis/orbits/caller.rs 74 temporary 1.3
+fixed-dimension analysis/orbits/plane.rs 38 temporary 1.3
+fixed-dimension cartesian/directions.rs 13 temporary 1.4
+fixed-dimension cartesian/frame.rs 8 temporary 1.4
+fixed-dimension cartesian/group.rs 8 temporary 1.4
+fixed-dimension cartesian/ideal.rs 14 temporary 1.4
+fixed-dimension cartesian/operation.rs 15 temporary 1.4
+fixed-dimension cartesian/orthogonal.rs 3 temporary 1.4
+fixed-dimension cartesian/sites.rs 5 temporary 1.4
+fixed-dimension serde.rs 2 temporary 1.4
 symcrys lattice/change.rs 1 temporary 1.5
-
-fixed-size catalogue/plane.rs 11 temporary 2.1
-fixed-size analysis/forms/plane.rs 12 temporary 2.1
 family-module analysis/forms/plane.rs 1 temporary 2.1
-fixed-size analysis/wyckoff.rs 30 temporary 2.1
-
-fixed-size catalogue/plane/cell.rs 1 temporary 2.7 (proposed: the restrictions on a cell from its holohedry, generic in N)
-
-fixed-size analysis/descriptions/plane.rs 14 temporary 4.1
-fixed-impl analysis/descriptions/plane.rs 2 temporary 4.1
+fixed-dimension analysis/forms/plane.rs 21 temporary 2.1
+fixed-dimension analysis/orbits.rs 2 temporary 2.1
+fixed-dimension analysis/wyckoff.rs 47 temporary 2.1
+fixed-dimension catalogue/plane.rs 13 temporary 2.1
+fixed-dimension catalogue/point.rs 7 temporary 2.1 (proposed wording: the point groups of every dimension and their properties from algorithms generic in N)
+family-type analysis/asymmetric_unit.rs 5 temporary 2.6
+family-type analysis/descriptions.rs 5 temporary 2.6
+family-type analysis/descriptions/plane.rs 7 temporary 2.6
+family-type analysis/distances.rs 12 temporary 2.6
+family-type analysis/elements/plane.rs 6 temporary 2.6
+family-type analysis/forms.rs 19 temporary 2.6
+family-type analysis/forms/plane.rs 5 temporary 2.6
+family-type analysis/identification.rs 42 temporary 2.6
+family-type analysis/orbits.rs 4 temporary 2.6
+family-type analysis/orbits/caller.rs 10 temporary 2.6
+family-type analysis/orbits/plane.rs 33 temporary 2.6
+family-type analysis/symmetry_elements.rs 6 temporary 2.6
+family-type analysis/wyckoff.rs 35 temporary 2.6
+family-type analysis/wyckoff/plane.rs 15 temporary 2.6
+family-type cartesian/frame.rs 5 temporary 2.6
+family-type cartesian/group.rs 13 temporary 2.6
+family-type cartesian/sites.rs 5 temporary 2.6
+family-type tensor/form.rs 9 temporary 2.6
+fixed-dimension catalogue/plane/cell.rs 1 temporary 2.7 (proposed) the restrictions on a cell from its holohedry, generic in N
+fixed-dimension lattice/cells.rs 5 temporary 2.7 (proposed) the primitive cell from the centring vectors, generic in N
+fixed-dimension lattice/coordinates.rs 3 temporary 2.8 (proposed) the letters and names of coordinates per dimension as data
+fixed-dimension lattice/mod.rs 1 temporary 2.8 (proposed) the letters and names of coordinates per dimension as data
+fixed-dimension notation/descriptions.rs 1 temporary 2.8 (proposed) one reading of descriptions, the print conventions per dimension as data
+fixed-dimension notation/plane.rs 4 temporary 2.8 (proposed) the symbols along generic symmetry directions, the print conventions per dimension as data
+fixed-dimension notation/point.rs 4 temporary 2.8 (proposed) the symbols along generic symmetry directions, the print conventions per dimension as data
+fixed-dimension plane.rs 1 temporary 2.8 (proposed) the letters and names of coordinates per dimension as data
 family-module analysis/descriptions/plane.rs 1 temporary 4.1
-
-fixed-size analysis/distances.rs 42 temporary 4.2
-fixed-size analysis/elements/plane.rs 20 temporary 4.2
+fixed-dimension analysis/descriptions/plane.rs 26 temporary 4.1
 family-module analysis/elements/plane.rs 1 temporary 4.2
-fixed-size analysis/symmetry_elements.rs 11 temporary 4.2
-fixed-size analysis/wyckoff/plane.rs 11 temporary 4.2
 family-module analysis/wyckoff/plane.rs 1 temporary 4.2
-fixed-size analysis/asymmetric_unit.rs 4 temporary 4.2
-fixed-impl analysis/asymmetric_unit.rs 1 temporary 4.2
-
-fixed-size analysis/forms.rs 40 temporary 4.3
-
-fixed-size analysis/identification.rs 16 temporary 4.4
-fixed-impl analysis/identification.rs 1 temporary 4.4
-
+fixed-dimension analysis/asymmetric_unit.rs 10 temporary 4.2
+fixed-dimension analysis/distances.rs 53 temporary 4.2
+fixed-dimension analysis/elements/plane.rs 25 temporary 4.2
+fixed-dimension analysis/symmetry_elements.rs 14 temporary 4.2
+fixed-dimension analysis/wyckoff/plane.rs 27 temporary 4.2
+fixed-dimension analysis/forms.rs 43 temporary 4.3
+fixed-dimension analysis/identification.rs 23 temporary 4.4
+fixed-dimension lattice/indices.rs 2 temporary 5.1
 symcrys lattice/indices.rs 1 temporary 5.1
-
-fixed-size catalogue/magnetic_point.rs 3 temporary 6.1
+fixed-dimension catalogue/magnetic_point.rs 8 temporary 6.1
