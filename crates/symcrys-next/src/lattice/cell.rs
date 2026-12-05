@@ -72,7 +72,8 @@ pub struct PlaneCellParameters {
 
 impl PlaneCellParameters {
     /// The lattice of the cell of the plane: a along x, b at the angle γ from it with y > 0;
-    /// a = (a, 0), b = (b cos γ, b sin γ).
+    /// a = (a, 0), b = (b cos γ, b sin γ): the section z = 0 of the frame of a cell of space
+    /// with α = β = 90° ([`CellParameters::lattice`]).
     ///
     /// # Errors
     ///
@@ -157,6 +158,10 @@ impl CellParameters {
     /// q = (cos α − cos β cos γ)/sin γ, whose z component is c·V/(abc)/sin γ. Where α = γ = 90°,
     /// c is c (cos β, 0, sin β) with the sine and cosine of β, and where α = β = 90° it is
     /// (0, 0, c), exactly.
+    ///
+    /// This is the Cartesian system of ITC Vol. B, 3rd ed. (2008), § 1.1.5.2, eqs.
+    /// (1.1.5.12)–(1.1.5.14), p. 8, with the vector a of the direct lattice along e₁ and the
+    /// vector c* of the reciprocal lattice along e₂: x = e₁, y = −e₃, z = e₂.
     ///
     /// # Errors
     ///
