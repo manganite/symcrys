@@ -520,19 +520,12 @@ impl<L: Law> Group<L> {
                 reason: "the elements given are not a subgroup",
             });
         }
-        let mut covered = vec![false; self.order()];
-        let mut representatives = Vec::new();
-        for g in 0..self.order() {
-            if covered[g] {
-                continue;
-            }
-            let g = u16::try_from(g).expect("indices are u16");
-            representatives.push(g);
-            for &h in subgroup {
-                covered[usize::from(self.product(g, h)?)] = true;
-            }
-        }
-        Ok(representatives)
+        let index = |i: usize| u16::try_from(i).expect("indices are u16");
+        let subgroup: Vec<usize> = subgroup.iter().map(|&h| usize::from(h)).collect();
+        let cosets = action::cosets(self.order(), &subgroup, |a, b| {
+            self.product(index(a), index(b)).map(usize::from)
+        })?;
+        Ok(cosets.into_iter().map(|(g, _)| index(g)).collect())
     }
 
     /// The indices of the elements that map `x` onto itself under `act`, in order: the stabiliser

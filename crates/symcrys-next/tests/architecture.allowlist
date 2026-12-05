@@ -535,6 +535,7 @@ fixed-dimension analysis/orbits.rs temporary 2.1
     pub fn orbit<D: Direction<2>>(self, direction: D) -> Result<Vec<OrbitEntry<D>>> {
 
 fixed-dimension analysis/wyckoff.rs temporary 2.1
+    let t = CoordinateTriplet::from_linear(image);
     use crate::lattice::{CoordinateTriplet, Coordinates, Hkl};
     const REPRESENTATIVE_VALUES: [i64; 3] = [3, 2, 1];
     pub(super) type Basis = Vec<[i64; 3]>;
@@ -574,8 +575,6 @@ fixed-dimension analysis/wyckoff.rs temporary 2.1
     let ops: Vec<[[i64; 3]; 3]> = setting.operations().iter().map(rows).collect();
     let point_exceptions: Vec<Basis> = listed(&conventions.first_points, setting)
     let face_exceptions: Vec<Basis> = listed(&conventions.first_faces, setting)
-    let mut coordinates: Vec<CoordinateTriplet> = Vec::new();
-    let t = CoordinateTriplet::from_linear(image);
     let site: Vec<[[i64; 3]; 3]> =
     let equations: Vec<[i64; 3]> = site.iter().flat_map(transpose_minus_identity).collect();
     let printed: Vec<Basis> = special_rows(from, conventions)

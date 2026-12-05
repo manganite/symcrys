@@ -203,9 +203,9 @@ fn rows(setting: Setting<PlanePointGroup>) -> Rows {
             .linear
             .checked_apply(&Vector::new([1, 1]))
             .expect(SMALL);
-        let site: Vec<usize> = (0..ops.len())
-            .filter(|&j| ops[j].linear_part().checked_apply(&direction) == Ok(direction))
-            .collect();
+        let Ok(site) = action::stabiliser(ops, |op| {
+            Ok::<_, Infallible>(op.linear_part().checked_apply(&direction) == Ok(direction))
+        });
         // The edges fixed by the stabiliser of the first direction, and their images: the
         // stabiliser of g·e is g·stab(e)·g⁻¹, so these are the edges fixed by the stabiliser of
         // some direction of the position.

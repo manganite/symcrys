@@ -140,9 +140,11 @@ impl<T: TimeReversal> CartesianGroup<T> {
         projectors
             .into_iter()
             .map(|p| {
-                let fixing = (0..ops.len())
-                    .filter(|&i| distance(&mul(ops[i].matrix().rows(), &p), &p) < FIXED_SPACE_MATCH)
-                    .collect();
+                let Ok(fixing) = action::stabiliser(ops, |op| {
+                    Ok::<_, Infallible>(
+                        distance(&mul(op.matrix().rows(), &p), &p) < FIXED_SPACE_MATCH,
+                    )
+                });
                 (p, fixing)
             })
             .collect()
@@ -265,8 +267,11 @@ impl<T: TimeReversal> CartesianGroup<T> {
         });
         Ok(cosets
             .into_iter()
-            .map(|coset| {
-                let image = apply(ops[coset[0]].matrix().rows(), site.direction.components());
+            .map(|(representative, coset)| {
+                let image = apply(
+                    ops[representative].matrix().rows(),
+                    site.direction.components(),
+                );
                 CartesianOrbitEntry {
                     image: Vector::new(image)
                         .normalize()

@@ -68,8 +68,12 @@ pub(crate) fn images<E, X: PartialEq, F>(
 
 /// The left cosets gH of the subgroup H with indices `subgroup` in a group of `order` elements
 /// whose product of the elements a and b is `product(a, b)`: one per element g that lies in no
-/// coset before, in the order of the elements, each ascending. The orbit of x under the action is
-/// then one image g·x per coset, for its first element g.
+/// coset before, in the order of the elements, given with g and its elements ascending. The
+/// orbit of x is then one image g·x per coset. This is the path where images can be compared only
+/// within a tolerance, which is not transitive, and wherever the image is computed once per coset.
+///
+/// `subgroup` must be a subgroup, the stabiliser of x for an orbit: then the cosets partition the
+/// group.
 ///
 /// # Errors
 ///
@@ -78,7 +82,8 @@ pub(crate) fn cosets<F>(
     order: usize,
     subgroup: &[usize],
     mut product: impl FnMut(usize, usize) -> Result<usize, F>,
-) -> Result<Vec<Vec<usize>>, F> {
+) -> Result<Vec<(usize, Vec<usize>)>, F> {
+    debug_assert!(!subgroup.is_empty(), "a subgroup holds the identity");
     let mut done = vec![false; order];
     let mut out = Vec::new();
     for g in 0..order {
@@ -94,7 +99,7 @@ pub(crate) fn cosets<F>(
         for &k in &coset {
             done[k] = true;
         }
-        out.push(coset);
+        out.push((g, coset));
     }
     Ok(out)
 }

@@ -375,9 +375,8 @@ impl Sets {
             let least = orbit.iter().map(|e| line_key(e, t)).min().expect(first);
             (representative, Order::Line(least))
         };
-        let site: Vec<usize> = (0..self.ops.len())
-            .filter(|&i| representative.is_fixed_by(&self.ops[i], t).expect(DATA))
-            .collect();
+        let site =
+            action::stabiliser(self.ops, |op| representative.is_fixed_by(op, t)).expect(DATA);
         Special {
             multiplicity: self.ops.len() / site.len(),
             order,

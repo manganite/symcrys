@@ -393,10 +393,10 @@ fn direction_character(site: &[[[i64; 3]; 3]], d: [i64; 3]) -> String {
             .det()
             .expect("an operation of a class has determinant ±1")
     };
-    let n = site
-        .iter()
-        .filter(|w| det(w) == 1 && apply(w, d) == d)
-        .count();
+    let Ok(rotations) = action::stabiliser(site, |w| {
+        Ok::<_, Infallible>(det(w) == 1 && apply(w, d) == d)
+    });
+    let n = rotations.len();
     if n >= 2 {
         n.to_string()
     } else if site
@@ -551,14 +551,11 @@ fn special_rows(setting: Setting<CrystalClass>, conventions: &Conventions) -> Ve
                     .clone()
             });
             let m = coordinate_matrix(&first);
-            let mut coordinates: Vec<CoordinateTriplet> = Vec::new();
-            for w in &ops {
+            let Ok(coordinates) = action::images(&ops, |w| {
                 let image = Matrix::new(*w).checked_mul(&Matrix::new(m)).expect(SMALL);
                 let t = CoordinateTriplet::from_linear(image);
-                if !coordinates.contains(&t) {
-                    coordinates.push(t);
-                }
-            }
+                Ok::<_, Infallible>(t)
+            });
             let site: Vec<[[i64; 3]; 3]> =
                 stabiliser(&ops, &first).iter().map(|&i| ops[i]).collect();
             let equations: Vec<[i64; 3]> = site.iter().flat_map(transpose_minus_identity).collect();

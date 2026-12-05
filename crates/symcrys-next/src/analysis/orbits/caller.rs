@@ -654,7 +654,10 @@ pub(crate) fn place(
                 // The operations that fix the point set onto a line are those that fix the line,
                 // unless the point is a rotation point; then that point is a candidate of its own,
                 // at most as far, with the same operations, and the choice is the same.
-                let count = ops.iter().filter(|op| fixes(op, &on, translations)).count();
+                let Ok(fixing) = action::stabiliser(ops, |op| {
+                    Ok::<_, std::convert::Infallible>(fixes(op, &on, translations))
+                });
+                let count = fixing.len();
                 candidates.push((count, d, on));
             }
         }
@@ -725,9 +728,13 @@ pub(crate) fn orbit<P>(
         g.product(index(a), index(b)).map(usize::from)
     })?
     .into_iter()
-    .map(|coset| {
+    .map(|(representative, coset)| {
         Ok(OrbitEntry {
-            image: convert(&image(&g.elements()[coset[0]], &found.point, translations))?,
+            image: convert(&image(
+                &g.elements()[representative],
+                &found.point,
+                translations,
+            ))?,
             operations: coset,
         })
     })

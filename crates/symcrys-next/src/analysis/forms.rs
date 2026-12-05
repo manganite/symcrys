@@ -453,10 +453,10 @@ fn mirror_axis(group: &[Matrix<Rational, 3>], f: [i64; 3]) -> u8 {
             })
             .find(|v: &Vector<Rational, 3>| v.components().iter().any(|x| !x.is_zero()))
             .expect("a reflection is not the identity");
-        let order = group
-            .iter()
-            .filter(|r| r.det().expect(SMALL).signum() > 0 && image(r, &v) == v)
-            .count();
+        let Ok(rotations) = action::stabiliser(group, |r| {
+            Ok::<_, Infallible>(r.det().expect(SMALL).signum() > 0 && image(r, &v) == v)
+        });
+        let order = rotations.len();
         axis = axis.max(u8::try_from(order).expect("a rotation has order at most 6"));
     }
     axis

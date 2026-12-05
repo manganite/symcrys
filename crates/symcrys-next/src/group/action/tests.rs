@@ -13,14 +13,25 @@ fn check<const N: usize>(ops: &[PointOp<N>], x: [i64; N]) -> usize {
     };
     let h = stabiliser(ops, |op| Ok::<_, crate::Error>(act(op)? == x)).unwrap();
     let o = orbit(ops, act).unwrap();
-    // |G| = |orbit| · |H|; the elements onto the first image are H; each entry is a coset gH.
+    // |G| = |orbit| · |H|; the elements onto the first image are H; each element of an entry maps
+    // x onto its image.
     assert_eq!(ops.len(), o.len() * h.len());
     assert_eq!(o[0], (x, h.clone()));
+    for (image, elements) in &o {
+        assert!(elements.iter().all(|&i| act(&ops[i]).unwrap() == *image));
+    }
     let product = |a: usize, b: usize| {
         let ab = ops[a].compose(&ops[b]).unwrap();
         Ok::<_, crate::Error>(ops.iter().position(|op| *op == ab).unwrap())
     };
-    let by_cosets = cosets(ops.len(), &h, product).unwrap();
+    let by_cosets: Vec<Vec<usize>> = cosets(ops.len(), &h, product)
+        .unwrap()
+        .into_iter()
+        .map(|(g, coset)| {
+            assert_eq!(coset[0], g);
+            coset
+        })
+        .collect();
     let by_images: Vec<Vec<usize>> = o.iter().map(|(_, c)| c.clone()).collect();
     assert_eq!(by_cosets, by_images);
     assert_eq!(images(ops, act).unwrap().len(), o.len());
@@ -39,6 +50,7 @@ fn orbits_and_stabilisers_of_directions_in_one_two_and_three_dimensions() {
     // [10] has the mirror normal to [01] as its site symmetry: 4 directions; [11] likewise; [12]
     // is general: 8.
     assert_eq!(check(square.operations(), [1, 0]), 4);
+    assert_eq!(check(square.operations(), [1, 1]), 4);
     assert_eq!(check(square.operations(), [1, 2]), 8);
     let cubic = CrystalClass::MBar3M.default_setting();
     assert_eq!(check(cubic.operations(), [0, 0, 1]), 6);
