@@ -1,30 +1,30 @@
 //! An operation given as an orthogonal Cartesian matrix, with time reversal, and its description.
 
-use crate::analysis::classification::rotation_order_of_trace;
+use crate::analysis::classification::{order_of_angle, rotation_order_of_trace};
 use crate::analysis::{OperationKind, Sense};
 use crate::error::{Error, Result};
 use crate::math::{Matrix, Vector};
 use crate::op::{NonMagnetic, TimeReversal, reverses};
 use crate::tolerances::{EPSILON, Operations, TRACE_FACTOR, Tolerance};
 
-/// A point operation as an orthogonal matrix in a right-handed orthonormal frame, acting on column
-/// vectors, with its time reversal: as a caller gives the operations of a crystal, for instance of
-/// a distorted one, with rounding errors.
+/// A point operation of N-dimensional space as an orthogonal matrix in a right-handed orthonormal
+/// frame, acting on column vectors, with its time reversal: as a caller gives the operations of a
+/// crystal, for instance of a distorted one, with rounding errors.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[must_use]
-pub struct CartesianOp<T: TimeReversal = NonMagnetic> {
-    matrix: Matrix<f64, 3>,
+pub struct CartesianOp<const N: usize, T: TimeReversal = NonMagnetic> {
+    matrix: Matrix<f64, N>,
     time_reversal: T,
 }
 
-impl<T: TimeReversal> CartesianOp<T> {
+impl<const N: usize, T: TimeReversal> CartesianOp<N, T> {
     /// The operation of a matrix, with time reversal. Whether the matrix is orthogonal is checked
     /// where it is used, within the tolerance given there.
     ///
     /// # Errors
     ///
     /// [`Error::NotFinite`] for an entry that is not finite.
-    pub fn new(matrix: impl Into<Matrix<f64, 3>>, time_reversal: T) -> Result<Self> {
+    pub fn new(matrix: impl Into<Matrix<f64, N>>, time_reversal: T) -> Result<Self> {
         let matrix = matrix.into();
         if !matrix.is_finite() {
             return Err(Error::NotFinite {
@@ -39,7 +39,7 @@ impl<T: TimeReversal> CartesianOp<T> {
 
     /// The matrix.
     #[must_use]
-    pub const fn matrix(&self) -> &Matrix<f64, 3> {
+    pub const fn matrix(&self) -> &Matrix<f64, N> {
         &self.matrix
     }
 
@@ -57,20 +57,21 @@ impl<T: TimeReversal> CartesianOp<T> {
     /// The operation described as ITA names it: kind, n, the axis (rotation or rotoinversion axis,
     /// mirror normal) as a Cartesian unit vector whose first component of magnitude at least the
     /// tolerance (at least `EPSILON`), in the order x, y, z, is positive, and for n ≥ 3 the sense
-    /// about that axis (`docs/conventions.md`, "Axes of operations"). The
-    /// axis is not named by a lattice direction: the operation need not belong to a lattice. An
-    /// error names the operation as operation 0.
+    /// about that axis (`docs/conventions.md`, "Axes of operations"), in the plane, where a
+    /// rotation has no axis, the sense that turns x towards y. The axis is not named by a lattice
+    /// direction: the operation need not belong to a lattice. An error names the operation as
+    /// operation 0.
     ///
     /// # Errors
     ///
     /// [`Error::NotOrthogonal`] for a matrix that is not orthogonal within the tolerance (at
     /// least `EPSILON`); [`Error::NotCrystallographic`] for one that is no rotation by 360°/n,
-    /// n = 1, 2, 3, 4, 6, about its axis, nor the product of one with the inversion, within three
-    /// times the tolerance per entry.
+    /// n = 1, 2, 3, 4, 6, about its fixed space, nor a reflection, nor, in odd dimension, the
+    /// product of such a rotation with the inversion, within three times the tolerance per entry.
     pub fn describe(
         &self,
         tolerance: Tolerance<Operations>,
-    ) -> Result<CartesianOperationDescription> {
+    ) -> Result<CartesianOperationDescription<N>> {
         describe(self, 0, tolerance)
     }
 }
@@ -80,134 +81,150 @@ impl<T: TimeReversal> CartesianOp<T> {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
-pub struct CartesianOperationDescription {
+pub struct CartesianOperationDescription<const N: usize> {
     /// The kind.
     pub kind: OperationKind,
     /// The n of n or n̄: 1 for the identity and the inversion, 2 for a reflection.
     pub n: u8,
     /// The axis of a rotation or rotoinversion, the normal of a reflection, its first component
-    /// of magnitude at least the tolerance positive; none for the identity and the inversion.
-    pub axis: Option<Vector<f64, 3>>,
-    /// The sense for n ≥ 3, about [`axis`](Self::axis).
+    /// of magnitude at least the tolerance positive; none for the identity, the inversion and a
+    /// rotation of the plane.
+    pub axis: Option<Vector<f64, N>>,
+    /// The sense for n ≥ 3, about [`axis`](Self::axis), or in the plane.
     pub sense: Option<Sense>,
     /// Whether the operation is combined with time reversal.
     pub reverses_time: bool,
 }
 
-pub(crate) type Rows = [[f64; 3]; 3];
-
-pub(crate) const IDENTITY: Rows = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
-
-pub(crate) fn mul(a: &Rows, b: &Rows) -> Rows {
-    std::array::from_fn(|i| {
-        std::array::from_fn(|j| a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j])
-    })
+/// Whether the determinant of a matrix of the size of an orthogonal one is positive.
+pub(crate) fn is_proper<const N: usize>(m: &Matrix<f64, N>) -> bool {
+    m.rounded_det() > 0.0
 }
 
-pub(crate) fn transpose(a: &Rows) -> Rows {
-    std::array::from_fn(|i| std::array::from_fn(|j| a[j][i]))
-}
-
-pub(crate) fn det(m: &Rows) -> f64 {
-    m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
-        - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
-        + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
-}
-
-pub(crate) fn trace(m: &Rows) -> f64 {
-    m[0][0] + m[1][1] + m[2][2]
-}
-
-/// The largest difference of an entry; `NaN` where an entry is not a number.
-pub(crate) fn distance(a: &Rows, b: &Rows) -> f64 {
-    let mut d = 0.0_f64;
-    for (x, y) in a.iter().flatten().zip(b.iter().flatten()) {
-        let e = (x - y).abs();
-        if e.is_nan() {
-            return e;
-        }
-        d = d.max(e);
+/// The mean of the powers rᵏ, k = 0, …, `order` − 1, of an element of a group in which r has the
+/// order `order`: the projector onto the fixed space of r.
+pub(crate) fn projector<const N: usize>(r: &Matrix<f64, N>, order: usize) -> Matrix<f64, N> {
+    let mut sum = Matrix::zero();
+    let mut power = Matrix::identity();
+    for _ in 0..order {
+        sum = sum.rounded_add(&power);
+        power = power.rounded_mul(r);
     }
-    d
+    #[allow(clippy::cast_precision_loss)]
+    let weight = 1.0 / order as f64;
+    sum.rounded_scale(weight)
 }
 
-/// The rotation part det(m)·m.
-pub(crate) fn rotation_part(m: &Rows) -> (bool, Rows) {
-    let proper = det(m) > 0.0;
-    (proper, if proper { *m } else { m.map(|r| r.map(|x| -x)) })
+/// The determinant of the matrix whose columns are `columns`; zero where they are not N.
+fn det_of_columns<const N: usize>(columns: &[Vector<f64, N>]) -> f64 {
+    if columns.len() != N {
+        return 0.0;
+    }
+    let m: Matrix<f64, N> = Matrix::new(std::array::from_fn(|r| {
+        std::array::from_fn(|c| columns[c][r])
+    }));
+    m.rounded_det()
 }
 
-/// The axis of a rotation of order n ≥ 2: for n = 2 the longest column of r + 1, of rank 1; else
-/// the axial vector (r − rᵀ)/2, sin θ times the axis, so that the rotation turns by +θ about it.
-pub(crate) fn rotation_axis(r: &Rows, n: u8) -> [f64; 3] {
-    let v = if n == 2 {
-        // The first of the longest columns.
-        let columns: [[f64; 3]; 3] = std::array::from_fn(|j| {
-            std::array::from_fn(|i| r[i][j] + if i == j { 1.0 } else { 0.0 })
-        });
-        let mut best = [0.0; 3];
-        for column in columns {
-            if norm_squared(&column) > norm_squared(&best) {
-                best = column;
-            }
+/// The vector n with nᵢ = det(v₁, …, v_{N−1}, eᵢ) for the N − 1 vectors vₖ given: normal to them,
+/// of the length of the volume they span, with det(v₁, …, v_{N−1}, n) ≥ 0; in three dimensions
+/// the cross product v₁ × v₂. Zero where they are not N − 1.
+pub(crate) fn normal_of<const N: usize>(vectors: &[Vector<f64, N>]) -> Vector<f64, N> {
+    Vector::new(std::array::from_fn(|i| {
+        let columns: Vec<Vector<f64, N>> =
+            vectors.iter().copied().chain([basis_vector(i)]).collect();
+        det_of_columns(&columns)
+    }))
+}
+
+/// The basis vector `e_j`.
+fn basis_vector<const N: usize>(j: usize) -> Vector<f64, N> {
+    Vector::new(std::array::from_fn(|i| if i == j { 1.0 } else { 0.0 }))
+}
+
+/// The unit vector along the longest column of `m`, the first of them; none for a zero matrix.
+fn longest_column<const N: usize>(m: &Matrix<f64, N>) -> Option<Vector<f64, N>> {
+    let mut best = Vector::zero();
+    let mut length = 0.0;
+    for j in 0..N {
+        let column = m.column(j);
+        let squared = column.rounded_dot(&column);
+        if squared > length {
+            (best, length) = (column, squared);
         }
-        best
-    } else {
-        axial(r)
-    };
-    unit(v)
+    }
+    best.normalize().ok()
 }
 
-pub(crate) fn axial(r: &Rows) -> [f64; 3] {
-    [
-        (r[2][1] - r[1][2]) / 2.0,
-        (r[0][2] - r[2][0]) / 2.0,
-        (r[1][0] - r[0][1]) / 2.0,
-    ]
+/// The axis of a rotation `r` of order n ≥ 2, its fixed space: the image of the projector of its
+/// powers, along the longest column of the projector, as a unit vector; none where the projector
+/// has rank 0 (its trace, the dimension of the fixed space, below 1/2), as for a rotation of the
+/// plane.
+pub(crate) fn rotation_axis<const N: usize>(r: &Matrix<f64, N>, n: u8) -> Option<Vector<f64, N>> {
+    let p = projector(r, usize::from(n));
+    if p.rounded_trace() < 0.5 {
+        return None;
+    }
+    longest_column(&p)
 }
 
-fn norm_squared(v: &[f64; 3]) -> f64 {
-    v[0] * v[0] + v[1] * v[1] + v[2] * v[2]
+/// Whether a rotation `r` of order n ≥ 3 turns by +360°/n about `axis` (ITA 2016 § 1.4.2.1,
+/// p. 50), that is where det(axis, v, rv) > 0 in a right-handed frame, and in the plane, without
+/// an axis, det(v, rv) > 0; v is the basis vector for which that determinant is largest in
+/// magnitude, the first of them.
+pub(crate) fn turns_plus<const N: usize>(
+    r: &Matrix<f64, N>,
+    axis: Option<&Vector<f64, N>>,
+) -> bool {
+    let mut best = 0.0_f64;
+    for j in 0..N {
+        let v = basis_vector(j);
+        let columns: Vec<Vector<f64, N>> =
+            axis.into_iter().copied().chain([v, r.column(j)]).collect();
+        let d = det_of_columns(&columns);
+        if d.abs() > best.abs() {
+            best = d;
+        }
+    }
+    best > 0.0
 }
 
-/// The unit vector along a vector of length of the order 1.
-pub(crate) fn unit(v: [f64; 3]) -> [f64; 3] {
-    let n = Vector::new(v)
-        .norm()
-        .expect("an axis of an orthogonal matrix has a length of the order 1");
-    v.map(|x| x / n)
-}
-
-pub(crate) fn dot(a: &[f64; 3], b: &[f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-pub(crate) fn cross(a: &[f64; 3], b: &[f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-
-/// The rotation by 360°/n (n = 2, 3, 4, 6) about a unit axis, with the sense given: Rodrigues'
-/// formula with the exact cosine and sine of the angle.
-pub(crate) fn rotation_about(axis: &[f64; 3], n: u8, plus: bool) -> Rows {
-    let half_sqrt_3 = 3.0_f64.sqrt() / 2.0;
-    let (c, s) = match n {
-        2 => (-1.0, 0.0),
-        3 => (-0.5, half_sqrt_3),
-        4 => (0.0, 1.0),
-        _ => (0.5, half_sqrt_3),
-    };
+/// The rotation by 360°/n (n = 2, 3, 4, 6) about a unit axis, or in the plane without one, with
+/// the sense given: c·δᵢⱼ + aᵢaⱼ·(1 − c) + s·Jᵢⱼ with the exact cosine c and sine s of the angle
+/// and J the turn by +90° about the axis, whose column j is [`normal_of`] a and eⱼ
+/// (Jᵢⱼ = det(a, eⱼ, eᵢ), and det(eⱼ, eᵢ) in the plane): Rodrigues' formula in three dimensions.
+/// With s = 0 (n = 2) it is 2aaᵀ − 1 in any dimension.
+pub(crate) fn rotation_about<const N: usize>(
+    axis: Option<&Vector<f64, N>>,
+    n: u8,
+    plus: bool,
+) -> Matrix<f64, N> {
+    // 2 cos θ for θ = 360°/n, the τ whose order is n; c and s exact, sin θ = √(1 − cos²θ)
+    // correctly rounded.
+    let tau = (-2..=2)
+        .find(|&t| order_of_angle(t) == Some(n))
+        .expect("a crystallographic order");
+    #[allow(clippy::cast_precision_loss)]
+    let c = tau as f64 / 2.0;
+    let s = (1.0 - c * c).sqrt();
     let s = if plus { s } else { -s };
-    let [x, y, z] = *axis;
     let k = 1.0 - c;
-    [
-        [c + x * x * k, x * y * k - z * s, x * z * k + y * s],
-        [y * x * k + z * s, c + y * y * k, y * z * k - x * s],
-        [z * x * k - y * s, z * y * k + x * s, c + z * z * k],
-    ]
+    let a = axis.copied().unwrap_or_else(Vector::zero);
+    // The columns of J: the images of the basis vectors under the turn; none needed for s = 0.
+    let turns: Option<[Vector<f64, N>; N]> = (s != 0.0).then(|| {
+        std::array::from_fn(|j| {
+            let vectors: Vec<Vector<f64, N>> =
+                axis.into_iter().copied().chain([basis_vector(j)]).collect();
+            normal_of(&vectors)
+        })
+    });
+    Matrix::new(std::array::from_fn(|i| {
+        std::array::from_fn(|j| {
+            let diagonal = if i == j { c } else { 0.0 };
+            let turn = turns.as_ref().map_or(0.0, |t| s * t[j][i]);
+            diagonal + a[i] * a[j] * k + turn
+        })
+    }))
 }
 
 /// The tolerance at least that of `EPSILON`.
@@ -216,7 +233,11 @@ pub(crate) fn at_least_epsilon(tolerance: Tolerance<Operations>) -> f64 {
 }
 
 /// Refuses a matrix that is not orthogonal within the tolerance (at least `EPSILON`).
-pub(crate) fn check_orthogonal(m: &Matrix<f64, 3>, index: usize, tolerance: f64) -> Result<()> {
+pub(crate) fn check_orthogonal<const N: usize>(
+    m: &Matrix<f64, N>,
+    index: usize,
+    tolerance: f64,
+) -> Result<()> {
     let deviation = m.orthogonality_defect();
     if deviation < tolerance {
         Ok(())
@@ -225,58 +246,91 @@ pub(crate) fn check_orthogonal(m: &Matrix<f64, 3>, index: usize, tolerance: f64)
     }
 }
 
-/// The description of operation `index` of a list.
-pub(crate) fn describe<T: TimeReversal>(
-    op: &CartesianOp<T>,
+/// The axis made unique: its first component of magnitude at least `t` positive.
+fn signed_axis<const N: usize>(axis: Vector<f64, N>, t: f64) -> Vector<f64, N> {
+    if axis
+        .components()
+        .iter()
+        .find(|x| x.abs() >= t)
+        .is_some_and(|&x| x < 0.0)
+    {
+        axis.map(|x| -x + 0.0)
+    } else {
+        axis
+    }
+}
+
+/// The description of operation `index` of a list: a reflection where the matrix is improper and
+/// its trace that of a hyperplane (N − 2); otherwise its rotation part, the matrix itself where it
+/// is proper and its negation in odd dimension, is a rotation of the order its trace gives, about
+/// its fixed space, as `classify` decides it for an integer matrix.
+pub(crate) fn describe<const N: usize, T: TimeReversal>(
+    op: &CartesianOp<N, T>,
     index: usize,
     tolerance: Tolerance<Operations>,
-) -> Result<CartesianOperationDescription> {
+) -> Result<CartesianOperationDescription<N>> {
     let t = at_least_epsilon(tolerance);
     check_orthogonal(&op.matrix, index, t)?;
     let bound = TRACE_FACTOR * t;
-    let (proper, r) = rotation_part(op.matrix.rows());
-    let n = rotation_order_of_trace(&Matrix::new(r), bound)
-        .map_err(|deviation| Error::NotCrystallographic { index, deviation })?;
     let reverses_time = op.reverses_time();
-    let near = |ideal: &Rows| {
-        let deviation = distance(&r, ideal);
+    let not_crystallographic = |deviation| Error::NotCrystallographic { index, deviation };
+    let near = |r: &Matrix<f64, N>, ideal: &Matrix<f64, N>| {
+        let deviation = r.max_deviation(ideal);
         if deviation < bound {
             Ok(())
         } else {
-            Err(Error::NotCrystallographic { index, deviation })
+            Err(not_crystallographic(deviation))
         }
     };
-    if n == 1 {
-        near(&IDENTITY)?;
-        return Ok(CartesianOperationDescription {
-            kind: if proper {
-                OperationKind::Identity
-            } else {
-                OperationKind::Inversion
-            },
-            n: 1,
-            axis: None,
-            sense: None,
-            reverses_time,
-        });
-    }
-    let mut axis = rotation_axis(&r, n);
-    // The first component of magnitude at least the tolerance positive.
-    if axis.iter().find(|x| x.abs() >= t).is_some_and(|&x| x < 0.0) {
-        axis = axis.map(|x| -x + 0.0);
-    }
-    let plus = n == 2 || dot(&axial(&r), &axis) > 0.0;
-    near(&rotation_about(&axis, n, plus))?;
-    let kind = match (proper, n) {
-        (true, _) => OperationKind::Rotation,
-        (false, 2) => OperationKind::Reflection,
-        (false, _) => OperationKind::Rotoinversion,
-    };
-    Ok(CartesianOperationDescription {
+    let description = |kind, n, axis, sense| CartesianOperationDescription {
         kind,
         n,
-        axis: Some(Vector::new(axis)),
-        sense: (n >= 3).then_some(if plus { Sense::Plus } else { Sense::Minus }),
+        axis,
+        sense,
         reverses_time,
-    })
+    };
+    let proper = is_proper(&op.matrix);
+    #[allow(clippy::cast_precision_loss)]
+    let hyperplane = N as f64 - 2.0;
+    let off = (op.matrix.rounded_trace() - hyperplane).abs();
+    if !proper && off <= bound {
+        // A reflection, whose normal spans the image of 1 − R, and −R = 2aaᵀ − 1.
+        let normal =
+            longest_column(&Matrix::identity().rounded_sub(&op.matrix)).map(|a| signed_axis(a, t));
+        let r = -op.matrix;
+        near(&r, &rotation_about(normal.as_ref(), 2, true))?;
+        return Ok(description(OperationKind::Reflection, 2, normal, None));
+    }
+    let r = if proper {
+        op.matrix
+    } else if N % 2 == 1 {
+        -op.matrix
+    } else {
+        // An improper operation of even dimension that is no reflection.
+        return Err(not_crystallographic(off));
+    };
+    let n = rotation_order_of_trace(&r, bound).map_err(not_crystallographic)?;
+    if n == 1 {
+        near(&r, &Matrix::identity())?;
+        let kind = if proper {
+            OperationKind::Identity
+        } else {
+            OperationKind::Inversion
+        };
+        return Ok(description(kind, 1, None, None));
+    }
+    let axis = rotation_axis(&r, n).map(|a| signed_axis(a, t));
+    let plus = n == 2 || turns_plus(&r, axis.as_ref());
+    near(&r, &rotation_about(axis.as_ref(), n, plus))?;
+    let kind = if proper {
+        OperationKind::Rotation
+    } else {
+        OperationKind::Rotoinversion
+    };
+    Ok(description(
+        kind,
+        n,
+        axis,
+        (n >= 3).then_some(if plus { Sense::Plus } else { Sense::Minus }),
+    ))
 }

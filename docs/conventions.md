@@ -178,14 +178,19 @@ the order of the further settings, are the crate's.
 
 - **Operations of a setting.** The axis of a rotation or rotoinversion, and the normal of a
   reflection, carry the sign of its Seitz symbol (ITA § 1.4.2, Tables 1.4.2.1–1.4.2.5,
-  pp. 52–53); the sense of a rotation of order 3 or more refers to that axis. In the plane the
+  pp. 52–53); the sense of a rotation of order 3 or more refers to that axis. A rotation of the
+  plane has no axis; its sense `+` turns a towards b. In the plane the
   normal of a reflection line is the shortest integer vector along the image of W − I with its
   first non-zero component positive, which gives every printed Seitz symbol of the plane (`m10`,
   `m12`, `m1-1`; Tables 1.4.2.4, 1.4.2.5, p. 53). In a hexagonal basis it is no perpendicular to
   the line: the line along [10] has the normal [12].
 - **Cartesian operations of a caller.** Without a lattice there is no Seitz symbol; the axis is a
   unit vector whose first component of magnitude at least the tolerance (at least `EPSILON`), in
-  the order x, y, z, is positive, and the sense refers to it. This rule is the crate's.
+  the order x, y, z, is positive, and the sense refers to it. A rotation of the plane has no axis:
+  its sense is `+` where it turns x towards y, as a towards b in a lattice of the plane. These
+  rules are the crate's.
+- **One dimension.** The operation −1 is the reflection m, with the normal [1], whose point group
+  is m (the point groups of one dimension are 1 and m). This rule is the crate's.
 
 ## Indices
 
@@ -408,8 +413,9 @@ those printed there.
   `symmetric-*-pair`, `symmetric-pairs-exchangeable` after `symmetric-pairs`); where neither
   implies the other, symmetric before antisymmetric and the first pair before the last. This gives
   the order of the names above.
-- **Components** are numbered by the flat index i₁·3ⁿ⁻¹ + … + iₙ with x, y, z = 0, 1, 2, the first
-  index varying slowest (xyz of rank 3 is 5), a numbering of the crate.
+- **Components** of a tensor of rank n in N dimensions are numbered by the flat index
+  i₁·Nⁿ⁻¹ + … + iₙ in base N, with x, y, z = 0, 1, 2, the first index varying slowest (in three
+  dimensions xyz of rank 3 is 5), a numbering of the crate.
 - **A form** is the space of allowed tensors as the rows of a basis in reduced row echelon form,
   one row per free parameter. The parameter of a row is its pivot, the lowest component that is
   independent of those before it. This rule is the crate's: the tables of ITC Vol. D name the

@@ -479,7 +479,7 @@ fn cases() -> Vec<Case> {
             label: "CartesianGroup::new + tensor_form(m-3m rounded to 6 decimals, piezoelectric)",
             setup: || {
                 use symcrys_next::TensorProperty;
-                let ops: Vec<symcrys_next::CartesianOp> = CrystalClass::MBar3M
+                let ops: Vec<symcrys_next::CartesianOp<3>> = CrystalClass::MBar3M
                     .default_setting()
                     .cartesian_operations()
                     .iter()
@@ -508,7 +508,7 @@ fn cases() -> Vec<Case> {
             group: "Groups of a caller",
             label: "CartesianGroup::new + point_group(m-3m rounded to 6 decimals)",
             setup: || {
-                let ops: Vec<symcrys_next::CartesianOp> = CrystalClass::MBar3M
+                let ops: Vec<symcrys_next::CartesianOp<3>> = CrystalClass::MBar3M
                     .default_setting()
                     .cartesian_operations()
                     .iter()
@@ -631,7 +631,7 @@ fn rotation_case(k: i32) -> Box<dyn FnMut()> {
         .map(f64::from)
         .map(|n| ((1.7 * n + 0.3).sin() + 0.1 * n) * 2f64.powi(k))
         .collect();
-    let tensor = Tensor::new(spec, components, Tolerance::default()).expect("a tensor");
+    let tensor = Tensor::<3>::new(spec, components, Tolerance::default()).expect("a tensor");
     let (s, c) = 0.7_f64.sin_cos();
     let rotation = OrthogonalMatrix::new(
         [

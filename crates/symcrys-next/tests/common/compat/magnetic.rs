@@ -298,7 +298,10 @@ fn time_reversal(o: &Value, optional: bool) -> Result<Magnetic, Answer> {
 
 /// A caller's Cartesian operations with their time reversal, `false` where it is absent and
 /// `optional` holds.
-fn cartesian_operations(v: &Value, optional: bool) -> Result<Vec<CartesianOp<Magnetic>>, Answer> {
+fn cartesian_operations(
+    v: &Value,
+    optional: bool,
+) -> Result<Vec<CartesianOp<3, Magnetic>>, Answer> {
     list(v)?
         .iter()
         .map(|o| {
@@ -310,7 +313,7 @@ fn cartesian_operations(v: &Value, optional: bool) -> Result<Vec<CartesianOp<Mag
 
 /// The group of a caller's operations, each with its time reversal, made with the tolerance of
 /// the options.
-fn group(operations: &Value, options: &Value) -> Result<CartesianGroup<Magnetic>, Answer> {
+fn group(operations: &Value, options: &Value) -> Result<CartesianGroup<3, Magnetic>, Answer> {
     Ok(CartesianGroup::new(
         &cartesian_operations(operations, false)?,
         tolerance(options)?,
@@ -507,7 +510,7 @@ fn to_voigt(t: &Value, s: &Value, options: &Value) -> Reply {
 }
 
 fn to_voigt_with(t: &Value, spec: TensorSpec, options: &Value, factors: &[VoigtFactor]) -> Reply {
-    let t = Tensor::new(
+    let t = Tensor::<3>::new(
         spec,
         list(t)?
             .iter()
@@ -523,7 +526,7 @@ fn from_voigt(v: &Value, s: &Value, options: &Value) -> Reply {
 }
 
 fn from_voigt_with(v: &Value, spec: TensorSpec, options: &Value, factors: &[VoigtFactor]) -> Reply {
-    let t = Tensor::from_voigt(spec, &voigt(v)?, factors, tolerance(options)?)?;
+    let t = Tensor::<3>::from_voigt(spec, &voigt(v)?, factors, tolerance(options)?)?;
     Ok(json!(t.components()))
 }
 

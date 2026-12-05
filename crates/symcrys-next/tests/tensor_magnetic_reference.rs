@@ -406,7 +406,8 @@ fn the_piezomagnetic_tensor_in_voigt_notation_has_the_printed_matrices() {
         form(o, property)
             .into_iter()
             .map(|row| {
-                let t = Tensor::new(property.spec().spec(), row, Tolerance::default()).unwrap();
+                let t =
+                    Tensor::<3>::new(property.spec().spec(), row, Tolerance::default()).unwrap();
                 match t.to_voigt(factors).unwrap() {
                     Voigt::ThreeBySix(m) => m.concat(),
                     other => panic!("not 3 × 6: {other:?}"),

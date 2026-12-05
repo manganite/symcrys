@@ -411,7 +411,7 @@ fn time_reversal<T: TimeReversal, E: de::Error>(flag: Option<bool>) -> Result<T,
     }
 }
 
-impl<T: TimeReversal> Serialize for CartesianOp<T> {
+impl<const N: usize, T: TimeReversal> Serialize for CartesianOp<N, T> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let magnetic = is_magnetic::<T>();
         let mut s = serializer.serialize_struct("CartesianOp", 1 + usize::from(magnetic))?;
@@ -423,16 +423,16 @@ impl<T: TimeReversal> Serialize for CartesianOp<T> {
     }
 }
 
-impl<'de, T: TimeReversal> Deserialize<'de> for CartesianOp<T> {
+impl<'de, const N: usize, T: TimeReversal> Deserialize<'de> for CartesianOp<N, T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
-        struct Raw {
-            matrix: Matrix<f64, 3>,
+        struct Raw<const N: usize> {
+            matrix: Matrix<f64, N>,
             #[serde(default, deserialize_with = "present")]
             time_reversal: Option<bool>,
         }
-        let raw = Raw::deserialize(deserializer)?;
+        let raw = Raw::<N>::deserialize(deserializer)?;
         let time_reversal = time_reversal::<T, D::Error>(raw.time_reversal)?;
         Self::new(raw.matrix, time_reversal).map_err(de::Error::custom)
     }
@@ -453,7 +453,7 @@ impl<'de, const N: usize> Deserialize<'de> for AffineGroup<N> {
     }
 }
 
-impl<T: TimeReversal> Serialize for CartesianGroup<T> {
+impl<const N: usize, T: TimeReversal> Serialize for CartesianGroup<N, T> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut s = serializer.serialize_struct("CartesianGroup", 2)?;
         s.serialize_field("operations", self.operations())?;
@@ -462,28 +462,28 @@ impl<T: TimeReversal> Serialize for CartesianGroup<T> {
     }
 }
 
-impl<'de, T: TimeReversal> Deserialize<'de> for CartesianGroup<T> {
+impl<'de, const N: usize, T: TimeReversal> Deserialize<'de> for CartesianGroup<N, T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields, bound = "")]
-        struct Raw<T: TimeReversal> {
-            operations: Vec<CartesianOp<T>>,
+        struct Raw<const N: usize, T: TimeReversal> {
+            operations: Vec<CartesianOp<N, T>>,
             tolerance: Tolerance<Operations>,
         }
-        let raw = Raw::<T>::deserialize(deserializer)?;
+        let raw = Raw::<N, T>::deserialize(deserializer)?;
         Self::new(&raw.operations, raw.tolerance).map_err(de::Error::custom)
     }
 }
 
-impl Serialize for OrthogonalMatrix {
+impl<const N: usize> Serialize for OrthogonalMatrix<N> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         self.matrix().serialize(serializer)
     }
 }
 
-impl<'de> Deserialize<'de> for OrthogonalMatrix {
+impl<'de, const N: usize> Deserialize<'de> for OrthogonalMatrix<N> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let matrix = Matrix::<f64, 3>::deserialize(deserializer)?;
+        let matrix = Matrix::<f64, N>::deserialize(deserializer)?;
         Self::new(matrix, Tolerance::widest()).map_err(de::Error::custom)
     }
 }
@@ -536,7 +536,7 @@ impl<'de> Deserialize<'de> for MagneticTensorSpec {
     }
 }
 
-impl Serialize for Tensor {
+impl<const N: usize> Serialize for Tensor<N> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut s = serializer.serialize_struct("Tensor", 2)?;
         s.serialize_field("spec", &self.spec())?;
@@ -545,7 +545,7 @@ impl Serialize for Tensor {
     }
 }
 
-impl<'de> Deserialize<'de> for Tensor {
+impl<'de, const N: usize> Deserialize<'de> for Tensor<N> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]

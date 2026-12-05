@@ -1,11 +1,10 @@
 //! A caller's Cartesian operations as a group: checked, closed and made exact once, then
 //! identified with a point group of the catalogue, its setting and its orientation.
 
-use super::directions::operator_norm;
 use super::ideal::{close, idealise, same_within};
 use super::operation::{
-    CartesianOp, CartesianOperationDescription, Rows, at_least_epsilon, axial, check_orthogonal,
-    cross, describe, det, distance, dot, mul, rotation_axis, rotation_part, trace, transpose, unit,
+    CartesianOp, CartesianOperationDescription, at_least_epsilon, check_orthogonal, describe,
+    is_proper, normal_of, rotation_axis, turns_plus,
 };
 use crate::analysis::classification::rotation_order_of_trace;
 use std::any::Any;
@@ -15,7 +14,7 @@ use std::sync::OnceLock;
 
 use crate::catalogue::{CatalogueKey, CrystalClass, MagneticPointGroup, Setting};
 use crate::error::Result;
-use crate::math::Matrix;
+use crate::math::{Matrix, Vector};
 use crate::op::{Magnetic, NonMagnetic, PointOp, TimeReversal};
 use crate::tolerances::{
     MAGNETIC_POINT_GROUP_ORDER, ORIENTATION_MATCH, Operations, TRACE_FACTOR, Tolerance,
@@ -111,16 +110,16 @@ impl fmt::Debug for Memo {
 /// The tensor forms it is asked for are computed once and kept with it.
 #[derive(Debug)]
 #[must_use]
-pub struct CartesianGroup<T: TimeReversal = NonMagnetic> {
-    operations: Box<[CartesianOp<T>]>,
-    exact: Box<[CartesianOp<T>]>,
+pub struct CartesianGroup<const N: usize, T: TimeReversal = NonMagnetic> {
+    operations: Box<[CartesianOp<N, T>]>,
+    exact: Box<[CartesianOp<N, T>]>,
     deviation: f64,
     operator_deviation: f64,
     tolerance: Tolerance<Operations>,
     memo: Memo,
 }
 
-impl<T: TimeReversal> Clone for CartesianGroup<T> {
+impl<const N: usize, T: TimeReversal> Clone for CartesianGroup<N, T> {
     fn clone(&self) -> Self {
         Self {
             operations: self.operations.clone(),
@@ -133,7 +132,7 @@ impl<T: TimeReversal> Clone for CartesianGroup<T> {
     }
 }
 
-impl<T: TimeReversal> CartesianGroup<T> {
+impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     /// The group the operations generate, two matrices equal where no entry differs by the
     /// tolerance or more, made exact: the identity first, then the operations of the list that are
     /// new, then products in the order they are found; where the list is the whole group already,
@@ -155,7 +154,7 @@ impl<T: TimeReversal> CartesianGroup<T> {
     ///
     /// Where an operation of the caller is near no element of the group made exact, a fault of
     /// the crate: the group is checked to hold each of them within the tolerance when it is made.
-    pub fn new(operations: &[CartesianOp<T>], tolerance: Tolerance<Operations>) -> Result<Self> {
+    pub fn new(operations: &[CartesianOp<N, T>], tolerance: Tolerance<Operations>) -> Result<Self> {
         let t = at_least_epsilon(tolerance);
         for (index, op) in operations.iter().enumerate() {
             check_orthogonal(op.matrix(), index, t)?;
@@ -185,15 +184,13 @@ impl<T: TimeReversal> CartesianGroup<T> {
                         .iter()
                         .filter(|e| e.time_reversal() == op.time_reversal())
                         .min_by(|a, b| {
-                            distance(a.matrix().rows(), op.matrix().rows())
-                                .total_cmp(&distance(b.matrix().rows(), op.matrix().rows()))
+                            a.matrix()
+                                .max_deviation(op.matrix())
+                                .total_cmp(&b.matrix().max_deviation(op.matrix()))
                         })
                         .expect("every operation is near an element of its time reversal")
                 };
-                let (a, e) = (op.matrix().rows(), exact.matrix().rows());
-                operator_norm(&std::array::from_fn(|r| {
-                    std::array::from_fn(|c| a[r][c] - e[r][c])
-                }))
+                op.matrix().rounded_sub(exact.matrix()).operator_norm()
             })
             .fold(0.0, f64::max);
         Ok(Self {
@@ -213,7 +210,7 @@ impl<T: TimeReversal> CartesianGroup<T> {
 
     /// The operations as the caller gave them.
     #[must_use]
-    pub fn operations(&self) -> &[CartesianOp<T>] {
+    pub fn operations(&self) -> &[CartesianOp<N, T>] {
         &self.operations
     }
 
@@ -226,7 +223,7 @@ impl<T: TimeReversal> CartesianGroup<T> {
     /// The elements of the group made exact: in the order of the caller's list where it is the
     /// whole group, each operation once, otherwise in the order of the closure.
     #[must_use]
-    pub fn exact_operations(&self) -> &[CartesianOp<T>] {
+    pub fn exact_operations(&self) -> &[CartesianOp<N, T>] {
         &self.exact
     }
 
@@ -251,7 +248,7 @@ impl<T: TimeReversal> CartesianGroup<T> {
     ///
     /// [`Error::NotCrystallographic`](crate::Error::NotCrystallographic) for an operation that is
     /// no crystallographic point operation (a fivefold rotation).
-    pub fn describe_operations(&self) -> Result<Vec<CartesianOperationDescription>> {
+    pub fn describe_operations(&self) -> Result<Vec<CartesianOperationDescription<N>>> {
         self.operations
             .iter()
             .enumerate()
@@ -262,9 +259,9 @@ impl<T: TimeReversal> CartesianGroup<T> {
     /// Whether the group holds the inversion without time reversal.
     #[must_use]
     pub fn is_centrosymmetric(&self) -> bool {
-        let inversion = [[-1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, -1.0]];
+        let inversion = -Matrix::<f64, N>::identity();
         self.exact.iter().any(|op| {
-            !op.reverses_time() && distance(op.matrix().rows(), &inversion) < self.tolerance.value()
+            !op.reverses_time() && op.matrix().max_deviation(&inversion) < self.tolerance.value()
         })
     }
 
@@ -272,34 +269,40 @@ impl<T: TimeReversal> CartesianGroup<T> {
     /// § 3.2.2.1.3, p. 738).
     #[must_use]
     pub fn is_enantiomorphic(&self) -> bool {
-        self.exact.iter().all(|op| det(op.matrix().rows()) > 0.0)
+        self.exact.iter().all(|op| is_proper(op.matrix()))
     }
+}
 
+impl<T: TimeReversal> CartesianGroup<3, T> {
     /// The point group among `keys` and the caller's correspondence, where the group is
     /// crystallographic.
     fn identify<K: CatalogueKey, U: TimeReversal>(
         &self,
         keys: &[K],
         exact_ops: impl Fn(Setting<K>) -> &'static [PointOp<3, U>],
-        cartesian: impl Fn(Setting<K>) -> &'static [CartesianOp<U>],
+        cartesian: impl Fn(Setting<K>) -> &'static [CartesianOp<3, U>],
         settings: impl Fn(K) -> &'static [Setting<K>],
         default: impl Fn(K) -> Setting<K>,
-        convert: impl Fn(&CartesianOp<T>) -> CartesianOp<U>,
+        convert: impl Fn(&CartesianOp<3, T>) -> CartesianOp<3, U>,
     ) -> Option<Identified<K>> {
-        let exact: Vec<CartesianOp<U>> = self.exact.iter().map(&convert).collect();
+        let exact: Vec<CartesianOp<3, U>> = self.exact.iter().map(&convert).collect();
         if exact.len() > MAGNETIC_POINT_GROUP_ORDER {
             return None;
         }
         let bound = TRACE_FACTOR * at_least_epsilon(self.tolerance);
         let mut kinds = Vec::with_capacity(exact.len());
         for op in &exact {
-            let m = op.matrix().rows();
-            let tr = trace(m);
+            let m = op.matrix();
+            let tr = m.rounded_trace();
             if (tr - tr.round()).abs() > bound {
                 return None;
             }
             #[allow(clippy::cast_possible_truncation)]
-            let k = (det(m).round() as i64, tr.round() as i64, op.reverses_time());
+            let k = (
+                m.rounded_det().round() as i64,
+                tr.round() as i64,
+                op.reverses_time(),
+            );
             kinds.push(k);
         }
         kinds.sort_unstable();
@@ -318,7 +321,7 @@ impl<T: TimeReversal> CartesianGroup<T> {
             s.sort_unstable();
             s == kinds
         })?;
-        let caller: Vec<CartesianOp<U>> = self.operations.iter().map(&convert).collect();
+        let caller: Vec<CartesianOp<3, U>> = self.operations.iter().map(&convert).collect();
         let tolerance = self.tolerance.value();
         // The setting: each operation passed in is one of its operations, and the orders agree.
         let setting = settings(key).iter().copied().find(|&s| {
@@ -327,19 +330,18 @@ impl<T: TimeReversal> CartesianGroup<T> {
                 && caller.iter().all(|g| {
                     ops.iter().any(|c| {
                         c.time_reversal() == g.time_reversal()
-                            && distance(c.matrix().rows(), g.matrix().rows()) < tolerance
+                            && c.matrix().max_deviation(g.matrix()) < tolerance
                     })
                 })
         });
         let catalogue = cartesian(default(key));
         let orientation = orientation(catalogue, &exact)?;
-        let turned: Vec<Rows> = catalogue
+        let turned: Vec<Matrix<f64, 3>> = catalogue
             .iter()
             .map(|c| {
-                mul(
-                    &mul(&orientation, c.matrix().rows()),
-                    &transpose(&orientation),
-                )
+                orientation
+                    .rounded_mul(c.matrix())
+                    .rounded_mul(&orientation.transpose())
             })
             .collect();
         let correspondence = caller
@@ -348,8 +350,9 @@ impl<T: TimeReversal> CartesianGroup<T> {
                 (0..catalogue.len())
                     .filter(|&j| catalogue[j].time_reversal() == g.time_reversal())
                     .min_by(|&a, &b| {
-                        distance(&turned[a], g.matrix().rows())
-                            .total_cmp(&distance(&turned[b], g.matrix().rows()))
+                        turned[a]
+                            .max_deviation(g.matrix())
+                            .total_cmp(&turned[b].max_deviation(g.matrix()))
                     })
                     .expect("every operation is near an element of its time reversal")
             })
@@ -357,13 +360,13 @@ impl<T: TimeReversal> CartesianGroup<T> {
         Some(Identified {
             key,
             setting,
-            orientation: Matrix::new(orientation),
+            orientation,
             correspondence,
         })
     }
 }
 
-impl CartesianGroup<NonMagnetic> {
+impl CartesianGroup<3, NonMagnetic> {
     /// The crystal class the operations generate, with its setting where the operations lie in the
     /// Cartesian frame of the crate, the orientation that turns the default setting onto them and
     /// the correspondence of the caller's operations; none for a finite group that is not
@@ -382,7 +385,7 @@ impl CartesianGroup<NonMagnetic> {
     }
 }
 
-impl CartesianGroup<Magnetic> {
+impl CartesianGroup<3, Magnetic> {
     /// The magnetic point group the operations generate, as for the crystal classes; the time
     /// reversal of each operation counts, so that operations without it give the white group.
     #[must_use]
@@ -403,38 +406,49 @@ struct Axis {
     proper: bool,
     n: u8,
     reversed: bool,
-    direction: [f64; 3],
+    direction: Vector<f64, 3>,
 }
 
-fn axis_of<U: TimeReversal>(op: &CartesianOp<U>) -> Option<Axis> {
-    let (proper, r) = rotation_part(op.matrix().rows());
+/// The axis of an operation of order 2 or more, for n ≥ 3 the one about which its rotation part
+/// turns by +360°/n.
+fn axis_of<U: TimeReversal>(op: &CartesianOp<3, U>) -> Option<Axis> {
+    let proper = is_proper(op.matrix());
+    let r = if proper { *op.matrix() } else { -*op.matrix() };
     // The operation belongs to a group made exact: its trace is rounded without a bound.
-    let n = rotation_order_of_trace(&Matrix::new(r), f64::INFINITY).ok()?;
-    (n >= 2).then(|| Axis {
+    let n = rotation_order_of_trace(&r, f64::INFINITY).ok()?;
+    if n < 2 {
+        return None;
+    }
+    let mut direction = rotation_axis(&r, n)?;
+    if n >= 3 && !turns_plus(&r, Some(&direction)) {
+        direction = -direction;
+    }
+    Some(Axis {
         proper,
         n,
         reversed: op.reverses_time(),
-        direction: if n == 2 {
-            rotation_axis(&r, 2)
-        } else {
-            unit(axial(&r))
-        },
+        direction,
     })
 }
 
 /// An orthonormal frame (rows e₁, e₂, e₃) with e₁ along `a` and e₂ in the plane of `a` and `b`,
-/// or, without `b`, any e₂ normal to `a`.
-fn frame(a: [f64; 3], b: Option<[f64; 3]>) -> Rows {
+/// or, without `b`, any e₂ normal to `a`; none where `b` is parallel to `a`.
+fn frame(a: Vector<f64, 3>, b: Option<Vector<f64, 3>>) -> Option<Matrix<f64, 3>> {
     let b = b.unwrap_or_else(|| {
         // The basis vector least along a.
         let k = (0..3)
             .min_by(|&i, &j| a[i].abs().total_cmp(&a[j].abs()))
             .expect("three components");
-        std::array::from_fn(|i| if i == k { 1.0 } else { 0.0 })
+        Vector::new(std::array::from_fn(|i| if i == k { 1.0 } else { 0.0 }))
     });
-    let along = dot(&a, &b);
-    let e2 = unit(std::array::from_fn(|i| b[i] - along * a[i]));
-    [a, e2, cross(&a, &e2)]
+    let along = a.rounded_dot(&b);
+    let e2 = b.rounded_sub(&a.rounded_scale(along)).normalize().ok()?;
+    let e3 = normal_of(&[a, e2]);
+    Some(Matrix::new([
+        *a.components(),
+        *e2.components(),
+        *e3.components(),
+    ]))
 }
 
 /// The orthogonal matrix R of determinant 1 with R·C·Rᵀ an element of `exact` for every operation
@@ -442,21 +456,22 @@ fn frame(a: [f64; 3], b: Option<[f64; 3]>) -> Rows {
 /// operations of the same kind whose axes make the same angle, and R maps the one frame onto the
 /// other; a rotation of order 2 has no sense, so both signs of its axis are tried.
 fn orientation<U: TimeReversal>(
-    catalogue: &[CartesianOp<U>],
-    exact: &[CartesianOp<U>],
-) -> Option<Rows> {
+    catalogue: &[CartesianOp<3, U>],
+    exact: &[CartesianOp<3, U>],
+) -> Option<Matrix<f64, 3>> {
     let axes: Vec<Axis> = catalogue.iter().filter_map(axis_of).collect();
-    let parallel = |a: &[f64; 3], b: &[f64; 3]| dot(a, b).abs() > 1.0 - ORIENTATION_MATCH;
+    let parallel =
+        |a: &Vector<f64, 3>, b: &Vector<f64, 3>| a.rounded_dot(b).abs() > 1.0 - ORIENTATION_MATCH;
     let Some(first) = axes.iter().max_by_key(|a| a.n) else {
         // 1 and −1 (with or without time reversal) have no axis.
-        return Some(super::operation::IDENTITY);
+        return Some(Matrix::identity());
     };
     let second = axes
         .iter()
         .filter(|a| !parallel(&a.direction, &first.direction))
         .max_by_key(|a| a.n);
     let candidates: Vec<Axis> = exact.iter().filter_map(axis_of).collect();
-    let matching = |c: &Axis| -> Vec<[f64; 3]> {
+    let matching = |c: &Axis| -> Vec<Vector<f64, 3>> {
         let mut out = Vec::new();
         for g in candidates
             .iter()
@@ -464,36 +479,40 @@ fn orientation<U: TimeReversal>(
         {
             out.push(g.direction);
             if g.n == 2 {
-                out.push(g.direction.map(|x| -x));
+                out.push(-g.direction);
             }
         }
         out
     };
-    let source = frame(first.direction, second.map(|s| s.direction));
-    let fits = |r: &Rows| {
+    let source = frame(first.direction, second.map(|s| s.direction))?;
+    let fits = |r: &Matrix<f64, 3>| {
         catalogue.iter().all(|c| {
-            let turned = mul(&mul(r, c.matrix().rows()), &transpose(r));
+            let turned = r.rounded_mul(c.matrix()).rounded_mul(&r.transpose());
             exact.iter().any(|g| {
                 g.time_reversal() == c.time_reversal()
-                    && distance(&turned, g.matrix().rows()) < ORIENTATION_MATCH
+                    && turned.max_deviation(g.matrix()) < ORIENTATION_MATCH
             })
         })
     };
     for v1 in matching(first) {
-        let targets: Vec<Option<[f64; 3]>> = match second {
+        let targets: Vec<Option<Vector<f64, 3>>> = match second {
             None => vec![None],
             Some(s) => matching(s)
                 .into_iter()
                 .filter(|v2| {
-                    (dot(&v1, v2) - dot(&first.direction, &s.direction)).abs() < ORIENTATION_MATCH
+                    (v1.rounded_dot(v2) - first.direction.rounded_dot(&s.direction)).abs()
+                        < ORIENTATION_MATCH
                 })
                 .map(Some)
                 .collect(),
         };
         for v2 in targets {
             // R = Fᵀ·E for the frames as rows: R·eᵢ = fᵢ.
-            let r = mul(&transpose(&frame(v1, v2)), &source);
-            if det(&r) > 0.0 && fits(&r) {
+            let Some(target) = frame(v1, v2) else {
+                continue;
+            };
+            let r = target.transpose().rounded_mul(&source);
+            if is_proper(&r) && fits(&r) {
                 return Some(r);
             }
         }

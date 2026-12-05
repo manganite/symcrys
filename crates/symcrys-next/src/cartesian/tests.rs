@@ -2,12 +2,31 @@
 //! setting and orientation; lists that are no crystallographic group, or not orthogonal, or that
 //! do not settle within the tolerance, are answered or refused as such.
 
-use super::operation::{Rows, distance, mul, transpose};
 use super::*;
 use crate::catalogue::{CatalogueKey, CrystalClass, MagneticPointGroup};
 use crate::error::{Error, ToleranceDefect};
+use crate::math::Matrix;
 use crate::op::{Magnetic, NonMagnetic, TimeReversal};
 use crate::tolerances::Tolerance;
+
+type Rows = [[f64; 3]; 3];
+
+const IDENTITY: Rows = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+
+fn mul(a: &Rows, b: &Rows) -> Rows {
+    *Matrix::new(*a)
+        .checked_mul(&Matrix::new(*b))
+        .unwrap()
+        .rows()
+}
+
+fn transpose(a: &Rows) -> Rows {
+    *Matrix::new(*a).transpose().rows()
+}
+
+fn distance(a: &Rows, b: &Rows) -> f64 {
+    Matrix::new(*a).max_deviation(&Matrix::new(*b))
+}
 
 /// The rotation by `angle` (radians) about the unit vector along `axis`.
 fn turn(axis: [f64; 3], angle: f64) -> Rows {
@@ -28,7 +47,11 @@ fn rounded(m: &Rows, decimals: i32) -> Rows {
 }
 
 /// The operations turned by `r` and rounded.
-fn turned<T: TimeReversal>(ops: &[CartesianOp<T>], r: &Rows, decimals: i32) -> Vec<CartesianOp<T>> {
+fn turned<T: TimeReversal>(
+    ops: &[CartesianOp<3, T>],
+    r: &Rows,
+    decimals: i32,
+) -> Vec<CartesianOp<3, T>> {
     ops.iter()
         .map(|o| {
             let m = mul(&mul(r, o.matrix().rows()), &transpose(r));
@@ -39,13 +62,13 @@ fn turned<T: TimeReversal>(ops: &[CartesianOp<T>], r: &Rows, decimals: i32) -> V
 
 /// The orientation and correspondence reproduce the caller's operations from the catalogue.
 fn check<T: TimeReversal, K: CatalogueKey>(
-    caller: &[CartesianOp<T>],
+    caller: &[CartesianOp<3, T>],
     identified: &Identified<K>,
-    catalogue: &[CartesianOp<T>],
+    catalogue: &[CartesianOp<3, T>],
     tolerance: f64,
 ) {
     let r = identified.orientation().rows();
-    assert!((super::operation::det(r) - 1.0).abs() < 1e-9);
+    assert!((Matrix::new(*r).det().unwrap() - 1.0).abs() < 1e-9);
     for (g, &j) in caller.iter().zip(identified.correspondence()) {
         let c = catalogue[j].matrix().rows();
         let back = mul(&mul(r, c), &transpose(r));
@@ -243,7 +266,7 @@ fn the_ends_of_the_tolerance_and_of_the_numbers_are_decided() {
         Err(Error::NotFinite { .. })
     ));
     // An empty list is the group 1.
-    let empty: [CartesianOp; 0] = [];
+    let empty: [CartesianOp<3>; 0] = [];
     let g = CartesianGroup::new(&empty, t(1e-5)).unwrap();
     assert_eq!(g.point_group().map(|p| p.key()), Some(CrystalClass::_1));
 }
@@ -256,11 +279,11 @@ fn the_icosahedral_group_with_time_reversal_has_240_elements() {
     let five = turn([0.0, 1.0, phi], std::f64::consts::TAU / 5.0);
     let three = turn([1.0, 1.0, 1.0], std::f64::consts::TAU / 3.0);
     let inversion = [[-1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, -1.0]];
-    let ops: Vec<CartesianOp<Magnetic>> = [
+    let ops: Vec<CartesianOp<3, Magnetic>> = [
         (five, false),
         (three, false),
         (inversion, false),
-        (super::operation::IDENTITY, true),
+        (IDENTITY, true),
     ]
     .into_iter()
     .map(|(m, t)| CartesianOp::new(m, Magnetic(t)).unwrap())
@@ -474,7 +497,7 @@ fn a_list_with_a_repeated_operation_is_closed() {
     assert_eq!(g.point_group().map(|p| p.key()), Some(CrystalClass::_2));
     let g = CartesianGroup::new(&[op(four), op(two), op(four_3), op(four)], t).unwrap();
     assert_eq!(g.point_group().map(|p| p.key()), Some(CrystalClass::_4));
-    let primed = CartesianOp::new(super::operation::IDENTITY, Magnetic(true)).unwrap();
+    let primed = CartesianOp::new(IDENTITY, Magnetic(true)).unwrap();
     let g = CartesianGroup::new(&[primed, primed], t).unwrap();
     assert_eq!(g.exact_operations().len(), 2);
     assert_eq!(
@@ -488,7 +511,7 @@ fn a_list_with_a_repeated_operation_is_closed() {
 #[test]
 fn a_whole_group_in_any_order_keeps_its_indices() {
     let ops = CrystalClass::_4Mm.default_setting().cartesian_operations();
-    let mut reversed: Vec<CartesianOp> = ops.to_vec();
+    let mut reversed: Vec<CartesianOp<3>> = ops.to_vec();
     reversed.reverse();
     let g = CartesianGroup::new(&reversed, Tolerance::default()).unwrap();
     assert_eq!(g.exact_operations().len(), 8);
@@ -567,7 +590,7 @@ fn directions_at_the_ends_of_the_range_and_the_tolerance_are_answered() {
             .is_ok()
     );
     // The empty list is the group 1, whose one element is the identity.
-    let empty: [CartesianOp; 0] = [];
+    let empty: [CartesianOp<3>; 0] = [];
     let one = CartesianGroup::new(&empty, Tolerance::default()).unwrap();
     let site = one
         .site_symmetry(
@@ -611,4 +634,186 @@ fn the_first_element_of_an_orbit_carries_the_site_symmetry_at_a_large_tolerance(
         assert_eq!(orbit[0].operations, site.operations, "{d:?}");
         assert_eq!(orbit.len(), site.multiplicity);
     }
+}
+
+/// The operations of one and two dimensions are described as `classify` describes their integer
+/// matrices: the reflection of a line, a rotation of the plane without an axis and with its sense,
+/// the reflection of the plane with its normal.
+#[test]
+fn operations_of_one_and_two_dimensions_are_described() {
+    use crate::analysis::{OperationKind, Sense};
+    let t = Tolerance::default();
+    let line = |x: f64| {
+        CartesianOp::new([[x]], NonMagnetic)
+            .unwrap()
+            .describe(t)
+            .unwrap()
+    };
+    assert_eq!(line(1.0).kind, OperationKind::Identity);
+    let m = line(-1.0);
+    assert_eq!((m.kind, m.n), (OperationKind::Reflection, 2));
+    assert_eq!(m.axis.map(|a| *a.components()), Some([1.0]));
+    let plane = |rows: [[f64; 2]; 2]| CartesianOp::new(rows, NonMagnetic).unwrap().describe(t);
+    let four = plane([[0.0, -1.0], [1.0, 0.0]]).unwrap();
+    assert_eq!((four.kind, four.n), (OperationKind::Rotation, 4));
+    assert_eq!((four.axis, four.sense), (None, Some(Sense::Plus)));
+    let minus = plane([[0.0, 1.0], [-1.0, 0.0]]).unwrap();
+    assert_eq!(minus.sense, Some(Sense::Minus));
+    let two = plane([[-1.0, 0.0], [0.0, -1.0]]).unwrap();
+    assert_eq!(
+        (two.kind, two.n, two.axis, two.sense),
+        (OperationKind::Rotation, 2, None, None)
+    );
+    // The sixfold rotation rounded to 6 decimals, within the tolerance 10⁻⁵.
+    let six = CartesianOp::new([[0.5, -0.866_025], [0.866_025, 0.5]], NonMagnetic)
+        .unwrap()
+        .describe(Tolerance::new(1e-5).unwrap())
+        .unwrap();
+    assert_eq!((six.n, six.sense), (6, Some(Sense::Plus)));
+    // The reflection across the line y = x, its normal along −x + y, named by x − y.
+    let mirror = plane([[0.0, 1.0], [1.0, 0.0]]).unwrap();
+    assert_eq!(mirror.kind, OperationKind::Reflection);
+    let half = 2.0_f64.sqrt() / 2.0;
+    let normal = mirror.axis.unwrap();
+    assert!((normal[0] - half).abs() < 1e-15 && (normal[1] + half).abs() < 1e-15);
+    // A rotation by 72° is none of a crystallographic point group.
+    let (s, c) = (std::f64::consts::TAU / 5.0).sin_cos();
+    assert!(matches!(
+        plane([[c, -s], [s, c]]),
+        Err(Error::NotCrystallographic { index: 0, .. })
+    ));
+}
+
+/// A caller's group of the plane is closed and made exact, and its directions have their site
+/// symmetry and orbit; a group of the line too.
+#[test]
+fn caller_groups_of_one_and_two_dimensions_have_sites_and_orbits() {
+    let t = Tolerance::default();
+    let four = CartesianOp::new([[0.0, -1.0], [1.0, 0.0]], NonMagnetic).unwrap();
+    let mirror = CartesianOp::new([[1.0, 0.0], [0.0, -1.0]], NonMagnetic).unwrap();
+    let g = CartesianGroup::new(&[four, mirror], t).unwrap();
+    assert_eq!(g.exact_operations().len(), 8);
+    assert!(g.is_centrosymmetric() && !g.is_enantiomorphic());
+    // On the mirror x: two elements, four directions; a general direction: eight.
+    let site = g
+        .site_symmetry(&crate::math::Vector::new([2.0, 1e-9]), Tolerance::default())
+        .unwrap();
+    assert_eq!((site.operations.len(), site.multiplicity), (2, 4));
+    assert_eq!(*site.direction.components(), [1.0, 0.0]);
+    let orbit = g
+        .orbit(&crate::math::Vector::new([3.0, 1.0]), Tolerance::default())
+        .unwrap();
+    assert_eq!(orbit.len(), 8);
+    assert!(
+        orbit
+            .iter()
+            .all(|e| (e.image.norm().unwrap() - 1.0).abs() < 1e-15)
+    );
+    let descriptions = g.describe_operations().unwrap();
+    assert_eq!(descriptions.len(), 2);
+    // The line: m has two elements, the direction +x is moved to −x.
+    let m = CartesianOp::new([[-1.0]], NonMagnetic).unwrap();
+    let line = CartesianGroup::new(&[m], t).unwrap();
+    assert_eq!(line.exact_operations().len(), 2);
+    let orbit = line
+        .orbit(&crate::math::Vector::new([5.0]), Tolerance::default())
+        .unwrap();
+    assert_eq!(
+        orbit
+            .iter()
+            .map(|e| *e.image.components())
+            .collect::<Vec<_>>(),
+        [[1.0], [-1.0]]
+    );
+}
+
+/// Orthogonal matrices, the group made exact and its deviations, and the tensor form of a magnetic
+/// group, in one and two dimensions.
+#[test]
+fn orthogonal_matrices_exact_groups_and_forms_of_one_and_two_dimensions() {
+    use crate::cartesian::OrthogonalMatrix;
+    use crate::op::Magnetic;
+    use crate::tensor::IntrinsicSymmetry as Intrinsic;
+    use crate::tensor::{MagneticTensorSpec, TensorKind, TensorRank, TensorSpec, TimeParity};
+    let t = Tolerance::default();
+    // One dimension: ±1 are orthogonal, −1 improper; 2 is not orthogonal.
+    assert!(!OrthogonalMatrix::new([[-1.0]], t).unwrap().is_proper());
+    assert!(OrthogonalMatrix::new([[1.0]], t).unwrap().is_proper());
+    assert!(matches!(
+        OrthogonalMatrix::new([[2.0]], t),
+        Err(Error::NotOrthogonal { .. })
+    ));
+    // Two dimensions: a mirror is improper, a shear not orthogonal.
+    assert!(
+        !OrthogonalMatrix::new([[1.0, 0.0], [0.0, -1.0]], t)
+            .unwrap()
+            .is_proper()
+    );
+    assert!(matches!(
+        OrthogonalMatrix::new([[1.0, 0.5], [0.0, 1.0]], t),
+        Err(Error::NotOrthogonal { .. })
+    ));
+    // The sixfold rotation rounded to six decimals generates the group 6, made exact: its entries
+    // are 0, ±1/2, ±√3/2 and ±1. Its deviation from the operations generated is at least that of
+    // the generator, |0.866025 − √3/2| ≈ 4·10⁻⁷, and below the tolerance.
+    let six = CartesianOp::new([[0.5, -0.866_025], [0.866_025, 0.5]], NonMagnetic).unwrap();
+    let g = CartesianGroup::new(&[six], Tolerance::new(1e-5).unwrap()).unwrap();
+    let half_root = 3.0_f64.sqrt() / 2.0;
+    let allowed = [0.0, 0.5, half_root, 1.0];
+    for op in g.exact_operations() {
+        assert!(
+            op.matrix()
+                .rows()
+                .iter()
+                .flatten()
+                .all(|x| allowed.iter().any(|a| (x.abs() - a).abs() < 1e-15)),
+            "{op:?}"
+        );
+    }
+    let generator = (0.866_025 - half_root).abs();
+    assert!(
+        g.deviation() >= generator && g.deviation() < 1e-5,
+        "{}",
+        g.deviation()
+    );
+    assert!(g.operator_deviation() >= generator && g.operator_deviation() < 1e-5);
+    // The magnetic group 4' of the plane: a polar time-odd vector is not allowed (4' and its
+    // square, the rotation 2, leave none).
+    let four_primed = CartesianOp::new([[0.0, -1.0], [1.0, 0.0]], Magnetic(true)).unwrap();
+    let g = CartesianGroup::new(&[four_primed], t).unwrap();
+    assert_eq!(g.exact_operations().len(), 4);
+    let polar = TensorSpec::new(TensorRank::One, TensorKind::Polar, Intrinsic::General).unwrap();
+    let odd = g
+        .tensor_form(MagneticTensorSpec::new(polar, TimeParity::Odd))
+        .unwrap();
+    assert_eq!(odd.basis().len(), 0);
+    // A symmetric rank-2 time-even tensor under 4': xx = yy, xy = 0.
+    let symmetric = TensorSpec::new(
+        TensorRank::Two,
+        TensorKind::Polar,
+        Intrinsic::TotallySymmetric,
+    )
+    .unwrap();
+    let even = g
+        .tensor_form(MagneticTensorSpec::new(symmetric, TimeParity::Even))
+        .unwrap();
+    assert_eq!(even.basis().len(), 1);
+    assert_eq!(&*even.basis()[0], &[1.0, 0.0, 0.0, 1.0]);
+}
+
+/// A tensor of the plane turned by the fourfold rotation: t′ = R t Rᵀ.
+#[test]
+fn a_tensor_of_the_plane_is_rotated() {
+    use crate::cartesian::OrthogonalMatrix;
+    use crate::tensor::IntrinsicSymmetry as Intrinsic;
+    use crate::tensor::{Tensor, TensorKind, TensorRank, TensorSpec};
+    let spec = TensorSpec::new(TensorRank::Two, TensorKind::Polar, Intrinsic::General).unwrap();
+    let t = Tensor::<2>::new(spec, vec![1.0, 2.0, 3.0, 4.0], Tolerance::default()).unwrap();
+    let four = OrthogonalMatrix::new([[0.0, -1.0], [1.0, 0.0]], Tolerance::default()).unwrap();
+    // R t Rᵀ = [[d, −c], [−b, a]] for t = [[a, b], [c, d]].
+    assert_eq!(
+        t.rotated(&four).unwrap().components(),
+        &[4.0, -3.0, -2.0, 1.0]
+    );
+    assert!(Tensor::<2>::new(spec, vec![1.0; 9], Tolerance::default()).is_err());
 }

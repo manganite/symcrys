@@ -211,11 +211,11 @@ fn an_operation_is_checked_as_its_constructor_checks_it() {
         json!({"linear_part": [[1, 0], [0, 1]], "translation_part": ["1/2"]}),
     );
     // A Cartesian matrix that is not orthogonal is refused where it is checked.
-    refused::<OrthogonalMatrix>(
+    refused::<OrthogonalMatrix<3>>(
         "not orthogonal",
         json!([[2.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]),
     );
-    refused::<CartesianGroup>(
+    refused::<CartesianGroup<3>>(
         "not orthogonal",
         json!({
             "operations": [{"matrix": [[2.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]}],
@@ -247,10 +247,37 @@ fn groups_are_their_operations_and_are_read_back() {
             .expect("a group of the catalogue");
         let json = serde_json::to_value(&group).expect("written");
         assert_eq!(json["tolerance"], json!(1e-6));
-        let back: CartesianGroup = serde_json::from_value(json.clone()).expect("read back");
+        let back: CartesianGroup<3> = serde_json::from_value(json.clone()).expect("read back");
         assert_eq!(back.operations(), group.operations(), "{class:?}");
         assert_eq!(serde_json::to_value(&back).expect("written"), json);
     }
+    // The Cartesian values of the plane: an operation, an orthogonal matrix, a group, the
+    // description of an operation and the site symmetry of a direction.
+    let four =
+        CartesianOp::new([[0.0, -1.0], [1.0, 0.0]], symcrys_next::NonMagnetic).expect("finite");
+    round_trip(&four);
+    round_trip(
+        &OrthogonalMatrix::new([[0.0, -1.0], [1.0, 0.0]], Tolerance::default())
+            .expect("orthogonal"),
+    );
+    let plane = CartesianGroup::new(&[four], Tolerance::default()).expect("a group");
+    let json = serde_json::to_value(&plane).expect("written");
+    let back: CartesianGroup<2> = serde_json::from_value(json).expect("read back");
+    assert_eq!(back.operations(), plane.operations());
+    round_trip(
+        &four
+            .describe(Tolerance::default())
+            .expect("crystallographic"),
+    );
+    round_trip(
+        &plane
+            .site_symmetry(&Vector::new([1.0, 0.0]), Tolerance::default())
+            .expect("a direction"),
+    );
+    refused::<CartesianOp<2>>(
+        "expected a list of 2 elements",
+        json!({"matrix": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]}),
+    );
 }
 
 #[test]
@@ -364,7 +391,7 @@ fn tensors_are_read_back_or_refused() {
         IntrinsicSymmetry::SymmetricFirstPair,
     )
     .expect("a specification");
-    let tensor = Tensor::new(
+    let tensor = Tensor::<3>::new(
         spec,
         [1.0, 2.0, 3.0, 2.0, 4.0, 5.0, 3.0, 5.0, 6.0],
         Tolerance::default(),
@@ -376,8 +403,8 @@ fn tensors_are_read_back_or_refused() {
         symcrys_next::magnetic::TimeParity::Odd,
     ));
     let spec_json = serde_json::to_value(spec).expect("written");
-    refused::<Tensor>(
-        "3ⁿ components",
+    refused::<Tensor<3>>(
+        "Nⁿ components",
         json!({"spec": spec_json, "components": [1.0, 2.0, 3.0]}),
     );
     for &class in CrystalClass::ALL {
@@ -488,7 +515,7 @@ fn a_tensor_is_read_by_its_form_and_every_tensor_the_crate_holds_is_read_back() 
     .expect("a rotation");
     // Made at the tolerance 0.995 with a deviation of 0.99 of the largest component, the tensor
     // turned by 45° about z has one of 1.96.
-    let tensor = Tensor::new(
+    let tensor = Tensor::<3>::new(
         spec,
         [0.0, 1.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0],
         Tolerance::new(0.995).expect("valid"),
@@ -498,7 +525,7 @@ fn a_tensor_is_read_by_its_form_and_every_tensor_the_crate_holds_is_read_back() 
     round_trip(&tensor.rotated(&turn).expect("rotated"));
     // Components without the index symmetry are read as they are: it is checked by `new`.
     let spec_json = serde_json::to_value(spec).expect("written");
-    let read: Tensor = serde_json::from_value(
+    let read: Tensor<3> = serde_json::from_value(
         json!({"spec": spec_json, "components": [1.0, -1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0]}),
     )
     .expect("read by its form");
@@ -515,13 +542,13 @@ fn an_orthogonal_matrix_is_read_at_the_largest_tolerance_of_operations() {
         .expect("within 1e-3"),
     );
     // |MᵀM − 1| of 0.0816 and 0.1025, either side of the bound 0.1.
-    let _ = serde_json::from_value::<OrthogonalMatrix>(json!([
+    let _ = serde_json::from_value::<OrthogonalMatrix<3>>(json!([
         [1.04, 0.0, 0.0],
         [0.0, 1.0, 0.0],
         [0.0, 0.0, 1.0]
     ]))
     .expect("below the bound");
-    refused::<OrthogonalMatrix>(
+    refused::<OrthogonalMatrix<3>>(
         "not orthogonal",
         json!([[1.05, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]),
     );
@@ -546,7 +573,7 @@ fn null_is_no_absent_field_of_an_operation() {
         "invalid type: null",
         json!({"linear_part": identity, "translation_part": null}),
     );
-    refused::<CartesianOp>(
+    refused::<CartesianOp<3>>(
         "expected a boolean",
         json!({"matrix": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], "time_reversal": null}),
     );
@@ -571,7 +598,7 @@ fn a_number_that_is_not_finite_is_refused_in_any_format() {
         .is_err()
     );
     assert!(
-        OrthogonalMatrix::deserialize(
+        OrthogonalMatrix::<3>::deserialize(
             rows().into_deserializer() as serde::de::value::SeqDeserializer<_, Error>
         )
         .is_err()

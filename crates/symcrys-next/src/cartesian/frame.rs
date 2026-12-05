@@ -129,7 +129,7 @@ fn cartesian<T: TimeReversal>(
     operations: &[PointOp<3, T>],
     system: CrystalSystem,
     axes: Option<LatticeAxes>,
-) -> Box<[CartesianOp<T>]> {
+) -> Box<[CartesianOp<3, T>]> {
     let hexagonal_family = matches!(system, CrystalSystem::Trigonal | CrystalSystem::Hexagonal);
     let change = (axes == Some(LatticeAxes::Rhombohedral)).then(rhombohedral_change);
     operations
@@ -164,9 +164,10 @@ fn cartesian<T: TimeReversal>(
         .collect()
 }
 
-static CLASSES: Cache<CrystalClass, Settings<crate::op::NonMagnetic>> = Cache::new();
 /// The Cartesian operations of each setting of a group.
-type Settings<T> = Box<[Box<[CartesianOp<T>]>]>;
+type Settings<T> = Box<[Box<[CartesianOp<3, T>]>]>;
+
+static CLASSES: Cache<CrystalClass, Settings<crate::op::NonMagnetic>> = Cache::new();
 
 static MAGNETIC: Cache<MagneticPointGroup, Settings<Magnetic>> = Cache::new();
 
@@ -176,7 +177,7 @@ impl Setting<CrystalClass> {
     /// at 120° from a in the plane z = 0, and rhombohedral axes the obverse ones of that hexagonal
     /// cell, whose Cartesian operations they share (`docs/conventions.md`, "Cartesian frame").
     #[must_use]
-    pub fn cartesian_operations(self) -> &'static [CartesianOp] {
+    pub fn cartesian_operations(self) -> &'static [CartesianOp<3>] {
         let all = CLASSES.get(self.key(), |class| {
             class
                 .settings()
@@ -223,7 +224,7 @@ impl Setting<CrystalClass> {
 impl Setting<MagneticPointGroup> {
     /// The operations as Cartesian matrices, as for the crystal classes, with their time reversal.
     #[must_use]
-    pub fn cartesian_operations(self) -> &'static [CartesianOp<Magnetic>] {
+    pub fn cartesian_operations(self) -> &'static [CartesianOp<3, Magnetic>] {
         let all = MAGNETIC.get(self.key(), |group| {
             group
                 .settings()

@@ -1,22 +1,26 @@
-//! The form of a tensor under a group: the group average of a unit tensor on each orbit of the
-//! index symmetry projects it onto the invariant subspace, whose dimension is the trace of the
-//! average; the reduced row echelon form of the projections is the basis, unique for the span.
+//! The form of a tensor under a group of N dimensions: the group average of a unit tensor on each
+//! orbit of the index symmetry projects it onto the invariant subspace, whose dimension is the
+//! trace of the average; the reduced row echelon form of the projections is the basis, unique for
+//! the span.
 
 use std::sync::OnceLock;
 
 use super::property::{MagneticTensorProperty, TensorProperty};
 use super::spec::{MagneticTensorSpec, TensorKind, TensorRank, TensorSpec, TimeParity};
-use crate::cartesian::{CartesianGroup, CartesianOp, det};
+use crate::cartesian::{CartesianGroup, CartesianOp, is_proper};
 use crate::catalogue::{Cache, CrystalClass, MagneticPointGroup, Setting};
 use crate::error::{Error, Result};
+use crate::math::Matrix;
 use crate::op::{Magnetic, NonMagnetic, TimeReversal};
 use crate::tolerances::{
     ELIMINATION_EPSILON, EPSILON, FORM_DENOMINATOR, FORM_SNAP, MAX_PIVOT_THRESHOLD, PIVOT_EPSILON,
 };
 
-/// The form of a tensor under a group: which Cartesian components it may have and how they depend
-/// on each other (`docs/conventions.md`, "Tensors"). A component is named by its flat
-/// index, i₁·3ⁿ⁻¹ + … + iₙ with x, y, z = 0, 1, 2, the first index varying slowest.
+/// The form of a tensor under a group of N dimensions: which Cartesian components it may have and
+/// how they depend on each other (`docs/conventions.md`, "Tensors"). A component is named by
+/// its flat index in base N, i₁·Nⁿ⁻¹ + … + iₙ with the indices x, y, z = 0, 1, 2 (x = 0 in one
+/// dimension, x, y = 0, 1 in two), the first index varying slowest; a form under a point group of
+/// three dimensions has 3ⁿ components.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[must_use]
@@ -34,7 +38,7 @@ impl TensorForm {
         self.rank
     }
 
-    /// The allowed tensors as the span of rows of 3ⁿ components in reduced row echelon form: one
+    /// The allowed tensors as the span of rows of Nⁿ components in reduced row echelon form: one
     /// row per free parameter, 1 at its own component and 0 at the components of the others.
     /// Every allowed tensor is `Σₖ pₖ·basis[k]`, pₖ its component at `parameters[k]`. Empty if the
     /// tensor vanishes.
@@ -66,55 +70,87 @@ impl TensorForm {
     }
 }
 
-/// The indices of each flat index at a rank, the first index first.
-fn digits(rank: usize) -> Vec<Vec<usize>> {
-    let dim = 3_usize.pow(u32::try_from(rank).expect("rank 0 to 4"));
-    (0..dim)
-        .map(|flat| {
-            (0..rank)
-                .map(|k| flat / 3_usize.pow(u32::try_from(rank - 1 - k).expect("rank")) % 3)
-                .collect()
-        })
+/// The indices of each flat index in base N at a rank, the first index first.
+fn digits<const N: usize>(rank: usize) -> Vec<Vec<usize>> {
+    (0..component_count::<N>(rank))
+        .map(|flat| index_digits::<N>(flat, rank))
         .collect()
 }
 
-/// The flat indices reached from `flat` by the signed permutations, each with the product of the
-/// signs on the way; none if one is reached with both signs (it vanishes).
-fn orbit(flat: usize, d: &[Vec<usize>], perms: &[(Vec<usize>, f64)]) -> Option<Vec<(usize, f64)>> {
-    let rank = d[0].len();
+/// The indices of the flat index `flat` in base N at a rank, the first index first.
+pub(crate) fn index_digits<const N: usize>(flat: usize, rank: usize) -> Vec<usize> {
+    (0..rank)
+        .map(|k| flat / N.pow(u32::try_from(rank - 1 - k).expect("rank")) % N)
+        .collect()
+}
+
+/// The flat index in base N of the indices `digits`, the first index the slowest.
+#[cfg(test)]
+pub(crate) fn index_flat<const N: usize>(digits: &[usize]) -> usize {
+    digits.iter().fold(0, |acc, &d| acc * N + d)
+}
+
+/// The number of components of a tensor of rank `rank` in N dimensions, Nⁿ.
+pub(crate) fn component_count<const N: usize>(rank: usize) -> usize {
+    N.pow(u32::try_from(rank).expect("a rank of at most 4"))
+}
+
+/// The flat indices in base N reached from `flat` by the signed permutations of the index
+/// symmetry, each with the product of the signs on the way, every pair of index and sign once,
+/// depth first: the orbit of a component under the index symmetry. A component reached with both
+/// signs vanishes.
+pub(crate) fn signed_orbit<const N: usize>(
+    flat: usize,
+    rank: usize,
+    perms: &[(Vec<usize>, f64)],
+) -> Vec<(usize, f64)> {
     let mut seen: Vec<(usize, f64)> = vec![(flat, 1.0)];
-    let mut stack = vec![flat];
-    while let Some(cur) = stack.pop() {
-        let cur_sign = seen.iter().find(|s| s.0 == cur).expect("seen").1;
+    let mut stack = vec![(flat, 1.0)];
+    while let Some((cur, cur_sign)) = stack.pop() {
+        let d = index_digits::<N>(cur, rank);
         for (perm, sign) in perms {
-            let next = (0..rank).fold(0, |acc, k| acc * 3 + d[cur][perm[k]]);
-            let next_sign = cur_sign * sign;
-            match seen.iter().find(|s| s.0 == next) {
-                None => {
-                    seen.push((next, next_sign));
-                    stack.push(next);
-                }
-                // The signs are ±1 exactly.
-                Some(&(_, known)) if known.to_bits() != next_sign.to_bits() => return None,
-                Some(_) => {}
+            let next = (0..rank).fold(0, |acc, k| acc * N + d[perm[k]]);
+            // The signs are ±1 exactly.
+            let entry = (next, cur_sign * sign);
+            if !seen
+                .iter()
+                .any(|e| e.0 == entry.0 && e.1.to_bits() == entry.1.to_bits())
+            {
+                seen.push(entry);
+                stack.push(entry);
             }
         }
     }
-    Some(seen)
+    seen
 }
 
-/// The flat matrices of a group with the sign each gives a tensor of the specification: det R
-/// for an axial tensor, −1 for an operation with time reversal where the tensor is time-odd.
-pub(crate) fn signed<T: TimeReversal>(
-    group: &[CartesianOp<T>],
+/// The orbit of `flat` under the index symmetry ([`signed_orbit`]); none if a component is
+/// reached with both signs (it vanishes).
+fn orbit<const N: usize>(
+    flat: usize,
+    rank: usize,
+    perms: &[(Vec<usize>, f64)],
+) -> Option<Vec<(usize, f64)>> {
+    let seen = signed_orbit::<N>(flat, rank, perms);
+    let conflict = seen
+        .iter()
+        .enumerate()
+        .any(|(i, a)| seen[..i].iter().any(|b| b.0 == a.0));
+    (!conflict).then_some(seen)
+}
+
+/// The matrices of a group with the sign each gives a tensor of the specification: det R for an
+/// axial tensor, −1 for an operation with time reversal where the tensor is time-odd.
+pub(crate) fn signed<const N: usize, T: TimeReversal>(
+    group: &[CartesianOp<N, T>],
     spec: TensorSpec,
     time_odd: bool,
-) -> Vec<([f64; 9], f64)> {
+) -> Vec<(Matrix<f64, N>, f64)> {
     group
         .iter()
         .map(|op| {
-            let m = op.matrix().rows();
-            let axial = if spec.kind() == TensorKind::Axial && det(m) < 0.0 {
+            let m = op.matrix();
+            let axial = if spec.kind() == TensorKind::Axial && !is_proper(m) {
                 -1.0
             } else {
                 1.0
@@ -124,8 +160,7 @@ pub(crate) fn signed<T: TimeReversal>(
             } else {
                 1.0
             };
-            let flat: [f64; 9] = std::array::from_fn(|k| m[k / 3][k % 3]);
-            (flat, axial * odd)
+            (*m, axial * odd)
         })
         .collect()
 }
@@ -197,13 +232,13 @@ fn snap(x: f64) -> f64 {
 ///
 /// [`Error::FormUnresolved`] where the projections give no basis of the dimension of the
 /// invariant tensors at any pivot threshold.
-pub(crate) fn form_of(
-    ops: &[([f64; 9], f64)],
+pub(crate) fn form_of<const N: usize>(
+    ops: &[(Matrix<f64, N>, f64)],
     spec: TensorSpec,
     deviation: f64,
 ) -> Result<TensorForm> {
     let rank = spec.rank().value();
-    let d = digits(rank);
+    let d = digits::<N>(rank);
     let dim = d.len();
     let perms = spec.intrinsic().permutations(spec.rank());
     #[allow(clippy::cast_precision_loss)]
@@ -211,7 +246,7 @@ pub(crate) fn form_of(
     let mut spanning: Vec<Vec<f64>> = Vec::new();
     let mut trace = 0.0;
     for seed in 0..dim {
-        let Some(members) = orbit(seed, &d, &perms) else {
+        let Some(members) = orbit::<N>(seed, rank, &perms) else {
             continue;
         };
         if members.iter().any(|m| m.0 < seed) {
@@ -225,7 +260,7 @@ pub(crate) fn form_of(
                     let i = &d[flat];
                     let mut p = s;
                     for r in 0..rank {
-                        p *= m[o[r] * 3 + i[r]];
+                        p *= m[(o[r], i[r])];
                     }
                     acc += p;
                 }
@@ -293,7 +328,7 @@ pub(crate) fn form_of(
             .iter()
             .map(|&p| {
                 d[p].iter()
-                    .map(|&x| u8::try_from(x).expect("an index is 0, 1 or 2"))
+                    .map(|&x| u8::try_from(x).expect("an index is below the dimension"))
                     .collect()
             })
             .collect(),
@@ -305,15 +340,15 @@ pub(crate) fn form_of(
 
 /// Whether a group allows a non-zero tensor of the specification: the trace of the group average
 /// on the tensors of the index symmetry, summed orbit by orbit, reaches 1/2.
-pub(crate) fn allows(ops: &[([f64; 9], f64)], spec: TensorSpec) -> bool {
+pub(crate) fn allows<const N: usize>(ops: &[(Matrix<f64, N>, f64)], spec: TensorSpec) -> bool {
     let rank = spec.rank().value();
-    let d = digits(rank);
+    let d = digits::<N>(rank);
     let perms = spec.intrinsic().permutations(spec.rank());
     #[allow(clippy::cast_precision_loss)]
     let order = ops.len() as f64;
     let mut trace = 0.0;
     for seed in 0..d.len() {
-        let Some(members) = orbit(seed, &d, &perms) else {
+        let Some(members) = orbit::<N>(seed, rank, &perms) else {
             continue;
         };
         if members.iter().any(|m| m.0 < seed) {
@@ -328,7 +363,7 @@ pub(crate) fn allows(ops: &[([f64; 9], f64)], spec: TensorSpec) -> bool {
                     let i = &d[s_flat];
                     let mut p = s_sign;
                     for r in 0..rank {
-                        p *= m[o[r] * 3 + i[r]];
+                        p *= m[(o[r], i[r])];
                     }
                     acc += p;
                 }
@@ -447,8 +482,8 @@ impl MagneticPointGroup {
 
 /// The form kept with a caller's group, computed on the first call: the group keeps one form per
 /// specification of its family.
-fn kept_form<T: Family>(
-    group: &CartesianGroup<T>,
+fn kept_form<const N: usize, T: Family>(
+    group: &CartesianGroup<N, T>,
     spec: TensorSpec,
     time_odd: bool,
     index: usize,
@@ -502,7 +537,7 @@ impl Family for Magnetic {
 }
 
 /// What the group keeps, made empty on the first call.
-fn kept<T: Family>(group: &CartesianGroup<T>) -> &Kept<T::Property> {
+fn kept<const N: usize, T: Family>(group: &CartesianGroup<N, T>) -> &Kept<T::Property> {
     group.memo().get_or_init(|| Kept {
         forms: (0..T::Property::SPECIFICATIONS)
             .map(|_| OnceLock::new())
@@ -511,10 +546,11 @@ fn kept<T: Family>(group: &CartesianGroup<T>) -> &Kept<T::Property> {
     })
 }
 
-impl CartesianGroup<NonMagnetic> {
-    /// The form of a time-even tensor under the group made exact, in the caller's frame; computed
-    /// once and kept with the group. Pivots of the size of the deviation of the caller's
-    /// operations from the group made exact are not taken as independent: the pivot threshold
+impl<const N: usize> CartesianGroup<N, NonMagnetic> {
+    /// The form of a time-even tensor under the group made exact, in the caller's frame, its
+    /// components numbered in base N ([`TensorForm`]); computed once and kept with the group.
+    /// Pivots of the size of the deviation of the caller's operations from the group made exact
+    /// are not taken as independent: the pivot threshold
     /// starts at ten times the deviation (at least 10⁻⁷) and is lowered tenfold, then raised to
     /// 10⁻², until the pivots are as many as the invariant tensors have dimensions
     /// (`docs/conventions.md`, "Tensors").
@@ -526,7 +562,9 @@ impl CartesianGroup<NonMagnetic> {
     pub fn tensor_form(&self, spec: TensorSpec) -> Result<&TensorForm> {
         kept_form(self, spec, false, spec.ordinal())
     }
+}
 
+impl CartesianGroup<3, NonMagnetic> {
     /// Whether the group made exact allows the property: a non-zero tensor of its specification.
     #[must_use]
     pub fn allows_property(&self, property: TensorProperty) -> bool {
@@ -547,10 +585,11 @@ impl CartesianGroup<NonMagnetic> {
     }
 }
 
-impl CartesianGroup<Magnetic> {
-    /// The form of a tensor under the group made exact, in the caller's frame; a time-odd tensor
-    /// changes sign under an operation with time reversal. Computed once and kept with the group,
-    /// with the pivot threshold of [`CartesianGroup::<NonMagnetic>::tensor_form`].
+impl<const N: usize> CartesianGroup<N, Magnetic> {
+    /// The form of a tensor under the group made exact, in the caller's frame, its components
+    /// numbered in base N; a time-odd tensor changes sign under an operation with time reversal.
+    /// Computed once and kept with the group, with the pivot threshold of the tensor form of a
+    /// group without time reversal.
     ///
     /// # Errors
     ///
@@ -560,7 +599,9 @@ impl CartesianGroup<Magnetic> {
         let odd = spec.time_parity() == TimeParity::Odd;
         kept_form(self, spec.spec(), odd, spec.ordinal())
     }
+}
 
+impl CartesianGroup<3, Magnetic> {
     /// Whether the group made exact allows the property.
     #[must_use]
     pub fn allows_property(&self, property: MagneticTensorProperty) -> bool {
