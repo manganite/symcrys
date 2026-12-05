@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use crate::error::{Error, Result};
 use crate::lattice::Lattice;
 use crate::math::Matrix;
-use crate::math::exact::BigFraction;
+use crate::math::exact::{self, BigFraction};
 use crate::math::matrix::cofactor;
 use crate::math::wide::BigInt;
 use crate::op::{PointOp, TimeReversal};
@@ -38,14 +38,6 @@ pub(crate) fn binary(x: f64) -> (i64, i32) {
 }
 
 type Exact<const N: usize> = [[BigInt; N]; N];
-
-fn product<const N: usize>(a: &Exact<N>, b: &Exact<N>) -> Exact<N> {
-    std::array::from_fn(|i| {
-        std::array::from_fn(|j| {
-            (0..N).fold(BigInt::from_i64(0), |s, k| s.add(&a[i][k].mul(&b[k][j])))
-        })
-    })
-}
 
 fn transpose<const N: usize>(a: &Exact<N>) -> Exact<N> {
     std::array::from_fn(|i| std::array::from_fn(|j| a[j][i].clone()))
@@ -88,7 +80,7 @@ impl<const N: usize> ExactMetric<N> {
             s.add(&b[0][k].mul(&adjugate[k][0]))
         });
         Self {
-            g: product(&transpose(&b), &b),
+            g: exact::product(&transpose(&b), &b),
             adjugate,
             det_squared: det.mul(&det),
         }
@@ -97,10 +89,13 @@ impl<const N: usize> ExactMetric<N> {
     /// The entries of `adj(B̂)ᵀ·(WᵀĜW − Ĝ)·adj(B̂)`, which are `(RᵀR − 1)·det(B̂)²`.
     fn deviations(&self, w: &Matrix<i64, N>) -> Exact<N> {
         let w: Exact<N> = w.rows().map(|row| row.map(BigInt::from_i64));
-        let wgw = product(&product(&transpose(&w), &self.g), &w);
+        let wgw = exact::product(&exact::product(&transpose(&w), &self.g), &w);
         let delta: Exact<N> =
             std::array::from_fn(|i| std::array::from_fn(|j| wgw[i][j].sub(&self.g[i][j])));
-        product(&product(&transpose(&self.adjugate), &delta), &self.adjugate)
+        exact::product(
+            &exact::product(&transpose(&self.adjugate), &delta),
+            &self.adjugate,
+        )
     }
 
     /// Whether every entry of `|RᵀR − 1|` for W is below the tolerance `m·2^e`.
