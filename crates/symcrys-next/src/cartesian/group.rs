@@ -42,8 +42,8 @@ impl<K: CatalogueKey> Identified<K> {
         self.key
     }
 
-    /// The setting whose operations the group equals in the frame of symcrys, within the
-    /// tolerance; none for the group in another orientation (symcrys `docs/conventions.md`,
+    /// The setting whose operations the group equals in the Cartesian frame of the crate, within
+    /// the tolerance; none for the group in another orientation (`docs/conventions.md`,
     /// "Point group of a list of operations"). `1` and `-1` always have setting 1.
     #[must_use]
     pub fn setting(&self) -> Option<Setting<K>> {
@@ -107,7 +107,7 @@ impl fmt::Debug for Memo {
 }
 
 /// The Cartesian operations of a caller as a group: checked for orthogonality, closed within a
-/// tolerance and made exact once (symcrys `docs/conventions.md`, "Tolerances"), and identified.
+/// tolerance and made exact once (`docs/conventions.md`, "Tolerances"), and identified.
 /// The tensor forms it is asked for are computed once and kept with it.
 #[derive(Debug)]
 #[must_use]
@@ -364,9 +364,9 @@ impl<T: TimeReversal> CartesianGroup<T> {
 }
 
 impl CartesianGroup<NonMagnetic> {
-    /// The crystal class the operations generate, with its setting where the operations lie in
-    /// the frame of symcrys, the orientation that turns the default setting onto them and the
-    /// correspondence of the caller's operations; none for a finite group that is not
+    /// The crystal class the operations generate, with its setting where the operations lie in the
+    /// Cartesian frame of the crate, the orientation that turns the default setting onto them and
+    /// the correspondence of the caller's operations; none for a finite group that is not
     /// crystallographic (a fivefold rotation, more than 48 elements). Named by how often each
     /// combination of determinant and trace occurs, which differs for every class.
     #[must_use]

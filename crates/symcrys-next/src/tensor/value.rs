@@ -95,7 +95,7 @@ pub(crate) fn check_index_symmetry(
 impl Tensor {
     /// The tensor of the components, checked: 3ⁿ finite numbers for rank n, with the index
     /// symmetry of the specification within the tolerance, per component relative to the largest
-    /// (symcrys `docs/conventions.md`, "Tolerances").
+    /// (`docs/conventions.md`, "Tolerances").
     ///
     /// # Errors
     ///

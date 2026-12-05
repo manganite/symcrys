@@ -4,8 +4,8 @@
 //!
 //! In the plane a point with a site symmetry other than 1 is a rotation point or lies on a mirror
 //! line: a site-symmetry group that holds two reflections holds their product, a rotation. So the
-//! special Wyckoff positions of a plane group are the orbits of these elements (symcrys
-//! `docs/conventions.md`, "Plane groups", "Wyckoff positions").
+//! special Wyckoff positions of a plane group are the orbits of these elements (ITA 2016
+//! Chapter 2.2; `docs/conventions.md`, "Plane groups").
 
 use super::plane_lattice_symmetry_directions;
 use crate::catalogue::PlaneCrystalSystem;

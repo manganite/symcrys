@@ -7,7 +7,7 @@
 //! metric of the crystal family without special lengths or angles. A limiting form of a position
 //! is a form on a subspace of its faces whose faces have the same site symmetry, on an element of
 //! the holohedry. Where ITA's choice follows no rule, the choice is named convention data below
-//! (symcrys `docs/conventions.md`, "Crystal forms").
+//! (`docs/conventions.md`, "Crystal forms").
 
 use std::cmp::Reverse;
 

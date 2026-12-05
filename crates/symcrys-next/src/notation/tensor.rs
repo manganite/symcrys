@@ -1,4 +1,5 @@
-//! The kinds of tensors and the named properties as text, with the names of symcrys.
+//! The kinds of tensors and the named properties as text, with the names of
+//! `docs/conventions.md`, "Tensors".
 
 use std::fmt;
 use std::str::FromStr;
@@ -12,7 +13,7 @@ use crate::tensor::{
 macro_rules! names {
     ($t:ty, $what:literal, [$($v:path => $name:literal),* $(,)?]) => {
         impl fmt::Display for $t {
-            /// The name of symcrys.
+            /// The name of `docs/conventions.md`, "Tensors".
             fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
                 f.write_str(match self { $($v => $name),* })
             }

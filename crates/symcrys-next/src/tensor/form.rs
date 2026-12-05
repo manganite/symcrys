@@ -15,7 +15,7 @@ use crate::tolerances::{
 };
 
 /// The form of a tensor under a group: which Cartesian components it may have and how they depend
-/// on each other (symcrys `docs/conventions.md`, "Tensors"). A component is named by its flat
+/// on each other (`docs/conventions.md`, "Tensors"). A component is named by its flat
 /// index, i₁·3ⁿ⁻¹ + … + iₙ with x, y, z = 0, 1, 2, the first index varying slowest.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
@@ -516,8 +516,8 @@ impl CartesianGroup<NonMagnetic> {
     /// once and kept with the group. Pivots of the size of the deviation of the caller's
     /// operations from the group made exact are not taken as independent: the pivot threshold
     /// starts at ten times the deviation (at least 10⁻⁷) and is lowered tenfold, then raised to
-    /// 10⁻², until the pivots are as many as the invariant tensors have dimensions (symcrys
-    /// `docs/conventions.md`, "Tensors").
+    /// 10⁻², until the pivots are as many as the invariant tensors have dimensions
+    /// (`docs/conventions.md`, "Tensors").
     ///
     /// # Errors
     ///

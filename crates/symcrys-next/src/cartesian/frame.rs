@@ -1,8 +1,8 @@
 //! The Cartesian operations of the settings of the catalogue, R = B·W·B⁻¹ with the basis B of the
-//! setting in the frame of symcrys (`docs/conventions.md`, "Cartesian frame"): x ∥ a, y ∥ b,
-//! z ∥ c for every family but the hexagonal one, where x ∥ a, z ∥ c and b lies at 120° from a;
-//! rhombohedral axes are the obverse ones of that hexagonal cell. Computed exactly in ℚ(√3) and
-//! then converted.
+//! setting in the Cartesian frame of the crate (`docs/conventions.md`, "Cartesian frame"):
+//! x ∥ a, y ∥ b, z ∥ c for every family but the hexagonal one, where x ∥ a, z ∥ c and b lies at
+//! 120° from a; rhombohedral axes are the obverse ones of that hexagonal cell. Computed exactly in
+//! ℚ(√3) and then converted.
 
 use super::operation::CartesianOp;
 use crate::catalogue::{
@@ -171,10 +171,10 @@ type Settings<T> = Box<[Box<[CartesianOp<T>]>]>;
 static MAGNETIC: Cache<MagneticPointGroup, Settings<Magnetic>> = Cache::new();
 
 impl Setting<CrystalClass> {
-    /// The operations as Cartesian matrices R = B·W·B⁻¹ in the frame of symcrys, in the order of
-    /// [`operations`](Self::operations): x ∥ a, y ∥ b, z ∥ c, but for hexagonal axes b at 120°
-    /// from a in the plane z = 0, and rhombohedral axes the obverse ones of that hexagonal cell,
-    /// whose Cartesian operations they share (symcrys `docs/conventions.md`, "Cartesian frame").
+    /// The operations as Cartesian matrices R = B·W·B⁻¹ in the Cartesian frame of the crate, in the
+    /// order of [`operations`](Self::operations): x ∥ a, y ∥ b, z ∥ c, but for hexagonal axes b
+    /// at 120° from a in the plane z = 0, and rhombohedral axes the obverse ones of that hexagonal
+    /// cell, whose Cartesian operations they share (`docs/conventions.md`, "Cartesian frame").
     #[must_use]
     pub fn cartesian_operations(self) -> &'static [CartesianOp] {
         let all = CLASSES.get(self.key(), |class| {
@@ -187,8 +187,8 @@ impl Setting<CrystalClass> {
         &all[self.index() - 1]
     }
 
-    /// The lattice basis B of the setting in the frame of symcrys, its columns the basis vectors
-    /// a, b, c, so that R = B·W·B⁻¹ for every operation (symcrys `docs/conventions.md`,
+    /// The lattice basis B of the setting in the Cartesian frame of the crate, its columns the
+    /// basis vectors a, b, c, so that R = B·W·B⁻¹ for every operation (`docs/conventions.md`,
     /// "Cartesian frame"). It is the identity, but for hexagonal axes the hexagonal basis
     /// [[1, −1/2, 0], [0, √3/2, 0], [0, 0, 1]] of the cell of edges a = c = 1, and for rhombohedral
     /// axes the obverse basis of that hexagonal cell (ITA 2016 Table 1.5.1.1, p. 78), its columns

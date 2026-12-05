@@ -1,8 +1,8 @@
 //! Site symmetry, orbits and Wyckoff positions of a Cartesian direction under the operations of a
 //! setting of the catalogue, decided within a tolerance as for a caller's Cartesian group
-//! (symcrys `docs/conventions.md`, "Site symmetry and Wyckoff positions"): the setting's
-//! Cartesian operations, the whole group in its order, are its group, so that the indices are those
-//! of [`operations`](crate::Setting::operations).
+//! (`docs/conventions.md`, "Site symmetry and Wyckoff positions of the point groups"): the
+//! setting's Cartesian operations, the whole group in its order, are its group, so that the indices
+//! are those of [`operations`](crate::Setting::operations).
 
 use super::directions::{CartesianOrbitEntry, CartesianSiteSymmetry};
 use super::group::CartesianGroup;
@@ -87,8 +87,8 @@ impl Setting<CrystalClass> {
 
     /// The Wyckoff position of a Cartesian direction within `tolerance`: the one whose first face
     /// has a site symmetry conjugate to that of the direction, the site symmetry decided as
-    /// [`site_symmetry_with`](Self::site_symmetry_with) decides it (symcrys
-    /// `docs/conventions.md`, "Site symmetry and Wyckoff positions").
+    /// [`site_symmetry_with`](Self::site_symmetry_with) decides it (`docs/conventions.md`, "Site
+    /// symmetry and Wyckoff positions of the point groups").
     ///
     /// ```
     /// use symcrys_next::{CrystalClass, Tolerance, Vector};

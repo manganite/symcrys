@@ -13,7 +13,7 @@
 //! that of a line position the least line of the orbit by the same key; two in c2mm are convention
 //! data below. The coordinates are the images of the first under the operations of the (0,0)+ set
 //! in their order, an image left out that repeats one before it modulo the lattice and the
-//! centring (ITA 2016 § 2.1.3.11 (iv), p. 162). symcrys `docs/conventions.md`, "Plane groups".
+//! centring (ITA 2016 § 2.1.3.11 (iv), p. 162). `docs/conventions.md`, "Plane groups".
 //! The frieze groups follow the same rules modulo ℤa, a coordinate y kept as it is; they give the
 //! letters and first representatives Vol. E prints.
 

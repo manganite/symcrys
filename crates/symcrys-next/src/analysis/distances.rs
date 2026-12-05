@@ -1,8 +1,7 @@
-//! The distance of a point to every Wyckoff position of a plane group (symcrys
-//! `docs/conventions.md`, "Plane groups") or of a frieze group (the convention of this crate,
-//! `GUIDE.md` §2, the same rules with y kept as it is), with the nearest point of each, decided
-//! exactly: per coordinate modulo the lattice, ℤ² or ℤa, or Euclidean in the metric of a basis,
-//! whose square root is taken once at the end.
+//! The distance of a point to every Wyckoff position of a plane group or of a frieze group, the
+//! frieze groups with y kept as it is (`docs/conventions.md`, "Points of the plane", "Frieze
+//! groups"), with the nearest point of each, decided exactly: per coordinate modulo the lattice, ℤ²
+//! or ℤa, or Euclidean in the metric of a basis, whose square root is taken once at the end.
 //!
 //! The point set of a position is the union of its coordinates with every centring and lattice
 //! translation: a point, a family of parallel lines (in ℤa a single line where it runs along a),

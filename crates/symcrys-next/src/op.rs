@@ -350,8 +350,9 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
 
     /// The image of the face (hkl): the plane h·x = c is carried onto h·W⁻¹·x′ = c′, so that its
     /// indices become (hkl)W⁻¹, as a column W⁻ᵀ(hkl) (Miller indices are coordinates in the
-    /// reciprocal basis; symcrys `docs/conventions.md`, "Orbits"). It keeps the incidence of planes and
-    /// directions: the image of (hkl) holds the image of `[uvw]` where (hkl) holds `[uvw]`.
+    /// reciprocal basis; `docs/conventions.md`, "Operations and their order"). It keeps the
+    /// incidence of planes and directions: the image of (hkl) holds the image of `[uvw]` where
+    /// (hkl) holds `[uvw]`.
     ///
     /// # Errors
     ///

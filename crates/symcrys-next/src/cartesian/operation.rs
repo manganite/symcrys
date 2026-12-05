@@ -56,7 +56,7 @@ impl<T: TimeReversal> CartesianOp<T> {
     /// The operation described as ITA names it: kind, n, the axis (rotation or rotoinversion axis,
     /// mirror normal) as a Cartesian unit vector whose first component of magnitude at least the
     /// tolerance (at least `EPSILON`), in the order x, y, z, is positive, and for n ≥ 3 the sense
-    /// about that axis (symcrys `docs/conventions.md`, "Point group of a list of operations"). The
+    /// about that axis (`docs/conventions.md`, "Axes of operations"). The
     /// axis is not named by a lattice direction: the operation need not belong to a lattice. An
     /// error names the operation as operation 0.
     ///

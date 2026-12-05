@@ -1,5 +1,5 @@
-//! The plane group and the plane point group of a caller's operations (symcrys
-//! `docs/conventions.md`, "Plane groups"): the point group from its linear parts, the plane group
+//! The plane group and the plane point group of a caller's operations (`docs/conventions.md`,
+//! "Point group of a list of operations"): the point group from its linear parts, the plane group
 //! from the point group, the centring and, per direction of mirror lines, whether a reflection is
 //! among the operations or only glide reflections; and the change of coordinates that carries the
 //! plane group of the catalogue onto the operations.
@@ -111,10 +111,10 @@ const MIRROR_NORMAL_B: [[i64; 2]; 2] = [[1, 0], [0, -1]];
 const QUARTER_TURN: [[i64; 2]; 2] = [[0, -1], [1, 0]];
 
 impl AffineGroup<2> {
-    /// The plane point group of the linear parts (symcrys `docs/conventions.md`, "Plane groups"):
-    /// named by its order and whether it holds a reflection, with the setting whose matrices the
-    /// linear parts are, in any basis of the lattice. Every finite group of integer matrices of the
-    /// plane is one of the ten plane point groups.
+    /// The plane point group of the linear parts (`docs/conventions.md`, "Point group of a list of
+    /// operations"): named by its order and whether it holds a reflection, with the setting whose
+    /// matrices the linear parts are, in any basis of the lattice. Every finite group of integer
+    /// matrices of the plane is one of the ten plane point groups.
     ///
     /// # Panics
     ///
@@ -146,14 +146,14 @@ impl AffineGroup<2> {
     }
 
     /// The plane group of the operations, given in a conventional cell of their lattice (ITA 2016
-    /// Table 2.1.1.1, p. 143; symcrys `docs/conventions.md`, "Plane groups"): from the point group,
-    /// the centring and, per direction of mirror lines, whether a reflection is among the
-    /// operations or only glide reflections, independent of the origin. With it come the setting
-    /// where the operations are those of the catalogue modulo ℤ², and a change (P, p) that carries
-    /// the catalogue's onto them: P is the identity, or for a rectangular group whose axes are
-    /// exchanged the quarter turn (a′, b′) = (b, −a), which keeps the handedness; p is the least
-    /// origin in [0, 1)², by x, then by y, of those that P admits. So the change is the identity
-    /// exactly where there is a setting.
+    /// Table 2.1.1.1, p. 143; `docs/conventions.md`, "Point group of a list of operations"): from
+    /// the point group, the centring and, per direction of mirror lines, whether a reflection is
+    /// among the operations or only glide reflections, independent of the origin. With it come the
+    /// setting where the operations are those of the catalogue modulo ℤ², and a change (P, p) that
+    /// carries the catalogue's onto them: P is the identity, or for a rectangular group whose axes
+    /// are exchanged the quarter turn (a′, b′) = (b, −a), which keeps the handedness; p is the
+    /// least origin in [0, 1)², by x, then by y, of those that P admits. So the change is the
+    /// identity exactly where there is a setting.
     ///
     /// ```
     /// use symcrys_next::plane::PlaneGroup;

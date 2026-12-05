@@ -100,7 +100,7 @@ pub enum IntrinsicSymmetry {
 }
 
 impl IntrinsicSymmetry {
-    /// Every index symmetry, in the order of symcrys.
+    /// Every index symmetry, in the order of `docs/conventions.md`, "Tensors".
     pub const ALL: [Self; 7] = [
         Self::General,
         Self::SymmetricFirstPair,

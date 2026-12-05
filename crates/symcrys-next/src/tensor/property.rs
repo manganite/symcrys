@@ -6,7 +6,7 @@ use super::spec::{
 use super::voigt::VoigtFactor;
 
 /// A property of a crystal class that is the question whether a time-even tensor is allowed
-/// (symcrys `docs/conventions.md`, "Tensors", "Named properties"; the classes that allow them:
+/// (`docs/conventions.md`, "Named properties"; the classes that allow them:
 /// ITA 2016 Table 3.2.2.1, p. 738).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
@@ -16,7 +16,7 @@ pub enum TensorProperty {
     Pyroelectric,
     /// Ferroaxial order, a net rotation of structural units about an axis: an axial vector, the
     /// axial toroidal moment (Jahn symbol `eV`; Gallego et al., _Acta Cryst._ A75, 438 (2019),
-    /// p. 445).
+    /// p. 440).
     Ferroaxial,
     /// Polarization linear in stress, `P_i = d_ijk T_jk`: polar, rank 3, symmetric in j, k (ITC
     /// Vol. D § 1.1.4.4.3, p. 12, and § 1.1.4.10.1, p. 24).
@@ -27,7 +27,7 @@ pub enum TensorProperty {
 }
 
 impl TensorProperty {
-    /// Every property, in the order of symcrys.
+    /// Every property, in the order of `docs/conventions.md`, "Named properties".
     pub const ALL: [Self; 4] = [
         Self::Pyroelectric,
         Self::Ferroaxial,
@@ -80,7 +80,7 @@ pub enum MagneticTensorProperty {
 }
 
 impl MagneticTensorProperty {
-    /// Every property, in the order of symcrys.
+    /// Every property, in the order of `docs/conventions.md`, "Named properties".
     pub const ALL: [Self; 8] = [
         Self::Pyroelectric,
         Self::Ferroaxial,
