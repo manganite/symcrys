@@ -232,19 +232,6 @@ fixed-dimension tensor/voigt.rs permanent Voigt's notation of tensors of three d
     SixBySix([[f64; 6]; 6]),
     let mut matrix = [[0.0; 6]; 6];
 
-point-to-affine notation/plane.rs temporary 1.2
-    .map(crate::op::SymOp::to_affine)
-
-point-to-affine catalogue/magnetic_point.rs temporary 1.2
-    .transformed(&change)
-
-point-to-affine catalogue/point.rs temporary 1.2
-    .transformed(&change)
-
-point-to-affine op.rs temporary 1.2
-    pub fn to_affine(&self) -> AffineOp<N, T> {
-    pub fn transformed(&self, change: &CoordinateChange<N>) -> Result<AffineOp<N, T>> {
-
 family-module analysis/orbits/plane.rs temporary 1.3
     (the file)
 
@@ -1022,7 +1009,6 @@ family-type notation/plane.rs temporary 2.8
     fn short_positions(positions: &[char], system: PlaneCrystalSystem) -> Vec<char> {
     if system == PlaneCrystalSystem::Rectangular {
     fn positions(operations: &[AffineOp<2>], system: PlaneCrystalSystem) -> Vec<char> {
-    PlaneCrystalSystem::Square | PlaneCrystalSystem::Hexagonal
     const FORMER_SHORT_SYMBOLS: [(&str, PlaneGroup); 7] = [
     ("pmm", PlaneGroup::P2mm),
     ("pmg", PlaneGroup::P2mg),
@@ -1137,7 +1123,6 @@ fixed-dimension notation/descriptions.rs temporary 2.8
     impl FromStr for OperationDescription {
 
 fixed-dimension notation/plane.rs temporary 2.8
-    let affine: Vec<AffineOp<2>> = s
     fn positions(operations: &[AffineOp<2>], system: PlaneCrystalSystem) -> Vec<char> {
     pub(super) fn character(operations: &[AffineOp<2>], set: &[Uvw<2>]) -> char {
     fn is_reflection(op: &AffineOp<2>) -> bool {

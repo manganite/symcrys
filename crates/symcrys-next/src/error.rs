@@ -68,6 +68,9 @@ pub enum Error {
         /// The largest denominator the tolerance admits.
         largest_denominator: i64,
     },
+    /// A change of coordinates with a shift of origin applied to a point operation, which acts
+    /// about the origin and is changed by a change of basis only.
+    NotChangeOfBasis,
     /// A tolerance that is not finite, not above 0 or not below the bound of its kind.
     InvalidTolerance {
         /// The tolerance as given.
@@ -349,6 +352,11 @@ impl fmt::Display for Error {
                 "change of coordinates: the entry {entry:?} of P is no fraction with a \
                  denominator of at most {largest_denominator} within the tolerance {tolerance:?}: \
                  P is a change between lattice bases (entries such as 1, 1/2, 1/3)"
+            ),
+            Self::NotChangeOfBasis => f.write_str(
+                "a point operation acts about the origin and is changed by a change of basis \
+                 only: this change of coordinates has a shift of origin, which would give the \
+                 operation a translation part, of a group with translations",
             ),
             Self::InvalidTolerance { value, kind, bound } => write!(
                 f,

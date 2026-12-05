@@ -164,6 +164,15 @@ pub enum PlaneCrystalSystem {
     Hexagonal,
 }
 
+impl PlaneCrystalSystem {
+    /// Whether a Hermann–Mauguin symbol of the system leaves out its positions after the rotation
+    /// point where all of them are `1`, as ITA writes the symbols of the square and hexagonal
+    /// systems (`p4`, `p6`). Convention data (GUIDE.md §3): which systems do cannot be derived.
+    pub(crate) fn omits_ones(self) -> bool {
+        matches!(self, Self::Square | Self::Hexagonal)
+    }
+}
+
 /// What the catalogue derives for a plane group from its data, computed on first use.
 struct GroupEntry {
     settings: [Setting<PlaneGroup>; 1],

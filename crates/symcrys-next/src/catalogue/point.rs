@@ -676,10 +676,8 @@ impl ClassEntry {
                     generators[from - 1]
                         .iter()
                         .map(|g| {
-                            let changed = g
-                                .transformed(&change)
-                                .expect("a setting basis keeps the lattice of a class");
-                            operation(*changed.linear_part())
+                            g.transformed(&change)
+                                .expect("a setting basis keeps the lattice of a class")
                         })
                         .collect()
                 }

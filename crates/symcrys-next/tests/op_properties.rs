@@ -165,14 +165,21 @@ proptest! {
     }
 
     #[test]
-    fn point_operations_change_as_affine_ones(
+    fn point_operations_change_with_the_basis_as_the_linear_parts_of_affine_ones(
         w in word(&CUBIC),
         c in prop_oneof![change(), centring_change()],
     ) {
+        // A point operation stays one under the change of basis P and is refused under a change
+        // that moves the origin; its matrix is the linear part of the affine operation (W, 0)
+        // changed by (P, p).
         let point = PointOp::<3>::new(w, (), NonMagnetic).unwrap();
-        let changed = point.transformed(&c);
-        prop_assert!(changed.is_ok());
-        prop_assert_eq!(changed, point.to_affine().transformed(&c));
+        let affine = AffineOp::<3>::new(w, Vector::new([Rational::ZERO; 3]), NonMagnetic).unwrap();
+        let basis = CoordinateChange::of_basis(*c.linear_part()).unwrap();
+        let changed = point.transformed(&basis).unwrap();
+        let affine_changed = affine.transformed(&c).unwrap();
+        prop_assert_eq!(changed.linear_part(), affine_changed.linear_part());
+        let moves = c.origin_shift().exact().is_some_and(|p| !p.is_zero());
+        prop_assert_eq!(point.transformed(&c).is_err(), moves);
     }
 
     #[test]

@@ -364,19 +364,52 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
             .checked_apply(hkl)
     }
 
-    /// The operation as an affine one, with the translation 0 for a point operation.
-    pub fn to_affine(&self) -> AffineOp<N, T> {
-        SymOp {
-            linear: self.linear,
-            translation: sealed::TranslationPart::vector(&self.translation),
-            time_reversal: self.time_reversal,
-        }
+    /// W′ = P⁻¹WP for the change (P, p) (ITA 2016 § 1.5.2, eq. (1.5.2.12), p. 84), exact.
+    fn changed_linear_part(&self, change: &CoordinateChange<N>) -> Result<Matrix<i64, N>> {
+        let w = self.linear.to_rational()?;
+        exact::conjugated(
+            change.inverse_linear_part(),
+            &w,
+            change.linear_part(),
+            OPERATION,
+        )?
+        .ok_or(Error::InvalidInput {
+            operation: OPERATION,
+            reason: "the operation is not an integer matrix in the new basis: the change of \
+                     basis P is no change between bases of a lattice the operation keeps",
+        })
     }
+}
 
+impl<const N: usize, T: TimeReversal> PointOp<N, T> {
+    /// The operation in the basis the change of basis P leads to: W′ = P⁻¹WP (ITA 2016 § 1.5.2,
+    /// eq. (1.5.2.12), p. 84), the time reversal kept. A point operation acts about the origin of
+    /// its point group and stays a point operation: a change that moves the origin is refused, as
+    /// the operation would gain a translation part there and belong to a group with translations.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotChangeOfBasis`] where the change has a shift of origin (in floating point or a
+    /// non-zero exact one); [`Error::InvalidInput`] where W′ is not an integer matrix: P is then no
+    /// change between bases of a lattice that the operation keeps;
+    /// [`Error::Overflow`] where an entry of W′ does not fit, which is decided after whether W′ is
+    /// an integer matrix. Every value on the way is exact.
+    pub fn transformed(&self, change: &CoordinateChange<N>) -> Result<Self> {
+        if change.origin_shift().exact().is_none_or(|p| !p.is_zero()) {
+            return Err(Error::NotChangeOfBasis);
+        }
+        Ok(SymOp {
+            linear: self.changed_linear_part(change)?,
+            translation: (),
+            time_reversal: self.time_reversal,
+        })
+    }
+}
+
+impl<const N: usize, T: TimeReversal> AffineOp<N, T> {
     /// The operation in the coordinate system the change (P, p) leads to:
-    /// W′ = P⁻¹WP, w′ = P⁻¹(w + (W − I)p) (ITA 2016 § 1.5.2, eqs. (1.5.2.12) and (1.5.2.13), p. 84), the
-    /// time reversal kept. The result is affine: a point operation (W, 0) whose fixed point, the
-    /// old origin, is not the new origin has a translation part in the new coordinates.
+    /// W′ = P⁻¹WP, w′ = P⁻¹(w + (W − I)p) (ITA 2016 § 1.5.2, eqs. (1.5.2.12) and (1.5.2.13), p.
+    /// 84), the time reversal kept.
     ///
     /// # Errors
     ///
@@ -385,7 +418,7 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     /// bases of a lattice that the operation keeps; [`Error::Overflow`] where an entry of W′ or w′
     /// does not fit, which is decided after whether W′ is an integer matrix. Every value on the way
     /// (P⁻¹W, (W − I)p) is exact.
-    pub fn transformed(&self, change: &CoordinateChange<N>) -> Result<AffineOp<N, T>> {
+    pub fn transformed(&self, change: &CoordinateChange<N>) -> Result<Self> {
         let OriginShift::Exact(p) = change.origin_shift() else {
             return Err(Error::InvalidInput {
                 operation: OPERATION,
@@ -393,19 +426,12 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
                          this change of coordinates has one in floating point",
             });
         };
-        let q = change.inverse_linear_part();
+        let linear = self.changed_linear_part(change)?;
         let w = self.linear.to_rational()?;
-        let linear = exact::conjugated(q, &w, change.linear_part(), OPERATION)?.ok_or(
-            Error::InvalidInput {
-                operation: OPERATION,
-                reason: "the operation is not an integer matrix in the new basis: the change of \
-                         basis P is no change between bases of a lattice the operation keeps",
-            },
-        )?;
         let translation = exact::shifted_translation(
-            q,
+            change.inverse_linear_part(),
             &w,
-            &sealed::TranslationPart::vector(&self.translation),
+            &self.translation,
             p,
             OPERATION,
         )?;
@@ -665,20 +691,42 @@ mod tests {
 
     #[test]
     fn operations_change_with_the_coordinate_system() {
-        // A point operation under an origin shift gains a translation: the twofold rotation
-        // about [001] through the old origin, seen from the new origin p = (1/2, 0, 0), is
+        // An operation with a translation part under an origin shift: the twofold rotation about
+        // [001] through the old origin, seen from the new origin p = (1/2, 0, 0), is
         // x, y, z → −x − 1, −y, z, w′ = (W − I)p.
         let two = point_op([[-1, 0, 0], [0, -1, 0], [0, 0, 1]]);
+        let affine_two = SymOp::new(
+            *two.linear_part(),
+            Vector::new([Rational::ZERO; 3]),
+            NonMagnetic,
+        )
+        .unwrap();
         let shift = CoordinateChange::new(
             Matrix::identity(),
             Vector::new([r(1, 2), Rational::ZERO, Rational::ZERO]),
         )
         .unwrap();
-        let moved = two.transformed(&shift).unwrap();
+        let moved = affine_two.transformed(&shift).unwrap();
         assert_eq!(moved.linear_part(), two.linear_part());
         assert_eq!(
             moved.translation_part(),
             &Vector::new([-Rational::ONE, Rational::ZERO, Rational::ZERO])
+        );
+        // A point operation stays one: a change that moves the origin is refused, and a change of
+        // basis gives P⁻¹WP, here the twofold rotation in the basis (b, a, −c).
+        assert_eq!(two.transformed(&shift), Err(Error::NotChangeOfBasis));
+        let swap_basis = CoordinateChange::of_basis(Matrix::new([
+            [Rational::ZERO, Rational::ONE, Rational::ZERO],
+            [Rational::ONE, Rational::ZERO, Rational::ZERO],
+            [Rational::ZERO, Rational::ZERO, -Rational::ONE],
+        ]))
+        .unwrap();
+        let in_basis: PointOp<3> = two.transformed(&swap_basis).unwrap();
+        assert_eq!(in_basis, two);
+        let four = point_op([[0, -1, 0], [1, 0, 0], [0, 0, 1]]);
+        assert_eq!(
+            four.transformed(&swap_basis).unwrap(),
+            point_op([[0, 1, 0], [-1, 0, 0], [0, 0, 1]])
         );
         // A floating-point shift is refused.
         let float = CoordinateChange::with_float_shift(
@@ -687,9 +735,35 @@ mod tests {
         )
         .unwrap();
         assert!(matches!(
-            two.transformed(&float),
+            affine_two.transformed(&float),
             Err(Error::InvalidInput { .. })
         ));
+        assert_eq!(two.transformed(&float), Err(Error::NotChangeOfBasis));
+        // In one and two dimensions: the reflection of the line under the doubled cell, and the
+        // fourfold rotation of the plane in the basis (b, a), whose sense turns; both refuse an
+        // origin shift.
+        let m = SymOp::new(Matrix::new([[-1]]), (), NonMagnetic).unwrap();
+        let doubled_line = CoordinateChange::of_basis(Matrix::new([[r(2, 1)]])).unwrap();
+        assert_eq!(m.transformed(&doubled_line), Ok(m));
+        let line_shift = CoordinateChange::new(Matrix::identity(), Vector::new([r(1, 2)])).unwrap();
+        assert_eq!(m.transformed(&line_shift), Err(Error::NotChangeOfBasis));
+        let four_plane = SymOp::new(Matrix::new([[0, -1], [1, 0]]), (), NonMagnetic).unwrap();
+        let swap_plane = CoordinateChange::of_basis(Matrix::new([
+            [Rational::ZERO, Rational::ONE],
+            [Rational::ONE, Rational::ZERO],
+        ]))
+        .unwrap();
+        assert_eq!(
+            four_plane.transformed(&swap_plane).unwrap().linear_part(),
+            &Matrix::new([[0, 1], [-1, 0]])
+        );
+        let plane_shift =
+            CoordinateChange::new(Matrix::identity(), Vector::new([r(1, 2), Rational::ZERO]))
+                .unwrap();
+        assert_eq!(
+            four_plane.transformed(&plane_shift),
+            Err(Error::NotChangeOfBasis)
+        );
         // The swap of x and y does not keep the lattice of the doubled cell a′ = 2a: W′ is not
         // integral.
         let swap = point_op([[0, 1, 0], [1, 0, 0], [0, 0, 1]]);
@@ -706,7 +780,14 @@ mod tests {
         ));
         // The time reversal is kept.
         let primed = PointOp::<3, Magnetic>::new(*two.linear_part(), (), Magnetic(true)).unwrap();
-        assert!(primed.transformed(&shift).unwrap().reverses_time());
+        assert!(primed.transformed(&swap_basis).unwrap().reverses_time());
+        let primed_affine = SymOp::new(
+            *two.linear_part(),
+            Vector::new([Rational::ZERO; 3]),
+            Magnetic(true),
+        )
+        .unwrap();
+        assert!(primed_affine.transformed(&shift).unwrap().reverses_time());
     }
 
     #[test]
