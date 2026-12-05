@@ -88,7 +88,7 @@ fn describe<const N: usize>(
     directions: &[&[Uvw<N>]],
 ) -> OperationDescription<N> {
     let class = &element.class;
-    let axis = element.axis.map(|a| {
+    let axis = element.axis().map(|a| {
         let printed = directions
             .iter()
             .flat_map(|set| set.iter())
@@ -110,8 +110,12 @@ fn describe<const N: usize>(
 }
 
 /// The description of the point operation W without symmetry directions: kind, n, the axis or
-/// normal of [`classify`], and the sense about it. In the plane the normal is the subscript of
-/// the printed Seitz symbol (ITA 2016 Tables 1.4.2.4 and 1.4.2.5, p. 53).
+/// normal of [`classify`], its first non-zero component positive, and the sense about it. In the
+/// plane the normal is the subscript of the printed Seitz symbol (ITA 2016 Tables 1.4.2.4 and
+/// 1.4.2.5, p. 53). In space the printed axis is the symmetry direction along it with a positive
+/// component, which may be the opposite vector (−z, −x, y is 3⁺ about [-111] in ITA 2016 Table
+/// 1.4.2.1, p. 52, and here 3⁻ about [1-1-1]): a setting describes its operations along its
+/// symmetry directions (`describe`).
 ///
 /// # Errors
 ///
@@ -181,8 +185,8 @@ pub(crate) fn direction_elements<T: TimeReversal>(
                     let along = |proper: bool| {
                         elements
                             .iter()
-                            .filter(move |e| e.proper == proper && e.axis == Some(a))
-                            .map(|e| e.order)
+                            .filter(move |e| e.proper() == proper && e.axis() == Some(a))
+                            .map(Element::order)
                     };
                     DirectionElements {
                         direction: d,

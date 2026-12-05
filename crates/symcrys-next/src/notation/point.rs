@@ -170,7 +170,7 @@ fn class_symbols(class: CrystalClass) -> Symbols {
     Symbols {
         settings,
         key: key(
-            &positions(class.default_setting().operations(), system, None),
+            &hermann_mauguin(&default, system, symmetry_directions(system, false)),
             system,
         )
         .into(),
@@ -307,7 +307,7 @@ fn reversed<const N: usize>(
 ) -> bool {
     elements
         .iter()
-        .find(|e| e.proper == proper && e.order == order && e.axis == Some(direction))
+        .find(|e| e.proper() == proper && e.order() == order && e.axis() == Some(direction))
         .expect("the element a symbol names is in the group")
         .reversed
 }
@@ -319,8 +319,8 @@ fn position<const N: usize>(elements: &[Element<N>], direction: [i64; N]) -> Str
     let along = |proper: bool| {
         elements
             .iter()
-            .filter(move |e| e.proper == proper && e.axis == Some(direction))
-            .map(|e| e.order)
+            .filter(move |e| e.proper() == proper && e.axis() == Some(direction))
+            .map(Element::order)
     };
     let rotation = along(true).max().unwrap_or(1);
     let rotoinversion = along(false).filter(|&n| n >= 3).max();
@@ -347,7 +347,7 @@ fn hermann_mauguin<const N: usize>(
     directions: &[&[Uvw<N>]],
 ) -> Vec<String> {
     if system == CrystalSystem::Triclinic {
-        let inversion = elements.iter().find(|e| !e.proper && e.order == 1);
+        let inversion = elements.iter().find(|e| !e.proper() && e.order() == 1);
         return vec![inversion.map_or("1".to_string(), |e| format!("-1{}", prime(e.reversed)))];
     }
     let mut positions: Vec<String> = directions
@@ -409,13 +409,13 @@ fn shubnikov<const N: usize>(elements: &[Element<N>]) -> String {
     let of = |proper: bool, n: u8| -> Vec<&Element<N>> {
         elements
             .iter()
-            .filter(|e| e.proper == proper && e.order == n)
+            .filter(|e| e.proper() == proper && e.order() == n)
             .collect()
     };
     let inversion = of(false, 1);
     let mut threefold_axes: Vec<[i64; N]> = Vec::new();
     for e in of(true, 3) {
-        let a = e.axis.expect("a threefold rotation has an axis");
+        let a = e.axis().expect("a threefold rotation has an axis");
         if !threefold_axes.contains(&a) {
             threefold_axes.push(a);
         }
@@ -434,7 +434,7 @@ fn shubnikov<const N: usize>(elements: &[Element<N>]) -> String {
             format!("{}2", mark(&of(true, 2)))
         };
         format!("{a}/{b}")
-    } else if !elements.iter().any(|e| e.proper && e.order > 1) {
+    } else if !elements.iter().any(|e| e.proper() && e.order() > 1) {
         if !inversion.is_empty() {
             format!("{}-2", mark(&inversion))
         } else if of(false, 2).is_empty() {
@@ -459,37 +459,37 @@ fn mark<const N: usize>(role: &[&Element<N>]) -> &'static str {
 
 /// The Shubnikov symbol of a group with one main axis, in the ASCII form of [`unicode`].
 fn axial<const N: usize>(elements: &[Element<N>], inversion: &[&Element<N>]) -> String {
-    let top = elements.iter().map(|e| e.order).max().unwrap_or(1);
+    let top = elements.iter().map(Element::order).max().unwrap_or(1);
     let candidates: Vec<&Element<N>> = elements
         .iter()
-        .filter(|e| e.order == top && e.axis.is_some())
+        .filter(|e| e.order() == top && e.axis().is_some())
         .collect();
     let main = candidates
         .iter()
         .copied()
-        .find(|e| e.proper && !e.reversed)
-        .or_else(|| candidates.iter().copied().find(|e| e.proper))
+        .find(|e| e.proper() && !e.reversed)
+        .or_else(|| candidates.iter().copied().find(|e| e.proper()))
         .unwrap_or(candidates[0]);
-    let c = main.axis.expect("a candidate has an axis");
+    let c = main.axis().expect("a candidate has an axis");
     let about = |proper: bool, n: u8| -> Vec<&Element<N>> {
         elements
             .iter()
-            .filter(|e| e.proper == proper && e.order == n && e.axis == Some(c))
+            .filter(|e| e.proper() == proper && e.order() == n && e.axis() == Some(c))
             .collect()
     };
     let horizontal_mirror = about(false, 2);
     let vertical_mirrors: Vec<&Element<N>> = elements
         .iter()
-        .filter(|e| !e.proper && e.is_normal_to(c))
+        .filter(|e| !e.proper() && e.is_normal_to(c))
         .collect();
     let horizontal_twofold: Vec<&Element<N>> = elements
         .iter()
-        .filter(|e| e.proper && e.is_normal_to(c))
+        .filter(|e| e.proper() && e.is_normal_to(c))
         .collect();
     let n = elements
         .iter()
-        .filter(|e| e.proper && e.axis == Some(c))
-        .map(|e| e.order)
+        .filter(|e| e.proper() && e.axis() == Some(c))
+        .map(Element::order)
         .max()
         .unwrap_or(1);
     let axis = if n == 3 && !about(false, 6).is_empty() {

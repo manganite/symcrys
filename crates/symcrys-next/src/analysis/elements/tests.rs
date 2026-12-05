@@ -53,7 +53,7 @@ fn the_axis_of_an_element_is_a_symmetry_direction_up_to_sign() {
         .flat_map(|set| set.iter().map(|&d| direction(d.0)))
         .collect();
     for e in elements(ops) {
-        if let Some(axis) = e.axis {
+        if let Some(axis) = e.axis() {
             assert!(all.contains(&axis), "{axis:?}");
         }
     }
@@ -201,7 +201,7 @@ fn the_elements_of_point_groups_of_one_two_and_three_dimensions() {
     let m = [[[1]], [[-1]]].map(|w| PointOp::new(Matrix::new(w), (), NonMagnetic).unwrap());
     let line = elements(&m);
     assert_eq!(signature(&line), [(false, 2), (true, 1)]);
-    assert_eq!(line[1].axis, Some([1]));
+    assert_eq!(line[1].axis(), Some([1]));
     // 4mm: the identity, three rotations (2, 4⁺, 4⁻) and four reflections.
     let group = PlanePointGroup::ALL
         .iter()
@@ -221,22 +221,33 @@ fn the_elements_of_point_groups_of_one_two_and_three_dimensions() {
             (true, 4)
         ]
     );
-    assert!(plane.iter().filter(|e| e.proper).all(|e| e.axis.is_none()));
+    assert!(
+        plane
+            .iter()
+            .filter(|e| e.proper())
+            .all(|e| e.axis().is_none())
+    );
     // m-3m: 48 operations, among them the inversion and six fourfold rotoinversions.
     let space = elements(CrystalClass::MBar3M.default_setting().operations());
     assert_eq!(space.len(), 48);
     assert_eq!(
-        space.iter().filter(|e| !e.proper && e.order == 1).count(),
+        space
+            .iter()
+            .filter(|e| !e.proper() && e.order() == 1)
+            .count(),
         1
     );
     assert_eq!(
-        space.iter().filter(|e| !e.proper && e.order == 4).count(),
+        space
+            .iter()
+            .filter(|e| !e.proper() && e.order() == 4)
+            .count(),
         6
     );
     assert!(
         space
             .iter()
-            .filter(|e| e.order > 1)
-            .all(|e| e.axis.is_some())
+            .filter(|e| e.order() > 1)
+            .all(|e| e.axis().is_some())
     );
 }

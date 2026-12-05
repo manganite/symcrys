@@ -386,12 +386,6 @@ pub(crate) fn dot_ext<const N: usize>(a: &[Ext; N], b: &[Ext; N]) -> Ext {
         .fold(Ext::ZERO, |sum, (&x, &y)| sum.add(x.mul(y)))
 }
 
-/// The determinant of the `k × k` matrix `entry(r, c)` (`k <= 3`) by the Leibniz formula, in a
-/// fixed order.
-pub(crate) fn leibniz_ext(k: usize, entry: impl Fn(usize, usize) -> Ext) -> Ext {
-    leibniz(k, entry)
-}
-
 impl Ring for Ext {
     fn zero() -> Self {
         Self::ZERO
@@ -815,7 +809,7 @@ impl<const N: usize> Matrix<f64, N> {
     fn det_ext(&self) -> Result<f64> {
         let operation = "determinant";
         let a = self.ext_rows(operation)?;
-        leibniz_ext(N, |r, c| a[r][c]).to_f64(operation)
+        leibniz(N, |r, c| a[r][c]).to_f64(operation)
     }
 
     /// The inverse, `C_ji / det` for the cofactors `C`. Whether the matrix is conditioned well
@@ -849,7 +843,7 @@ impl<const N: usize> Matrix<f64, N> {
     fn inverse_ext(&self) -> Result<Self> {
         let operation = "matrix inverse";
         let a = self.ext_rows(operation)?;
-        let d = leibniz_ext(N, |r, c| a[r][c]);
+        let d = leibniz(N, |r, c| a[r][c]);
         if d.is_zero() {
             return Err(Error::Singular { operation });
         }

@@ -56,7 +56,10 @@ pub(crate) fn rotation_order_of_trace<const N: usize>(
     let trace: f64 = (0..N).map(|i| r.rows()[i][i]).sum();
     let rounded = trace.round();
     let off = (trace - rounded).abs();
-    if off > bound {
+    // A trace that is not a number, or beyond ±N, is that of no rotation.
+    #[allow(clippy::cast_precision_loss)]
+    let dimension = N as f64;
+    if off.is_nan() || off > bound || rounded.abs() > dimension {
         return Err(off);
     }
     #[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]

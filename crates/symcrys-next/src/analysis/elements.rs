@@ -11,28 +11,37 @@ use crate::op::{PointOp, TimeReversal};
 
 pub(crate) mod plane;
 
-/// An operation of a point group as a symmetry element.
+/// An operation of a point group as a symmetry element: its classification and its time reversal.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Element<const N: usize> {
-    /// Whether it is a rotation (determinant 1).
-    pub(crate) proper: bool,
-    /// The n of n or n̄: the order of its rotation part, 2 for a reflection.
-    pub(crate) order: u8,
-    /// The direction of the axis (for a reflection its normal) as a lattice vector, with coprime
-    /// components and the first non-zero one positive; none for the identity, the inversion and a
-    /// rotation of the plane.
-    pub(crate) axis: Option<[i64; N]>,
-    /// Whether it is combined with time reversal.
-    pub(crate) reversed: bool,
     /// The classification of the operation.
     pub(crate) class: PointClass<N>,
+    /// Whether it is combined with time reversal.
+    pub(crate) reversed: bool,
 }
 
 impl<const N: usize> Element<N> {
+    /// Whether it is a rotation (determinant 1).
+    pub(crate) fn proper(&self) -> bool {
+        self.class.is_proper()
+    }
+
+    /// The n of n or n̄: the order of its rotation part, 2 for a reflection.
+    pub(crate) fn order(&self) -> u8 {
+        self.class.n
+    }
+
+    /// The direction of the axis (for a reflection its normal) as a lattice vector, with coprime
+    /// components and the first non-zero one positive; none for the identity, the inversion and a
+    /// rotation of the plane.
+    pub(crate) fn axis(&self) -> Option<[i64; N]> {
+        self.class.axis
+    }
+
     /// Whether the element is a twofold rotation, or a reflection, whose axis is normal to `c`:
     /// its rotation part reverses `c`.
     pub(crate) fn is_normal_to(&self, c: [i64; N]) -> bool {
-        self.order == 2 && self.class.reverses(&c)
+        self.order() == 2 && self.class.reverses(&c)
     }
 }
 
@@ -47,11 +56,8 @@ pub(crate) fn elements<const N: usize, T: TimeReversal>(
             let class = classify(op.linear_part())
                 .expect("an operation of a point group of the catalogue is crystallographic");
             Element {
-                proper: class.is_proper(),
-                order: class.n,
-                axis: class.axis,
-                reversed: op.reverses_time(),
                 class,
+                reversed: op.reverses_time(),
             }
         })
         .collect()
@@ -162,7 +168,7 @@ pub(crate) fn plane_lattice_symmetry_directions(
 /// The kinds of the elements, sorted: the same for every setting of a crystal class, and different
 /// for two classes.
 pub(crate) fn signature<const N: usize>(elements: &[Element<N>]) -> Vec<(bool, u8)> {
-    let mut kinds: Vec<(bool, u8)> = elements.iter().map(|e| (e.proper, e.order)).collect();
+    let mut kinds: Vec<(bool, u8)> = elements.iter().map(|e| (e.proper(), e.order())).collect();
     kinds.sort_unstable();
     kinds
 }

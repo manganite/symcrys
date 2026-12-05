@@ -7,8 +7,9 @@
 
 use crate::error::{Error, Result};
 use crate::math::matrix::assert_small;
+use crate::math::matrix::{cofactor, leibniz};
 use crate::math::trig::{atan2_deg, cos_deg, sin_deg};
-use crate::math::{Ext, Matrix, Vector, dot_ext, ext, leibniz_ext, unit_ext};
+use crate::math::{Ext, Matrix, Vector, dot_ext, ext, unit_ext};
 use crate::tolerances::{FLAT_CELL_RADICAND, FLAT_CELL_RATIO, SINGULAR_RATIO};
 
 /// A lattice: a basis of `N` edge vectors, the columns of a Cartesian matrix, of finite entries and
@@ -221,7 +222,7 @@ impl<const N: usize> Lattice<N> {
             })?;
             product = product.mul(Ext::new(length));
         }
-        let det = leibniz_ext(N, |r, c| a[r][c]).abs();
+        let det = leibniz(N, |r, c| a[r][c]).abs();
         if !product.mul(Ext::new(SINGULAR_RATIO)).abs_lt(det) {
             return Err(Error::Singular { operation });
         }
@@ -299,16 +300,8 @@ impl<const N: usize> Lattice<N> {
         let h = ext(&hkl, operation)?;
         let a = self.ext_basis();
         // A⁻ᵀ = cof(A) / det A: the cofactor matrix gives the direction without a division.
-        let skip = |k: usize, removed: usize| if k < removed { k } else { k + 1 };
-        let cofactor = |i: usize, j: usize| {
-            let minor = leibniz_ext(N - 1, |r, c| a[skip(r, i)][skip(c, j)]);
-            if (i + j).is_multiple_of(2) {
-                minor
-            } else {
-                minor.neg()
-            }
-        };
-        let det = leibniz_ext(N, |r, c| a[r][c]);
+        let cofactor = |i: usize, j: usize| cofactor(N, i, j, |r, c| a[r][c]);
+        let det = leibniz(N, |r, c| a[r][c]);
         let normal: [Ext; N] = std::array::from_fn(|i| {
             let sum = (0..N).fold(Ext::ZERO, |s, j| s.add(cofactor(i, j).mul(h[j])));
             // A positive factor keeps the side of the plane: divide by the sign of the determinant.

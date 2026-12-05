@@ -242,4 +242,10 @@ fn the_rotation_order_of_a_trace_is_found_within_the_bound() {
     assert_eq!(rotation_order_of_trace(&off, 1e-2), Ok(1));
     let line = Matrix::new([[1.0]]);
     assert_eq!(rotation_order_of_trace(&line, 1e-9), Ok(1));
+    // A trace that is not a number, or beyond ±N, is that of no rotation.
+    let nan = Matrix::new([[f64::NAN, 0.0], [0.0, 1.0]]);
+    assert!(rotation_order_of_trace(&nan, 1e-9).is_err());
+    let huge = Matrix::new([[-1e300, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
+    assert!(rotation_order_of_trace(&huge, f64::INFINITY).is_err());
+    assert!(rotation_order_of_trace(&Matrix::new([[f64::INFINITY]]), f64::INFINITY).is_err());
 }

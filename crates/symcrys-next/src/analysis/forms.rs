@@ -311,6 +311,11 @@ fn kind_of<const N: usize>(t: &Matrix<Rational, N>) -> (bool, u8) {
     assert!(trace.is_integer(), "an eigensymmetry is crystallographic");
     let proper = t.det().expect(SMALL).signum() > 0;
     if !proper && N.is_multiple_of(2) {
+        // det W = −1 with eigenvalues ±1 and tr W = N − 2 only for one −1: a reflection.
+        assert!(
+            trace.numer() == i64::try_from(N).expect("a small dimension") - 2,
+            "an eigensymmetry of a form is crystallographic"
+        );
         return (false, 2);
     }
     let hyperplane = i128::try_from(N).expect("a small dimension") - 2;
