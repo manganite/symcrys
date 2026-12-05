@@ -96,7 +96,7 @@ which it is accepted, built on the systematics of `GUIDE.md` §10.
 - **Architecture tests** (`tests/architecture.rs`, `GUIDE.md` §10) run in the gate `test` once they
   exist (item 0.1 of the plan). A permanent entry of their allowlist is added only with the
   maintainer's consent, with its mathematical reason. Temporary entries are those of the first
-  allowlist and of its one widening by what the checkpoint before the first phase found (item 0.4
+  allowlist and of its one widening by what the checkpoint at the end of phase 0 found (item 0.4
   of the plan), each with the item that removes it; none is added later. An item removes its
   entries; removing an entry needs no consent.
 - **Checkpoints.** Before the first phase and at the end of each phase, independent read-only agents

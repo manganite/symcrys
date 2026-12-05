@@ -18,7 +18,8 @@
 //!   - an array `[e; n]` with n from 1 to 3, a square `[[e; 4]; 4]` (an augmented matrix of
 //!     three dimensions), or a length only three dimensions give (6, the pairs of Voigt's
 //!     notation; 9, 27 and 81, the components of a tensor of rank 2 to 4), unless its element is
-//!     `Self` or a reference other than a slice (`[&str; 3]`, but `[&[&[i64]]; 3]`);
+//!     `Self` or a reference other than a slice (`[&str; 3]`, but `[&[&[i64]]; 3]` or
+//!     `[&'a mut [f64]; 3]`);
 //!   - a type alias at the top level of a file that stands for one of these, and its uses (in its
 //!     own file, or where it is imported or named by a path);
 //!   - a type declared with a default dimension (`struct Uvw<const N: usize = 3>`), its
@@ -26,8 +27,8 @@
 //!     `for`, `impl`, in a list of types), where the default applies; not in an expression
 //!     (`Uvw(…)`, `Uvw { … }`, `Uvw::new`) or a macro call, where `N` is inferred;
 //!   - a comparison of `N` with 1, 2 or 3, `match N` or `matches!(N, …)`;
-//!   - a `match` on a value named `trace` (also over several lines), and each of its arms: a table
-//!     of the orders of operations by their trace.
+//!   - a `match` on a value named `trace` (also over several lines), and every line of its block
+//!     with `=>`, its arms: a table of the orders of operations by their trace.
 //! - `family-type`: in a generic layer (`analysis`, `group`, `lattice`, `cartesian`, `tensor`,
 //!   `math`, `notation`, `op`, each with its module file), a line that names the key or
 //!   vocabulary type of a family (see [`FAMILY_TYPES`], and every type that implements
@@ -39,9 +40,9 @@
 //! - `point-to-affine`: a line with `to_affine`, a conversion `From<PointOp…>` into an affine
 //!   operation, or the signature (also over several lines) of a function that returns an
 //!   `AffineOp` from a point operation: in an `impl` of `PointOp` or of `SymOp` generic over its
-//!   translation part `W`, or with a parameter that names `PointOp`; and a call `.transformed(`
-//!   after which the innermost block around it takes a `linear_part`, a point operation turned
-//!   into an affine one and back.
+//!   translation part `W`, or with a parameter that names `PointOp`; and a method call
+//!   `.transformed(` after which the innermost block around it takes a `linear_part` (the whole
+//!   word), a point operation turned into an affine one and back.
 //! - `symcrys`: a comment line that names symcrys (in any case), as a source, a reason or
 //!   otherwise; the name of the crate (``crate `symcrys` ``, `symcrys::`, `symcrys-next`,
 //!   `symcrys_next`) does not count.
@@ -51,9 +52,17 @@
 //! matrices, destructuring `let [x, y, z]`); a dimension given by a named constant
 //! (`Matrix<i64, D>`) or as a middle argument (`Foo<T, 3, U>`); arrays of references other than
 //! slices (`[&str; 3]`); arrays whose length a dimension gives but also a rank or a count (4, 8,
-//! 16: `[usize; 4]` is also the indices of a tensor of rank 4); a point operation turned into an
-//! affine one whose linear part is taken outside the block of the call; a family whose key does not implement `CatalogueKey` and is not in
-//! [`FAMILY_TYPES`]; words in string literals or `#[doc = "…"]`. The comparison with the allowlist
+//! 16: `[usize; 4]` is also the indices of a tensor of rank 4); the lengths of three dimensions
+//! (6, 9, 27, 81) as generic arguments (`Matrix<f64, 6>`); a table of orders by the trace written
+//! as `if` (`if trace == -1`); the second line of an arm whose pattern spans two lines; a point
+//! operation turned into an affine one whose linear part is taken outside the block of the call,
+//! or by a call through a path (`SymOp::transformed(op, &c)`, `.map(PointOp::transformed)`); a
+//! family whose key does not implement `CatalogueKey` and is not in [`FAMILY_TYPES`]; words in
+//! string literals or `#[doc = "…"]`. Found beyond what they name are: the arms of a `match` on
+//! another value nested in an arm of a trace table; and a `.transformed(` whose receiver is an
+//! operation of a group with translations, whose linear parts are its point group (GUIDE.md §10),
+//! not a point operation made affine: the text does not show the type of the receiver, so such a
+//! line is an entry of the allowlist with its reason. The comparison with the allowlist
 //! is by check and file, not by entry: a line moved from one entry of a file to another, or an
 //! entry that grows while another shrinks, passes. The audits of the checkpoints of the plan and
 //! the independent review find these (`CLAUDE.md`, "Staying on the plan").
@@ -438,12 +447,20 @@ fn size(s: &str, largest: u32) -> bool {
 /// Whether `[element; length]` has a dimension: a length 1 to 3, 4 for a square augmented
 /// matrix `[[e; 4]; 4]`, or a length that only three dimensions give (6, the pairs of Voigt's
 /// notation; 9, 27 and 81, the components of a tensor of rank 2 to 4); not a list of the values of
-/// a type (`[Self; 3]`) or of references other than slices (`[&str; 3]`, but `[&[i64]; 3]`).
+/// a type (`[Self; 3]`) or of references other than slices (`[&str; 3]`, but `[&[i64]; 3]`,
+/// `[&'a [i64]; 3]`, `[&mut [f64]; 3]`).
 fn array_of_dimension(element: &str, length: &str) -> bool {
-    let slice = element
-        .strip_prefix('&')
-        .map(|e| e.trim_start_matches("'static").trim_start())
-        .is_some_and(|e| e.starts_with('['));
+    let slice = element.strip_prefix('&').is_some_and(|e| {
+        let e = match e.strip_prefix('\'') {
+            Some(lifetime) => {
+                lifetime.trim_start_matches(|c: char| c.is_alphanumeric() || c == '_')
+            }
+            None => e,
+        }
+        .trim_start();
+        let e = e.strip_prefix("mut").map_or(e, str::trim_start);
+        e.starts_with('[')
+    });
     if element.is_empty() || element == "Self" || (element.starts_with('&') && !slice) {
         return false;
     }
@@ -908,7 +925,13 @@ fn transformed_then_linear(chars: &[char], line_of: &[usize]) -> BTreeSet<usize>
         let end = open
             .and_then(|o| closing(chars, o, '{', '}'))
             .unwrap_or(chars.len());
-        if (i..end).any(|k| chars[k..end].starts_with(&part)) {
+        let ident = |c: char| c.is_alphanumeric() || c == '_';
+        let whole = |k: usize| {
+            chars[k..end].starts_with(&part)
+                && (k == 0 || !ident(chars[k - 1]))
+                && chars.get(k + part.len()).is_none_or(|&c| !ident(c))
+        };
+        if (i..end).any(whole) {
             out.insert(line_of[i]);
         }
     }
@@ -1223,6 +1246,8 @@ fn the_patterns_of_fixed_dimensions_match_what_they_name() {
         "let t: [f64; 27] = x;",
         "const S: [&[&[i64]]; 3] = x;",
         "const T: [&'static [u8]; 2] = x;",
+        "fn f<'a>(rows: [&'a [i64]; 3]) {",
+        "fn g(rows: [&mut [f64]; 3]) {",
     ] {
         assert!(fixed(yes), "{yes}");
     }
@@ -1237,6 +1262,7 @@ fn the_patterns_of_fixed_dimensions_match_what_they_name() {
         "let e: [u8; 8] = x;",
         "const NAMES: [&str; 3] = x;",
         "let w: [Self; 9] = x;",
+        "fn h<'a>(names: [&'a str; 3]) {",
     ] {
         assert!(!fixed(no), "{no}");
     }
@@ -1408,6 +1434,11 @@ fn the_patterns_of_a_point_operation_made_affine_match_what_they_name() {
         "});".to_string(),
         "let moved = op.transformed(&change)?;".to_string(),
         "let p = point(moved);".to_string(),
+        "fn f(op: &AffineOp<3>) -> Matrix<i64, 3> {".to_string(),
+        "    let moved = op.transformed(&change)?;".to_string(),
+        "    let w = change.inverse_linear_part();".to_string(),
+        "    linear_parts(&[moved])".to_string(),
+        "}".to_string(),
     ]);
     assert_eq!(
         transformed_then_linear(&chars, &line_of),
