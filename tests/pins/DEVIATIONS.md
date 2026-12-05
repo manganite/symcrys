@@ -26,14 +26,17 @@ which change only together with it.
 
 - The eigensymmetry of a kind of crystal form is the crystal class it names, written as its key,
   where symcrys gives the symbol in the orientation ITA prints: `-6m2` for `-62m` (trigonal and
-  ditrigonal prisms and dipyramids). Covered by `crates/symcrys-next/tests/api_pins.rs`.
+  ditrigonal prisms and dipyramids). Covered by `crates/symcrys-next/tests/api_pins.rs` and
+  `crates/symcrys-next/tests/point_groups_baseline_pins.rs`.
 
 - The named properties a group allows are listed in the order of their tensors
   (`docs/conventions.md`, "Named properties"): gyrotropic before piezoelectric, ferrotoroidic
   before ferromagnetic, where symcrys lists piezoelectric before gyrotropic and ferromagnetic
-  before ferrotoroidic. The names are the same; 63 pins of the allowed properties of a group or of
-  a list of operations list them in the other order. Covered by
-  `crates/symcrys-next/tests/api_pins.rs` and `crates/symcrys-next/src/tensor/tests.rs`.
+  before ferrotoroidic. The names are the same; the pins of the allowed properties of a group or of
+  a list of operations that list them in the other order are 63 of `api.pins.json` and 142 of
+  `point_groups_itc_baseline.pins.json`. Covered by `crates/symcrys-next/tests/api_pins.rs`,
+  `crates/symcrys-next/tests/point_groups_baseline_pins.rs` and
+  `crates/symcrys-next/src/tensor/tests.rs`.
 
 ## A caller's Cartesian operations
 

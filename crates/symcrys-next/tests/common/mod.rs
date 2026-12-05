@@ -1,15 +1,18 @@
 //! Readers of the shared test data: print transcriptions under `references/` and pins and fixtures
-//! under `tests/pins/` of the repository, and the layer that replays the API pins through the
-//! crate (`compat`). Each test binary uses part of them.
+//! under `tests/pins/` of the repository, the layer that replays the API pins through the crate
+//! (`compat`), the replay of the ITC baselines (`baseline`) and the comparison of results that the
+//! replays share (`results`). Each test binary uses part of them.
 
 #![allow(dead_code)]
 
+pub mod baseline;
 pub mod compat;
 pub mod frieze;
 pub mod keys;
 pub mod markdown;
 pub mod pins;
 pub mod plane;
+pub mod results;
 
 use std::path::{Path, PathBuf};
 
