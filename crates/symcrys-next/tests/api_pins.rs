@@ -14,6 +14,7 @@ use std::fmt::Write;
 use common::compat::{self, Answer};
 use common::pins::{ApiPin, Outcome, api_pins};
 use serde_json::{Value, json};
+use symcrys_next::magnetic::MagneticTensorProperty;
 
 /// The entry points the layer maps.
 const MAPPED: [&str; 3] = ["symcrys", "symcrys/magnetic", "symcrys/plane"];
@@ -115,12 +116,46 @@ const PIN_DEVIATIONS: [(&str, &str, &str, &str, Expected); 8] = [
     ),
 ];
 
+/// The exports whose lists of named properties the crate gives in the order of their tensors, with
+/// the number of pins whose list holds the same names in another order (`PROPERTY_ORDER`); every
+/// other pin of these exports agrees.
+const REORDERED: [(&str, &str, usize); 4] = [
+    ("symcrys", "allowedProperties", 14),
+    ("symcrys", "allowedPropertiesOf", 2),
+    ("symcrys/magnetic", "allowedProperties", 44),
+    ("symcrys/magnetic", "allowedPropertiesOf", 3),
+];
+
 /// The first words of the entries of `tests/pins/DEVIATIONS.md` that [`PIN_DEVIATIONS`] cites.
 const ON_THE_LINE: &str = "A point within rounding of the tolerance from a symmetry element";
 /// See [`ON_THE_LINE`].
 const CLASS_KEY: &str = "The eigensymmetry of a kind of crystal form";
 /// See [`ON_THE_LINE`].
 const TIE: &str = "Of points of a Wyckoff position equally near";
+/// The entry that [`REORDERED`] cites.
+const PROPERTY_ORDER: &str = "The named properties a group allows are listed in the order";
+
+/// Whether `got` is `pinned` in another order, the order of the named properties: the pinned names,
+/// each a property, sorted by their place in [`MagneticTensorProperty::ALL`].
+fn reordered(got: &Value, pinned: &Value) -> bool {
+    let Some(pinned) = pinned.as_array() else {
+        return false;
+    };
+    let place = |name: &Value| {
+        MagneticTensorProperty::ALL
+            .iter()
+            .position(|p| name.as_str() == Some(p.to_string().as_str()))
+    };
+    let Some(mut places) = pinned.iter().map(place).collect::<Option<Vec<usize>>>() else {
+        return false;
+    };
+    places.sort_unstable();
+    let ordered: Vec<Value> = places
+        .into_iter()
+        .map(|i| json!(MagneticTensorProperty::ALL[i].to_string()))
+        .collect();
+    got.as_array() == Some(&ordered) && ordered != *pinned
+}
 
 /// The pins with a value whose input the crate refuses or the layer does not read, by entry point
 /// and export.
@@ -264,6 +299,12 @@ fn verdict(pin: &ApiPin, pinned: &Value, answer: Answer) -> Verdict {
     if compat::same(&got, &pinned) {
         return Verdict::Agree;
     }
+    let listed = REORDERED
+        .iter()
+        .any(|(entry, name, _)| *entry == pin.entry && *name == pin.name);
+    if listed && reordered(&got, &pinned) {
+        return Verdict::Deviation(PROPERTY_ORDER);
+    }
     let args = pin
         .args
         .as_ref()
@@ -350,11 +391,15 @@ fn every_pin_of_a_value_agrees_or_is_listed() {
         "{summary}\n{reasons:#?}"
     );
     let deviations: usize = counts.values().map(|c| c.deviation).sum();
+    let reordered: usize = REORDERED.iter().map(|(.., n)| n).sum();
     assert_eq!(
         deviations,
-        PIN_DEVIATIONS.len(),
+        PIN_DEVIATIONS.len() + reordered,
         "every listed deviation is a pin"
     );
+    for (entry, name, n) in REORDERED {
+        assert_eq!(counts[&(entry, name)].deviation, n, "{entry} {name}");
+    }
     let recorded = common::read("tests/pins/DEVIATIONS.md");
     for entry in cited {
         assert!(

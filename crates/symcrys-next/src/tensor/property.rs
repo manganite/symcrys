@@ -18,21 +18,21 @@ pub enum TensorProperty {
     /// axial toroidal moment (Jahn symbol `eV`; Gallego et al., _Acta Cryst._ A75, 438 (2019),
     /// p. 440).
     Ferroaxial,
-    /// Polarization linear in stress, `P_i = d_ijk T_jk`: polar, rank 3, symmetric in j, k (ITC
-    /// Vol. D § 1.1.4.4.3, p. 12, and § 1.1.4.10.1, p. 24).
-    Piezoelectric,
     /// Optical activity, `G = g_ij α_i α_j`: the symmetric part of the axial gyration tensor of
     /// rank 2 (ITC Vol. D § 1.6.5.4, p. 167).
     Gyrotropic,
+    /// Polarization linear in stress, `P_i = d_ijk T_jk`: polar, rank 3, symmetric in j, k (ITC
+    /// Vol. D § 1.1.4.4.3, p. 12, and § 1.1.4.10.1, p. 24).
+    Piezoelectric,
 }
 
 impl TensorProperty {
-    /// Every property, in the order of `docs/conventions.md`, "Named properties".
+    /// Every property, ordered by its tensor (`docs/conventions.md`, "Named properties").
     pub const ALL: [Self; 4] = [
         Self::Pyroelectric,
         Self::Ferroaxial,
-        Self::Piezoelectric,
         Self::Gyrotropic,
+        Self::Piezoelectric,
     ];
 
     /// The specification of its tensor.
@@ -45,8 +45,8 @@ impl TensorProperty {
         let (rank, kind, intrinsic) = match self {
             Self::Pyroelectric => (TensorRank::One, TensorKind::Polar, I::General),
             Self::Ferroaxial => (TensorRank::One, TensorKind::Axial, I::General),
-            Self::Piezoelectric => (TensorRank::Three, TensorKind::Polar, I::SymmetricLastPair),
             Self::Gyrotropic => (TensorRank::Two, TensorKind::Axial, I::SymmetricFirstPair),
+            Self::Piezoelectric => (TensorRank::Three, TensorKind::Polar, I::SymmetricLastPair),
         };
         TensorSpec::new(rank, kind, intrinsic).expect("the index symmetry applies")
     }
@@ -61,16 +61,16 @@ pub enum MagneticTensorProperty {
     Pyroelectric,
     /// [`TensorProperty::Ferroaxial`].
     Ferroaxial,
-    /// [`TensorProperty::Piezoelectric`].
-    Piezoelectric,
     /// [`TensorProperty::Gyrotropic`].
     Gyrotropic,
-    /// Spontaneous magnetization of ferromagnets, ferrimagnets and weak ferromagnets: a time-odd
-    /// axial vector (ITC Vol. D § 1.5.2.4, Table 1.5.2.4, p. 113).
-    Ferromagnetic,
+    /// [`TensorProperty::Piezoelectric`].
+    Piezoelectric,
     /// Spontaneous toroidal moment: a time-odd polar vector (Jahn symbol `aV`), allowed exactly
     /// where the magnetoelectric tensor need not be symmetric (ITC Vol. D § 1.5.8.1, p. 139).
     Ferrotoroidic,
+    /// Spontaneous magnetization of ferromagnets, ferrimagnets and weak ferromagnets: a time-odd
+    /// axial vector (ITC Vol. D § 1.5.2.4, Table 1.5.2.4, p. 113).
+    Ferromagnetic,
     /// The linear magnetoelectric effect, `P_i = α_ij H_j`: time-odd, axial, rank 2 (ITC Vol. D
     /// § 1.5.8.1, Table 1.5.8.1, p. 139).
     Magnetoelectric,
@@ -80,14 +80,14 @@ pub enum MagneticTensorProperty {
 }
 
 impl MagneticTensorProperty {
-    /// Every property, in the order of `docs/conventions.md`, "Named properties".
+    /// Every property, ordered by its tensor (`docs/conventions.md`, "Named properties").
     pub const ALL: [Self; 8] = [
         Self::Pyroelectric,
         Self::Ferroaxial,
-        Self::Piezoelectric,
         Self::Gyrotropic,
-        Self::Ferromagnetic,
+        Self::Piezoelectric,
         Self::Ferrotoroidic,
+        Self::Ferromagnetic,
         Self::Magnetoelectric,
         Self::Piezomagnetic,
     ];
@@ -121,10 +121,10 @@ impl MagneticTensorProperty {
         match self {
             Self::Pyroelectric => TensorProperty::Pyroelectric.spec().into(),
             Self::Ferroaxial => TensorProperty::Ferroaxial.spec().into(),
-            Self::Piezoelectric => TensorProperty::Piezoelectric.spec().into(),
             Self::Gyrotropic => TensorProperty::Gyrotropic.spec().into(),
-            Self::Ferromagnetic => odd(TensorRank::One, TensorKind::Axial, I::General),
+            Self::Piezoelectric => TensorProperty::Piezoelectric.spec().into(),
             Self::Ferrotoroidic => odd(TensorRank::One, TensorKind::Polar, I::General),
+            Self::Ferromagnetic => odd(TensorRank::One, TensorKind::Axial, I::General),
             Self::Magnetoelectric => odd(TensorRank::Two, TensorKind::Axial, I::General),
             Self::Piezomagnetic => odd(TensorRank::Three, TensorKind::Axial, I::SymmetricLastPair),
         }
@@ -136,8 +136,8 @@ impl From<TensorProperty> for MagneticTensorProperty {
         match p {
             TensorProperty::Pyroelectric => Self::Pyroelectric,
             TensorProperty::Ferroaxial => Self::Ferroaxial,
-            TensorProperty::Piezoelectric => Self::Piezoelectric,
             TensorProperty::Gyrotropic => Self::Gyrotropic,
+            TensorProperty::Piezoelectric => Self::Piezoelectric,
         }
     }
 }

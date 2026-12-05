@@ -46,24 +46,24 @@ names!(IntrinsicSymmetry, "an index symmetry", [
     IntrinsicSymmetry::General => "none",
     IntrinsicSymmetry::SymmetricFirstPair => "symmetric-first-pair",
     IntrinsicSymmetry::SymmetricLastPair => "symmetric-last-pair",
+    IntrinsicSymmetry::TotallySymmetric => "totally-symmetric",
+    IntrinsicSymmetry::Antisymmetric => "antisymmetric",
     IntrinsicSymmetry::SymmetricPairs => "symmetric-pairs",
     IntrinsicSymmetry::SymmetricPairsExchangeable => "symmetric-pairs-exchangeable",
-    IntrinsicSymmetry::Antisymmetric => "antisymmetric",
-    IntrinsicSymmetry::TotallySymmetric => "totally-symmetric",
 ]);
 names!(TensorProperty, "a time-even tensor property", [
     TensorProperty::Pyroelectric => "pyroelectric",
     TensorProperty::Ferroaxial => "ferroaxial",
-    TensorProperty::Piezoelectric => "piezoelectric",
     TensorProperty::Gyrotropic => "gyrotropic",
+    TensorProperty::Piezoelectric => "piezoelectric",
 ]);
 names!(MagneticTensorProperty, "a tensor property", [
     MagneticTensorProperty::Pyroelectric => "pyroelectric",
     MagneticTensorProperty::Ferroaxial => "ferroaxial",
-    MagneticTensorProperty::Piezoelectric => "piezoelectric",
     MagneticTensorProperty::Gyrotropic => "gyrotropic",
-    MagneticTensorProperty::Ferromagnetic => "ferromagnetic",
+    MagneticTensorProperty::Piezoelectric => "piezoelectric",
     MagneticTensorProperty::Ferrotoroidic => "ferrotoroidic",
+    MagneticTensorProperty::Ferromagnetic => "ferromagnetic",
     MagneticTensorProperty::Magnetoelectric => "magnetoelectric",
     MagneticTensorProperty::Piezomagnetic => "piezomagnetic",
 ]);
@@ -99,5 +99,35 @@ mod tests {
             );
             assert!(bad.parse::<TensorKind>().is_err());
         }
+    }
+
+    /// The names an error of parsing lists, after the description of what was expected.
+    fn listed<T: FromStr<Err = Error>>() -> Vec<String> {
+        match "?".parse::<T>() {
+            Err(Error::Parse { expected, .. }) => expected
+                .split_once(": ")
+                .expect("a description, then the names")
+                .1
+                .split(' ')
+                .map(str::to_string)
+                .collect(),
+            other => panic!("not a parse error: {:?}", other.err()),
+        }
+    }
+
+    #[test]
+    fn an_error_of_parsing_lists_the_names_in_the_order_of_kinds_of_tensors() {
+        assert_eq!(
+            listed::<IntrinsicSymmetry>(),
+            Vec::from(IntrinsicSymmetry::ALL.map(|i| i.to_string()))
+        );
+        assert_eq!(
+            listed::<TensorProperty>(),
+            Vec::from(TensorProperty::ALL.map(|p| p.to_string()))
+        );
+        assert_eq!(
+            listed::<MagneticTensorProperty>(),
+            Vec::from(MagneticTensorProperty::ALL.map(|p| p.to_string()))
+        );
     }
 }
