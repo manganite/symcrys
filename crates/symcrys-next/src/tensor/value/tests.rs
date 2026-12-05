@@ -391,3 +391,56 @@ fn deviations_along_several_swaps_of_the_indices_do_not_add_up_past_the_toleranc
     let voigt = kept.to_voigt(&[VoigtFactor::One]).unwrap();
     assert!(Tensor::<3>::from_voigt(symmetric, &voigt, &[VoigtFactor::One], tolerance).is_ok());
 }
+
+#[test]
+fn tensors_of_one_dimension_are_checked_and_rotated() {
+    use crate::cartesian::OrthogonalMatrix;
+    let t = Tolerance::default();
+    let spec = |rank, kind, intrinsic| TensorSpec::new(rank, kind, intrinsic).unwrap();
+    // A polar vector of one component is reversed by m, an axial one kept (det m = −1).
+    let m = OrthogonalMatrix::new([[-1.0]], Tolerance::<Operations>::default()).unwrap();
+    let polar = Tensor::<1>::new(
+        spec(
+            TensorRank::One,
+            TensorKind::Polar,
+            IntrinsicSymmetry::General,
+        ),
+        vec![2.0],
+        t,
+    )
+    .unwrap();
+    assert_eq!(polar.rotated(&m).unwrap().components(), &[-2.0]);
+    let axial = Tensor::<1>::new(
+        spec(
+            TensorRank::One,
+            TensorKind::Axial,
+            IntrinsicSymmetry::General,
+        ),
+        vec![2.0],
+        t,
+    )
+    .unwrap();
+    assert_eq!(axial.rotated(&m).unwrap().components(), &[2.0]);
+    // A rank-2 tensor of one dimension has one component, kept by m; antisymmetric, it vanishes.
+    let general = spec(
+        TensorRank::Two,
+        TensorKind::Polar,
+        IntrinsicSymmetry::General,
+    );
+    let t2 = Tensor::<1>::new(general, vec![3.0], t).unwrap();
+    assert_eq!(t2.rotated(&m).unwrap().components(), &[3.0]);
+    let antisymmetric = spec(
+        TensorRank::Two,
+        TensorKind::Polar,
+        IntrinsicSymmetry::Antisymmetric,
+    );
+    assert!(Tensor::<1>::new(antisymmetric, vec![0.0], t).is_ok());
+    assert!(matches!(
+        Tensor::<1>::new(antisymmetric, vec![1.0], t),
+        Err(Error::NotIndexSymmetric { .. })
+    ));
+    assert!(matches!(
+        Tensor::<1>::new(general, vec![1.0, 2.0], t),
+        Err(Error::InvalidInput { .. })
+    ));
+}

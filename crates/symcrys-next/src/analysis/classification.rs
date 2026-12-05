@@ -13,6 +13,7 @@
 use super::descriptions::{OperationKind, Sense};
 use crate::error::{Error, Result};
 use crate::math::Matrix;
+use crate::math::exact;
 use crate::math::matrix::{Ring, leibniz};
 use crate::math::wide::BigInt;
 
@@ -108,7 +109,7 @@ impl<const N: usize> PointClass<N> {
     /// dimension, whose axis is normal to `c` in the sense of the lattice.
     pub(crate) fn reverses(&self, c: &[i64; N]) -> bool {
         self.rotation_part().is_some_and(|r| {
-            let image = apply(&r, &c.map(BigInt::from_i64));
+            let image = exact::image(&r, &c.map(BigInt::from_i64));
             image
                 .iter()
                 .zip(c)
@@ -130,7 +131,7 @@ impl<const N: usize> PointClass<N> {
         let fixed: Vec<[BigInt; N]> = axis.map(|a| a.map(BigInt::from_i64)).into_iter().collect();
         (0..N).find_map(|j| {
             let v: [BigInt; N] = std::array::from_fn(|i| BigInt::from_i64(i64::from(i == j)));
-            let rv = apply(&r, &v);
+            let rv = exact::image(&r, &v);
             let columns: Vec<&[BigInt; N]> = fixed.iter().chain([&v, &rv]).collect();
             if columns.len() != N {
                 return None;
@@ -208,21 +209,9 @@ fn big<const N: usize>(w: &Matrix<i64, N>) -> [[BigInt; N]; N] {
     w.rows().map(|row| row.map(BigInt::from_i64))
 }
 
-fn product<const N: usize>(a: &[[BigInt; N]; N], b: &[[BigInt; N]; N]) -> [[BigInt; N]; N] {
-    std::array::from_fn(|i| {
-        std::array::from_fn(|j| {
-            (0..N).fold(BigInt::zero(), |s, k| s.plus(&a[i][k].times(&b[k][j])))
-        })
-    })
-}
-
-fn apply<const N: usize>(a: &[[BigInt; N]; N], v: &[BigInt; N]) -> [BigInt; N] {
-    std::array::from_fn(|i| (0..N).fold(BigInt::zero(), |s, k| s.plus(&a[i][k].times(&v[k]))))
-}
-
 /// `wⁿ` for `n` ≥ 1.
 fn power<const N: usize>(w: &[[BigInt; N]; N], n: u8) -> [[BigInt; N]; N] {
-    (1..n).fold(w.clone(), |p, _| product(&p, w))
+    (1..n).fold(w.clone(), |p, _| exact::product(&p, w))
 }
 
 fn is_identity<const N: usize>(w: &[[BigInt; N]; N]) -> bool {
@@ -236,7 +225,7 @@ fn fixed_axis<const N: usize>(r: &[[BigInt; N]; N], n: u8) -> Result<Option<[i64
         std::array::from_fn(|i| std::array::from_fn(|j| BigInt::from_i64(i64::from(i == j))));
     let mut p = sum.clone();
     for _ in 1..n {
-        p = product(&p, r);
+        p = exact::product(&p, r);
         sum = std::array::from_fn(|i| std::array::from_fn(|j| sum[i][j].plus(&p[i][j])));
     }
     if sum.iter().flatten().all(BigInt::is_zero) {

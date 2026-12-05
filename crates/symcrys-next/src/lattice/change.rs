@@ -790,4 +790,43 @@ mod tests {
         assert_eq!(m, plain);
         assert_ne!(m, m.transpose());
     }
+
+    #[test]
+    fn a_change_of_one_dimension_changes_every_quantity() {
+        // P = 2 (the doubled cell a′ = 2a), p = 1/4: x′ = (x − 1/4)/2, [u]′ = u/2, (h)′ = 2h,
+        // G′ = 4G.
+        let c = CoordinateChange::new(Matrix::new([[r(2, 1)]]), Vector::new([r(1, 4)])).unwrap();
+        assert_eq!(c.point(&Vector::new([r(3, 4)])), Ok(Vector::new([r(1, 4)])));
+        assert_eq!(
+            c.direction(&Vector::new([r(1, 1)])),
+            Ok(Vector::new([r(1, 2)]))
+        );
+        assert_eq!(c.plane(&Vector::new([r(1, 1)])), Ok(Vector::new([r(2, 1)])));
+        assert_eq!(c.point_f64(&Vector::new([0.75])), Ok(Vector::new([0.25])));
+        assert_eq!(c.direction_f64(&Vector::new([1.0])), Ok(Vector::new([0.5])));
+        assert_eq!(c.plane_f64(&Vector::new([1.0])), Ok(Vector::new([2.0])));
+        assert_eq!(c.metric(&Matrix::new([[1.5]])), Ok(Matrix::new([[6.0]])));
+        // The inverse (1/2, −1/8) and the composition with it, the identity.
+        let back = c.inverse().unwrap();
+        assert_eq!(back.linear_part(), &Matrix::new([[r(1, 2)]]));
+        assert_eq!(back.origin_shift(), &Vector::new([r(-1, 8)]));
+        assert_eq!(c.then(&back).unwrap(), CoordinateChange::identity());
+        // Read from floating point: 0.5 and 0.3333333333 are fractions; √2 − 1 is refused.
+        let read = CoordinateChange::from_f64(
+            &Matrix::new([[0.5]]),
+            &Vector::new([0.333_333_333_3]),
+            Tolerance::default(),
+        )
+        .unwrap();
+        assert_eq!(read.linear_part(), &Matrix::new([[r(1, 2)]]));
+        assert_eq!(read.origin_shift(), &Vector::new([r(1, 3)]));
+        assert!(matches!(
+            CoordinateChange::from_f64(
+                &Matrix::new([[1.0]]),
+                &Vector::new([2.0_f64.sqrt() - 1.0]),
+                Tolerance::default(),
+            ),
+            Err(Error::NotWrittenFraction { component: 0, .. })
+        ));
+    }
 }

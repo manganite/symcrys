@@ -7,6 +7,7 @@
 //! whose size grows with each step, and only the results are reduced and converted
 //! ([`exactly`]).
 
+use super::matrix::Ring;
 use super::matrix::{Matrix, Vector};
 use super::rational::Rational;
 use super::wide::BigInt;
@@ -278,6 +279,27 @@ fn scale(mut x: f64, mut e: i64) -> f64 {
     x * step(i32::try_from(e).expect("within ±1000"))
 }
 
+impl Ring for BigFraction {
+    fn zero() -> Self {
+        Self::of(Rational::ZERO)
+    }
+    fn one() -> Self {
+        Self::of(Rational::ONE)
+    }
+    fn plus(&self, other: &Self) -> Self {
+        self.add(other)
+    }
+    fn minus(&self, other: &Self) -> Self {
+        self.sub(other)
+    }
+    fn times(&self, other: &Self) -> Self {
+        self.mul(other)
+    }
+    fn negated(&self) -> Self {
+        Self::of(Rational::ZERO).sub(self)
+    }
+}
+
 pub(crate) type Rows<const N: usize> = [[BigFraction; N]; N];
 
 /// The rows of a rational matrix as exact fractions.
@@ -290,25 +312,24 @@ pub(crate) fn components<const N: usize>(v: &[Rational; N]) -> [BigFraction; N] 
     v.map(BigFraction::of)
 }
 
-fn dot<const N: usize>(a: &[BigFraction; N], b: impl Fn(usize) -> BigFraction) -> BigFraction {
+fn dot<R: Ring, const N: usize>(a: &[R; N], b: impl Fn(usize) -> R) -> R {
     a.iter()
         .enumerate()
-        .fold(BigFraction::of(Rational::ZERO), |sum, (k, x)| {
-            sum.add(&x.mul(&b(k)))
-        })
+        .fold(R::zero(), |sum, (k, x)| sum.plus(&x.times(&b(k))))
 }
 
-/// a·b.
-pub(crate) fn product<const N: usize>(a: &Rows<N>, b: &Rows<N>) -> Rows<N> {
+/// a·b, exactly in a ring of exact values (fractions or integers of any length).
+pub(crate) fn product<R: Ring, const N: usize>(a: &[[R; N]; N], b: &[[R; N]; N]) -> [[R; N]; N] {
     std::array::from_fn(|i| std::array::from_fn(|j| dot(&a[i], |k| b[k][j].clone())))
 }
 
-/// m·v.
-pub(crate) fn image<const N: usize>(m: &Rows<N>, v: &[BigFraction; N]) -> [BigFraction; N] {
+/// m·v, exactly in a ring of exact values.
+pub(crate) fn image<R: Ring, const N: usize>(m: &[[R; N]; N], v: &[R; N]) -> [R; N] {
     std::array::from_fn(|i| dot(&m[i], |k| v[k].clone()))
 }
 
-fn sum<const N: usize>(a: &[BigFraction; N], b: &[BigFraction; N]) -> [BigFraction; N] {
+/// a + b.
+pub(crate) fn sum<const N: usize>(a: &[BigFraction; N], b: &[BigFraction; N]) -> [BigFraction; N] {
     std::array::from_fn(|i| a[i].add(&b[i]))
 }
 
