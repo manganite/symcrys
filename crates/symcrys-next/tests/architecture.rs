@@ -15,8 +15,10 @@
 //! - `fixed-dimension`, in every file:
 //!   - a generic name `Name<…>` or `Name::<…>` whose first or last argument is 1, 2 or 3 (also as
 //!     `{ 3 }`, and over several lines);
-//!   - an array `[e; n]` with n from 1 to 3, or a square `[[e; 4]; 4]` (an augmented matrix of
-//!     three dimensions), unless its element is `Self` or a reference;
+//!   - an array `[e; n]` with n from 1 to 3, a square `[[e; 4]; 4]` (an augmented matrix of
+//!     three dimensions), or a length only three dimensions give (6, the pairs of Voigt's
+//!     notation; 9, 27 and 81, the components of a tensor of rank 2 to 4), unless its element is
+//!     `Self` or a reference other than a slice (`[&str; 3]`, but `[&[&[i64]]; 3]`);
 //!   - a type alias at the top level of a file that stands for one of these, and its uses (in its
 //!     own file, or where it is imported or named by a path);
 //!   - a type declared with a default dimension (`struct Uvw<const N: usize = 3>`), its
@@ -24,8 +26,8 @@
 //!     `for`, `impl`, in a list of types), where the default applies; not in an expression
 //!     (`Uvw(…)`, `Uvw { … }`, `Uvw::new`) or a macro call, where `N` is inferred;
 //!   - a comparison of `N` with 1, 2 or 3, `match N` or `matches!(N, …)`;
-//!   - a `match` on a value named `trace` (also over several lines): a table of the orders of
-//!     operations by their trace.
+//!   - a `match` on a value named `trace` (also over several lines), and each of its arms: a table
+//!     of the orders of operations by their trace.
 //! - `family-type`: in a generic layer (`analysis`, `group`, `lattice`, `cartesian`, `tensor`,
 //!   `math`, `notation`, `op`, each with its module file), a line that names the key or
 //!   vocabulary type of a family (see [`FAMILY_TYPES`], and every type that implements
@@ -37,7 +39,9 @@
 //! - `point-to-affine`: a line with `to_affine`, a conversion `From<PointOp…>` into an affine
 //!   operation, or the signature (also over several lines) of a function that returns an
 //!   `AffineOp` from a point operation: in an `impl` of `PointOp` or of `SymOp` generic over its
-//!   translation part `W`, or with a parameter that names `PointOp`.
+//!   translation part `W`, or with a parameter that names `PointOp`; and a call `.transformed(`
+//!   after which the innermost block around it takes a `linear_part`, a point operation turned
+//!   into an affine one and back.
 //! - `symcrys`: a comment line that names symcrys (in any case), as a source, a reason or
 //!   otherwise; the name of the crate (``crate `symcrys` ``, `symcrys::`, `symcrys-next`,
 //!   `symcrys_next`) does not count.
@@ -45,8 +49,10 @@
 //! **Limits.** The checks see what the text of a line shows. Not found are: code of a fixed
 //! dimension in the bodies of functions (loops over `0..3`, written-out products of 3 × 3
 //! matrices, destructuring `let [x, y, z]`); a dimension given by a named constant
-//! (`Matrix<i64, D>`) or as a middle argument (`Foo<T, 3, U>`); arrays of references
-//! (`[&str; 3]`); a family whose key does not implement `CatalogueKey` and is not in
+//! (`Matrix<i64, D>`) or as a middle argument (`Foo<T, 3, U>`); arrays of references other than
+//! slices (`[&str; 3]`); arrays whose length a dimension gives but also a rank or a count (4, 8,
+//! 16: `[usize; 4]` is also the indices of a tensor of rank 4); a point operation turned into an
+//! affine one whose linear part is taken outside the block of the call; a family whose key does not implement `CatalogueKey` and is not in
 //! [`FAMILY_TYPES`]; words in string literals or `#[doc = "…"]`. The comparison with the allowlist
 //! is by check and file, not by entry: a line moved from one entry of a file to another, or an
 //! entry that grows while another shrinks, passes. The audits of the checkpoints of the plan and
@@ -429,18 +435,31 @@ fn size(s: &str, largest: u32) -> bool {
     t.parse::<u32>().is_ok_and(|n| (1..=largest).contains(&n))
 }
 
-/// Whether `[element; length]` has a dimension: a length 1 to 3, or 4 for a square augmented
-/// matrix `[[e; 4]; 4]`; not a list of the values of a type (`[Self; 3]`) or of references.
+/// Whether `[element; length]` has a dimension: a length 1 to 3, 4 for a square augmented
+/// matrix `[[e; 4]; 4]`, or a length that only three dimensions give (6, the pairs of Voigt's
+/// notation; 9, 27 and 81, the components of a tensor of rank 2 to 4); not a list of the values of
+/// a type (`[Self; 3]`) or of references other than slices (`[&str; 3]`, but `[&[i64]; 3]`).
 fn array_of_dimension(element: &str, length: &str) -> bool {
-    if element.is_empty() || element == "Self" || element.starts_with('&') {
+    let slice = element
+        .strip_prefix('&')
+        .map(|e| e.trim_start_matches("'static").trim_start())
+        .is_some_and(|e| e.starts_with('['));
+    if element.is_empty() || element == "Self" || (element.starts_with('&') && !slice) {
         return false;
     }
+    let three_dimensional = length
+        .trim()
+        .trim_start_matches('{')
+        .trim_end_matches('}')
+        .trim()
+        .parse::<u32>()
+        .is_ok_and(|n| matches!(n, 6 | 9 | 27 | 81));
     let square_of_four = element.starts_with('[')
         && size(length, 4)
         && top_level(element.trim_start_matches('[').trim_end_matches(']'), ';')
             .get(1)
             .is_some_and(|n| n.trim() == length.trim());
-    size(length, 3) || square_of_four
+    size(length, 3) || square_of_four || three_dimensional
 }
 
 /// The lines of generic arguments and arrays of a fixed dimension in a code text.
@@ -715,7 +734,8 @@ fn branches_on_dimension(code: &str) -> bool {
 }
 
 /// The lines of a `match` whose scrutinee (up to its `{`, also over several lines) names a value
-/// `trace`, `…_trace` or `trace_…`.
+/// `trace`, `…_trace` or `trace_…`: the line of the `match` and every line of its block with an arm
+/// (`=>`).
 fn trace_tables(chars: &[char], line_of: &[usize]) -> BTreeSet<usize> {
     let mut out = BTreeSet::new();
     for i in 0..chars.len() {
@@ -738,6 +758,16 @@ fn trace_tables(chars: &[char], line_of: &[usize]) -> BTreeSet<usize> {
             .any(|w| w == "trace" || w.ends_with("_trace") || w.starts_with("trace_"))
         {
             out.insert(line_of[i]);
+            let open = end + scrutinee.chars().count();
+            if chars.get(open) == Some(&'{')
+                && let Some(close) = closing(chars, open, '{', '}')
+            {
+                for k in open..close {
+                    if chars[k] == '=' && chars.get(k + 1) == Some(&'>') {
+                        out.insert(line_of[k]);
+                    }
+                }
+            }
         }
     }
     out
@@ -851,6 +881,40 @@ fn affine_from_generic(code: &[String]) -> BTreeSet<usize> {
     out
 }
 
+/// The lines of a call `.transformed(` (a change of coordinates, whose result is an `AffineOp`)
+/// after which the innermost block around it takes a `linear_part`: a point operation turned into
+/// an affine one and back.
+fn transformed_then_linear(chars: &[char], line_of: &[usize]) -> BTreeSet<usize> {
+    let call: Vec<char> = ".transformed(".chars().collect();
+    let part: Vec<char> = "linear_part".chars().collect();
+    let mut out = BTreeSet::new();
+    for i in 0..chars.len() {
+        if !chars[i..].starts_with(&call) {
+            continue;
+        }
+        let mut depth = 0;
+        let mut open = None;
+        for k in (0..i).rev() {
+            match chars[k] {
+                '}' => depth += 1,
+                '{' if depth == 0 => {
+                    open = Some(k);
+                    break;
+                }
+                '{' => depth -= 1,
+                _ => {}
+            }
+        }
+        let end = open
+            .and_then(|o| closing(chars, o, '{', '}'))
+            .unwrap_or(chars.len());
+        if (i..end).any(|k| chars[k..end].starts_with(&part)) {
+            out.insert(line_of[i]);
+        }
+    }
+    out
+}
+
 /// `to_affine`, or a conversion `From<PointOp…>` into an `AffineOp`.
 fn converts_point(code: &str) -> bool {
     words(code).any(|w| w == "to_affine")
@@ -935,6 +999,7 @@ fn found() -> Found {
             .filter(|&n| converts_point(&s.code[n]))
             .collect();
         affine.extend(affine_from_generic(&s.code));
+        affine.extend(transformed_then_linear(&chars, &line_of));
         add("point-to-affine", affine);
         add(
             "symcrys",
@@ -1152,6 +1217,12 @@ fn the_patterns_of_fixed_dimensions_match_what_they_name() {
         "let t = [[t; 3]; 3];",
         "let a: [[i64; 4]; 4] = x;",
         "fn h(x: Thing<{ 3 }>) {",
+        "let flat: [f64; 9] = x;",
+        "fn f(ops: &[([f64; 9], f64)]) {",
+        "let m = [[0.0; 6]; 6];",
+        "let t: [f64; 27] = x;",
+        "const S: [&[&[i64]]; 3] = x;",
+        "const T: [&'static [u8]; 2] = x;",
     ] {
         assert!(fixed(yes), "{yes}");
     }
@@ -1163,6 +1234,9 @@ fn the_patterns_of_fixed_dimensions_match_what_they_name() {
         "let s: [u8; 32] = x;",
         "pub const ALL: [Self; 3] = [A, B, C];",
         "let d: [usize; 4] = x;",
+        "let e: [u8; 8] = x;",
+        "const NAMES: [&str; 3] = x;",
+        "let w: [Self; 9] = x;",
     ] {
         assert!(!fixed(no), "{no}");
     }
@@ -1187,6 +1261,17 @@ fn the_patterns_of_fixed_dimensions_match_what_they_name() {
         "let t = match kind { _ => trace };".to_string(),
     ]);
     assert_eq!(trace_tables(&chars, &line_of), BTreeSet::from([0]));
+    let (chars, line_of) = joined(&[
+        "match rotation.trace() {".to_string(),
+        "    3 => Some(1),".to_string(),
+        "    -1 => {".to_string(),
+        "        Some(2)".to_string(),
+        "    }".to_string(),
+        "    _ => None,".to_string(),
+        "}".to_string(),
+        "let k = match kind { A => 1 };".to_string(),
+    ]);
+    assert_eq!(trace_tables(&chars, &line_of), BTreeSet::from([0, 1, 2, 5]));
     let typed = |line: &str, name: &str| {
         let chars: Vec<char> = line.chars().collect();
         let start = line.find(name).expect("the name is in the line");
@@ -1278,7 +1363,10 @@ fn the_lexer_and_the_other_patterns_match_what_they_name() {
     assert!(!family_type("Set::Plane => 0,"));
     assert!(family_type("Plane { x } => x,"));
     assert!(!family_type("use crate::catalogue::PlaneGroupKeys;"));
+}
 
+#[test]
+fn the_patterns_of_a_point_operation_made_affine_match_what_they_name() {
     let generic = [
         "impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {",
         "    pub fn transformed(&self, c: &CoordinateChange<N>) -> Result<AffineOp<N, T>> { x }",
@@ -1311,6 +1399,20 @@ fn the_lexer_and_the_other_patterns_match_what_they_name() {
     assert!(!converts_point(
         "impl From<Matrix<i64, 2>> for AffineOp<2> {"
     ));
+    let (chars, line_of) = joined(&[
+        "let ops = gens.iter().map(|g| {".to_string(),
+        "    let changed = g".to_string(),
+        "        .transformed(&change)".to_string(),
+        "        .expect(\"a setting\");".to_string(),
+        "    operation(*changed.linear_part())".to_string(),
+        "});".to_string(),
+        "let moved = op.transformed(&change)?;".to_string(),
+        "let p = point(moved);".to_string(),
+    ]);
+    assert_eq!(
+        transformed_then_linear(&chars, &line_of),
+        BTreeSet::from([2])
+    );
 }
 
 #[test]
