@@ -20,7 +20,7 @@ use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic, PointOp};
 use crate::tolerances::{Points, Tolerance};
 
-const OPERATION: &str = "site symmetry and orbit under a caller's group";
+const OPERATION: &str = "site symmetry and orbit of a point";
 
 pub(super) fn overflow() -> Error {
     Error::Overflow {
@@ -82,7 +82,7 @@ impl<const N: usize> sealed::Site<N> for Vector<Rational, N> {
         _: Tolerance<Points>,
     ) -> Result<Vec<OrbitEntry<Self>>> {
         let found = exactly(group, &self)?;
-        orbit(group.group(), &found, &TranslationLattice::full(), |x| {
+        orbit(group.group(), &found, |x| {
             Ok(Vector::new(exact::to_rationals(x, OPERATION)?))
         })
     }
@@ -243,11 +243,12 @@ pub(crate) fn image<const N: usize>(
     lattice.reduce_exact(affine_image(op, x))
 }
 
-/// The site symmetry of an exact point: every element that fixes it modulo ℤᴺ.
+/// The site symmetry of an exact point: every element that fixes it modulo the lattice of the
+/// group.
 fn exactly<const N: usize>(group: &AffineGroup<N>, x: &Vector<Rational, N>) -> Result<Found<N>> {
-    let lattice = TranslationLattice::full();
+    let lattice = group.group().law().lattice();
     let point = lattice.reduce_exact(exact::components(x.components()));
-    exactly_at(group.reduced_operations(), point, &lattice)
+    exactly_at(group.reduced_operations(), point, lattice)
 }
 
 /// The site symmetry of an exact point modulo the lattice.
@@ -282,9 +283,9 @@ pub(crate) fn exactly_at<const N: usize>(
 pub(crate) fn orbit<const N: usize, P>(
     g: &Group<AffineLaw<N, NonMagnetic>>,
     found: &Found<N>,
-    lattice: &TranslationLattice<N>,
     convert: impl Fn(&[BigFraction; N]) -> Result<P>,
 ) -> Result<Vec<OrbitEntry<P>>> {
+    let lattice = g.law().lattice();
     let index = |i: usize| u16::try_from(i).expect("a caller's group has at most 240 elements");
     action::cosets(g.order(), &found.operations, |a, b| {
         g.product(index(a), index(b)).map(usize::from)

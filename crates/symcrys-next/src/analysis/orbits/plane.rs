@@ -194,7 +194,7 @@ impl sealed::Point<2> for Vector<f64, 2> {
     ) -> Result<Vec<OrbitEntry<Self>>> {
         let t = setting.translations();
         let found = place(setting.operations(), &self, tolerance, t)?;
-        orbit(setting.group(), &found, t, |x| Ok(to_f64(x, t)))
+        orbit(setting.group(), &found, |x| Ok(to_f64(x, t)))
     }
 }
 
@@ -240,7 +240,7 @@ impl sealed::Point<2> for Vector<Rational, 2> {
             t.reduce(&self)?.components().map(BigFraction::of),
             t,
         )?;
-        orbit(setting.group(), &found, t, |x| {
+        orbit(setting.group(), &found, |x| {
             Ok(Vector::new(exact::to_rationals(x, OPERATION)?))
         })
     }

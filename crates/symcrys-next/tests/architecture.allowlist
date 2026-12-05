@@ -1312,11 +1312,6 @@ fixed-dimension catalogue/magnetic_point.rs temporary 6.1
     operations: &[PointOp<3, Magnetic>],
     let find = |w: &Matrix<i64, 3>| operations.iter().find(|op| op.linear_part() == w);
 
-family-type analysis/orbits/placement.rs temporary 4.2
-    use crate::catalogue::FriezeGroup;
-    vec![line([0, 1], &s, &FriezeGroup::lattice())]
-    line([1, 0], &s, &FriezeGroup::lattice())
-
 family-type analysis/wyckoff/plane.rs temporary 4.2
     fn any_system(&self) -> PlaneCrystalSystem;
     fn any_system(&self) -> PlaneCrystalSystem {
@@ -1343,7 +1338,6 @@ fixed-dimension analysis/orbits/placement.rs temporary 4.2
     let mut points: Vec<[BigFraction; 2]> = Vec::new();
     let x: [BigFraction; 2] = std::array::from_fn(|i| {
     let scalar = |r: [i128; 2]| if n[0] == 0 { r[1] / n[1] } else { r[0] / n[0] };
-    fn frieze_lines(m: [[i128; 2]; 2], w: &[BigFraction; 2]) -> Vec<Element> {
     fn same(a: &[BigFraction; 2], b: &[BigFraction; 2]) -> bool {
     normal: [i128; 2],
     q: &[BigFraction; 2],
@@ -1362,6 +1356,9 @@ fixed-dimension analysis/orbits/placement.rs temporary 4.2
     ) -> Result<AffineSiteSymmetry<2, Vector<f64, 2>>> {
     point: Vector<f64, 2>,
     ) -> Result<Vec<OrbitEntry<Vector<f64, 2>>>> {
+    translations: &TranslationLattice<2>,
+    m: [[i128; 2]; 2],
+    w: &[BigFraction; 2],
     translations: &TranslationLattice<2>,
     translations: &TranslationLattice<2>,
     translations: &TranslationLattice<2>,

@@ -7,7 +7,6 @@
 use super::OrbitEntry;
 use super::caller::{Found, Site, exactly_at, integer, orbit, overflow, sealed};
 use super::plane::AffineSiteSymmetry;
-use crate::catalogue::FriezeGroup;
 use crate::error::{Error, Result};
 use crate::group::translations::TranslationLattice;
 use crate::group::{AffineGroup, action};
@@ -51,7 +50,7 @@ impl sealed::Site<2> for Vector<f64, 2> {
             tolerance,
             &TranslationLattice::full(),
         )?;
-        orbit(group.group(), &found, &TranslationLattice::full(), |x| {
+        orbit(group.group(), &found, |x| {
             Ok(to_f64(x, &TranslationLattice::full()))
         })
     }
@@ -195,6 +194,10 @@ pub(super) fn bezout(a: i128, b: i128) -> (i128, i128, i128) {
 /// modulo 1 is among (u·wₖ + v·w₁₋ₖ + t)/λ, t = 0, …, λ − 1, kept where both rows hold. In ℤa see
 /// [`frieze_lines`]. A glide reflection has none.
 pub(super) fn elements_of(op: &AffineOp<2>, translations: &TranslationLattice<2>) -> Vec<Element> {
+    debug_assert!(
+        translations.is_spanned_by_unit_vectors(),
+        "a lattice of the plane catalogue"
+    );
     let [[a, b], [c, d]] = op.linear_part().rows().map(|r| r.map(i128::from));
     let m = [[1 - a, -b], [-c, 1 - d]];
     let w = op.translation_part().components().map(BigFraction::of);
@@ -222,7 +225,7 @@ pub(super) fn elements_of(op: &AffineOp<2>, translations: &TranslationLattice<2>
         return points.into_iter().map(Element::Point).collect();
     }
     if !translations.periodic(1) {
-        return frieze_lines(m, &w);
+        return frieze_lines(m, &w, translations);
     }
     let k = usize::from(m[0] == [0, 0]);
     let row = m[k];
@@ -254,7 +257,11 @@ pub(super) fn elements_of(op: &AffineOp<2>, translations: &TranslationLattice<2>
 /// (1, 0) or (0, 1), one of c₀, c₁ zero. With c₁ ≠ 0 the line is y = w₁/c₁, kept where the first
 /// row holds, w₀ being an integer then; with c₀ ≠ 0 the lines are x = (w₀ + t)/c₀, modulo 1 those
 /// for t = 0, …, |c₀| − 1, kept where w₁ is 0; a glide reflection has none.
-fn frieze_lines(m: [[i128; 2]; 2], w: &[BigFraction; 2]) -> Vec<Element> {
+fn frieze_lines(
+    m: [[i128; 2]; 2],
+    w: &[BigFraction; 2],
+    translations: &TranslationLattice<2>,
+) -> Vec<Element> {
     let diagonal = "the linear part of a frieze group is diagonal";
     assert!(m[0][1] == 0 && m[1][0] == 0, "{diagonal}");
     let (c0, c1) = (m[0][0], m[1][1]);
@@ -262,7 +269,7 @@ fn frieze_lines(m: [[i128; 2]; 2], w: &[BigFraction; 2]) -> Vec<Element> {
         let s = w[1].div(&wide(c1)).expect("c₁ is not zero");
         let holds = wide(c0).mul(&s).sub(&w[0]).is_integer();
         return if holds {
-            vec![line([0, 1], &s, &FriezeGroup::lattice())]
+            vec![line([0, 1], &s, translations)]
         } else {
             Vec::new()
         };
@@ -274,7 +281,7 @@ fn frieze_lines(m: [[i128; 2]; 2], w: &[BigFraction; 2]) -> Vec<Element> {
     (0..c0.abs())
         .map(|t| {
             let s = w[0].add(&wide(t)).div(&wide(c0)).expect("c₀ is not zero");
-            line([1, 0], &s, &FriezeGroup::lattice())
+            line([1, 0], &s, translations)
         })
         .collect()
 }

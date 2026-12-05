@@ -532,3 +532,75 @@ fn modulo_the_lattice_zero_a_point_group_fixes_the_origin_only() {
     let off = exactly_at(&ops, exact::components(&[r(1, 2), Rational::ZERO]), &zero).unwrap();
     assert_eq!(off.operations, [0]);
 }
+
+#[test]
+fn directions_and_faces_in_one_and_three_dimensions() {
+    let m = AffineOp::new(Matrix::new([[-1]]), Vector::zero(), NonMagnetic).unwrap();
+    let line = AffineGroup::new(&[m]).unwrap();
+    assert_eq!(line.site_symmetry(Uvw([1])).unwrap().operations, [0]);
+    assert_eq!(line.orbit(Hkl([1])).unwrap().len(), 2);
+    let two_z = AffineOp::new(
+        Matrix::new([[-1, 0, 0], [0, -1, 0], [0, 0, 1]]),
+        Vector::zero(),
+        NonMagnetic,
+    )
+    .unwrap();
+    let p2 = AffineGroup::new(&[two_z]).unwrap();
+    assert_eq!(p2.site_symmetry(Hkl([0, 0, 1])).unwrap().operations, [0, 1]);
+    let faces: Vec<Hkl<3>> = p2
+        .orbit(Hkl([1, 1, 0]))
+        .unwrap()
+        .into_iter()
+        .map(|e| e.image)
+        .collect();
+    assert_eq!(faces, [Hkl([1, 1, 0]), Hkl([-1, -1, 0])]);
+}
+
+#[test]
+fn site_symmetry_and_orbit_modulo_lattices_of_every_rank() {
+    use super::{exactly_at, fixing, image};
+    use crate::math::exact;
+    let x3 = |v: [Rational; 3]| exact::components(&v);
+    // The twofold rotation about c in three dimensions modulo the layer lattice ℤa + ℤb: the
+    // point (1/2, 0, 5) is fixed with the translation (1, 0, 0); modulo ℤ³ also, z kept.
+    let two_z = AffineOp::new(
+        Matrix::new([[-1, 0, 0], [0, -1, 0], [0, 0, 1]]),
+        Vector::zero(),
+        NonMagnetic,
+    )
+    .unwrap();
+    let layer = TranslationLattice::new(&[Vector::new([1, 0, 0]), Vector::new([0, 1, 0])]).unwrap();
+    let p = x3([r(1, 2), Rational::ZERO, Rational::integer(5).unwrap()]);
+    assert_eq!(
+        fixing(&two_z, &p, &layer).unwrap(),
+        Some(Vector::new([1, 0, 0]))
+    );
+    // Modulo the rod lattice ℤc the same point is not fixed: −1/2 differs from 1/2 along a.
+    let rod = TranslationLattice::new(&[Vector::new([0, 0, 1])]).unwrap();
+    assert_eq!(fixing(&two_z, &p, &rod).unwrap(), None);
+    // The image of (1/3, 1/4, 7/2) modulo the rod lattice keeps x and y and reduces z.
+    let q = x3([r(1, 3), r(1, 4), r(7, 2)]);
+    let reduced = exact::to_rationals(&image(&two_z, &q, &rod), "test").unwrap();
+    assert_eq!(reduced, [r(-1, 3), r(-1, 4), r(1, 2)]);
+    // A lattice not spanned by unit vectors, ⟨(2, 0), (0, 1)⟩ in the plane: x = 1 is fixed by −x
+    // with the translation (2, 0); x = 1/2 is not, for 1 is no vector of the lattice.
+    let doubled = TranslationLattice::new(&[Vector::new([2, 0]), Vector::new([0, 1])]).unwrap();
+    let minus_x = op([[-1, 0], [0, 1]], [Rational::ZERO; 2]);
+    let one = exact::components(&[Rational::ONE, Rational::ZERO]);
+    assert_eq!(
+        fixing(&minus_x, &one, &doubled).unwrap(),
+        Some(Vector::new([2, 0]))
+    );
+    let half = exact::components(&[r(1, 2), Rational::ZERO]);
+    assert_eq!(fixing(&minus_x, &half, &doubled).unwrap(), None);
+    // Modulo the lattice zero, the orbit of (1/2, 0) under x and −x has two points.
+    let ops = [op([[1, 0], [0, 1]], [Rational::ZERO; 2]), minus_x];
+    let zero = TranslationLattice::zero();
+    let group =
+        crate::group::Group::from_elements(crate::group::AffineLaw::new(zero.clone()), &ops, 2)
+            .unwrap();
+    let found = exactly_at(&ops, half.clone(), &zero).unwrap();
+    let images = super::orbit(&group, &found, |x| exact::to_rationals(x, "test")).unwrap();
+    assert_eq!(images.len(), 2);
+    assert_eq!(images[1].image, [r(-1, 2), Rational::ZERO]);
+}
