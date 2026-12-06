@@ -127,8 +127,8 @@ fn forms(setting: Setting<PlanePointGroup>) -> Box<[CrystalForm<2>]> {
         seen.extend(&orbit);
         let kind = form_type(ops, holohedry, e);
         if kind != general_type {
-            // The first edge has h, k ≥ 0, so that it is the primitive edge with a positive first
-            // index that ITA's notation writes.
+            // The first edge is primitive with h, k ≥ 0, so that it is the edge with its first
+            // non-zero index positive that the notation of a face writes.
             let indices = format_face(&[first_edge(&orbit)], hexagonal)
                 .parse()
                 .expect("indices written by the crate read back");
