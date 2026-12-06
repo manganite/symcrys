@@ -315,14 +315,6 @@ fixed-dimension analysis/orbits/plane.rs temporary 4.6
 family-module analysis/forms/plane.rs temporary 4.3
     (the file)
 
-fixed-dimension catalogue/frieze.rs temporary 2.1
-    let generators: Box<[AffineOp<2>]> = data(key)
-
-fixed-dimension catalogue/plane.rs temporary 2.1
-    let selected: Vec<AffineOp<2>> = data
-    let shifts: Vec<AffineOp<2>> = centring
-    let mut elements: Vec<AffineOp<2>> = general.elements().to_vec();
-
 family-type analysis/asymmetric_unit.rs temporary 2.6
     use crate::catalogue::{Cache, FriezeGroup, PlaneGroup, Setting};
     static UNITS: Cache<PlaneGroup, AsymmetricUnit<2>> = Cache::new();

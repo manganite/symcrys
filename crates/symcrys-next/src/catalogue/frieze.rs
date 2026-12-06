@@ -7,6 +7,7 @@
 //! translations, its translation along a in [0, 1). Its coordinates along b are not taken modulo
 //! anything: a frieze is no lattice along b.
 
+use super::affine_group::AffineSetting;
 use super::point_group::{linear_parts, setting_with};
 use super::{Cache, CatalogueKey, PlaneCrystalSystem, PlanePointGroup, Setting, sealed, select};
 use crate::error::Result;
@@ -108,7 +109,7 @@ const DATA: &str = "the selected generators of a frieze group are small exact da
 impl Entry {
     fn new(key: FriezeGroup) -> Self {
         let half = Rational::new(1, 2).expect(DATA);
-        let generators: Box<[AffineOp<2>]> = data(key)
+        let selected: Box<[_]> = data(key)
             .generators
             .iter()
             .map(|&(w, t)| {
@@ -123,12 +124,8 @@ impl Entry {
                 .expect(DATA)
             })
             .collect();
-        let group = Group::from_generators(
-            AffineLaw::new(FriezeGroup::lattice()),
-            &generators,
-            FRIEZE_GROUP_ORDER,
-        )
-        .expect("Vol. E's selected generators generate a frieze group modulo its lattice");
+        let AffineSetting { generators, group } =
+            AffineSetting::generated(FriezeGroup::lattice(), &[], &selected, FRIEZE_GROUP_ORDER);
         Self {
             settings: [key.default_setting()],
             generators,
