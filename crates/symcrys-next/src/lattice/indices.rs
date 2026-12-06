@@ -702,8 +702,8 @@ mod tests {
 
     #[test]
     fn the_index_functions_compute_exactly_beyond_two_to_the_fifty_three() {
-        // symcrys refuses an index or a value on the way of 2⁵³ or more in magnitude in each of
-        // these.
+        // Indices and values on the way of 2⁵³ or more in magnitude, beyond the range in which an
+        // f64 holds every integer, are exact in each of these.
         let p = |e: u32| 1_i64 << e;
         assert_eq!(
             zone_axis(Hkl([p(30), 1, 0]), Hkl([0, p(30), 1])),
@@ -879,7 +879,8 @@ mod tests {
 
     #[test]
     fn symbolic_indices_are_exact_at_the_ends_of_the_range() {
-        // A letter named and cancelled still needs its value, as in symcrys.
+        // A letter the text names is part of the form and needs its value, even where its
+        // coefficients cancel (h-h).
         let only_l = MillerValues {
             l: Some(1),
             ..MillerValues::default()

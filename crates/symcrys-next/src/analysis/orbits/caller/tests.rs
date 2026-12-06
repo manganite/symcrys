@@ -106,8 +106,8 @@ fn a_list_that_is_not_the_whole_group_is_closed_and_indexed_by_its_reduced_opera
     let identity = op([[1, 0], [0, 1]], [Rational::ZERO; 2]);
     let mirror = op([[-1, 0], [0, 1]], [Rational::ZERO; 2]);
     let glide = op([[-1, 0], [0, 1]], [r(1, 2), Rational::ZERO]);
-    // The mirror and the glide close with the translation 1/2,0 into four elements modulo ℤ²;
-    // symcrys indexes a direction into the caller's three (0, 1, 2).
+    // The mirror and the glide close with the translation 1/2,0 into four elements modulo ℤ²,
+    // which the site symmetry indexes, not the caller's three.
     let group = AffineGroup::new(&[identity, mirror, glide]).unwrap();
     assert!(!group.is_complete());
     assert_eq!(group.reduced_operations().len(), 4);
@@ -121,12 +121,12 @@ fn a_list_that_is_not_the_whole_group_is_closed_and_indexed_by_its_reduced_opera
     assert!(!group.is_complete());
     let site = group.site_symmetry(Uvw([0, 1])).unwrap();
     assert_eq!((site.operations, site.multiplicity), (vec![0], 2));
-    // The orbit names each distinct element once, where symcrys names the twofold rotation twice
-    // ([1, 2]); and the identity given twice is one element, where symcrys keeps both ([0, 1]).
+    // The orbit names each distinct element once: the twofold rotation given twice is [1]; the
+    // identity given twice is one element, [0].
     assert_eq!(group.orbit(Uvw([0, 1])).unwrap()[1].operations, [1]);
     let twice = AffineGroup::new(&[identity, identity, twofold]).unwrap();
     assert_eq!(twice.site_symmetry(Uvw([0, 1])).unwrap().operations, [0]);
-    // The empty list is the group 1: its identity has the index 0, where symcrys gives none.
+    // The empty list is the group 1: its identity has the index 0.
     let one = AffineGroup::new(&[]).unwrap();
     assert_eq!(one.site_symmetry(Uvw([0, 1])).unwrap().operations, [0]);
     assert_eq!(
@@ -141,7 +141,7 @@ fn a_list_that_is_not_the_whole_group_is_closed_and_indexed_by_its_reduced_opera
 #[test]
 fn a_whole_group_of_more_elements_than_the_bound_is_refused() {
     // The 288 operations of 2 with the translations i/12, j/12: a whole group, each element
-    // once modulo ℤ², which symcrys's `siteSymmetryOf` and `orbitOf` take.
+    // once modulo ℤ², but of more elements than a caller's group may have.
     let twelfths: Vec<Rational> = (0..12).map(|n| r(n, 12)).collect();
     let mut list = Vec::new();
     for w in [[[1, 0], [0, 1]], [[-1, 0], [0, -1]]] {

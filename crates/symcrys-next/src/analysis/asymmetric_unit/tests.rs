@@ -1,5 +1,6 @@
 use super::{AsymmetricUnit, Inequality, excess, turn};
 use crate::catalogue::{CatalogueKey, PlaneGroup};
+use crate::math::integer::gcd_u128;
 use crate::math::{Rational, Vector};
 
 fn r(n: i64, d: i64) -> Rational {
@@ -142,14 +143,12 @@ fn every_inequality_of_the_data_has_integers_without_a_common_factor() {
             let [a, b] = e.coefficients;
             let g = [b, e.bound]
                 .iter()
-                .fold(a.unsigned_abs(), |g, &x| gcd(g, x.unsigned_abs()));
+                .fold(u128::from(a.unsigned_abs()), |g, &x| {
+                    gcd_u128(g, u128::from(x.unsigned_abs()))
+                });
             assert_eq!(g, 1, "{group:?}: {e:?}");
         }
     }
-}
-
-fn gcd(a: u64, b: u64) -> u64 {
-    if b == 0 { a } else { gcd(b, a % b) }
 }
 
 /// Whether two convex polygons, each given by its vertices in order, have no inner point in

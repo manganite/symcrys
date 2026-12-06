@@ -98,7 +98,8 @@ Library code is everything in `src/` except `#[cfg(test)]` modules.
   only for an exact decision where the rounding would hide the answer, never for a returned value.
 - **One arithmetic core.** Small integer, rational and floating-point matrices and vectors of
   dimension 2 and 3 have one implementation (const generics where practical): determinant, product,
-  application, unimodularity, inverse. No module keeps a copy of its own.
+  application, unimodularity, inverse; so has the greatest common divisor of integers, on which
+  least common multiples are built. No module keeps a copy of its own.
 - **Exact data are authoritative.** Lattice operations (integer matrices with rational translations
   and time reversal) are the catalogue data; Cartesian forms are derived from them, never rounded
   back.
@@ -302,7 +303,9 @@ architecture tests and the plan of the work (`CLAUDE.md`) list it, and no change
   points (ITA 2016 Table 3.2.3.2), its faces and face forms a linear question.
 - **One engine for orbits and stabilisers**, generic over what the group acts on (directions,
   faces, points, lines, planes): the orbit–stabilizer theorem holds for every action (ITA 2016
-  § 1.1.7, p. 9). The site symmetry of a point in a group with translations consists of affine
+  § 1.1.7, p. 9). It serves the actions of the symmetry groups; the index symmetry of a tensor,
+  signed permutations of its places under which a component vanishes where its orbit meets both
+  signs, is no symmetry group of the crystal and has its orbits apart. The site symmetry of a point in a group with translations consists of affine
   operations; their linear parts form a point group.
 - **Magnetic groups.** The magnetic superfamily of a crystallographic group F of any family
   consists of F, the grey group F1′ and the groups F(D) = D + (F − D)1′ for the subgroups D of

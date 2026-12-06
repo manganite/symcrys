@@ -692,7 +692,7 @@ mod tests {
 
     #[test]
     fn a_ratio_outside_zero_to_one_is_refused_also_for_angles_of_no_cell() {
-        // symcrys's `isValidCell` gives false here: it checks the range of the angles first.
+        // The ratio is checked before whether the angles form a cell.
         let flat = CellAngles {
             alpha: 180.0,
             beta: 90.0,
