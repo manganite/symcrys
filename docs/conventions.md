@@ -104,7 +104,9 @@ the order of the further settings, are the crate's.
   printed ones in the bases `cab` and `bca` of ITA Table 1.5.4.4 (pp. 97–98).
 - **Generators** are ITA's selected generators of the symmorphic space group of each class in its
   setting, ITA 5th ed. (2006) Part 7 (P1 to Pm-3m; R3, R-3, R32, R3m and R-3m for rhombohedral
-  axes), in their order.
+  axes), in their order; of each setting of a plane point group, the matrices W of ITA's selected
+  generators of the symmorphic plane group with a primitive lattice whose linear parts it is, ITA
+  Ch. 2.2 (pp. 176–192; `p3m1` for `3m1`, `p31m` for `31m`), in their order.
 - **Black-and-white groups.** The default is the setting of the class in which the short symbol
   of ITC Vol. D Table 1.5.2.3, read along the symmetry directions of ITA Table 2.1.3.1, describes
   the group. The further settings: unique axis b, c and a for a monoclinic group; for an

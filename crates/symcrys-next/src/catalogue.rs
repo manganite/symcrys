@@ -12,12 +12,14 @@ pub(crate) mod frieze;
 pub(crate) mod magnetic_point;
 pub(crate) mod plane;
 pub(crate) mod point;
+pub(crate) mod point_group;
 
 pub use forms::{CrystalFormType, Dimension, Eigensymmetry, FormTypes, PlaneCrystalFormType};
 pub use frieze::FriezeGroup;
 pub use magnetic_point::{BlackWhitePointGroup, MagneticPointGroup};
 pub use plane::{PlaneCrystalSystem, PlaneGroup, PlanePointGroup};
 pub use point::{CrystalClass, CrystalFamily, CrystalSystem, LatticeAxes, LatticeSystem};
+pub use point_group::PointGroupKey;
 
 use crate::error::{Error, Result};
 use std::fmt::Debug;

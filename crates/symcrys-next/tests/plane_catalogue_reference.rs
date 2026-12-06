@@ -380,3 +380,60 @@ fn the_plane_point_groups_have_the_settings_and_general_positions_of_table_3_2_3
         11
     );
 }
+
+#[test]
+fn the_properties_of_the_plane_point_groups_follow_from_tables_3_2_3_1_and_2_1_1_1() {
+    // Centrosymmetric: holding −I, the twofold rotation, the group is its own Laue class, as Table
+    // 2.1.1.1 marks it.
+    let text = common::read("references/itc/vol-a-table-2.1.1.1.md");
+    let document = Document::parse(&text);
+    let table = document
+        .section("Two dimensions")
+        .unwrap()
+        .tables()
+        .unwrap()
+        .remove(0);
+    let column = table.column("Crystallographic point groups").unwrap();
+    let laue: BTreeSet<PlanePointGroup> = table
+        .rows
+        .iter()
+        .flat_map(|row| marked_groups(&row[column]))
+        .filter(|&(_, marked)| marked)
+        .map(|(g, _)| g)
+        .collect();
+    let centrosymmetric: BTreeSet<PlanePointGroup> = PlanePointGroup::ALL
+        .iter()
+        .copied()
+        .filter(|p| p.is_centrosymmetric())
+        .collect();
+    assert_eq!(centrosymmetric, laue);
+    // Polar: a direction fixed by every operation is a line of points of multiplicity 1, a
+    // position of multiplicity 1 with a free coordinate. Enantiomorphic: without a reflection,
+    // which fixes the points of its line, no site symmetry holds `m`.
+    let text = common::read("references/itc/vol-a-table-3.2.3.1.md");
+    let document = Document::parse(&text);
+    let table = document
+        .section("Positions")
+        .unwrap()
+        .tables()
+        .unwrap()
+        .remove(0);
+    let column = |name: &str| table.column(name).unwrap();
+    for &p in PlanePointGroup::ALL {
+        let symbol = p.default_setting().symbol();
+        let rows: Vec<&Vec<String>> = table
+            .rows
+            .iter()
+            .filter(|row| row[column("Group")] == symbol)
+            .collect();
+        assert!(!rows.is_empty(), "{symbol}");
+        let polar = rows.iter().any(|row| {
+            row[column("Multiplicity")] == "1" && row[column("Coordinates")].contains(['x', 'y'])
+        });
+        let reflection = rows
+            .iter()
+            .any(|row| row[column("Site symmetry")].contains('m'));
+        assert_eq!(p.is_polar(), polar, "{symbol}");
+        assert_eq!(p.is_enantiomorphic(), !reflection, "{symbol}");
+    }
+}

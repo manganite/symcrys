@@ -1,5 +1,6 @@
-//! The library data of the plane groups: ITA's selected generators and the centring of every plane
-//! group, and, as convention data, ITA's asymmetric unit.
+//! The library data of the plane groups and the plane point groups: ITA's selected generators and
+//! the centring of every plane group, the selected generators of every setting of a plane point
+//! group, and, as convention data, ITA's asymmetric unit of every plane group.
 //!
 //! The selected generators are those of the line "Generators selected" of ITA 2016 Chapter 2.2
 //! (pp. 176–192, plane group n on p. 175 + n), in their order, without the identity and the
@@ -7,12 +8,18 @@
 //! names first, is held apart as the centring. An operation is its matrix W and its translation w
 //! in the basis of the conventional cell.
 //!
+//! The selected generators of a setting of a plane point group are the matrices W of those of the
+//! symmorphic plane group with a primitive lattice whose linear parts the setting is, in their
+//! order: one setting per such plane group, in ITA's order of the plane groups, so that `3m` has
+//! `3m1` (from `p3m1`, the default) and `31m` (from `p31m`), the two orientations ITA prints (ITA
+//! 2016 Chapter 3.2, p. 721, item (d)).
+//!
 //! The asymmetric unit is convention data: ITA's choice of a region, which symmetry does not make
 //! unique (ITA 2016 § 2.1.3.8, pp. 159–160). It is held as the inequalities of the block
 //! "Asymmetric unit" of the same pages, in their printed order: a double inequality gives one per
 //! bound (0 ≤ x ≤ 1/2: −x ≤ 0, then 2x ≤ 1), a bound by a `min` one per argument.
 
-use super::PlaneGroup;
+use super::{PlaneGroup, PlanePointGroup};
 use crate::math::Matrix;
 
 /// A fraction n/d of a translation, held as its numerator and denominator.
@@ -96,6 +103,29 @@ pub(super) const fn plane_group(group: PlaneGroup) -> PlaneGroupData {
         centring,
         generators,
         asymmetric_unit: asymmetric_unit(group),
+    }
+}
+
+/// The selected generators of each setting of a plane point group, the settings in the order of
+/// their indices.
+pub(super) const fn plane_point_group(
+    group: PlanePointGroup,
+) -> &'static [&'static [Matrix<i64, 2>]] {
+    use PlanePointGroup as G;
+    match group {
+        G::_1 => &[&[]],
+        G::_2 => &[&[TWOFOLD.linear]],
+        G::M => &[&[MIRROR_X.linear]],
+        G::_2Mm => &[&[TWOFOLD.linear, MIRROR_X.linear]],
+        G::_4 => &[&[TWOFOLD.linear, FOURFOLD.linear]],
+        G::_4Mm => &[&[TWOFOLD.linear, FOURFOLD.linear, MIRROR_X.linear]],
+        G::_3 => &[&[THREEFOLD.linear]],
+        G::_3M => &[
+            &[THREEFOLD.linear, MIRROR_X_BAR_X.linear],
+            &[THREEFOLD.linear, MIRROR_X_X.linear],
+        ],
+        G::_6 => &[&[THREEFOLD.linear, TWOFOLD.linear]],
+        G::_6Mm => &[&[THREEFOLD.linear, TWOFOLD.linear, MIRROR_X_BAR_X.linear]],
     }
 }
 
