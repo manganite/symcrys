@@ -143,7 +143,7 @@ fn checked<const N: usize, D: Direction<N>>(direction: D) -> Result<D> {
     Ok(direction)
 }
 
-fn site_symmetry<const N: usize, T: TimeReversal, D: Direction<N>>(
+pub(super) fn site_symmetry<const N: usize, T: TimeReversal, D: Direction<N>>(
     elements: &[PointOp<N, T>],
     direction: D,
 ) -> Result<SiteSymmetry> {
@@ -159,7 +159,7 @@ fn site_symmetry<const N: usize, T: TimeReversal, D: Direction<N>>(
     })
 }
 
-fn orbit<const N: usize, T: TimeReversal, D: Direction<N>>(
+pub(super) fn orbit<const N: usize, T: TimeReversal, D: Direction<N>>(
     elements: &[PointOp<N, T>],
     direction: D,
 ) -> Result<Vec<OrbitEntry<D>>> {

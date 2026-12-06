@@ -1,6 +1,9 @@
 //! The edge forms of the ten plane point groups (ITA 2016 Table 3.2.3.1, pp. 742–744), the crystal
 //! forms of a two-dimensional crystal, computed from the operations of a setting and its Wyckoff
-//! positions: per position its basic form, then a limiting form where there is one.
+//! positions: per position its basic form, then a limiting form where there is one. The edges of a
+//! form and the operations that fix an edge are those of the orbits of faces of every point group
+//! ([`Setting::orbit`], [`Setting::site_symmetry`]); the first edge of a position and the
+//! indices as ITA writes them are those of its Wyckoff position.
 //!
 //! The rules are those of `docs/conventions.md`, "Crystal forms":
 //!
@@ -12,13 +15,12 @@
 //!   (ITA 2016 § 3.2.1.2.2, p. 723); its first edge is, of the edges of the form with h ≥ 0 and
 //!   k ≥ 0, the one with the greatest h (`1,0` before `0,1`).
 
-use std::convert::Infallible;
-
 use super::CrystalForm;
 use crate::analysis::classification::classify;
-use crate::analysis::wyckoff::WyckoffPosition;
+use crate::analysis::orbits;
+use crate::analysis::wyckoff::{WyckoffPosition, format_face};
 use crate::catalogue::{Cache, PlaneCrystalFormType, PlaneCrystalSystem, PlanePointGroup, Setting};
-use crate::group::action;
+use crate::lattice::Hkl;
 use crate::lattice::indices::SymbolicIndices;
 use crate::math::Vector;
 use crate::op::PointOp;
@@ -49,21 +51,15 @@ fn candidate_edges() -> Vec<[i64; 2]> {
         .collect()
 }
 
-/// The image of the edge under an operation, (hk)·W⁻¹.
-fn image(op: &PointOp<2>, edge: [i64; 2]) -> [i64; 2] {
-    *op.face(&Vector::new(edge)).expect(SMALL).components()
-}
-
 /// The edges of the form of an edge, each once, in the order the operations reach them.
-fn edge_orbit(ops: &[PointOp<2>], edge: [i64; 2]) -> Vec<[i64; 2]> {
-    let Ok(edges) = action::images(ops, |op| Ok::<_, Infallible>(image(op, edge)));
-    edges
+fn edge_orbit<const N: usize>(ops: &[PointOp<N>], edge: [i64; N]) -> Vec<[i64; N]> {
+    let orbit = orbits::orbit(ops, Hkl(edge)).expect(SMALL);
+    orbit.into_iter().map(|entry| entry.image.0).collect()
 }
 
-/// The indices of the operations that fix an edge.
-fn stabiliser(ops: &[PointOp<2>], edge: [i64; 2]) -> Vec<usize> {
-    let Ok(h) = action::stabiliser(ops, |op| Ok::<_, Infallible>(image(op, edge) == edge));
-    h
+/// Whether an operation other than the identity fixes the edge.
+fn is_special<const N: usize>(ops: &[PointOp<N>], edge: [i64; N]) -> bool {
+    !orbits::site_symmetry(ops, Hkl(edge)).expect(SMALL).general
 }
 
 /// The kind of the form of an edge: its number n of edges, and whether a rotation of the holohedry
@@ -74,7 +70,9 @@ fn form_type(ops: &[PointOp<2>], holohedry: &[PointOp<2>], edge: [i64; 2]) -> Pl
     let regular = holohedry.iter().any(|w| {
         w.linear_part().det() == Ok(1)
             && classify(w.linear_part()).ok().map(|c| usize::from(c.n)) == Some(n)
-            && orbit.iter().all(|&e| orbit.contains(&image(w, e)))
+            && orbit
+                .iter()
+                .all(|&e| orbit.contains(w.face(&Vector::new(e)).expect(SMALL).components()))
     });
     PlaneCrystalFormType::of(n, regular).expect("every form of a plane point group has a kind")
 }
@@ -89,19 +87,6 @@ fn first_edge(edges: &[[i64; 2]]) -> [i64; 2] {
         }
     }
     first.expect("a set of edges closed under a plane point group has one with h, k ≥ 0")
-}
-
-/// Miller indices of an edge as ITA writes them: (hk), or (hki) with i = −(h + k) for hexagonal
-/// axes.
-fn notation(edge: [i64; 2], hexagonal: bool) -> SymbolicIndices<2> {
-    let [h, k] = edge;
-    let text = if hexagonal {
-        format!("{h},{k},{}", -(h + k))
-    } else {
-        format!("{h},{k}")
-    };
-    text.parse()
-        .expect("indices written by the crate read back")
 }
 
 /// A crystal form of the plane.
@@ -135,20 +120,19 @@ fn forms(setting: Setting<PlanePointGroup>) -> Box<[CrystalForm<2>]> {
     // Limiting forms: one per orbit of the candidate edges fixed by a mirror of the lattice only.
     let mut seen: Vec<[i64; 2]> = Vec::new();
     for e in candidate_edges() {
-        if seen.contains(&e) || stabiliser(ops, e).len() != 1 || stabiliser(holohedry, e).len() == 1
-        {
+        if seen.contains(&e) || is_special(ops, e) || !is_special(holohedry, e) {
             continue;
         }
         let orbit = edge_orbit(ops, e);
         seen.extend(&orbit);
         let kind = form_type(ops, holohedry, e);
         if kind != general_type {
-            forms.push(form(
-                general,
-                false,
-                kind,
-                notation(first_edge(&orbit), hexagonal),
-            ));
+            // The first edge is primitive with h, k ≥ 0, so that it is the edge with its first
+            // non-zero index positive that the notation of a face writes.
+            let indices = format_face(&[first_edge(&orbit)], hexagonal)
+                .parse()
+                .expect("indices written by the crate read back");
+            forms.push(form(general, false, kind, indices));
         }
     }
     for position in &positions[1..] {

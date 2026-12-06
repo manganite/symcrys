@@ -300,24 +300,8 @@ fixed-dimension analysis/orbits/plane.rs temporary 4.6
     point: Vector<f64, 2>,
     ) -> Result<&'static AffineWyckoffPosition<2>> {
 
-family-module analysis/forms/plane.rs temporary 2.1
+family-module analysis/forms/plane.rs temporary 4.3
     (the file)
-
-fixed-dimension analysis/forms/plane.rs temporary 2.1
-    const GENERAL_EDGE: [i64; 2] = [5, 2];
-    fn candidate_edges() -> Vec<[i64; 2]> {
-    fn image(op: &PointOp<2>, edge: [i64; 2]) -> [i64; 2] {
-    fn edge_orbit(ops: &[PointOp<2>], edge: [i64; 2]) -> Vec<[i64; 2]> {
-    fn stabiliser(ops: &[PointOp<2>], edge: [i64; 2]) -> Vec<usize> {
-    fn form_type(ops: &[PointOp<2>], holohedry: &[PointOp<2>], edge: [i64; 2]) -> PlaneCrystalFormType {
-    fn first_edge(edges: &[[i64; 2]]) -> [i64; 2] {
-    let mut first: Option<[i64; 2]> = None;
-    fn notation(edge: [i64; 2], hexagonal: bool) -> SymbolicIndices<2> {
-    position: &WyckoffPosition<2>,
-    miller_indices: SymbolicIndices<2>,
-    ) -> CrystalForm<2> {
-    let mut seen: Vec<[i64; 2]> = Vec::new();
-    pub fn crystal_forms(self) -> &'static [CrystalForm<2>] {
 
 fixed-dimension cartesian/sites.rs temporary 2.1
     direction: Vector<f64, 3>,
@@ -1050,6 +1034,16 @@ family-type analysis/forms/plane.rs temporary 4.3
 fixed-dimension analysis/forms/plane.rs temporary 4.3
     fn forms(setting: Setting<PlanePointGroup>) -> Box<[CrystalForm<2>]> {
     static FORMS: Cache<PlanePointGroup, Box<[Box<[CrystalForm<2>]>]>> = Cache::new();
+    const GENERAL_EDGE: [i64; 2] = [5, 2];
+    fn candidate_edges() -> Vec<[i64; 2]> {
+    fn form_type(ops: &[PointOp<2>], holohedry: &[PointOp<2>], edge: [i64; 2]) -> PlaneCrystalFormType {
+    fn first_edge(edges: &[[i64; 2]]) -> [i64; 2] {
+    let mut first: Option<[i64; 2]> = None;
+    position: &WyckoffPosition<2>,
+    miller_indices: SymbolicIndices<2>,
+    ) -> CrystalForm<2> {
+    let mut seen: Vec<[i64; 2]> = Vec::new();
+    pub fn crystal_forms(self) -> &'static [CrystalForm<2>] {
 
 fixed-dimension analysis/identification.rs temporary 4.4
     const MIRROR_NORMAL_A: [[i64; 2]; 2] = [[-1, 0], [0, 1]];
