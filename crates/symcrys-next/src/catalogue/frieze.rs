@@ -7,6 +7,7 @@
 //! translations, its translation along a in [0, 1). Its coordinates along b are not taken modulo
 //! anything: a frieze is no lattice along b.
 
+use super::affine_group::AffineSetting;
 use super::point_group::{linear_parts, setting_with};
 use super::{Cache, CatalogueKey, PlaneCrystalSystem, PlanePointGroup, Setting, sealed, select};
 use crate::error::Result;
@@ -99,8 +100,7 @@ fn data(key: FriezeGroup) -> Data {
 /// What a frieze group derives from its data, computed once.
 struct Entry {
     settings: [Setting<FriezeGroup>; 1],
-    generators: Box<[AffineOp<2>]>,
-    group: Group<AffineLaw<2, NonMagnetic>>,
+    affine: AffineSetting<2>,
 }
 
 const DATA: &str = "the selected generators of a frieze group are small exact data";
@@ -108,7 +108,7 @@ const DATA: &str = "the selected generators of a frieze group are small exact da
 impl Entry {
     fn new(key: FriezeGroup) -> Self {
         let half = Rational::new(1, 2).expect(DATA);
-        let generators: Box<[AffineOp<2>]> = data(key)
+        let selected: Box<[_]> = data(key)
             .generators
             .iter()
             .map(|&(w, t)| {
@@ -123,16 +123,14 @@ impl Entry {
                 .expect(DATA)
             })
             .collect();
-        let group = Group::from_generators(
-            AffineLaw::new(FriezeGroup::lattice()),
-            &generators,
-            FRIEZE_GROUP_ORDER,
-        )
-        .expect("Vol. E's selected generators generate a frieze group modulo its lattice");
         Self {
             settings: [key.default_setting()],
-            generators,
-            group,
+            affine: AffineSetting::generated(
+                FriezeGroup::lattice(),
+                &[],
+                &selected,
+                FRIEZE_GROUP_ORDER,
+            ),
         }
     }
 }
@@ -251,7 +249,7 @@ impl Setting<FriezeGroup> {
 
     /// The operations of the setting as a group modulo ℤa, for the analyses.
     pub(crate) fn group(self) -> &'static Group<AffineLaw<2, NonMagnetic>> {
-        &self.entry().group
+        &self.entry().affine.group
     }
 
     /// The operations, one per coset of the lattice translations ℤa, their translations along a in
@@ -271,14 +269,14 @@ impl Setting<FriezeGroup> {
     /// ```
     #[must_use]
     pub fn operations(self) -> &'static [AffineOp<2>] {
-        self.entry().group.elements()
+        self.entry().affine.group.elements()
     }
 
     /// The selected generators of Vol. E, in their order, without the identity and the lattice
     /// translation t(1).
     #[must_use]
     pub fn generators(self) -> &'static [AffineOp<2>] {
-        &self.entry().generators
+        &self.entry().affine.generators
     }
 
     /// The inequalities of the asymmetric unit, `[a, b, c]` for a·x + b·y ≤ c, in their printed

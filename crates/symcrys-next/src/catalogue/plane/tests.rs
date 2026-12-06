@@ -5,6 +5,7 @@ use super::*;
 use crate::catalogue::FriezeGroup;
 use crate::error::Error;
 use crate::lattice::PlaneBravaisLattice;
+use crate::math::Matrix;
 
 /// The symmorphic plane group with a primitive lattice whose linear parts the setting is: `pm`
 /// for `m`, `p3m1` and `p31m` for the settings of `3m`; none for `11m`.

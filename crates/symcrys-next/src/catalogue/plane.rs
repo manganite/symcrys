@@ -17,6 +17,7 @@ mod cell;
 mod data;
 mod positions;
 
+use super::affine_group::AffineSetting;
 use super::point_group::{
     self, PointGroupKey, PointSetting, Properties, Requirement, linear_parts, same_set,
     setting_with, with_centre,
@@ -24,9 +25,9 @@ use super::point_group::{
 use super::{Cache, CatalogueKey, Setting, sealed, select};
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
-use crate::group::{AffineLaw, Group, Law, PointLaw};
+use crate::group::{AffineLaw, Group, PointLaw};
 use crate::lattice::PlaneBravaisLattice;
-use crate::math::{Matrix, Rational, Vector};
+use crate::math::{Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic, PointOp};
 use crate::tolerances::{PLANE_GROUP_ORDER, PLANE_POINT_GROUP_ORDER};
 
@@ -200,8 +201,7 @@ impl PlaneCrystalSystem {
 /// What the catalogue derives for a plane group from its data, computed on first use.
 struct GroupEntry {
     settings: [Setting<PlaneGroup>; 1],
-    generators: Box<[AffineOp<2>]>,
-    group: Group<AffineLaw<2, NonMagnetic>>,
+    affine: AffineSetting<2>,
     centring: Box<[Vector<Rational, 2>]>,
     system: PlaneCrystalSystem,
 }
@@ -336,7 +336,7 @@ impl Setting<PlaneGroup> {
 
     /// The operations of the setting as a group modulo ℤ², for the analyses.
     pub(crate) fn group(self) -> &'static Group<AffineLaw<2, NonMagnetic>> {
-        &self.entry().group
+        &self.entry().affine.group
     }
 
     /// The operations, one per coset of the integer translations, their translations in [0, 1), in
@@ -347,14 +347,14 @@ impl Setting<PlaneGroup> {
     /// extends the group H built so far by the cosets gH, g²H, … until a power of g lies in H.
     #[must_use]
     pub fn operations(self) -> &'static [AffineOp<2>] {
-        self.entry().group.elements()
+        self.entry().affine.group.elements()
     }
 
     /// ITA's selected generators, in their order, without the identity and the integer
     /// translations: for a centred group the centring translation first.
     #[must_use]
     pub fn generators(self) -> &'static [AffineOp<2>] {
-        &self.entry().generators
+        &self.entry().affine.generators
     }
 
     /// ITA's inequalities of the asymmetric unit, `[a, b, c]` for a·x + b·y ≤ c in the basis of
@@ -462,10 +462,9 @@ const DATA: &str = "an operation of a plane group has entries 0 and ±1 and tran
 impl GroupEntry {
     fn new(key: PlaneGroup) -> Self {
         let data = data::plane_group(key);
-        let law = AffineLaw::new(TranslationLattice::full());
         let centring: Box<[Vector<Rational, 2>]> =
             data.centring.iter().map(|&t| translation(t)).collect();
-        let selected: Vec<AffineOp<2>> = data
+        let selected: Box<[_]> = data
             .generators
             .iter()
             .map(|g| {
@@ -473,28 +472,19 @@ impl GroupEntry {
                     .expect("a selected generator of a plane group is unimodular")
             })
             .collect();
-        let general = Group::from_generators(law.clone(), &selected, PLANE_GROUP_ORDER)
-            .expect("ITA's selected generators generate a plane group modulo the lattice");
-        let shifts: Vec<AffineOp<2>> = centring
-            .iter()
-            .map(|&t| AffineOp::new(Matrix::identity(), t, NonMagnetic).expect(DATA))
-            .collect();
-        let mut elements: Vec<AffineOp<2>> = general.elements().to_vec();
-        for shift in &shifts {
-            for op in general.elements() {
-                elements.push(law.canonical(&shift.compose(op).expect(DATA)).expect(DATA));
-            }
-        }
-        let group = Group::from_elements(law, &elements, PLANE_GROUP_ORDER)
-            .expect("the general position with its centred copies is a group modulo the lattice");
+        let affine = AffineSetting::generated(
+            TranslationLattice::full(),
+            &centring,
+            &selected,
+            PLANE_GROUP_ORDER,
+        );
         let system = point_group::crystal_system(
-            group.elements().iter().map(|op| *op.linear_part()),
+            affine.group.elements().iter().map(|op| *op.linear_part()),
             SYSTEMS,
         );
         Self {
             settings: [key.default_setting()],
-            generators: shifts.into_iter().chain(selected).collect(),
-            group,
+            affine,
             centring,
             system,
         }
