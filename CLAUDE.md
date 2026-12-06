@@ -95,16 +95,38 @@ which it is accepted, built on the systematics of `GUIDE.md` §10.
   does it so), then its correctness in detail. A difference from symcrys alone is no finding.
 - **Architecture tests** (`tests/architecture.rs`, `GUIDE.md` §10) run in the gate `test` once they
   exist (item 0.1 of the plan). A permanent entry of their allowlist is added only with the
-  maintainer's consent, with its mathematical reason. Temporary entries are those of the first
-  allowlist and of its one widening by what the checkpoint at the end of phase 0 found (item 0.4
-  of the plan), each with the item that removes it; none is added later. An item removes its
-  entries; removing an entry needs no consent.
+  maintainer's consent, with its mathematical reason. The temporary entries hold the lines of the
+  first allowlist and of its one widening by what the checkpoint at the end of phase 0 found (item
+  0.4 of the plan), each under the item that removes it; a later temporary line is one of these
+  or stands in code they list, never new code. An item removes its entries; removing an entry
+  needs no consent. From item 0.4 on:
+  - No change raises the total of temporary lines, and an item with temporary entries removes
+    them.
+  - Code that a change writes gets no temporary entry. What an item cannot yet build generically
+    it leaves as it stands, for the item that rebuilds it. Where an item can go on only by writing
+    code of a fixed dimension that a later item rebuilds, it stops and goes to the maintainer (as
+    a question that would change the plan, above); other code of a fixed dimension written anew
+    has a permanent reason.
+  - A line of code the temporary entries list that a change touches or moves (a type renamed in
+    its signature, a dimension that a replaced type hid made visible, the code moved to another
+    file), and every line that goes to another item, is listed under the item that rebuilds it by
+    a decision of the maintainer recorded in the epic, which names the lines and the item. Such a
+    line is no addition to the allowlist: it is the same code, listed anew.
 - **Checkpoints.** Before the first phase and at the end of each phase, independent read-only agents
   run the audits of the epic with their recorded briefs: whether the core is generic in the
   dimension, whether point groups and groups with translations are kept apart, and what in the crate
   is shaped by symcrys. Their figures (lines specific to a dimension or a family, entries of the
   allowlist, justifications by symcrys) go to the epic. The next phase begins on the maintainer's
   OK.
+- **The figures are counted by one method**, so that checkpoints compare: the ignored test
+  `the_figures_of_a_checkpoint` of `tests/architecture.rs` (`cargo test -p symcrys-next --test
+  architecture -- --ignored --nocapture`, on a clean checkout of the commit the epic names) counts
+  the entries and lines of the allowlist by kind, its temporary lines by item, the lines of
+  library code, and the candidate lines of a fixed dimension outside the allowlist by its
+  patterns. Audit 1 reports these beside the figures of the previous checkpoint, then classifies
+  the candidates by reading and adds what the patterns do not see; audits 2 and 3 count by
+  reading and say how. A change of the patterns counts the previous checkpoint again at its
+  commit.
 
 ## Making a change
 
@@ -156,10 +178,11 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   allowlist, and every finding of the independent review is fixed; Claude reports it to the
   maintainer afterwards. It waits for the maintainer's OK instead when a finding is answered rather
   than fixed, when it raises a question of convention or design or leaves something open, when it
-  adds or changes an entry of the allowlist of the architecture tests (removing one is part of an
-  item), when it adds or updates a dependency that the epic has not decided, or when it changes
-  `GUIDE.md`, `docs/conventions.md` or this file beyond a decision recorded in the epic or the
-  issue. Every other pull request (the switchover, process, rules, releases, dependency updates) is
+  adds or changes an entry of the allowlist of the architecture tests (removing one, and moving
+  lines as a decision recorded in the epic names them, is part of an item), when it adds or
+  updates a dependency that the epic has not decided, or when it changes `GUIDE.md`,
+  `docs/conventions.md` or this file beyond a decision recorded in the epic or the issue. Every
+  other pull request (the switchover, process, rules, releases, dependency updates) is
   merged only on the maintainer's explicit OK.
 - Commits end with `Co-Authored-By: …`, in sessions with a link (claude.ai) also with
   `Claude-Session: …`. On the maintainer's computer commit and tag with

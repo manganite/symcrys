@@ -74,6 +74,14 @@
 //! reason, one of [`ITEMS`]. A file may have several entries for one check; every entry lists at
 //! least one line. Run the test with `ARCHITECTURE_PRINT=1` and `-- --nocapture` to print every
 //! found line in the form of the allowlist.
+//!
+//! **The figures of a checkpoint** are printed by the ignored test `the_figures_of_a_checkpoint`
+//! (`-- --ignored --nocapture`): the allowlist by kind and by item, the lines of library code, and
+//! the lines of library code not listed under `fixed-dimension` with a pattern of code of a fixed
+//! dimension (a range with the bound of two or three, an index 1 or 2, an array of two or three
+//! names taken apart or put together). These are candidates, not findings: the audits read them.
+//! The patterns do not see a tuple of three (`let (a, b, c) = …`), products written out, or an
+//! index other than a literal.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -1519,4 +1527,204 @@ fn the_fixed_names_count_where_they_are_visible() {
         lines("c.rs", &["fn m(p: Pair) {}", "fn n(r: crate::a::Rows) {}"]),
         BTreeSet::from([1])
     );
+}
+
+/// Whether a text between brackets is a pattern of names: two or three parts, each a name (also
+/// with `&`, `ref` or `mut`, or `_`) or again such a pattern (`[[a, b], [c, d]]`).
+fn names_pattern(inner: &str) -> bool {
+    let parts = top_level(inner, ',');
+    matches!(parts.len(), 2 | 3)
+        && parts.iter().all(|p| {
+            let p = p.trim().trim_start_matches('&');
+            let p = p.strip_prefix("ref ").unwrap_or(p).trim();
+            let p = p.strip_prefix("mut ").unwrap_or(p).trim();
+            match p.strip_prefix('[').and_then(|q| q.strip_suffix(']')) {
+                Some(nested) => names_pattern(nested),
+                None => !p.is_empty() && p.chars().all(is_ident),
+            }
+        })
+}
+
+/// The patterns of code of a fixed dimension that a line of code has, each once, by name: a
+/// range with the bound of two or three (`0..3`, `..=2`, `0..3usize`), an index 1 or 2 of a value
+/// (`v[2]`, `m[1][2]`), and an array of two or three names taken apart or put together
+/// (`let [x, y, z]`, `let [[a, b], [c, d]]`, `|&[h, k]|`, `for [i, j]`, `Some([x, y])`,
+/// `[a, b, c] =>`). Candidates for the audits, which read them.
+fn body_patterns(code: &str) -> Vec<&'static str> {
+    let chars: Vec<char> = code.chars().collect();
+    let mut out = Vec::new();
+    let range = (0..chars.len().saturating_sub(1)).any(|k| {
+        if chars[k] != '.' || chars[k + 1] != '.' || chars.get(k + 2) == Some(&'.') {
+            return false;
+        }
+        if k > 0 && chars[k - 1] == '.' {
+            return false;
+        }
+        let inclusive = chars.get(k + 2) == Some(&'=');
+        let start = (k + 2 + usize::from(inclusive)).min(chars.len());
+        let digits: String = chars[start..]
+            .iter()
+            .take_while(|c| c.is_ascii_digit())
+            .collect();
+        let rest: String = chars[start + digits.len()..]
+            .iter()
+            .take_while(|&&c| is_ident(c) || c == '.')
+            .collect();
+        let suffix = rest.is_empty()
+            || ["usize", "_usize", "u8", "_u8", "i64", "_i64", "u32", "_u32"]
+                .contains(&rest.as_str());
+        let bound = if inclusive {
+            matches!(digits.as_str(), "1" | "2")
+        } else {
+            matches!(digits.as_str(), "2" | "3")
+        };
+        bound && suffix
+    });
+    if range {
+        out.push("range");
+    }
+    let index = chars.windows(3).enumerate().any(|(k, w)| {
+        w[0] == '['
+            && matches!(w[1], '1' | '2')
+            && w[2] == ']'
+            && k > 0
+            && (is_ident(chars[k - 1]) || matches!(chars[k - 1], ')' | ']'))
+    });
+    if index {
+        out.push("index");
+    }
+    let destructuring = (0..chars.len()).any(|k| {
+        if chars[k] != '[' || (k > 0 && chars[k - 1] == '[') {
+            return false;
+        }
+        let Some(end) = closing(&chars, k, '[', ']') else {
+            return false;
+        };
+        let before: String = chars[..k].iter().collect();
+        let before = before.trim_end();
+        let after: String = chars[end + 1..].iter().collect();
+        let after = after.trim_start();
+        let opens = ["let", "for", "|", "|&", "Some(", "Ok("]
+            .iter()
+            .any(|o| before.ends_with(o) && !before.ends_with("||"));
+        let arm = after.starts_with("=>")
+            || (after.starts_with('=') && !after.starts_with("=="))
+            || after.starts_with("in ");
+        let inner: String = chars[k + 1..end].iter().collect();
+        (opens || arm) && names_pattern(&inner)
+    });
+    if destructuring {
+        out.push("destructuring");
+    }
+    out
+}
+
+/// The figures of a checkpoint by one fixed method (`CLAUDE.md`, "Staying on the plan"): the
+/// entries and lines of the allowlist by kind, its temporary lines by item, the lines of library
+/// code (lines with code once comments are taken out; blank and comment-only lines do not count),
+/// and the candidates: the lines of library code (bodies, constants and signatures alike) with a
+/// pattern of [`body_patterns`] that are not listed under `fixed-dimension` for their file
+/// (compared as a multiset), by pattern (each line once per pattern) and by file. Taken on a clean
+/// checkout of a commit, run with
+/// `cargo test -p symcrys-next --test architecture -- --ignored --nocapture`.
+#[test]
+#[ignore = "prints the figures of a checkpoint"]
+fn the_figures_of_a_checkpoint() {
+    let allowed = allowlist();
+    let mut kinds: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
+    let mut items: BTreeMap<&str, usize> = BTreeMap::new();
+    for e in allowed.values().flatten() {
+        let k = kinds.entry(e.kind.as_str()).or_default();
+        k.0 += 1;
+        k.1 += e.lines.len();
+        if e.kind == "temporary" {
+            let item = e.reason.split_whitespace().next().unwrap_or_default();
+            *items.entry(item).or_default() += e.lines.len();
+        }
+    }
+    for (kind, (entries, lines)) in &kinds {
+        println!("allowlist {kind}: {entries} entries, {lines} lines");
+    }
+    let by_item: Vec<String> = items.iter().map(|(i, n)| format!("{i}: {n}")).collect();
+    println!("temporary lines by item: {}", by_item.join(" · "));
+
+    let sources = sources();
+    let code_lines: usize = sources
+        .iter()
+        .map(|s| s.code.iter().filter(|c| !c.trim().is_empty()).count())
+        .sum();
+    println!(
+        "library: {} files, {code_lines} lines of code",
+        sources.len()
+    );
+
+    let mut patterns: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut files: BTreeMap<&str, usize> = BTreeMap::new();
+    for s in &sources {
+        let mut listed: BTreeMap<&str, usize> = BTreeMap::new();
+        let key = ("fixed-dimension".to_string(), s.path.clone());
+        for e in allowed.get(&key).into_iter().flatten() {
+            for line in &e.lines {
+                *listed.entry(line.as_str()).or_default() += 1;
+            }
+        }
+        for (code, raw) in s.code.iter().zip(&s.raw) {
+            let found = body_patterns(code);
+            if found.is_empty() {
+                continue;
+            }
+            if let Some(n) = listed.get_mut(raw.trim()).filter(|n| **n > 0) {
+                *n -= 1;
+                continue;
+            }
+            for p in found {
+                *patterns.entry(p).or_default() += 1;
+            }
+            *files.entry(s.path.as_str()).or_default() += 1;
+        }
+    }
+    let total: usize = files.values().sum();
+    let by_pattern: Vec<String> = patterns.iter().map(|(p, n)| format!("{p}: {n}")).collect();
+    println!(
+        "candidate lines outside the allowlist: {total} (lines with {})",
+        by_pattern.join(" · ")
+    );
+    for (path, n) in &files {
+        println!("    {n:>4} {path}");
+    }
+}
+
+#[test]
+fn the_patterns_of_the_figures_match_what_they_name() {
+    for (code, expected) in [
+        ("for i in 0..3 {", vec!["range"]),
+        ("for i in 0..3 { for j in 0..3 {", vec!["range"]),
+        ("(0..=2).map(|k| x)", vec!["range"]),
+        ("for i in 0..3usize {", vec!["range"]),
+        ("for i in 0..3_usize {", vec!["range"]),
+        ("for i in 0..n {", vec![]),
+        ("for i in 0..32 {", vec![]),
+        ("let s = &v[1..];", vec![]),
+        ("let t = x.0..3;", vec!["range"]),
+        ("let z = v[2] * m[1][2];", vec!["index"]),
+        ("let pair = [1, 2];", vec![]),
+        ("let v = [a, b, c];", vec![]),
+        ("f([a, b])", vec![]),
+        ("let [x, y, z] = v.0;", vec!["destructuring"]),
+        ("let [a, b] = p; let [c, d] = q;", vec!["destructuring"]),
+        ("let [[a, b], [c, d]] = m.0;", vec!["destructuring"]),
+        ("let [ref a, ref b] = p;", vec!["destructuring"]),
+        ("rows.map(|[a, b]| a + b)", vec!["destructuring"]),
+        ("rows.map(|&[h, k]| h + k)", vec!["destructuring"]),
+        ("for [i, j] in pairs {", vec!["destructuring"]),
+        ("Some([x, y]) => x,", vec!["destructuring"]),
+        ("[a, b, c] => a,", vec!["destructuring"]),
+        ("let [first, ..] = list;", vec![]),
+        ("let [a, b, c, d] = q;", vec![]),
+        ("let Foo { a, b } = f;", vec![]),
+        ("if a || [x, y] == p {", vec![]),
+        ("for k in 1..3 { let w = u[1]; }", vec!["range", "index"]),
+    ] {
+        assert_eq!(body_patterns(code), expected, "{code}");
+    }
 }
