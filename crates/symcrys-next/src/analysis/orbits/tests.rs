@@ -25,13 +25,13 @@ fn the_orbit_and_the_site_symmetry_fit_together_for_every_setting() {
 fn a_face_and_a_direction_differ_in_hexagonal_axes() {
     // Under the threefold rotation of 3, [100] goes to [010], (100) to (-110).
     let s = CrystalClass::_3.default_setting();
-    let directions: Vec<Uvw> = s
+    let directions: Vec<Uvw<3>> = s
         .orbit(Uvw([1, 0, 0]))
         .unwrap()
         .into_iter()
         .map(|e| e.image)
         .collect();
-    let faces: Vec<Hkl> = s
+    let faces: Vec<Hkl<3>> = s
         .orbit(Hkl([1, 0, 0]))
         .unwrap()
         .into_iter()
@@ -93,10 +93,10 @@ fn the_display_writes_the_indices_as_ita_does() {
         [-3, 0, 12],
         [i64::MAX, -i64::MAX, 0],
     ] {
-        assert_eq!(Uvw(d).to_string().parse::<Uvw>(), Ok(Uvw(d)));
-        assert_eq!(Hkl(d).to_string().parse::<Hkl>(), Ok(Hkl(d)));
+        assert_eq!(Uvw(d).to_string().parse::<Uvw<3>>(), Ok(Uvw(d)));
+        assert_eq!(Hkl(d).to_string().parse::<Hkl<3>>(), Ok(Hkl(d)));
     }
-    assert_eq!("[1 -1 0]".parse::<Uvw>(), Ok(Uvw([1, -1, 0])));
+    assert_eq!("[1 -1 0]".parse::<Uvw<3>>(), Ok(Uvw([1, -1, 0])));
     for bad in [
         "[11]",
         "(1-10)",
@@ -107,7 +107,7 @@ fn the_display_writes_the_indices_as_ita_does() {
         "[1,2,x]",
         "[-9223372036854775808,0,0]",
     ] {
-        assert!(bad.parse::<Uvw>().is_err(), "{bad}");
+        assert!(bad.parse::<Uvw<3>>().is_err(), "{bad}");
     }
 }
 

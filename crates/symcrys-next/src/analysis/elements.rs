@@ -77,7 +77,7 @@ pub(crate) fn direction<const N: usize>(v: [i64; N]) -> [i64; N] {
 /// "Hexagonal" for the trigonal and hexagonal systems (hexagonal axes); the monoclinic positions
 /// along a, b, c, of which only the unique axis carries an element; none for the triclinic system.
 #[must_use]
-pub fn lattice_symmetry_directions(system: CrystalSystem) -> &'static [&'static [Uvw]] {
+pub fn lattice_symmetry_directions(system: CrystalSystem) -> &'static [&'static [Uvw<3>]] {
     system.symmetry_directions(false)
 }
 

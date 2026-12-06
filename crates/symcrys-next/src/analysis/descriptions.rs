@@ -56,7 +56,7 @@ pub enum Sense {
 /// plane point groups and the linear parts of the plane groups.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
-pub struct OperationDescription<const N: usize = 3> {
+pub struct OperationDescription<const N: usize> {
     /// The kind.
     pub kind: OperationKind,
     /// The n of n or n̄: 1 for the identity and the inversion, 2 for a reflection (m = 2̄).
@@ -143,7 +143,7 @@ pub(crate) fn describe_point<const N: usize>(
 pub struct DirectionElements {
     /// The direction, as [`lattice_symmetry_directions`](super::lattice_symmetry_directions) gives
     /// it.
-    pub direction: Uvw,
+    pub direction: Uvw<3>,
     /// The highest order of a rotation about it, 1 if there is none.
     pub rotation: u8,
     /// The highest n of a rotoinversion n̄ about it (n = 3, 4, 6), 0 if there is none.
@@ -205,7 +205,7 @@ fn descriptions<T: TimeReversal>(
     operations: &[PointOp<3, T>],
     system: crate::catalogue::CrystalSystem,
     axes: Option<LatticeAxes>,
-) -> Box<[OperationDescription]> {
+) -> Box<[OperationDescription<3>]> {
     let directions = system.symmetry_directions(axes == Some(LatticeAxes::Rhombohedral));
     elements(operations)
         .iter()
@@ -213,14 +213,14 @@ fn descriptions<T: TimeReversal>(
         .collect()
 }
 
-static CLASSES: Cache<CrystalClass, Box<[Box<[OperationDescription]>]>> = Cache::new();
-static MAGNETIC: Cache<MagneticPointGroup, Box<[Box<[OperationDescription]>]>> = Cache::new();
+static CLASSES: Cache<CrystalClass, Box<[Box<[OperationDescription<3>]>]>> = Cache::new();
+static MAGNETIC: Cache<MagneticPointGroup, Box<[Box<[OperationDescription<3>]>]>> = Cache::new();
 
 impl Setting<CrystalClass> {
     /// The description of each operation, in the order of [`operations`](Self::operations): kind,
     /// n, axis and sense, the data of its Seitz symbol.
     #[must_use]
-    pub fn describe_operations(self) -> &'static [OperationDescription] {
+    pub fn describe_operations(self) -> &'static [OperationDescription<3>] {
         let all = CLASSES.get(self.key(), |class| {
             let system = class.crystal_system();
             class
@@ -237,7 +237,7 @@ impl Setting<MagneticPointGroup> {
     /// The description of each operation, in the order of [`operations`](Self::operations), as for
     /// the crystal classes, with its time reversal.
     #[must_use]
-    pub fn describe_operations(self) -> &'static [OperationDescription] {
+    pub fn describe_operations(self) -> &'static [OperationDescription<3>] {
         let all = MAGNETIC.get(self.key(), |group| {
             let system = group.crystal_system();
             group

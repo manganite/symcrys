@@ -9,22 +9,22 @@ use crate::lattice::Uvw;
 // set and which order cannot be derived. The monoclinic full symbol reads along a, b, c (ITA 2016
 // § 2.1.3.15, p. 171), the positions of the orthorhombic one.
 
-const ORTHORHOMBIC: [&[Uvw]; 3] = [&[Uvw([1, 0, 0])], &[Uvw([0, 1, 0])], &[Uvw([0, 0, 1])]];
-const TETRAGONAL: [&[Uvw]; 3] = [
+const ORTHORHOMBIC: [&[Uvw<3>]; 3] = [&[Uvw([1, 0, 0])], &[Uvw([0, 1, 0])], &[Uvw([0, 0, 1])]];
+const TETRAGONAL: [&[Uvw<3>]; 3] = [
     &[Uvw([0, 0, 1])],
     &[Uvw([1, 0, 0]), Uvw([0, 1, 0])],
     &[Uvw([1, -1, 0]), Uvw([1, 1, 0])],
 ];
-const HEXAGONAL: [&[Uvw]; 3] = [
+const HEXAGONAL: [&[Uvw<3>]; 3] = [
     &[Uvw([0, 0, 1])],
     &[Uvw([1, 0, 0]), Uvw([0, 1, 0]), Uvw([-1, -1, 0])],
     &[Uvw([1, -1, 0]), Uvw([1, 2, 0]), Uvw([-2, -1, 0])],
 ];
-const RHOMBOHEDRAL: [&[Uvw]; 2] = [
+const RHOMBOHEDRAL: [&[Uvw<3>]; 2] = [
     &[Uvw([1, 1, 1])],
     &[Uvw([1, -1, 0]), Uvw([0, 1, -1]), Uvw([-1, 0, 1])],
 ];
-const CUBIC: [&[Uvw]; 3] = [
+const CUBIC: [&[Uvw<3>]; 3] = [
     &[Uvw([1, 0, 0]), Uvw([0, 1, 0]), Uvw([0, 0, 1])],
     &[
         Uvw([1, 1, 1]),
@@ -46,7 +46,7 @@ impl CrystalSystem {
     /// The lattice symmetry directions of a setting of a class of the system, with rhombohedral
     /// axes where `rhombohedral`, by position of its full symbol: each position a set of
     /// equivalent directions, the printed representative first; none for the triclinic system.
-    pub(crate) fn symmetry_directions(self, rhombohedral: bool) -> &'static [&'static [Uvw]] {
+    pub(crate) fn symmetry_directions(self, rhombohedral: bool) -> &'static [&'static [Uvw<3>]] {
         match self {
             Self::Triclinic => &[],
             Self::Monoclinic | Self::Orthorhombic => &ORTHORHOMBIC,

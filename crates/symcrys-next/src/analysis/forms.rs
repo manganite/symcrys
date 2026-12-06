@@ -54,7 +54,7 @@ pub enum HhlCondition {
     serde(bound(serialize = "<Dimension<N> as FormTypes>::FormType: serde::Serialize"))
 )]
 #[must_use]
-pub struct CrystalForm<const N: usize = 3>
+pub struct CrystalForm<const N: usize>
 where
     Dimension<N>: FormTypes,
 {
@@ -247,7 +247,7 @@ fn holohedry(setting: Setting<CrystalClass>) -> Setting<CrystalClass> {
 
 /// The span of a face as ITA prints it: the face itself where it has numbers, otherwise for each
 /// of h, k, l the vector of its coefficients in the three indices (`h,h,l`: (1,1,0) and (0,0,1)).
-fn face_span(face: &SymbolicIndices) -> Basis {
+fn face_span(face: &SymbolicIndices<3>) -> Basis {
     let c: [[i64; 4]; 3] = std::array::from_fn(|i| face.forms()[i].coefficients());
     if c.iter().all(|x| x[..3] == [0, 0, 0]) {
         return vec![[c[0][3], c[1][3], c[2][3]]];
@@ -469,7 +469,7 @@ fn mirror_axis(group: &[Matrix<Rational, 3>], f: [i64; 3]) -> u8 {
 struct Work {
     ops: Vec<[[i64; 3]; 3]>,
     holohedry: Vec<[[i64; 3]; 3]>,
-    holohedry_positions: &'static [WyckoffPosition],
+    holohedry_positions: &'static [WyckoffPosition<3>],
     metric: Matrix<i64, 3>,
     /// Q and 3P for rhombohedral axes.
     change: Option<Change>,
@@ -712,7 +712,7 @@ impl Work {
     }
 
     /// The face of a space as ITA writes it, in the setting's own basis.
-    fn face(&self, space: &[[i64; 3]]) -> SymbolicIndices {
+    fn face(&self, space: &[[i64; 3]]) -> SymbolicIndices<3> {
         format_face(&self.own(space), self.bravais_miller)
             .parse()
             .expect("a face written by the crate reads back")
@@ -762,7 +762,7 @@ fn special_subspaces(work: &Work, f: &[[i64; 3]]) -> Vec<Basis> {
 }
 
 /// The crystal forms of a setting.
-fn forms(setting: Setting<CrystalClass>, conventions: &Conventions) -> Box<[CrystalForm]> {
+fn forms(setting: Setting<CrystalClass>, conventions: &Conventions) -> Box<[CrystalForm<3>]> {
     let work = Work::new(setting);
     let listed_faces: Vec<Basis> = listed(&conventions.first_faces, setting)
         .iter()
@@ -771,7 +771,7 @@ fn forms(setting: Setting<CrystalClass>, conventions: &Conventions) -> Box<[Crys
     let order = listed(&conventions.limiting_order, setting);
     let mut used: Vec<Basis> = Vec::new();
     let mut ordered = false;
-    let mut out: Vec<CrystalForm> = Vec::new();
+    let mut out: Vec<CrystalForm<3>> = Vec::new();
     for p in setting.wyckoff_positions() {
         let f = key(&face_span(p.miller_indices())
             .iter()
@@ -856,7 +856,7 @@ fn forms(setting: Setting<CrystalClass>, conventions: &Conventions) -> Box<[Crys
     out.into()
 }
 
-static FORMS: Cache<CrystalClass, Box<[Box<[CrystalForm]>]>> = Cache::new();
+static FORMS: Cache<CrystalClass, Box<[Box<[CrystalForm<3>]>]>> = Cache::new();
 
 impl Setting<CrystalClass> {
     /// The crystal forms, as ITA 2016 Table 3.2.3.2 (pp. 745–769) prints them: by Wyckoff
@@ -870,7 +870,7 @@ impl Setting<CrystalClass> {
     ///
     /// Where the data of the crate give no unique kind of a form, a fault of the crate.
     #[must_use]
-    pub fn crystal_forms(self) -> &'static [CrystalForm] {
+    pub fn crystal_forms(self) -> &'static [CrystalForm<3>] {
         let all = FORMS.get(self.key(), |class| {
             let conventions = Conventions::standard();
             class
