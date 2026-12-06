@@ -8,7 +8,7 @@
 //! stabiliser (ITA 2016 § 1.1.7, p. 9). Every value on the way is a fraction of integers of any
 //! length, so that an overflow means only that a result does not fit.
 
-use super::OrbitEntry;
+use super::AffineOrbitEntry;
 use super::plane::AffineSiteSymmetry;
 use crate::error::{Error, Result};
 use crate::group::translations::TranslationLattice;
@@ -28,7 +28,7 @@ pub(super) fn overflow() -> Error {
 }
 
 pub(super) mod sealed {
-    use super::super::OrbitEntry;
+    use super::super::AffineOrbitEntry;
     use crate::error::Result;
     use crate::group::AffineGroup;
     use crate::tolerances::{Points, Tolerance};
@@ -50,7 +50,7 @@ pub(super) mod sealed {
             self,
             group: &AffineGroup<N>,
             tolerance: Tolerance<Points>,
-        ) -> Result<Vec<OrbitEntry<Self>>>;
+        ) -> Result<Vec<AffineOrbitEntry<Self>>>;
     }
 }
 
@@ -79,7 +79,7 @@ impl<const N: usize> sealed::Site<N> for Vector<Rational, N> {
         self,
         group: &AffineGroup<N>,
         _: Tolerance<Points>,
-    ) -> Result<Vec<OrbitEntry<Self>>> {
+    ) -> Result<Vec<AffineOrbitEntry<Self>>> {
         let found = exactly(group, &self)?;
         orbit(group.group(), &found, |x| {
             Ok(Vector::new(exact::to_rationals(x, OPERATION)?))
@@ -201,7 +201,7 @@ pub(crate) fn orbit<const N: usize, P>(
     g: &Group<AffineLaw<N, NonMagnetic>>,
     found: &Found<N>,
     convert: impl Fn(&[BigFraction; N]) -> Result<P>,
-) -> Result<Vec<OrbitEntry<P>>> {
+) -> Result<Vec<AffineOrbitEntry<P>>> {
     let lattice = g.law().lattice();
     let index = |i: usize| u16::try_from(i).expect("a caller's group has at most 240 elements");
     action::cosets(g.order(), &found.operations, |a, b| {
@@ -209,7 +209,7 @@ pub(crate) fn orbit<const N: usize, P>(
     })?
     .into_iter()
     .map(|(representative, coset)| {
-        Ok(OrbitEntry {
+        Ok(AffineOrbitEntry {
             image: convert(&image(&g.elements()[representative], &found.point, lattice))?,
             operations: coset,
         })
@@ -269,7 +269,7 @@ impl<const N: usize> AffineGroup<N> {
     /// # Errors
     ///
     /// As [`site_symmetry`](Self::site_symmetry); [`Error::Overflow`] where an image does not fit.
-    pub fn orbit<S: Site<N>>(&self, site: S) -> Result<Vec<OrbitEntry<S>>> {
+    pub fn orbit<S: Site<N>>(&self, site: S) -> Result<Vec<AffineOrbitEntry<S>>> {
         site.orbit_in(self, Tolerance::default())
     }
 }

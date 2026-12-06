@@ -110,20 +110,35 @@ pub struct SiteSymmetry {
     pub general: bool,
 }
 
-/// One element of an orbit, a direction or a point, with the operations that map the given one
-/// onto it.
+/// One direction of the orbit of a lattice direction or a face ([`Direction`]), with the
+/// operations that map the given one onto it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
 pub struct OrbitEntry<D> {
-    /// The direction, exactly as the operations give it; or the point, modulo the lattice.
+    /// The direction, exactly as the operations give it.
     pub image: D,
-    /// The 0-based indices of the operations that map the given direction or point onto it,
-    /// ascending: of a direction, in [`operations`](Setting::operations) of a setting or in
-    /// [`operations`](PointGroupMap::operations) of the point group of a group with translations;
-    /// of a point, in [`operations`](Setting::operations) of a setting of a group with translations
-    /// or in [`reduced_operations`](crate::group::AffineGroup::reduced_operations) of a caller's
+    /// The 0-based indices of the operations that map the given direction onto it, ascending, in
+    /// [`operations`](Setting::operations) of a setting or in
+    /// [`operations`](PointGroupMap::operations) of the point group of a group with translations.
+    pub operations: Vec<usize>,
+}
+
+/// One point of the orbit of a point ([`Point`] of a setting, [`Site`] of a caller's group) under a
+/// group with a lattice of translations, with the operations that map the given point onto it.
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+#[must_use]
+pub struct AffineOrbitEntry<P> {
+    /// The point modulo the lattice, in [0, 1)ᴺ (for a frieze group x in [0, 1), y as it is):
+    /// exact for an exact point; for a point in floating point the image of the point set onto
+    /// its symmetry element, exact, then each coordinate correctly rounded.
+    pub image: P,
+    /// The 0-based indices of the operations that map the given point onto it, a left coset g·H
+    /// of its site symmetry H, ascending, in [`operations`](Setting::operations) of a setting or
+    /// in [`reduced_operations`](crate::group::AffineGroup::reduced_operations) of a caller's
     /// group.
     pub operations: Vec<usize>,
 }

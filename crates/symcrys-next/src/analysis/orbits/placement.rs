@@ -4,7 +4,7 @@
 //! compared with the tolerance exactly, so that the answer holds for the numbers given also where
 //! the matrices have large entries.
 
-use super::OrbitEntry;
+use super::AffineOrbitEntry;
 use super::caller::{Found, Site, exactly_at, integer, orbit, overflow, sealed};
 use super::plane::AffineSiteSymmetry;
 use crate::error::{Error, Result};
@@ -43,7 +43,7 @@ impl sealed::Site<2> for Vector<f64, 2> {
         self,
         group: &AffineGroup<2>,
         tolerance: Tolerance<Points>,
-    ) -> Result<Vec<OrbitEntry<Self>>> {
+    ) -> Result<Vec<AffineOrbitEntry<Self>>> {
         let found = place(
             group.reduced_operations(),
             &self,
@@ -514,7 +514,7 @@ impl AffineGroup<2> {
         &self,
         point: Vector<f64, 2>,
         tolerance: Tolerance<Points>,
-    ) -> Result<Vec<OrbitEntry<Vector<f64, 2>>>> {
+    ) -> Result<Vec<AffineOrbitEntry<Vector<f64, 2>>>> {
         sealed::Site::orbit_in(point, self, tolerance)
     }
 }

@@ -16,8 +16,8 @@ use common::keys::plane_group;
 use common::pins::pin_file;
 use serde_json::{Value, json};
 use symcrys_next::{
-    AffineSiteSymmetry, AffineWyckoffPosition, OrbitEntry, Points, Setting, Tolerance, Vector,
-    plane::PlaneGroup,
+    AffineOrbitEntry, AffineSiteSymmetry, AffineWyckoffPosition, Points, Setting, Tolerance,
+    Vector, plane::PlaneGroup,
 };
 
 fn position_record(p: &AffineWyckoffPosition<2>) -> Value {
@@ -52,7 +52,7 @@ fn site_record(
     })
 }
 
-fn orbit_record(orbit: &[OrbitEntry<Vector<f64, 2>>]) -> Value {
+fn orbit_record(orbit: &[AffineOrbitEntry<Vector<f64, 2>>]) -> Value {
     orbit
         .iter()
         .map(|e| json!({ "point": e.image.components(), "operations": e.operations }))

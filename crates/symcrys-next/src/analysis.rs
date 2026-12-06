@@ -23,7 +23,9 @@ pub use distances::{WyckoffDistance, WyckoffDistanceOptions};
 pub use elements::lattice_symmetry_directions;
 pub use forms::{CrystalForm, HhlCondition};
 pub use identification::{AffineIdentified, LinearIdentified};
-pub use orbits::{AffineSiteSymmetry, Direction, OrbitEntry, Point, Site, SiteSymmetry};
+pub use orbits::{
+    AffineOrbitEntry, AffineSiteSymmetry, Direction, OrbitEntry, Point, Site, SiteSymmetry,
+};
 pub use residual::residual_operations_of;
 pub use symmetry_elements::{LineKind, PlaneSymmetryElements, RotationPoint, SymmetryLine};
 pub use wyckoff::{AffineWyckoffPosition, WyckoffPosition};
