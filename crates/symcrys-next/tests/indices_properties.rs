@@ -139,9 +139,9 @@ proptest! {
             parts.insert(2, "i".to_string());
         }
         let text = parts.join(",");
-        let indices: SymbolicIndices = text.parse().unwrap();
+        let indices: SymbolicIndices<3> = text.parse().unwrap();
         prop_assert_eq!(indices.has_i(), four);
-        prop_assert_eq!(indices.to_string().parse::<SymbolicIndices>(), Ok(indices));
+        prop_assert_eq!(indices.to_string().parse::<SymbolicIndices<3>>(), Ok(indices));
         let [h, k, l] = values;
         let given = MillerValues { h: Some(h), k: Some(k), l: Some(l) };
         // The exact values, or None where one overflows even i128 (and so does not fit).
@@ -178,7 +178,7 @@ proptest! {
         let i: [i64; 4] = std::array::from_fn(|n| -(a[n] + b[n]));
         let form = |x: [i64; 4]| IndexForm::new(x[0], x[1], x[2], x[3]).unwrap().to_string();
         let text = format!("{},{},{},{}", form(a), form(b), form(i), form(c));
-        let indices: SymbolicIndices = text.parse().unwrap();
+        let indices: SymbolicIndices<3> = text.parse().unwrap();
         prop_assert!(indices.has_i());
         let [h, k, l] = values;
         let given = MillerValues { h: Some(h), k: Some(k), l: Some(l) };

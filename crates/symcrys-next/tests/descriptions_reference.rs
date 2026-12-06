@@ -57,7 +57,7 @@ fn check(table: &str, setting: Setting<CrystalClass>) {
             .filter(|c| !matches!(c, '^' | '{' | '}'))
             .collect();
         assert_eq!(d.to_string(), plain, "{table} No. {}", row[0]);
-        assert_eq!(plain.parse::<OperationDescription>(), Ok(*d));
+        assert_eq!(plain.parse::<OperationDescription<3>>(), Ok(*d));
     }
 }
 

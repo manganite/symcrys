@@ -55,10 +55,7 @@ mod sealed {
 /// length matters: `[220]` is not `[110]`.
 ///
 /// The trait is sealed: the kinds are those of the crate.
-pub trait Direction<const N: usize = 3>:
-    sealed::Direction<N> + Copy + Eq + std::fmt::Debug
-{
-}
+pub trait Direction<const N: usize>: sealed::Direction<N> + Copy + Eq + std::fmt::Debug {}
 
 impl<const N: usize> sealed::Direction<N> for Uvw<N> {
     fn components(self) -> [i64; N] {

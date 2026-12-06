@@ -157,7 +157,7 @@ impl PlaneSetting for Setting<FriezeGroup> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[must_use]
-pub struct AffineWyckoffPosition<const N: usize = 3> {
+pub struct AffineWyckoffPosition<const N: usize> {
     letter: char,
     multiplicity: usize,
     site_symmetry: Box<str>,

@@ -32,7 +32,7 @@ pub use plane::AffineWyckoffPosition;
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[must_use]
-pub struct WyckoffPosition<const N: usize = 3> {
+pub struct WyckoffPosition<const N: usize> {
     letter: char,
     multiplicity: usize,
     site_symmetry: Box<str>,

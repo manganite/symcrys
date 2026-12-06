@@ -16,7 +16,7 @@ fn settings() -> Vec<Setting<MagneticPointGroup>> {
         .collect()
 }
 
-fn laws<D: Direction + Ord>(s: Setting<MagneticPointGroup>, d: D) {
+fn laws<D: Direction<3> + Ord>(s: Setting<MagneticPointGroup>, d: D) {
     let order = s.operations().len();
     let site = s.site_symmetry(d).unwrap();
     let orbit = s.orbit(d).unwrap();

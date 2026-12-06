@@ -9,13 +9,17 @@ fn every_seitz_symbol_reads_back() {
     for &group in MagneticPointGroup::ALL {
         for &s in group.settings() {
             for d in s.describe_operations() {
-                assert_eq!(d.to_string().parse::<OperationDescription>(), Ok(*d), "{d}");
+                assert_eq!(
+                    d.to_string().parse::<OperationDescription<3>>(),
+                    Ok(*d),
+                    "{d}"
+                );
             }
         }
     }
     assert_eq!(
         " 2_110 "
-            .parse::<OperationDescription>()
+            .parse::<OperationDescription<3>>()
             .map(|d| d.to_string()),
         Ok("2_110".into())
     );
@@ -35,7 +39,7 @@ fn every_seitz_symbol_reads_back() {
         "2_-1-10",
         "2_-9223372036854775808,0,0",
     ] {
-        assert!(bad.parse::<OperationDescription>().is_err(), "{bad}");
+        assert!(bad.parse::<OperationDescription<3>>().is_err(), "{bad}");
     }
 }
 

@@ -60,7 +60,7 @@ pub enum AffineOperationKind {
     ))
 )]
 #[must_use]
-pub struct AffineOperationDescription<const N: usize = 3> {
+pub struct AffineOperationDescription<const N: usize> {
     /// The kind. An operation whose glide vector is a non-zero lattice vector is a glide
     /// reflection, as it is geometrically, although the symmetry element of its coset is a mirror.
     pub kind: AffineOperationKind,

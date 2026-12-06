@@ -273,7 +273,7 @@ pub(super) fn float(indices: [i64; 3]) -> Result<[f64; 3], Answer> {
 }
 
 /// A lattice direction with its Cartesian unit vector in the basis of the setting.
-pub(super) fn axis(l: &Lattice<3>, u: Uvw) -> Result<Value, Answer> {
+pub(super) fn axis(l: &Lattice<3>, u: Uvw<3>) -> Result<Value, Answer> {
     Ok(json!({ "lattice": u.0, "cartesian": l.direction(float(u.0)?)?.components() }))
 }
 
@@ -294,7 +294,7 @@ pub(super) fn sense_name(sense: Sense) -> &'static str {
     }
 }
 
-pub(super) fn description(d: &OperationDescription, l: &Lattice<3>) -> Result<Value, Answer> {
+pub(super) fn description(d: &OperationDescription<3>, l: &Lattice<3>) -> Result<Value, Answer> {
     let mut v = json!({ "kind": kind_name(d.kind), "n": d.n });
     if let Some(u) = d.axis {
         v["axis"] = axis(l, u)?;
@@ -346,8 +346,8 @@ fn symmetry_directions(k: &Value, options: &Value) -> Reply {
 
 /// A direction input of symcrys: `{ uvw }`, `{ hkl }` or `{ cartesian }`.
 pub(super) enum DirectionInput {
-    Uvw(Uvw),
-    Hkl(Hkl),
+    Uvw(Uvw<3>),
+    Hkl(Hkl<3>),
     Cartesian([f64; 3]),
 }
 
@@ -401,7 +401,7 @@ fn site_symmetry(k: &Value, input: &Value, options: &Value) -> Reply {
     })
 }
 
-pub(super) fn orbit_entries<D: Direction>(orbit: &[OrbitEntry<D>], name: &str) -> Value {
+pub(super) fn orbit_entries<D: Direction<3>>(orbit: &[OrbitEntry<D>], name: &str) -> Value {
     orbit
         .iter()
         .map(|e| {
@@ -422,7 +422,7 @@ fn orbit(k: &Value, input: &Value, options: &Value) -> Reply {
     }
 }
 
-fn wyckoff(p: &WyckoffPosition) -> Value {
+fn wyckoff(p: &WyckoffPosition<3>) -> Value {
     json!({
         "letter": p.letter().to_string(),
         "multiplicity": p.multiplicity(),
@@ -443,7 +443,7 @@ fn wyckoff_position(k: &Value, input: &Value, options: &Value) -> Reply {
     }
 }
 
-fn crystal_form(f: &CrystalForm) -> Value {
+fn crystal_form(f: &CrystalForm<3>) -> Value {
     let mut v = json!({
         "letter": f.letter().to_string(),
         "multiplicity": f.multiplicity(),
@@ -772,7 +772,7 @@ fn miller_indices(symbolic: &Value, values: &Value) -> Reply {
         k: letter("k")?,
         l: letter("l")?,
     };
-    let indices: SymbolicIndices = text(symbolic)?.parse()?;
+    let indices: SymbolicIndices<3> = text(symbolic)?.parse()?;
     Ok(json!(indices.substitute(values)?))
 }
 

@@ -41,7 +41,7 @@ use crate::math::{Matrix, Rational, Vector};
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
-pub struct Coordinates<const N: usize = 3> {
+pub struct Coordinates<const N: usize> {
     /// The coefficients of the parameters, one row per coordinate.
     pub linear: Matrix<i64, N>,
     /// The constant terms.

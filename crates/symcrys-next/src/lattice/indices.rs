@@ -19,14 +19,14 @@ use crate::math::integer::{cross_i128, fit_i64, reduce_i128};
 /// operation W carries it onto W·`[uvw]`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
-pub struct Uvw<const N: usize = 3>(pub [i64; N]);
+pub struct Uvw<const N: usize>(pub [i64; N]);
 
 /// A face (hkl): Miller indices, coordinates in the reciprocal basis a*, b*, c* of a setting, three
 /// for hexagonal axes too (without i = −(h + k)); in the plane (`N` = 2) an edge (hk) in the basis
 /// a*, b*. A point operation W carries it onto W⁻ᵀ·(hkl).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
-pub struct Hkl<const N: usize = 3>(pub [i64; N]);
+pub struct Hkl<const N: usize>(pub [i64; N]);
 
 /// The indices in the plain spelling of the crate: digits side by side with a minus sign for the
 /// overbar (`110`, `1-10`), separated by commas where an index has more than one digit
@@ -184,7 +184,7 @@ pub fn reduce_indices<const N: usize>(indices: [i64; N]) -> Result<[i64; N]> {
 ///
 /// [`Error::ZeroVector`] for (000); [`Error::Overflow`] for an index of magnitude 2⁶³ or where i
 /// does not fit.
-pub fn plane_to_four_indices(hkl: Hkl) -> Result<[i64; 4]> {
+pub fn plane_to_four_indices(hkl: Hkl<3>) -> Result<[i64; 4]> {
     let operation = "plane to four indices";
     check(&hkl.0, operation)?;
     let [h, k, l] = hkl.0;
@@ -198,7 +198,7 @@ pub fn plane_to_four_indices(hkl: Hkl) -> Result<[i64; 4]> {
 ///
 /// [`Error::ZeroVector`] for (0000); [`Error::Overflow`] for an index of magnitude 2⁶³;
 /// [`Error::InvalidInput`] unless i = −(h + k).
-pub fn plane_from_four_indices(hkil: [i64; 4]) -> Result<Hkl> {
+pub fn plane_from_four_indices(hkil: [i64; 4]) -> Result<Hkl<3>> {
     let operation = "plane from four indices";
     check(&hkil, operation)?;
     let [h, k, i, l] = hkil;
@@ -218,7 +218,7 @@ pub fn plane_from_four_indices(hkil: [i64; 4]) -> Result<Hkl> {
 ///
 /// [`Error::ZeroVector`] for `[000]`; [`Error::Overflow`] for an index of magnitude 2⁶³ or where
 /// a reduced index does not fit.
-pub fn direction_to_four_indices(uvw: Uvw) -> Result<[i64; 4]> {
+pub fn direction_to_four_indices(uvw: Uvw<3>) -> Result<[i64; 4]> {
     let operation = "direction to four indices";
     check(&uvw.0, operation)?;
     let [u, v, w] = uvw.0.map(i128::from);
@@ -232,7 +232,7 @@ pub fn direction_to_four_indices(uvw: Uvw) -> Result<[i64; 4]> {
 ///
 /// [`Error::ZeroVector`] for `[0000]`; [`Error::Overflow`] for an index of magnitude 2⁶³ or where
 /// a reduced index does not fit; [`Error::InvalidInput`] unless T = −(U + V).
-pub fn direction_from_four_indices(uvtw: [i64; 4]) -> Result<Uvw> {
+pub fn direction_from_four_indices(uvtw: [i64; 4]) -> Result<Uvw<3>> {
     let operation = "direction from four indices";
     check(&uvtw, operation)?;
     let [u, v, t, w] = uvtw.map(i128::from);
@@ -253,7 +253,7 @@ pub fn direction_from_four_indices(uvtw: [i64; 4]) -> Result<Uvw> {
 ///
 /// [`Error::ZeroVector`] for a plane (000); [`Error::Overflow`] for an index of magnitude 2⁶³ or
 /// where a reduced index does not fit.
-pub fn zone_axis(h1: Hkl, h2: Hkl) -> Result<Option<Uvw>> {
+pub fn zone_axis(h1: Hkl<3>, h2: Hkl<3>) -> Result<Option<Uvw<3>>> {
     let operation = "zone axis";
     check(&h1.0, operation)?;
     check(&h2.0, operation)?;
@@ -316,7 +316,7 @@ pub struct MillerValues {
 /// whose third is i = −(h + k); in the plane (`N` = 2) of an edge: two forms (hk), or three (hki)
 /// for hexagonal axes. The forms of an edge name h and k only.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct SymbolicIndices<const N: usize = 3> {
+pub struct SymbolicIndices<const N: usize> {
     forms: [IndexForm; N],
     /// The third index of hexagonal axes, i = −(h + k), as written.
     i: Option<IndexForm>,
@@ -730,7 +730,7 @@ mod tests {
 
     #[test]
     fn symbolic_indices_read_write_and_substitute() {
-        let s: SymbolicIndices = "h,h,-2h,l".parse().unwrap();
+        let s: SymbolicIndices<3> = "h,h,-2h,l".parse().unwrap();
         let values = MillerValues {
             h: Some(3),
             k: None,
@@ -738,10 +738,10 @@ mod tests {
         };
         assert_eq!(s.substitute(values), Ok([3, 3, 1]));
         assert_eq!(s.to_string(), "h,h,-2h,l");
-        let r: SymbolicIndices = "2k-h, -h-k , 0".parse().unwrap();
+        let r: SymbolicIndices<3> = "2k-h, -h-k , 0".parse().unwrap();
         assert_eq!(r.to_string(), "2k-h,-h-k,0");
         assert_eq!(r.to_string().parse(), Ok(r));
-        let i: SymbolicIndices = "h,k,i,l".parse().unwrap();
+        let i: SymbolicIndices<3> = "h,k,i,l".parse().unwrap();
         let all = MillerValues {
             h: Some(1),
             k: Some(2),
@@ -749,24 +749,24 @@ mod tests {
         };
         assert_eq!(i.substitute(all), Ok([1, 2, 3]));
         assert!(matches!(
-            "h,k".parse::<SymbolicIndices>(),
+            "h,k".parse::<SymbolicIndices<3>>(),
             Err(Error::Parse { .. })
         ));
         assert!(matches!(
-            "h,i,l".parse::<SymbolicIndices>(),
+            "h,i,l".parse::<SymbolicIndices<3>>(),
             Err(Error::Parse { .. })
         ));
         assert!(matches!(
-            "hk,0,l".parse::<SymbolicIndices>(),
+            "hk,0,l".parse::<SymbolicIndices<3>>(),
             Err(Error::Parse { .. })
         ));
         assert!(matches!(
-            "h 2,0,l".parse::<SymbolicIndices>(),
+            "h 2,0,l".parse::<SymbolicIndices<3>>(),
             Err(Error::Parse { .. })
         ));
         assert!(matches!(
             "h,0,l"
-                .parse::<SymbolicIndices>()
+                .parse::<SymbolicIndices<3>>()
                 .unwrap()
                 .substitute(MillerValues::default()),
             Err(Error::InvalidInput { .. })
@@ -777,12 +777,15 @@ mod tests {
             l: Some(0),
         };
         assert!(matches!(
-            "h,0,l".parse::<SymbolicIndices>().unwrap().substitute(zero),
+            "h,0,l"
+                .parse::<SymbolicIndices<3>>()
+                .unwrap()
+                .substitute(zero),
             Err(Error::InvalidInput { .. })
         ));
         assert!(matches!(
             "h,k,h,l"
-                .parse::<SymbolicIndices>()
+                .parse::<SymbolicIndices<3>>()
                 .unwrap()
                 .substitute(all),
             Err(Error::InvalidInput { .. })
@@ -846,15 +849,15 @@ mod tests {
 
     #[test]
     fn a_named_letter_is_kept_through_text() {
-        let cancelled: SymbolicIndices = "h-h,0,l".parse().unwrap();
+        let cancelled: SymbolicIndices<3> = "h-h,0,l".parse().unwrap();
         assert_eq!(cancelled.to_string(), "0h,0,l");
         assert_eq!(cancelled.to_string().parse(), Ok(cancelled));
         assert_ne!(cancelled, "0,0,l".parse().unwrap());
         // i is written as it was read, as ITA writes it, and stands for -h-k.
-        let i: SymbolicIndices = "h,k,i,l".parse().unwrap();
+        let i: SymbolicIndices<3> = "h,k,i,l".parse().unwrap();
         assert_eq!(i.to_string(), "h,k,i,l");
         assert_eq!(i.to_string().parse(), Ok(i));
-        let spelled: SymbolicIndices = "h,k,-h-k,l".parse().unwrap();
+        let spelled: SymbolicIndices<3> = "h,k,-h-k,l".parse().unwrap();
         assert_eq!(spelled.to_string(), "h,k,-h-k,l");
         let values = MillerValues {
             h: Some(3),
@@ -863,7 +866,7 @@ mod tests {
         };
         assert_eq!(i.substitute(values), spelled.substitute(values));
         assert_eq!(i, spelled);
-        let minus: SymbolicIndices = "-h,-k,-i,-l".parse().unwrap();
+        let minus: SymbolicIndices<3> = "-h,-k,-i,-l".parse().unwrap();
         assert_eq!(minus.to_string(), "-h,-k,-i,-l");
         assert_eq!(minus, "-h,-k,h+k,-l".parse().unwrap());
         let min = MillerValues {
@@ -872,7 +875,10 @@ mod tests {
             l: Some(1),
         };
         assert!(matches!(
-            "h,0,l".parse::<SymbolicIndices>().unwrap().substitute(min),
+            "h,0,l"
+                .parse::<SymbolicIndices<3>>()
+                .unwrap()
+                .substitute(min),
             Err(Error::Overflow { .. })
         ));
     }
@@ -887,7 +893,7 @@ mod tests {
         };
         assert!(matches!(
             "h-h,0,l"
-                .parse::<SymbolicIndices>()
+                .parse::<SymbolicIndices<3>>()
                 .unwrap()
                 .substitute(only_l),
             Err(Error::InvalidInput { .. })
@@ -911,7 +917,7 @@ mod tests {
             Err(Error::Overflow { .. })
         ));
         // i is compared exactly: h = k = 2⁶² give a face that fits.
-        let four: SymbolicIndices = "h,k,i,l".parse().unwrap();
+        let four: SymbolicIndices<3> = "h,k,i,l".parse().unwrap();
         let large = MillerValues {
             h: Some(1 << 62),
             k: Some(1 << 62),
@@ -920,7 +926,7 @@ mod tests {
         assert_eq!(four.substitute(large), Ok([1 << 62, 1 << 62, 1]));
         assert!(four.has_i() && four.i_form().is_some());
         // Two indices near 2¹²⁶ are refused as out of range before i is compared with their sum.
-        let near: SymbolicIndices = format!("-{n}h,-{n}h-4l-2,i,0").parse().unwrap();
+        let near: SymbolicIndices<3> = format!("-{n}h,-{n}h-4l-2,i,0").parse().unwrap();
         let ends = MillerValues {
             h: Some(n),
             k: None,
