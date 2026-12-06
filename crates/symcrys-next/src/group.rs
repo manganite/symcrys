@@ -68,8 +68,14 @@ pub(crate) trait Law {
 }
 
 /// Point operations, multiplied as they are.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy)]
 pub(crate) struct PointLaw<const N: usize, T>(PhantomData<T>);
+
+impl<const N: usize, T> Default for PointLaw<N, T> {
+    fn default() -> Self {
+        Self(PhantomData)
+    }
+}
 
 impl<const N: usize, T: TimeReversal> Law for PointLaw<N, T> {
     type Element = PointOp<N, T>;

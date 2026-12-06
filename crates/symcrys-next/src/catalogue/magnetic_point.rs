@@ -5,6 +5,7 @@
 
 mod data;
 
+use super::point_group::{self, PointGroupKey, PointSetting};
 use super::{
     Cache, CatalogueKey, CrystalClass, CrystalSystem, LatticeAxes, LatticeSystem, Setting, sealed,
     select,
@@ -283,6 +284,24 @@ impl CatalogueKey for MagneticPointGroup {
     }
 }
 
+impl point_group::sealed::Points for MagneticPointGroup {
+    type Operation = PointOp<3, Magnetic>;
+
+    fn operations_of(setting: Setting<Self>) -> &'static [Self::Operation] {
+        setting.entry().point.group.elements()
+    }
+
+    fn generators_of(setting: Setting<Self>) -> &'static [Self::Operation] {
+        &setting.entry().point.generators
+    }
+
+    fn settings_of(key: Self) -> &'static [Setting<Self>] {
+        key.settings()
+    }
+}
+
+impl PointGroupKey for MagneticPointGroup {}
+
 impl From<CrystalClass> for MagneticPointGroup {
     /// The white group of the class: the class read among the magnetic point groups.
     fn from(class: CrystalClass) -> Self {
@@ -306,8 +325,7 @@ struct GroupEntry {
 /// What the catalogue derives for one setting.
 struct SettingEntry {
     class_setting: Setting<CrystalClass>,
-    generators: Box<[PointOp<3, Magnetic>]>,
-    group: Group<PointLaw<3, Magnetic>>,
+    point: PointSetting<3, Magnetic>,
 }
 
 static GROUPS: Cache<MagneticPointGroup, GroupEntry> = Cache::new();
@@ -515,7 +533,7 @@ impl MagneticPointGroup {
     /// The number of operations.
     #[must_use]
     pub fn order(self) -> usize {
-        self.entry().groups[0].group.order()
+        self.entry().groups[0].point.group.order()
     }
 
     /// The crystal system: that of the crystal class.
@@ -562,7 +580,7 @@ impl Setting<MagneticPointGroup> {
 
     /// The operations of the setting as a group, for the analyses.
     pub(crate) fn group(self) -> &'static Group<PointLaw<3, Magnetic>> {
-        &self.entry().group
+        &self.entry().point.group
     }
 
     /// The setting of the crystal class in the same frame: the one with the same operations
@@ -581,23 +599,6 @@ impl Setting<MagneticPointGroup> {
     #[must_use]
     pub fn axes(self) -> Option<LatticeAxes> {
         self.class_setting().axes()
-    }
-
-    /// The operations, as matrices W in the basis of the setting with their time reversal.
-    ///
-    /// Operation k of a white or black-and-white group is operation k of the setting of the class
-    /// ([`class_setting`](Self::class_setting)) with its time reversal; a grey group lists the
-    /// operations of the class, then the same ones combined with time reversal.
-    #[must_use]
-    pub fn operations(self) -> &'static [PointOp<3, Magnetic>] {
-        self.entry().group.elements()
-    }
-
-    /// The generators: ITA's selected generators of the setting of the class, each with the time
-    /// reversal it has in the group; for a grey group followed by time reversal `1'`.
-    #[must_use]
-    pub fn generators(self) -> &'static [PointOp<3, Magnetic>] {
-        &self.entry().generators
     }
 }
 
@@ -662,9 +663,15 @@ impl GroupEntry {
                     .expect("a magnetic point group has at most six settings"),
             })
             .collect();
-        let centrosymmetric = groups[0].group.elements().iter().any(|op| {
-            !op.reverses_time() && op.linear_part().rows() == &[[-1, 0, 0], [0, -1, 0], [0, 0, -1]]
-        });
+        let centrosymmetric = point_group::holds_minus_identity(
+            groups[0]
+                .point
+                .group
+                .elements()
+                .iter()
+                .filter(|op| !op.reverses_time())
+                .map(|op| *op.linear_part()),
+        );
         Self {
             settings,
             groups,
@@ -676,9 +683,8 @@ impl GroupEntry {
 impl SettingEntry {
     fn new(class_setting: Setting<CrystalClass>, generators: Box<[PointOp<3, Magnetic>]>) -> Self {
         Self {
-            group: generate(&generators),
             class_setting,
-            generators,
+            point: PointSetting::generated(generators, MAGNETIC_POINT_GROUP_ORDER),
         }
     }
 }

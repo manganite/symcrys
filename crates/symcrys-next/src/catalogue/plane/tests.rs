@@ -135,32 +135,20 @@ fn the_symmorphic_groups_are_those_with_each_linear_part_at_the_origin() {
 
 #[test]
 fn the_crystal_system_follows_from_rotations_and_reflections() {
-    let m = |rows: [[i64; 2]; 2]| Matrix::new(rows);
-    let identity = m([[1, 0], [0, 1]]);
-    assert_eq!(
-        crystal_system([identity].into_iter()),
-        PlaneCrystalSystem::Oblique
-    );
-    assert_eq!(
-        crystal_system([identity, m([[-1, 0], [0, -1]])].into_iter()),
-        PlaneCrystalSystem::Oblique
-    );
-    assert_eq!(
-        crystal_system([identity, m([[0, 1], [1, 0]])].into_iter()),
-        PlaneCrystalSystem::Rectangular
-    );
-    assert_eq!(
-        crystal_system([identity, m([[0, -1], [1, 0]])].into_iter()),
-        PlaneCrystalSystem::Square
-    );
-    assert_eq!(
-        crystal_system([identity, m([[0, -1], [1, -1]])].into_iter()),
-        PlaneCrystalSystem::Hexagonal
-    );
-    assert_eq!(
-        crystal_system([identity, m([[1, -1], [1, 0]])].into_iter()),
-        PlaneCrystalSystem::Hexagonal
-    );
+    let system = |generators: &[[[i64; 2]; 2]]| {
+        let generators = generators
+            .iter()
+            .map(|&w| PointOp::new(Matrix::new(w), (), NonMagnetic).unwrap())
+            .collect();
+        let point = PointSetting::generated(generators, PLANE_POINT_GROUP_ORDER);
+        point_group::crystal_system(point.matrices(), super::SYSTEMS)
+    };
+    assert_eq!(system(&[]), PlaneCrystalSystem::Oblique);
+    assert_eq!(system(&[[[-1, 0], [0, -1]]]), PlaneCrystalSystem::Oblique);
+    assert_eq!(system(&[[[0, 1], [1, 0]]]), PlaneCrystalSystem::Rectangular);
+    assert_eq!(system(&[[[0, -1], [1, 0]]]), PlaneCrystalSystem::Square);
+    assert_eq!(system(&[[[0, -1], [1, -1]]]), PlaneCrystalSystem::Hexagonal);
+    assert_eq!(system(&[[[1, -1], [1, 0]]]), PlaneCrystalSystem::Hexagonal);
 }
 
 #[test]

@@ -7,7 +7,8 @@
 //! translations, its translation along a in [0, 1). Its coordinates along b are not taken modulo
 //! anything: a frieze is no lattice along b.
 
-use super::plane::{linear_parts, point_group_of};
+use super::plane::point_group_of;
+use super::point_group::linear_parts;
 use super::{Cache, CatalogueKey, PlaneCrystalSystem, PlanePointGroup, Setting, sealed, select};
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;

@@ -87,13 +87,15 @@ fixed-dimension catalogue/frieze.rs permanent the frieze groups, a family of two
     pub(crate) fn asymmetric_unit_bounds(self) -> &'static [[i64; 3]] {
 
 fixed-dimension catalogue/magnetic_point.rs permanent the magnetic point groups of three dimensions: their operations and group
-    generators: Box<[PointOp<3, Magnetic>]>,
-    group: Group<PointLaw<3, Magnetic>>,
+    type Operation = PointOp<3, Magnetic>;
+    point: PointSetting<3, Magnetic>,
     pub(crate) fn group(self) -> &'static Group<PointLaw<3, Magnetic>> {
-    pub fn operations(self) -> &'static [PointOp<3, Magnetic>] {
-    pub fn generators(self) -> &'static [PointOp<3, Magnetic>] {
 
-fixed-dimension catalogue/plane.rs permanent the plane groups, a family of two dimensions: their data, centrings, operations and group
+fixed-dimension catalogue/plane.rs permanent the plane groups and the plane point groups, families of two dimensions: their data, centrings, operations and groups
+    type Operation = PointOp<2>;
+    groups: Box<[PointSetting<2, NonMagnetic>]>,
+    fn entry(self) -> &'static PointSetting<2, NonMagnetic> {
+    pub(crate) fn group(self) -> &'static Group<PointLaw<2, NonMagnetic>> {
     settings: [Setting<PlaneGroup>; 1],
     generators: Box<[AffineOp<2>]>,
     group: Group<AffineLaw<2, NonMagnetic>>,
@@ -106,7 +108,8 @@ fixed-dimension catalogue/plane.rs permanent the plane groups, a family of two d
     let centring: Box<[Vector<Rational, 2>]> =
     fn translation(t: [data::Fraction; 2]) -> Vector<Rational, 2> {
 
-fixed-dimension catalogue/plane/data.rs permanent the selected generators, centrings and asymmetric units of the plane groups, of two dimensions (data)
+fixed-dimension catalogue/plane/data.rs permanent the selected generators, centrings and asymmetric units of the plane groups and the selected generators of the plane point groups, of two dimensions (data)
+    ) -> &'static [&'static [Matrix<i64, 2>]] {
     pub(super) linear: Matrix<i64, 2>,
     pub(super) translation: [Fraction; 2],
     pub(super) type Bound = [i64; 3];
@@ -117,13 +120,13 @@ fixed-dimension catalogue/plane/data.rs permanent the selected generators, centr
     let (centring, generators): (&[[Fraction; 2]], &[Generator]) = match group {
     const fn asymmetric_unit(group: PlaneGroup) -> &'static [Bound] {
 
-fixed-dimension catalogue/point.rs permanent the crystal classes, a family of three dimensions: their operations, group and derived settings
-    generators: Box<[PointOp<3>]>,
-    group: Group<PointLaw<3, NonMagnetic>>,
+fixed-dimension catalogue/point.rs permanent the crystal classes, a family of three dimensions: their operations, group and derived settings, and their unique axis and axes, vocabulary of three dimensions
+    fn unique_axis(point: &PointSetting<3, NonMagnetic>) -> UniqueAxis {
+    fn axes(point: &PointSetting<3, NonMagnetic>) -> LatticeAxes {
+    type Operation = PointOp<3>;
+    point: PointSetting<3, NonMagnetic>,
     pub(crate) fn derivation(self) -> Option<(Setting<CrystalClass>, Matrix<i64, 3>)> {
     pub(crate) fn group(self) -> &'static Group<PointLaw<3, NonMagnetic>> {
-    pub fn operations(self) -> &'static [PointOp<3>] {
-    pub fn generators(self) -> &'static [PointOp<3>] {
     let mut generators: Vec<Box<[PointOp<3>]>> = Vec::with_capacity(data.len());
     fn operation(w: Matrix<i64, 3>) -> PointOp<3> {
 
@@ -388,28 +391,9 @@ fixed-dimension catalogue/frieze.rs temporary 2.1
     let generators: Box<[AffineOp<2>]> = data(key)
 
 fixed-dimension catalogue/plane.rs temporary 2.1
-    generators: Box<[PointOp<2>]>,
-    group: Group<PointLaw<2, NonMagnetic>>,
-    pub(crate) fn group(self) -> &'static Group<PointLaw<2, NonMagnetic>> {
-    pub fn operations(self) -> &'static [PointOp<2>] {
-    pub fn generators(self) -> &'static [PointOp<2>] {
     let selected: Vec<AffineOp<2>> = data
     let shifts: Vec<AffineOp<2>> = centring
     let mut elements: Vec<AffineOp<2>> = general.elements().to_vec();
-    let point = |op: &AffineOp<2>| {
-    let operations: Vec<PointOp<2>> = setting.operations().iter().map(point).collect();
-    pub(super) fn linear_parts(matrices: impl Iterator<Item = Matrix<i64, 2>>) -> Vec<Matrix<i64, 2>> {
-    fn with_centre(matrices: &[Matrix<i64, 2>]) -> Vec<Matrix<i64, 2>> {
-    matrices: impl Iterator<Item = &'a Matrix<i64, 2>>,
-    set: &[Matrix<i64, 2>],
-    fn crystal_system(linear: impl Iterator<Item = Matrix<i64, 2>>) -> PlaneCrystalSystem {
-
-fixed-dimension catalogue/point.rs temporary 2.1
-    fn crystal_system(operations: &[PointOp<3>]) -> CrystalSystem {
-    fn unique_axis(operations: &[PointOp<3>]) -> UniqueAxis {
-    fn axes(operations: &[PointOp<3>]) -> LatticeAxes {
-    fn is_polar(operations: &[PointOp<3>]) -> bool {
-    let mut sum = [[0_i64; 3]; 3];
 
 family-type analysis/asymmetric_unit.rs temporary 2.6
     use crate::catalogue::{Cache, FriezeGroup, PlaneGroup, Setting};

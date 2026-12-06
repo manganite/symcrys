@@ -1,0 +1,321 @@
+//! What the families of point groups share, in every dimension: the generators and the group of a
+//! setting, generated from ITA's selected generators by ITA's rule of order, and the properties a
+//! group of point operations decides by itself (its crystal system by the rules of its dimension,
+//! whether it holds −I, whether every operation is a rotation, whether it fixes a vector, its Laue
+//! class).
+
+use super::{CatalogueKey, Setting};
+use crate::analysis::classification::classify;
+use crate::analysis::descriptions::Sense;
+use crate::group::{Group, PointLaw};
+use crate::math::Matrix;
+use crate::op::{NonMagnetic, PointOp, TimeReversal};
+
+pub(crate) mod sealed {
+    use super::Setting;
+
+    /// The operations of the settings of a family of point groups, held by the family.
+    pub trait Points: Sized {
+        /// The operations of the family: point operations of its dimension, with time reversal
+        /// where the family is magnetic.
+        type Operation: Copy + PartialEq + std::fmt::Debug + 'static;
+
+        /// The operations of a setting.
+        fn operations_of(setting: Setting<Self>) -> &'static [Self::Operation];
+
+        /// The selected generators of a setting.
+        fn generators_of(setting: Setting<Self>) -> &'static [Self::Operation];
+
+        /// The settings of a group.
+        fn settings_of(key: Self) -> &'static [Setting<Self>];
+    }
+}
+
+/// The key of a family of point groups: the crystal classes, the magnetic point groups and the
+/// plane point groups. Each family has its dimension, which its operations carry: the operations
+/// of a [`CrystalClass`](crate::CrystalClass) are [`PointOp<3>`](crate::PointOp), those of a
+/// [`MagneticPointGroup`](crate::magnetic::MagneticPointGroup) `PointOp<3, Magnetic>` and those of
+/// a [`PlanePointGroup`](crate::plane::PlanePointGroup) `PointOp<2>`.
+///
+/// The trait is sealed: the families are those of the crate.
+pub trait PointGroupKey: CatalogueKey + sealed::Points {}
+
+impl<K: PointGroupKey> Setting<K> {
+    /// The operations, as matrices W in the basis of the conventional coordinate system of the
+    /// setting, magnetic ones with their time reversal.
+    ///
+    /// A crystal class or a plane point group generates them from its
+    /// [`generators`](Self::generators) coset by coset (ITA 2016 § 1.4.3, p. 60): ITA's order of
+    /// the general position (ITA 2016 Tables 3.2.3.1 and 3.2.3.2) for a setting ITA prints, the
+    /// order of the setting it is derived from for the others. Operation k of a white or
+    /// black-and-white group is operation k of the setting of its class
+    /// ([`class_setting`](Setting::class_setting)) with its time reversal; a grey group lists the
+    /// operations of the class, then the same ones combined with time reversal.
+    #[must_use]
+    pub fn operations(self) -> &'static [K::Operation] {
+        K::operations_of(self)
+    }
+
+    /// The generators, in their order: for a crystal class ITA's selected generators of the
+    /// symmorphic space group of the setting, as matrices W, or those of the setting it is derived
+    /// from, in its basis; for a plane point group those of the symmorphic plane group with a
+    /// primitive lattice of the setting (`p3m1` for `3m1`, `p31m` for `31m`); for a magnetic point
+    /// group those of the setting of its class, each with the time reversal it has in the group,
+    /// for a grey group followed by time reversal `1'`.
+    #[must_use]
+    pub fn generators(self) -> &'static [K::Operation] {
+        K::generators_of(self)
+    }
+}
+
+/// The generators of a setting of a point group and the group they generate.
+pub(crate) struct PointSetting<const N: usize, T: TimeReversal> {
+    pub(crate) generators: Box<[PointOp<N, T>]>,
+    pub(crate) group: Group<PointLaw<N, T>>,
+}
+
+impl<const N: usize, T: TimeReversal> PointSetting<N, T> {
+    /// The group of `generators`, in ITA's order of the general position, of at most `bound`
+    /// operations.
+    ///
+    /// # Panics
+    ///
+    /// Where the generators generate no point group of that bound, a fault of the crate's data.
+    pub(crate) fn generated(generators: Box<[PointOp<N, T>]>, bound: usize) -> Self {
+        let group = Group::from_generators(PointLaw::default(), &generators, bound)
+            .expect("ITA's selected generators generate a crystallographic point group");
+        Self { generators, group }
+    }
+
+    /// The matrices W of the operations, in their order.
+    pub(crate) fn matrices(&self) -> impl Iterator<Item = Matrix<i64, N>> + '_ {
+        self.group.elements().iter().map(|op| *op.linear_part())
+    }
+}
+
+/// The properties a point group decides by its operations alone: its crystal system by the rules
+/// of its dimension, whether it holds −I, whether a vector is fixed by every operation, whether
+/// every operation is a rotation.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Properties<S> {
+    pub(crate) system: S,
+    pub(crate) centrosymmetric: bool,
+    pub(crate) polar: bool,
+    pub(crate) enantiomorphic: bool,
+}
+
+impl<S: Copy> Properties<S> {
+    /// The properties of the group of a setting, its crystal system by `rules`.
+    pub(crate) fn of<const N: usize>(
+        point: &PointSetting<N, NonMagnetic>,
+        rules: &[(Requirement, S)],
+    ) -> Self {
+        Self {
+            system: crystal_system(point.matrices(), rules),
+            centrosymmetric: holds_minus_identity(point.matrices()),
+            polar: fixes_a_vector(point.matrices()),
+            enantiomorphic: all_rotations(point.matrices()),
+        }
+    }
+}
+
+/// A condition a group of point operations meets, to be of a crystal system.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Requirement {
+    /// More than `more_than` distinct operations of order `order` as [`classify`] gives it, an
+    /// operation being given by its order, axis and sense; every operation counts but a
+    /// reflection of even dimension. In three dimensions the order is that of the rotation −W of
+    /// an operation with det W = −1, so that a rotoinversion counts as its rotation and a
+    /// reflection as the twofold rotation about its normal; in one dimension the reflection has
+    /// the order 2.
+    Rotations { order: u8, more_than: usize },
+    /// A reflection of even dimension, which is the product of no rotation with −I.
+    Reflection,
+    /// No condition: every group meets it.
+    Always,
+}
+
+/// The crystal system of a group of point operations given by their matrices: the system of the
+/// first rule whose requirement the group meets. The rules of a dimension state the minimum
+/// symmetry of its crystal systems, so that each picks out the point groups ITA lists for it (ITA
+/// 2016 Table 2.1.1.1, p. 143).
+///
+/// # Panics
+///
+/// Where a matrix is no crystallographic point operation, or no rule applies, a fault of the
+/// crate's data.
+pub(crate) fn crystal_system<const N: usize, S: Copy>(
+    linear: impl IntoIterator<Item = Matrix<i64, N>>,
+    rules: &[(Requirement, S)],
+) -> S {
+    let mut rotations: Vec<(u8, Option<[i64; N]>, Option<Sense>)> = Vec::new();
+    let mut reflection = false;
+    for w in linear {
+        let c = classify(&w).expect("an operation of a point group is crystallographic");
+        if c.rotation_part().is_some() {
+            let rotation = (c.n, c.axis, c.sense(c.axis.as_ref()));
+            if !rotations.contains(&rotation) {
+                rotations.push(rotation);
+            }
+        } else {
+            reflection = true;
+        }
+    }
+    let meets = |requirement: Requirement| match requirement {
+        Requirement::Rotations { order, more_than } => {
+            rotations.iter().filter(|r| r.0 == order).count() > more_than
+        }
+        Requirement::Reflection => reflection,
+        Requirement::Always => true,
+    };
+    rules
+        .iter()
+        .find(|(requirement, _)| meets(*requirement))
+        .map(|&(_, system)| system)
+        .expect("the last rule of a dimension has no requirement")
+}
+
+/// Whether −I is among the matrices: the inversion in odd dimension, the twofold rotation in the
+/// plane.
+///
+/// # Panics
+///
+/// Where −I does not fit, which no matrix of the crate's dimensions meets.
+pub(crate) fn holds_minus_identity<const N: usize>(
+    linear: impl IntoIterator<Item = Matrix<i64, N>>,
+) -> bool {
+    let minus = Matrix::<i64, N>::identity().checked_neg().expect("−I fits");
+    linear.into_iter().any(|w| w == minus)
+}
+
+/// Whether every matrix is a rotation, det W = 1.
+pub(crate) fn all_rotations<const N: usize>(
+    linear: impl IntoIterator<Item = Matrix<i64, N>>,
+) -> bool {
+    linear.into_iter().all(|w| w.det() == Ok(1))
+}
+
+/// Whether a vector is fixed by every matrix of a group: whether their sum, |G| times the
+/// projection onto the vectors every operation fixes, is not zero.
+///
+/// # Panics
+///
+/// Where a sum does not fit, which the small matrices of a point group never meet.
+pub(crate) fn fixes_a_vector<const N: usize>(
+    linear: impl IntoIterator<Item = Matrix<i64, N>>,
+) -> bool {
+    let mut sum = [[0_i64; N]; N];
+    for w in linear {
+        for (i, row) in w.rows().iter().enumerate() {
+            for (j, x) in row.iter().enumerate() {
+                sum[i][j] = sum[i][j]
+                    .checked_add(*x)
+                    .expect("the sum of the matrices of a point group is small");
+            }
+        }
+    }
+    sum.iter().flatten().any(|&x| x != 0)
+}
+
+/// The Laue class of a point group: the group of the family one of whose settings has the
+/// operations of the default setting of `key` together with their products with −I (ITA 2016
+/// § 3.2.1.1, p. 720).
+///
+/// # Panics
+///
+/// Where the family lacks that group, a fault of the crate's data.
+pub(crate) fn laue_class<const N: usize, K>(key: K) -> K
+where
+    K: PointGroupKey<Operation = PointOp<N>>,
+{
+    let default = K::settings_of(key)[0];
+    let laue = with_centre(&linear_parts(
+        K::operations_of(default).iter().map(|op| *op.linear_part()),
+    ));
+    K::ALL
+        .iter()
+        .copied()
+        .find(|&k| {
+            K::settings_of(k)
+                .iter()
+                .any(|&s| same_set(K::operations_of(s).iter().map(PointOp::linear_part), &laue))
+        })
+        .expect("a family holds the Laue class of each of its groups")
+}
+
+/// The distinct matrices of a list, in the order of their first occurrence.
+pub(crate) fn linear_parts<const N: usize>(
+    matrices: impl Iterator<Item = Matrix<i64, N>>,
+) -> Vec<Matrix<i64, N>> {
+    let mut distinct = Vec::new();
+    for w in matrices {
+        if !distinct.contains(&w) {
+            distinct.push(w);
+        }
+    }
+    distinct
+}
+
+/// The matrices of a list without repetitions together with their products with −I, without
+/// repetitions.
+///
+/// # Panics
+///
+/// Where a negation does not fit, which the matrices of a point group never meet.
+pub(crate) fn with_centre<const N: usize>(matrices: &[Matrix<i64, N>]) -> Vec<Matrix<i64, N>> {
+    linear_parts(matrices.iter().copied().chain(matrices.iter().map(|w| {
+        w.checked_neg()
+            .expect("the matrices of a point group have small entries")
+    })))
+}
+
+/// Whether the distinct matrices of a list are those of `set`, a list without repetitions.
+pub(crate) fn same_set<'a, const N: usize>(
+    matrices: impl Iterator<Item = &'a Matrix<i64, N>>,
+    set: &[Matrix<i64, N>],
+) -> bool {
+    let distinct = linear_parts(matrices.copied());
+    distinct.len() == set.len() && distinct.iter().all(|w| set.contains(w))
+}
+
+/// The axis of the first operation that has one (a rotation of order 2 or more, a rotoinversion,
+/// a reflection), as [`classify`] gives it.
+///
+/// # Panics
+///
+/// Where a matrix is no crystallographic point operation, a fault of the crate's data.
+pub(crate) fn first_axis<const N: usize>(
+    linear: impl IntoIterator<Item = Matrix<i64, N>>,
+) -> Option<[i64; N]> {
+    linear.into_iter().find_map(|w| {
+        classify(&w)
+            .expect("an operation of a point group is crystallographic")
+            .axis
+    })
+}
+
+/// The axes of the operations whose rotation has the order `n`, as [`classify`] gives them.
+///
+/// # Panics
+///
+/// Where a matrix is no crystallographic point operation, a fault of the crate's data.
+pub(crate) fn axes_of_order<const N: usize>(
+    linear: impl IntoIterator<Item = Matrix<i64, N>>,
+    n: u8,
+) -> Vec<Option<[i64; N]>> {
+    linear
+        .into_iter()
+        .map(|w| classify(&w).expect("an operation of a point group is crystallographic"))
+        .filter(|c| c.n == n)
+        .map(|c| c.axis)
+        .collect()
+}
+
+/// The index of the basis vector `v` is, where it is one.
+pub(crate) fn basis_vector<const N: usize>(v: &[i64; N]) -> Option<usize> {
+    let i = v.iter().position(|&x| x != 0)?;
+    (v[i] == 1 && v.iter().filter(|&&x| x != 0).count() == 1).then_some(i)
+}
+
+#[cfg(test)]
+mod tests;
