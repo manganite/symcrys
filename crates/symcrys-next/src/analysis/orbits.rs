@@ -1,5 +1,6 @@
 //! Site symmetry and orbits of the directions a point group acts on: lattice directions `[uvw]` and
-//! faces (hkl), decided exactly in integers.
+//! faces (hkl), decided exactly in integers; and the result types of the site symmetry and orbits
+//! of directions and of points, each of its own.
 
 use crate::catalogue::{PointGroupKey, Setting};
 use crate::error::{Error, Result};
@@ -134,7 +135,8 @@ pub struct OrbitEntry<D> {
 pub struct AffineOrbitEntry<P> {
     /// The point modulo the lattice, in [0, 1)ᴺ (for a frieze group x in [0, 1), y as it is):
     /// exact for an exact point; for a point in floating point the image of the point set onto
-    /// its symmetry element, exact, then each coordinate correctly rounded.
+    /// its symmetry element, exact, then each coordinate correctly rounded: one below the
+    /// subnormal range becomes zero, and one that rounds to 1 is written 0.
     pub image: P,
     /// The 0-based indices of the operations that map the given point onto it, a left coset g·H
     /// of its site symmetry H, ascending, in [`operations`](Setting::operations) of a setting or

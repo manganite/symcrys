@@ -18,9 +18,9 @@ use symcrys_next::plane::{
 };
 use symcrys_next::{
     AffineGroup, AffineOp, BravaisLattice, CartesianGroup, CartesianOp, CatalogueKey,
-    CellParameters, CoordinateChange, CrystalClass, IntrinsicSymmetry, Lattice, Magnetic, Matrix,
-    OrthogonalMatrix, PointOp, Rational, Tensor, TensorKind, TensorProperty, TensorRank,
-    TensorSpec, Tolerance, Vector,
+    CellParameters, CoordinateChange, CrystalClass, Hkl, IntrinsicSymmetry, Lattice, Magnetic,
+    Matrix, OrthogonalMatrix, PointOp, Rational, Tensor, TensorKind, TensorProperty, TensorRank,
+    TensorSpec, Tolerance, Uvw, Vector,
 };
 
 /// The value written and read back, equal to itself; its JSON.
@@ -438,6 +438,8 @@ fn the_results_of_the_catalogue_are_written() {
             serde_json::to_value(setting.wyckoff_positions()).expect("written");
             serde_json::to_value(setting.asymmetric_unit()).expect("written");
             serde_json::to_value(setting.point_group_map()).expect("written");
+            let exact = Vector::new([Rational::new(1, 5).expect("a fraction"), Rational::ZERO]);
+            round_trip(&setting.orbit(exact).expect("a point"));
             round_trip(setting.symmetry_elements());
             let distances = setting
                 .wyckoff_distances(Vector::new([0.1, 0.2]))
@@ -458,6 +460,8 @@ fn the_results_of_the_catalogue_are_written() {
         for setting in group.settings() {
             serde_json::to_value(setting.wyckoff_positions()).expect("written");
             serde_json::to_value(setting.crystal_forms()).expect("written");
+            round_trip(&setting.site_symmetry(Uvw([1, 0])).expect("a direction"));
+            round_trip(&setting.orbit(Hkl([2, 1])).expect("a face"));
         }
     }
     for &group in FriezeGroup::ALL {
