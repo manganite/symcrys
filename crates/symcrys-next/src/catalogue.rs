@@ -95,7 +95,9 @@ impl<K: CatalogueKey> Setting<K> {
 }
 
 impl<K: CatalogueKey + sealed::Operations> Setting<K> {
-    /// The operations, in the basis of the conventional coordinate system of the setting.
+    /// The operations, in the basis of the conventional coordinate system of the setting. Asked of
+    /// the settings of a point group ([`PointGroupKey`]) and of a group with translations
+    /// ([`AffineGroupKey`]).
     ///
     /// - **A point group** ([`PointGroupKey`]): matrices W, magnetic ones with their time
     ///   reversal. A crystal class or a plane point group generates them from its
@@ -128,7 +130,8 @@ impl<K: CatalogueKey + sealed::Operations> Setting<K> {
         K::operations_of(self)
     }
 
-    /// The generators, in their order.
+    /// The generators, in their order. Asked of the settings of a point group
+    /// ([`PointGroupKey`]) and of a group with translations ([`AffineGroupKey`]).
     ///
     /// - **A point group:** for a crystal class ITA's selected generators of the symmorphic space
     ///   group of the setting, as matrices W, or those of the setting it is derived from, in its

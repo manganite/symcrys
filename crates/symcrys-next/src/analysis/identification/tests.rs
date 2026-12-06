@@ -271,3 +271,26 @@ fn the_point_group_of_a_centred_group_corresponds_to_the_operations_of_its_map()
         );
     }
 }
+
+#[test]
+fn the_point_group_of_a_list_in_another_order_corresponds_to_the_setting_through_its_map() {
+    // p31m with its operations after the identity reversed: the map lists the linear parts in the
+    // order of the list, so the correspondence into the setting of 31m is no identity.
+    let setting = PlaneGroup::P31m.default_setting();
+    let mut ops = setting.operations().to_vec();
+    ops[1..].reverse();
+    let group = AffineGroup::new(&ops).unwrap();
+    let map = group.point_group_map();
+    let found = group.point_group();
+    assert_eq!(found.setting(), Some(setting.point_group()));
+    let correspondence = found.correspondence().unwrap();
+    let identity: Vec<usize> = (0..correspondence.len()).collect();
+    assert_ne!(correspondence, &identity[..]);
+    let point = found.setting().unwrap().operations();
+    for (element, &i) in group.reduced_operations().iter().zip(map.correspondence()) {
+        assert_eq!(
+            point[correspondence[i]].linear_part(),
+            element.linear_part()
+        );
+    }
+}
