@@ -186,7 +186,7 @@ fn the_point_group_of_every_frieze_group_is_the_setting_its_page_prints() {
     for (p, &g) in printed_groups(&document).iter().zip(FriezeGroup::ALL) {
         // The headline names the group; its setting has the linear parts of the group as its
         // operations: x, −y for `p11m` and `p11g`, the setting `11m`.
-        let point = g.point_group();
+        let point = g.default_setting().point_group();
         assert_eq!(
             point.key().to_string(),
             p.section.field("Point group").expect("Point group")
@@ -361,7 +361,7 @@ fn the_crystal_systems_and_symbols_of_the_frieze_groups_are_as_the_tables_of_cha
         );
         let own: BTreeSet<String> = members
             .iter()
-            .map(|g| g.point_group().key().to_string())
+            .map(|g| g.default_setting().point_group().key().to_string())
             .collect();
         assert_eq!(own, points, "{}", row[0]);
     }
@@ -374,7 +374,12 @@ fn the_crystal_systems_and_symbols_of_the_frieze_groups_are_as_the_tables_of_cha
         .remove(0);
     let mut classes = BTreeSet::new();
     for &g in FriezeGroup::ALL {
-        let laue = g.point_group().key().laue_class().to_string();
+        let laue = g
+            .default_setting()
+            .point_group()
+            .key()
+            .laue_class()
+            .to_string();
         let row = patterson
             .rows
             .iter()

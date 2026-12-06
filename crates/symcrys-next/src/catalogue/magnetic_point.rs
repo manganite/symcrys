@@ -285,7 +285,7 @@ impl CatalogueKey for MagneticPointGroup {
     }
 }
 
-impl point_group::sealed::Points for MagneticPointGroup {
+impl sealed::Operations for MagneticPointGroup {
     type Operation = PointOp<3, Magnetic>;
 
     fn operations_of(setting: Setting<Self>) -> &'static [Self::Operation] {

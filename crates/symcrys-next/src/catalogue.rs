@@ -16,6 +16,7 @@ pub(crate) mod plane;
 pub(crate) mod point;
 pub(crate) mod point_group;
 
+pub use affine_group::AffineGroupKey;
 pub use forms::{CrystalFormType, Dimension, Eigensymmetry, FormTypes, PlaneCrystalFormType};
 pub use frieze::FriezeGroup;
 pub use magnetic_point::{BlackWhitePointGroup, MagneticPointGroup};
@@ -29,8 +30,26 @@ use std::hash::Hash;
 use std::marker::PhantomData;
 use std::sync::OnceLock;
 
-mod sealed {
+pub(crate) mod sealed {
+    use super::Setting;
+
     pub trait Key {}
+
+    /// The operations of the settings of a family, held by the family.
+    pub trait Operations: Sized {
+        /// The operations of the family: point operations of its dimension, with time reversal
+        /// where the family is magnetic, or affine operations of its dimension.
+        type Operation: Copy + PartialEq + std::fmt::Debug + 'static;
+
+        /// The operations of a setting.
+        fn operations_of(setting: Setting<Self>) -> &'static [Self::Operation];
+
+        /// The selected generators of a setting.
+        fn generators_of(setting: Setting<Self>) -> &'static [Self::Operation];
+
+        /// The settings of a group.
+        fn settings_of(key: Self) -> &'static [Setting<Self>];
+    }
 }
 
 /// The key of a group of a catalogue family: one value per group, in the order of the family.
@@ -72,6 +91,58 @@ impl<K: CatalogueKey> Setting<K> {
     #[must_use]
     pub fn is_default(self) -> bool {
         self.index == 1
+    }
+}
+
+impl<K: CatalogueKey + sealed::Operations> Setting<K> {
+    /// The operations, in the basis of the conventional coordinate system of the setting.
+    ///
+    /// - **A point group** ([`PointGroupKey`]): matrices W, magnetic ones with their time
+    ///   reversal. A crystal class or a plane point group generates them from its
+    ///   [`generators`](Self::generators) coset by coset (ITA 2016 § 1.4.3, p. 60): ITA's order of
+    ///   the general position (ITA 2016 Tables 3.2.3.1 and 3.2.3.2) for a setting ITA prints, the
+    ///   order of the setting it is derived from for the others. Operation k of a white or
+    ///   black-and-white group is operation k of the setting of its class
+    ///   ([`class_setting`](Setting::class_setting)) with its time reversal; a grey group lists
+    ///   the operations of the class, then the same ones combined with time reversal.
+    /// - **A group with translations** ([`AffineGroupKey`]): operations (W, w), one per coset of
+    ///   the translations of the lattice, their translations reduced modulo the lattice into
+    ///   [0, 1): the general position, then for a centred group the same sequence with each
+    ///   centring translation added, as ITA prints the sets "t +" (for the plane groups ITA 2016
+    ///   Chapter 2.2, pp. 176–192; for the frieze groups ITC Vol. E, 2nd ed., 2010, Part 2,
+    ///   pp. 32–38). The order of the general position is that of ITA's rule (ITA 2016 § 1.4.3,
+    ///   p. 60): from the identity, each selected generator g extends the group H built so far by
+    ///   the cosets gH, g²H, … until a power of g lies in H.
+    ///
+    /// ```
+    /// use symcrys_next::frieze::FriezeGroup;
+    ///
+    /// let p2mg = FriezeGroup::P2mg.default_setting();
+    /// let ops = p2mg.operations();
+    /// // −x+1/2, y and x+1/2, −y: the reflection in x = 1/4 and the glide reflection in y = 0.
+    /// assert_eq!(ops[3].translation_part().components()[0].to_string(), "1/2");
+    /// assert_eq!(ops.len(), 4);
+    /// ```
+    #[must_use]
+    pub fn operations(self) -> &'static [K::Operation] {
+        K::operations_of(self)
+    }
+
+    /// The generators, in their order.
+    ///
+    /// - **A point group:** for a crystal class ITA's selected generators of the symmorphic space
+    ///   group of the setting, as matrices W, or those of the setting it is derived from, in its
+    ///   basis; for a plane point group those of the symmorphic plane group with a primitive
+    ///   lattice of the setting (`p3m1` for `3m1`, `p31m` for `31m`), for `11m` that of the
+    ///   frieze group `p11m`; for a magnetic point group those of the setting of its class, each
+    ///   with the time reversal it has in the group, for a grey group followed by time reversal
+    ///   `1'`.
+    /// - **A group with translations:** ITA's selected generators (for the frieze groups those of
+    ///   Vol. E), without the identity and the translations of the lattice; for a centred group
+    ///   the centring translations first.
+    #[must_use]
+    pub fn generators(self) -> &'static [K::Operation] {
+        K::generators_of(self)
     }
 }
 

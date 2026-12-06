@@ -38,7 +38,7 @@ fn without_translations(s: Setting<PlanePointGroup>) -> PlaneGroup {
         .iter()
         .copied()
         .filter(|g| {
-            g.point_group() == s
+            g.default_setting().point_group() == s
                 && g.default_setting().operations().iter().all(|op| {
                     op.translation_part()
                         .components()

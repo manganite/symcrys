@@ -209,7 +209,7 @@ proptest! {
             }
         };
         prop_assert_eq!(caller.reduced_operations().len(), ops.len());
-        prop_assert_eq!(caller.point_group().key(), group.point_group().key());
+        prop_assert_eq!(caller.point_group().key(), group.default_setting().point_group().key());
         let own = group.default_setting().site_symmetry(x).unwrap();
         match caller.site_symmetry(change.point(&x).unwrap()) {
             Ok(site) => {

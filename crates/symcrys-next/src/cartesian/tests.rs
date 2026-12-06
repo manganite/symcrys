@@ -3,7 +3,7 @@
 //! do not settle within the tolerance, are answered or refused as such.
 
 use super::*;
-use crate::catalogue::{CatalogueKey, CrystalClass, MagneticPointGroup};
+use crate::catalogue::{CatalogueKey, CrystalClass, MagneticPointGroup, PointGroupKey};
 use crate::error::{Error, ToleranceDefect};
 use crate::math::Matrix;
 use crate::op::{Magnetic, NonMagnetic, TimeReversal};
@@ -61,7 +61,7 @@ fn turned<T: TimeReversal>(
 }
 
 /// The orientation and correspondence reproduce the caller's operations from the catalogue.
-fn check<T: TimeReversal, K: CatalogueKey>(
+fn check<T: TimeReversal, K: PointGroupKey>(
     caller: &[CartesianOp<3, T>],
     identified: &Identified<K>,
     catalogue: &[CartesianOp<3, T>],

@@ -134,7 +134,10 @@ fn every_plane_group_is_as_its_page_of_chapter_2_2_prints_it() {
         let setting = g.default_setting();
         assert_eq!(setting.symbol(), p.symbol);
         assert_eq!(setting.full_symbol().replace(' ', ""), field("Full symbol"));
-        assert_eq!(g.point_group().key().to_string(), field("Point group"));
+        assert_eq!(
+            g.default_setting().point_group().key().to_string(),
+            field("Point group")
+        );
         assert_eq!(g.crystal_system(), system(field("System")));
         assert_eq!(
             g.patterson_symmetry().to_string(),
@@ -191,13 +194,17 @@ fn every_plane_group_is_as_its_page_of_chapter_2_2_prints_it() {
         let linear: BTreeSet<[[i64; 2]; 2]> =
             general.iter().map(|op| *op.linear_part().rows()).collect();
         let point: BTreeSet<[[i64; 2]; 2]> = g
+            .default_setting()
             .point_group()
             .operations()
             .iter()
             .map(|op| *op.linear_part().rows())
             .collect();
         assert_eq!(point, linear, "{}", p.symbol);
-        assert_eq!(g.point_group().operations().len(), linear.len());
+        assert_eq!(
+            g.default_setting().point_group().operations().len(),
+            linear.len()
+        );
     }
     // The general positions of the 17 groups, with the centred copies of cm and c2mm, and the
     // selected generators.
@@ -320,7 +327,7 @@ fn the_crystal_systems_of_the_plane_are_as_table_2_1_1_1_prints_them() {
         }
         // A plane group lies in the system of its point group.
         for g in plane {
-            assert_eq!(g.point_group().key().crystal_system(), s);
+            assert_eq!(g.default_setting().point_group().key().crystal_system(), s);
         }
     }
 }

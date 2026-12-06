@@ -58,11 +58,11 @@ fn the_point_group_of_every_plane_group_is_its_map_onto_the_linear_parts() {
             &group.to_string(),
             setting.operations(),
             setting.point_group_map(),
-            group.point_group().operations(),
+            setting.point_group().operations(),
         );
         // A centring doubles each coset.
         let centred = group.to_string().starts_with('c');
-        let size = setting.operations().len() / group.point_group().operations().len();
+        let size = setting.operations().len() / setting.point_group().operations().len();
         assert_eq!(size, if centred { 2 } else { 1 }, "{group}: a coset");
     }
 }
@@ -75,11 +75,11 @@ fn the_point_group_of_every_frieze_group_is_its_map_onto_the_linear_parts() {
             &group.to_string(),
             setting.operations(),
             setting.point_group_map(),
-            group.point_group().operations(),
+            setting.point_group().operations(),
         );
         assert_eq!(
             setting.operations().len(),
-            group.point_group().operations().len(),
+            setting.point_group().operations().len(),
             "{group}: one operation per coset"
         );
     }
