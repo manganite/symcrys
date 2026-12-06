@@ -229,7 +229,7 @@ fn rational(v: &Vector<Rational, 2>) -> Value {
 }
 
 fn plane_group(g: PlaneGroup) -> Value {
-    let point = g.point_group();
+    let point = g.default_setting().point_group();
     json!({
         "key": g.to_string(),
         "number": g.number(),

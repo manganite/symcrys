@@ -4,7 +4,8 @@
 //! among the operations or only glide reflections; and the change of coordinates that carries the
 //! plane group of the catalogue onto the operations.
 
-use crate::catalogue::{CatalogueKey, PlaneGroup, PlanePointGroup, Setting};
+use crate::catalogue::{AffineGroupKey, PointGroupKey};
+use crate::catalogue::{PlaneGroup, PlanePointGroup, Setting};
 use crate::error::{ConventionalDefect, Error, Result};
 use crate::group::AffineGroup;
 use crate::lattice::CoordinateChange;
@@ -21,14 +22,14 @@ use crate::op::{AffineOp, NonMagnetic, PointOp};
     serde(bound(serialize = "K: serde::Serialize, Setting<K>: serde::Serialize"))
 )]
 #[must_use]
-pub struct AffineIdentified<K: CatalogueKey, const N: usize> {
+pub struct AffineIdentified<K: AffineGroupKey, const N: usize> {
     key: K,
     setting: Option<Setting<K>>,
     change: CoordinateChange<N>,
     correspondence: Box<[usize]>,
 }
 
-impl<K: CatalogueKey, const N: usize> AffineIdentified<K, N> {
+impl<K: AffineGroupKey, const N: usize> AffineIdentified<K, N> {
     /// The group.
     #[must_use]
     pub fn key(&self) -> K {
@@ -60,9 +61,9 @@ impl<K: CatalogueKey, const N: usize> AffineIdentified<K, N> {
     }
 }
 
-/// A group of the catalogue identified from the linear parts of a caller's operations in the
-/// basis of a lattice: the key, and the setting whose matrices they are, with the correspondence
-/// of the operations.
+/// A point group of the catalogue identified from the linear parts of a caller's operations in the
+/// basis of a lattice, the operations of its [`PointGroupMap`](crate::PointGroupMap): the key, and
+/// the setting whose matrices they are, with the correspondence of the operations.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(
@@ -70,12 +71,12 @@ impl<K: CatalogueKey, const N: usize> AffineIdentified<K, N> {
     serde(bound(serialize = "K: serde::Serialize, Setting<K>: serde::Serialize"))
 )]
 #[must_use]
-pub struct LinearIdentified<K: CatalogueKey> {
+pub struct LinearIdentified<K: PointGroupKey> {
     key: K,
     setting: Option<(Setting<K>, Box<[usize]>)>,
 }
 
-impl<K: CatalogueKey> LinearIdentified<K> {
+impl<K: PointGroupKey> LinearIdentified<K> {
     /// The group.
     #[must_use]
     pub fn key(&self) -> K {
@@ -89,9 +90,10 @@ impl<K: CatalogueKey> LinearIdentified<K> {
         self.setting.as_ref().map(|(s, _)| *s)
     }
 
-    /// Where there is a [`setting`](Self::setting): for each element of the group, in the order
-    /// of [`reduced_operations`](AffineGroup::reduced_operations), the 0-based index of the
-    /// operation of the setting with its linear part.
+    /// Where there is a [`setting`](Self::setting): for each operation of the point group, in the
+    /// order of the operations of [`point_group_map`](AffineGroup::point_group_map), the 0-based
+    /// index of the operation of the setting with its matrix. The element g of the group has the
+    /// operation `correspondence[map.correspondence()[g]]` of the setting.
     #[must_use]
     pub fn correspondence(&self) -> Option<&[usize]> {
         self.setting.as_ref().map(|(_, c)| &c[..])
@@ -111,17 +113,23 @@ const MIRROR_NORMAL_B: [[i64; 2]; 2] = [[1, 0], [0, -1]];
 const QUARTER_TURN: [[i64; 2]; 2] = [[0, -1], [1, 0]];
 
 impl AffineGroup<2> {
-    /// The plane point group of the linear parts (`docs/conventions.md`, "Point group of a list of
-    /// operations"): named by its order and whether it holds a reflection, with the setting whose
-    /// matrices the linear parts are, in any basis of the lattice. Every finite group of integer
-    /// matrices of the plane is one of the ten plane point groups.
+    /// The plane point group of the linear parts, the operations of the
+    /// [`point_group_map`](Self::point_group_map) (`docs/conventions.md`, "Point group of a list
+    /// of operations"): named by its order and whether it holds a reflection, with the setting
+    /// whose matrices the linear parts are, in any basis of the lattice. Every finite group of
+    /// integer matrices of the plane is one of the ten plane point groups.
     ///
     /// # Panics
     ///
     /// Where the linear parts have an order that no finite group of integer matrices of the plane
     /// has, or the setting found lacks one of them, a fault of the crate.
     pub fn point_group(&self) -> LinearIdentified<PlanePointGroup> {
-        let linear = linear_parts(self.reduced_operations());
+        let linear: Vec<_> = self
+            .point_group_map()
+            .operations()
+            .iter()
+            .map(|op| *op.linear_part())
+            .collect();
         let key = point_group_key(&linear);
         let setting = key.settings().iter().find_map(|&s| {
             let matrices: Vec<&Matrix<i64, 2>> =
@@ -129,13 +137,12 @@ impl AffineGroup<2> {
             let same =
                 matrices.len() == linear.len() && linear.iter().all(|m| matrices.contains(&m));
             same.then(|| {
-                let correspondence = self
-                    .reduced_operations()
+                let correspondence = linear
                     .iter()
-                    .map(|op| {
+                    .map(|w| {
                         matrices
                             .iter()
-                            .position(|m| *m == op.linear_part())
+                            .position(|m| *m == w)
                             .expect("the setting holds every linear part")
                     })
                     .collect();
@@ -398,17 +405,6 @@ fn admitted(w: &Matrix<i64, 2>, target: &[BigFraction; 2]) -> Vec<[BigFraction; 
             let y = int(m[0][0]).mul(&v[1]).sub(&int(m[1][0]).mul(&v[0]));
             let p = [x, y].map(|c| c.div(&int(det)).expect("det is not zero").fract());
             out.push(p);
-        }
-    }
-    out
-}
-
-/// The distinct linear parts of the elements, in the order in which they first occur.
-fn linear_parts(elements: &[AffineOp<2>]) -> Vec<Matrix<i64, 2>> {
-    let mut out: Vec<Matrix<i64, 2>> = Vec::new();
-    for e in elements {
-        if !out.contains(e.linear_part()) {
-            out.push(*e.linear_part());
         }
     }
     out

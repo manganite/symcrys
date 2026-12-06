@@ -250,3 +250,47 @@ fn an_origin_of_a_large_denominator_is_found_where_other_candidates_do_not_fit()
         }
     }
 }
+
+#[test]
+fn the_point_group_of_a_centred_group_corresponds_to_the_operations_of_its_map() {
+    // c2mm in the order x,y; -x,-y; -x,y; x,-y, then the same + (1/2, 1/2); its point group 2mm
+    // has the four linear parts once.
+    let setting = PlaneGroup::C2mm.default_setting();
+    let group = AffineGroup::new(setting.operations()).unwrap();
+    let map = group.point_group_map();
+    let found = group.point_group();
+    assert_eq!(found.key(), PlanePointGroup::_2Mm);
+    assert_eq!(found.setting(), Some(setting.point_group()));
+    let correspondence = found.correspondence().unwrap();
+    assert_eq!(correspondence.len(), map.operations().len());
+    let point = found.setting().unwrap().operations();
+    for (element, &i) in group.reduced_operations().iter().zip(map.correspondence()) {
+        assert_eq!(
+            point[correspondence[i]].linear_part(),
+            element.linear_part()
+        );
+    }
+}
+
+#[test]
+fn the_point_group_of_a_list_in_another_order_corresponds_to_the_setting_through_its_map() {
+    // p31m with its operations after the identity reversed: the map lists the linear parts in the
+    // order of the list, so the correspondence into the setting of 31m is no identity.
+    let setting = PlaneGroup::P31m.default_setting();
+    let mut ops = setting.operations().to_vec();
+    ops[1..].reverse();
+    let group = AffineGroup::new(&ops).unwrap();
+    let map = group.point_group_map();
+    let found = group.point_group();
+    assert_eq!(found.setting(), Some(setting.point_group()));
+    let correspondence = found.correspondence().unwrap();
+    let identity: Vec<usize> = (0..correspondence.len()).collect();
+    assert_ne!(correspondence, &identity[..]);
+    let point = found.setting().unwrap().operations();
+    for (element, &i) in group.reduced_operations().iter().zip(map.correspondence()) {
+        assert_eq!(
+            point[correspondence[i]].linear_part(),
+            element.linear_part()
+        );
+    }
+}

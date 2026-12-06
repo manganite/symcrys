@@ -7,8 +7,7 @@
 //! translations, its translation along a in [0, 1). Its coordinates along b are not taken modulo
 //! anything: a frieze is no lattice along b.
 
-use super::affine_group::AffineSetting;
-use super::point_group::{linear_parts, setting_with};
+use super::affine_group::{self, AffineGroupKey, AffineSetting};
 use super::{Cache, CatalogueKey, PlaneCrystalSystem, PlanePointGroup, Setting, sealed, select};
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
@@ -39,6 +38,32 @@ pub enum FriezeGroup {
 }
 
 impl sealed::Key for FriezeGroup {}
+
+impl sealed::Operations for FriezeGroup {
+    type Operation = AffineOp<2>;
+
+    fn operations_of(setting: Setting<Self>) -> &'static [Self::Operation] {
+        setting.entry().affine.group.elements()
+    }
+
+    fn generators_of(setting: Setting<Self>) -> &'static [Self::Operation] {
+        &setting.entry().affine.generators
+    }
+
+    fn settings_of(key: Self) -> &'static [Setting<Self>] {
+        key.settings()
+    }
+}
+
+impl affine_group::sealed::Affine for FriezeGroup {
+    type PointGroup = PlanePointGroup;
+
+    fn point_group_map_of(setting: Setting<Self>) -> &'static PointGroupMap<2> {
+        &setting.entry().affine.point_group_map
+    }
+}
+
+impl AffineGroupKey for FriezeGroup {}
 
 impl CatalogueKey for FriezeGroup {
     const ALL: &'static [Self] = &[
@@ -178,20 +203,6 @@ impl FriezeGroup {
         self as u8 + 1
     }
 
-    /// The point group and its setting: the setting of the plane point group whose operations are
-    /// the linear parts of the group, the group Vol. E names in the headline (1, 2, m, 2mm; Table
-    /// 1.2.1.3, p. 6). `p1m1` has the setting `m` of ITA, with the reflection −x, y; `p11m` and
-    /// `p11g` the setting `11m`, with the reflection x, −y (pp. 34–36).
-    ///
-    /// # Panics
-    ///
-    /// Where the linear parts are no setting of a plane point group, a fault of the crate's data.
-    pub fn point_group(self) -> Setting<PlanePointGroup> {
-        let operations = self.default_setting().operations();
-        setting_with(&linear_parts(operations.iter().map(|op| *op.linear_part())))
-            .expect("the linear parts of a frieze group are a plane point group in a setting")
-    }
-
     /// The crystal system (Vol. E Table 1.2.1.3, p. 6): rectangular with a reflection or glide
     /// reflection, oblique otherwise.
     pub fn crystal_system(self) -> PlaneCrystalSystem {
@@ -217,7 +228,7 @@ impl FriezeGroup {
     /// Where not exactly one symmorphic frieze group has the Laue class, a fault of the crate.
     pub fn patterson_symmetry(self) -> FriezeGroup {
         *PATTERSON.get(self, |key| {
-            let laue = key.point_group().key().laue_class();
+            let laue = key.default_setting().point_group().key().laue_class();
             // Of the frieze groups whose point group is the Laue class, exactly one is
             // symmorphic, whatever the order of the catalogue.
             let candidates: Vec<FriezeGroup> = FriezeGroup::ALL
@@ -231,7 +242,7 @@ impl FriezeGroup {
                                 && *o.translation_part() == Vector::zero()
                         })
                     });
-                    symmorphic && g.point_group().key() == laue
+                    symmorphic && g.default_setting().point_group().key() == laue
                 })
                 .collect();
             match candidates[..] {
@@ -250,41 +261,6 @@ impl Setting<FriezeGroup> {
     /// The operations of the setting as a group modulo ℤa, for the analyses.
     pub(crate) fn group(self) -> &'static Group<AffineLaw<2, NonMagnetic>> {
         &self.entry().affine.group
-    }
-
-    /// The operations, one per coset of the lattice translations ℤa, their translations along a in
-    /// [0, 1), in the basis (a, b): the general position in the order of Vol. E (Part 2,
-    /// pp. 32–38), which is that of ITA's rule (ITA 2016 § 1.4.3, p. 60): from the identity, each
-    /// selected generator g extends the group H built so far by the cosets gH, g²H, … until a power
-    /// of g lies in H.
-    ///
-    /// ```
-    /// use symcrys_next::frieze::FriezeGroup;
-    ///
-    /// let p2mg = FriezeGroup::P2mg.default_setting();
-    /// let ops = p2mg.operations();
-    /// // −x+1/2, y and x+1/2, −y: the reflection in x = 1/4 and the glide reflection in y = 0.
-    /// assert_eq!(ops[3].translation_part().components()[0].to_string(), "1/2");
-    /// assert_eq!(ops.len(), 4);
-    /// ```
-    #[must_use]
-    pub fn operations(self) -> &'static [AffineOp<2>] {
-        self.entry().affine.group.elements()
-    }
-
-    /// The selected generators of Vol. E, in their order, without the identity and the lattice
-    /// translation t(1).
-    #[must_use]
-    pub fn generators(self) -> &'static [AffineOp<2>] {
-        &self.entry().affine.generators
-    }
-
-    /// The point group and the map of the [`operations`](Self::operations) onto it, (W, w) ↦ W:
-    /// its operations are those of the setting of the point group
-    /// ([`point_group`](crate::catalogue::FriezeGroup::point_group)), in their order.
-    #[must_use]
-    pub fn point_group_map(self) -> &'static PointGroupMap<2> {
-        &self.entry().affine.point_group_map
     }
 
     /// The inequalities of the asymmetric unit, `[a, b, c]` for a·x + b·y ≤ c, in their printed

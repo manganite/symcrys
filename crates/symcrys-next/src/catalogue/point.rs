@@ -135,7 +135,7 @@ impl CatalogueKey for CrystalClass {
     }
 }
 
-impl point_group::sealed::Points for CrystalClass {
+impl sealed::Operations for CrystalClass {
     type Operation = PointOp<3>;
 
     fn operations_of(setting: Setting<Self>) -> &'static [Self::Operation] {

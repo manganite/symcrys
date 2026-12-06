@@ -59,7 +59,7 @@ fn linear(ops: &[PointOp<2>]) -> Value {
 
 /// `planeGroup` of symcrys.
 fn plane_group_record(g: PlaneGroup) -> Value {
-    let point = g.point_group();
+    let point = g.default_setting().point_group();
     json!({
         "key": g.to_string(),
         "number": g.number(),

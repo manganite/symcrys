@@ -89,7 +89,7 @@ fn every_operation_of_a_plane_group_obeys_the_law_of_its_kind() {
 #[test]
 fn the_linear_part_of_a_plane_group_is_described_as_its_point_group_describes_it() {
     for &g in PlaneGroup::ALL {
-        let point_group = g.point_group();
+        let point_group = g.default_setting().point_group();
         let ops = point_group.operations();
         let descriptions = point_group.describe_operations();
         for (op, d) in g

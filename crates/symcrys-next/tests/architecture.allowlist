@@ -83,9 +83,8 @@ fixed-dimension catalogue/frieze.rs permanent the frieze groups, a family of two
     affine: AffineSetting<2>,
     pub(crate) fn lattice() -> TranslationLattice<2> {
     pub(crate) fn group(self) -> &'static Group<AffineLaw<2, NonMagnetic>> {
-    pub fn operations(self) -> &'static [AffineOp<2>] {
-    pub fn generators(self) -> &'static [AffineOp<2>] {
-    pub fn point_group_map(self) -> &'static PointGroupMap<2> {
+    type Operation = AffineOp<2>;
+    fn point_group_map_of(setting: Setting<Self>) -> &'static PointGroupMap<2> {
     pub(crate) fn asymmetric_unit_bounds(self) -> &'static [[i64; 3]] {
 
 fixed-dimension catalogue/magnetic_point.rs permanent the magnetic point groups of three dimensions: their operations and group
@@ -108,9 +107,8 @@ fixed-dimension catalogue/plane.rs permanent the plane groups and the plane poin
     centring: Box<[Vector<Rational, 2>]>,
     pub fn centring_translations(self) -> &'static [Vector<Rational, 2>] {
     pub(crate) fn group(self) -> &'static Group<AffineLaw<2, NonMagnetic>> {
-    pub fn operations(self) -> &'static [AffineOp<2>] {
-    pub fn generators(self) -> &'static [AffineOp<2>] {
-    pub fn point_group_map(self) -> &'static PointGroupMap<2> {
+    type Operation = AffineOp<2>;
+    fn point_group_map_of(setting: Setting<Self>) -> &'static PointGroupMap<2> {
     pub(crate) fn asymmetric_unit_bounds(self) -> &'static [[i64; 3]] {
     let centring: Box<[Vector<Rational, 2>]> =
     fn translation(t: [data::Fraction; 2]) -> Vector<Rational, 2> {
@@ -398,7 +396,7 @@ family-type analysis/forms/plane.rs temporary 2.6
     impl Setting<PlanePointGroup> {
 
 family-type analysis/identification.rs temporary 2.6
-    use crate::catalogue::{CatalogueKey, PlaneGroup, PlanePointGroup, Setting};
+    use crate::catalogue::{PlaneGroup, PlanePointGroup, Setting};
     pub fn point_group(&self) -> LinearIdentified<PlanePointGroup> {
     pub fn plane_group(&self) -> Result<AffineIdentified<PlaneGroup, 2>> {
     let rectangular = matches!(point.key(), PlanePointGroup::M | PlanePointGroup::_2Mm);
@@ -1043,8 +1041,6 @@ fixed-dimension analysis/identification.rs temporary 4.4
     p: &[BigFraction; 2],
     let moved: [BigFraction; 2] = std::array::from_fn(|i| {
     fn admitted(w: &Matrix<i64, 2>, target: &[BigFraction; 2]) -> Vec<[BigFraction; 2]> {
-    fn linear_parts(elements: &[AffineOp<2>]) -> Vec<Matrix<i64, 2>> {
-    let mut out: Vec<Matrix<i64, 2>> = Vec::new();
     fn point_group_key(linear: &[Matrix<i64, 2>]) -> PlanePointGroup {
     elements: &[AffineOp<2>],
     let is_mirror = |op: &AffineOp<2>| -> Result<bool> {

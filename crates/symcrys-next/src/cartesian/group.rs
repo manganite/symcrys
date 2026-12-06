@@ -12,6 +12,7 @@ use std::fmt;
 use std::panic::{RefUnwindSafe, UnwindSafe};
 use std::sync::OnceLock;
 
+use crate::catalogue::PointGroupKey;
 use crate::catalogue::{CatalogueKey, CrystalClass, MagneticPointGroup, Setting};
 use crate::error::Result;
 use crate::math::{Matrix, Vector};
@@ -28,14 +29,14 @@ use crate::tolerances::{
     serde(bound(serialize = "K: serde::Serialize, Setting<K>: serde::Serialize"))
 )]
 #[must_use]
-pub struct Identified<K: CatalogueKey> {
+pub struct Identified<K: PointGroupKey> {
     key: K,
     setting: Option<Setting<K>>,
     orientation: Matrix<f64, 3>,
     correspondence: Box<[usize]>,
 }
 
-impl<K: CatalogueKey> Identified<K> {
+impl<K: PointGroupKey> Identified<K> {
     /// The group.
     pub fn key(&self) -> K {
         self.key
@@ -276,7 +277,7 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
 impl<T: TimeReversal> CartesianGroup<3, T> {
     /// The point group among `keys` and the caller's correspondence, where the group is
     /// crystallographic.
-    fn identify<K: CatalogueKey, U: TimeReversal>(
+    fn identify<K: PointGroupKey, U: TimeReversal>(
         &self,
         keys: &[K],
         exact_ops: impl Fn(Setting<K>) -> &'static [PointOp<3, U>],

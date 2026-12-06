@@ -10,7 +10,11 @@ use crate::math::Matrix;
 /// The symmorphic plane group with a primitive lattice whose linear parts the setting is: `pm`
 /// for `m`, `p3m1` and `p31m` for the settings of `3m`; none for `11m`.
 fn symmorphic_plane_group(setting: Setting<PlanePointGroup>) -> Option<PlaneGroup> {
-    let linear = linear_parts(setting.operations().iter().map(|op| *op.linear_part()));
+    let linear: Vec<_> = setting
+        .operations()
+        .iter()
+        .map(|op| *op.linear_part())
+        .collect();
     PlaneGroup::ALL.iter().copied().find(|&plane| {
         !plane.bravais_lattice().is_centred()
             && is_symmorphic(plane)
@@ -68,7 +72,7 @@ fn setting_indices_outside_the_range_are_refused() {
         (s.key(), s.index(), s.is_default()),
         (PlanePointGroup::_3M, 2, false)
     );
-    assert_eq!(PlaneGroup::P31m.point_group(), s);
+    assert_eq!(PlaneGroup::P31m.default_setting().point_group(), s);
 }
 
 #[test]
@@ -77,7 +81,7 @@ fn the_symmorphic_plane_group_of_a_setting_is_primitive_and_holds_each_linear_pa
         for &s in p.settings() {
             // `11m`, the setting of the frieze groups `p11m` and `p11g`, has none.
             let Some(g) = symmorphic_plane_group(s) else {
-                assert_eq!(s, FriezeGroup::P11m.point_group());
+                assert_eq!(s, FriezeGroup::P11m.default_setting().point_group());
                 continue;
             };
             assert!(g.centring_translations().is_empty(), "{g:?}");
@@ -90,7 +94,7 @@ fn the_symmorphic_plane_group_of_a_setting_is_primitive_and_holds_each_linear_pa
                     .all(|t| t.is_zero())),
                 "{g:?}"
             );
-            assert_eq!(g.point_group(), s);
+            assert_eq!(g.default_setting().point_group(), s);
         }
     }
 }
@@ -196,7 +200,10 @@ fn every_patterson_symmetry_is_symmorphic_centrosymmetric_and_of_the_same_lattic
             "{g:?}"
         );
         assert_eq!(p.patterson_symmetry(), p, "{g:?}");
-        assert_eq!(p.point_group().key(), g.point_group().key().laue_class());
+        assert_eq!(
+            p.default_setting().point_group().key(),
+            g.default_setting().point_group().key().laue_class()
+        );
     }
 }
 

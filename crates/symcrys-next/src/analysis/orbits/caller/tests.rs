@@ -384,7 +384,10 @@ fn a_group_in_a_basis_of_large_entries_with_another_origin_is_closed() {
             .collect();
         let caller = AffineGroup::new(&ops[1..]).unwrap();
         assert_eq!(caller.reduced_operations().len(), ops.len(), "{group:?}");
-        assert_eq!(caller.point_group().key(), group.point_group().key());
+        assert_eq!(
+            caller.point_group().key(),
+            group.default_setting().point_group().key()
+        );
         let x = Vector::new([r(1, 5), r(2, 7)]);
         let own = group.default_setting().site_symmetry(x).unwrap();
         let site = caller.site_symmetry(change.point(&x).unwrap()).unwrap();

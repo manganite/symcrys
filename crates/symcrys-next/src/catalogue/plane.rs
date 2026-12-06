@@ -17,10 +17,9 @@ mod cell;
 mod data;
 mod positions;
 
-use super::affine_group::AffineSetting;
+use super::affine_group::{self, AffineGroupKey, AffineSetting};
 use super::point_group::{
-    self, PointGroupKey, PointSetting, Properties, Requirement, linear_parts, same_set,
-    setting_with, with_centre,
+    self, PointGroupKey, PointSetting, Properties, Requirement, same_set, with_centre,
 };
 use super::{Cache, CatalogueKey, Setting, sealed, select};
 use crate::error::Result;
@@ -76,6 +75,32 @@ pub enum PlaneGroup {
 }
 
 impl sealed::Key for PlaneGroup {}
+
+impl sealed::Operations for PlaneGroup {
+    type Operation = AffineOp<2>;
+
+    fn operations_of(setting: Setting<Self>) -> &'static [Self::Operation] {
+        setting.entry().affine.group.elements()
+    }
+
+    fn generators_of(setting: Setting<Self>) -> &'static [Self::Operation] {
+        &setting.entry().affine.generators
+    }
+
+    fn settings_of(key: Self) -> &'static [Setting<Self>] {
+        key.settings()
+    }
+}
+
+impl affine_group::sealed::Affine for PlaneGroup {
+    type PointGroup = PlanePointGroup;
+
+    fn point_group_map_of(setting: Setting<Self>) -> &'static PointGroupMap<2> {
+        &setting.entry().affine.point_group_map
+    }
+}
+
+impl AffineGroupKey for PlaneGroup {}
 
 impl CatalogueKey for PlaneGroup {
     const ALL: &'static [Self] = &[
@@ -155,7 +180,7 @@ impl CatalogueKey for PlanePointGroup {
     }
 }
 
-impl point_group::sealed::Points for PlanePointGroup {
+impl sealed::Operations for PlanePointGroup {
     type Operation = PointOp<2>;
 
     fn operations_of(setting: Setting<Self>) -> &'static [Self::Operation] {
@@ -206,10 +231,9 @@ struct GroupEntry {
     system: PlaneCrystalSystem,
 }
 
-/// What the catalogue derives for a plane group from the catalogue: its point group and its
-/// Patterson symmetry, computed on first use.
+/// What the catalogue derives for a plane group from the catalogue: its Patterson symmetry,
+/// computed on first use.
 struct Relations {
-    point_group: Setting<PlanePointGroup>,
     patterson: PlaneGroup,
 }
 
@@ -284,12 +308,6 @@ impl PlaneGroup {
         self as u8 + 1
     }
 
-    /// The plane point group and its setting: the one whose operations are the linear parts of the
-    /// operations of the group (`3m` in setting 2, `31m`, for `p31m`; `4mm` for `p4gm`).
-    pub fn point_group(self) -> Setting<PlanePointGroup> {
-        self.relations().point_group
-    }
-
     /// The crystal system: hexagonal with a threefold or sixfold rotation, square with a fourfold
     /// one, rectangular with a reflection or glide reflection, oblique otherwise.
     pub fn crystal_system(self) -> PlaneCrystalSystem {
@@ -337,32 +355,6 @@ impl Setting<PlaneGroup> {
     /// The operations of the setting as a group modulo ℤ², for the analyses.
     pub(crate) fn group(self) -> &'static Group<AffineLaw<2, NonMagnetic>> {
         &self.entry().affine.group
-    }
-
-    /// The operations, one per coset of the integer translations, their translations in [0, 1), in
-    /// the basis of the conventional cell: the general position in ITA's order, then for a centred
-    /// group the same sequence with the centring (1/2, 1/2) added, as ITA prints the
-    /// "(1/2,1/2)+ set" (ITA 2016 Chapter 2.2, pp. 176–192). The order of the general position is
-    /// that of ITA's rule (ITA 2016 § 1.4.3, p. 60): from the identity, each selected generator g
-    /// extends the group H built so far by the cosets gH, g²H, … until a power of g lies in H.
-    #[must_use]
-    pub fn operations(self) -> &'static [AffineOp<2>] {
-        self.entry().affine.group.elements()
-    }
-
-    /// ITA's selected generators, in their order, without the identity and the integer
-    /// translations: for a centred group the centring translation first.
-    #[must_use]
-    pub fn generators(self) -> &'static [AffineOp<2>] {
-        &self.entry().affine.generators
-    }
-
-    /// The point group and the map of the [`operations`](Self::operations) onto it, (W, w) ↦ W:
-    /// its operations are those of the setting of the point group
-    /// ([`point_group`](crate::catalogue::PlaneGroup::point_group)), in their order.
-    #[must_use]
-    pub fn point_group_map(self) -> &'static PointGroupMap<2> {
-        &self.entry().affine.point_group_map
     }
 
     /// ITA's inequalities of the asymmetric unit, `[a, b, c]` for a·x + b·y ≤ c in the basis of
@@ -501,10 +493,13 @@ impl GroupEntry {
 
 impl Relations {
     fn new(key: PlaneGroup) -> Self {
-        let operations = key.default_setting().operations();
-        let linear = linear_parts(operations.iter().map(|op| *op.linear_part()));
-        let point_group = setting_with(&linear)
-            .expect("the linear parts of a plane group are a plane point group in a setting");
+        let linear: Vec<_> = key
+            .default_setting()
+            .point_group_map()
+            .operations()
+            .iter()
+            .map(|op| *op.linear_part())
+            .collect();
         let laue = with_centre(&linear);
         let centred = key.bravais_lattice().is_centred();
         // Of the groups of the lattice whose linear parts are the Laue class, exactly one is
@@ -527,10 +522,7 @@ impl Relations {
         let [patterson] = candidates[..] else {
             unreachable!("the lattice of a plane group has one symmorphic group of each Laue class")
         };
-        Self {
-            point_group,
-            patterson,
-        }
+        Self { patterson }
     }
 }
 

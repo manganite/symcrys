@@ -96,8 +96,8 @@ pub use tolerances::kinds::{
 };
 
 pub use catalogue::{
-    CatalogueKey, CrystalClass, CrystalFamily, CrystalFormType, CrystalSystem, Dimension,
-    Eigensymmetry, FormTypes, LatticeAxes, LatticeSystem, PointGroupKey, Setting,
+    AffineGroupKey, CatalogueKey, CrystalClass, CrystalFamily, CrystalFormType, CrystalSystem,
+    Dimension, Eigensymmetry, FormTypes, LatticeAxes, LatticeSystem, PointGroupKey, Setting,
 };
 
 pub use analysis::{

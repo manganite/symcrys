@@ -4,32 +4,12 @@
 //! whether it holds −I, whether every operation is a rotation, whether it fixes a vector, its Laue
 //! class).
 
-use super::{CatalogueKey, Setting};
+use super::{CatalogueKey, Setting, sealed};
 use crate::analysis::classification::classify;
 use crate::analysis::descriptions::Sense;
 use crate::group::{Group, PointLaw};
 use crate::math::Matrix;
 use crate::op::{NonMagnetic, PointOp, TimeReversal};
-
-pub(crate) mod sealed {
-    use super::Setting;
-
-    /// The operations of the settings of a family of point groups, held by the family.
-    pub trait Points: Sized {
-        /// The operations of the family: point operations of its dimension, with time reversal
-        /// where the family is magnetic.
-        type Operation: Copy + PartialEq + std::fmt::Debug + 'static;
-
-        /// The operations of a setting.
-        fn operations_of(setting: Setting<Self>) -> &'static [Self::Operation];
-
-        /// The selected generators of a setting.
-        fn generators_of(setting: Setting<Self>) -> &'static [Self::Operation];
-
-        /// The settings of a group.
-        fn settings_of(key: Self) -> &'static [Setting<Self>];
-    }
-}
 
 /// The key of a family of point groups: the crystal classes, the magnetic point groups and the
 /// plane point groups. Each family has its dimension, which its operations carry: the operations
@@ -38,35 +18,7 @@ pub(crate) mod sealed {
 /// a [`PlanePointGroup`](crate::plane::PlanePointGroup) `PointOp<2>`.
 ///
 /// The trait is sealed: the families are those of the crate.
-pub trait PointGroupKey: CatalogueKey + sealed::Points {}
-
-impl<K: PointGroupKey> Setting<K> {
-    /// The operations, as matrices W in the basis of the conventional coordinate system of the
-    /// setting, magnetic ones with their time reversal.
-    ///
-    /// A crystal class or a plane point group generates them from its
-    /// [`generators`](Self::generators) coset by coset (ITA 2016 § 1.4.3, p. 60): ITA's order of
-    /// the general position (ITA 2016 Tables 3.2.3.1 and 3.2.3.2) for a setting ITA prints, the
-    /// order of the setting it is derived from for the others. Operation k of a white or
-    /// black-and-white group is operation k of the setting of its class
-    /// ([`class_setting`](Setting::class_setting)) with its time reversal; a grey group lists the
-    /// operations of the class, then the same ones combined with time reversal.
-    #[must_use]
-    pub fn operations(self) -> &'static [K::Operation] {
-        K::operations_of(self)
-    }
-
-    /// The generators, in their order: for a crystal class ITA's selected generators of the
-    /// symmorphic space group of the setting, as matrices W, or those of the setting it is derived
-    /// from, in its basis; for a plane point group those of the symmorphic plane group with a
-    /// primitive lattice of the setting (`p3m1` for `3m1`, `p31m` for `31m`), for `11m` that of the
-    /// frieze group `p11m`; for a magnetic point group those of the setting of its class, each with
-    /// the time reversal it has in the group, for a grey group followed by time reversal `1'`.
-    #[must_use]
-    pub fn generators(self) -> &'static [K::Operation] {
-        K::generators_of(self)
-    }
-}
+pub trait PointGroupKey: CatalogueKey + sealed::Operations {}
 
 /// The generators of a setting of a point group and the group they generate.
 pub(crate) struct PointSetting<const N: usize, T: TimeReversal> {
