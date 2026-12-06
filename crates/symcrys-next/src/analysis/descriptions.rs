@@ -5,7 +5,7 @@
 //! element and its glide part, as ITA's block "Symmetry operations" gives them.
 
 use super::classification::classify;
-use super::elements::{Element, direction, elements, symmetry_directions};
+use super::elements::{Element, direction, elements};
 use crate::catalogue::{Cache, CrystalClass, LatticeAxes, MagneticPointGroup, Setting};
 use crate::lattice::Uvw;
 use crate::math::Matrix;
@@ -176,7 +176,8 @@ pub(crate) fn direction_elements<T: TimeReversal>(
     axes: Option<LatticeAxes>,
 ) -> Vec<Vec<DirectionElements>> {
     let elements = elements(operations);
-    symmetry_directions(system, axes == Some(LatticeAxes::Rhombohedral))
+    system
+        .symmetry_directions(axes == Some(LatticeAxes::Rhombohedral))
         .iter()
         .map(|set| {
             set.iter()
@@ -205,7 +206,7 @@ fn descriptions<T: TimeReversal>(
     system: crate::catalogue::CrystalSystem,
     axes: Option<LatticeAxes>,
 ) -> Box<[OperationDescription]> {
-    let directions = symmetry_directions(system, axes == Some(LatticeAxes::Rhombohedral));
+    let directions = system.symmetry_directions(axes == Some(LatticeAxes::Rhombohedral));
     elements(operations)
         .iter()
         .map(|e| describe(e, directions))

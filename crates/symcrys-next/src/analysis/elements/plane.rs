@@ -7,7 +7,6 @@
 //! special Wyckoff positions of a plane group are the orbits of these elements (ITA 2016
 //! Chapter 2.2; `docs/conventions.md`, "Plane groups").
 
-use super::plane_lattice_symmetry_directions;
 use crate::analysis::orbits::caller::{fixing, image};
 use crate::catalogue::PlaneCrystalSystem;
 use crate::error::Result;
@@ -282,7 +281,7 @@ pub(crate) fn oriented_symbol(system: PlaneCrystalSystem, site: &[&Matrix<i64, 2
     } else {
         rotations.to_string()
     };
-    for set in plane_lattice_symmetry_directions(system) {
+    for set in system.symmetry_directions() {
         let mut orbits: Vec<Vec<[i64; 2]>> = Vec::new();
         for &u in *set {
             if orbits.iter().flatten().any(|&x| parallel(x, u.0)) {

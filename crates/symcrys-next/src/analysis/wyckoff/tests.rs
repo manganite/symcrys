@@ -1,38 +1,31 @@
-//! Every setting of every class has its Wyckoff positions, each the position of its first face,
-//! and every entry of the convention data is needed.
+//! Every setting of every point group without time reversal has its Wyckoff positions, each the
+//! position of its first face (edge), and every entry of the convention data is needed.
 
 use super::*;
-use crate::catalogue::CatalogueKey;
-use crate::lattice::Uvw;
+use crate::catalogue::{CrystalClass, PlanePointGroup};
+use crate::lattice::CoordinateTriplet;
 
-#[test]
-fn every_position_is_the_position_of_its_first_face() {
-    for &class in CrystalClass::ALL {
-        for &s in class.settings() {
+/// Each position of every setting of a family is the position of its first face, and of each
+/// direction the position with its multiplicity.
+fn check_positions<K: Family<N>, const N: usize>(directions: &[[i64; N]]) {
+    for &group in K::ALL {
+        for &s in K::settings_of(group) {
+            let order = s.operations().len();
             let positions = s.wyckoff_positions();
-            assert_eq!(positions[0].multiplicity(), class.order(), "{class:?}");
+            assert_eq!(positions[0].multiplicity(), order, "{group:?}");
             assert_eq!(positions[0].site_symmetry(), "1");
-            let [h, k, l] = REPRESENTATIVE_VALUES;
-            let values = MillerValues {
-                h: Some(h),
-                k: Some(k),
-                l: Some(l),
-            };
             for p in positions {
-                let face = Hkl(p.miller_indices().substitute(values).unwrap());
+                let face = Hkl(p.first_face());
                 assert_eq!(s.wyckoff_position(face).unwrap().letter(), p.letter());
                 assert_eq!(
                     p.coordinates().len(),
                     p.multiplicity(),
-                    "{class:?} {}",
+                    "{group:?} {}",
                     p.letter()
                 );
-                assert_eq!(
-                    p.site_symmetry_operations().len() * p.multiplicity(),
-                    class.order()
-                );
+                assert_eq!(p.site_symmetry_operations().len() * p.multiplicity(), order);
             }
-            for d in [[3, 2, 1], [1, 1, 0], [0, 0, 1], [1, 0, 0], [1, 1, 1]] {
+            for &d in directions {
                 let p = s.wyckoff_position(Uvw(d)).unwrap();
                 assert_eq!(
                     p.multiplicity(),
@@ -41,6 +34,16 @@ fn every_position_is_the_position_of_its_first_face() {
             }
         }
     }
+}
+
+#[test]
+fn every_position_is_the_position_of_its_first_face() {
+    check_positions::<CrystalClass, 3>(&[[3, 2, 1], [1, 1, 0], [0, 0, 1], [1, 0, 0], [1, 1, 1]]);
+}
+
+#[test]
+fn every_position_of_the_plane_is_the_position_of_its_first_edge() {
+    check_positions::<PlanePointGroup, 2>(&[[2, 1], [1, 1], [0, 1], [1, 0], [1, -1]]);
 }
 
 #[test]
@@ -72,9 +75,9 @@ fn the_triplets_read_back() {
 }
 
 /// What print shows of the special positions of a setting.
-fn summary(
-    s: Setting<CrystalClass>,
-    conventions: &Conventions,
+fn summary<K: Family<N>, const N: usize>(
+    s: Setting<K>,
+    conventions: &Conventions<K>,
 ) -> Vec<(usize, String, Vec<String>, String)> {
     special_rows(s, conventions)
         .into_iter()
@@ -89,10 +92,14 @@ fn summary(
         .collect()
 }
 
-#[test]
-fn every_entry_of_the_convention_data_is_needed() {
-    let standard = Conventions::standard();
-    let tables: [fn(&mut Conventions) -> &mut Table; 3] = [
+/// One of the tables of the convention data.
+type TableOf<K> = fn(&mut Conventions<K>) -> &mut Table<K>;
+
+/// Without any one entry of the convention data of a family, the result departs from print or the
+/// order is undecided.
+fn check_conventions<K: Family<N> + std::panic::RefUnwindSafe, const N: usize>() {
+    let standard = K::conventions();
+    let tables: [TableOf<K>; 3] = [
         |c| &mut c.letter_order,
         |c| &mut c.first_points,
         |c| &mut c.first_faces,
@@ -100,19 +107,28 @@ fn every_entry_of_the_convention_data_is_needed() {
     for table in tables {
         let mut probe = standard.clone();
         let entries = table(&mut probe).clone();
-        for (e, (class, index, list)) in entries.iter().enumerate() {
+        for (e, (group, index, list)) in entries.iter().enumerate() {
             for (j, entry) in list.iter().enumerate() {
                 let mut without = standard.clone();
                 table(&mut without)[e].2.remove(j);
-                let s = class.setting(*index).unwrap();
+                let s = K::settings_of(*group)[*index - 1];
                 let expected = summary(s, &standard);
                 let result = std::panic::catch_unwind(|| summary(s, &without));
-                // Without the entry the result departs from print, or the order is undecided.
                 assert!(
                     result.as_ref().map_or(true, |r| *r != expected),
-                    "{class:?} {index}: {entry} is not needed"
+                    "{group:?} {index}: {entry} is not needed"
                 );
             }
         }
     }
+}
+
+#[test]
+fn every_entry_of_the_convention_data_is_needed() {
+    check_conventions::<CrystalClass, 3>();
+}
+
+#[test]
+fn every_entry_of_the_convention_data_of_the_plane_is_needed() {
+    check_conventions::<PlanePointGroup, 2>();
 }

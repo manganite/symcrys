@@ -1,31 +1,23 @@
-//! The Wyckoff positions and edge forms of the ten plane point groups (ITA 2016 Table 3.2.3.1,
-//! pp. 742–744), computed from the operations of a setting: the positions of the directions of the
-//! plane with their coordinate doublets, and per position its edge forms, the crystal forms of a
-//! two-dimensional crystal, basic form first, then a limiting form where there is one.
+//! The edge forms of the ten plane point groups (ITA 2016 Table 3.2.3.1, pp. 742–744), the crystal
+//! forms of a two-dimensional crystal, computed from the operations of a setting and its Wyckoff
+//! positions: per position its basic form, then a limiting form where there is one.
 //!
 //! The rules are those of `docs/conventions.md`, "Crystal forms":
 //!
-//! - The positions are those of the symmorphic plane group of the setting (`p3m1` for `3m1`) that
-//!   consist of lines through the origin, with their doublets and oriented symbols and in their
-//!   order, the letters counted again from a. The point at the origin and the point forms are left
-//!   out, as for the crystal classes.
-//! - The first edge of a special position is fixed by the stabiliser of one of its directions; of
-//!   the edges with such a stabiliser it is the one with h ≥ 0, k ≥ 0 and the greatest h (`1,0`
-//!   before `0,1`). The general position has `h,k` (`h,k,i` with hexagonal axes).
+//! - The basic form of a position is the form of its first edge.
 //! - The kind of a form follows from its number n of edges and whether a rotation of the lattice
 //!   through 360°/n permutes them ([`PlaneCrystalFormType`]).
 //! - A limiting form of the general position is the form of an edge fixed by no operation of the
 //!   group but by a mirror of the lattice, where its kind differs from that of the general form
-//!   (ITA 2016 § 3.2.1.2.2, p. 723).
+//!   (ITA 2016 § 3.2.1.2.2, p. 723); its first edge is, of the edges of the form with h ≥ 0 and
+//!   k ≥ 0, the one with the greatest h (`1,0` before `0,1`).
 
 use std::convert::Infallible;
 
 use super::CrystalForm;
 use crate::analysis::classification::classify;
-use crate::analysis::orbits::Direction;
-use crate::analysis::wyckoff::{WyckoffPosition, conjugate_position};
+use crate::analysis::wyckoff::WyckoffPosition;
 use crate::catalogue::{Cache, PlaneCrystalFormType, PlaneCrystalSystem, PlanePointGroup, Setting};
-use crate::error::Result;
 use crate::group::action;
 use crate::lattice::indices::SymbolicIndices;
 use crate::math::Vector;
@@ -38,15 +30,9 @@ const SMALL: &str = "the operations and edges of a plane point group have small 
 /// group.
 const GENERAL_EDGE: [i64; 2] = [5, 2];
 
-/// The largest magnitude of an index among the edges searched for a first or a limiting edge:
-/// every mirror line of a plane lattice is normal to an edge with indices of at most 2.
+/// The largest magnitude of an index among the edges searched for a limiting edge: every mirror
+/// line of a plane lattice is normal to an edge with indices of at most 2.
 const CANDIDATE_BOUND: i64 = 2;
-
-/// The positions and forms of one setting.
-struct Rows {
-    positions: Box<[WyckoffPosition<2>]>,
-    forms: Box<[CrystalForm<2>]>,
-}
 
 /// The primitive edges with indices of at most [`CANDIDATE_BOUND`], h then k ascending.
 fn candidate_edges() -> Vec<[i64; 2]> {
@@ -136,49 +122,19 @@ fn form(
     }
 }
 
-/// The positions and forms of a setting, general position first, then by descending letter.
-fn rows(setting: Setting<PlanePointGroup>) -> Rows {
+/// The forms of a setting, by its positions: general position first, then by descending letter.
+fn forms(setting: Setting<PlanePointGroup>) -> Box<[CrystalForm<2>]> {
     let ops = setting.operations();
     let system = setting.key().crystal_system();
     let holohedry = system.holohedry().default_setting().operations();
     let hexagonal = system == PlaneCrystalSystem::Hexagonal;
-    let plane = setting
-        .symmorphic_plane_group()
-        .default_setting()
-        .wyckoff_positions();
-    // The special positions of the plane group that are lines through the origin, letter a first.
-    let lines: Vec<_> = plane[1..]
-        .iter()
-        .rev()
-        .filter(|p| {
-            let first = &p.coordinates()[0];
-            !first.linear.is_zero() && first.constant.is_zero()
-        })
-        .collect();
-    let candidates = candidate_edges();
+    let positions = setting.wyckoff_positions();
+    let general = &positions[0];
     let general_type = form_type(ops, holohedry, GENERAL_EDGE);
-    let general = &plane[0];
-    let letter =
-        |i: usize| char::from(b'a' + u8::try_from(i).expect("at most two special positions"));
-    let general_position = WyckoffPosition::new(
-        letter(lines.len()),
-        general.multiplicity(),
-        general.site_symmetry().into(),
-        general.coordinates().into(),
-        (if hexagonal { "h,k,i" } else { "h,k" })
-            .parse()
-            .expect("indices written by the crate read back"),
-        Box::new([0]),
-    );
-    let mut forms = vec![form(
-        &general_position,
-        true,
-        general_type,
-        *general_position.miller_indices(),
-    )];
+    let mut forms = vec![form(general, true, general_type, *general.miller_indices())];
     // Limiting forms: one per orbit of the candidate edges fixed by a mirror of the lattice only.
     let mut seen: Vec<[i64; 2]> = Vec::new();
-    for &e in &candidates {
+    for e in candidate_edges() {
         if seen.contains(&e) || stabiliser(ops, e).len() != 1 || stabiliser(holohedry, e).len() == 1
         {
             continue;
@@ -188,90 +144,29 @@ fn rows(setting: Setting<PlanePointGroup>) -> Rows {
         let kind = form_type(ops, holohedry, e);
         if kind != general_type {
             forms.push(form(
-                &general_position,
+                general,
                 false,
                 kind,
                 notation(first_edge(&orbit), hexagonal),
             ));
         }
     }
-    let mut positions = vec![general_position];
-    let mut special = Vec::new();
-    for (i, line) in lines.iter().enumerate() {
-        let first = &line.coordinates()[0];
-        let direction = first
-            .linear
-            .checked_apply(&Vector::new([1, 1]))
-            .expect(SMALL);
-        let Ok(site) = action::stabiliser(ops, |op| {
-            Ok::<_, Infallible>(op.linear_part().checked_apply(&direction) == Ok(direction))
-        });
-        // The edges fixed by the stabiliser of the first direction, and their images: the
-        // stabiliser of g·e is g·stab(e)·g⁻¹, so these are the edges fixed by the stabiliser of
-        // some direction of the position.
-        let edges: Vec<[i64; 2]> = candidates
-            .iter()
-            .filter(|&&e| stabiliser(ops, e) == site)
-            .flat_map(|&e| edge_orbit(ops, e))
-            .collect();
-        let edge = first_edge(&edges);
+    for position in &positions[1..] {
+        let edge = position.first_face();
         let kind = form_type(ops, holohedry, edge);
         assert_eq!(
             kind.edges(),
-            line.multiplicity(),
+            position.multiplicity(),
             "the form of the first edge of a position has its multiplicity"
         );
-        let position = WyckoffPosition::new(
-            letter(i),
-            line.multiplicity(),
-            line.site_symmetry().into(),
-            line.coordinates().into(),
-            notation(edge, hexagonal),
-            stabiliser(ops, edge).into(),
-        );
-        special.push(form(&position, true, kind, *position.miller_indices()));
-        positions.push(position);
+        forms.push(form(position, true, kind, *position.miller_indices()));
     }
-    // The special positions and their forms from the last letter.
-    positions[1..].reverse();
-    special.reverse();
-    forms.extend(special);
-    Rows {
-        positions: positions.into(),
-        forms: forms.into(),
-    }
+    forms.into()
 }
 
-static ROWS: Cache<PlanePointGroup, Box<[Rows]>> = Cache::new();
-
-fn of(setting: Setting<PlanePointGroup>) -> &'static Rows {
-    let all = ROWS.get(setting.key(), |group| {
-        group.settings().iter().map(|&s| rows(s)).collect()
-    });
-    &all[setting.index() - 1]
-}
+static FORMS: Cache<PlanePointGroup, Box<[Box<[CrystalForm<2>]>]>> = Cache::new();
 
 impl Setting<PlanePointGroup> {
-    /// The Wyckoff positions of the directions of the plane, as ITA 2016 Table 3.2.3.1
-    /// (pp. 742–744) prints them: general position first, then by descending letter, each with its
-    /// multiplicity, oriented site-symmetry symbol, coordinate doublets, the first edge of its
-    /// basic form and the operations that fix that edge. The point at the origin, not a direction,
-    /// is left out.
-    ///
-    /// ```
-    /// use symcrys_next::plane::PlanePointGroup;
-    ///
-    /// let positions = PlanePointGroup::_4Mm.default_setting().wyckoff_positions();
-    /// let b = &positions[1];
-    /// assert_eq!((b.letter(), b.multiplicity(), b.site_symmetry()), ('b', 4, "..m"));
-    /// assert_eq!(b.coordinates()[0].to_string(), "x,x");
-    /// assert_eq!(b.miller_indices().to_string(), "1,1");
-    /// ```
-    #[must_use]
-    pub fn wyckoff_positions(self) -> &'static [WyckoffPosition<2>] {
-        &of(self).positions
-    }
-
     /// The edge forms, the crystal forms of a two-dimensional crystal, as ITA 2016 Table 3.2.3.1
     /// (pp. 742–744) prints them: per Wyckoff position, in the order of
     /// [`wyckoff_positions`](Self::wyckoff_positions), the basic form, then a limiting form where
@@ -295,29 +190,10 @@ impl Setting<PlanePointGroup> {
     /// ```
     #[must_use]
     pub fn crystal_forms(self) -> &'static [CrystalForm<2>] {
-        &of(self).forms
-    }
-
-    /// The Wyckoff position of a lattice direction `[uv]` or an edge (hk): the one whose first
-    /// edge has a site symmetry conjugate to that of the direction, decided exactly.
-    ///
-    /// # Errors
-    ///
-    /// As [`site_symmetry`](Self::site_symmetry).
-    ///
-    /// # Panics
-    ///
-    /// Where a site symmetry is that of no position, a fault of the crate.
-    pub fn wyckoff_position<D: Direction<2>>(
-        self,
-        direction: D,
-    ) -> Result<&'static WyckoffPosition<2>> {
-        let site = self.site_symmetry(direction)?.operations;
-        Ok(
-            conjugate_position(self.group(), &site, self.wyckoff_positions()).expect(
-                "every site symmetry of a plane point group is that of one of its positions",
-            ),
-        )
+        let all = FORMS.get(self.key(), |group| {
+            group.settings().iter().map(|&s| forms(s)).collect()
+        });
+        &all[self.index() - 1]
     }
 }
 

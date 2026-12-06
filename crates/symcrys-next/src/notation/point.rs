@@ -4,7 +4,7 @@
 
 use std::fmt;
 
-use crate::analysis::elements::{Element, direction, elements, signature, symmetry_directions};
+use crate::analysis::elements::{Element, direction, elements, signature};
 use crate::catalogue::{
     BlackWhitePointGroup, Cache, CatalogueKey, CrystalClass, CrystalSystem, LatticeAxes,
     MagneticPointGroup, Setting,
@@ -170,7 +170,7 @@ fn class_symbols(class: CrystalClass) -> Symbols {
     Symbols {
         settings,
         key: key(
-            &hermann_mauguin(&default, system, symmetry_directions(system, false)),
+            &hermann_mauguin(&default, system, system.symmetry_directions(false)),
             system,
         )
         .into(),
@@ -290,7 +290,7 @@ fn positions<T: TimeReversal>(
     hermann_mauguin(
         &elements(operations),
         system,
-        symmetry_directions(system, rhombohedral),
+        system.symmetry_directions(rhombohedral),
     )
 }
 

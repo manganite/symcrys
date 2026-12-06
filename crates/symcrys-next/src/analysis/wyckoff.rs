@@ -1,24 +1,26 @@
-//! The Wyckoff positions of the crystal classes for directions (ITA 2016 § 3.2.1.2.2, p. 722: the
-//! directions whose site symmetries are conjugate), computed from the operations of a setting.
+//! The Wyckoff positions of the point groups for directions (ITA 2016 § 3.2.1.2.2, p. 722: the
+//! directions whose site symmetries are conjugate), computed from the operations of a setting in
+//! any dimension: of the crystal classes as ITA 2016 Table 3.2.3.2 prints them, of the plane point
+//! groups as Table 3.2.3.1 prints them.
 //!
-//! The special positions are the orbits of the lines and planes through the origin that are the
-//! fixed space of their stabiliser; multiplicity, oriented site-symmetry symbol, coordinate
-//! triplets and first face follow from them. Where ITA's choice follows no rule, the choice is
-//! named convention data below (`docs/conventions.md`, "Site symmetry and Wyckoff positions of
+//! The special positions are the orbits of the subspaces V through the origin, of a dimension
+//! between 0 and N, that are the fixed space of their stabiliser, V = Fix(Stab(V)); multiplicity,
+//! oriented site-symmetry symbol, coordinates and first face (edge) follow from them. What a family
+//! decides, its symmetry directions and the choices of ITA that follow no rule, the family gives
+//! as data ([`family::Positions`]; `docs/conventions.md`, "Site symmetry and Wyckoff positions of
 //! the point groups"). The point at the origin (letter o) is not a direction and is left out.
 
 use std::convert::Infallible;
 
-use super::elements::symmetry_directions;
 use super::orbits::Direction;
-use crate::catalogue::{Cache, CrystalClass, CrystalSystem, LatticeAxes, Setting};
+use crate::catalogue::{Cache, PointGroupKey, Setting};
 use crate::error::Result;
 use crate::group::{Group, PointLaw, action};
 use crate::lattice::indices::{MillerValues, SymbolicIndices};
-use crate::lattice::{CoordinateTriplet, Coordinates, Hkl};
+use crate::lattice::{Coordinates, Hkl, Uvw};
 use crate::math::normal_form::{nullspace, primitive_echelon};
 use crate::math::{Matrix, Vector};
-use crate::op::{PointOp, TimeReversal};
+use crate::op::{NonMagnetic, PointOp, TimeReversal};
 
 pub(crate) mod plane;
 
@@ -40,25 +42,6 @@ pub struct WyckoffPosition<const N: usize = 3> {
 }
 
 impl<const N: usize> WyckoffPosition<N> {
-    /// A position from the parts its computation gives.
-    pub(super) fn new(
-        letter: char,
-        multiplicity: usize,
-        site_symmetry: Box<str>,
-        coordinates: Box<[Coordinates<N>]>,
-        miller_indices: SymbolicIndices<N>,
-        site_symmetry_operations: Box<[usize]>,
-    ) -> Self {
-        Self {
-            letter,
-            multiplicity,
-            site_symmetry,
-            coordinates,
-            miller_indices,
-            site_symmetry_operations,
-        }
-    }
-
     /// ITA's Wyckoff letter.
     #[must_use]
     pub fn letter(&self) -> char {
@@ -74,8 +57,8 @@ impl<const N: usize> WyckoffPosition<N> {
     /// The oriented site-symmetry symbol (ITA 2016 § 2.1.3.12, p. 163): per set of symmetry
     /// directions one character per orbit of its directions under the site group that carries an
     /// element, in the order of the directions, a dot if none does (`..m`, `4m.m`); `1` for the
-    /// general position; a monoclinic one `2` or `m`, not oriented. In the plane the symbol of the
-    /// position in the symmorphic plane group of the setting (`.m.` in `m`).
+    /// general position; a monoclinic one `2` or `m`, not oriented. In the plane the symbol begins
+    /// with the rotation point, `.` for a direction (`.m.` in `m`).
     #[must_use]
     pub fn site_symmetry(&self) -> &str {
         &self.site_symmetry
@@ -98,116 +81,177 @@ impl<const N: usize> WyckoffPosition<N> {
     }
 
     /// The 0-based indices into the operations of the setting of the site symmetry of the first
-    /// face (edge), for values of h, k, l that keep it in the position (3, 2, 1 for a face; 5, 2 for
-    /// an edge): the identity alone for the general position.
+    /// face (edge), for values of h, k, l that keep it in the position (3, 2, 1; 3, 2 for an edge):
+    /// the identity alone for the general position.
     #[must_use]
     pub fn site_symmetry_operations(&self) -> &[usize] {
         &self.site_symmetry_operations
     }
+
+    /// The first face (edge) with the representative values of its indices: a face of the
+    /// position whose site symmetry is that of the position.
+    pub(crate) fn first_face(&self) -> [i64; N] {
+        self.miller_indices
+            .substitute(representative_values::<N>())
+            .expect("the first face of a position has small indices")
+    }
 }
 
-// Convention data (GUIDE.md §3): where ITA's choice follows no rule. Each entry names the setting
-// by its class and index; where that is not the default setting, a comment gives its short symbol.
+/// What a family of point groups without time reversal gives the computation of its Wyckoff
+/// positions: implemented by the families of the catalogue, with their data.
+pub(crate) trait Family<const N: usize>: PointGroupKey<Operation = PointOp<N>> {
+    /// What the computation needs to know of a setting.
+    fn frame(setting: Setting<Self>) -> Frame<Self, N>;
 
-/// The order of the Wyckoff letters among positions of equal multiplicity and dimension, for which
-/// print states no rule (ITA 2016 § 2.1.3.11 (ii), p. 162: the letter "is merely a coding scheme";
-/// § 3.2.1.2.3, p. 727): the oriented site-symmetry symbols of those positions in letter order.
-const LETTER_ORDER: &[(CrystalClass, usize, &[&str])] = &[
-    (CrystalClass::_222, 1, &["2..", ".2.", "..2"]),
-    (CrystalClass::Mm2, 1, &[".m.", "m.."]),
-    (
-        CrystalClass::Mmm,
-        1,
-        &["2mm", "m2m", "mm2", "m..", ".m.", "..m"],
-    ),
-    (CrystalClass::_422, 1, &["..2", ".2."]),
-    (CrystalClass::_4Mm, 1, &["..m", ".m."]),
-    (
-        CrystalClass::_4OverMmm,
-        1,
-        &["m.m2", "m2m.", "m..", "..m", ".m."],
-    ),
-    (CrystalClass::_622, 1, &[".2.", "..2"]),
-    (CrystalClass::_6Mm, 1, &["..m", ".m."]),
-    // -6m2
-    (CrystalClass::Bar6M2, 1, &[".m.", "m.."]),
-    // -62m
-    (CrystalClass::Bar6M2, 2, &["..m", "m.."]),
-    (
-        CrystalClass::_6OverMmm,
-        1,
-        &["m2m", "mm2", "..m", ".m.", "m.."],
-    ),
-    (CrystalClass::MBar3M, 1, &["m..", "..m"]),
-];
+    /// The convention data of the family.
+    fn conventions() -> Conventions<Self>;
 
-/// The first representatives of the positions where ITA prints another element of the orbit than
-/// the rule gives.
-const FIRST_POINT_EXCEPTIONS: &[(CrystalClass, usize, &[&str])] = &[
-    // 32 and -3m with rhombohedral axes
-    (CrystalClass::_32, 3, &["x,-x,0"]),
-    (CrystalClass::Bar3M, 3, &["x,-x,0"]),
-    (CrystalClass::_6OverMmm, 1, &["x,2x,0", "x,2x,z"]),
-    (CrystalClass::MBar3, 1, &["0,y,z"]),
-    (CrystalClass::_432, 1, &["0,y,y"]),
-    (CrystalClass::Bar43M, 1, &["x,x,z"]),
-    (CrystalClass::MBar3M, 1, &["0,y,y", "0,y,z", "x,x,z"]),
-];
+    /// The operations of a setting as a group.
+    fn group(setting: Setting<Self>) -> &'static Group<PointLaw<N, NonMagnetic>>;
 
-/// The first faces where ITA prints another face of the orbit than the rule gives.
-const FIRST_FACE_EXCEPTIONS: &[(CrystalClass, usize, &[&str])] = &[
-    // 32 and -3m with rhombohedral axes
-    (CrystalClass::_32, 3, &["0,1,-1"]),
-    (CrystalClass::Bar3M, 3, &["0,1,-1"]),
-];
-
-/// The values of h, k, l substituted into a printed face to find its site symmetry: any values
-/// that keep every printed face in its position give the same result, with rhombohedral axes too.
-const REPRESENTATIVE_VALUES: [i64; 3] = [3, 2, 1];
-
-/// A table of convention data: per setting (class and index) a list of symbols or patterns.
-type Table = Vec<(CrystalClass, usize, Vec<&'static str>)>;
-
-/// The convention data of the Wyckoff positions, as the computation takes them: the tests check
-/// that each entry is needed.
-#[derive(Debug, Clone)]
-struct Conventions {
-    letter_order: Table,
-    first_points: Table,
-    first_faces: Table,
+    /// The cache of the positions of the family.
+    fn cache() -> &'static Cache<Self, Box<[Box<[WyckoffPosition<N>]>]>>;
 }
 
-impl Conventions {
-    fn standard() -> Self {
-        let table = |t: &[(CrystalClass, usize, &[&'static str])]| -> Table {
-            t.iter().map(|(c, i, l)| (*c, *i, l.to_vec())).collect()
-        };
-        Self {
-            letter_order: table(LETTER_ORDER),
-            first_points: table(FIRST_POINT_EXCEPTIONS),
-            first_faces: table(FIRST_FACE_EXCEPTIONS),
+pub(crate) mod family {
+    use super::{Family, WyckoffPosition, conjugate_position, positions};
+    use crate::catalogue::{PointGroupKey, Setting};
+    use crate::op::PointOp;
+
+    /// The families of point groups whose settings have Wyckoff positions for directions, in
+    /// dimension N: the crystal classes and the plane point groups.
+    pub trait Positions<const N: usize>: PointGroupKey<Operation = PointOp<N>> {
+        /// The positions of a setting.
+        fn positions_of(setting: Setting<Self>) -> &'static [WyckoffPosition<N>];
+
+        /// The position of a setting whose site symmetry is conjugate to `site`.
+        fn conjugate_of(
+            setting: Setting<Self>,
+            site: &[usize],
+        ) -> Option<&'static WyckoffPosition<N>>;
+    }
+
+    impl<K: Family<N>, const N: usize> Positions<N> for K {
+        fn positions_of(setting: Setting<Self>) -> &'static [WyckoffPosition<N>] {
+            let all = K::cache().get(setting.key(), |key| {
+                let conventions = K::conventions();
+                K::settings_of(key)
+                    .iter()
+                    .map(|&s| positions(s, &conventions))
+                    .collect()
+            });
+            &all[setting.index() - 1]
+        }
+
+        fn conjugate_of(
+            setting: Setting<Self>,
+            site: &[usize],
+        ) -> Option<&'static WyckoffPosition<N>> {
+            conjugate_position(K::group(setting), site, Self::positions_of(setting))
         }
     }
 }
 
-fn listed(table: &Table, s: Setting<CrystalClass>) -> &[&'static str] {
+/// How the oriented site-symmetry symbol of a setting is written.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Symbol<const N: usize> {
+    /// One position per set of symmetry directions of the lattice, in their order (ITA 2016
+    /// Table 2.1.3.1, p. 151), after the rotation point where `rotation_point` (in the plane).
+    Oriented {
+        rotation_point: bool,
+        directions: &'static [&'static [Uvw<N>]],
+    },
+    /// `2` or `m`, not oriented: a monoclinic group.
+    Unoriented,
+}
+
+/// What a family decides of a setting for the computation of its positions.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Frame<K, const N: usize> {
+    /// How the site symmetry is written.
+    pub(crate) symbol: Symbol<N>,
+    /// Whether faces (edges) are written with Bravais–Miller indices: hexagonal axes.
+    pub(crate) bravais_miller: bool,
+    /// Whether the first face of a special position is chosen among the faces of its orbit by
+    /// [`face_rank`] (the hexagonal family), rather than the one the site of the first point fixes.
+    pub(crate) ranked_faces: bool,
+    /// The setting this one is derived from by a change of basis, and the basis P of this one in
+    /// that one (a vector x′ here is P·x′ there); none for a setting ITA prints.
+    pub(crate) derivation: Option<(Setting<K>, Matrix<i64, N>)>,
+}
+
+/// A table of convention data: per setting (key and index) a list of symbols or patterns.
+pub(crate) type Table<K> = Vec<(K, usize, Vec<&'static str>)>;
+
+/// The convention data of the Wyckoff positions of a family, as the computation takes them (GUIDE.md
+/// §3: where ITA's choice follows no rule); the tests check that each entry is needed.
+#[derive(Debug, Clone)]
+pub(crate) struct Conventions<K> {
+    /// The order of the Wyckoff letters among positions of equal multiplicity and dimension, for
+    /// which print states no rule (ITA 2016 § 2.1.3.11 (ii), p. 162: the letter "is merely a
+    /// coding scheme"; § 3.2.1.2.3, p. 727): the oriented site-symmetry symbols of those
+    /// positions in letter order.
+    pub(crate) letter_order: Table<K>,
+    /// The first representatives of the positions where ITA prints another element of the orbit
+    /// than the rule gives.
+    pub(crate) first_points: Table<K>,
+    /// The first faces where ITA prints another face of the orbit than the rule gives.
+    pub(crate) first_faces: Table<K>,
+}
+
+impl<K: Copy> Conventions<K> {
+    /// The tables from their data.
+    pub(crate) fn new(
+        letter_order: &[(K, usize, &[&'static str])],
+        first_points: &[(K, usize, &[&'static str])],
+        first_faces: &[(K, usize, &[&'static str])],
+    ) -> Self {
+        let table = |t: &[(K, usize, &[&'static str])]| -> Table<K> {
+            t.iter().map(|&(k, i, l)| (k, i, l.to_vec())).collect()
+        };
+        Self {
+            letter_order: table(letter_order),
+            first_points: table(first_points),
+            first_faces: table(first_faces),
+        }
+    }
+}
+
+fn listed<K: PointGroupKey>(table: &Table<K>, s: Setting<K>) -> &[&'static str] {
     table
         .iter()
-        .find(|(c, i, _)| *c == s.key() && *i == s.index())
+        .find(|(k, i, _)| *k == s.key() && *i == s.index())
         .map_or(&[], |(_, _, l)| l)
 }
 
-pub(super) type Basis = Vec<[i64; 3]>;
+/// The values of h, k, l substituted into a printed face (edge) to find its site symmetry, the
+/// first N of them: any values that keep every printed face in its position give the same result,
+/// with hexagonal and rhombohedral axes too.
+const REPRESENTATIVE_VALUES: &[i64] = &[3, 2, 1];
 
-pub(super) fn rows(op: &PointOp<3>) -> [[i64; 3]; 3] {
+/// The representative values of N indices.
+fn representative_values<const N: usize>() -> MillerValues {
+    let value = |i: usize| (i < N).then(|| REPRESENTATIVE_VALUES[i]);
+    MillerValues {
+        h: value(0),
+        k: value(1),
+        l: value(2),
+    }
+}
+
+/// Integer vectors of dimension N as rows: a basis of a subspace, or a system of equations.
+type Vectors<const N: usize> = Vec<[i64; N]>;
+
+/// The matrix W of a point operation as its rows.
+pub(super) fn rows<const N: usize>(op: &PointOp<N>) -> [[i64; N]; N] {
     *op.linear_part().rows()
 }
 
-/// The entries of the operations and vectors of a class are small: no product overflows.
-pub(super) const SMALL: &str = "the operations and subspaces of a class have small entries";
+/// The entries of the operations and vectors of a point group are small: no product overflows.
+pub(super) const SMALL: &str = "the operations and subspaces of a point group have small entries";
 
 /// W·v.
-fn apply(w: &[[i64; 3]; 3], v: [i64; 3]) -> [i64; 3] {
+fn apply<const N: usize>(w: &[[i64; N]; N], v: [i64; N]) -> [i64; N] {
     *Matrix::new(*w)
         .checked_apply(&Vector::new(v))
         .expect(SMALL)
@@ -215,7 +259,7 @@ fn apply(w: &[[i64; 3]; 3], v: [i64; 3]) -> [i64; 3] {
 }
 
 /// h·W: a face (a row) carried by the transpose; over a group the same set as h·W⁻¹.
-pub(super) fn apply_to_face(w: &[[i64; 3]; 3], h: [i64; 3]) -> [i64; 3] {
+pub(super) fn apply_to_face<const N: usize>(w: &[[i64; N]; N], h: [i64; N]) -> [i64; N] {
     *Matrix::new(*w)
         .transpose()
         .checked_apply(&Vector::new(h))
@@ -223,45 +267,39 @@ pub(super) fn apply_to_face(w: &[[i64; 3]; 3], h: [i64; 3]) -> [i64; 3] {
         .components()
 }
 
-/// Whether the setting writes faces with Bravais–Miller indices: hexagonal axes.
-pub(super) fn bravais_miller(setting: Setting<CrystalClass>) -> bool {
-    matches!(
-        setting.key().crystal_system(),
-        CrystalSystem::Trigonal | CrystalSystem::Hexagonal
-    ) && setting.axes() != Some(LatticeAxes::Rhombohedral)
-}
-
-fn minus_identity(w: &[[i64; 3]; 3]) -> Vec<[i64; 3]> {
-    (0..3)
+/// The rows of W − I.
+fn minus_identity<const N: usize>(w: &[[i64; N]; N]) -> Vectors<N> {
+    (0..N)
         .map(|i| std::array::from_fn(|j| w[i][j] - i64::from(i == j)))
         .collect()
 }
 
-fn transpose_minus_identity(w: &[[i64; 3]; 3]) -> Vec<[i64; 3]> {
-    (0..3)
+/// The rows of Wᵀ − I.
+fn transpose_minus_identity<const N: usize>(w: &[[i64; N]; N]) -> Vectors<N> {
+    (0..N)
         .map(|i| std::array::from_fn(|j| w[j][i] - i64::from(i == j)))
         .collect()
 }
 
 /// The canonical form of a subspace, its reduced echelon form.
-pub(super) fn key(basis: &[[i64; 3]]) -> Basis {
+pub(super) fn key<const N: usize>(basis: &[[i64; N]]) -> Vectors<N> {
     primitive_echelon(basis).0
 }
 
 /// The indices of the operations that fix every vector of a basis.
-fn stabiliser(ops: &[[[i64; 3]; 3]], basis: &[[i64; 3]]) -> Vec<usize> {
+fn stabiliser<const N: usize>(ops: &[[[i64; N]; N]], basis: &[[i64; N]]) -> Vec<usize> {
     let Ok(h) = action::stabiliser(ops, |w| {
         Ok::<_, Infallible>(basis.iter().all(|&v| apply(w, v) == v))
     });
     h
 }
 
-/// The orbit of a subspace, each once, in the order the operations reach it, by canonical form.
-pub(super) fn orbit(
-    ops: &[[[i64; 3]; 3]],
-    basis: &[[i64; 3]],
-    image: fn(&[[i64; 3]; 3], [i64; 3]) -> [i64; 3],
-) -> Vec<Basis> {
+/// The orbit of a subspace, each once, in the order the operations reach them, by canonical form.
+pub(super) fn orbit<const N: usize>(
+    ops: &[[[i64; N]; N]],
+    basis: &[[i64; N]],
+    image: fn(&[[i64; N]; N], [i64; N]) -> [i64; N],
+) -> Vec<Vectors<N>> {
     let Ok(out) = action::images(ops, |w| {
         Ok::<_, Infallible>(key(&basis.iter().map(|&v| image(w, v)).collect::<Vec<_>>()))
     });
@@ -272,7 +310,7 @@ pub(super) fn orbit(
 /// echelon form, the smallest greatest coefficient, then the fewest negative coefficients, then
 /// the fewest non-zero ones, then the earliest pivots, then the greatest coefficients in reading
 /// order.
-pub(super) fn point_rank(basis: &[[i64; 3]]) -> Vec<i64> {
+pub(super) fn point_rank<const N: usize>(basis: &[[i64; N]]) -> Vec<i64> {
     let (rows, pivots) = primitive_echelon(basis);
     let flat: Vec<i64> = rows.iter().flatten().copied().collect();
     let mut rank = vec![
@@ -287,7 +325,7 @@ pub(super) fn point_rank(basis: &[[i64; 3]]) -> Vec<i64> {
 
 /// The order of the rule for faces with hexagonal or rhombohedral axes: the smallest greatest
 /// coefficient, then the greatest coefficients in reading order.
-pub(super) fn face_rank(basis: &[[i64; 3]]) -> Vec<i64> {
+pub(super) fn face_rank<const N: usize>(basis: &[[i64; N]]) -> Vec<i64> {
     let flat: Vec<i64> = primitive_echelon(basis)
         .0
         .iter()
@@ -299,33 +337,37 @@ pub(super) fn face_rank(basis: &[[i64; 3]]) -> Vec<i64> {
     rank
 }
 
-/// The span of a printed pattern (`x,2x,z`, `0,1,-1`): the columns of its triplet, or the vector.
-fn pattern_span(pattern: &str) -> Basis {
+/// The span of a printed pattern (`x,2x,z`, `0,1,-1`): the columns of its coordinates, or the
+/// vector.
+fn pattern_span<const N: usize>(pattern: &str) -> Vectors<N> {
     // A vector such as `0,1,-1` reads as constant terms: it is no pattern of parameters.
-    if let Ok(t) = pattern.parse::<CoordinateTriplet>()
+    if let Ok(t) = pattern.parse::<Coordinates<N>>()
         && t.constant.components().iter().all(|c| c.is_zero())
     {
         let m = t.linear.rows();
-        return (0..3)
-            .map(|j| [m[0][j], m[1][j], m[2][j]])
-            .filter(|v| v != &[0, 0, 0])
+        return (0..N)
+            .map(|j| std::array::from_fn(|i| m[i][j]))
+            .filter(|v: &[i64; N]| v.iter().any(|&x| x != 0))
             .collect();
     }
     let v: Vec<i64> = pattern
         .split(',')
         .map(|x| x.parse().expect("convention data are numbers"))
         .collect();
-    vec![[v[0], v[1], v[2]]]
+    vec![
+        v.try_into()
+            .expect("a vector of convention data has N components"),
+    ]
 }
 
 /// The coordinate matrix of a subspace from its echelon form: column p (a pivot) holds the row with
 /// pivot p, so that the coordinates are linear in the parameters named after the pivots.
-fn coordinate_matrix(basis: &[[i64; 3]]) -> [[i64; 3]; 3] {
+fn coordinate_matrix<const N: usize>(basis: &[[i64; N]]) -> [[i64; N]; N] {
     let (rows, pivots) = primitive_echelon(basis);
-    let mut m = [[0; 3]; 3];
+    let mut m = [[0; N]; N];
     for (row, &p) in rows.iter().zip(&pivots) {
-        for i in 0..3 {
-            m[i][p] = row[i];
+        for (i, &x) in row.iter().enumerate() {
+            m[i][p] = x;
         }
     }
     m
@@ -333,11 +375,12 @@ fn coordinate_matrix(basis: &[[i64; 3]]) -> [[i64; 3]; 3] {
 
 /// A face as ITA writes it: numbers for a single face, otherwise the indices as linear forms in
 /// the parameters named after the pivots (h, k, l), a sum with its positive terms first (`2k-h`);
-/// with hexagonal axes Bravais–Miller indices, `i` where it is −h − k of two parameters.
-pub(super) fn format_face(basis: &[[i64; 3]], bravais_miller: bool) -> String {
+/// with hexagonal axes Bravais–Miller indices, the third i, `i` where it is −h − k of two
+/// parameters.
+pub(super) fn format_face<const N: usize>(basis: &[[i64; N]], bravais_miller: bool) -> String {
     let (rows, pivots) = primitive_echelon(basis);
     let names = ['h', 'k', 'l'];
-    let components: Vec<Vec<i64>> = (0..3)
+    let components: Vec<Vec<i64>> = (0..N)
         .map(|j| rows.iter().map(|r| r[j]).collect())
         .collect();
     let single = rows.len() == 1;
@@ -366,33 +409,34 @@ pub(super) fn format_face(basis: &[[i64; 3]], bravais_miller: bool) -> String {
         if s.is_empty() { "0".to_string() } else { s }
     };
     let text = |c: &[i64]| if single { c[0].to_string() } else { linear(c) };
-    let out: Vec<String> = components.iter().map(|c| text(c)).collect();
-    if !bravais_miller {
-        return out.join(",");
+    let mut out: Vec<String> = components.iter().map(|c| text(c)).collect();
+    if bravais_miller {
+        let i: Vec<i64> = components[0]
+            .iter()
+            .zip(&components[1])
+            .map(|(a, b)| -(a + b))
+            .collect();
+        let both = !single
+            && pivots.first() == Some(&0)
+            && pivots.get(1) == Some(&1)
+            && i[0] == -1
+            && i[1] == -1
+            && i[2..].iter().all(|&c| c == 0);
+        out.insert(2, if both { "i".to_string() } else { text(&i) });
     }
-    let i: Vec<i64> = components[0]
-        .iter()
-        .zip(&components[1])
-        .map(|(a, b)| -(a + b))
-        .collect();
-    let both = !single
-        && pivots.first() == Some(&0)
-        && pivots.get(1) == Some(&1)
-        && i[0] == -1
-        && i[1] == -1
-        && i[2..].iter().all(|&c| c == 0);
-    let third = if both { "i".to_string() } else { text(&i) };
-    [out[0].clone(), out[1].clone(), third, out[2].clone()].join(",")
+    out.join(",")
+}
+
+/// det W.
+fn det<const N: usize>(w: &[[i64; N]; N]) -> i64 {
+    Matrix::new(*w)
+        .det()
+        .expect("an operation of a point group has determinant ±1")
 }
 
 /// The character of a symmetry direction in an oriented symbol: the order of the rotations about
-/// it in the site group, `m` for a reflection normal to it, or none.
-fn direction_character(site: &[[[i64; 3]; 3]], d: [i64; 3]) -> String {
-    let det = |w: &[[i64; 3]; 3]| {
-        Matrix::new(*w)
-            .det()
-            .expect("an operation of a class has determinant ±1")
-    };
+/// it in the site group, `m` for a reflection that reverses it, or none.
+fn direction_character<const N: usize>(site: &[[[i64; N]; N]], d: [i64; N]) -> String {
     let Ok(rotations) = action::stabiliser(site, |w| {
         Ok::<_, Infallible>(det(w) == 1 && apply(w, d) == d)
     });
@@ -409,60 +453,66 @@ fn direction_character(site: &[[[i64; 3]; 3]], d: [i64; 3]) -> String {
     }
 }
 
-/// The oriented site-symmetry symbol of a site group in a setting.
-fn oriented_symbol(setting: Setting<CrystalClass>, site: &[[[i64; 3]; 3]]) -> String {
+/// The oriented site-symmetry symbol of a site group.
+fn oriented_symbol<const N: usize>(symbol: Symbol<N>, site: &[[[i64; N]; N]]) -> String {
     if site.len() == 1 {
         return "1".to_string();
     }
-    let system = setting.key().crystal_system();
-    if system == CrystalSystem::Monoclinic {
-        let identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
-        let w = site
-            .iter()
-            .find(|w| **w != identity)
-            .expect("a site group of order 2");
-        return if Matrix::new(*w).trace().expect(SMALL) == -1 {
-            "2"
-        } else {
-            "m"
+    let (rotation_point, directions) = match symbol {
+        Symbol::Unoriented => {
+            let identity: [[i64; N]; N] =
+                std::array::from_fn(|i| std::array::from_fn(|j| i64::from(i == j)));
+            let w = site
+                .iter()
+                .find(|w| **w != identity)
+                .expect("a site group of order 2");
+            return if det(w) == 1 { "2" } else { "m" }.to_string();
         }
-        .to_string();
+        Symbol::Oriented {
+            rotation_point,
+            directions,
+        } => (rotation_point, directions),
+    };
+    let mut symbol = String::new();
+    if rotation_point {
+        // The rotations about the point: a rotation of the plane fixes no direction but the zero.
+        let n = site.iter().filter(|w| det(w) == 1).count();
+        symbol.push_str(&if n >= 2 {
+            n.to_string()
+        } else {
+            ".".to_string()
+        });
     }
-    let parallel = |a: [i64; 3], b: [i64; 3]| key(&[a]) == key(&[b]);
-    symmetry_directions(system, setting.axes() == Some(LatticeAxes::Rhombohedral))
-        .iter()
-        .map(|set| {
-            let mut seen: Vec<[i64; 3]> = Vec::new();
-            let mut chars = String::new();
-            for d in set.iter().map(|d| d.0) {
-                if seen.iter().any(|&x| parallel(x, d)) {
-                    continue;
-                }
-                seen.extend(site.iter().map(|w| apply(w, d)));
-                chars.push_str(&direction_character(site, d));
+    let parallel = |a: [i64; N], b: [i64; N]| key(&[a]) == key(&[b]);
+    for set in directions {
+        let mut seen: Vectors<N> = Vec::new();
+        let mut chars = String::new();
+        for d in set.iter().map(|d| d.0) {
+            if seen.iter().any(|&x| parallel(x, d)) {
+                continue;
             }
-            if chars.is_empty() {
-                ".".to_string()
-            } else {
-                chars
-            }
-        })
-        .collect()
+            seen.extend(site.iter().map(|w| apply(w, d)));
+            chars.push_str(&direction_character(site, d));
+        }
+        symbol.push_str(if chars.is_empty() { "." } else { &chars });
+    }
+    symbol
 }
 
-/// A special position: the orbit of a line or plane through the origin.
-struct Special {
+/// A special position: the orbit of a subspace through the origin.
+struct Special<const N: usize> {
     dimension: usize,
     multiplicity: usize,
-    orbit: Vec<Basis>,
+    orbit: Vec<Vectors<N>>,
 }
 
-/// The special positions: orbits of the subspaces V of dimension 1 or 2 with V = Fix(stab(V)).
-fn special_positions(ops: &[[[i64; 3]; 3]]) -> Vec<Special> {
-    let mut candidates: Vec<(Basis, Vec<[i64; 3]>)> = Vec::new();
-    let add = |equations: Vec<[i64; 3]>, candidates: &mut Vec<(Basis, Vec<[i64; 3]>)>| {
+/// The special positions: orbits of the subspaces V of a dimension between 0 and N with
+/// V = Fix(Stab(V)).
+fn special_positions<const N: usize>(ops: &[[[i64; N]; N]]) -> Vec<Special<N>> {
+    let mut candidates: Vec<(Vectors<N>, Vectors<N>)> = Vec::new();
+    let add = |equations: Vectors<N>, candidates: &mut Vec<(Vectors<N>, Vectors<N>)>| {
         let basis = nullspace(&equations);
-        if basis.is_empty() || basis.len() == 3 {
+        if basis.is_empty() || basis.len() == N {
             return;
         }
         let k = key(&basis);
@@ -476,7 +526,7 @@ fn special_positions(ops: &[[[i64; 3]; 3]]) -> Vec<Special> {
     // Intersections, until no new subspace appears.
     loop {
         let before = candidates.len();
-        let list: Vec<Vec<[i64; 3]>> = candidates.iter().map(|(_, e)| e.clone()).collect();
+        let list: Vec<Vectors<N>> = candidates.iter().map(|(_, e)| e.clone()).collect();
         for i in 0..list.len() {
             for j in i + 1..list.len() {
                 add([list[i].clone(), list[j].clone()].concat(), &mut candidates);
@@ -487,13 +537,13 @@ fn special_positions(ops: &[[[i64; 3]; 3]]) -> Vec<Special> {
         }
     }
     let mut positions = Vec::new();
-    let mut done: Vec<Basis> = Vec::new();
+    let mut done: Vec<Vectors<N>> = Vec::new();
     for (k, _) in &candidates {
         if done.contains(k) {
             continue;
         }
         let stab = stabiliser(ops, k);
-        let equations: Vec<[i64; 3]> = stab.iter().flat_map(|&i| minus_identity(&ops[i])).collect();
+        let equations: Vectors<N> = stab.iter().flat_map(|&i| minus_identity(&ops[i])).collect();
         if key(&nullspace(&equations)) != *k {
             continue;
         }
@@ -509,32 +559,33 @@ fn special_positions(ops: &[[[i64; 3]; 3]]) -> Vec<Special> {
 }
 
 /// A special position of a setting with what the row of print needs.
-struct Row {
+struct Row<const N: usize> {
     multiplicity: usize,
     dimension: usize,
     site_symmetry: String,
-    coordinates: Vec<CoordinateTriplet>,
+    coordinates: Vec<Coordinates<N>>,
     face: String,
-    first: Basis,
-    orbit: Vec<Basis>,
+    first: Vectors<N>,
+    orbit: Vec<Vectors<N>>,
 }
 
 /// The special positions of a setting in letter order, letter a first.
-fn special_rows(setting: Setting<CrystalClass>, conventions: &Conventions) -> Vec<Row> {
-    let ops: Vec<[[i64; 3]; 3]> = setting.operations().iter().map(rows).collect();
-    let system = setting.key().crystal_system();
-    let hexagonal_family = matches!(system, CrystalSystem::Trigonal | CrystalSystem::Hexagonal);
-    let bravais_miller = bravais_miller(setting);
-    let point_exceptions: Vec<Basis> = listed(&conventions.first_points, setting)
+fn special_rows<K, const N: usize>(setting: Setting<K>, conventions: &Conventions<K>) -> Vec<Row<N>>
+where
+    K: Family<N>,
+{
+    let ops: Vec<[[i64; N]; N]> = setting.operations().iter().map(rows).collect();
+    let frame = K::frame(setting);
+    let point_exceptions: Vec<Vectors<N>> = listed(&conventions.first_points, setting)
         .iter()
         .map(|p| key(&pattern_span(p)))
         .collect();
-    let face_exceptions: Vec<Basis> = listed(&conventions.first_faces, setting)
+    let face_exceptions: Vec<Vectors<N>> = listed(&conventions.first_faces, setting)
         .iter()
         .map(|p| key(&pattern_span(p)))
         .collect();
     let mut used = 0;
-    let mut rows: Vec<Row> = special_positions(&ops)
+    let mut rows: Vec<Row<N>> = special_positions(&ops)
         .into_iter()
         .map(|p| {
             let listed = p
@@ -553,14 +604,13 @@ fn special_rows(setting: Setting<CrystalClass>, conventions: &Conventions) -> Ve
             let m = coordinate_matrix(&first);
             let Ok(coordinates) = action::images(&ops, |w| {
                 let image = Matrix::new(*w).checked_mul(&Matrix::new(m)).expect(SMALL);
-                let t = CoordinateTriplet::from_linear(image);
-                Ok::<_, Infallible>(t)
+                Ok::<_, Infallible>(Coordinates::from_linear(image))
             });
-            let site: Vec<[[i64; 3]; 3]> =
+            let site: Vec<[[i64; N]; N]> =
                 stabiliser(&ops, &first).iter().map(|&i| ops[i]).collect();
-            let equations: Vec<[i64; 3]> = site.iter().flat_map(transpose_minus_identity).collect();
+            let equations: Vectors<N> = site.iter().flat_map(transpose_minus_identity).collect();
             let mut face = nullspace(&equations);
-            if hexagonal_family {
+            if frame.ranked_faces {
                 let faces = orbit(&ops, &face, apply_to_face);
                 let listed_face = faces.iter().find(|f| face_exceptions.contains(f)).cloned();
                 used += usize::from(listed_face.is_some());
@@ -575,9 +625,9 @@ fn special_rows(setting: Setting<CrystalClass>, conventions: &Conventions) -> Ve
             Row {
                 multiplicity: p.multiplicity,
                 dimension: p.dimension,
-                site_symmetry: oriented_symbol(setting, &site),
+                site_symmetry: oriented_symbol(frame.symbol, &site),
                 coordinates,
-                face: format_face(&face, bravais_miller),
+                face: format_face(&face, frame.bravais_miller),
                 first,
                 orbit: p.orbit,
             }
@@ -588,7 +638,7 @@ fn special_rows(setting: Setting<CrystalClass>, conventions: &Conventions) -> Ve
         point_exceptions.len() + face_exceptions.len(),
         "every first representative listed is in an orbit"
     );
-    let tie = letter_tie(setting, conventions);
+    let tie = letter_tie(setting, frame.derivation, conventions);
     rows.sort_by_key(|r| (r.multiplicity, r.dimension, tie(r)));
     for pair in rows.windows(2) {
         let (a, b) = (&pair[0], &pair[1]);
@@ -604,30 +654,34 @@ fn special_rows(setting: Setting<CrystalClass>, conventions: &Conventions) -> Ve
     rows
 }
 
-/// The order of the letters among positions of equal multiplicity and dimension: by
-/// `LETTER_ORDER`; in a setting derived from a printed one by a change of basis P, by the letter of
-/// the position of the printed setting that P carries onto it (a vector x′ of the setting is P·x′ in
-/// the printed one, ITA 2016 eq. (1.5.1.4), p. 76), so that a position keeps its letter. A position
-/// without a place in the order gives −1.
-fn letter_tie<'a>(
-    setting: Setting<CrystalClass>,
-    conventions: &'a Conventions,
-) -> Box<dyn Fn(&Row) -> i64 + 'a> {
+/// The order of the letters among positions of equal multiplicity and dimension: by the letter
+/// order of the convention data; in a setting derived from a printed one by a change of basis P,
+/// by the letter of the position of the printed setting that P carries onto it (a vector x′ of the
+/// setting is P·x′ in the printed one, ITA 2016 eq. (1.5.1.4), p. 76), so that a position keeps
+/// its letter. A position without a place in the order gives −1.
+fn letter_tie<'a, K, const N: usize>(
+    setting: Setting<K>,
+    derivation: Option<(Setting<K>, Matrix<i64, N>)>,
+    conventions: &'a Conventions<K>,
+) -> Box<dyn Fn(&Row<N>) -> i64 + 'a>
+where
+    K: Family<N>,
+{
     let place =
         |found: Option<usize>| found.map_or(-1, |i| i64::try_from(i).expect("few positions"));
-    match setting.derivation() {
+    match derivation {
         None => {
             let order = listed(&conventions.letter_order, setting);
             Box::new(move |row| place(order.iter().position(|s| *s == row.site_symmetry)))
         }
         Some((from, basis)) => {
-            let printed: Vec<Basis> = special_rows(from, conventions)
+            let printed: Vec<Vectors<N>> = special_rows(from, conventions)
                 .into_iter()
                 .map(|r| r.first)
                 .collect();
             let p = *basis.rows();
             Box::new(move |row| {
-                let carried: Vec<Basis> = row
+                let carried: Vec<Vectors<N>> = row
                     .orbit
                     .iter()
                     .map(|v| key(&v.iter().map(|&x| apply(&p, x)).collect::<Vec<_>>()))
@@ -639,25 +693,29 @@ fn letter_tie<'a>(
 }
 
 /// The Wyckoff positions of a setting, general position first, then by descending letter.
-fn positions(setting: Setting<CrystalClass>, conventions: &Conventions) -> Box<[WyckoffPosition]> {
+fn positions<K, const N: usize>(
+    setting: Setting<K>,
+    conventions: &Conventions<K>,
+) -> Box<[WyckoffPosition<N>]>
+where
+    K: Family<N>,
+{
     let ops = setting.operations();
-    let bravais_miller = bravais_miller(setting);
-    let [h, k, l] = REPRESENTATIVE_VALUES;
-    let values = MillerValues {
-        h: Some(h),
-        k: Some(k),
-        l: Some(l),
-    };
+    let frame = K::frame(setting);
+    let values = representative_values::<N>();
     let special = special_rows(setting, conventions);
     let letters: Vec<char> = ('a'..='z').collect();
+    let every: Vectors<N> = (0..N)
+        .map(|i| std::array::from_fn(|j| i64::from(i == j)))
+        .collect();
     let general = (
         letters[special.len()],
         ops.len(),
         "1".to_string(),
         ops.iter()
-            .map(|op| CoordinateTriplet::from_linear(*op.linear_part()))
+            .map(|op| Coordinates::from_linear(*op.linear_part()))
             .collect::<Vec<_>>(),
-        if bravais_miller { "h,k,i,l" } else { "h,k,l" }.to_string(),
+        format_face(&every, frame.bravais_miller),
     );
     let rows =
         std::iter::once(general).chain(special.into_iter().enumerate().rev().map(|(i, r)| {
@@ -670,7 +728,7 @@ fn positions(setting: Setting<CrystalClass>, conventions: &Conventions) -> Box<[
             )
         }));
     rows.map(|(letter, multiplicity, site, coordinates, face)| {
-        let miller: SymbolicIndices = face.parse().expect("a face of print reads back");
+        let miller: SymbolicIndices<N> = face.parse().expect("a face of print reads back");
         let numbers = miller
             .substitute(values)
             .expect("the representative values give a face");
@@ -693,30 +751,34 @@ fn positions(setting: Setting<CrystalClass>, conventions: &Conventions) -> Box<[
     .collect()
 }
 
-static POSITIONS: Cache<CrystalClass, Box<[Box<[WyckoffPosition]>]>> = Cache::new();
-
-impl Setting<CrystalClass> {
-    /// The Wyckoff positions for directions, as ITA 2016 Table 3.2.3.2 (pp. 745–769) prints them:
-    /// general position first, then by descending letter; letters by multiplicity ascending, then
-    /// fewer free parameters, then the convention data where neither decides. The point at the
-    /// origin, not a direction, is left out. A setting ITA does not print (`mm2` settings 2 and 3,
-    /// monoclinic unique axis a) has the positions of the setting it is derived from carried into
-    /// its frame, each with the letter it has there.
+impl<K: PointGroupKey> Setting<K> {
+    /// The Wyckoff positions for directions of a point group without time reversal: of a crystal
+    /// class as ITA 2016 Table 3.2.3.2 (pp. 745–769) prints them, of a plane point group as Table
+    /// 3.2.3.1 (pp. 742–744) prints them. General position first, then by descending letter;
+    /// letters by multiplicity ascending, then fewer free parameters, then the convention data
+    /// where neither decides. The point at the origin, not a direction, is left out. A setting ITA
+    /// does not print (`mm2` settings 2 and 3, monoclinic unique axis a) has the positions of the
+    /// setting it is derived from carried into its frame, each with the letter it has there.
+    ///
+    /// ```
+    /// use symcrys_next::plane::PlanePointGroup;
+    ///
+    /// let positions = PlanePointGroup::_4Mm.default_setting().wyckoff_positions();
+    /// let b = &positions[1];
+    /// assert_eq!((b.letter(), b.multiplicity(), b.site_symmetry()), ('b', 4, "..m"));
+    /// assert_eq!(b.coordinates()[0].to_string(), "x,x");
+    /// assert_eq!(b.miller_indices().to_string(), "1,1");
+    /// ```
     #[must_use]
-    pub fn wyckoff_positions(self) -> &'static [WyckoffPosition] {
-        let all = POSITIONS.get(self.key(), |class| {
-            let conventions = Conventions::standard();
-            class
-                .settings()
-                .iter()
-                .map(|&s| positions(s, &conventions))
-                .collect()
-        });
-        &all[self.index() - 1]
+    pub fn wyckoff_positions<const N: usize>(self) -> &'static [WyckoffPosition<N>]
+    where
+        K: family::Positions<N>,
+    {
+        K::positions_of(self)
     }
 
-    /// The Wyckoff position of a lattice direction or a face: the one whose first face has a site
-    /// symmetry conjugate to that of the direction, decided exactly.
+    /// The Wyckoff position of a lattice direction or a face (an edge in the plane): the one whose
+    /// first face has a site symmetry conjugate to that of the direction, decided exactly.
     ///
     /// # Errors
     ///
@@ -725,12 +787,16 @@ impl Setting<CrystalClass> {
     /// # Panics
     ///
     /// Where a site symmetry is that of no position, a fault of the crate.
-    pub fn wyckoff_position<D: Direction>(self, direction: D) -> Result<&'static WyckoffPosition> {
+    pub fn wyckoff_position<const N: usize, D: Direction<N>>(
+        self,
+        direction: D,
+    ) -> Result<&'static WyckoffPosition<N>>
+    where
+        K: family::Positions<N>,
+    {
         let site = self.site_symmetry(direction)?.operations;
-        Ok(
-            conjugate_position(self.group(), &site, self.wyckoff_positions())
-                .expect("every site symmetry of a class is that of one of its positions"),
-        )
+        Ok(K::conjugate_of(self, &site)
+            .expect("every site symmetry of a point group is that of one of its positions"))
     }
 }
 
