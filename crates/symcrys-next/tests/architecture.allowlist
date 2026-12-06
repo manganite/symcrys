@@ -109,7 +109,7 @@ fixed-dimension catalogue/plane.rs permanent the plane groups and the plane poin
     fn translation(t: [data::Fraction; 2]) -> Vector<Rational, 2> {
 
 fixed-dimension catalogue/plane/data.rs permanent the selected generators, centrings and asymmetric units of the plane groups and the selected generators of the plane point groups, of two dimensions (data)
-    pub(super) const fn plane_point_group(group: PlanePointGroup) -> &'static [&'static [Matrix<i64, 2>]] {
+    ) -> &'static [&'static [Matrix<i64, 2>]] {
     pub(super) linear: Matrix<i64, 2>,
     pub(super) translation: [Fraction; 2],
     pub(super) type Bound = [i64; 3];

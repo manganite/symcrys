@@ -68,12 +68,12 @@ fn a_basis_vector_is_told_by_its_index_and_no_other_vector_is_one() {
 }
 
 /// The properties a setting decides are those of the default setting of its group.
-fn every_setting_agrees_with_its_default<K, const N: usize, S: PartialEq + std::fmt::Debug>(
+fn every_setting_agrees_with_its_default<K, const N: usize, S>(
     rules: &[(Requirement, S)],
     of_key: impl Fn(K) -> (S, bool, bool, bool),
 ) where
     K: PointGroupKey<Operation = PointOp<N>>,
-    S: Copy,
+    S: Copy + PartialEq + std::fmt::Debug,
 {
     for &key in K::ALL {
         for &setting in K::settings_of(key) {
