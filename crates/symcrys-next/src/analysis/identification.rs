@@ -192,7 +192,6 @@ impl AffineGroup<2> {
     /// or with the axes of a rectangular cell exchanged.
     pub fn plane_group(&self) -> Result<AffineIdentified<PlaneGroup, 2>> {
         let elements = self.reduced_operations();
-        let linear = linear_parts(elements);
         let point = self.point_group();
         let rectangular = matches!(point.key(), PlanePointGroup::M | PlanePointGroup::_2Mm);
         let half = Rational::new(1, 2).expect(DATA);
@@ -214,9 +213,7 @@ impl AffineGroup<2> {
                 index,
             }));
         }
-        let along_b = Matrix::new(MIRROR_NORMAL_B);
         let oriented = point.setting().is_some()
-            || (point.key() == PlanePointGroup::M && linear.contains(&along_b))
             || matches!(point.key(), PlanePointGroup::_1 | PlanePointGroup::_2);
         if !oriented {
             return Err(Error::NotConventional(ConventionalDefect::LinearParts));

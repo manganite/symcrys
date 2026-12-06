@@ -8,7 +8,8 @@
 //! parts of ITA's selected generators of a symmorphic plane group with a primitive lattice, so that
 //! it is the group of the linear parts of that plane group, and the point group of a plane group
 //! is the set of its linear parts; its settings follow those plane groups in ITA's order (`3m`:
-//! `p3m1`, then `p31m`).
+//! `p3m1`, then `p31m`). The setting `11m` of `m`, with the reflection x, −y, is that of the frieze
+//! groups `p11m` and `p11g`; no plane group has it.
 
 #![allow(clippy::used_underscore_items)]
 
@@ -17,7 +18,8 @@ mod data;
 mod positions;
 
 use super::point_group::{
-    self, PointGroupKey, PointSetting, Properties, Requirement, linear_parts, same_set, with_centre,
+    self, PointGroupKey, PointSetting, Properties, Requirement, linear_parts, same_set,
+    setting_with, with_centre,
 };
 use super::{Cache, CatalogueKey, Setting, sealed, select};
 use crate::error::Result;
@@ -368,9 +370,12 @@ impl PlanePointGroup {
     }
 
     /// The settings, in the order of their indices: one per symmorphic plane group with a primitive
-    /// lattice whose linear parts are the group, in ITA's order of the plane groups. `3m` has two,
-    /// `3m1` (the default, after `p3m1`) and `31m` (after `p31m`), the two orientations ITA prints
-    /// (ITA 2016 Chapter 3.2, p. 721, item (d)); the others one.
+    /// lattice whose linear parts are the group, in ITA's order of the plane groups, then for `m`
+    /// that of the frieze groups with the reflection x, −y. `3m` has two, `3m1` (the default, after
+    /// `p3m1`) and `31m` (after `p31m`), the two orientations ITA prints (ITA 2016 Chapter 3.2,
+    /// p. 721, item (d)). `m` has two, `m` (the default, after `pm`, with the reflection −x, y) and
+    /// `11m` (with the reflection x, −y, that of the frieze groups `p11m` and `p11g`, ITC Vol. E,
+    /// 2nd ed. (2010), pp. 35–36); the others one.
     #[must_use]
     pub fn settings(self) -> &'static [Setting<Self>] {
         &self.entry().settings
@@ -500,11 +505,7 @@ impl Relations {
     fn new(key: PlaneGroup) -> Self {
         let operations = key.default_setting().operations();
         let linear = linear_parts(operations.iter().map(|op| *op.linear_part()));
-        let point_group = PlanePointGroup::ALL
-            .iter()
-            .flat_map(|g| g.settings())
-            .copied()
-            .find(|s| same_set(s.operations().iter().map(PointOp::linear_part), &linear))
+        let point_group = setting_with(&linear)
             .expect("the linear parts of a plane group are a plane point group in a setting");
         let laue = with_centre(&linear);
         let centred = key.bravais_lattice().is_centred();
@@ -557,34 +558,6 @@ impl PointEntry {
             properties: Properties::of(&groups[0], SYSTEMS),
             settings,
             groups,
-        }
-    }
-}
-
-/// The plane point group of a group of linear parts, told by its order and whether it holds a
-/// reflection: a group without one is the cyclic group of its rotations, written by their order
-/// (`4`); a group with one is the dihedral group of rotations of half its order, written `m` for
-/// the reflection alone and with `mm` after the order otherwise, `3m` where the threefold rotation
-/// leaves one set of mirror lines (`4mm`, `3m`).
-///
-/// # Panics
-///
-/// Where the linear parts are no plane point group, a fault of the crate's data.
-pub(super) fn point_group_of(linear: &[Matrix<i64, 2>]) -> PlanePointGroup {
-    let reflection = linear.iter().any(|w| w.det() == Ok(-1));
-    match (linear.len(), reflection) {
-        (1, false) => PlanePointGroup::_1,
-        (2, false) => PlanePointGroup::_2,
-        (2, true) => PlanePointGroup::M,
-        (4, true) => PlanePointGroup::_2Mm,
-        (4, false) => PlanePointGroup::_4,
-        (8, true) => PlanePointGroup::_4Mm,
-        (3, false) => PlanePointGroup::_3,
-        (6, true) => PlanePointGroup::_3M,
-        (6, false) => PlanePointGroup::_6,
-        (12, true) => PlanePointGroup::_6Mm,
-        (order, reflection) => {
-            unreachable!("no plane point group has {order} operations, reflection {reflection}")
         }
     }
 }

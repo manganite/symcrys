@@ -2,29 +2,26 @@
 //! the derivations rely on, and the derived properties follow their definitions.
 
 use super::*;
+use crate::catalogue::FriezeGroup;
 use crate::error::Error;
 use crate::lattice::PlaneBravaisLattice;
 
 /// The symmorphic plane group with a primitive lattice whose linear parts the setting is: `pm`
-/// for `m`, `p3m1` and `p31m` for the settings of `3m`.
-fn symmorphic_plane_group(setting: Setting<PlanePointGroup>) -> PlaneGroup {
+/// for `m`, `p3m1` and `p31m` for the settings of `3m`; none for `11m`.
+fn symmorphic_plane_group(setting: Setting<PlanePointGroup>) -> Option<PlaneGroup> {
     let linear = linear_parts(setting.operations().iter().map(|op| *op.linear_part()));
-    PlaneGroup::ALL
-        .iter()
-        .copied()
-        .find(|&plane| {
-            !plane.bravais_lattice().is_centred()
-                && is_symmorphic(plane)
-                && same_set(
-                    plane
-                        .default_setting()
-                        .operations()
-                        .iter()
-                        .map(AffineOp::linear_part),
-                    &linear,
-                )
-        })
-        .expect("each setting of a plane point group is that of a symmorphic plane group")
+    PlaneGroup::ALL.iter().copied().find(|&plane| {
+        !plane.bravais_lattice().is_centred()
+            && is_symmorphic(plane)
+            && same_set(
+                plane
+                    .default_setting()
+                    .operations()
+                    .iter()
+                    .map(AffineOp::linear_part),
+                &linear,
+            )
+    })
 }
 
 fn r(n: i64, d: i64) -> Rational {
@@ -77,7 +74,11 @@ fn setting_indices_outside_the_range_are_refused() {
 fn the_symmorphic_plane_group_of_a_setting_is_primitive_and_holds_each_linear_part() {
     for &p in PlanePointGroup::ALL {
         for &s in p.settings() {
-            let g = symmorphic_plane_group(s);
+            // `11m`, the setting of the frieze groups `p11m` and `p11g`, has none.
+            let Some(g) = symmorphic_plane_group(s) else {
+                assert_eq!(s, FriezeGroup::P11m.point_group());
+                continue;
+            };
             assert!(g.centring_translations().is_empty(), "{g:?}");
             assert!(is_symmorphic(g), "{g:?}");
             assert!(
@@ -199,24 +200,24 @@ fn every_patterson_symmetry_is_symmorphic_centrosymmetric_and_of_the_same_lattic
 }
 
 #[test]
-fn the_settings_of_the_point_groups_are_the_primitive_symmorphic_plane_groups_in_order() {
+fn the_settings_of_the_point_groups_are_the_primitive_symmorphic_plane_groups_in_order_then_11m() {
     use PlaneGroup as G;
     use PlanePointGroup as P;
-    let expected: [(PlanePointGroup, &[PlaneGroup]); 10] = [
-        (P::_1, &[G::P1]),
-        (P::_2, &[G::P2]),
-        (P::M, &[G::Pm]),
-        (P::_2Mm, &[G::P2mm]),
-        (P::_4, &[G::P4]),
-        (P::_4Mm, &[G::P4mm]),
-        (P::_3, &[G::P3]),
-        (P::_3M, &[G::P3m1, G::P31m]),
-        (P::_6, &[G::P6]),
-        (P::_6Mm, &[G::P6mm]),
+    let expected: [(PlanePointGroup, &[Option<PlaneGroup>]); 10] = [
+        (P::_1, &[Some(G::P1)]),
+        (P::_2, &[Some(G::P2)]),
+        (P::M, &[Some(G::Pm), None]),
+        (P::_2Mm, &[Some(G::P2mm)]),
+        (P::_4, &[Some(G::P4)]),
+        (P::_4Mm, &[Some(G::P4mm)]),
+        (P::_3, &[Some(G::P3)]),
+        (P::_3M, &[Some(G::P3m1), Some(G::P31m)]),
+        (P::_6, &[Some(G::P6)]),
+        (P::_6Mm, &[Some(G::P6mm)]),
     ];
     assert_eq!(PlanePointGroup::ALL.len(), expected.len());
     for (p, sources) in expected {
-        let got: Vec<PlaneGroup> = p
+        let got: Vec<Option<PlaneGroup>> = p
             .settings()
             .iter()
             .map(|&s| symmorphic_plane_group(s))

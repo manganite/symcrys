@@ -11,7 +11,8 @@ use std::collections::BTreeSet;
 
 use common::markdown::{Document, Section};
 use symcrys_next::{
-    AffineOp, AffineOperationKind, CatalogueKey, Inequality, Matrix, NonMagnetic, Rational, Vector,
+    AffineOp, AffineOperationKind, CatalogueKey, Inequality, Matrix, NonMagnetic, Rational,
+    Setting, Vector,
     frieze::FriezeGroup,
     plane::{PlaneCrystalSystem, PlanePointGroup},
 };
@@ -179,6 +180,64 @@ fn printed_groups(document: &Document) -> Vec<Printed<'_>> {
 }
 
 #[test]
+fn the_point_group_of_every_frieze_group_is_the_setting_its_page_prints() {
+    let text = common::read(FRIEZE_GROUPS);
+    let document = Document::parse(&text);
+    for (p, &g) in printed_groups(&document).iter().zip(FriezeGroup::ALL) {
+        // The headline names the group; its setting has the linear parts of the group as its
+        // operations: x, −y for `p11m` and `p11g`, the setting `11m`.
+        let point = g.point_group();
+        assert_eq!(
+            point.key().to_string(),
+            p.section.field("Point group").expect("Point group")
+        );
+        let linear: BTreeSet<_> = g
+            .default_setting()
+            .operations()
+            .iter()
+            .map(|op| *op.linear_part().rows())
+            .collect();
+        let own: BTreeSet<_> = point
+            .operations()
+            .iter()
+            .map(|op| *op.linear_part().rows())
+            .collect();
+        assert_eq!(own, linear, "{g}");
+        // The setting with the reflection x, −y is written as `p11m` without its lattice letter,
+        // and reads back as that setting.
+        if g == FriezeGroup::P11m {
+            let symbol = &p.symbol[1..];
+            assert_eq!(point.symbol(), symbol);
+            assert_eq!(point.full_symbol(), "1 1 m");
+            assert_eq!(symbol.parse::<Setting<PlanePointGroup>>(), Ok(point));
+            assert_eq!("1 1 m".parse::<Setting<PlanePointGroup>>(), Ok(point));
+            // `p11m` is symmorphic with its origin on m, so the positions of its point group are
+            // its own (p. 35).
+            let printed = p.section.tables().unwrap().remove(0);
+            let positions = point.wyckoff_positions();
+            assert_eq!(positions.len(), printed.rows.len());
+            for (position, row) in positions.iter().zip(&printed.rows) {
+                let coordinates: Vec<String> = position
+                    .coordinates()
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect();
+                assert_eq!(
+                    [
+                        position.multiplicity().to_string(),
+                        position.letter().to_string(),
+                        position.site_symmetry().to_string(),
+                        coordinates.join("; "),
+                    ],
+                    row[..],
+                    "{g}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn every_frieze_group_is_as_its_page_of_part_2_prints_it() {
     let text = common::read(FRIEZE_GROUPS);
     let document = Document::parse(&text);
@@ -195,7 +254,6 @@ fn every_frieze_group_is_as_its_page_of_part_2_prints_it() {
         assert_eq!(g.number(), p.number);
         assert_eq!(g.to_string(), p.symbol);
         assert_eq!(p.symbol.parse::<FriezeGroup>(), Ok(g));
-        assert_eq!(g.point_group().to_string(), field("Point group"));
         assert_eq!(g.crystal_system(), system(field("System")));
         // The headline of p1 writes its Patterson symmetry, p211 in Table 1.2.5.1(c), short: p2.
         let patterson = g.patterson_symmetry().to_string();
@@ -303,7 +361,7 @@ fn the_crystal_systems_and_symbols_of_the_frieze_groups_are_as_the_tables_of_cha
         );
         let own: BTreeSet<String> = members
             .iter()
-            .map(|g| g.point_group().to_string())
+            .map(|g| g.point_group().key().to_string())
             .collect();
         assert_eq!(own, points, "{}", row[0]);
     }
@@ -316,7 +374,7 @@ fn the_crystal_systems_and_symbols_of_the_frieze_groups_are_as_the_tables_of_cha
         .remove(0);
     let mut classes = BTreeSet::new();
     for &g in FriezeGroup::ALL {
-        let laue = g.point_group().laue_class().to_string();
+        let laue = g.point_group().key().laue_class().to_string();
         let row = patterson
             .rows
             .iter()

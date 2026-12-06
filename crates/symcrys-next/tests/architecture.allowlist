@@ -431,7 +431,6 @@ family-type analysis/identification.rs temporary 2.6
     pub fn point_group(&self) -> LinearIdentified<PlanePointGroup> {
     pub fn plane_group(&self) -> Result<AffineIdentified<PlaneGroup, 2>> {
     let rectangular = matches!(point.key(), PlanePointGroup::M | PlanePointGroup::_2Mm);
-    || (point.key() == PlanePointGroup::M && linear.contains(&along_b))
     || matches!(point.key(), PlanePointGroup::_1 | PlanePointGroup::_2);
     setting: Setting<PlaneGroup>,
     fn point_group_key(linear: &[Matrix<i64, 2>]) -> PlanePointGroup {
@@ -1115,9 +1114,6 @@ fixed-dimension cartesian/group.rs temporary 4.4
     let matching = |c: &Axis| -> Vec<Vector<f64, 3>> {
     let fits = |r: &Matrix<f64, 3>| {
     let targets: Vec<Option<Vector<f64, 3>>> = match second {
-
-fixed-dimension catalogue/plane.rs temporary 4.4
-    pub(super) fn point_group_of(linear: &[Matrix<i64, 2>]) -> PlanePointGroup {
 
 fixed-dimension lattice/indices.rs temporary 5.1
     named: [bool; 3],

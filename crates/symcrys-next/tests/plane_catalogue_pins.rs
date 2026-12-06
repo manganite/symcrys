@@ -164,6 +164,17 @@ fn every_pinned_call_of_the_plane_catalogue_in_the_itc_baseline_gives_what_symcr
             continue;
         };
         let question = id.split_once(": ").expect("an id names its question").1;
+        // `m` has the setting `11m` after the pinned one, which symcrys lacks
+        // (`tests/pins/DEVIATIONS.md`, "The plane point group `m` has a second setting").
+        let got = if id == "m: settings" {
+            let mut list = got.as_array().expect("a list of settings").clone();
+            let added = list.pop().expect("the setting 11m");
+            assert_eq!(added["symbol"], "11m", "{id}");
+            assert_eq!(added["isDefault"], false, "{id}");
+            Value::from(list)
+        } else {
+            got
+        };
         assert_eq!(got, pin["value"], "{id}");
         *compared.entry(question.to_string()).or_default() += 1;
     }

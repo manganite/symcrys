@@ -7,8 +7,7 @@
 //! translations, its translation along a in [0, 1). Its coordinates along b are not taken modulo
 //! anything: a frieze is no lattice along b.
 
-use super::plane::point_group_of;
-use super::point_group::linear_parts;
+use super::point_group::{linear_parts, setting_with};
 use super::{Cache, CatalogueKey, PlaneCrystalSystem, PlanePointGroup, Setting, sealed, select};
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
@@ -181,17 +180,18 @@ impl FriezeGroup {
         self as u8 + 1
     }
 
-    /// The point group: the plane point group of the geometric class of the linear parts, as
-    /// Vol. E names it in the headline (1, 2, m, 2mm), without a setting: the mirror of `p11m`,
-    /// x,−y, is no operation of a setting of `m` among the plane point groups. The orientation is
-    /// in the operations and in the symbol of the frieze group.
+    /// The point group and its setting: the setting of the plane point group whose operations are
+    /// the linear parts of the group, the group Vol. E names in the headline (1, 2, m, 2mm; Table
+    /// 1.2.1.3, p. 6). `p1m1` has the setting `m` of ITA, with the reflection −x, y; `p11m` and
+    /// `p11g` the setting `11m`, with the reflection x, −y (pp. 34–36).
     ///
     /// # Panics
     ///
-    /// Where the linear parts are no plane point group, a fault of the crate's data.
-    pub fn point_group(self) -> PlanePointGroup {
+    /// Where the linear parts are no setting of a plane point group, a fault of the crate's data.
+    pub fn point_group(self) -> Setting<PlanePointGroup> {
         let operations = self.default_setting().operations();
-        point_group_of(&linear_parts(operations.iter().map(|op| *op.linear_part())))
+        setting_with(&linear_parts(operations.iter().map(|op| *op.linear_part())))
+            .expect("the linear parts of a frieze group are a plane point group in a setting")
     }
 
     /// The crystal system (Vol. E Table 1.2.1.3, p. 6): rectangular with a reflection or glide
@@ -219,7 +219,7 @@ impl FriezeGroup {
     /// Where not exactly one symmorphic frieze group has the Laue class, a fault of the crate.
     pub fn patterson_symmetry(self) -> FriezeGroup {
         *PATTERSON.get(self, |key| {
-            let laue = key.point_group().laue_class();
+            let laue = key.point_group().key().laue_class();
             // Of the frieze groups whose point group is the Laue class, exactly one is
             // symmorphic, whatever the order of the catalogue.
             let candidates: Vec<FriezeGroup> = FriezeGroup::ALL
@@ -233,7 +233,7 @@ impl FriezeGroup {
                                 && *o.translation_part() == Vector::zero()
                         })
                     });
-                    symmorphic && g.point_group() == laue
+                    symmorphic && g.point_group().key() == laue
                 })
                 .collect();
             match candidates[..] {

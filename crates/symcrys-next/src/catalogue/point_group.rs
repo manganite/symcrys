@@ -59,9 +59,9 @@ impl<K: PointGroupKey> Setting<K> {
     /// The generators, in their order: for a crystal class ITA's selected generators of the
     /// symmorphic space group of the setting, as matrices W, or those of the setting it is derived
     /// from, in its basis; for a plane point group those of the symmorphic plane group with a
-    /// primitive lattice of the setting (`p3m1` for `3m1`, `p31m` for `31m`); for a magnetic point
-    /// group those of the setting of its class, each with the time reversal it has in the group,
-    /// for a grey group followed by time reversal `1'`.
+    /// primitive lattice of the setting (`p3m1` for `3m1`, `p31m` for `31m`), for `11m` that of the
+    /// frieze group `p11m`; for a magnetic point group those of the setting of its class, each with
+    /// the time reversal it has in the group, for a grey group followed by time reversal `1'`.
     #[must_use]
     pub fn generators(self) -> &'static [K::Operation] {
         K::generators_of(self)
@@ -232,15 +232,22 @@ where
     let laue = with_centre(&linear_parts(
         K::operations_of(default).iter().map(|op| *op.linear_part()),
     ));
+    setting_with::<N, K>(&laue)
+        .expect("a family holds the Laue class of each of its groups")
+        .key()
+}
+
+/// The setting of a group of the family whose operations are the matrices `linear`, in any order;
+/// `None` where no setting has them.
+pub(crate) fn setting_with<const N: usize, K>(linear: &[Matrix<i64, N>]) -> Option<Setting<K>>
+where
+    K: PointGroupKey<Operation = PointOp<N>>,
+{
     K::ALL
         .iter()
+        .flat_map(|&k| K::settings_of(k))
         .copied()
-        .find(|&k| {
-            K::settings_of(k)
-                .iter()
-                .any(|&s| same_set(K::operations_of(s).iter().map(PointOp::linear_part), &laue))
-        })
-        .expect("a family holds the Laue class of each of its groups")
+        .find(|&s| same_set(K::operations_of(s).iter().map(PointOp::linear_part), linear))
 }
 
 /// The distinct matrices of a list, in the order of their first occurrence.

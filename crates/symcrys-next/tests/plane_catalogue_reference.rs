@@ -345,9 +345,13 @@ fn the_plane_point_groups_have_the_settings_and_general_positions_of_table_3_2_3
             headlines.push((symbol, &row[column("Coordinates")], multiplicity));
         }
     }
+    // Every setting but `11m`, the setting of `m` of the frieze groups `p11m` and `p11g` (ITC
+    // Vol. E, pp. 35–36), which Table 3.2.3.1 does not print.
+    let frieze = PlanePointGroup::M.setting(2).unwrap();
     let settings: Vec<Setting<PlanePointGroup>> = PlanePointGroup::ALL
         .iter()
         .flat_map(|p| p.settings().iter().copied())
+        .filter(|&s| s != frieze)
         .collect();
     assert_eq!(headlines.len(), settings.len());
     for ((symbol, coordinates, multiplicity), s) in headlines.into_iter().zip(settings) {
@@ -372,12 +376,13 @@ fn the_plane_point_groups_have_the_settings_and_general_positions_of_table_3_2_3
         );
     }
     assert_eq!(PlanePointGroup::_3M.settings().len(), 2);
+    assert_eq!(PlanePointGroup::M.settings().len(), 2);
     assert_eq!(
         PlanePointGroup::ALL
             .iter()
             .map(|p| p.settings().len())
             .sum::<usize>(),
-        11
+        12
     );
 }
 
