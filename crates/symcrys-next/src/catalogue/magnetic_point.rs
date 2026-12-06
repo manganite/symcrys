@@ -3,6 +3,7 @@
 
 #![allow(clippy::used_underscore_items)]
 
+mod cartesian;
 mod data;
 
 use super::point_group::{self, PointGroupKey, PointSetting};

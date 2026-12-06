@@ -7,7 +7,6 @@
 //! derives from the data of a key (operations, properties) is computed once, on the first question
 //! about that key, and handed out by reference from then on.
 
-mod cartesian;
 mod directions;
 pub(crate) mod forms;
 pub(crate) mod frieze;

@@ -5,13 +5,14 @@
 //! are those of [`operations`](crate::Setting::operations).
 //!
 //! One implementation serves every family of point groups whose settings have Cartesian
-//! operations, a capability of the family ([`capability::CartesianFrame`]): the crystal classes and
+//! operations, a capability of the family ([`family::CartesianFrame`]): the crystal classes and
 //! the magnetic point groups, of three dimensions.
 
 use super::directions::{CartesianOrbitEntry, CartesianSiteSymmetry};
 use super::group::CartesianGroup;
 use super::operation::CartesianOp;
-use crate::analysis::wyckoff::{WyckoffPosition, family};
+use crate::analysis::wyckoff::WyckoffPosition;
+use crate::analysis::wyckoff::family::Positions;
 use crate::catalogue::{Cache, PointGroupKey, Setting};
 use crate::error::Result;
 use crate::math::Vector;
@@ -20,7 +21,7 @@ use crate::tolerances::{Directions, Tolerance};
 
 /// What a family of point groups with a Cartesian frame gives the Cartesian site symmetry and
 /// orbits of its settings: implemented by the families of the catalogue whose settings have
-/// Cartesian operations (`catalogue/cartesian.rs`).
+/// Cartesian operations (the module `cartesian` of each family in the catalogue).
 pub(crate) trait CartesianFamily<const N: usize, T: TimeReversal>:
     PointGroupKey<Operation = PointOp<N, T>>
 {
@@ -31,7 +32,7 @@ pub(crate) trait CartesianFamily<const N: usize, T: TimeReversal>:
     fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianGroup<N, T>]>>;
 }
 
-pub(crate) mod capability {
+pub(crate) mod family {
     use super::{CATALOGUE, CartesianFamily, CartesianGroup};
     use crate::catalogue::{PointGroupKey, Setting};
     use crate::op::{PointOp, TimeReversal};
@@ -108,7 +109,7 @@ impl<K: PointGroupKey> Setting<K> {
         tolerance: Tolerance<Directions>,
     ) -> Result<CartesianSiteSymmetry<N>>
     where
-        K: PointGroupKey<Operation = PointOp<N, T>> + capability::CartesianFrame<N, T>,
+        K: family::CartesianFrame<N, T>,
     {
         K::cartesian_group_of(self).site_symmetry(&direction, tolerance)
     }
@@ -126,7 +127,7 @@ impl<K: PointGroupKey> Setting<K> {
         tolerance: Tolerance<Directions>,
     ) -> Result<Vec<CartesianOrbitEntry<N>>>
     where
-        K: PointGroupKey<Operation = PointOp<N, T>> + capability::CartesianFrame<N, T>,
+        K: family::CartesianFrame<N, T>,
     {
         K::cartesian_group_of(self).orbit(&direction, tolerance)
     }
@@ -159,7 +160,7 @@ impl<K: PointGroupKey> Setting<K> {
         tolerance: Tolerance<Directions>,
     ) -> Result<&'static WyckoffPosition<N>>
     where
-        K: capability::CartesianFrame<N, NonMagnetic> + family::Positions<N>,
+        K: family::CartesianFrame<N, NonMagnetic> + Positions<N>,
     {
         let site = self.site_symmetry_with(direction, tolerance)?.operations;
         Ok(K::conjugate_of(self, &site)
