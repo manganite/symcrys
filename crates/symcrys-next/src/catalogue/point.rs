@@ -5,7 +5,9 @@
 
 mod cartesian;
 mod data;
+mod descriptions;
 mod positions;
+mod tensors;
 
 use super::point_group::{self, PointGroupKey, PointSetting, Properties, Requirement};
 use super::{Cache, CatalogueKey, MagneticPointGroup, Setting, sealed, select};

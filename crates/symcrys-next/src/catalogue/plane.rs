@@ -15,6 +15,7 @@
 
 mod cell;
 mod data;
+mod descriptions;
 mod positions;
 
 use super::affine_group::{self, AffineGroupKey, AffineSetting};

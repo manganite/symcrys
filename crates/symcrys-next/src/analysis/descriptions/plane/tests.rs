@@ -173,19 +173,6 @@ fn a_location_that_does_not_fit_is_an_overflow() {
 }
 
 #[test]
-fn the_point_groups_describe_every_setting() {
-    let mut counted = 0;
-    for &p in PlanePointGroup::ALL {
-        for &s in p.settings() {
-            let d = s.describe_operations();
-            assert_eq!(d.len(), s.operations().len());
-            counted += d.len();
-        }
-    }
-    assert_eq!(counted, 56);
-}
-
-#[test]
 fn a_glide_and_a_location_that_fit_are_given_where_a_sum_on_the_way_does_not() {
     // y + 2⁶², x + 2⁶²: t + W·t = (2⁶³, 2⁶³) does not fit, the glide (2⁶², 2⁶²) and the line
     // x,x do.

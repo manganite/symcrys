@@ -6,7 +6,8 @@
 
 use super::classification::classify;
 use super::elements::{Element, direction, elements};
-use crate::catalogue::{Cache, CrystalClass, LatticeAxes, MagneticPointGroup, Setting};
+use crate::catalogue::LatticeAxes;
+use crate::catalogue::{Cache, PointGroupKey, Setting};
 use crate::lattice::Uvw;
 use crate::math::Matrix;
 use crate::op::{PointOp, TimeReversal};
@@ -67,10 +68,11 @@ pub struct OperationDescription<const N: usize> {
     /// its components is positive, which gives the subscript of every printed Seitz symbol (Tables
     /// 1.4.2.1–1.4.2.3, p. 52); none for the identity and the inversion.
     ///
-    /// In the plane only a reflection has one: the normal of its line, the shortest lattice vector
-    /// along the image of W − I with its first non-zero component positive, which is the subscript
-    /// of every printed Seitz symbol of the plane (`m_10`, `m_12`, `m_1-1`; Tables 1.4.2.4 and
-    /// 1.4.2.5, p. 53). Without a metric it is not the perpendicular of the line: in hexagonal axes
+    /// In the plane only a reflection has one: the normal of its line, the symmetry direction
+    /// along it as above, which is the shortest lattice vector along the image of W − I with its
+    /// first non-zero component positive, the axis of an operation described without a setting
+    /// ([`AffineOp::describe`](crate::AffineOp::describe)), and the subscript of every printed
+    /// Seitz symbol of the plane (`m_10`, `m_12`, `m_1-1`; Tables 1.4.2.4 and 1.4.2.5, p. 53). Without a metric it is not the perpendicular of the line: in hexagonal axes
     /// the line along `[10]` has the normal `[12]`. The axis of a rotation of the plane is normal
     /// to the plane, so its Seitz symbol has no subscript.
     pub axis: Option<Uvw<N>>,
@@ -201,52 +203,84 @@ pub(crate) fn direction_elements<T: TimeReversal>(
         .collect()
 }
 
-fn descriptions<T: TimeReversal>(
-    operations: &[PointOp<3, T>],
-    system: crate::catalogue::CrystalSystem,
-    axes: Option<LatticeAxes>,
-) -> Box<[OperationDescription<3>]> {
-    let directions = system.symmetry_directions(axes == Some(LatticeAxes::Rhombohedral));
+/// The descriptions of `operations`, in their order, along the symmetry directions of their
+/// setting.
+fn descriptions<const N: usize, T: TimeReversal>(
+    operations: &[PointOp<N, T>],
+    directions: &[&[Uvw<N>]],
+) -> Box<[OperationDescription<N>]> {
     elements(operations)
         .iter()
         .map(|e| describe(e, directions))
         .collect()
 }
 
-static CLASSES: Cache<CrystalClass, Box<[Box<[OperationDescription<3>]>]>> = Cache::new();
-static MAGNETIC: Cache<MagneticPointGroup, Box<[Box<[OperationDescription<3>]>]>> = Cache::new();
+/// What a family of point groups gives the descriptions of the operations of its settings:
+/// implemented by the families of the catalogue, with their symmetry directions (the module
+/// `descriptions` of each family in the catalogue).
+pub(crate) trait DescriptionFamily<const N: usize>: PointGroupKey {
+    /// The symmetry directions of a setting, by position of its full symbol: each position a set
+    /// of equivalent directions, the printed representative first (ITA 2016 Table 2.1.3.1, p. 151).
+    fn symmetry_directions_of(setting: Setting<Self>) -> &'static [&'static [Uvw<N>]];
 
-impl Setting<CrystalClass> {
-    /// The description of each operation, in the order of [`operations`](Self::operations): kind,
-    /// n, axis and sense, the data of its Seitz symbol.
-    #[must_use]
-    pub fn describe_operations(self) -> &'static [OperationDescription<3>] {
-        let all = CLASSES.get(self.key(), |class| {
-            let system = class.crystal_system();
-            class
-                .settings()
-                .iter()
-                .map(|s| descriptions(s.operations(), system, s.axes()))
-                .collect()
-        });
-        &all[self.index() - 1]
+    /// The cache of the descriptions of the settings of the family.
+    fn descriptions() -> &'static Cache<Self, Box<[Box<[OperationDescription<N>]>]>>;
+}
+
+pub(crate) mod family {
+    use super::{DescriptionFamily, OperationDescription, descriptions};
+    use crate::catalogue::{PointGroupKey, Setting};
+    use crate::op::{PointOp, TimeReversal};
+
+    /// The families of point groups whose operations are described along their symmetry
+    /// directions in dimension N: the crystal classes, the magnetic point groups and the plane
+    /// point groups.
+    pub trait Described<const N: usize>: PointGroupKey {
+        /// The descriptions of the operations of a setting.
+        fn descriptions_of(setting: Setting<Self>) -> &'static [OperationDescription<N>];
+    }
+
+    impl<K, const N: usize, T> Described<N> for K
+    where
+        K: DescriptionFamily<N> + PointGroupKey<Operation = PointOp<N, T>>,
+        T: TimeReversal,
+    {
+        fn descriptions_of(setting: Setting<Self>) -> &'static [OperationDescription<N>] {
+            let all = K::descriptions().get(setting.key(), |key| {
+                K::settings_of(key)
+                    .iter()
+                    .map(|&s| descriptions(s.operations(), K::symmetry_directions_of(s)))
+                    .collect()
+            });
+            &all[setting.index() - 1]
+        }
     }
 }
 
-impl Setting<MagneticPointGroup> {
-    /// The description of each operation, in the order of [`operations`](Self::operations), as for
-    /// the crystal classes, with its time reversal.
+impl<K: PointGroupKey> Setting<K> {
+    /// The description of each operation, in the order of [`operations`](Self::operations): kind,
+    /// n, axis and sense, the data of its Seitz symbol, with its time reversal in a magnetic point
+    /// group. The axis is the symmetry direction of the setting along it (ITA 2016 Table 2.1.3.1,
+    /// p. 151), reversed where none of its components is positive; in the plane only a reflection
+    /// has one, the normal of its line (ITA 2016 Tables 1.4.2.4 and 1.4.2.5, p. 53). Asked of the
+    /// point groups of the catalogue: the crystal classes, the magnetic point groups and the plane
+    /// point groups.
+    ///
+    /// ```
+    /// use symcrys_next::CrystalClass;
+    /// use symcrys_next::plane::PlanePointGroup;
+    ///
+    /// let m3m = CrystalClass::MBar3M.default_setting().describe_operations();
+    /// assert_eq!(m3m[4].to_string(), "3+_111");
+    /// let p4mm = PlanePointGroup::_4Mm.default_setting().describe_operations();
+    /// assert_eq!(p4mm[2].to_string(), "4+");
+    /// ```
     #[must_use]
-    pub fn describe_operations(self) -> &'static [OperationDescription<3>] {
-        let all = MAGNETIC.get(self.key(), |group| {
-            let system = group.crystal_system();
-            group
-                .settings()
-                .iter()
-                .map(|s| descriptions(s.operations(), system, s.axes()))
-                .collect()
-        });
-        &all[self.index() - 1]
+    pub fn describe_operations<const N: usize>(self) -> &'static [OperationDescription<N>]
+    where
+        K: family::Described<N>,
+    {
+        K::descriptions_of(self)
     }
 }
 
