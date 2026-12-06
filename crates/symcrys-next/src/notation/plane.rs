@@ -16,7 +16,7 @@ use super::point::position;
 use super::reading::compact;
 use crate::analysis::classification::classify;
 use crate::analysis::descriptions::describe_plane;
-use crate::analysis::elements::{direction, elements, plane_lattice_symmetry_directions};
+use crate::analysis::elements::{direction, elements};
 use crate::catalogue::{
     Cache, CatalogueKey, PlaneCrystalSystem, PlaneGroup, PlanePointGroup, Setting,
 };
@@ -138,7 +138,8 @@ fn point_symbols(group: PlanePointGroup) -> PointSymbols {
             let elements = elements(operations);
             // The entry of a position of a plane point group is `m` or `1`: its rotations have no
             // axis in the plane, and they permute each set, so that its representative decides.
-            let characters = plane_lattice_symmetry_directions(system)
+            let characters = system
+                .symmetry_directions()
                 .iter()
                 .map(|set| {
                     position(&elements, direction(set[0].0))
@@ -197,7 +198,8 @@ fn short_positions(positions: &[char], system: PlaneCrystalSystem) -> Vec<char> 
 /// then the character of each set of symmetry directions, left out in the square and hexagonal
 /// systems where all are `1`.
 fn positions(operations: &[AffineOp<2>], system: PlaneCrystalSystem) -> Vec<char> {
-    let characters: Vec<char> = plane_lattice_symmetry_directions(system)
+    let characters: Vec<char> = system
+        .symmetry_directions()
         .iter()
         .map(|set| character(operations, set))
         .collect();

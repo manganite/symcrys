@@ -1,7 +1,7 @@
 //! The orbit and the site symmetry of a direction fit together, and bad input is refused.
 
 use super::*;
-use crate::catalogue::CatalogueKey;
+use crate::catalogue::{CatalogueKey, CrystalClass, MagneticPointGroup};
 
 #[test]
 fn the_orbit_and_the_site_symmetry_fit_together_for_every_setting() {
@@ -119,7 +119,7 @@ fn images<D>(orbit: Vec<OrbitEntry<D>>) -> Vec<D> {
 fn the_directions_and_edges_of_the_plane_are_decided_by_the_same_rule() {
     use crate::catalogue::PlanePointGroup;
     // In 3: [10] goes to [01] and [-1-1]; the edge (10) to (-11) and (0-1), as W⁻ᵀ carries it.
-    let group = PlanePointGroup::_3.default_setting().group();
+    let group = PlanePointGroup::_3.default_setting().operations();
     assert_eq!(
         images(orbit(group, Uvw([1, 0])).unwrap()),
         [Uvw([1, 0]), Uvw([0, 1]), Uvw([-1, -1])]
@@ -129,7 +129,7 @@ fn the_directions_and_edges_of_the_plane_are_decided_by_the_same_rule() {
         [Hkl([1, 0]), Hkl([-1, 1]), Hkl([0, -1])]
     );
     // In 4mm the direction [11] lies on a mirror line, and so does the edge (11).
-    let group = PlanePointGroup::_4Mm.default_setting().group();
+    let group = PlanePointGroup::_4Mm.default_setting().operations();
     for site in [
         site_symmetry(group, Uvw([1, 1])).unwrap(),
         site_symmetry(group, Hkl([1, 1])).unwrap(),
@@ -154,7 +154,7 @@ fn the_directions_and_edges_of_the_plane_are_decided_by_the_same_rule() {
     assert_eq!(orbit(group, Uvw([2, 1])).unwrap().len(), 8);
     // Under the threefold rotation of 3, [x, -x] goes to [x, 2x]: beyond the range for
     // x = i64::MAX, while its site symmetry is still decided.
-    let group = PlanePointGroup::_3.default_setting().group();
+    let group = PlanePointGroup::_3.default_setting().operations();
     let far = Uvw([i64::MAX, -i64::MAX]);
     assert_eq!(site_symmetry(group, far).unwrap().multiplicity, 3);
     assert!(matches!(orbit(group, far), Err(Error::Overflow { .. })));

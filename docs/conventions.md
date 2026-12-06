@@ -261,19 +261,23 @@ of the group must keep its metric in this measure.
 
 ## Site symmetry and Wyckoff positions of the point groups
 
-- **Wyckoff positions for directions** as ITA Table 3.2.3.2 (pp. 745–769) prints them (§ 3.2.1.2.2,
-  p. 722: the directions whose site symmetries are conjugate): the general position first, then
-  the letters downwards. The point at the origin (letter o) is not a direction and is left out.
+- **Wyckoff positions for directions** of the crystal classes as ITA Table 3.2.3.2 (pp. 745–769)
+  prints them, of the plane point groups as Table 3.2.3.1 (pp. 742–744) prints them (§ 3.2.1.2.2,
+  p. 722: the directions whose site symmetries are conjugate), computed by one rule for both: the
+  general position first, then the letters downwards. The point at the origin (letter o) is not a
+  direction and is left out.
 - **Letters** run by multiplicity, then by the number of free parameters. Print states no rule
   beyond these (the letter "is merely a coding scheme", ITA § 2.1.3.11 (ii), p. 162;
-  § 3.2.1.2.3, p. 727); where they do not decide, the order is convention data (`LETTER_ORDER`).
-- **First representatives.** The first coordinate triplet of a position is the element of its
-  orbit first by the rule of the crate: by the reduced echelon form, the smallest greatest
-  coefficient, then the fewest negative coefficients, the fewest non-zero ones, the earliest
-  pivots, the greatest coefficients in reading order; the first face likewise, with hexagonal or
-  rhombohedral axes by the smallest greatest coefficient, then the greatest coefficients in
-  reading order. Where ITA prints another element, the choice is convention data
-  (`FIRST_POINT_EXCEPTIONS`, `FIRST_FACE_EXCEPTIONS`).
+  § 3.2.1.2.3, p. 727); where they do not decide, the order is convention data of each family
+  (`LETTER_ORDER`; in the plane for 2mm, 4mm and 6mm).
+- **First representatives.** The first coordinates of a position (a triplet; a doublet in the
+  plane) are the element of its orbit first by the rule of the crate: by the reduced echelon form,
+  the smallest greatest coefficient, then the fewest negative coefficients, the fewest non-zero
+  ones, the earliest pivots, the greatest coefficients in reading order. The first face (an edge in
+  the plane) is the one the site symmetry of the first coordinates fixes; with hexagonal or
+  rhombohedral axes, of the faces of its orbit the one with the smallest greatest coefficient, then
+  the greatest coefficients in reading order. Where ITA prints another element, the choice is
+  convention data (`FIRST_POINT_EXCEPTIONS`, `FIRST_FACE_EXCEPTIONS`; none in the plane).
 - **Settings ITA does not print** (`2mm`, `m2m`, monoclinic unique axis a) have the positions of
   the setting they are derived from carried into their frame, each with the letter it has there,
   a rule of the crate.
@@ -302,10 +306,9 @@ of the group must keep its metric in this measure.
   ITA departs from it (32: the trigonal dipyramid before the rhombohedron) and where ITA prints
   another first face of a limiting form than the rule of the first faces gives (32, 3m and -3m with
   rhombohedral axes), the choice is convention data (`LIMITING_ORDER`, `FIRST_LIMITING_FACES`).
-- **Edge forms of the plane point groups** as ITA Table 3.2.3.1 (pp. 742–744) prints them: the
-  positions are those of the symmorphic plane group of the setting that consist of lines through
-  the origin, with their letters counted from a; the first edge of a special position is, of the
-  edges fixed by the stabiliser of one of its directions, the one with h ≥ 0, k ≥ 0 and the
+- **Edge forms of the plane point groups** as ITA Table 3.2.3.1 (pp. 742–744) prints them: by
+  Wyckoff position, the basic form on its first edge, then a limiting form where there is one;
+  the first edge of a limiting form is, of its edges with h ≥ 0 and k ≥ 0, the one with the
   greatest h (`1,0` before `0,1`), a rule of the crate; the ten kinds, from `single-edge` to
   `dihexagon`, are vocabulary.
 

@@ -4,6 +4,7 @@
 #![allow(clippy::used_underscore_items)]
 
 mod data;
+mod positions;
 
 use super::point_group::{self, PointGroupKey, PointSetting, Properties, Requirement};
 use super::{Cache, CatalogueKey, MagneticPointGroup, Setting, sealed, select};
@@ -681,6 +682,14 @@ impl Setting<CrystalClass> {
     /// The operations of the setting as a group, for the analyses.
     pub(crate) fn group(self) -> &'static Group<PointLaw<3, NonMagnetic>> {
         &self.entry().point.group
+    }
+
+    /// Whether the setting writes faces with Bravais–Miller indices: hexagonal axes.
+    pub(crate) fn bravais_miller(self) -> bool {
+        matches!(
+            self.key.crystal_system(),
+            CrystalSystem::Trigonal | CrystalSystem::Hexagonal
+        ) && self.axes() != Some(LatticeAxes::Rhombohedral)
     }
 
     /// The unique axis of a setting of a monoclinic class: the basis vector along the twofold

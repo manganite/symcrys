@@ -5,6 +5,28 @@ use super::*;
 use crate::error::Error;
 use crate::lattice::PlaneBravaisLattice;
 
+/// The symmorphic plane group with a primitive lattice whose linear parts the setting is: `pm`
+/// for `m`, `p3m1` and `p31m` for the settings of `3m`.
+fn symmorphic_plane_group(setting: Setting<PlanePointGroup>) -> PlaneGroup {
+    let linear = linear_parts(setting.operations().iter().map(|op| *op.linear_part()));
+    PlaneGroup::ALL
+        .iter()
+        .copied()
+        .find(|&plane| {
+            !plane.bravais_lattice().is_centred()
+                && is_symmorphic(plane)
+                && same_set(
+                    plane
+                        .default_setting()
+                        .operations()
+                        .iter()
+                        .map(AffineOp::linear_part),
+                    &linear,
+                )
+        })
+        .expect("each setting of a plane point group is that of a symmorphic plane group")
+}
+
 fn r(n: i64, d: i64) -> Rational {
     Rational::new(n, d).unwrap()
 }
@@ -55,7 +77,7 @@ fn setting_indices_outside_the_range_are_refused() {
 fn the_symmorphic_plane_group_of_a_setting_is_primitive_and_holds_each_linear_part() {
     for &p in PlanePointGroup::ALL {
         for &s in p.settings() {
-            let g = s.symmorphic_plane_group();
+            let g = symmorphic_plane_group(s);
             assert!(g.centring_translations().is_empty(), "{g:?}");
             assert!(is_symmorphic(g), "{g:?}");
             assert!(
@@ -197,7 +219,7 @@ fn the_settings_of_the_point_groups_are_the_primitive_symmorphic_plane_groups_in
         let got: Vec<PlaneGroup> = p
             .settings()
             .iter()
-            .map(|s| s.symmorphic_plane_group())
+            .map(|&s| symmorphic_plane_group(s))
             .collect();
         assert_eq!(got, sources, "{p:?}");
         for &s in p.settings() {

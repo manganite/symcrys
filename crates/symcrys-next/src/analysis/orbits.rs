@@ -1,9 +1,9 @@
 //! Site symmetry and orbits of the directions a point group acts on: lattice directions `[uvw]` and
 //! faces (hkl), decided exactly in integers.
 
-use crate::catalogue::{CrystalClass, MagneticPointGroup, PlanePointGroup, Setting};
+use crate::catalogue::{PointGroupKey, Setting};
 use crate::error::{Error, Result};
-use crate::group::{Group, PointLaw, action};
+use crate::group::action;
 use crate::lattice::{Hkl, Uvw};
 use crate::math::Vector;
 use crate::op::{PointOp, TimeReversal};
@@ -144,27 +144,27 @@ fn checked<const N: usize, D: Direction<N>>(direction: D) -> Result<D> {
 }
 
 fn site_symmetry<const N: usize, T: TimeReversal, D: Direction<N>>(
-    group: &Group<PointLaw<N, T>>,
+    elements: &[PointOp<N, T>],
     direction: D,
 ) -> Result<SiteSymmetry> {
     let direction = checked(direction)?;
-    let operations = action::stabiliser(group.elements(), |op| Ok(direction.is_fixed_by(op)))?;
+    let operations = action::stabiliser(elements, |op| Ok(direction.is_fixed_by(op)))?;
     let identity = crate::math::Matrix::identity();
     Ok(SiteSymmetry {
-        multiplicity: group.order() / operations.len(),
+        multiplicity: elements.len() / operations.len(),
         general: operations
             .iter()
-            .all(|&i| group.elements()[i].linear_part() == &identity),
+            .all(|&i| elements[i].linear_part() == &identity),
         operations,
     })
 }
 
 fn orbit<const N: usize, T: TimeReversal, D: Direction<N>>(
-    group: &Group<PointLaw<N, T>>,
+    elements: &[PointOp<N, T>],
     direction: D,
 ) -> Result<Vec<OrbitEntry<D>>> {
     let direction = checked(direction)?;
-    let orbit = action::orbit(group.elements(), |op| {
+    let orbit = action::orbit(elements, |op| {
         direction.image(op).map_err(|_| Error::Overflow {
             operation: OPERATION,
         })
@@ -175,56 +175,11 @@ fn orbit<const N: usize, T: TimeReversal, D: Direction<N>>(
         .collect())
 }
 
-impl Setting<CrystalClass> {
-    /// The site symmetry of a lattice direction or a face, decided exactly: the operations W with
-    /// W·`[uvw]` = `[uvw]` (W⁻ᵀ·(hkl) = (hkl) for a face), also where another image would not fit.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::ZeroVector`] for `[000]` or (000); [`Error::Overflow`] for a component `i64::MIN`.
-    pub fn site_symmetry<D: Direction>(self, direction: D) -> Result<SiteSymmetry> {
-        site_symmetry(self.group(), direction)
-    }
-
-    /// The orbit of a lattice direction or a face, exactly: the distinct images in the order the
-    /// operations reach them, the given direction first, each with the operations that map the
-    /// given direction onto it. Its length is the multiplicity of the
-    /// [`site_symmetry`](Self::site_symmetry).
-    ///
-    /// # Errors
-    ///
-    /// As [`site_symmetry`](Self::site_symmetry), and [`Error::Overflow`] where an image does not
-    /// fit.
-    pub fn orbit<D: Direction>(self, direction: D) -> Result<Vec<OrbitEntry<D>>> {
-        orbit(self.group(), direction)
-    }
-}
-
-impl Setting<MagneticPointGroup> {
-    /// The site symmetry of a lattice direction or a face, as for the crystal classes; time
-    /// reversal does not change a direction, so an operation counts with or without it.
-    ///
-    /// # Errors
-    ///
-    /// As for [`Setting<CrystalClass>::site_symmetry`].
-    pub fn site_symmetry<D: Direction>(self, direction: D) -> Result<SiteSymmetry> {
-        site_symmetry(self.group(), direction)
-    }
-
-    /// The orbit of a lattice direction or a face, as for the crystal classes.
-    ///
-    /// # Errors
-    ///
-    /// As for [`Setting<CrystalClass>::orbit`].
-    pub fn orbit<D: Direction>(self, direction: D) -> Result<Vec<OrbitEntry<D>>> {
-        orbit(self.group(), direction)
-    }
-}
-
-impl Setting<PlanePointGroup> {
-    /// The site symmetry of a lattice direction `[uv]` or an edge (hk), decided exactly: the
-    /// operations W with W·`[uv]` = `[uv]` ((hk)·W⁻¹ = (hk) for an edge), also where another image
-    /// would not fit.
+impl<K: PointGroupKey> Setting<K> {
+    /// The site symmetry of a lattice direction or a face (an edge in the plane), decided
+    /// exactly: the operations W with W·`[uvw]` = `[uvw]` (W⁻ᵀ·(hkl) = (hkl) for a face), also
+    /// where another image would not fit. Time reversal does not change a direction, so in a
+    /// magnetic point group an operation counts with or without it.
     ///
     /// ```
     /// use symcrys_next::{Hkl, Uvw, plane::PlanePointGroup};
@@ -237,22 +192,34 @@ impl Setting<PlanePointGroup> {
     ///
     /// # Errors
     ///
-    /// [`Error::ZeroVector`] for `[00]` or (00); [`Error::Overflow`] for a component `i64::MIN`.
-    pub fn site_symmetry<D: Direction<2>>(self, direction: D) -> Result<SiteSymmetry> {
-        site_symmetry(self.group(), direction)
+    /// [`Error::ZeroVector`] for the zero vector; [`Error::Overflow`] for a component `i64::MIN`.
+    pub fn site_symmetry<const N: usize, T: TimeReversal, D: Direction<N>>(
+        self,
+        direction: D,
+    ) -> Result<SiteSymmetry>
+    where
+        K: PointGroupKey<Operation = PointOp<N, T>>,
+    {
+        site_symmetry(self.operations(), direction)
     }
 
-    /// The orbit of a lattice direction `[uv]` or an edge (hk), exactly: the distinct images in the
-    /// order the operations reach them, the given one first, each with the operations that map the
-    /// given one onto it. Its length is the multiplicity of the
+    /// The orbit of a lattice direction or a face (an edge in the plane), exactly: the distinct
+    /// images in the order the operations reach them, the given one first, each with the
+    /// operations that map the given one onto it. Its length is the multiplicity of the
     /// [`site_symmetry`](Self::site_symmetry).
     ///
     /// # Errors
     ///
     /// As [`site_symmetry`](Self::site_symmetry), and [`Error::Overflow`] where an image does not
     /// fit.
-    pub fn orbit<D: Direction<2>>(self, direction: D) -> Result<Vec<OrbitEntry<D>>> {
-        orbit(self.group(), direction)
+    pub fn orbit<const N: usize, T: TimeReversal, D: Direction<N>>(
+        self,
+        direction: D,
+    ) -> Result<Vec<OrbitEntry<D>>>
+    where
+        K: PointGroupKey<Operation = PointOp<N, T>>,
+    {
+        orbit(self.operations(), direction)
     }
 }
 

@@ -15,8 +15,7 @@ use std::convert::Infallible;
 use super::classification::order_of_angle;
 use super::elements::{elements, signature};
 use super::wyckoff::{
-    Basis, SMALL, WyckoffPosition, apply_to_face, bravais_miller, face_rank, format_face, key,
-    orbit, point_rank, rows,
+    SMALL, WyckoffPosition, apply_to_face, face_rank, format_face, key, orbit, point_rank, rows,
 };
 use crate::catalogue::{
     Cache, CatalogueKey, CrystalClass, CrystalFormType, CrystalSystem, Dimension, Eigensymmetry,
@@ -27,6 +26,9 @@ use crate::lattice::indices::{SymbolicIndices, reduce_indices};
 use crate::lattice::{Change, rhombohedral_change};
 use crate::math::normal_form::{nullspace, primitive_echelon};
 use crate::math::{Matrix, Rational, Vector};
+
+/// A subspace of faces by a basis of rows.
+type Basis = Vec<[i64; 3]>;
 
 /// Which of the two cubic forms on the faces (hhl) of one position a form is, as ITA prints it
 /// with the name (Table 3.2.3.2, pp. 762–769): a trigon- or a tetragon-trioctahedron, a trigon- or
@@ -520,7 +522,7 @@ impl Work {
             change,
             cubic: system == CrystalSystem::Cubic,
             hexagonal_family: matches!(system, CrystalSystem::Trigonal | CrystalSystem::Hexagonal),
-            bravais_miller: bravais_miller(setting),
+            bravais_miller: setting.bravais_miller(),
         }
     }
 

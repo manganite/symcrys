@@ -10,7 +10,7 @@ fn every_representative_of_a_set_of_directions_gives_the_same_entry() {
         for setting in group.settings() {
             let elements = elements(setting.operations());
             let rhombohedral = setting.axes() == Some(LatticeAxes::Rhombohedral);
-            for set in symmetry_directions(system, rhombohedral) {
+            for set in system.symmetry_directions(rhombohedral) {
                 let first = position(&elements, direction(set[0].0));
                 for &d in *set {
                     assert_eq!(

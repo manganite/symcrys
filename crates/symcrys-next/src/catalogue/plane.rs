@@ -14,6 +14,7 @@
 
 mod cell;
 mod data;
+mod positions;
 
 use super::point_group::{
     self, PointGroupKey, PointSetting, Properties, Requirement, linear_parts, same_set, with_centre,
@@ -445,36 +446,8 @@ impl Setting<PlanePointGroup> {
     }
 
     /// The operations of the setting as a group, for the analyses.
-    // Not used outside the tests yet.
-    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn group(self) -> &'static Group<PointLaw<2, NonMagnetic>> {
         &self.entry().group
-    }
-
-    /// The symmorphic plane group with a primitive lattice whose linear parts the setting is: `pm`
-    /// for `m`, `p3m1` and `p31m` for the settings of `3m`.
-    ///
-    /// # Panics
-    ///
-    /// Where the catalogue lacks that plane group, a fault of the crate's data.
-    pub(crate) fn symmorphic_plane_group(self) -> PlaneGroup {
-        let linear = linear_parts(self.operations().iter().map(|op| *op.linear_part()));
-        PlaneGroup::ALL
-            .iter()
-            .copied()
-            .find(|&plane| {
-                !plane.bravais_lattice().is_centred()
-                    && is_symmorphic(plane)
-                    && same_set(
-                        plane
-                            .default_setting()
-                            .operations()
-                            .iter()
-                            .map(AffineOp::linear_part),
-                        &linear,
-                    )
-            })
-            .expect("each setting of a plane point group is that of a symmorphic plane group")
     }
 }
 

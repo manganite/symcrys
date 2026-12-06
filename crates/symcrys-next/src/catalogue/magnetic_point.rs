@@ -578,11 +578,6 @@ impl Setting<MagneticPointGroup> {
         &self.key.entry().groups[usize::from(self.index) - 1]
     }
 
-    /// The operations of the setting as a group, for the analyses.
-    pub(crate) fn group(self) -> &'static Group<PointLaw<3, Magnetic>> {
-        &self.entry().point.group
-    }
-
     /// The setting of the crystal class in the same frame: the one with the same operations
     /// without time reversal.
     pub fn class_setting(self) -> Setting<CrystalClass> {
