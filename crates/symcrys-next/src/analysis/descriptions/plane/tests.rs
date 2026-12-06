@@ -182,7 +182,7 @@ fn the_point_groups_describe_every_setting() {
             counted += d.len();
         }
     }
-    assert_eq!(counted, 54);
+    assert_eq!(counted, 56);
 }
 
 #[test]

@@ -55,7 +55,10 @@ ITA means Vol. A, 6th edition (2016), unless the 5th edition (2006) is named.
   headlines of ITA Table 3.2.3.2 (pp. 745–769) where those print one. The full symbol of a plane
   point group is its symbol with the positions spaced (`3 m 1`, `2 m m`): ITA prints no other
   ("The full Hermann–Mauguin symbol, if different, is given below the short symbol", Ch. 3.2,
-  p. 721; Table 3.2.3.1, pp. 742–744, gives none).
+  p. 721; Table 3.2.3.1, pp. 742–744, gives none). A setting of a plane point group whose short
+  symbol would be that of an earlier setting keeps its `1`s: the setting of `m` with the
+  reflection x,ȳ is `11m`, full `1 1 m`, the symbol of the frieze group `p11m` without its lattice
+  letter (ITC Vol. E, p. 35), and reads back as that setting.
 - **Short symbols** as the headlines of ITA Table 3.2.3.2 write them: the full symbol without
   spaces, `2/m` written `m` (in the cubic system also `4/m`); a monoclinic symbol keeps `2/m` and
   leaves out its `1`s, as "symmetry axes are suppressed as much as possible" (ITA § 2.1.3.4,
@@ -97,7 +100,7 @@ the order of the further settings, are the crate's.
 | white and grey groups                    | those of their class                                                                          |
 | black-and-white groups                   | below                                                                                         |
 | plane point group `3m`                   | `3m1`, `31m` (ITA Ch. 3.2, p. 721, item (d))                                                 |
-| plane point group `m`                    | `m` of ITA; `m` with the reflection x,ȳ ("Frieze groups")                                   |
+| plane point group `m`                    | `m` of ITA; `11m`, with the reflection x,ȳ ("Frieze groups")                                |
 | every other plane point group, plane and frieze group | one                                                                              |
 
 - The settings ITA Table 3.2.3.2 does not print (`2mm`, `m2m`, monoclinic unique axis a) are the
@@ -106,7 +109,9 @@ the order of the further settings, are the crate's.
   setting, ITA 5th ed. (2006) Part 7 (P1 to Pm-3m; R3, R-3, R32, R3m and R-3m for rhombohedral
   axes), in their order; of each setting of a plane point group, the matrices W of ITA's selected
   generators of the symmorphic plane group with a primitive lattice whose linear parts it is, ITA
-  Ch. 2.2 (pp. 176–192; `p3m1` for `3m1`, `p31m` for `31m`), in their order.
+  Ch. 2.2 (pp. 176–192; `p3m1` for `3m1`, `p31m` for `31m`), in their order; of `11m`, which no
+  plane group has, the matrix W of the selected generator of the frieze group `p11m`, x,ȳ (ITC
+  Vol. E, p. 35).
 - **Black-and-white groups.** The default is the setting of the class in which the short symbol
   of ITC Vol. D Table 1.5.2.3, read along the symmetry directions of ITA Table 2.1.3.1, describes
   the group. The further settings: unique axis b, c and a for a monoclinic group; for an
@@ -385,8 +390,8 @@ those printed there.
 
 - **Point group.** The point group of a frieze group is a plane point group (Vol. E Table 1.2.1.3,
   p. 6: 1, 2, m, 2mm) in the setting whose operations are its linear parts. The plane point group
-  `m` has, besides its setting of ITA with the reflection x̄,y (that of `p1m1`, Vol. E p. 34), a
-  setting with the reflection x,ȳ, that of `p11m` and `p11g` (pp. 35–36). The linear parts of
+  `m` has, besides its setting of ITA with the reflection x̄,y (that of `p1m1`, Vol. E p. 34), the
+  setting `11m` with the reflection x,ȳ, that of `p11m` and `p11g` (pp. 35–36). The linear parts of
   `p2mm` and `p2mg` (pp. 37–38) are the setting of `2mm` of ITA.
 - **Points.** A point is taken modulo ℤa: x modulo 1, y as it is, and a multiplicity counts the
   points per period a. The rules of "Plane groups" and "Points of the plane" hold with y kept as

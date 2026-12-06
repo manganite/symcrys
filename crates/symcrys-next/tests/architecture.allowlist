@@ -120,6 +120,7 @@ fixed-dimension catalogue/plane/data.rs permanent the selected generators, centr
     const CENTRED: &[[Fraction; 2]] = &[[HALF, HALF]];
     let (centring, generators): (&[[Fraction; 2]], &[Generator]) = match group {
     const fn asymmetric_unit(group: PlaneGroup) -> &'static [Bound] {
+    const MIRROR_Y: Matrix<i64, 2> = Matrix::new([[1, 0], [0, -1]]);
 
 fixed-dimension catalogue/plane/positions.rs permanent the plane point groups, a family of two dimensions: what they give the computation of their Wyckoff positions
     static POSITIONS: Cache<PlanePointGroup, Box<[Box<[WyckoffPosition<2>]>]>> = Cache::new();
@@ -1115,9 +1116,6 @@ fixed-dimension cartesian/group.rs temporary 4.4
     let matching = |c: &Axis| -> Vec<Vector<f64, 3>> {
     let fits = |r: &Matrix<f64, 3>| {
     let targets: Vec<Option<Vector<f64, 3>>> = match second {
-
-fixed-dimension catalogue/plane.rs temporary 4.4
-    pub(super) fn point_group_of(linear: &[Matrix<i64, 2>]) -> PlanePointGroup {
 
 fixed-dimension lattice/indices.rs temporary 5.1
     named: [bool; 3],

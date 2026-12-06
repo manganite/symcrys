@@ -12,7 +12,9 @@
 //! symmorphic plane group with a primitive lattice whose linear parts the setting is, in their
 //! order: one setting per such plane group, in ITA's order of the plane groups, so that `3m` has
 //! `3m1` (from `p3m1`, the default) and `31m` (from `p31m`), the two orientations ITA prints (ITA
-//! 2016 Chapter 3.2, p. 721, item (d)).
+//! 2016 Chapter 3.2, p. 721, item (d)). `m` has a second setting, `11m`, whose generator is the
+//! matrix W of the selected generator of the frieze group `p11m`, the reflection x, −y (ITC Vol. E,
+//! 2nd ed. (2010), p. 35): no plane group has it.
 //!
 //! The asymmetric unit is convention data: ITA's choice of a region, which symmetry does not make
 //! unique (ITA 2016 § 2.1.3.8, pp. 159–160). It is held as the inequalities of the block
@@ -76,6 +78,8 @@ const THREEFOLD: Generator = generator([[0, -1], [1, -1]], [ZERO, ZERO]);
 const MIRROR_X_BAR_X: Generator = generator([[0, -1], [-1, 0]], [ZERO, ZERO]);
 /// y, x: the reflection in the line x, x.
 const MIRROR_X_X: Generator = generator([[0, 1], [1, 0]], [ZERO, ZERO]);
+/// x, −y: the reflection in the line y = 0, the selected generator of the frieze group `p11m`.
+const MIRROR_Y: Matrix<i64, 2> = Matrix::new([[1, 0], [0, -1]]);
 
 /// The data of a plane group.
 pub(super) const fn plane_group(group: PlaneGroup) -> PlaneGroupData {
@@ -115,7 +119,7 @@ pub(super) const fn plane_point_group(
     match group {
         G::_1 => &[&[]],
         G::_2 => &[&[TWOFOLD.linear]],
-        G::M => &[&[MIRROR_X.linear]],
+        G::M => &[&[MIRROR_X.linear], &[MIRROR_Y]],
         G::_2Mm => &[&[TWOFOLD.linear, MIRROR_X.linear]],
         G::_4 => &[&[TWOFOLD.linear, FOURFOLD.linear]],
         G::_4Mm => &[&[TWOFOLD.linear, FOURFOLD.linear, MIRROR_X.linear]],

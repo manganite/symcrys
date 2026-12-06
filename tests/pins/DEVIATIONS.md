@@ -60,6 +60,12 @@ which change only together with it.
 
 ## Plane groups and plane point groups
 
+- The plane point group `m` has a second setting, `11m` (full `1 1 m`), with the reflection x,ȳ:
+  the point group of the frieze groups `p11m` and `p11g` (ITC Vol. E, pp. 35–36;
+  `docs/conventions.md`, "Settings"). symcrys has the one setting `m`, so its list of the settings
+  of `m` lacks it. Covered by `crates/symcrys-next/tests/api_pins.rs` and
+  `crates/symcrys-next/tests/plane_catalogue_pins.rs`.
+
 - A point within rounding of the tolerance from a symmetry element is decided exactly for the
   numbers given, where symcrys measures in doubles. One pinned point, `p4gm` at 0.50008,0.00006
   with the tolerance 10⁻⁵, lies 10⁻⁵ minus about 10⁻¹⁷ from the mirror line x,x+1/2, so on it, in

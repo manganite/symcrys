@@ -39,12 +39,21 @@ enum Expected {
         printed: &'static str,
         key: &'static str,
     },
+    /// The list of settings has one more after the pinned ones, `symbol`, not the default.
+    AddedSetting { symbol: &'static str },
 }
 
 /// The pins whose result differs from the pinned one as `tests/pins/DEVIATIONS.md` records:
 /// entry point, export, arguments (`null` for a constant), the first words of the entry, and the
 /// difference each must show; every other pin of the export is compared.
-const PIN_DEVIATIONS: [(&str, &str, &str, &str, Expected); 8] = [
+const PIN_DEVIATIONS: [(&str, &str, &str, &str, Expected); 9] = [
+    (
+        "symcrys/plane",
+        "settings",
+        r#"["m"]"#,
+        SETTING_11M,
+        Expected::AddedSetting { symbol: "11m" },
+    ),
     (
         "symcrys",
         "CRYSTAL_FORM_TYPES",
@@ -132,6 +141,8 @@ const REORDERED: [(&str, &str, usize); 4] = [
 const ON_THE_LINE: &str = "A point within rounding of the tolerance from a symmetry element";
 /// See [`ON_THE_LINE`].
 const TIE: &str = "Of points of a Wyckoff position equally near";
+/// See [`ON_THE_LINE`].
+const SETTING_11M: &str = "The plane point group `m` has a second setting";
 
 /// The pins with a value whose input the crate refuses or the layer does not read, by entry point
 /// and export.
@@ -193,6 +204,15 @@ fn differs_as_recorded(name: &str, expected: Expected, got: &Value, pinned: &Val
                 })
         }
         Expected::ClassKey { printed, key } => differs_by_class_key(got, pinned, printed, key),
+        Expected::AddedSetting { symbol } => {
+            let (Some(got), Some(pinned)) = (got.as_array(), pinned.as_array()) else {
+                return false;
+            };
+            got.len() == pinned.len() + 1
+                && compat::same(&json!(got[..pinned.len()]), &json!(pinned))
+                && got[pinned.len()]["symbol"] == symbol
+                && got[pinned.len()]["isDefault"] == false
+        }
     }
 }
 
@@ -451,6 +471,11 @@ fn the_pins_give_every_plane_group_and_every_setting_of_every_plane_point_group(
                 .iter()
                 .map(|s| (p.to_string(), s.index() as u64))
         })
+        .collect();
+    // Every setting but `11m`, which symcrys lacks (`tests/pins/DEVIATIONS.md`).
+    let settings: BTreeSet<(String, u64)> = settings
+        .into_iter()
+        .filter(|s| *s != ("m".to_string(), 2))
         .collect();
     assert_eq!((groups.len(), settings.len()), (17, 11));
     let both: BTreeSet<(String, u64)> = groups.union(&settings).cloned().collect();

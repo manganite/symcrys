@@ -96,15 +96,17 @@ impl fmt::Display for PlanePointGroup {
 impl Setting<PlanePointGroup> {
     /// The symbol, as the headlines of ITA 2016 Table 3.2.3.1 (pp. 742–744) write it: the short
     /// symbol of the symmorphic plane group of the setting without its lattice letter (`3m1`,
-    /// `31m`, `2mm`, `m`).
+    /// `31m`, `2mm`, `m`). The setting of `m` with the reflection x, −y, which the table does not
+    /// print, keeps its `1`s so as not to be read as `m`: `11m`, the symbol of the frieze group
+    /// `p11m` without its lattice letter (ITC Vol. E, 2nd ed. (2010), p. 35).
     #[must_use]
     pub fn symbol(self) -> &'static str {
         &self.key().symbols().settings[self.index() - 1].short
     }
 
-    /// The symbol with its positions separated by single spaces (`3 m 1`, `2 m m`, `m`): ITA prints
-    /// no other full symbol of a plane point group (ITA 2016 Chapter 3.2, p. 721; Table 3.2.3.1,
-    /// pp. 742–744).
+    /// The symbol with its positions separated by single spaces (`3 m 1`, `2 m m`, `m`, `1 1 m`):
+    /// ITA prints no other full symbol of a plane point group (ITA 2016 Chapter 3.2, p. 721; Table
+    /// 3.2.3.1, pp. 742–744).
     #[must_use]
     pub fn full_symbol(self) -> &'static str {
         &self.key().symbols().settings[self.index() - 1].full
@@ -130,35 +132,38 @@ fn group_symbols(group: PlaneGroup) -> SettingSymbols {
 
 fn point_symbols(group: PlanePointGroup) -> PointSymbols {
     let system = group.crystal_system();
-    let settings: Box<[SettingSymbols]> = group
-        .settings()
-        .iter()
-        .map(|s| {
-            let operations = s.operations();
-            let elements = elements(operations);
-            // The entry of a position of a plane point group is `m` or `1`: its rotations have no
-            // axis in the plane, and they permute each set, so that its representative decides.
-            let characters = system
-                .symmetry_directions()
-                .iter()
-                .map(|set| {
-                    position(&elements, direction(set[0].0))
-                        .chars()
-                        .next()
-                        .expect("a position has an entry")
-                })
-                .collect();
-            let rotation = highest_rotation(operations.iter().map(SymOp::linear_part));
-            let short = short_positions(
-                &assembled(rotation, characters, system.omits_ones()),
-                system,
-            );
-            SettingSymbols {
-                short: short.iter().collect::<String>().into(),
-                full: spaced(&short).into(),
-            }
-        })
-        .collect();
+    let mut settings: Vec<SettingSymbols> = Vec::new();
+    for s in group.settings() {
+        let operations = s.operations();
+        let elements = elements(operations);
+        // The entry of a position of a plane point group is `m` or `1`: its rotations have no
+        // axis in the plane, and they permute each set, so that its representative decides.
+        let characters = system
+            .symmetry_directions()
+            .iter()
+            .map(|set| {
+                position(&elements, direction(set[0].0))
+                    .chars()
+                    .next()
+                    .expect("a position has an entry")
+            })
+            .collect();
+        let rotation = highest_rotation(operations.iter().map(SymOp::linear_part));
+        let full = assembled(rotation, characters, system.omits_ones());
+        let mut short = short_positions(&full, system);
+        // A setting whose short symbol is that of an earlier one keeps its `1`s (`11m`).
+        if settings
+            .iter()
+            .any(|t| t.short.chars().eq(short.iter().copied()))
+        {
+            short = full;
+        }
+        settings.push(SettingSymbols {
+            short: short.iter().collect::<String>().into(),
+            full: spaced(&short).into(),
+        });
+    }
+    let settings: Box<[SettingSymbols]> = settings.into();
     let default: Vec<char> = settings[0].short.chars().collect();
     let key: String = if default.len() > 1 {
         default.iter().filter(|&&c| c != '1').collect()
