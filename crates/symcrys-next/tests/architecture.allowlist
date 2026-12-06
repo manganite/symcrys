@@ -92,6 +92,12 @@ fixed-dimension catalogue/magnetic_point.rs permanent the magnetic point groups 
     type Operation = PointOp<3, Magnetic>;
     point: PointSetting<3, Magnetic>,
 
+fixed-dimension catalogue/magnetic_point/cartesian.rs permanent the magnetic point groups, a family of three dimensions: what they give the Cartesian site symmetry and orbits of their settings
+    static GROUPS: Cache<MagneticPointGroup, Box<[CartesianGroup<3, Magnetic>]>> = Cache::new();
+    impl CartesianFamily<3, Magnetic> for MagneticPointGroup {
+    fn cartesian_operations_of(setting: Setting<Self>) -> &'static [CartesianOp<3, Magnetic>] {
+    fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianGroup<3, Magnetic>]>> {
+
 fixed-dimension catalogue/plane.rs permanent the plane groups and the plane point groups, families of two dimensions: their data, centrings, operations and groups
     type Operation = PointOp<2>;
     groups: Box<[PointSetting<2, NonMagnetic>]>,
@@ -137,6 +143,12 @@ fixed-dimension catalogue/point.rs permanent the crystal classes, a family of th
     pub(crate) fn group(self) -> &'static Group<PointLaw<3, NonMagnetic>> {
     let mut generators: Vec<Box<[PointOp<3>]>> = Vec::with_capacity(data.len());
     fn operation(w: Matrix<i64, 3>) -> PointOp<3> {
+
+fixed-dimension catalogue/point/cartesian.rs permanent the crystal classes, a family of three dimensions: what they give the Cartesian site symmetry, orbits and Wyckoff positions of their settings
+    static GROUPS: Cache<CrystalClass, Box<[CartesianGroup<3, NonMagnetic>]>> = Cache::new();
+    impl CartesianFamily<3, NonMagnetic> for CrystalClass {
+    fn cartesian_operations_of(setting: Setting<Self>) -> &'static [CartesianOp<3, NonMagnetic>] {
+    fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianGroup<3, NonMagnetic>]>> {
 
 fixed-dimension catalogue/point/data.rs permanent the selected generators of the crystal classes, matrices of three dimensions (data)
     const INVERSION: Matrix<i64, 3> = Matrix::new([[-1, 0, 0], [0, -1, 0], [0, 0, -1]]);
@@ -302,23 +314,6 @@ fixed-dimension analysis/orbits/plane.rs temporary 4.6
 
 family-module analysis/forms/plane.rs temporary 4.3
     (the file)
-
-fixed-dimension cartesian/sites.rs temporary 2.1
-    direction: Vector<f64, 3>,
-    direction: Vector<f64, 3>,
-    direction: Vector<f64, 3>,
-    ) -> Result<&'static WyckoffPosition> {
-    direction: Vector<f64, 3>,
-    direction: Vector<f64, 3>,
-    type Groups<T> = Box<[CartesianGroup<3, T>]>;
-    static CLASSES: Cache<CrystalClass, Groups<NonMagnetic>> = Cache::new();
-    static MAGNETIC: Cache<MagneticPointGroup, Groups<Magnetic>> = Cache::new();
-    fn cartesian_group(self) -> &'static CartesianGroup<3, NonMagnetic> {
-    ) -> Result<CartesianSiteSymmetry<3>> {
-    ) -> Result<Vec<CartesianOrbitEntry<3>>> {
-    fn cartesian_group(self) -> &'static CartesianGroup<3, Magnetic> {
-    ) -> Result<CartesianSiteSymmetry<3>> {
-    ) -> Result<Vec<CartesianOrbitEntry<3>>> {
 
 fixed-dimension catalogue/frieze.rs temporary 2.1
     let generators: Box<[AffineOp<2>]> = data(key)
@@ -518,13 +513,6 @@ family-type cartesian/group.rs temporary 2.6
     Setting::<MagneticPointGroup>::cartesian_operations,
     MagneticPointGroup::settings,
     MagneticPointGroup::default_setting,
-
-family-type cartesian/sites.rs temporary 2.6
-    use crate::catalogue::{Cache, CrystalClass, MagneticPointGroup, Setting};
-    static CLASSES: Cache<CrystalClass, Groups<NonMagnetic>> = Cache::new();
-    static MAGNETIC: Cache<MagneticPointGroup, Groups<Magnetic>> = Cache::new();
-    impl Setting<CrystalClass> {
-    impl Setting<MagneticPointGroup> {
 
 family-type tensor/form.rs temporary 2.6
     use crate::catalogue::{Cache, CrystalClass, MagneticPointGroup, Setting};

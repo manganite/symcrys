@@ -17,6 +17,7 @@ pub use group::{CartesianGroup, Identified};
 pub(crate) use operation::is_proper;
 pub use operation::{CartesianOp, CartesianOperationDescription};
 pub use orthogonal::OrthogonalMatrix;
+pub(crate) use sites::CartesianFamily;
 
 #[cfg(test)]
 mod tests;

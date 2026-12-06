@@ -3,47 +3,78 @@
 //! (`docs/conventions.md`, "Site symmetry and Wyckoff positions of the point groups"): the
 //! setting's Cartesian operations, the whole group in its order, are its group, so that the indices
 //! are those of [`operations`](crate::Setting::operations).
+//!
+//! One implementation serves every family of point groups whose settings have Cartesian
+//! operations, a capability of the family ([`family::CartesianFrame`]): the crystal classes and
+//! the magnetic point groups, of three dimensions.
 
 use super::directions::{CartesianOrbitEntry, CartesianSiteSymmetry};
 use super::group::CartesianGroup;
+use super::operation::CartesianOp;
 use crate::analysis::wyckoff::WyckoffPosition;
-use crate::analysis::wyckoff::conjugate_position;
-use crate::catalogue::{Cache, CrystalClass, MagneticPointGroup, Setting};
+use crate::analysis::wyckoff::family::Positions;
+use crate::catalogue::{Cache, PointGroupKey, Setting};
 use crate::error::Result;
 use crate::math::Vector;
-use crate::op::{Magnetic, NonMagnetic};
+use crate::op::{NonMagnetic, PointOp, TimeReversal};
 use crate::tolerances::{Directions, Tolerance};
 
-/// The Cartesian operations of each setting of a group as a Cartesian group.
-type Groups<T> = Box<[CartesianGroup<3, T>]>;
+/// What a family of point groups with a Cartesian frame gives the Cartesian site symmetry and
+/// orbits of its settings: implemented by the families of the catalogue whose settings have
+/// Cartesian operations (the module `cartesian` of each family in the catalogue).
+pub(crate) trait CartesianFamily<const N: usize, T: TimeReversal>:
+    PointGroupKey<Operation = PointOp<N, T>>
+{
+    /// The Cartesian operations of a setting, in the order of its operations.
+    fn cartesian_operations_of(setting: Setting<Self>) -> &'static [CartesianOp<N, T>];
 
-static CLASSES: Cache<CrystalClass, Groups<NonMagnetic>> = Cache::new();
-static MAGNETIC: Cache<MagneticPointGroup, Groups<Magnetic>> = Cache::new();
+    /// The cache of the Cartesian groups of the settings of the family.
+    fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianGroup<N, T>]>>;
+}
+
+pub(crate) mod family {
+    use super::{CATALOGUE, CartesianFamily, CartesianGroup};
+    use crate::catalogue::{PointGroupKey, Setting};
+    use crate::op::{PointOp, TimeReversal};
+    use crate::tolerances::Tolerance;
+
+    /// The families of point groups whose settings have Cartesian operations in dimension N, with
+    /// time reversal T: the crystal classes and the magnetic point groups.
+    pub trait CartesianFrame<const N: usize, T: TimeReversal>:
+        PointGroupKey<Operation = PointOp<N, T>>
+    {
+        /// The Cartesian operations of a setting as a Cartesian group.
+        fn cartesian_group_of(setting: Setting<Self>) -> &'static CartesianGroup<N, T>;
+    }
+
+    impl<K: CartesianFamily<N, T>, const N: usize, T: TimeReversal> CartesianFrame<N, T> for K {
+        fn cartesian_group_of(setting: Setting<Self>) -> &'static CartesianGroup<N, T> {
+            let all = K::cartesian_groups().get(setting.key(), |key| {
+                K::settings_of(key)
+                    .iter()
+                    .map(|&s| {
+                        CartesianGroup::new(K::cartesian_operations_of(s), Tolerance::default())
+                            .expect(CATALOGUE)
+                    })
+                    .collect()
+            });
+            &all[setting.index() - 1]
+        }
+    }
+}
 
 const CATALOGUE: &str =
     "the Cartesian operations of a setting of the catalogue are an orthogonal group";
 
-impl Setting<CrystalClass> {
-    fn cartesian_group(self) -> &'static CartesianGroup<3, NonMagnetic> {
-        let all = CLASSES.get(self.key(), |class| {
-            class
-                .settings()
-                .iter()
-                .map(|s| {
-                    CartesianGroup::new(s.cartesian_operations(), Tolerance::default())
-                        .expect(CATALOGUE)
-                })
-                .collect()
-        });
-        &all[self.index() - 1]
-    }
-
+impl<K: PointGroupKey> Setting<K> {
     /// The site symmetry of a Cartesian direction within `tolerance`: the operations of the setting
     /// that fix it, as a caller's Cartesian group of the same operations decides it
     /// ([`CartesianGroup::site_symmetry`]), with the indices of
     /// [`operations`](Self::operations). The direction is set onto the symmetry element it lies on
-    /// within the tolerance, and its multiplicity is the order of the class over that of the site
-    /// symmetry.
+    /// within the tolerance, and its multiplicity is the order of the group over that of the site
+    /// symmetry. Time reversal does not change a direction, so in a magnetic point group an
+    /// operation counts with or without it. Asked of the families whose settings have Cartesian
+    /// operations: the crystal classes and the magnetic point groups.
     ///
     /// ```
     /// use symcrys_next::{CrystalClass, Tolerance, Vector};
@@ -58,16 +89,29 @@ impl Setting<CrystalClass> {
     /// The operations of a setting are exact, so that every tolerance is accepted, the least
     /// normal one too.
     ///
+    /// The settings of the plane point groups have no Cartesian operations, so the call does not
+    /// compile:
+    ///
+    /// ```compile_fail
+    /// use symcrys_next::{Tolerance, Vector, plane::PlanePointGroup};
+    ///
+    /// let s = PlanePointGroup::_4Mm.default_setting();
+    /// let _ = s.site_symmetry_with(Vector::new([1.0, 0.0]), Tolerance::default());
+    /// ```
+    ///
     /// # Errors
     ///
     /// [`Error::NotFinite`](crate::Error::NotFinite) for a component that is not finite;
     /// [`Error::ZeroVector`](crate::Error::ZeroVector) for the zero vector.
-    pub fn site_symmetry_with(
+    pub fn site_symmetry_with<const N: usize, T: TimeReversal>(
         self,
-        direction: Vector<f64, 3>,
+        direction: Vector<f64, N>,
         tolerance: Tolerance<Directions>,
-    ) -> Result<CartesianSiteSymmetry<3>> {
-        self.cartesian_group().site_symmetry(&direction, tolerance)
+    ) -> Result<CartesianSiteSymmetry<N>>
+    where
+        K: family::CartesianFrame<N, T>,
+    {
+        K::cartesian_group_of(self).site_symmetry(&direction, tolerance)
     }
 
     /// The orbit of a Cartesian direction within `tolerance`, as
@@ -77,18 +121,22 @@ impl Setting<CrystalClass> {
     /// # Errors
     ///
     /// As [`site_symmetry_with`](Self::site_symmetry_with).
-    pub fn orbit_with(
+    pub fn orbit_with<const N: usize, T: TimeReversal>(
         self,
-        direction: Vector<f64, 3>,
+        direction: Vector<f64, N>,
         tolerance: Tolerance<Directions>,
-    ) -> Result<Vec<CartesianOrbitEntry<3>>> {
-        self.cartesian_group().orbit(&direction, tolerance)
+    ) -> Result<Vec<CartesianOrbitEntry<N>>>
+    where
+        K: family::CartesianFrame<N, T>,
+    {
+        K::cartesian_group_of(self).orbit(&direction, tolerance)
     }
 
     /// The Wyckoff position of a Cartesian direction within `tolerance`: the one whose first face
     /// has a site symmetry conjugate to that of the direction, the site symmetry decided as
     /// [`site_symmetry_with`](Self::site_symmetry_with) decides it (`docs/conventions.md`, "Site
-    /// symmetry and Wyckoff positions of the point groups").
+    /// symmetry and Wyckoff positions of the point groups"). Asked of the families with Cartesian
+    /// operations and Wyckoff positions: the crystal classes.
     ///
     /// ```
     /// use symcrys_next::{CrystalClass, Tolerance, Vector};
@@ -106,59 +154,16 @@ impl Setting<CrystalClass> {
     /// # Panics
     ///
     /// Where a site symmetry is that of no position, a fault of the crate.
-    pub fn wyckoff_position_with(
+    pub fn wyckoff_position_with<const N: usize>(
         self,
-        direction: Vector<f64, 3>,
+        direction: Vector<f64, N>,
         tolerance: Tolerance<Directions>,
-    ) -> Result<&'static WyckoffPosition> {
+    ) -> Result<&'static WyckoffPosition<N>>
+    where
+        K: family::CartesianFrame<N, NonMagnetic> + Positions<N>,
+    {
         let site = self.site_symmetry_with(direction, tolerance)?.operations;
-        Ok(
-            conjugate_position(self.group(), &site, self.wyckoff_positions())
-                .expect("every site symmetry of a class is that of one of its positions"),
-        )
-    }
-}
-
-impl Setting<MagneticPointGroup> {
-    fn cartesian_group(self) -> &'static CartesianGroup<3, Magnetic> {
-        let all = MAGNETIC.get(self.key(), |group| {
-            group
-                .settings()
-                .iter()
-                .map(|s| {
-                    CartesianGroup::new(s.cartesian_operations(), Tolerance::default())
-                        .expect(CATALOGUE)
-                })
-                .collect()
-        });
-        &all[self.index() - 1]
-    }
-
-    /// The site symmetry of a Cartesian direction within `tolerance`, as for the crystal classes
-    /// ([`Setting::<CrystalClass>::site_symmetry_with`](crate::Setting::site_symmetry_with)); time
-    /// reversal does not change a direction, so an operation counts with or without it.
-    ///
-    /// # Errors
-    ///
-    /// As for the crystal classes.
-    pub fn site_symmetry_with(
-        self,
-        direction: Vector<f64, 3>,
-        tolerance: Tolerance<Directions>,
-    ) -> Result<CartesianSiteSymmetry<3>> {
-        self.cartesian_group().site_symmetry(&direction, tolerance)
-    }
-
-    /// The orbit of a Cartesian direction within `tolerance`, as for the crystal classes.
-    ///
-    /// # Errors
-    ///
-    /// As for the crystal classes.
-    pub fn orbit_with(
-        self,
-        direction: Vector<f64, 3>,
-        tolerance: Tolerance<Directions>,
-    ) -> Result<Vec<CartesianOrbitEntry<3>>> {
-        self.cartesian_group().orbit(&direction, tolerance)
+        Ok(K::conjugate_of(self, &site)
+            .expect("every site symmetry of a point group is that of one of its positions"))
     }
 }
