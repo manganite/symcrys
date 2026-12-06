@@ -263,6 +263,10 @@ pub(crate) fn primitive_echelon<const N: usize>(
 }
 
 /// A basis of the integer vectors v of dimension N with A·v = 0 for the rows A, each primitive.
+///
+/// # Panics
+///
+/// Where a value on the way does not fit, a fault of the caller in the crate.
 pub(crate) fn nullspace<const N: usize>(rows: &[[i64; N]]) -> Vec<[i64; N]> {
     let (e, pivots) = primitive_echelon(rows);
     (0..N)
@@ -308,6 +312,12 @@ mod tests {
             (vec![[0, 1, -2]], vec![1])
         );
         assert_eq!(primitive_echelon::<3>(&[]), (vec![], vec![]));
+        let full = [[0, 2, 0], [3, 0, 0], [1, 1, -1]];
+        assert_eq!(
+            primitive_echelon(&full),
+            (vec![[1, 0, 0], [0, 1, 0], [0, 0, 1]], vec![0, 1, 2])
+        );
+        assert_eq!(nullspace(&full), Vec::<[i64; 3]>::new());
     }
 
     #[test]
@@ -324,11 +334,12 @@ mod tests {
         assert_eq!(primitive_echelon(&[[0, 5]]), (vec![[0, 1]], vec![1]));
     }
 
-    /// The null space of the rows has the dimension N less the rank, and each of its vectors is
-    /// primitive and normal to every row.
-    fn holds_for<const N: usize>(rows: &[[i64; N]]) {
+    /// The rows have the given rank, their null space the dimension N less it, and each of its
+    /// vectors is primitive and normal to every row.
+    fn holds_for<const N: usize>(rows: &[[i64; N]], rank: usize) {
         let basis = nullspace(rows);
-        assert_eq!(basis.len() + primitive_echelon(rows).0.len(), N, "{rows:?}");
+        assert_eq!(primitive_echelon(rows).0.len(), rank, "{rows:?}");
+        assert_eq!(basis.len(), N - rank, "{rows:?}");
         for v in &basis {
             let g = v.iter().fold(0, |g: u128, &x| {
                 crate::math::integer::gcd_u128(g, u128::from(x.unsigned_abs()))
@@ -342,19 +353,26 @@ mod tests {
 
     #[test]
     fn the_null_space_is_normal_to_the_rows() {
-        for rows in [
-            vec![[1, 1, 0]],
-            vec![[1, -1, 0], [0, 1, -1]],
-            vec![[2, 1, 0], [0, 0, 3]],
-            vec![],
+        for (rows, rank) in [
+            (vec![[1, 1, 0]], 1),
+            (vec![[1, -1, 0], [0, 1, -1]], 2),
+            (vec![[2, 1, 0], [0, 0, 3]], 2),
+            (vec![[1, 1, 0], [2, 2, 0], [-1, -1, 0]], 1),
+            (vec![[1, 2, 3], [0, 1, 4], [5, 6, 0]], 3),
+            (vec![], 0),
         ] {
-            holds_for::<3>(&rows);
+            holds_for::<3>(&rows, rank);
         }
-        for rows in [vec![[2, -2]], vec![[1, 1], [1, -1]], vec![[0, 3]], vec![]] {
-            holds_for::<2>(&rows);
+        for (rows, rank) in [
+            (vec![[2, -2]], 1),
+            (vec![[1, 1], [1, -1]], 2),
+            (vec![[0, 3]], 1),
+            (vec![], 0),
+        ] {
+            holds_for::<2>(&rows, rank);
         }
-        for rows in [vec![[2]], vec![[0]], vec![]] {
-            holds_for::<1>(&rows);
+        for (rows, rank) in [(vec![[2]], 1), (vec![[0]], 0), (vec![], 0)] {
+            holds_for::<1>(&rows, rank);
         }
         assert_eq!(nullspace(&[[1, -1, 0], [0, 1, -1]]), vec![[1, 1, 1]]);
         assert_eq!(nullspace(&[[2, -2]]), vec![[1, 1]]);
