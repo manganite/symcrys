@@ -85,6 +85,7 @@ fixed-dimension catalogue/frieze.rs permanent the frieze groups, a family of two
     pub(crate) fn group(self) -> &'static Group<AffineLaw<2, NonMagnetic>> {
     pub fn operations(self) -> &'static [AffineOp<2>] {
     pub fn generators(self) -> &'static [AffineOp<2>] {
+    pub fn point_group_map(self) -> &'static PointGroupMap<2> {
     pub(crate) fn asymmetric_unit_bounds(self) -> &'static [[i64; 3]] {
 
 fixed-dimension catalogue/magnetic_point.rs permanent the magnetic point groups of three dimensions: their operations and group
@@ -109,6 +110,7 @@ fixed-dimension catalogue/plane.rs permanent the plane groups and the plane poin
     pub(crate) fn group(self) -> &'static Group<AffineLaw<2, NonMagnetic>> {
     pub fn operations(self) -> &'static [AffineOp<2>] {
     pub fn generators(self) -> &'static [AffineOp<2>] {
+    pub fn point_group_map(self) -> &'static PointGroupMap<2> {
     pub(crate) fn asymmetric_unit_bounds(self) -> &'static [[i64; 3]] {
     let centring: Box<[Vector<Rational, 2>]> =
     fn translation(t: [data::Fraction; 2]) -> Vector<Rational, 2> {

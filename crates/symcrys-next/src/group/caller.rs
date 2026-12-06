@@ -3,7 +3,7 @@
 //! identification (in [`analysis`](crate::analysis)).
 
 use super::translations::TranslationLattice;
-use super::{AffineLaw, Group};
+use super::{AffineLaw, Group, PointGroupMap};
 use crate::error::{Error, Result};
 use crate::math::Matrix;
 use crate::op::{AffineOp, NonMagnetic};
@@ -40,6 +40,7 @@ use std::collections::HashSet;
 pub struct AffineGroup<const N: usize> {
     operations: Box<[AffineOp<N>]>,
     group: Group<AffineLaw<N, NonMagnetic>>,
+    point_group_map: PointGroupMap<N>,
     complete: bool,
 }
 
@@ -74,6 +75,7 @@ impl<const N: usize> AffineGroup<N> {
             Ok(group) => {
                 return Ok(Self {
                     operations: operations.into(),
+                    point_group_map: PointGroupMap::of(group.elements()),
                     group,
                     complete: true,
                 });
@@ -85,6 +87,7 @@ impl<const N: usize> AffineGroup<N> {
         let group = Group::from_elements(law, &elements, CALLER_GROUP_ORDER)?;
         Ok(Self {
             operations: operations.into(),
+            point_group_map: PointGroupMap::of(group.elements()),
             group,
             complete: false,
         })
@@ -109,6 +112,12 @@ impl<const N: usize> AffineGroup<N> {
     #[must_use]
     pub fn is_complete(&self) -> bool {
         self.complete
+    }
+
+    /// The point group and the map of the [`reduced_operations`](Self::reduced_operations) onto
+    /// it, (W, w) ↦ W: the questions of lattice directions and faces are asked of it.
+    pub fn point_group_map(&self) -> &PointGroupMap<N> {
+        &self.point_group_map
     }
 
     /// The group, for the analyses.

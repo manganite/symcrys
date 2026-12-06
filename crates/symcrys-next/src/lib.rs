@@ -120,7 +120,7 @@ pub use lattice::{
     TripleHexagonalCell, UniqueAxis, Uvw, cell_transformation,
 };
 
-pub use group::AffineGroup;
+pub use group::{AffineGroup, PointGroupMap};
 
 pub use cartesian::{
     CartesianGroup, CartesianOp, CartesianOperationDescription, CartesianOrbitEntry,

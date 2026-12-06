@@ -11,9 +11,11 @@
 
 pub(crate) mod action;
 mod caller;
+mod point_group_map;
 pub(crate) mod translations;
 
 pub use caller::AffineGroup;
+pub use point_group_map::PointGroupMap;
 
 use std::collections::HashMap;
 use std::fmt::Debug;

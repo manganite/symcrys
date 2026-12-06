@@ -12,7 +12,7 @@ use super::point_group::{linear_parts, setting_with};
 use super::{Cache, CatalogueKey, PlaneCrystalSystem, PlanePointGroup, Setting, sealed, select};
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
-use crate::group::{AffineLaw, Group};
+use crate::group::{AffineLaw, Group, PointGroupMap};
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic};
 use crate::tolerances::FRIEZE_GROUP_ORDER;
@@ -277,6 +277,14 @@ impl Setting<FriezeGroup> {
     #[must_use]
     pub fn generators(self) -> &'static [AffineOp<2>] {
         &self.entry().affine.generators
+    }
+
+    /// The point group and the map of the [`operations`](Self::operations) onto it, (W, w) ↦ W:
+    /// its operations are those of the setting of the point group
+    /// ([`point_group`](crate::catalogue::FriezeGroup::point_group)), in their order.
+    #[must_use]
+    pub fn point_group_map(self) -> &'static PointGroupMap<2> {
+        &self.entry().affine.point_group_map
     }
 
     /// The inequalities of the asymmetric unit, `[a, b, c]` for a·x + b·y ≤ c, in their printed

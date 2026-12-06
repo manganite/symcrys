@@ -25,7 +25,7 @@ use super::point_group::{
 use super::{Cache, CatalogueKey, Setting, sealed, select};
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
-use crate::group::{AffineLaw, Group, PointLaw};
+use crate::group::{AffineLaw, Group, PointGroupMap, PointLaw};
 use crate::lattice::PlaneBravaisLattice;
 use crate::math::{Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic, PointOp};
@@ -355,6 +355,14 @@ impl Setting<PlaneGroup> {
     #[must_use]
     pub fn generators(self) -> &'static [AffineOp<2>] {
         &self.entry().affine.generators
+    }
+
+    /// The point group and the map of the [`operations`](Self::operations) onto it, (W, w) ↦ W:
+    /// its operations are those of the setting of the point group
+    /// ([`point_group`](crate::catalogue::PlaneGroup::point_group)), in their order.
+    #[must_use]
+    pub fn point_group_map(self) -> &'static PointGroupMap<2> {
+        &self.entry().affine.point_group_map
     }
 
     /// ITA's inequalities of the asymmetric unit, `[a, b, c]` for a·x + b·y ≤ c in the basis of
