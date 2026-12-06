@@ -3,7 +3,7 @@
 
 use crate::catalogue::{PointGroupKey, Setting};
 use crate::error::{Error, Result};
-use crate::group::action;
+use crate::group::{PointGroupMap, action};
 use crate::lattice::{Hkl, Uvw};
 use crate::math::Vector;
 use crate::op::{PointOp, TimeReversal};
@@ -91,20 +91,19 @@ impl<const N: usize> sealed::Direction<N> for Hkl<N> {
 
 impl<const N: usize> Direction<N> for Hkl<N> {}
 
-/// The site symmetry of a direction: the operations of the setting, or of a caller's group, that
-/// map it onto itself, a subgroup.
+/// The site symmetry of a direction: the operations of the setting, or of the point group of a
+/// group with translations ([`PointGroupMap`]), that map it onto itself, a subgroup.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
 pub struct SiteSymmetry {
     /// The 0-based indices of the operations, ascending, in [`operations`](Setting::operations)
-    /// of a setting or in [`reduced_operations`](crate::group::AffineGroup::reduced_operations)
-    /// of a caller's group.
+    /// of a setting or in [`operations`](PointGroupMap::operations) of the point group of a group
+    /// with translations.
     pub operations: Vec<usize>,
-    /// The number of directions equivalent to it: the order of the group divided by the order of
-    /// the site symmetry, which for a caller's group with a centring or a supercell is the number
-    /// of distinct images under the linear parts.
+    /// The number of directions equivalent to it: the order of the point group divided by the
+    /// order of the site symmetry.
     pub multiplicity: usize,
     /// Whether it lies in the general position: every operation of its site symmetry is the
     /// identity, with or without time reversal, which does not change a direction.
@@ -121,8 +120,11 @@ pub struct OrbitEntry<D> {
     /// The direction, exactly as the operations give it; or the point, modulo the lattice.
     pub image: D,
     /// The 0-based indices of the operations that map the given direction or point onto it,
-    /// ascending, in [`operations`](Setting::operations) of a setting or in
-    /// [`reduced_operations`](crate::group::AffineGroup::reduced_operations) of a caller's group.
+    /// ascending: of a direction, in [`operations`](Setting::operations) of a setting or in
+    /// [`operations`](PointGroupMap::operations) of the point group of a group with translations;
+    /// of a point, in [`operations`](Setting::operations) of a setting of a group with translations
+    /// or in [`reduced_operations`](crate::group::AffineGroup::reduced_operations) of a caller's
+    /// group.
     pub operations: Vec<usize>,
 }
 
@@ -219,6 +221,45 @@ impl<K: PointGroupKey> Setting<K> {
     where
         K: PointGroupKey<Operation = PointOp<N, T>>,
     {
+        orbit(self.operations(), direction)
+    }
+}
+
+impl<const N: usize> PointGroupMap<N> {
+    /// The site symmetry of a lattice direction or a face (an edge in the plane) in the group with
+    /// translations, decided by its point group exactly: the operations W with W·`[uvw]` = `[uvw]`
+    /// (W⁻ᵀ·(hkl) = (hkl) for a face), with indices into [`operations`](Self::operations); the
+    /// operations of the group that fix it are their cosets ([`coset`](Self::coset)).
+    ///
+    /// ```
+    /// use symcrys_next::{Hkl, plane::PlaneGroup};
+    ///
+    /// // p4mm: the edge (10) is mapped onto itself by the reflection x,ȳ, whose mirror line along a
+    /// // holds its normal.
+    /// let map = PlaneGroup::P4mm.default_setting().point_group_map();
+    /// let site = map.site_symmetry(Hkl([1, 0]))?;
+    /// assert_eq!((site.operations.len(), site.multiplicity), (2, 4));
+    /// # Ok::<(), symcrys_next::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::ZeroVector`] for the zero vector; [`Error::Overflow`] for a component `i64::MIN`.
+    pub fn site_symmetry<D: Direction<N>>(&self, direction: D) -> Result<SiteSymmetry> {
+        site_symmetry(self.operations(), direction)
+    }
+
+    /// The orbit of a lattice direction or a face (an edge in the plane) in the group with
+    /// translations, by its point group exactly: the distinct images in the order the operations
+    /// of the point group reach them, the given one first, each with the operations that map the
+    /// given one onto it, indices into [`operations`](Self::operations). Its length is the
+    /// multiplicity of the [`site_symmetry`](Self::site_symmetry).
+    ///
+    /// # Errors
+    ///
+    /// As [`site_symmetry`](Self::site_symmetry), and [`Error::Overflow`] where an image does not
+    /// fit.
+    pub fn orbit<D: Direction<N>>(&self, direction: D) -> Result<Vec<OrbitEntry<D>>> {
         orbit(self.operations(), direction)
     }
 }

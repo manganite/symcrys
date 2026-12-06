@@ -10,8 +10,8 @@ use symcrys_next::plane::{
 use symcrys_next::{
     AffineGroup, AffineOp, AffineOperationDescription, AffineOperationKind, AffineSiteSymmetry,
     AffineWyckoffPosition, CatalogueKey, CellAngle, CellParameter, CrystalForm, Error, Hkl,
-    Lattice, Matrix, Metric, NonMagnetic, OrbitEntry, PointOp, Points, Rational, Setting,
-    SiteSymmetry, Tolerance, Uvw, Vector, WyckoffPosition, residual_operations_of,
+    Lattice, Matrix, Metric, NonMagnetic, OrbitEntry, PointGroupMap, PointOp, Points, Rational,
+    Setting, SiteSymmetry, Tolerance, Uvw, Vector, WyckoffPosition, residual_operations_of,
 };
 
 use super::symcrys::{kind_name, sense_name};
@@ -726,22 +726,56 @@ fn site_of(who: &str, ops: &Value, input: &Value, options: &Value) -> Reply {
             }
         }
         SiteInput::Uv(d) => {
-            let u = Uvw(d);
+            let map = group.point_group_map();
             if orbit {
-                vector_orbit(&group.orbit(u)?, "uv", |u| u.0)
+                vector_orbit(&in_group(map, map.orbit(Uvw(d))?), "uv", |u| u.0)
             } else {
-                direction_site(&group.site_symmetry(u)?)
+                direction_site(&in_group(map, [map.site_symmetry(Uvw(d))?])[0])
             }
         }
         SiteInput::Hk(d) => {
-            let h = Hkl(d);
+            let map = group.point_group_map();
             if orbit {
-                vector_orbit(&group.orbit(h)?, "hk", |h| h.0)
+                vector_orbit(&in_group(map, map.orbit(Hkl(d))?), "hk", |h| h.0)
             } else {
-                direction_site(&group.site_symmetry(h)?)
+                direction_site(&in_group(map, [map.site_symmetry(Hkl(d))?])[0])
             }
         }
     })
+}
+
+/// The operations of the group of a direction's site symmetry or orbit entries, asked of its
+/// point group: the cosets of the operations of the point group, ascending.
+fn in_group<E: HasOperations>(
+    map: &PointGroupMap<2>,
+    entries: impl IntoIterator<Item = E>,
+) -> Vec<E> {
+    entries
+        .into_iter()
+        .map(|mut e| {
+            let mut operations: Vec<usize> =
+                e.operations().iter().flat_map(|&i| map.coset(i)).collect();
+            operations.sort_unstable();
+            *e.operations() = operations;
+            e
+        })
+        .collect()
+}
+
+trait HasOperations {
+    fn operations(&mut self) -> &mut Vec<usize>;
+}
+
+impl HasOperations for SiteSymmetry {
+    fn operations(&mut self) -> &mut Vec<usize> {
+        &mut self.operations
+    }
+}
+
+impl<D> HasOperations for OrbitEntry<D> {
+    fn operations(&mut self) -> &mut Vec<usize> {
+        &mut self.operations
+    }
 }
 
 /// The operations a lattice keeps: the indices the crate gives, and the caller's records at them.

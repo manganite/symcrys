@@ -3,7 +3,7 @@
 //! data of its family.
 
 use crate::group::translations::TranslationLattice;
-use crate::group::{AffineLaw, Group, Law};
+use crate::group::{AffineLaw, Group, Law, PointGroupMap};
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic};
 
@@ -17,6 +17,8 @@ pub(crate) struct AffineSetting<const N: usize> {
     /// The operations modulo the lattice: the general position, in ITA's order, then for each
     /// centring translation, in its order, the general position shifted by it.
     pub(crate) group: Group<AffineLaw<N, NonMagnetic>>,
+    /// The point group and the map of the operations onto it.
+    pub(crate) point_group_map: PointGroupMap<N>,
 }
 
 impl<const N: usize> AffineSetting<N> {
@@ -44,6 +46,7 @@ impl<const N: usize> AffineSetting<N> {
             // The group generated keeps the indices of its generators.
             return Self {
                 generators: selected.into(),
+                point_group_map: PointGroupMap::of(general.elements()),
                 group: general,
             };
         }
@@ -61,6 +64,7 @@ impl<const N: usize> AffineSetting<N> {
             .expect("the general position with its centred copies is a group modulo the lattice");
         Self {
             generators: shifts.into_iter().chain(selected.iter().copied()).collect(),
+            point_group_map: PointGroupMap::of(group.elements()),
             group,
         }
     }

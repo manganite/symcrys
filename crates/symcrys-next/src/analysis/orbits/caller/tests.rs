@@ -84,17 +84,22 @@ fn a_point_near_a_mirror_line_away_from_the_rotation_points_has_the_site_of_the_
 
 #[test]
 fn a_direction_and_an_edge_are_moved_by_the_linear_parts_alone() {
-    // c2mm: x,y, -x,-y, -x,y, x,-y and the same + (1/2, 1/2).
+    // c2mm: x,y, -x,-y, -x,y, x,-y and the same + (1/2, 1/2); its point group 2mm.
     let c2mm = catalogue(PlaneGroup::C2mm);
-    let site = c2mm.site_symmetry(Uvw([0, 1])).unwrap();
+    let map = c2mm.point_group_map();
+    assert_eq!(map.operations().len(), 4);
+    let site = map.site_symmetry(Uvw([0, 1])).unwrap();
     assert_eq!(site.multiplicity, 2);
-    assert_eq!(site.operations.len(), 4);
+    assert_eq!(site.operations, [0, 2]);
     assert!(!site.general);
-    let orbit = c2mm.orbit(Hkl([1, 1])).unwrap();
+    // The operations of the group that fix it: the cosets of x,y and -x,y.
+    let fixing: Vec<usize> = site.operations.iter().flat_map(|&i| map.coset(i)).collect();
+    assert_eq!(fixing, [0, 4, 2, 6]);
+    let orbit = map.orbit(Hkl([1, 1])).unwrap();
     assert_eq!(orbit.len(), 4);
-    assert_eq!(orbit.iter().map(|e| e.operations.len()).sum::<usize>(), 8);
+    assert_eq!(orbit.iter().map(|e| e.operations.len()).sum::<usize>(), 4);
     assert_eq!(
-        c2mm.site_symmetry(Uvw([0, 0])),
+        map.site_symmetry(Uvw([0, 0])),
         Err(Error::ZeroVector {
             operation: "site symmetry and orbit"
         })
@@ -107,35 +112,43 @@ fn a_list_that_is_not_the_whole_group_is_closed_and_indexed_by_its_reduced_opera
     let mirror = op([[-1, 0], [0, 1]], [Rational::ZERO; 2]);
     let glide = op([[-1, 0], [0, 1]], [r(1, 2), Rational::ZERO]);
     // The mirror and the glide close with the translation 1/2,0 into four elements modulo ℤ²,
-    // which the site symmetry indexes, not the caller's three.
+    // which the point group maps onto its two operations, two elements each.
     let group = AffineGroup::new(&[identity, mirror, glide]).unwrap();
     assert!(!group.is_complete());
     assert_eq!(group.reduced_operations().len(), 4);
-    assert_eq!(
-        group.site_symmetry(Uvw([0, 1])).unwrap().operations,
-        [0, 1, 2, 3]
-    );
+    let map = group.point_group_map();
+    assert_eq!(map.operations().len(), 2);
+    assert_eq!(map.site_symmetry(Uvw([0, 1])).unwrap().operations, [0, 1]);
+    for (element, &i) in group.reduced_operations().iter().zip(map.correspondence()) {
+        assert_eq!(element.linear_part(), map.operations()[i].linear_part());
+    }
+    assert_eq!(map.coset(0).count() + map.coset(1).count(), 4);
     // A list that repeats an operation is the group of its distinct elements.
     let twofold = op([[-1, 0], [0, -1]], [Rational::ZERO; 2]);
     let group = AffineGroup::new(&[identity, twofold, twofold]).unwrap();
     assert!(!group.is_complete());
-    let site = group.site_symmetry(Uvw([0, 1])).unwrap();
+    let map = group.point_group_map();
+    let site = map.site_symmetry(Uvw([0, 1])).unwrap();
     assert_eq!((site.operations, site.multiplicity), (vec![0], 2));
-    // The orbit names each distinct element once: the twofold rotation given twice is [1]; the
-    // identity given twice is one element, [0].
-    assert_eq!(group.orbit(Uvw([0, 1])).unwrap()[1].operations, [1]);
+    // The orbit names each distinct operation once: the twofold rotation given twice is [1]; the
+    // identity given twice is one operation, [0].
+    assert_eq!(map.orbit(Uvw([0, 1])).unwrap()[1].operations, [1]);
     let twice = AffineGroup::new(&[identity, identity, twofold]).unwrap();
-    assert_eq!(twice.site_symmetry(Uvw([0, 1])).unwrap().operations, [0]);
+    let map = twice.point_group_map();
+    assert_eq!(map.site_symmetry(Uvw([0, 1])).unwrap().operations, [0]);
+    assert_eq!(map.correspondence(), [0, 1]);
     // The empty list is the group 1: its identity has the index 0.
     let one = AffineGroup::new(&[]).unwrap();
-    assert_eq!(one.site_symmetry(Uvw([0, 1])).unwrap().operations, [0]);
+    let map = one.point_group_map();
+    assert_eq!(map.correspondence(), [0]);
+    assert_eq!(map.site_symmetry(Uvw([0, 1])).unwrap().operations, [0]);
     assert_eq!(
         one.site_symmetry(Vector::new([r(1, 3), r(1, 5)]))
             .unwrap()
             .operations,
         [0]
     );
-    assert_eq!(one.orbit(Hkl([1, 2])).unwrap()[0].operations, [0]);
+    assert_eq!(map.orbit(Hkl([1, 2])).unwrap()[0].operations, [0]);
 }
 
 #[test]
@@ -179,11 +192,12 @@ fn a_mirror_with_entries_near_the_end_of_the_integers_gives_the_right_site_symme
     let group = AffineGroup::new(&[sheared_mirror()]).unwrap();
     assert_eq!(group.reduced_operations().len(), 2);
     // The direction P·e₂ lies on the mirror, [1, 0] does not.
+    let map = group.point_group_map();
     assert_eq!(
-        group.site_symmetry(Uvw([n + 1, n])).unwrap().operations,
+        map.site_symmetry(Uvw([n + 1, n])).unwrap().operations,
         [0, 1]
     );
-    assert_eq!(group.orbit(Uvw([1, 0])).unwrap().len(), 2);
+    assert_eq!(map.orbit(Uvw([1, 0])).unwrap().len(), 2);
     // n·x = 0 with n = (N, −(N + 1)) holds for the origin, not for 1/3,1/5.
     assert_eq!(
         group
@@ -512,8 +526,10 @@ fn exact_points_have_their_site_symmetry_and_orbit_in_one_two_and_three_dimensio
     let general = p1.orbit(Vector::new([r(1, 5), r(2, 7), r(-1, 3)])).unwrap();
     assert_eq!(general.len(), 2);
     assert_eq!(general[1].image, Vector::new([r(4, 5), r(5, 7), r(1, 3)]));
-    // A direction of three dimensions by the linear parts.
-    assert_eq!(p1.site_symmetry(Uvw([1, 0, 0])).unwrap().multiplicity, 2);
+    // A direction of three dimensions by the point group.
+    let map = p1.point_group_map();
+    assert_eq!(map.correspondence(), [0, 1]);
+    assert_eq!(map.site_symmetry(Uvw([1, 0, 0])).unwrap().multiplicity, 2);
 }
 
 #[test]
@@ -536,7 +552,7 @@ fn modulo_the_lattice_zero_a_point_group_fixes_the_origin_only() {
 #[test]
 fn directions_and_faces_in_one_and_three_dimensions() {
     let m = AffineOp::new(Matrix::new([[-1]]), Vector::zero(), NonMagnetic).unwrap();
-    let line = AffineGroup::new(&[m]).unwrap();
+    let line = AffineGroup::new(&[m]).unwrap().point_group_map().clone();
     assert_eq!(line.site_symmetry(Uvw([1])).unwrap().operations, [0]);
     assert_eq!(line.orbit(Hkl([1])).unwrap().len(), 2);
     let two_z = AffineOp::new(
@@ -545,7 +561,10 @@ fn directions_and_faces_in_one_and_three_dimensions() {
         NonMagnetic,
     )
     .unwrap();
-    let p2 = AffineGroup::new(&[two_z]).unwrap();
+    let p2 = AffineGroup::new(&[two_z])
+        .unwrap()
+        .point_group_map()
+        .clone();
     assert_eq!(p2.site_symmetry(Hkl([0, 0, 1])).unwrap().operations, [0, 1]);
     let faces: Vec<Hkl<3>> = p2
         .orbit(Hkl([1, 1, 0]))

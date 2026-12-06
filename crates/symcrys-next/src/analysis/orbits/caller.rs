@@ -1,23 +1,22 @@
-//! Site symmetry and orbits under a caller's group ([`AffineGroup<N>`]), in every dimension: of
-//! exact points modulo the lattice, decided exactly, and of lattice directions and faces, by its
-//! linear parts. A point in floating point of the plane is set onto its symmetry element first
-//! ([`super::placement`]).
+//! Site symmetry and orbits of points under a caller's group ([`AffineGroup<N>`]), in every
+//! dimension: of exact points modulo the lattice, decided exactly. A point in floating point of
+//! the plane is set onto its symmetry element first ([`super::placement`]). Lattice directions
+//! and faces are asked of its point group ([`PointGroupMap`](crate::group::PointGroupMap)).
 //!
 //! The site symmetry of a point x is the stabiliser of x modulo the lattice: the elements (W, w)
 //! with W·x + w − x a lattice vector t, each with t; its orbit has one image per left coset of the
 //! stabiliser (ITA 2016 § 1.1.7, p. 9). Every value on the way is a fraction of integers of any
 //! length, so that an overflow means only that a result does not fit.
 
+use super::OrbitEntry;
 use super::plane::AffineSiteSymmetry;
-use super::{Direction, OrbitEntry, SiteSymmetry};
 use crate::error::{Error, Result};
 use crate::group::translations::TranslationLattice;
 use crate::group::{AffineGroup, AffineLaw, Group, action};
-use crate::lattice::{Hkl, Uvw};
 use crate::math::exact::{self, BigFraction};
 use crate::math::wide::BigInt;
-use crate::math::{Matrix, Rational, Vector};
-use crate::op::{AffineOp, NonMagnetic, PointOp};
+use crate::math::{Rational, Vector};
+use crate::op::{AffineOp, NonMagnetic};
 use crate::tolerances::{Points, Tolerance};
 
 const OPERATION: &str = "site symmetry and orbit of a point";
@@ -56,9 +55,9 @@ pub(super) mod sealed {
 }
 
 /// What a caller's group ([`AffineGroup`]) acts on: a point ([`Point`](super::Point)), exact or
-/// in floating point, whose site symmetry is an [`AffineSiteSymmetry`]; or a lattice direction
-/// [`Uvw`] or a face [`Hkl`], moved by the linear parts alone, whose site symmetry is a
-/// [`SiteSymmetry`]. `N` is the dimension.
+/// in floating point, whose site symmetry is an [`AffineSiteSymmetry`]. `N` is the dimension.
+/// Lattice directions and faces are moved by the linear parts alone: they are asked of the point
+/// group of the group ([`point_group_map`](AffineGroup::point_group_map)).
 ///
 /// The trait is sealed: the kinds are those of the crate.
 pub trait Site<const N: usize>: sealed::Site<N> {}
@@ -89,85 +88,6 @@ impl<const N: usize> sealed::Site<N> for Vector<Rational, N> {
 }
 
 impl<const N: usize> Site<N> for Vector<Rational, N> {}
-
-impl<const N: usize> sealed::Site<N> for Uvw<N> {
-    type Symmetry = SiteSymmetry;
-
-    fn site_symmetry_in(
-        self,
-        group: &AffineGroup<N>,
-        _: Tolerance<Points>,
-    ) -> Result<SiteSymmetry> {
-        direction_site_symmetry(group, self)
-    }
-
-    fn orbit_in(
-        self,
-        group: &AffineGroup<N>,
-        _: Tolerance<Points>,
-    ) -> Result<Vec<OrbitEntry<Self>>> {
-        direction_orbit(group, self)
-    }
-}
-
-impl<const N: usize> sealed::Site<N> for Hkl<N> {
-    type Symmetry = SiteSymmetry;
-
-    fn site_symmetry_in(
-        self,
-        group: &AffineGroup<N>,
-        _: Tolerance<Points>,
-    ) -> Result<SiteSymmetry> {
-        direction_site_symmetry(group, self)
-    }
-
-    fn orbit_in(
-        self,
-        group: &AffineGroup<N>,
-        _: Tolerance<Points>,
-    ) -> Result<Vec<OrbitEntry<Self>>> {
-        direction_orbit(group, self)
-    }
-}
-
-impl<const N: usize> Site<N> for Uvw<N> {}
-impl<const N: usize> Site<N> for Hkl<N> {}
-
-/// The linear part of an element as a point operation.
-fn linear<const N: usize>(op: &AffineOp<N>) -> PointOp<N> {
-    PointOp::new(*op.linear_part(), (), NonMagnetic)
-        .expect("an element of a group has a unimodular linear part")
-}
-
-fn direction_site_symmetry<const N: usize, D: Direction<N>>(
-    group: &AffineGroup<N>,
-    direction: D,
-) -> Result<SiteSymmetry> {
-    let direction = super::checked(direction)?;
-    let elements = group.reduced_operations();
-    let operations = action::stabiliser(elements, |op| Ok(direction.is_fixed_by(&linear(op))))?;
-    Ok(SiteSymmetry {
-        multiplicity: elements.len() / operations.len(),
-        general: operations
-            .iter()
-            .all(|&i| *elements[i].linear_part() == Matrix::identity()),
-        operations,
-    })
-}
-
-fn direction_orbit<const N: usize, D: Direction<N>>(
-    group: &AffineGroup<N>,
-    direction: D,
-) -> Result<Vec<OrbitEntry<D>>> {
-    let direction = super::checked(direction)?;
-    let orbit = action::orbit(group.reduced_operations(), |op| {
-        direction.image(&linear(op)).map_err(|_| overflow())
-    })?;
-    Ok(orbit
-        .into_iter()
-        .map(|(image, operations)| OrbitEntry { image, operations })
-        .collect())
-}
 
 /// A point located in a group: the point modulo the lattice (exact, or as written in floating
 /// point), its site symmetry and the lattice translations that make each operation of it fix the
@@ -298,8 +218,9 @@ pub(crate) fn orbit<const N: usize, P>(
 }
 
 impl<const N: usize> AffineGroup<N> {
-    /// The site symmetry of a point, a lattice direction or an edge ([`Site`]), with indices into
-    /// [`reduced_operations`](Self::reduced_operations).
+    /// The site symmetry of a point ([`Site`]), with indices into
+    /// [`reduced_operations`](Self::reduced_operations). The site symmetry of a lattice direction
+    /// or a face is asked of the point group ([`point_group_map`](Self::point_group_map)).
     ///
     /// - An exact point ([`Vector<Rational, N>`]): the elements that map it onto itself modulo
     ///   ℤᴺ, each with the lattice translation that makes it fix the point, decided exactly.
@@ -312,11 +233,9 @@ impl<const N: usize> AffineGroup<N> {
     ///   near the one whose point the given one is set onto is least, by x, then by y. Every
     ///   decision is exact for the numbers given, as for a setting of a plane group
     ///   ([`Setting::site_symmetry_with`](crate::catalogue::Setting::site_symmetry_with)).
-    /// - A lattice direction or a face (in the plane an edge): the elements whose linear part maps
-    ///   it onto itself, exactly. Its multiplicity is the number of distinct images.
     ///
     /// ```
-    /// use symcrys_next::{AffineGroup, AffineOp, Matrix, NonMagnetic, Rational, Uvw, Vector};
+    /// use symcrys_next::{AffineGroup, AffineOp, Matrix, NonMagnetic, Rational, Vector};
     ///
     /// // pm: x,y and -x,y, the mirror lines x = 0 and x = 1/2.
     /// let mirror = AffineOp::new(Matrix::new([[-1, 0], [0, 1]]), Vector::zero(), NonMagnetic)?;
@@ -328,27 +247,24 @@ impl<const N: usize> AffineGroup<N> {
     /// // A point 10⁻⁶ from the line x = 0 lies on it at the default tolerance.
     /// let near = group.site_symmetry(Vector::new([1e-6, 0.3]))?;
     /// assert_eq!((near.point, near.multiplicity), (Vector::new([0.0, 0.3]), 1));
-    /// assert_eq!(group.site_symmetry(Uvw([0, 1]))?.operations, [0, 1]);
     /// # Ok::<(), symcrys_next::Error>(())
     /// ```
     ///
     /// # Errors
     ///
     /// [`Error::NotFinite`] for a coordinate in floating point that is not finite;
-    /// [`Error::ZeroVector`] for the direction or edge zero; [`Error::Overflow`] for a component
-    /// `i64::MIN` of a direction or an edge, and where a lattice translation of the site symmetry
-    /// does not fit.
+    /// [`Error::Overflow`] where a lattice translation of the site symmetry does not fit.
     pub fn site_symmetry<S: Site<N>>(&self, site: S) -> Result<S::Symmetry> {
         site.site_symmetry_in(self, Tolerance::default())
     }
 
-    /// The orbit of a point, a lattice direction or an edge ([`Site`]), with indices into
-    /// [`reduced_operations`](Self::reduced_operations). Of a point: one entry per left coset g·H
-    /// of its site symmetry H, in the order of the elements g, each with the image in [0, 1)ᴺ of
-    /// the point (set onto its element first, for a point in floating point, as
+    /// The orbit of a point ([`Site`]), with indices into
+    /// [`reduced_operations`](Self::reduced_operations): one entry per left coset g·H of its site
+    /// symmetry H, in the order of the elements g, each with the image in [0, 1)ᴺ of the point
+    /// (set onto its element first, for a point in floating point, as
     /// [`site_symmetry`](Self::site_symmetry) sets it) and the elements of the coset; the images
-    /// are exact, converted to `f64` only at the end. Of a direction or an edge: its distinct
-    /// images under the linear parts, in the order in which the elements reach them.
+    /// are exact, converted to `f64` only at the end. The orbit of a lattice direction or a face
+    /// is asked of the point group ([`point_group_map`](Self::point_group_map)).
     ///
     /// # Errors
     ///

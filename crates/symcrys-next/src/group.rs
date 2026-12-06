@@ -7,13 +7,16 @@
 //! referred to by their index in the list, a `u16`.
 //!
 //! The group type itself is internal; a caller's exact operations of a group with a lattice of
-//! translations are an [`AffineGroup`].
+//! translations are an [`AffineGroup`], and the point group of a group with translations, with the
+//! map of its operations onto it, a [`PointGroupMap`].
 
 pub(crate) mod action;
 mod caller;
+mod point_group_map;
 pub(crate) mod translations;
 
 pub use caller::AffineGroup;
+pub use point_group_map::PointGroupMap;
 
 use std::collections::HashMap;
 use std::fmt::Debug;
