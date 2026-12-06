@@ -156,7 +156,7 @@ pub(crate) mod family {
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Symbol<const N: usize> {
     /// One position per set of symmetry directions of the lattice, in their order (ITA 2016
-    /// Table 2.1.3.1, p. 156), after the rotation point where `rotation_point` (in the plane).
+    /// Table 2.1.3.1, p. 151), after the rotation point where `rotation_point` (in the plane).
     Oriented {
         rotation_point: bool,
         directions: &'static [&'static [Uvw<N>]],
