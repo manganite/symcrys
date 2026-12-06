@@ -236,16 +236,13 @@ fixed-dimension tensor/voigt.rs permanent Voigt's notation of tensors of three d
     SixBySix([[f64; 6]; 6]),
     let mut matrix = [[0.0; 6]; 6];
 
-family-module analysis/orbits/plane.rs temporary 4.2
+family-module analysis/orbits/plane.rs temporary 4.5
     (the file)
 
-fixed-dimension analysis/orbits/plane.rs temporary 4.2
+fixed-dimension analysis/orbits/plane.rs temporary 4.5
     impl Point<2> for Vector<Rational, 2> {}
-    impl Point<2> for Vector<f64, 2> {}
     translations: &[Vector<i64, 2>],
     point: impl FnOnce() -> Result<Vector<Rational, 2>>,
-    impl sealed::Point<2> for Vector<f64, 2> {
-    ) -> Result<sealed::Located<Self, 2>> {
     impl sealed::Point<2> for Vector<Rational, 2> {
     ) -> Result<sealed::Located<Self, 2>> {
     fn operations(self) -> &'static [crate::op::AffineOp<2>] {
@@ -257,28 +254,33 @@ fixed-dimension analysis/orbits/plane.rs temporary 4.2
     located: sealed::Located<P, 2>,
     ) -> AffineSiteSymmetry<2, P> {
     pub fn site_symmetry<P: Point<2>>(self, point: P) -> Result<AffineSiteSymmetry<2, P>> {
-    point: Vector<f64, 2>,
-    ) -> Result<AffineSiteSymmetry<2, Vector<f64, 2>>> {
     pub fn orbit<P: Point<2>>(self, point: P) -> Result<Vec<OrbitEntry<P>>> {
-    point: Vector<f64, 2>,
-    ) -> Result<Vec<OrbitEntry<Vector<f64, 2>>>> {
     pub fn wyckoff_position<P: Point<2>>(
-    ) -> Result<&'static AffineWyckoffPosition<2>> {
-    point: Vector<f64, 2>,
     ) -> Result<&'static AffineWyckoffPosition<2>> {
     pub fn site_symmetry<P: Point<2>>(self, point: P) -> Result<AffineSiteSymmetry<2, P>> {
-    point: Vector<f64, 2>,
-    ) -> Result<AffineSiteSymmetry<2, Vector<f64, 2>>> {
     pub fn orbit<P: Point<2>>(self, point: P) -> Result<Vec<OrbitEntry<P>>> {
-    point: Vector<f64, 2>,
-    ) -> Result<Vec<OrbitEntry<Vector<f64, 2>>>> {
     pub fn wyckoff_position<P: Point<2>>(
-    ) -> Result<&'static AffineWyckoffPosition<2>> {
-    point: Vector<f64, 2>,
     ) -> Result<&'static AffineWyckoffPosition<2>> {
     .wyckoff_position(Vector::new([Rational::ZERO; 2]))
     .wyckoff_position(Vector::new([Rational::ZERO; 2]))
     fn translations(self) -> &'static TranslationLattice<2> {
+
+fixed-dimension analysis/orbits/plane.rs temporary 4.6
+    impl Point<2> for Vector<f64, 2> {}
+    impl sealed::Point<2> for Vector<f64, 2> {
+    ) -> Result<sealed::Located<Self, 2>> {
+    point: Vector<f64, 2>,
+    ) -> Result<AffineSiteSymmetry<2, Vector<f64, 2>>> {
+    point: Vector<f64, 2>,
+    ) -> Result<Vec<OrbitEntry<Vector<f64, 2>>>> {
+    point: Vector<f64, 2>,
+    ) -> Result<&'static AffineWyckoffPosition<2>> {
+    point: Vector<f64, 2>,
+    ) -> Result<AffineSiteSymmetry<2, Vector<f64, 2>>> {
+    point: Vector<f64, 2>,
+    ) -> Result<Vec<OrbitEntry<Vector<f64, 2>>>> {
+    point: Vector<f64, 2>,
+    ) -> Result<&'static AffineWyckoffPosition<2>> {
 
 family-module analysis/forms/plane.rs temporary 2.1
     (the file)
@@ -952,13 +954,13 @@ fixed-dimension analysis/descriptions/plane.rs temporary 4.1
 family-module analysis/elements/plane.rs temporary 4.2
     (the file)
 
-family-module analysis/wyckoff/plane.rs temporary 4.2
+family-module analysis/wyckoff/plane.rs temporary 4.5
     (the file)
 
 family-type analysis.rs temporary 4.2
     pub use symmetry_elements::{LineKind, PlaneSymmetryElements, RotationPoint, SymmetryLine};
 
-fixed-dimension analysis/asymmetric_unit.rs temporary 4.2
+fixed-dimension analysis/asymmetric_unit.rs temporary 4.7
     impl AsymmetricUnit<2> {
     fn new(bounds: &[[i64; 3]]) -> Self {
     let inequalities: Box<[Inequality<2>]> = bounds
@@ -970,7 +972,7 @@ fixed-dimension analysis/asymmetric_unit.rs temporary 4.2
     static FRIEZE_UNITS: Cache<FriezeGroup, Box<[Inequality<2>]>> = Cache::new();
     pub fn asymmetric_unit(self) -> &'static [Inequality<2>] {
 
-fixed-dimension analysis/distances.rs temporary 4.2
+fixed-dimension analysis/distances.rs temporary 4.6
     pub position: &'static AffineWyckoffPosition<2>,
     basis: Option<Lattice<2>>,
     pub fn basis(mut self, basis: Lattice<2>) -> Self {
@@ -1073,7 +1075,7 @@ fixed-dimension analysis/symmetry_elements.rs temporary 4.2
     upper: Vector<Rational, 2>,
     let exact = |v: Vector<Rational, 2>| v.components().map(BigFraction::of);
 
-fixed-dimension analysis/wyckoff/plane.rs temporary 4.2
+fixed-dimension analysis/wyckoff/plane.rs temporary 4.5
     fn operations(self) -> &'static [AffineOp<2>];
     fn group(self) -> &'static Group<AffineLaw<2, NonMagnetic>>;
     fn centring(self) -> &'static [Vector<Rational, 2>];
@@ -1269,12 +1271,12 @@ fixed-dimension catalogue/magnetic_point.rs temporary 6.1
     operations: &[PointOp<3, Magnetic>],
     let find = |w: &Matrix<i64, 3>| operations.iter().find(|op| op.linear_part() == w);
 
-family-type analysis/wyckoff/plane.rs temporary 4.2
+family-type analysis/wyckoff/plane.rs temporary 4.5
     fn any_system(&self) -> PlaneCrystalSystem;
     fn any_system(&self) -> PlaneCrystalSystem {
     ALONG_A.get_or_init(FriezeGroup::lattice)
 
-fixed-dimension analysis/orbits/placement.rs temporary 4.2
+fixed-dimension analysis/orbits/placement.rs temporary 4.6
     impl sealed::Site<2> for Vector<f64, 2> {
     type Symmetry = AffineSiteSymmetry<2, Self>;
     group: &AffineGroup<2>,
