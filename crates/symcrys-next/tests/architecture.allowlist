@@ -411,13 +411,6 @@ fixed-dimension catalogue/point.rs temporary 2.1
     fn is_polar(operations: &[PointOp<3>]) -> bool {
     let mut sum = [[0_i64; 3]; 3];
 
-fixed-dimension math/normal_form.rs temporary 2.1
-    pub(crate) fn primitive_echelon(vectors: &[[i64; 3]]) -> (Vec<[i64; 3]>, Vec<usize>) {
-    let primitive = |v: [i128; 3]| -> [i128; 3] {
-    let mut m: Vec<[i128; 3]> = vectors
-    pub(crate) fn nullspace(rows: &[[i64; 3]]) -> Vec<[i64; 3]> {
-    let mut v = [0_i128; 3];
-
 family-type analysis/asymmetric_unit.rs temporary 2.6
     use crate::catalogue::{Cache, FriezeGroup, PlaneGroup, Setting};
     static UNITS: Cache<PlaneGroup, AsymmetricUnit<2>> = Cache::new();
