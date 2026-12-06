@@ -39,10 +39,14 @@ fn a_limiting_form_needs_a_mirror_of_the_lattice_and_another_kind() {
     assert_eq!(limiting(PlanePointGroup::_4), Vec::<String>::new());
     assert_eq!(limiting(PlanePointGroup::_2Mm), Vec::<String>::new());
     assert_eq!(limiting(PlanePointGroup::M), ["pair-of-parallel-edges 1,0"]);
-    assert_eq!(
-        stabiliser(PlanePointGroup::_4.default_setting().operations(), [1, 0]),
-        [0]
-    );
+    assert!(!is_special(
+        PlanePointGroup::_4.default_setting().operations(),
+        [1, 0]
+    ));
+    assert!(is_special(
+        PlanePointGroup::_4Mm.default_setting().operations(),
+        [1, 0]
+    ));
 }
 
 #[test]
