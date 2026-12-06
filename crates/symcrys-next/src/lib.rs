@@ -101,11 +101,11 @@ pub use catalogue::{
 };
 
 pub use analysis::{
-    AffineIdentified, AffineOperationDescription, AffineOperationKind, AffineSiteSymmetry,
-    AffineWyckoffPosition, AsymmetricUnit, CrystalForm, Direction, DirectionElements, HhlCondition,
-    Inequality, LinearIdentified, OperationDescription, OperationKind, OrbitEntry, Point, Sense,
-    Site, SiteSymmetry, SymmetryPosition, WyckoffPosition, lattice_symmetry_directions,
-    residual_operations_of,
+    AffineIdentified, AffineOperationDescription, AffineOperationKind, AffineOrbitEntry,
+    AffineSiteSymmetry, AffineWyckoffPosition, AsymmetricUnit, CrystalForm, Direction,
+    DirectionElements, HhlCondition, Inequality, LinearIdentified, OperationDescription,
+    OperationKind, OrbitEntry, Point, Sense, Site, SiteSymmetry, SymmetryPosition, WyckoffPosition,
+    lattice_symmetry_directions, residual_operations_of,
 };
 
 pub use lattice::indices::{

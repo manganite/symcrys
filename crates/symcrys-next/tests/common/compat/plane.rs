@@ -8,10 +8,11 @@ use symcrys_next::plane::{
     PlaneSymmetryElements, WyckoffDistance, WyckoffDistanceOptions,
 };
 use symcrys_next::{
-    AffineGroup, AffineOp, AffineOperationDescription, AffineOperationKind, AffineSiteSymmetry,
-    AffineWyckoffPosition, CatalogueKey, CellAngle, CellParameter, CrystalForm, Error, Hkl,
-    Lattice, Matrix, Metric, NonMagnetic, OrbitEntry, PointGroupMap, PointOp, Points, Rational,
-    Setting, SiteSymmetry, Tolerance, Uvw, Vector, WyckoffPosition, residual_operations_of,
+    AffineGroup, AffineOp, AffineOperationDescription, AffineOperationKind, AffineOrbitEntry,
+    AffineSiteSymmetry, AffineWyckoffPosition, CatalogueKey, CellAngle, CellParameter, CrystalForm,
+    Error, Hkl, Lattice, Matrix, Metric, NonMagnetic, OrbitEntry, PointGroupMap, PointOp, Points,
+    Rational, Setting, SiteSymmetry, Tolerance, Uvw, Vector, WyckoffPosition,
+    residual_operations_of,
 };
 
 use super::symcrys::{kind_name, sense_name};
@@ -515,7 +516,7 @@ fn direction_site(s: &SiteSymmetry) -> Value {
     })
 }
 
-fn point_orbit(orbit: &[OrbitEntry<Vector<f64, 2>>]) -> Value {
+fn point_orbit(orbit: &[AffineOrbitEntry<Vector<f64, 2>>]) -> Value {
     orbit
         .iter()
         .map(|e| json!({ "point": e.image.components(), "operations": e.operations }))

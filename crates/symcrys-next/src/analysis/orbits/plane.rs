@@ -8,7 +8,7 @@
 //! within the tolerance, the nearest of those of equal multiplicity; its site symmetry and orbit
 //! are those of the point set there, so that the three questions never disagree.
 
-use super::OrbitEntry;
+use super::AffineOrbitEntry;
 use super::caller::{exactly_at, orbit};
 use super::placement::{located_f64, place, to_f64};
 use crate::analysis::elements::plane::PlaneElement;
@@ -73,7 +73,7 @@ pub(crate) mod sealed {
             self,
             setting: Of,
             tolerance: Tolerance<Points>,
-        ) -> Result<Vec<super::super::OrbitEntry<Self>>>;
+        ) -> Result<Vec<super::super::AffineOrbitEntry<Self>>>;
     }
 }
 
@@ -191,7 +191,7 @@ impl sealed::Point<2> for Vector<f64, 2> {
         self,
         setting: sealed::Of,
         tolerance: Tolerance<Points>,
-    ) -> Result<Vec<OrbitEntry<Self>>> {
+    ) -> Result<Vec<AffineOrbitEntry<Self>>> {
         let t = setting.translations();
         let found = place(setting.operations(), &self, tolerance, t)?;
         orbit(setting.group(), &found, |x| Ok(to_f64(x, t)))
@@ -233,7 +233,7 @@ impl sealed::Point<2> for Vector<Rational, 2> {
         self,
         setting: sealed::Of,
         _tolerance: Tolerance<Points>,
-    ) -> Result<Vec<OrbitEntry<Self>>> {
+    ) -> Result<Vec<AffineOrbitEntry<Self>>> {
         let t = setting.translations();
         let found = exactly_at(
             setting.operations(),
@@ -362,7 +362,7 @@ impl Setting<PlaneGroup> {
     /// [`Error::NotFinite`](crate::Error::NotFinite) for a coordinate in floating point that is not
     /// finite; [`Error::Overflow`](crate::Error::Overflow) where an image of an exact point does
     /// not fit.
-    pub fn orbit<P: Point<2>>(self, point: P) -> Result<Vec<OrbitEntry<P>>> {
+    pub fn orbit<P: Point<2>>(self, point: P) -> Result<Vec<AffineOrbitEntry<P>>> {
         sealed::Point::orbit_in(
             point,
             sealed::Of::from_settings(self.key().settings(), self.index()),
@@ -380,7 +380,7 @@ impl Setting<PlaneGroup> {
         self,
         point: Vector<f64, 2>,
         tolerance: Tolerance<Points>,
-    ) -> Result<Vec<OrbitEntry<Vector<f64, 2>>>> {
+    ) -> Result<Vec<AffineOrbitEntry<Vector<f64, 2>>>> {
         sealed::Point::orbit_in(
             point,
             sealed::Of::from_settings(self.key().settings(), self.index()),
@@ -491,7 +491,7 @@ impl Setting<FriezeGroup> {
     /// [`Error::NotFinite`](crate::Error::NotFinite) for a coordinate in floating point that is not
     /// finite; [`Error::Overflow`](crate::Error::Overflow) where an image of an exact point does
     /// not fit.
-    pub fn orbit<P: Point<2>>(self, point: P) -> Result<Vec<OrbitEntry<P>>> {
+    pub fn orbit<P: Point<2>>(self, point: P) -> Result<Vec<AffineOrbitEntry<P>>> {
         sealed::Point::orbit_in(
             point,
             sealed::Of::from_settings(self.key().settings(), self.index()),
@@ -509,7 +509,7 @@ impl Setting<FriezeGroup> {
         self,
         point: Vector<f64, 2>,
         tolerance: Tolerance<Points>,
-    ) -> Result<Vec<OrbitEntry<Vector<f64, 2>>>> {
+    ) -> Result<Vec<AffineOrbitEntry<Vector<f64, 2>>>> {
         sealed::Point::orbit_in(
             point,
             sealed::Of::from_settings(self.key().settings(), self.index()),

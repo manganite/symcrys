@@ -282,11 +282,11 @@ fixed-dimension analysis/orbits/plane.rs temporary 4.5
     located: sealed::Located<P, 2>,
     ) -> AffineSiteSymmetry<2, P> {
     pub fn site_symmetry<P: Point<2>>(self, point: P) -> Result<AffineSiteSymmetry<2, P>> {
-    pub fn orbit<P: Point<2>>(self, point: P) -> Result<Vec<OrbitEntry<P>>> {
+    pub fn orbit<P: Point<2>>(self, point: P) -> Result<Vec<AffineOrbitEntry<P>>> {
     pub fn wyckoff_position<P: Point<2>>(
     ) -> Result<&'static AffineWyckoffPosition<2>> {
     pub fn site_symmetry<P: Point<2>>(self, point: P) -> Result<AffineSiteSymmetry<2, P>> {
-    pub fn orbit<P: Point<2>>(self, point: P) -> Result<Vec<OrbitEntry<P>>> {
+    pub fn orbit<P: Point<2>>(self, point: P) -> Result<Vec<AffineOrbitEntry<P>>> {
     pub fn wyckoff_position<P: Point<2>>(
     ) -> Result<&'static AffineWyckoffPosition<2>> {
     .wyckoff_position(Vector::new([Rational::ZERO; 2]))
@@ -300,13 +300,13 @@ fixed-dimension analysis/orbits/plane.rs temporary 4.6
     point: Vector<f64, 2>,
     ) -> Result<AffineSiteSymmetry<2, Vector<f64, 2>>> {
     point: Vector<f64, 2>,
-    ) -> Result<Vec<OrbitEntry<Vector<f64, 2>>>> {
+    ) -> Result<Vec<AffineOrbitEntry<Vector<f64, 2>>>> {
     point: Vector<f64, 2>,
     ) -> Result<&'static AffineWyckoffPosition<2>> {
     point: Vector<f64, 2>,
     ) -> Result<AffineSiteSymmetry<2, Vector<f64, 2>>> {
     point: Vector<f64, 2>,
-    ) -> Result<Vec<OrbitEntry<Vector<f64, 2>>>> {
+    ) -> Result<Vec<AffineOrbitEntry<Vector<f64, 2>>>> {
     point: Vector<f64, 2>,
     ) -> Result<&'static AffineWyckoffPosition<2>> {
 
@@ -1147,7 +1147,7 @@ fixed-dimension analysis/orbits/placement.rs temporary 4.6
     point: Vector<f64, 2>,
     ) -> Result<AffineSiteSymmetry<2, Vector<f64, 2>>> {
     point: Vector<f64, 2>,
-    ) -> Result<Vec<OrbitEntry<Vector<f64, 2>>>> {
+    ) -> Result<Vec<AffineOrbitEntry<Vector<f64, 2>>>> {
     translations: &TranslationLattice<2>,
     m: [[i128; 2]; 2],
     w: &[BigFraction; 2],
