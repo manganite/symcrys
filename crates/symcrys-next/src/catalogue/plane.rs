@@ -16,7 +16,7 @@ mod cell;
 mod data;
 
 use super::point_group::{
-    self, PointGroupKey, PointSetting, Requirement, linear_parts, same_set, with_centre,
+    self, PointGroupKey, PointSetting, Properties, Requirement, linear_parts, same_set, with_centre,
 };
 use super::{Cache, CatalogueKey, Setting, sealed, select};
 use crate::error::Result;
@@ -214,10 +214,7 @@ struct Relations {
 struct PointEntry {
     settings: Box<[Setting<PlanePointGroup>]>,
     groups: Box<[PointSetting<2, NonMagnetic>]>,
-    system: PlaneCrystalSystem,
-    centrosymmetric: bool,
-    polar: bool,
-    enantiomorphic: bool,
+    properties: Properties<PlaneCrystalSystem>,
 }
 
 /// The rules of the crystal systems of the plane, in their order: each system by its minimum
@@ -405,7 +402,7 @@ impl PlanePointGroup {
     /// The crystal system: hexagonal with a threefold or sixfold rotation, square with a fourfold
     /// one, rectangular with a reflection, oblique otherwise.
     pub fn crystal_system(self) -> PlaneCrystalSystem {
-        self.entry().system
+        self.entry().properties.system
     }
 
     /// Whether the group contains −I, the twofold rotation, which is the symmetry centre of the
@@ -413,21 +410,21 @@ impl PlanePointGroup {
     /// 2.1.1.1, p. 143).
     #[must_use]
     pub fn is_centrosymmetric(self) -> bool {
-        self.entry().centrosymmetric
+        self.entry().properties.centrosymmetric
     }
 
     /// Whether a direction of the plane is fixed by every operation: `1` and `m`, which allow a
     /// property vector in the plane.
     #[must_use]
     pub fn is_polar(self) -> bool {
-        self.entry().polar
+        self.entry().properties.polar
     }
 
     /// Whether every operation is a rotation: `1`, `2`, `4`, `3` and `6`, whose patterns occur in
     /// two forms related by a reflection.
     #[must_use]
     pub fn is_enantiomorphic(self) -> bool {
-        self.entry().enantiomorphic
+        self.entry().properties.enantiomorphic
     }
 
     /// The Laue class: the group one of whose settings has the operations of the default setting
@@ -583,12 +580,8 @@ impl PointEntry {
                 index: u8::try_from(index).expect("a plane point group has at most two settings"),
             })
             .collect();
-        let default = &groups[0];
         Self {
-            system: point_group::crystal_system(default.matrices(), SYSTEMS),
-            centrosymmetric: point_group::holds_minus_identity(default.matrices()),
-            polar: point_group::fixes_a_vector(default.matrices()),
-            enantiomorphic: point_group::all_rotations(default.matrices()),
+            properties: Properties::of(&groups[0], SYSTEMS),
             settings,
             groups,
         }

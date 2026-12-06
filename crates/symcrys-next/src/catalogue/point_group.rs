@@ -9,7 +9,7 @@ use crate::analysis::classification::classify;
 use crate::analysis::descriptions::Sense;
 use crate::group::{Group, PointLaw};
 use crate::math::Matrix;
-use crate::op::{PointOp, TimeReversal};
+use crate::op::{NonMagnetic, PointOp, TimeReversal};
 
 pub(crate) mod sealed {
     use super::Setting;
@@ -18,7 +18,7 @@ pub(crate) mod sealed {
     pub trait Points: Sized {
         /// The operations of the family: point operations of its dimension, with time reversal
         /// where the family is magnetic.
-        type Operation: 'static;
+        type Operation: Copy + PartialEq + std::fmt::Debug + 'static;
 
         /// The operations of a setting.
         fn operations_of(setting: Setting<Self>) -> &'static [Self::Operation];
@@ -32,7 +32,10 @@ pub(crate) mod sealed {
 }
 
 /// The key of a family of point groups: the crystal classes, the magnetic point groups and the
-/// plane point groups. Each family has its dimension, which its operations carry.
+/// plane point groups. Each family has its dimension, which its operations carry: the operations
+/// of a [`CrystalClass`](crate::CrystalClass) are [`PointOp<3>`](crate::PointOp), those of a
+/// [`MagneticPointGroup`](crate::magnetic::MagneticPointGroup) `PointOp<3, Magnetic>` and those of
+/// a [`PlanePointGroup`](crate::plane::PlanePointGroup) `PointOp<2>`.
 ///
 /// The trait is sealed: the families are those of the crate.
 pub trait PointGroupKey: CatalogueKey + sealed::Points {}
@@ -90,13 +93,41 @@ impl<const N: usize, T: TimeReversal> PointSetting<N, T> {
     }
 }
 
+/// The properties a point group decides by its operations alone: its crystal system by the rules
+/// of its dimension, whether it holds −I, whether a vector is fixed by every operation, whether
+/// every operation is a rotation.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Properties<S> {
+    pub(crate) system: S,
+    pub(crate) centrosymmetric: bool,
+    pub(crate) polar: bool,
+    pub(crate) enantiomorphic: bool,
+}
+
+impl<S: Copy> Properties<S> {
+    /// The properties of the group of a setting, its crystal system by `rules`.
+    pub(crate) fn of<const N: usize>(
+        point: &PointSetting<N, NonMagnetic>,
+        rules: &[(Requirement, S)],
+    ) -> Self {
+        Self {
+            system: crystal_system(point.matrices(), rules),
+            centrosymmetric: holds_minus_identity(point.matrices()),
+            polar: fixes_a_vector(point.matrices()),
+            enantiomorphic: all_rotations(point.matrices()),
+        }
+    }
+}
+
 /// A condition a group of point operations meets, to be of a crystal system.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Requirement {
-    /// More than `more_than` distinct rotations of order `order`, the rotation of an operation
-    /// being W, or −W in odd dimension for det W = −1 (a rotoinversion counts as its rotation, a
-    /// reflection as the twofold rotation about its normal); a rotation is given by its order,
-    /// axis and sense.
+    /// More than `more_than` distinct operations of order `order` as [`classify`] gives it, an
+    /// operation being given by its order, axis and sense; every operation counts but a
+    /// reflection of even dimension. In three dimensions the order is that of the rotation −W of
+    /// an operation with det W = −1, so that a rotoinversion counts as its rotation and a
+    /// reflection as the twofold rotation about its normal; in one dimension the reflection has
+    /// the order 2.
     Rotations { order: u8, more_than: usize },
     /// A reflection of even dimension, which is the product of no rotation with −I.
     Reflection,

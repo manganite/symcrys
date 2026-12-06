@@ -5,7 +5,7 @@
 
 mod data;
 
-use super::point_group::{self, PointGroupKey, PointSetting, Requirement};
+use super::point_group::{self, PointGroupKey, PointSetting, Properties, Requirement};
 use super::{Cache, CatalogueKey, MagneticPointGroup, Setting, sealed, select};
 use crate::error::Result;
 use crate::group::{Group, PointLaw};
@@ -342,10 +342,7 @@ pub enum LatticeAxes {
 struct ClassEntry {
     settings: Box<[Setting<CrystalClass>]>,
     groups: Box<[SettingEntry]>,
-    system: CrystalSystem,
-    centrosymmetric: bool,
-    polar: bool,
-    enantiomorphic: bool,
+    properties: Properties<CrystalSystem>,
 }
 
 struct SettingEntry {
@@ -616,7 +613,7 @@ impl CrystalClass {
     /// fourfold axis, orthorhombic with three twofold axes (of rotation or normal to a mirror
     /// plane), monoclinic with one, triclinic otherwise.
     pub fn crystal_system(self) -> CrystalSystem {
-        self.entry().system
+        self.entry().properties.system
     }
 
     /// The lattice systems the class belongs to, those of its crystal system
@@ -629,21 +626,21 @@ impl CrystalClass {
     /// Whether the class contains the inversion −I.
     #[must_use]
     pub fn is_centrosymmetric(self) -> bool {
-        self.entry().centrosymmetric
+        self.entry().properties.centrosymmetric
     }
 
     /// Whether a direction is fixed by every operation: the 10 polar classes, which allow a
     /// property vector such as the pyroelectric one (ITA 2016 Table 3.2.2.1, p. 738).
     #[must_use]
     pub fn is_polar(self) -> bool {
-        self.entry().polar
+        self.entry().properties.polar
     }
 
     /// Whether every operation is a rotation: the 11 enantiomorphic classes, whose crystals occur
     /// in a right- and a left-handed form (ITA 2016 Table 3.2.2.1, p. 738).
     #[must_use]
     pub fn is_enantiomorphic(self) -> bool {
-        self.entry().enantiomorphic
+        self.entry().properties.enantiomorphic
     }
 
     /// The Laue class: the class one of whose settings has the operations of the default setting
@@ -745,13 +742,9 @@ impl ClassEntry {
                 index: u8::try_from(index).expect("a class has at most three settings"),
             })
             .collect();
-        let default = &groups[0].point;
         Self {
             settings,
-            system: point_group::crystal_system(default.matrices(), SYSTEMS),
-            centrosymmetric: point_group::holds_minus_identity(default.matrices()),
-            polar: point_group::fixes_a_vector(default.matrices()),
-            enantiomorphic: point_group::all_rotations(default.matrices()),
+            properties: Properties::of(&groups[0].point, SYSTEMS),
             groups,
         }
     }
@@ -762,24 +755,26 @@ fn operation(w: Matrix<i64, 3>) -> PointOp<3> {
 }
 
 /// The unique axis of a monoclinic class: the basis vector along the axis of its twofold rotation
-/// or the normal of its mirror, as [`UniqueAxis`] names the basis vectors of three dimensions.
-fn unique_axis<const N: usize>(point: &PointSetting<N, NonMagnetic>) -> UniqueAxis {
+/// or the normal of its mirror, its principal axis, named as [`UniqueAxis`] names the basis vectors
+/// of three dimensions.
+fn unique_axis(point: &PointSetting<3, NonMagnetic>) -> UniqueAxis {
     let axis = point_group::first_axis(point.matrices())
         .and_then(|axis| point_group::basis_vector(&axis))
         .expect("a monoclinic class keeps one basis vector");
     match axis {
         0 => UniqueAxis::A,
         1 => UniqueAxis::B,
-        _ => UniqueAxis::C,
+        2 => UniqueAxis::C,
+        _ => unreachable!("a basis vector of three dimensions has an index below 3"),
     }
 }
 
-/// Hexagonal axes where the threefold rotations of a trigonal class keep the last basis vector,
-/// c, rhombohedral otherwise.
-fn axes<const N: usize>(point: &PointSetting<N, NonMagnetic>) -> LatticeAxes {
+/// Hexagonal axes where the threefold rotations of a trigonal class keep c, rhombohedral
+/// otherwise.
+fn axes(point: &PointSetting<3, NonMagnetic>) -> LatticeAxes {
     let keeps_c = point_group::axes_of_order(point.matrices(), 3)
         .iter()
-        .all(|axis| axis.and_then(|a| point_group::basis_vector(&a)) == Some(N - 1));
+        .all(|axis| axis.and_then(|a| point_group::basis_vector(&a)) == Some(2));
     if keeps_c {
         LatticeAxes::Hexagonal
     } else {

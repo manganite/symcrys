@@ -120,7 +120,9 @@ fixed-dimension catalogue/plane/data.rs permanent the selected generators, centr
     let (centring, generators): (&[[Fraction; 2]], &[Generator]) = match group {
     const fn asymmetric_unit(group: PlaneGroup) -> &'static [Bound] {
 
-fixed-dimension catalogue/point.rs permanent the crystal classes, a family of three dimensions: their operations, group and derived settings
+fixed-dimension catalogue/point.rs permanent the crystal classes, a family of three dimensions: their operations, group and derived settings, and their unique axis and axes, vocabulary of three dimensions
+    fn unique_axis(point: &PointSetting<3, NonMagnetic>) -> UniqueAxis {
+    fn axes(point: &PointSetting<3, NonMagnetic>) -> LatticeAxes {
     type Operation = PointOp<3>;
     point: PointSetting<3, NonMagnetic>,
     pub(crate) fn derivation(self) -> Option<(Setting<CrystalClass>, Matrix<i64, 3>)> {

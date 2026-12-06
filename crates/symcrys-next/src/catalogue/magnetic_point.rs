@@ -663,9 +663,15 @@ impl GroupEntry {
                     .expect("a magnetic point group has at most six settings"),
             })
             .collect();
-        let centrosymmetric = groups[0].point.group.elements().iter().any(|op| {
-            !op.reverses_time() && op.linear_part().rows() == &[[-1, 0, 0], [0, -1, 0], [0, 0, -1]]
-        });
+        let centrosymmetric = point_group::holds_minus_identity(
+            groups[0]
+                .point
+                .group
+                .elements()
+                .iter()
+                .filter(|op| !op.reverses_time())
+                .map(|op| *op.linear_part()),
+        );
         Self {
             settings,
             groups,
