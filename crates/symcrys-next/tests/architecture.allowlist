@@ -50,6 +50,16 @@ family-type notation/forms.rs permanent the names of the crystal forms of two an
     impl fmt::Display for PlaneCrystalFormType {
     impl FromStr for PlaneCrystalFormType {
 
+fixed-dimension catalogue/cartesian.rs permanent the crystal classes and the magnetic point groups, families of three dimensions: what they give the Cartesian site symmetry, orbits and Wyckoff positions of their settings
+    static CLASSES: Cache<CrystalClass, Box<[CartesianGroup<3, NonMagnetic>]>> = Cache::new();
+    static MAGNETIC: Cache<MagneticPointGroup, Box<[CartesianGroup<3, Magnetic>]>> = Cache::new();
+    impl CartesianFamily<3, NonMagnetic> for CrystalClass {
+    fn cartesian_operations_of(setting: Setting<Self>) -> &'static [CartesianOp<3, NonMagnetic>] {
+    fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianGroup<3, NonMagnetic>]>> {
+    impl CartesianFamily<3, Magnetic> for MagneticPointGroup {
+    fn cartesian_operations_of(setting: Setting<Self>) -> &'static [CartesianOp<3, Magnetic>] {
+    fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianGroup<3, Magnetic>]>> {
+
 fixed-dimension catalogue/directions.rs permanent the symmetry directions of the lattices of each dimension (ITA 2016 Table 2.1.3.1), convention data
     pub(crate) fn symmetry_directions(self, rhombohedral: bool) -> &'static [&'static [Uvw]] {
     const ORTHORHOMBIC: [&[Uvw]; 3] = [&[Uvw([1, 0, 0])], &[Uvw([0, 1, 0])], &[Uvw([0, 0, 1])]];
@@ -303,23 +313,6 @@ fixed-dimension analysis/orbits/plane.rs temporary 4.6
 family-module analysis/forms/plane.rs temporary 4.3
     (the file)
 
-fixed-dimension cartesian/sites.rs temporary 2.1
-    direction: Vector<f64, 3>,
-    direction: Vector<f64, 3>,
-    direction: Vector<f64, 3>,
-    ) -> Result<&'static WyckoffPosition> {
-    direction: Vector<f64, 3>,
-    direction: Vector<f64, 3>,
-    type Groups<T> = Box<[CartesianGroup<3, T>]>;
-    static CLASSES: Cache<CrystalClass, Groups<NonMagnetic>> = Cache::new();
-    static MAGNETIC: Cache<MagneticPointGroup, Groups<Magnetic>> = Cache::new();
-    fn cartesian_group(self) -> &'static CartesianGroup<3, NonMagnetic> {
-    ) -> Result<CartesianSiteSymmetry<3>> {
-    ) -> Result<Vec<CartesianOrbitEntry<3>>> {
-    fn cartesian_group(self) -> &'static CartesianGroup<3, Magnetic> {
-    ) -> Result<CartesianSiteSymmetry<3>> {
-    ) -> Result<Vec<CartesianOrbitEntry<3>>> {
-
 fixed-dimension catalogue/frieze.rs temporary 2.1
     let generators: Box<[AffineOp<2>]> = data(key)
 
@@ -518,13 +511,6 @@ family-type cartesian/group.rs temporary 2.6
     Setting::<MagneticPointGroup>::cartesian_operations,
     MagneticPointGroup::settings,
     MagneticPointGroup::default_setting,
-
-family-type cartesian/sites.rs temporary 2.6
-    use crate::catalogue::{Cache, CrystalClass, MagneticPointGroup, Setting};
-    static CLASSES: Cache<CrystalClass, Groups<NonMagnetic>> = Cache::new();
-    static MAGNETIC: Cache<MagneticPointGroup, Groups<Magnetic>> = Cache::new();
-    impl Setting<CrystalClass> {
-    impl Setting<MagneticPointGroup> {
 
 family-type tensor/form.rs temporary 2.6
     use crate::catalogue::{Cache, CrystalClass, MagneticPointGroup, Setting};
