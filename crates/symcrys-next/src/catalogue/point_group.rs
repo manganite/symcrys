@@ -60,9 +60,8 @@ impl<K: PointGroupKey> Setting<K> {
     /// symmorphic space group of the setting, as matrices W, or those of the setting it is derived
     /// from, in its basis; for a plane point group those of the symmorphic plane group with a
     /// primitive lattice of the setting (`p3m1` for `3m1`, `p31m` for `31m`), for `11m` that of the
-    /// frieze group `p11m`; for a magnetic point
-    /// group those of the setting of its class, each with the time reversal it has in the group,
-    /// for a grey group followed by time reversal `1'`.
+    /// frieze group `p11m`; for a magnetic point group those of the setting of its class, each with
+    /// the time reversal it has in the group, for a grey group followed by time reversal `1'`.
     #[must_use]
     pub fn generators(self) -> &'static [K::Operation] {
         K::generators_of(self)

@@ -55,10 +55,9 @@ ITA means Vol. A, 6th edition (2016), unless the 5th edition (2006) is named.
   headlines of ITA Table 3.2.3.2 (pp. 745–769) where those print one. The full symbol of a plane
   point group is its symbol with the positions spaced (`3 m 1`, `2 m m`): ITA prints no other
   ("The full Hermann–Mauguin symbol, if different, is given below the short symbol", Ch. 3.2,
-  p. 721; Table 3.2.3.1, pp. 742–744, gives none). A setting of a plane point group whose short
-  symbol would be that of an earlier setting keeps its `1`s: the setting of `m` with the
-  reflection x,ȳ is `11m`, full `1 1 m`, the symbol of the frieze group `p11m` without its lattice
-  letter (ITC Vol. E, p. 35), and reads back as that setting.
+  p. 721; Table 3.2.3.1, pp. 742–744, gives none). The setting of `m` with the reflection x,ȳ,
+  which Table 3.2.3.1 does not print, keeps its `1`s so as not to be read as `m`: `11m`, full
+  `1 1 m`, the symbol of the frieze group `p11m` without its lattice letter (ITC Vol. E, p. 35).
 - **Short symbols** as the headlines of ITA Table 3.2.3.2 write them: the full symbol without
   spaces, `2/m` written `m` (in the cubic system also `4/m`); a monoclinic symbol keeps `2/m` and
   leaves out its `1`s, as "symmetry axes are suppressed as much as possible" (ITA § 2.1.3.4,

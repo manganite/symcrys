@@ -79,7 +79,7 @@ const MIRROR_X_BAR_X: Generator = generator([[0, -1], [-1, 0]], [ZERO, ZERO]);
 /// y, x: the reflection in the line x, x.
 const MIRROR_X_X: Generator = generator([[0, 1], [1, 0]], [ZERO, ZERO]);
 /// x, −y: the reflection in the line y = 0, the selected generator of the frieze group `p11m`.
-const MIRROR_Y: Matrix<i64, 2> = Matrix::new([[1, 0], [0, -1]]);
+const MIRROR_Y: Generator = generator([[1, 0], [0, -1]], [ZERO, ZERO]);
 
 /// The data of a plane group.
 pub(super) const fn plane_group(group: PlaneGroup) -> PlaneGroupData {
@@ -119,7 +119,7 @@ pub(super) const fn plane_point_group(
     match group {
         G::_1 => &[&[]],
         G::_2 => &[&[TWOFOLD.linear]],
-        G::M => &[&[MIRROR_X.linear], &[MIRROR_Y]],
+        G::M => &[&[MIRROR_X.linear], &[MIRROR_Y.linear]],
         G::_2Mm => &[&[TWOFOLD.linear, MIRROR_X.linear]],
         G::_4 => &[&[TWOFOLD.linear, FOURFOLD.linear]],
         G::_4Mm => &[&[TWOFOLD.linear, FOURFOLD.linear, MIRROR_X.linear]],

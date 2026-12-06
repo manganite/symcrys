@@ -370,11 +370,12 @@ impl PlanePointGroup {
     }
 
     /// The settings, in the order of their indices: one per symmorphic plane group with a primitive
-    /// lattice whose linear parts are the group, in ITA's order of the plane groups. `3m` has two,
-    /// `3m1` (the default, after `p3m1`) and `31m` (after `p31m`), the two orientations ITA prints
-    /// (ITA 2016 Chapter 3.2, p. 721, item (d)). `m` has two, `m` (the default, after `pm`, with the
-    /// reflection −x, y) and `11m` (with the reflection x, −y, that of the frieze groups `p11m` and
-    /// `p11g`, ITC Vol. E, 2nd ed. (2010), pp. 35–36); the others one.
+    /// lattice whose linear parts are the group, in ITA's order of the plane groups, then for `m`
+    /// that of the frieze groups with the reflection x, −y. `3m` has two, `3m1` (the default, after
+    /// `p3m1`) and `31m` (after `p31m`), the two orientations ITA prints (ITA 2016 Chapter 3.2,
+    /// p. 721, item (d)). `m` has two, `m` (the default, after `pm`, with the reflection −x, y) and
+    /// `11m` (with the reflection x, −y, that of the frieze groups `p11m` and `p11g`, ITC Vol. E,
+    /// 2nd ed. (2010), pp. 35–36); the others one.
     #[must_use]
     pub fn settings(self) -> &'static [Setting<Self>] {
         &self.entry().settings

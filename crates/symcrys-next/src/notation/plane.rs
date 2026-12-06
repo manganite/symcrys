@@ -151,7 +151,7 @@ fn point_symbols(group: PlanePointGroup) -> PointSymbols {
         let rotation = highest_rotation(operations.iter().map(SymOp::linear_part));
         let full = assembled(rotation, characters, system.omits_ones());
         let mut short = short_positions(&full, system);
-        // A setting whose short symbol is that of an earlier one keeps its `1`s (`11m`).
+        // A setting whose short symbol is that of an earlier one keeps its `1`s: `11m`, the one.
         if settings
             .iter()
             .any(|t| t.short.chars().eq(short.iter().copied()))
