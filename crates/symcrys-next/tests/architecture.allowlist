@@ -241,11 +241,8 @@ family-module analysis/orbits/plane.rs temporary 4.5
 
 fixed-dimension analysis/orbits/plane.rs temporary 4.5
     impl Point<2> for Vector<Rational, 2> {}
-    impl Point<2> for Vector<f64, 2> {}
     translations: &[Vector<i64, 2>],
     point: impl FnOnce() -> Result<Vector<Rational, 2>>,
-    impl sealed::Point<2> for Vector<f64, 2> {
-    ) -> Result<sealed::Located<Self, 2>> {
     impl sealed::Point<2> for Vector<Rational, 2> {
     ) -> Result<sealed::Located<Self, 2>> {
     fn operations(self) -> &'static [crate::op::AffineOp<2>] {
@@ -257,28 +254,33 @@ fixed-dimension analysis/orbits/plane.rs temporary 4.5
     located: sealed::Located<P, 2>,
     ) -> AffineSiteSymmetry<2, P> {
     pub fn site_symmetry<P: Point<2>>(self, point: P) -> Result<AffineSiteSymmetry<2, P>> {
-    point: Vector<f64, 2>,
-    ) -> Result<AffineSiteSymmetry<2, Vector<f64, 2>>> {
     pub fn orbit<P: Point<2>>(self, point: P) -> Result<Vec<OrbitEntry<P>>> {
-    point: Vector<f64, 2>,
-    ) -> Result<Vec<OrbitEntry<Vector<f64, 2>>>> {
     pub fn wyckoff_position<P: Point<2>>(
-    ) -> Result<&'static AffineWyckoffPosition<2>> {
-    point: Vector<f64, 2>,
     ) -> Result<&'static AffineWyckoffPosition<2>> {
     pub fn site_symmetry<P: Point<2>>(self, point: P) -> Result<AffineSiteSymmetry<2, P>> {
-    point: Vector<f64, 2>,
-    ) -> Result<AffineSiteSymmetry<2, Vector<f64, 2>>> {
     pub fn orbit<P: Point<2>>(self, point: P) -> Result<Vec<OrbitEntry<P>>> {
-    point: Vector<f64, 2>,
-    ) -> Result<Vec<OrbitEntry<Vector<f64, 2>>>> {
     pub fn wyckoff_position<P: Point<2>>(
-    ) -> Result<&'static AffineWyckoffPosition<2>> {
-    point: Vector<f64, 2>,
     ) -> Result<&'static AffineWyckoffPosition<2>> {
     .wyckoff_position(Vector::new([Rational::ZERO; 2]))
     .wyckoff_position(Vector::new([Rational::ZERO; 2]))
     fn translations(self) -> &'static TranslationLattice<2> {
+
+fixed-dimension analysis/orbits/plane.rs temporary 4.6
+    impl Point<2> for Vector<f64, 2> {}
+    impl sealed::Point<2> for Vector<f64, 2> {
+    ) -> Result<sealed::Located<Self, 2>> {
+    point: Vector<f64, 2>,
+    ) -> Result<AffineSiteSymmetry<2, Vector<f64, 2>>> {
+    point: Vector<f64, 2>,
+    ) -> Result<Vec<OrbitEntry<Vector<f64, 2>>>> {
+    point: Vector<f64, 2>,
+    ) -> Result<&'static AffineWyckoffPosition<2>> {
+    point: Vector<f64, 2>,
+    ) -> Result<AffineSiteSymmetry<2, Vector<f64, 2>>> {
+    point: Vector<f64, 2>,
+    ) -> Result<Vec<OrbitEntry<Vector<f64, 2>>>> {
+    point: Vector<f64, 2>,
+    ) -> Result<&'static AffineWyckoffPosition<2>> {
 
 family-module analysis/forms/plane.rs temporary 2.1
     (the file)
