@@ -7,7 +7,7 @@ use crate::group::{AffineLaw, Group, Law};
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic};
 
-/// The operations of the catalogue have small entries and translations in [0, 1).
+/// The operations of the catalogue have small entries.
 const DATA: &str = "the operations of a group of the catalogue have small entries";
 
 /// The generators of a setting of a group with translations and the group they generate.
@@ -40,6 +40,13 @@ impl<const N: usize> AffineSetting<N> {
         let general = Group::from_generators(law.clone(), selected, bound).expect(
             "the selected generators of a group of the catalogue generate it modulo its lattice",
         );
+        if centring.is_empty() {
+            // The group generated keeps the indices of its generators.
+            return Self {
+                generators: selected.into(),
+                group: general,
+            };
+        }
         let shifts: Vec<_> = centring
             .iter()
             .map(|&t| AffineOp::new(Matrix::identity(), t, NonMagnetic).expect(DATA))
