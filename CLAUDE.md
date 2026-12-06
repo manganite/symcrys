@@ -97,14 +97,29 @@ which it is accepted, built on the systematics of `GUIDE.md` §10.
   exist (item 0.1 of the plan). A permanent entry of their allowlist is added only with the
   maintainer's consent, with its mathematical reason. Temporary entries are those of the first
   allowlist and of its one widening by what the checkpoint at the end of phase 0 found (item 0.4
-  of the plan), each with the item that removes it; none is added later. An item removes its
-  entries; removing an entry needs no consent.
+  of the plan), each with the item that removes it. An item removes its entries; removing an
+  entry needs no consent. From then on the temporary lines only fall:
+  - Code that a change writes does not get a temporary entry. What an item cannot yet build
+    generically it leaves as it stands, for the item that rebuilds it; code of a fixed dimension
+    written anew (a file, a function) has a permanent reason or is not written.
+  - A line of such code that a change only touches (a type renamed in a signature, a dimension
+    that a replaced type hid made visible) moves to the item that rebuilds it, as every move of a
+    line to another item: by a decision of the maintainer recorded in the epic, which names the
+    lines and the item.
+  - Every item lowers the total of temporary lines.
 - **Checkpoints.** Before the first phase and at the end of each phase, independent read-only agents
   run the audits of the epic with their recorded briefs: whether the core is generic in the
   dimension, whether point groups and groups with translations are kept apart, and what in the crate
   is shaped by symcrys. Their figures (lines specific to a dimension or a family, entries of the
   allowlist, justifications by symcrys) go to the epic. The next phase begins on the maintainer's
   OK.
+- **The figures are counted by one method**, so that checkpoints compare: the ignored test
+  `the_figures_of_a_checkpoint` of `tests/architecture.rs` (`cargo test -p symcrys-next --test
+  architecture -- --ignored --nocapture`) counts the entries and lines of the allowlist by kind,
+  its temporary lines by item, the lines of library code, and the candidate lines of a fixed
+  dimension in the bodies of functions outside the allowlist by its patterns. The audits report
+  these figures beside the previous checkpoint's, then classify the candidates by reading and
+  add what the patterns do not see; a figure counted otherwise says how.
 
 ## Making a change
 

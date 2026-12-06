@@ -74,6 +74,12 @@
 //! reason, one of [`ITEMS`]. A file may have several entries for one check; every entry lists at
 //! least one line. Run the test with `ARCHITECTURE_PRINT=1` and `-- --nocapture` to print every
 //! found line in the form of the allowlist.
+//!
+//! **The figures of a checkpoint** are printed by the ignored test `the_figures_of_a_checkpoint`
+//! (`-- --ignored --nocapture`): the allowlist by kind and by item, the lines of library code, and
+//! the lines outside the allowlist with a pattern of code of a fixed dimension in the bodies of
+//! functions (a range with the bound of two or three, an index 1 or 2, an array of two or three
+//! names taken apart). These are candidates, not findings: the audits read them.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -1519,4 +1525,152 @@ fn the_fixed_names_count_where_they_are_visible() {
         lines("c.rs", &["fn m(p: Pair) {}", "fn n(r: crate::a::Rows) {}"]),
         BTreeSet::from([1])
     );
+}
+
+/// The patterns of code of a fixed dimension in the bodies of functions that a line of code has,
+/// by name: a range with the bound of two or three (`0..3`, `..=2`), an index 1 or 2 of a value
+/// (`v[2]`, `m[1][2]`), and an array of two or three names taken apart (`let [x, y, z]`,
+/// `|[a, b]|`, `for [i, j]`). Candidates for the audits, which read them.
+fn body_patterns(code: &str) -> Vec<&'static str> {
+    let chars: Vec<char> = code.chars().collect();
+    let mut out = Vec::new();
+    let mut k = 0;
+    while k + 1 < chars.len() {
+        if chars[k] == '.' && chars[k + 1] == '.' && chars.get(k + 2) != Some(&'.') {
+            let inclusive = chars.get(k + 2) == Some(&'=');
+            let start = k + 2 + usize::from(inclusive);
+            let digits: String = chars[start.min(chars.len())..]
+                .iter()
+                .take_while(|c| c.is_ascii_digit())
+                .collect();
+            let after = chars.get(start + digits.len());
+            let bounded = !digits.is_empty() && !after.is_some_and(|&c| is_ident(c) || c == '.');
+            let dimension = if inclusive {
+                matches!(digits.as_str(), "1" | "2")
+            } else {
+                matches!(digits.as_str(), "2" | "3")
+            };
+            if bounded && dimension {
+                out.push("range");
+            }
+            k += 2;
+            continue;
+        }
+        k += 1;
+    }
+    for (k, w) in chars.windows(3).enumerate() {
+        if w[0] == '[' && matches!(w[1], '1' | '2') && w[2] == ']' && k > 0 {
+            let before = chars[k - 1];
+            if is_ident(before) || before == ')' || before == ']' {
+                out.push("index");
+                break;
+            }
+        }
+    }
+    let text: String = chars.iter().collect();
+    for opening in ["let [", "|[", "for ["] {
+        let mut from = 0;
+        while let Some(at) = text[from..].find(opening) {
+            let start = from + at + opening.len();
+            from = start;
+            let Some(end) = text[start..].find(']') else {
+                break;
+            };
+            let parts: Vec<&str> = text[start..start + end].split(',').map(str::trim).collect();
+            let names = parts.iter().all(|p| {
+                let p = p.trim_start_matches('&').trim_start_matches("mut ").trim();
+                !p.is_empty() && p.chars().all(is_ident)
+            });
+            if names && matches!(parts.len(), 2 | 3) {
+                out.push("destructuring");
+            }
+        }
+    }
+    out
+}
+
+/// The figures of a checkpoint by one fixed method (`CLAUDE.md`, "Staying on the plan"): the
+/// entries and lines of the allowlist by kind, its temporary lines by item, the lines of library
+/// code, and the lines of library code outside the allowlist with a pattern of
+/// [`body_patterns`], by pattern and by file. Run with
+/// `cargo test -p symcrys-next --test architecture -- --ignored --nocapture`.
+#[test]
+#[ignore = "prints the figures of a checkpoint"]
+fn the_figures_of_a_checkpoint() {
+    let allowed = allowlist();
+    let mut kinds: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
+    let mut items: BTreeMap<&str, usize> = BTreeMap::new();
+    for e in allowed.values().flatten() {
+        let k = kinds.entry(e.kind.as_str()).or_default();
+        k.0 += 1;
+        k.1 += e.lines.len();
+        if e.kind == "temporary" {
+            let item = e.reason.split_whitespace().next().unwrap_or_default();
+            *items.entry(item).or_default() += e.lines.len();
+        }
+    }
+    for (kind, (entries, lines)) in &kinds {
+        println!("allowlist {kind}: {entries} entries, {lines} lines");
+    }
+    let by_item: Vec<String> = items.iter().map(|(i, n)| format!("{i}: {n}")).collect();
+    println!("temporary lines by item: {}", by_item.join(" · "));
+
+    let sources = sources();
+    let code_lines: usize = sources
+        .iter()
+        .map(|s| s.code.iter().filter(|c| !c.trim().is_empty()).count())
+        .sum();
+    println!(
+        "library: {} files, {code_lines} lines of code",
+        sources.len()
+    );
+
+    let mut patterns: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut files: BTreeMap<&str, usize> = BTreeMap::new();
+    for s in &sources {
+        let listed: BTreeSet<&str> = allowed
+            .iter()
+            .filter(|((_, path), _)| *path == s.path)
+            .flat_map(|(_, es)| es.iter().flat_map(|e| e.lines.iter().map(String::as_str)))
+            .collect();
+        for (code, raw) in s.code.iter().zip(&s.raw) {
+            let found = body_patterns(code);
+            if found.is_empty() || listed.contains(raw.trim()) {
+                continue;
+            }
+            for p in found {
+                *patterns.entry(p).or_default() += 1;
+            }
+            *files.entry(s.path.as_str()).or_default() += 1;
+        }
+    }
+    let total: usize = files.values().sum();
+    let by_pattern: Vec<String> = patterns.iter().map(|(p, n)| format!("{p}: {n}")).collect();
+    println!(
+        "candidate lines outside the allowlist: {total} ({})",
+        by_pattern.join(" · ")
+    );
+    for (path, n) in &files {
+        println!("    {n:>4} {path}");
+    }
+}
+
+#[test]
+fn the_patterns_of_the_figures_match_what_they_name() {
+    for (code, expected) in [
+        ("for i in 0..3 {", vec!["range"]),
+        ("(0..=2).map(|k| x)", vec!["range"]),
+        ("for i in 0..n {", vec![]),
+        ("for i in 0..32 {", vec![]),
+        ("let s = &v[1..];", vec![]),
+        ("let z = v[2] * m[1][2];", vec!["index"]),
+        ("let pair = [1, 2];", vec![]),
+        ("let [x, y, z] = v.0;", vec!["destructuring"]),
+        ("rows.map(|[a, b]| a + b)", vec!["destructuring"]),
+        ("let [first, ..] = list;", vec![]),
+        ("let Foo { a, b } = f;", vec![]),
+        ("for k in 1..3 { let w = u[1]; }", vec!["range", "index"]),
+    ] {
+        assert_eq!(body_patterns(code), expected, "{code}");
+    }
 }
