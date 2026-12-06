@@ -122,8 +122,9 @@ pub struct OrbitEntry<D> {
     /// The 0-based indices of the operations that map the given direction or point onto it,
     /// ascending: of a direction, in [`operations`](Setting::operations) of a setting or in
     /// [`operations`](PointGroupMap::operations) of the point group of a group with translations;
-    /// of a point, in [`reduced_operations`](crate::group::AffineGroup::reduced_operations) of a
-    /// caller's group.
+    /// of a point, in [`operations`](Setting::operations) of a setting of a group with translations
+    /// or in [`reduced_operations`](crate::group::AffineGroup::reduced_operations) of a caller's
+    /// group.
     pub operations: Vec<usize>,
 }
 
@@ -233,7 +234,8 @@ impl<const N: usize> PointGroupMap<N> {
     /// ```
     /// use symcrys_next::{Hkl, plane::PlaneGroup};
     ///
-    /// // p4mm: the edge (10) lies on the mirror line of x̄,y.
+    /// // p4mm: the edge (10) is mapped onto itself by the reflection x,ȳ, whose mirror line along a
+    /// // holds its normal.
     /// let map = PlaneGroup::P4mm.default_setting().point_group_map();
     /// let site = map.site_symmetry(Hkl([1, 0]))?;
     /// assert_eq!((site.operations.len(), site.multiplicity), (2, 4));

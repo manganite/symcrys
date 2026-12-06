@@ -437,6 +437,7 @@ fn the_results_of_the_catalogue_are_written() {
         for setting in group.settings() {
             serde_json::to_value(setting.wyckoff_positions()).expect("written");
             serde_json::to_value(setting.asymmetric_unit()).expect("written");
+            serde_json::to_value(setting.point_group_map()).expect("written");
             round_trip(setting.symmetry_elements());
             let distances = setting
                 .wyckoff_distances(Vector::new([0.1, 0.2]))
@@ -462,6 +463,7 @@ fn the_results_of_the_catalogue_are_written() {
     for &group in FriezeGroup::ALL {
         for setting in group.settings() {
             serde_json::to_value(setting.wyckoff_positions()).expect("written");
+            serde_json::to_value(setting.point_group_map()).expect("written");
         }
     }
     for &class in CrystalClass::ALL {

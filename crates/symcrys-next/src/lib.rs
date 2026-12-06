@@ -10,7 +10,8 @@
 //!   matrices and vectors, symmetry operations and their time reversal, lattices, cells and
 //!   indices, the affine analyses of groups with a lattice of translations (Wyckoff positions,
 //!   site symmetries and orbits of points, descriptions of affine operations, asymmetric units, a
-//!   caller's group [`AffineGroup`]), Cartesian operations and groups given by a caller, tensors,
+//!   caller's group [`AffineGroup`], the point group of a group as a map [`PointGroupMap`]),
+//!   Cartesian operations and groups given by a caller, tensors,
 //!   tolerances and errors;
 //! - [`magnetic`]: the 122 magnetic point groups, and the tensor specifications and properties
 //!   with a time parity, which they and a caller's group with time reversal ask for;

@@ -18,7 +18,8 @@ use std::collections::HashSet;
 ///
 /// The group is closed once, modulo ℤᴺ, when it is made. Its elements are listed in
 /// [`reduced_operations`](Self::reduced_operations), and the indices that site symmetries and
-/// orbits give refer to that list.
+/// orbits of points give refer to that list; those of lattice directions and faces, asked of the
+/// point group ([`point_group_map`](Self::point_group_map)), refer to its operations.
 ///
 /// ```
 /// use symcrys_next::{AffineGroup, AffineOp, Matrix, NonMagnetic, Rational, Vector};
@@ -116,6 +117,7 @@ impl<const N: usize> AffineGroup<N> {
 
     /// The point group and the map of the [`reduced_operations`](Self::reduced_operations) onto
     /// it, (W, w) ↦ W: the questions of lattice directions and faces are asked of it.
+    #[must_use]
     pub fn point_group_map(&self) -> &PointGroupMap<N> {
         &self.point_group_map
     }
