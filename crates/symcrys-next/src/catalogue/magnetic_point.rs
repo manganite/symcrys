@@ -5,6 +5,8 @@
 
 mod cartesian;
 mod data;
+mod descriptions;
+mod tensors;
 
 use super::point_group::{self, PointGroupKey, PointSetting};
 use super::{

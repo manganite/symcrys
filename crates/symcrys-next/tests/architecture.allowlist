@@ -97,6 +97,12 @@ fixed-dimension catalogue/magnetic_point/cartesian.rs permanent the magnetic poi
     fn cartesian_operations_of(setting: Setting<Self>) -> &'static [CartesianOp<3, Magnetic>] {
     fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianGroup<3, Magnetic>]>> {
 
+fixed-dimension catalogue/magnetic_point/descriptions.rs permanent the magnetic point groups, a family of three dimensions: what they give the descriptions of the operations of their settings
+    static DESCRIPTIONS: Cache<MagneticPointGroup, Box<[Box<[OperationDescription<3>]>]>> =
+    impl DescriptionFamily<3> for MagneticPointGroup {
+    fn symmetry_directions_of(setting: Setting<Self>) -> &'static [&'static [Uvw<3>]] {
+    fn descriptions() -> &'static Cache<Self, Box<[Box<[OperationDescription<3>]>]>> {
+
 fixed-dimension catalogue/plane.rs permanent the plane groups and the plane point groups, families of two dimensions: their data, centrings, operations and groups
     type Operation = PointOp<2>;
     groups: Box<[PointSetting<2, NonMagnetic>]>,
@@ -124,6 +130,12 @@ fixed-dimension catalogue/plane/data.rs permanent the selected generators, centr
     const CENTRED: &[[Fraction; 2]] = &[[HALF, HALF]];
     let (centring, generators): (&[[Fraction; 2]], &[Generator]) = match group {
     const fn asymmetric_unit(group: PlaneGroup) -> &'static [Bound] {
+
+fixed-dimension catalogue/plane/descriptions.rs permanent the plane point groups, a family of two dimensions: what they give the descriptions of the operations of their settings
+    static DESCRIPTIONS: Cache<PlanePointGroup, Box<[Box<[OperationDescription<2>]>]>> = Cache::new();
+    impl DescriptionFamily<2> for PlanePointGroup {
+    fn symmetry_directions_of(setting: Setting<Self>) -> &'static [&'static [Uvw<2>]] {
+    fn descriptions() -> &'static Cache<Self, Box<[Box<[OperationDescription<2>]>]>> {
 
 fixed-dimension catalogue/plane/positions.rs permanent the plane point groups, a family of two dimensions: what they give the computation of their Wyckoff positions
     static POSITIONS: Cache<PlanePointGroup, Box<[Box<[WyckoffPosition<2>]>]>> = Cache::new();
@@ -171,6 +183,12 @@ fixed-dimension catalogue/point/data.rs permanent the selected generators of the
     const M: [Source; 3] = monoclinic(&[MIRROR_Y], &[MIRROR_Z]);
     const TWO_OVER_M: [Source; 3] = monoclinic(&[TWOFOLD_Y, INVERSION], &[TWOFOLD_Z, INVERSION]);
     const MM2: [Source; 3] = [
+
+fixed-dimension catalogue/point/descriptions.rs permanent the crystal classes, a family of three dimensions: what they give the descriptions of the operations of their settings
+    static DESCRIPTIONS: Cache<CrystalClass, Box<[Box<[OperationDescription<3>]>]>> = Cache::new();
+    impl DescriptionFamily<3> for CrystalClass {
+    fn symmetry_directions_of(setting: Setting<Self>) -> &'static [&'static [Uvw<3>]] {
+    fn descriptions() -> &'static Cache<Self, Box<[Box<[OperationDescription<3>]>]>> {
 
 fixed-dimension catalogue/point/positions.rs permanent the crystal classes, a family of three dimensions: what they give the computation of their Wyckoff positions
     static POSITIONS: Cache<CrystalClass, Box<[Box<[WyckoffPosition<3>]>]>> = Cache::new();
@@ -313,77 +331,12 @@ fixed-dimension analysis/orbits/plane.rs temporary 4.6
 family-module analysis/forms/plane.rs temporary 4.3
     (the file)
 
-family-type analysis/descriptions.rs temporary 2.6
-    use crate::catalogue::{Cache, CrystalClass, LatticeAxes, MagneticPointGroup, Setting};
-    system: crate::catalogue::CrystalSystem,
-    system: crate::catalogue::CrystalSystem,
-    static CLASSES: Cache<CrystalClass, Box<[Box<[OperationDescription<3>]>]>> = Cache::new();
-    static MAGNETIC: Cache<MagneticPointGroup, Box<[Box<[OperationDescription<3>]>]>> = Cache::new();
-    impl Setting<CrystalClass> {
-    impl Setting<MagneticPointGroup> {
-
-family-type analysis/descriptions/plane.rs temporary 2.6
-    use crate::catalogue::{Cache, FriezeGroup, PlaneGroup, PlanePointGroup, Setting};
-    static PLANE_GROUPS: Cache<PlaneGroup, Box<[Box<[AffineOperationDescription<2>]>]>> = Cache::new();
-    static PLANE_POINT_GROUPS: Cache<PlanePointGroup, Box<[Box<[OperationDescription<2>]>]>> =
-    impl Setting<PlaneGroup> {
-    impl Setting<PlanePointGroup> {
-    static FRIEZE_GROUPS: Cache<FriezeGroup, Box<[AffineOperationDescription<2>]>> = Cache::new();
-    impl Setting<FriezeGroup> {
-
-family-type cartesian/frame.rs temporary 2.6
-    Cache, CrystalClass, CrystalSystem, LatticeAxes, MagneticPointGroup, Setting,
-    fn lattice_basis(system: CrystalSystem, axes: Option<LatticeAxes>) -> Matrix<f64, 3> {
-    if !matches!(system, CrystalSystem::Trigonal | CrystalSystem::Hexagonal) {
-    system: CrystalSystem,
-    let hexagonal_family = matches!(system, CrystalSystem::Trigonal | CrystalSystem::Hexagonal);
-    static CLASSES: Cache<CrystalClass, Settings<crate::op::NonMagnetic>> = Cache::new();
-    static MAGNETIC: Cache<MagneticPointGroup, Settings<Magnetic>> = Cache::new();
-    impl Setting<CrystalClass> {
-    impl Setting<MagneticPointGroup> {
-
-family-type cartesian/group.rs temporary 2.6
-    use crate::catalogue::{CatalogueKey, CrystalClass, MagneticPointGroup, Setting};
-    pub fn point_group(&self) -> Option<Identified<CrystalClass>> {
-    CrystalClass::ALL,
-    Setting::<CrystalClass>::operations,
-    Setting::<CrystalClass>::cartesian_operations,
-    CrystalClass::settings,
-    CrystalClass::default_setting,
-    pub fn point_group(&self) -> Option<Identified<MagneticPointGroup>> {
-    MagneticPointGroup::ALL,
-    Setting::<MagneticPointGroup>::operations,
-    Setting::<MagneticPointGroup>::cartesian_operations,
-    MagneticPointGroup::settings,
-    MagneticPointGroup::default_setting,
-
-family-type tensor/form.rs temporary 2.6
-    use crate::catalogue::{Cache, CrystalClass, MagneticPointGroup, Setting};
-    static CLASSES: Cache<CrystalClass, Forms> = Cache::new();
-    static MAGNETIC: Cache<MagneticPointGroup, Forms> = Cache::new();
-    static CLASS_PROPERTIES: Cache<CrystalClass, Box<[TensorProperty]>> = Cache::new();
-    static MAGNETIC_PROPERTIES: Cache<MagneticPointGroup, Box<[MagneticTensorProperty]>> = Cache::new();
-    impl Setting<CrystalClass> {
-    impl Setting<MagneticPointGroup> {
-    impl CrystalClass {
-    impl MagneticPointGroup {
-
-fixed-dimension analysis/descriptions.rs temporary 2.6
-    operations: &[PointOp<3, T>],
-    ) -> Box<[OperationDescription<3>]> {
-    static CLASSES: Cache<CrystalClass, Box<[Box<[OperationDescription<3>]>]>> = Cache::new();
-    static MAGNETIC: Cache<MagneticPointGroup, Box<[Box<[OperationDescription<3>]>]>> = Cache::new();
-    pub fn describe_operations(self) -> &'static [OperationDescription<3>] {
-    pub fn describe_operations(self) -> &'static [OperationDescription<3>] {
-
 fixed-dimension lib.rs temporary 2.6
     CoordinateTriplet, Coordinates, HexagonalCell, Hkl, Lattice, LatticeCell, MonoclinicCell,
 
 family-type analysis/descriptions.rs temporary 2.7
     axes: Option<LatticeAxes>,
-    axes: Option<LatticeAxes>,
     .symmetry_directions(axes == Some(LatticeAxes::Rhombohedral))
-    let directions = system.symmetry_directions(axes == Some(LatticeAxes::Rhombohedral));
 
 family-type analysis/forms.rs temporary 2.7
     FormTypes, LatticeAxes, Setting,
@@ -579,6 +532,10 @@ family-type analysis/elements/plane.rs temporary 2.8
     use crate::catalogue::PlaneCrystalSystem;
     pub(crate) fn oriented_symbol(system: PlaneCrystalSystem, site: &[&Matrix<i64, 2>]) -> String {
 
+family-type analysis/descriptions.rs temporary 2.8
+    system: crate::catalogue::CrystalSystem,
+    use crate::catalogue::LatticeAxes;
+
 family-module analysis/descriptions/plane.rs temporary 4.1
     (the file)
 
@@ -598,15 +555,20 @@ fixed-dimension analysis/descriptions/plane.rs temporary 4.1
     let zero = Vector::new([Rational::default(); 2]);
     fn described(op: &AffineOp<2>) -> AffineOperationDescription<2> {
     static PLANE_GROUPS: Cache<PlaneGroup, Box<[Box<[AffineOperationDescription<2>]>]>> = Cache::new();
-    static PLANE_POINT_GROUPS: Cache<PlanePointGroup, Box<[Box<[OperationDescription<2>]>]>> =
     pub fn describe_operations(self) -> &'static [AffineOperationDescription<2>] {
-    pub fn describe_operations(self) -> &'static [OperationDescription<2>] {
     static FRIEZE_GROUPS: Cache<FriezeGroup, Box<[AffineOperationDescription<2>]>> = Cache::new();
     pub fn describe_operations(self) -> &'static [AffineOperationDescription<2>] {
     impl AffineOp<2> {
     pub fn describe(&self) -> Result<AffineOperationDescription<2>> {
     impl AffineGroup<2> {
     pub fn describe_operations(&self) -> Result<Vec<AffineOperationDescription<2>>> {
+
+family-type analysis/descriptions/plane.rs temporary 4.1
+    use crate::catalogue::{Cache, FriezeGroup, PlaneGroup, Setting};
+    static PLANE_GROUPS: Cache<PlaneGroup, Box<[Box<[AffineOperationDescription<2>]>]>> = Cache::new();
+    impl Setting<PlaneGroup> {
+    static FRIEZE_GROUPS: Cache<FriezeGroup, Box<[AffineOperationDescription<2>]>> = Cache::new();
+    impl Setting<FriezeGroup> {
 
 family-module analysis/elements/plane.rs temporary 4.2
     (the file)
@@ -1040,6 +1002,32 @@ family-type analysis/identification.rs temporary 4.4
     PlaneGroup::P31m
     PlanePointGroup::_6 => PlaneGroup::P6,
     PlanePointGroup::_6Mm => PlaneGroup::P6mm,
+
+family-type cartesian/frame.rs temporary 4.4
+    Cache, CrystalClass, CrystalSystem, LatticeAxes, MagneticPointGroup, Setting,
+    fn lattice_basis(system: CrystalSystem, axes: Option<LatticeAxes>) -> Matrix<f64, 3> {
+    if !matches!(system, CrystalSystem::Trigonal | CrystalSystem::Hexagonal) {
+    system: CrystalSystem,
+    let hexagonal_family = matches!(system, CrystalSystem::Trigonal | CrystalSystem::Hexagonal);
+    static CLASSES: Cache<CrystalClass, Settings<crate::op::NonMagnetic>> = Cache::new();
+    static MAGNETIC: Cache<MagneticPointGroup, Settings<Magnetic>> = Cache::new();
+    impl Setting<CrystalClass> {
+    impl Setting<MagneticPointGroup> {
+
+family-type cartesian/group.rs temporary 4.4
+    use crate::catalogue::{CatalogueKey, CrystalClass, MagneticPointGroup, Setting};
+    pub fn point_group(&self) -> Option<Identified<CrystalClass>> {
+    CrystalClass::ALL,
+    Setting::<CrystalClass>::operations,
+    Setting::<CrystalClass>::cartesian_operations,
+    CrystalClass::settings,
+    CrystalClass::default_setting,
+    pub fn point_group(&self) -> Option<Identified<MagneticPointGroup>> {
+    MagneticPointGroup::ALL,
+    Setting::<MagneticPointGroup>::operations,
+    Setting::<MagneticPointGroup>::cartesian_operations,
+    MagneticPointGroup::settings,
+    MagneticPointGroup::default_setting,
 
 fixed-dimension lattice/indices.rs temporary 5.1
     named: [bool; 3],

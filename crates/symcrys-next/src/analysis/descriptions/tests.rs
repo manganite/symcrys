@@ -1,8 +1,8 @@
 //! Every operation of every setting has a description, whose axis is fixed by it and whose sense
-//! turns as its name says.
+//! turns as its name says; in the plane it is the description without symmetry directions.
 
 use super::*;
-use crate::catalogue::CatalogueKey;
+use crate::catalogue::{CatalogueKey, CrystalClass, MagneticPointGroup, PlanePointGroup};
 
 #[test]
 fn every_operation_is_described_with_an_axis_it_keeps() {
@@ -28,6 +28,25 @@ fn every_operation_is_described_with_an_axis_it_keeps() {
             }
         }
     }
+}
+
+#[test]
+fn every_operation_of_the_plane_is_described_along_a_symmetry_direction_as_without_one() {
+    // Along the symmetry directions of its setting, the normal of a reflection is the vector that
+    // describe_point gives without them: the shortest one with its first non-zero component
+    // positive.
+    let mut counted = 0;
+    for &p in PlanePointGroup::ALL {
+        for &s in p.settings() {
+            let described = s.describe_operations();
+            assert_eq!(described.len(), s.operations().len(), "{p:?}");
+            for (d, op) in described.iter().zip(s.operations()) {
+                assert_eq!(*d, describe_point(op.linear_part()).unwrap(), "{p:?} {d:?}");
+            }
+            counted += described.len();
+        }
+    }
+    assert_eq!(counted, 56);
 }
 
 #[test]

@@ -1,12 +1,12 @@
-//! The descriptions of the operations of the plane groups, the plane point groups and the frieze
-//! groups: what each operation is, its n and sense, the location of its symmetry element and its
+//! The descriptions of the operations of the plane groups and the frieze groups: what each
+//! operation is, its n and sense, the location of its symmetry element and its
 //! glide part, as ITA gives them in the block "Symmetry operations" of each plane group (ITA 2016
 //! § 2.1.3.9, pp. 160–161; Chapter 2.2, pp. 176–192) and ITC Vol. E in that of each frieze group
 //! (Part 2, pp. 32–38), and the data of the Seitz symbol of its linear part (ITA 2016 Tables
 //! 1.4.2.4 and 1.4.2.5, p. 53). Exact, in the basis of the conventional cell.
 
 use super::{OperationDescription, OperationKind, describe_point};
-use crate::catalogue::{Cache, FriezeGroup, PlaneGroup, PlanePointGroup, Setting};
+use crate::catalogue::{Cache, FriezeGroup, PlaneGroup, Setting};
 use crate::error::{Error, Result};
 use crate::group::AffineGroup;
 use crate::lattice::{Coordinates, Uvw};
@@ -307,14 +307,7 @@ fn described(op: &AffineOp<2>) -> AffineOperationDescription<2> {
     describe_plane(op).expect(DATA)
 }
 
-/// The description of the linear part of an operation of the catalogue.
-fn described_point<const N: usize>(w: &Matrix<i64, N>) -> OperationDescription<N> {
-    describe_point(w).expect(DATA)
-}
-
 static PLANE_GROUPS: Cache<PlaneGroup, Box<[Box<[AffineOperationDescription<2>]>]>> = Cache::new();
-static PLANE_POINT_GROUPS: Cache<PlanePointGroup, Box<[Box<[OperationDescription<2>]>]>> =
-    Cache::new();
 
 impl Setting<PlaneGroup> {
     /// The description of each operation, in the order of [`operations`](Self::operations): what
@@ -328,28 +321,6 @@ impl Setting<PlaneGroup> {
                 .settings()
                 .iter()
                 .map(|s| s.operations().iter().map(described).collect())
-                .collect()
-        });
-        &all[self.index() - 1]
-    }
-}
-
-impl Setting<PlanePointGroup> {
-    /// The description of each operation, in the order of [`operations`](Self::operations): kind,
-    /// n, sense and, for a reflection, the normal of its line, the data of its Seitz symbol (ITA
-    /// 2016 Tables 1.4.2.4 and 1.4.2.5, p. 53), as for the point groups of space.
-    #[must_use]
-    pub fn describe_operations(self) -> &'static [OperationDescription<2>] {
-        let all = PLANE_POINT_GROUPS.get(self.key(), |group| {
-            group
-                .settings()
-                .iter()
-                .map(|s| {
-                    s.operations()
-                        .iter()
-                        .map(|op| described_point(op.linear_part()))
-                        .collect()
-                })
                 .collect()
         });
         &all[self.index() - 1]

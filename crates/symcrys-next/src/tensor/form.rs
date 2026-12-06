@@ -8,13 +8,14 @@ use std::sync::OnceLock;
 use super::property::{MagneticTensorProperty, TensorProperty};
 use super::spec::{MagneticTensorSpec, TensorKind, TensorRank, TensorSpec, TimeParity};
 use crate::cartesian::{CartesianGroup, CartesianOp, is_proper};
-use crate::catalogue::{Cache, CrystalClass, MagneticPointGroup, Setting};
+use crate::catalogue::{Cache, PointGroupKey, Setting};
 use crate::error::{Error, Result};
 use crate::math::Matrix;
 use crate::op::{Magnetic, NonMagnetic, TimeReversal};
 use crate::tolerances::{
     ELIMINATION_EPSILON, EPSILON, FORM_DENOMINATOR, FORM_SNAP, MAX_PIVOT_THRESHOLD, PIVOT_EPSILON,
 };
+use family::Tensors as _;
 
 /// The form of a tensor under a group of N dimensions: which Cartesian components it may have and
 /// how they depend on each other (`docs/conventions.md`, "Tensors"). A component is named by
@@ -358,17 +359,6 @@ fn allowed<const N: usize, T: TimeReversal, P: Copy, C: FromIterator<P>>(
         .collect()
 }
 
-/// The specification of a time-even property.
-fn time_even(property: TensorProperty) -> (TensorSpec, bool) {
-    (property.spec(), false)
-}
-
-/// The specification of a property of a magnetic group and whether it is time-odd.
-fn with_parity(property: MagneticTensorProperty) -> (TensorSpec, bool) {
-    let spec = property.spec();
-    (spec.spec(), spec.time_parity() == TimeParity::Odd)
-}
-
 /// Whether a group allows a non-zero tensor of the specification: the trace of the group average
 /// on the tensors of the index symmetry, summed orbit by orbit, reaches 1/2.
 pub(crate) fn allows<const N: usize>(ops: &[(Matrix<f64, N>, f64)], spec: TensorSpec) -> bool {
@@ -411,12 +401,9 @@ pub(crate) fn allows<const N: usize>(ops: &[(Matrix<f64, N>, f64)], spec: Tensor
     false
 }
 
-type Forms = Box<[Box<[OnceLock<TensorForm>]>]>;
-
-static CLASSES: Cache<CrystalClass, Forms> = Cache::new();
-static MAGNETIC: Cache<MagneticPointGroup, Forms> = Cache::new();
-static CLASS_PROPERTIES: Cache<CrystalClass, Box<[TensorProperty]>> = Cache::new();
-static MAGNETIC_PROPERTIES: Cache<MagneticPointGroup, Box<[MagneticTensorProperty]>> = Cache::new();
+/// The forms of the tensors of the settings of a group, per setting and specification, each
+/// computed on the first call.
+pub(crate) type Forms = Box<[Box<[OnceLock<TensorForm>]>]>;
 
 fn empty(settings: usize, specs: usize) -> Forms {
     (0..settings)
@@ -424,86 +411,158 @@ fn empty(settings: usize, specs: usize) -> Forms {
         .collect()
 }
 
-impl Setting<CrystalClass> {
-    /// The form of a time-even tensor under the class in this setting, in the Cartesian frame of
-    /// [`cartesian_operations`](Self::cartesian_operations); computed once.
-    ///
-    /// # Panics
-    ///
-    /// Never: every form of the catalogue resolves, which the tests check for every specification
-    /// in every setting.
-    pub fn tensor_form(self, spec: TensorSpec) -> &'static TensorForm {
-        let all = CLASSES.get(self.key(), |c| empty(c.settings().len(), TensorSpec::COUNT));
-        all[self.index() - 1][spec.ordinal()].get_or_init(|| {
-            form_of(&signed(self.cartesian_operations(), spec, false), spec, 0.0)
+/// What a family of point groups gives the tensor forms of its settings and the properties its
+/// groups allow: implemented by the families of the catalogue whose settings have Cartesian
+/// operations, with their caches (the module `tensors` of each family in the catalogue).
+pub(crate) trait TensorFamily<T: family::Tensors>: PointGroupKey {
+    /// The cache of the tensor forms of the settings of the family.
+    fn forms() -> &'static Cache<Self, Forms>;
+
+    /// The cache of the properties each group of the family allows.
+    fn properties() -> &'static Cache<Self, Box<[T::Property]>>;
+}
+
+pub(crate) mod family {
+    use super::{TensorFamily, TensorForm, allowed, empty, form_of, signed};
+    use crate::cartesian::CartesianFamily;
+    use crate::catalogue::{PointGroupKey, Setting};
+    use crate::op::{Magnetic, NonMagnetic, TimeReversal};
+    use crate::tensor::spec::TimeParity;
+    use crate::tensor::{MagneticTensorProperty, MagneticTensorSpec, TensorProperty, TensorSpec};
+
+    /// The properties of a family of groups, with the number of its tensor specifications.
+    pub trait Property:
+        Copy + Send + Sync + std::panic::RefUnwindSafe + std::panic::UnwindSafe + 'static
+    {
+        /// The number of tensor specifications of the family.
+        const SPECIFICATIONS: usize;
+    }
+
+    impl Property for TensorProperty {
+        const SPECIFICATIONS: usize = TensorSpec::COUNT;
+    }
+
+    impl Property for MagneticTensorProperty {
+        const SPECIFICATIONS: usize = MagneticTensorSpec::COUNT;
+    }
+
+    /// The tensors asked of the groups with time reversal T: the specifications of their tensors
+    /// and the properties they allow or not.
+    pub trait Tensors: TimeReversal {
+        /// The specification of a tensor: [`TensorSpec`] without time reversal,
+        /// [`MagneticTensorSpec`] with it.
+        type Spec: Copy;
+
+        /// A property: [`TensorProperty`] without time reversal, [`MagneticTensorProperty`] with
+        /// it.
+        type Property: Property;
+
+        /// Every property, in its order.
+        const PROPERTIES: &'static [Self::Property];
+
+        /// The tensor of a specification, whether it is time-odd, and the ordinal of the
+        /// specification.
+        fn resolve(spec: Self::Spec) -> (TensorSpec, bool, usize);
+
+        /// The tensor of a property and whether it is time-odd.
+        fn of_property(property: Self::Property) -> (TensorSpec, bool);
+    }
+
+    impl Tensors for NonMagnetic {
+        type Spec = TensorSpec;
+        type Property = TensorProperty;
+        const PROPERTIES: &'static [TensorProperty] = &TensorProperty::ALL;
+
+        fn resolve(spec: TensorSpec) -> (TensorSpec, bool, usize) {
+            (spec, false, spec.ordinal())
+        }
+
+        fn of_property(property: TensorProperty) -> (TensorSpec, bool) {
+            (property.spec(), false)
+        }
+    }
+
+    impl Tensors for Magnetic {
+        type Spec = MagneticTensorSpec;
+        type Property = MagneticTensorProperty;
+        const PROPERTIES: &'static [MagneticTensorProperty] = &MagneticTensorProperty::ALL;
+
+        fn resolve(spec: MagneticTensorSpec) -> (TensorSpec, bool, usize) {
+            let odd = spec.time_parity() == TimeParity::Odd;
+            (spec.spec(), odd, spec.ordinal())
+        }
+
+        fn of_property(property: MagneticTensorProperty) -> (TensorSpec, bool) {
+            let (spec, odd, _) = Self::resolve(property.spec());
+            (spec, odd)
+        }
+    }
+
+    /// The families of point groups whose settings have tensor forms in dimension N, with time
+    /// reversal T: the crystal classes and the magnetic point groups.
+    pub trait TensorForms<const N: usize, T: Tensors>: PointGroupKey {
+        /// The form of a tensor under a setting.
+        fn tensor_form_of(setting: Setting<Self>, spec: T::Spec) -> &'static TensorForm;
+
+        /// The properties a group allows, in the order of the properties of the family.
+        fn allowed_properties_of(key: Self) -> &'static [T::Property];
+    }
+
+    impl<K, const N: usize, T> TensorForms<N, T> for K
+    where
+        K: TensorFamily<T> + CartesianFamily<N, T>,
+        T: Tensors,
+    {
+        fn tensor_form_of(setting: Setting<Self>, spec: T::Spec) -> &'static TensorForm {
+            let all = K::forms().get(setting.key(), |key| {
+                empty(K::settings_of(key).len(), T::Property::SPECIFICATIONS)
+            });
+            let (spec, odd, ordinal) = T::resolve(spec);
+            all[setting.index() - 1][ordinal].get_or_init(|| {
+                form_of(
+                    &signed(K::cartesian_operations_of(setting), spec, odd),
+                    spec,
+                    0.0,
+                )
                 .expect("every form of the catalogue resolves")
-        })
+            })
+        }
+
+        fn allowed_properties_of(key: Self) -> &'static [T::Property] {
+            K::properties().get(key, |key| {
+                let ops = K::cartesian_operations_of(K::settings_of(key)[0]);
+                allowed(ops, T::PROPERTIES.iter().copied(), T::of_property)
+            })
+        }
     }
 }
 
-impl Setting<MagneticPointGroup> {
-    /// The form of a tensor under the group in this setting; a time-odd tensor changes sign under
-    /// an operation with time reversal. Computed once.
+impl<K: PointGroupKey> Setting<K> {
+    /// The form of a tensor under the group in this setting, in the Cartesian frame of
+    /// [`cartesian_operations`](Self::cartesian_operations); computed once. A crystal class takes
+    /// a [`TensorSpec`], time-even; a magnetic point group a [`MagneticTensorSpec`], whose
+    /// time-odd tensor changes sign under an operation with time reversal. Asked of the families
+    /// whose settings have Cartesian operations: the crystal classes and the magnetic point
+    /// groups.
     ///
     /// # Panics
     ///
     /// Never: every form of the catalogue resolves, which the tests check for every specification
     /// in every setting.
-    pub fn tensor_form(self, spec: MagneticTensorSpec) -> &'static TensorForm {
-        let all = MAGNETIC.get(self.key(), |g| {
-            empty(g.settings().len(), MagneticTensorSpec::COUNT)
-        });
-        let odd = spec.time_parity() == TimeParity::Odd;
-        all[self.index() - 1][spec.ordinal()].get_or_init(|| {
-            form_of(
-                &signed(self.cartesian_operations(), spec.spec(), odd),
-                spec.spec(),
-                0.0,
-            )
-            .expect("every form of the catalogue resolves")
-        })
-    }
-}
-
-impl CrystalClass {
-    /// Whether the class allows the property: a non-zero tensor of its specification. It does not
-    /// depend on the setting.
-    #[must_use]
-    pub fn allows_property(self, property: TensorProperty) -> bool {
-        self.allowed_properties().contains(&property)
-    }
-
-    /// The properties the class allows, in the order of [`TensorProperty::ALL`]; computed once.
-    #[must_use]
-    pub fn allowed_properties(self) -> &'static [TensorProperty] {
-        CLASS_PROPERTIES.get(self, |class| {
-            let ops = class.default_setting().cartesian_operations();
-            allowed(ops, TensorProperty::ALL, time_even)
-        })
-    }
-}
-
-impl MagneticPointGroup {
-    /// Whether the group allows the property. It does not depend on the setting.
-    #[must_use]
-    pub fn allows_property(self, property: MagneticTensorProperty) -> bool {
-        self.allowed_properties().contains(&property)
-    }
-
-    /// The properties the group allows, in the order of [`MagneticTensorProperty::ALL`]; computed
-    /// once.
-    #[must_use]
-    pub fn allowed_properties(self) -> &'static [MagneticTensorProperty] {
-        MAGNETIC_PROPERTIES.get(self, |group| {
-            let ops = group.default_setting().cartesian_operations();
-            allowed(ops, MagneticTensorProperty::ALL, with_parity)
-        })
+    pub fn tensor_form<const N: usize, T: family::Tensors>(
+        self,
+        spec: T::Spec,
+    ) -> &'static TensorForm
+    where
+        K: family::TensorForms<N, T>,
+    {
+        K::tensor_form_of(self, spec)
     }
 }
 
 /// The form kept with a caller's group, computed on the first call: the group keeps one form per
 /// specification of its family.
-fn kept_form<const N: usize, T: Family>(
+fn kept_form<const N: usize, T: family::Tensors>(
     group: &CartesianGroup<N, T>,
     spec: TensorSpec,
     time_odd: bool,
@@ -529,38 +588,10 @@ struct Kept<P> {
     properties: OnceLock<Box<[P]>>,
 }
 
-/// The properties of a family of groups, with the number of its tensor specifications.
-trait Property:
-    Copy + Send + Sync + std::panic::RefUnwindSafe + std::panic::UnwindSafe + 'static
-{
-    const SPECIFICATIONS: usize;
-}
-
-impl Property for TensorProperty {
-    const SPECIFICATIONS: usize = TensorSpec::COUNT;
-}
-
-impl Property for MagneticTensorProperty {
-    const SPECIFICATIONS: usize = MagneticTensorSpec::COUNT;
-}
-
-/// The family of a caller's group, by its time reversal, with the properties it is asked for.
-trait Family: TimeReversal {
-    type Property: Property;
-}
-
-impl Family for NonMagnetic {
-    type Property = TensorProperty;
-}
-
-impl Family for Magnetic {
-    type Property = MagneticTensorProperty;
-}
-
 /// What the group keeps, made empty on the first call.
-fn kept<const N: usize, T: Family>(group: &CartesianGroup<N, T>) -> &Kept<T::Property> {
+fn kept<const N: usize, T: family::Tensors>(group: &CartesianGroup<N, T>) -> &Kept<T::Property> {
     group.memo().get_or_init(|| Kept {
-        forms: (0..T::Property::SPECIFICATIONS)
+        forms: (0..<T::Property as family::Property>::SPECIFICATIONS)
             .map(|_| OnceLock::new())
             .collect(),
         properties: OnceLock::new(),
@@ -598,7 +629,7 @@ impl CartesianGroup<3, NonMagnetic> {
     pub fn allowed_properties(&self) -> &[TensorProperty] {
         kept(self).properties.get_or_init(|| {
             let ops = self.exact_operations();
-            allowed(ops, TensorProperty::ALL, time_even)
+            allowed(ops, TensorProperty::ALL, NonMagnetic::of_property)
         })
     }
 }
@@ -632,7 +663,7 @@ impl CartesianGroup<3, Magnetic> {
     pub fn allowed_properties(&self) -> &[MagneticTensorProperty] {
         kept(self).properties.get_or_init(|| {
             let ops = self.exact_operations();
-            allowed(ops, MagneticTensorProperty::ALL, with_parity)
+            allowed(ops, MagneticTensorProperty::ALL, Magnetic::of_property)
         })
     }
 }
