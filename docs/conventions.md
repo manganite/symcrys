@@ -80,8 +80,8 @@ ITA means Vol. A, 6th edition (2016), unless the 5th edition (2006) is named.
   (`C3i` and `S6` alike) are read; the short symbols of International Tables (1952) still in use
   for the plane groups are vocabulary. The default of a grey or black-and-white group is read by
   its key and also by its short symbol with the `1` that fixes the orientation, as the rule above
-  gives it to every other setting (`-3m'1` beside `-3m'`, as `-31m'` of the second setting and
-  `-3m1` of the class), a rule of the crate.
+  gives it to the other settings with hexagonal axes (`-3m'1` beside `-3m'`, as `-31m'` of the
+  second setting and `-3m1` of the class), a rule of the crate.
 
 ## Settings
 

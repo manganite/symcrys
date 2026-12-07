@@ -92,8 +92,8 @@ fn a_printed_spelling_of_a_key_names_every_setting_whose_symbol_the_key_is() {
 
 #[test]
 fn the_default_of_a_trigonal_group_is_also_read_by_its_symbol_with_three_positions() {
-    // The short symbol of a setting by the rule of ITA (the first position as it stands, every
-    // other one by its element after the `/`) keeps the `1` that fixes the orientation: `-3m'1`
+    // The short symbol of a trigonal setting by the rule of ITA (the first position as it stands,
+    // every other one by its element after the `/`) keeps the `1` that fixes the orientation: `-3m'1`
     // of `-3 2'/m' 1`, as `-3m1` of the class (ITA Table 3.2.3.2). The default writes its key
     // (`-3m'`) and is read by both.
     let three_positions = |full: &str| -> String {
