@@ -78,7 +78,10 @@ ITA means Vol. A, 6th edition (2016), unless the 5th edition (2006) is named.
   Belov, _Colored Symmetry_ (1964), pp. 113–114, write it (`3:2·1̲`).
 - **Reading** is tolerant (`GUIDE.md` §5): every spelling of print and the Schoenflies symbols
   (`C3i` and `S6` alike) are read; the short symbols of International Tables (1952) still in use
-  for the plane groups are vocabulary.
+  for the plane groups are vocabulary. The default of a grey or black-and-white group is read by
+  its key and also by its short symbol with the `1` that fixes the orientation, as the rule above
+  gives it to the other settings with hexagonal axes (`-3m'1` beside `-3m'`, as `-31m'` of the
+  second setting and `-3m1` of the class), a rule of the crate.
 
 ## Settings
 
