@@ -111,7 +111,7 @@ pub use analysis::{
     DirectionElements, HhlCondition, Inequality, LineKind, LinearIdentified, OperationDescription,
     OperationKind, OrbitEntry, PlaneSymmetryElements, Point, RotationPoint, Sense, Site,
     SiteSymmetry, SymmetryLine, SymmetryPosition, WyckoffDistance, WyckoffDistanceOptions,
-    WyckoffPosition, lattice_symmetry_directions, residual_operations_of,
+    WyckoffPosition, residual_operations_of,
 };
 
 pub use lattice::indices::{

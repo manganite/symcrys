@@ -1,8 +1,8 @@
-//! A Seitz symbol reads back as the description it was written from, and malformed ones are
-//! refused.
+//! A Seitz symbol reads back as the description it was written from, and a symbol of no
+//! operation of the dimension is refused.
 
 use super::*;
-use crate::catalogue::CatalogueKey;
+use crate::catalogue::{CatalogueKey, MagneticPointGroup, PlanePointGroup};
 
 #[test]
 fn every_seitz_symbol_reads_back() {
@@ -44,21 +44,7 @@ fn every_seitz_symbol_reads_back() {
 }
 
 #[test]
-fn a_position_left_out_of_the_full_symbol_has_no_entry() {
-    let s = CrystalClass::_4.default_setting();
-    let positions = s.symmetry_directions();
-    assert_eq!(positions.len(), 3);
-    assert_eq!(positions[0].symbol, Some("4"));
-    assert_eq!((positions[1].symbol, positions[2].symbol), (None, None));
-    assert_eq!(
-        CrystalClass::_1.default_setting().symmetry_directions(),
-        &[] as &[SymmetryPosition]
-    );
-}
-
-#[test]
 fn every_seitz_symbol_of_the_plane_reads_back() {
-    use crate::catalogue::PlanePointGroup;
     for &group in PlanePointGroup::ALL {
         for &s in group.settings() {
             for d in s.describe_operations() {
@@ -77,9 +63,33 @@ fn every_seitz_symbol_of_the_plane_reads_back() {
         Ok("m_1-1".into())
     );
     for bad in [
-        "", "-1", "-4+", "2'", "m'_10", "2_10", "4+_01", "m", "m_20", "m_-11", "m_00", "m_100",
-        "3", "2+", "4",
+        "", "-1", "-4+", "2_10", "4+_01", "m", "m_20", "m_00", "m_100", "m_-1-1", "3", "2+", "4",
     ] {
         assert!(bad.parse::<OperationDescription<2>>().is_err(), "{bad}");
+    }
+    // Time reversal and the sign of an axis are no question of the dimension.
+    for good in ["2'", "m'_10", "m_-11", "4+'"] {
+        assert!(good.parse::<OperationDescription<2>>().is_ok(), "{good}");
+    }
+}
+
+#[test]
+fn a_seitz_symbol_of_a_line_is_one_of_its_operations() {
+    // On a line −1 is the reflection m_1, the normal [1] (docs/conventions.md, "One dimension").
+    assert_eq!(
+        "m_1".parse::<OperationDescription<1>>(),
+        Ok(describe_point(&Matrix::new([[-1]])).unwrap())
+    );
+    for good in ["1", "1'", "m_1", "m'_1"] {
+        assert_eq!(
+            good.parse::<OperationDescription<1>>()
+                .map(|d| d.to_string()),
+            Ok(good.to_string())
+        );
+    }
+    for bad in [
+        "2", "-1", "-1'", "-1_1", "m", "m_-1", "m_2", "3+", "-3+_1", "m_10",
+    ] {
+        assert!(bad.parse::<OperationDescription<1>>().is_err(), "{bad}");
     }
 }

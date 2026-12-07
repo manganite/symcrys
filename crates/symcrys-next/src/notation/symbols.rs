@@ -52,12 +52,30 @@ pub(crate) struct Conventions {
     pub(crate) short_without_ones: bool,
 }
 
-/// The symbols of one setting: short and full symbol, and the short symbol by the rule, which the
-/// default of a grey or black-and-white group replaces by its key (`32'1` for `32'`).
+/// The symbols of one setting: short and full symbol, the short symbol by the rule, which the
+/// default of a grey or black-and-white group replaces by its key (`32'1` for `32'`), and, for a
+/// point group, the entry of its symbol along each set of symmetry directions, the `1`s that fix
+/// the orientation included, none where the symbol leaves it out (`entries`); a group with
+/// translations has no entries.
 pub(crate) struct SettingSymbols {
     pub(crate) short: Box<str>,
     pub(crate) full: Box<str>,
     pub(crate) rule: Box<str>,
+    pub(crate) entries: Box<[Option<Box<str>>]>,
+}
+
+/// The entries of the positions of a symbol along `count` sets of symmetry directions: after
+/// the rotation point where the conventions have one, none where the symbol leaves them out (the
+/// positions a symbol keeps are the first ones).
+pub(crate) fn entries(
+    positions: &[String],
+    conventions: Conventions,
+    count: usize,
+) -> Box<[Option<Box<str>>]> {
+    let offset = usize::from(conventions.rotation_point);
+    (0..count)
+        .map(|i| positions.get(i + offset).map(|p| p.as_str().into()))
+        .collect()
 }
 
 /// The symbols of a group: those of each setting, in the order of the settings, and its key.
@@ -488,6 +506,7 @@ where
             rule: short.clone(),
             short,
             full: full.into(),
+            entries: entries(&p, conventions, K::symmetry_directions_of(s).len()),
         });
     }
     Symbols {
@@ -534,6 +553,7 @@ pub(crate) fn affine_symbols<const N: usize>(
             short: short.clone(),
             full: full.into(),
             rule: short.clone(),
+            entries: Box::new([]),
         }]),
         key: short,
     }

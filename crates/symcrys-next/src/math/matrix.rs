@@ -258,6 +258,9 @@ pub(super) fn permutations(k: usize) -> &'static [([usize; 3], bool)] {
     }
 }
 
+/// The largest dimension the crate computes in, the bound that [`assert_small`] checks.
+pub(crate) const LARGEST_DIMENSION: usize = 3;
+
 /// Refuses, at compile time, a dimension other than 1, 2 and 3.
 pub(crate) const fn assert_small<const N: usize>() {
     const {

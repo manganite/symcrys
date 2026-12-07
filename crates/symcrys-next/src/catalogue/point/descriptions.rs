@@ -2,11 +2,11 @@
 //! operations of their settings.
 
 use super::{CrystalClass, LatticeAxes};
-use crate::analysis::descriptions::{DescriptionFamily, OperationDescription};
+use crate::analysis::descriptions::{DescriptionFamily, SettingDescriptions};
 use crate::catalogue::{Cache, Setting};
 use crate::lattice::Uvw;
 
-static DESCRIPTIONS: Cache<CrystalClass, Box<[Box<[OperationDescription<3>]>]>> = Cache::new();
+static DESCRIPTIONS: Cache<CrystalClass, Box<[SettingDescriptions<3>]>> = Cache::new();
 
 impl DescriptionFamily<3> for CrystalClass {
     fn symmetry_directions_of(setting: Setting<Self>) -> &'static [&'static [Uvw<3>]] {
@@ -17,7 +17,7 @@ impl DescriptionFamily<3> for CrystalClass {
             .symmetry_directions(rhombohedral)
     }
 
-    fn descriptions() -> &'static Cache<Self, Box<[Box<[OperationDescription<3>]>]>> {
+    fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<3>]>> {
         &DESCRIPTIONS
     }
 }

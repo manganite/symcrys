@@ -2,7 +2,7 @@
 //! of every dimension are classified.
 
 use super::*;
-use crate::catalogue::CrystalClass;
+use crate::catalogue::{CrystalClass, CrystalSystem};
 use crate::math::Matrix;
 
 #[test]

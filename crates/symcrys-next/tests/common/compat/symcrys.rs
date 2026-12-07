@@ -15,8 +15,8 @@ use symcrys_next::{
     Setting, SiteSymmetry, SymbolicIndices, SymmetryPosition, Tensor, TensorForm, TensorKind,
     TensorProperty, TensorRank, TensorSpec, Tolerance, Uvw, Vector, Voigt, VoigtFactor,
     WyckoffPosition, direction_from_four_indices, direction_to_four_indices,
-    lattice_symmetry_directions, plane_from_four_indices, plane_to_four_indices, reduce_indices,
-    residual_operations_of, zone_axis,
+    plane_from_four_indices, plane_to_four_indices, reduce_indices, residual_operations_of,
+    zone_axis,
 };
 
 use super::{
@@ -246,9 +246,21 @@ fn symbol(k: &Value, options: &Value) -> Reply {
 fn lattice_symmetry_directions_by_family() -> Reply {
     let mut by_family = Map::new();
     for system in CRYSTAL_SYSTEMS {
-        let directions: Value = lattice_symmetry_directions(system)
+        // The directions of the default setting of a class of the system, those of its lattices.
+        let class = CrystalClass::ALL
             .iter()
-            .map(|set| set.iter().map(|d| json!(d.0)).collect::<Value>())
+            .find(|c| c.crystal_system() == system)
+            .expect("a system has classes");
+        let directions: Value = class
+            .default_setting()
+            .symmetry_directions()
+            .iter()
+            .map(|p| {
+                p.directions
+                    .iter()
+                    .map(|d| json!(d.direction.0))
+                    .collect::<Value>()
+            })
             .collect();
         let family = crystal_family_name(system.family());
         if let Some(other) = by_family.insert(family.to_string(), directions.clone())
@@ -317,7 +329,7 @@ fn describe_operations(k: &Value, options: &Value) -> Reply {
         .collect()
 }
 
-pub(super) fn symmetry_position(p: &SymmetryPosition, l: &Lattice<3>) -> Result<Value, Answer> {
+pub(super) fn symmetry_position(p: &SymmetryPosition<3>, l: &Lattice<3>) -> Result<Value, Answer> {
     let directions = p
         .directions
         .iter()

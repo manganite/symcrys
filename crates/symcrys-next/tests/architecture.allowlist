@@ -97,11 +97,11 @@ fixed-dimension catalogue/magnetic_point/cartesian.rs permanent the magnetic poi
     fn cartesian_operations_of(setting: Setting<Self>) -> &'static [CartesianOp<3, Magnetic>] {
     fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianGroup<3, Magnetic>]>> {
 
-fixed-dimension catalogue/magnetic_point/descriptions.rs permanent the magnetic point groups, a family of three dimensions: what they give the descriptions of the operations of their settings
-    static DESCRIPTIONS: Cache<MagneticPointGroup, Box<[Box<[OperationDescription<3>]>]>> =
+fixed-dimension catalogue/magnetic_point/descriptions.rs permanent the magnetic point groups, a family of three dimensions: what they give the descriptions of the operations and the symmetry directions of their settings
+    static DESCRIPTIONS: Cache<MagneticPointGroup, Box<[SettingDescriptions<3>]>> = Cache::new();
     impl DescriptionFamily<3> for MagneticPointGroup {
     fn symmetry_directions_of(setting: Setting<Self>) -> &'static [&'static [Uvw<3>]] {
-    fn descriptions() -> &'static Cache<Self, Box<[Box<[OperationDescription<3>]>]>> {
+    fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<3>]>> {
 
 fixed-dimension catalogue/plane.rs permanent the plane groups and the plane point groups, families of two dimensions: their data, centrings, operations and groups
     type Operation = PointOp<2>;
@@ -131,11 +131,11 @@ fixed-dimension catalogue/plane/data.rs permanent the selected generators, centr
     let (centring, generators): (&[[Fraction; 2]], &[Generator]) = match group {
     const fn asymmetric_unit(group: PlaneGroup) -> &'static [Bound] {
 
-fixed-dimension catalogue/plane/descriptions.rs permanent the plane point groups, a family of two dimensions: what they give the descriptions of the operations of their settings
-    static DESCRIPTIONS: Cache<PlanePointGroup, Box<[Box<[OperationDescription<2>]>]>> = Cache::new();
+fixed-dimension catalogue/plane/descriptions.rs permanent the plane point groups, a family of two dimensions: what they give the descriptions of the operations and the symmetry directions of their settings
+    static DESCRIPTIONS: Cache<PlanePointGroup, Box<[SettingDescriptions<2>]>> = Cache::new();
     impl DescriptionFamily<2> for PlanePointGroup {
     fn symmetry_directions_of(setting: Setting<Self>) -> &'static [&'static [Uvw<2>]] {
-    fn descriptions() -> &'static Cache<Self, Box<[Box<[OperationDescription<2>]>]>> {
+    fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<2>]>> {
 
 fixed-dimension catalogue/plane/positions.rs permanent the plane point groups, a family of two dimensions: what they give the computation of their Wyckoff positions
     static POSITIONS: Cache<PlanePointGroup, Box<[Box<[WyckoffPosition<2>]>]>> = Cache::new();
@@ -184,11 +184,11 @@ fixed-dimension catalogue/point/data.rs permanent the selected generators of the
     const TWO_OVER_M: [Source; 3] = monoclinic(&[TWOFOLD_Y, INVERSION], &[TWOFOLD_Z, INVERSION]);
     const MM2: [Source; 3] = [
 
-fixed-dimension catalogue/point/descriptions.rs permanent the crystal classes, a family of three dimensions: what they give the descriptions of the operations of their settings
-    static DESCRIPTIONS: Cache<CrystalClass, Box<[Box<[OperationDescription<3>]>]>> = Cache::new();
+fixed-dimension catalogue/point/descriptions.rs permanent the crystal classes, a family of three dimensions: what they give the descriptions of the operations and the symmetry directions of their settings
+    static DESCRIPTIONS: Cache<CrystalClass, Box<[SettingDescriptions<3>]>> = Cache::new();
     impl DescriptionFamily<3> for CrystalClass {
     fn symmetry_directions_of(setting: Setting<Self>) -> &'static [&'static [Uvw<3>]] {
-    fn descriptions() -> &'static Cache<Self, Box<[Box<[OperationDescription<3>]>]>> {
+    fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<3>]>> {
 
 fixed-dimension catalogue/point/positions.rs permanent the crystal classes, a family of three dimensions: what they give the computation of their Wyckoff positions
     static POSITIONS: Cache<CrystalClass, Box<[Box<[WyckoffPosition<3>]>]>> = Cache::new();
@@ -335,45 +335,6 @@ fixed-dimension analysis/orbits/plane.rs temporary 4.6
 
 family-module analysis/forms/plane.rs temporary 4.3
     (the file)
-
-family-type notation/descriptions.rs temporary 2.8
-    use crate::catalogue::{Cache, CrystalClass, MagneticPointGroup, Setting};
-    static CLASSES: Cache<CrystalClass, Box<[Box<[SymmetryPosition]>]>> = Cache::new();
-    static MAGNETIC: Cache<MagneticPointGroup, Box<[Box<[SymmetryPosition]>]>> = Cache::new();
-    impl Setting<CrystalClass> {
-    impl Setting<MagneticPointGroup> {
-
-fixed-dimension analysis/elements.rs temporary 2.8
-    pub fn lattice_symmetry_directions(system: CrystalSystem) -> &'static [&'static [Uvw<3>]] {
-
-fixed-dimension lattice/coordinates.rs temporary 2.8
-    const LETTERS: [char; 3] = ['x', 'y', 'z'];
-    N == 2 || N == 3,
-    expected: if N == 2 {
-
-fixed-dimension lattice/indices.rs temporary 2.8
-    reason: if N == 2 {
-    reason: if N == 2 {
-    let expected = match N {
-    if N != 2 && N != 3 {
-
-fixed-dimension analysis/descriptions.rs temporary 2.8
-    pub direction: Uvw<3>,
-    operations: &[PointOp<3, T>],
-
-fixed-dimension notation/descriptions.rs temporary 2.8
-    impl FromStr for OperationDescription<2> {
-    impl FromStr for OperationDescription<3> {
-
-family-type analysis/elements.rs temporary 2.8
-    pub fn lattice_symmetry_directions(system: CrystalSystem) -> &'static [&'static [Uvw<3>]] {
-    use crate::catalogue::CrystalSystem;
-
-family-type analysis/descriptions.rs temporary 2.8
-    system: crate::catalogue::CrystalSystem,
-    use crate::catalogue::LatticeAxes;
-    axes: Option<LatticeAxes>,
-    .symmetry_directions(axes == Some(LatticeAxes::Rhombohedral))
 
 family-module analysis/descriptions/plane.rs temporary 4.1
     (the file)

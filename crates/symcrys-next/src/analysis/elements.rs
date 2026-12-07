@@ -4,8 +4,6 @@
 //! reverses the other.
 
 use super::classification::{PointClass, classify};
-use crate::catalogue::CrystalSystem;
-use crate::lattice::Uvw;
 use crate::lattice::indices::reduce_indices;
 use crate::op::{PointOp, TimeReversal};
 
@@ -69,16 +67,6 @@ pub(crate) fn direction<const N: usize>(v: [i64; N]) -> [i64; N] {
         reduce_indices(v).expect("a direction of a point group is a small non-zero vector");
     let sign = reduced.iter().find(|&&x| x != 0).map_or(1, |x| x.signum());
     reduced.map(|x| sign * x)
-}
-
-/// The lattice symmetry directions of ITA 2016 Table 2.1.3.1 (p. 151) for the lattices of a crystal
-/// system, by position of the full Hermann–Mauguin symbol, each position a set of equivalent
-/// directions in printed order and with printed signs: primary, secondary, tertiary; the row
-/// "Hexagonal" for the trigonal and hexagonal systems (hexagonal axes); the monoclinic positions
-/// along a, b, c, of which only the unique axis carries an element; none for the triclinic system.
-#[must_use]
-pub fn lattice_symmetry_directions(system: CrystalSystem) -> &'static [&'static [Uvw<3>]] {
-    system.symmetry_directions(false)
 }
 
 /// The kinds of the elements, sorted: the same for every setting of a crystal class, and different

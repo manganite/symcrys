@@ -1,16 +1,14 @@
-//! The Seitz symbols of point operations as text, and the symmetry directions of a setting with the
-//! entry of the full symbol at each position.
+//! The Seitz symbols of point operations as text.
 
 use std::fmt;
 use std::str::FromStr;
+use std::sync::OnceLock;
 
-use crate::analysis::descriptions::{
-    DirectionElements, OperationDescription, OperationKind, Sense, SymmetryPosition,
-    direction_elements,
-};
-use crate::catalogue::{Cache, CrystalClass, MagneticPointGroup, Setting};
+use crate::analysis::descriptions::{OperationDescription, OperationKind, Sense, describe_point};
 use crate::error::{Error, Result};
 use crate::lattice::Uvw;
+use crate::math::Matrix;
+use crate::math::matrix::{LARGEST_DIMENSION, assert_small};
 
 impl<const N: usize> fmt::Display for OperationDescription<N> {
     /// The Seitz symbol (ITA 2016 § 1.4.2.2, pp. 51–53) written plainly: the symbol, the sense as
@@ -86,138 +84,80 @@ fn seitz_parts<const N: usize>(
     })
 }
 
-/// Whether the axis of a description has coprime indices and is not reversed by the rule of its
-/// dimension.
-fn axis_as_described<const N: usize>(axis: Uvw<N>, first_positive: bool) -> bool {
-    let positive = if first_positive {
-        axis.0.iter().find(|&&x| x != 0).is_some_and(|&x| x > 0)
-    } else {
-        axis.0.iter().any(|&x| x > 0)
-    };
-    positive && crate::lattice::indices::reduce_indices(axis.0).is_ok_and(|r| r == axis.0)
-}
+/// What a description says of the kind of its operation: kind, n, whether it has an axis and
+/// whether it has a sense.
+type Signature = (OperationKind, u8, bool, bool);
 
-impl FromStr for OperationDescription<3> {
-    type Err = Error;
+/// The signatures of the descriptions of the point operations of each dimension, computed once.
+static SIGNATURES: [OnceLock<Box<[Signature]>>; LARGEST_DIMENSION] =
+    [const { OnceLock::new() }; LARGEST_DIMENSION];
 
-    /// Reads a Seitz symbol as [`Display`](fmt::Display) writes it, spaces around it allowed: the
-    /// axis with coprime indices and a positive one, as a description gives it.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::Parse`] for any other text: a symbol of no point operation (a sense for n = 2, no
-    /// axis for a rotation), or an axis in another form (`2_002`, `4+_00-1` for `4-_001`).
-    fn from_str(text: &str) -> Result<Self> {
-        let text = text.trim();
-        let error = || Error::Parse {
-            input: text.to_string(),
-            expected: "a Seitz symbol such as 1, -1', 2_001, m_1-10, 3+_111 or -4-_001".into(),
-        };
-        let d: Self = seitz_parts(text, &error)?;
-        let valid = (d.sense.is_some() == (d.n >= 3))
-            && (d.axis.is_some()
-                != matches!(d.kind, OperationKind::Identity | OperationKind::Inversion))
-            && d.axis.is_none_or(|a| axis_as_described(a, false));
-        if !valid {
-            return Err(error());
-        }
-        Ok(d)
-    }
-}
-
-impl FromStr for OperationDescription<2> {
-    type Err = Error;
-
-    /// Reads a Seitz symbol of the plane as [`Display`](fmt::Display) writes it, spaces around it
-    /// allowed: `1`, `2`, `3+`, `4-`, `6+`, or `m` with the normal of its line, coprime and its
-    /// first non-zero index positive, as a description gives it (`m_10`, `m_1-1`; ITA 2016 Tables
-    /// 1.4.2.4 and 1.4.2.5, p. 53).
-    ///
-    /// # Errors
-    ///
-    /// [`Error::Parse`] for any other text: a symbol of no operation of the plane (`-1`, `-4+`, a
-    /// prime, a rotation with an axis, `m` without one), or an axis in another form (`m_20`,
-    /// `m_-11` for `m_1-1`).
-    fn from_str(text: &str) -> Result<Self> {
-        let text = text.trim();
-        let error = || Error::Parse {
-            input: text.to_string(),
-            expected: "a Seitz symbol of the plane such as 1, 2, 4+, 3- or m_1-1".into(),
-        };
-        let d: Self = seitz_parts(text, &error)?;
-        let valid = !d.reverses_time
-            && matches!(
-                d.kind,
-                OperationKind::Identity | OperationKind::Rotation | OperationKind::Reflection
-            )
-            && (d.sense.is_some() == (d.n >= 3))
-            && (d.axis.is_some() == (d.kind == OperationKind::Reflection))
-            && d.axis.is_none_or(|a| axis_as_described(a, true));
-        if !valid {
-            return Err(error());
-        }
-        Ok(d)
-    }
-}
-
-/// The symmetry positions of each setting of a group, with the entries of `full`.
-fn positions(
-    settings: impl Iterator<Item = (&'static str, Vec<Vec<DirectionElements>>)>,
-) -> Box<[Box<[SymmetryPosition]>]> {
-    settings
-        .map(|(full, sets)| {
-            let entries: Vec<&'static str> = full.split(' ').collect();
-            sets.into_iter()
-                .enumerate()
-                .map(|(i, directions)| SymmetryPosition {
-                    position: i + 1,
-                    symbol: entries.get(i).copied(),
-                    directions,
+/// The signatures of the descriptions of the crystallographic point operations of dimension N:
+/// those of the integer matrices with entries −1, 0 and 1 of finite order, among which every kind,
+/// order and sense of a crystallographic point operation of the dimension occurs.
+fn signatures<const N: usize>() -> &'static [Signature] {
+    assert_small::<N>();
+    SIGNATURES[N - 1].get_or_init(|| {
+        let mut found: Vec<Signature> = Vec::new();
+        let count = 3_usize.pow(u32::try_from(N * N).expect("a dimension of the crate is small"));
+        for code in 0..count {
+            let mut rest = code;
+            let rows: [[i64; N]; N] = std::array::from_fn(|_| {
+                std::array::from_fn(|_| {
+                    let entry = i64::try_from(rest % 3).expect("a digit of base 3") - 1;
+                    rest /= 3;
+                    entry
                 })
-                .collect()
-        })
-        .collect()
+            });
+            if let Ok(d) = describe_point(&Matrix::new(rows)) {
+                let signature = (d.kind, d.n, d.axis.is_some(), d.sense.is_some());
+                if !found.contains(&signature) {
+                    found.push(signature);
+                }
+            }
+        }
+        found.into()
+    })
 }
 
-static CLASSES: Cache<CrystalClass, Box<[Box<[SymmetryPosition]>]>> = Cache::new();
-static MAGNETIC: Cache<MagneticPointGroup, Box<[Box<[SymmetryPosition]>]>> = Cache::new();
+impl<const N: usize> FromStr for OperationDescription<N> {
+    type Err = Error;
 
-impl Setting<CrystalClass> {
-    /// Every position of the symmetry directions of the setting, with the entry of the full symbol
-    /// at it and the elements along each of its directions: the highest rotation n, the highest
-    /// rotoinversion n̄ (n = 3, 4, 6) and whether a mirror is normal to it. A triclinic class has
-    /// none.
-    #[must_use]
-    pub fn symmetry_directions(self) -> &'static [SymmetryPosition] {
-        let all = CLASSES.get(self.key(), |class| {
-            let system = class.crystal_system();
-            positions(class.settings().iter().map(|s| {
-                (
-                    s.full_symbol(),
-                    direction_elements(s.operations(), system, s.axes()),
-                )
-            }))
-        });
-        &all[self.index() - 1]
-    }
-}
-
-impl Setting<MagneticPointGroup> {
-    /// Every position of the symmetry directions of the setting, as for the crystal classes; the
-    /// entry of the full symbol carries the primes of time reversal (`4'/m`), and a grey group has
-    /// the entries of its class, without its `1'`, which is no position. The elements count the
-    /// operations with and without time reversal alike.
-    #[must_use]
-    pub fn symmetry_directions(self) -> &'static [SymmetryPosition] {
-        let all = MAGNETIC.get(self.key(), |group| {
-            let system = group.crystal_system();
-            positions(group.settings().iter().map(|s| {
-                let full = s.full_symbol();
-                let full = full.strip_suffix(" 1'").unwrap_or(full);
-                (full, direction_elements(s.operations(), system, s.axes()))
-            }))
-        });
-        &all[self.index() - 1]
+    /// Reads a Seitz symbol as [`Display`](fmt::Display) writes it, spaces around it allowed,
+    /// where it describes a point operation of dimension N: its kind, n, axis and sense those of
+    /// an operation of the dimension (in space an axis for every operation but 1 and −1; in the
+    /// plane no −1, no rotoinversion and an axis for a reflection only, the normal of its line;
+    /// ITA 2016 Tables 1.4.2.1–1.4.2.5, pp. 52–53; on a line 1 and the reflection `m_1`, which is
+    /// −1, `docs/conventions.md`), the axis with coprime indices and a positive one, and a prime
+    /// for time reversal.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text: a symbol of no point operation of the dimension (a
+    /// sense for n = 2, no axis for a rotation in space, `-1` or an axis of a rotation in the
+    /// plane, `-1` on a line), or an axis in another form (`2_002`, `4+_00-1` for `4-_001`,
+    /// `m_20`, `m_-1`).
+    fn from_str(text: &str) -> Result<Self> {
+        let text = text.trim();
+        let error = || Error::Parse {
+            input: text.to_string(),
+            expected: format!(
+                "a Seitz symbol of a point operation of dimension {N}, such as 1, -1', 2_001, \
+                 m_1-10, 3+_111 or -4-_001 in space, 1, 2, 4+ or m_1-1 in the plane and 1 or m_1 \
+                 on a line"
+            )
+            .into(),
+        };
+        let d: Self = seitz_parts(text, &error)?;
+        let positive = |a: Uvw<N>| {
+            a.0.iter().any(|&x| x > 0)
+                && crate::lattice::indices::reduce_indices(a.0).is_ok_and(|r| r == a.0)
+        };
+        let signature = (d.kind, d.n, d.axis.is_some(), d.sense.is_some());
+        if !signatures::<N>().contains(&signature) || !d.axis.is_none_or(positive) {
+            return Err(error());
+        }
+        Ok(d)
     }
 }
 
