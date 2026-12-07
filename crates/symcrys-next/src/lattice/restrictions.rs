@@ -46,9 +46,9 @@ impl From<CellAngle> for CellParameter {
 }
 
 /// The restrictions on the parameters of the conventional cell of a point group in a setting, as
-/// ITA 2016 Table 2.1.1.1 (p. 143) gives them for its crystal system or, in the hexagonal family,
-/// its lattice system and axes: the parameters to be determined, the parameters that are
-/// equal, the angles the system fixes, and the angles conventionally taken non-acute. Each list
+/// ITA 2016 Table 2.1.1.1 (p. 143) gives them for its crystal system and, in the hexagonal family,
+/// its axes: the parameters to be determined, the parameters that are equal, the angles the group
+/// fixes, and the angles conventionally taken non-acute. Each list
 /// is in the order of [`CellParameter`] and [`CellAngle`].
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -60,7 +60,7 @@ pub struct CellRestrictions {
     pub parameters: Vec<CellParameter>,
     /// The sets of parameters that are equal (`[[A, B]]` for the square system).
     pub equal: Vec<Vec<CellParameter>>,
-    /// The angles the system fixes, with their values in degrees (`[(Gamma, 120.0)]` for the
+    /// The angles the group fixes, with their values in degrees (`[(Gamma, 120.0)]` for the
     /// hexagonal system of the plane).
     pub fixed_angles: Vec<(CellAngle, f64)>,
     /// The angles to be determined that are conventionally taken non-acute, at least 90° (`γ` of
@@ -155,7 +155,7 @@ fn angle(s: &str) -> Option<CellAngle> {
     }
 }
 
-/// The edge length of the basis vector `i` (0 for a).
+/// The edge length of the basis vector `i` (0 for a), for the dimensions up to 3.
 const fn length(i: usize) -> CellParameter {
     match i {
         0 => CellParameter::A,
@@ -165,7 +165,7 @@ const fn length(i: usize) -> CellParameter {
 }
 
 /// The angle between the basis vectors `i < j`: α between b and c, β between a and c, γ between
-/// a and b (the angle of the plane).
+/// a and b (the angle of the plane), for the dimensions up to 3.
 const fn angle_between(i: usize, j: usize) -> CellAngle {
     match (i, j) {
         (1, 2) => CellAngle::Alpha,
@@ -180,7 +180,7 @@ const fn angle_between(i: usize, j: usize) -> CellAngle {
 /// The metric tensors G that every W keeps (`WᵀGW = G`) form a linear space, the same as for the
 /// holohedry of the group in the setting: the point symmetry of a lattice whose metric is a
 /// general one of the space contains the group and keeps that metric, so its invariant metrics
-/// contain the general one and with it the whole space. The sums Σ WᵀEW over the group, for the
+/// contain the general one and with it the whole space. The sums `Σ WᵀEW` over the group, for the
 /// symmetric matrices E with one entry or one symmetric pair of entries 1, span it. What is read
 /// off is a property of the space, not of the spanning set:
 ///
@@ -192,7 +192,7 @@ const fn angle_between(i: usize, j: usize) -> CellAngle {
 ///
 /// The parameters to be determined are the first of each set of equal ones and those no
 /// restriction gives. Convention data (ITA 2016 Table 2.1.1.1, footnote §): the angle to be
-/// determined is taken non-acute where it is the only one and equal to no other, γ of the oblique
+/// determined is taken non-acute where it is the only angle to be determined, γ of the oblique
 /// system and the angle of the unique axis of the monoclinic system; the three angles of the
 /// triclinic system and α of rhombohedral axes are not.
 ///

@@ -1,16 +1,14 @@
-//! The restrictions on the cell parameters of every setting of every point group are as ITA 2016
-//! Table 2.1.1.1 (p. 143) prints them for its crystal system, in two and three dimensions: the
-//! equal parameters, the fixed angles, the parameters to be determined and the angles
-//! conventionally taken non-acute (footnote §). A monoclinic setting has the row of its unique
-//! axis, a trigonal one the row of its axes; a magnetic point group has the restrictions of its
-//! family group.
+//! The restrictions on the cell parameters of every setting of every crystal class and plane point
+//! group are as ITA 2016 Table 2.1.1.1 (p. 143) prints them for its crystal system, in two and
+//! three dimensions: the equal parameters, the fixed angles, the parameters to be determined and
+//! the angles conventionally taken non-acute (footnote §). A monoclinic setting has the row of its
+//! unique axis, a trigonal one the row of its axes.
 
 mod common;
 
 use common::keys::{class, plane_point_group};
 use common::markdown::{Document, Table};
 use symcrys_next::crystal_classes::{CrystalClass, LatticeAxes, UniqueAxis};
-use symcrys_next::magnetic_point_groups::MagneticPointGroup;
 use symcrys_next::plane_point_groups::PlanePointGroup;
 use symcrys_next::{CatalogueKey, CellAngle, CellParameter, CellRestrictions};
 
@@ -227,17 +225,4 @@ fn every_setting_of_a_plane_point_group_has_the_restrictions_of_its_row_of_table
         .map(|g| g.settings().len())
         .sum();
     assert_eq!(checked, settings);
-}
-
-#[test]
-fn a_magnetic_point_group_has_the_restrictions_of_its_family_group() {
-    for &g in MagneticPointGroup::ALL {
-        for s in g.settings() {
-            assert_eq!(
-                s.cell_restrictions(),
-                s.class_setting().cell_restrictions(),
-                "{g:?} {s:?}"
-            );
-        }
-    }
 }

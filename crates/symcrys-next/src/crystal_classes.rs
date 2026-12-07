@@ -1,8 +1,8 @@
 //! The 32 crystal classes, the point groups of three dimensions without time reversal (ITA 2016
 //! Table 3.2.3.2, pp. 745–769), with the vocabulary of three dimensions: crystal systems, crystal
-//! families, lattice systems, the axes of a trigonal setting, the kinds of crystal forms with
-//! their eigensymmetries, and the 14 Bravais lattices with their cells and the changes between
-//! them, and the parameters of a cell. Their results (operations, Wyckoff positions, site symmetries, orbits,
+//! families, lattice systems, the axes of a trigonal setting, the kinds of crystal forms with their
+//! eigensymmetries, the 14 Bravais lattices with their cells and the changes between them, and the
+//! parameters of a cell. Their results (operations, Wyckoff positions, site symmetries, orbits,
 //! crystal forms, descriptions of operations, Cartesian operations, tensor forms) are the generic
 //! types of the crate root.
 //!
