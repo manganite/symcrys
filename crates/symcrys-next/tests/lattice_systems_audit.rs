@@ -2,8 +2,9 @@
 //! a crystal class has the lattice systems and the lattice bases of its white group in every
 //! setting, and the trigonal and the hexagonal system have the same lattice symmetry directions.
 
-use symcrys_next::magnetic::MagneticPointGroup;
-use symcrys_next::{CatalogueKey, CrystalClass, CrystalSystem, lattice_symmetry_directions};
+use symcrys_next::crystal_classes::{CrystalClass, CrystalSystem};
+use symcrys_next::magnetic_point_groups::MagneticPointGroup;
+use symcrys_next::{CatalogueKey, lattice_symmetry_directions};
 
 #[test]
 fn a_crystal_class_has_the_lattice_systems_and_bases_of_its_white_group() {

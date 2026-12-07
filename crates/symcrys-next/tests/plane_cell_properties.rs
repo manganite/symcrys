@@ -5,10 +5,8 @@
 //! highest order.
 
 use proptest::prelude::*;
-use symcrys_next::{
-    CatalogueKey, CellAngle, CellParameter, CellRestrictions,
-    plane::{PlaneCellParameters, PlaneCrystalSystem, PlanePointGroup},
-};
+use symcrys_next::plane_point_groups::{PlaneCrystalSystem, PlanePointGroup};
+use symcrys_next::{CatalogueKey, CellAngle, CellParameter, CellRestrictions, PlaneCellParameters};
 
 const SYSTEMS: [PlaneCrystalSystem; 4] = [
     PlaneCrystalSystem::Oblique,

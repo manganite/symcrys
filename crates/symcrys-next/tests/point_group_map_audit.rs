@@ -4,8 +4,8 @@
 //! translations partition the operations of the group, one per operation of the point group, all
 //! of one size; and a caller's group of the same operations has the same map.
 
-use symcrys_next::frieze::FriezeGroup;
-use symcrys_next::plane::PlaneGroup;
+use symcrys_next::frieze_groups::FriezeGroup;
+use symcrys_next::plane_groups::PlaneGroup;
 use symcrys_next::{AffineGroup, AffineOp, CatalogueKey, PointGroupMap, PointOp};
 
 fn check(

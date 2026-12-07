@@ -11,7 +11,9 @@ mod common;
 use std::collections::BTreeSet;
 
 use common::markdown::Document;
-use symcrys_next::{CrystalClass, Error, magnetic::MagneticPointGroup};
+use symcrys_next::Error;
+use symcrys_next::crystal_classes::CrystalClass;
+use symcrys_next::magnetic_point_groups::MagneticPointGroup;
 
 /// The rows of a transcription's first table.
 fn rows(file: &str) -> Vec<Vec<String>> {

@@ -8,7 +8,8 @@ mod common;
 
 use common::frieze::{FRIEZE_GROUPS, coordinates, pages};
 use common::markdown::Document;
-use symcrys_next::{CatalogueKey, Matrix, Rational, Vector, frieze::FriezeGroup};
+use symcrys_next::frieze_groups::FriezeGroup;
+use symcrys_next::{CatalogueKey, Matrix, Rational, Vector};
 
 fn r(n: i64, d: i64) -> Rational {
     Rational::new(n, d).unwrap()

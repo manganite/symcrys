@@ -5,10 +5,9 @@
 //! group; and no symbol is read as another group. The crystal classes read no symbol with time
 //! reversal.
 
-use symcrys_next::{
-    CatalogueKey, CrystalClass, Error, Setting,
-    magnetic::{BlackWhitePointGroup, MagneticPointGroup},
-};
+use symcrys_next::crystal_classes::CrystalClass;
+use symcrys_next::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
+use symcrys_next::{CatalogueKey, Error, Setting};
 
 #[test]
 fn every_symbol_of_a_crystal_class_reads_back_as_its_class_and_setting() {

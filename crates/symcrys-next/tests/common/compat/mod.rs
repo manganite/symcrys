@@ -16,11 +16,13 @@ use std::fmt::Display;
 use std::str::FromStr;
 
 use serde_json::{Value, json};
-use symcrys_next::magnetic::MagneticPointGroup;
+use symcrys_next::crystal_classes::{
+    CrystalClass, CrystalFamily, CrystalSystem, LatticeAxes, LatticeSystem,
+};
+use symcrys_next::magnetic_point_groups::MagneticPointGroup;
 use symcrys_next::{
-    AffineOp, CartesianGroup, CartesianOp, CatalogueKey, CoordinateChange, CrystalClass,
-    CrystalFamily, CrystalSystem, Error, LatticeAxes, LatticeSystem, Matrix, NonMagnetic, Rational,
-    Setting, TimeReversal, Tolerance, ToleranceKind, UniqueAxis, Vector,
+    AffineOp, CartesianGroup, CartesianOp, CatalogueKey, CoordinateChange, Error, Matrix,
+    NonMagnetic, Rational, Setting, TimeReversal, Tolerance, ToleranceKind, UniqueAxis, Vector,
 };
 
 /// What the crate answers to the input of a pin.

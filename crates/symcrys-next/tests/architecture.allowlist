@@ -331,9 +331,6 @@ fixed-dimension analysis/orbits/plane.rs temporary 4.6
 family-module analysis/forms/plane.rs temporary 4.3
     (the file)
 
-fixed-dimension lib.rs temporary 2.6
-    CoordinateTriplet, Coordinates, HexagonalCell, Hkl, Lattice, LatticeCell, MonoclinicCell,
-
 family-type analysis/descriptions.rs temporary 2.7
     axes: Option<LatticeAxes>,
     .symmetry_directions(axes == Some(LatticeAxes::Rhombohedral))
@@ -490,8 +487,6 @@ fixed-dimension analysis/elements.rs temporary 2.8
     pub fn lattice_symmetry_directions(system: CrystalSystem) -> &'static [&'static [Uvw<3>]] {
 
 fixed-dimension lattice/coordinates.rs temporary 2.8
-    pub type CoordinateTriplet = Coordinates<3>;
-    pub type CoordinateDoublet = Coordinates<2>;
     const LETTERS: [char; 3] = ['x', 'y', 'z'];
     N == 2 || N == 3,
     expected: if N == 2 {
@@ -501,9 +496,6 @@ fixed-dimension lattice/indices.rs temporary 2.8
     reason: if N == 2 {
     let expected = match N {
     if N != 2 && N != 3 {
-
-fixed-dimension lattice/mod.rs temporary 2.8
-    pub use coordinates::{CoordinateDoublet, CoordinateTriplet, Coordinates};
 
 fixed-dimension analysis/descriptions.rs temporary 2.8
     pub direction: Uvw<3>,
@@ -520,9 +512,6 @@ fixed-dimension notation/plane.rs temporary 2.8
 
 fixed-dimension notation/point.rs temporary 2.8
     operations: &[PointOp<3, T>],
-
-fixed-dimension plane.rs temporary 2.8
-    pub use crate::lattice::{CoordinateDoublet, PlaneBravaisLattice, PlaneCellParameters};
 
 family-type analysis/elements.rs temporary 2.8
     pub fn lattice_symmetry_directions(system: CrystalSystem) -> &'static [&'static [Uvw<3>]] {

@@ -13,10 +13,8 @@ mod common;
 use std::collections::BTreeSet;
 
 use common::markdown::Document;
-use symcrys_next::{
-    CatalogueKey, Hkl, Matrix, Setting,
-    plane::{PlaneCrystalFormType, PlanePointGroup},
-};
+use symcrys_next::plane_point_groups::{PlaneCrystalFormType, PlanePointGroup};
+use symcrys_next::{CatalogueKey, Hkl, Matrix, Setting};
 
 /// The setting of a printed headline: `3m1` and `31m` are the settings 1 and 2 of `3m`.
 fn setting(headline: &str) -> Setting<PlanePointGroup> {

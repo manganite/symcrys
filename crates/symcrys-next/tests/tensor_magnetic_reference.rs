@@ -17,10 +17,11 @@ mod common;
 use std::collections::{BTreeMap, BTreeSet};
 
 use common::markdown::{Document, Table};
+use symcrys_next::crystal_classes::{CrystalSystem, LatticeAxes};
+use symcrys_next::magnetic_point_groups::MagneticPointGroup;
 use symcrys_next::{
-    CatalogueKey, CrystalSystem, IntrinsicSymmetry, LatticeAxes, Setting, Tensor, TensorKind,
-    TensorRank, TensorSpec, Tolerance, Voigt,
-    magnetic::{MagneticPointGroup, MagneticTensorProperty, MagneticTensorSpec, TimeParity},
+    CatalogueKey, IntrinsicSymmetry, MagneticTensorProperty, MagneticTensorSpec, Setting, Tensor,
+    TensorKind, TensorRank, TensorSpec, TimeParity, Tolerance, Voigt,
 };
 
 const PIEZOMAGNETIC: &str = "references/itc/vol-d-table-1.5.7.1.md";

@@ -267,8 +267,8 @@ impl<K: PointGroupKey> Setting<K> {
     /// point groups.
     ///
     /// ```
-    /// use symcrys_next::CrystalClass;
-    /// use symcrys_next::plane::PlanePointGroup;
+    /// use symcrys_next::crystal_classes::CrystalClass;
+    /// use symcrys_next::plane_point_groups::PlanePointGroup;
     ///
     /// let m3m = CrystalClass::MBar3M.default_setting().describe_operations();
     /// assert_eq!(m3m[4].to_string(), "3+_111");

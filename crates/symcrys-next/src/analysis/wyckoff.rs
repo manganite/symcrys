@@ -761,7 +761,7 @@ impl<K: PointGroupKey> Setting<K> {
     /// setting it is derived from carried into its frame, each with the letter it has there.
     ///
     /// ```
-    /// use symcrys_next::plane::PlanePointGroup;
+    /// use symcrys_next::plane_point_groups::PlanePointGroup;
     ///
     /// let positions = PlanePointGroup::_4Mm.default_setting().wyckoff_positions();
     /// let b = &positions[1];

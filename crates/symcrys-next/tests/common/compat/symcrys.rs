@@ -2,14 +2,15 @@
 //! coordinates, and tensors without time reversal, through the API of the crate root.
 
 use serde_json::{Map, Value, json};
+use symcrys_next::crystal_classes::CrystalClass;
 use symcrys_next::{
     BodyCentredTetragonalCell, BravaisLattice, CartesianOperationDescription, CatalogueKey,
-    CellAngles, CellChoice, CellParameters, CentredCubicCell, CentredOrthorhombicCell,
-    CrystalClass, CrystalForm, Direction, Directions, EPSILON, Error, HexagonalCell, Hkl,
-    IntrinsicSymmetry, Lattice, LatticeCell, Matrix, MillerValues, MonoclinicCell, NonMagnetic,
-    OperationDescription, OperationKind, OrbitEntry, OrthogonalMatrix, OrthorhombicSetting,
-    PointOp, PrimitiveTetragonalCell, Rational, RhombohedralCell, RhombohedralSetting, Sense,
-    Setting, SiteSymmetry, SymbolicIndices, SymmetryPosition, Tensor, TensorForm, TensorKind,
+    CellAngles, CellChoice, CellParameters, CentredCubicCell, CentredOrthorhombicCell, CrystalForm,
+    Direction, Directions, EPSILON, Error, HexagonalCell, Hkl, IntrinsicSymmetry, Lattice,
+    LatticeCell, Matrix, MillerValues, MonoclinicCell, NonMagnetic, OperationDescription,
+    OperationKind, OrbitEntry, OrthogonalMatrix, OrthorhombicSetting, PointOp,
+    PrimitiveTetragonalCell, Rational, RhombohedralCell, RhombohedralSetting, Sense, Setting,
+    SiteSymmetry, SymbolicIndices, SymmetryPosition, Tensor, TensorForm, TensorKind,
     TensorProperty, TensorRank, TensorSpec, Tolerance, TripleHexagonalCell, UniqueAxis, Uvw,
     Vector, Voigt, VoigtFactor, WyckoffPosition, cell_transformation, direction_from_four_indices,
     direction_to_four_indices, lattice_symmetry_directions, plane_from_four_indices,
@@ -582,7 +583,7 @@ fn tensor_form_of(ops: &Value, s: &Value, options: &Value) -> Reply {
 
 /// The kinds of crystal forms with their number of faces and eigensymmetry, without their names.
 pub fn crystal_form_types() -> Value {
-    symcrys_next::CrystalFormType::ALL
+    symcrys_next::crystal_classes::CrystalFormType::ALL
         .iter()
         .map(|t| {
             let record = json!({

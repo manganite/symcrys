@@ -1,17 +1,17 @@
 //! The entry point `symcrys/plane`: the 17 plane groups and the 10 plane point groups, a caller's
 //! operations of the plane, the lattice of the plane and its changes of coordinates, through the
-//! surface `plane` and the crate root. `EPSILON` is that of `symcrys`.
+//! modules `plane_groups` and `plane_point_groups` and the crate root. `EPSILON` is that of
+//! `symcrys`.
 
 use serde_json::{Map, Value, json};
-use symcrys_next::plane::{
-    LineKind, PlaneCellParameters, PlaneCrystalSystem, PlaneGroup, PlanePointGroup,
-    PlaneSymmetryElements, WyckoffDistance, WyckoffDistanceOptions,
-};
+use symcrys_next::plane_groups::PlaneGroup;
+use symcrys_next::plane_point_groups::{PlaneCrystalSystem, PlanePointGroup};
 use symcrys_next::{
     AffineGroup, AffineOp, AffineOperationDescription, AffineOperationKind, AffineOrbitEntry,
     AffineSiteSymmetry, AffineWyckoffPosition, CatalogueKey, CellAngle, CellParameter, CrystalForm,
-    Error, Hkl, Lattice, Matrix, Metric, NonMagnetic, OrbitEntry, PointGroupMap, PointOp, Points,
-    Rational, Setting, SiteSymmetry, Tolerance, Uvw, Vector, WyckoffPosition,
+    Error, Hkl, Lattice, LineKind, Matrix, Metric, NonMagnetic, OrbitEntry, PlaneCellParameters,
+    PlaneSymmetryElements, PointGroupMap, PointOp, Points, Rational, Setting, SiteSymmetry,
+    Tolerance, Uvw, Vector, WyckoffDistance, WyckoffDistanceOptions, WyckoffPosition,
     residual_operations_of,
 };
 
@@ -29,7 +29,7 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
         // The same constant as in `symcrys`.
         "EPSILON" => return super::symcrys::call(name, args),
         // Constants.
-        "CRYSTAL_FORM_TYPES" => Ok(symcrys_next::plane::PlaneCrystalFormType::ALL
+        "CRYSTAL_FORM_TYPES" => Ok(symcrys_next::plane_point_groups::PlaneCrystalFormType::ALL
             .iter()
             .map(|t| (t.to_string(), json!({ "edges": t.edges() })))
             .collect::<serde_json::Map<String, Value>>()

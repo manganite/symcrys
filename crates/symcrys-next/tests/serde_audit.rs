@@ -8,19 +8,17 @@ use std::fmt::Debug;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use symcrys_next::frieze::FriezeGroup;
-use symcrys_next::magnetic::{
-    BlackWhitePointGroup, MagneticPointGroup, MagneticTensorProperty, MagneticTensorSpec,
-};
-use symcrys_next::plane::{
-    PlaneBravaisLattice, PlaneCellParameters, PlaneCrystalSystem, PlaneGroup, PlanePointGroup,
-    WyckoffDistanceOptions,
-};
+use symcrys_next::crystal_classes::CrystalClass;
+use symcrys_next::frieze_groups::FriezeGroup;
+use symcrys_next::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
+use symcrys_next::plane_groups::PlaneGroup;
+use symcrys_next::plane_point_groups::{PlaneCrystalSystem, PlanePointGroup};
 use symcrys_next::{
     AffineGroup, AffineOp, BravaisLattice, CartesianGroup, CartesianOp, CatalogueKey,
-    CellParameters, CoordinateChange, CrystalClass, Hkl, IntrinsicSymmetry, Lattice, Magnetic,
-    Matrix, OrthogonalMatrix, PointOp, Rational, Tensor, TensorKind, TensorProperty, TensorRank,
-    TensorSpec, Tolerance, Uvw, Vector,
+    CellParameters, CoordinateChange, Hkl, IntrinsicSymmetry, Lattice, Magnetic,
+    MagneticTensorProperty, MagneticTensorSpec, Matrix, OrthogonalMatrix, PlaneBravaisLattice,
+    PlaneCellParameters, PointOp, Rational, Tensor, TensorKind, TensorProperty, TensorRank,
+    TensorSpec, Tolerance, Uvw, Vector, WyckoffDistanceOptions,
 };
 
 /// The value written and read back, equal to itself; its JSON.
@@ -400,7 +398,7 @@ fn tensors_are_read_back_or_refused() {
     round_trip(&tensor);
     round_trip(&MagneticTensorSpec::new(
         spec,
-        symcrys_next::magnetic::TimeParity::Odd,
+        symcrys_next::TimeParity::Odd,
     ));
     let spec_json = serde_json::to_value(spec).expect("written");
     refused::<Tensor<3>>(
@@ -633,7 +631,8 @@ fn a_value_whose_text_form_reads_back_as_another_is_not_written() {
 
 #[test]
 fn enums_are_written_in_kebab_case_and_lattice_cells_by_their_symbol() {
-    use symcrys_next::{CrystalSystem, LatticeCell, Voigt};
+    use symcrys_next::crystal_classes::CrystalSystem;
+    use symcrys_next::{LatticeCell, Voigt};
     assert_eq!(round_trip(&CrystalSystem::Triclinic), json!("triclinic"));
     assert_eq!(round_trip(&LatticeCell::AP), json!("aP"));
     let json = round_trip(&BravaisLattice::HR.conventional_cell());
@@ -650,11 +649,12 @@ fn options_read_from_what_is_given_and_default_the_rest() {
 
 #[test]
 fn every_derived_enum_writes_its_variants_in_kebab_case() {
-    use symcrys_next::plane::LineKind;
+    use symcrys_next::LineKind;
+    use symcrys_next::crystal_classes::{CrystalFamily, CrystalSystem, LatticeAxes, LatticeSystem};
     use symcrys_next::{
         AffineOperationKind, BodyCentredTetragonalCell, CentredCubicCell, CentredOrthorhombicCell,
-        CrystalFamily, CrystalSystem, HexagonalCell, LatticeAxes, LatticeSystem, OperationKind,
-        PrimitiveTetragonalCell, RhombohedralCell, Sense, TripleHexagonalCell, VoigtFactor,
+        HexagonalCell, OperationKind, PrimitiveTetragonalCell, RhombohedralCell, Sense,
+        TripleHexagonalCell, VoigtFactor,
     };
     assert_eq!(
         round_trip(&CrystalSystem::Orthorhombic),

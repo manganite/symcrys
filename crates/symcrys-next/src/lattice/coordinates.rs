@@ -48,12 +48,6 @@ pub struct Coordinates<const N: usize> {
     pub constant: Vector<Rational, N>,
 }
 
-/// The coordinates of three dimensions, ITA's coordinate triplets (`x,-x,z`).
-pub type CoordinateTriplet = Coordinates<3>;
-
-/// The coordinates of the plane, ITA's coordinate doublets (`x+1/2,-x`).
-pub type CoordinateDoublet = Coordinates<2>;
-
 /// The letters of the parameters, in their order.
 const LETTERS: [char; 3] = ['x', 'y', 'z'];
 
@@ -233,7 +227,7 @@ mod tests {
             "1/4,1/4,z-1/2",
             "-1/4,0,2x+1",
         ] {
-            let read: CoordinateTriplet = t.parse().unwrap();
+            let read: Coordinates<3> = t.parse().unwrap();
             assert_eq!(read.to_string(), t);
         }
         for t in [
@@ -244,10 +238,10 @@ mod tests {
             "0,0",
             "-x+1/2,y+1/2",
         ] {
-            let read: CoordinateDoublet = t.parse().unwrap();
+            let read: Coordinates<2> = t.parse().unwrap();
             assert_eq!(read.to_string(), t);
         }
-        let read: CoordinateDoublet = "x+1/2,-x".parse().unwrap();
+        let read: Coordinates<2> = "x+1/2,-x".parse().unwrap();
         assert_eq!(read.linear, Matrix::new([[1, 0], [-1, 0]]));
         assert_eq!(
             read.constant,
@@ -277,13 +271,13 @@ mod tests {
             "-1/4+y,x",
             "1/2 x,y",
         ] {
-            assert!(bad.parse::<CoordinateDoublet>().is_err(), "{bad}");
+            assert!(bad.parse::<Coordinates<2>>().is_err(), "{bad}");
         }
     }
 
     #[test]
     fn from_linear_has_no_constant_terms() {
-        let t = CoordinateTriplet::from_linear(Matrix::new([[1, 0, 0], [-1, 0, 0], [0, 0, 1]]));
+        let t = Coordinates::<3>::from_linear(Matrix::new([[1, 0, 0], [-1, 0, 0], [0, 0, 1]]));
         assert_eq!(t.to_string(), "x,-x,z");
     }
 }

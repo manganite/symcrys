@@ -406,8 +406,9 @@ fn a_value_agrees_with_a_pin_within_its_rounding() {
 
 #[test]
 fn the_pins_give_the_operations_and_generators_of_every_setting_of_every_point_group() {
-    use symcrys_next::magnetic::MagneticPointGroup;
-    use symcrys_next::{CatalogueKey, CrystalClass};
+    use symcrys_next::CatalogueKey;
+    use symcrys_next::crystal_classes::CrystalClass;
+    use symcrys_next::magnetic_point_groups::MagneticPointGroup;
     let covered = |entry: &str, name: &str| -> BTreeSet<(String, u64)> {
         api_pins()
             .into_iter()
@@ -444,7 +445,8 @@ fn the_pins_give_the_operations_and_generators_of_every_setting_of_every_point_g
 #[test]
 fn the_pins_give_every_plane_group_and_every_setting_of_every_plane_point_group() {
     use symcrys_next::CatalogueKey;
-    use symcrys_next::plane::{PlaneGroup, PlanePointGroup};
+    use symcrys_next::plane_groups::PlaneGroup;
+    use symcrys_next::plane_point_groups::PlanePointGroup;
     // The key and setting of each pin of an export whose second argument has the field `kind`.
     let covered = |name: &str, kind: Option<&str>| -> BTreeSet<(String, u64)> {
         api_pins()

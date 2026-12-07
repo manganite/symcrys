@@ -9,7 +9,8 @@ use common::keys::plane_group;
 use common::pins::pin_file;
 use common::plane::record;
 use serde_json::Value;
-use symcrys_next::{CatalogueKey, plane::PlaneGroup};
+use symcrys_next::CatalogueKey;
+use symcrys_next::plane_groups::PlaneGroup;
 
 #[test]
 fn every_description_of_a_list_in_the_itc_baseline_gives_what_symcrys_gives() {

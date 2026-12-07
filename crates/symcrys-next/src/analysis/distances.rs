@@ -625,7 +625,8 @@ impl Setting<PlaneGroup> {
     /// points, a point in floating point their nearest doubles.
     ///
     /// ```
-    /// use symcrys_next::{Rational, Vector, plane::PlaneGroup};
+    /// use symcrys_next::{Rational, Vector};
+    /// use symcrys_next::plane_groups::PlaneGroup;
     ///
     /// let pm = PlaneGroup::Pm.default_setting();
     /// let q = Vector::new([Rational::new(1, 10)?, Rational::new(1, 3)?]);
@@ -690,10 +691,11 @@ impl Setting<FriezeGroup> {
     /// the least is named, by x, then by y, x in [0, 1) and y as it is. Decided exactly; an exact
     /// point ([`Vector<Rational, 2>`]) gives exact distances and nearest points, a point in
     /// floating point their nearest doubles. The results are those of the plane groups,
-    /// [`plane::WyckoffDistance`](crate::plane::WyckoffDistance).
+    /// [`WyckoffDistance`](crate::WyckoffDistance).
     ///
     /// ```
-    /// use symcrys_next::{Rational, Vector, frieze::FriezeGroup};
+    /// use symcrys_next::{Rational, Vector};
+    /// use symcrys_next::frieze_groups::FriezeGroup;
     ///
     /// let p2mg = FriezeGroup::P2mg.default_setting();
     /// let q = Vector::new([Rational::new(1, 10)?, Rational::new(7, 3)?]);
@@ -735,12 +737,13 @@ impl Setting<FriezeGroup> {
     /// with a reflection or glide reflection takes only a basis with a ⟂ b (ITC Vol. E
     /// Table 1.2.1.3, p. 6: γ = 90° for the rectangular frieze groups, no restriction for the
     /// oblique ones). The options and results are those of the plane groups,
-    /// [`plane::WyckoffDistanceOptions`](crate::plane::WyckoffDistanceOptions) and
-    /// [`plane::WyckoffDistance`](crate::plane::WyckoffDistance).
+    /// [`WyckoffDistanceOptions`](crate::WyckoffDistanceOptions) and
+    /// [`WyckoffDistance`](crate::WyckoffDistance).
     ///
     /// ```
-    /// use symcrys_next::{Lattice, Matrix, Vector, frieze::FriezeGroup};
-    /// use symcrys_next::plane::WyckoffDistanceOptions;
+    /// use symcrys_next::{Lattice, Matrix, Vector};
+    /// use symcrys_next::frieze_groups::FriezeGroup;
+    /// use symcrys_next::WyckoffDistanceOptions;
     ///
     /// // p2mm with a = 2 and b = 3: the point 0.2,0.5 lies 0.4 from the mirror line 0,y (d) and
     /// // 1.5 from the mirror line x,0 (c).

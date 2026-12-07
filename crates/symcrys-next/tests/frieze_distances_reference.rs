@@ -12,9 +12,9 @@ mod common;
 
 use common::frieze::{FRIEZE_GROUPS, coordinates, pages};
 use common::markdown::Document;
+use symcrys_next::frieze_groups::FriezeGroup;
 use symcrys_next::{
-    CatalogueKey, Error, Lattice, Matrix, Rational, Vector, frieze::FriezeGroup,
-    plane::WyckoffDistanceOptions,
+    CatalogueKey, Error, Lattice, Matrix, Rational, Vector, WyckoffDistanceOptions,
 };
 
 fn r(n: i64, d: i64) -> Rational {

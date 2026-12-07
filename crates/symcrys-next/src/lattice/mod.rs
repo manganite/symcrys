@@ -16,7 +16,7 @@ pub use cells::{
     TripleHexagonalCell, UniqueAxis, cell_transformation,
 };
 pub use change::CoordinateChange;
-pub use coordinates::{CoordinateDoublet, CoordinateTriplet, Coordinates};
+pub use coordinates::Coordinates;
 pub use restrictions::{CellAngle, CellParameter, CellRestrictions};
 pub(crate) mod indices;
 

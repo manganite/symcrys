@@ -6,7 +6,8 @@
 mod common;
 
 use common::markdown::Document;
-use symcrys_next::{CrystalClass, LatticeAxes, Setting, UniqueAxis};
+use symcrys_next::crystal_classes::{CrystalClass, LatticeAxes};
+use symcrys_next::{Setting, UniqueAxis};
 
 /// An entry of the table: the short symbol and the axes.
 type Entry = (String, String);

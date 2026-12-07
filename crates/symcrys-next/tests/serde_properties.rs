@@ -8,9 +8,9 @@ use std::fmt::Debug;
 use proptest::prelude::*;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use symcrys_next::crystal_classes::CrystalClass;
 use symcrys_next::{
-    AffineOp, CartesianOp, CatalogueKey, CoordinateChange, CrystalClass, Lattice, Matrix, Rational,
-    Vector,
+    AffineOp, CartesianOp, CatalogueKey, CoordinateChange, Lattice, Matrix, Rational, Vector,
 };
 
 fn read_back<T: Serialize + DeserializeOwned + PartialEq + Debug>(value: &T) -> T {

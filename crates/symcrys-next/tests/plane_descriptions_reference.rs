@@ -9,9 +9,10 @@ mod common;
 
 use common::keys::plane_group;
 use common::markdown::{Document, Section};
+use symcrys_next::plane_groups::PlaneGroup;
+use symcrys_next::plane_point_groups::{PlaneCrystalSystem, PlanePointGroup};
 use symcrys_next::{
     AffineOperationDescription, AffineOperationKind, CatalogueKey, Matrix, Rational, Sense, Vector,
-    plane::{PlaneCrystalSystem, PlaneGroup, PlanePointGroup},
 };
 
 const PLANE_GROUPS: &str = "references/itc/vol-a-2016-plane-groups.md";

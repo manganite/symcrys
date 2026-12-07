@@ -302,7 +302,8 @@ impl Setting<PlaneGroup> {
     /// [`EPSILON`](crate::tolerances::EPSILON) ([`site_symmetry_with`](Self::site_symmetry_with)).
     ///
     /// ```
-    /// use symcrys_next::{Rational, Vector, plane::PlaneGroup};
+    /// use symcrys_next::{Rational, Vector};
+    /// use symcrys_next::plane_groups::PlaneGroup;
     ///
     /// let p4mm = PlaneGroup::P4mm.default_setting();
     /// let third = |n| Rational::new(n, 3).unwrap();
@@ -439,7 +440,8 @@ impl Setting<FriezeGroup> {
     /// The point is taken modulo ℤa: x in [0, 1), y as it is.
     ///
     /// ```
-    /// use symcrys_next::{Rational, Vector, frieze::FriezeGroup};
+    /// use symcrys_next::{Rational, Vector};
+    /// use symcrys_next::frieze_groups::FriezeGroup;
     ///
     /// let p11m = FriezeGroup::P11m.default_setting();
     /// let half = Rational::new(1, 2).unwrap();

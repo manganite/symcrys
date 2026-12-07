@@ -8,7 +8,7 @@ mod common;
 
 use common::pins::{Outcome, api_pins};
 use serde_json::{Value, json};
-use symcrys_next::{CrystalFormType, Eigensymmetry};
+use symcrys_next::crystal_classes::{CrystalFormType, Eigensymmetry};
 
 #[test]
 fn every_kind_of_crystal_form_is_that_of_symcrys() {

@@ -77,7 +77,8 @@ impl<K: PointGroupKey> Setting<K> {
     /// operations: the crystal classes and the magnetic point groups.
     ///
     /// ```
-    /// use symcrys_next::{CrystalClass, Tolerance, Vector};
+    /// use symcrys_next::{Tolerance, Vector};
+    /// use symcrys_next::crystal_classes::CrystalClass;
     ///
     /// let mmm = CrystalClass::Mmm.default_setting();
     /// // 10⁻⁶ from the twofold axis along z.
@@ -93,7 +94,8 @@ impl<K: PointGroupKey> Setting<K> {
     /// compile:
     ///
     /// ```compile_fail
-    /// use symcrys_next::{Tolerance, Vector, plane::PlanePointGroup};
+    /// use symcrys_next::{Tolerance, Vector};
+    /// use symcrys_next::plane_point_groups::PlanePointGroup;
     ///
     /// let s = PlanePointGroup::_4Mm.default_setting();
     /// let _ = s.site_symmetry_with(Vector::new([1.0, 0.0]), Tolerance::default());
@@ -139,7 +141,8 @@ impl<K: PointGroupKey> Setting<K> {
     /// operations and Wyckoff positions: the crystal classes.
     ///
     /// ```
-    /// use symcrys_next::{CrystalClass, Tolerance, Vector};
+    /// use symcrys_next::{Tolerance, Vector};
+    /// use symcrys_next::crystal_classes::CrystalClass;
     ///
     /// let m3m = CrystalClass::MBar3M.default_setting();
     /// let position = m3m.wyckoff_position_with(Vector::new([1.0, 1.0, 1e-6]), Tolerance::default())?;

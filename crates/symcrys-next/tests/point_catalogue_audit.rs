@@ -1,7 +1,8 @@
 //! Every setting of every crystal class: operations that form a group of the order of the class,
 //! with their generators among them.
 
-use symcrys_next::{CatalogueKey, CrystalClass, PointOp};
+use symcrys_next::crystal_classes::CrystalClass;
+use symcrys_next::{CatalogueKey, PointOp};
 
 #[test]
 fn every_setting_is_a_group_of_the_order_of_its_class() {

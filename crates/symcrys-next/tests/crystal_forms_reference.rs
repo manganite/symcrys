@@ -10,9 +10,8 @@ mod common;
 use std::collections::BTreeSet;
 
 use common::markdown::Document;
-use symcrys_next::{
-    CrystalClass, CrystalFormType, Eigensymmetry, LatticeAxes, Setting, UniqueAxis,
-};
+use symcrys_next::crystal_classes::{CrystalClass, CrystalFormType, Eigensymmetry, LatticeAxes};
+use symcrys_next::{Setting, UniqueAxis};
 
 /// An entry of Table 3.2.3.2: the short symbol and the axes.
 type Entry = (String, String);

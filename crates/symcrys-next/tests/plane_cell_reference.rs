@@ -8,10 +8,9 @@ mod common;
 
 use common::keys::plane_group;
 use common::markdown::Document;
-use symcrys_next::{
-    CatalogueKey, CellAngle, CellParameter, Rational, Vector,
-    plane::{PlaneCrystalSystem, PlaneGroup},
-};
+use symcrys_next::plane_groups::PlaneGroup;
+use symcrys_next::plane_point_groups::PlaneCrystalSystem;
+use symcrys_next::{CatalogueKey, CellAngle, CellParameter, Rational, Vector};
 
 fn r(n: i64, d: i64) -> Rational {
     Rational::new(n, d).unwrap()

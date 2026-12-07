@@ -6,10 +6,9 @@
 //! named, and a basis too oblique to be reduced in doubles has the distances derived by hand.
 
 use proptest::prelude::*;
-use symcrys_next::{
-    CatalogueKey, Lattice, Matrix, Rational, Vector,
-    plane::{PlaneCrystalSystem, PlaneGroup, WyckoffDistanceOptions},
-};
+use symcrys_next::plane_groups::PlaneGroup;
+use symcrys_next::plane_point_groups::PlaneCrystalSystem;
+use symcrys_next::{CatalogueKey, Lattice, Matrix, Rational, Vector, WyckoffDistanceOptions};
 
 /// A cell of the crystal system: edges and angle as its restrictions allow.
 fn basis(system: PlaneCrystalSystem, a: f64, b: f64, gamma: f64) -> [[f64; 2]; 2] {
@@ -162,7 +161,7 @@ fn same_for_another_basis(
         .unwrap();
     // The twofold points of p2 are other positions in another basis: the distances agree as
     // a set, the origin's and the general position's one by one.
-    let sorted = |v: &[symcrys_next::plane::WyckoffDistance<Vector<f64, 2>, f64>]| {
+    let sorted = |v: &[symcrys_next::WyckoffDistance<Vector<f64, 2>, f64>]| {
         let mut d: Vec<f64> = v.iter().map(|x| x.distance).collect();
         d.sort_by(f64::total_cmp);
         d
