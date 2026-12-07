@@ -89,3 +89,44 @@ fn a_printed_spelling_of_a_key_names_every_setting_whose_symbol_the_key_is() {
     }
     assert!(grey.setting_named("21'/m").unwrap().is_default());
 }
+
+#[test]
+fn the_default_of_a_trigonal_group_is_also_read_by_its_symbol_with_three_positions() {
+    // The short symbol of a setting by the rule of ITA (the first position as it stands, every
+    // other one by its element after the `/`) keeps the `1` that fixes the orientation: `-3m'1`
+    // of `-3 2'/m' 1`, as `-3m1` of the class (ITA Table 3.2.3.2). The default writes its key
+    // (`-3m'`) and is read by both.
+    let three_positions = |full: &str| -> String {
+        full.split(' ')
+            .enumerate()
+            .map(|(i, t)| match t.split_once('/') {
+                Some((_, after)) if i > 0 => after,
+                _ => t,
+            })
+            .collect()
+    };
+    let mut counted = 0;
+    for &group in MagneticPointGroup::ALL {
+        let s = group.default_setting();
+        let positions = s.full_symbol().split(' ').count();
+        let text = three_positions(s.full_symbol());
+        // The trigonal groups of hexagonal axes: a `1` that fixes the orientation among three
+        // positions of the class, the grey group's `1'` after them.
+        let first = s.full_symbol().split(' ').next().unwrap_or_default();
+        let trigonal = matches!(first.trim_end_matches('\''), "3" | "-3");
+        if !trigonal || positions < 3 || text == s.symbol() {
+            continue;
+        }
+        counted += 1;
+        assert_eq!(s.symbol(), group.to_string(), "{group}");
+        assert_eq!(group.setting_named(&text), Ok(s), "{group} {text}");
+        assert_eq!(text.parse::<Setting<MagneticPointGroup>>(), Ok(s), "{text}");
+    }
+    // The grey and black-and-white groups of 32, 3m and -3m: 1 + 1, 1 + 1, 1 + 3.
+    assert_eq!(counted, 8);
+    let bar3mp: MagneticPointGroup = "-3m'".parse().unwrap();
+    assert_eq!(
+        "-3m'1".parse::<Setting<MagneticPointGroup>>(),
+        Ok(bar3mp.default_setting())
+    );
+}
