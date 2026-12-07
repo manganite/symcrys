@@ -1,6 +1,6 @@
 //! The 10 plane point groups, the point groups of two dimensions (ITA 2016 Table 3.2.3.1,
-//! pp. 742–744), with the vocabulary of two dimensions: crystal systems and the kinds of edge
-//! forms. Their results (operations, Wyckoff positions, site symmetries, orbits, crystal forms,
+//! pp. 742–744), with the vocabulary of two dimensions: crystal systems, the kinds of edge forms,
+//! the 5 Bravais lattices and the parameters of a cell. Their results (operations, Wyckoff positions, site symmetries, orbits, crystal forms,
 //! descriptions of operations) are the generic types of the crate root.
 //!
 //! ```
@@ -12,3 +12,4 @@
 //! ```
 
 pub use crate::catalogue::{PlaneCrystalFormType, PlaneCrystalSystem, PlanePointGroup};
+pub use crate::lattice::{PlaneBravaisLattice, PlaneCellParameters};

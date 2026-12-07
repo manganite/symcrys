@@ -1,10 +1,11 @@
-//! The parameters of a cell and the restrictions a crystal system puts on them (ITA 2016 Table
+//! The parameters of a cell and the restrictions a point group puts on them (ITA 2016 Table
 //! 2.1.1.1, p. 143).
 
 use std::fmt;
 use std::str::FromStr;
 
 use crate::error::{Error, Result};
+use crate::math::Matrix;
 
 /// A parameter of a cell: an edge length or an angle, in the order of ITA 2016 Table 2.1.1.1
 /// (p. 143). Its text form is ITA's symbol: `a`, `b`, `c`, `α`, `β`, `γ`.
@@ -44,8 +45,9 @@ impl From<CellAngle> for CellParameter {
     }
 }
 
-/// The restrictions on the parameters of the conventional cell of a crystal system, as ITA 2016
-/// Table 2.1.1.1 (p. 143) gives them: the parameters to be determined, the parameters that are
+/// The restrictions on the parameters of the conventional cell of a point group in a setting, as
+/// ITA 2016 Table 2.1.1.1 (p. 143) gives them for its crystal system or, in the hexagonal family,
+/// its lattice system and axes: the parameters to be determined, the parameters that are
 /// equal, the angles the system fixes, and the angles conventionally taken non-acute. Each list
 /// is in the order of [`CellParameter`] and [`CellAngle`].
 #[derive(Debug, Clone, PartialEq)]
@@ -153,6 +155,178 @@ fn angle(s: &str) -> Option<CellAngle> {
     }
 }
 
+/// The edge length of the basis vector `i` (0 for a).
+const fn length(i: usize) -> CellParameter {
+    match i {
+        0 => CellParameter::A,
+        1 => CellParameter::B,
+        _ => CellParameter::C,
+    }
+}
+
+/// The angle between the basis vectors `i < j`: α between b and c, β between a and c, γ between
+/// a and b (the angle of the plane).
+const fn angle_between(i: usize, j: usize) -> CellAngle {
+    match (i, j) {
+        (1, 2) => CellAngle::Alpha,
+        (0, 2) => CellAngle::Beta,
+        _ => CellAngle::Gamma,
+    }
+}
+
+/// The restrictions on the conventional cell of a point group in a setting, the matrices W of its
+/// operations (ITA 2016 Table 2.1.1.1, p. 143, in one, two and three dimensions).
+///
+/// The metric tensors G that every W keeps (`WᵀGW = G`) form a linear space, the same as for the
+/// holohedry of the group in the setting: the point symmetry of a lattice whose metric is a
+/// general one of the space contains the group and keeps that metric, so its invariant metrics
+/// contain the general one and with it the whole space. The sums Σ WᵀEW over the group, for the
+/// symmetric matrices E with one entry or one symmetric pair of entries 1, span it. What is read
+/// off is a property of the space, not of the spanning set:
+///
+/// - two edges are equal where gᵢᵢ = gⱼⱼ throughout the space;
+/// - an angle is fixed where cos = gᵢⱼ/√(gᵢᵢgⱼⱼ) is the same throughout: gᵢⱼ = 0 (90°), or the
+///   two edges equal and gᵢⱼ = c·gᵢᵢ with one c (c = ∓1/2: 120° or 60°);
+/// - two angles that are not fixed are equal where their four edges are equal and their entries
+///   gᵢⱼ equal throughout (α = β = γ of rhombohedral axes).
+///
+/// The parameters to be determined are the first of each set of equal ones and those no
+/// restriction gives. Convention data (ITA 2016 Table 2.1.1.1, footnote §): the angle to be
+/// determined is taken non-acute where it is the only one and equal to no other, γ of the oblique
+/// system and the angle of the unique axis of the monoclinic system; the three angles of the
+/// triclinic system and α of rhombohedral axes are not.
+///
+/// # Panics
+///
+/// Where the operations do not form a crystallographic point group, so that a sum overflows or a
+/// fixed cosine is not 0 or ±1/2: a fault of the crate's data.
+pub(crate) fn restrictions_of<'a, const N: usize>(
+    linear_parts: impl IntoIterator<Item = &'a Matrix<i64, N>>,
+) -> CellRestrictions {
+    const DATA: &str = "the operations of a setting form a crystallographic point group";
+    let ws: Vec<&Matrix<i64, N>> = linear_parts.into_iter().collect();
+    let mut space: Vec<Matrix<i64, N>> = Vec::new();
+    for k in 0..N {
+        for l in k..N {
+            let e = Matrix::new(std::array::from_fn(|i| {
+                std::array::from_fn(|j| i64::from((i, j) == (k, l) || (i, j) == (l, k)))
+            }));
+            let sum = ws.iter().fold(Matrix::zero(), |sum: Matrix<i64, N>, w| {
+                let term = w
+                    .transpose()
+                    .checked_mul(&e)
+                    .and_then(|m| m.checked_mul(w))
+                    .expect(DATA);
+                Matrix::new(std::array::from_fn(|i| {
+                    std::array::from_fn(|j| {
+                        sum.rows()[i][j].checked_add(term.rows()[i][j]).expect(DATA)
+                    })
+                }))
+            });
+            space.push(sum);
+        }
+    }
+    let throughout = |holds: &dyn Fn(&Matrix<i64, N>) -> bool| space.iter().all(holds);
+    let g = |m: &Matrix<i64, N>, i: usize, j: usize| i128::from(m.rows()[i][j]);
+
+    // The edges, each with the first edge equal to it.
+    let first_equal: Vec<usize> = (0..N)
+        .map(|i| {
+            (0..i)
+                .find(|&j| throughout(&|m| g(m, i, i) == g(m, j, j)))
+                .unwrap_or(i)
+        })
+        .collect();
+    let equal_edges = |i: usize, j: usize| first_equal[i] == first_equal[j];
+
+    // The angles in the order of `CellAngle`, each fixed to a value or free.
+    let mut angles: Vec<(CellAngle, usize, usize)> = (0..N)
+        .flat_map(|i| (i + 1..N).map(move |j| (angle_between(i, j), i, j)))
+        .collect();
+    angles.sort_by_key(|&(angle, ..)| angle);
+    let mut fixed_angles = Vec::new();
+    let mut free = Vec::new();
+    for &(angle, i, j) in &angles {
+        if throughout(&|m| g(m, i, j) == 0) {
+            fixed_angles.push((angle, 90.0));
+            continue;
+        }
+        let ratio = space
+            .iter()
+            .find(|m| g(m, i, i) != 0)
+            .map(|m| (g(m, i, j), g(m, i, i)))
+            .expect(DATA);
+        if equal_edges(i, j) && throughout(&|m| g(m, i, j) * ratio.1 == g(m, i, i) * ratio.0) {
+            fixed_angles.push((angle, angle_of_cosine(ratio.0, ratio.1)));
+        } else {
+            free.push((angle, i, j));
+        }
+    }
+    let same_angle = |(_, i, j): (CellAngle, usize, usize),
+                      (_, k, l): (CellAngle, usize, usize)| {
+        [j, k, l].iter().all(|&n| equal_edges(i, n)) && throughout(&|m| g(m, i, j) == g(m, k, l))
+    };
+    let first_angle: Vec<usize> = (0..free.len())
+        .map(|a| (0..a).find(|&b| same_angle(free[a], free[b])).unwrap_or(a))
+        .collect();
+
+    let mut parameters: Vec<CellParameter> = (0..N)
+        .filter(|&i| first_equal[i] == i)
+        .map(length)
+        .collect();
+    parameters.extend(
+        (0..free.len())
+            .filter(|&a| first_angle[a] == a)
+            .map(|a| CellParameter::from(free[a].0)),
+    );
+    let mut equal: Vec<Vec<CellParameter>> = (0..N)
+        .filter(|&i| first_equal[i] == i)
+        .map(|i| {
+            (i..N)
+                .filter(|&j| first_equal[j] == i)
+                .map(length)
+                .collect()
+        })
+        .collect();
+    equal.extend((0..free.len()).filter(|&a| first_angle[a] == a).map(|a| {
+        (a..free.len())
+            .filter(|&b| first_angle[b] == a)
+            .map(|b| CellParameter::from(free[b].0))
+            .collect()
+    }));
+    equal.retain(|set: &Vec<CellParameter>| set.len() > 1);
+    let non_acute = match free[..] {
+        [(angle, ..)] => vec![angle],
+        _ => Vec::new(),
+    };
+    CellRestrictions {
+        parameters,
+        equal,
+        fixed_angles,
+        non_acute,
+    }
+}
+
+/// The angle in degrees whose cosine is `numer/denom`, exactly.
+///
+/// # Panics
+///
+/// Where the cosine is not 0 or ±1/2, the cosines a crystallographic point group fixes: a fault of
+/// the crate's data.
+fn angle_of_cosine(numer: i128, denom: i128) -> f64 {
+    if numer == 0 {
+        90.0
+    } else if 2 * numer == -denom {
+        120.0
+    } else if 2 * numer == denom {
+        60.0
+    } else {
+        unreachable!(
+            "a crystallographic point group fixes a cosine to 0 or ±1/2, not {numer}/{denom}"
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{CellAngle, CellParameter};
@@ -167,6 +341,15 @@ mod tests {
         CellParameter::Gamma,
     ];
     const ANGLES: [CellAngle; 3] = [CellAngle::Alpha, CellAngle::Beta, CellAngle::Gamma];
+
+    #[test]
+    fn a_cell_of_one_dimension_has_its_length_to_be_determined_and_nothing_else() {
+        for w in [1, -1] {
+            let r = super::restrictions_of([&crate::math::Matrix::new([[w]])]);
+            assert_eq!(r.parameters, [CellParameter::A]);
+            assert!(r.equal.is_empty() && r.fixed_angles.is_empty() && r.non_acute.is_empty());
+        }
+    }
 
     #[test]
     fn every_parameter_is_written_as_ita_writes_it_and_read_back() {

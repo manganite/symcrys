@@ -717,10 +717,12 @@ const TRIPLE_RHOMBOHEDRAL_D1: [[i64; 3]; 3] = [[1, 0, -1], [0, 1, -1], [1, 1, 1]
 const RHOMBOHEDRAL_MONOCLINIC_C1_TIMES_3: [[i64; 3]; 3] = [[2, 0, 0], [1, 3, 0], [-2, 0, 3]];
 
 /// Three times the obverse centring vector of R₁, (2/3, 1/3, 1/3) (ITA 2016 Fig. 1.5.1.6, p. 81):
-/// a centring, library data from which the primitive cell follows by the rule above.
+/// a centring, library data from which the primitive cell of rhombohedral axes follows.
 const OBVERSE_CENTRING_TIMES_3: [i64; 3] = [2, 1, 1];
 
-/// The primitive cell of an I lattice: t − a, t − b, t − c with t = (a + b + c)/2.
+/// The primitive cell of an I lattice: t − a, t − b, t − c with t = (a + b + c)/2. Convention
+/// data (GUIDE.md §3): one primitive cell of the lattice among infinitely many, the one ITA 2016
+/// Table 1.5.1.1 prints (row 7, p. 77).
 fn body_centred_primitive() -> Matrix<Rational, 3> {
     let t = Rational::new(1, 2).expect(SMALL);
     let mut m = [[t; 3]; 3];
@@ -731,6 +733,7 @@ fn body_centred_primitive() -> Matrix<Rational, 3> {
 }
 
 /// The primitive cell of an F lattice: its centring vectors (b + c)/2, (a + c)/2, (a + b)/2.
+/// Convention data (GUIDE.md §3): the one ITA 2016 Table 1.5.1.1 prints (row 8, p. 77).
 fn face_centred_primitive() -> Matrix<Rational, 3> {
     let t = Rational::new(1, 2).expect(SMALL);
     let mut m = [[t; 3]; 3];
@@ -742,7 +745,8 @@ fn face_centred_primitive() -> Matrix<Rational, 3> {
 
 /// The primitive cell of rhombohedral axes in R₁ obverse: the obverse centring vector t and its
 /// turns by the threefold rotation, `a_R` = (2a + b + c)/3, `b_R` = (−a + b + c)/3,
-/// `c_R` = (−a − 2b + c)/3 (the matrix Q of row 16 of Table 1.5.1.1, p. 78).
+/// `c_R` = (−a − 2b + c)/3 (the matrix Q of row 16 of Table 1.5.1.1, p. 78). Convention data
+/// (GUIDE.md §3): the turns of t, the primitive cell ITA prints.
 fn rhombohedral_primitive() -> Matrix<Rational, 3> {
     let t = Vector::new(OBVERSE_CENTRING_TIMES_3.map(|x| Rational::new(x, 3).expect(SMALL)));
     let turn = integer(THREEFOLD);
@@ -876,7 +880,8 @@ fn rhombohedral_basis(cell: RhombohedralCell) -> Matrix<Rational, 3> {
 /// is R₁ obverse.
 ///
 /// ```
-/// use symcrys_next::{LatticeCell, Rational, RhombohedralCell, cell_transformation};
+/// use symcrys_next::Rational;
+/// use symcrys_next::crystal_classes::{LatticeCell, RhombohedralCell, cell_transformation};
 ///
 /// // Primitive rhombohedral cell → triple hexagonal cell R₁, obverse (Table 1.5.1.1, p. 78).
 /// let rhombohedral = LatticeCell::HR(RhombohedralCell::Rhombohedral);
@@ -931,6 +936,61 @@ pub(crate) fn rhombohedral_change() -> Change {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Whether the columns of `p` span exactly the lattice of the centring vectors, Zᴺ and
+    /// `centrings` modulo Zᴺ: each column is congruent to zero or to a centring vector, so that
+    /// they span a sublattice, and |det p| is the volume of a primitive cell of the lattice, one
+    /// over its number of points per cell, so that the sublattice is the lattice.
+    fn spans_the_centred_lattice<const N: usize>(
+        p: &Matrix<Rational, N>,
+        centrings: &[Vector<Rational, N>],
+    ) -> bool {
+        let in_lattice = (0..N).all(|j| {
+            let column: Vector<Rational, N> = Vector::new(std::array::from_fn(|i| p.rows()[i][j]));
+            std::iter::once(Vector::zero())
+                .chain(centrings.iter().copied())
+                .any(|t| (0..N).all(|i| column[i].checked_sub(t[i]).unwrap().is_integer()))
+        });
+        let points = i64::try_from(centrings.len() + 1).unwrap();
+        let det = p.det().unwrap();
+        in_lattice
+            && (det == Rational::new(1, points).unwrap()
+                || det == -Rational::new(1, points).unwrap())
+    }
+
+    fn vector<const N: usize>(numerators: [i64; N], denominator: i64) -> Vector<Rational, N> {
+        Vector::new(numerators.map(|n| Rational::new(n, denominator).unwrap()))
+    }
+
+    #[test]
+    fn each_primitive_cell_spans_the_lattice_of_its_centring_vectors() {
+        // The centring vectors of I, F and R in the obverse triple hexagonal cell (ITA 2016 Table
+        // 2.1.1.2, p. 144).
+        let body = [vector([1, 1, 1], 2)];
+        let faces = [
+            vector([0, 1, 1], 2),
+            vector([1, 0, 1], 2),
+            vector([1, 1, 0], 2),
+        ];
+        let obverse = [vector([2, 1, 1], 3), vector([1, 2, 2], 3)];
+        assert!(spans_the_centred_lattice(&body_centred_primitive(), &body));
+        assert!(spans_the_centred_lattice(&face_centred_primitive(), &faces));
+        assert!(spans_the_centred_lattice(
+            &rhombohedral_primitive(),
+            &obverse
+        ));
+        // The test tells a cell of a sublattice and a cell of another lattice from one of it.
+        assert!(!spans_the_centred_lattice(
+            &Matrix::<Rational, 3>::identity(),
+            &body
+        ));
+        assert!(!spans_the_centred_lattice(&face_centred_primitive(), &body));
+        // In the plane: the c-centred lattice, (a − b)/2 and (a + b)/2 (ITA 2016 Table 2.1.1.2,
+        // p. 144, centring 1/2, 1/2).
+        let half = |n: i64| Rational::new(n, 2).unwrap();
+        let rhombic = Matrix::new([[half(1), half(1)], [half(-1), half(1)]]);
+        assert!(spans_the_centred_lattice(&rhombic, &[vector([1, 1], 2)]));
+    }
 
     #[test]
     fn text_forms_read_back() {

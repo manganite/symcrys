@@ -3,23 +3,24 @@
 //!
 //! The crate is organised by the systematics of the groups. Its root holds what every family
 //! shares, generic in the dimension: numbers ([`Rational`]), matrices and vectors, symmetry
-//! operations and their time reversal, settings ([`Setting`]), lattices, cells, coordinates and
-//! indices, the analyses of point groups (Wyckoff positions, site symmetry, orbits, crystal forms,
+//! operations and their time reversal, settings ([`Setting`]), lattices and the restrictions on
+//! their cells, coordinates and indices, the analyses of point groups (Wyckoff positions, site symmetry, orbits, crystal forms,
 //! descriptions of operations) and of groups with a lattice of translations (Wyckoff positions,
 //! site symmetries and orbits of points, descriptions of affine operations, symmetry elements,
 //! Wyckoff distances, asymmetric units), a caller's group [`AffineGroup`] and the point group of a
 //! group as a map [`PointGroupMap`], Cartesian operations and groups given by a caller, tensors,
-//! tolerances and errors; and, of a fixed dimension until they are generic, the cells and Bravais
-//! lattices of the plane and of space, the symmetry elements of the plane and the symmetry
-//! directions of the crystal systems of space. Each family of groups has a module with its key and
+//! tolerances and errors; and, of a fixed dimension until they are generic, the symmetry elements
+//! of the plane and the symmetry directions of the crystal systems of space. Each family of groups has a module with its key and
 //! the vocabulary of its dimension, with the same names wherever the notion is the same:
 //!
 //! - [`crystal_classes`]: the 32 crystal classes, the point groups of three dimensions, with
-//!   crystal systems, crystal families, lattice systems, the axes of a trigonal setting and the
-//!   kinds of crystal forms with their eigensymmetries;
+//!   crystal systems, crystal families, lattice systems, the axes of a trigonal setting, the
+//!   kinds of crystal forms with their eigensymmetries, and the Bravais lattices, their cells and
+//!   the parameters of a cell of space;
 //! - [`magnetic_point_groups`]: the 122 magnetic point groups;
 //! - [`plane_point_groups`]: the 10 plane point groups, the point groups of two dimensions, with
-//!   the crystal systems and the kinds of edge forms of the plane;
+//!   the crystal systems, the kinds of edge forms, the Bravais lattices and the parameters of a
+//!   cell of the plane;
 //! - [`plane_groups`]: the 17 plane groups;
 //! - [`frieze_groups`]: the 7 frieze groups.
 //!
@@ -37,7 +38,7 @@
 //! - A [`Setting`] is `{"key": …, "setting": n}`, its index counted from 1; a tensor rank is its
 //!   number; a tolerance is its value; a matrix is the list of its rows, a vector the list of its
 //!   components, an array of a length `N` a list of exactly `N`. The variants of other enums are
-//!   written in kebab-case (`"triclinic"`); those of [`LatticeCell`] by their Bravais symbol
+//!   written in kebab-case (`"triclinic"`); those of [`LatticeCell`](crystal_classes::LatticeCell) by their Bravais symbol
 //!   (`"hR"`).
 //! - An operation ([`SymOp`], [`CartesianOp`]) has the fields `linear_part` (or `matrix`),
 //!   `translation_part` where it is affine and `time_reversal`, a flag, where it is magnetic; a
@@ -118,11 +119,7 @@ pub use lattice::indices::{
     zone_axis,
 };
 pub use lattice::{
-    BodyCentredTetragonalCell, BravaisLattice, CellAngle, CellAngles, CellChoice, CellParameter,
-    CellParameters, CellRestrictions, CentredCubicCell, CentredOrthorhombicCell, CoordinateChange,
-    Coordinates, HexagonalCell, Hkl, Lattice, LatticeCell, MonoclinicCell, OrthorhombicSetting,
-    PlaneBravaisLattice, PlaneCellParameters, PrimitiveTetragonalCell, RhombohedralCell,
-    RhombohedralSetting, TripleHexagonalCell, UniqueAxis, Uvw, cell_transformation,
+    CellAngle, CellParameter, CellRestrictions, CoordinateChange, Coordinates, Hkl, Lattice, Uvw,
 };
 
 pub use group::{AffineGroup, PointGroupMap};

@@ -5,7 +5,8 @@
 #![allow(clippy::float_cmp)] // exact comparisons are the point of these tests
 
 use proptest::prelude::*;
-use symcrys_next::{CellParameters, Error, Lattice, Matrix};
+use symcrys_next::crystal_classes::CellParameters;
+use symcrys_next::{Error, Lattice, Matrix};
 
 /// Angles come from the platform's `atan2` (GUIDE.md §10): two computations of one angle agree
 /// within this many degrees.
@@ -30,7 +31,7 @@ fn flatness(p: &CellParameters) -> f64 {
 /// cross products over the volume; and angles as `atan2` of the cross and the dot product of
 /// Cartesian vectors.
 mod plain {
-    use symcrys_next::CellParameters;
+    use symcrys_next::crystal_classes::CellParameters;
 
     pub fn basis(p: &CellParameters) -> [[f64; 3]; 3] {
         let [ca, cb, cg] = [p.alpha, p.beta, p.gamma].map(|x| x.to_radians().cos());

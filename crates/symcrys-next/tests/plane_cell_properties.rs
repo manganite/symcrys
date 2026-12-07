@@ -5,8 +5,8 @@
 //! highest order.
 
 use proptest::prelude::*;
-use symcrys_next::plane_point_groups::{PlaneCrystalSystem, PlanePointGroup};
-use symcrys_next::{CatalogueKey, CellAngle, CellParameter, CellRestrictions, PlaneCellParameters};
+use symcrys_next::plane_point_groups::{PlaneCellParameters, PlaneCrystalSystem, PlanePointGroup};
+use symcrys_next::{CatalogueKey, CellAngle, CellParameter, CellRestrictions};
 
 const SYSTEMS: [PlaneCrystalSystem; 4] = [
     PlaneCrystalSystem::Oblique,
@@ -73,7 +73,7 @@ fn cell(r: &CellRestrictions, a: f64, b: f64, gamma: f64) -> PlaneCellParameters
 fn the_parameters_to_be_determined_are_those_no_restriction_gives() {
     use CellParameter::{A, B, Gamma};
     for s in SYSTEMS {
-        let r = s.cell_restrictions();
+        let r = holohedry(s).default_setting().cell_restrictions();
         let mut given: Vec<CellParameter> =
             r.equal.iter().flat_map(|set| set[1..].to_vec()).collect();
         given.extend(r.fixed_angles.iter().map(|&(p, _)| CellParameter::from(p)));
@@ -98,7 +98,7 @@ proptest! {
         gamma in 90.0_f64..150.0,
     ) {
         for s in SYSTEMS {
-            let r = s.cell_restrictions();
+            let r = holohedry(s).default_setting().cell_restrictions();
             prop_assert!(kept(s, &cell(&r, a, b, gamma)), "{s:?}");
         }
     }
@@ -110,7 +110,7 @@ proptest! {
         shift in 2.0_f64..20.0,
     ) {
         for s in SYSTEMS {
-            let r = s.cell_restrictions();
+            let r = holohedry(s).default_setting().cell_restrictions();
             let base = cell(&r, a, a * ratio, 100.0);
             if !r.equal.is_empty() {
                 let broken = PlaneCellParameters { b: a * ratio, ..base };

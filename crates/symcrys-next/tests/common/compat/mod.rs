@@ -17,12 +17,12 @@ use std::str::FromStr;
 
 use serde_json::{Value, json};
 use symcrys_next::crystal_classes::{
-    CrystalClass, CrystalFamily, CrystalSystem, LatticeAxes, LatticeSystem,
+    CrystalClass, CrystalFamily, CrystalSystem, LatticeAxes, LatticeSystem, UniqueAxis,
 };
 use symcrys_next::magnetic_point_groups::MagneticPointGroup;
 use symcrys_next::{
     AffineOp, CartesianGroup, CartesianOp, CatalogueKey, CoordinateChange, Error, Matrix,
-    NonMagnetic, Rational, Setting, TimeReversal, Tolerance, ToleranceKind, UniqueAxis, Vector,
+    NonMagnetic, Rational, Setting, TimeReversal, Tolerance, ToleranceKind, Vector,
 };
 
 /// What the crate answers to the input of a pin.

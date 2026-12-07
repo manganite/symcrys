@@ -6,8 +6,8 @@
 
 mod common;
 
-use symcrys_next::crystal_classes::{CrystalClass, CrystalSystem, LatticeAxes};
-use symcrys_next::{CatalogueKey, Matrix, UniqueAxis};
+use symcrys_next::crystal_classes::{CrystalClass, CrystalSystem, LatticeAxes, UniqueAxis};
+use symcrys_next::{CatalogueKey, Matrix};
 
 /// The class of a short symbol, which must be the key of one.
 fn class(symbol: &str) -> CrystalClass {
