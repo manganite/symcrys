@@ -7,6 +7,8 @@
 //! translations, its translation along a in [0, 1). Its coordinates along b are not taken modulo
 //! anything: a frieze is no lattice along b.
 
+mod symbols;
+
 use super::affine_group::{self, AffineGroupKey, AffineSetting};
 use super::{Cache, CatalogueKey, PlaneCrystalSystem, PlanePointGroup, Setting, sealed, select};
 use crate::error::Result;

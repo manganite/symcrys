@@ -17,6 +17,7 @@ use crate::catalogue::{
     BlackWhitePointGroup, CatalogueKey, CrystalClass, MagneticPointGroup, Setting,
 };
 use crate::error::{Error, Result};
+use crate::notation::symbols::SymbolFamily;
 
 /// A symbol in the spelling of the crate, without spaces: the overbar as `-` before its digit (also
 /// written as `−`, a hyphen, a combining overbar, macron or overline after the digit, `bar3`,
@@ -176,7 +177,7 @@ impl Index {
         };
         for &g in groups {
             let key = g.to_string();
-            for (i, s) in g.symbols().settings.iter().enumerate() {
+            for (i, s) in SymbolFamily::symbols(g).settings.iter().enumerate() {
                 let mut names: Vec<String> = [&s.short, &s.full, &s.rule]
                     .iter()
                     .map(|x| x.replace(' ', ""))

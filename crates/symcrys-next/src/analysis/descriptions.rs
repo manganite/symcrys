@@ -14,7 +14,6 @@ use crate::op::{PointOp, TimeReversal};
 
 mod plane;
 
-pub(crate) use plane::describe_plane;
 pub use plane::{AffineOperationDescription, AffineOperationKind};
 
 /// The kind of a point operation (ITA 2016 Table 2.1.2.1, p. 145). In the plane an operation is

@@ -1,70 +1,16 @@
-//! The symbols of the frieze groups, written from their operations and read back.
+//! Reading the symbols of the frieze groups.
 //!
 //! A symbol of a frieze group (ITC Vol. E § 1.2.4 and Table 1.2.4.1(b), pp. 7–8) is the lattice
 //! letter `p`, then the highest order of a rotation and one character for each of the directions
-//! \[10\] and \[01\]: `m` where a reflection has its line normal to it, `g` where only a glide
-//! reflection has, `1` otherwise. The group without symmetry, `p1`, has one entry after the
-//! lattice letter. The symbols are those of Table 1.2.17.1 (p. 22). Vol. E prints the
-//! lattice letter as a script 𝓅; it is written `p`, and the symbol `pa2mg` of Table 1.2.6.4, which
-//! names the setting (ab) by the subscript a, is read as the same group.
+//! \[10\] and \[01\]; the group without symmetry, `p1`, has one entry after the lattice letter.
+//! Vol. E prints the lattice letter as a script 𝓅; it is written `p`, and the symbol `pa2mg` of
+//! Table 1.2.6.4, which names the setting (ab) by the subscript a, is read as the same group.
 
-use std::fmt;
 use std::str::FromStr;
 
-use super::plane::character;
 use super::reading::compact;
-use crate::analysis::classification::classify;
-use crate::catalogue::{Cache, CatalogueKey, FriezeGroup, Setting};
+use crate::catalogue::{CatalogueKey, FriezeGroup, Setting};
 use crate::error::{Error, Result};
-use crate::lattice::Uvw;
-
-static SYMBOLS: Cache<FriezeGroup, Box<str>> = Cache::new();
-
-fn symbol(group: FriezeGroup) -> Box<str> {
-    let operations = group.default_setting().operations();
-    if operations.len() == 1 {
-        return "p1".into();
-    }
-    let rotation = operations
-        .iter()
-        .filter(|op| op.linear_part().det() == Ok(1))
-        .map(|op| {
-            classify(op.linear_part())
-                .expect("a rotation of a frieze group is crystallographic")
-                .n
-        })
-        .max()
-        .unwrap_or(1);
-    let mut out = String::from("p");
-    out.push(char::from_digit(u32::from(rotation), 10).expect("an order below 10"));
-    out.push(character(operations, &[Uvw([1, 0])]));
-    out.push(character(operations, &[Uvw([0, 1])]));
-    out.into()
-}
-
-impl Setting<FriezeGroup> {
-    /// The Hermann–Mauguin symbol of the group in this setting, as ITC Vol. E prints it in the
-    /// setting (ab) (`p11g`, `p2mg`), the script lattice letter written `p`: computed from the
-    /// operations.
-    ///
-    /// ```
-    /// use symcrys_next::frieze_groups::FriezeGroup;
-    ///
-    /// assert_eq!(FriezeGroup::P2mg.default_setting().symbol(), "p2mg");
-    /// assert_eq!(FriezeGroup::P1.default_setting().symbol(), "p1");
-    /// ```
-    #[must_use]
-    pub fn symbol(self) -> &'static str {
-        SYMBOLS.get(self.key(), symbol)
-    }
-}
-
-impl fmt::Display for FriezeGroup {
-    /// The symbol of the group, `p11g`.
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.default_setting().symbol())
-    }
-}
 
 const EXPECTED: &str = "the symbol of a frieze group in the setting (ab): the lattice letter p, \
                         or pa, then the rotation and the characters of [10] and [01] (p1, p211, \

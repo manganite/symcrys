@@ -21,7 +21,8 @@ use crate::group::translations::TranslationLattice;
 use std::convert::Infallible;
 use std::sync::OnceLock;
 
-use crate::analysis::elements::plane::{PlaneElement, elements, oriented_symbol};
+use super::{Symbol, oriented_symbol};
+use crate::analysis::elements::plane::{PlaneElement, elements};
 use crate::catalogue::{Cache, FriezeGroup, PlaneCrystalSystem, PlaneGroup, Setting};
 use crate::group::{AffineLaw, Group, action};
 use crate::lattice::Coordinates;
@@ -499,7 +500,14 @@ fn positions<S: PlaneSetting>(setting: S, first_points: &[&str]) -> Positions {
         positions.push(AffineWyckoffPosition {
             letter: letter(i),
             multiplicity: s.multiplicity,
-            site_symmetry: oriented_symbol(system, &linear).into(),
+            site_symmetry: oriented_symbol(
+                Symbol::Oriented {
+                    rotation_point: true,
+                    directions: system.symmetry_directions(),
+                },
+                &linear.iter().map(|w| *w.rows()).collect::<Vec<_>>(),
+            )
+            .into(),
             coordinates: sets
                 .coordinates(parametrization(&s.representative, t))
                 .into(),

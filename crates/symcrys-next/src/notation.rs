@@ -5,8 +5,9 @@ mod descriptions;
 mod forms;
 mod frieze;
 mod plane;
-mod point;
 mod reading;
+pub(crate) mod shubnikov;
+pub(crate) mod symbols;
 mod tensor;
 
 pub(crate) use reading::{Family, settings_named};
