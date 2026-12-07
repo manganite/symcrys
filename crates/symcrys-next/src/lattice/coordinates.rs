@@ -199,7 +199,8 @@ impl<const N: usize> FromStr for Coordinates<N> {
         let error = || Error::Parse {
             input: text.to_string(),
             expected: format!(
-                "{N} coordinates in the parameters {} separated by commas, such as {}",
+                "one coordinate for each of the parameters {}, separated by commas, each a sum \
+                 of terms in them and a constant, such as {}",
                 (0..N)
                     .map(letter)
                     .map(String::from)
@@ -291,6 +292,24 @@ mod tests {
         ] {
             assert!(bad.parse::<Coordinates<2>>().is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn a_coordinate_on_a_line_is_in_x_alone() {
+        for t in ["x", "-x+1/2", "2x-1/4", "0", "1/2"] {
+            let read: Coordinates<1> = t.parse().unwrap();
+            assert_eq!(read.to_string(), t);
+        }
+        let read: Coordinates<1> = "-x+1/2".parse().unwrap();
+        assert_eq!(read.linear, Matrix::new([[-1]]));
+        assert_eq!(read.constant, Vector::new([Rational::new(1, 2).unwrap()]));
+        for bad in ["y", "z", "x,y", "x+y", "", "x,"] {
+            assert!(bad.parse::<Coordinates<1>>().is_err(), "{bad}");
+        }
+        assert_eq!(
+            Coordinates::<1>::from_linear(Matrix::new([[-1]])).to_string(),
+            "-x"
+        );
     }
 
     #[test]

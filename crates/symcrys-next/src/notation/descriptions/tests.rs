@@ -1,10 +1,8 @@
-//! A Seitz symbol reads back as the description it was written from, a symbol of no operation of
-//! the dimension is refused, and a setting has the entries of its full symbol along its symmetry
-//! directions.
+//! A Seitz symbol reads back as the description it was written from, and a symbol of no
+//! operation of the dimension is refused.
 
 use super::*;
-use crate::analysis::descriptions::SymmetryPosition;
-use crate::catalogue::{CatalogueKey, CrystalClass, MagneticPointGroup, PlanePointGroup};
+use crate::catalogue::{CatalogueKey, MagneticPointGroup, PlanePointGroup};
 
 #[test]
 fn every_seitz_symbol_reads_back() {
@@ -46,36 +44,6 @@ fn every_seitz_symbol_reads_back() {
 }
 
 #[test]
-fn a_position_left_out_of_the_full_symbol_has_no_entry() {
-    let s = CrystalClass::_4.default_setting();
-    let positions = s.symmetry_directions();
-    assert_eq!(positions.len(), 3);
-    assert_eq!(positions[0].symbol, Some("4"));
-    assert_eq!((positions[1].symbol, positions[2].symbol), (None, None));
-    assert_eq!(
-        CrystalClass::_1.default_setting().symmetry_directions(),
-        &[] as &[SymmetryPosition<3>]
-    );
-    // In the plane the positions are those after the rotation point.
-    let p4 = PlanePointGroup::_4.default_setting().symmetry_directions();
-    assert_eq!(p4.len(), 2);
-    assert_eq!((p4[0].symbol, p4[1].symbol), (None, None));
-    let p3m1 = PlanePointGroup::_3M.default_setting().symmetry_directions();
-    assert_eq!((p3m1[0].symbol, p3m1[1].symbol), (Some("m"), Some("1")));
-    assert!(
-        p3m1[0]
-            .directions
-            .iter()
-            .all(|d| d.mirror && d.rotation == 1)
-    );
-    assert!(p3m1[1].directions.iter().all(|d| !d.mirror));
-    assert_eq!(
-        PlanePointGroup::_2.default_setting().symmetry_directions(),
-        &[]
-    );
-}
-
-#[test]
 fn every_seitz_symbol_of_the_plane_reads_back() {
     for &group in PlanePointGroup::ALL {
         for &s in group.settings() {
@@ -107,14 +75,21 @@ fn every_seitz_symbol_of_the_plane_reads_back() {
 
 #[test]
 fn a_seitz_symbol_of_a_line_is_one_of_its_operations() {
-    for good in [
-        "1",
-        "1'",
-        &describe_point(&Matrix::new([[-1]])).unwrap().to_string(),
-    ] {
-        assert!(good.parse::<OperationDescription<1>>().is_ok(), "{good}");
+    // On a line −1 is the reflection m_1, the normal [1] (docs/conventions.md, "One dimension").
+    assert_eq!(
+        "m_1".parse::<OperationDescription<1>>(),
+        Ok(describe_point(&Matrix::new([[-1]])).unwrap())
+    );
+    for good in ["1", "1'", "m_1", "m'_1"] {
+        assert_eq!(
+            good.parse::<OperationDescription<1>>()
+                .map(|d| d.to_string()),
+            Ok(good.to_string())
+        );
     }
-    for bad in ["2", "-1_1", "m", "3+", "m_2", "-3+_1"] {
+    for bad in [
+        "2", "-1", "-1'", "-1_1", "m", "m_-1", "m_2", "3+", "-3+_1", "m_10",
+    ] {
         assert!(bad.parse::<OperationDescription<1>>().is_err(), "{bad}");
     }
 }

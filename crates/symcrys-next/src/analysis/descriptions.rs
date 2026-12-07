@@ -52,8 +52,9 @@ pub enum Sense {
 
 /// A point operation described as ITA names it: kind, order, axis and sense, the data of its Seitz
 /// symbol (ITA 2016 § 1.4.2.2, pp. 51–53), whose text form `Display` writes (`3+_111`, `m_1-10`,
-/// `2'_001`; in the plane `4+`, `m_10`). `N` is the dimension: 3 for the point groups, 2 for the
-/// plane point groups and the linear parts of the plane groups.
+/// `2'_001`; in the plane `4+`, `m_10`; on a line `m_1`). `N` is the dimension: 3 for the point
+/// groups, 2 for the plane point groups and the linear parts of the plane and frieze groups, 1 on a
+/// line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub struct OperationDescription<const N: usize> {
@@ -162,9 +163,12 @@ pub struct SymmetryPosition<const N: usize> {
     /// The 1-based position among the sets of symmetry directions; in the plane the position after
     /// the rotation point.
     pub position: usize,
-    /// The entry of the full symbol at the position, with the primes of time reversal (`4'/m`); none
-    /// where the full symbol leaves the position out (positions 2 and 3 of the class 4, position 3
-    /// of 23, whose full symbol is `2 3`; both positions of the plane point group 4).
+    /// The entry of the Hermann–Mauguin symbol at the position, with the primes of time reversal
+    /// (`4'/m`), as the full symbol writes it in space and as the symbol along every set of
+    /// directions writes it in the plane, the `1`s that fix the orientation included (`m`, `1` of
+    /// the plane point group m, whose symbol is `1m1` along them); none where the symbol leaves the
+    /// position out (positions 2 and 3 of the class 4, position 3 of 23, whose full symbol is
+    /// `2 3`; both positions of the plane point group 4).
     pub symbol: Option<&'static str>,
     /// The directions of the position (ITA 2016 Table 2.1.3.1, p. 151; for rhombohedral axes
     /// `[111]` and `[1-10]`, `[01-1]`, `[-101]`), in printed order and with printed signs.
