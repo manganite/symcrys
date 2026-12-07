@@ -11,8 +11,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::cartesian::{CartesianGroup, CartesianOp, OrthogonalMatrix};
 use crate::catalogue::{
-    BlackWhitePointGroup, CrystalClass, CrystalFormType, Eigensymmetry, FriezeGroup,
-    MagneticPointGroup, PlaneCrystalFormType, PlaneGroup, PlanePointGroup, Setting,
+    BlackWhitePointGroup, CrystalClass, CrystalFormType, Eigensymmetry, FriezeGroup, LineGroup,
+    LinePointGroup, MagneticPointGroup, PlaneCrystalFormType, PlaneGroup, PlanePointGroup, Setting,
 };
 use crate::group::AffineGroup;
 use crate::lattice::{
@@ -73,6 +73,8 @@ text!(
     PlaneGroup,
     PlanePointGroup,
     FriezeGroup,
+    LinePointGroup,
+    LineGroup,
     CrystalFormType,
     PlaneCrystalFormType,
     Eigensymmetry,
@@ -257,7 +259,9 @@ setting!(
     MagneticPointGroup,
     PlaneGroup,
     PlanePointGroup,
-    FriezeGroup
+    FriezeGroup,
+    LinePointGroup,
+    LineGroup
 );
 
 impl Serialize for TensorRank {

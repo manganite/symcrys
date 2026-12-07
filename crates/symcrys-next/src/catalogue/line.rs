@@ -1,13 +1,15 @@
 //! The groups of one dimension (ITA 2016 § 2.1.3.16, p. 172): the 2 one-dimensional point groups,
 //! `1` and `m` ≡ `-1`, and the 2 line groups (one-dimensional space groups), `p1` and `pm` ≡ `p-1`,
-//! in the one setting each has; their operations from the selected generators of D. B. Litvin,
-//! _Magnetic Space Groups_ (2007), Table 3-1D, and the properties those operations decide.
+//! in the one setting each has: the point groups generated from their generators (ITA 2016
+//! § 2.1.3.16), the line groups from those of the point group of their symbol, which are the
+//! selected generators of D. B. Litvin, _Magnetic Space Groups_ (2007), Table 3-1D; and the
+//! properties those operations decide.
 //!
 //! One dimension has one crystal family, one crystal system and one Bravais lattice, which need
 //! no name (ITA 2016 § 2.1.3.16): the families have none. A line group is a group modulo the
 //! lattice ℤ of the integer translations, one operation per coset, its translation in [0, 1); its
-//! point group is the group of its linear parts. A point group in its setting is generated from the
-//! linear parts of the selected generators of the line group with the same symbol.
+//! point group is the group of its linear parts. A line group is built from the generators of the
+//! point group of its symbol, each with the translation 0, and the lattice ℤ.
 //!
 //! Every line of this file that names the dimension is data of the families of one dimension or
 //! binds them to the generic analyses: their symmetry direction, their operations and groups,
@@ -26,7 +28,7 @@ use crate::error::Result;
 use crate::group::translations::TranslationLattice;
 use crate::group::{Group, PointGroupMap, PointLaw};
 use crate::lattice::Uvw;
-use crate::math::{Matrix, Rational, Vector};
+use crate::math::{Matrix, Vector};
 use crate::op::{AffineOp, NonMagnetic, PointOp};
 use crate::tolerances::{LINE_GROUP_ORDER, LINE_POINT_GROUP_ORDER};
 
@@ -205,10 +207,7 @@ impl GroupEntry {
     fn new(key: LineGroup) -> Self {
         let selected: Box<[_]> = generators(point_group_of_symbol(key))
             .iter()
-            .map(|&w| {
-                AffineOp::new(Matrix::new(w), Vector::new([Rational::ZERO]), NonMagnetic)
-                    .expect(DATA)
-            })
+            .map(|&w| AffineOp::new(Matrix::new(w), Vector::zero(), NonMagnetic).expect(DATA))
             .collect();
         Self {
             settings: [key.default_setting()],

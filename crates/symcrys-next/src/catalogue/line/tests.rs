@@ -5,6 +5,7 @@
 use super::*;
 use crate::analysis::descriptions::OperationKind;
 use crate::error::Error;
+use crate::math::Rational;
 
 fn r(n: i64, d: i64) -> Rational {
     Rational::new(n, d).unwrap()
@@ -120,6 +121,11 @@ fn the_symbols_are_written_and_read_with_the_printed_spellings() {
     assert_eq!(LinePointGroup::M.to_string(), "m");
     assert_eq!(LineGroup::P1.to_string(), "p1");
     assert_eq!(LineGroup::Pm.to_string(), "pm");
+    // The full symbol spaces the lattice letter; that of a point group is its symbol.
+    assert_eq!(LineGroup::P1.default_setting().full_symbol(), "p 1");
+    assert_eq!(LineGroup::Pm.default_setting().full_symbol(), "p m");
+    assert_eq!(LinePointGroup::M.default_setting().full_symbol(), "m");
+    assert_eq!(LinePointGroup::_1.default_setting().full_symbol(), "1");
     for (text, key) in [
         ("1", LinePointGroup::_1),
         ("m", LinePointGroup::M),
