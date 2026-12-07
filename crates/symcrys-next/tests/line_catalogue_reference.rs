@@ -1,15 +1,17 @@
 //! The groups of one dimension are as print gives them: the point groups `1` and `m` ≡ `-1` and the
 //! line groups `p1` and `pm` ≡ `p-1` of ITA 2016 § 2.1.3.16 (p. 172), with the operations, point
 //! groups and positions of D. B. Litvin, _Magnetic Space Groups_ (2007), Table 3 - 1D: each
-//! operation as printed, each special position with its site symmetry and multiplicity, the general
-//! position as the orbit of a point.
+//! operation as printed and described as its symbol prints it, each special position with its site
+//! symmetry and multiplicity, the general position as the orbit of a point.
 
 mod common;
 
 use common::markdown::{Document, Section};
 use symcrys_next::line_groups::LineGroup;
 use symcrys_next::line_point_groups::LinePointGroup;
-use symcrys_next::{AffineGroup, AffineOp, CatalogueKey, Matrix, NonMagnetic, Rational, Vector};
+use symcrys_next::{
+    AffineGroup, AffineOp, AffineOperationKind, CatalogueKey, Matrix, NonMagnetic, Rational, Vector,
+};
 
 const LINE_GROUPS: &str = "references/litvin/magnetic-space-groups-2007-line-groups.md";
 
@@ -178,4 +180,69 @@ fn every_position_of_a_line_group_has_the_printed_site_symmetry_and_multiplicity
             );
         }
     }
+}
+
+/// What a printed symbol `1` or `m 0` says: the kind of the operation and the location of its
+/// symmetry element, the reflection point.
+fn printed_description(symbol: &str) -> (AffineOperationKind, Option<String>) {
+    match symbol.split_once(' ') {
+        None if symbol == "1" => (AffineOperationKind::Identity, None),
+        Some(("m", location)) => (AffineOperationKind::Reflection, Some(location.to_string())),
+        _ => panic!("no symbol of an operation of one dimension {symbol}"),
+    }
+}
+
+#[test]
+fn every_operation_of_a_line_group_is_described_as_its_symbol_prints_it() {
+    let document = document();
+    let mut compared = 0;
+    for &group in LineGroup::ALL {
+        let section = section(&document, group);
+        let table = &section.tables().unwrap()[0];
+        let printed: Vec<(AffineOperationKind, Option<String>)> = table
+            .column_cells("Symbol")
+            .unwrap()
+            .into_iter()
+            .map(printed_description)
+            .collect();
+        let described: Vec<(AffineOperationKind, Option<String>)> = group
+            .default_setting()
+            .describe_operations()
+            .iter()
+            .map(|d| {
+                assert_eq!(d.intrinsic_translation, None, "{group}");
+                assert_eq!(d.inversion_point, None, "{group}");
+                (d.kind, d.location.map(|l| l.to_string()))
+            })
+            .collect();
+        assert_eq!(described, printed, "{group}");
+        compared += printed.len();
+    }
+    assert_eq!(compared, 3);
+}
+
+#[test]
+fn an_operation_of_one_dimension_is_located_where_its_coset_member_is() {
+    // (m|w) reflects through w/2 (ITA 2016 § 2.1.3.16, p. 172: the reflection points of pm are 0
+    // and 1/2); (1|w) is the translation w.
+    let operation = |w: i64, t: Rational| {
+        AffineOp::new(Matrix::new([[w]]), Vector::new([t]), NonMagnetic).unwrap()
+    };
+    for (t, location) in [("1", "1/2"), ("1/2", "1/4"), ("-3", "-3/2"), ("0", "0")] {
+        let d = operation(-1, number(t)).describe().unwrap();
+        assert_eq!(d.kind, AffineOperationKind::Reflection, "(m|{t})");
+        assert_eq!(
+            d.location.map(|l| l.to_string()),
+            Some(location.to_string()),
+            "(m|{t})"
+        );
+        assert_eq!(d.translation, None, "(m|{t})");
+    }
+    let d = operation(1, number("2")).describe().unwrap();
+    assert_eq!(d.kind, AffineOperationKind::Translation);
+    assert_eq!(d.translation, Some(point(number("2"))));
+    assert_eq!(d.location, None);
+    let d = operation(1, number("0")).describe().unwrap();
+    assert_eq!(d.kind, AffineOperationKind::Identity);
+    assert_eq!(d.location, None);
 }

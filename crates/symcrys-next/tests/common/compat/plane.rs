@@ -359,7 +359,7 @@ fn description(d: &AffineOperationDescription<2>) -> Result<Value, Answer> {
     if let Some(axis) = d.linear.axis {
         v["axis"] = json!({ "lattice": axis.0 });
     }
-    if let Some(g) = d.glide {
+    if let Some(g) = d.intrinsic_translation {
         v["glide"] = rational(&g);
     }
     Ok(v)

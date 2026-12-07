@@ -5,10 +5,12 @@
 
 use super::point_group::{PointGroupKey, setting_with};
 use super::{CatalogueKey, Setting};
+use crate::analysis::AffineOperationDescription;
 use crate::group::translations::TranslationLattice;
 use crate::group::{AffineLaw, Group, Law, PointGroupMap};
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic, PointOp};
+use std::sync::OnceLock;
 
 pub(crate) mod sealed {
     use super::Setting;
@@ -20,24 +22,23 @@ pub(crate) mod sealed {
         /// The family of the point groups of its groups.
         type PointGroup: PointGroupKey;
 
-        /// The map of the operations of a setting onto its point group.
-        fn point_group_map_of(
-            setting: Setting<Self>,
-        ) -> &'static <Self::Operation as Operation>::PointGroupMap
+        /// What the catalogue derives for a setting: its generators, group, point-group map and
+        /// the descriptions of its operations.
+        fn affine_of(setting: Setting<Self>) -> &'static <Self::Operation as Operation>::Affine
         where
             Self::Operation: Operation;
     }
 
-    /// What an operation of a group with translations brings along: the map onto the point group
-    /// of its dimension.
+    /// What an operation of a group with translations brings along: what the catalogue derives
+    /// for a setting, of the dimension of the operation.
     pub trait Operation {
-        /// The map onto the point group, of the dimension of the operation.
-        type PointGroupMap: 'static;
+        /// What the catalogue derives for a setting, of the dimension of the operation.
+        type Affine: 'static;
     }
 }
 
 impl<const N: usize> sealed::Operation for AffineOp<N> {
-    type PointGroupMap = PointGroupMap<N>;
+    type Affine = AffineSetting<N>;
 }
 
 /// The key of a family of groups with translations: the plane groups, the frieze groups and the
@@ -60,7 +61,7 @@ impl<K: AffineGroupKey> Setting<K> {
     where
         K: AffineGroupKey<Operation = AffineOp<N>>,
     {
-        <K as sealed::Affine>::point_group_map_of(self)
+        &<K as sealed::Affine>::affine_of(self).point_group_map
     }
 
     /// The point group and its setting: the setting of the point group whose operations are the
@@ -95,8 +96,11 @@ impl<K: AffineGroupKey> Setting<K> {
 /// The operations of the catalogue have small entries.
 const DATA: &str = "the operations of a group of the catalogue have small entries";
 
-/// The generators of a setting of a group with translations and the group they generate.
-pub(crate) struct AffineSetting<const N: usize> {
+/// The generators of a setting of a group with translations, the group they generate, its map onto
+/// its point group and, on first use, the descriptions of its operations. Declared `pub` for the
+/// sealed trait that hands it out; it has no public path.
+#[derive(Debug)]
+pub struct AffineSetting<const N: usize> {
     /// The centring translations as operations (I, t), then the selected generators.
     pub(crate) generators: Box<[AffineOp<N>]>,
     /// The operations modulo the lattice: the general position, in ITA's order, then for each
@@ -104,6 +108,8 @@ pub(crate) struct AffineSetting<const N: usize> {
     pub(crate) group: Group<AffineLaw<N, NonMagnetic>>,
     /// The point group and the map of the operations onto it.
     pub(crate) point_group_map: PointGroupMap<N>,
+    /// The descriptions of the operations, computed on first use.
+    pub(crate) descriptions: OnceLock<Box<[AffineOperationDescription<N>]>>,
 }
 
 impl<const N: usize> AffineSetting<N> {
@@ -133,6 +139,7 @@ impl<const N: usize> AffineSetting<N> {
                 generators: selected.into(),
                 point_group_map: PointGroupMap::of(general.elements()),
                 group: general,
+                descriptions: OnceLock::new(),
             };
         }
         let shifts: Vec<_> = centring
@@ -151,6 +158,7 @@ impl<const N: usize> AffineSetting<N> {
             generators: shifts.into_iter().chain(selected.iter().copied()).collect(),
             point_group_map: PointGroupMap::of(group.elements()),
             group,
+            descriptions: OnceLock::new(),
         }
     }
 }

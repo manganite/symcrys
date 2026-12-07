@@ -262,7 +262,7 @@ fn find_classes(setting: Setting<PlaneGroup>) -> (Vec<RotationPoint>, Vec<LineCl
                     AffineOperationKind::Reflection | AffineOperationKind::GlideReflection => {
                         let direction = d.line_direction().expect("a reflection has a line").0;
                         let p = d.location.expect("a reflection has a line").constant;
-                        let g = d.glide.unwrap_or(Vector::zero());
+                        let g = d.intrinsic_translation.unwrap_or(Vector::zero());
                         // g = s·d, s modulo 1: a lattice translation along the line changes
                         // nothing.
                         let k = usize::from(direction[0] == 0);

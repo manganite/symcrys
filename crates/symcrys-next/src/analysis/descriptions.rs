@@ -6,15 +6,15 @@
 
 use super::classification::classify;
 use super::elements::{Element, direction, elements};
-use crate::catalogue::{Cache, PointGroupKey, Setting};
+use crate::catalogue::{Cache, CatalogueKey, PointGroupKey, Setting};
 use crate::lattice::Uvw;
 use crate::math::Matrix;
 use crate::notation::symbols::SymbolFamily;
 use crate::op::{PointOp, TimeReversal};
 
-mod plane;
+mod affine;
 
-pub use plane::{AffineOperationDescription, AffineOperationKind};
+pub use affine::{AffineOperationDescription, AffineOperationKind};
 
 /// The kind of a point operation (ITA 2016 Table 2.1.2.1, p. 145). In the plane an operation is
 /// the identity, a rotation or a reflection in a line: the inversion of the plane is the
@@ -272,6 +272,29 @@ pub(crate) mod family {
     use crate::notation::symbols::SymbolFamily;
     use crate::op::{PointOp, TimeReversal};
 
+    /// The operations whose settings are described, and how: a point operation by the data of its
+    /// Seitz symbol along the symmetry directions of its point group, an affine operation by the
+    /// general procedure of ITA. The family `K` is that of the setting.
+    pub trait Describe<K>: Sized {
+        /// The description of one operation.
+        type Description: 'static;
+
+        /// The descriptions of the operations of a setting.
+        fn descriptions(setting: Setting<K>) -> &'static [Self::Description];
+    }
+
+    impl<K, const N: usize, T> Describe<K> for PointOp<N, T>
+    where
+        K: Described<N> + PointGroupKey<Operation = Self>,
+        T: TimeReversal,
+    {
+        type Description = OperationDescription<N>;
+
+        fn descriptions(setting: Setting<K>) -> &'static [OperationDescription<N>] {
+            K::descriptions_of(setting)
+        }
+    }
+
     /// The families of point groups whose operations are described along their symmetry
     /// directions in dimension N: the crystal classes, the magnetic point groups and the plane
     /// point groups.
@@ -300,32 +323,47 @@ pub(crate) mod family {
     }
 }
 
-impl<K: PointGroupKey> Setting<K> {
-    /// The description of each operation, in the order of [`operations`](Self::operations): kind,
-    /// n, axis and sense, the data of its Seitz symbol, with its time reversal in a magnetic point
-    /// group. The axis is the symmetry direction of the setting along it (ITA 2016 Table 2.1.3.1,
-    /// p. 151), reversed where none of its components is positive; in the plane only a reflection
-    /// has one, the normal of its line (ITA 2016 Tables 1.4.2.4 and 1.4.2.5, p. 53). Asked of the
-    /// point groups of the catalogue: the crystal classes, the magnetic point groups and the plane
-    /// point groups.
+impl<K: CatalogueKey + crate::catalogue::sealed::Operations> Setting<K> {
+    /// The description of each operation, in the order of [`operations`](Self::operations).
+    ///
+    /// - **A point group** ([`PointGroupKey`]): an [`OperationDescription`], kind, n, axis and
+    ///   sense, the data of its Seitz symbol, with its time reversal in a magnetic point group. The
+    ///   axis is the symmetry direction of the setting along it (ITA 2016 Table 2.1.3.1, p. 151),
+    ///   reversed where none of its components is positive; in the plane only a reflection has
+    ///   one, the normal of its line (ITA 2016 Tables 1.4.2.4 and 1.4.2.5, p. 53).
+    /// - **A group with translations** ([`AffineGroupKey`](crate::AffineGroupKey)): an
+    ///   [`AffineOperationDescription`], what the operation is, the data of the Seitz symbol of its
+    ///   linear part, its intrinsic translation and the location of its symmetry element, as ITA's
+    ///   block "Symmetry operations" gives them (for the plane groups ITA 2016 Chapter 2.2,
+    ///   pp. 176–192, for a centred group both sets; for the frieze groups ITC Vol. E, Part 2,
+    ///   pp. 32–38: `2 0,0`, `m 1/4,y`, `g x,0`; for the line groups D. B. Litvin, _Magnetic
+    ///   Space Groups_ (2007), Table 3-1D: `m 0`).
     ///
     /// ```
     /// use symcrys_next::crystal_classes::CrystalClass;
+    /// use symcrys_next::frieze_groups::FriezeGroup;
     /// use symcrys_next::plane_point_groups::PlanePointGroup;
     ///
     /// let m3m = CrystalClass::MBar3M.default_setting().describe_operations();
     /// assert_eq!(m3m[4].to_string(), "3+_111");
     /// let p4mm = PlanePointGroup::_4Mm.default_setting().describe_operations();
     /// assert_eq!(p4mm[2].to_string(), "4+");
+    /// let p2mg = FriezeGroup::P2mg.default_setting().describe_operations();
+    /// assert_eq!(p2mg[2].location.unwrap().to_string(), "1/4,y");
+    /// assert_eq!(p2mg[3].location.unwrap().to_string(), "x,0");
     /// ```
     #[must_use]
-    pub fn describe_operations<const N: usize>(self) -> &'static [OperationDescription<N>]
+    pub fn describe_operations(
+        self,
+    ) -> &'static [<K::Operation as family::Describe<K>>::Description]
     where
-        K: family::Described<N>,
+        K::Operation: family::Describe<K>,
     {
-        K::descriptions_of(self)
+        <K::Operation as family::Describe<K>>::descriptions(self)
     }
+}
 
+impl<K: PointGroupKey> Setting<K> {
     /// Every position of the symmetry directions of the setting (ITA 2016 Table 2.1.3.1, p. 151),
     /// with the entry of the full symbol at it and the elements along each of its directions: the
     /// highest rotation n, the highest rotoinversion n̄ (n = 3, 4, 6) and whether a mirror is

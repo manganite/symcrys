@@ -204,6 +204,20 @@ the order of the further settings, are the crate's.
   rules are the crate's.
 - **One dimension.** The operation −1 is the reflection m ≡ 1̄ (ITA § 2.1.3.16, p. 172), with the
   normal [1]: its Seitz symbol is `m_1`, a rule of the crate, as print writes none on a line.
+- **Locations of operations with translations.** An operation (W, w) is described by the general
+  procedure of ITA (§ 1.2.2.4, pp. 15–17): its intrinsic translation w_g = (1/k)·Σ Wʲw over
+  j = 0, …, k − 1, k the order of W, and the location of its element, the points p with
+  (I − W)p = w − w_g; for a rotoinversion the inversion point, which (W, w) fixes, and the axis
+  through it, which (W², Ww + w) fixes. The location is that of the operation as given, not of
+  another member of its coset. It is written as coordinates in parameters: its directions are a
+  reduced echelon basis of shortest lattice vectors, the first non-zero component of each
+  positive, each the column of the parameter named after that component; its constant is the
+  point of the element whose coordinates are zero from the last backwards, as far as the element
+  allows. On a line and in the plane this is the text ITA prints (§ 2.1.3.16, p. 172; the plane
+  groups, pp. 176–192; ITC Vol. E, Part 2, pp. 32–38: `m 0`, `m x+1/2,-x`, `b 1/4,y`). In space
+  the element is the printed one and the text at times another: for the operation (13) of Ia3̄d
+  ITA prints `2(1/2,1/2,0) x,x-1/4,1/8` (ITA 2006 p. 715), the crate writes `x+1/4,x,1/8`, the
+  same line. The rule of writing is the crate's.
 
 ## Indices
 

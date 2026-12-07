@@ -368,6 +368,40 @@ pub(crate) fn to_rationals<const N: usize>(
     Ok(out)
 }
 
+/// The coprime integers along a non-zero vector of exact fractions, with the signs of its
+/// components: the shortest integer vector along it and in its sense.
+///
+/// # Errors
+///
+/// [`Error::ZeroVector`] for the zero vector; [`Error::Overflow`] where a component does not fit.
+pub(crate) fn primitive_integers<const N: usize>(
+    v: &[BigFraction; N],
+    operation: &'static str,
+) -> Result<[i64; N]> {
+    // The least common multiple of the denominators makes every component an integer.
+    let lcm = v.iter().fold(BigInt::from_i64(1), |l, x| {
+        let g = l.gcd(&x.den);
+        l.mul(&x.den.div_rem_euclid(&g).0)
+    });
+    let integers: Vec<BigInt> = v
+        .iter()
+        .map(|x| x.num.mul(&lcm.div_rem_euclid(&x.den).0))
+        .collect();
+    let g = integers.iter().fold(BigInt::from_i64(0), |g, x| g.gcd(x));
+    if g.is_zero() {
+        return Err(Error::ZeroVector { operation });
+    }
+    let mut out = [0; N];
+    for (o, x) in out.iter_mut().zip(&integers) {
+        *o = x
+            .div_rem_euclid(&g)
+            .0
+            .to_i64()
+            .ok_or(Error::Overflow { operation })?;
+    }
+    Ok(out)
+}
+
 /// m·v + t, exactly.
 ///
 /// # Errors

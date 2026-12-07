@@ -103,7 +103,7 @@ fn each_line_is_kept_by_a_reflection_with_its_glide() {
                         let description = shifted.describe().unwrap();
                         description.line_direction() == Some(d)
                             && description.location == Some(line.location)
-                            && description.glide == line.glide
+                            && description.intrinsic_translation == line.glide
                     })
                 })
             });

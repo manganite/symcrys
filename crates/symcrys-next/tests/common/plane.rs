@@ -46,7 +46,7 @@ pub fn record(d: &AffineOperationDescription<2>) -> Value {
     if let Some(axis) = d.linear.axis {
         v["axis"] = json!({ "lattice": axis.0 });
     }
-    if let Some(g) = d.glide {
+    if let Some(g) = d.intrinsic_translation {
         v["glide"] = numbers(&g);
     }
     v

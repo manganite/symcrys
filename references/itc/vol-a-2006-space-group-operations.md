@@ -1,0 +1,315 @@
+# ITA space-group tables: the general position and the symmetry operations of four space groups
+
+Source: _International Tables for Crystallography_, Vol. A, 5th edition (2006), ed. Th. Hahn, Part 7
+(space-group tables), for each of the space groups No. 62 Pnma, No. 136 P4_2/mnm, No. 194 P6_3/mmc
+and No. 230 Ia-3d: the line "Origin" and the block "Symmetry operations" of the first page of the
+group, and the first row of the block "Positions" (the general position, its coordinate triplets
+(1), (2), …) of the facing page. The printed page of each block is given with it. Each of the four
+groups is printed in one origin choice only. For Ia-3d the general position is the one printed,
+the coordinate triplets of the (0,0,0)+ set (the (1/2,1/2,1/2)+ set is printed only as the
+centring vector in the head of the block); its symmetry operations are printed on p. 715, the page
+that continues the group from p. 717, in a block "For (0,0,0)+ set" and a block
+"For (1/2,1/2,1/2)+ set". Transcribed 2026-12-07 from the page images; every entry checked
+against print, overbars and fractions included, and a second time against a fresh render.
+
+Symbols as defined in ITA § 11.1.2, pp. 810–811: `n+` / `n-` is a rotation by +360°/n / −360°/n,
+positive (counter-clockwise) when viewed along the axis in the direction of decreasing values of the
+parameter that describes it; for a rotoinversion, angle and sense refer to the pure rotation,
+followed by the inversion through the point after the semicolon. The number (n) of a symmetry
+operation is that of the coordinate triplet of the general position it maps x,y,z to; in the block
+"For (1/2,1/2,1/2)+ set" of Ia-3d, (n) is the operation (n) of the (0,0,0)+ set followed by the
+translation t(1/2,1/2,1/2).
+
+Transcription conventions: a leading minus sign on a letter or symbol is an overbar (`-x` for x̄,
+`-1` for 1̄, `-4+` for 4̄⁺, `-3` in an origin line for 3̄); a minus sign printed as such is written
+the same way and stands before a number (`-1/4`) or between two terms (`x-1/2`), where print has
+no overbar; superscripts `+` and `-` follow the number; fractions are written `a/b`; a subscript
+of a Hermann–Mauguin symbol is written after `_` (`P4_2/mnm`, `2_1`); a screw or glide vector in
+parentheses directly after its symbol, as printed (`4+(0,0,1/2)`, `n(1/2,0,1/2)`, `2(0,1/2,0)`);
+a pure translation `t(1/2,1/2,1/2)`. Each line of operations is `(n) symbol location`, the
+location as printed (axis or plane; for a rotoinversion also the inversion point after `; `).
+Coordinates are written as printed, terms in printed order, without spaces. In an origin line the
+positions of a site-symmetry symbol are separated by a space (`1 2_1 1` for print `12₁1`, `m m m` for `mmm`).
+
+## 62 — Pnma, pp. 298–299 (origin: the only one printed)
+
+Origin (p. 298): Origin at -1 on 1 2_1 1
+
+General position (p. 299):
+
+(1) x,y,z
+(2) -x+1/2,-y,z+1/2
+(3) -x,y+1/2,-z
+(4) x+1/2,-y+1/2,-z+1/2
+(5) -x,-y,-z
+(6) x+1/2,y,-z+1/2
+(7) x,-y+1/2,z
+(8) -x+1/2,y+1/2,z+1/2
+
+Symmetry operations (p. 298):
+
+(1) 1
+(2) 2(0,0,1/2) 1/4,0,z
+(3) 2(0,1/2,0) 0,y,0
+(4) 2(1/2,0,0) x,1/4,1/4
+(5) -1 0,0,0
+(6) a x,y,1/4
+(7) m x,1/4,z
+(8) n(0,1/2,1/2) 1/4,y,z
+
+## 136 — P4_2/mnm, pp. 468–469 (origin: the only one printed)
+
+Origin (p. 468): Origin at centre (m m m) at 2/m 1 2/m
+
+General position (p. 469):
+
+(1) x,y,z
+(2) -x,-y,z
+(3) -y+1/2,x+1/2,z+1/2
+(4) y+1/2,-x+1/2,z+1/2
+(5) -x+1/2,y+1/2,-z+1/2
+(6) x+1/2,-y+1/2,-z+1/2
+(7) y,x,-z
+(8) -y,-x,-z
+(9) -x,-y,-z
+(10) x,y,-z
+(11) y+1/2,-x+1/2,-z+1/2
+(12) -y+1/2,x+1/2,-z+1/2
+(13) x+1/2,-y+1/2,z+1/2
+(14) -x+1/2,y+1/2,z+1/2
+(15) -y,-x,z
+(16) y,x,z
+
+Symmetry operations (p. 468):
+
+(1) 1
+(2) 2 0,0,z
+(3) 4+(0,0,1/2) 0,1/2,z
+(4) 4-(0,0,1/2) 1/2,0,z
+(5) 2(0,1/2,0) 1/4,y,1/4
+(6) 2(1/2,0,0) x,1/4,1/4
+(7) 2 x,x,0
+(8) 2 x,-x,0
+(9) -1 0,0,0
+(10) m x,y,0
+(11) -4+ 1/2,0,z; 1/2,0,1/4
+(12) -4- 0,1/2,z; 0,1/2,1/4
+(13) n(1/2,0,1/2) x,1/4,z
+(14) n(0,1/2,1/2) 1/4,y,z
+(15) m x,-x,z
+(16) m x,x,z
+
+## 194 — P6_3/mmc, pp. 600–601 (origin: the only one printed)
+
+Origin (p. 600): Origin at centre (-3 m 1) at -3 2/m c
+
+General position (p. 601):
+
+(1) x,y,z
+(2) -y,x-y,z
+(3) -x+y,-x,z
+(4) -x,-y,z+1/2
+(5) y,-x+y,z+1/2
+(6) x-y,x,z+1/2
+(7) y,x,-z
+(8) x-y,-y,-z
+(9) -x,-x+y,-z
+(10) -y,-x,-z+1/2
+(11) -x+y,y,-z+1/2
+(12) x,x-y,-z+1/2
+(13) -x,-y,-z
+(14) y,-x+y,-z
+(15) x-y,x,-z
+(16) x,y,-z+1/2
+(17) -y,x-y,-z+1/2
+(18) -x+y,-x,-z+1/2
+(19) -y,-x,z
+(20) -x+y,y,z
+(21) x,x-y,z
+(22) y,x,z+1/2
+(23) x-y,-y,z+1/2
+(24) -x,-x+y,z+1/2
+
+Symmetry operations (p. 600):
+
+(1) 1
+(2) 3+ 0,0,z
+(3) 3- 0,0,z
+(4) 2(0,0,1/2) 0,0,z
+(5) 6-(0,0,1/2) 0,0,z
+(6) 6+(0,0,1/2) 0,0,z
+(7) 2 x,x,0
+(8) 2 x,0,0
+(9) 2 0,y,0
+(10) 2 x,-x,1/4
+(11) 2 x,2x,1/4
+(12) 2 2x,x,1/4
+(13) -1 0,0,0
+(14) -3+ 0,0,z; 0,0,0
+(15) -3- 0,0,z; 0,0,0
+(16) m x,y,1/4
+(17) -6- 0,0,z; 0,0,1/4
+(18) -6+ 0,0,z; 0,0,1/4
+(19) m x,-x,z
+(20) m x,2x,z
+(21) m 2x,x,z
+(22) c x,x,z
+(23) c x,0,z
+(24) c 0,y,z
+
+## 230 — Ia-3d, pp. 715–717 (origin: the only one printed)
+
+Origin (p. 716): Origin at centre (-3)
+
+General position (p. 717), coordinates of the (0,0,0)+ set:
+
+(1) x,y,z
+(2) -x+1/2,-y,z+1/2
+(3) -x,y+1/2,-z+1/2
+(4) x+1/2,-y+1/2,-z
+(5) z,x,y
+(6) z+1/2,-x+1/2,-y
+(7) -z+1/2,-x,y+1/2
+(8) -z,x+1/2,-y+1/2
+(9) y,z,x
+(10) -y,z+1/2,-x+1/2
+(11) y+1/2,-z+1/2,-x
+(12) -y+1/2,-z,x+1/2
+(13) y+3/4,x+1/4,-z+1/4
+(14) -y+3/4,-x+3/4,-z+3/4
+(15) y+1/4,-x+1/4,z+3/4
+(16) -y+1/4,x+3/4,z+1/4
+(17) x+3/4,z+1/4,-y+1/4
+(18) -x+1/4,z+3/4,y+1/4
+(19) -x+3/4,-z+3/4,-y+3/4
+(20) x+1/4,-z+1/4,y+3/4
+(21) z+3/4,y+1/4,-x+1/4
+(22) z+1/4,-y+1/4,x+3/4
+(23) -z+1/4,y+3/4,x+1/4
+(24) -z+3/4,-y+3/4,-x+3/4
+(25) -x,-y,-z
+(26) x+1/2,y,-z+1/2
+(27) x,-y+1/2,z+1/2
+(28) -x+1/2,y+1/2,z
+(29) -z,-x,-y
+(30) -z+1/2,x+1/2,y
+(31) z+1/2,x,-y+1/2
+(32) z,-x+1/2,y+1/2
+(33) -y,-z,-x
+(34) y,-z+1/2,x+1/2
+(35) -y+1/2,z+1/2,x
+(36) y+1/2,z,-x+1/2
+(37) -y+1/4,-x+3/4,z+3/4
+(38) y+1/4,x+1/4,z+1/4
+(39) -y+3/4,x+3/4,-z+1/4
+(40) y+3/4,-x+1/4,-z+3/4
+(41) -x+1/4,-z+3/4,y+3/4
+(42) x+3/4,-z+1/4,-y+3/4
+(43) x+1/4,z+1/4,y+1/4
+(44) -x+3/4,z+3/4,-y+1/4
+(45) -z+1/4,-y+3/4,x+3/4
+(46) -z+3/4,y+3/4,-x+1/4
+(47) z+3/4,-y+1/4,-x+3/4
+(48) z+1/4,y+1/4,x+1/4
+
+Symmetry operations (p. 715), for (0,0,0)+ set:
+
+(1) 1
+(2) 2(0,0,1/2) 1/4,0,z
+(3) 2(0,1/2,0) 0,y,1/4
+(4) 2(1/2,0,0) x,1/4,0
+(5) 3+ x,x,x
+(6) 3+ -x+1/2,x,-x
+(7) 3+ x+1/2,-x-1/2,-x
+(8) 3+ -x,-x+1/2,x
+(9) 3- x,x,x
+(10) 3-(-1/3,1/3,1/3) x+1/6,-x+1/6,-x
+(11) 3-(1/3,1/3,-1/3) -x+1/3,-x+1/6,x
+(12) 3-(1/3,-1/3,1/3) -x-1/6,x+1/3,-x
+(13) 2(1/2,1/2,0) x,x-1/4,1/8
+(14) 2 x,-x+3/4,3/8
+(15) 4-(0,0,3/4) 1/4,0,z
+(16) 4+(0,0,1/4) -1/4,1/2,z
+(17) 4-(3/4,0,0) x,1/4,0
+(18) 2(0,1/2,1/2) 1/8,y+1/4,y
+(19) 2 3/8,y+3/4,-y
+(20) 4+(1/4,0,0) x,-1/4,1/2
+(21) 4+(0,1/4,0) 1/2,y,-1/4
+(22) 2(1/2,0,1/2) x-1/4,1/8,x
+(23) 4-(0,3/4,0) 0,y,1/4
+(24) 2 -x+3/4,3/8,x
+(25) -1 0,0,0
+(26) a x,y,1/4
+(27) c x,1/4,z
+(28) b 1/4,y,z
+(29) -3+ x,x,x; 0,0,0
+(30) -3+ -x-1/2,x+1,-x; 0,1/2,1/2
+(31) -3+ x+1/2,-x+1/2,-x; 1/2,1/2,0
+(32) -3+ -x+1,-x+1/2,x; 1/2,0,1/2
+(33) -3- x,x,x; 0,0,0
+(34) -3- x+1/2,-x-1/2,-x; 0,0,1/2
+(35) -3- -x,-x+1/2,x; 0,1/2,0
+(36) -3- -x+1/2,x,-x; 1/2,0,0
+(37) d(-1/4,1/4,3/4) x+1/2,-x,z
+(38) d(1/4,1/4,1/4) x,x,z
+(39) -4- 0,3/4,z; 0,3/4,1/8
+(40) -4+ 1/2,-1/4,z; 1/2,-1/4,3/8
+(41) -4- x,0,3/4; 1/8,0,3/4
+(42) d(3/4,-1/4,1/4) x,y+1/2,-y
+(43) d(1/4,1/4,1/4) x,y,y
+(44) -4+ x,1/2,-1/4; 3/8,1/2,-1/4
+(45) -4+ -1/4,y,1/2; -1/4,3/8,1/2
+(46) d(1/4,3/4,-1/4) -x+1/2,y,x
+(47) -4- 3/4,y,0; 3/4,1/8,0
+(48) d(1/4,1/4,1/4) x,y,x
+
+Symmetry operations (p. 715), for (1/2,1/2,1/2)+ set:
+
+(1) t(1/2,1/2,1/2)
+(2) 2 0,1/4,z
+(3) 2 1/4,y,0
+(4) 2 x,0,1/4
+(5) 3+(1/2,1/2,1/2) x,x,x
+(6) 3+(1/6,-1/6,1/6) -x-1/6,x+1/3,-x
+(7) 3+(-1/6,1/6,1/6) x+1/6,-x+1/6,-x
+(8) 3+(1/6,1/6,-1/6) -x+1/3,-x+1/6,x
+(9) 3-(1/2,1/2,1/2) x,x,x
+(10) 3-(1/6,-1/6,-1/6) x+1/6,-x+1/6,-x
+(11) 3-(-1/6,-1/6,1/6) -x+1/3,-x+1/6,x
+(12) 3-(-1/6,1/6,-1/6) -x-1/6,x+1/3,-x
+(13) 2(1/2,1/2,0) x,x+1/4,3/8
+(14) 2 x,-x+1/4,1/8
+(15) 4-(0,0,1/4) 3/4,0,z
+(16) 4+(0,0,3/4) 1/4,1/2,z
+(17) 4-(1/4,0,0) x,3/4,0
+(18) 2(0,1/2,1/2) 3/8,y-1/4,y
+(19) 2 1/8,y+1/4,-y
+(20) 4+(3/4,0,0) x,1/4,1/2
+(21) 4+(0,3/4,0) 1/2,y,1/4
+(22) 2(1/2,0,1/2) x+1/4,3/8,x
+(23) 4-(0,1/4,0) 0,y,3/4
+(24) 2 -x+1/4,1/8,x
+(25) -1 1/4,1/4,1/4
+(26) b x,y,0
+(27) a x,0,z
+(28) c 0,y,z
+(29) -3+ x,x,x; 1/4,1/4,1/4
+(30) -3+ -x-1/2,x,-x; -1/4,-1/4,1/4
+(31) -3+ x-1/2,-x+1/2,-x; -1/4,1/4,-1/4
+(32) -3+ -x,-x-1/2,x; 1/4,-1/4,-1/4
+(33) -3- x,x,x; 1/4,1/4,1/4
+(34) -3- x+1/2,-x-1/2,-x; 1/4,-1/4,1/4
+(35) -3- -x,-x+1/2,x; -1/4,1/4,1/4
+(36) -3- -x+1/2,x,-x; 1/4,1/4,-1/4
+(37) d(1/4,-1/4,1/4) x+1/2,-x,z
+(38) d(3/4,3/4,3/4) x,x,z
+(39) -4- 0,1/4,z; 0,1/4,3/8
+(40) -4+ 1/2,1/4,z; 1/2,1/4,1/8
+(41) -4- x,0,1/4; 3/8,0,1/4
+(42) d(1/4,1/4,-1/4) x,y+1/2,-y
+(43) d(3/4,3/4,3/4) x,y,y
+(44) -4+ x,1/2,1/4; 1/8,1/2,1/4
+(45) -4+ 1/4,y,1/2; 1/4,1/8,1/2
+(46) d(-1/4,1/4,1/4) -x+1/2,y,x
+(47) -4- 1/4,y,0; 1/4,3/8,0
+(48) d(3/4,3/4,3/4) x,y,x

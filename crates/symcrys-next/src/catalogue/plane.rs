@@ -25,7 +25,7 @@ use super::point_group::{
 use super::{Cache, CatalogueKey, Setting, sealed, select};
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
-use crate::group::{AffineLaw, Group, PointGroupMap, PointLaw};
+use crate::group::{AffineLaw, Group, PointLaw};
 use crate::lattice::PlaneBravaisLattice;
 use crate::math::{Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic, PointOp};
@@ -96,8 +96,8 @@ impl sealed::Operations for PlaneGroup {
 impl affine_group::sealed::Affine for PlaneGroup {
     type PointGroup = PlanePointGroup;
 
-    fn point_group_map_of(setting: Setting<Self>) -> &'static PointGroupMap<2> {
-        &setting.entry().affine.point_group_map
+    fn affine_of(setting: Setting<Self>) -> &'static AffineSetting<2> {
+        &setting.entry().affine
     }
 }
 

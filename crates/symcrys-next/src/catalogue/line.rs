@@ -26,7 +26,7 @@ use crate::analysis::descriptions::{DescriptionFamily, SettingDescriptions};
 use crate::analysis::wyckoff::{Conventions, Family, Frame, Symbol, WyckoffPosition};
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
-use crate::group::{Group, PointGroupMap, PointLaw};
+use crate::group::{Group, PointLaw};
 use crate::lattice::Uvw;
 use crate::math::{Matrix, Vector};
 use crate::op::{AffineOp, NonMagnetic, PointOp};
@@ -119,8 +119,8 @@ impl sealed::Operations for LineGroup {
 impl affine_group::sealed::Affine for LineGroup {
     type PointGroup = LinePointGroup;
 
-    fn point_group_map_of(setting: Setting<Self>) -> &'static PointGroupMap<1> {
-        &setting.key.entry().affine.point_group_map
+    fn affine_of(setting: Setting<Self>) -> &'static AffineSetting<1> {
+        &setting.key.entry().affine
     }
 }
 
