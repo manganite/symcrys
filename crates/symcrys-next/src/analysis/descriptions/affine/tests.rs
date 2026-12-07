@@ -452,3 +452,22 @@ fn a_location_of_space_that_does_not_fit_is_an_overflow_and_one_that_fits_is_giv
     assert_eq!(d.intrinsic_translation, Some(Vector::new([half; 3])));
     assert_eq!(d.location.unwrap().to_string(), "x,x,x");
 }
+
+#[test]
+fn an_operation_of_space_without_a_setting_has_the_axis_of_its_own() {
+    // z, −x, −y and −z, −x, y: ITA 2016 Table 1.4.2.1 (p. 52) prints 3+_{-11-1} and 3+_{1-1-1}
+    // along the symmetry directions of the cube; without them the axis has its first non-zero
+    // component positive, so the first is 3− about [1-11], the second as printed.
+    let space = |w: [[i64; 3]; 3]| {
+        AffineOp::new(
+            Matrix::new(w),
+            Vector::new([Rational::ZERO; 3]),
+            NonMagnetic,
+        )
+        .unwrap()
+    };
+    let d = describe_affine(&space([[0, 0, 1], [-1, 0, 0], [0, -1, 0]])).unwrap();
+    assert_eq!(d.linear.to_string(), "3-_1-11");
+    let d = describe_affine(&space([[0, 0, -1], [-1, 0, 0], [0, 1, 0]])).unwrap();
+    assert_eq!(d.linear.to_string(), "3+_1-1-1");
+}

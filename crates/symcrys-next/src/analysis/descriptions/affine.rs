@@ -5,18 +5,18 @@
 //! § 2.1.3.9, pp. 160–161; for the frieze groups ITC Vol. E, Part 2, pp. 32–38). Exact, in the
 //! basis of the setting.
 
-use super::family::Describe;
+use super::family::{Describe, Described};
 use super::{OperationDescription, OperationKind, describe_point};
-use crate::catalogue::Setting;
 use crate::catalogue::affine_group::AffineGroupKey;
 use crate::catalogue::affine_group::sealed::Affine;
+use crate::catalogue::{PointGroupKey, Setting};
 use crate::error::Result;
 use crate::group::AffineGroup;
 use crate::lattice::{Coordinates, Uvw};
-use crate::math::exact::{self, BigFraction};
+use crate::math::exact::{self, BigFraction, Equation};
 use crate::math::wide::BigInt;
 use crate::math::{Matrix, Rational, Vector};
-use crate::op::AffineOp;
+use crate::op::{AffineOp, PointOp};
 
 /// The kind of an operation with a translation part, as ITA names the symmetry operations (ITA
 /// 2016 Table 2.1.2.1, p. 145): the identity, a translation, a rotation, a screw rotation, the
@@ -69,7 +69,14 @@ pub struct AffineOperationDescription<const N: usize> {
     /// its coset is a rotation axis or a mirror.
     pub kind: AffineOperationKind,
     /// The linear part W described as a point operation: its n, sense and axis, the R of the Seitz
-    /// symbol {R|w} (ITA 2016 Tables 1.4.2.1–1.4.2.5, pp. 52–53).
+    /// symbol {R|w}. For an operation of a setting it is the description the setting of the point
+    /// group gives, along its symmetry directions, the Seitz symbol ITA prints (ITA 2016 Tables
+    /// 1.4.2.1–1.4.2.5, pp. 52–53). An operation described without a setting
+    /// ([`AffineOp::describe`], [`AffineGroup::describe_operations`]) has the axis or normal of
+    /// its own, the shortest integer vector along it with its first non-zero component positive,
+    /// and the sense about it: in the plane the printed Seitz symbol, in space at times the
+    /// opposite axis and sense (`z,-x,-y` is `3-_1-11`, ITA prints `3+_-11-1` along the symmetry
+    /// direction [-1,1,-1]; `docs/conventions.md`, "Axes of operations").
     pub linear: OperationDescription<N>,
     /// For a translation, the translation vector w; none otherwise.
     pub translation: Option<Vector<Rational, N>>,
@@ -77,7 +84,7 @@ pub struct AffineOperationDescription<const N: usize> {
     /// `b 1/4,y`, `m x+1/2,-x`, `m x+1/2,-x,z`): the points p with (I − W)p = w − `w_g`, `w_g` the
     /// [`intrinsic_translation`](Self::intrinsic_translation); for a rotoinversion its axis, the
     /// line through its [`inversion_point`](Self::inversion_point) fixed by W²; none for the
-    /// identity and a translation. Its directions are the shortest lattice vectors of a reduced
+    /// identity and a translation. Its directions are the shortest integer vectors of a reduced
     /// echelon basis, the first non-zero component of each positive, each the column of the
     /// parameter named after that component; its constant the point of the element whose
     /// coordinates are zero from the last backwards, as far as the element allows: on a line of
@@ -95,7 +102,7 @@ pub struct AffineOperationDescription<const N: usize> {
 
 impl<const N: usize> AffineOperationDescription<N> {
     /// The direction of the line of a reflection or glide reflection of the plane: the shortest
-    /// lattice vector along it, its first non-zero component positive, the non-zero column of the
+    /// integer vector along it, its first non-zero component positive, the non-zero column of the
     /// location; none for the other kinds and where the location is no line.
     #[must_use]
     pub fn line_direction(&self) -> Option<Uvw<N>> {
@@ -132,47 +139,8 @@ fn combination<const N: usize>(d: i64, f: i64, w: &Matrix<i64, N>) -> exact::Row
     })
 }
 
-/// One equation a·x = b of a linear system in exact fractions.
-type Equation<const N: usize> = ([BigFraction; N], BigFraction);
-
-/// The reduced row echelon form of a linear system, each pivot 1, its zero equations left out, and
-/// the columns of the pivots; none where the system has no solution.
-fn reduced<const N: usize>(
-    mut equations: Vec<Equation<N>>,
-) -> Option<(Vec<Equation<N>>, Vec<usize>)> {
-    let mut pivots = Vec::new();
-    let mut row = 0;
-    for column in 0..N {
-        let Some(p) = (row..equations.len()).find(|&i| !equations[i].0[column].is_zero()) else {
-            continue;
-        };
-        equations.swap(row, p);
-        let pivot = equations[row].0[column].clone();
-        let scale = |x: &BigFraction| x.div(&pivot).expect("a pivot is not zero");
-        let normal = (
-            equations[row].0.each_ref().map(scale),
-            scale(&equations[row].1),
-        );
-        for (i, equation) in equations.iter_mut().enumerate() {
-            if i != row && !equation.0[column].is_zero() {
-                let f = equation.0[column].clone();
-                equation.0 = std::array::from_fn(|j| equation.0[j].sub(&f.mul(&normal.0[j])));
-                equation.1 = equation.1.sub(&f.mul(&normal.1));
-            }
-        }
-        equations[row] = normal;
-        pivots.push(column);
-        row += 1;
-    }
-    if equations[row..].iter().any(|e| !e.1.is_zero()) {
-        return None;
-    }
-    equations.truncate(row);
-    Some((equations, pivots))
-}
-
 /// The set of the points x with a·x = t, written as the location of a symmetry element: its
-/// directions the shortest lattice vectors of the reduced echelon basis of the solutions of
+/// directions the shortest integer vectors of the reduced echelon basis of the solutions of
 /// a·x = 0, the first non-zero component of each positive, each in the column of its first
 /// non-zero component; its constant the solution whose coordinates are zero from the last
 /// backwards, as far as the set allows.
@@ -182,31 +150,13 @@ fn reduced<const N: usize>(
 /// [`Error::Overflow`] where a direction or the constant does not fit.
 fn fixed_set<const N: usize>(a: &exact::Rows<N>, t: &[BigFraction; N]) -> Result<Coordinates<N>> {
     let system: Vec<Equation<N>> = a.iter().cloned().zip(t.iter().cloned()).collect();
-    let (equations, pivots) = reduced(system)
+    let (equations, _) = exact::reduced(system)
         .expect("the fixed set of an operation of the general procedure is not empty");
-    // A solution of a·x = 0 for each free column, then their reduced echelon form, so that each
-    // direction has its own first non-zero component.
-    let free: Vec<Equation<N>> = (0..N)
-        .filter(|c| !pivots.contains(c))
-        .map(|c| {
-            let mut v: [BigFraction; N] = std::array::from_fn(|_| integer(0));
-            v[c] = integer(1);
-            for (equation, &p) in equations.iter().zip(&pivots) {
-                v[p] = integer(0).sub(&equation.0[c]);
-            }
-            (v, integer(0))
-        })
-        .collect();
+    // The directions: the reduced echelon form of a basis of the solutions of a·x = 0, so that
+    // each has its own first non-zero component, the column of its parameter.
+    let (directions, pivots) = exact::primitive_echelon(&exact::nullspace(a), OPERATION)?;
     let mut linear = [[0; N]; N];
-    for direction in reduced(free)
-        .expect("a homogeneous system has a solution")
-        .0
-    {
-        let d = exact::primitive_integers(&direction.0, OPERATION)?;
-        let first = d
-            .iter()
-            .position(|&x| x != 0)
-            .expect("a direction is not zero");
+    for (d, first) in directions.into_iter().zip(pivots) {
         for (row, x) in linear.iter_mut().zip(d) {
             row[first] = x;
         }
@@ -224,7 +174,7 @@ fn fixed_set<const N: usize>(a: &exact::Rows<N>, t: &[BigFraction; N]) -> Result
         candidate.push((row, integer(0)));
         // An equation x_i = 0 that depends on those before either adds nothing or contradicts
         // them; one that does not keeps the system solvable and fixes one more parameter.
-        if let Some((next, _)) = reduced(candidate)
+        if let Some((next, _)) = exact::reduced(candidate)
             && next.len() > constrained.len()
         {
             constrained = next;
@@ -330,20 +280,30 @@ pub(crate) fn describe_affine<const N: usize>(
 
 const DATA: &str = "an operation of the catalogue is crystallographic and has small entries";
 
+/// The operations of a setting of a group with translations are described as
+/// [`describe_affine`] describes them, their linear parts as the setting of the point group
+/// describes them, along its symmetry directions: in space the sign of an axis is that of the
+/// Seitz symbol of ITA only along the symmetry directions of a setting.
 impl<K, const N: usize> Describe<K> for AffineOp<N>
 where
     K: AffineGroupKey<Operation = Self>,
+    K::PointGroup: Described<N> + PointGroupKey<Operation = PointOp<N>>,
 {
     type Description = AffineOperationDescription<N>;
 
     fn descriptions(setting: Setting<K>) -> &'static [AffineOperationDescription<N>] {
         let affine = <K as Affine>::affine_of(setting);
         affine.descriptions.get_or_init(|| {
+            let linear = K::PointGroup::descriptions_of(setting.point_group());
             affine
                 .group
                 .elements()
                 .iter()
-                .map(|op| describe_affine(op).expect(DATA))
+                .zip(affine.point_group_map.correspondence())
+                .map(|(op, &j)| AffineOperationDescription {
+                    linear: linear[j],
+                    ..describe_affine(op).expect(DATA)
+                })
                 .collect()
         })
     }
@@ -351,7 +311,8 @@ where
 
 impl<const N: usize> AffineOp<N> {
     /// What the operation is, as [`describe_operations`](Setting::describe_operations) describes
-    /// each operation of a group of the catalogue: any operation in the basis of a lattice, for
+    /// each operation of a group of the catalogue, its linear part without a setting
+    /// ([`linear`](AffineOperationDescription::linear)): any operation in the basis of a lattice, for
     /// instance a product of operations, an operation shifted by a lattice translation, or one of
     /// a site-symmetry group (`(W, w + t)`). The translation is taken as it is, not modulo the
     /// lattice: `x+1,y` is a translation, not the identity.
@@ -389,7 +350,7 @@ impl<const N: usize> AffineOp<N> {
 impl<const N: usize> AffineGroup<N> {
     /// The description of each element, in the order of
     /// [`reduced_operations`](AffineGroup::reduced_operations), as [`AffineOp::describe`] gives
-    /// it.
+    /// it, without a setting.
     ///
     /// # Errors
     ///

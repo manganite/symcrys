@@ -268,13 +268,19 @@ fn same_set(a: &Coordinates<3>, b: &Coordinates<3>) -> bool {
 }
 
 /// The sense of the printed symbol about the axis of the linear part: print gives it about the
-/// direction of its parameter (ITA 2006 § 11.1.2, p. 811), which is the axis or its reverse.
+/// direction of its parameter (ITA 2006 § 11.1.2, p. 811), which is the axis or its reverse. An
+/// operation described without a setting has the axis whose first non-zero component is positive
+/// (`docs/conventions.md`, "Lattice operations without a setting").
 fn sense_about_axis(entry: &Printed, description: &AffineOperationDescription<3>) -> Option<Sense> {
     let sense = entry.sense?;
     let location = entry.location.as_ref().expect("an axis is printed");
     let along = directions(location);
     assert_eq!(along.len(), 1, "an axis: {location}");
     let axis = description.linear.axis.expect("an axis of n = 3, 4, 6");
+    assert!(
+        axis.0.iter().find(|&&x| x != 0).is_some_and(|&x| x > 0),
+        "the axis {axis:?} of an operation without a setting"
+    );
     let axis: Vector<Rational, 3> = Vector::new(axis.0.map(integer));
     let reversed = axis.map(|x| -x);
     if along[0] == axis {

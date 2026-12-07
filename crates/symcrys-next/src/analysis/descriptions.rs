@@ -66,7 +66,11 @@ pub struct OperationDescription<const N: usize> {
     /// direction along it (ITA 2016 Table 2.1.3.1, p. 151; for a monoclinic setting a, b or c, as
     /// [`Setting::symmetry_directions`] gives them), reversed where none of
     /// its components is positive, which gives the subscript of every printed Seitz symbol (Tables
-    /// 1.4.2.1–1.4.2.3, p. 52); none for the identity and the inversion.
+    /// 1.4.2.1–1.4.2.3, p. 52); none for the identity and the inversion. An operation described
+    /// without a setting ([`AffineOp::describe`](crate::AffineOp::describe)) has no symmetry
+    /// directions: its axis is the shortest integer vector along it with its first non-zero
+    /// component positive, in space at times the opposite of the printed one (`z,-x,-y` is
+    /// `3-_1-11`, printed `3+_-11-1`).
     ///
     /// In the plane only a reflection has one: the normal of its line, the symmetry direction
     /// along it as above, which is the shortest lattice vector along the image of W − I with its
@@ -115,8 +119,8 @@ fn describe<const N: usize>(
 /// normal of [`classify`], its first non-zero component positive, and the sense about it. In the
 /// plane the normal is the subscript of the printed Seitz symbol (ITA 2016 Tables 1.4.2.4 and
 /// 1.4.2.5, p. 53). In space the printed axis is the symmetry direction along it with a positive
-/// component, which may be the opposite vector (−z, −x, y is 3⁺ about [-111] in ITA 2016 Table
-/// 1.4.2.1, p. 52, and here 3⁻ about [1-1-1]): a setting describes its operations along its
+/// component, which may be the opposite vector (z, −x, −y is 3⁺ about [-11-1] in ITA 2016 Table
+/// 1.4.2.1, p. 52, and here 3⁻ about [1-11]): a setting describes its operations along its
 /// symmetry directions (`describe`).
 ///
 /// # Errors

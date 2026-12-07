@@ -202,6 +202,15 @@ the order of the further settings, are the crate's.
   the order x, y, z, is positive, and the sense refers to it. A rotation of the plane has no axis:
   its sense is `+` where it turns x towards y, as a towards b in a lattice of the plane. These
   rules are the crate's.
+- **Lattice operations without a setting.** An operation in the basis of a lattice described
+  without a setting (an `AffineOp` of a caller, the operations of an `AffineGroup`) has no
+  symmetry directions to follow: its axis, or the normal of a reflection, is the shortest integer
+  vector along it with its first non-zero component positive, and the sense refers to it. In the
+  plane this is the printed Seitz symbol; in space it is at times the opposite axis and sense
+  (`z,-x,-y` is `3-_1-11`, where ITA prints `3+_-11-1` along the symmetry direction [-1,1,-1],
+  Table 1.4.2.1, p. 52). The operations of a setting of a group with translations take the
+  description of their linear parts from the setting of their point group. This rule is the
+  crate's.
 - **One dimension.** The operation −1 is the reflection m ≡ 1̄ (ITA § 2.1.3.16, p. 172), with the
   normal [1]: its Seitz symbol is `m_1`, a rule of the crate, as print writes none on a line.
 - **Locations of operations with translations.** An operation (W, w) is described by the general
@@ -210,7 +219,7 @@ the order of the further settings, are the crate's.
   (I − W)p = w − w_g; for a rotoinversion the inversion point, which (W, w) fixes, and the axis
   through it, which (W², Ww + w) fixes. The location is that of the operation as given, not of
   another member of its coset. It is written as coordinates in parameters: its directions are a
-  reduced echelon basis of shortest lattice vectors, the first non-zero component of each
+  reduced echelon basis of shortest integer vectors, the first non-zero component of each
   positive, each the column of the parameter named after that component; its constant is the
   point of the element whose coordinates are zero from the last backwards, as far as the element
   allows. On a line and in the plane this is the text ITA prints (§ 2.1.3.16, p. 172; the plane
