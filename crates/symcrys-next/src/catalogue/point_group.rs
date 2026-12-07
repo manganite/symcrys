@@ -8,6 +8,7 @@ use super::{CatalogueKey, Setting, sealed};
 use crate::analysis::classification::classify;
 use crate::analysis::descriptions::Sense;
 use crate::group::{Group, PointLaw};
+use crate::lattice::{CellRestrictions, restrictions_of};
 use crate::math::Matrix;
 use crate::op::{NonMagnetic, PointOp, TimeReversal};
 
@@ -21,6 +22,45 @@ use crate::op::{NonMagnetic, PointOp, TimeReversal};
 ///
 /// The trait is sealed: the families are those of the crate.
 pub trait PointGroupKey: CatalogueKey + sealed::Operations {}
+
+impl<K: PointGroupKey> Setting<K> {
+    /// The restrictions on the parameters of the conventional cell of the setting (ITA 2016 Table
+    /// 2.1.1.1, p. 143): which edges and angles are equal, which angles are fixed, which
+    /// parameters are left to be determined and which angle is conventionally taken non-acute.
+    /// They are those of the crystal system of the group in its setting (its unique axis, for the
+    /// trigonal classes its axes): a = b = c and α = β = γ in rhombohedral axes, a = b, α = β = 90°
+    /// and γ = 120° in hexagonal axes. A magnetic point group has the restrictions of its family
+    /// group.
+    ///
+    /// They are computed from the metric tensors that the operations keep, the same as those of
+    /// the holohedry of the setting.
+    ///
+    /// ```
+    /// use symcrys_next::crystal_classes::{CrystalClass, LatticeAxes};
+    /// use symcrys_next::plane_point_groups::PlanePointGroup;
+    /// use symcrys_next::{CellAngle, CellParameter};
+    /// use CellParameter::{A, Alpha, B, C, Gamma};
+    ///
+    /// let rhombohedral = CrystalClass::Bar3M
+    ///     .settings()
+    ///     .iter()
+    ///     .find(|s| s.axes() == Some(LatticeAxes::Rhombohedral))
+    ///     .unwrap()
+    ///     .cell_restrictions();
+    /// assert_eq!(rhombohedral.parameters, [A, Alpha]);
+    /// assert_eq!(rhombohedral.equal, [vec![A, B, C], vec![Alpha, CellParameter::Beta, Gamma]]);
+    ///
+    /// let oblique = PlanePointGroup::_2.default_setting().cell_restrictions();
+    /// assert_eq!(oblique.parameters, [A, B, Gamma]);
+    /// assert_eq!(oblique.non_acute, [CellAngle::Gamma]);
+    /// ```
+    pub fn cell_restrictions<const N: usize, T: TimeReversal>(self) -> CellRestrictions
+    where
+        K: sealed::Operations<Operation = PointOp<N, T>>,
+    {
+        restrictions_of(self.operations().iter().map(PointOp::linear_part))
+    }
+}
 
 /// The generators of a setting of a point group and the group they generate.
 pub(crate) struct PointSetting<const N: usize, T: TimeReversal> {

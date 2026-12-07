@@ -13,7 +13,6 @@
 
 #![allow(clippy::used_underscore_items)]
 
-mod cell;
 mod data;
 mod descriptions;
 mod positions;
@@ -216,6 +215,18 @@ pub enum PlaneCrystalSystem {
 }
 
 impl PlaneCrystalSystem {
+    /// The holohedry: the point group of the lattices of the system, of its plane point groups the
+    /// one of the highest order (`2`, `2mm`, `4mm`, `6mm`; ITA 2016 Table 2.1.1.1, p. 143, the
+    /// groups in full boxes).
+    pub(crate) fn holohedry(self) -> PlanePointGroup {
+        PlanePointGroup::ALL
+            .iter()
+            .copied()
+            .filter(|g| g.crystal_system() == self)
+            .max_by_key(|g| g.order())
+            .expect("every crystal system of the plane has a plane point group")
+    }
+
     /// Whether a Hermann–Mauguin symbol of the system leaves out its positions after the rotation
     /// point where all of them are `1`, as ITA writes the symbols of the square and hexagonal
     /// systems (`p4`, `p6`). Convention data (GUIDE.md §3): which systems do cannot be derived.

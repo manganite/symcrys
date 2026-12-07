@@ -2,19 +2,21 @@
 //! coordinates, and tensors without time reversal, through the API of the crate root.
 
 use serde_json::{Map, Value, json};
-use symcrys_next::crystal_classes::CrystalClass;
+use symcrys_next::crystal_classes::{
+    BodyCentredTetragonalCell, BravaisLattice, CellAngles, CellChoice, CellParameters,
+    CentredCubicCell, CentredOrthorhombicCell, CrystalClass, HexagonalCell, LatticeCell,
+    MonoclinicCell, OrthorhombicSetting, PrimitiveTetragonalCell, RhombohedralCell,
+    RhombohedralSetting, TripleHexagonalCell, UniqueAxis, cell_transformation,
+};
 use symcrys_next::{
-    BodyCentredTetragonalCell, BravaisLattice, CartesianOperationDescription, CatalogueKey,
-    CellAngles, CellChoice, CellParameters, CentredCubicCell, CentredOrthorhombicCell, CrystalForm,
-    Direction, Directions, EPSILON, Error, HexagonalCell, Hkl, IntrinsicSymmetry, Lattice,
-    LatticeCell, Matrix, MillerValues, MonoclinicCell, NonMagnetic, OperationDescription,
-    OperationKind, OrbitEntry, OrthogonalMatrix, OrthorhombicSetting, PointOp,
-    PrimitiveTetragonalCell, Rational, RhombohedralCell, RhombohedralSetting, Sense, Setting,
-    SiteSymmetry, SymbolicIndices, SymmetryPosition, Tensor, TensorForm, TensorKind,
-    TensorProperty, TensorRank, TensorSpec, Tolerance, TripleHexagonalCell, UniqueAxis, Uvw,
-    Vector, Voigt, VoigtFactor, WyckoffPosition, cell_transformation, direction_from_four_indices,
-    direction_to_four_indices, lattice_symmetry_directions, plane_from_four_indices,
-    plane_to_four_indices, reduce_indices, residual_operations_of, zone_axis,
+    CartesianOperationDescription, CatalogueKey, CrystalForm, Direction, Directions, EPSILON,
+    Error, Hkl, IntrinsicSymmetry, Lattice, Matrix, MillerValues, NonMagnetic,
+    OperationDescription, OperationKind, OrbitEntry, OrthogonalMatrix, PointOp, Rational, Sense,
+    Setting, SiteSymmetry, SymbolicIndices, SymmetryPosition, Tensor, TensorForm, TensorKind,
+    TensorProperty, TensorRank, TensorSpec, Tolerance, Uvw, Vector, Voigt, VoigtFactor,
+    WyckoffPosition, direction_from_four_indices, direction_to_four_indices,
+    lattice_symmetry_directions, plane_from_four_indices, plane_to_four_indices, reduce_indices,
+    residual_operations_of, zone_axis,
 };
 
 use super::{

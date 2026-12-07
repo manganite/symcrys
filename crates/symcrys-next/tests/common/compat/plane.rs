@@ -5,14 +5,13 @@
 
 use serde_json::{Map, Value, json};
 use symcrys_next::plane_groups::PlaneGroup;
-use symcrys_next::plane_point_groups::{PlaneCrystalSystem, PlanePointGroup};
+use symcrys_next::plane_point_groups::{PlaneCellParameters, PlaneCrystalSystem, PlanePointGroup};
 use symcrys_next::{
     AffineGroup, AffineOp, AffineOperationDescription, AffineOperationKind, AffineOrbitEntry,
     AffineSiteSymmetry, AffineWyckoffPosition, CatalogueKey, CellAngle, CellParameter, CrystalForm,
-    Error, Hkl, Lattice, LineKind, Matrix, Metric, NonMagnetic, OrbitEntry, PlaneCellParameters,
-    PlaneSymmetryElements, PointGroupMap, PointOp, Points, Rational, Setting, SiteSymmetry,
-    Tolerance, Uvw, Vector, WyckoffDistance, WyckoffDistanceOptions, WyckoffPosition,
-    residual_operations_of,
+    Error, Hkl, Lattice, LineKind, Matrix, Metric, NonMagnetic, OrbitEntry, PlaneSymmetryElements,
+    PointGroupMap, PointOp, Points, Rational, Setting, SiteSymmetry, Tolerance, Uvw, Vector,
+    WyckoffDistance, WyckoffDistanceOptions, WyckoffPosition, residual_operations_of,
 };
 
 use super::symcrys::{kind_name, sense_name};
@@ -828,7 +827,13 @@ fn cell_restrictions(system: &Value) -> Reply {
     else {
         return Err(not_compared());
     };
-    let r = s.cell_restrictions();
+    // The restrictions of the system are those of every setting of each of its groups.
+    let r = PlanePointGroup::ALL
+        .iter()
+        .find(|g| g.crystal_system() == s)
+        .expect("every crystal system of the plane has a plane point group")
+        .default_setting()
+        .cell_restrictions();
     let names = |ps: &[CellParameter]| ps.iter().map(|&p| parameter_name(p)).collect::<Vec<_>>();
     Ok(json!({
         "parameters": names(&r.parameters),

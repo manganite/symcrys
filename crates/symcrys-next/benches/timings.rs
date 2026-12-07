@@ -8,12 +8,13 @@ use std::hint::black_box;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use symcrys_next::crystal_classes::CrystalClass;
+use symcrys_next::crystal_classes::{
+    CrystalClass, LatticeCell, RhombohedralCell, cell_transformation,
+};
 use symcrys_next::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys_next::plane_groups::PlaneGroup;
 use symcrys_next::{
-    CatalogueKey, CoordinateChange, Hkl, LatticeCell, Matrix, Rational, RhombohedralCell, Setting,
-    Tolerance, Uvw, Vector, cell_transformation,
+    CatalogueKey, CoordinateChange, Hkl, Matrix, Rational, Setting, Tolerance, Uvw, Vector,
 };
 
 const BUDGET: Duration = Duration::from_millis(300);

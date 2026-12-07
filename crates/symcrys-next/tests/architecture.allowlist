@@ -233,6 +233,11 @@ fixed-dimension lattice/cells.rs permanent the cells of the 14 Bravais lattices 
     fn rhombohedral_basis(cell: RhombohedralCell) -> Matrix<Rational, 3> {
     pub fn cell_transformation(from: LatticeCell, to: LatticeCell) -> Result<CoordinateChange<3>> {
     let integer = |m: &Matrix<Rational, 3>, factor: i64| {
+    fn body_centred_primitive() -> Matrix<Rational, 3> {
+    let mut m = [[t; 3]; 3];
+    fn face_centred_primitive() -> Matrix<Rational, 3> {
+    let mut m = [[t; 3]; 3];
+    fn rhombohedral_primitive() -> Matrix<Rational, 3> {
 
 fixed-dimension lattice/indices.rs permanent the Miller–Bravais indices of the hexagonal lattices, which are of three dimensions
     pub fn plane_to_four_indices(hkl: Hkl<3>) -> Result<[i64; 4]> {
@@ -330,34 +335,6 @@ fixed-dimension analysis/orbits/plane.rs temporary 4.6
 
 family-module analysis/forms/plane.rs temporary 4.3
     (the file)
-
-family-type analysis/descriptions.rs temporary 2.7
-    axes: Option<LatticeAxes>,
-    .symmetry_directions(axes == Some(LatticeAxes::Rhombohedral))
-
-family-type analysis/forms.rs temporary 2.7
-    FormTypes, LatticeAxes, Setting,
-    let change = (setting.axes() == Some(LatticeAxes::Rhombohedral)).then(rhombohedral_change);
-
-family-type cartesian/frame.rs temporary 2.7
-    let basis = if axes == Some(LatticeAxes::Rhombohedral) {
-    axes: Option<LatticeAxes>,
-    let change = (axes == Some(LatticeAxes::Rhombohedral)).then(rhombohedral_change);
-
-fixed-dimension catalogue/plane/cell.rs temporary 2.7
-    let mut row = [0; 3];
-
-fixed-dimension lattice/cells.rs temporary 2.7
-    fn body_centred_primitive() -> Matrix<Rational, 3> {
-    let mut m = [[t; 3]; 3];
-    fn face_centred_primitive() -> Matrix<Rational, 3> {
-    let mut m = [[t; 3]; 3];
-    fn rhombohedral_primitive() -> Matrix<Rational, 3> {
-    pub(crate) fn rhombohedral_change() -> Change {
-    pub(crate) type Change = ([[i64; 3]; 3], [[i64; 3]; 3]);
-
-fixed-dimension lattice/mod.rs temporary 2.7
-    pub(crate) use cells::{Change, rhombohedral_change};
 
 family-module notation/frieze.rs temporary 2.8
     (the file)
@@ -524,6 +501,8 @@ family-type analysis/elements/plane.rs temporary 2.8
 family-type analysis/descriptions.rs temporary 2.8
     system: crate::catalogue::CrystalSystem,
     use crate::catalogue::LatticeAxes;
+    axes: Option<LatticeAxes>,
+    .symmetry_directions(axes == Some(LatticeAxes::Rhombohedral))
 
 family-module analysis/descriptions/plane.rs temporary 4.1
     (the file)
@@ -886,6 +865,8 @@ family-type analysis/forms.rs temporary 4.3
     fn forms(setting: Setting<CrystalClass>, conventions: &Conventions) -> Box<[CrystalForm<3>]> {
     static FORMS: Cache<CrystalClass, Box<[Box<[CrystalForm<3>]>]>> = Cache::new();
     impl Setting<CrystalClass> {
+    FormTypes, LatticeAxes, Setting,
+    let change = (setting.axes() == Some(LatticeAxes::Rhombohedral)).then(rhombohedral_change);
 
 fixed-dimension analysis/identification.rs temporary 4.4
     const MIRROR_NORMAL_A: [[i64; 2]; 2] = [[-1, 0], [0, 1]];
@@ -949,6 +930,13 @@ fixed-dimension cartesian/group.rs temporary 4.4
     let fits = |r: &Matrix<f64, 3>| {
     let targets: Vec<Option<Vector<f64, 3>>> = match second {
 
+fixed-dimension lattice/cells.rs temporary 4.4
+    pub(crate) fn rhombohedral_change() -> Change {
+    pub(crate) type Change = ([[i64; 3]; 3], [[i64; 3]; 3]);
+
+fixed-dimension lattice/mod.rs temporary 4.4
+    pub(crate) use cells::{Change, rhombohedral_change};
+
 family-type analysis/identification.rs temporary 4.4
     use crate::catalogue::{PlaneGroup, PlanePointGroup, Setting};
     pub fn point_group(&self) -> LinearIdentified<PlanePointGroup> {
@@ -1002,6 +990,9 @@ family-type cartesian/frame.rs temporary 4.4
     static MAGNETIC: Cache<MagneticPointGroup, Settings<Magnetic>> = Cache::new();
     impl Setting<CrystalClass> {
     impl Setting<MagneticPointGroup> {
+    let basis = if axes == Some(LatticeAxes::Rhombohedral) {
+    axes: Option<LatticeAxes>,
+    let change = (axes == Some(LatticeAxes::Rhombohedral)).then(rhombohedral_change);
 
 family-type cartesian/group.rs temporary 4.4
     use crate::catalogue::{CatalogueKey, CrystalClass, MagneticPointGroup, Setting};

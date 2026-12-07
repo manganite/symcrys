@@ -2,12 +2,13 @@
 //! lattice, a primitive cell spans the lattice, and the changes between cells compose, invert and
 //! give the identity from a cell to itself.
 
-use symcrys_next::{
+use symcrys_next::crystal_classes::{
     BodyCentredTetragonalCell, BravaisLattice, CellChoice, CentredCubicCell,
-    CentredOrthorhombicCell, CoordinateChange, HexagonalCell, LatticeCell, MonoclinicCell,
-    OrthorhombicSetting, PrimitiveTetragonalCell, Rational, RhombohedralCell, RhombohedralSetting,
-    TripleHexagonalCell, UniqueAxis, cell_transformation,
+    CentredOrthorhombicCell, HexagonalCell, LatticeCell, MonoclinicCell, OrthorhombicSetting,
+    PrimitiveTetragonalCell, RhombohedralCell, RhombohedralSetting, TripleHexagonalCell,
+    UniqueAxis, cell_transformation,
 };
+use symcrys_next::{CoordinateChange, Rational};
 
 fn monoclinic() -> Vec<MonoclinicCell> {
     let mut out = Vec::new();

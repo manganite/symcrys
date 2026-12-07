@@ -11,9 +11,9 @@ use std::collections::BTreeSet;
 use common::keys::class;
 use common::markdown::{Document, Table};
 use symcrys_next::crystal_classes::{
-    CrystalClass, CrystalFamily, CrystalSystem, LatticeAxes, LatticeSystem,
+    BravaisLattice, CrystalClass, CrystalFamily, CrystalSystem, LatticeAxes, LatticeSystem,
 };
-use symcrys_next::{BravaisLattice, CatalogueKey, Rational};
+use symcrys_next::{CatalogueKey, Rational};
 
 fn family(name: &str) -> CrystalFamily {
     match name {

@@ -17,6 +17,7 @@ pub use cells::{
 };
 pub use change::CoordinateChange;
 pub use coordinates::Coordinates;
+pub(crate) use restrictions::restrictions_of;
 pub use restrictions::{CellAngle, CellParameter, CellRestrictions};
 pub(crate) mod indices;
 
