@@ -2,7 +2,9 @@
 //! names two groups or two settings without the default.
 
 use super::*;
-use crate::catalogue::{CatalogueKey, CrystalClass, FriezeGroup, PlaneGroup, PlanePointGroup};
+use crate::catalogue::{
+    CatalogueKey, CrystalClass, FriezeGroup, LineGroup, LinePointGroup, PlaneGroup, PlanePointGroup,
+};
 
 #[test]
 fn every_spelling_of_the_overbar_the_prime_and_the_subscripts_is_normalised() {
@@ -119,6 +121,8 @@ fn no_symbol_names_two_groups_or_two_settings_without_the_default() {
     names_one_group_and_the_default_among_settings::<PlaneGroup>();
     names_one_group_and_the_default_among_settings::<PlanePointGroup>();
     names_one_group_and_the_default_among_settings::<FriezeGroup>();
+    names_one_group_and_the_default_among_settings::<LinePointGroup>();
+    names_one_group_and_the_default_among_settings::<LineGroup>();
     for (name, named) in &PlaneGroup::index().settings {
         assert_eq!(named.len(), 1, "{name}");
     }

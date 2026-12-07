@@ -10,6 +10,8 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use symcrys_next::crystal_classes::{BravaisLattice, CellParameters, CrystalClass};
 use symcrys_next::frieze_groups::FriezeGroup;
+use symcrys_next::line_groups::LineGroup;
+use symcrys_next::line_point_groups::LinePointGroup;
 use symcrys_next::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys_next::plane_groups::PlaneGroup;
 use symcrys_next::plane_point_groups::{
@@ -56,6 +58,8 @@ fn every_key_is_written_in_its_text_form_and_read_back() {
     keys::<PlaneGroup>();
     keys::<PlanePointGroup>();
     keys::<FriezeGroup>();
+    keys::<LinePointGroup>();
+    keys::<LineGroup>();
     for key in BlackWhitePointGroup::ALL {
         assert_eq!(round_trip(key), json!(key.to_string()));
     }
@@ -88,6 +92,16 @@ fn every_setting_is_its_key_and_its_index_and_is_read_back() {
         }
     }
     for &group in FriezeGroup::ALL {
+        for setting in group.settings() {
+            round_trip(setting);
+        }
+    }
+    for &group in LinePointGroup::ALL {
+        for setting in group.settings() {
+            round_trip(setting);
+        }
+    }
+    for &group in LineGroup::ALL {
         for setting in group.settings() {
             round_trip(setting);
         }
@@ -166,6 +180,23 @@ fn every_operation_of_the_catalogue_is_read_back() {
         }
     }
     for &group in FriezeGroup::ALL {
+        for setting in group.settings() {
+            for op in setting.operations() {
+                round_trip(op);
+            }
+        }
+    }
+    for &group in LinePointGroup::ALL {
+        for setting in group.settings() {
+            for op in setting.operations() {
+                round_trip(op);
+            }
+            for description in setting.describe_operations() {
+                round_trip(description);
+            }
+        }
+    }
+    for &group in LineGroup::ALL {
         for setting in group.settings() {
             for op in setting.operations() {
                 round_trip(op);
@@ -502,6 +533,27 @@ fn the_results_of_the_catalogue_are_written() {
             .expect("a cell"),
         ),
     );
+}
+
+#[test]
+fn the_results_of_the_groups_of_one_dimension_are_written() {
+    for &group in LinePointGroup::ALL {
+        for setting in group.settings() {
+            serde_json::to_value(setting.wyckoff_positions()).expect("written");
+            serde_json::to_value(setting.symmetry_directions()).expect("written");
+            round_trip(&setting.site_symmetry(Uvw([1])).expect("a direction"));
+            round_trip(&setting.orbit(Uvw([1])).expect("a direction"));
+        }
+    }
+    for &group in LineGroup::ALL {
+        for setting in group.settings() {
+            serde_json::to_value(setting.point_group_map()).expect("written");
+            let caller = AffineGroup::new(setting.operations()).expect("a group");
+            let exact = Vector::new([Rational::new(1, 5).expect("a fraction")]);
+            round_trip(&caller.site_symmetry(exact).expect("a point"));
+            round_trip(&caller.orbit(exact).expect("a point"));
+        }
+    }
 }
 
 #[test]
