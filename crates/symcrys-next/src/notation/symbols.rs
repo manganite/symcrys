@@ -24,7 +24,8 @@ const DATA: &str = "an operation of the catalogue has small entries and translat
 /// Which positions `1` a full symbol leaves out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum OmittedOnes {
-    /// None: the monoclinic symbols, which name the unique axis by its position (`1 2 1`).
+    /// None: the monoclinic symbols, which name the unique axis by its position (`1 2 1`), and the
+    /// symbols of the oblique and rectangular systems of the plane (`p 1 m 1`).
     None,
     /// A last `1`: the cubic symbols (`2 3`).
     Last,
@@ -107,8 +108,9 @@ pub(crate) mod family {
 impl<K: family::HermannMauguin> Setting<K> {
     /// The short Hermann–Mauguin symbol of the setting, as ITA prints it in the headlines (ITA
     /// 2016 § 2.1.3.4, pp. 151–152): the full symbol without spaces, its `n/m` written `m` for
-    /// n = 2 (in the cubic system also 4) and, in the monoclinic system and the rectangular system
-    /// of the plane, its `1`s left out, as "symmetry axes are suppressed as much as possible".
+    /// n = 2 (in the cubic system also 4) except in the monoclinic system, which keeps `2/m`, and,
+    /// in the monoclinic system and the rectangular system of the plane, its `1`s left out, as
+    /// "symmetry axes are suppressed as much as possible".
     ///
     /// - **A crystal class** keeps the `1` that fixes the orientation (`321`, `31m`, `-3m1`; `32`
     ///   with rhombohedral axes) and a monoclinic one its `2/m` (`2/m`, `m`), as the headlines of
@@ -151,7 +153,7 @@ impl<K: family::HermannMauguin> Setting<K> {
     /// plane the highest order of a rotation; then one entry per set of symmetry directions of
     /// ITA 2016 Table 2.1.3.1 (p. 151), `1` for a set without symmetry.
     ///
-    /// - **A point group:** an entry is `n/m` for an even axis n with a mirror normal to it, `-6`
+    /// - **A crystal class or a magnetic point group:** an entry is `n/m` for an even axis n with a mirror normal to it, `-6`
     ///   for a threefold axis with a mirror normal to it, otherwise `m`, `-3`, `-4`, `n` or `1`
     ///   (`-3 2/m 1`, `1 2 1`, `4/m -3 2/m`); a symbol whose further entries are all `1` is its
     ///   first (`4`, `-3`, `6/m`), except in the monoclinic system, and a cubic symbol leaves out a

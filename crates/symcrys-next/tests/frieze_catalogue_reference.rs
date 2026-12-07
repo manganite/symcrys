@@ -421,5 +421,9 @@ fn the_crystal_systems_and_symbols_of_the_frieze_groups_are_as_the_tables_of_cha
         assert_eq!(g.crystal_system(), system(&row[0]));
         assert_eq!(row[1].parse::<u8>().unwrap(), g.number());
         assert_eq!(row[2], g.to_string());
+        // Vol. E prints one symbol of a frieze group; its full symbol is that one with its
+        // positions, of one character each, separated by single spaces.
+        let spaced: Vec<String> = row[2].chars().map(String::from).collect();
+        assert_eq!(g.default_setting().full_symbol(), spaced.join(" "));
     }
 }
