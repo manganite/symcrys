@@ -198,7 +198,8 @@ impl<K: PointGroupKey> Setting<K> {
     /// magnetic point group an operation counts with or without it.
     ///
     /// ```
-    /// use symcrys_next::{Hkl, Uvw, plane::PlanePointGroup};
+    /// use symcrys_next::{Hkl, Uvw};
+    /// use symcrys_next::plane_point_groups::PlanePointGroup;
     ///
     /// let s = PlanePointGroup::_4Mm.default_setting();
     /// assert_eq!(s.site_symmetry(Uvw([1, 1]))?.multiplicity, 4);
@@ -246,7 +247,8 @@ impl<const N: usize> PointGroupMap<N> {
     /// operations of the group that fix it are their cosets ([`coset`](Self::coset)).
     ///
     /// ```
-    /// use symcrys_next::{Hkl, plane::PlaneGroup};
+    /// use symcrys_next::Hkl;
+    /// use symcrys_next::plane_groups::PlaneGroup;
     ///
     /// // p4mm: the edge (10) is mapped onto itself by the reflection x,ȳ, whose mirror line along a
     /// // holds its normal.

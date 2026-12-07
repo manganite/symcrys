@@ -7,7 +7,8 @@
 mod common;
 
 use common::markdown::Document;
-use symcrys_next::{CrystalClass, LatticeAxes, OperationDescription, Setting};
+use symcrys_next::crystal_classes::{CrystalClass, LatticeAxes};
+use symcrys_next::{OperationDescription, Setting};
 
 /// A coordinate triplet such as `-x+y,-x,z` as the rows of its matrix.
 fn triplet(s: &str) -> [[i64; 3]; 3] {

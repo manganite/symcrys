@@ -8,11 +8,12 @@ use std::hint::black_box;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
+use symcrys_next::crystal_classes::CrystalClass;
+use symcrys_next::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
+use symcrys_next::plane_groups::PlaneGroup;
 use symcrys_next::{
-    CatalogueKey, CoordinateChange, CrystalClass, Hkl, LatticeCell, Matrix, Rational,
-    RhombohedralCell, Setting, Tolerance, Uvw, Vector, cell_transformation,
-    magnetic::{BlackWhitePointGroup, MagneticPointGroup},
-    plane::PlaneGroup,
+    CatalogueKey, CoordinateChange, Hkl, LatticeCell, Matrix, Rational, RhombohedralCell, Setting,
+    Tolerance, Uvw, Vector, cell_transformation,
 };
 
 const BUDGET: Duration = Duration::from_millis(300);
@@ -429,8 +430,8 @@ fn cases() -> Vec<Case> {
             group: "Tensors",
             label: "magnetic tensor_form(m-3m1', rank 4 polar, time-odd)",
             setup: || {
-                use symcrys_next::magnetic::{MagneticTensorSpec, TimeParity};
                 use symcrys_next::{IntrinsicSymmetry, TensorKind, TensorRank, TensorSpec};
+                use symcrys_next::{MagneticTensorSpec, TimeParity};
                 let spec = TensorSpec::new(
                     TensorRank::Four,
                     TensorKind::Polar,

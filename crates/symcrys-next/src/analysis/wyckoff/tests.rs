@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::catalogue::{CrystalClass, PlanePointGroup};
-use crate::lattice::CoordinateTriplet;
+use crate::lattice::Coordinates;
 
 /// Each position of every setting of a family is the position of its first face, and of each
 /// direction the position with its multiplicity.
@@ -49,13 +49,11 @@ fn every_position_of_the_plane_is_the_position_of_its_first_edge() {
 #[test]
 fn the_triplets_read_back() {
     for t in ["x,-x,z", "-x+y,-x,0", "x,2x,0", "-2x,-x,-z", "0,0,z"] {
-        let read: CoordinateTriplet = t.parse().unwrap();
+        let read: Coordinates<3> = t.parse().unwrap();
         assert_eq!(read.to_string(), t);
     }
     assert_eq!(
-        "x , -x,z "
-            .parse::<CoordinateTriplet>()
-            .map(|t| t.to_string()),
+        "x , -x,z ".parse::<Coordinates<3>>().map(|t| t.to_string()),
         Ok("x,-x,z".into())
     );
     for bad in [
@@ -70,7 +68,7 @@ fn the_triplets_read_back() {
         "1 2x,y,z",
         "x + y,y,z",
     ] {
-        assert!(bad.parse::<CoordinateTriplet>().is_err(), "{bad}");
+        assert!(bad.parse::<Coordinates<3>>().is_err(), "{bad}");
     }
 }
 

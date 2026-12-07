@@ -1,10 +1,9 @@
 //! Every setting of every magnetic point group: operations that form a group with their generators,
 //! and the operations of the setting of the class in the same order.
 
-use symcrys_next::{
-    CatalogueKey, CrystalClass, PointOp,
-    magnetic::{BlackWhitePointGroup, MagneticPointGroup},
-};
+use symcrys_next::crystal_classes::CrystalClass;
+use symcrys_next::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
+use symcrys_next::{CatalogueKey, PointOp};
 
 #[test]
 fn every_setting_is_a_group_with_the_operations_of_its_class_setting() {

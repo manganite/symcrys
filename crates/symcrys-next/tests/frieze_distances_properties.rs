@@ -7,11 +7,9 @@
 //! point. Of two points of a position equally near the least is named.
 
 use proptest::prelude::*;
-use symcrys_next::{
-    CatalogueKey, Lattice, Matrix, Rational, Vector,
-    frieze::FriezeGroup,
-    plane::{PlaneCrystalSystem, WyckoffDistanceOptions},
-};
+use symcrys_next::frieze_groups::FriezeGroup;
+use symcrys_next::plane_point_groups::PlaneCrystalSystem;
+use symcrys_next::{CatalogueKey, Lattice, Matrix, Rational, Vector, WyckoffDistanceOptions};
 
 fn group() -> impl Strategy<Value = FriezeGroup> {
     (0..FriezeGroup::ALL.len()).prop_map(|i| FriezeGroup::ALL[i])

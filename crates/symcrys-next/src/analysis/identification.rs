@@ -163,7 +163,7 @@ impl AffineGroup<2> {
     /// identity exactly where there is a setting.
     ///
     /// ```
-    /// use symcrys_next::plane::PlaneGroup;
+    /// use symcrys_next::plane_groups::PlaneGroup;
     /// use symcrys_next::{AffineGroup, CoordinateChange, Matrix, Rational, Vector};
     ///
     /// // p2mg with its origin moved to (3/4, 0), on a mirror line.

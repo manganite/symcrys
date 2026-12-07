@@ -1,15 +1,14 @@
 //! The entry point `symcrys/magnetic`: the 122 magnetic point groups, their tensors with a time
-//! parity and a caller's operations with time reversal, through the surface `magnetic` and the
-//! crate root. The lattice, its indices and cells are those of `symcrys`.
+//! parity and a caller's operations with time reversal, through the module `magnetic_point_groups`
+//! and the crate root. The lattice, its indices and cells are those of `symcrys`.
 
 use serde_json::{Value, json};
-use symcrys_next::magnetic::{
-    BlackWhitePointGroup, MagneticPointGroup, MagneticTensorProperty, MagneticTensorSpec,
-};
+use symcrys_next::crystal_classes::CrystalClass;
+use symcrys_next::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys_next::{
-    CartesianGroup, CartesianOp, CatalogueKey, CrystalClass, IntrinsicSymmetry, Lattice, Magnetic,
-    Matrix, PointOp, Setting, Tensor, TensorKind, TensorRank, TensorSpec, Tolerance, Vector,
-    VoigtFactor, residual_operations_of,
+    CartesianGroup, CartesianOp, CatalogueKey, IntrinsicSymmetry, Lattice, Magnetic,
+    MagneticTensorProperty, MagneticTensorSpec, Matrix, PointOp, Setting, Tensor, TensorKind,
+    TensorRank, TensorSpec, Tolerance, Vector, VoigtFactor, residual_operations_of,
 };
 
 use super::symcrys::{

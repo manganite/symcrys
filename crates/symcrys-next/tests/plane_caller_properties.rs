@@ -8,10 +8,11 @@
 //! or an overflow, never a panic.
 
 use proptest::prelude::*;
+use symcrys_next::plane_groups::PlaneGroup;
+use symcrys_next::plane_point_groups::PlaneCrystalSystem;
 use symcrys_next::{
     AffineGroup, AffineOp, AffineSiteSymmetry, CatalogueKey, CoordinateChange, Error, Matrix,
     Points, Rational, Tolerance, Vector,
-    plane::{PlaneCrystalSystem, PlaneGroup},
 };
 
 fn group() -> impl Strategy<Value = PlaneGroup> {

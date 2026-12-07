@@ -290,7 +290,7 @@ impl LatticeSystem {
     /// `4/mmm`, `6/mmm` (hexagonal), `-3m` (rhombohedral), `m-3m`.
     ///
     /// ```
-    /// use symcrys_next::{CrystalClass, LatticeSystem};
+    /// use symcrys_next::crystal_classes::{CrystalClass, LatticeSystem};
     ///
     /// assert_eq!(LatticeSystem::Rhombohedral.holohedry(), CrystalClass::Bar3M);
     /// assert_eq!(LatticeSystem::Hexagonal.holohedry(), CrystalClass::_6OverMmm);
@@ -300,7 +300,7 @@ impl LatticeSystem {
     /// so the call does not compile:
     ///
     /// ```compile_fail
-    /// use symcrys_next::CrystalSystem;
+    /// use symcrys_next::crystal_classes::CrystalSystem;
     /// let _ = CrystalSystem::Trigonal.holohedry();
     /// ```
     ///
@@ -492,7 +492,7 @@ impl CrystalClass {
     /// whose symbol it is, the only one with these axes, or the default where several have them.
     ///
     /// ```
-    /// use symcrys_next::{CrystalClass, LatticeAxes};
+    /// use symcrys_next::crystal_classes::{CrystalClass, LatticeAxes};
     ///
     /// let m = CrystalClass::Bar3M;
     /// assert!(m.setting_named("-3m")?.is_default());

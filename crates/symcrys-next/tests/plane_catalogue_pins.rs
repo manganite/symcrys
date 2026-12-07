@@ -14,10 +14,9 @@ use std::collections::BTreeMap;
 use common::keys::{plane_group, plane_point_group};
 use common::pins::pin_file;
 use serde_json::{Value, json};
-use symcrys_next::{
-    AffineOp, CatalogueKey, PointOp, Rational, Setting,
-    plane::{PlaneCrystalSystem, PlaneGroup, PlanePointGroup},
-};
+use symcrys_next::plane_groups::PlaneGroup;
+use symcrys_next::plane_point_groups::{PlaneCrystalSystem, PlanePointGroup};
+use symcrys_next::{AffineOp, CatalogueKey, PointOp, Rational, Setting};
 
 /// A number as the pins write it: an integer as an integer, any other value rounded to 12
 /// decimals.

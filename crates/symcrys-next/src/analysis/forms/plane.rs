@@ -158,7 +158,7 @@ impl Setting<PlanePointGroup> {
     /// hexagonal axes).
     ///
     /// ```
-    /// use symcrys_next::plane::{PlaneCrystalFormType, PlanePointGroup};
+    /// use symcrys_next::plane_point_groups::{PlaneCrystalFormType, PlanePointGroup};
     ///
     /// let forms = PlanePointGroup::_3M.default_setting().crystal_forms();
     /// let kinds: Vec<_> = forms.iter().map(|f| f.form_type()).collect();

@@ -200,7 +200,7 @@ impl Setting<CrystalClass> {
     /// ℚ(√3); each entry is the correctly rounded value of the exact one.
     ///
     /// ```
-    /// use symcrys_next::{CrystalClass, LatticeAxes};
+    /// use symcrys_next::crystal_classes::{CrystalClass, LatticeAxes};
     ///
     /// let b = CrystalClass::_3.setting_with_axes(LatticeAxes::Hexagonal)?.lattice_basis();
     /// assert_eq!(b.rows()[0], [1.0, -0.5, 0.0]);
@@ -212,7 +212,7 @@ impl Setting<CrystalClass> {
     /// compile:
     ///
     /// ```compile_fail
-    /// use symcrys_next::CrystalFamily;
+    /// use symcrys_next::crystal_classes::CrystalFamily;
     /// let _ = CrystalFamily::Hexagonal.lattice_basis();
     /// ```
     #[must_use]

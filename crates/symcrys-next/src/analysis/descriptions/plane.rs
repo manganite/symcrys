@@ -336,7 +336,7 @@ impl Setting<FriezeGroup> {
     /// pp. 32–38: `2 0,0`, `m 1/4,y`, `g x,0`).
     ///
     /// ```
-    /// use symcrys_next::frieze::FriezeGroup;
+    /// use symcrys_next::frieze_groups::FriezeGroup;
     ///
     /// let p2mg = FriezeGroup::P2mg.default_setting().describe_operations();
     /// assert_eq!(p2mg[2].location.unwrap().to_string(), "1/4,y");
@@ -364,7 +364,7 @@ impl AffineOp<2> {
     /// lattice: `x+1,y` is a translation, not the identity.
     ///
     /// ```
-    /// use symcrys_next::plane::PlaneGroup;
+    /// use symcrys_next::plane_groups::PlaneGroup;
     /// use symcrys_next::{AffineOp, AffineOperationKind, NonMagnetic, Rational, Vector};
     ///
     /// // The glide reflection -x,y+1/2 of pg, shifted by one cell along a: its line is x = 1/2.

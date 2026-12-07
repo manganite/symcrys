@@ -13,9 +13,11 @@ use crate::op::{NonMagnetic, PointOp, TimeReversal};
 
 /// The key of a family of point groups: the crystal classes, the magnetic point groups and the
 /// plane point groups. Each family has its dimension, which its operations carry: the operations
-/// of a [`CrystalClass`](crate::CrystalClass) are [`PointOp<3>`](crate::PointOp), those of a
-/// [`MagneticPointGroup`](crate::magnetic::MagneticPointGroup) `PointOp<3, Magnetic>` and those of
-/// a [`PlanePointGroup`](crate::plane::PlanePointGroup) `PointOp<2>`.
+/// of a [`CrystalClass`](crate::crystal_classes::CrystalClass) are
+/// [`PointOp<3>`](crate::PointOp), those of a
+/// [`MagneticPointGroup`](crate::magnetic_point_groups::MagneticPointGroup)
+/// `PointOp<3, Magnetic>` and those of a
+/// [`PlanePointGroup`](crate::plane_point_groups::PlanePointGroup) `PointOp<2>`.
 ///
 /// The trait is sealed: the families are those of the crate.
 pub trait PointGroupKey: CatalogueKey + sealed::Operations {}

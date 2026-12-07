@@ -117,7 +117,7 @@ impl<K: CatalogueKey + sealed::Operations> Setting<K> {
     ///   the cosets gH, g²H, … until a power of g lies in H.
     ///
     /// ```
-    /// use symcrys_next::frieze::FriezeGroup;
+    /// use symcrys_next::frieze_groups::FriezeGroup;
     ///
     /// let p2mg = FriezeGroup::P2mg.default_setting();
     /// let ops = p2mg.operations();

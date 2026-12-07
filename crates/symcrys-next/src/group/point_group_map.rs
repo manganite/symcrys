@@ -16,7 +16,8 @@ use crate::op::{AffineOp, NonMagnetic, PointOp};
 /// parts alone.
 ///
 /// ```
-/// use symcrys_next::{Uvw, plane::PlaneGroup};
+/// use symcrys_next::Uvw;
+/// use symcrys_next::plane_groups::PlaneGroup;
 ///
 /// // c2mm: four linear parts, each the part of two operations modulo ℤ².
 /// let c2mm = PlaneGroup::C2mm.default_setting();

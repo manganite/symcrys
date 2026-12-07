@@ -4,7 +4,7 @@
 //! changes and nothing else.
 
 use serde_json::{Value, json};
-use symcrys_next::magnetic::MagneticTensorProperty;
+use symcrys_next::MagneticTensorProperty;
 
 use super::compat;
 

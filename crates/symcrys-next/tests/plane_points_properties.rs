@@ -6,9 +6,8 @@
 //! special position; one within rounding of the tolerance from an element is decided exactly.
 
 use proptest::prelude::*;
-use symcrys_next::{
-    AffineOp, CatalogueKey, Points, Rational, Tolerance, Vector, plane::PlaneGroup,
-};
+use symcrys_next::plane_groups::PlaneGroup;
+use symcrys_next::{AffineOp, CatalogueKey, Points, Rational, Tolerance, Vector};
 
 fn group() -> impl Strategy<Value = PlaneGroup> {
     (0..PlaneGroup::ALL.len()).prop_map(|i| PlaneGroup::ALL[i])

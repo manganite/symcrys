@@ -7,10 +7,10 @@
 //! as the c axis), this holds at tolerances below every internal constant too; in hexagonal axes
 //! B·[uvw] is otherwise rounded, by about 10⁻¹⁶, and the tolerance must exceed the rounding.
 
-use symcrys_next::magnetic::MagneticPointGroup;
+use symcrys_next::crystal_classes::CrystalClass;
+use symcrys_next::magnetic_point_groups::MagneticPointGroup;
 use symcrys_next::{
-    CartesianGroup, CatalogueKey, CrystalClass, Directions, Matrix, Operations, Tolerance, Uvw,
-    Vector,
+    CartesianGroup, CatalogueKey, Directions, Matrix, Operations, Tolerance, Uvw, Vector,
 };
 
 fn directions() -> Vec<[i64; 3]> {

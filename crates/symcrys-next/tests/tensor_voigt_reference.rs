@@ -13,8 +13,8 @@ use std::collections::BTreeMap;
 
 use common::markdown::{Document, Table};
 use symcrys_next::{
-    IntrinsicSymmetry, Tensor, TensorKind, TensorRank, TensorSpec, Tolerance, Voigt, VoigtFactor,
-    magnetic::{MagneticTensorProperty, MagneticTensorSpec, TimeParity},
+    IntrinsicSymmetry, MagneticTensorProperty, MagneticTensorSpec, Tensor, TensorKind, TensorRank,
+    TensorSpec, TimeParity, Tolerance, Voigt, VoigtFactor,
 };
 
 const FILE: &str = "references/itc/vol-d-1.1.4.10-voigt.md";

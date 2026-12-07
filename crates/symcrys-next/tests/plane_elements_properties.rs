@@ -4,9 +4,9 @@
 //! each line meets it.
 
 use proptest::prelude::*;
+use symcrys_next::plane_groups::PlaneGroup;
 use symcrys_next::{
-    CatalogueKey, Coordinates, Rational, Vector,
-    plane::{PlaneGroup, PlaneSymmetryElements, SymmetryLine},
+    CatalogueKey, Coordinates, PlaneSymmetryElements, Rational, SymmetryLine, Vector,
 };
 
 fn r(n: i64, d: i64) -> Rational {
@@ -61,7 +61,7 @@ fn brute_force(
                     let inside = (0..2).all(|k| q[k] >= lower[k] && q[k] <= upper[k]);
                     if inside && !out.rotation_points.iter().any(|x| x.point == q) {
                         out.rotation_points
-                            .push(symcrys_next::plane::RotationPoint { n: p.n, point: q });
+                            .push(symcrys_next::RotationPoint { n: p.n, point: q });
                     }
                 }
                 for l in &classes.lines {

@@ -1,7 +1,8 @@
 //! The transcription of the frieze-group tables of ITC Vol. E, read independently of the crate.
 
 use super::markdown::{Document, Section};
-use symcrys_next::{Matrix, Rational, Vector, frieze::FriezeGroup};
+use symcrys_next::frieze_groups::FriezeGroup;
+use symcrys_next::{Matrix, Rational, Vector};
 
 /// The transcription of ITC Vol. E (2nd ed., 2010) Part 2, pp. 32–38, and the tables of Chapter
 /// 1.2 it carries.
