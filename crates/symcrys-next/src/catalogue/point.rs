@@ -7,11 +7,11 @@ mod cartesian;
 mod data;
 mod descriptions;
 mod positions;
-mod symbols;
+pub(crate) mod symbols;
 mod tensors;
 
 use super::point_group::{self, PointGroupKey, PointSetting, Properties, Requirement};
-use super::{Cache, CatalogueKey, MagneticPointGroup, Setting, sealed, select};
+use super::{Cache, CatalogueKey, Setting, sealed, select};
 use crate::error::Result;
 use crate::group::{Group, PointLaw};
 use crate::lattice::{BravaisLattice, CoordinateChange, UniqueAxis};
@@ -565,11 +565,7 @@ impl CrystalClass {
         meets: impl Fn(Setting<Self>) -> bool,
         criterion: &str,
     ) -> Result<Setting<Self>> {
-        let named = crate::notation::settings_named(
-            symbol,
-            MagneticPointGroup::White(self),
-            crate::notation::Family::Classes,
-        )?;
+        let named = crate::notation::settings_named(symbol, self)?;
         super::named_meeting(
             self.settings(),
             symbol,

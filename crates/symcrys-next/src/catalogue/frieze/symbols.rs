@@ -2,14 +2,19 @@
 //! and their key as text.
 
 use std::fmt;
+use std::str::FromStr;
+use std::sync::OnceLock;
 
 use super::FriezeGroup;
 use crate::catalogue::{Cache, PlaneCrystalSystem};
+use crate::error::{Error, Result};
+use crate::notation::reading::{Index, ReadingFamily, read_group};
 use crate::notation::symbols::{
     AffineStyle, Conventions, OmittedOnes, SymbolFamily, Symbols, affine_symbols,
 };
 
 static SYMBOLS: Cache<FriezeGroup, Symbols> = Cache::new();
+static INDEX: OnceLock<Index<FriezeGroup>> = OnceLock::new();
 
 /// Convention data (GUIDE.md §3): a frieze symbol begins with the rotation point and keeps its
 /// `1`s, except the symbol of the group without symmetry, `p1` (ITC Vol. E Table 1.2.17.1, p. 22).
@@ -47,5 +52,38 @@ impl fmt::Display for FriezeGroup {
     /// The symbol of the group, `p11g`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&Self::symbols(*self).key)
+    }
+}
+
+impl ReadingFamily for FriezeGroup {
+    const EXPECTED: &'static str = "the symbol of a frieze group in the setting (ab): the lattice \
+                                    letter p, or pa, then the rotation and the characters of [10] \
+                                    and [01] (p1, p211, p1m1, p11m, p11g, p2mm, p2mg; p 2 m g, \
+                                    pa2mg)";
+
+    fn index() -> &'static Index<Self> {
+        INDEX.get_or_init(Index::new)
+    }
+
+    /// The symbol of Vol. E Table 1.2.6.4 (p. 14), which names the setting (ab) by the subscript
+    /// a of the lattice letter (`pa2mg`), as the symbol.
+    fn key_spelling(compact: &str) -> Option<String> {
+        compact.strip_prefix("pa").map(|rest| format!("p{rest}"))
+    }
+}
+
+impl FromStr for FriezeGroup {
+    type Err = Error;
+
+    /// Reads the symbol in the setting (ab) with or without spaces (`p2mg`, `p 2 m g`), and the
+    /// symbol of Vol. E Table 1.2.6.4 that names the setting by its subscript (`pa2mg`). The
+    /// lattice letter is lower case.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for a symbol of no frieze group in the setting (ab): `P2mg`, `p2gm` (the
+    /// group p2mg in the setting (bā), `pb2gm`), `pm`.
+    fn from_str(text: &str) -> Result<Self> {
+        read_group(text)
     }
 }

@@ -2,9 +2,13 @@
 //! their Hermann–Mauguin symbols and their key as text.
 
 use std::fmt;
+use std::str::FromStr;
+use std::sync::OnceLock;
 
 use super::{PlaneCrystalSystem, PlaneGroup, PlanePointGroup};
 use crate::catalogue::Cache;
+use crate::error::{Error, Result};
+use crate::notation::reading::{Index, ReadingFamily, read_group};
 use crate::notation::symbols::{
     AffineStyle, Conventions, OmittedOnes, PointStyle, SymbolFamily, Symbols, affine_symbols,
     point_symbols,
@@ -12,6 +16,8 @@ use crate::notation::symbols::{
 
 static GROUPS: Cache<PlaneGroup, Symbols> = Cache::new();
 static POINT_GROUPS: Cache<PlanePointGroup, Symbols> = Cache::new();
+static GROUP_INDEX: OnceLock<Index<PlaneGroup>> = OnceLock::new();
+static POINT_INDEX: OnceLock<Index<PlanePointGroup>> = OnceLock::new();
 
 impl PlaneCrystalSystem {
     /// The print conventions of the Hermann–Mauguin symbols of the system (ITA 2016 § 2.1.3.4,
@@ -88,5 +94,76 @@ impl fmt::Display for PlanePointGroup {
     /// (`3m` for `3m1`), as ITA 2016 Table 3.2.1.1 (p. 720) writes the groups.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&Self::symbols(*self).key)
+    }
+}
+
+/// Vocabulary: the short symbols of International Tables (1952) still in common use, for the plane
+/// groups whose present short symbol is the full symbol (ITA 2016 § 2.1.3.4, item (i), and Table
+/// 2.1.3.2, p. 152). The further changes the same text names, `mm` for the point group `2mm` and
+/// `p211` for the full symbol of `p2`, are not read.
+const FORMER_SHORT_SYMBOLS: [(PlaneGroup, &[&str]); 7] = [
+    (PlaneGroup::P2mm, &["pmm"]),
+    (PlaneGroup::P2mg, &["pmg"]),
+    (PlaneGroup::P2gg, &["pgg"]),
+    (PlaneGroup::C2mm, &["cmm"]),
+    (PlaneGroup::P4mm, &["p4m"]),
+    (PlaneGroup::P4gm, &["p4g"]),
+    (PlaneGroup::P6mm, &["p6m"]),
+];
+
+impl ReadingFamily for PlaneGroup {
+    const EXPECTED: &'static str = "the symbol of a plane group: its lattice letter lower case, \
+                                    then the full or short symbol (p2mg, p 2 m g, pm), or a short \
+                                    symbol of 1952 (pmg)";
+
+    fn index() -> &'static Index<Self> {
+        GROUP_INDEX.get_or_init(Index::new)
+    }
+
+    fn former_symbols(group: Self) -> &'static [&'static str] {
+        FORMER_SHORT_SYMBOLS
+            .iter()
+            .find(|(g, _)| *g == group)
+            .map_or(&[], |(_, names)| names)
+    }
+}
+
+impl ReadingFamily for PlanePointGroup {
+    const EXPECTED: &'static str = "the symbol of a plane point group or of a setting of one, \
+                                    without a lattice letter (2mm, 3m, 3m1, 31m)";
+
+    fn index() -> &'static Index<Self> {
+        POINT_INDEX.get_or_init(Index::new)
+    }
+}
+
+impl FromStr for PlaneGroup {
+    type Err = Error;
+
+    /// Reads the key (`pm`), the full symbol with or without spaces (`p1m1`, `p 1 m 1`) and the
+    /// short symbols of International Tables (1952) still in common use (`pmm`, `pmg`, `pgg`,
+    /// `cmm`, `p4m`, `p4g`, `p6m`; ITA 2016 Table 2.1.3.2, p. 152). The lattice letter is lower
+    /// case.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for a symbol of no plane group (`P2mg`, `p211`, `2mm`);
+    /// [`Error::Ambiguous`] for a symbol of several plane groups, which no symbol of the crate is.
+    fn from_str(text: &str) -> Result<Self> {
+        read_group(text)
+    }
+}
+
+impl FromStr for PlanePointGroup {
+    type Err = Error;
+
+    /// Reads the key (`3m`) or the symbol of a setting (`3m1`, `31m`, `3 1 m`).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for a symbol of no plane point group (`mm`, `p2mm`); [`Error::Ambiguous`]
+    /// for a symbol of several groups, which no symbol of the crate is.
+    fn from_str(text: &str) -> Result<Self> {
+        read_group(text)
     }
 }

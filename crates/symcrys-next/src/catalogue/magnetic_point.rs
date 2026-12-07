@@ -495,8 +495,7 @@ impl MagneticPointGroup {
         meets: impl Fn(Setting<Self>) -> bool,
         criterion: &str,
     ) -> Result<Setting<Self>> {
-        let named =
-            crate::notation::settings_named(symbol, self, crate::notation::Family::Magnetic)?;
+        let named = crate::notation::settings_named(symbol, self)?;
         super::named_meeting(
             self.settings(),
             symbol,

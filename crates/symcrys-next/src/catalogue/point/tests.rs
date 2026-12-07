@@ -126,3 +126,24 @@ fn a_symbol_names_a_setting_of_its_class_among_those_with_the_criterion() {
         assert_eq!(s.unique_axis(), Some(axis));
     }
 }
+
+#[test]
+fn the_printed_spellings_of_a_key_are_the_key() {
+    let spelled =
+        |text: &str| symbols::cubic_spelling(text).or_else(|| symbols::grey_spelling(text));
+    for (text, key) in [
+        ("m3m", Some("m-3m")),
+        ("m'3m", Some("m'-3'm")),
+        ("m'-3", Some("m'-3'")),
+        ("m'-3m'", Some("m'-3'm'")),
+        ("21'/m", Some("2/m1'")),
+        ("-11'/m", Some("-1/m1'")),
+        ("1'", Some("11'")),
+        ("m-3'm", None),
+        ("é1'/m", None),
+    ] {
+        assert_eq!(spelled(text).as_deref(), key, "{text}");
+    }
+    assert_eq!(symbols::schoenflies_in_vol_d("D3d(C3i)"), "D3d(S6)");
+    assert_eq!(symbols::schoenflies_in_ita("S6R"), "C3iR");
+}

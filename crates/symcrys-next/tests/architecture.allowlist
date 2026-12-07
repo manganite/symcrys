@@ -336,74 +336,12 @@ fixed-dimension analysis/orbits/plane.rs temporary 4.6
 family-module analysis/forms/plane.rs temporary 4.3
     (the file)
 
-family-module notation/frieze.rs temporary 2.8
-    (the file)
-
-family-module notation/plane.rs temporary 2.8
-    (the file)
-
 family-type notation/descriptions.rs temporary 2.8
     use crate::catalogue::{Cache, CrystalClass, MagneticPointGroup, Setting};
     static CLASSES: Cache<CrystalClass, Box<[Box<[SymmetryPosition]>]>> = Cache::new();
     static MAGNETIC: Cache<MagneticPointGroup, Box<[Box<[SymmetryPosition]>]>> = Cache::new();
     impl Setting<CrystalClass> {
     impl Setting<MagneticPointGroup> {
-
-family-type notation/frieze.rs temporary 2.8
-    use crate::catalogue::{CatalogueKey, FriezeGroup, Setting};
-    impl FromStr for FriezeGroup {
-    FriezeGroup::ALL
-    impl FromStr for Setting<FriezeGroup> {
-    text.parse::<FriezeGroup>()
-    .map(FriezeGroup::default_setting)
-
-family-type notation/plane.rs temporary 2.8
-    use crate::catalogue::{CatalogueKey, PlaneGroup, PlanePointGroup, Setting};
-    const FORMER_SHORT_SYMBOLS: [(&str, PlaneGroup); 7] = [
-    ("pmm", PlaneGroup::P2mm),
-    ("pmg", PlaneGroup::P2mg),
-    ("pgg", PlaneGroup::P2gg),
-    ("cmm", PlaneGroup::C2mm),
-    ("p4m", PlaneGroup::P4mm),
-    ("p4g", PlaneGroup::P4gm),
-    ("p6m", PlaneGroup::P6mm),
-    static GROUP_INDEX: OnceLock<Index<PlaneGroup>> = OnceLock::new();
-    static POINT_INDEX: OnceLock<Index<PlanePointGroup>> = OnceLock::new();
-    fn group_index() -> &'static Index<PlaneGroup> {
-    for &g in PlaneGroup::ALL {
-    fn point_index() -> &'static Index<PlanePointGroup> {
-    for &g in PlanePointGroup::ALL {
-    impl FromStr for PlaneGroup {
-    impl FromStr for Setting<PlaneGroup> {
-    impl FromStr for PlanePointGroup {
-    impl FromStr for Setting<PlanePointGroup> {
-
-family-type notation/reading.rs temporary 2.8
-    BlackWhitePointGroup, CatalogueKey, CrystalClass, MagneticPointGroup, Setting,
-    settings: HashMap<String, Vec<(MagneticPointGroup, usize)>>,
-    keys: HashMap<String, MagneticPointGroup>,
-    schoenflies: HashMap<String, Vec<MagneticPointGroup>>,
-    shubnikov: HashMap<String, MagneticPointGroup>,
-    fn new(groups: &[MagneticPointGroup]) -> Self {
-    fn named(&self, compact: &str) -> Vec<(MagneticPointGroup, Vec<usize>)> {
-    let mut found: Vec<(MagneticPointGroup, Vec<usize>)> = Vec::new();
-    let white: Vec<MagneticPointGroup> = CrystalClass::ALL
-    .map(|&c| MagneticPointGroup::White(c))
-    MAGNETIC_INDEX.get_or_init(|| Index::new(MagneticPointGroup::ALL))
-    Settings(MagneticPointGroup, Vec<usize>),
-    Group(MagneticPointGroup),
-    fn choose(text: &str, group: MagneticPointGroup, named: &[usize]) -> Result<usize> {
-    group: MagneticPointGroup,
-    ) -> Result<(MagneticPointGroup, usize)> {
-    fn group(text: &str, index: &Index, expected: &'static str) -> Result<MagneticPointGroup> {
-    impl FromStr for CrystalClass {
-    group(text, class_index(), CLASS).map(MagneticPointGroup::crystal_class)
-    impl FromStr for MagneticPointGroup {
-    impl FromStr for BlackWhitePointGroup {
-    match text.parse::<MagneticPointGroup>()? {
-    MagneticPointGroup::BlackWhite(g) => Ok(g),
-    impl FromStr for Setting<CrystalClass> {
-    impl FromStr for Setting<MagneticPointGroup> {
 
 fixed-dimension analysis/elements.rs temporary 2.8
     pub fn lattice_symmetry_directions(system: CrystalSystem) -> &'static [&'static [Uvw<3>]] {
