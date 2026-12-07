@@ -6,10 +6,10 @@
 
 use super::classification::classify;
 use super::elements::{Element, direction, elements};
-use crate::catalogue::LatticeAxes;
 use crate::catalogue::{Cache, PointGroupKey, Setting};
 use crate::lattice::Uvw;
 use crate::math::Matrix;
+use crate::notation::symbols::SymbolFamily;
 use crate::op::{PointOp, TimeReversal};
 
 mod plane;
@@ -62,8 +62,8 @@ pub struct OperationDescription<const N: usize> {
     /// The n of n or n̄: 1 for the identity and the inversion, 2 for a reflection (m = 2̄).
     pub n: u8,
     /// The axis of a rotation or rotoinversion, the normal of a reflection: the lattice symmetry
-    /// direction along it (ITA 2016 Table 2.1.3.1, p. 151; for a monoclinic setting a, b or c,
-    /// [`lattice_symmetry_directions`](super::lattice_symmetry_directions)), reversed where none of
+    /// direction along it (ITA 2016 Table 2.1.3.1, p. 151; for a monoclinic setting a, b or c, as
+    /// [`Setting::symmetry_directions`] gives them), reversed where none of
     /// its components is positive, which gives the subscript of every printed Seitz symbol (Tables
     /// 1.4.2.1–1.4.2.3, p. 52); none for the identity and the inversion.
     ///
@@ -141,44 +141,43 @@ pub(crate) fn describe_point<const N: usize>(
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
-pub struct DirectionElements {
-    /// The direction, as [`lattice_symmetry_directions`](super::lattice_symmetry_directions) gives
-    /// it.
-    pub direction: Uvw<3>,
-    /// The highest order of a rotation about it, 1 if there is none.
+pub struct DirectionElements<const N: usize> {
+    /// The direction, in printed order and with printed sign.
+    pub direction: Uvw<N>,
+    /// The highest order of a rotation about it, 1 if there is none; in the plane, whose
+    /// rotations have no axis in it, 1.
     pub rotation: u8,
     /// The highest n of a rotoinversion n̄ about it (n = 3, 4, 6), 0 if there is none.
     pub rotoinversion: u8,
-    /// Whether a mirror is normal to it.
+    /// Whether a mirror (in the plane a mirror line) is normal to it.
     pub mirror: bool,
 }
 
-/// One position of the full Hermann–Mauguin symbol of a setting: its symmetry directions with the
-/// elements along each.
+/// One position of the full Hermann–Mauguin symbol of a setting along its symmetry directions,
+/// with the elements along each.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[must_use]
-pub struct SymmetryPosition {
-    /// The 1-based position in the full symbol.
+pub struct SymmetryPosition<const N: usize> {
+    /// The 1-based position among the sets of symmetry directions; in the plane the position after
+    /// the rotation point.
     pub position: usize,
     /// The entry of the full symbol at the position, with the primes of time reversal (`4'/m`); none
     /// where the full symbol leaves the position out (positions 2 and 3 of the class 4, position 3
-    /// of 23, whose full symbol is `2 3`).
+    /// of 23, whose full symbol is `2 3`; both positions of the plane point group 4).
     pub symbol: Option<&'static str>,
     /// The directions of the position (ITA 2016 Table 2.1.3.1, p. 151; for rhombohedral axes
     /// `[111]` and `[1-10]`, `[01-1]`, `[-101]`), in printed order and with printed signs.
-    pub directions: Vec<DirectionElements>,
+    pub directions: Vec<DirectionElements<N>>,
 }
 
-/// The elements along each direction of each position of the symmetry directions of a setting.
-pub(crate) fn direction_elements<T: TimeReversal>(
-    operations: &[PointOp<3, T>],
-    system: crate::catalogue::CrystalSystem,
-    axes: Option<LatticeAxes>,
-) -> Vec<Vec<DirectionElements>> {
+/// The elements along each direction of each set of symmetry directions of a setting.
+fn direction_elements<const N: usize, T: TimeReversal>(
+    operations: &[PointOp<N, T>],
+    directions: &[&[Uvw<N>]],
+) -> Vec<Vec<DirectionElements<N>>> {
     let elements = elements(operations);
-    system
-        .symmetry_directions(axes == Some(LatticeAxes::Rhombohedral))
+    directions
         .iter()
         .map(|set| {
             set.iter()
@@ -223,12 +222,50 @@ pub(crate) trait DescriptionFamily<const N: usize>: PointGroupKey {
     fn symmetry_directions_of(setting: Setting<Self>) -> &'static [&'static [Uvw<N>]];
 
     /// The cache of the descriptions of the settings of the family.
-    fn descriptions() -> &'static Cache<Self, Box<[Box<[OperationDescription<N>]>]>>;
+    fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<N>]>>;
+}
+
+/// What is described of a setting of a point group: its operations, and its symmetry directions by
+/// position with the elements along each.
+pub(crate) struct SettingDescriptions<const N: usize> {
+    operations: Box<[OperationDescription<N>]>,
+    positions: Box<[SymmetryPosition<N>]>,
+}
+
+/// The descriptions of the settings of a group, in their order.
+fn setting_descriptions<K, const N: usize, T>(group: K) -> Box<[SettingDescriptions<N>]>
+where
+    K: DescriptionFamily<N> + SymbolFamily + PointGroupKey<Operation = PointOp<N, T>>,
+    T: TimeReversal,
+{
+    let symbols = K::symbols(group);
+    K::settings_of(group)
+        .iter()
+        .zip(symbols.settings.iter())
+        .map(|(&s, symbols)| {
+            let directions = K::symmetry_directions_of(s);
+            let positions = direction_elements(s.operations(), directions)
+                .into_iter()
+                .zip(symbols.entries.iter())
+                .enumerate()
+                .map(|(i, (directions, entry))| SymmetryPosition {
+                    position: i + 1,
+                    symbol: entry.as_deref(),
+                    directions,
+                })
+                .collect();
+            SettingDescriptions {
+                operations: descriptions(s.operations(), directions),
+                positions,
+            }
+        })
+        .collect()
 }
 
 pub(crate) mod family {
-    use super::{DescriptionFamily, OperationDescription, descriptions};
+    use super::{DescriptionFamily, OperationDescription, SymmetryPosition, setting_descriptions};
     use crate::catalogue::{PointGroupKey, Setting};
+    use crate::notation::symbols::SymbolFamily;
     use crate::op::{PointOp, TimeReversal};
 
     /// The families of point groups whose operations are described along their symmetry
@@ -237,21 +274,24 @@ pub(crate) mod family {
     pub trait Described<const N: usize>: PointGroupKey {
         /// The descriptions of the operations of a setting.
         fn descriptions_of(setting: Setting<Self>) -> &'static [OperationDescription<N>];
+
+        /// The symmetry directions of a setting by position, with the elements along each.
+        fn symmetry_positions_of(setting: Setting<Self>) -> &'static [SymmetryPosition<N>];
     }
 
     impl<K, const N: usize, T> Described<N> for K
     where
-        K: DescriptionFamily<N> + PointGroupKey<Operation = PointOp<N, T>>,
+        K: DescriptionFamily<N> + SymbolFamily + PointGroupKey<Operation = PointOp<N, T>>,
         T: TimeReversal,
     {
         fn descriptions_of(setting: Setting<Self>) -> &'static [OperationDescription<N>] {
-            let all = K::descriptions().get(setting.key(), |key| {
-                K::settings_of(key)
-                    .iter()
-                    .map(|&s| descriptions(s.operations(), K::symmetry_directions_of(s)))
-                    .collect()
-            });
-            &all[setting.index() - 1]
+            let all = K::descriptions().get(setting.key(), setting_descriptions);
+            &all[setting.index() - 1].operations
+        }
+
+        fn symmetry_positions_of(setting: Setting<Self>) -> &'static [SymmetryPosition<N>] {
+            let all = K::descriptions().get(setting.key(), setting_descriptions);
+            &all[setting.index() - 1].positions
         }
     }
 }
@@ -280,6 +320,35 @@ impl<K: PointGroupKey> Setting<K> {
         K: family::Described<N>,
     {
         K::descriptions_of(self)
+    }
+
+    /// Every position of the symmetry directions of the setting (ITA 2016 Table 2.1.3.1, p. 151),
+    /// with the entry of the full symbol at it and the elements along each of its directions: the
+    /// highest rotation n, the highest rotoinversion n̄ (n = 3, 4, 6) and whether a mirror is
+    /// normal to it. A triclinic class and an oblique plane point group have none. The entry of a
+    /// magnetic point group carries the primes of time reversal (`4'/m`), and a grey group has the
+    /// entries of its class, without its `1'`, which is no position; the elements count the
+    /// operations with and without time reversal alike. In the plane the positions are those after
+    /// the rotation point, and a rotation has no axis in the plane. Asked of the point groups of
+    /// the catalogue: the crystal classes, the magnetic point groups and the plane point groups.
+    ///
+    /// ```
+    /// use symcrys_next::crystal_classes::CrystalClass;
+    /// use symcrys_next::plane_point_groups::PlanePointGroup;
+    ///
+    /// let positions = CrystalClass::_4OverMmm.default_setting().symmetry_directions();
+    /// assert_eq!(positions[0].symbol, Some("4/m"));
+    /// assert_eq!(positions[0].directions[0].rotation, 4);
+    /// let positions = PlanePointGroup::_3M.default_setting().symmetry_directions();
+    /// assert_eq!(positions[0].symbol, Some("m"));
+    /// assert!(positions[0].directions[0].mirror);
+    /// ```
+    #[must_use]
+    pub fn symmetry_directions<const N: usize>(self) -> &'static [SymmetryPosition<N>]
+    where
+        K: family::Described<N>,
+    {
+        K::symmetry_positions_of(self)
     }
 }
 

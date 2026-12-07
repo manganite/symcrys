@@ -2,18 +2,18 @@
 //! operations of their settings.
 
 use super::PlanePointGroup;
-use crate::analysis::descriptions::{DescriptionFamily, OperationDescription};
+use crate::analysis::descriptions::{DescriptionFamily, SettingDescriptions};
 use crate::catalogue::{Cache, Setting};
 use crate::lattice::Uvw;
 
-static DESCRIPTIONS: Cache<PlanePointGroup, Box<[Box<[OperationDescription<2>]>]>> = Cache::new();
+static DESCRIPTIONS: Cache<PlanePointGroup, Box<[SettingDescriptions<2>]>> = Cache::new();
 
 impl DescriptionFamily<2> for PlanePointGroup {
     fn symmetry_directions_of(setting: Setting<Self>) -> &'static [&'static [Uvw<2>]] {
         setting.key().crystal_system().symmetry_directions()
     }
 
-    fn descriptions() -> &'static Cache<Self, Box<[Box<[OperationDescription<2>]>]>> {
+    fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<2>]>> {
         &DESCRIPTIONS
     }
 }

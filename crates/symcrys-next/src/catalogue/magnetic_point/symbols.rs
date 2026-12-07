@@ -7,16 +7,17 @@ use std::str::FromStr;
 use std::sync::OnceLock;
 
 use super::{BlackWhitePointGroup, MagneticPointGroup};
+use crate::analysis::descriptions::DescriptionFamily;
 use crate::analysis::elements::{elements, signature};
 use crate::catalogue::point::symbols::{
     cubic_spelling, grey_spelling, schoenflies_in_ita, schoenflies_in_vol_d,
 };
-use crate::catalogue::{Cache, CatalogueKey, CrystalClass};
+use crate::catalogue::{Cache, CatalogueKey, CrystalClass, Setting};
 use crate::error::{Error, Result};
 use crate::notation::reading::{Index, ReadingFamily, read_group};
 use crate::notation::shubnikov::shubnikov;
 use crate::notation::symbols::{
-    SettingSymbols, SymbolFamily, Symbols, full, key, setting_positions, short,
+    SettingSymbols, SymbolFamily, Symbols, entries, full, key, setting_positions, short,
 };
 
 static SYMBOLS: Cache<MagneticPointGroup, Symbols> = Cache::new();
@@ -42,6 +43,7 @@ impl SymbolFamily for MagneticPointGroup {
                         short: s.symbol().into(),
                         full: s.full_symbol().into(),
                         rule: s.symbol().into(),
+                        entries: class_entries(*s),
                     })
                     .collect(),
                 key: c.to_string().into(),
@@ -57,6 +59,7 @@ impl SymbolFamily for MagneticPointGroup {
                             short: if s.is_default() { &key } else { &rule }.as_str().into(),
                             full: format!("{} 1'", s.full_symbol()).into(),
                             rule: rule.into(),
+                            entries: class_entries(*s),
                         }
                     })
                     .collect();
@@ -81,6 +84,11 @@ impl SymbolFamily for MagneticPointGroup {
                             short: if s.is_default() { &key } else { &rule }.as_str().into(),
                             full: full(&p).into(),
                             rule: rule.into(),
+                            entries: entries(
+                                &p,
+                                conventions,
+                                Self::symmetry_directions_of(s).len(),
+                            ),
                         }
                     })
                     .collect();
@@ -223,4 +231,12 @@ impl FromStr for BlackWhitePointGroup {
             }),
         }
     }
+}
+
+/// The entries of the full symbol of a setting of a crystal class along its symmetry directions:
+/// those of its white and grey groups, whose `1'` is no position.
+fn class_entries(setting: Setting<CrystalClass>) -> Box<[Option<Box<str>>]> {
+    CrystalClass::symbols(setting.key()).settings[setting.index() - 1]
+        .entries
+        .clone()
 }

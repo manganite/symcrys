@@ -15,7 +15,8 @@ use crate::math::{Matrix, Rational, Vector};
 /// elements of a group with translations. A coordinate with a coefficient `i64::MIN` is written but
 /// not read back.
 ///
-/// `N` is 2 or 3. The fields are public, so that coordinates of another dimension can be built,
+/// `N` is 1, 2 or 3, the parameters the first N of x, y and z. The fields are public, so that
+/// coordinates of another dimension can be built,
 /// but reading, writing and [`from_linear`](Self::from_linear) refuse them at compile time:
 ///
 /// ```compile_fail
@@ -48,24 +49,30 @@ pub struct Coordinates<const N: usize> {
     pub constant: Vector<Rational, N>,
 }
 
-/// The letters of the parameters, in their order.
-const LETTERS: [char; 3] = ['x', 'y', 'z'];
+/// The letters of the parameters, in their order: those of a dimension N are the first N (ITA 2016
+/// § 2.1.3.16 writes x alone on a line).
+const LETTERS: &str = "xyz";
 
-/// Refuses, at compile time, a dimension other than 2 and 3: ITA writes coordinates in the plane
-/// and in space, with the parameters x, y and z.
-const fn assert_plane_or_space<const N: usize>() {
+/// Refuses, at compile time, a dimension without letters for its parameters: 0, or more than
+/// there are letters.
+const fn assert_letters<const N: usize>() {
     const {
         assert!(
-            N == 2 || N == 3,
-            "coordinates are written in two and three dimensions"
+            N > 0 && N <= LETTERS.len(),
+            "coordinates are written in one, two and three dimensions"
         );
     };
+}
+
+/// The letter of the parameter of column `j`.
+fn letter(j: usize) -> char {
+    char::from(LETTERS.as_bytes()[j])
 }
 
 impl<const N: usize> Coordinates<N> {
     /// The coordinates M·(x, y, z) without constant terms.
     pub fn from_linear(linear: Matrix<i64, N>) -> Self {
-        assert_plane_or_space::<N>();
+        assert_letters::<N>();
         Self {
             linear,
             constant: Vector::new([Rational::default(); N]),
@@ -78,7 +85,7 @@ impl<const N: usize> fmt::Display for Coordinates<N> {
     /// than ±1 before its letter, then the constant term, `0` for a coordinate without terms:
     /// `-x+y,-x,z`, `x,2x,0`, `x+1/2,-x`, `1/4,y`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        assert_plane_or_space::<N>();
+        assert_letters::<N>();
         for (i, (row, constant)) in self
             .linear
             .rows()
@@ -90,7 +97,7 @@ impl<const N: usize> fmt::Display for Coordinates<N> {
                 f.write_str(",")?;
             }
             let mut empty = true;
-            for (c, letter) in row.iter().zip(LETTERS) {
+            for (c, letter) in row.iter().zip(LETTERS.chars()) {
                 match *c {
                     0 => continue,
                     1 if empty => write!(f, "{letter}")?,
@@ -164,9 +171,8 @@ fn read_coordinate<const N: usize>(
             after[..digits].parse().map_err(|_| error())?
         };
         let letter = next.ok_or_else(error)?;
-        let column = LETTERS[..N]
-            .iter()
-            .position(|&l| l == letter)
+        let column = (0..N)
+            .find(|&j| self::letter(j) == letter)
             .ok_or_else(error)?;
         if coefficient == 0 || row[column] != 0 {
             return Err(error());
@@ -182,21 +188,33 @@ impl<const N: usize> FromStr for Coordinates<N> {
 
     /// Reads coordinates as [`Display`](fmt::Display) writes them, spaces allowed around the
     /// commas: `N` coordinates separated by commas, each a sum of terms such as `x`, `-2y` and at
-    /// most one constant term such as `1/2` or `-1/4`, last, or `0`. The parameters are x and y in
-    /// the plane, x, y and z in three dimensions.
+    /// most one constant term such as `1/2` or `-1/4`, last, or `0`. The parameters are the first
+    /// N of x, y and z.
     ///
     /// # Errors
     ///
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
-        assert_plane_or_space::<N>();
+        assert_letters::<N>();
         let error = || Error::Parse {
             input: text.to_string(),
-            expected: if N == 2 {
-                "a coordinate doublet such as x,-x, x+1/2,-x or 1/4,1/4".into()
-            } else {
-                "a coordinate triplet such as x,-x,z, -x+y,-x,0 or x,1/4,z+1/2".into()
-            },
+            expected: format!(
+                "{N} coordinates in the parameters {} separated by commas, such as {}",
+                (0..N)
+                    .map(letter)
+                    .map(String::from)
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                (0..N)
+                    .map(|j| if j == 0 {
+                        "-x+1/2".to_string()
+                    } else {
+                        letter(j).to_string()
+                    })
+                    .collect::<Vec<_>>()
+                    .join(",")
+            )
+            .into(),
         };
         let parts: Vec<&str> = text.split(',').map(str::trim).collect();
         if parts.len() != N {

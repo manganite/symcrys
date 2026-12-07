@@ -20,7 +20,6 @@ pub use descriptions::{
     OperationKind, Sense, SymmetryPosition,
 };
 pub use distances::{WyckoffDistance, WyckoffDistanceOptions};
-pub use elements::lattice_symmetry_directions;
 pub use forms::{CrystalForm, HhlCondition};
 pub use identification::{AffineIdentified, LinearIdentified};
 pub use orbits::{

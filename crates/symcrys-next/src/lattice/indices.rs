@@ -14,6 +14,9 @@ use std::str::FromStr;
 use crate::error::{Error, Result};
 use crate::math::integer::{cross_i128, fit_i64, reduce_i128};
 
+/// The letters of the Miller indices, in their order: those of a dimension N are the first N.
+const INDEX_LETTERS: &str = "hkl";
+
 /// A lattice direction `[uvw]`: integer coordinates in the basis a, b, c of a setting, three for
 /// hexagonal axes too; in the plane (`N` = 2) a direction `[uv]` in the basis a, b. A point
 /// operation W carries it onto W·`[uvw]`.
@@ -558,21 +561,13 @@ impl<const N: usize> SymbolicIndices<N> {
         {
             return Err(Error::InvalidInput {
                 operation,
-                reason: if N == 2 {
-                    "the third index of an edge, i, must be −(h + k)"
-                } else {
-                    "the third of four indices must be −(h + k)"
-                },
+                reason: "the index i, the third of hexagonal axes, must be −(h + k)",
             });
         }
         if hkl.iter().all(|&x| x == 0) {
             return Err(Error::InvalidInput {
                 operation,
-                reason: if N == 2 {
-                    "the values give the edge (00)"
-                } else {
-                    "the values give the face (000)"
-                },
+                reason: "the values give indices that are all zero",
             });
         }
         Ok(hkl)
@@ -600,22 +595,25 @@ impl<const N: usize> fmt::Display for SymbolicIndices<N> {
 impl<const N: usize> FromStr for SymbolicIndices<N> {
     type Err = Error;
 
-    /// Reads three indices (hkl), or four (hkil) of hexagonal axes; in the plane two (hk), or three
-    /// (hki). They are separated by commas with optional spaces around them: `h,0,l`,
-    /// `h, h, -2h, l`, `h,k,i`. Of N + 1 indices the third is read as i; the letter `i` stands
-    /// only among N + 1; an edge names no `l`. Indices exist in two and three dimensions only:
-    /// another `N` is refused.
+    /// Reads N indices in the first N of the letters h, k, l: three (hkl) in space, two (hk) in the
+    /// plane, one (h) on a line; or N + 1 with i = −(h + k) third (hkil, hki) of hexagonal axes,
+    /// where there are h and k. They are separated by commas with optional spaces around them:
+    /// `h,0,l`, `h, h, -2h, l`, `h,k,i`. The letter `i` stands only among N + 1; a letter beyond
+    /// the dimension (`l` of an edge) is refused, and so is every `N` without letters, 0 or more
+    /// than 3.
     fn from_str(s: &str) -> Result<Self> {
-        let expected = match N {
-            2 => "two or three Miller indices of an edge separated by commas, such as h,k,i",
-            3 => "three or four Miller indices separated by commas, such as h,h,-2h,l",
-            _ => "Miller indices in two or three dimensions",
-        };
         let parse_error = || Error::Parse {
             input: s.to_string(),
-            expected: expected.into(),
+            expected: format!(
+                "{N} Miller indices in {} separated by commas, or with hexagonal axes {} with i \
+                 third, such as h,-2h,0 or h,k,i,l",
+                &INDEX_LETTERS[..N.min(INDEX_LETTERS.len())],
+                N + 1
+            )
+            .into(),
         };
-        if N != 2 && N != 3 {
+        // Indices exist where there are letters for them.
+        if N == 0 || N > INDEX_LETTERS.len() {
             return Err(parse_error());
         }
         let parts: Vec<&str> = s.split(',').map(str::trim).collect();
@@ -631,7 +629,8 @@ impl<const N: usize> FromStr for SymbolicIndices<N> {
         if forms.iter().any(|f| f.named[N..].contains(&true)) {
             return Err(parse_error());
         }
-        let (forms, i) = if forms.len() == N + 1 {
+        // i = −(h + k) stands third, after h and k.
+        let (forms, i) = if forms.len() == N + 1 && forms.len() > 2 {
             let mut rest = forms;
             let i = rest.remove(2);
             (rest, Some(i))
@@ -819,11 +818,17 @@ mod tests {
                 .substitute(values),
             Err(Error::InvalidInput { .. })
         ));
-        // Indices exist in two and three dimensions only.
-        assert!(matches!(
-            "h".parse::<SymbolicIndices<1>>(),
-            Err(Error::Parse { .. })
-        ));
+        // On a line one index, h, and no i, which needs h and k; no letters beyond l.
+        assert_eq!(
+            "-2h".parse::<SymbolicIndices<1>>().map(|i| i.to_string()),
+            Ok("-2h".to_string())
+        );
+        for text in ["h,k", "k", "h,i", "i"] {
+            assert!(
+                matches!(text.parse::<SymbolicIndices<1>>(), Err(Error::Parse { .. })),
+                "{text}"
+            );
+        }
         assert!(matches!(
             "h,k,l,0".parse::<SymbolicIndices<4>>(),
             Err(Error::Parse { .. })
