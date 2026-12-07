@@ -1,0 +1,366 @@
+//! The groups of one dimension (ITA 2016 § 2.1.3.16, p. 172): the 2 one-dimensional point groups,
+//! `1` and `m` ≡ `-1`, and the 2 line groups (one-dimensional space groups), `p1` and `pm` ≡ `p-1`,
+//! in the one setting each has; their operations from the selected generators of D. B. Litvin,
+//! _Magnetic Space Groups_ (2007), Table 3-1D, and the properties those operations decide.
+//!
+//! One dimension has one crystal family, one crystal system and one Bravais lattice, which need
+//! no name (ITA 2016 § 2.1.3.16): the families have none. A line group is a group modulo the
+//! lattice ℤ of the integer translations, one operation per coset, its translation in [0, 1); its
+//! point group is the group of its linear parts. A point group in its setting is generated from the
+//! linear parts of the selected generators of the line group with the same symbol.
+//!
+//! Every line of this file that names the dimension is data of the families of one dimension or
+//! binds them to the generic analyses: their symmetry direction, their operations and groups,
+//! their Wyckoff positions and the descriptions of their operations.
+
+#![allow(clippy::used_underscore_items)]
+
+mod symbols;
+
+use super::affine_group::{self, AffineGroupKey, AffineSetting};
+use super::point_group::{self, PointGroupKey, PointSetting, Properties, Requirement};
+use super::{Cache, CatalogueKey, Setting, sealed, select};
+use crate::analysis::descriptions::{DescriptionFamily, SettingDescriptions};
+use crate::analysis::wyckoff::{Conventions, Family, Frame, Symbol, WyckoffPosition};
+use crate::error::Result;
+use crate::group::translations::TranslationLattice;
+use crate::group::{Group, PointGroupMap, PointLaw};
+use crate::lattice::Uvw;
+use crate::math::{Matrix, Rational, Vector};
+use crate::op::{AffineOp, NonMagnetic, PointOp};
+use crate::tolerances::{LINE_GROUP_ORDER, LINE_POINT_GROUP_ORDER};
+
+/// A one-dimensional point group: `1` or `m` ≡ `-1` (ITA 2016 § 2.1.3.16, p. 172), in that order.
+///
+/// A variant is named after the symbol of the group by the rule of
+/// [`CrystalClass`](super::CrystalClass): `_1` for `1`, `M` for `m`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[must_use]
+pub enum LinePointGroup {
+    /// `1`
+    _1,
+    /// `m`, which is `-1`: the reflection through a point.
+    M,
+}
+
+/// A line group: one of the 2 one-dimensional space groups, `p1` and `pm` ≡ `p-1` (ITA 2016
+/// § 2.1.3.16, p. 172), in the order of the numbers of their families in D. B. Litvin, _Magnetic
+/// Space Groups_ (2007), Table 1.1-1D (1.1.1 and 2.1.4).
+///
+/// A variant is named after the symbol of the group, its lattice letter upper case (`Pm` for
+/// `pm`), as the keys of the plane groups are named.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[must_use]
+pub enum LineGroup {
+    /// `p1`, No. 1
+    P1,
+    /// `pm`, No. 2, which is `p-1`.
+    Pm,
+}
+
+impl sealed::Key for LinePointGroup {}
+
+impl CatalogueKey for LinePointGroup {
+    const ALL: &'static [Self] = &[Self::_1, Self::M];
+
+    fn ordinal(self) -> usize {
+        self as usize
+    }
+}
+
+impl sealed::Operations for LinePointGroup {
+    type Operation = PointOp<1>;
+
+    fn operations_of(setting: Setting<Self>) -> &'static [Self::Operation] {
+        setting.key.entry().group.group.elements()
+    }
+
+    fn generators_of(setting: Setting<Self>) -> &'static [Self::Operation] {
+        &setting.key.entry().group.generators
+    }
+
+    fn settings_of(key: Self) -> &'static [Setting<Self>] {
+        key.settings()
+    }
+}
+
+impl PointGroupKey for LinePointGroup {}
+
+impl sealed::Key for LineGroup {}
+
+impl CatalogueKey for LineGroup {
+    const ALL: &'static [Self] = &[Self::P1, Self::Pm];
+
+    fn ordinal(self) -> usize {
+        self as usize
+    }
+}
+
+impl sealed::Operations for LineGroup {
+    type Operation = AffineOp<1>;
+
+    fn operations_of(setting: Setting<Self>) -> &'static [Self::Operation] {
+        setting.key.entry().affine.group.elements()
+    }
+
+    fn generators_of(setting: Setting<Self>) -> &'static [Self::Operation] {
+        &setting.key.entry().affine.generators
+    }
+
+    fn settings_of(key: Self) -> &'static [Setting<Self>] {
+        key.settings()
+    }
+}
+
+impl affine_group::sealed::Affine for LineGroup {
+    type PointGroup = LinePointGroup;
+
+    fn point_group_map_of(setting: Setting<Self>) -> &'static PointGroupMap<1> {
+        &setting.key.entry().affine.point_group_map
+    }
+}
+
+impl AffineGroupKey for LineGroup {}
+
+// Convention data (GUIDE.md §3): the selected generators of the line groups besides the identity
+// and the lattice translation t(1), Litvin (2007), Table 3-1D: none for `p1`; (2) m 0, (m|0), the
+// reflection x̄ through the origin, for `pm`. The point groups are generated from their linear
+// parts.
+
+/// x̄: the reflection through the origin.
+const REFLECTION: [[i64; 1]; 1] = [[-1]];
+
+/// The selected generators (W, w) of a line group, w = 0 for both.
+fn generators(key: LineGroup) -> &'static [[[i64; 1]; 1]] {
+    match key {
+        LineGroup::P1 => &[],
+        LineGroup::Pm => &[REFLECTION],
+    }
+}
+
+/// The line group whose linear parts a point group is, from which it is generated.
+fn line_group(key: LinePointGroup) -> LineGroup {
+    match key {
+        LinePointGroup::_1 => LineGroup::P1,
+        LinePointGroup::M => LineGroup::Pm,
+    }
+}
+
+// Convention data (GUIDE.md §3): the one symmetry direction of a line, [1], the one position of a
+// Hermann–Mauguin symbol of one dimension, which has no rotation point (Litvin (2007), Table
+// 3-1D: `pm`, the reflection through a point whose normal is the line).
+const DIRECTIONS: [&[Uvw<1>]; 1] = [&[Uvw([1])]];
+
+/// The symmetry directions of the groups of one dimension, by position of the symbol.
+pub(crate) fn symmetry_directions() -> &'static [&'static [Uvw<1>]] {
+    &DIRECTIONS
+}
+
+/// The rule of the one crystal system of one dimension, which needs no name (ITA 2016
+/// § 2.1.3.16): every group is of it.
+pub(super) const ONE_SYSTEM: &[(Requirement, ())] = &[(Requirement::Always, ())];
+
+/// What the catalogue derives for a point group of one dimension, computed on first use.
+struct PointEntry {
+    settings: [Setting<LinePointGroup>; 1],
+    group: PointSetting<1, NonMagnetic>,
+    properties: Properties<()>,
+}
+
+/// What the catalogue derives for a line group, computed on first use.
+struct GroupEntry {
+    settings: [Setting<LineGroup>; 1],
+    affine: AffineSetting<1>,
+}
+
+static POINT_GROUPS: Cache<LinePointGroup, PointEntry> = Cache::new();
+static GROUPS: Cache<LineGroup, GroupEntry> = Cache::new();
+static LAUE_CLASSES: Cache<LinePointGroup, LinePointGroup> = Cache::new();
+static POSITIONS: Cache<LinePointGroup, Box<[Box<[WyckoffPosition<1>]>]>> = Cache::new();
+static DESCRIPTIONS: Cache<LinePointGroup, Box<[SettingDescriptions<1>]>> = Cache::new();
+
+/// The operations of the catalogue have small entries.
+const DATA: &str = "an operation of a group of one dimension has the entry ±1 and translation 0";
+
+impl PointEntry {
+    fn new(key: LinePointGroup) -> Self {
+        let generators = generators(line_group(key))
+            .iter()
+            .map(|&w| PointOp::new(Matrix::new(w), (), NonMagnetic).expect(DATA))
+            .collect();
+        let group = PointSetting::generated(generators, LINE_POINT_GROUP_ORDER);
+        Self {
+            settings: [key.default_setting()],
+            properties: Properties::of(&group, ONE_SYSTEM),
+            group,
+        }
+    }
+}
+
+impl GroupEntry {
+    fn new(key: LineGroup) -> Self {
+        let selected: Box<[_]> = generators(key)
+            .iter()
+            .map(|&w| {
+                AffineOp::new(Matrix::new(w), Vector::new([Rational::ZERO]), NonMagnetic)
+                    .expect(DATA)
+            })
+            .collect();
+        Self {
+            settings: [key.default_setting()],
+            affine: AffineSetting::generated(
+                TranslationLattice::full(),
+                &[],
+                &selected,
+                LINE_GROUP_ORDER,
+            ),
+        }
+    }
+}
+
+impl LinePointGroup {
+    fn entry(self) -> &'static PointEntry {
+        POINT_GROUPS.get(self, PointEntry::new)
+    }
+
+    /// The settings: a point group of one dimension has one.
+    #[must_use]
+    pub fn settings(self) -> &'static [Setting<Self>] {
+        &self.entry().settings
+    }
+
+    /// The setting, setting 1.
+    pub fn default_setting(self) -> Setting<Self> {
+        Setting {
+            key: self,
+            index: 1,
+        }
+    }
+
+    /// The setting with the 1-based `index`: 1.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) for any other index.
+    pub fn setting(self, index: usize) -> Result<Setting<Self>> {
+        select(self.settings(), index)
+    }
+
+    /// The number of operations: 1 or 2.
+    #[must_use]
+    pub fn order(self) -> usize {
+        self.entry().group.group.order()
+    }
+
+    /// Whether the group contains −I, the reflection through the origin, which is the symmetry
+    /// centre of the line: `m` (ITA 2016 § 2.1.3.16, p. 172: m ≡ 1̄).
+    #[must_use]
+    pub fn is_centrosymmetric(self) -> bool {
+        self.entry().properties.centrosymmetric
+    }
+
+    /// Whether the direction of the line is fixed by every operation: `1`, which allows a property
+    /// vector along it.
+    #[must_use]
+    pub fn is_polar(self) -> bool {
+        self.entry().properties.polar
+    }
+
+    /// Whether every operation keeps the sense of the line: `1`, whose patterns occur in two forms
+    /// related by the reflection.
+    #[must_use]
+    pub fn is_enantiomorphic(self) -> bool {
+        self.entry().properties.enantiomorphic
+    }
+
+    /// The Laue class: the group with the operations of the setting together with their products
+    /// with −I, the reflection (ITA 2016 § 3.2.1.1, p. 720): `m` for both groups.
+    ///
+    /// # Panics
+    ///
+    /// Where the catalogue lacks that group, a fault of the crate's data.
+    pub fn laue_class(self) -> Self {
+        *LAUE_CLASSES.get(self, point_group::laue_class)
+    }
+}
+
+impl LineGroup {
+    fn entry(self) -> &'static GroupEntry {
+        GROUPS.get(self, GroupEntry::new)
+    }
+
+    /// The settings: a line group has one.
+    #[must_use]
+    pub fn settings(self) -> &'static [Setting<Self>] {
+        &self.entry().settings
+    }
+
+    /// The setting, setting 1.
+    pub fn default_setting(self) -> Setting<Self> {
+        Setting {
+            key: self,
+            index: 1,
+        }
+    }
+
+    /// The setting with the 1-based `index`: 1.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) for any other index.
+    pub fn setting(self, index: usize) -> Result<Setting<Self>> {
+        select(self.settings(), index)
+    }
+
+    /// The number of the group, 1 or 2: the number of its family in Litvin (2007), Table 1.1-1D.
+    #[must_use]
+    pub const fn number(self) -> u8 {
+        self as u8 + 1
+    }
+}
+
+impl Setting<LinePointGroup> {
+    /// The operations of the setting as a group, for the analyses.
+    pub(crate) fn group(self) -> &'static Group<PointLaw<1, NonMagnetic>> {
+        &self.key.entry().group.group
+    }
+}
+
+impl Family<1> for LinePointGroup {
+    fn frame(_setting: Setting<Self>) -> Frame<Self, 1> {
+        Frame {
+            symbol: Symbol::Oriented {
+                rotation_point: false,
+                directions: symmetry_directions(),
+            },
+            bravais_miller: false,
+            ranked_faces: false,
+            derivation: None,
+        }
+    }
+
+    fn conventions() -> Conventions<Self> {
+        Conventions::new(&[], &[], &[])
+    }
+
+    fn group(setting: Setting<Self>) -> &'static Group<PointLaw<1, NonMagnetic>> {
+        setting.group()
+    }
+
+    fn cache() -> &'static Cache<Self, Box<[Box<[WyckoffPosition<1>]>]>> {
+        &POSITIONS
+    }
+}
+
+impl DescriptionFamily<1> for LinePointGroup {
+    fn symmetry_directions_of(_setting: Setting<Self>) -> &'static [&'static [Uvw<1>]] {
+        symmetry_directions()
+    }
+
+    fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<1>]>> {
+        &DESCRIPTIONS
+    }
+}
+
+#[cfg(test)]
+mod tests;

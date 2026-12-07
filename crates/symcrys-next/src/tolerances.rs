@@ -144,6 +144,12 @@ pub const PLANE_POINT_GROUP_ORDER: usize = 12;
 /// 12, `c2mm` 8 with its centred copies.
 pub const PLANE_GROUP_ORDER: usize = 12;
 
+/// The largest order of a point group of one dimension: `m` has 2 operations.
+pub const LINE_POINT_GROUP_ORDER: usize = 2;
+
+/// The largest number of operations of a line group modulo the integer translations: `pm` has 2.
+pub const LINE_GROUP_ORDER: usize = 2;
+
 /// The largest number of operations of a frieze group modulo its lattice translations ℤa: `p2mm`
 /// and `p2mg` have 4.
 pub const FRIEZE_GROUP_ORDER: usize = 4;

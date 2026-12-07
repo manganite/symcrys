@@ -1,0 +1,166 @@
+//! The groups of one dimension are as print gives them: the point groups `1` and `m` ≡ `-1` and the
+//! line groups `p1` and `pm` ≡ `p-1` of ITA 2016 § 2.1.3.16 (p. 172), with the operations, point
+//! groups and positions of D. B. Litvin, _Magnetic Space Groups_ (2007), Table 3 - 1D: each
+//! operation as printed, each special position with its site symmetry and multiplicity, the general
+//! position as the orbit of a point.
+
+mod common;
+
+use common::markdown::{Document, Section};
+use symcrys_next::line_groups::LineGroup;
+use symcrys_next::line_point_groups::LinePointGroup;
+use symcrys_next::{AffineGroup, AffineOp, CatalogueKey, Matrix, NonMagnetic, Rational, Vector};
+
+const LINE_GROUPS: &str = "references/litvin/magnetic-space-groups-2007-line-groups.md";
+
+fn document() -> Document {
+    Document::parse(&common::read(LINE_GROUPS))
+}
+
+/// A number as printed, `1/2` or `0`.
+fn number(s: &str) -> Rational {
+    let (n, d) = s.split_once('/').unwrap_or((s, "1"));
+    Rational::new(n.parse().unwrap(), d.parse().unwrap()).unwrap()
+}
+
+fn point(x: Rational) -> Vector<Rational, 1> {
+    Vector::new([x])
+}
+
+/// A printed operation `(m|0)` as (W, w): `1` the identity, `m` the reflection through the origin.
+/// The first component of the translation is the one of the line (`(1|0,0,0)` of `p1` is printed
+/// with three).
+fn printed_operation(cell: &str) -> AffineOp<1> {
+    let inner = cell
+        .strip_prefix('(')
+        .and_then(|s| s.split_once(')'))
+        .map(|(inner, _)| inner)
+        .expect("(W|w)");
+    let (linear, translation) = inner.split_once('|').expect("W|w");
+    let w = match linear {
+        "1" => [[1]],
+        "m" => [[-1]],
+        _ => panic!("no operation of one dimension {linear}"),
+    };
+    let t = number(translation.split(',').next().expect("a translation"));
+    AffineOp::new(Matrix::new(w), Vector::new([t]), NonMagnetic).unwrap()
+}
+
+/// The section of a line group, by its symbol.
+fn section(document: &Document, group: LineGroup) -> Section<'_> {
+    document
+        .sections()
+        .into_iter()
+        .find(|s| s.heading.ends_with(&format!("— {group}")))
+        .unwrap_or_else(|| panic!("no section of {group}"))
+}
+
+#[test]
+fn the_groups_of_one_dimension_are_those_ita_names() {
+    let document = document();
+    let ita = document.section("ITA 2016").expect("the section of ITA");
+    let text = ita.lines.join("\n");
+    assert!(text.contains("Point groups: `1`, `m` (≡ `-1`)."));
+    assert!(text.contains("Line groups (one-dimensional space groups): `p1`, `pm` (≡ `p-1`)."));
+    let names = |all: Vec<String>| all.join(" ");
+    assert_eq!(
+        names(
+            LinePointGroup::ALL
+                .iter()
+                .map(ToString::to_string)
+                .collect()
+        ),
+        "1 m"
+    );
+    assert_eq!(
+        names(LineGroup::ALL.iter().map(ToString::to_string).collect()),
+        "p1 pm"
+    );
+    // m ≡ -1 and pm ≡ p-1: the printed spellings name the same groups.
+    assert_eq!("-1".parse::<LinePointGroup>(), Ok(LinePointGroup::M));
+    assert_eq!("1̄".parse::<LinePointGroup>(), Ok(LinePointGroup::M));
+    assert_eq!("p-1".parse::<LineGroup>(), Ok(LineGroup::Pm));
+    for g in LinePointGroup::ALL {
+        assert_eq!(g.to_string().parse::<LinePointGroup>(), Ok(*g));
+    }
+    for bad in ["2", "pm", "-2", "mm"] {
+        assert!(bad.parse::<LinePointGroup>().is_err(), "{bad}");
+    }
+    for bad in ["P1", "m", "p2", "p-2", "pg"] {
+        assert!(bad.parse::<LineGroup>().is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn every_line_group_has_the_printed_operations_point_group_and_number() {
+    let document = document();
+    for (&group, number) in LineGroup::ALL.iter().zip(["1.1.1", "2.1.4"]) {
+        let section = section(&document, group);
+        assert!(section.heading.starts_with(number), "{group}");
+        assert_eq!(group.number(), number.as_bytes()[0] - b'0');
+        let setting = group.default_setting();
+        assert_eq!(setting.symbol(), group.to_string());
+        let point_group: LinePointGroup = section
+            .field("Point group")
+            .expect("a point group")
+            .parse()
+            .unwrap();
+        assert_eq!(setting.point_group().key(), point_group, "{group}");
+        let table = &section.tables().unwrap()[0];
+        let printed: Vec<AffineOp<1>> = table
+            .column_cells("Operation")
+            .unwrap()
+            .into_iter()
+            .map(printed_operation)
+            .collect();
+        assert_eq!(setting.operations(), &printed[..], "{group}");
+        // The selected generators besides the identity and t(1) are the printed operations
+        // after (1).
+        assert_eq!(
+            setting.generators(),
+            &printed[1..],
+            "{group}: the generators selected"
+        );
+    }
+}
+
+#[test]
+fn every_position_of_a_line_group_has_the_printed_site_symmetry_and_multiplicity() {
+    let document = document();
+    for &group in LineGroup::ALL {
+        let section = section(&document, group);
+        let operations = group.default_setting().operations();
+        let caller = AffineGroup::new(operations).unwrap();
+        let table = &section.tables().unwrap()[1];
+        let multiplicities = table.column_cells("Multiplicity").unwrap();
+        let sites = table.column_cells("Site symmetry").unwrap();
+        let coordinates = table.column_cells("Coordinates").unwrap();
+        for ((multiplicity, site), coordinates) in
+            multiplicities.into_iter().zip(sites).zip(coordinates)
+        {
+            let multiplicity: usize = multiplicity.parse().unwrap();
+            // The order of the site symmetry: `1` the identity alone, `m` with the reflection.
+            let order = match site {
+                "1" => 1,
+                "m" => 2,
+                _ => panic!("no site symmetry of one dimension {site}"),
+            };
+            let x = if coordinates.contains('x') {
+                // The general position: a point off the reflection points, 0 and 1/2.
+                number("1/5")
+            } else {
+                number(coordinates)
+            };
+            let symmetry = caller.site_symmetry(point(x)).unwrap();
+            assert_eq!(symmetry.operations.len(), order, "{group} {coordinates}");
+            assert_eq!(symmetry.multiplicity, multiplicity, "{group} {coordinates}");
+            let orbit = caller.orbit(point(x)).unwrap();
+            assert_eq!(orbit.len(), multiplicity, "{group} {coordinates}");
+            assert_eq!(
+                orbit.len() * order,
+                operations.len(),
+                "{group}: the orbit–stabiliser theorem"
+            );
+        }
+    }
+}

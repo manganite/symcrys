@@ -87,6 +87,29 @@ fixed-dimension catalogue/frieze.rs permanent the frieze groups, a family of two
     fn point_group_map_of(setting: Setting<Self>) -> &'static PointGroupMap<2> {
     pub(crate) fn asymmetric_unit_bounds(self) -> &'static [[i64; 3]] {
 
+fixed-dimension catalogue/line.rs permanent the point groups and the line groups, families of one dimension: their data, symmetry direction, operations and groups, and what they give the computation of their Wyckoff positions and the descriptions of their operations
+    type Operation = PointOp<1>;
+    type Operation = AffineOp<1>;
+    fn point_group_map_of(setting: Setting<Self>) -> &'static PointGroupMap<1> {
+    const REFLECTION: [[i64; 1]; 1] = [[-1]];
+    fn generators(key: LineGroup) -> &'static [[[i64; 1]; 1]] {
+    const DIRECTIONS: [&[Uvw<1>]; 1] = [&[Uvw([1])]];
+    pub(crate) fn symmetry_directions() -> &'static [&'static [Uvw<1>]] {
+    settings: [Setting<LinePointGroup>; 1],
+    group: PointSetting<1, NonMagnetic>,
+    settings: [Setting<LineGroup>; 1],
+    affine: AffineSetting<1>,
+    static POSITIONS: Cache<LinePointGroup, Box<[Box<[WyckoffPosition<1>]>]>> = Cache::new();
+    static DESCRIPTIONS: Cache<LinePointGroup, Box<[SettingDescriptions<1>]>> = Cache::new();
+    pub(crate) fn group(self) -> &'static Group<PointLaw<1, NonMagnetic>> {
+    impl Family<1> for LinePointGroup {
+    fn frame(_setting: Setting<Self>) -> Frame<Self, 1> {
+    fn group(setting: Setting<Self>) -> &'static Group<PointLaw<1, NonMagnetic>> {
+    fn cache() -> &'static Cache<Self, Box<[Box<[WyckoffPosition<1>]>]>> {
+    impl DescriptionFamily<1> for LinePointGroup {
+    fn symmetry_directions_of(_setting: Setting<Self>) -> &'static [&'static [Uvw<1>]] {
+    fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<1>]>> {
+
 fixed-dimension catalogue/magnetic_point.rs permanent the magnetic point groups of three dimensions: their operations and group
     type Operation = PointOp<3, Magnetic>;
     point: PointSetting<3, Magnetic>,

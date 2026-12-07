@@ -40,12 +40,13 @@ impl<const N: usize> sealed::Operation for AffineOp<N> {
     type PointGroupMap = PointGroupMap<N>;
 }
 
-/// The key of a family of groups with translations: the plane groups and the frieze groups. Each
-/// family has its dimension, which its operations carry: the operations of a
+/// The key of a family of groups with translations: the plane groups, the frieze groups and the
+/// line groups. Each family has its dimension, which its operations carry: the operations of a
 /// [`PlaneGroup`](crate::plane_groups::PlaneGroup) and of a
-/// [`FriezeGroup`](crate::frieze_groups::FriezeGroup) are [`AffineOp<2>`](crate::AffineOp); and the
-/// family of its point groups, the [`PlanePointGroup`](crate::plane_point_groups::PlanePointGroup)
-/// for both.
+/// [`FriezeGroup`](crate::frieze_groups::FriezeGroup) are [`AffineOp<2>`](crate::AffineOp), those
+/// of a [`LineGroup`](crate::line_groups::LineGroup) `AffineOp<1>`; and the family of its point
+/// groups, the [`PlanePointGroup`](crate::plane_point_groups::PlanePointGroup) for the first two,
+/// the [`LinePointGroup`](crate::line_point_groups::LinePointGroup) for the line groups.
 ///
 /// The trait is sealed: the families are those of the crate.
 pub trait AffineGroupKey: CatalogueKey + sealed::Affine {}

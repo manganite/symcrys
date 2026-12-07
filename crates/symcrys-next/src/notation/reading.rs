@@ -413,8 +413,8 @@ pub(crate) mod family {
     use crate::error::Result;
 
     /// The families whose Hermann–Mauguin symbols are read: every family of the catalogue (the
-    /// crystal classes, the magnetic point groups, the plane point groups, the plane groups and
-    /// the frieze groups).
+    /// crystal classes, the magnetic point groups, the plane point groups, the plane groups, the
+    /// frieze groups, and the point groups and line groups of one dimension).
     pub trait ReadsSymbols: CatalogueKey {
         /// The setting a symbol names.
         ///

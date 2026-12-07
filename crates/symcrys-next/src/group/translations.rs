@@ -2,10 +2,10 @@
 //! normal form, and translations reduced modulo it.
 //!
 //! A group of operations with translations is taken modulo such a lattice: the point groups modulo
-//! {0}, the frieze groups modulo ℤ×{0}, the plane groups modulo ℤ², later layer and rod groups
-//! modulo lattices of rank 2 and 1 in three dimensions and space groups modulo ℤ³. A centring
-//! translation such as (1/2, 1/2) is no vector of the lattice but an element of the group modulo
-//! it.
+//! {0}, the line groups modulo ℤ, the frieze groups modulo ℤ×{0}, the plane groups modulo ℤ²,
+//! later layer and rod groups modulo lattices of rank 2 and 1 in three dimensions and space groups
+//! modulo ℤ³. A centring translation such as (1/2, 1/2) is no vector of the lattice but an element
+//! of the group modulo it.
 
 use crate::error::{Error, Result};
 use crate::math::exact::{self, BigFraction, exactly};

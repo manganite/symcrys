@@ -23,7 +23,9 @@
 //!   the crystal systems, the kinds of edge forms, the Bravais lattices and the parameters of a
 //!   cell of the plane;
 //! - [`plane_groups`]: the 17 plane groups;
-//! - [`frieze_groups`]: the 7 frieze groups.
+//! - [`frieze_groups`]: the 7 frieze groups;
+//! - [`line_point_groups`]: the 2 point groups of one dimension;
+//! - [`line_groups`]: the 2 line groups, the space groups of one dimension.
 //!
 //! The numeric bounds behind the results and messages of the crate are in [`tolerances`]. Every
 //! fallible operation returns [`Result`], whose [`Error`] names what went wrong.
@@ -92,6 +94,8 @@ pub mod tolerances;
 
 pub mod crystal_classes;
 pub mod frieze_groups;
+pub mod line_groups;
+pub mod line_point_groups;
 pub mod magnetic_point_groups;
 pub mod plane_groups;
 pub mod plane_point_groups;
