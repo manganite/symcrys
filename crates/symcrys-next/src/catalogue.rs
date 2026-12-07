@@ -1,5 +1,6 @@
 //! The groups ITC tabulates, held as their generators per setting and computed from them on first
-//! use: point groups, magnetic point groups, plane groups, plane point groups and frieze groups;
+//! use: point groups, magnetic point groups, plane groups, plane point groups, frieze groups and
+//! the point groups and line groups of one dimension;
 //! besides, as convention data, what symmetry does not decide, such as the asymmetric units of the
 //! plane groups.
 //!
@@ -11,6 +12,7 @@ pub(crate) mod affine_group;
 mod directions;
 pub(crate) mod forms;
 pub(crate) mod frieze;
+pub(crate) mod line;
 pub(crate) mod magnetic_point;
 pub(crate) mod plane;
 pub(crate) mod point;
@@ -19,6 +21,7 @@ pub(crate) mod point_group;
 pub use affine_group::AffineGroupKey;
 pub use forms::{CrystalFormType, Dimension, Eigensymmetry, FormTypes, PlaneCrystalFormType};
 pub use frieze::FriezeGroup;
+pub use line::{LineGroup, LinePointGroup};
 pub use magnetic_point::{BlackWhitePointGroup, MagneticPointGroup};
 pub use plane::{PlaneCrystalSystem, PlaneGroup, PlanePointGroup};
 pub use point::{CrystalClass, CrystalFamily, CrystalSystem, LatticeAxes, LatticeSystem};

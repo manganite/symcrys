@@ -1,5 +1,5 @@
 use super::*;
-use crate::catalogue::{CrystalClass, PlanePointGroup};
+use crate::catalogue::{CrystalClass, LinePointGroup, PlanePointGroup};
 use crate::op::NonMagnetic;
 
 fn group<const N: usize>(generators: &[[[i64; N]; N]]) -> PointSetting<N, NonMagnetic> {
@@ -59,6 +59,29 @@ fn the_first_rule_a_group_meets_gives_its_system() {
 }
 
 #[test]
+fn in_one_dimension_the_reflection_is_a_rotation_of_order_2_for_the_rules() {
+    let rules = [
+        (
+            Requirement::Rotations {
+                order: 2,
+                more_than: 0,
+            },
+            "with the reflection",
+        ),
+        (Requirement::Reflection, "a reflection of even dimension"),
+        (Requirement::Always, "without"),
+    ];
+    assert_eq!(
+        crystal_system(group::<1>(&[[[-1]]]).matrices(), &rules),
+        "with the reflection"
+    );
+    assert_eq!(
+        crystal_system(group::<1>(&[]).matrices(), &rules),
+        "without"
+    );
+}
+
+#[test]
 fn a_basis_vector_is_told_by_its_index_and_no_other_vector_is_one() {
     assert_eq!(basis_vector(&[0, 1, 0]), Some(1));
     assert_eq!(basis_vector(&[1, 0]), Some(0));
@@ -111,6 +134,14 @@ fn the_properties_of_every_setting_are_those_of_its_group() {
             p.is_enantiomorphic(),
         )
     });
+    every_setting_agrees_with_its_default(super::super::line::ONE_SYSTEM, |l: LinePointGroup| {
+        (
+            (),
+            l.is_centrosymmetric(),
+            l.is_polar(),
+            l.is_enantiomorphic(),
+        )
+    });
 }
 
 /// The Laue class of a group holds it, holds −I, is its own Laue class and has the order of the
@@ -141,4 +172,5 @@ fn laue_classes_hold_their_groups<K, const N: usize>(
 fn the_laue_class_of_a_group_holds_it_and_minus_identity() {
     laue_classes_hold_their_groups(CrystalClass::order, CrystalClass::is_centrosymmetric);
     laue_classes_hold_their_groups(PlanePointGroup::order, PlanePointGroup::is_centrosymmetric);
+    laue_classes_hold_their_groups(LinePointGroup::order, LinePointGroup::is_centrosymmetric);
 }

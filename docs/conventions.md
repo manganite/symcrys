@@ -42,6 +42,10 @@ ITA means Vol. A, 6th edition (2016), unless the 5th edition (2006) is named.
   `3m`, `6`, `6mm`). A plane group's symbol begins with its lattice letter, so the two sets do not
   overlap.
 - **Frieze groups** are keyed by the 7 symbols of ITC Vol. E Part 2 (pp. 32–38), in its order.
+- **Groups of one dimension.** The point groups are keyed by `1` and `m`, the line groups (the
+  space groups of one dimension) by `p1` and `pm`, as ITA § 2.1.3.16 (p. 172) names them, in that
+  order. A line group has the number of its family in Litvin (2007), Table 3-1D (1.1.1 and
+  2.1.4): 1 and 2.
 - **Names of the variants** of a key type: `GUIDE.md` §10.
 
 ## Symbols
@@ -198,8 +202,8 @@ the order of the further settings, are the crate's.
   the order x, y, z, is positive, and the sense refers to it. A rotation of the plane has no axis:
   its sense is `+` where it turns x towards y, as a towards b in a lattice of the plane. These
   rules are the crate's.
-- **One dimension.** The operation −1 is the reflection m, with the normal [1], whose point group
-  is m (the point groups of one dimension are 1 and m). This rule is the crate's.
+- **One dimension.** The operation −1 is the reflection m ≡ 1̄ (ITA § 2.1.3.16, p. 172), with the
+  normal [1]: its Seitz symbol is `m_1`, a rule of the crate, as print writes none on a line.
 
 ## Indices
 
@@ -405,6 +409,31 @@ those printed there.
   it (along an axis, the one that moves), x modulo 1 and y as it is; in a basis (a, b), which the
   operations of the group must keep, Euclidean in its metric; of points equally near, the least, by
   x, then by y.
+
+## Groups of one dimension
+
+ITA § 2.1.3.16, p. 172; D. B. Litvin, _Magnetic Space Groups_ (2007), Table 3-1D. One setting per
+group: the lattice translations are ℤa, a along x. One dimension has one crystal family, one
+crystal system and one Bravais lattice, which need no name ("No name or common symbol is required
+for any of them"): the families have none, and their lattice letter is `p`.
+
+- **Operations.** The point group `m` holds the reflection x̄ through the origin, which is −I:
+  `m` ≡ `-1`, and `pm` ≡ `p-1`. The origin of `pm` is on a reflection point, its operations
+  (1|0) and (m|0) (Litvin, Table 3-1D).
+- **Symbols.** A symbol has one position, the direction [1] of the line, with `m` where the
+  reflection is in the group and `1` where it is not; the full symbol of a line group spaces its
+  lattice letter (`p m`), a rule of the crate, as print writes none. The spellings `-1` and `p-1` (`1̄`, `p1̄`) are read as `m` and `pm`; the
+  crate writes `m` and `pm`.
+- **Properties.** `m` (≡ `-1`, ITA § 2.1.3.16) is centrosymmetric and the Laue class of both point
+  groups; `1` is polar and enantiomorphic.
+- **Wyckoff positions of the point groups** are those of the directions ±[1]: one position, `a`,
+  with the site symmetry `1` and the multiplicity of the order of the group; the point at the
+  origin is left out, as in two and three dimensions. Print lists none for these groups: the
+  positions follow the rule of two and three dimensions, a rule of the crate.
+- **Points of the line groups.** A point is taken modulo ℤa, x modulo 1. Its site symmetry and
+  orbit are those of the operations of the group: in `pm` the points 0 and 1/2 have the site
+  symmetry `m` and multiplicity 1, every other point the site symmetry `1` and multiplicity 2
+  (Litvin, Table 3-1D: positions 1a, 1b, 2c).
 
 ## Tensors
 
