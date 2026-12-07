@@ -1,6 +1,8 @@
-//! The spellings of print and of pasted text are read as the spelling of the crate.
+//! The spellings of print and of pasted text are read as the spelling of the crate, and no symbol
+//! names two groups or two settings without the default.
 
 use super::*;
+use crate::catalogue::{CatalogueKey, CrystalClass, FriezeGroup, PlaneGroup, PlanePointGroup};
 
 #[test]
 fn every_spelling_of_the_overbar_the_prime_and_the_subscripts_is_normalised() {
@@ -42,7 +44,7 @@ fn the_printed_spellings_of_a_key_are_the_key() {
         ("m-3'm", None),
         ("é1'/m", None),
     ] {
-        assert_eq!(key_spelling(text).as_deref(), key, "{text}");
+        assert_eq!(point_group_spelling(text).as_deref(), key, "{text}");
     }
 }
 
@@ -60,4 +62,96 @@ fn the_normalisation_takes_time_linear_in_the_length_of_the_text() {
         "{:?}",
         start.elapsed()
     );
+}
+
+#[test]
+fn reading_drops_spaces_and_keeps_the_case_of_the_lattice_letter() {
+    assert_eq!(" p 2 m g ".parse::<PlaneGroup>(), Ok(PlaneGroup::P2mg));
+    assert_eq!(
+        "p\u{2009}4\u{2009}g\u{2009}m".parse::<PlaneGroup>(),
+        Ok(PlaneGroup::P4gm)
+    );
+    for text in ["P2mg", "p2gm", "pm1", "p 2", "", "2mm", "mm"] {
+        let read = text.parse::<PlaneGroup>();
+        if text == "p 2" {
+            assert_eq!(read, Ok(PlaneGroup::P2));
+        } else {
+            assert!(matches!(read, Err(Error::Parse { .. })), "{text}: {read:?}");
+        }
+    }
+    assert_eq!("3 1 m".parse::<PlanePointGroup>(), Ok(PlanePointGroup::_3M));
+    assert_eq!(
+        "3 m".parse::<Setting<PlanePointGroup>>(),
+        Ok(PlanePointGroup::_3M.default_setting())
+    );
+    for text in ["mm", "p2mm", "3M", "-3m", "31", "m1"] {
+        assert!(
+            matches!(text.parse::<PlanePointGroup>(), Err(Error::Parse { .. })),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn every_frieze_symbol_reads_back_as_its_group_and_no_other_spelling_names_one() {
+    for &g in FriezeGroup::ALL {
+        let s = g.to_string();
+        assert_eq!(s.parse::<FriezeGroup>(), Ok(g));
+        let spaced: String = s.chars().flat_map(|c| [c, ' ']).collect();
+        assert_eq!(spaced.trim().parse::<FriezeGroup>(), Ok(g));
+        assert_eq!(format!("pa{}", &s[1..]).parse::<FriezeGroup>(), Ok(g));
+    }
+    for text in ["P2mg", "p2gm", "pb2gm", "pm", "p2", "p1g1", ""] {
+        assert!(
+            matches!(text.parse::<FriezeGroup>(), Err(Error::Parse { .. })),
+            "{text}"
+        );
+    }
+}
+
+/// Whether no symbol of the family names two groups, nor two settings without the default.
+fn names_one_group_and_the_default_among_settings<K: ReadingFamily>() {
+    for (name, named) in &K::index().settings {
+        let groups: Vec<K> = named.iter().map(|&(g, _)| g).collect();
+        assert!(groups.windows(2).all(|w| w[0] == w[1]), "{name}");
+        assert!(
+            named.len() == 1 || named.iter().any(|&(_, i)| i == 1),
+            "{name}"
+        );
+    }
+}
+
+/// An index in which the symbol `x` names `named`.
+fn index<K>(named: Vec<(K, usize)>) -> Index<K> {
+    Index {
+        settings: HashMap::from([("x".to_string(), named)]),
+        keys: HashMap::new(),
+        groups: HashMap::new(),
+        shubnikov: HashMap::new(),
+    }
+}
+
+#[test]
+fn no_symbol_names_two_groups_or_two_settings_without_the_default() {
+    names_one_group_and_the_default_among_settings::<PlaneGroup>();
+    names_one_group_and_the_default_among_settings::<PlanePointGroup>();
+    names_one_group_and_the_default_among_settings::<FriezeGroup>();
+    for (name, named) in &PlaneGroup::index().settings {
+        assert_eq!(named.len(), 1, "{name}");
+    }
+    // A symbol that names two settings without the default, or two groups, which no symbol of
+    // the crate does, is refused as ambiguous.
+    let two_settings = index(vec![(CrystalClass::_2, 2), (CrystalClass::_2, 3)]);
+    let Ok(Some(Found::Settings(g, named))) = find("x", &two_settings) else {
+        panic!("the settings of one group");
+    };
+    assert!(matches!(
+        choose("x", g, &named),
+        Err(Error::Ambiguous { .. })
+    ));
+    let two_groups = index(vec![(PlanePointGroup::_3M, 1), (PlanePointGroup::_6, 1)]);
+    assert!(matches!(
+        find("x", &two_groups),
+        Err(Error::Ambiguous { .. })
+    ));
 }

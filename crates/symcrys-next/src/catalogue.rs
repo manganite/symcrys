@@ -150,7 +150,7 @@ impl<K: CatalogueKey + sealed::Operations> Setting<K> {
 }
 
 /// The setting with the 1-based `index` among `settings`, those of one group in their order.
-fn select<K: CatalogueKey>(settings: &[Setting<K>], index: usize) -> Result<Setting<K>> {
+pub(crate) fn select<K: CatalogueKey>(settings: &[Setting<K>], index: usize) -> Result<Setting<K>> {
     index
         .checked_sub(1)
         .and_then(|i| settings.get(i))

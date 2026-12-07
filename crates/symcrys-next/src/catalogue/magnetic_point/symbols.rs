@@ -3,10 +3,14 @@
 //! Shubnikov symbols, and their key as text.
 
 use std::fmt;
+use std::str::FromStr;
+use std::sync::OnceLock;
 
 use super::{BlackWhitePointGroup, MagneticPointGroup};
 use crate::analysis::elements::{elements, signature};
 use crate::catalogue::{Cache, CatalogueKey, CrystalClass};
+use crate::error::{Error, Result};
+use crate::notation::reading::{Index, ReadingFamily, point_group_spelling, read_group};
 use crate::notation::shubnikov::shubnikov;
 use crate::notation::symbols::{
     SettingSymbols, SymbolFamily, Symbols, full, key, setting_positions, short,
@@ -15,6 +19,7 @@ use crate::notation::symbols::{
 static SYMBOLS: Cache<MagneticPointGroup, Symbols> = Cache::new();
 static SCHOENFLIES: Cache<MagneticPointGroup, Box<str>> = Cache::new();
 static SHUBNIKOV: Cache<MagneticPointGroup, Box<str>> = Cache::new();
+static INDEX: OnceLock<Index<MagneticPointGroup>> = OnceLock::new();
 
 impl SymbolFamily for MagneticPointGroup {
     fn cache() -> &'static Cache<Self, Symbols> {
@@ -154,6 +159,66 @@ fn schoenflies(group: MagneticPointGroup) -> Box<str> {
                 })
                 .expect("the operations without time reversal are a crystal class");
             format!("{}({})", name(g.crystal_class()), name(subgroup)).into()
+        }
+    }
+}
+
+impl ReadingFamily for MagneticPointGroup {
+    const EXPECTED: &'static str = "the symbol of a magnetic point group";
+
+    fn index() -> &'static Index<Self> {
+        INDEX.get_or_init(Index::new)
+    }
+
+    fn key_spelling(compact: &str) -> Option<String> {
+        point_group_spelling(compact)
+    }
+
+    /// The Schoenflies symbol, as ITC Vol. D writes it and with `C3i` for `S6`, as ITA writes it.
+    fn group_names(group: Self) -> Vec<String> {
+        let name = group.schoenflies();
+        vec![name.to_string(), name.replace("S6", "C3i")]
+    }
+
+    fn shubnikov_of(group: Self) -> Option<&'static str> {
+        Some(group.shubnikov())
+    }
+}
+
+impl FromStr for MagneticPointGroup {
+    type Err = Error;
+
+    /// Reads every symbol that names a magnetic point group: the key, the short or full symbol of
+    /// a setting and the short symbol by the rule (`32'1`), the Schoenflies symbol (`D4h(D2d)`,
+    /// `D4R`), and the spellings of print (`m'3m`, `m'-3`, `21'/m`, `1'`). A symbol without time
+    /// reversal is the white group.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for a symbol of no group, or a Shubnikov symbol that does not read as the
+    /// same group in Hermann–Mauguin; [`Error::Ambiguous`] for a symbol of several groups, which no
+    /// symbol of the crate is.
+    fn from_str(text: &str) -> Result<Self> {
+        read_group(text)
+    }
+}
+
+impl FromStr for BlackWhitePointGroup {
+    type Err = Error;
+
+    /// Reads the symbols of a black-and-white group as [`MagneticPointGroup`] does.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for a symbol of no black-and-white group; [`Error::Ambiguous`] as for
+    /// [`MagneticPointGroup`].
+    fn from_str(text: &str) -> Result<Self> {
+        match text.parse::<MagneticPointGroup>()? {
+            MagneticPointGroup::BlackWhite(g) => Ok(g),
+            _ => Err(Error::Parse {
+                input: text.to_string(),
+                expected: "the symbol of a black-and-white point group".into(),
+            }),
         }
     }
 }

@@ -1,21 +1,21 @@
-//! Reading the symbols of the point groups, tolerantly: a pure normalisation of the spelling before
-//! the comparison, which changes how a symbol is written, never which symbol it is.
+//! Reading the symbols of the groups of every family, tolerantly: a pure normalisation of the
+//! spelling before the comparison, which changes how a symbol is written, never which symbol it is.
 //!
-//! A key reads every symbol that names its group: the key, the short or full symbol of a setting,
-//! the short symbol by the rule (`32'1`), the Schoenflies symbol (`C3i` and `S6` alike), and the
-//! spellings of print (`m3m`, `m'-3`, `21'/m`, `1'`). A setting reads the same symbols but the
-//! Schoenflies one, which names no setting. The type decides the reading: the crystal classes
-//! never read a symbol with time reversal, and `"32"` read as a magnetic point group is the white
-//! group.
+//! A key reads every symbol that names its group: the key, the short or full symbol of a setting
+//! with or without spaces, the short symbol by the rule (`32'1`), and what its family adds: the
+//! Schoenflies symbol of a point group of three dimensions (`C3i` and `S6` alike), the spellings
+//! of print (`m3m`, `m'-3`, `21'/m`, `1'`; `pa2mg`), the short symbols of International Tables
+//! (1952) of the plane groups (`pmg`). A setting reads the same symbols but the Schoenflies one,
+//! which names no setting. The type decides the reading: the crystal classes never read a symbol
+//! with time reversal, `"32"` read as a magnetic point group is the white group, and a lattice
+//! letter is lower case, as ITC prints it, so that `P2mg` names no plane group.
 
 use std::borrow::Cow;
 use std::collections::HashMap;
+use std::fmt;
 use std::str::FromStr;
-use std::sync::OnceLock;
 
-use crate::catalogue::{
-    BlackWhitePointGroup, CatalogueKey, CrystalClass, MagneticPointGroup, Setting,
-};
+use crate::catalogue::{Setting, select};
 use crate::error::{Error, Result};
 use crate::notation::symbols::SymbolFamily;
 
@@ -124,12 +124,12 @@ fn bar_word(chars: &[char]) -> Option<(char, usize)> {
     }
 }
 
-/// Another printed spelling of a key, as the key: the cubic groups without the overbar on the 3 or
-/// its prime, the 3 taking the prime of the mirror before it (Birss Tables 3 and 6: `m3m`, `m'3m`;
-/// ITC Vol. D Table 1.2.6.12: `m'-3`, `m'-3m'`), a grey group with its `1'` after the first
-/// position and `1'` alone for the grey group of 1 (Table 1.2.6.12: `21'/m`, `1'`). None of them
-/// names another group.
-fn key_spelling(compact: &str) -> Option<String> {
+/// Another printed spelling of the key of a point group of three dimensions, as the key: the cubic
+/// groups without the overbar on the 3 or its prime, the 3 taking the prime of the mirror before it
+/// (Birss Tables 3 and 6: `m3m`, `m'3m`; ITC Vol. D Table 1.2.6.12: `m'-3`, `m'-3m'`), a grey group
+/// with its `1'` after the first position and `1'` alone for the grey group of 1 (Table 1.2.6.12:
+/// `21'/m`, `1'`). None of them names another group.
+pub(crate) fn point_group_spelling(compact: &str) -> Option<String> {
     if let Some(rest) = compact.strip_prefix('m') {
         let (prime, rest) = match rest.strip_prefix('\'') {
             Some(rest) => ("'", rest),
@@ -157,33 +157,66 @@ fn key_spelling(compact: &str) -> Option<String> {
     None
 }
 
-/// The symbols of a family of groups, indexed once: every short, full (without spaces) and rule
-/// symbol of a setting and every key with the settings it names, the Schoenflies and the Shubnikov
-/// symbols with their groups.
-struct Index {
-    settings: HashMap<String, Vec<(MagneticPointGroup, usize)>>,
-    keys: HashMap<String, MagneticPointGroup>,
-    schoenflies: HashMap<String, Vec<MagneticPointGroup>>,
-    shubnikov: HashMap<String, MagneticPointGroup>,
+/// What a family gives the reading of the symbols of its groups, beside the symbols it writes:
+/// implemented by the families of the catalogue (the module `symbols` of each family).
+pub(crate) trait ReadingFamily: SymbolFamily + fmt::Display {
+    /// What a symbol of the family is, for the message of an error.
+    const EXPECTED: &'static str;
+
+    /// The index of the family, built once by [`Index::new`].
+    fn index() -> &'static Index<Self>;
+
+    /// Another printed spelling of a key, as the key, where the family has one.
+    fn key_spelling(_compact: &str) -> Option<String> {
+        None
+    }
+
+    /// Further symbols of the default setting of a group, still in use (the short symbols of
+    /// International Tables (1952) of the plane groups).
+    fn former_symbols(_group: Self) -> &'static [&'static str] {
+        &[]
+    }
+
+    /// Symbols that name a group but no setting, in every spelling read (the Schoenflies symbols).
+    fn group_names(_group: Self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// The Shubnikov symbol of a group, which is written but not read, where the family has one.
+    fn shubnikov_of(_group: Self) -> Option<&'static str> {
+        None
+    }
 }
 
-impl Index {
-    fn new(groups: &[MagneticPointGroup]) -> Self {
+/// The symbols of a family of groups, indexed once: every short, full (without spaces) and rule
+/// symbol of a setting, every key and former symbol with the settings it names, the symbols that
+/// name a group only, and the Shubnikov symbols with their groups.
+pub(crate) struct Index<K> {
+    settings: HashMap<String, Vec<(K, usize)>>,
+    keys: HashMap<String, K>,
+    groups: HashMap<String, Vec<K>>,
+    shubnikov: HashMap<String, K>,
+}
+
+impl<K: ReadingFamily> Index<K> {
+    /// The index of every group of the family.
+    pub(crate) fn new() -> Self {
         let mut index = Self {
             settings: HashMap::new(),
             keys: HashMap::new(),
-            schoenflies: HashMap::new(),
+            groups: HashMap::new(),
             shubnikov: HashMap::new(),
         };
-        for &g in groups {
+        for &g in K::ALL {
             let key = g.to_string();
-            for (i, s) in SymbolFamily::symbols(g).settings.iter().enumerate() {
+            for (i, s) in K::symbols(g).settings.iter().enumerate() {
                 let mut names: Vec<String> = [&s.short, &s.full, &s.rule]
                     .iter()
                     .map(|x| x.replace(' ', ""))
                     .collect();
                 if i == 0 {
                     names.push(key.clone());
+                    names.extend(K::former_symbols(g).iter().map(ToString::to_string));
                 }
                 names.sort();
                 names.dedup();
@@ -192,12 +225,15 @@ impl Index {
                 }
             }
             index.keys.insert(key, g);
-            index
-                .schoenflies
-                .entry(g.schoenflies().to_string())
-                .or_default()
-                .push(g);
-            index.shubnikov.insert(g.shubnikov().to_string(), g);
+            let mut names = K::group_names(g);
+            names.sort();
+            names.dedup();
+            for name in names {
+                index.groups.entry(name).or_default().push(g);
+            }
+            if let Some(name) = K::shubnikov_of(g) {
+                index.shubnikov.insert(name.to_string(), g);
+            }
         }
         index
     }
@@ -205,9 +241,9 @@ impl Index {
     /// The settings `compact` names, by group: every setting it is a symbol of; a printed spelling
     /// of a key names what the key names, the default of that group and every setting whose symbol
     /// the key is.
-    fn named(&self, compact: &str) -> Vec<(MagneticPointGroup, Vec<usize>)> {
-        let mut found: Vec<(MagneticPointGroup, Vec<usize>)> = Vec::new();
-        let spelled = key_spelling(compact).filter(|k| self.keys.contains_key(k));
+    fn named(&self, compact: &str) -> Vec<(K, Vec<usize>)> {
+        let mut found: Vec<(K, Vec<usize>)> = Vec::new();
+        let spelled = K::key_spelling(compact).filter(|k| self.keys.contains_key(k));
         let by_key = spelled.as_ref().and_then(|k| self.keys.get(k).copied());
         let pairs = self
             .settings
@@ -233,35 +269,29 @@ impl Index {
     }
 }
 
-static CLASS_INDEX: OnceLock<Index> = OnceLock::new();
-static MAGNETIC_INDEX: OnceLock<Index> = OnceLock::new();
-
-/// The index of the crystal classes, read through their white groups.
-fn class_index() -> &'static Index {
-    CLASS_INDEX.get_or_init(|| {
-        let white: Vec<MagneticPointGroup> = CrystalClass::ALL
-            .iter()
-            .map(|&c| MagneticPointGroup::White(c))
-            .collect();
-        Index::new(&white)
-    })
-}
-
-fn magnetic_index() -> &'static Index {
-    MAGNETIC_INDEX.get_or_init(|| Index::new(MagneticPointGroup::ALL))
-}
-
 /// What a symbol names in a family.
-enum Found {
+enum Found<K> {
     /// The symbol of one or more settings of a group, by their indices.
-    Settings(MagneticPointGroup, Vec<usize>),
-    /// The Schoenflies symbol of a group, which names no setting.
-    Group(MagneticPointGroup),
+    Settings(K, Vec<usize>),
+    /// A symbol that names a group but no setting.
+    Group(K),
+}
+
+impl<K: Copy> Found<K> {
+    fn group(&self) -> K {
+        match *self {
+            Self::Settings(g, _) | Self::Group(g) => g,
+        }
+    }
 }
 
 /// The group a symbol names in a family, or none; an error where it names several, or where it is
-/// a Shubnikov symbol.
-fn find(text: &str, index: &Index) -> Result<Option<Found>> {
+/// a Shubnikov symbol of a family that has them.
+fn find<K: ReadingFamily>(text: &str, index: &Index<K>) -> Result<Option<Found<K>>> {
+    let target = compact(text);
+    if index.shubnikov.is_empty() {
+        return find_in(text, &target, index);
+    }
     // Shubnikov's notation is written but not read: its overbar is a rotoreflection, so a
     // character that only it writes is refused rather than read as something else.
     if text
@@ -288,14 +318,11 @@ fn find(text: &str, index: &Index) -> Result<Option<Found>> {
             }
         })
         .collect();
-    let target = compact(text);
     if let Some(&written) = index.shubnikov.get(&raw) {
         let reading = find_in(text, &target, index)
             .ok()
             .flatten()
-            .map(|f| match f {
-                Found::Settings(g, _) | Found::Group(g) => g,
-            });
+            .map(|f| f.group());
         if reading != Some(written) {
             let readings = match reading {
                 Some(r) => format!(
@@ -313,17 +340,20 @@ fn find(text: &str, index: &Index) -> Result<Option<Found>> {
     find_in(text, &target, index)
 }
 
-fn find_in(text: &str, target: &str, index: &Index) -> Result<Option<Found>> {
-    let mut found: Vec<Found> = index
+fn find_in<K: ReadingFamily>(
+    text: &str,
+    target: &str,
+    index: &Index<K>,
+) -> Result<Option<Found<K>>> {
+    let mut found: Vec<Found<K>> = index
         .named(target)
         .into_iter()
         .map(|(g, named)| Found::Settings(g, named))
         .collect();
     if found.is_empty() {
-        // ITA writes C3i, ITC Vol. D S6, the spelling of the magnetic symbols.
         found = index
-            .schoenflies
-            .get(&target.replace("C3i", "S6"))
+            .groups
+            .get(target)
             .into_iter()
             .flatten()
             .map(|&g| Found::Group(g))
@@ -334,18 +364,13 @@ fn find_in(text: &str, target: &str, index: &Index) -> Result<Option<Found>> {
         1 => Ok(found.pop()),
         _ => Err(Error::Ambiguous {
             input: text.to_string(),
-            candidates: found
-                .iter()
-                .map(|f| match f {
-                    Found::Settings(g, _) | Found::Group(g) => g.to_string(),
-                })
-                .collect(),
+            candidates: found.iter().map(|f| f.group().to_string()).collect(),
         }),
     }
 }
 
 /// The setting among the `named` ones: the only one, or the default where it is one of several.
-fn choose(text: &str, group: MagneticPointGroup, named: &[usize]) -> Result<usize> {
+fn choose<K: ReadingFamily>(text: &str, group: K, named: &[usize]) -> Result<usize> {
     match named {
         [index] => Ok(*index),
         _ if named.contains(&1) => Ok(1),
@@ -354,7 +379,7 @@ fn choose(text: &str, group: MagneticPointGroup, named: &[usize]) -> Result<usiz
             candidates: named
                 .iter()
                 .map(|&i| {
-                    let s = group.setting(i).expect("a named setting exists");
+                    let s = select(K::settings_of(group), i).expect("a named setting exists");
                     format!("{group} setting {i} ({})", s.full_symbol())
                 })
                 .collect(),
@@ -369,159 +394,92 @@ fn not_found(text: &str, expected: &'static str) -> Error {
     }
 }
 
-/// The family a symbol is read in: the crystal classes, through their white groups, or the
-/// magnetic point groups.
-#[derive(Clone, Copy)]
-pub(crate) enum Family {
-    Classes,
-    Magnetic,
-}
+const NO_SETTING: &str = "the symbol of a setting; a Schoenflies symbol names no setting";
 
-/// The indices of the settings of `group` that a symbol names, read as a symbol of `family`
-/// (`group` a white group for a crystal class), each setting whose symbol it is.
+/// The indices of the settings of `group` that a symbol names, each setting whose symbol it is.
 ///
 /// # Errors
 ///
-/// [`Error::Parse`] for a symbol of no setting, a Schoenflies symbol, a symbol of a setting of
-/// another group, or a Shubnikov symbol that does not read as the same group in Hermann–Mauguin;
-/// [`Error::Ambiguous`] for a symbol of settings of several groups, which no symbol of the crate
-/// is.
-pub(crate) fn settings_named(
-    text: &str,
-    group: MagneticPointGroup,
-    family: Family,
-) -> Result<Vec<usize>> {
-    let (index, expected) = match family {
-        Family::Classes => (class_index(), CLASS),
-        Family::Magnetic => (magnetic_index(), MAGNETIC),
-    };
-    match find(text, index)? {
+/// [`Error::Parse`] for a symbol of no setting, a symbol that names a group only, a symbol of a
+/// setting of another group, or a Shubnikov symbol that does not read as the same group in
+/// Hermann–Mauguin; [`Error::Ambiguous`] for a symbol of settings of several groups, which no
+/// symbol of the crate is.
+pub(crate) fn settings_named<K: ReadingFamily>(text: &str, group: K) -> Result<Vec<usize>> {
+    match find(text, K::index())? {
         Some(Found::Settings(g, named)) if g == group => Ok(named),
         Some(Found::Settings(..)) => Err(Error::Parse {
             input: text.to_string(),
             expected: format!("the symbol of a setting of {group}").into(),
         }),
-        Some(Found::Group(_)) => Err(not_found(
-            text,
-            "the symbol of a setting; a Schoenflies symbol names no setting",
-        )),
-        None => Err(not_found(text, expected)),
+        Some(Found::Group(_)) => Err(not_found(text, NO_SETTING)),
+        None => Err(not_found(text, K::EXPECTED)),
     }
 }
 
-/// The setting a symbol names in a family.
-fn setting(
-    text: &str,
-    index: &Index,
-    expected: &'static str,
-) -> Result<(MagneticPointGroup, usize)> {
-    match find(text, index)? {
-        Some(Found::Settings(g, named)) => Ok((g, choose(text, g, &named)?)),
-        Some(Found::Group(_)) => Err(not_found(
-            text,
-            "the symbol of a setting; a Schoenflies symbol names no setting",
-        )),
-        None => Err(not_found(text, expected)),
+/// The group a symbol names in its family: the group of every symbol of a setting, and of every
+/// symbol that names a group only.
+///
+/// # Errors
+///
+/// [`Error::Parse`] for a symbol of no group of the family, or a Shubnikov symbol that does not
+/// read as the same group in Hermann–Mauguin; [`Error::Ambiguous`] for a symbol of several groups,
+/// which no symbol of the crate is.
+pub(crate) fn read_group<K: ReadingFamily>(text: &str) -> Result<K> {
+    match find(text, K::index())? {
+        Some(found) => Ok(found.group()),
+        None => Err(not_found(text, K::EXPECTED)),
     }
 }
 
-/// The group a symbol names in a family.
-fn group(text: &str, index: &Index, expected: &'static str) -> Result<MagneticPointGroup> {
-    match find(text, index)? {
-        Some(Found::Settings(g, _) | Found::Group(g)) => Ok(g),
-        None => Err(not_found(text, expected)),
+/// The setting a symbol names in its family: the only one, or the default where it names several.
+fn read_setting<K: ReadingFamily>(text: &str) -> Result<Setting<K>> {
+    match find(text, K::index())? {
+        Some(Found::Settings(g, named)) => select(K::settings_of(g), choose(text, g, &named)?),
+        Some(Found::Group(_)) => Err(not_found(text, NO_SETTING)),
+        None => Err(not_found(text, K::EXPECTED)),
     }
 }
 
-const CLASS: &str = "the symbol of a crystal class";
-const MAGNETIC: &str = "the symbol of a magnetic point group";
+pub(crate) mod family {
+    use super::{ReadingFamily, read_setting};
+    use crate::catalogue::{CatalogueKey, Setting};
+    use crate::error::Result;
 
-impl FromStr for CrystalClass {
-    type Err = Error;
-
-    /// Reads every symbol that names a crystal class: the key, the short or full symbol of a
-    /// setting, the Schoenflies symbol (`C3i` or `S6` for `-3`), Birss's cubic `m3m`; never a
-    /// symbol with time reversal.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::Parse`] for a symbol of no class, or a Shubnikov symbol that does not read as the
-    /// same group in Hermann–Mauguin; [`Error::Ambiguous`] for a
-    /// symbol of several classes, which no symbol of the crate is.
-    fn from_str(text: &str) -> Result<Self> {
-        group(text, class_index(), CLASS).map(MagneticPointGroup::crystal_class)
+    /// The families whose symbols are read: every family of the catalogue.
+    pub trait Read: CatalogueKey {
+        /// The setting a symbol names.
+        ///
+        /// # Errors
+        ///
+        /// As [`FromStr`](std::str::FromStr) for a setting.
+        fn setting_from_str(text: &str) -> Result<Setting<Self>>;
     }
-}
 
-impl FromStr for MagneticPointGroup {
-    type Err = Error;
-
-    /// Reads every symbol that names a magnetic point group: the key, the short or full symbol of
-    /// a setting and the short symbol by the rule (`32'1`), the Schoenflies symbol (`D4h(D2d)`,
-    /// `D4R`), and the spellings of print (`m'3m`, `m'-3`, `21'/m`, `1'`). A symbol without time
-    /// reversal is the white group.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::Parse`] for a symbol of no group, or a Shubnikov symbol that does not read as the
-    /// same group in Hermann–Mauguin; [`Error::Ambiguous`] for a
-    /// symbol of several groups, which no symbol of the crate is.
-    fn from_str(text: &str) -> Result<Self> {
-        group(text, magnetic_index(), MAGNETIC)
-    }
-}
-
-impl FromStr for BlackWhitePointGroup {
-    type Err = Error;
-
-    /// Reads the symbols of a black-and-white group as [`MagneticPointGroup`] does.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::Parse`] for a symbol of no black-and-white group; [`Error::Ambiguous`] as for
-    /// [`MagneticPointGroup`].
-    fn from_str(text: &str) -> Result<Self> {
-        match text.parse::<MagneticPointGroup>()? {
-            MagneticPointGroup::BlackWhite(g) => Ok(g),
-            _ => Err(not_found(
-                text,
-                "the symbol of a black-and-white point group",
-            )),
+    impl<K: ReadingFamily> Read for K {
+        fn setting_from_str(text: &str) -> Result<Setting<Self>> {
+            read_setting(text)
         }
     }
 }
 
-impl FromStr for Setting<CrystalClass> {
+impl<K: family::Read> FromStr for Setting<K> {
     type Err = Error;
 
-    /// Reads the symbol of a setting of a crystal class (`312`, `1 1 2`, the key for the default);
-    /// a symbol several settings share gives the default (`32`, also the symbol of the setting
-    /// with rhombohedral axes; `2` for unique axis b, c and a), the others are chosen by
-    /// [`CrystalClass::setting_with_axes`] and [`CrystalClass::setting_with_unique_axis`].
+    /// Reads the symbol of a setting: its short or full symbol, with or without spaces, and the
+    /// key of the group for the default (`312`, `1 1 2`, `32`; `3m1`, `31m`, `3m`; `p 1 m 1`,
+    /// `pm`; `p2mg`), in the spellings the key reads (`m3m`, `m'-3`, `21'/m`, `pmg`, `pa2mg`). A
+    /// symbol several settings share gives the default (`32`, also the symbol of the setting of
+    /// a crystal class with rhombohedral axes; `2` for unique axis b, c and a); the others are
+    /// chosen by the methods `setting_named_with_axes` and `setting_named_with_unique_axis` of the
+    /// point groups of three dimensions.
     ///
     /// # Errors
     ///
     /// [`Error::Parse`] for a symbol of no setting, a Schoenflies symbol, or a Shubnikov symbol
-    /// that does not read as the same group in Hermann–Mauguin;
-    /// [`Error::Ambiguous`] for a symbol of several settings without the default.
+    /// that does not read as the same group in Hermann–Mauguin; [`Error::Ambiguous`] for a symbol
+    /// of several settings without the default.
     fn from_str(text: &str) -> Result<Self> {
-        let (g, index) = setting(text, class_index(), CLASS)?;
-        g.crystal_class().setting(index)
-    }
-}
-
-impl FromStr for Setting<MagneticPointGroup> {
-    type Err = Error;
-
-    /// Reads the symbol of a setting of a magnetic point group as [`Setting<CrystalClass>`] does,
-    /// with the spellings [`MagneticPointGroup`] reads.
-    ///
-    /// # Errors
-    ///
-    /// As for [`Setting<CrystalClass>`].
-    fn from_str(text: &str) -> Result<Self> {
-        let (g, index) = setting(text, magnetic_index(), MAGNETIC)?;
-        g.setting(index)
+        K::setting_from_str(text)
     }
 }
 

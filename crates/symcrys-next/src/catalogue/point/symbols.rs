@@ -2,10 +2,14 @@
 //! symbols, their Schoenflies and Shubnikov symbols, and their key as text.
 
 use std::fmt;
+use std::str::FromStr;
+use std::sync::OnceLock;
 
 use super::{CrystalClass, CrystalSystem};
 use crate::analysis::elements::elements;
 use crate::catalogue::Cache;
+use crate::error::{Error, Result};
+use crate::notation::reading::{Index, ReadingFamily, point_group_spelling, read_group};
 use crate::notation::shubnikov::shubnikov;
 use crate::notation::symbols::{
     Conventions, OmittedOnes, PointStyle, SymbolFamily, Symbols, point_symbols,
@@ -13,6 +17,7 @@ use crate::notation::symbols::{
 
 static SYMBOLS: Cache<CrystalClass, Symbols> = Cache::new();
 static SHUBNIKOV: Cache<CrystalClass, Box<str>> = Cache::new();
+static INDEX: OnceLock<Index<CrystalClass>> = OnceLock::new();
 
 impl CrystalSystem {
     /// The print conventions of the Hermann–Mauguin symbols of the system (ITA 2016 § 2.1.3.4,
@@ -77,5 +82,44 @@ impl fmt::Display for CrystalClass {
     /// (`32`, `-3m`, `m-3m`), as ITC Vol. D Table 1.5.2.3 writes the classes.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&Self::symbols(*self).key)
+    }
+}
+
+impl ReadingFamily for CrystalClass {
+    const EXPECTED: &'static str = "the symbol of a crystal class";
+
+    fn index() -> &'static Index<Self> {
+        INDEX.get_or_init(Index::new)
+    }
+
+    fn key_spelling(compact: &str) -> Option<String> {
+        point_group_spelling(compact)
+    }
+
+    /// The Schoenflies symbol, as ITA writes it and as ITC Vol. D writes it (`C3i` and `S6`).
+    fn group_names(class: Self) -> Vec<String> {
+        let name = class.schoenflies();
+        vec![name.to_string(), name.replace("C3i", "S6")]
+    }
+
+    fn shubnikov_of(class: Self) -> Option<&'static str> {
+        Some(class.shubnikov())
+    }
+}
+
+impl FromStr for CrystalClass {
+    type Err = Error;
+
+    /// Reads every symbol that names a crystal class: the key, the short or full symbol of a
+    /// setting, the Schoenflies symbol (`C3i` or `S6` for `-3`), Birss's cubic `m3m`; never a
+    /// symbol with time reversal.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for a symbol of no class, or a Shubnikov symbol that does not read as the
+    /// same group in Hermann–Mauguin; [`Error::Ambiguous`] for a symbol of several classes, which
+    /// no symbol of the crate is.
+    fn from_str(text: &str) -> Result<Self> {
+        read_group(text)
     }
 }
