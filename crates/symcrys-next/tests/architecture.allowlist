@@ -350,11 +350,7 @@ family-type notation/descriptions.rs temporary 2.8
     impl Setting<MagneticPointGroup> {
 
 family-type notation/frieze.rs temporary 2.8
-    use crate::catalogue::{Cache, CatalogueKey, FriezeGroup, Setting};
-    static SYMBOLS: Cache<FriezeGroup, Box<str>> = Cache::new();
-    fn symbol(group: FriezeGroup) -> Box<str> {
-    impl Setting<FriezeGroup> {
-    impl fmt::Display for FriezeGroup {
+    use crate::catalogue::{CatalogueKey, FriezeGroup, Setting};
     impl FromStr for FriezeGroup {
     FriezeGroup::ALL
     impl FromStr for Setting<FriezeGroup> {
@@ -362,20 +358,7 @@ family-type notation/frieze.rs temporary 2.8
     .map(FriezeGroup::default_setting)
 
 family-type notation/plane.rs temporary 2.8
-    Cache, CatalogueKey, PlaneCrystalSystem, PlaneGroup, PlanePointGroup, Setting,
-    static GROUPS: Cache<PlaneGroup, SettingSymbols> = Cache::new();
-    static POINT_GROUPS: Cache<PlanePointGroup, PointSymbols> = Cache::new();
-    impl PlaneGroup {
-    impl fmt::Display for PlaneGroup {
-    impl Setting<PlaneGroup> {
-    impl PlanePointGroup {
-    impl fmt::Display for PlanePointGroup {
-    impl Setting<PlanePointGroup> {
-    fn group_symbols(group: PlaneGroup) -> SettingSymbols {
-    fn point_symbols(group: PlanePointGroup) -> PointSymbols {
-    fn short_positions(positions: &[char], system: PlaneCrystalSystem) -> Vec<char> {
-    if system == PlaneCrystalSystem::Rectangular {
-    fn positions(operations: &[AffineOp<2>], system: PlaneCrystalSystem) -> Vec<char> {
+    use crate::catalogue::{CatalogueKey, PlaneGroup, PlanePointGroup, Setting};
     const FORMER_SHORT_SYMBOLS: [(&str, PlaneGroup); 7] = [
     ("pmm", PlaneGroup::P2mm),
     ("pmg", PlaneGroup::P2mg),
@@ -394,44 +377,6 @@ family-type notation/plane.rs temporary 2.8
     impl FromStr for Setting<PlaneGroup> {
     impl FromStr for PlanePointGroup {
     impl FromStr for Setting<PlanePointGroup> {
-
-family-type notation/point.rs temporary 2.8
-    BlackWhitePointGroup, Cache, CatalogueKey, CrystalClass, CrystalSystem, LatticeAxes,
-    MagneticPointGroup, Setting,
-    static CLASSES: Cache<CrystalClass, Symbols> = Cache::new();
-    static MAGNETIC: Cache<MagneticPointGroup, Symbols> = Cache::new();
-    static SCHOENFLIES: Cache<MagneticPointGroup, Box<str>> = Cache::new();
-    impl CrystalClass {
-    impl fmt::Display for CrystalClass {
-    impl Setting<CrystalClass> {
-    impl MagneticPointGroup {
-    impl fmt::Display for MagneticPointGroup {
-    impl fmt::Display for BlackWhitePointGroup {
-    MagneticPointGroup::BlackWhite(*self).fmt(f)
-    impl Setting<MagneticPointGroup> {
-    fn class_symbols(class: CrystalClass) -> Symbols {
-    fn magnetic_symbols(group: MagneticPointGroup) -> Symbols {
-    MagneticPointGroup::White(c) => Symbols {
-    MagneticPointGroup::Grey(c) => {
-    MagneticPointGroup::BlackWhite(_) => {
-    fn schoenflies(group: MagneticPointGroup) -> Box<str> {
-    let name = |c: CrystalClass| c.schoenflies().replace("C3i", "S6");
-    MagneticPointGroup::White(c) => name(c).into(),
-    MagneticPointGroup::Grey(c) => format!("{}R", name(c)).into(),
-    MagneticPointGroup::BlackWhite(g) => {
-    let subgroup = CrystalClass::ALL
-    system: CrystalSystem,
-    system: CrystalSystem,
-    axes: Option<LatticeAxes>,
-    if system == CrystalSystem::Triclinic {
-    let rhombohedral = axes == Some(LatticeAxes::Rhombohedral);
-    if system == CrystalSystem::Cubic {
-    } else if system != CrystalSystem::Monoclinic && positions[1..].iter().all(|p| p == "1") {
-    fn short(positions: &[String], system: CrystalSystem) -> String {
-    .filter(|p| system != CrystalSystem::Monoclinic || *p != "1")
-    if (axis.trim_end_matches('\'') == "2" && system != CrystalSystem::Monoclinic)
-    || (axis.trim_end_matches('\'') == "4" && system == CrystalSystem::Cubic) =>
-    fn key(positions: &[String], system: CrystalSystem) -> String {
 
 family-type notation/reading.rs temporary 2.8
     BlackWhitePointGroup, CatalogueKey, CrystalClass, MagneticPointGroup, Setting,
@@ -482,21 +427,9 @@ fixed-dimension notation/descriptions.rs temporary 2.8
     impl FromStr for OperationDescription<2> {
     impl FromStr for OperationDescription<3> {
 
-fixed-dimension notation/plane.rs temporary 2.8
-    fn positions(operations: &[AffineOp<2>], system: PlaneCrystalSystem) -> Vec<char> {
-    pub(super) fn character(operations: &[AffineOp<2>], set: &[Uvw<2>]) -> char {
-    fn is_reflection(op: &AffineOp<2>) -> bool {
-
-fixed-dimension notation/point.rs temporary 2.8
-    operations: &[PointOp<3, T>],
-
 family-type analysis/elements.rs temporary 2.8
     pub fn lattice_symmetry_directions(system: CrystalSystem) -> &'static [&'static [Uvw<3>]] {
     use crate::catalogue::CrystalSystem;
-
-family-type analysis/elements/plane.rs temporary 2.8
-    use crate::catalogue::PlaneCrystalSystem;
-    pub(crate) fn oriented_symbol(system: PlaneCrystalSystem, site: &[&Matrix<i64, 2>]) -> String {
 
 family-type analysis/descriptions.rs temporary 2.8
     system: crate::catalogue::CrystalSystem,
@@ -641,11 +574,6 @@ fixed-dimension analysis/elements/plane.rs temporary 4.2
     ops: &[AffineOp<2>],
     m: [[i64; 2]; 2],
     v: [Rational; 2],
-    pub(crate) fn oriented_symbol(system: PlaneCrystalSystem, site: &[&Matrix<i64, 2>]) -> String {
-    let normals: Vec<[i64; 2]> = site
-    let parallel = |p: [i64; 2], q: [i64; 2]| Matrix::new([p, q]).det() == Ok(0);
-    let image = |w: &Matrix<i64, 2>, u: Uvw<2>| {
-    let mut orbits: Vec<Vec<[i64; 2]>> = Vec::new();
     translations: &TranslationLattice<2>,
     op: &AffineOp<2>,
     translations: &TranslationLattice<2>,

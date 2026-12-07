@@ -16,6 +16,7 @@
 mod data;
 mod descriptions;
 mod positions;
+mod symbols;
 
 use super::affine_group::{self, AffineGroupKey, AffineSetting};
 use super::point_group::{
@@ -225,13 +226,6 @@ impl PlaneCrystalSystem {
             .filter(|g| g.crystal_system() == self)
             .max_by_key(|g| g.order())
             .expect("every crystal system of the plane has a plane point group")
-    }
-
-    /// Whether a Hermann–Mauguin symbol of the system leaves out its positions after the rotation
-    /// point where all of them are `1`, as ITA writes the symbols of the square and hexagonal
-    /// systems (`p4`, `p6`). Convention data (GUIDE.md §3): which systems do cannot be derived.
-    pub(crate) fn omits_ones(self) -> bool {
-        matches!(self, Self::Square | Self::Hexagonal)
     }
 }
 

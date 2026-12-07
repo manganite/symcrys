@@ -454,7 +454,7 @@ fn direction_character<const N: usize>(site: &[[[i64; N]; N]], d: [i64; N]) -> S
 }
 
 /// The oriented site-symmetry symbol of a site group.
-fn oriented_symbol<const N: usize>(symbol: Symbol<N>, site: &[[[i64; N]; N]]) -> String {
+pub(crate) fn oriented_symbol<const N: usize>(symbol: Symbol<N>, site: &[[[i64; N]; N]]) -> String {
     if site.len() == 1 {
         return "1".to_string();
     }

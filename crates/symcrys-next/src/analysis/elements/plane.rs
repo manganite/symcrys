@@ -8,10 +8,8 @@
 //! Chapter 2.2; `docs/conventions.md`, "Plane groups").
 
 use crate::analysis::orbits::caller::{fixing, image};
-use crate::catalogue::PlaneCrystalSystem;
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
-use crate::lattice::Uvw;
 use crate::lattice::indices::reduce_indices;
 use crate::math::exact;
 use crate::math::{Matrix, Rational, Vector};
@@ -244,73 +242,10 @@ fn fixed_set(
     PlaneElement::line(translations, m[k], v[k]).map(Some)
 }
 
-/// The oriented site-symmetry symbol of a group of linear parts of the plane (ITA 2016 § 2.1.3.12,
-/// p. 163): `1` for the trivial group; else the order of its rotations (a dot for 1), then per set
-/// of symmetry directions of the lattice (ITA 2016 Table 2.1.3.1, p. 151) one `m` for each orbit of
-/// its directions under the group that carries a mirror normal to it, a dot if none does (`2mm.`,
-/// `..m`, `4mm`).
-///
-/// The matrices are those of a plane group or plane point group, with entries of magnitude at most
-/// 1, so that their products with the directions of the lattice are small.
-pub(crate) fn oriented_symbol(system: PlaneCrystalSystem, site: &[&Matrix<i64, 2>]) -> String {
-    if site.len() == 1 {
-        return "1".into();
-    }
-    let rotations = site.iter().filter(|w| w.det() == Ok(1)).count();
-    // The normal of a mirror is the direction its reflection reverses, along the columns of W − I.
-    let normals: Vec<[i64; 2]> = site
-        .iter()
-        .filter(|w| w.det() == Ok(-1))
-        .map(|w| {
-            let [[a, b], [c, d]] = *w.rows();
-            if a - 1 == 0 && c == 0 {
-                [b, d - 1]
-            } else {
-                [a - 1, c]
-            }
-        })
-        .collect();
-    let parallel = |p: [i64; 2], q: [i64; 2]| Matrix::new([p, q]).det() == Ok(0);
-    let image = |w: &Matrix<i64, 2>, u: Uvw<2>| {
-        *w.checked_apply(&Vector::new(u.0))
-            .expect("a matrix of a plane group maps a symmetry direction to a small vector")
-            .components()
-    };
-    let mut symbol = if rotations == 1 {
-        ".".to_string()
-    } else {
-        rotations.to_string()
-    };
-    for set in system.symmetry_directions() {
-        let mut orbits: Vec<Vec<[i64; 2]>> = Vec::new();
-        for &u in *set {
-            if orbits.iter().flatten().any(|&x| parallel(x, u.0)) {
-                continue;
-            }
-            orbits.push(
-                set.iter()
-                    .map(|x| x.0)
-                    .filter(|&x| site.iter().any(|w| parallel(image(w, u), x)))
-                    .collect(),
-            );
-        }
-        let carrying = orbits
-            .iter()
-            .filter(|o| o.iter().any(|&x| normals.iter().any(|&n| parallel(n, x))))
-            .count();
-        if carrying == 0 {
-            symbol.push('.');
-        } else {
-            symbol.push_str(&"m".repeat(carrying));
-        }
-    }
-    symbol
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{PlaneElement, elements, fixing_translation, oriented_symbol};
-    use crate::catalogue::{CatalogueKey, FriezeGroup, PlaneCrystalSystem, PlaneGroup};
+    use super::{PlaneElement, elements, fixing_translation};
+    use crate::catalogue::{CatalogueKey, FriezeGroup, PlaneGroup};
     use crate::group::translations::TranslationLattice;
     use crate::math::{Matrix, Rational, Vector};
 
@@ -437,28 +372,6 @@ mod tests {
                 }
             }
         }
-    }
-
-    #[test]
-    fn the_oriented_symbol_counts_the_rotations_and_the_orbits_of_directions_with_a_mirror() {
-        let m = |rows| Matrix::new(rows);
-        let one = m([[1, 0], [0, 1]]);
-        let two = m([[-1, 0], [0, -1]]);
-        let mx = m([[-1, 0], [0, 1]]);
-        let my = m([[1, 0], [0, -1]]);
-        let diagonal = m([[0, 1], [1, 0]]);
-        let square = PlaneCrystalSystem::Square;
-        assert_eq!(oriented_symbol(square, &[&one]), "1");
-        assert_eq!(oriented_symbol(square, &[&one, &two, &mx, &my]), "2mm.");
-        assert_eq!(oriented_symbol(square, &[&one, &diagonal]), "..m");
-        assert_eq!(
-            oriented_symbol(PlaneCrystalSystem::Rectangular, &[&one, &mx]),
-            ".m."
-        );
-        assert_eq!(
-            oriented_symbol(PlaneCrystalSystem::Oblique, &[&one, &two]),
-            "2"
-        );
     }
 
     fn frieze(group: FriezeGroup) -> Vec<PlaneElement> {
