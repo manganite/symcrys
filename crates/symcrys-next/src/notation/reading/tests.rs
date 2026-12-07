@@ -32,23 +32,6 @@ fn every_spelling_of_the_overbar_the_prime_and_the_subscripts_is_normalised() {
 }
 
 #[test]
-fn the_printed_spellings_of_a_key_are_the_key() {
-    for (text, key) in [
-        ("m3m", Some("m-3m")),
-        ("m'3m", Some("m'-3'm")),
-        ("m'-3", Some("m'-3'")),
-        ("m'-3m'", Some("m'-3'm'")),
-        ("21'/m", Some("2/m1'")),
-        ("-11'/m", Some("-1/m1'")),
-        ("1'", Some("11'")),
-        ("m-3'm", None),
-        ("é1'/m", None),
-    ] {
-        assert_eq!(point_group_spelling(text).as_deref(), key, "{text}");
-    }
-}
-
-#[test]
 fn the_normalisation_takes_time_linear_in_the_length_of_the_text() {
     // Texts that would take quadratic time if each position scanned the rest: a long word of
     // letters, and many `_{` without a closing brace, whose braces are kept.

@@ -7,7 +7,7 @@ mod cartesian;
 mod data;
 mod descriptions;
 mod positions;
-mod symbols;
+pub(crate) mod symbols;
 mod tensors;
 
 use super::point_group::{self, PointGroupKey, PointSetting, Properties, Requirement};

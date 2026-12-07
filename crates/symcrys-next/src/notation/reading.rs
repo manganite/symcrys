@@ -124,39 +124,6 @@ fn bar_word(chars: &[char]) -> Option<(char, usize)> {
     }
 }
 
-/// Another printed spelling of the key of a point group of three dimensions, as the key: the cubic
-/// groups without the overbar on the 3 or its prime, the 3 taking the prime of the mirror before it
-/// (Birss Tables 3 and 6: `m3m`, `m'3m`; ITC Vol. D Table 1.2.6.12: `m'-3`, `m'-3m'`), a grey group
-/// with its `1'` after the first position and `1'` alone for the grey group of 1 (Table 1.2.6.12:
-/// `21'/m`, `1'`). None of them names another group.
-pub(crate) fn point_group_spelling(compact: &str) -> Option<String> {
-    if let Some(rest) = compact.strip_prefix('m') {
-        let (prime, rest) = match rest.strip_prefix('\'') {
-            Some(rest) => ("'", rest),
-            None => ("", rest),
-        };
-        let rest = rest.strip_prefix('-').unwrap_or(rest);
-        if let Some(rest) = rest.strip_prefix('3')
-            && !rest.starts_with('\'')
-        {
-            return Some(format!("m{prime}-3{prime}{rest}"));
-        }
-    }
-    if compact == "1'" {
-        return Some("11'".to_string());
-    }
-    let (bar, rest) = match compact.strip_prefix('-') {
-        Some(rest) => ("-", rest),
-        None => ("", compact),
-    };
-    let mut chars = rest.chars();
-    let digit = chars.next().filter(char::is_ascii_digit)?;
-    if let Some(after) = chars.as_str().strip_prefix("1'/").filter(|r| !r.is_empty()) {
-        return Some(format!("{bar}{digit}/{after}1'"));
-    }
-    None
-}
-
 /// What a family gives the reading of the symbols of its groups, beside the symbols it writes:
 /// implemented by the families of the catalogue (the module `symbols` of each family).
 pub(crate) trait ReadingFamily: SymbolFamily + fmt::Display {
@@ -445,8 +412,10 @@ pub(crate) mod family {
     use crate::catalogue::{CatalogueKey, Setting};
     use crate::error::Result;
 
-    /// The families whose symbols are read: every family of the catalogue.
-    pub trait Read: CatalogueKey {
+    /// The families whose Hermann–Mauguin symbols are read: every family of the catalogue (the
+    /// crystal classes, the magnetic point groups, the plane point groups, the plane groups and
+    /// the frieze groups).
+    pub trait ReadsSymbols: CatalogueKey {
         /// The setting a symbol names.
         ///
         /// # Errors
@@ -455,19 +424,21 @@ pub(crate) mod family {
         fn setting_from_str(text: &str) -> Result<Setting<Self>>;
     }
 
-    impl<K: ReadingFamily> Read for K {
+    impl<K: ReadingFamily> ReadsSymbols for K {
         fn setting_from_str(text: &str) -> Result<Setting<Self>> {
             read_setting(text)
         }
     }
 }
 
-impl<K: family::Read> FromStr for Setting<K> {
+impl<K: family::ReadsSymbols> FromStr for Setting<K> {
     type Err = Error;
 
-    /// Reads the symbol of a setting: its short or full symbol, with or without spaces, and the
-    /// key of the group for the default (`312`, `1 1 2`, `32`; `3m1`, `31m`, `3m`; `p 1 m 1`,
-    /// `pm`; `p2mg`), in the spellings the key reads (`m3m`, `m'-3`, `21'/m`, `pmg`, `pa2mg`). A
+    /// Reads the symbol of a setting of a crystal class, a magnetic point group, a plane point
+    /// group, a plane group or a frieze group: its short or full symbol, with or without spaces,
+    /// its short symbol by the rule (`32'1` for the default of `32'`), and the key of the group
+    /// for the default (`312`, `1 1 2`, `32`; `3m1`, `31m`, `3m`; `p 1 m 1`, `pm`; `p2mg`), in
+    /// the spellings the key reads (`m3m`, `m'-3`, `21'/m`, `pmg`, `pa2mg`). A
     /// symbol several settings share gives the default (`32`, also the symbol of the setting of
     /// a crystal class with rhombohedral axes; `2` for unique axis b, c and a); the others are
     /// chosen by the methods `setting_named_with_axes` and `setting_named_with_unique_axis` of the

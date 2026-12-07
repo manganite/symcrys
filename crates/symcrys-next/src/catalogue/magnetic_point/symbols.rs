@@ -8,9 +8,12 @@ use std::sync::OnceLock;
 
 use super::{BlackWhitePointGroup, MagneticPointGroup};
 use crate::analysis::elements::{elements, signature};
+use crate::catalogue::point::symbols::{
+    cubic_spelling, grey_spelling, schoenflies_in_ita, schoenflies_in_vol_d,
+};
 use crate::catalogue::{Cache, CatalogueKey, CrystalClass};
 use crate::error::{Error, Result};
-use crate::notation::reading::{Index, ReadingFamily, point_group_spelling, read_group};
+use crate::notation::reading::{Index, ReadingFamily, read_group};
 use crate::notation::shubnikov::shubnikov;
 use crate::notation::symbols::{
     SettingSymbols, SymbolFamily, Symbols, full, key, setting_positions, short,
@@ -139,8 +142,7 @@ impl fmt::Display for BlackWhitePointGroup {
 /// The Schoenflies symbol of a magnetic point group, as [`MagneticPointGroup::schoenflies`]
 /// describes it.
 fn schoenflies(group: MagneticPointGroup) -> Box<str> {
-    // ITC Vol. D writes S6 where ITA writes C3i.
-    let name = |c: CrystalClass| c.schoenflies().replace("C3i", "S6");
+    let name = |c: CrystalClass| schoenflies_in_vol_d(c.schoenflies());
     match group {
         MagneticPointGroup::White(c) => name(c).into(),
         MagneticPointGroup::Grey(c) => format!("{}R", name(c)).into(),
@@ -171,13 +173,13 @@ impl ReadingFamily for MagneticPointGroup {
     }
 
     fn key_spelling(compact: &str) -> Option<String> {
-        point_group_spelling(compact)
+        cubic_spelling(compact).or_else(|| grey_spelling(compact))
     }
 
     /// The Schoenflies symbol, as ITC Vol. D writes it and with `C3i` for `S6`, as ITA writes it.
     fn group_names(group: Self) -> Vec<String> {
         let name = group.schoenflies();
-        vec![name.to_string(), name.replace("S6", "C3i")]
+        vec![name.to_string(), schoenflies_in_ita(name)]
     }
 
     fn shubnikov_of(group: Self) -> Option<&'static str> {
