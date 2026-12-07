@@ -123,6 +123,9 @@ fn a_setting_the_group_does_not_have_or_another_field_is_refused() {
         json!({"key": "5", "setting": 1}),
     );
     refused::<CrystalClass>("not the symbol of a crystal class", json!("m-3m'"));
+    // `p1` is also a frieze and a rod group: a symbol of another family is no line group.
+    refused::<Setting<LineGroup>>("no setting 2", json!({"key": "pm", "setting": 2}));
+    refused::<LineGroup>("not the symbol of a line group", json!("p11m"));
 }
 
 #[test]
