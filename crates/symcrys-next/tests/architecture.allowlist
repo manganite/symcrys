@@ -92,7 +92,7 @@ fixed-dimension catalogue/line.rs permanent the point groups and the line groups
     type Operation = AffineOp<1>;
     fn point_group_map_of(setting: Setting<Self>) -> &'static PointGroupMap<1> {
     const REFLECTION: [[i64; 1]; 1] = [[-1]];
-    fn generators(key: LineGroup) -> &'static [[[i64; 1]; 1]] {
+    fn generators(key: LinePointGroup) -> &'static [[[i64; 1]; 1]] {
     const DIRECTIONS: [&[Uvw<1>]; 1] = [&[Uvw([1])]];
     pub(crate) fn symmetry_directions() -> &'static [&'static [Uvw<1>]] {
     settings: [Setting<LinePointGroup>; 1],

@@ -32,8 +32,10 @@ use crate::tolerances::{LINE_GROUP_ORDER, LINE_POINT_GROUP_ORDER};
 
 /// A one-dimensional point group: `1` or `m` ≡ `-1` (ITA 2016 § 2.1.3.16, p. 172), in that order.
 ///
-/// A variant is named after the symbol of the group by the rule of
-/// [`CrystalClass`](super::CrystalClass): `_1` for `1`, `M` for `m`.
+/// ITA calls them the one-dimensional point groups; the key is named, as
+/// [`PlanePointGroup`](super::PlanePointGroup) after the plane groups, after the line groups whose
+/// point groups they are, a name of the crate. A variant is named after the symbol of the group by
+/// the rule of [`CrystalClass`](super::CrystalClass): `_1` for `1`, `M` for `m`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum LinePointGroup {
@@ -45,7 +47,7 @@ pub enum LinePointGroup {
 
 /// A line group: one of the 2 one-dimensional space groups, `p1` and `pm` ≡ `p-1` (ITA 2016
 /// § 2.1.3.16, p. 172), in the order of the numbers of their families in D. B. Litvin, _Magnetic
-/// Space Groups_ (2007), Table 1.1-1D (1.1.1 and 2.1.4).
+/// Space Groups_ (2007), Table 3-1D (1.1.1 and 2.1.4).
 ///
 /// A variant is named after the symbol of the group, its lattice letter upper case (`Pm` for
 /// `pm`), as the keys of the plane groups are named.
@@ -122,33 +124,35 @@ impl affine_group::sealed::Affine for LineGroup {
 
 impl AffineGroupKey for LineGroup {}
 
-// Convention data (GUIDE.md §3): the selected generators of the line groups besides the identity
-// and the lattice translation t(1), Litvin (2007), Table 3-1D: none for `p1`; (2) m 0, (m|0), the
-// reflection x̄ through the origin, for `pm`. The point groups are generated from their linear
-// parts.
+// Convention data (GUIDE.md §3): the generators of the point groups of one dimension, none for `1`
+// and the reflection x̄ through the origin for `m` (ITA 2016 § 2.1.3.16: m ≡ 1̄). A line group is
+// built from the point group of its symbol and the lattice ℤ: both line groups are symmorphic, their
+// selected generators besides the identity and t(1) those of the point group with the translation
+// 0 (Litvin (2007), Table 3-1D: none for `p1`; (2) m 0, (m|0), for `pm`, with the origin on the
+// reflection point).
 
 /// x̄: the reflection through the origin.
 const REFLECTION: [[i64; 1]; 1] = [[-1]];
 
-/// The selected generators (W, w) of a line group, w = 0 for both.
-fn generators(key: LineGroup) -> &'static [[[i64; 1]; 1]] {
+/// The generators W of a point group of one dimension.
+fn generators(key: LinePointGroup) -> &'static [[[i64; 1]; 1]] {
     match key {
-        LineGroup::P1 => &[],
-        LineGroup::Pm => &[REFLECTION],
+        LinePointGroup::_1 => &[],
+        LinePointGroup::M => &[REFLECTION],
     }
 }
 
-/// The line group whose linear parts a point group is, from which it is generated.
-fn line_group(key: LinePointGroup) -> LineGroup {
+/// The point group of the symbol of a line group, whose generators it is built from.
+fn point_group_of_symbol(key: LineGroup) -> LinePointGroup {
     match key {
-        LinePointGroup::_1 => LineGroup::P1,
-        LinePointGroup::M => LineGroup::Pm,
+        LineGroup::P1 => LinePointGroup::_1,
+        LineGroup::Pm => LinePointGroup::M,
     }
 }
 
 // Convention data (GUIDE.md §3): the one symmetry direction of a line, [1], the one position of a
-// Hermann–Mauguin symbol of one dimension, which has no rotation point (Litvin (2007), Table
-// 3-1D: `pm`, the reflection through a point whose normal is the line).
+// Hermann–Mauguin symbol of one dimension, which has no rotation point; a rule of the crate, as
+// print names no symmetry direction on a line.
 const DIRECTIONS: [&[Uvw<1>]; 1] = [&[Uvw([1])]];
 
 /// The symmetry directions of the groups of one dimension, by position of the symbol.
@@ -184,7 +188,7 @@ const DATA: &str = "an operation of a group of one dimension has the entry ±1 a
 
 impl PointEntry {
     fn new(key: LinePointGroup) -> Self {
-        let generators = generators(line_group(key))
+        let generators = generators(key)
             .iter()
             .map(|&w| PointOp::new(Matrix::new(w), (), NonMagnetic).expect(DATA))
             .collect();
@@ -199,7 +203,7 @@ impl PointEntry {
 
 impl GroupEntry {
     fn new(key: LineGroup) -> Self {
-        let selected: Box<[_]> = generators(key)
+        let selected: Box<[_]> = generators(point_group_of_symbol(key))
             .iter()
             .map(|&w| {
                 AffineOp::new(Matrix::new(w), Vector::new([Rational::ZERO]), NonMagnetic)
@@ -312,7 +316,7 @@ impl LineGroup {
         select(self.settings(), index)
     }
 
-    /// The number of the group, 1 or 2: the number of its family in Litvin (2007), Table 1.1-1D.
+    /// The number of the group, 1 or 2: the number of its family in Litvin (2007), Table 3-1D.
     #[must_use]
     pub const fn number(self) -> u8 {
         self as u8 + 1

@@ -44,7 +44,7 @@ ITA means Vol. A, 6th edition (2016), unless the 5th edition (2006) is named.
 - **Frieze groups** are keyed by the 7 symbols of ITC Vol. E Part 2 (pp. 32–38), in its order.
 - **Groups of one dimension.** The point groups are keyed by `1` and `m`, the line groups (the
   space groups of one dimension) by `p1` and `pm`, as ITA § 2.1.3.16 (p. 172) names them, in that
-  order. A line group has the number of its family in Litvin (2007), Table 1.1-1D (1.1.1 and
+  order. A line group has the number of its family in Litvin (2007), Table 3-1D (1.1.1 and
   2.1.4): 1 and 2.
 - **Names of the variants** of a key type: `GUIDE.md` §10.
 
@@ -422,13 +422,14 @@ for any of them"): the families have none, and their lattice letter is `p`.
   (1|0) and (m|0) (Litvin, Table 3-1D).
 - **Symbols.** A symbol has one position, the direction [1] of the line, with `m` where the
   reflection is in the group and `1` where it is not; the full symbol of a line group spaces its
-  lattice letter (`p m`). The spellings `-1` and `p-1` (`1̄`, `p1̄`) are read as `m` and `pm`; the
+  lattice letter (`p m`), a rule of the crate, as print writes none. The spellings `-1` and `p-1` (`1̄`, `p1̄`) are read as `m` and `pm`; the
   crate writes `m` and `pm`.
-- **Properties.** `m` is centrosymmetric and the Laue class of both point groups; `1` is polar and
-  enantiomorphic.
+- **Properties.** `m` (≡ `-1`, ITA § 2.1.3.16) is centrosymmetric and the Laue class of both point
+  groups; `1` is polar and enantiomorphic.
 - **Wyckoff positions of the point groups** are those of the directions ±[1]: one position, `a`,
   with the site symmetry `1` and the multiplicity of the order of the group; the point at the
-  origin is left out, as in two and three dimensions.
+  origin is left out, as in two and three dimensions. Print lists none for these groups: the
+  positions follow the rule of two and three dimensions, a rule of the crate.
 - **Points of the line groups.** A point is taken modulo ℤa, x modulo 1. Its site symmetry and
   orbit are those of the operations of the group: in `pm` the points 0 and 1/2 have the site
   symmetry `m` and multiplicity 1, every other point the site symmetry `1` and multiplicity 2

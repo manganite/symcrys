@@ -93,7 +93,7 @@ fn the_point_group_of_a_line_group_is_that_of_its_symbol() {
         assert_eq!(setting.point_group(), p.default_setting(), "{g}");
         let map = setting.point_group_map();
         assert_eq!(map.operations(), p.default_setting().operations());
-        assert_eq!(line_group(p), g);
+        assert_eq!(point_group_of_symbol(g), p);
     }
 }
 
@@ -182,12 +182,34 @@ fn the_reflection_is_described_as_m_along_the_line() {
 
 #[test]
 fn a_point_group_of_one_dimension_has_one_wyckoff_position_of_the_order_of_the_group() {
-    // The directions ±[1]: one orbit, of the order of the group, with the site symmetry 1.
-    for &p in LinePointGroup::ALL {
+    // The directions ±[1]: one orbit, x alone under 1, x and x̄ under m, with the site symmetry 1;
+    // the fixed space of m is the origin, which is left out.
+    for (p, coordinates) in [
+        (LinePointGroup::_1, &["x"][..]),
+        (LinePointGroup::M, &["x", "-x"][..]),
+    ] {
         let positions = p.default_setting().wyckoff_positions();
         assert_eq!(positions.len(), 1, "{p}");
         assert_eq!(positions[0].letter(), 'a');
-        assert_eq!(positions[0].multiplicity(), p.order());
+        assert_eq!(positions[0].multiplicity(), coordinates.len());
         assert_eq!(positions[0].site_symmetry(), "1");
+        let written: Vec<String> = positions[0]
+            .coordinates()
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        assert_eq!(written, coordinates, "{p}");
+    }
+}
+
+#[test]
+fn a_cell_of_one_dimension_has_its_length_alone() {
+    // A line has the one parameter a, which no operation restricts.
+    for &p in LinePointGroup::ALL {
+        let restrictions = p.default_setting().cell_restrictions();
+        assert_eq!(restrictions.parameters, [crate::CellParameter::A], "{p}");
+        assert_eq!(restrictions.equal, Vec::<Vec<crate::CellParameter>>::new());
+        assert_eq!(restrictions.fixed_angles, []);
+        assert_eq!(restrictions.non_acute, []);
     }
 }

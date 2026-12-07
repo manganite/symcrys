@@ -114,11 +114,26 @@ fn every_line_group_has_the_printed_operations_point_group_and_number() {
             .map(printed_operation)
             .collect();
         assert_eq!(setting.operations(), &printed[..], "{group}");
-        // The selected generators besides the identity and t(1) are the printed operations
-        // after (1).
+        // The selected generators besides the identity (1) and the translation t(1): the
+        // operations whose numbers the field names.
+        let numbers = table.column_cells("No.").unwrap();
+        let selected: Vec<AffineOp<1>> = section
+            .field("Generators selected")
+            .expect("the generators selected")
+            .split("; ")
+            .filter(|g| *g != "(1)" && *g != "t(1)")
+            .map(|g| {
+                let number = g.trim_start_matches('(').trim_end_matches(')');
+                let row = numbers
+                    .iter()
+                    .position(|n| *n == number)
+                    .expect("a printed number");
+                printed[row]
+            })
+            .collect();
         assert_eq!(
             setting.generators(),
-            &printed[1..],
+            &selected[..],
             "{group}: the generators selected"
         );
     }
