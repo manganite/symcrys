@@ -11,7 +11,7 @@
 use super::AffineOrbitEntry;
 use super::caller::{exactly_at, orbit};
 use super::placement::{located_f64, place, to_f64};
-use crate::analysis::elements::plane::PlaneElement;
+use crate::analysis::elements::fixed::{FixedSet, shifted};
 use crate::analysis::wyckoff::AffineWyckoffPosition;
 use crate::analysis::wyckoff::plane::{PlaneSetting, position_of};
 use crate::catalogue::{FriezeGroup, PlaneGroup, Setting};
@@ -137,18 +137,19 @@ fn position<S: PlaneSetting>(
         w.det() == Ok(1) && *w != Matrix::identity()
     });
     let element = if rotation {
-        PlaneElement::Point(point()?)
+        FixedSet::point(&point()?, setting.translations())?
     } else {
         let (i, t) = operations
             .iter()
             .zip(translations)
             .find(|&(&i, _)| ops[i].linear_part().det() == Ok(-1))
             .expect("a site group of order 2 without a rotation holds a reflection");
-        let [[a, b], [c, d]] = *ops[*i].linear_part().rows();
-        let m = [[1 - a, -b], [-c, 1 - d]];
-        let k = usize::from(m[0] == [0, 0]);
-        let v = ops[*i].translation_part()[k].checked_add(Rational::integer(t[k])?)?;
-        PlaneElement::line(setting.translations(), m[k], v)?
+        // The reflection (W, w + t) fixes the point: its line is its location.
+        let line = shifted(&ops[*i], t.components())?
+            .describe()?
+            .location
+            .expect("a reflection has its line");
+        FixedSet::new(&line, setting.translations())?
     };
     Ok(position_of(setting, &element))
 }

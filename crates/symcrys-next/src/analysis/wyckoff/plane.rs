@@ -22,7 +22,7 @@ use std::convert::Infallible;
 use std::sync::OnceLock;
 
 use super::{Symbol, oriented_symbol};
-use crate::analysis::elements::plane::{PlaneElement, elements};
+use crate::analysis::elements::fixed::{FixedSet, fixed_sets};
 use crate::catalogue::{Cache, FriezeGroup, PlaneCrystalSystem, PlaneGroup, Setting};
 use crate::group::{AffineLaw, Group, action};
 use crate::lattice::Coordinates;
@@ -225,7 +225,7 @@ pub(crate) struct Positions {
     /// Per position, the rotation points or mirror lines of its orbit modulo the lattice, in the
     /// order of its coordinates and per coordinates with each centring; none for the general
     /// position.
-    orbits: Box<[Box<[PlaneElement]>]>,
+    orbits: Box<[Box<[FixedSet<2>]>]>,
 }
 
 /// The first representatives of a plane group in the convention data.
@@ -268,20 +268,21 @@ fn centred(x: Rational, periodic: bool) -> Rational {
 /// d (0 for x, 1 for y), and the point of the line where that coordinate is 0, the other modulo the
 /// lattice.
 fn line_form(
-    e: &PlaneElement,
+    e: &FixedSet<2>,
     translations: &TranslationLattice<2>,
 ) -> (usize, Vector<Rational, 2>) {
-    let PlaneElement::Line { normal, constant } = *e else {
-        unreachable!("only a line has a form of a line")
-    };
-    let d = e.direction().expect(DATA);
+    let d = e.directions()[0];
+    let p = e.constant();
     if d[0] == 0 {
-        // Along b: the normal is (1, 0) and the line x = c.
-        (1, Vector::new([constant, Rational::ZERO]))
+        // Along b: the line x = c.
+        (1, Vector::new([p[0], Rational::ZERO]))
     } else {
-        // n₂ = ±d₁ ≠ 0: the point (0, c/n₂), modulo the lattice a point of a translate.
-        let y = constant
-            .checked_div(Rational::integer(normal[1]).expect(DATA))
+        // The point p − (p₀/d₀)·d where x = 0, modulo the lattice a point of a translate.
+        let y = p[1]
+            .checked_sub(
+                p[0].checked_mul(Rational::new(d[1], d[0]).expect(DATA))
+                    .expect(DATA),
+            )
             .expect(DATA);
         (
             0,
@@ -292,8 +293,8 @@ fn line_form(
     }
 }
 
-fn line_key(e: &PlaneElement, translations: &TranslationLattice<2>) -> LineKey {
-    let d = e.direction().expect(DATA);
+fn line_key(e: &FixedSet<2>, translations: &TranslationLattice<2>) -> LineKey {
+    let d = e.directions()[0];
     let (pivot, point) = line_form(e, translations);
     (
         pivot,
@@ -306,14 +307,13 @@ fn line_key(e: &PlaneElement, translations: &TranslationLattice<2>) -> LineKey {
 
 /// The element as coordinates of its parameters: a point constant, a line the point of
 /// [`line_form`] plus its parameter times its direction.
-fn parametrization(e: &PlaneElement, translations: &TranslationLattice<2>) -> Coordinates<2> {
-    match e {
-        PlaneElement::Point(p) => Coordinates {
+fn parametrization(e: &FixedSet<2>, translations: &TranslationLattice<2>) -> Coordinates<2> {
+    match e.directions()[..] {
+        [] => Coordinates {
             linear: Matrix::zero(),
-            constant: *p,
+            constant: e.constant(),
         },
-        PlaneElement::Line { .. } => {
-            let d = e.direction().expect(DATA);
+        [d, ..] => {
             let (pivot, point) = line_form(e, translations);
             let column = |i: usize| {
                 if pivot == 0 { [d[i], 0] } else { [0, d[i]] }
@@ -330,9 +330,9 @@ fn parametrization(e: &PlaneElement, translations: &TranslationLattice<2>) -> Co
 struct Special {
     multiplicity: usize,
     order: Order,
-    representative: PlaneElement,
+    representative: FixedSet<2>,
     site: Vec<usize>,
-    orbit: Vec<PlaneElement>,
+    orbit: Vec<FixedSet<2>>,
 }
 
 /// The operations of a group of the plane split into the (0,0)+ set and the centring shifts: the
@@ -360,7 +360,7 @@ impl Sets {
 
     /// The images of an element in the order of the coordinates: per operation of the (0,0)+ set,
     /// then with each centring.
-    fn orbit(&self, e: &PlaneElement) -> Vec<PlaneElement> {
+    fn orbit(&self, e: &FixedSet<2>) -> Vec<FixedSet<2>> {
         let order: Vec<_> = (0..self.own)
             .flat_map(|i| (0..self.shifts.len()).map(move |k| &self.ops[i + k * self.own]))
             .collect();
@@ -402,34 +402,31 @@ impl Sets {
     /// holds it (marked in `used`), else by the rule.
     fn special(
         &self,
-        orbit: Vec<PlaneElement>,
+        orbit: Vec<FixedSet<2>>,
         listed: &[Vector<Rational, 2>],
         used: &mut [bool],
     ) -> Special {
         let first = "an orbit has elements";
         let t = self.translations;
-        let (representative, order) = if let PlaneElement::Point(_) = orbit[0] {
-            let listed_here = listed.iter().position(|p| {
-                orbit
-                    .contains(&PlaneElement::Point(t.reduce(p).expect(
-                        "a reduction modulo a lattice of unit steps stays in range",
-                    )))
-            });
+        let (representative, order) = if orbit[0].directions().is_empty() {
+            let listed_here = listed
+                .iter()
+                .position(|p| orbit.contains(&FixedSet::point(p, t).expect(DATA)));
             let representative = if let Some(j) = listed_here {
                 used[j] = true;
-                PlaneElement::Point(listed[j])
+                FixedSet::point(&listed[j], t).expect(DATA)
             } else {
                 *orbit
                     .iter()
                     .min_by_key(|e| {
-                        let p = e.point().expect(DATA);
+                        let p = e.constant();
                         (centred(p[1], t.periodic(1)), centred(p[0], t.periodic(0)))
                     })
                     .expect(first)
             };
             let lowest = orbit
                 .iter()
-                .map(|e| *e.point().expect(DATA).components())
+                .map(|e| *e.constant().components())
                 .min()
                 .expect(first);
             (representative, Order::Point(lowest))
@@ -456,8 +453,8 @@ fn positions<S: PlaneSetting>(setting: S, first_points: &[&str]) -> Positions {
     let sets = Sets::new(setting);
     let ops = sets.ops;
     let t = setting.translations();
-    let mut orbits: Vec<Vec<PlaneElement>> = Vec::new();
-    for e in elements(ops, t).expect(DATA) {
+    let mut orbits: Vec<Vec<FixedSet<2>>> = Vec::new();
+    for e in fixed_sets(ops, t).expect(DATA) {
         if !orbits.iter().any(|o| o.contains(&e)) {
             orbits.push(sets.orbit(&e));
         }
@@ -494,7 +491,7 @@ fn positions<S: PlaneSetting>(setting: S, first_points: &[&str]) -> Positions {
         site_symmetry_operations: Box::new([usize::from(setting.group().identity())]),
     };
     let mut positions = vec![general];
-    let mut element_orbits: Vec<Box<[PlaneElement]>> = vec![Box::new([])];
+    let mut element_orbits: Vec<Box<[FixedSet<2>]>> = vec![Box::new([])];
     for (i, s) in special.into_iter().enumerate().rev() {
         let linear: Vec<&Matrix<i64, 2>> = s.site.iter().map(|&j| ops[j].linear_part()).collect();
         positions.push(AffineWyckoffPosition {
@@ -525,7 +522,7 @@ static POSITIONS: Cache<PlaneGroup, Positions> = Cache::new();
 static FRIEZE_POSITIONS: Cache<FriezeGroup, Positions> = Cache::new();
 
 /// The index of the position whose orbit holds a rotation point or mirror line.
-pub(crate) fn position_of<S: PlaneSetting>(setting: S, element: &PlaneElement) -> usize {
+pub(crate) fn position_of<S: PlaneSetting>(setting: S, element: &FixedSet<2>) -> usize {
     setting
         .positions()
         .orbits
@@ -578,23 +575,28 @@ impl Setting<FriezeGroup> {
 #[cfg(test)]
 mod tests {
     use super::{FIRST_POINTS, centred, first_points, line_key, positions};
-    use crate::analysis::elements::plane::PlaneElement;
+    use crate::analysis::elements::fixed::{FixedSet, flat};
     use crate::catalogue::{CatalogueKey, PlaneGroup};
     use crate::group::translations::TranslationLattice;
     use crate::math::Rational;
+    use crate::math::exact::BigFraction;
 
     #[test]
     fn lines_are_ordered_by_parameter_direction_and_constant() {
         let plane = &TranslationLattice::full();
-        let line = |n, c| PlaneElement::line(plane, n, Rational::new(c, 2).unwrap()).unwrap();
+        // The line along d through (0, y).
+        let line = |d: [i64; 2], y: i64| {
+            let on = [0, y].map(|y| BigFraction::of(Rational::new(y, 2).unwrap()));
+            FixedSet::new(&flat(&on, &[d], "a test").unwrap(), plane).unwrap()
+        };
         // x,0 · x,1/2 · x,x · x,-x · 0,y: the parameter, then fewer non-zero components, then
         // fewer minus signs, then the constant.
         let ordered = [
-            line([0, 1], 0),
-            line([0, 1], 1),
-            line([1, -1], 0),
-            line([1, 1], 0),
             line([1, 0], 0),
+            line([1, 0], 1),
+            line([1, 1], 0),
+            line([1, -1], 0),
+            line([0, 1], 0),
         ];
         for pair in ordered.windows(2) {
             assert!(
@@ -603,7 +605,7 @@ mod tests {
             );
         }
         // x,2x has a larger component than x,x.
-        assert!(line_key(&line([1, -1], 0), plane) < line_key(&line([2, -1], 0), plane));
+        assert!(line_key(&line([1, 1], 0), plane) < line_key(&line([1, 2], 0), plane));
     }
 
     #[test]

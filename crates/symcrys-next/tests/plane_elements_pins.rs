@@ -3,10 +3,11 @@
 //! box [0, 1]². The pins of the entry point `symcrys/plane` of `api.pins.json` are replayed by
 //! `api_pins.rs`.
 //!
-//! The crate gives typed and exact values: a line is located by a coordinate doublet, whose
-//! constant is symcrys's `point` and whose column is its `direction`; the glide vector of a mirror
-//! line is none, where symcrys gives (0, 0); the normal is a `Uvw<2>`, where symcrys gives the
-//! record `{ lattice }`. They are written here as symcrys writes them.
+//! The crate gives typed and exact values: one list of elements, the rotation points those located
+//! at a point and the lines those located at a line, by a coordinate doublet whose constant is
+//! symcrys's `point` and whose column is its `direction`; the glide vector of a mirror line is none,
+//! where symcrys gives (0, 0); the normal is the `Uvw<2>` axis of the reflection, where symcrys
+//! gives the record `{ lattice }`. They are written here as symcrys writes them.
 
 mod common;
 
@@ -15,24 +16,31 @@ use common::pins::pin_file;
 use common::plane::numbers;
 use serde_json::{Value, json};
 use symcrys_next::plane_groups::PlaneGroup;
-use symcrys_next::{CatalogueKey, LineKind, PlaneSymmetryElements, Rational, Vector};
+use symcrys_next::{CatalogueKey, Rational, SymmetryElement, SymmetryElementKind, Vector};
 
-fn record(elements: &PlaneSymmetryElements) -> Value {
+/// The direction of a line, the non-zero column of its location.
+fn direction(e: &SymmetryElement<2>) -> [i64; 2] {
+    let rows = e.location.linear.rows();
+    let column = usize::from(rows[0][0] == 0 && rows[1][0] == 0);
+    [rows[0][column], rows[1][column]]
+}
+
+fn record(elements: &[SymmetryElement<2>]) -> Value {
     json!({
         "rotationPoints": elements
-            .rotation_points
             .iter()
-            .map(|p| json!({ "n": p.n, "point": numbers(&p.point) }))
+            .filter(|e| e.dimension() == 0)
+            .map(|p| json!({ "n": p.n, "point": numbers(&p.location.constant) }))
             .collect::<Vec<_>>(),
         "lines": elements
-            .lines
             .iter()
+            .filter(|e| e.dimension() == 1)
             .map(|l| json!({
-                "kind": if l.kind == LineKind::Mirror { "mirror" } else { "glide" },
-                "direction": l.direction().0,
-                "axis": { "lattice": l.normal.0 },
-                "glide": numbers(&l.glide.unwrap_or(Vector::zero())),
-                "point": numbers(&l.point()),
+                "kind": if l.kind == SymmetryElementKind::Mirror { "mirror" } else { "glide" },
+                "direction": direction(l),
+                "axis": { "lattice": l.axis.expect("a line has its normal").0 },
+                "glide": numbers(&l.intrinsic_translation.unwrap_or(Vector::zero())),
+                "point": numbers(&l.location.constant),
             }))
             .collect::<Vec<_>>(),
     })
@@ -69,6 +77,6 @@ fn an_element_just_outside_a_box_is_not_listed() {
         .default_setting()
         .symmetry_elements_in(Vector::zero(), Vector::new([corner; 2]))
         .unwrap();
-    let points: Vec<_> = elements.rotation_points.iter().map(|p| p.point).collect();
+    let points: Vec<_> = elements.iter().map(|p| p.location.constant).collect();
     assert_eq!(points, [Vector::zero()]);
 }

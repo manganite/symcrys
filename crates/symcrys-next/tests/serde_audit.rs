@@ -190,6 +190,7 @@ fn every_operation_of_the_catalogue_is_read_back() {
             for description in setting.describe_operations() {
                 round_trip(description);
             }
+            round_trip(&setting.symmetry_elements().to_vec());
         }
     }
     for &group in LinePointGroup::ALL {
@@ -210,6 +211,7 @@ fn every_operation_of_the_catalogue_is_read_back() {
             for description in setting.describe_operations() {
                 round_trip(description);
             }
+            round_trip(&setting.symmetry_elements().to_vec());
         }
     }
 }
@@ -479,7 +481,7 @@ fn the_results_of_the_catalogue_are_written() {
             serde_json::to_value(setting.point_group_map()).expect("written");
             let exact = Vector::new([Rational::new(1, 5).expect("a fraction"), Rational::ZERO]);
             round_trip(&setting.orbit(exact).expect("a point"));
-            round_trip(setting.symmetry_elements());
+            round_trip(&setting.symmetry_elements().to_vec());
             let distances = setting
                 .wyckoff_distances(Vector::new([0.1, 0.2]))
                 .expect("a point");
@@ -748,7 +750,7 @@ fn options_read_from_what_is_given_and_default_the_rest() {
 
 #[test]
 fn every_derived_enum_writes_its_variants_in_kebab_case() {
-    use symcrys_next::LineKind;
+    use symcrys_next::SymmetryElementKind;
     use symcrys_next::crystal_classes::{
         BodyCentredTetragonalCell, CentredCubicCell, CentredOrthorhombicCell, HexagonalCell,
         PrimitiveTetragonalCell, RhombohedralCell, TripleHexagonalCell,
@@ -778,7 +780,10 @@ fn every_derived_enum_writes_its_variants_in_kebab_case() {
         round_trip(&AffineOperationKind::ScrewRotation),
         json!("screw-rotation")
     );
-    assert_eq!(round_trip(&LineKind::Glide), json!("glide"));
+    assert_eq!(
+        round_trip(&SymmetryElementKind::Rotoinversion),
+        json!("rotoinversion")
+    );
     assert_eq!(round_trip(&VoigtFactor::Two), json!("two"));
     assert_eq!(
         round_trip(&CentredOrthorhombicCell::Primitive),

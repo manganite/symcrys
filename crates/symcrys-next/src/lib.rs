@@ -112,9 +112,9 @@ pub use catalogue::{AffineGroupKey, CatalogueKey, Dimension, FormTypes, PointGro
 pub use analysis::{
     AffineIdentified, AffineOperationDescription, AffineOperationKind, AffineOrbitEntry,
     AffineSiteSymmetry, AffineWyckoffPosition, AsymmetricUnit, CrystalForm, Direction,
-    DirectionElements, HhlCondition, Inequality, LineKind, LinearIdentified, OperationDescription,
-    OperationKind, OrbitEntry, PlaneSymmetryElements, Point, RotationPoint, Sense, Site,
-    SiteSymmetry, SymmetryLine, SymmetryPosition, WyckoffDistance, WyckoffDistanceOptions,
+    DirectionElements, HhlCondition, Inequality, LinearIdentified, OperationDescription,
+    OperationKind, OrbitEntry, Point, Sense, Site, SiteSymmetry, SymmetryElement,
+    SymmetryElementKind, SymmetryPosition, WyckoffDistance, WyckoffDistanceOptions,
     WyckoffPosition, residual_operations_of,
 };
 

@@ -5,7 +5,7 @@
 
 use super::point_group::{PointGroupKey, setting_with};
 use super::{CatalogueKey, Setting};
-use crate::analysis::AffineOperationDescription;
+use crate::analysis::{AffineOperationDescription, SymmetryElement};
 use crate::group::translations::TranslationLattice;
 use crate::group::{AffineLaw, Group, Law, PointGroupMap};
 use crate::math::{Matrix, Rational, Vector};
@@ -97,7 +97,8 @@ impl<K: AffineGroupKey> Setting<K> {
 const DATA: &str = "the operations of a group of the catalogue have small entries";
 
 /// The generators of a setting of a group with translations, the group they generate, its map onto
-/// its point group and, on first use, the descriptions of its operations. Declared `pub` for the
+/// its point group and, on first use, the descriptions of its operations and its symmetry
+/// elements. Declared `pub` for the
 /// sealed trait that hands it out; it has no public path.
 #[derive(Debug)]
 pub struct AffineSetting<const N: usize> {
@@ -110,6 +111,8 @@ pub struct AffineSetting<const N: usize> {
     pub(crate) point_group_map: PointGroupMap<N>,
     /// The descriptions of the operations, computed on first use.
     pub(crate) descriptions: OnceLock<Box<[AffineOperationDescription<N>]>>,
+    /// The symmetry elements, computed on first use.
+    pub(crate) elements: OnceLock<Box<[SymmetryElement<N>]>>,
 }
 
 impl<const N: usize> AffineSetting<N> {
@@ -140,6 +143,7 @@ impl<const N: usize> AffineSetting<N> {
                 point_group_map: PointGroupMap::of(general.elements()),
                 group: general,
                 descriptions: OnceLock::new(),
+                elements: OnceLock::new(),
             };
         }
         let shifts: Vec<_> = centring
@@ -159,6 +163,7 @@ impl<const N: usize> AffineSetting<N> {
             point_group_map: PointGroupMap::of(group.elements()),
             group,
             descriptions: OnceLock::new(),
+            elements: OnceLock::new(),
         }
     }
 }

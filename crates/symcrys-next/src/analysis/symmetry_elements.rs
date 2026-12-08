@@ -1,330 +1,423 @@
-//! The symmetry elements of a plane group (`docs/conventions.md`, "Plane groups"): its
-//! rotation points with the highest n of a rotation about each, and its mirror and glide lines,
-//! exact in the basis of the setting, once modulo the lattice or every translate that meets a box.
-//! Drawing them stays with the applications.
+//! The symmetry elements of the groups with translations, in every dimension (ITA 2016 § 1.2.3,
+//! Table 1.2.3.1, pp. 20–21): each a geometric element with its element set, the operations
+//! whose location it is, named after its defining operation; exact in the basis of the setting,
+//! once modulo the lattice and the centring or every translate that meets a box
+//! (`docs/conventions.md`, "Symmetry elements"). Drawing them stays with the applications.
+//!
+//! The element of an operation (W, w) is the location of (W, w) reduced by its intrinsic
+//! translation, with the operations whose location it is: a rotation point or axis holds the
+//! rotations about it and their powers, the coaxial screw rotations differing by a translation
+//! along it; a mirror or glide holds the reflections and glide reflections in it, their glide
+//! vectors differing by a translation along it, a reflection among them making it a mirror; a
+//! rotoinversion axis holds n̄ and its inverse; a centre the inversion. The identity and the
+//! translations have none. The translations are those of the lattice and the centring.
 
-use crate::catalogue::{Cache, PlaneGroup, Setting};
+use std::cmp::Ordering;
+
+use crate::analysis::descriptions::family::Described;
+use crate::analysis::elements::fixed::{
+    Shift, classes, directions, flat, least_translate, location, representatives, shifted,
+};
+use crate::analysis::{
+    AffineOperationDescription, AffineOperationKind, OperationDescription, Sense,
+};
+use crate::catalogue::affine_group::AffineGroupKey;
+use crate::catalogue::affine_group::sealed::Affine;
+use crate::catalogue::{PointGroupKey, Setting};
 use crate::error::{Error, Result};
+use crate::group::translations::TranslationLattice;
 use crate::lattice::{Coordinates, Uvw};
-use crate::math::exact::BigFraction;
+use crate::math::exact::{self, BigFraction};
+use crate::math::integer::gcd_u128;
+use crate::math::normal_form::{hermite, nullspace};
 use crate::math::wide::BigInt;
 use crate::math::{Matrix, Rational, Vector};
-use crate::op::{AffineOp, NonMagnetic};
+use crate::op::{AffineOp, PointOp};
 use crate::tolerances::SYMMETRY_ELEMENTS;
 
-use super::AffineOperationKind;
-
-/// A rotation point of a plane group: the symmetry element of its rotations about a point (ITA
-/// 2016 Table 2.1.2.1, p. 145).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
-#[must_use]
-pub struct RotationPoint {
-    /// The highest n of an n-fold rotation about it: 2, 3, 4 or 6.
-    pub n: u8,
-    /// Its location, in the basis of the setting.
-    pub point: Vector<Rational, 2>,
-}
-
-/// Whether a line of a plane group is a mirror line or a glide line.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+/// The kind of a symmetry element, named after its defining operation (ITA 2016 Table 1.2.3.1,
+/// pp. 20–21).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
-pub enum LineKind {
-    /// A mirror line, the line of a reflection.
+pub enum SymmetryElementKind {
+    /// A mirror: a point of a line, a line of the plane or a plane of space whose element set
+    /// holds a reflection.
     Mirror,
-    /// A glide line, the line of a glide reflection whose glide vector is no lattice vector.
+    /// A glide line or glide plane: its element set holds glide reflections and no reflection.
     Glide,
+    /// A rotation point of the plane or a rotation axis of space, its defining operation a
+    /// rotation.
+    Rotation,
+    /// A screw axis, its defining operation a screw rotation.
+    Screw,
+    /// A rotoinversion axis n̄, n = 3, 4, 6, with its inversion point.
+    Rotoinversion,
+    /// A centre of inversion.
+    Centre,
 }
 
-/// A mirror or glide line of a plane group (ITA 2016 Table 2.1.2.1, p. 145).
+/// A symmetry element of a group with translations (ITA 2016 § 1.2.3, Table 1.2.3.1,
+/// pp. 20–21): its geometric element, the [`location`](Self::location), with the operations of
+/// its element set as its kind, n, axis and intrinsic translation give them. `N` is the
+/// dimension.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
-pub struct SymmetryLine {
-    /// Mirror or glide.
-    pub kind: LineKind,
-    /// The line as a coordinate doublet, as
-    /// [`AffineOperationDescription::location`](super::AffineOperationDescription::location)
-    /// writes it (`1/4,y`, `x,x+1/2`): its column is the direction of the line, the shortest
-    /// lattice vector along it with its first non-zero component positive, and its constant the
-    /// point where the line meets y = 0, or x = 0 for a line along a.
-    pub location: Coordinates<2>,
-    /// The normal of the line in the lattice basis, as the
-    /// [`axis`](super::OperationDescription::axis) of the reflection.
-    pub normal: Uvw<2>,
-    /// For a glide line its glide vector s·d along the direction d, the one with 0 < s < 1 of
-    /// the glide reflections about it; none for a mirror line.
-    pub glide: Option<Vector<Rational, 2>>,
+pub struct SymmetryElement<const N: usize> {
+    /// The kind, after the defining operation.
+    pub kind: SymmetryElementKind,
+    /// The n of the defining operation: of a rotation point or axis the highest n of a rotation
+    /// about it, of a rotoinversion axis the n of n̄, 2 for a mirror or glide, 1 for a centre.
+    pub n: u8,
+    /// The geometric element, written as [`AffineOperationDescription::location`] writes the
+    /// location of an operation (`1/4,y`, `x+1/2,-x`, `0,0,z`): a point, a line or a plane, with
+    /// as many directions as it has; for a rotoinversion its axis.
+    pub location: Coordinates<N>,
+    /// The axis of the defining operation as the setting describes it
+    /// ([`OperationDescription::axis`]): the normal of a mirror or glide, the axis of a rotation
+    /// or rotoinversion of space; none for a rotation of the plane and for a centre.
+    pub axis: Option<Uvw<N>>,
+    /// For a glide its glide vector, for a screw axis the screw vector of the rotation by
+    /// +360°/n about the direction of its location, n⁺ (ITA 2016 § 1.2.2.4, p. 16); none for the
+    /// other kinds. The vectors of the element set differ by the translations along the element;
+    /// of them the one whose coefficients in the Hermite basis of those translations lie in
+    /// [0, 1). Along an axis that basis is the shortest translation along it, in the sense of the
+    /// direction of the location, so that a screw vector j/n of it makes the axis nⱼ.
+    pub intrinsic_translation: Option<Vector<Rational, N>>,
+    /// For a rotoinversion axis its inversion point; none otherwise.
+    pub inversion_point: Option<Vector<Rational, N>>,
 }
 
-impl SymmetryLine {
-    /// The direction of the line, the non-zero column of [`location`](Self::location).
-    pub fn direction(&self) -> Uvw<2> {
-        let rows = self.location.linear.rows();
-        let column = usize::from(rows[0][0] == 0 && rows[1][0] == 0);
-        Uvw([rows[0][column], rows[1][column]])
-    }
-
-    /// The point of the line where it meets y = 0, or x = 0 for a line along a: the constant of
-    /// [`location`](Self::location).
+impl<const N: usize> SymmetryElement<N> {
+    /// The dimension of the geometric element: 0 for a point, 1 for a line, 2 for a plane; for a
+    /// rotoinversion that of its axis.
     #[must_use]
-    pub fn point(&self) -> Vector<Rational, 2> {
-        self.location.constant
+    pub fn dimension(&self) -> usize {
+        directions(&self.location).len()
     }
 }
 
-/// The symmetry elements of a plane group: its rotation points, by descending n, then by y and
-/// x; and its mirror and glide lines, by direction, then by the coordinate of their point that is
-/// not 0, mirror before glide.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
-#[must_use]
-pub struct PlaneSymmetryElements {
-    /// The rotation points.
-    pub rotation_points: Vec<RotationPoint>,
-    /// The mirror and glide lines.
-    pub lines: Vec<SymmetryLine>,
-}
+const OPERATION: &str = "symmetry elements of a group";
 
-const OPERATION: &str = "symmetry elements of a plane group";
-
-const DATA: &str = "the operations of the plane catalogue are small exact data";
+/// The elements of the catalogue are computed from small exact data.
+const DATA: &str = "the operations of the catalogue are small exact data";
 
 fn r(n: i64) -> Rational {
     Rational::integer(n).expect(DATA)
 }
 
-/// A line class: the lines {x : (−`d_y`, `d_x`)·x = c + k·step}, k ∈ ℤ, its lattice translates,
-/// with the glide s·d of each of them.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct LineClass {
-    direction: [i64; 2],
-    normal: Uvw<2>,
-    /// The glide parameter s modulo 1, 0 for a mirror line.
-    s: Rational,
-    /// The offset of one translate.
-    c: Rational,
-    /// The step of c between the translates: 1, or a fraction of it under a centring.
-    step: Rational,
+/// The greatest common divisor of integers of the catalogue, from that of the arithmetic core.
+fn gcd(a: i64, b: i64) -> i64 {
+    i64::try_from(gcd_u128(a.unsigned_abs().into(), b.unsigned_abs().into())).expect(DATA)
 }
 
-impl LineClass {
-    /// The translate with the offset c, exact: c can exceed the integers where the point of the
-    /// line, `c/d_x` or `−c/d_y`, does not.
-    fn line(&self, c: &BigFraction) -> Result<SymmetryLine> {
-        let d = self.direction;
-        let exact = |n: i64| BigFraction::of(r(n));
-        let zero = exact(0);
-        let point = if d[1] == 0 {
-            Vector::new([
-                Rational::ZERO,
-                c.div(&exact(d[0]))
-                    .expect("d₀ ≠ 0")
-                    .to_rational(OPERATION)?,
-            ])
-        } else {
-            let x = zero.sub(c).div(&exact(d[1])).expect("d₁ ≠ 0");
-            Vector::new([x.to_rational(OPERATION)?, Rational::ZERO])
-        };
-        let column = usize::from(d[0] == 0);
-        let linear = Matrix::new(std::array::from_fn(|i| {
-            std::array::from_fn(|j| if j == column { d[i] } else { 0 })
-        }));
-        let glide = if self.s.is_zero() {
-            None
-        } else {
-            Some(Vector::new([
-                self.s.checked_mul(r(d[0]))?,
-                self.s.checked_mul(r(d[1]))?,
-            ]))
-        };
-        Ok(SymmetryLine {
-            kind: if glide.is_some() {
-                LineKind::Glide
-            } else {
-                LineKind::Mirror
-            },
-            location: Coordinates {
-                linear,
-                constant: point,
-            },
-            normal: self.normal,
-            glide,
+/// A class of operations (W, w + t) with one location modulo the translations, before the
+/// classes of one element are merged.
+#[derive(Debug, Clone, PartialEq)]
+enum Class<const N: usize> {
+    /// Rotations and screw rotations about a point of the plane or an axis.
+    Rotation(Coordinates<N>),
+    /// Reflections and glide reflections.
+    Reflection(Coordinates<N>),
+    /// The inversion.
+    Centre(Coordinates<N>),
+    /// A rotoinversion n̄ with its axis and inversion point.
+    Rotoinversion(u8, Coordinates<N>, Vector<Rational, N>),
+}
+
+/// A class with the linear part and the intrinsic translation of one of its operations.
+#[derive(Debug, Clone)]
+struct Candidate<const N: usize> {
+    class: Class<N>,
+    linear: OperationDescription<N>,
+    intrinsic: Vector<Rational, N>,
+}
+
+/// The translations of the group: the vectors eᵢ of the periodic coordinates and the centring
+/// translations.
+fn translations<const N: usize>(
+    lattice: &TranslationLattice<N>,
+    centring: &[Vector<Rational, N>],
+) -> Vec<[Rational; N]> {
+    (0..N)
+        .filter(|&j| lattice.periodic(j))
+        .map(|j| std::array::from_fn(|i| r(i64::from(i == j))))
+        .chain(centring.iter().map(|t| *t.components()))
+        .collect()
+}
+
+/// The least common multiple of the denominators of the values.
+fn denominator<'a>(values: impl IntoIterator<Item = &'a Rational>) -> i64 {
+    values
+        .into_iter()
+        .fold(1, |l, x| l / gcd(l, x.denom()) * x.denom())
+}
+
+/// The Hermite basis of the translations along the directions: of the lattice of the
+/// translations of the group that lie in their span, the rows of its Hermite normal form.
+fn translations_along<const N: usize>(
+    along: &[[i64; N]],
+    lattice: &TranslationLattice<N>,
+    centring: &[Vector<Rational, N>],
+) -> Vec<[Rational; N]> {
+    if along.is_empty() {
+        return Vec::new();
+    }
+    let generators = translations(lattice, centring);
+    let m = generators.len();
+    let d = denominator(generators.iter().flatten());
+    let scaled: Vec<[i64; N]> = generators
+        .iter()
+        .map(|g| g.map(|x| x.checked_mul(r(d)).expect(DATA).numer()))
+        .collect();
+    // The combinations of the generators that every normal of the span annuls: the rows of the
+    // Hermite form of [n·g | identity] whose part in the normals is zero.
+    let normals = nullspace(along);
+    let q = normals.len();
+    let augmented: Vec<Vec<i64>> = scaled
+        .iter()
+        .enumerate()
+        .map(|(k, g)| {
+            normals
+                .iter()
+                .map(|n| n.iter().zip(g).map(|(a, b)| a * b).sum())
+                .chain((0..m).map(|i| i64::from(i == k)))
+                .collect()
         })
-    }
+        .collect();
+    let form = hermite(&augmented, q + m).expect(DATA);
+    let vectors: Vec<Vec<i64>> = form
+        .basis
+        .iter()
+        .zip(&form.pivots)
+        .filter(|&(_, &p)| p >= q)
+        .map(|(row, _)| {
+            (0..N)
+                .map(|j| (0..m).map(|i| row[q + i] * scaled[i][j]).sum())
+                .collect()
+        })
+        .collect();
+    let basis = hermite(&vectors, N).expect(DATA);
+    basis
+        .basis
+        .iter()
+        .map(|row| std::array::from_fn(|j| r(row[j]).checked_div(r(d)).expect(DATA)))
+        .collect()
 }
 
-/// x modulo m > 0, in [0, m).
-fn modulo(x: Rational, m: Rational) -> Result<Rational> {
-    let q = x.checked_div(m)?.floor();
-    x.checked_sub(r(q).checked_mul(m)?)
+/// The coefficients of a vector of their span in the rows of a Hermite basis.
+fn coefficients<const N: usize>(v: &Vector<Rational, N>, basis: &[[Rational; N]]) -> Vec<Rational> {
+    let mut rest = *v.components();
+    basis
+        .iter()
+        .map(|h| {
+            let p = h
+                .iter()
+                .position(|x| !x.is_zero())
+                .expect("a basis vector is not zero");
+            let s = rest[p].checked_div(h[p]).expect(DATA);
+            for (x, y) in rest.iter_mut().zip(h) {
+                *x = x.checked_sub(s.checked_mul(*y).expect(DATA)).expect(DATA);
+            }
+            s
+        })
+        .collect()
 }
 
-/// The step of the offset of a line along d under the centrings: 1, or the least non-zero shift
-/// (−`d_y`, `d_x`)·τ modulo 1 of a centring τ.
-fn line_step(d: [i64; 2], centrings: &[Vector<Rational, 2>]) -> Rational {
-    let mut step = r(1);
-    for tau in centrings {
-        let shift = r(-d[1])
-            .checked_mul(tau[0])
-            .and_then(|a| a.checked_add(r(d[0]).checked_mul(tau[1])?))
-            .expect(DATA)
-            .fract();
-        if !shift.is_zero() && shift < step {
-            step = shift;
+/// The representative of a vector modulo the lattice of a Hermite basis, its coefficients in
+/// [0, 1); none where it is zero.
+fn representative<const N: usize>(
+    v: &Vector<Rational, N>,
+    basis: &[[Rational; N]],
+) -> Option<Vector<Rational, N>> {
+    let mut out = [Rational::ZERO; N];
+    for (s, h) in coefficients(v, basis).into_iter().zip(basis) {
+        let s = s.fract();
+        for (o, x) in out.iter_mut().zip(h) {
+            *o = o.checked_add(s.checked_mul(*x).expect(DATA)).expect(DATA);
         }
     }
-    step
+    let out = Vector::new(out);
+    (!out.is_zero()).then_some(out)
 }
 
-/// The offset of a line class, one for all its translates: of the translates c + k·step the one
-/// whose point on y = 0 lies in [0, `step/|d_y|`), nearest to 0 from above; for a line along a,
-/// whose point on x = 0 lies in [0, step).
-fn class_offset(d: [i64; 2], c: Rational, step: Rational) -> Rational {
-    let reduced = modulo(c, step).expect(DATA);
-    if d[1] == 0 {
-        return reduced;
-    }
-    // x = −c/d_y; c − m·step moves x by m·step/d_y.
-    let x = (-reduced).checked_div(r(d[1])).expect(DATA);
-    let period = step.checked_div(r(d[1].abs())).expect(DATA);
-    let shifted = modulo(x, period).expect(DATA);
-    (-shifted).checked_mul(r(d[1])).expect(DATA)
-}
-
-/// Of the points p + τ modulo 1 of a class under the centrings, the least by y, then x.
-fn class_point(p: Vector<Rational, 2>, centrings: &[Vector<Rational, 2>]) -> Vector<Rational, 2> {
-    let mut best = p.fract();
-    for tau in centrings {
-        let q = p.checked_add(tau).expect(DATA).fract();
-        if (q[1], q[0]) < (best[1], best[0]) {
-            best = q;
-        }
-    }
-    best
-}
-
-/// The elements of a plane group once modulo its lattice and centring: the rotation points in
-/// [0, 1)², the least of each class (by y, then x), and one translate of each line class.
+/// The inversion point moved by a translation onto the least translate of its axis, then along
+/// the axis into the first period of the translations along it.
 ///
-/// Each element is the symmetry element of an operation (W, w + t) for an element (W, w) of the
-/// group and a lattice translation t. Every element modulo the lattice meets the cell [0, 1]², and
-/// the shifts |tᵢ| ≤ 3 reach all of those: a centre p in the cell has t = (I − W)p − w with the
-/// entries of I − W at most 2 on the diagonal and 1 off it, so (I − W)p lies in [−2, 3]²; a line
-/// through p in the cell with its glide g, |gᵢ| ≤ 1, has t = (I − W)p + g − w, where for a
-/// reflection (I − W)p lies in [−1, 2]².
-fn classes(setting: Setting<PlaneGroup>) -> (&'static [RotationPoint], &'static [LineClass]) {
-    let (rotations, lines) =
-        CLASSES.get(setting.key(), |group| find_classes(group.default_setting()));
-    (rotations, lines)
+/// # Errors
+///
+/// [`Error::Overflow`] where the point does not fit.
+fn inversion_point<const N: usize>(
+    point: &Vector<Rational, N>,
+    shift: &[BigFraction; N],
+    axis: &Coordinates<N>,
+    along: &[[Rational; N]],
+) -> Result<Vector<Rational, N>> {
+    let moved = exact::sum(&exact::components(point.components()), shift);
+    let moved = Vector::new(exact::to_rationals(&moved, OPERATION)?);
+    let Some(u) = along.first() else {
+        return Ok(moved);
+    };
+    let offset = moved.checked_sub(&axis.constant)?;
+    let whole = r(coefficients(&offset, std::slice::from_ref(u))[0].floor());
+    moved.checked_sub(&Vector::new(u.map(|x| x.checked_mul(whole).expect(DATA))))
 }
 
-/// The classes of [`classes`], computed.
-fn find_classes(setting: Setting<PlaneGroup>) -> (Vec<RotationPoint>, Vec<LineClass>) {
-    let centrings = setting.key().centring_translations();
-    let mut rotations: Vec<RotationPoint> = Vec::new();
-    let mut lines: Vec<LineClass> = Vec::new();
-    for op in setting.operations() {
-        for t0 in -3..=3 {
-            for t1 in -3..=3 {
-                let shift = Vector::new([r(t0), r(t1)]);
-                let shifted = AffineOp::new(
-                    *op.linear_part(),
-                    op.translation_part().checked_add(&shift).expect(DATA),
-                    NonMagnetic,
-                )
-                .expect(DATA);
-                let d = shifted.describe().expect(DATA);
-                match d.kind {
-                    AffineOperationKind::Rotation => {
-                        let p = d.location.expect("a rotation has a centre").constant;
-                        let inside = p
-                            .components()
-                            .iter()
-                            .all(|x| *x >= Rational::ZERO && *x <= r(1));
-                        if !inside {
-                            continue;
-                        }
-                        let p = class_point(p, centrings);
-                        match rotations.iter_mut().find(|x| x.point == p) {
-                            Some(known) => known.n = known.n.max(d.linear.n),
-                            None => rotations.push(RotationPoint {
-                                n: d.linear.n,
-                                point: p,
-                            }),
-                        }
-                    }
-                    AffineOperationKind::Reflection | AffineOperationKind::GlideReflection => {
-                        let direction = d.line_direction().expect("a reflection has a line").0;
-                        let p = d.location.expect("a reflection has a line").constant;
-                        let g = d.intrinsic_translation.unwrap_or(Vector::zero());
-                        // g = s·d, s modulo 1: a lattice translation along the line changes
-                        // nothing.
-                        let k = usize::from(direction[0] == 0);
-                        let s = g[k].checked_div(r(direction[k])).expect(DATA).fract();
-                        let step = line_step(direction, centrings);
-                        let c = r(-direction[1])
-                            .checked_mul(p[0])
-                            .and_then(|a| a.checked_add(r(direction[0]).checked_mul(p[1])?))
-                            .expect(DATA);
-                        let class = LineClass {
-                            direction,
-                            normal: d.linear.axis.expect("a reflection has a normal"),
-                            s,
-                            c: class_offset(direction, c, step),
-                            step,
-                        };
-                        if !lines.iter().any(|l| {
-                            l.direction == class.direction && l.c == class.c && l.s == class.s
-                        }) {
-                            lines.push(class);
-                        }
-                    }
-                    _ => {}
+/// Whether the rotation of a description is n⁺ about the vector u along its axis.
+fn positive_about<const N: usize>(linear: &OperationDescription<N>, u: &[Rational; N]) -> bool {
+    let Some(axis) = linear.axis else {
+        return true;
+    };
+    let along = axis
+        .0
+        .iter()
+        .zip(u)
+        .map(|(&a, x)| x.checked_mul(r(a)).expect(DATA))
+        .fold(Rational::ZERO, |s, x| s.checked_add(x).expect(DATA));
+    (linear.sense != Some(Sense::Minus)) == (along > Rational::ZERO)
+}
+
+/// The element of a merged class.
+fn element<const N: usize>(
+    candidate: Candidate<N>,
+    lattice: &TranslationLattice<N>,
+    centring: &[Vector<Rational, N>],
+) -> SymmetryElement<N> {
+    let Candidate {
+        class,
+        linear,
+        intrinsic,
+    } = candidate;
+    let element = |kind, location, intrinsic_translation, inversion_point| SymmetryElement {
+        kind,
+        n: linear.n,
+        location,
+        axis: linear.axis,
+        intrinsic_translation,
+        inversion_point,
+    };
+    match class {
+        Class::Rotation(at) => {
+            let along = translations_along(&directions(&at), lattice, centring);
+            let g = match along.first() {
+                Some(u) if !positive_about(&linear, u) => -intrinsic,
+                _ => intrinsic,
+            };
+            let screw = representative(&g, &along);
+            let kind = if screw.is_some() {
+                SymmetryElementKind::Screw
+            } else {
+                SymmetryElementKind::Rotation
+            };
+            element(kind, at, screw, None)
+        }
+        Class::Reflection(at) => {
+            let along = translations_along(&directions(&at), lattice, centring);
+            let glide = representative(&intrinsic, &along);
+            let kind = if glide.is_some() {
+                SymmetryElementKind::Glide
+            } else {
+                SymmetryElementKind::Mirror
+            };
+            element(kind, at, glide, None)
+        }
+        Class::Centre(at) => SymmetryElement {
+            axis: None,
+            ..element(SymmetryElementKind::Centre, at, None, None)
+        },
+        Class::Rotoinversion(_, at, p) => {
+            element(SymmetryElementKind::Rotoinversion, at, None, Some(p))
+        }
+    }
+}
+
+/// The order of the elements: by the dimension of the geometric element, then by descending n,
+/// by the directions, by the constant compared from its last coordinate backwards, by the kind,
+/// and by the intrinsic translation and the inversion point compared alike.
+fn order<const N: usize>(a: &SymmetryElement<N>, b: &SymmetryElement<N>) -> Ordering {
+    let back = |v: Option<Vector<Rational, N>>| {
+        let mut c = *v.unwrap_or(Vector::zero()).components();
+        c.reverse();
+        c
+    };
+    a.dimension()
+        .cmp(&b.dimension())
+        .then(b.n.cmp(&a.n))
+        .then_with(|| directions(&a.location).cmp(&directions(&b.location)))
+        .then_with(|| back(Some(a.location.constant)).cmp(&back(Some(b.location.constant))))
+        .then(a.kind.cmp(&b.kind))
+        .then_with(|| back(a.intrinsic_translation).cmp(&back(b.intrinsic_translation)))
+        .then_with(|| back(a.inversion_point).cmp(&back(b.inversion_point)))
+}
+
+/// The symmetry elements of a group given by its operations modulo the lattice, the linear part
+/// of each as described, and its centring translations: each once modulo the translations, as
+/// [`Setting::symmetry_elements`] gives them.
+///
+/// # Errors
+///
+/// [`Error::Overflow`] where an element does not fit.
+pub(crate) fn elements_of<const N: usize>(
+    ops: &[AffineOp<N>],
+    linear: &[OperationDescription<N>],
+    lattice: &TranslationLattice<N>,
+    centring: &[Vector<Rational, N>],
+) -> Result<Vec<SymmetryElement<N>>> {
+    let mut found: Vec<Candidate<N>> = Vec::new();
+    for (op, linear) in ops.iter().zip(linear) {
+        if *op.linear_part() == Matrix::identity() {
+            continue;
+        }
+        for t in representatives(op.linear_part(), lattice) {
+            let d = shifted(op, &t)?.describe()?;
+            let at = d
+                .location
+                .expect("an operation other than 1 has a location");
+            let (constant, shift) = least_translate(&at, lattice, centring)?;
+            let at = Coordinates {
+                linear: at.linear,
+                constant,
+            };
+            let class = match d.kind {
+                AffineOperationKind::Rotation | AffineOperationKind::ScrewRotation => {
+                    Class::Rotation(at)
                 }
+                AffineOperationKind::Reflection | AffineOperationKind::GlideReflection => {
+                    Class::Reflection(at)
+                }
+                AffineOperationKind::Inversion => Class::Centre(at),
+                AffineOperationKind::Rotoinversion => {
+                    let along = translations_along(&directions(&at), lattice, centring);
+                    let p = d.inversion_point.expect("a rotoinversion has its point");
+                    Class::Rotoinversion(linear.n, at, inversion_point(&p, &shift, &at, &along)?)
+                }
+                AffineOperationKind::Identity | AffineOperationKind::Translation => {
+                    unreachable!("W is not the identity")
+                }
+            };
+            let candidate = Candidate {
+                class,
+                linear: *linear,
+                intrinsic: d.intrinsic_translation.unwrap_or(Vector::zero()),
+            };
+            match found.iter_mut().find(|c| c.class == candidate.class) {
+                // A rotation point or axis is named after the highest rotation about it.
+                Some(known) if known.linear.n < candidate.linear.n => *known = candidate,
+                Some(_) => {}
+                None => found.push(candidate),
             }
         }
     }
-    (rotations, lines)
+    let mut elements: Vec<SymmetryElement<N>> = found
+        .into_iter()
+        .map(|c| element(c, lattice, centring))
+        .collect();
+    elements.sort_by(order);
+    Ok(elements)
 }
-
-/// The order of the output: rotation points by descending n, then by y and x; lines by direction,
-/// then by the coordinate of their point that is not 0, mirror before glide.
-fn sorted(mut elements: PlaneSymmetryElements) -> PlaneSymmetryElements {
-    elements.rotation_points.sort_by(|a, b| {
-        b.n.cmp(&a.n)
-            .then((a.point[1], a.point[0]).cmp(&(b.point[1], b.point[0])))
-    });
-    let parameter = |l: &SymmetryLine| {
-        let p = l.point();
-        if l.direction().0[1] == 0 { p[1] } else { p[0] }
-    };
-    let glide = |l: &SymmetryLine| -> Rational {
-        let d = l.direction().0;
-        let k = usize::from(d[0] == 0);
-        l.glide.map_or(Rational::ZERO, |g| {
-            g[k].checked_div(r(d[k]))
-                .expect("a glide vector along its direction")
-        })
-    };
-    elements.lines.sort_by(|a, b| {
-        a.direction()
-            .0
-            .cmp(&b.direction().0)
-            .then_with(|| parameter(a).cmp(&parameter(b)))
-            .then_with(|| glide(a).cmp(&glide(b)))
-    });
-    elements
-}
-
-static ELEMENTS: Cache<PlaneGroup, PlaneSymmetryElements> = Cache::new();
-
-static CLASSES: Cache<PlaneGroup, (Vec<RotationPoint>, Vec<LineClass>)> = Cache::new();
 
 /// The integer as an `i128`, if it is one.
 fn wide_integer(n: &BigInt) -> Option<i128> {
@@ -336,14 +429,17 @@ fn wide_integer(n: &BigInt) -> Option<i128> {
     })
 }
 
-/// The bounds of the integers k with lo ≤ base + k·step ≤ hi, an empty range where there are
-/// none; in exact fractions, so that no value on the way overflows. The corners of a box are below
-/// 2⁶³ in magnitude, a value (−`d_y`, `d_x`)·x at a corner below 3·2⁶³, the base below 2 and the
-/// step at least 1/2, so the bounds are below 2⁶⁶, far inside `i128`.
-fn range(lo: &BigFraction, hi: &BigFraction, base: Rational, step: Rational) -> (i128, i128) {
-    let step = BigFraction::of(step);
-    let base = BigFraction::of(base);
-    let quotient = |x: &BigFraction| x.sub(&base).div(&step).expect("a step is not zero");
+/// The bounds of the integers k with lo ≤ base + k·step ≤ hi, the step above 0, an empty range
+/// where there are none; in exact fractions, so that no value on the way overflows. A corner of
+/// a box is below 2⁶³ in magnitude, a value n·x at a corner below 2⁶⁷, a base below 2⁶⁴ and a
+/// step at least 1/6, so the bounds are far inside `i128`.
+fn range(
+    lo: &BigFraction,
+    hi: &BigFraction,
+    base: &BigFraction,
+    step: &BigFraction,
+) -> (i128, i128) {
+    let quotient = |x: &BigFraction| x.sub(base).div(step).expect("a step is not zero");
     let zero = BigFraction::of(Rational::ZERO);
     // ⌈x⌉ = −⌊−x⌋.
     let first = zero.sub(&quotient(lo)).floor_quotient(1).neg();
@@ -357,50 +453,436 @@ fn count((first, last): (i128, i128)) -> u128 {
     u128::try_from(last - first + 1).unwrap_or(0)
 }
 
-impl Setting<PlaneGroup> {
-    /// The symmetry elements, each once modulo the lattice translations, the centring included, as
-    /// ITA describes them (ITA 2016 Chapter 2.2, pp. 176–192; `cm`: the mirror line `0,y` and the
-    /// glide line `1/4,y`): every rotation point in [0, 1)² with the highest n of a rotation about
-    /// it, the least of those a centring relates, and every mirror and glide line, the translate
-    /// whose point lies nearest to 0 from above. A line that carries a glide reflection whose glide
-    /// is no lattice vector is a glide line, with its shortest glide vector along the line.
+fn big(n: u128) -> BigInt {
+    BigInt::from_i128(i128::try_from(n).expect("a range of a box fits in i128"))
+}
+
+/// The box per coordinate, in exact fractions.
+type Bounds<const N: usize> = [(BigFraction, BigFraction); N];
+
+/// A point of a grid in a box with the ranges of its integer steps per coordinate.
+type Ranges<const N: usize> = ([BigFraction; N], [(i128, i128); N]);
+
+/// The points base + γ + z of a lattice, for the classes γ of its further translations and the
+/// integer vectors z in the coordinates where `periodic` holds.
+struct Grid<const N: usize> {
+    base: [BigFraction; N],
+    classes: Vec<Shift<N>>,
+    periodic: [bool; N],
+}
+
+impl<const N: usize> Grid<N> {
+    /// Per class with points in the box, its point base + γ and the ranges of z per coordinate.
+    fn ranges(&self, bounds: &Bounds<N>) -> Vec<Ranges<N>> {
+        let one = BigFraction::of(Rational::ONE);
+        self.classes
+            .iter()
+            .filter_map(|(gamma, _)| {
+                let p: [BigFraction; N] =
+                    std::array::from_fn(|j| self.base[j].add(&BigFraction::of(gamma[j])));
+                let mut ranges = [(0, 0); N];
+                for j in 0..N {
+                    let (lo, hi) = &bounds[j];
+                    if self.periodic[j] {
+                        ranges[j] = range(lo, hi, &p[j], &one);
+                    } else if p[j].cmp_value(lo).is_lt() || p[j].cmp_value(hi).is_gt() {
+                        return None;
+                    }
+                }
+                ranges.iter().all(|&r| count(r) > 0).then_some((p, ranges))
+            })
+            .collect()
+    }
+
+    /// The number of its points in the box, exact.
+    fn count(&self, bounds: &Bounds<N>) -> BigInt {
+        self.ranges(bounds)
+            .iter()
+            .map(|(_, ranges)| {
+                ranges
+                    .iter()
+                    .fold(BigInt::from_i64(1), |n, &r| n.mul(&big(count(r))))
+            })
+            .fold(BigInt::from_i64(0), |s, n| s.add(&n))
+    }
+
+    /// Its points in the box.
+    fn points(&self, bounds: &Bounds<N>) -> Vec<[BigFraction; N]> {
+        let mut out = Vec::new();
+        for (p, ranges) in self.ranges(bounds) {
+            let mut points = vec![p];
+            for (j, &(first, last)) in ranges.iter().enumerate() {
+                points = points
+                    .into_iter()
+                    .flat_map(|q| {
+                        (first..=last).map(move |k| {
+                            let mut q = q.clone();
+                            q[j] = q[j].add(&BigFraction::integer(&BigInt::from_i128(k)));
+                            q
+                        })
+                    })
+                    .collect();
+            }
+            out.extend(points);
+        }
+        out
+    }
+}
+
+/// A face of a box through which lines enter it: the coordinate i, the side s of the box in it,
+/// and the points where the translates of a line meet the plane xᵢ = s.
+type Face<const N: usize> = (usize, BigFraction, Grid<N>);
+
+/// The translates of an element that may meet a box.
+enum Translates<const N: usize> {
+    /// The translates of a point, or of the inversion point of a rotoinversion axis.
+    Points(Grid<N>),
+    /// The translates of a line by the points where they enter the box: for each coordinate i
+    /// that its direction d changes, the face of the box at the lower side where dᵢ > 0 and at the
+    /// upper one where dᵢ < 0. A translate that meets the box enters it through one point, which
+    /// lies on one face or on several.
+    Lines(Vec<Face<N>>),
+    /// The translates of a hyperplane.
+    Planes(Box<Hyperplanes<N>>),
+}
+
+/// The translates n·x = c + k·step of a hyperplane, or c alone where the step is 0, with the
+/// least and the greatest value of n·x over the corners of a box.
+struct Hyperplanes<const N: usize> {
+    normal: [i64; N],
+    base: BigFraction,
+    step: Option<BigFraction>,
+    lo: BigFraction,
+    hi: BigFraction,
+}
+
+/// The face of a box at the side s in the coordinate i through which the translates of the line
+/// c + λd enter it.
+fn face<const N: usize>(
+    i: usize,
+    side: BigFraction,
+    d: [i64; N],
+    c: &[BigFraction; N],
+    lattice: &TranslationLattice<N>,
+    centring: &[Vector<Rational, N>],
+) -> Face<N> {
+    let exact_d = |m: usize| BigFraction::of(r(d[m]));
+    let lambda = side.sub(&c[i]).div(&exact_d(i)).expect("dᵢ ≠ 0");
+    let base: [BigFraction; N] = std::array::from_fn(|m| {
+        if m == i {
+            side.clone()
+        } else {
+            c[m].add(&lambda.mul(&exact_d(m)))
+        }
+    });
+    // A translation s moves the point on the plane by s − (sᵢ/dᵢ)·d.
+    let project = |s: &[Rational; N]| -> [Rational; N] {
+        let si = s[i].checked_div(r(d[i])).expect(DATA);
+        std::array::from_fn(|m| {
+            if m == i {
+                Rational::ZERO
+            } else {
+                s[m].checked_sub(si.checked_mul(r(d[m])).expect(DATA))
+                    .expect(DATA)
+            }
+        })
+    };
+    let mut generators: Vec<Shift<N>> = centring
+        .iter()
+        .map(|t| (project(t.components()), exact::components(t.components())))
+        .collect();
+    if lattice.periodic(i) {
+        let unit: [Rational; N] = std::array::from_fn(|m| r(i64::from(m == i)));
+        generators.push((project(&unit), exact::components(&unit)));
+    }
+    let periodic: [bool; N] = std::array::from_fn(|m| m != i && lattice.periodic(m));
+    let grid = Grid {
+        base,
+        classes: classes(&generators, |m| periodic[m]),
+        periodic,
+    };
+    (i, side, grid)
+}
+
+impl<const N: usize> Translates<N> {
+    fn of(
+        e: &SymmetryElement<N>,
+        lattice: &TranslationLattice<N>,
+        centring: &[Vector<Rational, N>],
+        bounds: &Bounds<N>,
+    ) -> Self {
+        let along = directions(&e.location);
+        let periodic: [bool; N] = std::array::from_fn(|j| lattice.periodic(j));
+        let anchor = e
+            .inversion_point
+            .or_else(|| along.is_empty().then_some(e.location.constant));
+        if let Some(p) = anchor {
+            let centred: Vec<Shift<N>> = centring
+                .iter()
+                .map(|t| (*t.components(), exact::components(t.components())))
+                .collect();
+            return Self::Points(Grid {
+                base: exact::components(p.components()),
+                classes: classes(&centred, |j| periodic[j]),
+                periodic,
+            });
+        }
+        // A line of space has two normals and meets the box through its faces; a hyperplane has
+        // one.
+        let normals = nullspace(&along);
+        if normals.len() > 1 {
+            let d = along[0];
+            let c = exact::components(e.location.constant.components());
+            let faces = (0..N)
+                .filter(|&i| d[i] != 0)
+                .map(|i| {
+                    let side = if d[i] > 0 {
+                        bounds[i].0.clone()
+                    } else {
+                        bounds[i].1.clone()
+                    };
+                    face(i, side, d, &c, lattice, centring)
+                })
+                .collect();
+            return Self::Lines(faces);
+        }
+        let normal = normals[0];
+        let dot = |x: &[BigFraction; N]| {
+            normal
+                .iter()
+                .zip(x)
+                .fold(BigFraction::of(Rational::ZERO), |s, (&n, x)| {
+                    s.add(&BigFraction::of(r(n)).mul(x))
+                })
+        };
+        // The values n·s of the translations s: the multiples of their greatest common divisor.
+        let values: Vec<Rational> = translations(lattice, centring)
+            .iter()
+            .map(|t| {
+                normal
+                    .iter()
+                    .zip(t)
+                    .map(|(&n, x)| x.checked_mul(r(n)).expect(DATA))
+                    .fold(Rational::ZERO, |s, x| s.checked_add(x).expect(DATA))
+            })
+            .collect();
+        let d = denominator(&values);
+        let g = values
+            .iter()
+            .fold(0, |g, v| gcd(g, v.checked_mul(r(d)).expect(DATA).numer()));
+        let step = (g != 0).then(|| BigFraction::of(Rational::new(g, d).expect(DATA)));
+        let corners: Vec<BigFraction> = (0..1_usize << N)
+            .map(|mask| {
+                let corner: [BigFraction; N] = std::array::from_fn(|j| {
+                    if mask >> j & 1 == 0 {
+                        bounds[j].0.clone()
+                    } else {
+                        bounds[j].1.clone()
+                    }
+                });
+                dot(&corner)
+            })
+            .collect();
+        let lo = corners
+            .iter()
+            .min_by(|a, b| a.cmp_value(b))
+            .expect("a box has corners")
+            .clone();
+        let hi = corners
+            .iter()
+            .max_by(|a, b| a.cmp_value(b))
+            .expect("a box has corners")
+            .clone();
+        Self::Planes(Box::new(Hyperplanes {
+            normal,
+            base: dot(&exact::components(e.location.constant.components())),
+            step,
+            lo,
+            hi,
+        }))
+    }
+
+    /// The box with the coordinates of the faces `on` fixed at their sides.
+    fn on_faces(faces: &[Face<N>], on: &[usize], bounds: &Bounds<N>) -> Bounds<N> {
+        std::array::from_fn(|m| match faces.iter().find(|(i, _, _)| *i == m) {
+            Some((_, side, _)) if on.contains(&m) => (side.clone(), side.clone()),
+            _ => bounds[m].clone(),
+        })
+    }
+
+    /// The number of the translates that meet the box, exact: for lines by inclusion and
+    /// exclusion over the faces each enters through.
+    fn count(&self, bounds: &Bounds<N>) -> BigInt {
+        match self {
+            Self::Points(grid) => grid.count(bounds),
+            Self::Lines(faces) => {
+                let mut total = BigInt::from_i64(0);
+                for mask in 1..1_usize << faces.len() {
+                    let chosen: Vec<usize> =
+                        (0..faces.len()).filter(|k| mask >> k & 1 == 1).collect();
+                    let on: Vec<usize> = chosen.iter().map(|&k| faces[k].0).collect();
+                    let n = faces[chosen[0]]
+                        .2
+                        .count(&Self::on_faces(faces, &on, bounds));
+                    total = if chosen.len() % 2 == 1 {
+                        total.add(&n)
+                    } else {
+                        total.sub(&n)
+                    };
+                }
+                total
+            }
+            Self::Planes(planes) => match &planes.step {
+                Some(step) => big(count(range(&planes.lo, &planes.hi, &planes.base, step))),
+                None => BigInt::from_i64(i64::from(
+                    planes.base.cmp_value(&planes.lo).is_ge()
+                        && planes.base.cmp_value(&planes.hi).is_le(),
+                )),
+            },
+        }
+    }
+
+    /// The translates of the element that meet the box.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] where a translate does not fit.
+    fn list(&self, e: &SymmetryElement<N>, bounds: &Bounds<N>) -> Result<Vec<SymmetryElement<N>>> {
+        let along = directions(&e.location);
+        let through = |p: &[BigFraction; N]| -> Result<SymmetryElement<N>> {
+            let inversion_point = match e.inversion_point {
+                Some(_) => Some(Vector::new(exact::to_rationals(p, OPERATION)?)),
+                None => None,
+            };
+            Ok(SymmetryElement {
+                location: flat(p, &along, OPERATION)?,
+                inversion_point,
+                ..*e
+            })
+        };
+        match self {
+            Self::Points(grid) => grid.points(bounds).iter().map(through).collect(),
+            Self::Lines(faces) => {
+                let mut out = Vec::new();
+                for (k, (i, _, grid)) in faces.iter().enumerate() {
+                    for q in grid.points(&Self::on_faces(faces, &[*i], bounds)) {
+                        // A translate that enters on an earlier face too is listed there.
+                        let earlier = faces[..k]
+                            .iter()
+                            .any(|(j, side, _)| q[*j].cmp_value(side).is_eq());
+                        if !earlier {
+                            out.push(through(&q)?);
+                        }
+                    }
+                }
+                Ok(out)
+            }
+            Self::Planes(planes) => {
+                let Hyperplanes {
+                    normal,
+                    base,
+                    step,
+                    lo,
+                    hi,
+                } = &**planes;
+                let values: Vec<BigFraction> = match step {
+                    Some(step) => {
+                        let (first, last) = range(lo, hi, base, step);
+                        (first..=last)
+                            .map(|k| {
+                                base.add(&BigFraction::integer(&BigInt::from_i128(k)).mul(step))
+                            })
+                            .collect()
+                    }
+                    None if base.cmp_value(lo).is_ge() && base.cmp_value(hi).is_le() => {
+                        vec![base.clone()]
+                    }
+                    None => Vec::new(),
+                };
+                let zero = || BigFraction::of(Rational::ZERO);
+                values
+                    .into_iter()
+                    .map(|v| {
+                        let mut a: exact::Rows<N> =
+                            std::array::from_fn(|_| std::array::from_fn(|_| zero()));
+                        let mut t: [BigFraction; N] = std::array::from_fn(|_| zero());
+                        a[0] = normal.map(|n| BigFraction::of(r(n)));
+                        t[0] = v;
+                        Ok(SymmetryElement {
+                            location: location(&a, &t, OPERATION)?,
+                            ..*e
+                        })
+                    })
+                    .collect()
+            }
+        }
+    }
+}
+
+impl<K: AffineGroupKey> Setting<K> {
+    /// The lattice and the centring translations.
+    fn lattice_and_centring<const N: usize>(
+        self,
+    ) -> (&'static TranslationLattice<N>, Vec<Vector<Rational, N>>)
+    where
+        K: AffineGroupKey<Operation = AffineOp<N>>,
+    {
+        let affine = <K as Affine>::affine_of(self);
+        let centring = affine
+            .generators
+            .iter()
+            .filter(|op| *op.linear_part() == Matrix::identity())
+            .map(|op| *op.translation_part())
+            .collect();
+        (affine.group.law().lattice(), centring)
+    }
+
+    /// The symmetry elements, each once modulo the translations of the lattice and the centring
+    /// (ITA 2016 § 1.2.3, Table 1.2.3.1, pp. 20–21; for the plane groups as ITA draws them,
+    /// Chapter 2.2, pp. 176–192, `cm`: the mirror line `0,y` and the glide line `1/4,y`). Of the
+    /// translates of each the one whose constant has its periodic coordinates in [0, 1), the least
+    /// of those that a centring relates, compared from the last coordinate backwards; of a
+    /// rotoinversion axis the least axis, its inversion point in the first period along it.
+    /// Sorted by the dimension of the element, then by descending n, by the directions, by the
+    /// constant compared from the last coordinate backwards, and by the kind.
     ///
     /// ```
-    /// use symcrys_next::LineKind;
+    /// use symcrys_next::SymmetryElementKind;
     /// use symcrys_next::plane_groups::PlaneGroup;
     ///
     /// let cm = PlaneGroup::Cm.default_setting().symmetry_elements();
-    /// assert!(cm.rotation_points.is_empty());
-    /// let lines: Vec<String> = cm.lines.iter().map(|l| l.location.to_string()).collect();
+    /// let lines: Vec<String> = cm.iter().map(|e| e.location.to_string()).collect();
     /// assert_eq!(lines, ["0,y", "1/4,y"]);
-    /// assert_eq!(cm.lines[1].kind, LineKind::Glide);
+    /// assert_eq!(cm[1].kind, SymmetryElementKind::Glide);
     /// ```
     ///
     /// # Panics
     ///
     /// Where an operation of the catalogue is not described, a fault of the crate: its operations
     /// are small exact data.
-    pub fn symmetry_elements(self) -> &'static PlaneSymmetryElements {
-        ELEMENTS.get(self.key(), |_| {
-            let (rotation_points, classes) = classes(self);
-            let rotation_points = rotation_points.to_vec();
-            let lines = classes
-                .iter()
-                .map(|l| l.line(&BigFraction::of(l.c)).expect(DATA))
-                .collect();
-            sorted(PlaneSymmetryElements {
-                rotation_points,
-                lines,
-            })
+    pub fn symmetry_elements<const N: usize>(self) -> &'static [SymmetryElement<N>]
+    where
+        K: AffineGroupKey<Operation = AffineOp<N>>,
+        K::PointGroup: Described<N> + PointGroupKey<Operation = PointOp<N>>,
+    {
+        <K as Affine>::affine_of(self).elements.get_or_init(|| {
+            let descriptions: &[AffineOperationDescription<N>] = self.describe_operations();
+            let linear: Vec<OperationDescription<N>> =
+                descriptions.iter().map(|d| d.linear).collect();
+            let (lattice, centring) = self.lattice_and_centring();
+            elements_of(self.operations(), &linear, lattice, &centring)
+                .expect(DATA)
+                .into()
         })
     }
 
-    /// Every lattice translate of the symmetry elements that meets the box with the corners
-    /// `lower` and `upper` (lower ≤ upper in each coordinate; a line or a point of the plane
-    /// also), boundary included: the rotation points inside it, and the lines that cross or touch
-    /// it, as their translates, not clipped, since clipping is drawing. Sorted as
-    /// [`symmetry_elements`](Self::symmetry_elements) sorts them. The number of elements is
-    /// counted exactly before any is listed.
+    /// Every translate of the symmetry elements by the translations of the lattice and the
+    /// centring that meets the box with the corners `lower` and `upper` (lower ≤ upper in each
+    /// coordinate; a plane, a line or a point also), boundary included: the points inside it,
+    /// the lines and planes that cross or touch it, as their translates, not clipped, since
+    /// clipping is drawing, and a rotoinversion axis where its inversion point lies inside.
+    /// Written and sorted as [`symmetry_elements`](Self::symmetry_elements) writes and sorts
+    /// them. The number of elements is counted exactly before any is listed.
     ///
     /// ```
     /// use symcrys_next::{Rational, Vector};
@@ -410,112 +892,76 @@ impl Setting<PlaneGroup> {
     /// let one = Vector::new([Rational::integer(1)?; 2]);
     /// let cell = p4.symmetry_elements_in(Vector::zero(), one)?;
     /// // The fourfold points at the corners and the centre, the twofold ones on the edges.
-    /// assert_eq!(cell.rotation_points.iter().filter(|p| p.n == 4).count(), 5);
-    /// assert_eq!(cell.rotation_points.iter().filter(|p| p.n == 2).count(), 4);
+    /// assert_eq!(cell.iter().filter(|e| e.n == 4).count(), 5);
+    /// assert_eq!(cell.iter().filter(|e| e.n == 2).count(), 4);
     /// # Ok::<(), symcrys_next::Error>(())
     /// ```
     ///
     /// # Errors
     ///
     /// [`Error::InvalidInput`] where a coordinate of `lower` exceeds that of `upper`;
-    /// [`Error::ElementsExceeded`] where the box meets more than
-    /// [`SYMMETRY_ELEMENTS`] elements;
+    /// [`Error::ElementsExceeded`] where the box meets more than [`SYMMETRY_ELEMENTS`] elements;
     /// [`Error::Overflow`] where a coordinate of an element listed does not fit; the count and the
     /// values on the way to it are exact.
     ///
     /// # Panics
     ///
-    /// As [`symmetry_elements`](Self::symmetry_elements); where a bound of a range of translates
-    /// does not fit in `i128`, a fault of the crate: the bounds are below 2⁶⁶.
-    pub fn symmetry_elements_in(
+    /// As [`symmetry_elements`](Self::symmetry_elements).
+    pub fn symmetry_elements_in<const N: usize>(
         self,
-        lower: Vector<Rational, 2>,
-        upper: Vector<Rational, 2>,
-    ) -> Result<PlaneSymmetryElements> {
-        if lower[0] > upper[0] || lower[1] > upper[1] {
-            return Err(Error::InvalidInput {
-                operation: OPERATION,
-                reason: "the lower corner of the box exceeds its upper corner in a coordinate",
-            });
-        }
-        let (rotations, classes) = classes(self);
-        let mut taus = vec![Vector::zero()];
-        taus.extend_from_slice(self.key().centring_translations());
-        let one = r(1);
-        let exact = |v: Vector<Rational, 2>| v.components().map(BigFraction::of);
-        let (low, high) = (exact(lower), exact(upper));
-        // The ranges of the lattice translates, counted first, in exact fractions.
-        let mut points = Vec::new();
-        for rotation in rotations {
-            for tau in &taus {
-                let base = rotation.point.checked_add(tau)?;
-                let i = range(&low[0], &high[0], base[0], one);
-                let j = range(&low[1], &high[1], base[1], one);
-                if count(i) > 0 && count(j) > 0 {
-                    points.push((rotation.n, base, i, j));
-                }
-            }
-        }
-        let mut translates = Vec::new();
-        for class in classes {
-            let d = class.direction;
-            // (−d_y, d_x)·x over the corners of the box.
-            let mut values = Vec::with_capacity(4);
-            for x in [&low[0], &high[0]] {
-                for y in [&low[1], &high[1]] {
-                    values.push(
-                        BigFraction::of(r(-d[1]))
-                            .mul(x)
-                            .add(&BigFraction::of(r(d[0])).mul(y)),
-                    );
-                }
-            }
-            let order = |a: &&BigFraction, b: &&BigFraction| a.cmp_value(b);
-            let lo = values.iter().min_by(order).expect("four corners");
-            let hi = values.iter().max_by(order).expect("four corners");
-            let k = range(lo, hi, class.c, class.step);
-            if count(k) > 0 {
-                translates.push((class, k));
-            }
-        }
-        let total = points
-            .iter()
-            .map(|&(_, _, i, j)| count(i).saturating_mul(count(j)))
-            .chain(translates.iter().map(|&(_, k)| count(k)))
-            .fold(0_u128, u128::saturating_add);
-        if total > SYMMETRY_ELEMENTS as u128 {
-            return Err(Error::ElementsExceeded {
-                count: total,
-                bound: SYMMETRY_ELEMENTS,
-            });
-        }
-        let mut elements = PlaneSymmetryElements::default();
-        for (n, base, (i0, i1), (j0, j1)) in points {
-            for i in i0..=i1 {
-                for j in j0..=j1 {
-                    // base + (i, j) in exact fractions: i can be −2⁶³ where the point fits.
-                    let shifted = |b: Rational, k: i128| {
-                        BigFraction::of(b)
-                            .add(&BigFraction::integer(&BigInt::from_i128(k)))
-                            .to_rational(OPERATION)
-                    };
-                    let point = Vector::new([shifted(base[0], i)?, shifted(base[1], j)?]);
-                    elements.rotation_points.push(RotationPoint { n, point });
-                }
-            }
-        }
-        for (class, (k0, k1)) in translates {
-            for k in k0..=k1 {
-                // c + k·step in exact fractions: k·step can exceed the integers where c + k·step
-                // does not.
-                let c = BigFraction::of(class.c).add(
-                    &BigFraction::integer(&BigInt::from_i128(k)).mul(&BigFraction::of(class.step)),
-                );
-                elements.lines.push(class.line(&c)?);
-            }
-        }
-        Ok(sorted(elements))
+        lower: Vector<Rational, N>,
+        upper: Vector<Rational, N>,
+    ) -> Result<Vec<SymmetryElement<N>>>
+    where
+        K: AffineGroupKey<Operation = AffineOp<N>>,
+        K::PointGroup: Described<N> + PointGroupKey<Operation = PointOp<N>>,
+    {
+        let (lattice, centring) = self.lattice_and_centring();
+        elements_in(self.symmetry_elements(), lattice, &centring, lower, upper)
     }
+}
+
+/// The translates of the elements by the lattice and the centring that meet a box, as
+/// [`Setting::symmetry_elements_in`] gives them.
+///
+/// # Errors
+///
+/// As [`Setting::symmetry_elements_in`].
+pub(crate) fn elements_in<const N: usize>(
+    elements: &[SymmetryElement<N>],
+    lattice: &TranslationLattice<N>,
+    centring: &[Vector<Rational, N>],
+    lower: Vector<Rational, N>,
+    upper: Vector<Rational, N>,
+) -> Result<Vec<SymmetryElement<N>>> {
+    if (0..N).any(|j| lower[j] > upper[j]) {
+        return Err(Error::InvalidInput {
+            operation: OPERATION,
+            reason: "the lower corner of the box exceeds its upper corner in a coordinate",
+        });
+    }
+    let bounds: Bounds<N> =
+        std::array::from_fn(|j| (BigFraction::of(lower[j]), BigFraction::of(upper[j])));
+    let translates: Vec<(&SymmetryElement<N>, Translates<N>)> = elements
+        .iter()
+        .map(|e| (e, Translates::of(e, lattice, centring, &bounds)))
+        .collect();
+    let total = translates
+        .iter()
+        .fold(BigInt::from_i64(0), |s, (_, t)| s.add(&t.count(&bounds)));
+    let excess = total.sub(&big(SYMMETRY_ELEMENTS as u128));
+    if !excess.is_negative() && !excess.is_zero() {
+        return Err(Error::ElementsExceeded {
+            count: total.magnitude_u128().unwrap_or(u128::MAX),
+            bound: SYMMETRY_ELEMENTS,
+        });
+    }
+    let mut out = Vec::new();
+    for (e, t) in &translates {
+        out.extend(t.list(e, &bounds)?);
+    }
+    out.sort_by(order);
+    Ok(out)
 }
 
 #[cfg(test)]

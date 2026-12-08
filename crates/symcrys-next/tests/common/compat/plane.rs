@@ -9,8 +9,8 @@ use symcrys_next::plane_point_groups::{PlaneCellParameters, PlaneCrystalSystem, 
 use symcrys_next::{
     AffineGroup, AffineOp, AffineOperationDescription, AffineOperationKind, AffineOrbitEntry,
     AffineSiteSymmetry, AffineWyckoffPosition, CatalogueKey, CellAngle, CellParameter, CrystalForm,
-    Error, Hkl, Lattice, LineKind, Matrix, Metric, NonMagnetic, OrbitEntry, PlaneSymmetryElements,
-    PointGroupMap, PointOp, Points, Rational, Setting, SiteSymmetry, Tolerance, Uvw, Vector,
+    Error, Hkl, Lattice, Matrix, Metric, NonMagnetic, OrbitEntry, PointGroupMap, PointOp, Points,
+    Rational, Setting, SiteSymmetry, SymmetryElement, SymmetryElementKind, Tolerance, Uvw, Vector,
     WyckoffDistance, WyckoffDistanceOptions, WyckoffPosition, residual_operations_of,
 };
 
@@ -609,22 +609,27 @@ fn wyckoff_distances(k: &Value, input: &Value, options: &Value) -> Reply {
 
 // --- symmetry elements and the asymmetric unit ---------------------------------------------------
 
-fn elements(e: &PlaneSymmetryElements) -> Value {
+fn elements(e: &[SymmetryElement<2>]) -> Value {
+    let direction = |e: &SymmetryElement<2>| {
+        let rows = e.location.linear.rows();
+        let column = usize::from(rows[0][0] == 0 && rows[1][0] == 0);
+        [rows[0][column], rows[1][column]]
+    };
     json!({
         "rotationPoints": e
-            .rotation_points
             .iter()
-            .map(|p| json!({ "n": p.n, "point": rational(&p.point) }))
+            .filter(|p| p.dimension() == 0)
+            .map(|p| json!({ "n": p.n, "point": rational(&p.location.constant) }))
             .collect::<Vec<_>>(),
         "lines": e
-            .lines
             .iter()
+            .filter(|l| l.dimension() == 1)
             .map(|l| json!({
-                "kind": if l.kind == LineKind::Mirror { "mirror" } else { "glide" },
-                "direction": l.direction().0,
-                "axis": { "lattice": l.normal.0 },
-                "glide": rational(&l.glide.unwrap_or(Vector::zero())),
-                "point": rational(&l.point()),
+                "kind": if l.kind == SymmetryElementKind::Mirror { "mirror" } else { "glide" },
+                "direction": direction(l),
+                "axis": { "lattice": l.axis.map(|a| a.0) },
+                "glide": rational(&l.intrinsic_translation.unwrap_or(Vector::zero())),
+                "point": rational(&l.location.constant),
             }))
             .collect::<Vec<_>>(),
     })

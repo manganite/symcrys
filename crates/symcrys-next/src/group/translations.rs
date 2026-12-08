@@ -9,6 +9,7 @@
 
 use crate::error::{Error, Result};
 use crate::math::exact::{self, BigFraction, exactly};
+use crate::math::integer::gcd_u128;
 use crate::math::matrix::assert_small;
 use crate::math::normal_form::hermite;
 use crate::math::{Rational, Vector};
@@ -212,7 +213,8 @@ impl<const N: usize> TranslationLattice<N> {
                     s.checked_add(normal[j].checked_mul(i128::from(b[j]))?)
                 })
                 .expect("a normal below 2⁶⁴ and a lattice of unit vectors");
-            gcd(g, value)
+            i128::try_from(gcd_u128(g.unsigned_abs(), value.unsigned_abs()))
+                .expect("a step of a lattice of unit vectors fits in i128")
         })
     }
 
@@ -238,14 +240,6 @@ impl<const N: usize> TranslationLattice<N> {
         }
         Ok(true)
     }
-}
-
-fn gcd(a: i128, b: i128) -> i128 {
-    let (mut a, mut b) = (a.abs(), b.abs());
-    while b != 0 {
-        (a, b) = (b, a % b);
-    }
-    a
 }
 
 impl<const N: usize> Default for TranslationLattice<N> {
