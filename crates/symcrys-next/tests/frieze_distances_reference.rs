@@ -3,11 +3,11 @@
 //! the point set of a position is the union of its printed coordinates with their translates by
 //! n·a, and the distance of a point to it is found by brute force over n, exactly, with of equally
 //! near points per coordinate the nearer in the Euclidean norm of the coordinates, then the least
-//! by x, then by y (x modulo 1, y as it is); in a basis the least by x, then by y. Per coordinate it is the least
-//! of the larger coordinate difference, the distance along a taken to a translate and along b
-//! plainly; in a basis the least Euclidean distance. A basis is taken as Table 1.2.1.3 (p. 6)
-//! restricts the coordinate system: any for the oblique frieze groups, γ = 90° for the rectangular
-//! ones.
+//! by x, then by y (x modulo 1, y as it is); in a basis the least by x, then by y. Per coordinate
+//! it is the least of the larger coordinate difference, the distance along a taken to a translate
+//! and along b plainly; in a basis the least Euclidean distance. A basis is taken as Table 1.2.1.3
+//! (p. 6) restricts the coordinate system: any for the oblique frieze groups, γ = 90° for the
+//! rectangular ones.
 
 mod common;
 

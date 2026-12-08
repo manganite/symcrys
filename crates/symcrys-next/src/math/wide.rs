@@ -424,12 +424,14 @@ fn div_rem_magnitudes<const L: usize>(a: [u64; L], b: &[u64; L]) -> ([u64; L], [
     (q, r)
 }
 
-/// `q = a / b` and `r = a mod b` for magnitudes of any lengths, `b` non-zero; `q`, `r` and the
-/// scratch `d` zeroed, each at least as long as `a` and as the significant limbs of `b`. A divisor
-/// of one limb divides limb by limb; a larger one by Knuth's algorithm D (The Art of Computer
-/// Programming, Vol. 2, 3rd ed., § 4.3.1): both shifted so that the top limb of the divisor has
-/// its highest bit set, then one limb of the quotient per step, estimated from the top two limbs
-/// and corrected at most twice, and once more after the subtraction where it was one too large.
+/// `q = a / b` and `r = a mod b` for magnitudes of any lengths, `b` non-zero; `q` and `r` zeroed,
+/// each at least as long as `a` and as the significant limbs of `b`, the scratch `d` at least as
+/// long as the significant limbs of `b`. A divisor of one limb divides limb by limb; a larger one
+/// by Knuth's algorithm D (The Art of Computer Programming, Vol. 2, 3rd ed., § 4.3.1): both
+/// shifted so that the top limb of the divisor has its highest bit set, then one limb of the
+/// quotient per step, estimated from the top two limbs and corrected at most twice, and once more
+/// after the subtraction where it was one too large. The shifted dividend is worked on in `r`,
+/// its one limb beyond `a` apart, so that nothing is allocated.
 #[allow(clippy::cast_possible_truncation)]
 fn div_rem_limbs(a: &[u64], b: &[u64], q: &mut [u64], r: &mut [u64], d: &mut [u64]) {
     let n = b
@@ -458,12 +460,14 @@ fn div_rem_limbs(a: &[u64], b: &[u64], q: &mut [u64], r: &mut [u64], d: &mut [u6
     let v = &mut d[..n];
     let overflow = shl_limbs(b, s, v);
     debug_assert!(!overflow, "the divisor shifted keeps its limbs");
-    let mut u = vec![0_u64; m + 1];
-    let overflow = shl_limbs(&a[..m], s, &mut u);
-    debug_assert!(!overflow, "the dividend shifted has one limb more");
+    // u = a shifted: its limbs 0..m in r, its limb m in `beyond`.
+    let u = &mut r[..m];
+    let _ = shl_limbs(&a[..m], s, u);
+    let mut beyond = if s > 0 { a[m - 1] >> (64 - s) } else { 0 };
     let (top, second) = (u128::from(v[n - 1]), u128::from(v[n - 2]));
     for j in (0..=m - n).rev() {
-        let head = (u128::from(u[j + n]) << 64) | u128::from(u[j + n - 1]);
+        let high = if j + n == m { beyond } else { u[j + n] };
+        let head = (u128::from(high) << 64) | u128::from(u[j + n - 1]);
         let (mut estimate, mut rest) = (head / top, head % top);
         while estimate >> 64 != 0 || estimate * second > ((rest << 64) | u128::from(u[j + n - 2])) {
             estimate -= 1;
@@ -482,9 +486,8 @@ fn div_rem_limbs(a: &[u64], b: &[u64], q: &mut [u64], r: &mut [u64], d: &mut [u6
             u[i + j] = x;
             borrow = b1 || b2;
         }
-        let (x, b1) = u[j + n].overflowing_sub(carry as u64);
-        let (x, b2) = x.overflowing_sub(u64::from(borrow));
-        u[j + n] = x;
+        let (x, b1) = high.overflowing_sub(carry as u64);
+        let (mut high, b2) = x.overflowing_sub(u64::from(borrow));
         if b1 || b2 {
             // One too large: add v back once.
             estimate -= 1;
@@ -495,14 +498,25 @@ fn div_rem_limbs(a: &[u64], b: &[u64], q: &mut [u64], r: &mut [u64], d: &mut [u6
                 u[i + j] = x;
                 c = c1 || c2;
             }
-            u[j + n] = u[j + n].wrapping_add(u64::from(c));
+            high = high.wrapping_add(u64::from(c));
+        }
+        debug_assert_eq!(high, 0, "the remainder of a step is below v");
+        if j + n == m {
+            beyond = high;
+        } else {
+            u[j + n] = high;
         }
         q[j] = estimate as u64;
     }
-    // The remainder is u[..n] shifted back.
+    debug_assert_eq!(beyond, 0, "the remainder is below v");
+    // The remainder is u[..n] shifted back; the limbs of u above it are zero.
     for i in 0..n {
-        let high = if s > 0 { u[i + 1] << (64 - s) } else { 0 };
-        r[i] = (u[i] >> s) | high;
+        let next = if i + 1 < n && s > 0 {
+            u[i + 1] << (64 - s)
+        } else {
+            0
+        };
+        u[i] = (u[i] >> s) | next;
     }
 }
 
@@ -971,6 +985,19 @@ mod tests {
                 v[n - 1] = 1;
             }
             divisors.push(v);
+        }
+        // Cases whose estimate is one too large after its corrections, so that the divisor is
+        // added back (Hacker's Delight, 2nd ed., § 9-2, in limbs of 64 bits).
+        let added_back: [(&[u64], &[u64]); 2] = [
+            (&[0, 0, 1 << 63, (1 << 63) - 1], &[1, 0, 1 << 63]),
+            (&[0, u64::MAX - 1, 1 << 63], &[u64::MAX, 1 << 63]),
+        ];
+        for (a, b) in added_back {
+            let mut fast = (vec![0; a.len()], vec![0; a.len()], vec![0; a.len()]);
+            let mut slow = (vec![0; a.len()], vec![0; a.len()], vec![0; a.len()]);
+            div_rem_limbs(a, b, &mut fast.0, &mut fast.1, &mut fast.2);
+            div_rem_by_bits(a, b, &mut slow.0, &mut slow.1, &mut slow.2);
+            assert_eq!((&fast.0, &fast.1), (&slow.0, &slow.1), "{a:?} / {b:?}");
         }
         for b in &divisors {
             for len in [b.len(), b.len() + 1, b.len() + 3, 40] {

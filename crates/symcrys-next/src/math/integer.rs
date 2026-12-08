@@ -19,11 +19,13 @@ pub(crate) fn gcd_i64(a: i64, b: i64) -> Option<i64> {
     i64::try_from(gcd_u128(a.unsigned_abs().into(), b.unsigned_abs().into())).ok()
 }
 
-/// The least common multiple of two positive `i64`, built on [`gcd_u128`]; none where it does not
-/// fit an `i64` of magnitude below 2⁶³.
+/// The least common multiple of two `i64`, non-negative and 0 where one is 0, built on
+/// [`gcd_u128`]; none where it does not fit an `i64` of magnitude below 2⁶³.
 #[must_use]
 pub(crate) fn lcm_i64(a: i64, b: i64) -> Option<i64> {
-    debug_assert!(a > 0 && b > 0);
+    if a == 0 || b == 0 {
+        return Some(0);
+    }
     let (a, b) = (a.unsigned_abs(), b.unsigned_abs());
     let lcm = u128::from(a / u64::try_from(gcd_u128(a.into(), b.into())).ok()?) * u128::from(b);
     fit_i64(i128::try_from(lcm).ok()?)
@@ -70,6 +72,9 @@ mod tests {
         assert_eq!(gcd_i64(i64::MIN, i64::MIN / 2), Some(1 << 62));
         assert_eq!(gcd_i64(i64::MIN, 0), None);
         assert_eq!(lcm_i64(4, 6), Some(12));
+        assert_eq!(lcm_i64(-4, 6), Some(12));
+        assert_eq!(lcm_i64(0, 0), Some(0));
+        assert_eq!(lcm_i64(0, 7), Some(0));
         assert_eq!(lcm_i64(1, i64::MAX), Some(i64::MAX));
         assert_eq!(lcm_i64(1 << 40, 1 << 62), Some(1 << 62));
         // 2³¹ and 2³¹ − 1 are coprime, their product fits; 3·2³² and 2³² + 1 = 641·6700417 are
