@@ -26,5 +26,5 @@ pub use orbits::{
     AffineOrbitEntry, AffineSiteSymmetry, Direction, OrbitEntry, Point, Site, SiteSymmetry,
 };
 pub use residual::residual_operations_of;
-pub use symmetry_elements::{LineKind, PlaneSymmetryElements, RotationPoint, SymmetryLine};
+pub use symmetry_elements::{SymmetryElement, SymmetryElementKind};
 pub use wyckoff::{AffineWyckoffPosition, WyckoffPosition};

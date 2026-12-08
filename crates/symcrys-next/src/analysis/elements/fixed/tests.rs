@@ -1,0 +1,557 @@
+use super::{FixedSet, directions, fixed_sets, flat, least_translate, representatives};
+use crate::analysis::AffineOperationKind;
+use crate::analysis::orbits::caller::fixing;
+use crate::catalogue::{CatalogueKey, FriezeGroup, LineGroup, PlaneGroup};
+use crate::group::translations::TranslationLattice;
+use crate::lattice::Coordinates;
+use crate::math::exact::{self, BigFraction};
+use crate::math::normal_form::nullspace;
+use crate::math::{Matrix, Rational, Vector};
+use crate::op::{AffineOp, NonMagnetic};
+
+pub(crate) fn r(n: i64, d: i64) -> Rational {
+    Rational::new(n, d).unwrap()
+}
+
+/// The general positions and the blocks "Symmetry operations" of Pnma, P4₂/mnm, P6₃/mmc and
+/// Ia3̄d (ITA 2006, Part 7, pp. 298–299, 468–469, 600–601, 715–717).
+const OPERATIONS: &str =
+    include_str!("../../../../../../references/itc/vol-a-2006-space-group-operations.md");
+
+/// A space group of the transcription: its operations modulo ℤ³, the general position and for
+/// Ia3̄d its copy moved by the centring, the centring, and its printed entries of "Symmetry
+/// operations", each with the centring of its block.
+pub(crate) struct SpaceGroup {
+    pub(crate) heading: String,
+    pub(crate) ops: Vec<AffineOp<3>>,
+    pub(crate) centring: Vec<Vector<Rational, 3>>,
+    pub(crate) printed: Vec<(Vector<Rational, 3>, String)>,
+}
+
+pub(crate) fn printed_vector(text: &str) -> Vector<Rational, 3> {
+    let parts: Vec<Rational> = text.split(',').map(|x| x.parse().unwrap()).collect();
+    Vector::new([parts[0], parts[1], parts[2]])
+}
+
+pub(crate) fn space_groups() -> Vec<SpaceGroup> {
+    let mut groups: Vec<SpaceGroup> = Vec::new();
+    let mut general: Vec<AffineOp<3>> = Vec::new();
+    let mut block: Option<Vector<Rational, 3>> = None;
+    let mut reading_general = false;
+    for line in OPERATIONS.lines() {
+        if let Some(heading) = line.strip_prefix("## ") {
+            general.clear();
+            groups.push(SpaceGroup {
+                heading: heading.to_string(),
+                ops: Vec::new(),
+                centring: Vec::new(),
+                printed: Vec::new(),
+            });
+            block = None;
+            reading_general = false;
+        } else if line.starts_with("General position") {
+            reading_general = true;
+        } else if line.starts_with("Symmetry operations") {
+            reading_general = false;
+            let tau = if line.contains("(1/2,1/2,1/2)+ set") {
+                printed_vector("1/2,1/2,1/2")
+            } else {
+                Vector::zero()
+            };
+            let group = groups.last_mut().unwrap();
+            if !tau.is_zero() {
+                group.centring.push(tau);
+            }
+            block = Some(tau);
+        } else if let Some((_, body)) = line
+            .strip_prefix('(')
+            .and_then(|rest| rest.split_once(") "))
+            .filter(|(n, _)| n.bytes().all(|b| b.is_ascii_digit()))
+        {
+            let group = groups.last_mut().unwrap();
+            if reading_general {
+                let c: Coordinates<3> = body.parse().unwrap();
+                general.push(AffineOp::new(c.linear, c.constant, NonMagnetic).unwrap());
+                group.ops = general.clone();
+            } else if let Some(tau) = block {
+                group.printed.push((tau, body.to_string()));
+            }
+        }
+    }
+    for group in &mut groups {
+        let own = group.ops.clone();
+        for tau in group.centring.clone() {
+            for op in &own {
+                let w = op.translation_part().checked_add(&tau).unwrap().fract();
+                group
+                    .ops
+                    .push(AffineOp::new(*op.linear_part(), w, NonMagnetic).unwrap());
+            }
+        }
+    }
+    assert_eq!(groups.len(), 4);
+    groups
+}
+
+/// The translations of a group with the lattice ℤᴺ in its periodic coordinates and its
+/// centring: τ + z for |zᵢ| ≤ reach.
+pub(crate) fn translations_near<const N: usize>(
+    lattice: &TranslationLattice<N>,
+    centring: &[Vector<Rational, N>],
+    reach: i64,
+) -> Vec<Vector<Rational, N>> {
+    let mut out = vec![Vector::zero()];
+    for j in (0..N).filter(|&j| lattice.periodic(j)) {
+        out = out
+            .into_iter()
+            .flat_map(|v| {
+                (-reach..=reach).map(move |k| {
+                    let mut v = v;
+                    v[j] = r(k, 1);
+                    v
+                })
+            })
+            .collect();
+    }
+    let mut all = out.clone();
+    for tau in centring {
+        all.extend(out.iter().map(|v| v.checked_add(tau).unwrap()));
+    }
+    all
+}
+
+/// The whole part of b − a in the periodic coordinates of the lattice: a lattice vector that
+/// brings a translate of `a` near `b`, so that the shifts to try stay few.
+pub(crate) fn whole<const N: usize>(
+    a: &Vector<Rational, N>,
+    b: &Vector<Rational, N>,
+    lattice: &TranslationLattice<N>,
+) -> Vector<Rational, N> {
+    let v = b.checked_sub(a).unwrap();
+    Vector::new(std::array::from_fn(|j| {
+        if lattice.periodic(j) {
+            r(v[j].floor(), 1)
+        } else {
+            Rational::ZERO
+        }
+    }))
+}
+
+/// Whether two flats are translates of each other by a lattice vector near b − a plus one of
+/// `shifts`, decided from the directions and the normals, independently of the least translate.
+pub(crate) fn translates<const N: usize>(
+    a: &Coordinates<N>,
+    b: &Coordinates<N>,
+    shifts: &[Vector<Rational, N>],
+    lattice: &TranslationLattice<N>,
+) -> Option<Vector<Rational, N>> {
+    let along = directions(a);
+    if along != directions(b) {
+        return None;
+    }
+    let normals = nullspace(&along);
+    let base = whole(&a.constant, &b.constant, lattice);
+    shifts
+        .iter()
+        .map(|s| s.checked_add(&base).unwrap())
+        .find(|s| {
+            let v = b
+                .constant
+                .checked_sub(&a.constant.checked_add(s).unwrap())
+                .unwrap();
+            normals.iter().all(|n| {
+                n.iter()
+                    .zip(v.components())
+                    .fold(Rational::ZERO, |acc, (&c, x)| {
+                        acc.checked_add(x.checked_mul(r(c, 1)).unwrap()).unwrap()
+                    })
+                    .is_zero()
+            })
+        })
+}
+
+/// The fixed set of an operation as it is, independently of the representatives: none for the
+/// identity, a translation and a screw or glide whose intrinsic translation is no lattice vector.
+fn fixed_set_of<const N: usize>(
+    op: &AffineOp<N>,
+    lattice: &TranslationLattice<N>,
+) -> Option<Coordinates<N>> {
+    let d = op.describe().unwrap();
+    match d.kind {
+        AffineOperationKind::Identity | AffineOperationKind::Translation => None,
+        AffineOperationKind::Rotoinversion => Some(Coordinates {
+            linear: Matrix::zero(),
+            constant: d.inversion_point.unwrap(),
+        }),
+        AffineOperationKind::ScrewRotation | AffineOperationKind::GlideReflection => lattice
+            .contains(&d.intrinsic_translation.unwrap())
+            .unwrap()
+            .then(|| d.location.unwrap()),
+        _ => d.location,
+    }
+}
+
+/// Every fixed set of the operations (W, w + t) with |tᵢ| ≤ 2, by brute force.
+fn brute_force<const N: usize>(
+    ops: &[AffineOp<N>],
+    lattice: &TranslationLattice<N>,
+) -> Vec<Coordinates<N>> {
+    let shifts = translations_near(lattice, &[], 2);
+    let mut out: Vec<Coordinates<N>> = Vec::new();
+    for op in ops {
+        for t in &translations_near(lattice, &[], 2) {
+            let shifted = AffineOp::new(
+                *op.linear_part(),
+                op.translation_part().checked_add(t).unwrap(),
+                NonMagnetic,
+            )
+            .unwrap();
+            if let Some(set) = fixed_set_of(&shifted, lattice)
+                && !out
+                    .iter()
+                    .any(|x| translates(x, &set, &shifts, lattice).is_some())
+            {
+                out.push(set);
+            }
+        }
+    }
+    out
+}
+
+/// The fixed sets agree with those found by brute force, modulo the lattice, each once.
+fn agrees<const N: usize>(ops: &[AffineOp<N>], lattice: &TranslationLattice<N>, name: &str) {
+    let shifts = translations_near(lattice, &[], 2);
+    let found = fixed_sets(ops, lattice).unwrap();
+    let expected = brute_force(ops, lattice);
+    assert_eq!(found.len(), expected.len(), "{name}");
+    for e in &expected {
+        assert!(
+            found
+                .iter()
+                .any(|f| translates(f.location_for_tests(), e, &shifts, lattice).is_some()),
+            "{name}: {e} is missing"
+        );
+    }
+    for (i, a) in found.iter().enumerate() {
+        for b in &found[i + 1..] {
+            assert!(
+                translates(
+                    a.location_for_tests(),
+                    b.location_for_tests(),
+                    &shifts,
+                    lattice
+                )
+                .is_none(),
+                "{name}: {a:?} twice"
+            );
+        }
+    }
+}
+
+impl<const N: usize> FixedSet<N> {
+    fn location_for_tests(&self) -> &Coordinates<N> {
+        &self.location
+    }
+}
+
+#[test]
+fn one_representative_per_class_of_the_operations_of_a_coset() {
+    let full = TranslationLattice::<3>::full();
+    let count = |w: [[i64; 3]; 3]| representatives(&Matrix::new(w), &full).len();
+    // 1̄: the eight centres of the cell; 2 along c: four axes; m normal to c: two planes; the
+    // fourfold axis: two (0,0,z and 1/2,1/2,z modulo the lattice, 1/2,0,z is the image of 0,1/2,z
+    // under the axis, a translate of no other); the threefold axis of hexagonal axes: three; the
+    // sixfold axis: one.
+    assert_eq!(count([[-1, 0, 0], [0, -1, 0], [0, 0, -1]]), 8);
+    assert_eq!(count([[-1, 0, 0], [0, -1, 0], [0, 0, 1]]), 4);
+    assert_eq!(count([[1, 0, 0], [0, 1, 0], [0, 0, -1]]), 2);
+    assert_eq!(count([[0, -1, 0], [1, 0, 0], [0, 0, 1]]), 2);
+    assert_eq!(count([[0, -1, 0], [1, -1, 0], [0, 0, 1]]), 3);
+    assert_eq!(count([[1, -1, 0], [1, 0, 0], [0, 0, 1]]), 1);
+    // The threefold axis along [111]: three, the 3̄ there: two.
+    assert_eq!(count([[0, 0, 1], [1, 0, 0], [0, 1, 0]]), 3);
+    assert_eq!(count([[0, 0, -1], [-1, 0, 0], [0, -1, 0]]), 2);
+    // Modulo ℤa the twofold rotation of the plane has two, the reflection x,−y one; modulo {0}
+    // every operation one; on a line the reflection two.
+    let frieze = FriezeGroup::lattice();
+    assert_eq!(
+        representatives(&Matrix::new([[-1, 0], [0, -1]]), &frieze).len(),
+        2
+    );
+    assert_eq!(
+        representatives(&Matrix::new([[1, 0], [0, -1]]), &frieze).len(),
+        1
+    );
+    let zero = TranslationLattice::<3>::zero();
+    assert_eq!(
+        representatives(&Matrix::new([[-1, 0, 0], [0, -1, 0], [0, 0, -1]]), &zero),
+        [[0; 3]]
+    );
+    assert_eq!(
+        representatives(&Matrix::new([[-1]]), &TranslationLattice::<1>::full()).len(),
+        2
+    );
+}
+
+fn found(group: PlaneGroup) -> Vec<FixedSet<2>> {
+    fixed_sets(
+        group.default_setting().operations(),
+        &TranslationLattice::full(),
+    )
+    .unwrap()
+}
+
+/// The line along d through p, with all its translates modulo the lattice.
+fn line(d: [i64; 2], p: [Rational; 2], lattice: &TranslationLattice<2>) -> FixedSet<2> {
+    let p = p.map(BigFraction::of);
+    FixedSet::new(&flat(&p, &[d], "a test").unwrap(), lattice).unwrap()
+}
+
+#[test]
+fn the_twofold_points_of_p2_are_the_four_halves_of_the_cell() {
+    let mut points: Vec<[Rational; 2]> = found(PlaneGroup::P2)
+        .iter()
+        .map(|e| {
+            assert!(e.directions().is_empty(), "p2 has no mirror line");
+            *e.constant().components()
+        })
+        .collect();
+    points.sort();
+    let (zero, half) = (r(0, 1), r(1, 2));
+    assert_eq!(
+        points,
+        [[zero, zero], [zero, half], [half, zero], [half, half]]
+    );
+}
+
+#[test]
+fn a_glide_line_fixes_no_point_and_a_mirror_line_is_one_per_translate() {
+    let full = TranslationLattice::full();
+    assert_eq!(found(PlaneGroup::Pg), []);
+    // pm: the mirror lines 1/2,y and 0,y.
+    assert_eq!(
+        found(PlaneGroup::Pm),
+        [
+            line([0, 1], [r(0, 1), r(0, 1)], &full),
+            line([0, 1], [r(1, 2), r(0, 1)], &full),
+        ]
+    );
+    // cm: the mirror line 0,y once, its translate by the centring 1/2,y too.
+    assert_eq!(found(PlaneGroup::Cm).len(), 2);
+}
+
+#[test]
+fn a_flat_is_kept_as_its_least_translate() {
+    let full = TranslationLattice::full();
+    // x − y = 3: the line x+1/2... written from its point on y = 0, x modulo 1.
+    let l = line([1, 1], [r(3, 1), r(0, 1)], &full);
+    assert_eq!(l.constant(), Vector::new([r(0, 1), r(0, 1)]));
+    assert_eq!(l.directions(), [[1, 1]]);
+    // The line along a through y = 5/3: y modulo 1.
+    let l = line([1, 0], [r(7, 2), r(5, 3)], &full);
+    assert_eq!(l.constant(), Vector::new([r(0, 1), r(2, 3)]));
+    // The line along [12] meets y = 0 every 1/2 along x: x modulo 1/2.
+    let l = line([1, 2], [r(3, 4), r(0, 1)], &full);
+    assert_eq!(l.constant(), Vector::new([r(1, 4), r(0, 1)]));
+    // A point modulo the lattice, also one beyond the integers on the way.
+    let p = FixedSet::point(&Vector::new([r(-1, 3), r(7, 4)]), &full).unwrap();
+    assert_eq!(p.constant(), Vector::new([r(2, 3), r(3, 4)]));
+    let far = Vector::new([r(i64::MAX, 2), r(-i64::MAX, 3)]);
+    let p = FixedSet::point(&far, &full).unwrap();
+    assert_eq!(p.constant(), Vector::new([r(1, 2), r(2, 3)]));
+}
+
+#[test]
+fn the_least_translate_under_a_centring_is_the_least_from_the_back() {
+    let full = TranslationLattice::full();
+    let c = [Vector::new([r(1, 2), r(1, 2)])];
+    let at = |x: Rational, y: Rational| Coordinates {
+        linear: Matrix::zero(),
+        constant: Vector::new([x, y]),
+    };
+    // 0,1/2 and 1/2,0 are related by the centring: 1/2,0 is the least by y, then x.
+    let (p, shift) = least_translate(&at(r(0, 1), r(1, 2)), &full, &c).unwrap();
+    assert_eq!(p, Vector::new([r(1, 2), r(0, 1)]));
+    let moved = exact::to_rationals(&shift, "a test").unwrap();
+    assert_eq!(
+        Vector::new([r(0, 1), r(1, 2)])
+            .checked_add(&Vector::new(moved))
+            .unwrap(),
+        p
+    );
+}
+
+#[test]
+fn the_image_of_a_line_is_the_line_moved_by_the_operation() {
+    let full = TranslationLattice::full();
+    // x − y = 0 moved by (1/4, 1/3): x − y = −1/12, through (−1/12, 0), modulo 1 (11/12, 0).
+    let shift = AffineOp::new(
+        Matrix::identity(),
+        Vector::new([r(1, 4), r(1, 3)]),
+        NonMagnetic,
+    )
+    .unwrap();
+    let l = line([1, 1], [r(0, 1), r(0, 1)], &full);
+    assert_eq!(
+        l.image(&shift, &full).unwrap(),
+        line([1, 1], [r(11, 12), r(0, 1)], &full)
+    );
+    // y = 1/3 under the fourfold rotation -y,x followed by (1/4, 0) is x = −1/3 + 1/4.
+    let rotation = AffineOp::new(
+        Matrix::new([[0, -1], [1, 0]]),
+        Vector::new([r(1, 4), r(0, 1)]),
+        NonMagnetic,
+    )
+    .unwrap();
+    let l = line([1, 0], [r(0, 1), r(1, 3)], &full);
+    assert_eq!(
+        l.image(&rotation, &full).unwrap(),
+        line([0, 1], [r(-1, 12), r(0, 1)], &full)
+    );
+}
+
+#[test]
+fn every_fixed_set_is_fixed_by_an_operation_and_its_images_are_fixed_sets() {
+    for &group in PlaneGroup::ALL {
+        let ops = group.default_setting().operations();
+        let all = found(group);
+        for e in &all {
+            assert!(
+                ops.iter()
+                    .skip(1)
+                    .any(|op| e.is_fixed_by(op, &TranslationLattice::full()).unwrap())
+            );
+            for op in ops {
+                assert!(
+                    all.contains(&e.image(op, &TranslationLattice::full()).unwrap()),
+                    "{group:?} {e:?}"
+                );
+            }
+        }
+    }
+}
+
+fn frieze(group: FriezeGroup) -> Vec<FixedSet<2>> {
+    fixed_sets(
+        group.default_setting().operations(),
+        &FriezeGroup::lattice(),
+    )
+    .unwrap()
+}
+
+#[test]
+fn modulo_za_the_mirror_line_y_0_has_no_translates_and_x_0_has_them_along_a() {
+    let za = FriezeGroup::lattice();
+    // p11m: the one line y = 0; modulo ℤ² there would be y = 1/2 as well.
+    assert_eq!(
+        frieze(FriezeGroup::P11m),
+        [line([1, 0], [r(0, 1), r(0, 1)], &za)]
+    );
+    // The constant of y = c is kept, that of x = c is taken modulo 1.
+    assert_eq!(
+        line([1, 0], [r(0, 1), r(3, 2)], &za).constant(),
+        Vector::new([r(0, 1), r(3, 2)])
+    );
+    assert_eq!(
+        line([0, 1], [r(5, 4), r(0, 1)], &za),
+        line([0, 1], [r(1, 4), r(0, 1)], &za)
+    );
+    // p1m1: x = 0 and x = 1/2; p11g and p1 have none.
+    assert_eq!(frieze(FriezeGroup::P1m1).len(), 2);
+    assert_eq!(frieze(FriezeGroup::P11g), []);
+    assert_eq!(frieze(FriezeGroup::P1), []);
+    // p211: the twofold points 0,0 and 1/2,0 only, not 0,1/2 and 1/2,1/2.
+    let mut points: Vec<[Rational; 2]> = frieze(FriezeGroup::P211)
+        .iter()
+        .map(|e| *e.constant().components())
+        .collect();
+    points.sort();
+    assert_eq!(points, [[r(0, 1), r(0, 1)], [r(1, 2), r(0, 1)]]);
+}
+
+#[test]
+fn modulo_za_an_operation_fixes_a_point_only_with_a_translation_along_a() {
+    let p11m = FriezeGroup::P11m.default_setting().operations();
+    let up = exact::components(&[r(0, 1), r(1, 2)]);
+    // x,-y maps 0,1/2 onto 0,-1/2: a translation along b, which ℤa does not hold.
+    assert_eq!(fixing(&p11m[1], &up, &FriezeGroup::lattice()), Ok(None));
+    assert_eq!(
+        fixing(&p11m[1], &up, &TranslationLattice::full()),
+        Ok(Some(Vector::new([0, 1])))
+    );
+    // -x,-y fixes 1/2,0 with the translation (1, 0).
+    let p211 = FriezeGroup::P211.default_setting().operations();
+    let half = exact::components(&[r(1, 2), r(0, 1)]);
+    assert_eq!(
+        fixing(&p211[1], &half, &FriezeGroup::lattice()),
+        Ok(Some(Vector::new([1, 0])))
+    );
+}
+
+#[test]
+fn every_fixed_set_of_a_frieze_group_is_fixed_by_an_operation_and_its_images_are_fixed_sets() {
+    for &group in FriezeGroup::ALL {
+        let ops = group.default_setting().operations();
+        let all = frieze(group);
+        for e in &all {
+            assert!(
+                ops.iter()
+                    .skip(1)
+                    .any(|op| e.is_fixed_by(op, &FriezeGroup::lattice()).unwrap())
+            );
+            for op in ops {
+                let image = e.image(op, &FriezeGroup::lattice()).unwrap();
+                assert!(all.contains(&image), "{group:?} {e:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_fixed_sets_are_those_found_by_brute_force_in_every_dimension() {
+    for &group in PlaneGroup::ALL {
+        let ops = group.default_setting().operations();
+        agrees(ops, &TranslationLattice::full(), &format!("{group:?}"));
+    }
+    for &group in FriezeGroup::ALL {
+        let ops = group.default_setting().operations();
+        agrees(ops, &FriezeGroup::lattice(), &format!("{group:?}"));
+    }
+    for &group in LineGroup::ALL {
+        let ops = group.default_setting().operations();
+        agrees(ops, &TranslationLattice::full(), &format!("{group:?}"));
+    }
+    for group in space_groups() {
+        agrees(&group.ops, &TranslationLattice::full(), &group.heading);
+    }
+}
+
+#[test]
+fn the_fixed_sets_of_pnma_are_its_eight_centres_and_two_mirror_planes() {
+    // ITA 2006 p. 299: the positions 4a and 4b, 1̄ at 0,0,0 and 0,0,1/2 with their images, and 4c
+    // on the mirror planes x,1/4,z and x,3/4,z; every rotation is a screw rotation and every
+    // other reflection a glide reflection.
+    let pnma = &space_groups()[0];
+    let sets = fixed_sets(&pnma.ops, &TranslationLattice::full()).unwrap();
+    let points = sets.iter().filter(|s| s.directions().is_empty()).count();
+    let planes: Vec<String> = sets
+        .iter()
+        .filter(|s| s.directions().len() == 2)
+        .map(|s| s.location.to_string())
+        .collect();
+    assert_eq!((points, sets.len()), (8, 10));
+    assert_eq!(planes, ["x,1/4,z", "x,3/4,z"]);
+}
+
+#[test]
+fn the_fixed_sets_on_a_line_are_its_mirror_points() {
+    // pm (p1̄) on a line: the points 0 and 1/2.
+    let ops = LineGroup::Pm.default_setting().operations();
+    let mut points: Vec<Rational> = fixed_sets(ops, &TranslationLattice::full())
+        .unwrap()
+        .iter()
+        .map(|s| s.constant()[0])
+        .collect();
+    points.sort();
+    assert_eq!(points, [r(0, 1), r(1, 2)]);
+}

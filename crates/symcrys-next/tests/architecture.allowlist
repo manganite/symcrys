@@ -359,14 +359,8 @@ fixed-dimension analysis/orbits/plane.rs temporary 4.6
 family-module analysis/forms/plane.rs temporary 4.3
     (the file)
 
-family-module analysis/elements/plane.rs temporary 4.2
-    (the file)
-
 family-module analysis/wyckoff/plane.rs temporary 4.5
     (the file)
-
-family-type analysis.rs temporary 4.2
-    pub use symmetry_elements::{LineKind, PlaneSymmetryElements, RotationPoint, SymmetryLine};
 
 fixed-dimension analysis/asymmetric_unit.rs temporary 4.7
     impl AsymmetricUnit<2> {
@@ -449,61 +443,6 @@ family-type analysis/distances.rs temporary 4.6
     impl Setting<PlaneGroup> {
     impl Setting<FriezeGroup> {
 
-fixed-dimension analysis/elements/plane.rs temporary 4.2
-    Point(Vector<Rational, 2>),
-    normal: [i64; 2],
-    normal: [i64; 2],
-    pub(crate) fn direction(&self) -> Option<[i64; 2]> {
-    pub(crate) fn point(&self) -> Result<Vector<Rational, 2>> {
-    x: &Vector<Rational, 2>,
-    ) -> Result<Option<Vector<i64, 2>>> {
-    x: &Vector<Rational, 2>,
-    ) -> Result<Vector<Rational, 2>> {
-    ops: &[AffineOp<2>],
-    m: [[i64; 2]; 2],
-    v: [Rational; 2],
-    translations: &TranslationLattice<2>,
-    op: &AffineOp<2>,
-    translations: &TranslationLattice<2>,
-    op: &AffineOp<2>,
-    translations: &TranslationLattice<2>,
-    op: &AffineOp<2>,
-    translations: &TranslationLattice<2>,
-    op: &AffineOp<2>,
-    translations: &TranslationLattice<2>,
-    translations: &TranslationLattice<2>,
-    translations: &TranslationLattice<2>,
-
-fixed-dimension analysis/symmetry_elements.rs temporary 4.2
-    pub point: Vector<Rational, 2>,
-    pub location: Coordinates<2>,
-    pub normal: Uvw<2>,
-    pub glide: Option<Vector<Rational, 2>>,
-    pub fn direction(&self) -> Uvw<2> {
-    pub fn point(&self) -> Vector<Rational, 2> {
-    direction: [i64; 2],
-    normal: Uvw<2>,
-    fn line_step(d: [i64; 2], centrings: &[Vector<Rational, 2>]) -> Rational {
-    fn class_offset(d: [i64; 2], c: Rational, step: Rational) -> Rational {
-    fn class_point(p: Vector<Rational, 2>, centrings: &[Vector<Rational, 2>]) -> Vector<Rational, 2> {
-    lower: Vector<Rational, 2>,
-    upper: Vector<Rational, 2>,
-    let exact = |v: Vector<Rational, 2>| v.components().map(BigFraction::of);
-
-family-type analysis/symmetry_elements.rs temporary 4.2
-    use crate::catalogue::{Cache, PlaneGroup, Setting};
-    pub struct PlaneSymmetryElements {
-    fn classes(setting: Setting<PlaneGroup>) -> (&'static [RotationPoint], &'static [LineClass]) {
-    fn find_classes(setting: Setting<PlaneGroup>) -> (Vec<RotationPoint>, Vec<LineClass>) {
-    fn sorted(mut elements: PlaneSymmetryElements) -> PlaneSymmetryElements {
-    static ELEMENTS: Cache<PlaneGroup, PlaneSymmetryElements> = Cache::new();
-    static CLASSES: Cache<PlaneGroup, (Vec<RotationPoint>, Vec<LineClass>)> = Cache::new();
-    impl Setting<PlaneGroup> {
-    pub fn symmetry_elements(self) -> &'static PlaneSymmetryElements {
-    sorted(PlaneSymmetryElements {
-    ) -> Result<PlaneSymmetryElements> {
-    let mut elements = PlaneSymmetryElements::default();
-
 fixed-dimension analysis/wyckoff/plane.rs temporary 4.5
     fn operations(self) -> &'static [AffineOp<2>];
     fn group(self) -> &'static Group<AffineLaw<2, NonMagnetic>>;
@@ -542,8 +481,17 @@ fixed-dimension analysis/wyckoff/plane.rs temporary 4.5
     static FULL: OnceLock<TranslationLattice<2>> = OnceLock::new();
     fn translations(self) -> &'static TranslationLattice<2> {
     static ALONG_A: OnceLock<TranslationLattice<2>> = OnceLock::new();
-    fn line_key(e: &PlaneElement, translations: &TranslationLattice<2>) -> LineKey {
-    fn parametrization(e: &PlaneElement, translations: &TranslationLattice<2>) -> Coordinates<2> {
+    orbits: Box<[Box<[FixedSet<2>]>]>,
+    e: &FixedSet<2>,
+    fn line_key(e: &FixedSet<2>, translations: &TranslationLattice<2>) -> LineKey {
+    fn parametrization(e: &FixedSet<2>, translations: &TranslationLattice<2>) -> Coordinates<2> {
+    representative: FixedSet<2>,
+    orbit: Vec<FixedSet<2>>,
+    fn orbit(&self, e: &FixedSet<2>) -> Vec<FixedSet<2>> {
+    orbit: Vec<FixedSet<2>>,
+    let mut orbits: Vec<Vec<FixedSet<2>>> = Vec::new();
+    let mut element_orbits: Vec<Box<[FixedSet<2>]>> = vec![Box::new([])];
+    pub(crate) fn position_of<S: PlaneSetting>(setting: S, element: &FixedSet<2>) -> usize {
     translations: &'static TranslationLattice<2>,
     translations: &TranslationLattice<2>,
     ) -> (usize, Vector<Rational, 2>) {

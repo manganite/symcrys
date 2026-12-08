@@ -116,10 +116,10 @@ pub enum Error {
         /// The largest entry of `|RᵀR − 1|` for it, `R = B·W·B⁻¹`.
         deviation: f64,
     },
-    /// A box of the plane that meets more symmetry elements than the bound.
+    /// A box that meets more symmetry elements than the bound.
     ElementsExceeded {
-        /// The number of rotation points and lines the box meets; `u128::MAX` where it is that
-        /// many or more.
+        /// The number of symmetry elements the box meets; `u128::MAX` where it is that many or
+        /// more.
         count: u128,
         /// The largest number allowed.
         bound: usize,

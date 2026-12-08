@@ -7,7 +7,7 @@ use super::classification::{PointClass, classify};
 use crate::lattice::indices::reduce_indices;
 use crate::op::{PointOp, TimeReversal};
 
-pub(crate) mod plane;
+pub(crate) mod fixed;
 
 /// An operation of a point group as a symmetry element: its classification and its time reversal.
 #[derive(Debug, Clone, Copy)]

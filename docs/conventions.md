@@ -228,6 +228,45 @@ the order of the further settings, are the crate's.
   ITA prints `2(1/2,1/2,0) x,x-1/4,1/8` (ITA 2006 p. 715), the crate writes `x+1/4,x,1/8`, the
   same line. The rule of writing is the crate's.
 
+## Symmetry elements
+
+ITA 2016 § 1.2.3, Table 1.2.3.1, pp. 20–21; as ITA draws them for the plane groups (Chapter 2.2,
+pp. 176–192) and prints them for the space groups (ITA 2006, Part 7, "Symmetry operations"), and
+as ITC Vol. E prints them for the frieze groups (Part 2, pp. 32–38).
+
+- **The element** of an operation other than 1 and a translation is its location (see "Locations
+  of operations with translations"), reduced by its intrinsic translation, with its element set: a
+  rotation point or axis holds the rotations about it and the screw rotations along it, and is
+  named after the highest n of a rotation about it; a mirror or glide (a point of a line, a line
+  of the plane, a plane of space) holds the reflections and glide reflections in it, and is a
+  mirror where it holds a reflection; a rotoinversion axis n̄ (n = 3, 4, 6) holds n̄ and its
+  inverse, with their inversion point; a centre holds the inversion. The translations are those
+  of the lattice and the centring.
+- **Once modulo the translations.** Of the translates of an element whose constant has its
+  periodic coordinates in [0, 1), which a lattice vector along the element or a centring may
+  relate, the least, compared from the last coordinate backwards: in the plane the rotation points
+  in [0, 1)² and the lines by their point on y = 0 (x = 0 for a line along a), a line along [12]
+  of the hexagonal groups with x in [0, 1/2); in a frieze group x in [0, 1) and y as it is. A
+  rotoinversion axis is taken alike, its inversion point moved with it and then along it into the
+  first period of the translations along the axis.
+- **Screw and glide vectors.** Those of the operations of an element set differ by the
+  translations along the element; of them the one whose coefficients in the Hermite basis of these
+  translations lie in [0, 1): the rows of the Hermite normal form of their lattice in the basis of
+  the setting (row echelon, each pivot positive, the entries above it in [0, pivot)). Along an
+  axis that basis is the shortest translation along it, in the sense of the direction of the
+  location, and the screw vector is that of the rotation n⁺
+  about that direction, so that j/n of the translation makes the axis nⱼ. A glide line of the
+  plane carries s·d along its direction d with 0 < s < 1; in Ia3̄d the glide plane d(3/4,3/4,3/4)
+  x,x,z of the (1/2,1/2,1/2)+ set (ITA 2006 p. 715) carries (1/4,1/4,1/4), as does the d(1/4,1/4,1/4)
+  x,x,z of the (0,0,0)+ set: the same element.
+- **In a box** they are all the translates that meet it, boundary included: the points inside it,
+  the lines and planes that cross or touch it, a rotoinversion axis where its inversion point
+  lies inside.
+- **The order of the list**: by the dimension of the element, then by descending n, by the
+  directions, by the constant compared from its last coordinate backwards, by the kind (mirror,
+  glide, rotation, screw, rotoinversion, centre), and by the screw or glide vector and the
+  inversion point compared alike. Locations, vectors and the order are the crate's.
+
 ## Indices
 
 - **Hexagonal axes.** Planes and directions have three indices (hkl), [uvw]. Four indices are (hkil)
@@ -384,14 +423,6 @@ of the group must keep its metric in this measure.
   p. 162).
 - **Oriented site-symmetry symbols** are read along the symmetry directions of ITA Table 2.1.3.1
   (p. 151) by ITA's rule (§ 2.1.3.12, p. 163).
-- **Symmetry elements** as ITA describes them: each once modulo the lattice and the centring,
-  every rotation point in [0, 1)² with the highest n of a rotation about it (ITA Table 2.1.2.1,
-  p. 145), every mirror and glide line located by the point where it meets y = 0 (x = 0 for a line
-  along a), of its translates the one with that point in [0, 1) nearest to 0; a glide line carries
-  the glide vector s·d along its direction d with 0 < s < 1. In a box they are all the translates
-  that meet it, boundary included. The order of the list: rotation points by descending n, then by
-  y and x; lines by direction, then by the coordinate of their point that is not 0, mirror before
-  glide. Locations and the order are the crate's.
 - **The asymmetric unit** is ITA's printed block "Asymmetric unit" as convention data: its
   inequalities in printed order, each with integer coefficients without a common factor.
 

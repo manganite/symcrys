@@ -7,13 +7,14 @@
 
 use super::family::{Describe, Described};
 use super::{OperationDescription, OperationKind, describe_point};
+use crate::analysis::elements::fixed::location;
 use crate::catalogue::affine_group::AffineGroupKey;
 use crate::catalogue::affine_group::sealed::Affine;
 use crate::catalogue::{PointGroupKey, Setting};
 use crate::error::Result;
 use crate::group::AffineGroup;
 use crate::lattice::{Coordinates, Uvw};
-use crate::math::exact::{self, BigFraction, Equation};
+use crate::math::exact::{self, BigFraction};
 use crate::math::wide::BigInt;
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, PointOp};
@@ -139,54 +140,6 @@ fn combination<const N: usize>(d: i64, f: i64, w: &Matrix<i64, N>) -> exact::Row
     })
 }
 
-/// The set of the points x with a·x = t, written as the location of a symmetry element: its
-/// directions the shortest integer vectors of the reduced echelon basis of the solutions of
-/// a·x = 0, the first non-zero component of each positive, each in the column of its first
-/// non-zero component; its constant the solution whose coordinates are zero from the last
-/// backwards, as far as the set allows.
-///
-/// # Errors
-///
-/// [`Error::Overflow`] where a direction or the constant does not fit.
-fn fixed_set<const N: usize>(a: &exact::Rows<N>, t: &[BigFraction; N]) -> Result<Coordinates<N>> {
-    let system: Vec<Equation<N>> = a.iter().cloned().zip(t.iter().cloned()).collect();
-    let (equations, _) = exact::reduced(system)
-        .expect("the fixed set of an operation of the general procedure is not empty");
-    // The directions: the reduced echelon form of a basis of the solutions of a·x = 0, so that
-    // each has its own first non-zero component, the column of its parameter.
-    let (directions, pivots) = exact::primitive_echelon(&exact::nullspace(a), OPERATION)?;
-    let mut linear = [[0; N]; N];
-    for (d, first) in directions.into_iter().zip(pivots) {
-        for (row, x) in linear.iter_mut().zip(d) {
-            row[first] = x;
-        }
-    }
-    // The constant: a·x = t with x_i = 0 added from the last coordinate backwards while each
-    // equation is independent of those before, until the solution is one point.
-    let mut constrained = equations;
-    for i in (0..N).rev() {
-        if constrained.len() == N {
-            break;
-        }
-        let mut row: [BigFraction; N] = std::array::from_fn(|_| integer(0));
-        row[i] = integer(1);
-        let mut candidate = constrained.clone();
-        candidate.push((row, integer(0)));
-        // An equation x_i = 0 that depends on those before either adds nothing or contradicts
-        // them; one that does not keeps the system solvable and fixes one more parameter.
-        if let Some((next, _)) = exact::reduced(candidate)
-            && next.len() > constrained.len()
-        {
-            constrained = next;
-        }
-    }
-    let point: [BigFraction; N] = std::array::from_fn(|i| constrained[i].1.clone());
-    Ok(Coordinates {
-        linear: Matrix::new(linear),
-        constant: Vector::new(exact::to_rationals(&point, OPERATION)?),
-    })
-}
-
 /// The order k of W, W^k = I, from its description.
 fn order<const N: usize>(linear: &OperationDescription<N>) -> i64 {
     match linear.kind {
@@ -249,13 +202,13 @@ pub(crate) fn describe_affine<const N: usize>(
         OperationKind::Rotoinversion => {
             // The inversion point is the one point (W, w) fixes; the axis the line through it
             // that (W, w)² = (W², Ww + w) fixes.
-            let point = fixed_set(&identity_minus, &location_part)?.constant;
+            let point = location(&identity_minus, &location_part, OPERATION)?.constant;
             let square = exact::product(&rows, &rows);
             let identity_minus_square: exact::Rows<N> = std::array::from_fn(|i| {
                 std::array::from_fn(|j| integer(i64::from(i == j)).sub(&square[i][j]))
             });
             let image = exact::sum(&exact::image(&rows, &tt), &tt);
-            let axis = fixed_set(&identity_minus_square, &image)?;
+            let axis = location(&identity_minus_square, &image, OPERATION)?;
             Ok(description(
                 AffineOperationKind::Rotoinversion,
                 None,
@@ -265,7 +218,7 @@ pub(crate) fn describe_affine<const N: usize>(
             ))
         }
         kind => {
-            let location = fixed_set(&identity_minus, &location_part)?;
+            let location = location(&identity_minus, &location_part, OPERATION)?;
             let kind = match (kind, screw.is_some()) {
                 (OperationKind::Inversion, _) => AffineOperationKind::Inversion,
                 (OperationKind::Rotation, false) => AffineOperationKind::Rotation,
