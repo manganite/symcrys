@@ -7,6 +7,7 @@
 //! whose size grows with each step, and only the results are reduced and converted
 //! ([`exactly`]).
 
+use super::integer::{fit_i64, gcd_u128, reduce_i128};
 use super::matrix::Ring;
 use super::matrix::{Matrix, Vector};
 use super::rational::Rational;
@@ -552,27 +553,22 @@ fn nullspace_in<F: Field, const N: usize>(rows: &[[F; N]]) -> Fits<Vec<[F; N]>> 
 }
 
 /// The coprime integers along a vector of rationals, in `i128`; none where a value on the way
-/// or a result does not fit, or for the zero vector.
+/// or a result does not fit (a magnitude below 2⁶³, [`fit_i64`]), or for the zero vector.
 fn primitive_of_rationals<const N: usize>(v: &[Rational; N]) -> Option<[i64; N]> {
-    let gcd = |a: i128, b: i128| {
-        i128::try_from(super::integer::gcd_u128(a.unsigned_abs(), b.unsigned_abs())).ok()
-    };
     let mut lcm = 1_i128;
     for x in v {
         let d = i128::from(x.denom());
-        lcm = (lcm / gcd(lcm, d)?).checked_mul(d)?;
+        let g = i128::try_from(gcd_u128(lcm.unsigned_abs(), d.unsigned_abs())).ok()?;
+        lcm = (lcm / g).checked_mul(d)?;
     }
-    let integers: Vec<i128> = v
-        .iter()
-        .map(|x| i128::from(x.numer()).checked_mul(lcm / i128::from(x.denom())))
-        .collect::<Option<_>>()?;
-    let g = integers.iter().try_fold(0, |g, &x| gcd(g, x))?;
-    if g == 0 {
-        return None;
+    let mut integers = [0_i128; N];
+    for (n, x) in integers.iter_mut().zip(v) {
+        *n = i128::from(x.numer()).checked_mul(lcm / i128::from(x.denom()))?;
     }
+    let reduced = reduce_i128(integers)?;
     let mut out = [0; N];
-    for (o, x) in out.iter_mut().zip(integers) {
-        *o = i64::try_from(x / g).ok()?;
+    for (o, x) in out.iter_mut().zip(reduced) {
+        *o = fit_i64(x)?;
     }
     Some(out)
 }
@@ -801,6 +797,17 @@ mod tests {
             integer_nullspace(&[[max, max - 1]], OP),
             Ok(vec![[-(max - 1), max]])
         );
+        // A result of −2⁶³ is out of range on either path: (−1, −2⁶³, 2) is the null vector of
+        // both systems, the second solved in exact fractions after an overflow on the way.
+        for rows in [
+            vec![[2, 0, 1], [0, 1, 1 << 62]],
+            vec![[2, 0, 1], [0, 1, 1 << 62], [0, -2, i64::MIN]],
+        ] {
+            assert_eq!(
+                integer_nullspace(&rows, OP),
+                Err(Error::Overflow { operation: OP })
+            );
+        }
         // The same results as in rationals where everything fits: the plane x + y = z.
         assert_eq!(
             integer_nullspace(&[[2, 2, -2]], OP),
