@@ -84,13 +84,13 @@ fixed-dimension catalogue/frieze.rs permanent the frieze groups, a family of two
     pub(crate) fn lattice() -> TranslationLattice<2> {
     pub(crate) fn group(self) -> &'static Group<AffineLaw<2, NonMagnetic>> {
     type Operation = AffineOp<2>;
-    fn point_group_map_of(setting: Setting<Self>) -> &'static PointGroupMap<2> {
+    fn affine_of(setting: Setting<Self>) -> &'static AffineSetting<2> {
     pub(crate) fn asymmetric_unit_bounds(self) -> &'static [[i64; 3]] {
 
 fixed-dimension catalogue/line.rs permanent the point groups and the line groups, families of one dimension: their data, symmetry direction, operations and groups, and what they give the computation of their Wyckoff positions and the descriptions of their operations
     type Operation = PointOp<1>;
     type Operation = AffineOp<1>;
-    fn point_group_map_of(setting: Setting<Self>) -> &'static PointGroupMap<1> {
+    fn affine_of(setting: Setting<Self>) -> &'static AffineSetting<1> {
     const REFLECTION: [[i64; 1]; 1] = [[-1]];
     fn generators(key: LinePointGroup) -> &'static [[[i64; 1]; 1]] {
     const DIRECTIONS: [&[Uvw<1>]; 1] = [&[Uvw([1])]];
@@ -137,7 +137,7 @@ fixed-dimension catalogue/plane.rs permanent the plane groups and the plane poin
     pub fn centring_translations(self) -> &'static [Vector<Rational, 2>] {
     pub(crate) fn group(self) -> &'static Group<AffineLaw<2, NonMagnetic>> {
     type Operation = AffineOp<2>;
-    fn point_group_map_of(setting: Setting<Self>) -> &'static PointGroupMap<2> {
+    fn affine_of(setting: Setting<Self>) -> &'static AffineSetting<2> {
     pub(crate) fn asymmetric_unit_bounds(self) -> &'static [[i64; 3]] {
     let centring: Box<[Vector<Rational, 2>]> =
     fn translation(t: [data::Fraction; 2]) -> Vector<Rational, 2> {
@@ -358,40 +358,6 @@ fixed-dimension analysis/orbits/plane.rs temporary 4.6
 
 family-module analysis/forms/plane.rs temporary 4.3
     (the file)
-
-family-module analysis/descriptions/plane.rs temporary 4.1
-    (the file)
-
-fixed-dimension analysis/descriptions/plane.rs temporary 4.1
-    fn combination(d: i128, f: i128, w: &Matrix<i64, 2>) -> [[i128; 2]; 2] {
-    fn primitive_column(m: [[i128; 2]; 2]) -> Result<[i64; 2]> {
-    let mut out = [0; 2];
-    fn fractions(d: i64, f: i64, w: &Matrix<i64, 2>) -> Result<exact::Rows<2>> {
-    fn rationals(d: i64, f: i64, w: &Matrix<i64, 2>) -> Result<Matrix<Rational, 2>> {
-    let mut out = [[Rational::ZERO; 2]; 2];
-    fn centre(w: &Matrix<i64, 2>, t: &Vector<Rational, 2>) -> Result<Vector<Rational, 2>> {
-    w: &Matrix<i64, 2>,
-    t: &Vector<Rational, 2>,
-    ) -> Result<(Vector<Rational, 2>, Vector<Rational, 2>)> {
-    let scaled = |v: Vector<Rational, 2>| -> Result<Vector<Rational, 2>> {
-    pub(crate) fn describe_plane(op: &AffineOp<2>) -> Result<AffineOperationDescription<2>> {
-    let zero = Vector::new([Rational::default(); 2]);
-    fn described(op: &AffineOp<2>) -> AffineOperationDescription<2> {
-    static PLANE_GROUPS: Cache<PlaneGroup, Box<[Box<[AffineOperationDescription<2>]>]>> = Cache::new();
-    pub fn describe_operations(self) -> &'static [AffineOperationDescription<2>] {
-    static FRIEZE_GROUPS: Cache<FriezeGroup, Box<[AffineOperationDescription<2>]>> = Cache::new();
-    pub fn describe_operations(self) -> &'static [AffineOperationDescription<2>] {
-    impl AffineOp<2> {
-    pub fn describe(&self) -> Result<AffineOperationDescription<2>> {
-    impl AffineGroup<2> {
-    pub fn describe_operations(&self) -> Result<Vec<AffineOperationDescription<2>>> {
-
-family-type analysis/descriptions/plane.rs temporary 4.1
-    use crate::catalogue::{Cache, FriezeGroup, PlaneGroup, Setting};
-    static PLANE_GROUPS: Cache<PlaneGroup, Box<[Box<[AffineOperationDescription<2>]>]>> = Cache::new();
-    impl Setting<PlaneGroup> {
-    static FRIEZE_GROUPS: Cache<FriezeGroup, Box<[AffineOperationDescription<2>]>> = Cache::new();
-    impl Setting<FriezeGroup> {
 
 family-module analysis/elements/plane.rs temporary 4.2
     (the file)

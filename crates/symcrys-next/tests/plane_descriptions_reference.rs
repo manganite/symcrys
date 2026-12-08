@@ -124,7 +124,7 @@ fn described(d: &AffineOperationDescription<2>) -> Printed {
         n: d.linear.n,
         sense: d.linear.sense,
         translation: d.translation,
-        glide: d.glide,
+        glide: d.intrinsic_translation,
         location: d.location.map(|l| l.to_string()),
     }
 }

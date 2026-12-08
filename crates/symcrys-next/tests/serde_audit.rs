@@ -187,6 +187,9 @@ fn every_operation_of_the_catalogue_is_read_back() {
             for op in setting.operations() {
                 round_trip(op);
             }
+            for description in setting.describe_operations() {
+                round_trip(description);
+            }
         }
     }
     for &group in LinePointGroup::ALL {
@@ -203,6 +206,9 @@ fn every_operation_of_the_catalogue_is_read_back() {
         for setting in group.settings() {
             for op in setting.operations() {
                 round_trip(op);
+            }
+            for description in setting.describe_operations() {
+                round_trip(description);
             }
         }
     }
@@ -535,6 +541,42 @@ fn the_results_of_the_catalogue_are_written() {
             .lattice()
             .expect("a cell"),
         ),
+    );
+}
+
+#[test]
+fn the_description_of_an_operation_of_space_is_written_with_its_intrinsic_translation_and_inversion_point()
+ {
+    let half = Rational::new(1, 2).expect("a fraction");
+    let zero = Rational::ZERO;
+    let quarter = Rational::new(1, 4).expect("a fraction");
+    // y + 1/2, −x, −z + 1/2: the rotoinversion 4̄ with the inversion point (1/4, −1/4, 1/4).
+    let rotoinversion = AffineOp::new(
+        Matrix::new([[0, 1, 0], [-1, 0, 0], [0, 0, -1]]),
+        Vector::new([half, zero, half]),
+        symcrys_next::NonMagnetic,
+    )
+    .expect("an operation");
+    let json = round_trip(&rotoinversion.describe().expect("described"));
+    assert_eq!(json["kind"], json!("rotoinversion"), "{json}");
+    assert_eq!(
+        json["inversion_point"],
+        serde_json::to_value(Vector::new([quarter, -quarter, quarter])).expect("written"),
+        "{json}"
+    );
+    // −x + 1/2, −y, z + 1/2: the screw rotation 2₁ along 1/4,0,z.
+    let screw = AffineOp::new(
+        Matrix::new([[-1, 0, 0], [0, -1, 0], [0, 0, 1]]),
+        Vector::new([half, zero, half]),
+        symcrys_next::NonMagnetic,
+    )
+    .expect("an operation");
+    let json = round_trip(&screw.describe().expect("described"));
+    assert_eq!(json["kind"], json!("screw-rotation"), "{json}");
+    assert_eq!(
+        json["intrinsic_translation"],
+        serde_json::to_value(Vector::new([zero, zero, half])).expect("written"),
+        "{json}"
     );
 }
 

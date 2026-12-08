@@ -13,7 +13,7 @@ use super::affine_group::{self, AffineGroupKey, AffineSetting};
 use super::{Cache, CatalogueKey, PlaneCrystalSystem, PlanePointGroup, Setting, sealed, select};
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
-use crate::group::{AffineLaw, Group, PointGroupMap};
+use crate::group::{AffineLaw, Group};
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic};
 use crate::tolerances::FRIEZE_GROUP_ORDER;
@@ -60,8 +60,8 @@ impl sealed::Operations for FriezeGroup {
 impl affine_group::sealed::Affine for FriezeGroup {
     type PointGroup = PlanePointGroup;
 
-    fn point_group_map_of(setting: Setting<Self>) -> &'static PointGroupMap<2> {
-        &setting.entry().affine.point_group_map
+    fn affine_of(setting: Setting<Self>) -> &'static AffineSetting<2> {
+        &setting.entry().affine
     }
 }
 
