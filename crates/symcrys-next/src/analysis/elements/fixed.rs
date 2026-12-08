@@ -245,8 +245,7 @@ pub(crate) fn least_translate<const N: usize>(
         .iter()
         .flat_map(|(c, _)| wrap.iter().map(|&j| c[j].denom()))
         .try_fold(1_i64, |l, x| {
-            let g = crate::math::integer::gcd_i64(l, x).ok_or_else(overflow)?;
-            (l / g).checked_mul(x).ok_or_else(overflow)
+            crate::math::integer::lcm_i64(l, x).ok_or_else(overflow)
         })?;
     let w = wrap.len();
     let rows = all

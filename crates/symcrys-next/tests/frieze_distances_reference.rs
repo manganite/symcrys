@@ -2,7 +2,8 @@
 //! 2010) prints under "Positions" (Part 2, pp. 32–38), derived here independently of the crate:
 //! the point set of a position is the union of its printed coordinates with their translates by
 //! n·a, and the distance of a point to it is found by brute force over n, exactly, with of equally
-//! near points the least by x, then by y (x modulo 1, y as it is). Per coordinate it is the least
+//! near points per coordinate the nearer in the Euclidean norm of the coordinates, then the least
+//! by x, then by y (x modulo 1, y as it is); in a basis the least by x, then by y. Per coordinate it is the least
 //! of the larger coordinate difference, the distance along a taken to a translate and along b
 //! plainly; in a basis the least Euclidean distance. A basis is taken as Table 1.2.1.3 (p. 6)
 //! restricts the coordinate system: any for the oblique frieze groups, γ = 90° for the rectangular
@@ -90,13 +91,19 @@ fn translates(reach: i64) -> impl Iterator<Item = Rational> {
     (-reach..=reach).map(|n| Rational::integer(n).unwrap())
 }
 
-/// The least of the candidates (point, distance), of equally near ones the least point by x,
-/// then by y, the points modulo ℤa.
-fn least(candidates: Vec<([Rational; 2], Rational)>) -> ([Rational; 2], Rational) {
+/// The least of the candidates (point, distance, tie-break), of equally near ones the least by
+/// the tie-break, then the least point by x, then by y, the points modulo ℤa.
+fn least(candidates: Vec<([Rational; 2], Rational, Rational)>) -> ([Rational; 2], Rational) {
     candidates
         .into_iter()
-        .map(|(p, d)| (modulo_a(p), d))
-        .min_by(|(p, d), (q, e)| d.cmp(e).then(p[0].cmp(&q[0])).then(p[1].cmp(&q[1])))
+        .map(|(p, d, t)| (modulo_a(p), d, t))
+        .min_by(|(p, d, t), (q, e, u)| {
+            d.cmp(e)
+                .then(t.cmp(u))
+                .then(p[0].cmp(&q[0]))
+                .then(p[1].cmp(&q[1]))
+        })
+        .map(|(p, d, _)| (p, d))
         .unwrap()
 }
 
@@ -104,22 +111,31 @@ fn least(candidates: Vec<([Rational; 2], Rational)>) -> ([Rational; 2], Rational
 /// the translates: to a point the larger coordinate difference, to a line the difference of its
 /// fixed coordinate, the other kept.
 fn per_coordinate(sets: &[Set], q: [Rational; 2]) -> ([Rational; 2], Rational) {
+    // Of points equally near, the nearer in the Euclidean norm of the lattice coordinates.
+    let lattice = |p: [Rational; 2]| {
+        let (u, v) = (sub(q[0], p[0]), sub(q[1], p[1]));
+        add(mul(u, u), mul(v, v))
+    };
     let mut candidates = Vec::new();
     for s in sets {
         match *s {
-            Set::Plane => candidates.push((q, Rational::ZERO)),
-            Set::YFixed(c) => candidates.push(([q[0], c], sub(q[1], c).abs())),
+            Set::Plane => candidates.push((q, Rational::ZERO, Rational::ZERO)),
+            Set::YFixed(c) => {
+                let p = [q[0], c];
+                candidates.push((p, sub(q[1], c).abs(), lattice(p)));
+            }
             Set::XFixed(c) => {
                 for n in translates(6) {
                     let x = add(c, n);
-                    candidates.push(([x, q[1]], sub(q[0], x).abs()));
+                    let p = [x, q[1]];
+                    candidates.push((p, sub(q[0], x).abs(), lattice(p)));
                 }
             }
             Set::Point(p) => {
                 for n in translates(6) {
                     let x = add(p[0], n);
                     let d = sub(q[0], x).abs().max(sub(q[1], p[1]).abs());
-                    candidates.push(([x, p[1]], d));
+                    candidates.push(([x, p[1]], d, lattice([x, p[1]])));
                 }
             }
         }
@@ -158,21 +174,21 @@ fn euclidean(sets: &[Set], q: [Rational; 2], m: &Basis, reach: i64) -> ([Rationa
     let mut candidates = Vec::new();
     for s in sets {
         match *s {
-            Set::Plane => candidates.push((q, Rational::ZERO)),
+            Set::Plane => candidates.push((q, Rational::ZERO, Rational::ZERO)),
             Set::YFixed(c) => {
                 let f = foot([Rational::ZERO, c], [Rational::ONE, Rational::ZERO]);
-                candidates.push((f, squared(f)));
+                candidates.push((f, squared(f), Rational::ZERO));
             }
             Set::XFixed(c) => {
                 for n in translates(reach) {
                     let f = foot([add(c, n), Rational::ZERO], [Rational::ZERO, Rational::ONE]);
-                    candidates.push((f, squared(f)));
+                    candidates.push((f, squared(f), Rational::ZERO));
                 }
             }
             Set::Point(p) => {
                 for n in translates(reach) {
                     let x = [add(p[0], n), p[1]];
-                    candidates.push((x, squared(x)));
+                    candidates.push((x, squared(x), Rational::ZERO));
                 }
             }
         }

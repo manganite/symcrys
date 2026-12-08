@@ -86,10 +86,12 @@ which change only together with it.
   [0, 0.4999999999999]² of `p2` only the twofold point 0,0 lies, where symcrys lists also 1/2,0,
   0,1/2 and 1/2,1/2. Covered by `crates/symcrys-next/tests/plane_elements_pins.rs`.
 
-- Of points of a Wyckoff position equally near a given point, `wyckoff_distances` names the least,
+- Of points of a Wyckoff position equally near a given point per coordinate, `wyckoff_distances`
+  names the one nearest in the Euclidean norm of the lattice coordinates, and of those the least,
   by x, then by y; symcrys names one decided by the order of its loops and by rounding. The
-  distance is the same; four pins at 0.5,0 differ in the point:
-  - `p4mm` f: 1/4,1/4 for 3/4,3/4;
-  - `p31m` b, `p6` b and `p6mm` b: 1/3,2/3 for 2/3,1/3.
+  distance is the same; six pins differ in the point:
+  - at 0.5,0: `p4mm` f: 1/4,1/4 for 3/4,3/4; `p31m` b, `p6` b and `p6mm` b: 1/3,2/3 for 2/3,1/3;
+    `p2mg` b: 1/2,1/2 for 0,1/2;
+  - at 1/3,2/3: `p2mg` a: 1/2,0 for 0,0.
 
   Covered by `crates/symcrys-next/tests/api_pins.rs`.

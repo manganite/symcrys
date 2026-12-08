@@ -24,6 +24,12 @@ use std::cmp::Ordering;
 
 const OPERATION: &str = "nearest point of a flat";
 
+/// The parameter δ = 3/4 of the condition of Lovász, dₖ ≥ (δ − μₖ,ₖ₋₁²)·dₖ₋₁, part of the
+/// definition of an LLL-reduced basis (Lenstra, Lenstra and Lovász, Math. Ann. 261 (1982),
+/// 515–534): with it the reduction ends after a number of swaps bounded by the sizes of the basis.
+/// No tolerance: every comparison is exact.
+const LOVASZ: (i64, i64) = (3, 4);
+
 /// How a distance is measured.
 #[derive(Clone, Copy)]
 pub(crate) enum Measure<'a, const N: usize> {
@@ -91,24 +97,24 @@ fn solve<const N: usize>(a: &[Vec<BigFraction>], b: &[BigFraction]) -> Option<Ve
 
 /// The point v of the subspace with the integer normals `normals`, linearly independent, nearest
 /// to x per coordinate, and the distance ‖x − v‖∞; of the points equally near, the one nearest in
-/// the Euclidean norm. A subspace of N ≤ 3 dimensions is the space, the origin, a hyperplane
-/// ([`onto_hyperplane`]) or a line ([`onto_line`]).
+/// the Euclidean norm. The subspace is the space (no normal), a hyperplane (one normal,
+/// [`onto_hyperplane`]), the origin or a line ([`onto_line`]); in the dimensions the crate computes
+/// in (at most 3) there is no other.
 fn per_coordinate<const N: usize>(
     x: &[BigFraction; N],
     normals: &[[i64; N]],
 ) -> ([BigFraction; N], BigFraction) {
     assert_small::<N>();
-    match (N - normals.len(), normals) {
-        (k, _) if k == N => (x.clone(), integer(0)),
-        (0, _) => (zero(), largest(x.iter().map(BigFraction::abs))),
-        (_, [n]) => onto_hyperplane(x, n),
-        (1, _) => {
-            let line = nullspace(normals);
-            onto_line(x, &line[0])
-        }
-        _ => unreachable!(
-            "a subspace of N ≤ 3 dimensions is the space, a point, a line or a hyperplane"
-        ),
+    match normals {
+        [] => (x.clone(), integer(0)),
+        [n] => onto_hyperplane(x, n),
+        _ => match nullspace(normals).as_slice() {
+            [] => (zero(), largest(x.iter().map(BigFraction::abs))),
+            [u] => onto_line(x, u),
+            _ => unreachable!(
+                "a subspace of dimension and codimension at least 2 needs four dimensions"
+            ),
+        },
     }
 }
 
@@ -423,7 +429,9 @@ fn reduced_basis(a: &[Vec<BigFraction>]) -> (Vec<Vec<BigInt>>, Vec<Vec<BigFracti
         })
         .collect();
     let mut g = a.to_vec();
-    let three_quarters = integer(3).div(&integer(4)).expect("4 is not zero");
+    let delta = integer(LOVASZ.0)
+        .div(&integer(LOVASZ.1))
+        .expect("the parameter is a fraction");
     let mut k = 1;
     while k < n {
         for j in (0..k).rev() {
@@ -439,7 +447,7 @@ fn reduced_basis(a: &[Vec<BigFraction>]) -> (Vec<Vec<BigInt>>, Vec<Vec<BigFracti
         }
         let (d, l) = decomposition(&g);
         let mu = &l[k][k - 1];
-        let lovasz = three_quarters.sub(&mu.mul(mu)).mul(&d[k - 1]);
+        let lovasz = delta.sub(&mu.mul(mu)).mul(&d[k - 1]);
         if d[k].cmp_value(&lovasz) == Ordering::Less {
             u.swap(k, k - 1);
             g = transformed(a, &u);
