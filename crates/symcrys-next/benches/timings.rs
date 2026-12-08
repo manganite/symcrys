@@ -14,7 +14,8 @@ use symcrys_next::crystal_classes::{
 use symcrys_next::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys_next::plane_groups::PlaneGroup;
 use symcrys_next::{
-    CatalogueKey, CoordinateChange, Hkl, Matrix, Rational, Setting, Tolerance, Uvw, Vector,
+    AffineGroup, AffineOp, CatalogueKey, CoordinateChange, Hkl, Lattice, Matrix, NonMagnetic,
+    Rational, Setting, Tolerance, Uvw, Vector, WyckoffDistanceOptions,
 };
 
 const BUDGET: Duration = Duration::from_millis(300);
@@ -582,6 +583,88 @@ fn cases() -> Vec<Case> {
                 })
             },
         },
+        Case {
+            group: "Points in floating point",
+            label: "p6mm Wyckoff distances, generic point",
+            setup: || {
+                let s = PlaneGroup::P6mm.default_setting();
+                call(move || {
+                    s.wyckoff_distances(Vector::new([0.123, 0.377]))
+                        .expect("distances")
+                })
+            },
+        },
+        Case {
+            group: "Points in floating point",
+            label: "p6mm Wyckoff distances, subnormal point",
+            setup: || {
+                let s = PlaneGroup::P6mm.default_setting();
+                call(move || {
+                    s.wyckoff_distances(Vector::new([1e-310, 3e-310]))
+                        .expect("distances")
+                })
+            },
+        },
+        Case {
+            group: "Points in floating point",
+            label: "p6mm Wyckoff distances in a basis, subnormal point",
+            setup: || {
+                let s = PlaneGroup::P6mm.default_setting();
+                let basis = Lattice::new(Matrix::new([[1.0, -0.5], [0.0, 3f64.sqrt() / 2.0]]))
+                    .expect("a basis");
+                let options = WyckoffDistanceOptions::default().basis(basis);
+                call(move || {
+                    s.wyckoff_distances_with(Vector::new([1e-310, 3e-310]), &options)
+                        .expect("distances")
+                })
+            },
+        },
+        Case {
+            group: "Points in floating point",
+            label: "p6mm site symmetry, generic point",
+            setup: || {
+                let s = PlaneGroup::P6mm.default_setting();
+                call(move || {
+                    s.site_symmetry_with(Vector::new([0.123, 0.377]), Tolerance::default())
+                        .expect("site")
+                })
+            },
+        },
+        Case {
+            group: "Points in floating point",
+            label: "p6mm site symmetry, subnormal point",
+            setup: || {
+                let s = PlaneGroup::P6mm.default_setting();
+                call(move || {
+                    s.site_symmetry_with(Vector::new([1e-310, 3e-310]), Tolerance::default())
+                        .expect("site")
+                })
+            },
+        },
+        Case {
+            group: "Points in floating point",
+            label: "Fm-3m of a caller, site symmetry, generic point",
+            setup: || {
+                let group = face_centred_cubic();
+                call(move || {
+                    group
+                        .site_symmetry(Vector::new([0.1, 0.2, 0.3]))
+                        .expect("site")
+                })
+            },
+        },
+        Case {
+            group: "Points in floating point",
+            label: "Fm-3m of a caller, site symmetry, subnormal point",
+            setup: || {
+                let group = face_centred_cubic();
+                call(move || {
+                    group
+                        .site_symmetry(Vector::new([1e-310, 2e-310, 3e-310]))
+                        .expect("site")
+                })
+            },
+        },
     ]
 }
 
@@ -616,6 +699,44 @@ fn run(case: &Case) {
         "{:<56} first {first:>12.3?}   repeated {repeated:>12.3?}   ({calls} calls)",
         case.label
     );
+}
+
+/// Fm3̄m as a caller's group: the 48 signed permutation matrices with the translations of the
+/// F centring, 192 operations.
+fn face_centred_cubic() -> AffineGroup<3> {
+    let half = Rational::new(1, 2).expect("rational");
+    let zero = Rational::integer(0).expect("rational");
+    let centring = [
+        [zero, zero, zero],
+        [zero, half, half],
+        [half, zero, half],
+        [half, half, zero],
+    ];
+    let mut ops = Vec::new();
+    for permutation in [
+        [0, 1, 2],
+        [0, 2, 1],
+        [1, 0, 2],
+        [1, 2, 0],
+        [2, 0, 1],
+        [2, 1, 0],
+    ] {
+        for signs in 0..8 {
+            let linear = Matrix::new(std::array::from_fn(|i| {
+                std::array::from_fn(|j| {
+                    if permutation[i] == j {
+                        if signs >> i & 1 == 1 { -1 } else { 1 }
+                    } else {
+                        0
+                    }
+                })
+            }));
+            for t in centring {
+                ops.push(AffineOp::new(linear, Vector::new(t), NonMagnetic).expect("an operation"));
+            }
+        }
+    }
+    AffineGroup::new(&ops).expect("a group")
 }
 
 /// A rank-4 tensor without index symmetry, scaled by `2^k`, rotated by a general proper rotation.
