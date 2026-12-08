@@ -1,6 +1,6 @@
 //! Site symmetry and orbits of points under a caller's group ([`AffineGroup<N>`]), in every
-//! dimension: of exact points modulo the lattice, decided exactly. A point in floating point of
-//! the plane is set onto its symmetry element first ([`super::placement`]). Lattice directions
+//! dimension: of exact points modulo the lattice, decided exactly. A point in floating point is
+//! set onto its symmetry element first ([`super::placement`]). Lattice directions
 //! and faces are asked of its point group ([`PointGroupMap`](crate::group::PointGroupMap)).
 //!
 //! The site symmetry of a point x is the stabiliser of x modulo the lattice: the elements (W, w)
@@ -223,14 +223,16 @@ impl<const N: usize> AffineGroup<N> {
     ///
     /// - An exact point ([`Vector<Rational, N>`]): the elements that map it onto itself modulo
     ///   ℤᴺ, each with the lattice translation that makes it fix the point, decided exactly.
-    /// - A point in floating point of the plane ([`Vector<f64, 2>`]): set onto the most special symmetry element
-    ///   of the group (a rotation point or a mirror line, the fixed set of an element) whose
-    ///   distance to it, per coordinate modulo the lattice, is below the tolerance
+    /// - A point in floating point ([`Vector<f64, N>`]): set onto the fixed set of the site group
+    ///   of the highest order (a rotation point, a mirror line, a point where elements meet)
+    ///   whose distance to it, per coordinate modulo the lattice, is below the tolerance
     ///   [`EPSILON`](crate::tolerances::EPSILON)
     ///   ([`site_symmetry_with`](Self::site_symmetry_with)), the site symmetry being that of the
-    ///   point there. Of elements fixed by equally many operations the nearest, and where equally
-    ///   near the one whose point the given one is set onto is least, by x, then by y. Every
-    ///   decision is exact for the numbers given, as for a setting of a plane group
+    ///   point there (`docs/conventions.md`, "Points in floating point"). Of sets of site groups
+    ///   of equal order the nearest, where equally near the one whose point the given one is set
+    ///   onto is nearer in the Euclidean norm of the lattice coordinates, then the one whose point
+    ///   is least, compared from the first coordinate. Every decision is exact for the
+    ///   numbers given, as for a setting of a group with translations
     ///   ([`Setting::site_symmetry_with`](crate::catalogue::Setting::site_symmetry_with)).
     ///
     /// ```

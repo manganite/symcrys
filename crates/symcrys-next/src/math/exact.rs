@@ -101,6 +101,15 @@ impl BigFraction {
         }
     }
 
+    /// The fraction in lowest terms, for a computation of many steps whose values would grow.
+    pub(crate) fn lowest(&self) -> Self {
+        let g = self.num.gcd(&self.den);
+        Self {
+            num: self.num.div_rem_euclid(&g).0,
+            den: self.den.div_rem_euclid(&g).0,
+        }
+    }
+
     /// Whether the fraction is an integer.
     pub(crate) fn is_integer(&self) -> bool {
         self.num.div_rem_euclid(&self.den).1.is_zero()
@@ -222,17 +231,6 @@ impl BigFraction {
         self.minus_multiple(&self.floor_quotient(1), 1)
     }
 
-    /// The distance to the nearest integer, in [0, 1/2].
-    pub(crate) fn distance_to_integer(&self) -> Self {
-        let f = self.fract();
-        let rest = Self::integer(&BigInt::from_i64(1)).sub(&f);
-        if f.cmp_value(&rest) == std::cmp::Ordering::Greater {
-            rest
-        } else {
-            f
-        }
-    }
-
     /// The integer the fraction is, if it is one and fits an `i64`.
     pub(crate) fn to_i64(&self) -> Option<i64> {
         let (q, r) = self.num.div_rem_euclid(&self.den);
@@ -334,6 +332,7 @@ pub(crate) fn sum<const N: usize>(a: &[BigFraction; N], b: &[BigFraction; N]) ->
     std::array::from_fn(|i| a[i].add(&b[i]))
 }
 
+/// a − b.
 pub(crate) fn difference<const N: usize>(
     a: &[BigFraction; N],
     b: &[BigFraction; N],
@@ -968,24 +967,21 @@ mod tests {
     }
 
     #[test]
-    fn the_fractional_part_and_the_distance_to_the_nearest_integer() {
+    fn the_fractional_part_and_the_lowest_terms() {
         let r = |n, d| BigFraction::of(Rational::new(n, d).unwrap());
         let rational = |x: BigFraction| x.to_rational("test").unwrap();
         assert_eq!(rational(r(7, 3).fract()), Rational::new(1, 3).unwrap());
         assert_eq!(rational(r(-7, 3).fract()), Rational::new(2, 3).unwrap());
         assert_eq!(rational(r(3, 1).fract()), Rational::ZERO);
+        // 3/2 · 4 / 4 = 12/8, in lowest terms 3/2.
+        let unreduced = r(3, 2).mul(&r(4, 1)).div(&r(4, 1)).unwrap();
+        assert_eq!(unreduced.den.to_i64(), Some(8));
+        let lowest = unreduced.lowest();
         assert_eq!(
-            rational(r(7, 3).distance_to_integer()),
-            Rational::new(1, 3).unwrap()
+            (lowest.num.to_i64(), lowest.den.to_i64()),
+            (Some(3), Some(2))
         );
-        assert_eq!(
-            rational(r(-7, 4).distance_to_integer()),
-            Rational::new(1, 4).unwrap()
-        );
-        assert_eq!(
-            rational(r(1, 2).distance_to_integer()),
-            Rational::new(1, 2).unwrap()
-        );
+        assert_eq!(r(0, 1).mul(&r(5, 7)).lowest().den.to_i64(), Some(1));
         assert_eq!(r(-6, 2).to_i64(), Some(-3));
         assert_eq!(r(1, 2).to_i64(), None);
         assert_eq!(

@@ -27,11 +27,12 @@ enum Expected {
     /// The point lies within rounding of the tolerance from a mirror line: on it for the crate,
     /// in the position c of multiplicity 4, off it in the pin, in the general position d of 8.
     OnTheLine,
-    /// Two points of the position `letter` are equally near: the crate names the least, `least`,
-    /// the pin the other; every other record, and the distance, agree.
+    /// Two points of the position `letter` are equally near per coordinate: the crate names
+    /// `named`, the nearer in the Euclidean norm of the lattice coordinates or, as near in that
+    /// too, the least; the pin the other; every other record, and the distance, agree.
     Tie {
         letter: &'static str,
-        least: [f64; 2],
+        named: [f64; 2],
     },
     /// The eigensymmetry of a kind of crystal form that the pin gives in the orientation ITA
     /// prints, `printed`, is the key of the class it names, `key`; every other field agrees.
@@ -46,7 +47,7 @@ enum Expected {
 /// The pins whose result differs from the pinned one as `tests/pins/DEVIATIONS.md` records:
 /// entry point, export, arguments (`null` for a constant), the first words of the entry, and the
 /// difference each must show; every other pin of the export is compared.
-const PIN_DEVIATIONS: [(&str, &str, &str, &str, Expected); 9] = [
+const PIN_DEVIATIONS: [(&str, &str, &str, &str, Expected); 11] = [
     (
         "symcrys/plane",
         "settings",
@@ -92,7 +93,7 @@ const PIN_DEVIATIONS: [(&str, &str, &str, &str, Expected); 9] = [
         TIE,
         Expected::Tie {
             letter: "f",
-            least: [0.25, 0.25],
+            named: [0.25, 0.25],
         },
     ),
     (
@@ -102,7 +103,7 @@ const PIN_DEVIATIONS: [(&str, &str, &str, &str, Expected); 9] = [
         TIE,
         Expected::Tie {
             letter: "b",
-            least: [1.0 / 3.0, 2.0 / 3.0],
+            named: [1.0 / 3.0, 2.0 / 3.0],
         },
     ),
     (
@@ -112,7 +113,7 @@ const PIN_DEVIATIONS: [(&str, &str, &str, &str, Expected); 9] = [
         TIE,
         Expected::Tie {
             letter: "b",
-            least: [1.0 / 3.0, 2.0 / 3.0],
+            named: [1.0 / 3.0, 2.0 / 3.0],
         },
     ),
     (
@@ -122,7 +123,27 @@ const PIN_DEVIATIONS: [(&str, &str, &str, &str, Expected); 9] = [
         TIE,
         Expected::Tie {
             letter: "b",
-            least: [1.0 / 3.0, 2.0 / 3.0],
+            named: [1.0 / 3.0, 2.0 / 3.0],
+        },
+    ),
+    (
+        "symcrys/plane",
+        "wyckoffDistances",
+        r#"["p2mg",{"point":[0.5,0]}]"#,
+        TIE,
+        Expected::Tie {
+            letter: "b",
+            named: [0.5, 0.5],
+        },
+    ),
+    (
+        "symcrys/plane",
+        "wyckoffDistances",
+        r#"["p2mg",{"point":[0.3333333333333333,0.6666666666666666]}]"#,
+        TIE,
+        Expected::Tie {
+            letter: "a",
+            named: [0.5, 0.0],
         },
     ),
 ];
@@ -188,7 +209,7 @@ fn differs_as_recorded(name: &str, expected: Expected, got: &Value, pinned: &Val
             }
             _ => got["letter"] == "c" && pinned["letter"] == "d",
         },
-        Expected::Tie { letter, least } => {
+        Expected::Tie { letter, named } => {
             let (Some(got), Some(pinned)) = (got.as_array(), pinned.as_array()) else {
                 return false;
             };
@@ -197,10 +218,10 @@ fn differs_as_recorded(name: &str, expected: Expected, got: &Value, pinned: &Val
                     if g["letter"] != letter {
                         return compat::same(g, p);
                     }
-                    // The tied record: the same but for the point, the crate's the least.
+                    // The tied record: the same but for the point, the crate's `named`.
                     compat::same(&without(g, "point"), &without(p, "point"))
-                        && compat::same(&g["point"], &json!(least))
-                        && !compat::same(&p["point"], &json!(least))
+                        && compat::same(&g["point"], &json!(named))
+                        && !compat::same(&p["point"], &json!(named))
                 })
         }
         Expected::ClassKey { printed, key } => differs_by_class_key(got, pinned, printed, key),

@@ -408,21 +408,25 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     ///   symmetry element it lies on within the tolerance; time reversal does not change a
     ///   direction. The operations of a setting are exact, so that every tolerance is accepted, the
     ///   least normal one too.
-    /// - **A plane group or a frieze group:** of a point, within a
-    ///   [`Tolerance<Points>`](crate::tolerances::Points), per coordinate modulo the lattice: the
-    ///   point is set onto the most special position within the tolerance (the smallest
-    ///   multiplicity), of those of equal multiplicity the nearest, and where equally near the one
-    ///   whose point the given one is set onto is least, by x, then by y; its site symmetry is that
-    ///   of the point there. The distance to a position decides, not that of an image: a point
-    ///   0.012 from the mirror line of `pm` lies on it at the tolerance 0.02, although its image is
-    ///   0.024 away. Onto a rotation point the point is set to it; onto a line parallel to an axis
-    ///   its fixed coordinate is set so and the other kept; onto another line both coordinates
-    ///   move by the same amount; the point set onto the element is then rounded to the nearest
-    ///   doubles. For a frieze group the distance is taken along a to the nearest translate, along
-    ///   b the plain one. Every decision is exact for the numbers given: the point is the binary
-    ///   fraction it is, the elements and their distances are exact, and each distance is
-    ///   compared with the tolerance exactly. So a point on an element is found at any tolerance,
-    ///   and the answer is that of the same point under the operations as a caller's group
+    /// - **A group with translations** (the line, frieze and plane groups): of a point, within a
+    ///   [`Tolerance<Points>`](crate::tolerances::Points), per coordinate modulo the lattice
+    ///   (`docs/conventions.md`, "Points in floating point"): the point is set onto the most
+    ///   special position within the tolerance (the smallest multiplicity), of those of equal
+    ///   multiplicity the nearest, where equally near the one whose point the given one is set onto
+    ///   is nearer in the Euclidean norm of the lattice coordinates, then the one whose point is
+    ///   least, compared from the first coordinate; its site symmetry is that of the point
+    ///   there. The distance to a position decides, not that of an image: a point 0.012 from the
+    ///   mirror line of `pm` lies on it at the tolerance 0.02, although its image is 0.024 away.
+    ///   The distance to a fixed set is the largest amount by which a coordinate moves onto it,
+    ///   the least over its points and lattice translates, the coordinates along which the lattice
+    ///   has no translations taken as they are; the point is set onto the point of the set at that
+    ///   distance nearest in the lattice coordinates (onto a point its coordinates, onto a line
+    ///   parallel to an axis the fixed coordinates with the others kept, onto another line of the
+    ///   plane both coordinates moved by the same amount), then rounded to the nearest doubles.
+    ///   Every decision is exact for the numbers given: the point is the binary fraction it is,
+    ///   the fixed sets and their distances are exact, and each distance is compared with the
+    ///   tolerance exactly. So a point on an element is found at any tolerance, and the answer is
+    ///   that of the same point under the operations as a caller's group
     ///   ([`AffineGroup::site_symmetry_with`](crate::group::AffineGroup::site_symmetry_with)).
     ///
     /// ```

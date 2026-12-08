@@ -31,7 +31,7 @@
 use std::convert::Infallible;
 
 use super::{Symbol, oriented_symbol};
-use crate::analysis::elements::fixed::{FixedSet, directions, flat};
+use crate::analysis::elements::fixed::{FixedSet, directions, flat, special_orbits};
 use crate::group::action;
 use crate::group::translations::TranslationLattice;
 use crate::lattice::Coordinates;
@@ -135,6 +135,25 @@ impl<const N: usize> Positions<N> {
             .iter()
             .position(|o| o.contains(element))
             .expect("the fixed set of a site group lies in a Wyckoff position")
+    }
+
+    /// The fixed sets of the site groups other than the identity, modulo the lattice: per special
+    /// position the sets of its orbit, each with the index of the position and the order of its
+    /// site group.
+    pub(crate) fn special_sets(&self) -> impl Iterator<Item = (usize, &FixedSet<N>, usize)> {
+        self.orbits
+            .iter()
+            .zip(self.positions.iter())
+            .enumerate()
+            .flat_map(|(i, (orbit, position))| {
+                let order = position.site_symmetry_operations.len();
+                orbit.iter().map(move |e| (i, e, order))
+            })
+    }
+
+    /// The fixed sets of the orbit of a position modulo the lattice; none for the general position.
+    pub(crate) fn orbit(&self, position: usize) -> &[FixedSet<N>] {
+        &self.orbits[position]
     }
 }
 
@@ -253,30 +272,10 @@ impl<const N: usize> Sets<'_, N> {
         orbit
     }
 
-    /// The orbits of the fixed sets of the site groups other than the identity: from the whole
-    /// space on, the flats of each representative fixed by an operation that does not fix all of
-    /// it, each new one with its orbit.
+    /// The orbits of the fixed sets of the site groups other than the identity
+    /// ([`special_orbits`]), each in the order of the coordinates.
     fn special_orbits(&self) -> Vec<Vec<FixedSet<N>>> {
-        let mut orbits: Vec<Vec<FixedSet<N>>> = Vec::new();
-        let mut queue = vec![FixedSet::whole()];
-        let mut i = 0;
-        while i < queue.len() {
-            let f = queue[i];
-            for op in self
-                .ops
-                .iter()
-                .filter(|op| *op.linear_part() != Matrix::identity())
-            {
-                for g in f.fixed_by(op, self.lattice).expect(DATA) {
-                    if g != f && !orbits.iter().any(|o| o.contains(&g)) {
-                        orbits.push(self.orbit(&g));
-                        queue.push(g);
-                    }
-                }
-            }
-            i += 1;
-        }
-        orbits
+        special_orbits(self.ops, self.lattice, |e| Ok(self.orbit(e))).expect(DATA)
     }
 
     /// The coordinates of a position: the images of the first under the operations of the

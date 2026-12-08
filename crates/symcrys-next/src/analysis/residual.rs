@@ -51,6 +51,8 @@ pub(crate) struct ExactMetric<const N: usize> {
     adjugate: Exact<N>,
     /// det(B̂)².
     det_squared: BigInt,
+    /// The exponent 2e of G = Ĝ·2^(2e), B = B̂·2^e.
+    exponent: i32,
 }
 
 impl<const N: usize> ExactMetric<N> {
@@ -83,7 +85,19 @@ impl<const N: usize> ExactMetric<N> {
             g: exact::product(&transpose(&b), &b),
             adjugate,
             det_squared: det.mul(&det),
+            exponent: 2 * e,
         }
+    }
+
+    /// The metric of the basis, exact: Ĝ = B̂ᵀB̂ and the exponent 2e of G = Ĝ·2^(2e), so that a
+    /// squared length in Ĝ times 2^(2e) is that in G.
+    pub(crate) fn gram(&self) -> (exact::Rows<N>, i32) {
+        (
+            self.g
+                .each_ref()
+                .map(|row| row.each_ref().map(BigFraction::integer)),
+            self.exponent,
+        )
     }
 
     /// The entries of `adj(B̂)ᵀ·(WᵀĜW − Ĝ)·adj(B̂)`, which are `(RᵀR − 1)·det(B̂)²`.

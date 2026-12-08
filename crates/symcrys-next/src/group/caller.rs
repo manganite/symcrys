@@ -4,11 +4,13 @@
 
 use super::translations::TranslationLattice;
 use super::{AffineLaw, Group, PointGroupMap};
+use crate::analysis::elements::fixed::{FixedSet, special_sets};
 use crate::error::{Error, Result};
 use crate::math::Matrix;
 use crate::op::{AffineOp, NonMagnetic};
 use crate::tolerances::CALLER_GROUP_ORDER;
 use std::collections::HashSet;
+use std::sync::OnceLock;
 
 /// The exact operations of a caller, in the basis of a lattice whose translations are ℤᴺ, as a
 /// group modulo ℤᴺ: in the plane (`N` = 2) a plane group, for instance the operations of a
@@ -36,13 +38,28 @@ use std::collections::HashSet;
 /// assert!(!group.is_complete());
 /// # Ok::<(), symcrys_next::Error>(())
 /// ```
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 #[must_use]
 pub struct AffineGroup<const N: usize> {
     operations: Box<[AffineOp<N>]>,
     group: Group<AffineLaw<N, NonMagnetic>>,
     point_group_map: PointGroupMap<N>,
     complete: bool,
+    /// The fixed sets of the site groups modulo ℤᴺ with the orders of the site groups, computed
+    /// on the first point in floating point.
+    special: OnceLock<Box<[(FixedSet<N>, usize)]>>,
+}
+
+impl<const N: usize> std::fmt::Debug for AffineGroup<N> {
+    /// The group without the fixed sets computed on demand.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AffineGroup")
+            .field("operations", &self.operations)
+            .field("group", &self.group)
+            .field("point_group_map", &self.point_group_map)
+            .field("complete", &self.complete)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<const N: usize> PartialEq for AffineGroup<N> {
@@ -79,6 +96,7 @@ impl<const N: usize> AffineGroup<N> {
                     point_group_map: PointGroupMap::of(group.elements()),
                     group,
                     complete: true,
+                    special: OnceLock::new(),
                 });
             }
             Err(Error::NotAGroup(_) | Error::OrderExceeded { .. }) => {}
@@ -91,6 +109,7 @@ impl<const N: usize> AffineGroup<N> {
             point_group_map: PointGroupMap::of(group.elements()),
             group,
             complete: false,
+            special: OnceLock::new(),
         })
     }
 
@@ -125,6 +144,20 @@ impl<const N: usize> AffineGroup<N> {
     /// The group, for the analyses.
     pub(crate) fn group(&self) -> &Group<AffineLaw<N, NonMagnetic>> {
         &self.group
+    }
+
+    /// The fixed sets of the site groups other than the identity modulo ℤᴺ, each with the order
+    /// of its site group, computed once.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] where a flat, an image or a lattice translation does not fit.
+    pub(crate) fn special_sets(&self) -> Result<&[(FixedSet<N>, usize)]> {
+        if let Some(sets) = self.special.get() {
+            return Ok(sets);
+        }
+        let sets = special_sets(self.reduced_operations(), self.group.law().lattice())?;
+        Ok(self.special.get_or_init(|| sets.into()))
     }
 }
 

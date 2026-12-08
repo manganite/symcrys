@@ -391,7 +391,7 @@ fn shl_limbs(a: &[u64], bits: u32, out: &mut [u64]) -> bool {
     overflow
 }
 
-fn trailing_zeros<const L: usize>(a: &[u64; L]) -> u32 {
+fn trailing_zeros(a: &[u64]) -> u32 {
     let mut n = 0;
     for &limb in a {
         if limb != 0 {
@@ -400,21 +400,6 @@ fn trailing_zeros<const L: usize>(a: &[u64; L]) -> u32 {
         n += 64;
     }
     n
-}
-
-fn shr<const L: usize>(a: [u64; L], bits: u32) -> [u64; L] {
-    let (limbs, rest) = ((bits / 64) as usize, bits % 64);
-    let mut out = [0_u64; L];
-    for i in 0..L.saturating_sub(limbs) {
-        let lo = a[i + limbs] >> rest;
-        let hi = if rest > 0 && i + limbs + 1 < L {
-            a[i + limbs + 1] << (64 - rest)
-        } else {
-            0
-        };
-        out[i] = lo | hi;
-    }
-    out
 }
 
 fn shl<const L: usize>(a: [u64; L], bits: u32) -> [u64; L] {
@@ -439,10 +424,14 @@ fn div_rem_magnitudes<const L: usize>(a: [u64; L], b: &[u64; L]) -> ([u64; L], [
     (q, r)
 }
 
-/// `q = a / b` and `r = a mod b` for magnitudes of any lengths, `b` non-zero; `q`, `r` and the
-/// scratch `d` zeroed, each at least as long as `a` and as the significant limbs of `b`. A divisor
-/// of one limb divides limb by limb; a larger one is shifted to the highest bit of `a`, then one
-/// step per bit of the quotient: subtract where it fits, shift right by one.
+/// `q = a / b` and `r = a mod b` for magnitudes of any lengths, `b` non-zero; `q` and `r` zeroed,
+/// each at least as long as `a` and as the significant limbs of `b`, the scratch `d` at least as
+/// long as the significant limbs of `b`. A divisor of one limb divides limb by limb; a larger one
+/// by Knuth's algorithm D (The Art of Computer Programming, Vol. 2, 3rd ed., § 4.3.1): both
+/// shifted so that the top limb of the divisor has its highest bit set, then one limb of the
+/// quotient per step, estimated from the top two limbs and corrected at most twice, and once more
+/// after the subtraction where it was one too large. The shifted dividend is worked on in `r`,
+/// its one limb beyond `a` apart, so that nothing is allocated.
 #[allow(clippy::cast_possible_truncation)]
 fn div_rem_limbs(a: &[u64], b: &[u64], q: &mut [u64], r: &mut [u64], d: &mut [u64]) {
     let n = b
@@ -462,81 +451,150 @@ fn div_rem_limbs(a: &[u64], b: &[u64], q: &mut [u64], r: &mut [u64], d: &mut [u6
         r[0] = rem as u64;
         return;
     }
-    r[..a.len()].copy_from_slice(a);
-    let (na, nb) = (bit_length(a), bit_length(b));
-    if na < nb {
+    let m = a.iter().rposition(|&x| x != 0).map_or(0, |i| i + 1);
+    if m < n || cmp_limbs(&a[..m], b) == Ordering::Less {
+        r[..a.len()].copy_from_slice(a);
         return;
     }
-    // a and b shifted to its top fit in the limbs of a's highest bit.
-    let k = (na as usize).div_ceil(64);
-    let (r, d) = (&mut r[..k], &mut d[..k]);
-    let shift = na - nb;
-    let overflow = shl_limbs(b, shift, d);
-    debug_assert!(!overflow, "b shifted stays below 2^na");
-    for step in (0..=shift as usize).rev() {
-        if cmp_limbs(r, d) != Ordering::Less {
-            sub_assign_limbs(r, d);
-            q[step / 64] |= 1 << (step % 64);
-        }
-        shr1_assign_limbs(d);
-    }
-}
-
-/// `a >>= 1`.
-fn shr1_assign_limbs(a: &mut [u64]) {
-    let mut carry = 0;
-    for x in a.iter_mut().rev() {
-        let next = *x & 1;
-        *x = (*x >> 1) | (carry << 63);
-        carry = next;
-    }
-}
-
-/// The greatest common divisor of magnitudes, `gcd(0, b) = b`: Euclid's steps while the operands
-/// differ much in size (one division removes the difference), then the binary algorithm, and
-/// native arithmetic once both fit in `u128`.
-#[allow(clippy::cast_possible_truncation)]
-fn gcd_magnitudes<const L: usize>(mut a: [u64; L], mut b: [u64; L]) -> [u64; L] {
-    let zero = [0_u64; L];
-    loop {
-        if a == zero {
-            return b;
-        }
-        if b == zero {
-            return a;
-        }
-        let fits = |m: &[u64; L]| m.iter().skip(2).all(|&x| x == 0);
-        if fits(&a) && fits(&b) {
-            let u = |m: &[u64; L]| {
-                (u128::from(m.get(1).copied().unwrap_or(0)) << 64) | u128::from(m[0])
-            };
-            let g = gcd_u128(u(&a), u(&b));
-            let mut out = [0_u64; L];
-            out[0] = g as u64;
-            if L > 1 {
-                out[1] = (g >> 64) as u64;
+    let s = b[n - 1].leading_zeros();
+    let v = &mut d[..n];
+    let overflow = shl_limbs(b, s, v);
+    debug_assert!(!overflow, "the divisor shifted keeps its limbs");
+    // u = a shifted: its limbs 0..m in r, its limb m in `beyond`.
+    let u = &mut r[..m];
+    let _ = shl_limbs(&a[..m], s, u);
+    let mut beyond = if s > 0 { a[m - 1] >> (64 - s) } else { 0 };
+    let (top, second) = (u128::from(v[n - 1]), u128::from(v[n - 2]));
+    for j in (0..=m - n).rev() {
+        let high = if j + n == m { beyond } else { u[j + n] };
+        let head = (u128::from(high) << 64) | u128::from(u[j + n - 1]);
+        let (mut estimate, mut rest) = (head / top, head % top);
+        while estimate >> 64 != 0 || estimate * second > ((rest << 64) | u128::from(u[j + n - 2])) {
+            estimate -= 1;
+            rest += top;
+            if rest >> 64 != 0 {
+                break;
             }
-            return out;
         }
-        if cmp_magnitudes(&a, &b) == Ordering::Less {
-            std::mem::swap(&mut a, &mut b);
+        // u[j..=j + n] −= estimate · v.
+        let (mut carry, mut borrow) = (0_u128, false);
+        for i in 0..n {
+            let p = estimate * u128::from(v[i]) + carry;
+            carry = p >> 64;
+            let (x, b1) = u[i + j].overflowing_sub(p as u64);
+            let (x, b2) = x.overflowing_sub(u64::from(borrow));
+            u[i + j] = x;
+            borrow = b1 || b2;
         }
-        if bit_length(&a) - bit_length(&b) <= 8 {
+        let (x, b1) = high.overflowing_sub(carry as u64);
+        let (mut high, b2) = x.overflowing_sub(u64::from(borrow));
+        if b1 || b2 {
+            // One too large: add v back once.
+            estimate -= 1;
+            let mut c = false;
+            for i in 0..n {
+                let (x, c1) = u[i + j].overflowing_add(v[i]);
+                let (x, c2) = x.overflowing_add(u64::from(c));
+                u[i + j] = x;
+                c = c1 || c2;
+            }
+            high = high.wrapping_add(u64::from(c));
+        }
+        debug_assert_eq!(high, 0, "the remainder of a step is below v");
+        if j + n == m {
+            beyond = high;
+        } else {
+            u[j + n] = high;
+        }
+        q[j] = estimate as u64;
+    }
+    debug_assert_eq!(beyond, 0, "the remainder is below v");
+    // The remainder is u[..n] shifted back; the limbs of u above it are zero.
+    for i in 0..n {
+        let next = if i + 1 < n && s > 0 {
+            u[i + 1] << (64 - s)
+        } else {
+            0
+        };
+        u[i] = (u[i] >> s) | next;
+    }
+}
+
+/// The greatest common divisor of magnitudes, `gcd(0, b) = b`.
+fn gcd_magnitudes<const L: usize>(mut a: [u64; L], mut b: [u64; L]) -> [u64; L] {
+    let (mut q, mut r, mut d) = ([0_u64; L], [0_u64; L], [0_u64; L]);
+    gcd_limbs(&mut a, &mut b, &mut q, &mut r, &mut d);
+    a
+}
+
+/// `a >>= bits`.
+fn shr_assign_limbs(a: &mut [u64], bits: u32) {
+    let (limbs, rest) = ((bits / 64) as usize, bits % 64);
+    let n = a.len();
+    for i in 0..n {
+        let lo = a.get(i + limbs).map_or(0, |&x| x >> rest);
+        let hi = if rest > 0 {
+            a.get(i + limbs + 1).map_or(0, |&x| x << (64 - rest))
+        } else {
+            0
+        };
+        a[i] = lo | hi;
+    }
+}
+
+/// The greatest common divisor of magnitudes of equal length, `gcd(0, b) = b`, written into `a`;
+/// `q`, `r` and `d` are scratch of the same length. Euclid's steps while the operands differ much
+/// in size (one division removes the difference), then the binary algorithm, and native
+/// arithmetic once both fit in `u128`: the one algorithm of the core for integers of every width.
+#[allow(clippy::cast_possible_truncation)]
+fn gcd_limbs(a: &mut [u64], b: &mut [u64], q: &mut [u64], r: &mut [u64], d: &mut [u64]) {
+    let is_zero = |m: &[u64]| m.iter().all(|&x| x == 0);
+    loop {
+        if is_zero(a) {
+            a.copy_from_slice(b);
+            return;
+        }
+        if is_zero(b) {
+            return;
+        }
+        let fits = |m: &[u64]| m.iter().skip(2).all(|&x| x == 0);
+        if fits(a) && fits(b) {
+            let u = |m: &[u64]| (u128::from(limb(m, 1)) << 64) | u128::from(m[0]);
+            let g = gcd_u128(u(a), u(b));
+            a.fill(0);
+            a[0] = g as u64;
+            if a.len() > 1 {
+                a[1] = (g >> 64) as u64;
+            }
+            return;
+        }
+        if cmp_limbs(a, b) == Ordering::Less {
+            a.swap_with_slice(b);
+        }
+        if bit_length(a) - bit_length(b) <= 8 {
             break;
         }
-        a = div_rem_magnitudes(a, &b).1;
+        q.fill(0);
+        r.fill(0);
+        d.fill(0);
+        div_rem_limbs(a, b, q, r, d);
+        a.copy_from_slice(r);
     }
-    let (za, zb) = (trailing_zeros(&a), trailing_zeros(&b));
+    let (za, zb) = (trailing_zeros(a), trailing_zeros(b));
     let shift = za.min(zb);
-    a = shr(a, za);
+    shr_assign_limbs(a, za);
     loop {
-        b = shr(b, trailing_zeros(&b));
-        if cmp_magnitudes(&a, &b) == Ordering::Greater {
-            std::mem::swap(&mut a, &mut b);
+        shr_assign_limbs(b, trailing_zeros(b));
+        if cmp_limbs(a, b) == Ordering::Greater {
+            a.swap_with_slice(b);
         }
-        b = sub_magnitudes(b, a);
-        if b == zero {
-            return shl(a, shift);
+        sub_assign_limbs(b, a);
+        if is_zero(b) {
+            r.fill(0);
+            let overflow = shl_limbs(a, shift, r);
+            debug_assert!(!overflow, "a divisor has at most the bits of its multiples");
+            a.copy_from_slice(r);
+            return;
         }
     }
 }
@@ -739,15 +797,18 @@ impl BigInt {
         Self::normalized(self.negative, out)
     }
 
-    /// The greatest common divisor of the magnitudes, `gcd(0, b) = |b|`, by Euclid's algorithm.
+    /// The greatest common divisor of the magnitudes, `gcd(0, b) = |b|`.
     pub(crate) fn gcd(&self, other: &Self) -> Self {
-        let (mut a, mut b) = (self.abs(), other.abs());
-        while !b.is_zero() {
-            let r = a.div_rem_euclid(&b).1;
-            a = b;
-            b = r;
-        }
-        a
+        let n = self.magnitude.len().max(other.magnitude.len());
+        let padded = |m: &[u64]| {
+            let mut v = m.to_vec();
+            v.resize(n, 0);
+            v
+        };
+        let (mut a, mut b) = (padded(&self.magnitude), padded(&other.magnitude));
+        let (mut q, mut r, mut d) = (vec![0; n], vec![0; n], vec![0; n]);
+        gcd_limbs(&mut a, &mut b, &mut q, &mut r, &mut d);
+        Self::normalized(false, a)
     }
 
     /// The magnitude.
@@ -843,6 +904,123 @@ mod tests {
         assert_eq!(big(-7).to_i64(), Some(-7));
     }
 
+    /// `a >>= 1`.
+    fn shr1_assign_limbs(a: &mut [u64]) {
+        let mut carry = 0;
+        for x in a.iter_mut().rev() {
+            let next = *x & 1;
+            *x = (*x >> 1) | (carry << 63);
+            carry = next;
+        }
+    }
+
+    /// The oracle of [`div_rem_limbs`]: one step per bit of the quotient, the divisor shifted to
+    /// the highest bit of `a`, subtracted where it fits, then shifted right by one.
+    #[allow(clippy::cast_possible_truncation)]
+    fn div_rem_by_bits(a: &[u64], b: &[u64], q: &mut [u64], r: &mut [u64], d: &mut [u64]) {
+        let n = b
+            .iter()
+            .rposition(|&x| x != 0)
+            .expect("a divisor is not zero")
+            + 1;
+        let b = &b[..n];
+        if n == 1 {
+            let divisor = u128::from(b[0]);
+            let mut rem = 0_u128;
+            for i in (0..a.len()).rev() {
+                let cur = (rem << 64) | u128::from(a[i]);
+                q[i] = (cur / divisor) as u64;
+                rem = cur % divisor;
+            }
+            r[0] = rem as u64;
+            return;
+        }
+        r[..a.len()].copy_from_slice(a);
+        let (na, nb) = (bit_length(a), bit_length(b));
+        if na < nb {
+            return;
+        }
+        // a and b shifted to its top fit in the limbs of a's highest bit.
+        let k = (na as usize).div_ceil(64);
+        let (r, d) = (&mut r[..k], &mut d[..k]);
+        let shift = na - nb;
+        let overflow = shl_limbs(b, shift, d);
+        debug_assert!(!overflow, "b shifted stays below 2^na");
+        for step in (0..=shift as usize).rev() {
+            if cmp_limbs(r, d) != Ordering::Less {
+                sub_assign_limbs(r, d);
+                q[step / 64] |= 1 << (step % 64);
+            }
+            shr1_assign_limbs(d);
+        }
+    }
+
+    #[test]
+    fn a_division_of_many_limbs_is_that_of_one_bit_at_a_time() {
+        // Operands of up to 40 limbs from a fixed sequence, and divisors whose top limb is 1,
+        // 2⁶³ or 2⁶⁴ − 1 and whose other limbs are all ones, where the estimate of a limb of the
+        // quotient needs its corrections.
+        let mut state = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut next = move || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        };
+        let mut divisors: Vec<Vec<u64>> = Vec::new();
+        for n in 2..8 {
+            for top in [1, 1 << 63, u64::MAX] {
+                let mut v = vec![u64::MAX; n];
+                v[n - 1] = top;
+                divisors.push(v.clone());
+                v[0] = 0;
+                divisors.push(v);
+            }
+        }
+        for _ in 0..200 {
+            let n = usize::try_from(next() % 12).unwrap() + 2;
+            let mut v: Vec<u64> = (0..n).map(|_| next()).collect();
+            v[n - 1] >>= next() % 64;
+            if v[n - 1] == 0 {
+                v[n - 1] = 1;
+            }
+            divisors.push(v);
+        }
+        // Cases whose estimate is one too large after its corrections, so that the divisor is
+        // added back (Hacker's Delight, 2nd ed., § 9-2, in limbs of 64 bits).
+        let added_back: [(&[u64], &[u64]); 2] = [
+            (&[0, 0, 1 << 63, (1 << 63) - 1], &[1, 0, 1 << 63]),
+            (&[0, u64::MAX - 1, 1 << 63], &[u64::MAX, 1 << 63]),
+        ];
+        for (a, b) in added_back {
+            let mut fast = (vec![0; a.len()], vec![0; a.len()], vec![0; a.len()]);
+            let mut slow = (vec![0; a.len()], vec![0; a.len()], vec![0; a.len()]);
+            div_rem_limbs(a, b, &mut fast.0, &mut fast.1, &mut fast.2);
+            div_rem_by_bits(a, b, &mut slow.0, &mut slow.1, &mut slow.2);
+            assert_eq!((&fast.0, &fast.1), (&slow.0, &slow.1), "{a:?} / {b:?}");
+        }
+        for b in &divisors {
+            for len in [b.len(), b.len() + 1, b.len() + 3, 40] {
+                for pattern in 0..4 {
+                    let a: Vec<u64> = (0..len)
+                        .map(|i| match pattern {
+                            0 => next(),
+                            1 => u64::MAX,
+                            2 => b.get(i).copied().unwrap_or(0),
+                            _ => b.get(i).map_or(u64::MAX, |x| x.wrapping_sub(1)),
+                        })
+                        .collect();
+                    let size = len.max(b.len());
+                    let mut fast = (vec![0; size], vec![0; size], vec![0; size]);
+                    let mut slow = (vec![0; size], vec![0; size], vec![0; size]);
+                    div_rem_limbs(&a, b, &mut fast.0, &mut fast.1, &mut fast.2);
+                    div_rem_by_bits(&a, b, &mut slow.0, &mut slow.1, &mut slow.2);
+                    assert_eq!((&fast.0, &fast.1), (&slow.0, &slow.1), "{a:?} / {b:?}");
+                }
+            }
+        }
+    }
+
     #[test]
     fn the_greatest_common_divisor_of_integers_of_any_length() {
         let big = |v: i64| BigInt::from_i64(v);
@@ -853,6 +1031,35 @@ mod tests {
         let a = big(3).shl(300);
         let b = big(-6).shl(200);
         assert_eq!(a.gcd(&b), big(6).shl(200));
+        // m·3¹⁰⁰·2⁷ and m·5⁸⁰·2³ with m = 2⁵²¹ − 1: the common divisor m·2³ (3 and 5 are
+        // coprime), of operands of very different sizes and with odd parts.
+        let power = |base: i64, e: u32| (0..e).fold(big(1), |p, _| p.mul(&big(base)));
+        let m = big(1).shl(521).sub(&big(1));
+        let a = m.mul(&power(3, 100)).shl(7);
+        let b = m.mul(&power(5, 80)).shl(3).neg();
+        assert_eq!(a.gcd(&b), m.shl(3));
+        assert_eq!(b.gcd(&a), m.shl(3));
+        assert_eq!(a.gcd(&m.mul(&m)), m);
+        // Against Euclid's algorithm by division, over products of many sizes.
+        let euclid = |x: &BigInt, y: &BigInt| {
+            let (mut a, mut b) = (x.abs(), y.abs());
+            while !b.is_zero() {
+                let r = a.div_rem_euclid(&b).1;
+                a = b;
+                b = r;
+            }
+            a
+        };
+        let values: Vec<BigInt> = (0..12_u32)
+            .map(|k| power(7, 9 * k).mul(&power(2, 5 * k)).add(&power(3, k)))
+            .collect();
+        for x in &values {
+            for y in &values {
+                let product = x.mul(y);
+                assert_eq!(product.gcd(x), euclid(&product, x));
+                assert_eq!(x.gcd(y), euclid(x, y));
+            }
+        }
     }
 
     #[test]
@@ -959,7 +1166,9 @@ mod tests {
             }
         }
         assert_eq!(shl(wide(3), 70), [0, 3 << 6, 0, 0]);
-        assert_eq!(shr([0, 3 << 6, 0, 0], 70), wide(3));
+        let mut shifted = [0, 3 << 6, 0, 0];
+        shr_assign_limbs(&mut shifted, 70);
+        assert_eq!(shifted, wide(3));
         assert_eq!(trailing_zeros(&[0, 0, 8, 0]), 131);
     }
 

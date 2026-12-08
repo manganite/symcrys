@@ -9,6 +9,7 @@ pub(crate) mod distances;
 pub(crate) mod elements;
 pub(crate) mod forms;
 pub(crate) mod identification;
+pub(crate) mod nearest;
 pub(crate) mod orbits;
 pub(crate) mod residual;
 mod symmetry_elements;

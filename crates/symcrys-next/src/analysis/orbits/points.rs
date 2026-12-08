@@ -1,13 +1,13 @@
 //! Site symmetry, orbits and Wyckoff positions of the points of a group with translations of the
 //! catalogue, in every dimension, modulo its lattice, in the basis of its conventional cell
-//! (`docs/conventions.md`, "Wyckoff positions of the groups with translations", "Points of the
-//! plane").
+//! (`docs/conventions.md`, "Wyckoff positions of the groups with translations", "Points in
+//! floating point").
 //!
 //! An exact point is decided exactly: its site symmetry, the fixed set of that site group, and the
-//! Wyckoff position whose orbit holds the fixed set. A point of the plane in floating point is set
-//! onto the Wyckoff position it lies on within a tolerance, per coordinate modulo the lattice: the
-//! most special position within the tolerance, the nearest of those of equal multiplicity; its
-//! site symmetry and orbit are those of the point set there, so that the three questions never
+//! Wyckoff position whose orbit holds the fixed set. A point in floating point is set onto the
+//! Wyckoff position it lies on within a tolerance, per coordinate modulo the lattice: the most
+//! special position within the tolerance, the nearest of those of equal multiplicity; its site
+//! symmetry and orbit are those of the point set there, so that the three questions never
 //! disagree.
 
 use super::AffineOrbitEntry;
@@ -35,7 +35,7 @@ pub(crate) mod sealed {
     use super::{AffineWyckoffPosition, Group, Positions, TranslationLattice};
     use crate::error::Result;
     use crate::group::AffineLaw;
-    use crate::math::{Rational, Vector};
+    use crate::math::Vector;
     use crate::op::{AffineOp, NonMagnetic};
     use crate::tolerances::{Points, Tolerance};
 
@@ -49,13 +49,11 @@ pub(crate) mod sealed {
     }
 
     /// The setting a point is analysed in, a setting of a group with a lattice of translations of
-    /// the catalogue: its operations, as a group modulo its lattice, its centring translations and
-    /// its Wyckoff positions.
+    /// the catalogue: its operations, as a group modulo its lattice, and its Wyckoff positions.
     #[derive(Clone, Copy)]
     pub struct Of<const N: usize> {
         pub(crate) operations: &'static [AffineOp<N>],
         pub(crate) group: &'static Group<AffineLaw<N, NonMagnetic>>,
-        pub(crate) centring: &'static [Vector<Rational, N>],
         pub(crate) positions: &'static Positions<N>,
     }
 
@@ -68,11 +66,6 @@ pub(crate) mod sealed {
         /// The operations as a group modulo the lattice.
         pub(crate) fn group(self) -> &'static Group<AffineLaw<N, NonMagnetic>> {
             self.group
-        }
-
-        /// The centring translations besides the zero vector.
-        pub(crate) fn centring(self) -> &'static [Vector<Rational, N>] {
-            self.centring
         }
 
         /// The lattice of translations.
@@ -136,21 +129,20 @@ impl<const N: usize> Of<N> {
         Self {
             operations,
             group: &affine.group,
-            centring: &affine.centring,
             positions,
         }
     }
 }
 
 /// A point, in the basis of the conventional cell: exact, a [`Vector<Rational, N>`], decided
-/// exactly in every dimension; or of the plane in floating point, a `Vector<f64, 2>`, decided
-/// within a tolerance ([`Tolerance<Points>`]). `N` is the dimension.
+/// exactly; or in floating point, a [`Vector<f64, N>`], decided within a tolerance
+/// ([`Tolerance<Points>`]). `N` is the dimension.
 ///
 /// The trait is sealed: the kinds are those of the crate.
 pub trait Point<const N: usize>: sealed::Point<N> + PartialEq + std::fmt::Debug {}
 
 impl<const N: usize> Point<N> for Vector<Rational, N> {}
-impl Point<2> for Vector<f64, 2> {}
+impl<const N: usize> Point<N> for Vector<f64, N> {}
 
 /// The site symmetry of a point of a group with a lattice of translations: the operations of the
 /// group that map it onto itself modulo the lattice, a subgroup, each with the lattice translation
@@ -227,10 +219,27 @@ fn position<const N: usize>(
     Ok(setting.positions().position_of(&element))
 }
 
-impl sealed::Point<2> for Vector<f64, 2> {
-    fn locate(self, setting: Of<2>, tolerance: Tolerance<Points>) -> Result<Placed<Self, 2>> {
+/// The fixed sets of the site groups of a setting, the orbits of its special positions, each with
+/// the order of its site group.
+fn candidates<const N: usize>(
+    setting: Of<N>,
+) -> impl Iterator<Item = (&'static FixedSet<N>, usize)> {
+    setting
+        .positions()
+        .special_sets()
+        .map(|(_, e, order)| (e, order))
+}
+
+impl<const N: usize> sealed::Point<N> for Vector<f64, N> {
+    fn locate(self, setting: Of<N>, tolerance: Tolerance<Points>) -> Result<Placed<Self, N>> {
         let t = setting.translations();
-        let found = place(setting.operations(), &self, tolerance, t)?;
+        let found = place(
+            setting.operations(),
+            candidates(setting),
+            &self,
+            tolerance,
+            t,
+        )?;
         let position = position(setting, &found.operations, &found.translations)?;
         let written = located_f64(setting.operations(), found, t)?;
         Ok(Placed {
@@ -243,11 +252,17 @@ impl sealed::Point<2> for Vector<f64, 2> {
 
     fn orbit_in(
         self,
-        setting: Of<2>,
+        setting: Of<N>,
         tolerance: Tolerance<Points>,
     ) -> Result<Vec<AffineOrbitEntry<Self>>> {
         let t = setting.translations();
-        let found = place(setting.operations(), &self, tolerance, t)?;
+        let found = place(
+            setting.operations(),
+            candidates(setting),
+            &self,
+            tolerance,
+            t,
+        )?;
         orbit(setting.group(), &found, |x| Ok(to_f64(x, t)))
     }
 }
@@ -360,7 +375,6 @@ where
 impl<K, const N: usize> SitesWith<K, N> for AffineOp<N>
 where
     K: AffineGroupKey<Operation = AffineOp<N>>,
-    Vector<f64, N>: Point<N>,
 {
     type Kind = Points;
     type Symmetry = AffineSiteSymmetry<N, Vector<f64, N>>;
@@ -387,7 +401,6 @@ where
 impl<K, const N: usize> LocatedWith<K, N> for AffineOp<N>
 where
     K: AffineGroupKey<Operation = AffineOp<N>>,
-    Vector<f64, N>: Point<N>,
 {
     type Kind = Points;
     type Position = AffineWyckoffPosition<N>;
@@ -404,4 +417,4 @@ where
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
