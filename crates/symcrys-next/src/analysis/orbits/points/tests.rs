@@ -455,6 +455,48 @@ fn the_points_of_the_line_groups_have_the_positions_printed() {
     }
 }
 
+/// The four space groups of ITA 2006, Part 7, pp. 299, 469, 601, 717, as settings with the
+/// oriented symbols of their systems, each with its printed special positions (label, site
+/// symbol, the coordinates of the (0,0,0)+ set). Made once for all tests.
+/// Each of four space groups: its heading, its setting, and its printed special positions (label,
+/// site symbol, coordinates).
+pub(crate) type SpaceGroupSettings = Vec<(String, Of<3>, Vec<(String, String, Vec<String>)>)>;
+
+pub(crate) fn space_group_settings() -> SpaceGroupSettings {
+    static MADE: OnceLock<SpaceGroupSettings> = OnceLock::new();
+    MADE.get_or_init(made).clone()
+}
+
+fn made() -> SpaceGroupSettings {
+    space_groups()
+        .into_iter()
+        .zip(printed_special_positions())
+        .zip(SYSTEMS)
+        .map(|((group, printed), system)| {
+            let law = AffineLaw::new(TranslationLattice::full());
+            let all = Group::from_elements(law, &group.ops, group.ops.len()).unwrap();
+            let affine: &'static AffineSetting<3> = Box::leak(Box::new(AffineSetting {
+                generators: group.ops.clone().into(),
+                point_group_map: PointGroupMap::of(all.elements()),
+                group: all,
+                centring: group.centring.clone().into(),
+                descriptions: OnceLock::new(),
+                elements: OnceLock::new(),
+                positions: OnceLock::new(),
+            }));
+            let of = Of::from_affine(affine, || AffineConventions {
+                symbol: Symbol::Oriented {
+                    rotation_point: false,
+                    directions: system.symmetry_directions(false),
+                    set_order: SetOrder::Kind,
+                },
+                first: &[],
+            });
+            (group.heading.clone(), of, printed)
+        })
+        .collect()
+}
+
 #[test]
 fn the_special_points_of_four_space_groups_have_the_positions_and_orbits_printed() {
     // ITA 2006, Part 7, pp. 299, 469, 601, 717: each printed special position, its first
@@ -480,31 +522,7 @@ fn the_special_points_of_four_space_groups_have_the_positions_and_orbits_printed
                 .unwrap()
         })
     };
-    for ((group, printed), system) in space_groups()
-        .into_iter()
-        .zip(printed_special_positions())
-        .zip(SYSTEMS)
-    {
-        let name = group.heading.clone();
-        let law = AffineLaw::new(TranslationLattice::full());
-        let all = Group::from_elements(law, &group.ops, group.ops.len()).unwrap();
-        let affine: &'static AffineSetting<3> = Box::leak(Box::new(AffineSetting {
-            generators: group.ops.clone().into(),
-            point_group_map: PointGroupMap::of(all.elements()),
-            group: all,
-            centring: group.centring.clone().into(),
-            descriptions: OnceLock::new(),
-            elements: OnceLock::new(),
-            positions: OnceLock::new(),
-        }));
-        let of = Of::from_affine(affine, || AffineConventions {
-            symbol: Symbol::Oriented {
-                rotation_point: false,
-                directions: system.symmetry_directions(false),
-                set_order: SetOrder::Kind,
-            },
-            first: &[],
-        });
+    for (name, of, printed) in space_group_settings() {
         for (label, site, coordinates) in printed {
             let multiplicity: usize = label[..label.len() - 1].parse().unwrap();
             let point = at(&coordinates[0]);
@@ -531,5 +549,98 @@ fn the_special_points_of_four_space_groups_have_the_positions_and_orbits_printed
                 assert!(orbit.contains(&modulo(at(text))), "{name} {label} {text}");
             }
         }
+    }
+}
+
+/// A printed coordinate triplet at the values `parameters` of x, y, z.
+fn printed_at(text: &str, parameters: [Rational; 3]) -> Vector<Rational, 3> {
+    let c: Coordinates<3> = text.parse().unwrap();
+    Vector::new(std::array::from_fn(|i| {
+        (0..3).fold(c.constant[i], |sum, j| {
+            let term = Rational::integer(c.linear.rows()[i][j])
+                .unwrap()
+                .checked_mul(parameters[j])
+                .unwrap();
+            sum.checked_add(term).unwrap()
+        })
+    }))
+}
+
+#[test]
+fn a_point_in_floating_point_near_a_printed_special_position_of_a_space_group_lies_on_it() {
+    // ITA 2006, Part 7, pp. 299, 469, 601, 717: each printed special position at generic values of
+    // its parameters, moved by less than 10⁻⁶ per coordinate, lies in a position of the
+    // multiplicity and site symbol printed at the default tolerance; the point set onto it is
+    // fixed by its site symmetry, and a point position gives back its printed point. At a
+    // tolerance below the move the point lies in the general position.
+    let parameters = [r(1, 17), r(3, 23), r(7, 29)];
+    let moves = [[3e-7, -2e-7, 1e-7], [-4e-7, 5e-7, -6e-7]];
+    for (name, of, printed) in space_group_settings() {
+        for (label, site, coordinates) in printed {
+            let multiplicity: usize = label[..label.len() - 1].parse().unwrap();
+            let exact = printed_at(&coordinates[0], parameters);
+            let point_position = !coordinates[0].contains(['x', 'y', 'z']);
+            for m in moves {
+                let p: Vector<f64, 3> =
+                    Vector::new(std::array::from_fn(|i| exact[i].to_f64() + m[i]));
+                let placed = p.locate(of, Tolerance::default()).unwrap();
+                let position = &of.wyckoff_positions()[placed.position];
+                assert_eq!(
+                    (position.multiplicity(), position.site_symmetry()),
+                    (multiplicity, site.as_str()),
+                    "{name} {label} {m:?}"
+                );
+                for (&i, t) in placed.operations.iter().zip(&placed.translations) {
+                    let image = of.operations()[i].point_f64(&placed.point).unwrap();
+                    for k in 0..3 {
+                        #[allow(clippy::cast_precision_loss)]
+                        let moved = image[k] + t[k] as f64;
+                        assert!(
+                            (moved - placed.point[k]).abs() < 1e-12,
+                            "{name} {label} {i}"
+                        );
+                    }
+                }
+                if point_position {
+                    for k in 0..3 {
+                        let printed = exact[k].fract().to_f64();
+                        assert!((placed.point[k] - printed).abs() < 1e-15, "{name} {label}");
+                    }
+                }
+                let general = p
+                    .locate(of, Tolerance::<Points>::new(1e-8).unwrap())
+                    .unwrap();
+                assert_eq!(general.position, 0, "{name} {label} {m:?}");
+                let orbit = p.orbit_in(of, Tolerance::default()).unwrap();
+                assert_eq!(orbit.len(), multiplicity, "{name} {label}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_point_of_a_line_group_in_floating_point_is_set_onto_its_reflection_point() {
+    // pm (ITA 2016 § 2.1.3.16, p. 172): the reflection points 0 and 1/2 hold the site symmetry m;
+    // a point within the tolerance of one is set onto it, −10⁻⁷ onto 0 modulo 1.
+    let pm = LineGroup::Pm.default_setting();
+    for (x, point, multiplicity) in [
+        (0.5 + 1e-7, 0.5, 1),
+        (-1e-7, 0.0, 1),
+        (1.0 - 1e-7, 0.0, 1),
+        (1.0 / 3.0, 1.0 / 3.0, 2),
+    ] {
+        let site = pm
+            .site_symmetry_with(Vector::new([x]), Tolerance::default())
+            .unwrap();
+        assert_eq!(site.point, Vector::new([point]), "{x}");
+        assert_eq!(site.multiplicity, multiplicity, "{x}");
+        let position = pm
+            .wyckoff_position_with(Vector::new([x]), Tolerance::default())
+            .unwrap();
+        assert_eq!(position.multiplicity(), multiplicity, "{x}");
+        let orbit = pm
+            .orbit_with(Vector::new([x]), Tolerance::default())
+            .unwrap();
+        assert_eq!(orbit.len(), multiplicity, "{x}");
     }
 }

@@ -582,7 +582,7 @@ fn basis(v: &Value) -> Result<Lattice<2>, Answer> {
     Ok(Lattice::new(matrix::<2>(v)?)?)
 }
 
-fn distance_record(d: &WyckoffDistance<Vector<f64, 2>, f64>) -> Value {
+fn distance_record(d: &WyckoffDistance<2, Vector<f64, 2>, f64>) -> Value {
     let mut v = affine_position(d.position);
     v["point"] = json!(d.point.components());
     v["distance"] = json!(d.distance);

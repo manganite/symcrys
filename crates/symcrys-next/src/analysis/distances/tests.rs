@@ -1,7 +1,11 @@
 use super::{WyckoffDistance, WyckoffDistanceOptions};
+use crate::analysis::elements::fixed::{FixedSet, directions, flat};
+use crate::analysis::nearest::Measure;
+use crate::analysis::orbits::points::sealed::{Of, Point as _};
 use crate::catalogue::{CatalogueKey, FriezeGroup, PlaneGroup, Setting};
 use crate::error::Error;
 use crate::group::translations::TranslationLattice;
+use crate::lattice::Coordinates;
 use crate::lattice::Lattice;
 use crate::math::exact::BigFraction;
 use crate::math::wide::BigInt;
@@ -243,33 +247,70 @@ fn the_square_root_is_rounded_once_to_the_nearest_double() {
     }
 }
 
-#[test]
-fn both_translates_of_a_line_halfway_between_them_are_candidates() {
-    let half = BigFraction::of(r(1, 2));
-    let zero = BigFraction::of(Rational::ZERO);
-    assert_eq!(super::nearest_integers(&half).len(), 2);
-    assert_eq!(super::nearest_integers(&BigFraction::of(r(2, 5))).len(), 1);
-    // The lines x − y = m through the origin: q = (1/2, 0) lies halfway between m = 0 and m = 1,
-    // and both feet, (1/4, 1/4) and (3/4, −1/4), are candidates at the distance 1/4.
-    let candidates = super::onto_lines(
-        [1, 1],
-        &[zero.clone(), zero],
-        &[half, BigFraction::of(Rational::ZERO)],
-        &TranslationLattice::full(),
-    );
-    assert_eq!(candidates.len(), 2);
-    let points: Vec<[Rational; 2]> = candidates
+/// The set of the points through `through` along `directions`, with its lattice translates.
+fn set(
+    directions: &[[i64; 2]],
+    through: [Rational; 2],
+    lattice: &TranslationLattice<2>,
+) -> FixedSet<2> {
+    let mut linear = [[0; 2]; 2];
+    for d in directions {
+        let first = d.iter().position(|&x| x != 0).unwrap();
+        for (row, x) in linear.iter_mut().zip(d) {
+            row[first] = *x;
+        }
+    }
+    FixedSet::new(
+        &Coordinates {
+            linear: Matrix::new(linear),
+            constant: Vector::new(through),
+        },
+        lattice,
+    )
+    .unwrap()
+}
+
+/// The points of a set nearest to q, modulo the lattice, with their distances, exact.
+fn onto(
+    e: &FixedSet<2>,
+    q: [Rational; 2],
+    lattice: &TranslationLattice<2>,
+    measure: Measure<'_, 2>,
+) -> Vec<([Rational; 2], Rational)> {
+    super::super::orbits::placement::onto(e, &q.map(BigFraction::of), lattice, measure)
+        .unwrap()
         .iter()
         .map(|(on, d)| {
-            assert_eq!(d.to_rational("test").unwrap(), r(1, 4));
-            [
-                on[0].to_rational("test").unwrap(),
-                on[1].to_rational("test").unwrap(),
-            ]
+            (
+                [
+                    on[0].to_rational("test").unwrap(),
+                    on[1].to_rational("test").unwrap(),
+                ],
+                d.to_rational("test").unwrap(),
+            )
         })
-        .collect();
+        .collect()
+}
+
+#[test]
+fn both_translates_of_a_line_halfway_between_them_are_candidates() {
+    // The lines x − y = m through the origin: q = (1/2, 0) lies halfway between m = 0 and m = 1,
+    // and both feet, (1/4, 1/4) and (3/4, −1/4) ≡ (3/4, 3/4), are candidates at the distance 1/4.
+    let lattice = TranslationLattice::full();
+    let line = set(&[[1, 1]], [Rational::ZERO; 2], &lattice);
+    let candidates = onto(
+        &line,
+        [r(1, 2), Rational::ZERO],
+        &lattice,
+        Measure::PerCoordinate,
+    );
+    assert_eq!(candidates.len(), 2);
+    for (_, d) in &candidates {
+        assert_eq!(*d, r(1, 4));
+    }
+    let points: Vec<[Rational; 2]> = candidates.iter().map(|c| c.0).collect();
     assert!(points.contains(&[r(1, 4), r(1, 4)]), "{points:?}");
-    assert!(points.contains(&[r(3, 4), r(-1, 4)]), "{points:?}");
+    assert!(points.contains(&[r(3, 4), r(3, 4)]), "{points:?}");
 }
 
 #[test]
@@ -320,33 +361,6 @@ fn the_square_root_of_many_doubles_is_that_of_the_platform_correctly_rounded() {
         let bits = (state >> 12) | (u64::from(u16::try_from(state % 1600).unwrap() + 200) << 52);
         let x = f64::from_bits(bits);
         assert_eq!(BigFraction::from_f64(x).sqrt_to_f64(), x.sqrt(), "{x:e}");
-    }
-}
-
-#[test]
-fn a_basis_is_reduced_to_one_of_a_shortest_vector_and_an_angle_from_60_to_120_degrees() {
-    // Lagrange–Gauss: |g₁₂| ≤ g₁₁/2 and g₁₁ ≤ g₂₂ in the reduced basis, whatever the basis given.
-    let half = BigFraction::of(r(1, 2));
-    for b in [
-        [0.8, 0.1],
-        [7.3, 0.2],
-        [-0.6, 0.9],
-        [1e3, 1e-3],
-        [0.5, 0.866_025_403_784_438_6],
-    ] {
-        let lattice = Lattice::new(Matrix::new([[1.0, b[0]], [0.0, b[1]]])).unwrap();
-        let (g, _) = super::metric(&lattice);
-        let (u, m) = super::reduced(&g);
-        let det = u[0][0].mul(&u[1][1]).sub(&u[1][0].mul(&u[0][1]));
-        assert!(det.abs() == BigInt::from_i64(1), "{b:?}");
-        assert!(
-            m[0][1].abs().cmp_value(&m[0][0].mul(&half)) != std::cmp::Ordering::Greater,
-            "{b:?}"
-        );
-        assert!(
-            m[0][0].cmp_value(&m[1][1]) != std::cmp::Ordering::Greater,
-            "{b:?}"
-        );
     }
 }
 
@@ -418,7 +432,10 @@ fn frieze(group: FriezeGroup) -> Setting<FriezeGroup> {
     group.default_setting()
 }
 
-fn letter_of<P, D>(found: &[WyckoffDistance<P, D>], letter: char) -> &WyckoffDistance<P, D> {
+fn letter_of<const N: usize, P, D>(
+    found: &[WyckoffDistance<N, P, D>],
+    letter: char,
+) -> &WyckoffDistance<N, P, D> {
     found
         .iter()
         .find(|d| d.position.letter() == letter)
@@ -650,41 +667,17 @@ fn a_frieze_basis_is_refused_exactly_where_the_residual_operations_drop_an_opera
 
 #[test]
 fn both_translates_along_a_of_a_frieze_line_halfway_between_them_are_candidates() {
-    let half = BigFraction::of(r(1, 2));
-    let zero = BigFraction::of(Rational::ZERO);
-    let y = BigFraction::of(r(7, 3));
-    let exact = |on: &[BigFraction; 2]| {
-        [
-            on[0].to_rational("test").unwrap(),
-            on[1].to_rational("test").unwrap(),
-        ]
-    };
-    // The lines x = m: q = (1/2, 7/3) lies halfway between m = 0 and m = 1; both feet keep y.
-    let candidates = super::onto_lines(
-        [0, 1],
-        &[zero.clone(), zero.clone()],
-        &[half.clone(), y.clone()],
-        &FriezeGroup::lattice(),
-    );
-    assert_eq!(candidates.len(), 2);
-    for (on, d) in &candidates {
-        assert_eq!(d.to_rational("test").unwrap(), r(1, 2));
-        let on = exact(on);
-        assert!(
-            on == [r(0, 1), r(7, 3)] || on == [r(1, 1), r(7, 3)],
-            "{on:?}"
-        );
-    }
+    let (zero, half, y) = (Rational::ZERO, r(1, 2), r(7, 3));
+    let lattice = FriezeGroup::lattice();
+    // The lines x = m: q = (1/2, 7/3) lies halfway between m = 0 and m = 1; both feet keep y,
+    // (0, 7/3) and (1, 7/3) ≡ (0, 7/3).
+    let lines = set(&[[0, 1]], [zero, zero], &lattice);
+    let candidates = onto(&lines, [half, y], &lattice, Measure::PerCoordinate);
+    assert_eq!(candidates, [([zero, y], half), ([zero, y], half)]);
     // The line y = 0 alone: q = (1/2, 7/3) is 7/3 from it, not 1/3 from a translate y = 2.
-    let candidates = super::onto_lines(
-        [1, 0],
-        &[zero.clone(), zero.clone()],
-        &[half.clone(), y],
-        &FriezeGroup::lattice(),
-    );
-    assert_eq!(candidates.len(), 1);
-    assert_eq!(candidates[0].1.to_rational("test").unwrap(), r(7, 3));
-    assert_eq!(exact(&candidates[0].0), [r(1, 2), Rational::ZERO]);
+    let line = set(&[[1, 0]], [zero, zero], &lattice);
+    let candidates = onto(&line, [half, y], &lattice, Measure::PerCoordinate);
+    assert_eq!(candidates, [([half, zero], y)]);
     // A point x + k·a in an oblique metric: the translates nearest to q by the least of the
     // quadratic, both where it lies halfway. G = [[4, 2], [2, 5]]: for r = (0, 1/2) the least
     // lies at k = 1/4, so k = 0; for r = (1/4, 1/2) at k = 1/2, both 0 and 1.
@@ -692,17 +685,176 @@ fn both_translates_along_a_of_a_frieze_line_halfway_between_them_are_candidates(
         [BigFraction::of(r(4, 1)), BigFraction::of(r(2, 1))],
         [BigFraction::of(r(2, 1)), BigFraction::of(r(5, 1))],
     ];
-    let origin = [zero.clone(), zero.clone()];
-    let one = super::translates_along_a(&origin, &[zero, half.clone()], &g);
-    assert_eq!(one.len(), 1);
+    let origin = set(&[], [zero, zero], &lattice);
     // (0, 1/2)·G·(0, 1/2) = 5/4.
-    assert_eq!(exact(&one[0].0), [Rational::ZERO, Rational::ZERO]);
-    assert_eq!(one[0].1.to_rational("test").unwrap(), r(5, 4));
-    let two = super::translates_along_a(&origin, &[BigFraction::of(r(1, 4)), half], &g);
-    let ks: Vec<[Rational; 2]> = two.iter().map(|(on, _)| exact(on)).collect();
-    assert_eq!(ks, [[Rational::ZERO; 2], [r(1, 1), Rational::ZERO]]);
-    // (1/4, 1/2) and (−3/4, 1/2): 1/4 + 1/2 + 5/4 = 2 and 9/4 − 3/2 + 5/4 = 2.
-    for (_, d) in &two {
-        assert_eq!(d.to_rational("test").unwrap(), r(2, 1));
+    let one = onto(&origin, [zero, half], &lattice, Measure::Metric(&g));
+    assert_eq!(one, [([zero, zero], r(5, 4))]);
+    // (1/4, 1/2) and (−3/4, 1/2): 1/4 + 1/2 + 5/4 = 2 and 9/4 − 3/2 + 5/4 = 2; both translates
+    // are the origin modulo ℤa.
+    let two = onto(&origin, [r(1, 4), half], &lattice, Measure::Metric(&g));
+    assert_eq!(two, [([zero, zero], r(2, 1)), ([zero, zero], r(2, 1))]);
+}
+
+#[test]
+fn the_distances_of_a_line_group_are_those_to_its_reflection_points() {
+    // pm (ITA 2016 § 2.1.3.16, p. 172): a 0, b 1/2, c the general position x, −x. The point 0.8
+    // is 1/5 from 0 (the translate 1) and 3/10 from 1/2.
+    let pm = crate::catalogue::LineGroup::Pm.default_setting();
+    let found = pm.wyckoff_distances(Vector::new([r(4, 5)])).unwrap();
+    assert_eq!(letter_of(&found, 'a').distance, r(1, 5));
+    assert_eq!(letter_of(&found, 'a').point, Vector::new([Rational::ZERO]));
+    assert_eq!(letter_of(&found, 'b').distance, r(3, 10));
+    assert_eq!(letter_of(&found, 'b').point, Vector::new([r(1, 2)]));
+    assert_eq!(letter_of(&found, 'c').distance, Rational::ZERO);
+    // In a basis of length 3 the distances are three times as long.
+    let options =
+        WyckoffDistanceOptions::default().basis(Lattice::new(Matrix::new([[3.0]])).unwrap());
+    let found = pm
+        .wyckoff_distances_with(Vector::new([0.8]), &options)
+        .unwrap();
+    assert!((letter_of(&found, 'a').distance - 0.6).abs() < 1e-15);
+    assert!((letter_of(&found, 'b').distance - 0.9).abs() < 1e-15);
+}
+
+/// Per coordinate, the distance of q to x modulo ℤ³: the largest distance of a coordinate
+/// difference to the nearest integer.
+fn per_coordinate_modulo(q: &Vector<Rational, 3>, x: &Vector<Rational, 3>) -> Rational {
+    (0..3)
+        .map(|i| {
+            let f = q[i].checked_sub(x[i]).unwrap().fract();
+            f.min(Rational::ONE.checked_sub(f).unwrap())
+        })
+        .max()
+        .unwrap()
+}
+
+/// The index of the position whose orbit holds the flat of printed first coordinates: the
+/// settings of the space groups here carry no convention data, so that their letters are those
+/// of the order of the crate, not ITA's.
+fn printed_position(of: Of<3>, c: &Coordinates<3>) -> usize {
+    let point = crate::math::exact::components(c.constant.components());
+    let set = FixedSet::new(
+        &flat(&point, &directions(c), "test").unwrap(),
+        of.translations(),
+    )
+    .unwrap();
+    of.positions().position_of(&set)
+}
+
+#[test]
+fn the_distances_to_the_positions_of_four_space_groups_are_those_a_search_of_their_printed_points_finds()
+ {
+    // ITA 2006, Part 7, pp. 299, 469, 601, 717. A point position: the least distance per
+    // coordinate modulo ℤ³ over the images of its printed point under the operations, the
+    // centred ones included. A line or plane position: no point of its printed first coordinates
+    // on a grid of its parameters, nor of their images, is nearer, and the nearest point found
+    // lies in the position or a more special one, at the distance found.
+    use crate::analysis::orbits::points::tests::space_group_settings;
+    let q = Vector::new([r(2, 7), r(5, 11), r(3, 13)]);
+    let exact = q.components().map(BigFraction::of);
+    for (name, of, printed) in space_group_settings() {
+        let found = super::distances(of, &exact, Measure::PerCoordinate).unwrap();
+        let positions = of.wyckoff_positions();
+        let image = |op: &crate::op::AffineOp<3>, x: &Vector<Rational, 3>| op.point(x).unwrap();
+        for (label, _, coordinates) in printed {
+            let c: Coordinates<3> = coordinates[0].parse().unwrap();
+            let index = printed_position(of, &c);
+            let d = found[index].distance.to_rational("test").unwrap();
+            if c.linear == Matrix::zero() {
+                let least = of
+                    .operations()
+                    .iter()
+                    .map(|op| per_coordinate_modulo(&q, &image(op, &c.constant)))
+                    .min()
+                    .unwrap();
+                assert_eq!(d, least, "{name} {label}");
+                continue;
+            }
+            for i in -20..=20 {
+                for j in -20..=20 {
+                    let t = [r(i, 20), r(j, 20), r(i + j, 40)];
+                    let x = Vector::new(std::array::from_fn(|k| {
+                        (0..3).fold(c.constant[k], |s, m| {
+                            s.checked_add(
+                                Rational::integer(c.linear.rows()[k][m])
+                                    .unwrap()
+                                    .checked_mul(t[m])
+                                    .unwrap(),
+                            )
+                            .unwrap()
+                        })
+                    }));
+                    for op in of.operations() {
+                        assert!(
+                            per_coordinate_modulo(&q, &image(op, &x)) >= d,
+                            "{name} {label}"
+                        );
+                    }
+                }
+            }
+            let point = Vector::new(
+                found[index]
+                    .point
+                    .each_ref()
+                    .map(|x| x.to_rational("test").unwrap()),
+            );
+            assert_eq!(per_coordinate_modulo(&q, &point), d, "{name} {label}");
+            let at = of.wyckoff_positions()
+                [point.locate(of, Tolerance::default()).unwrap().position]
+                .multiplicity();
+            assert!(at <= positions[index].multiplicity(), "{name} {label}");
+        }
+    }
+}
+
+#[test]
+fn euclidean_distances_to_the_point_positions_of_four_space_groups_are_those_of_their_geometry() {
+    // ITA 2006, Part 7, pp. 299, 469, 601, 717, in an orthorhombic, tetragonal, hexagonal or
+    // cubic cell, the first one the group keeps: the distance to a point position is the least
+    // Cartesian distance to an image of its printed point and its lattice translates.
+    use crate::analysis::orbits::points::tests::space_group_settings;
+    let s3 = 3f64.sqrt();
+    let cells = [
+        [[2.0, 0.0, 0.0], [0.0, 3.0, 0.0], [0.0, 0.0, 5.0]],
+        [[2.0, 0.0, 0.0], [0.0, 2.0, 0.0], [0.0, 0.0, 3.0]],
+        [[2.0, -1.0, 0.0], [0.0, s3, 0.0], [0.0, 0.0, 3.0]],
+        [[2.0, 0.0, 0.0], [0.0, 2.0, 0.0], [0.0, 0.0, 2.0]],
+    ];
+    let p = Vector::new([0.29, 0.43, 0.21]);
+    for (name, of, printed) in space_group_settings() {
+        let (cell, found) = cells
+            .iter()
+            .find_map(|m| {
+                let options =
+                    WyckoffDistanceOptions::default().basis(Lattice::new(Matrix::new(*m)).unwrap());
+                super::distances_with(of, p, &options).ok().map(|f| (*m, f))
+            })
+            .unwrap();
+        for (label, _, coordinates) in printed {
+            let c: Coordinates<3> = coordinates[0].parse().unwrap();
+            if c.linear != Matrix::zero() {
+                continue;
+            }
+            let found = &found[printed_position(of, &c)];
+            let mut least = f64::INFINITY;
+            for op in of.operations() {
+                let x = op.point(&c.constant).unwrap();
+                for l in 0..27 {
+                    let shift = [l % 3 - 1, l / 3 % 3 - 1, l / 9 - 1];
+                    let delta: [f64; 3] = std::array::from_fn(|k| {
+                        let s = f64::from(shift[k]);
+                        p[k] - x[k].fract().to_f64() - s
+                    });
+                    let cartesian: [f64; 3] =
+                        std::array::from_fn(|k| (0..3).map(|m| cell[k][m] * delta[m]).sum());
+                    least = least.min(cartesian.iter().map(|v| v * v).sum::<f64>().sqrt());
+                }
+            }
+            assert!(
+                (found.distance - least).abs() < 1e-12,
+                "{name} {label}: {} {least}",
+                found.distance
+            );
+        }
     }
 }

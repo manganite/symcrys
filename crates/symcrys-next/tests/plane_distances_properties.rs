@@ -161,7 +161,7 @@ fn same_for_another_basis(
         .unwrap();
     // The twofold points of p2 are other positions in another basis: the distances agree as
     // a set, the origin's and the general position's one by one.
-    let sorted = |v: &[symcrys_next::WyckoffDistance<Vector<f64, 2>, f64>]| {
+    let sorted = |v: &[symcrys_next::WyckoffDistance<2, Vector<f64, 2>, f64>]| {
         let mut d: Vec<f64> = v.iter().map(|x| x.distance).collect();
         d.sort_by(f64::total_cmp);
         d

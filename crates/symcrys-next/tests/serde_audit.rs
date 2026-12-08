@@ -532,7 +532,7 @@ fn the_results_of_the_catalogue_are_written() {
                 .expect("a direction"),
         );
     }
-    round_trip(&WyckoffDistanceOptions::default());
+    round_trip(&WyckoffDistanceOptions::<2>::default());
     round_trip(
         &WyckoffDistanceOptions::default().basis(
             PlaneCellParameters {
@@ -744,7 +744,7 @@ fn enums_are_written_in_kebab_case_and_lattice_cells_by_their_symbol() {
 
 #[test]
 fn options_read_from_what_is_given_and_default_the_rest() {
-    let read: WyckoffDistanceOptions = serde_json::from_value(json!({})).expect("defaults");
+    let read: WyckoffDistanceOptions<2> = serde_json::from_value(json!({})).expect("defaults");
     assert_eq!(read, WyckoffDistanceOptions::default());
 }
 
@@ -805,7 +805,7 @@ fn every_derived_enum_writes_its_variants_in_kebab_case() {
 
 #[test]
 fn a_field_a_struct_does_not_have_is_refused() {
-    refused::<WyckoffDistanceOptions>("unknown field `tolerence`", json!({"tolerence": 1e-3}));
+    refused::<WyckoffDistanceOptions<2>>("unknown field `tolerence`", json!({"tolerence": 1e-3}));
     refused::<PlaneCellParameters>(
         "unknown field `c`",
         json!({"a": 1.0, "b": 1.0, "gamma": 90.0, "c": 1.0}),

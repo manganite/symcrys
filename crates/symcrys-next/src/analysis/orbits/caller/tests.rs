@@ -1,3 +1,4 @@
+use crate::analysis::elements::fixed::FixedSet;
 use crate::catalogue::FriezeGroup;
 use crate::catalogue::{CatalogueKey, PlaneGroup};
 use crate::error::Error;
@@ -239,25 +240,6 @@ fn a_point_at_the_distance_of_the_tolerance_is_not_within_it() {
 }
 
 #[test]
-fn bezout_gives_the_greatest_common_divisor_with_its_coefficients() {
-    for (a, b) in [
-        (2, 0),
-        (0, 2),
-        (-2, 4),
-        (6, -4),
-        (1, 1),
-        (i128::from(i64::MAX), 2),
-        (-3, -3),
-    ] {
-        let (g, u, v) = super::super::placement::bezout(a, b);
-        assert!(g >= 0);
-        assert_eq!(u * a + v * b, g, "{a} {b}");
-        assert_eq!(a % g.max(1), 0);
-        assert_eq!(b % g.max(1), 0);
-    }
-}
-
-#[test]
 fn a_point_that_is_not_finite_is_refused_and_any_finite_one_is_taken() {
     let p4mm = catalogue(PlaneGroup::P4mm);
     for bad in [
@@ -408,23 +390,20 @@ fn of_two_equally_near_translates_of_a_line_the_least_point_is_taken() {
     }
 }
 
-/// The elements of one operation modulo the lattice, as (point or line, normal, constant) in
-/// rationals.
+/// The fixed sets of one operation modulo the lattice, as (directions, constant), sorted.
 fn elements_of(
     w: [[i64; 2]; 2],
     t: [Rational; 2],
     translations: &TranslationLattice<2>,
-) -> Vec<(Option<[i128; 2]>, Vec<Rational>)> {
-    let to = |x: &crate::math::exact::BigFraction| x.to_rational("test").unwrap();
-    super::super::placement::elements_of(&op(w, t), translations)
+) -> Vec<(Vec<[i64; 2]>, [Rational; 2])> {
+    let mut out: Vec<(Vec<[i64; 2]>, [Rational; 2])> = FixedSet::whole()
+        .fixed_by(&op(w, t), translations)
+        .unwrap()
         .iter()
-        .map(|e| match e {
-            super::super::placement::Element::Point(x) => (None, x.iter().map(to).collect()),
-            super::super::placement::Element::Line {
-                normal, constant, ..
-            } => (Some(*normal), vec![to(constant)]),
-        })
-        .collect()
+        .map(|e| (e.directions(), *e.constant().components()))
+        .collect();
+    out.sort();
+    out
 }
 
 #[test]
@@ -434,7 +413,7 @@ fn modulo_za_an_operation_has_the_elements_of_its_translations_along_a_only() {
     let twofold = [[-1, 0], [0, -1]];
     assert_eq!(
         elements_of(twofold, [zero, zero], &FriezeGroup::lattice()),
-        [(None, vec![zero, zero]), (None, vec![half, zero])]
+        [(vec![], [zero, zero]), (vec![], [half, zero])]
     );
     assert_eq!(
         elements_of(twofold, [zero, zero], &TranslationLattice::full()).len(),
@@ -444,7 +423,7 @@ fn modulo_za_an_operation_has_the_elements_of_its_translations_along_a_only() {
     let mirror_y = [[1, 0], [0, -1]];
     assert_eq!(
         elements_of(mirror_y, [zero, zero], &FriezeGroup::lattice()),
-        [(Some([0, 1]), vec![zero])]
+        [(vec![[1, 0]], [zero, zero])]
     );
     assert_eq!(
         elements_of(mirror_y, [zero, zero], &TranslationLattice::full()).len(),
@@ -457,14 +436,17 @@ fn modulo_za_an_operation_has_the_elements_of_its_translations_along_a_only() {
     // x,-y+1/2: the line y = 1/4, its constant kept.
     assert_eq!(
         elements_of(mirror_y, [zero, half], &FriezeGroup::lattice()),
-        [(Some([0, 1]), vec![r(1, 4)])]
+        [(vec![[1, 0]], [zero, r(1, 4)])]
     );
     // -x+1/2,y: the lines x = 1/4 and x = 3/4. -x,y+1/2: none, a translation along b being no
     // lattice vector of ℤa.
     let mirror_x = [[-1, 0], [0, 1]];
     assert_eq!(
         elements_of(mirror_x, [half, zero], &FriezeGroup::lattice()),
-        [(Some([1, 0]), vec![r(1, 4)]), (Some([1, 0]), vec![r(3, 4)])]
+        [
+            (vec![[0, 1]], [r(1, 4), zero]),
+            (vec![[0, 1]], [r(3, 4), zero])
+        ]
     );
     assert_eq!(
         elements_of(mirror_x, [zero, half], &FriezeGroup::lattice()),
@@ -625,4 +607,54 @@ fn site_symmetry_and_orbit_modulo_lattices_of_every_rank() {
     let images = super::orbit(&group, &found, |x| exact::to_rationals(x, "test")).unwrap();
     assert_eq!(images.len(), 2);
     assert_eq!(images[1].image, [r(-1, 2), Rational::ZERO]);
+}
+
+fn op3(w: [[i64; 3]; 3], t: [Rational; 3]) -> AffineOp<3> {
+    AffineOp::new(Matrix::new(w), Vector::new(t), NonMagnetic).unwrap()
+}
+
+#[test]
+fn a_point_in_floating_point_near_where_twofold_axes_meet_is_set_onto_that_point() {
+    // P222 (ITA 2006, No. 16): the axes 2 along x, y and z meet at the origin, the fixed set of
+    // the site group 222, which no single operation has as its fixed set. A point 10⁻⁷ from the
+    // origin is set onto it; one near the axis 0,y,0 onto the axis, its y kept; one near
+    // 1/2,1/2,z onto that axis.
+    let x2 = op3([[1, 0, 0], [0, -1, 0], [0, 0, -1]], [Rational::ZERO; 3]);
+    let y2 = op3([[-1, 0, 0], [0, 1, 0], [0, 0, -1]], [Rational::ZERO; 3]);
+    let group = AffineGroup::new(&[x2, y2]).unwrap();
+    assert_eq!(group.reduced_operations().len(), 4);
+    for (p, point, multiplicity) in [
+        ([1e-7, -2e-7, 3e-7], [0.0, 0.0, 0.0], 1),
+        ([1e-7, 0.3, -1e-7], [0.0, 0.3, 0.0], 2),
+        ([0.5 + 1e-7, 0.5, 0.3], [0.5, 0.5, 0.3], 2),
+        ([0.1, 0.2, 0.3], [0.1, 0.2, 0.3], 4),
+    ] {
+        let site = group
+            .site_symmetry_with(Vector::new(p), Tolerance::default())
+            .unwrap();
+        assert_eq!(site.point, Vector::new(point), "{p:?}");
+        assert_eq!(site.multiplicity, multiplicity, "{p:?}");
+        let orbit = group
+            .orbit_with(Vector::new(p), Tolerance::default())
+            .unwrap();
+        assert_eq!(orbit.len(), multiplicity, "{p:?}");
+    }
+}
+
+#[test]
+fn a_point_in_floating_point_of_one_dimension_is_set_onto_its_reflection_point() {
+    // x and −x + 1/2: the reflection points 1/4 and 3/4.
+    let m = AffineOp::new(Matrix::new([[-1]]), Vector::new([r(1, 2)]), NonMagnetic).unwrap();
+    let line = AffineGroup::new(&[m]).unwrap();
+    for (x, point, multiplicity) in [
+        (0.25 + 1e-8, 0.25, 1),
+        (0.75 - 1e-8, 0.75, 1),
+        (0.1, 0.1, 2),
+    ] {
+        let site = line
+            .site_symmetry_with(Vector::new([x]), Tolerance::default())
+            .unwrap();
+        assert_eq!(site.point, Vector::new([point]), "{x}");
+        assert_eq!(site.multiplicity, multiplicity, "{x}");
+    }
 }

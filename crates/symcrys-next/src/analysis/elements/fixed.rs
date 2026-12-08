@@ -171,16 +171,6 @@ pub(crate) fn classes<const N: usize>(
     found
 }
 
-/// The coordinates compared from the last backwards.
-pub(crate) fn cmp_from_back(a: &[BigFraction], b: &[BigFraction]) -> std::cmp::Ordering {
-    a.iter()
-        .rev()
-        .zip(b.iter().rev())
-        .map(|(x, y)| x.cmp_value(y))
-        .find(|o| o.is_ne())
-        .unwrap_or(std::cmp::Ordering::Equal)
-}
-
 /// The least translate of a location modulo the lattice and the further translations
 /// `centring`: of its translates whose constant has its periodic coordinates in [0, 1), the one
 /// whose constant is least, its coordinates compared from the last backwards; with the
@@ -189,7 +179,8 @@ pub(crate) fn cmp_from_back(a: &[BigFraction], b: &[BigFraction]) -> std::cmp::O
 /// # Errors
 ///
 /// [`Error::Overflow`](crate::Error::Overflow) where the constant does not fit, which happens
-/// only in a coordinate that is not periodic.
+/// only in a coordinate that is not periodic, or where the common denominator of the changes of
+/// the constant or an entry of the Hermite normal form of their lattice does not fit.
 pub(crate) fn least_translate<const N: usize>(
     location: &Coordinates<N>,
     lattice: &TranslationLattice<N>,
@@ -227,29 +218,80 @@ pub(crate) fn least_translate<const N: usize>(
         generators.push((project(&tau), tau));
     }
     let wraps = |j: usize| free[j] && lattice.periodic(j);
-    let constant = exact::components(location.constant.components());
-    let wrapped = |(change, shift): &Shift<N>| {
-        let mut x = constant.clone();
-        let mut shift = shift.clone();
-        for j in 0..N {
-            x[j] = x[j].add(&BigFraction::of(change[j]));
-            if wraps(j) {
-                let f = x[j].floor_quotient(1);
-                x[j] = x[j].minus_multiple(&f, 1);
-                shift[j] = shift[j].minus_multiple(&f, 1);
+    // The changes of the constant form, in the coordinates that wrap, a lattice Λ ⊇ ℤʷ (each unit
+    // vector there changes the constant by itself), scaled by the common denominator d to
+    // integers. In the Hermite normal form of dΛ, its coordinates taken from the last backwards,
+    // each row reduces its pivot coordinate into [0, pivot/d) and keeps the coordinates before
+    // it: the constant reduced along the rows in order is the least of its translates compared
+    // from the last coordinate backwards, without enumerating the classes, which may be many.
+    let wrap: Vec<usize> = (0..N).rev().filter(|&j| wraps(j)).collect();
+    let mut all: Vec<Shift<N>> = generators;
+    for (change, _) in &all {
+        for j in (0..N).filter(|&j| !wraps(j)) {
+            assert!(
+                change[j].is_zero(),
+                "a translation of a group of the catalogue moves its elements only along the \
+                 periodic coordinates"
+            );
+        }
+    }
+    for &j in &wrap {
+        let mut change = [Rational::ZERO; N];
+        change[j] = Rational::ONE;
+        let shift: [BigFraction; N] = std::array::from_fn(|i| integer(i64::from(i == j)));
+        all.push((change, shift));
+    }
+    let d = all
+        .iter()
+        .flat_map(|(c, _)| wrap.iter().map(|&j| c[j].denom()))
+        .try_fold(1_i64, |l, x| {
+            let g = crate::math::integer::gcd_i64(l, x).ok_or_else(overflow)?;
+            (l / g).checked_mul(x).ok_or_else(overflow)
+        })?;
+    let w = wrap.len();
+    let rows = all
+        .iter()
+        .enumerate()
+        .map(|(m, (change, _))| {
+            let mut row = Vec::with_capacity(w + all.len());
+            for &j in &wrap {
+                row.push(
+                    change[j]
+                        .numer()
+                        .checked_mul(d / change[j].denom())
+                        .ok_or_else(overflow)?,
+                );
+            }
+            row.extend((0..all.len()).map(|k| i64::from(k == m)));
+            Ok(row)
+        })
+        .collect::<Result<Vec<Vec<i64>>>>()?;
+    let form = hermite(&rows, w + all.len())?;
+    let mut x = exact::components(location.constant.components());
+    let mut shift: [BigFraction; N] = std::array::from_fn(|_| integer(0));
+    let scale = integer(d);
+    for (row, &pivot) in form.basis.iter().zip(&form.pivots) {
+        if pivot >= w {
+            break;
+        }
+        let k = x[wrap[pivot]].mul(&scale).floor_quotient(row[pivot]);
+        if k.is_zero() {
+            continue;
+        }
+        let k = BigFraction::integer(&k);
+        for (c, &j) in wrap.iter().enumerate() {
+            let change = integer(row[c]).div(&scale).expect("d is not zero");
+            x[j] = x[j].sub(&k.mul(&change)).lowest();
+        }
+        for (coefficient, (_, s)) in row[w..].iter().zip(&all) {
+            if *coefficient != 0 {
+                for (t, si) in shift.iter_mut().zip(s) {
+                    *t = t.sub(&k.mul(&integer(*coefficient)).mul(si)).lowest();
+                }
             }
         }
-        (x, shift)
-    };
-    let least = classes(&generators, wraps)
-        .iter()
-        .map(wrapped)
-        .min_by(|a, b| cmp_from_back(&a.0, &b.0))
-        .expect("the classes hold the zero translation");
-    Ok((
-        Vector::new(exact::to_rationals(&least.0, OPERATION)?),
-        least.1,
-    ))
+    }
+    Ok((Vector::new(exact::to_rationals(&x, OPERATION)?), shift))
 }
 
 /// The lattice translations t of one operation (W, w + t) of each class with one location modulo
@@ -620,6 +662,67 @@ impl<const N: usize> FixedSet<N> {
     pub(crate) fn dimension(&self) -> usize {
         self.directions().len()
     }
+}
+
+/// The orbits of the fixed sets of the site groups other than the identity, modulo the lattice:
+/// from the whole space on, the flats of each representative fixed by an operation that does not
+/// fix all of it, each new one with its orbit, given by `orbit`. A flat F so found is the fixed set
+/// of its site group: F = F′ ∩ Fix(W, w) for a flat F′ = Fix(Stab F′) found before, so that
+/// Stab F holds Stab F′ and (W, w), whose fixed sets meet in F (`docs/conventions.md`, "Wyckoff
+/// positions of the groups with translations").
+///
+/// # Errors
+///
+/// The first error of [`FixedSet::fixed_by`] or of `orbit`.
+pub(crate) fn special_orbits<const N: usize>(
+    ops: &[AffineOp<N>],
+    lattice: &TranslationLattice<N>,
+    mut orbit: impl FnMut(&FixedSet<N>) -> Result<Vec<FixedSet<N>>>,
+) -> Result<Vec<Vec<FixedSet<N>>>> {
+    let mut orbits: Vec<Vec<FixedSet<N>>> = Vec::new();
+    let mut queue = vec![FixedSet::whole()];
+    let mut i = 0;
+    while i < queue.len() {
+        let f = queue[i];
+        for op in ops
+            .iter()
+            .filter(|op| *op.linear_part() != Matrix::identity())
+        {
+            for g in f.fixed_by(op, lattice)? {
+                if g != f && !orbits.iter().any(|o| o.contains(&g)) {
+                    orbits.push(orbit(&g)?);
+                    queue.push(g);
+                }
+            }
+        }
+        i += 1;
+    }
+    Ok(orbits)
+}
+
+/// The fixed sets of the site groups other than the identity modulo the lattice
+/// ([`special_orbits`]), each with the order of its site group, the operations that fix it
+/// pointwise.
+///
+/// # Errors
+///
+/// [`Error::Overflow`](crate::Error::Overflow) where a flat, an image or a lattice translation
+/// does not fit.
+pub(crate) fn special_sets<const N: usize>(
+    ops: &[AffineOp<N>],
+    lattice: &TranslationLattice<N>,
+) -> Result<Vec<(FixedSet<N>, usize)>> {
+    let orbits = special_orbits(ops, lattice, |e| {
+        crate::group::action::images(ops, |op| e.image(op, lattice))
+    })?;
+    let mut out = Vec::new();
+    for orbit in orbits {
+        // The site groups of an orbit are conjugate, of one order.
+        let order =
+            crate::group::action::stabiliser(ops, |op| orbit[0].is_fixed_by(op, lattice))?.len();
+        out.extend(orbit.into_iter().map(|e| (e, order)));
+    }
+    Ok(out)
 }
 
 /// n·x for an integer vector n.

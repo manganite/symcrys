@@ -320,17 +320,16 @@ bounds and the default are the crate's.
   the tolerance, and replaced by the exact group nearest to them, which every analysis of them
   uses (site symmetry, orbits, identification, tensor forms). This treatment is the crate's:
   print knows exact operations only.
-- **Points of the plane** are compared per coordinate modulo the lattice: of a plane group
-  modulo ℤ², of a frieze group x modulo 1 and y as it is.
+- **Points** are compared per coordinate modulo the lattice ("Points in floating point"): of a
+  plane group modulo ℤ², of a frieze group x modulo 1 and y as it is.
 
 ## Metric of a cell
 
 The operations of a list that keep the metric of a cell are those whose integer matrix W has WᵀGW =
 G within the tolerance, measured in the Cartesian frame: the largest entry of |RᵀR − 1| for R =
 B·W·B⁻¹, so that neither the unit of the lengths nor the basis in which the cell is given matters;
-this measure is the crate's. Where a basis is given with a group (the Wyckoff distances of the
-plane), every operation
-of the group must keep its metric in this measure.
+this measure is the crate's. Where a basis is given with a group (the Wyckoff distances), every
+operation of the group must keep its metric in this measure.
 
 ## Site symmetry and Wyckoff positions of the point groups
 
@@ -449,6 +448,38 @@ representatives it does not give brings them as convention data.
   dimensions brings the order of its symbols as convention data, as it brings its letters.
 - **A point's position** is the one whose orbit holds the fixed set of its site group.
 
+## Points in floating point
+
+In every dimension and for every rank of the lattice. A point is taken modulo the lattice: its
+periodic coordinates modulo 1, the others as they are.
+
+- **The distance per coordinate** of a point to a set of points is the least, over the points of
+  the set and of its lattice translates, of the largest coordinate difference in the lattice basis:
+  the maximum norm of the lattice coordinates, the metric of `Tolerance<Points>`. To a point it is
+  the largest of the coordinate differences, to a line or a plane the least such amount over its
+  points. This metric is the crate's.
+- **Setting onto a set** without a basis is one projection: onto the point of the set at that
+  distance, and where several are, onto the one nearest in the Euclidean norm of the lattice
+  coordinates. Onto a point its coordinates; onto a line or a plane parallel to coordinate axes its
+  fixed coordinates, the others the caller's; onto a line of the plane not along an axis both
+  coordinates move by the same amount; onto the line x,x,x the point t,t,t, t halfway between the
+  largest and the least coordinate. This projection is the crate's.
+- **A point in floating point** is set onto the most special Wyckoff position (the smallest
+  multiplicity) within the tolerance, of those of equal multiplicity the nearest, and of those
+  equally near the one whose point it is set onto is least, modulo the lattice, compared from the
+  first coordinate on; its site symmetry and orbit are those of the point set there, so that the
+  three answers agree. The candidates are the fixed sets of the site groups modulo the lattice, as
+  "Wyckoff positions of the groups with translations" finds them, intersections of elements
+  included (a centre on a mirror plane, the point where axes meet). A caller's group sets the point
+  onto the fixed set of one of its site groups by the same rule. The tie rule is the crate's; print
+  does not settle it.
+- **Wyckoff distances** give, for every position in ITA's order, the nearest point of its point
+  set (the fixed sets of its orbit, the centrings included, with all their lattice translates; the
+  whole space for the general position) and the distance to it: per coordinate without a basis,
+  Euclidean in the metric of a basis with one, which every operation of the group must keep
+  ("Metric of a cell"); of points equally near the least, compared from the first coordinate on, a
+  rule of the crate.
+
 ## Plane groups
 
 - **Wyckoff positions** as ITA Chapter 2.2 prints them, by the rule of "Wyckoff positions of the
@@ -457,22 +488,6 @@ representatives it does not give brings them as convention data.
   `p2gg` b, which ITA prints as 1/2,0, so that no rule on the orbit gives both.
 - **The asymmetric unit** is ITA's printed block "Asymmetric unit" as convention data: its
   inequalities in printed order, each with integer coefficients without a common factor.
-
-## Points of the plane
-
-- **A point in floating point** is set onto the most special Wyckoff position (the smallest
-  multiplicity) within the tolerance, of those of equal multiplicity the nearest, and of those
-  equally near the one whose point it is set onto is least, modulo the lattice, by x, then by y;
-  its site symmetry and orbit are those of the point set there, so that the three answers agree.
-  The tie rule is the crate's; print does not settle it. A caller's group sets the point onto its
-  most special symmetry element (a rotation point or a mirror line) by the same rule.
-- **Setting onto an element** without a basis is one projection: onto a rotation point its
-  coordinates; onto a line parallel to an axis its fixed coordinate, the other one the caller's;
-  onto another line both coordinates move by the same amount. This projection is the crate's.
-- **Wyckoff distances** give, for every position in ITA's order, the nearest point of its point
-  set (its coordinates with every centring and lattice translation) and the distance to it, per
-  coordinate modulo the lattice without a basis and Euclidean in the metric of a basis with one;
-  of points equally near the least, by x, then by y, a rule of the crate.
 
 ## Frieze groups
 
@@ -486,15 +501,8 @@ those printed there.
   setting `11m` with the reflection x,ȳ, that of `p11m` and `p11g` (pp. 35–36). The linear parts of
   `p2mm` and `p2mg` (pp. 37–38) are the setting of `2mm` of ITA.
 - **Points.** A point is taken modulo ℤa: x modulo 1, y as it is, and a multiplicity counts the
-  points per period a. The rules of "Plane groups" and "Points of the plane" hold with y kept as
-  it is: points in floating point are set onto the most special Wyckoff position within the
-  tolerance, of those of equal multiplicity the nearest, and of those equally near the one whose
-  point it is set onto is least, by x, then by y.
-- **Wyckoff distances** are measured as in the plane: per coordinate, to a point the larger of the
-  two coordinate differences and to a line the amount by which both coordinates move at once onto
-  it (along an axis, the one that moves), x modulo 1 and y as it is; in a basis (a, b), which the
-  operations of the group must keep, Euclidean in its metric; of points equally near, the least, by
-  x, then by y.
+  points per period a. The rules of "Plane groups" and "Points in floating point" hold with y kept
+  as it is; in a basis (a, b) the Wyckoff distances are Euclidean in its metric.
 
 ## Groups of one dimension
 
