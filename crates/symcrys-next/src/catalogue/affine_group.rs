@@ -6,7 +6,7 @@
 use super::point_group::{PointGroupKey, setting_with};
 use super::{CatalogueKey, Setting};
 use crate::analysis::wyckoff::affine::{AffineConventions, Positions};
-use crate::analysis::{AffineOperationDescription, SymmetryElement};
+use crate::analysis::{AffineOperationDescription, AsymmetricUnit, SymmetryElement};
 use crate::group::translations::TranslationLattice;
 use crate::group::{AffineLaw, Group, Law, PointGroupMap};
 use crate::math::{Matrix, Rational, Vector};
@@ -29,6 +29,13 @@ pub(crate) mod sealed {
         where
             Self::Operation: Operation;
 
+        /// The asymmetric unit of a setting, from the inequalities the family prints.
+        fn asymmetric_unit_of(
+            setting: Setting<Self>,
+        ) -> <Self::Operation as Operation>::AsymmetricUnit
+        where
+            Self::Operation: Operation;
+
         /// What the family decides of the Wyckoff positions of a setting.
         fn wyckoff_conventions(
             setting: Setting<Self>,
@@ -45,12 +52,15 @@ pub(crate) mod sealed {
         /// What a family decides of the Wyckoff positions of a setting, of the dimension of the
         /// operation.
         type Conventions;
+        /// The asymmetric unit of a setting, of the dimension of the operation.
+        type AsymmetricUnit;
     }
 }
 
 impl<const N: usize> sealed::Operation for AffineOp<N> {
     type Affine = AffineSetting<N>;
     type Conventions = AffineConventions<N>;
+    type AsymmetricUnit = AsymmetricUnit<N>;
 }
 
 /// The key of a family of groups with translations: the plane groups, the frieze groups and the
@@ -110,7 +120,7 @@ const DATA: &str = "the operations of a group of the catalogue have small entrie
 
 /// The generators of a setting of a group with translations, the group they generate, its
 /// centring translations, its map onto its point group and, on first use, the descriptions of its
-/// operations, its symmetry elements and its Wyckoff positions. Declared `pub` for the
+/// operations, its symmetry elements, its Wyckoff positions and its asymmetric unit. Declared `pub` for the
 /// sealed trait that hands it out; it has no public path.
 #[derive(Debug)]
 pub struct AffineSetting<const N: usize> {
@@ -129,6 +139,8 @@ pub struct AffineSetting<const N: usize> {
     pub(crate) elements: OnceLock<Box<[SymmetryElement<N>]>>,
     /// The Wyckoff positions, computed on first use.
     pub(crate) positions: OnceLock<Positions<N>>,
+    /// The asymmetric unit, computed on first use.
+    pub(crate) asymmetric_unit: OnceLock<AsymmetricUnit<N>>,
 }
 
 impl<const N: usize> AffineSetting<N> {
@@ -162,6 +174,7 @@ impl<const N: usize> AffineSetting<N> {
                 descriptions: OnceLock::new(),
                 elements: OnceLock::new(),
                 positions: OnceLock::new(),
+                asymmetric_unit: OnceLock::new(),
             };
         }
         let shifts: Vec<_> = centring
@@ -184,6 +197,7 @@ impl<const N: usize> AffineSetting<N> {
             descriptions: OnceLock::new(),
             elements: OnceLock::new(),
             positions: OnceLock::new(),
+            asymmetric_unit: OnceLock::new(),
         }
     }
 }

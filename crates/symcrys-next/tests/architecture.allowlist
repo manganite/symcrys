@@ -85,6 +85,7 @@ fixed-dimension catalogue/frieze.rs permanent the frieze groups, a family of two
     type Operation = AffineOp<2>;
     fn affine_of(setting: Setting<Self>) -> &'static AffineSetting<2> {
     pub(crate) fn asymmetric_unit_bounds(self) -> &'static [[i64; 3]] {
+    fn asymmetric_unit_of(setting: Setting<Self>) -> AsymmetricUnit<2> {
 
 fixed-dimension catalogue/line.rs permanent the point groups and the line groups, families of one dimension: their data, symmetry direction, operations and groups, and what they give the computation of their Wyckoff positions and the descriptions of their operations
     type Operation = PointOp<1>;
@@ -108,6 +109,7 @@ fixed-dimension catalogue/line.rs permanent the point groups and the line groups
     impl DescriptionFamily<1> for LinePointGroup {
     fn symmetry_directions_of(_setting: Setting<Self>) -> &'static [&'static [Uvw<1>]] {
     fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<1>]>> {
+    fn asymmetric_unit_of(setting: Setting<Self>) -> AsymmetricUnit<1> {
 
 fixed-dimension catalogue/magnetic_point.rs permanent the magnetic point groups of three dimensions: their operations and group
     type Operation = PointOp<3, Magnetic>;
@@ -140,6 +142,8 @@ fixed-dimension catalogue/plane.rs permanent the plane groups and the plane poin
     pub(crate) fn asymmetric_unit_bounds(self) -> &'static [[i64; 3]] {
     let centring: Box<[Vector<Rational, 2>]> =
     fn translation(t: [data::Fraction; 2]) -> Vector<Rational, 2> {
+    fn asymmetric_unit_of(setting: Setting<Self>) -> AsymmetricUnit<2> {
+    pub(crate) fn inequalities(bounds: &[[i64; 3]]) -> Box<[Inequality<2>]> {
 
 fixed-dimension catalogue/plane/data.rs permanent the selected generators, centrings and asymmetric units of the plane groups and the selected generators of the plane point groups, of two dimensions (data)
     ) -> &'static [&'static [Matrix<i64, 2>]] {
@@ -312,24 +316,12 @@ fixed-dimension tensor/voigt.rs permanent Voigt's notation of tensors of three d
 family-module analysis/forms/plane.rs temporary 4.3
     (the file)
 
-fixed-dimension analysis/asymmetric_unit.rs temporary 4.7
+fixed-dimension analysis/asymmetric_unit/boundary.rs permanent the orientation of the plane, a 2 × 2 determinant, which orders the boundary of an asymmetric unit of the plane counter-clockwise; a boundary in space is no sequence
     impl AsymmetricUnit<2> {
-    fn new(bounds: &[[i64; 3]]) -> Self {
-    let inequalities: Box<[Inequality<2>]> = bounds
-    let mut vertices: Vec<Vector<Rational, 2>> = Vec::new();
-    fn meet(p: &Inequality<2>, q: &Inequality<2>) -> Option<Vector<Rational, 2>> {
-    fn turn(o: &Vector<Rational, 2>, p: &Vector<Rational, 2>, q: &Vector<Rational, 2>) -> Rational {
-    static UNITS: Cache<PlaneGroup, AsymmetricUnit<2>> = Cache::new();
-    pub fn asymmetric_unit(self) -> &'static AsymmetricUnit<2> {
-    static FRIEZE_UNITS: Cache<FriezeGroup, Box<[Inequality<2>]>> = Cache::new();
-    pub fn asymmetric_unit(self) -> &'static [Inequality<2>] {
-
-family-type analysis/asymmetric_unit.rs temporary 4.7
-    use crate::catalogue::{Cache, FriezeGroup, PlaneGroup, Setting};
-    static UNITS: Cache<PlaneGroup, AsymmetricUnit<2>> = Cache::new();
-    impl Setting<PlaneGroup> {
-    static FRIEZE_UNITS: Cache<FriezeGroup, Box<[Inequality<2>]>> = Cache::new();
-    impl Setting<FriezeGroup> {
+    fn ray_at(&self, i: usize) -> Option<[i64; 2]> {
+    o: &Vector<Rational, 2>,
+    p: &Vector<Rational, 2>,
+    q: &Vector<Rational, 2>,
 
 fixed-dimension analysis/forms.rs temporary 4.3
     use crate::lattice::{Change, rhombohedral_change};

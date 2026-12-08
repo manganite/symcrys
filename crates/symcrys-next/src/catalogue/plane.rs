@@ -25,6 +25,7 @@ use super::point_group::{
 use super::{Cache, CatalogueKey, Setting, sealed, select};
 use crate::analysis::wyckoff::affine::AffineConventions;
 use crate::analysis::wyckoff::{SetOrder, Symbol};
+use crate::analysis::{AsymmetricUnit, Inequality};
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
 use crate::group::{AffineLaw, Group, PointLaw};
@@ -100,6 +101,10 @@ impl affine_group::sealed::Affine for PlaneGroup {
 
     fn affine_of(setting: Setting<Self>) -> &'static AffineSetting<2> {
         &setting.entry().affine
+    }
+
+    fn asymmetric_unit_of(setting: Setting<Self>) -> AsymmetricUnit<2> {
+        AsymmetricUnit::new(inequalities(setting.asymmetric_unit_bounds())).in_boundary_order()
     }
 
     fn wyckoff_conventions(
@@ -398,6 +403,17 @@ impl Setting<PlaneGroup> {
     pub(crate) fn asymmetric_unit_bounds(self) -> &'static [[i64; 3]] {
         data::plane_group(self.key).asymmetric_unit
     }
+}
+
+/// The inequalities `[a, b, c]`, a·x + b·y ≤ c, of the data of an asymmetric unit of the plane.
+pub(crate) fn inequalities(bounds: &[[i64; 3]]) -> Box<[Inequality<2>]> {
+    bounds
+        .iter()
+        .map(|&[a, b, c]| Inequality {
+            coefficients: [a, b],
+            bound: c,
+        })
+        .collect()
 }
 
 impl PlanePointGroup {

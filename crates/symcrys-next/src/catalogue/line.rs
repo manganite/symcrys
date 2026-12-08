@@ -25,6 +25,7 @@ use super::{Cache, CatalogueKey, Setting, sealed, select};
 use crate::analysis::descriptions::{DescriptionFamily, SettingDescriptions};
 use crate::analysis::wyckoff::affine::AffineConventions;
 use crate::analysis::wyckoff::{Conventions, Family, Frame, SetOrder, Symbol, WyckoffPosition};
+use crate::analysis::{AsymmetricUnit, Inequality};
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
 use crate::group::{Group, PointLaw};
@@ -122,6 +123,25 @@ impl affine_group::sealed::Affine for LineGroup {
 
     fn affine_of(setting: Setting<Self>) -> &'static AffineSetting<1> {
         &setting.key.entry().affine
+    }
+
+    /// The asymmetric unit as D. B. Litvin, _Magnetic Space Groups_ (2007), Table 3-1D, prints it
+    /// (convention data): `p1` 0 ≤ x ≤ 1, `pm` 0 ≤ x ≤ 1/2.
+    fn asymmetric_unit_of(setting: Setting<Self>) -> AsymmetricUnit<1> {
+        let (a, c) = match setting.key {
+            LineGroup::P1 => (1, 1),
+            LineGroup::Pm => (2, 1),
+        };
+        AsymmetricUnit::new(Box::new([
+            Inequality {
+                coefficients: [-1],
+                bound: 0,
+            },
+            Inequality {
+                coefficients: [a],
+                bound: c,
+            },
+        ]))
     }
 
     /// The rules give the letters: `0` before `1/2`.

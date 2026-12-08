@@ -15,7 +15,7 @@ pub(crate) mod residual;
 mod symmetry_elements;
 pub(crate) mod wyckoff;
 
-pub use asymmetric_unit::{AsymmetricUnit, Inequality};
+pub use asymmetric_unit::{AsymmetricUnit, Facet, Inequality};
 pub use descriptions::{
     AffineOperationDescription, AffineOperationKind, DirectionElements, OperationDescription,
     OperationKind, Sense, SymmetryPosition,

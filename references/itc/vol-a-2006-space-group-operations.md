@@ -1,18 +1,23 @@
-# ITA space-group tables: the positions and the symmetry operations of four space groups
+# ITA space-group tables: the asymmetric units, the positions and the symmetry operations of four space groups
 
 Source: _International Tables for Crystallography_, Vol. A, 5th edition (2006), ed. Th. Hahn, Part 7
 (space-group tables), for each of the space groups No. 62 Pnma, No. 136 P4_2/mnm, No. 194 P6_3/mmc
-and No. 230 Ia-3d: the line "Origin" and the block "Symmetry operations" of the first page of the
-group, and the block "Positions" of the facing page: its first row (the general position, its
-coordinate triplets (1), (2), …) and its special positions. The printed page of each block is
-given with it. Each of the four groups is printed in one origin choice only. For Ia-3d the general position is the one printed,
+and No. 230 Ia-3d: the line "Origin", the block "Asymmetric unit" (with its list "Vertices" where
+printed) and the block "Symmetry operations" of the first page of the group, and the block
+"Positions" of the facing page: its first row (the general position, its coordinate triplets (1),
+(2), …) and its special positions. The printed page of each block is given with it. Each of the
+four groups is printed in one origin choice only. For Ia-3d the general position is the one printed,
 the coordinate triplets of the (0,0,0)+ set (the (1/2,1/2,1/2)+ set is printed only as the
 centring vector in the head of the block); its symmetry operations are printed on p. 715, the page
 that continues the group from p. 717, in a block "For (0,0,0)+ set" and a block
 "For (1/2,1/2,1/2)+ set". Transcribed 2026-12-07 from the page images; every entry checked
 against print, overbars and fractions included, and a second time against a fresh render. The
 special positions were transcribed 2026-12-08 from the text of the pages and checked against their
-images; for Ia-3d they are the coordinates of the (0,0,0)+ set.
+images; for Ia-3d they are the coordinates of the (0,0,0)+ set. The asymmetric units (with
+"Vertices" for P6_3/mmc and Ia-3d, the two groups for which print lists them) were transcribed
+2026-12-08 from the page images, every inequality and every vertex checked a second time against
+a fresh render at another resolution; the vertices of the polytope that the transcribed
+inequalities bound, computed exactly, are the printed vertices.
 
 Symbols as defined in ITA § 11.1.2, pp. 810–811: `n+` / `n-` is a rotation by +360°/n / −360°/n,
 positive (counter-clockwise) when viewed along the axis in the direction of decreasing values of the
@@ -34,11 +39,17 @@ Coordinates are written as printed, terms in printed order, without spaces. A sp
 one line: multiplicity and Wyckoff letter (`4c`), the oriented site-symmetry symbol without the
 spaces of print (`.m.` for `. m .`, `-4..` for `4̄ . .`), then its coordinate triplets in printed
 order (row by row), separated by `; `. In an origin line the positions of a site-symmetry symbol
-are separated by a space (`1 2_1 1` for print `12₁1`, `m m m` for `mmm`).
+are separated by a space (`1 2_1 1` for print `12₁1`, `m m m` for `mmm`). An asymmetric unit is
+written as in the transcription of the plane groups: `<=` for ≤, its inequalities in printed
+order separated by `; `, with spaces between terms (`y <= min(1 - x, 2x)`); every minus sign in
+it is printed as such, none as an overbar (`max(x, -x, y, -y) <= z`). Its vertices are
+coordinate triplets in printed order (row by row), separated by `; `.
 
 ## 62 — Pnma, pp. 298–299 (origin: the only one printed)
 
 Origin (p. 298): Origin at -1 on 1 2_1 1
+
+Asymmetric unit (p. 298): 0 <= x <= 1/2; 0 <= y <= 1/4; 0 <= z <= 1
 
 General position (p. 299):
 
@@ -71,6 +82,8 @@ Symmetry operations (p. 298):
 ## 136 — P4_2/mnm, pp. 468–469 (origin: the only one printed)
 
 Origin (p. 468): Origin at centre (m m m) at 2/m 1 2/m
+
+Asymmetric unit (p. 468): 0 <= x <= 1/2; 0 <= y <= 1/2; 0 <= z <= 1/2; x <= y
 
 General position (p. 469):
 
@@ -126,6 +139,10 @@ Symmetry operations (p. 468):
 ## 194 — P6_3/mmc, pp. 600–601 (origin: the only one printed)
 
 Origin (p. 600): Origin at centre (-3 m 1) at -3 2/m c
+
+Asymmetric unit (p. 600): 0 <= x <= 2/3; 0 <= y <= 2/3; 0 <= z <= 1/4; x <= 2y; y <= min(1 - x, 2x)
+
+Vertices (p. 600): 0,0,0; 2/3,1/3,0; 1/3,2/3,0; 0,0,1/4; 2/3,1/3,1/4; 1/3,2/3,1/4
 
 General position (p. 601):
 
@@ -198,6 +215,10 @@ Symmetry operations (p. 600):
 ## 230 — Ia-3d, pp. 715–717 (origin: the only one printed)
 
 Origin (p. 716): Origin at centre (-3)
+
+Asymmetric unit (p. 716): -1/8 <= x <= 1/8; -1/8 <= y <= 1/8; 0 <= z <= 1/4; max(x, -x, y, -y) <= z
+
+Vertices (p. 716): 0,0,0; 1/8,1/8,1/8; -1/8,1/8,1/8; -1/8,-1/8,1/8; 1/8,-1/8,1/8; 1/8,1/8,1/4; -1/8,1/8,1/4; -1/8,-1/8,1/4; 1/8,-1/8,1/4
 
 General position (p. 717), coordinates of the (0,0,0)+ set:
 
