@@ -1,16 +1,18 @@
-# ITA space-group tables: the general position and the symmetry operations of four space groups
+# ITA space-group tables: the positions and the symmetry operations of four space groups
 
 Source: _International Tables for Crystallography_, Vol. A, 5th edition (2006), ed. Th. Hahn, Part 7
 (space-group tables), for each of the space groups No. 62 Pnma, No. 136 P4_2/mnm, No. 194 P6_3/mmc
 and No. 230 Ia-3d: the line "Origin" and the block "Symmetry operations" of the first page of the
-group, and the first row of the block "Positions" (the general position, its coordinate triplets
-(1), (2), …) of the facing page. The printed page of each block is given with it. Each of the four
-groups is printed in one origin choice only. For Ia-3d the general position is the one printed,
+group, and the block "Positions" of the facing page: its first row (the general position, its
+coordinate triplets (1), (2), …) and its special positions. The printed page of each block is
+given with it. Each of the four groups is printed in one origin choice only. For Ia-3d the general position is the one printed,
 the coordinate triplets of the (0,0,0)+ set (the (1/2,1/2,1/2)+ set is printed only as the
 centring vector in the head of the block); its symmetry operations are printed on p. 715, the page
 that continues the group from p. 717, in a block "For (0,0,0)+ set" and a block
 "For (1/2,1/2,1/2)+ set". Transcribed 2026-12-07 from the page images; every entry checked
-against print, overbars and fractions included, and a second time against a fresh render.
+against print, overbars and fractions included, and a second time against a fresh render. The
+special positions were transcribed 2026-12-08 from the text of the pages and checked against their
+images; for Ia-3d they are the coordinates of the (0,0,0)+ set.
 
 Symbols as defined in ITA § 11.1.2, pp. 810–811: `n+` / `n-` is a rotation by +360°/n / −360°/n,
 positive (counter-clockwise) when viewed along the axis in the direction of decreasing values of the
@@ -28,8 +30,11 @@ of a Hermann–Mauguin symbol is written after `_` (`P4_2/mnm`, `2_1`); a screw 
 parentheses directly after its symbol, as printed (`4+(0,0,1/2)`, `n(1/2,0,1/2)`, `2(0,1/2,0)`);
 a pure translation `t(1/2,1/2,1/2)`. Each line of operations is `(n) symbol location`, the
 location as printed (axis or plane; for a rotoinversion also the inversion point after `; `).
-Coordinates are written as printed, terms in printed order, without spaces. In an origin line the
-positions of a site-symmetry symbol are separated by a space (`1 2_1 1` for print `12₁1`, `m m m` for `mmm`).
+Coordinates are written as printed, terms in printed order, without spaces. A special position is
+one line: multiplicity and Wyckoff letter (`4c`), the oriented site-symmetry symbol without the
+spaces of print (`.m.` for `. m .`, `-4..` for `4̄ . .`), then its coordinate triplets in printed
+order (row by row), separated by `; `. In an origin line the positions of a site-symmetry symbol
+are separated by a space (`1 2_1 1` for print `12₁1`, `m m m` for `mmm`).
 
 ## 62 — Pnma, pp. 298–299 (origin: the only one printed)
 
@@ -45,6 +50,12 @@ General position (p. 299):
 (6) x+1/2,y,-z+1/2
 (7) x,-y+1/2,z
 (8) -x+1/2,y+1/2,z+1/2
+
+Special positions (p. 299):
+
+4c .m. x,1/4,z; -x+1/2,3/4,z+1/2; -x,3/4,-z; x+1/2,1/4,-z+1/2
+4b -1 0,0,1/2; 1/2,0,0; 0,1/2,1/2; 1/2,1/2,0
+4a -1 0,0,0; 1/2,0,1/2; 0,1/2,0; 1/2,1/2,1/2
 
 Symmetry operations (p. 298):
 
@@ -79,6 +90,19 @@ General position (p. 469):
 (14) -x+1/2,y+1/2,z+1/2
 (15) -y,-x,z
 (16) y,x,z
+
+Special positions (p. 469):
+
+8j ..m x,x,z; -x,-x,z; -x+1/2,x+1/2,z+1/2; x+1/2,-x+1/2,z+1/2; -x+1/2,x+1/2,-z+1/2; x+1/2,-x+1/2,-z+1/2; x,x,-z; -x,-x,-z
+8i m.. x,y,0; -x,-y,0; -y+1/2,x+1/2,1/2; y+1/2,-x+1/2,1/2; -x+1/2,y+1/2,1/2; x+1/2,-y+1/2,1/2; y,x,0; -y,-x,0
+8h 2.. 0,1/2,z; 0,1/2,z+1/2; 1/2,0,-z+1/2; 1/2,0,-z; 0,1/2,-z; 0,1/2,-z+1/2; 1/2,0,z+1/2; 1/2,0,z
+4g m.2m x,-x,0; -x,x,0; x+1/2,x+1/2,1/2; -x+1/2,-x+1/2,1/2
+4f m.2m x,x,0; -x,-x,0; -x+1/2,x+1/2,1/2; x+1/2,-x+1/2,1/2
+4e 2.mm 0,0,z; 1/2,1/2,z+1/2; 1/2,1/2,-z+1/2; 0,0,-z
+4d -4.. 0,1/2,1/4; 0,1/2,3/4; 1/2,0,1/4; 1/2,0,3/4
+4c 2/m.. 0,1/2,0; 0,1/2,1/2; 1/2,0,1/2; 1/2,0,0
+2b m.mm 0,0,1/2; 1/2,1/2,0
+2a m.mm 0,0,0; 1/2,1/2,1/2
 
 Symmetry operations (p. 468):
 
@@ -129,6 +153,20 @@ General position (p. 601):
 (22) y,x,z+1/2
 (23) x-y,-y,z+1/2
 (24) -x,-x+y,z+1/2
+
+Special positions (p. 601):
+
+12k .m. x,2x,z; -2x,-x,z; x,-x,z; -x,-2x,z+1/2; 2x,x,z+1/2; -x,x,z+1/2; 2x,x,-z; -x,-2x,-z; -x,x,-z; -2x,-x,-z+1/2; x,2x,-z+1/2; x,-x,-z+1/2
+12j m.. x,y,1/4; -y,x-y,1/4; -x+y,-x,1/4; -x,-y,3/4; y,-x+y,3/4; x-y,x,3/4; y,x,3/4; x-y,-y,3/4; -x,-x+y,3/4; -y,-x,1/4; -x+y,y,1/4; x,x-y,1/4
+12i .2. x,0,0; 0,x,0; -x,-x,0; -x,0,1/2; 0,-x,1/2; x,x,1/2; -x,0,0; 0,-x,0; x,x,0; x,0,1/2; 0,x,1/2; -x,-x,1/2
+6h mm2 x,2x,1/4; -2x,-x,1/4; x,-x,1/4; -x,-2x,3/4; 2x,x,3/4; -x,x,3/4
+6g .2/m. 1/2,0,0; 0,1/2,0; 1/2,1/2,0; 1/2,0,1/2; 0,1/2,1/2; 1/2,1/2,1/2
+4f 3m. 1/3,2/3,z; 2/3,1/3,z+1/2; 2/3,1/3,-z; 1/3,2/3,-z+1/2
+4e 3m. 0,0,z; 0,0,z+1/2; 0,0,-z; 0,0,-z+1/2
+2d -6m2 1/3,2/3,3/4; 2/3,1/3,1/4
+2c -6m2 1/3,2/3,1/4; 2/3,1/3,3/4
+2b -6m2 0,0,1/4; 0,0,3/4
+2a -3m. 0,0,0; 0,0,1/2
 
 Symmetry operations (p. 600):
 
@@ -211,6 +249,16 @@ General position (p. 717), coordinates of the (0,0,0)+ set:
 (46) -z+3/4,y+3/4,-x+1/4
 (47) z+3/4,-y+1/4,-x+3/4
 (48) z+1/4,y+1/4,x+1/4
+
+Special positions (p. 717), coordinates of the (0,0,0)+ set:
+
+48g ..2 1/8,y,-y+1/4; 3/8,-y,-y+3/4; 7/8,y+1/2,y+1/4; 5/8,-y+1/2,y+3/4; -y+1/4,1/8,y; -y+3/4,3/8,-y; y+1/4,7/8,y+1/2; y+3/4,5/8,-y+1/2; y,-y+1/4,1/8; -y,-y+3/4,3/8; y+1/2,y+1/4,7/8; -y+1/2,y+3/4,5/8; 7/8,-y,y+3/4; 5/8,y,y+1/4; 1/8,-y+1/2,-y+3/4; 3/8,y+1/2,-y+1/4; y+3/4,7/8,-y; y+1/4,5/8,y; -y+3/4,1/8,-y+1/2; -y+1/4,3/8,y+1/2; -y,y+3/4,7/8; y,y+1/4,5/8; -y+1/2,-y+3/4,1/8; y+1/2,-y+1/4,3/8
+48f 2.. x,0,1/4; -x+1/2,0,3/4; 1/4,x,0; 3/4,-x+1/2,0; 0,1/4,x; 0,3/4,-x+1/2; 3/4,x+1/4,0; 3/4,-x+3/4,1/2; x+3/4,1/2,1/4; -x+1/4,0,1/4; 0,1/4,-x+1/4; 1/2,1/4,x+3/4; -x,0,3/4; x+1/2,0,1/4; 3/4,-x,0; 1/4,x+1/2,0; 0,3/4,-x; 0,1/4,x+1/2; 1/4,-x+3/4,0; 1/4,x+1/4,1/2; -x+1/4,1/2,3/4; x+3/4,0,3/4; 0,3/4,x+3/4; 1/2,3/4,-x+1/4
+32e .3. x,x,x; -x+1/2,-x,x+1/2; -x,x+1/2,-x+1/2; x+1/2,-x+1/2,-x; x+3/4,x+1/4,-x+1/4; -x+3/4,-x+3/4,-x+3/4; x+1/4,-x+1/4,x+3/4; -x+1/4,x+3/4,x+1/4; -x,-x,-x; x+1/2,x,-x+1/2; x,-x+1/2,x+1/2; -x+1/2,x+1/2,x; -x+1/4,-x+3/4,x+3/4; x+1/4,x+1/4,x+1/4; -x+3/4,x+3/4,-x+1/4; x+3/4,-x+1/4,-x+3/4
+24d -4.. 3/8,0,1/4; 1/8,0,3/4; 1/4,3/8,0; 3/4,1/8,0; 0,1/4,3/8; 0,3/4,1/8; 3/4,5/8,0; 3/4,3/8,1/2; 1/8,1/2,1/4; 7/8,0,1/4; 0,1/4,7/8; 1/2,1/4,1/8
+24c 2.22 1/8,0,1/4; 3/8,0,3/4; 1/4,1/8,0; 3/4,3/8,0; 0,1/4,1/8; 0,3/4,3/8; 7/8,0,3/4; 5/8,0,1/4; 3/4,7/8,0; 1/4,5/8,0; 0,3/4,7/8; 0,1/4,5/8
+16b .32 1/8,1/8,1/8; 3/8,7/8,5/8; 7/8,5/8,3/8; 5/8,3/8,7/8; 7/8,7/8,7/8; 5/8,1/8,3/8; 1/8,3/8,5/8; 3/8,5/8,1/8
+16a .-3. 0,0,0; 1/2,0,1/2; 0,1/2,1/2; 1/2,1/2,0; 3/4,1/4,1/4; 3/4,3/4,3/4; 1/4,1/4,3/4; 1/4,3/4,1/4
 
 Symmetry operations (p. 715), for (0,0,0)+ set:
 

@@ -7,12 +7,15 @@
 //! between 0 and N, that are the fixed space of their stabiliser, V = Fix(Stab(V)); multiplicity,
 //! oriented site-symmetry symbol, coordinates and first face (edge) follow from them. What a family
 //! decides, its symmetry directions and the choices of ITA that follow no rule, the family gives
-//! as data ([`family::Positions`]; `docs/conventions.md`, "Site symmetry and Wyckoff positions of
+//! as data ([`Family`]; `docs/conventions.md`, "Site symmetry and Wyckoff positions of
 //! the point groups"). The point at the origin (letter o) is not a direction and is left out.
 
 use std::convert::Infallible;
 
+use super::classification::classify;
+use super::elements::{Element, direction};
 use super::orbits::Direction;
+use super::orbits::family::{Listed, Located};
 use crate::catalogue::{Cache, PointGroupKey, Setting};
 use crate::error::Result;
 use crate::group::{Group, PointLaw, action};
@@ -20,11 +23,12 @@ use crate::lattice::indices::{MillerValues, SymbolicIndices};
 use crate::lattice::{Coordinates, Hkl, Uvw};
 use crate::math::normal_form::{nullspace, primitive_echelon};
 use crate::math::{Matrix, Vector};
+use crate::notation::symbols::{origin, position};
 use crate::op::{NonMagnetic, PointOp, TimeReversal};
 
-pub(crate) mod plane;
+pub(crate) mod affine;
 
-pub use plane::AffineWyckoffPosition;
+pub use affine::AffineWyckoffPosition;
 
 /// One Wyckoff position of a point group for directions: of a crystal class as ITA 2016 Table
 /// 3.2.3.2 (pp. 745–769) prints it; in the plane (`N` = 2), of a plane point group for the
@@ -113,42 +117,48 @@ pub(crate) trait Family<const N: usize>: PointGroupKey<Operation = PointOp<N>> {
     fn cache() -> &'static Cache<Self, Box<[Box<[WyckoffPosition<N>]>]>>;
 }
 
-pub(crate) mod family {
-    use super::{Family, WyckoffPosition, conjugate_position, positions};
-    use crate::catalogue::{PointGroupKey, Setting};
-    use crate::op::PointOp;
+/// The Wyckoff positions of a setting of a family of point groups, computed once per group.
+pub(crate) fn positions_of<K: Family<N>, const N: usize>(
+    setting: Setting<K>,
+) -> &'static [WyckoffPosition<N>] {
+    let all = K::cache().get(setting.key(), |key| {
+        let conventions = K::conventions();
+        K::settings_of(key)
+            .iter()
+            .map(|&s| positions(s, &conventions))
+            .collect()
+    });
+    &all[setting.index() - 1]
+}
 
-    /// The families of point groups whose settings have Wyckoff positions for directions, in
-    /// dimension N: the crystal classes and the plane point groups.
-    pub trait Positions<const N: usize>: PointGroupKey<Operation = PointOp<N>> {
-        /// The positions of a setting.
-        fn positions_of(setting: Setting<Self>) -> &'static [WyckoffPosition<N>];
+/// The position of a setting whose site symmetry is conjugate to `site`.
+///
+/// # Panics
+///
+/// Where none is, a fault of the crate: every site symmetry of a point group is that of one of
+/// its positions.
+pub(crate) fn conjugate_of<K: Family<N>, const N: usize>(
+    setting: Setting<K>,
+    site: &[usize],
+) -> &'static WyckoffPosition<N> {
+    conjugate_position(K::group(setting), site, positions_of(setting))
+        .expect("every site symmetry of a point group is that of one of its positions")
+}
 
-        /// The position of a setting whose site symmetry is conjugate to `site`.
-        fn conjugate_of(
-            setting: Setting<Self>,
-            site: &[usize],
-        ) -> Option<&'static WyckoffPosition<N>>;
+impl<K: Family<N>, D: Direction<N>, const N: usize> Located<K, D> for PointOp<N> {
+    type Position = WyckoffPosition<N>;
+
+    fn wyckoff_position_of(setting: Setting<K>, direction: D) -> Result<&'static Self::Position> {
+        let site = setting.site_symmetry(direction)?.operations;
+        Ok(conjugate_of(setting, &site))
     }
+}
 
-    impl<K: Family<N>, const N: usize> Positions<N> for K {
-        fn positions_of(setting: Setting<Self>) -> &'static [WyckoffPosition<N>] {
-            let all = K::cache().get(setting.key(), |key| {
-                let conventions = K::conventions();
-                K::settings_of(key)
-                    .iter()
-                    .map(|&s| positions(s, &conventions))
-                    .collect()
-            });
-            &all[setting.index() - 1]
-        }
+impl<K: Family<N>, const N: usize> Listed<K> for PointOp<N> {
+    type Position = WyckoffPosition<N>;
 
-        fn conjugate_of(
-            setting: Setting<Self>,
-            site: &[usize],
-        ) -> Option<&'static WyckoffPosition<N>> {
-            conjugate_position(K::group(setting), site, Self::positions_of(setting))
-        }
+    fn wyckoff_positions_of(setting: Setting<K>) -> &'static [Self::Position] {
+        positions_of(setting)
     }
 }
 
@@ -157,12 +167,26 @@ pub(crate) mod family {
 pub(crate) enum Symbol<const N: usize> {
     /// One position per set of symmetry directions of the lattice, in their order (ITA 2016
     /// Table 2.1.3.1, p. 151), after the rotation point where `rotation_point` (in the plane).
+    /// `set_order` orders the characters of a set.
     Oriented {
         rotation_point: bool,
         directions: &'static [&'static [Uvw<N>]],
+        set_order: SetOrder,
     },
     /// `2` or `m`, not oriented: a monoclinic group.
     Unoriented,
+}
+
+/// The order of the characters of a set of symmetry directions that holds more than one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SetOrder {
+    /// In the order of the directions of the set: the point groups, as ITA 2016 Table 3.2.3.2
+    /// prints them (`m.m2` for the direction [110] of 4/mmm, p. 752).
+    Directions,
+    /// As a point-group symbol writes them, by [`entry_rank`]: the groups with translations, as
+    /// the space-group tables print them (`m.2m` for both orientations of mm2 in 4/mmm, ITA 2016
+    /// § 2.1.3.12, p. 163).
+    Kind,
 }
 
 /// What a family decides of a setting for the computation of its positions.
@@ -427,52 +451,130 @@ pub(super) fn format_face<const N: usize>(basis: &[[i64; N]], bravais_miller: bo
     out.join(",")
 }
 
-/// det W.
-fn det<const N: usize>(w: &[[i64; N]; N]) -> i64 {
-    Matrix::new(*w)
-        .det()
-        .expect("an operation of a point group has determinant ±1")
+/// The elements of the matrices of a site group, without time reversal.
+fn site_elements<const N: usize>(site: &[[[i64; N]; N]]) -> Vec<Element<N>> {
+    site.iter()
+        .map(|w| Element {
+            class: classify(&Matrix::new(*w)).expect(SMALL),
+            reversed: false,
+        })
+        .collect()
 }
 
-/// The character of a symmetry direction in an oriented symbol: the order of the rotations about
-/// it in the site group, `m` for a reflection that reverses it, or none.
-fn direction_character<const N: usize>(site: &[[[i64; N]; N]], d: [i64; N]) -> String {
-    let Ok(rotations) = action::stabiliser(site, |w| {
-        Ok::<_, Infallible>(det(w) == 1 && apply(w, d) == d)
-    });
-    let n = rotations.len();
-    if n >= 2 {
-        n.to_string()
-    } else if site
+/// The order of the group the matrices of a site group generate, at most `bound`, its order.
+fn generated_order<const N: usize>(generators: &[[[i64; N]; N]], bound: usize) -> usize {
+    let generators: Vec<PointOp<N>> = generators
         .iter()
-        .any(|w| det(w) == -1 && apply(w, d) == d.map(|x| -x))
-    {
-        "m".to_string()
-    } else {
-        String::new()
-    }
+        .map(|w| PointOp::new(Matrix::new(*w), (), NonMagnetic).expect(SMALL))
+        .collect();
+    Group::from_generators(PointLaw::default(), &generators, bound)
+        .expect("the elements of a site group generate a subgroup of it")
+        .order()
 }
 
-/// The oriented site-symmetry symbol of a site group.
+/// The n of the entries `n/m` that the short symbol of a site group writes `m`: 2, and 4 where
+/// the site group is cubic, with threefold rotations about more than one axis (ITA 2016
+/// § 2.1.3.4, pp. 151–152; `4/mm.m` but `m-3m`, ITA 2006 Pm3̄m 3c and 1a).
+fn short_mirrors<const N: usize>(elements: &[Element<N>]) -> &'static [u32] {
+    let threefold = elements
+        .iter()
+        .filter(|e| e.proper() && e.order() == 3)
+        .count();
+    if threefold > 2 { &[2, 4] } else { &[2] }
+}
+
+/// The symbol of a site group that is not oriented, of a monoclinic group: the entry along its
+/// axis (`2`, `m`, `2/m`), `-1` for the inversion alone.
+fn unoriented<const N: usize>(elements: &[Element<N>]) -> String {
+    elements
+        .iter()
+        .find_map(Element::axis)
+        .map_or_else(|| origin(elements), |d| position(elements, d))
+}
+
+/// The order of the characters within a set of symmetry directions: by descending n (2 for `m`),
+/// then a rotation `n`, `n/m`, a rotoinversion `-n`, a reflection `m`.
+fn entry_rank(entry: &str) -> (std::cmp::Reverse<u32>, u8) {
+    let digits: String = entry.chars().filter(char::is_ascii_digit).take(1).collect();
+    let n = digits.parse().unwrap_or(2);
+    let kind = if entry == "m" {
+        3
+    } else if entry.starts_with('-') {
+        2
+    } else {
+        u8::from(entry.contains('/'))
+    };
+    (std::cmp::Reverse(n), kind)
+}
+
+/// The oriented site-symmetry symbol of a site group: in the plane its rotation first; per set of
+/// symmetry directions the entries of a full symbol along each orbit of its directions under the
+/// site group (`m`, `2`, `-4`, `2/m`), `1`s left out, in the [`SetOrder`] of the family, a dot for
+/// a set without one; an entry `n/m` written `m` where the short symbol of the site group writes
+/// it so ([`short_mirrors`]) and the elements the symbol then names generate the site group
+/// (`m.mm`, but `2/m..` and `4/mm.m`); `-1` for the inversion alone.
 pub(crate) fn oriented_symbol<const N: usize>(symbol: Symbol<N>, site: &[[[i64; N]; N]]) -> String {
     if site.len() == 1 {
         return "1".to_string();
     }
-    let (rotation_point, directions) = match symbol {
-        Symbol::Unoriented => {
-            let identity: [[i64; N]; N] =
-                std::array::from_fn(|i| std::array::from_fn(|j| i64::from(i == j)));
-            let w = site
-                .iter()
-                .find(|w| **w != identity)
-                .expect("a site group of order 2");
-            return if det(w) == 1 { "2" } else { "m" }.to_string();
-        }
+    let elements = site_elements(site);
+    let (rotation_point, directions, set_order) = match symbol {
+        Symbol::Unoriented => return unoriented(&elements),
         Symbol::Oriented {
             rotation_point,
             directions,
-        } => (rotation_point, directions),
+            set_order,
+        } => (rotation_point, directions, set_order),
     };
+    // Per set, the entries other than `1` with their directions: one per orbit of the lines of
+    // the set under the site group.
+    let mut sets: Vec<Vec<([i64; N], String)>> = Vec::new();
+    for set in directions {
+        let mut seen: Vec<Vectors<N>> = Vec::new();
+        let mut entries = Vec::new();
+        for d in set.iter().map(|d| d.0) {
+            if seen.contains(&key(&[d])) {
+                continue;
+            }
+            seen.extend(orbit(site, &[d], apply));
+            let axis = direction(d);
+            let entry = position(&elements, axis);
+            if entry != "1" {
+                entries.push((axis, entry));
+            }
+        }
+        sets.push(entries);
+    }
+    let short_mirrors = short_mirrors(&elements);
+    let shortened: Vec<Vec<([i64; N], String)>> = sets
+        .iter()
+        .map(|entries| {
+            entries
+                .iter()
+                .map(|(d, e)| {
+                    let short = short_mirrors.iter().any(|n| *e == format!("{n}/m"));
+                    (*d, if short { "m".to_string() } else { e.clone() })
+                })
+                .collect()
+        })
+        .collect();
+    if shortened != sets {
+        // The elements the short symbol names: along an entry `m` the reflections, along
+        // another every element.
+        let named: Vec<[[i64; N]; N]> = elements
+            .iter()
+            .zip(site)
+            .filter(|(e, _)| {
+                shortened.iter().flatten().any(|(d, entry)| {
+                    e.axis() == Some(*d) && (entry != "m" || (!e.proper() && e.order() == 2))
+                })
+            })
+            .map(|(_, w)| *w)
+            .collect();
+        if generated_order(&named, site.len()) == site.len() {
+            sets = shortened;
+        }
+    }
     let mut symbol = String::new();
     if rotation_point {
         // The rotations about the point: a rotation of the plane fixes no direction but the zero.
@@ -483,20 +585,28 @@ pub(crate) fn oriented_symbol<const N: usize>(symbol: Symbol<N>, site: &[[[i64; 
             ".".to_string()
         });
     }
-    let parallel = |a: [i64; N], b: [i64; N]| key(&[a]) == key(&[b]);
-    for set in directions {
-        let mut seen: Vectors<N> = Vec::new();
-        let mut chars = String::new();
-        for d in set.iter().map(|d| d.0) {
-            if seen.iter().any(|&x| parallel(x, d)) {
-                continue;
-            }
-            seen.extend(site.iter().map(|w| apply(w, d)));
-            chars.push_str(&direction_character(site, d));
+    for entries in &mut sets {
+        if entries.is_empty() {
+            symbol.push('.');
         }
-        symbol.push_str(if chars.is_empty() { "." } else { &chars });
+        if set_order == SetOrder::Kind {
+            entries.sort_by_key(|(_, e)| entry_rank(e));
+        }
+        for (_, e) in entries.iter() {
+            symbol.push_str(e);
+        }
+    }
+    if symbol.chars().all(|c| c == '.') {
+        return origin(&elements);
     }
     symbol
+}
+
+/// det W.
+fn det<const N: usize>(w: &[[i64; N]; N]) -> i64 {
+    Matrix::new(*w)
+        .det()
+        .expect("an operation of a point group has determinant ±1")
 }
 
 /// A special position: the orbit of a subspace through the origin.
@@ -749,55 +859,6 @@ where
         }
     })
     .collect()
-}
-
-impl<K: PointGroupKey> Setting<K> {
-    /// The Wyckoff positions for directions of a point group without time reversal: of a crystal
-    /// class as ITA 2016 Table 3.2.3.2 (pp. 745–769) prints them, of a plane point group as Table
-    /// 3.2.3.1 (pp. 742–744) prints them. General position first, then by descending letter;
-    /// letters by multiplicity ascending, then fewer free parameters, then the convention data
-    /// where neither decides. The point at the origin, not a direction, is left out. A setting ITA
-    /// does not print (`mm2` settings 2 and 3, monoclinic unique axis a) has the positions of the
-    /// setting it is derived from carried into its frame, each with the letter it has there.
-    ///
-    /// ```
-    /// use symcrys_next::plane_point_groups::PlanePointGroup;
-    ///
-    /// let positions = PlanePointGroup::_4Mm.default_setting().wyckoff_positions();
-    /// let b = &positions[1];
-    /// assert_eq!((b.letter(), b.multiplicity(), b.site_symmetry()), ('b', 4, "..m"));
-    /// assert_eq!(b.coordinates()[0].to_string(), "x,x");
-    /// assert_eq!(b.miller_indices().to_string(), "1,1");
-    /// ```
-    #[must_use]
-    pub fn wyckoff_positions<const N: usize>(self) -> &'static [WyckoffPosition<N>]
-    where
-        K: family::Positions<N>,
-    {
-        K::positions_of(self)
-    }
-
-    /// The Wyckoff position of a lattice direction or a face (an edge in the plane): the one whose
-    /// first face has a site symmetry conjugate to that of the direction, decided exactly.
-    ///
-    /// # Errors
-    ///
-    /// As [`site_symmetry`](Self::site_symmetry).
-    ///
-    /// # Panics
-    ///
-    /// Where a site symmetry is that of no position, a fault of the crate.
-    pub fn wyckoff_position<const N: usize, D: Direction<N>>(
-        self,
-        direction: D,
-    ) -> Result<&'static WyckoffPosition<N>>
-    where
-        K: family::Positions<N>,
-    {
-        let site = self.site_symmetry(direction)?.operations;
-        Ok(K::conjugate_of(self, &site)
-            .expect("every site symmetry of a point group is that of one of its positions"))
-    }
 }
 
 /// The position among `positions` whose site symmetry, the operations that fix its first face or

@@ -1,10 +1,20 @@
 //! The site symmetry, orbit and Wyckoff position of a point fit together, exactly and in floating
 //! point, and bad input is refused.
 
-use crate::catalogue::{CatalogueKey, PlaneGroup};
+use super::sealed::{Of, Point as _};
+use crate::analysis::elements::fixed::tests::space_groups;
+use crate::analysis::wyckoff::affine::AffineConventions;
+use crate::analysis::wyckoff::affine::tests::{SYSTEMS, printed_special_positions};
+use crate::analysis::wyckoff::{SetOrder, Symbol};
+use crate::catalogue::affine_group::AffineSetting;
+use crate::catalogue::{CatalogueKey, LineGroup, PlaneGroup};
 use crate::error::Error;
+use crate::group::translations::TranslationLattice;
+use crate::group::{AffineLaw, Group, PointGroupMap};
+use crate::lattice::Coordinates;
 use crate::math::{Rational, Vector};
 use crate::tolerances::{Points, Tolerance};
+use std::sync::OnceLock;
 
 fn r(n: i64, d: i64) -> Rational {
     Rational::new(n, d).unwrap()
@@ -402,6 +412,123 @@ fn a_point_of_a_setting_written_as_0_where_its_coordinate_rounds_to_1_has_the_tr
                     "{group} {y} operation {i}: {moved:?} for {:?}",
                     site.point
                 );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_points_of_the_line_groups_have_the_positions_printed() {
+    // ITA 2016 § 2.1.3.16, p. 172: p1 has the general position x alone; pm the general
+    // position x, -x and the special positions 0 and 1/2 with site symmetry m.
+    let p1 = LineGroup::P1.default_setting();
+    let third = Vector::new([r(1, 3)]);
+    let position = p1.wyckoff_position(third).unwrap();
+    assert_eq!(
+        (position.multiplicity(), position.site_symmetry()),
+        (1, "1")
+    );
+    assert_eq!(p1.orbit(third).unwrap().len(), 1);
+    let pm = LineGroup::Pm.default_setting();
+    for (x, multiplicity, site) in [(r(0, 1), 1, "m"), (r(1, 2), 1, "m"), (r(1, 3), 2, "1")] {
+        let point = Vector::new([x]);
+        let position = pm.wyckoff_position(point).unwrap();
+        assert_eq!(
+            (position.multiplicity(), position.site_symmetry()),
+            (multiplicity, site),
+            "{x}"
+        );
+        let symmetry = pm.site_symmetry(point).unwrap();
+        assert_eq!(symmetry.multiplicity, multiplicity, "{x}");
+        let mut images: Vec<Rational> = pm
+            .orbit(point)
+            .unwrap()
+            .iter()
+            .map(|e| e.image[0])
+            .collect();
+        images.sort();
+        let mut expected = vec![x, (-x).checked_add(Rational::ONE).unwrap()];
+        expected.retain(|y| *y < Rational::ONE);
+        expected.sort();
+        expected.dedup();
+        assert_eq!(images, expected, "{x}");
+    }
+}
+
+#[test]
+fn the_special_points_of_four_space_groups_have_the_positions_and_orbits_printed() {
+    // ITA 2006, Part 7, pp. 299, 469, 601, 717: each printed special position, its first
+    // coordinates at generic values of the parameters, lies in a position of the multiplicity
+    // and site symbol printed, with the site symmetry of that multiplicity, and its orbit holds
+    // the printed coordinates of the (0,0,0)+ set at the same values.
+    let parameters = [r(1, 17), r(3, 23), r(7, 29)];
+    let at = |text: &str| -> Vector<Rational, 3> {
+        let c: Coordinates<3> = text.parse().unwrap();
+        Vector::new(std::array::from_fn(|i| {
+            (0..3).fold(c.constant[i], |sum, j| {
+                let term = Rational::integer(c.linear.rows()[i][j])
+                    .unwrap()
+                    .checked_mul(parameters[j])
+                    .unwrap();
+                sum.checked_add(term).unwrap()
+            })
+        }))
+    };
+    let modulo = |x: Vector<Rational, 3>| {
+        x.map(|c| {
+            c.checked_sub(Rational::integer(c.floor()).unwrap())
+                .unwrap()
+        })
+    };
+    for ((group, printed), system) in space_groups()
+        .into_iter()
+        .zip(printed_special_positions())
+        .zip(SYSTEMS)
+    {
+        let name = group.heading.clone();
+        let law = AffineLaw::new(TranslationLattice::full());
+        let all = Group::from_elements(law, &group.ops, group.ops.len()).unwrap();
+        let affine: &'static AffineSetting<3> = Box::leak(Box::new(AffineSetting {
+            generators: group.ops.clone().into(),
+            point_group_map: PointGroupMap::of(all.elements()),
+            group: all,
+            centring: group.centring.clone().into(),
+            descriptions: OnceLock::new(),
+            elements: OnceLock::new(),
+            positions: OnceLock::new(),
+        }));
+        let of = Of::from_affine(affine, || AffineConventions {
+            symbol: Symbol::Oriented {
+                rotation_point: false,
+                directions: system.symmetry_directions(false),
+                set_order: SetOrder::Kind,
+            },
+            first: &[],
+        });
+        for (label, site, coordinates) in printed {
+            let multiplicity: usize = label[..label.len() - 1].parse().unwrap();
+            let point = at(&coordinates[0]);
+            let placed = point.locate(of, Tolerance::default()).unwrap();
+            let position = &of.wyckoff_positions()[placed.position];
+            assert_eq!(
+                (position.multiplicity(), position.site_symmetry()),
+                (multiplicity, site.as_str()),
+                "{name} {label}"
+            );
+            assert_eq!(
+                of.group().order() / placed.operations.len(),
+                multiplicity,
+                "{name} {label}"
+            );
+            let orbit: Vec<Vector<Rational, 3>> = point
+                .orbit_in(of, Tolerance::default())
+                .unwrap()
+                .into_iter()
+                .map(|e| e.image)
+                .collect();
+            assert_eq!(orbit.len(), multiplicity, "{name} {label}");
+            for text in &coordinates {
+                assert!(orbit.contains(&modulo(at(text))), "{name} {label} {text}");
             }
         }
     }

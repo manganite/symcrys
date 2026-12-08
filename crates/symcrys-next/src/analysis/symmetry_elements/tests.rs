@@ -2,9 +2,9 @@ use std::fmt::Write;
 
 use super::{SymmetryElement, SymmetryElementKind, elements_in, elements_of, order};
 use crate::analysis::elements::fixed::tests::{
-    printed_vector, r, space_groups, translations_near, whole,
+    fixed_sets, printed_vector, r, space_groups, translations_near, whole,
 };
-use crate::analysis::elements::fixed::{FixedSet, directions, fixed_sets, flat};
+use crate::analysis::elements::fixed::{FixedSet, directions, flat};
 use crate::analysis::orbits::caller::fixing;
 use crate::analysis::{
     AffineOperationDescription, AffineOperationKind, OperationDescription, Sense,

@@ -9,7 +9,7 @@
 //! length, so that an overflow means only that a result does not fit.
 
 use super::AffineOrbitEntry;
-use super::plane::AffineSiteSymmetry;
+use super::points::AffineSiteSymmetry;
 use crate::error::{Error, Result};
 use crate::group::translations::TranslationLattice;
 use crate::group::{AffineGroup, AffineLaw, Group, action};
@@ -103,13 +103,12 @@ pub(super) fn symmetry<const N: usize, P, Q>(
     point: P,
     found: Found<N, Q>,
 ) -> AffineSiteSymmetry<N, P> {
-    AffineSiteSymmetry {
+    AffineSiteSymmetry::new(
         point,
-        multiplicity: group.reduced_operations().len() / found.operations.len(),
-        general: found.operations.len() == 1,
-        operations: found.operations,
-        translations: found.translations,
-    }
+        group.reduced_operations().len(),
+        found.operations,
+        found.translations,
+    )
 }
 
 pub(super) fn integer(n: i64) -> BigFraction {

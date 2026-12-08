@@ -1,0 +1,462 @@
+//! The Wyckoff positions of the groups with translations, in every dimension and for every rank of
+//! the lattice (ITA 2016 § 1.4.4, pp. 62–64, the block "Positions" of the tables, § 2.1.3.11,
+//! p. 162): computed from the operations of the group modulo its lattice and its centring.
+//!
+//! The special positions are the orbits of the fixed sets of the site groups: the flats F with
+//! F = Fix(Stab F) modulo the lattice, found by intersecting, from the whole space on, a flat with
+//! the points fixed by an operation ([`FixedSet::fixed_by`]), so that the points of two or more
+//! elements (a centre on a mirror plane, the point where axes meet) are found as well. The
+//! multiplicity is the order of the group over that of the site symmetry, the operations that fix
+//! the flat pointwise.
+//!
+//! The letters run by increasing multiplicity (ITA 2016 § 1.4.4.2, p. 63), then by increasing
+//! dimension, then by the order key below; ITA states no rule beyond the multiplicity (§ 2.1.4,
+//! p. 173), and a family whose letters this rule does not give brings them as convention data. The
+//! key of a point position is the point of its orbit lowest compared from the first coordinate; that
+//! of a flat position the least key of its flats: its pivots (the coordinates its parameters are
+//! named after), the number of non-zero components of its directions, their largest magnitude, their
+//! number of minus signs, and the constants of its coordinates as written below. The first
+//! representative of a point position is the point of its orbit lowest compared from the last
+//! coordinate, its periodic coordinates taken in (−1/2, 1/2]; that of a flat position the flat of
+//! the least key; where ITA prints another element of the orbit, the family gives it as convention
+//! data.
+//!
+//! A flat is written with each parameter named after its pivot coordinate, the constant 0 there;
+//! its other constants in [0, 1) in the periodic coordinates, as they are in the others. The
+//! coordinates of a position are the images of the first under the operations of the (0,…,0)+ set
+//! in their order, an image left out that repeats one before it modulo the lattice and the centring
+//! (ITA 2016 § 2.1.3.11 (iv), p. 162). `docs/conventions.md`, "Wyckoff positions of the groups with
+//! translations".
+
+use std::convert::Infallible;
+
+use super::{Symbol, oriented_symbol};
+use crate::analysis::elements::fixed::{FixedSet, directions, flat};
+use crate::group::action;
+use crate::group::translations::TranslationLattice;
+use crate::lattice::Coordinates;
+use crate::math::exact;
+use crate::math::{Matrix, Rational, Vector};
+use crate::op::AffineOp;
+
+/// One Wyckoff position of a group with a lattice of translations, as ITA prints it under
+/// "Positions" (ITA 2016 § 2.1.3.11, p. 162): of the plane groups (Chapter 2.2, pp. 176–192), of
+/// the frieze groups (ITC Vol. E Part 2, pp. 32–38) and of the line groups. `N` is the dimension.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[must_use]
+pub struct AffineWyckoffPosition<const N: usize> {
+    letter: char,
+    multiplicity: usize,
+    site_symmetry: Box<str>,
+    coordinates: Box<[Coordinates<N>]>,
+    site_symmetry_operations: Box<[usize]>,
+}
+
+impl<const N: usize> AffineWyckoffPosition<N> {
+    /// ITA's Wyckoff letter.
+    #[must_use]
+    pub fn letter(&self) -> char {
+        self.letter
+    }
+
+    /// The number of equivalent points in the conventional cell, the centring included; for a
+    /// frieze group per period a.
+    #[must_use]
+    pub fn multiplicity(&self) -> usize {
+        self.multiplicity
+    }
+
+    /// The oriented site-symmetry symbol (ITA 2016 § 2.1.3.12, p. 163): in the plane the rotation
+    /// (a dot for none) first; then per set of symmetry directions of the lattice the elements
+    /// along each orbit of its directions under the site group, as a position of a full symbol
+    /// writes them (`m`, `2`, `-4`, `2/m`), a dot if there are none (`2mm.`, `..m`, `2/m..`);
+    /// `n/m` written `m` where the elements the symbol names generate the site group and the
+    /// family's short symbols write it so (`m.mm`); `-1` for a site group of the inversion alone;
+    /// `1` for the general position.
+    #[must_use]
+    pub fn site_symmetry(&self) -> &str {
+        &self.site_symmetry
+    }
+
+    /// The coordinates of the (0,…,0)+ set as ITA writes them (`x,x+1/2`, `1/2,0`, `x,1/4,z`), the
+    /// first the representative: its images under the operations of the (0,…,0)+ set in their
+    /// order, each image once modulo the lattice and the centring, its constant terms in [0, 1) in
+    /// the periodic coordinates (for a frieze group that along a; along b as it is).
+    #[must_use]
+    pub fn coordinates(&self) -> &[Coordinates<N>] {
+        &self.coordinates
+    }
+
+    /// The 0-based indices into the operations of the group of those that fix the first
+    /// coordinates for every value of their parameters, modulo the lattice, ascending.
+    #[must_use]
+    pub fn site_symmetry_operations(&self) -> &[usize] {
+        &self.site_symmetry_operations
+    }
+}
+
+/// What a family decides of the Wyckoff positions of a setting: how its site symmetry is written,
+/// and the first representatives where ITA prints another element of the orbit than the rule
+/// gives (convention data, GUIDE.md §3), as coordinates (`0,1/2`, `x,x,0`).
+#[derive(Debug, Clone, Copy)]
+pub struct AffineConventions<const N: usize> {
+    pub(crate) symbol: Symbol<N>,
+    pub(crate) first: &'static [&'static str],
+}
+
+/// The positions are computed from small exact data.
+const DATA: &str =
+    "the Wyckoff positions of a group of the catalogue are computed from small exact data";
+
+/// The Wyckoff positions of a setting with the orbits of their fixed sets.
+#[derive(Debug)]
+pub(crate) struct Positions<const N: usize> {
+    /// In ITA's order: the general position, then the letters downwards.
+    positions: Box<[AffineWyckoffPosition<N>]>,
+    /// Per position, the fixed sets of its orbit modulo the lattice, in the order of its
+    /// coordinates and per coordinates with each centring; none for the general position.
+    orbits: Box<[Box<[FixedSet<N>]>]>,
+}
+
+impl<const N: usize> Positions<N> {
+    /// The positions, in ITA's order.
+    pub(crate) fn positions(&self) -> &[AffineWyckoffPosition<N>] {
+        &self.positions
+    }
+
+    /// The index of the position whose orbit holds a fixed set.
+    ///
+    /// # Panics
+    ///
+    /// Where no orbit holds it: a set fixed by no site group, a fault of the caller in the crate.
+    pub(crate) fn position_of(&self, element: &FixedSet<N>) -> usize {
+        self.orbits
+            .iter()
+            .position(|o| o.contains(element))
+            .expect("the fixed set of a site group lies in a Wyckoff position")
+    }
+}
+
+/// A periodic coordinate in (−1/2, 1/2]; another as it is.
+fn centred(x: Rational, periodic: bool) -> Rational {
+    if !periodic {
+        return x;
+    }
+    let r = x.fract();
+    if r > Rational::new(1, 2).expect(DATA) {
+        r.checked_sub(Rational::ONE).expect(DATA)
+    } else {
+        r
+    }
+}
+
+/// A flat as ITA writes it: its directions in the columns of their pivots, the constant 0 at
+/// each pivot and in [0, 1) in the other periodic coordinates.
+fn written<const N: usize>(e: &FixedSet<N>, lattice: &TranslationLattice<N>) -> Coordinates<N> {
+    let location = e.location();
+    let mut q = location.constant;
+    // The directions are in reduced echelon form, so that each pivot is set to 0 by its own
+    // direction alone; in the order of the pivots each keeps those before.
+    for (p, d) in pivots(e).into_iter().zip(e.directions()) {
+        let factor = q[p]
+            .checked_div(Rational::integer(d[p]).expect(DATA))
+            .expect(DATA);
+        let step: Vector<Rational, N> = Vector::new(std::array::from_fn(|i| {
+            Rational::integer(d[i])
+                .and_then(|x| x.checked_mul(factor))
+                .expect(DATA)
+        }));
+        q = q.checked_sub(&step).expect(DATA);
+    }
+    Coordinates {
+        linear: location.linear,
+        constant: lattice
+            .reduce(&q)
+            .expect("a reduction modulo a lattice of unit steps stays in range"),
+    }
+}
+
+/// The pivots of the directions of a flat: the column of each, its first non-zero component.
+fn pivots<const N: usize>(e: &FixedSet<N>) -> Vec<usize> {
+    e.directions()
+        .iter()
+        .map(|d| {
+            d.iter()
+                .position(|&x| x != 0)
+                .expect("a direction is not zero")
+        })
+        .collect()
+}
+
+/// The key of a flat for the letters and the first representative: its pivots, the number of
+/// non-zero components of its directions, their largest magnitude, their number of minus signs,
+/// and the constants of [`written`] at the coordinates that are no pivot.
+type FlatKey = (Vec<usize>, usize, i64, usize, Vec<Rational>);
+
+fn flat_key<const N: usize>(e: &FixedSet<N>, lattice: &TranslationLattice<N>) -> FlatKey {
+    let along = e.directions();
+    let components = along.iter().flatten();
+    let pivots = pivots(e);
+    let constant = written(e, lattice).constant;
+    (
+        pivots.clone(),
+        components.clone().filter(|&&x| x != 0).count(),
+        components.clone().map(|x| x.abs()).max().unwrap_or(0),
+        components.filter(|&&x| x < 0).count(),
+        (0..N)
+            .filter(|j| !pivots.contains(j))
+            .map(|j| constant[j])
+            .collect(),
+    )
+}
+
+/// The order of the special positions after the multiplicity and the dimension.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+enum Order {
+    /// A point position, by the point of its orbit lowest compared from the first coordinate,
+    /// modulo the lattice.
+    Point(Vec<Rational>),
+    /// A flat position, by the least key of its flats.
+    Flat(FlatKey),
+}
+
+/// A special position before its letter: the orbit of its fixed sets.
+struct Special<const N: usize> {
+    multiplicity: usize,
+    dimension: usize,
+    order: Order,
+    representative: FixedSet<N>,
+    site: Vec<usize>,
+    orbit: Vec<FixedSet<N>>,
+}
+
+/// The operations of a setting split into the (0,…,0)+ set and the centring shifts: the operations
+/// are the (0,…,0)+ set, then the same with each centring added.
+struct Sets<'a, const N: usize> {
+    ops: &'a [AffineOp<N>],
+    shifts: Vec<Vector<Rational, N>>,
+    own: usize,
+    lattice: &'a TranslationLattice<N>,
+}
+
+impl<const N: usize> Sets<'_, N> {
+    /// The images of a fixed set in the order of the coordinates: per operation of the (0,…,0)+
+    /// set, then with each centring.
+    fn orbit(&self, e: &FixedSet<N>) -> Vec<FixedSet<N>> {
+        let order: Vec<_> = (0..self.own)
+            .flat_map(|i| (0..self.shifts.len()).map(move |k| &self.ops[i + k * self.own]))
+            .collect();
+        let Ok(orbit) = action::images(&order, |op| {
+            Ok::<_, Infallible>(e.image(op, self.lattice).expect(DATA))
+        });
+        orbit
+    }
+
+    /// The orbits of the fixed sets of the site groups other than the identity: from the whole
+    /// space on, the flats of each representative fixed by an operation that does not fix all of
+    /// it, each new one with its orbit.
+    fn special_orbits(&self) -> Vec<Vec<FixedSet<N>>> {
+        let mut orbits: Vec<Vec<FixedSet<N>>> = Vec::new();
+        let mut queue = vec![FixedSet::whole()];
+        let mut i = 0;
+        while i < queue.len() {
+            let f = queue[i];
+            for op in self
+                .ops
+                .iter()
+                .filter(|op| *op.linear_part() != Matrix::identity())
+            {
+                for g in f.fixed_by(op, self.lattice).expect(DATA) {
+                    if g != f && !orbits.iter().any(|o| o.contains(&g)) {
+                        orbits.push(self.orbit(&g));
+                        queue.push(g);
+                    }
+                }
+            }
+            i += 1;
+        }
+        orbits
+    }
+
+    /// The coordinates of a position: the images of the first under the operations of the
+    /// (0,…,0)+ set, each once modulo the lattice and the centring.
+    fn coordinates(&self, first: Coordinates<N>) -> Vec<Coordinates<N>> {
+        let reduce = |x: &Vector<Rational, N>| {
+            self.lattice
+                .reduce(x)
+                .expect("a reduction modulo a lattice of unit steps stays in range")
+        };
+        let same = |a: &Coordinates<N>, b: &Coordinates<N>| {
+            a.linear == b.linear
+                && self
+                    .shifts
+                    .iter()
+                    .any(|s| reduce(&a.constant.checked_add(s).expect(DATA)) == b.constant)
+        };
+        let mut out: Vec<Coordinates<N>> = Vec::new();
+        for op in &self.ops[..self.own] {
+            let image = Coordinates {
+                linear: op.linear_part().checked_mul(&first.linear).expect(DATA),
+                constant: reduce(&op.point(&first.constant).expect(DATA)),
+            };
+            if !out.iter().any(|x| same(x, &image)) {
+                out.push(image);
+            }
+        }
+        out
+    }
+
+    /// The special position of an orbit, its first representative one of `listed` where the orbit
+    /// holds it (marked in `used`), else by the rule.
+    fn special(
+        &self,
+        orbit: Vec<FixedSet<N>>,
+        listed: &[FixedSet<N>],
+        used: &mut [bool],
+    ) -> Special<N> {
+        let first = "an orbit has elements";
+        let lattice = self.lattice;
+        let dimension = orbit[0].dimension();
+        let listed_here = listed.iter().position(|e| orbit.contains(e));
+        let (by_rule, order) = if dimension == 0 {
+            let representative = *orbit
+                .iter()
+                .min_by_key(|e| {
+                    let p = e.constant();
+                    (0..N)
+                        .rev()
+                        .map(|j| centred(p[j], lattice.periodic(j)))
+                        .collect::<Vec<_>>()
+                })
+                .expect(first);
+            let lowest = orbit
+                .iter()
+                .map(|e| e.constant().components().to_vec())
+                .min()
+                .expect(first);
+            (representative, Order::Point(lowest))
+        } else {
+            let representative = *orbit
+                .iter()
+                .min_by_key(|e| flat_key(e, lattice))
+                .expect(first);
+            (
+                representative,
+                Order::Flat(flat_key(&representative, lattice)),
+            )
+        };
+        let representative = listed_here.map_or(by_rule, |j| {
+            used[j] = true;
+            listed[j]
+        });
+        let site =
+            action::stabiliser(self.ops, |op| representative.is_fixed_by(op, lattice)).expect(DATA);
+        Special {
+            multiplicity: self.ops.len() / site.len(),
+            dimension,
+            order,
+            representative,
+            site,
+            orbit,
+        }
+    }
+}
+
+/// The Wyckoff positions of a setting: its operations (the (0,…,0)+ set, then its copies shifted
+/// by each centring translation), its centring translations, its lattice and the conventions of
+/// its family.
+///
+/// # Panics
+///
+/// Where a first representative of the conventions lies in no orbit, a fault of the crate's
+/// data.
+pub(crate) fn positions<const N: usize>(
+    ops: &[AffineOp<N>],
+    centring: &[Vector<Rational, N>],
+    lattice: &TranslationLattice<N>,
+    conventions: &AffineConventions<N>,
+) -> Positions<N> {
+    let shifts: Vec<Vector<Rational, N>> = std::iter::once(Vector::zero())
+        .chain(centring.iter().copied())
+        .collect();
+    let sets = Sets {
+        ops,
+        own: ops.len() / shifts.len(),
+        shifts,
+        lattice,
+    };
+    let listed: Vec<FixedSet<N>> = conventions
+        .first
+        .iter()
+        .map(|text| {
+            let c: Coordinates<N> = text.parse().expect(DATA);
+            let point = exact::components(c.constant.components());
+            FixedSet::new(
+                &flat(&point, &directions(&c), "convention data").expect(DATA),
+                lattice,
+            )
+            .expect(DATA)
+        })
+        .collect();
+    let mut used = vec![false; listed.len()];
+    let mut special: Vec<Special<N>> = sets
+        .special_orbits()
+        .into_iter()
+        .map(|orbit| sets.special(orbit, &listed, &mut used))
+        .collect();
+    assert!(
+        used.iter().all(|&u| u),
+        "every first representative of the convention data lies in an orbit of its group"
+    );
+    special.sort_by(|a, b| {
+        (a.multiplicity, a.dimension, &a.order).cmp(&(b.multiplicity, b.dimension, &b.order))
+    });
+    // a to z, then α for the 27th position of Pmmm (ITA 2006, No. 47, p. 263).
+    let letter = |i: usize| match u8::try_from(i) {
+        Ok(i @ 0..26) => char::from(b'a' + i),
+        Ok(26) => 'α',
+        _ => panic!("a group of the catalogue has at most 27 Wyckoff positions"),
+    };
+    let identity = ops
+        .iter()
+        .position(|op| *op.linear_part() == Matrix::identity() && op.translation_part().is_zero())
+        .expect("a group holds the identity");
+    let general = AffineWyckoffPosition {
+        letter: letter(special.len()),
+        multiplicity: ops.len(),
+        site_symmetry: "1".into(),
+        coordinates: ops[..sets.own]
+            .iter()
+            .map(|op| Coordinates {
+                linear: *op.linear_part(),
+                constant: *op.translation_part(),
+            })
+            .collect(),
+        site_symmetry_operations: Box::new([identity]),
+    };
+    let mut positions = vec![general];
+    let mut orbits: Vec<Box<[FixedSet<N>]>> = vec![Box::new([])];
+    for (i, s) in special.into_iter().enumerate().rev() {
+        let linear: Vec<[[i64; N]; N]> = s
+            .site
+            .iter()
+            .map(|&j| *ops[j].linear_part().rows())
+            .collect();
+        positions.push(AffineWyckoffPosition {
+            letter: letter(i),
+            multiplicity: s.multiplicity,
+            site_symmetry: oriented_symbol(conventions.symbol, &linear).into(),
+            coordinates: sets.coordinates(written(&s.representative, lattice)).into(),
+            site_symmetry_operations: s.site.into(),
+        });
+        orbits.push(s.orbit.into());
+    }
+    Positions {
+        positions: positions.into(),
+        orbits: orbits.into(),
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests;

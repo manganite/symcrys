@@ -23,7 +23,8 @@ use super::affine_group::{self, AffineGroupKey, AffineSetting};
 use super::point_group::{self, PointGroupKey, PointSetting, Properties, Requirement};
 use super::{Cache, CatalogueKey, Setting, sealed, select};
 use crate::analysis::descriptions::{DescriptionFamily, SettingDescriptions};
-use crate::analysis::wyckoff::{Conventions, Family, Frame, Symbol, WyckoffPosition};
+use crate::analysis::wyckoff::affine::AffineConventions;
+use crate::analysis::wyckoff::{Conventions, Family, Frame, SetOrder, Symbol, WyckoffPosition};
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
 use crate::group::{Group, PointLaw};
@@ -121,6 +122,20 @@ impl affine_group::sealed::Affine for LineGroup {
 
     fn affine_of(setting: Setting<Self>) -> &'static AffineSetting<1> {
         &setting.key.entry().affine
+    }
+
+    /// The rules give the letters: `0` before `1/2`.
+    fn wyckoff_conventions(
+        _setting: Setting<Self>,
+    ) -> <Self::Operation as affine_group::sealed::Operation>::Conventions {
+        AffineConventions {
+            symbol: Symbol::Oriented {
+                rotation_point: false,
+                directions: symmetry_directions(),
+                set_order: SetOrder::Kind,
+            },
+            first: &[],
+        }
     }
 }
 
@@ -335,6 +350,7 @@ impl Family<1> for LinePointGroup {
             symbol: Symbol::Oriented {
                 rotation_point: false,
                 directions: symmetry_directions(),
+                set_order: SetOrder::Directions,
             },
             bravais_miller: false,
             ranked_faces: false,

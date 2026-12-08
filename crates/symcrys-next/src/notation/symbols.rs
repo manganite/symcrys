@@ -246,7 +246,7 @@ fn reversed<const N: usize>(
 
 /// The entry of the origin, the symbol of a group without another position: `-1` where the
 /// inversion is an element (with its prime), `1` otherwise.
-fn origin<const N: usize>(elements: &[Element<N>]) -> String {
+pub(crate) fn origin<const N: usize>(elements: &[Element<N>]) -> String {
     elements
         .iter()
         .find(|e| !e.proper() && e.order() == 1)

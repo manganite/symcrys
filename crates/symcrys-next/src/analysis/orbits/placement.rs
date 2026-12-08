@@ -6,7 +6,7 @@
 
 use super::AffineOrbitEntry;
 use super::caller::{Found, Site, exactly_at, integer, orbit, overflow, sealed};
-use super::plane::AffineSiteSymmetry;
+use super::points::AffineSiteSymmetry;
 use crate::error::{Error, Result};
 use crate::group::translations::TranslationLattice;
 use crate::group::{AffineGroup, action};
@@ -30,13 +30,12 @@ impl sealed::Site<2> for Vector<f64, 2> {
         let ops = group.reduced_operations();
         let found = place(ops, &self, tolerance, &TranslationLattice::full())?;
         let written = located_f64(ops, found, &TranslationLattice::full())?;
-        Ok(AffineSiteSymmetry {
-            point: written.point,
-            multiplicity: ops.len() / written.operations.len(),
-            general: written.operations.len() == 1,
-            operations: written.operations,
-            translations: written.translations,
-        })
+        Ok(AffineSiteSymmetry::new(
+            written.point,
+            ops.len(),
+            written.operations,
+            written.translations,
+        ))
     }
 
     fn orbit_in(

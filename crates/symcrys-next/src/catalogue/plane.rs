@@ -23,6 +23,8 @@ use super::point_group::{
     self, PointGroupKey, PointSetting, Properties, Requirement, same_set, with_centre,
 };
 use super::{Cache, CatalogueKey, Setting, sealed, select};
+use crate::analysis::wyckoff::affine::AffineConventions;
+use crate::analysis::wyckoff::{SetOrder, Symbol};
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
 use crate::group::{AffineLaw, Group, PointLaw};
@@ -98,6 +100,22 @@ impl affine_group::sealed::Affine for PlaneGroup {
 
     fn affine_of(setting: Setting<Self>) -> &'static AffineSetting<2> {
         &setting.entry().affine
+    }
+
+    fn wyckoff_conventions(
+        setting: Setting<Self>,
+    ) -> <Self::Operation as affine_group::sealed::Operation>::Conventions {
+        AffineConventions {
+            symbol: Symbol::Oriented {
+                rotation_point: true,
+                directions: setting.key().crystal_system().symmetry_directions(),
+                set_order: SetOrder::Kind,
+            },
+            first: positions::FIRST_POINTS
+                .iter()
+                .find(|(group, _)| *group == setting.key())
+                .map_or(&[], |(_, points)| *points),
+        }
     }
 }
 
@@ -277,6 +295,18 @@ static POINT_GROUPS: Cache<PlanePointGroup, PointEntry> = Cache::new();
 static LAUE_CLASSES: Cache<PlanePointGroup, PlanePointGroup> = Cache::new();
 
 impl PlaneGroup {
+    /// The oriented site-symmetry symbol of the origin of the conventional cell, that of its
+    /// Wyckoff position (`4..` for `p4gm`, `1` for `pg`). ITA's line "Origin" names the elements
+    /// through the origin instead ("at 4 1 g", "on g").
+    ///
+    /// # Panics
+    ///
+    /// Where the origin lies in no Wyckoff position, a fault of the crate.
+    #[must_use]
+    pub fn origin_site_symmetry(self) -> &'static str {
+        crate::analysis::orbits::points::origin_site_symmetry(self.default_setting())
+    }
+
     fn entry(self) -> &'static GroupEntry {
         GROUPS.get(self, GroupEntry::new)
     }
