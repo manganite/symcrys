@@ -44,7 +44,8 @@ pub struct Facet {
     /// The index into [`AsymmetricUnit::inequalities`] of the first inequality, in their order,
     /// that holds the facet with equality.
     pub inequality: usize,
-    /// The indices into [`AsymmetricUnit::vertices`] of the vertices of the facet, ascending.
+    /// The indices into [`AsymmetricUnit::vertices`] of the vertices of the facet, ascending; for
+    /// a unit that holds whole lines those of the section, so that a line of a strip has one.
     pub vertices: Box<[usize]>,
 }
 
@@ -73,11 +74,14 @@ impl<const N: usize> AsymmetricUnit<N> {
         &self.inequalities
     }
 
-    /// The vertices, exactly, in the basis of the conventional cell. In the plane in the order of
-    /// the boundary, counter-clockwise (from a towards b): for a bounded unit from the vertex with
-    /// the smallest y and, of those, the smallest x; for an unbounded one from the vertex where the
-    /// boundary comes in from infinity. In every other dimension ordered by the last coordinate,
-    /// then by the one before it (on the line by x).
+    /// The vertices, exactly, in the basis of the conventional cell; for a unit that holds whole
+    /// lines (a strip) those of its section with the coordinates of the free columns of its
+    /// inequalities 0. In the plane in the order of the boundary, counter-clockwise (from a
+    /// towards b): for a bounded unit from the vertex with the smallest y and, of those, the
+    /// smallest x; for an unbounded one with an edge from the vertex where the boundary comes in
+    /// from infinity. Vertices that share no edge (those of a strip, or a single one) and those of
+    /// every other dimension are ordered by the last coordinate, then by the one before it (on the
+    /// line by x).
     #[must_use]
     pub fn vertices(&self) -> &[Vector<Rational, N>] {
         &self.vertices
@@ -257,24 +261,18 @@ fn subsets(n: usize, k: usize) -> Vec<Vec<usize>> {
     out
 }
 
-/// a·d, exactly.
-fn dot<const N: usize>(a: &[i64; N], d: &[i64; N]) -> i128 {
-    a.iter()
-        .zip(d)
-        .map(|(&x, &y)| i128::from(x) * i128::from(y))
-        .sum()
-}
-
 /// a·p − c, exactly.
 fn excess<const N: usize>(e: &Inequality<N>, p: &Vector<Rational, N>) -> Rational {
     let integer = |n: i64| Rational::integer(n).expect(DATA);
-    e.coefficients
-        .iter()
-        .zip(p.components())
-        .fold(-integer(e.bound), |sum, (&a, &x)| {
-            sum.checked_add(integer(a).checked_mul(x).expect(DATA))
-                .expect(DATA)
-        })
+    Vector::new(e.coefficients.map(integer))
+        .dot(p)
+        .and_then(|ap| ap.checked_sub(integer(e.bound)))
+        .expect(DATA)
+}
+
+/// a·d, exactly.
+fn dot<const N: usize>(a: &[i64; N], d: &[i64; N]) -> i64 {
+    Vector::new(*a).dot(&Vector::new(*d)).expect(DATA)
 }
 
 impl<K: AffineGroupKey> Setting<K> {
@@ -304,7 +302,8 @@ impl<K: AffineGroupKey> Setting<K> {
     ///
     /// let unit = FriezeGroup::P2mm.default_setting().asymmetric_unit();
     /// assert_eq!(unit.inequalities().len(), 3);
-    /// assert_eq!((unit.inequalities()[1].coefficients, unit.inequalities()[1].bound), ([2, 0], 1));
+    /// let upper = unit.inequalities()[1];
+    /// assert_eq!((upper.coefficients, upper.bound), ([2, 0], 1)); // 2x ≤ 1
     /// assert_eq!(unit.directions(), [Vector::new([0, 1])]);
     /// ```
     #[must_use]

@@ -34,7 +34,7 @@ fn facet(inequality: usize, vertices: &[usize]) -> Facet {
     }
 }
 
-// --- reading printed inequalities ------------------------------------------------------------------
+// --- reading printed inequalities ----------------------------------------------------------------
 
 /// A linear form in the coordinates: its coefficients and its constant.
 type Form<const N: usize> = ([Rational; N], Rational);
@@ -208,7 +208,7 @@ fn printed_inequalities_are_read_one_per_bound_and_argument() {
     );
 }
 
-// --- the generic region ----------------------------------------------------------------------------
+// --- the generic region --------------------------------------------------------------------------
 
 #[test]
 fn the_subsets_of_indices_are_every_choice_once_in_lexicographic_order() {
@@ -393,7 +393,7 @@ fn every_frieze_unit_is_its_printed_strip_or_half_strip() {
     }
 }
 
-// --- the plane groups ------------------------------------------------------------------------------
+// --- the plane groups ----------------------------------------------------------------------------
 
 /// Twice the area of a polygon given counter-clockwise, by the shoelace formula, exactly.
 fn twice_area(vertices: &[Vector<Rational, 2>]) -> Rational {
@@ -541,7 +541,7 @@ fn polygons_that_overlap_have_a_common_inside_and_those_that_touch_have_none() {
     assert!(!without_common_inside(&square(0, 0), &triangle));
 }
 
-// --- space ------------------------------------------------------------------------------------------
+// --- space ---------------------------------------------------------------------------------------
 
 /// A coordinate triplet as printed, `1/8,-1/8,1/4`.
 fn triplet(text: &str) -> Vector<Rational, 3> {

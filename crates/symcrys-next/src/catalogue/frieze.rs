@@ -66,12 +66,13 @@ impl affine_group::sealed::Affine for FriezeGroup {
         &setting.entry().affine
     }
 
-    /// The rules of the plane groups give Vol. E's letters and first representatives.
+    /// The asymmetric unit Vol. E prints, its vertices in the order of the boundary.
     fn asymmetric_unit_of(setting: Setting<Self>) -> AsymmetricUnit<2> {
         AsymmetricUnit::new(super::plane::inequalities(setting.asymmetric_unit_bounds()))
             .in_boundary_order()
     }
 
+    /// The rules of the plane groups give Vol. E's letters and first representatives.
     fn wyckoff_conventions(
         setting: Setting<Self>,
     ) -> <Self::Operation as affine_group::sealed::Operation>::Conventions {

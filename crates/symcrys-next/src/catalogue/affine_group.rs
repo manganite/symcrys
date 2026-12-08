@@ -120,8 +120,8 @@ const DATA: &str = "the operations of a group of the catalogue have small entrie
 
 /// The generators of a setting of a group with translations, the group they generate, its
 /// centring translations, its map onto its point group and, on first use, the descriptions of its
-/// operations, its symmetry elements, its Wyckoff positions and its asymmetric unit. Declared `pub` for the
-/// sealed trait that hands it out; it has no public path.
+/// operations, its symmetry elements, its Wyckoff positions and its asymmetric unit. Declared
+/// `pub` for the sealed trait that hands it out; it has no public path.
 #[derive(Debug)]
 pub struct AffineSetting<const N: usize> {
     /// The centring translations as operations (I, t), then the selected generators.

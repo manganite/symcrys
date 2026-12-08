@@ -3,7 +3,7 @@
 //! consecutive vertices. Of the plane only: a boundary in space is no sequence.
 
 use super::{AsymmetricUnit, DATA, dot, excess};
-use crate::math::{Rational, Vector};
+use crate::math::{Matrix, Rational, Vector};
 
 impl AsymmetricUnit<2> {
     /// The unit with its vertices in the order of the boundary, counter-clockwise (from a towards
@@ -113,7 +113,8 @@ impl AsymmetricUnit<2> {
     }
 }
 
-/// The cross product (p − o) × (q − o): positive where q lies counter-clockwise of p, seen from o.
+/// The determinant of the rows p − o and q − o: positive where q lies counter-clockwise of p, seen
+/// from o.
 pub(super) fn turn(
     o: &Vector<Rational, 2>,
     p: &Vector<Rational, 2>,
@@ -121,8 +122,7 @@ pub(super) fn turn(
 ) -> Rational {
     let u = p.checked_sub(o).expect(DATA);
     let v = q.checked_sub(o).expect(DATA);
-    let product = |x: Rational, y: Rational| x.checked_mul(y).expect(DATA);
-    product(u[0], v[1])
-        .checked_sub(product(u[1], v[0]))
+    Matrix::new([*u.components(), *v.components()])
+        .det()
         .expect(DATA)
 }
