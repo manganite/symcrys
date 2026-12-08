@@ -391,7 +391,7 @@ fn shl_limbs(a: &[u64], bits: u32, out: &mut [u64]) -> bool {
     overflow
 }
 
-fn trailing_zeros<const L: usize>(a: &[u64; L]) -> u32 {
+fn trailing_zeros(a: &[u64]) -> u32 {
     let mut n = 0;
     for &limb in a {
         if limb != 0 {
@@ -400,21 +400,6 @@ fn trailing_zeros<const L: usize>(a: &[u64; L]) -> u32 {
         n += 64;
     }
     n
-}
-
-fn shr<const L: usize>(a: [u64; L], bits: u32) -> [u64; L] {
-    let (limbs, rest) = ((bits / 64) as usize, bits % 64);
-    let mut out = [0_u64; L];
-    for i in 0..L.saturating_sub(limbs) {
-        let lo = a[i + limbs] >> rest;
-        let hi = if rest > 0 && i + limbs + 1 < L {
-            a[i + limbs + 1] << (64 - rest)
-        } else {
-            0
-        };
-        out[i] = lo | hi;
-    }
-    out
 }
 
 fn shl<const L: usize>(a: [u64; L], bits: u32) -> [u64; L] {
@@ -492,51 +477,81 @@ fn shr1_assign_limbs(a: &mut [u64]) {
     }
 }
 
-/// The greatest common divisor of magnitudes, `gcd(0, b) = b`: Euclid's steps while the operands
-/// differ much in size (one division removes the difference), then the binary algorithm, and
-/// native arithmetic once both fit in `u128`.
-#[allow(clippy::cast_possible_truncation)]
+/// The greatest common divisor of magnitudes, `gcd(0, b) = b`.
 fn gcd_magnitudes<const L: usize>(mut a: [u64; L], mut b: [u64; L]) -> [u64; L] {
-    let zero = [0_u64; L];
+    let (mut q, mut r, mut d) = ([0_u64; L], [0_u64; L], [0_u64; L]);
+    gcd_limbs(&mut a, &mut b, &mut q, &mut r, &mut d);
+    a
+}
+
+/// `a >>= bits`.
+fn shr_assign_limbs(a: &mut [u64], bits: u32) {
+    let (limbs, rest) = ((bits / 64) as usize, bits % 64);
+    let n = a.len();
+    for i in 0..n {
+        let lo = a.get(i + limbs).map_or(0, |&x| x >> rest);
+        let hi = if rest > 0 {
+            a.get(i + limbs + 1).map_or(0, |&x| x << (64 - rest))
+        } else {
+            0
+        };
+        a[i] = lo | hi;
+    }
+}
+
+/// The greatest common divisor of magnitudes of equal length, `gcd(0, b) = b`, written into `a`;
+/// `q`, `r` and `d` are scratch of the same length. Euclid's steps while the operands differ much
+/// in size (one division removes the difference), then the binary algorithm, and native
+/// arithmetic once both fit in `u128`: the one algorithm of the core for integers of every width.
+#[allow(clippy::cast_possible_truncation)]
+fn gcd_limbs(a: &mut [u64], b: &mut [u64], q: &mut [u64], r: &mut [u64], d: &mut [u64]) {
+    let is_zero = |m: &[u64]| m.iter().all(|&x| x == 0);
     loop {
-        if a == zero {
-            return b;
+        if is_zero(a) {
+            a.copy_from_slice(b);
+            return;
         }
-        if b == zero {
-            return a;
+        if is_zero(b) {
+            return;
         }
-        let fits = |m: &[u64; L]| m.iter().skip(2).all(|&x| x == 0);
-        if fits(&a) && fits(&b) {
-            let u = |m: &[u64; L]| {
-                (u128::from(m.get(1).copied().unwrap_or(0)) << 64) | u128::from(m[0])
-            };
-            let g = gcd_u128(u(&a), u(&b));
-            let mut out = [0_u64; L];
-            out[0] = g as u64;
-            if L > 1 {
-                out[1] = (g >> 64) as u64;
+        let fits = |m: &[u64]| m.iter().skip(2).all(|&x| x == 0);
+        if fits(a) && fits(b) {
+            let u = |m: &[u64]| (u128::from(limb(m, 1)) << 64) | u128::from(m[0]);
+            let g = gcd_u128(u(a), u(b));
+            a.fill(0);
+            a[0] = g as u64;
+            if a.len() > 1 {
+                a[1] = (g >> 64) as u64;
             }
-            return out;
+            return;
         }
-        if cmp_magnitudes(&a, &b) == Ordering::Less {
-            std::mem::swap(&mut a, &mut b);
+        if cmp_limbs(a, b) == Ordering::Less {
+            a.swap_with_slice(b);
         }
-        if bit_length(&a) - bit_length(&b) <= 8 {
+        if bit_length(a) - bit_length(b) <= 8 {
             break;
         }
-        a = div_rem_magnitudes(a, &b).1;
+        q.fill(0);
+        r.fill(0);
+        d.fill(0);
+        div_rem_limbs(a, b, q, r, d);
+        a.copy_from_slice(r);
     }
-    let (za, zb) = (trailing_zeros(&a), trailing_zeros(&b));
+    let (za, zb) = (trailing_zeros(a), trailing_zeros(b));
     let shift = za.min(zb);
-    a = shr(a, za);
+    shr_assign_limbs(a, za);
     loop {
-        b = shr(b, trailing_zeros(&b));
-        if cmp_magnitudes(&a, &b) == Ordering::Greater {
-            std::mem::swap(&mut a, &mut b);
+        shr_assign_limbs(b, trailing_zeros(b));
+        if cmp_limbs(a, b) == Ordering::Greater {
+            a.swap_with_slice(b);
         }
-        b = sub_magnitudes(b, a);
-        if b == zero {
-            return shl(a, shift);
+        sub_assign_limbs(b, a);
+        if is_zero(b) {
+            r.fill(0);
+            let overflow = shl_limbs(a, shift, r);
+            debug_assert!(!overflow, "a divisor has at most the bits of its multiples");
+            a.copy_from_slice(r);
+            return;
         }
     }
 }
@@ -739,15 +754,18 @@ impl BigInt {
         Self::normalized(self.negative, out)
     }
 
-    /// The greatest common divisor of the magnitudes, `gcd(0, b) = |b|`, by Euclid's algorithm.
+    /// The greatest common divisor of the magnitudes, `gcd(0, b) = |b|`.
     pub(crate) fn gcd(&self, other: &Self) -> Self {
-        let (mut a, mut b) = (self.abs(), other.abs());
-        while !b.is_zero() {
-            let r = a.div_rem_euclid(&b).1;
-            a = b;
-            b = r;
-        }
-        a
+        let n = self.magnitude.len().max(other.magnitude.len());
+        let padded = |m: &[u64]| {
+            let mut v = m.to_vec();
+            v.resize(n, 0);
+            v
+        };
+        let (mut a, mut b) = (padded(&self.magnitude), padded(&other.magnitude));
+        let (mut q, mut r, mut d) = (vec![0; n], vec![0; n], vec![0; n]);
+        gcd_limbs(&mut a, &mut b, &mut q, &mut r, &mut d);
+        Self::normalized(false, a)
     }
 
     /// The magnitude.
@@ -853,6 +871,35 @@ mod tests {
         let a = big(3).shl(300);
         let b = big(-6).shl(200);
         assert_eq!(a.gcd(&b), big(6).shl(200));
+        // m·3¹⁰⁰·2⁷ and m·5⁸⁰·2³ with m = 2⁵²¹ − 1: the common divisor m·2³ (3 and 5 are
+        // coprime), of operands of very different sizes and with odd parts.
+        let power = |base: i64, e: u32| (0..e).fold(big(1), |p, _| p.mul(&big(base)));
+        let m = big(1).shl(521).sub(&big(1));
+        let a = m.mul(&power(3, 100)).shl(7);
+        let b = m.mul(&power(5, 80)).shl(3).neg();
+        assert_eq!(a.gcd(&b), m.shl(3));
+        assert_eq!(b.gcd(&a), m.shl(3));
+        assert_eq!(a.gcd(&m.mul(&m)), m);
+        // Against Euclid's algorithm by division, over products of many sizes.
+        let euclid = |x: &BigInt, y: &BigInt| {
+            let (mut a, mut b) = (x.abs(), y.abs());
+            while !b.is_zero() {
+                let r = a.div_rem_euclid(&b).1;
+                a = b;
+                b = r;
+            }
+            a
+        };
+        let values: Vec<BigInt> = (0..12_u32)
+            .map(|k| power(7, 9 * k).mul(&power(2, 5 * k)).add(&power(3, k)))
+            .collect();
+        for x in &values {
+            for y in &values {
+                let product = x.mul(y);
+                assert_eq!(product.gcd(x), euclid(&product, x));
+                assert_eq!(x.gcd(y), euclid(x, y));
+            }
+        }
     }
 
     #[test]
@@ -959,7 +1006,9 @@ mod tests {
             }
         }
         assert_eq!(shl(wide(3), 70), [0, 3 << 6, 0, 0]);
-        assert_eq!(shr([0, 3 << 6, 0, 0], 70), wide(3));
+        let mut shifted = [0, 3 << 6, 0, 0];
+        shr_assign_limbs(&mut shifted, 70);
+        assert_eq!(shifted, wide(3));
         assert_eq!(trailing_zeros(&[0, 0, 8, 0]), 131);
     }
 

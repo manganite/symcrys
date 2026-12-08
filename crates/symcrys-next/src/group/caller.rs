@@ -38,7 +38,7 @@ use std::sync::OnceLock;
 /// assert!(!group.is_complete());
 /// # Ok::<(), symcrys_next::Error>(())
 /// ```
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 #[must_use]
 pub struct AffineGroup<const N: usize> {
     operations: Box<[AffineOp<N>]>,
@@ -48,6 +48,18 @@ pub struct AffineGroup<const N: usize> {
     /// The fixed sets of the site groups modulo ℤᴺ with the orders of the site groups, computed
     /// on the first point in floating point.
     special: OnceLock<Box<[(FixedSet<N>, usize)]>>,
+}
+
+impl<const N: usize> std::fmt::Debug for AffineGroup<N> {
+    /// The group without the fixed sets computed on demand.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AffineGroup")
+            .field("operations", &self.operations)
+            .field("group", &self.group)
+            .field("point_group_map", &self.point_group_map)
+            .field("complete", &self.complete)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<const N: usize> PartialEq for AffineGroup<N> {

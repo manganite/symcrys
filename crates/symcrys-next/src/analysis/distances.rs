@@ -8,8 +8,9 @@
 //! general position.
 
 use super::AffineWyckoffPosition;
-use super::nearest::Measure;
-use super::orbits::placement::{cmp_from_front, exact_point, onto, to_f64};
+use super::elements::fixed::FixedSet;
+use super::nearest::{Measure, Near};
+use super::orbits::placement::{below, cmp_near, exact_point, onto, to_f64};
 use super::orbits::points::sealed::Of;
 use super::residual::ExactMetric;
 use crate::catalogue::affine_group::AffineGroupKey;
@@ -85,7 +86,9 @@ struct Exact<const N: usize> {
 
 /// The distances of a point modulo the lattice to every position, exact: to the nearest point of
 /// the fixed sets of its orbit and their lattice translates ([`onto`]); of points equally near the
-/// least, compared from the first coordinate, so that the answer depends on the points alone.
+/// one nearest in the Euclidean norm, then the least, compared from the first coordinate
+/// ([`cmp_near`]), so that the answer depends on the points alone. A set whose lower bound
+/// ([`below`]) exceeds the distance found is not searched.
 ///
 /// # Errors
 ///
@@ -98,24 +101,34 @@ fn distances<const N: usize>(
     let lattice = setting.translations();
     (0..setting.wyckoff_positions().len())
         .map(|index| {
-            let mut best: Option<([BigFraction; N], BigFraction)> = None;
-            for set in setting.positions().orbit(index) {
-                for (on, d) in onto(set, q, lattice, measure)? {
-                    let better =
-                        best.as_ref()
-                            .is_none_or(|(point, distance)| match d.cmp_value(distance) {
-                                Ordering::Less => true,
-                                Ordering::Greater => false,
-                                Ordering::Equal => cmp_from_front(&on, point).is_lt(),
-                            });
-                    if better {
-                        best = Some((on, d));
+            // The sets by their lower bound: one farther than the nearest point found is not
+            // searched.
+            let mut sets: Vec<(BigFraction, &FixedSet<N>)> = setting
+                .positions()
+                .orbit(index)
+                .iter()
+                .map(|set| (below(set, q, lattice, measure), set))
+                .collect();
+            sets.sort_by(|a, b| a.0.cmp_value(&b.0));
+            let mut best: Option<Near<N>> = None;
+            for (least, set) in sets {
+                if best
+                    .as_ref()
+                    .is_some_and(|b| least.cmp_value(&b.distance) == Ordering::Greater)
+                {
+                    break;
+                }
+                for near in onto(set, q, lattice, measure)? {
+                    if best.as_ref().is_none_or(|b| cmp_near(&near, b).is_lt()) {
+                        best = Some(near);
                     }
                 }
             }
             // The general position is the whole space.
-            let (point, distance) =
-                best.unwrap_or_else(|| (q.clone(), BigFraction::integer(&BigInt::from_i64(0))));
+            let (point, distance) = best.map_or_else(
+                || (q.clone(), BigFraction::integer(&BigInt::from_i64(0))),
+                |near| (near.point, near.distance),
+            );
             Ok(Exact {
                 position: index,
                 point,
@@ -275,8 +288,9 @@ impl<K: CatalogueKey> Setting<K> {
     /// the least such amount over its points, of the points at that amount the one nearest in the
     /// lattice coordinates (onto a line along an axis, the point with the other coordinates of
     /// the given one). The point set of a position is the union of its coordinates with every
-    /// centring and lattice translation; of points equally near the least is named, compared from
-    /// the first coordinate. Decided exactly; an exact point ([`Vector<Rational, N>`]) gives exact
+    /// centring and lattice translation; of points equally near the one nearest in the Euclidean
+    /// norm of the lattice coordinates is named, then the least, compared from the first
+    /// coordinate. Decided exactly; an exact point ([`Vector<Rational, N>`]) gives exact
     /// distances and nearest points, a point in floating point their nearest doubles.
     ///
     /// ```

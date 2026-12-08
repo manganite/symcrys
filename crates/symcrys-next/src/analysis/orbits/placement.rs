@@ -10,7 +10,7 @@ use super::AffineOrbitEntry;
 use super::caller::{Found, Site, exactly_at, orbit, overflow, sealed};
 use super::points::AffineSiteSymmetry;
 use crate::analysis::elements::fixed::FixedSet;
-use crate::analysis::nearest::{Measure, nearest};
+use crate::analysis::nearest::{Measure, Near, lower_bound, nearest};
 use crate::error::{Error, Result};
 use crate::group::AffineGroup;
 use crate::group::translations::TranslationLattice;
@@ -146,10 +146,10 @@ pub(crate) fn cmp_from_front(a: &[BigFraction], b: &[BigFraction]) -> Ordering {
         .unwrap_or(Ordering::Equal)
 }
 
-/// The points of the lattice translates of a fixed set nearest to q per coordinate, modulo the
-/// lattice, with their distance: the least per coordinate of all translates, and of the points
-/// at that distance, onto each translate, the nearest in the Euclidean norm of the lattice
-/// coordinates ([`nearest`]).
+/// The points of the lattice translates of a fixed set nearest to q in the measure, modulo the
+/// lattice, with their distance and the square of their Euclidean distance ([`Near`]): per
+/// coordinate the least of all translates, and of the points at that distance, onto each
+/// translate, the nearest in the Euclidean norm of the lattice coordinates ([`nearest`]).
 ///
 /// # Errors
 ///
@@ -160,12 +160,37 @@ pub(crate) fn onto<const N: usize>(
     q: &[BigFraction; N],
     lattice: &TranslationLattice<N>,
     measure: Measure<'_, N>,
-) -> Result<Vec<([BigFraction; N], BigFraction)>> {
+) -> Result<Vec<Near<N>>> {
     let through = exact::components(set.constant().components());
     Ok(nearest(q, &through, &set.directions(), lattice, measure)?
         .into_iter()
-        .map(|near| (lattice.reduce_exact(near.point), near.distance))
+        .map(|near| Near {
+            point: lattice.reduce_exact(near.point),
+            ..near
+        })
         .collect())
+}
+
+/// A lower bound of the distance of q to a fixed set and its lattice translates in the measure
+/// ([`lower_bound`]): a set farther than it need not be searched.
+pub(crate) fn below<const N: usize>(
+    set: &FixedSet<N>,
+    q: &[BigFraction; N],
+    lattice: &TranslationLattice<N>,
+    measure: Measure<'_, N>,
+) -> BigFraction {
+    let through = exact::components(set.constant().components());
+    lower_bound(q, &through, &set.directions(), lattice, measure)
+}
+
+/// The order of two points equally near by their distance: the square of the Euclidean distance
+/// ([`Near`]), then the point modulo the lattice compared from the first coordinate, so that the
+/// answer depends on the points alone.
+pub(crate) fn cmp_near<const N: usize>(a: &Near<N>, b: &Near<N>) -> Ordering {
+    a.distance
+        .cmp_value(&b.distance)
+        .then_with(|| a.euclidean.cmp_value(&b.euclidean))
+        .then_with(|| cmp_from_front(&a.point, &b.point))
 }
 
 /// The site symmetry of a point in floating point under the elements `ops` of a group modulo its
@@ -174,9 +199,11 @@ pub(crate) fn onto<const N: usize>(
 /// coordinate modulo the lattice, is below the tolerance, the one of the site group of the highest
 /// order, of those of equal order the nearest; the whole space, fixed by the identity, always
 /// qualifies. The point is set onto the point of the set nearest to it ([`onto`]); of candidates
-/// equally near, onto the one whose point is least modulo the lattice, compared from the first
-/// coordinate: a rule of the points alone, so that the answer does not depend on the order of the
-/// operations. The lattice translations are computed for the candidate chosen only.
+/// equally near, onto the one nearest in the Euclidean norm of the lattice coordinates, then the
+/// one whose point is least modulo the lattice, compared from the first coordinate ([`cmp_near`]):
+/// a rule of the points alone, so that the answer does not depend on the order of the
+/// operations. A set whose lower bound ([`below`]) already rules it out is not searched. The
+/// lattice translations are computed for the candidate chosen only.
 ///
 /// # Errors
 ///
@@ -191,30 +218,37 @@ pub(crate) fn place<'a, const N: usize>(
 ) -> Result<Found<N>> {
     let q = exact_point(p, lattice, OPERATION)?;
     let bound = BigFraction::from_f64(tolerance.value());
-    // The best so far: the order of its site group, the distance and the point set onto it; the
-    // whole space, at distance 0, fixed pointwise by the identity alone, first.
-    let mut best: (usize, BigFraction, [BigFraction; N]) =
-        (1, BigFraction::integer(&BigInt::from_i64(0)), q.clone());
+    let zero = BigFraction::integer(&BigInt::from_i64(0));
+    // The best so far: the order of its site group and the point set onto it; the whole space,
+    // at distance 0, fixed pointwise by the identity alone, first.
+    let mut best: (usize, Near<N>) = (
+        1,
+        Near {
+            point: q.clone(),
+            distance: zero.clone(),
+            euclidean: zero,
+        },
+    );
     for (set, order) in candidates {
         if order < best.0 {
             continue;
         }
-        for (on, d) in onto(set, &q, lattice, Measure::PerCoordinate)? {
-            if d.cmp_value(&bound) != Ordering::Less {
+        let least = below(set, &q, lattice, Measure::PerCoordinate);
+        if least.cmp_value(&bound) != Ordering::Less
+            || (order == best.0 && least.cmp_value(&best.1.distance) == Ordering::Greater)
+        {
+            continue;
+        }
+        for near in onto(set, &q, lattice, Measure::PerCoordinate)? {
+            if near.distance.cmp_value(&bound) != Ordering::Less {
                 continue;
             }
-            let better = order > best.0
-                || match d.cmp_value(&best.1) {
-                    Ordering::Less => true,
-                    Ordering::Greater => false,
-                    Ordering::Equal => cmp_from_front(&on, &best.2).is_lt(),
-                };
-            if better {
-                best = (order, d, on);
+            if order > best.0 || cmp_near(&near, &best.1).is_lt() {
+                best = (order, near);
             }
         }
     }
-    let (order, _, on) = best;
+    let (order, Near { point: on, .. }) = best;
     if order == 1 {
         let identity = ops
             .iter()

@@ -1,5 +1,6 @@
-use super::{Measure, Near, nearest, per_coordinate};
+use super::{Measure, Near, dot, integer, lower_bound, nearest, per_coordinate, solve, zero};
 use crate::group::translations::TranslationLattice;
+use crate::math::exact::{self, Equation};
 use crate::math::exact::{BigFraction, Rows};
 use crate::math::normal_form::nullspace;
 use crate::math::wide::BigInt;
@@ -95,6 +96,242 @@ fn per_coordinate_onto_a_plane_of_three_dimensions_is_no_farther_than_any_point_
             assert_ne!(deviation(&p).cmp_value(&d), Ordering::Less, "{i} {j}");
         }
     }
+}
+
+#[test]
+fn per_coordinate_is_the_optimum_of_its_linear_program_in_one_two_and_three_dimensions() {
+    // Against the vertices of the linear program ‖x − v‖∞ ≤ t and the faces of the box of its
+    // optimum, an algorithm of its own for every dimension, at points with ties and without. The
+    // whole space keeps every point, at distance 0.
+    let (v, d) = per_coordinate(&[r(1, 3), r(-2, 7)], &[]);
+    assert!(eq_all(&v, &[r(1, 3), r(-2, 7)]) && d.is_zero());
+    let values = [
+        r(0, 1),
+        r(1, 3),
+        r(-2, 7),
+        r(1, 2),
+        r(-1, 2),
+        r(5, 11),
+        r(3, 4),
+    ];
+    for a in &values {
+        let x = [a.clone()];
+        let (v, d) = per_coordinate(&x, &[[1]]);
+        let (w, e) = by_vertices(&x, &[[1]]);
+        assert!(eq_all(&v, &w) && eq(&d, &e));
+    }
+    let two: [&[[i64; 2]]; 7] = [
+        &[[1, 0], [0, 1]],
+        &[[1, 0]],
+        &[[0, 1]],
+        &[[1, 1]],
+        &[[1, -1]],
+        &[[2, -1]],
+        &[[1, 3]],
+    ];
+    for a in &values {
+        for b in &values {
+            let x = [a.clone(), b.clone()];
+            for normals in two {
+                let (v, d) = per_coordinate(&x, normals);
+                let (w, e) = by_vertices(&x, normals);
+                assert!(eq_all(&v, &w) && eq(&d, &e), "{normals:?}");
+            }
+        }
+    }
+    let three: [&[[i64; 3]]; 11] = [
+        &[[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+        &[[0, 0, 1]],
+        &[[1, 1, 1]],
+        &[[1, -1, 0]],
+        &[[2, 1, -3]],
+        // Lines: x,0,0; x,x,0; x,x,x; x,−x,0; 2x,x,0; x,2x,3x.
+        &[[0, 1, 0], [0, 0, 1]],
+        &[[1, -1, 0], [0, 0, 1]],
+        &[[1, -1, 0], [0, 1, -1]],
+        &[[1, 1, 0], [0, 0, 1]],
+        &[[1, -2, 0], [0, 0, 1]],
+        &[[2, -1, 0], [3, 0, -1]],
+    ];
+    for a in &values {
+        for b in &values {
+            for c in &values[..5] {
+                let x = [a.clone(), b.clone(), c.clone()];
+                for normals in three {
+                    let (v, d) = per_coordinate(&x, normals);
+                    let (w, e) = by_vertices(&x, normals);
+                    assert!(eq_all(&v, &w) && eq(&d, &e), "{normals:?}");
+                }
+            }
+        }
+    }
+}
+
+/// The point of the affine set a·v = b nearest to x in the Euclidean norm, none where the set is
+/// empty: v = x − aᵀ·μ with (a·aᵀ)·μ = a·x − b, the rows of a made independent first.
+fn projection<const N: usize>(
+    x: &[BigFraction; N],
+    system: Vec<Equation<N>>,
+) -> Option<[BigFraction; N]> {
+    let (rows, _) = exact::reduced(system)?;
+    if rows.is_empty() {
+        return Some(x.clone());
+    }
+    let gram: Vec<Vec<BigFraction>> = rows
+        .iter()
+        .map(|(a, _)| rows.iter().map(|(b, _)| dot(a, b)).collect())
+        .collect();
+    let rhs: Vec<BigFraction> = rows.iter().map(|(a, b)| dot(a, x).sub(b)).collect();
+    let mu = solve::<N>(&gram, &rhs).expect("independent rows have a regular Gram matrix");
+    Some(std::array::from_fn(|i| {
+        rows.iter()
+            .zip(&mu)
+            .fold(x[i].clone(), |s, ((a, _), m)| s.sub(&a[i].mul(m)))
+            .lowest()
+    }))
+}
+
+/// The oracle of [`per_coordinate`], by the linear program for every dimension: the point v of
+/// the subspace with the integer normals `normals` nearest to x per coordinate, and the distance
+/// ‖x − v‖∞; of the points equally near, the one nearest in the Euclidean norm.
+///
+/// The distance is the least t of the linear program ‖x − v‖∞ ≤ t over v in the subspace, of
+/// dimension k = N − `normals.len()`: at a vertex k + 1 of the constraints ±(xᵢ − vᵢ) ≤ t hold with
+/// equality, so it is the least t ≥ 0 of the solutions of those systems that keep every other
+/// constraint. The points at that distance form a polytope, the subspace within the box
+/// |xᵢ − vᵢ| ≤ t; the one nearest to x lies in the relative interior of a face, and is the
+/// projection of x onto the affine hull of that face: of the projections of x onto the sets
+/// vᵢ = xᵢ − sᵢ·t for the coordinates i with sᵢ = ±1, within the subspace, the nearest that lies in
+/// the box.
+fn by_vertices<const N: usize>(
+    x: &[BigFraction; N],
+    normals: &[[i64; N]],
+) -> ([BigFraction; N], BigFraction) {
+    let k = N - normals.len();
+    let in_subspace = || -> Vec<Equation<N>> {
+        normals
+            .iter()
+            .map(|n| (n.map(integer), integer(0)))
+            .collect()
+    };
+    if k == 0 {
+        let d = x
+            .iter()
+            .map(BigFraction::abs)
+            .max_by(BigFraction::cmp_value)
+            .unwrap_or_else(|| integer(0));
+        return (zero(), d);
+    }
+    let one = integer(1);
+    let deviation = |v: &[BigFraction; N]| {
+        x.iter()
+            .zip(v)
+            .map(|(a, b)| a.sub(b).abs())
+            .max_by(BigFraction::cmp_value)
+            .expect("a dimension of at least 1")
+    };
+    // The vertices: k + 1 coordinates S with |xᵢ − vᵢ| = t, each other with xᵢ − vᵢ equal to that
+    // of the first or its negative.
+    let mut best: Option<BigFraction> = None;
+    for subset in subsets(N, k + 1) {
+        for signs in 0..(1_usize << k) {
+            let mut system = in_subspace();
+            let s0 = subset[0];
+            for (j, &i) in subset[1..].iter().enumerate() {
+                // (x_{s0} − v_{s0}) = σ (xᵢ − vᵢ): −v_{s0} + σ·vᵢ = −x_{s0} + σ·xᵢ.
+                let sigma = if signs >> j & 1 == 1 {
+                    integer(-1)
+                } else {
+                    one.clone()
+                };
+                let mut row = zero::<N>();
+                row[s0] = integer(-1);
+                row[i] = sigma.clone();
+                let value = sigma.mul(&x[i]).sub(&x[s0]);
+                system.push((row, value));
+            }
+            let Some(v) = unique(system) else {
+                continue;
+            };
+            let t = x[s0].sub(&v[s0]).abs();
+            if deviation(&v).cmp_value(&t) == Ordering::Greater {
+                continue;
+            }
+            if best
+                .as_ref()
+                .is_none_or(|b| t.cmp_value(b) == Ordering::Less)
+            {
+                best = Some(t);
+            }
+        }
+    }
+    let d = best.expect("a linear program bounded below has an optimal vertex");
+    if d.is_zero() {
+        return (x.clone(), d);
+    }
+    // The faces of the box: sᵢ ∈ {−1, 0, 1} per coordinate.
+    let mut nearest: Option<([BigFraction; N], BigFraction)> = None;
+    let faces = 3_usize.pow(u32::try_from(N).expect("a small dimension"));
+    for face in 0..faces {
+        let mut system = in_subspace();
+        let mut code = face;
+        for i in 0..N {
+            let s = code % 3;
+            code /= 3;
+            if s == 0 {
+                continue;
+            }
+            let mut row = zero::<N>();
+            row[i] = one.clone();
+            let value = if s == 1 { x[i].sub(&d) } else { x[i].add(&d) };
+            system.push((row, value));
+        }
+        let Some(v) = projection(x, system) else {
+            continue;
+        };
+        if deviation(&v).cmp_value(&d) == Ordering::Greater {
+            continue;
+        }
+        let r: Vec<BigFraction> = x.iter().zip(&v).map(|(a, b)| a.sub(b)).collect();
+        let squared = dot(&r, &r);
+        if nearest
+            .as_ref()
+            .is_none_or(|(_, s)| squared.cmp_value(s) == Ordering::Less)
+        {
+            nearest = Some((v, squared));
+        }
+    }
+    let (v, _) = nearest.expect("the point at the least distance lies on a face of the box");
+    (v, d)
+}
+
+/// The one solution of a square system of N equations, none where it has none or many.
+fn unique<const N: usize>(system: Vec<Equation<N>>) -> Option<[BigFraction; N]> {
+    let (equations, pivots) = exact::reduced(system)?;
+    if pivots.len() != N {
+        return None;
+    }
+    let mut v = zero::<N>();
+    for ((_, value), p) in equations.into_iter().zip(pivots) {
+        v[p] = value.lowest();
+    }
+    Some(v)
+}
+
+/// The subsets of {0, …, n − 1} of `size` elements, each ascending.
+fn subsets(n: usize, size: usize) -> Vec<Vec<usize>> {
+    if size == 0 {
+        return vec![Vec::new()];
+    }
+    if size > n {
+        return Vec::new();
+    }
+    let mut out = subsets(n - 1, size);
+    for mut s in subsets(n - 1, size - 1) {
+        s.push(n - 1);
+        out.push(s);
+    }
+    out
 }
 
 /// The lattice vectors with coefficients in −3..=3 of the basis.
@@ -378,6 +615,86 @@ fn the_translates_nearest_in_a_metric_are_those_a_search_of_the_box_finds() {
                 same_sets(&reduced_points(&found, &lattice), &points),
                 "{directions:?}"
             );
+        }
+    }
+}
+
+#[test]
+fn the_lower_bound_is_never_above_the_distance_and_is_it_for_a_hyperplane_per_coordinate() {
+    // Against the search of the box, per coordinate and in a metric, in one, two and three
+    // dimensions: per coordinate a hyperplane (one normal) is at the bound exactly.
+    let check = |below: BigFraction, d: &BigFraction, hyperplane: bool, case: &str| {
+        assert_ne!(below.cmp_value(d), Ordering::Greater, "{case}");
+        if hyperplane {
+            assert!(eq(&below, d), "{case}");
+        }
+    };
+    let q1 = [r(5, 7)];
+    for through in [[r(0, 1)], [r(1, 2)], [r(1, 3)]] {
+        let lattice = TranslationLattice::<1>::full();
+        let below = lower_bound(&q1, &through, &[], &lattice, Measure::PerCoordinate);
+        let (d, _) = brute_per_coordinate(&q1, &through, &[], &lattice);
+        check(below, &d, true, "1D");
+    }
+    let hexagonal: Rows<2> = [[int(2), int(-1)], [int(-1), int(2)]];
+    let q2 = [r(5, 7), r(-4, 9)];
+    let through2 = [r(1, 4), r(1, 3)];
+    for lattice in lattices_2() {
+        for directions in [
+            vec![],
+            vec![[1, 0]],
+            vec![[0, 1]],
+            vec![[1, 1]],
+            vec![[1, -1]],
+            vec![[1, 2]],
+        ] {
+            let case = format!("{directions:?} {:?}", lattice.basis());
+            let below = lower_bound(
+                &q2,
+                &through2,
+                &directions,
+                &lattice,
+                Measure::PerCoordinate,
+            );
+            let (d, _) = brute_per_coordinate(&q2, &through2, &directions, &lattice);
+            check(below, &d, directions.len() == 1, &case);
+            let metric = Measure::Metric(&hexagonal);
+            let below = lower_bound(&q2, &through2, &directions, &lattice, metric);
+            let (d, _) = brute_metric(&q2, &through2, &directions, &lattice, &hexagonal);
+            check(below, &d, false, &case);
+        }
+    }
+    let g3: Rows<3> = [
+        [int(4), int(1), int(-1)],
+        [int(1), int(3), int(1)],
+        [int(-1), int(1), int(5)],
+    ];
+    let q3 = [r(5, 7), r(-4, 9), r(13, 11)];
+    let through3 = [r(1, 4), r(1, 3), r(-1, 8)];
+    for lattice in lattices_3() {
+        let all: Vec<Vec<[i64; 3]>> = vec![
+            vec![],
+            vec![[0, 0, 1]],
+            vec![[1, 1, 1]],
+            vec![[1, 2, 0]],
+            vec![[1, 0, 0], [0, 1, 0]],
+            vec![[1, 1, 0], [0, 0, 1]],
+            vec![[1, 0, -1], [0, 1, 1]],
+        ];
+        for directions in all {
+            let case = format!("{directions:?} {:?}", lattice.basis());
+            let below = lower_bound(
+                &q3,
+                &through3,
+                &directions,
+                &lattice,
+                Measure::PerCoordinate,
+            );
+            let (d, _) = brute_per_coordinate(&q3, &through3, &directions, &lattice);
+            check(below, &d, directions.len() == 2, &case);
+            let below = lower_bound(&q3, &through3, &directions, &lattice, Measure::Metric(&g3));
+            let (d, _) = brute_metric(&q3, &through3, &directions, &lattice, &g3);
+            check(below, &d, false, &case);
         }
     }
 }

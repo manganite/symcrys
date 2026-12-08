@@ -465,8 +465,9 @@ periodic coordinates modulo 1, the others as they are.
   coordinates move by the same amount; onto the line x,x,x the point t,t,t, t halfway between the
   largest and the least coordinate. This projection is the crate's.
 - **A point in floating point** is set onto the most special Wyckoff position (the smallest
-  multiplicity) within the tolerance, of those of equal multiplicity the nearest, and of those
-  equally near the one whose point it is set onto is least, modulo the lattice, compared from the
+  multiplicity) within the tolerance, of those of equal multiplicity the nearest, of those
+  equally near the one whose point it is set onto is nearest in the Euclidean norm of the lattice
+  coordinates, and of those the one whose point is least, modulo the lattice, compared from the
   first coordinate on; its site symmetry and orbit are those of the point set there, so that the
   three answers agree. The candidates are the fixed sets of the site groups modulo the lattice, as
   "Wyckoff positions of the groups with translations" finds them, intersections of elements
@@ -477,8 +478,9 @@ periodic coordinates modulo 1, the others as they are.
   set (the fixed sets of its orbit, the centrings included, with all their lattice translates; the
   whole space for the general position) and the distance to it: per coordinate without a basis,
   Euclidean in the metric of a basis with one, which every operation of the group must keep
-  ("Metric of a cell"); of points equally near the least, compared from the first coordinate on, a
-  rule of the crate.
+  ("Metric of a cell"); of points equally near per coordinate the one nearest in the Euclidean
+  norm of the lattice coordinates, and of points equally near (in that norm, or in the metric) the
+  least, compared from the first coordinate on, a rule of the crate.
 
 ## Plane groups
 

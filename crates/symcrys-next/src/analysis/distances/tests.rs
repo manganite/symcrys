@@ -280,13 +280,13 @@ fn onto(
     super::super::orbits::placement::onto(e, &q.map(BigFraction::of), lattice, measure)
         .unwrap()
         .iter()
-        .map(|(on, d)| {
+        .map(|near| {
             (
                 [
-                    on[0].to_rational("test").unwrap(),
-                    on[1].to_rational("test").unwrap(),
+                    near.point[0].to_rational("test").unwrap(),
+                    near.point[1].to_rational("test").unwrap(),
                 ],
-                d.to_rational("test").unwrap(),
+                near.distance.to_rational("test").unwrap(),
             )
         })
         .collect()
@@ -564,6 +564,19 @@ fn a_frieze_distance_or_nearest_point_beyond_the_range_of_doubles_is_refused() {
         "{}",
         a.distance
     );
+}
+
+#[test]
+fn of_points_of_a_position_equally_near_per_coordinate_the_euclidean_nearer_is_named() {
+    // p2mg 2a: 0,0 and 1/2,0 (ITC Vol. E, 2nd ed. (2010), p. 38). From 2/5,7/3 both are 7/3
+    // away per coordinate (along b); along a 1/10 to 1/2,0 and 2/5 to 0,0, so 1/2,0 is named.
+    let p2mg = frieze(FriezeGroup::P2mg);
+    let found = p2mg
+        .wyckoff_distances(Vector::new([r(2, 5), r(7, 3)]))
+        .unwrap();
+    let a = found.iter().find(|d| d.position.letter() == 'a').unwrap();
+    assert_eq!(a.distance, r(7, 3));
+    assert_eq!(a.point, Vector::new([r(1, 2), Rational::ZERO]));
 }
 
 #[test]

@@ -220,15 +220,15 @@ fn the_most_special_position_within_the_tolerance_wins_and_the_nearest_of_equal_
     let orbit = p4mm.orbit_with(q, tolerance).unwrap();
     assert_eq!(orbit[0].image, Vector::new([0.05, 0.0]));
     assert_eq!(orbit.len(), 4);
-    // Exactly 1/64 from both lines: the one whose point is least, 1/32,1/32 on x,x (both
-    // coordinates move by 1/64) before 3/64,0 on x,0.
+    // Exactly 1/64 from both lines per coordinate: the Euclidean nearer, 3/64,0 on x,0 (one
+    // coordinate moves by 1/64), before 1/32,1/32 on x,x (both move by 1/64).
     let tie = Vector::new([3.0 / 64.0, 1.0 / 64.0]);
     let site = p4mm.site_symmetry_with(tie, tolerance).unwrap();
     assert_eq!(
         p4mm.wyckoff_position_with(tie, tolerance).unwrap().letter(),
-        'f'
+        'd'
     );
-    assert_eq!(site.point, Vector::new([1.0 / 32.0, 1.0 / 32.0]));
+    assert_eq!(site.point, Vector::new([3.0 / 64.0, 0.0]));
 }
 
 #[test]

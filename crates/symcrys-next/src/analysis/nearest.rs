@@ -16,7 +16,8 @@
 
 use crate::error::{Error, Result};
 use crate::group::translations::TranslationLattice;
-use crate::math::exact::{self, BigFraction, Equation, Rows};
+use crate::math::exact::{self, BigFraction, Equation, Rows, difference};
+use crate::math::matrix::assert_small;
 use crate::math::normal_form::{hermite, nullspace};
 use crate::math::wide::BigInt;
 use std::cmp::Ordering;
@@ -35,11 +36,14 @@ pub(crate) enum Measure<'a, const N: usize> {
 }
 
 /// A point of a flat or of one of its translates nearest to the given one, not reduced modulo the
-/// lattice, with its distance: per coordinate the distance itself, in a metric its square.
+/// lattice, with its distance: per coordinate the distance itself, in a metric its square; and
+/// the square of its Euclidean distance, the tie-break of points equally near: per coordinate in
+/// the lattice coordinates, in a metric the square of the distance itself.
 #[derive(Debug, Clone)]
 pub(crate) struct Near<const N: usize> {
     pub(crate) point: [BigFraction; N],
     pub(crate) distance: BigFraction,
+    pub(crate) euclidean: BigFraction,
 }
 
 fn integer(n: i64) -> BigFraction {
@@ -85,170 +89,138 @@ fn solve<const N: usize>(a: &[Vec<BigFraction>], b: &[BigFraction]) -> Option<Ve
     Some(equations.into_iter().map(|e| e.1.lowest()).collect())
 }
 
-/// The point of the affine set a·v = b nearest to x in the Euclidean norm, none where the set is
-/// empty: v = x − aᵀ·μ with (a·aᵀ)·μ = a·x − b, the rows of a made independent first.
-fn projection<const N: usize>(
-    x: &[BigFraction; N],
-    system: Vec<Equation<N>>,
-) -> Option<[BigFraction; N]> {
-    let (rows, _) = exact::reduced(system)?;
-    if rows.is_empty() {
-        return Some(x.clone());
-    }
-    let gram: Vec<Vec<BigFraction>> = rows
-        .iter()
-        .map(|(a, _)| rows.iter().map(|(b, _)| dot(a, b)).collect())
-        .collect();
-    let rhs: Vec<BigFraction> = rows.iter().map(|(a, b)| dot(a, x).sub(b)).collect();
-    let mu = solve::<N>(&gram, &rhs).expect("independent rows have a regular Gram matrix");
-    Some(std::array::from_fn(|i| {
-        rows.iter()
-            .zip(&mu)
-            .fold(x[i].clone(), |s, ((a, _), m)| s.sub(&a[i].mul(m)))
-            .lowest()
-    }))
-}
-
-/// The point v of the subspace with the integer normals `normals` nearest to x per coordinate,
-/// and the distance ‖x − v‖∞; of the points equally near, the one nearest in the Euclidean norm.
-///
-/// The distance is the least t of the linear program ‖x − v‖∞ ≤ t over v in the subspace, of
-/// dimension k = N − `normals.len()`: at a vertex k + 1 of the constraints ±(xᵢ − vᵢ) ≤ t hold with
-/// equality, so it is the least t ≥ 0 of the solutions of those systems that keep every other
-/// constraint. The points at that distance form a polytope, the subspace within the box
-/// |xᵢ − vᵢ| ≤ t; the one nearest to x lies in the relative interior of a face, and is the
-/// projection of x onto the affine hull of that face: of the projections of x onto the sets
-/// vᵢ = xᵢ − sᵢ·t for the coordinates i with sᵢ = ±1, within the subspace, the nearest that lies in
-/// the box.
+/// The point v of the subspace with the integer normals `normals`, linearly independent, nearest
+/// to x per coordinate, and the distance ‖x − v‖∞; of the points equally near, the one nearest in
+/// the Euclidean norm. A subspace of N ≤ 3 dimensions is the space, the origin, a hyperplane
+/// ([`onto_hyperplane`]) or a line ([`onto_line`]).
 fn per_coordinate<const N: usize>(
     x: &[BigFraction; N],
     normals: &[[i64; N]],
 ) -> ([BigFraction; N], BigFraction) {
-    let k = N - normals.len();
-    let in_subspace = || -> Vec<Equation<N>> {
-        normals
-            .iter()
-            .map(|n| (n.map(integer), integer(0)))
-            .collect()
-    };
-    if k == 0 {
-        let d = x
-            .iter()
-            .map(BigFraction::abs)
-            .max_by(BigFraction::cmp_value)
-            .unwrap_or_else(|| integer(0));
-        return (zero(), d);
-    }
-    let one = integer(1);
-    let deviation = |v: &[BigFraction; N]| {
-        x.iter()
-            .zip(v)
-            .map(|(a, b)| a.sub(b).abs())
-            .max_by(BigFraction::cmp_value)
-            .expect("a dimension of at least 1")
-    };
-    // The vertices: k + 1 coordinates S with |xᵢ − vᵢ| = t, each other with xᵢ − vᵢ equal to that
-    // of the first or its negative.
-    let mut best: Option<BigFraction> = None;
-    for subset in subsets(N, k + 1) {
-        for signs in 0..(1_usize << k) {
-            let mut system = in_subspace();
-            let s0 = subset[0];
-            for (j, &i) in subset[1..].iter().enumerate() {
-                // (x_{s0} − v_{s0}) = σ (xᵢ − vᵢ): −v_{s0} + σ·vᵢ = −x_{s0} + σ·xᵢ.
-                let sigma = if signs >> j & 1 == 1 {
-                    integer(-1)
-                } else {
-                    one.clone()
-                };
-                let mut row = zero::<N>();
-                row[s0] = integer(-1);
-                row[i] = sigma.clone();
-                let value = sigma.mul(&x[i]).sub(&x[s0]);
-                system.push((row, value));
-            }
-            let Some(v) = unique(system) else {
-                continue;
-            };
-            let t = x[s0].sub(&v[s0]).abs();
-            if deviation(&v).cmp_value(&t) == Ordering::Greater {
-                continue;
-            }
-            if best
-                .as_ref()
-                .is_none_or(|b| t.cmp_value(b) == Ordering::Less)
-            {
-                best = Some(t);
-            }
+    assert_small::<N>();
+    match (N - normals.len(), normals) {
+        (k, _) if k == N => (x.clone(), integer(0)),
+        (0, _) => (zero(), largest(x.iter().map(BigFraction::abs))),
+        (_, [n]) => onto_hyperplane(x, n),
+        (1, _) => {
+            let line = nullspace(normals);
+            onto_line(x, &line[0])
         }
+        _ => unreachable!(
+            "a subspace of N ≤ 3 dimensions is the space, a point, a line or a hyperplane"
+        ),
     }
-    let d = best.expect("a linear program bounded below has an optimal vertex");
-    if d.is_zero() {
-        return (x.clone(), d);
-    }
-    // The faces of the box: sᵢ ∈ {−1, 0, 1} per coordinate.
-    let mut nearest: Option<([BigFraction; N], BigFraction)> = None;
-    let faces = 3_usize.pow(u32::try_from(N).expect("a small dimension"));
-    for face in 0..faces {
-        let mut system = in_subspace();
-        let mut code = face;
-        for i in 0..N {
-            let s = code % 3;
-            code /= 3;
-            if s == 0 {
-                continue;
-            }
-            let mut row = zero::<N>();
-            row[i] = one.clone();
-            let value = if s == 1 { x[i].sub(&d) } else { x[i].add(&d) };
-            system.push((row, value));
-        }
-        let Some(v) = projection(x, system) else {
-            continue;
-        };
-        if deviation(&v).cmp_value(&d) == Ordering::Greater {
-            continue;
-        }
-        let r: Vec<BigFraction> = x.iter().zip(&v).map(|(a, b)| a.sub(b)).collect();
-        let squared = dot(&r, &r);
-        if nearest
-            .as_ref()
-            .is_none_or(|(_, s)| squared.cmp_value(s) == Ordering::Less)
-        {
-            nearest = Some((v, squared));
-        }
-    }
-    let (v, _) = nearest.expect("the point at the least distance lies on a face of the box");
-    (v, d)
 }
 
-/// The one solution of a square system of N equations, none where it has none or many.
-fn unique<const N: usize>(system: Vec<Equation<N>>) -> Option<[BigFraction; N]> {
-    let (equations, pivots) = exact::reduced(system)?;
-    if pivots.len() != N {
-        return None;
-    }
-    let mut v = zero::<N>();
-    for ((_, value), p) in equations.into_iter().zip(pivots) {
-        v[p] = value.lowest();
-    }
-    Some(v)
+/// The largest of values, of which there is at least one.
+fn largest(values: impl Iterator<Item = BigFraction>) -> BigFraction {
+    values
+        .max_by(BigFraction::cmp_value)
+        .expect("a dimension of at least 1")
 }
 
-/// The subsets of {0, …, n − 1} of `size` elements, each ascending.
-fn subsets(n: usize, size: usize) -> Vec<Vec<usize>> {
-    if size == 0 {
-        return vec![Vec::new()];
+/// The least of values, of which there is at least one.
+fn least(values: impl Iterator<Item = BigFraction>) -> BigFraction {
+    values
+        .min_by(BigFraction::cmp_value)
+        .expect("a dimension of at least 1")
+}
+
+/// The hyperplane n·v = 0: for every v on it |n·x| = |n·(x − v)| ≤ ‖n‖₁·‖x − v‖∞, so that the
+/// distance is at least t = |n·x|/‖n‖₁, with equality exactly where xᵢ − vᵢ = sign(n·x)·sign(nᵢ)·t
+/// for every nᵢ ≠ 0; the other differences are free within [−t, t], and 0 for the Euclidean
+/// nearest.
+fn onto_hyperplane<const N: usize>(
+    x: &[BigFraction; N],
+    n: &[i64; N],
+) -> ([BigFraction; N], BigFraction) {
+    let s = n
+        .iter()
+        .zip(x)
+        .fold(integer(0), |s, (&ni, xi)| s.add(&integer(ni).mul(xi)))
+        .lowest();
+    if s.is_zero() {
+        return (x.clone(), s);
     }
-    if size > n {
-        return Vec::new();
+    let length = n.iter().fold(BigInt::from_i64(0), |s, &ni| {
+        s.add(&BigInt::from_i64(ni).abs())
+    });
+    let t = s
+        .abs()
+        .div(&BigFraction::integer(&length))
+        .expect("a normal is not zero")
+        .lowest();
+    let sign = if s.cmp_value(&integer(0)) == Ordering::Less {
+        -1
+    } else {
+        1
+    };
+    let v = std::array::from_fn(|i| match n[i].signum() * sign {
+        0 => x[i].clone(),
+        1 => x[i].sub(&t).lowest(),
+        _ => x[i].add(&t).lowest(),
+    });
+    (v, t)
+}
+
+/// The line of the integer direction u: f(s) = maxᵢ |xᵢ − s·uᵢ| is convex and piecewise linear,
+/// and the ends of the interval of its least values are points where two of the |xᵢ − s·uᵢ| meet,
+/// xᵢ − s·uᵢ = ±(xⱼ − s·uⱼ), or one vanishes; of the points of that interval the Euclidean nearest
+/// to x is the projection s = u·x/u·u held within it.
+fn onto_line<const N: usize>(
+    x: &[BigFraction; N],
+    u: &[i64; N],
+) -> ([BigFraction; N], BigFraction) {
+    let u: [BigFraction; N] = u.map(integer);
+    let mut candidates: Vec<BigFraction> = Vec::new();
+    for i in 0..N {
+        if let Some(s) = x[i].div(&u[i]) {
+            candidates.push(s.lowest());
+        }
+        for j in i + 1..N {
+            for sign in [1, -1] {
+                let sign = integer(sign);
+                if let Some(s) = x[i].sub(&sign.mul(&x[j])).div(&u[i].sub(&sign.mul(&u[j]))) {
+                    candidates.push(s.lowest());
+                }
+            }
+        }
     }
-    let mut out = subsets(n - 1, size);
-    for mut s in subsets(n - 1, size - 1) {
-        s.push(n - 1);
-        out.push(s);
-    }
-    out
+    let f = |s: &BigFraction| largest(x.iter().zip(&u).map(|(xi, ui)| xi.sub(&s.mul(ui)).abs()));
+    let values: Vec<(BigFraction, BigFraction)> = candidates
+        .into_iter()
+        .map(|s| {
+            let d = f(&s).lowest();
+            (s, d)
+        })
+        .collect();
+    let d = least(values.iter().map(|(_, d)| d.clone()));
+    let ends: Vec<&BigFraction> = values
+        .iter()
+        .filter(|(_, v)| v.cmp_value(&d) == Ordering::Equal)
+        .map(|(s, _)| s)
+        .collect();
+    let low = ends
+        .iter()
+        .copied()
+        .min_by(|a, b| a.cmp_value(b))
+        .expect("a least value is taken at a candidate");
+    let high = ends
+        .iter()
+        .copied()
+        .max_by(|a, b| a.cmp_value(b))
+        .expect("a least value is taken at a candidate");
+    let projected = dot(x, &u)
+        .div(&dot(&u, &u))
+        .expect("a direction is not zero");
+    let s = if projected.cmp_value(low) == Ordering::Less {
+        low.clone()
+    } else if projected.cmp_value(high) == Ordering::Greater {
+        high.clone()
+    } else {
+        projected
+    };
+    (std::array::from_fn(|i| s.mul(&u[i]).lowest()), d)
 }
 
 /// The lattice of the translates of a flat that matter: the images N·ℓ of the lattice vectors under
@@ -485,11 +457,6 @@ fn nearest_integer(x: &BigFraction) -> BigInt {
     x.add(&half).floor_quotient(1)
 }
 
-/// The difference a − b of two points.
-fn difference<const N: usize>(a: &[BigFraction; N], b: &[BigFraction; N]) -> [BigFraction; N] {
-    std::array::from_fn(|i| a[i].sub(&b[i]))
-}
-
 /// The search for the translate of a flat nearest to q: the quotient metric M = N·G⁻¹·Nᵀ on the
 /// images y = N·x under the normals N of the flat, and the quadratic form of the squared distance
 /// in the coordinates of a reduced basis of the images N·L of the lattice.
@@ -628,9 +595,11 @@ impl<'a, const N: usize> Problem<'a, N> {
                         .zip(&w)
                         .fold(integer(0), |s, (u, wk)| s.add(&u[i].mul(wk)))
                 });
+                let distance = dot(&y, &w);
                 Near {
                     point: difference(self.q, &step),
-                    distance: dot(&y, &w),
+                    euclidean: distance.clone(),
+                    distance,
                 }
             })
             .collect()
@@ -646,17 +615,19 @@ impl<'a, const N: usize> Problem<'a, N> {
         Near {
             point: difference(self.q, &step),
             distance: d,
+            euclidean: dot(&step, &step),
         }
-    }
-
-    /// The squared Euclidean distance of the point set onto, the tie-break.
-    fn euclidean(&self, near: &Near<N>) -> BigFraction {
-        let r = difference(self.q, &near.point);
-        dot(&r, &r)
     }
 
     /// The translates nearest per coordinate, of those at the least distance the Euclidean
     /// nearest in the lattice coordinates (here G = I).
+    ///
+    /// The search covers the translates within the Euclidean reach of the first one found. Its
+    /// cost is bounded where the lattice is spanned by coordinate unit vectors, as the lattices
+    /// of every family are (ℤᴺ, and the unit vectors of the periodic coordinates for a lattice of
+    /// lower rank): the reach then grows with the distance along the lattice only. For a lattice of
+    /// lower rank in an oblique direction and a point far from the span of the flat and the
+    /// lattice, the number of translates searched grows with the square root of that distance.
     fn per_coordinate(
         &self,
         directions: &[[i64; N]],
@@ -681,7 +652,7 @@ impl<'a, const N: usize> Problem<'a, N> {
         // ‖v‖₂ ≤ √N·‖v‖∞. The squared Euclidean distance of a translate is Q(z) plus the real
         // minimum.
         let bound = if first.distance.cmp_value(&least) == Ordering::Equal {
-            self.euclidean(&first).sub(&real_minimum)
+            first.euclidean.sub(&real_minimum)
         } else {
             first
                 .distance
@@ -689,25 +660,29 @@ impl<'a, const N: usize> Problem<'a, N> {
                 .mul(&integer(i64::try_from(N).expect("a small dimension")))
                 .sub(&real_minimum)
         };
-        let mut found: Vec<(Near<N>, BigFraction)> = Vec::new();
+        let rounded = form.rounded();
+        let mut found: Vec<Near<N>> = Vec::new();
         for z in form.within(&bound) {
-            let near = self.at(&z);
-            let e = self.euclidean(&near);
-            let order = found.first().map(|(f, fe)| {
+            let near = if z == rounded {
+                first.clone()
+            } else {
+                self.at(&z)
+            };
+            let order = found.first().map(|f| {
                 near.distance
                     .cmp_value(&f.distance)
-                    .then_with(|| e.cmp_value(fe))
+                    .then_with(|| near.euclidean.cmp_value(&f.euclidean))
             });
             match order {
                 Some(Ordering::Greater) => {}
-                Some(Ordering::Equal) => found.push((near, e)),
-                _ => found = vec![(near, e)],
+                Some(Ordering::Equal) => found.push(near),
+                _ => found = vec![near],
             }
         }
         if found.is_empty() {
             return vec![first];
         }
-        found.into_iter().map(|(near, _)| near).collect()
+        found
     }
 }
 
@@ -731,6 +706,7 @@ pub(crate) fn nearest<const N: usize>(
         return Ok(vec![Near {
             point: q.clone(),
             distance: integer(0),
+            euclidean: integer(0),
         }]);
     }
     // The quotient metric on y = N·x: the squared distance of x to the subspace is yᵀ·M⁻¹·y with
@@ -742,6 +718,74 @@ pub(crate) fn nearest<const N: usize>(
             .per_coordinate(directions, lattice),
         Measure::Metric(g) => Problem::new(q, through, directions, lattice, g)?.in_metric(),
     })
+}
+
+/// A lower bound of the distance of q to the flat `through` + span `directions` and its
+/// translates by the lattice, in the measure of [`nearest`] (per coordinate the distance, in a
+/// metric its square), at the cost of a few scalar products. For a normal n of the flat the
+/// values n·ℓ of the lattice vectors are the multiples of g = gcd(n·bⱼ) over the basis, so that
+/// |n·(q − v)| ≥ dist(n·(q − through), gℤ) for every point v of every translate; and
+/// |n·w| ≤ ‖n‖₁·‖w‖∞, (n·w)² ≤ (n·G⁻¹·nᵀ)·(wᵀ·G·w). The largest over the normals; per coordinate
+/// it is the distance itself for a hyperplane ([`onto_hyperplane`]).
+pub(crate) fn lower_bound<const N: usize>(
+    q: &[BigFraction; N],
+    through: &[BigFraction; N],
+    directions: &[[i64; N]],
+    lattice: &TranslationLattice<N>,
+    measure: Measure<'_, N>,
+) -> BigFraction {
+    let x = difference(q, through);
+    let mut bound = integer(0);
+    for n in nullspace(directions) {
+        let y = n
+            .iter()
+            .zip(&x)
+            .fold(integer(0), |s, (&ni, xi)| s.add(&integer(ni).mul(xi)));
+        let g = lattice.basis().iter().fold(BigInt::from_i64(0), |g, b| {
+            let image = n
+                .iter()
+                .zip(b.components())
+                .fold(BigInt::from_i64(0), |s, (&ni, &bi)| {
+                    s.add(&BigInt::from_i64(ni).mul(&BigInt::from_i64(bi)))
+                });
+            g.gcd(&image)
+        });
+        let off = if g.is_zero() {
+            y.abs()
+        } else {
+            let g = BigFraction::integer(&g);
+            let f = y.div(&g).expect("g is not zero").fract();
+            let rest = integer(1).sub(&f);
+            let f = if rest.cmp_value(&f) == Ordering::Less {
+                rest
+            } else {
+                f
+            };
+            f.mul(&g)
+        };
+        let value = match measure {
+            Measure::PerCoordinate => {
+                let length = n.iter().fold(BigInt::from_i64(0), |s, &ni| {
+                    s.add(&BigInt::from_i64(ni).abs())
+                });
+                off.div(&BigFraction::integer(&length))
+                    .expect("a normal is not zero")
+            }
+            Measure::Metric(g) => {
+                let rows: Vec<Vec<BigFraction>> = g.iter().map(|r| r.to_vec()).collect();
+                let n = n.map(integer);
+                let u = solve::<N>(&rows, &n).expect("a metric is regular");
+                off.mul(&off)
+                    .div(&dot(&n, &u))
+                    .expect("a metric is positive definite")
+            }
+        }
+        .lowest();
+        if value.cmp_value(&bound) == Ordering::Greater {
+            bound = value;
+        }
+    }
+    bound
 }
 
 #[cfg(test)]

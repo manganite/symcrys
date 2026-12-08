@@ -229,8 +229,9 @@ impl<const N: usize> AffineGroup<N> {
     ///   [`EPSILON`](crate::tolerances::EPSILON)
     ///   ([`site_symmetry_with`](Self::site_symmetry_with)), the site symmetry being that of the
     ///   point there (`docs/conventions.md`, "Points in floating point"). Of sets of site groups
-    ///   of equal order the nearest, and where equally near the one whose point the given one is
-    ///   set onto is least, compared from the first coordinate. Every decision is exact for the
+    ///   of equal order the nearest, where equally near the one whose point the given one is set
+    ///   onto is nearer in the Euclidean norm of the lattice coordinates, then the one whose point
+    ///   is least, compared from the first coordinate. Every decision is exact for the
     ///   numbers given, as for a setting of a group with translations
     ///   ([`Setting::site_symmetry_with`](crate::catalogue::Setting::site_symmetry_with)).
     ///

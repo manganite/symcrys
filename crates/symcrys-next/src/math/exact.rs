@@ -332,6 +332,7 @@ pub(crate) fn sum<const N: usize>(a: &[BigFraction; N], b: &[BigFraction; N]) ->
     std::array::from_fn(|i| a[i].add(&b[i]))
 }
 
+/// a − b.
 pub(crate) fn difference<const N: usize>(
     a: &[BigFraction; N],
     b: &[BigFraction; N],

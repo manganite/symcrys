@@ -412,8 +412,9 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     ///   [`Tolerance<Points>`](crate::tolerances::Points), per coordinate modulo the lattice
     ///   (`docs/conventions.md`, "Points in floating point"): the point is set onto the most
     ///   special position within the tolerance (the smallest multiplicity), of those of equal
-    ///   multiplicity the nearest, and where equally near the one whose point the given one is set
-    ///   onto is least, compared from the first coordinate; its site symmetry is that of the point
+    ///   multiplicity the nearest, where equally near the one whose point the given one is set onto
+    ///   is nearer in the Euclidean norm of the lattice coordinates, then the one whose point is
+    ///   least, compared from the first coordinate; its site symmetry is that of the point
     ///   there. The distance to a position decides, not that of an image: a point 0.012 from the
     ///   mirror line of `pm` lies on it at the tolerance 0.02, although its image is 0.024 away.
     ///   The distance to a fixed set is the largest amount by which a coordinate moves onto it,
