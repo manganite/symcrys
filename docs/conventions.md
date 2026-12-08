@@ -404,25 +404,57 @@ of the group must keep its metric in this measure.
   axes exchanged, the quarter turn (a′, b′) = (b, −a), and p the least origin in [0, 1)², by x,
   then by y, of those that P admits. The choice of P and p is the crate's.
 
+## Wyckoff positions of the groups with translations
+
+One rule in every dimension and for every rank of the lattice; a family whose letters or first
+representatives it does not give brings them as convention data.
+
+- **Special positions** are the orbits of the flats F = Fix(Stab F) modulo the lattice: the sets of
+  points fixed by a site group, found by intersecting, from the whole space on, a flat with the
+  points an operation fixes with a lattice translation. The multiplicity is the order of the
+  group, the centring included, over that of the site symmetry (ITA § 1.4.4.2, p. 63).
+- **Letters** run by multiplicity (ITA § 1.4.4.2, p. 63), then by dimension, then by a key: of a
+  point position the point of its orbit lowest compared from the first coordinate (periodic
+  coordinates in [0, 1)); of a flat position the least key of its flats: its pivots (the
+  coordinates its parameters are named after), the number of non-zero components of its
+  directions, their largest magnitude, their number of minus signs, and its constants at the
+  coordinates that are no pivot, written as below. ITA states no rule beyond the multiplicity (its
+  letters follow the order of its data file, § 2.1.4, p. 173); this rule, the crate's, gives the
+  letters of the line, frieze and plane groups. The letters are `a` to `z`, then `α` (Pmmm 8α,
+  ITA 2006 p. 263).
+- **First representatives.** Of a point position the point of the orbit lowest compared from the
+  last coordinate, its periodic coordinates in (−1/2, 1/2]; of a flat position the flat of the
+  least key. ITA typed its first representatives by hand (§ 2.1.4, p. 173); where it chose
+  otherwise, the family gives them as convention data.
+- **Coordinates.** A flat is written with each parameter named after its pivot, the first non-zero
+  component of its direction in reduced echelon form, the constant 0 at each pivot (`x,x+1/2`,
+  `1/2,y`, `x,2x,z`, `1/8,y,-y+1/4`); its other constants in [0, 1) in the periodic coordinates and
+  as they are in the others. The further coordinates are the images of the first under the
+  operations of the (0,…,0)+ set in their order, an image left out that repeats one before it
+  modulo the lattice and the centring (§ 2.1.3.11 (iv), p. 162).
+- **Oriented site-symmetry symbols** (§ 2.1.3.12, p. 163) are read along the symmetry directions
+  of ITA Table 2.1.3.1 (p. 151), in the plane after the rotation point: per set of directions the
+  entries of a full symbol along each orbit of its directions under the site group (`m`, `2`,
+  `-4`, `-3`, `-6`, `2/m`), a dot for a set without one; an entry `n/m` is written `m` where the
+  short symbol of the site group writes it so (§ 2.1.3.4, pp. 151–152: 2, and 4 where the site
+  group is cubic) and the elements the symbol then names generate the site group (`m.mm`, but
+  `2/m..`; `m-3m`, but `4/mm.m` for Pm3̄m 3c, ITA 2006 p. 673); a site group of the inversion
+  alone is `-1`. Within a set the entries of a group with translations stand as a point-group
+  symbol orders them: the higher order first, of equal order a rotation, then `n/m`, then a
+  rotoinversion, then `m` (`m.2m` for P4₂/mnm 4f and 4g, § 2.1.3.12, p. 163); the positions of
+  the crystal classes keep the order of the directions, as ITA Table 3.2.3.2 prints them (`m.m2`,
+  p. 752). Checked against ITA 2006, Part 7, for Pnma, P4₂/mnm, P6₃/mmc and Ia3̄d
+  (`references/itc/vol-a-2006-space-group-operations.md`). The cubic space-group tables follow
+  neither order within a set (Pm3̄m 12h `mm2..`, 12i `m.m2`, p. 673): a family of three
+  dimensions brings the order of its symbols as convention data, as it brings its letters.
+- **A point's position** is the one whose orbit holds the fixed set of its site group.
+
 ## Plane groups
 
-- **Wyckoff positions** as ITA Chapter 2.2 prints them. The letters run by multiplicity
-  (ITA § 1.4.4.2, p. 63), then points before lines; among points by the point of the orbit lowest by
-  x, then y (coordinates in [0, 1)); among lines by the least key of a line over the orbit: the free
-  parameter (x before y), the direction (fewer non-zero components, smaller components, fewer minus
-  signs), the constant. ITA states no rule beyond the multiplicity (its letters follow the order of
-  its data file, § 2.1.4, p. 173); this rule, the crate's, gives its letters.
-- **First representatives.** Of a point position the point of the orbit lowest by y, then x, its
-  coordinates in (−1/2, 1/2]; of a line position the least line of the orbit by the key above,
-  written with the parameter named after the first non-zero component of its direction (`x,-x`,
-  `1/2,y`, `x,x+1/2`), a rule of the crate. ITA typed its first representatives by hand
-  (§ 2.1.4, p. 173); the two of
-  `c2mm` it chose otherwise are convention data (`0,1/2` and `1/4,1/4`). The further coordinates
-  are the images of the first under the operations of the (0,0)+ set in their order, an image
-  left out that repeats one before it modulo the lattice and the centring (§ 2.1.3.11 (iv),
-  p. 162).
-- **Oriented site-symmetry symbols** are read along the symmetry directions of ITA Table 2.1.3.1
-  (p. 151) by ITA's rule (§ 2.1.3.12, p. 163).
+- **Wyckoff positions** as ITA Chapter 2.2 prints them, by the rule of "Wyckoff positions of the
+  groups with translations". The two first representatives of `c2mm` ITA chose otherwise are
+  convention data (`0,1/2` and `1/4,1/4`): the orbit of `c2mm` b, {0,1/2; 1/2,0}, is also that of
+  `p2gg` b, which ITA prints as 1/2,0, so that no rule on the orbit gives both.
 - **The asymmetric unit** is ITA's printed block "Asymmetric unit" as convention data: its
   inequalities in printed order, each with integer coefficients without a common factor.
 
@@ -487,7 +519,9 @@ for any of them"): the families have none, and their lattice letter is `p`.
 - **Points of the line groups.** A point is taken modulo ℤa, x modulo 1. Its site symmetry and
   orbit are those of the operations of the group: in `pm` the points 0 and 1/2 have the site
   symmetry `m` and multiplicity 1, every other point the site symmetry `1` and multiplicity 2
-  (Litvin, Table 3-1D: positions 1a, 1b, 2c).
+  (Litvin, Table 3-1D: positions 1a, 1b, 2c). The Wyckoff positions follow the rule of "Wyckoff
+  positions of the groups with translations", which gives these letters: `pm` 1a `m` at `0`, 1b
+  `m` at `1/2`, 2c `1` at `x`, `-x`; `p1` 1a `1` at `x`.
 
 ## Tensors
 

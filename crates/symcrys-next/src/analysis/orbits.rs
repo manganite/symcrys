@@ -1,20 +1,23 @@
 //! Site symmetry and orbits of the directions a point group acts on: lattice directions `[uvw]` and
-//! faces (hkl), decided exactly in integers; and the result types of the site symmetry and orbits
-//! of directions and of points, each of its own.
+//! faces (hkl), decided exactly in integers; the result types of the site symmetry and orbits of
+//! directions and of points, each of its own; and the one method per question of a setting of
+//! every family, dispatched by the operations of the family ([`family`]).
 
-use crate::catalogue::{PointGroupKey, Setting};
+use crate::catalogue::sealed::Operations;
+use crate::catalogue::{CatalogueKey, PointGroupKey, Setting};
 use crate::error::{Error, Result};
 use crate::group::{PointGroupMap, action};
 use crate::lattice::{Hkl, Uvw};
 use crate::math::Vector;
 use crate::op::{PointOp, TimeReversal};
+use crate::tolerances::Tolerance;
 
 pub(crate) mod caller;
 pub(crate) mod placement;
-pub(crate) mod plane;
+pub(crate) mod points;
 
 pub use caller::Site;
-pub use plane::{AffineSiteSymmetry, Point};
+pub use points::{AffineSiteSymmetry, Point};
 
 mod sealed {
     use crate::error::Result;
@@ -191,52 +194,406 @@ pub(super) fn orbit<const N: usize, T: TimeReversal, D: Direction<N>>(
         .collect())
 }
 
-impl<K: PointGroupKey> Setting<K> {
-    /// The site symmetry of a lattice direction or a face (an edge in the plane), decided
-    /// exactly: the operations W with W·`[uvw]` = `[uvw]` (W⁻ᵀ·(hkl) = (hkl) for a face), also
-    /// where another image would not fit. Time reversal does not change a direction, so in a
-    /// magnetic point group an operation counts with or without it.
+impl<K, D, const N: usize, T> family::Sites<K, D> for PointOp<N, T>
+where
+    K: PointGroupKey<Operation = PointOp<N, T>>,
+    D: Direction<N>,
+    T: TimeReversal,
+{
+    type Symmetry = SiteSymmetry;
+    type Entry = OrbitEntry<D>;
+
+    fn site_symmetry_of(setting: Setting<K>, direction: D) -> Result<SiteSymmetry> {
+        site_symmetry(setting.operations(), direction)
+    }
+
+    fn orbit_of(setting: Setting<K>, direction: D) -> Result<Vec<OrbitEntry<D>>> {
+        orbit(setting.operations(), direction)
+    }
+}
+
+pub(crate) mod family {
+    use crate::catalogue::{CatalogueKey, Setting};
+    use crate::error::Result;
+    use crate::math::Vector;
+    use crate::tolerances::Tolerance;
+    use crate::tolerances::kinds::ToleranceKind;
+
+    /// What the settings of a family answer of a site `X`, by the operations of the family: a
+    /// point group of a lattice direction or a face, a group with translations of a point.
+    pub trait Sites<K: CatalogueKey, X> {
+        /// The site symmetry.
+        type Symmetry;
+        /// An entry of the orbit.
+        type Entry;
+
+        /// The site symmetry of the site in a setting.
+        fn site_symmetry_of(setting: Setting<K>, x: X) -> Result<Self::Symmetry>;
+
+        /// The orbit of the site in a setting.
+        fn orbit_of(setting: Setting<K>, x: X) -> Result<Vec<Self::Entry>>;
+    }
+
+    /// What the settings of a family answer of a vector in floating point within a tolerance: a
+    /// point group with Cartesian operations of a Cartesian direction, a group with translations
+    /// of a point.
+    pub trait SitesWith<K: CatalogueKey, const N: usize> {
+        /// The kind of the tolerance.
+        type Kind: ToleranceKind;
+        /// The site symmetry.
+        type Symmetry;
+        /// An entry of the orbit.
+        type Entry;
+
+        /// The site symmetry of the vector in a setting within the tolerance.
+        fn site_symmetry_with_of(
+            setting: Setting<K>,
+            x: Vector<f64, N>,
+            tolerance: Tolerance<Self::Kind>,
+        ) -> Result<Self::Symmetry>;
+
+        /// The orbit of the vector in a setting within the tolerance.
+        fn orbit_with_of(
+            setting: Setting<K>,
+            x: Vector<f64, N>,
+            tolerance: Tolerance<Self::Kind>,
+        ) -> Result<Vec<Self::Entry>>;
+    }
+
+    /// What the settings of a family with Wyckoff positions answer of the position of a site `X`.
+    pub trait Located<K: CatalogueKey, X> {
+        /// A Wyckoff position.
+        type Position: 'static;
+
+        /// The Wyckoff position of the site in a setting.
+        fn wyckoff_position_of(setting: Setting<K>, x: X) -> Result<&'static Self::Position>;
+    }
+
+    /// What the settings of a family with Wyckoff positions answer of the position of a vector in
+    /// floating point within a tolerance.
+    pub trait LocatedWith<K: CatalogueKey, const N: usize> {
+        /// The kind of the tolerance.
+        type Kind: ToleranceKind;
+        /// A Wyckoff position.
+        type Position: 'static;
+
+        /// The Wyckoff position of the vector in a setting within the tolerance.
+        fn wyckoff_position_with_of(
+            setting: Setting<K>,
+            x: Vector<f64, N>,
+            tolerance: Tolerance<Self::Kind>,
+        ) -> Result<&'static Self::Position>;
+    }
+
+    /// The families whose settings have Wyckoff positions.
+    pub trait Listed<K: CatalogueKey> {
+        /// A Wyckoff position.
+        type Position: 'static;
+
+        /// The Wyckoff positions of a setting, in ITA's order.
+        fn wyckoff_positions_of(setting: Setting<K>) -> &'static [Self::Position];
+    }
+}
+
+/// The site symmetry of a site of a setting, by the operations of its family.
+type SymmetryOf<K, X> = <<K as Operations>::Operation as family::Sites<K, X>>::Symmetry;
+/// An entry of the orbit of a site of a setting.
+type EntryOf<K, X> = <<K as Operations>::Operation as family::Sites<K, X>>::Entry;
+/// The kind of tolerance of a vector in floating point of a setting.
+type KindOf<K, const N: usize> = <<K as Operations>::Operation as family::SitesWith<K, N>>::Kind;
+/// The site symmetry of a vector in floating point of a setting.
+type SymmetryWithOf<K, const N: usize> =
+    <<K as Operations>::Operation as family::SitesWith<K, N>>::Symmetry;
+/// An entry of the orbit of a vector in floating point of a setting.
+type EntryWithOf<K, const N: usize> =
+    <<K as Operations>::Operation as family::SitesWith<K, N>>::Entry;
+/// The Wyckoff position of a site of a setting.
+type PositionOf<K, X> = <<K as Operations>::Operation as family::Located<K, X>>::Position;
+/// The kind of tolerance of the Wyckoff position of a vector in floating point of a setting.
+type PositionKindOf<K, const N: usize> =
+    <<K as Operations>::Operation as family::LocatedWith<K, N>>::Kind;
+/// The Wyckoff position of a vector in floating point of a setting.
+type PositionWithOf<K, const N: usize> =
+    <<K as Operations>::Operation as family::LocatedWith<K, N>>::Position;
+/// A Wyckoff position of a setting.
+type ListedOf<K> = <<K as Operations>::Operation as family::Listed<K>>::Position;
+
+impl<K: CatalogueKey + Operations> Setting<K> {
+    /// The site symmetry of a site, decided by the operations of the setting.
+    ///
+    /// - **A point group** ([`PointGroupKey`]): of a lattice direction or a face, an edge in the
+    ///   plane ([`Direction`]), decided exactly: the operations W with W·`[uvw]` = `[uvw]`
+    ///   (W⁻ᵀ·(hkl) = (hkl) for a face), also where another image would not fit, a
+    ///   [`SiteSymmetry`]. Time reversal does not change a direction, so in a magnetic point group
+    ///   an operation counts with or without it.
+    /// - **A group with translations** ([`AffineGroupKey`](crate::AffineGroupKey)): of a point
+    ///   ([`Point`]), an [`AffineSiteSymmetry`]: the operations that map it onto itself modulo the
+    ///   lattice, each with the lattice translation that makes it fix the point; for a frieze group
+    ///   modulo ℤa, x in [0, 1), y as it is. An exact point is decided exactly; a point in floating
+    ///   point within the tolerance [`EPSILON`](crate::tolerances::EPSILON)
+    ///   ([`site_symmetry_with`](Self::site_symmetry_with)).
     ///
     /// ```
-    /// use symcrys_next::{Hkl, Uvw};
+    /// use symcrys_next::{Hkl, Rational, Uvw, Vector};
+    /// use symcrys_next::frieze_groups::FriezeGroup;
+    /// use symcrys_next::line_groups::LineGroup;
+    /// use symcrys_next::plane_groups::PlaneGroup;
     /// use symcrys_next::plane_point_groups::PlanePointGroup;
     ///
     /// let s = PlanePointGroup::_4Mm.default_setting();
     /// assert_eq!(s.site_symmetry(Uvw([1, 1]))?.multiplicity, 4);
     /// assert!(s.site_symmetry(Hkl([2, 1]))?.general);
+    ///
+    /// let p4mm = PlaneGroup::P4mm.default_setting();
+    /// let third = |n| Rational::new(n, 3);
+    /// let site = p4mm.site_symmetry(Vector::new([third(1)?, third(2)?]))?;
+    /// // -y,-x maps 1/3,2/3 onto -2/3,-1/3, which the lattice translation (1, 1) brings back.
+    /// assert_eq!(site.operations, [0, 7]);
+    /// assert_eq!(site.translations[1], Vector::new([1, 1]));
+    /// assert_eq!(site.multiplicity, 4);
+    ///
+    /// let p11m = FriezeGroup::P11m.default_setting();
+    /// let half = Rational::new(1, 2)?;
+    /// // On the mirror line y = 0, but not at y = 1/2: the frieze has no translation along b.
+    /// let on = p11m.site_symmetry(Vector::new([half, Rational::ZERO]))?;
+    /// assert_eq!((on.operations, on.multiplicity), (vec![0, 1], 1));
+    /// assert!(p11m.site_symmetry(Vector::new([Rational::ZERO, half]))?.general);
+    ///
+    /// // The mirror points 0 and 1/2 of the line group pm.
+    /// let pm = LineGroup::Pm.default_setting();
+    /// assert_eq!(pm.site_symmetry(Vector::new([half]))?.multiplicity, 1);
     /// # Ok::<(), symcrys_next::Error>(())
     /// ```
     ///
     /// # Errors
     ///
-    /// [`Error::ZeroVector`] for the zero vector; [`Error::Overflow`] for a component `i64::MIN`.
-    pub fn site_symmetry<const N: usize, T: TimeReversal, D: Direction<N>>(
-        self,
-        direction: D,
-    ) -> Result<SiteSymmetry>
+    /// For a direction [`Error::ZeroVector`] for the zero vector and [`Error::Overflow`] for a
+    /// component `i64::MIN`; for a point [`Error::NotFinite`] for a coordinate in floating point
+    /// that is not finite.
+    pub fn site_symmetry<X>(self, x: X) -> Result<SymmetryOf<K, X>>
     where
-        K: PointGroupKey<Operation = PointOp<N, T>>,
+        K::Operation: family::Sites<K, X>,
     {
-        site_symmetry(self.operations(), direction)
+        <K::Operation as family::Sites<K, X>>::site_symmetry_of(self, x)
     }
 
-    /// The orbit of a lattice direction or a face (an edge in the plane), exactly: the distinct
-    /// images in the order the operations reach them, the given one first, each with the
-    /// operations that map the given one onto it. Its length is the multiplicity of the
-    /// [`site_symmetry`](Self::site_symmetry).
+    /// The orbit of a site, exactly: one entry per left coset g·H of its site symmetry H, in the
+    /// order of the operations g, the given site first, each with the operations that map it onto
+    /// the entry. Its length is the multiplicity of the [`site_symmetry`](Self::site_symmetry).
+    ///
+    /// - **A point group:** the distinct images of a lattice direction or a face ([`OrbitEntry`]).
+    /// - **A group with translations:** the images of a point modulo the lattice
+    ///   ([`AffineOrbitEntry`]); a point in floating point is set onto its Wyckoff position first,
+    ///   as [`site_symmetry`](Self::site_symmetry) sets it, within the tolerance
+    ///   [`EPSILON`](crate::tolerances::EPSILON).
     ///
     /// # Errors
     ///
     /// As [`site_symmetry`](Self::site_symmetry), and [`Error::Overflow`] where an image does not
     /// fit.
-    pub fn orbit<const N: usize, T: TimeReversal, D: Direction<N>>(
-        self,
-        direction: D,
-    ) -> Result<Vec<OrbitEntry<D>>>
+    pub fn orbit<X>(self, x: X) -> Result<Vec<EntryOf<K, X>>>
     where
-        K: PointGroupKey<Operation = PointOp<N, T>>,
+        K::Operation: family::Sites<K, X>,
     {
-        orbit(self.operations(), direction)
+        <K::Operation as family::Sites<K, X>>::orbit_of(self, x)
+    }
+
+    /// The site symmetry of a vector in floating point within `tolerance`.
+    ///
+    /// - **A point group with Cartesian operations** (the crystal classes and the magnetic point
+    ///   groups): of a Cartesian direction, as a caller's Cartesian group of the same operations
+    ///   decides it ([`CartesianGroup::site_symmetry`](crate::CartesianGroup::site_symmetry)),
+    ///   with the indices of [`operations`](Self::operations), within a
+    ///   [`Tolerance<Directions>`](crate::tolerances::Directions). The direction is set onto the
+    ///   symmetry element it lies on within the tolerance; time reversal does not change a
+    ///   direction. The operations of a setting are exact, so that every tolerance is accepted, the
+    ///   least normal one too.
+    /// - **A plane group or a frieze group:** of a point, within a
+    ///   [`Tolerance<Points>`](crate::tolerances::Points), per coordinate modulo the lattice: the
+    ///   point is set onto the most special position within the tolerance (the smallest
+    ///   multiplicity), of those of equal multiplicity the nearest, and where equally near the one
+    ///   whose point the given one is set onto is least, by x, then by y; its site symmetry is that
+    ///   of the point there. The distance to a position decides, not that of an image: a point
+    ///   0.012 from the mirror line of `pm` lies on it at the tolerance 0.02, although its image is
+    ///   0.024 away. Onto a rotation point the point is set to it; onto a line parallel to an axis
+    ///   its fixed coordinate is set so and the other kept; onto another line both coordinates
+    ///   move by the same amount; the point set onto the element is then rounded to the nearest
+    ///   doubles. For a frieze group the distance is taken along a to the nearest translate, along
+    ///   b the plain one. Every decision is exact for the numbers given: the point is the binary
+    ///   fraction it is, the elements and their distances are exact, and each distance is
+    ///   compared with the tolerance exactly. So a point on an element is found at any tolerance,
+    ///   and the answer is that of the same point under the operations as a caller's group
+    ///   ([`AffineGroup::site_symmetry_with`](crate::group::AffineGroup::site_symmetry_with)).
+    ///
+    /// ```
+    /// use symcrys_next::{Tolerance, Vector};
+    /// use symcrys_next::crystal_classes::CrystalClass;
+    ///
+    /// let mmm = CrystalClass::Mmm.default_setting();
+    /// // 10⁻⁶ from the twofold axis along z.
+    /// let site = mmm.site_symmetry_with(Vector::new([1e-6, 0.0, 1.0]), Tolerance::default())?;
+    /// assert_eq!((site.operations.len(), site.multiplicity), (4, 2));
+    /// # Ok::<(), symcrys_next::Error>(())
+    /// ```
+    ///
+    /// The settings of the plane point groups have no Cartesian operations, so the call does not
+    /// compile:
+    ///
+    /// ```compile_fail
+    /// use symcrys_next::{Tolerance, Vector};
+    /// use symcrys_next::plane_point_groups::PlanePointGroup;
+    ///
+    /// let s = PlanePointGroup::_4Mm.default_setting();
+    /// let _ = s.site_symmetry_with(Vector::new([1.0, 0.0]), Tolerance::default());
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFinite`] for a component that is not finite; for a direction
+    /// [`Error::ZeroVector`] for the zero vector.
+    pub fn site_symmetry_with<const N: usize>(
+        self,
+        x: Vector<f64, N>,
+        tolerance: Tolerance<KindOf<K, N>>,
+    ) -> Result<SymmetryWithOf<K, N>>
+    where
+        K::Operation: family::SitesWith<K, N>,
+    {
+        <K::Operation as family::SitesWith<K, N>>::site_symmetry_with_of(self, x, tolerance)
+    }
+
+    /// The orbit of a vector in floating point within `tolerance`: for a point group with
+    /// Cartesian operations as [`CartesianGroup::orbit`](crate::CartesianGroup::orbit) gives it for
+    /// the operations of the setting, with the indices of [`operations`](Self::operations); for a
+    /// plane group or a frieze group of the point set onto its Wyckoff position within the
+    /// tolerance as [`site_symmetry_with`](Self::site_symmetry_with) sets it.
+    ///
+    /// # Errors
+    ///
+    /// As [`site_symmetry_with`](Self::site_symmetry_with).
+    pub fn orbit_with<const N: usize>(
+        self,
+        x: Vector<f64, N>,
+        tolerance: Tolerance<KindOf<K, N>>,
+    ) -> Result<Vec<EntryWithOf<K, N>>>
+    where
+        K::Operation: family::SitesWith<K, N>,
+    {
+        <K::Operation as family::SitesWith<K, N>>::orbit_with_of(self, x, tolerance)
+    }
+
+    /// The Wyckoff position of a site.
+    ///
+    /// - **A point group without time reversal:** of a lattice direction or a face (an edge in
+    ///   the plane), the one whose first face has a site symmetry conjugate to that of the
+    ///   direction, decided exactly.
+    /// - **A group with translations:** of an exact point, the one whose orbit holds the fixed
+    ///   set of its site symmetry, decided exactly; of a point in floating point the one it lies on
+    ///   within the tolerance [`EPSILON`](crate::tolerances::EPSILON), as
+    ///   [`site_symmetry_with`](Self::site_symmetry_with) decides it.
+    ///
+    /// ```
+    /// use symcrys_next::{Rational, Vector};
+    /// use symcrys_next::line_groups::LineGroup;
+    ///
+    /// let pm = LineGroup::Pm.default_setting();
+    /// let b = pm.wyckoff_position(Vector::new([Rational::new(1, 2)?]))?;
+    /// assert_eq!((b.letter(), b.site_symmetry()), ('b', "m"));
+    /// # Ok::<(), symcrys_next::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// As [`site_symmetry`](Self::site_symmetry).
+    ///
+    /// # Panics
+    ///
+    /// Where a site symmetry is that of no position, a fault of the crate.
+    pub fn wyckoff_position<X>(self, x: X) -> Result<&'static PositionOf<K, X>>
+    where
+        K::Operation: family::Located<K, X>,
+    {
+        <K::Operation as family::Located<K, X>>::wyckoff_position_of(self, x)
+    }
+
+    /// The Wyckoff position of a vector in floating point within `tolerance`: for a crystal class
+    /// of a Cartesian direction, the one whose first face has a site symmetry conjugate to that of
+    /// the direction, the site symmetry decided as [`site_symmetry_with`](Self::site_symmetry_with)
+    /// decides it (`docs/conventions.md`, "Site symmetry and Wyckoff positions of the point
+    /// groups"); for a plane group or a frieze group the one a point lies on, as
+    /// [`site_symmetry_with`](Self::site_symmetry_with) decides it.
+    ///
+    /// ```
+    /// use symcrys_next::{Tolerance, Vector};
+    /// use symcrys_next::crystal_classes::CrystalClass;
+    ///
+    /// let m3m = CrystalClass::MBar3M.default_setting();
+    /// let position = m3m.wyckoff_position_with(Vector::new([1.0, 1.0, 1e-6]), Tolerance::default())?;
+    /// assert_eq!(position.letter(), 'c'); // [110], m.m2
+    /// # Ok::<(), symcrys_next::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// As [`site_symmetry_with`](Self::site_symmetry_with).
+    ///
+    /// # Panics
+    ///
+    /// Where a site symmetry is that of no position, a fault of the crate.
+    pub fn wyckoff_position_with<const N: usize>(
+        self,
+        x: Vector<f64, N>,
+        tolerance: Tolerance<PositionKindOf<K, N>>,
+    ) -> Result<&'static PositionWithOf<K, N>>
+    where
+        K::Operation: family::LocatedWith<K, N>,
+    {
+        <K::Operation as family::LocatedWith<K, N>>::wyckoff_position_with_of(self, x, tolerance)
+    }
+
+    /// The Wyckoff positions, the general position first, then by descending letter.
+    ///
+    /// - **A point group without time reversal**, for directions: of a crystal class as ITA 2016
+    ///   Table 3.2.3.2 (pp. 745–769) prints them, of a plane point group as Table 3.2.3.1
+    ///   (pp. 742–744) prints them, each with its multiplicity, oriented site-symmetry symbol,
+    ///   coordinates and first face ([`WyckoffPosition`](crate::WyckoffPosition)); letters by
+    ///   multiplicity ascending, then fewer free parameters, then the convention data where
+    ///   neither decides. The point at the origin, not a direction, is left out. A setting ITA
+    ///   does not print (`mm2` settings 2 and 3, monoclinic unique axis a) has the positions of the
+    ///   setting it is derived from carried into its frame, each with the letter it has there.
+    /// - **A group with translations**, for points ([`AffineWyckoffPosition`](crate::AffineWyckoffPosition)):
+    ///   of a plane group as ITA 2016 Chapter 2.2 (pp. 176–192) prints them under "Positions", of a
+    ///   frieze group as ITC Vol. E Part 2 (pp. 32–38) prints them, of a line group the mirror
+    ///   points and the general position; each with its multiplicity, oriented site-symmetry
+    ///   symbol, the coordinates of the (0,…,0)+ set and the operations that fix its first
+    ///   coordinates. Computed from the operations of the group (`docs/conventions.md`, "Wyckoff
+    ///   positions of the groups with translations").
+    ///
+    /// ```
+    /// use symcrys_next::frieze_groups::FriezeGroup;
+    /// use symcrys_next::plane_groups::PlaneGroup;
+    /// use symcrys_next::plane_point_groups::PlanePointGroup;
+    ///
+    /// let positions = PlanePointGroup::_4Mm.default_setting().wyckoff_positions();
+    /// let b = &positions[1];
+    /// assert_eq!((b.letter(), b.multiplicity(), b.site_symmetry()), ('b', 4, "..m"));
+    /// assert_eq!(b.coordinates()[0].to_string(), "x,x");
+    /// assert_eq!(b.miller_indices().to_string(), "1,1");
+    ///
+    /// let c = &PlaneGroup::P4gm.default_setting().wyckoff_positions()[1];
+    /// assert_eq!((c.letter(), c.multiplicity(), c.site_symmetry()), ('c', 4, "..m"));
+    /// assert_eq!(c.coordinates()[0].to_string(), "x,x+1/2");
+    ///
+    /// let b = &FriezeGroup::P2mg.default_setting().wyckoff_positions()[1];
+    /// assert_eq!((b.letter(), b.multiplicity(), b.site_symmetry()), ('b', 2, ".m."));
+    /// assert_eq!(b.coordinates()[1].to_string(), "3/4,-y");
+    /// ```
+    #[must_use]
+    pub fn wyckoff_positions(self) -> &'static [ListedOf<K>]
+    where
+        K::Operation: family::Listed<K>,
+    {
+        <K::Operation as family::Listed<K>>::wyckoff_positions_of(self)
     }
 }
 

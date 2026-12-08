@@ -9,9 +9,8 @@
 
 use super::AffineWyckoffPosition;
 use super::orbits::placement::{self, Element, distance, nearest_integers};
-use super::orbits::plane::sealed::Of;
+use super::orbits::points::sealed::Of;
 use super::residual::{ExactMetric, binary};
-use super::wyckoff::plane::PlaneSetting;
 use crate::catalogue::{FriezeGroup, PlaneGroup, Setting};
 use crate::error::{Error, Result};
 use crate::group::translations::TranslationLattice;
@@ -181,7 +180,7 @@ fn better(
 }
 
 /// The shifts of the coordinates: (0, 0) and the centrings.
-fn shifts<S: PlaneSetting>(setting: S) -> Vec<Vector<Rational, 2>> {
+fn shifts(setting: Of<2>) -> Vec<Vector<Rational, 2>> {
     let mut out = vec![Vector::zero()];
     out.extend_from_slice(setting.centring());
     out
@@ -191,7 +190,7 @@ fn shifts<S: PlaneSetting>(setting: S) -> Vec<Vector<Rational, 2>> {
 /// point the larger of the two coordinate differences, to a line the distance along both axes at
 /// once (|n·q − c − m·p|/‖n‖₁), as the site symmetry measures them, a periodic coordinate to the
 /// nearest translate and another plainly; of equally near points the least.
-pub(crate) fn per_coordinate<S: PlaneSetting>(setting: S, q: &[BigFraction; 2]) -> Vec<Exact> {
+pub(crate) fn per_coordinate(setting: Of<2>, q: &[BigFraction; 2]) -> Vec<Exact> {
     let shifts = shifts(setting);
     let translations = setting.translations();
     setting
@@ -358,11 +357,7 @@ fn translates_along_a(
 /// to a line position the nearest line of the family n·x = n·c + m·p (p the step of the lattice
 /// for the normal n, [`TranslationLattice::step`]; a single line where p is 0), whose distance is
 /// |n·r|/√(n·G⁻¹·n).
-pub(crate) fn euclidean<S: PlaneSetting>(
-    setting: S,
-    q: &[BigFraction; 2],
-    g: &Metric2,
-) -> Vec<Exact> {
+pub(crate) fn euclidean(setting: Of<2>, q: &[BigFraction; 2], g: &Metric2) -> Vec<Exact> {
     let shifts = shifts(setting);
     let translations = setting.translations();
     // G⁻¹ = adj(G)/det(G).
@@ -534,8 +529,8 @@ fn point_f64(x: &[BigFraction; 2], translations: &TranslationLattice<2>) -> Resu
     }
 }
 
-pub(crate) fn per_coordinate_f64<S: PlaneSetting>(
-    setting: S,
+pub(crate) fn per_coordinate_f64(
+    setting: Of<2>,
     q: &[BigFraction; 2],
 ) -> Result<Vec<WyckoffDistance<Vector<f64, 2>, f64>>> {
     let positions = setting.wyckoff_positions();
@@ -552,8 +547,8 @@ pub(crate) fn per_coordinate_f64<S: PlaneSetting>(
         .collect()
 }
 
-pub(crate) fn per_coordinate_exact<S: PlaneSetting>(
-    setting: S,
+pub(crate) fn per_coordinate_exact(
+    setting: Of<2>,
     q: &Vector<Rational, 2>,
 ) -> Result<Vec<WyckoffDistance<Vector<Rational, 2>, Rational>>> {
     let positions = setting.wyckoff_positions();
@@ -577,10 +572,47 @@ pub(crate) fn per_coordinate_exact<S: PlaneSetting>(
         .collect()
 }
 
+pub(crate) mod sealed {
+    use super::{Of, WyckoffDistance};
+    use crate::error::Result;
+
+    /// What the distances ask of a point; not part of the public interface.
+    pub trait Measured: Sized + Copy {
+        /// The distance per coordinate of a point of this kind.
+        type Distance: Copy + PartialEq + PartialOrd + std::fmt::Debug;
+
+        /// The distances per coordinate to the Wyckoff positions of a plane group or a frieze
+        /// group.
+        fn wyckoff_distances_in(
+            self,
+            setting: Of<2>,
+        ) -> Result<Vec<WyckoffDistance<Self, Self::Distance>>>;
+    }
+}
+
+use sealed::Measured;
+
+impl Measured for Vector<f64, 2> {
+    type Distance = f64;
+
+    fn wyckoff_distances_in(self, setting: Of<2>) -> Result<Vec<WyckoffDistance<Self, f64>>> {
+        let q = exact_point(&self, setting.translations())?;
+        per_coordinate_f64(setting, &q)
+    }
+}
+
+impl Measured for Vector<Rational, 2> {
+    type Distance = Rational;
+
+    fn wyckoff_distances_in(self, setting: Of<2>) -> Result<Vec<WyckoffDistance<Self, Rational>>> {
+        per_coordinate_exact(setting, &self)
+    }
+}
+
 /// The distances of a point in floating point with the options: per coordinate without a basis,
 /// else Euclidean in its metric, once every operation of the group keeps it within the tolerance.
-fn distances_with<S: PlaneSetting>(
-    setting: S,
+fn distances_with(
+    setting: Of<2>,
     point: Vector<f64, 2>,
     options: &WyckoffDistanceOptions,
 ) -> Result<Vec<WyckoffDistance<Vector<f64, 2>, f64>>> {
@@ -646,11 +678,11 @@ impl Setting<PlaneGroup> {
     /// [`Error::OutOfRange`] where a distance in floating point is not zero and rounds to zero
     /// (a point within the subnormal range of a line). A coordinate of a nearest point, below 1,
     /// is rounded to the nearest double, which below the subnormal range is 0.
-    pub fn wyckoff_distances<P: super::Point<2>>(
+    pub fn wyckoff_distances<P: super::Point<2> + Measured>(
         self,
         point: P,
     ) -> Result<Vec<WyckoffDistance<P, P::Distance>>> {
-        point.wyckoff_distances_in(Of::from_settings(self.key().settings(), self.index()))
+        point.wyckoff_distances_in(Of::from_setting(self))
     }
 
     /// The distance of a point to every Wyckoff position, as
@@ -676,7 +708,7 @@ impl Setting<PlaneGroup> {
         point: Vector<f64, 2>,
         options: &WyckoffDistanceOptions,
     ) -> Result<Vec<WyckoffDistance<Vector<f64, 2>, f64>>> {
-        distances_with(self, point, options)
+        distances_with(Of::from_setting(self), point, options)
     }
 }
 
@@ -716,11 +748,11 @@ impl Setting<FriezeGroup> {
     /// [`Error::NotFinite`] for a coordinate in floating point that is not finite;
     /// [`Error::Overflow`] where an exact distance or point does not fit. A coordinate of a
     /// nearest point is rounded to the nearest double, which below the subnormal range is 0.
-    pub fn wyckoff_distances<P: super::Point<2>>(
+    pub fn wyckoff_distances<P: super::Point<2> + Measured>(
         self,
         point: P,
     ) -> Result<Vec<WyckoffDistance<P, P::Distance>>> {
-        point.wyckoff_distances_in(Of::from_settings(self.key().settings(), self.index()))
+        point.wyckoff_distances_in(Of::from_setting(self))
     }
 
     /// The distance of a point to every Wyckoff position, as
@@ -770,7 +802,7 @@ impl Setting<FriezeGroup> {
         point: Vector<f64, 2>,
         options: &WyckoffDistanceOptions,
     ) -> Result<Vec<WyckoffDistance<Vector<f64, 2>, f64>>> {
-        distances_with(self, point, options)
+        distances_with(Of::from_setting(self), point, options)
     }
 }
 

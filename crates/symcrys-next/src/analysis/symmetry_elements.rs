@@ -31,7 +31,7 @@ use crate::math::exact::{self, BigFraction};
 use crate::math::integer::gcd_i64;
 use crate::math::normal_form::{hermite, nullspace, relations};
 use crate::math::wide::BigInt;
-use crate::math::{Matrix, Rational, Vector};
+use crate::math::{Rational, Vector};
 use crate::op::{AffineOp, PointOp};
 use crate::tolerances::SYMMETRY_ELEMENTS;
 
@@ -810,13 +810,7 @@ impl<K: AffineGroupKey> Setting<K> {
         K: AffineGroupKey<Operation = AffineOp<N>>,
     {
         let affine = <K as Affine>::affine_of(self);
-        let centring = affine
-            .generators
-            .iter()
-            .filter(|op| *op.linear_part() == Matrix::identity())
-            .map(|op| *op.translation_part())
-            .collect();
-        (affine.group.law().lattice(), centring)
+        (affine.group.law().lattice(), affine.centring.to_vec())
     }
 
     /// The symmetry elements, each once modulo the translations of the lattice and the centring

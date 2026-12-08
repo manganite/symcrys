@@ -1,13 +1,55 @@
-use super::{FixedSet, directions, fixed_sets, flat, least_translate, representatives};
+use super::{FixedSet, coset_descriptions, directions, flat, least_translate, representatives};
 use crate::analysis::AffineOperationKind;
 use crate::analysis::orbits::caller::fixing;
 use crate::catalogue::{CatalogueKey, FriezeGroup, LineGroup, PlaneGroup};
+use crate::error::Result;
 use crate::group::translations::TranslationLattice;
 use crate::lattice::Coordinates;
 use crate::math::exact::{self, BigFraction};
 use crate::math::normal_form::nullspace;
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic};
+
+/// The fixed sets of the operations (W, w + t) of a group, t in the lattice and W ≠ I, each once
+/// modulo the lattice, in the order of the operations: of a rotation, a reflection and the
+/// inversion their location, of a screw rotation or a glide reflection whose intrinsic
+/// translation is a lattice vector the location too, of a rotoinversion its inversion point.
+///
+/// # Errors
+///
+/// [`Error::Overflow`](crate::Error::Overflow) where a fixed set does not fit.
+pub(crate) fn fixed_sets<const N: usize>(
+    ops: &[AffineOp<N>],
+    lattice: &TranslationLattice<N>,
+) -> Result<Vec<FixedSet<N>>> {
+    let mut found: Vec<FixedSet<N>> = Vec::new();
+    for (_, d) in coset_descriptions(ops, lattice)? {
+        let location = match d.kind {
+            AffineOperationKind::Rotoinversion => Coordinates {
+                linear: Matrix::zero(),
+                constant: d.inversion_point.expect("a rotoinversion has its point"),
+            },
+            AffineOperationKind::ScrewRotation | AffineOperationKind::GlideReflection => {
+                let g = d
+                    .intrinsic_translation
+                    .expect("a screw or glide has its translation");
+                if !lattice.contains(&g)? {
+                    continue;
+                }
+                d.location
+                    .expect("an operation other than 1 has a location")
+            }
+            _ => d
+                .location
+                .expect("an operation other than 1 has a location"),
+        };
+        let set = FixedSet::new(&location, lattice)?;
+        if !found.contains(&set) {
+            found.push(set);
+        }
+    }
+    Ok(found)
+}
 
 pub(crate) fn r(n: i64, d: i64) -> Rational {
     Rational::new(n, d).unwrap()
@@ -554,4 +596,124 @@ fn the_fixed_sets_on_a_line_are_its_mirror_points() {
         .collect();
     points.sort();
     assert_eq!(points, [r(0, 1), r(1, 2)]);
+}
+
+/// Groups by name with their operations, and with their lattice where it is not of full rank.
+type Named<const N: usize> = Vec<(String, Vec<AffineOp<N>>)>;
+type NamedWithLattice<const N: usize> = Vec<(String, Vec<AffineOp<N>>, TranslationLattice<N>)>;
+
+/// Every group of the tests with its lattice.
+fn groups_of_every_dimension() -> (Named<1>, NamedWithLattice<2>, Named<3>) {
+    let lines = LineGroup::ALL
+        .iter()
+        .map(|g| (format!("{g:?}"), g.default_setting().operations().to_vec()))
+        .collect();
+    let planes = PlaneGroup::ALL
+        .iter()
+        .map(|g| {
+            (
+                format!("{g:?}"),
+                g.default_setting().operations().to_vec(),
+                TranslationLattice::full(),
+            )
+        })
+        .chain(FriezeGroup::ALL.iter().map(|g| {
+            (
+                format!("{g:?}"),
+                g.default_setting().operations().to_vec(),
+                FriezeGroup::lattice(),
+            )
+        }))
+        .collect();
+    let spaces = space_groups()
+        .into_iter()
+        .map(|g| (g.heading, g.ops))
+        .collect();
+    (lines, planes, spaces)
+}
+
+/// The sets of the whole space fixed by the operations other than translations are the fixed
+/// sets of the operations.
+fn fixed_by_from_the_whole_space<const N: usize>(
+    ops: &[AffineOp<N>],
+    lattice: &TranslationLattice<N>,
+    name: &str,
+) {
+    let mut found: Vec<FixedSet<N>> = Vec::new();
+    for op in ops
+        .iter()
+        .filter(|op| *op.linear_part() != Matrix::identity())
+    {
+        for set in FixedSet::whole().fixed_by(op, lattice).unwrap() {
+            if !found.contains(&set) {
+                found.push(set);
+            }
+        }
+    }
+    let expected = fixed_sets(ops, lattice).unwrap();
+    assert_eq!(found.len(), expected.len(), "{name}");
+    for e in &expected {
+        assert!(found.contains(e), "{name}: {e:?} is missing");
+    }
+}
+
+#[test]
+fn the_sets_of_the_whole_space_fixed_by_an_operation_are_its_fixed_sets() {
+    let (lines, planes, spaces) = groups_of_every_dimension();
+    for (name, ops) in lines {
+        fixed_by_from_the_whole_space(&ops, &TranslationLattice::full(), &name);
+    }
+    for (name, ops, lattice) in planes {
+        fixed_by_from_the_whole_space(&ops, &lattice, &name);
+    }
+    for (name, ops) in spaces {
+        fixed_by_from_the_whole_space(&ops, &TranslationLattice::full(), &name);
+    }
+}
+
+/// Each flat of a fixed set that an operation fixes lies in the set, is fixed by the operation,
+/// and is found once.
+fn fixed_by_within_the_fixed_sets<const N: usize>(
+    ops: &[AffineOp<N>],
+    lattice: &TranslationLattice<N>,
+    name: &str,
+) {
+    let shifts = translations_near(lattice, &[], 2);
+    for set in fixed_sets(ops, lattice).unwrap() {
+        for op in ops {
+            let parts = set.fixed_by(op, lattice).unwrap();
+            for (i, part) in parts.iter().enumerate() {
+                assert!(part.is_fixed_by(op, lattice).unwrap(), "{name}: {part:?}");
+                // A point of the part lies on a translate of the set.
+                let on_set = Coordinates {
+                    linear: set.location.linear,
+                    constant: part.constant(),
+                };
+                assert!(
+                    translates(&set.location, &on_set, &shifts, lattice).is_some(),
+                    "{name}: {part:?} is not in {set:?}"
+                );
+                assert!(part.dimension() <= set.dimension());
+                assert!(!parts[i + 1..].contains(part));
+            }
+            if parts.contains(&set) {
+                assert!(set.is_fixed_by(op, lattice).unwrap());
+                assert_eq!(parts.len(), 1);
+            }
+        }
+    }
+}
+
+#[test]
+fn the_flats_of_a_fixed_set_fixed_by_an_operation_lie_in_it_and_are_fixed() {
+    let (lines, planes, spaces) = groups_of_every_dimension();
+    for (name, ops) in lines {
+        fixed_by_within_the_fixed_sets(&ops, &TranslationLattice::full(), &name);
+    }
+    for (name, ops, lattice) in planes {
+        fixed_by_within_the_fixed_sets(&ops, &lattice, &name);
+    }
+    for (name, ops) in spaces {
+        fixed_by_within_the_fixed_sets(&ops, &TranslationLattice::full(), &name);
+    }
 }

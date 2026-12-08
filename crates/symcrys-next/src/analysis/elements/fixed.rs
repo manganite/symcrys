@@ -15,8 +15,8 @@
 //! further translations where it has them. A translation moves an element of a group of the
 //! catalogue only along the periodic coordinates.
 
+use crate::analysis::AffineOperationDescription;
 use crate::analysis::orbits::caller::{fixing, image};
-use crate::analysis::{AffineOperationDescription, AffineOperationKind};
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
 use crate::lattice::Coordinates;
@@ -349,6 +349,7 @@ impl<const N: usize> FixedSet<N> {
     /// # Errors
     ///
     /// As [`new`](Self::new).
+    #[cfg(test)]
     pub(crate) fn point(x: &Vector<Rational, N>, lattice: &TranslationLattice<N>) -> Result<Self> {
         Self::new(
             &Coordinates {
@@ -412,47 +413,229 @@ impl<const N: usize> FixedSet<N> {
         let x = exact::components(self.location.constant.components());
         Ok(fixing(op, &x, lattice)?.is_some())
     }
-}
 
-/// The fixed sets of the operations (W, w + t) of a group, t in the lattice and W ≠ I, each once
-/// modulo the lattice, in the order of the operations: of a rotation, a reflection and the
-/// inversion their location, of a screw rotation or a glide reflection whose intrinsic
-/// translation is a lattice vector the location too, of a rotoinversion its inversion point.
-///
-/// # Errors
-///
-/// [`Error::Overflow`](crate::Error::Overflow) where a fixed set does not fit.
-pub(crate) fn fixed_sets<const N: usize>(
-    ops: &[AffineOp<N>],
-    lattice: &TranslationLattice<N>,
-) -> Result<Vec<FixedSet<N>>> {
-    let mut found: Vec<FixedSet<N>> = Vec::new();
-    for (_, d) in coset_descriptions(ops, lattice)? {
-        let location = match d.kind {
-            AffineOperationKind::Rotoinversion => Coordinates {
-                linear: Matrix::zero(),
-                constant: d.inversion_point.expect("a rotoinversion has its point"),
+    /// The whole space, the fixed set of the identity.
+    pub(crate) fn whole() -> Self {
+        Self {
+            location: Coordinates {
+                linear: Matrix::identity(),
+                constant: Vector::zero(),
             },
-            AffineOperationKind::ScrewRotation | AffineOperationKind::GlideReflection => {
-                let g = d
-                    .intrinsic_translation
-                    .expect("a screw or glide has its translation");
-                if !lattice.contains(&g)? {
-                    continue;
-                }
-                d.location
-                    .expect("an operation other than 1 has a location")
-            }
-            _ => d
-                .location
-                .expect("an operation other than 1 has a location"),
-        };
-        let set = FixedSet::new(&location, lattice)?;
-        if !found.contains(&set) {
-            found.push(set);
         }
     }
-    Ok(found)
+
+    /// The location of the least translate: its directions in the columns of their first
+    /// non-zero components, its constant [`constant`](Self::constant).
+    pub(crate) fn location(&self) -> &Coordinates<N> {
+        &self.location
+    }
+
+    /// The flats of the set whose points the operation (W, w) fixes with a lattice translation,
+    /// each with all its lattice translates, once modulo the lattice; the set itself where the
+    /// operation fixes all of it.
+    ///
+    /// The points x = c + D·s of the set with W·x + w = x + t for a lattice vector t: with
+    /// M = (W − I)·D and e = (W − I)·c + w, M·s = t − e, which has a solution where t lies in the
+    /// lattice and in e + span M, a coset t₀ + K of the lattice K of the lattice vectors in span M.
+    /// A lattice vector ℓ along the set moves the solutions of t onto those of t + (W − I)·ℓ, so
+    /// one t of each coset of K modulo (W − I)·(L ∩ span D) gives one flat of each class modulo
+    /// the lattice; in the coordinates of K the box of the diagonal of the Hermite normal form of
+    /// that sublattice holds one of each.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`](crate::Error::Overflow) where a value on the way or a flat does not
+    /// fit.
+    ///
+    /// # Panics
+    ///
+    /// Where the classes are infinitely many, which no lattice of the catalogue, spanned by basis
+    /// vectors of the coordinate system and kept by the operations, gives.
+    pub(crate) fn fixed_by(
+        &self,
+        op: &AffineOp<N>,
+        lattice: &TranslationLattice<N>,
+    ) -> Result<Vec<Self>> {
+        let w = op.linear_part().rows();
+        // (W − I)·v for an integer vector v.
+        let minus_identity = |v: &[i64; N]| -> Result<[i64; N]> {
+            let mut out = [0; N];
+            for (i, o) in out.iter_mut().enumerate() {
+                let mut sum: i128 = -i128::from(v[i]);
+                for (k, &x) in v.iter().enumerate() {
+                    sum += i128::from(w[i][k]) * i128::from(x);
+                }
+                *o = i64::try_from(sum).map_err(|_| overflow())?;
+            }
+            Ok(out)
+        };
+        let along = self.directions();
+        let images = along
+            .iter()
+            .map(minus_identity)
+            .collect::<Result<Vec<_>>>()?;
+        // The normals of span M and of the set: a vector t lies in e + span M where n·t = n·e
+        // for every normal n of span M.
+        let normals = nullspace(&images);
+        let normals_of_set = nullspace(&along);
+        let c = self.location.constant;
+        let mut e = *op.translation_part().checked_sub(&c)?.components();
+        for (i, ei) in e.iter_mut().enumerate() {
+            for (k, &ck) in c.components().iter().enumerate() {
+                *ei = ei.checked_add(ck.checked_mul(Rational::integer(w[i][k])?)?)?;
+            }
+        }
+        let e = Vector::new(e);
+        let periodic: Vec<usize> = (0..N).filter(|&j| lattice.periodic(j)).collect();
+        let r = periodic.len();
+        // n·e for each normal, scaled by the common denominator to integers.
+        let values = normals
+            .iter()
+            .map(|n| dot(n, &e))
+            .collect::<Result<Vec<Rational>>>()?;
+        let scale = values.iter().try_fold(1_i64, |l, x| {
+            let g = crate::math::integer::gcd_i64(l, x.denom()).ok_or_else(overflow)?;
+            (l / g).checked_mul(x.denom()).ok_or_else(overflow)
+        })?;
+        // The integer relations λ₀·(−scale·n·e) + Σ λⱼ·scale·nⱼ = 0: those with λ₀ = 1 are the
+        // solutions t, those with λ₀ = 0 the lattice K.
+        let scaled = |x: i64| x.checked_mul(scale).ok_or_else(overflow);
+        let mut rows: Vec<Vec<i64>> = vec![
+            values
+                .iter()
+                .map(|v| Ok(v.checked_mul(Rational::integer(-scale)?)?.numer()))
+                .collect::<Result<_>>()?,
+        ];
+        for &j in &periodic {
+            rows.push(
+                normals
+                    .iter()
+                    .map(|n| scaled(n[j]))
+                    .collect::<Result<_>>()?,
+            );
+        }
+        let form = hermite(&relations(&rows, normals.len())?, r + 1)?;
+        if form.pivots.first() != Some(&0) || form.basis[0][0] != 1 {
+            return Ok(Vec::new());
+        }
+        let particular: Vec<i64> = form.basis[0][1..].to_vec();
+        let kernel: Vec<(Vec<i64>, usize)> = form.basis[1..]
+            .iter()
+            .zip(&form.pivots[1..])
+            .map(|(row, &p)| (row[1..].to_vec(), p - 1))
+            .collect();
+        let sublattice = images_in(&periodic, &normals_of_set, &kernel, minus_identity)?;
+        let q = kernel.len();
+        let mut offsets: Vec<Vec<i64>> = vec![particular];
+        if q > 0 {
+            let classes = hermite(&sublattice, q)?;
+            assert_eq!(
+                classes.pivots,
+                (0..q).collect::<Vec<_>>(),
+                "the flats of a set fixed by an operation are finitely many modulo the lattice"
+            );
+            for (k, (row, _)) in kernel.iter().enumerate() {
+                let mut next = Vec::new();
+                for t in &offsets {
+                    for a in 0..classes.basis[k][k] {
+                        next.push(
+                            t.iter()
+                                .zip(row)
+                                .map(|(&x, &y)| {
+                                    a.checked_mul(y)
+                                        .and_then(|ay| x.checked_add(ay))
+                                        .ok_or_else(overflow)
+                                })
+                                .collect::<Result<Vec<i64>>>()?,
+                        );
+                    }
+                }
+                offsets = next;
+            }
+        }
+        self.flats(op, &offsets, &periodic, &normals_of_set, lattice)
+    }
+
+    /// The flats of the set fixed by an operation with the lattice translations t of `offsets`
+    /// (in the `periodic` coordinates): the points of the set, cut out by the normals
+    /// `normals_of_set`, with (I − W)·x = w − t.
+    fn flats(
+        &self,
+        op: &AffineOp<N>,
+        offsets: &[Vec<i64>],
+        periodic: &[usize],
+        normals_of_set: &[[i64; N]],
+        lattice: &TranslationLattice<N>,
+    ) -> Result<Vec<Self>> {
+        let w = op.linear_part().rows();
+        let c = self.location.constant;
+        let mut out: Vec<Self> = Vec::new();
+        for t in offsets {
+            let mut system: Vec<Equation<N>> = Vec::new();
+            for n in normals_of_set {
+                let value = dot(n, &c)?;
+                system.push((n.map(integer), BigFraction::of(value)));
+            }
+            for (i, wi) in w.iter().enumerate() {
+                let row: [BigFraction; N] =
+                    std::array::from_fn(|k| integer(i64::from(i == k) - wi[k]));
+                let ti = periodic.iter().position(|&j| j == i).map_or(0, |k| t[k]);
+                let value = op.translation_part()[i].checked_sub(Rational::integer(ti)?)?;
+                system.push((row, BigFraction::of(value)));
+            }
+            let set = Self::solutions(system, lattice)?;
+            if !out.contains(&set) {
+                out.push(set);
+            }
+        }
+        Ok(out)
+    }
+
+    /// The points x with a·x = t for the equations (a, t) of `system`, with all their lattice
+    /// translates.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`](crate::Error::Overflow) where the flat does not fit.
+    ///
+    /// # Panics
+    ///
+    /// Where the equations have no solution, a fault of the caller in the crate.
+    pub(crate) fn solutions(
+        system: Vec<Equation<N>>,
+        lattice: &TranslationLattice<N>,
+    ) -> Result<Self> {
+        let (equations, _) =
+            exact::reduced(system).expect("the equations of a flat have a solution");
+        let mut a: exact::Rows<N> = std::array::from_fn(|_| std::array::from_fn(|_| integer(0)));
+        let mut b: [BigFraction; N] = std::array::from_fn(|_| integer(0));
+        for (k, (row, value)) in equations.into_iter().enumerate() {
+            a[k] = row;
+            b[k] = value;
+        }
+        Self::new(&location(&a, &b, OPERATION)?, lattice)
+    }
+
+    /// The dimension of the flat: the number of its directions.
+    pub(crate) fn dimension(&self) -> usize {
+        self.directions().len()
+    }
+}
+
+/// n·x for an integer vector n.
+fn dot<const N: usize>(n: &[i64; N], x: &Vector<Rational, N>) -> Result<Rational> {
+    n.iter()
+        .zip(x.components())
+        .try_fold(Rational::ZERO, |s, (&a, &b)| {
+            s.checked_add(Rational::integer(a)?.checked_mul(b)?)
+        })
+}
+
+/// The error of a value that does not fit.
+fn overflow() -> crate::Error {
+    crate::Error::Overflow {
+        operation: OPERATION,
+    }
 }
 
 /// The descriptions of the operations (W, w + t) other than translations, one t of each class of
@@ -476,6 +659,52 @@ pub(crate) fn coset_descriptions<const N: usize>(
         }
     }
     Ok(out)
+}
+
+/// The lattice L ∩ span D of a set with the normals `normals_of_set`, in the `periodic`
+/// coordinates, mapped by W − I (`minus_identity`) into the coordinates of the lattice K of the
+/// translations that fix the set, whose basis `kernel` gives in echelon form with its pivots.
+fn images_in<const N: usize>(
+    periodic: &[usize],
+    normals_of_set: &[[i64; N]],
+    kernel: &[(Vec<i64>, usize)],
+    minus_identity: impl Fn(&[i64; N]) -> Result<[i64; N]>,
+) -> Result<Vec<Vec<i64>>> {
+    let columns: Vec<Vec<i64>> = periodic
+        .iter()
+        .map(|&j| normals_of_set.iter().map(|n| n[j]).collect())
+        .collect();
+    let mut sublattice: Vec<Vec<i64>> = Vec::new();
+    for l in relations(&columns, normals_of_set.len())? {
+        let mut v = [0; N];
+        for (&j, &x) in periodic.iter().zip(&l) {
+            v[j] = x;
+        }
+        let image = minus_identity(&v)?;
+        let mut rest: Vec<i64> = periodic.iter().map(|&j| image[j]).collect();
+        let mut coordinates = Vec::with_capacity(kernel.len());
+        for (row, p) in kernel {
+            let a = rest[*p] / row[*p];
+            assert_eq!(
+                rest[*p] % row[*p],
+                0,
+                "the image of a lattice vector along the set lies in K"
+            );
+            for (x, &y) in rest.iter_mut().zip(row) {
+                *x = a
+                    .checked_mul(y)
+                    .and_then(|ay| x.checked_sub(ay))
+                    .ok_or_else(overflow)?;
+            }
+            coordinates.push(a);
+        }
+        assert!(
+            rest.iter().all(|&x| x == 0),
+            "the image of a lattice vector along the set lies in K"
+        );
+        sublattice.push(coordinates);
+    }
+    Ok(sublattice)
 }
 
 #[cfg(test)]

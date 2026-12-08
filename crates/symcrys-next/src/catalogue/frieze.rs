@@ -11,9 +11,10 @@ mod symbols;
 
 use super::affine_group::{self, AffineGroupKey, AffineSetting};
 use super::{Cache, CatalogueKey, PlaneCrystalSystem, PlanePointGroup, Setting, sealed, select};
+use crate::analysis::wyckoff::affine::AffineConventions;
+use crate::analysis::wyckoff::{SetOrder, Symbol};
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
-use crate::group::{AffineLaw, Group};
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic};
 use crate::tolerances::FRIEZE_GROUP_ORDER;
@@ -62,6 +63,20 @@ impl affine_group::sealed::Affine for FriezeGroup {
 
     fn affine_of(setting: Setting<Self>) -> &'static AffineSetting<2> {
         &setting.entry().affine
+    }
+
+    /// The rules of the plane groups give Vol. E's letters and first representatives.
+    fn wyckoff_conventions(
+        setting: Setting<Self>,
+    ) -> <Self::Operation as affine_group::sealed::Operation>::Conventions {
+        AffineConventions {
+            symbol: Symbol::Oriented {
+                rotation_point: true,
+                directions: setting.key().crystal_system().symmetry_directions(),
+                set_order: SetOrder::Kind,
+            },
+            first: &[],
+        }
     }
 }
 
@@ -166,6 +181,18 @@ static ENTRIES: Cache<FriezeGroup, Entry> = Cache::new();
 static PATTERSON: Cache<FriezeGroup, FriezeGroup> = Cache::new();
 
 impl FriezeGroup {
+    /// The oriented site-symmetry symbol of the origin, that of its Wyckoff position (`2..` for
+    /// `p2mg`, `1` for `p11g`). Vol. E's line "Origin" names the elements through the origin
+    /// instead ("at 2 1 g", "on g").
+    ///
+    /// # Panics
+    ///
+    /// Where the origin lies in no Wyckoff position, a fault of the crate.
+    #[must_use]
+    pub fn origin_site_symmetry(self) -> &'static str {
+        crate::analysis::orbits::points::origin_site_symmetry(self.default_setting())
+    }
+
     fn entry(self) -> &'static Entry {
         ENTRIES.get(self, Entry::new)
     }
@@ -258,11 +285,6 @@ impl FriezeGroup {
 impl Setting<FriezeGroup> {
     fn entry(self) -> &'static Entry {
         self.key.entry()
-    }
-
-    /// The operations of the setting as a group modulo ℤa, for the analyses.
-    pub(crate) fn group(self) -> &'static Group<AffineLaw<2, NonMagnetic>> {
-        &self.entry().affine.group
     }
 
     /// The inequalities of the asymmetric unit, `[a, b, c]` for a·x + b·y ≤ c, in their printed

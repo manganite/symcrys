@@ -4,7 +4,7 @@
 //! comment gives its short symbol.
 
 use super::{CrystalClass, CrystalSystem, LatticeAxes};
-use crate::analysis::wyckoff::{Conventions, Family, Frame, Symbol, WyckoffPosition};
+use crate::analysis::wyckoff::{Conventions, Family, Frame, SetOrder, Symbol, WyckoffPosition};
 use crate::catalogue::{Cache, Setting};
 use crate::group::{Group, PointLaw};
 use crate::op::NonMagnetic;
@@ -73,6 +73,7 @@ impl Family<3> for CrystalClass {
                     rotation_point: false,
                     directions: system
                         .symmetry_directions(setting.axes() == Some(LatticeAxes::Rhombohedral)),
+                    set_order: SetOrder::Directions,
                 }
             },
             bravais_miller: setting.bravais_miller(),

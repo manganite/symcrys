@@ -82,7 +82,6 @@ fixed-dimension catalogue/frieze.rs permanent the frieze groups, a family of two
     settings: [Setting<FriezeGroup>; 1],
     affine: AffineSetting<2>,
     pub(crate) fn lattice() -> TranslationLattice<2> {
-    pub(crate) fn group(self) -> &'static Group<AffineLaw<2, NonMagnetic>> {
     type Operation = AffineOp<2>;
     fn affine_of(setting: Setting<Self>) -> &'static AffineSetting<2> {
     pub(crate) fn asymmetric_unit_bounds(self) -> &'static [[i64; 3]] {
@@ -310,56 +309,13 @@ fixed-dimension tensor/voigt.rs permanent Voigt's notation of tensors of three d
     SixBySix([[f64; 6]; 6]),
     let mut matrix = [[0.0; 6]; 6];
 
-family-module analysis/orbits/plane.rs temporary 4.5
-    (the file)
-
-fixed-dimension analysis/orbits/plane.rs temporary 4.5
-    impl Point<2> for Vector<Rational, 2> {}
-    translations: &[Vector<i64, 2>],
-    point: impl FnOnce() -> Result<Vector<Rational, 2>>,
-    impl sealed::Point<2> for Vector<Rational, 2> {
-    ) -> Result<sealed::Located<Self, 2>> {
-    fn operations(self) -> &'static [crate::op::AffineOp<2>] {
-    ) -> &'static crate::group::Group<crate::group::AffineLaw<2, crate::op::NonMagnetic>> {
-    fn centring(self) -> &'static [Vector<Rational, 2>] {
-    fn located<P: Point<2>>(
-    ) -> Result<sealed::Located<P, 2>> {
-    fn site_symmetry<P: Point<2>>(
-    located: sealed::Located<P, 2>,
-    ) -> AffineSiteSymmetry<2, P> {
-    pub fn site_symmetry<P: Point<2>>(self, point: P) -> Result<AffineSiteSymmetry<2, P>> {
-    pub fn orbit<P: Point<2>>(self, point: P) -> Result<Vec<AffineOrbitEntry<P>>> {
-    pub fn wyckoff_position<P: Point<2>>(
-    ) -> Result<&'static AffineWyckoffPosition<2>> {
-    pub fn site_symmetry<P: Point<2>>(self, point: P) -> Result<AffineSiteSymmetry<2, P>> {
-    pub fn orbit<P: Point<2>>(self, point: P) -> Result<Vec<AffineOrbitEntry<P>>> {
-    pub fn wyckoff_position<P: Point<2>>(
-    ) -> Result<&'static AffineWyckoffPosition<2>> {
-    .wyckoff_position(Vector::new([Rational::ZERO; 2]))
-    .wyckoff_position(Vector::new([Rational::ZERO; 2]))
-    fn translations(self) -> &'static TranslationLattice<2> {
-
-fixed-dimension analysis/orbits/plane.rs temporary 4.6
+fixed-dimension analysis/orbits/points.rs temporary 4.6
     impl Point<2> for Vector<f64, 2> {}
     impl sealed::Point<2> for Vector<f64, 2> {
-    ) -> Result<sealed::Located<Self, 2>> {
-    point: Vector<f64, 2>,
-    ) -> Result<AffineSiteSymmetry<2, Vector<f64, 2>>> {
-    point: Vector<f64, 2>,
-    ) -> Result<Vec<AffineOrbitEntry<Vector<f64, 2>>>> {
-    point: Vector<f64, 2>,
-    ) -> Result<&'static AffineWyckoffPosition<2>> {
-    point: Vector<f64, 2>,
-    ) -> Result<AffineSiteSymmetry<2, Vector<f64, 2>>> {
-    point: Vector<f64, 2>,
-    ) -> Result<Vec<AffineOrbitEntry<Vector<f64, 2>>>> {
-    point: Vector<f64, 2>,
-    ) -> Result<&'static AffineWyckoffPosition<2>> {
+    fn locate(self, setting: Of<2>, tolerance: Tolerance<Points>) -> Result<Placed<Self, 2>> {
+    setting: Of<2>,
 
 family-module analysis/forms/plane.rs temporary 4.3
-    (the file)
-
-family-module analysis/wyckoff/plane.rs temporary 4.5
     (the file)
 
 fixed-dimension analysis/asymmetric_unit.rs temporary 4.7
@@ -393,12 +349,9 @@ fixed-dimension analysis/distances.rs temporary 4.6
     let through: [BigFraction; 2] = std::array::from_fn(|i| {
     direction: [i64; 2],
     through: &[BigFraction; 2],
-    q: &[BigFraction; 2],
     ) -> Vec<([BigFraction; 2], BigFraction)> {
     on: &[BigFraction; 2],
     best: Option<&([BigFraction; 2], BigFraction)>,
-    fn shifts<S: PlaneSetting>(setting: S) -> Vec<Vector<Rational, 2>> {
-    pub(crate) fn per_coordinate<S: PlaneSetting>(setting: S, q: &[BigFraction; 2]) -> Vec<Exact> {
     let mut best: Option<([BigFraction; 2], BigFraction)> = None;
     type Metric2 = [[BigFraction; 2]; 2];
     fn form(g: &Metric2, x: &[BigFraction; 2], y: &[BigFraction; 2]) -> BigFraction {
@@ -410,7 +363,6 @@ fixed-dimension analysis/distances.rs temporary 4.6
     ) -> Vec<([BigFraction; 2], BigFraction)> {
     x: &[BigFraction; 2],
     q: &[BigFraction; 2],
-    g: &Metric2,
     ) -> Vec<([BigFraction; 2], BigFraction)> {
     q: &[BigFraction; 2],
     g: &Metric2,
@@ -427,83 +379,32 @@ fixed-dimension analysis/distances.rs temporary 4.6
     ) -> Result<Vec<WyckoffDistance<Vector<Rational, 2>, Rational>>> {
     point: Vector<f64, 2>,
     ) -> Result<Vec<WyckoffDistance<Vector<f64, 2>, f64>>> {
-    pub fn wyckoff_distances<P: super::Point<2>>(
     point: Vector<f64, 2>,
     ) -> Result<Vec<WyckoffDistance<Vector<f64, 2>, f64>>> {
-    pub fn wyckoff_distances<P: super::Point<2>>(
     point: Vector<f64, 2>,
     ) -> Result<Vec<WyckoffDistance<Vector<f64, 2>, f64>>> {
     translations: &TranslationLattice<2>,
     fn modulo(x: [BigFraction; 2], translations: &TranslationLattice<2>) -> [BigFraction; 2] {
     translations: &TranslationLattice<2>,
     fn point_f64(x: &[BigFraction; 2], translations: &TranslationLattice<2>) -> Result<Vector<f64, 2>> {
+    fn shifts(setting: Of<2>) -> Vec<Vector<Rational, 2>> {
+    pub(crate) fn per_coordinate(setting: Of<2>, q: &[BigFraction; 2]) -> Vec<Exact> {
+    pub(crate) fn euclidean(setting: Of<2>, q: &[BigFraction; 2], g: &Metric2) -> Vec<Exact> {
+    setting: Of<2>,
+    setting: Of<2>,
+    setting: Of<2>,
+    impl Measured for Vector<f64, 2> {
+    fn wyckoff_distances_in(self, setting: Of<2>) -> Result<Vec<WyckoffDistance<Self, f64>>> {
+    impl Measured for Vector<Rational, 2> {
+    fn wyckoff_distances_in(self, setting: Of<2>) -> Result<Vec<WyckoffDistance<Self, Rational>>> {
+    setting: Of<2>,
+    pub fn wyckoff_distances<P: super::Point<2> + Measured>(
+    pub fn wyckoff_distances<P: super::Point<2> + Measured>(
 
 family-type analysis/distances.rs temporary 4.6
     use crate::catalogue::{FriezeGroup, PlaneGroup, Setting};
     impl Setting<PlaneGroup> {
     impl Setting<FriezeGroup> {
-
-fixed-dimension analysis/wyckoff/plane.rs temporary 4.5
-    fn operations(self) -> &'static [AffineOp<2>];
-    fn group(self) -> &'static Group<AffineLaw<2, NonMagnetic>>;
-    fn centring(self) -> &'static [Vector<Rational, 2>];
-    fn wyckoff_positions(self) -> &'static [AffineWyckoffPosition<2>] {
-    fn operations(self) -> &'static [AffineOp<2>] {
-    fn group(self) -> &'static Group<AffineLaw<2, NonMagnetic>> {
-    fn centring(self) -> &'static [Vector<Rational, 2>] {
-    fn operations(self) -> &'static [AffineOp<2>] {
-    fn group(self) -> &'static Group<AffineLaw<2, NonMagnetic>> {
-    fn centring(self) -> &'static [Vector<Rational, 2>] {
-    positions: Box<[AffineWyckoffPosition<2>]>,
-    Point([Rational; 2]),
-    ops: &'static [AffineOp<2>],
-    shifts: Vec<Vector<Rational, 2>>,
-    let shifts: Vec<Vector<Rational, 2>> = std::iter::once(Vector::new([Rational::ZERO; 2]))
-    fn coordinates(&self, first: Coordinates<2>) -> Vec<Coordinates<2>> {
-    let same = |a: &Coordinates<2>, b: &Coordinates<2>| {
-    let mut out: Vec<Coordinates<2>> = Vec::new();
-    listed: &[Vector<Rational, 2>],
-    let listed: Vec<Vector<Rational, 2>> = first_points
-    .map(|text| text.parse::<Coordinates<2>>().expect(DATA).constant)
-    let linear: Vec<&Matrix<i64, 2>> = s.site.iter().map(|&j| ops[j].linear_part()).collect();
-    pub fn wyckoff_positions(self) -> &'static [AffineWyckoffPosition<2>] {
-    pub fn wyckoff_positions(self) -> &'static [AffineWyckoffPosition<2>] {
-    fn translations(self) -> &'static TranslationLattice<2>;
-    fn any_operations(&self) -> &'static [AffineOp<2>];
-    fn any_group(&self) -> &'static Group<AffineLaw<2, NonMagnetic>>;
-    fn any_centring(&self) -> &'static [Vector<Rational, 2>];
-    fn any_translations(&self) -> &'static TranslationLattice<2>;
-    fn any_operations(&self) -> &'static [AffineOp<2>] {
-    fn any_group(&self) -> &'static Group<AffineLaw<2, NonMagnetic>> {
-    fn any_centring(&self) -> &'static [Vector<Rational, 2>] {
-    fn any_translations(&self) -> &'static TranslationLattice<2> {
-    fn translations(self) -> &'static TranslationLattice<2> {
-    static FULL: OnceLock<TranslationLattice<2>> = OnceLock::new();
-    fn translations(self) -> &'static TranslationLattice<2> {
-    static ALONG_A: OnceLock<TranslationLattice<2>> = OnceLock::new();
-    orbits: Box<[Box<[FixedSet<2>]>]>,
-    e: &FixedSet<2>,
-    fn line_key(e: &FixedSet<2>, translations: &TranslationLattice<2>) -> LineKey {
-    fn parametrization(e: &FixedSet<2>, translations: &TranslationLattice<2>) -> Coordinates<2> {
-    representative: FixedSet<2>,
-    orbit: Vec<FixedSet<2>>,
-    fn orbit(&self, e: &FixedSet<2>) -> Vec<FixedSet<2>> {
-    orbit: Vec<FixedSet<2>>,
-    let mut orbits: Vec<Vec<FixedSet<2>>> = Vec::new();
-    let mut element_orbits: Vec<Box<[FixedSet<2>]>> = vec![Box::new([])];
-    pub(crate) fn position_of<S: PlaneSetting>(setting: S, element: &FixedSet<2>) -> usize {
-    translations: &'static TranslationLattice<2>,
-    translations: &TranslationLattice<2>,
-    ) -> (usize, Vector<Rational, 2>) {
-    let reduce = |x: &Vector<Rational, 2>| {
-
-family-type analysis/orbits/plane.rs temporary 4.5
-    use crate::catalogue::{FriezeGroup, PlaneGroup, Setting};
-    fn system(self) -> crate::catalogue::PlaneCrystalSystem {
-    impl Setting<PlaneGroup> {
-    impl Setting<FriezeGroup> {
-    impl FriezeGroup {
-    impl PlaneGroup {
 
 fixed-dimension analysis/forms.rs temporary 4.3
     use crate::lattice::{Change, rhombohedral_change};
@@ -791,27 +692,6 @@ fixed-dimension catalogue/magnetic_point.rs temporary 6.1
     ) -> Vec<PointOp<3, Magnetic>> {
     operations: &[PointOp<3, Magnetic>],
     let find = |w: &Matrix<i64, 3>| operations.iter().find(|op| op.linear_part() == w);
-
-family-type analysis/wyckoff/plane.rs temporary 4.5
-    fn any_system(&self) -> PlaneCrystalSystem;
-    fn any_system(&self) -> PlaneCrystalSystem {
-    ALONG_A.get_or_init(FriezeGroup::lattice)
-    use crate::catalogue::{Cache, FriezeGroup, PlaneCrystalSystem, PlaneGroup, Setting};
-    fn system(self) -> PlaneCrystalSystem;
-    impl PlaneSetting for Setting<PlaneGroup> {
-    Setting::<PlaneGroup>::operations(self)
-    Setting::<PlaneGroup>::group(self)
-    fn system(self) -> PlaneCrystalSystem {
-    impl PlaneSetting for Setting<FriezeGroup> {
-    Setting::<FriezeGroup>::operations(self)
-    Setting::<FriezeGroup>::group(self)
-    fn system(self) -> PlaneCrystalSystem {
-    const FIRST_POINTS: &[(PlaneGroup, &[&str])] = &[(PlaneGroup::C2mm, &["0,1/2", "1/4,1/4"])];
-    fn first_points(group: PlaneGroup) -> Vec<&'static str> {
-    static POSITIONS: Cache<PlaneGroup, Positions> = Cache::new();
-    static FRIEZE_POSITIONS: Cache<FriezeGroup, Positions> = Cache::new();
-    impl Setting<PlaneGroup> {
-    impl Setting<FriezeGroup> {
 
 fixed-dimension analysis/orbits/placement.rs temporary 4.6
     impl sealed::Site<2> for Vector<f64, 2> {
