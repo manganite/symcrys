@@ -123,6 +123,45 @@ pub(crate) struct Hermite {
     pub(crate) pivots: Vec<usize>,
 }
 
+/// The integer relations of the rows: a basis of the lattice of the integer vectors c with
+/// Σ cₖ·rowₖ = 0, each row `columns` entries. They are the parts in I of the rows of the Hermite
+/// form of [rows | I] whose part in the rows is zero: the form is U·[rows | I] = [U·rows | U] with
+/// U unimodular, so these rows of U span every relation.
+///
+/// # Errors
+///
+/// [`Error::Overflow`] where an entry of the form does not fit in an `i64`.
+///
+/// # Panics
+///
+/// Where a row does not have `columns` entries, a fault of the caller in the crate.
+pub(crate) fn relations(rows: &[Vec<i64>], columns: usize) -> Result<Vec<Vec<i64>>> {
+    let m = rows.len();
+    let augmented: Vec<Vec<i64>> = rows
+        .iter()
+        .enumerate()
+        .map(|(k, row)| {
+            assert_eq!(
+                row.len(),
+                columns,
+                "every row has the given number of columns"
+            );
+            row.iter()
+                .copied()
+                .chain((0..m).map(|i| i64::from(i == k)))
+                .collect()
+        })
+        .collect();
+    let form = hermite(&augmented, columns + m)?;
+    Ok(form
+        .basis
+        .iter()
+        .zip(&form.pivots)
+        .filter(|&(_, &p)| p >= columns)
+        .map(|(row, _)| row[columns..].to_vec())
+        .collect())
+}
+
 /// The Hermite normal form of the matrix whose rows are `rows`, each of `columns` entries.
 ///
 /// # Errors
@@ -235,7 +274,37 @@ pub(crate) fn nullspace<const N: usize>(rows: &[[i64; N]]) -> Vec<[i64; N]> {
 
 #[cfg(test)]
 mod tests {
-    use super::{nullspace, primitive_echelon};
+    use super::{nullspace, primitive_echelon, relations};
+
+    #[test]
+    fn the_relations_of_rows_are_a_basis_of_the_integer_combinations_that_vanish() {
+        // 2·(1, 2) − (2, 4) = 0, and (3, 6) − 3·(1, 2) = 0: a basis of the relations
+        // of the three rows spans both, (2, −1, 0) and (3, 0, −1).
+        let rows = [vec![1, 2], vec![2, 4], vec![3, 6]];
+        let found = relations(&rows, 2).unwrap();
+        assert_eq!(found.len(), 2);
+        for c in &found {
+            let sum = c.iter().zip(&rows).fold([0, 0], |s, (&k, row)| {
+                [s[0] + k * row[0], s[1] + k * row[1]]
+            });
+            assert_eq!(sum, [0, 0]);
+        }
+        // Two bases span one lattice of rank 2 where their 2 × 2 minors agree up to the sign:
+        // those of (2, −1, 0), (3, 0, −1) are 3, −2, 1.
+        let minors =
+            |a: &[i64], b: &[i64]| [(0, 1), (0, 2), (1, 2)].map(|(i, j)| a[i] * b[j] - a[j] * b[i]);
+        let m = minors(&found[0], &found[1]);
+        assert!(m == [3, -2, 1] || m == [-3, 2, -1], "{m:?}");
+        // Rows independent over the rationals have no relation; (2) and (3) have (3, −2), not
+        // (6, −4).
+        assert_eq!(
+            relations(&[vec![1, 0], vec![0, 1]], 2).unwrap(),
+            Vec::<Vec<i64>>::new()
+        );
+        let found = relations(&[vec![2], vec![3]], 1).unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].iter().map(|x| x.abs()).collect::<Vec<_>>(), [3, 2]);
+    }
 
     #[test]
     fn the_echelon_form_is_the_same_for_every_basis_of_a_subspace() {

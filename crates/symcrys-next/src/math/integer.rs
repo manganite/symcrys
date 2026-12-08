@@ -12,6 +12,13 @@ pub(crate) const fn gcd_u128(mut a: u128, mut b: u128) -> u128 {
     a
 }
 
+/// The greatest common divisor of two `i64`, non-negative; none where it is 2⁶³, the gcd of
+/// −2⁶³ and 0 or of −2⁶³ and itself.
+#[must_use]
+pub(crate) fn gcd_i64(a: i64, b: i64) -> Option<i64> {
+    i64::try_from(gcd_u128(a.unsigned_abs().into(), b.unsigned_abs().into())).ok()
+}
+
 /// An `i128` as an `i64` of magnitude below 2⁶³, the range of every integer result of the crate.
 #[must_use]
 pub(crate) fn fit_i64(v: i128) -> Option<i64> {
@@ -49,6 +56,9 @@ mod tests {
     fn the_helpers_are_exact_at_the_ends_of_the_range() {
         assert_eq!(gcd_u128(12, 18), 6);
         assert_eq!(gcd_u128(0, 0), 0);
+        assert_eq!(gcd_i64(-12, 18), Some(6));
+        assert_eq!(gcd_i64(i64::MIN, i64::MIN / 2), Some(1 << 62));
+        assert_eq!(gcd_i64(i64::MIN, 0), None);
         assert_eq!(fit_i64(i128::from(i64::MAX)), Some(i64::MAX));
         assert_eq!(fit_i64(i128::from(i64::MIN)), None);
         let m = i64::MIN;

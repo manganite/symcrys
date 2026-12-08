@@ -242,10 +242,11 @@ as ITC Vol. E prints them for the frieze groups (Part 2, pp. 32–38).
   mirror where it holds a reflection; a rotoinversion axis n̄ (n = 3, 4, 6) holds n̄ and its
   inverse, with their inversion point; a centre holds the inversion. The translations are those
   of the lattice and the centring.
-- **Once modulo the translations.** Of the translates of an element the one whose constant has
-  its periodic coordinates in [0, 1), and of those a centring relates the least, compared from the
-  last coordinate backwards: in the plane the rotation points in [0, 1)² and the lines by their
-  point on y = 0 (x = 0 for a line along a); in a frieze group x in [0, 1) and y as it is. A
+- **Once modulo the translations.** Of the translates of an element whose constant has its
+  periodic coordinates in [0, 1), which a lattice vector along the element or a centring may
+  relate, the least, compared from the last coordinate backwards: in the plane the rotation points
+  in [0, 1)² and the lines by their point on y = 0 (x = 0 for a line along a), a line along [12]
+  of the hexagonal groups with x in [0, 1/2); in a frieze group x in [0, 1) and y as it is. A
   rotoinversion axis is taken alike, its inversion point moved with it and then along it into the
   first period of the translations along the axis.
 - **Screw and glide vectors.** Those of the operations of an element set differ by the

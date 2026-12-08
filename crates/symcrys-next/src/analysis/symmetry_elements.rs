@@ -16,7 +16,7 @@ use std::cmp::Ordering;
 
 use crate::analysis::descriptions::family::Described;
 use crate::analysis::elements::fixed::{
-    Shift, classes, directions, flat, least_translate, location, representatives, shifted,
+    Shift, classes, coset_descriptions, directions, flat, least_translate, location,
 };
 use crate::analysis::{
     AffineOperationDescription, AffineOperationKind, OperationDescription, Sense,
@@ -28,8 +28,8 @@ use crate::error::{Error, Result};
 use crate::group::translations::TranslationLattice;
 use crate::lattice::{Coordinates, Uvw};
 use crate::math::exact::{self, BigFraction};
-use crate::math::integer::gcd_u128;
-use crate::math::normal_form::{hermite, nullspace};
+use crate::math::integer::gcd_i64;
+use crate::math::normal_form::{hermite, nullspace, relations};
 use crate::math::wide::BigInt;
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, PointOp};
@@ -109,11 +109,6 @@ fn r(n: i64) -> Rational {
     Rational::integer(n).expect(DATA)
 }
 
-/// The greatest common divisor of integers of the catalogue, from that of the arithmetic core.
-fn gcd(a: i64, b: i64) -> i64 {
-    i64::try_from(gcd_u128(a.unsigned_abs().into(), b.unsigned_abs().into())).expect(DATA)
-}
-
 /// A class of operations (W, w + t) with one location modulo the translations, before the
 /// classes of one element are merged.
 #[derive(Debug, Clone, PartialEq)]
@@ -153,7 +148,7 @@ fn translations<const N: usize>(
 fn denominator<'a>(values: impl IntoIterator<Item = &'a Rational>) -> i64 {
     values
         .into_iter()
-        .fold(1, |l, x| l / gcd(l, x.denom()) * x.denom())
+        .fold(1, |l, x| l / gcd_i64(l, x.denom()).expect(DATA) * x.denom())
 }
 
 /// The Hermite basis of the translations along the directions: of the lattice of the
@@ -167,36 +162,28 @@ fn translations_along<const N: usize>(
         return Vec::new();
     }
     let generators = translations(lattice, centring);
-    let m = generators.len();
     let d = denominator(generators.iter().flatten());
     let scaled: Vec<[i64; N]> = generators
         .iter()
         .map(|g| g.map(|x| x.checked_mul(r(d)).expect(DATA).numer()))
         .collect();
-    // The combinations of the generators that every normal of the span annuls: the rows of the
-    // Hermite form of [n·g | identity] whose part in the normals is zero.
+    // The combinations of the generators that every normal of the span annuls.
     let normals = nullspace(along);
-    let q = normals.len();
-    let augmented: Vec<Vec<i64>> = scaled
+    let dots: Vec<Vec<i64>> = scaled
         .iter()
-        .enumerate()
-        .map(|(k, g)| {
+        .map(|g| {
             normals
                 .iter()
                 .map(|n| n.iter().zip(g).map(|(a, b)| a * b).sum())
-                .chain((0..m).map(|i| i64::from(i == k)))
                 .collect()
         })
         .collect();
-    let form = hermite(&augmented, q + m).expect(DATA);
-    let vectors: Vec<Vec<i64>> = form
-        .basis
+    let vectors: Vec<Vec<i64>> = relations(&dots, normals.len())
+        .expect(DATA)
         .iter()
-        .zip(&form.pivots)
-        .filter(|&(_, &p)| p >= q)
-        .map(|(row, _)| {
+        .map(|c| {
             (0..N)
-                .map(|j| (0..m).map(|i| row[q + i] * scaled[i][j]).sum())
+                .map(|j| c.iter().zip(&scaled).map(|(k, g)| k * g[j]).sum())
                 .collect()
         })
         .collect();
@@ -367,48 +354,43 @@ pub(crate) fn elements_of<const N: usize>(
     centring: &[Vector<Rational, N>],
 ) -> Result<Vec<SymmetryElement<N>>> {
     let mut found: Vec<Candidate<N>> = Vec::new();
-    for (op, linear) in ops.iter().zip(linear) {
-        if *op.linear_part() == Matrix::identity() {
-            continue;
-        }
-        for t in representatives(op.linear_part(), lattice) {
-            let d = shifted(op, &t)?.describe()?;
-            let at = d
-                .location
-                .expect("an operation other than 1 has a location");
-            let (constant, shift) = least_translate(&at, lattice, centring)?;
-            let at = Coordinates {
-                linear: at.linear,
-                constant,
-            };
-            let class = match d.kind {
-                AffineOperationKind::Rotation | AffineOperationKind::ScrewRotation => {
-                    Class::Rotation(at)
-                }
-                AffineOperationKind::Reflection | AffineOperationKind::GlideReflection => {
-                    Class::Reflection(at)
-                }
-                AffineOperationKind::Inversion => Class::Centre(at),
-                AffineOperationKind::Rotoinversion => {
-                    let along = translations_along(&directions(&at), lattice, centring);
-                    let p = d.inversion_point.expect("a rotoinversion has its point");
-                    Class::Rotoinversion(linear.n, at, inversion_point(&p, &shift, &at, &along)?)
-                }
-                AffineOperationKind::Identity | AffineOperationKind::Translation => {
-                    unreachable!("W is not the identity")
-                }
-            };
-            let candidate = Candidate {
-                class,
-                linear: *linear,
-                intrinsic: d.intrinsic_translation.unwrap_or(Vector::zero()),
-            };
-            match found.iter_mut().find(|c| c.class == candidate.class) {
-                // A rotation point or axis is named after the highest rotation about it.
-                Some(known) if known.linear.n < candidate.linear.n => *known = candidate,
-                Some(_) => {}
-                None => found.push(candidate),
+    for (i, d) in coset_descriptions(ops, lattice)? {
+        let linear = &linear[i];
+        let at = d
+            .location
+            .expect("an operation other than 1 has a location");
+        let (constant, shift) = least_translate(&at, lattice, centring)?;
+        let at = Coordinates {
+            linear: at.linear,
+            constant,
+        };
+        let class = match d.kind {
+            AffineOperationKind::Rotation | AffineOperationKind::ScrewRotation => {
+                Class::Rotation(at)
             }
+            AffineOperationKind::Reflection | AffineOperationKind::GlideReflection => {
+                Class::Reflection(at)
+            }
+            AffineOperationKind::Inversion => Class::Centre(at),
+            AffineOperationKind::Rotoinversion => {
+                let along = translations_along(&directions(&at), lattice, centring);
+                let p = d.inversion_point.expect("a rotoinversion has its point");
+                Class::Rotoinversion(linear.n, at, inversion_point(&p, &shift, &at, &along)?)
+            }
+            AffineOperationKind::Identity | AffineOperationKind::Translation => {
+                unreachable!("W is not the identity")
+            }
+        };
+        let candidate = Candidate {
+            class,
+            linear: *linear,
+            intrinsic: d.intrinsic_translation.unwrap_or(Vector::zero()),
+        };
+        match found.iter_mut().find(|c| c.class == candidate.class) {
+            // A rotation point or axis is named after the highest rotation about it.
+            Some(known) if known.linear.n < candidate.linear.n => *known = candidate,
+            Some(_) => {}
+            None => found.push(candidate),
         }
     }
     let mut elements: Vec<SymmetryElement<N>> = found
@@ -667,9 +649,9 @@ impl<const N: usize> Translates<N> {
             })
             .collect();
         let d = denominator(&values);
-        let g = values
-            .iter()
-            .fold(0, |g, v| gcd(g, v.checked_mul(r(d)).expect(DATA).numer()));
+        let g = values.iter().fold(0, |g, v| {
+            gcd_i64(g, v.checked_mul(r(d)).expect(DATA).numer()).expect(DATA)
+        });
         let step = (g != 0).then(|| BigFraction::of(Rational::new(g, d).expect(DATA)));
         let corners: Vec<BigFraction> = (0..1_usize << N)
             .map(|mask| {
@@ -840,9 +822,9 @@ impl<K: AffineGroupKey> Setting<K> {
     /// The symmetry elements, each once modulo the translations of the lattice and the centring
     /// (ITA 2016 § 1.2.3, Table 1.2.3.1, pp. 20–21; for the plane groups as ITA draws them,
     /// Chapter 2.2, pp. 176–192, `cm`: the mirror line `0,y` and the glide line `1/4,y`). Of the
-    /// translates of each the one whose constant has its periodic coordinates in [0, 1), the least
-    /// of those that a centring relates, compared from the last coordinate backwards; of a
-    /// rotoinversion axis the least axis, its inversion point in the first period along it.
+    /// translates of each whose constant has its periodic coordinates in [0, 1) the least,
+    /// compared from the last coordinate backwards; of a rotoinversion axis the least axis, its
+    /// inversion point in the first period along it.
     /// Sorted by the dimension of the element, then by descending n, by the directions, by the
     /// constant compared from the last coordinate backwards, and by the kind.
     ///

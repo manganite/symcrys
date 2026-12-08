@@ -15,13 +15,13 @@
 //! further translations where it has them. A translation moves an element of a group of the
 //! catalogue only along the periodic coordinates.
 
-use crate::analysis::AffineOperationKind;
 use crate::analysis::orbits::caller::{fixing, image};
+use crate::analysis::{AffineOperationDescription, AffineOperationKind};
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
 use crate::lattice::Coordinates;
 use crate::math::exact::{self, BigFraction, Equation};
-use crate::math::normal_form::{hermite, nullspace};
+use crate::math::normal_form::{hermite, nullspace, relations};
 use crate::math::wide::BigInt;
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic};
@@ -281,26 +281,8 @@ pub(crate) fn representatives<const N: usize>(
                 .collect()
         })
         .collect();
-    // L ∩ ker(I − W): the combinations of the images that vanish, the rows of the Hermite form of
-    // [images | identity] whose part in the images is zero.
-    let augmented: Vec<Vec<i64>> = images
-        .iter()
-        .enumerate()
-        .map(|(k, image)| {
-            image
-                .iter()
-                .copied()
-                .chain((0..r).map(|m| i64::from(m == k)))
-                .collect()
-        })
-        .collect();
-    let form = hermite(&augmented, 2 * r).expect(DATA);
-    let kernel = form
-        .basis
-        .iter()
-        .zip(&form.pivots)
-        .filter(|&(_, &p)| p >= r)
-        .map(|(row, _)| row[r..].to_vec());
+    // L ∩ ker(I − W): the integer combinations of the images that vanish.
+    let kernel = relations(&images, r).expect(DATA);
     let generators: Vec<Vec<i64>> = images.iter().cloned().chain(kernel).collect();
     let form = hermite(&generators, r).expect(DATA);
     assert_eq!(
@@ -445,38 +427,55 @@ pub(crate) fn fixed_sets<const N: usize>(
     lattice: &TranslationLattice<N>,
 ) -> Result<Vec<FixedSet<N>>> {
     let mut found: Vec<FixedSet<N>> = Vec::new();
-    for op in ops {
+    for (_, d) in coset_descriptions(ops, lattice)? {
+        let location = match d.kind {
+            AffineOperationKind::Rotoinversion => Coordinates {
+                linear: Matrix::zero(),
+                constant: d.inversion_point.expect("a rotoinversion has its point"),
+            },
+            AffineOperationKind::ScrewRotation | AffineOperationKind::GlideReflection => {
+                let g = d
+                    .intrinsic_translation
+                    .expect("a screw or glide has its translation");
+                if !lattice.contains(&g)? {
+                    continue;
+                }
+                d.location
+                    .expect("an operation other than 1 has a location")
+            }
+            _ => d
+                .location
+                .expect("an operation other than 1 has a location"),
+        };
+        let set = FixedSet::new(&location, lattice)?;
+        if !found.contains(&set) {
+            found.push(set);
+        }
+    }
+    Ok(found)
+}
+
+/// The descriptions of the operations (W, w + t) other than translations, one t of each class of
+/// [`representatives`] for each operation, with the index of the operation: one location of
+/// each class modulo the lattice.
+///
+/// # Errors
+///
+/// [`Error::Overflow`](crate::Error::Overflow) where a description does not fit.
+pub(crate) fn coset_descriptions<const N: usize>(
+    ops: &[AffineOp<N>],
+    lattice: &TranslationLattice<N>,
+) -> Result<Vec<(usize, AffineOperationDescription<N>)>> {
+    let mut out = Vec::new();
+    for (i, op) in ops.iter().enumerate() {
         if *op.linear_part() == Matrix::identity() {
             continue;
         }
         for t in representatives(op.linear_part(), lattice) {
-            let d = shifted(op, &t)?.describe()?;
-            let location = match d.kind {
-                AffineOperationKind::Rotoinversion => Coordinates {
-                    linear: Matrix::zero(),
-                    constant: d.inversion_point.expect("a rotoinversion has its point"),
-                },
-                AffineOperationKind::ScrewRotation | AffineOperationKind::GlideReflection => {
-                    let g = d
-                        .intrinsic_translation
-                        .expect("a screw or glide has its translation");
-                    if !lattice.contains(&g)? {
-                        continue;
-                    }
-                    d.location
-                        .expect("an operation other than 1 has a location")
-                }
-                _ => d
-                    .location
-                    .expect("an operation other than 1 has a location"),
-            };
-            let set = FixedSet::new(&location, lattice)?;
-            if !found.contains(&set) {
-                found.push(set);
-            }
+            out.push((i, shifted(op, &t)?.describe()?));
         }
     }
-    Ok(found)
+    Ok(out)
 }
 
 #[cfg(test)]
