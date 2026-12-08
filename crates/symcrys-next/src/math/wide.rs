@@ -426,8 +426,10 @@ fn div_rem_magnitudes<const L: usize>(a: [u64; L], b: &[u64; L]) -> ([u64; L], [
 
 /// `q = a / b` and `r = a mod b` for magnitudes of any lengths, `b` non-zero; `q`, `r` and the
 /// scratch `d` zeroed, each at least as long as `a` and as the significant limbs of `b`. A divisor
-/// of one limb divides limb by limb; a larger one is shifted to the highest bit of `a`, then one
-/// step per bit of the quotient: subtract where it fits, shift right by one.
+/// of one limb divides limb by limb; a larger one by Knuth's algorithm D (The Art of Computer
+/// Programming, Vol. 2, 3rd ed., § 4.3.1): both shifted so that the top limb of the divisor has
+/// its highest bit set, then one limb of the quotient per step, estimated from the top two limbs
+/// and corrected at most twice, and once more after the subtraction where it was one too large.
 #[allow(clippy::cast_possible_truncation)]
 fn div_rem_limbs(a: &[u64], b: &[u64], q: &mut [u64], r: &mut [u64], d: &mut [u64]) {
     let n = b
@@ -447,33 +449,60 @@ fn div_rem_limbs(a: &[u64], b: &[u64], q: &mut [u64], r: &mut [u64], d: &mut [u6
         r[0] = rem as u64;
         return;
     }
-    r[..a.len()].copy_from_slice(a);
-    let (na, nb) = (bit_length(a), bit_length(b));
-    if na < nb {
+    let m = a.iter().rposition(|&x| x != 0).map_or(0, |i| i + 1);
+    if m < n || cmp_limbs(&a[..m], b) == Ordering::Less {
+        r[..a.len()].copy_from_slice(a);
         return;
     }
-    // a and b shifted to its top fit in the limbs of a's highest bit.
-    let k = (na as usize).div_ceil(64);
-    let (r, d) = (&mut r[..k], &mut d[..k]);
-    let shift = na - nb;
-    let overflow = shl_limbs(b, shift, d);
-    debug_assert!(!overflow, "b shifted stays below 2^na");
-    for step in (0..=shift as usize).rev() {
-        if cmp_limbs(r, d) != Ordering::Less {
-            sub_assign_limbs(r, d);
-            q[step / 64] |= 1 << (step % 64);
+    let s = b[n - 1].leading_zeros();
+    let v = &mut d[..n];
+    let overflow = shl_limbs(b, s, v);
+    debug_assert!(!overflow, "the divisor shifted keeps its limbs");
+    let mut u = vec![0_u64; m + 1];
+    let overflow = shl_limbs(&a[..m], s, &mut u);
+    debug_assert!(!overflow, "the dividend shifted has one limb more");
+    let (top, second) = (u128::from(v[n - 1]), u128::from(v[n - 2]));
+    for j in (0..=m - n).rev() {
+        let head = (u128::from(u[j + n]) << 64) | u128::from(u[j + n - 1]);
+        let (mut estimate, mut rest) = (head / top, head % top);
+        while estimate >> 64 != 0 || estimate * second > ((rest << 64) | u128::from(u[j + n - 2])) {
+            estimate -= 1;
+            rest += top;
+            if rest >> 64 != 0 {
+                break;
+            }
         }
-        shr1_assign_limbs(d);
+        // u[j..=j + n] −= estimate · v.
+        let (mut carry, mut borrow) = (0_u128, false);
+        for i in 0..n {
+            let p = estimate * u128::from(v[i]) + carry;
+            carry = p >> 64;
+            let (x, b1) = u[i + j].overflowing_sub(p as u64);
+            let (x, b2) = x.overflowing_sub(u64::from(borrow));
+            u[i + j] = x;
+            borrow = b1 || b2;
+        }
+        let (x, b1) = u[j + n].overflowing_sub(carry as u64);
+        let (x, b2) = x.overflowing_sub(u64::from(borrow));
+        u[j + n] = x;
+        if b1 || b2 {
+            // One too large: add v back once.
+            estimate -= 1;
+            let mut c = false;
+            for i in 0..n {
+                let (x, c1) = u[i + j].overflowing_add(v[i]);
+                let (x, c2) = x.overflowing_add(u64::from(c));
+                u[i + j] = x;
+                c = c1 || c2;
+            }
+            u[j + n] = u[j + n].wrapping_add(u64::from(c));
+        }
+        q[j] = estimate as u64;
     }
-}
-
-/// `a >>= 1`.
-fn shr1_assign_limbs(a: &mut [u64]) {
-    let mut carry = 0;
-    for x in a.iter_mut().rev() {
-        let next = *x & 1;
-        *x = (*x >> 1) | (carry << 63);
-        carry = next;
+    // The remainder is u[..n] shifted back.
+    for i in 0..n {
+        let high = if s > 0 { u[i + 1] << (64 - s) } else { 0 };
+        r[i] = (u[i] >> s) | high;
     }
 }
 
@@ -859,6 +888,110 @@ mod tests {
         assert_eq!(big(1).shl(63).neg().to_i64(), None);
         assert_eq!(big(i64::MAX).neg().to_i64(), Some(-i64::MAX));
         assert_eq!(big(-7).to_i64(), Some(-7));
+    }
+
+    /// `a >>= 1`.
+    fn shr1_assign_limbs(a: &mut [u64]) {
+        let mut carry = 0;
+        for x in a.iter_mut().rev() {
+            let next = *x & 1;
+            *x = (*x >> 1) | (carry << 63);
+            carry = next;
+        }
+    }
+
+    /// The oracle of [`div_rem_limbs`]: one step per bit of the quotient, the divisor shifted to
+    /// the highest bit of `a`, subtracted where it fits, then shifted right by one.
+    #[allow(clippy::cast_possible_truncation)]
+    fn div_rem_by_bits(a: &[u64], b: &[u64], q: &mut [u64], r: &mut [u64], d: &mut [u64]) {
+        let n = b
+            .iter()
+            .rposition(|&x| x != 0)
+            .expect("a divisor is not zero")
+            + 1;
+        let b = &b[..n];
+        if n == 1 {
+            let divisor = u128::from(b[0]);
+            let mut rem = 0_u128;
+            for i in (0..a.len()).rev() {
+                let cur = (rem << 64) | u128::from(a[i]);
+                q[i] = (cur / divisor) as u64;
+                rem = cur % divisor;
+            }
+            r[0] = rem as u64;
+            return;
+        }
+        r[..a.len()].copy_from_slice(a);
+        let (na, nb) = (bit_length(a), bit_length(b));
+        if na < nb {
+            return;
+        }
+        // a and b shifted to its top fit in the limbs of a's highest bit.
+        let k = (na as usize).div_ceil(64);
+        let (r, d) = (&mut r[..k], &mut d[..k]);
+        let shift = na - nb;
+        let overflow = shl_limbs(b, shift, d);
+        debug_assert!(!overflow, "b shifted stays below 2^na");
+        for step in (0..=shift as usize).rev() {
+            if cmp_limbs(r, d) != Ordering::Less {
+                sub_assign_limbs(r, d);
+                q[step / 64] |= 1 << (step % 64);
+            }
+            shr1_assign_limbs(d);
+        }
+    }
+
+    #[test]
+    fn a_division_of_many_limbs_is_that_of_one_bit_at_a_time() {
+        // Operands of up to 40 limbs from a fixed sequence, and divisors whose top limb is 1,
+        // 2⁶³ or 2⁶⁴ − 1 and whose other limbs are all ones, where the estimate of a limb of the
+        // quotient needs its corrections.
+        let mut state = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut next = move || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        };
+        let mut divisors: Vec<Vec<u64>> = Vec::new();
+        for n in 2..8 {
+            for top in [1, 1 << 63, u64::MAX] {
+                let mut v = vec![u64::MAX; n];
+                v[n - 1] = top;
+                divisors.push(v.clone());
+                v[0] = 0;
+                divisors.push(v);
+            }
+        }
+        for _ in 0..200 {
+            let n = usize::try_from(next() % 12).unwrap() + 2;
+            let mut v: Vec<u64> = (0..n).map(|_| next()).collect();
+            v[n - 1] >>= next() % 64;
+            if v[n - 1] == 0 {
+                v[n - 1] = 1;
+            }
+            divisors.push(v);
+        }
+        for b in &divisors {
+            for len in [b.len(), b.len() + 1, b.len() + 3, 40] {
+                for pattern in 0..4 {
+                    let a: Vec<u64> = (0..len)
+                        .map(|i| match pattern {
+                            0 => next(),
+                            1 => u64::MAX,
+                            2 => b.get(i).copied().unwrap_or(0),
+                            _ => b.get(i).map_or(u64::MAX, |x| x.wrapping_sub(1)),
+                        })
+                        .collect();
+                    let size = len.max(b.len());
+                    let mut fast = (vec![0; size], vec![0; size], vec![0; size]);
+                    let mut slow = (vec![0; size], vec![0; size], vec![0; size]);
+                    div_rem_limbs(&a, b, &mut fast.0, &mut fast.1, &mut fast.2);
+                    div_rem_by_bits(&a, b, &mut slow.0, &mut slow.1, &mut slow.2);
+                    assert_eq!((&fast.0, &fast.1), (&slow.0, &slow.1), "{a:?} / {b:?}");
+                }
+            }
+        }
     }
 
     #[test]
