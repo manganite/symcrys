@@ -35,7 +35,7 @@ where
     let mut settings = 0;
     for &key in keys {
         for &s in K::settings_of(key) {
-            let b = K::lattice_basis_of(s);
+            let b = K::exact_basis_of(s);
             let back = inverse(&b);
             let cartesian = s.cartesian_operations::<N, T>();
             assert_eq!(cartesian.len(), s.operations().len());
@@ -113,7 +113,7 @@ fn the_rhombohedral_basis_is_the_obverse_one_of_the_hexagonal_cell() {
         .setting_with_axes(LatticeAxes::Rhombohedral)
         .unwrap();
     assert!(same(
-        &<CrystalClass as CartesianFamily<3, _>>::lattice_basis_of(setting),
+        &<CrystalClass as CartesianFamily<3, _>>::exact_basis_of(setting),
         &expected
     ));
     // c_R = (0, −√3/3, 1/3), its entry y correctly rounded.
@@ -131,7 +131,7 @@ fn every_setting_has_the_basis_of_its_axes() {
         expected: &Basis<N>,
     ) {
         assert!(
-            same(&K::lattice_basis_of(s), expected),
+            same(&K::exact_basis_of(s), expected),
             "{:?} {}",
             s.key(),
             s.index()
@@ -178,7 +178,7 @@ fn every_setting_has_the_basis_of_its_axes() {
         for &s in g.settings() {
             check(
                 s,
-                &<CrystalClass as CartesianFamily<3, _>>::lattice_basis_of(s.class_setting()),
+                &<CrystalClass as CartesianFamily<3, _>>::exact_basis_of(s.class_setting()),
             );
         }
     }

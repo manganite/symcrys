@@ -1,8 +1,8 @@
 //! The point group of a caller's operations in every dimension and their plane group
 //! (`docs/conventions.md`, "Point group of a list of operations"): the point group from their
-//! linear parts, the plane group from the point group, the centring and, per direction of mirror lines, whether a reflection is
-//! among the operations or only glide reflections; and the change of coordinates that carries the
-//! plane group of the catalogue onto the operations.
+//! linear parts, the plane group from the point group, the centring and, per direction of mirror
+//! lines, whether a reflection is among the operations or only glide reflections; and the change of
+//! coordinates that carries the plane group of the catalogue onto the operations.
 
 use crate::catalogue::point_group::family::PointGroups;
 use crate::catalogue::point_group::{signature, with_signature};

@@ -134,7 +134,7 @@ impl<K: PointGroupKey> Setting<K> {
 pub(crate) fn cartesian_operations_of<K: CartesianFamily<N, T>, const N: usize, T: TimeReversal>(
     setting: Setting<K>,
 ) -> Box<[CartesianOp<N, T>]> {
-    cartesian_operations_in(setting.operations(), &K::lattice_basis_of(setting))
+    cartesian_operations_in(setting.operations(), &K::exact_basis_of(setting))
 }
 
 #[cfg(test)]

@@ -622,9 +622,9 @@ fn is_symmorphic(group: PlaneGroup) -> bool {
     })
 }
 
-#[cfg(test)]
-mod tests;
-
 impl point_group::family::PointGroups<2> for NonMagnetic {
     type Key = PlanePointGroup;
 }
+
+#[cfg(test)]
+mod tests;

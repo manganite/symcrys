@@ -1,5 +1,6 @@
 //! The magnetic point groups, a family of three dimensions: what they give the Cartesian frame of
-//! their settings, and the identification of a caller's Cartesian operations.
+//! their settings, the basis of each, and the cache of their Cartesian groups, which answer the
+//! site symmetry and orbits of Cartesian directions.
 
 use crate::cartesian::{Basis, CartesianFamily, CartesianGroup};
 use crate::catalogue::{Cache, CrystalClass, MagneticPointGroup, Setting};
@@ -9,8 +10,8 @@ static GROUPS: Cache<MagneticPointGroup, Box<[CartesianGroup<3, Magnetic>]>> = C
 
 impl CartesianFamily<3, Magnetic> for MagneticPointGroup {
     /// The basis of the crystal class in its setting.
-    fn lattice_basis_of(setting: Setting<Self>) -> Basis<3> {
-        <CrystalClass as CartesianFamily<3, NonMagnetic>>::lattice_basis_of(setting.class_setting())
+    fn exact_basis_of(setting: Setting<Self>) -> Basis<3> {
+        <CrystalClass as CartesianFamily<3, NonMagnetic>>::exact_basis_of(setting.class_setting())
     }
 
     fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianGroup<3, Magnetic>]>> {

@@ -1,5 +1,6 @@
 //! The plane point groups, a family of two dimensions: what they give the Cartesian frame of their
-//! settings, and the identification of a caller's Cartesian operations.
+//! settings, the basis of each, and the cache of their Cartesian groups, which answer the site
+//! symmetry and orbits of Cartesian directions.
 
 use crate::cartesian::{Basis, CartesianFamily, CartesianGroup, hexagonal, orthonormal};
 use crate::catalogue::{Cache, PlaneCrystalSystem, PlanePointGroup, Setting};
@@ -9,7 +10,7 @@ static GROUPS: Cache<PlanePointGroup, Box<[CartesianGroup<2, NonMagnetic>]>> = C
 
 impl CartesianFamily<2, NonMagnetic> for PlanePointGroup {
     /// The orthonormal basis, but the hexagonal one for the hexagonal system.
-    fn lattice_basis_of(setting: Setting<Self>) -> Basis<2> {
+    fn exact_basis_of(setting: Setting<Self>) -> Basis<2> {
         if setting.key().crystal_system() == PlaneCrystalSystem::Hexagonal {
             hexagonal()
         } else {

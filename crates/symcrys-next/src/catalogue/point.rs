@@ -792,9 +792,9 @@ fn axes(point: &PointSetting<3, NonMagnetic>) -> LatticeAxes {
     }
 }
 
-#[cfg(test)]
-mod tests;
-
 impl point_group::family::PointGroups<3> for NonMagnetic {
     type Key = CrystalClass;
 }
+
+#[cfg(test)]
+mod tests;

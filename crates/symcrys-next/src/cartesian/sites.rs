@@ -23,7 +23,7 @@ pub(crate) trait CartesianFamily<const N: usize, T: TimeReversal>:
 {
     /// The basis of a setting in the Cartesian frame, exact (`docs/conventions.md`, "Cartesian
     /// frame").
-    fn lattice_basis_of(setting: Setting<Self>) -> Basis<N>;
+    fn exact_basis_of(setting: Setting<Self>) -> Basis<N>;
 
     /// The cache of the Cartesian groups of the settings of the family.
     fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianGroup<N, T>]>>;
@@ -75,7 +75,7 @@ pub(crate) mod family {
         }
 
         fn lattice_basis_of(setting: Setting<Self>) -> Matrix<f64, N> {
-            to_matrix(&<K as CartesianFamily<N, T>>::lattice_basis_of(setting))
+            to_matrix(&K::exact_basis_of(setting))
         }
     }
 }

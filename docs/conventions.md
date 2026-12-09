@@ -169,10 +169,11 @@ the order of the further settings, are the crate's.
   plane normal to it, whatever the angle between the two other axes, and those of `1` and `-1`
   are ±I.
 - **The plane and the line.** The settings of the plane point groups take the section z = 0 of
-  this frame: x ∥ a, y ∥ b, but for the hexagonal system b at 120° from a, the columns of B
-  (1, 0) and (−1/2, √3/2); those of the point groups of one dimension take x ∥ a. B and R are
-  computed exactly in ℚ(√3), where every entry of them is rational or a rational multiple of √3,
-  and each entry is then rounded correctly to `f64`.
+  this frame, a rule of the crate: x ∥ a, y ∥ b, but for the hexagonal system b at 120° from a
+  (a = b, γ = 120°, ITA Table 2.1.1.1, p. 143), the columns of B (1, 0) and (−1/2, √3/2); those
+  of the point groups of one dimension take x ∥ a, a rule of the crate. B and R are computed
+  exactly in ℚ(√3), where every entry of them is rational or a rational multiple of √3, and each
+  entry is then rounded correctly to `f64`.
 - **The cell of a crystal** from its parameters: a along x, b in the xy plane with y > 0, c
   towards +z, so that z ∥ c*. It is the Cartesian system of ITC Vol. B, 3rd ed. (2008), § 1.1.5.2
   (eqs. (1.1.5.12)–(1.1.5.14), p. 8): e₁ along a vector r_L of the direct lattice, e₂ along a
@@ -421,12 +422,14 @@ basis it is given in, the order of its faces and the convention data) its catalo
   space the axis of the rotation part, for a reflection its normal; in the plane the normal of a
   reflection), turned for order n ≥ 3 so that the rotation is by +360°/n about it ("Axes of
   operations"). The last axis of highest order among the operations of the default setting and
-  the last of highest order not parallel to it are matched with axes of the same kind of the caller's group at the
-  same angle, in the order of its elements, each twofold one with both signs; R carries the
-  orthonormal frame of the one pair onto that of the other, both made by Gram–Schmidt from the
-  first axis and the second (or the basis vector least along the first), the last row normal to
-  the others, and the first R of determinant 1 that carries every operation onto one of the group
-  is taken. A group without axes has R = I.
+  the last of highest order not parallel to it are matched with axes of the same kind of the
+  caller's group at the same angle, in the order of its elements, each twofold one with both
+  signs. R carries the orthonormal frame of the one pair onto that of the other, each with its
+  first row along the first axis, then rows by Gram–Schmidt from the second axis (or the basis
+  vectors least along the first) up to N − 1 rows, and the last row normal to the others: in
+  space the second row lies in the plane of the two axes, in the plane it is the first axis turned
+  by +90°, so that the second axis only selects the candidates. The first R of determinant 1 that
+  carries every operation onto one of the group is taken. A group without axes has R = I.
 - **The plane group** of a caller's operations is read in a conventional cell of their lattice
   (ITA Table 2.1.1.1, p. 143), independently of the origin, from the point group, the centring and,
   per direction of mirror lines, whether a reflection is among the operations or only glide
