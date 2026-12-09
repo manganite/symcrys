@@ -799,5 +799,9 @@ fn frame_of(
     })
 }
 
+impl point_group::family::PointGroups<3> for Magnetic {
+    type Key = MagneticPointGroup;
+}
+
 #[cfg(test)]
 mod tests;

@@ -908,31 +908,6 @@ pub fn cell_transformation(from: LatticeCell, to: LatticeCell) -> Result<Coordin
     CoordinateChange::of_basis(p)
 }
 
-/// Q and 3P of the change between rhombohedral and hexagonal axes.
-pub(crate) type Change = ([[i64; 3]; 3], [[i64; 3]; 3]);
-
-/// The change between rhombohedral axes and the obverse triple hexagonal cell R₁ (ITA 2016 Table
-/// 1.5.1.1, p. 78): Q, the hexagonal basis in the rhombohedral one, and 3P, P = Q⁻¹ the
-/// rhombohedral basis in the hexagonal one, both integer.
-pub(crate) fn rhombohedral_change() -> Change {
-    let rhombohedral = LatticeCell::HR(RhombohedralCell::Rhombohedral);
-    let hexagonal = LatticeCell::HR(RhombohedralCell::default());
-    let q = cell_transformation(rhombohedral, hexagonal).expect("two cells of the lattice hR");
-    let p = q.inverse().expect("a change of cell is invertible");
-    let integer = |m: &Matrix<Rational, 3>, factor: i64| {
-        m.rows().map(|row| {
-            row.map(|x| {
-                let y = x
-                    .checked_mul(Rational::integer(factor).expect(SMALL))
-                    .expect(SMALL);
-                assert!(y.is_integer(), "Q and 3P are integer");
-                y.numer()
-            })
-        })
-    };
-    (integer(q.linear_part(), 1), integer(p.linear_part(), 3))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

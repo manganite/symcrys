@@ -13,6 +13,7 @@
 
 #![allow(clippy::used_underscore_items)]
 
+mod cartesian;
 mod data;
 mod descriptions;
 mod forms;
@@ -619,6 +620,10 @@ fn is_symmorphic(group: PlaneGroup) -> bool {
         let point = AffineOp::new(*op.linear_part(), Vector::zero(), NonMagnetic).expect(DATA);
         setting.group().find(&point).expect(DATA).is_some()
     })
+}
+
+impl point_group::family::PointGroups<2> for NonMagnetic {
+    type Key = PlanePointGroup;
 }
 
 #[cfg(test)]

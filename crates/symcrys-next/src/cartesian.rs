@@ -1,8 +1,8 @@
 //! Operations of N dimensions given as Cartesian matrices: closed and idealised once, then answered
 //! exactly when they form a crystallographic group and through an idealised Cartesian group
 //! otherwise. Their description, the group made exact, the site symmetry and orbits of directions
-//! and the tensor forms hold in every dimension; the identification with a setting of the
-//! catalogue is that of the point groups of three dimensions.
+//! the tensor forms and the identification with a setting of the catalogue hold in every
+//! dimension.
 
 mod directions;
 mod frame;
@@ -13,6 +13,7 @@ mod orthogonal;
 mod sites;
 
 pub use directions::{CartesianOrbitEntry, CartesianSiteSymmetry};
+pub(crate) use frame::{Basis, changed, hexagonal, orthonormal};
 pub use group::{CartesianGroup, Identified};
 pub(crate) use operation::is_proper;
 pub use operation::{CartesianOp, CartesianOperationDescription};

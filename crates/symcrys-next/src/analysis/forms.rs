@@ -18,7 +18,8 @@ use super::wyckoff::point::{Family, Table, listed, positions_of};
 use super::wyckoff::subspaces::key;
 use crate::catalogue::{Cache, Dimension, FormTypes, PointGroupKey, Setting};
 use crate::lattice::indices::SymbolicIndices;
-use crate::math::Matrix;
+use crate::math::integer::lcm_i64;
+use crate::math::{Matrix, Rational};
 use crate::op::PointOp;
 
 mod faces;
@@ -164,9 +165,29 @@ pub(crate) struct BasisChange<const N: usize> {
 }
 
 impl<const N: usize> BasisChange<N> {
-    /// The change with Q and m·Q⁻¹.
-    pub(crate) fn new(q: Matrix<i64, N>, p: Matrix<i64, N>, m: i64) -> Self {
-        Self { q, p, m }
+    /// The change with Q, an integer matrix, P = m·Q⁻¹ and m the least common multiple of the
+    /// denominators of Q⁻¹.
+    pub(crate) fn of(q: &Matrix<Rational, N>) -> Self {
+        let q = q.to_integer().expect("Q of a change of basis is integer");
+        let inverse = q.inverse().expect("Q of a change of basis is invertible");
+        let m = inverse
+            .rows()
+            .iter()
+            .flatten()
+            .try_fold(1, |m, x| lcm_i64(m, x.denom()))
+            .expect(SMALL);
+        let p = inverse.rows().map(|row| {
+            row.map(|x| {
+                x.checked_mul(Rational::integer(m).expect(SMALL))
+                    .expect(SMALL)
+                    .numer()
+            })
+        });
+        Self {
+            q,
+            p: Matrix::new(p),
+            m,
+        }
     }
 
     fn to_working(&self, h: [i64; N]) -> [i64; N] {

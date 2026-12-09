@@ -17,6 +17,7 @@
 
 #![allow(clippy::used_underscore_items)]
 
+mod cartesian;
 mod symbols;
 
 use super::affine_group::{self, AffineGroupKey, AffineSetting};
@@ -427,6 +428,10 @@ impl DescriptionFamily<1> for LinePointGroup {
     fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<1>]>> {
         &DESCRIPTIONS
     }
+}
+
+impl point_group::family::PointGroups<1> for NonMagnetic {
+    type Key = LinePointGroup;
 }
 
 #[cfg(test)]

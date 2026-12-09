@@ -3,7 +3,6 @@
 
 mod cell;
 mod cells;
-pub(crate) use cells::rhombohedral_change;
 mod change;
 mod coordinates;
 mod restrictions;

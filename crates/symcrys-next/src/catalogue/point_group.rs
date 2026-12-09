@@ -320,3 +320,50 @@ pub(crate) fn basis_vector<const N: usize>(v: &[i64; N]) -> Option<usize> {
 
 #[cfg(test)]
 mod tests;
+
+/// The kinds of the operations of a point group, (det W, tr W, time reversal), sorted: how often
+/// each combination occurs, which differs for every group of a family (`docs/conventions.md`,
+/// "Point group of a list of operations").
+pub(crate) fn signature<const N: usize, T: TimeReversal>(
+    operations: impl IntoIterator<Item = PointOp<N, T>>,
+) -> Vec<(i64, i64, bool)> {
+    let mut kinds: Vec<_> = operations
+        .into_iter()
+        .map(|op| {
+            let w = op.linear_part();
+            (
+                w.det().expect("a point operation has determinant ±1"),
+                w.trace().expect("a point operation has a small trace"),
+                op.reverses_time(),
+            )
+        })
+        .collect();
+    kinds.sort_unstable();
+    kinds
+}
+
+/// The group of a family whose default setting has the [`signature`], none where no group has
+/// it.
+pub(crate) fn with_signature<K, const N: usize, T>(kinds: &[(i64, i64, bool)]) -> Option<K>
+where
+    K: PointGroupKey<Operation = PointOp<N, T>>,
+    T: TimeReversal,
+{
+    K::ALL.iter().copied().find(|&k| {
+        let operations = K::operations_of(K::settings_of(k)[0]);
+        operations.len() == kinds.len() && signature(operations.iter().copied()) == kinds
+    })
+}
+
+pub(crate) mod family {
+    use super::PointGroupKey;
+    use crate::op::{PointOp, TimeReversal};
+
+    /// The family of point groups of the catalogue in N dimensions whose operations carry the
+    /// time reversal `Self`: the crystal classes and the magnetic point groups in three
+    /// dimensions, the plane point groups in two and the point groups of one dimension in one.
+    pub trait PointGroups<const N: usize>: TimeReversal {
+        /// The key of the family.
+        type Key: PointGroupKey<Operation = PointOp<N, Self>>;
+    }
+}

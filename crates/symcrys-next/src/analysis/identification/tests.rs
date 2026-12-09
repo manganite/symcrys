@@ -294,3 +294,70 @@ fn the_point_group_of_a_list_in_another_order_corresponds_to_the_setting_through
         );
     }
 }
+
+/// The linear parts of every setting of a family, as operations without translations, give the
+/// group and a setting with the same matrices, in one, two and three dimensions; turned into
+/// another basis of the lattice they give the group.
+fn check_family<K, const N: usize>(keys: &[K], other_basis: &Matrix<i64, N>) -> usize
+where
+    K: crate::catalogue::PointGroupKey<Operation = crate::op::PointOp<N>>,
+    NonMagnetic: crate::catalogue::point_group::family::PointGroups<N, Key = K>,
+{
+    use crate::catalogue::Setting;
+    let change = CoordinateChange::new(other_basis.to_rational().unwrap(), Vector::zero()).unwrap();
+    let mut settings = 0;
+    for &key in keys {
+        for &setting in K::settings_of(key) {
+            let ops: Vec<AffineOp<N>> = Setting::operations(setting)
+                .iter()
+                .map(|op| AffineOp::new(*op.linear_part(), Vector::zero(), NonMagnetic).unwrap())
+                .collect();
+            let found = AffineGroup::new(&ops).unwrap().point_group();
+            assert_eq!(found.key(), key);
+            let same = found.setting().unwrap();
+            let matrices = |s: Setting<K>| {
+                let mut m: Vec<_> = Setting::operations(s)
+                    .iter()
+                    .map(|op| *op.linear_part().rows())
+                    .collect();
+                m.sort_unstable();
+                m
+            };
+            assert_eq!(matrices(same), matrices(setting), "{key:?}");
+            assert!(same.index() <= setting.index());
+            for (op, &j) in ops.iter().zip(found.correspondence().unwrap()) {
+                assert_eq!(op.linear_part(), Setting::operations(same)[j].linear_part());
+            }
+            let turned: Vec<AffineOp<N>> = ops
+                .iter()
+                .map(|op| op.transformed(&change))
+                .collect::<crate::error::Result<_>>()
+                .unwrap();
+            let found = AffineGroup::new(&turned).unwrap().point_group();
+            assert_eq!(found.key(), key);
+            settings += 1;
+        }
+    }
+    settings
+}
+
+#[test]
+fn every_point_group_of_every_dimension_is_found_in_each_setting_and_another_basis() {
+    use crate::catalogue::{CrystalClass, LinePointGroup};
+    assert_eq!(check_family(LinePointGroup::ALL, &Matrix::new([[-1]])), 2);
+    let plane: usize = PlanePointGroup::ALL
+        .iter()
+        .map(|g| g.settings().len())
+        .sum();
+    assert_eq!(
+        check_family(PlanePointGroup::ALL, &Matrix::new([[1, 1], [0, 1]])),
+        plane
+    );
+    assert_eq!(
+        check_family(
+            CrystalClass::ALL,
+            &Matrix::new([[1, 1, 0], [0, 1, 0], [0, 1, 1]])
+        ),
+        50
+    );
+}

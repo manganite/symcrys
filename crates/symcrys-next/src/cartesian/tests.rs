@@ -63,7 +63,7 @@ fn turned<T: TimeReversal>(
 /// The orientation and correspondence reproduce the caller's operations from the catalogue.
 fn check<T: TimeReversal, K: PointGroupKey>(
     caller: &[CartesianOp<3, T>],
-    identified: &Identified<K>,
+    identified: &Identified<K, 3>,
     catalogue: &[CartesianOp<3, T>],
     tolerance: f64,
 ) {
@@ -817,4 +817,141 @@ fn a_tensor_of_the_plane_is_rotated() {
         &[4.0, -3.0, -2.0, 1.0]
     );
     assert!(Tensor::<2>::new(spec, vec![1.0; 9], Tolerance::default()).is_err());
+}
+
+/// The orientation and correspondence reproduce the caller's operations from the default setting
+/// in every dimension.
+fn check_turned<const N: usize, K: PointGroupKey>(
+    caller: &[CartesianOp<N, NonMagnetic>],
+    identified: &Identified<K, N>,
+    catalogue: &[CartesianOp<N, NonMagnetic>],
+    tolerance: f64,
+) {
+    let r = identified.orientation();
+    assert!((r.rounded_det() - 1.0).abs() < 1e-9);
+    assert!(r.orthogonality_defect() < 1e-9);
+    for (g, &j) in caller.iter().zip(identified.correspondence()) {
+        let back = r
+            .rounded_mul(catalogue[j].matrix())
+            .rounded_mul(&r.transpose());
+        assert!(back.max_deviation(g.matrix()) < tolerance, "{identified:?}");
+    }
+}
+
+/// Each operation turned by `r`, R·C·Rᵀ, and rounded to 6 decimals.
+fn turned_by<const N: usize>(
+    ops: &[CartesianOp<N, NonMagnetic>],
+    r: &Matrix<f64, N>,
+) -> Vec<CartesianOp<N, NonMagnetic>> {
+    ops.iter()
+        .map(|o| {
+            let m = r.rounded_mul(o.matrix()).rounded_mul(&r.transpose());
+            let m = m.rows().map(|row| row.map(|x| (x * 1e6).round() / 1e6));
+            CartesianOp::new(m, NonMagnetic).unwrap()
+        })
+        .collect()
+}
+
+#[test]
+fn every_setting_of_every_plane_point_group_is_identified_turned_and_rounded() {
+    use crate::catalogue::PlanePointGroup;
+    let tolerance = Tolerance::default();
+    let rotations = [0.7_f64, 2.9].map(|angle| {
+        let (s, c) = angle.sin_cos();
+        Matrix::new([[c, -s], [s, c]])
+    });
+    for &group in PlanePointGroup::ALL {
+        let catalogue = group.default_setting().cartesian_operations();
+        for &s in group.settings() {
+            let ops = s.cartesian_operations();
+            let p = CartesianGroup::new(ops, tolerance)
+                .unwrap()
+                .point_group()
+                .unwrap();
+            assert_eq!(p.key(), group);
+            // The first setting with the same Cartesian operations.
+            let found = p.setting().unwrap();
+            assert!(found.index() <= s.index());
+            assert!(found.cartesian_operations().iter().all(|c| {
+                ops.iter()
+                    .any(|o| o.matrix().max_deviation(c.matrix()) < 1e-15)
+            }));
+            check_turned(ops, &p, catalogue, 1e-9);
+            let reflects = ops.iter().any(|o| o.matrix().rounded_det() < 0.0);
+            for r in &rotations {
+                let rough = turned_by(ops, r);
+                let p = CartesianGroup::new(&rough, tolerance)
+                    .unwrap()
+                    .point_group()
+                    .unwrap();
+                assert_eq!(p.key(), group, "{s:?}");
+                // The rotations of the plane commute: a group without reflections keeps its
+                // setting when turned.
+                assert_eq!(p.setting().is_none(), reflects, "{s:?}");
+                check_turned(&rough, &p, catalogue, tolerance.value());
+            }
+        }
+    }
+}
+
+#[test]
+fn the_point_groups_of_one_dimension_are_identified() {
+    use crate::catalogue::LinePointGroup;
+    for &group in LinePointGroup::ALL {
+        let ops = group.default_setting().cartesian_operations();
+        let p = CartesianGroup::new(ops, Tolerance::default())
+            .unwrap()
+            .point_group()
+            .unwrap();
+        assert_eq!(p.key(), group);
+        assert_eq!(p.setting(), Some(group.default_setting()));
+        assert_eq!(p.orientation(), &Matrix::identity());
+        let expected: Vec<usize> = (0..ops.len()).collect();
+        assert_eq!(p.correspondence(), &expected[..]);
+    }
+    // The reflection of the line, a little off.
+    let m = CartesianOp::new([[-1.0 + 1e-12]], NonMagnetic).unwrap();
+    let p = CartesianGroup::new(&[m], Tolerance::default())
+        .unwrap()
+        .point_group()
+        .unwrap();
+    assert_eq!(p.key(), LinePointGroup::M);
+    assert_eq!(p.correspondence(), &[1]);
+}
+
+/// The groups of a family are told apart by how often each combination of determinant, trace and
+/// time reversal occurs, which identification relies on.
+#[test]
+fn the_signatures_of_the_groups_of_each_family_differ() {
+    use crate::catalogue::{LinePointGroup, PlanePointGroup};
+    use crate::op::PointOp;
+    fn distinct<K: PointGroupKey<Operation = PointOp<N, T>>, const N: usize, T: TimeReversal>()
+    -> usize {
+        let signatures: Vec<Vec<(i64, i64, bool)>> = K::ALL
+            .iter()
+            .map(|&k| {
+                let mut s: Vec<_> = crate::catalogue::Setting::operations(K::settings_of(k)[0])
+                    .iter()
+                    .map(|op| {
+                        let w = op.linear_part();
+                        (w.det().unwrap(), w.trace().unwrap(), op.reverses_time())
+                    })
+                    .collect();
+                s.sort_unstable();
+                s
+            })
+            .collect();
+        for (i, a) in signatures.iter().enumerate() {
+            assert!(
+                signatures[i + 1..].iter().all(|b| a != b),
+                "{:?}",
+                K::ALL[i]
+            );
+        }
+        signatures.len()
+    }
+    assert_eq!(distinct::<LinePointGroup, 1, NonMagnetic>(), 2);
+    assert_eq!(distinct::<PlanePointGroup, 2, NonMagnetic>(), 10);
+    assert_eq!(distinct::<CrystalClass, 3, NonMagnetic>(), 32);
+    assert_eq!(distinct::<MagneticPointGroup, 3, Magnetic>(), 122);
 }
