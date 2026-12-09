@@ -14,8 +14,8 @@ use crate::math::{Matrix, Vector};
 use crate::op::{TimeReversal, time_reversal_product};
 use crate::tolerances::{Directions, EXACT_PRODUCT_MATCH, FIXED_SPACE_MATCH, Tolerance};
 
-/// The site symmetry of a Cartesian direction in a caller's group or in a setting of the
-/// catalogue ([`Setting::site_symmetry_with`](crate::Setting::site_symmetry_with)).
+/// The site symmetry of a Cartesian direction in a caller's group or in the Cartesian group of a
+/// setting of the catalogue ([`Setting::cartesian_group`](crate::Setting::cartesian_group)).
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]

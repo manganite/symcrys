@@ -427,7 +427,8 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     ///
     /// For a direction [`Error::ZeroVector`] for the zero vector and [`Error::Overflow`] for a
     /// component `i64::MIN`; for a point [`Error::NotFinite`] for a coordinate in floating point
-    /// that is not finite.
+    /// that is not finite, and [`Error::OutOfRange`] where a coordinate of the point set onto its
+    /// symmetry element lies above `f64::MAX` in magnitude.
     pub fn site_symmetry<X>(self, x: X) -> Result<SymmetryOf<K, X>>
     where
         K::Operation: family::Sites<K, X>,
@@ -449,7 +450,8 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// # Errors
     ///
     /// As [`site_symmetry`](Self::site_symmetry), and [`Error::Overflow`] where an image does not
-    /// fit.
+    /// fit; for a point in floating point [`Error::OutOfRange`] where a coordinate of an image lies
+    /// above `f64::MAX` in magnitude.
     pub fn orbit<X>(self, x: X) -> Result<Vec<EntryOf<K, X>>>
     where
         K::Operation: family::Sites<K, X>,
@@ -507,7 +509,8 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     ///
     /// # Errors
     ///
-    /// [`Error::NotFinite`] for a coordinate that is not finite.
+    /// [`Error::NotFinite`] for a coordinate that is not finite; [`Error::OutOfRange`] where a
+    /// coordinate of the point set onto its symmetry element lies above `f64::MAX` in magnitude.
     pub fn site_symmetry_with<const N: usize>(
         self,
         x: Vector<f64, N>,
@@ -525,7 +528,8 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     ///
     /// # Errors
     ///
-    /// As [`site_symmetry_with`](Self::site_symmetry_with).
+    /// As [`site_symmetry_with`](Self::site_symmetry_with), and [`Error::OutOfRange`] where a
+    /// coordinate of an image lies above `f64::MAX` in magnitude.
     pub fn orbit_with<const N: usize>(
         self,
         x: Vector<f64, N>,

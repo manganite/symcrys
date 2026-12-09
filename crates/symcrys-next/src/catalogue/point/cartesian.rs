@@ -1,5 +1,5 @@
-//! The crystal classes, a family of three dimensions: what they give the Cartesian site symmetry,
-//! orbits and Wyckoff positions of their settings.
+//! The crystal classes, a family of three dimensions: what they give the Cartesian site symmetry
+//! and orbits of their settings.
 
 use crate::cartesian::{CartesianFamily, CartesianGroup, CartesianOp};
 use crate::catalogue::{Cache, CrystalClass, Setting};

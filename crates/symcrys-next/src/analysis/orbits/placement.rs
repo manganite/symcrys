@@ -59,7 +59,9 @@ impl<const N: usize> sealed::Site<N> for Vector<f64, N> {
             lattice,
         )?;
         let g = group.group();
-        orbit(g.elements(), g, lattice, &found, |x| Ok(to_f64(x, lattice)))
+        orbit(g.elements(), g, lattice, &found, |x| {
+            to_f64(x, lattice, OPERATION)
+        })
     }
 }
 
@@ -72,13 +74,19 @@ impl<const N: usize> Site<N> for Vector<f64, N> {}
 ///
 /// # Errors
 ///
-/// [`Error::Overflow`] where a translation does not fit.
+/// [`Error::OutOfRange`] where a coordinate of the point set onto its symmetry element lies above
+/// `f64::MAX` in magnitude; [`Error::Overflow`] where a translation does not fit.
 pub(crate) fn located_f64<const N: usize, W: TranslationPart<N>>(
     ops: &[SymOp<N, NonMagnetic, W>],
     found: Found<N>,
     lattice: &TranslationLattice<N>,
 ) -> Result<Found<N, Vector<f64, N>>> {
     let rounded = found.point.clone().map(|c| c.to_f64());
+    if !rounded.iter().all(|c| c.is_finite()) {
+        return Err(Error::OutOfRange {
+            operation: OPERATION,
+        });
+    }
     let wrapped: [bool; N] = std::array::from_fn(|i| lattice.periodic(i) && rounded[i] >= 1.0);
     let point = Vector::new(std::array::from_fn(|i| {
         if wrapped[i] { 0.0 } else { rounded[i] }
@@ -108,18 +116,29 @@ pub(crate) fn located_f64<const N: usize, W: TranslationPart<N>>(
 
 /// The point in floating point, each coordinate correctly rounded; a periodic coordinate just
 /// below 1, which rounds to 1, becomes 0.
+///
+/// # Errors
+///
+/// [`Error::OutOfRange`] for a coordinate above `f64::MAX` in magnitude, which only a coordinate
+/// along which the lattice has no translations can reach.
 pub(crate) fn to_f64<const N: usize>(
     x: &[BigFraction; N],
     lattice: &TranslationLattice<N>,
-) -> Vector<f64, N> {
-    Vector::new(std::array::from_fn(|i| {
+    operation: &'static str,
+) -> Result<Vector<f64, N>> {
+    let mut point = [0.0; N];
+    for (i, c) in point.iter_mut().enumerate() {
         let v = x[i].to_f64();
-        if lattice.periodic(i) && v >= 1.0 {
+        if !v.is_finite() {
+            return Err(Error::OutOfRange { operation });
+        }
+        *c = if lattice.periodic(i) && v >= 1.0 {
             0.0
         } else {
             v
-        }
-    }))
+        };
+    }
+    Ok(Vector::new(point))
 }
 
 /// A point in floating point as the binary fractions of its coordinates, modulo the lattice.

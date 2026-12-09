@@ -407,7 +407,7 @@ forms").
   is {0}) is a position of its own, `o`, last: multiplicity 1, the site symmetry of the group, the
   coordinates 0,0,0 (0,0 in the plane, 0 on the line), as ITA Tables 3.2.3.1 and 3.2.3.2 print
   it. In a polar group the origin lies in the position of the fixed points of the group (`4mm` a,
-  0,0,z), which has no letter of its own.
+  0,0,z); it has no position of its own.
 - **Letters** run by multiplicity (ITA § 1.4.4.2, p. 63), then by dimension, then by a key: of a
   point position the point of its orbit lowest compared from the first coordinate (periodic
   coordinates in [0, 1)); of a flat position the least key of its flats: its pivots (the
@@ -514,8 +514,7 @@ every dimension.
 
 ## Plane groups
 
-- **Wyckoff positions** as ITA Chapter 2.2 prints them, by the rule of "Wyckoff positions of the
-  groups with translations". The two first representatives of `c2mm` ITA chose otherwise are
+- **Wyckoff positions** as ITA Chapter 2.2 prints them, by the rule of "Wyckoff positions". The two first representatives of `c2mm` ITA chose otherwise are
   convention data (`0,1/2` and `1/4,1/4`): the orbit of `c2mm` b, {0,1/2; 1/2,0}, is also that of
   `p2gg` b, which ITA prints as 1/2,0, so that no rule on the orbit gives both.
 - **The asymmetric unit** is ITA's printed block "Asymmetric unit" as convention data: its

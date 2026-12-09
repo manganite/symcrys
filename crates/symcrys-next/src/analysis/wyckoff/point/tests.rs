@@ -6,6 +6,7 @@
 
 use super::*;
 use crate::catalogue::{CrystalClass, LinePointGroup, PlanePointGroup};
+use crate::error::Error;
 use crate::lattice::Coordinates;
 use crate::tolerances::{Points, Tolerance};
 
@@ -142,6 +143,36 @@ fn a_point_near_a_position_of_a_plane_point_group_lies_in_it() {
 #[test]
 fn a_point_near_a_position_of_a_point_group_of_one_dimension_lies_in_it() {
     check_points_in_floating_point::<LinePointGroup, 1>();
+}
+
+/// A point group has no lattice to reduce its images by: an image of a point in floating point
+/// beyond the range of `f64` is refused, in two and three dimensions, where a rotation mixes the
+/// coordinates; in one dimension the images ±x stay in range.
+#[test]
+fn an_image_beyond_the_range_of_f64_is_refused() {
+    let t = Tolerance::<Points>::default();
+    let out_of_range = Error::OutOfRange {
+        operation: "site symmetry and orbit of a point",
+    };
+    let three = PlanePointGroup::_3.default_setting();
+    // x,y ↦ −y,x−y sends (MAX, −MAX) to (MAX, 2·MAX).
+    let far = Vector::new([f64::MAX, -f64::MAX]);
+    assert_eq!(three.orbit_with(far, t).unwrap_err(), out_of_range);
+    assert_eq!(three.orbit(far).unwrap_err(), out_of_range);
+    let hexagonal = CrystalClass::_6OverMmm.default_setting();
+    // On no mirror of 6/mmm; x − y = 2·10³⁰⁸.
+    let far = Vector::new([1.5e308, -0.5e308, 0.3]);
+    assert_eq!(hexagonal.orbit_with(far, t).unwrap_err(), out_of_range);
+    // The site symmetry is that of the point itself, which is in range.
+    assert!(hexagonal.site_symmetry_with(far, t).unwrap().general);
+    let m = LinePointGroup::M.default_setting();
+    let images: Vec<_> = m
+        .orbit_with(Vector::new([f64::MAX]), t)
+        .unwrap()
+        .into_iter()
+        .map(|e| e.image)
+        .collect();
+    assert_eq!(images, [Vector::new([f64::MAX]), Vector::new([-f64::MAX])]);
 }
 
 #[test]

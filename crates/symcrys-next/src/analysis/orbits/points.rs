@@ -315,7 +315,7 @@ impl<const N: usize> sealed::Point<N> for Vector<f64, N> {
             t,
         )?;
         orbit(setting.operations(), setting.group(), t, &found, |x| {
-            Ok(to_f64(x, t))
+            to_f64(x, t, OPERATION)
         })
     }
 }

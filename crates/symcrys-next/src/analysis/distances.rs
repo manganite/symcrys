@@ -154,14 +154,7 @@ fn finite(x: f64, zero: bool) -> Result<f64> {
 /// below 1 rounded to 0; a coordinate that is not periodic and beyond the range of `f64` is
 /// refused.
 fn point_f64<const N: usize, W>(x: &[BigFraction; N], setting: Of<N, W>) -> Result<Vector<f64, N>> {
-    let point = to_f64(x, setting.translations());
-    if point.components().iter().all(|c| c.is_finite()) {
-        Ok(point)
-    } else {
-        Err(Error::OutOfRange {
-            operation: OPERATION,
-        })
-    }
+    to_f64(x, setting.translations(), OPERATION)
 }
 
 /// The distances per coordinate of a point in floating point, as the nearest doubles.
