@@ -274,14 +274,15 @@ impl fmt::Display for ToleranceDefect {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ConventionalDefect {
-    /// A translation besides those of ℤ² other than the centring (1/2, 1/2) of a rectangular
-    /// lattice: the element (I, t) of this index.
+    /// A translation besides those of ℤᴺ that is no centring translation of a group of the point
+    /// group in a conventional cell (in the plane any but the centring (1/2, 1/2) of a rectangular
+    /// lattice): the element (I, t) of this index.
     Translation {
         /// The element.
         index: usize,
     },
-    /// Linear parts that no conventional cell gives: a mirror along a diagonal of a rectangular
-    /// cell, a square or hexagonal group in another basis.
+    /// Linear parts that no conventional cell gives: in the plane a mirror along a diagonal of a
+    /// rectangular cell, a square or hexagonal group in another basis.
     LinearParts,
 }
 
@@ -290,8 +291,8 @@ impl fmt::Display for ConventionalDefect {
         match self {
             Self::Translation { index } => write!(
                 f,
-                "element {index} is a translation besides those of the lattice other than the \
-                 centring (1/2, 1/2) of a rectangular lattice"
+                "element {index} is a translation besides those of the lattice that is no \
+                 centring translation of a conventional cell"
             ),
             Self::LinearParts => write!(
                 f,
@@ -535,8 +536,8 @@ mod tests {
         assert_eq!(
             Error::NotConventional(ConventionalDefect::Translation { index: 2 }).to_string(),
             "the operations lie in no conventional cell of their lattice: element 2 is a \
-             translation besides those of the lattice other than the centring (1/2, 1/2) of a \
-             rectangular lattice; give them in a conventional cell"
+             translation besides those of the lattice that is no centring translation of a \
+             conventional cell; give them in a conventional cell"
         );
         assert_eq!(
             Error::NotConventional(ConventionalDefect::LinearParts).to_string(),

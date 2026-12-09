@@ -3,7 +3,7 @@
 //! construction of a group from its lattice of translations, its centring translations and its
 //! selected generators (W, w), the data of its family.
 
-use super::point_group::{PointGroupKey, setting_with};
+use super::point_group::{PointGroupKey, same_set, setting_with, with_centre};
 use super::{CatalogueKey, Setting};
 use crate::analysis::wyckoff::{Conventions, WyckoffPosition};
 use crate::analysis::{AffineOperationDescription, AsymmetricUnit, SymmetryElement};
@@ -199,5 +199,89 @@ impl<const N: usize> AffineSetting<N> {
             positions: OnceLock::new(),
             asymmetric_unit: OnceLock::new(),
         }
+    }
+}
+
+impl<K: AffineGroupKey> Setting<K> {
+    /// The centring translations besides the zero vector.
+    pub(crate) fn centring<const N: usize>(self) -> &'static [Vector<Rational, N>]
+    where
+        K: AffineGroupKey<Operation = AffineOp<N>>,
+    {
+        &<K as sealed::Affine>::affine_of(self).centring
+    }
+
+    /// Whether the group is symmorphic in this setting: with each operation (W, w) it holds
+    /// (W, 0), so that the site symmetry of the origin is its point group.
+    pub(crate) fn is_symmorphic<const N: usize>(self) -> bool
+    where
+        K: AffineGroupKey<Operation = AffineOp<N>>,
+    {
+        let affine = <K as sealed::Affine>::affine_of(self);
+        affine.point_group_map.operations().iter().all(|w| {
+            let at_origin =
+                AffineOp::new(*w.linear_part(), Vector::zero(), NonMagnetic).expect(DATA);
+            affine.group.find(&at_origin).expect(DATA).is_some()
+        })
+    }
+}
+
+/// The Patterson symmetry of a group of a family with translations: the symmorphic group of the
+/// family with the same centring translations whose linear parts are those of the point group of
+/// the group with −I added, its Laue class in the same orientation (ITA 2016 § 2.1.3.5, p. 152;
+/// ITC Vol. E § 1.2.5, p. 8).
+///
+/// # Panics
+///
+/// Where not exactly one group of the family is such a group, a fault of the crate's data.
+pub(crate) fn patterson_symmetry<K, const N: usize>(key: K) -> K
+where
+    K: AffineGroupKey<Operation = AffineOp<N>>,
+{
+    let setting = Setting { key, index: 1 };
+    let linear: Vec<Matrix<i64, N>> = setting
+        .point_group_map()
+        .operations()
+        .iter()
+        .map(|op| *op.linear_part())
+        .collect();
+    let laue = with_centre(&linear);
+    // Of the groups of the lattice whose linear parts are the Laue class, exactly one is
+    // symmorphic, whatever the order of the catalogue.
+    let candidates: Vec<K> = K::ALL
+        .iter()
+        .copied()
+        .filter(|g| {
+            let s = Setting { key: *g, index: 1 };
+            s.centring() == setting.centring()
+                && s.is_symmorphic()
+                && same_set(
+                    s.point_group_map()
+                        .operations()
+                        .iter()
+                        .map(PointOp::linear_part),
+                    &laue,
+                )
+        })
+        .collect();
+    match candidates[..] {
+        [patterson] => patterson,
+        _ => {
+            unreachable!("one symmorphic group of each Laue class and lattice, not {candidates:?}")
+        }
+    }
+}
+
+pub(crate) mod family {
+    use super::AffineGroupKey;
+    use crate::catalogue::point_group::family::PointGroups;
+    use crate::op::AffineOp;
+
+    /// The family of groups of the catalogue in N dimensions whose lattice of translations has
+    /// the full rank N: the space groups of the dimension, the line groups in one and the plane
+    /// groups in two.
+    pub trait SpaceGroups<const N: usize>: PointGroups<N> {
+        /// The key of the family.
+        type Key: AffineGroupKey<Operation = AffineOp<N>, PointGroup = <Self as PointGroups<N>>::Key>;
     }
 }

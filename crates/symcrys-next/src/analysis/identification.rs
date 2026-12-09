@@ -1,18 +1,19 @@
-//! The point group of a caller's operations in every dimension and their plane group
-//! (`docs/conventions.md`, "Point group of a list of operations"): the point group from their
-//! linear parts, the plane group from the point group, the centring and, per direction of mirror
-//! lines, whether a reflection is among the operations or only glide reflections; and the change of
-//! coordinates that carries the plane group of the catalogue onto the operations.
+//! The point group and the space group of a caller's operations in every dimension
+//! (`docs/conventions.md`, "Point group of a list of operations"): the point group from the
+//! signatures of the linear parts; the space group, the group of the catalogue with the lattice
+//! of full rank, as the group of the point group whose operations a change of coordinates
+//! carries onto them, with the change.
 
+use crate::catalogue::affine_group::family::SpaceGroups;
 use crate::catalogue::point_group::family::PointGroups;
 use crate::catalogue::point_group::{signature, with_signature};
 use crate::catalogue::sealed::Operations;
-use crate::catalogue::{AffineGroupKey, PointGroupKey};
-use crate::catalogue::{PlaneGroup, PlanePointGroup, Setting};
+use crate::catalogue::{AffineGroupKey, CatalogueKey, PointGroupKey, Setting};
 use crate::error::{ConventionalDefect, Error, Result};
 use crate::group::AffineGroup;
 use crate::lattice::CoordinateChange;
 use crate::math::exact::{self, BigFraction};
+use crate::math::normal_form::{self, hermite};
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic, PointOp};
 
@@ -103,17 +104,11 @@ impl<K: PointGroupKey> LinearIdentified<K> {
     }
 }
 
-const OPERATION: &str = "plane group of a caller's operations";
+const OPERATION: &str = "space group of a caller's operations";
 
-const DATA: &str = "the plane catalogue holds small exact operations";
-
-/// The mirror whose line is along b, normal to a, and the one along a.
-const MIRROR_NORMAL_A: [[i64; 2]; 2] = [[-1, 0], [0, 1]];
-const MIRROR_NORMAL_B: [[i64; 2]; 2] = [[1, 0], [0, -1]];
-
-/// A quarter turn, the change of basis (a′, b′) = (b, −a) that exchanges the two axes of a
-/// rectangular cell and keeps its handedness.
-const QUARTER_TURN: [[i64; 2]; 2] = [[0, -1], [1, 0]];
+/// The operations of a group of the catalogue have small entries, and so have the changes of
+/// basis that are tried.
+const DATA: &str = "the catalogue and the changes of basis tried hold small exact values";
 
 impl<const N: usize> AffineGroup<N>
 where
@@ -172,16 +167,20 @@ where
     }
 }
 
-impl AffineGroup<2> {
-    /// The plane group of the operations, given in a conventional cell of their lattice (ITA 2016
-    /// Table 2.1.1.1, p. 143; `docs/conventions.md`, "Point group of a list of operations"): from
-    /// the point group, the centring and, per direction of mirror lines, whether a reflection is
-    /// among the operations or only glide reflections, independent of the origin. With it come the
-    /// setting where the operations are those of the catalogue modulo ℤ², and a change (P, p) that
-    /// carries the catalogue's onto them: P is the identity, or for a rectangular group whose axes
-    /// are exchanged the quarter turn (a′, b′) = (b, −a), which keeps the handedness; p is the
-    /// least origin in [0, 1)², by x, then by y, of those that P admits. So the change is the
-    /// identity exactly where there is a setting.
+impl<const N: usize> AffineGroup<N>
+where
+    NonMagnetic: SpaceGroups<N>,
+{
+    /// The space group of the operations, the group of the catalogue with the lattice ℤᴺ: a line
+    /// group in one dimension, a plane group in two (`docs/conventions.md`, "Point group of a
+    /// list of operations"). It is the group of the point group of the operations
+    /// ([`point_group`](Self::point_group)) whose default setting a change of coordinates (P, p)
+    /// carries onto them: P the identity, or else the first matrix of determinant 1 with entries
+    /// from {−1, 0, 1}, in reading order (−1 < 0 < 1), that carries one; p the least origin in
+    /// [0, 1)ᴺ, by its coordinates in order, of those that P admits. So operations in a
+    /// conventional cell of their lattice are found, and those in another basis that such a P
+    /// reaches; the change is the identity exactly where there is a setting. In the plane the
+    /// axes of a rectangular group exchanged are found by the quarter turn (a′, b′) = (b, −a).
     ///
     /// ```
     /// use symcrys_next::plane_groups::PlaneGroup;
@@ -196,7 +195,7 @@ impl AffineGroup<2> {
     ///     .iter()
     ///     .map(|op| op.transformed(&change))
     ///     .collect::<Result<Vec<_>, _>>()?;
-    /// let found = AffineGroup::new(&ops)?.plane_group()?;
+    /// let found = AffineGroup::new(&ops)?.space_group()?;
     /// assert_eq!(found.key(), PlaneGroup::P2mg);
     /// assert_eq!(found.setting(), None);
     /// // The translation (1/2, 0) maps p2mg onto itself, so the least origin is (1/4, 0).
@@ -207,131 +206,190 @@ impl AffineGroup<2> {
     ///
     /// # Errors
     ///
-    /// [`Error::NotConventional`] for operations in no conventional cell: a translation besides
-    /// ℤ² other than the centring (1/2, 1/2) of a rectangular lattice
-    /// ([`ConventionalDefect::Translation`]), or linear parts that no conventional cell gives
-    /// ([`ConventionalDefect::LinearParts`]); [`Error::Overflow`] where a value of the change does
-    /// not fit. Every value on the way is exact.
+    /// [`Error::NotConventional`] for operations in no conventional cell: linear parts that no
+    /// such change carries from a group of the point group ([`ConventionalDefect::LinearParts`]),
+    /// or a translation besides ℤᴺ that is no centring translation of such a group
+    /// ([`ConventionalDefect::Translation`]); [`Error::Overflow`] where a value of the change
+    /// does not fit. Every value on the way is exact.
     ///
     /// # Panics
     ///
-    /// Where no change carries the catalogue group onto the operations, a fault of the crate:
-    /// every plane group in a conventional cell is the group of the catalogue with another origin,
-    /// or with the axes of a rectangular cell exchanged.
-    pub fn plane_group(&self) -> Result<AffineIdentified<PlaneGroup, 2>> {
-        let elements = self.reduced_operations();
-        let point = self.point_group();
-        let rectangular = matches!(point.key(), PlanePointGroup::M | PlanePointGroup::_2Mm);
-        let half = Rational::new(1, 2).expect(DATA);
-        let pure: Vec<usize> = (0..elements.len())
+    /// Where linear parts and translations are those of a group of the point group but no origin
+    /// carries one onto the operations, a fault of the crate: every group of the family given in
+    /// a conventional cell is a group of the catalogue with another origin, or in another
+    /// orientation of that cell.
+    pub fn space_group(&self) -> Result<AffineIdentified<<NonMagnetic as SpaceGroups<N>>::Key, N>> {
+        let point = self.point_group().key();
+        let linear: Vec<Matrix<i64, N>> = self
+            .point_group_map()
+            .operations()
+            .iter()
+            .map(|op| *op.linear_part())
+            .collect();
+        let pure: Vec<usize> = (0..self.reduced_operations().len())
             .filter(|&i| {
-                *elements[i].linear_part() == Matrix::identity()
-                    && *elements[i].translation_part() != Vector::zero()
+                let e = &self.reduced_operations()[i];
+                *e.linear_part() == Matrix::identity() && *e.translation_part() != Vector::zero()
             })
             .collect();
-        let is_centring = |i: usize| *elements[i].translation_part() == Vector::new([half; 2]);
-        let centred = rectangular && pure.len() == 1 && is_centring(pure[0]);
-        if !pure.is_empty() && !centred {
-            let index = pure
+        let changes = changes_of_basis::<N>();
+        // The translations that some admitted change carries onto a centring translation.
+        let mut centring = vec![false; pure.len()];
+        let mut admitted = false;
+        let mut lattice = false;
+        for &key in <<NonMagnetic as SpaceGroups<N>>::Key as CatalogueKey>::ALL {
+            let setting = Operations::settings_of(key)[0];
+            if setting.point_group().key() != point {
+                continue;
+            }
+            let own: Vec<Matrix<i64, N>> = setting
+                .point_group_map()
+                .operations()
                 .iter()
-                .copied()
-                .find(|&i| !(rectangular && is_centring(i)))
-                .unwrap_or(pure[0]);
+                .map(|op| *op.linear_part())
+                .collect();
+            for turn in &changes {
+                if !carries_linear_parts(&own, turn, &linear) {
+                    continue;
+                }
+                admitted = true;
+                let carried = self.centring_carried(setting.centring(), turn, &pure)?;
+                for (c, k) in centring.iter_mut().zip(&carried) {
+                    *c |= *k;
+                }
+                if carried.len() != setting.centring().len() || carried.iter().any(|k| !k) {
+                    continue;
+                }
+                lattice = true;
+                if let Some((change, correspondence)) =
+                    self.carried(setting.operations(), setting.generators(), turn)?
+                {
+                    let identity = change == CoordinateChange::identity();
+                    return Ok(AffineIdentified {
+                        key,
+                        setting: identity.then_some(setting),
+                        change,
+                        correspondence,
+                    });
+                }
+            }
+        }
+        if !admitted {
+            return Err(Error::NotConventional(ConventionalDefect::LinearParts));
+        }
+        if !lattice {
+            let at = centring.iter().position(|c| !c).unwrap_or(0);
+            let index = *pure.get(at).expect(
+                "a group of each point group has no centring, so that one without translations \
+                 has its lattice",
+            );
             return Err(Error::NotConventional(ConventionalDefect::Translation {
                 index,
             }));
         }
-        let oriented = point.setting().is_some()
-            || matches!(point.key(), PlanePointGroup::_1 | PlanePointGroup::_2);
-        if !oriented {
-            return Err(Error::NotConventional(ConventionalDefect::LinearParts));
-        }
-        let key = plane_group_key(elements, point.key(), point.setting(), centred)?;
-        let setting = key.default_setting();
-        let mut turns = vec![Matrix::identity()];
-        if rectangular {
-            turns.push(Matrix::new(QUARTER_TURN));
-        }
-        for turn in turns {
-            if let Some((change, correspondence)) = self.carried(setting, turn)? {
-                let identity = change == CoordinateChange::identity();
-                return Ok(AffineIdentified {
-                    key,
-                    setting: identity.then_some(setting),
-                    change,
-                    correspondence,
-                });
-            }
-        }
         panic!(
-            "every plane group in a conventional cell is the group of the catalogue with another \
-             origin or with the axes of a rectangular cell exchanged"
+            "every group of the family in a conventional cell is a group of the catalogue with \
+             another origin or in another orientation of the cell"
         );
+    }
+}
+
+/// The change of coordinates onto a group, for every dimension.
+impl<const N: usize> AffineGroup<N> {
+    /// For each translation of the elements `pure`, whether the change of basis P carries it onto
+    /// one of the centring translations of a setting: P·t modulo ℤᴺ among them.
+    fn centring_carried(
+        &self,
+        centring: &[Vector<Rational, N>],
+        turn: &Matrix<i64, N>,
+        pure: &[usize],
+    ) -> Result<Vec<bool>> {
+        let p = turn.to_rational().expect(DATA);
+        pure.iter()
+            .map(|&i| {
+                let t = p.checked_apply(self.reduced_operations()[i].translation_part())?;
+                Ok(centring.contains(&t.fract()))
+            })
+            .collect()
     }
 
     /// The change (P, p), P = `turn`, with the least origin p of those that carry the operations
-    /// of `setting` onto the group, with the correspondence; none where P admits no origin.
+    /// of a setting onto the group, with the correspondence; none where P admits no origin. The
+    /// setting has the operations `operations`, generated by `generators`; its linear parts and
+    /// centring translations are carried onto the group's by P.
     ///
-    /// The origins are those that one operation (W, w) of the setting admits, a rotation of the
-    /// highest order where there is one, else a reflection: P·w′ ≡ w + (W − I)p modulo ℤ² for the
-    /// elements (W′, w′) with W′ = P⁻¹WP. For a rotation W − I is invertible, and
-    /// p = (W − I)⁻¹(P·w′ − w + n) for n ∈ ℤ² modulo (W − I)ℤ², which m·ℤ² lies in for
-    /// m = |det(W − I)|; for the reflection diag(−1, 1) the first row gives pₓ modulo 1/2 and the
-    /// second is free, `p_y` = 0. Each origin is then checked on every operation.
+    /// An operation (W, w) of the setting is carried onto an element (P⁻¹WP, w′) where
+    /// w + (W − I)p ≡ P·w′ modulo the lattice L of the setting, ℤᴺ with its centring
+    /// translations. So the origins are the solutions of (W − I)p ≡ P·w′ − w modulo L for the
+    /// generators (W, w), one element (P⁻¹WP, w′) of the group for each: with the coordinates
+    /// C·x of a vector in a basis of L, an integer system M·p ≡ d modulo ℤᴷ. Its solutions are
+    /// the flats along V, the vectors that every W fixes, through finitely many points modulo
+    /// ℤᴺ. Each flat meets the points whose coordinates at the pivots of the reduced echelon
+    /// basis of V are 0, which the least origin is one of: N − dim V independent rows A of the
+    /// system with those coordinates give the candidates A·p = `d_A` + z, one z of each coset of
+    /// the lattice of the columns of A, in the box of the diagonal of its Hermite normal form.
+    /// Each is reduced to the least of its translates by the vectors of ℤᴺ moved along V onto
+    /// those points, and the candidates are checked from the least on.
     fn carried(
         &self,
-        setting: Setting<PlaneGroup>,
-        turn: Matrix<i64, 2>,
-    ) -> Result<Option<(CoordinateChange<2>, Box<[usize]>)>> {
-        let ops = setting.operations();
-        let p_matrix = turn.to_rational().expect(DATA);
-        let basis = CoordinateChange::of_basis(p_matrix).expect(DATA);
+        operations: &[AffineOp<N>],
+        generators: &[AffineOp<N>],
+        turn: &Matrix<i64, N>,
+    ) -> Result<Option<(CoordinateChange<N>, Box<[usize]>)>> {
         let q = turn.unimodular_inverse().expect(DATA);
-        let rotation = ops
+        let centring: Vec<Vector<Rational, N>> = operations
             .iter()
-            .filter(|op| op.linear_part().det() == Ok(1) && *op.linear_part() != Matrix::identity())
-            .max_by_key(|op| op.linear_part().trace().expect(DATA));
-        let reflection = ops.iter().find(|op| op.linear_part().det() == Ok(-1));
-        let mut origins: Vec<[BigFraction; 2]> = Vec::new();
-        match (rotation, reflection) {
-            (Some(&op), _) | (None, Some(&op)) => {
-                let w = op.linear_part();
-                let image = q
-                    .checked_mul(w)
-                    .and_then(|m| m.checked_mul(&turn))
-                    .expect(DATA);
-                for element in self
-                    .reduced_operations()
-                    .iter()
-                    .filter(|e| *e.linear_part() == image)
-                {
-                    // P·w′ − w, in exact fractions.
-                    let p_rows = turn
-                        .rows()
-                        .map(|r| r.map(|x| BigFraction::of(Rational::integer(x).expect(DATA))));
-                    let moved = exact::image(
-                        &p_rows,
-                        &exact::components(element.translation_part().components()),
-                    );
-                    let target: [BigFraction; 2] = std::array::from_fn(|i| {
-                        moved[i].sub(&BigFraction::of(op.translation_part()[i]))
-                    });
-                    origins.extend(admitted(w, &target));
-                }
+            .filter(|op| {
+                *op.linear_part() == Matrix::identity() && *op.translation_part() != Vector::zero()
+            })
+            .map(|op| *op.translation_part())
+            .collect();
+        let coordinates = lattice_coordinates(&centring);
+        let int = |n: i64| BigFraction::of(Rational::integer(n).expect(DATA));
+        let p_rows = turn.rows().map(|r| r.map(int));
+        // The system M·p ≡ d modulo ℤᴷ, one block of rows C·(W − I) for each generator.
+        let mut rows: Vec<[i64; N]> = Vec::new();
+        let mut constants: Vec<BigFraction> = Vec::new();
+        let mut kernel: Vec<[i64; N]> = Vec::new();
+        for op in generators {
+            let w = op.linear_part();
+            if *w == Matrix::identity() {
+                continue;
             }
-            (None, None) => origins.push([
-                BigFraction::of(Rational::ZERO),
-                BigFraction::of(Rational::ZERO),
-            ]),
+            let image = q
+                .checked_mul(w)
+                .and_then(|m| m.checked_mul(turn))
+                .expect(DATA);
+            let element = self
+                .reduced_operations()
+                .iter()
+                .find(|e| *e.linear_part() == image)
+                .expect("P carries the linear parts of the setting onto the group's");
+            // P·w′ − w.
+            let moved = exact::image(
+                &p_rows,
+                &exact::components(element.translation_part().components()),
+            );
+            let target: [BigFraction; N] =
+                std::array::from_fn(|i| moved[i].sub(&BigFraction::of(op.translation_part()[i])));
+            let minus: [[i64; N]; N] = std::array::from_fn(|i| {
+                std::array::from_fn(|j| w.rows()[i][j] - i64::from(i == j))
+            });
+            kernel.extend(minus);
+            let block = coordinates.checked_mul(&Matrix::new(minus)).expect(DATA);
+            let c_rows = coordinates.rows().map(|r| r.map(int));
+            constants.extend(exact::image(&c_rows, &target));
+            rows.extend(*block.rows());
         }
-        // The least first, by x, then by y; each is checked exactly, and only the one that carries
-        // the operations onto the group is converted.
-        origins.sort_by(|a, b| a[0].cmp_value(&b[0]).then_with(|| a[1].cmp_value(&b[1])));
-        origins.dedup_by(|a, b| a[0].cmp_value(&b[0]).is_eq() && a[1].cmp_value(&b[1]).is_eq());
-        for p in origins {
-            if let Some(correspondence) = self.correspondence_under(ops, &turn, &q, &p)? {
-                let p = Vector::new([p[0].to_rational(OPERATION)?, p[1].to_rational(OPERATION)?]);
-                let change = CoordinateChange::new(*basis.linear_part(), p)?;
+        let candidates = candidates(&rows, &constants, &kernel);
+        for p in candidates {
+            if let Some(correspondence) = self.correspondence_under(operations, turn, &q, &p)? {
+                let mut shift = [Rational::ZERO; N];
+                for (s, x) in shift.iter_mut().zip(&p) {
+                    *s = x.to_rational(OPERATION)?;
+                }
+                let basis = turn.to_rational().expect(DATA);
+                let change = CoordinateChange::new(basis, Vector::new(shift))?;
                 return Ok(Some((change, correspondence)));
             }
         }
@@ -339,15 +397,15 @@ impl AffineGroup<2> {
     }
 
     /// For each element, the index of the operation (W, w) of `ops` that the change (P, p) carries
-    /// onto it modulo ℤ²: (P⁻¹WP, P⁻¹(w + (W − I)p)), computed in exact fractions; none where the
+    /// onto it modulo ℤᴺ: (P⁻¹WP, P⁻¹(w + (W − I)p)), computed in exact fractions; none where the
     /// changed operations are not the group. A changed translation that does not fit once reduced
     /// is no translation of an element.
     fn correspondence_under(
         &self,
-        ops: &[AffineOp<2>],
-        turn: &Matrix<i64, 2>,
-        q: &Matrix<i64, 2>,
-        p: &[BigFraction; 2],
+        ops: &[AffineOp<N>],
+        turn: &Matrix<i64, N>,
+        q: &Matrix<i64, N>,
+        p: &[BigFraction; N],
     ) -> Result<Option<Box<[usize]>>> {
         let group = self.group();
         if ops.len() != group.order() {
@@ -362,22 +420,22 @@ impl AffineGroup<2> {
                 .checked_mul(w)
                 .and_then(|m| m.checked_mul(turn))
                 .expect(DATA);
-            let rows = w.rows();
             // w + (W − I)p.
-            let moved: [BigFraction; 2] = std::array::from_fn(|i| {
-                let wp = int(rows[i][0]).mul(&p[0]).add(&int(rows[i][1]).mul(&p[1]));
+            let wp = exact::image(&w.rows().map(|r| r.map(int)), p);
+            let moved: [BigFraction; N] = std::array::from_fn(|i| {
                 BigFraction::of(op.translation_part()[i])
-                    .add(&wp)
+                    .add(&wp[i])
                     .sub(&p[i])
             });
             let changed = exact::image(&q_rows, &moved).map(|c| c.fract());
-            let (Ok(t0), Ok(t1)) = (
-                changed[0].to_rational(OPERATION),
-                changed[1].to_rational(OPERATION),
-            ) else {
-                return Ok(None);
-            };
-            let element = AffineOp::new(linear, Vector::new([t0, t1]), NonMagnetic)?;
+            let mut translation = [Rational::ZERO; N];
+            for (t, c) in translation.iter_mut().zip(&changed) {
+                let Ok(r) = c.to_rational(OPERATION) else {
+                    return Ok(None);
+                };
+                *t = r;
+            }
+            let element = AffineOp::new(linear, Vector::new(translation), NonMagnetic)?;
             let Some(i) = group.find(&element)? else {
                 return Ok(None);
             };
@@ -391,130 +449,244 @@ impl AffineGroup<2> {
     }
 }
 
-/// The origins p modulo ℤ², in [0, 1)², with (W − I)p ≡ `target` modulo ℤ²: for a rotation every
-/// solution, for the reflection diag(−1, 1) those with `p_y` = 0; in exact fractions, reduced
-/// modulo ℤ².
-fn admitted(w: &Matrix<i64, 2>, target: &[BigFraction; 2]) -> Vec<[BigFraction; 2]> {
-    let int = |n: i64| BigFraction::of(Rational::integer(n).expect(DATA));
-    let [[a, b], [c, d]] = *w.rows();
-    let m = [[a - 1, b], [c, d - 1]];
-    let det = m[0][0] * m[1][1] - m[0][1] * m[1][0];
-    let mut out = Vec::new();
-    if det == 0 {
-        assert_eq!(
-            *w.rows(),
-            MIRROR_NORMAL_A,
-            "the reflections of the catalogue's rectangular groups without a rotation are \
-             diag(−1, 1)"
-        );
-        // −2pₓ = targetₓ + n, n ∈ {0, 1}.
-        for n in 0..2 {
-            let x = target[0]
-                .add(&int(n))
-                .div(&int(-2))
-                .expect("−2 is not zero")
-                .fract();
-            out.push([x, BigFraction::of(Rational::ZERO)]);
+/// The changes of basis P that are tried, in their order: the identity, then the matrices of
+/// determinant 1 with entries from {−1, 0, 1} in reading order, −1 < 0 < 1.
+fn changes_of_basis<const N: usize>() -> Vec<Matrix<i64, N>> {
+    let mut changes = vec![Matrix::identity()];
+    let count = 3_usize.pow(u32::try_from(N * N).expect(DATA));
+    for k in 0..count {
+        // The entries in reading order, the first the most significant digit in base 3.
+        let mut digits = k;
+        let mut entries = [[0_i64; N]; N];
+        for index in (0..N * N).rev() {
+            entries[index / N][index % N] = i64::try_from(digits % 3).expect(DATA) - 1;
+            digits /= 3;
         }
-        return out;
-    }
-    for n0 in 0..det.abs() {
-        for n1 in 0..det.abs() {
-            let v = [target[0].add(&int(n0)), target[1].add(&int(n1))];
-            // (W − I)⁻¹ = adj/det.
-            let x = int(m[1][1]).mul(&v[0]).sub(&int(m[0][1]).mul(&v[1]));
-            let y = int(m[0][0]).mul(&v[1]).sub(&int(m[1][0]).mul(&v[0]));
-            let p = [x, y].map(|c| c.div(&int(det)).expect("det is not zero").fract());
-            out.push(p);
+        let m = Matrix::new(entries);
+        if m.det() == Ok(1) && m != Matrix::identity() {
+            changes.push(m);
         }
     }
-    out
+    changes
 }
 
-/// The plane group of elements in a conventional cell with the given point group: a reflection
-/// with a glide vector (W·w + w)/2 in ℤ² is a mirror, otherwise the operation is a glide
-/// reflection.
-fn plane_group_key(
-    elements: &[AffineOp<2>],
-    point: PlanePointGroup,
-    setting: Option<Setting<PlanePointGroup>>,
-    centred: bool,
-) -> Result<PlaneGroup> {
-    let is_mirror = |op: &AffineOp<2>| -> Result<bool> {
-        let w = op.translation_part();
-        let image = op.linear_part().to_rational()?.checked_apply(w)?;
-        let half = Rational::new(1, 2)?;
-        let sum = image.checked_add(w)?;
-        let mut integral = true;
-        for g in sum.components() {
-            integral &= g.checked_mul(half)?.denom() == 1;
-        }
-        Ok(integral)
-    };
-    let mirror_along = |m: [[i64; 2]; 2]| -> Result<bool> {
-        for op in elements
-            .iter()
-            .filter(|op| *op.linear_part() == Matrix::new(m))
-        {
-            if is_mirror(op)? {
-                return Ok(true);
-            }
-        }
-        Ok(false)
-    };
-    Ok(match point {
-        PlanePointGroup::_1 => PlaneGroup::P1,
-        PlanePointGroup::_2 => PlaneGroup::P2,
-        PlanePointGroup::M => {
-            let mut mirror = false;
-            for op in elements
+/// Whether P⁻¹WP for the linear parts W of a setting, `own`, are the linear parts of the group.
+fn carries_linear_parts<const N: usize>(
+    own: &[Matrix<i64, N>],
+    turn: &Matrix<i64, N>,
+    linear: &[Matrix<i64, N>],
+) -> bool {
+    let q = turn.unimodular_inverse().expect(DATA);
+    own.len() == linear.len()
+        && own.iter().all(|w| {
+            let image = q
+                .checked_mul(w)
+                .and_then(|m| m.checked_mul(turn))
+                .expect(DATA);
+            linear.contains(&image)
+        })
+}
+
+/// The integer matrix C that gives the coordinates C·x of a vector x in a basis of the lattice
+/// ℤᴺ with the `centring` translations: x lies in the lattice exactly where C·x is an integer
+/// vector. With the rows of the basis B, C = (Bᵀ)⁻¹, an integer matrix since the lattice holds
+/// ℤᴺ.
+fn lattice_coordinates<const N: usize>(centring: &[Vector<Rational, N>]) -> Matrix<i64, N> {
+    if centring.is_empty() {
+        return Matrix::identity();
+    }
+    let m = centring
+        .iter()
+        .flat_map(|t| t.components().iter().map(|c| c.denom()))
+        .fold(1, |l, d| crate::math::integer::lcm_i64(l, d).expect(DATA));
+    let generators: Vec<Vec<i64>> = (0..N)
+        .map(|i| (0..N).map(|j| if i == j { m } else { 0 }).collect())
+        .chain(centring.iter().map(|t| {
+            t.components()
                 .iter()
-                .filter(|op| op.linear_part().det() == Ok(-1))
-            {
-                mirror |= is_mirror(op)?;
-            }
-            if centred {
-                PlaneGroup::Cm
-            } else if mirror {
-                PlaneGroup::Pm
-            } else {
-                PlaneGroup::Pg
+                .map(|c| c.numer() * (m / c.denom()))
+                .collect()
+        }))
+        .collect();
+    let form = hermite(&generators, N).expect(DATA);
+    let basis: [[Rational; N]; N] = std::array::from_fn(|i| {
+        std::array::from_fn(|j| Rational::new(form.basis[i][j], m).expect(DATA))
+    });
+    Matrix::new(basis)
+        .transpose()
+        .inverse()
+        .expect(DATA)
+        .to_integer()
+        .expect("the lattice holds ℤᴺ, so that the coordinates in its basis are integers")
+}
+
+/// The candidate origins of the system `rows`·p ≡ `constants` modulo ℤᴷ, whose solutions are
+/// flats along the vectors that the matrices `kernel` (the W − I of the generators) send to 0:
+/// one point of each flat modulo ℤᴺ, with its coordinates at the pivots of the reduced echelon
+/// basis of the flats 0, each the least of its translates, sorted from the least on by their
+/// coordinates in order, without repetitions (see [`AffineGroup::carried`]).
+fn candidates<const N: usize>(
+    rows: &[[i64; N]],
+    constants: &[BigFraction],
+    kernel: &[[i64; N]],
+) -> Vec<[BigFraction; N]> {
+    let int = |n: i64| BigFraction::of(Rational::integer(n).expect(DATA));
+    let along = normal_form::nullspace(kernel);
+    let (echelon, free) = if along.is_empty() {
+        (Vec::new(), Vec::new())
+    } else {
+        normal_form::primitive_echelon(&along)
+    };
+    let solved: Vec<usize> = (0..N).filter(|c| !free.contains(c)).collect();
+    // Independent rows of the system with the coordinates at the pivots of the flats left out.
+    let mut chosen: Vec<usize> = Vec::new();
+    let mut chosen_rows: Vec<[i64; N]> = Vec::new();
+    for (k, row) in rows.iter().enumerate() {
+        if chosen.len() == solved.len() {
+            break;
+        }
+        let mut r = *row;
+        for &c in &free {
+            r[c] = 0;
+        }
+        let mut trial = chosen_rows.clone();
+        trial.push(r);
+        if normal_form::primitive_echelon(&trial).0.len() == trial.len() {
+            chosen.push(k);
+            chosen_rows = trial;
+        }
+    }
+    assert_eq!(
+        chosen.len(),
+        solved.len(),
+        "the system determines the coordinates off the pivots of the flats"
+    );
+    // The square system: the chosen rows, and the coordinates at the pivots of the flats 0.
+    let mut square = [[0_i64; N]; N];
+    for (i, r) in chosen_rows.iter().enumerate() {
+        square[i] = *r;
+    }
+    for (i, &c) in free.iter().enumerate() {
+        square[chosen.len() + i][c] = 1;
+    }
+    let inverse = Matrix::new(square).inverse().expect(DATA);
+    let inverse_rows = exact::rows(inverse.rows());
+    // One z of each coset of the lattice of the columns of the chosen rows: the box of the
+    // diagonal of its Hermite normal form.
+    let diagonal: Vec<i64> = if solved.is_empty() {
+        Vec::new()
+    } else {
+        let columns: Vec<Vec<i64>> = solved
+            .iter()
+            .map(|&j| chosen_rows.iter().map(|r| r[j]).collect())
+            .collect();
+        let form = hermite(&columns, solved.len()).expect(DATA);
+        form.basis
+            .iter()
+            .zip(&form.pivots)
+            .map(|(r, &p)| r[p])
+            .collect()
+    };
+    let translates = translates_along(&echelon, &free);
+    let mut found: Vec<[BigFraction; N]> = Vec::new();
+    let mut z = vec![0_i64; diagonal.len()];
+    loop {
+        let mut rhs: [BigFraction; N] = std::array::from_fn(|_| int(0));
+        for (i, &k) in chosen.iter().enumerate() {
+            rhs[i] = constants[k].add(&int(z[i]));
+        }
+        let p = exact::image(&inverse_rows, &rhs);
+        let solves = rows.iter().zip(constants).all(|(row, d)| {
+            let value = (0..N).fold(int(0), |s, j| s.add(&int(row[j]).mul(&p[j])));
+            value.sub(d).is_integer()
+        });
+        if solves {
+            let least = least_translate(p, &translates);
+            if !found.iter().any(|f| same(f, &least)) {
+                found.push(least);
             }
         }
-        PlanePointGroup::_2Mm => {
-            let (a, b) = (
-                mirror_along(MIRROR_NORMAL_A)?,
-                mirror_along(MIRROR_NORMAL_B)?,
-            );
-            if centred {
-                PlaneGroup::C2mm
-            } else if a && b {
-                PlaneGroup::P2mm
-            } else if a || b {
-                PlaneGroup::P2mg
-            } else {
-                PlaneGroup::P2gg
+        // The next z in the box, the last component fastest.
+        let mut i = z.len();
+        loop {
+            if i == 0 {
+                found.sort_by(|a, b| {
+                    a.iter()
+                        .zip(b)
+                        .map(|(x, y)| x.cmp_value(y))
+                        .find(|o| o.is_ne())
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                });
+                return found;
             }
-        }
-        PlanePointGroup::_4 => PlaneGroup::P4,
-        PlanePointGroup::_4Mm => {
-            if mirror_along(MIRROR_NORMAL_A)? {
-                PlaneGroup::P4mm
-            } else {
-                PlaneGroup::P4gm
+            i -= 1;
+            z[i] += 1;
+            if z[i] < diagonal[i] {
+                break;
             }
+            z[i] = 0;
         }
-        PlanePointGroup::_3 => PlaneGroup::P3,
-        PlanePointGroup::_3M => {
-            if setting.map(Setting::index) == Some(1) {
-                PlaneGroup::P3m1
-            } else {
-                PlaneGroup::P31m
-            }
+    }
+}
+
+/// The lattice of the translates that keep the coordinates at the pivots `free` of the reduced
+/// echelon basis `echelon` of the flats 0: the vectors of ℤᴺ moved along the flats onto those
+/// points, eⱼ for the other coordinates and `e_c` − v for the pivot c of a basis vector v scaled to
+/// 1 there. Its Hermite normal form, scaled by the common denominator, with that denominator.
+fn translates_along<const N: usize>(echelon: &[[i64; N]], free: &[usize]) -> (Vec<Vec<i64>>, i64) {
+    let denominator = echelon.iter().zip(free).fold(1, |l, (row, &c)| {
+        crate::math::integer::lcm_i64(l, row[c]).expect(DATA)
+    });
+    let mut generators: Vec<Vec<i64>> = (0..N)
+        .filter(|j| !free.contains(j))
+        .map(|j| {
+            (0..N)
+                .map(|i| if i == j { denominator } else { 0 })
+                .collect()
+        })
+        .collect();
+    for (row, &c) in echelon.iter().zip(free) {
+        let scale = denominator / row[c];
+        generators.push(
+            (0..N)
+                .map(|i| i64::from(i == c) * denominator - row[i] * scale)
+                .collect(),
+        );
+    }
+    if generators.is_empty() {
+        return (Vec::new(), denominator);
+    }
+    (hermite(&generators, N).expect(DATA).basis, denominator)
+}
+
+/// The least of the translates of p by the lattice of [`translates_along`], its coordinates
+/// compared in order: each coordinate at the pivot of a row of the Hermite normal form brought
+/// into [0, pivot), from the first on.
+fn least_translate<const N: usize>(
+    mut p: [BigFraction; N],
+    (basis, denominator): &(Vec<Vec<i64>>, i64),
+) -> [BigFraction; N] {
+    for row in basis {
+        let pivot = row
+            .iter()
+            .position(|&x| x != 0)
+            .expect("a row of the Hermite normal form is not zero");
+        // ⌊p_c · D / h_c⌋ steps of the row h / D.
+        let scaled = p[pivot].mul(&BigFraction::of(
+            Rational::integer(*denominator).expect(DATA),
+        ));
+        let k = BigFraction::integer(&scaled.floor_quotient(row[pivot]));
+        for (x, &h) in p.iter_mut().zip(row) {
+            let step = BigFraction::of(Rational::new(h, *denominator).expect(DATA));
+            *x = x.sub(&k.mul(&step));
         }
-        PlanePointGroup::_6 => PlaneGroup::P6,
-        PlanePointGroup::_6Mm => PlaneGroup::P6mm,
-    })
+    }
+    p.map(|x| x.lowest())
+}
+
+/// Whether two points are equal.
+fn same<const N: usize>(a: &[BigFraction; N], b: &[BigFraction; N]) -> bool {
+    a.iter().zip(b).all(|(x, y)| x.cmp_value(y).is_eq())
 }
 
 #[cfg(test)]

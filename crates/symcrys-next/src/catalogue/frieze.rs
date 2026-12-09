@@ -239,19 +239,10 @@ impl FriezeGroup {
         self as u8 + 1
     }
 
-    /// The crystal system (Vol. E Table 1.2.1.3, p. 6): rectangular with a reflection or glide
-    /// reflection, oblique otherwise.
+    /// The crystal system (Vol. E Table 1.2.1.3, p. 6), that of its point group: rectangular with
+    /// a reflection or glide reflection, oblique otherwise.
     pub fn crystal_system(self) -> PlaneCrystalSystem {
-        let reflection = self
-            .default_setting()
-            .operations()
-            .iter()
-            .any(|op| op.linear_part().det() == Ok(-1));
-        if reflection {
-            PlaneCrystalSystem::Rectangular
-        } else {
-            PlaneCrystalSystem::Oblique
-        }
+        self.default_setting().point_group().key().crystal_system()
     }
 
     /// The Patterson symmetry (ITC Vol. E § 1.2.5 and Table 1.2.5.1(c), p. 8): the symmorphic
@@ -263,29 +254,7 @@ impl FriezeGroup {
     ///
     /// Where not exactly one symmorphic frieze group has the Laue class, a fault of the crate.
     pub fn patterson_symmetry(self) -> FriezeGroup {
-        *PATTERSON.get(self, |key| {
-            let laue = key.default_setting().point_group().key().laue_class();
-            // Of the frieze groups whose point group is the Laue class, exactly one is
-            // symmorphic, whatever the order of the catalogue.
-            let candidates: Vec<FriezeGroup> = FriezeGroup::ALL
-                .iter()
-                .copied()
-                .filter(|g| {
-                    let ops = g.default_setting().operations();
-                    let symmorphic = ops.iter().all(|op| {
-                        ops.iter().any(|o| {
-                            o.linear_part() == op.linear_part()
-                                && *o.translation_part() == Vector::zero()
-                        })
-                    });
-                    symmorphic && g.default_setting().point_group().key() == laue
-                })
-                .collect();
-            match candidates[..] {
-                [g] => g,
-                _ => unreachable!("one symmorphic frieze group per Laue class, not {candidates:?}"),
-            }
-        })
+        *PATTERSON.get(self, affine_group::patterson_symmetry)
     }
 }
 

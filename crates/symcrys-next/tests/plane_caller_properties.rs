@@ -75,7 +75,7 @@ proptest! {
             caller = AffineGroup::new(&ops).unwrap();
         }
         let elements = caller.reduced_operations();
-        let found = caller.plane_group().unwrap();
+        let found = caller.space_group().unwrap();
         prop_assert_eq!(found.key(), group);
         let own = group.default_setting().operations();
         for (i, &j) in found.correspondence().iter().enumerate() {
@@ -99,7 +99,7 @@ proptest! {
     ) {
         let change = CoordinateChange::new(Matrix::identity(), p).unwrap();
         let caller = AffineGroup::new(&changed(group, &change)).unwrap();
-        let found = caller.plane_group().unwrap();
+        let found = caller.space_group().unwrap();
         let setting = group.default_setting();
         let own = setting.site_symmetry(x).unwrap();
         // x in the new coordinates.
@@ -241,10 +241,13 @@ proptest! {
             }
             Err(e) => prop_assert!(matches!(e, Error::Overflow { .. }), "{:?}", e),
         }
+        // In the basis of P the group is found where a change of basis of determinant 1 with
+        // entries from {−1, 0, 1} carries its linear parts onto those of the catalogue, always
+        // for an oblique group; otherwise it lies in no conventional cell.
         let oblique = group.crystal_system() == PlaneCrystalSystem::Oblique;
-        match caller.plane_group() {
-            Ok(found) => prop_assert!(oblique && found.key() == group, "{:?}", found.key()),
-            Err(e) => prop_assert!(matches!(e, Error::NotConventional(_)), "{:?}", e),
+        match caller.space_group() {
+            Ok(found) => prop_assert_eq!(found.key(), group),
+            Err(e) => prop_assert!(!oblique && matches!(e, Error::NotConventional(_)), "{:?}", e),
         }
     }
 }

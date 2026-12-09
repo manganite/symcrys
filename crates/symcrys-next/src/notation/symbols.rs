@@ -315,9 +315,12 @@ fn point_positions<const N: usize, T: TimeReversal>(
 }
 
 /// The positions of the full symbol of a group with translations after its lattice letter, along
-/// its symmetry directions, a glide reflection written `glide`.
+/// its symmetry directions, a glide reflection written `glide`: the rotation point and the entry
+/// of the origin those of its point group `point`, the entries along the directions from the
+/// operations.
 fn affine_positions<const N: usize>(
     operations: &[AffineOp<N>],
+    point: &[PointOp<N>],
     directions: &[&[Uvw<N>]],
     conventions: Conventions,
     glide: char,
@@ -331,12 +334,17 @@ fn affine_positions<const N: usize>(
         .collect();
     let rotation = conventions
         .rotation_point
-        .then(|| highest_rotation(operations.iter().map(SymOp::linear_part)).to_string());
+        .then(|| highest_rotation(point.iter().map(SymOp::linear_part)).to_string());
     let entries = directions
         .iter()
         .map(|set| character(operations, &linear, set, glide).to_string())
         .collect();
-    assembled(rotation, entries, || origin(&linear), conventions.omitted)
+    assembled(
+        rotation,
+        entries,
+        || origin(&elements(point)),
+        conventions.omitted,
+    )
 }
 
 /// The character of a set of symmetry directions of a group with translations: `m` where an
@@ -527,10 +535,12 @@ pub(crate) struct AffineStyle {
     pub(crate) printed_full: bool,
 }
 
-/// The symbols of a group with translations in its one setting: the lattice letter and the
-/// positions along its symmetry directions; the key is its short symbol.
+/// The symbols of a group with translations in its one setting, of the operations `operations`
+/// and the point group `point`: the lattice letter and the positions along its symmetry
+/// directions; the key is its short symbol.
 pub(crate) fn affine_symbols<const N: usize>(
     operations: &[AffineOp<N>],
+    point: &[PointOp<N>],
     directions: &[&[Uvw<N>]],
     conventions: Conventions,
     style: AffineStyle,
@@ -540,7 +550,7 @@ pub(crate) fn affine_symbols<const N: usize>(
         glide,
         printed_full,
     } = style;
-    let p = affine_positions(operations, directions, conventions, glide);
+    let p = affine_positions(operations, point, directions, conventions, glide);
     let short_p = short_positions(&p, conventions);
     let short: Box<str> = joined(Some(letter), &short_p).into();
     let full = if printed_full {
