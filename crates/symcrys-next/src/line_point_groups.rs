@@ -12,4 +12,4 @@
 //! # Ok::<(), symcrys_next::Error>(())
 //! ```
 
-pub use crate::catalogue::LinePointGroup;
+pub use crate::catalogue::{LineCrystalFormType, LinePointGroup};

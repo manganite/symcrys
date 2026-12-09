@@ -42,13 +42,6 @@ const FIRST_POINT_EXCEPTIONS: &[(CrystalClass, usize, &[&str])] = &[
     (CrystalClass::MBar3M, 1, &["0,y,y", "0,y,z", "x,x,z"]),
 ];
 
-/// The first faces where ITA prints another face of the orbit than the rule gives.
-const FIRST_FACE_EXCEPTIONS: &[(CrystalClass, usize, &[&str])] = &[
-    // 32 and -3m with rhombohedral axes
-    (CrystalClass::_32, 3, &["0,1,-1"]),
-    (CrystalClass::Bar3M, 3, &["0,1,-1"]),
-];
-
 static POSITIONS: Cache<CrystalClass, Box<[Box<[WyckoffPosition<3>]>]>> = Cache::new();
 
 impl Family<3> for CrystalClass {
@@ -65,14 +58,12 @@ impl Family<3> for CrystalClass {
                     set_order: SetOrder::Directions,
                 }
             },
-            bravais_miller: setting.bravais_miller(),
-            ranked_faces: matches!(system, CrystalSystem::Trigonal | CrystalSystem::Hexagonal),
             derivation: setting.derivation(),
         }
     }
 
     fn conventions() -> PointConventions<Self> {
-        PointConventions::new(LETTER_ORDER, FIRST_POINT_EXCEPTIONS, FIRST_FACE_EXCEPTIONS)
+        PointConventions::new(LETTER_ORDER, FIRST_POINT_EXCEPTIONS)
     }
 
     fn group(setting: Setting<Self>) -> &'static Group<PointLaw<3, NonMagnetic>> {

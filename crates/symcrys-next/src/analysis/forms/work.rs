@@ -1,0 +1,347 @@
+//! A setting prepared for the computation of its crystal forms, in the basis its holohedry is
+//! given in: the faces as subspaces of rows, their orbits and site symmetries, the subspaces of
+//! the limiting forms and the rules that pick and order them.
+
+use std::convert::Infallible;
+
+use super::faces::{fixed_faces, format_face};
+use super::kinds::{form_type, primitive};
+use super::{BasisChange, FaceOrder, FormFamily, Frame, Kind};
+use crate::analysis::wyckoff::point::positions_of;
+use crate::analysis::wyckoff::subspaces::{
+    SMALL, Vectors, apply_to_face, face_rank, key, orbit, point_rank, rows,
+};
+use crate::catalogue::{HhlCondition, Setting};
+use crate::group::action;
+use crate::lattice::indices::SymbolicIndices;
+use crate::lattice::invariant_sum;
+use crate::math::Matrix;
+use crate::math::normal_form::{nullspace, primitive_echelon};
+
+/// The diagonal of a positive definite form whose average over a holohedry is the metric of the
+/// faces of a cell of its family with no special ratio of lengths and no special angle, so that
+/// no form is special by the metric: with c = a a tetragonal dipyramid on (hhl) could be an
+/// octahedron. Its entries off the diagonal are i + j, so that in three dimensions it is
+/// [[5, 1, 2], [1, 7, 3], [2, 3, 13]], whose averages are 5 : 7 : 13 (orthorhombic), 6 : 13
+/// (tetragonal) and a*² : c*² = 22 : 39 with γ* = 60° (hexagonal); in the plane [[5, 1], [1, 7]].
+/// The tests check that the kinds of the forms of small faces do not depend on it. Sample data of
+/// the computation, not a tolerance.
+const GENERAL_DIAGONAL: &[i64] = &[5, 7, 13];
+
+/// The coefficients of the sample faces of a subspace of dimension 1, 2 and 3 in its basis: small
+/// and in general position, so that the face of least site symmetry in the holohedry is among
+/// them. Sample data of the computation, not a tolerance.
+const SAMPLES: &[&[&[i64]]] = &[
+    &[&[1]],
+    &[&[1, 3], &[3, 1], &[2, 5], &[5, 2]],
+    &[&[5, 3, 1], &[1, 3, 5], &[3, 5, 1]],
+];
+
+/// The general form of N dimensions ([`GENERAL_DIAGONAL`]).
+fn general_form<const N: usize>() -> Matrix<i64, N> {
+    Matrix::new(std::array::from_fn(|i| {
+        std::array::from_fn(|j| {
+            if i == j {
+                GENERAL_DIAGONAL[i]
+            } else {
+                i64::try_from(i + j).expect("a small dimension")
+            }
+        })
+    }))
+}
+
+/// The sum of the vectors of a basis with the coefficients c.
+fn combine<const N: usize>(basis: &[[i64; N]], c: &[i64]) -> [i64; N] {
+    std::array::from_fn(|j| basis.iter().zip(c).map(|(v, c)| c * v[j]).sum())
+}
+
+/// A basis of the coefficient vectors c of length n ≤ N with A·c = 0, A of n columns.
+fn nullspace_n<const N: usize>(equations: &[Vec<i64>], n: usize) -> Vec<Vec<i64>> {
+    // Pad to N columns and keep the padding at zero.
+    let mut rows: Vec<[i64; N]> = equations
+        .iter()
+        .map(|e| std::array::from_fn(|j| if j < n { e[j] } else { 0 }))
+        .collect();
+    rows.extend((n..N).map(|j| std::array::from_fn(|i| i64::from(i == j))));
+    nullspace(&rows)
+        .into_iter()
+        .map(|v| v[..n].to_vec())
+        .collect()
+}
+
+/// The intersection of two subspaces.
+fn intersection<const N: usize>(a: &[[i64; N]], b: &[[i64; N]]) -> Vectors<N> {
+    nullspace(&[nullspace(a), nullspace(b)].concat())
+}
+
+/// The order in which the rule picks the first face of a cubic form: as [`point_rank`], but the
+/// latest pivots first (`0,k,l`, `h,h,l`, `0,1,1`).
+fn cubic_rank<const N: usize>(basis: &[[i64; N]]) -> Vec<i64> {
+    let (rows, pivots) = primitive_echelon(basis);
+    let flat: Vec<i64> = rows.iter().flatten().copied().collect();
+    let count = |n: usize| i64::try_from(n).expect("few entries");
+    let mut rank = vec![
+        flat.iter().map(|x| x.abs()).max().unwrap_or(0),
+        count(flat.iter().filter(|&&x| x < 0).count()),
+        count(flat.iter().filter(|&&x| x != 0).count()),
+    ];
+    rank.extend(pivots.iter().map(|&p| -count(p)));
+    rank.extend(flat.iter().map(|x| -x));
+    rank
+}
+
+/// A setting prepared for the computation, in its working basis: its own, or that of its
+/// holohedry where the family gives a change into it.
+pub(super) struct Work<const N: usize> {
+    /// The operations of the setting in the working basis.
+    pub(super) ops: Vec<[[i64; N]; N]>,
+    /// The operations of the holohedry.
+    pub(super) holohedry: Vec<[[i64; N]; N]>,
+    /// The letter and the subspace of the first face of each position of faces of the holohedry.
+    holohedry_faces: Vec<(char, Vectors<N>)>,
+    /// The metric of the faces: Σ W·M·Wᵀ over the holohedry, M the general form.
+    pub(super) metric: Matrix<i64, N>,
+    change: Option<BasisChange<N>>,
+    order: FaceOrder,
+    last_axis_first: bool,
+    bravais_miller: bool,
+}
+
+impl<const N: usize> Work<N> {
+    pub(super) fn new<K: FormFamily<N>>(setting: Setting<K>, frame: &Frame<K, N>) -> Self {
+        let own = setting.operations().iter().map(rows);
+        let ops = match &frame.change {
+            Some(change) => own.map(|w| change.operation(&w)).collect(),
+            None => own.collect(),
+        };
+        let holohedry: Vec<[[i64; N]; N]> = frame.holohedry.operations().iter().map(rows).collect();
+        let holohedry_faces = positions_of(frame.holohedry)
+            .iter()
+            .filter(|p| p.letter() != 'o')
+            .map(|p| {
+                (
+                    p.letter(),
+                    fixed_faces(&holohedry, p.site_symmetry_operations()),
+                )
+            })
+            .collect();
+        // Σ W·M·Wᵀ, the sum of Wᵀ·M·W over the transposes: (h·W)·G*·(k·W)ᵀ = h·G*·kᵀ.
+        let transposes: Vec<Matrix<i64, N>> = holohedry
+            .iter()
+            .map(|w| Matrix::new(*w).transpose())
+            .collect();
+        let metric = invariant_sum(&transposes, &general_form()).expect(SMALL);
+        Self {
+            ops,
+            holohedry,
+            holohedry_faces,
+            metric,
+            change: frame.change.clone(),
+            order: frame.order,
+            last_axis_first: frame.last_axis_first,
+            bravais_miller: frame.bravais_miller,
+        }
+    }
+
+    /// A face of the setting's own basis in the working basis.
+    pub(super) fn to_work(&self, h: [i64; N]) -> [i64; N] {
+        match &self.change {
+            Some(change) => change.to_working(h),
+            None => h,
+        }
+    }
+
+    /// A subspace of faces of the working basis in the setting's own, in canonical form.
+    fn own(&self, space: &[[i64; N]]) -> Vectors<N> {
+        let back = |h: [i64; N]| match &self.change {
+            Some(change) => primitive(change.to_own(h)),
+            None => h,
+        };
+        key(&space.iter().map(|&h| back(h)).collect::<Vec<_>>())
+    }
+
+    pub(super) fn face_stabiliser(group: &[[[i64; N]; N]], h: [i64; N]) -> usize {
+        let Ok(stabiliser) =
+            action::stabiliser(group, |w| Ok::<_, Infallible>(apply_to_face(w, h) == h));
+        stabiliser.len()
+    }
+
+    /// The faces of the form of h, each once, in the order of the operations.
+    pub(super) fn face_orbit(&self, h: [i64; N]) -> Vec<[i64; N]> {
+        let Ok(faces) = action::images(&self.ops, |w| Ok::<_, Infallible>(apply_to_face(w, h)));
+        faces
+    }
+
+    /// The sample faces of a subspace with the least site symmetry in the holohedry.
+    pub(super) fn generic(&self, space: &[[i64; N]]) -> Vec<[i64; N]> {
+        let faces: Vec<[i64; N]> = SAMPLES[space.len() - 1]
+            .iter()
+            .map(|c| primitive(combine(space, c)))
+            .collect();
+        let least = faces
+            .iter()
+            .map(|&h| Self::face_stabiliser(&self.holohedry, h))
+            .min()
+            .expect("samples");
+        faces
+            .into_iter()
+            .filter(|&h| Self::face_stabiliser(&self.holohedry, h) == least)
+            .collect()
+    }
+
+    /// The kind of the form with these faces.
+    pub(super) fn form_type<K: FormFamily<N>>(&self, faces: &[[i64; N]]) -> K::Kind {
+        form_type::<K, N>(faces, &self.metric)
+    }
+
+    /// The kinds of the forms of a subspace, of its general faces: one, or two that differ by the
+    /// condition on (hhl) of the cubic forms, |h| < |l| first.
+    pub(super) fn kinds<K: FormFamily<N>>(&self, space: &[[i64; N]]) -> Vec<K::Kind> {
+        let mut out: Vec<K::Kind> = Vec::new();
+        for h in self.generic(space) {
+            let k = self.form_type::<K>(&self.face_orbit(h));
+            if !out.contains(&k) {
+                out.push(k);
+            }
+        }
+        assert!(
+            out.len() == 1 || out.iter().all(|k| k.hhl_condition().is_some()),
+            "the kinds of one subspace differ by a condition"
+        );
+        out.sort_by_key(|k| k.hhl_condition() != Some(HhlCondition::HSmaller));
+        out
+    }
+
+    /// The order of the rule for the first face of a form.
+    fn rank(&self, s: &[[i64; N]]) -> Vec<i64> {
+        match self.order {
+            FaceOrder::Point => point_rank(s),
+            FaceOrder::Hexagonal => face_rank(s),
+            FaceOrder::Cubic => cubic_rank(s),
+        }
+    }
+
+    /// The first face ITA prints for a limiting form on `space`, a subspace of the faces `basic`
+    /// of the position: in the orbit of the space, a listed one, otherwise by the rule: integer
+    /// pivots first, then those in `basic`, then the order of the family. In the working basis.
+    pub(super) fn first_of(
+        &self,
+        space: &[[i64; N]],
+        basic: &[[i64; N]],
+        listed: &[Vectors<N>],
+        used: &mut Vec<Vectors<N>>,
+    ) -> Vectors<N> {
+        let spaces: Vec<Vectors<N>> = orbit(&self.ops, space, apply_to_face)
+            .iter()
+            .map(|s| self.own(s))
+            .collect();
+        let basic = self.own(basic);
+        let in_basic = |s: &Vectors<N>| key(&[basic.clone(), s.clone()].concat()) == basic;
+        let integral = |s: &Vectors<N>| {
+            let (rows, pivots) = primitive_echelon(s);
+            rows.iter().zip(&pivots).all(|(r, &p)| r[p] == 1)
+        };
+        let rank = |s: &Vectors<N>| {
+            let mut r = vec![i64::from(!integral(s)), i64::from(!in_basic(s))];
+            r.extend(self.rank(s));
+            r
+        };
+        let first = if let Some(l) = spaces.iter().find(|s| listed.contains(s)) {
+            if !used.contains(l) {
+                used.push(l.clone());
+            }
+            l
+        } else {
+            spaces
+                .iter()
+                .min_by_key(|s| rank(s))
+                .expect("an orbit is not empty")
+        };
+        first.iter().map(|&h| self.to_work(h)).collect()
+    }
+
+    /// The letter of the position of the holohedry whose faces the space is in the orbit of.
+    pub(super) fn holohedry_letter(&self, space: &[[i64; N]]) -> char {
+        let spaces = orbit(&self.holohedry, space, apply_to_face);
+        self.holohedry_faces
+            .iter()
+            .find(|(_, face)| spaces.contains(face))
+            .expect("every face is in a position of the holohedry")
+            .0
+    }
+
+    /// Whether a space of faces is parallel to the last axis (its last index zero), where the
+    /// family orders such faces first.
+    pub(super) fn parallel_to_axis(&self, space: &[[i64; N]]) -> bool {
+        self.last_axis_first && space.iter().all(|h| h[N - 1] == 0)
+    }
+
+    /// Whether `a` is a subspace of a space in the orbit of `b`.
+    pub(super) fn contained(&self, a: &[[i64; N]], b: &[[i64; N]]) -> bool {
+        a.len() < b.len()
+            && orbit(&self.ops, b, apply_to_face)
+                .iter()
+                .any(|o| key(&[o.as_slice(), a].concat()) == *o)
+    }
+
+    /// The face of a space of the working basis as ITA writes it, in the setting's own basis.
+    pub(super) fn face(&self, space: &[[i64; N]]) -> SymbolicIndices<N> {
+        format_face(&self.own(space), self.bravais_miller)
+            .parse()
+            .expect("a face written by the crate reads back")
+    }
+
+    /// The subspaces of the faces `f` of a position that are fixed by an operation of the
+    /// holohedry, and their intersections, each once.
+    pub(super) fn special_subspaces(&self, f: &[[i64; N]]) -> Vec<Vectors<N>> {
+        let mut found: Vec<Vectors<N>> = Vec::new();
+        let add = |s: Vectors<N>, found: &mut Vec<Vectors<N>>| {
+            if s.is_empty() || s.len() >= f.len() {
+                return;
+            }
+            let k = key(&s);
+            if !found.contains(&k) {
+                found.push(k);
+            }
+        };
+        for w in &self.holohedry {
+            // Faces h = Σ c_r f_r with h·W = h.
+            let equations: Vec<Vec<i64>> = (0..N)
+                .map(|j| {
+                    f.iter()
+                        .map(|&row| apply_to_face(w, row)[j] - row[j])
+                        .collect()
+                })
+                .collect();
+            let coefficients = nullspace_n::<N>(&equations, f.len());
+            add(
+                coefficients.iter().map(|c| combine(f, c)).collect(),
+                &mut found,
+            );
+        }
+        loop {
+            let size = found.len();
+            let list = found.clone();
+            for a in &list {
+                for b in &list {
+                    add(intersection(a, b), &mut found);
+                }
+            }
+            if found.len() == size {
+                return found;
+            }
+        }
+    }
+}
+
+/// The holohedry of a setting contains it, as the families give it; in tests.
+#[cfg(test)]
+pub(super) fn holohedry_contains<const N: usize>(work: &Work<N>) -> bool {
+    work.ops.iter().all(|w| work.holohedry.contains(w))
+}
+
+/// The general form of N dimensions, in tests.
+#[cfg(test)]
+pub(super) fn general<const N: usize>() -> Matrix<i64, N> {
+    general_form()
+}

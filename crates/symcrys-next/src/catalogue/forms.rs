@@ -1,9 +1,23 @@
 //! The kinds of crystal forms, vocabulary: the 47 of three dimensions with their usual English
 //! names, numbers of faces and eigensymmetries, which define the names (ITA 2016 Table 3.2.1.3,
 //! pp. 724–726); the ten edge forms of the plane with their names and numbers of edges (ITA 2016
-//! Table 3.2.3.1, pp. 742–744).
+//! Table 3.2.3.1, pp. 742–744) and the eigensymmetry each name states; the pedion and the pinacoid
+//! of one dimension, named by the crate (`docs/conventions.md`, "Groups of one dimension").
 
-use super::CrystalClass;
+use super::{CrystalClass, LinePointGroup, PlanePointGroup};
+use crate::analysis::forms::Kind;
+
+/// Which of the two cubic forms on the faces (hhl) of one position a form is, as ITA prints it
+/// with the name (Table 3.2.3.2, pp. 762–769): a trigon- or a tetragon-trioctahedron, a trigon- or
+/// a tetragon-tritetrahedron ([`CrystalFormType::hhl_condition`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[must_use]
+pub enum HhlCondition {
+    /// |h| < |l|.
+    HSmaller,
+    /// |h| > |l|.
+    HLarger,
+}
 
 /// The eigensymmetry of a kind of crystal form: the point group of the form as a figure of its
 /// own (ITA 2016 § 3.2.1.2.4, p. 723). Pedion and pinacoid have a non-crystallographic one, that of
@@ -29,7 +43,7 @@ mod sealed {
 pub struct Dimension<const N: usize>;
 
 /// The kinds of crystal forms of a dimension: [`CrystalFormType`] in three dimensions,
-/// [`PlaneCrystalFormType`] in the plane.
+/// [`PlaneCrystalFormType`] in the plane, [`LineCrystalFormType`] on the line.
 ///
 /// The trait is sealed: the dimensions are those of the crate.
 pub trait FormTypes: sealed::FormTypes {
@@ -54,34 +68,93 @@ impl FormTypes for Dimension<2> {
     type FormType = PlaneCrystalFormType;
 }
 
+impl sealed::FormTypes for Dimension<1> {}
+
+impl FormTypes for Dimension<1> {
+    type FormType = LineCrystalFormType;
+}
+
+/// A kind of crystal form of a one-dimensional crystal, whose faces are points of the line: one
+/// face or two, as ITA defines the pedion (monohedron) and the pinacoid (parallelohedron) by the
+/// number of their faces and their parallelism (Table 3.2.1.3, pp. 724–726), named so by the crate
+/// as print names none in one dimension.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[must_use]
+pub enum LineCrystalFormType {
+    /// One face, of the eigensymmetry `1`.
+    Pedion,
+    /// Two faces, of the eigensymmetry `m` (≡ `-1`).
+    Pinacoid,
+}
+
+impl LineCrystalFormType {
+    /// Every kind.
+    pub const ALL: &'static [Self] = &[Self::Pedion, Self::Pinacoid];
+
+    /// The key, the name, as `Display` writes it.
+    pub(crate) const fn key(self) -> &'static str {
+        match self {
+            Self::Pedion => "pedion",
+            Self::Pinacoid => "pinacoid",
+        }
+    }
+
+    /// The names, in lower case, one per kind (`["pedion"]`).
+    #[must_use]
+    pub const fn names(self) -> &'static [&'static str] {
+        match self {
+            Self::Pedion => &["pedion"],
+            Self::Pinacoid => &["pinacoid"],
+        }
+    }
+
+    /// The number of faces.
+    #[must_use]
+    pub const fn faces(self) -> usize {
+        match self {
+            Self::Pedion => 1,
+            Self::Pinacoid => 2,
+        }
+    }
+
+    /// The eigensymmetry, the point group of the form as a figure of its own, which with the
+    /// number of faces defines the kind.
+    pub const fn eigensymmetry(self) -> LinePointGroup {
+        match self {
+            Self::Pedion => LinePointGroup::_1,
+            Self::Pinacoid => LinePointGroup::M,
+        }
+    }
+}
+
 /// A kind of edge form, the crystal form of a two-dimensional crystal, one of the ten of ITA 2016
 /// Table 3.2.3.1 (pp. 742–744), named after its usual name. [`ALL`](Self::ALL) holds them in the
 /// order in which they first occur among the plane point groups.
 ///
-/// A kind follows from its number n of edges and whether a rotation of the lattice through 360°/n
-/// permutes them (regular: single edge, pair of parallel edges, trigon, square, hexagon).
+/// A kind follows from its number of edges and its eigensymmetry, the plane point group of the
+/// form as a figure of its own, which its name states ([`eigensymmetry`](Self::eigensymmetry)).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum PlaneCrystalFormType {
-    /// One edge.
+    /// One edge, of the eigensymmetry `m`.
     SingleEdge,
-    /// Two parallel edges, permuted by the twofold rotation of the lattice.
+    /// Two parallel edges, of the eigensymmetry `2mm`.
     PairOfParallelEdges,
-    /// Two edges that the twofold rotation of the lattice does not permute.
+    /// Two edges that are not parallel, of the eigensymmetry `m`.
     PairOfEdges,
-    /// Four edges that no fourfold rotation of the lattice permutes.
+    /// Four edges of the eigensymmetry `2mm`.
     Rhomb,
-    /// Four edges permuted by a fourfold rotation of the lattice.
+    /// Four edges of the eigensymmetry `4mm`.
     Square,
-    /// Eight edges.
+    /// Eight edges, of the eigensymmetry `4mm`.
     Ditetragon,
-    /// Three edges permuted by a threefold rotation of the lattice.
+    /// Three edges, of the eigensymmetry `3m`.
     Trigon,
-    /// Six edges that no sixfold rotation of the lattice permutes.
+    /// Six edges of the eigensymmetry `3m`.
     Ditrigon,
-    /// Six edges permuted by a sixfold rotation of the lattice.
+    /// Six edges of the eigensymmetry `6mm`.
     Hexagon,
-    /// Twelve edges.
+    /// Twelve edges, of the eigensymmetry `6mm`.
     Dihexagon,
 }
 
@@ -100,19 +173,32 @@ impl PlaneCrystalFormType {
         Self::Dihexagon,
     ];
 
-    /// The key, the name with its words joined by `-`, and the number of edges.
-    const fn entry(self) -> (&'static str, &'static [&'static str], usize) {
+    /// The key, the name with its words joined by `-`, the number of edges and the eigensymmetry.
+    const fn entry(
+        self,
+    ) -> (
+        &'static str,
+        &'static [&'static str],
+        usize,
+        PlanePointGroup,
+    ) {
+        use PlanePointGroup as P;
         match self {
-            Self::SingleEdge => ("single-edge", &["single edge"], 1),
-            Self::PairOfParallelEdges => ("pair-of-parallel-edges", &["pair of parallel edges"], 2),
-            Self::PairOfEdges => ("pair-of-edges", &["pair of edges"], 2),
-            Self::Rhomb => ("rhomb", &["rhomb"], 4),
-            Self::Square => ("square", &["square"], 4),
-            Self::Ditetragon => ("ditetragon", &["ditetragon"], 8),
-            Self::Trigon => ("trigon", &["trigon"], 3),
-            Self::Ditrigon => ("ditrigon", &["ditrigon"], 6),
-            Self::Hexagon => ("hexagon", &["hexagon"], 6),
-            Self::Dihexagon => ("dihexagon", &["dihexagon"], 12),
+            Self::SingleEdge => ("single-edge", &["single edge"], 1, P::M),
+            Self::PairOfParallelEdges => (
+                "pair-of-parallel-edges",
+                &["pair of parallel edges"],
+                2,
+                P::_2Mm,
+            ),
+            Self::PairOfEdges => ("pair-of-edges", &["pair of edges"], 2, P::M),
+            Self::Rhomb => ("rhomb", &["rhomb"], 4, P::_2Mm),
+            Self::Square => ("square", &["square"], 4, P::_4Mm),
+            Self::Ditetragon => ("ditetragon", &["ditetragon"], 8, P::_4Mm),
+            Self::Trigon => ("trigon", &["trigon"], 3, P::_3M),
+            Self::Ditrigon => ("ditrigon", &["ditrigon"], 6, P::_3M),
+            Self::Hexagon => ("hexagon", &["hexagon"], 6, P::_6Mm),
+            Self::Dihexagon => ("dihexagon", &["dihexagon"], 12, P::_6Mm),
         }
     }
 
@@ -135,21 +221,11 @@ impl PlaneCrystalFormType {
         self.entry().2
     }
 
-    /// The kind of a form of n edges, regular where a rotation of the lattice through 360°/n
-    /// permutes them; `None` for a number no edge form has.
-    pub(crate) fn of(edges: usize, regular: bool) -> Option<Self> {
-        Self::ALL.iter().copied().find(|t| {
-            t.edges() == edges
-                && regular
-                    == matches!(
-                        t,
-                        Self::SingleEdge
-                            | Self::PairOfParallelEdges
-                            | Self::Trigon
-                            | Self::Square
-                            | Self::Hexagon
-                    )
-        })
+    /// The eigensymmetry, the plane point group of the form as a figure of its own, which with the
+    /// number of edges defines the kind: the symmetry of the figure the name states (a square
+    /// `4mm`, a ditrigon `3m`).
+    pub const fn eigensymmetry(self) -> PlanePointGroup {
+        self.entry().3
     }
 }
 
@@ -615,5 +691,92 @@ impl CrystalFormType {
     /// ditetragonal prism, both with 8 faces and the eigensymmetry `4/mmm`).
     pub const fn eigensymmetry(self) -> Eigensymmetry {
         self.entry().eigensymmetry
+    }
+
+    /// The condition on the faces (hhl) of the two cubic forms that share them, part of the name
+    /// (ITA 2016 Table 3.2.3.2, pp. 762–769): |h| > |l| for the trigon-trioctahedron and the
+    /// tetragon-tritetrahedron, |h| < |l| for the tetragon-trioctahedron and the
+    /// trigon-tritetrahedron; none for every other kind.
+    #[must_use]
+    pub const fn hhl_condition(self) -> Option<HhlCondition> {
+        self.distinction().1
+    }
+
+    /// The order of the rotation of the eigensymmetry about the normal of a mirror through the
+    /// first face, where it tells two kinds of equal number of faces and eigensymmetry apart (a
+    /// prism from a dipyramid: the mirror normal to the axis of a prism); none for every other
+    /// kind.
+    pub(crate) const fn mirror_axis(self) -> Option<u8> {
+        self.distinction().0
+    }
+
+    /// Vocabulary, part of the definition of the kinds (ITA 2016 Table 3.2.1.3, pp. 724–726): the
+    /// geometry that tells apart two kinds of equal number of faces and eigensymmetry.
+    const fn distinction(self) -> (Option<u8>, Option<HhlCondition>) {
+        match self {
+            Self::DitetragonalPrism | Self::Tetrahexahedron => (Some(4), None),
+            Self::TetragonalDipyramid | Self::HexagonalDipyramid => (Some(2), None),
+            Self::DitrigonalPrism => (Some(3), None),
+            Self::TrigonalDipyramid => (Some(1), None),
+            Self::DihexagonalPrism => (Some(6), None),
+            Self::TrigonTrioctahedron => (Some(2), Some(HhlCondition::HLarger)),
+            Self::TetragonTrioctahedron => (Some(2), Some(HhlCondition::HSmaller)),
+            Self::TrigonTritetrahedron => (None, Some(HhlCondition::HSmaller)),
+            Self::TetragonTritetrahedron => (None, Some(HhlCondition::HLarger)),
+            _ => (None, None),
+        }
+    }
+}
+
+impl Kind<3> for CrystalFormType {
+    type Group = CrystalClass;
+
+    const ALL: &'static [Self] = Self::ALL;
+
+    fn faces(self) -> usize {
+        self.faces()
+    }
+
+    fn eigensymmetry_group(self) -> Option<CrystalClass> {
+        match self.eigensymmetry() {
+            Eigensymmetry::Class(class) => Some(class),
+            Eigensymmetry::Cone | Eigensymmetry::Cylinder => None,
+        }
+    }
+
+    fn mirror_axis(self) -> Option<u8> {
+        self.mirror_axis()
+    }
+
+    fn hhl_condition(self) -> Option<HhlCondition> {
+        self.hhl_condition()
+    }
+}
+
+impl Kind<2> for PlaneCrystalFormType {
+    type Group = PlanePointGroup;
+
+    const ALL: &'static [Self] = Self::ALL;
+
+    fn faces(self) -> usize {
+        self.edges()
+    }
+
+    fn eigensymmetry_group(self) -> Option<PlanePointGroup> {
+        Some(self.eigensymmetry())
+    }
+}
+
+impl Kind<1> for LineCrystalFormType {
+    type Group = LinePointGroup;
+
+    const ALL: &'static [Self] = Self::ALL;
+
+    fn faces(self) -> usize {
+        self.faces()
+    }
+
+    fn eigensymmetry_group(self) -> Option<LinePointGroup> {
+        Some(self.eigensymmetry())
     }
 }

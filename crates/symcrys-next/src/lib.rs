@@ -113,10 +113,10 @@ pub use catalogue::{AffineGroupKey, CatalogueKey, Dimension, FormTypes, PointGro
 
 pub use analysis::{
     AffineIdentified, AffineOperationDescription, AffineOperationKind, AsymmetricUnit, CrystalForm,
-    Direction, DirectionElements, Facet, HhlCondition, Inequality, LinearIdentified,
-    OperationDescription, OperationKind, OrbitEntry, Point, PointOrbitEntry, PointSiteSymmetry,
-    Sense, Site, SiteSymmetry, SymmetryElement, SymmetryElementKind, SymmetryPosition,
-    WyckoffDistance, WyckoffDistanceOptions, WyckoffPosition, residual_operations_of,
+    Direction, DirectionElements, Facet, Inequality, LinearIdentified, OperationDescription,
+    OperationKind, OrbitEntry, Point, PointOrbitEntry, PointSiteSymmetry, Sense, Site,
+    SiteSymmetry, SymmetryElement, SymmetryElementKind, SymmetryPosition, WyckoffDistance,
+    WyckoffDistanceOptions, WyckoffPosition, residual_operations_of,
 };
 
 pub use lattice::indices::{

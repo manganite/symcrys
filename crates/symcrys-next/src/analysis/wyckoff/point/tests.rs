@@ -201,16 +201,16 @@ fn the_triplets_read_back() {
     }
 }
 
-/// What print shows of the positions of a setting: letter, multiplicity, site symmetry, the
-/// coordinates and the first face.
-type Summary = Vec<(char, usize, String, Vec<String>, Option<String>)>;
+/// What print shows of the positions of a setting: letter, multiplicity, site symmetry and the
+/// coordinates.
+type Summary = Vec<(char, usize, String, Vec<String>)>;
 
 /// The positions of a setting with the given convention data, as print shows them.
 fn summary<K: Family<N>, const N: usize>(
     s: Setting<K>,
     conventions: &PointConventions<K>,
 ) -> Summary {
-    with_faces(s, computed(s, conventions), conventions)
+    computed(s, conventions)
         .iter()
         .map(|p| {
             (
@@ -218,7 +218,6 @@ fn summary<K: Family<N>, const N: usize>(
                 p.multiplicity(),
                 p.site_symmetry().to_string(),
                 p.coordinates().iter().map(ToString::to_string).collect(),
-                p.face().map(ToString::to_string),
             )
         })
         .collect()
@@ -231,11 +230,7 @@ type TableOf<K> = fn(&mut PointConventions<K>) -> &mut Table<K>;
 /// order is undecided.
 fn check_conventions<K: Family<N> + std::panic::RefUnwindSafe, const N: usize>() {
     let standard = K::conventions();
-    let tables: [TableOf<K>; 3] = [
-        |c| &mut c.letter_order,
-        |c| &mut c.first_points,
-        |c| &mut c.first_faces,
-    ];
+    let tables: [TableOf<K>; 2] = [|c| &mut c.letter_order, |c| &mut c.first_points];
     for table in tables {
         let mut probe = standard.clone();
         let entries = table(&mut probe).clone();

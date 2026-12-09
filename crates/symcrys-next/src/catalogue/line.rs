@@ -23,10 +23,14 @@ use super::affine_group::{self, AffineGroupKey, AffineSetting};
 use super::point_group::{self, PointGroupKey, PointSetting, Properties, Requirement};
 use super::{Cache, CatalogueKey, Setting, sealed, select};
 use crate::analysis::descriptions::{DescriptionFamily, SettingDescriptions};
+use crate::analysis::forms::{
+    Conventions as FormConventions, FaceOrder, FormFamily, Frame as FormFrame,
+};
 use crate::analysis::wyckoff::{
     Conventions, Family, Frame, Letters, PointConventions, SetOrder, Symbol, WyckoffPosition,
 };
-use crate::analysis::{AsymmetricUnit, Inequality};
+use crate::analysis::{AsymmetricUnit, CrystalForm, Inequality};
+use crate::catalogue::LineCrystalFormType;
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
 use crate::group::{Group, PointLaw};
@@ -374,14 +378,12 @@ impl Family<1> for LinePointGroup {
                 directions: symmetry_directions(),
                 set_order: SetOrder::Directions,
             },
-            bravais_miller: false,
-            ranked_faces: false,
             derivation: None,
         }
     }
 
     fn conventions() -> PointConventions<Self> {
-        PointConventions::new(&[], &[], &[])
+        PointConventions::new(&[], &[])
     }
 
     fn group(setting: Setting<Self>) -> &'static Group<PointLaw<1, NonMagnetic>> {
@@ -390,6 +392,32 @@ impl Family<1> for LinePointGroup {
 
     fn cache() -> &'static Cache<Self, Box<[Box<[WyckoffPosition<1>]>]>> {
         &POSITIONS
+    }
+}
+
+static FORMS: Cache<LinePointGroup, Box<[Box<[CrystalForm<1>]>]>> = Cache::new();
+
+/// What the point groups of one dimension give the computation of their crystal forms: the
+/// holohedry `m`; no convention data.
+impl FormFamily<1> for LinePointGroup {
+    type Kind = LineCrystalFormType;
+
+    fn form_frame(_setting: Setting<Self>) -> FormFrame<Self, 1> {
+        FormFrame {
+            holohedry: Self::M.default_setting(),
+            change: None,
+            order: FaceOrder::Point,
+            bravais_miller: false,
+            last_axis_first: false,
+        }
+    }
+
+    fn form_conventions() -> FormConventions<Self, LineCrystalFormType> {
+        FormConventions::new(&[], &[], &[])
+    }
+
+    fn forms_cache() -> &'static Cache<Self, Box<[Box<[CrystalForm<1>]>]>> {
+        &FORMS
     }
 }
 

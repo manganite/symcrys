@@ -174,6 +174,36 @@ const fn angle_between(i: usize, j: usize) -> CellAngle {
     }
 }
 
+/// The sum Σ Wᵀ·E·W of a form E over a group: a form that every W of the group keeps (Wᵀ·G·W = G),
+/// the average of E over the group times its order. With the transposes Wᵀ of the operations, the
+/// form Σ W·E·Wᵀ of the faces (h ↦ h·W).
+///
+/// # Errors
+///
+/// [`Error::Overflow`] where a product or the sum does not fit.
+pub(crate) fn invariant_sum<'a, const N: usize>(
+    group: impl IntoIterator<Item = &'a Matrix<i64, N>>,
+    e: &Matrix<i64, N>,
+) -> Result<Matrix<i64, N>> {
+    let overflow = || Error::Overflow {
+        operation: "the sum of a form over a group",
+    };
+    group
+        .into_iter()
+        .try_fold(Matrix::zero(), |sum: Matrix<i64, N>, w| {
+            let term = w.transpose().checked_mul(e)?.checked_mul(w)?;
+            let mut out = [[0; N]; N];
+            for (i, row) in out.iter_mut().enumerate() {
+                for (j, x) in row.iter_mut().enumerate() {
+                    *x = sum.rows()[i][j]
+                        .checked_add(term.rows()[i][j])
+                        .ok_or_else(overflow)?;
+                }
+            }
+            Ok(Matrix::new(out))
+        })
+}
+
 /// The restrictions on the conventional cell of a point group in a setting, the matrices W of its
 /// operations (ITA 2016 Table 2.1.1.1, p. 143, in one, two and three dimensions).
 ///
@@ -211,19 +241,7 @@ pub(crate) fn restrictions_of<'a, const N: usize>(
             let e = Matrix::new(std::array::from_fn(|i| {
                 std::array::from_fn(|j| i64::from((i, j) == (k, l) || (i, j) == (l, k)))
             }));
-            let sum = ws.iter().fold(Matrix::zero(), |sum: Matrix<i64, N>, w| {
-                let term = w
-                    .transpose()
-                    .checked_mul(&e)
-                    .and_then(|m| m.checked_mul(w))
-                    .expect(DATA);
-                Matrix::new(std::array::from_fn(|i| {
-                    std::array::from_fn(|j| {
-                        sum.rows()[i][j].checked_add(term.rows()[i][j]).expect(DATA)
-                    })
-                }))
-            });
-            space.push(sum);
+            space.push(invariant_sum(ws.iter().copied(), &e).expect(DATA));
         }
     }
     let throughout = |holds: &dyn Fn(&Matrix<i64, N>) -> bool| space.iter().all(holds);

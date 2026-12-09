@@ -19,7 +19,10 @@ pub(crate) mod point;
 pub(crate) mod point_group;
 
 pub use affine_group::AffineGroupKey;
-pub use forms::{CrystalFormType, Dimension, Eigensymmetry, FormTypes, PlaneCrystalFormType};
+pub use forms::{
+    CrystalFormType, Dimension, Eigensymmetry, FormTypes, HhlCondition, LineCrystalFormType,
+    PlaneCrystalFormType,
+};
 pub use frieze::FriezeGroup;
 pub use line::{LineGroup, LinePointGroup};
 pub use magnetic_point::{BlackWhitePointGroup, MagneticPointGroup};

@@ -18,8 +18,8 @@
 //! ```
 
 pub use crate::catalogue::{
-    CrystalClass, CrystalFamily, CrystalFormType, CrystalSystem, Eigensymmetry, LatticeAxes,
-    LatticeSystem,
+    CrystalClass, CrystalFamily, CrystalFormType, CrystalSystem, Eigensymmetry, HhlCondition,
+    LatticeAxes, LatticeSystem,
 };
 pub use crate::lattice::{
     BodyCentredTetragonalCell, BravaisLattice, CellAngles, CellChoice, CellParameters,
