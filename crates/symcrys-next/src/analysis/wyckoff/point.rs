@@ -7,7 +7,6 @@
 //! position `o`. What a family decides, its symmetry directions and the choices of ITA that follow
 //! no rule, the family gives as data ([`Family`]; `docs/conventions.md`, "Wyckoff positions").
 
-use super::faces::first_faces;
 use super::{Conventions, Letters, WyckoffPosition, positions};
 use crate::analysis::elements::fixed::{FixedSet, directions, flat};
 use crate::catalogue::{Cache, PointGroupKey, Setting};
@@ -35,18 +34,11 @@ pub(crate) trait Family<const N: usize>: PointGroupKey<Operation = PointOp<N>> {
     fn cache() -> &'static Cache<Self, Box<[Box<[WyckoffPosition<N>]>]>>;
 }
 
-/// What a family decides of a setting for the computation of its positions and the first faces
-/// of its crystal forms.
+/// What a family decides of a setting for the computation of its positions.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Frame<K, const N: usize> {
     /// How the site symmetry is written.
     pub(crate) symbol: Symbol<N>,
-    /// Whether faces (edges) are written with Bravais–Miller indices: hexagonal axes.
-    pub(crate) bravais_miller: bool,
-    /// Whether the first face of a special position is chosen among the faces of its orbit by
-    /// [`face_rank`](super::subspaces::face_rank) (the hexagonal family), rather than the one the
-    /// site of the first point fixes.
-    pub(crate) ranked_faces: bool,
     /// The setting this one is derived from by a change of basis, and the basis P of this one in
     /// that one (a vector x′ here is P·x′ there); none for a setting ITA prints.
     pub(crate) derivation: Option<(Setting<K>, Matrix<i64, N>)>,
@@ -55,8 +47,8 @@ pub(crate) struct Frame<K, const N: usize> {
 /// A table of convention data: per setting (key and index) a list of symbols or patterns.
 pub(crate) type Table<K> = Vec<(K, usize, Vec<&'static str>)>;
 
-/// The convention data of the Wyckoff positions and first faces of a family of point groups, as
-/// the computation takes them (GUIDE.md §3: where ITA's choice follows no rule); the tests check
+/// The convention data of the Wyckoff positions of a family of point groups, as the computation
+/// takes them (GUIDE.md §3: where ITA's choice follows no rule); the tests check
 /// that each entry is needed.
 #[derive(Debug, Clone)]
 pub(crate) struct PointConventions<K> {
@@ -68,8 +60,6 @@ pub(crate) struct PointConventions<K> {
     /// The first representatives of the positions where ITA prints another element of the orbit
     /// than the rule gives.
     pub(crate) first_points: Table<K>,
-    /// The first faces where ITA prints another face of the orbit than the rule gives.
-    pub(crate) first_faces: Table<K>,
 }
 
 impl<K: Copy> PointConventions<K> {
@@ -77,7 +67,6 @@ impl<K: Copy> PointConventions<K> {
     pub(crate) fn new(
         letter_order: &[(K, usize, &[&'static str])],
         first_points: &[(K, usize, &[&'static str])],
-        first_faces: &[(K, usize, &[&'static str])],
     ) -> Self {
         let table = |t: &[(K, usize, &[&'static str])]| -> Table<K> {
             t.iter().map(|&(k, i, l)| (k, i, l.to_vec())).collect()
@@ -85,13 +74,12 @@ impl<K: Copy> PointConventions<K> {
         Self {
             letter_order: table(letter_order),
             first_points: table(first_points),
-            first_faces: table(first_faces),
         }
     }
 }
 
-/// The entries of a table for a setting; none where the table has none.
-pub(crate) fn listed<K: PointGroupKey>(table: &Table<K>, s: Setting<K>) -> &[&'static str] {
+/// The entries of a table of convention data for a setting; none where the table has none.
+pub(crate) fn listed<K: PointGroupKey, T>(table: &[(K, usize, Vec<T>)], s: Setting<K>) -> &[T] {
     table
         .iter()
         .find(|(k, i, _)| *k == s.key() && *i == s.index())
@@ -106,23 +94,10 @@ pub(crate) fn positions_of<K: Family<N>, const N: usize>(
         let conventions = K::conventions();
         K::settings_of(key)
             .iter()
-            .map(|&s| with_faces(s, computed(s, &conventions), &conventions))
+            .map(|&s| computed(s, &conventions))
             .collect()
     });
     &all[setting.index() - 1]
-}
-
-/// The positions of a setting with the first face (edge) of each ([`first_faces`]).
-fn with_faces<K: Family<N>, const N: usize>(
-    setting: Setting<K>,
-    mut positions: Box<[WyckoffPosition<N>]>,
-    tables: &PointConventions<K>,
-) -> Box<[WyckoffPosition<N>]> {
-    let faces = first_faces(setting, &positions, tables);
-    for (position, face) in positions.iter_mut().zip(faces) {
-        position.face = face;
-    }
-    positions
 }
 
 /// The point groups compute from small exact data.

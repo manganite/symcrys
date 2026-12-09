@@ -98,7 +98,11 @@ fn every_printed_setting_has_the_printed_face_forms() {
             assert_eq!(f.is_basic(), row[4] == "basic", "{what}");
             assert_eq!(f.form_type(), kind(&row[5]), "{what}");
             assert_eq!(f.miller_indices().to_string(), row[6], "{what}");
-            let condition = f.condition().map(|c| c.to_string()).unwrap_or_default();
+            let condition = f
+                .form_type()
+                .hhl_condition()
+                .map(|c| c.to_string())
+                .unwrap_or_default();
             let printed = row[7].replace("abs(h)", "|h|").replace("abs(l)", "|l|");
             assert_eq!(condition, printed, "{what}");
         }

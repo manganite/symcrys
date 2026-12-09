@@ -2,7 +2,7 @@
 //! positions: the frame of each setting and the convention data where ITA's choice follows no rule
 //! (GUIDE.md §3).
 
-use super::{PlaneCrystalSystem, PlaneGroup, PlanePointGroup};
+use super::{PlaneGroup, PlanePointGroup};
 use crate::analysis::wyckoff::{
     Family, Frame, PointConventions, SetOrder, Symbol, WyckoffPosition,
 };
@@ -15,21 +15,18 @@ static POSITIONS: Cache<PlanePointGroup, Box<[Box<[WyckoffPosition<2>]>]>> = Cac
 impl Family<2> for PlanePointGroup {
     fn frame(setting: Setting<Self>) -> Frame<Self, 2> {
         let system = setting.key().crystal_system();
-        let hexagonal = system == PlaneCrystalSystem::Hexagonal;
         Frame {
             symbol: Symbol::Oriented {
                 rotation_point: true,
                 directions: system.symmetry_directions(),
                 set_order: SetOrder::Directions,
             },
-            bravais_miller: hexagonal,
-            ranked_faces: hexagonal,
             derivation: None,
         }
     }
 
     fn conventions() -> PointConventions<Self> {
-        PointConventions::new(&[], &[], &[])
+        PointConventions::new(&[], &[])
     }
 
     fn group(setting: Setting<Self>) -> &'static Group<PointLaw<2, NonMagnetic>> {

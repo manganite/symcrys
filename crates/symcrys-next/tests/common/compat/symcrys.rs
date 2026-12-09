@@ -489,7 +489,7 @@ fn crystal_form(f: &CrystalForm<3>) -> Value {
         "formType": f.form_type().to_string(),
         "millerIndices": f.miller_indices().to_string(),
     });
-    if let Some(c) = f.condition() {
+    if let Some(c) = f.form_type().hhl_condition() {
         v["condition"] = json!(c.to_string());
     }
     v

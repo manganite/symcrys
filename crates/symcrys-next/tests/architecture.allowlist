@@ -43,8 +43,8 @@ family-type lattice/mod.rs permanent the names of the Bravais lattices of two an
 family-type lattice/mod.rs permanent the parameters of a cell: a, b, c, α, β, γ in three dimensions and a, b, γ in two
     pub use cell::{CellAngles, CellParameters, Lattice, PlaneCellParameters};
 
-family-type notation/forms.rs permanent the names of the crystal forms of two and three dimensions (vocabulary)
-    use crate::catalogue::{CrystalFormType, Eigensymmetry, PlaneCrystalFormType};
+family-type notation/forms.rs permanent the names of the crystal forms of one, two and three dimensions (vocabulary)
+    CrystalFormType, Eigensymmetry, HhlCondition, LineCrystalFormType, PlaneCrystalFormType,
     impl fmt::Display for CrystalFormType {
     impl FromStr for CrystalFormType {
     impl fmt::Display for PlaneCrystalFormType {
@@ -62,11 +62,16 @@ fixed-dimension catalogue/directions.rs permanent the symmetry directions of the
     const HEXAGONAL_PLANE: [&[Uvw<2>]; 2] = [
     pub(crate) fn symmetry_directions(self) -> &'static [&'static [Uvw<2>]] {
 
-fixed-dimension catalogue/forms.rs permanent the names of the crystal forms of two and three dimensions (vocabulary)
+fixed-dimension catalogue/forms.rs permanent the names of the crystal forms of one, two and three dimensions and their eigensymmetries (vocabulary)
     impl sealed::FormTypes for Dimension<3> {}
     impl FormTypes for Dimension<3> {
     impl sealed::FormTypes for Dimension<2> {}
     impl FormTypes for Dimension<2> {
+    impl sealed::FormTypes for Dimension<1> {}
+    impl FormTypes for Dimension<1> {
+    impl Kind<3> for CrystalFormType {
+    impl Kind<2> for PlaneCrystalFormType {
+    impl Kind<1> for LineCrystalFormType {
 
 fixed-dimension catalogue/frieze.rs permanent the frieze groups, a family of two dimensions: their data, operations and group
     type Generator = ([[i64; 2]; 2], i64);
@@ -87,7 +92,7 @@ fixed-dimension catalogue/frieze.rs permanent the frieze groups, a family of two
     pub(crate) fn asymmetric_unit_bounds(self) -> &'static [[i64; 3]] {
     fn asymmetric_unit_of(setting: Setting<Self>) -> AsymmetricUnit<2> {
 
-fixed-dimension catalogue/line.rs permanent the point groups and the line groups, families of one dimension: their data, symmetry direction, operations and groups, and what they give the computation of their Wyckoff positions and the descriptions of their operations
+fixed-dimension catalogue/line.rs permanent the point groups and the line groups, families of one dimension: their data, symmetry direction, operations and groups, and what they give the computation of their Wyckoff positions and crystal forms and the descriptions of their operations
     type Operation = PointOp<1>;
     type Operation = AffineOp<1>;
     fn affine_of(setting: Setting<Self>) -> &'static AffineSetting<1> {
@@ -110,6 +115,10 @@ fixed-dimension catalogue/line.rs permanent the point groups and the line groups
     fn symmetry_directions_of(_setting: Setting<Self>) -> &'static [&'static [Uvw<1>]] {
     fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<1>]>> {
     fn asymmetric_unit_of(setting: Setting<Self>) -> AsymmetricUnit<1> {
+    static FORMS: Cache<LinePointGroup, Box<[Box<[CrystalForm<1>]>]>> = Cache::new();
+    impl FormFamily<1> for LinePointGroup {
+    fn form_frame(_setting: Setting<Self>) -> FormFrame<Self, 1> {
+    fn forms_cache() -> &'static Cache<Self, Box<[Box<[CrystalForm<1>]>]>> {
 
 fixed-dimension catalogue/magnetic_point.rs permanent the magnetic point groups of three dimensions: their operations and group
     type Operation = PointOp<3, Magnetic>;
@@ -163,6 +172,12 @@ fixed-dimension catalogue/plane/descriptions.rs permanent the plane point groups
     fn symmetry_directions_of(setting: Setting<Self>) -> &'static [&'static [Uvw<2>]] {
     fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<2>]>> {
 
+fixed-dimension catalogue/plane/forms.rs permanent the plane point groups, a family of two dimensions: what they give the computation of their crystal forms
+    static FORMS: Cache<PlanePointGroup, Box<[Box<[CrystalForm<2>]>]>> = Cache::new();
+    impl FormFamily<2> for PlanePointGroup {
+    fn form_frame(setting: Setting<Self>) -> FormFrame<Self, 2> {
+    fn forms_cache() -> &'static Cache<Self, Box<[Box<[CrystalForm<2>]>]>> {
+
 fixed-dimension catalogue/plane/positions.rs permanent the plane point groups, a family of two dimensions: what they give the computation of their Wyckoff positions
     static POSITIONS: Cache<PlanePointGroup, Box<[Box<[WyckoffPosition<2>]>]>> = Cache::new();
     impl Family<2> for PlanePointGroup {
@@ -215,6 +230,13 @@ fixed-dimension catalogue/point/descriptions.rs permanent the crystal classes, a
     impl DescriptionFamily<3> for CrystalClass {
     fn symmetry_directions_of(setting: Setting<Self>) -> &'static [&'static [Uvw<3>]] {
     fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<3>]>> {
+
+fixed-dimension catalogue/point/forms.rs permanent the crystal classes, a family of three dimensions: what they give the computation of their crystal forms
+    static FORMS: Cache<CrystalClass, Box<[Box<[CrystalForm<3>]>]>> = Cache::new();
+    impl FormFamily<3> for CrystalClass {
+    fn form_frame(setting: Setting<Self>) -> FormFrame<Self, 3> {
+    fn forms_cache() -> &'static Cache<Self, Box<[Box<[CrystalForm<3>]>]>> {
+    fn condition_of(face: [i64; 3]) -> Option<HhlCondition> {
 
 fixed-dimension catalogue/point/positions.rs permanent the crystal classes, a family of three dimensions: what they give the computation of their Wyckoff positions
     static POSITIONS: Cache<CrystalClass, Box<[Box<[WyckoffPosition<3>]>]>> = Cache::new();
@@ -313,142 +335,12 @@ fixed-dimension tensor/voigt.rs permanent Voigt's notation of tensors of three d
     SixBySix([[f64; 6]; 6]),
     let mut matrix = [[0.0; 6]; 6];
 
-family-module analysis/forms/plane.rs temporary 4.3
-    (the file)
-
 fixed-dimension analysis/asymmetric_unit/boundary.rs permanent the orientation of the plane, a 2 × 2 determinant, which orders the boundary of an asymmetric unit of the plane counter-clockwise; a boundary in space is no sequence
     impl AsymmetricUnit<2> {
     fn ray_at(&self, i: usize) -> Option<[i64; 2]> {
     o: &Vector<Rational, 2>,
     p: &Vector<Rational, 2>,
     q: &Vector<Rational, 2>,
-
-fixed-dimension analysis/forms.rs temporary 4.3
-    use crate::lattice::{Change, rhombohedral_change};
-    const GENERAL_FORM: [[i64; 3]; 3] = [[5, 1, 2], [1, 7, 3], [2, 3, 13]];
-    fn face_span(face: &SymbolicIndices<3>) -> Basis {
-    let c: [[i64; 4]; 3] = std::array::from_fn(|i| face.forms()[i].coefficients());
-    fn combine(basis: &[[i64; 3]], c: &[i64]) -> [i64; 3] {
-    fn primitive(v: [i64; 3]) -> [i64; 3] {
-    let mut rows: Vec<[i64; 3]> = equations
-    fn intersection(a: &[[i64; 3]], b: &[[i64; 3]]) -> Basis {
-    fn cubic_rank(basis: &[[i64; 3]]) -> Vec<i64> {
-    fn rational(v: [i64; 3]) -> Vector<Rational, 3> {
-    fn image(t: &Matrix<Rational, 3>, h: &Vector<Rational, 3>) -> Vector<Rational, 3> {
-    fn eigensymmetry(faces: &[[i64; 3]], metric: &Matrix<i64, 3>) -> Vec<Matrix<Rational, 3>> {
-    let dot = |a: [i64; 3], b: [i64; 3]| -> i64 {
-    let cross = |a: [i64; 3], b: [i64; 3]| {
-    let thirds: Vec<[i64; 3]> = if c.is_some() {
-    let set: Vec<Vector<Rational, 3>> = faces.iter().map(|&h| rational(h)).collect();
-    let mut out: Vec<Matrix<Rational, 3>> = Vec::new();
-    fn class_of(group: &[Matrix<Rational, 3>]) -> CrystalClass {
-    fn mirror_axis(group: &[Matrix<Rational, 3>], f: [i64; 3]) -> u8 {
-    .find(|v: &Vector<Rational, 3>| v.components().iter().any(|x| !x.is_zero()))
-    ops: Vec<[[i64; 3]; 3]>,
-    holohedry: Vec<[[i64; 3]; 3]>,
-    metric: Matrix<i64, 3>,
-    change: Option<Change>,
-    let holohedry: Vec<[[i64; 3]; 3]> = holo.operations().iter().map(rows).collect();
-    let metric = holohedry.iter().fold(Matrix::new([[0; 3]; 3]), |sum, w| {
-    fn to_work(&self, h: [i64; 3]) -> [i64; 3] {
-    fn to_own(&self, h: [i64; 3]) -> [i64; 3] {
-    fn own(&self, space: &[[i64; 3]]) -> Basis {
-    fn face_stabiliser(group: &[[[i64; 3]; 3]], h: [i64; 3]) -> usize {
-    fn face_orbit(&self, h: [i64; 3]) -> Vec<[i64; 3]> {
-    fn generic(&self, space: &[[i64; 3]]) -> Vec<[i64; 3]> {
-    let faces: Vec<[i64; 3]> = SAMPLES[space.len() - 1]
-    fn kinds(&self, space: &[[i64; 3]]) -> Vec<Kind> {
-    fn form_type(&self, faces: &[[i64; 3]]) -> Kind {
-    space: &[[i64; 3]],
-    basic: &[[i64; 3]],
-    fn holohedry_letter(&self, space: &[[i64; 3]]) -> char {
-    fn parallel_to_axis(&self, space: &[[i64; 3]]) -> bool {
-    fn contained(&self, a: &[[i64; 3]], b: &[[i64; 3]]) -> bool {
-    fn face(&self, space: &[[i64; 3]]) -> SymbolicIndices<3> {
-    fn special_subspaces(work: &Work, f: &[[i64; 3]]) -> Vec<Basis> {
-    fn forms(setting: Setting<CrystalClass>, conventions: &Conventions) -> Box<[CrystalForm<3>]> {
-    let mut out: Vec<CrystalForm<3>> = Vec::new();
-    static FORMS: Cache<CrystalClass, Box<[Box<[CrystalForm<3>]>]>> = Cache::new();
-    pub fn crystal_forms(self) -> &'static [CrystalForm<3>] {
-    holohedry_positions: &'static [WyckoffPosition<3>],
-    listed: &[Basis],
-    used: &mut Vec<Basis>,
-    ) -> Basis {
-    let spaces: Vec<Basis> = orbit(&self.ops, space, apply_to_face)
-    let in_basic = |s: &Basis| key(&[basic.clone(), s.clone()].concat()) == basic;
-    let integral = |s: &Basis| {
-    let rank = |s: &Basis| {
-    let mut found: Vec<Basis> = Vec::new();
-    let add = |s: Basis, found: &mut Vec<Basis>| {
-    let listed_faces: Vec<Basis> = listed(&conventions.first_faces, setting)
-    let mut used: Vec<Basis> = Vec::new();
-    let mut limiting: Vec<(Basis, Kind)> = Vec::new();
-    let mut seen: Vec<Basis> = Vec::new();
-    let mut reordered: Vec<(Basis, Kind)> =
-    const SAMPLES: [&[&[i64]]; 3] = [
-    type Basis = Vec<[i64; 3]>;
-
-family-type analysis/forms/plane.rs temporary 4.3
-    fn forms(setting: Setting<PlanePointGroup>) -> Box<[CrystalForm<2>]> {
-    static FORMS: Cache<PlanePointGroup, Box<[Box<[CrystalForm<2>]>]>> = Cache::new();
-    use crate::catalogue::{Cache, PlaneCrystalFormType, PlaneCrystalSystem, PlanePointGroup, Setting};
-    fn form_type(ops: &[PointOp<2>], holohedry: &[PointOp<2>], edge: [i64; 2]) -> PlaneCrystalFormType {
-    PlaneCrystalFormType::of(n, regular).expect("every form of a plane point group has a kind")
-    form_type: PlaneCrystalFormType,
-    let hexagonal = system == PlaneCrystalSystem::Hexagonal;
-    impl Setting<PlanePointGroup> {
-
-fixed-dimension analysis/forms/plane.rs temporary 4.3
-    fn forms(setting: Setting<PlanePointGroup>) -> Box<[CrystalForm<2>]> {
-    static FORMS: Cache<PlanePointGroup, Box<[Box<[CrystalForm<2>]>]>> = Cache::new();
-    const GENERAL_EDGE: [i64; 2] = [5, 2];
-    fn candidate_edges() -> Vec<[i64; 2]> {
-    fn form_type(ops: &[PointOp<2>], holohedry: &[PointOp<2>], edge: [i64; 2]) -> PlaneCrystalFormType {
-    fn first_edge(edges: &[[i64; 2]]) -> [i64; 2] {
-    let mut first: Option<[i64; 2]> = None;
-    position: &WyckoffPosition<2>,
-    miller_indices: SymbolicIndices<2>,
-    ) -> CrystalForm<2> {
-    let mut seen: Vec<[i64; 2]> = Vec::new();
-    pub fn crystal_forms(self) -> &'static [CrystalForm<2>] {
-
-family-type analysis/forms.rs temporary 4.3
-    Cache, CatalogueKey, CrystalClass, CrystalFormType, CrystalSystem, Dimension, Eigensymmetry,
-    const LIMITING_ORDER: &[(CrystalClass, usize, &[CrystalFormType])] = &[
-    CrystalClass::_32,
-    CrystalFormType::TrigonalDipyramid,
-    CrystalFormType::Rhombohedron,
-    CrystalClass::_32,
-    CrystalFormType::TrigonalDipyramid,
-    CrystalFormType::Rhombohedron,
-    const FIRST_LIMITING_FACES: &[(CrystalClass, usize, &[&str])] = &[
-    (CrystalClass::_32, 3, &["h,k,2k-h"]),
-    (CrystalClass::_3M, 3, &["h,k,2k-h", "0,1,-1"]),
-    (CrystalClass::Bar3M, 3, &["h,k,2k-h"]),
-    limiting_order: Vec<(CrystalClass, usize, Vec<CrystalFormType>)>,
-    first_faces: Vec<(CrystalClass, usize, Vec<&'static str>)>,
-    fn listed<T>(table: &[(CrystalClass, usize, Vec<T>)], s: Setting<CrystalClass>) -> &[T] {
-    type Kind = (CrystalFormType, Option<HhlCondition>);
-    const fn distinction(t: CrystalFormType) -> (Option<u8>, Option<HhlCondition>) {
-    use CrystalFormType as T;
-    fn holohedry(setting: Setting<CrystalClass>) -> Setting<CrystalClass> {
-    let class = CrystalClass::ALL
-    fn class_of(group: &[Matrix<Rational, 3>]) -> CrystalClass {
-    CrystalClass::ALL
-    fn new(setting: Setting<CrystalClass>) -> Self {
-    cubic: system == CrystalSystem::Cubic,
-    hexagonal_family: matches!(system, CrystalSystem::Trigonal | CrystalSystem::Hexagonal),
-    1 => return (CrystalFormType::Pedion, None),
-    2 if faces[1] == faces[0].map(|x| -x) => return (CrystalFormType::Pinacoid, None),
-    2 => return (CrystalFormType::Sphenoid, None),
-    let candidates: Vec<CrystalFormType> = CrystalFormType::ALL
-    let by_axis: Vec<CrystalFormType> = candidates
-    let by_condition: Vec<CrystalFormType> = by_axis
-    fn forms(setting: Setting<CrystalClass>, conventions: &Conventions) -> Box<[CrystalForm<3>]> {
-    static FORMS: Cache<CrystalClass, Box<[Box<[CrystalForm<3>]>]>> = Cache::new();
-    impl Setting<CrystalClass> {
-    FormTypes, LatticeAxes, Setting,
-    let change = (setting.axes() == Some(LatticeAxes::Rhombohedral)).then(rhombohedral_change);
 
 fixed-dimension analysis/identification.rs temporary 4.4
     const MIRROR_NORMAL_A: [[i64; 2]; 2] = [[-1, 0], [0, 1]];
@@ -515,9 +407,6 @@ fixed-dimension cartesian/group.rs temporary 4.4
 fixed-dimension lattice/cells.rs temporary 4.4
     pub(crate) fn rhombohedral_change() -> Change {
     pub(crate) type Change = ([[i64; 3]; 3], [[i64; 3]; 3]);
-
-fixed-dimension lattice/mod.rs temporary 4.4
-    pub(crate) use cells::{Change, rhombohedral_change};
 
 family-type analysis/identification.rs temporary 4.4
     use crate::catalogue::{PlaneGroup, PlanePointGroup, Setting};

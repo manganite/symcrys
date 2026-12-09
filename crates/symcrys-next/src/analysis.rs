@@ -21,7 +21,7 @@ pub use descriptions::{
     OperationKind, Sense, SymmetryPosition,
 };
 pub use distances::{WyckoffDistance, WyckoffDistanceOptions};
-pub use forms::{CrystalForm, HhlCondition};
+pub use forms::CrystalForm;
 pub use identification::{AffineIdentified, LinearIdentified};
 pub use orbits::{
     Direction, OrbitEntry, Point, PointOrbitEntry, PointSiteSymmetry, Site, SiteSymmetry,

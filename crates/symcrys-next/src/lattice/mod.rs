@@ -3,7 +3,7 @@
 
 mod cell;
 mod cells;
-pub(crate) use cells::{Change, rhombohedral_change};
+pub(crate) use cells::rhombohedral_change;
 mod change;
 mod coordinates;
 mod restrictions;
@@ -17,8 +17,8 @@ pub use cells::{
 };
 pub use change::CoordinateChange;
 pub use coordinates::Coordinates;
-pub(crate) use restrictions::restrictions_of;
 pub use restrictions::{CellAngle, CellParameter, CellRestrictions};
+pub(crate) use restrictions::{invariant_sum, restrictions_of};
 pub(crate) mod indices;
 
 pub use indices::{Hkl, Uvw};

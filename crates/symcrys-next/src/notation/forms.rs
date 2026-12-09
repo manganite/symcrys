@@ -3,8 +3,9 @@
 use std::fmt;
 use std::str::FromStr;
 
-use crate::analysis::HhlCondition;
-use crate::catalogue::{CrystalFormType, Eigensymmetry, PlaneCrystalFormType};
+use crate::catalogue::{
+    CrystalFormType, Eigensymmetry, HhlCondition, LineCrystalFormType, PlaneCrystalFormType,
+};
 use crate::error::{Error, Result};
 
 impl fmt::Display for CrystalFormType {
@@ -62,6 +63,35 @@ impl FromStr for PlaneCrystalFormType {
             .ok_or_else(|| Error::Parse {
                 input: text.to_string(),
                 expected: "the key of a kind of edge form, such as pair-of-parallel-edges".into(),
+            })
+    }
+}
+
+impl fmt::Display for LineCrystalFormType {
+    /// The key: the name (`pinacoid`).
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.key())
+    }
+}
+
+impl FromStr for LineCrystalFormType {
+    type Err = Error;
+
+    /// Reads the key as [`Display`](fmt::Display) writes it, in any case, spaces around it
+    /// allowed.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
+        let normal = text.trim().to_ascii_lowercase();
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|t| t.key() == normal)
+            .ok_or_else(|| Error::Parse {
+                input: text.to_string(),
+                expected: "the key of a kind of crystal form of a line, pedion or pinacoid".into(),
             })
     }
 }
@@ -150,6 +180,13 @@ mod tests {
         );
         for bad in ["pair", "pedion", "pair_of_edges", ""] {
             assert!(bad.parse::<PlaneCrystalFormType>().is_err(), "{bad}");
+        }
+        for &t in LineCrystalFormType::ALL {
+            assert_eq!(t.to_string().parse(), Ok(t));
+        }
+        assert_eq!(" Pinacoid ".parse(), Ok(LineCrystalFormType::Pinacoid));
+        for bad in ["monohedron", "pair-of-parallel-edges", ""] {
+            assert!(bad.parse::<LineCrystalFormType>().is_err(), "{bad}");
         }
         for c in [HhlCondition::HSmaller, HhlCondition::HLarger] {
             assert_eq!(c.to_string().parse(), Ok(c));

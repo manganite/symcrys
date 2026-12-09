@@ -37,12 +37,10 @@ use crate::analysis::elements::fixed::{FixedSet, directions, flat, special_orbit
 use crate::group::action;
 use crate::group::translations::TranslationLattice;
 use crate::lattice::Coordinates;
-use crate::lattice::indices::SymbolicIndices;
 use crate::math::exact;
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{NonMagnetic, SymOp, TranslationPart};
 
-pub(crate) mod faces;
 pub(crate) mod point;
 pub(crate) mod subspaces;
 mod symbol;
@@ -70,10 +68,6 @@ pub struct WyckoffPosition<const N: usize> {
     /// coordinates with each centring; none for the general position.
     #[cfg_attr(feature = "serde", serde(skip))]
     orbit: Box<[FixedSet<N>]>,
-    /// The first face (edge) of a position of a point group, that of its basic crystal form; none
-    /// for the origin `o` and for a group with translations.
-    #[cfg_attr(feature = "serde", serde(skip))]
-    face: Option<SymbolicIndices<N>>,
 }
 
 impl<const N: usize> WyckoffPosition<N> {
@@ -128,12 +122,6 @@ impl<const N: usize> WyckoffPosition<N> {
     /// coordinates with each centring; none for the general position.
     pub(crate) fn orbit(&self) -> &[FixedSet<N>] {
         &self.orbit
-    }
-
-    /// The first face (edge) of a position of a point group, that of its basic crystal form; none
-    /// for the origin `o` and for a group with translations.
-    pub(crate) fn face(&self) -> Option<&SymbolicIndices<N>> {
-        self.face.as_ref()
     }
 }
 
@@ -513,7 +501,6 @@ pub(crate) fn positions<const N: usize, W: TranslationPart<N>>(
             .collect(),
         site_symmetry_operations: Box::new([identity]),
         orbit: Box::new([]),
-        face: None,
     };
     let position = |letter: char, s: Special<N>| WyckoffPosition {
         letter,
@@ -522,7 +509,6 @@ pub(crate) fn positions<const N: usize, W: TranslationPart<N>>(
         coordinates: sets.coordinates(written(&s.representative, lattice)).into(),
         site_symmetry_operations: s.site.into(),
         orbit: s.orbit.into(),
-        face: None,
     };
     let mut out = vec![general];
     for (i, s) in special.into_iter().enumerate().rev() {

@@ -10,9 +10,11 @@ use serde::ser::{self, SerializeSeq, SerializeStruct, Serializer};
 use serde::{Deserialize, Serialize};
 
 use crate::cartesian::{CartesianGroup, CartesianOp, OrthogonalMatrix};
+use crate::catalogue::HhlCondition;
 use crate::catalogue::{
-    BlackWhitePointGroup, CrystalClass, CrystalFormType, Eigensymmetry, FriezeGroup, LineGroup,
-    LinePointGroup, MagneticPointGroup, PlaneCrystalFormType, PlaneGroup, PlanePointGroup, Setting,
+    BlackWhitePointGroup, CrystalClass, CrystalFormType, Eigensymmetry, FriezeGroup,
+    LineCrystalFormType, LineGroup, LinePointGroup, MagneticPointGroup, PlaneCrystalFormType,
+    PlaneGroup, PlanePointGroup, Setting,
 };
 use crate::group::AffineGroup;
 use crate::lattice::{
@@ -28,7 +30,7 @@ use crate::tensor::{
     IntrinsicSymmetry, MagneticTensorProperty, MagneticTensorSpec, Tensor, TensorKind,
     TensorProperty, TensorRank, TensorSpec, TimeParity,
 };
-use crate::{HhlCondition, IndexForm, OperationDescription, SymbolicIndices};
+use crate::{IndexForm, OperationDescription, SymbolicIndices};
 use crate::{Operations, Tolerance, ToleranceKind};
 
 /// The text form of a value, refused where it would not be read back as the same value (a value
@@ -77,6 +79,7 @@ text!(
     LineGroup,
     CrystalFormType,
     PlaneCrystalFormType,
+    LineCrystalFormType,
     Eigensymmetry,
     BravaisLattice,
     PlaneBravaisLattice,

@@ -452,18 +452,14 @@ fn wyckoff_positions(k: &Value, options: &Value) -> Reply {
 }
 
 fn crystal_form(f: &CrystalForm<2>) -> Value {
-    let mut v = json!({
+    json!({
         "letter": f.letter().to_string(),
         "multiplicity": f.multiplicity(),
         "siteSymmetry": f.site_symmetry(),
         "basic": f.is_basic(),
         "formType": f.form_type().to_string(),
         "millerIndices": f.miller_indices().to_string(),
-    });
-    if let Some(c) = f.condition() {
-        v["condition"] = json!(c.to_string());
-    }
-    v
+    })
 }
 
 fn crystal_forms(k: &Value, options: &Value) -> Reply {

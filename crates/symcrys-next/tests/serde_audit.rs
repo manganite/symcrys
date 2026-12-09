@@ -8,14 +8,17 @@ use std::fmt::Debug;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use symcrys_next::crystal_classes::{BravaisLattice, CellParameters, CrystalClass};
+use symcrys_next::crystal_classes::{
+    BravaisLattice, CellParameters, CrystalClass, CrystalFormType,
+};
 use symcrys_next::frieze_groups::FriezeGroup;
 use symcrys_next::line_groups::LineGroup;
-use symcrys_next::line_point_groups::LinePointGroup;
+use symcrys_next::line_point_groups::{LineCrystalFormType, LinePointGroup};
 use symcrys_next::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys_next::plane_groups::PlaneGroup;
 use symcrys_next::plane_point_groups::{
-    PlaneBravaisLattice, PlaneCellParameters, PlaneCrystalSystem, PlanePointGroup,
+    PlaneBravaisLattice, PlaneCellParameters, PlaneCrystalFormType, PlaneCrystalSystem,
+    PlanePointGroup,
 };
 use symcrys_next::{
     AffineGroup, AffineOp, CartesianGroup, CartesianOp, CatalogueKey, CoordinateChange, Hkl,
@@ -589,6 +592,11 @@ fn the_results_of_the_groups_of_one_dimension_are_written() {
         for setting in group.settings() {
             serde_json::to_value(setting.wyckoff_positions()).expect("written");
             serde_json::to_value(setting.symmetry_directions()).expect("written");
+            for form in setting.crystal_forms() {
+                let json = serde_json::to_value(form).expect("written");
+                assert_eq!(json["form_type"], json!(form.form_type().to_string()));
+                round_trip(form.miller_indices());
+            }
             round_trip(&setting.site_symmetry(Uvw([1])).expect("a direction"));
             round_trip(&setting.orbit(Uvw([1])).expect("a direction"));
         }
@@ -742,6 +750,19 @@ fn enums_are_written_in_kebab_case_and_lattice_cells_by_their_symbol() {
     assert!(json.get("hR").is_some(), "{json}");
     let json = round_trip(&Voigt::ThreeBySix([[0.0; 6]; 3]));
     assert!(json.get("three-by-six").is_some(), "{json}");
+}
+
+#[test]
+fn every_kind_of_crystal_form_is_written_in_its_text_form_and_read_back() {
+    for &t in CrystalFormType::ALL {
+        assert_eq!(round_trip(&t), json!(t.to_string()));
+    }
+    for &t in PlaneCrystalFormType::ALL {
+        assert_eq!(round_trip(&t), json!(t.to_string()));
+    }
+    for &t in LineCrystalFormType::ALL {
+        assert_eq!(round_trip(&t), json!(t.to_string()));
+    }
 }
 
 #[test]

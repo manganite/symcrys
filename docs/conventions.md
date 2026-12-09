@@ -344,32 +344,56 @@ operation of the group must keep its metric in this measure.
 
 ## Crystal forms
 
-- **Kinds.** The 47 kinds of crystal forms of ITA Table 3.2.1.3 (pp. 724–726) are vocabulary: a
-  key of the crate, the first of the usual English names in lower case with its words joined by `-`
-  (`pedion`, `tetragonal-prism`, `rhomb-dodecahedron`), the names, the number of faces and the
-  eigensymmetry. The eigensymmetry is the crystal class it is, written as its key (`-6m2` where
-  ITA prints `-62m`), and `∞m`, `∞/mm` for the pedion and the pinacoid. Where the number of faces
-  and the eigensymmetry do not tell two kinds apart, the geometry each name states does (the
-  rotation about the normal of a mirror through a face; for the cubic forms on (hhl) the
-  condition |h| < |l| or |h| > |l|).
-- **Forms of a class** as ITA Table 3.2.3.2 prints them: by Wyckoff position; for each its basic
-  form (for the cubic faces (hhl) two, |h| < |l| first), then its limiting forms (§ 3.2.1.2.2,
-  p. 723). ITA states no order of the limiting forms; the crate's: more free indices first, then the
-  faces parallel to c, then by the letter of their position in the holohedry, descending. Where
-  ITA departs from it (32: the trigonal dipyramid before the rhombohedron) and where ITA prints
-  another first face of a limiting form than the rule of the first faces gives (32, 3m and -3m with
-  rhombohedral axes), the choice is convention data (`LIMITING_ORDER`, `FIRST_LIMITING_FACES`).
-- **First faces.** The basic form of a position lies on its first face (an edge in the plane): the
-  face the site symmetry of the first coordinates of the position fixes; with hexagonal or
-  rhombohedral axes, of the faces of its orbit the one with the smallest greatest coefficient, then
-  the greatest coefficients in reading order. Where ITA prints another face of the orbit, the
-  choice is convention data (`FIRST_FACE_EXCEPTIONS`; none in the plane). The origin `o` is no
-  position of faces.
-- **Edge forms of the plane point groups** as ITA Table 3.2.3.1 (pp. 742–744) prints them: by
-  Wyckoff position, the basic form on its first edge, then a limiting form where there is one;
-  the first edge of a limiting form is, of its edges with h ≥ 0 and k ≥ 0, the one with the
-  greatest h (`1,0` before `0,1`), a rule of the crate; the ten kinds, from `single-edge` to
-  `dihexagon`, are vocabulary.
+One computation in every dimension (ITA § 3.2.1.2.2, p. 723): a face of N dimensions is a row h
+acted on as h·W, a face (hkl) in space, an edge (hk) in the plane, a point (h) on the line; the
+faces of a form are an orbit of the point group. The crystal classes, the plane point groups and
+the point groups of one dimension have crystal forms; what a family decides (its holohedry, the
+basis it is given in, the order of its faces and the convention data) its catalogue binding gives.
+
+- **Kinds.** The kinds of each dimension are vocabulary: a key of the crate, the first of the usual
+  English names in lower case with its words joined by `-` (`pedion`, `tetragonal-prism`,
+  `rhomb-dodecahedron`, `pair-of-parallel-edges`), the names, the number of faces and the
+  eigensymmetry. In space the 47 kinds of ITA Table 3.2.1.3 (pp. 724–726), the eigensymmetry the
+  crystal class it is, written as its key (`-6m2` where ITA prints `-62m`), and `∞m`, `∞/mm` for
+  the pedion and the pinacoid; in the plane the ten kinds of ITA Table 3.2.3.1 (pp. 742–744), from
+  `single-edge` to `dihexagon`, the eigensymmetry a plane point group (`single-edge` and
+  `pair-of-edges` `m`, `pair-of-parallel-edges` and `rhomb` `2mm`, `square` and `ditetragon` `4mm`,
+  `trigon` and `ditrigon` `3m`, `hexagon` and `dihexagon` `6mm`), a rule of the crate, as print
+  gives none; on the line `pedion` (one point, eigensymmetry `1`) and `pinacoid` (two points h and
+  −h, eigensymmetry `m`), a rule of the crate ("Groups of one dimension").
+- **The kind of a form** is the one kind of its dimension with its number of faces and its
+  eigensymmetry, the orthogonal maps that permute its faces, computed exactly in a metric of the
+  faces of its crystal family with no special ratio of lengths and no special angle (the average
+  over the holohedry of a fixed positive definite form): with c = a a tetragonal dipyramid on
+  (hhl) would be an octahedron, and ITA defines the kinds without such a ratio. Faces that span
+  fewer than N − 1 dimensions have a Curie group, the eigensymmetry of the pedion and the pinacoid
+  of space. Where number and eigensymmetry do not tell two kinds apart, the geometry each name
+  states does: the rotation about the normal of a mirror through a face, and for the cubic forms
+  on (hhl) the condition |h| < |l| or |h| > |l|, which the kind carries (`hhl_condition`).
+- **Forms of a point group** as ITA Tables 3.2.3.2 (pp. 745–769) and 3.2.3.1 print them: by
+  Wyckoff position; for each its basic form (for the cubic faces (hhl) two, |h| < |l| first), then
+  its limiting forms: the forms on a subspace of the faces of the position, fixed by an operation
+  of the holohedry or an intersection of such subspaces, whose faces have the site symmetry of the
+  position and that are of another kind than the basic form; a subspace of another limiting form
+  of the same kind adds none. ITA states no order of the limiting forms; the crate's: more free
+  indices first, then the faces parallel to the last axis (to c, in space outside the cubic
+  family), then by the letter of their position in the holohedry, descending. Where ITA departs
+  from it (32: the trigonal dipyramid before the rhombohedron), the order is convention data
+  (`LIMITING_ORDER`). The origin `o` is no position of faces.
+- **First faces.** The basic form of a position lies on its first face: the face the site symmetry
+  of the first coordinates of the position fixes; with hexagonal or rhombohedral axes, of the faces
+  of its orbit the one with the smallest greatest coefficient, then the greatest coefficients in
+  reading order. The first face of a limiting form is, of the faces of its orbit, first one whose
+  pivots are 1, then one in the first face of the basic form, then by the order of the family: the
+  same as for the basic form with hexagonal or rhombohedral axes; in the cubic family the smallest
+  greatest coefficient, the fewest negative and non-zero coefficients, the latest pivots (`0,k,l`,
+  `h,h,l`); otherwise the same with the earliest pivots. In the plane this gives the edges ITA
+  prints (`m` `1,0`; `3m1` `1,1,-2`; `31m` `1,0,-1`). Where ITA prints another face of the orbit
+  (32, 3m and -3m with rhombohedral axes), the choice is convention data (`FIRST_FACES`,
+  `FIRST_LIMITING_FACES`); the plane and the line have none.
+- **Indices.** A single face is written with numbers (`1,0,0`, `1,0`, `1`), a subspace of faces
+  with the parameters h, k, l named after its pivots (`h,h,l`, `h,k,2k-h`); with hexagonal axes
+  Bravais–Miller indices (`h,0,-h,l`, `1,1,-2`).
 
 ## Point group of a list of operations
 
@@ -555,6 +579,10 @@ for any of them"): the families have none, and their lattice letter is `p`.
   positions": of `1` the general position `a`, `x`; of `m` the general position 2a `1` at `x`,
   `-x` and the origin 1o `m` at `0`. Print lists none for these groups: the positions follow the
   rule of two and three dimensions, a rule of the crate.
+- **Crystal forms of the point groups** follow the rule of "Crystal forms", a rule of the crate
+  as print lists none: a face is a point h ≠ 0 of the line, written `1`; of `1` the form 1a, a
+  `pedion` (one point, eigensymmetry `1`); of `m` the form 2a, a `pinacoid` (the points h and −h,
+  eigensymmetry `m`); the origin 1o is no position of faces.
 - **Points of the line groups.** A point is taken modulo ℤa, x modulo 1. Its site symmetry and
   orbit are those of the operations of the group: in `pm` the points 0 and 1/2 have the site
   symmetry `m` and multiplicity 1, every other point the site symmetry `1` and multiplicity 2
