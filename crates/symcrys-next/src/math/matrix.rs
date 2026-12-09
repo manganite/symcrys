@@ -873,6 +873,20 @@ impl<const N: usize> Matrix<Rational, N> {
 }
 
 impl<const N: usize> Vector<Rational, N> {
+    /// The exact dot product, the products summed in the order of the components.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] when a product or a partial sum does not fit.
+    pub(crate) fn dot(&self, other: &Self) -> Result<Rational> {
+        self.0
+            .iter()
+            .zip(&other.0)
+            .try_fold(Rational::ZERO, |sum, (&a, &b)| {
+                sum.checked_add(a.checked_mul(b)?)
+            })
+    }
+
     /// The exact sum.
     ///
     /// # Errors

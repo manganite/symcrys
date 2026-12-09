@@ -482,6 +482,31 @@ periodic coordinates modulo 1, the others as they are.
   norm of the lattice coordinates, and of points equally near (in that norm, or in the metric) the
   least, compared from the first coordinate on, a rule of the crate.
 
+## Asymmetric units
+
+The asymmetric unit of a group with translations is the one its family prints: the plane groups
+ITA 2016 Chapter 2.2 (§ 2.1.3.8, pp. 159–160), the frieze groups ITC Vol. E (2010) Part 2
+(§ 1.2.8.1, p. 15), the line groups D. B. Litvin, _Magnetic Space Groups_ (2007), Table 3-1D. Its
+inequalities are convention data, in their printed order: a double inequality gives one per bound,
+the lower first, a `min` or `max` one per argument. The region they bound is computed from them in
+every dimension.
+
+- **Vertices and directions.** The region is the convex hull of its vertices plus the cone of its
+  directions (Minkowski and Weyl). A region that holds whole lines (the strip 0 ≤ x ≤ 1 of a
+  frieze group) has as vertices those of its section with the coordinate subspace through the
+  origin on which the coordinates of the free columns of its inequalities are 0 (the strip:
+  0,0 and 1,0), and among its directions both senses of the lines. A direction is the shortest
+  integer vector along it. This choice of the section is the crate's.
+- **Facets.** A facet is named by the first inequality, in printed order, that holds it with
+  equality, so that an inequality that holds no facet (`x ≤ 2/3` of `p3`) names none.
+- **Order.** In the plane the vertices run along the boundary counter-clockwise (from a towards b):
+  a bounded unit from its lowest vertex (the smallest y, then the smallest x), an unbounded one
+  from the vertex where the boundary comes in from infinity, the inside on its left; a strip,
+  whose vertices share no edge, by the rule of the other dimensions. In every other dimension the
+  vertices, and in every dimension the directions, are ordered by the last coordinate, then by the
+  one before it. The order is the crate's; the order along the facets of a region in space is
+  decided with a family of three dimensions.
+
 ## Plane groups
 
 - **Wyckoff positions** as ITA Chapter 2.2 prints them, by the rule of "Wyckoff positions of the

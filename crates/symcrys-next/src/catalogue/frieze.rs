@@ -11,6 +11,7 @@ mod symbols;
 
 use super::affine_group::{self, AffineGroupKey, AffineSetting};
 use super::{Cache, CatalogueKey, PlaneCrystalSystem, PlanePointGroup, Setting, sealed, select};
+use crate::analysis::AsymmetricUnit;
 use crate::analysis::wyckoff::affine::AffineConventions;
 use crate::analysis::wyckoff::{SetOrder, Symbol};
 use crate::error::Result;
@@ -63,6 +64,12 @@ impl affine_group::sealed::Affine for FriezeGroup {
 
     fn affine_of(setting: Setting<Self>) -> &'static AffineSetting<2> {
         &setting.entry().affine
+    }
+
+    /// The asymmetric unit Vol. E prints, its vertices in the order of the boundary.
+    fn asymmetric_unit_of(setting: Setting<Self>) -> AsymmetricUnit<2> {
+        AsymmetricUnit::new(super::plane::inequalities(setting.asymmetric_unit_bounds()))
+            .in_boundary_order()
     }
 
     /// The rules of the plane groups give Vol. E's letters and first representatives.

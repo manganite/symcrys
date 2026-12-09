@@ -508,6 +508,7 @@ fn the_results_of_the_catalogue_are_written() {
     for &group in FriezeGroup::ALL {
         for setting in group.settings() {
             serde_json::to_value(setting.wyckoff_positions()).expect("written");
+            serde_json::to_value(setting.asymmetric_unit()).expect("written");
             serde_json::to_value(setting.point_group_map()).expect("written");
         }
     }
@@ -595,6 +596,7 @@ fn the_results_of_the_groups_of_one_dimension_are_written() {
     for &group in LineGroup::ALL {
         for setting in group.settings() {
             serde_json::to_value(setting.point_group_map()).expect("written");
+            serde_json::to_value(setting.asymmetric_unit()).expect("written");
             let caller = AffineGroup::new(setting.operations()).expect("a group");
             let exact = Vector::new([Rational::new(1, 5).expect("a fraction")]);
             round_trip(&caller.site_symmetry(exact).expect("a point"));

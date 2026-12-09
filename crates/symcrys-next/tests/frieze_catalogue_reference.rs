@@ -313,6 +313,7 @@ fn every_frieze_group_is_as_its_page_of_part_2_prints_it() {
         // The asymmetric unit.
         let unit: Vec<([i64; 2], i64)> = setting
             .asymmetric_unit()
+            .inequalities()
             .iter()
             .map(|q: &Inequality<2>| (q.coefficients, q.bound))
             .collect();

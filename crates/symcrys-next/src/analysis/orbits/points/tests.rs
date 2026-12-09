@@ -483,6 +483,7 @@ fn made() -> SpaceGroupSettings {
                 descriptions: OnceLock::new(),
                 elements: OnceLock::new(),
                 positions: OnceLock::new(),
+                asymmetric_unit: OnceLock::new(),
             }));
             let of = Of::from_affine(affine, || AffineConventions {
                 symbol: Symbol::Oriented {
