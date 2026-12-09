@@ -28,6 +28,7 @@ use crate::analysis::wyckoff::{
     Conventions, Family, Frame, Letters, PointConventions, SetOrder, Symbol, WyckoffPosition,
 };
 use crate::analysis::{AsymmetricUnit, CrystalForm, Inequality};
+use crate::cartesian::{Basis, CartesianFamily, CartesianGroup, orthonormal};
 use crate::catalogue::LineCrystalFormType;
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
@@ -431,3 +432,21 @@ impl DescriptionFamily<1> for LinePointGroup {
 
 #[cfg(test)]
 mod tests;
+
+static CARTESIAN_GROUPS: Cache<LinePointGroup, Box<[CartesianGroup<1, NonMagnetic>]>> =
+    Cache::new();
+
+impl CartesianFamily<1, NonMagnetic> for LinePointGroup {
+    /// The orthonormal basis.
+    fn lattice_basis_of(_: Setting<Self>) -> Basis<1> {
+        orthonormal()
+    }
+
+    fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianGroup<1, NonMagnetic>]>> {
+        &CARTESIAN_GROUPS
+    }
+}
+
+impl point_group::family::PointGroups<1> for NonMagnetic {
+    type Key = LinePointGroup;
+}

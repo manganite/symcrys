@@ -1,9 +1,12 @@
-//! The plane group and the plane point group of a caller's operations (`docs/conventions.md`,
-//! "Point group of a list of operations"): the point group from its linear parts, the plane group
-//! from the point group, the centring and, per direction of mirror lines, whether a reflection is
+//! The point group of a caller's operations in every dimension and their plane group
+//! (`docs/conventions.md`, "Point group of a list of operations"): the point group from their
+//! linear parts, the plane group from the point group, the centring and, per direction of mirror lines, whether a reflection is
 //! among the operations or only glide reflections; and the change of coordinates that carries the
 //! plane group of the catalogue onto the operations.
 
+use crate::catalogue::point_group::family::PointGroups;
+use crate::catalogue::point_group::{signature, with_signature};
+use crate::catalogue::sealed::Operations;
 use crate::catalogue::{AffineGroupKey, PointGroupKey};
 use crate::catalogue::{PlaneGroup, PlanePointGroup, Setting};
 use crate::error::{ConventionalDefect, Error, Result};
@@ -112,37 +115,53 @@ const MIRROR_NORMAL_B: [[i64; 2]; 2] = [[1, 0], [0, -1]];
 /// rectangular cell and keeps its handedness.
 const QUARTER_TURN: [[i64; 2]; 2] = [[0, -1], [1, 0]];
 
-impl AffineGroup<2> {
-    /// The plane point group of the linear parts, the operations of the
+impl<const N: usize> AffineGroup<N>
+where
+    NonMagnetic: PointGroups<N>,
+{
+    /// The point group of the catalogue of the linear parts, the operations of the
     /// [`point_group_map`](Self::point_group_map) (`docs/conventions.md`, "Point group of a list
-    /// of operations"): named by its order and whether it holds a reflection, with the setting
+    /// of operations"): a point group of one dimension, a plane point group or a crystal class,
+    /// named by how often each combination of determinant and trace occurs, with the setting
     /// whose matrices the linear parts are, in any basis of the lattice. Every finite group of
-    /// integer matrices of the plane is one of the ten plane point groups.
+    /// integer matrices of one, two or three dimensions is one of these.
+    ///
+    /// ```
+    /// use symcrys_next::crystal_classes::CrystalClass;
+    /// use symcrys_next::{AffineGroup, AffineOp, Matrix, NonMagnetic, Vector};
+    ///
+    /// // A twofold rotation about c and a reflection across the plane normal to a.
+    /// let ops = [[[-1, 0, 0], [0, -1, 0], [0, 0, 1]], [[-1, 0, 0], [0, 1, 0], [0, 0, 1]]]
+    ///     .map(|w| AffineOp::new(Matrix::new(w), Vector::zero(), NonMagnetic))
+    ///     .into_iter()
+    ///     .collect::<Result<Vec<_>, _>>()?;
+    /// let found = AffineGroup::new(&ops)?.point_group();
+    /// assert_eq!(found.key(), CrystalClass::Mm2);
+    /// assert_eq!(found.setting(), Some(CrystalClass::Mm2.default_setting()));
+    /// # Ok::<(), symcrys_next::Error>(())
+    /// ```
     ///
     /// # Panics
     ///
-    /// Where the linear parts have an order that no finite group of integer matrices of the plane
-    /// has, or the setting found lacks one of them, a fault of the crate.
-    pub fn point_group(&self) -> LinearIdentified<PlanePointGroup> {
-        let linear: Vec<_> = self
-            .point_group_map()
-            .operations()
-            .iter()
-            .map(|op| *op.linear_part())
-            .collect();
-        let key = point_group_key(&linear);
-        let setting = key.settings().iter().find_map(|&s| {
-            let matrices: Vec<&Matrix<i64, 2>> =
+    /// Where the linear parts are no group of the family, or the setting found lacks one of them,
+    /// a fault of the crate.
+    pub fn point_group(&self) -> LinearIdentified<<NonMagnetic as PointGroups<N>>::Key> {
+        let linear = self.point_group_map().operations();
+        let key: <NonMagnetic as PointGroups<N>>::Key =
+            with_signature(&signature(linear.iter().copied()))
+                .expect("every finite group of integer matrices is a point group of its family");
+        let setting = Operations::settings_of(key).iter().find_map(|&s| {
+            let matrices: Vec<&Matrix<i64, N>> =
                 s.operations().iter().map(PointOp::linear_part).collect();
-            let same =
-                matrices.len() == linear.len() && linear.iter().all(|m| matrices.contains(&m));
+            let same = matrices.len() == linear.len()
+                && linear.iter().all(|w| matrices.contains(&w.linear_part()));
             same.then(|| {
                 let correspondence = linear
                     .iter()
                     .map(|w| {
                         matrices
                             .iter()
-                            .position(|m| *m == w)
+                            .position(|m| *m == w.linear_part())
                             .expect("the setting holds every linear part")
                     })
                     .collect();
@@ -151,7 +170,9 @@ impl AffineGroup<2> {
         });
         LinearIdentified { key, setting }
     }
+}
 
+impl AffineGroup<2> {
     /// The plane group of the operations, given in a conventional cell of their lattice (ITA 2016
     /// Table 2.1.1.1, p. 143; `docs/conventions.md`, "Point group of a list of operations"): from
     /// the point group, the centring and, per direction of mirror lines, whether a reflection is
@@ -408,27 +429,6 @@ fn admitted(w: &Matrix<i64, 2>, target: &[BigFraction; 2]) -> Vec<[BigFraction; 
         }
     }
     out
-}
-
-/// The plane point group of a finite group of integer matrices, by its order and whether it
-/// holds a reflection; the order of a finite subgroup of GL(2, ℤ) is one of these.
-fn point_group_key(linear: &[Matrix<i64, 2>]) -> PlanePointGroup {
-    let reflection = linear.iter().any(|m| m.det() == Ok(-1));
-    match (linear.len(), reflection) {
-        (1, _) => PlanePointGroup::_1,
-        (2, false) => PlanePointGroup::_2,
-        (2, true) => PlanePointGroup::M,
-        (4, true) => PlanePointGroup::_2Mm,
-        (4, false) => PlanePointGroup::_4,
-        (8, _) => PlanePointGroup::_4Mm,
-        (3, _) => PlanePointGroup::_3,
-        (6, true) => PlanePointGroup::_3M,
-        (6, false) => PlanePointGroup::_6,
-        (12, _) => PlanePointGroup::_6Mm,
-        (order, _) => {
-            panic!("a finite group of integer matrices of the plane has no order {order}")
-        }
-    }
 }
 
 /// The plane group of elements in a conventional cell with the given point group: a reflection

@@ -168,6 +168,11 @@ the order of the further settings, are the crate's.
   does not change R: an operation of a monoclinic class is ±1 on its unique axis and ±1 on the
   plane normal to it, whatever the angle between the two other axes, and those of `1` and `-1`
   are ±I.
+- **The plane and the line.** The settings of the plane point groups take the section z = 0 of
+  this frame: x ∥ a, y ∥ b, but for the hexagonal system b at 120° from a, the columns of B
+  (1, 0) and (−1/2, √3/2); those of the point groups of one dimension take x ∥ a. B and R are
+  computed exactly in ℚ(√3), where every entry of them is rational or a rational multiple of √3,
+  and each entry is then rounded correctly to `f64`.
 - **The cell of a crystal** from its parameters: a along x, b in the xy plane with y > 0, c
   towards +z, so that z ∥ c*. It is the Cartesian system of ITC Vol. B, 3rd ed. (2008), § 1.1.5.2
   (eqs. (1.1.5.12)–(1.1.5.14), p. 8): e₁ along a vector r_L of the direct lattice, e₂ along a
@@ -397,15 +402,31 @@ basis it is given in, the order of its faces and the convention data) its catalo
 
 ## Point group of a list of operations
 
-- **The setting** of a caller's Cartesian group is the setting of the catalogue whose operations,
-  in the frame of "Cartesian frame", it equals within the tolerance; a group in another
-  orientation has none, a rule of the crate, since a Cartesian group meets the settings only
-  through that frame. `1` and `-1` have one setting each, whose operations, I and −I, are the
-  same in every frame, so that they always have setting 1.
-- **The plane point group** of a caller's operations of the plane is the group of their linear
-  parts (ITA § 1.3.3.1, p. 28), named by its order and whether it holds a reflection, in any basis
-  of the lattice. Its setting is the setting of the catalogue whose matrices the linear parts are,
-  and none where no setting has them, a rule of the crate.
+- **The point group** of a caller's operations, Cartesian or in the basis of a lattice, is a point
+  group of the catalogue of their dimension: a point group of one dimension, a plane point group,
+  a crystal class or, with time reversal, a magnetic point group. It is named by how often each
+  combination of determinant, trace and time reversal occurs among its operations, which differs
+  for every group of a family; for operations in the basis of a lattice it is the group of their
+  linear parts (ITA § 1.3.3.1, p. 28), in any basis of the lattice.
+- **The setting** of a caller's Cartesian group is the first setting of the catalogue whose
+  operations, in the frame of "Cartesian frame", it equals within the tolerance; a group in
+  another orientation has none, a rule of the crate, since a Cartesian group meets the settings
+  only through that frame. A group that every rotation leaves unchanged (`1` and `-1`, the
+  rotations of the plane, the groups of one dimension) has its setting in every orientation. The
+  setting of operations in the basis of a lattice is the first setting of the catalogue whose
+  matrices their linear parts are, and none where no setting has them, a rule of the crate.
+- **The orientation** R of a caller's Cartesian group, with R·C·Rᵀ its operations for the
+  operations C of the default setting, is found from axes, a rule of the crate: the axis of an
+  operation W is the line that det(W)·W fixes where that has order 2 or more and fixes a line (in
+  space the axis of the rotation part, for a reflection its normal; in the plane the normal of a
+  reflection), turned for order n ≥ 3 so that the rotation is by +360°/n about it ("Axes of
+  operations"). The last axis of highest order among the operations of the default setting and
+  the last of highest order not parallel to it are matched with axes of the same kind of the caller's group at the
+  same angle, in the order of its elements, each twofold one with both signs; R carries the
+  orthonormal frame of the one pair onto that of the other, both made by Gram–Schmidt from the
+  first axis and the second (or the basis vector least along the first), the last row normal to
+  the others, and the first R of determinant 1 that carries every operation onto one of the group
+  is taken. A group without axes has R = I.
 - **The plane group** of a caller's operations is read in a conventional cell of their lattice
   (ITA Table 2.1.1.1, p. 143), independently of the origin, from the point group, the centring and,
   per direction of mirror lines, whether a reflection is among the operations or only glide

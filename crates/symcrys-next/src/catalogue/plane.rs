@@ -13,6 +13,7 @@
 
 #![allow(clippy::used_underscore_items)]
 
+mod cartesian;
 mod data;
 mod descriptions;
 mod forms;
@@ -623,3 +624,7 @@ fn is_symmorphic(group: PlaneGroup) -> bool {
 
 #[cfg(test)]
 mod tests;
+
+impl point_group::family::PointGroups<2> for NonMagnetic {
+    type Key = PlanePointGroup;
+}

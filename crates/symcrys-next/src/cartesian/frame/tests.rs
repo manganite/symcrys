@@ -1,0 +1,185 @@
+use super::{Basis, CartesianFamily, hexagonal, orthonormal};
+use crate::catalogue::{
+    CatalogueKey, CrystalClass, CrystalSystem, LatticeAxes, LinePointGroup, MagneticPointGroup,
+    PlanePointGroup, Setting,
+};
+use crate::math::Rational;
+use crate::math::exact::product;
+use crate::math::matrix::Ring;
+use crate::math::root3::{Root3, inverse};
+use crate::op::TimeReversal;
+
+fn r(n: i64, d: i64) -> Rational {
+    Rational::new(n, d).unwrap()
+}
+
+fn same<const N: usize>(a: &Basis<N>, b: &Basis<N>) -> bool {
+    a.iter()
+        .flatten()
+        .zip(b.iter().flatten())
+        .all(|(x, y)| x.minus(y).is_zero())
+}
+
+fn transpose<const N: usize>(m: &Basis<N>) -> Basis<N> {
+    std::array::from_fn(|i| std::array::from_fn(|j| m[j][i].clone()))
+}
+
+/// For every setting of a family: R = B·W·B⁻¹, computed exactly, is orthogonal exactly (R·Rᵀ = I),
+/// and the Cartesian operations of the setting are R with each entry correctly rounded, in the
+/// order of the operations and with their time reversal. The number of settings checked.
+fn check_family<K, const N: usize, T>(keys: &[K]) -> usize
+where
+    K: CartesianFamily<N, T>,
+    T: TimeReversal,
+{
+    let mut settings = 0;
+    for &key in keys {
+        for &s in K::settings_of(key) {
+            let b = K::lattice_basis_of(s);
+            let back = inverse(&b);
+            let cartesian = s.cartesian_operations::<N, T>();
+            assert_eq!(cartesian.len(), s.operations().len());
+            for (op, c) in s.operations().iter().zip(cartesian) {
+                let w = op
+                    .linear_part()
+                    .rows()
+                    .map(|row| row.map(|x| Root3::rational(Rational::integer(x).unwrap())));
+                let exact = product(&product(&b, &w), &back);
+                assert!(
+                    same(&product(&exact, &transpose(&exact)), &orthonormal()),
+                    "{key:?} {}",
+                    s.index()
+                );
+                let rounded = exact
+                    .each_ref()
+                    .map(|row| row.each_ref().map(Root3::to_f64));
+                assert_eq!(c.matrix().rows(), &rounded);
+                assert_eq!(c.time_reversal(), op.time_reversal());
+            }
+            settings += 1;
+        }
+    }
+    settings
+}
+
+#[test]
+fn the_operations_of_every_setting_are_orthogonal_in_the_frame_and_correctly_rounded() {
+    assert_eq!(check_family::<_, 1, _>(LinePointGroup::ALL), 2);
+    let plane: usize = PlanePointGroup::ALL
+        .iter()
+        .map(|k| k.settings().len())
+        .sum();
+    assert_eq!(check_family::<_, 2, _>(PlanePointGroup::ALL), plane);
+    assert_eq!(check_family::<_, 3, _>(CrystalClass::ALL), 50);
+    assert_eq!(check_family::<_, 3, _>(MagneticPointGroup::ALL), 206);
+}
+
+/// The hexagonal basis has edges of length 1 at 120° (ITA 2016 Table 2.1.1.1, p. 143): its
+/// metric `Bᵀ·B` is [[1, −1/2], [−1/2, 1]] in the plane and has c ⊥ a, b of length 1 in space.
+#[test]
+fn the_hexagonal_basis_has_the_metric_of_hexagonal_axes() {
+    let g2: Basis<2> = [
+        [Root3::one(), Root3::rational(r(-1, 2))],
+        [Root3::rational(r(-1, 2)), Root3::one()],
+    ];
+    let b2 = hexagonal::<2>();
+    assert!(same(&product(&transpose(&b2), &b2), &g2));
+    let b3 = hexagonal::<3>();
+    let g3: Basis<3> = std::array::from_fn(|i| {
+        std::array::from_fn(|j| match (i, j) {
+            (2, 2) | (0, 0) | (1, 1) => Root3::one(),
+            (0, 1) | (1, 0) => Root3::rational(r(-1, 2)),
+            _ => Root3::zero(),
+        })
+    });
+    assert!(same(&product(&transpose(&b3), &b3), &g3));
+    // a along x.
+    assert!(b2[1][0].is_zero() && b3[1][0].is_zero() && b3[2][0].is_zero());
+}
+
+/// The basis of rhombohedral axes is the obverse one of the hexagonal cell (ITA 2016
+/// Table 1.5.1.1, p. 78): `a_R` = (2a + b + c)/3, `b_R` = (−a + b + c)/3,
+/// `c_R` = (−a − 2b + c)/3, the columns of P.
+#[test]
+fn the_rhombohedral_basis_is_the_obverse_one_of_the_hexagonal_cell() {
+    let p = [
+        [r(2, 3), r(-1, 3), r(-1, 3)],
+        [r(1, 3), r(1, 3), r(-2, 3)],
+        [r(1, 3), r(1, 3), r(1, 3)],
+    ];
+    let p = p.map(|row| row.map(Root3::rational));
+    let expected = product(&hexagonal::<3>(), &p);
+    let setting = CrystalClass::_3
+        .setting_with_axes(LatticeAxes::Rhombohedral)
+        .unwrap();
+    assert!(same(
+        &<CrystalClass as CartesianFamily<3, _>>::lattice_basis_of(setting),
+        &expected
+    ));
+    // c_R = (0, −√3/3, 1/3), its entry y correctly rounded.
+    let b = setting.lattice_basis();
+    assert_eq!(b.rows()[1][2], -(3.0_f64.sqrt() / 3.0));
+}
+
+/// The basis of every setting: hexagonal for the hexagonal crystal family of three dimensions
+/// in hexagonal axes and the hexagonal system of the plane, obverse rhombohedral in rhombohedral
+/// axes, the magnetic point groups that of their class, the identity otherwise.
+#[test]
+fn every_setting_has_the_basis_of_its_axes() {
+    fn check<K: CartesianFamily<N, T>, const N: usize, T: TimeReversal>(
+        s: Setting<K>,
+        expected: &Basis<N>,
+    ) {
+        assert!(
+            same(&K::lattice_basis_of(s), expected),
+            "{:?} {}",
+            s.key(),
+            s.index()
+        );
+    }
+    for &g in PlanePointGroup::ALL {
+        for &s in g.settings() {
+            let hexagonal_system = matches!(
+                g,
+                PlanePointGroup::_3
+                    | PlanePointGroup::_3M
+                    | PlanePointGroup::_6
+                    | PlanePointGroup::_6Mm
+            );
+            check(
+                s,
+                &if hexagonal_system {
+                    hexagonal()
+                } else {
+                    orthonormal()
+                },
+            );
+        }
+    }
+    for &g in LinePointGroup::ALL {
+        for &s in g.settings() {
+            check(s, &orthonormal());
+        }
+    }
+    for &c in CrystalClass::ALL {
+        let hexagonal_family = matches!(
+            c.crystal_system(),
+            CrystalSystem::Trigonal | CrystalSystem::Hexagonal
+        );
+        for &s in c.settings() {
+            match (hexagonal_family, s.axes()) {
+                (true, Some(LatticeAxes::Rhombohedral)) => {}
+                (true, _) => check(s, &hexagonal()),
+                (false, _) => check(s, &orthonormal()),
+            }
+        }
+    }
+    for &g in MagneticPointGroup::ALL {
+        for &s in g.settings() {
+            check(
+                s,
+                &<CrystalClass as CartesianFamily<3, _>>::lattice_basis_of(s.class_setting()),
+            );
+        }
+    }
+}
