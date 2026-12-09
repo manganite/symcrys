@@ -212,7 +212,7 @@ fn a_derived_setting_has_the_forms_of_its_source() {
 }
 
 /// One of the tables of first faces of the convention data.
-type TableOf<K, T> = fn(&mut Conventions<K, T>) -> &mut Table<K>;
+type TableOf<K, T> = fn(&mut FormConventions<K, T>) -> &mut Table<K>;
 
 /// Each entry of the convention data of a family, left out, changes the forms of its setting or
 /// is refused.
@@ -223,7 +223,7 @@ where
     Dimension<N>: FormTypes<FormType = K::Kind>,
 {
     let standard = K::form_conventions();
-    let needed = |c: &Conventions<K, K::Kind>, key: K, index: usize| {
+    let needed = |c: &FormConventions<K, K::Kind>, key: K, index: usize| {
         let s = K::settings_of(key)[index - 1];
         let expected = forms(s, &standard);
         std::panic::catch_unwind(|| forms(s, c)).map_or(true, |f| f != expected)

@@ -4,6 +4,8 @@
 //! Table 3.2.3.1, pp. 742–744) and the eigensymmetry each name states; the pedion and the pinacoid
 //! of one dimension, named by the crate (`docs/conventions.md`, "Groups of one dimension").
 
+use std::convert::Infallible;
+
 use super::{CrystalClass, LinePointGroup, PlanePointGroup};
 use crate::analysis::forms::Kind;
 
@@ -748,13 +750,21 @@ impl Kind<3> for CrystalFormType {
         self.mirror_axis()
     }
 
-    fn hhl_condition(self) -> Option<HhlCondition> {
+    type Condition = HhlCondition;
+
+    fn condition(self) -> Option<HhlCondition> {
         self.hhl_condition()
+    }
+
+    /// Print lists the form with |h| < |l| first.
+    fn place(self) -> u8 {
+        u8::from(self.hhl_condition() == Some(HhlCondition::HLarger))
     }
 }
 
 impl Kind<2> for PlaneCrystalFormType {
     type Group = PlanePointGroup;
+    type Condition = Infallible;
 
     const ALL: &'static [Self] = Self::ALL;
 
@@ -769,6 +779,7 @@ impl Kind<2> for PlaneCrystalFormType {
 
 impl Kind<1> for LineCrystalFormType {
     type Group = LinePointGroup;
+    type Condition = Infallible;
 
     const ALL: &'static [Self] = Self::ALL;
 

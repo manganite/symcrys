@@ -4,7 +4,7 @@
 
 use super::{PlaneCrystalSystem, PlanePointGroup};
 use crate::analysis::CrystalForm;
-use crate::analysis::forms::{Conventions, FaceOrder, FormFamily, Frame};
+use crate::analysis::forms::{FaceOrder, FormConventions, FormFamily, FormFrame};
 use crate::catalogue::{Cache, PlaneCrystalFormType, Setting};
 
 static FORMS: Cache<PlanePointGroup, Box<[Box<[CrystalForm<2>]>]>> = Cache::new();
@@ -12,24 +12,24 @@ static FORMS: Cache<PlanePointGroup, Box<[Box<[CrystalForm<2>]>]>> = Cache::new(
 impl FormFamily<2> for PlanePointGroup {
     type Kind = PlaneCrystalFormType;
 
-    fn form_frame(setting: Setting<Self>) -> Frame<Self, 2> {
+    fn form_frame(setting: Setting<Self>) -> FormFrame<Self, 2> {
         let system = setting.key().crystal_system();
         let hexagonal = system == PlaneCrystalSystem::Hexagonal;
-        Frame {
+        FormFrame {
             holohedry: system.holohedry().default_setting(),
             change: None,
             order: if hexagonal {
-                FaceOrder::Hexagonal
+                FaceOrder::Coefficients
             } else {
-                FaceOrder::Point
+                FaceOrder::EarliestPivots
             },
             bravais_miller: hexagonal,
             last_axis_first: false,
         }
     }
 
-    fn form_conventions() -> Conventions<Self, PlaneCrystalFormType> {
-        Conventions::new(&[], &[], &[])
+    fn form_conventions() -> FormConventions<Self, PlaneCrystalFormType> {
+        FormConventions::new(&[], &[], &[])
     }
 
     fn forms_cache() -> &'static Cache<Self, Box<[Box<[CrystalForm<2>]>]>> {

@@ -6,12 +6,12 @@ use std::convert::Infallible;
 
 use super::faces::{fixed_faces, format_face};
 use super::kinds::{form_type, primitive};
-use super::{BasisChange, FaceOrder, FormFamily, Frame, Kind};
+use super::{BasisChange, FaceOrder, FormFamily, FormFrame, Kind};
 use crate::analysis::wyckoff::point::positions_of;
 use crate::analysis::wyckoff::subspaces::{
     SMALL, Vectors, apply_to_face, face_rank, key, orbit, point_rank, rows,
 };
-use crate::catalogue::{HhlCondition, Setting};
+use crate::catalogue::Setting;
 use crate::group::action;
 use crate::lattice::indices::SymbolicIndices;
 use crate::lattice::invariant_sum;
@@ -74,9 +74,9 @@ fn intersection<const N: usize>(a: &[[i64; N]], b: &[[i64; N]]) -> Vectors<N> {
     nullspace(&[nullspace(a), nullspace(b)].concat())
 }
 
-/// The order in which the rule picks the first face of a cubic form: as [`point_rank`], but the
-/// latest pivots first (`0,k,l`, `h,h,l`, `0,1,1`).
-fn cubic_rank<const N: usize>(basis: &[[i64; N]]) -> Vec<i64> {
+/// The order [`FaceOrder::LatestPivots`]: as [`point_rank`], but the latest pivots first
+/// (`0,k,l`, `h,h,l`, `0,1,1`).
+fn latest_pivot_rank<const N: usize>(basis: &[[i64; N]]) -> Vec<i64> {
     let (rows, pivots) = primitive_echelon(basis);
     let flat: Vec<i64> = rows.iter().flatten().copied().collect();
     let count = |n: usize| i64::try_from(n).expect("few entries");
@@ -108,7 +108,7 @@ pub(super) struct Work<const N: usize> {
 }
 
 impl<const N: usize> Work<N> {
-    pub(super) fn new<K: FormFamily<N>>(setting: Setting<K>, frame: &Frame<K, N>) -> Self {
+    pub(super) fn new<K: FormFamily<N>>(setting: Setting<K>, frame: &FormFrame<K, N>) -> Self {
         let own = setting.operations().iter().map(rows);
         let ops = match &frame.change {
             Some(change) => own.map(|w| change.operation(&w)).collect(),
@@ -205,19 +205,19 @@ impl<const N: usize> Work<N> {
             }
         }
         assert!(
-            out.len() == 1 || out.iter().all(|k| k.hhl_condition().is_some()),
+            out.len() == 1 || out.iter().all(|k| k.condition().is_some()),
             "the kinds of one subspace differ by a condition"
         );
-        out.sort_by_key(|k| k.hhl_condition() != Some(HhlCondition::HSmaller));
+        out.sort_by_key(|k| k.place());
         out
     }
 
     /// The order of the rule for the first face of a form.
     fn rank(&self, s: &[[i64; N]]) -> Vec<i64> {
         match self.order {
-            FaceOrder::Point => point_rank(s),
-            FaceOrder::Hexagonal => face_rank(s),
-            FaceOrder::Cubic => cubic_rank(s),
+            FaceOrder::EarliestPivots => point_rank(s),
+            FaceOrder::LatestPivots => latest_pivot_rank(s),
+            FaceOrder::Coefficients => face_rank(s),
         }
     }
 

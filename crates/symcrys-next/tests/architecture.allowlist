@@ -175,7 +175,7 @@ fixed-dimension catalogue/plane/descriptions.rs permanent the plane point groups
 fixed-dimension catalogue/plane/forms.rs permanent the plane point groups, a family of two dimensions: what they give the computation of their crystal forms
     static FORMS: Cache<PlanePointGroup, Box<[Box<[CrystalForm<2>]>]>> = Cache::new();
     impl FormFamily<2> for PlanePointGroup {
-    fn form_frame(setting: Setting<Self>) -> Frame<Self, 2> {
+    fn form_frame(setting: Setting<Self>) -> FormFrame<Self, 2> {
     fn forms_cache() -> &'static Cache<Self, Box<[Box<[CrystalForm<2>]>]>> {
 
 fixed-dimension catalogue/plane/positions.rs permanent the plane point groups, a family of two dimensions: what they give the computation of their Wyckoff positions
@@ -234,7 +234,7 @@ fixed-dimension catalogue/point/descriptions.rs permanent the crystal classes, a
 fixed-dimension catalogue/point/forms.rs permanent the crystal classes, a family of three dimensions: what they give the computation of their crystal forms
     static FORMS: Cache<CrystalClass, Box<[Box<[CrystalForm<3>]>]>> = Cache::new();
     impl FormFamily<3> for CrystalClass {
-    fn form_frame(setting: Setting<Self>) -> Frame<Self, 3> {
+    fn form_frame(setting: Setting<Self>) -> FormFrame<Self, 3> {
     fn forms_cache() -> &'static Cache<Self, Box<[Box<[CrystalForm<3>]>]>> {
     fn condition_of(face: [i64; 3]) -> Option<HhlCondition> {
 

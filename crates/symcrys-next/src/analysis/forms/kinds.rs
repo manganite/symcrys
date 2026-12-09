@@ -246,7 +246,7 @@ pub(super) fn form_type<K: FormFamily<N>, const N: usize>(
     let condition = K::condition_of(faces[0]);
     let by_condition: Vec<K::Kind> = by_axis
         .into_iter()
-        .filter(|t| t.hhl_condition() == condition)
+        .filter(|t| t.condition() == condition)
         .collect();
     match by_condition[..] {
         [t] => t,

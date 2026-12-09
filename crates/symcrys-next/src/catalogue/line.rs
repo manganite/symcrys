@@ -13,7 +13,7 @@
 //!
 //! Every line of this file that names the dimension is data of the families of one dimension or
 //! binds them to the generic analyses: their symmetry direction, their operations and groups,
-//! their Wyckoff positions and the descriptions of their operations.
+//! their Wyckoff positions and crystal forms and the descriptions of their operations.
 
 #![allow(clippy::used_underscore_items)]
 
@@ -23,9 +23,7 @@ use super::affine_group::{self, AffineGroupKey, AffineSetting};
 use super::point_group::{self, PointGroupKey, PointSetting, Properties, Requirement};
 use super::{Cache, CatalogueKey, Setting, sealed, select};
 use crate::analysis::descriptions::{DescriptionFamily, SettingDescriptions};
-use crate::analysis::forms::{
-    Conventions as FormConventions, FaceOrder, FormFamily, Frame as FormFrame,
-};
+use crate::analysis::forms::{FaceOrder, FormConventions, FormFamily, FormFrame};
 use crate::analysis::wyckoff::{
     Conventions, Family, Frame, Letters, PointConventions, SetOrder, Symbol, WyckoffPosition,
 };
@@ -406,7 +404,7 @@ impl FormFamily<1> for LinePointGroup {
         FormFrame {
             holohedry: Self::M.default_setting(),
             change: None,
-            order: FaceOrder::Point,
+            order: FaceOrder::EarliestPivots,
             bravais_miller: false,
             last_axis_first: false,
         }

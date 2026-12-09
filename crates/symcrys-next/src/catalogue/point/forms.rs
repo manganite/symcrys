@@ -6,7 +6,7 @@
 
 use super::{CrystalClass, CrystalSystem, LatticeAxes};
 use crate::analysis::CrystalForm;
-use crate::analysis::forms::{BasisChange, Conventions, FaceOrder, FormFamily, Frame};
+use crate::analysis::forms::{BasisChange, FaceOrder, FormConventions, FormFamily, FormFrame};
 use crate::catalogue::{Cache, CatalogueKey, CrystalFormType, HhlCondition, Setting};
 use crate::lattice::rhombohedral_change;
 use crate::math::Matrix;
@@ -75,28 +75,28 @@ static FORMS: Cache<CrystalClass, Box<[Box<[CrystalForm<3>]>]>> = Cache::new();
 impl FormFamily<3> for CrystalClass {
     type Kind = CrystalFormType;
 
-    fn form_frame(setting: Setting<Self>) -> Frame<Self, 3> {
+    fn form_frame(setting: Setting<Self>) -> FormFrame<Self, 3> {
         let system = setting.key().crystal_system();
         // Q and 3P: a face h of rhombohedral axes is h·Q of hexagonal ones.
         let change = (setting.axes() == Some(LatticeAxes::Rhombohedral)).then(|| {
             let (q, p) = rhombohedral_change();
             BasisChange::new(Matrix::new(q), Matrix::new(p), 3)
         });
-        Frame {
+        FormFrame {
             holohedry: holohedry(setting),
             change,
             order: match system {
-                CrystalSystem::Cubic => FaceOrder::Cubic,
-                CrystalSystem::Trigonal | CrystalSystem::Hexagonal => FaceOrder::Hexagonal,
-                _ => FaceOrder::Point,
+                CrystalSystem::Cubic => FaceOrder::LatestPivots,
+                CrystalSystem::Trigonal | CrystalSystem::Hexagonal => FaceOrder::Coefficients,
+                _ => FaceOrder::EarliestPivots,
             },
             bravais_miller: setting.bravais_miller(),
             last_axis_first: system != CrystalSystem::Cubic,
         }
     }
 
-    fn form_conventions() -> Conventions<Self, CrystalFormType> {
-        Conventions::new(LIMITING_ORDER, FIRST_FACES, FIRST_LIMITING_FACES)
+    fn form_conventions() -> FormConventions<Self, CrystalFormType> {
+        FormConventions::new(LIMITING_ORDER, FIRST_FACES, FIRST_LIMITING_FACES)
     }
 
     fn forms_cache() -> &'static Cache<Self, Box<[Box<[CrystalForm<3>]>]>> {

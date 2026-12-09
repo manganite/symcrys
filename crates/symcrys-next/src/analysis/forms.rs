@@ -16,7 +16,7 @@ use std::cmp::Reverse;
 
 use super::wyckoff::point::{Family, Table, listed, positions_of};
 use super::wyckoff::subspaces::key;
-use crate::catalogue::{Cache, Dimension, FormTypes, HhlCondition, PointGroupKey, Setting};
+use crate::catalogue::{Cache, Dimension, FormTypes, PointGroupKey, Setting};
 use crate::lattice::indices::SymbolicIndices;
 use crate::math::Matrix;
 use crate::op::PointOp;
@@ -121,9 +121,19 @@ pub(crate) trait Kind<const N: usize>: Copy + Eq + 'static {
         None
     }
 
-    /// The condition on (hhl) where it tells two kinds apart.
-    fn hhl_condition(self) -> Option<HhlCondition> {
+    /// A condition on the indices of a face that tells two kinds on the same faces apart, where
+    /// a dimension has one (the condition on (hhl) of the cubic forms of three dimensions).
+    type Condition: Copy + Eq;
+
+    /// The condition of the kind, where it is one of two kinds told apart by it.
+    fn condition(self) -> Option<Self::Condition> {
         None
+    }
+
+    /// The place of the kind among the kinds of the faces of one subspace, which differ by their
+    /// condition, in the order print lists them.
+    fn place(self) -> u8 {
+        0
     }
 }
 
@@ -133,14 +143,14 @@ pub(crate) enum FaceOrder {
     /// [`point_rank`](super::wyckoff::subspaces::point_rank): the smallest greatest coefficient,
     /// the fewest negative and non-zero ones, the earliest pivots, the greatest coefficients in
     /// reading order.
-    Point,
-    /// [`face_rank`](super::wyckoff::subspaces::face_rank), with hexagonal or rhombohedral axes:
-    /// the smallest greatest coefficient, then the greatest coefficients in reading order; the
-    /// first face of a special position is also picked from its orbit by it.
-    Hexagonal,
-    /// As [`Point`](Self::Point), but the latest pivots first (`0,k,l`, `h,h,l`), in the cubic
-    /// family.
-    Cubic,
+    EarliestPivots,
+    /// As [`EarliestPivots`](Self::EarliestPivots), but the latest pivots first (`0,k,l`,
+    /// `h,h,l`).
+    LatestPivots,
+    /// [`face_rank`](super::wyckoff::subspaces::face_rank): the smallest greatest coefficient,
+    /// then the greatest coefficients in reading order; the first face of a special position is
+    /// also picked from its orbit by it.
+    Coefficients,
 }
 
 /// A change from the basis of a setting into the basis its holohedry is given in, with integer
@@ -200,7 +210,7 @@ const SMALL: &str = "the operations and faces of a point group have small entrie
 
 /// What a family decides of a setting for the computation of its crystal forms.
 #[derive(Debug, Clone)]
-pub(crate) struct Frame<K, const N: usize> {
+pub(crate) struct FormFrame<K, const N: usize> {
     /// The holohedry of the crystal family, in the orientation of the setting: the setting whose
     /// basis the computation works in.
     pub(crate) holohedry: Setting<K>,
@@ -219,7 +229,7 @@ pub(crate) struct Frame<K, const N: usize> {
 /// The convention data of the crystal forms of a family, as the computation takes them (GUIDE.md
 /// §3: where ITA's choice follows no rule); the tests check that each entry is needed.
 #[derive(Debug, Clone)]
-pub(crate) struct Conventions<K, T> {
+pub(crate) struct FormConventions<K, T> {
     /// The order of the limiting forms of a position where ITA departs from the rule: the kinds
     /// in printed order.
     pub(crate) limiting_order: Vec<(K, usize, Vec<T>)>,
@@ -231,7 +241,7 @@ pub(crate) struct Conventions<K, T> {
     pub(crate) first_limiting_faces: Table<K>,
 }
 
-impl<K: Copy, T: Copy> Conventions<K, T> {
+impl<K: Copy, T: Copy> FormConventions<K, T> {
     /// The tables from their data.
     pub(crate) fn new(
         limiting_order: &[(K, usize, &[T])],
@@ -259,19 +269,19 @@ pub(crate) trait FormFamily<const N: usize>: Family<N> {
     type Kind: Kind<N>;
 
     /// What the computation needs to know of a setting.
-    fn form_frame(setting: Setting<Self>) -> Frame<Self, N>;
+    fn form_frame(setting: Setting<Self>) -> FormFrame<Self, N>;
 
     /// The convention data of the family.
-    fn form_conventions() -> Conventions<Self, Self::Kind>;
+    fn form_conventions() -> FormConventions<Self, Self::Kind>;
 
     /// The cache of the forms of the family.
     fn forms_cache() -> &'static Cache<Self, Box<[Box<[CrystalForm<N>]>]>>
     where
         Dimension<N>: FormTypes;
 
-    /// The condition on (hhl) a face meets, where two kinds differ by it; none in a family whose
-    /// kinds have none.
-    fn condition_of(_face: [i64; N]) -> Option<HhlCondition> {
+    /// The condition a face meets, where two kinds differ by it; none in a family whose kinds have
+    /// none.
+    fn condition_of(_face: [i64; N]) -> Option<<Self::Kind as Kind<N>>::Condition> {
         None
     }
 }
@@ -279,7 +289,7 @@ pub(crate) trait FormFamily<const N: usize>: Family<N> {
 /// The crystal forms of a setting.
 fn forms<K: FormFamily<N>, const N: usize>(
     setting: Setting<K>,
-    conventions: &Conventions<K, K::Kind>,
+    conventions: &FormConventions<K, K::Kind>,
 ) -> Box<[CrystalForm<N>]>
 where
     Dimension<N>: FormTypes<FormType = K::Kind>,

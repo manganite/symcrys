@@ -3,7 +3,7 @@
 //! ITA 2016 Tables 3.2.3.1 and 3.2.3.2 print it in their last column, and the indices as ITA
 //! writes them.
 
-use super::{FaceOrder, FormFamily, Frame};
+use super::{FaceOrder, FormFamily, FormFrame};
 use crate::analysis::wyckoff::WyckoffPosition;
 use crate::analysis::wyckoff::subspaces::{
     SMALL, Vectors, apply_to_face, face_rank, key, orbit, pattern_span, rows,
@@ -124,7 +124,7 @@ pub(crate) fn fixed_faces<const N: usize>(ops: &[[[i64; N]; N]], site: &[usize])
 /// The first face (edge) of each of the Wyckoff positions of a setting of a point group, in their
 /// order, as a subspace of faces in the setting's basis; none for the origin `o`, which is no
 /// position of faces: the faces the site symmetry of the first point fixes, with
-/// [`FaceOrder::Hexagonal`] the subspace of their orbit first by [`face_rank`], or the one of the
+/// [`FaceOrder::Coefficients`] the subspace of their orbit first by [`face_rank`], or the one of the
 /// convention data where ITA prints another.
 ///
 /// # Panics
@@ -133,7 +133,7 @@ pub(crate) fn fixed_faces<const N: usize>(ops: &[[[i64; N]; N]], site: &[usize])
 pub(crate) fn first_faces<K: FormFamily<N>, const N: usize>(
     setting: Setting<K>,
     positions: &[WyckoffPosition<N>],
-    frame: &Frame<K, N>,
+    frame: &FormFrame<K, N>,
     exceptions: &[&str],
 ) -> Vec<Option<Vectors<N>>> {
     let ops: Vec<[[i64; N]; N]> = setting.operations().iter().map(rows).collect();
@@ -146,7 +146,7 @@ pub(crate) fn first_faces<K: FormFamily<N>, const N: usize>(
                 return None;
             }
             let face = fixed_faces(&ops, position.site_symmetry_operations());
-            if frame.order != FaceOrder::Hexagonal || position.multiplicity() == ops.len() {
+            if frame.order != FaceOrder::Coefficients || position.multiplicity() == ops.len() {
                 return Some(face);
             }
             let faces = orbit(&ops, &face, apply_to_face);
