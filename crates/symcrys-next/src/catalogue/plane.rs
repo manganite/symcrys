@@ -23,8 +23,7 @@ use super::point_group::{
     self, PointGroupKey, PointSetting, Properties, Requirement, same_set, with_centre,
 };
 use super::{Cache, CatalogueKey, Setting, sealed, select};
-use crate::analysis::wyckoff::affine::AffineConventions;
-use crate::analysis::wyckoff::{SetOrder, Symbol};
+use crate::analysis::wyckoff::{Conventions, Letters, SetOrder, Symbol};
 use crate::analysis::{AsymmetricUnit, Inequality};
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
@@ -110,7 +109,7 @@ impl affine_group::sealed::Affine for PlaneGroup {
     fn wyckoff_conventions(
         setting: Setting<Self>,
     ) -> <Self::Operation as affine_group::sealed::Operation>::Conventions {
-        AffineConventions {
+        Conventions {
             symbol: Symbol::Oriented {
                 rotation_point: true,
                 directions: setting.key().crystal_system().symmetry_directions(),
@@ -119,7 +118,8 @@ impl affine_group::sealed::Affine for PlaneGroup {
             first: positions::FIRST_POINTS
                 .iter()
                 .find(|(group, _)| *group == setting.key())
-                .map_or(&[], |(_, points)| *points),
+                .map_or_else(Vec::new, |(_, points)| points.to_vec()),
+            letters: Letters::Rule,
         }
     }
 }

@@ -11,7 +11,7 @@ use proptest::prelude::*;
 use symcrys_next::plane_groups::PlaneGroup;
 use symcrys_next::plane_point_groups::PlaneCrystalSystem;
 use symcrys_next::{
-    AffineGroup, AffineOp, AffineSiteSymmetry, CatalogueKey, CoordinateChange, Error, Matrix,
+    AffineGroup, AffineOp, CatalogueKey, CoordinateChange, Error, Matrix, PointSiteSymmetry,
     Points, Rational, Tolerance, Vector,
 };
 
@@ -168,7 +168,7 @@ proptest! {
         let caller = AffineGroup::new(setting.operations()).unwrap();
         let point = Vector::new(x);
         let t = Tolerance::<Points>::new(tolerance).unwrap();
-        let site: AffineSiteSymmetry<2, Vector<f64, 2>> = caller.site_symmetry_with(point, t).unwrap();
+        let site: PointSiteSymmetry<2, Vector<f64, 2>> = caller.site_symmetry_with(point, t).unwrap();
         let own = setting.site_symmetry_with(point, t).unwrap();
         prop_assert_eq!(&site.operations, &own.operations);
         prop_assert_eq!(&site.translations, &own.translations);

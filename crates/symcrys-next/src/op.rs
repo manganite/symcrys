@@ -252,6 +252,13 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
         &self.translation
     }
 
+    /// The translation w as a vector: zero for a point operation, which moves a point x to Wx.
+    /// The analyses of points are written once over the translation part, for every rank of
+    /// lattice, the point groups (r = 0) included, so that a point operation stays one.
+    pub(crate) fn translation_vector(&self) -> Vector<Rational, N> {
+        sealed::TranslationPart::vector(&self.translation)
+    }
+
     /// The time-reversal part.
     #[must_use]
     pub const fn time_reversal(&self) -> T {

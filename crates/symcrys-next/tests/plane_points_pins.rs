@@ -17,10 +17,10 @@ use common::pins::pin_file;
 use serde_json::{Value, json};
 use symcrys_next::plane_groups::PlaneGroup;
 use symcrys_next::{
-    AffineOrbitEntry, AffineSiteSymmetry, AffineWyckoffPosition, Points, Setting, Tolerance, Vector,
+    PointOrbitEntry, PointSiteSymmetry, Points, Setting, Tolerance, Vector, WyckoffPosition,
 };
 
-fn position_record(p: &AffineWyckoffPosition<2>) -> Value {
+fn position_record(p: &WyckoffPosition<2>) -> Value {
     json!({
         "letter": p.letter().to_string(),
         "multiplicity": p.multiplicity(),
@@ -32,10 +32,7 @@ fn position_record(p: &AffineWyckoffPosition<2>) -> Value {
 
 /// The site symmetry as symcrys writes it, after checking that the operations with their lattice
 /// translations fix the point.
-fn site_record(
-    setting: Setting<PlaneGroup>,
-    site: &AffineSiteSymmetry<2, Vector<f64, 2>>,
-) -> Value {
+fn site_record(setting: Setting<PlaneGroup>, site: &PointSiteSymmetry<2, Vector<f64, 2>>) -> Value {
     for (&i, t) in site.operations.iter().zip(&site.translations) {
         let image = setting.operations()[i].point_f64(&site.point).unwrap();
         for k in 0..2 {
@@ -52,7 +49,7 @@ fn site_record(
     })
 }
 
-fn orbit_record(orbit: &[AffineOrbitEntry<Vector<f64, 2>>]) -> Value {
+fn orbit_record(orbit: &[PointOrbitEntry<Vector<f64, 2>>]) -> Value {
     orbit
         .iter()
         .map(|e| json!({ "point": e.image.components(), "operations": e.operations }))

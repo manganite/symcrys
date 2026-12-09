@@ -466,10 +466,10 @@ fn the_results_of_the_catalogue_are_written() {
                 for coordinates in position.coordinates() {
                     round_trip(coordinates);
                 }
-                round_trip(position.miller_indices());
             }
             for form in setting.crystal_forms() {
                 serde_json::to_value(form).expect("written");
+                round_trip(form.miller_indices());
             }
             serde_json::to_value(setting.symmetry_directions()).expect("written");
         }

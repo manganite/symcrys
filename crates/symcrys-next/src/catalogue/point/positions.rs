@@ -4,7 +4,9 @@
 //! comment gives its short symbol.
 
 use super::{CrystalClass, CrystalSystem, LatticeAxes};
-use crate::analysis::wyckoff::{Conventions, Family, Frame, SetOrder, Symbol, WyckoffPosition};
+use crate::analysis::wyckoff::{
+    Family, Frame, PointConventions, SetOrder, Symbol, WyckoffPosition,
+};
 use crate::catalogue::{Cache, Setting};
 use crate::group::{Group, PointLaw};
 use crate::op::NonMagnetic;
@@ -12,13 +14,7 @@ use crate::op::NonMagnetic;
 /// The order of the Wyckoff letters among positions of equal multiplicity and dimension: the
 /// oriented site-symmetry symbols of those positions in letter order.
 const LETTER_ORDER: &[(CrystalClass, usize, &[&str])] = &[
-    (CrystalClass::_222, 1, &["2..", ".2.", "..2"]),
-    (CrystalClass::Mm2, 1, &[".m.", "m.."]),
-    (
-        CrystalClass::Mmm,
-        1,
-        &["2mm", "m2m", "mm2", "m..", ".m.", "..m"],
-    ),
+    (CrystalClass::Mmm, 1, &["m..", ".m.", "..m"]),
     (CrystalClass::_422, 1, &["..2", ".2."]),
     (CrystalClass::_4Mm, 1, &["..m", ".m."]),
     (
@@ -26,18 +22,11 @@ const LETTER_ORDER: &[(CrystalClass, usize, &[&str])] = &[
         1,
         &["m.m2", "m2m.", "m..", "..m", ".m."],
     ),
-    (CrystalClass::_622, 1, &[".2.", "..2"]),
-    (CrystalClass::_6Mm, 1, &["..m", ".m."]),
     // -6m2
     (CrystalClass::Bar6M2, 1, &[".m.", "m.."]),
     // -62m
     (CrystalClass::Bar6M2, 2, &["..m", "m.."]),
-    (
-        CrystalClass::_6OverMmm,
-        1,
-        &["m2m", "mm2", "..m", ".m.", "m.."],
-    ),
-    (CrystalClass::MBar3M, 1, &["m..", "..m"]),
+    (CrystalClass::_6OverMmm, 1, &["..m", ".m.", "m.."]),
 ];
 
 /// The first representatives of the positions where ITA prints another element of the orbit than
@@ -82,8 +71,8 @@ impl Family<3> for CrystalClass {
         }
     }
 
-    fn conventions() -> Conventions<Self> {
-        Conventions::new(LETTER_ORDER, FIRST_POINT_EXCEPTIONS, FIRST_FACE_EXCEPTIONS)
+    fn conventions() -> PointConventions<Self> {
+        PointConventions::new(LETTER_ORDER, FIRST_POINT_EXCEPTIONS, FIRST_FACE_EXCEPTIONS)
     }
 
     fn group(setting: Setting<Self>) -> &'static Group<PointLaw<3, NonMagnetic>> {

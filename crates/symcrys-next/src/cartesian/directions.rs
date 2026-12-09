@@ -1,5 +1,5 @@
 //! The site symmetry and the orbit of a Cartesian direction under a caller's group made exact
-//! (`docs/conventions.md`, "Site symmetry and Wyckoff positions of the point groups"): the
+//! (`docs/conventions.md`, "Site symmetry of Cartesian directions"): the
 //! candidates are the fixed spaces of the operations, the whole space, a mirror plane, a rotation
 //! axis; of those nearer to the unit vector than the tolerance the most special wins, of equal ones
 //! the nearest.

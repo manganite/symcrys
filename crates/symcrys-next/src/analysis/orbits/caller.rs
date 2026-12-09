@@ -8,15 +8,15 @@
 //! stabiliser (ITA 2016 § 1.1.7, p. 9). Every value on the way is a fraction of integers of any
 //! length, so that an overflow means only that a result does not fit.
 
-use super::AffineOrbitEntry;
-use super::points::AffineSiteSymmetry;
+use super::PointOrbitEntry;
+use super::points::PointSiteSymmetry;
 use crate::error::{Error, Result};
 use crate::group::translations::TranslationLattice;
-use crate::group::{AffineGroup, AffineLaw, Group, action};
+use crate::group::{AffineGroup, Products, action};
 use crate::math::exact::{self, BigFraction};
 use crate::math::wide::BigInt;
 use crate::math::{Rational, Vector};
-use crate::op::{AffineOp, NonMagnetic};
+use crate::op::{NonMagnetic, SymOp, TranslationPart};
 use crate::tolerances::{Points, Tolerance};
 
 const OPERATION: &str = "site symmetry and orbit of a point";
@@ -28,7 +28,7 @@ pub(super) fn overflow() -> Error {
 }
 
 pub(super) mod sealed {
-    use super::super::AffineOrbitEntry;
+    use super::super::PointOrbitEntry;
     use crate::error::Result;
     use crate::group::AffineGroup;
     use crate::tolerances::{Points, Tolerance};
@@ -50,12 +50,12 @@ pub(super) mod sealed {
             self,
             group: &AffineGroup<N>,
             tolerance: Tolerance<Points>,
-        ) -> Result<Vec<AffineOrbitEntry<Self>>>;
+        ) -> Result<Vec<PointOrbitEntry<Self>>>;
     }
 }
 
 /// What a caller's group ([`AffineGroup`]) acts on: a point ([`Point`](super::Point)), exact or
-/// in floating point, whose site symmetry is an [`AffineSiteSymmetry`]. `N` is the dimension.
+/// in floating point, whose site symmetry is a [`PointSiteSymmetry`]. `N` is the dimension.
 /// Lattice directions and faces are moved by the linear parts alone: they are asked of the point
 /// group of the group ([`point_group_map`](AffineGroup::point_group_map)).
 ///
@@ -63,7 +63,7 @@ pub(super) mod sealed {
 pub trait Site<const N: usize>: sealed::Site<N> {}
 
 impl<const N: usize> sealed::Site<N> for Vector<Rational, N> {
-    type Symmetry = AffineSiteSymmetry<N, Self>;
+    type Symmetry = PointSiteSymmetry<N, Self>;
 
     fn site_symmetry_in(
         self,
@@ -79,9 +79,10 @@ impl<const N: usize> sealed::Site<N> for Vector<Rational, N> {
         self,
         group: &AffineGroup<N>,
         _: Tolerance<Points>,
-    ) -> Result<Vec<AffineOrbitEntry<Self>>> {
+    ) -> Result<Vec<PointOrbitEntry<Self>>> {
         let found = exactly(group, &self)?;
-        orbit(group.group(), &found, |x| {
+        let g = group.group();
+        orbit(g.elements(), g, g.law().lattice(), &found, |x| {
             Ok(Vector::new(exact::to_rationals(x, OPERATION)?))
         })
     }
@@ -102,8 +103,8 @@ pub(super) fn symmetry<const N: usize, P, Q>(
     group: &AffineGroup<N>,
     point: P,
     found: Found<N, Q>,
-) -> AffineSiteSymmetry<N, P> {
-    AffineSiteSymmetry::new(
+) -> PointSiteSymmetry<N, P> {
+    PointSiteSymmetry::new(
         point,
         group.reduced_operations().len(),
         found.operations,
@@ -115,26 +116,30 @@ pub(super) fn integer(n: i64) -> BigFraction {
     BigFraction::integer(&BigInt::from_i64(n))
 }
 
-/// The image W·x + w, exact.
-fn affine_image_exact<const N: usize>(op: &AffineOp<N>, x: &[BigFraction; N]) -> [BigFraction; N] {
+/// The image W·x + w, exact; W·x for a point operation.
+fn image_exact<const N: usize, W: TranslationPart<N>>(
+    op: &SymOp<N, NonMagnetic, W>,
+    x: &[BigFraction; N],
+) -> [BigFraction; N] {
     let w = op.linear_part().rows().map(|row| row.map(integer));
     exact::sum(
         &exact::image(&w, x),
-        &exact::components(op.translation_part().components()),
+        &exact::components(op.translation_vector().components()),
     )
 }
 
 /// The lattice translation t with W·x + w + t = x; none where x − W·x − w is no lattice vector.
+/// For a point group, whose lattice is {0}, t = 0 where W·x = x.
 ///
 /// # Errors
 ///
 /// [`Error::Overflow`] where a component of t does not fit.
-pub(crate) fn fixing<const N: usize>(
-    op: &AffineOp<N>,
+pub(crate) fn fixing<const N: usize, W: TranslationPart<N>>(
+    op: &SymOp<N, NonMagnetic, W>,
     x: &[BigFraction; N],
     lattice: &TranslationLattice<N>,
 ) -> Result<Option<Vector<i64, N>>> {
-    let difference = exact::difference(x, &affine_image_exact(op, x));
+    let difference = exact::difference(x, &image_exact(op, x));
     if !lattice
         .reduce_exact(difference.clone())
         .iter()
@@ -151,12 +156,12 @@ pub(crate) fn fixing<const N: usize>(
 }
 
 /// The image W·x + w modulo the lattice.
-pub(crate) fn image<const N: usize>(
-    op: &AffineOp<N>,
+pub(crate) fn image<const N: usize, W: TranslationPart<N>>(
+    op: &SymOp<N, NonMagnetic, W>,
     x: &[BigFraction; N],
     lattice: &TranslationLattice<N>,
 ) -> [BigFraction; N] {
-    lattice.reduce_exact(affine_image_exact(op, x))
+    lattice.reduce_exact(image_exact(op, x))
 }
 
 /// The site symmetry of an exact point: every element that fixes it modulo the lattice of the
@@ -172,8 +177,8 @@ fn exactly<const N: usize>(group: &AffineGroup<N>, x: &Vector<Rational, N>) -> R
 /// # Errors
 ///
 /// [`Error::Overflow`] where a lattice translation does not fit.
-pub(crate) fn exactly_at<const N: usize>(
-    ops: &[AffineOp<N>],
+pub(crate) fn exactly_at<const N: usize, W: TranslationPart<N>>(
+    ops: &[SymOp<N, NonMagnetic, W>],
     point: [BigFraction; N],
     lattice: &TranslationLattice<N>,
 ) -> Result<Found<N>> {
@@ -190,26 +195,28 @@ pub(crate) fn exactly_at<const N: usize>(
     })
 }
 
-/// The orbit of a located point: one entry per left coset g·H of its site symmetry H, in the
-/// order of the elements g, with the image of the point, exact, converted by `convert`.
+/// The orbit of a located point under the elements `ops` of a group, whose products `group`
+/// gives: one entry per left coset g·H of its site symmetry H, in the order of the elements g,
+/// with the image of the point modulo `lattice`, exact, converted by `convert`.
 ///
 /// # Errors
 ///
 /// The first error of `convert`, or of a product of the group.
-pub(crate) fn orbit<const N: usize, P>(
-    g: &Group<AffineLaw<N, NonMagnetic>>,
+pub(crate) fn orbit<const N: usize, W: TranslationPart<N>, P>(
+    ops: &[SymOp<N, NonMagnetic, W>],
+    group: &dyn Products,
+    lattice: &TranslationLattice<N>,
     found: &Found<N>,
     convert: impl Fn(&[BigFraction; N]) -> Result<P>,
-) -> Result<Vec<AffineOrbitEntry<P>>> {
-    let lattice = g.law().lattice();
-    let index = |i: usize| u16::try_from(i).expect("a caller's group has at most 240 elements");
-    action::cosets(g.order(), &found.operations, |a, b| {
-        g.product(index(a), index(b)).map(usize::from)
+) -> Result<Vec<PointOrbitEntry<P>>> {
+    let index = |i: usize| u16::try_from(i).expect("a group indexes its elements in u16");
+    action::cosets(group.order(), &found.operations, |a, b| {
+        group.product(index(a), index(b)).map(usize::from)
     })?
     .into_iter()
     .map(|(representative, coset)| {
-        Ok(AffineOrbitEntry {
-            image: convert(&image(&g.elements()[representative], &found.point, lattice))?,
+        Ok(PointOrbitEntry {
+            image: convert(&image(&ops[representative], &found.point, lattice))?,
             operations: coset,
         })
     })
@@ -270,7 +277,7 @@ impl<const N: usize> AffineGroup<N> {
     /// # Errors
     ///
     /// As [`site_symmetry`](Self::site_symmetry); [`Error::Overflow`] where an image does not fit.
-    pub fn orbit<S: Site<N>>(&self, site: S) -> Result<Vec<AffineOrbitEntry<S>>> {
+    pub fn orbit<S: Site<N>>(&self, site: S) -> Result<Vec<PointOrbitEntry<S>>> {
         site.orbit_in(self, Tolerance::default())
     }
 }

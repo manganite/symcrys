@@ -1,5 +1,5 @@
 //! Every setting of every class has its crystal forms, each with as many faces as its position
-//! has directions, and every entry of the convention data is needed.
+//! has points, and every entry of the convention data is needed.
 
 use super::*;
 
@@ -9,10 +9,10 @@ fn every_form_has_the_faces_of_its_position() {
         for &s in class.settings() {
             let forms = s.crystal_forms();
             let positions = s.wyckoff_positions();
-            for p in positions {
+            // The origin `o` is no position of faces.
+            for p in positions.iter().filter(|p| p.letter() != 'o') {
                 let of = || forms.iter().filter(|f| f.letter() == p.letter());
                 assert!(of().next().is_some_and(CrystalForm::is_basic), "{class:?}");
-                assert_eq!(of().next().unwrap().miller_indices(), p.miller_indices());
                 for f in of() {
                     assert_eq!(f.form_type().faces(), f.multiplicity(), "{class:?}");
                     assert_eq!(f.site_symmetry(), p.site_symmetry());

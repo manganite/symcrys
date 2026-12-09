@@ -744,14 +744,14 @@ fn per_coordinate_modulo(q: &Vector<Rational, 3>, x: &Vector<Rational, 3>) -> Ra
 /// The index of the position whose orbit holds the flat of printed first coordinates: the
 /// settings of the space groups here carry no convention data, so that their letters are those
 /// of the order of the crate, not ITA's.
-fn printed_position(of: Of<3>, c: &Coordinates<3>) -> usize {
+fn printed_position(of: Of<3, Vector<Rational, 3>>, c: &Coordinates<3>) -> usize {
     let point = crate::math::exact::components(c.constant.components());
     let set = FixedSet::new(
         &flat(&point, &directions(c), "test").unwrap(),
         of.translations(),
     )
     .unwrap();
-    of.positions().position_of(&set)
+    crate::analysis::wyckoff::position_of(of.wyckoff_positions(), &set)
 }
 
 #[test]
@@ -870,4 +870,68 @@ fn euclidean_distances_to_the_point_positions_of_four_space_groups_are_those_of_
             );
         }
     }
+}
+
+/// The distance per coordinate and the nearest point of each position of a setting of a point
+/// group, by its site-symmetry symbol.
+fn by_symbol<K, const N: usize>(
+    s: Setting<K>,
+    q: [Rational; N],
+) -> Vec<(String, Rational, Vector<Rational, N>)>
+where
+    K: crate::catalogue::CatalogueKey + crate::catalogue::sealed::Operations,
+    K::Operation: crate::analysis::orbits::points::PointsOf<K, N>,
+{
+    s.wyckoff_distances(Vector::new(q))
+        .unwrap()
+        .into_iter()
+        .map(|d| (d.position.site_symmetry().to_string(), d.distance, d.point))
+        .collect()
+}
+
+#[test]
+fn the_distances_to_the_positions_of_a_point_group_are_those_to_its_subspaces() {
+    use crate::catalogue::{CrystalClass, LinePointGroup, PlanePointGroup};
+    // A point group takes no point modulo a lattice: the distance to the origin o is the largest
+    // coordinate, to a line or a plane through it the largest amount a coordinate moves onto it.
+    let zero = Rational::ZERO;
+    // m (x ↦ −x): 3/10 from the origin.
+    let m = by_symbol(LinePointGroup::M.default_setting(), [r(3, 10)]);
+    assert_eq!(
+        m,
+        [
+            ("1".into(), zero, Vector::new([r(3, 10)])),
+            ("m".into(), r(3, 10), Vector::new([zero])),
+        ]
+    );
+    // 4mm at 1/10,1/3: the line x,x 7/60 away at 13/60,13/60, the line 0,y 1/10 away.
+    let p = by_symbol(PlanePointGroup::_4Mm.default_setting(), [r(1, 10), r(1, 3)]);
+    assert_eq!(
+        p,
+        [
+            ("1".into(), zero, Vector::new([r(1, 10), r(1, 3)])),
+            ("..m".into(), r(7, 60), Vector::new([r(13, 60), r(13, 60)])),
+            (".m.".into(), r(1, 10), Vector::new([zero, r(1, 3)])),
+            ("4mm".into(), r(1, 3), Vector::new([zero, zero])),
+        ]
+    );
+    // mmm at 1/10,1/5,1/3: each plane the coordinate it fixes away, each axis the larger of the
+    // two it fixes, the origin the largest.
+    let q = [r(1, 10), r(1, 5), r(1, 3)];
+    let mmm = by_symbol(CrystalClass::Mmm.default_setting(), q);
+    let expected = [
+        ("1", zero, q),
+        ("..m", r(1, 3), [q[0], q[1], zero]),
+        (".m.", r(1, 5), [q[0], zero, q[2]]),
+        ("m..", r(1, 10), [zero, q[1], q[2]]),
+        ("mm2", r(1, 5), [zero, zero, q[2]]),
+        ("m2m", r(1, 3), [zero, q[1], zero]),
+        ("2mm", r(1, 3), [q[0], zero, zero]),
+        ("mmm", r(1, 3), [zero; 3]),
+    ];
+    let expected: Vec<(String, Rational, Vector<Rational, 3>)> = expected
+        .into_iter()
+        .map(|(s, d, p)| (s.to_string(), d, Vector::new(p)))
+        .collect();
+    assert_eq!(mmm, expected);
 }

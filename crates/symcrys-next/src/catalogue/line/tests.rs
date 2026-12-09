@@ -187,25 +187,40 @@ fn the_reflection_is_described_as_m_along_the_line() {
 }
 
 #[test]
-fn a_point_group_of_one_dimension_has_one_wyckoff_position_of_the_order_of_the_group() {
-    // The directions ±[1]: one orbit, x alone under 1, x and x̄ under m, with the site symmetry 1;
-    // the fixed space of m is the origin, which is left out.
-    for (p, coordinates) in [
-        (LinePointGroup::_1, &["x"][..]),
-        (LinePointGroup::M, &["x", "-x"][..]),
-    ] {
-        let positions = p.default_setting().wyckoff_positions();
-        assert_eq!(positions.len(), 1, "{p}");
-        assert_eq!(positions[0].letter(), 'a');
-        assert_eq!(positions[0].multiplicity(), coordinates.len());
-        assert_eq!(positions[0].site_symmetry(), "1");
-        let written: Vec<String> = positions[0]
-            .coordinates()
+fn a_point_group_of_one_dimension_has_the_positions_of_its_points() {
+    // 1: the general position x alone, every point fixed; m (x ↦ −x): 2a 1 at x, x̄, and the
+    // origin, its only fixed point, the position o with the site symmetry m.
+    let rows = |p: LinePointGroup| -> Vec<(usize, char, String, Vec<String>)> {
+        p.default_setting()
+            .wyckoff_positions()
             .iter()
-            .map(ToString::to_string)
-            .collect();
-        assert_eq!(written, coordinates, "{p}");
-    }
+            .map(|position| {
+                (
+                    position.multiplicity(),
+                    position.letter(),
+                    position.site_symmetry().to_string(),
+                    position
+                        .coordinates()
+                        .iter()
+                        .map(ToString::to_string)
+                        .collect(),
+                )
+            })
+            .collect()
+    };
+    let row = |m, l, s: &str, c: &[&str]| {
+        (
+            m,
+            l,
+            s.to_string(),
+            c.iter().map(ToString::to_string).collect(),
+        )
+    };
+    assert_eq!(rows(LinePointGroup::_1), [row(1, 'a', "1", &["x"])]);
+    assert_eq!(
+        rows(LinePointGroup::M),
+        [row(2, 'a', "1", &["x", "-x"]), row(1, 'o', "m", &["0"])]
+    );
 }
 
 #[test]

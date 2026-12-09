@@ -1,9 +1,9 @@
-//! A Cartesian direction on a setting is decided as the lattice direction it is, exhaustively over
-//! every setting of the crystal classes and the magnetic point groups: a lattice direction [uvw]
-//! taken to Cartesian coordinates, B·[uvw], has the site symmetry, orbit and Wyckoff position of
-//! [uvw], and so has the direction moved by less than the tolerance; moved by more than the
-//! tolerance, on a setting of a crystal class, it has those that a caller's Cartesian group of the
-//! same operations gives. Where B·[uvw] is exact (a basis that is the identity, or a direction such
+//! A Cartesian direction under the Cartesian group of a setting (`Setting::cartesian_group`) is
+//! decided as the lattice direction it is, exhaustively over every setting of the crystal classes
+//! and the magnetic point groups: a lattice direction [uvw] taken to Cartesian coordinates,
+//! B·[uvw], has the site symmetry and orbit of [uvw], and so has the direction moved by less than
+//! the tolerance; moved by more than the tolerance, on a setting of a crystal class, it has those
+//! that a caller's Cartesian group of the same operations gives. Where B·[uvw] is exact (a basis that is the identity, or a direction such
 //! as the c axis), this holds at tolerances below every internal constant too; in hexagonal axes
 //! B·[uvw] is otherwise rounded, by about 10⁻¹⁶, and the tolerance must exceed the rounding.
 
@@ -66,7 +66,6 @@ fn a_lattice_direction_in_cartesian_coordinates_is_decided_as_the_lattice_direct
             let b = s.lattice_basis();
             for uvw in directions() {
                 let on = s.site_symmetry(Uvw(uvw)).unwrap();
-                let position = s.wyckoff_position(Uvw(uvw)).unwrap();
                 let orbit = s.orbit(Uvw(uvw)).unwrap();
                 let tolerances: &[f64] = if exact(&b, uvw) {
                     &[f64::MIN_POSITIVE, 1e-300, 1e-12, 1e-5, 1e-3]
@@ -78,10 +77,10 @@ fn a_lattice_direction_in_cartesian_coordinates_is_decided_as_the_lattice_direct
                     // On it, and moved by a tenth of the tolerance where that is a number.
                     for delta in [0.0, t / 10.0] {
                         let v = cartesian(&b, uvw, delta);
-                        let site = s.site_symmetry_with(v, tolerance).unwrap();
+                        let site = s.cartesian_group().site_symmetry(&v, tolerance).unwrap();
                         assert_eq!(site.operations, on.operations, "{c:?} {uvw:?} {t}");
                         assert_eq!(site.multiplicity, on.multiplicity);
-                        let cartesian_orbit = s.orbit_with(v, tolerance).unwrap();
+                        let cartesian_orbit = s.cartesian_group().orbit(&v, tolerance).unwrap();
                         assert_eq!(cartesian_orbit.len(), orbit.len());
                         for (entry, lattice) in cartesian_orbit.iter().zip(&orbit) {
                             assert_eq!(entry.operations, lattice.operations, "{c:?} {uvw:?}");
@@ -92,7 +91,6 @@ fn a_lattice_direction_in_cartesian_coordinates_is_decided_as_the_lattice_direct
                                 assert!(close(&entry.image, image), "{c:?} {uvw:?}");
                             }
                         }
-                        assert_eq!(s.wyckoff_position_with(v, tolerance).unwrap(), position);
                         compared += 1;
                     }
                 }
@@ -120,17 +118,18 @@ fn beyond_the_tolerance_a_setting_answers_as_a_caller_s_group_of_its_operations(
             for uvw in directions() {
                 for delta in [t / 10.0, 10.0 * t] {
                     let v = cartesian(&b, uvw, delta);
-                    let ours = s.site_symmetry_with(v, tolerance).unwrap();
+                    let ours = s.cartesian_group().site_symmetry(&v, tolerance).unwrap();
                     assert_eq!(ours, group.site_symmetry(&v, tolerance).unwrap(), "{c:?}");
                     assert_eq!(
-                        s.orbit_with(v, tolerance).unwrap(),
+                        s.cartesian_group().orbit(&v, tolerance).unwrap(),
                         group.orbit(&v, tolerance).unwrap()
                     );
                 }
                 // Ten times the tolerance off: the site symmetry is that of the direction off
                 // every element, a subgroup of that of [uvw].
                 let far = s
-                    .site_symmetry_with(cartesian(&b, uvw, 10.0 * t), tolerance)
+                    .cartesian_group()
+                    .site_symmetry(&cartesian(&b, uvw, 10.0 * t), tolerance)
                     .unwrap();
                 let on = s.site_symmetry(Uvw(uvw)).unwrap();
                 assert!(far.operations.iter().all(|i| on.operations.contains(i)));
@@ -148,17 +147,20 @@ fn a_magnetic_setting_decides_a_cartesian_direction_as_its_crystal_class() {
             let c = s.class_setting();
             for uvw in directions() {
                 let v = cartesian(&b, uvw, 0.0);
-                let ours = s.site_symmetry_with(v, tolerance).unwrap();
+                let ours = s.cartesian_group().site_symmetry(&v, tolerance).unwrap();
                 assert_eq!(
                     ours.operations,
                     s.site_symmetry(Uvw(uvw)).unwrap().operations
                 );
                 assert_eq!(
                     ours.direction,
-                    c.site_symmetry_with(v, tolerance).unwrap().direction
+                    c.cartesian_group()
+                        .site_symmetry(&v, tolerance)
+                        .unwrap()
+                        .direction
                 );
                 let orbit = s.orbit(Uvw(uvw)).unwrap();
-                let cartesian_orbit = s.orbit_with(v, tolerance).unwrap();
+                let cartesian_orbit = s.cartesian_group().orbit(&v, tolerance).unwrap();
                 assert_eq!(cartesian_orbit.len(), orbit.len());
                 for (entry, lattice) in cartesian_orbit.iter().zip(&orbit) {
                     assert_eq!(entry.operations, lattice.operations, "{g:?} {uvw:?}");
@@ -176,23 +178,26 @@ fn a_direction_beyond_the_tolerance_from_an_axis_keeps_the_mirror_it_lies_in() {
     let large = Tolerance::<Directions>::new(1e-4).unwrap();
     // Off the twofold axis along z by 2·10⁻⁵, in the mirror y = 0.
     assert_eq!(
-        mmm.site_symmetry_with(near, small)
+        mmm.cartesian_group()
+            .site_symmetry(&near, small)
             .unwrap()
             .operations
             .len(),
         2
     );
     assert_eq!(
-        mmm.site_symmetry_with(near, large)
+        mmm.cartesian_group()
+            .site_symmetry(&near, large)
             .unwrap()
             .operations
             .len(),
         4
     );
     assert_eq!(
-        mmm.wyckoff_position_with(near, large)
+        mmm.cartesian_group()
+            .site_symmetry(&near, large)
             .unwrap()
-            .multiplicity(),
+            .multiplicity,
         2
     );
 }
@@ -207,36 +212,36 @@ fn zero_and_non_finite_directions_are_refused_and_extreme_ones_decided() {
         [f64::INFINITY, 0.0, 0.0],
     ] {
         assert!(
-            mmm.site_symmetry_with(Vector::new(bad), small).is_err(),
+            mmm.cartesian_group()
+                .site_symmetry(&Vector::new(bad), small)
+                .is_err(),
             "{bad:?}"
         );
         assert!(
-            mmm.wyckoff_position_with(Vector::new(bad), small).is_err(),
+            mmm.cartesian_group()
+                .orbit(&Vector::new(bad), small)
+                .is_err(),
             "{bad:?}"
         );
-        assert!(mmm.orbit_with(Vector::new(bad), small).is_err(), "{bad:?}");
     }
     // 10²⁰⁰, f64::MAX, 10⁻²⁰⁰ and a subnormal along z: the twofold axis; a general direction
     // scaled by 10²⁰⁰ or 10⁻²⁰⁰ (a subnormal scale would round its components to zero): general.
     for scale in [1e200, f64::MAX, 1e-200, 5e-324] {
         let axis = mmm
-            .site_symmetry_with(Vector::new([0.0, 0.0, scale]), small)
+            .cartesian_group()
+            .site_symmetry(&Vector::new([0.0, 0.0, scale]), small)
             .unwrap();
         assert_eq!(axis.operations.len(), 4, "{scale}");
         assert_eq!(axis.direction, Vector::new([0.0, 0.0, 1.0]));
         let general = mmm
-            .site_symmetry_with(
-                Vector::new(OFF.map(|x| x * scale.clamp(1e-200, 1e200))),
+            .cartesian_group()
+            .site_symmetry(
+                &Vector::new(OFF.map(|x| x * scale.clamp(1e-200, 1e200))),
                 small,
             )
             .unwrap();
         assert!(general.general, "{scale}");
-        assert_eq!(
-            mmm.wyckoff_position_with(Vector::new([0.0, 0.0, scale]), small)
-                .unwrap()
-                .multiplicity(),
-            2
-        );
+        assert_eq!(axis.multiplicity, 2, "{scale}");
     }
 }
 
@@ -247,12 +252,14 @@ fn a_direction_far_from_an_axis_by_a_tiny_amount_is_not_set_onto_it() {
     let mmm = CrystalClass::Mmm.default_setting();
     let tiny = Tolerance::<Directions>::new(f64::MIN_POSITIVE).unwrap();
     let site = mmm
-        .site_symmetry_with(Vector::new([1e-200, 0.0, 1.0]), tiny)
+        .cartesian_group()
+        .site_symmetry(&Vector::new([1e-200, 0.0, 1.0]), tiny)
         .unwrap();
     assert_eq!((site.operations.len(), site.multiplicity), (2, 4));
     let large = Tolerance::<Directions>::new(1e-199).unwrap();
     let on = mmm
-        .site_symmetry_with(Vector::new([1e-200, 0.0, 1.0]), large)
+        .cartesian_group()
+        .site_symmetry(&Vector::new([1e-200, 0.0, 1.0]), large)
         .unwrap();
     assert_eq!((on.operations.len(), on.multiplicity), (4, 2));
 }

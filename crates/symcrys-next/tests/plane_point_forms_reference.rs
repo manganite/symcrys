@@ -3,7 +3,7 @@
 //! settings 1 and 2 of `3m`):
 //!
 //! - **Positions:** multiplicity, letter, oriented site-symmetry symbol and coordinate doublets,
-//!   general position first, without the point at the origin.
+//!   general position first, the origin `o` last where it is a position of its own.
 //! - **Forms:** per position the basic form and the limiting form, with the name of the edge form
 //!   and the first of the printed edges.
 //! - **Edges:** the printed edges of each form are the orbit of its first edge under the group.
@@ -108,10 +108,7 @@ fn every_plane_point_group_has_the_positions_ita_prints() {
     let (rows, _) = tables();
     let mut compared = 0;
     for headline in HEADLINES {
-        let printed: Vec<&Vec<String>> = rows
-            .iter()
-            .filter(|r| r[0] == headline && r[3] != "o")
-            .collect();
+        let printed: Vec<&Vec<String>> = rows.iter().filter(|r| r[0] == headline).collect();
         let got = setting(headline).wyckoff_positions();
         assert_eq!(got.len(), printed.len(), "{headline}");
         for (position, row) in got.iter().zip(printed) {
@@ -126,7 +123,7 @@ fn every_plane_point_group_has_the_positions_ita_prints() {
             compared += 1;
         }
     }
-    assert_eq!(compared, 20);
+    assert_eq!(compared, 29);
 }
 
 #[test]

@@ -61,9 +61,12 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
         // Directions and faces.
         "siteSymmetry" => site_symmetry(a(0), a(1), a(2)),
         "orbit" => orbit(a(0), a(1), a(2)),
-        "wyckoffPositions" => {
-            class_setting(a(0), a(1)).map(|s| s.wyckoff_positions().iter().map(wyckoff).collect())
-        }
+        "wyckoffPositions" => class_setting(a(0), a(1)).map(|s| {
+            s.wyckoff_positions()
+                .iter()
+                .map(|p| wyckoff(s, p))
+                .collect()
+        }),
         "wyckoffPosition" => wyckoff_position(a(0), a(1), a(2)),
         "crystalForms" => {
             class_setting(a(0), a(1)).map(|s| s.crystal_forms().iter().map(crystal_form).collect())
@@ -405,7 +408,7 @@ fn site_symmetry(k: &Value, input: &Value, options: &Value) -> Reply {
             l.face_normal(float(h.0)?)?.components(),
         ),
         DirectionInput::Cartesian(v) => {
-            let c = s.site_symmetry_with(Vector::new(v), t)?;
+            let c = s.cartesian_group().site_symmetry(&Vector::new(v), t)?;
             json!({
                 "operations": c.operations,
                 "direction": c.direction.components(),
@@ -437,24 +440,43 @@ fn orbit(k: &Value, input: &Value, options: &Value) -> Reply {
     }
 }
 
-fn wyckoff(p: &WyckoffPosition<3>) -> Value {
-    json!({
+/// A Wyckoff position of a setting as symcrys gives it: with the first face of the position, that
+/// of its basic crystal form; the origin `o`, a position of no face, without.
+fn wyckoff(s: Setting<CrystalClass>, p: &WyckoffPosition<3>) -> Value {
+    let mut v = json!({
         "letter": p.letter().to_string(),
         "multiplicity": p.multiplicity(),
         "siteSymmetry": p.site_symmetry(),
         "coordinates": p.coordinates().iter().map(ToString::to_string).collect::<Vec<_>>(),
-        "millerIndices": p.miller_indices().to_string(),
         "siteSymmetryOperations": p.site_symmetry_operations(),
-    })
+    });
+    if let Some(f) = s
+        .crystal_forms()
+        .iter()
+        .find(|f| f.letter() == p.letter() && f.is_basic())
+    {
+        v["millerIndices"] = json!(f.miller_indices().to_string());
+    }
+    v
 }
 
+/// The Wyckoff position of a lattice direction `[uvw]`: that of the point u,v,w, which a point
+/// group moves as it moves the direction. The crate answers no position of a face or of a
+/// Cartesian direction: the faces of a position are those of its crystal forms.
 fn wyckoff_position(k: &Value, input: &Value, options: &Value) -> Reply {
     let s = class_setting(k, options)?;
-    let t: Tolerance<Directions> = tolerance(options)?;
     match direction_input(input)? {
-        DirectionInput::Uvw(u) => Ok(wyckoff(s.wyckoff_position(u)?)),
-        DirectionInput::Hkl(h) => Ok(wyckoff(s.wyckoff_position(h)?)),
-        DirectionInput::Cartesian(v) => Ok(wyckoff(s.wyckoff_position_with(Vector::new(v), t)?)),
+        DirectionInput::Uvw(u) => {
+            let mut point = [Rational::ZERO; 3];
+            for (p, &x) in point.iter_mut().zip(&u.0) {
+                *p = Rational::integer(x)?;
+            }
+            let point = Vector::new(point);
+            Ok(wyckoff(s, s.wyckoff_position(point)?))
+        }
+        DirectionInput::Hkl(_) | DirectionInput::Cartesian(_) => Err(Answer::NotCompared(
+            super::NO_POSITION_OF_A_DIRECTION.into(),
+        )),
     }
 }
 

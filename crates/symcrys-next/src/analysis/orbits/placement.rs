@@ -6,9 +6,9 @@
 //! ([`nearest`]), so that the answer holds for the numbers given also where the matrices have
 //! large entries.
 
-use super::AffineOrbitEntry;
+use super::PointOrbitEntry;
 use super::caller::{Found, Site, exactly_at, orbit, overflow, sealed};
-use super::points::AffineSiteSymmetry;
+use super::points::PointSiteSymmetry;
 use crate::analysis::elements::fixed::FixedSet;
 use crate::analysis::nearest::{Measure, Near, lower_bound, nearest};
 use crate::error::{Error, Result};
@@ -17,14 +17,14 @@ use crate::group::translations::TranslationLattice;
 use crate::math::Vector;
 use crate::math::exact::{self, BigFraction};
 use crate::math::wide::BigInt;
-use crate::op::AffineOp;
+use crate::op::{NonMagnetic, SymOp, TranslationPart};
 use crate::tolerances::{Points, Tolerance};
 use std::cmp::Ordering;
 
 const OPERATION: &str = "site symmetry and orbit of a point in floating point";
 
 impl<const N: usize> sealed::Site<N> for Vector<f64, N> {
-    type Symmetry = AffineSiteSymmetry<N, Self>;
+    type Symmetry = PointSiteSymmetry<N, Self>;
 
     fn site_symmetry_in(
         self,
@@ -36,7 +36,7 @@ impl<const N: usize> sealed::Site<N> for Vector<f64, N> {
         let candidates = group.special_sets()?.iter().map(|(e, order)| (e, *order));
         let found = place(ops, candidates, &self, tolerance, lattice)?;
         let written = located_f64(ops, found, lattice)?;
-        Ok(AffineSiteSymmetry::new(
+        Ok(PointSiteSymmetry::new(
             written.point,
             ops.len(),
             written.operations,
@@ -48,7 +48,7 @@ impl<const N: usize> sealed::Site<N> for Vector<f64, N> {
         self,
         group: &AffineGroup<N>,
         tolerance: Tolerance<Points>,
-    ) -> Result<Vec<AffineOrbitEntry<Self>>> {
+    ) -> Result<Vec<PointOrbitEntry<Self>>> {
         let lattice = group.group().law().lattice();
         let candidates = group.special_sets()?.iter().map(|(e, order)| (e, *order));
         let found = place(
@@ -58,7 +58,8 @@ impl<const N: usize> sealed::Site<N> for Vector<f64, N> {
             tolerance,
             lattice,
         )?;
-        orbit(group.group(), &found, |x| Ok(to_f64(x, lattice)))
+        let g = group.group();
+        orbit(g.elements(), g, lattice, &found, |x| Ok(to_f64(x, lattice)))
     }
 }
 
@@ -72,8 +73,8 @@ impl<const N: usize> Site<N> for Vector<f64, N> {}
 /// # Errors
 ///
 /// [`Error::Overflow`] where a translation does not fit.
-pub(crate) fn located_f64<const N: usize>(
-    ops: &[AffineOp<N>],
+pub(crate) fn located_f64<const N: usize, W: TranslationPart<N>>(
+    ops: &[SymOp<N, NonMagnetic, W>],
     found: Found<N>,
     lattice: &TranslationLattice<N>,
 ) -> Result<Found<N, Vector<f64, N>>> {
@@ -209,8 +210,8 @@ pub(crate) fn cmp_near<const N: usize>(a: &Near<N>, b: &Near<N>) -> Ordering {
 ///
 /// [`Error::NotFinite`] for a coordinate that is not finite; [`Error::Overflow`] where a distance
 /// or a lattice translation of the site symmetry chosen does not fit.
-pub(crate) fn place<'a, const N: usize>(
-    ops: &[AffineOp<N>],
+pub(crate) fn place<'a, const N: usize, W: TranslationPart<N>>(
+    ops: &[SymOp<N, NonMagnetic, W>],
     candidates: impl Iterator<Item = (&'a FixedSet<N>, usize)>,
     p: &Vector<f64, N>,
     tolerance: Tolerance<Points>,
@@ -252,7 +253,7 @@ pub(crate) fn place<'a, const N: usize>(
     if order == 1 {
         let identity = ops
             .iter()
-            .position(|op| *op == AffineOp::identity())
+            .position(|op| *op == SymOp::identity())
             .expect("a group holds the identity");
         return Ok(Found {
             point: on,
@@ -274,7 +275,7 @@ impl<const N: usize> AffineGroup<N> {
         &self,
         point: Vector<f64, N>,
         tolerance: Tolerance<Points>,
-    ) -> Result<AffineSiteSymmetry<N, Vector<f64, N>>> {
+    ) -> Result<PointSiteSymmetry<N, Vector<f64, N>>> {
         sealed::Site::site_symmetry_in(point, self, tolerance)
     }
 
@@ -287,7 +288,7 @@ impl<const N: usize> AffineGroup<N> {
         &self,
         point: Vector<f64, N>,
         tolerance: Tolerance<Points>,
-    ) -> Result<Vec<AffineOrbitEntry<Vector<f64, N>>>> {
+    ) -> Result<Vec<PointOrbitEntry<Vector<f64, N>>>> {
         sealed::Site::orbit_in(point, self, tolerance)
     }
 }

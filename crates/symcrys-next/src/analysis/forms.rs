@@ -14,9 +14,9 @@ use std::convert::Infallible;
 
 use super::classification::order_of_angle;
 use super::elements::{elements, signature};
-use super::wyckoff::{
-    SMALL, WyckoffPosition, apply_to_face, face_rank, format_face, key, orbit, point_rank, rows,
-};
+use super::wyckoff::WyckoffPosition;
+use super::wyckoff::faces::{faced, format_face};
+use super::wyckoff::subspaces::{SMALL, apply_to_face, face_rank, key, orbit, point_rank, rows};
 use crate::catalogue::{
     Cache, CatalogueKey, CrystalClass, CrystalFormType, CrystalSystem, Dimension, Eigensymmetry,
     FormTypes, LatticeAxes, Setting,
@@ -691,10 +691,10 @@ impl Work {
     /// The letter of the position of the holohedry whose faces the space is in the orbit of.
     fn holohedry_letter(&self, space: &[[i64; 3]]) -> char {
         let spaces = orbit(&self.holohedry, space, apply_to_face);
-        self.holohedry_positions
-            .iter()
-            .find(|p| spaces.contains(&key(&face_span(p.miller_indices()))))
+        faced(self.holohedry_positions)
+            .find(|(_, face)| spaces.contains(&key(&face_span(face))))
             .expect("every face is in a position of the holohedry")
+            .0
             .letter()
     }
 
@@ -772,8 +772,9 @@ fn forms(setting: Setting<CrystalClass>, conventions: &Conventions) -> Box<[Crys
     let mut used: Vec<Basis> = Vec::new();
     let mut ordered = false;
     let mut out: Vec<CrystalForm<3>> = Vec::new();
-    for p in setting.wyckoff_positions() {
-        let f = key(&face_span(p.miller_indices())
+    // The origin `o` is no position of faces.
+    for (p, face) in faced(setting.wyckoff_positions()) {
+        let f = key(&face_span(&face)
             .iter()
             .map(|&h| work.to_work(h))
             .collect::<Vec<_>>());
@@ -788,7 +789,7 @@ fn forms(setting: Setting<CrystalClass>, conventions: &Conventions) -> Box<[Crys
             condition,
         };
         let basic = work.kinds(&f);
-        out.extend(basic.iter().map(|&k| form(true, k, *p.miller_indices())));
+        out.extend(basic.iter().map(|&k| form(true, k, face)));
         let mut limiting: Vec<(Basis, Kind)> = Vec::new();
         let mut seen: Vec<Basis> = Vec::new();
         for s in special_subspaces(&work, &f) {

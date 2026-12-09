@@ -47,6 +47,12 @@ pub fn not_compared() -> Answer {
     Answer::NotCompared("an input the layer does not read".into())
 }
 
+/// Why the Wyckoff position of a face (an edge) or a Cartesian direction is not compared: the
+/// Wyckoff positions of a point group are positions of points, whose faces are those of the
+/// crystal forms.
+pub const NO_POSITION_OF_A_DIRECTION: &str =
+    "a point group has Wyckoff positions of points, not of faces, edges or Cartesian directions";
+
 /// The answer of a call: a value, or every other answer.
 pub type Reply = Result<Value, Answer>;
 

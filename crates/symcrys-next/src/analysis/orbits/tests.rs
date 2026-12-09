@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::catalogue::{CatalogueKey, CrystalClass, MagneticPointGroup};
+use crate::math::Rational;
 
 #[test]
 fn the_orbit_and_the_site_symmetry_fit_together_for_every_setting() {
@@ -56,11 +57,12 @@ fn the_zero_vector_and_an_index_without_negation_are_refused() {
         s.orbit(Uvw([i64::MIN, 0, 0])),
         Err(Error::Overflow { .. })
     ));
-    // A component near the end of the range whose images fit, in the orbit and the Wyckoff
-    // position.
+    // A component near the end of the range whose images fit, in the orbit, and the point of
+    // such components in its Wyckoff position.
     let big = s.orbit(Uvw([i64::MAX, 0, 0])).unwrap();
     assert_eq!(big.len(), 6);
-    let hk0 = s.wyckoff_position(Uvw([i64::MAX, 1, 0])).unwrap();
+    let point = [i64::MAX, 1, 0].map(|x| Rational::integer(x).unwrap());
+    let hk0 = s.wyckoff_position(Vector::new(point)).unwrap();
     assert_eq!(hk0.letter(), 'd');
 }
 

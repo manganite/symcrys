@@ -16,6 +16,45 @@ pub const PROPERTY_ORDER: &str = "The named properties a group allows are listed
 /// crystal form, which [`differs_by_class_key`] recognises.
 pub const CLASS_KEY: &str = "The eigensymmetry of a kind of crystal form";
 
+/// The first words of the entry of `tests/pins/DEVIATIONS.md` on the origin as a Wyckoff position
+/// of a point group, which [`point_positions`] recognises.
+pub const ORIGIN: &str =
+    "The Wyckoff positions of a point group whose only fixed point is the origin";
+
+/// The first words of the entry of `tests/pins/DEVIATIONS.md` on the site-symmetry operations of a
+/// Wyckoff position of a point group, which [`point_positions`] recognises.
+pub const FIRST_POINT: &str = "The site-symmetry operations of a Wyckoff position of a point group";
+
+/// The entry of `tests/pins/DEVIATIONS.md` by which the Wyckoff positions of a point group, `got`,
+/// differ from the pinned ones: [`ORIGIN`] where the list ends with the origin `o`, multiplicity
+/// 1 at 0,0,0, beyond the pinned ones; [`FIRST_POINT`] where it does not and the site-symmetry
+/// operations of a position differ, as many; none where anything else differs.
+pub fn point_positions(got: &Value, pinned: &Value) -> Option<&'static str> {
+    let listed = |v: &Value| v.as_array().cloned().unwrap_or_else(|| vec![v.clone()]);
+    let (mut got, pinned) = (listed(got), listed(pinned));
+    let mut cited = FIRST_POINT;
+    if got.len() == pinned.len() + 1 {
+        let origin = got.pop()?;
+        let at_zero = origin["coordinates"].as_array().is_some_and(|c| {
+            c.len() == 1
+                && c[0]
+                    .as_str()
+                    .is_some_and(|x| x.split(',').all(|x| x == "0"))
+        });
+        if origin["letter"] != "o" || origin["multiplicity"] != 1 || !at_zero {
+            return None;
+        }
+        cited = ORIGIN;
+    }
+    let operations = |v: &Value| v["siteSymmetryOperations"].as_array().map(Vec::len);
+    (got.len() == pinned.len()
+        && got.iter().zip(&pinned).all(|(g, p)| {
+            let key = "siteSymmetryOperations";
+            compat::same(&without(g, key), &without(p, key)) && operations(g) == operations(p)
+        }))
+    .then_some(cited)
+}
+
 /// The pinned value of a constant as far as it is a result of the crate: the tensor properties
 /// without their descriptions in words, the kinds of crystal forms without their names. Every
 /// other value is a result as it stands.

@@ -3,9 +3,8 @@
 
 use super::sealed::{Of, Point as _};
 use crate::analysis::elements::fixed::tests::space_groups;
-use crate::analysis::wyckoff::affine::AffineConventions;
-use crate::analysis::wyckoff::affine::tests::{SYSTEMS, printed_special_positions};
-use crate::analysis::wyckoff::{SetOrder, Symbol};
+use crate::analysis::wyckoff::tests::{SYSTEMS, printed_special_positions};
+use crate::analysis::wyckoff::{Conventions, Letters, SetOrder, Symbol};
 use crate::catalogue::affine_group::AffineSetting;
 use crate::catalogue::{CatalogueKey, LineGroup, PlaneGroup};
 use crate::error::Error;
@@ -460,7 +459,11 @@ fn the_points_of_the_line_groups_have_the_positions_printed() {
 /// symbol, the coordinates of the (0,0,0)+ set). Made once for all tests.
 /// Each of four space groups: its heading, its setting, and its printed special positions (label,
 /// site symbol, coordinates).
-pub(crate) type SpaceGroupSettings = Vec<(String, Of<3>, Vec<(String, String, Vec<String>)>)>;
+pub(crate) type SpaceGroupSettings = Vec<(
+    String,
+    Of<3, Vector<Rational, 3>>,
+    Vec<(String, String, Vec<String>)>,
+)>;
 
 pub(crate) fn space_group_settings() -> SpaceGroupSettings {
     static MADE: OnceLock<SpaceGroupSettings> = OnceLock::new();
@@ -485,13 +488,14 @@ fn made() -> SpaceGroupSettings {
                 positions: OnceLock::new(),
                 asymmetric_unit: OnceLock::new(),
             }));
-            let of = Of::from_affine(affine, || AffineConventions {
+            let of = Of::from_affine(affine, || Conventions {
                 symbol: Symbol::Oriented {
                     rotation_point: false,
                     directions: system.symmetry_directions(false),
                     set_order: SetOrder::Kind,
                 },
-                first: &[],
+                letters: Letters::Rule,
+                first: Vec::new(),
             });
             (group.heading.clone(), of, printed)
         })

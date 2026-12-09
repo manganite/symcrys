@@ -39,6 +39,26 @@ which change only together with it.
   `crates/symcrys-next/tests/point_groups_baseline_pins.rs` and
   `crates/symcrys-next/src/tensor/tests.rs`.
 
+- The Wyckoff positions of a point group whose only fixed point is the origin end with the
+  origin as a position of its own, `o`, multiplicity 1 at 0,0,0 (0,0 in the plane), its site
+  symmetry the group (`docs/conventions.md`, "Wyckoff positions"); symcrys lists the positions of
+  directions and faces, which have no such position. The pins of `wyckoffPositions` that end with
+  it are 31 of the crystal classes and 9 of the plane point groups in `api.pins.json`, 31 of the
+  crystal classes in `point_groups_itc_baseline.pins.json`. Covered by
+  `crates/symcrys-next/tests/api_pins.rs`, `crates/symcrys-next/tests/point_groups_baseline_pins.rs`
+  and `crates/symcrys-next/src/analysis/wyckoff/point/tests.rs`.
+
+- The site-symmetry operations of a Wyckoff position of a point group are those that fix its
+  first point, the first of its coordinates, where symcrys gives those that fix its first face. In
+  the hexagonal family the two differ where the first face is not normal to the first point: `32`
+  b, x,0,0, the twofold rotation x−y,−y,−z for y,x,−z of the face (1 1 2̄ 0). In `api.pins.json`
+  14 pins of `wyckoffPositions` and 10 of `wyckoffPosition` of the crystal classes, 3 of
+  `wyckoffPositions` and 6 of `wyckoffPosition` of the plane point groups differ so, in
+  `point_groups_itc_baseline.pins.json` 14 of `wyckoffPositions`; those that also end with the
+  origin are counted there. Covered by `crates/symcrys-next/tests/api_pins.rs`,
+  `crates/symcrys-next/tests/point_groups_baseline_pins.rs` and
+  `crates/symcrys-next/src/analysis/wyckoff/point/tests.rs`.
+
 ## A caller's Cartesian operations
 
 - The empty list is the group of the identity: the site symmetry of a direction is `[0]`, and its

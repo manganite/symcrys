@@ -321,7 +321,8 @@ bounds and the default are the crate's.
   uses (site symmetry, orbits, identification, tensor forms). This treatment is the crate's:
   print knows exact operations only.
 - **Points** are compared per coordinate modulo the lattice ("Points in floating point"): of a
-  plane group modulo ℤ², of a frieze group x modulo 1 and y as it is.
+  plane group modulo ℤ², of a frieze group x modulo 1 and y as it is, of a point group as they
+  are.
 
 ## Metric of a cell
 
@@ -331,35 +332,15 @@ B·W·B⁻¹, so that neither the unit of the lengths nor the basis in which the
 this measure is the crate's. Where a basis is given with a group (the Wyckoff distances), every
 operation of the group must keep its metric in this measure.
 
-## Site symmetry and Wyckoff positions of the point groups
+## Site symmetry of Cartesian directions
 
-- **Wyckoff positions for directions** of the crystal classes as ITA Table 3.2.3.2 (pp. 745–769)
-  prints them, of the plane point groups as Table 3.2.3.1 (pp. 742–744) prints them (§ 3.2.1.2.2,
-  p. 722: the directions whose site symmetries are conjugate), computed by one rule for both: the
-  general position first, then the letters downwards. The point at the origin (letter o) is not a
-  direction and is left out.
-- **Letters** run by multiplicity, then by the number of free parameters. Print states no rule
-  beyond these (the letter "is merely a coding scheme", ITA § 2.1.3.11 (ii), p. 162;
-  § 3.2.1.2.3, p. 727); where they do not decide, the order is convention data of each family
-  (`LETTER_ORDER`; in the plane for 2mm, 4mm and 6mm).
-- **First representatives.** The first coordinates of a position (a triplet; a doublet in the
-  plane) are the element of its orbit first by the rule of the crate: by the reduced echelon form,
-  the smallest greatest coefficient, then the fewest negative coefficients, the fewest non-zero
-  ones, the earliest pivots, the greatest coefficients in reading order. The first face (an edge in
-  the plane) is the one the site symmetry of the first coordinates fixes; with hexagonal or
-  rhombohedral axes, of the faces of its orbit the one with the smallest greatest coefficient, then
-  the greatest coefficients in reading order. Where ITA prints another element, the choice is
-  convention data (`FIRST_POINT_EXCEPTIONS`, `FIRST_FACE_EXCEPTIONS`; none in the plane).
-- **Settings ITA does not print** (`2mm`, `m2m`, monoclinic unique axis a) have the positions of
-  the setting they are derived from carried into their frame, each with the letter it has there,
-  a rule of the crate.
-- **A Cartesian direction** within a tolerance lies on the most special symmetry element of the
-  group nearer to it than the tolerance (the fixed space of the most operations: a rotation axis,
-  a mirror plane, the whole space), of equally special ones the nearest; its site symmetry and
-  orbit are those of the direction set onto it, and its Wyckoff position is the one whose site
-  symmetry is conjugate to it. This rule is the crate's: print knows directions only as exact
-  ones; a direction within the tolerance of several elements gets one answer, the greatest site
-  symmetry the tolerance admits.
+- **A Cartesian direction** within a tolerance, under the Cartesian group of a setting of a point
+  group or a caller's, lies on the most special symmetry element of the group nearer to it than
+  the tolerance (the fixed space of the most operations: a rotation axis, a mirror plane, the
+  whole space), of equally special ones the nearest; its site symmetry and orbit are those of the
+  direction set onto it. This rule is the crate's: print knows directions only as exact ones; a
+  direction within the tolerance of several elements gets one answer, the greatest site symmetry
+  the tolerance admits.
 
 ## Crystal forms
 
@@ -378,6 +359,12 @@ operation of the group must keep its metric in this measure.
   ITA departs from it (32: the trigonal dipyramid before the rhombohedron) and where ITA prints
   another first face of a limiting form than the rule of the first faces gives (32, 3m and -3m with
   rhombohedral axes), the choice is convention data (`LIMITING_ORDER`, `FIRST_LIMITING_FACES`).
+- **First faces.** The basic form of a position lies on its first face (an edge in the plane): the
+  face the site symmetry of the first coordinates of the position fixes; with hexagonal or
+  rhombohedral axes, of the faces of its orbit the one with the smallest greatest coefficient, then
+  the greatest coefficients in reading order. Where ITA prints another face of the orbit, the
+  choice is convention data (`FIRST_FACE_EXCEPTIONS`; none in the plane). The origin `o` is no
+  position of faces.
 - **Edge forms of the plane point groups** as ITA Table 3.2.3.1 (pp. 742–744) prints them: by
   Wyckoff position, the basic form on its first edge, then a limiting form where there is one;
   the first edge of a limiting form is, of its edges with h ≥ 0 and k ≥ 0, the one with the
@@ -403,28 +390,45 @@ operation of the group must keep its metric in this measure.
   axes exchanged, the quarter turn (a′, b′) = (b, −a), and p the least origin in [0, 1)², by x,
   then by y, of those that P admits. The choice of P and p is the crate's.
 
-## Wyckoff positions of the groups with translations
+## Wyckoff positions
 
-One rule in every dimension and for every rank of the lattice; a family whose letters or first
-representatives it does not give brings them as convention data.
+One rule in every dimension and for every rank of the lattice, the point groups (rank 0, the
+lattice {0}) included: the Wyckoff positions are positions of points. A family whose letters or
+first representatives the rule does not give brings them as convention data. The point groups are
+those of ITA Table 3.2.3.2 (pp. 745–769) for the crystal classes and Table 3.2.3.1 (pp. 742–744)
+for the plane point groups; their faces and edges are a question of the crystal forms ("Crystal
+forms").
 
 - **Special positions** are the orbits of the flats F = Fix(Stab F) modulo the lattice: the sets of
   points fixed by a site group, found by intersecting, from the whole space on, a flat with the
   points an operation fixes with a lattice translation. The multiplicity is the order of the
   group, the centring included, over that of the site symmetry (ITA § 1.4.4.2, p. 63).
+- **The origin of a point group** whose only fixed point it is (the fixed space of the whole group
+  is {0}) is a position of its own, `o`, last: multiplicity 1, the site symmetry of the group, the
+  coordinates 0,0,0 (0,0 in the plane, 0 on the line), as ITA Tables 3.2.3.1 and 3.2.3.2 print
+  it. In a polar group the origin lies in the position of the fixed points of the group (`4mm` a,
+  0,0,z), which has no letter of its own.
 - **Letters** run by multiplicity (ITA § 1.4.4.2, p. 63), then by dimension, then by a key: of a
   point position the point of its orbit lowest compared from the first coordinate (periodic
   coordinates in [0, 1)); of a flat position the least key of its flats: its pivots (the
   coordinates its parameters are named after), the number of non-zero components of its
   directions, their largest magnitude, their number of minus signs, and its constants at the
   coordinates that are no pivot, written as below. ITA states no rule beyond the multiplicity (its
-  letters follow the order of its data file, § 2.1.4, p. 173); this rule, the crate's, gives the
-  letters of the line, frieze and plane groups. The letters are `a` to `z`, then `α` (Pmmm 8α,
-  ITA 2006 p. 263).
+  letters follow the order of its data file, § 2.1.4, p. 173; the letter "is merely a coding
+  scheme", § 2.1.3.11 (ii), p. 162; § 3.2.1.2.3, p. 727); this rule, the crate's, gives the
+  letters of the line, frieze and plane groups, of the plane point groups and of most crystal
+  classes. Where it departs from ITA Table 3.2.3.2 among positions of equal multiplicity and
+  dimension (`mmm`, `422`, `4mm`, `4/mmm`, `-6m2` in both settings, `6/mmm`), their oriented
+  symbols in letter order are convention data (`LETTER_ORDER`), all positions of such a tie or
+  none. The letters are `a` to `z`, then `α` (Pmmm 8α, ITA 2006 p. 263).
 - **First representatives.** Of a point position the point of the orbit lowest compared from the
   last coordinate, its periodic coordinates in (−1/2, 1/2]; of a flat position the flat of the
   least key. ITA typed its first representatives by hand (§ 2.1.4, p. 173); where it chose
-  otherwise, the family gives them as convention data.
+  otherwise, the family gives them as convention data (of the crystal classes
+  `FIRST_POINT_EXCEPTIONS`; none in the plane).
+- **Settings of a point group ITA does not print** (`2mm`, `m2m`, monoclinic unique axis a) have
+  the positions of the setting they are derived from carried into their frame, each with the
+  letter it has there, a rule of the crate.
 - **Coordinates.** A flat is written with each parameter named after its pivot, the first non-zero
   component of its direction in reduced echelon form, the constant 0 at each pivot (`x,x+1/2`,
   `1/2,y`, `x,2x,z`, `1/8,y,-y+1/4`); its other constants in [0, 1) in the periodic coordinates and
@@ -446,12 +450,13 @@ representatives it does not give brings them as convention data.
   (`references/itc/vol-a-2006-space-group-operations.md`). The cubic space-group tables follow
   neither order within a set (Pm3̄m 12h `mm2..`, 12i `m.m2`, p. 673): a family of three
   dimensions brings the order of its symbols as convention data, as it brings its letters.
-- **A point's position** is the one whose orbit holds the fixed set of its site group.
+- **A point's position** is the one whose orbit holds the fixed set of its site group. Its
+  site-symmetry operations are those that fix its first coordinates.
 
 ## Points in floating point
 
-In every dimension and for every rank of the lattice. A point is taken modulo the lattice: its
-periodic coordinates modulo 1, the others as they are.
+In every dimension and for every rank of the lattice, a point group (the lattice {0}) included. A
+point is taken modulo the lattice: its periodic coordinates modulo 1, the others as they are.
 
 - **The distance per coordinate** of a point to a set of points is the least, over the points of
   the set and of its lattice translates, of the largest coordinate difference in the lattice basis:
@@ -470,7 +475,7 @@ periodic coordinates modulo 1, the others as they are.
   coordinates, and of those the one whose point is least, modulo the lattice, compared from the
   first coordinate on; its site symmetry and orbit are those of the point set there, so that the
   three answers agree. The candidates are the fixed sets of the site groups modulo the lattice, as
-  "Wyckoff positions of the groups with translations" finds them, intersections of elements
+  "Wyckoff positions" finds them, intersections of elements
   included (a centre on a mirror plane, the point where axes meet). A caller's group sets the point
   onto the fixed set of one of its site groups by the same rule. The tie rule is the crate's; print
   does not settle it.
@@ -547,15 +552,15 @@ for any of them"): the families have none, and their lattice letter is `p`.
   crate writes `m` and `pm`.
 - **Properties.** `m` (≡ `-1`, ITA § 2.1.3.16) is centrosymmetric and the Laue class of both point
   groups; `1` is polar and enantiomorphic.
-- **Wyckoff positions of the point groups** are those of the directions ±[1]: one position, `a`,
-  with the site symmetry `1` and the multiplicity of the order of the group; the point at the
-  origin is left out, as in two and three dimensions. Print lists none for these groups: the
-  positions follow the rule of two and three dimensions, a rule of the crate.
+- **Wyckoff positions of the point groups** are positions of points, by the rule of "Wyckoff
+  positions": of `1` the general position `a`, `x`; of `m` the general position 2a `1` at `x`,
+  `-x` and the origin 1o `m` at `0`. Print lists none for these groups: the positions follow the
+  rule of two and three dimensions, a rule of the crate.
 - **Points of the line groups.** A point is taken modulo ℤa, x modulo 1. Its site symmetry and
   orbit are those of the operations of the group: in `pm` the points 0 and 1/2 have the site
   symmetry `m` and multiplicity 1, every other point the site symmetry `1` and multiplicity 2
   (Litvin, Table 3-1D: positions 1a, 1b, 2c). The Wyckoff positions follow the rule of "Wyckoff
-  positions of the groups with translations", which gives these letters: `pm` 1a `m` at `0`, 1b
+  positions", which gives these letters: `pm` 1a `m` at `0`, 1b
   `m` at `1/2`, 2c `1` at `x`, `-x`; `p1` 1a `1` at `x`.
 
 ## Tensors

@@ -82,13 +82,19 @@ fn the_first_edge_is_the_one_with_the_greatest_h_of_those_with_h_and_k_not_negat
 }
 
 #[test]
-fn the_zero_vector_has_no_wyckoff_position() {
+fn the_zero_vector_is_no_direction_and_the_origin_is_a_point() {
     use crate::error::Error;
     use crate::lattice::{Hkl, Uvw};
+    use crate::math::{Rational, Vector};
     for &group in PlanePointGroup::ALL {
         let s = group.default_setting();
         let zero = |r: crate::error::Result<()>| matches!(r, Err(Error::ZeroVector { .. }));
-        assert!(zero(s.wyckoff_position(Uvw([0, 0])).map(|_| ())));
-        assert!(zero(s.wyckoff_position(Hkl([0, 0])).map(|_| ())));
+        assert!(zero(s.site_symmetry(Uvw([0, 0])).map(|_| ())));
+        assert!(zero(s.site_symmetry(Hkl([0, 0])).map(|_| ())));
+        // The origin is a point: of the position o where it is the only fixed point.
+        let origin = s
+            .wyckoff_position(Vector::new([Rational::ZERO; 2]))
+            .unwrap();
+        assert_eq!(origin.multiplicity(), 1, "{group:?}");
     }
 }
