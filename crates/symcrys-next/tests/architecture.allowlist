@@ -180,7 +180,7 @@ fixed-dimension catalogue/point.rs permanent the crystal classes, a family of th
     let mut generators: Vec<Box<[PointOp<3>]>> = Vec::with_capacity(data.len());
     fn operation(w: Matrix<i64, 3>) -> PointOp<3> {
 
-fixed-dimension catalogue/point/cartesian.rs permanent the crystal classes, a family of three dimensions: what they give the Cartesian site symmetry, orbits and Wyckoff positions of their settings
+fixed-dimension catalogue/point/cartesian.rs permanent the crystal classes, a family of three dimensions: what they give the Cartesian site symmetry and orbits of their settings
     static GROUPS: Cache<CrystalClass, Box<[CartesianGroup<3, NonMagnetic>]>> = Cache::new();
     impl CartesianFamily<3, NonMagnetic> for CrystalClass {
     fn cartesian_operations_of(setting: Setting<Self>) -> &'static [CartesianOp<3, NonMagnetic>] {
