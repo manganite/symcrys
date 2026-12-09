@@ -3,18 +3,12 @@
 //! (GUIDE.md §3).
 
 use super::{PlaneCrystalSystem, PlaneGroup, PlanePointGroup};
-use crate::analysis::wyckoff::{Conventions, Family, Frame, SetOrder, Symbol, WyckoffPosition};
+use crate::analysis::wyckoff::{
+    Family, Frame, PointConventions, SetOrder, Symbol, WyckoffPosition,
+};
 use crate::catalogue::{Cache, Setting};
 use crate::group::{Group, PointLaw};
 use crate::op::NonMagnetic;
-
-/// The order of the Wyckoff letters among positions of equal multiplicity and dimension: the
-/// oriented site-symmetry symbols of those positions in letter order.
-const LETTER_ORDER: &[(PlanePointGroup, usize, &[&str])] = &[
-    (PlanePointGroup::_2Mm, 1, &["..m", ".m."]),
-    (PlanePointGroup::_4Mm, 1, &[".m.", "..m"]),
-    (PlanePointGroup::_6Mm, 1, &["..m", ".m."]),
-];
 
 static POSITIONS: Cache<PlanePointGroup, Box<[Box<[WyckoffPosition<2>]>]>> = Cache::new();
 
@@ -34,8 +28,8 @@ impl Family<2> for PlanePointGroup {
         }
     }
 
-    fn conventions() -> Conventions<Self> {
-        Conventions::new(LETTER_ORDER, &[], &[])
+    fn conventions() -> PointConventions<Self> {
+        PointConventions::new(&[], &[], &[])
     }
 
     fn group(setting: Setting<Self>) -> &'static Group<PointLaw<2, NonMagnetic>> {

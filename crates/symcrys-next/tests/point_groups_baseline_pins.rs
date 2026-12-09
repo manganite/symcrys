@@ -11,9 +11,11 @@ use std::collections::BTreeMap;
 use common::baseline::{
     CLASSES, MAGNETIC, Replay, call, id_list, magnetic_keys, setting_name, value,
 };
-use common::compat::Answer;
-use common::results::{CLASS_KEY, PROPERTY_ORDER};
+use common::compat::{Answer, NO_POSITION_OF_A_DIRECTION};
+use common::results::{CLASS_KEY, FIRST_POINT, ORIGIN, PROPERTY_ORDER};
 use serde_json::{Value, json};
+use symcrys_next::CatalogueKey;
+use symcrys_next::crystal_classes::CrystalClass;
 
 const FILE: &str = "point_groups_itc_baseline.pins.json";
 
@@ -483,12 +485,23 @@ fn every_point_group_pin_of_a_value_of_the_itc_baseline_agrees_or_is_listed() {
     }
     let counts = r.check(FILE);
     assert_eq!(counts.error, 16);
+    // The Wyckoff position of a Cartesian direction, of each setting of each class.
+    let settings: usize = CrystalClass::ALL.iter().map(|c| c.settings().len()).sum();
+    let directions = settings * (DIRECTIONS.len() + NEAR_DIRECTIONS.len());
     assert_eq!(
         counts.not_compared,
-        BTreeMap::from([(READING.to_string(), 2 * SEARCHED_SYMBOLS.len())])
+        BTreeMap::from([
+            (READING.to_string(), 2 * SEARCHED_SYMBOLS.len()),
+            (NO_POSITION_OF_A_DIRECTION.to_string(), directions),
+        ])
     );
     assert_eq!(
         counts.deviations,
-        BTreeMap::from([(CLASS_KEY, 1), (PROPERTY_ORDER, 142)])
+        BTreeMap::from([
+            (CLASS_KEY, 1),
+            (PROPERTY_ORDER, 142),
+            (ORIGIN, 31),
+            (FIRST_POINT, 4)
+        ])
     );
 }

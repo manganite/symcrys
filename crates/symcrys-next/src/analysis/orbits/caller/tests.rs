@@ -604,7 +604,10 @@ fn site_symmetry_and_orbit_modulo_lattices_of_every_rank() {
         crate::group::Group::from_elements(crate::group::AffineLaw::new(zero.clone()), &ops, 2)
             .unwrap();
     let found = exactly_at(&ops, half.clone(), &zero).unwrap();
-    let images = super::orbit(&group, &found, |x| exact::to_rationals(x, "test")).unwrap();
+    let images = super::orbit(group.elements(), &group, &zero, &found, |x| {
+        exact::to_rationals(x, "test")
+    })
+    .unwrap();
     assert_eq!(images.len(), 2);
     assert_eq!(images[1].image, [r(-1, 2), Rational::ZERO]);
 }

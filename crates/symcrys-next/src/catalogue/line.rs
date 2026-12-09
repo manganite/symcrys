@@ -23,8 +23,9 @@ use super::affine_group::{self, AffineGroupKey, AffineSetting};
 use super::point_group::{self, PointGroupKey, PointSetting, Properties, Requirement};
 use super::{Cache, CatalogueKey, Setting, sealed, select};
 use crate::analysis::descriptions::{DescriptionFamily, SettingDescriptions};
-use crate::analysis::wyckoff::affine::AffineConventions;
-use crate::analysis::wyckoff::{Conventions, Family, Frame, SetOrder, Symbol, WyckoffPosition};
+use crate::analysis::wyckoff::{
+    Conventions, Family, Frame, Letters, PointConventions, SetOrder, Symbol, WyckoffPosition,
+};
 use crate::analysis::{AsymmetricUnit, Inequality};
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
@@ -148,13 +149,14 @@ impl affine_group::sealed::Affine for LineGroup {
     fn wyckoff_conventions(
         _setting: Setting<Self>,
     ) -> <Self::Operation as affine_group::sealed::Operation>::Conventions {
-        AffineConventions {
+        Conventions {
             symbol: Symbol::Oriented {
                 rotation_point: false,
                 directions: symmetry_directions(),
                 set_order: SetOrder::Kind,
             },
-            first: &[],
+            letters: Letters::Rule,
+            first: Vec::new(),
         }
     }
 }
@@ -378,8 +380,8 @@ impl Family<1> for LinePointGroup {
         }
     }
 
-    fn conventions() -> Conventions<Self> {
-        Conventions::new(&[], &[], &[])
+    fn conventions() -> PointConventions<Self> {
+        PointConventions::new(&[], &[], &[])
     }
 
     fn group(setting: Setting<Self>) -> &'static Group<PointLaw<1, NonMagnetic>> {

@@ -1,42 +1,43 @@
-//! The distance of a point to every Wyckoff position of a group with translations, in every
-//! dimension and for every rank of the lattice (`docs/conventions.md`, "Points in floating
-//! point"), with the nearest point of each, decided exactly: per coordinate modulo the lattice, or
-//! Euclidean in the metric of a basis, whose square root is taken once at the end.
+//! The distance of a point to every Wyckoff position of a setting, in every dimension and for
+//! every rank of the lattice, the point groups (r = 0) included (`docs/conventions.md`, "Points in
+//! floating point"), with the nearest point of each, decided exactly: per coordinate modulo the
+//! lattice, or Euclidean in the metric of a basis, whose square root is taken once at the end.
 //!
 //! The point set of a position is the union of the fixed sets of its orbit, the centrings
 //! included, with all their lattice translates: points, lines or planes; the whole space for the
 //! general position.
 
-use super::AffineWyckoffPosition;
+use super::WyckoffPosition;
 use super::elements::fixed::FixedSet;
 use super::nearest::{Measure, Near};
 use super::orbits::placement::{below, cmp_near, exact_point, onto, to_f64};
+use super::orbits::points::PointsOf;
 use super::orbits::points::sealed::Of;
 use super::residual::ExactMetric;
-use crate::catalogue::affine_group::AffineGroupKey;
+use crate::catalogue::sealed::Operations;
 use crate::catalogue::{CatalogueKey, Setting};
 use crate::error::{Error, Result};
 use crate::lattice::Lattice;
 use crate::math::exact::{self, BigFraction};
 use crate::math::wide::BigInt;
 use crate::math::{Rational, Vector};
-use crate::op::AffineOp;
+use crate::op::TranslationPart;
 use crate::tolerances::{Metric, Tolerance};
 use std::cmp::Ordering;
 
 const OPERATION: &str = "Wyckoff distances";
 
-/// The distance of a point to one Wyckoff position of a group with translations, with the point
-/// of the position nearest to it. `N` is the dimension, `P` the kind of point, `D` that of the
+/// The distance of a point to one Wyckoff position of a setting, with the point of the position
+/// nearest to it. `N` is the dimension, `P` the kind of point, `D` that of the
 /// distance.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[must_use]
 pub struct WyckoffDistance<const N: usize, P, D> {
     /// The position, as [`wyckoff_positions`](Setting::wyckoff_positions) gives it.
-    pub position: &'static AffineWyckoffPosition<N>,
+    pub position: &'static WyckoffPosition<N>,
     /// The point of the position nearest to the given one, modulo the lattice: its periodic
-    /// coordinates in [0, 1), the others as they are.
+    /// coordinates in [0, 1), the others as they are (all of them for a point group).
     pub point: P,
     /// The distance of the given point to the position.
     pub distance: D,
@@ -93,8 +94,8 @@ struct Exact<const N: usize> {
 /// # Errors
 ///
 /// [`Error::Overflow`] where an image of a lattice vector under the normals of a set does not fit.
-fn distances<const N: usize>(
-    setting: Of<N>,
+fn distances<const N: usize, W: TranslationPart<N>>(
+    setting: Of<N, W>,
     q: &[BigFraction; N],
     measure: Measure<'_, N>,
 ) -> Result<Vec<Exact<N>>> {
@@ -103,9 +104,8 @@ fn distances<const N: usize>(
         .map(|index| {
             // The sets by their lower bound: one farther than the nearest point found is not
             // searched.
-            let mut sets: Vec<(BigFraction, &FixedSet<N>)> = setting
-                .positions()
-                .orbit(index)
+            let mut sets: Vec<(BigFraction, &FixedSet<N>)> = setting.wyckoff_positions()[index]
+                .orbit()
                 .iter()
                 .map(|set| (below(set, q, lattice, measure), set))
                 .collect();
@@ -153,20 +153,13 @@ fn finite(x: f64, zero: bool) -> Result<f64> {
 /// The point modulo the lattice as `f64`, each coordinate correctly rounded, a periodic one just
 /// below 1 rounded to 0; a coordinate that is not periodic and beyond the range of `f64` is
 /// refused.
-fn point_f64<const N: usize>(x: &[BigFraction; N], setting: Of<N>) -> Result<Vector<f64, N>> {
-    let point = to_f64(x, setting.translations());
-    if point.components().iter().all(|c| c.is_finite()) {
-        Ok(point)
-    } else {
-        Err(Error::OutOfRange {
-            operation: OPERATION,
-        })
-    }
+fn point_f64<const N: usize, W>(x: &[BigFraction; N], setting: Of<N, W>) -> Result<Vector<f64, N>> {
+    to_f64(x, setting.translations(), OPERATION)
 }
 
 /// The distances per coordinate of a point in floating point, as the nearest doubles.
-fn per_coordinate_f64<const N: usize>(
-    setting: Of<N>,
+fn per_coordinate_f64<const N: usize, W: TranslationPart<N>>(
+    setting: Of<N, W>,
     point: &Vector<f64, N>,
 ) -> Result<Vec<WyckoffDistance<N, Vector<f64, N>, f64>>> {
     let q = exact_point(point, setting.translations(), OPERATION)?;
@@ -196,6 +189,7 @@ fn times_power_of_two(x: &BigFraction, e: i32) -> BigFraction {
 pub(crate) mod sealed {
     use super::{Of, WyckoffDistance};
     use crate::error::Result;
+    use crate::op::TranslationPart;
 
     /// What the distances ask of a point; not part of the public interface.
     pub trait Measured<const N: usize>: Sized + Copy {
@@ -203,9 +197,9 @@ pub(crate) mod sealed {
         type Distance: Copy + PartialEq + PartialOrd + std::fmt::Debug;
 
         /// The distances per coordinate to the Wyckoff positions of a setting.
-        fn wyckoff_distances_in(
+        fn wyckoff_distances_in<W: TranslationPart<N>>(
             self,
-            setting: Of<N>,
+            setting: Of<N, W>,
         ) -> Result<Vec<WyckoffDistance<N, Self, Self::Distance>>>;
     }
 }
@@ -215,7 +209,10 @@ use sealed::Measured;
 impl<const N: usize> Measured<N> for Vector<f64, N> {
     type Distance = f64;
 
-    fn wyckoff_distances_in(self, setting: Of<N>) -> Result<Vec<WyckoffDistance<N, Self, f64>>> {
+    fn wyckoff_distances_in<W: TranslationPart<N>>(
+        self,
+        setting: Of<N, W>,
+    ) -> Result<Vec<WyckoffDistance<N, Self, f64>>> {
         per_coordinate_f64(setting, &self)
     }
 }
@@ -223,9 +220,9 @@ impl<const N: usize> Measured<N> for Vector<f64, N> {
 impl<const N: usize> Measured<N> for Vector<Rational, N> {
     type Distance = Rational;
 
-    fn wyckoff_distances_in(
+    fn wyckoff_distances_in<W: TranslationPart<N>>(
         self,
-        setting: Of<N>,
+        setting: Of<N, W>,
     ) -> Result<Vec<WyckoffDistance<N, Self, Rational>>> {
         let positions = setting.wyckoff_positions();
         let q = exact::components(setting.translations().reduce(&self)?.components());
@@ -244,8 +241,8 @@ impl<const N: usize> Measured<N> for Vector<Rational, N> {
 
 /// The distances of a point in floating point with the options: per coordinate without a basis,
 /// else Euclidean in its metric, once every operation of the group keeps it within the tolerance.
-fn distances_with<const N: usize>(
-    setting: Of<N>,
+fn distances_with<const N: usize, W: TranslationPart<N>>(
+    setting: Of<N, W>,
     point: Vector<f64, N>,
     options: &WyckoffDistanceOptions<N>,
 ) -> Result<Vec<WyckoffDistance<N, Vector<f64, N>, f64>>> {
@@ -278,9 +275,10 @@ fn distances_with<const N: usize>(
         .collect()
 }
 
-impl<K: CatalogueKey> Setting<K> {
-    /// The distance of a point to every Wyckoff position of a group with translations, in the
-    /// order of [`wyckoff_positions`](Self::wyckoff_positions), each with the nearest point of the
+impl<K: CatalogueKey + Operations> Setting<K> {
+    /// The distance of a point to every Wyckoff position of a setting of a group with translations
+    /// or of a point group without time reversal, in the order of
+    /// [`wyckoff_positions`](Self::wyckoff_positions), each with the nearest point of the
     /// position, measured per coordinate modulo the lattice as the site symmetry measures it: the
     /// largest amount by which a coordinate moves onto the position, the coordinates along which
     /// the lattice has no translations as they are (`docs/conventions.md`, "Points in floating
@@ -334,9 +332,9 @@ impl<K: CatalogueKey> Setting<K> {
         point: P,
     ) -> Result<Vec<WyckoffDistance<N, P, P::Distance>>>
     where
-        K: AffineGroupKey<Operation = AffineOp<N>>,
+        K::Operation: PointsOf<K, N>,
     {
-        point.wyckoff_distances_in(Of::from_setting(self))
+        point.wyckoff_distances_in(<K::Operation as PointsOf<K, N>>::of(self))
     }
 
     /// The distance of a point to every Wyckoff position, as
@@ -385,9 +383,9 @@ impl<K: CatalogueKey> Setting<K> {
         options: &WyckoffDistanceOptions<N>,
     ) -> Result<Vec<WyckoffDistance<N, Vector<f64, N>, f64>>>
     where
-        K: AffineGroupKey<Operation = AffineOp<N>>,
+        K::Operation: PointsOf<K, N>,
     {
-        distances_with(Of::from_setting(self), point, options)
+        distances_with(<K::Operation as PointsOf<K, N>>::of(self), point, options)
     }
 }
 

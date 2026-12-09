@@ -18,7 +18,8 @@
 use super::CrystalForm;
 use crate::analysis::classification::classify;
 use crate::analysis::orbits;
-use crate::analysis::wyckoff::{WyckoffPosition, format_face};
+use crate::analysis::wyckoff::WyckoffPosition;
+use crate::analysis::wyckoff::faces::{faced, format_face, with_values};
 use crate::catalogue::{Cache, PlaneCrystalFormType, PlaneCrystalSystem, PlanePointGroup, Setting};
 use crate::lattice::Hkl;
 use crate::lattice::indices::SymbolicIndices;
@@ -113,10 +114,11 @@ fn forms(setting: Setting<PlanePointGroup>) -> Box<[CrystalForm<2>]> {
     let system = setting.key().crystal_system();
     let holohedry = system.holohedry().default_setting().operations();
     let hexagonal = system == PlaneCrystalSystem::Hexagonal;
-    let positions = setting.wyckoff_positions();
-    let general = &positions[0];
+    // The origin `o` is no position of edges.
+    let positions: Vec<_> = faced(setting.wyckoff_positions()).collect();
+    let (general, general_face) = positions[0];
     let general_type = form_type(ops, holohedry, GENERAL_EDGE);
-    let mut forms = vec![form(general, true, general_type, *general.miller_indices())];
+    let mut forms = vec![form(general, true, general_type, general_face)];
     // Limiting forms: one per orbit of the candidate edges fixed by a mirror of the lattice only.
     let mut seen: Vec<[i64; 2]> = Vec::new();
     for e in candidate_edges() {
@@ -135,15 +137,15 @@ fn forms(setting: Setting<PlanePointGroup>) -> Box<[CrystalForm<2>]> {
             forms.push(form(general, false, kind, indices));
         }
     }
-    for position in &positions[1..] {
-        let edge = position.first_face();
+    for &(position, face) in &positions[1..] {
+        let edge = with_values(&face);
         let kind = form_type(ops, holohedry, edge);
         assert_eq!(
             kind.edges(),
             position.multiplicity(),
             "the form of the first edge of a position has its multiplicity"
         );
-        forms.push(form(position, true, kind, *position.miller_indices()));
+        forms.push(form(position, true, kind, face));
     }
     forms.into()
 }

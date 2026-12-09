@@ -47,6 +47,13 @@ impl<const N: usize> TranslationLattice<N> {
         })
     }
 
+    /// The lattice {0} of rank 0, of the point groups, for the analyses that hold a lattice for
+    /// as long as the program runs.
+    pub(crate) const ZERO: &'static Self = &Self {
+        basis: Vec::new(),
+        pivots: Vec::new(),
+    };
+
     /// The lattice {0} of rank 0, of the point groups.
     pub(crate) fn zero() -> Self {
         assert_small::<N>();

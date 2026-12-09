@@ -264,7 +264,7 @@ fn site_symmetry(k: &Value, input: &Value, options: &Value) -> Reply {
             l.face_normal(float(h.0)?)?.components(),
         ),
         DirectionInput::Cartesian(v) => {
-            let c = s.site_symmetry_with(Vector::new(v), t)?;
+            let c = s.cartesian_group().site_symmetry(&Vector::new(v), t)?;
             json!({
                 "operations": c.operations,
                 "direction": c.direction.components(),

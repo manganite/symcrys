@@ -18,7 +18,9 @@ use serde_json::Value;
 
 use super::compat::{self, Answer};
 use super::pins::pin_file;
-use super::results::{CLASS_KEY, PROPERTY_ORDER, differs_by_class_key, reordered, result_part};
+use super::results::{
+    CLASS_KEY, PROPERTY_ORDER, differs_by_class_key, point_positions, reordered, result_part,
+};
 
 /// The entry points of symcrys.
 pub const CLASSES: &str = "symcrys";
@@ -230,6 +232,8 @@ fn verdict(replayed: &Replayed, pinned: &Value) -> Verdict {
         Verdict::Deviation(CLASS_KEY)
     } else if reordered(&got, pinned) {
         Verdict::Deviation(PROPERTY_ORDER)
+    } else if let Some(entry) = point_positions(&got, pinned) {
+        Verdict::Deviation(entry)
     } else {
         Verdict::Disagree(got.to_string())
     }

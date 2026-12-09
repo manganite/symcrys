@@ -14,7 +14,8 @@ use std::fmt::Write;
 use common::compat::{self, Answer};
 use common::pins::{ApiPin, Outcome, api_pins};
 use common::results::{
-    CLASS_KEY, PROPERTY_ORDER, differs_by_class_key, reordered, result_part, without,
+    CLASS_KEY, PROPERTY_ORDER, differs_by_class_key, point_positions, reordered, result_part,
+    without,
 };
 use serde_json::{Value, json};
 
@@ -158,6 +159,17 @@ const REORDERED: [(&str, &str, usize); 4] = [
     ("symcrys/magnetic", "allowedPropertiesOf", 3),
 ];
 
+/// The exports of the Wyckoff positions of the point groups, positions of points, with the number
+/// of pins whose result differs from the pinned one as [`point_positions`] allows: by the origin
+/// `o` last, or by the site-symmetry operations of a special position, those of its first point;
+/// every other pin of these exports agrees.
+const POINT_POSITIONS: [(&str, &str, usize); 4] = [
+    ("symcrys", "wyckoffPosition", 10),
+    ("symcrys", "wyckoffPositions", 35),
+    ("symcrys/plane", "wyckoffPosition", 6),
+    ("symcrys/plane", "wyckoffPositions", 9),
+];
+
 /// The first words of the entries of `tests/pins/DEVIATIONS.md` that [`PIN_DEVIATIONS`] cites.
 const ON_THE_LINE: &str = "A point within rounding of the tolerance from a symmetry element";
 /// See [`ON_THE_LINE`].
@@ -166,8 +178,12 @@ const TIE: &str = "Of points of a Wyckoff position equally near";
 const SETTING_11M: &str = "The plane point group `m` has a second setting";
 
 /// The pins with a value whose input the crate refuses or the layer does not read, by entry point
-/// and export.
-const NOT_COMPARED: [(&str, &str, usize); 0] = [];
+/// and export: the Wyckoff position of a face (an edge) or a Cartesian direction, which the crate
+/// does not answer, the Wyckoff positions of a point group being positions of points.
+const NOT_COMPARED: [(&str, &str, usize); 2] = [
+    ("symcrys", "wyckoffPosition", 100),
+    ("symcrys/plane", "wyckoffPosition", 33),
+];
 
 /// The pins of one export.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -271,6 +287,12 @@ fn verdict(pin: &ApiPin, pinned: &Value, answer: Answer) -> Verdict {
     if listed && reordered(&got, &pinned) {
         return Verdict::Deviation(PROPERTY_ORDER);
     }
+    let positions = POINT_POSITIONS
+        .iter()
+        .any(|(entry, name, _)| *entry == pin.entry && *name == pin.name);
+    if let Some(entry) = point_positions(&got, &pinned).filter(|_| positions) {
+        return Verdict::Deviation(entry);
+    }
     let args = pin
         .args
         .as_ref()
@@ -279,6 +301,30 @@ fn verdict(pin: &ApiPin, pinned: &Value, answer: Answer) -> Verdict {
         "{} {} {args}\n  got:    {got}\n  pinned: {pinned}",
         pin.entry, pin.name
     ))
+}
+
+/// The deviations counted are those listed: one per pin of [`PIN_DEVIATIONS`], and per export of
+/// [`REORDERED`] and [`POINT_POSITIONS`] the number given.
+fn every_listed_deviation_is_a_pin(counts: &BTreeMap<(&str, &str), Counts>) {
+    let deviations: usize = counts.values().map(|c| c.deviation).sum();
+    let reordered: usize = REORDERED.iter().map(|(.., n)| n).sum();
+    let positions: usize = POINT_POSITIONS.iter().map(|(.., n)| n).sum();
+    assert_eq!(
+        deviations,
+        PIN_DEVIATIONS.len() + reordered + positions,
+        "every listed deviation is a pin"
+    );
+    for (entry, name, n) in REORDERED.into_iter().chain(POINT_POSITIONS) {
+        let single = PIN_DEVIATIONS
+            .iter()
+            .filter(|(e, x, ..)| *e == entry && *x == name)
+            .count();
+        assert_eq!(
+            counts[&(entry, name)].deviation,
+            n + single,
+            "{entry} {name}"
+        );
+    }
 }
 
 #[test]
@@ -356,16 +402,7 @@ fn every_pin_of_a_value_agrees_or_is_listed() {
         NOT_COMPARED,
         "{summary}\n{reasons:#?}"
     );
-    let deviations: usize = counts.values().map(|c| c.deviation).sum();
-    let reordered: usize = REORDERED.iter().map(|(.., n)| n).sum();
-    assert_eq!(
-        deviations,
-        PIN_DEVIATIONS.len() + reordered,
-        "every listed deviation is a pin"
-    );
-    for (entry, name, n) in REORDERED {
-        assert_eq!(counts[&(entry, name)].deviation, n, "{entry} {name}");
-    }
+    every_listed_deviation_is_a_pin(&counts);
     let recorded = common::read("tests/pins/DEVIATIONS.md");
     for entry in cited {
         assert!(

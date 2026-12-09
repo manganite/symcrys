@@ -567,5 +567,32 @@ impl<L: Law> Group<L> {
     }
 }
 
+/// The products of a group by the indices of its elements, whatever its law: what the orbits of
+/// points ask of a point group and of a group with translations alike.
+pub(crate) trait Products: Sync {
+    /// The number of elements.
+    fn order(&self) -> usize;
+
+    /// The index of `a · b`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Group::table`].
+    fn product(&self, a: u16, b: u16) -> Result<u16>;
+}
+
+impl<L: Law + Sync> Products for Group<L>
+where
+    L::Element: Sync + Send,
+{
+    fn order(&self) -> usize {
+        Group::order(self)
+    }
+
+    fn product(&self, a: u16, b: u16) -> Result<u16> {
+        Group::product(self, a, b)
+    }
+}
+
 #[cfg(test)]
 mod tests;

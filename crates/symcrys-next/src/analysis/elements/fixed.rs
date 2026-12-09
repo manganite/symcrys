@@ -24,7 +24,7 @@ use crate::math::exact::{self, BigFraction, Equation};
 use crate::math::normal_form::{hermite, nullspace, relations};
 use crate::math::wide::BigInt;
 use crate::math::{Matrix, Rational, Vector};
-use crate::op::{AffineOp, NonMagnetic};
+use crate::op::{AffineOp, NonMagnetic, SymOp, TranslationPart};
 
 const OPERATION: &str = "fixed set of an operation";
 
@@ -416,7 +416,11 @@ impl<const N: usize> FixedSet<N> {
     /// # Errors
     ///
     /// [`Error::Overflow`](crate::Error::Overflow) where the image does not fit.
-    pub(crate) fn image(&self, op: &AffineOp<N>, lattice: &TranslationLattice<N>) -> Result<Self> {
+    pub(crate) fn image<W: TranslationPart<N>>(
+        &self,
+        op: &SymOp<N, NonMagnetic, W>,
+        lattice: &TranslationLattice<N>,
+    ) -> Result<Self> {
         let point = image(
             op,
             &exact::components(self.location.constant.components()),
@@ -440,9 +444,9 @@ impl<const N: usize> FixedSet<N> {
     /// # Errors
     ///
     /// [`Error::Overflow`](crate::Error::Overflow) where the lattice translation does not fit.
-    pub(crate) fn is_fixed_by(
+    pub(crate) fn is_fixed_by<W: TranslationPart<N>>(
         &self,
-        op: &AffineOp<N>,
+        op: &SymOp<N, NonMagnetic, W>,
         lattice: &TranslationLattice<N>,
     ) -> Result<bool> {
         for d in self.directions() {
@@ -492,9 +496,9 @@ impl<const N: usize> FixedSet<N> {
     ///
     /// Where the classes are infinitely many, which no lattice of the catalogue, spanned by basis
     /// vectors of the coordinate system and kept by the operations, gives.
-    pub(crate) fn fixed_by(
+    pub(crate) fn fixed_by<W: TranslationPart<N>>(
         &self,
-        op: &AffineOp<N>,
+        op: &SymOp<N, NonMagnetic, W>,
         lattice: &TranslationLattice<N>,
     ) -> Result<Vec<Self>> {
         let w = op.linear_part().rows();
@@ -520,7 +524,7 @@ impl<const N: usize> FixedSet<N> {
         let normals = nullspace(&images);
         let normals_of_set = nullspace(&along);
         let c = self.location.constant;
-        let mut e = *op.translation_part().checked_sub(&c)?.components();
+        let mut e = *op.translation_vector().checked_sub(&c)?.components();
         for (i, ei) in e.iter_mut().enumerate() {
             for (k, &ck) in c.components().iter().enumerate() {
                 *ei = ei.checked_add(ck.checked_mul(Rational::integer(w[i][k])?)?)?;
@@ -600,9 +604,9 @@ impl<const N: usize> FixedSet<N> {
     /// The flats of the set fixed by an operation with the lattice translations t of `offsets`
     /// (in the `periodic` coordinates): the points of the set, cut out by the normals
     /// `normals_of_set`, with (I − W)·x = w − t.
-    fn flats(
+    fn flats<W: TranslationPart<N>>(
         &self,
-        op: &AffineOp<N>,
+        op: &SymOp<N, NonMagnetic, W>,
         offsets: &[Vec<i64>],
         periodic: &[usize],
         normals_of_set: &[[i64; N]],
@@ -621,7 +625,7 @@ impl<const N: usize> FixedSet<N> {
                 let row: [BigFraction; N] =
                     std::array::from_fn(|k| integer(i64::from(i == k) - wi[k]));
                 let ti = periodic.iter().position(|&j| j == i).map_or(0, |k| t[k]);
-                let value = op.translation_part()[i].checked_sub(Rational::integer(ti)?)?;
+                let value = op.translation_vector()[i].checked_sub(Rational::integer(ti)?)?;
                 system.push((row, BigFraction::of(value)));
             }
             let set = Self::solutions(system, lattice)?;
@@ -668,13 +672,13 @@ impl<const N: usize> FixedSet<N> {
 /// fix all of it, each new one with its orbit, given by `orbit`. A flat F so found is the fixed set
 /// of its site group: F = F′ ∩ Fix(W, w) for a flat F′ = Fix(Stab F′) found before, so that
 /// Stab F holds Stab F′ and (W, w), whose fixed sets meet in F (`docs/conventions.md`, "Wyckoff
-/// positions of the groups with translations").
+/// positions").
 ///
 /// # Errors
 ///
 /// The first error of [`FixedSet::fixed_by`] or of `orbit`.
-pub(crate) fn special_orbits<const N: usize>(
-    ops: &[AffineOp<N>],
+pub(crate) fn special_orbits<const N: usize, W: TranslationPart<N>>(
+    ops: &[SymOp<N, NonMagnetic, W>],
     lattice: &TranslationLattice<N>,
     mut orbit: impl FnMut(&FixedSet<N>) -> Result<Vec<FixedSet<N>>>,
 ) -> Result<Vec<Vec<FixedSet<N>>>> {
@@ -707,8 +711,8 @@ pub(crate) fn special_orbits<const N: usize>(
 ///
 /// [`Error::Overflow`](crate::Error::Overflow) where a flat, an image or a lattice translation
 /// does not fit.
-pub(crate) fn special_sets<const N: usize>(
-    ops: &[AffineOp<N>],
+pub(crate) fn special_sets<const N: usize, W: TranslationPart<N>>(
+    ops: &[SymOp<N, NonMagnetic, W>],
     lattice: &TranslationLattice<N>,
 ) -> Result<Vec<(FixedSet<N>, usize)>> {
     let orbits = special_orbits(ops, lattice, |e| {

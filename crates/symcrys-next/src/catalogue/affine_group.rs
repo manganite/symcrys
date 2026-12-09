@@ -5,7 +5,7 @@
 
 use super::point_group::{PointGroupKey, setting_with};
 use super::{CatalogueKey, Setting};
-use crate::analysis::wyckoff::affine::{AffineConventions, Positions};
+use crate::analysis::wyckoff::{Conventions, WyckoffPosition};
 use crate::analysis::{AffineOperationDescription, AsymmetricUnit, SymmetryElement};
 use crate::group::translations::TranslationLattice;
 use crate::group::{AffineLaw, Group, Law, PointGroupMap};
@@ -59,7 +59,7 @@ pub(crate) mod sealed {
 
 impl<const N: usize> sealed::Operation for AffineOp<N> {
     type Affine = AffineSetting<N>;
-    type Conventions = AffineConventions<N>;
+    type Conventions = Conventions<N>;
     type AsymmetricUnit = AsymmetricUnit<N>;
 }
 
@@ -138,7 +138,7 @@ pub struct AffineSetting<const N: usize> {
     /// The symmetry elements, computed on first use.
     pub(crate) elements: OnceLock<Box<[SymmetryElement<N>]>>,
     /// The Wyckoff positions, computed on first use.
-    pub(crate) positions: OnceLock<Positions<N>>,
+    pub(crate) positions: OnceLock<Box<[WyckoffPosition<N>]>>,
     /// The asymmetric unit, computed on first use.
     pub(crate) asymmetric_unit: OnceLock<AsymmetricUnit<N>>,
 }

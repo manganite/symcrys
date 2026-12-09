@@ -7,10 +7,10 @@ use serde_json::{Map, Value, json};
 use symcrys_next::plane_groups::PlaneGroup;
 use symcrys_next::plane_point_groups::{PlaneCellParameters, PlaneCrystalSystem, PlanePointGroup};
 use symcrys_next::{
-    AffineGroup, AffineOp, AffineOperationDescription, AffineOperationKind, AffineOrbitEntry,
-    AffineSiteSymmetry, AffineWyckoffPosition, CatalogueKey, CellAngle, CellParameter, CrystalForm,
-    Error, Hkl, Lattice, Matrix, Metric, NonMagnetic, OrbitEntry, PointGroupMap, PointOp, Points,
-    Rational, Setting, SiteSymmetry, SymmetryElement, SymmetryElementKind, Tolerance, Uvw, Vector,
+    AffineGroup, AffineOp, AffineOperationDescription, AffineOperationKind, CatalogueKey,
+    CellAngle, CellParameter, CrystalForm, Error, Hkl, Lattice, Matrix, Metric, NonMagnetic,
+    OrbitEntry, PointGroupMap, PointOp, PointOrbitEntry, PointSiteSymmetry, Points, Rational,
+    Setting, SiteSymmetry, SymmetryElement, SymmetryElementKind, Tolerance, Uvw, Vector,
     WyckoffDistance, WyckoffDistanceOptions, WyckoffPosition, residual_operations_of,
 };
 
@@ -410,7 +410,7 @@ fn describe_operations(k: &Value, options: &Value) -> Reply {
 
 // --- Wyckoff positions and forms -----------------------------------------------------------------
 
-fn affine_position(p: &AffineWyckoffPosition<2>) -> Value {
+fn affine_position(p: &WyckoffPosition<2>) -> Value {
     json!({
         "letter": p.letter().to_string(),
         "multiplicity": p.multiplicity(),
@@ -420,15 +420,18 @@ fn affine_position(p: &AffineWyckoffPosition<2>) -> Value {
     })
 }
 
-fn direction_position(p: &WyckoffPosition<2>) -> Value {
-    json!({
-        "letter": p.letter().to_string(),
-        "multiplicity": p.multiplicity(),
-        "siteSymmetry": p.site_symmetry(),
-        "coordinates": p.coordinates().iter().map(ToString::to_string).collect::<Vec<_>>(),
-        "millerIndices": p.miller_indices().to_string(),
-        "siteSymmetryOperations": p.site_symmetry_operations(),
-    })
+/// A Wyckoff position of a plane point group as symcrys gives it: with the first edge of the
+/// position, that of its basic form; the origin `o`, a position of no edge, without.
+fn point_group_position(s: Setting<PlanePointGroup>, p: &WyckoffPosition<2>) -> Value {
+    let mut v = affine_position(p);
+    if let Some(f) = s
+        .crystal_forms()
+        .iter()
+        .find(|f| f.letter() == p.letter() && f.is_basic())
+    {
+        v["millerIndices"] = json!(f.miller_indices().to_string());
+    }
+    v
 }
 
 fn wyckoff_positions(k: &Value, options: &Value) -> Reply {
@@ -438,11 +441,13 @@ fn wyckoff_positions(k: &Value, options: &Value) -> Reply {
             .iter()
             .map(affine_position)
             .collect(),
-        Key::Point(p) => point_setting(p, options)?
-            .wyckoff_positions()
-            .iter()
-            .map(direction_position)
-            .collect(),
+        Key::Point(p) => {
+            let s = point_setting(p, options)?;
+            s.wyckoff_positions()
+                .iter()
+                .map(|position| point_group_position(s, position))
+                .collect()
+        }
     })
 }
 
@@ -498,7 +503,7 @@ fn plane_point(v: &Value) -> Result<[f64; 2], Answer> {
     numbers::<2>(v).map_err(|_| not_compared())
 }
 
-fn point_site(s: &AffineSiteSymmetry<2, Vector<f64, 2>>) -> Value {
+fn point_site(s: &PointSiteSymmetry<2, Vector<f64, 2>>) -> Value {
     json!({
         "operations": s.operations,
         "point": s.point.components(),
@@ -515,7 +520,7 @@ fn direction_site(s: &SiteSymmetry) -> Value {
     })
 }
 
-fn point_orbit(orbit: &[AffineOrbitEntry<Vector<f64, 2>>]) -> Value {
+fn point_orbit(orbit: &[PointOrbitEntry<Vector<f64, 2>>]) -> Value {
     orbit
         .iter()
         .map(|e| json!({ "point": e.image.components(), "operations": e.operations }))
@@ -559,7 +564,11 @@ fn site(who: &str, k: &Value, input: &Value, options: &Value) -> Reply {
             match who {
                 "siteSymmetry" => direction_site(&s.site_symmetry(u)?),
                 "orbit" => vector_orbit(&s.orbit(u)?, "uv", |u| u.0),
-                _ => direction_position(s.wyckoff_position(u)?),
+                // The point u,v, which a point group moves as it moves the direction.
+                _ => {
+                    let point = Vector::new([Rational::integer(d[0])?, Rational::integer(d[1])?]);
+                    point_group_position(s, s.wyckoff_position(point)?)
+                }
             }
         }
         (Key::Point(p), SiteInput::Hk(d)) => {
@@ -568,7 +577,11 @@ fn site(who: &str, k: &Value, input: &Value, options: &Value) -> Reply {
             match who {
                 "siteSymmetry" => direction_site(&s.site_symmetry(h)?),
                 "orbit" => vector_orbit(&s.orbit(h)?, "hk", |h| h.0),
-                _ => direction_position(s.wyckoff_position(h)?),
+                _ => {
+                    return Err(Answer::NotCompared(
+                        super::NO_POSITION_OF_A_DIRECTION.into(),
+                    ));
+                }
             }
         }
         _ => return Err(not_compared()),

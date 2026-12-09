@@ -12,8 +12,7 @@ mod symbols;
 use super::affine_group::{self, AffineGroupKey, AffineSetting};
 use super::{Cache, CatalogueKey, PlaneCrystalSystem, PlanePointGroup, Setting, sealed, select};
 use crate::analysis::AsymmetricUnit;
-use crate::analysis::wyckoff::affine::AffineConventions;
-use crate::analysis::wyckoff::{SetOrder, Symbol};
+use crate::analysis::wyckoff::{Conventions, Letters, SetOrder, Symbol};
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
 use crate::math::{Matrix, Rational, Vector};
@@ -76,13 +75,14 @@ impl affine_group::sealed::Affine for FriezeGroup {
     fn wyckoff_conventions(
         setting: Setting<Self>,
     ) -> <Self::Operation as affine_group::sealed::Operation>::Conventions {
-        AffineConventions {
+        Conventions {
             symbol: Symbol::Oriented {
                 rotation_point: true,
                 directions: setting.key().crystal_system().symmetry_directions(),
                 set_order: SetOrder::Kind,
             },
-            first: &[],
+            letters: Letters::Rule,
+            first: Vec::new(),
         }
     }
 }
