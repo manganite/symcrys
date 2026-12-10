@@ -222,6 +222,7 @@ struct GroupEntry {
 static POINT_GROUPS: Cache<LinePointGroup, PointEntry> = Cache::new();
 static GROUPS: Cache<LineGroup, GroupEntry> = Cache::new();
 static LAUE_CLASSES: Cache<LinePointGroup, LinePointGroup> = Cache::new();
+static PATTERSON: Cache<LineGroup, LineGroup> = Cache::new();
 static POSITIONS: Cache<LinePointGroup, Box<[Box<[WyckoffPosition<1>]>]>> = Cache::new();
 static DESCRIPTIONS: Cache<LinePointGroup, Box<[SettingDescriptions<1>]>> = Cache::new();
 
@@ -359,6 +360,17 @@ impl LineGroup {
     #[must_use]
     pub const fn number(self) -> u8 {
         self as u8 + 1
+    }
+
+    /// The Patterson symmetry: the symmorphic line group whose point group is the Laue class of
+    /// the group (ITA 2016 § 2.1.3.5, p. 152), `pm` for both groups. A group is symmorphic where
+    /// with each operation (W, w) it holds (W, 0).
+    ///
+    /// # Panics
+    ///
+    /// Where not exactly one symmorphic line group has the Laue class, a fault of the crate.
+    pub fn patterson_symmetry(self) -> Self {
+        *PATTERSON.get(self, affine_group::patterson_symmetry)
     }
 }
 
