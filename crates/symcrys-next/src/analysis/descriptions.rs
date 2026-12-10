@@ -4,8 +4,11 @@
 //! its Seitz symbol; an operation with a translation besides by the location of its symmetry
 //! element and its glide part, as ITA's block "Symmetry operations" gives them.
 
+use std::sync::OnceLock;
+
 use super::classification::classify;
 use super::elements::{Element, direction, elements};
+use super::symmetry_elements::SymmetryElement;
 use crate::catalogue::{Cache, CatalogueKey, PointGroupKey, Setting};
 use crate::lattice::Uvw;
 use crate::math::Matrix;
@@ -14,6 +17,7 @@ use crate::op::{PointOp, TimeReversal};
 
 mod affine;
 
+pub(crate) use affine::describe_parts;
 pub use affine::{AffineOperationDescription, AffineOperationKind};
 
 /// The kind of a point operation (ITA 2016 Table 2.1.2.1, p. 145). In the plane an operation is
@@ -233,11 +237,12 @@ pub(crate) trait DescriptionFamily<const N: usize>: PointGroupKey {
     fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<N>]>>;
 }
 
-/// What is described of a setting of a point group: its operations, and its symmetry directions by
-/// position with the elements along each.
+/// What is described of a setting of a point group: its operations, its symmetry directions by
+/// position with the elements along each, and, once asked, its symmetry elements.
 pub(crate) struct SettingDescriptions<const N: usize> {
     operations: Box<[OperationDescription<N>]>,
     positions: Box<[SymmetryPosition<N>]>,
+    elements: OnceLock<Box<[SymmetryElement<N>]>>,
 }
 
 /// The descriptions of the settings of a group, in their order.
@@ -265,13 +270,17 @@ where
             SettingDescriptions {
                 operations: descriptions(s.operations(), directions),
                 positions,
+                elements: OnceLock::new(),
             }
         })
         .collect()
 }
 
 pub(crate) mod family {
+    use std::sync::OnceLock;
+
     use super::{DescriptionFamily, OperationDescription, SymmetryPosition, setting_descriptions};
+    use crate::analysis::SymmetryElement;
     use crate::catalogue::{PointGroupKey, Setting};
     use crate::notation::symbols::SymbolFamily;
     use crate::op::{PointOp, TimeReversal};
@@ -308,6 +317,11 @@ pub(crate) mod family {
 
         /// The symmetry directions of a setting by position, with the elements along each.
         fn symmetry_positions_of(setting: Setting<Self>) -> &'static [SymmetryPosition<N>];
+
+        /// The place of the symmetry elements of a setting, filled once they are asked for.
+        fn symmetry_elements_cell_of(
+            setting: Setting<Self>,
+        ) -> &'static OnceLock<Box<[SymmetryElement<N>]>>;
     }
 
     impl<K, const N: usize, T> Described<N> for K
@@ -323,6 +337,13 @@ pub(crate) mod family {
         fn symmetry_positions_of(setting: Setting<Self>) -> &'static [SymmetryPosition<N>] {
             let all = K::descriptions().get(setting.key(), setting_descriptions);
             &all[setting.index() - 1].positions
+        }
+
+        fn symmetry_elements_cell_of(
+            setting: Setting<Self>,
+        ) -> &'static OnceLock<Box<[SymmetryElement<N>]>> {
+            let all = K::descriptions().get(setting.key(), setting_descriptions);
+            &all[setting.index() - 1].elements
         }
     }
 }

@@ -1,8 +1,9 @@
-//! The symmetry elements of the groups with translations, in every dimension (ITA 2016 § 1.2.3,
-//! Table 1.2.3.1, pp. 20–21): each a geometric element with its element set, the operations
-//! whose location it is, named after its defining operation; exact in the basis of the setting,
-//! once modulo the lattice and the centring or every translate that meets a box
-//! (`docs/conventions.md`, "Symmetry elements"). Drawing them stays with the applications.
+//! The symmetry elements of the groups of every rank of lattice, the point groups included, in
+//! every dimension (ITA 2016 § 1.2.3, Table 1.2.3.1, pp. 20–21): each a geometric element with
+//! its element set, the operations whose location it is, named after its defining operation;
+//! exact in the basis of the setting, once modulo the lattice and the centring or every translate
+//! that meets a box (`docs/conventions.md`, "Symmetry elements"). A point group, the lattice
+//! {0}, has its elements through the origin. Drawing them stays with the applications.
 //!
 //! The element of an operation (W, w) is the location of (W, w) reduced by its intrinsic
 //! translation, with the operations whose location it is: a rotation point or axis holds the
@@ -18,12 +19,11 @@ use crate::analysis::descriptions::family::Described;
 use crate::analysis::elements::fixed::{
     Shift, classes, coset_descriptions, directions, flat, least_translate, location,
 };
-use crate::analysis::{
-    AffineOperationDescription, AffineOperationKind, OperationDescription, Sense,
-};
+use crate::analysis::{AffineOperationKind, OperationDescription, Sense};
 use crate::catalogue::affine_group::AffineGroupKey;
 use crate::catalogue::affine_group::sealed::Affine;
-use crate::catalogue::{PointGroupKey, Setting};
+use crate::catalogue::sealed::Operations;
+use crate::catalogue::{CatalogueKey, PointGroupKey, Setting};
 use crate::error::{Error, Result};
 use crate::group::translations::TranslationLattice;
 use crate::lattice::{Coordinates, Uvw};
@@ -32,7 +32,7 @@ use crate::math::integer::gcd_i64;
 use crate::math::normal_form::{hermite, nullspace, relations};
 use crate::math::wide::BigInt;
 use crate::math::{Rational, Vector};
-use crate::op::{AffineOp, PointOp};
+use crate::op::{AffineOp, NonMagnetic, PointOp, SymOp, TranslationPart};
 use crate::tolerances::SYMMETRY_ELEMENTS;
 
 /// The kind of a symmetry element, named after its defining operation (ITA 2016 Table 1.2.3.1,
@@ -58,10 +58,10 @@ pub enum SymmetryElementKind {
     Centre,
 }
 
-/// A symmetry element of a group with translations (ITA 2016 § 1.2.3, Table 1.2.3.1,
-/// pp. 20–21): its geometric element, the [`location`](Self::location), with the operations of
-/// its element set as its kind, n, axis and intrinsic translation give them. `N` is the
-/// dimension.
+/// A symmetry element of a group with translations or of a point group (ITA 2016 § 1.2.3, Table
+/// 1.2.3.1, pp. 20–21): its geometric element, the [`location`](Self::location), with the
+/// operations of its element set as its kind, n, axis and intrinsic translation give them. `N` is
+/// the dimension.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -72,8 +72,9 @@ pub struct SymmetryElement<const N: usize> {
     /// The n of the defining operation: of a rotation point or axis the highest n of a rotation
     /// about it, of a rotoinversion axis the n of n̄, 2 for a mirror or glide, 1 for a centre.
     pub n: u8,
-    /// The geometric element, written as [`AffineOperationDescription::location`] writes the
-    /// location of an operation (`1/4,y`, `x+1/2,-x`, `0,0,z`): a point, a line or a plane, with
+    /// The geometric element, written as
+    /// [`AffineOperationDescription::location`](crate::analysis::AffineOperationDescription::location)
+    /// writes the location of an operation (`1/4,y`, `x+1/2,-x`, `0,0,z`): a point, a line or a plane, with
     /// as many directions as it has; for a rotoinversion its axis.
     pub location: Coordinates<N>,
     /// The axis of the defining operation as the setting describes it
@@ -347,8 +348,8 @@ fn order<const N: usize>(a: &SymmetryElement<N>, b: &SymmetryElement<N>) -> Orde
 /// # Errors
 ///
 /// [`Error::Overflow`] where an element does not fit.
-pub(crate) fn elements_of<const N: usize>(
-    ops: &[AffineOp<N>],
+pub(crate) fn elements_of<const N: usize, W: TranslationPart<N>>(
+    ops: &[SymOp<N, NonMagnetic, W>],
     linear: &[OperationDescription<N>],
     lattice: &TranslationLattice<N>,
     centring: &[Vector<Rational, N>],
@@ -801,9 +802,116 @@ impl<const N: usize> Translates<N> {
     }
 }
 
+pub(crate) mod family {
+    use super::{DATA, SymmetryElement, elements_of};
+    use crate::analysis::OperationDescription;
+    use crate::analysis::descriptions::family::Described;
+    use crate::catalogue::affine_group::AffineGroupKey;
+    use crate::catalogue::affine_group::sealed::Affine;
+    use crate::catalogue::{CatalogueKey, PointGroupKey, Setting};
+    use crate::group::translations::TranslationLattice;
+    use crate::op::{AffineOp, PointOp};
+
+    /// The families whose settings have symmetry elements, by the operations of the family: a
+    /// group with translations by its affine operations, a point group without time reversal by
+    /// its point operations, with the lattice {0}.
+    pub trait Elements<K: CatalogueKey> {
+        /// A symmetry element.
+        type Element: 'static;
+
+        /// The symmetry elements of a setting.
+        fn symmetry_elements_of(setting: Setting<K>) -> &'static [Self::Element];
+    }
+
+    impl<K, const N: usize> Elements<K> for AffineOp<N>
+    where
+        K: AffineGroupKey<Operation = Self>,
+        K::PointGroup: Described<N> + PointGroupKey<Operation = PointOp<N>>,
+    {
+        type Element = SymmetryElement<N>;
+
+        fn symmetry_elements_of(setting: Setting<K>) -> &'static [SymmetryElement<N>] {
+            <K as Affine>::affine_of(setting).elements.get_or_init(|| {
+                let linear: Vec<OperationDescription<N>> = setting
+                    .describe_operations()
+                    .iter()
+                    .map(|d| d.linear)
+                    .collect();
+                let (lattice, centring) = setting.lattice_and_centring();
+                elements_of(setting.operations(), &linear, lattice, &centring)
+                    .expect(DATA)
+                    .into()
+            })
+        }
+    }
+
+    impl<K, const N: usize> Elements<K> for PointOp<N>
+    where
+        K: Described<N> + PointGroupKey<Operation = Self>,
+    {
+        type Element = SymmetryElement<N>;
+
+        fn symmetry_elements_of(setting: Setting<K>) -> &'static [SymmetryElement<N>] {
+            K::symmetry_elements_cell_of(setting).get_or_init(|| {
+                let linear = K::descriptions_of(setting);
+                elements_of(setting.operations(), linear, TranslationLattice::ZERO, &[])
+                    .expect(DATA)
+                    .into()
+            })
+        }
+    }
+}
+
+/// A symmetry element of a setting, by the operations of its family.
+type ElementOf<K> = <<K as Operations>::Operation as family::Elements<K>>::Element;
+
+impl<K: CatalogueKey + Operations> Setting<K> {
+    /// The symmetry elements (ITA 2016 § 1.2.3, Table 1.2.3.1, pp. 20–21), sorted by the
+    /// dimension of the element, then by descending n, by the directions, by the constant
+    /// compared from the last coordinate backwards, and by the kind.
+    ///
+    /// - **A group with translations** ([`AffineGroupKey`]): each element once modulo the
+    ///   translations of the lattice and the centring (for the plane groups as ITA draws them,
+    ///   Chapter 2.2, pp. 176–192, `cm`: the mirror line `0,y` and the glide line `1/4,y`). Of
+    ///   the translates of each whose constant has its periodic coordinates in [0, 1) the least,
+    ///   compared from the last coordinate backwards; of a rotoinversion axis the least axis, its
+    ///   inversion point in the first period along it. Every translate that meets a box gives
+    ///   [`symmetry_elements_in`](Self::symmetry_elements_in).
+    /// - **A point group without time reversal** ([`PointGroupKey`]): its elements, each through
+    ///   the origin, which every operation fixes; it has no translates. A rotation point of the
+    ///   plane, a rotation or rotoinversion axis of space with its inversion point at the origin,
+    ///   a mirror, and a centre at the origin.
+    ///
+    /// ```
+    /// use symcrys_next::SymmetryElementKind;
+    /// use symcrys_next::crystal_classes::CrystalClass;
+    /// use symcrys_next::plane_groups::PlaneGroup;
+    ///
+    /// let cm = PlaneGroup::Cm.default_setting().symmetry_elements();
+    /// let lines: Vec<String> = cm.iter().map(|e| e.location.to_string()).collect();
+    /// assert_eq!(lines, ["0,y", "1/4,y"]);
+    /// assert_eq!(cm[1].kind, SymmetryElementKind::Glide);
+    ///
+    /// let mmm = CrystalClass::Mmm.default_setting().symmetry_elements();
+    /// let at: Vec<String> = mmm.iter().map(|e| e.location.to_string()).collect();
+    /// assert_eq!(at, ["0,0,0", "0,0,z", "0,y,0", "x,0,0", "0,y,z", "x,0,z", "x,y,0"]);
+    /// ```
+    ///
+    /// # Panics
+    ///
+    /// Where an operation of the catalogue is not described, a fault of the crate: its operations
+    /// are small exact data.
+    pub fn symmetry_elements(self) -> &'static [ElementOf<K>]
+    where
+        K::Operation: family::Elements<K>,
+    {
+        <K::Operation as family::Elements<K>>::symmetry_elements_of(self)
+    }
+}
+
 impl<K: AffineGroupKey> Setting<K> {
     /// The lattice and the centring translations.
-    fn lattice_and_centring<const N: usize>(
+    pub(crate) fn lattice_and_centring<const N: usize>(
         self,
     ) -> (&'static TranslationLattice<N>, Vec<Vector<Rational, N>>)
     where
@@ -811,45 +919,6 @@ impl<K: AffineGroupKey> Setting<K> {
     {
         let affine = <K as Affine>::affine_of(self);
         (affine.group.law().lattice(), affine.centring.to_vec())
-    }
-
-    /// The symmetry elements, each once modulo the translations of the lattice and the centring
-    /// (ITA 2016 § 1.2.3, Table 1.2.3.1, pp. 20–21; for the plane groups as ITA draws them,
-    /// Chapter 2.2, pp. 176–192, `cm`: the mirror line `0,y` and the glide line `1/4,y`). Of the
-    /// translates of each whose constant has its periodic coordinates in [0, 1) the least,
-    /// compared from the last coordinate backwards; of a rotoinversion axis the least axis, its
-    /// inversion point in the first period along it.
-    /// Sorted by the dimension of the element, then by descending n, by the directions, by the
-    /// constant compared from the last coordinate backwards, and by the kind.
-    ///
-    /// ```
-    /// use symcrys_next::SymmetryElementKind;
-    /// use symcrys_next::plane_groups::PlaneGroup;
-    ///
-    /// let cm = PlaneGroup::Cm.default_setting().symmetry_elements();
-    /// let lines: Vec<String> = cm.iter().map(|e| e.location.to_string()).collect();
-    /// assert_eq!(lines, ["0,y", "1/4,y"]);
-    /// assert_eq!(cm[1].kind, SymmetryElementKind::Glide);
-    /// ```
-    ///
-    /// # Panics
-    ///
-    /// Where an operation of the catalogue is not described, a fault of the crate: its operations
-    /// are small exact data.
-    pub fn symmetry_elements<const N: usize>(self) -> &'static [SymmetryElement<N>]
-    where
-        K: AffineGroupKey<Operation = AffineOp<N>>,
-        K::PointGroup: Described<N> + PointGroupKey<Operation = PointOp<N>>,
-    {
-        <K as Affine>::affine_of(self).elements.get_or_init(|| {
-            let descriptions: &[AffineOperationDescription<N>] = self.describe_operations();
-            let linear: Vec<OperationDescription<N>> =
-                descriptions.iter().map(|d| d.linear).collect();
-            let (lattice, centring) = self.lattice_and_centring();
-            elements_of(self.operations(), &linear, lattice, &centring)
-                .expect(DATA)
-                .into()
-        })
     }
 
     /// Every translate of the symmetry elements by the translations of the lattice and the

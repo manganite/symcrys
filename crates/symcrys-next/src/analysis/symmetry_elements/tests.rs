@@ -1,6 +1,7 @@
 use std::fmt::Write;
 
 use super::{SymmetryElement, SymmetryElementKind, elements_in, elements_of, order};
+use crate::analysis::descriptions::family::Described;
 use crate::analysis::elements::fixed::tests::{
     fixed_sets, printed_vector, r, space_groups, translations_near, whole,
 };
@@ -9,14 +10,18 @@ use crate::analysis::orbits::caller::fixing;
 use crate::analysis::{
     AffineOperationDescription, AffineOperationKind, OperationDescription, Sense,
 };
-use crate::catalogue::{CatalogueKey, FriezeGroup, LineGroup, PlaneGroup};
+use crate::catalogue::sealed::Operations;
+use crate::catalogue::{
+    AffineGroupKey, CatalogueKey, CrystalClass, FriezeGroup, LineGroup, LinePointGroup, PlaneGroup,
+    PlanePointGroup, PointGroupKey, Setting,
+};
 use crate::error::Error;
 use crate::group::translations::TranslationLattice;
 use crate::lattice::Coordinates;
 use crate::math::exact::{self, BigFraction};
 use crate::math::normal_form::nullspace;
 use crate::math::{Matrix, Rational, Vector};
-use crate::op::{AffineOp, NonMagnetic};
+use crate::op::{AffineOp, NonMagnetic, PointOp};
 use crate::tolerances::SYMMETRY_ELEMENTS;
 
 fn point(x: Rational, y: Rational) -> Vector<Rational, 2> {
@@ -1277,4 +1282,187 @@ fn a_box_translated_by_a_lattice_vector_translates_its_elements() {
             Vector::new([r(2, 1), r(-3, 1), r(1, 1)]),
         );
     }
+}
+
+/// Whether two lists of independent vectors span the same space.
+fn same_span<const N: usize>(a: &[[i64; N]], b: &[[i64; N]]) -> bool {
+    let both: Vec<[i64; N]> = a.iter().chain(b).copied().collect();
+    a.len() == b.len() && N - nullspace(&both).len() == a.len()
+}
+
+/// The rows of W − sI.
+fn minus<const N: usize>(w: &Matrix<i64, N>, s: i64) -> Vec<[i64; N]> {
+    let mut rows = <[[i64; N]; N]>::from(*w);
+    for (i, row) in rows.iter_mut().enumerate() {
+        row[i] -= s;
+    }
+    rows.to_vec()
+}
+
+/// The symmetry elements of a point group as the definition gives them (ITA 2016 § 1.2.3, Table
+/// 1.2.3.1, pp. 20–21): for each operation other than 1 its kind and n by its determinant and
+/// trace (ITA 2016 § 1.2.2.4, pp. 15–17) and its geometric element through the origin, spanned by
+/// the vectors W fixes (a rotation, a reflection) or −W fixes (the axis of a rotoinversion); the
+/// origin for an inversion. A rotation element is named after the highest n about it; the
+/// rotoinversion axes n̄ of different n are different elements.
+fn by_definition<const N: usize>(
+    linear: &[Matrix<i64, N>],
+) -> Vec<(SymmetryElementKind, u8, Vec<[i64; N]>)> {
+    use SymmetryElementKind as E;
+    let dimension = i64::try_from(N).unwrap();
+    // 2 cos θ of a rotation by θ, and its n.
+    let n_of = |c: i64| match c {
+        -2 => 2,
+        -1 => 3,
+        0 => 4,
+        1 => 6,
+        _ => panic!("2 cos θ = {c} is no crystallographic rotation"),
+    };
+    let mut found: Vec<(E, u8, Vec<[i64; N]>)> = Vec::new();
+    for w in linear {
+        if *w == Matrix::identity() {
+            continue;
+        }
+        let proper = w.det().unwrap() == 1;
+        let trace = w.trace().unwrap();
+        let (kind, n, element) = if proper {
+            // tr W = (N − 2) + 2 cos θ.
+            (
+                E::Rotation,
+                n_of(trace - (dimension - 2)),
+                nullspace(&minus(w, 1)),
+            )
+        } else if N.is_multiple_of(2) {
+            // An improper operation of the plane is a reflection.
+            (E::Mirror, 2, nullspace(&minus(w, 1)))
+        } else if trace == -dimension {
+            // −1: the inversion of space, the reflection of the line in a point.
+            let kind = if N == 1 { E::Mirror } else { E::Centre };
+            (kind, if N == 1 { 2 } else { 1 }, Vec::new())
+        } else {
+            // −W is a rotation by θ, −tr W = (N − 2) + 2 cos θ; 2̄ is the reflection.
+            match n_of(-trace - (dimension - 2)) {
+                2 => (E::Mirror, 2, nullspace(&minus(w, 1))),
+                n => (E::Rotoinversion, n, nullspace(&minus(w, -1))),
+            }
+        };
+        let known = found.iter_mut().find(|(k, m, e)| {
+            *k == kind && same_span(e, &element) && (kind != E::Rotoinversion || *m == n)
+        });
+        match known {
+            Some(known) => known.1 = known.1.max(n),
+            None => found.push((kind, n, element)),
+        }
+    }
+    found
+}
+
+/// The symmetry elements of a setting of a point group are those of the definition, each once,
+/// through the origin.
+fn defined<const N: usize>(name: &str, linear: &[Matrix<i64, N>], elements: &[SymmetryElement<N>]) {
+    let expected = by_definition(linear);
+    assert_eq!(elements.len(), expected.len(), "{name}: {elements:?}");
+    for e in elements {
+        assert!(e.location.constant.is_zero(), "{name}: {e:?}");
+        assert!(
+            e.inversion_point.is_none_or(|p| p.is_zero()),
+            "{name}: {e:?}"
+        );
+        assert_eq!(
+            e.inversion_point.is_some(),
+            e.kind == SymmetryElementKind::Rotoinversion,
+            "{name}: {e:?}"
+        );
+        assert!(e.intrinsic_translation.is_none(), "{name}: {e:?}");
+        let found = expected
+            .iter()
+            .filter(|(k, n, at)| {
+                *k == e.kind && *n == e.n && same_span(at, &directions(&e.location))
+            })
+            .count();
+        assert_eq!(found, 1, "{name}: {e:?}");
+    }
+}
+
+#[test]
+fn the_symmetry_elements_of_a_point_group_are_those_of_its_operations_through_the_origin() {
+    fn linear<K: CatalogueKey + Operations<Operation = PointOp<N>>, const N: usize>(
+        setting: Setting<K>,
+    ) -> Vec<Matrix<i64, N>> {
+        setting
+            .operations()
+            .iter()
+            .map(|op| *op.linear_part())
+            .collect()
+    }
+    for &g in LinePointGroup::ALL {
+        for &s in g.settings() {
+            defined(&format!("{g:?} {s:?}"), &linear(s), s.symmetry_elements());
+        }
+    }
+    for &g in PlanePointGroup::ALL {
+        for &s in g.settings() {
+            defined(&format!("{g:?} {s:?}"), &linear(s), s.symmetry_elements());
+        }
+    }
+    let mut count = 0;
+    for &g in CrystalClass::ALL {
+        for &s in g.settings() {
+            defined(&format!("{g:?} {s:?}"), &linear(s), s.symmetry_elements());
+            count += 1;
+        }
+    }
+    assert!(count > CrystalClass::ALL.len());
+}
+
+/// The point group of a group with translations of the catalogue has the elements of the group
+/// that pass through the origin, where the origin has the whole point group as its site symmetry
+/// (the symmorphic groups in their settings of print).
+fn through_the_origin<K, const N: usize>(setting: Setting<K>, group: &Group<N>) -> bool
+where
+    K: AffineGroupKey<Operation = AffineOp<N>>,
+    K::PointGroup: Described<N> + PointGroupKey<Operation = PointOp<N>>,
+{
+    let point = setting.point_group();
+    let fixing = group
+        .ops
+        .iter()
+        .filter(|op| op.translation_part().is_zero())
+        .count();
+    if fixing < point.operations().len() {
+        return false;
+    }
+    let at_origin: Vec<SymmetryElement<N>> = setting
+        .symmetry_elements()
+        .iter()
+        .filter(|e| e.location.constant.is_zero())
+        .filter(|e| e.inversion_point.is_none_or(|p| p.is_zero()))
+        .copied()
+        .collect();
+    assert_eq!(point.symmetry_elements(), at_origin, "{}", group.name);
+    true
+}
+
+#[test]
+fn a_point_group_has_the_symmetry_elements_through_the_origin_of_its_symmorphic_groups() {
+    let line = LineGroup::ALL
+        .iter()
+        .zip(line_groups())
+        .filter(|(g, group)| through_the_origin(g.default_setting(), group))
+        .count();
+    let frieze = FriezeGroup::ALL
+        .iter()
+        .zip(frieze_groups())
+        .filter(|(g, group)| through_the_origin(g.default_setting(), group))
+        .count();
+    let plane = PlaneGroup::ALL
+        .iter()
+        .zip(plane_groups())
+        .filter(|(g, group)| through_the_origin(g.default_setting(), group))
+        .count();
+    // The symmorphic groups: p1 and p1m of the line (Litvin 2007, Table 3-1D); p1, p2, p1m1,
+    // p11m and p2mm of the frieze groups (ITC Vol. E (2010), pp. 32–38); p1, p2, pm, cm, p2mm,
+    // c2mm, p4, p4mm, p3, p3m1, p31m, p6 and p6mm of the plane groups (ITA 2016 § 2.2,
+    // pp. 176–192).
+    assert_eq!((line, frieze, plane), (2, 5, 13));
 }

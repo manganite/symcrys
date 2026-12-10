@@ -16,6 +16,7 @@
 //! catalogue only along the periodic coordinates.
 
 use crate::analysis::AffineOperationDescription;
+use crate::analysis::descriptions::describe_parts;
 use crate::analysis::orbits::caller::{fixing, image};
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
@@ -24,7 +25,7 @@ use crate::math::exact::{self, BigFraction, Equation};
 use crate::math::normal_form::{hermite, nullspace, relations};
 use crate::math::wide::BigInt;
 use crate::math::{Matrix, Rational, Vector};
-use crate::op::{AffineOp, NonMagnetic, SymOp, TranslationPart};
+use crate::op::{NonMagnetic, SymOp, TranslationPart};
 
 const OPERATION: &str = "fixed set of an operation";
 
@@ -438,20 +439,6 @@ pub(crate) fn representatives<const N: usize>(
             .collect();
     }
     out
-}
-
-/// The operation (W, w + t).
-///
-/// # Errors
-///
-/// [`Error::Overflow`](crate::Error::Overflow) where the translation does not fit.
-pub(crate) fn shifted<const N: usize>(op: &AffineOp<N>, t: &[i64; N]) -> Result<AffineOp<N>> {
-    let t = Vector::new(*t).to_rational()?;
-    AffineOp::new(
-        *op.linear_part(),
-        op.translation_part().checked_add(&t)?,
-        NonMagnetic,
-    )
 }
 
 /// A fixed set with all its lattice translates: a flat of points, written as its least translate
@@ -938,8 +925,8 @@ fn overflow() -> crate::Error {
 /// # Errors
 ///
 /// [`Error::Overflow`](crate::Error::Overflow) where a description does not fit.
-pub(crate) fn coset_descriptions<const N: usize>(
-    ops: &[AffineOp<N>],
+pub(crate) fn coset_descriptions<const N: usize, W: TranslationPart<N>>(
+    ops: &[SymOp<N, NonMagnetic, W>],
     lattice: &TranslationLattice<N>,
 ) -> Result<Vec<(usize, AffineOperationDescription<N>)>> {
     let mut out = Vec::new();
@@ -948,7 +935,10 @@ pub(crate) fn coset_descriptions<const N: usize>(
             continue;
         }
         for t in representatives(op.linear_part(), lattice) {
-            out.push((i, shifted(op, &t)?.describe()?));
+            let w = op
+                .translation_vector()
+                .checked_add(&Vector::new(t).to_rational()?)?;
+            out.push((i, describe_parts(op.linear_part(), w)?));
         }
     }
     Ok(out)

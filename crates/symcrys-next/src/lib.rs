@@ -6,10 +6,10 @@
 //! operations and their time reversal, settings ([`Setting`]), lattices and the restrictions on
 //! their cells, coordinates and indices, the analyses of points under groups of every rank of
 //! lattice, the point groups included (Wyckoff positions, site symmetries and orbits of points,
-//! Wyckoff distances), of the linear questions of point groups (site symmetry and orbits of
-//! directions and faces, crystal forms, descriptions of operations) and of groups with a lattice
-//! of translations (descriptions of affine operations, symmetry elements, asymmetric units), a
-//! caller's group
+//! Wyckoff distances, symmetry elements), of the linear questions of point groups (site symmetry
+//! and orbits of directions and faces, crystal forms, descriptions of operations) and of groups
+//! with a lattice of translations (descriptions of affine operations, symmetry elements in a box,
+//! asymmetric units), a caller's group
 //! [`AffineGroup`] and the point group of a group as a map [`PointGroupMap`], Cartesian operations
 //! and groups given by a caller, tensors, tolerances and errors; and, of a fixed dimension until
 //! they are generic, the symmetry elements of the plane and the symmetry directions of the crystal

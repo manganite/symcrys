@@ -162,8 +162,19 @@ fn order<const N: usize>(linear: &OperationDescription<N>) -> i64 {
 pub(crate) fn describe_affine<const N: usize>(
     op: &AffineOp<N>,
 ) -> Result<AffineOperationDescription<N>> {
-    let w = op.linear_part();
-    let t = *op.translation_part();
+    describe_parts(op.linear_part(), *op.translation_part())
+}
+
+/// The description of the operation (W, w) given by its parts, as [`describe_affine`] gives it;
+/// for a point operation w = 0, so that it is described without being made an affine one.
+///
+/// # Errors
+///
+/// As [`describe_affine`].
+pub(crate) fn describe_parts<const N: usize>(
+    w: &Matrix<i64, N>,
+    t: Vector<Rational, N>,
+) -> Result<AffineOperationDescription<N>> {
     let linear = describe_point(w)?;
     let description = |kind, translation, location, intrinsic_translation, inversion_point| {
         AffineOperationDescription {
