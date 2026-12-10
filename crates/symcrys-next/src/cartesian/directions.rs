@@ -7,12 +7,12 @@
 use std::convert::Infallible;
 
 use super::group::CartesianGroup;
-use super::operation::projector;
+use super::operation::{order_of, projector};
 use crate::error::{Error, Result};
 use crate::group::action;
 use crate::math::{Matrix, Vector};
 use crate::op::{TimeReversal, time_reversal_product};
-use crate::tolerances::{Directions, EXACT_PRODUCT_MATCH, FIXED_SPACE_MATCH, Tolerance};
+use crate::tolerances::{Directions, EXACT_GROUP_MATCH, Tolerance};
 
 /// The site symmetry of a Cartesian direction in a caller's group or in the Cartesian group of a
 /// setting of the catalogue ([`Setting::cartesian_group`](crate::Setting::cartesian_group)).
@@ -48,19 +48,6 @@ pub struct CartesianOrbitEntry<const N: usize> {
     pub operations: Vec<usize>,
 }
 
-/// The order of an element of a group of `order` elements: the least k with wᵏ = 1.
-fn element_order<const N: usize>(w: &Matrix<f64, N>, order: usize) -> usize {
-    let identity = Matrix::identity();
-    let mut k = 1;
-    let mut p = *w;
-    while p.max_deviation(&identity) >= FIXED_SPACE_MATCH {
-        k += 1;
-        assert!(k <= order, "an element of a group has an order dividing it");
-        p = p.rounded_mul(w);
-    }
-    k
-}
-
 /// The unit vector of a direction of a caller.
 fn unit_direction<const N: usize>(direction: &Vector<f64, N>) -> Result<Vector<f64, N>> {
     let operation = "Cartesian direction";
@@ -80,17 +67,19 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         let ops = self.exact_operations();
         let mut projectors = vec![Matrix::identity()];
         for op in ops {
-            let p = projector(op.matrix(), element_order(op.matrix(), ops.len()));
+            let order = order_of(op.matrix(), ops.len())
+                .expect("an element of a group has an order dividing that of the group");
+            let p = projector(op.matrix(), order);
             if p.rows()
                 .iter()
                 .flatten()
-                .all(|x| x.abs() < FIXED_SPACE_MATCH)
+                .all(|x| x.abs() < EXACT_GROUP_MATCH)
             {
                 continue;
             }
             if !projectors
                 .iter()
-                .any(|q| p.max_deviation(q) < FIXED_SPACE_MATCH)
+                .any(|q| p.max_deviation(q) < EXACT_GROUP_MATCH)
             {
                 projectors.push(p);
             }
@@ -100,7 +89,7 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
             .map(|p| {
                 let Ok(fixing) = action::stabiliser(ops, |op| {
                     Ok::<_, Infallible>(
-                        op.matrix().rounded_mul(&p).max_deviation(&p) < FIXED_SPACE_MATCH,
+                        op.matrix().rounded_mul(&p).max_deviation(&p) < EXACT_GROUP_MATCH,
                     )
                 });
                 (p, fixing)
@@ -121,6 +110,16 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         Ok(())
     }
 
+    /// The site symmetry of a Cartesian direction within [`EPSILON`](crate::tolerances::EPSILON), as
+    /// [`site_symmetry_with`](Self::site_symmetry_with) decides it.
+    ///
+    /// # Errors
+    ///
+    /// As [`site_symmetry_with`](Self::site_symmetry_with).
+    pub fn site_symmetry(&self, direction: &Vector<f64, N>) -> Result<CartesianSiteSymmetry<N>> {
+        self.site_symmetry_with(direction, Tolerance::default())
+    }
+
     /// The site symmetry of a Cartesian direction (any non-zero vector, a face normal): of the
     /// symmetry elements of the group made exact (the whole space, a mirror plane, a rotation axis)
     /// whose distance ‖v − Pv‖ to the unit vector v is below the tolerance, the one fixed by the
@@ -136,7 +135,7 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     /// [`Error::ZeroVector`] and [`Error::NotFinite`] for such a direction;
     /// [`Error::ToleranceBelowDeviation`] for a tolerance below the deviation of the caller's
     /// operations from the group made exact.
-    pub fn site_symmetry(
+    pub fn site_symmetry_with(
         &self,
         direction: &Vector<f64, N>,
         tolerance: Tolerance<Directions>,
@@ -184,10 +183,20 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
             multiplicity: ops.len() / operations.len().max(1),
             general: operations
                 .iter()
-                .all(|&i| ops[i].matrix().max_deviation(&identity) < FIXED_SPACE_MATCH),
+                .all(|&i| ops[i].matrix().max_deviation(&identity) < EXACT_GROUP_MATCH),
             operations,
             direction,
         }
+    }
+
+    /// The orbit of a Cartesian direction within [`EPSILON`](crate::tolerances::EPSILON), as
+    /// [`orbit_with`](Self::orbit_with) forms it.
+    ///
+    /// # Errors
+    ///
+    /// As [`orbit_with`](Self::orbit_with).
+    pub fn orbit(&self, direction: &Vector<f64, N>) -> Result<Vec<CartesianOrbitEntry<N>>> {
+        self.orbit_with(direction, Tolerance::default())
     }
 
     /// The orbit of a Cartesian direction: one image per left coset g·H of its site symmetry H
@@ -197,13 +206,13 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     ///
     /// # Errors
     ///
-    /// As [`site_symmetry`](Self::site_symmetry).
+    /// As [`site_symmetry_with`](Self::site_symmetry_with).
     ///
     /// # Panics
     ///
     /// Where a product of the group made exact is not in it, a fault of the crate: the group is
     /// checked closed to 10⁻⁹ when it is made.
-    pub fn orbit(
+    pub fn orbit_with(
         &self,
         direction: &Vector<f64, N>,
         tolerance: Tolerance<Directions>,
@@ -218,7 +227,7 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
             (0..ops.len())
                 .find(|&k| {
                     ops[k].time_reversal() == t
-                        && ops[k].matrix().max_deviation(&m) < EXACT_PRODUCT_MATCH
+                        && ops[k].matrix().max_deviation(&m) < EXACT_GROUP_MATCH
                 })
                 .expect("the group made exact is closed under products")
         };

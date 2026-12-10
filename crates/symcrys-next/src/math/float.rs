@@ -905,10 +905,17 @@ impl<const N: usize> Matrix<f64, N> {
         )
     }
 
+    /// Whether every entry differs from that of `other` by less than
+    /// [`EPSILON`](crate::tolerances::EPSILON); false if an entry is not finite.
+    #[must_use]
+    pub fn approx_eq(&self, other: &Self) -> bool {
+        self.approx_eq_with(other, Tolerance::default())
+    }
+
     /// Whether every entry differs from that of `other` by less than the tolerance; false if an
     /// entry is not finite.
     #[must_use]
-    pub fn approx_eq(&self, other: &Self, tolerance: Tolerance<Operations>) -> bool {
+    pub fn approx_eq_with(&self, other: &Self, tolerance: Tolerance<Operations>) -> bool {
         self.max_deviation(other) < tolerance.value()
     }
 
@@ -1076,18 +1083,24 @@ impl<const N: usize> Matrix<f64, N> {
     /// and is rounded once where it does not. `NaN` for an entry that is not a number, infinite
     /// for an infinite one.
     pub(crate) fn operator_norm(&self) -> f64 {
+        self.operator_norm_and_sweeps().0
+    }
+
+    /// The operator norm and the number of sweeps of Jacobi rotations it took.
+    pub(crate) fn operator_norm_and_sweeps(&self) -> (f64, usize) {
         let entries = || self.rows().iter().flatten();
         if entries().any(|x| x.is_nan()) {
-            return f64::NAN;
+            return (f64::NAN, 0);
         }
         if entries().any(|x| x.is_infinite()) {
-            return f64::INFINITY;
+            return (f64::INFINITY, 0);
         }
         let Some(e) = entries().filter(|&&x| x != 0.0).map(|&x| exponent(x)).max() else {
-            return 0.0;
+            return (0.0, 0);
         };
         let m = self.map(|x| scale2(x, -e));
         let mut a = *m.transpose().rounded_mul(&m).rows();
+        let mut sweeps = 0;
         for _ in 0..JACOBI_SWEEPS {
             // The entries above the diagonal, row by row.
             let off = a.iter().enumerate().fold(0.0, |s, (p, row)| {
@@ -1097,6 +1110,7 @@ impl<const N: usize> Matrix<f64, N> {
             if off == 0.0 || off <= JACOBI_SETTLED * diagonal {
                 break;
             }
+            sweeps += 1;
             for p in 0..N {
                 for q in p + 1..N {
                     if a[p][q] == 0.0 {
@@ -1121,7 +1135,7 @@ impl<const N: usize> Matrix<f64, N> {
             }
         }
         let largest = (0..N).fold(0.0_f64, |x, i| x.max(a[i][i]));
-        scale2(largest.sqrt(), e)
+        (scale2(largest.sqrt(), e), sweeps)
     }
 }
 
@@ -1355,11 +1369,7 @@ mod tests {
         let tiny = m.map(|x| scale2(x, -340));
         assert_eq!(tiny.det(), Ok(scale2(-51.0, -1020)));
         let inv = m.inverse().unwrap();
-        assert!(
-            m.checked_mul(&inv)
-                .unwrap()
-                .approx_eq(&Matrix::identity(), Tolerance::default())
-        );
+        assert!(m.checked_mul(&inv).unwrap().approx_eq(&Matrix::identity()));
         let inv_big = m.map(|x| scale2(x, 1000)).inverse().unwrap();
         assert_eq!(inv_big, inv.map(|x| scale2(x, -1000)));
         assert!(matches!(

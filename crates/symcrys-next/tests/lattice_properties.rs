@@ -4,6 +4,8 @@
 
 #![allow(clippy::float_cmp)] // exact comparisons are the point of these tests
 
+mod common;
+
 use proptest::prelude::*;
 use symcrys_next::crystal_classes::CellParameters;
 use symcrys_next::{Error, Lattice, Matrix};
@@ -130,7 +132,7 @@ fn parameters() -> impl Strategy<Value = CellParameters> {
             gamma,
         })
         .prop_filter("a cell", |p| {
-            p.angles().is_cell_with_volume_ratio(0.05).unwrap_or(false)
+            common::volume_ratio(p.alpha, p.beta, p.gamma) > 0.05
         })
 }
 

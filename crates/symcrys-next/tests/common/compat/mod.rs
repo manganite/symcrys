@@ -197,7 +197,7 @@ pub fn directions_group<T: symcrys_next::TimeReversal>(
     ops: &[CartesianOp<3, T>],
     options: &Value,
 ) -> Result<CartesianGroup<3, T>, Answer> {
-    Ok(CartesianGroup::new(ops, tolerance(options)?)?)
+    Ok(CartesianGroup::new_with(ops, tolerance(options)?)?)
 }
 
 /// A quantity changed in floating point.
@@ -339,7 +339,7 @@ pub fn cartesian_operations(v: &Value) -> Result<Vec<CartesianOp<3>>, Answer> {
 
 /// The group of a caller's Cartesian operations, made with the tolerance of the options.
 pub fn cartesian_group(operations: &Value, options: &Value) -> Result<CartesianGroup<3>, Answer> {
-    Ok(CartesianGroup::new(
+    Ok(CartesianGroup::new_with(
         &cartesian_operations(operations)?,
         tolerance(options)?,
     )?)

@@ -187,6 +187,16 @@ impl Tensor<3> {
         })
     }
 
+    /// The tensor of a Voigt array, checked as [`from_voigt_with`](Self::from_voigt_with) checks
+    /// it within [`EPSILON`](crate::tolerances::EPSILON).
+    ///
+    /// # Errors
+    ///
+    /// As [`from_voigt_with`](Self::from_voigt_with).
+    pub fn from_voigt(spec: TensorSpec, voigt: &Voigt, factors: &[VoigtFactor]) -> Result<Self> {
+        Self::from_voigt_with(spec, voigt, factors, Tolerance::default())
+    }
+
     /// The tensor of a Voigt array ([`to_voigt`](Self::to_voigt) in reverse): each component is
     /// the Voigt component of its index pairs over the factors of the pairs. The tensor is checked
     /// for the index symmetry of the specification within the tolerance, so that a Voigt array
@@ -200,7 +210,7 @@ impl Tensor<3> {
     /// gives; [`Error::NotFinite`] for an entry that is not finite; [`Error::OutOfRange`] for a
     /// component that is not zero and underflows to zero; [`Error::NotIndexSymmetric`] for a
     /// Voigt array that is no tensor of the specification.
-    pub fn from_voigt(
+    pub fn from_voigt_with(
         spec: TensorSpec,
         voigt: &Voigt,
         factors: &[VoigtFactor],

@@ -4,8 +4,10 @@
 //! compares: two numbers count as equal when they differ by less than the tolerance, in the metric
 //! of that kind. A tolerance is finite, above 0 and below the bound of its kind, beyond which it
 //! says nothing; its default is [`EPSILON`]. The tolerance type, its kinds and the default are at
-//! the root of the crate; this module holds the bounds and thresholds behind the results and
-//! messages of the crate.
+//! the root of the crate; this module holds the bounds a caller meets in a result or an error.
+//! Each bound states its kind: derived from the mathematics or from the representation of numbers,
+//! a convention of the crate, or a threshold of a floating-point algorithm (`docs/conventions.md`,
+//! "Bounds").
 
 pub(crate) mod kinds;
 
@@ -13,147 +15,180 @@ pub(crate) use kinds::{Directions, EPSILON, IndexSymmetry, Metric, Operations, P
 
 /// A number of a caller within this of a fraction with a denominator of at most
 /// [`EXACT_DENOMINATOR`] is that fraction written to rounding: 2/3 written to ten digits is 2/3,
-/// whatever the tolerance.
+/// whatever the tolerance. A convention of the crate (`docs/conventions.md`, "Fractions written
+/// to rounding").
 pub const EXACT_FRACTION_EPSILON: f64 = 1e-9;
 
 /// The largest denominator of a fraction written to rounding ([`EXACT_FRACTION_EPSILON`]): 1/16
 /// stays 1/16 at a tolerance of 0.05, where the simplest fraction within the tolerance would be
 /// 1/9. A number without such a fraction lies so close to one with a chance of about
-/// 10⁶ · 10⁻⁹ = 10⁻³.
+/// 10⁶ · 10⁻⁹ = 10⁻³. A convention of the crate (`docs/conventions.md`, "Fractions written to
+/// rounding").
 pub const EXACT_DENOMINATOR: i64 = 1000;
 
 /// 2⁶³, the magnitude of a number that no numerator or denominator of a [`Rational`] reaches: a
-/// number at least this large has no fraction.
+/// number at least this large has no fraction. Derived from the representation of a
+/// [`Rational`], whose numerator and denominator lie below 2⁶³ in magnitude.
 ///
 /// [`Rational`]: crate::math::Rational
-pub const FRACTION_BOUND: f64 = 9_223_372_036_854_775_808.0;
+pub(crate) const FRACTION_BOUND: f64 = 9_223_372_036_854_775_808.0;
 
 /// The largest denominator of a fraction read within a tolerance, whatever the tolerance: 2⁶², the
-/// largest power of two below [`FRACTION_BOUND`].
-pub const DENOMINATOR_CAP: i64 = 1 << 62;
+/// largest power of two below [`FRACTION_BOUND`]. Derived from the representation of a
+/// [`Rational`](crate::math::Rational).
+pub(crate) const DENOMINATOR_CAP: i64 = 1 << 62;
 
 /// The number of partial quotients of a continued fraction past which its denominator exceeds
 /// 2⁶³: with n quotients after the first the denominator is at least the Fibonacci number
-/// F(n + 1), above 2⁶³ from n = 92 on; one more leaves a margin.
-pub const CONTINUED_FRACTION_QUOTIENTS: usize = 93;
+/// F(n + 1), above 2⁶³ from n = 92 on; one more leaves a margin. Derived from the representation
+/// of a [`Rational`](crate::math::Rational); the Fibonacci numbers are checked by a test.
+pub(crate) const CONTINUED_FRACTION_QUOTIENTS: usize = 93;
 
 /// The slack of the test q³ · tolerance ≤ 1 + this, decided exactly on the binary values, that
 /// decides the largest denominator q of a fraction read within a tolerance, so that a tolerance
-/// written as 1/q³ (8·10⁻⁶ for q = 50) allows q although its binary value is a little above.
-pub const DENOMINATOR_BOUND_SLACK: f64 = 4.0 * f64::EPSILON;
+/// written as 1/q³ (8·10⁻⁶ for q = 50) allows q although its binary value is a little above. A
+/// threshold derived from binary64: a decimal number read into an `f64` changes by at most
+/// u = 2⁻⁵³ relative, and q³ is exact, so that a slack of u suffices; 8u leaves a margin.
+pub(crate) const DENOMINATOR_BOUND_SLACK: f64 = 4.0 * f64::EPSILON;
 
-/// A basis is singular where the ratio of its determinant to the product of its edge lengths, for
-/// a cell V/(abc) and in the plane the area over ab, is at most this: one criterion, independent of
-/// the unit of the entries and of the lengths of the edges relative to each other.
-pub const SINGULAR_RATIO: f64 = 1e-9;
-
-/// A cell is flat where V/(abc), in the plane sin γ, is at most this.
+/// A cell is degenerate where V/(abc), in the plane the area over ab, sin γ, is at most this,
+/// whether it is given by its parameters or by a basis: one criterion, independent of the unit of
+/// the entries and of the lengths of the edges relative to each other. A convention of the crate
+/// (`docs/conventions.md`, "Tolerances").
 pub const FLAT_CELL_RATIO: f64 = 1e-6;
 
 /// The square of [`FLAT_CELL_RATIO`], the bound of the radicand
-/// 1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ of a cell.
-pub const FLAT_CELL_RADICAND: f64 = 1e-12;
+/// 1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ = (V/(abc))² of a cell. Derived.
+pub(crate) const FLAT_CELL_RADICAND: f64 = FLAT_CELL_RATIO * FLAT_CELL_RATIO;
 
-/// The largest order of a group of operations given by a caller: the icosahedral point groups
-/// with time reversal have 240 elements. A catalogue family bounds its groups by the largest
-/// order among them.
+/// The largest order of a group of operations given by a caller, Cartesian or modulo the
+/// translations of its lattice: the icosahedral point groups with time reversal have 240
+/// elements, a space group 192 at most modulo ℤ³. A convention of the crate
+/// (`docs/conventions.md`, "Bounds").
 pub const CALLER_GROUP_ORDER: usize = 240;
 
-/// The products of the operations of a caller's group made exact are matched with its elements
-/// when they lie closer than this per entry: distinct operations of a point group differ by at
-/// least √2/3 ≈ 0.47 in some entry.
-pub const PRODUCT_MATCH: f64 = 0.25;
+/// Half of √2/3, a lower bound of the distance per entry of two operations of a group whose
+/// rotations have order at most 6, every crystallographic group and the icosahedral groups: a
+/// matrix within this of an element of such a group is within it of no other. Derived: for
+/// orthogonal A ≠ B of the group,
+/// ‖A − B‖ = ‖1 − C‖ in the Frobenius norm with C = A⁻¹B, and ‖1 − C‖² = 2(N − tr C) is at
+/// least 2 for a rotation by 60° or more and at least 4 for an improper C; an N × N matrix has an
+/// entry of at least its Frobenius norm over N, √2/3 for N = 3 (√2/2 for N = 2, 2 for N = 1).
+pub(crate) const HALF_LEAST_DISTANCE: f64 = std::f64::consts::SQRT_2 / 6.0;
 
-/// The averaging that makes a caller's group exact has settled when no entry changes by this or
-/// more in a pass.
-pub const IDEAL_SETTLED: f64 = 1e-15;
+/// The averaging that makes a caller's group of `order` elements of dimension `dimension` exact,
+/// and the square root of its metric (with `order` 1), have settled when no entry changes by this
+/// or more in a pass. A threshold of a floating-point algorithm scaled by the rounding of one
+/// pass: an entry of a mean of `order` products of matrices near orthogonal ones, each a sum of
+/// `dimension` terms, with the inverses by cofactors, is computed to about
+/// (order + dimension)·dimension units u = 2⁻⁵³, and the threshold is twice that. No bound of the
+/// change at the fixed point is derived (the averaging does not contract a perturbation by
+/// conjugation), so that a test measures its margin over every group of the catalogue and the
+/// icosahedral group with time reversal in random orientations: each settles in a few passes,
+/// far below [`IDEAL_PASSES`].
+#[allow(clippy::cast_precision_loss)]
+pub(crate) fn ideal_settled(order: usize, dimension: usize) -> f64 {
+    2.0 * ((order + dimension) * dimension) as f64 * (f64::EPSILON / 2.0)
+}
 
-/// The averaging fails where after [`IDEAL_PASSES`] passes an entry still changes by this; it
-/// settles in one to six passes for every point group, exact or rounded.
-pub const IDEAL_UNSETTLED: f64 = 1e-12;
-
-/// The largest number of passes of the averaging and of the square root of its metric.
-pub const IDEAL_PASSES: usize = 50;
+/// The largest number of passes of the averaging and of the square root of its metric. A
+/// threshold of the crate (`docs/conventions.md`, "Bounds"), whose margin over every group of the
+/// catalogue in random orientations a test measures.
+pub(crate) const IDEAL_PASSES: usize = 50;
 
 /// An entry of a group made exact within this of 0, ±1/2, ±√2/2, ±√3/2 or ±1 is set to it, so
-/// that exact input stays exact.
-pub const IDEAL_SNAP: f64 = 1e-12;
+/// that exact input stays exact. A threshold of the crate (`docs/conventions.md`, "Bounds"),
+/// whose margin over the exact groups of the catalogue in random orientations a test measures;
+/// it stays small, as an entry of a group made exact from rounded input may lie that far from
+/// such a value by right, and setting it would cost orthogonality.
+pub(crate) const IDEAL_SNAP: f64 = 1e-12;
 
-/// A group made exact must be orthogonal and closed under products to this per entry.
+/// A group made exact must be orthogonal and closed under products to this per entry. A
+/// threshold of the crate (`docs/conventions.md`, "Bounds"), whose margin over every group of the
+/// catalogue in random orientations a test measures.
 pub const IDEAL_RESIDUAL: f64 = 1e-9;
 
 /// Two elements of a closure closer than this many times the tolerance, at most
-/// [`NEAR_COPIES_BOUND`], are one operation collected twice with different errors.
-pub const NEAR_COPIES_FACTOR: f64 = 10.0;
+/// [`HALF_LEAST_DISTANCE`], are one operation collected twice with different errors. A
+/// convention of the crate (`docs/conventions.md`, "Bounds").
+pub(crate) const NEAR_COPIES_FACTOR: f64 = 10.0;
 
-/// The bound of the distance of near copies, below the least distance √2/3 of two operations.
-pub const NEAR_COPIES_BOUND: f64 = 0.1;
+/// Two matrices computed from a group exact to [`IDEAL_RESIDUAL`] by up to
+/// [`CALLER_GROUP_ORDER`] products each, which stand for the same element (a power and the
+/// identity, a product and an element, two projectors onto one fixed space), differ by less than
+/// this per entry; an entry of such a projector below it is zero, and the trace of an element
+/// lies within N times it of that of the exact operation. Derived: a product of two elements lies
+/// within the residual of an element per entry, so within N times it in the Frobenius norm, which
+/// a factor orthogonal to the residual keeps to second order; k products drift by at most k·N
+/// times the residual, two such matrices by twice that, here for k = [`CALLER_GROUP_ORDER`] and
+/// N = 3, the largest dimension, so that one bound serves every dimension and order.
+#[allow(clippy::cast_precision_loss)]
+pub(crate) const EXACT_GROUP_MATCH: f64 = 2.0 * (CALLER_GROUP_ORDER * 3) as f64 * IDEAL_RESIDUAL;
 
-/// The trace of a matrix with entries within the tolerance may lie this many times the tolerance
-/// (at least that of `EPSILON`) from an integer: three diagonal entries.
-pub const TRACE_FACTOR: f64 = 3.0;
+/// A catalogue group turned onto a caller's group made exact matches it to this per entry, and
+/// axes of the two groups are parallel, or at the same angle, to this in their dot products. A
+/// threshold of the crate (`docs/conventions.md`, "Bounds"), whose margin over every group of the
+/// catalogue in random orientations a test measures.
+pub(crate) const ORIENTATION_MATCH: f64 = 1e-6;
 
-/// A catalogue group turned onto a caller's group made exact matches it to this per entry; the
-/// group made exact is exact to [`IDEAL_RESIDUAL`].
-pub const ORIENTATION_MATCH: f64 = 1e-6;
+/// The Jacobi rotations of the operator norm stop when the off-diagonal entries of `MᵀM` above the
+/// diagonal sum to at most this times its diagonal. A threshold derived from binary64: a rotation
+/// rounds the entries it makes zero to about u = 2⁻⁵³ times the diagonal, so that a sum below u
+/// is not always reached (two equal eigenvalues, as of the difference of two rotations), and 2u
+/// is. By Weyl's inequality the largest eigenvalue then lies within √2 times the sum, at most
+/// 2√2·N·u of itself, as the largest eigenvalue is at least the diagonal over N: the norm, its
+/// square root, is right to √2·N·u relative, a few units in the last place.
+pub(crate) const JACOBI_SETTLED: f64 = f64::EPSILON;
 
-/// Two projectors onto fixed spaces, or a product of an exact operation with a projector and the
-/// projector, are equal within this per entry; an entry of a projector within this of zero is
-/// zero; a power of an exact operation, or an operation, within this of the identity is the
-/// identity.
-pub const FIXED_SPACE_MATCH: f64 = 1e-9;
-
-/// A product of two elements of a group made exact is matched with an element within this per
-/// entry.
-pub const EXACT_PRODUCT_MATCH: f64 = 1e-6;
-
-/// The Jacobi rotations of the operator norm stop when the off-diagonal entries of `MᵀM` sum to at
-/// most this times its diagonal, which is diagonal to the last bit then.
-pub const JACOBI_SETTLED: f64 = 1e-30;
-
-/// The largest number of sweeps of the Jacobi rotations.
-pub const JACOBI_SWEEPS: usize = 50;
+/// The largest number of sweeps of the Jacobi rotations. A threshold of the crate
+/// (`docs/conventions.md`, "Bounds"), whose margin a test measures.
+pub(crate) const JACOBI_SWEEPS: usize = 50;
 
 /// An entry below this does not serve as a pivot of the row reduction of a tensor form, so that
 /// rounding is never a new direction.
-pub const PIVOT_EPSILON: f64 = 1e-7;
+pub(crate) const PIVOT_EPSILON: f64 = 1e-7;
 
 /// An entry below this is not eliminated by the row reduction of a tensor form and is set to zero.
-pub const ELIMINATION_EPSILON: f64 = 1e-12;
+pub(crate) const ELIMINATION_EPSILON: f64 = 1e-12;
 
 /// The largest pivot threshold of a tensor form, raised to only in a general orientation.
-pub const MAX_PIVOT_THRESHOLD: f64 = 1e-2;
+pub(crate) const MAX_PIVOT_THRESHOLD: f64 = 1e-2;
 
 /// An entry of a tensor form within this of a multiple of 1/[`FORM_DENOMINATOR`] is set to it, so
 /// that the forms of the point groups (0, ±1/3, ±1/2, ±1, ±2) come out exact.
-pub const FORM_SNAP: f64 = 1e-9;
+pub(crate) const FORM_SNAP: f64 = 1e-9;
 
 /// The denominator of the exact entries of the tensor forms of the point groups.
-pub const FORM_DENOMINATOR: f64 = 12.0;
+pub(crate) const FORM_DENOMINATOR: f64 = 12.0;
 
-/// The largest order of a crystal class: `m-3m` has 48 operations.
-pub const CRYSTAL_CLASS_ORDER: usize = 48;
+/// The largest order of a crystal class: `m-3m` has 48 operations. Derived from the catalogue,
+/// against which a test checks it, as the orders of every family below.
+pub(crate) const CRYSTAL_CLASS_ORDER: usize = 48;
 
 /// The largest order of a magnetic point group: the grey group `m-3m1'` has 96 operations.
-pub const MAGNETIC_POINT_GROUP_ORDER: usize = 96;
+pub(crate) const MAGNETIC_POINT_GROUP_ORDER: usize = 96;
 
 /// The largest order of a plane point group: `6mm` has 12 operations.
-pub const PLANE_POINT_GROUP_ORDER: usize = 12;
+pub(crate) const PLANE_POINT_GROUP_ORDER: usize = 12;
 
 /// The largest number of operations of a plane group modulo the integer translations: `p6mm` has
 /// 12, `c2mm` 8 with its centred copies.
-pub const PLANE_GROUP_ORDER: usize = 12;
+pub(crate) const PLANE_GROUP_ORDER: usize = 12;
 
 /// The largest order of a point group of one dimension: `m` has 2 operations.
-pub const LINE_POINT_GROUP_ORDER: usize = 2;
+pub(crate) const LINE_POINT_GROUP_ORDER: usize = 2;
 
 /// The largest number of operations of a line group modulo the integer translations: `pm` has 2.
-pub const LINE_GROUP_ORDER: usize = 2;
+pub(crate) const LINE_GROUP_ORDER: usize = 2;
 
 /// The largest number of operations of a frieze group modulo its lattice translations ℤa: `p2mm`
 /// and `p2mg` have 4.
-pub const FRIEZE_GROUP_ORDER: usize = 4;
+pub(crate) const FRIEZE_GROUP_ORDER: usize = 4;
 
 /// The most symmetry elements a box may meet, of every kind together: a guard against a box far
-/// larger than any drawing, whose list would not fit in memory.
+/// larger than any drawing, whose list would not fit in memory. A convention of the crate
+/// (`docs/conventions.md`, "Bounds").
 pub const SYMMETRY_ELEMENTS: usize = 1_000_000;
+
+#[cfg(test)]
+mod tests;

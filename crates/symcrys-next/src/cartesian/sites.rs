@@ -13,7 +13,6 @@ use super::group::CartesianGroup;
 use super::operation::CartesianOp;
 use crate::catalogue::{Cache, PointGroupKey, Setting};
 use crate::op::{PointOp, TimeReversal};
-use crate::tolerances::Tolerance;
 
 /// What a family of point groups gives the Cartesian frame of its settings: implemented by the
 /// families of the catalogue whose settings have Cartesian operations (the module `cartesian` of
@@ -41,10 +40,7 @@ fn group_of<K: CartesianFamily<N, T>, const N: usize, T: TimeReversal>(
     let all = K::cartesian_groups().get(setting.key(), |key| {
         K::settings_of(key)
             .iter()
-            .map(|&s| {
-                CartesianGroup::new(&cartesian_operations_of(s), Tolerance::default())
-                    .expect(CATALOGUE)
-            })
+            .map(|&s| CartesianGroup::new(&cartesian_operations_of(s)).expect(CATALOGUE))
             .collect()
     });
     &all[setting.index() - 1]
@@ -87,21 +83,21 @@ impl<K: PointGroupKey> Setting<K> {
     /// The Cartesian operations of the setting as a Cartesian group, in the order of
     /// [`operations`](Self::operations), so that its indices are those of the setting: of a
     /// crystal class, a magnetic point group, a plane point group and a point group of one
-    /// dimension. It answers the questions of a Cartesian
-    /// direction within a [`Tolerance<Directions>`](crate::tolerances::Directions): its site
-    /// symmetry ([`CartesianGroup::site_symmetry`]) and orbit ([`CartesianGroup::orbit`]). The
+    /// dimension. It answers the questions of a Cartesian direction within a
+    /// [`Tolerance<Directions>`](crate::tolerances::Directions): its site symmetry
+    /// ([`CartesianGroup::site_symmetry_with`]) and orbit ([`CartesianGroup::orbit_with`]). The
     /// operations of a setting are exact, so that every tolerance is accepted, the least normal
     /// one too.
     ///
     /// ```
-    /// use symcrys_next::{Tolerance, Vector};
+    /// use symcrys_next::Vector;
     /// use symcrys_next::crystal_classes::CrystalClass;
     ///
     /// let mmm = CrystalClass::Mmm.default_setting();
     /// // 10⁻⁶ from the twofold axis along z.
     /// let site = mmm
     ///     .cartesian_group()
-    ///     .site_symmetry(&Vector::new([1e-6, 0.0, 1.0]), Tolerance::default())?;
+    ///     .site_symmetry(&Vector::new([1e-6, 0.0, 1.0]))?;
     /// assert_eq!((site.operations.len(), site.multiplicity), (4, 2));
     /// # Ok::<(), symcrys_next::Error>(())
     /// ```

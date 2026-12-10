@@ -212,8 +212,8 @@ qualifier, names the default, and the order of the further settings, are the cra
   `m12`, `m1-1`; Tables 1.4.2.4, 1.4.2.5, p. 53). In a hexagonal basis it is no perpendicular to
   the line: the line along [10] has the normal [12].
 - **Cartesian operations of a caller.** Without a lattice there is no Seitz symbol; the axis is a
-  unit vector whose first component of magnitude at least the tolerance (at least `EPSILON`), in
-  the order x, y, z, is positive, and the sense refers to it. A rotation of the plane has no axis:
+  unit vector whose first component of magnitude at least the tolerance, in the order x, y, z, is
+  positive, and the sense refers to it. A rotation of the plane has no axis:
   its sense is `+` where it turns x towards y, as a towards b in a lattice of the plane. These
   rules are the crate's.
 - **Lattice operations without a setting.** An operation in the basis of a lattice described
@@ -352,6 +352,26 @@ bounds and the default are the crate's.
 - **Points** are compared per coordinate modulo the lattice ("Points in floating point"): of a
   plane group modulo ℤ², of a frieze group x modulo 1 and y as it is, of a point group as they
   are.
+
+## Bounds
+
+The numeric bounds of the crate are of three kinds: derived from the mathematics or from the
+representation of numbers, a convention, or a threshold of a floating-point algorithm, derived
+from the precision of binary64 where it can be and otherwise a convention whose margin a test
+measures over every point group of the catalogue in random orientations. Each states its kind in
+the module `tolerances`. The conventions, with their reasons (`EPSILON`, degenerate cells and
+fractions written to rounding above):
+
+| Bound                          | Value | Reason                                                                                                                                                                                                                                                             |
+| ------------------------------ | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Order of a caller's group      | 240   | the icosahedral point groups with time reversal, the largest finite groups of operations a caller is expected to give; a space group has 192 elements at most modulo ℤ³                                                                                            |
+| Symmetry elements of a box     | 10⁶   | far more than any drawing shows; a list beyond it would not fit in memory                                                                                                                                                                                          |
+| Residual of a group made exact | 10⁻⁹  | its orthogonality and closure per entry; every point group of the catalogue and the icosahedral group with time reversal, exact or rounded, are made exact to below 10⁻¹²                                                                                          |
+| Entries made exact             | 10⁻¹² | an entry of a group made exact this close to 0, ±1/2, ±√2/2, ±√3/2 or ±1 is that value, so that exact input stays exact; exact input comes within 10⁻¹⁴. Larger, it would set entries of a group made exact from rounded input that lie near such a value by right |
+| Passes of the averaging        | 50    | the averaging and the square root of its metric settle in at most 3 passes for every point group of the catalogue and the icosahedral group with time reversal                                                                                                     |
+| Near copies                    | 10    | two elements of a closure closer than ten times the tolerance (at most half the least distance of two operations) are one operation with two errors: products of operations within the tolerance stay within a few times it                                        |
+| Orientation                    | 10⁻⁶  | a turned catalogue group matches the group made exact, and its axes the axes of that group, to about 10⁻¹⁵ for every point group of the catalogue                                                                                                                  |
+| Sweeps of Jacobi rotations     | 50    | the operator norm of the deviation of a caller's operation settles in at most 4 sweeps                                                                                                                                                                             |
 
 ## Metric of a cell
 

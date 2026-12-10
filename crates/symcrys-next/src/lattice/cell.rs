@@ -10,11 +10,12 @@ use crate::math::matrix::assert_small;
 use crate::math::matrix::{cofactor, leibniz};
 use crate::math::trig::{atan2_deg, cos_deg, sin_deg};
 use crate::math::{Ext, Matrix, Vector, dot_ext, ext, unit_ext};
-use crate::tolerances::{FLAT_CELL_RADICAND, FLAT_CELL_RATIO, SINGULAR_RATIO};
+use crate::tolerances::{FLAT_CELL_RADICAND, FLAT_CELL_RATIO};
 
 /// A lattice: a basis of `N` edge vectors, the columns of a Cartesian matrix, of finite entries and
-/// not singular (the ratio of the determinant to the product of the edge lengths above
-/// [`SINGULAR_RATIO`]). `N` is 1, 2 or 3; another `N` is refused when the program is built:
+/// not degenerate (the ratio of the determinant to the product of the edge lengths, V/(abc), above
+/// [`FLAT_CELL_RATIO`], as for a cell given by its parameters). `N` is 1, 2 or 3; another `N` is
+/// refused when the program is built:
 ///
 /// ```compile_fail
 /// use symcrys_next::{Lattice, Matrix};
@@ -116,19 +117,6 @@ impl CellAngles {
     ///
     /// [`Error::NotFinite`] for an angle that is not finite.
     pub fn is_cell(&self) -> Result<bool> {
-        self.is_cell_with_volume_ratio(0.0)
-    }
-
-    /// Whether the angles belong to a cell, as [`is_cell`](Self::is_cell), whose V/(abc) is at
-    /// least `min_volume_ratio` (from 0 to 1): a limit an application sets to avoid nearly flat
-    /// cells. The angles are checked to be finite first, then the ratio, then the range of the
-    /// angles, so that a ratio outside `[0, 1]` is refused also for angles of no cell.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::NotFinite`] for an angle that is not finite; [`Error::InvalidInput`] for a
-    /// `min_volume_ratio` outside `[0, 1]`.
-    pub fn is_cell_with_volume_ratio(&self, min_volume_ratio: f64) -> Result<bool> {
         let operation = "cell angles";
         if ![self.alpha, self.beta, self.gamma]
             .iter()
@@ -136,20 +124,13 @@ impl CellAngles {
         {
             return Err(Error::NotFinite { operation });
         }
-        if !(0.0..=1.0).contains(&min_volume_ratio) {
-            return Err(Error::InvalidInput {
-                operation,
-                reason: "the least volume ratio must lie from 0 to 1",
-            });
-        }
         if ![self.alpha, self.beta, self.gamma]
             .iter()
             .all(|&x| x > 0.0 && x < 180.0)
         {
             return Ok(false);
         }
-        let r = self.radicand();
-        Ok(r > FLAT_CELL_RADICAND && r.sqrt() >= min_volume_ratio)
+        Ok(self.radicand() > FLAT_CELL_RADICAND)
     }
 }
 
@@ -203,8 +184,8 @@ impl<const N: usize> Lattice<N> {
     /// # Errors
     ///
     /// [`Error::NotFinite`] for an entry that is not finite; [`Error::OutOfRange`] for an edge
-    /// longer than `f64::MAX`; [`Error::Singular`] for a basis whose ratio of the determinant to the
-    /// product of the edge lengths is at most [`SINGULAR_RATIO`].
+    /// longer than `f64::MAX`; [`Error::Singular`] for a degenerate basis, whose ratio of the
+    /// determinant to the product of the edge lengths is at most [`FLAT_CELL_RATIO`].
     pub fn new(basis: impl Into<Matrix<f64, N>>) -> Result<Self> {
         assert_small::<N>();
         let basis = basis.into();
@@ -223,7 +204,7 @@ impl<const N: usize> Lattice<N> {
             product = product.mul(Ext::new(length));
         }
         let det = leibniz(N, |r, c| a[r][c]).abs();
-        if !product.mul(Ext::new(SINGULAR_RATIO)).abs_lt(det) {
+        if !product.mul(Ext::new(FLAT_CELL_RATIO)).abs_lt(det) {
             return Err(Error::Singular { operation });
         }
         Ok(Self { basis })
@@ -412,7 +393,11 @@ impl Lattice<3> {
                 *o = x.to_f64(operation)?;
             }
         }
-        Self::new(basis)
+        // The angles decided that the cell is not degenerate; the basis computed from them is not
+        // measured again, so that a cell has one answer.
+        Ok(Self {
+            basis: Matrix::new(basis),
+        })
     }
 
     /// The parameters of the cell: edge lengths and angles in degrees, independent of the
@@ -464,7 +449,11 @@ impl Lattice<2> {
                 *o = x.to_f64(operation)?;
             }
         }
-        Self::new(basis)
+        // The angles decided that the cell is not degenerate; the basis computed from them is not
+        // measured again, so that a cell has one answer.
+        Ok(Self {
+            basis: Matrix::new(basis),
+        })
     }
 
     /// The parameters of the cell: edge lengths and the angle in degrees.
@@ -625,16 +614,16 @@ mod tests {
     }
 
     #[test]
-    fn planes_of_a_basis_at_the_singular_ratio_have_normals_and_angles() {
+    fn planes_of_a_basis_at_the_degenerate_bound_have_normals_and_angles() {
         // (#4) Edges a = (1, 0, 0), b = (0, 1, 0), c = (1, 1, ±δ), scaled by s: |det| = s³δ and
-        // abc = s³√(2 + δ²), so that the ratio V/(abc) is δ/√2 to rounding and reaches the
-        // singular ratio 10⁻⁹ at δ = √2·10⁻⁹.
+        // abc = s³√(2 + δ²), so that the ratio V/(abc) is δ/√2 to rounding and reaches the bound
+        // 10⁻⁶ of a degenerate basis at δ = √2·10⁻⁶.
         let basis = |s: f64, sign: f64, delta: f64| {
             [[s, 0.0, s], [0.0, s, s], [0.0, 0.0, s * sign * delta]]
         };
-        // The smallest δ a lattice is built for, by bisection between 1.4·10⁻⁹ and 1.5·10⁻⁹.
+        // The smallest δ a lattice is built for, by bisection between 1.4·10⁻⁶ and 1.5·10⁻⁶.
         let accepted = |delta: f64| Lattice::new(basis(1.0, 1.0, delta)).is_ok();
-        let (mut below, mut above) = (1.4e-9, 1.5e-9);
+        let (mut below, mut above) = (1.4e-6, 1.5e-6);
         assert!(!accepted(below) && accepted(above));
         loop {
             let mid = below + (above - below) / 2.0;
@@ -651,25 +640,24 @@ mod tests {
         // atan2 comes from the platform's library: the angle is compared within 10⁻¹².
         let relative = 1e-12;
         let big = 2.0_f64.powi(500);
-        for delta in [above, 1.5e-9] {
+        for delta in [above, 1.5e-6] {
             for s in [1.0, big, 1.0 / big] {
                 for sign in [1.0, -1.0] {
                     let l = Lattice::new(basis(s, sign, delta)).unwrap();
                     // The normal of (hkl) is the vector product of the two edges the plane holds,
                     // divided by det: (100) along (b × c)/det = (δ, 0, ∓1), (010) along
-                    // (c × a)/det = (0, δ, ∓1), (001) along (a × b)/det = (0, 0, ±1); normalised,
-                    // as √(1 + δ²) rounds to 1.
+                    // (c × a)/det = (0, δ, ∓1), (001) along (a × b)/det = (0, 0, ±1); each
+                    // divided by its length √(1 + δ²), compared within 4ε relative.
                     let case = format!("δ = {delta:e}, s = {s:e}, det {sign:+}");
-                    assert_eq!(
-                        l.face_normal([1.0, 0.0, 0.0]),
-                        Ok(Vector::new([delta, 0.0, -sign])),
-                        "{case}"
-                    );
-                    assert_eq!(
-                        l.face_normal([0.0, 1.0, 0.0]),
-                        Ok(Vector::new([0.0, delta, -sign])),
-                        "{case}"
-                    );
+                    let length = delta.mul_add(delta, 1.0).sqrt();
+                    let close = |hkl: [f64; 3], expected: [f64; 3]| {
+                        let got = l.face_normal(hkl).unwrap();
+                        got.components().iter().zip(expected).all(|(&g, e)| {
+                            (g - e / length).abs() <= 4.0 * f64::EPSILON * (e / length).abs()
+                        })
+                    };
+                    assert!(close([1.0, 0.0, 0.0], [delta, 0.0, -sign]), "{case}");
+                    assert!(close([0.0, 1.0, 0.0], [0.0, delta, -sign]), "{case}");
                     assert_eq!(
                         l.face_normal([0.0, 0.0, 1.0]),
                         Ok(Vector::new([0.0, 0.0, sign])),
@@ -691,46 +679,13 @@ mod tests {
     }
 
     #[test]
-    fn a_ratio_outside_zero_to_one_is_refused_also_for_angles_of_no_cell() {
-        // The ratio is checked before whether the angles form a cell.
-        let flat = CellAngles {
-            alpha: 180.0,
-            beta: 90.0,
-            gamma: 90.0,
-        };
-        assert!(matches!(
-            flat.is_cell_with_volume_ratio(1.5),
-            Err(Error::InvalidInput { .. })
-        ));
-        assert_eq!(flat.is_cell_with_volume_ratio(0.5), Ok(false));
-        // An angle that is not finite is refused first, on both sides.
-        let nan = CellAngles {
-            alpha: f64::NAN,
-            ..flat
-        };
-        assert!(matches!(
-            nan.is_cell_with_volume_ratio(1.5),
-            Err(Error::NotFinite { .. })
-        ));
-    }
-
-    #[test]
     fn cells_are_refused_where_the_angles_give_none() {
         let angles = |alpha, beta, gamma| CellAngles { alpha, beta, gamma };
         assert_eq!(angles(90.0, 90.0, 120.0).is_cell(), Ok(true));
         assert_eq!(angles(90.0, 90.0, 180.0).is_cell(), Ok(false));
         assert_eq!(angles(120.0, 120.0, 120.0).is_cell(), Ok(false));
         assert_eq!(angles(60.0, 60.0, 60.0).is_cell(), Ok(true));
-        assert_eq!(
-            angles(60.0, 60.0, 60.0).is_cell_with_volume_ratio(0.8),
-            Ok(false)
-        );
         assert!(angles(f64::NAN, 90.0, 90.0).is_cell().is_err());
-        assert!(
-            angles(90.0, 90.0, 90.0)
-                .is_cell_with_volume_ratio(1.5)
-                .is_err()
-        );
         let plane = PlaneCellParameters {
             a: 2.0,
             b: 3.0,

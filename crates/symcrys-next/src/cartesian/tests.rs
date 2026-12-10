@@ -5,7 +5,7 @@
 use super::*;
 use crate::catalogue::{CatalogueKey, CrystalClass, MagneticPointGroup, PointGroupKey};
 use crate::error::{Error, ToleranceDefect};
-use crate::math::Matrix;
+use crate::math::{Matrix, Vector};
 use crate::op::{Magnetic, NonMagnetic, TimeReversal};
 use crate::tolerances::Tolerance;
 
@@ -88,7 +88,7 @@ fn every_setting_of_every_class_is_identified_turned_and_rounded() {
         let catalogue = class.default_setting().cartesian_operations();
         for &s in class.settings() {
             let ops = s.cartesian_operations();
-            let g = CartesianGroup::new(ops, tolerance).unwrap();
+            let g = CartesianGroup::new_with(ops, tolerance).unwrap();
             let p = g.point_group().unwrap();
             assert_eq!(p.key(), class);
             // The rhombohedral settings share the Cartesian operations of setting 1.
@@ -106,7 +106,7 @@ fn every_setting_of_every_class_is_identified_turned_and_rounded() {
             // Turned and rounded to 6 decimals: the key, no setting, an orientation.
             for r in &rotations {
                 let rough = turned(ops, r, 6);
-                let g = CartesianGroup::new(&rough, tolerance).unwrap();
+                let g = CartesianGroup::new_with(&rough, tolerance).unwrap();
                 let p = g.point_group().unwrap();
                 assert_eq!(p.key(), class, "{s:?}");
                 if ops.len() > 2 {
@@ -127,7 +127,7 @@ fn every_magnetic_point_group_is_identified_turned_and_rounded() {
     for &group in MagneticPointGroup::ALL {
         let catalogue = group.default_setting().cartesian_operations();
         let ops = catalogue;
-        let p = CartesianGroup::new(ops, tolerance)
+        let p = CartesianGroup::new_with(ops, tolerance)
             .unwrap()
             .point_group()
             .unwrap();
@@ -138,7 +138,7 @@ fn every_magnetic_point_group_is_identified_turned_and_rounded() {
             "{group:?}"
         );
         let rough = turned(ops, &r, 6);
-        let p = CartesianGroup::new(&rough, tolerance)
+        let p = CartesianGroup::new_with(&rough, tolerance)
             .unwrap()
             .point_group()
             .unwrap();
@@ -176,7 +176,7 @@ fn a_finite_group_that_is_not_crystallographic_has_no_point_group() {
         NonMagnetic,
     )
     .unwrap();
-    let g = CartesianGroup::new(&[five], Tolerance::default()).unwrap();
+    let g = CartesianGroup::new(&[five]).unwrap();
     assert_eq!(g.exact_operations().len(), 5);
     assert!(g.point_group().is_none());
     assert!(!g.is_centrosymmetric() && g.is_enantiomorphic());
@@ -195,13 +195,13 @@ fn lists_that_are_no_group_within_the_tolerance_are_refused() {
     )
     .unwrap();
     assert!(matches!(
-        CartesianGroup::new(&[skew], t(1e-5)),
+        CartesianGroup::new_with(&[skew], t(1e-5)),
         Err(Error::NotOrthogonal { index: 0, .. })
     ));
     // A rotation by 1°: no finite group within the tolerance.
     let small = CartesianOp::new(turn([0.0, 0.0, 1.0], 1f64.to_radians()), NonMagnetic).unwrap();
     assert!(matches!(
-        CartesianGroup::new(&[small], t(1e-5)),
+        CartesianGroup::new_with(&[small], t(1e-5)),
         Err(Error::OrderExceeded { bound: 240 })
     ));
     // m-3m turned and rounded to 3 decimals: not orthogonal at 10⁻⁵, near copies at 0.002, the
@@ -215,14 +215,14 @@ fn lists_that_are_no_group_within_the_tolerance_are_refused() {
         3,
     );
     assert!(matches!(
-        CartesianGroup::new(&rough, t(1e-5)),
+        CartesianGroup::new_with(&rough, t(1e-5)),
         Err(Error::NotOrthogonal { .. })
     ));
     assert!(matches!(
-        CartesianGroup::new(&rough, t(0.002)),
+        CartesianGroup::new_with(&rough, t(0.002)),
         Err(Error::NoGroupWithin(ToleranceDefect::NearCopies { .. }))
     ));
-    let g = CartesianGroup::new(&rough, t(1e-2)).unwrap();
+    let g = CartesianGroup::new_with(&rough, t(1e-2)).unwrap();
     assert_eq!(g.point_group().map(|p| p.key()), Some(CrystalClass::MBar3M));
 }
 
@@ -233,7 +233,7 @@ fn the_ends_of_the_tolerance_and_of_the_numbers_are_decided() {
         .default_setting()
         .cartesian_operations();
     for tolerance in [5e-324, 1e-15, 0.099_999] {
-        let g = CartesianGroup::new(cubic, t(tolerance)).unwrap();
+        let g = CartesianGroup::new_with(cubic, t(tolerance)).unwrap();
         assert_eq!(
             g.point_group().map(|p| p.key()),
             Some(CrystalClass::MBar3M),
@@ -244,15 +244,15 @@ fn the_ends_of_the_tolerance_and_of_the_numbers_are_decided() {
     let hexagonal = CrystalClass::_6OverMmm
         .default_setting()
         .cartesian_operations();
-    assert!(CartesianGroup::new(hexagonal, t(1e-16)).is_err());
-    assert!(CartesianGroup::new(hexagonal, t(1e-15)).is_ok());
+    assert!(CartesianGroup::new_with(hexagonal, t(1e-16)).is_err());
+    assert!(CartesianGroup::new_with(hexagonal, t(1e-15)).is_ok());
     // Entries that cannot be orthogonal, at either end of the range, and no number.
     for x in [1e200, f64::MAX, 5e-324, 1e-310] {
         let m = [[x, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
         let op = CartesianOp::new(m, NonMagnetic).unwrap();
         assert!(
             matches!(
-                CartesianGroup::new(&[op], t(1e-5)),
+                CartesianGroup::new_with(&[op], t(1e-5)),
                 Err(Error::NotOrthogonal { index: 0, .. })
             ),
             "{x}"
@@ -267,7 +267,7 @@ fn the_ends_of_the_tolerance_and_of_the_numbers_are_decided() {
     ));
     // An empty list is the group 1.
     let empty: [CartesianOp<3>; 0] = [];
-    let g = CartesianGroup::new(&empty, t(1e-5)).unwrap();
+    let g = CartesianGroup::new_with(&empty, t(1e-5)).unwrap();
     assert_eq!(g.point_group().map(|p| p.key()), Some(CrystalClass::_1));
 }
 
@@ -288,7 +288,7 @@ fn the_icosahedral_group_with_time_reversal_has_240_elements() {
     .into_iter()
     .map(|(m, t)| CartesianOp::new(m, Magnetic(t)).unwrap())
     .collect();
-    let g = CartesianGroup::new(&ops, Tolerance::default()).unwrap();
+    let g = CartesianGroup::new(&ops).unwrap();
     assert_eq!(g.exact_operations().len(), 240);
     assert!(g.point_group().is_none());
     assert!(g.is_centrosymmetric() && !g.is_enantiomorphic());
@@ -309,9 +309,9 @@ fn a_list_that_generates_an_infinite_group_is_described_operation_by_operation()
         NonMagnetic,
     )
     .unwrap();
-    assert!(CartesianGroup::new(&[a, b], tolerance).is_err());
+    assert!(CartesianGroup::new_with(&[a, b], tolerance).is_err());
     for op in [a, b] {
-        assert_eq!(op.describe(tolerance).unwrap().n, 4);
+        assert_eq!(op.describe_with(tolerance).unwrap().n, 4);
     }
 }
 
@@ -322,7 +322,7 @@ fn a_description_signs_its_axis_and_names_its_sense() {
     let m = [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, -1.0]];
     let d = CartesianOp::new(m, Magnetic(true))
         .unwrap()
-        .describe(tolerance)
+        .describe_with(tolerance)
         .unwrap();
     assert_eq!(d.kind, crate::analysis::OperationKind::Rotoinversion);
     assert_eq!(d.n, 4);
@@ -332,13 +332,13 @@ fn a_description_signs_its_axis_and_names_its_sense() {
     let mirror = [[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
     let d = CartesianOp::new(mirror, NonMagnetic)
         .unwrap()
-        .describe(tolerance)
+        .describe_with(tolerance)
         .unwrap();
     assert_eq!(d.axis.map(|a| *a.components()), Some([1.0, 0.0, 0.0]));
     // The inversion with time reversal is not the inversion of a centrosymmetric group.
     let inversion = [[-1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, -1.0]];
     let primed = CartesianOp::new(inversion, Magnetic(true)).unwrap();
-    let g = CartesianGroup::new(&[primed], tolerance).unwrap();
+    let g = CartesianGroup::new_with(&[primed], tolerance).unwrap();
     assert!(!g.is_centrosymmetric());
     assert_eq!(
         g.point_group().map(|p| p.key().to_string()),
@@ -387,15 +387,15 @@ fn cartesian_directions_agree_with_the_exact_analysis() {
             if s.axes() == Some(LatticeAxes::Rhombohedral) {
                 continue;
             }
-            let g = CartesianGroup::new(s.cartesian_operations(), tolerance).unwrap();
+            let g = CartesianGroup::new_with(s.cartesian_operations(), tolerance).unwrap();
             for u in directions {
                 let v = cartesian_of(u, hexagonal);
                 let exact = s.site_symmetry(Uvw(u)).unwrap();
-                let site = g.site_symmetry(&v, Tolerance::default()).unwrap();
+                let site = g.site_symmetry(&v).unwrap();
                 assert_eq!(site.operations, exact.operations, "{s:?} {u:?}");
                 assert_eq!(site.multiplicity, exact.multiplicity);
                 assert_eq!(site.general, exact.general);
-                let orbit = g.orbit(&v, Tolerance::default()).unwrap();
+                let orbit = g.orbit(&v).unwrap();
                 let exact_orbit = s.orbit(Uvw(u)).unwrap();
                 assert_eq!(orbit.len(), exact_orbit.len(), "{s:?} {u:?}");
                 for (a, b) in orbit.iter().zip(&exact_orbit) {
@@ -415,22 +415,22 @@ fn distance_v(a: &[f64; 3], b: &[f64; 3]) -> f64 {
 #[test]
 fn the_tolerance_decides_on_which_element_a_direction_lies() {
     let class = CrystalClass::_4Mm.default_setting();
-    let g = CartesianGroup::new(class.cartesian_operations(), Tolerance::default()).unwrap();
+    let g = CartesianGroup::new(class.cartesian_operations()).unwrap();
     // A unit vector at the distance d from the fourfold axis z.
     let d = 1e-3_f64;
     let v = crate::math::Vector::new([d, 0.0, (1.0 - d * d).sqrt()]);
     let below = g
-        .site_symmetry(&v, Tolerance::new(0.9 * d).unwrap())
+        .site_symmetry_with(&v, Tolerance::new(0.9 * d).unwrap())
         .unwrap();
     let above = g
-        .site_symmetry(&v, Tolerance::new(1.1 * d).unwrap())
+        .site_symmetry_with(&v, Tolerance::new(1.1 * d).unwrap())
         .unwrap();
     // Below: on the mirror x z only; above: on the axis, set onto it.
     assert_eq!(below.multiplicity, 4);
     assert_eq!(above.multiplicity, 1);
     assert_eq!(*above.direction.components(), [0.0, 0.0, 1.0]);
     assert!(matches!(
-        g.site_symmetry(&crate::math::Vector::new([0.0; 3]), Tolerance::default()),
+        g.site_symmetry(&crate::math::Vector::new([0.0; 3])),
         Err(Error::ZeroVector { .. })
     ));
 }
@@ -445,20 +445,81 @@ fn a_tolerance_below_the_deviation_of_the_operations_is_refused() {
         &r,
         6,
     );
-    let g = CartesianGroup::new(&rough, Tolerance::default()).unwrap();
+    let g = CartesianGroup::new(&rough).unwrap();
     let deviation = g.operator_deviation();
     assert!(deviation > 1e-7 && deviation < 1e-5, "{deviation}");
     let v = crate::math::Vector::new([1.0, 2.0, 3.0]);
     assert!(matches!(
-        g.site_symmetry(&v, Tolerance::new(0.5 * deviation).unwrap()),
+        g.site_symmetry_with(&v, Tolerance::new(0.5 * deviation).unwrap()),
         Err(Error::ToleranceBelowDeviation { .. })
     ));
-    assert_eq!(
-        g.site_symmetry(&v, Tolerance::default())
-            .unwrap()
-            .multiplicity,
-        24
+    assert_eq!(g.site_symmetry(&v).unwrap().multiplicity, 24);
+}
+
+#[test]
+fn a_tolerance_below_epsilon_is_used_as_given() {
+    // The operations of m-3m turned and rounded to six decimals deviate from orthogonality by
+    // about 10⁻⁶: accepted at tolerances above that, refused below it, never measured at EPSILON
+    // instead of the caller's tolerance.
+    let t = |v: f64| Tolerance::new(v).unwrap();
+    let r = turn([1.0, 2.0, 3.0], 0.7);
+    let rough = turned(
+        CrystalClass::MBar3M
+            .default_setting()
+            .cartesian_operations(),
+        &r,
+        6,
     );
+    let defect = rough
+        .iter()
+        .map(|o| o.matrix().orthogonality_defect())
+        .fold(0.0, f64::max);
+    assert!(defect > 1e-7 && defect < 1e-5, "{defect}");
+    for tolerance in [1e-5, 2.0 * defect] {
+        let g = CartesianGroup::new_with(&rough, t(tolerance)).unwrap();
+        assert_eq!(
+            g.point_group().map(|p| p.key()),
+            Some(CrystalClass::MBar3M),
+            "{tolerance}"
+        );
+        for op in &rough {
+            assert!(op.describe_with(t(tolerance)).is_ok(), "{tolerance}");
+        }
+    }
+    for tolerance in [0.5 * defect, 1e-12] {
+        assert!(
+            matches!(
+                CartesianGroup::new_with(&rough, t(tolerance)),
+                Err(Error::NotOrthogonal { .. })
+            ),
+            "{tolerance}"
+        );
+        assert!(
+            rough.iter().any(|op| matches!(
+                op.describe_with(t(tolerance)),
+                Err(Error::NotOrthogonal { .. })
+            )),
+            "{tolerance}"
+        );
+    }
+    // The ideal operation a matrix is compared with is computed in f64 and carries its rounding,
+    // up to f64::EPSILON per entry: exact operations are described at 10⁻¹⁶, where N times the
+    // tolerance exceeds it, and some are refused below.
+    let exact = CrystalClass::MBar3M
+        .default_setting()
+        .cartesian_operations();
+    for op in exact {
+        assert!(op.describe_with(t(1e-16)).is_ok());
+    }
+    let refused: Vec<f64> = exact
+        .iter()
+        .filter_map(|op| match op.describe_with(t(1e-17)) {
+            Err(Error::NotCrystallographic { deviation, .. }) => Some(deviation),
+            _ => None,
+        })
+        .collect();
+    assert_ne!(refused.len(), 0);
+    assert!(refused.iter().all(|&d| d <= f64::EPSILON), "{refused:?}");
 }
 
 #[test]
@@ -468,16 +529,11 @@ fn directions_in_a_fivefold_group_have_their_site_symmetry_and_orbit() {
         NonMagnetic,
     )
     .unwrap();
-    let g = CartesianGroup::new(&[five], Tolerance::default()).unwrap();
+    let g = CartesianGroup::new(&[five]).unwrap();
     let axis = crate::math::Vector::new([0.0, 0.0, 2.0]);
-    assert_eq!(
-        g.site_symmetry(&axis, Tolerance::default())
-            .unwrap()
-            .multiplicity,
-        1
-    );
+    assert_eq!(g.site_symmetry(&axis).unwrap().multiplicity, 1);
     let general = crate::math::Vector::new([1.0, 0.0, 1.0]);
-    let orbit = g.orbit(&general, Tolerance::default()).unwrap();
+    let orbit = g.orbit(&general).unwrap();
     assert_eq!(orbit.len(), 5);
     // |orbit| · |stabiliser| = |G|, and the cosets partition the group.
     let mut all: Vec<usize> = orbit.iter().flat_map(|e| e.operations.clone()).collect();
@@ -494,12 +550,12 @@ fn a_list_with_a_repeated_operation_is_closed() {
     let four = [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
     let four_3 = [[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
     let op = |m| CartesianOp::new(m, NonMagnetic).unwrap();
-    let g = CartesianGroup::new(&[op(two), op(two)], t).unwrap();
+    let g = CartesianGroup::new_with(&[op(two), op(two)], t).unwrap();
     assert_eq!(g.point_group().map(|p| p.key()), Some(CrystalClass::_2));
-    let g = CartesianGroup::new(&[op(four), op(two), op(four_3), op(four)], t).unwrap();
+    let g = CartesianGroup::new_with(&[op(four), op(two), op(four_3), op(four)], t).unwrap();
     assert_eq!(g.point_group().map(|p| p.key()), Some(CrystalClass::_4));
     let primed = CartesianOp::new(IDENTITY, Magnetic(true)).unwrap();
-    let g = CartesianGroup::new(&[primed, primed], t).unwrap();
+    let g = CartesianGroup::new_with(&[primed, primed], t).unwrap();
     assert_eq!(g.exact_operations().len(), 2);
     assert_eq!(
         g.point_group().map(|p| p.key().to_string()),
@@ -514,7 +570,7 @@ fn a_whole_group_in_any_order_keeps_its_indices() {
     let ops = CrystalClass::_4Mm.default_setting().cartesian_operations();
     let mut reversed: Vec<CartesianOp<3>> = ops.to_vec();
     reversed.reverse();
-    let g = CartesianGroup::new(&reversed, Tolerance::default()).unwrap();
+    let g = CartesianGroup::new(&reversed).unwrap();
     assert_eq!(g.exact_operations().len(), 8);
     for (a, b) in g.exact_operations().iter().zip(&reversed) {
         assert!(distance(a.matrix().rows(), b.matrix().rows()) < 1e-15);
@@ -522,17 +578,11 @@ fn a_whole_group_in_any_order_keeps_its_indices() {
     // [100] lies on the mirror normal to y; its site symmetry is the identity (index 7 now) and
     // that mirror.
     let site = g
-        .site_symmetry(
-            &crate::math::Vector::new([1.0, 0.0, 0.0]),
-            Tolerance::default(),
-        )
+        .site_symmetry(&crate::math::Vector::new([1.0, 0.0, 0.0]))
         .unwrap();
-    let forward = CartesianGroup::new(ops, Tolerance::default()).unwrap();
+    let forward = CartesianGroup::new(ops).unwrap();
     let site_forward = forward
-        .site_symmetry(
-            &crate::math::Vector::new([1.0, 0.0, 0.0]),
-            Tolerance::default(),
-        )
+        .site_symmetry(&crate::math::Vector::new([1.0, 0.0, 0.0]))
         .unwrap();
     let mut mapped: Vec<usize> = site_forward.operations.iter().map(|&i| 7 - i).collect();
     mapped.sort_unstable();
@@ -541,18 +591,15 @@ fn a_whole_group_in_any_order_keeps_its_indices() {
 
 #[test]
 fn directions_at_the_ends_of_the_range_and_the_tolerance_are_answered() {
-    let g = CartesianGroup::new(
-        CrystalClass::_4Mm.default_setting().cartesian_operations(),
-        Tolerance::default(),
-    )
-    .unwrap();
+    let g =
+        CartesianGroup::new(CrystalClass::_4Mm.default_setting().cartesian_operations()).unwrap();
     // An element perpendicular to the direction is no candidate, also just below 1.
     let v = crate::math::Vector::new([0.483_323_018_895_411_96, 0.141_052_312_516_887, 0.0]);
     let near_one = Tolerance::new(1.0 - f64::EPSILON / 2.0).unwrap();
-    let site = g.site_symmetry(&v, near_one).unwrap();
+    let site = g.site_symmetry_with(&v, near_one).unwrap();
     assert!(site.direction.is_finite());
     assert!(
-        g.orbit(&v, near_one)
+        g.orbit_with(&v, near_one)
             .unwrap()
             .iter()
             .all(|e| e.image.is_finite())
@@ -563,14 +610,12 @@ fn directions_at_the_ends_of_the_range_and_the_tolerance_are_answered() {
         [5e-324, 0.0, 0.0],
         [1e-310, 1.0, 0.0],
     ] {
-        let s = g
-            .site_symmetry(&crate::math::Vector::new(d), Tolerance::default())
-            .unwrap();
+        let s = g.site_symmetry(&crate::math::Vector::new(d)).unwrap();
         assert!(s.direction.is_finite(), "{d:?}");
     }
     for d in [[f64::NAN, 0.0, 1.0], [f64::INFINITY, 0.0, 0.0]] {
         assert!(matches!(
-            g.site_symmetry(&crate::math::Vector::new(d), Tolerance::default()),
+            g.site_symmetry(&crate::math::Vector::new(d)),
             Err(Error::NotFinite { .. })
         ));
     }
@@ -583,29 +628,23 @@ fn directions_at_the_ends_of_the_range_and_the_tolerance_are_answered() {
         &r,
         6,
     );
-    let rough = CartesianGroup::new(&rough, Tolerance::default()).unwrap();
+    let rough = CartesianGroup::new(&rough).unwrap();
     let at = Tolerance::new(rough.operator_deviation()).unwrap();
     assert!(
         rough
-            .site_symmetry(&crate::math::Vector::new([1.0, 2.0, 3.0]), at)
+            .site_symmetry_with(&crate::math::Vector::new([1.0, 2.0, 3.0]), at)
             .is_ok()
     );
     // The empty list is the group 1, whose one element is the identity.
     let empty: [CartesianOp<3>; 0] = [];
-    let one = CartesianGroup::new(&empty, Tolerance::default()).unwrap();
+    let one = CartesianGroup::new(&empty).unwrap();
     let site = one
-        .site_symmetry(
-            &crate::math::Vector::new([0.0, 0.0, 1.0]),
-            Tolerance::default(),
-        )
+        .site_symmetry(&crate::math::Vector::new([0.0, 0.0, 1.0]))
         .unwrap();
     assert_eq!(site.operations, vec![0]);
     assert!(site.general && site.multiplicity == 1);
     let orbit = one
-        .orbit(
-            &crate::math::Vector::new([0.0, 0.0, 1.0]),
-            Tolerance::default(),
-        )
+        .orbit(&crate::math::Vector::new([0.0, 0.0, 1.0]))
         .unwrap();
     assert_eq!(orbit.len(), 1);
     assert_eq!(orbit[0].operations, vec![0]);
@@ -619,7 +658,6 @@ fn the_first_element_of_an_orbit_carries_the_site_symmetry_at_a_large_tolerance(
         CrystalClass::Bar43M
             .default_setting()
             .cartesian_operations(),
-        Tolerance::default(),
     )
     .unwrap();
     for (d, t) in [
@@ -629,8 +667,8 @@ fn the_first_element_of_an_orbit_carries_the_site_symmetry_at_a_large_tolerance(
     ] {
         let v = crate::math::Vector::new(d);
         let t = Tolerance::new(t).unwrap();
-        let site = g.site_symmetry(&v, t).unwrap();
-        let orbit = g.orbit(&v, t).unwrap();
+        let site = g.site_symmetry_with(&v, t).unwrap();
+        let orbit = g.orbit_with(&v, t).unwrap();
         assert_eq!(site.operations, [0, 12], "{d:?}");
         assert_eq!(orbit[0].operations, site.operations, "{d:?}");
         assert_eq!(orbit.len(), site.multiplicity);
@@ -647,14 +685,18 @@ fn operations_of_one_and_two_dimensions_are_described() {
     let line = |x: f64| {
         CartesianOp::new([[x]], NonMagnetic)
             .unwrap()
-            .describe(t)
+            .describe_with(t)
             .unwrap()
     };
     assert_eq!(line(1.0).kind, OperationKind::Identity);
     let m = line(-1.0);
     assert_eq!((m.kind, m.n), (OperationKind::Reflection, 2));
     assert_eq!(m.axis.map(|a| *a.components()), Some([1.0]));
-    let plane = |rows: [[f64; 2]; 2]| CartesianOp::new(rows, NonMagnetic).unwrap().describe(t);
+    let plane = |rows: [[f64; 2]; 2]| {
+        CartesianOp::new(rows, NonMagnetic)
+            .unwrap()
+            .describe_with(t)
+    };
     let four = plane([[0.0, -1.0], [1.0, 0.0]]).unwrap();
     assert_eq!((four.kind, four.n), (OperationKind::Rotation, 4));
     assert_eq!((four.axis, four.sense), (None, Some(Sense::Plus)));
@@ -668,7 +710,7 @@ fn operations_of_one_and_two_dimensions_are_described() {
     // The sixfold rotation rounded to 6 decimals, within the tolerance 10⁻⁵.
     let six = CartesianOp::new([[0.5, -0.866_025], [0.866_025, 0.5]], NonMagnetic)
         .unwrap()
-        .describe(Tolerance::new(1e-5).unwrap())
+        .describe_with(Tolerance::new(1e-5).unwrap())
         .unwrap();
     assert_eq!((six.n, six.sense), (6, Some(Sense::Plus)));
     // The reflection across the line y = x, its normal along −x + y, named by x − y.
@@ -692,18 +734,16 @@ fn caller_groups_of_one_and_two_dimensions_have_sites_and_orbits() {
     let t = Tolerance::default();
     let four = CartesianOp::new([[0.0, -1.0], [1.0, 0.0]], NonMagnetic).unwrap();
     let mirror = CartesianOp::new([[1.0, 0.0], [0.0, -1.0]], NonMagnetic).unwrap();
-    let g = CartesianGroup::new(&[four, mirror], t).unwrap();
+    let g = CartesianGroup::new_with(&[four, mirror], t).unwrap();
     assert_eq!(g.exact_operations().len(), 8);
     assert!(g.is_centrosymmetric() && !g.is_enantiomorphic());
     // On the mirror x: two elements, four directions; a general direction: eight.
     let site = g
-        .site_symmetry(&crate::math::Vector::new([2.0, 1e-9]), Tolerance::default())
+        .site_symmetry(&crate::math::Vector::new([2.0, 1e-9]))
         .unwrap();
     assert_eq!((site.operations.len(), site.multiplicity), (2, 4));
     assert_eq!(*site.direction.components(), [1.0, 0.0]);
-    let orbit = g
-        .orbit(&crate::math::Vector::new([3.0, 1.0]), Tolerance::default())
-        .unwrap();
+    let orbit = g.orbit(&crate::math::Vector::new([3.0, 1.0])).unwrap();
     assert_eq!(orbit.len(), 8);
     assert!(
         orbit
@@ -714,11 +754,9 @@ fn caller_groups_of_one_and_two_dimensions_have_sites_and_orbits() {
     assert_eq!(descriptions.len(), 2);
     // The line: m has two elements, the direction +x is moved to −x.
     let m = CartesianOp::new([[-1.0]], NonMagnetic).unwrap();
-    let line = CartesianGroup::new(&[m], t).unwrap();
+    let line = CartesianGroup::new_with(&[m], t).unwrap();
     assert_eq!(line.exact_operations().len(), 2);
-    let orbit = line
-        .orbit(&crate::math::Vector::new([5.0]), Tolerance::default())
-        .unwrap();
+    let orbit = line.orbit(&crate::math::Vector::new([5.0])).unwrap();
     assert_eq!(
         orbit
             .iter()
@@ -738,27 +776,27 @@ fn orthogonal_matrices_exact_groups_and_forms_of_one_and_two_dimensions() {
     use crate::tensor::{MagneticTensorSpec, TensorKind, TensorRank, TensorSpec, TimeParity};
     let t = Tolerance::default();
     // One dimension: ±1 are orthogonal, −1 improper; 2 is not orthogonal.
-    assert!(!OrthogonalMatrix::new([[-1.0]], t).unwrap().is_proper());
-    assert!(OrthogonalMatrix::new([[1.0]], t).unwrap().is_proper());
+    assert!(!OrthogonalMatrix::new_with([[-1.0]], t).unwrap().is_proper());
+    assert!(OrthogonalMatrix::new_with([[1.0]], t).unwrap().is_proper());
     assert!(matches!(
-        OrthogonalMatrix::new([[2.0]], t),
+        OrthogonalMatrix::new_with([[2.0]], t),
         Err(Error::NotOrthogonal { .. })
     ));
     // Two dimensions: a mirror is improper, a shear not orthogonal.
     assert!(
-        !OrthogonalMatrix::new([[1.0, 0.0], [0.0, -1.0]], t)
+        !OrthogonalMatrix::new_with([[1.0, 0.0], [0.0, -1.0]], t)
             .unwrap()
             .is_proper()
     );
     assert!(matches!(
-        OrthogonalMatrix::new([[1.0, 0.5], [0.0, 1.0]], t),
+        OrthogonalMatrix::new_with([[1.0, 0.5], [0.0, 1.0]], t),
         Err(Error::NotOrthogonal { .. })
     ));
     // The sixfold rotation rounded to six decimals generates the group 6, made exact: its entries
     // are 0, ±1/2, ±√3/2 and ±1. Its deviation from the operations generated is at least that of
     // the generator, |0.866025 − √3/2| ≈ 4·10⁻⁷, and below the tolerance.
     let six = CartesianOp::new([[0.5, -0.866_025], [0.866_025, 0.5]], NonMagnetic).unwrap();
-    let g = CartesianGroup::new(&[six], Tolerance::new(1e-5).unwrap()).unwrap();
+    let g = CartesianGroup::new_with(&[six], Tolerance::new(1e-5).unwrap()).unwrap();
     let half_root = 3.0_f64.sqrt() / 2.0;
     let allowed = [0.0, 0.5, half_root, 1.0];
     for op in g.exact_operations() {
@@ -781,7 +819,7 @@ fn orthogonal_matrices_exact_groups_and_forms_of_one_and_two_dimensions() {
     // The magnetic group 4' of the plane: a polar time-odd vector is not allowed (4' and its
     // square, the rotation 2, leave none).
     let four_primed = CartesianOp::new([[0.0, -1.0], [1.0, 0.0]], Magnetic(true)).unwrap();
-    let g = CartesianGroup::new(&[four_primed], t).unwrap();
+    let g = CartesianGroup::new_with(&[four_primed], t).unwrap();
     assert_eq!(g.exact_operations().len(), 4);
     let polar = TensorSpec::new(TensorRank::One, TensorKind::Polar, Intrinsic::General).unwrap();
     let odd = g
@@ -809,14 +847,14 @@ fn a_tensor_of_the_plane_is_rotated() {
     use crate::tensor::IntrinsicSymmetry as Intrinsic;
     use crate::tensor::{Tensor, TensorKind, TensorRank, TensorSpec};
     let spec = TensorSpec::new(TensorRank::Two, TensorKind::Polar, Intrinsic::General).unwrap();
-    let t = Tensor::<2>::new(spec, vec![1.0, 2.0, 3.0, 4.0], Tolerance::default()).unwrap();
-    let four = OrthogonalMatrix::new([[0.0, -1.0], [1.0, 0.0]], Tolerance::default()).unwrap();
+    let t = Tensor::<2>::new(spec, vec![1.0, 2.0, 3.0, 4.0]).unwrap();
+    let four = OrthogonalMatrix::new([[0.0, -1.0], [1.0, 0.0]]).unwrap();
     // R t Rᵀ = [[d, −c], [−b, a]] for t = [[a, b], [c, d]].
     assert_eq!(
         t.rotated(&four).unwrap().components(),
         &[4.0, -3.0, -2.0, 1.0]
     );
-    assert!(Tensor::<2>::new(spec, vec![1.0; 9], Tolerance::default()).is_err());
+    assert!(Tensor::<2>::new(spec, vec![1.0; 9]).is_err());
 }
 
 /// The orientation and correspondence reproduce the caller's operations from the default setting
@@ -864,7 +902,7 @@ fn every_setting_of_every_plane_point_group_is_identified_turned_and_rounded() {
         let catalogue = group.default_setting().cartesian_operations();
         for &s in group.settings() {
             let ops = s.cartesian_operations();
-            let p = CartesianGroup::new(ops, tolerance)
+            let p = CartesianGroup::new_with(ops, tolerance)
                 .unwrap()
                 .point_group()
                 .unwrap();
@@ -880,7 +918,7 @@ fn every_setting_of_every_plane_point_group_is_identified_turned_and_rounded() {
             let reflects = ops.iter().any(|o| o.matrix().rounded_det() < 0.0);
             for r in &rotations {
                 let rough = turned_by(ops, r);
-                let p = CartesianGroup::new(&rough, tolerance)
+                let p = CartesianGroup::new_with(&rough, tolerance)
                     .unwrap()
                     .point_group()
                     .unwrap();
@@ -899,10 +937,7 @@ fn the_point_groups_of_one_dimension_are_identified() {
     use crate::catalogue::LinePointGroup;
     for &group in LinePointGroup::ALL {
         let ops = group.default_setting().cartesian_operations();
-        let p = CartesianGroup::new(ops, Tolerance::default())
-            .unwrap()
-            .point_group()
-            .unwrap();
+        let p = CartesianGroup::new(ops).unwrap().point_group().unwrap();
         assert_eq!(p.key(), group);
         assert_eq!(p.setting(), Some(group.default_setting()));
         assert_eq!(p.orientation(), &Matrix::identity());
@@ -911,10 +946,7 @@ fn the_point_groups_of_one_dimension_are_identified() {
     }
     // The reflection of the line, a little off.
     let m = CartesianOp::new([[-1.0 + 1e-12]], NonMagnetic).unwrap();
-    let p = CartesianGroup::new(&[m], Tolerance::default())
-        .unwrap()
-        .point_group()
-        .unwrap();
+    let p = CartesianGroup::new(&[m]).unwrap().point_group().unwrap();
     assert_eq!(p.key(), LinePointGroup::M);
     assert_eq!(p.correspondence(), &[1]);
 }
@@ -954,4 +986,242 @@ fn the_signatures_of_the_groups_of_each_family_differ() {
     assert_eq!(distinct::<PlanePointGroup, 2, NonMagnetic>(), 10);
     assert_eq!(distinct::<CrystalClass, 3, NonMagnetic>(), 32);
     assert_eq!(distinct::<MagneticPointGroup, 3, Magnetic>(), 122);
+}
+
+/// The figures of the construction of a group made exact and of its identification, the largest
+/// over the groups measured.
+#[derive(Debug, Default)]
+struct Margins {
+    passes: usize,
+    root_passes: usize,
+    /// The largest change of an entry by setting it to an exact value, for exact input.
+    snapped: f64,
+    orthogonality: f64,
+    closure: f64,
+    /// The largest deviation of a power of an element at its order from the identity.
+    drift: f64,
+    /// The largest deviation of an operation of the default setting, turned by the orientation
+    /// found, from the element of the group made exact that it corresponds to.
+    orientation: f64,
+    /// The largest deviation of the axis of such an operation, turned, from the axis of its
+    /// element, up to sign: the error of the dot products of axes.
+    axes: f64,
+    /// The most sweeps of Jacobi rotations for the deviation of an operation of the caller.
+    sweeps: usize,
+}
+
+impl Margins {
+    /// Measures one list, a whole group, and its identification as `key`, whose default setting
+    /// has the operations `catalogue`.
+    fn measure<const N: usize, T, K>(
+        &mut self,
+        ops: &[CartesianOp<N, T>],
+        exact_input: bool,
+        tolerance: f64,
+        key: K,
+        catalogue: &[CartesianOp<N, T>],
+    ) where
+        T: crate::catalogue::point_group::family::PointGroups<N, Key = K>,
+        K: PointGroupKey + super::sites::family::CartesianFrame<N, T>,
+    {
+        self.construct(ops, exact_input, tolerance);
+        let group = CartesianGroup::new_with(ops, Tolerance::new(tolerance).unwrap()).unwrap();
+        let found = group.point_group().unwrap();
+        assert_eq!(found.key(), key);
+        let r = found.orientation();
+        let exact = group.exact_operations();
+        assert_eq!(exact.len(), ops.len());
+        for (g, &j) in exact.iter().zip(found.correspondence()) {
+            let turned = r
+                .rounded_mul(catalogue[j].matrix())
+                .rounded_mul(&r.transpose());
+            self.orientation = self.orientation.max(turned.max_deviation(g.matrix()));
+            let axis =
+                |op: &CartesianOp<N, T>, n| super::group::axis_of(op, n).map(|a| a.direction);
+            if let (Some(a), Some(c)) = (axis(g, exact.len()), axis(&catalogue[j], exact.len())) {
+                let c = r.rounded_apply(&c);
+                let deviation =
+                    |v: Vector<f64, N>| (0..N).fold(0.0_f64, |d, i| d.max((a[i] - v[i]).abs()));
+                self.axes = self.axes.max(deviation(c).min(deviation(-c)));
+            }
+        }
+    }
+
+    /// Measures the construction of the group made exact of one list.
+    fn construct<const N: usize, T: TimeReversal>(
+        &mut self,
+        ops: &[CartesianOp<N, T>],
+        exact_input: bool,
+        tolerance: f64,
+    ) {
+        let closed = super::ideal::close(ops, tolerance).unwrap();
+        let ideal = super::ideal::idealise(ops, &closed, tolerance).unwrap();
+        let m = ideal.measures;
+        self.passes = self.passes.max(m.passes);
+        self.root_passes = self.root_passes.max(m.root_passes);
+        if exact_input {
+            self.snapped = self.snapped.max(m.snapped);
+        }
+        self.orthogonality = self.orthogonality.max(m.orthogonality);
+        self.closure = self.closure.max(m.closure);
+        let identity = Matrix::identity();
+        for op in &ideal.operations {
+            let order = super::operation::order_of(op.matrix(), ideal.operations.len()).unwrap();
+            let mut power = *op.matrix();
+            for _ in 1..order {
+                power = power.rounded_mul(op.matrix());
+            }
+            self.drift = self.drift.max(power.max_deviation(&identity));
+        }
+        // The operator norm of the deviation of each operation of the list from its element.
+        for op in ops {
+            let (_, sweeps) = ideal
+                .operations
+                .iter()
+                .filter(|g| g.time_reversal() == op.time_reversal())
+                .map(|g| op.matrix().rounded_sub(g.matrix()))
+                .min_by(|a, b| {
+                    let zero = Matrix::zero();
+                    a.max_deviation(&zero).total_cmp(&b.max_deviation(&zero))
+                })
+                .unwrap()
+                .operator_norm_and_sweeps();
+            self.sweeps = self.sweeps.max(sweeps);
+        }
+    }
+}
+
+/// Pseudo-random numbers in [0, 1), the same in every run.
+fn uniform() -> impl FnMut() -> f64 {
+    let mut state: u64 = 0x9e37_79b9_7f4a_7c15;
+    move || {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        #[allow(clippy::cast_precision_loss)]
+        let x = (state >> 11) as f64 / (1_u64 << 53) as f64;
+        x
+    }
+}
+
+/// The operations turned by `r`, R·C·Rᵀ, rounded to `decimals` unless that is `None`.
+fn turned_rounded<const N: usize, T: TimeReversal>(
+    ops: &[CartesianOp<N, T>],
+    r: &Matrix<f64, N>,
+    decimals: Option<i32>,
+) -> Vec<CartesianOp<N, T>> {
+    ops.iter()
+        .map(|o| {
+            let m = r.rounded_mul(o.matrix()).rounded_mul(&r.transpose());
+            let m = decimals.map_or(m, |d| {
+                let f = 10f64.powi(d);
+                m.map(|x| (x * f).round() / f)
+            });
+            CartesianOp::new(m, o.time_reversal()).unwrap()
+        })
+        .collect()
+}
+
+#[test]
+fn the_thresholds_of_a_group_made_exact_have_their_margins() {
+    use crate::catalogue::{LinePointGroup, PlanePointGroup};
+    use crate::tolerances::{
+        EXACT_GROUP_MATCH, IDEAL_PASSES, IDEAL_RESIDUAL, IDEAL_SNAP, JACOBI_SWEEPS,
+        ORIENTATION_MATCH,
+    };
+    // Every setting of every point group of one, two and three dimensions, the magnetic point
+    // groups included, and the icosahedral group with time reversal, in their own orientation
+    // and six random ones: exact, rounded to six decimals at EPSILON and to four at 10⁻³.
+    let mut next = uniform();
+    let space: Vec<Matrix<f64, 3>> = std::iter::once(Matrix::identity())
+        .chain((0..6).map(|_| {
+            let axis = [next() - 0.5, next() - 0.5, next() - 0.5];
+            Matrix::new(turn(axis, std::f64::consts::TAU * next()))
+        }))
+        .collect();
+    let plane: Vec<Matrix<f64, 2>> = std::iter::once(Matrix::identity())
+        .chain((0..6).map(|_| {
+            let (s, c) = (std::f64::consts::TAU * next()).sin_cos();
+            Matrix::new([[c, -s], [s, c]])
+        }))
+        .collect();
+    let phi = f64::midpoint(1.0, 5f64.sqrt());
+    let icosahedral = CartesianGroup::new(&[
+        CartesianOp::new(
+            turn([0.0, 1.0, phi], std::f64::consts::TAU / 5.0),
+            Magnetic(false),
+        )
+        .unwrap(),
+        CartesianOp::new(
+            turn([1.0, 1.0, 1.0], std::f64::consts::TAU / 3.0),
+            Magnetic(false),
+        )
+        .unwrap(),
+        CartesianOp::new(
+            [[-1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, -1.0]],
+            Magnetic(false),
+        )
+        .unwrap(),
+        CartesianOp::new(IDENTITY, Magnetic(true)).unwrap(),
+    ])
+    .unwrap();
+    assert_eq!(icosahedral.exact_operations().len(), 240);
+    let roundings = [(None, 1e-9), (Some(6), 1e-5), (Some(4), 1e-3)];
+    let mut m = Margins::default();
+    for (decimals, tolerance) in roundings {
+        for &class in CrystalClass::ALL {
+            let catalogue = class.default_setting().cartesian_operations();
+            for s in class.settings() {
+                for r in &space {
+                    let ops = turned_rounded(s.cartesian_operations(), r, decimals);
+                    m.measure(&ops, decimals.is_none(), tolerance, class, catalogue);
+                }
+            }
+        }
+        for &group in MagneticPointGroup::ALL {
+            let catalogue = group.default_setting().cartesian_operations();
+            for s in group.settings() {
+                for r in &space {
+                    let ops = turned_rounded(s.cartesian_operations(), r, decimals);
+                    m.measure(&ops, decimals.is_none(), tolerance, group, catalogue);
+                }
+            }
+        }
+        for r in &space {
+            m.construct(
+                &turned_rounded(icosahedral.exact_operations(), r, decimals),
+                decimals.is_none(),
+                tolerance,
+            );
+        }
+        for &group in PlanePointGroup::ALL {
+            let catalogue = group.default_setting().cartesian_operations();
+            for s in group.settings() {
+                for r in &plane {
+                    let ops = turned_rounded(s.cartesian_operations(), r, decimals);
+                    m.measure(&ops, decimals.is_none(), tolerance, group, catalogue);
+                }
+            }
+        }
+        for &group in LinePointGroup::ALL {
+            let catalogue = group.default_setting().cartesian_operations();
+            m.measure(catalogue, decimals.is_none(), tolerance, group, catalogue);
+        }
+    }
+    eprintln!("{m:?}");
+    // The conventions of the crate, far from what the catalogue needs.
+    assert!(m.passes <= IDEAL_PASSES / 4, "{m:?}");
+    assert!(m.root_passes <= IDEAL_PASSES / 4, "{m:?}");
+    assert!(m.snapped <= IDEAL_SNAP / 100.0, "{m:?}");
+    assert!(
+        m.orthogonality.max(m.closure) <= IDEAL_RESIDUAL / 1000.0,
+        "{m:?}"
+    );
+    assert!(
+        m.orientation.max(m.axes) <= ORIENTATION_MATCH / 1000.0,
+        "{m:?}"
+    );
+    assert!(m.sweeps <= JACOBI_SWEEPS / 4, "{m:?}");
+    // The derived bound holds: the drift of the powers stays far below it.
+    assert!(m.drift <= EXACT_GROUP_MATCH / 1000.0, "{m:?}");
 }

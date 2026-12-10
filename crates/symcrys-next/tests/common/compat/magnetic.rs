@@ -8,7 +8,7 @@ use symcrys_next::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGro
 use symcrys_next::{
     CartesianGroup, CartesianOp, CatalogueKey, IntrinsicSymmetry, Lattice, Magnetic,
     MagneticTensorProperty, MagneticTensorSpec, Matrix, PointOp, Setting, Tensor, TensorKind,
-    TensorRank, TensorSpec, Tolerance, Vector, VoigtFactor, residual_operations_of,
+    TensorRank, TensorSpec, Tolerance, Vector, VoigtFactor, residual_operations_of_with,
 };
 
 use super::symcrys::{
@@ -270,7 +270,7 @@ fn site_symmetry(k: &Value, input: &Value, options: &Value) -> Reply {
             l.face_normal(float(h.0)?)?.components(),
         ),
         DirectionInput::Cartesian(v) => {
-            let c = s.cartesian_group().site_symmetry(&Vector::new(v), t)?;
+            let c = s.cartesian_group().site_symmetry_with(&Vector::new(v), t)?;
             json!({
                 "operations": c.operations,
                 "direction": c.direction.components(),
@@ -319,7 +319,7 @@ fn cartesian_operations(
 /// The group of a caller's operations, each with its time reversal, made with the tolerance of
 /// the options.
 fn group(operations: &Value, options: &Value) -> Result<CartesianGroup<3, Magnetic>, Answer> {
-    Ok(CartesianGroup::new(
+    Ok(CartesianGroup::new_with(
         &cartesian_operations(operations, false)?,
         tolerance(options)?,
     )?)
@@ -345,7 +345,7 @@ fn describe_operations_of(ops: &Value, options: &Value) -> Reply {
     cartesian_operations(ops, false)?
         .iter()
         .map(|op| {
-            let d = op.describe(t)?;
+            let d = op.describe_with(t)?;
             let mut v = cartesian_description(&d);
             v["timeReversal"] = json!(d.reverses_time);
             Ok(v)
@@ -356,7 +356,7 @@ fn describe_operations_of(ops: &Value, options: &Value) -> Reply {
 fn site_symmetry_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
     let t: Tolerance<symcrys_next::Directions> = tolerance(options)?;
     let g = super::directions_group(&cartesian_operations(ops, true)?, options)?;
-    let s = g.site_symmetry(&Vector::new(numbers(direction)?), t)?;
+    let s = g.site_symmetry_with(&Vector::new(numbers(direction)?), t)?;
     Ok(json!({
         "operations": s.operations,
         "direction": s.direction.components(),
@@ -368,7 +368,7 @@ fn site_symmetry_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
 fn orbit_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
     let t: Tolerance<symcrys_next::Directions> = tolerance(options)?;
     let g = super::directions_group(&cartesian_operations(ops, true)?, options)?;
-    let orbit = g.orbit(&Vector::new(numbers(direction)?), t)?;
+    let orbit = g.orbit_with(&Vector::new(numbers(direction)?), t)?;
     Ok(orbit
         .iter()
         .map(|e| json!({ "direction": e.image.components(), "operations": e.operations }))
@@ -386,7 +386,7 @@ fn residual_operations(ops: &Value, basis: &Value, options: &Value) -> Reply {
         })
         .collect::<Result<Vec<PointOp<3, Magnetic>>, Answer>>()?;
     let lattice = Lattice::new(matrix::<3>(basis)?)?;
-    let indices = residual_operations_of(&operations, &lattice, tolerance(options)?)?;
+    let indices = residual_operations_of_with(&operations, &lattice, tolerance(options)?)?;
     Ok(json!({
         "operations": indices.iter().map(|&i| records[i].clone()).collect::<Vec<_>>(),
         "indices": indices,
@@ -515,7 +515,7 @@ fn to_voigt(t: &Value, s: &Value, options: &Value) -> Reply {
 }
 
 fn to_voigt_with(t: &Value, spec: TensorSpec, options: &Value, factors: &[VoigtFactor]) -> Reply {
-    let t = Tensor::<3>::new(
+    let t = Tensor::<3>::new_with(
         spec,
         list(t)?
             .iter()
@@ -531,7 +531,7 @@ fn from_voigt(v: &Value, s: &Value, options: &Value) -> Reply {
 }
 
 fn from_voigt_with(v: &Value, spec: TensorSpec, options: &Value, factors: &[VoigtFactor]) -> Reply {
-    let t = Tensor::<3>::from_voigt(spec, &voigt(v)?, factors, tolerance(options)?)?;
+    let t = Tensor::<3>::from_voigt_with(spec, &voigt(v)?, factors, tolerance(options)?)?;
     Ok(json!(t.components()))
 }
 

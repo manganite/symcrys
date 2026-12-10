@@ -3,8 +3,8 @@
 
 use super::ideal::{close, idealise, same_within};
 use super::operation::{
-    CartesianOp, CartesianOperationDescription, at_least_epsilon, check_orthogonal, describe,
-    is_proper, normal_of, rotation_axis, turns_plus,
+    CartesianOp, CartesianOperationDescription, check_orthogonal, describe, is_proper, normal_of,
+    order_of, rotation_axis, turns_plus,
 };
 use std::any::Any;
 use std::fmt;
@@ -20,7 +20,7 @@ use crate::error::Result;
 use crate::math::{Matrix, Vector};
 use crate::op::{NonMagnetic, TimeReversal};
 use crate::tolerances::{
-    MAGNETIC_POINT_GROUP_ORDER, ORIENTATION_MATCH, Operations, TRACE_FACTOR, Tolerance,
+    EXACT_GROUP_MATCH, MAGNETIC_POINT_GROUP_ORDER, ORIENTATION_MATCH, Operations, Tolerance,
 };
 
 /// A point group of the catalogue identified from a caller's operations.
@@ -138,6 +138,16 @@ impl<const N: usize, T: TimeReversal> Clone for CartesianGroup<N, T> {
 }
 
 impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
+    /// The group the operations generate, as [`new_with`](Self::new_with) makes it within
+    /// [`EPSILON`](crate::tolerances::EPSILON).
+    ///
+    /// # Errors
+    ///
+    /// As [`new_with`](Self::new_with).
+    pub fn new(operations: &[CartesianOp<N, T>]) -> Result<Self> {
+        Self::new_with(operations, Tolerance::default())
+    }
+
     /// The group the operations generate, two matrices equal where no entry differs by the
     /// tolerance or more, made exact: the identity first, then the operations of the list that are
     /// new, then products in the order they are found; where the list is the whole group already,
@@ -150,7 +160,7 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     /// # Errors
     ///
     /// [`Error::NotOrthogonal`](crate::Error::NotOrthogonal) for a matrix that is not orthogonal
-    /// within the tolerance (at least `EPSILON`); [`Error::OrderExceeded`](crate::Error::OrderExceeded)
+    /// within the tolerance; [`Error::OrderExceeded`](crate::Error::OrderExceeded)
     /// beyond 240 elements (matrices with errors too large for the tolerance, or a rotation by an
     /// angle that is not 360°/n); [`Error::NoGroupWithin`](crate::Error::NoGroupWithin) where the
     /// closure does not settle into an exact group near the operations.
@@ -159,10 +169,12 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     ///
     /// Where an operation of the caller is near no element of the group made exact, a fault of
     /// the crate: the group is checked to hold each of them within the tolerance when it is made.
-    pub fn new(operations: &[CartesianOp<N, T>], tolerance: Tolerance<Operations>) -> Result<Self> {
-        let t = at_least_epsilon(tolerance);
+    pub fn new_with(
+        operations: &[CartesianOp<N, T>],
+        tolerance: Tolerance<Operations>,
+    ) -> Result<Self> {
         for (index, op) in operations.iter().enumerate() {
-            check_orthogonal(op.matrix(), index, t)?;
+            check_orthogonal(op.matrix(), index, tolerance.value())?;
         }
         let closed = close(operations, tolerance.value())?;
         // The list is the whole group, each operation once, where its closure is no larger and no
@@ -294,7 +306,7 @@ where
     ///
     /// ```
     /// use symcrys_next::plane_point_groups::PlanePointGroup;
-    /// use symcrys_next::{CartesianGroup, CartesianOp, NonMagnetic, Tolerance};
+    /// use symcrys_next::{CartesianGroup, CartesianOp, NonMagnetic};
     ///
     /// // A fourfold rotation and a reflection across the line at 30° from x.
     /// let (c, s) = (60f64.to_radians().cos(), 60f64.to_radians().sin());
@@ -302,7 +314,7 @@ where
     ///     CartesianOp::new([[0.0, -1.0], [1.0, 0.0]], NonMagnetic)?,
     ///     CartesianOp::new([[c, s], [s, -c]], NonMagnetic)?,
     /// ];
-    /// let group = CartesianGroup::new(&ops, Tolerance::default())?;
+    /// let group = CartesianGroup::new(&ops)?;
     /// let found = group.point_group().expect("a crystallographic group");
     /// assert_eq!(found.key(), PlanePointGroup::_4Mm);
     /// // Not the orientation of a setting.
@@ -319,7 +331,9 @@ where
         if self.exact.len() > MAGNETIC_POINT_GROUP_ORDER {
             return None;
         }
-        let bound = TRACE_FACTOR * at_least_epsilon(self.tolerance);
+        // The group made exact: the trace sums N entries, each exact to the bound.
+        #[allow(clippy::cast_precision_loss)]
+        let bound = N as f64 * EXACT_GROUP_MATCH;
         let mut kinds = Vec::with_capacity(self.exact.len());
         for op in &self.exact {
             let m = op.matrix();
@@ -384,25 +398,11 @@ where
 }
 
 /// An axis of an operation with its order and whether it is proper.
-struct Axis<const N: usize> {
+pub(super) struct Axis<const N: usize> {
     proper: bool,
     n: u8,
     reversed: bool,
-    direction: Vector<f64, N>,
-}
-
-/// The order of a matrix of a group made exact of `order` elements, or of ±1 times one: the
-/// least power that is the identity, a divisor of the order of the group.
-fn order_of<const N: usize>(r: &Matrix<f64, N>, order: usize) -> Option<u8> {
-    let identity = Matrix::identity();
-    let mut power = *r;
-    for n in 1..=order {
-        if power.max_deviation(&identity) < ORIENTATION_MATCH {
-            return u8::try_from(n).ok();
-        }
-        power = power.rounded_mul(r);
-    }
-    None
+    pub(super) direction: Vector<f64, N>,
 }
 
 /// The axis of an operation W: the line that r = det(W)·W fixes where r has order 2 or more and
@@ -410,14 +410,14 @@ fn order_of<const N: usize>(r: &Matrix<f64, N>, order: usize) -> Option<u8> {
 /// dimensions r is the rotation part of W and the line its axis, that of a reflection its normal;
 /// in the plane the line is the normal of a reflection, and a rotation has none; on the line
 /// nothing has an axis.
-fn axis_of<const N: usize, U: TimeReversal>(
+pub(super) fn axis_of<const N: usize, U: TimeReversal>(
     op: &CartesianOp<N, U>,
     order: usize,
 ) -> Option<Axis<N>> {
     let proper = is_proper(op.matrix());
     let r = if proper { *op.matrix() } else { -*op.matrix() };
     // r² = W² is an element of the group, so that the order of r divides twice its order.
-    let n = order_of(&r, 2 * order)?;
+    let n = u8::try_from(order_of(&r, 2 * order)?).ok()?;
     if n < 2 {
         return None;
     }

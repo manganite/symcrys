@@ -1,6 +1,6 @@
 //! An orthogonal matrix checked once, to turn tensors into another Cartesian frame.
 
-use super::operation::{at_least_epsilon, check_orthogonal, is_proper};
+use super::operation::{check_orthogonal, is_proper};
 use crate::error::{Error, Result};
 use crate::math::Matrix;
 use crate::tolerances::{Operations, Tolerance};
@@ -16,14 +16,24 @@ pub struct OrthogonalMatrix<const N: usize> {
 }
 
 impl<const N: usize> OrthogonalMatrix<N> {
-    /// The matrix, if it is orthogonal within the tolerance (at least `EPSILON`), per entry of
+    /// The matrix, if it is orthogonal within [`EPSILON`](crate::tolerances::EPSILON), as
+    /// [`new_with`](Self::new_with) checks it.
+    ///
+    /// # Errors
+    ///
+    /// As [`new_with`](Self::new_with).
+    pub fn new(matrix: impl Into<Matrix<f64, N>>) -> Result<Self> {
+        Self::new_with(matrix, Tolerance::default())
+    }
+
+    /// The matrix, if it is orthogonal within the tolerance, per entry of
     /// `MᵀM − 1`.
     ///
     /// # Errors
     ///
     /// [`Error::NotFinite`] for an entry that is not finite; [`Error::NotOrthogonal`] (with index
     /// 0) for a matrix that is not orthogonal within the tolerance.
-    pub fn new(
+    pub fn new_with(
         matrix: impl Into<Matrix<f64, N>>,
         tolerance: Tolerance<Operations>,
     ) -> Result<Self> {
@@ -33,7 +43,7 @@ impl<const N: usize> OrthogonalMatrix<N> {
                 operation: "orthogonal matrix",
             });
         }
-        check_orthogonal(&matrix, 0, at_least_epsilon(tolerance))?;
+        check_orthogonal(&matrix, 0, tolerance.value())?;
         Ok(Self {
             proper: is_proper(&matrix),
             matrix,

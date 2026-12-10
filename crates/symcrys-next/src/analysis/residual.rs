@@ -148,6 +148,19 @@ impl<const N: usize> ExactMetric<N> {
     }
 }
 
+/// The indices of the operations of a list that keep the metric of a cell within
+/// [`EPSILON`](crate::tolerances::EPSILON), as [`residual_operations_of_with`] decides it.
+///
+/// # Errors
+///
+/// As [`residual_operations_of_with`].
+pub fn residual_operations_of<const N: usize, T: TimeReversal>(
+    operations: &[PointOp<N, T>],
+    lattice: &Lattice<N>,
+) -> Result<Vec<usize>> {
+    residual_operations_of_with(operations, lattice, Tolerance::default())
+}
+
 /// The indices of the operations of a list that keep the metric of a cell within a tolerance,
 /// ascending: W with `WᵀGW = G`, the largest entry of `|RᵀR − 1|` for `R = B·W·B⁻¹` below the
 /// tolerance (`docs/conventions.md`, "Metric of a cell"). Decided exactly for the
@@ -161,7 +174,7 @@ impl<const N: usize> ExactMetric<N> {
 ///
 /// [`Error::NotClosed`] where the product of two kept operations stands in the list and is
 /// dropped: the tolerance is not transitive, and it lies between two distortions of the cell.
-pub fn residual_operations_of<const N: usize, T: TimeReversal>(
+pub fn residual_operations_of_with<const N: usize, T: TimeReversal>(
     operations: &[PointOp<N, T>],
     lattice: &Lattice<N>,
     tolerance: Tolerance<Metric>,

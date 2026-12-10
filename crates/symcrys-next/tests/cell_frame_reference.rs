@@ -149,7 +149,7 @@ fn cells() -> Vec<CellParameters> {
                         beta,
                         gamma,
                     };
-                    if p.angles().is_cell_with_volume_ratio(0.2).unwrap() {
+                    if common::volume_ratio(alpha, beta, gamma) > 0.2 {
                         out.push(p);
                     }
                 }

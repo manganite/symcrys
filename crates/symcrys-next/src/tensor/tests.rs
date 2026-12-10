@@ -292,7 +292,8 @@ fn a_callers_rounded_operations_give_the_forms_and_properties_of_the_setting() {
     let tolerance = Tolerance::new(1e-4).unwrap();
     for &group in MagneticPointGroup::ALL {
         for &s in group.settings() {
-            let g = CartesianGroup::new(&rounded(s.cartesian_operations()), tolerance).unwrap();
+            let g =
+                CartesianGroup::new_with(&rounded(s.cartesian_operations()), tolerance).unwrap();
             assert!(g.deviation() > 0.0 || s.cartesian_operations() == g.exact_operations());
             for p in MagneticTensorProperty::ALL {
                 assert_eq!(
@@ -320,7 +321,7 @@ fn a_callers_rounded_operations_give_the_forms_and_properties_of_the_setting() {
     }
     for &class in CrystalClass::ALL {
         let s = class.default_setting();
-        let g = CartesianGroup::new(&rounded(s.cartesian_operations()), tolerance).unwrap();
+        let g = CartesianGroup::new_with(&rounded(s.cartesian_operations()), tolerance).unwrap();
         for spec in specs().into_iter().filter(|s| s.rank().value() <= 3) {
             assert!(
                 same_form(g.tensor_form(spec).unwrap(), s.tensor_form(spec)),
@@ -348,7 +349,7 @@ fn a_turned_frame_gives_the_turned_forms() {
     let mul = |a: &[[f64; 3]; 3], b: &[[f64; 3]; 3]| -> [[f64; 3]; 3] {
         std::array::from_fn(|i| std::array::from_fn(|j| (0..3).map(|k| a[i][k] * b[k][j]).sum()))
     };
-    let turn = OrthogonalMatrix::new(q, Tolerance::default()).unwrap();
+    let turn = OrthogonalMatrix::new(q).unwrap();
     let cases = [
         (
             CrystalClass::MBar3M,
@@ -392,7 +393,7 @@ fn a_turned_frame_gives_the_turned_forms() {
                         CartesianOp::new(m, o.time_reversal()).unwrap()
                     })
                     .collect();
-                let g = CartesianGroup::new(&ops, Tolerance::new(1e-4).unwrap()).unwrap();
+                let g = CartesianGroup::new_with(&ops, Tolerance::new(1e-4).unwrap()).unwrap();
                 let form = g.tensor_form(spec).unwrap();
                 let catalogue = setting.tensor_form(spec);
                 assert_eq!(
@@ -406,7 +407,7 @@ fn a_turned_frame_gives_the_turned_forms() {
                     .map(|p| p.iter().fold(0, |acc, &i| acc * 3 + usize::from(i)))
                     .collect();
                 for row in catalogue.basis() {
-                    let t = Tensor::<3>::new(spec, row.clone(), Tolerance::default())
+                    let t = Tensor::<3>::new(spec, row.clone())
                         .unwrap()
                         .rotated(&turn)
                         .unwrap();
@@ -431,9 +432,8 @@ fn shareable<G: Send + Sync + std::panic::UnwindSafe + std::panic::RefUnwindSafe
 #[test]
 fn a_callers_group_computes_each_form_once_and_a_clone_anew() {
     use crate::cartesian::CartesianGroup;
-    use crate::tolerances::Tolerance;
     let ops = CrystalClass::_4Mm.default_setting().cartesian_operations();
-    let g = CartesianGroup::new(ops, Tolerance::default()).unwrap();
+    let g = CartesianGroup::new(ops).unwrap();
     let spec = TensorProperty::Piezoelectric.spec();
     let first = g.tensor_form(spec).unwrap();
     assert!(std::ptr::eq(first, g.tensor_form(spec).unwrap()));
@@ -443,7 +443,7 @@ fn a_callers_group_computes_each_form_once_and_a_clone_anew() {
     assert_eq!(first, again);
     // Keeping forms leaves the group shareable between threads and across a caught panic.
     shareable(&g);
-    shareable(&CartesianGroup::<3, crate::op::Magnetic>::new(&[], Tolerance::default()).unwrap());
+    shareable(&CartesianGroup::<3, crate::op::Magnetic>::new(&[]).unwrap());
 }
 
 #[test]
@@ -683,7 +683,7 @@ fn a_callers_group_of_the_plane_has_its_forms() {
         crate::op::NonMagnetic,
     )
     .unwrap();
-    let g = CartesianGroup::new(&[six], Tolerance::new(1e-5).unwrap()).unwrap();
+    let g = CartesianGroup::new_with(&[six], Tolerance::new(1e-5).unwrap()).unwrap();
     assert_eq!(g.exact_operations().len(), 6);
     let form = g
         .tensor_form(spec(

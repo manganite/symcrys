@@ -52,6 +52,16 @@ pub(crate) fn check_index_symmetry<const N: usize>(
 }
 
 impl<const N: usize> Tensor<N> {
+    /// The tensor of the components, checked as [`new_with`](Self::new_with) checks it within
+    /// [`EPSILON`](crate::tolerances::EPSILON).
+    ///
+    /// # Errors
+    ///
+    /// As [`new_with`](Self::new_with).
+    pub fn new(spec: TensorSpec, components: impl Into<Box<[f64]>>) -> Result<Self> {
+        Self::new_with(spec, components, Tolerance::default())
+    }
+
     /// The tensor of the components, checked: Nⁿ finite numbers for rank n, with the index
     /// symmetry of the specification within the tolerance, per component relative to the largest
     /// (`docs/conventions.md`, "Tolerances").
@@ -60,7 +70,7 @@ impl<const N: usize> Tensor<N> {
     ///
     /// [`Error::InvalidInput`] for another number of components; [`Error::NotFinite`] for one
     /// that is not finite; [`Error::NotIndexSymmetric`] for components without the index symmetry.
-    pub fn new(
+    pub fn new_with(
         spec: TensorSpec,
         components: impl Into<Box<[f64]>>,
         tolerance: Tolerance<IndexSymmetry>,

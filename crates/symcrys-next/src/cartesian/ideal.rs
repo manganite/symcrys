@@ -9,8 +9,8 @@ use crate::error::{Error, Result, ToleranceDefect};
 use crate::math::Matrix;
 use crate::op::{TimeReversal, no_time_reversal, time_reversal_product};
 use crate::tolerances::{
-    CALLER_GROUP_ORDER, IDEAL_PASSES, IDEAL_RESIDUAL, IDEAL_SETTLED, IDEAL_SNAP, IDEAL_UNSETTLED,
-    NEAR_COPIES_BOUND, NEAR_COPIES_FACTOR, PRODUCT_MATCH,
+    CALLER_GROUP_ORDER, HALF_LEAST_DISTANCE, IDEAL_PASSES, IDEAL_RESIDUAL, IDEAL_SNAP,
+    NEAR_COPIES_FACTOR, ideal_settled,
 };
 
 /// Rounded trace, sign of the determinant, time reversal.
@@ -100,7 +100,7 @@ pub(crate) fn close<const N: usize, T: TimeReversal>(
             i += 1;
         }
     }
-    let near = (NEAR_COPIES_FACTOR * tolerance).min(NEAR_COPIES_BOUND);
+    let near = (NEAR_COPIES_FACTOR * tolerance).min(HALF_LEAST_DISTANCE);
     for (i, a) in group.iter().enumerate() {
         if let Some(j) = (i + 1..group.len()).find(|&j| same_within(a, &group[j], near)) {
             return Err(Error::NoGroupWithin(ToleranceDefect::NearCopies {
@@ -113,23 +113,28 @@ pub(crate) fn close<const N: usize, T: TimeReversal>(
 }
 
 /// The square root of a symmetric positive definite matrix near the identity and its inverse,
-/// by the iteration of Denman and Beavers (Y ← (Y + Z⁻¹)/2, Z ← (Z + Y⁻¹)/2 from Y = M, Z = 1).
+/// by the iteration of Denman and Beavers (Y ← (Y + Z⁻¹)/2, Z ← (Z + Y⁻¹)/2 from Y = M, Z = 1),
+/// with the number of passes it took.
 ///
 /// # Errors
 ///
-/// [`Error::Singular`] where an iterate is singular, which a matrix near the identity is not.
-fn square_roots<const N: usize>(m: &Matrix<f64, N>) -> Result<(Matrix<f64, N>, Matrix<f64, N>)> {
+/// [`Error::Singular`] where an iterate is singular, which a matrix near the identity is not;
+/// [`Error::NoGroupWithin`] with [`ToleranceDefect::Unsettled`] where it does not settle.
+fn square_roots<const N: usize>(
+    m: &Matrix<f64, N>,
+) -> Result<(Matrix<f64, N>, Matrix<f64, N>, usize)> {
+    let settled = ideal_settled(1, N);
     let (mut y, mut z) = (*m, Matrix::identity());
-    for _ in 0..IDEAL_PASSES {
+    for pass in 1..=IDEAL_PASSES {
         let next_y = y.rounded_add(&z.rounded_inverse()?).rounded_scale(0.5);
         let next_z = z.rounded_add(&y.rounded_inverse()?).rounded_scale(0.5);
         let change = next_y.max_deviation(&y);
         (y, z) = (next_y, next_z);
-        if change < IDEAL_SETTLED {
-            break;
+        if change < settled {
+            return Ok((y, z, pass));
         }
     }
-    Ok((y, z))
+    Err(Error::NoGroupWithin(ToleranceDefect::Unsettled))
 }
 
 /// An entry within [`IDEAL_SNAP`] of 0, ±1/2, ±√2/2, ±√3/2 or ±1 set to it.
@@ -147,6 +152,23 @@ fn snap<const N: usize>(m: &Matrix<f64, N>) -> Matrix<f64, N> {
 pub(crate) struct Ideal<const N: usize, T: TimeReversal> {
     pub(crate) operations: Vec<CartesianOp<N, T>>,
     pub(crate) deviation: f64,
+    /// What the construction took, for the tests of its margins.
+    #[cfg(test)]
+    pub(crate) measures: Measures,
+}
+
+/// The figures of one construction of a group made exact, against the thresholds of the crate.
+#[cfg(test)]
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Measures {
+    /// The passes of the averaging and of the square root of the metric.
+    pub(crate) passes: usize,
+    pub(crate) root_passes: usize,
+    /// The largest change of an entry by [`snap`].
+    pub(crate) snapped: f64,
+    /// The residuals of the result: orthogonality and closure, per entry.
+    pub(crate) orthogonality: f64,
+    pub(crate) closure: f64,
 }
 
 /// The closure `closed` of the caller's `operations` made exact: each matrix f(x) replaced by the
@@ -186,7 +208,7 @@ pub(crate) fn idealise<const N: usize, T: TimeReversal>(
                     })
                     .map(|k| (matrices[k].max_deviation(&p), k))
                     .min_by(|a, b| a.0.total_cmp(&b.0))
-                    .filter(|(d, _)| *d < PRODUCT_MATCH)
+                    .filter(|(d, _)| *d < HALF_LEAST_DISTANCE)
                     .map(|(_, k)| k)
             };
             table[x][y] = nearest(true)
@@ -198,6 +220,7 @@ pub(crate) fn idealise<const N: usize, T: TimeReversal>(
     let mut f = matrices.clone();
     #[allow(clippy::cast_precision_loss)]
     let weight = 1.0 / n as f64;
+    let settled = ideal_settled(n, N);
     let mut pass = 0;
     loop {
         let inverses: Vec<Matrix<f64, N>> = f
@@ -216,25 +239,25 @@ pub(crate) fn idealise<const N: usize, T: TimeReversal>(
             })
             .collect();
         f = next;
-        if change < IDEAL_SETTLED {
+        pass += 1;
+        if change < settled {
             break;
         }
         if pass >= IDEAL_PASSES {
-            if change < IDEAL_UNSETTLED {
-                break;
-            }
             return Err(unsettled());
         }
-        pass += 1;
     }
     let metric = f.iter().fold(Matrix::zero(), |s: Matrix<f64, N>, m| {
         s.rounded_add(&m.transpose().rounded_mul(m).rounded_scale(weight))
     });
-    let (root, inverse_root) = square_roots(&metric).map_err(|_| unsettled())?;
-    let exact: Vec<Matrix<f64, N>> = f
+    let (root, inverse_root, root_passes) = square_roots(&metric).map_err(|_| unsettled())?;
+    #[cfg(not(test))]
+    let _ = root_passes;
+    let orthogonal: Vec<Matrix<f64, N>> = f
         .iter()
-        .map(|m| snap(&root.rounded_mul(m).rounded_mul(&inverse_root)))
+        .map(|m| root.rounded_mul(m).rounded_mul(&inverse_root))
         .collect();
+    let exact: Vec<Matrix<f64, N>> = orthogonal.iter().map(snap).collect();
     // A small last step does not prove a group: the result is checked.
     let mut orthogonality = 0.0_f64;
     for m in &exact {
@@ -299,5 +322,17 @@ pub(crate) fn idealise<const N: usize, T: TimeReversal>(
     Ok(Ideal {
         operations: ideal,
         deviation,
+        #[cfg(test)]
+        measures: Measures {
+            passes: pass,
+            root_passes,
+            snapped: orthogonal
+                .iter()
+                .zip(&exact)
+                .map(|(a, b)| a.max_deviation(b))
+                .fold(0.0, f64::max),
+            orthogonality,
+            closure,
+        },
     })
 }
