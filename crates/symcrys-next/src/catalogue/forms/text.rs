@@ -3,10 +3,28 @@
 use std::fmt;
 use std::str::FromStr;
 
-use crate::catalogue::{
+use super::{
     CrystalFormType, Eigensymmetry, HhlCondition, LineCrystalFormType, PlaneCrystalFormType,
 };
 use crate::error::{Error, Result};
+
+/// The kind of `all` whose key is `text`, read in any case, with spaces for the `-` of a key of
+/// several words and spaces around it allowed; `expected` says what else would have been read.
+fn kind_of_key<T: Copy>(
+    text: &str,
+    all: &[T],
+    key: impl Fn(T) -> &'static str,
+    expected: &'static str,
+) -> Result<T> {
+    let normal = text.trim().to_ascii_lowercase().replace(' ', "-");
+    all.iter()
+        .copied()
+        .find(|&t| key(t) == normal)
+        .ok_or_else(|| Error::Parse {
+            input: text.to_string(),
+            expected: expected.into(),
+        })
+}
 
 impl fmt::Display for CrystalFormType {
     /// The key: the first name with its words joined by `-` (`tetragonal-prism`).
@@ -26,15 +44,12 @@ impl FromStr for CrystalFormType {
     ///
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
-        let normal = text.trim().to_ascii_lowercase().replace(' ', "-");
-        Self::ALL
-            .iter()
-            .copied()
-            .find(|t| t.key() == normal)
-            .ok_or_else(|| Error::Parse {
-                input: text.to_string(),
-                expected: "the key of a kind of crystal form, such as tetragonal-prism".into(),
-            })
+        kind_of_key(
+            text,
+            Self::ALL,
+            Self::key,
+            "the key of a kind of crystal form, such as tetragonal-prism",
+        )
     }
 }
 
@@ -55,15 +70,12 @@ impl FromStr for PlaneCrystalFormType {
     ///
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
-        let normal = text.trim().to_ascii_lowercase().replace(' ', "-");
-        Self::ALL
-            .iter()
-            .copied()
-            .find(|t| t.key() == normal)
-            .ok_or_else(|| Error::Parse {
-                input: text.to_string(),
-                expected: "the key of a kind of edge form, such as pair-of-parallel-edges".into(),
-            })
+        kind_of_key(
+            text,
+            Self::ALL,
+            Self::key,
+            "the key of a kind of edge form, such as pair-of-parallel-edges",
+        )
     }
 }
 
@@ -84,15 +96,12 @@ impl FromStr for LineCrystalFormType {
     ///
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
-        let normal = text.trim().to_ascii_lowercase();
-        Self::ALL
-            .iter()
-            .copied()
-            .find(|t| t.key() == normal)
-            .ok_or_else(|| Error::Parse {
-                input: text.to_string(),
-                expected: "the key of a kind of crystal form of a line, pedion or pinacoid".into(),
-            })
+        kind_of_key(
+            text,
+            Self::ALL,
+            Self::key,
+            "the key of a kind of crystal form of a line, pedion or pinacoid",
+        )
     }
 }
 

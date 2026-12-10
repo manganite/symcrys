@@ -9,6 +9,8 @@ use std::convert::Infallible;
 use super::{CrystalClass, LinePointGroup, PlanePointGroup};
 use crate::analysis::forms::Kind;
 
+mod text;
+
 /// Which of the two cubic forms on the faces (hhl) of one position a form is, as ITA prints it
 /// with the name (Table 3.2.3.2, pp. 762–769): a trigon- or a tetragon-trioctahedron, a trigon- or
 /// a tetragon-tritetrahedron ([`CrystalFormType::hhl_condition`]).

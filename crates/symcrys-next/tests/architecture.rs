@@ -32,8 +32,8 @@
 //! - `family-type`: in a generic layer (`analysis`, `group`, `lattice`, `cartesian`, `tensor`,
 //!   `math`, `notation`, `op`, each with its module file), a line that names the key or
 //!   vocabulary type of a family (see [`FAMILY_TYPES`], and every type that implements
-//!   `CatalogueKey`) or dispatches on a family (`Plane` or `Frieze` as a variant: `X::Plane` with
-//!   `X` other than `Set`, `Plane(…)` or `Plane { … }`).
+//!   `CatalogueKey`) or dispatches on a family (a family as a variant, see [`FAMILY_VARIANTS`]:
+//!   `X::Plane` with `X` other than `Set`, `Plane(…)` or `Plane { … }`).
 //! - `family-module`: a file of a generic layer whose path has a part, or a part of a name
 //!   separated by `_`, that names a family or a dimension ([`FAMILY_WORDS`], also in the plural or
 //!   followed by `group`, and `dimensional`); once per file, listed as the line `(the file)`.
@@ -57,7 +57,8 @@
 //! as `if` (`if trace == -1`); the second line of an arm whose pattern spans two lines; a point
 //! operation turned into an affine one whose linear part is taken outside the block of the call,
 //! or by a call through a path (`SymOp::transformed(op, &c)`, `.map(PointOp::transformed)`); a
-//! family whose key does not implement `CatalogueKey` and is not in [`FAMILY_TYPES`]; words in
+//! family whose key does not implement `CatalogueKey` and is not in [`FAMILY_TYPES`]; a dispatch
+//! on the families of one or three dimensions through a variant `Line` or `Space`; words in
 //! string literals or `#[doc = "…"]`. Found beyond what they name are: the arms of a `match` on
 //! another value nested in an arm of a trace table; and a `.transformed(` whose receiver is an
 //! operation of a group with translations, whose linear parts are its point group (GUIDE.md §10),
@@ -112,7 +113,7 @@ const GENERIC_LAYERS: [&str; 8] = [
 ];
 
 /// The key and vocabulary types of the families.
-const FAMILY_TYPES: [&str; 18] = [
+const FAMILY_TYPES: [&str; 36] = [
     "CrystalClass",
     "MagneticPointGroup",
     "BlackWhitePointGroup",
@@ -131,11 +132,33 @@ const FAMILY_TYPES: [&str; 18] = [
     "PlaneCrystalFormType",
     "LineCrystalFormType",
     "LatticeAxes",
+    "CrystalFamily",
+    "Eigensymmetry",
+    "HhlCondition",
+    "CellParameters",
+    "CellAngles",
+    "UniqueAxis",
+    "CellChoice",
+    "MonoclinicCell",
+    "OrthorhombicSetting",
+    "CentredOrthorhombicCell",
+    "PrimitiveTetragonalCell",
+    "BodyCentredTetragonalCell",
+    "HexagonalCell",
+    "RhombohedralSetting",
+    "TripleHexagonalCell",
+    "RhombohedralCell",
+    "CentredCubicCell",
+    "LatticeCell",
 ];
 
 const FAMILY_WORDS: [&str; 9] = [
     "plane", "frieze", "line", "rod", "layer", "space", "1d", "2d", "3d",
 ];
+
+/// The families as variants of a type that dispatches on them. `Line` and `Space` are not among
+/// them: they name a line and the space as well, as `Plane` names a plane (`Set::Plane`).
+const FAMILY_VARIANTS: [&str; 4] = ["Plane", "Frieze", "Rod", "Layer"];
 
 fn crate_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -827,7 +850,7 @@ fn family_type(code: &str) -> bool {
         return true;
     }
     let chars: Vec<char> = code.chars().collect();
-    ["Plane", "Frieze"].iter().any(|variant| {
+    FAMILY_VARIANTS.iter().any(|variant| {
         let length = variant.chars().count();
         (0..chars.len()).any(|i| {
             let end = i + length;

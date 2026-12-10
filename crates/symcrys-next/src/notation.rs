@@ -2,7 +2,6 @@
 //! coordinate triplets.
 
 mod descriptions;
-mod forms;
 pub(crate) mod reading;
 pub(crate) mod shubnikov;
 pub(crate) mod symbols;
