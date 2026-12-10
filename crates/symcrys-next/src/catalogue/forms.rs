@@ -4,6 +4,8 @@
 //! Table 3.2.3.1, pp. 742–744) and the eigensymmetry each name states; the pedion and the pinacoid
 //! of one dimension, named by the crate (`docs/conventions.md`, "Groups of one dimension").
 
+mod text;
+
 use std::convert::Infallible;
 
 use super::{CrystalClass, LinePointGroup, PlanePointGroup};

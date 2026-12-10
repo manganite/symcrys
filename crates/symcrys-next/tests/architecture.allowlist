@@ -10,6 +10,17 @@ family-type lattice/cell.rs permanent the parameters of a cell: a, b, c, α, β,
     fn from_plane_parameters(p: &PlaneCellParameters) -> Result<Self> {
     pub fn parameters(&self) -> PlaneCellParameters {
     PlaneCellParameters {
+    pub struct CellAngles {
+    pub struct CellParameters {
+    impl TryFrom<CellParameters> for Lattice<3> {
+    fn try_from(p: CellParameters) -> Result<Self> {
+    impl CellAngles {
+    impl CellParameters {
+    pub const fn angles(&self) -> CellAngles {
+    CellAngles {
+    fn from_parameters(p: &CellParameters) -> Result<Self> {
+    pub fn parameters(&self) -> CellParameters {
+    CellParameters {
 
 family-type lattice/cells.rs permanent the names of the Bravais lattices of two and three dimensions (ITA 2016 Table 1.3.4.1), vocabulary
     pub enum BravaisLattice {
@@ -36,6 +47,112 @@ family-type lattice/cells.rs permanent the names of the Bravais lattices of two 
     Self::CI(_) => BravaisLattice::CI,
     Self::CF(_) => BravaisLattice::CF,
 
+family-type lattice/cells.rs permanent the cells of the 14 Bravais lattices of three dimensions and the changes between them (ITA 2016 Table 1.5.1.1)
+    pub fn conventional_cell(self) -> LatticeCell {
+    Self::AP => LatticeCell::AP,
+    Self::MP => LatticeCell::MP(MonoclinicCell::default()),
+    Self::MS => LatticeCell::MS(MonoclinicCell::default()),
+    Self::OP => LatticeCell::OP(OrthorhombicSetting::default()),
+    Self::OS => LatticeCell::OS(OrthorhombicSetting::default()),
+    Self::OI => LatticeCell::OI(CentredOrthorhombicCell::default()),
+    Self::OF => LatticeCell::OF(CentredOrthorhombicCell::default()),
+    Self::TP => LatticeCell::TP(PrimitiveTetragonalCell::default()),
+    Self::TI => LatticeCell::TI(BodyCentredTetragonalCell::default()),
+    Self::HP => LatticeCell::HP(HexagonalCell::default()),
+    Self::HR => LatticeCell::HR(RhombohedralCell::default()),
+    Self::CP => LatticeCell::CP,
+    Self::CI => LatticeCell::CI(CentredCubicCell::default()),
+    Self::CF => LatticeCell::CF(CentredCubicCell::default()),
+    pub enum UniqueAxis {
+    impl UniqueAxis {
+    impl fmt::Display for UniqueAxis {
+    impl FromStr for UniqueAxis {
+    pub enum CellChoice {
+    impl CellChoice {
+    impl fmt::Display for CellChoice {
+    impl FromStr for CellChoice {
+    impl TryFrom<u8> for CellChoice {
+    pub struct MonoclinicCell {
+    pub unique_axis: UniqueAxis,
+    pub cell_choice: CellChoice,
+    pub enum OrthorhombicSetting {
+    impl OrthorhombicSetting {
+    impl fmt::Display for OrthorhombicSetting {
+    impl FromStr for OrthorhombicSetting {
+    pub enum CentredOrthorhombicCell {
+    Setting(OrthorhombicSetting),
+    impl Default for CentredOrthorhombicCell {
+    Self::Setting(OrthorhombicSetting::Abc)
+    pub enum PrimitiveTetragonalCell {
+    pub enum BodyCentredTetragonalCell {
+    pub enum HexagonalCell {
+    pub enum RhombohedralSetting {
+    impl RhombohedralSetting {
+    impl fmt::Display for RhombohedralSetting {
+    impl FromStr for RhombohedralSetting {
+    pub enum TripleHexagonalCell {
+    pub enum RhombohedralCell {
+    Hexagonal(TripleHexagonalCell, RhombohedralSetting),
+    impl Default for RhombohedralCell {
+    Self::Hexagonal(TripleHexagonalCell::R1, RhombohedralSetting::Obverse)
+    pub enum CentredCubicCell {
+    pub enum LatticeCell {
+    MP(MonoclinicCell),
+    MS(MonoclinicCell),
+    OP(OrthorhombicSetting),
+    OS(OrthorhombicSetting),
+    OI(CentredOrthorhombicCell),
+    OF(CentredOrthorhombicCell),
+    TP(PrimitiveTetragonalCell),
+    TI(BodyCentredTetragonalCell),
+    HP(HexagonalCell),
+    HR(RhombohedralCell),
+    CI(CentredCubicCell),
+    CF(CentredCubicCell),
+    impl LatticeCell {
+    UniqueAxis::B => OrthorhombicSetting::Abc,
+    UniqueAxis::C => OrthorhombicSetting::Cab,
+    UniqueAxis::A => OrthorhombicSetting::Bca,
+    | Self::OI(CentredOrthorhombicCell::Setting(s))
+    | Self::OF(CentredOrthorhombicCell::Setting(s)) => integer(*s.basis().rows()),
+    Self::OI(CentredOrthorhombicCell::Primitive)
+    | Self::CI(CentredCubicCell::Primitive) => body_centred_primitive(),
+    Self::OF(CentredOrthorhombicCell::Primitive)
+    | Self::CF(CentredCubicCell::Primitive) => face_centred_primitive(),
+    PrimitiveTetragonalCell::Conventional => Matrix::identity(),
+    PrimitiveTetragonalCell::C1 => integer(TETRAGONAL_C1),
+    PrimitiveTetragonalCell::C2 => product(&integer(FOURFOLD), &integer(TETRAGONAL_C1)),
+    BodyCentredTetragonalCell::Conventional => Matrix::identity(),
+    BodyCentredTetragonalCell::F1 => integer(TETRAGONAL_C1),
+    BodyCentredTetragonalCell::F2 => {
+    BodyCentredTetragonalCell::Primitive => body_centred_primitive(),
+    HexagonalCell::Conventional => return Matrix::identity(),
+    HexagonalCell::C1 => (SIXFOLD, 0, ORTHOHEXAGONAL_C1),
+    HexagonalCell::C2 => (SIXFOLD, 1, ORTHOHEXAGONAL_C1),
+    HexagonalCell::C3 => (SIXFOLD, 2, ORTHOHEXAGONAL_C1),
+    HexagonalCell::H1 => (SIXFOLD, 0, TRIPLE_HEXAGONAL_H1),
+    HexagonalCell::H2 => (SIXFOLD, 1, TRIPLE_HEXAGONAL_H1),
+    HexagonalCell::H3 => (SIXFOLD, 2, TRIPLE_HEXAGONAL_H1),
+    HexagonalCell::D1 => (TWOFOLD, 0, TRIPLE_RHOMBOHEDRAL_D1),
+    HexagonalCell::D2 => (TWOFOLD, 1, TRIPLE_RHOMBOHEDRAL_D1),
+    Self::CI(CentredCubicCell::Conventional) | Self::CF(CentredCubicCell::Conventional) => {
+    fn rhombohedral_basis(cell: RhombohedralCell) -> Matrix<Rational, 3> {
+    product(&c, &integer(*OrthorhombicSetting::Cab.basis().rows()))
+    RhombohedralCell::Rhombohedral => rhombohedral_primitive(),
+    RhombohedralCell::Hexagonal(r, setting) => {
+    TripleHexagonalCell::R1 => 0,
+    TripleHexagonalCell::R2 => 1,
+    TripleHexagonalCell::R3 => 2,
+    RhombohedralSetting::Obverse => obverse,
+    RhombohedralSetting::Reverse => product(&integer(TWOFOLD), &obverse),
+    RhombohedralCell::C1 => monoclinic(0, false),
+    RhombohedralCell::C2 => monoclinic(1, false),
+    RhombohedralCell::C3 => monoclinic(2, false),
+    RhombohedralCell::A1 => monoclinic(0, true),
+    RhombohedralCell::A2 => monoclinic(1, true),
+    RhombohedralCell::A3 => monoclinic(2, true),
+    pub fn cell_transformation(from: LatticeCell, to: LatticeCell) -> Result<CoordinateChange<3>> {
+
 family-type lattice/mod.rs permanent the names of the Bravais lattices of two and three dimensions (ITA 2016 Table 1.3.4.1), vocabulary
     BodyCentredTetragonalCell, BravaisLattice, CellChoice, CentredCubicCell,
     PlaneBravaisLattice, PrimitiveTetragonalCell, RhombohedralCell, RhombohedralSetting,
@@ -43,14 +160,9 @@ family-type lattice/mod.rs permanent the names of the Bravais lattices of two an
 family-type lattice/mod.rs permanent the parameters of a cell: a, b, c, α, β, γ in three dimensions and a, b, γ in two
     pub use cell::{CellAngles, CellParameters, Lattice, PlaneCellParameters};
 
-family-type notation/forms.rs permanent the names of the crystal forms of one, two and three dimensions (vocabulary)
-    CrystalFormType, Eigensymmetry, HhlCondition, LineCrystalFormType, PlaneCrystalFormType,
-    impl fmt::Display for CrystalFormType {
-    impl FromStr for CrystalFormType {
-    impl fmt::Display for PlaneCrystalFormType {
-    impl FromStr for PlaneCrystalFormType {
-    impl fmt::Display for LineCrystalFormType {
-    impl FromStr for LineCrystalFormType {
+family-type lattice/mod.rs permanent the cells of the 14 Bravais lattices of three dimensions and the changes between them (ITA 2016 Table 1.5.1.1)
+    CentredOrthorhombicCell, HexagonalCell, LatticeCell, MonoclinicCell, OrthorhombicSetting,
+    TripleHexagonalCell, UniqueAxis, cell_transformation,
 
 fixed-dimension catalogue/directions.rs permanent the symmetry directions of the lattices of each dimension (ITA 2016 Table 2.1.3.1), convention data
     pub(crate) fn symmetry_directions(self, rhombohedral: bool) -> &'static [&'static [Uvw<3>]] {
