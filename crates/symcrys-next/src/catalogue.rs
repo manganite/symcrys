@@ -31,6 +31,8 @@ pub use point::{CrystalClass, CrystalFamily, CrystalSystem, LatticeAxes, Lattice
 pub use point_group::PointGroupKey;
 
 use crate::error::{Error, Result};
+use crate::notation::reading::ReadingFamily;
+use sealed::Choice as _;
 use std::fmt::Debug;
 use std::hash::Hash;
 use std::marker::PhantomData;
@@ -55,6 +57,60 @@ pub(crate) mod sealed {
 
         /// The settings of a group.
         fn settings_of(key: Self) -> &'static [Setting<Self>];
+    }
+
+    /// The choices of a setting of the family `K` beyond its symbol, the criteria of a
+    /// [`SettingQuery`](super::SettingQuery): `()` for a family whose settings their symbols tell
+    /// apart.
+    pub trait Choice<K>: Copy + Default + std::fmt::Debug + Eq + std::hash::Hash + 'static {
+        /// The qualifiers the family reads after the symbol of a setting, for the message of an
+        /// error.
+        const QUALIFIERS: &'static str;
+
+        /// Why no setting of `key` meets the choice, where one of its criteria does not apply to
+        /// the group.
+        fn refusal(self, key: K) -> Option<&'static str>;
+
+        /// Whether `setting` meets every criterion of the choice.
+        fn meets(self, setting: Setting<K>) -> bool;
+
+        /// The choice that `setting` meets with every criterion the family has and the setting
+        /// answers.
+        fn of(setting: Setting<K>) -> Self;
+
+        /// The qualifier that names the choice (`rhombohedral axes`), where it has one criterion.
+        fn text(self) -> Option<&'static str>;
+
+        /// The choice a qualifier names, its words separated by any white space, in any case.
+        fn read(qualifier: &str) -> Option<Self>;
+    }
+
+    /// The families whose settings a [`SettingQuery`](super::SettingQuery) selects.
+    pub trait Choices: Sized {
+        /// The choices of a setting of the family beyond its symbol.
+        type Choice: Choice<Self>;
+    }
+
+    impl<K> Choice<K> for () {
+        const QUALIFIERS: &'static str = "none, the symbols of the settings tell them apart";
+
+        fn refusal(self, _: K) -> Option<&'static str> {
+            None
+        }
+
+        fn meets(self, _: Setting<K>) -> bool {
+            true
+        }
+
+        fn of(_: Setting<K>) -> Self {}
+
+        fn text(self) -> Option<&'static str> {
+            None
+        }
+
+        fn read(_: &str) -> Option<Self> {
+            None
+        }
     }
 }
 
@@ -167,62 +223,161 @@ pub(crate) fn select<K: CatalogueKey>(settings: &[Setting<K>], index: usize) -> 
         })
 }
 
-/// The setting among `named` (indices of settings that one symbol names) that meets a criterion:
-/// the only one, or the default where several meet it; where several meet it without the default,
-/// [`Error::Ambiguous`] lists them, each with `describe` (no symbol of the catalogue names such
-/// settings); where none meets it, [`Error::Parse`] says what the symbol should have named,
-/// `criterion`.
-fn named_meeting<K: CatalogueKey>(
-    settings: &[Setting<K>],
-    symbol: &str,
-    named: &[usize],
-    meets: impl Fn(Setting<K>) -> bool,
-    describe: impl Fn(Setting<K>) -> String,
-    criterion: String,
+/// What selects a setting of a group (`setting_with` of each family): a symbol of the setting and
+/// the choices of the family beyond it, each optional. Of the settings the symbol names (every
+/// setting of the group where there is none), the query selects the only one that meets the
+/// choices, or the default where several do; without a symbol and choices, the default setting.
+///
+/// The choices are those of the family: the crystal classes and the magnetic point groups choose
+/// the axes and the unique axis, as the headings of ITA 2016 Table 3.2.3.2 (pp. 745–769) name them
+/// (`axes`, `unique_axis`); the other families have none. A criterion the family does not know
+/// cannot be written:
+///
+/// ```compile_fail
+/// use symcrys_next::SettingQuery;
+/// use symcrys_next::crystal_classes::LatticeAxes;
+/// use symcrys_next::plane_point_groups::PlanePointGroup;
+///
+/// let query = SettingQuery::<PlanePointGroup>::new().axes(LatticeAxes::Hexagonal);
+/// ```
+///
+/// ```
+/// use symcrys_next::SettingQuery;
+/// use symcrys_next::crystal_classes::{CrystalClass, LatticeAxes};
+///
+/// let m = CrystalClass::Bar3M;
+/// assert!(m.setting_with(SettingQuery::new().symbol("-3m"))?.is_default());
+/// let query = SettingQuery::new().symbol("−3m").axes(LatticeAxes::Rhombohedral);
+/// let rhombohedral = m.setting_with(query)?;
+/// assert_eq!(rhombohedral.axes(), Some(LatticeAxes::Rhombohedral));
+/// // Its full symbol names it alone, so that its text needs no qualifier.
+/// assert_eq!(rhombohedral.to_string(), "-3 2/m");
+/// # Ok::<(), symcrys_next::Error>(())
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[must_use]
+pub struct SettingQuery<'a, K: sealed::Choices> {
+    symbol: Option<&'a str>,
+    choice: K::Choice,
+}
+
+impl<K: sealed::Choices> Default for SettingQuery<'_, K> {
+    fn default() -> Self {
+        Self {
+            symbol: None,
+            choice: K::Choice::default(),
+        }
+    }
+}
+
+impl<'a, K: sealed::Choices> SettingQuery<'a, K> {
+    /// The query without a symbol and choices, which selects the default setting.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The query for the settings `symbol` names: the key, the short or the full symbol of a
+    /// setting, read as [`Setting`] reads it.
+    pub fn symbol(self, symbol: &'a str) -> Self {
+        Self {
+            symbol: Some(symbol),
+            ..self
+        }
+    }
+}
+
+/// The setting of `key` that `query` selects.
+///
+/// # Errors
+///
+/// [`Error::InvalidInput`] for a choice that does not apply to the group or that no setting of it
+/// meets; [`Error::Parse`] and [`Error::Ambiguous`] as [`chosen`] for the settings the symbol
+/// names, and [`Error::Parse`] for a symbol of no setting of the group.
+pub(crate) fn setting_with<K: ReadingFamily>(
+    key: K,
+    query: SettingQuery<'_, K>,
 ) -> Result<Setting<K>> {
+    const OPERATION: &str = "setting with";
+    let choice = query.choice;
+    if let Some(reason) = choice.refusal(key) {
+        return Err(Error::InvalidInput {
+            operation: OPERATION,
+            reason,
+        });
+    }
+    let settings = K::settings_of(key);
+    // A choice no setting of the group meets is refused as such, not as the symbol.
+    if !settings.iter().any(|&s| choice.meets(s)) {
+        return Err(Error::InvalidInput {
+            operation: OPERATION,
+            reason: "the group has no setting that meets the choice",
+        });
+    }
+    if let Some(symbol) = query.symbol {
+        return chosen(
+            key,
+            symbol,
+            &crate::notation::settings_named(symbol, key)?,
+            choice,
+        );
+    }
     let met: Vec<Setting<K>> = settings
         .iter()
         .copied()
-        .filter(|s| named.contains(&s.index()) && meets(*s))
+        .filter(|&s| choice.meets(s))
+        .collect();
+    if let [s] = met[..] {
+        Ok(s)
+    } else {
+        met.iter()
+            .copied()
+            .find(|s| s.is_default())
+            .ok_or(Error::InvalidInput {
+                operation: OPERATION,
+                reason: "several settings meet the choice and none is the default; give the index",
+            })
+    }
+}
+
+/// The setting of `group` among `named` (the indices of the settings that `text` names) that meets
+/// `choice`: the only one, or the default where several meet it.
+///
+/// # Errors
+///
+/// [`Error::Parse`] where none meets it; [`Error::Ambiguous`] where several meet it without the
+/// default, each listed with its index and full symbol (no symbol of the catalogue names such
+/// settings).
+pub(crate) fn chosen<K: ReadingFamily>(
+    group: K,
+    text: &str,
+    named: &[usize],
+    choice: K::Choice,
+) -> Result<Setting<K>> {
+    let met: Vec<Setting<K>> = K::settings_of(group)
+        .iter()
+        .copied()
+        .filter(|s| named.contains(&s.index()) && choice.meets(*s))
         .collect();
     match met[..] {
         [s] => Ok(s),
         [] => Err(Error::Parse {
-            input: symbol.to_string(),
-            expected: criterion.into(),
+            input: text.to_string(),
+            expected: match choice.text() {
+                Some(criterion) => format!("the symbol of a setting of {group} with {criterion}"),
+                None => format!("the symbol of a setting of {group}"),
+            }
+            .into(),
         }),
         _ => met
             .iter()
             .copied()
             .find(|s| s.is_default())
             .ok_or_else(|| Error::Ambiguous {
-                input: symbol.to_string(),
-                candidates: met.iter().map(|&s| describe(s)).collect(),
-            }),
-    }
-}
-
-/// The setting among `settings` that meets a criterion: the only one, or the default where it is
-/// one of several.
-fn meeting<K: CatalogueKey>(
-    settings: &[Setting<K>],
-    meets: impl Fn(Setting<K>) -> bool,
-    operation: &'static str,
-) -> Result<Setting<K>> {
-    let met: Vec<Setting<K>> = settings.iter().copied().filter(|&s| meets(s)).collect();
-    match met[..] {
-        [s] => Ok(s),
-        [] => Err(Error::InvalidInput {
-            operation,
-            reason: "the group has no such setting",
-        }),
-        _ => met
-            .iter()
-            .copied()
-            .find(|s| s.is_default())
-            .ok_or(Error::InvalidInput {
-                operation,
-                reason: "several settings meet it and none is the default; give the index",
+                input: text.to_string(),
+                candidates: met
+                    .iter()
+                    .map(|s| format!("{group} setting {} ({})", s.index(), s.full_symbol()))
+                    .collect(),
             }),
     }
 }

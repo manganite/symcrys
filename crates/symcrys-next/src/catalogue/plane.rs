@@ -22,7 +22,7 @@ mod symbols;
 
 use super::affine_group::{self, AffineGroupKey, AffineSetting};
 use super::point_group::{self, PointGroupKey, PointSetting, Properties, Requirement};
-use super::{Cache, CatalogueKey, Setting, sealed, select};
+use super::{Cache, CatalogueKey, Setting, SettingQuery, sealed, select};
 use crate::analysis::wyckoff::{Conventions, Letters, SetOrder, Symbol};
 use crate::analysis::{AsymmetricUnit, Inequality};
 use crate::error::Result;
@@ -78,6 +78,10 @@ pub enum PlaneGroup {
 }
 
 impl sealed::Key for PlaneGroup {}
+
+impl sealed::Choices for PlaneGroup {
+    type Choice = ();
+}
 
 impl sealed::Operations for PlaneGroup {
     type Operation = AffineOp<2>;
@@ -184,6 +188,10 @@ pub enum PlanePointGroup {
 }
 
 impl sealed::Key for PlanePointGroup {}
+
+impl sealed::Choices for PlanePointGroup {
+    type Choice = ();
+}
 
 impl CatalogueKey for PlanePointGroup {
     const ALL: &'static [Self] = &[
@@ -331,6 +339,16 @@ impl PlaneGroup {
         select(self.settings(), index)
     }
 
+    /// The setting `query` selects: the one its symbol names, or the default where it names
+    /// several or the query has no symbol.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`](crate::Error::Parse) for a symbol that names no setting of the group.
+    pub fn setting_with(self, query: SettingQuery<'_, Self>) -> Result<Setting<Self>> {
+        super::setting_with(self, query)
+    }
+
     /// The number of the group in ITA, 1 to 17.
     #[must_use]
     pub const fn number(self) -> u8 {
@@ -433,6 +451,16 @@ impl PlanePointGroup {
     /// that index.
     pub fn setting(self, index: usize) -> Result<Setting<Self>> {
         select(self.settings(), index)
+    }
+
+    /// The setting `query` selects: the one its symbol names, or the default where it names
+    /// several or the query has no symbol.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`](crate::Error::Parse) for a symbol that names no setting of the group.
+    pub fn setting_with(self, query: SettingQuery<'_, Self>) -> Result<Setting<Self>> {
+        super::setting_with(self, query)
     }
 
     /// The number of operations.

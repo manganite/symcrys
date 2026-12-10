@@ -4,8 +4,8 @@
 use serde_json::{Map, Value, json};
 use symcrys_next::crystal_classes::{
     BodyCentredTetragonalCell, BravaisLattice, CellAngles, CellChoice, CellParameters,
-    CentredCubicCell, CentredOrthorhombicCell, CrystalClass, HexagonalCell, LatticeCell,
-    MonoclinicCell, OrthorhombicSetting, PrimitiveTetragonalCell, RhombohedralCell,
+    CentredCubicCell, CentredOrthorhombicCell, CrystalClass, CrystalSystem, HexagonalCell,
+    LatticeCell, MonoclinicCell, OrthorhombicSetting, PrimitiveTetragonalCell, RhombohedralCell,
     RhombohedralSetting, TripleHexagonalCell, UniqueAxis, cell_transformation,
 };
 use symcrys_next::{
@@ -202,7 +202,11 @@ fn settings(c: CrystalClass) -> Value {
             if let Some(u) = s.unique_axis() {
                 v["uniqueAxis"] = json!(unique_axis_name(u));
             }
-            if let Some(a) = s.axes() {
+            // symcrys gives the axes of a trigonal group only.
+            if let Some(a) = s
+                .axes()
+                .filter(|_| s.key().crystal_system() == CrystalSystem::Trigonal)
+            {
                 v["axes"] = json!(axes_name(a));
             }
             v

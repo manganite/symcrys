@@ -22,7 +22,7 @@ use symcrys_next::crystal_classes::{
 use symcrys_next::magnetic_point_groups::MagneticPointGroup;
 use symcrys_next::{
     AffineOp, CartesianGroup, CartesianOp, CatalogueKey, CoordinateChange, Error, Matrix,
-    NonMagnetic, Rational, Setting, TimeReversal, Tolerance, ToleranceKind, Vector,
+    NonMagnetic, Rational, Setting, SettingQuery, TimeReversal, Tolerance, ToleranceKind, Vector,
 };
 
 /// What the crate answers to the input of a pin.
@@ -357,25 +357,14 @@ where
     fn setting(self, index: usize) -> symcrys_next::Result<Setting<Self>>;
     /// The default setting.
     fn default_setting(self) -> Setting<Self>;
-    /// The setting with the axes.
-    fn setting_with_axes(self, axes: LatticeAxes) -> symcrys_next::Result<Setting<Self>>;
-    /// The setting with the unique axis.
-    fn setting_with_unique_axis(self, axis: UniqueAxis) -> symcrys_next::Result<Setting<Self>>;
-    /// The setting a symbol names.
-    fn setting_named(self, symbol: &str) -> symcrys_next::Result<Setting<Self>>;
-    /// The setting a symbol names with the axes.
-    fn setting_named_with_axes(
+    /// The setting a query of a symbol, axes and a unique axis selects, each optional.
+    fn setting_with(
         self,
-        symbol: &str,
-        axes: LatticeAxes,
+        symbol: Option<&str>,
+        axes: Option<LatticeAxes>,
+        unique_axis: Option<UniqueAxis>,
     ) -> symcrys_next::Result<Setting<Self>>;
-    /// The setting a symbol names with the unique axis.
-    fn setting_named_with_unique_axis(
-        self,
-        symbol: &str,
-        axis: UniqueAxis,
-    ) -> symcrys_next::Result<Setting<Self>>;
-    /// The axes of a setting of a trigonal group.
+    /// The axes of a setting of a trigonal or hexagonal group.
     fn axes(setting: Setting<Self>) -> Option<LatticeAxes>;
     /// The unique axis of a setting of a monoclinic group.
     fn unique_axis(setting: Setting<Self>) -> Option<UniqueAxis>;
@@ -388,28 +377,23 @@ impl PointFamily for CrystalClass {
     fn default_setting(self) -> Setting<Self> {
         CrystalClass::default_setting(self)
     }
-    fn setting_with_axes(self, axes: LatticeAxes) -> symcrys_next::Result<Setting<Self>> {
-        CrystalClass::setting_with_axes(self, axes)
-    }
-    fn setting_with_unique_axis(self, axis: UniqueAxis) -> symcrys_next::Result<Setting<Self>> {
-        CrystalClass::setting_with_unique_axis(self, axis)
-    }
-    fn setting_named(self, symbol: &str) -> symcrys_next::Result<Setting<Self>> {
-        CrystalClass::setting_named(self, symbol)
-    }
-    fn setting_named_with_axes(
+    fn setting_with(
         self,
-        symbol: &str,
-        axes: LatticeAxes,
+        symbol: Option<&str>,
+        axes: Option<LatticeAxes>,
+        unique_axis: Option<UniqueAxis>,
     ) -> symcrys_next::Result<Setting<Self>> {
-        CrystalClass::setting_named_with_axes(self, symbol, axes)
-    }
-    fn setting_named_with_unique_axis(
-        self,
-        symbol: &str,
-        axis: UniqueAxis,
-    ) -> symcrys_next::Result<Setting<Self>> {
-        CrystalClass::setting_named_with_unique_axis(self, symbol, axis)
+        let mut query = SettingQuery::new();
+        if let Some(symbol) = symbol {
+            query = query.symbol(symbol);
+        }
+        if let Some(axes) = axes {
+            query = query.axes(axes);
+        }
+        if let Some(axis) = unique_axis {
+            query = query.unique_axis(axis);
+        }
+        CrystalClass::setting_with(self, query)
     }
     fn axes(setting: Setting<Self>) -> Option<LatticeAxes> {
         setting.axes()
@@ -426,28 +410,23 @@ impl PointFamily for MagneticPointGroup {
     fn default_setting(self) -> Setting<Self> {
         MagneticPointGroup::default_setting(self)
     }
-    fn setting_with_axes(self, axes: LatticeAxes) -> symcrys_next::Result<Setting<Self>> {
-        MagneticPointGroup::setting_with_axes(self, axes)
-    }
-    fn setting_with_unique_axis(self, axis: UniqueAxis) -> symcrys_next::Result<Setting<Self>> {
-        MagneticPointGroup::setting_with_unique_axis(self, axis)
-    }
-    fn setting_named(self, symbol: &str) -> symcrys_next::Result<Setting<Self>> {
-        MagneticPointGroup::setting_named(self, symbol)
-    }
-    fn setting_named_with_axes(
+    fn setting_with(
         self,
-        symbol: &str,
-        axes: LatticeAxes,
+        symbol: Option<&str>,
+        axes: Option<LatticeAxes>,
+        unique_axis: Option<UniqueAxis>,
     ) -> symcrys_next::Result<Setting<Self>> {
-        MagneticPointGroup::setting_named_with_axes(self, symbol, axes)
-    }
-    fn setting_named_with_unique_axis(
-        self,
-        symbol: &str,
-        axis: UniqueAxis,
-    ) -> symcrys_next::Result<Setting<Self>> {
-        MagneticPointGroup::setting_named_with_unique_axis(self, symbol, axis)
+        let mut query = SettingQuery::new();
+        if let Some(symbol) = symbol {
+            query = query.symbol(symbol);
+        }
+        if let Some(axes) = axes {
+            query = query.axes(axes);
+        }
+        if let Some(axis) = unique_axis {
+            query = query.unique_axis(axis);
+        }
+        MagneticPointGroup::setting_with(self, query)
     }
     fn axes(setting: Setting<Self>) -> Option<LatticeAxes> {
         setting.axes()
@@ -494,7 +473,7 @@ pub fn axes_name(axes: LatticeAxes) -> &'static str {
 
 /// The setting of `key` an option object chooses: by a symbol among the settings it names, by its
 /// index, or by the criteria `axes` and `uniqueAxis` alone; the choice is the crate's
-/// (`setting_named_with_axes` and its relatives), the layer only reads the options.
+/// (`setting_with`), the layer only reads the options.
 pub fn setting<K: PointFamily>(k: K, options: &Value) -> Result<Setting<K>, Answer>
 where
     Setting<K>: FromStr<Err = Error>,
@@ -505,16 +484,8 @@ where
         v => Some(text(v)?.parse::<UniqueAxis>()?),
     };
     match field(options, "setting") {
-        Value::Null => Ok(match (axes, unique) {
-            (Some(a), _) => k.setting_with_axes(a)?,
-            (_, Some(u)) => k.setting_with_unique_axis(u)?,
-            _ => k.default_setting(),
-        }),
-        Value::String(symbol) => Ok(match (axes, unique) {
-            (Some(a), _) => k.setting_named_with_axes(symbol, a)?,
-            (_, Some(u)) => k.setting_named_with_unique_axis(symbol, u)?,
-            _ => k.setting_named(symbol)?,
-        }),
+        Value::Null => Ok(k.setting_with(None, axes, unique)?),
+        Value::String(symbol) => Ok(k.setting_with(Some(symbol), axes, unique)?),
         n => Ok(k.setting(count(n)?)?),
     }
 }

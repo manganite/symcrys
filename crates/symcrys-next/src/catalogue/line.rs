@@ -22,7 +22,7 @@ mod symbols;
 
 use super::affine_group::{self, AffineGroupKey, AffineSetting};
 use super::point_group::{self, PointGroupKey, PointSetting, Properties, Requirement};
-use super::{Cache, CatalogueKey, Setting, sealed, select};
+use super::{Cache, CatalogueKey, Setting, SettingQuery, sealed, select};
 use crate::analysis::descriptions::{DescriptionFamily, SettingDescriptions};
 use crate::analysis::forms::{FaceOrder, FormConventions, FormFamily, FormFrame};
 use crate::analysis::wyckoff::{
@@ -70,6 +70,10 @@ pub enum LineGroup {
 
 impl sealed::Key for LinePointGroup {}
 
+impl sealed::Choices for LinePointGroup {
+    type Choice = ();
+}
+
 impl CatalogueKey for LinePointGroup {
     const ALL: &'static [Self] = &[Self::_1, Self::M];
 
@@ -97,6 +101,10 @@ impl sealed::Operations for LinePointGroup {
 impl PointGroupKey for LinePointGroup {}
 
 impl sealed::Key for LineGroup {}
+
+impl sealed::Choices for LineGroup {
+    type Choice = ();
+}
 
 impl CatalogueKey for LineGroup {
     const ALL: &'static [Self] = &[Self::P1, Self::Pm];
@@ -290,6 +298,16 @@ impl LinePointGroup {
         select(self.settings(), index)
     }
 
+    /// The setting `query` selects: the one its symbol names, or the default where it names
+    /// several or the query has no symbol.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`](crate::Error::Parse) for a symbol that names no setting of the group.
+    pub fn setting_with(self, query: SettingQuery<'_, Self>) -> Result<Setting<Self>> {
+        super::setting_with(self, query)
+    }
+
     /// The number of operations: 1 or 2.
     #[must_use]
     pub fn order(self) -> usize {
@@ -354,6 +372,16 @@ impl LineGroup {
     /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) for any other index.
     pub fn setting(self, index: usize) -> Result<Setting<Self>> {
         select(self.settings(), index)
+    }
+
+    /// The setting `query` selects: the one its symbol names, or the default where it names
+    /// several or the query has no symbol.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`](crate::Error::Parse) for a symbol that names no setting of the group.
+    pub fn setting_with(self, query: SettingQuery<'_, Self>) -> Result<Setting<Self>> {
+        super::setting_with(self, query)
     }
 
     /// The number of the group, 1 or 2: the number of its family in Litvin (2007), Table 3-1D.

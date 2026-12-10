@@ -109,7 +109,9 @@ pub use tolerances::kinds::{
     Directions, EPSILON, IndexSymmetry, Metric, Operations, Points, Tolerance, ToleranceKind,
 };
 
-pub use catalogue::{AffineGroupKey, CatalogueKey, Dimension, FormTypes, PointGroupKey, Setting};
+pub use catalogue::{
+    AffineGroupKey, CatalogueKey, Dimension, FormTypes, PointGroupKey, Setting, SettingQuery,
+};
 
 pub use analysis::{
     AffineIdentified, AffineOperationDescription, AffineOperationKind, AsymmetricUnit, CrystalForm,

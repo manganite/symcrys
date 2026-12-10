@@ -422,8 +422,10 @@ architecture tests and the plan of the work (`CLAUDE.md`) list it, and no change
 - **Settings** of every family are listed by `settings()` and selected by `default_setting()`,
   `setting(index)` and `setting_with(query)`, and by no other function: the query is the options
   of the selection (a symbol, the axes, the unique axis, each optional), and `default_setting()`
-  its form without them; a criterion the family does not know is refused with an error that says
-  so. `Setting<K>` implements `Display` and `FromStr`, `Display` written so that `FromStr` reads
+  its form without them. The query is one type generic over the family, `SettingQuery<K>`, with
+  the criteria of the family only, so that a criterion the family does not know cannot be
+  written; one that does not apply to the group is refused with an error that says so.
+  `Setting<K>` implements `Display` and `FromStr`, `Display` written so that `FromStr` reads
   it back as the same setting (`docs/conventions.md`, "Settings"). Unlike §5 ("Input"), a symbol
   that several settings share, read without a qualifier, is the default setting, not an error.
   The readers of a setting (`axes`, `unique_axis`) exist for every family with these choices; a

@@ -7,7 +7,7 @@
 
 use symcrys_next::crystal_classes::CrystalClass;
 use symcrys_next::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
-use symcrys_next::{CatalogueKey, Error, Setting};
+use symcrys_next::{CatalogueKey, Error, Setting, SettingQuery};
 
 #[test]
 fn every_symbol_of_a_crystal_class_reads_back_as_its_class_and_setting() {
@@ -19,8 +19,10 @@ fn every_symbol_of_a_crystal_class_reads_back_as_its_class_and_setting() {
             for written in [s.symbol(), s.full_symbol()] {
                 let read: Setting<CrystalClass> = written.parse().unwrap();
                 let chosen = match (s.axes(), s.unique_axis()) {
-                    (Some(axes), _) => class.setting_with_axes(axes).unwrap(),
-                    (_, Some(axis)) => class.setting_with_unique_axis(axis).unwrap(),
+                    (Some(axes), _) => class.setting_with(SettingQuery::new().axes(axes)).unwrap(),
+                    (_, Some(axis)) => class
+                        .setting_with(SettingQuery::new().unique_axis(axis))
+                        .unwrap(),
                     _ => s,
                 };
                 assert!(read == s || (read.is_default() && chosen == s), "{written}");
@@ -54,8 +56,10 @@ fn every_symbol_of_a_magnetic_point_group_reads_back_as_its_group_and_setting() 
             for written in [s.symbol(), s.full_symbol()] {
                 let read: Setting<MagneticPointGroup> = written.parse().unwrap();
                 let chosen = match (s.axes(), s.unique_axis()) {
-                    (Some(axes), _) => group.setting_with_axes(axes).unwrap(),
-                    (_, Some(axis)) => group.setting_with_unique_axis(axis).unwrap(),
+                    (Some(axes), _) => group.setting_with(SettingQuery::new().axes(axes)).unwrap(),
+                    (_, Some(axis)) => group
+                        .setting_with(SettingQuery::new().unique_axis(axis))
+                        .unwrap(),
                     _ => s,
                 };
                 assert!(read == s || (read.is_default() && chosen == s), "{written}");

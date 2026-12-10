@@ -6,7 +6,8 @@
 //! Schoenflies symbol of a point group of three dimensions (`C3i` and `S6` alike), the spellings
 //! of print (`m3m`, `m'-3`, `21'/m`, `1'`; `pa2mg`), the short symbols of International Tables
 //! (1952) of the plane groups (`pmg`). A setting reads the same symbols but the Schoenflies one,
-//! which names no setting. The type decides the reading: the crystal classes never read a symbol
+//! which names no setting, followed after a comma by a qualifier where its family has them
+//! (`3 2, rhombohedral axes`). The type decides the reading: the crystal classes never read a symbol
 //! with time reversal, `"32"` read as a magnetic point group is the white group, and a lattice
 //! letter is lower case, as ITC prints it, so that `P2mg` names no plane group.
 
@@ -15,7 +16,8 @@ use std::collections::HashMap;
 use std::fmt;
 use std::str::FromStr;
 
-use crate::catalogue::{Setting, select};
+use crate::catalogue::sealed::{Choice, Choices};
+use crate::catalogue::{Setting, chosen};
 use crate::error::{Error, Result};
 use crate::notation::symbols::SymbolFamily;
 
@@ -126,7 +128,7 @@ fn bar_word(chars: &[char]) -> Option<(char, usize)> {
 
 /// What a family gives the reading of the symbols of its groups, beside the symbols it writes:
 /// implemented by the families of the catalogue (the module `symbols` of each family).
-pub(crate) trait ReadingFamily: SymbolFamily + fmt::Display {
+pub(crate) trait ReadingFamily: SymbolFamily + Choices + fmt::Display {
     /// What a symbol of the family is, for the message of an error.
     const EXPECTED: &'static str;
 
@@ -336,24 +338,6 @@ fn find_in<K: ReadingFamily>(
     }
 }
 
-/// The setting among the `named` ones: the only one, or the default where it is one of several.
-fn choose<K: ReadingFamily>(text: &str, group: K, named: &[usize]) -> Result<usize> {
-    match named {
-        [index] => Ok(*index),
-        _ if named.contains(&1) => Ok(1),
-        _ => Err(Error::Ambiguous {
-            input: text.to_string(),
-            candidates: named
-                .iter()
-                .map(|&i| {
-                    let s = select(K::settings_of(group), i).expect("a named setting exists");
-                    format!("{group} setting {i} ({})", s.full_symbol())
-                })
-                .collect(),
-        }),
-    }
-}
-
 fn not_found(text: &str, expected: &'static str) -> Error {
     Error::Parse {
         input: text.to_string(),
@@ -398,17 +382,43 @@ pub(crate) fn read_group<K: ReadingFamily>(text: &str) -> Result<K> {
     }
 }
 
-/// The setting a symbol names in its family: the only one, or the default where it names several.
+/// The setting a text names in its family: a symbol, followed after a comma by a qualifier where
+/// the family has them (`3 2, rhombohedral axes`). Of the settings the symbol names, the only one
+/// that meets the qualifier, or the default where several do.
 fn read_setting<K: ReadingFamily>(text: &str) -> Result<Setting<K>> {
-    match find(text, K::index())? {
-        Some(Found::Settings(g, named)) => select(K::settings_of(g), choose(text, g, &named)?),
+    let (symbol, choice) = match text.split_once(',') {
+        None => (text, K::Choice::default()),
+        Some((symbol, qualifier)) => (
+            symbol,
+            K::Choice::read(qualifier).ok_or_else(|| Error::Parse {
+                input: text.to_string(),
+                expected: format!(
+                    "a symbol, and after a comma a qualifier of the family: {}",
+                    K::Choice::QUALIFIERS
+                )
+                .into(),
+            })?,
+        ),
+    };
+    match find(symbol, K::index())? {
+        Some(Found::Settings(g, named)) => chosen(g, text, &named, choice),
         Some(Found::Group(_)) => Err(not_found(text, NO_SETTING)),
         None => Err(not_found(text, K::EXPECTED)),
     }
 }
 
+/// The text of a setting: its full symbol, followed after a comma by the qualifier of its choice
+/// where the full symbol alone names another setting.
+fn setting_text<K: ReadingFamily>(setting: Setting<K>) -> String {
+    let full = setting.full_symbol();
+    match K::Choice::of(setting).text() {
+        Some(qualifier) if read_setting::<K>(full) != Ok(setting) => format!("{full}, {qualifier}"),
+        _ => full.to_string(),
+    }
+}
+
 pub(crate) mod family {
-    use super::{ReadingFamily, read_setting};
+    use super::{ReadingFamily, read_setting, setting_text};
     use crate::catalogue::{CatalogueKey, Setting};
     use crate::error::Result;
 
@@ -422,11 +432,18 @@ pub(crate) mod family {
         ///
         /// As [`FromStr`](std::str::FromStr) for a setting.
         fn setting_from_str(text: &str) -> Result<Setting<Self>>;
+
+        /// The text of a setting.
+        fn setting_text(setting: Setting<Self>) -> String;
     }
 
     impl<K: ReadingFamily> ReadsSymbols for K {
         fn setting_from_str(text: &str) -> Result<Setting<Self>> {
             read_setting(text)
+        }
+
+        fn setting_text(setting: Setting<Self>) -> String {
+            setting_text(setting)
         }
     }
 }
@@ -434,23 +451,48 @@ pub(crate) mod family {
 impl<K: family::ReadsSymbols> FromStr for Setting<K> {
     type Err = Error;
 
-    /// Reads the symbol of a setting of a crystal class, a magnetic point group, a plane point
-    /// group, a plane group or a frieze group: its short or full symbol, with or without spaces,
-    /// its short symbol by the rule (`32'1` for the default of `32'`), and the key of the group
-    /// for the default (`312`, `1 1 2`, `32`; `3m1`, `31m`, `3m`; `p 1 m 1`, `pm`; `p2mg`), in
-    /// the spellings the key reads (`m3m`, `m'-3`, `21'/m`, `pmg`, `pa2mg`). A
-    /// symbol several settings share gives the default (`32`, also the symbol of the setting of
-    /// a crystal class with rhombohedral axes; `2` for unique axis b, c and a); the others are
-    /// chosen by the methods `setting_named_with_axes` and `setting_named_with_unique_axis` of the
-    /// point groups of three dimensions.
+    /// Reads the text of a setting of a crystal class, a magnetic point group, a plane point
+    /// group, a plane group, a frieze group, a point group or a line group of one dimension: its
+    /// short or full symbol, with or without spaces, its short symbol by the rule (`32'1` for the
+    /// default of `32'`), or the key of the group for the default (`312`, `1 1 2`, `32`; `3m1`,
+    /// `31m`, `3m`; `p 1 m 1`, `pm`; `p2mg`), in the spellings the key reads (`m3m`, `m'-3`,
+    /// `21'/m`, `pmg`, `pa2mg`); for a crystal class and a magnetic point group followed after a
+    /// comma by a qualifier, `hexagonal axes`, `rhombohedral axes` or `unique axis` with `a`, `b`
+    /// or `c`, its words separated by any white space, in any case (`docs/conventions.md`,
+    /// "Settings"). Of the settings the symbol names, the text gives the only one that meets the
+    /// qualifier, or the default where several do: `32` gives the default, also the symbol of the
+    /// setting of a crystal class with rhombohedral axes, which `32, rhombohedral axes` gives.
+    /// It reads what [`Display`](fmt::Display) writes back as the same setting.
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for a symbol of no setting, a Schoenflies symbol, or a Shubnikov symbol
-    /// that does not read as the same group in Hermann–Mauguin; [`Error::Ambiguous`] for a symbol
-    /// of several settings without the default.
+    /// [`Error::Parse`] for a symbol of no setting, a Schoenflies symbol, a Shubnikov symbol that
+    /// does not read as the same group in Hermann–Mauguin, a qualifier the family does not read, or
+    /// one no setting the symbol names meets; [`Error::Ambiguous`] for a symbol of several
+    /// settings without the default.
     fn from_str(text: &str) -> Result<Self> {
         K::setting_from_str(text)
+    }
+}
+
+impl<K: family::ReadsSymbols> fmt::Display for Setting<K> {
+    /// The full symbol of the setting, followed after a comma by a qualifier exactly where the
+    /// full symbol alone names another setting (`3 2, rhombohedral axes`, since `3 2` names the
+    /// default `3 2 1`): the text that [`FromStr`] reads back as the same setting
+    /// (`docs/conventions.md`, "Settings").
+    ///
+    /// ```
+    /// use symcrys_next::Setting;
+    /// use symcrys_next::crystal_classes::CrystalClass;
+    ///
+    /// let settings = CrystalClass::_32.settings();
+    /// let texts: Vec<String> = settings.iter().map(ToString::to_string).collect();
+    /// assert_eq!(texts, ["3 2 1", "3 1 2", "3 2, rhombohedral axes"]);
+    /// assert_eq!(texts[2].parse::<Setting<CrystalClass>>()?, settings[2]);
+    /// # Ok::<(), symcrys_next::Error>(())
+    /// ```
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.pad(&K::setting_text(*self))
     }
 }
 

@@ -110,7 +110,7 @@ fn the_rhombohedral_basis_is_the_obverse_one_of_the_hexagonal_cell() {
     let p = p.map(|row| row.map(Root3::rational));
     let expected = product(&hexagonal::<3>(), &p);
     let setting = CrystalClass::_3
-        .setting_with_axes(LatticeAxes::Rhombohedral)
+        .setting_with(crate::SettingQuery::new().axes(LatticeAxes::Rhombohedral))
         .unwrap();
     assert!(same(
         &<CrystalClass as CartesianFamily<3, _>>::exact_basis_of(setting),

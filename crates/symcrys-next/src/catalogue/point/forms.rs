@@ -63,7 +63,7 @@ fn holohedry(setting: Setting<CrystalClass>) -> Setting<CrystalClass> {
         .expect("every crystal family has a lattice system");
     match setting.unique_axis() {
         Some(axis) => class
-            .setting_with_unique_axis(axis)
+            .setting_with(crate::SettingQuery::new().unique_axis(axis))
             .expect("2/m has a setting for every unique axis"),
         None => class.default_setting(),
     }

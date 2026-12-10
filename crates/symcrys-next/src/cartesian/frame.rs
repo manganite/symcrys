@@ -114,9 +114,12 @@ impl<K: PointGroupKey> Setting<K> {
     /// ℚ(√3); each entry is the correctly rounded value of the exact one.
     ///
     /// ```
+    /// use symcrys_next::SettingQuery;
     /// use symcrys_next::crystal_classes::{CrystalClass, LatticeAxes};
     ///
-    /// let b = CrystalClass::_3.setting_with_axes(LatticeAxes::Hexagonal)?.lattice_basis();
+    /// let b = CrystalClass::_3
+    ///     .setting_with(SettingQuery::new().axes(LatticeAxes::Hexagonal))?
+    ///     .lattice_basis();
     /// assert_eq!(b.rows()[0], [1.0, -0.5, 0.0]);
     /// assert_eq!(b.rows()[1][1], 3.0_f64.sqrt() / 2.0);
     /// # Ok::<(), symcrys_next::Error>(())
