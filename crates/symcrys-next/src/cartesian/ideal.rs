@@ -250,7 +250,9 @@ pub(crate) fn idealise<const N: usize, T: TimeReversal>(
     let metric = f.iter().fold(Matrix::zero(), |s: Matrix<f64, N>, m| {
         s.rounded_add(&m.transpose().rounded_mul(m).rounded_scale(weight))
     });
-    let (root, inverse_root, _root_passes) = square_roots(&metric).map_err(|_| unsettled())?;
+    let (root, inverse_root, root_passes) = square_roots(&metric).map_err(|_| unsettled())?;
+    #[cfg(not(test))]
+    let _ = root_passes;
     let orthogonal: Vec<Matrix<f64, N>> = f
         .iter()
         .map(|m| root.rounded_mul(m).rounded_mul(&inverse_root))
@@ -323,7 +325,7 @@ pub(crate) fn idealise<const N: usize, T: TimeReversal>(
         #[cfg(test)]
         measures: Measures {
             passes: pass,
-            root_passes: _root_passes,
+            root_passes,
             snapped: orthogonal
                 .iter()
                 .zip(&exact)

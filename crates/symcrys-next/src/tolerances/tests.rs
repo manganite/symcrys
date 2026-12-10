@@ -26,13 +26,18 @@ fn the_order_of_each_family_is_the_largest_of_its_catalogue() {
     assert_eq!(largest::<LineGroup>(), LINE_GROUP_ORDER);
     assert_eq!(largest::<FriezeGroup>(), FRIEZE_GROUP_ORDER);
     // The magnetic point groups bound the orders of the point groups of every dimension.
-    assert!(CALLER_GROUP_ORDER >= MAGNETIC_POINT_GROUP_ORDER);
+    const { assert!(CALLER_GROUP_ORDER >= MAGNETIC_POINT_GROUP_ORDER) };
 }
 
 #[test]
 fn the_bounds_of_fractions_are_those_of_the_representation() {
-    assert_eq!(FRACTION_BOUND, 2.0_f64.powi(63));
-    assert_eq!(DENOMINATOR_CAP, 1_i64 << 62);
+    // A numerator or denominator lies in (−2⁶³, 2⁶³): the bound is the magnitude of i64::MIN.
+    #[allow(clippy::cast_precision_loss)]
+    let magnitude = -(i64::MIN as f64);
+    assert_eq!(FRACTION_BOUND, magnitude);
+    #[allow(clippy::cast_precision_loss)]
+    let cap = DENOMINATOR_CAP as f64;
+    assert_eq!(2.0 * cap, FRACTION_BOUND);
     // F(n + 1) for n quotients after the first: F(93) is the first Fibonacci number above 2⁶³.
     let (mut previous, mut current) = (0_u128, 1_u128);
     let mut index = 1;
@@ -42,24 +47,39 @@ fn the_bounds_of_fractions_are_those_of_the_representation() {
     }
     assert_eq!(index, 93);
     assert!(CONTINUED_FRACTION_QUOTIENTS > index - 1);
-    assert_eq!(FLAT_CELL_RADICAND, FLAT_CELL_RATIO * FLAT_CELL_RATIO);
+}
+
+/// The least distance per entry of two operations of a list.
+fn least_distance<const N: usize>(ops: &[crate::cartesian::CartesianOp<N>]) -> f64 {
+    let mut least = f64::INFINITY;
+    for (i, a) in ops.iter().enumerate() {
+        for b in &ops[i + 1..] {
+            least = least.min(a.matrix().max_deviation(b.matrix()));
+        }
+    }
+    least
 }
 
 #[test]
 fn half_the_least_distance_separates_the_operations_of_every_point_group() {
-    // The least distance per entry of two operations of a crystal class, in its settings, is
-    // above twice the bound; it is reached only in an orientation where the difference has
-    // equal entries, so that the catalogue stays above it.
+    // In every setting of the point groups of three, two and one dimensions the operations lie
+    // at least twice the bound apart, the lower bound √2/3 of the derivation; the magnetic point
+    // groups have the matrices of the crystal classes.
     let mut least = f64::INFINITY;
     for &class in CrystalClass::ALL {
         for s in class.settings() {
-            let ops = s.cartesian_operations();
-            for (i, a) in ops.iter().enumerate() {
-                for b in &ops[i + 1..] {
-                    least = least.min(a.matrix().max_deviation(b.matrix()));
-                }
-            }
+            least = least.min(least_distance(s.cartesian_operations()));
         }
+    }
+    for &group in PlanePointGroup::ALL {
+        for s in group.settings() {
+            least = least.min(least_distance(s.cartesian_operations()));
+        }
+    }
+    for &group in LinePointGroup::ALL {
+        least = least.min(least_distance(
+            group.default_setting().cartesian_operations(),
+        ));
     }
     assert!(least >= 2.0 * HALF_LEAST_DISTANCE, "{least}");
 }

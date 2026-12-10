@@ -67,20 +67,25 @@ pub(crate) const FLAT_CELL_RADICAND: f64 = FLAT_CELL_RATIO * FLAT_CELL_RATIO;
 /// (`docs/conventions.md`, "Bounds").
 pub const CALLER_GROUP_ORDER: usize = 240;
 
-/// Half the least distance √2/3 per entry of two operations of a group whose rotations have order
-/// at most 6, every crystallographic group and the icosahedral groups: a matrix within this of an
-/// element of such a group is within it of no other. Derived: for orthogonal A ≠ B of the group,
+/// Half of √2/3, a lower bound of the distance per entry of two operations of a group whose
+/// rotations have order at most 6, every crystallographic group and the icosahedral groups: a
+/// matrix within this of an element of such a group is within it of no other. Derived: for
+/// orthogonal A ≠ B of the group,
 /// ‖A − B‖ = ‖1 − C‖ in the Frobenius norm with C = A⁻¹B, and ‖1 − C‖² = 2(N − tr C) is at
 /// least 2 for a rotation by 60° or more and at least 4 for an improper C; an N × N matrix has an
 /// entry of at least its Frobenius norm over N, √2/3 for N = 3 (√2/2 for N = 2, 2 for N = 1).
 pub(crate) const HALF_LEAST_DISTANCE: f64 = std::f64::consts::SQRT_2 / 6.0;
 
 /// The averaging that makes a caller's group of `order` elements of dimension `dimension` exact,
-/// and the square root of its metric (order 1), have settled when no entry changes by this or
-/// more in a pass. A threshold derived from binary64: an entry of a mean of `order` products of
-/// orthogonal matrices, each a sum of `dimension` terms of magnitude at most 1, with the inverses
-/// by cofactors, is computed to (order + dimension)·dimension units u = 2⁻⁵³; two passes at the
-/// fixed point differ by twice that.
+/// and the square root of its metric (with `order` 1), have settled when no entry changes by this
+/// or more in a pass. A threshold of a floating-point algorithm scaled by the rounding of one
+/// pass: an entry of a mean of `order` products of matrices near orthogonal ones, each a sum of
+/// `dimension` terms, with the inverses by cofactors, is computed to about
+/// (order + dimension)·dimension units u = 2⁻⁵³, and the threshold is twice that. No bound of the
+/// change at the fixed point is derived (the averaging does not contract a perturbation by
+/// conjugation), so that a test measures its margin over every group of the catalogue and the
+/// icosahedral group with time reversal in random orientations: each settles in a few passes,
+/// far below [`IDEAL_PASSES`].
 #[allow(clippy::cast_precision_loss)]
 pub(crate) fn ideal_settled(order: usize, dimension: usize) -> f64 {
     2.0 * ((order + dimension) * dimension) as f64 * (f64::EPSILON / 2.0)
@@ -93,7 +98,9 @@ pub(crate) const IDEAL_PASSES: usize = 50;
 
 /// An entry of a group made exact within this of 0, ±1/2, ±√2/2, ±√3/2 or ±1 is set to it, so
 /// that exact input stays exact. A threshold of the crate (`docs/conventions.md`, "Bounds"),
-/// whose margin over every group of the catalogue in random orientations a test measures.
+/// whose margin over the exact groups of the catalogue in random orientations a test measures;
+/// it stays small, as an entry of a group made exact from rounded input may lie that far from
+/// such a value by right, and setting it would cost orthogonality.
 pub(crate) const IDEAL_SNAP: f64 = 1e-12;
 
 /// A group made exact must be orthogonal and closed under products to this per entry. A
@@ -109,10 +116,12 @@ pub(crate) const NEAR_COPIES_FACTOR: f64 = 10.0;
 /// Two matrices computed from a group exact to [`IDEAL_RESIDUAL`] by up to
 /// [`CALLER_GROUP_ORDER`] products each, which stand for the same element (a power and the
 /// identity, a product and an element, two projectors onto one fixed space), differ by less than
-/// this per entry; an entry of such a projector below it is zero. Derived: a product of two
-/// elements lies within the residual of an element per entry, so within N times it in the
-/// Frobenius norm, which an orthogonal factor keeps; k products drift by at most k·N times the
-/// residual, two such matrices by twice that, here for k = [`CALLER_GROUP_ORDER`] and N = 3.
+/// this per entry; an entry of such a projector below it is zero, and the trace of an element
+/// lies within N times it of that of the exact operation. Derived: a product of two elements lies
+/// within the residual of an element per entry, so within N times it in the Frobenius norm, which
+/// a factor orthogonal to the residual keeps to second order; k products drift by at most k·N
+/// times the residual, two such matrices by twice that, here for k = [`CALLER_GROUP_ORDER`] and
+/// N = 3, the largest dimension, so that one bound serves every dimension and order.
 #[allow(clippy::cast_precision_loss)]
 pub(crate) const EXACT_GROUP_MATCH: f64 = 2.0 * (CALLER_GROUP_ORDER * 3) as f64 * IDEAL_RESIDUAL;
 
@@ -123,12 +132,13 @@ pub(crate) const EXACT_GROUP_MATCH: f64 = 2.0 * (CALLER_GROUP_ORDER * 3) as f64 
 pub(crate) const ORIENTATION_MATCH: f64 = 1e-6;
 
 /// The Jacobi rotations of the operator norm stop when the off-diagonal entries of `MᵀM` above the
-/// diagonal sum to at most this times its diagonal. A threshold derived from binary64: by Weyl's
-/// inequality each eigenvalue lies within the 2-norm of the off-diagonal part, at most √2 times
-/// that sum, of a diagonal entry, and the largest eigenvalue is at least the diagonal over N; a
-/// sum of at most u/(2√2·N) times the diagonal, u = 2⁻⁵³ and N ≤ 3, moves the largest by less
-/// than half a unit in the last place. u/16 is below.
-pub(crate) const JACOBI_SETTLED: f64 = f64::EPSILON / 32.0;
+/// diagonal sum to at most this times its diagonal. A threshold derived from binary64: a rotation
+/// rounds the entries it makes zero to about u = 2⁻⁵³ times the diagonal, so that a sum below u
+/// is not always reached (two equal eigenvalues, as of the difference of two rotations), and 2u
+/// is. By Weyl's inequality the largest eigenvalue then lies within √2 times the sum, at most
+/// 2√2·N·u of itself, as the largest eigenvalue is at least the diagonal over N: the norm, its
+/// square root, is right to √2·N·u relative, a few units in the last place.
+pub(crate) const JACOBI_SETTLED: f64 = f64::EPSILON;
 
 /// The largest number of sweeps of the Jacobi rotations. A threshold of the crate
 /// (`docs/conventions.md`, "Bounds"), whose margin a test measures.

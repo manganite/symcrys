@@ -398,11 +398,11 @@ where
 }
 
 /// An axis of an operation with its order and whether it is proper.
-struct Axis<const N: usize> {
+pub(super) struct Axis<const N: usize> {
     proper: bool,
     n: u8,
     reversed: bool,
-    direction: Vector<f64, N>,
+    pub(super) direction: Vector<f64, N>,
 }
 
 /// The axis of an operation W: the line that r = det(W)·W fixes where r has order 2 or more and
@@ -410,7 +410,7 @@ struct Axis<const N: usize> {
 /// dimensions r is the rotation part of W and the line its axis, that of a reflection its normal;
 /// in the plane the line is the normal of a reflection, and a rotation has none; on the line
 /// nothing has an axis.
-fn axis_of<const N: usize, U: TimeReversal>(
+pub(super) fn axis_of<const N: usize, U: TimeReversal>(
     op: &CartesianOp<N, U>,
     order: usize,
 ) -> Option<Axis<N>> {

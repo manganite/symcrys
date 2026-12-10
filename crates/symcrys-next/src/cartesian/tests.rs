@@ -5,7 +5,7 @@
 use super::*;
 use crate::catalogue::{CatalogueKey, CrystalClass, MagneticPointGroup, PointGroupKey};
 use crate::error::{Error, ToleranceDefect};
-use crate::math::Matrix;
+use crate::math::{Matrix, Vector};
 use crate::op::{Magnetic, NonMagnetic, TimeReversal};
 use crate::tolerances::Tolerance;
 
@@ -994,6 +994,7 @@ fn the_signatures_of_the_groups_of_each_family_differ() {
 struct Margins {
     passes: usize,
     root_passes: usize,
+    /// The largest change of an entry by setting it to an exact value, for exact input.
     snapped: f64,
     orthogonality: f64,
     closure: f64,
@@ -1002,40 +1003,28 @@ struct Margins {
     /// The largest deviation of an operation of the default setting, turned by the orientation
     /// found, from the element of the group made exact that it corresponds to.
     orientation: f64,
+    /// The largest deviation of the axis of such an operation, turned, from the axis of its
+    /// element, up to sign: the error of the dot products of axes.
+    axes: f64,
     /// The most sweeps of Jacobi rotations for the deviation of an operation of the caller.
     sweeps: usize,
 }
 
 impl Margins {
-    /// Measures one list, a whole group in the order of `catalogue`, the operations of the default
-    /// setting of `key`.
-    fn measure<const N: usize, T: TimeReversal, K: PointGroupKey>(
+    /// Measures one list, a whole group, and its identification as `key`, whose default setting
+    /// has the operations `catalogue`.
+    fn measure<const N: usize, T, K>(
         &mut self,
         ops: &[CartesianOp<N, T>],
+        exact_input: bool,
         tolerance: f64,
         key: K,
         catalogue: &[CartesianOp<N, T>],
     ) where
         T: crate::catalogue::point_group::family::PointGroups<N, Key = K>,
-        K: super::sites::family::CartesianFrame<N, T>,
+        K: PointGroupKey + super::sites::family::CartesianFrame<N, T>,
     {
-        let closed = super::ideal::close(ops, tolerance).unwrap();
-        let ideal = super::ideal::idealise(ops, &closed, tolerance).unwrap();
-        let m = ideal.measures;
-        self.passes = self.passes.max(m.passes);
-        self.root_passes = self.root_passes.max(m.root_passes);
-        self.snapped = self.snapped.max(m.snapped);
-        self.orthogonality = self.orthogonality.max(m.orthogonality);
-        self.closure = self.closure.max(m.closure);
-        let identity = Matrix::identity();
-        for op in &ideal.operations {
-            let order = super::operation::order_of(op.matrix(), ideal.operations.len()).unwrap();
-            let mut power = *op.matrix();
-            for _ in 1..order {
-                power = power.rounded_mul(op.matrix());
-            }
-            self.drift = self.drift.max(power.max_deviation(&identity));
-        }
+        self.construct(ops, exact_input, tolerance);
         let group = CartesianGroup::new_with(ops, Tolerance::new(tolerance).unwrap()).unwrap();
         let found = group.point_group().unwrap();
         assert_eq!(found.key(), key);
@@ -1047,11 +1036,55 @@ impl Margins {
                 .rounded_mul(catalogue[j].matrix())
                 .rounded_mul(&r.transpose());
             self.orientation = self.orientation.max(turned.max_deviation(g.matrix()));
+            let axis =
+                |op: &CartesianOp<N, T>, n| super::group::axis_of(op, n).map(|a| a.direction);
+            if let (Some(a), Some(c)) = (axis(g, exact.len()), axis(&catalogue[j], exact.len())) {
+                let c = r.rounded_apply(&c);
+                let deviation =
+                    |v: Vector<f64, N>| (0..N).fold(0.0_f64, |d, i| d.max((a[i] - v[i]).abs()));
+                self.axes = self.axes.max(deviation(c).min(deviation(-c)));
+            }
         }
-        for (op, g) in ops.iter().zip(exact) {
-            let (_, sweeps) = op
-                .matrix()
-                .rounded_sub(g.matrix())
+    }
+
+    /// Measures the construction of the group made exact of one list.
+    fn construct<const N: usize, T: TimeReversal>(
+        &mut self,
+        ops: &[CartesianOp<N, T>],
+        exact_input: bool,
+        tolerance: f64,
+    ) {
+        let closed = super::ideal::close(ops, tolerance).unwrap();
+        let ideal = super::ideal::idealise(ops, &closed, tolerance).unwrap();
+        let m = ideal.measures;
+        self.passes = self.passes.max(m.passes);
+        self.root_passes = self.root_passes.max(m.root_passes);
+        if exact_input {
+            self.snapped = self.snapped.max(m.snapped);
+        }
+        self.orthogonality = self.orthogonality.max(m.orthogonality);
+        self.closure = self.closure.max(m.closure);
+        let identity = Matrix::identity();
+        for op in &ideal.operations {
+            let order = super::operation::order_of(op.matrix(), ideal.operations.len()).unwrap();
+            let mut power = *op.matrix();
+            for _ in 1..order {
+                power = power.rounded_mul(op.matrix());
+            }
+            self.drift = self.drift.max(power.max_deviation(&identity));
+        }
+        // The operator norm of the deviation of each operation of the list from its element.
+        for op in ops {
+            let (_, sweeps) = ideal
+                .operations
+                .iter()
+                .filter(|g| g.time_reversal() == op.time_reversal())
+                .map(|g| op.matrix().rounded_sub(g.matrix()))
+                .min_by(|a, b| {
+                    let zero = Matrix::zero();
+                    a.max_deviation(&zero).total_cmp(&b.max_deviation(&zero))
+                })
+                .unwrap()
                 .operator_norm_and_sweeps();
             self.sweeps = self.sweeps.max(sweeps);
         }
@@ -1097,21 +1130,42 @@ fn the_thresholds_of_a_group_made_exact_have_their_margins() {
         ORIENTATION_MATCH,
     };
     // Every setting of every point group of one, two and three dimensions, the magnetic point
-    // groups included, in eight random orientations: exact, rounded to six decimals at EPSILON
-    // and to four at 10⁻³.
+    // groups included, and the icosahedral group with time reversal, in their own orientation
+    // and six random ones: exact, rounded to six decimals at EPSILON and to four at 10⁻³.
     let mut next = uniform();
-    let space: Vec<Matrix<f64, 3>> = (0..8)
-        .map(|_| {
+    let space: Vec<Matrix<f64, 3>> = std::iter::once(Matrix::identity())
+        .chain((0..6).map(|_| {
             let axis = [next() - 0.5, next() - 0.5, next() - 0.5];
             Matrix::new(turn(axis, std::f64::consts::TAU * next()))
-        })
+        }))
         .collect();
-    let plane: Vec<Matrix<f64, 2>> = (0..8)
-        .map(|_| {
+    let plane: Vec<Matrix<f64, 2>> = std::iter::once(Matrix::identity())
+        .chain((0..6).map(|_| {
             let (s, c) = (std::f64::consts::TAU * next()).sin_cos();
             Matrix::new([[c, -s], [s, c]])
-        })
+        }))
         .collect();
+    let phi = f64::midpoint(1.0, 5f64.sqrt());
+    let icosahedral = CartesianGroup::new(&[
+        CartesianOp::new(
+            turn([0.0, 1.0, phi], std::f64::consts::TAU / 5.0),
+            Magnetic(false),
+        )
+        .unwrap(),
+        CartesianOp::new(
+            turn([1.0, 1.0, 1.0], std::f64::consts::TAU / 3.0),
+            Magnetic(false),
+        )
+        .unwrap(),
+        CartesianOp::new(
+            [[-1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, -1.0]],
+            Magnetic(false),
+        )
+        .unwrap(),
+        CartesianOp::new(IDENTITY, Magnetic(true)).unwrap(),
+    ])
+    .unwrap();
+    assert_eq!(icosahedral.exact_operations().len(), 240);
     let roundings = [(None, 1e-9), (Some(6), 1e-5), (Some(4), 1e-3)];
     let mut m = Margins::default();
     for (decimals, tolerance) in roundings {
@@ -1120,29 +1174,38 @@ fn the_thresholds_of_a_group_made_exact_have_their_margins() {
             for s in class.settings() {
                 for r in &space {
                     let ops = turned_rounded(s.cartesian_operations(), r, decimals);
-                    m.measure(&ops, tolerance, class, catalogue);
+                    m.measure(&ops, decimals.is_none(), tolerance, class, catalogue);
                 }
             }
         }
         for &group in MagneticPointGroup::ALL {
             let catalogue = group.default_setting().cartesian_operations();
-            for r in &space {
-                let ops = turned_rounded(catalogue, r, decimals);
-                m.measure(&ops, tolerance, group, catalogue);
+            for s in group.settings() {
+                for r in &space {
+                    let ops = turned_rounded(s.cartesian_operations(), r, decimals);
+                    m.measure(&ops, decimals.is_none(), tolerance, group, catalogue);
+                }
             }
+        }
+        for r in &space {
+            m.construct(
+                &turned_rounded(icosahedral.exact_operations(), r, decimals),
+                decimals.is_none(),
+                tolerance,
+            );
         }
         for &group in PlanePointGroup::ALL {
             let catalogue = group.default_setting().cartesian_operations();
             for s in group.settings() {
                 for r in &plane {
                     let ops = turned_rounded(s.cartesian_operations(), r, decimals);
-                    m.measure(&ops, tolerance, group, catalogue);
+                    m.measure(&ops, decimals.is_none(), tolerance, group, catalogue);
                 }
             }
         }
         for &group in LinePointGroup::ALL {
             let catalogue = group.default_setting().cartesian_operations();
-            m.measure(catalogue, tolerance, group, catalogue);
+            m.measure(catalogue, decimals.is_none(), tolerance, group, catalogue);
         }
     }
     eprintln!("{m:?}");
@@ -1154,7 +1217,10 @@ fn the_thresholds_of_a_group_made_exact_have_their_margins() {
         m.orthogonality.max(m.closure) <= IDEAL_RESIDUAL / 1000.0,
         "{m:?}"
     );
-    assert!(m.orientation <= ORIENTATION_MATCH / 1000.0, "{m:?}");
+    assert!(
+        m.orientation.max(m.axes) <= ORIENTATION_MATCH / 1000.0,
+        "{m:?}"
+    );
     assert!(m.sweeps <= JACOBI_SWEEPS / 4, "{m:?}");
     // The derived bound holds: the drift of the powers stays far below it.
     assert!(m.drift <= EXACT_GROUP_MATCH / 1000.0, "{m:?}");
