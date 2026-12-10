@@ -112,13 +112,15 @@ const GENERIC_LAYERS: [&str; 8] = [
 ];
 
 /// The key and vocabulary types of the families.
-const FAMILY_TYPES: [&str; 16] = [
+const FAMILY_TYPES: [&str; 18] = [
     "CrystalClass",
     "MagneticPointGroup",
     "BlackWhitePointGroup",
     "PlanePointGroup",
     "PlaneGroup",
     "FriezeGroup",
+    "LinePointGroup",
+    "LineGroup",
     "CrystalSystem",
     "PlaneCrystalSystem",
     "CrystalFormType",
@@ -126,8 +128,8 @@ const FAMILY_TYPES: [&str; 16] = [
     "PlaneBravaisLattice",
     "LatticeSystem",
     "PlaneCellParameters",
-    "PlaneSymmetryElements",
     "PlaneCrystalFormType",
+    "LineCrystalFormType",
     "LatticeAxes",
 ];
 
