@@ -49,6 +49,8 @@ family-type notation/forms.rs permanent the names of the crystal forms of one, t
     impl FromStr for CrystalFormType {
     impl fmt::Display for PlaneCrystalFormType {
     impl FromStr for PlaneCrystalFormType {
+    impl fmt::Display for LineCrystalFormType {
+    impl FromStr for LineCrystalFormType {
 
 fixed-dimension catalogue/directions.rs permanent the symmetry directions of the lattices of each dimension (ITA 2016 Table 2.1.3.1), convention data
     pub(crate) fn symmetry_directions(self, rhombohedral: bool) -> &'static [&'static [Uvw<3>]] {
