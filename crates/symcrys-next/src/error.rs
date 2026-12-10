@@ -168,7 +168,7 @@ pub enum Error {
     },
     /// Operations of a group modulo ℤᴺ in a basis of their lattice that the changes of basis tried
     /// ([`AffineGroup::space_group`](crate::AffineGroup::space_group)) do not reach from a
-    /// conventional cell, so that no group of the catalogue is theirs.
+    /// conventional cell, so that no group of the catalogue is found.
     NotConventional(ConventionalDefect),
     /// The operations of a list kept within a tolerance are not closed under products: the
     /// product of two kept ones stands in the list and is dropped. The tolerance lies between two

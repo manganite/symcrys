@@ -274,9 +274,9 @@ fn plane_bases() -> Vec<[[i64; 2]; 2]> {
 #[test]
 fn a_plane_group_in_another_basis_is_found_by_the_first_basis_and_least_origin_that_carry_it() {
     // Each plane group in the bases (a, b), (−a, −a − b), (a, a + b), (a + b, b), (b, −a),
-    // (a + b, −a) and (2a + b, a + b), its origin moved: by the grid of 1/24 the first basis in order that admits an
-    // origin, and its least origin; the group is found with these, or refused where none admits
-    // one.
+    // (a − b, a) and (2a + b, a + b), the columns of the matrices, its origin moved: by the grid
+    // of 1/24 the first basis in order that admits an origin, and its least origin; the group is
+    // found with these, or refused where none admits one.
     let r = |n, d| Rational::new(n, d).unwrap();
     let made_bases = [
         [[1, 0], [0, 1]],
