@@ -212,8 +212,8 @@ qualifier, names the default, and the order of the further settings, are the cra
   `m12`, `m1-1`; Tables 1.4.2.4, 1.4.2.5, p. 53). In a hexagonal basis it is no perpendicular to
   the line: the line along [10] has the normal [12].
 - **Cartesian operations of a caller.** Without a lattice there is no Seitz symbol; the axis is a
-  unit vector whose first component of magnitude at least the tolerance (at least `EPSILON`), in
-  the order x, y, z, is positive, and the sense refers to it. A rotation of the plane has no axis:
+  unit vector whose first component of magnitude at least the tolerance, in the order x, y, z, is
+  positive, and the sense refers to it. A rotation of the plane has no axis:
   its sense is `+` where it turns x towards y, as a towards b in a lattice of the plane. These
   rules are the crate's.
 - **Lattice operations without a setting.** An operation in the basis of a lattice described

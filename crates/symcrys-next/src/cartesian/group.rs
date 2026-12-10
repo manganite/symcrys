@@ -3,8 +3,8 @@
 
 use super::ideal::{close, idealise, same_within};
 use super::operation::{
-    CartesianOp, CartesianOperationDescription, at_least_epsilon, check_orthogonal, describe,
-    is_proper, normal_of, rotation_axis, turns_plus,
+    CartesianOp, CartesianOperationDescription, check_orthogonal, describe, is_proper, normal_of,
+    rotation_axis, turns_plus,
 };
 use std::any::Any;
 use std::fmt;
@@ -19,9 +19,7 @@ use crate::catalogue::{PointGroupKey, Setting};
 use crate::error::Result;
 use crate::math::{Matrix, Vector};
 use crate::op::{NonMagnetic, TimeReversal};
-use crate::tolerances::{
-    MAGNETIC_POINT_GROUP_ORDER, ORIENTATION_MATCH, Operations, TRACE_FACTOR, Tolerance,
-};
+use crate::tolerances::{MAGNETIC_POINT_GROUP_ORDER, ORIENTATION_MATCH, Operations, Tolerance};
 
 /// A point group of the catalogue identified from a caller's operations.
 #[derive(Debug, Clone, PartialEq)]
@@ -150,7 +148,7 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     /// # Errors
     ///
     /// [`Error::NotOrthogonal`](crate::Error::NotOrthogonal) for a matrix that is not orthogonal
-    /// within the tolerance (at least `EPSILON`); [`Error::OrderExceeded`](crate::Error::OrderExceeded)
+    /// within the tolerance; [`Error::OrderExceeded`](crate::Error::OrderExceeded)
     /// beyond 240 elements (matrices with errors too large for the tolerance, or a rotation by an
     /// angle that is not 360°/n); [`Error::NoGroupWithin`](crate::Error::NoGroupWithin) where the
     /// closure does not settle into an exact group near the operations.
@@ -160,9 +158,8 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     /// Where an operation of the caller is near no element of the group made exact, a fault of
     /// the crate: the group is checked to hold each of them within the tolerance when it is made.
     pub fn new(operations: &[CartesianOp<N, T>], tolerance: Tolerance<Operations>) -> Result<Self> {
-        let t = at_least_epsilon(tolerance);
         for (index, op) in operations.iter().enumerate() {
-            check_orthogonal(op.matrix(), index, t)?;
+            check_orthogonal(op.matrix(), index, tolerance.value())?;
         }
         let closed = close(operations, tolerance.value())?;
         // The list is the whole group, each operation once, where its closure is no larger and no
@@ -319,7 +316,9 @@ where
         if self.exact.len() > MAGNETIC_POINT_GROUP_ORDER {
             return None;
         }
-        let bound = TRACE_FACTOR * at_least_epsilon(self.tolerance);
+        // The trace sums N entries, each within the tolerance.
+        #[allow(clippy::cast_precision_loss)]
+        let bound = N as f64 * self.tolerance.value();
         let mut kinds = Vec::with_capacity(self.exact.len());
         for op in &self.exact {
             let m = op.matrix();

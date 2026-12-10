@@ -5,7 +5,7 @@ use crate::analysis::{OperationKind, Sense};
 use crate::error::{Error, Result};
 use crate::math::{Matrix, Vector};
 use crate::op::{NonMagnetic, TimeReversal, reverses};
-use crate::tolerances::{EPSILON, Operations, TRACE_FACTOR, Tolerance};
+use crate::tolerances::{Operations, Tolerance};
 
 /// A point operation of N-dimensional space as an orthogonal matrix in a right-handed orthonormal
 /// frame, acting on column vectors, with its time reversal: as a caller gives the operations of a
@@ -56,7 +56,7 @@ impl<const N: usize, T: TimeReversal> CartesianOp<N, T> {
 
     /// The operation described as ITA names it: kind, n, the axis (rotation or rotoinversion axis,
     /// mirror normal) as a Cartesian unit vector whose first component of magnitude at least the
-    /// tolerance (at least `EPSILON`), in the order x, y, z, is positive, and for n ≥ 3 the sense
+    /// tolerance, in the order x, y, z, is positive, and for n ≥ 3 the sense
     /// about that axis (`docs/conventions.md`, "Axes of operations"), in the plane, where a
     /// rotation has no axis, the sense that turns x towards y. The axis is not named by a lattice
     /// direction: the operation need not belong to a lattice. An error names the operation as
@@ -64,10 +64,13 @@ impl<const N: usize, T: TimeReversal> CartesianOp<N, T> {
     ///
     /// # Errors
     ///
-    /// [`Error::NotOrthogonal`] for a matrix that is not orthogonal within the tolerance (at
-    /// least `EPSILON`); [`Error::NotCrystallographic`] for one that is no rotation by 360°/n,
-    /// n = 1, 2, 3, 4, 6, about its fixed space, nor a reflection, nor, in odd dimension, the
-    /// product of such a rotation with the inversion, within three times the tolerance per entry.
+    /// [`Error::NotOrthogonal`] for a matrix that is not orthogonal within the tolerance;
+    /// [`Error::NotCrystallographic`] for one that is no rotation by 360°/n, n = 1, 2, 3, 4, 6,
+    /// about its fixed space, nor a reflection, nor, in odd dimension, the product of such a
+    /// rotation with the inversion, within N times the tolerance per entry and in the trace, the
+    /// sum of N entries. The operation is compared with one computed in `f64`, which carries
+    /// rounding up to `f64::EPSILON` per entry (√3/2, 1/√2), so a tolerance below about 10⁻¹⁶ is
+    /// too small even for an exact operation.
     pub fn describe(
         &self,
         tolerance: Tolerance<Operations>,
@@ -227,12 +230,7 @@ pub(crate) fn rotation_about<const N: usize>(
     }))
 }
 
-/// The tolerance at least that of `EPSILON`.
-pub(crate) fn at_least_epsilon(tolerance: Tolerance<Operations>) -> f64 {
-    tolerance.value().max(EPSILON)
-}
-
-/// Refuses a matrix that is not orthogonal within the tolerance (at least `EPSILON`).
+/// Refuses a matrix that is not orthogonal within the tolerance.
 pub(crate) fn check_orthogonal<const N: usize>(
     m: &Matrix<f64, N>,
     index: usize,
@@ -269,9 +267,11 @@ pub(crate) fn describe<const N: usize, T: TimeReversal>(
     index: usize,
     tolerance: Tolerance<Operations>,
 ) -> Result<CartesianOperationDescription<N>> {
-    let t = at_least_epsilon(tolerance);
+    let t = tolerance.value();
     check_orthogonal(&op.matrix, index, t)?;
-    let bound = TRACE_FACTOR * t;
+    // The trace sums N entries, each within the tolerance.
+    #[allow(clippy::cast_precision_loss)]
+    let bound = N as f64 * t;
     let reverses_time = op.reverses_time();
     let not_crystallographic = |deviation| Error::NotCrystallographic { index, deviation };
     let near = |r: &Matrix<f64, N>, ideal: &Matrix<f64, N>| {

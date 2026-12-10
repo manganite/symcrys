@@ -42,12 +42,10 @@ pub const CONTINUED_FRACTION_QUOTIENTS: usize = 93;
 /// written as 1/q³ (8·10⁻⁶ for q = 50) allows q although its binary value is a little above.
 pub const DENOMINATOR_BOUND_SLACK: f64 = 4.0 * f64::EPSILON;
 
-/// A basis is singular where the ratio of its determinant to the product of its edge lengths, for
-/// a cell V/(abc) and in the plane the area over ab, is at most this: one criterion, independent of
-/// the unit of the entries and of the lengths of the edges relative to each other.
-pub const SINGULAR_RATIO: f64 = 1e-9;
-
-/// A cell is flat where V/(abc), in the plane sin γ, is at most this.
+/// A cell is degenerate where V/(abc), in the plane the area over ab, sin γ, is at most this,
+/// whether it is given by its parameters or by a basis: one criterion, independent of the unit of
+/// the entries and of the lengths of the edges relative to each other (`docs/conventions.md`,
+/// "Tolerances").
 pub const FLAT_CELL_RATIO: f64 = 1e-6;
 
 /// The square of [`FLAT_CELL_RATIO`], the bound of the radicand
@@ -88,10 +86,6 @@ pub const NEAR_COPIES_FACTOR: f64 = 10.0;
 
 /// The bound of the distance of near copies, below the least distance √2/3 of two operations.
 pub const NEAR_COPIES_BOUND: f64 = 0.1;
-
-/// The trace of a matrix with entries within the tolerance may lie this many times the tolerance
-/// (at least that of `EPSILON`) from an integer: three diagonal entries.
-pub const TRACE_FACTOR: f64 = 3.0;
 
 /// A catalogue group turned onto a caller's group made exact matches it to this per entry; the
 /// group made exact is exact to [`IDEAL_RESIDUAL`].

@@ -21,8 +21,9 @@ pub enum Error {
         operation: &'static str,
     },
     /// A matrix without inverse where one is needed: its determinant is zero, or, for an integral
-    /// inverse, not `1` or `-1`; a basis whose ratio of the determinant to the product of the edge
-    /// lengths is at most `SINGULAR_RATIO`.
+    /// inverse, not `1` or `-1`; a degenerate basis, whose ratio of the determinant to the product
+    /// of the edge lengths is at most
+    /// [`FLAT_CELL_RATIO`](crate::tolerances::FLAT_CELL_RATIO).
     Singular {
         /// The operation that needs the inverse.
         operation: &'static str,
@@ -138,15 +139,16 @@ pub enum Error {
         /// The number of settings of the group, numbered from 1.
         count: usize,
     },
-    /// A Cartesian matrix that is not orthogonal within the tolerance (at least `EPSILON`).
+    /// A Cartesian matrix that is not orthogonal within the tolerance.
     NotOrthogonal {
         /// The 0-based position of the operation in the list; 0 for a single matrix.
         index: usize,
         /// The largest entry of `|MᵀM − 1|`.
         deviation: f64,
     },
-    /// A Cartesian matrix that is no crystallographic point operation within three times the
-    /// tolerance: no rotation by 360°/n, n = 1, 2, 3, 4, 6, nor its product with the inversion.
+    /// A Cartesian matrix that is no crystallographic point operation within N times the
+    /// tolerance in N dimensions: no rotation by 360°/n, n = 1, 2, 3, 4, 6, nor its product with
+    /// the inversion.
     NotCrystallographic {
         /// The 0-based position of the operation in the list.
         index: usize,
@@ -417,14 +419,14 @@ impl fmt::Display for Error {
             ),
             Self::NotOrthogonal { index, deviation } => write!(
                 f,
-                "matrix {index} is not orthogonal within the tolerance (at least \
-                 EPSILON): the largest entry of |MᵀM − 1| is {deviation:.2e}; for matrices with \
-                 rounding errors pass a larger tolerance (about ten times their rounding)"
+                "matrix {index} is not orthogonal within the tolerance: the largest entry of \
+                 |MᵀM − 1| is {deviation:.2e}; for matrices with rounding errors pass a larger \
+                 tolerance (about ten times their rounding)"
             ),
             Self::NotCrystallographic { index, deviation } => write!(
                 f,
-                "operation {index} is not a crystallographic point operation within three times \
-                 the tolerance (at least EPSILON): it differs by {deviation:.2e}"
+                "operation {index} is not a crystallographic point operation within the \
+                 tolerance times the dimension: it differs by {deviation:.2e}"
             ),
             Self::ToleranceBelowDeviation {
                 tolerance,

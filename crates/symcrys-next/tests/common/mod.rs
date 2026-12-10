@@ -16,6 +16,16 @@ pub mod results;
 
 use std::path::{Path, PathBuf};
 
+/// The ratio V/(abc) of the volume of a cell to the product of its edge lengths, from its angles
+/// in degrees: √(1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ), 0 where the radicand is not
+/// positive. Tests choose cells by it, far from the bound of a
+/// degenerate cell.
+pub fn volume_ratio(alpha: f64, beta: f64, gamma: f64) -> f64 {
+    let [ca, cb, cg] = [alpha, beta, gamma].map(|x| x.to_radians().cos());
+    let radicand = 1.0 - ca * ca - cb * cb - cg * cg + 2.0 * ca * cb * cg;
+    radicand.max(0.0).sqrt()
+}
+
 /// The root of the repository, which holds `references/` and `tests/pins/`.
 pub fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

@@ -462,6 +462,71 @@ fn a_tolerance_below_the_deviation_of_the_operations_is_refused() {
 }
 
 #[test]
+fn a_tolerance_below_epsilon_is_used_as_given() {
+    // The operations of m-3m turned and rounded to six decimals deviate from orthogonality by
+    // about 10⁻⁶: accepted at tolerances above that, refused below it, never measured at EPSILON
+    // instead of the caller's tolerance.
+    let t = |v: f64| Tolerance::new(v).unwrap();
+    let r = turn([1.0, 2.0, 3.0], 0.7);
+    let rough = turned(
+        CrystalClass::MBar3M
+            .default_setting()
+            .cartesian_operations(),
+        &r,
+        6,
+    );
+    let defect = rough
+        .iter()
+        .map(|o| o.matrix().orthogonality_defect())
+        .fold(0.0, f64::max);
+    assert!(defect > 1e-7 && defect < 1e-5, "{defect}");
+    for tolerance in [1e-5, 2.0 * defect] {
+        let g = CartesianGroup::new(&rough, t(tolerance)).unwrap();
+        assert_eq!(
+            g.point_group().map(|p| p.key()),
+            Some(CrystalClass::MBar3M),
+            "{tolerance}"
+        );
+        for op in &rough {
+            assert!(op.describe(t(tolerance)).is_ok(), "{tolerance}");
+        }
+    }
+    for tolerance in [0.5 * defect, 1e-12] {
+        assert!(
+            matches!(
+                CartesianGroup::new(&rough, t(tolerance)),
+                Err(Error::NotOrthogonal { .. })
+            ),
+            "{tolerance}"
+        );
+        assert!(
+            rough
+                .iter()
+                .any(|op| matches!(op.describe(t(tolerance)), Err(Error::NotOrthogonal { .. }))),
+            "{tolerance}"
+        );
+    }
+    // The ideal operation a matrix is compared with is computed in f64 and carries its rounding,
+    // up to f64::EPSILON per entry: exact operations are described at 10⁻¹⁶, where N times the
+    // tolerance exceeds it, and some are refused below.
+    let exact = CrystalClass::MBar3M
+        .default_setting()
+        .cartesian_operations();
+    for op in exact {
+        assert!(op.describe(t(1e-16)).is_ok());
+    }
+    let refused: Vec<f64> = exact
+        .iter()
+        .filter_map(|op| match op.describe(t(1e-17)) {
+            Err(Error::NotCrystallographic { deviation, .. }) => Some(deviation),
+            _ => None,
+        })
+        .collect();
+    assert_ne!(refused.len(), 0);
+    assert!(refused.iter().all(|&d| d <= f64::EPSILON), "{refused:?}");
+}
+
+#[test]
 fn directions_in_a_fivefold_group_have_their_site_symmetry_and_orbit() {
     let five = CartesianOp::new(
         turn([0.0, 0.0, 1.0], std::f64::consts::TAU / 5.0),

@@ -367,10 +367,11 @@ fn the_square_root_of_many_doubles_is_that_of_the_platform_correctly_rounded() {
 #[test]
 fn a_basis_of_fibonacci_shears_is_reduced_in_integers_without_growth() {
     // b = F(n)·a′ + …: the reduction takes about n steps; on an integer metric the numbers do not
-    // grow from step to step, whatever the scale of the cell.
+    // grow from step to step, whatever the scale of the cell. At n = 25 the area over ab is about
+    // 2.5·10⁻⁶, above the bound 10⁻⁶ of a degenerate basis; at n = 27 it is below.
     let p2 = PlaneGroup::P2.default_setting();
     let (mut f0, mut f1) = (0.0_f64, 1.0_f64);
-    for _ in 0..33 {
+    for _ in 0..25 {
         (f0, f1) = (f1, f0 + f1);
     }
     for x in [0.1, 3.3e-300, 1.7e-310] {

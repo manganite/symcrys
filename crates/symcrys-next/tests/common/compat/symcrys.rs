@@ -857,7 +857,10 @@ fn is_valid_cell(angles: &Value, options: &Value) -> Reply {
     };
     Ok(json!(match field(options, "minVolumeRatio") {
         Value::Null => angles.is_cell()?,
-        r => angles.is_cell_with_volume_ratio(number(r)?)?,
+        // A ratio of symcrys's own, applied here to the cell the crate accepts.
+        r =>
+            angles.is_cell()?
+                && crate::common::volume_ratio(angles.alpha, angles.beta, angles.gamma) > number(r)?,
     }))
 }
 

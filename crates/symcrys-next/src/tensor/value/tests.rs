@@ -174,9 +174,13 @@ fn the_orthogonal_matrix_is_checked_once() {
             "{factor}"
         );
     }
-    // Below EPSILON the check takes EPSILON.
+    // Below EPSILON the check takes the caller's tolerance as given: |MᵀM − 1| is 2·10⁻⁷ + 10⁻¹⁴.
     let m = [[1.0 + 1e-7, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
-    assert!(OrthogonalMatrix::new(m, Tolerance::new(1e-12).unwrap()).is_ok());
+    assert!(OrthogonalMatrix::new(m, Tolerance::new(1e-6).unwrap()).is_ok());
+    assert!(matches!(
+        OrthogonalMatrix::new(m, Tolerance::new(1e-12).unwrap()),
+        Err(Error::NotOrthogonal { index: 0, .. })
+    ));
     assert!(orthogonal(rotation([0.0, 0.0, 1.0], 0.3, 1.0)).is_proper());
     assert!(!orthogonal(rotation([0.0, 0.0, 1.0], 0.3, -1.0)).is_proper());
 }
