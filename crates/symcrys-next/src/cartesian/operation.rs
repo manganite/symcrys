@@ -77,10 +77,12 @@ impl<const N: usize, T: TimeReversal> CartesianOp<N, T> {
     /// [`Error::NotOrthogonal`] for a matrix that is not orthogonal within the tolerance;
     /// [`Error::NotCrystallographic`] for one that is no rotation by 360°/n, n = 1, 2, 3, 4, 6,
     /// about its fixed space, nor a reflection, nor, in odd dimension, the product of such a
-    /// rotation with the inversion, within N times the tolerance per entry and in the trace, the
-    /// sum of N entries. The operation is compared with one computed in `f64`, which carries
-    /// rounding up to `f64::EPSILON` per entry (√3/2, 1/√2), so a tolerance below about 10⁻¹⁶ is
-    /// too small even for an exact operation.
+    /// rotation with the inversion, within N times the tolerance in the trace, the sum of N
+    /// entries, and per entry. The kind and the order rest on the trace; the ideal operation each
+    /// entry is compared with is rebuilt from the axis read off the matrix, which carries an error
+    /// of its own, so that the entries take the bound of the trace. The ideal carries rounding up
+    /// to `f64::EPSILON` per entry (√3/2, 1/√2), so a tolerance below about 10⁻¹⁶ is too small
+    /// even for an exact operation.
     pub fn describe_with(
         &self,
         tolerance: Tolerance<Operations>,
@@ -294,7 +296,8 @@ pub(crate) fn describe<const N: usize, T: TimeReversal>(
 ) -> Result<CartesianOperationDescription<N>> {
     let t = tolerance.value();
     check_orthogonal(&op.matrix, index, t)?;
-    // The trace sums N entries, each within the tolerance.
+    // The trace sums N entries, each within the tolerance; the entries are compared with an ideal
+    // rebuilt from the axis read off the matrix, whose error adds to theirs, within the same bound.
     #[allow(clippy::cast_precision_loss)]
     let bound = N as f64 * t;
     let reverses_time = op.reverses_time();
