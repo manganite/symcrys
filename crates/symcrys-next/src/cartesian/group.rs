@@ -46,7 +46,7 @@ impl<K: PointGroupKey, const N: usize> Identified<K, N> {
 
     /// The setting whose operations the group equals in the Cartesian frame of the crate, within
     /// the tolerance; none for the group in another orientation (`docs/conventions.md`,
-    /// "Point group of a list of operations"). A group that every rotation leaves unchanged (`1`
+    /// "Groups of a list of operations"). A group that every rotation leaves unchanged (`1`
     /// and `-1`, the rotations of the plane, the groups of one dimension) always has one.
     #[must_use]
     pub fn setting(&self) -> Option<Setting<K>> {
@@ -58,7 +58,7 @@ impl<K: PointGroupKey, const N: usize> Identified<K, N> {
     /// [`Setting::cartesian_operations`] of the default setting. R is unique only up to an
     /// element of the normaliser of the group (any rotation about the axis of a group with one
     /// axis); the one given is chosen from the operations by the rule of `docs/conventions.md`,
-    /// "Point group of a list of operations".
+    /// "Groups of a list of operations".
     #[must_use]
     pub fn orientation(&self) -> &Matrix<f64, N> {
         &self.orientation

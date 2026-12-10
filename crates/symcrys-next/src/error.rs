@@ -166,8 +166,9 @@ pub enum Error {
         /// far it moves a unit vector from where the exact one moves it.
         deviation: f64,
     },
-    /// Operations of the plane, a group modulo ℤ², that lie in no conventional cell of their
-    /// lattice, so that no plane group of the catalogue is theirs in another origin or orientation.
+    /// Operations of a group modulo ℤᴺ in a basis of their lattice that the changes of basis tried
+    /// ([`AffineGroup::space_group`](crate::AffineGroup::space_group)) do not reach from a
+    /// conventional cell, so that no group of the catalogue is theirs.
     NotConventional(ConventionalDefect),
     /// The operations of a list kept within a tolerance are not closed under products: the
     /// product of two kept ones stands in the list and is dropped. The tolerance lies between two
@@ -269,20 +270,22 @@ impl fmt::Display for ToleranceDefect {
     }
 }
 
-/// Why operations of the plane lie in no conventional cell of their lattice (ITA 2016
-/// Table 2.1.1.1, p. 143). Indices are 0-based positions in the elements of the group.
+/// Why operations are in no basis of their lattice that the changes of basis tried reach from a
+/// conventional cell (ITA 2016 Table 2.1.1.1, p. 143). Indices are 0-based positions in the
+/// elements of the group.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ConventionalDefect {
-    /// A translation besides those of ℤᴺ that is no centring translation of a group of the point
-    /// group in a conventional cell (in the plane any but the centring (1/2, 1/2) of a rectangular
-    /// lattice): the element (I, t) of this index.
+    /// A translation besides those of ℤᴺ that the changes carrying the linear parts carry onto no
+    /// centring translation of a group of the point group: the element (I, t) of this index. Each
+    /// such change misses a first translation, in the order of the elements; the one given is the
+    /// latest of these.
     Translation {
         /// The element.
         index: usize,
     },
-    /// Linear parts that no conventional cell gives: in the plane a mirror along a diagonal of a
-    /// rectangular cell, a square or hexagonal group in another basis.
+    /// Linear parts that no change of basis tried carries from those of a group of the point
+    /// group: in the plane a mirror along a diagonal of the cell.
     LinearParts,
 }
 
@@ -291,13 +294,13 @@ impl fmt::Display for ConventionalDefect {
         match self {
             Self::Translation { index } => write!(
                 f,
-                "element {index} is a translation besides those of the lattice that is no \
-                 centring translation of a conventional cell"
+                "element {index} is a translation besides those of the lattice that the \
+                 changes of basis tried carry onto no centring translation of a conventional cell"
             ),
             Self::LinearParts => write!(
                 f,
-                "the linear parts are those of no conventional cell (a mirror along a diagonal \
-                 of a rectangular cell, a square or hexagonal group in another basis)"
+                "the changes of basis tried carry the linear parts of no conventional cell onto \
+                 them (a mirror along a diagonal of the cell)"
             ),
         }
     }
@@ -435,8 +438,8 @@ impl fmt::Display for Error {
             ),
             Self::NotConventional(defect) => write!(
                 f,
-                "the operations lie in no conventional cell of their lattice: {defect}; give \
-                 them in a conventional cell"
+                "the operations are in no basis of their lattice that the changes of basis \
+                 tried reach from a conventional cell: {defect}; give them in a conventional cell"
             ),
             Self::NoGroupWithin(defect) => write!(
                 f,
@@ -534,18 +537,6 @@ mod tests {
              bound allows"
         );
         assert_eq!(
-            Error::NotConventional(ConventionalDefect::Translation { index: 2 }).to_string(),
-            "the operations lie in no conventional cell of their lattice: element 2 is a \
-             translation besides those of the lattice that is no centring translation of a \
-             conventional cell; give them in a conventional cell"
-        );
-        assert_eq!(
-            Error::NotConventional(ConventionalDefect::LinearParts).to_string(),
-            "the operations lie in no conventional cell of their lattice: the linear parts are \
-             those of no conventional cell (a mirror along a diagonal of a rectangular cell, a \
-             square or hexagonal group in another basis); give them in a conventional cell"
-        );
-        assert_eq!(
             Error::Ambiguous {
                 input: "2".into(),
                 candidates: vec!["2 setting 1 (1 2 1)".into(), "2 setting 2 (1 1 2)".into()]
@@ -593,6 +584,24 @@ mod tests {
             .to_string(),
             "the tensor lacks the index symmetry of its specification: components 5 and 7 differ \
              by 2.50e-1 of the largest component"
+        );
+    }
+
+    #[test]
+    fn each_defect_of_a_conventional_cell_says_what_went_wrong() {
+        assert_eq!(
+            Error::NotConventional(ConventionalDefect::Translation { index: 2 }).to_string(),
+            "the operations are in no basis of their lattice that the changes of basis tried \
+             reach from a conventional cell: element 2 is a translation besides those of the \
+             lattice that the changes of basis tried carry onto no centring translation of a \
+             conventional cell; give them in a conventional cell"
+        );
+        assert_eq!(
+            Error::NotConventional(ConventionalDefect::LinearParts).to_string(),
+            "the operations are in no basis of their lattice that the changes of basis tried \
+             reach from a conventional cell: the changes of basis tried carry the linear parts \
+             of no conventional cell onto them (a mirror along a diagonal of the cell); give \
+             them in a conventional cell"
         );
     }
 }

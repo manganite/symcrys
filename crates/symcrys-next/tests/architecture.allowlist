@@ -153,7 +153,6 @@ fixed-dimension catalogue/plane.rs permanent the plane groups and the plane poin
     pub(crate) fn group(self) -> &'static Group<PointLaw<2, NonMagnetic>> {
     settings: [Setting<PlaneGroup>; 1],
     affine: AffineSetting<2>,
-    centring: Box<[Vector<Rational, 2>]>,
     pub fn centring_translations(self) -> &'static [Vector<Rational, 2>] {
     type Operation = AffineOp<2>;
     fn affine_of(setting: Setting<Self>) -> &'static AffineSetting<2> {

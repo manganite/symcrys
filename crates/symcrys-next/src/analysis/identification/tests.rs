@@ -253,6 +253,99 @@ fn the_origin_found_is_the_least_of_those_the_basis_admits_in_one_and_two_dimens
     assert_eq!(check_least_origins(PlaneGroup::ALL), 17 * 16);
 }
 
+/// The matrices of determinant 1 with entries from {−1, 0, 1} in the plane, the identity first,
+/// then the others in reading order (−1 < 0 < 1).
+fn plane_bases() -> Vec<[[i64; 2]; 2]> {
+    let mut bases = vec![[[1, 0], [0, 1]]];
+    for a in -1..=1 {
+        for b in -1..=1 {
+            for c in -1..=1 {
+                for d in -1..=1 {
+                    if a * d - b * c == 1 && [[a, b], [c, d]] != [[1, 0], [0, 1]] {
+                        bases.push([[a, b], [c, d]]);
+                    }
+                }
+            }
+        }
+    }
+    bases
+}
+
+#[test]
+fn a_plane_group_in_another_basis_is_found_by_the_first_basis_and_least_origin_that_carry_it() {
+    // Each plane group in the bases (a, b), (−a, −a − b), (a, a + b), (a + b, b), (b, −a),
+    // (a + b, −a) and (2a + b, a + b), its origin moved: by the grid of 1/24 the first basis in order that admits an
+    // origin, and its least origin; the group is found with these, or refused where none admits
+    // one.
+    let r = |n, d| Rational::new(n, d).unwrap();
+    let made_bases = [
+        [[1, 0], [0, 1]],
+        [[-1, -1], [0, -1]],
+        [[1, 1], [0, 1]],
+        [[1, 0], [1, 1]],
+        [[0, -1], [1, 0]],
+        [[1, 1], [-1, 0]],
+        [[2, 1], [1, 1]],
+    ];
+    let bases = plane_bases();
+    let mut found_by = std::collections::BTreeSet::new();
+    let mut refused = 0;
+    for &key in PlaneGroup::ALL {
+        let setting = key.default_setting();
+        for made in made_bases {
+            let change = CoordinateChange::new(
+                Matrix::new(made).to_rational().unwrap(),
+                Vector::new([r(5, 12), r(1, 3)]),
+            )
+            .unwrap();
+            let ops: Vec<AffineOp<2>> = setting
+                .operations()
+                .iter()
+                .map(|o| o.transformed(&change).unwrap())
+                .collect();
+            let group = AffineGroup::new(&ops).unwrap();
+            let expected = bases.iter().find_map(|&basis| {
+                let basis = Matrix::new(basis);
+                grid::<2>()
+                    .find(|&p| carries(&group, setting.operations(), basis, p))
+                    .map(|p| (basis, p))
+            });
+            match (group.space_group(), expected) {
+                (Ok(found), Some((basis, p))) => {
+                    assert_eq!(found.key(), key);
+                    let linear = found.change().linear_part().to_integer().unwrap();
+                    assert_eq!(linear, basis, "{key:?} {made:?}");
+                    assert_eq!(found.change().origin_shift(), &p, "{key:?} {made:?}");
+                    found_by.insert(<[[i64; 2]; 2]>::from(basis));
+                }
+                (Err(Error::NotConventional(_)), None) => refused += 1,
+                (result, expected) => panic!("{key:?} {made:?}: {result:?}, {expected:?}"),
+            }
+        }
+    }
+    // cm in the basis (−a, −a − b) is found by that basis, with its centring (0, 1/2).
+    let cm = PlaneGroup::Cm.default_setting();
+    let sheared = [[-1, -1], [0, -1]];
+    let change =
+        CoordinateChange::new(Matrix::new(sheared).to_rational().unwrap(), Vector::zero()).unwrap();
+    let ops: Vec<AffineOp<2>> = cm
+        .operations()
+        .iter()
+        .map(|o| o.transformed(&change).unwrap())
+        .collect();
+    let group = AffineGroup::new(&ops).unwrap();
+    assert!(
+        group
+            .reduced_operations()
+            .contains(&op([[1, 0], [0, 1]], [(0, 1), (1, 2)]))
+    );
+    let found = group.space_group().unwrap();
+    assert_eq!(found.key(), PlaneGroup::Cm);
+    assert_eq!(found.change(), &change);
+    assert!(found_by.len() > 2, "{found_by:?}");
+    assert!(refused > 0);
+}
+
 #[test]
 fn every_line_group_is_found_in_its_setting_and_a_shift_of_pm_by_its_least_origin() {
     use crate::catalogue::LineGroup;
@@ -301,6 +394,17 @@ fn every_line_group_is_found_in_its_setting_and_a_shift_of_pm_by_its_least_origi
     assert_eq!(group.reduced_operations()[index], half);
 }
 
+/// The distinct linear parts of operations.
+fn linear_of<const N: usize>(ops: &[AffineOp<N>]) -> Vec<Matrix<i64, N>> {
+    let mut m: Vec<Matrix<i64, N>> = Vec::new();
+    for op in ops {
+        if !m.contains(op.linear_part()) {
+            m.push(*op.linear_part());
+        }
+    }
+    m
+}
+
 #[test]
 fn the_change_onto_a_printed_space_group_is_found_with_its_least_origin() {
     use super::{carries_linear_parts, changes_of_basis};
@@ -315,16 +419,8 @@ fn the_change_onto_a_printed_space_group_is_found_with_its_least_origin() {
     ];
     let shifts = [[r(1, 8), r(1, 4), r(3, 8)], [r(5, 12), r(2, 3), r(1, 2)]];
     let mut checked = 0;
+    let mut earlier_checked = 0;
     for printed in space_groups() {
-        let linear_of = |ops: &[AffineOp<3>]| {
-            let mut m: Vec<Matrix<i64, 3>> = Vec::new();
-            for op in ops {
-                if !m.contains(op.linear_part()) {
-                    m.push(*op.linear_part());
-                }
-            }
-            m
-        };
         let own = linear_of(&printed.ops);
         for turn in turns {
             for shift in shifts {
@@ -347,14 +443,17 @@ fn the_change_onto_a_printed_space_group_is_found_with_its_least_origin() {
                             && *e.translation_part() != Vector::zero()
                     })
                     .collect();
-                let found = changes_of_basis::<3>()
-                    .into_iter()
+                let changes = changes_of_basis::<3>();
+                let found = changes
+                    .iter()
                     .filter(|p| carries_linear_parts(&own, p, &linear))
                     .filter(|p| {
-                        let carried = group.centring_carried(&printed.centring, p, &pure).unwrap();
+                        let carried = group
+                            .centring_carried(&printed.centring, &p.0, &pure)
+                            .unwrap();
                         carried.len() == printed.centring.len() && carried.iter().all(|&k| k)
                     })
-                    .find_map(|p| group.carried(&printed.ops, &printed.ops, &p).unwrap())
+                    .find_map(|p| group.carried(&printed.ops, &printed.ops, p).unwrap())
                     .unwrap_or_else(|| panic!("{} {turn:?} {shift:?}", printed.heading));
                 let (change, correspondence) = found;
                 let basis = change.linear_part().to_integer().unwrap();
@@ -371,8 +470,9 @@ fn the_change_onto_a_printed_space_group_is_found_with_its_least_origin() {
                         *group.reduced_operations()[i].translation_part()
                     );
                 }
-                // Its origin is the least on the grid that its basis admits, and where the basis
-                // is not the identity, the identity admits none.
+                // Its origin is the least on the grid that its basis admits, and no basis before
+                // it whose conjugates of the printed linear parts are those of the group admits
+                // one.
                 let least = grid::<3>()
                     .find(|&p| carries(&group, &printed.ops, basis, p))
                     .expect("the shift made is on the grid");
@@ -382,18 +482,30 @@ fn the_change_onto_a_printed_space_group_is_found_with_its_least_origin() {
                     "{} {turn:?}",
                     printed.heading
                 );
-                if basis != Matrix::identity() {
-                    assert!(
-                        !grid::<3>().any(|p| carries(&group, &printed.ops, Matrix::identity(), p)),
-                        "{} {turn:?}",
-                        printed.heading
-                    );
+                for (earlier, inverse) in changes.iter().take_while(|(p, _)| *p != basis) {
+                    let conjugates = own.iter().all(|w| {
+                        let image = inverse
+                            .checked_mul(w)
+                            .unwrap()
+                            .checked_mul(earlier)
+                            .unwrap();
+                        linear.contains(&image)
+                    });
+                    if conjugates {
+                        assert!(
+                            !grid::<3>().any(|p| carries(&group, &printed.ops, *earlier, p)),
+                            "{} {turn:?} {earlier:?}",
+                            printed.heading
+                        );
+                        earlier_checked += 1;
+                    }
                 }
                 checked += 1;
             }
         }
     }
     assert_eq!(checked, 4 * 3 * 2);
+    assert!(earlier_checked > 0);
 }
 
 #[test]

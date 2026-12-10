@@ -256,7 +256,6 @@ impl PlaneCrystalSystem {
 struct GroupEntry {
     settings: [Setting<PlaneGroup>; 1],
     affine: AffineSetting<2>,
-    centring: Box<[Vector<Rational, 2>]>,
 }
 
 /// What the catalogue derives for a plane point group, computed on first use.
@@ -374,7 +373,7 @@ impl PlaneGroup {
     /// others.
     #[must_use]
     pub fn centring_translations(self) -> &'static [Vector<Rational, 2>] {
-        &self.entry().centring
+        self.default_setting().centring()
     }
 }
 
@@ -518,7 +517,6 @@ impl GroupEntry {
         Self {
             settings: [key.default_setting()],
             affine,
-            centring,
         }
     }
 }

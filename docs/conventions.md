@@ -401,7 +401,7 @@ basis it is given in, the order of its faces and the convention data) its catalo
   with the parameters h, k, l named after its pivots (`h,h,l`, `h,k,2k-h`); with hexagonal axes
   Bravais–Miller indices (`h,0,-h,l`, `1,1,-2`).
 
-## Point group of a list of operations
+## Groups of a list of operations
 
 - **The point group** of a caller's operations, Cartesian or in the basis of a lattice, is a point
   group of the catalogue of their dimension: a point group of one dimension, a plane point group,
@@ -433,12 +433,15 @@ basis it is given in, the order of its faces and the convention data) its catalo
 - **The space group** of a caller's operations in the basis of a lattice ℤᴺ, the group of the
   catalogue with a lattice of full rank (a line group, a plane group), is read in a conventional
   cell of their lattice (for the plane ITA Table 2.1.1.1, p. 143), or in another basis that the
-  changes below reach, independently of the origin: it is the group of their point group whose default setting a change of coordinates (P, p) carries
-  onto the operations modulo ℤᴺ. P is the identity or else the first matrix of determinant 1 with
-  entries from {−1, 0, 1}, in reading order (−1 < 0 < 1), that carries one; p is the least origin
-  in [0, 1)ᴺ, by its coordinates in order, of those that P admits. Its setting is given where the
-  change is the identity. In the plane a rectangular group with its axes exchanged has P the
-  quarter turn (a′, b′) = (b, −a). The choice of P and p is the crate's.
+  changes below reach, independently of the origin: it is the group of their point group whose
+  default setting a change of coordinates (P, p) carries onto the operations modulo ℤᴺ. P is the
+  identity or else the first matrix of determinant 1 with entries from {−1, 0, 1}, in reading
+  order (−1 < 0 < 1), with which some origin carries the default setting onto the operations; p
+  is the least such origin in [0, 1)ᴺ, by its coordinates in order. Two groups of the catalogue
+  differ by more than a change of determinant 1, so that one group at most is carried. Its
+  setting is given where the change is the identity. In the plane a rectangular group with its
+  axes exchanged has P the quarter turn (a′, b′) = (b, −a), and `cm` in the basis (−a, −a − b)
+  of its lattice has that basis as P. The choice of P and p is the crate's.
 
 ## Wyckoff positions
 
