@@ -5,7 +5,7 @@ use crate::analysis::{OperationKind, Sense};
 use crate::error::{Error, Result};
 use crate::math::{Matrix, Vector};
 use crate::op::{NonMagnetic, TimeReversal, reverses};
-use crate::tolerances::{Operations, Tolerance};
+use crate::tolerances::{EXACT_GROUP_MATCH, Operations, Tolerance};
 
 /// A point operation of N-dimensional space as an orthogonal matrix in a right-handed orthonormal
 /// frame, acting on column vectors, with its time reversal: as a caller gives the operations of a
@@ -238,6 +238,21 @@ pub(crate) fn rotation_about<const N: usize>(
             diagonal + a[i] * a[j] * k + turn
         })
     }))
+}
+
+/// The order of a matrix of a group exact to [`IDEAL_RESIDUAL`](crate::tolerances::IDEAL_RESIDUAL),
+/// or of ±1 times one: the least power within [`EXACT_GROUP_MATCH`] of the identity, a divisor of
+/// the order of the group; none up to `bound`.
+pub(crate) fn order_of<const N: usize>(r: &Matrix<f64, N>, bound: usize) -> Option<usize> {
+    let identity = Matrix::identity();
+    let mut power = *r;
+    for n in 1..=bound {
+        if power.max_deviation(&identity) < EXACT_GROUP_MATCH {
+            return Some(n);
+        }
+        power = power.rounded_mul(r);
+    }
+    None
 }
 
 /// Refuses a matrix that is not orthogonal within the tolerance.

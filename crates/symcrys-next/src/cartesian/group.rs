@@ -4,7 +4,7 @@
 use super::ideal::{close, idealise, same_within};
 use super::operation::{
     CartesianOp, CartesianOperationDescription, check_orthogonal, describe, is_proper, normal_of,
-    rotation_axis, turns_plus,
+    order_of, rotation_axis, turns_plus,
 };
 use std::any::Any;
 use std::fmt;
@@ -19,7 +19,9 @@ use crate::catalogue::{PointGroupKey, Setting};
 use crate::error::Result;
 use crate::math::{Matrix, Vector};
 use crate::op::{NonMagnetic, TimeReversal};
-use crate::tolerances::{MAGNETIC_POINT_GROUP_ORDER, ORIENTATION_MATCH, Operations, Tolerance};
+use crate::tolerances::{
+    EXACT_GROUP_MATCH, MAGNETIC_POINT_GROUP_ORDER, ORIENTATION_MATCH, Operations, Tolerance,
+};
 
 /// A point group of the catalogue identified from a caller's operations.
 #[derive(Debug, Clone, PartialEq)]
@@ -329,9 +331,9 @@ where
         if self.exact.len() > MAGNETIC_POINT_GROUP_ORDER {
             return None;
         }
-        // The trace sums N entries, each within the tolerance.
+        // The group made exact: the trace sums N entries, each exact to the bound.
         #[allow(clippy::cast_precision_loss)]
-        let bound = N as f64 * self.tolerance.value();
+        let bound = N as f64 * EXACT_GROUP_MATCH;
         let mut kinds = Vec::with_capacity(self.exact.len());
         for op in &self.exact {
             let m = op.matrix();
@@ -403,20 +405,6 @@ struct Axis<const N: usize> {
     direction: Vector<f64, N>,
 }
 
-/// The order of a matrix of a group made exact of `order` elements, or of ±1 times one: the
-/// least power that is the identity, a divisor of the order of the group.
-fn order_of<const N: usize>(r: &Matrix<f64, N>, order: usize) -> Option<u8> {
-    let identity = Matrix::identity();
-    let mut power = *r;
-    for n in 1..=order {
-        if power.max_deviation(&identity) < ORIENTATION_MATCH {
-            return u8::try_from(n).ok();
-        }
-        power = power.rounded_mul(r);
-    }
-    None
-}
-
 /// The axis of an operation W: the line that r = det(W)·W fixes where r has order 2 or more and
 /// fixes a line, for order n ≥ 3 the direction about which r turns by +360°/n. In three
 /// dimensions r is the rotation part of W and the line its axis, that of a reflection its normal;
@@ -429,7 +417,7 @@ fn axis_of<const N: usize, U: TimeReversal>(
     let proper = is_proper(op.matrix());
     let r = if proper { *op.matrix() } else { -*op.matrix() };
     // r² = W² is an element of the group, so that the order of r divides twice its order.
-    let n = order_of(&r, 2 * order)?;
+    let n = u8::try_from(order_of(&r, 2 * order)?).ok()?;
     if n < 2 {
         return None;
     }

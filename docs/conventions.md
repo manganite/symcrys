@@ -353,6 +353,26 @@ bounds and the default are the crate's.
   plane group modulo ℤ², of a frieze group x modulo 1 and y as it is, of a point group as they
   are.
 
+## Bounds
+
+The numeric bounds of the crate are of three kinds: derived from the mathematics or from the
+representation of numbers, a convention, or a threshold of a floating-point algorithm, derived
+from the precision of binary64 where it can be and otherwise a convention whose margin a test
+measures over every point group of the catalogue in random orientations. Each states its kind in
+the module `tolerances`. The conventions, with their reasons (`EPSILON`, degenerate cells and
+fractions written to rounding above):
+
+| Bound                          | Value | Reason                                                                                                                                                                                                                      |
+| ------------------------------ | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Order of a caller's group      | 240   | the icosahedral point groups with time reversal, the largest finite groups of operations a caller is expected to give; a space group has 192 elements at most modulo ℤ³                                                     |
+| Symmetry elements of a box     | 10⁶   | far more than any drawing shows; a list beyond it would not fit in memory                                                                                                                                                   |
+| Residual of a group made exact | 10⁻⁹  | its orthogonality and closure per entry; every group of the catalogue is made exact to about 10⁻¹⁴                                                                                                                          |
+| Entries made exact             | 10⁻¹² | an entry of a group made exact this close to 0, ±1/2, ±√2/2, ±√3/2 or ±1 is that value; the catalogue comes within 10⁻¹⁵                                                                                                    |
+| Passes of the averaging        | 50    | the averaging and the square root of its metric settle in at most 3 passes for every group of the catalogue                                                                                                                 |
+| Near copies                    | 10    | two elements of a closure closer than ten times the tolerance (at most half the least distance of two operations) are one operation with two errors: products of operations within the tolerance stay within a few times it |
+| Orientation                    | 10⁻⁶  | a turned catalogue group matches the group made exact to about 10⁻¹⁵ for every group of the catalogue                                                                                                                       |
+| Sweeps of Jacobi rotations     | 50    | the operator norm of a deviation settles in at most 4 sweeps                                                                                                                                                                |
+
 ## Metric of a cell
 
 The operations of a list that keep the metric of a cell are those whose integer matrix W has WᵀGW =
