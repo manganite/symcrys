@@ -91,8 +91,16 @@ ITA means Vol. A, 6th edition (2016), unless the 5th edition (2006) is named.
 
 A setting is one orientation of a group in the basis of its conventional cell that ITC prints
 (`GUIDE.md` §2), numbered from 1; setting 1 is the ITC default. It is selected by its ITC symbol,
-with its index as a second handle. That a symbol several settings share names the default, and
-the order of the further settings, are the crate's.
+with its index as a second handle. That a symbol several settings share, read without a
+qualifier, names the default, and the order of the further settings, are the crate's.
+
+- **The text of a setting** is its full symbol, followed after a comma by a qualifier exactly
+  where the full symbol read without one names another setting (`3 2, rhombohedral axes`, since
+  `3 2` reads as the default `3 2 1`); the default is written without one. The qualifiers are
+  those of ITA's headings, `unique axis b`, `unique axis c`, `hexagonal axes` and `rhombohedral
+  axes` (ITA 2006 Part 7; ITA 2016 Table 3.2.3.2, pp. 745–769), and `unique axis a` for the
+  settings that ITA does not print, alike. Every qualifier is read; the text is read back as the
+  same setting. The comma and where a qualifier is written are the crate's.
 
 | Groups                                   | Settings, in the order of their indices                                                       |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -327,6 +335,16 @@ bounds and the default are the crate's.
 | `Metric`        | per entry of RᵀR − 1 for R = B·W·B⁻¹ ("Metric of a cell")     | 1     |                                                                                              |
 | `IndexSymmetry` | per component of a tensor, relative to its largest component  | 1     |                                                                                              |
 
+- **A caller's tolerance** is used as given, never raised to `EPSILON`: operations rounded to six
+  decimals pass at `EPSILON` and are refused at a tolerance below their deviation in the metric of
+  `Operations`, with a message that says so. A fixed threshold applies only to numbers the crate
+  made exact, a constant bound on the residual of their construction (`GUIDE.md` §10, "Bounds").
+- **Degenerate input** is refused by one fixed bound, not by a tolerance: a basis or a cell,
+  however it is given (by vectors or by its parameters), whose volume over the product of its
+  edge lengths, V/(abc), in the plane the area over ab, sin γ, is at most 10⁻⁶ is degenerate. An
+  angle of such a cell lies within about 10⁻⁴° of a degenerate configuration, far from any
+  crystal, and the inverse of its basis loses six digits. The bound is the crate's; it holds
+  whatever the unit of the lengths and their ratios.
 - **A caller's Cartesian operations** are checked for orthogonality, closed into a group within
   the tolerance, and replaced by the exact group nearest to them, which every analysis of them
   uses (site symmetry, orbits, identification, tensor forms). This treatment is the crate's:
@@ -652,12 +670,14 @@ for any of them"): the families have none, and their lattice letter is `p`.
   components of a form by other criteria, sometimes others for the same space (Λ₂₂ where the rule
   gives xxy); the space, the number of parameters and every relation between components are the
   same. A form is Cartesian, so it depends on the setting.
-- **Numbers.** An entry of a form within 10⁻⁹ of a multiple of 1/12 is that multiple, so that the
-  forms of the point groups in their settings come out exact. A pivot of a form of the catalogue
-  is at least 10⁻⁷; for a caller's operations the pivot threshold starts at ten times their
-  deviation from the group made exact (at least 10⁻⁷) and is lowered tenfold, then raised to
-  10⁻², until the pivots are as many as the invariant tensors have dimensions. These bounds are
-  the crate's.
+- **Numbers.** A form has as many parameters as the invariant tensors have dimensions, d, the trace
+  of the projection onto them, rounded. The components are taken in their order; a component is a
+  pivot where its remainder after the pivots before it lies above one threshold, derived from the
+  deviation of the operations from the group made exact (0 for the catalogue), the precision of
+  binary64, the rank and the dimension; a form whose pivots are not d is refused. An entry within
+  10⁻⁹ of a multiple of 1/6, 6 being the least common multiple of the denominators of the forms of
+  the catalogue (0, ±1/3, ±1/2, ±1, ±2), is that multiple, so that the forms of the point groups in
+  their settings come out exact. These bounds are the crate's.
 - **Voigt's notation** as ITC Vol. D § 1.1.4.10 (pp. 24–27) defines it: a symmetric pair ij
   becomes α = 1 … 6 for 11, 22, 33, 23, 31, 12 (eq. (1.1.4.6)). ITC fixes the factor of the
   components α = 4, 5, 6 per quantity, 2 (the strain, d, Λ, s, Q) or 1 (the stress, e, c, p), so

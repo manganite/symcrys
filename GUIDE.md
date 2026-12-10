@@ -390,6 +390,47 @@ architecture tests and the plan of the work (`CLAUDE.md`) list it, and no change
   is `Over`, a prime `'` is `P`, a name that would begin with a digit begins with `_`, and a letter
   is upper case where it is the first letter of the symbol or the first letter after `Bar`, `Over`
   or `P` (`MBar3M`, `_4Mm`, `_4POverMmmP`).
+- **The vocabulary of a family** (systems, lattices, cells, kinds of forms) is named as ITC names
+  it. A type of the line or of the plane whose name ITC gives for space carries `Line` or `Plane`
+  before it (`PlaneCrystalSystem`, `LineCrystalFormType`); the vocabulary of space carries none.
+  The families of one dimension, which ITC does not name, are `LinePointGroup` and `LineGroup`,
+  the groups of Litvin, _Magnetic Space Groups_ (2007), Table 3-1D. A type generic in the
+  dimension keeps its name in every dimension (`CrystalForm<N>`, the edge forms of the plane and
+  the forms of the line included).
+- **A question is a method of what it is asked of**: a setting, a group made from a caller's list
+  of operations (`AffineGroup`, `CartesianGroup`), or a value (`Hkl`, `Uvw`, a cell). A free
+  function exists only where no such value exists, and is named `…_of` where it takes a list of
+  operations.
+- **One notion, one name, one shape.** A question asked of different carriers (a setting,
+  `AffineGroup`, `CartesianGroup`) has the same name, the same argument types (small `Copy`
+  values by value) and the same result type, in a `Result` only where the input can fail and in
+  an `Option` where "not found" is an answer. The result of a question of an action (site
+  symmetry, orbit) is one type generic over what the group acts on (`SiteSymmetry<X>`,
+  `OrbitEntry<X>` for directions, faces, points in rational or floating-point coordinates and
+  Cartesian directions). Results that differ in content keep types of their own, named by their
+  kind: `Affine…` for groups with translations, `Cartesian…` for Cartesian operations, no prefix
+  for the linear one (`OperationDescription`, `AffineOperationDescription`,
+  `CartesianOperationDescription`; `Identified`, `AffineIdentified`, `CartesianIdentified`).
+  `Point…` names point operations and point groups only (`PointOp`,
+  `PointGroupMap`), never points. One method serves every type of
+  argument it takes, through a sealed trait, with no type in its name (`point`, not `point_f64`).
+- **Conversions.** `from_*` and `to_*` are exact or an `Err` whose variant says why, never an
+  `Option`; a constructor from parts is `from_*`. Reading floating-point numbers within a
+  tolerance is named for it (`read`, `read_with`).
+- **Predicates** are `is_*` or `has_*`, fields included (`is_general`), and a predicate of a
+  notion exists on every carrier of the notion (`is_polar` of a key and of a `CartesianGroup`).
+- **Settings** of every family are listed by `settings()` and selected by `default_setting()`,
+  `setting(index)` and `setting_with(query)`, and by no other function: the query is the options
+  of the selection (a symbol, the axes, the unique axis, each optional), and `default_setting()`
+  its form without them; a criterion the family does not know is refused with an error that says
+  so. `Setting<K>` implements `Display` and `FromStr`, `Display` written so that `FromStr` reads
+  it back as the same setting (`docs/conventions.md`, "Settings"). Unlike §5 ("Input"), a symbol
+  that several settings share, read without a qualifier, is the default setting, not an error.
+  The readers of a setting (`axes`, `unique_axis`) exist for every family with these choices; a
+  reader answers `Some(c)` for every setting that a query with the criterion c selects.
+- **Identification** of a caller's group is `None` where the group is valid but of no type of the
+  catalogue, and an `Err` only for input that is no valid group; the correspondence of the
+  operations has one type in every result.
 - **Changes of coordinates are exact.** A change (P, p) is a pair of rationals; read from floating
   point, every entry of P is a fraction (written to rounding, or the simplest within the tolerance),
   every component of p a fraction written to rounding (`docs/conventions.md`), and any other number
@@ -411,7 +452,28 @@ architecture tests and the plan of the work (`CLAUDE.md`) list it, and no change
   `Tolerance<Points>`, `Tolerance<Metric>`, `Tolerance<IndexSymmetry>`, with the metrics and bounds
   of `docs/conventions.md`, validated once at construction (`Error::InvalidTolerance`), default
   `EPSILON`, all in the module `tolerances` of the crate. A tolerance of one kind cannot be passed
-  where another is compared.
-- **A call whose only option is a tolerance** takes it as such: `fn_with(…, tolerance)` takes the
-  `Tolerance<K>` itself, which has its default and is validated; an options struct (§5) is
-  introduced only once a second option exists.
+  where another is compared. A caller's tolerance is used as given, never raised: a number of a
+  caller is compared only within it (`docs/conventions.md`, "Tolerances"). A fixed threshold
+  applies only to numbers the crate made exact (the group made exact of a caller's Cartesian
+  operations): a constant bound on the residual of that construction, derived a priori ("Bounds"
+  below). Reading a fraction written to rounding and refusing degenerate input are no
+  comparisons; their fixed bounds are conventions (`docs/conventions.md`, "Fractions written to
+  rounding", "Tolerances").
+- **`fn` and `fn_with`.** Every comparison of numbers of a caller has `fn`, which compares within
+  `EPSILON`, and `fn_with(…, tolerance)`; a constructor that compares has `new` and `new_with`.
+  `_with` takes a tolerance or an options value (the query of a setting is one), never a
+  criterion spelled in its name (`setting_with_axes`). A call whose
+  only option is a tolerance takes the `Tolerance<K>` itself, which has its default and is
+  validated; an options struct (§5) is introduced only once a second option exists, and is passed
+  by value.
+- **Bounds.** Every bound of the module `tolerances` is of one of three kinds, stated in its
+  rustdoc: derived from the mathematics or from the representation of numbers (2⁶³, the largest
+  order of a group of a family), with the derivation and a test where the derivation can be
+  checked (the largest order against the catalogue); a convention of the crate, with its reason
+  in `docs/conventions.md` (`EPSILON`, the bound of degenerate cells); or a threshold of a
+  floating-point algorithm, derived from the precision of binary64, the dimension and the order
+  of the group, and where no bound can be derived, a convention with its reason in
+  `docs/conventions.md` and a test that measures its margin over every group of the catalogue in
+  random orientations. Public are `EPSILON`,
+  `Tolerance` with its kinds, and the bounds a caller meets in a result or an error; the others
+  are `pub(crate)` in the same module.
