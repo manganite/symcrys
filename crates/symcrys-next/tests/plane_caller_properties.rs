@@ -11,8 +11,8 @@ use proptest::prelude::*;
 use symcrys_next::plane_groups::PlaneGroup;
 use symcrys_next::plane_point_groups::PlaneCrystalSystem;
 use symcrys_next::{
-    AffineGroup, AffineOp, CatalogueKey, CoordinateChange, Error, Matrix, PointSiteSymmetry,
-    Points, Rational, Tolerance, Vector,
+    AffineGroup, AffineOp, CatalogueKey, ConventionalDefect, CoordinateChange, Error, Matrix,
+    PointSiteSymmetry, Points, Rational, Tolerance, Vector,
 };
 
 fn group() -> impl Strategy<Value = PlaneGroup> {
@@ -32,6 +32,83 @@ fn shift() -> impl Strategy<Value = Vector<Rational, 2>> {
 }
 
 const QUARTER_TURN: [[i64; 2]; 2] = [[0, -1], [1, 0]];
+
+/// The matrices of determinant 1 with entries from {−1, 0, 1}.
+fn small_bases() -> Vec<[[i64; 2]; 2]> {
+    let mut bases = Vec::new();
+    for a in -1..=1 {
+        for b in -1..=1 {
+            for c in -1..=1 {
+                for d in -1..=1 {
+                    if a * d - b * c == 1 {
+                        bases.push([[a, b], [c, d]]);
+                    }
+                }
+            }
+        }
+    }
+    bases
+}
+
+fn product(a: [[i64; 2]; 2], b: [[i64; 2]; 2]) -> [[i64; 2]; 2] {
+    std::array::from_fn(|i| std::array::from_fn(|j| a[i][0] * b[0][j] + a[i][1] * b[1][j]))
+}
+
+/// The distinct linear parts of operations.
+fn linear_parts(ops: &[AffineOp<2>]) -> Vec<[[i64; 2]; 2]> {
+    let mut parts = Vec::new();
+    for op in ops {
+        let w: [[i64; 2]; 2] = (*op.linear_part()).into();
+        if !parts.contains(&w) {
+            parts.push(w);
+        }
+    }
+    parts
+}
+
+/// Whether a matrix P of determinant 1 with entries from {−1, 0, 1} carries the linear parts of
+/// the default setting of a plane group of the point group of the group onto its own (P⁻¹WP),
+/// and whether one of these also carries the translations of the group besides ℤ² onto the
+/// centring translations of that plane group (P·t modulo ℤ²).
+fn reached(caller: &AffineGroup<2>) -> (bool, bool) {
+    let point = caller.point_group().key();
+    let own = linear_parts(caller.reduced_operations());
+    let pure: Vec<Vector<Rational, 2>> = caller
+        .reduced_operations()
+        .iter()
+        .filter(|e| {
+            e.linear_part() == &Matrix::identity() && e.translation_part() != &Vector::zero()
+        })
+        .map(|e| *e.translation_part())
+        .collect();
+    let mut admitted = false;
+    let mut lattice = false;
+    for &key in PlaneGroup::ALL {
+        let setting = key.default_setting();
+        if setting.point_group().key() != point {
+            continue;
+        }
+        let theirs = linear_parts(setting.operations());
+        for p in small_bases() {
+            let inverse = [[p[1][1], -p[0][1]], [-p[1][0], p[0][0]]];
+            let carried = theirs.len() == own.len()
+                && theirs
+                    .iter()
+                    .all(|&w| own.contains(&product(product(inverse, w), p)));
+            if !carried {
+                continue;
+            }
+            admitted = true;
+            let basis = Matrix::new(p).to_rational().unwrap();
+            let centring = key.centring_translations();
+            lattice |= pure.len() == centring.len()
+                && pure
+                    .iter()
+                    .all(|t| centring.contains(&basis.checked_apply(t).unwrap().fract()));
+        }
+    }
+    (admitted, lattice)
+}
 
 /// The operations of the default setting changed by (P, p).
 fn changed(group: PlaneGroup, change: &CoordinateChange<2>) -> Vec<AffineOp<2>> {
@@ -75,7 +152,7 @@ proptest! {
             caller = AffineGroup::new(&ops).unwrap();
         }
         let elements = caller.reduced_operations();
-        let found = caller.plane_group().unwrap();
+        let found = caller.space_group().unwrap();
         prop_assert_eq!(found.key(), group);
         let own = group.default_setting().operations();
         for (i, &j) in found.correspondence().iter().enumerate() {
@@ -99,7 +176,7 @@ proptest! {
     ) {
         let change = CoordinateChange::new(Matrix::identity(), p).unwrap();
         let caller = AffineGroup::new(&changed(group, &change)).unwrap();
-        let found = caller.plane_group().unwrap();
+        let found = caller.space_group().unwrap();
         let setting = group.default_setting();
         let own = setting.site_symmetry(x).unwrap();
         // x in the new coordinates.
@@ -241,10 +318,24 @@ proptest! {
             }
             Err(e) => prop_assert!(matches!(e, Error::Overflow { .. }), "{:?}", e),
         }
-        let oblique = group.crystal_system() == PlaneCrystalSystem::Oblique;
-        match caller.plane_group() {
-            Ok(found) => prop_assert!(oblique && found.key() == group, "{:?}", found.key()),
-            Err(e) => prop_assert!(matches!(e, Error::NotConventional(_)), "{:?}", e),
+        // In the basis of P the group is found where a change of basis of determinant 1 with
+        // entries from {−1, 0, 1} carries the linear parts of a group of its point group onto
+        // its own and its translations besides ℤ² onto the centring translations of that group;
+        // otherwise it is refused, for the linear parts where no change carries them.
+        let (admitted, lattice) = reached(&caller);
+        match caller.space_group() {
+            Ok(found) => {
+                prop_assert!(lattice);
+                prop_assert_eq!(found.key(), group);
+            }
+            Err(Error::NotConventional(ConventionalDefect::LinearParts)) => prop_assert!(!admitted),
+            Err(Error::NotConventional(ConventionalDefect::Translation { index })) => {
+                prop_assert!(admitted && !lattice);
+                let element = &caller.reduced_operations()[index];
+                prop_assert!(element.linear_part() == &Matrix::identity());
+                prop_assert!(element.translation_part() != &Vector::zero());
+            }
+            Err(e) => prop_assert!(false, "{:?}", e),
         }
     }
 }

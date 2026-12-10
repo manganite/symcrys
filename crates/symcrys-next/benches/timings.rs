@@ -572,13 +572,13 @@ fn cases() -> Vec<Case> {
         },
         Case {
             group: "Groups of a caller",
-            label: "AffineGroup::new + plane_group(p6mm)",
+            label: "AffineGroup::new + space_group(p6mm)",
             setup: || {
                 let ops = PlaneGroup::P6mm.default_setting().operations();
                 call(move || {
                     symcrys_next::AffineGroup::new(black_box(ops))
                         .expect("a group")
-                        .plane_group()
+                        .space_group()
                         .expect("identified")
                 })
             },

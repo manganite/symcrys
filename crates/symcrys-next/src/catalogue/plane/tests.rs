@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::catalogue::FriezeGroup;
+use crate::catalogue::point_group::same_set;
 use crate::error::Error;
 use crate::lattice::PlaneBravaisLattice;
 use crate::math::Matrix;
@@ -17,7 +18,7 @@ fn symmorphic_plane_group(setting: Setting<PlanePointGroup>) -> Option<PlaneGrou
         .collect();
     PlaneGroup::ALL.iter().copied().find(|&plane| {
         !plane.bravais_lattice().is_centred()
-            && is_symmorphic(plane)
+            && plane.default_setting().is_symmorphic()
             && same_set(
                 plane
                     .default_setting()
@@ -85,7 +86,7 @@ fn the_symmorphic_plane_group_of_a_setting_is_primitive_and_holds_each_linear_pa
                 continue;
             };
             assert!(g.centring_translations().is_empty(), "{g:?}");
-            assert!(is_symmorphic(g), "{g:?}");
+            assert!(g.default_setting().is_symmorphic(), "{g:?}");
             assert!(
                 g.default_setting().operations().iter().all(|op| op
                     .translation_part()
@@ -139,7 +140,7 @@ fn the_symmorphic_groups_are_those_with_each_linear_part_at_the_origin() {
     let symmorphic: Vec<PlaneGroup> = PlaneGroup::ALL
         .iter()
         .copied()
-        .filter(|&g| is_symmorphic(g))
+        .filter(|&g| g.default_setting().is_symmorphic())
         .collect();
     assert_eq!(
         symmorphic,
@@ -185,13 +186,9 @@ fn every_patterson_symmetry_is_symmorphic_centrosymmetric_and_of_the_same_lattic
         AffineOp::new(Matrix::new([[-1, 0], [0, -1]]), Vector::zero(), NonMagnetic).unwrap();
     for &g in PlaneGroup::ALL {
         let p = g.patterson_symmetry();
-        assert!(is_symmorphic(p), "{g:?}: {p:?}");
+        assert!(p.default_setting().is_symmorphic(), "{g:?}: {p:?}");
         assert!(
-            p.default_setting()
-                .group()
-                .find(&inversion)
-                .unwrap()
-                .is_some(),
+            p.default_setting().operations().contains(&inversion),
             "{g:?}: {p:?}"
         );
         assert_eq!(

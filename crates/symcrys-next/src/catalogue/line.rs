@@ -434,5 +434,9 @@ impl point_group::family::PointGroups<1> for NonMagnetic {
     type Key = LinePointGroup;
 }
 
+impl affine_group::family::SpaceGroups<1> for NonMagnetic {
+    type Key = LineGroup;
+}
+
 #[cfg(test)]
 mod tests;

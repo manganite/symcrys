@@ -21,15 +21,13 @@ mod positions;
 mod symbols;
 
 use super::affine_group::{self, AffineGroupKey, AffineSetting};
-use super::point_group::{
-    self, PointGroupKey, PointSetting, Properties, Requirement, same_set, with_centre,
-};
+use super::point_group::{self, PointGroupKey, PointSetting, Properties, Requirement};
 use super::{Cache, CatalogueKey, Setting, sealed, select};
 use crate::analysis::wyckoff::{Conventions, Letters, SetOrder, Symbol};
 use crate::analysis::{AsymmetricUnit, Inequality};
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
-use crate::group::{AffineLaw, Group, PointLaw};
+use crate::group::{Group, PointLaw};
 use crate::lattice::PlaneBravaisLattice;
 use crate::math::{Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic, PointOp};
@@ -258,14 +256,6 @@ impl PlaneCrystalSystem {
 struct GroupEntry {
     settings: [Setting<PlaneGroup>; 1],
     affine: AffineSetting<2>,
-    centring: Box<[Vector<Rational, 2>]>,
-    system: PlaneCrystalSystem,
-}
-
-/// What the catalogue derives for a plane group from the catalogue: its Patterson symmetry,
-/// computed on first use.
-struct Relations {
-    patterson: PlaneGroup,
 }
 
 /// What the catalogue derives for a plane point group, computed on first use.
@@ -297,7 +287,7 @@ pub(super) const SYSTEMS: &[(Requirement, PlaneCrystalSystem)] = &[
 ];
 
 static GROUPS: Cache<PlaneGroup, GroupEntry> = Cache::new();
-static RELATIONS: Cache<PlaneGroup, Relations> = Cache::new();
+static PATTERSON: Cache<PlaneGroup, PlaneGroup> = Cache::new();
 static POINT_GROUPS: Cache<PlanePointGroup, PointEntry> = Cache::new();
 static LAUE_CLASSES: Cache<PlanePointGroup, PlanePointGroup> = Cache::new();
 
@@ -316,10 +306,6 @@ impl PlaneGroup {
 
     fn entry(self) -> &'static GroupEntry {
         GROUPS.get(self, GroupEntry::new)
-    }
-
-    fn relations(self) -> &'static Relations {
-        RELATIONS.get(self, Relations::new)
     }
 
     /// The settings: a plane group has one, the setting ITA prints.
@@ -351,10 +337,11 @@ impl PlaneGroup {
         self as u8 + 1
     }
 
-    /// The crystal system: hexagonal with a threefold or sixfold rotation, square with a fourfold
-    /// one, rectangular with a reflection or glide reflection, oblique otherwise.
+    /// The crystal system, that of its point group: hexagonal with a threefold or sixfold
+    /// rotation, square with a fourfold one, rectangular with a reflection or glide reflection,
+    /// oblique otherwise.
     pub fn crystal_system(self) -> PlaneCrystalSystem {
-        self.entry().system
+        self.default_setting().point_group().key().crystal_system()
     }
 
     /// The Bravais lattice: the crystal family of the crystal system, centred where the group has
@@ -379,25 +366,20 @@ impl PlaneGroup {
     /// group is its Laue class (ITA 2016 § 2.1.3.5, p. 152): `p2mm` for `p2mg`, `c2mm` for `cm`,
     /// `p6mm` for `p3m1`. A group is symmorphic where with each operation (W, w) it holds (W, 0).
     pub fn patterson_symmetry(self) -> PlaneGroup {
-        self.relations().patterson
+        *PATTERSON.get(self, affine_group::patterson_symmetry)
     }
 
     /// The centring translations besides (0, 0): (1/2, 1/2) for `cm` and `c2mm`, none for the
     /// others.
     #[must_use]
     pub fn centring_translations(self) -> &'static [Vector<Rational, 2>] {
-        &self.entry().centring
+        self.default_setting().centring()
     }
 }
 
 impl Setting<PlaneGroup> {
     fn entry(self) -> &'static GroupEntry {
         self.key.entry()
-    }
-
-    /// The operations of the setting as a group modulo ℤ², for the analyses.
-    pub(crate) fn group(self) -> &'static Group<AffineLaw<2, NonMagnetic>> {
-        &self.entry().affine.group
     }
 
     /// ITA's inequalities of the asymmetric unit, `[a, b, c]` for a·x + b·y ≤ c in the basis of
@@ -532,51 +514,10 @@ impl GroupEntry {
             &selected,
             PLANE_GROUP_ORDER,
         );
-        let system = point_group::crystal_system(
-            affine.group.elements().iter().map(|op| *op.linear_part()),
-            SYSTEMS,
-        );
         Self {
             settings: [key.default_setting()],
             affine,
-            centring,
-            system,
         }
-    }
-}
-
-impl Relations {
-    fn new(key: PlaneGroup) -> Self {
-        let linear: Vec<_> = key
-            .default_setting()
-            .point_group_map()
-            .operations()
-            .iter()
-            .map(|op| *op.linear_part())
-            .collect();
-        let laue = with_centre(&linear);
-        let centred = key.bravais_lattice().is_centred();
-        // Of the groups of the lattice whose linear parts are the Laue class, exactly one is
-        // symmorphic, whatever the order of the catalogue.
-        let candidates: Vec<PlaneGroup> = PlaneGroup::ALL
-            .iter()
-            .copied()
-            .filter(|g| {
-                g.bravais_lattice().is_centred() == centred
-                    && is_symmorphic(*g)
-                    && same_set(
-                        g.default_setting()
-                            .operations()
-                            .iter()
-                            .map(AffineOp::linear_part),
-                        &laue,
-                    )
-            })
-            .collect();
-        let [patterson] = candidates[..] else {
-            unreachable!("the lattice of a plane group has one symmorphic group of each Laue class")
-        };
-        Self { patterson }
     }
 }
 
@@ -613,17 +554,12 @@ fn translation(t: [data::Fraction; 2]) -> Vector<Rational, 2> {
     )
 }
 
-/// Whether with each operation (W, w) the plane group holds (W, 0).
-fn is_symmorphic(group: PlaneGroup) -> bool {
-    let setting = group.default_setting();
-    setting.operations().iter().all(|op| {
-        let point = AffineOp::new(*op.linear_part(), Vector::zero(), NonMagnetic).expect(DATA);
-        setting.group().find(&point).expect(DATA).is_some()
-    })
-}
-
 impl point_group::family::PointGroups<2> for NonMagnetic {
     type Key = PlanePointGroup;
+}
+
+impl affine_group::family::SpaceGroups<2> for NonMagnetic {
+    type Key = PlaneGroup;
 }
 
 #[cfg(test)]

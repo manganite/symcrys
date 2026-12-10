@@ -37,6 +37,7 @@ impl SymbolFamily for FriezeGroup {
     fn compute(key: Self) -> Symbols {
         affine_symbols(
             key.default_setting().operations(),
+            key.default_setting().point_group_map().operations(),
             PlaneCrystalSystem::Rectangular.symmetry_directions(),
             CONVENTIONS,
             AffineStyle {

@@ -36,6 +36,27 @@ fn integer(x: i64) -> BigFraction {
     BigFraction::integer(&BigInt::from_i64(x))
 }
 
+/// The order in which the coordinates of a flat are set to 0 and compared: from the last
+/// backwards for the locations of symmetry elements and the sets of the Wyckoff positions, from
+/// the first on for the origin of an identification.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Order {
+    /// From the last coordinate backwards.
+    Backwards,
+    /// From the first coordinate on.
+    Forwards,
+}
+
+impl Order {
+    /// The coordinates of N dimensions in the order.
+    fn coordinates(self, n: usize) -> Vec<usize> {
+        match self {
+            Self::Backwards => (0..n).rev().collect(),
+            Self::Forwards => (0..n).collect(),
+        }
+    }
+}
+
 /// The set of the points x with a·x = t, written as the location of a symmetry element: its
 /// directions the shortest integer vectors of the reduced echelon basis of the solutions of
 /// a·x = 0, the first non-zero component of each positive, each in the column of its first
@@ -55,6 +76,30 @@ pub(crate) fn location<const N: usize>(
     t: &[BigFraction; N],
     operation: &'static str,
 ) -> Result<Coordinates<N>> {
+    let (linear, point) = location_in(a, t, Order::Backwards, operation)?;
+    Ok(Coordinates {
+        linear,
+        constant: Vector::new(exact::to_rationals(&point, operation)?),
+    })
+}
+
+/// [`location`] in exact fractions, its constant the solution whose coordinates are zero in
+/// `order`, as far as the set allows.
+///
+/// # Errors
+///
+/// [`Error::Overflow`](crate::Error::Overflow), named after `operation`, where a direction does
+/// not fit.
+///
+/// # Panics
+///
+/// Where a·x = t has no solution, a fault of the caller in the crate.
+fn location_in<const N: usize>(
+    a: &exact::Rows<N>,
+    t: &[BigFraction; N],
+    order: Order,
+    operation: &'static str,
+) -> Result<(Matrix<i64, N>, [BigFraction; N])> {
     let system: Vec<Equation<N>> = a.iter().cloned().zip(t.iter().cloned()).collect();
     let (equations, _) =
         exact::reduced(system).expect("the equations of a location have a solution");
@@ -67,10 +112,10 @@ pub(crate) fn location<const N: usize>(
             row[first] = x;
         }
     }
-    // The constant: a·x = t with x_i = 0 added from the last coordinate backwards while each
-    // equation is independent of those before, until the solution is one point.
+    // The constant: a·x = t with x_i = 0 added in the order while each equation is independent
+    // of those before, until the solution is one point.
     let mut constrained = equations;
-    for i in (0..N).rev() {
+    for i in order.coordinates(N) {
         if constrained.len() == N {
             break;
         }
@@ -87,10 +132,7 @@ pub(crate) fn location<const N: usize>(
         }
     }
     let point: [BigFraction; N] = std::array::from_fn(|i| constrained[i].1.clone());
-    Ok(Coordinates {
-        linear: Matrix::new(linear),
-        constant: Vector::new(exact::to_rationals(&point, operation)?),
-    })
+    Ok((Matrix::new(linear), point))
 }
 
 /// The flat through `point` along the integer `directions`, linearly independent, written as
@@ -104,6 +146,24 @@ pub(crate) fn flat<const N: usize>(
     directions: &[[i64; N]],
     operation: &'static str,
 ) -> Result<Coordinates<N>> {
+    let (linear, constant) = flat_in(point, directions, Order::Backwards, operation)?;
+    Ok(Coordinates {
+        linear,
+        constant: Vector::new(exact::to_rationals(&constant, operation)?),
+    })
+}
+
+/// [`flat`] in exact fractions, its constant zero in `order` as far as the flat allows.
+///
+/// # Errors
+///
+/// [`Error::Overflow`](crate::Error::Overflow) where a direction does not fit.
+fn flat_in<const N: usize>(
+    point: &[BigFraction; N],
+    directions: &[[i64; N]],
+    order: Order,
+    operation: &'static str,
+) -> Result<(Matrix<i64, N>, [BigFraction; N])> {
     let normals = nullspace(directions);
     let mut a: exact::Rows<N> = std::array::from_fn(|_| std::array::from_fn(|_| integer(0)));
     let mut t: [BigFraction; N] = std::array::from_fn(|_| integer(0));
@@ -114,12 +174,17 @@ pub(crate) fn flat<const N: usize>(
             .zip(point)
             .fold(integer(0), |s, (&c, x)| s.add(&integer(c).mul(x)));
     }
-    location(&a, &t, operation)
+    location_in(&a, &t, order, operation)
 }
 
 /// The directions of a location: its non-zero columns, in their order.
 pub(crate) fn directions<const N: usize>(location: &Coordinates<N>) -> Vec<[i64; N]> {
-    let rows = location.linear.rows();
+    columns(&location.linear)
+}
+
+/// The non-zero columns of a matrix, in their order.
+fn columns<const N: usize>(linear: &Matrix<i64, N>) -> Vec<[i64; N]> {
+    let rows = linear.rows();
     (0..N)
         .map(|j| std::array::from_fn(|i| rows[i][j]))
         .filter(|d: &[i64; N]| d.iter().any(|&x| x != 0))
@@ -186,13 +251,37 @@ pub(crate) fn least_translate<const N: usize>(
     lattice: &TranslationLattice<N>,
     centring: &[Vector<Rational, N>],
 ) -> Result<(Vector<Rational, N>, [BigFraction; N])> {
-    let along = directions(location);
+    let (x, shift) = least_translate_in(
+        &location.linear,
+        &exact::components(location.constant.components()),
+        lattice,
+        centring,
+        Order::Backwards,
+    )?;
+    Ok((Vector::new(exact::to_rationals(&x, OPERATION)?), shift))
+}
+
+/// [`least_translate`] of the flat with the directions of `linear` through `constant`, its
+/// constant zero in `order` as far as the flat allows, in exact fractions: of its translates whose
+/// constant has its periodic coordinates in [0, 1), the one whose constant is least, its
+/// coordinates compared in `order`.
+///
+/// # Errors
+///
+/// [`Error::Overflow`](crate::Error::Overflow) where the common denominator of the changes of the
+/// constant or an entry of the Hermite normal form of their lattice does not fit.
+fn least_translate_in<const N: usize>(
+    linear: &Matrix<i64, N>,
+    constant: &[BigFraction; N],
+    lattice: &TranslationLattice<N>,
+    centring: &[Vector<Rational, N>],
+    order: Order,
+) -> Result<([BigFraction; N], [BigFraction; N])> {
+    let along = columns(linear);
     // A translation s changes the constant by the constant of the flat through s.
     let project = |s: &[BigFraction; N]| -> [Rational; N] {
-        *flat(s, &along, OPERATION)
-            .expect(DATA)
-            .constant
-            .components()
+        let (_, c) = flat_in(s, &along, order, OPERATION).expect(DATA);
+        exact::to_rationals(&c, OPERATION).expect(DATA)
     };
     // A coordinate is free where the constant is not zero by the rule: a unit vector along it
     // changes the constant by itself.
@@ -220,11 +309,15 @@ pub(crate) fn least_translate<const N: usize>(
     let wraps = |j: usize| free[j] && lattice.periodic(j);
     // The changes of the constant form, in the coordinates that wrap, a lattice Λ ⊇ ℤʷ (each unit
     // vector there changes the constant by itself), scaled by the common denominator d to
-    // integers. In the Hermite normal form of dΛ, its coordinates taken from the last backwards,
-    // each row reduces its pivot coordinate into [0, pivot/d) and keeps the coordinates before
-    // it: the constant reduced along the rows in order is the least of its translates compared
-    // from the last coordinate backwards, without enumerating the classes, which may be many.
-    let wrap: Vec<usize> = (0..N).rev().filter(|&j| wraps(j)).collect();
+    // integers. In the Hermite normal form of dΛ, its coordinates taken in the order, each row
+    // reduces its pivot coordinate into [0, pivot/d) and keeps the coordinates before it: the
+    // constant reduced along the rows in order is the least of its translates compared in the
+    // order, without enumerating the classes, which may be many.
+    let wrap: Vec<usize> = order
+        .coordinates(N)
+        .into_iter()
+        .filter(|&j| wraps(j))
+        .collect();
     let mut all: Vec<Shift<N>> = generators;
     for (change, _) in &all {
         for j in (0..N).filter(|&j| !wraps(j)) {
@@ -266,7 +359,7 @@ pub(crate) fn least_translate<const N: usize>(
         })
         .collect::<Result<Vec<Vec<i64>>>>()?;
     let form = hermite(&rows, w + all.len())?;
-    let mut x = exact::components(location.constant.components());
+    let mut x = constant.clone();
     let mut shift: [BigFraction; N] = std::array::from_fn(|_| integer(0));
     let scale = integer(d);
     for (row, &pivot) in form.basis.iter().zip(&form.pivots) {
@@ -290,7 +383,7 @@ pub(crate) fn least_translate<const N: usize>(
             }
         }
     }
-    Ok((Vector::new(exact::to_rationals(&x, OPERATION)?), shift))
+    Ok((x.map(|c| c.lowest()), shift))
 }
 
 /// The lattice translations t of one operation (W, w + t) of each class with one location modulo
@@ -376,13 +469,36 @@ impl<const N: usize> FixedSet<N> {
     ///
     /// [`Error::Overflow`](crate::Error::Overflow) where its least translate does not fit.
     pub(crate) fn new(location: &Coordinates<N>, lattice: &TranslationLattice<N>) -> Result<Self> {
-        let (constant, _) = least_translate(location, lattice, &[])?;
+        let constant = exact::components(location.constant.components());
+        Self::of(&Flat::new(
+            location.linear,
+            &constant,
+            lattice,
+            Order::Backwards,
+        )?)
+    }
+
+    /// The fixed set of an exact flat, its constant converted.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`](crate::Error::Overflow) where the constant does not fit.
+    fn of(flat: &Flat<N>) -> Result<Self> {
         Ok(Self {
             location: Coordinates {
-                linear: location.linear,
-                constant,
+                linear: flat.linear,
+                constant: Vector::new(exact::to_rationals(&flat.constant, OPERATION)?),
             },
         })
+    }
+
+    /// The set as an exact flat, its constant zero from the last coordinate backwards.
+    fn exact(&self) -> Flat<N> {
+        Flat {
+            linear: self.location.linear,
+            constant: exact::components(self.location.constant.components()),
+            order: Order::Backwards,
+        }
     }
 
     /// A point with all its lattice translates.
@@ -477,15 +593,7 @@ impl<const N: usize> FixedSet<N> {
 
     /// The flats of the set whose points the operation (W, w) fixes with a lattice translation,
     /// each with all its lattice translates, once modulo the lattice; the set itself where the
-    /// operation fixes all of it.
-    ///
-    /// The points x = c + D·s of the set with W·x + w = x + t for a lattice vector t: with
-    /// M = (W − I)·D and e = (W − I)·c + w, M·s = t − e, which has a solution where t lies in the
-    /// lattice and in e + span M, a coset t₀ + K of the lattice K of the lattice vectors in span M.
-    /// A lattice vector ℓ along the set moves the solutions of t onto those of t + (W − I)·ℓ, so
-    /// one t of each coset of K modulo (W − I)·(L ∩ span D) gives one flat of each class modulo
-    /// the lattice; in the coordinates of K the box of the diagonal of the Hermite normal form of
-    /// that sublattice holds one of each.
+    /// operation fixes all of it ([`Flat::fixed_by`]).
     ///
     /// # Errors
     ///
@@ -494,27 +602,134 @@ impl<const N: usize> FixedSet<N> {
     ///
     /// # Panics
     ///
-    /// Where the classes are infinitely many, which no lattice of the catalogue, spanned by basis
-    /// vectors of the coordinate system and kept by the operations, gives.
+    /// As [`Flat::fixed_by`].
     pub(crate) fn fixed_by<W: TranslationPart<N>>(
         &self,
         op: &SymOp<N, NonMagnetic, W>,
         lattice: &TranslationLattice<N>,
     ) -> Result<Vec<Self>> {
-        let w = op.linear_part().rows();
-        // (W − I)·v for an integer vector v.
-        let minus_identity = |v: &[i64; N]| -> Result<[i64; N]> {
-            let mut out = [0; N];
-            for (i, o) in out.iter_mut().enumerate() {
-                let mut sum: i128 = -i128::from(v[i]);
-                for (k, &x) in v.iter().enumerate() {
-                    sum += i128::from(w[i][k]) * i128::from(x);
-                }
-                *o = i64::try_from(sum).map_err(|_| overflow())?;
-            }
-            Ok(out)
-        };
-        let along = self.directions();
+        let w = exact::components(op.translation_vector().components());
+        self.exact()
+            .fixed_by(op.linear_part(), &w, lattice)?
+            .iter()
+            .map(Self::of)
+            .collect()
+    }
+
+    /// The points x with a·x = t for the equations (a, t) of `system`, with all their lattice
+    /// translates.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`](crate::Error::Overflow) where the flat does not fit.
+    ///
+    /// # Panics
+    ///
+    /// Where the equations have no solution, a fault of the caller in the crate.
+    pub(crate) fn solutions(
+        system: Vec<Equation<N>>,
+        lattice: &TranslationLattice<N>,
+    ) -> Result<Self> {
+        Self::of(&Flat::solutions(system, lattice, Order::Backwards)?)
+    }
+
+    /// The dimension of the flat: the number of its directions.
+    pub(crate) fn dimension(&self) -> usize {
+        self.directions().len()
+    }
+}
+
+/// A flat of points with all its lattice translates, in exact fractions: its directions, and as
+/// its constant the least of its translates ([`least_translate`]) in an order, so that two are
+/// equal exactly when they are translates of each other. The engine of the fixed sets: the
+/// [`FixedSet`]s of symmetry elements and Wyckoff positions are its flats converted, and the
+/// origins of an identification its flats in the order from the first coordinate on.
+#[derive(Debug, Clone)]
+pub(crate) struct Flat<const N: usize> {
+    linear: Matrix<i64, N>,
+    constant: [BigFraction; N],
+    order: Order,
+}
+
+impl<const N: usize> PartialEq for Flat<N> {
+    fn eq(&self, other: &Self) -> bool {
+        self.linear == other.linear
+            && self
+                .constant
+                .iter()
+                .zip(&other.constant)
+                .all(|(a, b)| a.cmp_value(b).is_eq())
+    }
+}
+
+impl<const N: usize> Flat<N> {
+    /// The whole space, the fixed set of the identity, its coordinates compared in `order`.
+    pub(crate) fn whole(order: Order) -> Self {
+        Self {
+            linear: Matrix::identity(),
+            constant: std::array::from_fn(|_| integer(0)),
+            order,
+        }
+    }
+
+    /// The flat along the directions of `linear` through `constant`, with all its lattice
+    /// translates.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`](crate::Error::Overflow) where a value of its least translate does not
+    /// fit.
+    fn new(
+        linear: Matrix<i64, N>,
+        constant: &[BigFraction; N],
+        lattice: &TranslationLattice<N>,
+        order: Order,
+    ) -> Result<Self> {
+        let (constant, _) = least_translate_in(&linear, constant, lattice, &[], order)?;
+        Ok(Self {
+            linear,
+            constant,
+            order,
+        })
+    }
+
+    /// The constant: the least point of the flat and its translates in [0, 1) in the periodic
+    /// coordinates, compared in the order of the flat.
+    pub(crate) fn constant(&self) -> &[BigFraction; N] {
+        &self.constant
+    }
+
+    /// The flats of the set whose points the operation (W, w) fixes with a lattice translation,
+    /// each with all its lattice translates, once modulo the lattice; the set itself where the
+    /// operation fixes all of it. Every value on the way is exact.
+    ///
+    /// The points x = c + D·s of the set with W·x + w = x + t for a lattice vector t: with
+    /// M = (W − I)·D and e = (W − I)·c + w, M·s = t − e, which has a solution where t lies in the
+    /// lattice and in e + span M, a coset t₀ + K of the lattice K of the lattice vectors in span M.
+    /// A lattice vector ℓ along the set moves the solutions of t onto those of t + (W − I)·ℓ, so
+    /// one t of each coset of K modulo (W − I)·(L ∩ span D) gives one flat of each class modulo
+    /// the lattice; in the coordinates of K the box of the diagonal of the Hermite normal form of
+    /// that sublattice holds one of each. A vector t of the lattice has n·t an integer for every
+    /// integer normal n of span M, so that there is none where an n·e is not.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`](crate::Error::Overflow) where an integer n·e, an entry of a Hermite
+    /// normal form, a lattice translation or a value of a least translate does not fit.
+    ///
+    /// # Panics
+    ///
+    /// Where the classes are infinitely many, which no lattice of the catalogue, spanned by basis
+    /// vectors of the coordinate system and kept by the operations, gives.
+    pub(crate) fn fixed_by(
+        &self,
+        w: &Matrix<i64, N>,
+        translation: &[BigFraction; N],
+        lattice: &TranslationLattice<N>,
+    ) -> Result<Vec<Self>> {
+        let w = w.rows();
+        let minus_identity = |v: &[i64; N]| minus_identity(w, v);
+        let along = columns(&self.linear);
         let images = along
             .iter()
             .map(minus_identity)
@@ -523,41 +738,34 @@ impl<const N: usize> FixedSet<N> {
         // for every normal n of span M.
         let normals = nullspace(&images);
         let normals_of_set = nullspace(&along);
-        let c = self.location.constant;
-        let mut e = *op.translation_vector().checked_sub(&c)?.components();
-        for (i, ei) in e.iter_mut().enumerate() {
-            for (k, &ck) in c.components().iter().enumerate() {
-                *ei = ei.checked_add(ck.checked_mul(Rational::integer(w[i][k])?)?)?;
-            }
-        }
-        let e = Vector::new(e);
+        let c = &self.constant;
+        // e = (W − I)·c + w.
+        let e: [BigFraction; N] = std::array::from_fn(|i| {
+            (0..N).fold(translation[i].sub(&c[i]), |s, k| {
+                s.add(&integer(w[i][k]).mul(&c[k]))
+            })
+        });
         let periodic: Vec<usize> = (0..N).filter(|&j| lattice.periodic(j)).collect();
         let r = periodic.len();
-        // n·e for each normal, scaled by the common denominator to integers.
-        let values = normals
-            .iter()
-            .map(|n| dot(n, &e))
-            .collect::<Result<Vec<Rational>>>()?;
-        let scale = values.iter().try_fold(1_i64, |l, x| {
-            let g = crate::math::integer::gcd_i64(l, x.denom()).ok_or_else(overflow)?;
-            (l / g).checked_mul(x.denom()).ok_or_else(overflow)
-        })?;
-        // The integer relations λ₀·(−scale·n·e) + Σ λⱼ·scale·nⱼ = 0: those with λ₀ = 1 are the
-        // solutions t, those with λ₀ = 0 the lattice K.
-        let scaled = |x: i64| x.checked_mul(scale).ok_or_else(overflow);
+        // n·e for each normal, an integer where a lattice vector solves n·t = n·e.
+        let mut values: Vec<i64> = Vec::with_capacity(normals.len());
+        for n in &normals {
+            let value = dot_exact(n, &e);
+            if !value.is_integer() {
+                return Ok(Vec::new());
+            }
+            values.push(value.to_i64().ok_or_else(overflow)?);
+        }
+        // The integer relations λ₀·(−n·e) + Σ λⱼ·nⱼ = 0: those with λ₀ = 1 are the solutions t,
+        // those with λ₀ = 0 the lattice K.
         let mut rows: Vec<Vec<i64>> = vec![
             values
                 .iter()
-                .map(|v| Ok(v.checked_mul(Rational::integer(-scale)?)?.numer()))
+                .map(|v| v.checked_neg().ok_or_else(overflow))
                 .collect::<Result<_>>()?,
         ];
         for &j in &periodic {
-            rows.push(
-                normals
-                    .iter()
-                    .map(|n| scaled(n[j]))
-                    .collect::<Result<_>>()?,
-            );
+            rows.push(normals.iter().map(|n| n[j]).collect());
         }
         let form = hermite(&relations(&rows, normals.len())?, r + 1)?;
         if form.pivots.first() != Some(&0) || form.basis[0][0] != 1 {
@@ -598,37 +806,20 @@ impl<const N: usize> FixedSet<N> {
                 offsets = next;
             }
         }
-        self.flats(op, &offsets, &periodic, &normals_of_set, lattice)
-    }
-
-    /// The flats of the set fixed by an operation with the lattice translations t of `offsets`
-    /// (in the `periodic` coordinates): the points of the set, cut out by the normals
-    /// `normals_of_set`, with (I − W)·x = w − t.
-    fn flats<W: TranslationPart<N>>(
-        &self,
-        op: &SymOp<N, NonMagnetic, W>,
-        offsets: &[Vec<i64>],
-        periodic: &[usize],
-        normals_of_set: &[[i64; N]],
-        lattice: &TranslationLattice<N>,
-    ) -> Result<Vec<Self>> {
-        let w = op.linear_part().rows();
-        let c = self.location.constant;
         let mut out: Vec<Self> = Vec::new();
-        for t in offsets {
+        for t in &offsets {
+            // The points of the set, cut out by its normals, with (I − W)·x = w − t.
             let mut system: Vec<Equation<N>> = Vec::new();
-            for n in normals_of_set {
-                let value = dot(n, &c)?;
-                system.push((n.map(integer), BigFraction::of(value)));
+            for n in &normals_of_set {
+                system.push((n.map(integer), dot_exact(n, c)));
             }
             for (i, wi) in w.iter().enumerate() {
                 let row: [BigFraction; N] =
                     std::array::from_fn(|k| integer(i64::from(i == k) - wi[k]));
                 let ti = periodic.iter().position(|&j| j == i).map_or(0, |k| t[k]);
-                let value = op.translation_vector()[i].checked_sub(Rational::integer(ti)?)?;
-                system.push((row, BigFraction::of(value)));
+                system.push((row, translation[i].sub(&integer(ti))));
             }
-            let set = Self::solutions(system, lattice)?;
+            let set = Self::solutions(system, lattice, self.order)?;
             if !out.contains(&set) {
                 out.push(set);
             }
@@ -637,18 +828,20 @@ impl<const N: usize> FixedSet<N> {
     }
 
     /// The points x with a·x = t for the equations (a, t) of `system`, with all their lattice
-    /// translates.
+    /// translates, compared in `order`.
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`](crate::Error::Overflow) where the flat does not fit.
+    /// [`Error::Overflow`](crate::Error::Overflow) where a direction or a value of the least
+    /// translate does not fit.
     ///
     /// # Panics
     ///
     /// Where the equations have no solution, a fault of the caller in the crate.
-    pub(crate) fn solutions(
+    fn solutions(
         system: Vec<Equation<N>>,
         lattice: &TranslationLattice<N>,
+        order: Order,
     ) -> Result<Self> {
         let (equations, _) =
             exact::reduced(system).expect("the equations of a flat have a solution");
@@ -658,13 +851,16 @@ impl<const N: usize> FixedSet<N> {
             a[k] = row;
             b[k] = value;
         }
-        Self::new(&location(&a, &b, OPERATION)?, lattice)
+        let (linear, constant) = location_in(&a, &b, order, OPERATION)?;
+        Self::new(linear, &constant, lattice, order)
     }
+}
 
-    /// The dimension of the flat: the number of its directions.
-    pub(crate) fn dimension(&self) -> usize {
-        self.directions().len()
-    }
+/// n·x for an integer vector n and exact fractions x.
+fn dot_exact<const N: usize>(n: &[i64; N], x: &[BigFraction; N]) -> BigFraction {
+    n.iter()
+        .zip(x)
+        .fold(integer(0), |s, (&a, b)| s.add(&integer(a).mul(b)))
 }
 
 /// The orbits of the fixed sets of the site groups other than the identity, modulo the lattice:
@@ -728,15 +924,6 @@ pub(crate) fn special_sets<const N: usize, W: TranslationPart<N>>(
     Ok(out)
 }
 
-/// n·x for an integer vector n.
-fn dot<const N: usize>(n: &[i64; N], x: &Vector<Rational, N>) -> Result<Rational> {
-    n.iter()
-        .zip(x.components())
-        .try_fold(Rational::ZERO, |s, (&a, &b)| {
-            s.checked_add(Rational::integer(a)?.checked_mul(b)?)
-        })
-}
-
 /// The error of a value that does not fit.
 fn overflow() -> crate::Error {
     crate::Error::Overflow {
@@ -763,6 +950,19 @@ pub(crate) fn coset_descriptions<const N: usize>(
         for t in representatives(op.linear_part(), lattice) {
             out.push((i, shifted(op, &t)?.describe()?));
         }
+    }
+    Ok(out)
+}
+
+/// (W − I)·v for an integer vector v, with W given by its rows.
+fn minus_identity<const N: usize>(w: &[[i64; N]; N], v: &[i64; N]) -> Result<[i64; N]> {
+    let mut out = [0; N];
+    for (i, o) in out.iter_mut().enumerate() {
+        let mut sum: i128 = -i128::from(v[i]);
+        for (k, &x) in v.iter().enumerate() {
+            sum += i128::from(w[i][k]) * i128::from(x);
+        }
+        *o = i64::try_from(sum).map_err(|_| overflow())?;
     }
     Ok(out)
 }

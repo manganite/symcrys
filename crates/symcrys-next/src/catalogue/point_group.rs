@@ -323,7 +323,7 @@ mod tests;
 
 /// The kinds of the operations of a point group, (det W, tr W, time reversal), sorted: how often
 /// each combination occurs, which differs for every group of a family (`docs/conventions.md`,
-/// "Point group of a list of operations").
+/// "Groups of a list of operations").
 pub(crate) fn signature<const N: usize, T: TimeReversal>(
     operations: impl IntoIterator<Item = PointOp<N, T>>,
 ) -> Vec<(i64, i64, bool)> {

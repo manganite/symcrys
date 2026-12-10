@@ -713,7 +713,7 @@ fn identify(who: &str, ops: &Value) -> Reply {
         let found = group.point_group();
         (found.key().to_string(), found.setting().map(Setting::index))
     } else {
-        let found = group.plane_group()?;
+        let found = group.space_group()?;
         (found.key().to_string(), found.setting().map(Setting::index))
     };
     let mut v = json!({ "key": key });

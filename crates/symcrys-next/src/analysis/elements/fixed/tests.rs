@@ -1,4 +1,6 @@
-use super::{FixedSet, coset_descriptions, directions, flat, least_translate, representatives};
+use super::{
+    FixedSet, Flat, Order, coset_descriptions, directions, flat, least_translate, representatives,
+};
 use crate::analysis::AffineOperationKind;
 use crate::analysis::orbits::caller::fixing;
 use crate::catalogue::{CatalogueKey, FriezeGroup, LineGroup, PlaneGroup};
@@ -716,4 +718,61 @@ fn the_flats_of_a_fixed_set_fixed_by_an_operation_lie_in_it_and_are_fixed() {
     for (name, ops) in spaces {
         fixed_by_within_the_fixed_sets(&ops, &TranslationLattice::full(), &name);
     }
+}
+
+/// The constants of the flats that (W, w) fixes modulo ℤᴺ, met with the whole space and compared
+/// in `order`, sorted.
+fn constants_fixed_by<const N: usize>(
+    w: [[i64; N]; N],
+    translation: [(i64, i64); N],
+    order: Order,
+) -> Vec<[Rational; N]> {
+    let translation = translation.map(|(n, d)| BigFraction::of(Rational::new(n, d).unwrap()));
+    let mut constants: Vec<[Rational; N]> = Flat::whole(order)
+        .fixed_by(&Matrix::new(w), &translation, &TranslationLattice::full())
+        .unwrap()
+        .iter()
+        .map(|f| exact::to_rationals(f.constant(), "test").unwrap())
+        .collect();
+    constants.sort();
+    constants
+}
+
+#[test]
+fn a_fixed_flat_is_written_as_its_least_translate_compared_in_either_order_in_every_dimension() {
+    let r = |n, d| Rational::new(n, d).unwrap();
+    // The reflection −x + 3/5 of a line fixes 3/10 and 4/5 modulo ℤ.
+    for order in [Order::Forwards, Order::Backwards] {
+        assert_eq!(
+            constants_fixed_by([[-1]], [(3, 5)], order),
+            vec![[r(3, 10)], [r(4, 5)]]
+        );
+    }
+    // (y + 1/3, x − 1/3) fixes the line y = x − 1/3 modulo ℤ², of the points (x, x + 2/3): the
+    // least from the first coordinate on is (0, 2/3), from the last backwards (1/3, 0).
+    let swap = [[0, 1], [1, 0]];
+    assert_eq!(
+        constants_fixed_by(swap, [(1, 3), (-1, 3)], Order::Forwards),
+        vec![[r(0, 1), r(2, 3)]]
+    );
+    assert_eq!(
+        constants_fixed_by(swap, [(1, 3), (-1, 3)], Order::Backwards),
+        vec![[r(1, 3), r(0, 1)]]
+    );
+    // (y + 1/3, x − 1/3, −z) fixes these lines at z = 0 and z = 1/2.
+    let twofold = [[0, 1, 0], [1, 0, 0], [0, 0, -1]];
+    assert_eq!(
+        constants_fixed_by(twofold, [(1, 3), (-1, 3), (0, 1)], Order::Forwards),
+        vec![[r(0, 1), r(2, 3), r(0, 1)], [r(0, 1), r(2, 3), r(1, 2)]]
+    );
+    assert_eq!(
+        constants_fixed_by(twofold, [(1, 3), (-1, 3), (0, 1)], Order::Backwards),
+        vec![[r(1, 3), r(0, 1), r(0, 1)], [r(1, 3), r(0, 1), r(1, 2)]]
+    );
+    // The screw rotation (−x + 1/2, −y, z + 1/4) fixes no point.
+    let screw = [[-1, 0, 0], [0, -1, 0], [0, 0, 1]];
+    assert_eq!(
+        constants_fixed_by(screw, [(1, 2), (0, 1), (1, 4)], Order::Forwards),
+        Vec::<[Rational; 3]>::new()
+    );
 }
