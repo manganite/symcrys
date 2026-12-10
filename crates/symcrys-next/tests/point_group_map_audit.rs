@@ -1,18 +1,19 @@
-//! The point group of every plane and frieze group as the map (W, w) ↦ W (ITA 2016 § 1.3.3,
-//! pp. 28–30): its operations are those of the setting of the point group the catalogue names,
-//! in their order; each operation of the group is mapped onto its linear part; the cosets of the
-//! translations partition the operations of the group, one per operation of the point group, all
-//! of one size; and a caller's group of the same operations has the same map.
+//! The point group of every line, frieze and plane group as the map (W, w) ↦ W (ITA 2016 § 1.3.3,
+//! pp. 28–30): its operations are those of the setting of the point group the catalogue names, in
+//! their order; each operation of the group is mapped onto its linear part; the cosets of the
+//! translations partition the operations of the group, one per operation of the point group, all of
+//! one size; and a caller's group of the same operations has the same map.
 
 use symcrys_next::frieze_groups::FriezeGroup;
+use symcrys_next::line_groups::LineGroup;
 use symcrys_next::plane_groups::PlaneGroup;
 use symcrys_next::{AffineGroup, AffineOp, CatalogueKey, PointGroupMap, PointOp};
 
-fn check(
+fn check<const N: usize>(
     name: &str,
-    operations: &[AffineOp<2>],
-    map: &PointGroupMap<2>,
-    point_group: &[PointOp<2>],
+    operations: &[AffineOp<N>],
+    map: &PointGroupMap<N>,
+    point_group: &[PointOp<N>],
 ) {
     assert_eq!(map.operations(), point_group, "{name}: the point group");
     assert_eq!(
@@ -70,6 +71,24 @@ fn the_point_group_of_every_plane_group_is_its_map_onto_the_linear_parts() {
 #[test]
 fn the_point_group_of_every_frieze_group_is_its_map_onto_the_linear_parts() {
     for &group in FriezeGroup::ALL {
+        let setting = group.default_setting();
+        check(
+            &group.to_string(),
+            setting.operations(),
+            setting.point_group_map(),
+            setting.point_group().operations(),
+        );
+        assert_eq!(
+            setting.operations().len(),
+            setting.point_group().operations().len(),
+            "{group}: one operation per coset"
+        );
+    }
+}
+
+#[test]
+fn the_point_group_of_every_line_group_is_its_map_onto_the_linear_parts() {
+    for &group in LineGroup::ALL {
         let setting = group.default_setting();
         check(
             &group.to_string(),

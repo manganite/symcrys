@@ -327,17 +327,22 @@ mod tests;
 pub(crate) fn signature<const N: usize, T: TimeReversal>(
     operations: impl IntoIterator<Item = PointOp<N, T>>,
 ) -> Vec<(i64, i64, bool)> {
-    let mut kinds: Vec<_> = operations
-        .into_iter()
-        .map(|op| {
-            let w = op.linear_part();
-            (
-                w.det().expect("a point operation has determinant ±1"),
-                w.trace().expect("a point operation has a small trace"),
-                op.reverses_time(),
-            )
-        })
-        .collect();
+    signature_of(operations.into_iter().map(|op| {
+        let w = op.linear_part();
+        (
+            w.det().expect("a point operation has determinant ±1"),
+            w.trace().expect("a point operation has a small trace"),
+            op.reverses_time(),
+        )
+    }))
+}
+
+/// The [`signature`] of a group given by the kinds (det W, tr W, time reversal) of its
+/// operations, in any basis: the kinds sorted.
+pub(crate) fn signature_of(
+    kinds: impl IntoIterator<Item = (i64, i64, bool)>,
+) -> Vec<(i64, i64, bool)> {
+    let mut kinds: Vec<_> = kinds.into_iter().collect();
     kinds.sort_unstable();
     kinds
 }

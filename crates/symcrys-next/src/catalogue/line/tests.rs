@@ -99,6 +99,25 @@ fn the_point_group_of_a_line_group_is_that_of_its_symbol() {
 }
 
 #[test]
+fn both_line_groups_are_symmorphic_and_their_patterson_symmetry_is_pm() {
+    // Each operation (W, w) of p1 and pm has w = 0 (Litvin 2007, Table 1.1-1D), so both hold
+    // (W, 0); the Laue class of 1 and of m is m (−1 ≡ m on the line, ITA 2016 § 3.2.1.1), whose
+    // symmorphic group of the lattice is pm (ITA 2016 § 2.1.3.5, p. 152).
+    for &g in LineGroup::ALL {
+        let setting = g.default_setting();
+        assert!(setting.is_symmorphic(), "{g}");
+        assert!(
+            setting
+                .operations()
+                .iter()
+                .all(|op| op.translation_part() == &Vector::zero()),
+            "{g}"
+        );
+        assert_eq!(g.patterson_symmetry(), LineGroup::Pm, "{g}");
+    }
+}
+
+#[test]
 fn a_line_group_has_one_operation_per_coset_of_the_integer_translations() {
     // pm: (1|0) and (m|0); the reflection through 1/2 is (m|1) ≡ (m|0) modulo ℤ.
     let pm = LineGroup::Pm.default_setting().operations();
