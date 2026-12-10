@@ -6,8 +6,8 @@
 mod common;
 
 use common::markdown::Document;
-use symcrys_next::Setting;
 use symcrys_next::crystal_classes::{CrystalClass, LatticeAxes, UniqueAxis};
+use symcrys_next::{Setting, SettingQuery};
 
 /// An entry of the table: the short symbol and the axes.
 type Entry = (String, String);
@@ -17,12 +17,12 @@ fn setting(short: &str, axes: &str) -> Setting<CrystalClass> {
         "rhombohedral axes" => short
             .parse::<CrystalClass>()
             .unwrap()
-            .setting_with_axes(LatticeAxes::Rhombohedral)
+            .setting_with(SettingQuery::new().axes(LatticeAxes::Rhombohedral))
             .unwrap(),
         "unique axis c" => short
             .parse::<CrystalClass>()
             .unwrap()
-            .setting_with_unique_axis(UniqueAxis::C)
+            .setting_with(SettingQuery::new().unique_axis(UniqueAxis::C))
             .unwrap(),
         _ => short.parse().unwrap(),
     }

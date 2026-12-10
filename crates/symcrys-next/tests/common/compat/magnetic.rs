@@ -3,7 +3,7 @@
 //! and the crate root. The lattice, its indices and cells are those of `symcrys`.
 
 use serde_json::{Value, json};
-use symcrys_next::crystal_classes::CrystalClass;
+use symcrys_next::crystal_classes::{CrystalClass, CrystalSystem};
 use symcrys_next::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys_next::{
     CartesianGroup, CartesianOp, CatalogueKey, IntrinsicSymmetry, Lattice, Magnetic,
@@ -177,7 +177,13 @@ fn settings(g: MagneticPointGroup) -> Value {
             if let Some(u) = s.unique_axis() {
                 v["uniqueAxis"] = json!(unique_axis_name(u));
             }
-            if let Some(a) = s.axes() {
+            // The pins give the axes of a trigonal group only. The crate's reader answers the
+            // hexagonal axes of a hexagonal group as well: a reader of the API, no deviation in a
+            // computed result.
+            if let Some(a) = s
+                .axes()
+                .filter(|_| s.key().crystal_system() == CrystalSystem::Trigonal)
+            {
                 v["axes"] = json!(axes_name(a));
             }
             v

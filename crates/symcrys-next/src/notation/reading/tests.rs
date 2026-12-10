@@ -133,7 +133,12 @@ fn no_symbol_names_two_groups_or_two_settings_without_the_default() {
         panic!("the settings of one group");
     };
     assert!(matches!(
-        choose("x", g, &named),
+        crate::catalogue::chosen(
+            g,
+            "x",
+            &named,
+            crate::catalogue::point::AxesChoice::default()
+        ),
         Err(Error::Ambiguous { .. })
     ));
     let two_groups = index(vec![(PlanePointGroup::_3M, 1), (PlanePointGroup::_6, 1)]);

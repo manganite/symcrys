@@ -17,7 +17,8 @@
 //! dimension, with the same names wherever the notion is the same:
 //!
 //! - [`crystal_classes`]: the 32 crystal classes, the point groups of three dimensions, with
-//!   crystal systems, crystal families, lattice systems, the axes of a trigonal setting, the
+//!   crystal systems, crystal families, lattice systems, the axes of a trigonal or hexagonal
+//!   setting, the
 //!   kinds of crystal forms with their eigensymmetries, and the Bravais lattices, their cells and
 //!   the parameters of a cell of space;
 //! - [`magnetic_point_groups`]: the 122 magnetic point groups;
@@ -109,7 +110,9 @@ pub use tolerances::kinds::{
     Directions, EPSILON, IndexSymmetry, Metric, Operations, Points, Tolerance, ToleranceKind,
 };
 
-pub use catalogue::{AffineGroupKey, CatalogueKey, Dimension, FormTypes, PointGroupKey, Setting};
+pub use catalogue::{
+    AffineGroupKey, CatalogueKey, Dimension, FormTypes, PointGroupKey, Setting, SettingQuery,
+};
 
 pub use analysis::{
     AffineIdentified, AffineOperationDescription, AffineOperationKind, AsymmetricUnit, CrystalForm,

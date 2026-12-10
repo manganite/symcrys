@@ -10,7 +10,9 @@
 mod symbols;
 
 use super::affine_group::{self, AffineGroupKey, AffineSetting};
-use super::{Cache, CatalogueKey, PlaneCrystalSystem, PlanePointGroup, Setting, sealed, select};
+use super::{
+    Cache, CatalogueKey, PlaneCrystalSystem, PlanePointGroup, Setting, SettingQuery, sealed, select,
+};
 use crate::analysis::AsymmetricUnit;
 use crate::analysis::wyckoff::{Conventions, Letters, SetOrder, Symbol};
 use crate::error::Result;
@@ -41,6 +43,10 @@ pub enum FriezeGroup {
 }
 
 impl sealed::Key for FriezeGroup {}
+
+impl sealed::Choices for FriezeGroup {
+    type Choice = ();
+}
 
 impl sealed::Operations for FriezeGroup {
     type Operation = AffineOp<2>;
@@ -231,6 +237,16 @@ impl FriezeGroup {
     /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) for any other index.
     pub fn setting(self, index: usize) -> Result<Setting<Self>> {
         select(self.settings(), index)
+    }
+
+    /// The setting `query` selects: the one its symbol names, or the default where it names
+    /// several or the query has no symbol.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`](crate::Error::Parse) for a symbol that names no setting of the group.
+    pub fn setting_with(self, query: SettingQuery<'_, Self>) -> Result<Setting<Self>> {
+        super::setting_with(self, query)
     }
 
     /// The number of the group in Vol. E, 1 to 7.

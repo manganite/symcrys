@@ -2,6 +2,7 @@
 //! data hold what the derivations rely on.
 
 use super::*;
+use crate::SettingQuery;
 use crate::error::Error;
 
 #[test]
@@ -72,56 +73,89 @@ fn a_symbol_names_a_setting_of_its_class_among_those_with_the_criterion() {
     // −3m is the symbol of the default (hexagonal axes) and of the setting with rhombohedral
     // axes; each spelling of the overbar is read.
     for symbol in ["-3m", "−3m", "-3 m"] {
-        assert!(m.setting_named(symbol).unwrap().is_default(), "{symbol}");
+        assert!(
+            m.setting_with(SettingQuery::new().symbol(symbol))
+                .unwrap()
+                .is_default(),
+            "{symbol}"
+        );
         let r = m
-            .setting_named_with_axes(symbol, LatticeAxes::Rhombohedral)
+            .setting_with(
+                SettingQuery::new()
+                    .symbol(symbol)
+                    .axes(LatticeAxes::Rhombohedral),
+            )
             .unwrap();
         assert_eq!(r.axes(), Some(LatticeAxes::Rhombohedral), "{symbol}");
         assert_eq!(
-            m.setting_named_with_axes(symbol, LatticeAxes::Hexagonal),
+            m.setting_with(
+                SettingQuery::new()
+                    .symbol(symbol)
+                    .axes(LatticeAxes::Hexagonal)
+            ),
             Ok(m.default_setting()),
             "{symbol}"
         );
     }
     // A symbol of another class, a Schoenflies symbol, and criteria that do not apply.
-    assert!(matches!(m.setting_named("mm2"), Err(Error::Parse { .. })));
-    assert!(matches!(m.setting_named("D3d"), Err(Error::Parse { .. })));
     assert!(matches!(
-        m.setting_named_with_unique_axis("-3m", UniqueAxis::B),
+        m.setting_with(SettingQuery::new().symbol("mm2")),
+        Err(Error::Parse { .. })
+    ));
+    assert!(matches!(
+        m.setting_with(SettingQuery::new().symbol("D3d")),
+        Err(Error::Parse { .. })
+    ));
+    assert!(matches!(
+        m.setting_with(SettingQuery::new().symbol("-3m").unique_axis(UniqueAxis::B)),
         Err(Error::InvalidInput { .. })
     ));
     assert!(matches!(
-        CrystalClass::MBar3M.setting_named_with_axes("m-3m", LatticeAxes::Hexagonal),
+        CrystalClass::MBar3M.setting_with(
+            SettingQuery::new()
+                .symbol("m-3m")
+                .axes(LatticeAxes::Hexagonal)
+        ),
         Err(Error::InvalidInput { .. })
     ));
     // 3 1 2 has hexagonal axes only: no setting it names has rhombohedral axes; 6/mmm has no
     // setting with rhombohedral axes at all.
     assert_eq!(
         CrystalClass::_32
-            .setting_named_with_axes("312", LatticeAxes::Rhombohedral)
+            .setting_with(
+                SettingQuery::new()
+                    .symbol("312")
+                    .axes(LatticeAxes::Rhombohedral)
+            )
             .unwrap_err()
             .to_string(),
         "\"312\" is not the symbol of a setting of 32 with rhombohedral axes"
     );
     assert!(matches!(
-        CrystalClass::_6OverMmm.setting_named_with_axes("6/mmm", LatticeAxes::Rhombohedral),
+        CrystalClass::_6OverMmm.setting_with(
+            SettingQuery::new()
+                .symbol("6/mmm")
+                .axes(LatticeAxes::Rhombohedral)
+        ),
         Err(Error::InvalidInput { .. })
     ));
     assert_eq!(
-        m.setting_named("mm2").unwrap_err().to_string(),
+        m.setting_with(SettingQuery::new().symbol("mm2"))
+            .unwrap_err()
+            .to_string(),
         "\"mm2\" is not the symbol of a setting of -3m"
     );
     // A Shubnikov symbol that reads as another group in Hermann–Mauguin is refused, as reading
     // the class refuses it.
     assert!(matches!(
-        CrystalClass::Bar6.setting_named("6\u{305}"),
+        CrystalClass::Bar6.setting_with(SettingQuery::new().symbol("6\u{305}")),
         Err(Error::Parse { .. })
     ));
     assert!("6\u{305}".parse::<CrystalClass>().is_err());
     // 2 names its settings with unique axis b, c and a; each criterion chooses one of them.
     for axis in [UniqueAxis::A, UniqueAxis::B, UniqueAxis::C] {
         let s = CrystalClass::_2
-            .setting_named_with_unique_axis("2", axis)
+            .setting_with(SettingQuery::new().symbol("2").unique_axis(axis))
             .unwrap();
         assert_eq!(s.unique_axis(), Some(axis));
     }

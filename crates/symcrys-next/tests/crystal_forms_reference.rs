@@ -10,10 +10,10 @@ mod common;
 use std::collections::BTreeSet;
 
 use common::markdown::Document;
-use symcrys_next::Setting;
 use symcrys_next::crystal_classes::{
     CrystalClass, CrystalFormType, Eigensymmetry, LatticeAxes, UniqueAxis,
 };
+use symcrys_next::{Setting, SettingQuery};
 
 /// An entry of Table 3.2.3.2: the short symbol and the axes.
 type Entry = (String, String);
@@ -22,9 +22,11 @@ fn setting(short: &str, axes: &str) -> Setting<CrystalClass> {
     let class = || short.parse::<CrystalClass>().unwrap();
     match axes {
         "rhombohedral axes" | "rhombohedral" => class()
-            .setting_with_axes(LatticeAxes::Rhombohedral)
+            .setting_with(SettingQuery::new().axes(LatticeAxes::Rhombohedral))
             .unwrap(),
-        "unique axis c" => class().setting_with_unique_axis(UniqueAxis::C).unwrap(),
+        "unique axis c" => class()
+            .setting_with(SettingQuery::new().unique_axis(UniqueAxis::C))
+            .unwrap(),
         _ => short.parse().unwrap(),
     }
 }

@@ -2,6 +2,7 @@
 //! every black-and-white group is a valid one.
 
 use super::*;
+use crate::SettingQuery;
 use crate::error::Error;
 
 #[test]
@@ -82,12 +83,20 @@ fn a_printed_spelling_of_a_key_names_every_setting_whose_symbol_the_key_is() {
     // the grey group; each unique axis chooses one of them, as the key itself does.
     let grey: MagneticPointGroup = "2/m1'".parse().unwrap();
     for axis in [UniqueAxis::A, UniqueAxis::B, UniqueAxis::C] {
-        let by_key = grey.setting_named_with_unique_axis("2/m1'", axis).unwrap();
-        let by_spelling = grey.setting_named_with_unique_axis("21'/m", axis).unwrap();
+        let by_key = grey
+            .setting_with(SettingQuery::new().symbol("2/m1'").unique_axis(axis))
+            .unwrap();
+        let by_spelling = grey
+            .setting_with(SettingQuery::new().symbol("21'/m").unique_axis(axis))
+            .unwrap();
         assert_eq!(by_spelling, by_key, "{axis}");
         assert_eq!(by_spelling.unique_axis(), Some(axis));
     }
-    assert!(grey.setting_named("21'/m").unwrap().is_default());
+    assert!(
+        grey.setting_with(SettingQuery::new().symbol("21'/m"))
+            .unwrap()
+            .is_default()
+    );
 }
 
 #[test]
@@ -119,7 +128,11 @@ fn the_default_of_a_trigonal_group_is_also_read_by_its_symbol_with_three_positio
         }
         counted += 1;
         assert_eq!(s.symbol(), group.to_string(), "{group}");
-        assert_eq!(group.setting_named(&text), Ok(s), "{group} {text}");
+        assert_eq!(
+            group.setting_with(SettingQuery::new().symbol(&text)),
+            Ok(s),
+            "{group} {text}"
+        );
         assert_eq!(text.parse::<Setting<MagneticPointGroup>>(), Ok(s), "{text}");
     }
     // The grey and black-and-white groups of 32, 3m and -3m: 1 + 1, 1 + 1, 1 + 3.

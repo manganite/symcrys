@@ -179,7 +179,7 @@ fn every_setting_of_a_crystal_class_has_the_restrictions_of_its_row_of_table_2_1
         let restrictions = restrictions.split(" (").next().unwrap();
         let axes = match lattices {
             "hR" => Some(LatticeAxes::Rhombohedral),
-            "hP" if classes.contains(&CrystalClass::_3) => Some(LatticeAxes::Hexagonal),
+            "hP" => Some(LatticeAxes::Hexagonal),
             _ => None,
         };
         let expected = printed(restrictions, parameters);

@@ -13,7 +13,7 @@ use common::markdown::{Document, Table};
 use symcrys_next::crystal_classes::{
     BravaisLattice, CrystalClass, CrystalFamily, CrystalSystem, LatticeAxes, LatticeSystem,
 };
-use symcrys_next::{CatalogueKey, Rational};
+use symcrys_next::{CatalogueKey, Rational, SettingQuery};
 
 fn family(name: &str) -> CrystalFamily {
     match name {
@@ -229,8 +229,8 @@ fn the_rhombohedral_lattice_basis_is_the_obverse_cell_of_table_1_5_1_1() {
     let mut compared = 0;
     for &c in CrystalClass::ALL {
         let (Ok(hexagonal), Ok(rhombohedral)) = (
-            c.setting_with_axes(LatticeAxes::Hexagonal),
-            c.setting_with_axes(LatticeAxes::Rhombohedral),
+            c.setting_with(SettingQuery::new().axes(LatticeAxes::Hexagonal)),
+            c.setting_with(SettingQuery::new().axes(LatticeAxes::Rhombohedral)),
         ) else {
             continue;
         };

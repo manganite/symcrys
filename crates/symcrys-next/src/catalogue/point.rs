@@ -12,7 +12,7 @@ pub(crate) mod symbols;
 mod tensors;
 
 use super::point_group::{self, PointGroupKey, PointSetting, Properties, Requirement};
-use super::{Cache, CatalogueKey, Setting, sealed, select};
+use super::{Cache, CatalogueKey, Setting, SettingQuery, sealed, select};
 use crate::error::Result;
 use crate::group::{Group, PointLaw};
 use crate::lattice::{BravaisLattice, CoordinateChange, UniqueAxis};
@@ -97,6 +97,10 @@ pub enum CrystalClass {
 }
 
 impl sealed::Key for CrystalClass {}
+
+impl sealed::Choices for CrystalClass {
+    type Choice = AxesChoice;
+}
 
 impl CatalogueKey for CrystalClass {
     const ALL: &'static [Self] = &[
@@ -332,7 +336,9 @@ impl LatticeSystem {
     }
 }
 
-/// The axes of a setting of a trigonal class (ITA 2016 Table 3.2.3.2, pp. 752–759).
+/// The axes of a setting of a trigonal or hexagonal class: hexagonal where c is the threefold or
+/// sixfold axis, as in every setting of a hexagonal class, rhombohedral otherwise (ITA 2016 Table
+/// 3.2.3.2, pp. 752–764).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
@@ -342,6 +348,107 @@ pub enum LatticeAxes {
     Hexagonal,
     /// Rhombohedral axes.
     Rhombohedral,
+}
+
+/// The choices of a setting of a point group of three dimensions beyond its symbol, the criteria
+/// of a [`SettingQuery`] of the crystal classes and the magnetic point groups: its axes and its
+/// unique axis, as the headings of ITA 2016 Table 3.2.3.2 (pp. 745–769) name them, each optional.
+/// A query sets them by [`SettingQuery::axes`] and [`SettingQuery::unique_axis`], which exist for
+/// these two families only.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[must_use]
+pub struct AxesChoice {
+    axes: Option<LatticeAxes>,
+    unique_axis: Option<UniqueAxis>,
+}
+
+impl sealed::Choice<CrystalClass> for AxesChoice {
+    const QUALIFIERS: Option<&'static str> =
+        Some("hexagonal axes, rhombohedral axes, unique axis a, unique axis b or unique axis c");
+
+    fn refusal(self, key: CrystalClass) -> Option<&'static str> {
+        let system = key.crystal_system();
+        if self.axes.is_some()
+            && !matches!(system, CrystalSystem::Trigonal | CrystalSystem::Hexagonal)
+        {
+            Some("axes apply to the trigonal and hexagonal groups")
+        } else if self.unique_axis.is_some() && system != CrystalSystem::Monoclinic {
+            Some("a unique axis applies to the monoclinic groups")
+        } else {
+            None
+        }
+    }
+
+    fn meets(self, setting: Setting<CrystalClass>) -> bool {
+        self.axes.is_none_or(|a| setting.axes() == Some(a))
+            && self
+                .unique_axis
+                .is_none_or(|u| setting.unique_axis() == Some(u))
+    }
+
+    fn of(setting: Setting<CrystalClass>) -> Self {
+        Self {
+            axes: setting.axes(),
+            unique_axis: setting.unique_axis(),
+        }
+    }
+
+    fn text(self) -> Option<&'static str> {
+        match (self.axes, self.unique_axis) {
+            (Some(LatticeAxes::Hexagonal), None) => Some("hexagonal axes"),
+            (Some(LatticeAxes::Rhombohedral), None) => Some("rhombohedral axes"),
+            (None, Some(UniqueAxis::A)) => Some("unique axis a"),
+            (None, Some(UniqueAxis::B)) => Some("unique axis b"),
+            (None, Some(UniqueAxis::C)) => Some("unique axis c"),
+            _ => None,
+        }
+    }
+
+    fn read(qualifier: &str) -> Option<Self> {
+        let words: Vec<String> = qualifier
+            .split_whitespace()
+            .map(str::to_lowercase)
+            .collect();
+        let words: Vec<&str> = words.iter().map(String::as_str).collect();
+        let (axes, unique_axis) = match words[..] {
+            ["hexagonal", "axes"] => (Some(LatticeAxes::Hexagonal), None),
+            ["rhombohedral", "axes"] => (Some(LatticeAxes::Rhombohedral), None),
+            ["unique", "axis", "a"] => (None, Some(UniqueAxis::A)),
+            ["unique", "axis", "b"] => (None, Some(UniqueAxis::B)),
+            ["unique", "axis", "c"] => (None, Some(UniqueAxis::C)),
+            _ => return None,
+        };
+        Some(Self { axes, unique_axis })
+    }
+}
+
+/// The criteria of the point groups of three dimensions: of the crystal classes and of the
+/// magnetic point groups, whose settings have the axes and the unique axis of their settings of
+/// the class.
+impl<K: sealed::Choices<Choice = AxesChoice>> SettingQuery<'_, K> {
+    /// The query for the settings with the given axes, of a trigonal or hexagonal group: every
+    /// setting but the last of a trigonal group, and every setting of a hexagonal group, has
+    /// hexagonal axes.
+    pub fn axes(self, axes: LatticeAxes) -> Self {
+        Self {
+            choice: AxesChoice {
+                axes: Some(axes),
+                ..self.choice
+            },
+            ..self
+        }
+    }
+
+    /// The query for the settings with the given unique axis, of a monoclinic group.
+    pub fn unique_axis(self, axis: UniqueAxis) -> Self {
+        Self {
+            choice: AxesChoice {
+                unique_axis: Some(axis),
+                ..self.choice
+            },
+            ..self
+        }
+    }
 }
 
 /// What the catalogue derives for a crystal class, computed on first use.
@@ -439,169 +546,17 @@ impl CrystalClass {
         select(self.settings(), index)
     }
 
-    /// The setting with the given axes, as the headlines of ITA 2016 Table 3.2.3.2 name them
-    /// ("rhombohedral axes"): the only one, or the default where several have them (every setting
-    /// of a trigonal group but the last, and every setting of a hexagonal group, has hexagonal
-    /// axes). It chooses among all settings of the group; among those a symbol names, it is
-    /// [`setting_named_with_axes`](Self::setting_named_with_axes).
+    /// The setting `query` selects: of the settings its symbol names (every setting where it has
+    /// none), the only one with its axes and unique axis, or the default where several have them.
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`](crate::Error::InvalidInput) for a group that is neither trigonal nor
-    /// hexagonal, or that has no setting with these axes.
-    pub fn setting_with_axes(self, axes: LatticeAxes) -> Result<Setting<Self>> {
-        const OPERATION: &str = "setting with axes";
-        self.axes_apply(OPERATION)?;
-        super::meeting(
-            self.settings(),
-            |s| s.axes().unwrap_or(LatticeAxes::Hexagonal) == axes,
-            OPERATION,
-        )
-    }
-
-    /// The setting with the given unique axis, as the headlines of ITA 2016 Table 3.2.3.2 name
-    /// them ("unique axis c"). It chooses among all settings of the group; among those a symbol
-    /// names, it is [`setting_named_with_unique_axis`](Self::setting_named_with_unique_axis).
-    ///
-    /// # Errors
-    ///
-    /// [`Error::InvalidInput`](crate::Error::InvalidInput) for a group that is not monoclinic;
-    /// every monoclinic group has a setting with each unique axis.
-    pub fn setting_with_unique_axis(self, axis: UniqueAxis) -> Result<Setting<Self>> {
-        const OPERATION: &str = "setting with unique axis";
-        self.unique_axis_applies(OPERATION)?;
-        super::meeting(
-            self.settings(),
-            |s| s.unique_axis() == Some(axis),
-            OPERATION,
-        )
-    }
-
-    /// The setting of the class that `symbol` names (the key, the short or the full symbol of a
-    /// setting), read as [`Setting<CrystalClass>`](crate::Setting) reads it: a symbol several
-    /// settings share names the default.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::Parse`](crate::Error::Parse) for a symbol that names no setting of the class;
-    /// [`Error::Ambiguous`](crate::Error::Ambiguous) for a symbol of several settings without the
-    /// default.
-    pub fn setting_named(self, symbol: &str) -> Result<Setting<Self>> {
-        self.named(symbol, |_| true, "")
-    }
-
-    /// The setting of the class that `symbol` names and that has the given axes: of the settings
-    /// whose symbol it is, the only one with these axes, or the default where several have them.
-    ///
-    /// ```
-    /// use symcrys_next::crystal_classes::{CrystalClass, LatticeAxes};
-    ///
-    /// let m = CrystalClass::Bar3M;
-    /// assert!(m.setting_named("-3m")?.is_default());
-    /// let rhombohedral = m.setting_named_with_axes("−3m", LatticeAxes::Rhombohedral)?;
-    /// assert_eq!(rhombohedral.axes(), Some(LatticeAxes::Rhombohedral));
-    /// # Ok::<(), symcrys_next::Error>(())
-    /// ```
-    ///
-    /// # Errors
-    ///
-    /// As [`setting_named`](Self::setting_named) and
-    /// [`setting_with_axes`](Self::setting_with_axes);
-    /// [`Error::InvalidInput`](crate::Error::InvalidInput) where no setting of the group has these
-    /// axes; [`Error::Parse`](crate::Error::Parse) where no setting the symbol names has them.
-    pub fn setting_named_with_axes(self, symbol: &str, axes: LatticeAxes) -> Result<Setting<Self>> {
-        const OPERATION: &str = "setting named with axes";
-        self.axes_apply(OPERATION)?;
-        // Axes no setting of the group has are refused as such, not as the symbol.
-        if !self
-            .settings()
-            .iter()
-            .any(|s| s.axes().unwrap_or(LatticeAxes::Hexagonal) == axes)
-        {
-            return Err(crate::Error::InvalidInput {
-                operation: OPERATION,
-                reason: "the group has no setting with these axes",
-            });
-        }
-        let axes_name = match axes {
-            LatticeAxes::Hexagonal => "hexagonal",
-            LatticeAxes::Rhombohedral => "rhombohedral",
-        };
-        self.named(
-            symbol,
-            |s| s.axes().unwrap_or(LatticeAxes::Hexagonal) == axes,
-            &format!(" with {axes_name} axes"),
-        )
-    }
-
-    /// The setting of the class that `symbol` names and that has the given unique axis: of the
-    /// settings whose symbol it is, the only one with this unique axis, or the default where
-    /// several have it.
-    ///
-    /// # Errors
-    ///
-    /// As [`setting_named`](Self::setting_named) and
-    /// [`setting_with_unique_axis`](Self::setting_with_unique_axis);
-    /// [`Error::Parse`](crate::Error::Parse) where no setting the symbol names has this unique
-    /// axis.
-    pub fn setting_named_with_unique_axis(
-        self,
-        symbol: &str,
-        axis: UniqueAxis,
-    ) -> Result<Setting<Self>> {
-        const OPERATION: &str = "setting named with unique axis";
-        self.unique_axis_applies(OPERATION)?;
-        self.named(
-            symbol,
-            |s| s.unique_axis() == Some(axis),
-            &format!(" with unique axis {axis}"),
-        )
-    }
-
-    /// The setting among those `symbol` names that `meets`, the criterion described by `criterion`
-    /// (" with rhombohedral axes", empty for none).
-    fn named(
-        self,
-        symbol: &str,
-        meets: impl Fn(Setting<Self>) -> bool,
-        criterion: &str,
-    ) -> Result<Setting<Self>> {
-        let named = crate::notation::settings_named(symbol, self)?;
-        super::named_meeting(
-            self.settings(),
-            symbol,
-            &named,
-            meets,
-            |s| format!("{self} setting {} ({})", s.index(), s.full_symbol()),
-            format!("the symbol of a setting of {self}{criterion}"),
-        )
-    }
-
-    /// Refuses axes for a group that is neither trigonal nor hexagonal.
-    fn axes_apply(self, operation: &'static str) -> Result<()> {
-        if matches!(
-            self.crystal_system(),
-            CrystalSystem::Trigonal | CrystalSystem::Hexagonal
-        ) {
-            Ok(())
-        } else {
-            Err(crate::Error::InvalidInput {
-                operation,
-                reason: "axes apply to the trigonal and hexagonal groups",
-            })
-        }
-    }
-
-    /// Refuses a unique axis for a group that is not monoclinic.
-    fn unique_axis_applies(self, operation: &'static str) -> Result<()> {
-        if self.crystal_system() == CrystalSystem::Monoclinic {
-            Ok(())
-        } else {
-            Err(crate::Error::InvalidInput {
-                operation,
-                reason: "a unique axis applies to the monoclinic groups",
-            })
-        }
+    /// [`Error::InvalidInput`](crate::Error::InvalidInput) for axes of a class that is neither
+    /// trigonal nor hexagonal, a unique axis of a class that is not monoclinic, or axes no setting
+    /// of the class has; [`Error::Parse`](crate::Error::Parse) for a symbol that names no setting
+    /// of the class, or none with the axes and unique axis of the query.
+    pub fn setting_with(self, query: SettingQuery<'_, Self>) -> Result<Setting<Self>> {
+        super::setting_with(self, query)
     }
 
     /// The number of operations.
@@ -687,10 +642,7 @@ impl Setting<CrystalClass> {
 
     /// Whether the setting writes faces with Bravais–Miller indices: hexagonal axes.
     pub(crate) fn bravais_miller(self) -> bool {
-        matches!(
-            self.key.crystal_system(),
-            CrystalSystem::Trigonal | CrystalSystem::Hexagonal
-        ) && self.axes() != Some(LatticeAxes::Rhombohedral)
+        self.axes() == Some(LatticeAxes::Hexagonal)
     }
 
     /// The unique axis of a setting of a monoclinic class: the basis vector along the twofold
@@ -700,8 +652,8 @@ impl Setting<CrystalClass> {
         self.entry().unique_axis
     }
 
-    /// The axes of a setting of a trigonal class: hexagonal where c is the threefold axis,
-    /// rhombohedral otherwise.
+    /// The axes of a setting of a trigonal or hexagonal class: hexagonal where c is the threefold
+    /// or sixfold axis, as in every setting of a hexagonal class, rhombohedral otherwise.
     #[must_use]
     pub fn axes(self) -> Option<LatticeAxes> {
         self.entry().axes
@@ -741,7 +693,8 @@ impl ClassEntry {
                 let system = point_group::crystal_system(point.matrices(), SYSTEMS);
                 SettingEntry {
                     unique_axis: (system == CrystalSystem::Monoclinic).then(|| unique_axis(&point)),
-                    axes: (system == CrystalSystem::Trigonal).then(|| axes(&point)),
+                    axes: matches!(system, CrystalSystem::Trigonal | CrystalSystem::Hexagonal)
+                        .then(|| axes(&point)),
                     point,
                 }
             })
@@ -779,8 +732,8 @@ fn unique_axis(point: &PointSetting<3, NonMagnetic>) -> UniqueAxis {
     }
 }
 
-/// Hexagonal axes where the threefold rotations of a trigonal class keep c, rhombohedral
-/// otherwise.
+/// Hexagonal axes where the threefold rotations of a trigonal or hexagonal class keep c,
+/// rhombohedral otherwise.
 fn axes(point: &PointSetting<3, NonMagnetic>) -> LatticeAxes {
     let keeps_c = point_group::axes_of_order(point.matrices(), 3)
         .iter()
