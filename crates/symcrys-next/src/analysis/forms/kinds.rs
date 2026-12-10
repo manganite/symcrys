@@ -8,7 +8,7 @@ use std::convert::Infallible;
 use super::{FormFamily, Kind};
 use crate::analysis::wyckoff::subspaces::{SMALL, key};
 use crate::catalogue::PointGroupKey;
-use crate::catalogue::point_group::{signature_of, with_signature};
+use crate::catalogue::point_group::{signature_of_kinds, with_signature};
 use crate::group::action;
 use crate::lattice::indices::reduce_indices;
 use crate::math::normal_form::nullspace;
@@ -35,8 +35,8 @@ fn trace<const N: usize>(m: &Matrix<Rational, N>) -> Rational {
         .expect(SMALL)
 }
 
-/// The point group of the family of which the eigensymmetry `group` is a setting: the group with
-/// the [`signature`](crate::catalogue::point_group::signature) of its operations
+/// The point group of the family whose type the eigensymmetry `group` is, named by the
+/// [`signature`](crate::catalogue::point_group::signature) of its operations
 /// (`docs/conventions.md`, "Groups of a list of operations").
 ///
 /// # Panics
@@ -55,7 +55,7 @@ where
         );
         (det.numer(), trace.numer(), false)
     };
-    with_signature(&signature_of(group.iter().map(kind)))
+    with_signature(&signature_of_kinds(group.iter().map(kind)))
         .expect("an eigensymmetry of a form is a point group of its family")
 }
 

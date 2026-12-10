@@ -100,9 +100,11 @@ fn the_point_group_of_a_line_group_is_that_of_its_symbol() {
 
 #[test]
 fn both_line_groups_are_symmorphic_and_their_patterson_symmetry_is_pm() {
-    // Each operation (W, w) of p1 and pm has w = 0 (Litvin 2007, Table 1.1-1D), so both hold
-    // (W, 0); the Laue class of 1 and of m is m (−1 ≡ m on the line, ITA 2016 § 3.2.1.1), whose
-    // symmorphic group of the lattice is pm (ITA 2016 § 2.1.3.5, p. 152).
+    // Each operation (W, w) of p1 and pm has w = 0 (D. B. Litvin, Magnetic Space Groups (2007),
+    // Table 3-1D: p1 (1|0); pm (1|0), (m|0)), so both hold (W, 0). The Laue class of 1 and of m,
+    // the group with −I added (ITA 2016 § 3.2.1.1, p. 720), is m, since 1̄ ≡ m on the line
+    // (ITA 2016 § 2.1.3.16, p. 172); its symmorphic group of the lattice is pm (ITA 2016
+    // § 2.1.3.5, p. 152).
     for &g in LineGroup::ALL {
         let setting = g.default_setting();
         assert!(setting.is_symmorphic(), "{g}");

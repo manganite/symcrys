@@ -375,8 +375,9 @@ impl<K: PointGroupKey> Setting<K> {
     /// magnetic point group carries the primes of time reversal (`4'/m`), and a grey group has the
     /// entries of its class, without its `1'`, which is no position; the elements count the
     /// operations with and without time reversal alike. In the plane the positions are those after
-    /// the rotation point, and a rotation has no axis in the plane; on the line the one position
-    /// is the line, with `m` its reflection. Asked of the point groups of the catalogue: the
+    /// the rotation point, and a rotation has no axis in the plane. On the line both groups have the
+    /// one position, the direction [1] of the line (a rule of the crate, as print names none): `1`
+    /// with no element, `m` with its reflection. Asked of the point groups of the catalogue: the
     /// crystal classes, the magnetic point groups, the plane point groups and the point groups of
     /// one dimension.
     ///
