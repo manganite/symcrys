@@ -94,6 +94,12 @@ A setting is one orientation of a group in the basis of its conventional cell th
 with its index as a second handle. That a symbol several settings share names the default, and
 the order of the further settings, are the crate's.
 
+- **The text of a setting** is its full symbol and, where several settings share it, the
+  qualifier of ITA's headings: `unique axis b`, `unique axis c`, `unique axis a`, `rhombohedral
+  axes` (ITA 2006 Part 7; ITA 2016 Table 3.2.3.2, pp. 745–769), after a comma (`3, rhombohedral
+  axes`). It is read back as the same setting; a symbol without a qualifier that several settings
+  share is the default.
+
 | Groups                                   | Settings, in the order of their indices                                                       |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `2`, `m`, `2/m`                          | unique axis b, c, a                                                                           |
@@ -327,6 +333,15 @@ bounds and the default are the crate's.
 | `Metric`        | per entry of RᵀR − 1 for R = B·W·B⁻¹ ("Metric of a cell")     | 1     |                                                                                              |
 | `IndexSymmetry` | per component of a tensor, relative to its largest component  | 1     |                                                                                              |
 
+- **A caller's tolerance** is used as given, never raised to `EPSILON`: operations rounded to six
+  decimals pass at `EPSILON` and are refused at a tolerance below their rounding errors, with a
+  message that says so. A
+  fixed threshold applies only to numbers the crate made exact, its value derived from the
+  residual of their construction.
+- **Degenerate input** is refused by fixed bounds, not by a tolerance: a basis whose determinant
+  over the product of its edge lengths (V/(abc), in the plane the area over ab) is at most 10⁻⁹
+  is singular; a cell with V/(abc), in the plane sin γ, at most 10⁻⁶ is flat. These bounds are
+  the crate's: they hold whatever the unit of the lengths and their ratios.
 - **A caller's Cartesian operations** are checked for orthogonality, closed into a group within
   the tolerance, and replaced by the exact group nearest to them, which every analysis of them
   uses (site symmetry, orbits, identification, tensor forms). This treatment is the crate's:
@@ -652,12 +667,14 @@ for any of them"): the families have none, and their lattice letter is `p`.
   components of a form by other criteria, sometimes others for the same space (Λ₂₂ where the rule
   gives xxy); the space, the number of parameters and every relation between components are the
   same. A form is Cartesian, so it depends on the setting.
-- **Numbers.** An entry of a form within 10⁻⁹ of a multiple of 1/12 is that multiple, so that the
-  forms of the point groups in their settings come out exact. A pivot of a form of the catalogue
-  is at least 10⁻⁷; for a caller's operations the pivot threshold starts at ten times their
-  deviation from the group made exact (at least 10⁻⁷) and is lowered tenfold, then raised to
-  10⁻², until the pivots are as many as the invariant tensors have dimensions. These bounds are
-  the crate's.
+- **Numbers.** A form has as many parameters as the invariant tensors have dimensions, d, the
+  trace of the projection onto them, rounded. The components are taken in their order; a
+  component is a pivot where its remainder after the pivots before it lies above one threshold,
+  derived from the deviation of the operations from the group made exact (0 for the catalogue),
+  the precision of binary64, the rank and the dimension; a form whose pivots are not d is
+  refused. An entry within 10⁻⁹ of a multiple of 1/6, the least common multiple of the
+  denominators of the forms of the catalogue, is that multiple, so that the forms of the point
+  groups in their settings come out exact. These bounds are the crate's.
 - **Voigt's notation** as ITC Vol. D § 1.1.4.10 (pp. 24–27) defines it: a symmetric pair ij
   becomes α = 1 … 6 for 11, 22, 33, 23, 31, 12 (eq. (1.1.4.6)). ITC fixes the factor of the
   components α = 4, 5, 6 per quantity, 2 (the strain, d, Λ, s, Q) or 1 (the stress, e, c, p), so
