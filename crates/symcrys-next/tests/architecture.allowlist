@@ -417,7 +417,7 @@ fixed-dimension lattice/cells.rs permanent the cells of the 14 Bravais lattices 
     let mut m = [[t; 3]; 3];
     fn rhombohedral_primitive() -> Matrix<Rational, 3> {
 
-fixed-dimension lattice/indices.rs permanent the Miller–Bravais indices of the hexagonal lattices, which are of three dimensions
+fixed-dimension lattice/indices.rs permanent the Miller–Bravais indices of hexagonal axes: (hki) of the plane and (hkil) of space
     pub fn plane_to_four_indices(hkl: Hkl<3>) -> Result<[i64; 4]> {
     pub fn plane_from_four_indices(hkil: [i64; 4]) -> Result<Hkl<3>> {
     pub fn direction_to_four_indices(uvw: Uvw<3>) -> Result<[i64; 4]> {

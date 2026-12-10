@@ -13,7 +13,7 @@ use std::sync::OnceLock;
 
 use super::sites::family::CartesianFrame;
 use crate::catalogue::point_group::family::PointGroups;
-use crate::catalogue::point_group::with_signature;
+use crate::catalogue::point_group::{signature_of_kinds, with_signature};
 use crate::catalogue::sealed::Operations as _;
 use crate::catalogue::{PointGroupKey, Setting};
 use crate::error::Result;
@@ -335,8 +335,7 @@ where
             );
             kinds.push(k);
         }
-        kinds.sort_unstable();
-        let key: T::Key = with_signature(&kinds)?;
+        let key: T::Key = with_signature(&signature_of_kinds(kinds))?;
         let default = |k: T::Key| T::Key::settings_of(k)[0];
         let cartesian = |s: Setting<T::Key>| T::Key::cartesian_group_of(s).operations();
         let tolerance = self.tolerance.value();

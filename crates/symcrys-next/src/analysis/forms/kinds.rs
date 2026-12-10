@@ -6,9 +6,9 @@
 use std::convert::Infallible;
 
 use super::{FormFamily, Kind};
-use crate::analysis::classification::order_of_angle;
 use crate::analysis::wyckoff::subspaces::{SMALL, key};
 use crate::catalogue::PointGroupKey;
+use crate::catalogue::point_group::{signature_of_kinds, with_signature};
 use crate::group::action;
 use crate::lattice::indices::reduce_indices;
 use crate::math::normal_form::nullspace;
@@ -24,13 +24,6 @@ fn rational<const N: usize>(v: [i64; N]) -> Vector<Rational, N> {
     Vector::new(v.map(|x| Rational::integer(x).expect(SMALL)))
 }
 
-fn rational_matrix<const N: usize>(m: &Matrix<i64, N>) -> Matrix<Rational, N> {
-    Matrix::new(
-        m.rows()
-            .map(|row| row.map(|x| Rational::integer(x).expect(SMALL))),
-    )
-}
-
 /// h·T for a face h.
 fn image<const N: usize>(t: &Matrix<Rational, N>, h: &Vector<Rational, N>) -> Vector<Rational, N> {
     t.transpose().checked_apply(h).expect(SMALL)
@@ -42,50 +35,28 @@ fn trace<const N: usize>(m: &Matrix<Rational, N>) -> Rational {
         .expect(SMALL)
 }
 
-/// The kind of an operation of a point group: whether it is proper, and the n of n or n̄, from its
-/// determinant and trace. The rotation part ±W of an operation of odd dimension turns by θ with
-/// ±tr W = (N − 2) + 2 cos θ ([`order_of_angle`]); an improper operation of even dimension is a
-/// reflection.
-fn kind_of<const N: usize>(t: &Matrix<Rational, N>) -> (bool, u8) {
-    let trace = trace(t);
-    assert!(trace.is_integer(), "an eigensymmetry is crystallographic");
-    let proper = t.det().expect(SMALL).signum() > 0;
-    let dimension = i64::try_from(N).expect("a small dimension");
-    if !proper && N.is_multiple_of(2) {
-        // det W = −1 with eigenvalues ±1 and tr W = N − 2 only for one −1: a reflection.
+/// The point group of the family whose type the eigensymmetry `group` is, named by the
+/// [`signature`](crate::catalogue::point_group::signature) of its operations
+/// (`docs/conventions.md`, "Groups of a list of operations").
+///
+/// # Panics
+///
+/// Where the eigensymmetry is no point group of the family, a fault of the crate.
+fn group_of<G, const N: usize>(group: &[Matrix<Rational, N>]) -> G
+where
+    G: PointGroupKey<Operation = PointOp<N>>,
+{
+    let kind = |t: &Matrix<Rational, N>| {
+        let det = t.det().expect(SMALL);
+        let trace = trace(t);
         assert!(
-            trace.numer() == dimension - 2,
+            det.is_integer() && trace.is_integer(),
             "an eigensymmetry of a form is crystallographic"
         );
-        return (false, 2);
-    }
-    let rotation_trace = if proper {
-        trace.numer()
-    } else {
-        -trace.numer()
+        (det.numer(), trace.numer(), false)
     };
-    let order = order_of_angle(i128::from(rotation_trace) - i128::from(dimension - 2))
-        .expect("an eigensymmetry of a form is crystallographic");
-    (proper, order)
-}
-
-/// The kinds of the operations of a group, sorted: equal for two groups of one type.
-fn signature<const N: usize>(group: &[Matrix<Rational, N>]) -> Vec<(bool, u8)> {
-    let mut kinds: Vec<(bool, u8)> = group.iter().map(kind_of).collect();
-    kinds.sort_unstable();
-    kinds
-}
-
-/// The signature of a point group of the catalogue, by the same count.
-fn signature_of_group<K: PointGroupKey<Operation = PointOp<N>>, const N: usize>(
-    key: K,
-) -> Vec<(bool, u8)> {
-    let group: Vec<Matrix<Rational, N>> = K::settings_of(key)[0]
-        .operations()
-        .iter()
-        .map(|op| rational_matrix(op.linear_part()))
-        .collect();
-    signature(&group)
+    with_signature(&signature_of_kinds(group.iter().map(kind)))
+        .expect("an eigensymmetry of a form is a point group of its family")
 }
 
 /// The eigensymmetry of a form: every linear map T, orthogonal in the metric `metric` of the
@@ -223,13 +194,11 @@ pub(super) fn form_type<K: FormFamily<N>, const N: usize>(
     metric: &Matrix<i64, N>,
 ) -> K::Kind {
     let group = eigensymmetry(faces, metric);
-    let observed = group.as_deref().map(signature);
+    let observed = group.as_deref().map(group_of);
     let candidates: Vec<K::Kind> = <K::Kind as Kind<N>>::ALL
         .iter()
         .copied()
-        .filter(|t| {
-            t.faces() == faces.len() && t.eigensymmetry_group().map(signature_of_group) == observed
-        })
+        .filter(|t| t.faces() == faces.len() && t.eigensymmetry_group() == observed)
         .collect();
     if let [t] = candidates[..] {
         return t;
