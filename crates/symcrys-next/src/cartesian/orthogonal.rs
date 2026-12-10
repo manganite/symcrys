@@ -16,6 +16,16 @@ pub struct OrthogonalMatrix<const N: usize> {
 }
 
 impl<const N: usize> OrthogonalMatrix<N> {
+    /// The matrix, if it is orthogonal within [`EPSILON`](crate::tolerances::EPSILON), as
+    /// [`new_with`](Self::new_with) checks it.
+    ///
+    /// # Errors
+    ///
+    /// As [`new_with`](Self::new_with).
+    pub fn new(matrix: impl Into<Matrix<f64, N>>) -> Result<Self> {
+        Self::new_with(matrix, Tolerance::default())
+    }
+
     /// The matrix, if it is orthogonal within the tolerance, per entry of
     /// `MᵀM − 1`.
     ///
@@ -23,7 +33,7 @@ impl<const N: usize> OrthogonalMatrix<N> {
     ///
     /// [`Error::NotFinite`] for an entry that is not finite; [`Error::NotOrthogonal`] (with index
     /// 0) for a matrix that is not orthogonal within the tolerance.
-    pub fn new(
+    pub fn new_with(
         matrix: impl Into<Matrix<f64, N>>,
         tolerance: Tolerance<Operations>,
     ) -> Result<Self> {

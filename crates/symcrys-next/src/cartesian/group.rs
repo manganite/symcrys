@@ -136,6 +136,16 @@ impl<const N: usize, T: TimeReversal> Clone for CartesianGroup<N, T> {
 }
 
 impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
+    /// The group the operations generate, as [`new_with`](Self::new_with) makes it within
+    /// [`EPSILON`](crate::tolerances::EPSILON).
+    ///
+    /// # Errors
+    ///
+    /// As [`new_with`](Self::new_with).
+    pub fn new(operations: &[CartesianOp<N, T>]) -> Result<Self> {
+        Self::new_with(operations, Tolerance::default())
+    }
+
     /// The group the operations generate, two matrices equal where no entry differs by the
     /// tolerance or more, made exact: the identity first, then the operations of the list that are
     /// new, then products in the order they are found; where the list is the whole group already,
@@ -157,7 +167,10 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     ///
     /// Where an operation of the caller is near no element of the group made exact, a fault of
     /// the crate: the group is checked to hold each of them within the tolerance when it is made.
-    pub fn new(operations: &[CartesianOp<N, T>], tolerance: Tolerance<Operations>) -> Result<Self> {
+    pub fn new_with(
+        operations: &[CartesianOp<N, T>],
+        tolerance: Tolerance<Operations>,
+    ) -> Result<Self> {
         for (index, op) in operations.iter().enumerate() {
             check_orthogonal(op.matrix(), index, tolerance.value())?;
         }
@@ -291,7 +304,7 @@ where
     ///
     /// ```
     /// use symcrys_next::plane_point_groups::PlanePointGroup;
-    /// use symcrys_next::{CartesianGroup, CartesianOp, NonMagnetic, Tolerance};
+    /// use symcrys_next::{CartesianGroup, CartesianOp, NonMagnetic};
     ///
     /// // A fourfold rotation and a reflection across the line at 30° from x.
     /// let (c, s) = (60f64.to_radians().cos(), 60f64.to_radians().sin());
@@ -299,7 +312,7 @@ where
     ///     CartesianOp::new([[0.0, -1.0], [1.0, 0.0]], NonMagnetic)?,
     ///     CartesianOp::new([[c, s], [s, -c]], NonMagnetic)?,
     /// ];
-    /// let group = CartesianGroup::new(&ops, Tolerance::default())?;
+    /// let group = CartesianGroup::new(&ops)?;
     /// let found = group.point_group().expect("a crystallographic group");
     /// assert_eq!(found.key(), PlanePointGroup::_4Mm);
     /// // Not the orientation of a setting.

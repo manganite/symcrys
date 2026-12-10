@@ -306,7 +306,7 @@ fn cases() -> Vec<Case> {
                 ]))
                 .expect("a cell");
                 call(move || {
-                    symcrys_next::residual_operations_of(
+                    symcrys_next::residual_operations_of_with(
                         CrystalClass::MBar3M.default_setting().operations(),
                         black_box(&lattice),
                         symcrys_next::Tolerance::default(),
@@ -495,7 +495,7 @@ fn cases() -> Vec<Case> {
                     })
                     .collect();
                 call(move || {
-                    let g = symcrys_next::CartesianGroup::new(
+                    let g = symcrys_next::CartesianGroup::new_with(
                         black_box(&ops),
                         Tolerance::new(1e-4).expect("a tolerance"),
                     )
@@ -524,7 +524,7 @@ fn cases() -> Vec<Case> {
                     })
                     .collect();
                 call(move || {
-                    symcrys_next::CartesianGroup::new(
+                    symcrys_next::CartesianGroup::new_with(
                         black_box(&ops),
                         symcrys_next::Tolerance::default(),
                     )
@@ -540,13 +540,12 @@ fn cases() -> Vec<Case> {
                     CrystalClass::MBar3M
                         .default_setting()
                         .cartesian_operations(),
-                    Tolerance::default(),
                 )
                 .expect("a group");
                 let direction = Vector::new([1.0, 1.0, 0.0]);
                 call(move || {
                     group
-                        .site_symmetry(black_box(&direction), Tolerance::default())
+                        .site_symmetry(black_box(&direction))
                         .expect("a site symmetry")
                 })
             },
@@ -559,15 +558,10 @@ fn cases() -> Vec<Case> {
                     CrystalClass::MBar3M
                         .default_setting()
                         .cartesian_operations(),
-                    Tolerance::default(),
                 )
                 .expect("a group");
                 let direction = Vector::new([1.0, 1.0, 0.0]);
-                call(move || {
-                    group
-                        .orbit(black_box(&direction), Tolerance::default())
-                        .expect("an orbit")
-                })
+                call(move || group.orbit(black_box(&direction)).expect("an orbit"))
             },
         },
         Case {
@@ -754,16 +748,13 @@ fn rotation_case(k: i32) -> Box<dyn FnMut()> {
         .map(f64::from)
         .map(|n| ((1.7 * n + 0.3).sin() + 0.1 * n) * 2f64.powi(k))
         .collect();
-    let tensor = Tensor::<3>::new(spec, components, Tolerance::default()).expect("a tensor");
+    let tensor = Tensor::<3>::new(spec, components).expect("a tensor");
     let (s, c) = 0.7_f64.sin_cos();
-    let rotation = OrthogonalMatrix::new(
-        [
-            [c, -s, 0.0],
-            [s * 0.6, c * 0.6, -0.8],
-            [s * 0.8, c * 0.8, 0.6],
-        ],
-        Tolerance::default(),
-    )
+    let rotation = OrthogonalMatrix::new([
+        [c, -s, 0.0],
+        [s * 0.6, c * 0.6, -0.8],
+        [s * 0.8, c * 0.8, 0.6],
+    ])
     .expect("orthogonal");
     call(move || {
         black_box(&tensor)

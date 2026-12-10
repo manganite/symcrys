@@ -409,7 +409,7 @@ fn a_basis_is_refused_exactly_where_the_residual_operations_drop_an_operation() 
         .collect();
     for tolerance in [deviation * 0.999, deviation * 1.001, 1e-5, 1e-3] {
         let t = Tolerance::<Metric>::new(tolerance).unwrap();
-        let kept = super::super::residual_operations_of(&point_ops, &lattice, t).unwrap();
+        let kept = super::super::residual_operations_of_with(&point_ops, &lattice, t).unwrap();
         let options = WyckoffDistanceOptions::default()
             .basis(lattice)
             .tolerance(t);
@@ -646,7 +646,8 @@ fn a_frieze_basis_is_refused_exactly_where_the_residual_operations_drop_an_opera
                 0.5,
             ] {
                 let t = Tolerance::<Metric>::new(tolerance).unwrap();
-                let kept = super::super::residual_operations_of(&point_ops, &lattice, t).unwrap();
+                let kept =
+                    super::super::residual_operations_of_with(&point_ops, &lattice, t).unwrap();
                 let options = WyckoffDistanceOptions::default()
                     .basis(lattice)
                     .tolerance(t);

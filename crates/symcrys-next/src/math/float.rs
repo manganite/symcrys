@@ -905,10 +905,17 @@ impl<const N: usize> Matrix<f64, N> {
         )
     }
 
+    /// Whether every entry differs from that of `other` by less than
+    /// [`EPSILON`](crate::tolerances::EPSILON); false if an entry is not finite.
+    #[must_use]
+    pub fn approx_eq(&self, other: &Self) -> bool {
+        self.approx_eq_with(other, Tolerance::default())
+    }
+
     /// Whether every entry differs from that of `other` by less than the tolerance; false if an
     /// entry is not finite.
     #[must_use]
-    pub fn approx_eq(&self, other: &Self, tolerance: Tolerance<Operations>) -> bool {
+    pub fn approx_eq_with(&self, other: &Self, tolerance: Tolerance<Operations>) -> bool {
         self.max_deviation(other) < tolerance.value()
     }
 
@@ -1355,11 +1362,7 @@ mod tests {
         let tiny = m.map(|x| scale2(x, -340));
         assert_eq!(tiny.det(), Ok(scale2(-51.0, -1020)));
         let inv = m.inverse().unwrap();
-        assert!(
-            m.checked_mul(&inv)
-                .unwrap()
-                .approx_eq(&Matrix::identity(), Tolerance::default())
-        );
+        assert!(m.checked_mul(&inv).unwrap().approx_eq(&Matrix::identity()));
         let inv_big = m.map(|x| scale2(x, 1000)).inverse().unwrap();
         assert_eq!(inv_big, inv.map(|x| scale2(x, -1000)));
         assert!(matches!(

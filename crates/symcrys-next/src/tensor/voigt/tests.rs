@@ -46,7 +46,7 @@ fn symmetric(s: TensorSpec) -> Tensor<3> {
                 / order
         })
         .collect();
-    Tensor::<3>::new(s, t, Tolerance::default()).unwrap()
+    Tensor::<3>::new(s, t).unwrap()
 }
 
 #[test]
@@ -78,9 +78,7 @@ fn the_shape_follows_the_symmetric_pairs() {
                 _ => false,
             };
             assert!(shape, "{rank:?} {intrinsic:?} {v:?}");
-            let back =
-                Tensor::<3>::from_voigt(t.spec(), &v, &factors[..pairs], Tolerance::default())
-                    .unwrap();
+            let back = Tensor::<3>::from_voigt(t.spec(), &v, &factors[..pairs]).unwrap();
             for (a, b) in back.components().iter().zip(t.components()) {
                 // The averaged components agree up to rounding; to_voigt reads one of each class.
                 assert!((a - b).abs() < 1e-13, "{rank:?} {intrinsic:?} {a} {b}");
@@ -111,12 +109,7 @@ fn the_shape_follows_the_symmetric_pairs() {
             Err(Error::InvalidInput { .. })
         ));
         assert!(matches!(
-            Tensor::<3>::from_voigt(
-                t.spec(),
-                &Voigt::Vector([0.0; 6]),
-                &[VoigtFactor::One],
-                Tolerance::default()
-            ),
+            Tensor::<3>::from_voigt(t.spec(), &Voigt::Vector([0.0; 6]), &[VoigtFactor::One]),
             Err(Error::InvalidInput { .. })
         ));
     }
@@ -126,12 +119,7 @@ fn the_shape_follows_the_symmetric_pairs() {
 fn the_factor_multiplies_the_components_of_the_off_diagonal_pairs() {
     // Rank 2: S₄ = 2S₂₃ with the factor 2, T₄ = T₂₃ with 1 (ITC Vol. D eq. (1.1.4.6)).
     let s = spec(TensorRank::Two, IntrinsicSymmetry::SymmetricLastPair);
-    let t = Tensor::<3>::new(
-        s,
-        vec![1.0, 6.0, 5.0, 6.0, 2.0, 4.0, 5.0, 4.0, 3.0],
-        Tolerance::default(),
-    )
-    .unwrap();
+    let t = Tensor::<3>::new(s, vec![1.0, 6.0, 5.0, 6.0, 2.0, 4.0, 5.0, 4.0, 3.0]).unwrap();
     assert_eq!(
         t.to_voigt(&[VoigtFactor::Two]),
         Ok(Voigt::Vector([1.0, 2.0, 3.0, 8.0, 10.0, 12.0]))
@@ -147,7 +135,7 @@ fn the_factor_multiplies_the_components_of_the_off_diagonal_pairs() {
         c[super::super::form::index_flat::<3>(&idx)] = 1.0;
     }
     c[0] = 1.0;
-    let t = Tensor::<3>::new(r4, c, Tolerance::default()).unwrap();
+    let t = Tensor::<3>::new(r4, c).unwrap();
     let Ok(Voigt::SixBySix(m)) = t.to_voigt(&[VoigtFactor::Two, VoigtFactor::Two]) else {
         panic!("rank 4 gives 6 × 6");
     };
@@ -173,37 +161,16 @@ fn a_voigt_array_that_is_no_tensor_of_the_specification_is_refused() {
     m[0][1] = 1.0;
     let factors = [VoigtFactor::One, VoigtFactor::One];
     assert!(matches!(
-        Tensor::<3>::from_voigt(
-            exchangeable,
-            &Voigt::SixBySix(m),
-            &factors,
-            Tolerance::default()
-        ),
+        Tensor::<3>::from_voigt(exchangeable, &Voigt::SixBySix(m), &factors),
         Err(Error::NotIndexSymmetric { .. })
     ));
     m[1][0] = 1.0;
-    assert!(
-        Tensor::<3>::from_voigt(
-            exchangeable,
-            &Voigt::SixBySix(m),
-            &factors,
-            Tolerance::default()
-        )
-        .is_ok()
-    );
+    assert!(Tensor::<3>::from_voigt(exchangeable, &Voigt::SixBySix(m), &factors).is_ok());
     // Within a tolerance other than the default: m₁₀ off by a fifth of the largest entry.
     m[1][0] = 0.8;
+    assert!(Tensor::<3>::from_voigt(exchangeable, &Voigt::SixBySix(m), &factors).is_err());
     assert!(
-        Tensor::<3>::from_voigt(
-            exchangeable,
-            &Voigt::SixBySix(m),
-            &factors,
-            Tolerance::default()
-        )
-        .is_err()
-    );
-    assert!(
-        Tensor::<3>::from_voigt(
+        Tensor::<3>::from_voigt_with(
             exchangeable,
             &Voigt::SixBySix(m),
             &factors,
@@ -214,20 +181,14 @@ fn a_voigt_array_that_is_no_tensor_of_the_specification_is_refused() {
     // A shape that does not fit.
     let d = spec(TensorRank::Three, IntrinsicSymmetry::SymmetricLastPair);
     assert!(matches!(
-        Tensor::<3>::from_voigt(
-            d,
-            &Voigt::SixByThree([[0.0; 3]; 6]),
-            &[VoigtFactor::Two],
-            Tolerance::default()
-        ),
+        Tensor::<3>::from_voigt(d, &Voigt::SixByThree([[0.0; 3]; 6]), &[VoigtFactor::Two]),
         Err(Error::InvalidInput { .. })
     ));
     assert!(matches!(
         Tensor::<3>::from_voigt(
             d,
             &Voigt::ThreeBySix([[f64::NAN; 6]; 3]),
-            &[VoigtFactor::Two],
-            Tolerance::default()
+            &[VoigtFactor::Two]
         ),
         Err(Error::NotFinite { .. })
     ));
@@ -236,25 +197,12 @@ fn a_voigt_array_that_is_no_tensor_of_the_specification_is_refused() {
     let mut v = [[0.0; 6]; 3];
     v[0][3] = 2.0;
     assert!(matches!(
-        Tensor::<3>::from_voigt(
-            total,
-            &Voigt::ThreeBySix(v),
-            &[VoigtFactor::Two],
-            Tolerance::default()
-        ),
+        Tensor::<3>::from_voigt(total, &Voigt::ThreeBySix(v), &[VoigtFactor::Two]),
         Err(Error::NotIndexSymmetric { .. })
     ));
     v[1][4] = 2.0;
     v[2][5] = 2.0;
-    assert!(
-        Tensor::<3>::from_voigt(
-            total,
-            &Voigt::ThreeBySix(v),
-            &[VoigtFactor::Two],
-            Tolerance::default()
-        )
-        .is_ok()
-    );
+    assert!(Tensor::<3>::from_voigt(total, &Voigt::ThreeBySix(v), &[VoigtFactor::Two]).is_ok());
 }
 
 #[test]
@@ -263,7 +211,7 @@ fn a_component_that_cannot_be_represented_is_refused() {
     let mut c = vec![0.0; 9];
     c[5] = f64::MAX;
     c[7] = f64::MAX;
-    let t = Tensor::<3>::new(s, c, Tolerance::default()).unwrap();
+    let t = Tensor::<3>::new(s, c).unwrap();
     assert!(matches!(
         t.to_voigt(&[VoigtFactor::Two]),
         Err(Error::OutOfRange { .. })
@@ -273,22 +221,18 @@ fn a_component_that_cannot_be_represented_is_refused() {
     let tiny = f64::from_bits(1);
     let v = Voigt::Vector([0.0, 0.0, 0.0, tiny, 0.0, 0.0]);
     assert!(matches!(
-        Tensor::<3>::from_voigt(s, &v, &[VoigtFactor::Two], Tolerance::default()),
+        Tensor::<3>::from_voigt(s, &v, &[VoigtFactor::Two]),
         Err(Error::OutOfRange { .. })
     ));
     assert_eq!(
-        Tensor::<3>::from_voigt(s, &v, &[VoigtFactor::One], Tolerance::default())
-            .map(|t| t.components()[5]),
+        Tensor::<3>::from_voigt(s, &v, &[VoigtFactor::One]).map(|t| t.components()[5]),
         Ok(tiny)
     );
     // Subnormal components keep their digits through the round trip with the factor 2.
     let mut c = vec![0.0; 9];
     c[5] = f64::from_bits(6);
     c[7] = f64::from_bits(6);
-    let t = Tensor::<3>::new(s, c, Tolerance::default()).unwrap();
+    let t = Tensor::<3>::new(s, c).unwrap();
     let v = t.to_voigt(&[VoigtFactor::Two]).unwrap();
-    assert_eq!(
-        Tensor::<3>::from_voigt(s, &v, &[VoigtFactor::Two], Tolerance::default()),
-        Ok(t)
-    );
+    assert_eq!(Tensor::<3>::from_voigt(s, &v, &[VoigtFactor::Two]), Ok(t));
 }

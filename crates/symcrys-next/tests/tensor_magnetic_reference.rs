@@ -21,7 +21,7 @@ use symcrys_next::crystal_classes::{CrystalSystem, LatticeAxes};
 use symcrys_next::magnetic_point_groups::MagneticPointGroup;
 use symcrys_next::{
     CatalogueKey, IntrinsicSymmetry, MagneticTensorProperty, MagneticTensorSpec, Setting, Tensor,
-    TensorKind, TensorRank, TensorSpec, TimeParity, Tolerance, Voigt,
+    TensorKind, TensorRank, TensorSpec, TimeParity, Voigt,
 };
 
 const PIEZOMAGNETIC: &str = "references/itc/vol-d-table-1.5.7.1.md";
@@ -407,8 +407,7 @@ fn the_piezomagnetic_tensor_in_voigt_notation_has_the_printed_matrices() {
         form(o, property)
             .into_iter()
             .map(|row| {
-                let t =
-                    Tensor::<3>::new(property.spec().spec(), row, Tolerance::default()).unwrap();
+                let t = Tensor::<3>::new(property.spec().spec(), row).unwrap();
                 match t.to_voigt(factors).unwrap() {
                     Voigt::ThreeBySix(m) => m.concat(),
                     other => panic!("not 3 × 6: {other:?}"),

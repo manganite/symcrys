@@ -287,7 +287,7 @@ fn groups_are_their_operations_and_are_read_back() {
 
     let tolerance = Tolerance::new(1e-6).expect("a tolerance");
     for &class in CrystalClass::ALL {
-        let group = CartesianGroup::new(class.settings()[0].cartesian_operations(), tolerance)
+        let group = CartesianGroup::new_with(class.settings()[0].cartesian_operations(), tolerance)
             .expect("a group of the catalogue");
         let json = serde_json::to_value(&group).expect("written");
         assert_eq!(json["tolerance"], json!(1e-6));
@@ -300,22 +300,19 @@ fn groups_are_their_operations_and_are_read_back() {
     let four =
         CartesianOp::new([[0.0, -1.0], [1.0, 0.0]], symcrys_next::NonMagnetic).expect("finite");
     round_trip(&four);
-    round_trip(
-        &OrthogonalMatrix::new([[0.0, -1.0], [1.0, 0.0]], Tolerance::default())
-            .expect("orthogonal"),
-    );
-    let plane = CartesianGroup::new(&[four], Tolerance::default()).expect("a group");
+    round_trip(&OrthogonalMatrix::new([[0.0, -1.0], [1.0, 0.0]]).expect("orthogonal"));
+    let plane = CartesianGroup::new(&[four]).expect("a group");
     let json = serde_json::to_value(&plane).expect("written");
     let back: CartesianGroup<2> = serde_json::from_value(json).expect("read back");
     assert_eq!(back.operations(), plane.operations());
     round_trip(
         &four
-            .describe(Tolerance::default())
+            .describe_with(Tolerance::default())
             .expect("crystallographic"),
     );
     round_trip(
         &plane
-            .site_symmetry(&Vector::new([1.0, 0.0]), Tolerance::default())
+            .site_symmetry(&Vector::new([1.0, 0.0]))
             .expect("a direction"),
     );
     refused::<CartesianOp<2>>(
@@ -435,12 +432,8 @@ fn tensors_are_read_back_or_refused() {
         IntrinsicSymmetry::SymmetricFirstPair,
     )
     .expect("a specification");
-    let tensor = Tensor::<3>::new(
-        spec,
-        [1.0, 2.0, 3.0, 2.0, 4.0, 5.0, 3.0, 5.0, 6.0],
-        Tolerance::default(),
-    )
-    .expect("symmetric");
+    let tensor =
+        Tensor::<3>::new(spec, [1.0, 2.0, 3.0, 2.0, 4.0, 5.0, 3.0, 5.0, 6.0]).expect("symmetric");
     round_trip(&tensor);
     round_trip(&MagneticTensorSpec::new(
         spec,
@@ -516,23 +509,20 @@ fn the_results_of_the_catalogue_are_written() {
         }
     }
     for &class in CrystalClass::ALL {
-        let group = CartesianGroup::new(
-            class.settings()[0].cartesian_operations(),
-            Tolerance::default(),
-        )
-        .expect("a group");
+        let group =
+            CartesianGroup::new(class.settings()[0].cartesian_operations()).expect("a group");
         serde_json::to_value(group.point_group()).expect("written");
         for description in group.describe_operations().expect("described") {
             round_trip(&description);
         }
         round_trip(
             &group
-                .site_symmetry(&Vector::new([0.3, 0.5, 0.8]), Tolerance::default())
+                .site_symmetry(&Vector::new([0.3, 0.5, 0.8]))
                 .expect("a direction"),
         );
         round_trip(
             &group
-                .orbit(&Vector::new([0.3, 0.5, 0.8]), Tolerance::default())
+                .orbit(&Vector::new([0.3, 0.5, 0.8]))
                 .expect("a direction"),
         );
     }
@@ -622,14 +612,11 @@ fn a_tensor_is_read_by_its_form_and_every_tensor_the_crate_holds_is_read_back() 
     )
     .expect("a specification");
     let c = std::f64::consts::FRAC_1_SQRT_2;
-    let turn = OrthogonalMatrix::new(
-        [[c, -c, 0.0], [c, c, 0.0], [0.0, 0.0, 1.0]],
-        Tolerance::default(),
-    )
-    .expect("a rotation");
+    let turn =
+        OrthogonalMatrix::new([[c, -c, 0.0], [c, c, 0.0], [0.0, 0.0, 1.0]]).expect("a rotation");
     // Made at the tolerance 0.995 with a deviation of 0.99 of the largest component, the tensor
     // turned by 45° about z has one of 1.96.
-    let tensor = Tensor::<3>::new(
+    let tensor = Tensor::<3>::new_with(
         spec,
         [0.0, 1.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0],
         Tolerance::new(0.995).expect("valid"),
@@ -649,7 +636,7 @@ fn a_tensor_is_read_by_its_form_and_every_tensor_the_crate_holds_is_read_back() 
 #[test]
 fn an_orthogonal_matrix_is_read_at_the_largest_tolerance_of_operations() {
     round_trip(
-        &OrthogonalMatrix::new(
+        &OrthogonalMatrix::new_with(
             [[1.0001, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
             Tolerance::new(1e-3).expect("valid"),
         )

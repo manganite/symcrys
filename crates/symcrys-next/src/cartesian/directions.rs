@@ -121,6 +121,16 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         Ok(())
     }
 
+    /// The site symmetry of a Cartesian direction within [`EPSILON`](crate::tolerances::EPSILON), as
+    /// [`site_symmetry_with`](Self::site_symmetry_with) decides it.
+    ///
+    /// # Errors
+    ///
+    /// As [`site_symmetry_with`](Self::site_symmetry_with).
+    pub fn site_symmetry(&self, direction: &Vector<f64, N>) -> Result<CartesianSiteSymmetry<N>> {
+        self.site_symmetry_with(direction, Tolerance::default())
+    }
+
     /// The site symmetry of a Cartesian direction (any non-zero vector, a face normal): of the
     /// symmetry elements of the group made exact (the whole space, a mirror plane, a rotation axis)
     /// whose distance ‖v − Pv‖ to the unit vector v is below the tolerance, the one fixed by the
@@ -136,7 +146,7 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     /// [`Error::ZeroVector`] and [`Error::NotFinite`] for such a direction;
     /// [`Error::ToleranceBelowDeviation`] for a tolerance below the deviation of the caller's
     /// operations from the group made exact.
-    pub fn site_symmetry(
+    pub fn site_symmetry_with(
         &self,
         direction: &Vector<f64, N>,
         tolerance: Tolerance<Directions>,
@@ -190,6 +200,16 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         }
     }
 
+    /// The orbit of a Cartesian direction within [`EPSILON`](crate::tolerances::EPSILON), as
+    /// [`orbit_with`](Self::orbit_with) forms it.
+    ///
+    /// # Errors
+    ///
+    /// As [`orbit_with`](Self::orbit_with).
+    pub fn orbit(&self, direction: &Vector<f64, N>) -> Result<Vec<CartesianOrbitEntry<N>>> {
+        self.orbit_with(direction, Tolerance::default())
+    }
+
     /// The orbit of a Cartesian direction: one image per left coset g·H of its site symmetry H
     /// ([`site_symmetry`](Self::site_symmetry) with the same tolerance), in the order in which the
     /// elements reach them, each the direction set onto the element of H and turned by g, with the
@@ -197,13 +217,13 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     ///
     /// # Errors
     ///
-    /// As [`site_symmetry`](Self::site_symmetry).
+    /// As [`site_symmetry_with`](Self::site_symmetry_with).
     ///
     /// # Panics
     ///
     /// Where a product of the group made exact is not in it, a fault of the crate: the group is
     /// checked closed to 10⁻⁹ when it is made.
-    pub fn orbit(
+    pub fn orbit_with(
         &self,
         direction: &Vector<f64, N>,
         tolerance: Tolerance<Directions>,

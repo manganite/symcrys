@@ -15,7 +15,7 @@ use symcrys_next::{
     Setting, SiteSymmetry, SymbolicIndices, SymmetryPosition, Tensor, TensorForm, TensorKind,
     TensorProperty, TensorRank, TensorSpec, Tolerance, Uvw, Vector, Voigt, VoigtFactor,
     WyckoffPosition, direction_from_four_indices, direction_to_four_indices,
-    plane_from_four_indices, plane_to_four_indices, reduce_indices, residual_operations_of,
+    plane_from_four_indices, plane_to_four_indices, reduce_indices, residual_operations_of_with,
     zone_axis,
 };
 
@@ -414,7 +414,7 @@ fn site_symmetry(k: &Value, input: &Value, options: &Value) -> Reply {
             l.face_normal(float(h.0)?)?.components(),
         ),
         DirectionInput::Cartesian(v) => {
-            let c = s.cartesian_group().site_symmetry(&Vector::new(v), t)?;
+            let c = s.cartesian_group().site_symmetry_with(&Vector::new(v), t)?;
             json!({
                 "operations": c.operations,
                 "direction": c.direction.components(),
@@ -533,7 +533,7 @@ fn describe_operations_of(ops: &Value, options: &Value) -> Reply {
     let t = tolerance(options)?;
     super::cartesian_operations(ops)?
         .iter()
-        .map(|op| Ok(cartesian_description(&op.describe(t)?)))
+        .map(|op| Ok(cartesian_description(&op.describe_with(t)?)))
         .collect()
 }
 
@@ -541,7 +541,7 @@ fn describe_operations_of(ops: &Value, options: &Value) -> Reply {
 fn site_symmetry_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
     let t: Tolerance<Directions> = tolerance(options)?;
     let g = super::directions_group(&super::cartesian_operations(ops)?, options)?;
-    let s = g.site_symmetry(&Vector::new(numbers(direction)?), t)?;
+    let s = g.site_symmetry_with(&Vector::new(numbers(direction)?), t)?;
     Ok(json!({
         "operations": s.operations,
         "direction": s.direction.components(),
@@ -553,7 +553,7 @@ fn site_symmetry_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
 fn orbit_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
     let t: Tolerance<Directions> = tolerance(options)?;
     let g = super::directions_group(&super::cartesian_operations(ops)?, options)?;
-    let orbit = g.orbit(&Vector::new(numbers(direction)?), t)?;
+    let orbit = g.orbit_with(&Vector::new(numbers(direction)?), t)?;
     Ok(orbit
         .iter()
         .map(|e| json!({ "direction": e.image.components(), "operations": e.operations }))
@@ -573,7 +573,7 @@ fn residual_operations(ops: &Value, basis: &Value, options: &Value) -> Reply {
         })
         .collect::<Result<Vec<PointOp<3>>, Answer>>()?;
     let lattice = Lattice::new(matrix::<3>(basis)?)?;
-    let indices = residual_operations_of(&operations, &lattice, tolerance)?;
+    let indices = residual_operations_of_with(&operations, &lattice, tolerance)?;
     Ok(json!({
         "operations": indices.iter().map(|&i| records[i].clone()).collect::<Vec<_>>(),
         "indices": indices,
@@ -684,12 +684,15 @@ pub(super) fn tensor(v: &Value, spec: TensorSpec) -> Result<Tensor<3>, Answer> {
         .iter()
         .map(number)
         .collect::<Result<Vec<f64>, Answer>>()?;
-    Ok(Tensor::<3>::new(spec, components, Tolerance::default())?)
+    Ok(Tensor::<3>::new(spec, components)?)
 }
 
 /// A rotation, orthogonal within the tolerance of the options.
 pub(super) fn rotation(v: &Value, options: &Value) -> Result<OrthogonalMatrix<3>, Answer> {
-    Ok(OrthogonalMatrix::new(matrix::<3>(v)?, tolerance(options)?)?)
+    Ok(OrthogonalMatrix::new_with(
+        matrix::<3>(v)?,
+        tolerance(options)?,
+    )?)
 }
 
 fn rotate_tensor(t: &Value, r: &Value, s: &Value, options: &Value) -> Reply {
@@ -773,7 +776,7 @@ pub(super) fn voigt(v: &Value) -> Result<Voigt, Answer> {
 
 fn to_voigt(t: &Value, s: &Value, options: &Value) -> Reply {
     let spec = spec(s)?;
-    let t = Tensor::<3>::new(
+    let t = Tensor::<3>::new_with(
         spec,
         list(t)?
             .iter()
@@ -785,7 +788,7 @@ fn to_voigt(t: &Value, s: &Value, options: &Value) -> Reply {
 }
 
 fn from_voigt(v: &Value, s: &Value, options: &Value) -> Reply {
-    let t = Tensor::<3>::from_voigt(
+    let t = Tensor::<3>::from_voigt_with(
         spec(s)?,
         &voigt(v)?,
         &factors(options)?,

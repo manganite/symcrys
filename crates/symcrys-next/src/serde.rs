@@ -478,7 +478,7 @@ impl<'de, const N: usize, T: TimeReversal> Deserialize<'de> for CartesianGroup<N
             tolerance: Tolerance<Operations>,
         }
         let raw = Raw::<N, T>::deserialize(deserializer)?;
-        Self::new(&raw.operations, raw.tolerance).map_err(de::Error::custom)
+        Self::new_with(&raw.operations, raw.tolerance).map_err(de::Error::custom)
     }
 }
 
@@ -491,7 +491,7 @@ impl<const N: usize> Serialize for OrthogonalMatrix<N> {
 impl<'de, const N: usize> Deserialize<'de> for OrthogonalMatrix<N> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let matrix = Matrix::<f64, N>::deserialize(deserializer)?;
-        Self::new(matrix, Tolerance::widest()).map_err(de::Error::custom)
+        Self::new_with(matrix, Tolerance::widest()).map_err(de::Error::custom)
     }
 }
 

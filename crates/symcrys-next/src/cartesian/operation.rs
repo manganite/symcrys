@@ -54,6 +54,16 @@ impl<const N: usize, T: TimeReversal> CartesianOp<N, T> {
         reverses(self.time_reversal)
     }
 
+    /// The operation described as [`describe_with`](Self::describe_with) describes it within
+    /// [`EPSILON`](crate::tolerances::EPSILON).
+    ///
+    /// # Errors
+    ///
+    /// As [`describe_with`](Self::describe_with).
+    pub fn describe(&self) -> Result<CartesianOperationDescription<N>> {
+        self.describe_with(Tolerance::default())
+    }
+
     /// The operation described as ITA names it: kind, n, the axis (rotation or rotoinversion axis,
     /// mirror normal) as a Cartesian unit vector whose first component of magnitude at least the
     /// tolerance, in the order x, y, z, is positive, and for n ≥ 3 the sense
@@ -71,7 +81,7 @@ impl<const N: usize, T: TimeReversal> CartesianOp<N, T> {
     /// sum of N entries. The operation is compared with one computed in `f64`, which carries
     /// rounding up to `f64::EPSILON` per entry (√3/2, 1/√2), so a tolerance below about 10⁻¹⁶ is
     /// too small even for an exact operation.
-    pub fn describe(
+    pub fn describe_with(
         &self,
         tolerance: Tolerance<Operations>,
     ) -> Result<CartesianOperationDescription<N>> {
