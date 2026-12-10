@@ -238,7 +238,8 @@ pub(crate) trait DescriptionFamily<const N: usize>: PointGroupKey {
 }
 
 /// What is described of a setting of a point group: its operations, its symmetry directions by
-/// position with the elements along each, and, once asked, its symmetry elements.
+/// position with the elements along each, and, once asked, its symmetry elements, each through
+/// the origin (filled for a family without time reversal only).
 pub(crate) struct SettingDescriptions<const N: usize> {
     operations: Box<[OperationDescription<N>]>,
     positions: Box<[SymmetryPosition<N>]>,
@@ -279,8 +280,8 @@ where
 pub(crate) mod family {
     use std::sync::OnceLock;
 
+    use super::SymmetryElement;
     use super::{DescriptionFamily, OperationDescription, SymmetryPosition, setting_descriptions};
-    use crate::analysis::SymmetryElement;
     use crate::catalogue::{PointGroupKey, Setting};
     use crate::notation::symbols::SymbolFamily;
     use crate::op::{PointOp, TimeReversal};
@@ -309,8 +310,10 @@ pub(crate) mod family {
     }
 
     /// The families of point groups whose operations are described along their symmetry
-    /// directions in dimension N: the crystal classes, the magnetic point groups and the plane
-    /// point groups.
+    /// directions in dimension N: the crystal classes, the magnetic point groups, the plane point
+    /// groups and the point groups of the line. What is described of a setting is kept with it:
+    /// the descriptions of its operations, its symmetry directions and, for a family without time
+    /// reversal, its symmetry elements.
     pub trait Described<const N: usize>: PointGroupKey {
         /// The descriptions of the operations of a setting.
         fn descriptions_of(setting: Setting<Self>) -> &'static [OperationDescription<N>];
@@ -318,7 +321,9 @@ pub(crate) mod family {
         /// The symmetry directions of a setting by position, with the elements along each.
         fn symmetry_positions_of(setting: Setting<Self>) -> &'static [SymmetryPosition<N>];
 
-        /// The place of the symmetry elements of a setting, filled once they are asked for.
+        /// The place of the symmetry elements of a setting, filled by
+        /// [`Setting::symmetry_elements`] once they are asked for, for a family without time
+        /// reversal only; that of a magnetic point group stays empty.
         fn symmetry_elements_cell_of(
             setting: Setting<Self>,
         ) -> &'static OnceLock<Box<[SymmetryElement<N>]>>;

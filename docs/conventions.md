@@ -238,7 +238,12 @@ the order of the further settings, are the crate's.
 
 ITA 2016 § 1.2.3, Table 1.2.3.1, pp. 20–21; as ITA draws them for the plane groups (Chapter 2.2,
 pp. 176–192) and prints them for the space groups (ITA 2006, Part 7, "Symmetry operations"), and
-as ITC Vol. E prints them for the frieze groups (Part 2, pp. 32–38).
+as ITC Vol. E prints them for the frieze groups (Part 2, pp. 32–38). One rule for every rank of
+the lattice, the point groups (rank 0, the lattice {0}) included: a point group has each element
+once, through the origin, without a screw or glide vector, a rotoinversion axis with its inversion
+point at the origin; for the crystal classes these are the elements of the operations ITA prints
+for the symmorphic space groups with a primitive lattice, all through the origin (ITA 2006,
+Part 7, "Symmetry operations").
 
 - **The element** of an operation other than 1 and a translation is its location (see "Locations
   of operations with translations"), reduced by its intrinsic translation, with its element set: a

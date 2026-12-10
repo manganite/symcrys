@@ -1361,7 +1361,6 @@ fn by_definition<const N: usize>(
 /// through the origin.
 fn defined<const N: usize>(name: &str, linear: &[Matrix<i64, N>], elements: &[SymmetryElement<N>]) {
     let expected = by_definition(linear);
-    assert_eq!(elements.len(), expected.len(), "{name}: {elements:?}");
     for e in elements {
         assert!(e.location.constant.is_zero(), "{name}: {e:?}");
         assert!(
@@ -1374,13 +1373,28 @@ fn defined<const N: usize>(name: &str, linear: &[Matrix<i64, N>], elements: &[Sy
             "{name}: {e:?}"
         );
         assert!(e.intrinsic_translation.is_none(), "{name}: {e:?}");
-        let found = expected
-            .iter()
-            .filter(|(k, n, at)| {
+    }
+    matched(name, &expected, elements);
+}
+
+/// Each element is one of the expected (kind, n, directions of the location), each of these once.
+fn matched<const N: usize>(
+    name: &str,
+    expected: &[(SymmetryElementKind, u8, Vec<[i64; N]>)],
+    elements: &[SymmetryElement<N>],
+) {
+    assert_eq!(elements.len(), expected.len(), "{name}: {elements:?}");
+    let mut used = vec![false; expected.len()];
+    for e in elements {
+        let found: Vec<usize> = (0..expected.len())
+            .filter(|&i| {
+                let (k, n, at) = &expected[i];
                 *k == e.kind && *n == e.n && same_span(at, &directions(&e.location))
             })
-            .count();
-        assert_eq!(found, 1, "{name}: {e:?}");
+            .collect();
+        assert_eq!(found.len(), 1, "{name}: {e:?}");
+        assert!(!used[found[0]], "{name}: {e:?} twice");
+        used[found[0]] = true;
     }
 }
 
@@ -1465,4 +1479,95 @@ fn a_point_group_has_the_symmetry_elements_through_the_origin_of_its_symmorphic_
     // c2mm, p4, p4mm, p3, p3m1, p31m, p6 and p6mm of the plane groups (ITA 2016 § 2.2,
     // pp. 176–192).
     assert_eq!((line, frieze, plane), (2, 5, 13));
+}
+
+/// The general positions of the crystal classes, ITA 2016 Table 3.2.3.2, pp. 745–769.
+const GENERAL_POSITIONS: &str =
+    include_str!("../../../../../references/itc/vol-a-table-3.2.3.2-general-positions.md");
+
+/// The symmetry operations of the symmorphic space groups with a primitive lattice, one for each
+/// setting of a crystal class, all through the origin (ITA 2006, Part 7).
+const SYMMETRY_OPERATIONS: &str =
+    include_str!("../../../../../references/itc/vol-a-2006-symmetry-operations.md");
+
+/// The symmetry elements of the printed operations (other than 1) of one entry: a rotation axis
+/// named after the highest n about it, a rotoinversion axis n̄ for each n, a mirror, a centre,
+/// each with the directions of its printed location; their locations pass through the origin.
+fn printed_elements(block: &str) -> Vec<(SymmetryElementKind, u8, Vec<[i64; 3]>)> {
+    use SymmetryElementKind as E;
+    let mut found: Vec<(E, u8, Vec<[i64; 3]>)> = Vec::new();
+    for line in block.lines().filter(|l| l.starts_with('(')) {
+        let body = line.split_once(") ").unwrap().1;
+        let Some((symbol, rest)) = body.split_once(' ') else {
+            assert_eq!(body, "1");
+            continue;
+        };
+        let (location, point) = match rest.split_once("; ") {
+            Some((l, p)) => (l, Some(p)),
+            None => (rest, None),
+        };
+        let location: Coordinates<3> = location.parse().unwrap();
+        assert!(location.constant.is_zero(), "{line}");
+        assert!(point.is_none_or(|p| p == "0,0,0"), "{line}");
+        let symbol = symbol.trim_end_matches(['+', '-']);
+        let (kind, n) = match symbol {
+            "m" => (E::Mirror, 2),
+            "-1" => (E::Centre, 1),
+            _ => match symbol.strip_prefix('-') {
+                Some(n) => (E::Rotoinversion, n.parse().unwrap()),
+                None => (E::Rotation, symbol.parse().unwrap()),
+            },
+        };
+        let at = directions(&location);
+        let known = found.iter_mut().find(|(k, m, e)| {
+            *k == kind && same_span(e, &at) && (kind != E::Rotoinversion || *m == n)
+        });
+        match known {
+            Some(known) => known.1 = known.1.max(n),
+            None => found.push((kind, n, at)),
+        }
+    }
+    found
+}
+
+#[test]
+fn the_symmetry_elements_of_the_crystal_classes_are_those_of_the_printed_operations() {
+    let mut entries = 0;
+    for row in GENERAL_POSITIONS
+        .lines()
+        .filter(|l| l.starts_with("| ") && !l.starts_with("| Short"))
+    {
+        let cells: Vec<&str> = row.trim_matches('|').split('|').map(str::trim).collect();
+        let (short, axes) = (cells[0], cells[1]);
+        let linear: Vec<Matrix<i64, 3>> = cells[4]
+            .split_whitespace()
+            .map(|t| t.parse::<Coordinates<3>>().unwrap().linear)
+            .collect();
+        let setting = CrystalClass::ALL
+            .iter()
+            .flat_map(|g| g.settings())
+            .find(|s| {
+                s.operations().len() == linear.len()
+                    && s.operations()
+                        .iter()
+                        .all(|op| linear.contains(op.linear_part()))
+            })
+            .unwrap_or_else(|| panic!("no setting of {short} {axes}"));
+        let heading = match axes {
+            "" | "hexagonal axes" => format!("## {short} — "),
+            _ => format!("## {short}, {axes} — "),
+        };
+        let start = SYMMETRY_OPERATIONS
+            .find(&heading)
+            .unwrap_or_else(|| panic!("no entry {heading}"));
+        let block = &SYMMETRY_OPERATIONS[start + heading.len()..];
+        let block = &block[..block.find("\n## ").unwrap_or(block.len())];
+        matched(
+            &format!("{short} {axes}"),
+            &printed_elements(block),
+            setting.symmetry_elements(),
+        );
+        entries += 1;
+    }
+    assert_eq!(entries, 45);
 }

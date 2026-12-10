@@ -72,10 +72,10 @@ pub struct SymmetryElement<const N: usize> {
     /// The n of the defining operation: of a rotation point or axis the highest n of a rotation
     /// about it, of a rotoinversion axis the n of n̄, 2 for a mirror or glide, 1 for a centre.
     pub n: u8,
-    /// The geometric element, written as
-    /// [`AffineOperationDescription::location`](crate::analysis::AffineOperationDescription::location)
-    /// writes the location of an operation (`1/4,y`, `x+1/2,-x`, `0,0,z`): a point, a line or a plane, with
-    /// as many directions as it has; for a rotoinversion its axis.
+    /// The geometric element, written as [`location`](crate::AffineOperationDescription::location)
+    /// of an [`AffineOperationDescription`](crate::AffineOperationDescription) writes the location
+    /// of an operation (`1/4,y`, `x+1/2,-x`, `0,0,z`): a point, a line or a plane, with as many
+    /// directions as it has; for a rotoinversion its axis.
     pub location: Coordinates<N>,
     /// The axis of the defining operation as the setting describes it
     /// ([`OperationDescription::axis`]): the normal of a mirror or glide, the axis of a rotation
@@ -901,6 +901,7 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     ///
     /// Where an operation of the catalogue is not described, a fault of the crate: its operations
     /// are small exact data.
+    #[must_use]
     pub fn symmetry_elements(self) -> &'static [ElementOf<K>]
     where
         K::Operation: family::Elements<K>,
@@ -911,7 +912,7 @@ impl<K: CatalogueKey + Operations> Setting<K> {
 
 impl<K: AffineGroupKey> Setting<K> {
     /// The lattice and the centring translations.
-    pub(crate) fn lattice_and_centring<const N: usize>(
+    fn lattice_and_centring<const N: usize>(
         self,
     ) -> (&'static TranslationLattice<N>, Vec<Vector<Rational, N>>)
     where
