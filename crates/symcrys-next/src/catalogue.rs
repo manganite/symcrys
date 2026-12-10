@@ -27,7 +27,9 @@ pub use frieze::FriezeGroup;
 pub use line::{LineGroup, LinePointGroup};
 pub use magnetic_point::{BlackWhitePointGroup, MagneticPointGroup};
 pub use plane::{PlaneCrystalSystem, PlaneGroup, PlanePointGroup};
-pub use point::{CrystalClass, CrystalFamily, CrystalSystem, LatticeAxes, LatticeSystem};
+pub use point::{
+    AxesChoice, CrystalClass, CrystalFamily, CrystalSystem, LatticeAxes, LatticeSystem,
+};
 pub use point_group::PointGroupKey;
 
 use crate::error::{Error, Result};
@@ -64,8 +66,8 @@ pub(crate) mod sealed {
     /// apart.
     pub trait Choice<K>: Copy + Default + std::fmt::Debug + Eq + std::hash::Hash + 'static {
         /// The qualifiers the family reads after the symbol of a setting, for the message of an
-        /// error.
-        const QUALIFIERS: &'static str;
+        /// error; none for a family whose settings their symbols tell apart.
+        const QUALIFIERS: Option<&'static str>;
 
         /// Why no setting of `key` meets the choice, where one of its criteria does not apply to
         /// the group.
@@ -92,7 +94,7 @@ pub(crate) mod sealed {
     }
 
     impl<K> Choice<K> for () {
-        const QUALIFIERS: &'static str = "none, the symbols of the settings tell them apart";
+        const QUALIFIERS: Option<&'static str> = None;
 
         fn refusal(self, _: K) -> Option<&'static str> {
             None
@@ -277,7 +279,9 @@ impl<'a, K: sealed::Choices> SettingQuery<'a, K> {
     }
 
     /// The query for the settings `symbol` names: the key, the short or the full symbol of a
-    /// setting, read as [`Setting`] reads it.
+    /// setting, without a qualifier, as [`Setting`] reads it; the qualifier of the text of a
+    /// setting (`rhombohedral axes`) is a choice of the query, and the whole text is read by
+    /// [`str::parse`].
     pub fn symbol(self, symbol: &'a str) -> Self {
         Self {
             symbol: Some(symbol),
@@ -292,7 +296,8 @@ impl<'a, K: sealed::Choices> SettingQuery<'a, K> {
 ///
 /// [`Error::InvalidInput`] for a choice that does not apply to the group or that no setting of it
 /// meets; [`Error::Parse`] and [`Error::Ambiguous`] as [`chosen`] for the settings the symbol
-/// names, and [`Error::Parse`] for a symbol of no setting of the group.
+/// names (all settings, as the key names them, without a symbol), and [`Error::Parse`] for a
+/// symbol of no setting of the group.
 pub(crate) fn setting_with<K: ReadingFamily>(
     key: K,
     query: SettingQuery<'_, K>,
@@ -314,28 +319,16 @@ pub(crate) fn setting_with<K: ReadingFamily>(
         });
     }
     if let Some(symbol) = query.symbol {
-        return chosen(
+        chosen(
             key,
             symbol,
             &crate::notation::settings_named(symbol, key)?,
             choice,
-        );
-    }
-    let met: Vec<Setting<K>> = settings
-        .iter()
-        .copied()
-        .filter(|&s| choice.meets(s))
-        .collect();
-    if let [s] = met[..] {
-        Ok(s)
+        )
     } else {
-        met.iter()
-            .copied()
-            .find(|s| s.is_default())
-            .ok_or(Error::InvalidInput {
-                operation: OPERATION,
-                reason: "several settings meet the choice and none is the default; give the index",
-            })
+        // Without a symbol, the query chooses among all settings, as the key names them.
+        let all: Vec<usize> = settings.iter().map(|s| s.index()).collect();
+        chosen(key, &key.to_string(), &all, choice)
     }
 }
 

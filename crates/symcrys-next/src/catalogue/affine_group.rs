@@ -3,7 +3,7 @@
 //! construction of a group from its lattice of translations, its centring translations and its
 //! selected generators (W, w), the data of its family.
 
-use super::point_group::{PointGroupKey, same_set, setting_with, with_centre};
+use super::point_group::{PointGroupKey, same_set, setting_of_matrices, with_centre};
 use super::{CatalogueKey, Setting};
 use crate::analysis::wyckoff::{Conventions, WyckoffPosition};
 use crate::analysis::{AffineOperationDescription, AsymmetricUnit, SymmetryElement};
@@ -108,7 +108,7 @@ impl<K: AffineGroupKey> Setting<K> {
             .iter()
             .map(|op| *op.linear_part())
             .collect();
-        setting_with(&linear).expect(
+        setting_of_matrices(&linear).expect(
             "the linear parts of a group with translations of the catalogue are a point group of \
              its family in a setting",
         )

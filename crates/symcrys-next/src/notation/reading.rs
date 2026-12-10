@@ -392,11 +392,13 @@ fn read_setting<K: ReadingFamily>(text: &str) -> Result<Setting<K>> {
             symbol,
             K::Choice::read(qualifier).ok_or_else(|| Error::Parse {
                 input: text.to_string(),
-                expected: format!(
-                    "a symbol, and after a comma a qualifier of the family: {}",
-                    K::Choice::QUALIFIERS
-                )
-                .into(),
+                expected: match K::Choice::QUALIFIERS {
+                    Some(qualifiers) => format!(
+                        "a symbol, and after a comma a qualifier of the family: {qualifiers}"
+                    )
+                    .into(),
+                    None => "the symbol of a setting, without a qualifier, which the family does not have".into(),
+                },
             })?,
         ),
     };

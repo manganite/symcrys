@@ -226,14 +226,16 @@ where
     let laue = with_centre(&linear_parts(
         K::operations_of(default).iter().map(|op| *op.linear_part()),
     ));
-    setting_with::<N, K>(&laue)
+    setting_of_matrices::<N, K>(&laue)
         .expect("a family holds the Laue class of each of its groups")
         .key()
 }
 
 /// The setting of a group of the family whose operations are the matrices `linear`, in any order;
 /// `None` where no setting has them.
-pub(crate) fn setting_with<const N: usize, K>(linear: &[Matrix<i64, N>]) -> Option<Setting<K>>
+pub(crate) fn setting_of_matrices<const N: usize, K>(
+    linear: &[Matrix<i64, N>],
+) -> Option<Setting<K>>
 where
     K: PointGroupKey<Operation = PointOp<N>>,
 {

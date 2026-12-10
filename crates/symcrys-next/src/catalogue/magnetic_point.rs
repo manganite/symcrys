@@ -267,7 +267,7 @@ impl sealed::Choices for MagneticPointGroup {
 
 /// The choices of a magnetic point group are those of its setting of the class.
 impl sealed::Choice<MagneticPointGroup> for AxesChoice {
-    const QUALIFIERS: &'static str = <Self as sealed::Choice<CrystalClass>>::QUALIFIERS;
+    const QUALIFIERS: Option<&'static str> = <Self as sealed::Choice<CrystalClass>>::QUALIFIERS;
 
     fn refusal(self, key: MagneticPointGroup) -> Option<&'static str> {
         sealed::Choice::<CrystalClass>::refusal(self, key.crystal_class())

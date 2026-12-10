@@ -353,15 +353,18 @@ pub enum LatticeAxes {
 /// The choices of a setting of a point group of three dimensions beyond its symbol, the criteria
 /// of a [`SettingQuery`] of the crystal classes and the magnetic point groups: its axes and its
 /// unique axis, as the headings of ITA 2016 Table 3.2.3.2 (pp. 745–769) name them, each optional.
+/// A query sets them by [`SettingQuery::axes`] and [`SettingQuery::unique_axis`], which exist for
+/// these two families only.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[must_use]
 pub struct AxesChoice {
     axes: Option<LatticeAxes>,
     unique_axis: Option<UniqueAxis>,
 }
 
 impl sealed::Choice<CrystalClass> for AxesChoice {
-    const QUALIFIERS: &'static str =
-        "hexagonal axes, rhombohedral axes, unique axis a, unique axis b or unique axis c";
+    const QUALIFIERS: Option<&'static str> =
+        Some("hexagonal axes, rhombohedral axes, unique axis a, unique axis b or unique axis c");
 
     fn refusal(self, key: CrystalClass) -> Option<&'static str> {
         let system = key.crystal_system();

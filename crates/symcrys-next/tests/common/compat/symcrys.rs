@@ -202,7 +202,9 @@ fn settings(c: CrystalClass) -> Value {
             if let Some(u) = s.unique_axis() {
                 v["uniqueAxis"] = json!(unique_axis_name(u));
             }
-            // symcrys gives the axes of a trigonal group only.
+            // The pins give the axes of a trigonal group only. The crate's reader answers the
+            // hexagonal axes of a hexagonal group as well: a reader of the API, no deviation in a
+            // computed result.
             if let Some(a) = s
                 .axes()
                 .filter(|_| s.key().crystal_system() == CrystalSystem::Trigonal)
