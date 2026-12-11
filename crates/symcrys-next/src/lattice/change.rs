@@ -4,10 +4,11 @@ use crate::error::{Error, Result};
 use crate::math::exact;
 use crate::math::fraction::{largest_denominator, simplest_within, written_fraction};
 use crate::math::matrix::assert_small;
+use crate::math::matrix::real::ext_rows;
 use crate::math::{Ext, Matrix, Rational, Real, Vector, ext};
+use crate::tolerances::{FRACTION_BOUND, Operations, Tolerance};
 
 const OPERATION: &str = "change of coordinates";
-use crate::tolerances::{FRACTION_BOUND, Operations, Tolerance};
 
 /// A change of the coordinate system (P, p): the new basis is (a′, b′, c′) = (a, b, c)·P, the
 /// columns of P being the new basis vectors in the old basis (ITA 2016 eq. (1.5.1.4), p. 76), and
@@ -25,12 +26,6 @@ pub struct CoordinateChange<const N: usize> {
     linear: Matrix<Rational, N>,
     inverse: Matrix<Rational, N>,
     shift: Vector<Rational, N>,
-}
-
-/// The entries of a rational matrix as extended floating-point numbers, each converted by
-/// [`Rational::to_f64`].
-fn ext_rows<const N: usize>(m: &Matrix<Rational, N>) -> [[Ext; N]; N] {
-    m.rows().map(|row| row.map(|x| Ext::new(x.to_f64())))
 }
 
 impl<const N: usize> CoordinateChange<N> {
@@ -63,8 +58,8 @@ impl<const N: usize> CoordinateChange<N> {
         Self::new(linear, Vector::zero())
     }
 
-    /// The change (P, p) read from floating point within [`EPSILON`](crate::EPSILON),
-    /// as [`read_with`](Self::read_with) reads it.
+    /// The change (P, p) read from floating point within [`EPSILON`](crate::EPSILON), as
+    /// [`read_with`](Self::read_with) reads it.
     ///
     /// # Errors
     ///
@@ -73,11 +68,12 @@ impl<const N: usize> CoordinateChange<N> {
         Self::read_with(linear, shift, Tolerance::default())
     }
 
-    /// The change (P, p) read from floating point within `tolerance`. An entry of P is the fraction it is written to
-    /// rounding (within [`EXACT_FRACTION_EPSILON`](crate::tolerances::EXACT_FRACTION_EPSILON),
-    /// 2/3 as 0.6666666667), else the simplest fraction within `tolerance` (0.3333333 is 1/3 at
-    /// the default), which must have a denominator of at most tolerance^(−1/3) (46 at 10⁻⁵): P is
-    /// a change between lattice bases, as in ITA, whose entries are fractions such as 1/2 and 1/3,
+    /// The change (P, p) read from floating point within `tolerance`. An entry of P is the
+    /// fraction it is written to rounding (within
+    /// [`EXACT_FRACTION_EPSILON`](crate::tolerances::EXACT_FRACTION_EPSILON), 2/3 as
+    /// 0.6666666667), else the simplest fraction within `tolerance` (0.3333333 is 1/3 at the
+    /// default), which must have a denominator of at most tolerance^(−1/3) (46 at 10⁻⁵): P is a
+    /// change between lattice bases, as in ITA, whose entries are fractions such as 1/2 and 1/3,
     /// and an entry such as cos 30° meets a fraction of a larger denominator by chance. Each
     /// decision is exact on the binary values of the numbers and the tolerance.
     ///
@@ -96,7 +92,7 @@ impl<const N: usize> CoordinateChange<N> {
         shift: Vector<f64, N>,
         tolerance: Tolerance<Operations>,
     ) -> Result<Self> {
-        let operation = "change of coordinates";
+        let operation = OPERATION;
         let largest = largest_denominator(tolerance.value());
         let not_rational = |entry: f64| Error::NotRational {
             entry,
@@ -256,7 +252,7 @@ impl<const N: usize> CoordinateChange<N> {
     ///
     /// As [`point`](Self::point).
     pub fn metric(&self, g: &Matrix<f64, N>) -> Result<Matrix<f64, N>> {
-        let operation = "change of coordinates";
+        let operation = OPERATION;
         let mut ge = [[Ext::ZERO; N]; N];
         for (row, g_row) in ge.iter_mut().zip(g.rows()) {
             *row = ext(g_row, operation)?;

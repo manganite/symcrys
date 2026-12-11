@@ -397,7 +397,7 @@ fn subgroups_cosets_and_stabilisers_of_m_3m_have_the_orders_of_their_point_group
     ));
     // The stabiliser in m-3m of the direction [001] is 4mm, of order 8; of [111], 3m, of
     // order 6.
-    let act = |e: &PointOp<3>, u: &Vector<i64, 3>| e.direction(u);
+    let act = |e: &PointOp<3>, u: &Vector<i64, 3>| e.direction(*u);
     let s001 = group.stabiliser(&Vector::new([0, 0, 1]), act).unwrap();
     assert_eq!(s001.len(), 8);
     assert!(group.is_subgroup(&s001).unwrap());

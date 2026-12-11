@@ -125,9 +125,11 @@ impl Scalar for f64 {
 /// The numbers of points and vectors that exact matrices act on: [`Rational`], computed exactly,
 /// or `f64`, computed in floating point. In floating point the entries of the matrix and of the
 /// vector it adds are converted by [`Rational::to_f64`], and each component is the products and
-/// sums in a fixed order, each with an exponent of 32 bits, rounded once at the end, so that a
-/// result within the range of `f64` is given even where a plain computation would overflow or
-/// underflow on the way.
+/// sums in a fixed order, each rounded to the 53 bits of an `f64` with an exponent of 32 bits, so
+/// that a result within the range of `f64` is given even where a plain computation would
+/// overflow or underflow on the way. The result is exact where every value is a binary fraction
+/// that `f64` holds, and can differ from the correctly rounded one by a unit in the last place
+/// otherwise.
 ///
 /// The trait is sealed: the kinds are those of the crate.
 pub trait Real: Scalar + real::Real {}
@@ -197,7 +199,7 @@ pub(crate) mod real {
 
     /// The entries of a rational matrix as extended floating-point numbers, each converted by
     /// [`Rational::to_f64`].
-    fn ext_rows<const N: usize>(m: &Matrix<Rational, N>) -> [[Ext; N]; N] {
+    pub(crate) fn ext_rows<const N: usize>(m: &Matrix<Rational, N>) -> [[Ext; N]; N] {
         m.rows().map(|row| row.map(|x| Ext::new(x.to_f64())))
     }
 
@@ -994,10 +996,14 @@ impl<const N: usize> Matrix<Rational, N> {
     /// [`Error::NotInteger`] for the first entry, in reading order, that is not an integer.
     pub fn to_integer(&self) -> Result<Matrix<i64, N>> {
         let mut out = [[0; N]; N];
-        for (o, row) in out.iter_mut().zip(&self.0) {
-            for (o, &x) in o.iter_mut().zip(row) {
+        for (row, (o, entries)) in out.iter_mut().zip(&self.0).enumerate() {
+            for (column, (o, &x)) in o.iter_mut().zip(entries).enumerate() {
                 if !x.is_integer() {
-                    return Err(Error::NotInteger { entry: x });
+                    return Err(Error::NotInteger {
+                        row,
+                        column,
+                        entry: x,
+                    });
                 }
                 *o = x.numer();
             }
@@ -1080,7 +1086,20 @@ mod tests {
         let integers = Matrix::new([[r(2, 1), r(-3, 1)], [r(0, 1), r(1, 1)]]);
         assert_eq!(integers.to_integer(), Ok(Matrix::new([[2, -3], [0, 1]])));
         let half = Matrix::new([[r(1, 1), r(1, 2)], [r(1, 3), r(1, 1)]]);
-        assert_eq!(half.to_integer(), Err(Error::NotInteger { entry: r(1, 2) }));
+        let refused = half.to_integer().unwrap_err();
+        assert_eq!(
+            refused,
+            Error::NotInteger {
+                row: 0,
+                column: 1,
+                entry: r(1, 2)
+            }
+        );
+        assert_eq!(
+            refused.to_string(),
+            "the entry 1/2 in row 0 and column 1 (counted from 0) is not an integer: only a \
+             matrix of integers converts to one"
+        );
     }
 
     /// The adjugate of `a` (the transposed cofactors) times `a` is det(a)·I, for one ring.

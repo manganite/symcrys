@@ -73,6 +73,10 @@ pub enum Error {
     },
     /// An entry of a rational matrix that is not an integer where an integer matrix is asked for.
     NotInteger {
+        /// The row of the entry, from 0.
+        row: usize,
+        /// The column of the entry, from 0.
+        column: usize,
         /// The entry.
         entry: Rational,
     },
@@ -376,12 +380,11 @@ impl fmt::Display for Error {
                  denominator of at most {largest_denominator} within the tolerance {tolerance:?}: \
                  P is a change between lattice bases (entries such as 1, 1/2, 1/3)"
             ),
-            Self::NotInteger { entry } => {
-                write!(
-                    f,
-                    "the entry {entry} is not an integer, as an integer matrix needs"
-                )
-            }
+            Self::NotInteger { row, column, entry } => write!(
+                f,
+                "the entry {entry} in row {row} and column {column} (counted from 0) is not an \
+                 integer: only a matrix of integers converts to one"
+            ),
             Self::NotChangeOfBasis => f.write_str(
                 "a point operation acts about the origin and is changed by a change of basis \
                  only: this change of coordinates has a shift of origin, which would give the \

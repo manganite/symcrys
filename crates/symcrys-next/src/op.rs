@@ -329,8 +329,8 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     /// # Errors
     ///
     /// [`Error::Overflow`] where a component does not fit.
-    pub fn direction(&self, uvw: &Vector<i64, N>) -> Result<Vector<i64, N>> {
-        self.linear.checked_apply(uvw)
+    pub fn direction(&self, uvw: Vector<i64, N>) -> Result<Vector<i64, N>> {
+        self.linear.checked_apply(&uvw)
     }
 
     /// The image of the face (hkl): the plane h·x = c is carried onto h·W⁻¹·x′ = c′, so that its
@@ -342,11 +342,11 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     /// # Errors
     ///
     /// [`Error::Overflow`] where a component does not fit.
-    pub fn face(&self, hkl: &Vector<i64, N>) -> Result<Vector<i64, N>> {
+    pub fn face(&self, hkl: Vector<i64, N>) -> Result<Vector<i64, N>> {
         self.linear
             .unimodular_inverse()?
             .transpose()
-            .checked_apply(hkl)
+            .checked_apply(&hkl)
     }
 
     /// W′ = P⁻¹WP for the change (P, p) (ITA 2016 § 1.5.2, eq. (1.5.2.12), p. 84), exact.
@@ -617,18 +617,18 @@ mod tests {
         // 3⁺ along [111]: x, y, z → z, x, y; W is orthogonal, so W⁻ᵀ = W.
         let three = point_op([[0, 0, 1], [1, 0, 0], [0, 1, 0]]);
         assert_eq!(
-            three.face(&Vector::new([1, 2, 3])),
+            three.face(Vector::new([1, 2, 3])),
             Ok(Vector::new([3, 1, 2]))
         );
         assert_eq!(
-            three.direction(&Vector::new([1, 2, 3])),
+            three.direction(Vector::new([1, 2, 3])),
             Ok(Vector::new([3, 1, 2]))
         );
         // The sixfold rotation of the hexagonal lattice x, y, z → x − y, x, z: W⁻¹ is y, −x + y, z
         // and W⁻ᵀ(hkl) = (−k, h + k, l). (110) holds [1-10]; so do their images.
         let six = point_op([[1, -1, 0], [1, 0, 0], [0, 0, 1]]);
         let (h, u) = (Vector::new([1, 1, 0]), Vector::new([1, -1, 0]));
-        let (h2, u2) = (six.face(&h).unwrap(), six.direction(&u).unwrap());
+        let (h2, u2) = (six.face(h).unwrap(), six.direction(u).unwrap());
         assert_eq!(h2.dot(&u2), Ok(0));
         assert_eq!(h2, Vector::new([-1, 2, 0]));
         assert_eq!(u2, Vector::new([2, 1, 0]));
@@ -772,7 +772,7 @@ mod tests {
             Err(Error::Overflow { .. })
         ));
         assert!(matches!(
-            shear.direction(&Vector::new([0, 2, 0])),
+            shear.direction(Vector::new([0, 2, 0])),
             Err(Error::Overflow { .. })
         ));
         assert_eq!(

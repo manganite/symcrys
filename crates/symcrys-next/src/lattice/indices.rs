@@ -253,14 +253,16 @@ impl Uvw<3> {
 }
 
 /// A face (hkil) of hexagonal axes: the Miller–Bravais indices, with i = −(h + k) (Frank,
-/// _Acta Cryst._ **18**, 862 (1965), Eqs. (21)–(22), p. 864).
+/// _Acta Cryst._ **18**, 862 (1965), Eqs. (21)–(22), p. 864). As with [`Hkl`], (0000) is a value
+/// of the type; a question that needs a face refuses it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub struct Hkil([i64; 4]);
 
 /// A direction `[uvtw]` of hexagonal axes: the Miller–Bravais indices, with t = −(u + v), in
 /// their smallest integers or not (Frank, _Acta Cryst._ **18**, 862 (1965), Eqs. (19)–(20),
-/// p. 864).
+/// p. 864). As with [`Uvw`], `[0000]` is a value of the type; a question that needs a direction
+/// refuses it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub struct Uvtw([i64; 4]);
@@ -402,7 +404,7 @@ pub struct IndexForm {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SymbolicIndices<const N: usize> {
     forms: [IndexForm; N],
-    /// The third index of hexagonal axes, i = −(h + k), as written.
+    /// The third index of hexagonal axes, i = −(h + k): as read, or computed from h and k.
     i: Option<IndexForm>,
 }
 
@@ -839,7 +841,7 @@ mod tests {
     }
 
     #[test]
-    fn the_index_functions_compute_exactly_beyond_two_to_the_fifty_three() {
+    fn the_conversions_of_indices_compute_exactly_beyond_two_to_the_fifty_three() {
         // Indices and values on the way of 2⁵³ or more in magnitude, beyond the range in which an
         // f64 holds every integer, are exact in each of these.
         let p = |e: u32| 1_i64 << e;

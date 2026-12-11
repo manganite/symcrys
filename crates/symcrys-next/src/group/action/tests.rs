@@ -9,7 +9,7 @@ use crate::op::{NonMagnetic, PointOp};
 /// The orbit and stabiliser of a direction under a list of point operations that form a group.
 fn check<const N: usize>(ops: &[PointOp<N>], x: [i64; N]) -> usize {
     let act = |op: &PointOp<N>| {
-        Ok::<_, crate::Error>(*op.direction(&Vector::new(x)).unwrap().components())
+        Ok::<_, crate::Error>(*op.direction(Vector::new(x)).unwrap().components())
     };
     let h = stabiliser(ops, |op| Ok::<_, crate::Error>(act(op)? == x)).unwrap();
     let o = orbit(ops, act).unwrap();
