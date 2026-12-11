@@ -710,7 +710,7 @@ fn identify(who: &str, ops: &Value) -> Reply {
     let operations = caller_operations(ops)?;
     let group = AffineGroup::new(&operations)?;
     let (key, setting) = if who == "pointGroupOf" {
-        let found = group.point_group();
+        let found = group.point_group()?;
         (found.key().to_string(), found.setting().map(Setting::index))
     } else {
         let found = group.space_group()?;

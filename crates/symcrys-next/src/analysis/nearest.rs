@@ -16,19 +16,14 @@
 
 use crate::error::{Error, Result};
 use crate::group::translations::TranslationLattice;
-use crate::math::exact::{self, BigFraction, Equation, Rows, difference};
+use crate::math::exact::{BigFraction, Rows, difference};
 use crate::math::matrix::assert_small;
 use crate::math::normal_form::{hermite, nullspace};
+use crate::math::reduction::{Quadratic, dot, integer, reduced_basis, solve};
 use crate::math::wide::BigInt;
 use std::cmp::Ordering;
 
 const OPERATION: &str = "nearest point of a flat";
-
-/// The parameter δ = 3/4 of the condition of Lovász, dₖ ≥ (δ − μₖ,ₖ₋₁²)·dₖ₋₁, part of the
-/// definition of an LLL-reduced basis (Lenstra, Lenstra and Lovász, Math. Ann. 261 (1982),
-/// 515–534): with it the reduction ends after a number of swaps bounded by the sizes of the basis.
-/// No tolerance: every comparison is exact.
-const LOVASZ: (i64, i64) = (3, 4);
 
 /// How a distance is measured.
 #[derive(Clone, Copy)]
@@ -52,47 +47,14 @@ pub(crate) struct Near<const N: usize> {
     pub(crate) euclidean: BigFraction,
 }
 
-fn integer(n: i64) -> BigFraction {
-    BigFraction::integer(&BigInt::from_i64(n))
-}
-
 fn zero<const N: usize>() -> [BigFraction; N] {
     std::array::from_fn(|_| integer(0))
-}
-
-/// The scalar product, in lowest terms: the values of the nested systems below would grow with
-/// each step otherwise.
-fn dot(a: &[BigFraction], b: &[BigFraction]) -> BigFraction {
-    a.iter()
-        .zip(b)
-        .fold(integer(0), |s, (x, y)| s.add(&x.mul(y)))
-        .lowest()
 }
 
 fn overflow() -> Error {
     Error::Overflow {
         operation: OPERATION,
     }
-}
-
-/// The solution of the square system a·x = b of `a.len()` unknowns, none where a is singular.
-/// The system is solved in the exact echelon form of the core, its unknowns padded to N.
-fn solve<const N: usize>(a: &[Vec<BigFraction>], b: &[BigFraction]) -> Option<Vec<BigFraction>> {
-    let n = a.len();
-    let system: Vec<Equation<N>> = a
-        .iter()
-        .zip(b)
-        .map(|(row, value)| {
-            let padded: [BigFraction; N] =
-                std::array::from_fn(|j| row.get(j).cloned().unwrap_or_else(|| integer(0)));
-            (padded, value.clone())
-        })
-        .collect();
-    let (equations, pivots) = exact::reduced(system)?;
-    if pivots.len() != n || pivots.iter().enumerate().any(|(i, &p)| i != p) {
-        return None;
-    }
-    Some(equations.into_iter().map(|e| e.1.lowest()).collect())
 }
 
 /// The point v of the subspace with the integer normals `normals`, linearly independent, nearest
@@ -282,189 +244,6 @@ fn translates<const N: usize>(
     Ok(Translates { images, vectors })
 }
 
-/// A positive definite quadratic form zᵀ·A·z − 2·hᵀ·z + c on integer vectors z, with its
-/// decomposition L·D·Lᵀ for the enumeration of the z below a bound.
-struct Quadratic {
-    a: Vec<Vec<BigFraction>>,
-    /// The real minimum A⁻¹·h.
-    centre: Vec<BigFraction>,
-    /// The diagonal D and the unit lower triangle L of A = L·D·Lᵀ.
-    d: Vec<BigFraction>,
-    l: Vec<Vec<BigFraction>>,
-}
-
-impl Quadratic {
-    fn new<const N: usize>(a: Vec<Vec<BigFraction>>, h: &[BigFraction]) -> Self {
-        let centre = if a.is_empty() {
-            Vec::new()
-        } else {
-            solve::<N>(&a, h).expect("a positive definite form is regular")
-        };
-        let (d, l) = decomposition(&a);
-        Self { a, centre, d, l }
-    }
-
-    /// (z − c)ᵀ·A·(z − c) for the real minimum c.
-    fn excess(&self, z: &[BigInt]) -> BigFraction {
-        let r: Vec<BigFraction> = z
-            .iter()
-            .zip(&self.centre)
-            .map(|(x, c)| BigFraction::integer(x).sub(c))
-            .collect();
-        let ar: Vec<BigFraction> = self.a.iter().map(|row| dot(row, &r)).collect();
-        dot(&r, &ar)
-    }
-
-    /// The integer vector of the rounded real minimum.
-    fn rounded(&self) -> Vec<BigInt> {
-        self.centre.iter().map(nearest_integer).collect()
-    }
-
-    /// Every integer z with (z − c)ᵀ·A·(z − c) ≤ bound: per coordinate from the last, the integers
-    /// within the bound left by those after it, as (z − c)ᵀA(z − c) = Σᵢ dᵢ·(Σ_{j≥i} Lⱼᵢ(zⱼ − cⱼ))².
-    fn within(&self, bound: &BigFraction) -> Vec<Vec<BigInt>> {
-        let n = self.d.len();
-        let mut out = Vec::new();
-        let mut z = vec![BigInt::from_i64(0); n];
-        self.descend(n, bound, &mut z, &mut out);
-        out
-    }
-
-    fn descend(
-        &self,
-        i: usize,
-        left: &BigFraction,
-        z: &mut Vec<BigInt>,
-        out: &mut Vec<Vec<BigInt>>,
-    ) {
-        if i == 0 {
-            out.push(z.clone());
-            return;
-        }
-        let i = i - 1;
-        // The centre of coordinate i given those after it: cᵢ − Σ_{j>i} Lⱼᵢ(zⱼ − cⱼ).
-        let centre = (i + 1..self.d.len())
-            .fold(self.centre[i].clone(), |s, j| {
-                s.sub(&self.l[j][i].mul(&BigFraction::integer(&z[j]).sub(&self.centre[j])))
-            })
-            .lowest();
-        let cost = |x: &BigInt| {
-            let r = BigFraction::integer(x).sub(&centre);
-            self.d[i].mul(&r).mul(&r).lowest()
-        };
-        let start = nearest_integer(&centre);
-        for direction in [1_i64, -1] {
-            let mut x = if direction == 1 {
-                start.clone()
-            } else {
-                start.add(&BigInt::from_i64(-1))
-            };
-            loop {
-                let c = cost(&x);
-                if c.cmp_value(left) == Ordering::Greater {
-                    break;
-                }
-                z[i] = x.clone();
-                self.descend(i, &left.sub(&c).lowest(), z, out);
-                x = x.add(&BigInt::from_i64(direction));
-            }
-        }
-    }
-}
-
-/// The decomposition A = L·D·Lᵀ of a positive definite form: the diagonal D and the unit lower
-/// triangle L, the Gram–Schmidt coefficients of its basis.
-fn decomposition(a: &[Vec<BigFraction>]) -> (Vec<BigFraction>, Vec<Vec<BigFraction>>) {
-    let n = a.len();
-    let mut d: Vec<BigFraction> = Vec::with_capacity(n);
-    let mut l = vec![vec![integer(0); n]; n];
-    for j in 0..n {
-        let dj = (0..j)
-            .fold(a[j][j].clone(), |s, k| {
-                s.sub(&l[j][k].mul(&l[j][k]).mul(&d[k]))
-            })
-            .lowest();
-        for i in j + 1..n {
-            let v = (0..j).fold(a[i][j].clone(), |s, k| {
-                s.sub(&l[i][k].mul(&l[j][k]).mul(&d[k]))
-            });
-            l[i][j] = v
-                .div(&dj)
-                .expect("a positive definite form has positive pivots")
-                .lowest();
-        }
-        l[j][j] = integer(1);
-        d.push(dj);
-    }
-    (d, l)
-}
-
-/// The form U·A·Uᵀ in the basis whose vectors are the rows of U.
-fn transformed(a: &[Vec<BigFraction>], u: &[Vec<BigInt>]) -> Vec<Vec<BigFraction>> {
-    let rows: Vec<Vec<BigFraction>> = u
-        .iter()
-        .map(|r| r.iter().map(BigFraction::integer).collect())
-        .collect();
-    let ar: Vec<Vec<BigFraction>> = rows
-        .iter()
-        .map(|r| a.iter().map(|column| dot(column, r)).collect())
-        .collect();
-    rows.iter()
-        .map(|r| ar.iter().map(|x| dot(r, x)).collect())
-        .collect()
-}
-
-/// A basis of the integer vectors reduced in the positive definite form A (Lenstra, Lenstra and
-/// Lovász, with δ = 3/4), exactly: the unimodular U whose rows are the new basis vectors, and
-/// U·A·Uᵀ. In a reduced basis the integer vectors near the real minimum of a form are few, so that
-/// the enumeration below stays small however oblique the basis given (in two dimensions the
-/// reduction of Lagrange and Gauss).
-fn reduced_basis(a: &[Vec<BigFraction>]) -> (Vec<Vec<BigInt>>, Vec<Vec<BigFraction>>) {
-    let n = a.len();
-    let mut u: Vec<Vec<BigInt>> = (0..n)
-        .map(|i| {
-            (0..n)
-                .map(|j| BigInt::from_i64(i64::from(i == j)))
-                .collect()
-        })
-        .collect();
-    let mut g = a.to_vec();
-    let delta = integer(LOVASZ.0)
-        .div(&integer(LOVASZ.1))
-        .expect("the parameter is a fraction");
-    let mut k = 1;
-    while k < n {
-        for j in (0..k).rev() {
-            let (_, l) = decomposition(&g);
-            let q = nearest_integer(&l[k][j]);
-            if !q.is_zero() {
-                let step: Vec<BigInt> = u[j].iter().map(|x| x.mul(&q)).collect();
-                for (x, s) in u[k].iter_mut().zip(step) {
-                    *x = x.sub(&s);
-                }
-                g = transformed(a, &u);
-            }
-        }
-        let (d, l) = decomposition(&g);
-        let mu = &l[k][k - 1];
-        let lovasz = delta.sub(&mu.mul(mu)).mul(&d[k - 1]);
-        if d[k].cmp_value(&lovasz) == Ordering::Less {
-            u.swap(k, k - 1);
-            g = transformed(a, &u);
-            k = (k - 1).max(1);
-        } else {
-            k += 1;
-        }
-    }
-    (u, g)
-}
-
-/// The nearest integer, ⌊x + 1/2⌋.
-fn nearest_integer(x: &BigFraction) -> BigInt {
-    let half = integer(1).div(&integer(2)).expect("2 is not zero");
-    x.add(&half).floor_quotient(1)
-}
-
 /// The search for the translate of a flat nearest to q: the quotient metric M = N·G⁻¹·Nᵀ on the
 /// images y = N·x under the normals N of the flat, and the quadratic form of the squared distance
 /// in the coordinates of a reduced basis of the images N·L of the lattice.
@@ -529,7 +308,12 @@ impl<'a, const N: usize> Problem<'a, N> {
             .iter()
             .map(|r| dot(&r.iter().map(BigFraction::integer).collect::<Vec<_>>(), &h))
             .collect();
-        let form = Quadratic::new::<N>(a, &h);
+        let centre = if a.is_empty() {
+            Vec::new()
+        } else {
+            solve::<N>(&a, &h).expect("a positive definite form is regular")
+        };
+        let form = Quadratic::new(a, centre);
         Ok(Self {
             q,
             through,

@@ -1,9 +1,11 @@
-use crate::catalogue::{CatalogueKey, PlaneGroup, PlanePointGroup};
+use super::Identified;
+use crate::catalogue::point_group::family::PointGroups;
+use crate::catalogue::{CatalogueKey, PlaneGroup, PlanePointGroup, PointGroupKey};
 use crate::error::{ConventionalDefect, Error};
 use crate::group::AffineGroup;
 use crate::lattice::CoordinateChange;
 use crate::math::{Matrix, Rational, Vector};
-use crate::op::{AffineOp, NonMagnetic};
+use crate::op::{AffineOp, NonMagnetic, PointOp};
 
 fn op(w: [[i64; 2]; 2], t: [(i64, i64); 2]) -> AffineOp<2> {
     AffineOp::new(
@@ -12,6 +14,41 @@ fn op(w: [[i64; 2]; 2], t: [(i64, i64); 2]) -> AffineOp<2> {
         NonMagnetic,
     )
     .unwrap()
+}
+
+/// The change of the point group found carries the operation of the default setting that the
+/// correspondence names onto the linear part of each of the caller's operations, its inverse is an
+/// integer matrix of positive determinant, and it is the identity where the linear parts are those
+/// of the default setting.
+fn assert_carried<K, const N: usize>(found: &Identified<K, N>, ops: &[AffineOp<N>])
+where
+    K: PointGroupKey<Operation = PointOp<N>>,
+    NonMagnetic: PointGroups<N, Key = K>,
+{
+    let group = AffineGroup::new(ops).unwrap();
+    let map = group.point_group_map();
+    let default = K::operations_of(K::settings_of(found.key())[0]);
+    let linear = map.operations();
+    assert_eq!(found.correspondence().len(), linear.len());
+    for (op, &j) in linear.iter().zip(found.correspondence()) {
+        assert_eq!(
+            default[j]
+                .transformed(found.change())
+                .unwrap()
+                .linear_part(),
+            op.linear_part(),
+            "{:?}",
+            found.key()
+        );
+    }
+    let q = found.change().inverse_linear_part();
+    assert!(q.to_integer().is_some(), "{q:?}");
+    assert!(q.det().unwrap() > Rational::ZERO, "{q:?}");
+    let same = default.len() == linear.len()
+        && linear
+            .iter()
+            .all(|w| default.iter().any(|d| d.linear_part() == w.linear_part()));
+    assert_eq!(same, *found.change() == CoordinateChange::identity());
 }
 
 #[test]
@@ -46,11 +83,10 @@ fn every_plane_point_group_of_the_catalogue_is_found_in_each_setting() {
                     .unwrap()
                 })
                 .collect();
-            let found = AffineGroup::new(&ops).unwrap().point_group();
+            let found = AffineGroup::new(&ops).unwrap().point_group().unwrap();
             assert_eq!(found.key(), group);
             assert_eq!(found.setting(), Some(setting));
-            let order: Vec<usize> = (0..ops.len()).collect();
-            assert_eq!(found.correspondence(), Some(&order[..]));
+            assert_carried(&found, &ops);
         }
     }
 }
@@ -59,10 +95,14 @@ fn every_plane_point_group_of_the_catalogue_is_found_in_each_setting() {
 fn a_mirror_along_a_diagonal_is_m_in_another_basis_and_in_no_conventional_cell() {
     let ops = [op([[0, 1], [1, 0]], [(0, 1), (0, 1)])];
     let group = AffineGroup::new(&ops).unwrap();
-    let point = group.point_group();
+    let point = group.point_group().unwrap();
     assert_eq!(point.key(), PlanePointGroup::M);
     assert_eq!(point.setting(), None);
-    assert_eq!(point.correspondence(), None);
+    assert_carried(&point, &ops);
+    // The lattice vectors along the mirror and normal to it, (1, 1) and (1, −1), span a cell of
+    // two lattice points: P = Q⁻¹ with Q of determinant 2.
+    let q = point.change().inverse_linear_part();
+    assert_eq!(q.det(), Ok(Rational::integer(2).unwrap()));
     assert_eq!(
         group.space_group(),
         Err(Error::NotConventional(ConventionalDefect::LinearParts))
@@ -552,12 +592,12 @@ fn the_point_group_of_a_centred_group_corresponds_to_the_operations_of_its_map()
     let setting = PlaneGroup::C2mm.default_setting();
     let group = AffineGroup::new(setting.operations()).unwrap();
     let map = group.point_group_map();
-    let found = group.point_group();
+    let found = group.point_group().unwrap();
     assert_eq!(found.key(), PlanePointGroup::_2Mm);
     assert_eq!(found.setting(), Some(setting.point_group()));
-    let correspondence = found.correspondence().unwrap();
+    let correspondence = found.correspondence();
     assert_eq!(correspondence.len(), map.operations().len());
-    let point = found.setting().unwrap().operations();
+    let point = found.key().default_setting().operations();
     for (element, &i) in group.reduced_operations().iter().zip(map.correspondence()) {
         assert_eq!(
             point[correspondence[i]].linear_part(),
@@ -575,15 +615,18 @@ fn the_point_group_of_a_list_in_another_order_corresponds_to_the_setting_through
     ops[1..].reverse();
     let group = AffineGroup::new(&ops).unwrap();
     let map = group.point_group_map();
-    let found = group.point_group();
+    let found = group.point_group().unwrap();
     assert_eq!(found.setting(), Some(setting.point_group()));
-    let correspondence = found.correspondence().unwrap();
+    let correspondence = found.correspondence();
     let identity: Vec<usize> = (0..correspondence.len()).collect();
     assert_ne!(correspondence, &identity[..]);
-    let point = found.setting().unwrap().operations();
+    let point = found.key().default_setting().operations();
     for (element, &i) in group.reduced_operations().iter().zip(map.correspondence()) {
         assert_eq!(
-            point[correspondence[i]].linear_part(),
+            point[correspondence[i]]
+                .transformed(found.change())
+                .unwrap()
+                .linear_part(),
             element.linear_part()
         );
     }
@@ -606,8 +649,9 @@ where
                 .iter()
                 .map(|op| AffineOp::new(*op.linear_part(), Vector::zero(), NonMagnetic).unwrap())
                 .collect();
-            let found = AffineGroup::new(&ops).unwrap().point_group();
+            let found = AffineGroup::new(&ops).unwrap().point_group().unwrap();
             assert_eq!(found.key(), key);
+            assert_carried(&found, &ops);
             let same = found.setting().unwrap();
             let matrices = |s: Setting<K>| {
                 let mut m: Vec<_> = Setting::operations(s)
@@ -619,16 +663,14 @@ where
             };
             assert_eq!(matrices(same), matrices(setting), "{key:?}");
             assert!(same.index() <= setting.index());
-            for (op, &j) in ops.iter().zip(found.correspondence().unwrap()) {
-                assert_eq!(op.linear_part(), Setting::operations(same)[j].linear_part());
-            }
             let turned: Vec<AffineOp<N>> = ops
                 .iter()
                 .map(|op| op.transformed(&change))
                 .collect::<crate::error::Result<_>>()
                 .unwrap();
-            let found = AffineGroup::new(&turned).unwrap().point_group();
+            let found = AffineGroup::new(&turned).unwrap().point_group().unwrap();
             assert_eq!(found.key(), key);
+            assert_carried(&found, &turned);
             settings += 1;
         }
     }
@@ -654,4 +696,307 @@ fn every_point_group_of_every_dimension_is_found_in_each_setting_and_another_bas
         ),
         50
     );
+}
+
+/// The key of the order of the columns of Q: each column, one after another, by the sum of the
+/// squares of its entries, then in reading order with 1 before 0 before −1.
+fn column_key<const N: usize>(q: &Matrix<i64, N>) -> Vec<(i64, Vec<i64>)> {
+    (0..N)
+        .map(|j| {
+            let column: Vec<i64> = q.rows().iter().map(|row| row[j]).collect();
+            (
+                column.iter().map(|x| x * x).sum(),
+                column.iter().map(|x| -x).collect(),
+            )
+        })
+        .collect()
+}
+
+/// A matrix with its determinant and the key of the order of its columns.
+type Keyed<const N: usize> = (i64, Vec<(i64, Vec<i64>)>, Matrix<i64, N>);
+
+/// The least change found by trying every matrix Q with entries in [−bound, bound]: the identity
+/// where the matrices are those of the default setting, else the first of those of positive
+/// determinant with Q·W·Q⁻¹ among `linear` for each W of `default`, by determinant, then by the
+/// order of its columns.
+fn least_by_trial<const N: usize>(
+    default: &[Matrix<i64, N>],
+    linear: &[Matrix<i64, N>],
+    bound: i64,
+) -> Option<Matrix<i64, N>> {
+    let same = default.len() == linear.len() && default.iter().all(|w| linear.contains(w));
+    if same {
+        return Some(Matrix::identity());
+    }
+    let width = usize::try_from(2 * bound + 1).unwrap();
+    let mut best: Option<Keyed<N>> = None;
+    for k in 0..width.pow(u32::try_from(N * N).unwrap()) {
+        let mut digits = k;
+        let mut entries = [[0_i64; N]; N];
+        for index in (0..N * N).rev() {
+            entries[index / N][index % N] = i64::try_from(digits % width).unwrap() - bound;
+            digits /= width;
+        }
+        let q = Matrix::new(entries);
+        let det = q.det().unwrap();
+        if det <= 0 {
+            continue;
+        }
+        let carries = default.iter().all(|w| {
+            let qw = q.checked_mul(w).unwrap();
+            linear.iter().any(|v| v.checked_mul(&q).unwrap() == qw)
+        });
+        if !carries {
+            continue;
+        }
+        let key = (det, column_key(&q), q);
+        if best.as_ref().is_none_or(|b| (key.0, &key.1) < (b.0, &b.1)) {
+            best = Some(key);
+        }
+    }
+    best.map(|b| b.2)
+}
+
+/// For each setting of a family in each of the bases `bases` (those whose matrices are integers),
+/// the change found is that of the least cell, then of the shortest columns, then the first in
+/// reading order, among all matrices Q with entries within `bound`: where its own entries are
+/// within the bound it is the change the trial finds, and else it comes before the trial's, where
+/// the trial finds one. The number of cases compared.
+///
+/// # Panics
+///
+/// Where a change found is not the least of the trial.
+fn check_least<K, const N: usize>(keys: &[K], bases: &[Matrix<Rational, N>], bound: i64) -> usize
+where
+    K: PointGroupKey<Operation = PointOp<N>>,
+    NonMagnetic: PointGroups<N, Key = K>,
+{
+    let mut compared = 0;
+    for &key in keys {
+        let default: Vec<Matrix<i64, N>> = K::operations_of(K::settings_of(key)[0])
+            .iter()
+            .map(|op| *op.linear_part())
+            .collect();
+        for &setting in K::settings_of(key) {
+            for basis in bases {
+                let change = CoordinateChange::of_basis(*basis).unwrap();
+                let Ok(linear) = K::operations_of(setting)
+                    .iter()
+                    .map(|op| op.transformed(&change).map(|o| *o.linear_part()))
+                    .collect::<crate::error::Result<Vec<_>>>()
+                else {
+                    continue;
+                };
+                let ops: Vec<AffineOp<N>> = linear
+                    .iter()
+                    .map(|w| AffineOp::new(*w, Vector::zero(), NonMagnetic).unwrap())
+                    .collect();
+                let found = AffineGroup::new(&ops).unwrap().point_group().unwrap();
+                assert_carried(&found, &ops);
+                let q = found.change().inverse_linear_part().to_integer().unwrap();
+                let trial = least_by_trial(&default, &linear, bound);
+                let largest = q.rows().iter().flatten().map(|x| x.abs()).max().unwrap();
+                let at = format!("{key:?} {} {basis:?}", setting.index());
+                if largest <= bound {
+                    assert_eq!(Some(q), trial, "{at}");
+                    compared += 1;
+                } else if let Some(trial) = trial {
+                    let (det, trial_det) = (q.det().unwrap(), trial.det().unwrap());
+                    assert!(
+                        det < trial_det
+                            || (det == trial_det
+                                && *found.change() != CoordinateChange::identity()
+                                && column_key(&q) < column_key(&trial)),
+                        "{at}: {q:?} after {trial:?}"
+                    );
+                    compared += 1;
+                }
+            }
+        }
+    }
+    compared
+}
+
+#[test]
+fn the_change_of_a_point_group_is_the_least_cell_then_the_shortest_columns_then_the_first() {
+    use crate::catalogue::{CrystalClass, LinePointGroup};
+    let r = |n: i64, d: i64| Rational::new(n, d).unwrap();
+    let z = Rational::ZERO;
+    let one = Rational::ONE;
+    assert_eq!(
+        check_least(
+            LinePointGroup::ALL,
+            &[Matrix::new([[one]]), Matrix::new([[r(-1, 1)]])],
+            3
+        ),
+        4
+    );
+    // The plane: the identity, two bases of the lattice and the centred cell.
+    let plane = [
+        Matrix::new([[one, z], [z, one]]),
+        Matrix::new([[one, one], [z, one]]),
+        Matrix::new([[r(2, 1), one], [one, one]]),
+        Matrix::new([[r(1, 2), r(1, 2)], [r(-1, 2), r(1, 2)]]),
+    ];
+    assert_eq!(check_least(PlanePointGroup::ALL, &plane, 3), 43);
+    // Space: the identity, a basis of the lattice, the primitive cells of I and F (ITA Table
+    // 1.5.1.1, rows 7 and 8) and the rhombohedral cell in the hexagonal one (row 16, Q).
+    let h = r(1, 2);
+    let space = [
+        Matrix::new([[one, z, z], [z, one, z], [z, z, one]]),
+        Matrix::new([[one, one, z], [z, one, z], [z, one, one]]),
+        Matrix::new([[-h, h, h], [h, -h, h], [h, h, -h]]),
+        Matrix::new([[z, h, h], [h, z, h], [h, h, z]]),
+        Matrix::new([
+            [r(2, 3), r(-1, 3), r(-1, 3)],
+            [r(1, 3), r(1, 3), r(-2, 3)],
+            [r(1, 3), r(1, 3), r(1, 3)],
+        ]),
+    ];
+    assert_eq!(check_least(CrystalClass::ALL, &space, 1), 160);
+}
+
+#[test]
+fn the_change_of_a_mirror_in_a_basis_of_large_entries_is_exact() {
+    // m in the basis (a, k·a + b) of its lattice, k = 2⁶¹: W′ has rows (−1, −2k), (0, 1). Its
+    // lattice vectors normal to the mirror and along it, (1, 0) and (−k, 1), span the lattice, so
+    // that the cell has one lattice point and Q holds k.
+    let k = 1_i64 << 61;
+    let w = Matrix::new([[-1, -2 * k], [0, 1]]);
+    let ops = [AffineOp::new(w, Vector::zero(), NonMagnetic).unwrap()];
+    let found = AffineGroup::new(&ops).unwrap().point_group().unwrap();
+    assert_eq!(found.key(), PlanePointGroup::M);
+    assert_carried(&found, &ops);
+    let q = found.change().inverse_linear_part().to_integer().unwrap();
+    assert_eq!(q.det(), Ok(1));
+    assert_eq!(
+        q.rows().iter().flatten().map(|x| x.abs()).max(),
+        Some(k),
+        "{q:?}"
+    );
+}
+
+#[test]
+fn the_rotations_of_the_plane_in_a_basis_of_large_entries_have_a_cell_of_one_lattice_point() {
+    // 3 and 4 in the basis with the rows (n, n + 1), (n − 1, n), n = 10⁹, of determinant 1: the
+    // solutions of the linear system have large entries, and the change is exact.
+    let n: i64 = 1_000_000_000;
+    let basis = Matrix::new([[n, n + 1], [n - 1, n]]).to_rational().unwrap();
+    let change = CoordinateChange::of_basis(basis).unwrap();
+    for group in [
+        PlanePointGroup::_3,
+        PlanePointGroup::_4,
+        PlanePointGroup::_6Mm,
+    ] {
+        let ops: Vec<AffineOp<2>> = group
+            .default_setting()
+            .operations()
+            .iter()
+            .map(|op| {
+                let w = *op.transformed(&change).unwrap().linear_part();
+                AffineOp::new(w, Vector::zero(), NonMagnetic).unwrap()
+            })
+            .collect();
+        let found = AffineGroup::new(&ops).unwrap().point_group().unwrap();
+        assert_eq!(found.key(), group);
+        assert_carried(&found, &ops);
+        let q = found.change().inverse_linear_part();
+        assert_eq!(q.det(), Ok(Rational::ONE), "{group:?}");
+    }
+}
+
+#[test]
+fn a_monoclinic_class_in_a_skewed_basis_has_the_cell_of_the_lattice_vectors_it_skews() {
+    use crate::catalogue::CrystalClass;
+    // m, 2 and 2/m in the basis (a, −k·a + b, c) of their lattice: the vectors along the unique
+    // axis b and in the plane normal to it span the lattice, so that the cell has one lattice
+    // point, and of its bases Q with the columns (1, 0, 0), (k, 1, 0), (0, 0, 1) has the shortest
+    // columns, one after another.
+    for k in [10, 100, 1_000_000, 1 << 61] {
+        let q = Matrix::new([[1, k, 0], [0, 1, 0], [0, 0, 1]]);
+        let change = CoordinateChange::of_basis(q.inverse().unwrap()).unwrap();
+        for class in [CrystalClass::M, CrystalClass::_2, CrystalClass::_2OverM] {
+            let ops: Vec<AffineOp<3>> = class
+                .default_setting()
+                .operations()
+                .iter()
+                .map(|op| {
+                    let w = *op.transformed(&change).unwrap().linear_part();
+                    AffineOp::new(w, Vector::zero(), NonMagnetic).unwrap()
+                })
+                .collect();
+            let found = AffineGroup::new(&ops).unwrap().point_group().unwrap();
+            assert_eq!(found.key(), class);
+            assert_carried(&found, &ops);
+            assert_eq!(
+                found.change().inverse_linear_part().to_integer(),
+                Some(q),
+                "{class:?} {k}"
+            );
+        }
+    }
+    // In the basis (a, k·a + b, c) the lattice vector along b is (−k, 1, 0); (k, −1, 0) comes
+    // first in reading order, and c turns so that det Q > 0.
+    let k = 10;
+    let change = CoordinateChange::of_basis(
+        Matrix::new([[1, k, 0], [0, 1, 0], [0, 0, 1]])
+            .to_rational()
+            .unwrap(),
+    )
+    .unwrap();
+    for class in [CrystalClass::M, CrystalClass::_2, CrystalClass::_2OverM] {
+        let ops: Vec<AffineOp<3>> = class
+            .default_setting()
+            .operations()
+            .iter()
+            .map(|op| {
+                let w = *op.transformed(&change).unwrap().linear_part();
+                AffineOp::new(w, Vector::zero(), NonMagnetic).unwrap()
+            })
+            .collect();
+        let found = AffineGroup::new(&ops).unwrap().point_group().unwrap();
+        assert_eq!(
+            found.change().inverse_linear_part().to_integer(),
+            Some(Matrix::new([[1, k, 0], [0, -1, 0], [0, 0, -1]])),
+            "{class:?}"
+        );
+    }
+}
+
+#[test]
+fn every_crystal_class_in_a_basis_of_large_entries_has_a_cell_of_one_lattice_point() {
+    use crate::catalogue::CrystalClass;
+    // A basis of the lattice ℤ³ with entries of 2·10⁹: the solutions of the linear systems and
+    // their reductions hold values far beyond an i64, and the change is exact.
+    let n: i64 = 2_000_000_000;
+    let bases = [
+        Matrix::new([[1, n, 0], [0, 1, 0], [0, 0, 1]]),
+        Matrix::new([[n, n + 1, 0], [n - 1, n, 0], [0, 0, 1]]),
+        Matrix::new([[1, 0, 0], [0, 1, 0], [n, n, 1]]),
+    ];
+    let mut compared = 0;
+    for basis in bases {
+        let change = CoordinateChange::of_basis(basis.to_rational().unwrap()).unwrap();
+        for &class in CrystalClass::ALL {
+            let Ok(ops) = class
+                .default_setting()
+                .operations()
+                .iter()
+                .map(|op| {
+                    let w = *op.transformed(&change)?.linear_part();
+                    AffineOp::new(w, Vector::zero(), NonMagnetic)
+                })
+                .collect::<crate::error::Result<Vec<_>>>()
+            else {
+                continue;
+            };
+            let found = AffineGroup::new(&ops).unwrap().point_group().unwrap();
+            assert_eq!(found.key(), class);
+            assert_carried(&found, &ops);
+            let q = found.change().inverse_linear_part();
+            assert_eq!(q.det(), Ok(Rational::ONE), "{class:?} {basis:?}");
+            compared += 1;
+        }
+    }
+    assert!(compared >= 64, "{compared}");
 }
