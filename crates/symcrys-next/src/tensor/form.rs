@@ -163,9 +163,11 @@ pub(crate) fn signed<const N: usize, T: TimeReversal>(
 }
 
 /// The reduced row echelon form of the span of `rows` with the pivots `pivots`, ascending, one per
-/// row: each pivot the largest entry of its column among the rows not yet reduced. None where a
-/// column has no non-zero entry left, which the remainders above the threshold exclude.
-fn reduce(mut m: Vec<Vec<f64>>, pivots: &[usize]) -> Option<Vec<Vec<f64>>> {
+/// row: each pivot the largest entry of its column among the rows not yet reduced. The number of
+/// pivots reduced where a column has no non-zero entry left in those rows: the columns of the
+/// pivots, each outside the span of those before it by more than the threshold, exclude it, so
+/// that it is a refusal only for rounding the threshold does not foresee.
+fn reduce(mut m: Vec<Vec<f64>>, pivots: &[usize]) -> std::result::Result<Vec<Vec<f64>>, usize> {
     for (row, &c) in pivots.iter().enumerate() {
         let mut pivot = row;
         for r in row + 1..m.len() {
@@ -174,7 +176,7 @@ fn reduce(mut m: Vec<Vec<f64>>, pivots: &[usize]) -> Option<Vec<Vec<f64>>> {
             }
         }
         if m[pivot][c] == 0.0 {
-            return None;
+            return Err(row);
         }
         m.swap(row, pivot);
         let p = m[row][c];
@@ -197,7 +199,7 @@ fn reduce(mut m: Vec<Vec<f64>>, pivots: &[usize]) -> Option<Vec<Vec<f64>>> {
             r[p] = if p == pivots[k] { 1.0 } else { 0.0 };
         }
     }
-    Some(m)
+    Ok(m)
 }
 
 /// An entry within [`FORM_SNAP`] of a multiple of 1/[`FORM_DENOMINATOR`] set to it.
@@ -220,12 +222,12 @@ fn snap(x: f64) -> f64 {
 ///
 /// The seeds are taken in their order. The remainder of a seed c is the length of the part of
 /// `P·e_c` outside the span of the columns of the pivots before it, over the length of its relation
-/// `e_c − Σ βₐ·e_a` to them, β the coefficients of the least-squares fit, which are the entries of
-/// the basis at c: |P·ρ|/|ρ| for the relation ρ, 0 where every allowed tensor keeps it. Where c
-/// depends on the pivots under an exact group, the error E of P moves this to at most |E| to
-/// first order, so that a seed is a pivot where its remainder lies above
-/// [`form_pivot_threshold`], which bounds |E| for operations within `deviation` per entry of an
-/// exact group.
+/// `e_c − Σ βₐ·e_a` to them, β the coefficients of the least-squares fit: |P·ρ|/|ρ| for the
+/// relation ρ, 0 where every allowed tensor keeps it. Where c depends on the pivots, and P is
+/// symmetric and idempotent, β are the entries of the basis at c. Where c depends on the pivots
+/// under an exact group, the error E of P moves the remainder to at most |E| to first order, so
+/// that a seed is a pivot where its remainder lies above [`form_pivot_threshold`], which bounds
+/// |E| and the error of the fit for operations within `deviation` per entry of an exact group.
 ///
 /// # Errors
 ///
@@ -248,10 +250,8 @@ pub(crate) fn resolved_form<const N: usize>(
     }
     let components: Vec<usize> = pivots.iter().map(|&i| columns[i].0).collect();
     let rows: Vec<Vec<f64>> = pivots.iter().map(|&i| columns[i].1.clone()).collect();
-    let rows = reduce(rows, &components).ok_or(Error::FormUnresolved {
-        dimension,
-        pivots: dimension,
-    })?;
+    let rows =
+        reduce(rows, &components).map_err(|pivots| Error::FormUnresolved { dimension, pivots })?;
     Ok((rows, components))
 }
 
@@ -276,6 +276,8 @@ pub(super) fn projection<const N: usize>(
         if members.iter().any(|m| m.0 < seed) {
             continue;
         }
+        // The products, the sums over the orbit and over the operations, and the divisions in
+        // this order are those the rounding term of `form_pivot_threshold` counts.
         let mut averaged = vec![0.0; dim];
         for (m, sign) in ops {
             for (out, o) in d.iter().enumerate() {
@@ -343,6 +345,7 @@ impl Span {
     pub(super) fn fit(&self, column: &[f64]) -> Fit {
         let mut outside = column.to_vec();
         let mut inside = vec![0.0; self.basis.len()];
+        // Two passes, as the rounding term of the fit in `form_pivot_threshold` counts.
         for _ in 0..2 {
             for (h, q) in inside.iter_mut().zip(&self.basis) {
                 let c: f64 = q.iter().zip(&outside).map(|(a, b)| a * b).sum();
@@ -379,9 +382,19 @@ impl Span {
     }
 }
 
+/// What becomes of the entries of a form as they are computed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Entries {
+    /// Each within [`FORM_SNAP`] of a multiple of 1/[`FORM_DENOMINATOR`] set to it: the forms of
+    /// the catalogue, whose entries are such multiples (`docs/conventions.md`, "Tensors").
+    Exact,
+    /// Kept as computed: the forms of a caller's group.
+    Computed,
+}
+
 /// The form of a tensor of the specification under a group given as all its elements, which lie
-/// within `deviation` per entry of an exact group ([`resolved_form`]), its entries within
-/// [`FORM_SNAP`] of a multiple of 1/[`FORM_DENOMINATOR`] set to it.
+/// within `deviation` per entry of an exact group ([`resolved_form`]), its entries as `entries`
+/// says.
 ///
 /// # Errors
 ///
@@ -391,14 +404,18 @@ pub(crate) fn form_of<const N: usize>(
     ops: &[(Matrix<f64, N>, f64)],
     spec: TensorSpec,
     deviation: f64,
+    entries: Entries,
 ) -> Result<TensorForm> {
     let (rows, pivots) = resolved_form(ops, spec, deviation)?;
     let d = digits::<N>(spec.rank().value());
     let dim = d.len();
-    let basis: Vec<Vec<f64>> = rows
-        .iter()
-        .map(|r| r.iter().map(|&x| snap(x)).collect())
-        .collect();
+    let basis: Vec<Vec<f64>> = match entries {
+        Entries::Exact => rows
+            .iter()
+            .map(|r| r.iter().map(|&x| snap(x)).collect())
+            .collect(),
+        Entries::Computed => rows,
+    };
     let relations: Vec<Box<[f64]>> = (0..dim)
         .filter(|c| !pivots.contains(c))
         .map(|c| {
@@ -507,7 +524,9 @@ pub(crate) trait TensorFamily<T: family::Tensors>: PointGroupKey {
 }
 
 pub(crate) mod family {
-    use super::{ROUNDED_ENTRY, TensorFamily, TensorForm, allowed, empty, form_of, signed};
+    use super::{
+        Entries, ROUNDED_ENTRY, TensorFamily, TensorForm, allowed, empty, form_of, signed,
+    };
     use crate::cartesian::CartesianFamily;
     use crate::catalogue::{PointGroupKey, Setting};
     use crate::op::{Magnetic, NonMagnetic, TimeReversal};
@@ -607,6 +626,7 @@ pub(crate) mod family {
                     &signed(K::cartesian_operations_of(setting), spec, odd),
                     spec,
                     ROUNDED_ENTRY,
+                    Entries::Exact,
                 )
                 .expect("every form of the catalogue resolves")
             })
@@ -658,11 +678,24 @@ fn kept_form<const N: usize, T: family::Tensors>(
             form_of(
                 &signed(group.exact_operations(), spec, time_odd),
                 spec,
-                group.deviation() + IDEAL_RESIDUAL,
+                caller_deviation(group),
+                Entries::Computed,
             )
         })
         .as_ref()
         .map_err(Clone::clone)
+}
+
+/// The deviation per entry of the operations of a caller's group from an exact group that the
+/// threshold of its tensor forms allows for: the deviation of the caller's operations from the
+/// group made exact, as the exact group the caller means may lie that far from it, so that a
+/// component independent of those before it by less than that is no parameter; and
+/// [`IDEAL_RESIDUAL`], to which the group made exact is orthogonal and closed under products,
+/// taken as its distance from an exact group.
+pub(super) fn caller_deviation<const N: usize, T: TimeReversal>(
+    group: &CartesianGroup<N, T>,
+) -> f64 {
+    group.deviation() + IDEAL_RESIDUAL
 }
 
 /// What a caller's group keeps of its tensors: its form of each specification, or the refusal to

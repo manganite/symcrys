@@ -145,9 +145,9 @@ pub(crate) const JACOBI_SETTLED: f64 = f64::EPSILON;
 /// (`docs/conventions.md`, "Bounds"), whose margin a test measures.
 pub(crate) const JACOBI_SWEEPS: usize = 50;
 
-/// The largest difference per entry of a Cartesian operation of the catalogue from the exact
+/// A bound of the difference per entry of a Cartesian operation of the catalogue from the exact
 /// one: u = 2⁻⁵³, as each entry, of magnitude at most 1, is the correctly rounded value of the
-/// exact one in ℚ(√3). Derived from binary64.
+/// exact one in ℚ(√3), within u·|x|. Derived from binary64.
 pub(crate) const ROUNDED_ENTRY: f64 = f64::EPSILON / 2.0;
 
 /// The threshold of the remainders of a tensor form of rank `rank` in `dimension` dimensions
@@ -157,8 +157,10 @@ pub(crate) const ROUNDED_ENTRY: f64 = f64::EPSILON / 2.0;
 /// projection P onto the invariant tensors and the relation ρ that expresses the component by the
 /// pivots before it, fitted by least squares; it is 0 where the component depends on them, and an
 /// error E of P moves it by at most |E| to first order. Derived; the threshold bounds |E| in the
-/// operator norm on the k ≤ Nⁿ components, for n = `rank`, N = `dimension`, u = 2⁻⁵³ and
-/// Δ = N·`deviation`, which bounds the operator norm of the deviation of an operation:
+/// operator norm on the k ≤ Nⁿ components and the error of the fit, for n = `rank`,
+/// N = `dimension`, u = 2⁻⁵³ and Δ = N·`deviation`, which bounds the operator norm of the
+/// deviation of an operation (`deviation` is, for a caller's group, how far the exact group the
+/// caller means may lie from the group made exact, `tensor::form::caller_deviation`):
 ///
 /// - the deviation moves Rⁿ by at most (1 + Δ)ⁿ − 1 ≤ n·Δ·(1 + Δ)ⁿ⁻¹, and so the projection,
 ///   their mean composed with the projection onto the index symmetry;
@@ -167,9 +169,12 @@ pub(crate) const ROUNDED_ENTRY: f64 = f64::EPSILON / 2.0;
 ///   the orbit, so within 2·(n + n! + G + 3)·u·(1 + Δ)ⁿ of its value, and k times that bounds the
 ///   operator norm of the error of the k × k matrix;
 /// - the fit, Gram–Schmidt with one reorthogonalisation over at most k columns of length k, of
-///   norm at most (1 + Δ)ⁿ, adds at most 2·k·(k + 1)·u·(1 + Δ)ⁿ.
+///   norm at most (1 + Δ)ⁿ, each projection an inner product of k terms and a subtraction, adds
+///   at most 2·k·(k + 2)·u·(1 + Δ)ⁿ, while the pivots before a component are independent by far
+///   more than k·u (two passes keep the basis orthogonal to working precision only then).
 ///
-/// The sum of the three is the threshold.
+/// The sum of the three is the threshold. A test measures its margins over every point group of
+/// the catalogue and in random orientations.
 #[allow(clippy::cast_precision_loss)]
 pub(crate) fn form_pivot_threshold(deviation: f64, rank: usize, dimension: usize) -> f64 {
     let operator = dimension as f64 * deviation;
@@ -177,14 +182,15 @@ pub(crate) fn form_pivot_threshold(deviation: f64, rank: usize, dimension: usize
     let components = (0..rank).fold(1_usize, |k, _| k * dimension);
     let orbit = (1..=rank).product::<usize>();
     let perturbation = rank as f64 * operator * growth(rank.saturating_sub(1));
-    let terms = rank + orbit + CALLER_GROUP_ORDER + components + 4;
+    let terms = rank + orbit + CALLER_GROUP_ORDER + components + 5;
     let rounding = 2.0 * growth(rank) * (components * terms) as f64 * ROUNDED_ENTRY;
     perturbation + rounding
 }
 
-/// An entry of a tensor form within this of a multiple of 1/[`FORM_DENOMINATOR`] is set to it, so
-/// that the forms of the point groups in their settings come out exact. A convention of the
-/// crate (`docs/conventions.md`, "Tensors"), whose margin over the forms of the catalogue a test
+/// An entry of a tensor form of the catalogue within this of a multiple of 1/[`FORM_DENOMINATOR`]
+/// is set to it, so that the forms of the point groups in their settings come out exact; the forms
+/// of a caller's group keep their entries as computed. A convention of the crate
+/// (`docs/conventions.md`, "Tensors"), whose margin over the forms of the catalogue a test
 /// measures: their entries come within about 10⁻¹⁵ of such a multiple before they are set.
 pub(crate) const FORM_SNAP: f64 = 1e-9;
 

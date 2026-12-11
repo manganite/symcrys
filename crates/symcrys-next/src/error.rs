@@ -185,9 +185,9 @@ pub enum Error {
         product: usize,
     },
     /// A tensor form whose components above the threshold of their remainders are not as many as
-    /// the invariant tensors have dimensions: a component of the form is independent of those
+    /// the invariant tensors have dimensions: fewer where a component is independent of those
     /// before it by no more than the deviation of a caller's operations from the group made exact
-    /// allows.
+    /// allows, more where the operations are too far from a group for the threshold.
     FormUnresolved {
         /// The dimension of the invariant tensors, the trace of the group average.
         dimension: usize,
