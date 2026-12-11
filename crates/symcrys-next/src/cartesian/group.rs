@@ -287,10 +287,10 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     /// Whether a direction is fixed by every element, with or without time reversal, which changes
     /// no polar vector: the polar groups, which allow a property vector such as the pyroelectric
     /// one (ITA 2016 Table 3.2.2.1, p. 738). The average of the elements of the group made exact is
-    /// the orthogonal projector onto the directions they fix, whose trace is its rank, the dimension
-    /// of that space, an integer (B. N. Parlett, _The Symmetric Eigenvalue Problem_, SIAM (1998),
-    /// Definition 1.4.1, p. 8, and Exercise 1.4.5, p. 10): the group is polar where the sum of the
-    /// traces exceeds half the order.
+    /// the orthogonal projector onto the directions they fix, whose trace is its rank, the
+    /// dimension of that space, an integer (B. N. Parlett, _The Symmetric Eigenvalue Problem_
+    /// (1998), Definition 1.4.1, p. 8, and Exercise 1.4.5, p. 10): the group is polar where the
+    /// sum of the traces exceeds half the order.
     ///
     /// # Panics
     ///

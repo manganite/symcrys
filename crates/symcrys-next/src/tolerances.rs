@@ -151,16 +151,18 @@ pub(crate) const JACOBI_SWEEPS: usize = 50;
 pub(crate) const ROUNDED_ENTRY: f64 = f64::EPSILON / 2.0;
 
 /// The passes of Gram–Schmidt that project a component of a tensor form out of the span of the
-/// pivots before it: one, and one reorthogonalisation, "twice is enough" (W. Kahan's algorithm and
-/// its lemma for the projection orthogonal to one vector, in B. N. Parlett, _The Symmetric
-/// Eigenvalue Problem_, SIAM (1998), § 6.9, pp. 115–116). Derived from binary64: one pass leaves the
-/// remainder orthogonal to the span only up to its rounding relative to the norm of the column,
-/// which cancellation makes large where the remainder is small; the second pass removes that
-/// part. What it leaves is orthogonal to working precision where the pivots are independent by
-/// far more than k·u (k the number of components), so that a third pass would change the
-/// remainder by rounding only; that holds, as [`form_pivot_threshold`] accepts a pivot only where
-/// its remainder exceeds 2·k·G·u, G = [`CALLER_GROUP_ORDER`]. [`form_pivot_threshold`] bounds the
-/// error of the passes, each one by itself.
+/// pivots before it: one, and one reorthogonalisation, both always run. For the projection
+/// orthogonal to one vector, "twice is enough" is W. Kahan's algorithm with its lemma, which runs
+/// the second pass only where the first one cancels (B. N. Parlett, _The Symmetric Eigenvalue
+/// Problem_ (1998), § 6.9, pp. 115–116); its extension to several nearly orthonormal vectors is
+/// cited there (p. 118). Derived from binary64: one pass leaves the remainder orthogonal to the
+/// span only up to its rounding relative to the norm of the column, which cancellation makes large
+/// where the remainder is small; the second pass removes that part. What it leaves is orthogonal to
+/// working precision where the pivots are independent by far more than k·u (k the number of
+/// components), so that a third pass would change the remainder by rounding only; that holds, as
+/// [`form_pivot_threshold`] accepts a pivot only where its remainder exceeds 2·k·G·u, G =
+/// [`CALLER_GROUP_ORDER`]. [`form_pivot_threshold`] bounds the error of the passes, each one by
+/// itself.
 pub(crate) const FIT_PASSES: usize = 2;
 
 /// The threshold of the remainders of a tensor form of rank `rank` in `dimension` dimensions
