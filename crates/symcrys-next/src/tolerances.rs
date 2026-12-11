@@ -151,7 +151,9 @@ pub(crate) const JACOBI_SWEEPS: usize = 50;
 pub(crate) const ROUNDED_ENTRY: f64 = f64::EPSILON / 2.0;
 
 /// The passes of Gram–Schmidt that project a component of a tensor form out of the span of the
-/// pivots before it: one, and one reorthogonalisation. Derived from binary64: one pass leaves the
+/// pivots before it: one, and one reorthogonalisation, "twice is enough" (W. Kahan's algorithm and
+/// its lemma for the projection orthogonal to one vector, in B. N. Parlett, _The Symmetric
+/// Eigenvalue Problem_, SIAM (1998), § 6.9, pp. 115–116). Derived from binary64: one pass leaves the
 /// remainder orthogonal to the span only up to its rounding relative to the norm of the column,
 /// which cancellation makes large where the remainder is small; the second pass removes that
 /// part. What it leaves is orthogonal to working precision where the pivots are independent by
