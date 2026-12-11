@@ -649,7 +649,7 @@ fn image(
     operations: &[PointOp<3, Magnetic>],
     basis: Matrix<Rational, 3>,
 ) -> Vec<PointOp<3, Magnetic>> {
-    let change = CoordinateChange::of_basis(basis).expect("the basis of a cell is invertible");
+    let change = CoordinateChange::from_linear(basis).expect("the basis of a cell is invertible");
     operations
         .iter()
         .map(|op| {

@@ -345,9 +345,7 @@ where
             form_type,
             miller_indices,
         };
-        let indices: SymbolicIndices<N> = format_face(&face, frame.bravais_miller)
-            .parse()
-            .expect("a face written by the crate reads back");
+        let indices = format_face(&face, frame.bravais_miller);
         let basic = work.kinds::<K>(&f);
         out.extend(basic.iter().map(|&k| form(true, k, indices)));
         let mut limiting = Vec::new();

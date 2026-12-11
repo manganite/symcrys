@@ -41,7 +41,7 @@ fn index_of(ops: &[AffineOp<2>], op: &AffineOp<2>) -> usize {
 fn fixing(ops: &[AffineOp<2>], x: &Vector<Rational, 2>) -> Vec<usize> {
     (0..ops.len())
         .filter(|&i| {
-            let d = ops[i].point(x).unwrap().checked_sub(x).unwrap();
+            let d = ops[i].point(*x).unwrap().checked_sub(x).unwrap();
             d[0].is_integer() && d[1] == Rational::ZERO
         })
         .collect()
@@ -83,7 +83,7 @@ fn the_site_symmetry_of_an_image_is_the_conjugate(g: FriezeGroup, x: Vector<Rati
         assert_eq!(s.site_symmetry(entry.image).unwrap().operations, conjugate);
         assert_eq!(s.wyckoff_position(entry.image).unwrap(), position);
         // The image is the operation applied, modulo ℤa.
-        let image = h.point(&site.site).unwrap();
+        let image = h.point(site.site).unwrap();
         assert!(image[0].checked_sub(entry.image[0]).unwrap().is_integer());
         assert_eq!(image[1], entry.image[1]);
     }
@@ -101,7 +101,7 @@ fn a_point_is_set_onto_its_position_by_less_than_the_tolerance(
     assert!((0.0..1.0).contains(&site.site[0]));
     for (&i, shift) in site.operations.iter().zip(&site.translations) {
         assert_eq!(shift[1], 0);
-        let image = s.operations()[i].point_f64(&site.site).unwrap();
+        let image = s.operations()[i].point(site.site).unwrap();
         #[allow(clippy::cast_precision_loss)]
         let moved = image[0] + shift[0] as f64;
         assert!((moved - site.site[0]).abs() < 1e-12);

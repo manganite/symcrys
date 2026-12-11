@@ -215,7 +215,7 @@ fn a_mirror_with_entries_near_the_end_of_the_integers_gives_the_right_site_symme
     assert_eq!(orbit.len(), 2);
     assert_eq!(
         orbit[1].image,
-        group.reduced_operations()[1].point(&off).unwrap().fract()
+        group.reduced_operations()[1].point(off).unwrap().fract()
     );
     // The mirror lines are 1/(2N + 1) apart per coordinate: every point lies within 10⁻⁵ of one.
     let site = group.site_symmetry(Vector::new([0.3, 0.7])).unwrap();
@@ -374,7 +374,7 @@ fn a_group_in_a_basis_of_large_entries_with_another_origin_is_closed() {
         );
         let x = Vector::new([r(1, 5), r(2, 7)]);
         let own = group.default_setting().site_symmetry(x).unwrap();
-        let site = caller.site_symmetry(change.point(&x).unwrap()).unwrap();
+        let site = caller.site_symmetry(change.point(x).unwrap()).unwrap();
         assert_eq!(site.multiplicity, own.multiplicity);
     }
 }
@@ -469,7 +469,7 @@ fn a_point_written_as_0_where_its_coordinate_rounds_to_1_has_the_translations_of
     assert_eq!(site.operations, [0, 1]);
     let ops = group.reduced_operations();
     for (&i, t) in site.operations.iter().zip(&site.translations) {
-        let image = ops[i].point_f64(&site.site).unwrap();
+        let image = ops[i].point(site.site).unwrap();
         #[allow(clippy::cast_precision_loss)]
         let moved = [image[0] + t[0] as f64, image[1] + t[1] as f64];
         assert!(

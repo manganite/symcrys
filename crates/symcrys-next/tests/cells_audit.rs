@@ -6,7 +6,7 @@ use symcrys_next::crystal_classes::{
     BodyCentredTetragonalCell, BravaisLattice, CellChoice, CentredCubicCell,
     CentredOrthorhombicCell, HexagonalCell, LatticeCell, MonoclinicCell, OrthorhombicSetting,
     PrimitiveTetragonalCell, RhombohedralCell, RhombohedralSetting, TripleHexagonalCell,
-    UniqueAxis, cell_transformation,
+    UniqueAxis,
 };
 use symcrys_next::{CoordinateChange, Rational};
 
@@ -182,16 +182,13 @@ fn the_changes_between_all_cells_compose_and_invert() {
             symcrys_next::Matrix::identity()
         );
         for &a in &all {
-            assert_eq!(
-                cell_transformation(a, a).unwrap(),
-                CoordinateChange::identity()
-            );
+            assert_eq!(a.change_to(a).unwrap(), CoordinateChange::identity());
             for &b in &all {
-                let ab = cell_transformation(a, b).unwrap();
-                assert_eq!(ab.inverse().unwrap(), cell_transformation(b, a).unwrap());
+                let ab = a.change_to(b).unwrap();
+                assert_eq!(ab.inverse().unwrap(), b.change_to(a).unwrap());
                 for &c in &all {
-                    let ac = cell_transformation(a, c).unwrap();
-                    assert_eq!(ab.then(&cell_transformation(b, c).unwrap()).unwrap(), ac);
+                    let ac = a.change_to(c).unwrap();
+                    assert_eq!(ab.then(&b.change_to(c).unwrap()).unwrap(), ac);
                 }
             }
         }
@@ -202,7 +199,7 @@ fn the_changes_between_all_cells_compose_and_invert() {
 fn every_cell_is_its_own_and_no_other_lattice() {
     for a in BravaisLattice::ALL {
         for b in BravaisLattice::ALL {
-            let r = cell_transformation(a.conventional_cell(), b.conventional_cell());
+            let r = a.conventional_cell().change_to(b.conventional_cell());
             assert_eq!(r.is_ok(), a == b, "{a} {b}");
         }
     }

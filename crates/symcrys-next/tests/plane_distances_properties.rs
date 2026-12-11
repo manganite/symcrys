@@ -90,7 +90,7 @@ fn least_over_the_translates(
     let options = WyckoffDistanceOptions::default().basis(lattice);
     let found = group
         .default_setting()
-        .wyckoff_distances_with(Vector::new(q), &options)
+        .wyckoff_distances_with(Vector::new(q), options)
         .unwrap();
     for (index, d) in found.iter().enumerate() {
         let expected = brute_force(group, &m, q, index, 4);
@@ -150,13 +150,13 @@ fn same_for_another_basis(
     let one = setting
         .wyckoff_distances_with(
             Vector::new(q),
-            &WyckoffDistanceOptions::default().basis(Lattice::new(Matrix::new(m)).unwrap()),
+            WyckoffDistanceOptions::default().basis(Lattice::new(Matrix::new(m)).unwrap()),
         )
         .unwrap();
     let two = setting
         .wyckoff_distances_with(
             Vector::new(q2),
-            &WyckoffDistanceOptions::default().basis(Lattice::new(Matrix::new(mu)).unwrap()),
+            WyckoffDistanceOptions::default().basis(Lattice::new(Matrix::new(mu)).unwrap()),
         )
         .unwrap();
     // The twofold points of p2 are other positions in another basis: the distances agree as
@@ -189,7 +189,7 @@ fn oblique_least(
     let options = WyckoffDistanceOptions::default().basis(lattice);
     let found = group
         .default_setting()
-        .wyckoff_distances_with(Vector::new(q), &options)
+        .wyckoff_distances_with(Vector::new(q), options)
         .unwrap();
     for (index, d) in found.iter().enumerate() {
         let expected = brute_force(group, &m, q, index, 60);
@@ -284,7 +284,7 @@ fn a_basis_too_oblique_for_a_reduction_in_doubles_is_reduced_exactly() {
     let options = WyckoffDistanceOptions::default().basis(basis);
     let distances: Vec<(char, f64)> = PlaneGroup::P2
         .default_setting()
-        .wyckoff_distances_with(Vector::new([0.1, 0.2]), &options)
+        .wyckoff_distances_with(Vector::new([0.1, 0.2]), options)
         .unwrap()
         .iter()
         .map(|d| (d.position.letter(), d.distance))

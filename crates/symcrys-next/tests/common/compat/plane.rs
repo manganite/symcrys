@@ -612,7 +612,7 @@ fn wyckoff_distances(k: &Value, input: &Value, options: &Value) -> Reply {
         _ => return Err(not_compared()),
     };
     let x = plane_point(point)?;
-    let distances = s.wyckoff_distances_with(Vector::new(x), &with)?;
+    let distances = s.wyckoff_distances_with(Vector::new(x), with)?;
     Ok(distances.iter().map(distance_record).collect())
 }
 

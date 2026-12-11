@@ -16,7 +16,7 @@ use crate::error::{Error, Result};
 use crate::lattice::CoordinateChange;
 use crate::math::exact;
 use crate::math::matrix::assert_small;
-use crate::math::{Ext, Matrix, Rational, Vector, dot_ext, ext};
+use crate::math::{Matrix, Rational, Real, Vector};
 
 mod sealed {
     use crate::error::Result;
@@ -306,43 +306,21 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
         })
     }
 
-    /// The image Wx + w of the point x.
+    /// The image Wx + w of the point x, exact or in floating point ([`Real`]).
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] where a component does not fit; every value on the way is exact.
-    pub fn point(&self, x: &Vector<Rational, N>) -> Result<Vector<Rational, N>> {
-        exact::affine_image(
+    /// [`Error::Overflow`] where an exact component does not fit; every value on the way is
+    /// exact. [`Error::NotFinite`] for a coordinate in floating point that is not finite;
+    /// [`Error::OutOfRange`] where a component in floating point exceeds the range of `f64` or a
+    /// non-zero one underflows to zero.
+    pub fn point<X: Real>(&self, x: Vector<X, N>) -> Result<Vector<X, N>> {
+        X::affine_image(
             &self.linear.to_rational()?,
             x,
             &sealed::TranslationPart::vector(&self.translation),
             OPERATION,
         )
-    }
-
-    /// The image Wx + w of the point x in floating point: the entries of W and of w converted to
-    /// `f64` ([`Rational::to_f64`]), each component the products and sums in a fixed order, each
-    /// rounded with an exponent of 32 bits, so that a result within the range of `f64` is given
-    /// even where a plain computation would overflow on the way. The result is exact where every
-    /// value is a binary fraction that `f64` holds, and can differ from the correctly rounded
-    /// image by a unit in the last place otherwise.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::NotFinite`] for a component that is not finite; [`Error::OutOfRange`] where a
-    /// component exceeds the range of `f64` or a non-zero one underflows to zero.
-    #[allow(clippy::cast_precision_loss)] // an entry of W beyond 2⁵³ is rounded once
-    pub fn point_f64(&self, x: &Vector<f64, N>) -> Result<Vector<f64, N>> {
-        let x = ext(x.components(), OPERATION)?;
-        let w = sealed::TranslationPart::vector(&self.translation);
-        let mut out = [0.0; N];
-        for (i, o) in out.iter_mut().enumerate() {
-            let row = self.linear.row(i).components().map(|v| Ext::new(v as f64));
-            *o = dot_ext(&row, &x)
-                .add(Ext::new(w[i].to_f64()))
-                .to_f64(OPERATION)?;
-        }
-        Ok(Vector::new(out))
     }
 
     /// The image W·`[uvw]` of the lattice direction `[uvw]`; the translation does not act on
@@ -351,8 +329,8 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     /// # Errors
     ///
     /// [`Error::Overflow`] where a component does not fit.
-    pub fn direction(&self, uvw: &Vector<i64, N>) -> Result<Vector<i64, N>> {
-        self.linear.checked_apply(uvw)
+    pub fn direction(&self, uvw: Vector<i64, N>) -> Result<Vector<i64, N>> {
+        self.linear.checked_apply(&uvw)
     }
 
     /// The image of the face (hkl): the plane h·x = c is carried onto h·W⁻¹·x′ = c′, so that its
@@ -364,11 +342,11 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     /// # Errors
     ///
     /// [`Error::Overflow`] where a component does not fit.
-    pub fn face(&self, hkl: &Vector<i64, N>) -> Result<Vector<i64, N>> {
+    pub fn face(&self, hkl: Vector<i64, N>) -> Result<Vector<i64, N>> {
         self.linear
             .unimodular_inverse()?
             .transpose()
-            .checked_apply(hkl)
+            .checked_apply(&hkl)
     }
 
     /// W′ = P⁻¹WP for the change (P, p) (ITA 2016 § 1.5.2, eq. (1.5.2.12), p. 84), exact.
@@ -468,7 +446,7 @@ mod tests {
         // P = [[1, −(2⁶³ − 1)], [0, 1]] and W = [[1, 1], [0, 1]] commute, so W′ = W, though Q·W
         // has the entry 2⁶³.
         let p = Matrix::new([[r(1, 1), r(-i64::MAX, 1)], [zero, r(1, 1)]]);
-        let change = CoordinateChange::of_basis(p).unwrap();
+        let change = CoordinateChange::from_linear(p).unwrap();
         let w = SymOp::new(Matrix::new([[1, 1], [0, 1]]), (), NonMagnetic).unwrap();
         assert_eq!(
             w.transformed(&change).unwrap().linear_part(),
@@ -497,7 +475,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            shear.point(&Vector::new([big, big])),
+            shear.point(Vector::new([big, big])),
             Ok(Vector::new([big, big]))
         );
         // W₁w₂ + w₁ in the product: W₁w₂ = (2⁶³, 2⁶²), w₁ = (−2⁶², 0).
@@ -513,13 +491,13 @@ mod tests {
         // A result that does not fit is still an overflow, and a W′ that is not an integer matrix
         // is refused as such, before its size is looked at.
         assert!(matches!(
-            shear.point(&Vector::new([r(i64::MAX, 1), r(i64::MAX, 1)])),
+            shear.point(Vector::new([r(i64::MAX, 1), r(i64::MAX, 1)])),
             Err(Error::Overflow { .. })
         ));
         // P = diag(2, 2⁻⁶²): W′ of the swap has the entries 2⁻⁶³ and 2⁶³, neither of which fits,
         // and the first is no integer.
         let half =
-            CoordinateChange::of_basis(Matrix::new([[r(2, 1), zero], [zero, r(1, 1 << 62)]]))
+            CoordinateChange::from_linear(Matrix::new([[r(2, 1), zero], [zero, r(1, 1 << 62)]]))
                 .unwrap();
         assert!(matches!(
             SymOp::new(Matrix::new([[0, 1], [1, 0]]), (), NonMagnetic)
@@ -609,7 +587,7 @@ mod tests {
         );
         // Applied to a point, the product is the two applied in turn.
         let x = Vector::new([r(1, 3), r(1, 4), r(1, 5)]);
-        assert_eq!(product.point(&x), screw.point(&t.point(&x).unwrap()));
+        assert_eq!(product.point(x), screw.point(t.point(x).unwrap()));
         // The square of the screw rotation is the lattice translation (0, 0, 1).
         let square = screw.compose(&screw).unwrap();
         assert_eq!(square.linear_part(), &Matrix::identity());
@@ -639,18 +617,18 @@ mod tests {
         // 3⁺ along [111]: x, y, z → z, x, y; W is orthogonal, so W⁻ᵀ = W.
         let three = point_op([[0, 0, 1], [1, 0, 0], [0, 1, 0]]);
         assert_eq!(
-            three.face(&Vector::new([1, 2, 3])),
+            three.face(Vector::new([1, 2, 3])),
             Ok(Vector::new([3, 1, 2]))
         );
         assert_eq!(
-            three.direction(&Vector::new([1, 2, 3])),
+            three.direction(Vector::new([1, 2, 3])),
             Ok(Vector::new([3, 1, 2]))
         );
         // The sixfold rotation of the hexagonal lattice x, y, z → x − y, x, z: W⁻¹ is y, −x + y, z
         // and W⁻ᵀ(hkl) = (−k, h + k, l). (110) holds [1-10]; so do their images.
         let six = point_op([[1, -1, 0], [1, 0, 0], [0, 0, 1]]);
         let (h, u) = (Vector::new([1, 1, 0]), Vector::new([1, -1, 0]));
-        let (h2, u2) = (six.face(&h).unwrap(), six.direction(&u).unwrap());
+        let (h2, u2) = (six.face(h).unwrap(), six.direction(u).unwrap());
         assert_eq!(h2.dot(&u2), Ok(0));
         assert_eq!(h2, Vector::new([-1, 2, 0]));
         assert_eq!(u2, Vector::new([2, 1, 0]));
@@ -666,25 +644,22 @@ mod tests {
         .unwrap();
         let x = [0.25, 0.5, 0.75];
         let exact = screw
-            .point(&Vector::new(x.map(|v| Rational::from_f64(v).unwrap())))
+            .point(Vector::new(x.map(|v| Rational::from_f64(v).unwrap())))
             .unwrap();
-        assert_eq!(
-            screw.point_f64(&Vector::new(x)),
-            Ok(exact.map(Rational::to_f64))
-        );
+        assert_eq!(screw.point(Vector::new(x)), Ok(exact.map(Rational::to_f64)));
         // x − y with x = y = 10³⁰⁸ is 0, although x + y would overflow on the way.
         let six = point_op([[1, -1, 0], [1, 0, 0], [0, 0, 1]]);
         assert_eq!(
-            six.point_f64(&Vector::new([1e308, 1e308, 0.0])),
+            six.point(Vector::new([1e308, 1e308, 0.0])),
             Ok(Vector::new([0.0, 1e308, 0.0]))
         );
         let sum = point_op([[1, 1, 0], [0, 1, 0], [0, 0, 1]]);
         assert!(matches!(
-            sum.point_f64(&Vector::new([1e308, 1e308, 0.0])),
+            sum.point(Vector::new([1e308, 1e308, 0.0])),
             Err(Error::OutOfRange { .. })
         ));
         assert!(matches!(
-            sum.point_f64(&Vector::new([f64::NAN, 0.0, 0.0])),
+            sum.point(Vector::new([f64::NAN, 0.0, 0.0])),
             Err(Error::NotFinite { .. })
         ));
     }
@@ -715,7 +690,7 @@ mod tests {
         // A point operation stays one: a change that moves the origin is refused, and a change of
         // basis gives P⁻¹WP, here the twofold rotation in the basis (b, a, −c).
         assert_eq!(two.transformed(&shift), Err(Error::NotChangeOfBasis));
-        let swap_basis = CoordinateChange::of_basis(Matrix::new([
+        let swap_basis = CoordinateChange::from_linear(Matrix::new([
             [Rational::ZERO, Rational::ONE, Rational::ZERO],
             [Rational::ONE, Rational::ZERO, Rational::ZERO],
             [Rational::ZERO, Rational::ZERO, -Rational::ONE],
@@ -732,12 +707,12 @@ mod tests {
         // fourfold rotation of the plane in the basis (b, a), whose sense turns; both refuse an
         // origin shift.
         let m = SymOp::new(Matrix::new([[-1]]), (), NonMagnetic).unwrap();
-        let doubled_line = CoordinateChange::of_basis(Matrix::new([[r(2, 1)]])).unwrap();
+        let doubled_line = CoordinateChange::from_linear(Matrix::new([[r(2, 1)]])).unwrap();
         assert_eq!(m.transformed(&doubled_line), Ok(m));
         let line_shift = CoordinateChange::new(Matrix::identity(), Vector::new([r(1, 2)])).unwrap();
         assert_eq!(m.transformed(&line_shift), Err(Error::NotChangeOfBasis));
         let four_plane = SymOp::new(Matrix::new([[0, -1], [1, 0]]), (), NonMagnetic).unwrap();
-        let swap_plane = CoordinateChange::of_basis(Matrix::new([
+        let swap_plane = CoordinateChange::from_linear(Matrix::new([
             [Rational::ZERO, Rational::ONE],
             [Rational::ONE, Rational::ZERO],
         ]))
@@ -757,7 +732,7 @@ mod tests {
         // integral.
         let swap = point_op([[0, 1, 0], [1, 0, 0], [0, 0, 1]]);
         let two_a = Rational::integer(2).unwrap();
-        let doubled = CoordinateChange::of_basis(Matrix::new([
+        let doubled = CoordinateChange::from_linear(Matrix::new([
             [two_a, Rational::ZERO, Rational::ZERO],
             [Rational::ZERO, Rational::ONE, Rational::ZERO],
             [Rational::ZERO, Rational::ZERO, Rational::ONE],
@@ -797,7 +772,7 @@ mod tests {
             Err(Error::Overflow { .. })
         ));
         assert!(matches!(
-            shear.direction(&Vector::new([0, 2, 0])),
+            shear.direction(Vector::new([0, 2, 0])),
             Err(Error::Overflow { .. })
         ));
         assert_eq!(

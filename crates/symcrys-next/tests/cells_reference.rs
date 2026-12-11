@@ -1,6 +1,6 @@
 //! The changes of cell are those of ITA 2016 Table 1.5.1.1, pp. 77–80, re-parsed from
 //! `references/itc/vol-a-2016-table-1.5.1.1.md`: each printed row is written out here as the
-//! cells it joins (from its printed statements), and `cell_transformation` gives the printed P
+//! cells it joins (from its printed statements), and `LatticeCell::change_to` gives the printed P
 //! from the first cell to the second and the printed Q back, exactly. Checks that do not use the
 //! crate: Q = P⁻¹ for every printed row, det P the ratio of the volumes of the cells, the
 //! centrings that rows 1–3 print for the monoclinic cell choices, and the lattice points of the
@@ -13,7 +13,7 @@ use symcrys_next::crystal_classes::{
     BodyCentredTetragonalCell as Ti, CellChoice, CentredCubicCell as Cubic,
     CentredOrthorhombicCell as Centred, HexagonalCell as Hp, LatticeCell, MonoclinicCell,
     OrthorhombicSetting, PrimitiveTetragonalCell as Tp, RhombohedralCell as Hr,
-    RhombohedralSetting, TripleHexagonalCell, UniqueAxis, cell_transformation,
+    RhombohedralSetting, TripleHexagonalCell, UniqueAxis,
 };
 use symcrys_next::{Matrix, Rational};
 
@@ -278,14 +278,14 @@ fn every_printed_row_is_the_change_between_its_cells() {
         assert_eq!(det(&row.p), volume, "row {n}: det P");
         assert_ne!(changes.len(), 0);
         for (from, to) in changes {
-            let forward = cell_transformation(from, to).unwrap();
+            let forward = from.change_to(to).unwrap();
             assert_eq!(
                 forward.linear_part(),
                 &exact(&row.p),
                 "row {n}: {from:?} → {to:?}"
             );
             assert!(forward.origin_shift().is_zero());
-            let back = cell_transformation(to, from).unwrap();
+            let back = to.change_to(from).unwrap();
             assert_eq!(
                 back.linear_part(),
                 &exact(&row.q),
@@ -297,7 +297,9 @@ fn every_printed_row_is_the_change_between_its_cells() {
 
 /// The centring vector of a cell, in its own coordinates, reduced to [0, 1).
 fn centring_in(cell: LatticeCell, vector: [Q; 3]) -> [Q; 3] {
-    let p = cell_transformation(LatticeCell::MS(MonoclinicCell::default()), cell).unwrap();
+    let p = LatticeCell::MS(MonoclinicCell::default())
+        .change_to(cell)
+        .unwrap();
     let back = p.inverse().unwrap();
     let m = back.linear_part();
     std::array::from_fn(|i| {
@@ -337,10 +339,7 @@ fn the_monoclinic_cell_choices_are_centred_as_printed() {
 /// The lattice points of a cell in its own coordinates, reduced to [0, 1): the images of the unit
 /// vectors and the given centring vectors of the conventional cell, closed under addition.
 fn points_of(conventional: LatticeCell, centrings: &[[Q; 3]], cell: LatticeCell) -> Vec<[Q; 3]> {
-    let back = cell_transformation(conventional, cell)
-        .unwrap()
-        .inverse()
-        .unwrap();
+    let back = conventional.change_to(cell).unwrap().inverse().unwrap();
     let m = back.linear_part();
     let image = |v: [Q; 3]| -> [Q; 3] {
         std::array::from_fn(|i| {

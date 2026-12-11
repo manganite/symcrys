@@ -21,10 +21,10 @@ use symcrys_next::plane_point_groups::{
     PlanePointGroup,
 };
 use symcrys_next::{
-    AffineGroup, AffineOp, CartesianGroup, CartesianOp, CatalogueKey, CoordinateChange, Hkl,
+    AffineGroup, AffineOp, CartesianGroup, CartesianOp, CatalogueKey, CoordinateChange, Hkil, Hkl,
     IntrinsicSymmetry, Lattice, Magnetic, MagneticTensorProperty, MagneticTensorSpec, Matrix,
     OrthogonalMatrix, PointOp, Rational, Tensor, TensorKind, TensorProperty, TensorRank,
-    TensorSpec, Tolerance, Uvw, Vector, WyckoffDistanceOptions,
+    TensorSpec, Tolerance, Uvtw, Uvw, Vector, WyckoffDistanceOptions,
 };
 
 /// The value written and read back, equal to itself; its JSON.
@@ -319,6 +319,19 @@ fn groups_are_their_operations_and_are_read_back() {
         "expected a list of 2 elements",
         json!({"matrix": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]}),
     );
+}
+
+#[test]
+fn indices_are_written_in_their_text_form_and_read_back_or_refused() {
+    assert_eq!(round_trip(&Hkl([1, -1, 0])), json!("(1-10)"));
+    assert_eq!(round_trip(&Uvw([10, 0, -1])), json!("[10,0,-1]"));
+    let hkil = Hkl([1, -1, 0]).to_hkil().expect("in range");
+    assert_eq!(round_trip(&hkil), json!("(1-100)"));
+    let uvtw = Uvw([1, 0, 0]).to_uvtw().expect("in range");
+    assert_eq!(round_trip(&uvtw), json!("[2-1-10]"));
+    refused::<Hkil>("i must be −(h + k)", json!("(1000)"));
+    refused::<Uvtw>("t must be −(u + v)", json!("[1000]"));
+    refused::<Hkil>("four indices", json!("(100)"));
 }
 
 #[test]

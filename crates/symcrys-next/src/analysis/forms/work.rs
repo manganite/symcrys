@@ -287,8 +287,6 @@ impl<const N: usize> Work<N> {
     /// The face of a space of the working basis as ITA writes it, in the setting's own basis.
     pub(super) fn face(&self, space: &[[i64; N]]) -> SymbolicIndices<N> {
         format_face(&self.own(space), self.bravais_miller)
-            .parse()
-            .expect("a face written by the crate reads back")
     }
 
     /// The subspaces of the faces `f` of a position that are fixed by an operation of the

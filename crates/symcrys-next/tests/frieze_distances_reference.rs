@@ -297,7 +297,7 @@ fn a_euclidean_distance_is_the_least_over_the_printed_coordinates_and_their_tran
                 for &y in &ys {
                     let q = [x, y];
                     let found = setting
-                        .wyckoff_distances_with(Vector::new(q.map(Rational::to_f64)), &options)
+                        .wyckoff_distances_with(Vector::new(q.map(Rational::to_f64)), options)
                         .unwrap();
                     for (d, (letter, sets)) in found.iter().zip(&printed) {
                         assert_eq!(d.position.letter(), *letter, "{group}");
@@ -336,7 +336,7 @@ fn a_basis_is_taken_as_table_1_2_1_3_restricts_the_coordinate_system() {
         let printed = restriction(&document, section.field("System").unwrap());
         let point = Vector::new([0.1, 0.2]);
         let at = |basis| {
-            setting.wyckoff_distances_with(point, &WyckoffDistanceOptions::default().basis(basis))
+            setting.wyckoff_distances_with(point, WyckoffDistanceOptions::default().basis(basis))
         };
         assert!(at(rectangular).is_ok(), "{group}");
         match printed.as_str() {

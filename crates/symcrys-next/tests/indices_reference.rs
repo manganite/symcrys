@@ -9,10 +9,7 @@ use common::markdown::Document;
 use proptest::prelude::*;
 use proptest::strategy::ValueTree;
 use proptest::test_runner::TestRunner;
-use symcrys_next::{
-    Hkl, Uvw, direction_from_four_indices, direction_to_four_indices, plane_from_four_indices,
-    plane_to_four_indices, reduce_indices,
-};
+use symcrys_next::{Hkil, Hkl, Uvtw, Uvw};
 
 /// One row of the table: the letters of the symbol on the left and the linear expressions of the
 /// components on the right.
@@ -87,6 +84,18 @@ fn evaluate(row: &Row, values: &[i64]) -> Vec<i64> {
         .collect()
 }
 
+/// The integers divided by their greatest common divisor, signs kept.
+fn reduced(v: [i64; 4]) -> [i64; 4] {
+    let gcd = |mut a: i64, mut b: i64| {
+        while b != 0 {
+            (a, b) = (b, a % b);
+        }
+        a.abs()
+    };
+    let g = v.iter().fold(0, |g, &x| gcd(g, x));
+    v.map(|x| x / g)
+}
+
 #[test]
 fn the_four_equations_of_frank_hold_for_generated_indices() {
     let rows = rows();
@@ -106,26 +115,26 @@ fn the_four_equations_of_frank_hold_for_generated_indices() {
                 19 => {
                     let expected: [i64; 3] = evaluate(row, &four_direction).try_into().unwrap();
                     assert_eq!(
-                        direction_from_four_indices(four_direction),
-                        reduce_indices(expected).map(Uvw),
+                        Uvtw::new(four_direction).and_then(Uvtw::to_uvw),
+                        Uvw(expected).reduced(),
                         "{four_direction:?}"
                     );
                 }
                 20 => {
                     let expected: [i64; 4] = evaluate(row, &[s, t, u]).try_into().unwrap();
                     assert_eq!(
-                        direction_to_four_indices(Uvw([s, t, u])),
-                        reduce_indices(expected),
+                        Uvw([s, t, u]).to_uvtw().map(Uvtw::indices),
+                        Ok(reduced(expected)),
                         "{s} {t} {u}"
                     );
                 }
                 21 => {
                     let expected: [i64; 3] = evaluate(row, &four_plane).try_into().unwrap();
-                    assert_eq!(plane_from_four_indices(four_plane), Ok(Hkl(expected)));
+                    assert_eq!(Hkil::new(four_plane).map(Hkil::to_hkl), Ok(Hkl(expected)));
                 }
                 22 => {
                     let expected: [i64; 4] = evaluate(row, &[s, t, u]).try_into().unwrap();
-                    assert_eq!(plane_to_four_indices(Hkl([s, t, u])), Ok(expected));
+                    assert_eq!(Hkl([s, t, u]).to_hkil().map(Hkil::indices), Ok(expected));
                 }
                 other => panic!("an unexpected equation {other}"),
             }

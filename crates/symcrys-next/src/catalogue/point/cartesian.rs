@@ -4,7 +4,7 @@
 
 use crate::cartesian::{Basis, CartesianFamily, CartesianGroup, changed, hexagonal, orthonormal};
 use crate::catalogue::{Cache, CrystalClass, CrystalSystem, LatticeAxes, Setting};
-use crate::lattice::{LatticeCell, RhombohedralCell, cell_transformation};
+use crate::lattice::{LatticeCell, RhombohedralCell};
 use crate::op::NonMagnetic;
 
 static GROUPS: Cache<CrystalClass, Box<[CartesianGroup<3, NonMagnetic>]>> = Cache::new();
@@ -21,11 +21,9 @@ impl CartesianFamily<3, NonMagnetic> for CrystalClass {
         if setting.axes() != Some(LatticeAxes::Rhombohedral) {
             return hexagonal();
         }
-        let rhombohedral = cell_transformation(
-            LatticeCell::HR(RhombohedralCell::default()),
-            LatticeCell::HR(RhombohedralCell::Rhombohedral),
-        )
-        .expect("two cells of the lattice hR");
+        let rhombohedral = LatticeCell::HR(RhombohedralCell::default())
+            .change_to(LatticeCell::HR(RhombohedralCell::Rhombohedral))
+            .expect("two cells of the lattice hR");
         changed(&hexagonal(), rhombohedral.linear_part())
     }
 

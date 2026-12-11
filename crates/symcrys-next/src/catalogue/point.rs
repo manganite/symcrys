@@ -668,7 +668,7 @@ impl ClassEntry {
             let list = match *setting {
                 Source::Printed(matrices) => matrices.iter().map(|&w| operation(w)).collect(),
                 Source::Changed { from, basis } => {
-                    let change = CoordinateChange::of_basis(
+                    let change = CoordinateChange::from_linear(
                         basis
                             .basis()
                             .to_rational()

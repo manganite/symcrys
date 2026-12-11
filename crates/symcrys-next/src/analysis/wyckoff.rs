@@ -322,7 +322,7 @@ impl<const N: usize, W: TranslationPart<N>> Sets<'_, N, W> {
         for op in &self.ops[..self.own] {
             let image = Coordinates {
                 linear: op.linear_part().checked_mul(&first.linear).expect(DATA),
-                constant: reduce(&op.point(&first.constant).expect(DATA)),
+                constant: reduce(&op.point(first.constant).expect(DATA)),
             };
             if !out.iter().any(|x| same(x, &image)) {
                 out.push(image);

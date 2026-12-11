@@ -180,13 +180,13 @@ proptest! {
         let setting = group.default_setting();
         let own = setting.site_symmetry(x).unwrap();
         // x in the new coordinates.
-        let image = change.point(&x).unwrap();
+        let image = change.point(x).unwrap();
         let site = caller.site_symmetry(image).unwrap();
         prop_assert_eq!(site.operations.len(), own.operations.len());
         prop_assert_eq!(site.multiplicity, own.multiplicity);
         // The change found carries the catalogue's coordinates y onto those of the group: the site
         // of the image is that of y, element for element through the correspondence.
-        let y = found.change().inverse().unwrap().point(&image).unwrap();
+        let y = found.change().inverse().unwrap().point(image).unwrap();
         let at_y = setting.site_symmetry(y).unwrap();
         let mut mapped: Vec<usize> =
             site.operations.iter().map(|&i| found.correspondence()[i]).collect();
@@ -196,7 +196,7 @@ proptest! {
         prop_assert_eq!(orbit.len(), own.multiplicity);
         for entry in &orbit {
             for &i in &entry.operations {
-                let moved = caller.reduced_operations()[i].point(&image).unwrap().fract();
+                let moved = caller.reduced_operations()[i].point(image).unwrap().fract();
                 prop_assert_eq!(moved, entry.image);
             }
         }
@@ -220,13 +220,13 @@ proptest! {
         let site = caller.site_symmetry(x).unwrap();
         for (&i, t) in site.operations.iter().zip(&site.translations) {
             let t = Vector::new(t.components().map(|c| Rational::integer(c).unwrap()));
-            let fixed = elements[i].point(&x).unwrap().checked_add(&t).unwrap();
+            let fixed = elements[i].point(x).unwrap().checked_add(&t).unwrap();
             prop_assert_eq!(fixed, x);
         }
         // A point in floating point, set onto its element: to rounding.
         let site = caller.site_symmetry(Vector::new(y)).unwrap();
         for (&i, t) in site.operations.iter().zip(&site.translations) {
-            let image = elements[i].point_f64(&site.site).unwrap();
+            let image = elements[i].point(site.site).unwrap();
             for k in 0..2 {
                 #[allow(clippy::cast_precision_loss)]
                 let shifted = image[k] + t[k] as f64;
@@ -289,7 +289,7 @@ proptest! {
         prop_assert_eq!(caller.reduced_operations().len(), ops.len());
         prop_assert_eq!(caller.point_group().unwrap().key(), group.default_setting().point_group().key());
         let own = group.default_setting().site_symmetry(x).unwrap();
-        match caller.site_symmetry(change.point(&x).unwrap()) {
+        match caller.site_symmetry(change.point(x).unwrap()) {
             Ok(site) => {
                 // The group lists the catalogue's operations changed, in their order.
                 prop_assert!(caller.is_complete());

@@ -502,7 +502,7 @@ fn the_images_of_an_asymmetric_unit_under_the_other_operations_do_not_overlap_it
         assert_eq!(setting.operations()[0], crate::op::AffineOp::identity());
         for (k, op) in setting.operations().iter().enumerate() {
             let image: Vec<Vector<Rational, 2>> =
-                unit.iter().map(|v| op.point(v).unwrap()).collect();
+                unit.iter().map(|v| op.point(*v).unwrap()).collect();
             for i in -3..=3 {
                 for j in -3..=3 {
                     if k == 0 && i == 0 && j == 0 {

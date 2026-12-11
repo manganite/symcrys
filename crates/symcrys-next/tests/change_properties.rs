@@ -112,7 +112,7 @@ proptest! {
         x in prop::array::uniform3(-10.0..10.0_f64),
         h in prop::array::uniform3(-5_i32..=5),
     ) {
-        let change = match CoordinateChange::from_f64(&Matrix::new(p), &Vector::new(shift), Tolerance::default()) {
+        let change = match CoordinateChange::read_with(Matrix::new(p), Vector::new(shift), Tolerance::default()) {
             Ok(change) => change,
             Err(e) => {
                 // The entries are fractions of small denominators: only a singular P is refused,
@@ -137,13 +137,13 @@ proptest! {
         // Q from cofactors carries a relative error of about the condition of P times ε: the
         // bounds of what goes through Q grow with it.
         let condition = 3.0 * size(pf.as_flattened()) * size(q.as_flattened());
-        let point = change.point_f64(&Vector::new(x)).unwrap();
+        let point = change.point(Vector::new(x)).unwrap();
         let scale = condition * 3.0 * size(q.as_flattened()) * size(&moved);
         prop_assert!(near(point.components(), &plain::apply(&q, moved), scale), "{point:?}");
-        let direction = change.direction_f64(&Vector::new(x)).unwrap();
+        let direction = change.direction(Vector::new(x)).unwrap();
         let scale = condition * 3.0 * size(q.as_flattened()) * size(&x);
         prop_assert!(near(direction.components(), &plain::apply(&q, x), scale), "{direction:?}");
-        let plane = change.plane_f64(&Vector::new(h)).unwrap();
+        let plane = change.plane(Vector::new(h)).unwrap();
         let scale = 3.0 * size(&h) * size(pf.as_flattened());
         prop_assert!(near(plane.components(), &plain::row_times(h, &pf), scale), "{plane:?}");
         let metric = change.metric(&Matrix::new(g)).unwrap();
@@ -154,7 +154,7 @@ proptest! {
         let back = change.inverse().unwrap();
         let inverse = back.linear_part().map(Rational::to_f64);
         prop_assert!(near(inverse.rows().as_flattened(), q.as_flattened(), condition * size(q.as_flattened())));
-        let again = back.point_f64(&point).unwrap();
+        let again = back.point(point).unwrap();
         let scale = condition * 9.0 * (size(&x) + size(&origin) + 1.0);
         prop_assert!(near(again.components(), &x, scale), "{again:?} against {x:?}");
     }

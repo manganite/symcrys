@@ -43,7 +43,7 @@ fn same_lattice(a: &Matrix<Rational, 3>, b: &Matrix<Rational, 3>) -> bool {
         .checked_mul(b)
         .unwrap()
         .to_integer()
-        .is_some_and(|m| m.is_unimodular())
+        .is_ok_and(|m| m.is_unimodular())
 }
 
 #[test]
@@ -87,7 +87,7 @@ fn a_crystal_class_in_a_primitive_cell_of_a_centred_lattice_has_the_conventional
         ),
     ];
     for (number, class, primitive, conventional) in cases {
-        let change = CoordinateChange::of_basis(primitive).unwrap();
+        let change = CoordinateChange::from_linear(primitive).unwrap();
         let ops: Vec<AffineOp<3>> = class
             .default_setting()
             .operations()

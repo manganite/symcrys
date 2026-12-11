@@ -132,7 +132,7 @@ fn a_line_group_has_one_operation_per_coset_of_the_integer_translations() {
         AffineOp::new(Matrix::new(REFLECTION), Vector::new([r(1, 1)]), NonMagnetic).unwrap();
     let group = crate::group::AffineGroup::new(pm).unwrap();
     let half = Vector::new([r(1, 2)]);
-    assert_eq!(reflection.point(&half).unwrap(), half);
+    assert_eq!(reflection.point(half).unwrap(), half);
     assert_eq!(group.site_symmetry(half).unwrap().operations.len(), 2);
 }
 
