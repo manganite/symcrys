@@ -36,10 +36,10 @@
 //! With the feature `serde`, the value types implement `Serialize` and `Deserialize`, in forms for
 //! self-describing formats (JSON, CBOR, `MessagePack` and the like):
 //!
-//! - Keys, [`Rational`] (`"1/3"`), [`Uvw`], [`Hkl`], [`Coordinates`], [`SymbolicIndices`],
-//!   [`OperationDescription`], the names of lattices, settings, cell parameters, crystal form
-//!   types, tensor kinds and properties are written in their text form, as `Display` writes it,
-//!   and read as `FromStr` reads it. A value whose text form would be read back as another value
+//! - Keys, [`Rational`] (`"1/3"`), [`Uvw`], [`Hkl`], [`Uvtw`], [`Hkil`], [`Coordinates`],
+//!   [`SymbolicIndices`], [`OperationDescription`], the names of lattices, settings, cell
+//!   parameters, crystal form types, tensor kinds and properties are written in their text form,
+//!   as `Display` writes it, and read as `FromStr` reads it. A value whose text form would be read back as another value
 //!   (a description with public fields that no symbol writes) is refused when it is written.
 //! - A [`Setting`] is `{"key": …, "setting": n}`, its index counted from 1; a tensor rank is its
 //!   number; a tolerance is its value; a matrix is the list of its rows, a vector the list of its
@@ -122,11 +122,7 @@ pub use analysis::{
     WyckoffPosition, residual_operations_of, residual_operations_of_with,
 };
 
-pub use lattice::indices::{
-    IndexForm, MillerValues, SymbolicIndices, direction_from_four_indices,
-    direction_to_four_indices, plane_from_four_indices, plane_to_four_indices, reduce_indices,
-    zone_axis,
-};
+pub use lattice::indices::{Hkil, IndexForm, SymbolicIndices, Uvtw};
 pub use lattice::{
     CellAngle, CellParameter, CellRestrictions, CoordinateChange, Coordinates, Hkl, Lattice, Uvw,
 };

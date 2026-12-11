@@ -8,9 +8,7 @@
 
 use proptest::prelude::*;
 use symcrys_next::plane_point_groups::PlanePointGroup;
-use symcrys_next::{
-    CatalogueKey, Direction, Error, Hkl, MillerValues, Rational, Setting, Uvw, Vector,
-};
+use symcrys_next::{CatalogueKey, Direction, Error, Hkl, Rational, Setting, Uvw, Vector};
 
 fn settings() -> Vec<Setting<PlanePointGroup>> {
     PlanePointGroup::ALL
@@ -110,11 +108,7 @@ proptest! {
 fn the_first_doublet_of_a_position_lies_in_it_and_its_first_edge_has_its_multiplicity() {
     // x = 5, y = 2 keep the general doublet in the general position, and h = 5, k = 2 the general
     // edge in the general form.
-    let values = MillerValues {
-        h: Some(5),
-        k: Some(2),
-        l: None,
-    };
+    let values = Hkl([5, 2]);
     for s in settings() {
         for position in s.wyckoff_positions() {
             let first = &position.coordinates()[0];
@@ -142,7 +136,7 @@ fn the_first_doublet_of_a_position_lies_in_it_and_its_first_edge_has_its_multipl
             };
             let edge = form.miller_indices().substitute(values).unwrap();
             assert_eq!(
-                s.site_symmetry(Hkl(edge)).unwrap().multiplicity,
+                s.site_symmetry(edge).unwrap().multiplicity,
                 position.multiplicity(),
                 "{s:?} {}",
                 position.letter()

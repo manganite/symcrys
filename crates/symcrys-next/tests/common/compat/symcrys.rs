@@ -10,13 +10,11 @@ use symcrys_next::crystal_classes::{
 };
 use symcrys_next::{
     CartesianOperationDescription, CatalogueKey, CrystalForm, Direction, Directions, EPSILON,
-    Error, Hkl, IntrinsicSymmetry, Lattice, Matrix, MillerValues, NonMagnetic,
-    OperationDescription, OperationKind, OrbitEntry, OrthogonalMatrix, PointOp, Rational, Sense,
-    Setting, SiteSymmetry, SymbolicIndices, SymmetryPosition, Tensor, TensorForm, TensorKind,
-    TensorProperty, TensorRank, TensorSpec, Tolerance, Uvw, Vector, Voigt, VoigtFactor,
-    WyckoffPosition, direction_from_four_indices, direction_to_four_indices,
-    plane_from_four_indices, plane_to_four_indices, reduce_indices, residual_operations_of_with,
-    zone_axis,
+    Error, Hkil, Hkl, IntrinsicSymmetry, Lattice, Matrix, NonMagnetic, OperationDescription,
+    OperationKind, OrbitEntry, OrthogonalMatrix, PointOp, Rational, Sense, Setting, SiteSymmetry,
+    SymbolicIndices, SymmetryPosition, Tensor, TensorForm, TensorKind, TensorProperty, TensorRank,
+    TensorSpec, Tolerance, Uvtw, Uvw, Vector, Voigt, VoigtFactor, WyckoffPosition,
+    residual_operations_of_with,
 };
 
 use super::{
@@ -95,18 +93,18 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
         "toVoigt" => to_voigt(a(0), a(1), a(2)),
         "fromVoigt" => from_voigt(a(0), a(1), a(2)),
         // Indices.
-        "reduceIndices" => integers::<3>(a(0)).and_then(|h| Ok(json!(reduce_indices(h)?))),
+        "reduceIndices" => integers::<3>(a(0)).and_then(|h| Ok(json!(Hkl(h).reduced()?.0))),
         "planeToFourIndices" => {
-            integers::<3>(a(0)).and_then(|h| Ok(json!(plane_to_four_indices(Hkl(h))?)))
+            integers::<3>(a(0)).and_then(|h| Ok(json!(Hkl(h).to_hkil()?.indices())))
         }
         "planeFromFourIndices" => {
-            integers::<4>(a(0)).and_then(|h| Ok(json!(plane_from_four_indices(h)?.0)))
+            integers::<4>(a(0)).and_then(|h| Ok(json!(Hkil::new(h)?.to_hkl().0)))
         }
         "directionToFourIndices" => {
-            integers::<3>(a(0)).and_then(|u| Ok(json!(direction_to_four_indices(Uvw(u))?)))
+            integers::<3>(a(0)).and_then(|u| Ok(json!(Uvw(u).to_uvtw()?.indices())))
         }
         "directionFromFourIndices" => {
-            integers::<4>(a(0)).and_then(|u| Ok(json!(direction_from_four_indices(u)?.0)))
+            integers::<4>(a(0)).and_then(|u| Ok(json!(Uvtw::new(u)?.to_uvw()?.0)))
         }
         "zoneAxis" => zone(a(0), a(1)),
         "millerIndices" => miller_indices(a(0), a(1)),
@@ -800,26 +798,24 @@ fn from_voigt(v: &Value, s: &Value, options: &Value) -> Reply {
 // --- indices -------------------------------------------------------------------------------------
 
 fn zone(h1: &Value, h2: &Value) -> Reply {
-    Ok(match zone_axis(Hkl(integers(h1)?), Hkl(integers(h2)?))? {
+    Ok(match Hkl(integers(h1)?).zone_axis(Hkl(integers(h2)?))? {
         Some(u) => json!(u.0),
         None => Value::Null,
     })
 }
 
 fn miller_indices(symbolic: &Value, values: &Value) -> Reply {
-    let letter = |l: &str| -> Result<Option<i64>, Answer> {
+    // A letter without a value is one the indices do not use: a pin where they use it records
+    // an error and is not replayed.
+    let letter = |l: &str| -> Result<i64, Answer> {
         match field(values, l) {
-            Value::Null => Ok(None),
-            v => integer(v).map(Some),
+            Value::Null => Ok(0),
+            v => integer(v),
         }
     };
-    let values = MillerValues {
-        h: letter("h")?,
-        k: letter("k")?,
-        l: letter("l")?,
-    };
+    let values = Hkl([letter("h")?, letter("k")?, letter("l")?]);
     let indices: SymbolicIndices<3> = text(symbolic)?.parse()?;
-    Ok(json!(indices.substitute(values)?))
+    Ok(json!(indices.substitute(values)?.0))
 }
 
 // --- the lattice ---------------------------------------------------------------------------------

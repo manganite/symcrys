@@ -30,7 +30,7 @@ use crate::tensor::{
     IntrinsicSymmetry, MagneticTensorProperty, MagneticTensorSpec, Tensor, TensorKind,
     TensorProperty, TensorRank, TensorSpec, TimeParity,
 };
-use crate::{IndexForm, OperationDescription, SymbolicIndices};
+use crate::{Hkil, IndexForm, OperationDescription, SymbolicIndices, Uvtw};
 use crate::{Operations, Tolerance, ToleranceKind};
 
 /// The text form of a value, refused where it would not be read back as the same value (a value
@@ -88,6 +88,8 @@ text!(
     CellParameter,
     HhlCondition,
     IndexForm,
+    Hkil,
+    Uvtw,
     OrthorhombicSetting,
     RhombohedralSetting,
     UniqueAxis,

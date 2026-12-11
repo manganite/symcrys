@@ -418,13 +418,13 @@ fixed-dimension lattice/cells.rs permanent the cells of the 14 Bravais lattices 
     fn rhombohedral_primitive() -> Matrix<Rational, 3> {
 
 fixed-dimension lattice/indices.rs permanent the Miller–Bravais indices of hexagonal axes: (hki) of the plane and (hkil) of space
-    pub fn plane_to_four_indices(hkl: Hkl<3>) -> Result<[i64; 4]> {
-    pub fn plane_from_four_indices(hkil: [i64; 4]) -> Result<Hkl<3>> {
-    pub fn direction_to_four_indices(uvw: Uvw<3>) -> Result<[i64; 4]> {
-    pub fn direction_from_four_indices(uvtw: [i64; 4]) -> Result<Uvw<3>> {
+    impl Hkl<3> {
+    impl Uvw<3> {
+    pub const fn to_hkl(self) -> Hkl<3> {
+    pub fn to_uvw(self) -> Result<Uvw<3>> {
 
 fixed-dimension lattice/indices.rs permanent the cross product, which exists in three dimensions only
-    pub fn zone_axis(h1: Hkl<3>, h2: Hkl<3>) -> Result<Option<Uvw<3>>> {
+    pub fn zone_axis(self, other: Self) -> Result<Option<Uvw<3>>> {
 
 fixed-dimension math/float.rs permanent the cross product, which exists in three dimensions only
     impl Vector<f64, 3> {
@@ -471,13 +471,6 @@ fixed-dimension analysis/asymmetric_unit/boundary.rs permanent the orientation o
     o: &Vector<Rational, 2>,
     p: &Vector<Rational, 2>,
     q: &Vector<Rational, 2>,
-
-fixed-dimension lattice/indices.rs temporary 5.1
-    named: [bool; 3],
-    let mut named = [false; 3];
-
-symcrys lattice/indices.rs temporary 5.1
-    /// A form read from text also knows which letters the text names: as in symcrys, a value is needed
 
 fixed-dimension catalogue/magnetic_point.rs temporary 6.1
     fn generators(&self) -> Box<[PointOp<3, Magnetic>]> {

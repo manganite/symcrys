@@ -10,61 +10,32 @@ use crate::analysis::wyckoff::subspaces::{
     transpose_minus_identity,
 };
 use crate::catalogue::Setting;
-use crate::lattice::indices::{MillerValues, SymbolicIndices};
+use crate::lattice::Hkl;
+use crate::lattice::indices::{IndexForm, SymbolicIndices};
 use crate::math::normal_form::{nullspace, primitive_echelon};
 
 /// A face as ITA writes it: numbers for a single face, otherwise the indices as linear forms in
-/// the parameters named after the pivots (h, k, l), a sum with its positive terms first (`2k-h`);
-/// with hexagonal axes Bravais–Miller indices, the third i, `i` where it is −h − k of two
-/// parameters.
-pub(crate) fn format_face<const N: usize>(basis: &[[i64; N]], bravais_miller: bool) -> String {
+/// the parameters named after the pivots (h, k, l); with hexagonal axes Bravais–Miller indices,
+/// the third i = −(h + k). [`SymbolicIndices`] write it.
+pub(crate) fn format_face<const N: usize>(
+    basis: &[[i64; N]],
+    bravais_miller: bool,
+) -> SymbolicIndices<N> {
     let (rows, pivots) = primitive_echelon(basis);
-    let names = ['h', 'k', 'l'];
-    let components: Vec<Vec<i64>> = (0..N)
-        .map(|j| rows.iter().map(|r| r[j]).collect())
-        .collect();
     let single = rows.len() == 1;
-    let linear = |coefficients: &[i64]| -> String {
-        let mut terms: Vec<(i64, char)> = coefficients
-            .iter()
-            .zip(&pivots)
-            .filter(|(c, _)| **c != 0)
-            .map(|(&c, &p)| (c, names[p]))
-            .collect();
-        terms.sort_by_key(|(c, _)| *c < 0);
-        let mut s = String::new();
-        for (c, name) in terms {
-            let magnitude = if c.abs() == 1 {
-                name.to_string()
-            } else {
-                format!("{}{name}", c.abs())
-            };
-            if c < 0 {
-                s.push('-');
-            } else if !s.is_empty() {
-                s.push('+');
+    let forms: [IndexForm; N] = std::array::from_fn(|j| {
+        let mut coefficients = [0; 4];
+        if single {
+            coefficients[3] = rows[0][j];
+        } else {
+            for (row, &pivot) in rows.iter().zip(&pivots) {
+                coefficients[pivot] = row[j];
             }
-            s.push_str(&magnitude);
         }
-        if s.is_empty() { "0".to_string() } else { s }
-    };
-    let text = |c: &[i64]| if single { c[0].to_string() } else { linear(c) };
-    let mut out: Vec<String> = components.iter().map(|c| text(c)).collect();
-    if bravais_miller {
-        let i: Vec<i64> = components[0]
-            .iter()
-            .zip(&components[1])
-            .map(|(a, b)| -(a + b))
-            .collect();
-        let both = !single
-            && pivots.first() == Some(&0)
-            && pivots.get(1) == Some(&1)
-            && i[0] == -1
-            && i[1] == -1
-            && i[2..].iter().all(|&c| c == 0);
-        out.insert(2, if both { "i".to_string() } else { text(&i) });
-    }
-    out.join(",")
+        let [h, k, l, constant] = coefficients;
+        IndexForm::new(h, k, l, constant).expect(SMALL)
+    });
+    SymbolicIndices::from_forms(forms, bravais_miller).expect(SMALL)
 }
 
 /// The values of h, k, l at which [`face_span`] reads a face, the first N of them: positive, so
@@ -72,14 +43,9 @@ pub(crate) fn format_face<const N: usize>(basis: &[[i64; N]], bravais_miller: bo
 /// tolerance.
 const BASE_VALUES: &[i64] = &[3, 2, 1];
 
-/// The values of the first N parameters h, k, l, the others absent.
-fn values<const N: usize>(of: impl Fn(usize) -> i64) -> MillerValues {
-    let value = |i: usize| (i < N).then(|| of(i));
-    MillerValues {
-        h: value(0),
-        k: value(1),
-        l: value(2),
-    }
+/// The values of the parameters h, k, l, the first N of them.
+fn values<const N: usize>(of: impl Fn(usize) -> i64) -> Hkl<N> {
+    Hkl(std::array::from_fn(of))
 }
 
 /// The span of a face as ITA prints it: the face itself where it has numbers, otherwise for each
@@ -90,7 +56,7 @@ fn values<const N: usize>(of: impl Fn(usize) -> i64) -> MillerValues {
 ///
 /// Where the face mixes numbers and parameters, as no face of print or of the crate does.
 pub(crate) fn face_span<const N: usize>(face: &SymbolicIndices<N>) -> Vectors<N> {
-    let at = |of: &dyn Fn(usize) -> i64| face.substitute(values::<N>(of)).expect(SMALL);
+    let at = |of: &dyn Fn(usize) -> i64| face.substitute(values::<N>(of)).expect(SMALL).0;
     let base = at(&|i| BASE_VALUES[i]);
     // The coefficients of each parameter, with the value it has at the base.
     let columns: Vec<([i64; N], i64)> = (0..N)

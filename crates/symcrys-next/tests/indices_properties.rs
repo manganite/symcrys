@@ -2,11 +2,7 @@
 //! overflow, never a panic or a wrapped value, at the ends of the range.
 
 use proptest::prelude::*;
-use symcrys_next::{
-    Error, Hkl, IndexForm, MillerValues, SymbolicIndices, Uvw, direction_from_four_indices,
-    direction_to_four_indices, plane_from_four_indices, plane_to_four_indices, reduce_indices,
-    zone_axis,
-};
+use symcrys_next::{Error, Hkil, Hkl, IndexForm, SymbolicIndices, Uvtw, Uvw};
 
 fn integer() -> impl Strategy<Value = i64> + Clone {
     prop_oneof![
@@ -41,7 +37,7 @@ proptest! {
 
     #[test]
     fn reduced_indices_are_coprime_multiples_of_the_given_ones(v in index()) {
-        match reduce_indices(v) {
+        match Hkl(v).reduced().map(|h| h.0) {
             Ok(r) => {
                 prop_assert_eq!(r.iter().fold(0, |g, &x| gcd(g, i128::from(x))), 1);
                 let g = v.iter().fold(0, |g, &x| gcd(g, i128::from(x)));
@@ -55,9 +51,11 @@ proptest! {
 
     #[test]
     fn planes_convert_to_four_indices_and_back(v in index()) {
-        match plane_to_four_indices(Hkl(v)) {
-            Ok(four) => prop_assert_eq!(plane_from_four_indices(four), Ok(Hkl(v))),
-            Err(Error::ZeroVector { .. }) => prop_assert_eq!(v, [0, 0, 0]),
+        match Hkl(v).to_hkil() {
+            Ok(four) => {
+                prop_assert_eq!(Hkil::new(four.indices()), Ok(four));
+                prop_assert_eq!(four.to_hkl(), Hkl(v));
+            }
             Err(Error::Overflow { .. }) => {
                 let i = -(i128::from(v[0]) + i128::from(v[1]));
                 prop_assert!(
@@ -70,11 +68,13 @@ proptest! {
 
     #[test]
     fn directions_convert_to_four_indices_and_back_as_reduced_symbols(v in index()) {
-        match direction_to_four_indices(Uvw(v)) {
+        match Uvw(v).to_uvtw() {
             Ok(four) => {
-                prop_assert_eq!(four[2], -(four[0] + four[1]));
-                if let Ok(r) = reduce_indices(v) {
-                    prop_assert_eq!(direction_from_four_indices(four), Ok(Uvw(r)));
+                let [u, w2, t, _] = four.indices();
+                prop_assert_eq!(t, -(u + w2));
+                prop_assert_eq!(Uvtw::new(four.indices()), Ok(four));
+                if let Ok(r) = Uvw(v).reduced() {
+                    prop_assert_eq!(four.to_uvw(), Ok(r));
                 }
             }
             Err(Error::ZeroVector { .. }) => prop_assert_eq!(v, [0, 0, 0]),
@@ -89,14 +89,14 @@ proptest! {
 
     #[test]
     fn the_zone_axis_obeys_the_zone_law(a in index(), b in index()) {
-        match zone_axis(Hkl(a), Hkl(b)) {
+        match Hkl(a).zone_axis(Hkl(b)) {
             Ok(Some(Uvw(z))) => {
                 for h in [a, b] {
                     let s: i128 = (0..3).map(|i| i128::from(h[i]) * i128::from(z[i])).sum();
                     prop_assert_eq!(s, 0);
                 }
                 prop_assert_eq!(z.iter().fold(0, |g, &x| gcd(g, i128::from(x))), 1);
-                prop_assert_eq!(zone_axis(Hkl(b), Hkl(a)), Ok(Some(Uvw(z.map(|x| -x)))));
+                prop_assert_eq!(Hkl(b).zone_axis(Hkl(a)), Ok(Some(Uvw(z.map(|x| -x)))));
             }
             Ok(None) => {
                 // Parallel: a × b is zero.
@@ -143,7 +143,7 @@ proptest! {
         prop_assert_eq!(indices.has_i(), four);
         prop_assert_eq!(indices.to_string().parse::<SymbolicIndices<3>>(), Ok(indices));
         let [h, k, l] = values;
-        let given = MillerValues { h: Some(h), k: Some(k), l: Some(l) };
+        let given = Hkl(values);
         // The exact values, or None where one overflows even i128 (and so does not fit).
         let exact: Vec<Option<i128>> = coefficients
             .iter()
@@ -160,7 +160,7 @@ proptest! {
         match indices.substitute(given) {
             Ok(face) => {
                 prop_assert!(fits && i_ok);
-                prop_assert_eq!(face.map(i128::from).to_vec(), exact);
+                prop_assert_eq!(face.0.map(i128::from).to_vec(), exact);
             }
             Err(Error::InvalidInput { .. }) => prop_assert!(!i_ok || exact.iter().all(|&x| x == 0)),
             Err(Error::Overflow { .. }) => prop_assert!(!fits),
@@ -181,10 +181,10 @@ proptest! {
         let indices: SymbolicIndices<3> = text.parse().unwrap();
         prop_assert!(indices.has_i());
         let [h, k, l] = values;
-        let given = MillerValues { h: Some(h), k: Some(k), l: Some(l) };
+        let given = Hkl(values);
         let face = [a, b, c].map(|[x, y, z, d]| x * h + y * k + z * l + d);
         match indices.substitute(given) {
-            Ok(got) => prop_assert_eq!(got, face),
+            Ok(got) => prop_assert_eq!(got, Hkl(face)),
             Err(Error::InvalidInput { .. }) => prop_assert_eq!(face, [0, 0, 0]),
             Err(e) => prop_assert!(false, "{e}"),
         }
