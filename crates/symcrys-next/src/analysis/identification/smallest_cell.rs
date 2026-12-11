@@ -45,9 +45,10 @@ use crate::error::{Error, Result};
 use crate::group::{Group, PointLaw};
 use crate::math::Matrix;
 use crate::math::exact::BigFraction;
+use crate::math::matrix::leibniz;
 use crate::math::normal_form::{completed, relations_wide};
 use crate::math::reduction::{
-    Quadratic, decomposition, determinant, dot, integer, nearest_integer, reduced_basis, solve,
+    Quadratic, decomposition, dot, integer, nearest_integer, reduced_basis, solve,
 };
 use crate::math::wide::BigInt;
 use crate::op::{NonMagnetic, PointOp};
@@ -238,10 +239,22 @@ fn extended<const N: usize>(
     Ok(Some(isomorphism))
 }
 
+/// The determinant of the matrix of the columns, that of Q.
+fn determinant(columns: &[Column]) -> BigInt {
+    leibniz(columns.len(), |r, c| columns[c][r].clone())
+}
+
+/// The scalar product of two integer vectors.
+fn scalar(a: &[BigInt], b: &[BigInt]) -> BigInt {
+    a.iter()
+        .zip(b)
+        .fold(BigInt::from_i64(0), |s, (x, y)| s.add(&x.mul(y)))
+}
+
 /// The order of columns: the shorter first, then the first in reading order with 1 before 0
 /// before −1.
 fn column_order(a: &Column, b: &Column) -> Ordering {
-    let norm = |c: &Column| c.iter().fold(BigInt::from_i64(0), |s, x| s.add(&x.mul(x)));
+    let norm = |c: &Column| scalar(c, c);
     norm(a).cmp(&norm(b)).then_with(|| b.cmp(a))
 }
 
@@ -339,34 +352,14 @@ fn intertwiners<const N: usize>(
 
 /// The Gram matrix of vectors, the scalar products of each two.
 fn gram(vectors: &[Column]) -> Vec<Vec<BigFraction>> {
-    vectors
-        .iter()
-        .map(|x| {
-            vectors
-                .iter()
-                .map(|y| {
-                    let p = x
-                        .iter()
-                        .zip(y)
-                        .fold(BigInt::from_i64(0), |s, (a, b)| s.add(&a.mul(b)));
-                    BigFraction::integer(&p)
-                })
-                .collect()
-        })
-        .collect()
+    vectors.iter().map(|x| products(vectors, x)).collect()
 }
 
 /// The scalar products of `vectors` with `x`.
 fn products(vectors: &[Column], x: &Column) -> Vec<BigFraction> {
     vectors
         .iter()
-        .map(|v| {
-            let p = v
-                .iter()
-                .zip(x)
-                .fold(BigInt::from_i64(0), |s, (a, b)| s.add(&a.mul(b)));
-            BigFraction::integer(&p)
-        })
+        .map(|v| BigFraction::integer(&scalar(v, x)))
         .collect()
 }
 
@@ -401,12 +394,7 @@ impl Member {
     }
 
     fn norm(&self) -> BigFraction {
-        BigFraction::integer(
-            &self
-                .vector
-                .iter()
-                .fold(BigInt::from_i64(0), |s, x| s.add(&x.mul(x))),
-        )
+        BigFraction::integer(&scalar(&self.vector, &self.vector))
     }
 }
 
@@ -531,7 +519,7 @@ fn next_column<const N: usize>(reduced: &[Column], chosen: &[Member], sign: &Big
                 .cloned()
                 .chain([p.coordinates.clone()])
                 .collect();
-            determinant(&rows) == *sign
+            leibniz(rows.len(), |r, c| rows[r][c].clone()) == *sign
         } else {
             y.iter().fold(BigInt::from_i64(0), |g, c| g.gcd(c)) == BigInt::from_i64(1)
         };

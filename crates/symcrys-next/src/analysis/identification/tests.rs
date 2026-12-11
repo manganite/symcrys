@@ -760,7 +760,8 @@ fn least_by_trial<const N: usize>(
 /// For each setting of a family in each of the bases `bases` (those whose matrices are integers),
 /// the change found is that of the least cell, then of the shortest columns, then the first in
 /// reading order, among all matrices Q with entries within `bound`: where its own entries are
-/// within the bound it is the change the trial finds, and else it comes before it.
+/// within the bound it is the change the trial finds, and else it comes before the trial's, where
+/// the trial finds one. The number of cases compared.
 ///
 /// # Panics
 ///
@@ -798,6 +799,7 @@ where
                 let at = format!("{key:?} {} {basis:?}", setting.index());
                 if largest <= bound {
                     assert_eq!(Some(q), trial, "{at}");
+                    compared += 1;
                 } else if let Some(trial) = trial {
                     let (det, trial_det) = (q.det().unwrap(), trial.det().unwrap());
                     assert!(
@@ -807,8 +809,8 @@ where
                                 && column_key(&q) < column_key(&trial)),
                         "{at}: {q:?} after {trial:?}"
                     );
+                    compared += 1;
                 }
-                compared += 1;
             }
         }
     }
@@ -851,7 +853,7 @@ fn the_change_of_a_point_group_is_the_least_cell_then_the_shortest_columns_then_
             [r(1, 3), r(1, 3), r(1, 3)],
         ]),
     ];
-    assert_eq!(check_least(CrystalClass::ALL, &space, 1), 175);
+    assert_eq!(check_least(CrystalClass::ALL, &space, 1), 160);
 }
 
 #[test]
@@ -906,7 +908,7 @@ fn the_rotations_of_the_plane_in_a_basis_of_large_entries_have_a_cell_of_one_lat
 #[test]
 fn a_monoclinic_class_in_a_skewed_basis_has_the_cell_of_the_lattice_vectors_it_skews() {
     use crate::catalogue::CrystalClass;
-    // m, 2 and 2/m in the basis (a, k·a + b, c) of their lattice: the vectors along the unique
+    // m, 2 and 2/m in the basis (a, −k·a + b, c) of their lattice: the vectors along the unique
     // axis b and in the plane normal to it span the lattice, so that the cell has one lattice
     // point, and of its bases Q with the columns (1, 0, 0), (k, 1, 0), (0, 0, 1) has the shortest
     // columns, one after another.
@@ -932,6 +934,32 @@ fn a_monoclinic_class_in_a_skewed_basis_has_the_cell_of_the_lattice_vectors_it_s
                 "{class:?} {k}"
             );
         }
+    }
+    // In the basis (a, k·a + b, c) the lattice vector along b is (−k, 1, 0); (k, −1, 0) comes
+    // first in reading order, and c turns so that det Q > 0.
+    let k = 10;
+    let change = CoordinateChange::of_basis(
+        Matrix::new([[1, k, 0], [0, 1, 0], [0, 0, 1]])
+            .to_rational()
+            .unwrap(),
+    )
+    .unwrap();
+    for class in [CrystalClass::M, CrystalClass::_2, CrystalClass::_2OverM] {
+        let ops: Vec<AffineOp<3>> = class
+            .default_setting()
+            .operations()
+            .iter()
+            .map(|op| {
+                let w = *op.transformed(&change).unwrap().linear_part();
+                AffineOp::new(w, Vector::zero(), NonMagnetic).unwrap()
+            })
+            .collect();
+        let found = AffineGroup::new(&ops).unwrap().point_group().unwrap();
+        assert_eq!(
+            found.change().inverse_linear_part().to_integer(),
+            Some(Matrix::new([[1, k, 0], [0, -1, 0], [0, 0, -1]])),
+            "{class:?}"
+        );
     }
 }
 

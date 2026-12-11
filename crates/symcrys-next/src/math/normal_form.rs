@@ -18,7 +18,7 @@
 use std::cmp::Ordering;
 
 use super::exact;
-use super::reduction::determinant;
+use super::matrix::{Ring, cofactor, leibniz};
 use super::wide::BigInt;
 use crate::error::{Error, Result};
 
@@ -241,30 +241,12 @@ pub(crate) fn completed(rows: &[Vec<BigInt>], rank: usize) -> Vec<Vec<BigInt>> {
         "the rows extend to a basis"
     );
     let u: Vec<Vec<BigInt>> = form.iter().map(|r| r[m..].to_vec()).collect();
-    let det = determinant(&u);
+    let entry = |r: usize, c: usize| u[r][c].clone();
+    let det = leibniz(rank, entry);
     let basis: Vec<Vec<BigInt>> = (0..rank)
         .map(|i| {
             (0..rank)
-                .map(|j| {
-                    let minor: Vec<Vec<BigInt>> = u
-                        .iter()
-                        .enumerate()
-                        .filter(|&(k, _)| k != i)
-                        .map(|(_, r)| {
-                            r.iter()
-                                .enumerate()
-                                .filter(|&(l, _)| l != j)
-                                .map(|(_, x)| x.clone())
-                                .collect()
-                        })
-                        .collect();
-                    let cofactor = determinant(&minor).mul(&det);
-                    if (i + j) % 2 == 0 {
-                        cofactor
-                    } else {
-                        cofactor.neg()
-                    }
-                })
+                .map(|j| cofactor(rank, i, j, entry).times(&det))
                 .collect()
         })
         .collect();

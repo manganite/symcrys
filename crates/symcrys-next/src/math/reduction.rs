@@ -50,35 +50,6 @@ pub(crate) fn solve<const N: usize>(
     Some(equations.into_iter().map(|e| e.1.lowest()).collect())
 }
 
-/// The determinant of a square integer matrix, by expansion along the first row; 1 for the matrix
-/// of no rows.
-pub(crate) fn determinant(rows: &[Vec<BigInt>]) -> BigInt {
-    let Some((first, rest)) = rows.split_first() else {
-        return BigInt::from_i64(1);
-    };
-    first
-        .iter()
-        .enumerate()
-        .fold(BigInt::from_i64(0), |s, (j, x)| {
-            let minor: Vec<Vec<BigInt>> = rest
-                .iter()
-                .map(|row| {
-                    row.iter()
-                        .enumerate()
-                        .filter(|&(k, _)| k != j)
-                        .map(|(_, y)| y.clone())
-                        .collect()
-                })
-                .collect();
-            let term = x.mul(&determinant(&minor));
-            if j % 2 == 0 {
-                s.add(&term)
-            } else {
-                s.sub(&term)
-            }
-        })
-}
-
 /// A positive definite quadratic form zᵀ·A·z − 2·hᵀ·z + c on integer vectors z, with its
 /// decomposition L·D·Lᵀ for the enumeration of the z below a bound.
 pub(crate) struct Quadratic {
