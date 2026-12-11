@@ -42,7 +42,7 @@ where
         );
     }
     let q = found.change().inverse_linear_part();
-    assert!(q.to_integer().is_some(), "{q:?}");
+    assert!(q.to_integer().is_ok(), "{q:?}");
     assert!(q.det().unwrap() > Rational::ZERO, "{q:?}");
     let same = default.len() == linear.len()
         && linear
@@ -779,7 +779,7 @@ where
             .collect();
         for &setting in K::settings_of(key) {
             for basis in bases {
-                let change = CoordinateChange::of_basis(*basis).unwrap();
+                let change = CoordinateChange::from_linear(*basis).unwrap();
                 let Ok(linear) = K::operations_of(setting)
                     .iter()
                     .map(|op| op.transformed(&change).map(|o| *o.linear_part()))
@@ -882,7 +882,7 @@ fn the_rotations_of_the_plane_in_a_basis_of_large_entries_have_a_cell_of_one_lat
     // solutions of the linear system have large entries, and the change is exact.
     let n: i64 = 1_000_000_000;
     let basis = Matrix::new([[n, n + 1], [n - 1, n]]).to_rational().unwrap();
-    let change = CoordinateChange::of_basis(basis).unwrap();
+    let change = CoordinateChange::from_linear(basis).unwrap();
     for group in [
         PlanePointGroup::_3,
         PlanePointGroup::_4,
@@ -914,7 +914,7 @@ fn a_monoclinic_class_in_a_skewed_basis_has_the_cell_of_the_lattice_vectors_it_s
     // columns, one after another.
     for k in [10, 100, 1_000_000, 1 << 61] {
         let q = Matrix::new([[1, k, 0], [0, 1, 0], [0, 0, 1]]);
-        let change = CoordinateChange::of_basis(q.inverse().unwrap()).unwrap();
+        let change = CoordinateChange::from_linear(q.inverse().unwrap()).unwrap();
         for class in [CrystalClass::M, CrystalClass::_2, CrystalClass::_2OverM] {
             let ops: Vec<AffineOp<3>> = class
                 .default_setting()
@@ -930,7 +930,7 @@ fn a_monoclinic_class_in_a_skewed_basis_has_the_cell_of_the_lattice_vectors_it_s
             assert_carried(&found, &ops);
             assert_eq!(
                 found.change().inverse_linear_part().to_integer(),
-                Some(q),
+                Ok(q),
                 "{class:?} {k}"
             );
         }
@@ -938,7 +938,7 @@ fn a_monoclinic_class_in_a_skewed_basis_has_the_cell_of_the_lattice_vectors_it_s
     // In the basis (a, k·a + b, c) the lattice vector along b is (−k, 1, 0); (k, −1, 0) comes
     // first in reading order, and c turns so that det Q > 0.
     let k = 10;
-    let change = CoordinateChange::of_basis(
+    let change = CoordinateChange::from_linear(
         Matrix::new([[1, k, 0], [0, 1, 0], [0, 0, 1]])
             .to_rational()
             .unwrap(),
@@ -957,7 +957,7 @@ fn a_monoclinic_class_in_a_skewed_basis_has_the_cell_of_the_lattice_vectors_it_s
         let found = AffineGroup::new(&ops).unwrap().point_group().unwrap();
         assert_eq!(
             found.change().inverse_linear_part().to_integer(),
-            Some(Matrix::new([[1, k, 0], [0, -1, 0], [0, 0, -1]])),
+            Ok(Matrix::new([[1, k, 0], [0, -1, 0], [0, 0, -1]])),
             "{class:?}"
         );
     }
@@ -976,7 +976,7 @@ fn every_crystal_class_in_a_basis_of_large_entries_has_a_cell_of_one_lattice_poi
     ];
     let mut compared = 0;
     for basis in bases {
-        let change = CoordinateChange::of_basis(basis.to_rational().unwrap()).unwrap();
+        let change = CoordinateChange::from_linear(basis.to_rational().unwrap()).unwrap();
         for &class in CrystalClass::ALL {
             let Ok(ops) = class
                 .default_setting()

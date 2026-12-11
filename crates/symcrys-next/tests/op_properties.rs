@@ -97,8 +97,8 @@ fn check_homomorphism(
     let ab = a.compose(b).unwrap();
     prop_assert_eq!(ab.transformed(c), a2.compose(&b2));
     // The image of a point, in the new coordinates.
-    let image = c.point(&a.point(x).unwrap()).unwrap();
-    prop_assert_eq!(a2.point(&c.point(x).unwrap()), Ok(image));
+    let image = c.point(a.point(*x).unwrap()).unwrap();
+    prop_assert_eq!(a2.point(c.point(*x).unwrap()), Ok(image));
     prop_assert_eq!(a2.transformed(&c.inverse().unwrap()), Ok(*a));
     prop_assert_eq!(a2.has_time_reversal(), a.has_time_reversal());
     Ok(())
@@ -129,7 +129,7 @@ proptest! {
         h in prop::array::uniform3(-3_i64..=3),
     ) {
         let ab = a.compose(&b).unwrap();
-        prop_assert_eq!(ab.point(&x), a.point(&b.point(&x).unwrap()));
+        prop_assert_eq!(ab.point(x), a.point(b.point(x).unwrap()));
         let (u, h) = (Vector::new(u), Vector::new(h));
         prop_assert_eq!(ab.direction(&u), a.direction(&b.direction(&u).unwrap()));
         prop_assert_eq!(ab.face(&h), a.face(&b.face(&h).unwrap()));
@@ -137,8 +137,8 @@ proptest! {
         let (h2, u2) = (a.face(&h).unwrap(), a.direction(&u).unwrap());
         prop_assert_eq!(h2.dot(&u2), h.dot(&u));
         // In floating point, the image is the exact image to rounding.
-        let exact = a.point(&x).unwrap().map(Rational::to_f64);
-        let float = a.point_f64(&x.map(Rational::to_f64)).unwrap();
+        let exact = a.point(x).unwrap().map(Rational::to_f64);
+        let float = a.point(x.map(Rational::to_f64)).unwrap();
         for (e, f) in exact.components().iter().zip(float.components()) {
             prop_assert!((e - f).abs() <= 1e-14 * e.abs().max(1.0), "{e} against {f}");
         }
@@ -174,7 +174,7 @@ proptest! {
         // changed by (P, p).
         let point = PointOp::<3>::new(w, (), NonMagnetic).unwrap();
         let affine = AffineOp::<3>::new(w, Vector::new([Rational::ZERO; 3]), NonMagnetic).unwrap();
-        let basis = CoordinateChange::of_basis(*c.linear_part()).unwrap();
+        let basis = CoordinateChange::from_linear(*c.linear_part()).unwrap();
         let changed = point.transformed(&basis).unwrap();
         let affine_changed = affine.transformed(&c).unwrap();
         prop_assert_eq!(changed.linear_part(), affine_changed.linear_part());
@@ -188,7 +188,7 @@ proptest! {
         // in the new basis.
         let two = Rational::integer(2).unwrap();
         let (z, o) = (Rational::ZERO, Rational::ONE);
-        let c = CoordinateChange::of_basis(Matrix::new([[two, z, z], [z, o, z], [z, z, o]])).unwrap();
+        let c = CoordinateChange::from_linear(Matrix::new([[two, z, z], [z, o, z], [z, z, o]])).unwrap();
         let point = PointOp::<3>::new(w, (), NonMagnetic).unwrap();
         let keeps_a = w[(1, 0)] == 0 && w[(2, 0)] == 0;
         prop_assert_eq!(point.transformed(&c).is_ok(), keeps_a, "{:?}", w);

@@ -104,7 +104,7 @@ pub mod plane_groups;
 pub mod plane_point_groups;
 
 pub use error::{ConventionalDefect, Error, GroupDefect, Result, ToleranceDefect};
-pub use math::{Matrix, Rational, Scalar, Vector};
+pub use math::{Matrix, Rational, Real, Scalar, Vector};
 pub use op::{AffineOp, Magnetic, NonMagnetic, PointOp, SymOp, TimeReversal, TranslationPart};
 pub use tolerances::kinds::{
     Directions, EPSILON, IndexSymmetry, Metric, Operations, Points, Tolerance, ToleranceKind,

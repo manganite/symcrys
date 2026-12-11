@@ -81,7 +81,7 @@ fn every_printed_position_holds_the_points_its_coordinates_name_with_their_orbit
             let fixing: Vec<usize> = (0..setting.operations().len())
                 .filter(|&i| {
                     let d = setting.operations()[i]
-                        .point(&printed[0])
+                        .point(printed[0])
                         .unwrap()
                         .checked_sub(&printed[0])
                         .unwrap();

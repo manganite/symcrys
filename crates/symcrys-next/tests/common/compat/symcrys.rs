@@ -6,7 +6,7 @@ use symcrys_next::crystal_classes::{
     BodyCentredTetragonalCell, BravaisLattice, CellAngles, CellChoice, CellParameters,
     CentredCubicCell, CentredOrthorhombicCell, CrystalClass, CrystalSystem, HexagonalCell,
     LatticeCell, MonoclinicCell, OrthorhombicSetting, PrimitiveTetragonalCell, RhombohedralCell,
-    RhombohedralSetting, TripleHexagonalCell, UniqueAxis, cell_transformation,
+    RhombohedralSetting, TripleHexagonalCell, UniqueAxis,
 };
 use symcrys_next::{
     CartesianOperationDescription, CatalogueKey, CrystalForm, Direction, Directions, EPSILON,
@@ -1016,7 +1016,7 @@ fn rhombohedral_cell(
 
 fn cell_change(lattice: &Value, from: &Value, to: &Value) -> Reply {
     let lattice: BravaisLattice = text(lattice)?.parse()?;
-    let change = cell_transformation(cell(lattice, from)?, cell(lattice, to)?)?;
+    let change = cell(lattice, from)?.change_to(cell(lattice, to)?)?;
     Ok(json!({ "linearPart": change.linear_part().map(Rational::to_f64).rows() }))
 }
 

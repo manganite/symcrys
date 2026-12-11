@@ -107,7 +107,7 @@ proptest! {
             prop_assert!((0.0..1.0).contains(&site.site[k]));
         }
         for (&i, shift) in site.operations.iter().zip(&site.translations) {
-            let image = s.operations()[i].point_f64(&site.site).unwrap();
+            let image = s.operations()[i].point(site.site).unwrap();
             for k in 0..2 {
                 #[allow(clippy::cast_precision_loss)]
                 let moved = image[k] + shift[k] as f64;

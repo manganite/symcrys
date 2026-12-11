@@ -25,5 +25,5 @@ pub use crate::lattice::{
     BodyCentredTetragonalCell, BravaisLattice, CellAngles, CellChoice, CellParameters,
     CentredCubicCell, CentredOrthorhombicCell, HexagonalCell, LatticeCell, MonoclinicCell,
     OrthorhombicSetting, PrimitiveTetragonalCell, RhombohedralCell, RhombohedralSetting,
-    TripleHexagonalCell, UniqueAxis, cell_transformation,
+    TripleHexagonalCell, UniqueAxis,
 };

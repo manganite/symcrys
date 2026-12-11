@@ -16,5 +16,5 @@ pub(crate) mod wide;
 
 pub(crate) use float::{Ext, dot_ext, ext, transform_tensor, unit_ext};
 
-pub use matrix::{Matrix, Scalar, Vector};
+pub use matrix::{Matrix, Real, Scalar, Vector};
 pub use rational::Rational;

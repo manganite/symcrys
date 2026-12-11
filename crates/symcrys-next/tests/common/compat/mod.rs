@@ -202,7 +202,7 @@ pub fn directions_group<T: symcrys_next::TimeReversal>(
 
 /// A quantity changed in floating point.
 type Changed<const N: usize> =
-    fn(&CoordinateChange<N>, &Vector<f64, N>) -> symcrys_next::Result<Vector<f64, N>>;
+    fn(&CoordinateChange<N>, Vector<f64, N>) -> symcrys_next::Result<Vector<f64, N>>;
 
 /// The change of coordinates of a transformation record `{ linearPart, originShift }`.
 fn transformation_of<const N: usize>(
@@ -214,7 +214,7 @@ fn transformation_of<const N: usize>(
         None => [0.0; N],
         Some(v) => numbers::<N>(v)?,
     };
-    Ok(CoordinateChange::from_f64(&linear, &Vector::new(shift), t)?)
+    Ok(CoordinateChange::read_with(linear, Vector::new(shift), t)?)
 }
 
 /// A change of coordinates (P, p) in `N` dimensions and the quantities it changes: its inverse,
@@ -236,9 +236,9 @@ pub fn change_of_coordinates<const N: usize, T: TimeReversal>(
         },
     });
     let maps: [(&str, Changed<N>); 3] = [
-        ("points", CoordinateChange::point_f64),
-        ("directions", CoordinateChange::direction_f64),
-        ("planes", CoordinateChange::plane_f64),
+        ("points", CoordinateChange::point::<f64>),
+        ("directions", CoordinateChange::direction::<f64>),
+        ("planes", CoordinateChange::plane::<f64>),
     ];
     for (name, map) in maps {
         let Some(given) = quantities.get(name) else {
@@ -248,7 +248,7 @@ pub fn change_of_coordinates<const N: usize, T: TimeReversal>(
             .iter()
             .map(|x| {
                 Ok(json!(
-                    map(&change, &Vector::new(numbers(x)?))?
+                    map(&change, Vector::new(numbers(x)?))?
                         .components()
                         .to_vec()
                 ))
@@ -280,9 +280,9 @@ fn changed_operation<const N: usize, T: TimeReversal>(
         None => [0.0; N],
         Some(v) => numbers::<N>(v)?,
     };
-    let read = CoordinateChange::<N>::from_f64(
-        &Matrix::identity(),
-        &Vector::new(translation),
+    let read = CoordinateChange::<N>::read_with(
+        Matrix::identity(),
+        Vector::new(translation),
         Tolerance::default(),
     )?;
     let exact = read.origin_shift();

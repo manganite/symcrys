@@ -148,7 +148,7 @@ where
     ///     [half, Rational::ZERO, half],
     ///     [half, half, Rational::ZERO],
     /// ]);
-    /// let primitive = symcrys_next::CoordinateChange::of_basis(p)?;
+    /// let primitive = symcrys_next::CoordinateChange::from_linear(p)?;
     /// let ops = CrystalClass::MBar3M
     ///     .default_setting()
     ///     .operations()
@@ -181,7 +181,7 @@ where
             Operations::generators_of(default),
             linear,
         )?;
-        let change = CoordinateChange::of_basis(q.inverse()?)?;
+        let change = CoordinateChange::from_linear(q.inverse()?)?;
         let matrices: Vec<Matrix<i64, N>> = linear.iter().map(|op| *op.linear_part()).collect();
         let setting = Operations::settings_of(key)
             .iter()

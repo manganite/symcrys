@@ -8,9 +8,7 @@ use std::hint::black_box;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use symcrys_next::crystal_classes::{
-    CrystalClass, LatticeCell, RhombohedralCell, cell_transformation,
-};
+use symcrys_next::crystal_classes::{CrystalClass, LatticeCell, RhombohedralCell};
 use symcrys_next::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys_next::plane_groups::PlaneGroup;
 use symcrys_next::{
@@ -135,9 +133,9 @@ fn cases() -> Vec<Case> {
                 ]);
                 let shift = Vector::new([0.25, 0.0, 0.123_4]);
                 call(move || {
-                    CoordinateChange::from_f64(
-                        &black_box(p),
-                        &black_box(shift),
+                    CoordinateChange::read_with(
+                        black_box(p),
+                        black_box(shift),
                         Tolerance::default(),
                     )
                     .expect("a change")
@@ -146,11 +144,11 @@ fn cases() -> Vec<Case> {
         },
         Case {
             group: "Lattices",
-            label: "cell_transformation(hR R1 → C3)",
+            label: "LatticeCell::change_to(hR R1 → C3)",
             setup: || {
                 let from = LatticeCell::HR(RhombohedralCell::default());
                 let to = LatticeCell::HR(RhombohedralCell::C3);
-                call(move || cell_transformation(black_box(from), black_box(to)).expect("cells"))
+                call(move || black_box(from).change_to(black_box(to)).expect("cells"))
             },
         },
         Case {
@@ -608,7 +606,7 @@ fn cases() -> Vec<Case> {
                     .expect("a basis");
                 let options = WyckoffDistanceOptions::default().basis(basis);
                 call(move || {
-                    s.wyckoff_distances_with(Vector::new([1e-310, 3e-310]), &options)
+                    s.wyckoff_distances_with(Vector::new([1e-310, 3e-310]), options)
                         .expect("distances")
                 })
             },

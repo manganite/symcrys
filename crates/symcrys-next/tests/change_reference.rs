@@ -95,7 +95,7 @@ fn points_change_as_printed() {
         let table = section.tables().unwrap().into_iter().next().unwrap();
         for row in &table.rows {
             assert_eq!(
-                change.point(&vector(&row[0])),
+                change.point(vector(&row[0])),
                 Ok(vector(&row[1])),
                 "example {n}"
             );
@@ -106,7 +106,7 @@ fn points_change_as_printed() {
     let change3 = change(&ge_te);
     for row in &ge_te.tables().unwrap()[0].rows {
         assert_eq!(
-            change3.point(&vector(&row[1])),
+            change3.point(vector(&row[1])),
             Ok(vector(&row[2])),
             "{}",
             row[0]
@@ -128,7 +128,7 @@ fn the_zircon_coordinates_change_by_the_origin_shift_as_printed() {
     for (o, n) in old.rows.iter().zip(&new.rows) {
         assert_eq!(o[0], n[0]);
         if o[0].starts_with('O') {
-            let got = change.point_f64(&floats(&o[1])).unwrap();
+            let got = change.point(floats(&o[1])).unwrap();
             let printed = floats(&n[1]);
             for i in 0..3 {
                 let d = (got[i] - printed[i]).rem_euclid(1.0);
@@ -140,7 +140,7 @@ fn the_zircon_coordinates_change_by_the_origin_shift_as_printed() {
             .split(';')
             .map(vector)
             .flat_map(|x| [x, x.checked_add(&centring).unwrap()])
-            .map(|x| reduced(&change.point(&x).unwrap()))
+            .map(|x| reduced(&change.point(x).unwrap()))
             .collect();
         let mut printed: Vec<Vector<Rational, 3>> = n[1].split(';').map(vector).collect();
         let key = |v: &Vector<Rational, 3>| v.components().map(|x| (x.numer(), x.denom()));
@@ -176,7 +176,7 @@ fn the_metric_indices_and_products_change_as_printed() {
         let h = Vector::new(hkl.map(Rational::from));
         let [a, b, c] = hkl;
         assert_eq!(
-            mono.plane(&h),
+            mono.plane(h),
             Ok(Vector::new([c, a, b].map(Rational::from)))
         );
     }
@@ -199,5 +199,5 @@ fn the_metric_indices_and_products_change_as_printed() {
     let zircon = change(&example(&doc, 6));
     let x = vector("1/3 2/5 3/7");
     let expected = vector("1/3 13/20 17/56");
-    assert_eq!(zircon.point(&x), Ok(expected));
+    assert_eq!(zircon.point(x), Ok(expected));
 }

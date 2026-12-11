@@ -733,7 +733,7 @@ pub(crate) fn conjugated<const N: usize>(
     operation: &'static str,
 ) -> Result<Option<Matrix<i64, N>>> {
     exactly(
-        || Ok(q.checked_mul(w)?.checked_mul(p)?.to_integer()),
+        || Ok(q.checked_mul(w)?.checked_mul(p)?.to_integer().ok()),
         || {
             let m = product(&product(&rows(q.rows()), &rows(w.rows())), &rows(p.rows()));
             if !m.iter().flatten().all(BigFraction::is_integer) {

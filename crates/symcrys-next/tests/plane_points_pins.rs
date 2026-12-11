@@ -32,7 +32,7 @@ fn position_record(p: &WyckoffPosition<2>) -> Value {
 /// translations fix the point.
 fn site_record(setting: Setting<PlaneGroup>, site: &SiteSymmetry<Vector<f64, 2>>) -> Value {
     for (&i, t) in site.operations.iter().zip(&site.translations) {
-        let image = setting.operations()[i].point_f64(&site.site).unwrap();
+        let image = setting.operations()[i].point(site.site).unwrap();
         for k in 0..2 {
             #[allow(clippy::cast_precision_loss)]
             let shifted = image[k] + t[k] as f64;

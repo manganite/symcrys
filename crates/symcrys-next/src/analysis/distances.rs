@@ -361,7 +361,7 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// let p2mm = FriezeGroup::P2mm.default_setting();
     /// let basis = Lattice::new(Matrix::new([[2.0, 0.0], [0.0, 3.0]]))?;
     /// let options = WyckoffDistanceOptions::default().basis(basis);
-    /// let distances = p2mm.wyckoff_distances_with(Vector::new([0.2, 0.5]), &options)?;
+    /// let distances = p2mm.wyckoff_distances_with(Vector::new([0.2, 0.5]), options)?;
     /// let by = |letter| distances.iter().find(|d| d.position.letter() == letter).unwrap();
     /// assert_eq!(by('d').distance, 0.4);
     /// assert_eq!(by('d').point, Vector::new([0.0, 0.5]));
@@ -380,12 +380,12 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     pub fn wyckoff_distances_with<const N: usize>(
         self,
         point: Vector<f64, N>,
-        options: &WyckoffDistanceOptions<N>,
+        options: WyckoffDistanceOptions<N>,
     ) -> Result<Vec<WyckoffDistance<N, Vector<f64, N>, f64>>>
     where
         K::Operation: PointsOf<K, N>,
     {
-        distances_with(<K::Operation as PointsOf<K, N>>::of(self), point, options)
+        distances_with(<K::Operation as PointsOf<K, N>>::of(self), point, &options)
     }
 }
 

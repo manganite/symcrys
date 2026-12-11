@@ -8,7 +8,7 @@ use super::{CrystalClass, CrystalSystem, LatticeAxes};
 use crate::analysis::CrystalForm;
 use crate::analysis::forms::{BasisChange, FaceOrder, FormConventions, FormFamily, FormFrame};
 use crate::catalogue::{Cache, CatalogueKey, CrystalFormType, HhlCondition, Setting};
-use crate::lattice::{LatticeCell, RhombohedralCell, cell_transformation};
+use crate::lattice::{LatticeCell, RhombohedralCell};
 
 /// The order of the limiting forms of a position where ITA departs from the rule: the kinds in
 /// printed order. In 32 ITA prints the trigonal dipyramid before the rhombohedron.
@@ -79,11 +79,9 @@ impl FormFamily<3> for CrystalClass {
         // Q, the obverse triple hexagonal cell in rhombohedral axes (ITA 2016 Table 1.5.1.1,
         // p. 78): a face h of rhombohedral axes is h·Q of hexagonal ones.
         let change = (setting.axes() == Some(LatticeAxes::Rhombohedral)).then(|| {
-            let q = cell_transformation(
-                LatticeCell::HR(RhombohedralCell::Rhombohedral),
-                LatticeCell::HR(RhombohedralCell::default()),
-            )
-            .expect("two cells of the lattice hR");
+            let q = LatticeCell::HR(RhombohedralCell::Rhombohedral)
+                .change_to(LatticeCell::HR(RhombohedralCell::default()))
+                .expect("two cells of the lattice hR");
             BasisChange::of(q.linear_part())
         });
         FormFrame {

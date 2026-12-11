@@ -798,7 +798,7 @@ fn each_mirror_or_glide_carries_the_glide_of_an_operation_of_the_group() {
                     let t: Vec<Vector<Rational, N>> = points
                         .iter()
                         .map(|x| {
-                            op.point(x)
+                            op.point(*x)
                                 .unwrap()
                                 .checked_sub(&x.checked_add(shift).unwrap())
                                 .unwrap()

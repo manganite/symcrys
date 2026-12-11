@@ -4,6 +4,8 @@
 use std::borrow::Cow;
 use std::fmt;
 
+use crate::math::Rational;
+
 /// The result of a fallible operation of the crate.
 pub type Result<T> = std::result::Result<T, Error>;
 
@@ -68,6 +70,11 @@ pub enum Error {
         tolerance: f64,
         /// The largest denominator the tolerance admits.
         largest_denominator: i64,
+    },
+    /// An entry of a rational matrix that is not an integer where an integer matrix is asked for.
+    NotInteger {
+        /// The entry.
+        entry: Rational,
     },
     /// A change of coordinates with a shift of origin applied to a point operation, which acts
     /// about the origin and is changed by a change of basis only.
@@ -369,6 +376,12 @@ impl fmt::Display for Error {
                  denominator of at most {largest_denominator} within the tolerance {tolerance:?}: \
                  P is a change between lattice bases (entries such as 1, 1/2, 1/3)"
             ),
+            Self::NotInteger { entry } => {
+                write!(
+                    f,
+                    "the entry {entry} is not an integer, as an integer matrix needs"
+                )
+            }
             Self::NotChangeOfBasis => f.write_str(
                 "a point operation acts about the origin and is changed by a change of basis \
                  only: this change of coordinates has a shift of origin, which would give the \

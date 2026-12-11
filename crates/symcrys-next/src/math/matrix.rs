@@ -122,6 +122,137 @@ impl Scalar for f64 {
     const ONE: Self = 1.0;
 }
 
+/// The numbers of points and vectors that exact matrices act on: [`Rational`], computed exactly,
+/// or `f64`, computed in floating point. In floating point the entries of the matrix and of the
+/// vector it adds are converted by [`Rational::to_f64`], and each component is the products and
+/// sums in a fixed order, each with an exponent of 32 bits, rounded once at the end, so that a
+/// result within the range of `f64` is given even where a plain computation would overflow or
+/// underflow on the way.
+///
+/// The trait is sealed: the kinds are those of the crate.
+pub trait Real: Scalar + real::Real {}
+
+impl Real for Rational {}
+impl Real for f64 {}
+
+pub(crate) mod real {
+    use super::{Matrix, Rational, Vector};
+    use crate::error::Result;
+    use crate::math::{Ext, dot_ext, exact, ext};
+
+    /// The images of the numbers of a kind under an exact matrix; not part of the public
+    /// interface.
+    pub trait Real: Sized {
+        /// m·v.
+        fn image<const N: usize>(
+            m: &Matrix<Rational, N>,
+            v: Vector<Self, N>,
+            operation: &'static str,
+        ) -> Result<Vector<Self, N>>;
+
+        /// m·(v − t).
+        fn image_of_difference<const N: usize>(
+            m: &Matrix<Rational, N>,
+            v: Vector<Self, N>,
+            t: &Vector<Rational, N>,
+            operation: &'static str,
+        ) -> Result<Vector<Self, N>>;
+
+        /// m·v + t.
+        fn affine_image<const N: usize>(
+            m: &Matrix<Rational, N>,
+            v: Vector<Self, N>,
+            t: &Vector<Rational, N>,
+            operation: &'static str,
+        ) -> Result<Vector<Self, N>>;
+    }
+
+    impl Real for Rational {
+        fn image<const N: usize>(
+            m: &Matrix<Rational, N>,
+            v: Vector<Self, N>,
+            _operation: &'static str,
+        ) -> Result<Vector<Self, N>> {
+            m.checked_apply(&v)
+        }
+
+        fn image_of_difference<const N: usize>(
+            m: &Matrix<Rational, N>,
+            v: Vector<Self, N>,
+            t: &Vector<Rational, N>,
+            operation: &'static str,
+        ) -> Result<Vector<Self, N>> {
+            exact::image_of_difference(m, &v, t, operation)
+        }
+
+        fn affine_image<const N: usize>(
+            m: &Matrix<Rational, N>,
+            v: Vector<Self, N>,
+            t: &Vector<Rational, N>,
+            operation: &'static str,
+        ) -> Result<Vector<Self, N>> {
+            exact::affine_image(m, &v, t, operation)
+        }
+    }
+
+    /// The entries of a rational matrix as extended floating-point numbers, each converted by
+    /// [`Rational::to_f64`].
+    fn ext_rows<const N: usize>(m: &Matrix<Rational, N>) -> [[Ext; N]; N] {
+        m.rows().map(|row| row.map(|x| Ext::new(x.to_f64())))
+    }
+
+    /// m·v with each component rounded once to `f64`, after the addition of `t` where there is
+    /// one.
+    fn apply<const N: usize>(
+        m: &Matrix<Rational, N>,
+        v: &[Ext; N],
+        t: Option<&Vector<Rational, N>>,
+        operation: &'static str,
+    ) -> Result<Vector<f64, N>> {
+        let mut out = [0.0; N];
+        for (i, (o, row)) in out.iter_mut().zip(ext_rows(m)).enumerate() {
+            let product = dot_ext(&row, v);
+            let sum = match t {
+                Some(t) => product.add(Ext::new(t[i].to_f64())),
+                None => product,
+            };
+            *o = sum.to_f64(operation)?;
+        }
+        Ok(Vector::new(out))
+    }
+
+    impl Real for f64 {
+        fn image<const N: usize>(
+            m: &Matrix<Rational, N>,
+            v: Vector<Self, N>,
+            operation: &'static str,
+        ) -> Result<Vector<Self, N>> {
+            apply(m, &ext(v.components(), operation)?, None, operation)
+        }
+
+        fn image_of_difference<const N: usize>(
+            m: &Matrix<Rational, N>,
+            v: Vector<Self, N>,
+            t: &Vector<Rational, N>,
+            operation: &'static str,
+        ) -> Result<Vector<Self, N>> {
+            let v = ext(v.components(), operation)?;
+            let t = ext(t.map(Rational::to_f64).components(), operation)?;
+            let d: [Ext; N] = std::array::from_fn(|j| v[j].sub(t[j]));
+            apply(m, &d, None, operation)
+        }
+
+        fn affine_image<const N: usize>(
+            m: &Matrix<Rational, N>,
+            v: Vector<Self, N>,
+            t: &Vector<Rational, N>,
+            operation: &'static str,
+        ) -> Result<Vector<Self, N>> {
+            apply(m, &ext(v.components(), operation)?, Some(t), operation)
+        }
+    }
+}
+
 impl<T: Scalar, const N: usize> Matrix<T, N> {
     /// The identity.
     #[must_use]
@@ -856,19 +987,22 @@ fn dot_rational<const N: usize>(
 }
 
 impl<const N: usize> Matrix<Rational, N> {
-    /// The matrix of the integers its entries are, `None` where an entry is not an integer.
-    #[must_use]
-    pub fn to_integer(&self) -> Option<Matrix<i64, N>> {
+    /// The matrix of the integers its entries are.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotInteger`] for the first entry, in reading order, that is not an integer.
+    pub fn to_integer(&self) -> Result<Matrix<i64, N>> {
         let mut out = [[0; N]; N];
         for (o, row) in out.iter_mut().zip(&self.0) {
-            for (o, x) in o.iter_mut().zip(row) {
+            for (o, &x) in o.iter_mut().zip(row) {
                 if !x.is_integer() {
-                    return None;
+                    return Err(Error::NotInteger { entry: x });
                 }
                 *o = x.numer();
             }
         }
-        Some(Matrix(out))
+        Ok(Matrix(out))
     }
 }
 
@@ -939,6 +1073,15 @@ impl<const N: usize> Neg for Vector<Rational, N> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_rational_matrix_is_an_integer_one_or_names_its_first_fraction() {
+        let r = |n, d| Rational::new(n, d).unwrap();
+        let integers = Matrix::new([[r(2, 1), r(-3, 1)], [r(0, 1), r(1, 1)]]);
+        assert_eq!(integers.to_integer(), Ok(Matrix::new([[2, -3], [0, 1]])));
+        let half = Matrix::new([[r(1, 1), r(1, 2)], [r(1, 3), r(1, 1)]]);
+        assert_eq!(half.to_integer(), Err(Error::NotInteger { entry: r(1, 2) }));
+    }
 
     /// The adjugate of `a` (the transposed cofactors) times `a` is det(a)·I, for one ring.
     fn adjugate_law<R: Ring + PartialEq + std::fmt::Debug, const N: usize>(

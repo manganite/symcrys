@@ -12,7 +12,7 @@ pub use cells::{
     BodyCentredTetragonalCell, BravaisLattice, CellChoice, CentredCubicCell,
     CentredOrthorhombicCell, HexagonalCell, LatticeCell, MonoclinicCell, OrthorhombicSetting,
     PlaneBravaisLattice, PrimitiveTetragonalCell, RhombohedralCell, RhombohedralSetting,
-    TripleHexagonalCell, UniqueAxis, cell_transformation,
+    TripleHexagonalCell, UniqueAxis,
 };
 pub use change::CoordinateChange;
 pub use coordinates::Coordinates;

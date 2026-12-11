@@ -59,7 +59,7 @@ fn every_operation_of_a_plane_group_obeys_the_law_of_its_kind() {
                     let location = d.location.unwrap();
                     assert!(location.linear == Matrix::zero() && d.intrinsic_translation.is_none());
                     let centre = location.constant;
-                    assert_eq!(op.point(&centre).unwrap(), centre, "{g:?}");
+                    assert_eq!(op.point(centre).unwrap(), centre, "{g:?}");
                 }
                 AffineOperationKind::Reflection | AffineOperationKind::GlideReflection => {
                     let location = d.location.unwrap();
@@ -71,7 +71,7 @@ fn every_operation_of_a_plane_group_obeys_the_law_of_its_kind() {
                     assert_eq!(w.to_rational().unwrap().checked_apply(&glide), Ok(glide));
                     for p in [[0, 0], [1, 0], [0, 1], [-3, 2]] {
                         let x = point(&location, p);
-                        assert_eq!(op.point(&x), x.checked_add(&glide), "{g:?}");
+                        assert_eq!(op.point(x), x.checked_add(&glide), "{g:?}");
                     }
                     // The line meets y = 0, or x = 0 for a line along a, at the constant.
                     let direction = d.line_direction().unwrap();
@@ -231,7 +231,7 @@ fn obeys_the_law_of_its_kind<const N: usize>(op: &AffineOp<N>) {
     assert_eq!(dimension, expected, "{op:?}");
     if d.kind == AffineOperationKind::Rotoinversion {
         let q = d.inversion_point.unwrap();
-        assert_eq!(op.point(&q), Ok(q), "{op:?}");
+        assert_eq!(op.point(q), Ok(q), "{op:?}");
         let shifted = Coordinates {
             linear: location.linear,
             constant: location.constant.checked_sub(&q).unwrap(),
@@ -242,12 +242,12 @@ fn obeys_the_law_of_its_kind<const N: usize>(op: &AffineOp<N>) {
         );
         let square = op.compose(op).unwrap();
         for x in &points {
-            assert_eq!(square.point(x).as_ref(), Ok(x), "{op:?}");
+            assert_eq!(square.point(*x).as_ref(), Ok(x), "{op:?}");
         }
     } else {
         assert_eq!(d.inversion_point, None, "{op:?}");
         for x in &points {
-            assert_eq!(op.point(x), x.checked_add(&g), "{op:?}");
+            assert_eq!(op.point(*x), x.checked_add(&g), "{op:?}");
         }
     }
 }

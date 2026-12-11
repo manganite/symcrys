@@ -35,7 +35,7 @@ fn the_site_operations_with_their_translations_fix_the_point_exactly() {
             assert_eq!(site.site, x);
             assert_eq!(site.operations.len(), site.translations.len());
             for (&i, t) in site.operations.iter().zip(&site.translations) {
-                let image = ops[i].point(&x).unwrap();
+                let image = ops[i].point(x).unwrap();
                 let t = Vector::new(t.components().map(|v| Rational::integer(v).unwrap()));
                 assert_eq!(image.checked_add(&t).unwrap(), x, "{group:?} {x:?} {i}");
             }
@@ -399,7 +399,7 @@ fn a_point_of_a_setting_written_as_0_where_its_coordinate_rounds_to_1_has_the_tr
                 .site_symmetry_with(point, Tolerance::<Points>::default())
                 .unwrap();
             for (&i, t) in site.operations.iter().zip(&site.translations) {
-                let image = ops[i].point_f64(&site.site).unwrap();
+                let image = ops[i].point(site.site).unwrap();
                 #[allow(clippy::cast_precision_loss)]
                 let moved = [image[0] + t[0] as f64, image[1] + t[1] as f64];
                 assert!(
@@ -593,7 +593,7 @@ fn a_point_in_floating_point_near_a_printed_special_position_of_a_space_group_li
                     "{name} {label} {m:?}"
                 );
                 for (&i, t) in placed.operations.iter().zip(&placed.translations) {
-                    let image = of.operations()[i].point_f64(&placed.point).unwrap();
+                    let image = of.operations()[i].point(placed.point).unwrap();
                     for k in 0..3 {
                         #[allow(clippy::cast_precision_loss)]
                         let moved = image[k] + t[k] as f64;

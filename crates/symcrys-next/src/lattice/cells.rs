@@ -833,6 +833,44 @@ impl LatticeCell {
             }
         }
     }
+
+    /// The change of basis from this cell of a lattice to the cell `to`, (P, 0) with
+    /// (a′, b′, c′) = (a, b, c)·P, where (a, b, c) is the basis of this cell and (a′, b′, c′) that
+    /// of `to`; the origin stays. The change back is `to.change_to(self)`, its
+    /// [`inverse`](CoordinateChange::inverse).
+    ///
+    /// Every printed change of ITA 2016 Table 1.5.1.1 (pp. 77–80) is the one computed here,
+    /// exactly. The triple hexagonal cell R from which the table gives the monoclinic cells of an
+    /// `hR` lattice is R₁ obverse.
+    ///
+    /// ```
+    /// use symcrys_next::Rational;
+    /// use symcrys_next::crystal_classes::{LatticeCell, RhombohedralCell};
+    ///
+    /// // Primitive rhombohedral cell → triple hexagonal cell R₁, obverse (Table 1.5.1.1, p. 78).
+    /// let rhombohedral = LatticeCell::HR(RhombohedralCell::Rhombohedral);
+    /// let hexagonal = LatticeCell::HR(RhombohedralCell::default());
+    /// let p = rhombohedral.change_to(hexagonal)?;
+    /// assert_eq!(
+    ///     p.linear_part().map(Rational::numer).rows(),
+    ///     &[[1, 0, 1], [-1, 1, 1], [0, -1, 1]]
+    /// );
+    /// # Ok::<(), symcrys_next::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidInput`] for cells of two different lattices.
+    pub fn change_to(self, to: Self) -> Result<CoordinateChange<3>> {
+        if self.lattice() != to.lattice() {
+            return Err(Error::InvalidInput {
+                operation: "change of cell",
+                reason: "the two cells belong to different Bravais lattices",
+            });
+        }
+        let p = product(&inverse(&self.basis()), &to.basis());
+        CoordinateChange::from_linear(p)
+    }
 }
 
 fn rhombohedral_basis(cell: RhombohedralCell) -> Matrix<Rational, 3> {
@@ -868,44 +906,6 @@ fn rhombohedral_basis(cell: RhombohedralCell) -> Matrix<Rational, 3> {
         RhombohedralCell::A2 => monoclinic(1, true),
         RhombohedralCell::A3 => monoclinic(2, true),
     }
-}
-
-/// The change of basis from one cell of a lattice to another, (P, 0) with
-/// (a′, b′, c′) = (a, b, c)·P, where (a, b, c) is the basis of `from` and (a′, b′, c′) that of
-/// `to`; the origin stays. The change back is `cell_transformation(to, from)`, its
-/// [`inverse`](CoordinateChange::inverse).
-///
-/// Every printed change of ITA 2016 Table 1.5.1.1 (pp. 77–80) is the one computed here, exactly.
-/// The triple hexagonal cell R from which the table gives the monoclinic cells of an `hR` lattice
-/// is R₁ obverse.
-///
-/// ```
-/// use symcrys_next::Rational;
-/// use symcrys_next::crystal_classes::{LatticeCell, RhombohedralCell, cell_transformation};
-///
-/// // Primitive rhombohedral cell → triple hexagonal cell R₁, obverse (Table 1.5.1.1, p. 78).
-/// let rhombohedral = LatticeCell::HR(RhombohedralCell::Rhombohedral);
-/// let hexagonal = LatticeCell::HR(RhombohedralCell::default());
-/// let p = cell_transformation(rhombohedral, hexagonal)?;
-/// assert_eq!(
-///     p.linear_part().map(Rational::numer).rows(),
-///     &[[1, 0, 1], [-1, 1, 1], [0, -1, 1]]
-/// );
-/// # Ok::<(), symcrys_next::Error>(())
-/// ```
-///
-/// # Errors
-///
-/// [`Error::InvalidInput`] for cells of two different lattices.
-pub fn cell_transformation(from: LatticeCell, to: LatticeCell) -> Result<CoordinateChange<3>> {
-    if from.lattice() != to.lattice() {
-        return Err(Error::InvalidInput {
-            operation: "cell transformation",
-            reason: "the two cells belong to different Bravais lattices",
-        });
-    }
-    let p = product(&inverse(&from.basis()), &to.basis());
-    CoordinateChange::of_basis(p)
 }
 
 #[cfg(test)]
@@ -991,7 +991,7 @@ mod tests {
 
     #[test]
     fn cells_of_two_lattices_are_refused() {
-        let r = cell_transformation(LatticeCell::CP, LatticeCell::AP);
+        let r = LatticeCell::CP.change_to(LatticeCell::AP);
         assert!(matches!(r, Err(Error::InvalidInput { .. })));
     }
 

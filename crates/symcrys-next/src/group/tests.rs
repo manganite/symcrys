@@ -454,8 +454,8 @@ proptest! {
         for a in 0..n.min(8) {
             for b in 0..n.min(8) {
                 let ab = &e[usize::from(group.product(a, b).unwrap())];
-                let direct = e[usize::from(a)].point(&e[usize::from(b)].point(&x).unwrap()).unwrap();
-                prop_assert!(law.lattice.equivalent(&ab.point(&x).unwrap(), &direct).unwrap());
+                let direct = e[usize::from(a)].point(e[usize::from(b)].point(x).unwrap()).unwrap();
+                prop_assert!(law.lattice.equivalent(&ab.point(x).unwrap(), &direct).unwrap());
             }
         }
         // Given in another order, the elements validate as the same group.

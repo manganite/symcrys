@@ -151,7 +151,6 @@ family-type lattice/cells.rs permanent the cells of the 14 Bravais lattices of t
     RhombohedralCell::A1 => monoclinic(0, true),
     RhombohedralCell::A2 => monoclinic(1, true),
     RhombohedralCell::A3 => monoclinic(2, true),
-    pub fn cell_transformation(from: LatticeCell, to: LatticeCell) -> Result<CoordinateChange<3>> {
 
 family-type lattice/mod.rs permanent the names of the Bravais lattices of two and three dimensions (ITA 2016 Table 1.3.4.1), vocabulary
     BodyCentredTetragonalCell, BravaisLattice, CellChoice, CentredCubicCell,
@@ -162,7 +161,7 @@ family-type lattice/mod.rs permanent the parameters of a cell: a, b, c, α, β, 
 
 family-type lattice/mod.rs permanent the cells of the 14 Bravais lattices of three dimensions and the changes between them (ITA 2016 Table 1.5.1.1)
     CentredOrthorhombicCell, HexagonalCell, LatticeCell, MonoclinicCell, OrthorhombicSetting,
-    TripleHexagonalCell, UniqueAxis, cell_transformation,
+    TripleHexagonalCell, UniqueAxis,
 
 fixed-dimension catalogue/directions.rs permanent the symmetry directions of the lattices of each dimension (ITA 2016 Table 2.1.3.1), convention data
     pub(crate) fn symmetry_directions(self, rhombohedral: bool) -> &'static [&'static [Uvw<3>]] {
@@ -410,7 +409,7 @@ fixed-dimension lattice/cells.rs permanent the cells of the 14 Bravais lattices 
     const OBVERSE_CENTRING_TIMES_3: [i64; 3] = [2, 1, 1];
     pub fn basis(self) -> Matrix<Rational, 3> {
     fn rhombohedral_basis(cell: RhombohedralCell) -> Matrix<Rational, 3> {
-    pub fn cell_transformation(from: LatticeCell, to: LatticeCell) -> Result<CoordinateChange<3>> {
+    pub fn change_to(self, to: Self) -> Result<CoordinateChange<3>> {
     fn body_centred_primitive() -> Matrix<Rational, 3> {
     let mut m = [[t; 3]; 3];
     fn face_centred_primitive() -> Matrix<Rational, 3> {

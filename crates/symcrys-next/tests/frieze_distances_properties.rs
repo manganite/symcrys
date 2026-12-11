@@ -119,7 +119,7 @@ fn invariant_under_the_operations(
     let s = g.default_setting();
     let found = s.wyckoff_distances(x).unwrap();
     for op in s.operations() {
-        let image = op.point(&x).unwrap();
+        let image = op.point(x).unwrap();
         let moved = s.wyckoff_distances(image).unwrap();
         for (d, e) in found.iter().zip(&moved) {
             prop_assert_eq!(d.position, e.position);
@@ -182,7 +182,7 @@ fn least_over_the_translates(
     let options = WyckoffDistanceOptions::default().basis(Lattice::new(Matrix::new(m)).unwrap());
     let found = g
         .default_setting()
-        .wyckoff_distances_with(Vector::new(q), &options)
+        .wyckoff_distances_with(Vector::new(q), options)
         .unwrap();
     let scale = a.max(b) * (1.0 + q[1].abs());
     for (index, d) in found.iter().enumerate() {
@@ -223,11 +223,11 @@ fn euclidean_invariant_under_the_operations(
     let m = basis(g.crystal_system(), a, b, gamma);
     let options = WyckoffDistanceOptions::default().basis(Lattice::new(Matrix::new(m)).unwrap());
     let s = g.default_setting();
-    let found = s.wyckoff_distances_with(Vector::new(q), &options).unwrap();
+    let found = s.wyckoff_distances_with(Vector::new(q), options).unwrap();
     let scale = a.max(b) * (1.0 + q[1].abs());
     for op in s.operations() {
-        let image = op.point_f64(&Vector::new(q)).unwrap();
-        let moved = s.wyckoff_distances_with(image, &options).unwrap();
+        let image = op.point(Vector::new(q)).unwrap();
+        let moved = s.wyckoff_distances_with(image, options).unwrap();
         for (d, e) in found.iter().zip(&moved) {
             prop_assert!(
                 (d.distance - e.distance).abs() <= 1e-12 * scale,
@@ -345,7 +345,7 @@ fn of_two_points_of_a_position_equally_near_the_least_is_named() {
         ([0.75, 0.0], 'a', [0.0, 0.0], 0.5),
     ] {
         let found = p2mg
-            .wyckoff_distances_with(Vector::new(q), &options)
+            .wyckoff_distances_with(Vector::new(q), options)
             .unwrap()
             .into_iter()
             .find(|d| d.position.letter() == letter)
