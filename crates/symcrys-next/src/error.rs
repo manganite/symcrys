@@ -184,13 +184,14 @@ pub enum Error {
         /// Their product, dropped.
         product: usize,
     },
-    /// The projections of a tensor form that give another number of independent components than
-    /// the invariant tensors have dimensions at every pivot threshold: a component of the form is
-    /// of the size of the deviation of a caller's operations from the group made exact.
+    /// A tensor form whose components above the threshold of their remainders are not as many as
+    /// the invariant tensors have dimensions: fewer where a component is independent of those
+    /// before it by no more than the deviation of a caller's operations from the group made exact
+    /// allows, more where the operations are too far from a group for the threshold.
     FormUnresolved {
         /// The dimension of the invariant tensors, the trace of the group average.
         dimension: usize,
-        /// The independent components at the first threshold tried, ten times the deviation.
+        /// The components whose remainder lies above the threshold.
         pivots: usize,
     },
     /// A tensor that lacks the index symmetry of its specification: two components that the
@@ -450,8 +451,8 @@ impl fmt::Display for Error {
             Self::FormUnresolved { dimension, pivots } => write!(
                 f,
                 "the tensor form is not resolved: the invariant tensors have {dimension} \
-                 dimensions, but the projections give another number at every pivot threshold \
-                 ({pivots} at the first); pass more accurate operations"
+                 dimensions, but {pivots} components are independent beyond the deviation of the \
+                 operations; pass more accurate operations"
             ),
             Self::NotIndexSymmetric {
                 component,
@@ -573,9 +574,9 @@ mod tests {
                 pivots: 3
             }
             .to_string(),
-            "the tensor form is not resolved: the invariant tensors have 2 dimensions, but the \
-             projections give another number at every pivot threshold (3 at the first); pass \
-             more accurate operations"
+            "the tensor form is not resolved: the invariant tensors have 2 dimensions, but 3 \
+             components are independent beyond the deviation of the operations; pass more \
+             accurate operations"
         );
         assert_eq!(
             Error::NotIndexSymmetric {

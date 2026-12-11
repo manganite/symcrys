@@ -139,7 +139,7 @@ impl<const N: usize, T: TimeReversal> Clone for CartesianGroup<N, T> {
 
 impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     /// The group the operations generate, as [`new_with`](Self::new_with) makes it within
-    /// [`EPSILON`](crate::tolerances::EPSILON).
+    /// [`EPSILON`](crate::EPSILON).
     ///
     /// # Errors
     ///

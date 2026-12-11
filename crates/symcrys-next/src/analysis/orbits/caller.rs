@@ -233,7 +233,7 @@ impl<const N: usize> AffineGroup<N> {
     /// - A point in floating point ([`Vector<f64, N>`]): set onto the fixed set of the site group
     ///   of the highest order (a rotation point, a mirror line, a point where elements meet)
     ///   whose distance to it, per coordinate modulo the lattice, is below the tolerance
-    ///   [`EPSILON`](crate::tolerances::EPSILON)
+    ///   [`EPSILON`](crate::EPSILON)
     ///   ([`site_symmetry_with`](Self::site_symmetry_with)), the site symmetry being that of the
     ///   point there (`docs/conventions.md`, "Points in floating point"). Of sets of site groups
     ///   of equal order the nearest, where equally near the one whose point the given one is set

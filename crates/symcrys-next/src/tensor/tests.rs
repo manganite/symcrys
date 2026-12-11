@@ -98,7 +98,7 @@ fn check(s: crate::catalogue::Setting<MagneticPointGroup>, spec: MagneticTensorS
     let form = s.tensor_form(spec);
     let what = format!("{s:?} {spec:?}");
     assert_eq!(form.parameters().len(), dimension(s, spec), "{what}");
-    // Exact: each entry is the double nearest to a multiple of 1/12 (0, ±1/3, ±1/2, ±1, ±2), as
+    // Exact: each entry is the double nearest to a multiple of 1/6 (0, ±1/3, ±1/2, ±1, ±2), as
     // the snapping makes it, not one unit in the last place beside it.
     for x in form
         .basis()
@@ -106,10 +106,15 @@ fn check(s: crate::catalogue::Setting<MagneticPointGroup>, spec: MagneticTensorS
         .chain(form.relations())
         .flat_map(|r| r.iter())
     {
-        let exact = (x * 12.0).round() / 12.0;
+        let exact = (x * 6.0).round() / 6.0;
         assert_eq!(exact.to_bits(), x.to_bits(), "{what}: {x}");
     }
-    assert!(form.largest_coefficient() <= 2.0, "{what}");
+    let largest = form
+        .basis()
+        .iter()
+        .flatten()
+        .fold(0.0_f64, |m, x| m.max(x.abs()));
+    assert!(largest <= 2.0, "{what}");
     let rank = spec.spec().rank().value();
     let dim = 3_usize.pow(u32::try_from(rank).unwrap());
     let pivots: Vec<usize> = form.parameters().iter().map(|p| flat(p)).collect();
@@ -447,10 +452,12 @@ fn a_callers_group_computes_each_form_once_and_a_clone_anew() {
 }
 
 #[test]
-fn projections_that_miss_the_dimension_at_every_threshold_are_refused() {
+fn a_form_whose_pivots_are_not_the_dimension_is_refused() {
+    use super::form::Entries::Computed;
     use crate::error::Error;
     // Not a group: the identity and diag(1, 1, −0.4). The average diag(1, 1, 0.3) has trace 2.3,
-    // so 2 dimensions, but its third row stays a pivot up to the threshold 10⁻².
+    // so 2 dimensions, but its third component, 0.3 outside the span of the first two, lies far
+    // above the threshold of a deviation of 10⁻³: three pivots.
     let identity = crate::math::Matrix::new([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
     let squeezed = crate::math::Matrix::new([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, -0.4]]);
     let spec = TensorSpec::new(
@@ -461,13 +468,22 @@ fn projections_that_miss_the_dimension_at_every_threshold_are_refused() {
     .unwrap();
     let ops = [(identity, 1.0), (squeezed, 1.0)];
     assert_eq!(
-        super::form::form_of(&ops, spec, 1e-3),
+        super::form::form_of(&ops, spec, 1e-3, Computed),
         Err(Error::FormUnresolved {
             dimension: 2,
             pivots: 3
         })
     );
-    assert!(super::form::form_of(&[(identity, 1.0)], spec, 1e-3).is_ok());
+    assert!(super::form::form_of(&[(identity, 1.0)], spec, 1e-3, Computed).is_ok());
+    // The identity, each component of a vector of remainder 1, under a deviation of 1/3 per
+    // entry, Δ = 1, whose threshold 1 + 2·2·3·(1 + 1 + 240 + 3 + 5)·u exceeds it: no pivot.
+    assert_eq!(
+        super::form::form_of(&[(identity, 1.0)], spec, 1.0 / 3.0, Computed),
+        Err(Error::FormUnresolved {
+            dimension: 3,
+            pivots: 0
+        })
+    );
 }
 
 /// The group of signed permutations of `n` indices that the generators of an index symmetry
@@ -599,6 +615,7 @@ fn spec(rank: TensorRank, kind: TensorKind, intrinsic: IntrinsicSymmetry) -> Ten
 /// three, where the group of a setting gives the form of the catalogue.
 #[test]
 fn forms_are_computed_in_one_two_and_three_dimensions() {
+    use super::form::Entries::{Computed, Exact};
     use super::form::{allows, form_of};
     let polar_vector = spec(
         TensorRank::One,
@@ -618,11 +635,11 @@ fn forms_are_computed_in_one_two_and_three_dimensions() {
     // One dimension, the point group m = {1, m}: a polar vector vanishes, a rank-2 tensor keeps
     // its one component; under 1 the vector is free.
     let m: [(Matrix<f64, 1>, f64); 2] = [(Matrix::new([[1.0]]), 1.0), (Matrix::new([[-1.0]]), 1.0)];
-    let vector = form_of(&m, polar_vector, 0.0).unwrap();
+    let vector = form_of(&m, polar_vector, 0.0, Computed).unwrap();
     assert_eq!(vector.basis(), []);
     assert_eq!(&*vector.relations()[0], &[1.0]);
     assert!(!allows(&m, polar_vector));
-    let tensor = form_of(&m, symmetric, 0.0).unwrap();
+    let tensor = form_of(&m, symmetric, 0.0, Computed).unwrap();
     assert_eq!(tensor.basis().len(), 1);
     assert_eq!(&*tensor.basis()[0], &[1.0]);
     assert!(allows(&m[..1], polar_vector));
@@ -635,11 +652,11 @@ fn forms_are_computed_in_one_two_and_three_dimensions() {
         let last = four.last().unwrap().0;
         four.push((last.checked_mul(&quarter).unwrap(), 1.0));
     }
-    let form = form_of(&four, symmetric, 0.0).unwrap();
+    let form = form_of(&four, symmetric, 0.0, Computed).unwrap();
     assert_eq!(form.basis().len(), 1);
     assert_eq!(&*form.basis()[0], &[1.0, 0.0, 0.0, 1.0]);
     assert_eq!(&*form.parameters()[0], &[0, 0]);
-    let form = form_of(&four, general, 0.0).unwrap();
+    let form = form_of(&four, general, 0.0, Computed).unwrap();
     assert_eq!(form.basis().len(), 2);
     assert_eq!(&*form.basis()[0], &[1.0, 0.0, 0.0, 1.0]);
     assert_eq!(&*form.basis()[1], &[0.0, 1.0, -1.0, 0.0]);
@@ -656,15 +673,15 @@ fn forms_are_computed_in_one_two_and_three_dimensions() {
         (Matrix::identity(), 1.0),
         (Matrix::new([[1.0, 0.0], [0.0, -1.0]]), -1.0),
     ];
-    assert_eq!(form_of(&four, axial, 0.0).unwrap().basis(), []);
-    let along = form_of(&mirror, axial, 0.0).unwrap();
+    assert_eq!(form_of(&four, axial, 0.0, Computed).unwrap().basis(), []);
+    let along = form_of(&mirror, axial, 0.0, Computed).unwrap();
     assert_eq!(along.basis().len(), 1);
     assert_eq!(&*along.basis()[0], &[0.0, 1.0]);
     // Three dimensions: the operations of a setting give the form of the catalogue.
     let s = CrystalClass::_4.default_setting();
     let ops = super::form::signed(s.cartesian_operations(), symmetric, false);
     assert_eq!(
-        &form_of(&ops, symmetric, 0.0).unwrap(),
+        &form_of(&ops, symmetric, 0.0, Exact).unwrap(),
         s.tensor_form(symmetric)
     );
     // The class 4 is polar, along z.
@@ -692,8 +709,16 @@ fn a_callers_group_of_the_plane_has_its_forms() {
             IntrinsicSymmetry::SymmetricFirstPair,
         ))
         .unwrap();
+    // The entries of a caller's form as computed: 1, 0, 0, 1 to rounding.
     assert_eq!(form.basis().len(), 1);
-    assert_eq!(&*form.basis()[0], &[1.0, 0.0, 0.0, 1.0]);
+    let isotropic = [1.0, 0.0, 0.0, 1.0];
+    assert!(
+        form.basis()[0]
+            .iter()
+            .zip(isotropic)
+            .all(|(x, y)| (x - y).abs() < 1e-12),
+        "{form:?}"
+    );
     let third = g
         .tensor_form(spec(
             TensorRank::Three,
@@ -702,4 +727,201 @@ fn a_callers_group_of_the_plane_has_its_forms() {
         ))
         .unwrap();
     assert_eq!(third.basis(), []);
+}
+
+/// The least remainder of a pivot over the threshold, the largest of another seed under it, the
+/// forms refused, and how far an entry of a form lies from a multiple of 1/6 before it is set to
+/// it.
+#[derive(Debug)]
+struct FormMargins {
+    pivot: f64,
+    rest: f64,
+    refused: Vec<String>,
+    snap: f64,
+    moved: f64,
+}
+
+impl FormMargins {
+    fn new() -> Self {
+        Self {
+            pivot: f64::INFINITY,
+            rest: 0.0,
+            refused: Vec::new(),
+            snap: 0.0,
+            moved: 0.0,
+        }
+    }
+
+    /// The remainder of each seed of a form over the threshold.
+    fn measure<const N: usize>(
+        &mut self,
+        ops: &[(Matrix<f64, N>, f64)],
+        spec: TensorSpec,
+        deviation: f64,
+        what: &dyn Fn() -> String,
+    ) {
+        use super::form::{Span, projection, resolved_form};
+        let Ok((rows, _)) = resolved_form(ops, spec, deviation) else {
+            self.refused.push(what());
+            return;
+        };
+        let (columns, _) = projection(ops, spec);
+        let threshold = crate::tolerances::form_pivot_threshold(deviation, spec.rank().value(), N);
+        let mut span = Span::default();
+        for (_, column) in &columns {
+            let fit = span.fit(column);
+            let ratio = fit.remainder / fit.relation / threshold;
+            if ratio > 1.0 {
+                self.pivot = self.pivot.min(ratio);
+                span.extend(fit);
+            } else {
+                self.rest = self.rest.max(ratio);
+            }
+        }
+        for x in rows.iter().flatten() {
+            self.snap = self.snap.max((x - (x * 6.0).round() / 6.0).abs());
+        }
+        // Each row of the basis is kept by the projection: P·b = Σ_c b_c·P·e_c, where P·e_c is
+        // the column of the seed of c with the sign of c in its orbit, and 0 off every orbit.
+        let rank = spec.rank().value();
+        let perms = spec.intrinsic().permutations(spec.rank());
+        let dim = (0..rank).fold(1, |k, _| k * N);
+        let mut image: Vec<Option<(usize, f64)>> = vec![None; dim];
+        for (i, (seed, _)) in columns.iter().enumerate() {
+            for (c, sign) in super::form::signed_orbit::<N>(*seed, rank, &perms) {
+                image[c] = Some((i, sign));
+            }
+        }
+        for b in &rows {
+            let mut kept = vec![0.0; b.len()];
+            for (c, &x) in b.iter().enumerate() {
+                if let Some((i, sign)) = image[c] {
+                    for (y, p) in kept.iter_mut().zip(&columns[i].1) {
+                        *y += x * sign * p;
+                    }
+                }
+            }
+            let scale = b.iter().fold(1.0_f64, |m, x| m.max(x.abs()));
+            let moved = kept
+                .iter()
+                .zip(b)
+                .fold(0.0_f64, |m, (y, x)| m.max((y - x).abs()));
+            self.moved = self.moved.max(moved / scale);
+        }
+    }
+}
+
+/// The least denominator q ≤ 12 with q·x an integer to 10⁻¹², none if there is none.
+fn denominator(x: f64) -> Option<i64> {
+    (1..=12_i64).find(|&q| {
+        #[allow(clippy::cast_precision_loss)]
+        let scaled = q as f64 * x;
+        (scaled - scaled.round()).abs() < 1e-12
+    })
+}
+
+/// Every specification in every setting of the point groups of one, two and three dimensions,
+/// with both time parities for the 122 magnetic point groups, and in the default setting of
+/// these turned into two random orientations, exact and rounded to six decimals: the pivots lie
+/// far above the threshold of the remainders, the other seeds far below it, every row of a basis
+/// is kept by the projection, and the entries of the forms of the catalogue lie within 10⁻¹⁵ of
+/// the multiples of 1/6 they are set to, whose denominators have the least common multiple 6.
+#[test]
+fn the_bounds_of_the_tensor_forms_have_their_margins() {
+    use super::form::caller_deviation;
+    use crate::cartesian::CartesianGroup;
+    use crate::cartesian::tests::{turn, turned_rounded, uniform};
+    use crate::catalogue::{LinePointGroup, PlanePointGroup};
+    use crate::math::integer::lcm_i64;
+    use crate::tolerances::{FORM_DENOMINATOR, FORM_SNAP, ROUNDED_ENTRY, Tolerance};
+    let mut catalogue = FormMargins::new();
+    let mut denominators = 1_i64;
+    for &group in MagneticPointGroup::ALL {
+        for &s in group.settings() {
+            for spec in specs() {
+                for parity in [TimeParity::Even, TimeParity::Odd] {
+                    let ops = super::form::signed(
+                        s.cartesian_operations(),
+                        spec,
+                        parity == TimeParity::Odd,
+                    );
+                    let what = || format!("{s:?} {spec:?} {parity:?}");
+                    catalogue.measure(&ops, spec, ROUNDED_ENTRY, &what);
+                    // The denominator of each entry found without the denominator 6.
+                    let form = s.tensor_form(MagneticTensorSpec::new(spec, parity));
+                    for &x in form.basis().iter().flatten() {
+                        let q = denominator(x).unwrap_or_else(|| panic!("{} {x}", what()));
+                        denominators = lcm_i64(denominators, q).unwrap();
+                    }
+                }
+            }
+        }
+    }
+    for &group in PlanePointGroup::ALL {
+        for &s in group.settings() {
+            for spec in specs() {
+                let ops = super::form::signed(s.cartesian_operations(), spec, false);
+                catalogue.measure(&ops, spec, ROUNDED_ENTRY, &|| format!("{s:?} {spec:?}"));
+            }
+        }
+    }
+    for &group in LinePointGroup::ALL {
+        for &s in group.settings() {
+            for spec in specs() {
+                let ops = super::form::signed(s.cartesian_operations(), spec, false);
+                catalogue.measure(&ops, spec, ROUNDED_ENTRY, &|| format!("{s:?} {spec:?}"));
+            }
+        }
+    }
+    let mut next = uniform();
+    let orientations: Vec<Matrix<f64, 3>> = (0..2)
+        .map(|_| {
+            let axis = [next() - 0.5, next() - 0.5, next() - 0.5];
+            Matrix::new(turn(axis, std::f64::consts::TAU * next()))
+        })
+        .collect();
+    let mut exact = FormMargins::new();
+    let mut rounded = FormMargins::new();
+    for &group in MagneticPointGroup::ALL {
+        let s = group.default_setting();
+        for r in &orientations {
+            for (decimals, tolerance) in [(None, 1e-9), (Some(6), 1e-5)] {
+                let turned = if decimals.is_none() {
+                    &mut exact
+                } else {
+                    &mut rounded
+                };
+                let ops = turned_rounded(s.cartesian_operations(), r, decimals);
+                let g = CartesianGroup::new_with(&ops, Tolerance::new(tolerance).unwrap()).unwrap();
+                for spec in specs() {
+                    for odd in [false, true] {
+                        let ops = super::form::signed(g.exact_operations(), spec, odd);
+                        let what = || format!("{group:?} {r:?} {decimals:?} {spec:?} {odd}");
+                        turned.measure(&ops, spec, caller_deviation(&g), &what);
+                    }
+                }
+            }
+        }
+    }
+    // The catalogue lies far from the threshold on both sides: a pivot 3.7·10¹⁰ times above it,
+    // another seed 4·10⁻⁴ times below it, an entry 8·10⁻¹⁶ from its multiple of 1/6, a row of
+    // a basis kept by the projection to 5·10⁻¹⁶.
+    assert!(catalogue.refused.is_empty(), "{catalogue:?}");
+    assert!(
+        catalogue.pivot > 1e9 && catalogue.rest < 1e-2,
+        "{catalogue:?}"
+    );
+    assert!(catalogue.snap < 1e-14 && FORM_SNAP > 1e-14, "{catalogue:?}");
+    assert!(catalogue.moved < 1e-14, "{catalogue:?}");
+    assert_eq!(denominators, 6);
+    assert_eq!(FORM_DENOMINATOR, 6.0);
+    // Turned, a pivot lies 2.8·10⁴ times above the threshold of exact operations and 51 times
+    // above that of operations rounded to six decimals, another seed 10⁻⁷ and 2·10⁻¹⁰ times below
+    // it, and a row of a basis is kept by the projection to 4·10⁻¹². In an orientation nearly
+    // special a component may lie as near the threshold as the deviation allows.
+    for turned in [&exact, &rounded] {
+        assert!(turned.refused.is_empty(), "{turned:?}");
+        assert!(turned.pivot > 10.0 && turned.rest < 1e-3, "{turned:?}");
+        assert!(turned.moved < 1e-10, "{turned:?}");
+    }
 }

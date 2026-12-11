@@ -53,7 +53,7 @@ pub(crate) fn check_index_symmetry<const N: usize>(
 
 impl<const N: usize> Tensor<N> {
     /// The tensor of the components, checked as [`new_with`](Self::new_with) checks it within
-    /// [`EPSILON`](crate::tolerances::EPSILON).
+    /// [`EPSILON`](crate::EPSILON).
     ///
     /// # Errors
     ///

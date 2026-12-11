@@ -21,4 +21,4 @@ pub use orthogonal::OrthogonalMatrix;
 pub(crate) use sites::CartesianFamily;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

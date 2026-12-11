@@ -55,7 +55,7 @@ impl<const N: usize, T: TimeReversal> CartesianOp<N, T> {
     }
 
     /// The operation described as [`describe_with`](Self::describe_with) describes it within
-    /// [`EPSILON`](crate::tolerances::EPSILON).
+    /// [`EPSILON`](crate::EPSILON).
     ///
     /// # Errors
     ///

@@ -16,7 +16,7 @@ pub struct OrthogonalMatrix<const N: usize> {
 }
 
 impl<const N: usize> OrthogonalMatrix<N> {
-    /// The matrix, if it is orthogonal within [`EPSILON`](crate::tolerances::EPSILON), as
+    /// The matrix, if it is orthogonal within [`EPSILON`](crate::EPSILON), as
     /// [`new_with`](Self::new_with) checks it.
     ///
     /// # Errors
