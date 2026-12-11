@@ -16,9 +16,7 @@ use common::keys::plane_group;
 use common::pins::pin_file;
 use serde_json::{Value, json};
 use symcrys_next::plane_groups::PlaneGroup;
-use symcrys_next::{
-    PointOrbitEntry, PointSiteSymmetry, Points, Setting, Tolerance, Vector, WyckoffPosition,
-};
+use symcrys_next::{OrbitEntry, Points, Setting, SiteSymmetry, Tolerance, Vector, WyckoffPosition};
 
 fn position_record(p: &WyckoffPosition<2>) -> Value {
     json!({
@@ -32,24 +30,24 @@ fn position_record(p: &WyckoffPosition<2>) -> Value {
 
 /// The site symmetry as symcrys writes it, after checking that the operations with their lattice
 /// translations fix the point.
-fn site_record(setting: Setting<PlaneGroup>, site: &PointSiteSymmetry<2, Vector<f64, 2>>) -> Value {
+fn site_record(setting: Setting<PlaneGroup>, site: &SiteSymmetry<Vector<f64, 2>>) -> Value {
     for (&i, t) in site.operations.iter().zip(&site.translations) {
-        let image = setting.operations()[i].point_f64(&site.point).unwrap();
+        let image = setting.operations()[i].point_f64(&site.site).unwrap();
         for k in 0..2 {
             #[allow(clippy::cast_precision_loss)]
             let shifted = image[k] + t[k] as f64;
-            assert!((shifted - site.point[k]).abs() < 1e-12, "{site:?}");
+            assert!((shifted - site.site[k]).abs() < 1e-12, "{site:?}");
         }
     }
     json!({
         "operations": site.operations,
-        "point": site.point.components(),
+        "point": site.site.components(),
         "multiplicity": site.multiplicity,
-        "general": site.general,
+        "general": site.is_general,
     })
 }
 
-fn orbit_record(orbit: &[PointOrbitEntry<Vector<f64, 2>>]) -> Value {
+fn orbit_record(orbit: &[OrbitEntry<Vector<f64, 2>>]) -> Value {
     orbit
         .iter()
         .map(|e| json!({ "point": e.image.components(), "operations": e.operations }))

@@ -116,10 +116,10 @@ pub use catalogue::{
 
 pub use analysis::{
     AffineIdentified, AffineOperationDescription, AffineOperationKind, AsymmetricUnit, CrystalForm,
-    Direction, DirectionElements, Facet, Inequality, LinearIdentified, OperationDescription,
-    OperationKind, OrbitEntry, Point, PointOrbitEntry, PointSiteSymmetry, Sense, Site,
-    SiteSymmetry, SymmetryElement, SymmetryElementKind, SymmetryPosition, WyckoffDistance,
-    WyckoffDistanceOptions, WyckoffPosition, residual_operations_of, residual_operations_of_with,
+    Direction, DirectionElements, Facet, Identified, Inequality, OperationDescription,
+    OperationKind, OrbitEntry, Point, Sense, Site, SiteSymmetry, SymmetryElement,
+    SymmetryElementKind, SymmetryPosition, WyckoffDistance, WyckoffDistanceOptions,
+    WyckoffPosition, residual_operations_of, residual_operations_of_with,
 };
 
 pub use lattice::indices::{
@@ -134,8 +134,8 @@ pub use lattice::{
 pub use group::{AffineGroup, PointGroupMap};
 
 pub use cartesian::{
-    CartesianGroup, CartesianOp, CartesianOperationDescription, CartesianOrbitEntry,
-    CartesianSiteSymmetry, Identified, OrthogonalMatrix,
+    CartesianGroup, CartesianIdentified, CartesianOp, CartesianOperationDescription,
+    OrthogonalMatrix,
 };
 
 pub use tensor::{

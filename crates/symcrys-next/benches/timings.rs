@@ -545,7 +545,7 @@ fn cases() -> Vec<Case> {
                 let direction = Vector::new([1.0, 1.0, 0.0]);
                 call(move || {
                     group
-                        .site_symmetry(black_box(&direction))
+                        .site_symmetry(black_box(direction))
                         .expect("a site symmetry")
                 })
             },
@@ -561,7 +561,7 @@ fn cases() -> Vec<Case> {
                 )
                 .expect("a group");
                 let direction = Vector::new([1.0, 1.0, 0.0]);
-                call(move || group.orbit(black_box(&direction)).expect("an orbit"))
+                call(move || group.orbit(black_box(direction)).expect("an orbit"))
             },
         },
         Case {

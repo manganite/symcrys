@@ -50,7 +50,7 @@ impl<const N: usize, T: TimeReversal> CartesianOp<N, T> {
 
     /// Whether the operation is combined with time reversal.
     #[must_use]
-    pub fn reverses_time(&self) -> bool {
+    pub fn has_time_reversal(&self) -> bool {
         reverses(self.time_reversal)
     }
 
@@ -108,7 +108,7 @@ pub struct CartesianOperationDescription<const N: usize> {
     /// The sense for n ≥ 3, about [`axis`](Self::axis), or in the plane.
     pub sense: Option<Sense>,
     /// Whether the operation is combined with time reversal.
-    pub reverses_time: bool,
+    pub has_time_reversal: bool,
 }
 
 /// Whether the determinant of a matrix of the size of an orthogonal one is positive.
@@ -300,7 +300,7 @@ pub(crate) fn describe<const N: usize, T: TimeReversal>(
     // rebuilt from the axis read off the matrix, whose error adds to theirs, within the same bound.
     #[allow(clippy::cast_precision_loss)]
     let bound = N as f64 * t;
-    let reverses_time = op.reverses_time();
+    let has_time_reversal = op.has_time_reversal();
     let not_crystallographic = |deviation| Error::NotCrystallographic { index, deviation };
     let near = |r: &Matrix<f64, N>, ideal: &Matrix<f64, N>| {
         let deviation = r.max_deviation(ideal);
@@ -315,7 +315,7 @@ pub(crate) fn describe<const N: usize, T: TimeReversal>(
         n,
         axis,
         sense,
-        reverses_time,
+        has_time_reversal,
     };
     let proper = is_proper(&op.matrix);
     #[allow(clippy::cast_precision_loss)]

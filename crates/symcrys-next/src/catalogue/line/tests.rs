@@ -183,11 +183,11 @@ fn the_one_symmetry_direction_is_the_line_and_m_is_its_reflection() {
     assert_eq!(positions[0].symbol, Some("1"));
     assert_eq!(positions[0].directions.len(), 1);
     assert_eq!(positions[0].directions[0].direction, Uvw([1]));
-    assert!(!positions[0].directions[0].mirror);
+    assert!(!positions[0].directions[0].has_mirror);
     let m = LinePointGroup::M.default_setting();
     let positions = m.symmetry_directions();
     assert_eq!(positions[0].symbol, Some("m"));
-    assert!(positions[0].directions[0].mirror);
+    assert!(positions[0].directions[0].has_mirror);
     assert_eq!(positions[0].directions[0].rotation, 1);
     assert_eq!(positions[0].directions[0].rotoinversion, 0);
 }

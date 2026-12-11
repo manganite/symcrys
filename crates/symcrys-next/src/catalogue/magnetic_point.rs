@@ -555,7 +555,7 @@ impl GroupEntry {
                 .group
                 .elements()
                 .iter()
-                .filter(|op| !op.reverses_time())
+                .filter(|op| !op.has_time_reversal())
                 .map(|op| *op.linear_part()),
         );
         Self {
@@ -680,7 +680,7 @@ fn frame_of(
                 .map(|g| {
                     find(g.linear_part())
                         .expect("every operation of the setting is among the operations")
-                        .reverses_time()
+                        .has_time_reversal()
                 })
                 .collect(),
         })

@@ -74,7 +74,7 @@ fn dimension(
             } else {
                 1.0
             };
-            let odd = if spec.time_parity() == TimeParity::Odd && op.reverses_time() {
+            let odd = if spec.time_parity() == TimeParity::Odd && op.has_time_reversal() {
                 -1.0
             } else {
                 1.0

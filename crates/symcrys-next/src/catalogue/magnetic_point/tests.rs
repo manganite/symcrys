@@ -44,7 +44,10 @@ fn every_assignment_reverses_time_on_half_of_the_operations_of_the_class() {
             .collect();
         let operations = generate(&generators).elements().to_vec();
         assert_eq!(operations.len(), class.operations().len(), "{group:?}");
-        let reversed = operations.iter().filter(|op| op.reverses_time()).count();
+        let reversed = operations
+            .iter()
+            .filter(|op| op.has_time_reversal())
+            .count();
         assert_eq!(2 * reversed, operations.len(), "{group:?}");
     }
 }

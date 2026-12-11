@@ -31,7 +31,15 @@ fn laws<D: Direction<2>>(s: Setting<PlanePointGroup>, d: D, scaled: D) {
         .collect();
     covered.sort_unstable();
     assert_eq!(covered, (0..order).collect::<Vec<_>>());
-    assert_eq!(s.site_symmetry(scaled).unwrap(), site);
+    let multiple = s.site_symmetry(scaled).unwrap();
+    assert_eq!(
+        (
+            multiple.operations,
+            multiple.multiplicity,
+            multiple.is_general
+        ),
+        (site.operations, site.multiplicity, site.is_general)
+    );
 }
 
 /// The point with the integer coordinates `v`.
@@ -48,7 +56,7 @@ fn point_laws(s: Setting<PlanePointGroup>, v: [i64; 2]) {
     assert_eq!(site.multiplicity, direction.multiplicity);
     let position = s.wyckoff_position(point(v)).unwrap();
     assert_eq!(position.multiplicity(), site.multiplicity);
-    assert_eq!(position.site_symmetry() == "1", site.general);
+    assert_eq!(position.site_symmetry() == "1", site.is_general);
     for e in s.orbit(point(v)).unwrap() {
         assert_eq!(s.wyckoff_position(e.image).unwrap(), position);
     }

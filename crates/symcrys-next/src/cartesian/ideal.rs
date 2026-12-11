@@ -55,14 +55,14 @@ pub(crate) fn close<const N: usize, T: TimeReversal>(
     let mut by_kind: ByKind = Vec::new();
     let has =
         |group: &[CartesianOp<N, T>], by_kind: &[(Kind, Vec<usize>)], o: &CartesianOp<N, T>| {
-            let k = kind_of(o.matrix(), o.reverses_time());
+            let k = kind_of(o.matrix(), o.has_time_reversal());
             by_kind
                 .iter()
                 .find(|(kind, _)| *kind == k)
                 .is_some_and(|(_, list)| list.iter().any(|&i| same_within(&group[i], o, tolerance)))
         };
     let push = |group: &mut Vec<CartesianOp<N, T>>, by_kind: &mut ByKind, o: CartesianOp<N, T>| {
-        let k = kind_of(o.matrix(), o.reverses_time());
+        let k = kind_of(o.matrix(), o.has_time_reversal());
         match by_kind.iter_mut().find(|(kind, _)| *kind == k) {
             Some((_, list)) => list.push(group.len()),
             None => by_kind.push((k, vec![group.len()])),
@@ -204,7 +204,7 @@ pub(crate) fn idealise<const N: usize, T: TimeReversal>(
                 (0..n)
                     .filter(|&k| group[k].time_reversal() == t)
                     .filter(|&k| {
-                        !same_kind || kind_of(&matrices[k], group[k].reverses_time()) == kind
+                        !same_kind || kind_of(&matrices[k], group[k].has_time_reversal()) == kind
                     })
                     .map(|k| (matrices[k].max_deviation(&p), k))
                     .min_by(|a, b| a.0.total_cmp(&b.0))

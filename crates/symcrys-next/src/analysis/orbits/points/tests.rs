@@ -32,7 +32,7 @@ fn the_site_operations_with_their_translations_fix_the_point_exactly() {
         let ops = setting.operations();
         for x in grid() {
             let site = setting.site_symmetry(x).unwrap();
-            assert_eq!(site.point, x);
+            assert_eq!(site.site, x);
             assert_eq!(site.operations.len(), site.translations.len());
             for (&i, t) in site.operations.iter().zip(&site.translations) {
                 let image = ops[i].point(&x).unwrap();
@@ -40,7 +40,7 @@ fn the_site_operations_with_their_translations_fix_the_point_exactly() {
                 assert_eq!(image.checked_add(&t).unwrap(), x, "{group:?} {x:?} {i}");
             }
             assert_eq!(site.multiplicity * site.operations.len(), ops.len());
-            assert_eq!(site.general, site.operations == [0]);
+            assert_eq!(site.is_general, site.operations == [0]);
         }
     }
 }
@@ -112,20 +112,20 @@ fn a_point_outside_the_cell_is_taken_modulo_the_lattice() {
         .unwrap();
     assert_eq!(inside, outside);
     let far = p4mm.site_symmetry(Vector::new([2.5, -7.0])).unwrap();
-    assert_eq!(far.point, Vector::new([0.5, 0.0]));
+    assert_eq!(far.site, Vector::new([0.5, 0.0]));
     assert_eq!(far.multiplicity, 2);
     // From 2⁵² on a double is an integer, so that such a coordinate is 0 modulo the lattice:
     // here both are, and the point is the origin; with one of them, the other is kept.
     let huge = p4mm.site_symmetry(Vector::new([1e300, -3e17])).unwrap();
-    assert_eq!(huge.point, Vector::new([0.0, 0.0]));
+    assert_eq!(huge.site, Vector::new([0.0, 0.0]));
     assert_eq!(huge.multiplicity, 1);
     let one = p4mm
         .site_symmetry(Vector::new([4_503_599_627_370_497.0, 0.3]))
         .unwrap();
-    assert_eq!(one.point, Vector::new([0.0, 0.3]));
+    assert_eq!(one.site, Vector::new([0.0, 0.3]));
     // A number just below 0 is 0 modulo the lattice, not 1.
     let below = p4mm.site_symmetry(Vector::new([-1e-17, -5e-324])).unwrap();
-    assert_eq!(below.point, Vector::new([0.0, 0.0]));
+    assert_eq!(below.site, Vector::new([0.0, 0.0]));
 }
 
 #[test]
@@ -152,7 +152,7 @@ fn an_exact_point_is_decided_where_its_images_do_not_fit() {
     let x = Vector::new([r(1, q), r(0, 1)]);
     let p2gg = PlaneGroup::P2gg.default_setting();
     let site = p2gg.site_symmetry(x).unwrap();
-    assert!(site.general);
+    assert!(site.is_general);
     assert!(matches!(p2gg.orbit(x), Err(Error::Overflow { .. })));
     // In p2 the images of the general point x fit; a point on the twofold point 1/2,1/2 with
     // large numbers in its coordinates is special.
@@ -184,11 +184,11 @@ fn the_tolerance_decides_which_element_holds_a_point() {
     let at = |t: f64| pm.site_symmetry_with(near, Tolerance::<Points>::new(t).unwrap());
     // 0.012 from the mirror line 0,y: on it at 0.02, although its image is 0.024 away.
     let on = at(0.02).unwrap();
-    assert_eq!(on.point, Vector::new([0.0, 0.3]));
+    assert_eq!(on.site, Vector::new([0.0, 0.3]));
     assert_eq!(on.multiplicity, 1);
     let off = at(0.005).unwrap();
-    assert_eq!(off.point, near);
-    assert!(off.general);
+    assert_eq!(off.site, near);
+    assert!(off.is_general);
     // Below every internal constant a point exactly on an element stays on it.
     let tiny = Tolerance::<Points>::new(f64::MIN_POSITIVE).unwrap();
     let exact = pm
@@ -227,7 +227,7 @@ fn the_most_special_position_within_the_tolerance_wins_and_the_nearest_of_equal_
         p4mm.wyckoff_position_with(tie, tolerance).unwrap().letter(),
         'd'
     );
-    assert_eq!(site.point, Vector::new([3.0 / 64.0, 0.0]));
+    assert_eq!(site.site, Vector::new([3.0 / 64.0, 0.0]));
 }
 
 #[test]
@@ -248,22 +248,19 @@ fn a_frieze_point_is_taken_modulo_a_only() {
     // y = 1 is no translate of the mirror line y = 0: the point is general; x + 2 changes nothing.
     let up = Vector::new([r(9, 4), r(1, 1)]);
     let site = p11m.site_symmetry(up).unwrap();
-    assert!(site.general);
-    assert_eq!(site.point, Vector::new([r(1, 4), r(1, 1)]));
+    assert!(site.is_general);
+    assert_eq!(site.site, Vector::new([r(1, 4), r(1, 1)]));
     let orbit = p11m.orbit(up).unwrap();
     assert_eq!(orbit.len(), 2);
     assert_eq!(orbit[1].image, Vector::new([r(1, 4), r(-1, 1)]));
     // In floating point 10⁻¹⁶ below y = 1 is as far from the line as y = 1; 10⁻¹⁷ above y = 0 is
     // on it.
     let below_one = p11m.site_symmetry(Vector::new([0.3, 1.0 - 1e-16])).unwrap();
-    assert!(below_one.general);
-    assert_eq!(below_one.point[1], 1.0 - 1e-16);
+    assert!(below_one.is_general);
+    assert_eq!(below_one.site[1], 1.0 - 1e-16);
     let above_zero = p11m.site_symmetry(Vector::new([2.3, 1e-17])).unwrap();
     assert_eq!(above_zero.multiplicity, 1);
-    assert_eq!(
-        above_zero.point,
-        Vector::new([0.299_999_999_999_999_8, 0.0])
-    );
+    assert_eq!(above_zero.site, Vector::new([0.299_999_999_999_999_8, 0.0]));
     assert_eq!(
         p11m.wyckoff_position(Vector::new([0.3, -1e-17]))
             .unwrap()
@@ -283,7 +280,7 @@ fn a_frieze_rotation_point_lies_on_y_0_only() {
         ([half, half], false),
     ] {
         let site = p211.site_symmetry(Vector::new(point)).unwrap();
-        assert_eq!(!site.general, special, "{point:?}");
+        assert_eq!(!site.is_general, special, "{point:?}");
     }
     // The twofold point 1/2,0 is fixed by -x,-y with the translation (1, 0).
     let site = p211
@@ -323,7 +320,7 @@ fn a_frieze_point_far_out_or_tiny_along_b_is_decided_exactly() {
     let p11m = FriezeGroup::P11m.default_setting();
     for y in [1e-200, 5e-324] {
         let site = p211.site_symmetry(Vector::new([0.5, y])).unwrap();
-        assert_eq!(site.point, Vector::new([0.5, 0.0]), "{y}");
+        assert_eq!(site.site, Vector::new([0.5, 0.0]), "{y}");
     }
     let tiny = Tolerance::<Points>::new(f64::MIN_POSITIVE).unwrap();
     assert_eq!(
@@ -335,7 +332,7 @@ fn a_frieze_point_far_out_or_tiny_along_b_is_decided_exactly() {
     assert!(
         p11m.site_symmetry_with(Vector::new([0.1, 1e-300]), tiny)
             .unwrap()
-            .general
+            .is_general
     );
     // An exact y = 2⁶³ − 1 on the mirror line x = 0 of p2mm: its image -y fits.
     let p2mm = FriezeGroup::P2mm.default_setting();
@@ -350,7 +347,7 @@ fn a_frieze_point_far_out_or_tiny_along_b_is_decided_exactly() {
     // the site symmetry does not need and the orbit does.
     let p11g = FriezeGroup::P11g.default_setting();
     let x = Vector::new([r(i64::MAX - 1, i64::MAX), Rational::ZERO]);
-    assert!(p11g.site_symmetry(x).unwrap().general);
+    assert!(p11g.site_symmetry(x).unwrap().is_general);
     assert!(matches!(p11g.orbit(x), Err(Error::Overflow { .. })));
 }
 
@@ -362,7 +359,7 @@ fn a_frieze_point_equally_near_two_mirror_lines_goes_onto_the_least_point() {
     let site = p1m1
         .site_symmetry_with(Vector::new([0.25, 7.0]), tolerance)
         .unwrap();
-    assert_eq!(site.point, Vector::new([0.0, 7.0]));
+    assert_eq!(site.site, Vector::new([0.0, 7.0]));
     assert_eq!(
         p1m1.wyckoff_position_with(Vector::new([0.25, 7.0]), tolerance)
             .unwrap()
@@ -402,14 +399,14 @@ fn a_point_of_a_setting_written_as_0_where_its_coordinate_rounds_to_1_has_the_tr
                 .site_symmetry_with(point, Tolerance::<Points>::default())
                 .unwrap();
             for (&i, t) in site.operations.iter().zip(&site.translations) {
-                let image = ops[i].point_f64(&site.point).unwrap();
+                let image = ops[i].point_f64(&site.site).unwrap();
                 #[allow(clippy::cast_precision_loss)]
                 let moved = [image[0] + t[0] as f64, image[1] + t[1] as f64];
                 assert!(
-                    (moved[0] - site.point[0]).abs() < 1e-12
-                        && (moved[1] - site.point[1]).abs() < 1e-12,
+                    (moved[0] - site.site[0]).abs() < 1e-12
+                        && (moved[1] - site.site[1]).abs() < 1e-12,
                     "{group} {y} operation {i}: {moved:?} for {:?}",
-                    site.point
+                    site.site
                 );
             }
         }
@@ -637,7 +634,7 @@ fn a_point_of_a_line_group_in_floating_point_is_set_onto_its_reflection_point() 
         let site = pm
             .site_symmetry_with(Vector::new([x]), Tolerance::default())
             .unwrap();
-        assert_eq!(site.point, Vector::new([point]), "{x}");
+        assert_eq!(site.site, Vector::new([point]), "{x}");
         assert_eq!(site.multiplicity, multiplicity, "{x}");
         let position = pm
             .wyckoff_position_with(Vector::new([x]), Tolerance::default())

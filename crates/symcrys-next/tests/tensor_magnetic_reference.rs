@@ -448,7 +448,7 @@ fn the_magnetoelectric_tensor_has_the_printed_forms() {
 /// Whether the group has the inversion without time reversal among its operations.
 fn has_centre(g: MagneticPointGroup) -> bool {
     g.default_setting().cartesian_operations().iter().any(|op| {
-        !op.reverses_time()
+        !op.has_time_reversal()
             && op.matrix().rows().iter().enumerate().all(|(i, row)| {
                 row.iter()
                     .enumerate()
@@ -585,7 +585,7 @@ fn element_axis(o: Orientation, element: &str) -> Vec<f64> {
             - w[0][1] * (w[1][0] * w[2][2] - w[1][2] * w[2][0])
             + w[0][2] * (w[1][0] * w[2][1] - w[1][1] * w[2][0]);
         let d = det.round();
-        if (d < 0.0) != improper || op.reverses_time() != primed {
+        if (d < 0.0) != improper || op.has_time_reversal() != primed {
             continue;
         }
         let r: Vec<Vec<f64>> = w

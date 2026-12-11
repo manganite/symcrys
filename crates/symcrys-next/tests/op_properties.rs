@@ -100,7 +100,7 @@ fn check_homomorphism(
     let image = c.point(&a.point(x).unwrap()).unwrap();
     prop_assert_eq!(a2.point(&c.point(x).unwrap()), Ok(image));
     prop_assert_eq!(a2.transformed(&c.inverse().unwrap()), Ok(*a));
-    prop_assert_eq!(a2.reverses_time(), a.reverses_time());
+    prop_assert_eq!(a2.has_time_reversal(), a.has_time_reversal());
     Ok(())
 }
 

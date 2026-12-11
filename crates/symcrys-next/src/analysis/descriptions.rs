@@ -87,7 +87,7 @@ pub struct OperationDescription<const N: usize> {
     /// The sense, for n = 3, 4, 6; it refers to the sign of [`axis`](Self::axis).
     pub sense: Option<Sense>,
     /// Whether the operation is combined with time reversal; `false` in a crystal class.
-    pub reverses_time: bool,
+    pub has_time_reversal: bool,
 }
 
 /// The description of an operation of a setting whose symmetry directions are `directions`: its
@@ -115,7 +115,7 @@ fn describe<const N: usize>(
         n: class.n,
         axis,
         sense: class.sense(axis.as_ref().map(|a| &a.0)),
-        reverses_time: element.reversed,
+        has_time_reversal: element.reversed,
     }
 }
 
@@ -141,7 +141,7 @@ pub(crate) fn describe_point<const N: usize>(
         n: class.n,
         axis: class.axis.map(Uvw),
         sense: class.sense(class.axis.as_ref()),
-        reverses_time: false,
+        has_time_reversal: false,
     })
 }
 
@@ -159,7 +159,7 @@ pub struct DirectionElements<const N: usize> {
     /// The highest n of a rotoinversion n̄ about it (n = 3, 4, 6), 0 if there is none.
     pub rotoinversion: u8,
     /// Whether a mirror (in the plane a mirror line) is normal to it.
-    pub mirror: bool,
+    pub has_mirror: bool,
 }
 
 /// One position of the full Hermann–Mauguin symbol of a setting along its symmetry directions,
@@ -205,7 +205,7 @@ fn direction_elements<const N: usize, T: TimeReversal>(
                         direction: d,
                         rotation: along(true).max().unwrap_or(1),
                         rotoinversion: along(false).filter(|&n| n >= 3).max().unwrap_or(0),
-                        mirror: along(false).any(|n| n == 2),
+                        has_mirror: along(false).any(|n| n == 2),
                     }
                 })
                 .collect()
@@ -416,7 +416,7 @@ impl<K: PointGroupKey> Setting<K> {
     /// assert_eq!(positions[0].directions[0].rotation, 4);
     /// let positions = PlanePointGroup::_3M.default_setting().symmetry_directions();
     /// assert_eq!(positions[0].symbol, Some("m"));
-    /// assert!(positions[0].directions[0].mirror);
+    /// assert!(positions[0].directions[0].has_mirror);
     /// ```
     #[must_use]
     pub fn symmetry_directions<const N: usize>(self) -> &'static [SymmetryPosition<N>]

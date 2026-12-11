@@ -83,7 +83,7 @@ fn the_site_symmetry_of_an_image_is_the_conjugate(g: FriezeGroup, x: Vector<Rati
         assert_eq!(s.site_symmetry(entry.image).unwrap().operations, conjugate);
         assert_eq!(s.wyckoff_position(entry.image).unwrap(), position);
         // The image is the operation applied, modulo ℤa.
-        let image = h.point(&site.point).unwrap();
+        let image = h.point(&site.site).unwrap();
         assert!(image[0].checked_sub(entry.image[0]).unwrap().is_integer());
         assert_eq!(image[1], entry.image[1]);
     }
@@ -97,19 +97,19 @@ fn a_point_is_set_onto_its_position_by_less_than_the_tolerance(
     let s = g.default_setting();
     let tolerance = Tolerance::<Points>::new(t).unwrap();
     let site = s.site_symmetry_with(point, tolerance).unwrap();
-    assert!(apart(&site.point, &point) < t + 1e-15, "{g} {point:?}");
-    assert!((0.0..1.0).contains(&site.point[0]));
+    assert!(apart(&site.site, &point) < t + 1e-15, "{g} {point:?}");
+    assert!((0.0..1.0).contains(&site.site[0]));
     for (&i, shift) in site.operations.iter().zip(&site.translations) {
         assert_eq!(shift[1], 0);
-        let image = s.operations()[i].point_f64(&site.point).unwrap();
+        let image = s.operations()[i].point_f64(&site.site).unwrap();
         #[allow(clippy::cast_precision_loss)]
         let moved = image[0] + shift[0] as f64;
-        assert!((moved - site.point[0]).abs() < 1e-12);
-        assert!((image[1] - site.point[1]).abs() < 1e-12);
+        assert!((moved - site.site[0]).abs() < 1e-12);
+        assert!((image[1] - site.site[1]).abs() < 1e-12);
     }
     let orbit = s.orbit_with(point, tolerance).unwrap();
     assert_eq!(orbit.len(), site.multiplicity);
-    assert_eq!(orbit[0].image, site.point);
+    assert_eq!(orbit[0].image, site.site);
     assert_eq!(
         s.wyckoff_position_with(point, tolerance)
             .unwrap()

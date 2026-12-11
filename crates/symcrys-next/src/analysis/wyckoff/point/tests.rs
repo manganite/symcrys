@@ -120,7 +120,7 @@ fn check_points_in_floating_point<K: Family<N>, const N: usize>() {
                 assert_eq!(site.operations, p.site_symmetry_operations(), "{what}");
                 assert!(site.translations.iter().all(Vector::is_zero), "{what}");
                 assert!(
-                    (0..N).all(|i| (site.point[i] - moved[i]).abs() < 1e-5),
+                    (0..N).all(|i| (site.site[i] - moved[i]).abs() < 1e-5),
                     "{what}"
                 );
                 let orbit = s.orbit_with(v, tolerance).unwrap();
@@ -164,7 +164,7 @@ fn an_image_beyond_the_range_of_f64_is_refused() {
     let far = Vector::new([1.5e308, -0.5e308, 0.3]);
     assert_eq!(hexagonal.orbit_with(far, t).unwrap_err(), out_of_range);
     // The site symmetry is that of the point itself, which is in range.
-    assert!(hexagonal.site_symmetry_with(far, t).unwrap().general);
+    assert!(hexagonal.site_symmetry_with(far, t).unwrap().is_general);
     let m = LinePointGroup::M.default_setting();
     let images: Vec<_> = m
         .orbit_with(Vector::new([f64::MAX]), t)

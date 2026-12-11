@@ -150,6 +150,15 @@ pub(crate) const JACOBI_SWEEPS: usize = 50;
 /// exact one in ℚ(√3), within u·|x|. Derived from binary64.
 pub(crate) const ROUNDED_ENTRY: f64 = f64::EPSILON / 2.0;
 
+/// The passes of Gram–Schmidt that project a component of a tensor form out of the span of the
+/// pivots before it: one, and one reorthogonalisation. Derived from binary64: one pass leaves the
+/// remainder orthogonal to the span only up to its rounding relative to the norm of the column,
+/// which cancellation makes large where the remainder is small; the second pass removes that part,
+/// and as the pivots are independent by far more than k·u (k the number of components), what it
+/// leaves is orthogonal to working precision, so that a third pass would change the remainder by
+/// rounding only. [`form_pivot_threshold`] bounds the error of these passes.
+pub(crate) const FIT_PASSES: usize = 2;
+
 /// The threshold of the remainders of a tensor form of rank `rank` in `dimension` dimensions
 /// under operations each within `deviation` per entry of an exact group of at most
 /// [`CALLER_GROUP_ORDER`] elements: a component whose remainder lies above it is a pivot
@@ -168,7 +177,7 @@ pub(crate) const ROUNDED_ENTRY: f64 = f64::EPSILON / 2.0;
 ///   sum over an orbit of at most n! components of a product of n entries, divided by the size of
 ///   the orbit, so within 2·(n + n! + G + 3)·u·(1 + Δ)ⁿ of its value, and k times that bounds the
 ///   operator norm of the error of the k × k matrix;
-/// - the fit, Gram–Schmidt with one reorthogonalisation over at most k columns of length k, of
+/// - the fit, Gram–Schmidt in [`FIT_PASSES`] passes over at most k columns of length k, of
 ///   norm at most (1 + Δ)ⁿ, each projection an inner product of k terms and a subtraction, adds
 ///   at most 2·k·(k + 2)·u·(1 + Δ)ⁿ, while the pivots before a component are independent by far
 ///   more than k·u (two passes keep the basis orthogonal to working precision only then).

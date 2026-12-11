@@ -13,7 +13,7 @@ fn every_operation_is_described_with_an_axis_it_keeps() {
             let described = s.describe_operations();
             assert_eq!(described.len(), s.operations().len(), "{group:?}");
             for (d, op) in described.iter().zip(s.operations()) {
-                assert_eq!(d.reverses_time, op.reverses_time());
+                assert_eq!(d.has_time_reversal, op.has_time_reversal());
                 if let Some(axis) = d.axis {
                     assert!(axis.0.iter().any(|&x| x > 0), "{group:?} {d:?}");
                     let w = op.linear_part();
@@ -136,7 +136,11 @@ fn a_plane_point_group_has_the_entries_of_its_symbol_after_the_rotation_point() 
             // across none of a position whose entry is 1 or left out; no rotation lies in the
             // plane.
             for d in &position.directions {
-                assert_eq!(d.mirror, position.symbol == Some("m"), "{group:?} {index}");
+                assert_eq!(
+                    d.has_mirror,
+                    position.symbol == Some("m"),
+                    "{group:?} {index}"
+                );
                 assert_eq!((d.rotation, d.rotoinversion), (1, 0), "{group:?} {index}");
             }
         }

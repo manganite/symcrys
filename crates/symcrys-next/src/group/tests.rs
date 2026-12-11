@@ -368,7 +368,7 @@ fn magnetic_groups_combine_time_reversal() {
     let primed = group
         .elements()
         .iter()
-        .filter(|e| e.reverses_time())
+        .filter(|e| e.has_time_reversal())
         .count();
     assert_eq!(primed, 4);
     // The time-reversed identity is no element.

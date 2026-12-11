@@ -8,48 +8,15 @@ use std::convert::Infallible;
 
 use super::group::CartesianGroup;
 use super::operation::{order_of, projector};
+use crate::analysis::{OrbitEntry, SiteSymmetry};
 use crate::error::{Error, Result};
 use crate::group::action;
 use crate::math::{Matrix, Vector};
 use crate::op::{TimeReversal, time_reversal_product};
 use crate::tolerances::{Directions, EXACT_GROUP_MATCH, Tolerance};
 
-/// The site symmetry of a Cartesian direction in a caller's group or in the Cartesian group of a
-/// setting of the catalogue ([`Setting::cartesian_group`](crate::Setting::cartesian_group)).
-#[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
-#[must_use]
-pub struct CartesianSiteSymmetry<const N: usize> {
-    /// The 0-based indices of the elements in
-    /// [`exact_operations`](CartesianGroup::exact_operations) that fix the direction, ascending;
-    /// for a setting the indices of its [`operations`](crate::Setting::operations).
-    pub operations: Vec<usize>,
-    /// The unit vector of the direction set onto the symmetry element it lies on.
-    pub direction: Vector<f64, N>,
-    /// The order of the group divided by the order of the site symmetry.
-    pub multiplicity: usize,
-    /// Whether every operation of the site symmetry is the identity, with or without time
-    /// reversal.
-    pub general: bool,
-}
-
-/// One direction of the orbit of a Cartesian direction, with the elements that lead there.
-#[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
-#[must_use]
-pub struct CartesianOrbitEntry<const N: usize> {
-    /// The image of the direction set onto its element, a unit vector.
-    pub image: Vector<f64, N>,
-    /// The 0-based indices of the elements in
-    /// [`exact_operations`](CartesianGroup::exact_operations) that map the direction onto it,
-    /// ascending; for a setting the indices of its [`operations`](crate::Setting::operations).
-    pub operations: Vec<usize>,
-}
-
 /// The unit vector of a direction of a caller.
-fn unit_direction<const N: usize>(direction: &Vector<f64, N>) -> Result<Vector<f64, N>> {
+fn unit_direction<const N: usize>(direction: Vector<f64, N>) -> Result<Vector<f64, N>> {
     let operation = "Cartesian direction";
     if !direction.is_finite() {
         return Err(Error::NotFinite { operation });
@@ -116,7 +83,7 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     /// # Errors
     ///
     /// As [`site_symmetry_with`](Self::site_symmetry_with).
-    pub fn site_symmetry(&self, direction: &Vector<f64, N>) -> Result<CartesianSiteSymmetry<N>> {
+    pub fn site_symmetry(&self, direction: Vector<f64, N>) -> Result<SiteSymmetry<Vector<f64, N>>> {
         self.site_symmetry_with(direction, Tolerance::default())
     }
 
@@ -137,9 +104,9 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     /// operations from the group made exact.
     pub fn site_symmetry_with(
         &self,
-        direction: &Vector<f64, N>,
+        direction: Vector<f64, N>,
         tolerance: Tolerance<Directions>,
-    ) -> Result<CartesianSiteSymmetry<N>> {
+    ) -> Result<SiteSymmetry<Vector<f64, N>>> {
         let v = unit_direction(direction)?;
         self.check_direction_tolerance(tolerance)?;
         Ok(self.site_of_unit(&v, tolerance))
@@ -149,7 +116,7 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         &self,
         v: &Vector<f64, N>,
         tolerance: Tolerance<Directions>,
-    ) -> CartesianSiteSymmetry<N> {
+    ) -> SiteSymmetry<Vector<f64, N>> {
         let mut best: Option<(Vec<usize>, f64, Vector<f64, N>)> = None;
         for (p, fixing) in self.symmetry_elements() {
             let projected = p.rounded_apply(v);
@@ -179,14 +146,10 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
             .normalize()
             .expect("a direction set onto its element is not zero");
         let identity = Matrix::identity();
-        CartesianSiteSymmetry {
-            multiplicity: ops.len() / operations.len().max(1),
-            general: operations
-                .iter()
-                .all(|&i| ops[i].matrix().max_deviation(&identity) < EXACT_GROUP_MATCH),
-            operations,
-            direction,
-        }
+        let is_general = operations
+            .iter()
+            .all(|&i| ops[i].matrix().max_deviation(&identity) < EXACT_GROUP_MATCH);
+        SiteSymmetry::linear(direction, ops.len(), operations, is_general)
     }
 
     /// The orbit of a Cartesian direction within [`EPSILON`](crate::EPSILON), as
@@ -195,7 +158,7 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     /// # Errors
     ///
     /// As [`orbit_with`](Self::orbit_with).
-    pub fn orbit(&self, direction: &Vector<f64, N>) -> Result<Vec<CartesianOrbitEntry<N>>> {
+    pub fn orbit(&self, direction: Vector<f64, N>) -> Result<Vec<OrbitEntry<Vector<f64, N>>>> {
         self.orbit_with(direction, Tolerance::default())
     }
 
@@ -214,9 +177,9 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     /// checked closed to 10⁻⁹ when it is made.
     pub fn orbit_with(
         &self,
-        direction: &Vector<f64, N>,
+        direction: Vector<f64, N>,
         tolerance: Tolerance<Directions>,
-    ) -> Result<Vec<CartesianOrbitEntry<N>>> {
+    ) -> Result<Vec<OrbitEntry<Vector<f64, N>>>> {
         let v = unit_direction(direction)?;
         self.check_direction_tolerance(tolerance)?;
         let site = self.site_of_unit(&v, tolerance);
@@ -237,8 +200,8 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         Ok(cosets
             .into_iter()
             .map(|(representative, coset)| {
-                let image = ops[representative].matrix().rounded_apply(&site.direction);
-                CartesianOrbitEntry {
+                let image = ops[representative].matrix().rounded_apply(&site.site);
+                OrbitEntry {
                     image: image
                         .normalize()
                         .expect("the image of a unit vector is not zero"),

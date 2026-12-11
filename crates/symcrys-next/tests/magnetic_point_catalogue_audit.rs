@@ -27,7 +27,7 @@ fn every_setting_is_a_group_with_the_operations_of_its_class_setting() {
             for (i, a) in ops.iter().enumerate() {
                 assert!(!ops[..i].contains(a), "{group:?}");
             }
-            let reversed = ops.iter().filter(|op| op.reverses_time()).count();
+            let reversed = ops.iter().filter(|op| op.has_time_reversal()).count();
             match group {
                 MagneticPointGroup::White(_) => {
                     assert_eq!(reversed, 0);
@@ -48,7 +48,11 @@ fn every_setting_is_a_group_with_the_operations_of_its_class_setting() {
                 let class_op = class_ops[k % class_ops.len()];
                 assert_eq!(op.linear_part(), class_op.linear_part(), "{group:?} {k}");
                 if !matches!(group, MagneticPointGroup::BlackWhite(_)) {
-                    assert_eq!(op.reverses_time(), k >= class_ops.len(), "{group:?} {k}");
+                    assert_eq!(
+                        op.has_time_reversal(),
+                        k >= class_ops.len(),
+                        "{group:?} {k}"
+                    );
                 }
             }
         }
