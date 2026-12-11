@@ -3,8 +3,9 @@
 //! Every function that compares numbers of a caller takes a [`Tolerance`] of the kind of object it
 //! compares: two numbers count as equal when they differ by less than the tolerance, in the metric
 //! of that kind. A tolerance is finite, above 0 and below the bound of its kind, beyond which it
-//! says nothing; its default is [`EPSILON`]. The tolerance type, its kinds and the default are at
-//! the root of the crate; this module holds the bounds a caller meets in a result or an error.
+//! says nothing; its default is [`EPSILON`](crate::EPSILON). The tolerance type, its kinds and the
+//! default are at the root of the crate; this module holds the bounds a caller meets in a result
+//! or an error.
 //! Each bound states its kind: derived from the mathematics or from the representation of numbers,
 //! a convention of the crate, or a threshold of a floating-point algorithm (`docs/conventions.md`,
 //! "Bounds").
