@@ -76,12 +76,12 @@ impl<K: AffineGroupKey, const N: usize> AffineIdentified<K, N> {
     serde(bound(serialize = "K: serde::Serialize, Setting<K>: serde::Serialize"))
 )]
 #[must_use]
-pub struct LinearIdentified<K: PointGroupKey> {
+pub struct Identified<K: PointGroupKey> {
     key: K,
     setting: Option<(Setting<K>, Box<[usize]>)>,
 }
 
-impl<K: PointGroupKey> LinearIdentified<K> {
+impl<K: PointGroupKey> Identified<K> {
     /// The group.
     #[must_use]
     pub fn key(&self) -> K {
@@ -141,7 +141,7 @@ where
     ///
     /// Where the linear parts are no group of the family, or the setting found lacks one of them,
     /// a fault of the crate.
-    pub fn point_group(&self) -> LinearIdentified<<NonMagnetic as PointGroups<N>>::Key> {
+    pub fn point_group(&self) -> Identified<<NonMagnetic as PointGroups<N>>::Key> {
         let linear = self.point_group_map().operations();
         let key: <NonMagnetic as PointGroups<N>>::Key =
             with_signature(&signature(linear.iter().copied()))
@@ -164,7 +164,7 @@ where
                 (s, correspondence)
             })
         });
-        LinearIdentified { key, setting }
+        Identified { key, setting }
     }
 }
 

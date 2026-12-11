@@ -6,9 +6,8 @@
 //! ([`nearest`]), so that the answer holds for the numbers given also where the matrices have
 //! large entries.
 
-use super::PointOrbitEntry;
-use super::caller::{Found, Site, exactly_at, orbit, overflow, sealed};
-use super::points::PointSiteSymmetry;
+use super::caller::{Found, exactly_at, orbit, overflow, sealed, symmetry};
+use super::{OrbitEntry, SiteSymmetry};
 use crate::analysis::elements::fixed::FixedSet;
 use crate::analysis::nearest::{Measure, Near, lower_bound, nearest};
 use crate::error::{Error, Result};
@@ -23,32 +22,25 @@ use std::cmp::Ordering;
 
 const OPERATION: &str = "site symmetry and orbit of a point in floating point";
 
-impl<const N: usize> sealed::Site<N> for Vector<f64, N> {
-    type Symmetry = PointSiteSymmetry<N, Self>;
-
-    fn site_symmetry_in(
+impl<const N: usize> sealed::InGroup<N> for Vector<f64, N> {
+    fn site_symmetry_in_group(
         self,
         group: &AffineGroup<N>,
         tolerance: Tolerance<Points>,
-    ) -> Result<Self::Symmetry> {
+    ) -> Result<SiteSymmetry<Self>> {
         let ops = group.reduced_operations();
         let lattice = group.group().law().lattice();
         let candidates = group.special_sets()?.iter().map(|(e, order)| (e, *order));
         let found = place(ops, candidates, &self, tolerance, lattice)?;
         let written = located_f64(ops, found, lattice)?;
-        Ok(PointSiteSymmetry::new(
-            written.point,
-            ops.len(),
-            written.operations,
-            written.translations,
-        ))
+        Ok(symmetry(group, written.point, written))
     }
 
-    fn orbit_in(
+    fn orbit_in_group(
         self,
         group: &AffineGroup<N>,
         tolerance: Tolerance<Points>,
-    ) -> Result<Vec<PointOrbitEntry<Self>>> {
+    ) -> Result<Vec<OrbitEntry<Self>>> {
         let lattice = group.group().law().lattice();
         let candidates = group.special_sets()?.iter().map(|(e, order)| (e, *order));
         let found = place(
@@ -64,8 +56,6 @@ impl<const N: usize> sealed::Site<N> for Vector<f64, N> {
         })
     }
 }
-
-impl<const N: usize> Site<N> for Vector<f64, N> {}
 
 /// A located point in floating point with the lattice translations of its site symmetry: a
 /// periodic coordinate just below 1, which rounds to 1, is written 0, the representative one
@@ -294,8 +284,8 @@ impl<const N: usize> AffineGroup<N> {
         &self,
         point: Vector<f64, N>,
         tolerance: Tolerance<Points>,
-    ) -> Result<PointSiteSymmetry<N, Vector<f64, N>>> {
-        sealed::Site::site_symmetry_in(point, self, tolerance)
+    ) -> Result<SiteSymmetry<Vector<f64, N>>> {
+        sealed::InGroup::site_symmetry_in_group(point, self, tolerance)
     }
 
     /// The orbit of a point in floating point, set onto its element within `tolerance`.
@@ -307,7 +297,7 @@ impl<const N: usize> AffineGroup<N> {
         &self,
         point: Vector<f64, N>,
         tolerance: Tolerance<Points>,
-    ) -> Result<Vec<PointOrbitEntry<Vector<f64, N>>>> {
-        sealed::Site::orbit_in(point, self, tolerance)
+    ) -> Result<Vec<OrbitEntry<Vector<f64, N>>>> {
+        sealed::InGroup::orbit_in_group(point, self, tolerance)
     }
 }

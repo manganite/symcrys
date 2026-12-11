@@ -312,7 +312,7 @@ fn groups_are_their_operations_and_are_read_back() {
     );
     round_trip(
         &plane
-            .site_symmetry(&Vector::new([1.0, 0.0]))
+            .site_symmetry(Vector::new([1.0, 0.0]))
             .expect("a direction"),
     );
     refused::<CartesianOp<2>>(
@@ -517,12 +517,12 @@ fn the_results_of_the_catalogue_are_written() {
         }
         round_trip(
             &group
-                .site_symmetry(&Vector::new([0.3, 0.5, 0.8]))
+                .site_symmetry(Vector::new([0.3, 0.5, 0.8]))
                 .expect("a direction"),
         );
         round_trip(
             &group
-                .orbit(&Vector::new([0.3, 0.5, 0.8]))
+                .orbit(Vector::new([0.3, 0.5, 0.8]))
                 .expect("a direction"),
         );
     }
@@ -720,7 +720,7 @@ fn a_value_whose_text_form_reads_back_as_another_is_not_written() {
         n: 7,
         axis: None,
         sense: None,
-        reverses_time: false,
+        has_time_reversal: false,
     };
     assert!(serde_json::to_value(seven).is_err());
     assert!(serde_json::to_value(Uvw([i64::MIN, 0, 0])).is_err());

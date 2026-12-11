@@ -334,7 +334,7 @@ pub(crate) fn signature<const N: usize, T: TimeReversal>(
         (
             w.det().expect("a point operation has determinant ±1"),
             w.trace().expect("a point operation has a small trace"),
-            op.reverses_time(),
+            op.has_time_reversal(),
         )
     }))
 }

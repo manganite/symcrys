@@ -23,7 +23,8 @@ use crate::tolerances::{
     EXACT_GROUP_MATCH, MAGNETIC_POINT_GROUP_ORDER, ORIENTATION_MATCH, Operations, Tolerance,
 };
 
-/// A point group of the catalogue identified from a caller's operations.
+/// A point group of the catalogue identified from a caller's Cartesian operations, with the
+/// orientation that turns its default setting onto them.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(
@@ -31,14 +32,14 @@ use crate::tolerances::{
     serde(bound(serialize = "K: serde::Serialize, Setting<K>: serde::Serialize"))
 )]
 #[must_use]
-pub struct Identified<K: PointGroupKey, const N: usize> {
+pub struct CartesianIdentified<K: PointGroupKey, const N: usize> {
     key: K,
     setting: Option<Setting<K>>,
     orientation: Matrix<f64, N>,
     correspondence: Box<[usize]>,
 }
 
-impl<K: PointGroupKey, const N: usize> Identified<K, N> {
+impl<K: PointGroupKey, const N: usize> CartesianIdentified<K, N> {
     /// The group.
     pub fn key(&self) -> K {
         self.key
@@ -278,8 +279,31 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     pub fn is_centrosymmetric(&self) -> bool {
         let inversion = -Matrix::<f64, N>::identity();
         self.exact.iter().any(|op| {
-            !op.reverses_time() && op.matrix().max_deviation(&inversion) < self.tolerance.value()
+            !op.has_time_reversal()
+                && op.matrix().max_deviation(&inversion) < self.tolerance.value()
         })
+    }
+
+    /// Whether a direction is fixed by every element, with or without time reversal, which changes
+    /// no polar vector: the polar groups, which allow a property vector such as the pyroelectric
+    /// one (ITA 2016 Table 3.2.2.1, p. 738). The average of the elements of the group made exact is
+    /// the orthogonal projector onto the directions they fix, whose trace is the dimension of that
+    /// space, an integer: the group is polar where the sum of the traces exceeds half the order.
+    ///
+    /// # Panics
+    ///
+    /// Where the trace of an element of the group made exact is not finite, a fault of the crate:
+    /// its entries are those of an orthogonal matrix.
+    #[must_use]
+    pub fn is_polar(&self) -> bool {
+        let (traces, order) = self.exact.iter().fold((0.0, 0.0), |(sum, order), op| {
+            let trace = op
+                .matrix()
+                .trace()
+                .expect("an orthogonal matrix has a finite trace");
+            (sum + trace, order + 1.0)
+        });
+        2.0 * traces > order
     }
 
     /// Whether every element is a proper rotation, with or without time reversal (ITA 2016
@@ -327,7 +351,7 @@ where
     /// Where the default setting has no operation of the time reversal of an operation of the
     /// caller, a fault of the crate: the groups have the same signature.
     #[must_use]
-    pub fn point_group(&self) -> Option<Identified<T::Key, N>> {
+    pub fn point_group(&self) -> Option<CartesianIdentified<T::Key, N>> {
         if self.exact.len() > MAGNETIC_POINT_GROUP_ORDER {
             return None;
         }
@@ -345,7 +369,7 @@ where
             let k = (
                 m.rounded_det().round() as i64,
                 tr.round() as i64,
-                op.reverses_time(),
+                op.has_time_reversal(),
             );
             kinds.push(k);
         }
@@ -388,7 +412,7 @@ where
                     .expect("every operation is near an element of its time reversal")
             })
             .collect();
-        Some(Identified {
+        Some(CartesianIdentified {
             key,
             setting,
             orientation,
@@ -428,7 +452,7 @@ pub(super) fn axis_of<const N: usize, U: TimeReversal>(
     Some(Axis {
         proper,
         n,
-        reversed: op.reverses_time(),
+        reversed: op.has_time_reversal(),
         direction,
     })
 }

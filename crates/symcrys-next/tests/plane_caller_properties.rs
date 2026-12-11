@@ -12,7 +12,7 @@ use symcrys_next::plane_groups::PlaneGroup;
 use symcrys_next::plane_point_groups::PlaneCrystalSystem;
 use symcrys_next::{
     AffineGroup, AffineOp, CatalogueKey, ConventionalDefect, CoordinateChange, Error, Matrix,
-    PointSiteSymmetry, Points, Rational, Tolerance, Vector,
+    Points, Rational, SiteSymmetry, Tolerance, Vector,
 };
 
 fn group() -> impl Strategy<Value = PlaneGroup> {
@@ -226,11 +226,11 @@ proptest! {
         // A point in floating point, set onto its element: to rounding.
         let site = caller.site_symmetry(Vector::new(y)).unwrap();
         for (&i, t) in site.operations.iter().zip(&site.translations) {
-            let image = elements[i].point_f64(&site.point).unwrap();
+            let image = elements[i].point_f64(&site.site).unwrap();
             for k in 0..2 {
                 #[allow(clippy::cast_precision_loss)]
                 let shifted = image[k] + t[k] as f64;
-                prop_assert!((shifted - site.point[k]).abs() < 1e-12, "{:?}", site);
+                prop_assert!((shifted - site.site[k]).abs() < 1e-12, "{:?}", site);
             }
         }
     }
@@ -245,12 +245,12 @@ proptest! {
         let caller = AffineGroup::new(setting.operations()).unwrap();
         let point = Vector::new(x);
         let t = Tolerance::<Points>::new(tolerance).unwrap();
-        let site: PointSiteSymmetry<2, Vector<f64, 2>> = caller.site_symmetry_with(point, t).unwrap();
+        let site: SiteSymmetry<Vector<f64, 2>> = caller.site_symmetry_with(point, t).unwrap();
         let own = setting.site_symmetry_with(point, t).unwrap();
         prop_assert_eq!(&site.operations, &own.operations);
         prop_assert_eq!(&site.translations, &own.translations);
         prop_assert_eq!(site.multiplicity, own.multiplicity);
-        prop_assert_eq!(site.point, own.point);
+        prop_assert_eq!(site.site, own.site);
         prop_assert_eq!(caller.orbit_with(point, t).unwrap(), setting.orbit_with(point, t).unwrap());
     }
 
@@ -309,7 +309,7 @@ proptest! {
                         prop_assert!(in_site, "{} · {} is not in {:?}", a, b, site.operations);
                     }
                 }
-                prop_assert_eq!(site.general, site.operations.len() == 1);
+                prop_assert_eq!(site.is_general, site.operations.len() == 1);
                 let orbit = caller.orbit(point).unwrap();
                 prop_assert_eq!(orbit.len(), site.multiplicity);
                 let mut covered: Vec<usize> = orbit.iter().flat_map(|e| e.operations.clone()).collect();

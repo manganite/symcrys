@@ -55,7 +55,7 @@ pub(crate) fn elements<const N: usize, T: TimeReversal>(
                 .expect("an operation of a point group of the catalogue is crystallographic");
             Element {
                 class,
-                reversed: op.reverses_time(),
+                reversed: op.has_time_reversal(),
             }
         })
         .collect()

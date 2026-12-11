@@ -205,7 +205,7 @@ fn operations(s: Setting<MagneticPointGroup>, ops: &[PointOp<3, Magnetic>]) -> V
             json!({
                 "matrix": op.linear_part().rows(),
                 "cartesian": cartesian[i].matrix().rows(),
-                "timeReversal": op.reverses_time(),
+                "timeReversal": op.has_time_reversal(),
             })
         })
         .collect()
@@ -240,7 +240,7 @@ fn describe_operations(k: &Value, options: &Value) -> Reply {
         .iter()
         .map(|d| {
             let mut v = description(d, &l)?;
-            v["timeReversal"] = json!(d.reverses_time);
+            v["timeReversal"] = json!(d.has_time_reversal);
             Ok(v)
         })
         .collect()
@@ -270,12 +270,12 @@ fn site_symmetry(k: &Value, input: &Value, options: &Value) -> Reply {
             l.face_normal(float(h.0)?)?.components(),
         ),
         DirectionInput::Cartesian(v) => {
-            let c = s.cartesian_group().site_symmetry_with(&Vector::new(v), t)?;
+            let c = s.cartesian_group().site_symmetry_with(Vector::new(v), t)?;
             json!({
                 "operations": c.operations,
-                "direction": c.direction.components(),
+                "direction": c.site.components(),
                 "multiplicity": c.multiplicity,
-                "general": c.general,
+                "general": c.is_general,
             })
         }
     })
@@ -347,7 +347,7 @@ fn describe_operations_of(ops: &Value, options: &Value) -> Reply {
         .map(|op| {
             let d = op.describe_with(t)?;
             let mut v = cartesian_description(&d);
-            v["timeReversal"] = json!(d.reverses_time);
+            v["timeReversal"] = json!(d.has_time_reversal);
             Ok(v)
         })
         .collect()
@@ -356,19 +356,19 @@ fn describe_operations_of(ops: &Value, options: &Value) -> Reply {
 fn site_symmetry_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
     let t: Tolerance<symcrys_next::Directions> = tolerance(options)?;
     let g = super::directions_group(&cartesian_operations(ops, true)?, options)?;
-    let s = g.site_symmetry_with(&Vector::new(numbers(direction)?), t)?;
+    let s = g.site_symmetry_with(Vector::new(numbers(direction)?), t)?;
     Ok(json!({
         "operations": s.operations,
-        "direction": s.direction.components(),
+        "direction": s.site.components(),
         "multiplicity": s.multiplicity,
-        "general": s.general,
+        "general": s.is_general,
     }))
 }
 
 fn orbit_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
     let t: Tolerance<symcrys_next::Directions> = tolerance(options)?;
     let g = super::directions_group(&cartesian_operations(ops, true)?, options)?;
-    let orbit = g.orbit_with(&Vector::new(numbers(direction)?), t)?;
+    let orbit = g.orbit_with(Vector::new(numbers(direction)?), t)?;
     Ok(orbit
         .iter()
         .map(|e| json!({ "direction": e.image.components(), "operations": e.operations }))

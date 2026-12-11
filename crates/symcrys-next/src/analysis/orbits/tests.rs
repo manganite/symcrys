@@ -17,6 +17,14 @@ fn the_orbit_and_the_site_symmetry_fit_together_for_every_setting() {
                 assert_eq!(orbit[0].operations, site.operations);
                 let face = s.site_symmetry(Hkl(d)).unwrap();
                 assert_eq!(s.orbit(Hkl(d)).unwrap().len(), face.multiplicity);
+                // A point group has a lattice of rank 0: every translation is zero.
+                for (operations, translations) in [
+                    (&site.operations, &site.translations),
+                    (&face.operations, &face.translations),
+                ] {
+                    assert_eq!(translations.len(), operations.len());
+                    assert!(translations.iter().all(Vector::is_zero), "{group:?}");
+                }
             }
         }
     }
@@ -73,7 +81,7 @@ fn the_site_symmetry_is_decided_where_an_image_would_not_fit() {
     let s = CrystalClass::_6.default_setting();
     let site = s.site_symmetry(Uvw([i64::MAX, -1, 0])).unwrap();
     assert_eq!(
-        (site.operations, site.multiplicity, site.general),
+        (site.operations, site.multiplicity, site.is_general),
         (vec![0], 6, true)
     );
     assert!(matches!(
@@ -132,12 +140,18 @@ fn the_directions_and_edges_of_the_plane_are_decided_by_the_same_rule() {
     );
     // In 4mm the direction [11] lies on a mirror line, and so does the edge (11).
     let group = PlanePointGroup::_4Mm.default_setting().operations();
-    for site in [
-        site_symmetry(group, Uvw([1, 1])).unwrap(),
-        site_symmetry(group, Hkl([1, 1])).unwrap(),
+    let direction = site_symmetry(group, Uvw([1, 1])).unwrap();
+    let edge = site_symmetry(group, Hkl([1, 1])).unwrap();
+    for (operations, multiplicity, is_general) in [
+        (
+            &direction.operations,
+            direction.multiplicity,
+            direction.is_general,
+        ),
+        (&edge.operations, edge.multiplicity, edge.is_general),
     ] {
-        assert_eq!((site.operations.len(), site.multiplicity), (2, 4));
-        assert!(!site.general);
+        assert_eq!((operations.len(), multiplicity), (2, 4));
+        assert!(!is_general);
     }
     assert!(matches!(
         site_symmetry(group, Uvw([0, 0])),
@@ -150,7 +164,7 @@ fn the_directions_and_edges_of_the_plane_are_decided_by_the_same_rule() {
     // [21] in 4mm lies in the general position.
     let general = site_symmetry(group, Uvw([2, 1])).unwrap();
     assert_eq!(
-        (general.operations, general.multiplicity, general.general),
+        (general.operations, general.multiplicity, general.is_general),
         (vec![0], 8, true)
     );
     assert_eq!(orbit(group, Uvw([2, 1])).unwrap().len(), 8);

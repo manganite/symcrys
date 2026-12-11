@@ -102,21 +102,21 @@ proptest! {
         let point = Vector::new([p.0, p.1]);
         let tolerance = Tolerance::<Points>::new(t).unwrap();
         let site = s.site_symmetry_with(point, tolerance).unwrap();
-        prop_assert!(apart(&site.point, &point) < t + 1e-15);
+        prop_assert!(apart(&site.site, &point) < t + 1e-15);
         for k in 0..2 {
-            prop_assert!((0.0..1.0).contains(&site.point[k]));
+            prop_assert!((0.0..1.0).contains(&site.site[k]));
         }
         for (&i, shift) in site.operations.iter().zip(&site.translations) {
-            let image = s.operations()[i].point_f64(&site.point).unwrap();
+            let image = s.operations()[i].point_f64(&site.site).unwrap();
             for k in 0..2 {
                 #[allow(clippy::cast_precision_loss)]
                 let moved = image[k] + shift[k] as f64;
-                prop_assert!((moved - site.point[k]).abs() < 1e-12);
+                prop_assert!((moved - site.site[k]).abs() < 1e-12);
             }
         }
         let orbit = s.orbit_with(point, tolerance).unwrap();
         prop_assert_eq!(orbit.len(), site.multiplicity);
-        prop_assert_eq!(&orbit[0].image, &site.point);
+        prop_assert_eq!(&orbit[0].image, &site.site);
     }
 
     #[test]

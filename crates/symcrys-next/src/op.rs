@@ -267,7 +267,7 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
 
     /// Whether the operation is combined with time reversal.
     #[must_use]
-    pub fn reverses_time(&self) -> bool {
+    pub fn has_time_reversal(&self) -> bool {
         sealed::TimeReversalPart::reverses(self.time_reversal)
     }
 
@@ -626,12 +626,12 @@ mod tests {
     #[test]
     fn time_reversals_combine() {
         let primed = PointOp::<3, Magnetic>::new(Matrix::identity(), (), Magnetic(true)).unwrap();
-        assert!(primed.reverses_time());
+        assert!(primed.has_time_reversal());
         let square = primed.compose(&primed).unwrap();
-        assert!(!square.reverses_time());
+        assert!(!square.has_time_reversal());
         assert_eq!(square, PointOp::identity());
         assert_eq!(primed.inverse(), Ok(primed));
-        assert!(!PointOp::<3>::identity().reverses_time());
+        assert!(!PointOp::<3>::identity().has_time_reversal());
     }
 
     #[test]
@@ -769,14 +769,19 @@ mod tests {
         ));
         // The time reversal is kept.
         let primed = PointOp::<3, Magnetic>::new(*two.linear_part(), (), Magnetic(true)).unwrap();
-        assert!(primed.transformed(&swap_basis).unwrap().reverses_time());
+        assert!(primed.transformed(&swap_basis).unwrap().has_time_reversal());
         let primed_affine = SymOp::new(
             *two.linear_part(),
             Vector::new([Rational::ZERO; 3]),
             Magnetic(true),
         )
         .unwrap();
-        assert!(primed_affine.transformed(&shift).unwrap().reverses_time());
+        assert!(
+            primed_affine
+                .transformed(&shift)
+                .unwrap()
+                .has_time_reversal()
+        );
     }
 
     #[test]

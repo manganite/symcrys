@@ -12,10 +12,10 @@
 //! symmetry and orbit are those of the point set there, so that the three questions never
 //! disagree.
 
-use super::PointOrbitEntry;
 use super::caller::{exactly_at, orbit};
 use super::family::{Kind, Listed, Located, LocatedWith, OfPoints, SitesOf, SitesWith};
 use super::placement::{located_f64, place, to_f64};
+use super::{OrbitEntry, Site, SiteSymmetry};
 use crate::analysis::elements::fixed::FixedSet;
 use crate::analysis::wyckoff::{
     Conventions, Family, WyckoffPosition, fixed_sets, position_of, positions, positions_of,
@@ -116,7 +116,7 @@ pub(crate) mod sealed {
             self,
             setting: Of<N, W>,
             tolerance: Tolerance<Points>,
-        ) -> Result<Vec<super::super::PointOrbitEntry<Self>>>;
+        ) -> Result<Vec<super::super::OrbitEntry<Self>>>;
     }
 }
 
@@ -167,13 +167,20 @@ impl<K: Family<N>, const N: usize> PointsOf<K, N> for PointOp<N> {
     }
 }
 
-/// A point, in the basis of the setting (for a group with translations its conventional cell):
-/// exact, a [`Vector<Rational, N>`], decided exactly; or in floating point, a [`Vector<f64, N>`],
-/// decided within a tolerance ([`Tolerance<Points>`]). `N` is the dimension.
+/// A point, in the basis of a setting (for a group with translations its conventional cell) or of
+/// a caller's group ([`AffineGroup`](crate::AffineGroup)): exact, a [`Vector<Rational, N>`],
+/// decided exactly; or in floating point, a [`Vector<f64, N>`], decided within a tolerance
+/// ([`Tolerance<Points>`]). `N` is the dimension. Lattice directions and faces are moved by the
+/// linear parts alone: a group with translations answers them through its point group.
 ///
 /// The trait is sealed: the kinds are those of the crate.
 pub trait Point<const N: usize>:
-    sealed::Point<N> + Kind<Kind = OfPoints> + PartialEq + std::fmt::Debug
+    sealed::Point<N>
+    + super::caller::sealed::InGroup<N>
+    + Site<Translation = Vector<i64, N>>
+    + Kind<Kind = OfPoints>
+    + PartialEq
+    + std::fmt::Debug
 {
 }
 
@@ -186,61 +193,6 @@ impl<const N: usize> Kind for Vector<Rational, N> {
 
 impl<const N: usize> Kind for Vector<f64, N> {
     type Kind = OfPoints;
-}
-
-/// The site symmetry of a point under a group of every rank of lattice, a point group (r = 0)
-/// included: the operations of the group that map it onto itself modulo the lattice, a subgroup,
-/// each with the lattice translation that makes it fix the point (the zero vector for a point
-/// group). `N` is the dimension, `P` the kind of point ([`Point`]).
-#[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
-#[must_use]
-pub struct PointSiteSymmetry<const N: usize, P> {
-    /// The point, modulo the lattice for a group with translations, its periodic coordinates in
-    /// [0, 1) (for a frieze group x in [0, 1), y as it is): an exact point as given; a point in
-    /// floating point set onto the symmetry element it lies on within the tolerance (for a setting,
-    /// the element of its Wyckoff position), which removes its deviation. The point set onto its
-    /// element is exact, then each coordinate correctly rounded: one below the subnormal range
-    /// becomes zero, and a periodic one that rounds to 1 is written 0, with the translations of
-    /// that representative.
-    pub point: P,
-    /// The 0-based indices of the operations, ascending, in
-    /// [`operations`](Setting::operations) of a setting or in
-    /// [`reduced_operations`](crate::group::AffineGroup::reduced_operations) of a caller's group:
-    /// those whose W·x + w differs from the point x by a lattice vector (W·x = x for a point
-    /// group).
-    pub operations: Vec<usize>,
-    /// Per operation (W, w), in the same order, the lattice translation t with W·x + w + t = x:
-    /// the operations of the site-symmetry group are (W, w + t); the zero vector for a point
-    /// group.
-    pub translations: Vec<Vector<i64, N>>,
-    /// The number of points equivalent to it: of a point group the points of its orbit; per cell
-    /// of the lattice of the group, the centring included: of ℤᴺ for a group with a lattice of full
-    /// rank and a caller's group (in a supercell, every translation besides ℤᴺ), per period a of
-    /// ℤa for a frieze group. The order of the group modulo its lattice divided by that of the
-    /// site symmetry.
-    pub multiplicity: usize,
-    /// Whether it lies in the general position: its site symmetry is the identity alone.
-    pub general: bool,
-}
-
-impl<const N: usize, P> PointSiteSymmetry<N, P> {
-    /// The site symmetry of a point in a group of `order` operations modulo its lattice.
-    pub(crate) fn new(
-        point: P,
-        order: usize,
-        operations: Vec<usize>,
-        translations: Vec<Vector<i64, N>>,
-    ) -> Self {
-        Self {
-            point,
-            multiplicity: order / operations.len(),
-            general: operations.len() == 1,
-            operations,
-            translations,
-        }
-    }
 }
 
 /// The Wyckoff position of a site: the general position for the identity alone; else the
@@ -305,7 +257,7 @@ impl<const N: usize> sealed::Point<N> for Vector<f64, N> {
         self,
         setting: Of<N, W>,
         tolerance: Tolerance<Points>,
-    ) -> Result<Vec<PointOrbitEntry<Self>>> {
+    ) -> Result<Vec<OrbitEntry<Self>>> {
         let t = setting.translations();
         let found = place(
             setting.operations(),
@@ -346,7 +298,7 @@ impl<const N: usize> sealed::Point<N> for Vector<Rational, N> {
         self,
         setting: Of<N, W>,
         _tolerance: Tolerance<Points>,
-    ) -> Result<Vec<PointOrbitEntry<Self>>> {
+    ) -> Result<Vec<OrbitEntry<Self>>> {
         let t = setting.translations();
         let found = exactly_at(
             setting.operations(),
@@ -360,15 +312,17 @@ impl<const N: usize> sealed::Point<N> for Vector<Rational, N> {
 }
 
 /// The site symmetry of a point placed in a setting.
-fn site_symmetry<const N: usize, W, P>(
+fn site_symmetry<const N: usize, W, P: Point<N>>(
     setting: Of<N, W>,
     placed: Placed<P, N>,
-) -> PointSiteSymmetry<N, P> {
-    PointSiteSymmetry::new(
+) -> SiteSymmetry<P> {
+    let is_general = placed.operations.len() == 1;
+    SiteSymmetry::new(
         placed.point,
         setting.group().order(),
         placed.operations,
         placed.translations,
+        is_general,
     )
 }
 
@@ -379,15 +333,12 @@ where
     W: TranslationPart<N>,
     Self: PointsOf<K, N, Translation = W>,
 {
-    type Symmetry = PointSiteSymmetry<N, P>;
-    type Entry = PointOrbitEntry<P>;
-
-    fn site_symmetry_of(setting: Setting<K>, point: P) -> Result<Self::Symmetry> {
+    fn site_symmetry_of(setting: Setting<K>, point: P) -> Result<SiteSymmetry<P>> {
         let of = Self::of(setting);
         Ok(site_symmetry(of, point.locate(of, Tolerance::default())?))
     }
 
-    fn orbit_of(setting: Setting<K>, point: P) -> Result<Vec<Self::Entry>> {
+    fn orbit_of(setting: Setting<K>, point: P) -> Result<Vec<OrbitEntry<P>>> {
         point.orbit_in(Self::of(setting), Tolerance::default())
     }
 }
@@ -442,14 +393,12 @@ where
     Self: PointsOf<K, N, Translation = W>,
 {
     type Kind = Points;
-    type Symmetry = PointSiteSymmetry<N, Vector<f64, N>>;
-    type Entry = PointOrbitEntry<Vector<f64, N>>;
 
     fn site_symmetry_with_of(
         setting: Setting<K>,
         point: Vector<f64, N>,
         tolerance: Tolerance<Points>,
-    ) -> Result<Self::Symmetry> {
+    ) -> Result<SiteSymmetry<Vector<f64, N>>> {
         let of = Self::of(setting);
         Ok(site_symmetry(of, point.locate(of, tolerance)?))
     }
@@ -458,7 +407,7 @@ where
         setting: Setting<K>,
         point: Vector<f64, N>,
         tolerance: Tolerance<Points>,
-    ) -> Result<Vec<Self::Entry>> {
+    ) -> Result<Vec<OrbitEntry<Vector<f64, N>>>> {
         point.orbit_in(Self::of(setting), tolerance)
     }
 }

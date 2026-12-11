@@ -293,7 +293,7 @@ fn changed_operation<const N: usize, T: TimeReversal>(
         "translation": changed.translation_part().map(Rational::to_f64).components().to_vec(),
     });
     if written && o.get("timeReversal").is_some() {
-        v["timeReversal"] = json!(changed.reverses_time());
+        v["timeReversal"] = json!(changed.has_time_reversal());
     }
     Ok(v)
 }

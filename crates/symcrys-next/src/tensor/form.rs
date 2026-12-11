@@ -13,7 +13,7 @@ use crate::error::{Error, Result};
 use crate::math::Matrix;
 use crate::op::{Magnetic, NonMagnetic, TimeReversal};
 use crate::tolerances::{
-    FORM_DENOMINATOR, FORM_SNAP, IDEAL_RESIDUAL, ROUNDED_ENTRY, form_pivot_threshold,
+    FIT_PASSES, FORM_DENOMINATOR, FORM_SNAP, IDEAL_RESIDUAL, ROUNDED_ENTRY, form_pivot_threshold,
 };
 use family::Tensors as _;
 
@@ -152,7 +152,7 @@ pub(crate) fn signed<const N: usize, T: TimeReversal>(
             } else {
                 1.0
             };
-            let odd = if time_odd && op.reverses_time() {
+            let odd = if time_odd && op.has_time_reversal() {
                 -1.0
             } else {
                 1.0
@@ -340,13 +340,13 @@ pub(super) struct Fit {
 }
 
 impl Span {
-    /// The column fitted by the span: projected out twice (Gram–Schmidt with one
-    /// reorthogonalisation), and its coefficients by the columns solved from R.
+    /// The column fitted by the span: projected out in [`FIT_PASSES`] passes of Gram–Schmidt, and
+    /// its coefficients by the columns solved from R.
     pub(super) fn fit(&self, column: &[f64]) -> Fit {
         let mut outside = column.to_vec();
         let mut inside = vec![0.0; self.basis.len()];
-        // Two passes, as the rounding term of the fit in `form_pivot_threshold` counts.
-        for _ in 0..2 {
+        // The passes that the rounding term of the fit in `form_pivot_threshold` counts.
+        for _ in 0..FIT_PASSES {
             for (h, q) in inside.iter_mut().zip(&self.basis) {
                 let c: f64 = q.iter().zip(&outside).map(|(a, b)| a * b).sum();
                 *h += c;

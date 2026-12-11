@@ -97,7 +97,7 @@ impl<K: PointGroupKey> Setting<K> {
     /// // 10⁻⁶ from the twofold axis along z.
     /// let site = mmm
     ///     .cartesian_group()
-    ///     .site_symmetry(&Vector::new([1e-6, 0.0, 1.0]))?;
+    ///     .site_symmetry(Vector::new([1e-6, 0.0, 1.0]))?;
     /// assert_eq!((site.operations.len(), site.multiplicity), (4, 2));
     /// # Ok::<(), symcrys_next::Error>(())
     /// ```

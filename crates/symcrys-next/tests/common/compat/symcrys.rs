@@ -346,7 +346,7 @@ pub(super) fn symmetry_position(p: &SymmetryPosition<3>, l: &Lattice<3>) -> Resu
             let mut v = axis(l, e.direction)?;
             v["rotation"] = json!(e.rotation);
             v["rotoinversion"] = json!(e.rotoinversion);
-            v["mirror"] = json!(e.mirror);
+            v["mirror"] = json!(e.has_mirror);
             Ok(v)
         })
         .collect::<Result<Vec<_>, Answer>>()?;
@@ -389,12 +389,12 @@ pub(super) fn direction_input(v: &Value) -> Result<DirectionInput, Answer> {
     }
 }
 
-pub(super) fn site(s: &SiteSymmetry, direction: &[f64; 3]) -> Value {
+pub(super) fn site<D: symcrys_next::Site>(s: &SiteSymmetry<D>, direction: &[f64; 3]) -> Value {
     json!({
         "operations": s.operations,
         "direction": direction,
         "multiplicity": s.multiplicity,
-        "general": s.general,
+        "general": s.is_general,
     })
 }
 
@@ -414,12 +414,12 @@ fn site_symmetry(k: &Value, input: &Value, options: &Value) -> Reply {
             l.face_normal(float(h.0)?)?.components(),
         ),
         DirectionInput::Cartesian(v) => {
-            let c = s.cartesian_group().site_symmetry_with(&Vector::new(v), t)?;
+            let c = s.cartesian_group().site_symmetry_with(Vector::new(v), t)?;
             json!({
                 "operations": c.operations,
-                "direction": c.direction.components(),
+                "direction": c.site.components(),
                 "multiplicity": c.multiplicity,
-                "general": c.general,
+                "general": c.is_general,
             })
         }
     })
@@ -541,19 +541,19 @@ fn describe_operations_of(ops: &Value, options: &Value) -> Reply {
 fn site_symmetry_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
     let t: Tolerance<Directions> = tolerance(options)?;
     let g = super::directions_group(&super::cartesian_operations(ops)?, options)?;
-    let s = g.site_symmetry_with(&Vector::new(numbers(direction)?), t)?;
+    let s = g.site_symmetry_with(Vector::new(numbers(direction)?), t)?;
     Ok(json!({
         "operations": s.operations,
-        "direction": s.direction.components(),
+        "direction": s.site.components(),
         "multiplicity": s.multiplicity,
-        "general": s.general,
+        "general": s.is_general,
     }))
 }
 
 fn orbit_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
     let t: Tolerance<Directions> = tolerance(options)?;
     let g = super::directions_group(&super::cartesian_operations(ops)?, options)?;
-    let orbit = g.orbit_with(&Vector::new(numbers(direction)?), t)?;
+    let orbit = g.orbit_with(Vector::new(numbers(direction)?), t)?;
     Ok(orbit
         .iter()
         .map(|e| json!({ "direction": e.image.components(), "operations": e.operations }))

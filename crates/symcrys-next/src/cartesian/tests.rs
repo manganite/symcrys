@@ -63,7 +63,7 @@ fn turned<T: TimeReversal>(
 /// The orientation and correspondence reproduce the caller's operations from the catalogue.
 fn check<T: TimeReversal, K: PointGroupKey>(
     caller: &[CartesianOp<3, T>],
-    identified: &Identified<K, 3>,
+    identified: &CartesianIdentified<K, 3>,
     catalogue: &[CartesianOp<3, T>],
     tolerance: f64,
 ) {
@@ -114,6 +114,7 @@ fn every_setting_of_every_class_is_identified_turned_and_rounded() {
                 }
                 check(&rough, &p, catalogue, tolerance.value());
                 assert_eq!(g.is_centrosymmetric(), class.is_centrosymmetric());
+                assert_eq!(g.is_polar(), class.is_polar());
                 assert_eq!(g.is_enantiomorphic(), class.is_enantiomorphic());
             }
         }
@@ -327,7 +328,7 @@ fn a_description_signs_its_axis_and_names_its_sense() {
     assert_eq!(d.kind, crate::analysis::OperationKind::Rotoinversion);
     assert_eq!(d.n, 4);
     assert_eq!(d.axis.map(|a| *a.components()), Some([0.0, 0.0, 1.0]));
-    assert!(d.reverses_time && d.sense.is_some());
+    assert!(d.has_time_reversal && d.sense.is_some());
     // A mirror normal to −x is named by +x.
     let mirror = [[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
     let d = CartesianOp::new(mirror, NonMagnetic)
@@ -391,11 +392,11 @@ fn cartesian_directions_agree_with_the_exact_analysis() {
             for u in directions {
                 let v = cartesian_of(u, hexagonal);
                 let exact = s.site_symmetry(Uvw(u)).unwrap();
-                let site = g.site_symmetry(&v).unwrap();
+                let site = g.site_symmetry(v).unwrap();
                 assert_eq!(site.operations, exact.operations, "{s:?} {u:?}");
                 assert_eq!(site.multiplicity, exact.multiplicity);
-                assert_eq!(site.general, exact.general);
-                let orbit = g.orbit(&v).unwrap();
+                assert_eq!(site.is_general, exact.is_general);
+                let orbit = g.orbit(v).unwrap();
                 let exact_orbit = s.orbit(Uvw(u)).unwrap();
                 assert_eq!(orbit.len(), exact_orbit.len(), "{s:?} {u:?}");
                 for (a, b) in orbit.iter().zip(&exact_orbit) {
@@ -420,17 +421,17 @@ fn the_tolerance_decides_on_which_element_a_direction_lies() {
     let d = 1e-3_f64;
     let v = crate::math::Vector::new([d, 0.0, (1.0 - d * d).sqrt()]);
     let below = g
-        .site_symmetry_with(&v, Tolerance::new(0.9 * d).unwrap())
+        .site_symmetry_with(v, Tolerance::new(0.9 * d).unwrap())
         .unwrap();
     let above = g
-        .site_symmetry_with(&v, Tolerance::new(1.1 * d).unwrap())
+        .site_symmetry_with(v, Tolerance::new(1.1 * d).unwrap())
         .unwrap();
     // Below: on the mirror x z only; above: on the axis, set onto it.
     assert_eq!(below.multiplicity, 4);
     assert_eq!(above.multiplicity, 1);
-    assert_eq!(*above.direction.components(), [0.0, 0.0, 1.0]);
+    assert_eq!(*above.site.components(), [0.0, 0.0, 1.0]);
     assert!(matches!(
-        g.site_symmetry(&crate::math::Vector::new([0.0; 3])),
+        g.site_symmetry(crate::math::Vector::new([0.0; 3])),
         Err(Error::ZeroVector { .. })
     ));
 }
@@ -450,10 +451,10 @@ fn a_tolerance_below_the_deviation_of_the_operations_is_refused() {
     assert!(deviation > 1e-7 && deviation < 1e-5, "{deviation}");
     let v = crate::math::Vector::new([1.0, 2.0, 3.0]);
     assert!(matches!(
-        g.site_symmetry_with(&v, Tolerance::new(0.5 * deviation).unwrap()),
+        g.site_symmetry_with(v, Tolerance::new(0.5 * deviation).unwrap()),
         Err(Error::ToleranceBelowDeviation { .. })
     ));
-    assert_eq!(g.site_symmetry(&v).unwrap().multiplicity, 24);
+    assert_eq!(g.site_symmetry(v).unwrap().multiplicity, 24);
 }
 
 #[test]
@@ -531,9 +532,9 @@ fn directions_in_a_fivefold_group_have_their_site_symmetry_and_orbit() {
     .unwrap();
     let g = CartesianGroup::new(&[five]).unwrap();
     let axis = crate::math::Vector::new([0.0, 0.0, 2.0]);
-    assert_eq!(g.site_symmetry(&axis).unwrap().multiplicity, 1);
+    assert_eq!(g.site_symmetry(axis).unwrap().multiplicity, 1);
     let general = crate::math::Vector::new([1.0, 0.0, 1.0]);
-    let orbit = g.orbit(&general).unwrap();
+    let orbit = g.orbit(general).unwrap();
     assert_eq!(orbit.len(), 5);
     // |orbit| · |stabiliser| = |G|, and the cosets partition the group.
     let mut all: Vec<usize> = orbit.iter().flat_map(|e| e.operations.clone()).collect();
@@ -578,11 +579,11 @@ fn a_whole_group_in_any_order_keeps_its_indices() {
     // [100] lies on the mirror normal to y; its site symmetry is the identity (index 7 now) and
     // that mirror.
     let site = g
-        .site_symmetry(&crate::math::Vector::new([1.0, 0.0, 0.0]))
+        .site_symmetry(crate::math::Vector::new([1.0, 0.0, 0.0]))
         .unwrap();
     let forward = CartesianGroup::new(ops).unwrap();
     let site_forward = forward
-        .site_symmetry(&crate::math::Vector::new([1.0, 0.0, 0.0]))
+        .site_symmetry(crate::math::Vector::new([1.0, 0.0, 0.0]))
         .unwrap();
     let mut mapped: Vec<usize> = site_forward.operations.iter().map(|&i| 7 - i).collect();
     mapped.sort_unstable();
@@ -596,10 +597,10 @@ fn directions_at_the_ends_of_the_range_and_the_tolerance_are_answered() {
     // An element perpendicular to the direction is no candidate, also just below 1.
     let v = crate::math::Vector::new([0.483_323_018_895_411_96, 0.141_052_312_516_887, 0.0]);
     let near_one = Tolerance::new(1.0 - f64::EPSILON / 2.0).unwrap();
-    let site = g.site_symmetry_with(&v, near_one).unwrap();
-    assert!(site.direction.is_finite());
+    let site = g.site_symmetry_with(v, near_one).unwrap();
+    assert!(site.site.is_finite());
     assert!(
-        g.orbit_with(&v, near_one)
+        g.orbit_with(v, near_one)
             .unwrap()
             .iter()
             .all(|e| e.image.is_finite())
@@ -610,12 +611,12 @@ fn directions_at_the_ends_of_the_range_and_the_tolerance_are_answered() {
         [5e-324, 0.0, 0.0],
         [1e-310, 1.0, 0.0],
     ] {
-        let s = g.site_symmetry(&crate::math::Vector::new(d)).unwrap();
-        assert!(s.direction.is_finite(), "{d:?}");
+        let s = g.site_symmetry(crate::math::Vector::new(d)).unwrap();
+        assert!(s.site.is_finite(), "{d:?}");
     }
     for d in [[f64::NAN, 0.0, 1.0], [f64::INFINITY, 0.0, 0.0]] {
         assert!(matches!(
-            g.site_symmetry(&crate::math::Vector::new(d)),
+            g.site_symmetry(crate::math::Vector::new(d)),
             Err(Error::NotFinite { .. })
         ));
     }
@@ -632,19 +633,19 @@ fn directions_at_the_ends_of_the_range_and_the_tolerance_are_answered() {
     let at = Tolerance::new(rough.operator_deviation()).unwrap();
     assert!(
         rough
-            .site_symmetry_with(&crate::math::Vector::new([1.0, 2.0, 3.0]), at)
+            .site_symmetry_with(crate::math::Vector::new([1.0, 2.0, 3.0]), at)
             .is_ok()
     );
     // The empty list is the group 1, whose one element is the identity.
     let empty: [CartesianOp<3>; 0] = [];
     let one = CartesianGroup::new(&empty).unwrap();
     let site = one
-        .site_symmetry(&crate::math::Vector::new([0.0, 0.0, 1.0]))
+        .site_symmetry(crate::math::Vector::new([0.0, 0.0, 1.0]))
         .unwrap();
     assert_eq!(site.operations, vec![0]);
-    assert!(site.general && site.multiplicity == 1);
+    assert!(site.is_general && site.multiplicity == 1);
     let orbit = one
-        .orbit(&crate::math::Vector::new([0.0, 0.0, 1.0]))
+        .orbit(crate::math::Vector::new([0.0, 0.0, 1.0]))
         .unwrap();
     assert_eq!(orbit.len(), 1);
     assert_eq!(orbit[0].operations, vec![0]);
@@ -667,8 +668,8 @@ fn the_first_element_of_an_orbit_carries_the_site_symmetry_at_a_large_tolerance(
     ] {
         let v = crate::math::Vector::new(d);
         let t = Tolerance::new(t).unwrap();
-        let site = g.site_symmetry_with(&v, t).unwrap();
-        let orbit = g.orbit_with(&v, t).unwrap();
+        let site = g.site_symmetry_with(v, t).unwrap();
+        let orbit = g.orbit_with(v, t).unwrap();
         assert_eq!(site.operations, [0, 12], "{d:?}");
         assert_eq!(orbit[0].operations, site.operations, "{d:?}");
         assert_eq!(orbit.len(), site.multiplicity);
@@ -739,11 +740,13 @@ fn caller_groups_of_one_and_two_dimensions_have_sites_and_orbits() {
     assert!(g.is_centrosymmetric() && !g.is_enantiomorphic());
     // On the mirror x: two elements, four directions; a general direction: eight.
     let site = g
-        .site_symmetry(&crate::math::Vector::new([2.0, 1e-9]))
+        .site_symmetry(crate::math::Vector::new([2.0, 1e-9]))
         .unwrap();
     assert_eq!((site.operations.len(), site.multiplicity), (2, 4));
-    assert_eq!(*site.direction.components(), [1.0, 0.0]);
-    let orbit = g.orbit(&crate::math::Vector::new([3.0, 1.0])).unwrap();
+    assert_eq!(*site.site.components(), [1.0, 0.0]);
+    // A Cartesian group has no lattice: every translation is zero.
+    assert_eq!(site.translations, [crate::math::Vector::zero(); 2]);
+    let orbit = g.orbit(crate::math::Vector::new([3.0, 1.0])).unwrap();
     assert_eq!(orbit.len(), 8);
     assert!(
         orbit
@@ -756,7 +759,7 @@ fn caller_groups_of_one_and_two_dimensions_have_sites_and_orbits() {
     let m = CartesianOp::new([[-1.0]], NonMagnetic).unwrap();
     let line = CartesianGroup::new_with(&[m], t).unwrap();
     assert_eq!(line.exact_operations().len(), 2);
-    let orbit = line.orbit(&crate::math::Vector::new([5.0])).unwrap();
+    let orbit = line.orbit(crate::math::Vector::new([5.0])).unwrap();
     assert_eq!(
         orbit
             .iter()
@@ -861,7 +864,7 @@ fn a_tensor_of_the_plane_is_rotated() {
 /// in every dimension.
 fn check_turned<const N: usize, K: PointGroupKey>(
     caller: &[CartesianOp<N, NonMagnetic>],
-    identified: &Identified<K, N>,
+    identified: &CartesianIdentified<K, N>,
     catalogue: &[CartesianOp<N, NonMagnetic>],
     tolerance: f64,
 ) {
@@ -951,6 +954,44 @@ fn the_point_groups_of_one_dimension_are_identified() {
     assert_eq!(p.correspondence(), &[1]);
 }
 
+#[test]
+fn a_cartesian_group_has_the_predicates_of_its_point_group_in_every_dimension() {
+    use crate::catalogue::{LinePointGroup, PlanePointGroup};
+    fn same<const N: usize, T: TimeReversal>(ops: &[CartesianOp<N, T>], key: [bool; 3], at: &str) {
+        let g = CartesianGroup::new(ops).unwrap();
+        let found = [g.is_centrosymmetric(), g.is_polar(), g.is_enantiomorphic()];
+        assert_eq!(found, key, "{at}");
+    }
+    for &g in LinePointGroup::ALL {
+        let key = [g.is_centrosymmetric(), g.is_polar(), g.is_enantiomorphic()];
+        same(
+            g.default_setting().cartesian_operations(),
+            key,
+            &format!("{g:?}"),
+        );
+    }
+    let (s, c) = 0.7_f64.sin_cos();
+    let turn_plane = Matrix::new([[c, -s], [s, c]]);
+    for &g in PlanePointGroup::ALL {
+        let key = [g.is_centrosymmetric(), g.is_polar(), g.is_enantiomorphic()];
+        let ops = g.default_setting().cartesian_operations();
+        same(&turned_by(ops, &turn_plane), key, &format!("{g:?}"));
+    }
+    let r = turn([-2.0, 1.0, 5.0], 2.1);
+    for &g in CrystalClass::ALL {
+        let key = [g.is_centrosymmetric(), g.is_polar(), g.is_enantiomorphic()];
+        let ops = g.default_setting().cartesian_operations();
+        same(&turned(ops, &r, 12), key, &format!("{g:?}"));
+    }
+    // Time reversal changes no polar vector and no handedness; the inversion counts only without
+    // it (m'm'm' holds −1' and is not centrosymmetric).
+    for &g in MagneticPointGroup::ALL {
+        let key = [g.is_centrosymmetric(), g.is_polar(), g.is_enantiomorphic()];
+        let ops = g.default_setting().cartesian_operations();
+        same(&turned(ops, &r, 12), key, &format!("{g:?}"));
+    }
+}
+
 /// The groups of a family are told apart by how often each combination of determinant, trace and
 /// time reversal occurs, which identification relies on.
 #[test]
@@ -966,7 +1007,7 @@ fn the_signatures_of_the_groups_of_each_family_differ() {
                     .iter()
                     .map(|op| {
                         let w = op.linear_part();
-                        (w.det().unwrap(), w.trace().unwrap(), op.reverses_time())
+                        (w.det().unwrap(), w.trace().unwrap(), op.has_time_reversal())
                     })
                     .collect();
                 s.sort_unstable();

@@ -9,9 +9,9 @@ use symcrys_next::plane_point_groups::{PlaneCellParameters, PlaneCrystalSystem, 
 use symcrys_next::{
     AffineGroup, AffineOp, AffineOperationDescription, AffineOperationKind, CatalogueKey,
     CellAngle, CellParameter, CrystalForm, Error, Hkl, Lattice, Matrix, Metric, NonMagnetic,
-    OrbitEntry, PointGroupMap, PointOp, PointOrbitEntry, PointSiteSymmetry, Points, Rational,
-    Setting, SiteSymmetry, SymmetryElement, SymmetryElementKind, Tolerance, Uvw, Vector,
-    WyckoffDistance, WyckoffDistanceOptions, WyckoffPosition, residual_operations_of_with,
+    OrbitEntry, PointGroupMap, PointOp, Points, Rational, Setting, SiteSymmetry, SymmetryElement,
+    SymmetryElementKind, Tolerance, Uvw, Vector, WyckoffDistance, WyckoffDistanceOptions,
+    WyckoffPosition, residual_operations_of_with,
 };
 
 use super::symcrys::{kind_name, sense_name};
@@ -499,24 +499,24 @@ fn plane_point(v: &Value) -> Result<[f64; 2], Answer> {
     numbers::<2>(v).map_err(|_| not_compared())
 }
 
-fn point_site(s: &PointSiteSymmetry<2, Vector<f64, 2>>) -> Value {
+fn point_site(s: &SiteSymmetry<Vector<f64, 2>>) -> Value {
     json!({
         "operations": s.operations,
-        "point": s.point.components(),
+        "point": s.site.components(),
         "multiplicity": s.multiplicity,
-        "general": s.general,
+        "general": s.is_general,
     })
 }
 
-fn direction_site(s: &SiteSymmetry) -> Value {
+fn direction_site<D: symcrys_next::Site>(s: &SiteSymmetry<D>) -> Value {
     json!({
         "operations": s.operations,
         "multiplicity": s.multiplicity,
-        "general": s.general,
+        "general": s.is_general,
     })
 }
 
-fn point_orbit(orbit: &[PointOrbitEntry<Vector<f64, 2>>]) -> Value {
+fn point_orbit(orbit: &[OrbitEntry<Vector<f64, 2>>]) -> Value {
     orbit
         .iter()
         .map(|e| json!({ "point": e.image.components(), "operations": e.operations }))
@@ -780,7 +780,7 @@ trait HasOperations {
     fn operations(&mut self) -> &mut Vec<usize>;
 }
 
-impl HasOperations for SiteSymmetry {
+impl<X: symcrys_next::Site> HasOperations for SiteSymmetry<X> {
     fn operations(&mut self) -> &mut Vec<usize> {
         &mut self.operations
     }

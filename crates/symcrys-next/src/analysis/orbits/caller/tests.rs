@@ -66,7 +66,7 @@ fn a_point_in_floating_point_is_set_onto_the_most_special_element_within_the_tol
         assert_eq!(caller.multiplicity, own.multiplicity);
         for k in 0..2 {
             assert!(
-                (caller.point[k] - own.point[k]).abs() < 1e-15,
+                (caller.site[k] - own.site[k]).abs() < 1e-15,
                 "{caller:?} {own:?}"
             );
         }
@@ -80,7 +80,7 @@ fn a_point_near_a_mirror_line_away_from_the_rotation_points_has_the_site_of_the_
         .site_symmetry(Vector::new([0.3 + 1e-7, 0.3]))
         .unwrap();
     assert_eq!(site.operations.len(), 2);
-    assert!((site.point[0] - site.point[1]).abs() < 1e-15);
+    assert!((site.site[0] - site.site[1]).abs() < 1e-15);
 }
 
 #[test]
@@ -92,7 +92,9 @@ fn a_direction_and_an_edge_are_moved_by_the_linear_parts_alone() {
     let site = map.site_symmetry(Uvw([0, 1])).unwrap();
     assert_eq!(site.multiplicity, 2);
     assert_eq!(site.operations, [0, 2]);
-    assert!(!site.general);
+    assert!(!site.is_general);
+    // The point group answers a direction, with the zero translations of a lattice of rank 0.
+    assert_eq!(site.translations, [Vector::zero(); 2]);
     // The operations of the group that fix it: the cosets of x,y and -x,y.
     let fixing: Vec<usize> = site.operations.iter().flat_map(|&i| map.coset(i)).collect();
     assert_eq!(fixing, [0, 4, 2, 6]);
@@ -227,15 +229,15 @@ fn a_point_at_the_distance_of_the_tolerance_is_not_within_it() {
     let pm = catalogue(PlaneGroup::Pm);
     let point = Vector::new([0.25, 0.3]);
     let at = Tolerance::<Points>::new(0.25).unwrap();
-    assert!(pm.site_symmetry_with(point, at).unwrap().general);
+    assert!(pm.site_symmetry_with(point, at).unwrap().is_general);
     let above = Tolerance::<Points>::new(0.250_000_1).unwrap();
-    assert!(!pm.site_symmetry_with(point, above).unwrap().general);
+    assert!(!pm.site_symmetry_with(point, above).unwrap().is_general);
     assert!(
         PlaneGroup::Pm
             .default_setting()
             .site_symmetry_with(point, at)
             .unwrap()
-            .general
+            .is_general
     );
 }
 
@@ -261,7 +263,7 @@ fn a_point_that_is_not_finite_is_refused_and_any_finite_one_is_taken() {
     for point in [[1e200, -1e200], [1e-200, 0.0], [5e-324, -5e-324]] {
         let site = p4mm.site_symmetry(Vector::new(point)).unwrap();
         assert_eq!(site.operations.len(), 8, "{point:?}");
-        assert_eq!(site.point, Vector::new([0.0, 0.0]));
+        assert_eq!(site.site, Vector::new([0.0, 0.0]));
         assert_eq!(
             PlaneGroup::P4mm
                 .default_setting()
@@ -275,7 +277,7 @@ fn a_point_that_is_not_finite_is_refused_and_any_finite_one_is_taken() {
     let site = p4mm
         .site_symmetry_with(Vector::new([0.3, 1e-310]), tiny)
         .unwrap();
-    assert!(site.general);
+    assert!(site.is_general);
 }
 
 #[test]
@@ -295,7 +297,7 @@ fn a_key_and_a_list_agree_on_both_sides_of_the_tolerance() {
         let list = caller.site_symmetry_with(point, t).unwrap();
         let key = setting.site_symmetry_with(point, t).unwrap();
         assert_eq!(list, key, "{tolerance}");
-        assert_eq!(!list.general, on, "{tolerance}");
+        assert_eq!(!list.is_general, on, "{tolerance}");
     }
     // p2: 0.25,0.1 is 1/4 from the twofold points 0,0 and 1/2,0 per coordinate: of the two the
     // least, for the key and the list alike.
@@ -306,7 +308,7 @@ fn a_key_and_a_list_agree_on_both_sides_of_the_tolerance() {
         .site_symmetry_with(point, t)
         .unwrap();
     assert_eq!(list, p2.site_symmetry_with(point, t).unwrap());
-    assert_eq!(list.point, Vector::new([0.0, 0.0]));
+    assert_eq!(list.site, Vector::new([0.0, 0.0]));
     // The images of an orbit are computed exactly from the point set onto its element and rounded
     // once, so a key and a list give the same doubles: pg at 0,2/3 (its image 0,1/6 is no double),
     // and every group at a few points.
@@ -340,7 +342,7 @@ fn a_key_and_a_list_agree_on_both_sides_of_the_tolerance() {
         .unwrap()
         .site_symmetry_with(point, t)
         .unwrap();
-    assert_eq!(site.point, Vector::new([0.0, 0.0]));
+    assert_eq!(site.site, Vector::new([0.0, 0.0]));
 }
 
 #[test]
@@ -385,7 +387,7 @@ fn of_two_equally_near_translates_of_a_line_the_least_point_is_taken() {
     let t = Tolerance::<Points>::new(0.3).unwrap();
     for p in [[0.5, 0.0], [0.0, 0.5]] {
         let site = group.site_symmetry_with(Vector::new(p), t).unwrap();
-        assert_eq!(site.point, Vector::new([0.25, 0.25]), "{p:?}");
+        assert_eq!(site.site, Vector::new([0.25, 0.25]), "{p:?}");
         assert_eq!(site.operations, [0, 1]);
     }
 }
@@ -463,15 +465,15 @@ fn a_point_written_as_0_where_its_coordinate_rounds_to_1_has_the_translations_of
     let mirror = op([[-1, 0], [0, 1]], [r(d - 1, d), Rational::ZERO]);
     let group = AffineGroup::new(&[mirror]).unwrap();
     let site = group.site_symmetry(Vector::new([0.0, 0.3])).unwrap();
-    assert_eq!(site.point, Vector::new([0.0, 0.3]));
+    assert_eq!(site.site, Vector::new([0.0, 0.3]));
     assert_eq!(site.operations, [0, 1]);
     let ops = group.reduced_operations();
     for (&i, t) in site.operations.iter().zip(&site.translations) {
-        let image = ops[i].point_f64(&site.point).unwrap();
+        let image = ops[i].point_f64(&site.site).unwrap();
         #[allow(clippy::cast_precision_loss)]
         let moved = [image[0] + t[0] as f64, image[1] + t[1] as f64];
         assert!(
-            (moved[0] - site.point[0]).abs() < 1e-12 && (moved[1] - site.point[1]).abs() < 1e-12,
+            (moved[0] - site.site[0]).abs() < 1e-12 && (moved[1] - site.site[1]).abs() < 1e-12,
             "{i}: {moved:?}"
         );
     }
@@ -635,7 +637,7 @@ fn a_point_in_floating_point_near_where_twofold_axes_meet_is_set_onto_that_point
         let site = group
             .site_symmetry_with(Vector::new(p), Tolerance::default())
             .unwrap();
-        assert_eq!(site.point, Vector::new(point), "{p:?}");
+        assert_eq!(site.site, Vector::new(point), "{p:?}");
         assert_eq!(site.multiplicity, multiplicity, "{p:?}");
         let orbit = group
             .orbit_with(Vector::new(p), Tolerance::default())
@@ -657,7 +659,7 @@ fn a_point_in_floating_point_of_one_dimension_is_set_onto_its_reflection_point()
         let site = line
             .site_symmetry_with(Vector::new([x]), Tolerance::default())
             .unwrap();
-        assert_eq!(site.point, Vector::new([point]), "{x}");
+        assert_eq!(site.site, Vector::new([point]), "{x}");
         assert_eq!(site.multiplicity, multiplicity, "{x}");
     }
 }

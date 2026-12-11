@@ -93,7 +93,7 @@ fn element(op: &PointOp<3, Magnetic>) -> Element {
     });
     Element {
         symbol,
-        reversed: op.reverses_time(),
+        reversed: op.has_time_reversal(),
         axis,
     }
 }
@@ -520,7 +520,7 @@ fn inversions(group: MagneticPointGroup) -> Vec<&'static str> {
         .iter()
         .filter_map(|op| {
             let w = op.linear_part();
-            match (*w == identity, op.reverses_time()) {
+            match (*w == identity, op.has_time_reversal()) {
                 (true, true) => Some("1'"),
                 (false, reversed) if w.map(|x| -x) == identity => {
                     Some(if reversed { "-1'" } else { "-1" })

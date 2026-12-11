@@ -29,7 +29,7 @@ impl<const N: usize> fmt::Display for OperationDescription<N> {
             Some(Sense::Minus) => f.write_str("-")?,
             None => {}
         }
-        if self.reverses_time {
+        if self.has_time_reversal {
             f.write_str("'")?;
         }
         if let Some(axis) = self.axis {
@@ -53,7 +53,7 @@ fn seitz_parts<const N: usize>(
         ),
         None => (text, None),
     };
-    let (head, reverses_time) = match head.strip_suffix('\'') {
+    let (head, has_time_reversal) = match head.strip_suffix('\'') {
         Some(h) => (h, true),
         None => (head, false),
     };
@@ -80,7 +80,7 @@ fn seitz_parts<const N: usize>(
         n,
         axis,
         sense,
-        reverses_time,
+        has_time_reversal,
     })
 }
 
