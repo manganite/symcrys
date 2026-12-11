@@ -13,7 +13,7 @@ use crate::error::{Error, Result};
 use crate::math::Matrix;
 use crate::op::{Magnetic, NonMagnetic, TimeReversal};
 use crate::tolerances::{
-    ELIMINATION_EPSILON, EPSILON, FORM_DENOMINATOR, FORM_SNAP, MAX_PIVOT_THRESHOLD, PIVOT_EPSILON,
+    FORM_DENOMINATOR, FORM_SNAP, IDEAL_RESIDUAL, ROUNDED_ENTRY, form_pivot_threshold,
 };
 use family::Tensors as _;
 
@@ -30,7 +30,6 @@ pub struct TensorForm {
     basis: Box<[Box<[f64]>]>,
     parameters: Box<[Box<[u8]>]>,
     relations: Box<[Box<[f64]>]>,
-    largest_coefficient: f64,
 }
 
 impl TensorForm {
@@ -61,13 +60,6 @@ impl TensorForm {
     #[must_use]
     pub fn relations(&self) -> &[Box<[f64]>] {
         &self.relations
-    }
-
-    /// The largest magnitude of an entry of the basis, 0 if the tensor vanishes: how much the basis
-    /// amplifies an error of the parameters; 1 or 2 for every point group in every setting.
-    #[must_use]
-    pub fn largest_coefficient(&self) -> f64 {
-        self.largest_coefficient
     }
 }
 
@@ -170,24 +162,19 @@ pub(crate) fn signed<const N: usize, T: TimeReversal>(
         .collect()
 }
 
-/// The reduced row echelon form of the span of `vectors`, its pivots ascending: an entry below the
-/// threshold is no pivot, one below [`ELIMINATION_EPSILON`] is not eliminated and set to zero.
-fn row_echelon(vectors: &[Vec<f64>], dim: usize, threshold: f64) -> (Vec<Vec<f64>>, Vec<usize>) {
-    let mut m: Vec<Vec<f64>> = vectors.to_vec();
-    let mut pivots = Vec::new();
-    let mut row = 0;
-    for c in 0..dim {
-        if row == m.len() {
-            break;
-        }
+/// The reduced row echelon form of the span of `rows` with the pivots `pivots`, ascending, one per
+/// row: each pivot the largest entry of its column among the rows not yet reduced. None where a
+/// column has no non-zero entry left, which the remainders above the threshold exclude.
+fn reduce(mut m: Vec<Vec<f64>>, pivots: &[usize]) -> Option<Vec<Vec<f64>>> {
+    for (row, &c) in pivots.iter().enumerate() {
         let mut pivot = row;
         for r in row + 1..m.len() {
             if m[r][c].abs() > m[pivot][c].abs() {
                 pivot = r;
             }
         }
-        if m[pivot][c].abs() < threshold {
-            continue;
+        if m[pivot][c] == 0.0 {
+            return None;
         }
         m.swap(row, pivot);
         let p = m[row][c];
@@ -196,28 +183,21 @@ fn row_echelon(vectors: &[Vec<f64>], dim: usize, threshold: f64) -> (Vec<Vec<f64
         }
         let pivot_row = m[row].clone();
         for (r, other) in m.iter_mut().enumerate() {
-            if r == row || other[c].abs() < ELIMINATION_EPSILON {
+            let f = other[c];
+            if r == row || f == 0.0 {
                 continue;
             }
-            let f = other[c];
             for (x, y) in other.iter_mut().zip(&pivot_row) {
                 *x -= f * y;
             }
         }
-        pivots.push(c);
-        row += 1;
     }
-    m.truncate(row);
     for (k, r) in m.iter_mut().enumerate() {
-        for (j, x) in r.iter_mut().enumerate() {
-            if j == pivots[k] {
-                *x = 1.0;
-            } else if pivots.contains(&j) || x.abs() < ELIMINATION_EPSILON {
-                *x = 0.0;
-            }
+        for &p in pivots {
+            r[p] = if p == pivots[k] { 1.0 } else { 0.0 };
         }
     }
-    (m, pivots)
+    Some(m)
 }
 
 /// An entry within [`FORM_SNAP`] of a multiple of 1/[`FORM_DENOMINATOR`] set to it.
@@ -230,25 +210,64 @@ fn snap(x: f64) -> f64 {
     }
 }
 
-/// The form of a tensor of the specification under a group given as all its elements, which lie
-/// `deviation` from the operations they were made from (0 for a group of the catalogue).
+/// The basis of the form of a tensor of the specification in reduced row echelon form, before
+/// its entries are set to multiples of 1/[`FORM_DENOMINATOR`], with its pivots: the rows of the
+/// projection P onto the invariant tensors at the pivots, reduced. `P·e_c` of a component c is the
+/// group average of the unit tensor on its orbit under the index symmetry, over the size of the
+/// orbit; the components of one orbit give it up to the sign, so that only the lowest of each
+/// orbit, its seed, can be a pivot, and a component reached with both signs vanishes. The
+/// dimension d of the invariant tensors is the trace of P, rounded.
+///
+/// The seeds are taken in their order. The remainder of a seed c is the length of the part of
+/// `P·e_c` outside the span of the columns of the pivots before it, over the length of its relation
+/// `e_c − Σ βₐ·e_a` to them, β the coefficients of the least-squares fit, which are the entries of
+/// the basis at c: |P·ρ|/|ρ| for the relation ρ, 0 where every allowed tensor keeps it. Where c
+/// depends on the pivots under an exact group, the error E of P moves this to at most |E| to
+/// first order, so that a seed is a pivot where its remainder lies above
+/// [`form_pivot_threshold`], which bounds |E| for operations within `deviation` per entry of an
+/// exact group.
 ///
 /// # Errors
 ///
-/// [`Error::FormUnresolved`] where the projections give no basis of the dimension of the
-/// invariant tensors at any pivot threshold.
-pub(crate) fn form_of<const N: usize>(
+/// [`Error::FormUnresolved`] where the pivots are not d.
+pub(crate) fn resolved_form<const N: usize>(
     ops: &[(Matrix<f64, N>, f64)],
     spec: TensorSpec,
     deviation: f64,
-) -> Result<TensorForm> {
+) -> Result<(Vec<Vec<f64>>, Vec<usize>)> {
+    let (columns, trace) = projection(ops, spec);
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let dimension = trace.round().max(0.0) as usize;
+    let threshold = form_pivot_threshold(deviation, spec.rank().value(), N);
+    let pivots = pivots_of(&columns, threshold);
+    if pivots.len() != dimension {
+        return Err(Error::FormUnresolved {
+            dimension,
+            pivots: pivots.len(),
+        });
+    }
+    let components: Vec<usize> = pivots.iter().map(|&i| columns[i].0).collect();
+    let rows: Vec<Vec<f64>> = pivots.iter().map(|&i| columns[i].1.clone()).collect();
+    let rows = reduce(rows, &components).ok_or(Error::FormUnresolved {
+        dimension,
+        pivots: dimension,
+    })?;
+    Ok((rows, components))
+}
+
+/// Each seed of the specification, the lowest component of its orbit under the index symmetry,
+/// with the column `P·e_c` of the projection onto the invariant tensors, and the trace of P.
+pub(super) fn projection<const N: usize>(
+    ops: &[(Matrix<f64, N>, f64)],
+    spec: TensorSpec,
+) -> (Vec<(usize, Vec<f64>)>, f64) {
     let rank = spec.rank().value();
     let d = digits::<N>(rank);
     let dim = d.len();
     let perms = spec.intrinsic().permutations(spec.rank());
     #[allow(clippy::cast_precision_loss)]
     let order = ops.len() as f64;
-    let mut spanning: Vec<Vec<f64>> = Vec::new();
+    let mut columns: Vec<(usize, Vec<f64>)> = Vec::new();
     let mut trace = 0.0;
     for seed in 0..dim {
         let Some(members) = orbit::<N>(seed, rank, &perms) else {
@@ -272,43 +291,110 @@ pub(crate) fn form_of<const N: usize>(
                 averaged[out] += sign * acc;
             }
         }
-        for x in &mut averaged {
-            *x /= order;
-        }
         #[allow(clippy::cast_precision_loss)]
         let size = members.len() as f64;
-        trace += members.iter().map(|&(f, s)| s * averaged[f]).sum::<f64>() / size;
-        if averaged.iter().any(|x| x.abs() >= EPSILON) {
-            spanning.push(averaged);
+        for x in &mut averaged {
+            *x = *x / order / size;
+        }
+        trace += members.iter().map(|&(f, s)| s * averaged[f]).sum::<f64>();
+        columns.push((seed, averaged));
+    }
+    (columns, trace)
+}
+
+/// The pivots among the seeds of `columns`, as indices into it: each seed in order whose
+/// remainder lies above `threshold`.
+pub(super) fn pivots_of(columns: &[(usize, Vec<f64>)], threshold: f64) -> Vec<usize> {
+    let mut span = Span::default();
+    let mut pivots = Vec::new();
+    for (i, (_, column)) in columns.iter().enumerate() {
+        let fit = span.fit(column);
+        if fit.remainder > threshold * fit.relation {
+            span.extend(fit);
+            pivots.push(i);
         }
     }
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let dimension = trace.round().max(0.0) as usize;
-    // The pivots at 10 × the deviation first, then tenfold lower, then higher, until they are as
-    // many as the invariant subspace has dimensions.
-    let start = (10.0 * deviation).max(PIVOT_EPSILON);
-    let mut thresholds = Vec::new();
-    let mut t = start;
-    // 0.999: the tenfold steps from a power of ten reach PIVOT_EPSILON itself despite rounding.
-    while t >= PIVOT_EPSILON * 0.999 {
-        thresholds.push(t);
-        t /= 10.0;
+    pivots
+}
+
+/// The span of the columns of the pivots, by an orthonormal basis Q and the upper triangular R
+/// with columns = Q·R.
+#[derive(Default)]
+pub(super) struct Span {
+    /// The orthonormal basis, one vector per pivot.
+    basis: Vec<Vec<f64>>,
+    /// The columns of R, the k-th of length k + 1.
+    triangle: Vec<Vec<f64>>,
+}
+
+/// A column fitted by the span of the columns before it: the part outside the span, its length,
+/// the coefficients of the column in the orthonormal basis, and the length of the relation
+/// `e_c − Σ βₐ·e_a` with the coefficients β of the fit by the columns themselves.
+pub(super) struct Fit {
+    outside: Vec<f64>,
+    pub(super) remainder: f64,
+    inside: Vec<f64>,
+    pub(super) relation: f64,
+}
+
+impl Span {
+    /// The column fitted by the span: projected out twice (Gram–Schmidt with one
+    /// reorthogonalisation), and its coefficients by the columns solved from R.
+    pub(super) fn fit(&self, column: &[f64]) -> Fit {
+        let mut outside = column.to_vec();
+        let mut inside = vec![0.0; self.basis.len()];
+        for _ in 0..2 {
+            for (h, q) in inside.iter_mut().zip(&self.basis) {
+                let c: f64 = q.iter().zip(&outside).map(|(a, b)| a * b).sum();
+                *h += c;
+                for (x, y) in outside.iter_mut().zip(q) {
+                    *x -= c * y;
+                }
+            }
+        }
+        let remainder = outside.iter().map(|x| x * x).sum::<f64>().sqrt();
+        let mut coefficients = inside.clone();
+        for j in (0..coefficients.len()).rev() {
+            let later: f64 = (j + 1..coefficients.len())
+                .map(|l| self.triangle[l][j] * coefficients[l])
+                .sum();
+            coefficients[j] = (coefficients[j] - later) / self.triangle[j][j];
+        }
+        let relation = (1.0 + coefficients.iter().map(|b| b * b).sum::<f64>()).sqrt();
+        Fit {
+            outside,
+            remainder,
+            inside,
+            relation,
+        }
     }
-    let mut t = start * 10.0;
-    while t <= MAX_PIVOT_THRESHOLD {
-        thresholds.push(t);
-        t *= 10.0;
+
+    /// The span with the fitted column, whose remainder is not zero.
+    pub(super) fn extend(&mut self, fit: Fit) {
+        let mut column = fit.inside;
+        column.push(fit.remainder);
+        self.basis
+            .push(fit.outside.iter().map(|x| x / fit.remainder).collect());
+        self.triangle.push(column);
     }
-    let Some((rows, pivots)) = thresholds
-        .iter()
-        .map(|&t| row_echelon(&spanning, dim, t))
-        .find(|(_, p)| p.len() == dimension)
-    else {
-        return Err(Error::FormUnresolved {
-            dimension,
-            pivots: row_echelon(&spanning, dim, start).1.len(),
-        });
-    };
+}
+
+/// The form of a tensor of the specification under a group given as all its elements, which lie
+/// within `deviation` per entry of an exact group ([`resolved_form`]), its entries within
+/// [`FORM_SNAP`] of a multiple of 1/[`FORM_DENOMINATOR`] set to it.
+///
+/// # Errors
+///
+/// [`Error::FormUnresolved`] where the pivots are not as many as the invariant tensors have
+/// dimensions.
+pub(crate) fn form_of<const N: usize>(
+    ops: &[(Matrix<f64, N>, f64)],
+    spec: TensorSpec,
+    deviation: f64,
+) -> Result<TensorForm> {
+    let (rows, pivots) = resolved_form(ops, spec, deviation)?;
+    let d = digits::<N>(spec.rank().value());
+    let dim = d.len();
     let basis: Vec<Vec<f64>> = rows
         .iter()
         .map(|r| r.iter().map(|&x| snap(x)).collect())
@@ -326,7 +412,6 @@ pub(crate) fn form_of<const N: usize>(
             row.into()
         })
         .collect();
-    let largest_coefficient = basis.iter().flatten().fold(0.0_f64, |m, x| m.max(x.abs()));
     Ok(TensorForm {
         rank: spec.rank(),
         parameters: pivots
@@ -339,7 +424,6 @@ pub(crate) fn form_of<const N: usize>(
             .collect(),
         basis: basis.into_iter().map(Into::into).collect(),
         relations: relations.into(),
-        largest_coefficient,
     })
 }
 
@@ -423,7 +507,7 @@ pub(crate) trait TensorFamily<T: family::Tensors>: PointGroupKey {
 }
 
 pub(crate) mod family {
-    use super::{TensorFamily, TensorForm, allowed, empty, form_of, signed};
+    use super::{ROUNDED_ENTRY, TensorFamily, TensorForm, allowed, empty, form_of, signed};
     use crate::cartesian::CartesianFamily;
     use crate::catalogue::{PointGroupKey, Setting};
     use crate::op::{Magnetic, NonMagnetic, TimeReversal};
@@ -522,7 +606,7 @@ pub(crate) mod family {
                 form_of(
                     &signed(K::cartesian_operations_of(setting), spec, odd),
                     spec,
-                    0.0,
+                    ROUNDED_ENTRY,
                 )
                 .expect("every form of the catalogue resolves")
             })
@@ -574,7 +658,7 @@ fn kept_form<const N: usize, T: family::Tensors>(
             form_of(
                 &signed(group.exact_operations(), spec, time_odd),
                 spec,
-                group.deviation(),
+                group.deviation() + IDEAL_RESIDUAL,
             )
         })
         .as_ref()
@@ -601,16 +685,17 @@ fn kept<const N: usize, T: family::Tensors>(group: &CartesianGroup<N, T>) -> &Ke
 impl<const N: usize> CartesianGroup<N, NonMagnetic> {
     /// The form of a time-even tensor under the group made exact, in the caller's frame, its
     /// components numbered in base N ([`TensorForm`]); computed once and kept with the group.
-    /// Pivots of the size of the deviation of the caller's operations from the group made exact
-    /// are not taken as independent: the pivot threshold
-    /// starts at ten times the deviation (at least 10⁻⁷) and is lowered tenfold, then raised to
-    /// 10⁻², until the pivots are as many as the invariant tensors have dimensions
-    /// (`docs/conventions.md`, "Tensors").
+    /// A component is a parameter where its remainder after the parameters before it lies above
+    /// one threshold, derived from the [`deviation`](Self::deviation) of the caller's operations
+    /// from the group made exact, the precision of binary64, the rank and the dimension, so that
+    /// a component that depends on those before it under a group within the deviation is no
+    /// parameter (`docs/conventions.md`, "Tensors").
     ///
     /// # Errors
     ///
-    /// [`Error::FormUnresolved`] where no threshold gives that number of pivots; the refusal is
-    /// kept with the group too.
+    /// [`Error::FormUnresolved`] where the parameters are not as many as the invariant tensors
+    /// have dimensions: a component independent of those before it by no more than the
+    /// deviation allows; the refusal is kept with the group too.
     pub fn tensor_form(&self, spec: TensorSpec) -> Result<&TensorForm> {
         kept_form(self, spec, false, spec.ordinal())
     }
@@ -637,12 +722,12 @@ impl CartesianGroup<3, NonMagnetic> {
 impl<const N: usize> CartesianGroup<N, Magnetic> {
     /// The form of a tensor under the group made exact, in the caller's frame, its components
     /// numbered in base N; a time-odd tensor changes sign under an operation with time reversal.
-    /// Computed once and kept with the group, with the pivot threshold of the tensor form of a
-    /// group without time reversal.
+    /// Computed once and kept with the group, with the threshold of the remainders of the tensor
+    /// form of a group without time reversal.
     ///
     /// # Errors
     ///
-    /// [`Error::FormUnresolved`] where no threshold gives as many pivots as the invariant tensors
+    /// [`Error::FormUnresolved`] where the parameters are not as many as the invariant tensors
     /// have dimensions; the refusal is kept with the group too.
     pub fn tensor_form(&self, spec: MagneticTensorSpec) -> Result<&TensorForm> {
         let odd = spec.time_parity() == TimeParity::Odd;

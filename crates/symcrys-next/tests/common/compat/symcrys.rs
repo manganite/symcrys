@@ -609,7 +609,7 @@ pub(super) fn form(f: &TensorForm) -> Value {
         "basis": f.basis(),
         "parameters": f.parameters(),
         "relations": f.relations(),
-        "largestCoefficient": f.largest_coefficient(),
+        "largestCoefficient": f.basis().iter().flatten().fold(0.0_f64, |m, x| m.max(x.abs())),
     })
 }
 

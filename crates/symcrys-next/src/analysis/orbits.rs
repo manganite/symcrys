@@ -385,7 +385,7 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     ///   lattice for a group with translations, each with the lattice translation that makes it
     ///   fix the point (the zero vector for a point group); for a frieze group modulo ℤa, x in
     ///   [0, 1), y as it is. An exact point is decided exactly; a point in floating point within the
-    ///   tolerance [`EPSILON`](crate::tolerances::EPSILON)
+    ///   tolerance [`EPSILON`](crate::EPSILON)
     ///   ([`site_symmetry_with`](Self::site_symmetry_with)).
     ///
     /// ```
@@ -445,7 +445,7 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// - **A point:** its images W·x under a point group without time reversal, W·x + w modulo the
     ///   lattice under a group with translations ([`PointOrbitEntry`]); a point in floating point
     ///   is set onto its Wyckoff position first, as [`site_symmetry`](Self::site_symmetry) sets it,
-    ///   within the tolerance [`EPSILON`](crate::tolerances::EPSILON).
+    ///   within the tolerance [`EPSILON`](crate::EPSILON).
     ///
     /// # Errors
     ///
@@ -544,7 +544,7 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// The Wyckoff position of a point, under a point group without time reversal or a group with
     /// translations: of an exact point the one whose orbit holds the fixed set of its site
     /// symmetry, decided exactly; of a point in floating point the one it lies on within the
-    /// tolerance [`EPSILON`](crate::tolerances::EPSILON), as
+    /// tolerance [`EPSILON`](crate::EPSILON), as
     /// [`site_symmetry_with`](Self::site_symmetry_with) decides it. The faces of a point group are
     /// those of its crystal forms.
     ///

@@ -188,7 +188,7 @@ impl Tensor<3> {
     }
 
     /// The tensor of a Voigt array, checked as [`from_voigt_with`](Self::from_voigt_with) checks
-    /// it within [`EPSILON`](crate::tolerances::EPSILON).
+    /// it within [`EPSILON`](crate::EPSILON).
     ///
     /// # Errors
     ///

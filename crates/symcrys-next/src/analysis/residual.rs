@@ -149,7 +149,7 @@ impl<const N: usize> ExactMetric<N> {
 }
 
 /// The indices of the operations of a list that keep the metric of a cell within
-/// [`EPSILON`](crate::tolerances::EPSILON), as [`residual_operations_of_with`] decides it.
+/// [`EPSILON`](crate::EPSILON), as [`residual_operations_of_with`] decides it.
 ///
 /// # Errors
 ///

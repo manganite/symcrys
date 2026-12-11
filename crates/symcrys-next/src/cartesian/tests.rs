@@ -29,7 +29,7 @@ fn distance(a: &Rows, b: &Rows) -> f64 {
 }
 
 /// The rotation by `angle` (radians) about the unit vector along `axis`.
-fn turn(axis: [f64; 3], angle: f64) -> Rows {
+pub(crate) fn turn(axis: [f64; 3], angle: f64) -> Rows {
     let n = (axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]).sqrt();
     let [x, y, z] = axis.map(|v| v / n);
     let (s, c) = angle.sin_cos();
@@ -1092,7 +1092,7 @@ impl Margins {
 }
 
 /// Pseudo-random numbers in [0, 1), the same in every run.
-fn uniform() -> impl FnMut() -> f64 {
+pub(crate) fn uniform() -> impl FnMut() -> f64 {
     let mut state: u64 = 0x9e37_79b9_7f4a_7c15;
     move || {
         state ^= state << 13;
@@ -1105,7 +1105,7 @@ fn uniform() -> impl FnMut() -> f64 {
 }
 
 /// The operations turned by `r`, R·C·Rᵀ, rounded to `decimals` unless that is `None`.
-fn turned_rounded<const N: usize, T: TimeReversal>(
+pub(crate) fn turned_rounded<const N: usize, T: TimeReversal>(
     ops: &[CartesianOp<N, T>],
     r: &Matrix<f64, N>,
     decimals: Option<i32>,

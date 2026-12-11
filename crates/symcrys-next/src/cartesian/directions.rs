@@ -110,7 +110,7 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         Ok(())
     }
 
-    /// The site symmetry of a Cartesian direction within [`EPSILON`](crate::tolerances::EPSILON), as
+    /// The site symmetry of a Cartesian direction within [`EPSILON`](crate::EPSILON), as
     /// [`site_symmetry_with`](Self::site_symmetry_with) decides it.
     ///
     /// # Errors
@@ -189,7 +189,7 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         }
     }
 
-    /// The orbit of a Cartesian direction within [`EPSILON`](crate::tolerances::EPSILON), as
+    /// The orbit of a Cartesian direction within [`EPSILON`](crate::EPSILON), as
     /// [`orbit_with`](Self::orbit_with) forms it.
     ///
     /// # Errors

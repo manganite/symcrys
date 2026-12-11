@@ -906,7 +906,7 @@ impl<const N: usize> Matrix<f64, N> {
     }
 
     /// Whether every entry differs from that of `other` by less than
-    /// [`EPSILON`](crate::tolerances::EPSILON); false if an entry is not finite.
+    /// [`EPSILON`](crate::EPSILON); false if an entry is not finite.
     #[must_use]
     pub fn approx_eq(&self, other: &Self) -> bool {
         self.approx_eq_with(other, Tolerance::default())

@@ -691,13 +691,18 @@ for any of them"): the families have none, and their lattice letter is `p`.
   gives xxy); the space, the number of parameters and every relation between components are the
   same. A form is Cartesian, so it depends on the setting.
 - **Numbers.** A form has as many parameters as the invariant tensors have dimensions, d, the trace
-  of the projection onto them, rounded. The components are taken in their order; a component is a
-  pivot where its remainder after the pivots before it lies above one threshold, derived from the
-  deviation of the operations from the group made exact (0 for the catalogue), the precision of
-  binary64, the rank and the dimension; a form whose pivots are not d is refused. An entry within
-  10⁻⁹ of a multiple of 1/6, 6 being the least common multiple of the denominators of the forms of
-  the catalogue (0, ±1/3, ±1/2, ±1, ±2), is that multiple, so that the forms of the point groups in
-  their settings come out exact. These bounds are the crate's.
+  of the projection P onto them, rounded. The components are taken in their order; a component is
+  a pivot where its remainder after the pivots before it lies above one threshold. The remainder
+  of a component c is |P·ρ|/|ρ| for its relation ρ = e_c − Σ βₐ·e_a to the pivots a before it,
+  fitted by least squares: 0 where every allowed tensor keeps the relation, so that c depends on
+  them. The threshold bounds the error of P, derived from the deviation of the operations from an
+  exact group (that of the group made exact from the caller's operations, the rounding of the
+  operations of the catalogue), the precision of binary64, the rank and the dimension; a
+  component independent of those before it by less than it is no parameter, and a form whose
+  pivots are not d is refused. An entry within 10⁻⁹ of a multiple of 1/6 is that multiple, so
+  that the forms of the point groups in their settings come out exact: 6 is the least common
+  multiple of the denominators of their entries (0, ±1/3, ±1/2, ±1, ±2), and the bound 10⁻⁹ is
+  the crate's.
 - **Voigt's notation** as ITC Vol. D § 1.1.4.10 (pp. 24–27) defines it: a symmetric pair ij
   becomes α = 1 … 6 for 11, 22, 33, 23, 31, 12 (eq. (1.1.4.6)). ITC fixes the factor of the
   components α = 4, 5, 6 per quantity, 2 (the strain, d, Λ, s, Q) or 1 (the stress, e, c, p), so

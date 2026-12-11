@@ -70,7 +70,7 @@ impl<const N: usize> WyckoffDistanceOptions<N> {
 
     /// How closely the operations of the group must keep the metric of the basis, as
     /// [`residual_operations_of`](super::residual_operations_of) measures it; default
-    /// [`EPSILON`](crate::tolerances::EPSILON). Without a basis it is not used.
+    /// [`EPSILON`](crate::EPSILON). Without a basis it is not used.
     pub fn tolerance(mut self, tolerance: Tolerance<Metric>) -> Self {
         self.tolerance = tolerance;
         self
