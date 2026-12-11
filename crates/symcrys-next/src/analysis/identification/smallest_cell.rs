@@ -1,101 +1,65 @@
 //! The change of basis that carries the default setting of a point group onto a caller's linear
-//! parts: the smallest cell of the form of the default setting in the caller's lattice
-//! (`docs/conventions.md`, "Groups of a list of operations").
+//! parts: the smallest cell of the form of the default setting in the caller's lattice, its columns
+//! the shortest (`docs/conventions.md`, "Groups of a list of operations").
 //!
 //! The change is found through Q = P⁻¹, whose columns are the basis vectors of the default setting
 //! written in the caller's basis: W′ = P⁻¹WP is W′Q = QW. For an isomorphism φ of the default
 //! group onto the caller's that keeps determinant and trace, the solutions Q of W′·Q = Q·W, for
-//! each operation W of the default setting and its image W′ under φ, form a space over ℚ that holds an invertible Q, since two rational representations of a finite
-//! group with one character are equivalent over ℚ; its integer solutions, the cells of the form of
-//! the default setting whose basis vectors are lattice vectors, form a lattice, and |det Q| is the
-//! number of lattice points in such a cell.
+//! each operation W of the default setting and its image W′ under φ, form a space over ℚ that
+//! holds an invertible Q, since two rational representations of a finite group with one character
+//! are equivalent over ℚ; its integer solutions, the cells of the form of the default setting whose
+//! basis vectors are lattice vectors, form a lattice, and |det Q| is the number of lattice points
+//! in such a cell.
 //!
-//! The smallest cell is found in parts. The basis vectors of the default setting fall into blocks,
-//! the classes of the indices that some generator couples (a non-zero entry in row j and column
-//! k couples j and k); the blocks of
-//! one vector, which every operation maps onto ±itself, with equal signs form one part, and each
-//! larger block is a part of its own. A part spans the space of a constituent of the
+//! The basis vectors of the default setting fall into parts. They fall into blocks, the classes of
+//! the indices that some generator couples (a non-zero entry in row j and column k couples j and
+//! k); the blocks of one vector, which every operation maps onto ±itself, with equal signs form one
+//! part, and each larger block is a part of its own. A part spans the space of a constituent of the
 //! representation, and Q carries it into the space of the caller's matching constituent, so that
 //! |det Q| is the index in ℤᴺ of the sum of the lattices of the caller's constituents times the
 //! index of the image of each part in the lattice of its constituent:
 //!
-//! - on a part of single vectors each operation is a sign, and any basis of the integer vectors
-//!   of the caller's common eigenspace with these signs is an image of index 1;
+//! - on a part of single vectors each operation is a sign, and any basis of the integer vectors of
+//!   the caller's common eigenspace with these signs is an image of index 1;
 //! - a larger block is an irreducible constituent that occurs once, so that by Schur's lemma each
 //!   solution that is not zero on it is invertible there: the solutions on it are a space of
 //!   dimension 1 over ℚ, ℚ(i) or ℚ(ω), the only fields of such solutions in at most three
 //!   dimensions, of dimension 1 or 2 over ℚ. In dimension 1 the least index is that of the
 //!   primitive solution X and of −X; in dimension 2 the index is a definite binary quadratic form
-//!   of the coefficients, whose least values lie among ±u, ±v, ±(u ± v) for a basis (u, v)
-//!   reduced by Lagrange's reduction.
+//!   of the coefficients, whose least values are found by enumeration in a reduced basis of the
+//!   form.
 //!
-//! The least index over every φ is the smallest cell. Among its Q the one taken has the least
-//! largest entry and then comes first in reading order (−1 < 0 < 1); a part of single vectors has
-//! infinitely many bases, but only finitely many within a bound on the entries; the least bound
-//! with a choice is found by bisection below the largest entry of a first choice of every
-//! candidate, which has one.
+//! Of the Q of the least index over every φ the one taken has det Q > 0 and its columns, one after
+//! another, each the shortest, then the first in reading order with 1 before 0 before −1. As the
+//! order compares the columns one after another, the choice of each part is the least by its own
+//! columns; only the sign of det Q joins the parts, and where their least choices give a negative
+//! one, one part takes its least choice of the other orientation. On a part of single vectors the
+//! least basis is built column by column: each the least of the lattice vectors that extend the
+//! columns before it to a basis, the last to a basis of the orientation asked, found coset by coset
+//! of the span of the columns before it (`next_column`). Every value on the way is an integer or
+//! a fraction of any length, so that only an entry of Q can fail to fit.
+
+use std::cmp::Ordering;
 
 use crate::error::{Error, Result};
+use crate::group::{Group, PointLaw};
 use crate::math::Matrix;
-use crate::math::integer::gcd_u128;
-use crate::math::normal_form::{hermite, relations};
+use crate::math::exact::BigFraction;
+use crate::math::normal_form::{completed, relations_wide};
+use crate::math::reduction::{
+    Quadratic, decomposition, determinant, dot, integer, nearest_integer, reduced_basis, solve,
+};
+use crate::math::wide::BigInt;
+use crate::op::{NonMagnetic, PointOp};
 
-const OPERATION: &str = "change of basis of a point group";
+/// The group of the matrices of a point group.
+type Points<const N: usize> = Group<PointLaw<N, NonMagnetic>>;
 
-fn overflow() -> Error {
-    Error::Overflow {
-        operation: OPERATION,
-    }
-}
+/// A column of Q: the coordinates of a basis vector of the default setting in the caller's basis.
+type Column = Vec<BigInt>;
 
-/// The matrices of a finite group with the index of each product.
-struct Table<const N: usize> {
-    matrices: Vec<Matrix<i64, N>>,
-    product: Vec<Vec<usize>>,
-    identity: usize,
-}
-
-impl<const N: usize> Table<N> {
-    /// # Panics
-    ///
-    /// Where the matrices are no group, a fault of the crate.
-    fn of(matrices: &[Matrix<i64, N>]) -> Self {
-        let index = |m: &Matrix<i64, N>| {
-            matrices
-                .iter()
-                .position(|x| x == m)
-                .expect("the matrices of a point group are closed under products")
-        };
-        let product = matrices
-            .iter()
-            .map(|a| {
-                matrices
-                    .iter()
-                    .map(|b| {
-                        index(
-                            &a.checked_mul(b)
-                                .expect("the product of two operations of a group fits"),
-                        )
-                    })
-                    .collect()
-            })
-            .collect();
-        Self {
-            matrices: matrices.to_vec(),
-            product,
-            identity: index(&Matrix::identity()),
-        }
-    }
-
-    /// The determinant and trace of the matrix `i`.
-    fn kind(&self, i: usize) -> (i64, i64) {
-        let w = &self.matrices[i];
-        (
-            w.det().expect("a point operation has determinant ±1"),
-            w.trace().expect("a point operation has a small trace"),
-        )
-    }
-}
+/// The columns of one part of Q, in the order of its basis vectors.
+type Choice = Vec<Column>;
 
 /// A part of the basis vectors of the default setting: their indices, and the signs of the
 /// generators on them where each is a single vector that every operation maps onto ±itself.
@@ -150,37 +114,76 @@ fn parts<const N: usize>(generators: &[Matrix<i64, N>]) -> Vec<Part> {
     parts
 }
 
+/// The group of the operations `operations`.
+///
+/// # Errors
+///
+/// [`Error::Overflow`] where a product does not fit.
+///
+/// # Panics
+///
+/// Where the operations are no group, a fault of the crate.
+fn group_of<const N: usize>(operations: &[PointOp<N>]) -> Result<Points<N>> {
+    match Group::from_elements(PointLaw::default(), operations, operations.len().max(1)) {
+        Err(e @ Error::Overflow { .. }) => Err(e),
+        other => Ok(other.expect("the operations of a point group are a group")),
+    }
+}
+
+/// The determinant and trace of a matrix.
+type Kind = (i64, i64);
+
+/// The determinant and trace of each matrix of a group.
+fn kinds<const N: usize>(group: &Points<N>) -> Vec<Kind> {
+    group
+        .elements()
+        .iter()
+        .map(|op| {
+            let w = op.linear_part();
+            (
+                w.det().expect("a point operation has determinant ±1"),
+                w.trace().expect("a point operation has a small trace"),
+            )
+        })
+        .collect()
+}
+
 /// The isomorphisms of the default group onto the caller's that keep determinant and trace: for
 /// each, the index of the caller's matrix of each matrix of the default group.
+///
+/// # Errors
+///
+/// [`Error::Overflow`] where a product of the caller's matrices does not fit.
 fn isomorphisms<const N: usize>(
-    default: &Table<N>,
-    generators: &[usize],
-    caller: &Table<N>,
-) -> Vec<Vec<usize>> {
-    let n = default.matrices.len();
-    let candidates: Vec<Vec<usize>> = generators
+    default: &Points<N>,
+    generators: &[u16],
+    caller: &Points<N>,
+) -> Result<Vec<Vec<u16>>> {
+    let kinds = (kinds(default), kinds(caller));
+    let candidates: Vec<Vec<u16>> = generators
         .iter()
         .map(|&g| {
-            (0..n)
-                .filter(|&c| caller.kind(c) == default.kind(g))
+            (0..caller.order())
+                .filter(|&c| kinds.1[c] == kinds.0[usize::from(g)])
+                .map(|c| u16::try_from(c).expect("group indices are u16"))
                 .collect()
         })
         .collect();
     let mut found = Vec::new();
     if candidates.iter().any(Vec::is_empty) {
-        return found;
+        return Ok(found);
     }
     let mut choice = vec![0_usize; generators.len()];
     loop {
-        let images: Vec<usize> = choice.iter().zip(&candidates).map(|(&k, c)| c[k]).collect();
-        if let Some(map) = extended(default, generators, caller, &images) {
+        let images: Vec<u16> = choice.iter().zip(&candidates).map(|(&k, c)| c[k]).collect();
+        if let Some(map) = extended(default, generators, caller, &images, &kinds.0, &kinds.1)? {
             found.push(map);
         }
         // The next choice, the last generator counting fastest.
         let mut i = generators.len();
         loop {
             if i == 0 {
-                return found;
+                return Ok(found);
             }
             i -= 1;
             choice[i] += 1;
@@ -193,125 +196,122 @@ fn isomorphisms<const N: usize>(
 }
 
 /// The isomorphism that maps the generators onto `images`, where it exists and keeps determinant
-/// and trace: φ(g·x) = φ(g)·φ(x) for each generator g, from the identity on.
+/// and trace (the kinds of the default group and of the caller's): φ(g·x) = φ(g)·φ(x) for each
+/// generator g, from the identity on.
 fn extended<const N: usize>(
-    default: &Table<N>,
-    generators: &[usize],
-    caller: &Table<N>,
-    images: &[usize],
-) -> Option<Vec<usize>> {
-    let n = default.matrices.len();
-    let mut map = vec![usize::MAX; n];
-    map[default.identity] = caller.identity;
-    let mut queue = vec![default.identity];
+    default: &Points<N>,
+    generators: &[u16],
+    caller: &Points<N>,
+    images: &[u16],
+    default_kinds: &[Kind],
+    caller_kinds: &[Kind],
+) -> Result<Option<Vec<u16>>> {
+    let mut map: Vec<Option<u16>> = vec![None; default.order()];
+    map[usize::from(default.identity())] = Some(caller.identity());
+    let mut queue = vec![default.identity()];
     while let Some(x) = queue.pop() {
+        let image_of_x = map[usize::from(x)].expect("an element in the queue has its image");
         for (&g, &c) in generators.iter().zip(images) {
-            let gx = default.product[g][x];
-            let image = caller.product[c][map[x]];
-            if map[gx] == usize::MAX {
-                map[gx] = image;
-                queue.push(gx);
-            } else if map[gx] != image {
-                return None;
+            let gx = default.product(g, x)?;
+            let image = caller.product(c, image_of_x)?;
+            match map[usize::from(gx)] {
+                None => {
+                    map[usize::from(gx)] = Some(image);
+                    queue.push(gx);
+                }
+                Some(m) if m != image => return Ok(None),
+                Some(_) => {}
             }
         }
     }
-    let mut seen = vec![false; n];
-    for (d, &c) in map.iter().enumerate() {
-        if c == usize::MAX || seen[c] || caller.kind(c) != default.kind(d) {
-            return None;
+    let mut seen = vec![false; caller.order()];
+    let mut isomorphism = Vec::with_capacity(map.len());
+    for (d, image) in map.into_iter().enumerate() {
+        let Some(c) = image else { return Ok(None) };
+        let c_index = usize::from(c);
+        if seen[c_index] || caller_kinds[c_index] != default_kinds[d] {
+            return Ok(None);
         }
-        seen[c] = true;
+        seen[c_index] = true;
+        isomorphism.push(c);
     }
-    Some(map)
+    Ok(Some(isomorphism))
 }
 
-/// The columns of one part of Q, each a vector of N entries.
-type Columns<const N: usize> = Vec<[i64; N]>;
-
-/// The choices of a part for one isomorphism.
-enum Choices<const N: usize> {
-    /// Any basis of the lattice with the rows `basis`, in row echelon form with positive pivots
-    /// in the columns `pivots`; `reduced` is a basis of short vectors.
-    Bases {
-        basis: Vec<[i64; N]>,
-        pivots: Vec<usize>,
-        reduced: Vec<[i64; N]>,
-    },
-    /// The columns of least index.
-    Least(Vec<Columns<N>>),
+/// The order of columns: the shorter first, then the first in reading order with 1 before 0
+/// before −1.
+fn column_order(a: &Column, b: &Column) -> Ordering {
+    let norm = |c: &Column| c.iter().fold(BigInt::from_i64(0), |s, x| s.add(&x.mul(x)));
+    norm(a).cmp(&norm(b)).then_with(|| b.cmp(a))
 }
 
-/// The choices of each part for an isomorphism, with the least |det Q|.
-struct Candidate<const N: usize> {
-    map: Vec<usize>,
-    choices: Vec<Choices<N>>,
-    index: i64,
+/// The order of lists of columns: column by column.
+fn columns_order(a: &[Column], b: &[Column]) -> Ordering {
+    a.iter()
+        .zip(b)
+        .map(|(x, y)| column_order(x, y))
+        .find(|o| o.is_ne())
+        .unwrap_or(Ordering::Equal)
 }
 
-/// The matrix Q of the columns of each part.
-fn assembled<const N: usize>(parts: &[Part], columns: &[&Columns<N>]) -> Matrix<i64, N> {
-    let mut q = [[0_i64; N]; N];
-    for (part, cols) in parts.iter().zip(columns) {
-        for (&j, col) in part.columns.iter().zip(cols.iter()) {
-            for (row, &x) in q.iter_mut().zip(col) {
-                row[j] = x;
-            }
+/// The columns of Q from the choice of each part.
+fn assembled<const N: usize>(parts: &[Part], choices: &[&Choice]) -> Vec<Column> {
+    let mut q: Vec<Column> = vec![Vec::new(); N];
+    for (part, choice) in parts.iter().zip(choices) {
+        for (&j, column) in part.columns.iter().zip(choice.iter()) {
+            q[j].clone_from(column);
         }
     }
-    Matrix::new(q)
+    q
 }
 
-fn to_vector<const N: usize>(row: &[i64]) -> [i64; N] {
-    std::array::from_fn(|i| row[i])
+/// Σ cₖ·vₖ for the coefficients c and the vectors v, of the length of the vectors: without
+/// vectors the empty vector, which a caller with no vectors does not add.
+fn combination(coefficients: &[BigInt], vectors: &[Column]) -> Column {
+    let length = vectors.first().map_or(0, Vec::len);
+    coefficients
+        .iter()
+        .zip(vectors)
+        .fold(vec![BigInt::from_i64(0); length], |s, (c, v)| {
+            s.iter().zip(v).map(|(x, y)| x.add(&c.mul(y))).collect()
+        })
 }
 
-/// The integer vectors x with W′·x = s·x for each matrix W′ and sign s: a basis in row echelon
-/// form with positive pivots, and the columns of the pivots.
-fn eigenlattice<const N: usize>(
-    matrices: &[&Matrix<i64, N>],
-    signs: &[i64],
-) -> Result<(Vec<[i64; N]>, Vec<usize>)> {
+/// The integer vectors x with W′·x = s·x for each matrix W′ and sign s: a basis.
+fn eigenlattice<const N: usize>(matrices: &[Matrix<i64, N>], signs: &[i64]) -> Vec<Column> {
     // One row per component of x, one entry per equation.
-    let rows: Vec<Vec<i64>> = (0..N)
+    let rows: Vec<Vec<i128>> = (0..N)
         .map(|l| {
             matrices
                 .iter()
                 .zip(signs)
                 .flat_map(|(w, &s)| {
                     (0..N).map(move |k| {
-                        w.rows()[k][l]
-                            .checked_sub(if k == l { s } else { 0 })
-                            .ok_or_else(overflow)
+                        i128::from(w.rows()[k][l]) - if k == l { i128::from(s) } else { 0 }
                     })
                 })
                 .collect()
         })
-        .collect::<Result<_>>()?;
-    let lattice = relations(&rows, matrices.len() * N)?;
-    let form = hermite(&lattice, N)?;
-    Ok((
-        form.basis.iter().map(|r| to_vector(r)).collect(),
-        form.pivots,
-    ))
+        .collect();
+    relations_wide(&rows, matrices.len() * N)
 }
 
-/// The integer solutions X, of N rows and one column per index of `columns`, of
-/// W′·X = X·W restricted to those indices, for each pair of matrices (W of the default, W′ of
-/// the caller): a basis, each as its columns.
+/// The integer solutions X, of N rows and one column per index of `columns`, of W′·X = X·W
+/// restricted to those indices, for each pair of matrices (W of the default, W′ of the caller): a
+/// basis, each as its columns.
 fn intertwiners<const N: usize>(
-    pairs: &[(&Matrix<i64, N>, &Matrix<i64, N>)],
+    pairs: &[(Matrix<i64, N>, Matrix<i64, N>)],
     columns: &[usize],
-) -> Result<Vec<Columns<N>>> {
+) -> Vec<Choice> {
     let k = columns.len();
     // The unknown X[l][s] is entry l·k + s; one row per unknown, one entry per equation (a, t)
     // of each pair: Σ_l W′[a][l]·X[l][t] − Σ_s X[a][s]·W[columns[s]][columns[t]] = 0.
-    let rows: Vec<Vec<i64>> = (0..N * k)
+    let rows: Vec<Vec<i128>> = (0..N * k)
         .map(|u| {
             let (l, s) = (u / k, u % k);
             pairs
                 .iter()
-                .flat_map(|&(w, w_caller)| {
+                .flat_map(|(w, w_caller)| {
                     (0..N).flat_map(move |a| {
                         (0..k).map(move |t| {
                             let left = if s == t { w_caller.rows()[a][l] } else { 0 };
@@ -320,423 +320,449 @@ fn intertwiners<const N: usize>(
                             } else {
                                 0
                             };
-                            left.checked_sub(right).ok_or_else(overflow)
+                            i128::from(left) - i128::from(right)
                         })
                     })
                 })
                 .collect()
         })
-        .collect::<Result<_>>()?;
-    let basis = relations(&rows, pairs.len() * N * k)?;
-    Ok(basis
+        .collect();
+    relations_wide(&rows, pairs.len() * N * k)
         .iter()
         .map(|x| {
             (0..k)
-                .map(|s| std::array::from_fn(|l| x[l * k + s]))
+                .map(|s| (0..N).map(|l| x[l * k + s].clone()).collect())
                 .collect()
-        })
-        .collect())
-}
-
-/// t₁·X₁ + t₂·X₂, exactly.
-fn combination<const N: usize>(x: &[Columns<N>], t: (i64, i64)) -> Result<Columns<N>> {
-    x[0].iter()
-        .zip(&x[1])
-        .map(|(a, b)| {
-            let mut col = [0_i64; N];
-            for ((c, &p), &q) in col.iter_mut().zip(a).zip(b) {
-                *c =
-                    t.0.checked_mul(p)
-                        .and_then(|p| t.1.checked_mul(q).and_then(|q| p.checked_add(q)))
-                        .ok_or_else(overflow)?;
-            }
-            Ok(col)
         })
         .collect()
 }
 
-/// The columns of least |det Q| of a part whose solutions have the basis `x`, the other parts'
-/// columns `others` fixed (`None` at this part).
-///
-/// # Panics
-///
-/// Where the solutions are of dimension other than 1 and 2, or of dimension 2 on a part of more
-/// than two vectors, or the index is no definite form: no constituent of a point group in at most
-/// three dimensions has such solutions.
-fn least<const N: usize>(
-    parts: &[Part],
-    at: usize,
-    others: &[Option<&Columns<N>>],
-    x: &[Columns<N>],
-) -> Result<Vec<Columns<N>>> {
-    match x.len() {
-        1 => Ok(vec![x[0].clone(), negated(&x[0])?]),
-        2 => {
-            // The solutions with short entries first, so that the values of the index stay small.
-            let flat = |c: &Columns<N>| -> Vec<i64> { c.iter().flatten().copied().collect() };
-            let (u, v) = lagrange(&flat(&x[0]), &flat(&x[1]))?;
-            let columns = |f: &[i64]| -> Columns<N> { f.chunks(N).map(to_vector).collect() };
-            let x = &[columns(&u), columns(&v)][..];
-            assert_eq!(
-                parts[at].columns.len(),
-                2,
-                "a constituent whose commutant is an imaginary quadratic field has dimension 2"
-            );
-            // The index as a function of the coefficients t: |det Q|, a definite quadratic form.
-            let index = |t: (i64, i64)| -> Result<i128> {
-                let mine = combination(x, t)?;
-                let columns: Vec<&Columns<N>> = others.iter().map(|o| o.unwrap_or(&mine)).collect();
-                Ok(i128::from(assembled(parts, &columns).det()?).abs())
-            };
-            let add = |u: (i64, i64), v: (i64, i64), m: i64| -> Result<(i64, i64)> {
-                let f = |a: i64, b: i64| {
-                    m.checked_mul(b)
-                        .and_then(|b| a.checked_add(b))
-                        .ok_or_else(overflow)
-                };
-                Ok((f(u.0, v.0)?, f(u.1, v.1)?))
-            };
-            // Lagrange's reduction: v less u times the nearest integer to B(u, v)/f(u).
-            let (mut u, mut v) = ((1, 0), (0, 1));
-            loop {
-                if index(v)? < index(u)? {
-                    std::mem::swap(&mut u, &mut v);
-                }
-                let a = index(u)?;
-                let twice = index(add(u, v, 1)?)? - a - index(v)?;
-                // The nearest integer to twice/(2a), a > 0.
-                let mu = (twice + a).div_euclid(2 * a);
-                if mu == 0 {
-                    break;
-                }
-                let mu = i64::try_from(mu).map_err(|_| overflow())?;
-                v = add(v, u, mu.checked_neg().ok_or_else(overflow)?)?;
-            }
-            let a = index(u)?;
-            let twice = index(add(u, v, 1)?)? - a - index(v)?;
-            assert!(
-                4 * a * index(v)? > twice * twice,
-                "the index on an irreducible constituent is a definite form (Schur's lemma)"
-            );
-            // The least vectors of a reduced definite form are among ±u, ±v, ±(u ± v).
-            let mut found = Vec::new();
-            for (p, q) in [
-                (1, 0),
-                (-1, 0),
-                (0, 1),
-                (0, -1),
-                (1, 1),
-                (-1, -1),
-                (1, -1),
-                (-1, 1),
-            ] {
-                let t = add(add((0, 0), u, p)?, v, q)?;
-                if index(t)? == a {
-                    found.push(combination(x, t)?);
-                }
-            }
-            Ok(found)
+/// The Gram matrix of vectors, the scalar products of each two.
+fn gram(vectors: &[Column]) -> Vec<Vec<BigFraction>> {
+    vectors
+        .iter()
+        .map(|x| {
+            vectors
+                .iter()
+                .map(|y| {
+                    let p = x
+                        .iter()
+                        .zip(y)
+                        .fold(BigInt::from_i64(0), |s, (a, b)| s.add(&a.mul(b)));
+                    BigFraction::integer(&p)
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// The scalar products of `vectors` with `x`.
+fn products(vectors: &[Column], x: &Column) -> Vec<BigFraction> {
+    vectors
+        .iter()
+        .map(|v| {
+            let p = v
+                .iter()
+                .zip(x)
+                .fold(BigInt::from_i64(0), |s, (a, b)| s.add(&a.mul(b)));
+            BigFraction::integer(&p)
+        })
+        .collect()
+}
+
+/// A lattice vector with its coordinates in a basis of the lattice.
+#[derive(Clone)]
+struct Member {
+    vector: Column,
+    coordinates: Vec<BigInt>,
+}
+
+impl Member {
+    /// The sum of the member and Σ cₖ·mₖ of `members`.
+    fn plus(&self, coefficients: &[BigInt], members: &[Member]) -> Member {
+        let add = |x: &[BigInt], terms: Vec<&Vec<BigInt>>| -> Vec<BigInt> {
+            x.iter()
+                .enumerate()
+                .map(|(i, a)| {
+                    coefficients
+                        .iter()
+                        .zip(&terms)
+                        .fold(a.clone(), |s, (c, t)| s.add(&c.mul(&t[i])))
+                })
+                .collect()
+        };
+        Member {
+            vector: add(&self.vector, members.iter().map(|m| &m.vector).collect()),
+            coordinates: add(
+                &self.coordinates,
+                members.iter().map(|m| &m.coordinates).collect(),
+            ),
         }
-        _ => panic!(
-            "the solutions on an irreducible constituent of a point group in at most three \
-             dimensions form ℚ, ℚ(i) or ℚ(ω)"
-        ),
+    }
+
+    fn norm(&self) -> BigFraction {
+        BigFraction::integer(
+            &self
+                .vector
+                .iter()
+                .fold(BigInt::from_i64(0), |s, x| s.add(&x.mul(x))),
+        )
     }
 }
 
-/// The candidate of an isomorphism: the choices of each part and the least index.
-fn candidate<const N: usize>(
-    parts: &[Part],
-    default: &Table<N>,
-    generators: &[usize],
-    caller: &Table<N>,
-    map: Vec<usize>,
-) -> Result<Candidate<N>> {
-    let pairs: Vec<(&Matrix<i64, N>, &Matrix<i64, N>)> = generators
-        .iter()
-        .map(|&g| (&default.matrices[g], &caller.matrices[map[g]]))
+/// The span of the columns chosen: their members and the Gram matrix of their vectors.
+struct Chosen<'a, const N: usize> {
+    members: &'a [Member],
+    vectors: Vec<Column>,
+    gram: Vec<Vec<BigFraction>>,
+}
+
+impl<'a, const N: usize> Chosen<'a, N> {
+    fn new(members: &'a [Member]) -> Self {
+        let vectors: Vec<Column> = members.iter().map(|m| m.vector.clone()).collect();
+        let gram = gram(&vectors);
+        Self {
+            members,
+            vectors,
+            gram,
+        }
+    }
+
+    /// The real coefficients of the projection of x onto the span.
+    fn coefficients(&self, x: &Column) -> Vec<BigFraction> {
+        if self.vectors.is_empty() {
+            return Vec::new();
+        }
+        solve::<N>(&self.gram, &products(&self.vectors, x))
+            .expect("independent vectors have a regular Gram matrix")
+    }
+
+    /// The member less the nearest integer combination of the chosen ones to its projection.
+    fn reduced(&self, member: &Member) -> Member {
+        let t: Vec<BigInt> = self
+            .coefficients(&member.vector)
+            .iter()
+            .map(|c| nearest_integer(c).neg())
+            .collect();
+        member.plus(&t, self.members)
+    }
+
+    /// The Gram matrix of the projections of the members normal to the span.
+    fn normal_gram(&self, members: &[Member]) -> Vec<Vec<BigFraction>> {
+        let vectors: Vec<Column> = members.iter().map(|m| m.vector.clone()).collect();
+        let t: Vec<Vec<BigFraction>> = vectors.iter().map(|v| self.coefficients(v)).collect();
+        gram(&vectors)
+            .iter()
+            .enumerate()
+            .map(|(i, row)| {
+                row.iter()
+                    .enumerate()
+                    .map(|(j, g)| {
+                        g.sub(&dot(&t[i], &products(&self.vectors, &vectors[j])))
+                            .lowest()
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+
+    /// The members of the coset of the span through p nearest to the origin.
+    fn nearest(&self, p: &Member) -> Vec<Member> {
+        let centre: Vec<BigFraction> = self
+            .coefficients(&p.vector)
+            .iter()
+            .map(|t| integer(0).sub(t).lowest())
+            .collect();
+        let form = Quadratic::new(self.gram.clone(), centre);
+        let bound = form.excess(&form.rounded());
+        form.within(&bound)
+            .iter()
+            .map(|s| p.plus(s, self.members))
+            .collect()
+    }
+}
+
+/// The lattice vector that comes first in the order of columns among those that extend `chosen`
+/// to a basis of the lattice with the basis `reduced`, the last to a basis of determinant `sign`
+/// in its coordinates.
+///
+/// The vectors are taken in the cosets of the span of `chosen`, as those of a completion of
+/// `chosen` to a basis, its further vectors reduced in their projection normal to `chosen` and then
+/// by `chosen`. One of them extends `chosen`, so that the vector sought is no longer than the
+/// shortest; the cosets whose projection is within that bound are enumerated in the projection,
+/// and of each the vectors nearest to the origin, so that a short vector of `chosen` does not make
+/// the count grow with the bound.
+fn next_column<const N: usize>(reduced: &[Column], chosen: &[Member], sign: &BigInt) -> Member {
+    let (rank, m) = (reduced.len(), chosen.len());
+    let span = Chosen::<N>::new(chosen);
+    let coordinates: Vec<Vec<BigInt>> = chosen.iter().map(|c| c.coordinates.clone()).collect();
+    let zero = Member {
+        vector: vec![BigInt::from_i64(0); N],
+        coordinates: vec![BigInt::from_i64(0); rank],
+    };
+    let reduced_members: Vec<Member> = (0..rank)
+        .map(|i| Member {
+            vector: reduced[i].clone(),
+            coordinates: (0..rank)
+                .map(|j| BigInt::from_i64(i64::from(i == j)))
+                .collect(),
+        })
         .collect();
-    let images: Vec<&Matrix<i64, N>> = pairs.iter().map(|&(_, c)| c).collect();
-    // A first choice of each part, and the solutions of the larger blocks.
-    let mut first: Vec<Columns<N>> = Vec::new();
-    let mut solutions: Vec<Option<Vec<Columns<N>>>> = Vec::new();
-    let mut choices: Vec<Option<Choices<N>>> = Vec::new();
+    let further: Vec<Member> = completed(&coordinates, rank)[m..]
+        .iter()
+        .map(|z| span.reduced(&zero.plus(z, &reduced_members)))
+        .collect();
+    let (u, _) = reduced_basis(&span.normal_gram(&further));
+    let further: Vec<Member> = u
+        .iter()
+        .map(|row| span.reduced(&zero.plus(row, &further)))
+        .collect();
+    let bound = further
+        .iter()
+        .map(Member::norm)
+        .min_by(BigFraction::cmp_value)
+        .expect("a completion of fewer vectors than the rank has further vectors");
+    let mut found: Vec<Member> = Vec::new();
+    for y in Quadratic::new(span.normal_gram(&further), vec![integer(0); rank - m]).within(&bound) {
+        let p = zero.plus(&y, &further);
+        let extends = if m + 1 == rank {
+            let rows: Vec<Vec<BigInt>> = coordinates
+                .iter()
+                .cloned()
+                .chain([p.coordinates.clone()])
+                .collect();
+            determinant(&rows) == *sign
+        } else {
+            y.iter().fold(BigInt::from_i64(0), |g, c| g.gcd(c)) == BigInt::from_i64(1)
+        };
+        if extends {
+            found.extend(span.nearest(&p));
+        }
+    }
+    found
+        .into_iter()
+        .min_by(|a, b| column_order(&a.vector, &b.vector))
+        .expect("the shortest further vector, or its negative, extends the chosen ones")
+}
+
+/// The basis of the lattice with the basis `basis` whose vectors, one after another, are each the
+/// least in the order of columns of those that extend the vectors before it to a basis, the last
+/// to a basis of determinant `sign` (±1) in the coordinates of a reduced basis.
+fn least_basis<const N: usize>(basis: &[Column], sign: i64) -> Choice {
+    let (u, _) = reduced_basis(&gram(basis));
+    let reduced: Vec<Column> = u.iter().map(|row| combination(row, basis)).collect();
+    let sign = BigInt::from_i64(sign);
+    let mut chosen: Vec<Member> = Vec::new();
+    while chosen.len() < reduced.len() {
+        let next = next_column::<N>(&reduced, &chosen, &sign);
+        chosen.push(next);
+    }
+    chosen.into_iter().map(|m| m.vector).collect()
+}
+
+/// The solutions of least index of the block `at`, whose integer solutions have the basis `x`, the
+/// other parts at `others`.
+///
+/// # Panics
+///
+/// Where the solutions are of dimension 2 on a block of other than two vectors, or the index is
+/// no definite form: no constituent of a point group in at most three dimensions has such
+/// solutions.
+fn least_solutions<const N: usize>(
+    parts: &[Part],
+    at: usize,
+    others: &[&Choice],
+    x: &[Choice],
+) -> Vec<Choice> {
+    let d = x.len();
+    assert!(
+        d == 1 || parts[at].columns.len() == 2,
+        "the solutions on an irreducible constituent of a point group in at most three dimensions \
+         form ℚ, or ℚ(i) or ℚ(ω) on a constituent of dimension 2"
+    );
+    let solution = |t: &[BigInt]| -> Choice {
+        (0..parts[at].columns.len())
+            .map(|s| {
+                let columns: Vec<Column> = x.iter().map(|c| c[s].clone()).collect();
+                combination(t, &columns)
+            })
+            .collect()
+    };
+    // The index |det Q| as a function of the coefficients t: in dimension 2 a definite quadratic
+    // form; in dimension 1 it rises with |t|.
+    let index = |t: &[BigInt]| -> BigInt {
+        let mine = solution(t);
+        let choices: Vec<&Choice> = others
+            .iter()
+            .enumerate()
+            .map(|(i, &c)| if i == at { &mine } else { c })
+            .collect();
+        determinant(&assembled::<N>(parts, &choices)).abs()
+    };
+    let unit = |i: usize| -> Vec<BigInt> {
+        (0..d)
+            .map(|j| BigInt::from_i64(i64::from(i == j)))
+            .collect()
+    };
+    let sum = |a: &[BigInt], b: &[BigInt]| -> Vec<BigInt> {
+        a.iter().zip(b).map(|(p, q)| p.add(q)).collect()
+    };
+    let half = integer(1).div(&integer(2)).expect("2 is not zero");
+    let form: Vec<Vec<BigFraction>> = (0..d)
+        .map(|i| {
+            (0..d)
+                .map(|j| {
+                    let (ei, ej) = (unit(i), unit(j));
+                    if i == j {
+                        BigFraction::integer(&index(&ei))
+                    } else {
+                        let twice = index(&sum(&ei, &ej)).sub(&index(&ei)).sub(&index(&ej));
+                        BigFraction::integer(&twice).mul(&half)
+                    }
+                })
+                .collect()
+        })
+        .collect();
+    assert!(
+        decomposition(&form)
+            .0
+            .iter()
+            .all(|p| p.cmp_value(&integer(0)) == Ordering::Greater),
+        "the index on an irreducible constituent is a definite form (Schur's lemma)"
+    );
+    let (u, g) = reduced_basis(&form);
+    let bound = g
+        .iter()
+        .enumerate()
+        .map(|(i, row)| row[i].clone())
+        .min_by(BigFraction::cmp_value)
+        .expect("a block has solutions");
+    let candidates: Vec<(BigInt, Vec<BigInt>)> = Quadratic::new(g, vec![integer(0); d])
+        .within(&bound)
+        .into_iter()
+        .filter(|z| z.iter().any(|c| !c.is_zero()))
+        .map(|z| {
+            let t = combination(&z, &u);
+            (index(&t), t)
+        })
+        .collect();
+    let least = candidates
+        .iter()
+        .map(|(i, _)| i.clone())
+        .min()
+        .expect("the bound is a value of the form");
+    candidates
+        .iter()
+        .filter(|(i, _)| *i == least)
+        .map(|(_, t)| solution(t))
+        .collect()
+}
+
+/// The choices of each part for an isomorphism, its generators paired with their images: for a part
+/// of single vectors its least basis of each orientation, for a larger block its solutions of least
+/// index.
+fn choices<const N: usize>(
+    parts: &[Part],
+    pairs: &[(Matrix<i64, N>, Matrix<i64, N>)],
+) -> Vec<Vec<Choice>> {
+    let images: Vec<Matrix<i64, N>> = pairs.iter().map(|&(_, c)| c).collect();
+    let mut choices: Vec<Vec<Choice>> = Vec::new();
+    let mut solutions: Vec<Option<Vec<Choice>>> = Vec::new();
     for part in parts {
         if let Some(signs) = &part.signs {
-            let (basis, pivots) = eigenlattice(&images, signs)?;
+            let basis = eigenlattice(&images, signs);
             assert_eq!(
                 basis.len(),
                 part.columns.len(),
                 "corresponding constituents of equivalent representations have one dimension"
             );
+            choices.push(vec![
+                least_basis::<N>(&basis, 1),
+                least_basis::<N>(&basis, -1),
+            ]);
             solutions.push(None);
-            if let [b] = basis[..] {
-                // A lattice of rank 1 has the bases ±b.
-                first.push(vec![b]);
-                choices.push(Some(Choices::Least(vec![vec![b], negated(&[b])?])));
-            } else {
-                let reduced = reduced(&basis)?;
-                first.push(reduced.clone());
-                choices.push(Some(Choices::Bases {
-                    basis,
-                    pivots,
-                    reduced,
-                }));
-            }
         } else {
-            let x = intertwiners(&pairs, &part.columns)?;
-            first.push(
-                x.first().cloned().expect(
-                    "equivalent representations have a non-zero solution on each constituent",
-                ),
-            );
+            let x = intertwiners(pairs, &part.columns);
+            choices.push(vec![x.first().cloned().expect(
+                "equivalent representations have a non-zero solution on each constituent",
+            )]);
             solutions.push(Some(x));
-            choices.push(None);
         }
     }
-    let mut chosen = first.clone();
+    let first: Vec<Choice> = choices.iter().map(|c| c[0].clone()).collect();
+    let others: Vec<&Choice> = first.iter().collect();
     for (at, x) in solutions.iter().enumerate() {
-        let Some(x) = x else { continue };
-        let others: Vec<Option<&Columns<N>>> = first
-            .iter()
-            .enumerate()
-            .map(|(i, c)| (i != at).then_some(c))
-            .collect();
-        let least = least(parts, at, &others, x)?;
-        chosen[at].clone_from(&least[0]);
-        choices[at] = Some(Choices::Least(least));
+        if let Some(x) = x {
+            choices[at] = least_solutions::<N>(parts, at, &others, x);
+        }
     }
-    let columns: Vec<&Columns<N>> = chosen.iter().collect();
-    let index = assembled(parts, &columns).det()?.abs();
-    assert_ne!(
-        index, 0,
-        "a solution that is invertible on each constituent is invertible"
-    );
-    Ok(Candidate {
-        map,
-        choices: choices
-            .into_iter()
-            .map(|c| c.expect("every part has its choices"))
-            .collect(),
-        index,
-    })
+    choices
 }
 
-/// The columns negated.
-fn negated<const N: usize>(columns: &[[i64; N]]) -> Result<Columns<N>> {
-    columns
+/// The columns of the first Q of positive determinant of the choices, and |det Q|, the same for
+/// every choice; no Q where none has a positive determinant.
+fn first_of<const N: usize>(
+    parts: &[Part],
+    choices: &[Vec<Choice>],
+) -> (Option<Vec<Column>>, BigInt) {
+    let least: Vec<&Choice> = choices
         .iter()
         .map(|c| {
-            let mut n = [0_i64; N];
-            for (o, &v) in n.iter_mut().zip(c) {
-                *o = v.checked_neg().ok_or_else(overflow)?;
-            }
-            Ok(n)
+            c.iter()
+                .min_by(|a, b| columns_order(a, b))
+                .expect("every part has a choice")
         })
-        .collect()
-}
-
-/// A basis of the lattice of `basis` of short vectors: for two vectors, reduced by Lagrange's
-/// reduction (|u| ≤ |v| and |2u·v| ≤ u·u); a basis of another number is kept.
-fn reduced<const N: usize>(basis: &[[i64; N]]) -> Result<Columns<N>> {
-    let [u, v] = basis[..] else {
-        return Ok(basis.to_vec());
-    };
-    let (u, v) = lagrange(&u, &v)?;
-    Ok(vec![to_vector(&u), to_vector(&v)])
-}
-
-/// The basis (u, v) of a lattice of rank 2 reduced by Lagrange's reduction: |u| ≤ |v| and
-/// |2u·v| ≤ u·u, so that u is a shortest vector and the entries are small.
-fn lagrange(u: &[i64], v: &[i64]) -> Result<(Vec<i64>, Vec<i64>)> {
-    let dot = |a: &[i64], b: &[i64]| -> Result<i128> {
-        a.iter().zip(b).try_fold(0_i128, |s, (&x, &y)| {
-            i128::from(x)
-                .checked_mul(i128::from(y))
-                .and_then(|p| s.checked_add(p))
-                .ok_or_else(overflow)
-        })
-    };
-    let (mut u, mut v) = (u.to_vec(), v.to_vec());
-    loop {
-        if dot(&v, &v)? < dot(&u, &u)? {
-            std::mem::swap(&mut u, &mut v);
-        }
-        let (uu, uv) = (dot(&u, &u)?, dot(&u, &v)?);
-        // The nearest integer to u·v / u·u.
-        let twice = uv
-            .checked_mul(2)
-            .and_then(|x| x.checked_add(uu))
-            .ok_or_else(overflow)?;
-        let mu = twice.div_euclid(uu.checked_mul(2).ok_or_else(overflow)?);
-        if mu == 0 {
-            return Ok((u, v));
-        }
-        let mu = i64::try_from(mu).map_err(|_| overflow())?;
-        for (w, &x) in v.iter_mut().zip(&u) {
-            *w = mu
-                .checked_mul(x)
-                .and_then(|p| w.checked_sub(p))
-                .ok_or_else(overflow)?;
-        }
+        .collect();
+    let q = assembled::<N>(parts, &least);
+    let det = determinant(&q);
+    assert!(
+        !det.is_zero(),
+        "a solution that is invertible on each constituent is invertible"
+    );
+    let index = det.abs();
+    if !det.is_negative() {
+        return (Some(q), index);
     }
-}
-
-/// The primitive vectors of the lattice with the rows `basis` in row echelon form (positive pivots
-/// in the columns `pivots`) whose entries are at most `bound` in magnitude: those whose
-/// coefficients are coprime, the only ones a basis holds.
-fn within<const N: usize>(
-    basis: &[[i64; N]],
-    pivots: &[usize],
-    bound: i64,
-) -> Result<Vec<[i64; N]>> {
-    fn walk<const N: usize>(
-        basis: &[[i64; N]],
-        pivots: &[usize],
-        bound: i64,
-        (partial, divisor): ([i64; N], u128),
-        found: &mut Vec<[i64; N]>,
-    ) -> Result<()> {
-        let Some((row, rest)) = basis.split_first() else {
-            if divisor == 1
-                && partial
-                    .iter()
-                    .all(|x| x.unsigned_abs() <= bound.unsigned_abs())
+    // One part of the other orientation: the order compares column by column, so that a part at
+    // its least choice comes before it at any other.
+    let mut best: Option<Vec<Column>> = None;
+    for (p, part_choices) in choices.iter().enumerate() {
+        for choice in part_choices {
+            let mut picked = least.clone();
+            picked[p] = choice;
+            let q = assembled::<N>(parts, &picked);
+            if !determinant(&q).is_negative()
+                && best.as_ref().is_none_or(|b| columns_order(&q, b).is_lt())
             {
-                found.push(partial);
-            }
-            return Ok(());
-        };
-        // The entry at the pivot is partial + c·h, within ±bound; later rows are zero there.
-        let (p, h) = (pivots[0], i128::from(row[pivots[0]]));
-        let (b, x) = (i128::from(bound), i128::from(partial[p]));
-        let low = -(b + x).div_euclid(h);
-        let high = (b - x).div_euclid(h);
-        let (Ok(low), Ok(high)) = (i64::try_from(low), i64::try_from(high)) else {
-            return Err(overflow());
-        };
-        for c in low..=high {
-            let mut next = partial;
-            for (n, &r) in next.iter_mut().zip(row) {
-                *n = c
-                    .checked_mul(r)
-                    .and_then(|v| n.checked_add(v))
-                    .ok_or_else(overflow)?;
-            }
-            let divisor = gcd_u128(divisor, u128::from(c.unsigned_abs()));
-            walk(rest, &pivots[1..], bound, (next, divisor), found)?;
-        }
-        Ok(())
-    }
-    let mut found = Vec::new();
-    walk(basis, pivots, bound, ([0; N], 0), &mut found)?;
-    Ok(found)
-}
-
-/// The ordered tuples of `count` distinct vectors of `vectors`.
-fn tuples<const N: usize>(vectors: &[[i64; N]], count: usize) -> Vec<Columns<N>> {
-    let mut out: Vec<Columns<N>> = vec![Vec::new()];
-    for _ in 0..count {
-        let mut next = Vec::new();
-        for t in &out {
-            for v in vectors.iter().filter(|v| !t.contains(v)) {
-                let mut longer = t.clone();
-                longer.push(*v);
-                next.push(longer);
-            }
-        }
-        out = next;
-    }
-    out
-}
-
-fn largest<const N: usize>(columns: &Columns<N>) -> i64 {
-    columns
-        .iter()
-        .flatten()
-        .map(|x| x.unsigned_abs())
-        .max()
-        .map_or(0, |m| i64::try_from(m).unwrap_or(i64::MAX))
-}
-
-/// The first Q of determinant `least` among the choices of the candidates whose entries are at
-/// most `bound` in magnitude, by reading order, with the isomorphism of its candidate.
-fn first_within<'a, const N: usize>(
-    parts: &[Part],
-    candidates: &'a [Candidate<N>],
-    least: i64,
-    bound: i64,
-) -> Result<Option<(Matrix<i64, N>, &'a [usize])>> {
-    let mut best: Option<(Matrix<i64, N>, &[usize])> = None;
-    for c in candidates {
-        // The choices of each part within the bound.
-        let mut per_part: Vec<Vec<Columns<N>>> = Vec::new();
-        for (part, choice) in parts.iter().zip(&c.choices) {
-            per_part.push(match choice {
-                Choices::Bases { basis, pivots, .. } => {
-                    tuples(&within(basis, pivots, bound)?, part.columns.len())
-                }
-                Choices::Least(columns) => columns
-                    .iter()
-                    .filter(|x| largest(x) <= bound)
-                    .cloned()
-                    .collect(),
-            });
-        }
-        if per_part.iter().any(Vec::is_empty) {
-            continue;
-        }
-        let mut pick = vec![0_usize; parts.len()];
-        loop {
-            let columns: Vec<&Columns<N>> = pick
-                .iter()
-                .zip(&per_part)
-                .map(|(&k, choices)| &choices[k])
-                .collect();
-            let q = assembled(parts, &columns);
-            if q.det()? == least && best.as_ref().is_none_or(|(b, _)| q.rows() < b.rows()) {
-                best = Some((q, &c.map));
-            }
-            let mut i = parts.len();
-            let done = loop {
-                if i == 0 {
-                    break true;
-                }
-                i -= 1;
-                pick[i] += 1;
-                if pick[i] < per_part[i].len() {
-                    break false;
-                }
-                pick[i] = 0;
-            };
-            if done {
-                break;
+                best = Some(q);
             }
         }
     }
-    Ok(best)
+    (best, index)
 }
 
 /// The matrix Q = P⁻¹ of the smallest cell of the form of the default setting in the caller's
-/// lattice, and for each of the caller's matrices `linear`, in order, the index of the matrix of
-/// the default setting, `default`, that P carries onto it: W′ = P⁻¹WP. `generators` are the
-/// generators of the default setting.
+/// lattice, with the shortest columns, and for each of the caller's operations `linear`, in order,
+/// the index of the operation of the default setting, `default`, that P carries onto it:
+/// W′ = P⁻¹WP. `generators` are the generators of the default setting.
 ///
 /// # Errors
 ///
-/// [`Error::Overflow`] where an entry of Q, or of a basis of the solutions it is chosen from, does
-/// not fit. Every value on the way is exact.
+/// [`Error::Overflow`] where an entry of Q does not fit. Every value on the way is exact.
 ///
 /// # Panics
 ///
-/// Where the caller's matrices are no group of the point group of `default`, a fault of the crate.
+/// Where the caller's operations are no group of the point group of `default`, a fault of the
+/// crate.
 pub(super) fn smallest_cell<const N: usize>(
-    default: &[Matrix<i64, N>],
-    generators: &[Matrix<i64, N>],
-    linear: &[Matrix<i64, N>],
+    default: &[PointOp<N>],
+    generators: &[PointOp<N>],
+    linear: &[PointOp<N>],
 ) -> Result<(Matrix<i64, N>, Box<[usize]>)> {
-    let position = |set: &[Matrix<i64, N>], m: &Matrix<i64, N>| set.iter().position(|x| x == m);
-    // The identity where it carries the default setting onto the caller's matrices.
+    let position = |set: &[PointOp<N>], w: &PointOp<N>| {
+        set.iter().position(|x| x.linear_part() == w.linear_part())
+    };
+    // The identity where it carries the default setting onto the caller's operations.
     if default.len() == linear.len() && linear.iter().all(|w| position(default, w).is_some()) {
         let correspondence = linear
             .iter()
@@ -744,55 +770,58 @@ pub(super) fn smallest_cell<const N: usize>(
             .collect();
         return Ok((Matrix::identity(), correspondence));
     }
-    let parts = parts(generators);
-    let table = Table::of(default);
-    let caller = Table::of(linear);
-    let generators: Vec<usize> = generators
+    let default_group = group_of(default)?;
+    let caller = group_of(linear)?;
+    let matrices: Vec<Matrix<i64, N>> = generators.iter().map(|g| *g.linear_part()).collect();
+    let parts = parts(&matrices);
+    let generators: Vec<u16> = generators
         .iter()
-        .map(|g| position(default, g).expect("a generator is an operation of its setting"))
-        .collect();
-    let mut candidates = Vec::new();
-    for map in isomorphisms(&table, &generators, &caller) {
-        candidates.push(candidate(&parts, &table, &generators, &caller, map)?);
-    }
-    let least =
-        candidates.iter().map(|c| c.index).min().expect(
-            "a group of a point group is the image of an isomorphism of its default setting",
-        );
-    candidates.retain(|c| c.index == least);
-    // A bound on the entries within which every candidate has its first choices.
-    let high = candidates
-        .iter()
-        .flat_map(|c| &c.choices)
-        .map(|choice| match choice {
-            Choices::Bases { reduced, .. } => largest(reduced),
-            Choices::Least(columns) => columns.iter().map(largest).max().unwrap_or(0),
+        .map(|g| {
+            default_group
+                .find(g)
+                .ok()
+                .flatten()
+                .expect("a generator is an operation of its setting")
         })
-        .max()
-        .unwrap_or(1)
-        .max(1);
-    let within_bound = |bound: i64| first_within(&parts, &candidates, least, bound);
-    // The least bound with a choice, by bisection: the choices within a bound are among those
-    // within every larger one, and `high` has one.
-    let (mut low, mut high) = (1, high);
-    assert!(
-        within_bound(high)?.is_some(),
-        "with each Q of the least index the candidates hold one of the other sign and the same \
-         entries up to their order and signs: −Q in odd dimension, and in the plane Q times a \
-         reflection, a signed permutation, that normalises the default setting"
-    );
-    while low < high {
-        let middle = low + (high - low) / 2;
-        if within_bound(middle)?.is_some() {
-            high = middle;
-        } else {
-            low = middle + 1;
+        .collect();
+    let mut candidates: Vec<(Option<Vec<Column>>, BigInt, Vec<u16>)> = Vec::new();
+    for map in isomorphisms(&default_group, &generators, &caller)? {
+        let pairs: Vec<(Matrix<i64, N>, Matrix<i64, N>)> = generators
+            .iter()
+            .map(|&g| {
+                (
+                    *default_group.elements()[usize::from(g)].linear_part(),
+                    *caller.elements()[usize::from(map[usize::from(g)])].linear_part(),
+                )
+            })
+            .collect();
+        let (q, index) = first_of::<N>(&parts, &choices(&parts, &pairs));
+        candidates.push((q, index, map));
+    }
+    let least = candidates
+        .iter()
+        .map(|(_, index, _)| index.clone())
+        .min()
+        .expect("a group of a point group is the image of an isomorphism of its default setting");
+    let (q, map) = candidates
+        .into_iter()
+        .filter_map(|(q, index, map)| q.filter(|_| index == least).map(|q| (q, map)))
+        .min_by(|a, b| columns_order(&a.0, &b.0))
+        .expect(
+            "with each Q of the least index the isomorphisms hold one of the other sign: −Q in odd \
+             dimension, and in the plane Q times a reflection that normalises the default setting",
+        );
+    let mut entries = [[0_i64; N]; N];
+    for (j, column) in q.iter().enumerate() {
+        for (row, x) in entries.iter_mut().zip(column) {
+            row[j] = x.to_i64().ok_or(Error::Overflow {
+                operation: "change of basis of a point group",
+            })?;
         }
     }
-    let (q, map) = within_bound(low)?.expect("the least bound has a choice");
     let mut correspondence = vec![0_usize; linear.len()];
     for (d, &c) in map.iter().enumerate() {
-        correspondence[c] = d;
+        correspondence[usize::from(c)] = d;
     }
-    Ok((q, correspondence.into()))
+    Ok((Matrix::new(entries), correspondence.into()))
 }

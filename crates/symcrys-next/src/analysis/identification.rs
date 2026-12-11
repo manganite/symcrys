@@ -165,34 +165,28 @@ where
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] where an entry of the change, of its inverse or of a basis of the
-    /// solutions it is chosen from does not fit. Every value on the way is exact.
+    /// [`Error::Overflow`] where an entry of the change or of its inverse does not fit. Every
+    /// value on the way is exact.
     ///
     /// # Panics
     ///
     /// Where the linear parts are no group of the family, a fault of the crate.
     pub fn point_group(&self) -> Result<Identified<<NonMagnetic as PointGroups<N>>::Key, N>> {
         let key = self.point_group_key();
-        let linear: Vec<Matrix<i64, N>> = self
-            .point_group_map()
-            .operations()
-            .iter()
-            .map(|op| *op.linear_part())
-            .collect();
+        let map = self.point_group_map();
+        let linear = map.operations();
         let default = Operations::settings_of(key)[0];
-        let matrices = |ops: &[PointOp<N>]| -> Vec<Matrix<i64, N>> {
-            ops.iter().map(|op| *op.linear_part()).collect()
-        };
         let (q, correspondence) = smallest_cell(
-            &matrices(default.operations()),
-            &matrices(Operations::generators_of(default)),
-            &linear,
+            default.operations(),
+            Operations::generators_of(default),
+            linear,
         )?;
         let change = CoordinateChange::of_basis(q.inverse()?)?;
+        let matrices: Vec<Matrix<i64, N>> = linear.iter().map(|op| *op.linear_part()).collect();
         let setting = Operations::settings_of(key)
             .iter()
             .copied()
-            .find(|&s| same_set(s.operations().iter().map(PointOp::linear_part), &linear));
+            .find(|&s| same_set(s.operations().iter().map(PointOp::linear_part), &matrices));
         Ok(Identified {
             key,
             setting,

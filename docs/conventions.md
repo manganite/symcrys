@@ -465,8 +465,10 @@ basis it is given in, the order of its faces and the convention data) its catalo
   Q = P⁻¹ are the basis vectors of the default setting in the caller's basis, lattice vectors,
   so that Q is an integer matrix, and det Q > 0, so that the handedness is kept. P is the
   identity where the linear parts are those of the default setting; else Q has the least
-  determinant, the number of lattice points in the cell, then the least largest entry, then
-  comes first in reading order (−1 < 0 < 1). So a group in a primitive basis of a centred lattice
+  determinant, the number of lattice points in the cell, and of those its columns, one after
+  another, are each the shortest (the least sum of the squares of its entries), then the first in
+  reading order with 1 before 0 before −1: `m` in the basis (a, 10a + b, c) has Q with the
+  columns (1, 0, 0), (10, 1, 0), (0, 0, 1). So a group in a primitive basis of a centred lattice
   has the conventional cell of ITA Table 1.5.1.1 (pp. 77–80): 2 lattice points for I, C, A and B,
   3 for R in hexagonal axes, 4 for F; and `31m` in the plane or in space, whose default setting
   is `3m1`, the triple hexagonal cell H (Table 1.5.1.1, rows 25 to 27). Such a P exists for every

@@ -698,10 +698,27 @@ fn every_point_group_of_every_dimension_is_found_in_each_setting_and_another_bas
     );
 }
 
+/// The key of the order of the columns of Q: each column, one after another, by the sum of the
+/// squares of its entries, then in reading order with 1 before 0 before −1.
+fn column_key<const N: usize>(q: &Matrix<i64, N>) -> Vec<(i64, Vec<i64>)> {
+    (0..N)
+        .map(|j| {
+            let column: Vec<i64> = q.rows().iter().map(|row| row[j]).collect();
+            (
+                column.iter().map(|x| x * x).sum(),
+                column.iter().map(|x| -x).collect(),
+            )
+        })
+        .collect()
+}
+
+/// A matrix with its determinant and the key of the order of its columns.
+type Keyed<const N: usize> = (i64, Vec<(i64, Vec<i64>)>, Matrix<i64, N>);
+
 /// The least change found by trying every matrix Q with entries in [−bound, bound]: the identity
 /// where the matrices are those of the default setting, else the first of those of positive
-/// determinant with Q·W·Q⁻¹ among `linear` for each W of `default`, by
-/// determinant, then largest entry, then reading order.
+/// determinant with Q·W·Q⁻¹ among `linear` for each W of `default`, by determinant, then by the
+/// order of its columns.
 fn least_by_trial<const N: usize>(
     default: &[Matrix<i64, N>],
     linear: &[Matrix<i64, N>],
@@ -712,7 +729,7 @@ fn least_by_trial<const N: usize>(
         return Some(Matrix::identity());
     }
     let width = usize::try_from(2 * bound + 1).unwrap();
-    let mut best: Option<(i64, i64, Matrix<i64, N>)> = None;
+    let mut best: Option<Keyed<N>> = None;
     for k in 0..width.pow(u32::try_from(N * N).unwrap()) {
         let mut digits = k;
         let mut entries = [[0_i64; N]; N];
@@ -732,12 +749,8 @@ fn least_by_trial<const N: usize>(
         if !carries {
             continue;
         }
-        let largest = entries.iter().flatten().map(|x| x.abs()).max().unwrap();
-        let key = (det, largest, q);
-        if best
-            .as_ref()
-            .is_none_or(|b| (key.0, key.1, key.2.rows()) < (b.0, b.1, b.2.rows()))
-        {
+        let key = (det, column_key(&q), q);
+        if best.as_ref().is_none_or(|b| (key.0, &key.1) < (b.0, &b.1)) {
             best = Some(key);
         }
     }
@@ -745,9 +758,9 @@ fn least_by_trial<const N: usize>(
 }
 
 /// For each setting of a family in each of the bases `bases` (those whose matrices are integers),
-/// the change found is that of the least cell, then the least largest entry, then the first in
-/// reading order, among all matrices Q with entries within `bound`; where its own entries exceed
-/// the bound, no matrix within it has a smaller cell.
+/// the change found is that of the least cell, then of the shortest columns, then the first in
+/// reading order, among all matrices Q with entries within `bound`: where its own entries are
+/// within the bound it is the change the trial finds, and else it comes before it.
 ///
 /// # Panics
 ///
@@ -782,13 +795,17 @@ where
                 let q = found.change().inverse_linear_part().to_integer().unwrap();
                 let trial = least_by_trial(&default, &linear, bound);
                 let largest = q.rows().iter().flatten().map(|x| x.abs()).max().unwrap();
+                let at = format!("{key:?} {} {basis:?}", setting.index());
                 if largest <= bound {
-                    assert_eq!(Some(q), trial, "{key:?} {} {basis:?}", setting.index());
+                    assert_eq!(Some(q), trial, "{at}");
                 } else if let Some(trial) = trial {
+                    let (det, trial_det) = (q.det().unwrap(), trial.det().unwrap());
                     assert!(
-                        q.det().unwrap() <= trial.det().unwrap(),
-                        "{key:?} {}",
-                        setting.index()
+                        det < trial_det
+                            || (det == trial_det
+                                && *found.change() != CoordinateChange::identity()
+                                && column_key(&q) < column_key(&trial)),
+                        "{at}: {q:?} after {trial:?}"
                     );
                 }
                 compared += 1;
@@ -799,7 +816,7 @@ where
 }
 
 #[test]
-fn the_change_of_a_point_group_is_the_least_cell_then_the_least_entries_then_the_first() {
+fn the_change_of_a_point_group_is_the_least_cell_then_the_shortest_columns_then_the_first() {
     use crate::catalogue::{CrystalClass, LinePointGroup};
     let r = |n: i64, d: i64| Rational::new(n, d).unwrap();
     let z = Rational::ZERO;
@@ -884,4 +901,74 @@ fn the_rotations_of_the_plane_in_a_basis_of_large_entries_have_a_cell_of_one_lat
         let q = found.change().inverse_linear_part();
         assert_eq!(q.det(), Ok(Rational::ONE), "{group:?}");
     }
+}
+
+#[test]
+fn a_monoclinic_class_in_a_skewed_basis_has_the_cell_of_the_lattice_vectors_it_skews() {
+    use crate::catalogue::CrystalClass;
+    // m, 2 and 2/m in the basis (a, k·a + b, c) of their lattice: the vectors along the unique
+    // axis b and in the plane normal to it span the lattice, so that the cell has one lattice
+    // point, and of its bases Q with the columns (1, 0, 0), (k, 1, 0), (0, 0, 1) has the shortest
+    // columns, one after another.
+    for k in [10, 100, 1_000_000, 1 << 61] {
+        let q = Matrix::new([[1, k, 0], [0, 1, 0], [0, 0, 1]]);
+        let change = CoordinateChange::of_basis(q.inverse().unwrap()).unwrap();
+        for class in [CrystalClass::M, CrystalClass::_2, CrystalClass::_2OverM] {
+            let ops: Vec<AffineOp<3>> = class
+                .default_setting()
+                .operations()
+                .iter()
+                .map(|op| {
+                    let w = *op.transformed(&change).unwrap().linear_part();
+                    AffineOp::new(w, Vector::zero(), NonMagnetic).unwrap()
+                })
+                .collect();
+            let found = AffineGroup::new(&ops).unwrap().point_group().unwrap();
+            assert_eq!(found.key(), class);
+            assert_carried(&found, &ops);
+            assert_eq!(
+                found.change().inverse_linear_part().to_integer(),
+                Some(q),
+                "{class:?} {k}"
+            );
+        }
+    }
+}
+
+#[test]
+fn every_crystal_class_in_a_basis_of_large_entries_has_a_cell_of_one_lattice_point() {
+    use crate::catalogue::CrystalClass;
+    // A basis of the lattice ℤ³ with entries of 2·10⁹: the solutions of the linear systems and
+    // their reductions hold values far beyond an i64, and the change is exact.
+    let n: i64 = 2_000_000_000;
+    let bases = [
+        Matrix::new([[1, n, 0], [0, 1, 0], [0, 0, 1]]),
+        Matrix::new([[n, n + 1, 0], [n - 1, n, 0], [0, 0, 1]]),
+        Matrix::new([[1, 0, 0], [0, 1, 0], [n, n, 1]]),
+    ];
+    let mut compared = 0;
+    for basis in bases {
+        let change = CoordinateChange::of_basis(basis.to_rational().unwrap()).unwrap();
+        for &class in CrystalClass::ALL {
+            let Ok(ops) = class
+                .default_setting()
+                .operations()
+                .iter()
+                .map(|op| {
+                    let w = *op.transformed(&change)?.linear_part();
+                    AffineOp::new(w, Vector::zero(), NonMagnetic)
+                })
+                .collect::<crate::error::Result<Vec<_>>>()
+            else {
+                continue;
+            };
+            let found = AffineGroup::new(&ops).unwrap().point_group().unwrap();
+            assert_eq!(found.key(), class);
+            assert_carried(&found, &ops);
+            let q = found.change().inverse_linear_part();
+            assert_eq!(q.det(), Ok(Rational::ONE), "{class:?} {basis:?}");
+            compared += 1;
+        }
+    }
+    assert!(compared >= 64, "{compared}");
 }

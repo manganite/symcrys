@@ -18,6 +18,7 @@
 use std::cmp::Ordering;
 
 use super::exact;
+use super::reduction::determinant;
 use super::wide::BigInt;
 use crate::error::{Error, Result};
 
@@ -32,7 +33,7 @@ fn overflow() -> Error {
 /// The integers the form is computed in: `i128`, where `None` is a value that does not fit, and
 /// integers of any length, where every value fits.
 trait Integer: Sized {
-    fn of(v: i64) -> Self;
+    fn of(v: i128) -> Self;
     fn is_zero(&self) -> bool;
     fn is_negative(&self) -> bool;
     fn cmp_magnitude(&self, other: &Self) -> Ordering;
@@ -42,11 +43,12 @@ trait Integer: Sized {
     /// The Euclidean quotient by a non-zero `d`.
     fn quotient(&self, d: &Self) -> Option<Self>;
     fn to_i64(&self) -> Option<i64>;
+    fn wide(&self) -> BigInt;
 }
 
 impl Integer for i128 {
-    fn of(v: i64) -> Self {
-        i128::from(v)
+    fn of(v: i128) -> Self {
+        v
     }
     fn is_zero(&self) -> bool {
         *self == 0
@@ -69,11 +71,14 @@ impl Integer for i128 {
     fn to_i64(&self) -> Option<i64> {
         i64::try_from(*self).ok().filter(|&v| v != i64::MIN)
     }
+    fn wide(&self) -> BigInt {
+        BigInt::from_i128(*self)
+    }
 }
 
 impl Integer for BigInt {
-    fn of(v: i64) -> Self {
-        BigInt::from_i64(v)
+    fn of(v: i128) -> Self {
+        BigInt::from_i128(v)
     }
     fn is_zero(&self) -> bool {
         BigInt::is_zero(self)
@@ -95,6 +100,9 @@ impl Integer for BigInt {
     }
     fn to_i64(&self) -> Option<i64> {
         BigInt::to_i64(self)
+    }
+    fn wide(&self) -> BigInt {
+        self.clone()
     }
 }
 
@@ -162,6 +170,118 @@ pub(crate) fn relations(rows: &[Vec<i64>], columns: usize) -> Result<Vec<Vec<i64
         .collect())
 }
 
+/// The integer relations of the rows as [`relations`] gives them, for rows of entries up to the
+/// size of an `i128`, with entries of any length: nothing overflows.
+///
+/// # Panics
+///
+/// Where a row does not have `columns` entries, a fault of the caller in the crate.
+pub(crate) fn relations_wide(rows: &[Vec<i128>], columns: usize) -> Vec<Vec<BigInt>> {
+    let m = rows.len();
+    let augmented: Vec<Vec<i128>> = rows
+        .iter()
+        .enumerate()
+        .map(|(k, row)| {
+            assert_eq!(
+                row.len(),
+                columns,
+                "every row has the given number of columns"
+            );
+            row.iter()
+                .copied()
+                .chain((0..m).map(|i| i128::from(i == k)))
+                .collect()
+        })
+        .collect();
+    let (basis, pivots) = echelon::<i128>(of(&augmented), columns + m).map_or_else(
+        || {
+            let (b, p) = echelon::<BigInt>(of(&augmented), columns + m)
+                .expect("integers of any length do not overflow");
+            (wide(&b), p)
+        },
+        |(b, p)| (wide(&b), p),
+    );
+    basis
+        .into_iter()
+        .zip(pivots)
+        .filter(|&(_, p)| p >= columns)
+        .map(|(row, _)| row[columns..].to_vec())
+        .collect()
+}
+
+fn of<T: Integer>(rows: &[Vec<i128>]) -> Vec<Vec<T>> {
+    rows.iter()
+        .map(|row| row.iter().map(|&v| T::of(v)).collect())
+        .collect()
+}
+
+/// A basis of the integers of `rank` coordinates whose first vectors are `rows`, which extend to
+/// one: the rows of a unimodular matrix. With U·[Rᵀ | I] = [H | U] in Hermite normal form, H has
+/// the identity above zeros, as the rows extend to a basis, so that R·Uᵀ = [I | 0] and the rows
+/// of (U⁻¹)ᵀ, the cofactors of U times det U = ±1, are a basis that begins with R.
+///
+/// # Panics
+///
+/// Where the rows do not extend to a basis, or a row does not have `rank` entries, a fault of the
+/// caller in the crate.
+pub(crate) fn completed(rows: &[Vec<BigInt>], rank: usize) -> Vec<Vec<BigInt>> {
+    let m = rows.len();
+    let transposed: Vec<Vec<BigInt>> = (0..rank)
+        .map(|i| {
+            rows.iter()
+                .map(|r| r[i].clone())
+                .chain((0..rank).map(|j| BigInt::from_i64(i64::from(i == j))))
+                .collect()
+        })
+        .collect();
+    let (form, pivots) =
+        echelon::<BigInt>(transposed, m + rank).expect("integers of any length do not overflow");
+    assert!(
+        (0..m).all(|i| pivots[i] == i && form[i][i] == BigInt::from_i64(1)),
+        "the rows extend to a basis"
+    );
+    let u: Vec<Vec<BigInt>> = form.iter().map(|r| r[m..].to_vec()).collect();
+    let det = determinant(&u);
+    let basis: Vec<Vec<BigInt>> = (0..rank)
+        .map(|i| {
+            (0..rank)
+                .map(|j| {
+                    let minor: Vec<Vec<BigInt>> = u
+                        .iter()
+                        .enumerate()
+                        .filter(|&(k, _)| k != i)
+                        .map(|(_, r)| {
+                            r.iter()
+                                .enumerate()
+                                .filter(|&(l, _)| l != j)
+                                .map(|(_, x)| x.clone())
+                                .collect()
+                        })
+                        .collect();
+                    let cofactor = determinant(&minor).mul(&det);
+                    if (i + j) % 2 == 0 {
+                        cofactor
+                    } else {
+                        cofactor.neg()
+                    }
+                })
+                .collect()
+        })
+        .collect();
+    assert_eq!(
+        &basis[..m],
+        rows,
+        "the completed basis begins with the rows"
+    );
+    basis
+}
+
+fn wide<T: Integer>(rows: &[Vec<T>]) -> Vec<Vec<BigInt>> {
+    rows.iter()
+        .map(|r| r.iter().map(Integer::wide).collect())
+        .collect()
+}
+
 /// The Hermite normal form of the matrix whose rows are `rows`, each of `columns` entries.
 ///
 /// # Errors
@@ -187,10 +307,21 @@ pub(crate) fn hermite(rows: &[Vec<i64>], columns: usize) -> Result<Hermite> {
 /// The form computed in the integers `T`: `None` where a value on the way does not fit in them,
 /// [`Error::Overflow`] where an entry of the form does not fit in an `i64`.
 fn form<T: Integer>(rows: &[Vec<i64>], columns: usize) -> Option<Result<Hermite>> {
-    let mut m: Vec<Vec<T>> = rows
+    let rows: Vec<Vec<i128>> = rows
         .iter()
-        .map(|row| row.iter().map(|&v| T::of(v)).collect())
+        .map(|row| row.iter().map(|&v| i128::from(v)).collect())
         .collect();
+    let (basis, pivots) = echelon::<T>(of(&rows), columns)?;
+    let basis = basis
+        .iter()
+        .map(|r| r.iter().map(|v| v.to_i64().ok_or_else(overflow)).collect())
+        .collect::<Result<_>>();
+    Some(basis.map(|basis| Hermite { basis, pivots }))
+}
+
+/// The non-zero rows of the form computed in the integers `T`, and the columns of their pivots:
+/// `None` where a value on the way does not fit in them.
+fn echelon<T: Integer>(mut m: Vec<Vec<T>>, columns: usize) -> Option<(Vec<Vec<T>>, Vec<usize>)> {
     let mut pivots = Vec::new();
     let mut row = 0;
     for column in 0..columns {
@@ -237,11 +368,8 @@ fn form<T: Integer>(rows: &[Vec<i64>], columns: usize) -> Option<Result<Hermite>
         pivots.push(column);
         row += 1;
     }
-    let basis = m[..pivots.len()]
-        .iter()
-        .map(|r| r.iter().map(|v| v.to_i64().ok_or_else(overflow)).collect())
-        .collect::<Result<_>>();
-    Some(basis.map(|basis| Hermite { basis, pivots }))
+    m.truncate(pivots.len());
+    Some((m, pivots))
 }
 
 /// The vectors of a point group are small.

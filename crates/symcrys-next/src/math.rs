@@ -1,6 +1,6 @@
 //! Numbers, matrices and vectors: exact rationals, integer, rational and floating-point matrices
-//! and vectors of any small dimension, checked arithmetic, normal forms of integer matrices, and the
-//! validated tolerances of comparisons.
+//! and vectors of any small dimension, checked arithmetic, normal forms of integer matrices, the
+//! reduction of lattice bases, and the validated tolerances of comparisons.
 
 pub(crate) mod exact;
 mod float;
@@ -9,6 +9,7 @@ pub(crate) mod integer;
 pub(crate) mod matrix;
 pub(crate) mod normal_form;
 pub(crate) mod rational;
+pub(crate) mod reduction;
 pub(crate) mod root3;
 pub(crate) mod trig;
 pub(crate) mod wide;
