@@ -483,7 +483,7 @@ fn the_results_of_the_catalogue_are_written() {
                 .expect("a point");
             serde_json::to_value(&distances).expect("written");
             let caller = AffineGroup::new(setting.operations()).expect("a group");
-            serde_json::to_value(caller.point_group()).expect("written");
+            serde_json::to_value(caller.point_group().expect("identified")).expect("written");
             serde_json::to_value(caller.space_group().expect("identified")).expect("written");
             round_trip(
                 &caller

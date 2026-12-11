@@ -71,7 +71,7 @@ fn linear_parts(ops: &[AffineOp<2>]) -> Vec<[[i64; 2]; 2]> {
 /// and whether one of these also carries the translations of the group besides ℤ² onto the
 /// centring translations of that plane group (P·t modulo ℤ²).
 fn reached(caller: &AffineGroup<2>) -> (bool, bool) {
-    let point = caller.point_group().key();
+    let point = caller.point_group().unwrap().key();
     let own = linear_parts(caller.reduced_operations());
     let pure: Vec<Vector<Rational, 2>> = caller
         .reduced_operations()
@@ -287,7 +287,7 @@ proptest! {
             }
         };
         prop_assert_eq!(caller.reduced_operations().len(), ops.len());
-        prop_assert_eq!(caller.point_group().key(), group.default_setting().point_group().key());
+        prop_assert_eq!(caller.point_group().unwrap().key(), group.default_setting().point_group().key());
         let own = group.default_setting().site_symmetry(x).unwrap();
         match caller.site_symmetry(change.point(&x).unwrap()) {
             Ok(site) => {

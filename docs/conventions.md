@@ -459,6 +459,19 @@ basis it is given in, the order of its faces and the convention data) its catalo
   rotations of the plane, the groups of one dimension) has its setting in every orientation. The
   setting of operations in the basis of a lattice is the first setting of the catalogue whose
   matrices their linear parts are, and none where no setting has them, a rule of the crate.
+- **The change of basis** P of the point group of operations in the basis of a lattice ℤᴺ, with
+  P⁻¹WP their linear parts for the matrices W of the default setting, is that of the smallest
+  cell of the form of the default setting in their lattice, a rule of the crate: the columns of
+  Q = P⁻¹ are the basis vectors of the default setting in the caller's basis, lattice vectors,
+  so that Q is an integer matrix, and det Q > 0, so that the handedness is kept. P is the
+  identity where the linear parts are those of the default setting; else Q has the least
+  determinant, the number of lattice points in the cell, then the least largest entry, then
+  comes first in reading order (−1 < 0 < 1). So a group in a primitive basis of a centred lattice
+  has the conventional cell of ITA Table 1.5.1.1 (pp. 77–80): 2 lattice points for I, C, A and B,
+  3 for R in hexagonal axes, 4 for F; and `31m` in the plane or in space, whose default setting
+  is `3m1`, the triple hexagonal cell H (Table 1.5.1.1, rows 25 to 27). Such a P exists for every
+  group, since two rational representations of a finite group with one character are equivalent
+  over ℚ.
 - **The orientation** R of a caller's Cartesian group, with R·C·Rᵀ its operations for the
   operations C of the default setting, is found from axes, a rule of the crate: the axis of an
   operation W is the line that det(W)·W fixes where that has order 2 or more and fixes a line (in

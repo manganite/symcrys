@@ -369,7 +369,7 @@ fn a_group_in_a_basis_of_large_entries_with_another_origin_is_closed() {
         let caller = AffineGroup::new(&ops[1..]).unwrap();
         assert_eq!(caller.reduced_operations().len(), ops.len(), "{group:?}");
         assert_eq!(
-            caller.point_group().key(),
+            caller.point_group().unwrap().key(),
             group.default_setting().point_group().key()
         );
         let x = Vector::new([r(1, 5), r(2, 7)]);

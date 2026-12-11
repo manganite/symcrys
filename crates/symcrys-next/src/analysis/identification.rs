@@ -7,7 +7,7 @@
 use crate::analysis::elements::fixed::{Flat, Order};
 use crate::catalogue::affine_group::family::SpaceGroups;
 use crate::catalogue::point_group::family::PointGroups;
-use crate::catalogue::point_group::{signature, with_signature};
+use crate::catalogue::point_group::{same_set, signature, with_signature};
 use crate::catalogue::sealed::Operations;
 use crate::catalogue::{AffineGroupKey, CatalogueKey, PointGroupKey, Setting};
 use crate::error::{ConventionalDefect, Error, Result};
@@ -17,6 +17,7 @@ use crate::lattice::CoordinateChange;
 use crate::math::exact::{self, BigFraction};
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic, PointOp};
+use smallest_cell::smallest_cell;
 
 /// A group of the catalogue identified from a caller's operations in the basis of a lattice, with
 /// the change of coordinates that carries the default setting onto them. `N` is the dimension.
@@ -67,21 +68,23 @@ impl<K: AffineGroupKey, const N: usize> AffineIdentified<K, N> {
 }
 
 /// A point group of the catalogue identified from the linear parts of a caller's operations in the
-/// basis of a lattice, the operations of its [`PointGroupMap`](crate::PointGroupMap): the key, and
-/// the setting whose matrices they are, with the correspondence of the operations.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// basis of a lattice, the operations of its [`PointGroupMap`](crate::PointGroupMap), with the
+/// change of basis that carries the default setting onto them. `N` is the dimension.
+#[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(
     feature = "serde",
     serde(bound(serialize = "K: serde::Serialize, Setting<K>: serde::Serialize"))
 )]
 #[must_use]
-pub struct Identified<K: PointGroupKey> {
+pub struct Identified<K: PointGroupKey, const N: usize> {
     key: K,
-    setting: Option<(Setting<K>, Box<[usize]>)>,
+    setting: Option<Setting<K>>,
+    change: CoordinateChange<N>,
+    correspondence: Box<[usize]>,
 }
 
-impl<K: PointGroupKey> Identified<K> {
+impl<K: PointGroupKey, const N: usize> Identified<K, N> {
     /// The group.
     #[must_use]
     pub fn key(&self) -> K {
@@ -92,16 +95,26 @@ impl<K: PointGroupKey> Identified<K> {
     /// the group in another basis of the lattice (a mirror along a diagonal of the cell).
     #[must_use]
     pub fn setting(&self) -> Option<Setting<K>> {
-        self.setting.as_ref().map(|(s, _)| *s)
+        self.setting
     }
 
-    /// Where there is a [`setting`](Self::setting): for each operation of the point group, in the
-    /// order of the operations of [`point_group_map`](AffineGroup::point_group_map), the 0-based
-    /// index of the operation of the setting with its matrix. The element g of the group has the
-    /// operation `correspondence[map.correspondence()[g]]` of the setting.
+    /// A change of basis (P, 0) that carries the default setting onto the linear parts: each is
+    /// P⁻¹WP for a matrix W of the default setting ([`PointOp::transformed`]). The columns of
+    /// P⁻¹ are the basis vectors of the default setting in the caller's basis: P is that of the
+    /// smallest cell of the form of the default setting whose basis vectors are lattice vectors,
+    /// by the rule of `docs/conventions.md`, "Groups of a list of operations"; the identity
+    /// where the linear parts are those of the default setting.
+    pub fn change(&self) -> &CoordinateChange<N> {
+        &self.change
+    }
+
+    /// For each operation of the point group, in the order of the operations of
+    /// [`point_group_map`](AffineGroup::point_group_map), the 0-based index of the operation of
+    /// the default setting that [`change`](Self::change) carries onto it. The element g of the
+    /// group has the operation `correspondence[map.correspondence()[g]]` of the default setting.
     #[must_use]
-    pub fn correspondence(&self) -> Option<&[usize]> {
-        self.setting.as_ref().map(|(_, c)| &c[..])
+    pub fn correspondence(&self) -> &[usize] {
+        &self.correspondence
     }
 }
 
@@ -118,53 +131,82 @@ where
     /// The point group of the catalogue of the linear parts, the operations of the
     /// [`point_group_map`](Self::point_group_map) (`docs/conventions.md`, "Groups of a list of
     /// operations"): a point group of one dimension, a plane point group or a crystal class,
-    /// named by how often each combination of determinant and trace occurs, with the setting
-    /// whose matrices the linear parts are, in any basis of the lattice. Every finite group of
-    /// integer matrices of one, two or three dimensions is one of these.
+    /// named by how often each combination of determinant and trace occurs, with the change of
+    /// basis that carries its default setting onto the linear parts, and the setting whose
+    /// matrices they are, in any basis of the lattice. Every finite group of integer matrices of
+    /// one, two or three dimensions is one of these.
     ///
     /// ```
     /// use symcrys_next::crystal_classes::CrystalClass;
-    /// use symcrys_next::{AffineGroup, AffineOp, Matrix, NonMagnetic, Vector};
+    /// use symcrys_next::{AffineGroup, AffineOp, Matrix, NonMagnetic, Rational, Vector};
     ///
-    /// // A twofold rotation about c and a reflection across the plane normal to a.
-    /// let ops = [[[-1, 0, 0], [0, -1, 0], [0, 0, 1]], [[-1, 0, 0], [0, 1, 0], [0, 0, 1]]]
-    ///     .map(|w| AffineOp::new(Matrix::new(w), Vector::zero(), NonMagnetic))
-    ///     .into_iter()
+    /// // m-3m in a primitive basis of the lattice F: the default setting, in the cubic cell,
+    /// // changed by P with the rows (0, 1/2, 1/2), (1/2, 0, 1/2), (1/2, 1/2, 0).
+    /// let half = Rational::new(1, 2)?;
+    /// let p = Matrix::new([
+    ///     [Rational::ZERO, half, half],
+    ///     [half, Rational::ZERO, half],
+    ///     [half, half, Rational::ZERO],
+    /// ]);
+    /// let primitive = symcrys_next::CoordinateChange::of_basis(p)?;
+    /// let ops = CrystalClass::MBar3M
+    ///     .default_setting()
+    ///     .operations()
+    ///     .iter()
+    ///     .map(|op| AffineOp::new(*op.transformed(&primitive)?.linear_part(), Vector::zero(), NonMagnetic))
     ///     .collect::<Result<Vec<_>, _>>()?;
-    /// let found = AffineGroup::new(&ops)?.point_group();
-    /// assert_eq!(found.key(), CrystalClass::Mm2);
-    /// assert_eq!(found.setting(), Some(CrystalClass::Mm2.default_setting()));
+    /// let found = AffineGroup::new(&ops)?.point_group()?;
+    /// assert_eq!(found.key(), CrystalClass::MBar3M);
+    /// assert_eq!(found.setting(), None);
+    /// // The cubic cell holds four lattice points: det P = 1/4.
+    /// assert_eq!(found.change().linear_part().det()?, Rational::new(1, 4)?);
     /// # Ok::<(), symcrys_next::Error>(())
     /// ```
     ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] where an entry of the change, of its inverse or of a basis of the
+    /// solutions it is chosen from does not fit. Every value on the way is exact.
+    ///
     /// # Panics
     ///
-    /// Where the linear parts are no group of the family, or the setting found lacks one of them,
-    /// a fault of the crate.
-    pub fn point_group(&self) -> Identified<<NonMagnetic as PointGroups<N>>::Key> {
-        let linear = self.point_group_map().operations();
-        let key: <NonMagnetic as PointGroups<N>>::Key =
-            with_signature(&signature(linear.iter().copied()))
-                .expect("every finite group of integer matrices is a point group of its family");
-        let setting = Operations::settings_of(key).iter().find_map(|&s| {
-            let matrices: Vec<&Matrix<i64, N>> =
-                s.operations().iter().map(PointOp::linear_part).collect();
-            let same = matrices.len() == linear.len()
-                && linear.iter().all(|w| matrices.contains(&w.linear_part()));
-            same.then(|| {
-                let correspondence = linear
-                    .iter()
-                    .map(|w| {
-                        matrices
-                            .iter()
-                            .position(|m| *m == w.linear_part())
-                            .expect("the setting holds every linear part")
-                    })
-                    .collect();
-                (s, correspondence)
-            })
-        });
-        Identified { key, setting }
+    /// Where the linear parts are no group of the family, a fault of the crate.
+    pub fn point_group(&self) -> Result<Identified<<NonMagnetic as PointGroups<N>>::Key, N>> {
+        let key = self.point_group_key();
+        let linear: Vec<Matrix<i64, N>> = self
+            .point_group_map()
+            .operations()
+            .iter()
+            .map(|op| *op.linear_part())
+            .collect();
+        let default = Operations::settings_of(key)[0];
+        let matrices = |ops: &[PointOp<N>]| -> Vec<Matrix<i64, N>> {
+            ops.iter().map(|op| *op.linear_part()).collect()
+        };
+        let (q, correspondence) = smallest_cell(
+            &matrices(default.operations()),
+            &matrices(Operations::generators_of(default)),
+            &linear,
+        )?;
+        let change = CoordinateChange::of_basis(q.inverse()?)?;
+        let setting = Operations::settings_of(key)
+            .iter()
+            .copied()
+            .find(|&s| same_set(s.operations().iter().map(PointOp::linear_part), &linear));
+        Ok(Identified {
+            key,
+            setting,
+            change,
+            correspondence,
+        })
+    }
+
+    /// The key of the point group of the linear parts, by its signature.
+    fn point_group_key(&self) -> <NonMagnetic as PointGroups<N>>::Key {
+        with_signature(&signature(
+            self.point_group_map().operations().iter().copied(),
+        ))
+        .expect("every finite group of integer matrices is a point group of its family")
     }
 }
 
@@ -227,7 +269,7 @@ where
     /// whose normalisers have as matrices of determinant 1 only ±I and the quarter turns; the
     /// changes of the list are closed under these, multiplied from the left.
     pub fn space_group(&self) -> Result<AffineIdentified<<NonMagnetic as SpaceGroups<N>>::Key, N>> {
-        let point = self.point_group().key();
+        let point = self.point_group_key();
         let linear: Vec<Matrix<i64, N>> = self
             .point_group_map()
             .operations()
@@ -490,6 +532,8 @@ fn carries_linear_parts<const N: usize>(
             linear.contains(&image)
         })
 }
+
+mod smallest_cell;
 
 #[cfg(test)]
 mod tests;
