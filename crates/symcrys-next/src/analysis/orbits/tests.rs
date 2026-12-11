@@ -17,6 +17,14 @@ fn the_orbit_and_the_site_symmetry_fit_together_for_every_setting() {
                 assert_eq!(orbit[0].operations, site.operations);
                 let face = s.site_symmetry(Hkl(d)).unwrap();
                 assert_eq!(s.orbit(Hkl(d)).unwrap().len(), face.multiplicity);
+                // A point group has a lattice of rank 0: every translation is zero.
+                for (operations, translations) in [
+                    (&site.operations, &site.translations),
+                    (&face.operations, &face.translations),
+                ] {
+                    assert_eq!(translations.len(), operations.len());
+                    assert!(translations.iter().all(Vector::is_zero), "{group:?}");
+                }
             }
         }
     }

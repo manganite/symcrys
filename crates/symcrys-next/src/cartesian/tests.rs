@@ -744,6 +744,8 @@ fn caller_groups_of_one_and_two_dimensions_have_sites_and_orbits() {
         .unwrap();
     assert_eq!((site.operations.len(), site.multiplicity), (2, 4));
     assert_eq!(*site.site.components(), [1.0, 0.0]);
+    // A Cartesian group has no lattice: every translation is zero.
+    assert_eq!(site.translations, [crate::math::Vector::zero(); 2]);
     let orbit = g.orbit(crate::math::Vector::new([3.0, 1.0])).unwrap();
     assert_eq!(orbit.len(), 8);
     assert!(

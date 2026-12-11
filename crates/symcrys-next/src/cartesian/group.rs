@@ -23,7 +23,8 @@ use crate::tolerances::{
     EXACT_GROUP_MATCH, MAGNETIC_POINT_GROUP_ORDER, ORIENTATION_MATCH, Operations, Tolerance,
 };
 
-/// A point group of the catalogue identified from a caller's operations.
+/// A point group of the catalogue identified from a caller's Cartesian operations, with the
+/// orientation that turns its default setting onto them.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(

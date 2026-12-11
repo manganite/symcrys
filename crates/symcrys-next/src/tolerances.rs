@@ -153,10 +153,12 @@ pub(crate) const ROUNDED_ENTRY: f64 = f64::EPSILON / 2.0;
 /// The passes of Gram–Schmidt that project a component of a tensor form out of the span of the
 /// pivots before it: one, and one reorthogonalisation. Derived from binary64: one pass leaves the
 /// remainder orthogonal to the span only up to its rounding relative to the norm of the column,
-/// which cancellation makes large where the remainder is small; the second pass removes that part,
-/// and as the pivots are independent by far more than k·u (k the number of components), what it
-/// leaves is orthogonal to working precision, so that a third pass would change the remainder by
-/// rounding only. [`form_pivot_threshold`] bounds the error of these passes.
+/// which cancellation makes large where the remainder is small; the second pass removes that
+/// part. What it leaves is orthogonal to working precision where the pivots are independent by
+/// far more than k·u (k the number of components), so that a third pass would change the
+/// remainder by rounding only; that holds, as [`form_pivot_threshold`] accepts a pivot only where
+/// its remainder exceeds 2·k·G·u, G = [`CALLER_GROUP_ORDER`]. [`form_pivot_threshold`] bounds the
+/// error of the passes, each one by itself.
 pub(crate) const FIT_PASSES: usize = 2;
 
 /// The threshold of the remainders of a tensor form of rank `rank` in `dimension` dimensions
@@ -177,10 +179,11 @@ pub(crate) const FIT_PASSES: usize = 2;
 ///   sum over an orbit of at most n! components of a product of n entries, divided by the size of
 ///   the orbit, so within 2·(n + n! + G + 3)·u·(1 + Δ)ⁿ of its value, and k times that bounds the
 ///   operator norm of the error of the k × k matrix;
-/// - the fit, Gram–Schmidt in [`FIT_PASSES`] passes over at most k columns of length k, of
+/// - the fit, Gram–Schmidt in p = [`FIT_PASSES`] passes over at most k columns of length k, of
 ///   norm at most (1 + Δ)ⁿ, each projection an inner product of k terms and a subtraction, adds
-///   at most 2·k·(k + 2)·u·(1 + Δ)ⁿ, while the pivots before a component are independent by far
-///   more than k·u (two passes keep the basis orthogonal to working precision only then).
+///   at most k·(k + 2)·u·(1 + Δ)ⁿ per pass, p·k·(k + 2)·u·(1 + Δ)ⁿ in all, while the pivots
+///   before a component are independent by far more than k·u (the passes keep the basis
+///   orthogonal to working precision only then).
 ///
 /// The sum of the three is the threshold. A test measures its margins over every point group of
 /// the catalogue and in random orientations.
@@ -191,8 +194,9 @@ pub(crate) fn form_pivot_threshold(deviation: f64, rank: usize, dimension: usize
     let components = (0..rank).fold(1_usize, |k, _| k * dimension);
     let orbit = (1..=rank).product::<usize>();
     let perturbation = rank as f64 * operator * growth(rank.saturating_sub(1));
-    let terms = rank + orbit + CALLER_GROUP_ORDER + components + 5;
-    let rounding = 2.0 * growth(rank) * (components * terms) as f64 * ROUNDED_ENTRY;
+    let projection = 2 * (rank + orbit + CALLER_GROUP_ORDER + 3);
+    let fit = FIT_PASSES * (components + 2);
+    let rounding = growth(rank) * (components * (projection + fit)) as f64 * ROUNDED_ENTRY;
     perturbation + rounding
 }
 

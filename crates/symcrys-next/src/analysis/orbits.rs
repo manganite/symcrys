@@ -24,15 +24,8 @@ mod sealed {
     use crate::error::Result;
     use crate::op::{PointOp, TimeReversal};
 
-    /// What the result types ask of a site; not part of the public interface.
-    pub trait Site {
-        /// The lattice translation that makes an operation fix the site, a `Vector<i64, N>` of
-        /// the dimension N of the site.
-        type Translation: Copy + Eq + std::fmt::Debug;
-
-        /// The zero translation, of an operation of a group whose lattice has rank 0.
-        fn no_translation() -> Self::Translation;
-    }
+    /// The seal of a site: the kinds are those of the crate.
+    pub trait Site {}
 
     /// What the analyses ask of a direction; not part of the public interface.
     pub trait Direction<const N: usize>: Sized + Copy {
@@ -71,19 +64,19 @@ mod sealed {
 /// ([`Vector<f64, N>`]) under a [`CartesianGroup`](crate::CartesianGroup).
 ///
 /// The trait is sealed: the kinds are those of the crate.
-pub trait Site: sealed::Site {}
+pub trait Site: sealed::Site {
+    /// The lattice translation that makes an operation fix the site
+    /// ([`SiteSymmetry::translations`]): a [`Vector<i64, N>`] of the dimension N of the site.
+    type Translation: Copy + Eq + std::fmt::Debug;
+}
 
 macro_rules! site {
     ($($t:ty),*) => {$(
-        impl<const N: usize> sealed::Site for $t {
+        impl<const N: usize> sealed::Site for $t {}
+
+        impl<const N: usize> Site for $t {
             type Translation = Vector<i64, N>;
-
-            fn no_translation() -> Vector<i64, N> {
-                Vector::zero()
-            }
         }
-
-        impl<const N: usize> Site for $t {}
     )*};
 }
 
@@ -96,7 +89,7 @@ site!(Uvw<N>, Hkl<N>, Vector<Rational, N>, Vector<f64, N>);
 /// The trait is sealed: the kinds are those of the crate.
 pub trait Direction<const N: usize>:
     sealed::Direction<N>
-    + Site
+    + Site<Translation = Vector<i64, N>>
     + family::Kind<Kind = family::OfDirections>
     + Copy
     + Eq
@@ -157,7 +150,7 @@ impl<const N: usize> Direction<N> for Hkl<N> {}
 ///
 /// Time reversal does not move a direction, so in a magnetic group an operation fixes one with or
 /// without it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[cfg_attr(
@@ -184,8 +177,8 @@ pub struct SiteSymmetry<X: Site> {
     /// caller's group, in [`exact_operations`](crate::CartesianGroup::exact_operations) of a
     /// Cartesian group.
     pub operations: Vec<usize>,
-    /// Per operation (W, w), in the same order, the lattice translation t, a `Vector<i64, N>`,
-    /// with W·x + w + t = x: the operations of the site-symmetry group are (W, w + t). The zero
+    /// Per operation (W, w), in the same order, the lattice translation t
+    /// ([`Site::Translation`], a [`Vector<i64, N>`]) with W·x + w + t = x: the operations of the site-symmetry group are (W, w + t). The zero
     /// vector where the lattice has rank 0: under a point group, a Cartesian group, and for a
     /// direction, which the point group answers.
     pub translations: Vec<X::Translation>,
@@ -218,11 +211,13 @@ impl<X: Site> SiteSymmetry<X> {
             is_general,
         }
     }
+}
 
+impl<const N: usize, X: Site<Translation = Vector<i64, N>>> SiteSymmetry<X> {
     /// The site symmetry of a site of a group of `order` operations whose lattice has rank 0, so
     /// that every translation is zero.
     pub(crate) fn linear(site: X, order: usize, operations: Vec<usize>, is_general: bool) -> Self {
-        let translations = vec![X::no_translation(); operations.len()];
+        let translations = vec![Vector::zero(); operations.len()];
         Self::new(site, order, operations, translations, is_general)
     }
 }
@@ -443,12 +438,11 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     ///   magnetic point group an operation counts with or without it.
     /// - **A point** ([`Point`]) under a point group without time reversal or a group with
     ///   translations ([`AffineGroupKey`](crate::AffineGroupKey)): the operations that map it onto
-    ///   itself, W·x = x for a point group, W·x + w = x modulo the
-    ///   lattice for a group with translations, each with the lattice translation that makes it
-    ///   fix the point (the zero vector for a point group); for a frieze group modulo ℤa, x in
-    ///   [0, 1), y as it is. An exact point is decided exactly; a point in floating point within the
-    ///   tolerance [`EPSILON`](crate::EPSILON)
-    ///   ([`site_symmetry_with`](Self::site_symmetry_with)).
+    ///   itself, W·x = x for a point group, W·x + w = x modulo the lattice for a group with
+    ///   translations, each with the lattice translation that makes it fix the point (the zero
+    ///   vector for a point group); for a frieze group modulo ℤa, x in [0, 1), y as it is. An
+    ///   exact point is decided exactly; a point in floating point within the tolerance
+    ///   [`EPSILON`](crate::EPSILON) ([`site_symmetry_with`](Self::site_symmetry_with)).
     ///
     /// ```
     /// use symcrys_next::{Hkl, Rational, Uvw, Vector};
@@ -505,9 +499,9 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// - **A direction under a point group:** the distinct images of a lattice direction or a face
     ///   ([`OrbitEntry`]).
     /// - **A point:** its images W·x under a point group without time reversal, W·x + w modulo the
-    ///   lattice under a group with translations; a point in floating point
-    ///   is set onto its Wyckoff position first, as [`site_symmetry`](Self::site_symmetry) sets it,
-    ///   within the tolerance [`EPSILON`](crate::EPSILON).
+    ///   lattice under a group with translations; a point in floating point is set onto its
+    ///   Wyckoff position first, as [`site_symmetry`](Self::site_symmetry) sets it, within the
+    ///   tolerance [`EPSILON`](crate::EPSILON).
     ///
     /// # Errors
     ///

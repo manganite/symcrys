@@ -340,8 +340,8 @@ pub(super) struct Fit {
 }
 
 impl Span {
-    /// The column fitted by the span: projected out twice (Gram–Schmidt with one
-    /// reorthogonalisation), and its coefficients by the columns solved from R.
+    /// The column fitted by the span: projected out in [`FIT_PASSES`] passes of Gram–Schmidt, and
+    /// its coefficients by the columns solved from R.
     pub(super) fn fit(&self, column: &[f64]) -> Fit {
         let mut outside = column.to_vec();
         let mut inside = vec![0.0; self.basis.len()];

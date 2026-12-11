@@ -93,6 +93,8 @@ fn a_direction_and_an_edge_are_moved_by_the_linear_parts_alone() {
     assert_eq!(site.multiplicity, 2);
     assert_eq!(site.operations, [0, 2]);
     assert!(!site.is_general);
+    // The point group answers a direction, with the zero translations of a lattice of rank 0.
+    assert_eq!(site.translations, [Vector::zero(); 2]);
     // The operations of the group that fix it: the cosets of x,y and -x,y.
     let fixing: Vec<usize> = site.operations.iter().flat_map(|&i| map.coset(i)).collect();
     assert_eq!(fixing, [0, 4, 2, 6]);

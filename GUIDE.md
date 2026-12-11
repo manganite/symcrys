@@ -411,14 +411,17 @@ architecture tests and the plan of the work (`CLAUDE.md`) list it, and no change
   kind: `Affine…` for groups with translations, `Cartesian…` for Cartesian operations, no prefix
   for the linear one (`OperationDescription`, `AffineOperationDescription`,
   `CartesianOperationDescription`; `Identified`, `AffineIdentified`, `CartesianIdentified`).
-  `Point…` names point operations and point groups only (`PointOp`,
-  `PointGroupMap`), never points. One method serves every type of
-  argument it takes, through a sealed trait, with no type in its name (`point`, not `point_f64`).
+  `Point` as the first part of a compound name names point operations and point groups only
+  (`PointOp`, `PointGroupMap`), never points; the trait `Point` alone names points. One method
+  serves every type of argument it takes, through a sealed trait, with no type in its name
+  (`point`, not `point_f64`).
 - **Conversions.** `from_*` and `to_*` are exact or an `Err` whose variant says why, never an
   `Option`; a constructor from parts is `from_*`. Reading floating-point numbers within a
   tolerance is named for it (`read`, `read_with`).
-- **Predicates** are `is_*` or `has_*`, fields included (`is_general`), and a predicate of a
-  notion exists on every carrier of the notion (`is_polar` of a key and of a `CartesianGroup`).
+- **Predicates** of a property are `is_*` or `has_*`, fields included (`is_general`), and a
+  predicate of a notion exists on every carrier of the notion (`is_polar` of a key and of a
+  `CartesianGroup`). A relation to an argument is named by its verb (`allows_property`,
+  `approx_eq`, `applies_at`).
 - **Settings** of every family are listed by `settings()` and selected by `default_setting()`,
   `setting(index)` and `setting_with(query)`, and by no other function: the query is the options
   of the selection (a symbol, the axes, the unique axis, each optional), and `default_setting()`
