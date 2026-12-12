@@ -7,10 +7,11 @@
 use super::{CatalogueKey, Setting, sealed};
 use crate::analysis::classification::classify;
 use crate::analysis::descriptions::Sense;
+use crate::group::magnetic::{self, Member};
 use crate::group::{Group, PointLaw};
-use crate::lattice::{CellRestrictions, restrictions_of};
-use crate::math::Matrix;
-use crate::op::{NonMagnetic, PointOp, TimeReversal};
+use crate::lattice::{CellRestrictions, CoordinateChange, restrictions_of};
+use crate::math::{Matrix, Rational};
+use crate::op::{Magnetic, NonMagnetic, PointOp, TimeReversal};
 
 /// The key of a family of point groups: the crystal classes, the magnetic point groups and the
 /// plane point groups. Each family has its dimension, which its operations carry: the operations
@@ -85,6 +86,88 @@ impl<const N: usize, T: TimeReversal> PointSetting<N, T> {
     pub(crate) fn matrices(&self) -> impl Iterator<Item = Matrix<i64, N>> + '_ {
         self.group.elements().iter().map(|op| *op.linear_part())
     }
+}
+
+impl<const N: usize> PointSetting<N, Magnetic> {
+    /// The group `member` of the magnetic superfamily of the group of `setting`, generated from
+    /// the generators of the setting with their time reversal ([`magnetic::generators`]), so that
+    /// operation k of a white or black-and-white group is operation k of the setting with its time
+    /// reversal (`docs/conventions.md`, "Operations and their order").
+    ///
+    /// # Panics
+    ///
+    /// Where the time-reversal assignment of a black-and-white group does not have one entry per
+    /// generator, where the group exceeds `bound`, and where it does not have the order of
+    /// `member`, |F| or 2|F|, which only a black-and-white group can miss: its assignment then
+    /// defines no homomorphism onto {1, 1′}. Each is a fault of the crate's data.
+    pub(crate) fn magnetic<K>(setting: Setting<K>, member: Member<'_>, bound: usize) -> Self
+    where
+        K: PointGroupKey<Operation = PointOp<N>>,
+    {
+        let point = Self::generated(magnetic::generators(setting.generators(), member), bound);
+        assert_eq!(
+            point.group.elements().len(),
+            member.order(setting.operations().len()),
+            "the time-reversal assignment of a black-and-white group reverses time on the \
+             operations outside a subgroup of index 2"
+        );
+        point
+    }
+}
+
+/// The operations in the basis whose vectors are the columns of `basis` in the current one, each
+/// with its time reversal.
+///
+/// # Panics
+///
+/// Where `basis` is singular or carries an operation onto no integer matrix, a fault of the
+/// crate's data: the basis of a setting keeps the lattice of the group.
+pub(crate) fn carried<const N: usize, T: TimeReversal>(
+    operations: &[PointOp<N, T>],
+    basis: Matrix<Rational, N>,
+) -> Vec<PointOp<N, T>> {
+    let change =
+        CoordinateChange::from_linear(basis).expect("the basis of a setting is invertible");
+    operations
+        .iter()
+        .map(|op| {
+            op.transformed(&change)
+                .expect("the basis of a setting keeps the lattice of the group")
+        })
+        .collect()
+}
+
+/// The setting of `key` whose operations are `operations` without their time reversal, and the
+/// time reversal of each of its generators among them; `None` where no setting has them, as for
+/// a grey group, which holds each matrix twice.
+pub(crate) fn assignment_in<const N: usize, K>(
+    key: K,
+    operations: &[PointOp<N, Magnetic>],
+) -> Option<(Setting<K>, Box<[bool]>)>
+where
+    K: PointGroupKey<Operation = PointOp<N>>,
+{
+    let find = |w: &Matrix<i64, N>| operations.iter().find(|op| op.linear_part() == w);
+    let distinct = linear_parts(operations.iter().map(|op| *op.linear_part()));
+    K::settings_of(key).iter().find_map(|&setting| {
+        let matches = distinct.len() == operations.len()
+            && same_set(
+                setting.operations().iter().map(PointOp::linear_part),
+                &distinct,
+            );
+        matches.then(|| {
+            let reversed = setting
+                .generators()
+                .iter()
+                .map(|g| {
+                    find(g.linear_part())
+                        .expect("every operation of the setting is among the operations")
+                        .has_time_reversal()
+                })
+                .collect();
+            (setting, reversed)
+        })
+    })
 }
 
 /// The properties a point group decides by its operations alone: its crystal system by the rules

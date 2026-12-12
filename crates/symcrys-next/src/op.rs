@@ -276,6 +276,16 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
         sealed::TimeReversalPart::reverses(self.time_reversal)
     }
 
+    /// The operation with the time-reversal part `time_reversal` in place of its own: (W, w)
+    /// as a magnetic operation, or a magnetic one with its time reversal dropped.
+    pub(crate) fn with_time_reversal<U: TimeReversal>(&self, time_reversal: U) -> SymOp<N, U, W> {
+        SymOp {
+            linear: self.linear,
+            translation: self.translation,
+            time_reversal,
+        }
+    }
+
     /// The product `self · other`, `other` applied first: (W₁W₂, W₁w₂ + w₁), the time reversals
     /// combined.
     ///

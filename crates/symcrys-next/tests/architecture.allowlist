@@ -246,6 +246,9 @@ fixed-dimension catalogue/magnetic_point.rs permanent the magnetic point groups 
     point: PointSetting<3, Magnetic>,
     impl point_group::family::PointGroups<3> for Magnetic {
 
+fixed-dimension catalogue/magnetic_point.rs permanent the orientations of the lattices of three dimensions (ITA Tables 1.5.1.1, 1.5.4.4), data: the bases that turn the default of a black-and-white point group into its further settings
+    let turns: Vec<Matrix<Rational, 3>> = match system {
+
 fixed-dimension catalogue/magnetic_point/cartesian.rs permanent the magnetic point groups, a family of three dimensions: what they give the Cartesian frame of their settings, the basis of each, that of its class, and the cache of their Cartesian groups, which answer the site symmetry and orbits of Cartesian directions
     static GROUPS: Cache<MagneticPointGroup, Box<[CartesianGroup<3, Magnetic>]>> = Cache::new();
     impl CartesianFamily<3, Magnetic> for MagneticPointGroup {
@@ -473,15 +476,3 @@ fixed-dimension analysis/asymmetric_unit/boundary.rs permanent the orientation o
 
 fixed-dimension analysis/descriptions.rs permanent the rotation and the rotoinversion about a symmetry direction: an axis of rotation is a direction in three dimensions only (in the plane a rotation has a point, and the line has none)
     impl DirectionElements<3> {
-
-fixed-dimension catalogue/magnetic_point.rs temporary 6.1
-    fn generators(&self) -> Box<[PointOp<3, Magnetic>]> {
-    fn new(class_setting: Setting<CrystalClass>, generators: Box<[PointOp<3, Magnetic>]>) -> Self {
-    fn magnetic(op: &PointOp<3>, reversed: bool) -> PointOp<3, Magnetic> {
-    fn generate(generators: &[PointOp<3, Magnetic>]) -> Group<PointLaw<3, Magnetic>> {
-    let turns: Vec<Matrix<Rational, 3>> = match system {
-    operations: &[PointOp<3, Magnetic>],
-    basis: Matrix<Rational, 3>,
-    ) -> Vec<PointOp<3, Magnetic>> {
-    operations: &[PointOp<3, Magnetic>],
-    let find = |w: &Matrix<i64, 3>| operations.iter().find(|op| op.linear_part() == w);

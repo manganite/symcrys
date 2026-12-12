@@ -16,10 +16,10 @@ use super::{
     SettingQuery, sealed, select,
 };
 use crate::error::Result;
-use crate::group::{Group, PointLaw};
+use crate::group::magnetic::Member;
 use crate::lattice::{
-    CoordinateChange, HexagonalCell, LatticeCell, OrthorhombicSetting, PrimitiveTetragonalCell,
-    RhombohedralCell, UniqueAxis,
+    HexagonalCell, LatticeCell, OrthorhombicSetting, PrimitiveTetragonalCell, RhombohedralCell,
+    UniqueAxis,
 };
 use crate::math::{Matrix, Rational};
 use crate::op::{Magnetic, PointOp};
@@ -492,58 +492,22 @@ impl Setting<MagneticPointGroup> {
     }
 }
 
-/// A setting of a black-and-white group: a setting of its class, and whether each of ITA's
-/// selected generators of that setting is combined with time reversal.
-#[derive(Debug, Clone, PartialEq)]
-struct Frame {
-    setting: Setting<CrystalClass>,
-    reversed: Box<[bool]>,
-}
-
-impl Frame {
-    fn generators(&self) -> Box<[PointOp<3, Magnetic>]> {
-        self.setting
-            .generators()
-            .iter()
-            .zip(&self.reversed)
-            .map(|(g, &reversed)| magnetic(g, reversed))
-            .collect()
-    }
-}
-
 impl GroupEntry {
     fn new(key: MagneticPointGroup) -> Self {
         let groups: Box<[SettingEntry]> = match key {
             MagneticPointGroup::White(class) => class
                 .settings()
                 .iter()
-                .map(|&s| {
-                    SettingEntry::new(
-                        s,
-                        s.generators().iter().map(|g| magnetic(g, false)).collect(),
-                    )
-                })
+                .map(|&s| SettingEntry::new(s, Member::White))
                 .collect(),
-            MagneticPointGroup::Grey(class) => {
-                let reversal = PointOp::new(Matrix::identity(), (), Magnetic(true))
-                    .expect("the identity is unimodular");
-                class
-                    .settings()
-                    .iter()
-                    .map(|&s| {
-                        let generators = s
-                            .generators()
-                            .iter()
-                            .map(|g| magnetic(g, false))
-                            .chain([reversal])
-                            .collect();
-                        SettingEntry::new(s, generators)
-                    })
-                    .collect()
-            }
-            MagneticPointGroup::BlackWhite(group) => black_white_frames(group)
-                .into_iter()
-                .map(|frame| SettingEntry::new(frame.setting, frame.generators()))
+            MagneticPointGroup::Grey(class) => class
+                .settings()
+                .iter()
+                .map(|&s| SettingEntry::new(s, Member::Grey))
+                .collect(),
+            MagneticPointGroup::BlackWhite(group) => black_white_settings(group)
+                .iter()
+                .map(|(s, reversed)| SettingEntry::new(*s, Member::BlackWhite(reversed)))
                 .collect(),
         };
         let settings = (1..=groups.len())
@@ -571,27 +535,18 @@ impl GroupEntry {
 }
 
 impl SettingEntry {
-    fn new(class_setting: Setting<CrystalClass>, generators: Box<[PointOp<3, Magnetic>]>) -> Self {
+    fn new(class_setting: Setting<CrystalClass>, member: Member<'_>) -> Self {
         Self {
             class_setting,
-            point: PointSetting::generated(generators, MAGNETIC_POINT_GROUP_ORDER),
+            point: PointSetting::magnetic(class_setting, member, MAGNETIC_POINT_GROUP_ORDER),
         }
     }
 }
 
-fn magnetic(op: &PointOp<3>, reversed: bool) -> PointOp<3, Magnetic> {
-    PointOp::new(*op.linear_part(), (), Magnetic(reversed))
-        .expect("an operation of a class is unimodular")
-}
-
-fn generate(generators: &[PointOp<3, Magnetic>]) -> Group<PointLaw<3, Magnetic>> {
-    Group::from_generators(PointLaw::default(), generators, MAGNETIC_POINT_GROUP_ORDER)
-        .expect("the generators of a magnetic point group generate it")
-}
-
-/// The settings of a black-and-white group, computed from its default as
-/// [`MagneticPointGroup::settings`] describes.
-fn black_white_frames(group: BlackWhitePointGroup) -> Vec<Frame> {
+/// The settings of a black-and-white group, each a setting of its class with the time reversal
+/// of each of its generators, computed from its default as [`MagneticPointGroup::settings`]
+/// describes.
+fn black_white_settings(group: BlackWhitePointGroup) -> Vec<(Setting<CrystalClass>, Box<[bool]>)> {
     let assignment = data::assignment(group);
     let class = assignment.class;
     let system = class.crystal_system();
@@ -600,19 +555,20 @@ fn black_white_frames(group: BlackWhitePointGroup) -> Vec<Frame> {
         return class
             .settings()
             .iter()
-            .map(|&setting| Frame {
-                setting,
-                reversed: assignment.reversed.into(),
-            })
+            .map(|&setting| (setting, assignment.reversed.into()))
             .collect();
     }
-    let default = Frame {
-        setting: class
-            .setting(assignment.setting)
-            .expect("the default of a black-and-white group is a setting of its class"),
-        reversed: assignment.reversed.into(),
-    };
-    let operations = generate(&default.generators()).elements().to_vec();
+    let default = class
+        .setting(assignment.setting)
+        .expect("the default of a black-and-white group is a setting of its class");
+    let operations = PointSetting::magnetic(
+        default,
+        Member::BlackWhite(assignment.reversed),
+        MAGNETIC_POINT_GROUP_ORDER,
+    )
+    .group
+    .elements()
+    .to_vec();
     let turns: Vec<Matrix<Rational, 3>> = match system {
         CrystalSystem::Orthorhombic => OrthorhombicSetting::ALL[1..]
             .iter()
@@ -630,65 +586,24 @@ fn black_white_frames(group: BlackWhitePointGroup) -> Vec<Frame> {
         }
         CrystalSystem::Triclinic | CrystalSystem::Monoclinic | CrystalSystem::Cubic => Vec::new(),
     };
-    let mut frames = vec![default];
+    let mut settings = vec![(default, assignment.reversed.into())];
     for basis in turns {
-        let frame = frame_of(class, &image(&operations, basis), false)
+        let setting = point_group::assignment_in(class, &point_group::carried(&operations, basis))
             .expect("the default of a black-and-white group, turned, is a setting of its class");
-        if !frames.contains(&frame) {
-            frames.push(frame);
+        if !settings.contains(&setting) {
+            settings.push(setting);
         }
     }
     if system == CrystalSystem::Trigonal {
         let basis = LatticeCell::HR(RhombohedralCell::Rhombohedral).basis();
-        frames.push(frame_of(class, &image(&operations, basis), true).expect(
-            "the default of a trigonal black-and-white group is a setting of its class in \
-             rhombohedral axes",
-        ));
+        settings.push(
+            point_group::assignment_in(class, &point_group::carried(&operations, basis)).expect(
+                "the default of a trigonal black-and-white group is a setting of its class in \
+                 rhombohedral axes",
+            ),
+        );
     }
-    frames
-}
-
-/// The operations in the basis `basis`, whose columns are its vectors in the current one.
-fn image(
-    operations: &[PointOp<3, Magnetic>],
-    basis: Matrix<Rational, 3>,
-) -> Vec<PointOp<3, Magnetic>> {
-    let change = CoordinateChange::from_linear(basis).expect("the basis of a cell is invertible");
-    operations
-        .iter()
-        .map(|op| {
-            op.transformed(&change)
-                .expect("the operations of the default keep the lattice of the cell")
-        })
-        .collect()
-}
-
-/// The setting of `class`, in rhombohedral axes or not, whose operations are `operations` without
-/// their time reversal, with the time reversal its generators have there.
-fn frame_of(
-    class: CrystalClass,
-    operations: &[PointOp<3, Magnetic>],
-    rhombohedral: bool,
-) -> Option<Frame> {
-    let find = |w: &Matrix<i64, 3>| operations.iter().find(|op| op.linear_part() == w);
-    class.settings().iter().find_map(|&setting| {
-        let own = setting.operations();
-        let matches = (setting.axes() == Some(LatticeAxes::Rhombohedral)) == rhombohedral
-            && own.len() == operations.len()
-            && own.iter().all(|op| find(op.linear_part()).is_some());
-        matches.then(|| Frame {
-            setting,
-            reversed: setting
-                .generators()
-                .iter()
-                .map(|g| {
-                    find(g.linear_part())
-                        .expect("every operation of the setting is among the operations")
-                        .has_time_reversal()
-                })
-                .collect(),
-        })
-    })
+    settings
 }
 
 impl point_group::family::PointGroups<3> for Magnetic {

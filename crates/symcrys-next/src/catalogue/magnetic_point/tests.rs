@@ -36,13 +36,18 @@ fn every_assignment_reverses_time_on_half_of_the_operations_of_the_class() {
             class.generators().len(),
             "{group:?}"
         );
-        let generators: Vec<_> = class
-            .generators()
-            .iter()
-            .zip(assignment.reversed)
-            .map(|(g, &r)| magnetic(g, r))
-            .collect();
-        let operations = generate(&generators).elements().to_vec();
+        let generators = crate::group::magnetic::generators(
+            class.generators(),
+            Member::BlackWhite(assignment.reversed),
+        );
+        let operations = crate::group::Group::from_generators(
+            crate::group::PointLaw::default(),
+            &generators,
+            MAGNETIC_POINT_GROUP_ORDER,
+        )
+        .unwrap()
+        .elements()
+        .to_vec();
         assert_eq!(operations.len(), class.operations().len(), "{group:?}");
         let reversed = operations
             .iter()
