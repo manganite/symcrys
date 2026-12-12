@@ -380,8 +380,8 @@ derived from their metrics, those of `Metric` and `IndexSymmetry` are convention
   whatever the unit of the lengths and their ratios.
 - **A caller's Cartesian operations** are checked for orthogonality, closed into a group within
   the tolerance, and replaced by the exact group nearest to them, which every analysis of them
-  uses (site symmetry, orbits, identification, tensor forms, the descriptions of its operations). This treatment is the crate's:
-  print knows exact operations only.
+  uses (site symmetry, orbits, identification, tensor forms, the descriptions of its operations).
+  This treatment is the crate's: print knows exact operations only.
 - **Points** are compared per coordinate modulo the lattice ("Points in floating point"): of a
   plane group modulo ℤ², of a frieze group x modulo 1 and y as it is, of a point group as they
   are.
@@ -533,14 +533,14 @@ basis it is given in, the order of its faces and the convention data) its catalo
   setting is given where the change is the identity. In the plane a rectangular group with its
   axes exchanged has P the quarter turn (a′, b′) = (b, −a), and `cm` in the basis (−a, −a − b)
   of its lattice has that basis as P. The choice of P and p is the crate's.
-- **Two rules of change**, since the point group and the space group compare different things.
-  The point group compares linear parts only, which do not see the lattice: every cell of it
-  carries them alike, a centred one of several lattice points included, and the smallest cell of
-  the form of the default setting is taken: the conventional cell, primitive or of a centred
-  lattice (I, C, A, B, F, R), or another cell of ITA Table 1.5.1.1 such as H. The space group compares translations
-  modulo the lattice ℤᴺ of the caller's basis and has an origin: a change that keeps ℤᴺ has an
-  integer P of determinant ±1 (1, so that the handedness is kept), and the origin p is found
-  with it; a cell of more lattice points would read the operations modulo another lattice.
+- **Two rules of change**, since the point group and the space group compare different things. The
+  point group compares linear parts only, which do not see the lattice: every cell of it carries
+  them alike, a centred one of several lattice points included, and the smallest cell of the form
+  of the default setting is taken: the conventional cell, primitive or of a centred lattice (I, C,
+  A, B, F, R), or another cell of ITA Table 1.5.1.1 such as H. The space group compares
+  translations modulo the lattice ℤᴺ of the caller's basis and has an origin: a change that keeps
+  ℤᴺ has an integer P of determinant ±1 (1, so that the handedness is kept), and the origin p is
+  found with it; a cell of more lattice points would read the operations modulo another lattice.
 
 ## Wyckoff positions
 

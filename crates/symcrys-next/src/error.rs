@@ -165,8 +165,10 @@ pub enum Error {
         deviation: f64,
     },
     /// A Cartesian matrix that is no crystallographic point operation within N times the
-    /// tolerance in N dimensions: no rotation by 360°/n, n = 1, 2, 3, 4, 6, nor its product with
-    /// a reflection.
+    /// tolerance in N dimensions, and the counterpart in the group made exact of an operation of
+    /// a group ([`CartesianGroup::describe_operations`](crate::CartesianGroup::describe_operations))
+    /// within N times [`EXACT_GROUP_MATCH`](crate::tolerances::EXACT_GROUP_MATCH): no rotation by
+    /// 360°/n, n = 1, 2, 3, 4, 6, nor its product with a reflection.
     NotCrystallographic {
         /// The 0-based position of the operation in the list.
         index: usize,
@@ -531,10 +533,11 @@ impl fmt::Display for Error {
                  rotation by 360°/n, n = 1, 2, 3, 4 or 6, or its product with a reflection): it \
                  lies {deviation:.2e} from one, in its trace from the nearest trace of one or in \
                  its entries from the one it reads as, not below the dimension times the \
-                 tolerance (a trace sums one entry per dimension), for an operation of a group \
-                 times {EXACT_GROUP_MATCH:.2e}, the bound of the group made exact \
-                 (`tolerances::EXACT_GROUP_MATCH`); give operations of a crystallographic group, \
-                 and for a single operation a tolerance above its rounding"
+                 tolerance (a trace sums one entry per dimension); for an operation of a group \
+                 this is measured on its counterpart in the group made exact, against the \
+                 dimension times {EXACT_GROUP_MATCH:.2e} (`tolerances::EXACT_GROUP_MATCH`); give \
+                 operations of a crystallographic group, and for a single operation a tolerance \
+                 above its rounding"
             ),
             Self::ToleranceBelowDeviation {
                 tolerance,
@@ -825,10 +828,10 @@ mod tests {
                  by 360°/n, n = 1, 2, 3, 4 or 6, or its product with a reflection): it lies \
                  1.25e-1 from one, in its trace from the nearest trace of one or in its entries \
                  from the one it reads as, not below the dimension times the tolerance (a trace \
-                 sums one entry per dimension), for an operation of a group times 1.44e-6, the \
-                 bound of the group made exact (`tolerances::EXACT_GROUP_MATCH`); give operations \
-                 of a crystallographic group, and for a single operation a tolerance above its \
-                 rounding",
+                 sums one entry per dimension); for an operation of a group this is measured on \
+                 its counterpart in the group made exact, against the dimension times 1.44e-6 \
+                 (`tolerances::EXACT_GROUP_MATCH`); give operations of a crystallographic group, \
+                 and for a single operation a tolerance above its rounding",
             ),
             (
                 Error::NoGroupWithin(ToleranceDefect::NearCopies {
