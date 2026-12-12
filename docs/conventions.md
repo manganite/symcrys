@@ -342,8 +342,14 @@ Part 7, "Symmetry operations").
 ## Fractions written to rounding
 
 A number given in floating point is the fraction it is written to rounding when it lies within
-10⁻⁹ of a fraction with a denominator of at most 1000 (2/3 written to ten digits is 2/3). Both
-bounds are the crate's.
+10⁻⁹ of a fraction with a denominator of at most 1000 (0.333333333 is 1/3, 0.375 is 3/8). Both
+bounds are the crate's, with these reasons:
+
+- **10⁻⁹** is twice the rounding of a fraction written to nine decimals, so that such a fraction
+  is read as itself, and far above the rounding of one computed in binary64.
+- **1000** gives every decimal fraction of three places its fraction, while a number that is no
+  such fraction lies within 10⁻⁹ of one with a chance of about 6·10⁻⁴: about 3·1000²/π² of them
+  lie in an interval of length 1, each with a window of 2·10⁻⁹.
 
 ## Tolerances
 
@@ -351,15 +357,16 @@ Every comparison of numbers of a caller takes a tolerance of the kind of object 
 the metric of that kind; two objects count as equal when they differ by less than the tolerance.
 A tolerance is finite, above 0 and below the bound of its kind. The default is `EPSILON` = 10⁻⁵:
 operations rounded to six decimals pass with it in any orientation. The kinds, their metrics, the
-bounds and the default are the crate's.
+bounds and the default are the crate's; the bounds of `Operations`, `Directions` and `Points` are
+derived from their metrics, those of `Metric` and `IndexSymmetry` are conventions.
 
-| Kind            | Metric                                                        | Bound | Reason of the bound                                                                          |
-| --------------- | ------------------------------------------------------------- | ----- | -------------------------------------------------------------------------------------------- |
-| `Operations`    | per matrix entry                                              | 0.1   | two operations of a crystallographic point group differ by at least √2/3 ≈ 0.47 in an entry |
-| `Directions`    | Euclidean distance of the unit vector to the symmetry element | 1     | two unit vectors are at most 2 apart                                                         |
-| `Points`        | per coordinate in the lattice basis, modulo the lattice       | 1/2   | two points modulo the lattice are at most 1/2 apart per coordinate                           |
-| `Metric`        | per entry of RᵀR − 1 for R = B·W·B⁻¹ ("Metric of a cell")     | 1     |                                                                                              |
-| `IndexSymmetry` | per component of a tensor, relative to its largest component  | 1     |                                                                                              |
+| Kind            | Metric                                                        | Bound        | Reason of the bound                                                                                                                                                                                                                                  |
+| --------------- | ------------------------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Operations`    | per matrix entry                                              | √2/6 ≈ 0.236 | two orthogonal matrices of one time reversal in a group whose rotations have order at most 6 differ by at least √2/3 in an entry, so that a matrix lies within a tolerance below half of it of at most one element of the group                      |
+| `Directions`    | Euclidean distance of the unit vector to the symmetry element | 1            | a unit vector lies within 1 of every subspace, the largest distance the metric measures                                                                                                                                                              |
+| `Points`        | per coordinate in the lattice basis, modulo the lattice       | 1/2          | two points modulo the lattice are at most 1/2 apart per coordinate, the largest distance the metric measures                                                                                                                                         |
+| `Metric`        | per entry of RᵀR − 1 for R = B·W·B⁻¹ ("Metric of a cell")     | 1            | a convention: a diagonal entry is the squared length of R·eᵢ less 1 for a Cartesian unit vector eᵢ, above −1, so that a tolerance of 1 or more would take every shortening along an axis for a kept metric                                           |
+| `IndexSymmetry` | per component of a tensor, relative to its largest component  | 1            | a convention: the largest component against a partner of zero deviates by 1, so that below 1 the largest component without its partner is refused; above it, up to 2, only a component and a signed partner of the opposite sign would be told apart |
 
 - **A caller's tolerance** is used as given, never raised to `EPSILON`: operations rounded to six
   decimals pass at `EPSILON` and are refused at a tolerance below their deviation in the metric of
@@ -373,8 +380,8 @@ bounds and the default are the crate's.
   whatever the unit of the lengths and their ratios.
 - **A caller's Cartesian operations** are checked for orthogonality, closed into a group within
   the tolerance, and replaced by the exact group nearest to them, which every analysis of them
-  uses (site symmetry, orbits, identification, tensor forms). This treatment is the crate's:
-  print knows exact operations only.
+  uses (site symmetry, orbits, identification, tensor forms, the descriptions of its operations).
+  This treatment is the crate's: print knows exact operations only.
 - **Points** are compared per coordinate modulo the lattice ("Points in floating point"): of a
   plane group modulo ℤ², of a frieze group x modulo 1 and y as it is, of a point group as they
   are.
@@ -391,7 +398,7 @@ fractions written to rounding above):
 | Bound                          | Value | Reason                                                                                                                                                                                                                                                             |
 | ------------------------------ | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Order of a caller's group      | 240   | the icosahedral point groups with time reversal, the largest finite groups of operations a caller is expected to give; a space group has 192 elements at most modulo ℤ³                                                                                            |
-| Symmetry elements of a box     | 10⁶   | far more than any drawing shows; a list beyond it would not fit in memory                                                                                                                                                                                          |
+| Symmetry elements of a box     | 10⁶   | bounds the memory and time of one call: a list of 10⁶ elements, about 400 × 400 cells of `p6mm`, takes about 0.2 GB in the plane and 0.3 GB in space and some seconds to compute                                                                                   |
 | Residual of a group made exact | 10⁻⁹  | its orthogonality and closure per entry; every point group of the catalogue and the icosahedral group with time reversal, exact or rounded, are made exact to below 10⁻¹²                                                                                          |
 | Entries made exact             | 10⁻¹² | an entry of a group made exact this close to 0, ±1/2, ±√2/2, ±√3/2 or ±1 is that value, so that exact input stays exact; exact input comes within 10⁻¹⁴. Larger, it would set entries of a group made exact from rounded input that lie near such a value by right |
 | Passes of the averaging        | 50    | the averaging and the square root of its metric settle in at most 3 passes for every point group of the catalogue and the icosahedral group with time reversal                                                                                                     |
@@ -526,6 +533,14 @@ basis it is given in, the order of its faces and the convention data) its catalo
   setting is given where the change is the identity. In the plane a rectangular group with its
   axes exchanged has P the quarter turn (a′, b′) = (b, −a), and `cm` in the basis (−a, −a − b)
   of its lattice has that basis as P. The choice of P and p is the crate's.
+- **Two rules of change**, since the point group and the space group compare different things. The
+  point group compares linear parts only, which do not see the lattice: every cell of it carries
+  them alike, a centred one of several lattice points included, and the smallest cell of the form
+  of the default setting is taken: the conventional cell, primitive or of a centred lattice (I, C,
+  A, B, F, R), or another cell of ITA Table 1.5.1.1 such as H. The space group compares
+  translations modulo the lattice ℤᴺ of the caller's basis and has an origin: a change that keeps
+  ℤᴺ has an integer P of determinant ±1 (1, so that the handedness is kept), and the origin p is
+  found with it; a cell of more lattice points would read the operations modulo another lattice.
 
 ## Wyckoff positions
 

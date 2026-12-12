@@ -67,7 +67,7 @@ impl SymbolFamily for PlaneGroup {
         let system = key.crystal_system();
         affine_symbols(
             key.default_setting().operations(),
-            key.default_setting().point_group_map().operations(),
+            key.default_setting().point_group_map(),
             system.symmetry_directions(),
             system.symbol_conventions(),
             AffineStyle {

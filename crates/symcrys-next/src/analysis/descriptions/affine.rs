@@ -258,22 +258,17 @@ where
     fn descriptions(setting: Setting<K>) -> &'static [AffineOperationDescription<N>] {
         let affine = <K as Affine>::affine_of(setting);
         affine.descriptions.get_or_init(|| {
-            let point_group = setting.point_group();
-            let linear = K::PointGroup::descriptions_of(point_group);
+            // The operations of the map are those of the setting of the point group, in their
+            // order, so that the index of a linear part is that of its description.
+            let linear = K::PointGroup::descriptions_of(setting.point_group());
             affine
                 .group
                 .elements()
                 .iter()
-                .map(|op| {
-                    let j = point_group
-                        .operations()
-                        .iter()
-                        .position(|p| p.linear_part() == op.linear_part())
-                        .expect("the linear part of an operation is in its point group");
-                    AffineOperationDescription {
-                        linear: linear[j],
-                        ..describe_affine(op).expect(DATA)
-                    }
+                .zip(setting.point_group_map().correspondence())
+                .map(|(op, &j)| AffineOperationDescription {
+                    linear: linear[j],
+                    ..describe_affine(op).expect(DATA)
                 })
                 .collect()
         })

@@ -298,9 +298,11 @@ architecture tests and the plan of the work (`CLAUDE.md`) list it, and no change
 - **Linear and affine questions.** Directions, faces, crystal forms, tensors and magnetic moments
   are questions of the linear parts: a point group answers them, and a group with translations
   answers them through its point group. Points, site symmetry, orbits of points, Wyckoff
-  positions, symmetry elements and asymmetric units are affine questions, answered by one
-  algorithm for every rank of lattice, r = 0 included: the Wyckoff positions of a point group are
-  points (ITA 2016 Table 3.2.3.2), its faces and face forms a linear question.
+  positions and symmetry elements are affine questions, answered by one algorithm for every rank
+  of lattice, r = 0 included: the Wyckoff positions of a point group are points (ITA 2016 Table
+  3.2.3.2), its faces and face forms a linear question. An asymmetric unit is a question of a
+  group with translations only: that of a point group would be an unbounded cone, which no print
+  gives.
 - **One engine for orbits and stabilisers**, generic over what the group acts on (directions,
   faces, points, lines, planes): the orbit–stabilizer theorem holds for every action (ITA 2016
   § 1.1.7, p. 9). It serves the actions of the symmetry groups; the index symmetry of a tensor,

@@ -172,11 +172,8 @@ fn the_cartesian_operations_of_a_setting_are_an_orthogonal_group() {
 
 #[test]
 fn a_finite_group_that_is_not_crystallographic_has_no_point_group() {
-    let five = CartesianOp::new(
-        turn([0.0, 0.0, 1.0], std::f64::consts::TAU / 5.0),
-        NonMagnetic,
-    )
-    .unwrap();
+    use std::f64::consts::TAU;
+    let five = CartesianOp::new(turn([0.0, 0.0, 1.0], TAU / 5.0), NonMagnetic).unwrap();
     let g = CartesianGroup::new(&[five]).unwrap();
     assert_eq!(g.exact_operations().len(), 5);
     assert!(g.point_group().is_none());
@@ -185,6 +182,65 @@ fn a_finite_group_that_is_not_crystallographic_has_no_point_group() {
         g.describe_operations(),
         Err(Error::NotCrystallographic { index: 0, .. })
     ));
+    // Within three times 0.15 of a sixfold rotation in its trace and entries, which a single
+    // matrix is described by; its group describes the fivefold rotation made exact, at every
+    // tolerance.
+    let wide = Tolerance::new(0.15).unwrap();
+    assert_eq!(five.describe_with(wide).map(|d| d.n), Ok(6));
+    let g = CartesianGroup::new_with(&[five], wide).unwrap();
+    assert_eq!(g.exact_operations().len(), 5);
+    assert!(matches!(
+        g.describe_operations(),
+        Err(Error::NotCrystallographic { index: 0, .. })
+    ));
+    let (c, s) = ((TAU / 5.0).cos(), (TAU / 5.0).sin());
+    let five = CartesianOp::new([[c, -s], [s, c]], NonMagnetic).unwrap();
+    let widest = Tolerance::new(crate::tolerances::HALF_LEAST_DISTANCE.next_down()).unwrap();
+    assert_eq!(five.describe_with(widest).map(|d| d.n), Ok(6));
+    let g = CartesianGroup::new_with(&[five], widest).unwrap();
+    assert_eq!(g.exact_operations().len(), 5);
+    assert!(matches!(
+        g.describe_operations(),
+        Err(Error::NotCrystallographic { index: 0, .. })
+    ));
+}
+
+/// The operations of a group described by their counterparts made exact, as each operation alone
+/// is described: kind, order, sense and time reversal alike, the axes within the rounding, for
+/// every crystal class and magnetic point group turned and rounded to six decimals, in a general
+/// orientation and in one whose axes have components of 3·10⁻⁶, below the tolerance, which sign
+/// no axis.
+#[test]
+fn a_turned_and_rounded_group_describes_its_operations_as_each_is_described_alone() {
+    fn compare<T: TimeReversal>(ops: &[CartesianOp<3, T>], name: &str) {
+        let g = CartesianGroup::new(ops).unwrap();
+        let described = g.describe_operations().unwrap();
+        for (i, (op, d)) in ops.iter().zip(&described).enumerate() {
+            let alone = op.describe().unwrap();
+            assert_eq!(
+                (alone.kind, alone.n, alone.sense, alone.has_time_reversal),
+                (d.kind, d.n, d.sense, d.has_time_reversal),
+                "{name} {i}"
+            );
+            match (alone.axis, d.axis) {
+                (Some(a), Some(b)) => assert!(
+                    (0..3).all(|k| (a[k] - b[k]).abs() < 1e-5),
+                    "{name} {i}: {a:?} {b:?}"
+                ),
+                (a, b) => assert_eq!(a, b, "{name} {i}"),
+            }
+        }
+    }
+    for r in [turn([1.0, 2.0, 3.0], 0.7), turn([0.0, -1.0, 0.0], 3e-6)] {
+        for &c in CrystalClass::ALL {
+            let ops = c.default_setting().cartesian_operations();
+            compare(&turned(ops, &r, 6), &format!("{c:?}"));
+        }
+        for &m in MagneticPointGroup::ALL {
+            let ops = m.default_setting().cartesian_operations();
+            compare(&turned(ops, &r, 6), &format!("{m:?}"));
+        }
+    }
 }
 
 #[test]

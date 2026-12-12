@@ -55,7 +55,7 @@ impl SymbolFamily for LineGroup {
     fn compute(key: Self) -> Symbols {
         affine_symbols(
             key.default_setting().operations(),
-            key.default_setting().point_group_map().operations(),
+            key.default_setting().point_group_map(),
             symmetry_directions(),
             CONVENTIONS,
             AffineStyle {

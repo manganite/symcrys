@@ -265,11 +265,11 @@ fn an_operation_is_checked_as_its_constructor_checks_it() {
     );
     // A Cartesian matrix that is not orthogonal is refused where it is checked.
     refused::<OrthogonalMatrix<3>>(
-        "not orthogonal",
+        "is not orthogonal",
         json!([[2.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]),
     );
     refused::<CartesianGroup<3>>(
-        "not orthogonal",
+        "is not orthogonal",
         json!({
             "operations": [{"matrix": [[2.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]}],
             "tolerance": 1e-9,
@@ -664,16 +664,16 @@ fn an_orthogonal_matrix_is_read_at_the_largest_tolerance_of_operations() {
         )
         .expect("within 1e-3"),
     );
-    // |MᵀM − 1| of 0.0816 and 0.1025, either side of the bound 0.1.
+    // |MᵀM − 1| of 0.2321 and 0.2544, either side of the bound √2/6 ≈ 0.2357.
     let _ = serde_json::from_value::<OrthogonalMatrix<3>>(json!([
-        [1.04, 0.0, 0.0],
+        [1.11, 0.0, 0.0],
         [0.0, 1.0, 0.0],
         [0.0, 0.0, 1.0]
     ]))
     .expect("below the bound");
     refused::<OrthogonalMatrix<3>>(
-        "not orthogonal",
-        json!([[1.05, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]),
+        "is not orthogonal",
+        json!([[1.12, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]),
     );
 }
 

@@ -8,7 +8,7 @@ use symcrys_next::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGro
 use symcrys_next::{
     CartesianGroup, CartesianOp, CatalogueKey, IntrinsicSymmetry, Lattice, Magnetic,
     MagneticTensorProperty, MagneticTensorSpec, Matrix, PointOp, Setting, Tensor, TensorKind,
-    TensorRank, TensorSpec, Tolerance, Vector, VoigtFactor, residual_operations_of_with,
+    TensorRank, TensorSpec, Tolerance, Vector, VoigtFactor,
 };
 
 use super::symcrys::{
@@ -386,7 +386,7 @@ fn residual_operations(ops: &Value, basis: &Value, options: &Value) -> Reply {
         })
         .collect::<Result<Vec<PointOp<3, Magnetic>>, Answer>>()?;
     let lattice = Lattice::new(matrix::<3>(basis)?)?;
-    let indices = residual_operations_of_with(&operations, &lattice, tolerance(options)?)?;
+    let indices = lattice.residual_operations_with(&operations, tolerance(options)?)?;
     Ok(json!({
         "operations": indices.iter().map(|&i| records[i].clone()).collect::<Vec<_>>(),
         "indices": indices,

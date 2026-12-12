@@ -13,6 +13,7 @@ use crate::analysis::classification::classify;
 use crate::analysis::descriptions::DescriptionFamily;
 use crate::analysis::elements::{Element, direction, elements};
 use crate::catalogue::{Cache, CatalogueKey, PointGroupKey, Setting, sealed};
+use crate::group::PointGroupMap;
 use crate::group::translations::TranslationLattice;
 use crate::lattice::Uvw;
 use crate::math::{Matrix, Vector};
@@ -316,25 +317,24 @@ fn point_positions<const N: usize, T: TimeReversal>(
 
 /// The positions of the full symbol of a group with translations after its lattice letter, along
 /// its symmetry directions, a glide reflection written `glide`: the rotation point and the entry
-/// of the origin those of its point group `point`, the entries along the directions from the
-/// operations.
+/// of the origin those of its point group, the entries along the directions from the operations,
+/// each with the element of its linear part that the map onto the point group gives.
 fn affine_positions<const N: usize>(
     operations: &[AffineOp<N>],
-    point: &[PointOp<N>],
+    point: &PointGroupMap<N>,
     directions: &[&[Uvw<N>]],
     conventions: Conventions,
     glide: char,
 ) -> Vec<String> {
-    let linear: Vec<Element<N>> = operations
+    let point_elements = elements(point.operations());
+    let linear: Vec<Element<N>> = point
+        .correspondence()
         .iter()
-        .map(|op| Element {
-            class: classify(op.linear_part()).expect(DATA),
-            reversed: false,
-        })
+        .map(|&j| point_elements[j])
         .collect();
     let rotation = conventions
         .rotation_point
-        .then(|| highest_rotation(point.iter().map(SymOp::linear_part)).to_string());
+        .then(|| highest_rotation(point.operations().iter().map(SymOp::linear_part)).to_string());
     let entries = directions
         .iter()
         .map(|set| character(operations, &linear, set, glide).to_string())
@@ -342,7 +342,7 @@ fn affine_positions<const N: usize>(
     assembled(
         rotation,
         entries,
-        || origin(&elements(point)),
+        || origin(&point_elements),
         conventions.omitted,
     )
 }
@@ -536,11 +536,11 @@ pub(crate) struct AffineStyle {
 }
 
 /// The symbols of a group with translations in its one setting, of the operations `operations`
-/// and the point group `point`: the lattice letter and the positions along its symmetry
+/// and their map `point` onto the point group: the lattice letter and the positions along its symmetry
 /// directions; the key is its short symbol.
 pub(crate) fn affine_symbols<const N: usize>(
     operations: &[AffineOp<N>],
-    point: &[PointOp<N>],
+    point: &PointGroupMap<N>,
     directions: &[&[Uvw<N>]],
     conventions: Conventions,
     style: AffineStyle,

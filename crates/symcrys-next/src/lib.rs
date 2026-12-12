@@ -120,7 +120,7 @@ pub use analysis::{
     Direction, DirectionElements, Facet, Identified, Inequality, OperationDescription,
     OperationKind, OrbitEntry, Point, Sense, Site, SiteSymmetry, SymmetryElement,
     SymmetryElementKind, SymmetryPosition, WyckoffDistance, WyckoffDistanceOptions,
-    WyckoffPosition, residual_operations_of, residual_operations_of_with,
+    WyckoffPosition,
 };
 
 pub use lattice::indices::{Hkil, IndexForm, SymbolicIndices, Uvtw};
