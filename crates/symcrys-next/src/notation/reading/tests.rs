@@ -14,14 +14,13 @@ fn every_spelling_of_the_overbar_the_prime_and_the_subscripts_is_normalised() {
         ("m3\u{304}m", "m-3m"),
         ("m3\u{af}m", "m-3m"),
         ("m\u{2212}3m", "m-3m"),
-        ("mbar3m", "m-3m"),
+        ("m\u{2010}3m", "m-3m"),
+        ("m\u{2011}3m", "m-3m"),
         ("m\\bar{3}m", "m-3m"),
         ("m\\bar 3m", "m-3m"),
         ("m\\overline{3}m", "m-3m"),
         ("4\u{2032}/mmm\u{2019}", "4'/mmm'"),
         ("4\u{2b9}22", "4'22"),
-        ("4\u{374}22", "4'22"),
-        ("\u{feff}m-3m", "m-3m"),
         ("C_{\\bar{3}}", "C-3"),
         ("C\u{2083}\u{1d65}", "C3v"),
         ("D\u{2083}d(S\u{2086})", "D3d(S6)"),
@@ -30,6 +29,27 @@ fn every_spelling_of_the_overbar_the_prime_and_the_subscripts_is_normalised() {
         ("  3   2 ", "32"),
     ] {
         assert_eq!(compact(text), expected, "{text:?}");
+    }
+}
+
+#[test]
+fn a_word_for_the_overbar_and_a_character_that_only_looks_like_a_prime_are_not_read() {
+    // An overbar as a word without the backslash of LaTeX, the Greek numeral sign U+0374, which
+    // looks like a prime, and the byte order mark are kept as they are, so that the symbol is
+    // refused.
+    for text in [
+        "mbar3m",
+        "mbar{3}m",
+        "m overline 3 m",
+        "4\u{374}22",
+        "\u{feff}m-3m",
+    ] {
+        let kept: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+        assert_eq!(compact(text), kept, "{text:?}");
+        assert!(
+            matches!(text.parse::<CrystalClass>(), Err(Error::Parse { .. })),
+            "{text:?}"
+        );
     }
 }
 
