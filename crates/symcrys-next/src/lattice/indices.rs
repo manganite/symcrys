@@ -66,16 +66,26 @@ impl<const N: usize> fmt::Display for Hkl<N> {
     }
 }
 
-/// What a reading of `N` indices in the brackets `open` … `close` expects, with examples of the
-/// dimension: `one` and `many` name one index and several.
-fn expected_brackets<const N: usize>(one: &str, many: &str, open: char, close: char) -> String {
-    let (count, written, separated) = match N {
-        1 => (format!("one {one}"), "1", "-1"),
-        2 => (format!("two {many}"), "1-1", "10,-1"),
-        3 => (format!("three {many}"), "1-10", "10,-1,0"),
-        _ => (format!("{N} {many}"), "1-10", "10,-1,0"),
+/// What a reading of `N` indices, one `what` per axis, in the brackets `open` … `close` expects,
+/// with examples of the dimension: the first N of 1, −1, 0, 0, … written side by side and of 10,
+/// −1, 0, 0, … separated by commas.
+fn expected_brackets<const N: usize>(what: &str, open: char, close: char) -> String {
+    let example = |first: i64| -> Vec<String> {
+        (0..N)
+            .map(|j| match j {
+                0 => first,
+                1 => -1,
+                _ => 0,
+            })
+            .map(|x| x.to_string())
+            .collect()
     };
-    format!("{count} in {open}{close}, such as {open}{written}{close} or {open}{separated}{close}")
+    format!(
+        "{what} per axis ({N} in all) in {open}{close}, such as {open}{}{close} or \
+         {open}{}{close}",
+        example(1).concat(),
+        example(10).join(",")
+    )
 }
 
 /// The `N` indices inside the brackets `open` … `close`, as `Display` writes them: digits side by
@@ -136,12 +146,7 @@ impl<const N: usize> FromStr for Uvw<N> {
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
         read_indices(text, '[', ']', || {
-            expected_brackets::<N>(
-                "index of a lattice direction",
-                "indices of a lattice direction",
-                '[',
-                ']',
-            )
+            expected_brackets::<N>("one index of a lattice direction", '[', ']')
         })
         .map(Self)
     }
@@ -157,7 +162,7 @@ impl<const N: usize> FromStr for Hkl<N> {
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
         read_indices(text, '(', ')', || {
-            expected_brackets::<N>("Miller index", "Miller indices", '(', ')')
+            expected_brackets::<N>("one Miller index", '(', ')')
         })
         .map(Self)
     }

@@ -197,28 +197,31 @@ fn the_texts_of_indices_say_what_is_wrong_and_how_to_pass_it() {
         ),
         (
             read::<Hkl<3>>("(1)"),
-            "\"(1)\" is not three Miller indices in (), such as (1-10) or (10,-1,0)",
+            "\"(1)\" is not one Miller index per axis (3 in all) in (), such as (1-10) or \
+             (10,-1,0)",
         ),
         (
             read::<Uvw<3>>("[1]"),
-            "\"[1]\" is not three indices of a lattice direction in [], such as [1-10] or \
-             [10,-1,0]",
+            "\"[1]\" is not one index of a lattice direction per axis (3 in all) in [], such as \
+             [1-10] or [10,-1,0]",
         ),
         (
             read::<Hkl<2>>("(1)"),
-            "\"(1)\" is not two Miller indices in (), such as (1-1) or (10,-1)",
+            "\"(1)\" is not one Miller index per axis (2 in all) in (), such as (1-1) or (10,-1)",
         ),
         (
             read::<Uvw<2>>("[1]"),
-            "\"[1]\" is not two indices of a lattice direction in [], such as [1-1] or [10,-1]",
+            "\"[1]\" is not one index of a lattice direction per axis (2 in all) in [], such as \
+             [1-1] or [10,-1]",
         ),
         (
             read::<Hkl<1>>("(11)"),
-            "\"(11)\" is not one Miller index in (), such as (1) or (-1)",
+            "\"(11)\" is not one Miller index per axis (1 in all) in (), such as (1) or (10)",
         ),
         (
             read::<Uvw<1>>("[11]"),
-            "\"[11]\" is not one index of a lattice direction in [], such as [1] or [-1]",
+            "\"[11]\" is not one index of a lattice direction per axis (1 in all) in [], such as \
+             [1] or [10]",
         ),
         (
             read::<Hkil>("(100)"),

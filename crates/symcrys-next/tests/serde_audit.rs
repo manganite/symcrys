@@ -463,7 +463,7 @@ fn tensors_are_read_back_or_refused() {
     ));
     let spec_json = serde_json::to_value(spec).expect("written");
     refused::<Tensor<3>>(
-        "Nⁿ components",
+        "the number of components is not Nⁿ",
         json!({"spec": spec_json, "components": [1.0, 2.0, 3.0]}),
     );
     for &class in CrystalClass::ALL {

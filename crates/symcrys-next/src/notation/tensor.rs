@@ -117,7 +117,8 @@ mod tests {
                 .split_once(": ")
                 .expect("a description, then the names")
                 .1
-                .split(' ')
+                .split(", ")
+                .flat_map(|part| part.split(" or "))
                 .map(str::to_string)
                 .collect(),
             other => panic!("not a parse error: {:?}", other.err()),
