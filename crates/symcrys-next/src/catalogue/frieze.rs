@@ -194,18 +194,6 @@ static ENTRIES: Cache<FriezeGroup, Entry> = Cache::new();
 static PATTERSON: Cache<FriezeGroup, FriezeGroup> = Cache::new();
 
 impl FriezeGroup {
-    /// The oriented site-symmetry symbol of the origin, that of its Wyckoff position (`2..` for
-    /// `p2mg`, `1` for `p11g`). Vol. E's line "Origin" names the elements through the origin
-    /// instead ("at 2 1 g", "on g").
-    ///
-    /// # Panics
-    ///
-    /// Where the origin lies in no Wyckoff position, a fault of the crate.
-    #[must_use]
-    pub fn origin_site_symmetry(self) -> &'static str {
-        crate::analysis::orbits::points::origin_site_symmetry(self.default_setting())
-    }
-
     fn entry(self) -> &'static Entry {
         ENTRIES.get(self, Entry::new)
     }

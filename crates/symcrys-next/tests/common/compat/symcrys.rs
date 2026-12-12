@@ -265,7 +265,7 @@ fn lattice_symmetry_directions_by_family() -> Reply {
             .map(|p| {
                 p.directions
                     .iter()
-                    .map(|d| json!(d.direction.0))
+                    .map(|d| json!(d.direction().0))
                     .collect::<Value>()
             })
             .collect();
@@ -341,10 +341,11 @@ pub(super) fn symmetry_position(p: &SymmetryPosition<3>, l: &Lattice<3>) -> Resu
         .directions
         .iter()
         .map(|e| {
-            let mut v = axis(l, e.direction)?;
-            v["rotation"] = json!(e.rotation);
-            v["rotoinversion"] = json!(e.rotoinversion);
-            v["mirror"] = json!(e.has_mirror);
+            // symcrys writes 1 for no rotation and 0 for no rotoinversion.
+            let mut v = axis(l, e.direction())?;
+            v["rotation"] = json!(e.rotation().unwrap_or(1));
+            v["rotoinversion"] = json!(e.rotoinversion().unwrap_or(0));
+            v["mirror"] = json!(e.has_mirror());
             Ok(v)
         })
         .collect::<Result<Vec<_>, Answer>>()?;

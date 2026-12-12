@@ -130,18 +130,20 @@ fn a_plane_point_group_has_the_entries_of_its_symbol_after_the_rotation_point() 
         for (k, (position, set)) in positions.iter().zip(sets).enumerate() {
             assert_eq!(position.position, k + 1);
             assert_eq!(position.symbol, entries[k], "{group:?} {index} {k}");
-            let directions: Vec<_> = position.directions.iter().map(|d| d.direction).collect();
+            let directions: Vec<_> = position
+                .directions
+                .iter()
+                .map(DirectionElements::direction)
+                .collect();
             assert_eq!(directions, *set, "{group:?} {index} {k}");
             // A mirror line stands across each direction of a position whose entry is m, and
-            // across none of a position whose entry is 1 or left out; no rotation lies in the
-            // plane.
+            // across none of a position whose entry is 1 or left out.
             for d in &position.directions {
                 assert_eq!(
-                    d.has_mirror,
+                    d.has_mirror(),
                     position.symbol == Some("m"),
                     "{group:?} {index}"
                 );
-                assert_eq!((d.rotation, d.rotoinversion), (1, 0), "{group:?} {index}");
             }
         }
     }
@@ -152,4 +154,25 @@ fn a_plane_point_group_has_the_entries_of_its_symbol_after_the_rotation_point() 
             .sum::<usize>(),
         printed.len()
     );
+}
+
+#[test]
+fn the_elements_along_the_directions_of_bar3m1_are_those_of_its_full_symbol() {
+    // The full symbol 3̄ 2/m 1 of 3̄m1 (ITA 2016 Table 3.2.3.2, p. 758), hexagonal axes: along
+    // [001] the rotation 3 and the rotoinversion 3̄, along [100] the rotation 2 with its mirror,
+    // along [1-10] nothing.
+    let s = CrystalClass::Bar3M.default_setting();
+    let positions = s.symmetry_directions();
+    let first = |k: usize| {
+        let d = &positions[k].directions[0];
+        (
+            d.direction(),
+            d.rotation(),
+            d.rotoinversion(),
+            d.has_mirror(),
+        )
+    };
+    assert_eq!(first(0), (Uvw([0, 0, 1]), Some(3), Some(3), false));
+    assert_eq!(first(1), (Uvw([1, 0, 0]), Some(2), None, true));
+    assert_eq!(first(2), (Uvw([1, -1, 0]), None, None, false));
 }

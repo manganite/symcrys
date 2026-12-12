@@ -300,18 +300,6 @@ static POINT_GROUPS: Cache<PlanePointGroup, PointEntry> = Cache::new();
 static LAUE_CLASSES: Cache<PlanePointGroup, PlanePointGroup> = Cache::new();
 
 impl PlaneGroup {
-    /// The oriented site-symmetry symbol of the origin of the conventional cell, that of its
-    /// Wyckoff position (`4..` for `p4gm`, `1` for `pg`). ITA's line "Origin" names the elements
-    /// through the origin instead ("at 4 1 g", "on g").
-    ///
-    /// # Panics
-    ///
-    /// Where the origin lies in no Wyckoff position, a fault of the crate.
-    #[must_use]
-    pub fn origin_site_symmetry(self) -> &'static str {
-        crate::analysis::orbits::points::origin_site_symmetry(self.default_setting())
-    }
-
     fn entry(self) -> &'static GroupEntry {
         GROUPS.get(self, GroupEntry::new)
     }

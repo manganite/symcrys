@@ -4,7 +4,7 @@
 
 use symcrys_next::crystal_classes::{CrystalClass, CrystalSystem};
 use symcrys_next::magnetic_point_groups::MagneticPointGroup;
-use symcrys_next::{CatalogueKey, Uvw};
+use symcrys_next::{CatalogueKey, DirectionElements, Uvw};
 
 #[test]
 fn a_crystal_class_has_the_lattice_systems_and_bases_of_its_white_group() {
@@ -36,7 +36,12 @@ fn directions(system: CrystalSystem) -> Vec<Vec<Uvw<3>>> {
             c.default_setting()
                 .symmetry_directions()
                 .iter()
-                .map(|p| p.directions.iter().map(|d| d.direction).collect())
+                .map(|p| {
+                    p.directions
+                        .iter()
+                        .map(DirectionElements::direction)
+                        .collect()
+                })
                 .collect::<Vec<Vec<Uvw<3>>>>()
         });
     let first = all.next().expect("a system has classes");

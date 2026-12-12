@@ -359,20 +359,6 @@ where
     }
 }
 
-/// The oriented site-symmetry symbol of the origin of a setting, that of its Wyckoff position.
-///
-/// # Panics
-///
-/// Where the origin lies in no Wyckoff position, a fault of the crate.
-pub(crate) fn origin_site_symmetry<K, const N: usize>(setting: Setting<K>) -> &'static str
-where
-    K: AffineGroupKey<Operation = AffineOp<N>>,
-{
-    <AffineOp<N> as Located<K, Vector<Rational, N>>>::wyckoff_position_of(setting, Vector::zero())
-        .expect("the origin has a Wyckoff position")
-        .site_symmetry()
-}
-
 impl<K, const N: usize, W> Listed<K> for SymOp<N, NonMagnetic, W>
 where
     K: CatalogueKey,

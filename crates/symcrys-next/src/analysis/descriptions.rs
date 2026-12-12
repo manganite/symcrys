@@ -145,21 +145,51 @@ pub(crate) fn describe_point<const N: usize>(
     })
 }
 
-/// The elements along one lattice symmetry direction.
+/// The elements along one lattice symmetry direction. In every dimension: the direction and
+/// whether a mirror is normal to it. In space besides the rotation and the rotoinversion about it
+/// ([`rotation`](DirectionElements::rotation), [`rotoinversion`](DirectionElements::rotoinversion)),
+/// as an axis of rotation is a direction only in space: in the plane a rotation has a point, and
+/// the line has none. Written as `direction`, `has_mirror` and, where there is one, `rotation` and
+/// `rotoinversion`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[must_use]
 pub struct DirectionElements<const N: usize> {
+    direction: Uvw<N>,
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    rotation: Option<u8>,
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    rotoinversion: Option<u8>,
+    has_mirror: bool,
+}
+
+impl<const N: usize> DirectionElements<N> {
     /// The direction, in printed order and with printed sign.
-    pub direction: Uvw<N>,
-    /// The highest order of a rotation about it, 1 if there is none; in the plane, whose
-    /// rotations have no axis in it, 1.
-    pub rotation: u8,
-    /// The highest n of a rotoinversion n̄ about it (n = 3, 4, 6), 0 if there is none.
-    pub rotoinversion: u8,
-    /// Whether a mirror (in the plane a mirror line) is normal to it.
-    pub has_mirror: bool,
+    pub fn direction(&self) -> Uvw<N> {
+        self.direction
+    }
+
+    /// Whether a mirror (in the plane a mirror line, on the line the reflection) is normal to it.
+    #[must_use]
+    pub fn has_mirror(&self) -> bool {
+        self.has_mirror
+    }
+}
+
+impl DirectionElements<3> {
+    /// The highest order n of a rotation about the direction (n = 2, 3, 4, 6); none where no
+    /// rotation has it as its axis.
+    #[must_use]
+    pub fn rotation(&self) -> Option<u8> {
+        self.rotation
+    }
+
+    /// The highest n of a rotoinversion n̄ about the direction (n = 3, 4, 6); none where there is
+    /// none. The rotoinversion 2̄ is the mirror normal to it ([`has_mirror`](Self::has_mirror)).
+    #[must_use]
+    pub fn rotoinversion(&self) -> Option<u8> {
+        self.rotoinversion
+    }
 }
 
 /// One position of the full Hermann–Mauguin symbol of a setting along its symmetry directions,
@@ -203,8 +233,8 @@ fn direction_elements<const N: usize, T: TimeReversal>(
                     };
                     DirectionElements {
                         direction: d,
-                        rotation: along(true).max().unwrap_or(1),
-                        rotoinversion: along(false).filter(|&n| n >= 3).max().unwrap_or(0),
+                        rotation: along(true).max(),
+                        rotoinversion: along(false).filter(|&n| n >= 3).max(),
                         has_mirror: along(false).any(|n| n == 2),
                     }
                 })
@@ -395,15 +425,15 @@ impl<K: CatalogueKey + crate::catalogue::sealed::Operations> Setting<K> {
 
 impl<K: PointGroupKey> Setting<K> {
     /// Every position of the symmetry directions of the setting (ITA 2016 Table 2.1.3.1, p. 151),
-    /// with the entry of the full symbol at it and the elements along each of its directions: the
-    /// highest rotation n, the highest rotoinversion n̄ (n = 3, 4, 6) and whether a mirror is
-    /// normal to it. A triclinic class and an oblique plane point group have none. The entry of a
-    /// magnetic point group carries the primes of time reversal (`4'/m`), and a grey group has the
-    /// entries of its class, without its `1'`, which is no position; the elements count the
-    /// operations with and without time reversal alike. In the plane the positions are those after
-    /// the rotation point, and a rotation has no axis in the plane. On the line both groups have
-    /// the one position, the direction `[1]` of the line (a rule of the crate, as print names
-    /// none): `1` with no element, `m` with its reflection. Asked of the point groups of the
+    /// with the entry of the full symbol at it and the elements along each of its directions:
+    /// whether a mirror is normal to it and, in space, the highest rotation n and the highest
+    /// rotoinversion n̄ (n = 3, 4, 6) about it ([`DirectionElements`]). A triclinic class and an
+    /// oblique plane point group have none. The entry of a magnetic point group carries the primes
+    /// of time reversal (`4'/m`), and a grey group has the entries of its class, without its `1'`,
+    /// which is no position; the elements count the operations with and without time reversal
+    /// alike. In the plane the positions are those after the rotation point. On the line both
+    /// groups have the one position, the direction `[1]` of the line (a rule of the crate, as print
+    /// names none): `1` with no element, `m` with its reflection. Asked of the point groups of the
     /// catalogue: the crystal classes, the magnetic point groups, the plane point groups and the
     /// point groups of one dimension.
     ///
@@ -413,10 +443,10 @@ impl<K: PointGroupKey> Setting<K> {
     ///
     /// let positions = CrystalClass::_4OverMmm.default_setting().symmetry_directions();
     /// assert_eq!(positions[0].symbol, Some("4/m"));
-    /// assert_eq!(positions[0].directions[0].rotation, 4);
+    /// assert_eq!(positions[0].directions[0].rotation(), Some(4));
     /// let positions = PlanePointGroup::_3M.default_setting().symmetry_directions();
     /// assert_eq!(positions[0].symbol, Some("m"));
-    /// assert!(positions[0].directions[0].has_mirror);
+    /// assert!(positions[0].directions[0].has_mirror());
     /// ```
     #[must_use]
     pub fn symmetry_directions<const N: usize>(self) -> &'static [SymmetryPosition<N>]
