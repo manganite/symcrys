@@ -75,7 +75,7 @@ pub const CALLER_GROUP_ORDER: usize = 240;
 /// ‖A − B‖ = ‖1 − C‖ in the Frobenius norm with C = A⁻¹B, and ‖1 − C‖² = 2(N − tr C) is at
 /// least 2 for a rotation by 60° or more and at least 4 for an improper C; an N × N matrix has an
 /// entry of at least its Frobenius norm over N, √2/3 for N = 3 (√2/2 for N = 2, 2 for N = 1).
-pub(crate) const HALF_LEAST_DISTANCE: f64 = std::f64::consts::SQRT_2 / 6.0;
+pub const HALF_LEAST_DISTANCE: f64 = std::f64::consts::SQRT_2 / 6.0;
 
 /// The averaging that makes a caller's group of `order` elements of dimension `dimension` exact,
 /// and the square root of its metric (with `order` 1), have settled when no entry changes by this
@@ -95,7 +95,7 @@ pub(crate) fn ideal_settled(order: usize, dimension: usize) -> f64 {
 /// The largest number of passes of the averaging and of the square root of its metric. A
 /// threshold of the crate (`docs/conventions.md`, "Bounds"), whose margin over every group of the
 /// catalogue in random orientations a test measures.
-pub(crate) const IDEAL_PASSES: usize = 50;
+pub const IDEAL_PASSES: usize = 50;
 
 /// An entry of a group made exact within this of 0, ±1/2, ±√2/2, ±√3/2 or ±1 is set to it, so
 /// that exact input stays exact. A threshold of the crate (`docs/conventions.md`, "Bounds"),
@@ -112,7 +112,7 @@ pub const IDEAL_RESIDUAL: f64 = 1e-9;
 /// Two elements of a closure closer than this many times the tolerance, at most
 /// [`HALF_LEAST_DISTANCE`], are one operation collected twice with different errors. A
 /// convention of the crate (`docs/conventions.md`, "Bounds").
-pub(crate) const NEAR_COPIES_FACTOR: f64 = 10.0;
+pub const NEAR_COPIES_FACTOR: f64 = 10.0;
 
 /// Two matrices computed from a group exact to [`IDEAL_RESIDUAL`] by up to
 /// [`CALLER_GROUP_ORDER`] products each, which stand for the same element (a power and the

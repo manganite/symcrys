@@ -152,7 +152,7 @@ fn a_tolerance_between_two_distortions_is_refused() {
     assert!(
         error
             .to_string()
-            .contains("the tolerance lies between their distortions of the cell")
+            .contains("which distorts the cell beyond the tolerance while they do not")
     );
 }
 
