@@ -1,5 +1,6 @@
 use super::*;
 use crate::catalogue::{CrystalClass, LinePointGroup, PlanePointGroup};
+use crate::group::magnetic::Member;
 use crate::op::NonMagnetic;
 
 fn group<const N: usize>(generators: &[[[i64; N]; N]]) -> PointSetting<N, NonMagnetic> {
@@ -173,4 +174,35 @@ fn the_laue_class_of_a_group_holds_it_and_minus_identity() {
     laue_classes_hold_their_groups(CrystalClass::order, CrystalClass::is_centrosymmetric);
     laue_classes_hold_their_groups(PlanePointGroup::order, PlanePointGroup::is_centrosymmetric);
     laue_classes_hold_their_groups(LinePointGroup::order, LinePointGroup::is_centrosymmetric);
+}
+
+#[test]
+#[should_panic(expected = "outside a subgroup of index 2")]
+fn an_assignment_that_is_no_homomorphism_onto_time_reversal_is_a_fault_of_the_data() {
+    // 4mm from 2z, 4z, m: 2z primed and 4z not contradicts 4z · 4z = 2z, so that the generators
+    // close to the grey group, of twice the order.
+    let setting = CrystalClass::_4Mm.default_setting();
+    let _ = PointSetting::magnetic(
+        setting,
+        Member::BlackWhite(&[true, false, false]),
+        crate::tolerances::MAGNETIC_POINT_GROUP_ORDER,
+    );
+}
+
+#[test]
+fn the_assignment_of_a_black_white_group_is_read_back_and_a_grey_group_has_none() {
+    let setting = CrystalClass::_4Mm.default_setting();
+    let bound = crate::tolerances::MAGNETIC_POINT_GROUP_ORDER;
+    // 4′m′m: 2z = 4z · 4z unprimed, 4z and the mirror m_y primed, the diagonal mirrors not.
+    let reversed = [false, true, true];
+    let black_white = PointSetting::magnetic(setting, Member::BlackWhite(&reversed), bound);
+    assert_eq!(
+        assignment_in(CrystalClass::_4Mm, black_white.group.elements()),
+        Some((setting, reversed.into()))
+    );
+    let grey = PointSetting::magnetic(setting, Member::Grey, bound);
+    assert_eq!(
+        assignment_in(CrystalClass::_4Mm, grey.group.elements()),
+        None
+    );
 }

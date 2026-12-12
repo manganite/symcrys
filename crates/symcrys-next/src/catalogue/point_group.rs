@@ -96,9 +96,10 @@ impl<const N: usize> PointSetting<N, Magnetic> {
     ///
     /// # Panics
     ///
-    /// Where the group does not have the order of `member`, |F| or 2|F|: the time-reversal
-    /// assignment of a black-and-white group then defines no homomorphism onto {1, 1′}, a fault
-    /// of the crate's data.
+    /// Where the time-reversal assignment of a black-and-white group does not have one entry per
+    /// generator, where the group exceeds `bound`, and where it does not have the order of
+    /// `member`, |F| or 2|F|, which only a black-and-white group can miss: its assignment then
+    /// defines no homomorphism onto {1, 1′}. Each is a fault of the crate's data.
     pub(crate) fn magnetic<K>(setting: Setting<K>, member: Member<'_>, bound: usize) -> Self
     where
         K: PointGroupKey<Operation = PointOp<N>>,
@@ -147,10 +148,13 @@ where
     K: PointGroupKey<Operation = PointOp<N>>,
 {
     let find = |w: &Matrix<i64, N>| operations.iter().find(|op| op.linear_part() == w);
+    let distinct = linear_parts(operations.iter().map(|op| *op.linear_part()));
     K::settings_of(key).iter().find_map(|&setting| {
-        let own = setting.operations();
-        let matches =
-            own.len() == operations.len() && own.iter().all(|op| find(op.linear_part()).is_some());
+        let matches = distinct.len() == operations.len()
+            && same_set(
+                setting.operations().iter().map(PointOp::linear_part),
+                &distinct,
+            );
         matches.then(|| {
             let reversed = setting
                 .generators()

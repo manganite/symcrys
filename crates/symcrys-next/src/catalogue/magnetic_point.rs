@@ -21,6 +21,7 @@ use crate::lattice::{
     HexagonalCell, LatticeCell, OrthorhombicSetting, PrimitiveTetragonalCell, RhombohedralCell,
     UniqueAxis,
 };
+use crate::math::{Matrix, Rational};
 use crate::op::{Magnetic, PointOp};
 use crate::tolerances::MAGNETIC_POINT_GROUP_ORDER;
 
@@ -568,7 +569,7 @@ fn black_white_settings(group: BlackWhitePointGroup) -> Vec<(Setting<CrystalClas
     .group
     .elements()
     .to_vec();
-    let turns = match system {
+    let turns: Vec<Matrix<Rational, 3>> = match system {
         CrystalSystem::Orthorhombic => OrthorhombicSetting::ALL[1..]
             .iter()
             .map(|s| {

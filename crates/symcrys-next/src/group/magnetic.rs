@@ -1,7 +1,9 @@
 //! The magnetic superfamily of a crystallographic group F (ITA 2016 § 3.6.2.1, p. 852): F
 //! itself, the grey group F1′ = F × 1′ and the black-and-white groups F(D) = D + (F − D)1′ for
 //! the subgroups D of index 2 of F, each built from the generators of F by one construction, in
-//! every dimension and for operations with or without translations.
+//! every dimension. The construction is written for operations with or without translations; it
+//! builds the groups F(D) whose D has the translations of F, which are all of them for a point
+//! group.
 
 use crate::op::{Magnetic, NonMagnetic, SymOp, TranslationPart};
 
