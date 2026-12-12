@@ -387,9 +387,6 @@ impl Lattice<3> {
     fn from_parameters(p: &CellParameters) -> Result<Self> {
         let operation = "CellParameters::lattice";
         check_edges(&[p.a, p.b, p.c], operation)?;
-        if ![p.alpha, p.beta, p.gamma].iter().all(|x| x.is_finite()) {
-            return Err(Error::NotFinite { operation });
-        }
         if !p.angles().is_cell()? {
             return Err(Error::InvalidInput {
                 operation,

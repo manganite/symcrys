@@ -86,9 +86,9 @@ fn layout(spec: TensorSpec) -> Result<(&'static [usize], Shape)> {
         ) => Ok((&[0, 2], Shape::SixBySix)),
         _ => Err(Error::InvalidInput {
             operation: "Voigt's notation",
-            reason: "the specification has no symmetric index pair to contract: the notation \
-                     applies at rank 2 symmetric, rank 3 symmetric in one pair or totally, rank 4 \
-                     symmetric in both pairs or totally; pass such a specification",
+            reason: "Voigt's notation does not contract the specification: it applies at rank 2 \
+                     symmetric, rank 3 symmetric in one pair or totally, rank 4 symmetric in both \
+                     pairs or totally; pass such a specification",
         }),
     }
 }
@@ -153,9 +153,9 @@ impl Tensor<3> {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] for a specification without a symmetric index pair, or another
-    /// number of factors than contracted pairs; [`Error::OutOfRange`] for a component that the
-    /// factors take beyond `f64::MAX`.
+    /// [`Error::InvalidInput`] for a specification that Voigt's notation does not contract, or
+    /// another number of factors than contracted pairs; [`Error::OutOfRange`] for a component that
+    /// the factors take beyond `f64::MAX`.
     pub fn to_voigt(&self, factors: &[VoigtFactor]) -> Result<Voigt> {
         crate::error::named("Tensor::to_voigt", || {
             let spec = self.spec();
@@ -210,11 +210,11 @@ impl Tensor<3> {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] for a specification without a symmetric index pair, another number
-    /// of factors than contracted pairs, or a Voigt array of another shape than the specification
-    /// gives; [`Error::NotFinite`] for an entry that is not finite; [`Error::OutOfRange`] for a
-    /// component that is not zero and underflows to zero; [`Error::NotIndexSymmetric`] for a
-    /// Voigt array that is no tensor of the specification.
+    /// [`Error::InvalidInput`] for a specification that Voigt's notation does not contract, another
+    /// number of factors than contracted pairs, or a Voigt array of another shape than the
+    /// specification gives; [`Error::NotFinite`] for an entry that is not finite;
+    /// [`Error::OutOfRange`] for a component that is not zero and underflows to zero;
+    /// [`Error::NotIndexSymmetric`] for a Voigt array that is no tensor of the specification.
     pub fn from_voigt_with(
         spec: TensorSpec,
         voigt: &Voigt,

@@ -89,7 +89,8 @@ fn expected_brackets<const N: usize>(what: &str, open: char, close: char) -> Str
 }
 
 /// The `N` indices inside the brackets `open` … `close`, as `Display` writes them: digits side by
-/// side with a minus sign before a negative one, or integers separated by commas; spaces allowed.
+/// side with a minus sign before a negative one, integers separated by commas, or a single index
+/// of several digits; spaces allowed.
 fn read_indices<const N: usize>(
     text: &str,
     open: char,
@@ -127,7 +128,13 @@ fn read_indices<const N: usize>(
         if negative {
             return Err(error());
         }
-        values
+        // Digits side by side are single indices; where they are not N of them, the text is one
+        // integer, as `Display` writes a single index of several digits (`[10]` on a line).
+        if values.len() == N {
+            values
+        } else {
+            vec![inner.trim().parse::<i64>().map_err(|_| error())?]
+        }
     };
     // An index of magnitude 2⁶³ is refused as input, as everywhere in the crate.
     if values.contains(&i64::MIN) {
@@ -745,8 +752,8 @@ fn expected_indices(letters: &str) -> String {
         )
     } else {
         format!(
-            "one Miller index for each of the letters {letters}, separated by commas, such as {} \
-             or -2{}",
+            "one Miller index for each of the letters {letters}, separated by commas where there \
+             are several, such as {} or -2{}",
             plain.join(","),
             plain.join(",-2")
         )
@@ -878,6 +885,31 @@ mod tests {
             Err(Error::Overflow { .. })
         ));
         assert_eq!(Uvw([big, big, 0]).to_uvtw(), Ok(uvtw([1, 1, -2, 0])));
+    }
+
+    #[test]
+    fn indices_of_every_dimension_read_back_as_they_are_written() {
+        for x in [0, 1, -1, 9, 10, -12, 345] {
+            let line = Uvw([x]);
+            assert_eq!(line.to_string().parse(), Ok(line), "{line}");
+            let face = Hkl([x]);
+            assert_eq!(face.to_string().parse(), Ok(face), "{face}");
+            let plane = Hkl([x, 1]);
+            assert_eq!(plane.to_string().parse(), Ok(plane), "{plane}");
+            let space = Uvw([1, x, -1]);
+            assert_eq!(space.to_string().parse(), Ok(space), "{space}");
+        }
+        // Digits side by side are single indices; a single integer of other than N digits is
+        // one index, which is refused where N indices are needed.
+        assert_eq!("[10]".parse::<Uvw<2>>(), Ok(Uvw([1, 0])));
+        assert!(matches!(
+            "[123]".parse::<Uvw<2>>(),
+            Err(Error::Parse { .. })
+        ));
+        assert!(matches!(
+            "(1 1)".parse::<Hkl<1>>(),
+            Err(Error::Parse { .. })
+        ));
     }
 
     #[test]

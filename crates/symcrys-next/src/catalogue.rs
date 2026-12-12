@@ -302,7 +302,7 @@ pub(crate) fn setting_with<K: ReadingFamily>(
     key: K,
     query: SettingQuery<'_, K>,
 ) -> Result<Setting<K>> {
-    const OPERATION: &str = "setting_with";
+    const OPERATION: &str = "selection of a setting";
     let choice = query.choice;
     if let Some(reason) = choice.refusal(key) {
         return Err(Error::InvalidInput {

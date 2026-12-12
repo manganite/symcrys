@@ -203,8 +203,8 @@ pub type AffineOp<const N: usize, T = NonMagnetic> = SymOp<N, T, Vector<Rational
 
 const OPERATION: &str = "symmetry operation";
 
-/// The name of `transformed`, of point operations and affine ones, in its errors.
-const TRANSFORMED: &str = "SymOp::transformed";
+/// The name of the change of basis of an operation, which `transformed` names after itself.
+const TRANSFORMED: &str = "change of basis of an operation";
 
 impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     /// The operation (W, w) with its time-reversal part.

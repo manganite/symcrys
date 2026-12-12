@@ -118,7 +118,7 @@ impl<K: PointGroupKey, const N: usize> Identified<K, N> {
     }
 }
 
-const OPERATION: &str = "AffineGroup::space_group";
+const OPERATION: &str = "identification of a group with translations";
 
 /// The operations of a group of the catalogue have small entries, and so have the changes of
 /// basis that are tried.

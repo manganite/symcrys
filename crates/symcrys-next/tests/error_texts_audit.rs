@@ -223,12 +223,12 @@ fn the_texts_of_indices_say_what_is_wrong_and_how_to_pass_it() {
              [1-1] or [10,-1]",
         ),
         (
-            read::<Hkl<1>>("(11)"),
-            "\"(11)\" is not one Miller index per axis (1 in all) in (), such as (1) or (10)",
+            read::<Hkl<1>>("(1,1)"),
+            "\"(1,1)\" is not one Miller index per axis (1 in all) in (), such as (1) or (10)",
         ),
         (
-            read::<Uvw<1>>("[11]"),
-            "\"[11]\" is not one index of a lattice direction per axis (1 in all) in [], such as \
+            read::<Uvw<1>>("[1,1]"),
+            "\"[1,1]\" is not one index of a lattice direction per axis (1 in all) in [], such as \
              [1] or [10]",
         ),
         (
@@ -257,8 +257,8 @@ fn the_texts_of_indices_say_what_is_wrong_and_how_to_pass_it() {
         ),
         (
             read::<SymbolicIndices<1>>("hk"),
-            "\"hk\" is not one Miller index for each of the letters h, separated by commas, such \
-             as h or -2h",
+            "\"hk\" is not one Miller index for each of the letters h, separated by commas where \
+             there are several, such as h or -2h",
         ),
     ];
     check(&cases);
@@ -340,6 +340,20 @@ fn the_texts_of_operations_say_what_is_wrong_and_how_to_pass_it() {
     .unwrap();
     let cases = [
         (
+            text(
+                AffineOp::new(
+                    Matrix::new([[0, -1], [1, 0]]),
+                    Vector::new([r(0), r(0)]),
+                    NonMagnetic,
+                )
+                .unwrap()
+                .transformed(&doubling),
+            ),
+            "AffineOp::transformed: in the new basis the linear part has entries that are no \
+             integers: P is no change between bases of a lattice that the operation maps onto \
+             itself; pass such a P",
+        ),
+        (
             text(quarter.transformed(&doubling)),
             "PointOp::transformed: in the new basis the linear part has entries that are no \
              integers: P is no change between bases of a lattice that the operation maps onto \
@@ -363,6 +377,18 @@ fn the_texts_of_operations_say_what_is_wrong_and_how_to_pass_it() {
         (
             read::<Rational>("1/x"),
             "\"1/x\" is not an integer n or a fraction n/d of integers",
+        ),
+        (
+            read::<Coordinates<1>>("x,y"),
+            "\"x,y\" is not one coordinate for each of the parameters \
+                                         x, each a sum of terms in them and a constant, separated \
+                                         by commas where there are several, such as -x+1/2",
+        ),
+        (
+            read::<Coordinates<2>>("x"),
+            "\"x\" is not one coordinate for each of the parameters x, \
+                                       y, each a sum of terms in them and a constant, separated by \
+                                       commas where there are several, such as -x+1/2,y",
         ),
         (
             read::<Coordinates<3>>("x,y"),
@@ -393,7 +419,24 @@ fn the_texts_of_tensors_say_what_is_wrong_and_how_to_pass_it() {
         IntrinsicSymmetry::TotallySymmetric,
     )
     .unwrap();
+    let one_pair = TensorSpec::new(
+        TensorRank::Four,
+        TensorKind::Polar,
+        IntrinsicSymmetry::SymmetricFirstPair,
+    )
+    .unwrap();
     let cases = [
+        // A rank-4 tensor with one symmetric pair has no Voigt form.
+        (
+            text(
+                Tensor::<3>::new(one_pair, vec![0.0; 81])
+                    .unwrap()
+                    .to_voigt(&[VoigtFactor::One, VoigtFactor::One]),
+            ),
+            "Tensor::to_voigt: Voigt's notation does not contract the specification: it applies at \
+             rank 2 symmetric, rank 3 symmetric in one pair or totally, rank 4 symmetric in both \
+             pairs or totally; pass such a specification",
+        ),
         (
             text(TensorRank::new(5)),
             "TensorRank::new: a tensor of the crate has 0 to 4 indices: pass a rank of 0 to 4",
@@ -419,9 +462,9 @@ fn the_texts_of_tensors_say_what_is_wrong_and_how_to_pass_it() {
                     .unwrap()
                     .to_voigt(&[VoigtFactor::One]),
             ),
-            "Tensor::to_voigt: the specification has no symmetric index pair to contract: the \
-             notation applies at rank 2 symmetric, rank 3 symmetric in one pair or totally, rank 4 \
-             symmetric in both pairs or totally; pass such a specification",
+            "Tensor::to_voigt: Voigt's notation does not contract the specification: it applies at \
+             rank 2 symmetric, rank 3 symmetric in one pair or totally, rank 4 symmetric in both \
+             pairs or totally; pass such a specification",
         ),
         (
             text(
@@ -442,6 +485,13 @@ fn the_texts_of_tensors_say_what_is_wrong_and_how_to_pass_it() {
              pass 6 entries for rank 2, 3 × 6 or 6 × 3 for rank 3 (symmetric in the last or the \
              first pair), 6 × 6 for rank 4",
         ),
+    ];
+    check(&cases);
+}
+
+#[test]
+fn the_texts_of_the_names_of_tensors_list_what_is_read() {
+    let cases = [
         (
             read::<TensorKind>("x"),
             "\"x\" is not a kind of tensor: polar or axial",

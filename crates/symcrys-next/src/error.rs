@@ -17,14 +17,16 @@ pub type Result<T> = std::result::Result<T, Error>;
 ///
 /// Each variant names what went wrong and carries the data a caller needs to react to it; the
 /// [`Display`](fmt::Display) form is a sentence for people. A variant with an `operation` names
-/// the public method the caller called, as its path, whatever that method calls inside.
+/// the public method the caller called, as its path, whatever that method calls inside; a method
+/// of [`SymOp`](crate::SymOp) defined for every operation is named `SymOp::…` also where it is
+/// called through [`PointOp`](crate::PointOp) or [`AffineOp`](crate::AffineOp).
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum Error {
     /// An exact result, or a value on the way to it, does not fit the integers of the crate
     /// (magnitude below 2⁶³).
     Overflow {
-        /// The method the caller called, as its path (`Matrix::inverse`).
+        /// The method the caller called, as its path (`Matrix::checked_mul`).
         operation: &'static str,
     },
     /// A matrix without inverse where one is needed: its determinant is zero, or, for an integral
@@ -37,23 +39,23 @@ pub enum Error {
     },
     /// A number that is not finite (`inf` or `NaN`) where a finite one is needed.
     NotFinite {
-        /// The method the caller called, as its path (`Matrix::inverse`).
+        /// The method the caller called, as its path (`Lattice::new`).
         operation: &'static str,
     },
     /// A floating-point result beyond the range of `f64`: above `f64::MAX` in magnitude, or a
     /// non-zero value that would underflow to zero.
     OutOfRange {
-        /// The method the caller called, as its path (`Matrix::inverse`).
+        /// The method the caller called, as its path (`Lattice::metric`).
         operation: &'static str,
     },
     /// The zero vector where a direction is needed.
     ZeroVector {
-        /// The method the caller called, as its path (`Matrix::inverse`).
+        /// The method the caller called, as its path (`Hkl::zone_axis`).
         operation: &'static str,
     },
     /// Input outside the domain of an operation, for the reason given.
     InvalidInput {
-        /// The method the caller called, as its path (`Matrix::inverse`).
+        /// The method the caller called, as its path (`Hkil::new`).
         operation: &'static str,
         /// What is wrong with the input, and how to pass it.
         reason: &'static str,
@@ -108,7 +110,7 @@ pub enum Error {
     },
     /// A division by zero.
     DivisionByZero {
-        /// The method the caller called, as its path (`Matrix::inverse`).
+        /// The method the caller called, as its path (`Rational::checked_div`).
         operation: &'static str,
     },
     /// Text that does not have the expected form.
