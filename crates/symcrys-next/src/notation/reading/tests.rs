@@ -28,6 +28,11 @@ fn every_spelling_of_the_overbar_the_prime_and_the_subscripts_is_normalised() {
         ("D\u{2083}d(S\u{2086})", "D3d(S6)"),
         ("C_{3v}", "C3v"),
         ("C_3", "C3"),
+        ("C3\u{1d65}", "C3v"),
+        ("C3_v", "C3v"),
+        ("p_a2mg", "pa2mg"),
+        ("p_{a}2mg", "pa2mg"),
+        ("p\u{2090}2mg", "pa2mg"),
         ("  3   2 ", "32"),
     ] {
         assert_eq!(compact(text), expected, "{text:?}");
@@ -35,18 +40,18 @@ fn every_spelling_of_the_overbar_the_prime_and_the_subscripts_is_normalised() {
 }
 
 #[test]
-fn a_word_for_the_overbar_a_subscript_after_a_digit_and_the_byte_order_mark_are_not_read() {
-    // An overbar as a word without the backslash of LaTeX, a subscript after a digit (`4_2` is
-    // the screw axis of a space group, not 42) and the byte order mark are kept as they are, so
-    // that the symbol is refused.
+fn a_word_for_the_overbar_a_subscript_digit_after_a_digit_and_the_byte_order_mark_are_not_read() {
+    // An overbar as a word without the backslash of LaTeX (a control space `\ ` before it
+    // included), a subscript digit right after a digit (`4_2` is the screw axis of a space group,
+    // not 42) and the byte order mark are kept as they are, so that the symbol is refused.
     for (text, kept) in [
         ("mbar3m", "mbar3m"),
         ("mbar{3}m", "mbar{3}m"),
         ("m overline 3 m", "moverline3m"),
+        ("m\\ bar3m", "m\\bar3m"),
         ("4_22", "4_22"),
         ("4_{2}22", "4_{2}22"),
         ("4\u{2082}22", "4\u{2082}22"),
-        ("m_3m", "m_3m"),
         ("\u{feff}m-3m", "\u{feff}m-3m"),
     ] {
         assert_eq!(compact(text), kept, "{text:?}");
@@ -54,6 +59,23 @@ fn a_word_for_the_overbar_a_subscript_after_a_digit_and_the_byte_order_mark_are_
             matches!(text.parse::<CrystalClass>(), Err(Error::Parse { .. })),
             "{text:?}"
         );
+    }
+}
+
+#[test]
+fn a_shubnikov_symbol_is_recognised_in_every_canonically_equivalent_spelling() {
+    // The catalogue writes the underline before the overline, the order of canonical
+    // equivalence, and the centred dot as U+00B7.
+    for (text, written) in [
+        ("6\u{332}\u{305}", "6\u{332}\u{305}"),
+        ("6\u{305}\u{332}", "6\u{332}\u{305}"),
+        ("6\u{332}\u{304}", "6\u{332}\u{305}"),
+        ("6\\bar{6}", "66\u{305}"),
+        ("2\u{387}m", "2\u{b7}m"),
+        ("2\u{22c5}m", "2\u{b7}m"),
+        ("2\u{2219}m", "2\u{b7}m"),
+    ] {
+        assert_eq!(shubnikov_spelling(text), written, "{text:?}");
     }
 }
 

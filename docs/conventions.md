@@ -95,16 +95,19 @@ ITA means Vol. A, 6th edition (2016), unless the 5th edition (2006) is named.
   backslash (`\bar{3}`, `\bar 3`, `\overline{3}`), in which symbols are typeset. The prime,
   written `'`, is also read as a prime `′` (U+2032), a right single quotation mark `’` (U+2019),
   which word processors put for `'`, a modifier letter prime `ʹ` (U+02B9) and the Greek numeral
-  sign (U+0374), canonically equivalent to `ʹ`. The subscripts of a Schoenflies symbol, written
-  after its letter as plain characters, are also read as Unicode subscripts and in LaTeX (`C₃ᵥ`,
-  `C_{3v}`, `C_3`); a subscript after a digit is no Schoenflies subscript and is not read (`4_2`,
-  `4₂`). White space is dropped. A word for the overbar without its backslash (`bar3`) and the
-  byte order mark are no spelling of a symbol and are not read.
+  sign (U+0374), canonically equivalent to `ʹ`. Subscripts, written as plain characters (those of
+  a Schoenflies symbol, `C3v`, and the subscript of the lattice letter of a frieze group, `pa2mg`),
+  are also read as Unicode subscripts and in LaTeX (`C₃ᵥ`, `C_{3v}`, `C_3`, `p_a2mg`); a subscript
+  digit right after a digit is the screw axis of a space group and is not read as a digit (`4_2`,
+  `4₂`). White space is dropped, but joins no backslash to a command of LaTeX (`\ bar3`). A word
+  for the overbar without its backslash (`bar3`) and the byte order mark are no spelling of a
+  symbol and are not read.
 - **Reading Shubnikov symbols**: they are written, not read. Their overbar is a rotoreflection,
   so that `6̅` is `-3` there and `-6` in Hermann–Mauguin's notation. A symbol with a character
-  only Shubnikov's notation writes (an underline, `:`, `·`), and one that is, in any spelling of
-  its overbars, the Shubnikov symbol of a group it does not name in Hermann–Mauguin's (`6̅`,
-  `\bar{6}`, `2̅`, the cubic symbols such as `3/4`), are refused, with the groups it names where
+  only Shubnikov's notation writes (an underline, `:`, `·`), and one that is the Shubnikov
+  symbol of a group it does not name in Hermann–Mauguin's (`6̅`, `2̅`, the cubic symbols such as
+  `3/4`), its overbars written over their digits (combining or in LaTeX, `\bar{6}`) and its
+  characters in any canonically equivalent spelling, are refused, with the groups it names where
   it is the Shubnikov symbol of one; one that names the same group in both (`4̅`) is read.
 
 ## Settings

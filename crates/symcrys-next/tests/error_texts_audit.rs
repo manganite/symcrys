@@ -324,37 +324,43 @@ fn the_texts_of_settings_say_what_is_wrong_and_how_to_pass_it() {
 }
 
 #[test]
-fn the_texts_that_refuse_shubnikov_symbols_say_which_groups_they_name() {
+fn the_texts_that_refuse_shubnikov_symbols_say_what_to_write() {
     let cases = [
         (
             read::<MagneticPointGroup>("6\u{305}"),
             "\"6\\u{305}\" is not a symbol of one group: it is -3 in Shubnikov's notation and -6 \
-             in Hermann–Mauguin's; write -3 or -6",
+             in Hermann–Mauguin's; write the symbol -3 or -6",
         ),
         (
             read::<CrystalClass>("2\u{305}"),
             "\"2\\u{305}\" is not a Hermann–Mauguin symbol: it is -1 in Shubnikov's notation, \
-             which is written but not read; write -1",
+             which is written but not read; write the symbol -1",
         ),
         (
             read::<CrystalClass>("\\bar{6}"),
             "\"\\\\bar{6}\" is not a symbol of one group: it is -3 in Shubnikov's notation and \
-             -6 in Hermann–Mauguin's; write -3 or -6",
+             -6 in Hermann–Mauguin's; write the symbol -3 or -6",
         ),
         (
             read::<Setting<CrystalClass>>("6\u{305}, rhombohedral axes"),
             "\"6\\u{305}, rhombohedral axes\" is not a symbol of one group: it is -3 in \
-             Shubnikov's notation and -6 in Hermann–Mauguin's; write -3 or -6",
+             Shubnikov's notation and -6 in Hermann–Mauguin's; write the symbol -3 or -6",
         ),
         (
             read::<CrystalClass>("4:2"),
             "\"4:2\" is not a Hermann–Mauguin symbol: it is 422 in Shubnikov's notation, which \
-             is written but not read; write 422",
+             is written but not read; write the symbol 422",
         ),
         (
             read::<CrystalClass>("4:5"),
-            "\"4:5\" is not a Hermann–Mauguin symbol: Shubnikov symbols are written but not read; \
-             write the Hermann–Mauguin symbol of the group",
+            "\"4:5\" is not a Hermann–Mauguin symbol: an underline, `:` and `·` belong to \
+             Shubnikov's notation, which is written but not read; write the Hermann–Mauguin \
+             symbol of the group",
+        ),
+        (
+            read::<MagneticPointGroup>("6\u{305}\u{332}"),
+            "\"6\\u{305}\\u{332}\" is not a Hermann–Mauguin symbol: it is -3' in Shubnikov's \
+             notation, which is written but not read; write the symbol -3'",
         ),
     ];
     check(&cases);
