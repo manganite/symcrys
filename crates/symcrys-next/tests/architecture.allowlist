@@ -241,8 +241,9 @@ fixed-dimension catalogue/line/cartesian.rs permanent the point groups of one di
     fn exact_basis_of(_: Setting<Self>) -> Basis<1> {
     fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianGroup<1, NonMagnetic>]>> {
 
-fixed-dimension catalogue/magnetic_point.rs permanent the magnetic point groups of three dimensions: their operations and group, the magnetic family of point groups of three dimensions
+fixed-dimension catalogue/magnetic_point.rs permanent the magnetic point groups of three dimensions: their operations and group, the magnetic family of point groups of three dimensions, and the identification of their unitary subgroups among the crystal classes
     type Operation = PointOp<3, Magnetic>;
+    type Identified = Identified<CrystalClass, 3>;
     point: PointSetting<3, Magnetic>,
     impl point_group::family::PointGroups<3> for Magnetic {
 
@@ -254,7 +255,7 @@ fixed-dimension catalogue/magnetic_point/cartesian.rs permanent the magnetic poi
     impl CartesianFamily<3, Magnetic> for MagneticPointGroup {
     fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianGroup<3, Magnetic>]>> {
     fn exact_basis_of(setting: Setting<Self>) -> Basis<3> {
-    <CrystalClass as CartesianFamily<3, NonMagnetic>>::exact_basis_of(setting.class_setting())
+    <CrystalClass as CartesianFamily<3, NonMagnetic>>::exact_basis_of(
 
 fixed-dimension catalogue/magnetic_point/descriptions.rs permanent the magnetic point groups, a family of three dimensions: what they give the descriptions of the operations and the symmetry directions of their settings
     static DESCRIPTIONS: Cache<MagneticPointGroup, Box<[SettingDescriptions<3>]>> = Cache::new();

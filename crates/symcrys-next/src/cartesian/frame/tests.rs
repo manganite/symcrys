@@ -178,7 +178,9 @@ fn every_setting_has_the_basis_of_its_axes() {
         for &s in g.settings() {
             check(
                 s,
-                &<CrystalClass as CartesianFamily<3, _>>::exact_basis_of(s.class_setting()),
+                &<CrystalClass as CartesianFamily<3, _>>::exact_basis_of(
+                    s.family_group().setting(),
+                ),
             );
         }
     }

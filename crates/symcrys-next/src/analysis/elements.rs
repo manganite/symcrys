@@ -69,13 +69,5 @@ pub(crate) fn direction<const N: usize>(v: [i64; N]) -> [i64; N] {
     reduced.map(|x| sign * x)
 }
 
-/// The kinds of the elements, sorted: the same for every setting of a crystal class, and different
-/// for two classes.
-pub(crate) fn signature<const N: usize>(elements: &[Element<N>]) -> Vec<(bool, u8)> {
-    let mut kinds: Vec<(bool, u8)> = elements.iter().map(|e| (e.proper(), e.order())).collect();
-    kinds.sort_unstable();
-    kinds
-}
-
 #[cfg(test)]
 mod tests;

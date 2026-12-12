@@ -20,6 +20,13 @@ fn the_axis_of_an_element_is_a_symmetry_direction_up_to_sign() {
     }
 }
 
+/// Whether each element is proper, and its order, sorted.
+fn kinds<const N: usize>(elements: &[Element<N>]) -> Vec<(bool, u8)> {
+    let mut kinds: Vec<(bool, u8)> = elements.iter().map(|e| (e.proper(), e.order())).collect();
+    kinds.sort_unstable();
+    kinds
+}
+
 #[test]
 fn the_elements_of_point_groups_of_one_two_and_three_dimensions() {
     use crate::catalogue::{CatalogueKey, PlanePointGroup};
@@ -27,7 +34,7 @@ fn the_elements_of_point_groups_of_one_two_and_three_dimensions() {
     // The point group m of one dimension.
     let m = [[[1]], [[-1]]].map(|w| PointOp::new(Matrix::new(w), (), NonMagnetic).unwrap());
     let line = elements(&m);
-    assert_eq!(signature(&line), [(false, 2), (true, 1)]);
+    assert_eq!(kinds(&line), [(false, 2), (true, 1)]);
     assert_eq!(line[1].axis(), Some([1]));
     // 4mm: the identity, three rotations (2, 4⁺, 4⁻) and four reflections.
     let group = PlanePointGroup::ALL
@@ -36,7 +43,7 @@ fn the_elements_of_point_groups_of_one_two_and_three_dimensions() {
         .unwrap();
     let plane = elements(group.default_setting().operations());
     assert_eq!(
-        signature(&plane),
+        kinds(&plane),
         [
             (false, 2),
             (false, 2),

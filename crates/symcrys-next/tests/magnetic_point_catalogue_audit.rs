@@ -1,18 +1,19 @@
 //! Every setting of every magnetic point group: operations that form a group with their generators,
-//! and the operations of the setting of the class in the same order.
+//! the operations of the setting of the class in the same order, and the maps onto the family
+//! group and the unitary subgroup.
 
 use symcrys_next::crystal_classes::CrystalClass;
 use symcrys_next::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
-use symcrys_next::{CatalogueKey, PointOp};
+use symcrys_next::{CatalogueKey, NonMagnetic, PointOp};
 
 #[test]
-fn every_setting_is_a_group_with_the_operations_of_its_class_setting() {
+fn every_setting_is_a_group_with_the_operations_of_its_family_group() {
     for &group in MagneticPointGroup::ALL {
         let class = group.crystal_class();
         for setting in group.settings() {
             let ops = setting.operations();
-            let class_ops = setting.class_setting().operations();
-            assert_eq!(setting.class_setting().key(), class, "{group:?}");
+            let class_ops = setting.family_group().setting().operations();
+            assert_eq!(setting.family_group().setting().key(), class, "{group:?}");
             assert_eq!(ops.len(), group.order(), "{group:?}");
             assert_eq!(ops[0], PointOp::identity(), "{group:?}");
             for a in ops {
@@ -55,6 +56,58 @@ fn every_setting_is_a_group_with_the_operations_of_its_class_setting() {
                     );
                 }
             }
+        }
+    }
+}
+
+#[test]
+fn every_setting_maps_onto_its_family_group_and_its_unitary_subgroup() {
+    for &group in MagneticPointGroup::ALL {
+        for &setting in group.settings() {
+            let ops = setting.operations();
+            let family = setting.family_group();
+            let f = family.setting().operations();
+            assert_eq!(family.correspondence().len(), ops.len(), "{setting:?}");
+            for (op, &k) in ops.iter().zip(family.correspondence()) {
+                assert_eq!(op.linear_part(), f[k].linear_part(), "{setting:?}");
+            }
+            // D: the operations without time reversal, carried from the default setting of its
+            // class by the change, operation by operation.
+            let unitary: Vec<PointOp<3>> = ops
+                .iter()
+                .filter(|op| !op.has_time_reversal())
+                .map(|op| PointOp::new(*op.linear_part(), (), NonMagnetic).unwrap())
+                .collect();
+            let d = setting.unitary_subgroup();
+            let default = d.key().default_setting().operations();
+            assert_eq!(d.correspondence().len(), unitary.len(), "{setting:?}");
+            for (op, &k) in unitary.iter().zip(d.correspondence()) {
+                assert_eq!(
+                    default[k].transformed(d.change()).unwrap(),
+                    *op,
+                    "{setting:?}"
+                );
+            }
+            // The setting of D is the one of its class with its matrices, where there is one.
+            let found = d.key().settings().iter().find(|s| {
+                s.operations().len() == unitary.len()
+                    && s.operations().iter().all(|op| unitary.contains(op))
+            });
+            assert_eq!(d.setting(), found.copied(), "{setting:?}");
+            match group {
+                MagneticPointGroup::White(c) | MagneticPointGroup::Grey(c) => {
+                    assert_eq!(d.key(), c, "{setting:?}");
+                    assert_eq!(d.setting(), Some(family.setting()), "{setting:?}");
+                }
+                MagneticPointGroup::BlackWhite(_) => {
+                    assert_eq!(2 * d.key().order(), group.order(), "{setting:?}");
+                }
+            }
+            assert_eq!(
+                group.is_centrosymmetric(),
+                d.key().is_centrosymmetric(),
+                "{setting:?}"
+            );
         }
     }
 }

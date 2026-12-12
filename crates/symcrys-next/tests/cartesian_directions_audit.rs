@@ -150,7 +150,7 @@ fn a_magnetic_setting_decides_a_cartesian_direction_as_its_crystal_class() {
     for &g in MagneticPointGroup::ALL {
         for s in g.settings() {
             let b = s.lattice_basis();
-            let c = s.class_setting();
+            let c = s.family_group().setting();
             for uvw in directions() {
                 let v = cartesian(&b, uvw, 0.0);
                 let ours = s

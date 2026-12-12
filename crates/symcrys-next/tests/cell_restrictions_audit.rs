@@ -10,7 +10,7 @@ fn a_magnetic_point_group_has_the_restrictions_of_its_family_group() {
         for s in g.settings() {
             assert_eq!(
                 s.cell_restrictions(),
-                s.class_setting().cell_restrictions(),
+                s.family_group().setting().cell_restrictions(),
                 "{g:?} {s:?}"
             );
         }

@@ -67,9 +67,11 @@ impl<K: AffineGroupKey, const N: usize> AffineIdentified<K, N> {
     }
 }
 
-/// A point group of the catalogue identified from the linear parts of a caller's operations in the
-/// basis of a lattice, the operations of its [`PointGroupMap`](crate::PointGroupMap), with the
-/// change of basis that carries the default setting onto them. `N` is the dimension.
+/// A point group of the catalogue identified from matrices in the basis of a lattice, with the
+/// change of basis that carries the default setting onto them: the linear parts of a caller's
+/// operations, the operations of their [`PointGroupMap`](crate::PointGroupMap)
+/// ([`AffineGroup::point_group`]), or the operations without time reversal of a magnetic group,
+/// its unitary subgroup ([`Setting::unitary_subgroup`]). `N` is the dimension.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(
@@ -108,10 +110,13 @@ impl<K: PointGroupKey, const N: usize> Identified<K, N> {
         &self.change
     }
 
-    /// For each operation of the point group, in the order of the operations of
-    /// [`point_group_map`](AffineGroup::point_group_map), the 0-based index of the operation of
-    /// the default setting that [`change`](Self::change) carries onto it. The element g of the
-    /// group has the operation `correspondence[map.correspondence()[g]]` of the default setting.
+    /// For each matrix identified, in its order, the 0-based index of the operation of the default
+    /// setting that [`change`](Self::change) carries onto it. For
+    /// [`AffineGroup::point_group`] the matrices are the operations of the
+    /// [`point_group_map`](AffineGroup::point_group_map), and the element g of the group has the
+    /// operation `correspondence[map.correspondence()[g]]` of the default setting; for
+    /// [`Setting::unitary_subgroup`] they are the operations of the setting without time
+    /// reversal, in their order.
     #[must_use]
     pub fn correspondence(&self) -> &[usize] {
         &self.correspondence
@@ -173,37 +178,67 @@ where
     /// Where the linear parts are no group of the family, a fault of the crate.
     pub fn point_group(&self) -> Result<Identified<<NonMagnetic as PointGroups<N>>::Key, N>> {
         crate::error::named("AffineGroup::point_group", || {
-            let key = self.point_group_key();
-            let map = self.point_group_map();
-            let linear = map.operations();
-            let default = Operations::settings_of(key)[0];
-            let (q, correspondence) = smallest_cell(
-                default.operations(),
-                Operations::generators_of(default),
-                linear,
-            )?;
-            let change = CoordinateChange::from_linear(q.inverse()?)?;
-            let matrices: Vec<Matrix<i64, N>> = linear.iter().map(|op| *op.linear_part()).collect();
-            let setting = Operations::settings_of(key)
-                .iter()
-                .copied()
-                .find(|&s| same_set(s.operations().iter().map(PointOp::linear_part), &matrices));
-            Ok(Identified {
-                key,
-                setting,
-                change,
-                correspondence,
-            })
+            identified(self.point_group_map().operations())
         })
     }
 
     /// The key of the point group of the linear parts, by its signature.
     fn point_group_key(&self) -> <NonMagnetic as PointGroups<N>>::Key {
-        with_signature(&signature(
-            self.point_group_map().operations().iter().copied(),
-        ))
-        .expect("every finite group of integer matrices is a point group of its family")
+        point_group_key(self.point_group_map().operations())
     }
+}
+
+/// The key of the point group of the family of dimension N whose operations are `linear`, by its
+/// signature.
+///
+/// # Panics
+///
+/// Where `linear` is no finite group of integer matrices, a fault of the crate.
+fn point_group_key<const N: usize>(linear: &[PointOp<N>]) -> <NonMagnetic as PointGroups<N>>::Key
+where
+    NonMagnetic: PointGroups<N>,
+{
+    with_signature(&signature(linear.iter().copied()))
+        .expect("every finite group of integer matrices is a point group of its family")
+}
+
+/// The point group of the catalogue whose operations are `linear`, a finite group of integer
+/// matrices, as [`AffineGroup::point_group`] describes it: its key by its signature, the change
+/// of basis to the smallest cell of the form of its default setting whose basis vectors are
+/// lattice vectors, and the setting whose matrices they are.
+///
+/// # Errors
+///
+/// [`Error::Overflow`] where an entry of the change or of its inverse does not fit.
+///
+/// # Panics
+///
+/// Where `linear` is no finite group of integer matrices, a fault of the crate.
+pub(crate) fn identified<const N: usize>(
+    linear: &[PointOp<N>],
+) -> Result<Identified<<NonMagnetic as PointGroups<N>>::Key, N>>
+where
+    NonMagnetic: PointGroups<N>,
+{
+    let key = point_group_key(linear);
+    let default = Operations::settings_of(key)[0];
+    let (q, correspondence) = smallest_cell(
+        default.operations(),
+        Operations::generators_of(default),
+        linear,
+    )?;
+    let change = CoordinateChange::from_linear(q.inverse()?)?;
+    let matrices: Vec<Matrix<i64, N>> = linear.iter().map(|op| *op.linear_part()).collect();
+    let setting = Operations::settings_of(key)
+        .iter()
+        .copied()
+        .find(|&s| same_set(s.operations().iter().map(PointOp::linear_part), &matrices));
+    Ok(Identified {
+        key,
+        setting,
+        change,
+        correspondence,
+    })
 }
 
 impl<const N: usize> AffineGroup<N>
