@@ -114,8 +114,14 @@ fn every_setting_is_its_key_and_its_index_and_is_read_back() {
 #[test]
 fn a_setting_the_group_does_not_have_or_another_field_is_refused() {
     use symcrys_next::Setting;
-    refused::<Setting<CrystalClass>>("no setting 0", json!({"key": "2", "setting": 0}));
-    refused::<Setting<CrystalClass>>("no setting 2", json!({"key": "1", "setting": 2}));
+    refused::<Setting<CrystalClass>>(
+        "setting 0 does not exist",
+        json!({"key": "2", "setting": 0}),
+    );
+    refused::<Setting<CrystalClass>>(
+        "setting 2 does not exist",
+        json!({"key": "1", "setting": 2}),
+    );
     refused::<Setting<CrystalClass>>(
         "unknown field `axis`",
         json!({"key": "2", "setting": 1, "axis": "b"}),
@@ -127,7 +133,10 @@ fn a_setting_the_group_does_not_have_or_another_field_is_refused() {
     );
     refused::<CrystalClass>("not the symbol of a crystal class", json!("m-3m'"));
     // `p1` is also a frieze and a rod group: a symbol of another family is no line group.
-    refused::<Setting<LineGroup>>("no setting 2", json!({"key": "pm", "setting": 2}));
+    refused::<Setting<LineGroup>>(
+        "setting 2 does not exist",
+        json!({"key": "pm", "setting": 2}),
+    );
     refused::<LineGroup>("not the symbol of a line group", json!("p11m"));
 }
 
@@ -379,7 +388,7 @@ fn cells_and_changes_of_coordinates_are_read_back_or_refused() {
         gamma: 120.0,
     });
     refused::<Lattice<3>>(
-        "no such inverse",
+        "no inverse of the kind needed",
         json!([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0]]),
     );
     for lattice in BravaisLattice::ALL {
@@ -408,7 +417,7 @@ fn cells_and_changes_of_coordinates_are_read_back_or_refused() {
     assert_eq!(json["linear_part"], json!([["1", "1/2"], ["0", "1"]]));
     assert_eq!(json["origin_shift"], json!(["1/2", "0"]));
     refused::<CoordinateChange<2>>(
-        "no such inverse",
+        "no inverse of the kind needed",
         json!({
             "linear_part": [["1", "1"], ["1", "1"]],
             "origin_shift": ["0", "0"],
