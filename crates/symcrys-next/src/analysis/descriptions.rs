@@ -149,8 +149,8 @@ pub(crate) fn describe_point<const N: usize>(
 /// whether a mirror is normal to it. In space besides the rotation and the rotoinversion about it
 /// ([`rotation`](DirectionElements::rotation), [`rotoinversion`](DirectionElements::rotoinversion)),
 /// as an axis of rotation is a direction only in space: in the plane a rotation has a point, and
-/// the line has none. Written as `direction`, `has_mirror` and, where there is one, `rotation` and
-/// `rotoinversion`.
+/// the line has none. With the feature `serde`, serialized with the keys `direction`, `rotation`
+/// and `rotoinversion` (each only where it has a value) and `has_mirror`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[must_use]

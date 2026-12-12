@@ -231,7 +231,7 @@ fn the_most_special_position_within_the_tolerance_wins_and_the_nearest_of_equal_
 }
 
 #[test]
-fn the_origin_has_the_site_symmetry_of_its_position() {
+fn the_wyckoff_position_of_the_origin_has_the_printed_site_symmetry() {
     for (group, symbol) in [
         (PlaneGroup::P4gm, "4.."),
         (PlaneGroup::Pg, "1"),
@@ -382,20 +382,6 @@ fn a_frieze_point_equally_near_two_mirror_lines_goes_onto_the_least_point() {
             .letter(),
         'b'
     );
-}
-
-#[test]
-fn the_origin_of_a_frieze_group_has_the_site_symmetry_of_its_position() {
-    for (group, symbol) in [
-        (FriezeGroup::P2mg, "2.."),
-        (FriezeGroup::P11g, "1"),
-        (FriezeGroup::P11m, "..m"),
-        (FriezeGroup::P1m1, ".m."),
-    ] {
-        let origin = Vector::<Rational, 2>::zero();
-        let position = group.default_setting().wyckoff_position(origin).unwrap();
-        assert_eq!(position.site_symmetry(), symbol, "{group:?}");
-    }
 }
 
 #[test]

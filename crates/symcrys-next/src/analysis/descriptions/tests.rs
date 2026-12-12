@@ -4,7 +4,9 @@
 //! leaves a position out.
 
 use super::*;
-use crate::catalogue::{CatalogueKey, CrystalClass, MagneticPointGroup, PlanePointGroup};
+use crate::catalogue::{
+    CatalogueKey, CrystalClass, LinePointGroup, MagneticPointGroup, PlanePointGroup,
+};
 
 #[test]
 fn every_operation_is_described_with_an_axis_it_keeps() {
@@ -137,11 +139,17 @@ fn a_plane_point_group_has_the_entries_of_its_symbol_after_the_rotation_point() 
                 .collect();
             assert_eq!(directions, *set, "{group:?} {index} {k}");
             // A mirror line stands across each direction of a position whose entry is m, and
-            // across none of a position whose entry is 1 or left out.
+            // across none of a position whose entry is 1 or left out; no rotation has an axis in
+            // the plane.
             for d in &position.directions {
                 assert_eq!(
                     d.has_mirror(),
                     position.symbol == Some("m"),
+                    "{group:?} {index}"
+                );
+                assert_eq!(
+                    (d.rotation, d.rotoinversion),
+                    (None, None),
                     "{group:?} {index}"
                 );
             }
@@ -175,4 +183,17 @@ fn the_elements_along_the_directions_of_bar3m1_are_those_of_its_full_symbol() {
     assert_eq!(first(0), (Uvw([0, 0, 1]), Some(3), Some(3), false));
     assert_eq!(first(1), (Uvw([1, 0, 0]), Some(2), None, true));
     assert_eq!(first(2), (Uvw([1, -1, 0]), None, None, false));
+}
+
+#[test]
+fn no_direction_of_the_line_has_a_rotation_or_a_rotoinversion() {
+    for &group in LinePointGroup::ALL {
+        for setting in group.settings() {
+            for position in setting.symmetry_directions() {
+                for d in &position.directions {
+                    assert_eq!((d.rotation, d.rotoinversion), (None, None), "{group:?}");
+                }
+            }
+        }
+    }
 }
