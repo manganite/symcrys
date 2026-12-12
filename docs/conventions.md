@@ -357,15 +357,16 @@ Every comparison of numbers of a caller takes a tolerance of the kind of object 
 the metric of that kind; two objects count as equal when they differ by less than the tolerance.
 A tolerance is finite, above 0 and below the bound of its kind. The default is `EPSILON` = 10⁻⁵:
 operations rounded to six decimals pass with it in any orientation. The kinds, their metrics, the
-bounds and the default are the crate's; each bound is derived from its metric.
+bounds and the default are the crate's; the bounds of `Operations`, `Directions` and `Points` are
+derived from their metrics, those of `Metric` and `IndexSymmetry` are conventions.
 
-| Kind            | Metric                                                        | Bound        | Reason of the bound                                                                                                                                              |
-| --------------- | ------------------------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Operations`    | per matrix entry                                              | √2/6 ≈ 0.236 | two operations of a crystallographic group differ by at least √2/3 in an entry, so that a matrix lies within a tolerance below half of it of at most one of them |
-| `Directions`    | Euclidean distance of the unit vector to the symmetry element | 1            | a unit vector lies within 1 of every subspace, the largest distance the metric measures                                                                          |
-| `Points`        | per coordinate in the lattice basis, modulo the lattice       | 1/2          | two points modulo the lattice are at most 1/2 apart per coordinate, the largest distance the metric measures                                                     |
-| `Metric`        | per entry of RᵀR − 1 for R = B·W·B⁻¹ ("Metric of a cell")     | 1            | a diagonal entry is the squared length of R·eᵢ less 1, so that below 1 no operation that keeps the metric maps a basis vector of the cell to zero                |
-| `IndexSymmetry` | per component of a tensor, relative to its largest component  | 1            | the largest component against a partner of zero deviates by 1, so that below 1 such a tensor is refused                                                          |
+| Kind            | Metric                                                        | Bound        | Reason of the bound                                                                                                                                                                                                             |
+| --------------- | ------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Operations`    | per matrix entry                                              | √2/6 ≈ 0.236 | two orthogonal matrices of one time reversal in a group whose rotations have order at most 6 differ by at least √2/3 in an entry, so that a matrix lies within a tolerance below half of it of at most one element of the group |
+| `Directions`    | Euclidean distance of the unit vector to the symmetry element | 1            | a unit vector lies within 1 of every subspace, the largest distance the metric measures                                                                                                                                         |
+| `Points`        | per coordinate in the lattice basis, modulo the lattice       | 1/2          | two points modulo the lattice are at most 1/2 apart per coordinate, the largest distance the metric measures                                                                                                                    |
+| `Metric`        | per entry of RᵀR − 1 for R = B·W·B⁻¹ ("Metric of a cell")     | 1            | a convention: a diagonal entry is the squared length of R·eᵢ less 1 for a Cartesian unit vector eᵢ, at least −1, so that a tolerance above 1 would take every shortening along an axis for a kept metric                        |
+| `IndexSymmetry` | per component of a tensor, relative to its largest component  | 1            | a convention: the largest component against a partner of zero deviates by 1, so that below 1 a component without its partner is refused; above it, up to 2, only partners of opposite sign would be told apart                  |
 
 - **A caller's tolerance** is used as given, never raised to `EPSILON`: operations rounded to six
   decimals pass at `EPSILON` and are refused at a tolerance below their deviation in the metric of
@@ -397,7 +398,7 @@ fractions written to rounding above):
 | Bound                          | Value | Reason                                                                                                                                                                                                                                                             |
 | ------------------------------ | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Order of a caller's group      | 240   | the icosahedral point groups with time reversal, the largest finite groups of operations a caller is expected to give; a space group has 192 elements at most modulo ℤ³                                                                                            |
-| Symmetry elements of a box     | 10⁶   | bounds the memory and time of one call: a list of 10⁶ elements, about 330 × 330 cells of `p6mm`, takes about 0.2 GB in the plane and 0.3 GB in space and some seconds to compute                                                                                   |
+| Symmetry elements of a box     | 10⁶   | bounds the memory and time of one call: a list of 10⁶ elements, about 400 × 400 cells of `p6mm`, takes about 0.2 GB in the plane and 0.3 GB in space and some seconds to compute                                                                                   |
 | Residual of a group made exact | 10⁻⁹  | its orthogonality and closure per entry; every point group of the catalogue and the icosahedral group with time reversal, exact or rounded, are made exact to below 10⁻¹²                                                                                          |
 | Entries made exact             | 10⁻¹² | an entry of a group made exact this close to 0, ±1/2, ±√2/2, ±√3/2 or ±1 is that value, so that exact input stays exact; exact input comes within 10⁻¹⁴. Larger, it would set entries of a group made exact from rounded input that lie near such a value by right |
 | Passes of the averaging        | 50    | the averaging and the square root of its metric settle in at most 3 passes for every point group of the catalogue and the icosahedral group with time reversal                                                                                                     |
@@ -535,7 +536,8 @@ basis it is given in, the order of its faces and the convention data) its catalo
 - **Two rules of change**, since the point group and the space group compare different things.
   The point group compares linear parts only, which do not see the lattice: every cell of it
   carries them alike, a centred one of several lattice points included, and the smallest cell of
-  the form of the default setting is the conventional one. The space group compares translations
+  the form of the default setting is taken: the conventional cell of a centred lattice (I, C, A,
+  B, F, R), or another cell of ITA Table 1.5.1.1 such as H. The space group compares translations
   modulo the lattice ℤᴺ of the caller's basis and has an origin: a change that keeps ℤᴺ has an
   integer P of determinant ±1 (1, so that the handedness is kept), and the origin p is found
   with it; a cell of more lattice points would read the operations modulo another lattice.

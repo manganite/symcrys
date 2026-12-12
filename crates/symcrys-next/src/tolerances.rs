@@ -120,7 +120,8 @@ pub const NEAR_COPIES_FACTOR: f64 = 10.0;
 /// [`CALLER_GROUP_ORDER`] products each, which stand for the same element (a power and the
 /// identity, a product and an element, two projectors onto one fixed space), differ by less than
 /// this per entry; an entry of such a projector below it is zero, and the trace of an element
-/// lies within N times it of that of the exact operation. Derived: a product of two elements lies
+/// lies within N times it of that of the exact operation, so that an element is described within
+/// it (`CartesianGroup::describe_operations`). Derived: a product of two elements lies
 /// within the residual of an element per entry, so within N times it in the Frobenius norm, which
 /// a factor orthogonal to the residual keeps to second order; k products drift by at most k·N
 /// times the residual, two such matrices by twice that, here for k = [`CALLER_GROUP_ORDER`] and
@@ -244,7 +245,7 @@ pub(crate) const FRIEZE_GROUP_ORDER: usize = 4;
 
 /// The most symmetry elements a box may meet, of every kind together, so that one call takes
 /// bounded memory and time. A convention of the crate (`docs/conventions.md`, "Bounds"): a list
-/// of 10⁶ elements, about 330 × 330 cells of `p6mm`, takes about 0.2 GB in the plane and 0.3 GB in
+/// of 10⁶ elements, about 400 × 400 cells of `p6mm`, takes about 0.2 GB in the plane and 0.3 GB in
 /// space and some seconds to compute; a box that meets more is refused before its elements are
 /// listed.
 pub const SYMMETRY_ELEMENTS: usize = 1_000_000;

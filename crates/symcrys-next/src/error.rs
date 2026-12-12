@@ -296,8 +296,9 @@ impl fmt::Display for ToleranceDefect {
             ),
             Self::FarFrom { index, deviation } => write!(
                 f,
-                "operation {index} (counted from 0) is {deviation:.2e} per entry away from its \
-                 element in the group made exact, beyond the tolerance; {errors_above}"
+                "operation {index} (counted from 0) is {deviation:.2e} per entry away from the \
+                 nearest element of its time reversal in the group made exact, the tolerance or \
+                 more; {errors_above}"
             ),
         }
     }
@@ -463,8 +464,8 @@ impl fmt::Display for Error {
             Self::InvalidTolerance { value, kind, bound } => write!(
                 f,
                 "the tolerance for {kind} must be a finite number above 0 and below {bound}, the \
-                 bound of its kind (`ToleranceKind::BOUND`, beyond which the tolerance tells \
-                 nothing apart; the reason is in the documentation of the kind), not {value}"
+                 bound of its kind (`ToleranceKind::BOUND`, whose reason is in the documentation \
+                 of the kind), not {value}"
             ),
             Self::DivisionByZero { operation } => write!(
                 f,
@@ -519,17 +520,20 @@ impl fmt::Display for Error {
             ),
             Self::NotOrthogonal { index, deviation } => write!(
                 f,
-                "matrix {index} (counted from 0) is no rotation or reflection of a Cartesian \
-                 frame: |MᵀM − 1| has an entry of {deviation:.2e}, not below the tolerance; give \
-                 the matrix in a Cartesian frame, and a tolerance above its rounding"
+                "matrix {index} (counted from 0) is not orthogonal (no rotation, nor a rotation \
+                 combined with a reflection): |MᵀM − 1| has an entry of {deviation:.2e}, not \
+                 below the tolerance; give the matrix in a Cartesian frame, and a tolerance above \
+                 its rounding"
             ),
             Self::NotCrystallographic { index, deviation } => write!(
                 f,
-                "operation {index} (counted from 0) is {deviation:.2e} away from every \
-                 crystallographic point operation (a rotation by 360°/n, n = 1, 2, 3, 4 or 6, or \
-                 its product with a reflection), in its trace or in its entries, more than the \
-                 tolerance times the dimension (a trace sums one entry per dimension); give \
-                 operations of a crystallographic group, with a tolerance above their rounding"
+                "operation {index} (counted from 0) is no crystallographic point operation (a \
+                 rotation by 360°/n, n = 1, 2, 3, 4 or 6, or its product with a reflection): it \
+                 lies {deviation:.2e} from one, in its trace from the nearest trace of one or in \
+                 its entries from the one it reads as, not below the dimension times the \
+                 tolerance (a trace sums one entry per dimension); give operations of a \
+                 crystallographic group, and for a single operation a tolerance above its \
+                 rounding"
             ),
             Self::ToleranceBelowDeviation {
                 tolerance,
@@ -557,8 +561,8 @@ impl fmt::Display for Error {
                 f,
                 "the tensor form is not resolved: the invariant tensors have the dimension \
                  {dimension}, but the number of components independent beyond the deviation of \
-                 the operations from the group made exact is {pivots}; pass more accurate \
-                 operations"
+                 the operations from the group made exact is {pivots}; give the operations to \
+                 more digits"
             ),
             Self::NotIndexSymmetric {
                 component,
@@ -719,8 +723,8 @@ mod tests {
                     bound: 0.5,
                 },
                 "the tolerance for points must be a finite number above 0 and below 0.5, the \
-                 bound of its kind (`ToleranceKind::BOUND`, beyond which the tolerance tells \
-                 nothing apart; the reason is in the documentation of the kind), not -1",
+                 bound of its kind (`ToleranceKind::BOUND`, whose reason is in the documentation \
+                 of the kind), not -1",
             ),
             (
                 Error::DivisionByZero {
@@ -806,20 +810,22 @@ mod tests {
                     index: 0,
                     deviation: 0.5,
                 },
-                "matrix 0 (counted from 0) is no rotation or reflection of a Cartesian frame: \
-                 |MᵀM − 1| has an entry of 5.00e-1, not below the tolerance; give the matrix in a \
-                 Cartesian frame, and a tolerance above its rounding",
+                "matrix 0 (counted from 0) is not orthogonal (no rotation, nor a rotation \
+                 combined with a reflection): |MᵀM − 1| has an entry of 5.00e-1, not below the \
+                 tolerance; give the matrix in a Cartesian frame, and a tolerance above its \
+                 rounding",
             ),
             (
                 Error::NotCrystallographic {
                     index: 2,
                     deviation: 0.125,
                 },
-                "operation 2 (counted from 0) is 1.25e-1 away from every crystallographic point \
-                 operation (a rotation by 360°/n, n = 1, 2, 3, 4 or 6, or its product with a \
-                 reflection), in its trace or in its entries, more than the tolerance times the \
-                 dimension (a trace sums one entry per dimension); give operations of a \
-                 crystallographic group, with a tolerance above their rounding",
+                "operation 2 (counted from 0) is no crystallographic point operation (a rotation \
+                 by 360°/n, n = 1, 2, 3, 4 or 6, or its product with a reflection): it lies \
+                 1.25e-1 from one, in its trace from the nearest trace of one or in its entries \
+                 from the one it reads as, not below the dimension times the tolerance (a trace \
+                 sums one entry per dimension); give operations of a crystallographic group, and \
+                 for a single operation a tolerance above its rounding",
             ),
             (
                 Error::NoGroupWithin(ToleranceDefect::NearCopies {
@@ -862,9 +868,10 @@ mod tests {
                     deviation: 0.001,
                 }),
                 "the Cartesian operations do not become an exact group within the tolerance: \
-                 operation 1 (counted from 0) is 1.00e-3 per entry away from its element in the \
-                 group made exact, beyond the tolerance; the errors of the matrices exceed the \
-                 tolerance: pass a tolerance above them, or give the matrices to more digits",
+                 operation 1 (counted from 0) is 1.00e-3 per entry away from the nearest element \
+                 of its time reversal in the group made exact, the tolerance or more; the errors \
+                 of the matrices exceed the tolerance: pass a tolerance above them, or give the \
+                 matrices to more digits",
             ),
             (
                 Error::ToleranceBelowDeviation {
@@ -901,7 +908,7 @@ mod tests {
                 },
                 "the tensor form is not resolved: the invariant tensors have the dimension 2, but \
                  the number of components independent beyond the deviation of the operations from \
-                 the group made exact is 3; pass more accurate operations",
+                 the group made exact is 3; give the operations to more digits",
             ),
             (
                 Error::NotIndexSymmetric {

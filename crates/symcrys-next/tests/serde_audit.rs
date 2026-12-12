@@ -265,11 +265,11 @@ fn an_operation_is_checked_as_its_constructor_checks_it() {
     );
     // A Cartesian matrix that is not orthogonal is refused where it is checked.
     refused::<OrthogonalMatrix<3>>(
-        "no rotation or reflection of a Cartesian frame",
+        "is not orthogonal",
         json!([[2.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]),
     );
     refused::<CartesianGroup<3>>(
-        "no rotation or reflection of a Cartesian frame",
+        "is not orthogonal",
         json!({
             "operations": [{"matrix": [[2.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]}],
             "tolerance": 1e-9,
@@ -672,7 +672,7 @@ fn an_orthogonal_matrix_is_read_at_the_largest_tolerance_of_operations() {
     ]))
     .expect("below the bound");
     refused::<OrthogonalMatrix<3>>(
-        "no rotation or reflection of a Cartesian frame",
+        "is not orthogonal",
         json!([[1.12, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]),
     );
 }

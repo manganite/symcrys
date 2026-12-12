@@ -38,8 +38,10 @@ macro_rules! kinds {
 
 kinds! {
     /// Operations, per matrix entry. Bound [`HALF_LEAST_DISTANCE`] = √2/6 ≈ 0.236, derived: two
-    /// operations of a crystallographic group differ by at least √2/3 in an entry, so that a
-    /// matrix lies within a tolerance below half of it of at most one operation of the group.
+    /// orthogonal matrices of one time reversal in a group whose rotations have order at most 6
+    /// (every crystallographic group, and the icosahedral groups) differ by at least √2/3 in an
+    /// entry, so that a matrix lies within a tolerance below half of it of at most one element
+    /// of the group.
     Operations = HALF_LEAST_DISTANCE, "operations";
     /// Directions, by the Euclidean distance of the unit vector to the symmetry element. Bound 1,
     /// derived: a symmetry element of directions is a subspace, and a unit vector lies within 1
@@ -50,13 +52,16 @@ kinds! {
     /// derived: two points modulo the lattice are at most 1/2 apart per coordinate, the largest
     /// distance the metric measures.
     Points = 0.5, "points";
-    /// The metric tensor of a cell, per entry of `RᵀR − 1` for `R = B·W·B⁻¹`. Bound 1, derived:
-    /// a diagonal entry of `RᵀR − 1` is |R·eᵢ|² − 1, so that within a tolerance below 1 no
-    /// operation that keeps the metric maps a basis vector of the cell to zero.
+    /// The metric tensor of a cell, per entry of `RᵀR − 1` for `R = B·W·B⁻¹`. Bound 1, a
+    /// convention of the crate (`docs/conventions.md`, "Tolerances"): a diagonal entry is
+    /// |R·eᵢ|² − 1 for a Cartesian unit vector eᵢ, at least −1, so that a tolerance above 1 would
+    /// take every shortening along an axis for a kept metric.
     Metric = 1.0, "metric tensors";
     /// The index symmetry of a tensor, per component, relative to its largest component. Bound 1,
-    /// derived: the largest component against a partner of zero deviates by 1, so that a
-    /// tolerance below 1 refuses a tensor whose largest component has a partner of zero.
+    /// a convention of the crate (`docs/conventions.md`, "Tolerances"): the largest component
+    /// against a partner of zero deviates by 1, so that a tolerance below 1 refuses a component
+    /// without its partner; above it, up to 2, a tolerance would tell only partners of opposite
+    /// sign apart.
     IndexSymmetry = 1.0, "index symmetries of tensors";
 }
 

@@ -119,6 +119,7 @@ impl fmt::Debug for Memo {
 pub struct CartesianGroup<const N: usize, T: TimeReversal = NonMagnetic> {
     operations: Box<[CartesianOp<N, T>]>,
     exact: Box<[CartesianOp<N, T>]>,
+    counterparts: Box<[usize]>,
     deviation: f64,
     operator_deviation: f64,
     tolerance: Tolerance<Operations>,
@@ -130,6 +131,7 @@ impl<const N: usize, T: TimeReversal> Clone for CartesianGroup<N, T> {
         Self {
             operations: self.operations.clone(),
             exact: self.exact.clone(),
+            counterparts: self.counterparts.clone(),
             deviation: self.deviation,
             operator_deviation: self.operator_deviation,
             tolerance: self.tolerance,
@@ -191,32 +193,42 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
                 });
             let group = if complete { operations } else { &closed };
             let ideal = idealise(operations, group, tolerance.value())?;
+            // The exact counterpart of each operation of the caller: the element at its index
+            // where the list is the whole group, else the nearest one of its time reversal.
+            let counterparts: Box<[usize]> = operations
+                .iter()
+                .enumerate()
+                .map(|(i, op)| {
+                    if complete {
+                        i
+                    } else {
+                        (0..ideal.operations.len())
+                            .filter(|&j| ideal.operations[j].time_reversal() == op.time_reversal())
+                            .min_by(|&a, &b| {
+                                let d = |j: usize| {
+                                    ideal.operations[j].matrix().max_deviation(op.matrix())
+                                };
+                                d(a).total_cmp(&d(b))
+                            })
+                            .expect("every operation is near an element of its time reversal")
+                    }
+                })
+                .collect();
             // How far each operation of the caller moves a unit vector from where its exact
             // counterpart moves it.
             let operator_deviation = operations
                 .iter()
-                .enumerate()
-                .map(|(i, op)| {
-                    let exact = if complete {
-                        &ideal.operations[i]
-                    } else {
-                        ideal
-                            .operations
-                            .iter()
-                            .filter(|e| e.time_reversal() == op.time_reversal())
-                            .min_by(|a, b| {
-                                a.matrix()
-                                    .max_deviation(op.matrix())
-                                    .total_cmp(&b.matrix().max_deviation(op.matrix()))
-                            })
-                            .expect("every operation is near an element of its time reversal")
-                    };
-                    op.matrix().rounded_sub(exact.matrix()).operator_norm()
+                .zip(&counterparts)
+                .map(|(op, &j)| {
+                    op.matrix()
+                        .rounded_sub(ideal.operations[j].matrix())
+                        .operator_norm()
                 })
                 .fold(0.0, f64::max);
             Ok(Self {
                 operations: operations.into(),
                 exact: ideal.operations.into(),
+                counterparts,
                 deviation: ideal.deviation,
                 operator_deviation,
                 tolerance,
@@ -263,19 +275,28 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         self.operator_deviation
     }
 
-    /// Each operation of the caller described ([`CartesianOp::describe`]), with the tolerance of
-    /// the group.
+    /// Each operation of the caller described by its counterpart in the group made exact, as
+    /// [`CartesianOp::describe_with`] describes it within the bound of a group made exact
+    /// (`tolerances::EXACT_GROUP_MATCH`): its kind, order and axis are those of the exact
+    /// element, whatever the tolerance of the group.
     ///
     /// # Errors
     ///
-    /// [`Error::NotCrystallographic`](crate::Error::NotCrystallographic) for an operation that is
-    /// no crystallographic point operation (a fivefold rotation).
+    /// [`Error::NotCrystallographic`](crate::Error::NotCrystallographic) for an operation whose
+    /// exact counterpart is no crystallographic point operation (a fivefold rotation), at every
+    /// tolerance.
+    ///
+    /// # Panics
+    ///
+    /// Where the bound of a group made exact is no tolerance of operations, a fault of the crate.
     pub fn describe_operations(&self) -> Result<Vec<CartesianOperationDescription<N>>> {
         crate::error::named("CartesianGroup::describe_operations", || {
-            self.operations
+            let exact = Tolerance::new(EXACT_GROUP_MATCH)
+                .expect("the bound of a group made exact is a tolerance of operations");
+            self.counterparts
                 .iter()
                 .enumerate()
-                .map(|(i, op)| describe(op, i, self.tolerance))
+                .map(|(i, &j)| describe(&self.exact[j], i, exact))
                 .collect()
         })
     }
