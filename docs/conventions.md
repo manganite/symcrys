@@ -87,22 +87,25 @@ ITA means Vol. A, 6th edition (2016), unless the 5th edition (2006) is named.
   gives it to the other settings with hexagonal axes (`-3m'1` beside `-3m'`, as `-31m'` of the
   second setting and `-3m1` of the class), a rule of the crate.
 - **Spellings read**, a rule of the crate: the characters with which print and typesetting write
-  a symbol, and no others. The overbar, written `-` before its digit, is also read as a minus
-  sign `−` (U+2212) or a hyphen `‐`, `‑` (U+2010, U+2011) before its digit, which typesetting
-  puts for `-`; as a combining overline, a combining macron or a macron (U+0305, U+0304, U+00AF)
-  after its digit, as an overbar of print comes out of a PDF or a word processor; and in LaTeX,
-  the command with its backslash (`\bar{3}`, `\bar 3`, `\overline{3}`), in which symbols are
-  typeset. The prime, written `'`, is also read as a prime `′` (U+2032), a right single quotation
-  mark `’` (U+2019), which word processors put for `'`, and a modifier letter prime `ʹ` (U+02B9).
-  Schoenflies subscripts are also read as Unicode subscripts and in LaTeX (`C₃ᵥ`, `C_{3v}`,
-  `C_3`). White space is dropped. A word for the overbar without its backslash (`bar3`), a
-  character that only looks like a prime (the Greek numeral sign U+0374) and the byte order mark
-  are no spelling of a symbol and are not read.
+  a symbol, and the characters Unicode makes canonically equivalent to them; no others. The
+  overbar, written `-` before its digit, is also read as a minus sign `−` (U+2212) or a hyphen
+  `‐`, `‑` (U+2010, U+2011) before its digit, which typesetting puts for `-`; as a combining
+  overline, a combining macron or a macron (U+0305, U+0304, U+00AF) after its digit, as an
+  overbar of print comes out of a PDF or a word processor; and in LaTeX, the command with its
+  backslash (`\bar{3}`, `\bar 3`, `\overline{3}`), in which symbols are typeset. The prime,
+  written `'`, is also read as a prime `′` (U+2032), a right single quotation mark `’` (U+2019),
+  which word processors put for `'`, a modifier letter prime `ʹ` (U+02B9) and the Greek numeral
+  sign (U+0374), canonically equivalent to `ʹ`. The subscripts of a Schoenflies symbol, written
+  after its letter as plain characters, are also read as Unicode subscripts and in LaTeX (`C₃ᵥ`,
+  `C_{3v}`, `C_3`); a subscript after a digit is no Schoenflies subscript and is not read (`4_2`,
+  `4₂`). White space is dropped. A word for the overbar without its backslash (`bar3`) and the
+  byte order mark are no spelling of a symbol and are not read.
 - **Reading Shubnikov symbols**: they are written, not read. Their overbar is a rotoreflection,
   so that `6̅` is `-3` there and `-6` in Hermann–Mauguin's notation. A symbol with a character
-  only Shubnikov's notation writes (an underline, `:`, `·`), and one that is the Shubnikov symbol
-  of a group it does not name in Hermann–Mauguin's (`6̅`, `2̅`, the cubic symbols such as `3/4`),
-  are refused with the groups they name; one that names the same group in both (`4̅`) is read.
+  only Shubnikov's notation writes (an underline, `:`, `·`), and one that is, in any spelling of
+  its overbars, the Shubnikov symbol of a group it does not name in Hermann–Mauguin's (`6̅`,
+  `\bar{6}`, `2̅`, the cubic symbols such as `3/4`), are refused, with the groups it names where
+  it is the Shubnikov symbol of one; one that names the same group in both (`4̅`) is read.
 
 ## Settings
 

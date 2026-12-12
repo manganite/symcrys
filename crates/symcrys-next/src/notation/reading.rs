@@ -24,46 +24,77 @@ use crate::notation::symbols::SymbolFamily;
 /// A symbol in the spelling of the crate, without spaces, read from the spellings of print and
 /// typesetting (`docs/conventions.md`, "Symbols"): the overbar as `-` before its digit (also a
 /// minus sign `−` or a hyphen `‐`, `‑`; a combining overline, a combining macron or a macron after
-/// the digit; LaTeX `\bar{3}`, `\bar 3`, `\overline{3}`), the prime as `'` (also `′`, `’`, `ʹ`),
-/// Schoenflies subscripts as plain characters (also Unicode subscripts, `_{3v}`, `_3`); white space
-/// is dropped. It takes time linear in the length of the text.
+/// the digit; LaTeX `\bar{3}`, `\bar 3`, `\overline{3}`), the prime as `'` (also `′`, `’`, `ʹ`
+/// and the Greek numeral sign canonically equivalent to `ʹ`), Schoenflies subscripts after their
+/// letter as plain characters (also Unicode subscripts, `_{3v}`, `_3`); white space is dropped. It
+/// takes time linear in the length of the text.
 pub(crate) fn compact(text: &str) -> String {
-    let chars: Vec<char> = text.chars().collect();
-    // First the overbars, primes, minus signs, Unicode subscripts and spaces.
-    let mut spelled: Vec<char> = Vec::with_capacity(chars.len());
+    spell(text, Overbar::Before)
+}
+
+/// Where [`spell`] writes an overbar.
+#[derive(Clone, Copy)]
+enum Overbar {
+    /// As `-` before its digit, the spelling of the crate.
+    Before,
+    /// As a combining overline after its digit, the spelling of print, in which Shubnikov symbols
+    /// are written.
+    After,
+}
+
+/// Whether `c` is a Unicode subscript of a Schoenflies symbol.
+fn is_subscript(c: char) -> bool {
+    matches!(
+        c,
+        '\u{2080}'..='\u{2089}' | '\u{2095}' | '\u{1d65}' | '\u{1d62}' | '\u{209b}'
+    )
+}
+
+/// A symbol read as [`compact`] reads it, with the overbar written where `overbar` says.
+fn spell(text: &str, overbar: Overbar) -> String {
+    let chars: Vec<char> = text.chars().filter(|c| !c.is_whitespace()).collect();
+    // First the overbars, primes, minus signs and Unicode subscripts.
+    let mut spelled: Vec<char> = Vec::with_capacity(chars.len() + 1);
+    let barred = |spelled: &mut Vec<char>, digit: char| match overbar {
+        Overbar::Before => spelled.extend(['-', digit]),
+        Overbar::After => spelled.extend([digit, '\u{305}']),
+    };
     let mut i = 0;
     while i < chars.len() {
         let c = chars[i];
         // An overbar after its digit.
         if c.is_ascii_digit() && matches!(chars.get(i + 1), Some('\u{304}' | '\u{305}' | '\u{af}'))
         {
-            spelled.extend(['-', c]);
+            barred(&mut spelled, c);
             i += 2;
             continue;
         }
         // An overbar in LaTeX before its digit: `\bar{3}`, `\bar 3`, `\overline{3}`.
         if let Some((digit, used)) = bar_word(&chars[i..]) {
-            spelled.extend(['-', digit]);
+            barred(&mut spelled, digit);
             i += used;
             continue;
         }
-        match c {
-            '\u{2032}' | '\u{2019}' | '\u{2b9}' => spelled.push('\''),
-            '\u{2212}' | '\u{2010}' | '\u{2011}' => spelled.push('-'),
-            '\u{2080}'..='\u{2089}' => spelled.push(
-                char::from_digit(u32::from(c) - 0x2080, 10).expect("a subscript digit is a digit"),
-            ),
-            '\u{2095}' => spelled.push('h'),
-            '\u{1d65}' => spelled.push('v'),
-            '\u{1d62}' => spelled.push('i'),
-            '\u{209b}' => spelled.push('s'),
-            c if c.is_whitespace() => {}
-            c => spelled.push(c),
-        }
+        // A subscript after the letter of a Schoenflies symbol or after another subscript.
+        let after_letter =
+            i > 0 && (chars[i - 1].is_ascii_uppercase() || is_subscript(chars[i - 1]));
+        spelled.push(match c {
+            '\u{2032}' | '\u{2019}' | '\u{2b9}' | '\u{374}' => '\'',
+            '\u{2212}' | '\u{2010}' | '\u{2011}' => '-',
+            '\u{2080}'..='\u{2089}' if after_letter => {
+                char::from_digit(u32::from(c) - 0x2080, 10).expect("a subscript digit is a digit")
+            }
+            '\u{2095}' if after_letter => 'h',
+            '\u{1d65}' if after_letter => 'v',
+            '\u{1d62}' if after_letter => 'i',
+            '\u{209b}' if after_letter => 's',
+            c => c,
+        });
         i += 1;
     }
-    // Then the LaTeX subscripts: `_{3v}` is `3v` where the braces hold no brace, `_3` is `3`.
-    // The next brace after each position, found once, keeps this linear in the length.
+    // Then the LaTeX subscripts after the letter of a Schoenflies symbol: `_{3v}` is `3v` where
+    // the braces hold no brace, `_3` is `3`; elsewhere `_` is kept (`4_2` is no Schoenflies
+    // symbol). The next brace after each position, found once, keeps this linear in the length.
     let mut next_brace = vec![None; spelled.len() + 1];
     for i in (0..spelled.len()).rev() {
         next_brace[i] = if matches!(spelled[i], '{' | '}') {
@@ -78,7 +109,7 @@ pub(crate) fn compact(text: &str) -> String {
     while i < spelled.len() {
         match spelled[i] {
             _ if closing[i] => {}
-            '_' => {
+            '_' if out.ends_with(|c: char| c.is_ascii_uppercase()) => {
                 if spelled.get(i + 1) == Some(&'{')
                     && let Some(end) = next_brace[i + 2].filter(|&e| spelled[e] == '}')
                 {
@@ -98,8 +129,8 @@ fn starts_with(chars: &[char], word: &str) -> bool {
     chars.len() >= word.len() && chars.iter().zip(word.chars()).all(|(&a, b)| a == b)
 }
 
-/// An overbar written in LaTeX at the start of `chars`, the command with its backslash: the digit
-/// it marks and the characters it takes.
+/// An overbar written in LaTeX at the start of `chars`, without white space, the command with its
+/// backslash: the digit it marks and the characters it takes.
 fn bar_word(chars: &[char]) -> Option<(char, usize)> {
     if chars.first() != Some(&'\\') {
         return None;
@@ -109,22 +140,11 @@ fn bar_word(chars: &[char]) -> Option<(char, usize)> {
         .into_iter()
         .find(|w| starts_with(&chars[i..], w))?;
     i += word.len();
-    while chars.get(i).is_some_and(|c| c.is_whitespace()) {
-        i += 1;
-    }
     match chars.get(i) {
         Some(&d) if d.is_ascii_digit() => Some((d, i + 1)),
         Some('{') => {
-            let mut j = i + 1;
-            while chars.get(j).is_some_and(|c| c.is_whitespace()) {
-                j += 1;
-            }
-            let d = *chars.get(j).filter(|d| d.is_ascii_digit())?;
-            j += 1;
-            while chars.get(j).is_some_and(|c| c.is_whitespace()) {
-                j += 1;
-            }
-            (chars.get(j) == Some(&'}')).then_some((d, j + 1))
+            let d = *chars.get(i + 1).filter(|d| d.is_ascii_digit())?;
+            (chars.get(i + 2) == Some(&'}')).then_some((d, i + 3))
         }
         _ => None,
     }
@@ -265,39 +285,23 @@ fn find<K: ReadingFamily>(text: &str, index: &Index<K>) -> Result<Option<Found<K
     if index.shubnikov.is_empty() {
         return find_in(text, &target, index);
     }
-    // Shubnikov's notation is written but not read: its overbar is a rotoreflection, so a
-    // character that only it writes is refused rather than read as something else.
-    if text
+    // Shubnikov's notation is written but not read: its overbar is a rotoreflection, so a symbol
+    // of it is refused rather than read as something else (`6̅` is -3 there and -6 here, `3/4` is
+    // 432 there and nothing here), unless it names the same group in both (`4̅`). A symbol with a
+    // character that only Shubnikov writes is never read.
+    let only_shubnikov = text
         .chars()
-        .any(|c| matches!(c, '\u{332}' | ':' | '\u{b7}' | '\u{22c5}' | '\u{2219}'))
-    {
-        return Err(Error::Parse {
-            input: text.to_string(),
-            expected: "a Hermann–Mauguin or Schoenflies symbol: Shubnikov symbols are written \
-                       but not read; write the Hermann–Mauguin symbol of the group"
-                .into(),
-        });
-    }
-    // A Shubnikov symbol written without the characters only Shubnikov writes is also a
-    // Hermann–Mauguin spelling, of another group or of none (`6̅` is -3 there and -6 here, `3/4` is
-    // 432); it is refused rather than read as either. `4̅` is -4 in both and is read.
-    let raw: String = text
-        .chars()
-        .filter(|c| !c.is_whitespace())
-        .map(|c| {
-            if matches!(c, '\u{304}' | '\u{af}') {
-                '\u{305}'
-            } else {
-                c
-            }
-        })
-        .collect();
-    if let Some(&written) = index.shubnikov.get(&raw) {
-        let reading = find_in(text, &target, index)
+        .any(|c| matches!(c, '\u{332}' | ':' | '\u{b7}' | '\u{22c5}' | '\u{2219}'));
+    let reading = if only_shubnikov {
+        None
+    } else {
+        find_in(text, &target, index)
             .ok()
             .flatten()
-            .map(|f| f.group());
-        if reading != Some(written) {
+            .map(|f| f.group())
+    };
+    match index.shubnikov.get(&spell(text, Overbar::After)) {
+        Some(&written) if reading != Some(written) => {
             let expected = match reading {
                 Some(r) => format!(
                     "a symbol of one group: it is {written} in Shubnikov's notation and {r} in \
@@ -313,6 +317,14 @@ fn find<K: ReadingFamily>(text: &str, index: &Index<K>) -> Result<Option<Found<K
                 expected: Cow::Owned(expected),
             });
         }
+        None if only_shubnikov => {
+            return Err(not_found(
+                text,
+                "a Hermann–Mauguin symbol: Shubnikov symbols are written but not read; write the \
+                 Hermann–Mauguin symbol of the group",
+            ));
+        }
+        _ => {}
     }
     find_in(text, &target, index)
 }
@@ -413,7 +425,19 @@ fn read_setting<K: ReadingFamily>(text: &str) -> Result<Setting<K>> {
             })?,
         ),
     };
-    match find(symbol, K::index())? {
+    // An error of the symbol names the whole text the caller passed.
+    let found = find(symbol, K::index()).map_err(|e| match e {
+        Error::Parse { expected, .. } => Error::Parse {
+            input: text.to_string(),
+            expected,
+        },
+        Error::Ambiguous { candidates, .. } => Error::Ambiguous {
+            input: text.to_string(),
+            candidates,
+        },
+        e => e,
+    })?;
+    match found {
         Some(Found::Settings(g, named)) => chosen(g, text, &named, choice),
         Some(Found::Group(_)) => Err(not_found(text, NO_SETTING)),
         None => Err(not_found(text, K::EXPECTED)),

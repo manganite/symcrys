@@ -13,6 +13,7 @@ fn every_spelling_of_the_overbar_the_prime_and_the_subscripts_is_normalised() {
         ("m 3\u{305} m", "m-3m"),
         ("m3\u{304}m", "m-3m"),
         ("m3\u{af}m", "m-3m"),
+        ("6 \u{305}", "-6"),
         ("m\u{2212}3m", "m-3m"),
         ("m\u{2010}3m", "m-3m"),
         ("m\u{2011}3m", "m-3m"),
@@ -21,6 +22,7 @@ fn every_spelling_of_the_overbar_the_prime_and_the_subscripts_is_normalised() {
         ("m\\overline{3}m", "m-3m"),
         ("4\u{2032}/mmm\u{2019}", "4'/mmm'"),
         ("4\u{2b9}22", "4'22"),
+        ("4\u{374}22", "4'22"),
         ("C_{\\bar{3}}", "C-3"),
         ("C\u{2083}\u{1d65}", "C3v"),
         ("D\u{2083}d(S\u{2086})", "D3d(S6)"),
@@ -33,18 +35,20 @@ fn every_spelling_of_the_overbar_the_prime_and_the_subscripts_is_normalised() {
 }
 
 #[test]
-fn a_word_for_the_overbar_and_a_character_that_only_looks_like_a_prime_are_not_read() {
-    // An overbar as a word without the backslash of LaTeX, the Greek numeral sign U+0374, which
-    // looks like a prime, and the byte order mark are kept as they are, so that the symbol is
-    // refused.
-    for text in [
-        "mbar3m",
-        "mbar{3}m",
-        "m overline 3 m",
-        "4\u{374}22",
-        "\u{feff}m-3m",
+fn a_word_for_the_overbar_a_subscript_after_a_digit_and_the_byte_order_mark_are_not_read() {
+    // An overbar as a word without the backslash of LaTeX, a subscript after a digit (`4_2` is
+    // the screw axis of a space group, not 42) and the byte order mark are kept as they are, so
+    // that the symbol is refused.
+    for (text, kept) in [
+        ("mbar3m", "mbar3m"),
+        ("mbar{3}m", "mbar{3}m"),
+        ("m overline 3 m", "moverline3m"),
+        ("4_22", "4_22"),
+        ("4_{2}22", "4_{2}22"),
+        ("4\u{2082}22", "4\u{2082}22"),
+        ("m_3m", "m_3m"),
+        ("\u{feff}m-3m", "\u{feff}m-3m"),
     ] {
-        let kept: String = text.chars().filter(|c| !c.is_whitespace()).collect();
         assert_eq!(compact(text), kept, "{text:?}");
         assert!(
             matches!(text.parse::<CrystalClass>(), Err(Error::Parse { .. })),
@@ -56,12 +60,12 @@ fn a_word_for_the_overbar_and_a_character_that_only_looks_like_a_prime_are_not_r
 #[test]
 fn the_normalisation_takes_time_linear_in_the_length_of_the_text() {
     // Texts that would take quadratic time if each position scanned the rest: a long word of
-    // letters, and many `_{` without a closing brace, whose braces are kept.
+    // letters, and many `C_{` without a closing brace, whose braces are kept.
     let letters = "b".repeat(200_000);
-    let braces = "_{".repeat(100_000);
+    let braces = "C_{".repeat(100_000);
     let start = std::time::Instant::now();
     assert_eq!(compact(&letters).len(), 200_000);
-    assert_eq!(compact(&braces), "{".repeat(100_000));
+    assert_eq!(compact(&braces), "C{".repeat(100_000));
     assert!(
         start.elapsed() < std::time::Duration::from_secs(2),
         "{:?}",

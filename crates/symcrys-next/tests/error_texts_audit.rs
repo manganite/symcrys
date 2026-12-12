@@ -337,9 +337,24 @@ fn the_texts_that_refuse_shubnikov_symbols_say_which_groups_they_name() {
              which is written but not read; write -1",
         ),
         (
+            read::<CrystalClass>("\\bar{6}"),
+            "\"\\\\bar{6}\" is not a symbol of one group: it is -3 in Shubnikov's notation and \
+             -6 in Hermann–Mauguin's; write -3 or -6",
+        ),
+        (
+            read::<Setting<CrystalClass>>("6\u{305}, rhombohedral axes"),
+            "\"6\\u{305}, rhombohedral axes\" is not a symbol of one group: it is -3 in \
+             Shubnikov's notation and -6 in Hermann–Mauguin's; write -3 or -6",
+        ),
+        (
             read::<CrystalClass>("4:2"),
-            "\"4:2\" is not a Hermann–Mauguin or Schoenflies symbol: Shubnikov symbols are \
-             written but not read; write the Hermann–Mauguin symbol of the group",
+            "\"4:2\" is not a Hermann–Mauguin symbol: it is 422 in Shubnikov's notation, which \
+             is written but not read; write 422",
+        ),
+        (
+            read::<CrystalClass>("4:5"),
+            "\"4:5\" is not a Hermann–Mauguin symbol: Shubnikov symbols are written but not read; \
+             write the Hermann–Mauguin symbol of the group",
         ),
     ];
     check(&cases);
