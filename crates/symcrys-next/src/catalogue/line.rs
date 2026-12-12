@@ -176,10 +176,10 @@ impl AffineGroupKey for LineGroup {}
 
 // Convention data (GUIDE.md §3): the generators of the point groups of one dimension, none for `1`
 // and the reflection x̄ through the origin for `m` (ITA 2016 § 2.1.3.16: m ≡ 1̄). A line group is
-// built from the point group of its symbol and the lattice ℤ: both line groups are symmorphic, their
-// selected generators besides the identity and t(1) those of the point group with the translation
-// 0 (Litvin (2007), Table 3-1D: none for `p1`; (2) m 0, (m|0), for `pm`, with the origin on the
-// reflection point).
+// built from the point group of its symbol and the lattice ℤ: both line groups are symmorphic,
+// their selected generators besides the identity and t(1) those of the point group with the
+// translation 0 (Litvin (2007), Table 3-1D: none for `p1`; (2) m 0, (m|0), for `pm`, with the
+// origin on the reflection point).
 
 /// x̄: the reflection through the origin.
 const REFLECTION: [[i64; 1]; 1] = [[-1]];
@@ -295,7 +295,7 @@ impl LinePointGroup {
     ///
     /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) for any other index.
     pub fn setting(self, index: usize) -> Result<Setting<Self>> {
-        select(self.settings(), index)
+        crate::error::named("LinePointGroup::setting", || select(self.settings(), index))
     }
 
     /// The setting `query` selects: the one its symbol names, or the default where it names
@@ -305,7 +305,9 @@ impl LinePointGroup {
     ///
     /// [`Error::Parse`](crate::Error::Parse) for a symbol that names no setting of the group.
     pub fn setting_with(self, query: SettingQuery<'_, Self>) -> Result<Setting<Self>> {
-        super::setting_with(self, query)
+        crate::error::named("LinePointGroup::setting_with", || {
+            super::setting_with(self, query)
+        })
     }
 
     /// The number of operations: 1 or 2.
@@ -371,7 +373,7 @@ impl LineGroup {
     ///
     /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) for any other index.
     pub fn setting(self, index: usize) -> Result<Setting<Self>> {
-        select(self.settings(), index)
+        crate::error::named("LineGroup::setting", || select(self.settings(), index))
     }
 
     /// The setting `query` selects: the one its symbol names, or the default where it names
@@ -381,7 +383,9 @@ impl LineGroup {
     ///
     /// [`Error::Parse`](crate::Error::Parse) for a symbol that names no setting of the group.
     pub fn setting_with(self, query: SettingQuery<'_, Self>) -> Result<Setting<Self>> {
-        super::setting_with(self, query)
+        crate::error::named("LineGroup::setting_with", || {
+            super::setting_with(self, query)
+        })
     }
 
     /// The number of the group, 1 or 2: the number of its family in Litvin (2007), Table 3-1D.

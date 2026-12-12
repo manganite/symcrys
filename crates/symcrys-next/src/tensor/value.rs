@@ -59,7 +59,9 @@ impl<const N: usize> Tensor<N> {
     ///
     /// As [`new_with`](Self::new_with).
     pub fn new(spec: TensorSpec, components: impl Into<Box<[f64]>>) -> Result<Self> {
-        Self::new_with(spec, components, Tolerance::default())
+        crate::error::named("Tensor::new", || {
+            Self::new_with(spec, components, Tolerance::default())
+        })
     }
 
     /// The tensor of the components, checked: Nⁿ finite numbers for rank n, with the index
@@ -75,9 +77,11 @@ impl<const N: usize> Tensor<N> {
         components: impl Into<Box<[f64]>>,
         tolerance: Tolerance<IndexSymmetry>,
     ) -> Result<Self> {
-        let tensor = Self::of_form(spec, components.into())?;
-        check_index_symmetry::<N>(spec, &tensor.components, tolerance)?;
-        Ok(tensor)
+        crate::error::named("Tensor::new_with", || {
+            let tensor = Self::of_form(spec, components.into())?;
+            check_index_symmetry::<N>(spec, &tensor.components, tolerance)?;
+            Ok(tensor)
+        })
     }
 
     /// The tensor of the components, checked for their number and finiteness only, not for the
@@ -125,19 +129,21 @@ impl<const N: usize> Tensor<N> {
     /// [`Error::OutOfRange`] for a component beyond `f64::MAX`, or one that is not zero and
     /// underflows to zero.
     pub fn rotated(&self, matrix: &OrthogonalMatrix<N>) -> Result<Self> {
-        let sign = if self.spec.kind() == TensorKind::Axial && !matrix.is_proper() {
-            -1.0
-        } else {
-            1.0
-        };
-        let components = transform_tensor(
-            &self.components,
-            matrix.matrix().rows(),
-            self.spec.rank().value(),
-            sign,
-            "tensor rotation",
-        )?;
-        Ok(Self::unchecked(self.spec, components))
+        crate::error::named("Tensor::rotated", || {
+            let sign = if self.spec.kind() == TensorKind::Axial && !matrix.is_proper() {
+                -1.0
+            } else {
+                1.0
+            };
+            let components = transform_tensor(
+                &self.components,
+                matrix.matrix().rows(),
+                self.spec.rank().value(),
+                sign,
+                "tensor rotation",
+            )?;
+            Ok(Self::unchecked(self.spec, components))
+        })
     }
 }
 

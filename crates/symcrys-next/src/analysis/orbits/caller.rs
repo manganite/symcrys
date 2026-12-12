@@ -249,7 +249,9 @@ impl<const N: usize> AffineGroup<N> {
     /// [`Error::NotFinite`] for a coordinate in floating point that is not finite;
     /// [`Error::Overflow`] where a lattice translation of the site symmetry does not fit.
     pub fn site_symmetry<P: Point<N>>(&self, point: P) -> Result<SiteSymmetry<P>> {
-        point.site_symmetry_in_group(self, Tolerance::default())
+        crate::error::named("AffineGroup::site_symmetry", || {
+            point.site_symmetry_in_group(self, Tolerance::default())
+        })
     }
 
     /// The orbit of a point ([`Point`]), with indices into
@@ -264,7 +266,9 @@ impl<const N: usize> AffineGroup<N> {
     ///
     /// As [`site_symmetry`](Self::site_symmetry); [`Error::Overflow`] where an image does not fit.
     pub fn orbit<P: Point<N>>(&self, point: P) -> Result<Vec<OrbitEntry<P>>> {
-        point.orbit_in_group(self, Tolerance::default())
+        crate::error::named("AffineGroup::orbit", || {
+            point.orbit_in_group(self, Tolerance::default())
+        })
     }
 }
 

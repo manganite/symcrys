@@ -405,7 +405,9 @@ impl MagneticPointGroup {
     /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) where the group has no setting
     /// with that index.
     pub fn setting(self, index: usize) -> Result<Setting<Self>> {
-        select(self.settings(), index)
+        crate::error::named("MagneticPointGroup::setting", || {
+            select(self.settings(), index)
+        })
     }
 
     /// The setting `query` selects: of the settings its symbol names (every setting where it has
@@ -418,7 +420,9 @@ impl MagneticPointGroup {
     /// of the group has; [`Error::Parse`](crate::Error::Parse) for a symbol that names no setting
     /// of the group, or none with the axes and unique axis of the query.
     pub fn setting_with(self, query: SettingQuery<'_, Self>) -> Result<Setting<Self>> {
-        super::setting_with(self, query)
+        crate::error::named("MagneticPointGroup::setting_with", || {
+            super::setting_with(self, query)
+        })
     }
 
     /// The number of operations.

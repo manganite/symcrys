@@ -215,21 +215,23 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     /// [`Error::Overflow`] for a W of determinant ±1 with an entry `i64::MIN`, which has no
     /// negation (the inverse of [[1, −2⁶³], [0, 1]] is [[1, 2⁶³], [0, 1]]).
     pub fn new(linear: Matrix<i64, N>, translation: W, time_reversal: T) -> Result<Self> {
-        assert_small::<N>();
-        if !linear.is_unimodular() {
-            return Err(Error::NotUnimodular {
-                determinant: linear.det_decimal(),
-            });
-        }
-        if linear.rows().iter().flatten().any(|&x| x == i64::MIN) {
-            return Err(Error::Overflow {
-                operation: OPERATION,
-            });
-        }
-        Ok(Self {
-            linear,
-            translation,
-            time_reversal,
+        crate::error::named("SymOp::new", || {
+            assert_small::<N>();
+            if !linear.is_unimodular() {
+                return Err(Error::NotUnimodular {
+                    determinant: linear.det_decimal(),
+                });
+            }
+            if linear.rows().iter().flatten().any(|&x| x == i64::MIN) {
+                return Err(Error::Overflow {
+                    operation: OPERATION,
+                });
+            }
+            Ok(Self {
+                linear,
+                translation,
+                time_reversal,
+            })
         })
     }
 
@@ -281,17 +283,19 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     ///
     /// [`Error::Overflow`] where an entry does not fit; every value on the way is exact.
     pub fn compose(&self, other: &Self) -> Result<Self> {
-        Ok(Self {
-            linear: self.linear.checked_mul(&other.linear)?,
-            translation: sealed::TranslationPart::compose(
-                &self.translation,
-                &self.linear,
-                &other.translation,
-            )?,
-            time_reversal: sealed::TimeReversalPart::compose(
-                self.time_reversal,
-                other.time_reversal,
-            ),
+        crate::error::named("SymOp::compose", || {
+            Ok(Self {
+                linear: self.linear.checked_mul(&other.linear)?,
+                translation: sealed::TranslationPart::compose(
+                    &self.translation,
+                    &self.linear,
+                    &other.translation,
+                )?,
+                time_reversal: sealed::TimeReversalPart::compose(
+                    self.time_reversal,
+                    other.time_reversal,
+                ),
+            })
         })
     }
 
@@ -301,11 +305,13 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     ///
     /// [`Error::Overflow`] where an entry does not fit; every value on the way is exact.
     pub fn inverse(&self) -> Result<Self> {
-        let linear = self.linear.unimodular_inverse()?;
-        Ok(Self {
-            linear,
-            translation: sealed::TranslationPart::inverse(&self.translation, &linear)?,
-            time_reversal: self.time_reversal,
+        crate::error::named("SymOp::inverse", || {
+            let linear = self.linear.unimodular_inverse()?;
+            Ok(Self {
+                linear,
+                translation: sealed::TranslationPart::inverse(&self.translation, &linear)?,
+                time_reversal: self.time_reversal,
+            })
         })
     }
 
@@ -318,12 +324,14 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     /// [`Error::OutOfRange`] where a component in floating point exceeds the range of `f64` or a
     /// non-zero one underflows to zero.
     pub fn point<X: Real>(&self, x: Vector<X, N>) -> Result<Vector<X, N>> {
-        X::affine_image(
-            &self.linear.to_rational()?,
-            x,
-            &sealed::TranslationPart::vector(&self.translation),
-            OPERATION,
-        )
+        crate::error::named("SymOp::point", || {
+            X::affine_image(
+                &self.linear.to_rational()?,
+                x,
+                &sealed::TranslationPart::vector(&self.translation),
+                OPERATION,
+            )
+        })
     }
 
     /// The image W·`[uvw]` of the lattice direction `[uvw]`; the translation does not act on
@@ -333,7 +341,7 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     ///
     /// [`Error::Overflow`] where a component does not fit.
     pub fn direction(&self, uvw: Vector<i64, N>) -> Result<Vector<i64, N>> {
-        self.linear.checked_apply(&uvw)
+        crate::error::named("SymOp::direction", || self.linear.checked_apply(&uvw))
     }
 
     /// The image of the face (hkl): the plane h·x = c is carried onto h·W⁻¹·x′ = c′, so that its
@@ -346,10 +354,12 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     ///
     /// [`Error::Overflow`] where a component does not fit.
     pub fn face(&self, hkl: Vector<i64, N>) -> Result<Vector<i64, N>> {
-        self.linear
-            .unimodular_inverse()?
-            .transpose()
-            .checked_apply(&hkl)
+        crate::error::named("SymOp::face", || {
+            self.linear
+                .unimodular_inverse()?
+                .transpose()
+                .checked_apply(&hkl)
+        })
     }
 
     /// W′ = P⁻¹WP for the change (P, p) (ITA 2016 § 1.5.2, eq. (1.5.2.12), p. 84), exact.
@@ -384,13 +394,15 @@ impl<const N: usize, T: TimeReversal> PointOp<N, T> {
     /// [`Error::Overflow`] where an entry of W′ does not fit, which is decided after whether W′ is
     /// an integer matrix. Every value on the way is exact.
     pub fn transformed(&self, change: &CoordinateChange<N>) -> Result<Self> {
-        if !change.origin_shift().is_zero() {
-            return Err(Error::NotChangeOfBasis);
-        }
-        Ok(SymOp {
-            linear: self.changed_linear_part(change)?,
-            translation: (),
-            time_reversal: self.time_reversal,
+        crate::error::named("PointOp::transformed", || {
+            if !change.origin_shift().is_zero() {
+                return Err(Error::NotChangeOfBasis);
+            }
+            Ok(SymOp {
+                linear: self.changed_linear_part(change)?,
+                translation: (),
+                time_reversal: self.time_reversal,
+            })
         })
     }
 }
@@ -407,20 +419,22 @@ impl<const N: usize, T: TimeReversal> AffineOp<N, T> {
     /// does not fit, which is decided after whether W′ is an integer matrix. Every value on the way
     /// (P⁻¹W, (W − I)p) is exact.
     pub fn transformed(&self, change: &CoordinateChange<N>) -> Result<Self> {
-        let p = change.origin_shift();
-        let linear = self.changed_linear_part(change)?;
-        let w = self.linear.to_rational()?;
-        let translation = exact::shifted_translation(
-            change.inverse_linear_part(),
-            &w,
-            &self.translation,
-            p,
-            TRANSFORMED,
-        )?;
-        Ok(SymOp {
-            linear,
-            translation,
-            time_reversal: self.time_reversal,
+        crate::error::named("AffineOp::transformed", || {
+            let p = change.origin_shift();
+            let linear = self.changed_linear_part(change)?;
+            let w = self.linear.to_rational()?;
+            let translation = exact::shifted_translation(
+                change.inverse_linear_part(),
+                &w,
+                &self.translation,
+                p,
+                TRANSFORMED,
+            )?;
+            Ok(SymOp {
+                linear,
+                translation,
+                time_reversal: self.time_reversal,
+            })
         })
     }
 }

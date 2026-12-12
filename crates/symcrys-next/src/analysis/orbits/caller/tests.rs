@@ -104,7 +104,7 @@ fn a_direction_and_an_edge_are_moved_by_the_linear_parts_alone() {
     assert_eq!(
         map.site_symmetry(Uvw([0, 0])),
         Err(Error::ZeroVector {
-            operation: "site symmetry and orbit"
+            operation: "PointGroupMap::site_symmetry"
         })
     );
 }

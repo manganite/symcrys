@@ -151,7 +151,7 @@ impl FromStr for PlaneGroup {
     /// [`Error::Parse`] for a symbol of no plane group (`P2mg`, `p211`, `2mm`);
     /// [`Error::Ambiguous`] for a symbol of several plane groups, which no symbol of the crate is.
     fn from_str(text: &str) -> Result<Self> {
-        read_group(text)
+        crate::error::named("PlaneGroup::from_str", || read_group(text))
     }
 }
 
@@ -165,6 +165,6 @@ impl FromStr for PlanePointGroup {
     /// [`Error::Parse`] for a symbol of no plane point group (`mm`, `p2mm`); [`Error::Ambiguous`]
     /// for a symbol of several groups, which no symbol of the crate is.
     fn from_str(text: &str) -> Result<Self> {
-        read_group(text)
+        crate::error::named("PlanePointGroup::from_str", || read_group(text))
     }
 }

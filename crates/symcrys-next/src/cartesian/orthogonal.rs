@@ -23,7 +23,9 @@ impl<const N: usize> OrthogonalMatrix<N> {
     ///
     /// As [`new_with`](Self::new_with).
     pub fn new(matrix: impl Into<Matrix<f64, N>>) -> Result<Self> {
-        Self::new_with(matrix, Tolerance::default())
+        crate::error::named("OrthogonalMatrix::new", || {
+            Self::new_with(matrix, Tolerance::default())
+        })
     }
 
     /// The matrix, if it is orthogonal within the tolerance, per entry of
@@ -37,16 +39,18 @@ impl<const N: usize> OrthogonalMatrix<N> {
         matrix: impl Into<Matrix<f64, N>>,
         tolerance: Tolerance<Operations>,
     ) -> Result<Self> {
-        let matrix = matrix.into();
-        if !matrix.is_finite() {
-            return Err(Error::NotFinite {
-                operation: "OrthogonalMatrix::new_with",
-            });
-        }
-        check_orthogonal(&matrix, 0, tolerance.value())?;
-        Ok(Self {
-            proper: is_proper(&matrix),
-            matrix,
+        crate::error::named("OrthogonalMatrix::new_with", || {
+            let matrix = matrix.into();
+            if !matrix.is_finite() {
+                return Err(Error::NotFinite {
+                    operation: "OrthogonalMatrix::new_with",
+                });
+            }
+            check_orthogonal(&matrix, 0, tolerance.value())?;
+            Ok(Self {
+                proper: is_proper(&matrix),
+                matrix,
+            })
         })
     }
 

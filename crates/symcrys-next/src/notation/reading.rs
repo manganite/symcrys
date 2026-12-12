@@ -475,7 +475,7 @@ impl<K: family::ReadsSymbols> FromStr for Setting<K> {
     /// one no setting the symbol names meets; [`Error::Ambiguous`] for a symbol of several
     /// settings without the default.
     fn from_str(text: &str) -> Result<Self> {
-        K::setting_from_str(text)
+        crate::error::named("Setting::from_str", || K::setting_from_str(text))
     }
 }
 

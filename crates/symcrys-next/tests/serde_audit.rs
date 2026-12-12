@@ -340,7 +340,7 @@ fn indices_are_written_in_their_text_form_and_read_back_or_refused() {
     assert_eq!(round_trip(&uvtw), json!("[2-1-10]"));
     refused::<Hkil>("the third index i is not −(h + k)", json!("(1000)"));
     refused::<Uvtw>("the third index t is not −(u + v)", json!("[1000]"));
-    refused::<Hkil>("four Miller indices of hexagonal axes", json!("(100)"));
+    refused::<Hkil>("four Miller–Bravais indices of a face", json!("(100)"));
 }
 
 #[test]

@@ -1,6 +1,7 @@
 //! Every reason of [`Error::InvalidInput`] and every expectation of [`Error::Parse`] a caller
-//! meets, with the full text of the error: what is wrong, named after the method that refused it,
-//! and how to pass it.
+//! meets, with the full text of the error: an error with an operation names the public method the
+//! caller called; a reason says what is wrong and how to pass the input, an expectation what is
+//! read. The texts that refuse Shubnikov symbols are checked with the reading of symbols.
 
 use std::fmt::Debug;
 use std::str::FromStr;
@@ -32,6 +33,16 @@ fn text<T: Debug>(result: Result<T, symcrys_next::Error>) -> String {
 /// The text of the error of reading `input` as a `T`.
 fn read<T: FromStr<Err = symcrys_next::Error> + Debug>(input: &str) -> String {
     text(input.parse::<T>())
+}
+
+/// Each actual text equals the expected one; every difference is reported.
+fn check(cases: &[(String, &str)]) {
+    let wrong: Vec<String> = cases
+        .iter()
+        .filter(|(actual, expected)| actual != expected)
+        .map(|(actual, expected)| format!("expected: {expected}\n  actual: {actual}"))
+        .collect();
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 fn r(n: i64) -> Rational {
@@ -108,13 +119,12 @@ fn the_texts_of_cells_say_what_is_wrong_and_how_to_pass_it() {
         ),
         (
             text(LatticeCell::AP.change_to(LatticeCell::CP)),
-            "LatticeCell::change_to: the two cells are cells of different Bravais lattices, \
-             between which no change of coordinates exists: pass two cells of one lattice",
+            "LatticeCell::change_to: the two cells are cells of different Bravais lattices, and a \
+             change between cells is defined only for cells of one lattice: pass two cells of one \
+             Bravais lattice",
         ),
     ];
-    for (actual, expected) in cases {
-        assert_eq!(actual, expected);
-    }
+    check(&cases);
 }
 
 #[test]
@@ -154,9 +164,7 @@ fn the_texts_of_the_vocabulary_of_cells_list_what_is_read() {
             "\"a\" is not an angle of a cell: α (alpha), β (beta) or γ (gamma)",
         ),
     ];
-    for (actual, expected) in cases {
-        assert_eq!(actual, expected);
-    }
+    check(&cases);
 }
 
 #[test]
@@ -192,8 +200,8 @@ fn the_texts_of_indices_say_what_is_wrong_and_how_to_pass_it() {
                     .unwrap()
                     .substitute(Hkl([0, 0, 0])),
             ),
-            "SymbolicIndices::substitute: the values make every index zero, which is no face: pass \
-             values that give a face",
+            "SymbolicIndices::substitute: the values make every index zero, and indices that are \
+             all zero name no face or edge: pass values that leave an index not zero",
         ),
         (
             read::<Hkl<3>>("(1)"),
@@ -225,13 +233,13 @@ fn the_texts_of_indices_say_what_is_wrong_and_how_to_pass_it() {
         ),
         (
             read::<Hkil>("(100)"),
-            "\"(100)\" is not four Miller indices of hexagonal axes in (), such as (1-100) or \
+            "\"(100)\" is not four Miller–Bravais indices of a face in (), such as (1-100) or \
              (10,-10,0,0)",
         ),
         (
             read::<Uvtw>("[100]"),
-            "\"[100]\" is not four indices of a lattice direction in hexagonal axes in [], such as \
-             [2-1-10] or [20,-10,-10,0]",
+            "\"[100]\" is not four Miller–Bravais indices of a direction in [], such as [2-1-10] \
+             or [20,-10,-10,0]",
         ),
         (
             read::<IndexForm>("x"),
@@ -253,9 +261,7 @@ fn the_texts_of_indices_say_what_is_wrong_and_how_to_pass_it() {
              as h or -2h",
         ),
     ];
-    for (actual, expected) in cases {
-        assert_eq!(actual, expected);
-    }
+    check(&cases);
 }
 
 #[test]
@@ -270,15 +276,20 @@ fn the_texts_of_settings_say_what_is_wrong_and_how_to_pass_it() {
         ),
         (
             text(CrystalClass::_2.setting_with(SettingQuery::new().axes(LatticeAxes::Hexagonal))),
-            "setting_with: the choice of axes exists for the trigonal and hexagonal groups only: \
-             leave it out for this group",
+            "CrystalClass::setting_with: the choice of axes exists for the trigonal and hexagonal \
+             groups only: leave it out for this group",
+        ),
+        (
+            text(CrystalClass::_4.setting_with(SettingQuery::new().unique_axis(UniqueAxis::B))),
+            "CrystalClass::setting_with: the choice of a unique axis exists for the monoclinic \
+             groups only: leave it out for this group",
         ),
         (
             text(
                 CrystalClass::_6.setting_with(SettingQuery::new().axes(LatticeAxes::Rhombohedral)),
             ),
-            "setting_with: no setting of the group meets the choice: `settings()` lists the \
-             settings, with their axes and unique axes",
+            "CrystalClass::setting_with: no setting of the group meets the choice: `settings()` \
+             lists the settings, with their axes and unique axes",
         ),
         (
             text(
@@ -308,9 +319,7 @@ fn the_texts_of_settings_say_what_is_wrong_and_how_to_pass_it() {
             "\"p2, axes\" is not the symbol of a setting without a qualifier: the family has none",
         ),
     ];
-    for (actual, expected) in cases {
-        assert_eq!(actual, expected);
-    }
+    check(&cases);
 }
 
 #[test]
@@ -332,15 +341,15 @@ fn the_texts_of_operations_say_what_is_wrong_and_how_to_pass_it() {
     let cases = [
         (
             text(quarter.transformed(&doubling)),
-            "SymOp::transformed: in the new basis the linear part has entries that are no \
+            "PointOp::transformed: in the new basis the linear part has entries that are no \
              integers: P is no change between bases of a lattice that the operation maps onto \
              itself; pass such a P",
         ),
         (
             text(shear.describe()),
-            "point operation: the matrix is no operation of a crystallographic point group, which \
-             is a rotation of order 1, 2, 3, 4 or 6 or the product of one with a reflection: pass \
-             such a matrix",
+            "AffineOp::describe: the matrix is no operation of a crystallographic point group, \
+             which is a rotation of order 1, 2, 3, 4 or 6 or the product of one with a reflection: \
+             pass such a matrix",
         ),
         (
             text(
@@ -357,19 +366,17 @@ fn the_texts_of_operations_say_what_is_wrong_and_how_to_pass_it() {
         ),
         (
             read::<Coordinates<3>>("x,y"),
-            "\"x,y\" is not one coordinate for each of the parameters x, y, z, separated by \
-             commas, each a sum of terms in them and a constant, such as -x+1/2,y,z",
+            "\"x,y\" is not one coordinate for each of the parameters x, y, z, each a sum of terms \
+             in them and a constant, separated by commas where there are several, such as \
+             -x+1/2,y,z",
         ),
         (
             read::<OperationDescription<3>>("5"),
-            "\"5\" is not a Seitz symbol of a point operation of dimension 3, such as 1, -1', \
-             2_001, m_1-10, 3+_111 or -4-_001 in space, 1, 2, 4+ or m_1-1 in the plane and 1 or \
-             m_1 on a line",
+            "\"5\" is not a Seitz symbol of a point operation of dimension 3, such as 1, 1' or \
+             m_100",
         ),
     ];
-    for (actual, expected) in cases {
-        assert_eq!(actual, expected);
-    }
+    check(&cases);
 }
 
 #[test]
@@ -397,9 +404,9 @@ fn the_texts_of_tensors_say_what_is_wrong_and_how_to_pass_it() {
                 TensorKind::Polar,
                 IntrinsicSymmetry::Antisymmetric,
             )),
-            "TensorSpec::new: the index symmetry does not apply at the rank: a symmetric pair \
-             needs rank 2 or more, symmetric pairs rank 4, antisymmetry rank 2; pass one that \
-             applies",
+            "TensorSpec::new: the index symmetry does not apply at the rank: a symmetric pair or \
+             total symmetry needs rank 2 or more, symmetric pairs rank 4, antisymmetry rank 2; \
+             pass one that applies",
         ),
         (
             text(Tensor::<3>::new(general, vec![0.0; 3])),
@@ -412,7 +419,7 @@ fn the_texts_of_tensors_say_what_is_wrong_and_how_to_pass_it() {
                     .unwrap()
                     .to_voigt(&[VoigtFactor::One]),
             ),
-            "Voigt's notation: the specification has no symmetric index pair to contract: the \
+            "Tensor::to_voigt: the specification has no symmetric index pair to contract: the \
              notation applies at rank 2 symmetric, rank 3 symmetric in one pair or totally, rank 4 \
              symmetric in both pairs or totally; pass such a specification",
         ),
@@ -422,7 +429,7 @@ fn the_texts_of_tensors_say_what_is_wrong_and_how_to_pass_it() {
                     .unwrap()
                     .to_voigt(&[]),
             ),
-            "Voigt's notation: the factors are not one per contracted index pair: pass one for \
+            "Tensor::to_voigt: the factors are not one per contracted index pair: pass one for \
              rank 2 and 3, two for rank 4",
         ),
         (
@@ -431,9 +438,9 @@ fn the_texts_of_tensors_say_what_is_wrong_and_how_to_pass_it() {
                 &Voigt::SixBySix([[0.0; 6]; 6]),
                 &[VoigtFactor::One],
             )),
-            "Tensor::from_voigt_with: the shape of the Voigt array is not that of the \
-             specification: pass 6 entries for rank 2, 3 × 6 or 6 × 3 for rank 3 (symmetric in the \
-             last or the first pair), 6 × 6 for rank 4",
+            "Tensor::from_voigt: the shape of the Voigt array is not that of the specification: \
+             pass 6 entries for rank 2, 3 × 6 or 6 × 3 for rank 3 (symmetric in the last or the \
+             first pair), 6 × 6 for rank 4",
         ),
         (
             read::<TensorKind>("x"),
@@ -459,9 +466,7 @@ fn the_texts_of_tensors_say_what_is_wrong_and_how_to_pass_it() {
              ferrotoroidic, ferromagnetic, magnetoelectric or piezomagnetic",
         ),
     ];
-    for (actual, expected) in cases {
-        assert_eq!(actual, expected);
-    }
+    check(&cases);
 }
 
 #[test]
@@ -488,9 +493,7 @@ fn the_texts_of_crystal_forms_list_what_is_read() {
             "\"|h|=|l|\" is not a condition on the indices of (hhl): |h|<|l| or |h|>|l|",
         ),
     ];
-    for (actual, expected) in cases {
-        assert_eq!(actual, expected);
-    }
+    check(&cases);
 }
 
 #[test]
@@ -534,7 +537,75 @@ fn the_texts_of_the_families_list_what_is_read() {
             "\"p2\" is not the symbol of a line group: p1, or pm, which is also written p-1",
         ),
     ];
-    for (actual, expected) in cases {
-        assert_eq!(actual, expected);
+    check(&cases);
+}
+
+#[test]
+fn the_examples_of_a_seitz_symbol_are_read_in_every_dimension() {
+    fn examples<const N: usize>() {
+        let text = read::<OperationDescription<N>>("5");
+        let list = text
+            .split_once("such as ")
+            .expect("the text gives examples")
+            .1;
+        for example in list.split(", ").flat_map(|part| part.split(" or ")) {
+            assert!(
+                example.parse::<OperationDescription<N>>().is_ok(),
+                "{example} in dimension {N}"
+            );
+        }
     }
+    examples::<1>();
+    examples::<2>();
+    examples::<3>();
+}
+
+/// The operation of an error, where its kind names one.
+fn operation<T: Debug>(result: Result<T, symcrys_next::Error>) -> &'static str {
+    match result.expect_err("the input is refused") {
+        symcrys_next::Error::Overflow { operation }
+        | symcrys_next::Error::Singular { operation }
+        | symcrys_next::Error::InvalidInput { operation, .. } => operation,
+        other => panic!("an error without an operation: {other:?}"),
+    }
+}
+
+#[test]
+fn an_error_names_the_method_the_caller_called_not_one_it_calls_inside() {
+    // The product of the linear parts overflows inside the composition.
+    let shear = AffineOp::new(
+        Matrix::new([[1, 1 << 62], [0, 1]]),
+        Vector::new([r(0), r(0)]),
+        NonMagnetic,
+    )
+    .unwrap();
+    assert_eq!(operation(shear.compose(&shear)), "SymOp::compose");
+    // Reading builds the indices with `Hkil::new`.
+    assert_eq!(operation("(1000)".parse::<Hkil>()), "Hkil::from_str");
+    // The conversion builds the lattice with `CellParameters::lattice`.
+    let flat = CellParameters {
+        a: 0.0,
+        b: 1.0,
+        c: 1.0,
+        alpha: 90.0,
+        beta: 90.0,
+        gamma: 90.0,
+    };
+    assert_eq!(
+        operation(symcrys_next::Lattice::try_from(flat)),
+        "Lattice::try_from"
+    );
+    // The change of basis is built with `CoordinateChange::new`, which inverts P.
+    let singular = Matrix::new([[r(1), r(1)], [r(1), r(1)]]);
+    assert_eq!(
+        operation(CoordinateChange::from_linear(singular)),
+        "CoordinateChange::from_linear"
+    );
+    // The operation of the composed changes is the composition, whatever overflows inside.
+    let big = CoordinateChange::from_linear(Matrix::new([
+        [Rational::integer(1 << 62).unwrap(), r(0)],
+        [r(0), r(1)],
+    ]))
+    .unwrap();
+    assert_eq!(operation(big.then(&big)), "CoordinateChange::then");
 }

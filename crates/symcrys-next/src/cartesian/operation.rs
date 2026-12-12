@@ -25,15 +25,17 @@ impl<const N: usize, T: TimeReversal> CartesianOp<N, T> {
     ///
     /// [`Error::NotFinite`] for an entry that is not finite.
     pub fn new(matrix: impl Into<Matrix<f64, N>>, time_reversal: T) -> Result<Self> {
-        let matrix = matrix.into();
-        if !matrix.is_finite() {
-            return Err(Error::NotFinite {
-                operation: "CartesianOp::new",
-            });
-        }
-        Ok(Self {
-            matrix,
-            time_reversal,
+        crate::error::named("CartesianOp::new", || {
+            let matrix = matrix.into();
+            if !matrix.is_finite() {
+                return Err(Error::NotFinite {
+                    operation: "CartesianOp::new",
+                });
+            }
+            Ok(Self {
+                matrix,
+                time_reversal,
+            })
         })
     }
 
@@ -61,7 +63,9 @@ impl<const N: usize, T: TimeReversal> CartesianOp<N, T> {
     ///
     /// As [`describe_with`](Self::describe_with).
     pub fn describe(&self) -> Result<CartesianOperationDescription<N>> {
-        self.describe_with(Tolerance::default())
+        crate::error::named("CartesianOp::describe", || {
+            self.describe_with(Tolerance::default())
+        })
     }
 
     /// The operation described as ITA names it: kind, n, the axis (rotation or rotoinversion axis,
@@ -87,7 +91,9 @@ impl<const N: usize, T: TimeReversal> CartesianOp<N, T> {
         &self,
         tolerance: Tolerance<Operations>,
     ) -> Result<CartesianOperationDescription<N>> {
-        describe(self, 0, tolerance)
+        crate::error::named("CartesianOp::describe_with", || {
+            describe(self, 0, tolerance)
+        })
     }
 }
 

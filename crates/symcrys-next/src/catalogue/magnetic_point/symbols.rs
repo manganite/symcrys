@@ -209,7 +209,7 @@ impl FromStr for MagneticPointGroup {
     /// same group in Hermann–Mauguin; [`Error::Ambiguous`] for a symbol of several groups, which no
     /// symbol of the crate is.
     fn from_str(text: &str) -> Result<Self> {
-        read_group(text)
+        crate::error::named("MagneticPointGroup::from_str", || read_group(text))
     }
 }
 
@@ -223,13 +223,15 @@ impl FromStr for BlackWhitePointGroup {
     /// [`Error::Parse`] for a symbol of no black-and-white group; [`Error::Ambiguous`] as for
     /// [`MagneticPointGroup`].
     fn from_str(text: &str) -> Result<Self> {
-        match text.parse::<MagneticPointGroup>()? {
+        crate::error::named("BlackWhitePointGroup::from_str", || match text
+            .parse::<MagneticPointGroup>()?
+        {
             MagneticPointGroup::BlackWhite(g) => Ok(g),
             _ => Err(Error::Parse {
                 input: text.to_string(),
                 expected: "the symbol of a black-and-white point group".into(),
             }),
-        }
+        })
     }
 }
 

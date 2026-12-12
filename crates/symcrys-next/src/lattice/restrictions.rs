@@ -118,7 +118,7 @@ impl FromStr for CellParameter {
     /// Reads ITA's symbol `a`, `b`, `c`, `α`, `β` or `γ`, an angle also by its name `alpha`,
     /// `beta` or `gamma`, spaces around it allowed.
     fn from_str(s: &str) -> Result<Self> {
-        match s.trim() {
+        crate::error::named("CellParameter::from_str", || match s.trim() {
             "a" => Ok(Self::A),
             "b" => Ok(Self::B),
             "c" => Ok(Self::C),
@@ -128,7 +128,7 @@ impl FromStr for CellParameter {
                     input: s.to_string(),
                     expected: "a cell parameter: a, b, c, α (alpha), β (beta) or γ (gamma)".into(),
                 }),
-        }
+        })
     }
 }
 
@@ -138,9 +138,11 @@ impl FromStr for CellAngle {
     /// Reads ITA's symbol `α`, `β` or `γ`, or the name `alpha`, `beta` or `gamma`, spaces around
     /// it allowed.
     fn from_str(s: &str) -> Result<Self> {
-        angle(s.trim()).ok_or_else(|| Error::Parse {
-            input: s.to_string(),
-            expected: "an angle of a cell: α (alpha), β (beta) or γ (gamma)".into(),
+        crate::error::named("CellAngle::from_str", || {
+            angle(s.trim()).ok_or_else(|| Error::Parse {
+                input: s.to_string(),
+                expected: "an angle of a cell: α (alpha), β (beta) or γ (gamma)".into(),
+            })
         })
     }
 }

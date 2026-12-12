@@ -334,7 +334,9 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     where
         K::Operation: PointsOf<K, N>,
     {
-        point.wyckoff_distances_in(<K::Operation as PointsOf<K, N>>::of(self))
+        crate::error::named("Setting::wyckoff_distances", || {
+            point.wyckoff_distances_in(<K::Operation as PointsOf<K, N>>::of(self))
+        })
     }
 
     /// The distance of a point to every Wyckoff position, as
@@ -385,7 +387,9 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     where
         K::Operation: PointsOf<K, N>,
     {
-        distances_with(<K::Operation as PointsOf<K, N>>::of(self), point, &options)
+        crate::error::named("Setting::wyckoff_distances_with", || {
+            distances_with(<K::Operation as PointsOf<K, N>>::of(self), point, &options)
+        })
     }
 }
 

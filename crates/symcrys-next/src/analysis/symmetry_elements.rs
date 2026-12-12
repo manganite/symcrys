@@ -962,8 +962,10 @@ impl<K: AffineGroupKey> Setting<K> {
         K: AffineGroupKey<Operation = AffineOp<N>>,
         K::PointGroup: Described<N> + PointGroupKey<Operation = PointOp<N>>,
     {
-        let (lattice, centring) = self.lattice_and_centring();
-        elements_in(self.symmetry_elements(), lattice, &centring, lower, upper)
+        crate::error::named("Setting::symmetry_elements_in", || {
+            let (lattice, centring) = self.lattice_and_centring();
+            elements_in(self.symmetry_elements(), lattice, &centring, lower, upper)
+        })
     }
 }
 

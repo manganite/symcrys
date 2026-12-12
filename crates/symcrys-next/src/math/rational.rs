@@ -33,17 +33,19 @@ impl Rational {
     /// [`Error::DivisionByZero`] for `den == 0`; [`Error::Overflow`] when the reduced numerator or
     /// denominator has the magnitude 2⁶³ (only for `i64::MIN`).
     pub fn new(num: i64, den: i64) -> Result<Self> {
-        if den == 0 {
-            return Err(Error::DivisionByZero {
-                operation: "Rational::new",
-            });
-        }
-        Self::from_signed(
-            (num < 0) != (den < 0),
-            u128::from(num.unsigned_abs()),
-            u128::from(den.unsigned_abs()),
-            "Rational::new",
-        )
+        crate::error::named("Rational::new", || {
+            if den == 0 {
+                return Err(Error::DivisionByZero {
+                    operation: "Rational::new",
+                });
+            }
+            Self::from_signed(
+                (num < 0) != (den < 0),
+                u128::from(num.unsigned_abs()),
+                u128::from(den.unsigned_abs()),
+                "Rational::new",
+            )
+        })
     }
 
     /// The exact value of a finite `f64`, a fraction m/2^k in lowest terms (0.1 is
@@ -54,7 +56,9 @@ impl Rational {
     /// [`Error::NotFinite`] for a number that is not finite; [`Error::Overflow`] where numerator or
     /// denominator does not fit (2⁶³ and more, 10⁻³⁰).
     pub fn from_f64(x: f64) -> Result<Self> {
-        super::fraction::exact_value(x, "Rational::from_f64")
+        crate::error::named("Rational::from_f64", || {
+            super::fraction::exact_value(x, "Rational::from_f64")
+        })
     }
 
     /// The integer `n` as a rational.
@@ -63,12 +67,14 @@ impl Rational {
     ///
     /// [`Error::Overflow`] for `i64::MIN`, whose magnitude is 2⁶³.
     pub fn integer(n: i64) -> Result<Self> {
-        if n == i64::MIN {
-            return Err(Error::Overflow {
-                operation: "Rational::integer",
-            });
-        }
-        Ok(Self { num: n, den: 1 })
+        crate::error::named("Rational::integer", || {
+            if n == i64::MIN {
+                return Err(Error::Overflow {
+                    operation: "Rational::integer",
+                });
+            }
+            Ok(Self { num: n, den: 1 })
+        })
     }
 
     /// The fraction `num/den` of wide integers in lowest terms.
@@ -169,14 +175,16 @@ impl Rational {
     ///
     /// [`Error::DivisionByZero`] for zero.
     pub fn recip(self) -> Result<Self> {
-        if self.num == 0 {
-            return Err(Error::DivisionByZero {
-                operation: "Rational::recip",
-            });
-        }
-        Ok(Self {
-            num: self.den * self.num.signum(),
-            den: self.num.abs(),
+        crate::error::named("Rational::recip", || {
+            if self.num == 0 {
+                return Err(Error::DivisionByZero {
+                    operation: "Rational::recip",
+                });
+            }
+            Ok(Self {
+                num: self.den * self.num.signum(),
+                den: self.num.abs(),
+            })
         })
     }
 
@@ -186,25 +194,27 @@ impl Rational {
     ///
     /// [`Error::Overflow`] when the sum in lowest terms does not fit.
     pub fn checked_add(self, other: Self) -> Result<Self> {
-        let (a, b, c, d) = (
-            i128::from(self.num),
-            i128::from(self.den),
-            i128::from(other.num),
-            i128::from(other.den),
-        );
-        // The gcd of two positive denominators below 2⁶³ is below 2⁶³ as well.
-        #[allow(clippy::cast_possible_wrap)]
-        let g = gcd(b.unsigned_abs(), d.unsigned_abs()) as i128;
-        let (b1, d1) = (b / g, d / g);
-        // Each product has a magnitude below 2¹²⁶, so their sum has a magnitude below 2¹²⁷.
-        let (t1, t2) = (a * d1, c * b1);
-        let sum = t1 + t2;
-        Self::from_signed(
-            sum < 0,
-            sum.unsigned_abs(),
-            (b1 * d).unsigned_abs(),
-            "Rational::checked_add",
-        )
+        crate::error::named("Rational::checked_add", || {
+            let (a, b, c, d) = (
+                i128::from(self.num),
+                i128::from(self.den),
+                i128::from(other.num),
+                i128::from(other.den),
+            );
+            // The gcd of two positive denominators below 2⁶³ is below 2⁶³ as well.
+            #[allow(clippy::cast_possible_wrap)]
+            let g = gcd(b.unsigned_abs(), d.unsigned_abs()) as i128;
+            let (b1, d1) = (b / g, d / g);
+            // Each product has a magnitude below 2¹²⁶, so their sum has a magnitude below 2¹²⁷.
+            let (t1, t2) = (a * d1, c * b1);
+            let sum = t1 + t2;
+            Self::from_signed(
+                sum < 0,
+                sum.unsigned_abs(),
+                (b1 * d).unsigned_abs(),
+                "Rational::checked_add",
+            )
+        })
     }
 
     /// The exact difference.
@@ -213,8 +223,10 @@ impl Rational {
     ///
     /// [`Error::Overflow`] when the difference in lowest terms does not fit.
     pub fn checked_sub(self, other: Self) -> Result<Self> {
-        self.checked_add(-other).map_err(|_| Error::Overflow {
-            operation: "Rational::checked_sub",
+        crate::error::named("Rational::checked_sub", || {
+            self.checked_add(-other).map_err(|_| Error::Overflow {
+                operation: "Rational::checked_sub",
+            })
         })
     }
 
@@ -224,20 +236,22 @@ impl Rational {
     ///
     /// [`Error::Overflow`] when the product in lowest terms does not fit.
     pub fn checked_mul(self, other: Self) -> Result<Self> {
-        let a = u128::from(self.num.unsigned_abs());
-        let b = u128::from(self.den.unsigned_abs());
-        let c = u128::from(other.num.unsigned_abs());
-        let d = u128::from(other.den.unsigned_abs());
-        if a == 0 || c == 0 {
-            return Ok(Self::ZERO);
-        }
-        let (g1, g2) = (gcd(a, d), gcd(c, b));
-        Self::from_signed(
-            (self.num < 0) != (other.num < 0),
-            (a / g1) * (c / g2),
-            (b / g2) * (d / g1),
-            "Rational::checked_mul",
-        )
+        crate::error::named("Rational::checked_mul", || {
+            let a = u128::from(self.num.unsigned_abs());
+            let b = u128::from(self.den.unsigned_abs());
+            let c = u128::from(other.num.unsigned_abs());
+            let d = u128::from(other.den.unsigned_abs());
+            if a == 0 || c == 0 {
+                return Ok(Self::ZERO);
+            }
+            let (g1, g2) = (gcd(a, d), gcd(c, b));
+            Self::from_signed(
+                (self.num < 0) != (other.num < 0),
+                (a / g1) * (c / g2),
+                (b / g2) * (d / g1),
+                "Rational::checked_mul",
+            )
+        })
     }
 
     /// The exact quotient.
@@ -247,11 +261,13 @@ impl Rational {
     /// [`Error::DivisionByZero`] for a zero divisor; [`Error::Overflow`] when the quotient in lowest
     /// terms does not fit.
     pub fn checked_div(self, other: Self) -> Result<Self> {
-        let recip = other.recip().map_err(|_| Error::DivisionByZero {
-            operation: "Rational::checked_div",
-        })?;
-        self.checked_mul(recip).map_err(|_| Error::Overflow {
-            operation: "Rational::checked_div",
+        crate::error::named("Rational::checked_div", || {
+            let recip = other.recip().map_err(|_| Error::DivisionByZero {
+                operation: "Rational::checked_div",
+            })?;
+            self.checked_mul(recip).map_err(|_| Error::Overflow {
+                operation: "Rational::checked_div",
+            })
         })
     }
 
@@ -305,7 +321,7 @@ impl TryFrom<i64> for Rational {
     type Error = Error;
 
     fn try_from(n: i64) -> Result<Self> {
-        Self::integer(n)
+        crate::error::named("Rational::try_from", || Self::integer(n))
     }
 }
 
@@ -348,36 +364,38 @@ impl FromStr for Rational {
     /// them and around the bar. Each integer as written has a magnitude below 2¹²⁷; the fraction is
     /// then reduced (`"2/-4"` is `-1/2`) and must be in range.
     fn from_str(s: &str) -> Result<Self> {
-        let parse_error = || Error::Parse {
-            input: s.to_string(),
-            expected: "an integer n or a fraction n/d of integers".into(),
-        };
-        let integer = |t: &str| -> Result<i128> {
-            let t = t.trim_matches(|c: char| c.is_ascii_whitespace());
-            let digits = t.strip_prefix(['+', '-']).unwrap_or(t);
-            if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
-                return Err(parse_error());
+        crate::error::named("Rational::from_str", || {
+            let parse_error = || Error::Parse {
+                input: s.to_string(),
+                expected: "an integer n or a fraction n/d of integers".into(),
+            };
+            let integer = |t: &str| -> Result<i128> {
+                let t = t.trim_matches(|c: char| c.is_ascii_whitespace());
+                let digits = t.strip_prefix(['+', '-']).unwrap_or(t);
+                if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+                    return Err(parse_error());
+                }
+                // Only the size of the integer can fail here: the text is a sign and digits.
+                t.parse::<i128>().map_err(|_| Error::Overflow {
+                    operation: "Rational::from_str",
+                })
+            };
+            let (num, den) = match s.split_once('/') {
+                Some((n, d)) => (integer(n)?, integer(d)?),
+                None => (integer(s)?, 1),
+            };
+            if den == 0 {
+                return Err(Error::DivisionByZero {
+                    operation: "Rational::from_str",
+                });
             }
-            // Only the size of the integer can fail here: the text is a sign and digits.
-            t.parse::<i128>().map_err(|_| Error::Overflow {
-                operation: "Rational::from_str",
-            })
-        };
-        let (num, den) = match s.split_once('/') {
-            Some((n, d)) => (integer(n)?, integer(d)?),
-            None => (integer(s)?, 1),
-        };
-        if den == 0 {
-            return Err(Error::DivisionByZero {
-                operation: "Rational::from_str",
-            });
-        }
-        Self::from_signed(
-            (num < 0) != (den < 0),
-            num.unsigned_abs(),
-            den.unsigned_abs(),
-            "rational parsing",
-        )
+            Self::from_signed(
+                (num < 0) != (den < 0),
+                num.unsigned_abs(),
+                den.unsigned_abs(),
+                "rational parsing",
+            )
+        })
     }
 }
 

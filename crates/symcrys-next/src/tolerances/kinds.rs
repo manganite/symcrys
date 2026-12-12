@@ -116,7 +116,7 @@ impl<K: ToleranceKind> TryFrom<f64> for Tolerance<K> {
     type Error = Error;
 
     fn try_from(value: f64) -> Result<Self> {
-        Self::new(value)
+        crate::error::named("Tolerance::try_from", || Self::new(value))
     }
 }
 

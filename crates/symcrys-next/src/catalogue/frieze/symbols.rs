@@ -85,6 +85,6 @@ impl FromStr for FriezeGroup {
     /// [`Error::Parse`] for a symbol of no frieze group in the setting (ab): `P2mg`, `p2gm` (the
     /// group p2mg in the setting (bā), `pb2gm`), `pm`.
     fn from_str(text: &str) -> Result<Self> {
-        read_group(text)
+        crate::error::named("FriezeGroup::from_str", || read_group(text))
     }
 }

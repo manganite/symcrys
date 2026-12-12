@@ -137,16 +137,18 @@ impl FromStr for BravaisLattice {
 
     /// Reads a symbol such as `hR`, spaces around it allowed.
     fn from_str(s: &str) -> Result<Self> {
-        let t = s.trim();
-        Self::ALL
-            .into_iter()
-            .find(|l| l.symbol() == t)
-            .ok_or_else(|| Error::Parse {
-                input: s.to_string(),
-                expected:
-                    "a Bravais lattice: aP, mP, mS, oP, oS, oI, oF, tP, tI, hP, hR, cP, cI or cF"
+        crate::error::named("BravaisLattice::from_str", || {
+            let t = s.trim();
+            Self::ALL
+                .into_iter()
+                .find(|l| l.symbol() == t)
+                .ok_or_else(|| Error::Parse {
+                    input: s.to_string(),
+                    expected: "a Bravais lattice: aP, mP, mS, oP, oS, oI, oF, tP, tI, hP, hR, cP, \
+                               cI or cF"
                         .into(),
-            })
+                })
+        })
     }
 }
 
@@ -202,14 +204,16 @@ impl FromStr for PlaneBravaisLattice {
 
     /// Reads a symbol such as `oc`, spaces around it allowed.
     fn from_str(s: &str) -> Result<Self> {
-        let t = s.trim();
-        Self::ALL
-            .into_iter()
-            .find(|l| l.symbol() == t)
-            .ok_or_else(|| Error::Parse {
-                input: s.to_string(),
-                expected: "a Bravais lattice of the plane: mp, op, oc, tp or hp".into(),
-            })
+        crate::error::named("PlaneBravaisLattice::from_str", || {
+            let t = s.trim();
+            Self::ALL
+                .into_iter()
+                .find(|l| l.symbol() == t)
+                .ok_or_else(|| Error::Parse {
+                    input: s.to_string(),
+                    expected: "a Bravais lattice of the plane: mp, op, oc, tp or hp".into(),
+                })
+        })
     }
 }
 
@@ -249,7 +253,7 @@ impl FromStr for UniqueAxis {
 
     /// Reads `a`, `b` or `c`, spaces around it allowed.
     fn from_str(s: &str) -> Result<Self> {
-        match s.trim() {
+        crate::error::named("UniqueAxis::from_str", || match s.trim() {
             "a" => Ok(Self::A),
             "b" => Ok(Self::B),
             "c" => Ok(Self::C),
@@ -257,7 +261,7 @@ impl FromStr for UniqueAxis {
                 input: s.to_string(),
                 expected: "a unique axis: a, b or c".into(),
             }),
-        }
+        })
     }
 }
 
@@ -298,7 +302,7 @@ impl FromStr for CellChoice {
 
     /// Reads `1`, `2` or `3`, spaces around it allowed.
     fn from_str(s: &str) -> Result<Self> {
-        match s.trim() {
+        crate::error::named("CellChoice::from_str", || match s.trim() {
             "1" => Ok(Self::One),
             "2" => Ok(Self::Two),
             "3" => Ok(Self::Three),
@@ -306,7 +310,7 @@ impl FromStr for CellChoice {
                 input: s.to_string(),
                 expected: "a cell choice: 1, 2 or 3".into(),
             }),
-        }
+        })
     }
 }
 
@@ -315,7 +319,7 @@ impl TryFrom<u8> for CellChoice {
 
     /// The cell choice of a number 1, 2 or 3.
     fn try_from(n: u8) -> Result<Self> {
-        match n {
+        crate::error::named("CellChoice::try_from", || match n {
             1 => Ok(Self::One),
             2 => Ok(Self::Two),
             3 => Ok(Self::Three),
@@ -323,7 +327,7 @@ impl TryFrom<u8> for CellChoice {
                 operation: "CellChoice::try_from",
                 reason: "the number is no cell choice: pass 1, 2 or 3",
             }),
-        }
+        })
     }
 }
 
@@ -420,14 +424,16 @@ impl FromStr for OrthorhombicSetting {
 
     /// Reads a symbol such as `ba-c`, spaces around it allowed.
     fn from_str(s: &str) -> Result<Self> {
-        let t = s.trim();
-        Self::ALL
-            .into_iter()
-            .find(|x| x.symbol() == t)
-            .ok_or_else(|| Error::Parse {
-                input: s.to_string(),
-                expected: "an orthorhombic setting: abc, ba-c, cab, -cba, bca or a-cb".into(),
-            })
+        crate::error::named("OrthorhombicSetting::from_str", || {
+            let t = s.trim();
+            Self::ALL
+                .into_iter()
+                .find(|x| x.symbol() == t)
+                .ok_or_else(|| Error::Parse {
+                    input: s.to_string(),
+                    expected: "an orthorhombic setting: abc, ba-c, cab, -cba, bca or a-cb".into(),
+                })
+        })
     }
 }
 
@@ -541,14 +547,14 @@ impl FromStr for RhombohedralSetting {
 
     /// Reads `obverse` or `reverse`, spaces around it allowed.
     fn from_str(s: &str) -> Result<Self> {
-        match s.trim() {
+        crate::error::named("RhombohedralSetting::from_str", || match s.trim() {
             "obverse" => Ok(Self::Obverse),
             "reverse" => Ok(Self::Reverse),
             _ => Err(Error::Parse {
                 input: s.to_string(),
                 expected: "a setting of a rhombohedral lattice: obverse or reverse".into(),
             }),
-        }
+        })
     }
 }
 
@@ -862,15 +868,18 @@ impl LatticeCell {
     ///
     /// [`Error::InvalidInput`] for cells of two different lattices.
     pub fn change_to(self, to: Self) -> Result<CoordinateChange<3>> {
-        if self.lattice() != to.lattice() {
-            return Err(Error::InvalidInput {
-                operation: "LatticeCell::change_to",
-                reason: "the two cells are cells of different Bravais lattices, between which no \
-                         change of coordinates exists: pass two cells of one lattice",
-            });
-        }
-        let p = product(&inverse(&self.basis()), &to.basis());
-        CoordinateChange::from_linear(p)
+        crate::error::named("LatticeCell::change_to", || {
+            if self.lattice() != to.lattice() {
+                return Err(Error::InvalidInput {
+                    operation: "LatticeCell::change_to",
+                    reason: "the two cells are cells of different Bravais lattices, and a change \
+                             between cells is defined only for cells of one lattice: pass two \
+                             cells of one Bravais lattice",
+                });
+            }
+            let p = product(&inverse(&self.basis()), &to.basis());
+            CoordinateChange::from_linear(p)
+        })
     }
 }
 

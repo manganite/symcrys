@@ -195,40 +195,42 @@ impl<const N: usize> FromStr for Coordinates<N> {
     ///
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
-        assert_letters::<N>();
-        let error = || Error::Parse {
-            input: text.to_string(),
-            expected: format!(
-                "one coordinate for each of the parameters {}, separated by commas, each a sum \
-                 of terms in them and a constant, such as {}",
-                (0..N)
-                    .map(letter)
-                    .map(String::from)
-                    .collect::<Vec<_>>()
-                    .join(", "),
-                (0..N)
-                    .map(|j| if j == 0 {
-                        "-x+1/2".to_string()
-                    } else {
-                        letter(j).to_string()
-                    })
-                    .collect::<Vec<_>>()
-                    .join(",")
-            )
-            .into(),
-        };
-        let parts: Vec<&str> = text.split(',').map(str::trim).collect();
-        if parts.len() != N {
-            return Err(error());
-        }
-        let mut rows = [[0_i64; N]; N];
-        let mut constant = [Rational::default(); N];
-        for ((row, c), part) in rows.iter_mut().zip(constant.iter_mut()).zip(parts) {
-            (*row, *c) = read_coordinate(part, &error)?;
-        }
-        Ok(Self {
-            linear: Matrix::new(rows),
-            constant: Vector::new(constant),
+        crate::error::named("Coordinates::from_str", || {
+            assert_letters::<N>();
+            let error = || Error::Parse {
+                input: text.to_string(),
+                expected: format!(
+                    "one coordinate for each of the parameters {}, each a sum of terms in them \
+                     and a constant, separated by commas where there are several, such as {}",
+                    (0..N)
+                        .map(letter)
+                        .map(String::from)
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    (0..N)
+                        .map(|j| if j == 0 {
+                            "-x+1/2".to_string()
+                        } else {
+                            letter(j).to_string()
+                        })
+                        .collect::<Vec<_>>()
+                        .join(",")
+                )
+                .into(),
+            };
+            let parts: Vec<&str> = text.split(',').map(str::trim).collect();
+            if parts.len() != N {
+                return Err(error());
+            }
+            let mut rows = [[0_i64; N]; N];
+            let mut constant = [Rational::default(); N];
+            for ((row, c), part) in rows.iter_mut().zip(constant.iter_mut()).zip(parts) {
+                (*row, *c) = read_coordinate(part, &error)?;
+            }
+            Ok(Self {
+                linear: Matrix::new(rows),
+                constant: Vector::new(constant),
+            })
         })
     }
 }

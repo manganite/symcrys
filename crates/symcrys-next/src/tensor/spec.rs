@@ -35,9 +35,11 @@ impl TensorRank {
     ///
     /// [`Error::InvalidInput`] for more than 4.
     pub fn new(indices: usize) -> Result<Self> {
-        Self::ALL.get(indices).copied().ok_or(Error::InvalidInput {
-            operation: "TensorRank::new",
-            reason: "a tensor of the crate has 0 to 4 indices: pass a rank of 0 to 4",
+        crate::error::named("TensorRank::new", || {
+            Self::ALL.get(indices).copied().ok_or(Error::InvalidInput {
+                operation: "TensorRank::new",
+                reason: "a tensor of the crate has 0 to 4 indices: pass a rank of 0 to 4",
+            })
         })
     }
 }
@@ -153,18 +155,20 @@ impl TensorSpec {
     /// pair at rank 0 or 1, symmetric pairs at another rank than 4, antisymmetry at another rank
     /// than 2).
     pub fn new(rank: TensorRank, kind: TensorKind, intrinsic: IntrinsicSymmetry) -> Result<Self> {
-        if !intrinsic.applies_at(rank) {
-            return Err(Error::InvalidInput {
-                operation: "TensorSpec::new",
-                reason: "the index symmetry does not apply at the rank: a symmetric pair needs \
-                         rank 2 or more, symmetric pairs rank 4, antisymmetry rank 2; pass one \
-                         that applies",
-            });
-        }
-        Ok(Self {
-            rank,
-            kind,
-            intrinsic,
+        crate::error::named("TensorSpec::new", || {
+            if !intrinsic.applies_at(rank) {
+                return Err(Error::InvalidInput {
+                    operation: "TensorSpec::new",
+                    reason: "the index symmetry does not apply at the rank: a symmetric pair or total \
+                             symmetry needs rank 2 or more, symmetric pairs rank 4, antisymmetry \
+                             rank 2; pass one that applies",
+                });
+            }
+            Ok(Self {
+                rank,
+                kind,
+                intrinsic,
+            })
         })
     }
 

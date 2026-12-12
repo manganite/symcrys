@@ -119,7 +119,7 @@ impl FromStr for LinePointGroup {
     ///
     /// [`Error::Parse`] for a symbol of no point group of one dimension (`2`, `pm`).
     fn from_str(text: &str) -> Result<Self> {
-        read_group(text)
+        crate::error::named("LinePointGroup::from_str", || read_group(text))
     }
 }
 
@@ -133,6 +133,6 @@ impl FromStr for LineGroup {
     ///
     /// [`Error::Parse`] for a symbol of no line group (`P1`, `m`, `p2`).
     fn from_str(text: &str) -> Result<Self> {
-        read_group(text)
+        crate::error::named("LineGroup::from_str", || read_group(text))
     }
 }

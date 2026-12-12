@@ -345,6 +345,10 @@ architecture tests and the plan of the work (`CLAUDE.md`) list it, and no change
 - **Errors** are one `#[non_exhaustive]` enum `Error` with a variant per kind of failure, each
   carrying the data that describe it (the operation that overflowed, the text that did not parse);
   its `Display` form is a sentence for people. A caller reacts to the variant, never to the text.
+  The operation an error names is the public method the caller called, as its path
+  (`Matrix::inverse`, `Hkil::from_str`): every public method that can fail names itself in the
+  errors that leave it, whatever it calls inside, so that the name does not depend on which
+  methods call which.
 - **Exact rationals** (`Rational`) are in lowest terms with a positive denominator, and
   numerator and denominator have a magnitude below 2⁶³, so that negation never fails. Every
   intermediate value of their arithmetic is exact; a result out of range is `Error::Overflow`.

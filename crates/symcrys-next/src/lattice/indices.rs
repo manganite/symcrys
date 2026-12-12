@@ -145,10 +145,12 @@ impl<const N: usize> FromStr for Uvw<N> {
     ///
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
-        read_indices(text, '[', ']', || {
-            expected_brackets::<N>("one index of a lattice direction", '[', ']')
+        crate::error::named("Uvw::from_str", || {
+            read_indices(text, '[', ']', || {
+                expected_brackets::<N>("one index of a lattice direction", '[', ']')
+            })
+            .map(Self)
         })
-        .map(Self)
     }
 }
 
@@ -161,10 +163,12 @@ impl<const N: usize> FromStr for Hkl<N> {
     ///
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
-        read_indices(text, '(', ')', || {
-            expected_brackets::<N>("one Miller index", '(', ')')
+        crate::error::named("Hkl::from_str", || {
+            read_indices(text, '(', ')', || {
+                expected_brackets::<N>("one Miller index", '(', ')')
+            })
+            .map(Self)
         })
-        .map(Self)
     }
 }
 
@@ -206,7 +210,7 @@ impl<const N: usize> Uvw<N> {
     /// [`Error::ZeroVector`] for all zeros; [`Error::Overflow`] for a reduced index of magnitude
     /// 2⁶³ (`i64::MIN` with a divisor 1).
     pub fn reduced(self) -> Result<Self> {
-        reduce_indices(self.0).map(Self)
+        crate::error::named("Uvw::reduced", || reduce_indices(self.0).map(Self))
     }
 }
 
@@ -218,7 +222,7 @@ impl<const N: usize> Hkl<N> {
     /// [`Error::ZeroVector`] for all zeros; [`Error::Overflow`] for a reduced index of magnitude
     /// 2⁶³ (`i64::MIN` with a divisor 1).
     pub fn reduced(self) -> Result<Self> {
-        reduce_indices(self.0).map(Self)
+        crate::error::named("Hkl::reduced", || reduce_indices(self.0).map(Self))
     }
 }
 
@@ -229,13 +233,15 @@ impl Hkl<3> {
     ///
     /// [`Error::Overflow`] for an index of magnitude 2⁶³ or where i does not fit.
     pub fn to_hkil(self) -> Result<Hkil> {
-        let operation = "Hkl::to_hkil";
-        let [h, k, l] = self.0;
-        if self.0.contains(&i64::MIN) {
-            return Err(Error::Overflow { operation });
-        }
-        let i = fit(-(i128::from(h) + i128::from(k)), operation)?;
-        Ok(Hkil([h, k, i, l]))
+        crate::error::named("Hkl::to_hkil", || {
+            let operation = "Hkl::to_hkil";
+            let [h, k, l] = self.0;
+            if self.0.contains(&i64::MIN) {
+                return Err(Error::Overflow { operation });
+            }
+            let i = fit(-(i128::from(h) + i128::from(k)), operation)?;
+            Ok(Hkil([h, k, i, l]))
+        })
     }
 
     /// The zone axis `[uvw]` of this plane and `other`, the solution of the zone law
@@ -247,14 +253,16 @@ impl Hkl<3> {
     /// [`Error::ZeroVector`] for a plane (000); [`Error::Overflow`] for an index of magnitude 2⁶³ or
     /// where a reduced index does not fit.
     pub fn zone_axis(self, other: Self) -> Result<Option<Uvw<3>>> {
-        let operation = "Hkl::zone_axis";
-        check(&self.0, operation)?;
-        check(&other.0, operation)?;
-        let c = cross_i128(self.0, other.0);
-        if c.iter().all(|&x| x == 0) {
-            return Ok(None);
-        }
-        reduce_wide(c, operation).map(|z| Some(Uvw(z)))
+        crate::error::named("Hkl::zone_axis", || {
+            let operation = "Hkl::zone_axis";
+            check(&self.0, operation)?;
+            check(&other.0, operation)?;
+            let c = cross_i128(self.0, other.0);
+            if c.iter().all(|&x| x == 0) {
+                return Ok(None);
+            }
+            reduce_wide(c, operation).map(|z| Some(Uvw(z)))
+        })
     }
 }
 
@@ -267,10 +275,12 @@ impl Uvw<3> {
     /// [`Error::ZeroVector`] for `[000]`; [`Error::Overflow`] for an index of magnitude 2⁶³ or where
     /// a reduced index does not fit.
     pub fn to_uvtw(self) -> Result<Uvtw> {
-        let operation = "Uvw::to_uvtw";
-        check(&self.0, operation)?;
-        let [u, v, w] = self.0.map(i128::from);
-        reduce_wide([2 * u - v, 2 * v - u, -(u + v), 3 * w], operation).map(Uvtw)
+        crate::error::named("Uvw::to_uvtw", || {
+            let operation = "Uvw::to_uvtw";
+            check(&self.0, operation)?;
+            let [u, v, w] = self.0.map(i128::from);
+            reduce_wide([2 * u - v, 2 * v - u, -(u + v), 3 * w], operation).map(Uvtw)
+        })
     }
 }
 
@@ -309,12 +319,14 @@ impl Hkil {
     /// [`Error::Overflow`] for an index of magnitude 2⁶³; [`Error::InvalidInput`] unless
     /// i = −(h + k).
     pub fn new(indices: [i64; 4]) -> Result<Self> {
-        four(
-            indices,
-            "Hkil::new",
-            "the third index i is not −(h + k): pass i = −(h + k)",
-        )
-        .map(Self)
+        crate::error::named("Hkil::new", || {
+            four(
+                indices,
+                "Hkil::new",
+                "the third index i is not −(h + k): pass i = −(h + k)",
+            )
+            .map(Self)
+        })
     }
 
     /// The indices h, k, i, l.
@@ -338,12 +350,14 @@ impl Uvtw {
     /// [`Error::Overflow`] for an index of magnitude 2⁶³; [`Error::InvalidInput`] unless
     /// t = −(u + v).
     pub fn new(indices: [i64; 4]) -> Result<Self> {
-        four(
-            indices,
-            "Uvtw::new",
-            "the third index t is not −(u + v): pass t = −(u + v)",
-        )
-        .map(Self)
+        crate::error::named("Uvtw::new", || {
+            four(
+                indices,
+                "Uvtw::new",
+                "the third index t is not −(u + v): pass t = −(u + v)",
+            )
+            .map(Self)
+        })
     }
 
     /// The indices u, v, t, w.
@@ -359,9 +373,11 @@ impl Uvtw {
     ///
     /// [`Error::ZeroVector`] for `[0000]`; [`Error::Overflow`] where a reduced index does not fit.
     pub fn to_uvw(self) -> Result<Uvw<3>> {
-        let operation = "Uvtw::to_uvw";
-        let [u, v, t, w] = self.0.map(i128::from);
-        reduce_wide([u - t, v - t, w], operation).map(Uvw)
+        crate::error::named("Uvtw::to_uvw", || {
+            let operation = "Uvtw::to_uvw";
+            let [u, v, t, w] = self.0.map(i128::from);
+            reduce_wide([u - t, v - t, w], operation).map(Uvw)
+        })
     }
 }
 
@@ -392,9 +408,12 @@ impl FromStr for Hkil {
     ///
     /// [`Error::Parse`] for any other text; [`Error::InvalidInput`] unless i = −(h + k).
     fn from_str(text: &str) -> Result<Self> {
-        Self::new(read_indices(text, '(', ')', || {
-            "four Miller indices of hexagonal axes in (), such as (1-100) or (10,-10,0,0)".into()
-        })?)
+        crate::error::named("Hkil::from_str", || {
+            Self::new(read_indices(text, '(', ')', || {
+                "four Miller–Bravais indices of a face in (), such as (1-100) or (10,-10,0,0)"
+                    .into()
+            })?)
+        })
     }
 }
 
@@ -407,11 +426,13 @@ impl FromStr for Uvtw {
     ///
     /// [`Error::Parse`] for any other text; [`Error::InvalidInput`] unless t = −(u + v).
     fn from_str(text: &str) -> Result<Self> {
-        Self::new(read_indices(text, '[', ']', || {
-            "four indices of a lattice direction in hexagonal axes in [], such as [2-1-10] or \
-                 [20,-10,-10,0]"
-                .into()
-        })?)
+        crate::error::named("Uvtw::from_str", || {
+            Self::new(read_indices(text, '[', ']', || {
+                "four Miller–Bravais indices of a direction in [], such as [2-1-10] or \
+                     [20,-10,-10,0]"
+                    .into()
+            })?)
+        })
     }
 }
 
@@ -443,12 +464,14 @@ impl IndexForm {
     ///
     /// [`Error::Overflow`] for a coefficient of magnitude 2⁶³.
     pub fn new(h: i64, k: i64, l: i64, constant: i64) -> Result<Self> {
-        if [h, k, l, constant].contains(&i64::MIN) {
-            return Err(Error::Overflow {
-                operation: "IndexForm::new",
-            });
-        }
-        Ok(Self { h, k, l, constant })
+        crate::error::named("IndexForm::new", || {
+            if [h, k, l, constant].contains(&i64::MIN) {
+                return Err(Error::Overflow {
+                    operation: "IndexForm::new",
+                });
+            }
+            Ok(Self { h, k, l, constant })
+        })
     }
 
     /// The coefficients of h, k, l and the constant.
@@ -489,8 +512,10 @@ impl IndexForm {
     /// values of an edge); [`Error::Overflow`] for a value of magnitude 2⁶³ that the form uses or
     /// where the result does not fit.
     pub fn value<const N: usize>(&self, values: Hkl<N>) -> Result<i64> {
-        let operation = "IndexForm::value";
-        fit(self.value_i128(values, operation)?, operation)
+        crate::error::named("IndexForm::value", || {
+            let operation = "IndexForm::value";
+            fit(self.value_i128(values, operation)?, operation)
+        })
     }
 }
 
@@ -537,70 +562,72 @@ impl FromStr for IndexForm {
     /// `h2`) are refused; no spaces. The coefficients are summed exactly, in any order of the
     /// terms.
     fn from_str(s: &str) -> Result<Self> {
-        let parse_error = || Error::Parse {
-            input: s.to_string(),
-            expected: "a Miller index such as h, -2h, 0 or 2k-h".into(),
-        };
-        let operation = "IndexForm::from_str";
-        let bytes = s.as_bytes();
-        if bytes.is_empty() {
-            return Err(parse_error());
-        }
-        // h, k, l, constant; each term is below 2⁶⁴ in magnitude, so a sum of up to 2⁶³ terms is
-        // exact in i128, and a text has fewer.
-        let mut sums = [0_i128; 4];
-        let mut pos = 0;
-        while pos < bytes.len() {
-            let negative = match bytes[pos] {
-                b'-' => {
-                    pos += 1;
-                    true
-                }
-                b'+' if pos > 0 => {
-                    pos += 1;
-                    false
-                }
-                _ if pos > 0 => return Err(parse_error()),
-                _ => false,
+        crate::error::named("IndexForm::from_str", || {
+            let parse_error = || Error::Parse {
+                input: s.to_string(),
+                expected: "a Miller index such as h, -2h, 0 or 2k-h".into(),
             };
-            let digits_start = pos;
-            while pos < bytes.len() && bytes[pos].is_ascii_digit() {
-                pos += 1;
-            }
-            let digits = &s[digits_start..pos];
-            let letter = bytes.get(pos).copied().filter(|b| b"hkil".contains(b));
-            if letter.is_some() {
-                pos += 1;
-            }
-            if digits.is_empty() && letter.is_none() {
+            let operation = "IndexForm::from_str";
+            let bytes = s.as_bytes();
+            if bytes.is_empty() {
                 return Err(parse_error());
             }
-            let factor: i128 = if digits.is_empty() {
-                1
-            } else {
-                let f: u64 = digits.parse().map_err(|_| Error::Overflow { operation })?;
-                i128::from(f)
-            };
-            let factor = if negative { -factor } else { factor };
-            match letter {
-                Some(b'h') => sums[0] += factor,
-                Some(b'k') => sums[1] += factor,
-                Some(b'l') => sums[2] += factor,
-                Some(_) => {
-                    // i = −(h + k)
-                    sums[0] -= factor;
-                    sums[1] -= factor;
+            // h, k, l, constant; each term is below 2⁶⁴ in magnitude, so a sum of up to 2⁶³ terms
+            // is exact in i128, and a text has fewer.
+            let mut sums = [0_i128; 4];
+            let mut pos = 0;
+            while pos < bytes.len() {
+                let negative = match bytes[pos] {
+                    b'-' => {
+                        pos += 1;
+                        true
+                    }
+                    b'+' if pos > 0 => {
+                        pos += 1;
+                        false
+                    }
+                    _ if pos > 0 => return Err(parse_error()),
+                    _ => false,
+                };
+                let digits_start = pos;
+                while pos < bytes.len() && bytes[pos].is_ascii_digit() {
+                    pos += 1;
                 }
-                None => sums[3] += factor,
+                let digits = &s[digits_start..pos];
+                let letter = bytes.get(pos).copied().filter(|b| b"hkil".contains(b));
+                if letter.is_some() {
+                    pos += 1;
+                }
+                if digits.is_empty() && letter.is_none() {
+                    return Err(parse_error());
+                }
+                let factor: i128 = if digits.is_empty() {
+                    1
+                } else {
+                    let f: u64 = digits.parse().map_err(|_| Error::Overflow { operation })?;
+                    i128::from(f)
+                };
+                let factor = if negative { -factor } else { factor };
+                match letter {
+                    Some(b'h') => sums[0] += factor,
+                    Some(b'k') => sums[1] += factor,
+                    Some(b'l') => sums[2] += factor,
+                    Some(_) => {
+                        // i = −(h + k)
+                        sums[0] -= factor;
+                        sums[1] -= factor;
+                    }
+                    None => sums[3] += factor,
+                }
             }
-        }
-        let [h, k, l, constant] = sums;
-        Self::new(
-            fit(h, operation)?,
-            fit(k, operation)?,
-            fit(l, operation)?,
-            fit(constant, operation)?,
-        )
+            let [h, k, l, constant] = sums;
+            Self::new(
+                fit(h, operation)?,
+                fit(k, operation)?,
+                fit(l, operation)?,
+                fit(constant, operation)?,
+            )
+        })
     }
 }
 
@@ -652,29 +679,32 @@ impl<const N: usize> SymbolicIndices<N> {
     /// face (000) or the edge (00); [`Error::Overflow`] for a value of magnitude 2⁶³ that the
     /// indices use or where an index does not fit.
     pub fn substitute(&self, values: Hkl<N>) -> Result<Hkl<N>> {
-        let operation = "SymbolicIndices::substitute";
-        let mut hkl = [0; N];
-        for (o, form) in hkl.iter_mut().zip(&self.forms) {
-            *o = fit(form.value_i128(values, operation)?, operation)?;
-        }
-        // h and k fit in i64, so −(h + k) is exact in i128; i is read only where there are h and k.
-        if let Some(i) = self.i
-            && i.value_i128(values, operation)? != -(i128::from(hkl[0]) + i128::from(hkl[1]))
-        {
-            return Err(Error::InvalidInput {
-                operation,
-                reason: "with these values the index i, the third of hexagonal axes, is not −(h + \
-                         k): pass values for which it is",
-            });
-        }
-        if hkl.iter().all(|&x| x == 0) {
-            return Err(Error::InvalidInput {
-                operation,
-                reason: "the values make every index zero, which is no face: pass values that give \
-                         a face",
-            });
-        }
-        Ok(Hkl(hkl))
+        crate::error::named("SymbolicIndices::substitute", || {
+            let operation = "SymbolicIndices::substitute";
+            let mut hkl = [0; N];
+            for (o, form) in hkl.iter_mut().zip(&self.forms) {
+                *o = fit(form.value_i128(values, operation)?, operation)?;
+            }
+            // h and k fit in i64, so −(h + k) is exact in i128; i is read only where there are h
+            // and k.
+            if let Some(i) = self.i
+                && i.value_i128(values, operation)? != -(i128::from(hkl[0]) + i128::from(hkl[1]))
+            {
+                return Err(Error::InvalidInput {
+                    operation,
+                    reason: "with these values the index i, the third of hexagonal axes, is not \
+                             −(h + k): pass values for which it is",
+                });
+            }
+            if hkl.iter().all(|&x| x == 0) {
+                return Err(Error::InvalidInput {
+                    operation,
+                    reason: "the values make every index zero, and indices that are all zero name no \
+                             face or edge: pass values that leave an index not zero",
+                });
+            }
+            Ok(Hkl(hkl))
+        })
     }
 }
 
@@ -733,46 +763,48 @@ impl<const N: usize> FromStr for SymbolicIndices<N> {
     /// the dimension (`l` of an edge) is refused, and so is every `N` without letters, 0 or more
     /// than 3.
     fn from_str(s: &str) -> Result<Self> {
-        let letters = &INDEX_LETTERS[..N.min(INDEX_LETTERS.len())];
-        // Hexagonal axes have an index i = −(h + k) where there are h and k.
-        let hexagonal = letters.contains('k');
-        let parse_error = || Error::Parse {
-            input: s.to_string(),
-            expected: expected_indices(letters).into(),
-        };
-        // Indices exist where there are letters for them.
-        if N == 0 || N > INDEX_LETTERS.len() {
-            return Err(parse_error());
-        }
-        let parts: Vec<&str> = s.split(',').map(str::trim).collect();
-        let forms: Vec<IndexForm> = parts
-            .iter()
-            .map(|p| p.parse::<IndexForm>())
-            .collect::<Result<_>>()
-            .map_err(|e| match e {
-                Error::Parse { .. } => parse_error(),
-                other => other,
-            })?;
-        // A letter beyond the dimension (l of an edge) is no index of it.
-        if forms
-            .iter()
-            .any(|f| f.coefficients()[N..3].iter().any(|&c| c != 0))
-        {
-            return Err(parse_error());
-        }
-        // i = −(h + k) stands third, after h and k.
-        let (forms, i) = if hexagonal && forms.len() == N + 1 {
-            let mut rest = forms;
-            let i = rest.remove(2);
-            (rest, Some(i))
-        } else if forms.len() == N && !parts.iter().any(|p| p.contains('i')) {
-            (forms, None)
-        } else {
-            return Err(parse_error());
-        };
-        Ok(Self {
-            forms: <[IndexForm; N]>::try_from(forms).map_err(|_| parse_error())?,
-            i,
+        crate::error::named("SymbolicIndices::from_str", || {
+            let letters = &INDEX_LETTERS[..N.min(INDEX_LETTERS.len())];
+            // Hexagonal axes have an index i = −(h + k) where there are h and k.
+            let hexagonal = letters.contains('k');
+            let parse_error = || Error::Parse {
+                input: s.to_string(),
+                expected: expected_indices(letters).into(),
+            };
+            // Indices exist where there are letters for them.
+            if N == 0 || N > INDEX_LETTERS.len() {
+                return Err(parse_error());
+            }
+            let parts: Vec<&str> = s.split(',').map(str::trim).collect();
+            let forms: Vec<IndexForm> = parts
+                .iter()
+                .map(|p| p.parse::<IndexForm>())
+                .collect::<Result<_>>()
+                .map_err(|e| match e {
+                    Error::Parse { .. } => parse_error(),
+                    other => other,
+                })?;
+            // A letter beyond the dimension (l of an edge) is no index of it.
+            if forms
+                .iter()
+                .any(|f| f.coefficients()[N..3].iter().any(|&c| c != 0))
+            {
+                return Err(parse_error());
+            }
+            // i = −(h + k) stands third, after h and k.
+            let (forms, i) = if hexagonal && forms.len() == N + 1 {
+                let mut rest = forms;
+                let i = rest.remove(2);
+                (rest, Some(i))
+            } else if forms.len() == N && !parts.iter().any(|p| p.contains('i')) {
+                (forms, None)
+            } else {
+                return Err(parse_error());
+            };
+            Ok(Self {
+                forms: <[IndexForm; N]>::try_from(forms).map_err(|_| parse_error())?,
+                i,
+            })
         })
     }
 }

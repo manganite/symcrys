@@ -158,7 +158,9 @@ pub fn residual_operations_of<const N: usize, T: TimeReversal>(
     operations: &[PointOp<N, T>],
     lattice: &Lattice<N>,
 ) -> Result<Vec<usize>> {
-    residual_operations_of_with(operations, lattice, Tolerance::default())
+    crate::error::named("residual_operations_of", || {
+        residual_operations_of_with(operations, lattice, Tolerance::default())
+    })
 }
 
 /// The indices of the operations of a list that keep the metric of a cell within a tolerance,
@@ -179,41 +181,43 @@ pub fn residual_operations_of_with<const N: usize, T: TimeReversal>(
     lattice: &Lattice<N>,
     tolerance: Tolerance<Metric>,
 ) -> Result<Vec<usize>> {
-    let mut first: HashMap<&PointOp<N, T>, usize> = HashMap::new();
-    let class_of: Vec<usize> = operations
-        .iter()
-        .enumerate()
-        .map(|(i, op)| *first.entry(op).or_insert(i))
-        .collect();
-    let metric = ExactMetric::new(lattice);
-    let tolerance = binary(tolerance.value());
-    let mut kept = vec![false; operations.len()];
-    let classes: Vec<usize> = first.values().copied().collect();
-    for &c in &classes {
-        kept[c] = metric.keeps(operations[c].linear_part(), tolerance);
-    }
-    let mut kept_classes: Vec<usize> = classes.into_iter().filter(|&c| kept[c]).collect();
-    kept_classes.sort_unstable();
-    for &a in &kept_classes {
-        for &b in &kept_classes {
-            // A product whose entries do not fit is no operation of the list.
-            let Ok(p) = operations[a].compose(&operations[b]) else {
-                continue;
-            };
-            if let Some(&c) = first.get(&p)
-                && !kept[c]
-            {
-                return Err(Error::NotClosed {
-                    left: a,
-                    right: b,
-                    product: c,
-                });
+    crate::error::named("residual_operations_of_with", || {
+        let mut first: HashMap<&PointOp<N, T>, usize> = HashMap::new();
+        let class_of: Vec<usize> = operations
+            .iter()
+            .enumerate()
+            .map(|(i, op)| *first.entry(op).or_insert(i))
+            .collect();
+        let metric = ExactMetric::new(lattice);
+        let tolerance = binary(tolerance.value());
+        let mut kept = vec![false; operations.len()];
+        let classes: Vec<usize> = first.values().copied().collect();
+        for &c in &classes {
+            kept[c] = metric.keeps(operations[c].linear_part(), tolerance);
+        }
+        let mut kept_classes: Vec<usize> = classes.into_iter().filter(|&c| kept[c]).collect();
+        kept_classes.sort_unstable();
+        for &a in &kept_classes {
+            for &b in &kept_classes {
+                // A product whose entries do not fit is no operation of the list.
+                let Ok(p) = operations[a].compose(&operations[b]) else {
+                    continue;
+                };
+                if let Some(&c) = first.get(&p)
+                    && !kept[c]
+                {
+                    return Err(Error::NotClosed {
+                        left: a,
+                        right: b,
+                        product: c,
+                    });
+                }
             }
         }
-    }
-    Ok((0..operations.len())
-        .filter(|&i| kept[class_of[i]])
-        .collect())
+        Ok((0..operations.len())
+            .filter(|&i| kept[class_of[i]])
+            .collect())
+    })
 }
 
 #[cfg(test)]

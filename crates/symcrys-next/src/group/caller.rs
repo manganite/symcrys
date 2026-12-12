@@ -85,31 +85,33 @@ impl<const N: usize> AffineGroup<N> {
     /// large denominator); [`Error::Overflow`] where an entry of a product does not fit, its
     /// translation reduced modulo ℤᴺ. Every value on the way is exact.
     pub fn new(operations: &[AffineOp<N>]) -> Result<Self> {
-        for op in operations {
-            finite_order(op.linear_part())?;
-        }
-        let law = AffineLaw::new(TranslationLattice::full());
-        match Group::from_elements(law.clone(), operations, CALLER_GROUP_ORDER) {
-            Ok(group) => {
-                return Ok(Self {
-                    operations: operations.into(),
-                    point_group_map: PointGroupMap::of(group.elements()),
-                    group,
-                    complete: true,
-                    special: OnceLock::new(),
-                });
+        crate::error::named("AffineGroup::new", || {
+            for op in operations {
+                finite_order(op.linear_part())?;
             }
-            Err(Error::NotAGroup(_) | Error::OrderExceeded { .. }) => {}
-            Err(e) => return Err(e),
-        }
-        let elements = close(&law, operations)?;
-        let group = Group::from_elements(law, &elements, CALLER_GROUP_ORDER)?;
-        Ok(Self {
-            operations: operations.into(),
-            point_group_map: PointGroupMap::of(group.elements()),
-            group,
-            complete: false,
-            special: OnceLock::new(),
+            let law = AffineLaw::new(TranslationLattice::full());
+            match Group::from_elements(law.clone(), operations, CALLER_GROUP_ORDER) {
+                Ok(group) => {
+                    return Ok(Self {
+                        operations: operations.into(),
+                        point_group_map: PointGroupMap::of(group.elements()),
+                        group,
+                        complete: true,
+                        special: OnceLock::new(),
+                    });
+                }
+                Err(Error::NotAGroup(_) | Error::OrderExceeded { .. }) => {}
+                Err(e) => return Err(e),
+            }
+            let elements = close(&law, operations)?;
+            let group = Group::from_elements(law, &elements, CALLER_GROUP_ORDER)?;
+            Ok(Self {
+                operations: operations.into(),
+                point_group_map: PointGroupMap::of(group.elements()),
+                group,
+                complete: false,
+                special: OnceLock::new(),
+            })
         })
     }
 

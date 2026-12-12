@@ -549,7 +549,7 @@ impl CrystalClass {
     /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) where the class has no setting of
     /// that index.
     pub fn setting(self, index: usize) -> Result<Setting<Self>> {
-        select(self.settings(), index)
+        crate::error::named("CrystalClass::setting", || select(self.settings(), index))
     }
 
     /// The setting `query` selects: of the settings its symbol names (every setting where it has
@@ -562,7 +562,9 @@ impl CrystalClass {
     /// of the class has; [`Error::Parse`](crate::Error::Parse) for a symbol that names no setting
     /// of the class, or none with the axes and unique axis of the query.
     pub fn setting_with(self, query: SettingQuery<'_, Self>) -> Result<Setting<Self>> {
-        super::setting_with(self, query)
+        crate::error::named("CrystalClass::setting_with", || {
+            super::setting_with(self, query)
+        })
     }
 
     /// The number of operations.

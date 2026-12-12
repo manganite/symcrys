@@ -36,16 +36,18 @@ impl<const N: usize> CoordinateChange<N> {
     /// [`Error::Singular`] where det P = 0, decided exactly for every P; [`Error::Overflow`] where
     /// an entry of Q = P⁻¹ does not fit.
     pub fn new(linear: Matrix<Rational, N>, shift: Vector<Rational, N>) -> Result<Self> {
-        let inverse = linear.inverse().map_err(|e| match e {
-            Error::Singular { .. } => Error::Singular {
-                operation: "CoordinateChange::new",
-            },
-            other => other,
-        })?;
-        Ok(Self {
-            linear,
-            inverse,
-            shift,
+        crate::error::named("CoordinateChange::new", || {
+            let inverse = linear.inverse().map_err(|e| match e {
+                Error::Singular { .. } => Error::Singular {
+                    operation: "CoordinateChange::new",
+                },
+                other => other,
+            })?;
+            Ok(Self {
+                linear,
+                inverse,
+                shift,
+            })
         })
     }
 
@@ -55,7 +57,9 @@ impl<const N: usize> CoordinateChange<N> {
     ///
     /// As [`new`](Self::new).
     pub fn from_linear(linear: Matrix<Rational, N>) -> Result<Self> {
-        Self::new(linear, Vector::zero())
+        crate::error::named("CoordinateChange::from_linear", || {
+            Self::new(linear, Vector::zero())
+        })
     }
 
     /// The change (P, p) read from floating point within [`EPSILON`](crate::EPSILON), as
@@ -65,7 +69,9 @@ impl<const N: usize> CoordinateChange<N> {
     ///
     /// As [`read_with`](Self::read_with).
     pub fn read(linear: Matrix<f64, N>, shift: Vector<f64, N>) -> Result<Self> {
-        Self::read_with(linear, shift, Tolerance::default())
+        crate::error::named("CoordinateChange::read", || {
+            Self::read_with(linear, shift, Tolerance::default())
+        })
     }
 
     /// The change (P, p) read from floating point within `tolerance`. An entry of P is the
@@ -92,52 +98,55 @@ impl<const N: usize> CoordinateChange<N> {
         shift: Vector<f64, N>,
         tolerance: Tolerance<Operations>,
     ) -> Result<Self> {
-        let operation = OPERATION;
-        let largest = largest_denominator(tolerance.value());
-        let not_rational = |entry: f64| Error::NotRational {
-            entry,
-            tolerance: tolerance.value(),
-            largest_denominator: largest,
-        };
-        let mut p = Matrix::<Rational, N>::zero();
-        for i in 0..N {
-            for j in 0..N {
-                let x = linear[(i, j)];
-                let fraction = if let Some(f) = written_fraction(x) {
-                    f
-                } else {
-                    // A fraction that does not fit has a denominator above 2⁶², above every bound.
-                    let f = simplest_within(x, tolerance.value(), operation).map_err(|e| {
-                        if matches!(e, Error::Overflow { .. }) && x.abs() < FRACTION_BOUND {
-                            not_rational(x)
-                        } else {
-                            e
+        crate::error::named("CoordinateChange::read_with", || {
+            let operation = OPERATION;
+            let largest = largest_denominator(tolerance.value());
+            let not_rational = |entry: f64| Error::NotRational {
+                entry,
+                tolerance: tolerance.value(),
+                largest_denominator: largest,
+            };
+            let mut p = Matrix::<Rational, N>::zero();
+            for i in 0..N {
+                for j in 0..N {
+                    let x = linear[(i, j)];
+                    let fraction = if let Some(f) = written_fraction(x) {
+                        f
+                    } else {
+                        // A fraction that does not fit has a denominator above 2⁶², above every
+                        // bound.
+                        let f = simplest_within(x, tolerance.value(), operation).map_err(|e| {
+                            if matches!(e, Error::Overflow { .. }) && x.abs() < FRACTION_BOUND {
+                                not_rational(x)
+                            } else {
+                                e
+                            }
+                        })?;
+                        if f.denom() > largest {
+                            return Err(not_rational(x));
                         }
-                    })?;
-                    if f.denom() > largest {
-                        return Err(not_rational(x));
-                    }
-                    f
-                };
-                p[(i, j)] = fraction;
+                        f
+                    };
+                    p[(i, j)] = fraction;
+                }
             }
-        }
-        if !shift.is_finite() {
-            return Err(Error::NotFinite { operation });
-        }
-        // P first, so that a singular P is named as such whatever the shift.
-        let mut change = Self::new(p, Vector::zero())?;
-        for i in 0..N {
-            let value = shift[i];
-            if value.abs() >= FRACTION_BOUND {
-                return Err(Error::Overflow { operation });
+            if !shift.is_finite() {
+                return Err(Error::NotFinite { operation });
             }
-            change.shift[i] = written_fraction(value).ok_or(Error::NotWrittenFraction {
-                component: i,
-                value,
-            })?;
-        }
-        Ok(change)
+            // P first, so that a singular P is named as such whatever the shift.
+            let mut change = Self::new(p, Vector::zero())?;
+            for i in 0..N {
+                let value = shift[i];
+                if value.abs() >= FRACTION_BOUND {
+                    return Err(Error::Overflow { operation });
+                }
+                change.shift[i] = written_fraction(value).ok_or(Error::NotWrittenFraction {
+                    component: i,
+                    value,
+                })?;
+            }
+            Ok(change)
+        })
     }
 
     /// The identity (I, 0).
@@ -174,10 +183,12 @@ impl<const N: usize> CoordinateChange<N> {
     ///
     /// [`Error::Overflow`] where a component of q does not fit.
     pub fn inverse(&self) -> Result<Self> {
-        Ok(Self {
-            linear: self.inverse,
-            inverse: self.linear,
-            shift: -self.inverse.checked_apply(&self.shift)?,
+        crate::error::named("CoordinateChange::inverse", || {
+            Ok(Self {
+                linear: self.inverse,
+                inverse: self.linear,
+                shift: -self.inverse.checked_apply(&self.shift)?,
+            })
         })
     }
 
@@ -188,19 +199,21 @@ impl<const N: usize> CoordinateChange<N> {
     ///
     /// [`Error::Overflow`] where an entry does not fit.
     pub fn then(&self, next: &Self) -> Result<Self> {
-        let linear = self.linear.checked_mul(&next.linear)?;
-        let inverse = next.inverse.checked_mul(&self.inverse)?;
-        let shift = exact::affine_image(
-            &self.linear,
-            &next.shift,
-            &self.shift,
-            "change of coordinates",
-        )?;
-        // The product of two matrices that are not singular is not singular.
-        Ok(Self {
-            linear,
-            inverse,
-            shift,
+        crate::error::named("CoordinateChange::then", || {
+            let linear = self.linear.checked_mul(&next.linear)?;
+            let inverse = next.inverse.checked_mul(&self.inverse)?;
+            let shift = exact::affine_image(
+                &self.linear,
+                &next.shift,
+                &self.shift,
+                "change of coordinates",
+            )?;
+            // The product of two matrices that are not singular is not singular.
+            Ok(Self {
+                linear,
+                inverse,
+                shift,
+            })
         })
     }
 }
@@ -220,7 +233,9 @@ impl<const N: usize> CoordinateChange<N> {
     /// coordinate in floating point that is not finite; [`Error::OutOfRange`] where a component
     /// in floating point exceeds the range of `f64` or a non-zero one underflows to zero.
     pub fn point<T: Real>(&self, x: Vector<T, N>) -> Result<Vector<T, N>> {
-        T::image_of_difference(&self.inverse, x, &self.shift, OPERATION)
+        crate::error::named("CoordinateChange::point", || {
+            T::image_of_difference(&self.inverse, x, &self.shift, OPERATION)
+        })
     }
 
     /// The coefficients `[uvw]′ = Q[uvw]` of a vector, such as a direction, exact or in floating
@@ -230,7 +245,9 @@ impl<const N: usize> CoordinateChange<N> {
     ///
     /// As [`point`](Self::point).
     pub fn direction<T: Real>(&self, u: Vector<T, N>) -> Result<Vector<T, N>> {
-        T::image(&self.inverse, u, OPERATION)
+        crate::error::named("CoordinateChange::direction", || {
+            T::image(&self.inverse, u, OPERATION)
+        })
     }
 
     /// The Miller indices (hkl)′ = (hkl)P of a plane, or the coefficients of a vector of the
@@ -241,7 +258,9 @@ impl<const N: usize> CoordinateChange<N> {
     ///
     /// As [`point`](Self::point).
     pub fn plane<T: Real>(&self, h: Vector<T, N>) -> Result<Vector<T, N>> {
-        T::image(&self.linear.transpose(), h, OPERATION)
+        crate::error::named("CoordinateChange::plane", || {
+            T::image(&self.linear.transpose(), h, OPERATION)
+        })
     }
 
     /// The metric tensor G′ = `PᵀGP` (ITA 2016 eq. (1.5.2.4), p. 84): entry (i, j) is
@@ -252,29 +271,32 @@ impl<const N: usize> CoordinateChange<N> {
     ///
     /// As [`point`](Self::point).
     pub fn metric(&self, g: &Matrix<f64, N>) -> Result<Matrix<f64, N>> {
-        let operation = OPERATION;
-        let mut ge = [[Ext::ZERO; N]; N];
-        for (row, g_row) in ge.iter_mut().zip(g.rows()) {
-            *row = ext(g_row, operation)?;
-        }
-        let p = ext_rows(&self.linear);
-        let symmetric = (0..N).all(|i| (0..i).all(|j| g[(i, j)].to_bits() == g[(j, i)].to_bits()));
-        let mut out = [[0.0; N]; N];
-        for i in 0..N {
-            for j in 0..N {
-                if symmetric && j < i {
-                    out[i][j] = out[j][i];
-                    continue;
-                }
-                let mut sum = Ext::ZERO;
-                for k in 0..N {
-                    let inner = (0..N).fold(Ext::ZERO, |s, l| s.add(ge[k][l].mul(p[l][j])));
-                    sum = sum.add(p[k][i].mul(inner));
-                }
-                out[i][j] = sum.to_f64(operation)?;
+        crate::error::named("CoordinateChange::metric", || {
+            let operation = OPERATION;
+            let mut ge = [[Ext::ZERO; N]; N];
+            for (row, g_row) in ge.iter_mut().zip(g.rows()) {
+                *row = ext(g_row, operation)?;
             }
-        }
-        Ok(Matrix::new(out))
+            let p = ext_rows(&self.linear);
+            let symmetric =
+                (0..N).all(|i| (0..i).all(|j| g[(i, j)].to_bits() == g[(j, i)].to_bits()));
+            let mut out = [[0.0; N]; N];
+            for i in 0..N {
+                for j in 0..N {
+                    if symmetric && j < i {
+                        out[i][j] = out[j][i];
+                        continue;
+                    }
+                    let mut sum = Ext::ZERO;
+                    for k in 0..N {
+                        let inner = (0..N).fold(Ext::ZERO, |s, l| s.add(ge[k][l].mul(p[l][j])));
+                        sum = sum.add(p[k][i].mul(inner));
+                    }
+                    out[i][j] = sum.to_f64(operation)?;
+                }
+            }
+            Ok(Matrix::new(out))
+        })
     }
 }
 

@@ -324,7 +324,7 @@ impl PlaneGroup {
     ///
     /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) for any other index.
     pub fn setting(self, index: usize) -> Result<Setting<Self>> {
-        select(self.settings(), index)
+        crate::error::named("PlaneGroup::setting", || select(self.settings(), index))
     }
 
     /// The setting `query` selects: the one its symbol names, or the default where it names
@@ -334,7 +334,9 @@ impl PlaneGroup {
     ///
     /// [`Error::Parse`](crate::Error::Parse) for a symbol that names no setting of the group.
     pub fn setting_with(self, query: SettingQuery<'_, Self>) -> Result<Setting<Self>> {
-        super::setting_with(self, query)
+        crate::error::named("PlaneGroup::setting_with", || {
+            super::setting_with(self, query)
+        })
     }
 
     /// The number of the group in ITA, 1 to 17.
@@ -438,7 +440,9 @@ impl PlanePointGroup {
     /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) where the group has no setting of
     /// that index.
     pub fn setting(self, index: usize) -> Result<Setting<Self>> {
-        select(self.settings(), index)
+        crate::error::named("PlanePointGroup::setting", || {
+            select(self.settings(), index)
+        })
     }
 
     /// The setting `query` selects: the one its symbol names, or the default where it names
@@ -448,7 +452,9 @@ impl PlanePointGroup {
     ///
     /// [`Error::Parse`](crate::Error::Parse) for a symbol that names no setting of the group.
     pub fn setting_with(self, query: SettingQuery<'_, Self>) -> Result<Setting<Self>> {
-        super::setting_with(self, query)
+        crate::error::named("PlanePointGroup::setting_with", || {
+            super::setting_with(self, query)
+        })
     }
 
     /// The number of operations.
