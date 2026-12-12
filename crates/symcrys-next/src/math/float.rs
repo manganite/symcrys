@@ -530,13 +530,15 @@ impl<const N: usize> Vector<f64, N> {
     /// [`Error::NotFinite`] for a component that is not finite; [`Error::OutOfRange`] when the
     /// norm exceeds `f64::MAX` or a non-zero norm underflows to zero.
     pub fn norm(&self) -> Result<f64> {
-        let operation = "vector norm";
-        let x = ext(self.components(), operation)?;
-        let Some((w, e)) = scaled_by_largest(&x) else {
-            return Ok(0.0);
-        };
-        let (n, low) = hypot_scaled_with_error(&w);
-        Ext::normalised(n, e, low).to_f64(operation)
+        crate::error::named("Vector::norm", || {
+            let operation = "Vector::norm";
+            let x = ext(self.components(), operation)?;
+            let Some((w, e)) = scaled_by_largest(&x) else {
+                return Ok(0.0);
+            };
+            let (n, low) = hypot_scaled_with_error(&w);
+            Ext::normalised(n, e, low).to_f64(operation)
+        })
     }
 
     /// The unit vector `x_i / |x|` in the direction of `self`, with the norm of
@@ -548,8 +550,10 @@ impl<const N: usize> Vector<f64, N> {
     /// [`Error::ZeroVector`] for the zero vector; [`Error::NotFinite`] for a component that is not
     /// finite.
     pub fn normalize(&self) -> Result<Self> {
-        let operation = "vector normalisation";
-        unit_ext(ext(self.components(), operation)?, operation)
+        crate::error::named("Vector::normalize", || {
+            let operation = "Vector::normalize";
+            unit_ext(ext(self.components(), operation)?, operation)
+        })
     }
 
     /// The dot product `Σ a_i · b_i`.
@@ -559,8 +563,10 @@ impl<const N: usize> Vector<f64, N> {
     /// [`Error::NotFinite`] for a component that is not finite; [`Error::OutOfRange`] when the
     /// product exceeds `f64::MAX` or a non-zero product underflows to zero.
     pub fn dot(&self, other: &Self) -> Result<f64> {
-        let operation = "dot product";
-        self.dot_with(other, operation, Rounding::Refused(operation))
+        crate::error::named("Vector::dot", || {
+            let operation = "Vector::dot";
+            self.dot_with(other, operation, Rounding::Refused(operation))
+        })
     }
 
     fn dot_with(&self, other: &Self, operation: &'static str, rounding: Rounding) -> Result<f64> {
@@ -580,8 +586,10 @@ impl<const N: usize> Vector<f64, N> {
     /// [`Error::NotFinite`] for a component that is not finite; [`Error::OutOfRange`] when a
     /// component exceeds `f64::MAX` or a non-zero component underflows to zero.
     pub fn checked_add(&self, other: &Self) -> Result<Self> {
-        let operation = "vector addition";
-        self.zip_with(other, Ext::add, operation, Rounding::Refused(operation))
+        crate::error::named("Vector::checked_add", || {
+            let operation = "Vector::checked_add";
+            self.zip_with(other, Ext::add, operation, Rounding::Refused(operation))
+        })
     }
 
     /// The difference.
@@ -591,8 +599,10 @@ impl<const N: usize> Vector<f64, N> {
     /// [`Error::NotFinite`] for a component that is not finite; [`Error::OutOfRange`] when a
     /// component exceeds `f64::MAX` or a non-zero component underflows to zero.
     pub fn checked_sub(&self, other: &Self) -> Result<Self> {
-        let operation = "vector subtraction";
-        self.zip_with(other, Ext::sub, operation, Rounding::Refused(operation))
+        crate::error::named("Vector::checked_sub", || {
+            let operation = "Vector::checked_sub";
+            self.zip_with(other, Ext::sub, operation, Rounding::Refused(operation))
+        })
     }
 
     /// The vector times `factor`.
@@ -602,8 +612,10 @@ impl<const N: usize> Vector<f64, N> {
     /// [`Error::NotFinite`] for a number that is not finite; [`Error::OutOfRange`] when a
     /// component exceeds `f64::MAX` or a non-zero component underflows to zero.
     pub fn checked_scale(&self, factor: f64) -> Result<Self> {
-        let operation = "vector scaling";
-        self.scale_with(factor, operation, Rounding::Refused(operation))
+        crate::error::named("Vector::checked_scale", || {
+            let operation = "Vector::checked_scale";
+            self.scale_with(factor, operation, Rounding::Refused(operation))
+        })
     }
 
     fn scale_with(&self, factor: f64, operation: &'static str, rounding: Rounding) -> Result<Self> {
@@ -658,29 +670,31 @@ impl Vector<f64, 3> {
     /// [`Error::NotFinite`] for a component that is not finite; [`Error::OutOfRange`] when a
     /// component exceeds `f64::MAX` or a non-zero component underflows to zero.
     pub fn cross(&self, other: &Self) -> Result<Self> {
-        let operation = "cross product";
-        if plain(self.components()) && plain(other.components()) {
-            let (a, b) = (self, other);
-            return Ok(Self::new([
-                a[1] * b[2] - a[2] * b[1] + 0.0,
-                a[2] * b[0] - a[0] * b[2] + 0.0,
-                a[0] * b[1] - a[1] * b[0] + 0.0,
-            ]));
-        }
-        let (a, b) = (
-            ext(self.components(), operation)?,
-            ext(other.components(), operation)?,
-        );
-        let c = [
-            a[1].mul(b[2]).sub(a[2].mul(b[1])),
-            a[2].mul(b[0]).sub(a[0].mul(b[2])),
-            a[0].mul(b[1]).sub(a[1].mul(b[0])),
-        ];
-        let mut out = [0.0; 3];
-        for (o, x) in out.iter_mut().zip(c) {
-            *o = x.to_f64(operation)?;
-        }
-        Ok(Self::new(out))
+        crate::error::named("Vector::cross", || {
+            let operation = "Vector::cross";
+            if plain(self.components()) && plain(other.components()) {
+                let (a, b) = (self, other);
+                return Ok(Self::new([
+                    a[1] * b[2] - a[2] * b[1] + 0.0,
+                    a[2] * b[0] - a[0] * b[2] + 0.0,
+                    a[0] * b[1] - a[1] * b[0] + 0.0,
+                ]));
+            }
+            let (a, b) = (
+                ext(self.components(), operation)?,
+                ext(other.components(), operation)?,
+            );
+            let c = [
+                a[1].mul(b[2]).sub(a[2].mul(b[1])),
+                a[2].mul(b[0]).sub(a[0].mul(b[2])),
+                a[0].mul(b[1]).sub(a[1].mul(b[0])),
+            ];
+            let mut out = [0.0; 3];
+            for (o, x) in out.iter_mut().zip(c) {
+                *o = x.to_f64(operation)?;
+            }
+            Ok(Self::new(out))
+        })
     }
 }
 
@@ -706,8 +720,10 @@ impl<const N: usize> Matrix<f64, N> {
     /// [`Error::NotFinite`] for an entry that is not finite; [`Error::OutOfRange`] when an entry
     /// exceeds `f64::MAX` or a non-zero entry underflows to zero.
     pub fn checked_mul(&self, other: &Self) -> Result<Self> {
-        let operation = "matrix product";
-        self.mul_with(other, operation, Rounding::Refused(operation))
+        crate::error::named("Matrix::checked_mul", || {
+            let operation = "Matrix::checked_mul";
+            self.mul_with(other, operation, Rounding::Refused(operation))
+        })
     }
 
     fn mul_with(&self, other: &Self, operation: &'static str, rounding: Rounding) -> Result<Self> {
@@ -732,8 +748,10 @@ impl<const N: usize> Matrix<f64, N> {
     /// [`Error::NotFinite`] for an entry that is not finite; [`Error::OutOfRange`] when a
     /// component exceeds `f64::MAX` or a non-zero component underflows to zero.
     pub fn checked_apply(&self, v: &Vector<f64, N>) -> Result<Vector<f64, N>> {
-        let operation = "matrix application";
-        self.apply_with(v, operation, Rounding::Refused(operation))
+        crate::error::named("Matrix::checked_apply", || {
+            let operation = "Matrix::checked_apply";
+            self.apply_with(v, operation, Rounding::Refused(operation))
+        })
     }
 
     fn apply_with(
@@ -760,11 +778,13 @@ impl<const N: usize> Matrix<f64, N> {
     /// [`Error::NotFinite`] for an entry that is not finite; [`Error::OutOfRange`] when an entry
     /// exceeds `f64::MAX` or a non-zero entry underflows to zero.
     pub fn checked_add(&self, other: &Self) -> Result<Self> {
-        let operation = "matrix addition";
-        self.rows_with(
-            |a, b| a.zip_with(b, Ext::add, operation, Rounding::Refused(operation)),
-            other,
-        )
+        crate::error::named("Matrix::checked_add", || {
+            let operation = "Matrix::checked_add";
+            self.rows_with(
+                |a, b| a.zip_with(b, Ext::add, operation, Rounding::Refused(operation)),
+                other,
+            )
+        })
     }
 
     /// Each row of the result from the rows of `self` and `other`.
@@ -787,11 +807,13 @@ impl<const N: usize> Matrix<f64, N> {
     /// [`Error::NotFinite`] for an entry that is not finite; [`Error::OutOfRange`] when an entry
     /// exceeds `f64::MAX` or a non-zero entry underflows to zero.
     pub fn checked_sub(&self, other: &Self) -> Result<Self> {
-        let operation = "matrix subtraction";
-        self.rows_with(
-            |a, b| a.zip_with(b, Ext::sub, operation, Rounding::Refused(operation)),
-            other,
-        )
+        crate::error::named("Matrix::checked_sub", || {
+            let operation = "Matrix::checked_sub";
+            self.rows_with(
+                |a, b| a.zip_with(b, Ext::sub, operation, Rounding::Refused(operation)),
+                other,
+            )
+        })
     }
 
     /// The matrix times `factor`.
@@ -801,11 +823,13 @@ impl<const N: usize> Matrix<f64, N> {
     /// [`Error::NotFinite`] for a number that is not finite; [`Error::OutOfRange`] when an entry
     /// exceeds `f64::MAX` or a non-zero entry underflows to zero.
     pub fn checked_scale(&self, factor: f64) -> Result<Self> {
-        let operation = "matrix scaling";
-        self.rows_with(
-            |a, _| a.scale_with(factor, operation, Rounding::Refused(operation)),
-            self,
-        )
+        crate::error::named("Matrix::checked_scale", || {
+            let operation = "Matrix::checked_scale";
+            self.rows_with(
+                |a, _| a.scale_with(factor, operation, Rounding::Refused(operation)),
+                self,
+            )
+        })
     }
 
     /// The determinant by the Leibniz formula, in a fixed order.
@@ -815,7 +839,9 @@ impl<const N: usize> Matrix<f64, N> {
     /// [`Error::NotFinite`] for an entry that is not finite; [`Error::OutOfRange`] when the
     /// determinant exceeds `f64::MAX` or a non-zero determinant underflows to zero.
     pub fn det(&self) -> Result<f64> {
-        self.det_with(Rounding::Refused("determinant"))
+        crate::error::named("Matrix::det", || {
+            self.det_with(Rounding::Refused("determinant"))
+        })
     }
 
     fn det_with(&self, rounding: Rounding) -> Result<f64> {
@@ -836,7 +862,9 @@ impl<const N: usize> Matrix<f64, N> {
     /// determinant; [`Error::OutOfRange`] when an entry exceeds `f64::MAX` or a non-zero entry
     /// underflows to zero.
     pub fn inverse(&self) -> Result<Self> {
-        self.inverse_with(Rounding::Refused("matrix inverse"))
+        crate::error::named("Matrix::inverse", || {
+            self.inverse_with(Rounding::Refused("matrix inverse"))
+        })
     }
 
     fn inverse_with(&self, rounding: Rounding) -> Result<Self> {
@@ -846,7 +874,7 @@ impl<const N: usize> Matrix<f64, N> {
             let d = leibniz(N, |r, c| rows[r][c]);
             if d == 0.0 {
                 return Err(Error::Singular {
-                    operation: "matrix inverse",
+                    operation: "Matrix::inverse",
                 });
             }
             let inv: [[Option<f64>; N]; N] = std::array::from_fn(|i| {
@@ -860,7 +888,7 @@ impl<const N: usize> Matrix<f64, N> {
     }
 
     fn inverse_ext(&self, rounding: Rounding) -> Result<Self> {
-        let operation = "matrix inverse";
+        let operation = "Matrix::inverse";
         let a = self.ext_rows(operation)?;
         let d = leibniz(N, |r, c| a[r][c]);
         if d.is_zero() {
@@ -882,7 +910,9 @@ impl<const N: usize> Matrix<f64, N> {
     /// [`Error::NotFinite`] for an entry that is not finite; [`Error::OutOfRange`] when the trace
     /// exceeds `f64::MAX` or a non-zero trace underflows to zero.
     pub fn trace(&self) -> Result<f64> {
-        self.trace_with(Rounding::Refused("trace"))
+        crate::error::named("Matrix::trace", || {
+            self.trace_with(Rounding::Refused("trace"))
+        })
     }
 
     fn trace_with(&self, rounding: Rounding) -> Result<f64> {
@@ -933,7 +963,7 @@ impl<const N: usize> Matrix<f64, N> {
             }
             return d;
         }
-        let Ok(a) = self.ext_rows("orthogonality defect") else {
+        let Ok(a) = self.ext_rows("Matrix::orthogonality_defect") else {
             return f64::NAN;
         };
         let mut d = Ext::ZERO;

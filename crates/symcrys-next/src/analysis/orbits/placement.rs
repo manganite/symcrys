@@ -285,7 +285,9 @@ impl<const N: usize> AffineGroup<N> {
         point: Vector<f64, N>,
         tolerance: Tolerance<Points>,
     ) -> Result<SiteSymmetry<Vector<f64, N>>> {
-        sealed::InGroup::site_symmetry_in_group(point, self, tolerance)
+        crate::error::named("AffineGroup::site_symmetry_with", || {
+            sealed::InGroup::site_symmetry_in_group(point, self, tolerance)
+        })
     }
 
     /// The orbit of a point in floating point, set onto its element within `tolerance`.
@@ -298,6 +300,8 @@ impl<const N: usize> AffineGroup<N> {
         point: Vector<f64, N>,
         tolerance: Tolerance<Points>,
     ) -> Result<Vec<OrbitEntry<Vector<f64, N>>>> {
-        sealed::InGroup::orbit_in_group(point, self, tolerance)
+        crate::error::named("AffineGroup::orbit_with", || {
+            sealed::InGroup::orbit_in_group(point, self, tolerance)
+        })
     }
 }

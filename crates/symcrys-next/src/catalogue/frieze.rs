@@ -224,7 +224,7 @@ impl FriezeGroup {
     ///
     /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) for any other index.
     pub fn setting(self, index: usize) -> Result<Setting<Self>> {
-        select(self.settings(), index)
+        crate::error::named("FriezeGroup::setting", || select(self.settings(), index))
     }
 
     /// The setting `query` selects: the one its symbol names, or the default where it names
@@ -234,7 +234,9 @@ impl FriezeGroup {
     ///
     /// [`Error::Parse`](crate::Error::Parse) for a symbol that names no setting of the group.
     pub fn setting_with(self, query: SettingQuery<'_, Self>) -> Result<Setting<Self>> {
-        super::setting_with(self, query)
+        crate::error::named("FriezeGroup::setting_with", || {
+            super::setting_with(self, query)
+        })
     }
 
     /// The number of the group in Vol. E, 1 to 7.

@@ -84,7 +84,9 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     ///
     /// As [`site_symmetry_with`](Self::site_symmetry_with).
     pub fn site_symmetry(&self, direction: Vector<f64, N>) -> Result<SiteSymmetry<Vector<f64, N>>> {
-        self.site_symmetry_with(direction, Tolerance::default())
+        crate::error::named("CartesianGroup::site_symmetry", || {
+            self.site_symmetry_with(direction, Tolerance::default())
+        })
     }
 
     /// The site symmetry of a Cartesian direction (any non-zero vector, a face normal): of the
@@ -107,9 +109,11 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         direction: Vector<f64, N>,
         tolerance: Tolerance<Directions>,
     ) -> Result<SiteSymmetry<Vector<f64, N>>> {
-        let v = unit_direction(direction)?;
-        self.check_direction_tolerance(tolerance)?;
-        Ok(self.site_of_unit(&v, tolerance))
+        crate::error::named("CartesianGroup::site_symmetry_with", || {
+            let v = unit_direction(direction)?;
+            self.check_direction_tolerance(tolerance)?;
+            Ok(self.site_of_unit(&v, tolerance))
+        })
     }
 
     fn site_of_unit(
@@ -159,7 +163,9 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     ///
     /// As [`orbit_with`](Self::orbit_with).
     pub fn orbit(&self, direction: Vector<f64, N>) -> Result<Vec<OrbitEntry<Vector<f64, N>>>> {
-        self.orbit_with(direction, Tolerance::default())
+        crate::error::named("CartesianGroup::orbit", || {
+            self.orbit_with(direction, Tolerance::default())
+        })
     }
 
     /// The orbit of a Cartesian direction: one image per left coset g·H of its site symmetry H
@@ -180,34 +186,36 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         direction: Vector<f64, N>,
         tolerance: Tolerance<Directions>,
     ) -> Result<Vec<OrbitEntry<Vector<f64, N>>>> {
-        let v = unit_direction(direction)?;
-        self.check_direction_tolerance(tolerance)?;
-        let site = self.site_of_unit(&v, tolerance);
-        let ops = self.exact_operations();
-        let product = |a: usize, b: usize| {
-            let m = ops[a].matrix().rounded_mul(ops[b].matrix());
-            let t = time_reversal_product(ops[a].time_reversal(), ops[b].time_reversal());
-            (0..ops.len())
-                .find(|&k| {
-                    ops[k].time_reversal() == t
-                        && ops[k].matrix().max_deviation(&m) < EXACT_GROUP_MATCH
+        crate::error::named("CartesianGroup::orbit_with", || {
+            let v = unit_direction(direction)?;
+            self.check_direction_tolerance(tolerance)?;
+            let site = self.site_of_unit(&v, tolerance);
+            let ops = self.exact_operations();
+            let product = |a: usize, b: usize| {
+                let m = ops[a].matrix().rounded_mul(ops[b].matrix());
+                let t = time_reversal_product(ops[a].time_reversal(), ops[b].time_reversal());
+                (0..ops.len())
+                    .find(|&k| {
+                        ops[k].time_reversal() == t
+                            && ops[k].matrix().max_deviation(&m) < EXACT_GROUP_MATCH
+                    })
+                    .expect("the group made exact is closed under products")
+            };
+            let Ok(cosets) = action::cosets(ops.len(), &site.operations, |a, b| {
+                Ok::<_, Infallible>(product(a, b))
+            });
+            Ok(cosets
+                .into_iter()
+                .map(|(representative, coset)| {
+                    let image = ops[representative].matrix().rounded_apply(&site.site);
+                    OrbitEntry {
+                        image: image
+                            .normalize()
+                            .expect("the image of a unit vector is not zero"),
+                        operations: coset,
+                    }
                 })
-                .expect("the group made exact is closed under products")
-        };
-        let Ok(cosets) = action::cosets(ops.len(), &site.operations, |a, b| {
-            Ok::<_, Infallible>(product(a, b))
-        });
-        Ok(cosets
-            .into_iter()
-            .map(|(representative, coset)| {
-                let image = ops[representative].matrix().rounded_apply(&site.site);
-                OrbitEntry {
-                    image: image
-                        .normalize()
-                        .expect("the image of a unit vector is not zero"),
-                    operations: coset,
-                }
-            })
-            .collect())
+                .collect())
+        })
     }
 }

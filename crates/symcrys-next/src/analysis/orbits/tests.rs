@@ -87,7 +87,7 @@ fn the_site_symmetry_is_decided_where_an_image_would_not_fit() {
     assert!(matches!(
         s.orbit(Uvw([i64::MAX, -1, 0])),
         Err(Error::Overflow {
-            operation: "site symmetry and orbit"
+            operation: "Setting::orbit"
         })
     ));
 }

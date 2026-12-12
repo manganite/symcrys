@@ -146,7 +146,9 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     ///
     /// As [`new_with`](Self::new_with).
     pub fn new(operations: &[CartesianOp<N, T>]) -> Result<Self> {
-        Self::new_with(operations, Tolerance::default())
+        crate::error::named("CartesianGroup::new", || {
+            Self::new_with(operations, Tolerance::default())
+        })
     }
 
     /// The group the operations generate, two matrices equal where no entry differs by the
@@ -174,50 +176,52 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         operations: &[CartesianOp<N, T>],
         tolerance: Tolerance<Operations>,
     ) -> Result<Self> {
-        for (index, op) in operations.iter().enumerate() {
-            check_orthogonal(op.matrix(), index, tolerance.value())?;
-        }
-        let closed = close(operations, tolerance.value())?;
-        // The list is the whole group, each operation once, where its closure is no larger and no
-        // two of its operations are equal within the tolerance.
-        let complete = closed.len() == operations.len()
-            && operations.iter().enumerate().all(|(i, a)| {
-                operations[i + 1..]
-                    .iter()
-                    .all(|b| !same_within(a, b, tolerance.value()))
-            });
-        let group = if complete { operations } else { &closed };
-        let ideal = idealise(operations, group, tolerance.value())?;
-        // How far each operation of the caller moves a unit vector from where its exact
-        // counterpart moves it.
-        let operator_deviation = operations
-            .iter()
-            .enumerate()
-            .map(|(i, op)| {
-                let exact = if complete {
-                    &ideal.operations[i]
-                } else {
-                    ideal
-                        .operations
+        crate::error::named("CartesianGroup::new_with", || {
+            for (index, op) in operations.iter().enumerate() {
+                check_orthogonal(op.matrix(), index, tolerance.value())?;
+            }
+            let closed = close(operations, tolerance.value())?;
+            // The list is the whole group, each operation once, where its closure is no larger and
+            // no two of its operations are equal within the tolerance.
+            let complete = closed.len() == operations.len()
+                && operations.iter().enumerate().all(|(i, a)| {
+                    operations[i + 1..]
                         .iter()
-                        .filter(|e| e.time_reversal() == op.time_reversal())
-                        .min_by(|a, b| {
-                            a.matrix()
-                                .max_deviation(op.matrix())
-                                .total_cmp(&b.matrix().max_deviation(op.matrix()))
-                        })
-                        .expect("every operation is near an element of its time reversal")
-                };
-                op.matrix().rounded_sub(exact.matrix()).operator_norm()
+                        .all(|b| !same_within(a, b, tolerance.value()))
+                });
+            let group = if complete { operations } else { &closed };
+            let ideal = idealise(operations, group, tolerance.value())?;
+            // How far each operation of the caller moves a unit vector from where its exact
+            // counterpart moves it.
+            let operator_deviation = operations
+                .iter()
+                .enumerate()
+                .map(|(i, op)| {
+                    let exact = if complete {
+                        &ideal.operations[i]
+                    } else {
+                        ideal
+                            .operations
+                            .iter()
+                            .filter(|e| e.time_reversal() == op.time_reversal())
+                            .min_by(|a, b| {
+                                a.matrix()
+                                    .max_deviation(op.matrix())
+                                    .total_cmp(&b.matrix().max_deviation(op.matrix()))
+                            })
+                            .expect("every operation is near an element of its time reversal")
+                    };
+                    op.matrix().rounded_sub(exact.matrix()).operator_norm()
+                })
+                .fold(0.0, f64::max);
+            Ok(Self {
+                operations: operations.into(),
+                exact: ideal.operations.into(),
+                deviation: ideal.deviation,
+                operator_deviation,
+                tolerance,
+                memo: Memo::new(),
             })
-            .fold(0.0, f64::max);
-        Ok(Self {
-            operations: operations.into(),
-            exact: ideal.operations.into(),
-            deviation: ideal.deviation,
-            operator_deviation,
-            tolerance,
-            memo: Memo::new(),
         })
     }
 
@@ -267,11 +271,13 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     /// [`Error::NotCrystallographic`](crate::Error::NotCrystallographic) for an operation that is
     /// no crystallographic point operation (a fivefold rotation).
     pub fn describe_operations(&self) -> Result<Vec<CartesianOperationDescription<N>>> {
-        self.operations
-            .iter()
-            .enumerate()
-            .map(|(i, op)| describe(op, i, self.tolerance))
-            .collect()
+        crate::error::named("CartesianGroup::describe_operations", || {
+            self.operations
+                .iter()
+                .enumerate()
+                .map(|(i, op)| describe(op, i, self.tolerance))
+                .collect()
+        })
     }
 
     /// Whether the group holds the inversion without time reversal.

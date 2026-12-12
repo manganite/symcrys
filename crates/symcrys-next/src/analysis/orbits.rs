@@ -489,7 +489,9 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     where
         K::Operation: family::Sites<K, X>,
     {
-        <K::Operation as family::Sites<K, X>>::site_symmetry_of(self, x)
+        crate::error::named("Setting::site_symmetry", || {
+            <K::Operation as family::Sites<K, X>>::site_symmetry_of(self, x)
+        })
     }
 
     /// The orbit of a site, exactly: one entry per left coset g·H of its site symmetry H, in the
@@ -512,7 +514,9 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     where
         K::Operation: family::Sites<K, X>,
     {
-        <K::Operation as family::Sites<K, X>>::orbit_of(self, x)
+        crate::error::named("Setting::orbit", || {
+            <K::Operation as family::Sites<K, X>>::orbit_of(self, x)
+        })
     }
 
     /// The site symmetry of a point in floating point within a
@@ -575,7 +579,9 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     where
         K::Operation: family::SitesWith<K, N>,
     {
-        <K::Operation as family::SitesWith<K, N>>::site_symmetry_with_of(self, x, tolerance)
+        crate::error::named("Setting::site_symmetry_with", || {
+            <K::Operation as family::SitesWith<K, N>>::site_symmetry_with_of(self, x, tolerance)
+        })
     }
 
     /// The orbit of a point in floating point within `tolerance`: of the point set onto its
@@ -594,7 +600,9 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     where
         K::Operation: family::SitesWith<K, N>,
     {
-        <K::Operation as family::SitesWith<K, N>>::orbit_with_of(self, x, tolerance)
+        crate::error::named("Setting::orbit_with", || {
+            <K::Operation as family::SitesWith<K, N>>::orbit_with_of(self, x, tolerance)
+        })
     }
 
     /// The Wyckoff position of a point, under a point group without time reversal or a group with
@@ -634,7 +642,9 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     where
         K::Operation: family::Located<K, X>,
     {
-        <K::Operation as family::Located<K, X>>::wyckoff_position_of(self, x)
+        crate::error::named("Setting::wyckoff_position", || {
+            <K::Operation as family::Located<K, X>>::wyckoff_position_of(self, x)
+        })
     }
 
     /// The Wyckoff position of a point in floating point within `tolerance`: the one it lies on, as
@@ -665,7 +675,11 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     where
         K::Operation: family::LocatedWith<K, N>,
     {
-        <K::Operation as family::LocatedWith<K, N>>::wyckoff_position_with_of(self, x, tolerance)
+        crate::error::named("Setting::wyckoff_position_with", || {
+            <K::Operation as family::LocatedWith<K, N>>::wyckoff_position_with_of(
+                self, x, tolerance,
+            )
+        })
     }
 
     /// The Wyckoff positions, positions of points ([`WyckoffPosition`](crate::WyckoffPosition)),
@@ -736,7 +750,9 @@ impl<const N: usize> PointGroupMap<N> {
     ///
     /// [`Error::ZeroVector`] for the zero vector; [`Error::Overflow`] for a component `i64::MIN`.
     pub fn site_symmetry<D: Direction<N>>(&self, direction: D) -> Result<SiteSymmetry<D>> {
-        site_symmetry(self.operations(), direction)
+        crate::error::named("PointGroupMap::site_symmetry", || {
+            site_symmetry(self.operations(), direction)
+        })
     }
 
     /// The orbit of a lattice direction or a face (an edge in the plane) in the group with
@@ -750,7 +766,9 @@ impl<const N: usize> PointGroupMap<N> {
     /// As [`site_symmetry`](Self::site_symmetry), and [`Error::Overflow`] where an image does not
     /// fit.
     pub fn orbit<D: Direction<N>>(&self, direction: D) -> Result<Vec<OrbitEntry<D>>> {
-        orbit(self.operations(), direction)
+        crate::error::named("PointGroupMap::orbit", || {
+            orbit(self.operations(), direction)
+        })
     }
 }
 

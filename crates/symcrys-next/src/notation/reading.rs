@@ -397,7 +397,9 @@ fn read_setting<K: ReadingFamily>(text: &str) -> Result<Setting<K>> {
                         "a symbol, and after a comma a qualifier of the family: {qualifiers}"
                     )
                     .into(),
-                    None => "the symbol of a setting, without a qualifier, which the family does not have".into(),
+                    None => {
+                        "the symbol of a setting without a qualifier: the family has none".into()
+                    }
                 },
             })?,
         ),
@@ -473,7 +475,7 @@ impl<K: family::ReadsSymbols> FromStr for Setting<K> {
     /// one no setting the symbol names meets; [`Error::Ambiguous`] for a symbol of several
     /// settings without the default.
     fn from_str(text: &str) -> Result<Self> {
-        K::setting_from_str(text)
+        crate::error::named("Setting::from_str", || K::setting_from_str(text))
     }
 }
 

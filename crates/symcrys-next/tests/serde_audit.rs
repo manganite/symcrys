@@ -338,9 +338,9 @@ fn indices_are_written_in_their_text_form_and_read_back_or_refused() {
     assert_eq!(round_trip(&hkil), json!("(1-100)"));
     let uvtw = Uvw([1, 0, 0]).to_uvtw().expect("in range");
     assert_eq!(round_trip(&uvtw), json!("[2-1-10]"));
-    refused::<Hkil>("i must be −(h + k)", json!("(1000)"));
-    refused::<Uvtw>("t must be −(u + v)", json!("[1000]"));
-    refused::<Hkil>("four indices", json!("(100)"));
+    refused::<Hkil>("the third index i is not −(h + k)", json!("(1000)"));
+    refused::<Uvtw>("the third index t is not −(u + v)", json!("[1000]"));
+    refused::<Hkil>("four Miller–Bravais indices of a face", json!("(100)"));
 }
 
 #[test]
@@ -463,7 +463,7 @@ fn tensors_are_read_back_or_refused() {
     ));
     let spec_json = serde_json::to_value(spec).expect("written");
     refused::<Tensor<3>>(
-        "Nⁿ components",
+        "the number of components is not Nⁿ",
         json!({"spec": spec_json, "components": [1.0, 2.0, 3.0]}),
     );
     for &class in CrystalClass::ALL {

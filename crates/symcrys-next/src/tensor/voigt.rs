@@ -86,8 +86,9 @@ fn layout(spec: TensorSpec) -> Result<(&'static [usize], Shape)> {
         ) => Ok((&[0, 2], Shape::SixBySix)),
         _ => Err(Error::InvalidInput {
             operation: "Voigt's notation",
-            reason: "it needs a symmetric index pair: rank 2 symmetric, rank 3 symmetric in one \
-                     pair or totally, rank 4 symmetric in both pairs or totally",
+            reason: "Voigt's notation does not contract the specification: it applies at rank 2 \
+                     symmetric, rank 3 symmetric in one pair or totally, rank 4 symmetric in both \
+                     pairs or totally; pass such a specification",
         }),
     }
 }
@@ -98,8 +99,8 @@ fn check_factors(pairs: &[usize], factors: &[VoigtFactor]) -> Result<()> {
     } else {
         Err(Error::InvalidInput {
             operation: "Voigt's notation",
-            reason: "give one factor per contracted index pair: one for rank 2 and 3, two for \
-                     rank 4",
+            reason: "the factors are not one per contracted index pair: pass one for rank 2 and \
+                     3, two for rank 4",
         })
     }
 }
@@ -152,38 +153,40 @@ impl Tensor<3> {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] for a specification without a symmetric index pair, or another
-    /// number of factors than contracted pairs; [`Error::OutOfRange`] for a component that the
-    /// factors take beyond `f64::MAX`.
+    /// [`Error::InvalidInput`] for a specification that Voigt's notation does not contract, or
+    /// another number of factors than contracted pairs; [`Error::OutOfRange`] for a component that
+    /// the factors take beyond `f64::MAX`.
     pub fn to_voigt(&self, factors: &[VoigtFactor]) -> Result<Voigt> {
-        let spec = self.spec();
-        let (pairs, shape) = layout(spec)?;
-        check_factors(pairs, factors)?;
-        let rank = spec.rank().value();
-        let mut matrix = [[0.0; 6]; 6];
-        for (flat, &x) in self.components().iter().enumerate() {
-            let (index, factor, canonical) = voigt_index(flat, rank, pairs, factors);
-            if !canonical {
-                continue;
+        crate::error::named("Tensor::to_voigt", || {
+            let spec = self.spec();
+            let (pairs, shape) = layout(spec)?;
+            check_factors(pairs, factors)?;
+            let rank = spec.rank().value();
+            let mut matrix = [[0.0; 6]; 6];
+            for (flat, &x) in self.components().iter().enumerate() {
+                let (index, factor, canonical) = voigt_index(flat, rank, pairs, factors);
+                if !canonical {
+                    continue;
+                }
+                let value = factor * x + 0.0;
+                if !value.is_finite() {
+                    return Err(Error::OutOfRange {
+                        operation: "Tensor::to_voigt",
+                    });
+                }
+                match shape {
+                    Shape::Vector => matrix[0][index[0]] = value,
+                    _ => matrix[index[0]][index[1]] = value,
+                }
             }
-            let value = factor * x + 0.0;
-            if !value.is_finite() {
-                return Err(Error::OutOfRange {
-                    operation: "Voigt's notation",
-                });
-            }
-            match shape {
-                Shape::Vector => matrix[0][index[0]] = value,
-                _ => matrix[index[0]][index[1]] = value,
-            }
-        }
-        Ok(match shape {
-            Shape::Vector => Voigt::Vector(matrix[0]),
-            Shape::ThreeBySix => Voigt::ThreeBySix([matrix[0], matrix[1], matrix[2]]),
-            Shape::SixByThree => Voigt::SixByThree(std::array::from_fn(|a| {
-                [matrix[a][0], matrix[a][1], matrix[a][2]]
-            })),
-            Shape::SixBySix => Voigt::SixBySix(matrix),
+            Ok(match shape {
+                Shape::Vector => Voigt::Vector(matrix[0]),
+                Shape::ThreeBySix => Voigt::ThreeBySix([matrix[0], matrix[1], matrix[2]]),
+                Shape::SixByThree => Voigt::SixByThree(std::array::from_fn(|a| {
+                    [matrix[a][0], matrix[a][1], matrix[a][2]]
+                })),
+                Shape::SixBySix => Voigt::SixBySix(matrix),
+            })
         })
     }
 
@@ -194,7 +197,9 @@ impl Tensor<3> {
     ///
     /// As [`from_voigt_with`](Self::from_voigt_with).
     pub fn from_voigt(spec: TensorSpec, voigt: &Voigt, factors: &[VoigtFactor]) -> Result<Self> {
-        Self::from_voigt_with(spec, voigt, factors, Tolerance::default())
+        crate::error::named("Tensor::from_voigt", || {
+            Self::from_voigt_with(spec, voigt, factors, Tolerance::default())
+        })
     }
 
     /// The tensor of a Voigt array ([`to_voigt`](Self::to_voigt) in reverse): each component is
@@ -205,51 +210,53 @@ impl Tensor<3> {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] for a specification without a symmetric index pair, another number
-    /// of factors than contracted pairs, or a Voigt array of another shape than the specification
-    /// gives; [`Error::NotFinite`] for an entry that is not finite; [`Error::OutOfRange`] for a
-    /// component that is not zero and underflows to zero; [`Error::NotIndexSymmetric`] for a
-    /// Voigt array that is no tensor of the specification.
+    /// [`Error::InvalidInput`] for a specification that Voigt's notation does not contract, another
+    /// number of factors than contracted pairs, or a Voigt array of another shape than the
+    /// specification gives; [`Error::NotFinite`] for an entry that is not finite;
+    /// [`Error::OutOfRange`] for a component that is not zero and underflows to zero;
+    /// [`Error::NotIndexSymmetric`] for a Voigt array that is no tensor of the specification.
     pub fn from_voigt_with(
         spec: TensorSpec,
         voigt: &Voigt,
         factors: &[VoigtFactor],
         tolerance: Tolerance<IndexSymmetry>,
     ) -> Result<Self> {
-        let operation = "Voigt's notation";
-        let (pairs, shape) = layout(spec)?;
-        check_factors(pairs, factors)?;
-        let entry: Box<dyn Fn([usize; 2]) -> f64> = match (shape, voigt) {
-            (Shape::Vector, Voigt::Vector(v)) => Box::new(move |i| v[i[0]]),
-            (Shape::ThreeBySix, Voigt::ThreeBySix(v)) => Box::new(move |i| v[i[0]][i[1]]),
-            (Shape::SixByThree, Voigt::SixByThree(v)) => Box::new(move |i| v[i[0]][i[1]]),
-            (Shape::SixBySix, Voigt::SixBySix(v)) => Box::new(move |i| v[i[0]][i[1]]),
-            _ => {
-                return Err(Error::InvalidInput {
-                    operation,
-                    reason: "the Voigt array has another shape than the specification gives: 6 \
-                             for rank 2, 3 × 6 or 6 × 3 for rank 3 (symmetric in the last or the \
-                             first pair), 6 × 6 for rank 4",
-                });
+        crate::error::named("Tensor::from_voigt_with", || {
+            let operation = "Tensor::from_voigt_with";
+            let (pairs, shape) = layout(spec)?;
+            check_factors(pairs, factors)?;
+            let entry: Box<dyn Fn([usize; 2]) -> f64> = match (shape, voigt) {
+                (Shape::Vector, Voigt::Vector(v)) => Box::new(move |i| v[i[0]]),
+                (Shape::ThreeBySix, Voigt::ThreeBySix(v)) => Box::new(move |i| v[i[0]][i[1]]),
+                (Shape::SixByThree, Voigt::SixByThree(v)) => Box::new(move |i| v[i[0]][i[1]]),
+                (Shape::SixBySix, Voigt::SixBySix(v)) => Box::new(move |i| v[i[0]][i[1]]),
+                _ => {
+                    return Err(Error::InvalidInput {
+                        operation,
+                        reason: "the shape of the Voigt array is not that of the specification: \
+                                 pass 6 entries for rank 2, 3 × 6 or 6 × 3 for rank 3 (symmetric \
+                                 in the last or the first pair), 6 × 6 for rank 4",
+                    });
+                }
+            };
+            let rank = spec.rank().value();
+            let dim = component_count::<3>(rank);
+            let mut components = Vec::with_capacity(dim);
+            for flat in 0..dim {
+                let (index, factor, _) = voigt_index(flat, rank, pairs, factors);
+                let v = entry(index);
+                if !v.is_finite() {
+                    return Err(Error::NotFinite { operation });
+                }
+                let x = v / factor + 0.0;
+                if v != 0.0 && x == 0.0 {
+                    return Err(Error::OutOfRange { operation });
+                }
+                components.push(x);
             }
-        };
-        let rank = spec.rank().value();
-        let dim = component_count::<3>(rank);
-        let mut components = Vec::with_capacity(dim);
-        for flat in 0..dim {
-            let (index, factor, _) = voigt_index(flat, rank, pairs, factors);
-            let v = entry(index);
-            if !v.is_finite() {
-                return Err(Error::NotFinite { operation });
-            }
-            let x = v / factor + 0.0;
-            if v != 0.0 && x == 0.0 {
-                return Err(Error::OutOfRange { operation });
-            }
-            components.push(x);
-        }
-        check_index_symmetry::<3>(spec, &components, tolerance)?;
-        Ok(Self::unchecked(spec, components.into_boxed_slice()))
+            check_index_symmetry::<3>(spec, &components, tolerance)?;
+            Ok(Self::unchecked(spec, components.into_boxed_slice()))
+        })
     }
 }
 

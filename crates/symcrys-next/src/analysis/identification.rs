@@ -118,7 +118,7 @@ impl<K: PointGroupKey, const N: usize> Identified<K, N> {
     }
 }
 
-const OPERATION: &str = "space group of a caller's operations";
+const OPERATION: &str = "identification of a group with translations";
 
 /// The operations of a group of the catalogue have small entries, and so have the changes of
 /// basis that are tried.
@@ -172,26 +172,28 @@ where
     ///
     /// Where the linear parts are no group of the family, a fault of the crate.
     pub fn point_group(&self) -> Result<Identified<<NonMagnetic as PointGroups<N>>::Key, N>> {
-        let key = self.point_group_key();
-        let map = self.point_group_map();
-        let linear = map.operations();
-        let default = Operations::settings_of(key)[0];
-        let (q, correspondence) = smallest_cell(
-            default.operations(),
-            Operations::generators_of(default),
-            linear,
-        )?;
-        let change = CoordinateChange::from_linear(q.inverse()?)?;
-        let matrices: Vec<Matrix<i64, N>> = linear.iter().map(|op| *op.linear_part()).collect();
-        let setting = Operations::settings_of(key)
-            .iter()
-            .copied()
-            .find(|&s| same_set(s.operations().iter().map(PointOp::linear_part), &matrices));
-        Ok(Identified {
-            key,
-            setting,
-            change,
-            correspondence,
+        crate::error::named("AffineGroup::point_group", || {
+            let key = self.point_group_key();
+            let map = self.point_group_map();
+            let linear = map.operations();
+            let default = Operations::settings_of(key)[0];
+            let (q, correspondence) = smallest_cell(
+                default.operations(),
+                Operations::generators_of(default),
+                linear,
+            )?;
+            let change = CoordinateChange::from_linear(q.inverse()?)?;
+            let matrices: Vec<Matrix<i64, N>> = linear.iter().map(|op| *op.linear_part()).collect();
+            let setting = Operations::settings_of(key)
+                .iter()
+                .copied()
+                .find(|&s| same_set(s.operations().iter().map(PointOp::linear_part), &matrices));
+            Ok(Identified {
+                key,
+                setting,
+                change,
+                correspondence,
+            })
         })
     }
 
@@ -263,79 +265,83 @@ where
     /// whose normalisers have as matrices of determinant 1 only ±I and the quarter turns; the
     /// changes of the list are closed under these, multiplied from the left.
     pub fn space_group(&self) -> Result<AffineIdentified<<NonMagnetic as SpaceGroups<N>>::Key, N>> {
-        let point = self.point_group_key();
-        let linear: Vec<Matrix<i64, N>> = self
-            .point_group_map()
-            .operations()
-            .iter()
-            .map(|op| *op.linear_part())
-            .collect();
-        let pure: Vec<usize> = (0..self.reduced_operations().len())
-            .filter(|&i| {
-                let e = &self.reduced_operations()[i];
-                *e.linear_part() == Matrix::identity() && *e.translation_part() != Vector::zero()
-            })
-            .collect();
-        let changes = changes_of_basis::<N>();
-        // For each change that carries the linear parts of a group of the point group, the first
-        // translation it carries onto no centring translation of the group; the latest of these.
-        let mut admitted = false;
-        let mut latest: Option<usize> = None;
-        let mut lattice = false;
-        for &key in <<NonMagnetic as SpaceGroups<N>>::Key as CatalogueKey>::ALL {
-            let setting = Operations::settings_of(key)[0];
-            if setting.point_group().key() != point {
-                continue;
-            }
-            let own: Vec<Matrix<i64, N>> = setting
+        crate::error::named("AffineGroup::space_group", || {
+            let point = self.point_group_key();
+            let linear: Vec<Matrix<i64, N>> = self
                 .point_group_map()
                 .operations()
                 .iter()
                 .map(|op| *op.linear_part())
                 .collect();
-            for change in &changes {
-                if !carries_linear_parts(&own, change, &linear) {
+            let pure: Vec<usize> = (0..self.reduced_operations().len())
+                .filter(|&i| {
+                    let e = &self.reduced_operations()[i];
+                    *e.linear_part() == Matrix::identity()
+                        && *e.translation_part() != Vector::zero()
+                })
+                .collect();
+            let changes = changes_of_basis::<N>();
+            // For each change that carries the linear parts of a group of the point group, the
+            // first translation it carries onto no centring translation of the group; the latest of
+            // these.
+            let mut admitted = false;
+            let mut latest: Option<usize> = None;
+            let mut lattice = false;
+            for &key in <<NonMagnetic as SpaceGroups<N>>::Key as CatalogueKey>::ALL {
+                let setting = Operations::settings_of(key)[0];
+                if setting.point_group().key() != point {
                     continue;
                 }
-                admitted = true;
-                let carried = self.centring_carried(setting.centring(), &change.0, &pure)?;
-                if let Some(at) = carried.iter().position(|k| !k) {
-                    latest = latest.max(Some(at));
-                    continue;
-                }
-                if carried.len() != setting.centring().len() {
-                    continue;
-                }
-                lattice = true;
-                if let Some((found, correspondence)) =
-                    self.carried(setting.operations(), setting.generators(), change)?
-                {
-                    let identity = found == CoordinateChange::identity();
-                    return Ok(AffineIdentified {
-                        key,
-                        setting: identity.then_some(setting),
-                        change: found,
-                        correspondence,
-                    });
+                let own: Vec<Matrix<i64, N>> = setting
+                    .point_group_map()
+                    .operations()
+                    .iter()
+                    .map(|op| *op.linear_part())
+                    .collect();
+                for change in &changes {
+                    if !carries_linear_parts(&own, change, &linear) {
+                        continue;
+                    }
+                    admitted = true;
+                    let carried = self.centring_carried(setting.centring(), &change.0, &pure)?;
+                    if let Some(at) = carried.iter().position(|k| !k) {
+                        latest = latest.max(Some(at));
+                        continue;
+                    }
+                    if carried.len() != setting.centring().len() {
+                        continue;
+                    }
+                    lattice = true;
+                    if let Some((found, correspondence)) =
+                        self.carried(setting.operations(), setting.generators(), change)?
+                    {
+                        let identity = found == CoordinateChange::identity();
+                        return Ok(AffineIdentified {
+                            key,
+                            setting: identity.then_some(setting),
+                            change: found,
+                            correspondence,
+                        });
+                    }
                 }
             }
-        }
-        if !admitted {
-            return Err(Error::NotConventional(ConventionalDefect::LinearParts));
-        }
-        if !lattice {
-            let at = latest.expect(
-                "a group of each point group has no centring, so that it carries no translation \
-                 besides the lattice",
+            if !admitted {
+                return Err(Error::NotConventional(ConventionalDefect::LinearParts));
+            }
+            if !lattice {
+                let at = latest.expect(
+                    "a group of each point group has no centring, so that it carries no \
+                     translation besides the lattice",
+                );
+                return Err(Error::NotConventional(ConventionalDefect::Translation {
+                    index: pure[at],
+                }));
+            }
+            panic!(
+                "every group of the family in a conventional cell is a group of the catalogue with \
+                 another origin or in another orientation of the cell"
             );
-            return Err(Error::NotConventional(ConventionalDefect::Translation {
-                index: pure[at],
-            }));
-        }
-        panic!(
-            "every group of the family in a conventional cell is a group of the catalogue with \
-             another origin or in another orientation of the cell"
-        );
+        })
     }
 }
 

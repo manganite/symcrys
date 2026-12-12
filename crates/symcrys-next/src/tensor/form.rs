@@ -730,7 +730,9 @@ impl<const N: usize> CartesianGroup<N, NonMagnetic> {
     /// have dimensions: a component independent of those before it by no more than the
     /// deviation allows; the refusal is kept with the group too.
     pub fn tensor_form(&self, spec: TensorSpec) -> Result<&TensorForm> {
-        kept_form(self, spec, false, spec.ordinal())
+        crate::error::named("CartesianGroup::tensor_form", || {
+            kept_form(self, spec, false, spec.ordinal())
+        })
     }
 }
 
@@ -763,8 +765,10 @@ impl<const N: usize> CartesianGroup<N, Magnetic> {
     /// [`Error::FormUnresolved`] where the parameters are not as many as the invariant tensors
     /// have dimensions; the refusal is kept with the group too.
     pub fn tensor_form(&self, spec: MagneticTensorSpec) -> Result<&TensorForm> {
-        let odd = spec.time_parity() == TimeParity::Odd;
-        kept_form(self, spec.spec(), odd, spec.ordinal())
+        crate::error::named("CartesianGroup::tensor_form", || {
+            let odd = spec.time_parity() == TimeParity::Odd;
+            kept_form(self, spec.spec(), odd, spec.ordinal())
+        })
     }
 }
 

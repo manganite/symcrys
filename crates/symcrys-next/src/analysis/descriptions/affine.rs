@@ -314,7 +314,7 @@ impl<const N: usize> AffineOp<N> {
     /// result does not fit: the intrinsic translation, a direction or a point of the location, the
     /// inversion point, the normal or axis of the linear part. Every value on the way is exact.
     pub fn describe(&self) -> Result<AffineOperationDescription<N>> {
-        describe_affine(self)
+        crate::error::named("AffineOp::describe", || describe_affine(self))
     }
 }
 
@@ -327,10 +327,12 @@ impl<const N: usize> AffineGroup<N> {
     ///
     /// As [`AffineOp::describe`].
     pub fn describe_operations(&self) -> Result<Vec<AffineOperationDescription<N>>> {
-        self.reduced_operations()
-            .iter()
-            .map(AffineOp::describe)
-            .collect()
+        crate::error::named("AffineGroup::describe_operations", || {
+            self.reduced_operations()
+                .iter()
+                .map(AffineOp::describe)
+                .collect()
+        })
     }
 }
 

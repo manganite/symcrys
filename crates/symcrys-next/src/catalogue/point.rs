@@ -371,9 +371,15 @@ impl sealed::Choice<CrystalClass> for AxesChoice {
         if self.axes.is_some()
             && !matches!(system, CrystalSystem::Trigonal | CrystalSystem::Hexagonal)
         {
-            Some("axes apply to the trigonal and hexagonal groups")
+            Some(
+                "the choice of axes exists for the trigonal and hexagonal groups only: leave it \
+                 out for this group",
+            )
         } else if self.unique_axis.is_some() && system != CrystalSystem::Monoclinic {
-            Some("a unique axis applies to the monoclinic groups")
+            Some(
+                "the choice of a unique axis exists for the monoclinic groups only: leave it out \
+                 for this group",
+            )
         } else {
             None
         }
@@ -543,7 +549,7 @@ impl CrystalClass {
     /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) where the class has no setting of
     /// that index.
     pub fn setting(self, index: usize) -> Result<Setting<Self>> {
-        select(self.settings(), index)
+        crate::error::named("CrystalClass::setting", || select(self.settings(), index))
     }
 
     /// The setting `query` selects: of the settings its symbol names (every setting where it has
@@ -556,7 +562,9 @@ impl CrystalClass {
     /// of the class has; [`Error::Parse`](crate::Error::Parse) for a symbol that names no setting
     /// of the class, or none with the axes and unique axis of the query.
     pub fn setting_with(self, query: SettingQuery<'_, Self>) -> Result<Setting<Self>> {
-        super::setting_with(self, query)
+        crate::error::named("CrystalClass::setting_with", || {
+            super::setting_with(self, query)
+        })
     }
 
     /// The number of operations.

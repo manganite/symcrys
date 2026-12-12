@@ -16,14 +16,17 @@ pub type Result<T> = std::result::Result<T, Error>;
 /// Why an operation was refused.
 ///
 /// Each variant names what went wrong and carries the data a caller needs to react to it; the
-/// [`Display`](fmt::Display) form is a sentence for people.
+/// [`Display`](fmt::Display) form is a sentence for people. A variant with an `operation` names
+/// the public method the caller called, as its path, whatever that method calls inside; a method
+/// of [`SymOp`](crate::SymOp) defined for every operation is named `SymOp::…` also where it is
+/// called through [`PointOp`](crate::PointOp) or [`AffineOp`](crate::AffineOp).
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum Error {
     /// An exact result, or a value on the way to it, does not fit the integers of the crate
     /// (magnitude below 2⁶³).
     Overflow {
-        /// The operation whose result does not fit.
+        /// The method the caller called, as its path (`Matrix::checked_mul`).
         operation: &'static str,
     },
     /// A matrix without inverse where one is needed: its determinant is zero, or, for an integral
@@ -31,30 +34,30 @@ pub enum Error {
     /// of the edge lengths is at most
     /// [`FLAT_CELL_RATIO`](crate::tolerances::FLAT_CELL_RATIO).
     Singular {
-        /// The operation that needs the inverse.
+        /// The method the caller called, as its path (`Matrix::inverse`).
         operation: &'static str,
     },
     /// A number that is not finite (`inf` or `NaN`) where a finite one is needed.
     NotFinite {
-        /// The operation that reads the number.
+        /// The method the caller called, as its path (`Lattice::new`).
         operation: &'static str,
     },
     /// A floating-point result beyond the range of `f64`: above `f64::MAX` in magnitude, or a
     /// non-zero value that would underflow to zero.
     OutOfRange {
-        /// The operation whose result is out of range.
+        /// The method the caller called, as its path (`Lattice::metric`).
         operation: &'static str,
     },
     /// The zero vector where a direction is needed.
     ZeroVector {
-        /// The operation that needs a direction.
+        /// The method the caller called, as its path (`Hkl::zone_axis`).
         operation: &'static str,
     },
     /// Input outside the domain of an operation, for the reason given.
     InvalidInput {
-        /// The operation that refuses the input.
+        /// The method the caller called, as its path (`Hkil::new`).
         operation: &'static str,
-        /// What is wrong with it.
+        /// What is wrong with the input, and how to pass it.
         reason: &'static str,
     },
     /// A linear part of an operation in the lattice basis whose determinant is not `1` or `-1`, so
@@ -107,7 +110,7 @@ pub enum Error {
     },
     /// A division by zero.
     DivisionByZero {
-        /// The operation that divides.
+        /// The method the caller called, as its path (`Rational::checked_div`).
         operation: &'static str,
     },
     /// Text that does not have the expected form.
@@ -358,6 +361,28 @@ pub enum GroupDefect {
     },
 }
 
+impl Error {
+    /// The error with `operation` as the name of its operation, where its kind names one.
+    fn in_operation(self, operation: &'static str) -> Self {
+        match self {
+            Self::Overflow { .. } => Self::Overflow { operation },
+            Self::Singular { .. } => Self::Singular { operation },
+            Self::NotFinite { .. } => Self::NotFinite { operation },
+            Self::OutOfRange { .. } => Self::OutOfRange { operation },
+            Self::ZeroVector { .. } => Self::ZeroVector { operation },
+            Self::InvalidInput { reason, .. } => Self::InvalidInput { operation, reason },
+            Self::DivisionByZero { .. } => Self::DivisionByZero { operation },
+            other => other,
+        }
+    }
+}
+
+/// The result of `body`, run by the public method `operation`: an error that leaves it names
+/// that method, whatever it calls inside, so that a caller reads the method it called.
+pub(crate) fn named<T>(operation: &'static str, body: impl FnOnce() -> Result<T>) -> Result<T> {
+    body().map_err(|e| e.in_operation(operation))
+}
+
 impl fmt::Display for Error {
     // One sentence per variant: the match grows with the variants.
     #[allow(clippy::too_many_lines)]
@@ -594,47 +619,50 @@ mod tests {
         vec![
             (
                 Error::Overflow {
-                    operation: "rational addition",
+                    operation: "Rational::checked_add",
                 },
-                "rational addition: an exact value, the result or one on the way to it, has an \
+                "Rational::checked_add: an exact value, the result or one on the way to it, has an \
                  integer, numerator or denominator of magnitude 2⁶³ or more, beyond the numbers of \
                  the crate: pass input whose exact result fits",
             ),
             (
                 Error::Singular {
-                    operation: "inverse",
+                    operation: "Matrix::inverse",
                 },
-                "inverse: the matrix has no inverse of the kind needed: its determinant is 0, or, \
-                 for an inverse of integers, not 1 or -1, or, for a basis, its volume (in the \
-                 plane its area) is at most 1e-6 of the product of its edge lengths \
+                "Matrix::inverse: the matrix has no inverse of the kind needed: its determinant is \
+                 0, or, for an inverse of integers, not 1 or -1, or, for a basis, its volume (in \
+                 the plane its area) is at most 1e-6 of the product of its edge lengths \
                  (`tolerances::FLAT_CELL_RATIO`: its angles lie within about 10⁻⁴° of a degenerate \
                  cell, far from any crystal); pass a matrix with such an inverse",
             ),
             (
                 Error::NotFinite {
-                    operation: "lattice",
+                    operation: "Lattice::new",
                 },
-                "lattice: a number of the input is not finite (infinite or NaN): pass finite \
+                "Lattice::new: a number of the input is not finite (infinite or NaN): pass finite \
                  numbers",
             ),
             (
-                Error::OutOfRange { operation: "point" },
-                "point: the result lies beyond the range of f64: its magnitude is above f64::MAX, \
-                 or it is not zero and rounds to zero; pass input whose result lies in that range",
+                Error::OutOfRange {
+                    operation: "Lattice::metric",
+                },
+                "Lattice::metric: the result lies beyond the range of f64: its magnitude is above \
+                 f64::MAX, or it is not zero and rounds to zero; pass input whose result lies in \
+                 that range",
             ),
             (
                 Error::ZeroVector {
-                    operation: "zone axis",
+                    operation: "Hkl::zone_axis",
                 },
-                "zone axis: the zero vector is given where a direction is needed: pass a vector \
-                 that is not zero",
+                "Hkl::zone_axis: the zero vector is given where a direction is needed: pass a \
+                 vector that is not zero",
             ),
             (
                 Error::InvalidInput {
-                    operation: "cell choice",
-                    reason: "a cell choice is 1, 2 or 3",
+                    operation: "CellChoice::try_from",
+                    reason: "the number is no cell choice: pass 1, 2 or 3",
                 },
-                "cell choice: a cell choice is 1, 2 or 3",
+                "CellChoice::try_from: the number is no cell choice: pass 1, 2 or 3",
             ),
             (
                 Error::NotUnimodular {
@@ -696,9 +724,9 @@ mod tests {
             ),
             (
                 Error::DivisionByZero {
-                    operation: "rational division",
+                    operation: "Rational::checked_div",
                 },
-                "rational division: the divisor is zero: pass a divisor that is not zero",
+                "Rational::checked_div: the divisor is zero: pass a divisor that is not zero",
             ),
             (
                 Error::Parse {

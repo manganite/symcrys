@@ -120,7 +120,7 @@ impl FromStr for CrystalClass {
     /// same group in Hermann–Mauguin; [`Error::Ambiguous`] for a symbol of several classes, which
     /// no symbol of the crate is.
     fn from_str(text: &str) -> Result<Self> {
-        read_group(text)
+        crate::error::named("CrystalClass::from_str", || read_group(text))
     }
 }
 

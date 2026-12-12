@@ -44,12 +44,14 @@ impl FromStr for CrystalFormType {
     ///
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
-        kind_of_key(
-            text,
-            Self::ALL,
-            Self::key,
-            "the key of a kind of crystal form, such as tetragonal-prism",
-        )
+        crate::error::named("CrystalFormType::from_str", || {
+            kind_of_key(
+                text,
+                Self::ALL,
+                Self::key,
+                "the key of a kind of crystal form, such as tetragonal-prism",
+            )
+        })
     }
 }
 
@@ -70,12 +72,14 @@ impl FromStr for PlaneCrystalFormType {
     ///
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
-        kind_of_key(
-            text,
-            Self::ALL,
-            Self::key,
-            "the key of a kind of edge form, such as pair-of-parallel-edges",
-        )
+        crate::error::named("PlaneCrystalFormType::from_str", || {
+            kind_of_key(
+                text,
+                Self::ALL,
+                Self::key,
+                "the key of a kind of edge form, such as pair-of-parallel-edges",
+            )
+        })
     }
 }
 
@@ -96,12 +100,14 @@ impl FromStr for LineCrystalFormType {
     ///
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
-        kind_of_key(
-            text,
-            Self::ALL,
-            Self::key,
-            "the key of a kind of crystal form of a line, pedion or pinacoid",
-        )
+        crate::error::named("LineCrystalFormType::from_str", || {
+            kind_of_key(
+                text,
+                Self::ALL,
+                Self::key,
+                "the key of a kind of crystal form of the line: pedion or pinacoid",
+            )
+        })
     }
 }
 
@@ -126,15 +132,17 @@ impl FromStr for Eigensymmetry {
     ///
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
-        let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
-        match compact.as_str() {
-            "∞m" => Ok(Self::Cone),
-            "∞/mm" => Ok(Self::Cylinder),
-            _ => compact.parse().map(Self::Class).map_err(|_| Error::Parse {
-                input: text.to_string(),
-                expected: "∞m, ∞/mm or the symbol of a crystal class".into(),
-            }),
-        }
+        crate::error::named("Eigensymmetry::from_str", || {
+            let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+            match compact.as_str() {
+                "∞m" => Ok(Self::Cone),
+                "∞/mm" => Ok(Self::Cylinder),
+                _ => compact.parse().map(Self::Class).map_err(|_| Error::Parse {
+                    input: text.to_string(),
+                    expected: "an eigensymmetry: ∞m, ∞/mm or the symbol of a crystal class".into(),
+                }),
+            }
+        })
     }
 }
 
@@ -157,15 +165,17 @@ impl FromStr for HhlCondition {
     ///
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
-        let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
-        match compact.as_str() {
-            "|h|<|l|" => Ok(Self::HSmaller),
-            "|h|>|l|" => Ok(Self::HLarger),
-            _ => Err(Error::Parse {
-                input: text.to_string(),
-                expected: "|h|<|l| or |h|>|l|".into(),
-            }),
-        }
+        crate::error::named("HhlCondition::from_str", || {
+            let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+            match compact.as_str() {
+                "|h|<|l|" => Ok(Self::HSmaller),
+                "|h|>|l|" => Ok(Self::HLarger),
+                _ => Err(Error::Parse {
+                    input: text.to_string(),
+                    expected: "a condition on the indices of (hhl): |h|<|l| or |h|>|l|".into(),
+                }),
+            }
+        })
     }
 }
 

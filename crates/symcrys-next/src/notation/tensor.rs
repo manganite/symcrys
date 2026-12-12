@@ -9,6 +9,15 @@ use crate::tensor::{
     IntrinsicSymmetry, MagneticTensorProperty, TensorKind, TensorProperty, TimeParity,
 };
 
+/// `what` followed by the names it may be: `a kind of tensor: polar or axial`.
+fn one_of(what: &str, names: &[&str]) -> String {
+    match names {
+        [] => what.to_string(),
+        [one] => format!("{what}: {one}"),
+        [rest @ .., last] => format!("{what}: {} or {last}", rest.join(", ")),
+    }
+}
+
 /// Names and values of a small enum, as text both ways.
 macro_rules! names {
     ($t:ty, $what:literal, [$($v:path => $name:literal),* $(,)?]) => {
@@ -32,7 +41,7 @@ macro_rules! names {
                     $($name => Ok($v),)*
                     _ => Err(Error::Parse {
                         input: text.to_string(),
-                        expected: concat!($what, ": ", $($name, " "),*).trim_end().into(),
+                        expected: one_of($what, &[$($name),*]).into(),
                     }),
                 }
             }
@@ -40,8 +49,8 @@ macro_rules! names {
     };
 }
 
-names!(TensorKind, "polar or axial", [TensorKind::Polar => "polar", TensorKind::Axial => "axial"]);
-names!(TimeParity, "even or odd", [TimeParity::Even => "even", TimeParity::Odd => "odd"]);
+names!(TensorKind, "a kind of tensor", [TensorKind::Polar => "polar", TensorKind::Axial => "axial"]);
+names!(TimeParity, "a parity under time reversal", [TimeParity::Even => "even", TimeParity::Odd => "odd"]);
 names!(IntrinsicSymmetry, "an index symmetry", [
     IntrinsicSymmetry::General => "none",
     IntrinsicSymmetry::SymmetricFirstPair => "symmetric-first-pair",
@@ -108,7 +117,8 @@ mod tests {
                 .split_once(": ")
                 .expect("a description, then the names")
                 .1
-                .split(' ')
+                .split(", ")
+                .flat_map(|part| part.split(" or "))
                 .map(str::to_string)
                 .collect(),
             other => panic!("not a parse error: {:?}", other.err()),

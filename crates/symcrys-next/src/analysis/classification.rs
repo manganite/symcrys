@@ -23,8 +23,9 @@ const OPERATION: &str = "point operation";
 pub(crate) fn not_crystallographic() -> Error {
     Error::InvalidInput {
         operation: OPERATION,
-        reason: "the matrix is no operation of a crystallographic point group: a rotation of \
-                 order 1, 2, 3, 4 or 6, or one after the inversion or a reflection",
+        reason: "the matrix is no operation of a crystallographic point group, which is a \
+                 rotation of order 1, 2, 3, 4 or 6 or the product of one with a reflection: pass \
+                 such a matrix",
     }
 }
 

@@ -138,26 +138,27 @@ impl<const N: usize> FromStr for OperationDescription<N> {
     /// plane, `-1` on a line), or an axis in another form (`2_002`, `4+_00-1` for `4-_001`,
     /// `m_20`, `m_-1`).
     fn from_str(text: &str) -> Result<Self> {
-        let text = text.trim();
-        let error = || Error::Parse {
-            input: text.to_string(),
-            expected: format!(
-                "a Seitz symbol of a point operation of dimension {N}, such as 1, -1', 2_001, \
-                 m_1-10, 3+_111 or -4-_001 in space, 1, 2, 4+ or m_1-1 in the plane and 1 or m_1 \
-                 on a line"
-            )
-            .into(),
-        };
-        let d: Self = seitz_parts(text, &error)?;
-        let positive = |a: Uvw<N>| {
-            a.0.iter().any(|&x| x > 0)
-                && crate::lattice::indices::reduce_indices(a.0).is_ok_and(|r| r == a.0)
-        };
-        let signature = (d.kind, d.n, d.axis.is_some(), d.sense.is_some());
-        if !signatures::<N>().contains(&signature) || !d.axis.is_none_or(positive) {
-            return Err(error());
-        }
-        Ok(d)
+        crate::error::named("OperationDescription::from_str", || {
+            let text = text.trim();
+            let error = || Error::Parse {
+                input: text.to_string(),
+                expected: format!(
+                    "a Seitz symbol of a point operation of dimension {N}, such as 1, 1' or m_1{}",
+                    "0".repeat(N.saturating_sub(1))
+                )
+                .into(),
+            };
+            let d: Self = seitz_parts(text, &error)?;
+            let positive = |a: Uvw<N>| {
+                a.0.iter().any(|&x| x > 0)
+                    && crate::lattice::indices::reduce_indices(a.0).is_ok_and(|r| r == a.0)
+            };
+            let signature = (d.kind, d.n, d.axis.is_some(), d.sense.is_some());
+            if !signatures::<N>().contains(&signature) || !d.axis.is_none_or(positive) {
+                return Err(error());
+            }
+            Ok(d)
+        })
     }
 }
 
