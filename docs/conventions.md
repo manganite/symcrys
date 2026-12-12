@@ -86,29 +86,32 @@ ITA means Vol. A, 6th edition (2016), unless the 5th edition (2006) is named.
   its key and also by its short symbol with the `1` that fixes the orientation, as the rule above
   gives it to the other settings with hexagonal axes (`-3m'1` beside `-3m'`, as `-31m'` of the
   second setting and `-3m1` of the class), a rule of the crate.
-- **Spellings read**, a rule of the crate: the characters with which print and typesetting write
-  a symbol, and the characters Unicode makes canonically equivalent to them; no others. The
-  overbar, written `-` before its digit, is also read as a minus sign `−` (U+2212) or a hyphen
-  `‐`, `‑` (U+2010, U+2011) before its digit, which typesetting puts for `-`; as a combining
-  overline, a combining macron or a macron (U+0305, U+0304, U+00AF) after its digit, as an
-  overbar of print comes out of a PDF or a word processor; and in LaTeX, the command with its
-  backslash (`\bar{3}`, `\bar 3`, `\overline{3}`), in which symbols are typeset. The prime,
-  written `'`, is also read as a prime `′` (U+2032), a right single quotation mark `’` (U+2019),
-  which word processors put for `'`, a modifier letter prime `ʹ` (U+02B9) and the Greek numeral
-  sign (U+0374), canonically equivalent to `ʹ`. Subscripts, written as plain characters (those of
-  a Schoenflies symbol, `C3v`, and the subscript of the lattice letter of a frieze group, `pa2mg`),
-  are also read as Unicode subscripts and in LaTeX (`C₃ᵥ`, `C_{3v}`, `C_3`, `p_a2mg`); a subscript
-  digit right after a digit is the screw axis of a space group and is not read as a digit (`4_2`,
-  `4₂`). White space is dropped, but joins no backslash to a command of LaTeX (`\ bar3`). A word
-  for the overbar without its backslash (`bar3`) and the byte order mark are no spelling of a
-  symbol and are not read.
-- **Reading Shubnikov symbols**: they are written, not read. Their overbar is a rotoreflection,
-  so that `6̅` is `-3` there and `-6` in Hermann–Mauguin's notation. A symbol with a character
-  only Shubnikov's notation writes (an underline, `:`, `·`), and one that is the Shubnikov
-  symbol of a group it does not name in Hermann–Mauguin's (`6̅`, `2̅`, the cubic symbols such as
-  `3/4`), its overbars written over their digits (combining or in LaTeX, `\bar{6}`) and its
-  characters in any canonically equivalent spelling, are refused, with the groups it names where
-  it is the Shubnikov symbol of one; one that names the same group in both (`4̅`) is read.
+- **Spellings read**, a rule of the crate: the characters with which print and typesetting write a
+  symbol, and the characters Unicode makes canonically equivalent to them; no others. The overbar,
+  written `-` before its digit, is also read as a minus sign `−` (U+2212) or a hyphen `‐`, `‑`
+  (U+2010, U+2011) before its digit, which typesetting puts for `-`; as a combining overline, a
+  combining macron or a macron (U+0305, U+0304, U+00AF) after its digit, as an overbar of print
+  comes out of a PDF or a word processor; and in LaTeX, the command with its backslash (`\bar{3}`,
+  `\bar 3`, `\overline{3}`), in which symbols are typeset. The prime, written `'`, is also read as a
+  prime `′` (U+2032), a right single quotation mark `’` (U+2019), which word processors put for `'`,
+  a modifier letter prime `ʹ` (U+02B9) and the Greek numeral sign (U+0374), canonically equivalent
+  to `ʹ`. Subscripts, written as plain characters (those of a Schoenflies symbol, `C3v`, and the
+  subscript of the lattice letter of a frieze group, `pa2mg`), are also read as Unicode subscripts
+  and in LaTeX (`C₃ᵥ`, `C_{3v}`, `C_3`, `p_a2mg`) where print writes one: a digit or an overbar
+  after an upper-case letter (`C_3`, `C_{\bar{3}}`), a letter after a letter or a digit (`O_h`,
+  `C3_v`, `p_a`). Any other subscript is not read: a digit after a digit is the screw axis of a
+  space group (`4_2`, `4₂`), and neither a digit after a lower-case letter (`m_3m`) nor a `_` with
+  nothing after it is a subscript of print. White space is dropped, but joins no backslash to a
+  command of LaTeX (`\ bar3`). A word for the overbar without its backslash (`bar3`) and the byte
+  order mark are no spelling of a symbol and are not read.
+- **Reading Shubnikov symbols**: they are written, not read. Their overbar is a rotoreflection, so
+  that `6̅` is `-3` there and `-6` in Hermann–Mauguin's notation. A symbol with a character only
+  Shubnikov's notation writes (an underline, `:`, `·`), and one that is the Shubnikov symbol of a
+  group it does not name in Hermann–Mauguin's (`6̅`, `2̅`, the cubic symbols such as `3/4`), its
+  overbars written over their digits (combining or in LaTeX, `\bar{6}`), its marks in any
+  canonically equivalent order and its centred dot also as `·` (U+0387), `⋅` or `∙`, are refused,
+  with the groups it names where it is the Shubnikov symbol of one; one that names the same group in
+  both (`4̅`) is read.
 
 ## Settings
 

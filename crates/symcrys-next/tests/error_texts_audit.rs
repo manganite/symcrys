@@ -354,8 +354,8 @@ fn the_texts_that_refuse_shubnikov_symbols_say_what_to_write() {
         (
             read::<CrystalClass>("4:5"),
             "\"4:5\" is not a Hermann–Mauguin symbol: an underline, `:` and `·` belong to \
-             Shubnikov's notation, which is written but not read; write the Hermann–Mauguin \
-             symbol of the group",
+             Shubnikov's notation, which is written but not read; write the symbol of a crystal \
+             class in Hermann–Mauguin's",
         ),
         (
             read::<MagneticPointGroup>("6\u{305}\u{332}"),

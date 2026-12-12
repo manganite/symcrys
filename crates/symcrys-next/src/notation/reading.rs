@@ -26,7 +26,7 @@ use crate::notation::symbols::SymbolFamily;
 /// minus sign `−` or a hyphen `‐`, `‑`; a combining overline, a combining macron or a macron after
 /// the digit; LaTeX `\bar{3}`, `\bar 3`, `\overline{3}`), the prime as `'` (also `′`, `’`, `ʹ`
 /// and the Greek numeral sign canonically equivalent to `ʹ`), subscripts as plain characters
-/// (also Unicode subscripts, `_{3v}`, `_3`) except a subscript digit right after a digit; white
+/// (also Unicode subscripts, `_{3v}`, `_3`) where print writes one ([`reads_as_subscript`]); white
 /// space is dropped. It takes time linear in the length of the text.
 pub(crate) fn compact(text: &str) -> String {
     spell(text, Overbar::Before)
@@ -53,6 +53,24 @@ fn subscript(c: char) -> Option<char> {
         '\u{209b}' => Some('s'),
         _ => None,
     }
+}
+
+/// Whether a subscript that begins with `first` after `before` is read as plain characters: a
+/// digit or an overbar after the upper-case letter of a Schoenflies symbol (`C_3`, `C_{\bar{3}}`),
+/// a letter after a letter or a digit (`O_h`, `C3_v`, `p_a2mg`). A subscript digit after a digit
+/// is the screw axis of a space group (`4_2`), and nothing else is a subscript of print.
+fn reads_as_subscript(before: Option<char>, first: Option<char>) -> bool {
+    match (before, first) {
+        (Some(b), Some(f)) if f.is_ascii_digit() || f == '-' => b.is_ascii_uppercase(),
+        (Some(b), Some(f)) if f.is_ascii_alphabetic() => b.is_ascii_alphanumeric(),
+        _ => false,
+    }
+}
+
+/// Whether `c` is a centred dot of Shubnikov's notation: U+00B7, the Greek ano teleia
+/// canonically equivalent to it, and the dot and bullet operators of typesetting.
+fn is_centred_dot(c: char) -> bool {
+    matches!(c, '\u{b7}' | '\u{387}' | '\u{22c5}' | '\u{2219}')
 }
 
 /// A symbol read as [`compact`] reads it, with the overbar written where `overbar` says.
@@ -90,22 +108,22 @@ fn spell(text: &str, overbar: Overbar) -> String {
             i += used;
             continue;
         }
-        let after_digit = spelled.last().is_some_and(char::is_ascii_digit);
         match c {
             '\u{2032}' | '\u{2019}' | '\u{2b9}' | '\u{374}' => spelled.push('\''),
             '\u{2212}' | '\u{2010}' | '\u{2011}' => spelled.push('-'),
             c if c.is_whitespace() => {}
             c => match subscript(c) {
-                // A subscript digit right after a digit is a screw axis, no subscript read here.
-                Some(plain) if !(after_digit && plain.is_ascii_digit()) => spelled.push(plain),
+                Some(plain) if reads_as_subscript(spelled.last().copied(), Some(plain)) => {
+                    spelled.push(plain);
+                }
                 _ => spelled.push(c),
             },
         }
         i += 1;
     }
-    // Then the LaTeX subscripts: `_{3v}` is `3v` where the braces hold no brace, `_3` is `3`; a
-    // subscript digit right after a digit is kept (`4_2`). The next brace after each position,
-    // found once, keeps this linear in the length.
+    // Then the LaTeX subscripts where print writes one: `_{3v}` is `3v` where the braces hold no
+    // brace, `_3` is `3`; any other `_` is kept (`4_2`). The next brace after each position, found
+    // once, keeps this linear in the length.
     let mut next_brace = vec![None; spelled.len() + 1];
     for i in (0..spelled.len()).rev() {
         next_brace[i] = if matches!(spelled[i], '{' | '}') {
@@ -122,13 +140,15 @@ fn spell(text: &str, overbar: Overbar) -> String {
             _ if closing[i] => {}
             '_' => {
                 let braced = spelled.get(i + 1) == Some(&'{');
-                let first = spelled.get(i + 1 + usize::from(braced));
-                if out.ends_with(|c: char| c.is_ascii_digit())
-                    && first.is_some_and(char::is_ascii_digit)
-                {
+                let first = spelled.get(i + 1 + usize::from(braced)).copied();
+                let end = next_brace
+                    .get(i + 2)
+                    .copied()
+                    .flatten()
+                    .filter(|&e| spelled[e] == '}');
+                if !reads_as_subscript(out.chars().last(), first) || (braced && end.is_none()) {
                     out.push('_');
-                } else if braced && let Some(end) = next_brace[i + 2].filter(|&e| spelled[e] == '}')
-                {
+                } else if let (true, Some(end)) = (braced, end) {
                     closing[end] = true;
                     i += 1;
                 }
@@ -147,7 +167,7 @@ fn shubnikov_spelling(text: &str) -> String {
         .chars()
         .map(|c| match c {
             '\u{304}' | '\u{af}' => '\u{305}',
-            '\u{387}' | '\u{22c5}' | '\u{2219}' => '\u{b7}',
+            c if is_centred_dot(c) => '\u{b7}',
             c => c,
         })
         .collect::<String>()
@@ -330,12 +350,9 @@ fn find<K: ReadingFamily>(text: &str, index: &Index<K>) -> Result<Option<Found<K
     // of it is refused rather than read as something else (`6̅` is -3 there and -6 here, `3/4` is
     // 432 there and nothing here), unless it names the same group in both (`4̅`). A symbol with a
     // character that only Shubnikov writes is never read.
-    let only_shubnikov = text.chars().any(|c| {
-        matches!(
-            c,
-            '\u{332}' | ':' | '\u{b7}' | '\u{387}' | '\u{22c5}' | '\u{2219}'
-        )
-    });
+    let only_shubnikov = text
+        .chars()
+        .any(|c| matches!(c, '\u{332}' | ':') || is_centred_dot(c));
     let reading = if only_shubnikov {
         None
     } else {
@@ -362,12 +379,14 @@ fn find<K: ReadingFamily>(text: &str, index: &Index<K>) -> Result<Option<Found<K
             });
         }
         None if only_shubnikov => {
-            return Err(not_found(
-                text,
-                "a Hermann–Mauguin symbol: an underline, `:` and `·` belong to Shubnikov's \
-                 notation, which is written but not read; write the Hermann–Mauguin symbol of the \
-                 group",
-            ));
+            return Err(Error::Parse {
+                input: text.to_string(),
+                expected: Cow::Owned(format!(
+                    "a Hermann–Mauguin symbol: an underline, `:` and `·` belong to Shubnikov's \
+                     notation, which is written but not read; write {} in Hermann–Mauguin's",
+                    K::EXPECTED
+                )),
+            });
         }
         _ => {}
     }

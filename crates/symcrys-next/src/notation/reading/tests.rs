@@ -40,10 +40,11 @@ fn every_spelling_of_the_overbar_the_prime_and_the_subscripts_is_normalised() {
 }
 
 #[test]
-fn a_word_for_the_overbar_a_subscript_digit_after_a_digit_and_the_byte_order_mark_are_not_read() {
+fn a_word_for_the_overbar_a_subscript_print_does_not_write_and_the_byte_order_mark_are_not_read() {
     // An overbar as a word without the backslash of LaTeX (a control space `\ ` before it
-    // included), a subscript digit right after a digit (`4_2` is the screw axis of a space group,
-    // not 42) and the byte order mark are kept as they are, so that the symbol is refused.
+    // included), a subscript where print writes none (a digit after a digit, `4_2`, the screw axis
+    // of a space group; a digit after a lower-case letter; a `_` with nothing after it) and the
+    // byte order mark are kept as they are, so that the symbol is refused.
     for (text, kept) in [
         ("mbar3m", "mbar3m"),
         ("mbar{3}m", "mbar{3}m"),
@@ -52,6 +53,13 @@ fn a_word_for_the_overbar_a_subscript_digit_after_a_digit_and_the_byte_order_mar
         ("4_22", "4_22"),
         ("4_{2}22", "4_{2}22"),
         ("4\u{2082}22", "4\u{2082}22"),
+        ("m\u{2083}m", "m\u{2083}m"),
+        ("m_3m", "m_3m"),
+        ("\u{2082}/m", "\u{2082}/m"),
+        ("m3m_", "m3m_"),
+        ("m__3m", "m__3m"),
+        ("_m3m", "_m3m"),
+        ("6_{}\u{af}", "6_{}\u{af}"),
         ("\u{feff}m-3m", "\u{feff}m-3m"),
     ] {
         assert_eq!(compact(text), kept, "{text:?}");
@@ -60,17 +68,25 @@ fn a_word_for_the_overbar_a_subscript_digit_after_a_digit_and_the_byte_order_mar
             "{text:?}"
         );
     }
+    assert_eq!(compact("p\u{2090}\u{2082}mg"), "pa\u{2082}mg");
+    assert!(matches!(
+        "p\u{2090}\u{2082}mg".parse::<FriezeGroup>(),
+        Err(Error::Parse { .. })
+    ));
 }
 
 #[test]
-fn a_shubnikov_symbol_is_recognised_in_every_canonically_equivalent_spelling() {
-    // The catalogue writes the underline before the overline, the order of canonical
-    // equivalence, and the centred dot as U+00B7.
+fn a_shubnikov_symbol_is_recognised_in_every_spelling_of_its_marks_and_its_dot() {
+    // The catalogue writes the overbar over its digit, the underline before the overline (the
+    // order of canonical equivalence) and the centred dot as U+00B7; the macrons, the Greek ano
+    // teleia (canonically equivalent to U+00B7) and the dot and bullet operators are read as
+    // these.
     for (text, written) in [
         ("6\u{332}\u{305}", "6\u{332}\u{305}"),
         ("6\u{305}\u{332}", "6\u{332}\u{305}"),
         ("6\u{332}\u{304}", "6\u{332}\u{305}"),
-        ("6\\bar{6}", "66\u{305}"),
+        ("\\bar{6}", "6\u{305}"),
+        ("\\bar{4}_2", "4\u{305}_2"),
         ("2\u{387}m", "2\u{b7}m"),
         ("2\u{22c5}m", "2\u{b7}m"),
         ("2\u{2219}m", "2\u{b7}m"),
@@ -82,12 +98,12 @@ fn a_shubnikov_symbol_is_recognised_in_every_canonically_equivalent_spelling() {
 #[test]
 fn the_normalisation_takes_time_linear_in_the_length_of_the_text() {
     // Texts that would take quadratic time if each position scanned the rest: a long word of
-    // letters, and many `C_{` without a closing brace, whose braces are kept.
+    // letters, and many `C_{` without a closing brace, which are kept.
     let letters = "b".repeat(200_000);
     let braces = "C_{".repeat(100_000);
     let start = std::time::Instant::now();
     assert_eq!(compact(&letters).len(), 200_000);
-    assert_eq!(compact(&braces), "C{".repeat(100_000));
+    assert_eq!(compact(&braces), braces);
     assert!(
         start.elapsed() < std::time::Duration::from_secs(2),
         "{:?}",
