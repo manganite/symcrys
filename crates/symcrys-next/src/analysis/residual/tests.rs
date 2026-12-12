@@ -149,7 +149,11 @@ fn a_tolerance_between_two_distortions_is_refused() {
     };
     let ops = CrystalClass::MBar3M.default_setting().operations();
     assert_eq!(ops[left].compose(&ops[right]).unwrap(), ops[product]);
-    assert!(error.to_string().contains("between two distortions"));
+    assert!(
+        error
+            .to_string()
+            .contains("which distorts the cell beyond the tolerance while they do not")
+    );
 }
 
 #[test]

@@ -535,7 +535,7 @@ mod tests {
         }
         .to_string();
         assert!(
-            message.contains("the determinant 0, not 1 or -1"),
+            message.contains("this one has the determinant 0"),
             "{message}"
         );
         let message = Error::NotRational {
@@ -545,7 +545,10 @@ mod tests {
         }
         .to_string();
         assert!(
-            message.contains("the entry 1e-7 of P is no fraction with a denominator of at most 2"),
+            message.contains(
+                "the entry 1e-7 of P lies within the tolerance 0.25 of no fraction with a \
+                 denominator of at most 2"
+            ),
             "{message}"
         );
         assert!(message.contains("within the tolerance 0.25"), "{message}");
