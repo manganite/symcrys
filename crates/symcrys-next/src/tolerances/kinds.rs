@@ -54,14 +54,14 @@ kinds! {
     Points = 0.5, "points";
     /// The metric tensor of a cell, per entry of `RᵀR − 1` for `R = B·W·B⁻¹`. Bound 1, a
     /// convention of the crate (`docs/conventions.md`, "Tolerances"): a diagonal entry is
-    /// |R·eᵢ|² − 1 for a Cartesian unit vector eᵢ, at least −1, so that a tolerance above 1 would
-    /// take every shortening along an axis for a kept metric.
+    /// |R·eᵢ|² − 1 for a Cartesian unit vector eᵢ, above −1, so that a tolerance of 1 or more
+    /// would take every shortening along an axis for a kept metric.
     Metric = 1.0, "metric tensors";
     /// The index symmetry of a tensor, per component, relative to its largest component. Bound 1,
     /// a convention of the crate (`docs/conventions.md`, "Tolerances"): the largest component
-    /// against a partner of zero deviates by 1, so that a tolerance below 1 refuses a component
-    /// without its partner; above it, up to 2, a tolerance would tell only partners of opposite
-    /// sign apart.
+    /// against a partner of zero deviates by 1, so that a tolerance below 1 refuses the largest
+    /// component without its partner; above it, up to 2, a tolerance would tell apart only a
+    /// component and a signed partner of the opposite sign.
     IndexSymmetry = 1.0, "index symmetries of tensors";
 }
 

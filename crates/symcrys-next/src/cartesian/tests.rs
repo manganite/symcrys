@@ -207,9 +207,11 @@ fn a_finite_group_that_is_not_crystallographic_has_no_point_group() {
 
 /// The operations of a group described by their counterparts made exact, as each operation alone
 /// is described: kind, order, sense and time reversal alike, the axes within the rounding, for
-/// every crystal class and magnetic point group turned and rounded to six decimals.
+/// every crystal class and magnetic point group turned and rounded to six decimals, in a general
+/// orientation and in one whose axes have components of 3·10⁻⁶, below the tolerance, which sign
+/// no axis.
 #[test]
-fn a_group_describes_its_operations_as_each_is_described_alone() {
+fn a_turned_and_rounded_group_describes_its_operations_as_each_is_described_alone() {
     fn compare<T: TimeReversal>(ops: &[CartesianOp<3, T>], name: &str) {
         let g = CartesianGroup::new(ops).unwrap();
         let described = g.describe_operations().unwrap();
@@ -229,14 +231,15 @@ fn a_group_describes_its_operations_as_each_is_described_alone() {
             }
         }
     }
-    let r = turn([1.0, 2.0, 3.0], 0.7);
-    for &c in CrystalClass::ALL {
-        let ops = c.default_setting().cartesian_operations();
-        compare(&turned(ops, &r, 6), &format!("{c:?}"));
-    }
-    for &m in MagneticPointGroup::ALL {
-        let ops = m.default_setting().cartesian_operations();
-        compare(&turned(ops, &r, 6), &format!("{m:?}"));
+    for r in [turn([1.0, 2.0, 3.0], 0.7), turn([0.0, -1.0, 0.0], 3e-6)] {
+        for &c in CrystalClass::ALL {
+            let ops = c.default_setting().cartesian_operations();
+            compare(&turned(ops, &r, 6), &format!("{c:?}"));
+        }
+        for &m in MagneticPointGroup::ALL {
+            let ops = m.default_setting().cartesian_operations();
+            compare(&turned(ops, &r, 6), &format!("{m:?}"));
+        }
     }
 }
 

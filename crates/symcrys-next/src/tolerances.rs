@@ -69,9 +69,10 @@ pub(crate) const FLAT_CELL_RADICAND: f64 = FLAT_CELL_RATIO * FLAT_CELL_RATIO;
 /// (`docs/conventions.md`, "Bounds").
 pub const CALLER_GROUP_ORDER: usize = 240;
 
-/// Half of √2/3, a lower bound of the distance per entry of two operations of a group whose
-/// rotations have order at most 6, every crystallographic group and the icosahedral groups: a
-/// matrix within this of an element of such a group is within it of no other, and the bound of
+/// Half of √2/3, a lower bound of the distance per entry of two operations of one time reversal
+/// of a group whose rotations have order at most 6, every crystallographic group and the
+/// icosahedral groups: a matrix within this of an element of such a group is within it of no
+/// other of its time reversal, and the bound of
 /// a [`Tolerance`] of [`Operations`]. Derived: for
 /// orthogonal A ≠ B of the group,
 /// ‖A − B‖ = ‖1 − C‖ in the Frobenius norm with C = A⁻¹B, and ‖1 − C‖² = 2(N − tr C) is at
@@ -121,13 +122,13 @@ pub const NEAR_COPIES_FACTOR: f64 = 10.0;
 /// identity, a product and an element, two projectors onto one fixed space), differ by less than
 /// this per entry; an entry of such a projector below it is zero, and the trace of an element
 /// lies within N times it of that of the exact operation, so that an element is described within
-/// it (`CartesianGroup::describe_operations`). Derived: a product of two elements lies
+/// it ([`CartesianGroup::describe_operations`](crate::CartesianGroup::describe_operations)). Derived: a product of two elements lies
 /// within the residual of an element per entry, so within N times it in the Frobenius norm, which
 /// a factor orthogonal to the residual keeps to second order; k products drift by at most k·N
 /// times the residual, two such matrices by twice that, here for k = [`CALLER_GROUP_ORDER`] and
 /// N = 3, the largest dimension, so that one bound serves every dimension and order.
 #[allow(clippy::cast_precision_loss)]
-pub(crate) const EXACT_GROUP_MATCH: f64 = 2.0 * (CALLER_GROUP_ORDER * 3) as f64 * IDEAL_RESIDUAL;
+pub const EXACT_GROUP_MATCH: f64 = 2.0 * (CALLER_GROUP_ORDER * 3) as f64 * IDEAL_RESIDUAL;
 
 /// A catalogue group turned onto a caller's group made exact matches it to this per entry, and
 /// axes of the two groups are parallel, or at the same angle, to this in their dot products. A

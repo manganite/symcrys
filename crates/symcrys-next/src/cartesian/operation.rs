@@ -92,7 +92,7 @@ impl<const N: usize, T: TimeReversal> CartesianOp<N, T> {
         tolerance: Tolerance<Operations>,
     ) -> Result<CartesianOperationDescription<N>> {
         crate::error::named("CartesianOp::describe_with", || {
-            describe(self, 0, tolerance)
+            describe(self, 0, tolerance.value(), tolerance)
         })
     }
 }
@@ -108,8 +108,8 @@ pub struct CartesianOperationDescription<const N: usize> {
     /// The n of n or n̄: 1 for the identity and the inversion, 2 for a reflection.
     pub n: u8,
     /// The axis of a rotation or rotoinversion, the normal of a reflection, its first component
-    /// of magnitude at least the tolerance positive; none for the identity, the inversion and a
-    /// rotation of the plane.
+    /// of magnitude at least the tolerance (of the operation, or of its group) positive; none for
+    /// the identity, the inversion and a rotation of the plane.
     pub axis: Option<Vector<f64, N>>,
     /// The sense for n ≥ 3, about [`axis`](Self::axis), or in the plane.
     pub sense: Option<Sense>,
@@ -294,13 +294,14 @@ fn signed_axis<const N: usize>(axis: Vector<f64, N>, t: f64) -> Vector<f64, N> {
 /// The description of operation `index` of a list: a reflection where the matrix is improper and
 /// its trace that of a hyperplane (N − 2); otherwise its rotation part, the matrix itself where it
 /// is proper and its negation in odd dimension, is a rotation of the order its trace gives, about
-/// its fixed space, as `classify` decides it for an integer matrix.
+/// its fixed space, as `classify` decides it for an integer matrix. The matrix is compared within
+/// `t`; the first component of the axis of magnitude at least `sign` is made positive.
 pub(crate) fn describe<const N: usize, T: TimeReversal>(
     op: &CartesianOp<N, T>,
     index: usize,
-    tolerance: Tolerance<Operations>,
+    t: f64,
+    sign: Tolerance<Operations>,
 ) -> Result<CartesianOperationDescription<N>> {
-    let t = tolerance.value();
     check_orthogonal(&op.matrix, index, t)?;
     // The trace sums N entries, each within the tolerance; the entries are compared with an ideal
     // rebuilt from the axis read off the matrix, whose error adds to theirs, within the same bound.
@@ -329,8 +330,8 @@ pub(crate) fn describe<const N: usize, T: TimeReversal>(
     let off = (op.matrix.rounded_trace() - hyperplane).abs();
     if !proper && off <= bound {
         // A reflection, whose normal spans the image of 1 − R, and −R = 2aaᵀ − 1.
-        let normal =
-            longest_column(&Matrix::identity().rounded_sub(&op.matrix)).map(|a| signed_axis(a, t));
+        let normal = longest_column(&Matrix::identity().rounded_sub(&op.matrix))
+            .map(|a| signed_axis(a, sign.value()));
         let r = -op.matrix;
         near(&r, &rotation_about(normal.as_ref(), 2, true))?;
         return Ok(description(OperationKind::Reflection, 2, normal, None));
@@ -353,7 +354,7 @@ pub(crate) fn describe<const N: usize, T: TimeReversal>(
         };
         return Ok(description(kind, 1, None, None));
     }
-    let axis = rotation_axis(&r, n).map(|a| signed_axis(a, t));
+    let axis = rotation_axis(&r, n).map(|a| signed_axis(a, sign.value()));
     let plus = n == 2 || turns_plus(&r, axis.as_ref());
     near(&r, &rotation_about(axis.as_ref(), n, plus))?;
     let kind = if proper {

@@ -6,8 +6,8 @@ use std::fmt;
 
 use crate::math::Rational;
 use crate::tolerances::{
-    EXACT_DENOMINATOR, EXACT_FRACTION_EPSILON, FLAT_CELL_RATIO, HALF_LEAST_DISTANCE, IDEAL_PASSES,
-    IDEAL_RESIDUAL, NEAR_COPIES_FACTOR,
+    EXACT_DENOMINATOR, EXACT_FRACTION_EPSILON, EXACT_GROUP_MATCH, FLAT_CELL_RATIO,
+    HALF_LEAST_DISTANCE, IDEAL_PASSES, IDEAL_RESIDUAL, NEAR_COPIES_FACTOR,
 };
 
 /// The result of a fallible operation of the crate.
@@ -531,9 +531,10 @@ impl fmt::Display for Error {
                  rotation by 360°/n, n = 1, 2, 3, 4 or 6, or its product with a reflection): it \
                  lies {deviation:.2e} from one, in its trace from the nearest trace of one or in \
                  its entries from the one it reads as, not below the dimension times the \
-                 tolerance (a trace sums one entry per dimension); give operations of a \
-                 crystallographic group, and for a single operation a tolerance above its \
-                 rounding"
+                 tolerance (a trace sums one entry per dimension), for an operation of a group \
+                 times {EXACT_GROUP_MATCH:.2e}, the bound of the group made exact \
+                 (`tolerances::EXACT_GROUP_MATCH`); give operations of a crystallographic group, \
+                 and for a single operation a tolerance above its rounding"
             ),
             Self::ToleranceBelowDeviation {
                 tolerance,
@@ -824,8 +825,10 @@ mod tests {
                  by 360°/n, n = 1, 2, 3, 4 or 6, or its product with a reflection): it lies \
                  1.25e-1 from one, in its trace from the nearest trace of one or in its entries \
                  from the one it reads as, not below the dimension times the tolerance (a trace \
-                 sums one entry per dimension); give operations of a crystallographic group, and \
-                 for a single operation a tolerance above its rounding",
+                 sums one entry per dimension), for an operation of a group times 1.44e-6, the \
+                 bound of the group made exact (`tolerances::EXACT_GROUP_MATCH`); give operations \
+                 of a crystallographic group, and for a single operation a tolerance above its \
+                 rounding",
             ),
             (
                 Error::NoGroupWithin(ToleranceDefect::NearCopies {

@@ -276,27 +276,23 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     }
 
     /// Each operation of the caller described by its counterpart in the group made exact, as
-    /// [`CartesianOp::describe_with`] describes it within the bound of a group made exact
-    /// (`tolerances::EXACT_GROUP_MATCH`): its kind, order and axis are those of the exact
-    /// element, whatever the tolerance of the group.
+    /// [`CartesianOp::describe_with`] describes it, compared within the bound of a group made
+    /// exact ([`EXACT_GROUP_MATCH`](crate::tolerances::EXACT_GROUP_MATCH)) instead of the
+    /// tolerance: its kind, order and axis are those of the exact element, whatever the tolerance
+    /// of the group. The first component of the axis of magnitude at least the tolerance of the
+    /// group is positive.
     ///
     /// # Errors
     ///
     /// [`Error::NotCrystallographic`](crate::Error::NotCrystallographic) for an operation whose
     /// exact counterpart is no crystallographic point operation (a fivefold rotation), at every
     /// tolerance.
-    ///
-    /// # Panics
-    ///
-    /// Where the bound of a group made exact is no tolerance of operations, a fault of the crate.
     pub fn describe_operations(&self) -> Result<Vec<CartesianOperationDescription<N>>> {
         crate::error::named("CartesianGroup::describe_operations", || {
-            let exact = Tolerance::new(EXACT_GROUP_MATCH)
-                .expect("the bound of a group made exact is a tolerance of operations");
             self.counterparts
                 .iter()
                 .enumerate()
-                .map(|(i, &j)| describe(&self.exact[j], i, exact))
+                .map(|(i, &j)| describe(&self.exact[j], i, EXACT_GROUP_MATCH, self.tolerance))
                 .collect()
         })
     }

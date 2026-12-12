@@ -360,13 +360,13 @@ operations rounded to six decimals pass with it in any orientation. The kinds, t
 bounds and the default are the crate's; the bounds of `Operations`, `Directions` and `Points` are
 derived from their metrics, those of `Metric` and `IndexSymmetry` are conventions.
 
-| Kind            | Metric                                                        | Bound        | Reason of the bound                                                                                                                                                                                                             |
-| --------------- | ------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Operations`    | per matrix entry                                              | √2/6 ≈ 0.236 | two orthogonal matrices of one time reversal in a group whose rotations have order at most 6 differ by at least √2/3 in an entry, so that a matrix lies within a tolerance below half of it of at most one element of the group |
-| `Directions`    | Euclidean distance of the unit vector to the symmetry element | 1            | a unit vector lies within 1 of every subspace, the largest distance the metric measures                                                                                                                                         |
-| `Points`        | per coordinate in the lattice basis, modulo the lattice       | 1/2          | two points modulo the lattice are at most 1/2 apart per coordinate, the largest distance the metric measures                                                                                                                    |
-| `Metric`        | per entry of RᵀR − 1 for R = B·W·B⁻¹ ("Metric of a cell")     | 1            | a convention: a diagonal entry is the squared length of R·eᵢ less 1 for a Cartesian unit vector eᵢ, at least −1, so that a tolerance above 1 would take every shortening along an axis for a kept metric                        |
-| `IndexSymmetry` | per component of a tensor, relative to its largest component  | 1            | a convention: the largest component against a partner of zero deviates by 1, so that below 1 a component without its partner is refused; above it, up to 2, only partners of opposite sign would be told apart                  |
+| Kind            | Metric                                                        | Bound        | Reason of the bound                                                                                                                                                                                                                                  |
+| --------------- | ------------------------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Operations`    | per matrix entry                                              | √2/6 ≈ 0.236 | two orthogonal matrices of one time reversal in a group whose rotations have order at most 6 differ by at least √2/3 in an entry, so that a matrix lies within a tolerance below half of it of at most one element of the group                      |
+| `Directions`    | Euclidean distance of the unit vector to the symmetry element | 1            | a unit vector lies within 1 of every subspace, the largest distance the metric measures                                                                                                                                                              |
+| `Points`        | per coordinate in the lattice basis, modulo the lattice       | 1/2          | two points modulo the lattice are at most 1/2 apart per coordinate, the largest distance the metric measures                                                                                                                                         |
+| `Metric`        | per entry of RᵀR − 1 for R = B·W·B⁻¹ ("Metric of a cell")     | 1            | a convention: a diagonal entry is the squared length of R·eᵢ less 1 for a Cartesian unit vector eᵢ, above −1, so that a tolerance of 1 or more would take every shortening along an axis for a kept metric                                           |
+| `IndexSymmetry` | per component of a tensor, relative to its largest component  | 1            | a convention: the largest component against a partner of zero deviates by 1, so that below 1 the largest component without its partner is refused; above it, up to 2, only a component and a signed partner of the opposite sign would be told apart |
 
 - **A caller's tolerance** is used as given, never raised to `EPSILON`: operations rounded to six
   decimals pass at `EPSILON` and are refused at a tolerance below their deviation in the metric of
@@ -380,7 +380,7 @@ derived from their metrics, those of `Metric` and `IndexSymmetry` are convention
   whatever the unit of the lengths and their ratios.
 - **A caller's Cartesian operations** are checked for orthogonality, closed into a group within
   the tolerance, and replaced by the exact group nearest to them, which every analysis of them
-  uses (site symmetry, orbits, identification, tensor forms). This treatment is the crate's:
+  uses (site symmetry, orbits, identification, tensor forms, the descriptions of its operations). This treatment is the crate's:
   print knows exact operations only.
 - **Points** are compared per coordinate modulo the lattice ("Points in floating point"): of a
   plane group modulo ℤ², of a frieze group x modulo 1 and y as it is, of a point group as they
@@ -536,8 +536,8 @@ basis it is given in, the order of its faces and the convention data) its catalo
 - **Two rules of change**, since the point group and the space group compare different things.
   The point group compares linear parts only, which do not see the lattice: every cell of it
   carries them alike, a centred one of several lattice points included, and the smallest cell of
-  the form of the default setting is taken: the conventional cell of a centred lattice (I, C, A,
-  B, F, R), or another cell of ITA Table 1.5.1.1 such as H. The space group compares translations
+  the form of the default setting is taken: the conventional cell, primitive or of a centred
+  lattice (I, C, A, B, F, R), or another cell of ITA Table 1.5.1.1 such as H. The space group compares translations
   modulo the lattice ℤᴺ of the caller's basis and has an origin: a change that keeps ℤᴺ has an
   integer P of determinant ±1 (1, so that the handedness is kept), and the origin p is found
   with it; a cell of more lattice points would read the operations modulo another lattice.
