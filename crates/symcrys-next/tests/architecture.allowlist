@@ -473,15 +473,3 @@ fixed-dimension analysis/asymmetric_unit/boundary.rs permanent the orientation o
 
 fixed-dimension analysis/descriptions.rs permanent the rotation and the rotoinversion about a symmetry direction: an axis of rotation is a direction in three dimensions only (in the plane a rotation has a point, and the line has none)
     impl DirectionElements<3> {
-
-fixed-dimension catalogue/magnetic_point.rs temporary 6.1
-    fn generators(&self) -> Box<[PointOp<3, Magnetic>]> {
-    fn new(class_setting: Setting<CrystalClass>, generators: Box<[PointOp<3, Magnetic>]>) -> Self {
-    fn magnetic(op: &PointOp<3>, reversed: bool) -> PointOp<3, Magnetic> {
-    fn generate(generators: &[PointOp<3, Magnetic>]) -> Group<PointLaw<3, Magnetic>> {
-    let turns: Vec<Matrix<Rational, 3>> = match system {
-    operations: &[PointOp<3, Magnetic>],
-    basis: Matrix<Rational, 3>,
-    ) -> Vec<PointOp<3, Magnetic>> {
-    operations: &[PointOp<3, Magnetic>],
-    let find = |w: &Matrix<i64, 3>| operations.iter().find(|op| op.linear_part() == w);

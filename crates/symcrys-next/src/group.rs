@@ -12,6 +12,7 @@
 
 pub(crate) mod action;
 mod caller;
+pub(crate) mod magnetic;
 mod point_group_map;
 pub(crate) mod translations;
 

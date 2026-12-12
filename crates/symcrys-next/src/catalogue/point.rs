@@ -15,7 +15,7 @@ use super::point_group::{self, PointGroupKey, PointSetting, Properties, Requirem
 use super::{Cache, CatalogueKey, Setting, SettingQuery, sealed, select};
 use crate::error::Result;
 use crate::group::{Group, PointLaw};
-use crate::lattice::{BravaisLattice, CoordinateChange, UniqueAxis};
+use crate::lattice::{BravaisLattice, UniqueAxis};
 use crate::math::Matrix;
 use crate::op::{NonMagnetic, PointOp};
 use crate::tolerances::CRYSTAL_CLASS_ORDER;
@@ -675,22 +675,14 @@ impl ClassEntry {
         for setting in data {
             let list = match *setting {
                 Source::Printed(matrices) => matrices.iter().map(|&w| operation(w)).collect(),
-                Source::Changed { from, basis } => {
-                    let change = CoordinateChange::from_linear(
-                        basis
-                            .basis()
-                            .to_rational()
-                            .expect("a setting basis has entries ±1"),
-                    )
-                    .expect("a setting basis is invertible");
-                    generators[from - 1]
-                        .iter()
-                        .map(|g| {
-                            g.transformed(&change)
-                                .expect("a setting basis keeps the lattice of a class")
-                        })
-                        .collect()
-                }
+                Source::Changed { from, basis } => point_group::carried(
+                    &generators[from - 1],
+                    basis
+                        .basis()
+                        .to_rational()
+                        .expect("a setting basis has entries ±1"),
+                )
+                .into_boxed_slice(),
             };
             generators.push(list);
         }
