@@ -556,8 +556,8 @@ mod tests {
             c.linear_part()[(2, 2)],
             Rational::from_f64(0.123_4).unwrap()
         );
-        // At the bound of the kind (just below 0.1) the denominators are at most 2, but for a
-        // fraction written to rounding (0.34 is 17/50).
+        // At a tolerance just below 0.1 the denominators are at most 2, but for a fraction written
+        // to rounding (0.34 is 17/50).
         let wide = Tolerance::new(0.099).unwrap();
         let rows = [[0.34, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
         let c = CoordinateChange::read_with(Matrix::new(rows), Vector::zero(), wide).unwrap();

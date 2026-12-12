@@ -24,6 +24,5 @@ pub use distances::{WyckoffDistance, WyckoffDistanceOptions};
 pub use forms::CrystalForm;
 pub use identification::{AffineIdentified, Identified};
 pub use orbits::{Direction, OrbitEntry, Point, Site, SiteSymmetry};
-pub use residual::{residual_operations_of, residual_operations_of_with};
 pub use symmetry_elements::{SymmetryElement, SymmetryElementKind};
 pub use wyckoff::WyckoffPosition;

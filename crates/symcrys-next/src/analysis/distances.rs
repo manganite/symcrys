@@ -69,7 +69,7 @@ impl<const N: usize> WyckoffDistanceOptions<N> {
     }
 
     /// How closely the operations of the group must keep the metric of the basis, as
-    /// [`residual_operations_of`](super::residual_operations_of) measures it; default
+    /// [`Lattice::residual_operations`] measures it; default
     /// [`EPSILON`](crate::EPSILON). Without a basis it is not used.
     pub fn tolerance(mut self, tolerance: Tolerance<Metric>) -> Self {
         self.tolerance = tolerance;
@@ -348,7 +348,7 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// exactly (Lenstra, Lenstra and Lovász), and the squared distance is exact; its square root
     /// is rounded once. The basis may have edges of any length and any obliquity that
     /// [`Lattice::new`] takes; it must keep the metric under every operation of the group within
-    /// the tolerance, as [`residual_operations_of`](super::residual_operations_of) decides it,
+    /// the tolerance, as [`Lattice::residual_operations`] decides it,
     /// which for a group with a point group other than 1 and -1 takes only a basis of its
     /// conventional cell (for a frieze group with a reflection or glide reflection one with
     /// a ⟂ b, ITC Vol. E Table 1.2.1.3, p. 6).

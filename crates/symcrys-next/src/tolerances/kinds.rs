@@ -3,6 +3,7 @@
 use std::fmt;
 use std::marker::PhantomData;
 
+use super::HALF_LEAST_DISTANCE;
 use crate::error::{Error, Result};
 
 /// The default tolerance, 10⁻⁵: operations rounded to 6 decimals pass with it in any orientation.
@@ -36,19 +37,26 @@ macro_rules! kinds {
 }
 
 kinds! {
-    /// Operations, per matrix entry. Bound 0.1: two distinct operations of a crystallographic
-    /// point group differ in some entry by at least √2/3 ≈ 0.47 in any orthonormal frame.
-    Operations = 0.1, "operations";
-    /// Directions, by the Euclidean distance of the unit vector to the symmetry element. Bound 1:
-    /// two unit vectors are at most 2 apart.
+    /// Operations, per matrix entry. Bound [`HALF_LEAST_DISTANCE`] = √2/6 ≈ 0.236, derived: two
+    /// operations of a crystallographic group differ by at least √2/3 in an entry, so that a
+    /// matrix lies within a tolerance below half of it of at most one operation of the group.
+    Operations = HALF_LEAST_DISTANCE, "operations";
+    /// Directions, by the Euclidean distance of the unit vector to the symmetry element. Bound 1,
+    /// derived: a symmetry element of directions is a subspace, and a unit vector lies within 1
+    /// of every subspace, the largest distance the metric measures.
     Directions = 1.0, "directions";
     /// Points of a pattern with a lattice of translations (the plane groups; the frieze and space
-    /// groups in turn), per coordinate in the lattice basis, modulo the lattice. Bound 1/2: two
-    /// points modulo the lattice are at most 1/2 apart per coordinate.
+    /// groups in turn), per coordinate in the lattice basis, modulo the lattice. Bound 1/2,
+    /// derived: two points modulo the lattice are at most 1/2 apart per coordinate, the largest
+    /// distance the metric measures.
     Points = 0.5, "points";
-    /// The metric tensor of a cell, per entry of `RᵀR − 1` for `R = B·W·B⁻¹`. Bound 1.
+    /// The metric tensor of a cell, per entry of `RᵀR − 1` for `R = B·W·B⁻¹`. Bound 1, derived:
+    /// a diagonal entry of `RᵀR − 1` is |R·eᵢ|² − 1, so that within a tolerance below 1 no
+    /// operation that keeps the metric maps a basis vector of the cell to zero.
     Metric = 1.0, "metric tensors";
-    /// The index symmetry of a tensor, per component, relative to its largest component. Bound 1.
+    /// The index symmetry of a tensor, per component, relative to its largest component. Bound 1,
+    /// derived: the largest component against a partner of zero deviates by 1, so that a
+    /// tolerance below 1 refuses a tensor whose largest component has a partner of zero.
     IndexSymmetry = 1.0, "index symmetries of tensors";
 }
 
@@ -132,11 +140,22 @@ mod tests {
             Tolerance::<Operations>::new(0.05).map(Tolerance::value),
             Ok(0.05)
         );
-        for bad in [0.0, -1e-5, 0.1, f64::NAN, f64::INFINITY] {
+        // The bound of operations is half the least distance of two operations, √2/6.
+        assert!(Tolerance::<Operations>::new(0.1).is_ok());
+        assert!(Tolerance::<Operations>::new(HALF_LEAST_DISTANCE.next_down()).is_ok());
+        for bad in [
+            0.0,
+            -1e-5,
+            HALF_LEAST_DISTANCE,
+            0.25,
+            f64::NAN,
+            f64::INFINITY,
+        ] {
             let refused = matches!(
                 Tolerance::<Operations>::new(bad),
                 Err(Error::InvalidTolerance { value, kind: "operations", bound })
-                    if bound == 0.1 && (value == bad || value.is_nan() && bad.is_nan())
+                    if bound == HALF_LEAST_DISTANCE
+                        && (value == bad || value.is_nan() && bad.is_nan())
             );
             assert!(refused, "{bad}");
         }

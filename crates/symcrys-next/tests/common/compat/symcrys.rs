@@ -14,7 +14,6 @@ use symcrys_next::{
     OperationKind, OrbitEntry, OrthogonalMatrix, PointOp, Rational, Sense, Setting, SiteSymmetry,
     SymbolicIndices, SymmetryPosition, Tensor, TensorForm, TensorKind, TensorProperty, TensorRank,
     TensorSpec, Tolerance, Uvtw, Uvw, Vector, Voigt, VoigtFactor, WyckoffPosition,
-    residual_operations_of_with,
 };
 
 use super::{
@@ -572,7 +571,7 @@ fn residual_operations(ops: &Value, basis: &Value, options: &Value) -> Reply {
         })
         .collect::<Result<Vec<PointOp<3>>, Answer>>()?;
     let lattice = Lattice::new(matrix::<3>(basis)?)?;
-    let indices = residual_operations_of_with(&operations, &lattice, tolerance)?;
+    let indices = lattice.residual_operations_with(&operations, tolerance)?;
     Ok(json!({
         "operations": indices.iter().map(|&i| records[i].clone()).collect::<Vec<_>>(),
         "indices": indices,

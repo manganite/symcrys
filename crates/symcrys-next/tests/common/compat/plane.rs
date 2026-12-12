@@ -11,7 +11,7 @@ use symcrys_next::{
     CellAngle, CellParameter, CrystalForm, Error, Hkl, Lattice, Matrix, Metric, NonMagnetic,
     OrbitEntry, PointGroupMap, PointOp, Points, Rational, Setting, SiteSymmetry, SymmetryElement,
     SymmetryElementKind, Tolerance, Uvw, Vector, WyckoffDistance, WyckoffDistanceOptions,
-    WyckoffPosition, residual_operations_of_with,
+    WyckoffPosition,
 };
 
 use super::symcrys::{kind_name, sense_name};
@@ -813,7 +813,7 @@ fn residual_operations(ops: &Value, b: &Value, options: &Value) -> Reply {
             Ok(PointOp::new(Matrix::new(w), (), NonMagnetic)?)
         })
         .collect::<Result<Vec<PointOp<2>>, Answer>>()?;
-    let indices = residual_operations_of_with(&operations, &lattice, t)?;
+    let indices = lattice.residual_operations_with(&operations, t)?;
     Ok(json!({
         "operations": indices.iter().map(|&i| records[i].clone()).collect::<Vec<_>>(),
         "indices": indices,

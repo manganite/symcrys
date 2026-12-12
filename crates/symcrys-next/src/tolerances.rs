@@ -15,16 +15,17 @@ pub(crate) mod kinds;
 pub(crate) use kinds::{Directions, IndexSymmetry, Metric, Operations, Points, Tolerance};
 
 /// A number of a caller within this of a fraction with a denominator of at most
-/// [`EXACT_DENOMINATOR`] is that fraction written to rounding: 2/3 written to ten digits is 2/3,
-/// whatever the tolerance. A convention of the crate (`docs/conventions.md`, "Fractions written
-/// to rounding").
+/// [`EXACT_DENOMINATOR`] is that fraction written to rounding, whatever the tolerance: 0.333333333
+/// is 1/3. A convention of the crate (`docs/conventions.md`, "Fractions written to rounding"):
+/// twice the rounding of a fraction written to nine decimals, so that such a fraction is read as
+/// itself, and far above the rounding of one computed in binary64.
 pub const EXACT_FRACTION_EPSILON: f64 = 1e-9;
 
-/// The largest denominator of a fraction written to rounding ([`EXACT_FRACTION_EPSILON`]): 1/16
-/// stays 1/16 at a tolerance of 0.05, where the simplest fraction within the tolerance would be
-/// 1/9. A number without such a fraction lies so close to one with a chance of about
-/// 10⁶ · 10⁻⁹ = 10⁻³. A convention of the crate (`docs/conventions.md`, "Fractions written to
-/// rounding").
+/// The largest denominator of a fraction written to rounding ([`EXACT_FRACTION_EPSILON`]). A
+/// convention of the crate (`docs/conventions.md`, "Fractions written to rounding"): every
+/// decimal fraction of three places has such a denominator (0.375 is 3/8), and a number that is
+/// no such fraction lies within [`EXACT_FRACTION_EPSILON`] of one with a chance of about 6·10⁻⁴,
+/// as about 3·1000²/π² of them lie in an interval of length 1, each with a window of 2·10⁻⁹.
 pub const EXACT_DENOMINATOR: i64 = 1000;
 
 /// 2⁶³, the magnitude of a number that no numerator or denominator of a [`Rational`] reaches: a
@@ -70,7 +71,8 @@ pub const CALLER_GROUP_ORDER: usize = 240;
 
 /// Half of √2/3, a lower bound of the distance per entry of two operations of a group whose
 /// rotations have order at most 6, every crystallographic group and the icosahedral groups: a
-/// matrix within this of an element of such a group is within it of no other. Derived: for
+/// matrix within this of an element of such a group is within it of no other, and the bound of
+/// a [`Tolerance`] of [`Operations`]. Derived: for
 /// orthogonal A ≠ B of the group,
 /// ‖A − B‖ = ‖1 − C‖ in the Frobenius norm with C = A⁻¹B, and ‖1 − C‖² = 2(N − tr C) is at
 /// least 2 for a rotation by 60° or more and at least 4 for an improper C; an N × N matrix has an
@@ -240,9 +242,11 @@ pub(crate) const LINE_GROUP_ORDER: usize = 2;
 /// and `p2mg` have 4.
 pub(crate) const FRIEZE_GROUP_ORDER: usize = 4;
 
-/// The most symmetry elements a box may meet, of every kind together: a guard against a box far
-/// larger than any drawing, whose list would not fit in memory. A convention of the crate
-/// (`docs/conventions.md`, "Bounds").
+/// The most symmetry elements a box may meet, of every kind together, so that one call takes
+/// bounded memory and time. A convention of the crate (`docs/conventions.md`, "Bounds"): a list
+/// of 10⁶ elements, about 330 × 330 cells of `p6mm`, takes about 0.2 GB in the plane and 0.3 GB in
+/// space and some seconds to compute; a box that meets more is refused before its elements are
+/// listed.
 pub const SYMMETRY_ELEMENTS: usize = 1_000_000;
 
 #[cfg(test)]

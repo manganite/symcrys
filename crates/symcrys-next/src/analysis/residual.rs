@@ -148,76 +148,79 @@ impl<const N: usize> ExactMetric<N> {
     }
 }
 
-/// The indices of the operations of a list that keep the metric of a cell within
-/// [`EPSILON`](crate::EPSILON), as [`residual_operations_of_with`] decides it.
-///
-/// # Errors
-///
-/// As [`residual_operations_of_with`].
-pub fn residual_operations_of<const N: usize, T: TimeReversal>(
-    operations: &[PointOp<N, T>],
-    lattice: &Lattice<N>,
-) -> Result<Vec<usize>> {
-    crate::error::named("residual_operations_of", || {
-        residual_operations_of_with(operations, lattice, Tolerance::default())
-    })
-}
+impl<const N: usize> Lattice<N> {
+    /// The indices of the operations of a list that keep the metric of the cell within
+    /// [`EPSILON`](crate::EPSILON), as [`residual_operations_with`](Self::residual_operations_with)
+    /// decides it.
+    ///
+    /// # Errors
+    ///
+    /// As [`residual_operations_with`](Self::residual_operations_with).
+    pub fn residual_operations<T: TimeReversal>(
+        &self,
+        operations: &[PointOp<N, T>],
+    ) -> Result<Vec<usize>> {
+        crate::error::named("Lattice::residual_operations", || {
+            self.residual_operations_with(operations, Tolerance::default())
+        })
+    }
 
-/// The indices of the operations of a list that keep the metric of a cell within a tolerance,
-/// ascending: W with `WᵀGW = G`, the largest entry of `|RᵀR − 1|` for `R = B·W·B⁻¹` below the
-/// tolerance (`docs/conventions.md`, "Metric of a cell"). Decided exactly for the
-/// numbers of the basis given, so that the answer depends neither on the unit of the lengths nor
-/// on the basis in which the cell is given. In space (`N` = 3), in the plane (`N` = 2) and on a
-/// line (`N` = 1): an
-/// operation of a plane group is passed by its linear part. The list is taken as it is, with or
-/// without time reversal; equal operations are kept or dropped together.
-///
-/// # Errors
-///
-/// [`Error::NotClosed`] where the product of two kept operations stands in the list and is
-/// dropped: the tolerance is not transitive, and it lies between two distortions of the cell.
-pub fn residual_operations_of_with<const N: usize, T: TimeReversal>(
-    operations: &[PointOp<N, T>],
-    lattice: &Lattice<N>,
-    tolerance: Tolerance<Metric>,
-) -> Result<Vec<usize>> {
-    crate::error::named("residual_operations_of_with", || {
-        let mut first: HashMap<&PointOp<N, T>, usize> = HashMap::new();
-        let class_of: Vec<usize> = operations
-            .iter()
-            .enumerate()
-            .map(|(i, op)| *first.entry(op).or_insert(i))
-            .collect();
-        let metric = ExactMetric::new(lattice);
-        let tolerance = binary(tolerance.value());
-        let mut kept = vec![false; operations.len()];
-        let classes: Vec<usize> = first.values().copied().collect();
-        for &c in &classes {
-            kept[c] = metric.keeps(operations[c].linear_part(), tolerance);
-        }
-        let mut kept_classes: Vec<usize> = classes.into_iter().filter(|&c| kept[c]).collect();
-        kept_classes.sort_unstable();
-        for &a in &kept_classes {
-            for &b in &kept_classes {
-                // A product whose entries do not fit is no operation of the list.
-                let Ok(p) = operations[a].compose(&operations[b]) else {
-                    continue;
-                };
-                if let Some(&c) = first.get(&p)
-                    && !kept[c]
-                {
-                    return Err(Error::NotClosed {
-                        left: a,
-                        right: b,
-                        product: c,
-                    });
+    /// The indices of the operations of a list that keep the metric of the cell within a
+    /// tolerance, ascending: W with `WᵀGW = G`, the largest entry of `|RᵀR − 1|` for
+    /// `R = B·W·B⁻¹` below the tolerance (`docs/conventions.md`, "Metric of a cell"). Decided
+    /// exactly for the numbers of the basis given, so that the answer depends neither on the unit
+    /// of the lengths nor on the basis in which the cell is given. In space (`N` = 3), in the
+    /// plane (`N` = 2) and on a line (`N` = 1): an operation of a group with translations is
+    /// passed by its linear part. The list is taken as it is, with or without time reversal;
+    /// equal operations are kept or dropped together.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotClosed`] where the product of two kept operations stands in the list and is
+    /// dropped: the tolerance is not transitive, and it lies between two distortions of the cell.
+    pub fn residual_operations_with<T: TimeReversal>(
+        &self,
+        operations: &[PointOp<N, T>],
+        tolerance: Tolerance<Metric>,
+    ) -> Result<Vec<usize>> {
+        crate::error::named("Lattice::residual_operations_with", || {
+            let mut first: HashMap<&PointOp<N, T>, usize> = HashMap::new();
+            let class_of: Vec<usize> = operations
+                .iter()
+                .enumerate()
+                .map(|(i, op)| *first.entry(op).or_insert(i))
+                .collect();
+            let metric = ExactMetric::new(self);
+            let tolerance = binary(tolerance.value());
+            let mut kept = vec![false; operations.len()];
+            let classes: Vec<usize> = first.values().copied().collect();
+            for &c in &classes {
+                kept[c] = metric.keeps(operations[c].linear_part(), tolerance);
+            }
+            let mut kept_classes: Vec<usize> = classes.into_iter().filter(|&c| kept[c]).collect();
+            kept_classes.sort_unstable();
+            for &a in &kept_classes {
+                for &b in &kept_classes {
+                    // A product whose entries do not fit is no operation of the list.
+                    let Ok(p) = operations[a].compose(&operations[b]) else {
+                        continue;
+                    };
+                    if let Some(&c) = first.get(&p)
+                        && !kept[c]
+                    {
+                        return Err(Error::NotClosed {
+                            left: a,
+                            right: b,
+                            product: c,
+                        });
+                    }
                 }
             }
-        }
-        Ok((0..operations.len())
-            .filter(|&i| kept[class_of[i]])
-            .collect())
-    })
+            Ok((0..operations.len())
+                .filter(|&i| kept[class_of[i]])
+                .collect())
+        })
+    }
 }
 
 #[cfg(test)]
