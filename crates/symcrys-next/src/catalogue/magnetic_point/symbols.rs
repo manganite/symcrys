@@ -8,11 +8,11 @@ use std::sync::OnceLock;
 
 use super::{BlackWhitePointGroup, MagneticPointGroup};
 use crate::analysis::descriptions::DescriptionFamily;
-use crate::analysis::elements::{elements, signature};
+use crate::analysis::elements::elements;
 use crate::catalogue::point::symbols::{
     cubic_spelling, grey_spelling, schoenflies_in_ita, schoenflies_in_vol_d,
 };
-use crate::catalogue::{Cache, CatalogueKey, CrystalClass, Setting};
+use crate::catalogue::{Cache, CrystalClass, Setting};
 use crate::error::{Error, Result};
 use crate::notation::reading::{Index, ReadingFamily, read_group};
 use crate::notation::shubnikov::shubnikov;
@@ -155,19 +155,7 @@ fn schoenflies(group: MagneticPointGroup) -> Box<str> {
         MagneticPointGroup::White(c) => name(c).into(),
         MagneticPointGroup::Grey(c) => format!("{}R", name(c)).into(),
         MagneticPointGroup::BlackWhite(g) => {
-            let unitary: Vec<_> = elements(group.default_setting().operations())
-                .into_iter()
-                .filter(|e| !e.reversed)
-                .collect();
-            let kinds = signature(&unitary);
-            let subgroup = CrystalClass::ALL
-                .iter()
-                .copied()
-                .find(|c| {
-                    c.order() == kinds.len()
-                        && signature(&elements(c.default_setting().operations())) == kinds
-                })
-                .expect("the operations without time reversal are a crystal class");
+            let subgroup = group.default_setting().unitary_subgroup().key();
             format!("{}({})", name(g.crystal_class()), name(subgroup)).into()
         }
     }

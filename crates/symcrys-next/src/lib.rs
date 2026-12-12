@@ -112,7 +112,8 @@ pub use tolerances::kinds::{
 };
 
 pub use catalogue::{
-    AffineGroupKey, CatalogueKey, Dimension, FormTypes, PointGroupKey, Setting, SettingQuery,
+    AffineGroupKey, CatalogueKey, Dimension, FamilyGroupMap, FormTypes, MagneticGroupKey,
+    PointGroupKey, Setting, SettingQuery,
 };
 
 pub use analysis::{

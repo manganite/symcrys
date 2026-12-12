@@ -366,10 +366,10 @@ fn the_settings_are_those_of_the_conventions() {
         assert_eq!(grey.settings().len(), class.settings().len());
         assert_eq!(white.settings().len(), class.settings().len());
         for (s, c) in grey.settings().iter().zip(class.settings()) {
-            assert_eq!(s.class_setting(), *c);
+            assert_eq!(s.family_group().setting(), *c);
         }
         for (s, c) in white.settings().iter().zip(class.settings()) {
-            assert_eq!(s.class_setting(), *c);
+            assert_eq!(s.family_group().setting(), *c);
         }
     }
 }

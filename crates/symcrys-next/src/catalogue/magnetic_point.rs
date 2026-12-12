@@ -9,12 +9,15 @@ mod descriptions;
 mod symbols;
 mod tensors;
 
+use super::magnetic::unitary_subgroup;
 use super::point::AxesChoice;
 use super::point_group::{self, PointGroupKey, PointSetting};
 use super::{
     Cache, CatalogueKey, CrystalClass, CrystalSystem, LatticeAxes, LatticeSystem, Setting,
     SettingQuery, sealed, select,
 };
+use super::{FamilyGroupMap, MagneticGroupKey};
+use crate::analysis::Identified;
 use crate::error::Result;
 use crate::group::magnetic::Member;
 use crate::lattice::{
@@ -24,6 +27,7 @@ use crate::lattice::{
 use crate::math::{Matrix, Rational};
 use crate::op::{Magnetic, PointOp};
 use crate::tolerances::MAGNETIC_POINT_GROUP_ORDER;
+use std::sync::OnceLock;
 
 /// A black-and-white point group (type III): a crystal class with half of its operations combined
 /// with time reversal, one of the 58 of ITC Vol. D Table 1.5.2.3 (pp. 111–112), in its order.
@@ -274,11 +278,11 @@ impl sealed::Choice<MagneticPointGroup> for AxesChoice {
     }
 
     fn meets(self, setting: Setting<MagneticPointGroup>) -> bool {
-        sealed::Choice::<CrystalClass>::meets(self, setting.class_setting())
+        sealed::Choice::<CrystalClass>::meets(self, setting.family_group().setting())
     }
 
     fn of(setting: Setting<MagneticPointGroup>) -> Self {
-        <Self as sealed::Choice<CrystalClass>>::of(setting.class_setting())
+        <Self as sealed::Choice<CrystalClass>>::of(setting.family_group().setting())
     }
 
     fn text(self) -> Option<&'static str> {
@@ -336,6 +340,25 @@ impl sealed::Operations for MagneticPointGroup {
 
 impl PointGroupKey for MagneticPointGroup {}
 
+impl sealed::MagneticMaps for MagneticPointGroup {
+    type FamilyGroup = CrystalClass;
+    type Identified = Identified<CrystalClass, 3>;
+
+    fn family_group_of(setting: Setting<Self>) -> &'static FamilyGroupMap<CrystalClass> {
+        &setting.entry().family
+    }
+
+    fn unitary_subgroup_of(setting: Setting<Self>) -> &'static Self::Identified {
+        let entry = setting.entry();
+        entry.unitary.get_or_init(|| {
+            unitary_subgroup(entry.point.group.elements())
+                .expect("the unitary subgroup of a magnetic point group has small entries")
+        })
+    }
+}
+
+impl MagneticGroupKey for MagneticPointGroup {}
+
 impl From<CrystalClass> for MagneticPointGroup {
     /// The white group of the class: the class read among the magnetic point groups.
     fn from(class: CrystalClass) -> Self {
@@ -353,13 +376,14 @@ impl From<BlackWhitePointGroup> for MagneticPointGroup {
 struct GroupEntry {
     settings: Box<[Setting<MagneticPointGroup>]>,
     groups: Box<[SettingEntry]>,
-    centrosymmetric: bool,
 }
 
-/// What the catalogue derives for one setting.
+/// What the catalogue derives for one setting: its group, the map onto its family group, and its
+/// unitary subgroup, identified on first use.
 struct SettingEntry {
-    class_setting: Setting<CrystalClass>,
     point: PointSetting<3, Magnetic>,
+    family: FamilyGroupMap<CrystalClass>,
+    unitary: OnceLock<<MagneticPointGroup as sealed::MagneticMaps>::Identified>,
 }
 
 static GROUPS: Cache<MagneticPointGroup, GroupEntry> = Cache::new();
@@ -443,11 +467,15 @@ impl MagneticPointGroup {
         self.crystal_class().lattice_systems()
     }
 
-    /// Whether the group contains the inversion without time reversal: `m'm'm'`, which holds the
+    /// Whether the group contains the inversion without time reversal, so that its unitary
+    /// subgroup ([`Setting::unitary_subgroup`]) is centrosymmetric: `m'm'm'`, which holds the
     /// inversion only combined with time reversal, is not centrosymmetric; its class `mmm` is.
     #[must_use]
     pub fn is_centrosymmetric(self) -> bool {
-        self.entry().centrosymmetric
+        self.default_setting()
+            .unitary_subgroup()
+            .key()
+            .is_centrosymmetric()
     }
 
     /// Whether the crystal class is polar: time reversal changes no polar vector.
@@ -473,22 +501,18 @@ impl Setting<MagneticPointGroup> {
         &self.key.entry().groups[usize::from(self.index) - 1]
     }
 
-    /// The setting of the crystal class in the same frame: the one with the same operations
-    /// without time reversal.
-    pub fn class_setting(self) -> Setting<CrystalClass> {
-        self.entry().class_setting
-    }
-
-    /// The unique axis of a monoclinic group: that of the setting of the class.
+    /// The unique axis of a monoclinic group: that of the setting of its class
+    /// ([`family_group`](Setting::family_group)).
     #[must_use]
     pub fn unique_axis(self) -> Option<UniqueAxis> {
-        self.class_setting().unique_axis()
+        self.family_group().setting().unique_axis()
     }
 
-    /// The axes of a trigonal or hexagonal group: those of the setting of the class.
+    /// The axes of a trigonal or hexagonal group: those of the setting of its class
+    /// ([`family_group`](Setting::family_group)).
     #[must_use]
     pub fn axes(self) -> Option<LatticeAxes> {
-        self.class_setting().axes()
+        self.family_group().setting().axes()
     }
 }
 
@@ -517,28 +541,17 @@ impl GroupEntry {
                     .expect("a magnetic point group has at most six settings"),
             })
             .collect();
-        let centrosymmetric = point_group::holds_minus_identity(
-            groups[0]
-                .point
-                .group
-                .elements()
-                .iter()
-                .filter(|op| !op.has_time_reversal())
-                .map(|op| *op.linear_part()),
-        );
-        Self {
-            settings,
-            groups,
-            centrosymmetric,
-        }
+        Self { settings, groups }
     }
 }
 
 impl SettingEntry {
     fn new(class_setting: Setting<CrystalClass>, member: Member<'_>) -> Self {
+        let point = PointSetting::magnetic(class_setting, member, MAGNETIC_POINT_GROUP_ORDER);
         Self {
-            class_setting,
-            point: PointSetting::magnetic(class_setting, member, MAGNETIC_POINT_GROUP_ORDER),
+            family: FamilyGroupMap::new(class_setting, point.group.elements()),
+            point,
+            unitary: OnceLock::new(),
         }
     }
 }

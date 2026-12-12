@@ -11,7 +11,9 @@ static GROUPS: Cache<MagneticPointGroup, Box<[CartesianGroup<3, Magnetic>]>> = C
 impl CartesianFamily<3, Magnetic> for MagneticPointGroup {
     /// The basis of the crystal class in its setting.
     fn exact_basis_of(setting: Setting<Self>) -> Basis<3> {
-        <CrystalClass as CartesianFamily<3, NonMagnetic>>::exact_basis_of(setting.class_setting())
+        <CrystalClass as CartesianFamily<3, NonMagnetic>>::exact_basis_of(
+            setting.family_group().setting(),
+        )
     }
 
     fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianGroup<3, Magnetic>]>> {

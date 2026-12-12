@@ -13,6 +13,7 @@ mod directions;
 pub(crate) mod forms;
 pub(crate) mod frieze;
 pub(crate) mod line;
+pub(crate) mod magnetic;
 pub(crate) mod magnetic_point;
 pub(crate) mod plane;
 pub(crate) mod point;
@@ -25,6 +26,7 @@ pub use forms::{
 };
 pub use frieze::FriezeGroup;
 pub use line::{LineGroup, LinePointGroup};
+pub use magnetic::{FamilyGroupMap, MagneticGroupKey};
 pub use magnetic_point::{BlackWhitePointGroup, MagneticPointGroup};
 pub use plane::{PlaneCrystalSystem, PlaneGroup, PlanePointGroup};
 pub use point::{
@@ -85,6 +87,26 @@ pub(crate) mod sealed {
 
         /// The choice a qualifier names, its words separated by any white space, in any case.
         fn read(qualifier: &str) -> Option<Self>;
+    }
+
+    /// The maps of the settings of a magnetic family onto their family groups and their unitary
+    /// subgroups, held by the family.
+    pub trait MagneticMaps: Sized {
+        /// The family of the groups F whose magnetic superfamilies the family holds: the crystal
+        /// classes for the magnetic point groups.
+        type FamilyGroup: super::CatalogueKey;
+
+        /// The identification of a unitary subgroup in the family of F:
+        /// [`Identified`](crate::Identified) for the magnetic point groups.
+        type Identified: 'static;
+
+        /// The family group of a setting and the map onto it.
+        fn family_group_of(
+            setting: Setting<Self>,
+        ) -> &'static super::FamilyGroupMap<Self::FamilyGroup>;
+
+        /// The unitary subgroup of a setting.
+        fn unitary_subgroup_of(setting: Setting<Self>) -> &'static Self::Identified;
     }
 
     /// The families whose settings a [`SettingQuery`](super::SettingQuery) selects.
@@ -169,7 +191,7 @@ impl<K: CatalogueKey + sealed::Operations> Setting<K> {
     ///   the general position (ITA 2016 Tables 3.2.3.1 and 3.2.3.2) for a setting ITA prints, the
     ///   order of the setting it is derived from for the others. Operation k of a white or
     ///   black-and-white group is operation k of the setting of its class
-    ///   ([`class_setting`](Setting::class_setting)) with its time reversal; a grey group lists
+    ///   ([`family_group`](Setting::family_group)) with its time reversal; a grey group lists
     ///   the operations of the class, then the same ones combined with time reversal.
     /// - **A group with translations** ([`AffineGroupKey`]): operations (W, w), one per coset of
     ///   the translations of the lattice, their translations reduced modulo the lattice into
