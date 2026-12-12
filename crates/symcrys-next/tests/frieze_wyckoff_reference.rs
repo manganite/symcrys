@@ -152,7 +152,11 @@ fn the_site_symmetry_of_the_origin_is_that_of_the_line_origin() {
     let document = Document::parse(&text);
     for (group, section) in pages(&document) {
         let (elements, oriented) = origin(section.field("Origin").unwrap());
-        let own = group.origin_site_symmetry();
+        let own = group
+            .default_setting()
+            .wyckoff_position(Vector::<Rational, 2>::zero())
+            .expect("the origin has a Wyckoff position")
+            .site_symmetry();
         let without_dots = own.replace('.', "");
         assert_eq!(
             if without_dots.is_empty() {

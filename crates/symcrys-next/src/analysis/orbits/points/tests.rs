@@ -231,11 +231,17 @@ fn the_most_special_position_within_the_tolerance_wins_and_the_nearest_of_equal_
 }
 
 #[test]
-fn the_origin_has_the_site_symmetry_of_its_position() {
-    assert_eq!(PlaneGroup::P4gm.origin_site_symmetry(), "4..");
-    assert_eq!(PlaneGroup::Pg.origin_site_symmetry(), "1");
-    assert_eq!(PlaneGroup::C2mm.origin_site_symmetry(), "2mm");
-    assert_eq!(PlaneGroup::P31m.origin_site_symmetry(), "3.m");
+fn the_wyckoff_position_of_the_origin_has_the_printed_site_symmetry() {
+    for (group, symbol) in [
+        (PlaneGroup::P4gm, "4.."),
+        (PlaneGroup::Pg, "1"),
+        (PlaneGroup::C2mm, "2mm"),
+        (PlaneGroup::P31m, "3.m"),
+    ] {
+        let origin = Vector::<Rational, 2>::zero();
+        let position = group.default_setting().wyckoff_position(origin).unwrap();
+        assert_eq!(position.site_symmetry(), symbol, "{group:?}");
+    }
 }
 
 // The frieze groups: modulo ℤa, y kept as it is.
@@ -376,14 +382,6 @@ fn a_frieze_point_equally_near_two_mirror_lines_goes_onto_the_least_point() {
             .letter(),
         'b'
     );
-}
-
-#[test]
-fn the_origin_of_a_frieze_group_has_the_site_symmetry_of_its_position() {
-    assert_eq!(FriezeGroup::P2mg.origin_site_symmetry(), "2..");
-    assert_eq!(FriezeGroup::P11g.origin_site_symmetry(), "1");
-    assert_eq!(FriezeGroup::P11m.origin_site_symmetry(), "..m");
-    assert_eq!(FriezeGroup::P1m1.origin_site_symmetry(), ".m.");
 }
 
 #[test]

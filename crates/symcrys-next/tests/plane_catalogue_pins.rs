@@ -16,7 +16,7 @@ use common::pins::pin_file;
 use serde_json::{Value, json};
 use symcrys_next::plane_groups::PlaneGroup;
 use symcrys_next::plane_point_groups::{PlaneCrystalSystem, PlanePointGroup};
-use symcrys_next::{AffineOp, CatalogueKey, PointOp, Rational, Setting};
+use symcrys_next::{AffineOp, CatalogueKey, PointOp, Rational, Setting, Vector};
 
 /// A number as the pins write it: an integer as an integer, any other value rounded to 12
 /// decimals.
@@ -72,7 +72,11 @@ fn plane_group_record(g: PlaneGroup) -> Value {
             .iter()
             .map(|t| t.components().map(number).to_vec())
             .collect::<Vec<_>>(),
-        "originSiteSymmetry": g.origin_site_symmetry(),
+        "originSiteSymmetry": g
+            .default_setting()
+            .wyckoff_position(Vector::<Rational, 2>::zero())
+            .expect("the origin has a Wyckoff position")
+            .site_symmetry(),
     })
 }
 

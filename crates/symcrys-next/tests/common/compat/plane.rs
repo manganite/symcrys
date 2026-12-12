@@ -239,7 +239,11 @@ fn plane_group(g: PlaneGroup) -> Value {
         "bravaisLattice": g.bravais_lattice().to_string(),
         "pattersonSymmetry": g.patterson_symmetry().to_string(),
         "centringTranslations": g.centring_translations().iter().map(rational).collect::<Vec<_>>(),
-        "originSiteSymmetry": g.origin_site_symmetry(),
+        "originSiteSymmetry": g
+            .default_setting()
+            .wyckoff_position(Vector::<Rational, 2>::zero())
+            .expect("the origin has a Wyckoff position")
+            .site_symmetry(),
     })
 }
 
