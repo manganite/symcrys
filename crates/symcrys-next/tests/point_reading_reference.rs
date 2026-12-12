@@ -156,20 +156,12 @@ fn every_symbol_of_the_magnetoelectric_table_is_read_as_one_group() {
 fn the_shubnikov_symbols_that_read_otherwise_in_hermann_mauguin_are_refused() {
     let refused =
         |text: &str| matches!(text.parse::<MagneticPointGroup>(), Err(Error::Parse { .. }));
-    // -3 and -1 in Shubnikov's notation; the first is -6 in Hermann–Mauguin's, and the error names
-    // both, the second is no group there.
+    // -3 and -1 in Shubnikov's notation; the first is -6 in Hermann–Mauguin's, the second is no
+    // group there (the texts of the errors: `tests/error_texts_audit.rs`).
     for text in ["6\u{305}", "6\u{304}", "6\u{af}", "2\u{305}"] {
         assert!(refused(text), "{text}");
         assert!(text.parse::<CrystalClass>().is_err(), "{text}");
     }
-    let message = "6\u{305}"
-        .parse::<MagneticPointGroup>()
-        .unwrap_err()
-        .to_string();
-    assert!(
-        message.contains("-3 in Shubnikov's notation and -6 in Hermann–Mauguin's"),
-        "{message}"
-    );
     // The cubic Shubnikov symbols, which name no group in Hermann–Mauguin.
     for class in [
         CrystalClass::_23,

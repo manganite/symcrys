@@ -1,7 +1,7 @@
 //! Every reason of [`Error::InvalidInput`] and every expectation of [`Error::Parse`] a caller
 //! meets, with the full text of the error: an error with an operation names the public method the
 //! caller called; a reason says what is wrong and how to pass the input, an expectation what is
-//! read. The texts that refuse Shubnikov symbols are checked with the reading of symbols.
+//! read.
 
 use std::fmt::Debug;
 use std::str::FromStr;
@@ -303,7 +303,8 @@ fn the_texts_of_settings_say_what_is_wrong_and_how_to_pass_it() {
         ),
         (
             read::<Setting<CrystalClass>>("D3"),
-            "\"D3\" is not the symbol of a setting; a Schoenflies symbol names no setting",
+            "\"D3\" is not the symbol of a setting: a Schoenflies symbol names a group but none \
+             of its settings; write the Hermann–Mauguin symbol of the setting",
         ),
         (
             read::<Setting<CrystalClass>>("5"),
@@ -317,6 +318,49 @@ fn the_texts_of_settings_say_what_is_wrong_and_how_to_pass_it() {
         (
             read::<Setting<PlaneGroup>>("p2, axes"),
             "\"p2, axes\" is not the symbol of a setting without a qualifier: the family has none",
+        ),
+    ];
+    check(&cases);
+}
+
+#[test]
+fn the_texts_that_refuse_shubnikov_symbols_say_what_to_write() {
+    let cases = [
+        (
+            read::<MagneticPointGroup>("6\u{305}"),
+            "\"6\\u{305}\" is not a symbol of one group: it is -3 in Shubnikov's notation and -6 \
+             in Hermann–Mauguin's; write the symbol -3 or -6",
+        ),
+        (
+            read::<CrystalClass>("2\u{305}"),
+            "\"2\\u{305}\" is not a Hermann–Mauguin symbol: it is -1 in Shubnikov's notation, \
+             which is written but not read; write the symbol -1",
+        ),
+        (
+            read::<CrystalClass>("\\bar{6}"),
+            "\"\\\\bar{6}\" is not a symbol of one group: it is -3 in Shubnikov's notation and \
+             -6 in Hermann–Mauguin's; write the symbol -3 or -6",
+        ),
+        (
+            read::<Setting<CrystalClass>>("6\u{305}, rhombohedral axes"),
+            "\"6\\u{305}, rhombohedral axes\" is not a symbol of one group: it is -3 in \
+             Shubnikov's notation and -6 in Hermann–Mauguin's; write the symbol -3 or -6",
+        ),
+        (
+            read::<CrystalClass>("4:2"),
+            "\"4:2\" is not a Hermann–Mauguin symbol: it is 422 in Shubnikov's notation, which \
+             is written but not read; write the symbol 422",
+        ),
+        (
+            read::<CrystalClass>("4:5"),
+            "\"4:5\" is not a Hermann–Mauguin symbol: an underline, `:` and `·` belong to \
+             Shubnikov's notation, which is written but not read; write the symbol of a crystal \
+             class in Hermann–Mauguin's",
+        ),
+        (
+            read::<MagneticPointGroup>("6\u{305}\u{332}"),
+            "\"6\\u{305}\\u{332}\" is not a Hermann–Mauguin symbol: it is -3' in Shubnikov's \
+             notation, which is written but not read; write the symbol -3'",
         ),
     ];
     check(&cases);
