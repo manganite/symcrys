@@ -100,7 +100,7 @@ impl FromStr for LineCrystalFormType {
             text,
             Self::ALL,
             Self::key,
-            "the key of a kind of crystal form of a line, pedion or pinacoid",
+            "the key of a kind of crystal form of the line: pedion or pinacoid",
         )
     }
 }
@@ -132,7 +132,7 @@ impl FromStr for Eigensymmetry {
             "∞/mm" => Ok(Self::Cylinder),
             _ => compact.parse().map(Self::Class).map_err(|_| Error::Parse {
                 input: text.to_string(),
-                expected: "∞m, ∞/mm or the symbol of a crystal class".into(),
+                expected: "an eigensymmetry: ∞m, ∞/mm or the symbol of a crystal class".into(),
             }),
         }
     }
@@ -163,7 +163,7 @@ impl FromStr for HhlCondition {
             "|h|>|l|" => Ok(Self::HLarger),
             _ => Err(Error::Parse {
                 input: text.to_string(),
-                expected: "|h|<|l| or |h|>|l|".into(),
+                expected: "a condition on the indices of (hhl): |h|<|l| or |h|>|l|".into(),
             }),
         }
     }

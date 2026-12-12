@@ -86,8 +86,9 @@ fn layout(spec: TensorSpec) -> Result<(&'static [usize], Shape)> {
         ) => Ok((&[0, 2], Shape::SixBySix)),
         _ => Err(Error::InvalidInput {
             operation: "Voigt's notation",
-            reason: "it needs a symmetric index pair: rank 2 symmetric, rank 3 symmetric in one \
-                     pair or totally, rank 4 symmetric in both pairs or totally",
+            reason: "the specification has no symmetric index pair to contract: the notation \
+                     applies at rank 2 symmetric, rank 3 symmetric in one pair or totally, rank 4 \
+                     symmetric in both pairs or totally; pass such a specification",
         }),
     }
 }
@@ -98,8 +99,8 @@ fn check_factors(pairs: &[usize], factors: &[VoigtFactor]) -> Result<()> {
     } else {
         Err(Error::InvalidInput {
             operation: "Voigt's notation",
-            reason: "give one factor per contracted index pair: one for rank 2 and 3, two for \
-                     rank 4",
+            reason: "the factors are not one per contracted index pair: pass one for rank 2 and \
+                     3, two for rank 4",
         })
     }
 }
@@ -169,7 +170,7 @@ impl Tensor<3> {
             let value = factor * x + 0.0;
             if !value.is_finite() {
                 return Err(Error::OutOfRange {
-                    operation: "Voigt's notation",
+                    operation: "Tensor::to_voigt",
                 });
             }
             match shape {
@@ -216,7 +217,7 @@ impl Tensor<3> {
         factors: &[VoigtFactor],
         tolerance: Tolerance<IndexSymmetry>,
     ) -> Result<Self> {
-        let operation = "Voigt's notation";
+        let operation = "Tensor::from_voigt_with";
         let (pairs, shape) = layout(spec)?;
         check_factors(pairs, factors)?;
         let entry: Box<dyn Fn([usize; 2]) -> f64> = match (shape, voigt) {
@@ -227,9 +228,9 @@ impl Tensor<3> {
             _ => {
                 return Err(Error::InvalidInput {
                     operation,
-                    reason: "the Voigt array has another shape than the specification gives: 6 \
-                             for rank 2, 3 × 6 or 6 × 3 for rank 3 (symmetric in the last or the \
-                             first pair), 6 × 6 for rank 4",
+                    reason: "the shape of the Voigt array is not that of the specification: \
+                             pass 6 entries for rank 2, 3 × 6 or 6 × 3 for rank 3 (symmetric in \
+                             the last or the first pair), 6 × 6 for rank 4",
                 });
             }
         };

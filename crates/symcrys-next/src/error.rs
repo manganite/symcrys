@@ -594,17 +594,17 @@ mod tests {
         vec![
             (
                 Error::Overflow {
-                    operation: "rational addition",
+                    operation: "Rational::checked_add",
                 },
-                "rational addition: an exact value, the result or one on the way to it, has an \
+                "Rational::checked_add: an exact value, the result or one on the way to it, has an \
                  integer, numerator or denominator of magnitude 2⁶³ or more, beyond the numbers of \
                  the crate: pass input whose exact result fits",
             ),
             (
                 Error::Singular {
-                    operation: "inverse",
+                    operation: "Matrix::inverse",
                 },
-                "inverse: the matrix has no inverse of the kind needed: its determinant is 0, or, \
+                "Matrix::inverse: the matrix has no inverse of the kind needed: its determinant is 0, or, \
                  for an inverse of integers, not 1 or -1, or, for a basis, its volume (in the \
                  plane its area) is at most 1e-6 of the product of its edge lengths \
                  (`tolerances::FLAT_CELL_RATIO`: its angles lie within about 10⁻⁴° of a degenerate \
@@ -612,29 +612,31 @@ mod tests {
             ),
             (
                 Error::NotFinite {
-                    operation: "lattice",
+                    operation: "Lattice::new",
                 },
-                "lattice: a number of the input is not finite (infinite or NaN): pass finite \
+                "Lattice::new: a number of the input is not finite (infinite or NaN): pass finite \
                  numbers",
             ),
             (
-                Error::OutOfRange { operation: "point" },
-                "point: the result lies beyond the range of f64: its magnitude is above f64::MAX, \
+                Error::OutOfRange {
+                    operation: "Lattice::metric",
+                },
+                "Lattice::metric: the result lies beyond the range of f64: its magnitude is above f64::MAX, \
                  or it is not zero and rounds to zero; pass input whose result lies in that range",
             ),
             (
                 Error::ZeroVector {
-                    operation: "zone axis",
+                    operation: "Hkl::zone_axis",
                 },
-                "zone axis: the zero vector is given where a direction is needed: pass a vector \
+                "Hkl::zone_axis: the zero vector is given where a direction is needed: pass a vector \
                  that is not zero",
             ),
             (
                 Error::InvalidInput {
-                    operation: "cell choice",
-                    reason: "a cell choice is 1, 2 or 3",
+                    operation: "CellChoice::try_from",
+                    reason: "the number is no cell choice: pass 1, 2 or 3",
                 },
-                "cell choice: a cell choice is 1, 2 or 3",
+                "CellChoice::try_from: the number is no cell choice: pass 1, 2 or 3",
             ),
             (
                 Error::NotUnimodular {
@@ -696,9 +698,9 @@ mod tests {
             ),
             (
                 Error::DivisionByZero {
-                    operation: "rational division",
+                    operation: "Rational::checked_div",
                 },
-                "rational division: the divisor is zero: pass a divisor that is not zero",
+                "Rational::checked_div: the divisor is zero: pass a divisor that is not zero",
             ),
             (
                 Error::Parse {

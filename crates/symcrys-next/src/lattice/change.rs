@@ -38,7 +38,7 @@ impl<const N: usize> CoordinateChange<N> {
     pub fn new(linear: Matrix<Rational, N>, shift: Vector<Rational, N>) -> Result<Self> {
         let inverse = linear.inverse().map_err(|e| match e {
             Error::Singular { .. } => Error::Singular {
-                operation: "change of coordinates",
+                operation: "CoordinateChange::new",
             },
             other => other,
         })?;

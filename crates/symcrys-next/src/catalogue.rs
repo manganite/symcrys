@@ -302,7 +302,7 @@ pub(crate) fn setting_with<K: ReadingFamily>(
     key: K,
     query: SettingQuery<'_, K>,
 ) -> Result<Setting<K>> {
-    const OPERATION: &str = "setting with";
+    const OPERATION: &str = "setting_with";
     let choice = query.choice;
     if let Some(reason) = choice.refusal(key) {
         return Err(Error::InvalidInput {
@@ -315,7 +315,8 @@ pub(crate) fn setting_with<K: ReadingFamily>(
     if !settings.iter().any(|&s| choice.meets(s)) {
         return Err(Error::InvalidInput {
             operation: OPERATION,
-            reason: "the group has no setting that meets the choice",
+            reason: "no setting of the group meets the choice: `settings()` lists the settings, \
+                     with their axes and unique axes",
         });
     }
     if let Some(symbol) = query.symbol {

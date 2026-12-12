@@ -28,7 +28,7 @@ impl<const N: usize, T: TimeReversal> CartesianOp<N, T> {
         let matrix = matrix.into();
         if !matrix.is_finite() {
             return Err(Error::NotFinite {
-                operation: "Cartesian operation",
+                operation: "CartesianOp::new",
             });
         }
         Ok(Self {

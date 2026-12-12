@@ -530,7 +530,7 @@ impl<const N: usize> Vector<f64, N> {
     /// [`Error::NotFinite`] for a component that is not finite; [`Error::OutOfRange`] when the
     /// norm exceeds `f64::MAX` or a non-zero norm underflows to zero.
     pub fn norm(&self) -> Result<f64> {
-        let operation = "vector norm";
+        let operation = "Vector::norm";
         let x = ext(self.components(), operation)?;
         let Some((w, e)) = scaled_by_largest(&x) else {
             return Ok(0.0);
@@ -548,7 +548,7 @@ impl<const N: usize> Vector<f64, N> {
     /// [`Error::ZeroVector`] for the zero vector; [`Error::NotFinite`] for a component that is not
     /// finite.
     pub fn normalize(&self) -> Result<Self> {
-        let operation = "vector normalisation";
+        let operation = "Vector::normalize";
         unit_ext(ext(self.components(), operation)?, operation)
     }
 
@@ -559,7 +559,7 @@ impl<const N: usize> Vector<f64, N> {
     /// [`Error::NotFinite`] for a component that is not finite; [`Error::OutOfRange`] when the
     /// product exceeds `f64::MAX` or a non-zero product underflows to zero.
     pub fn dot(&self, other: &Self) -> Result<f64> {
-        let operation = "dot product";
+        let operation = "Vector::dot";
         self.dot_with(other, operation, Rounding::Refused(operation))
     }
 
@@ -580,7 +580,7 @@ impl<const N: usize> Vector<f64, N> {
     /// [`Error::NotFinite`] for a component that is not finite; [`Error::OutOfRange`] when a
     /// component exceeds `f64::MAX` or a non-zero component underflows to zero.
     pub fn checked_add(&self, other: &Self) -> Result<Self> {
-        let operation = "vector addition";
+        let operation = "Vector::checked_add";
         self.zip_with(other, Ext::add, operation, Rounding::Refused(operation))
     }
 
@@ -591,7 +591,7 @@ impl<const N: usize> Vector<f64, N> {
     /// [`Error::NotFinite`] for a component that is not finite; [`Error::OutOfRange`] when a
     /// component exceeds `f64::MAX` or a non-zero component underflows to zero.
     pub fn checked_sub(&self, other: &Self) -> Result<Self> {
-        let operation = "vector subtraction";
+        let operation = "Vector::checked_sub";
         self.zip_with(other, Ext::sub, operation, Rounding::Refused(operation))
     }
 
@@ -602,7 +602,7 @@ impl<const N: usize> Vector<f64, N> {
     /// [`Error::NotFinite`] for a number that is not finite; [`Error::OutOfRange`] when a
     /// component exceeds `f64::MAX` or a non-zero component underflows to zero.
     pub fn checked_scale(&self, factor: f64) -> Result<Self> {
-        let operation = "vector scaling";
+        let operation = "Vector::checked_scale";
         self.scale_with(factor, operation, Rounding::Refused(operation))
     }
 
@@ -658,7 +658,7 @@ impl Vector<f64, 3> {
     /// [`Error::NotFinite`] for a component that is not finite; [`Error::OutOfRange`] when a
     /// component exceeds `f64::MAX` or a non-zero component underflows to zero.
     pub fn cross(&self, other: &Self) -> Result<Self> {
-        let operation = "cross product";
+        let operation = "Vector::cross";
         if plain(self.components()) && plain(other.components()) {
             let (a, b) = (self, other);
             return Ok(Self::new([
@@ -706,7 +706,7 @@ impl<const N: usize> Matrix<f64, N> {
     /// [`Error::NotFinite`] for an entry that is not finite; [`Error::OutOfRange`] when an entry
     /// exceeds `f64::MAX` or a non-zero entry underflows to zero.
     pub fn checked_mul(&self, other: &Self) -> Result<Self> {
-        let operation = "matrix product";
+        let operation = "Matrix::checked_mul";
         self.mul_with(other, operation, Rounding::Refused(operation))
     }
 
@@ -732,7 +732,7 @@ impl<const N: usize> Matrix<f64, N> {
     /// [`Error::NotFinite`] for an entry that is not finite; [`Error::OutOfRange`] when a
     /// component exceeds `f64::MAX` or a non-zero component underflows to zero.
     pub fn checked_apply(&self, v: &Vector<f64, N>) -> Result<Vector<f64, N>> {
-        let operation = "matrix application";
+        let operation = "Matrix::checked_apply";
         self.apply_with(v, operation, Rounding::Refused(operation))
     }
 
@@ -760,7 +760,7 @@ impl<const N: usize> Matrix<f64, N> {
     /// [`Error::NotFinite`] for an entry that is not finite; [`Error::OutOfRange`] when an entry
     /// exceeds `f64::MAX` or a non-zero entry underflows to zero.
     pub fn checked_add(&self, other: &Self) -> Result<Self> {
-        let operation = "matrix addition";
+        let operation = "Matrix::checked_add";
         self.rows_with(
             |a, b| a.zip_with(b, Ext::add, operation, Rounding::Refused(operation)),
             other,
@@ -787,7 +787,7 @@ impl<const N: usize> Matrix<f64, N> {
     /// [`Error::NotFinite`] for an entry that is not finite; [`Error::OutOfRange`] when an entry
     /// exceeds `f64::MAX` or a non-zero entry underflows to zero.
     pub fn checked_sub(&self, other: &Self) -> Result<Self> {
-        let operation = "matrix subtraction";
+        let operation = "Matrix::checked_sub";
         self.rows_with(
             |a, b| a.zip_with(b, Ext::sub, operation, Rounding::Refused(operation)),
             other,
@@ -801,7 +801,7 @@ impl<const N: usize> Matrix<f64, N> {
     /// [`Error::NotFinite`] for a number that is not finite; [`Error::OutOfRange`] when an entry
     /// exceeds `f64::MAX` or a non-zero entry underflows to zero.
     pub fn checked_scale(&self, factor: f64) -> Result<Self> {
-        let operation = "matrix scaling";
+        let operation = "Matrix::checked_scale";
         self.rows_with(
             |a, _| a.scale_with(factor, operation, Rounding::Refused(operation)),
             self,
@@ -846,7 +846,7 @@ impl<const N: usize> Matrix<f64, N> {
             let d = leibniz(N, |r, c| rows[r][c]);
             if d == 0.0 {
                 return Err(Error::Singular {
-                    operation: "matrix inverse",
+                    operation: "Matrix::inverse",
                 });
             }
             let inv: [[Option<f64>; N]; N] = std::array::from_fn(|i| {
@@ -860,7 +860,7 @@ impl<const N: usize> Matrix<f64, N> {
     }
 
     fn inverse_ext(&self, rounding: Rounding) -> Result<Self> {
-        let operation = "matrix inverse";
+        let operation = "Matrix::inverse";
         let a = self.ext_rows(operation)?;
         let d = leibniz(N, |r, c| a[r][c]);
         if d.is_zero() {
@@ -933,7 +933,7 @@ impl<const N: usize> Matrix<f64, N> {
             }
             return d;
         }
-        let Ok(a) = self.ext_rows("orthogonality defect") else {
+        let Ok(a) = self.ext_rows("Matrix::orthogonality_defect") else {
             return f64::NAN;
         };
         let mut d = Ext::ZERO;

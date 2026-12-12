@@ -117,7 +117,7 @@ impl CellAngles {
     ///
     /// [`Error::NotFinite`] for an angle that is not finite.
     pub fn is_cell(&self) -> Result<bool> {
-        let operation = "cell angles";
+        let operation = "CellAngles::is_cell";
         if ![self.alpha, self.beta, self.gamma]
             .iter()
             .all(|x| x.is_finite())
@@ -165,6 +165,12 @@ impl CellParameters {
     }
 }
 
+/// The reason why angles give no cell.
+const NO_CELL: &str = "the angles give no cell: each must lie between 0° and 180°, and V/(abc) = \
+                       √(1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ) above 1e-6 \
+                       (`tolerances::FLAT_CELL_RATIO`); pass the angles of a cell that is not \
+                       degenerate";
+
 fn check_edges(edges: &[f64], operation: &'static str) -> Result<()> {
     if !edges.iter().all(|x| x.is_finite()) {
         return Err(Error::NotFinite { operation });
@@ -172,7 +178,7 @@ fn check_edges(edges: &[f64], operation: &'static str) -> Result<()> {
     if !edges.iter().all(|&x| x > 0.0) {
         return Err(Error::InvalidInput {
             operation,
-            reason: "an edge length must be positive",
+            reason: "an edge length is not above 0: pass positive edge lengths",
         });
     }
     Ok(())
@@ -189,7 +195,7 @@ impl<const N: usize> Lattice<N> {
     pub fn new(basis: impl Into<Matrix<f64, N>>) -> Result<Self> {
         assert_small::<N>();
         let basis = basis.into();
-        let operation = "lattice basis";
+        let operation = "Lattice::new";
         let rows = basis.rows();
         let mut a = [[Ext::ZERO; N]; N];
         for (row, out) in rows.iter().zip(&mut a) {
@@ -227,7 +233,7 @@ impl<const N: usize> Lattice<N> {
     /// [`Error::OutOfRange`] for an entry beyond `f64::MAX`, or the square of an edge length below
     /// the smallest subnormal number.
     pub fn metric(&self) -> Result<Matrix<f64, N>> {
-        let operation = "metric tensor";
+        let operation = "Lattice::metric";
         let a = self.ext_basis();
         let column = |j: usize| -> [Ext; N] { std::array::from_fn(|i| a[i][j]) };
         let mut g = [[0.0; N]; N];
@@ -250,7 +256,7 @@ impl<const N: usize> Lattice<N> {
             .map(|inverse| inverse.transpose())
             .map_err(|e| match e {
                 Error::OutOfRange { .. } => Error::OutOfRange {
-                    operation: "reciprocal basis",
+                    operation: "Lattice::reciprocal",
                 },
                 other => other,
             })
@@ -263,7 +269,7 @@ impl<const N: usize> Lattice<N> {
     /// [`Error::NotFinite`] for a component that is not finite; [`Error::ZeroVector`] for the zero
     /// vector.
     pub fn direction(&self, uvw: [f64; N]) -> Result<Vector<f64, N>> {
-        let operation = "lattice direction";
+        let operation = "Lattice::direction";
         let u = ext(&uvw, operation)?;
         let a = self.ext_basis();
         unit_ext(std::array::from_fn(|i| dot_ext(&a[i], &u)), operation)
@@ -277,7 +283,7 @@ impl<const N: usize> Lattice<N> {
     /// [`Error::NotFinite`] for an index that is not finite; [`Error::ZeroVector`] for the zero
     /// vector.
     pub fn face_normal(&self, hkl: [f64; N]) -> Result<Vector<f64, N>> {
-        let operation = "face normal";
+        let operation = "Lattice::face_normal";
         let h = ext(&hkl, operation)?;
         let a = self.ext_basis();
         // A⁻ᵀ = cof(A) / det A: the cofactor matrix gives the direction without a division.
@@ -358,12 +364,15 @@ impl Lattice<3> {
     /// edge length that is not positive or angles that give no cell; [`Error::OutOfRange`] for an
     /// entry beyond the range of `f64`.
     fn from_parameters(p: &CellParameters) -> Result<Self> {
-        let operation = "lattice from parameters";
+        let operation = "CellParameters::lattice";
         check_edges(&[p.a, p.b, p.c], operation)?;
+        if ![p.alpha, p.beta, p.gamma].iter().all(|x| x.is_finite()) {
+            return Err(Error::NotFinite { operation });
+        }
         if !p.angles().is_cell()? {
             return Err(Error::InvalidInput {
                 operation,
-                reason: "the angles give no cell",
+                reason: NO_CELL,
             });
         }
         let (ca, cb, cg) = (cos_deg(p.alpha), cos_deg(p.beta), cos_deg(p.gamma));
@@ -377,7 +386,7 @@ impl Lattice<3> {
         if z.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
             return Err(Error::InvalidInput {
                 operation,
-                reason: "the angles give no cell",
+                reason: NO_CELL,
             });
         }
         let (a, b, c) = (Ext::new(p.a), Ext::new(p.b), Ext::new(p.c));
@@ -426,7 +435,7 @@ impl Lattice<2> {
     /// edge length that is not positive or a γ outside (0°, 180°) or with sin γ at most
     /// [`FLAT_CELL_RATIO`]; [`Error::OutOfRange`] for an entry beyond the range of `f64`.
     fn from_plane_parameters(p: &PlaneCellParameters) -> Result<Self> {
-        let operation = "lattice from parameters";
+        let operation = "PlaneCellParameters::lattice";
         check_edges(&[p.a, p.b], operation)?;
         if !p.gamma.is_finite() {
             return Err(Error::NotFinite { operation });
@@ -435,7 +444,9 @@ impl Lattice<2> {
         if !(p.gamma > 0.0 && p.gamma < 180.0 && sg > FLAT_CELL_RATIO) {
             return Err(Error::InvalidInput {
                 operation,
-                reason: "the angle gives no cell",
+                reason: "the angle gives no cell: γ must lie between 0° and 180°, and sin γ \
+                         above 1e-6 (`tolerances::FLAT_CELL_RATIO`); pass the angle of a cell \
+                         that is not degenerate",
             });
         }
         let (a, b) = (Ext::new(p.a), Ext::new(p.b));

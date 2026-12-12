@@ -141,9 +141,10 @@ impl<const N: usize, T: TimeReversal> Law for AffineLaw<N, T> {
             for b in self.lattice.basis() {
                 if !self.lattice.contains(&w.checked_apply(b)?.to_rational()?)? {
                     return Err(Error::InvalidInput {
-                        operation: "group",
+                        operation: "group of affine operations",
                         reason: "the linear part of an operation does not map the lattice of \
-                                 translations onto itself",
+                                 translations onto itself: pass operations whose linear parts \
+                                 keep that lattice",
                     });
                 }
             }
@@ -536,7 +537,7 @@ impl<L: Law> Group<L> {
         if !self.is_subgroup(subgroup)? {
             return Err(Error::InvalidInput {
                 operation: "cosets",
-                reason: "the elements given are not a subgroup",
+                reason: "the elements given form no subgroup",
             });
         }
         let index = |i: usize| u16::try_from(i).expect("indices are u16");

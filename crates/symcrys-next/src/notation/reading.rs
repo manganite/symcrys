@@ -397,7 +397,9 @@ fn read_setting<K: ReadingFamily>(text: &str) -> Result<Setting<K>> {
                         "a symbol, and after a comma a qualifier of the family: {qualifiers}"
                     )
                     .into(),
-                    None => "the symbol of a setting, without a qualifier, which the family does not have".into(),
+                    None => {
+                        "the symbol of a setting without a qualifier: the family has none".into()
+                    }
                 },
             })?,
         ),

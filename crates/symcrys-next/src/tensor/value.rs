@@ -83,11 +83,12 @@ impl<const N: usize> Tensor<N> {
     /// The tensor of the components, checked for their number and finiteness only, not for the
     /// index symmetry of the specification.
     pub(crate) fn of_form(spec: TensorSpec, components: Box<[f64]>) -> Result<Self> {
-        let operation = "tensor";
+        let operation = "Tensor::new";
         if components.len() != component_count::<N>(spec.rank().value()) {
             return Err(Error::InvalidInput {
                 operation,
-                reason: "a tensor of rank n in N dimensions has Nⁿ components, the first index the slowest",
+                reason: "the number of components is not Nⁿ for a tensor of rank n in N \
+                         dimensions: pass all Nⁿ of them, the first index the slowest",
             });
         }
         if !components.iter().all(|x| x.is_finite()) {

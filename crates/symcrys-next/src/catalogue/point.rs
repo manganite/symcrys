@@ -371,9 +371,15 @@ impl sealed::Choice<CrystalClass> for AxesChoice {
         if self.axes.is_some()
             && !matches!(system, CrystalSystem::Trigonal | CrystalSystem::Hexagonal)
         {
-            Some("axes apply to the trigonal and hexagonal groups")
+            Some(
+                "the choice of axes exists for the trigonal and hexagonal groups only: leave it \
+                 out for this group",
+            )
         } else if self.unique_axis.is_some() && system != CrystalSystem::Monoclinic {
-            Some("a unique axis applies to the monoclinic groups")
+            Some(
+                "the choice of a unique axis exists for the monoclinic groups only: leave it out \
+                 for this group",
+            )
         } else {
             None
         }

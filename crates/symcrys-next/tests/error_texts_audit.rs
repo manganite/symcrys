@@ -1,0 +1,537 @@
+//! Every reason of [`Error::InvalidInput`] and every expectation of [`Error::Parse`] a caller
+//! meets, with the full text of the error: what is wrong, named after the method that refused it,
+//! and how to pass it.
+
+use std::fmt::Debug;
+use std::str::FromStr;
+
+use symcrys_next::crystal_classes::{
+    BravaisLattice, CellChoice, CellParameters, CrystalClass, CrystalFormType, Eigensymmetry,
+    HhlCondition, LatticeAxes, LatticeCell, OrthorhombicSetting, RhombohedralSetting, UniqueAxis,
+};
+use symcrys_next::frieze_groups::FriezeGroup;
+use symcrys_next::line_groups::LineGroup;
+use symcrys_next::line_point_groups::{LineCrystalFormType, LinePointGroup};
+use symcrys_next::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
+use symcrys_next::plane_groups::PlaneGroup;
+use symcrys_next::plane_point_groups::{
+    PlaneBravaisLattice, PlaneCellParameters, PlaneCrystalFormType, PlanePointGroup,
+};
+use symcrys_next::{
+    AffineOp, CellAngle, CellParameter, CoordinateChange, Coordinates, Hkil, Hkl, IndexForm,
+    IntrinsicSymmetry, MagneticTensorProperty, Matrix, NonMagnetic, OperationDescription, PointOp,
+    Rational, Setting, SettingQuery, SymbolicIndices, Tensor, TensorKind, TensorProperty,
+    TensorRank, TensorSpec, TimeParity, Uvtw, Uvw, Vector, Voigt, VoigtFactor,
+};
+
+/// The text of the error of `result`.
+fn text<T: Debug>(result: Result<T, symcrys_next::Error>) -> String {
+    result.expect_err("the input is refused").to_string()
+}
+
+/// The text of the error of reading `input` as a `T`.
+fn read<T: FromStr<Err = symcrys_next::Error> + Debug>(input: &str) -> String {
+    text(input.parse::<T>())
+}
+
+fn r(n: i64) -> Rational {
+    Rational::integer(n).expect("a small integer")
+}
+
+#[test]
+fn the_texts_of_cells_say_what_is_wrong_and_how_to_pass_it() {
+    let cases = [
+        (
+            text(
+                CellParameters {
+                    a: 0.0,
+                    b: 1.0,
+                    c: 1.0,
+                    alpha: 90.0,
+                    beta: 90.0,
+                    gamma: 90.0,
+                }
+                .lattice(),
+            ),
+            "CellParameters::lattice: an edge length is not above 0: pass positive edge lengths",
+        ),
+        // An angle of 180°, outside (0°, 180°).
+        (
+            text(
+                CellParameters {
+                    a: 1.0,
+                    b: 1.0,
+                    c: 1.0,
+                    alpha: 90.0,
+                    beta: 90.0,
+                    gamma: 180.0,
+                }
+                .lattice(),
+            ),
+            "CellParameters::lattice: the angles give no cell: each must lie between 0° and 180°, \
+             and V/(abc) = √(1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ) above 1e-6 \
+             (`tolerances::FLAT_CELL_RATIO`); pass the angles of a cell that is not degenerate",
+        ),
+        // Three angles of 120° put the edges in one plane: V/(abc) = 0.
+        (
+            text(
+                CellParameters {
+                    a: 1.0,
+                    b: 1.0,
+                    c: 1.0,
+                    alpha: 120.0,
+                    beta: 120.0,
+                    gamma: 120.0,
+                }
+                .lattice(),
+            ),
+            "CellParameters::lattice: the angles give no cell: each must lie between 0° and 180°, \
+             and V/(abc) = √(1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ) above 1e-6 \
+             (`tolerances::FLAT_CELL_RATIO`); pass the angles of a cell that is not degenerate",
+        ),
+        (
+            text(
+                PlaneCellParameters {
+                    a: 1.0,
+                    b: 1.0,
+                    gamma: 0.0,
+                }
+                .lattice(),
+            ),
+            "PlaneCellParameters::lattice: the angle gives no cell: γ must lie between 0° and \
+             180°, and sin γ above 1e-6 (`tolerances::FLAT_CELL_RATIO`); pass the angle of a cell \
+             that is not degenerate",
+        ),
+        (
+            text(CellChoice::try_from(4)),
+            "CellChoice::try_from: the number is no cell choice: pass 1, 2 or 3",
+        ),
+        (
+            text(LatticeCell::AP.change_to(LatticeCell::CP)),
+            "LatticeCell::change_to: the two cells are cells of different Bravais lattices, \
+             between which no change of coordinates exists: pass two cells of one lattice",
+        ),
+    ];
+    for (actual, expected) in cases {
+        assert_eq!(actual, expected);
+    }
+}
+
+#[test]
+fn the_texts_of_the_vocabulary_of_cells_list_what_is_read() {
+    let cases = [
+        (
+            read::<BravaisLattice>("xP"),
+            "\"xP\" is not a Bravais lattice: aP, mP, mS, oP, oS, oI, oF, tP, tI, hP, hR, cP, cI \
+             or cF",
+        ),
+        (
+            read::<PlaneBravaisLattice>("xp"),
+            "\"xp\" is not a Bravais lattice of the plane: mp, op, oc, tp or hp",
+        ),
+        (
+            read::<UniqueAxis>("d"),
+            "\"d\" is not a unique axis: a, b or c",
+        ),
+        (
+            read::<CellChoice>("4"),
+            "\"4\" is not a cell choice: 1, 2 or 3",
+        ),
+        (
+            read::<OrthorhombicSetting>("abd"),
+            "\"abd\" is not an orthorhombic setting: abc, ba-c, cab, -cba, bca or a-cb",
+        ),
+        (
+            read::<RhombohedralSetting>("inverse"),
+            "\"inverse\" is not a setting of a rhombohedral lattice: obverse or reverse",
+        ),
+        (
+            read::<CellParameter>("d"),
+            "\"d\" is not a cell parameter: a, b, c, α (alpha), β (beta) or γ (gamma)",
+        ),
+        (
+            read::<CellAngle>("a"),
+            "\"a\" is not an angle of a cell: α (alpha), β (beta) or γ (gamma)",
+        ),
+    ];
+    for (actual, expected) in cases {
+        assert_eq!(actual, expected);
+    }
+}
+
+#[test]
+fn the_texts_of_indices_say_what_is_wrong_and_how_to_pass_it() {
+    let cases = [
+        (
+            text(Hkil::new([1, 0, 0, 0])),
+            "Hkil::new: the third index i is not −(h + k): pass i = −(h + k)",
+        ),
+        (
+            text(Uvtw::new([1, 0, 0, 0])),
+            "Uvtw::new: the third index t is not −(u + v): pass t = −(u + v)",
+        ),
+        (
+            text("h".parse::<IndexForm>().unwrap().value(Hkl([]))),
+            "IndexForm::value: the form uses a letter for which the values give no index: pass a \
+             value for each of its letters",
+        ),
+        (
+            text(
+                "h,k,h,l"
+                    .parse::<SymbolicIndices<3>>()
+                    .unwrap()
+                    .substitute(Hkl([1, 1, 1])),
+            ),
+            "SymbolicIndices::substitute: with these values the index i, the third of hexagonal \
+             axes, is not −(h + k): pass values for which it is",
+        ),
+        (
+            text(
+                "h,k,l"
+                    .parse::<SymbolicIndices<3>>()
+                    .unwrap()
+                    .substitute(Hkl([0, 0, 0])),
+            ),
+            "SymbolicIndices::substitute: the values make every index zero, which is no face: pass \
+             values that give a face",
+        ),
+        (
+            read::<Hkl<3>>("(1)"),
+            "\"(1)\" is not three Miller indices in (), such as (1-10) or (10,-1,0)",
+        ),
+        (
+            read::<Uvw<3>>("[1]"),
+            "\"[1]\" is not three indices of a lattice direction in [], such as [1-10] or \
+             [10,-1,0]",
+        ),
+        (
+            read::<Hkl<2>>("(1)"),
+            "\"(1)\" is not two Miller indices in (), such as (1-1) or (10,-1)",
+        ),
+        (
+            read::<Uvw<2>>("[1]"),
+            "\"[1]\" is not two indices of a lattice direction in [], such as [1-1] or [10,-1]",
+        ),
+        (
+            read::<Hkl<1>>("(11)"),
+            "\"(11)\" is not one Miller index in (), such as (1) or (-1)",
+        ),
+        (
+            read::<Uvw<1>>("[11]"),
+            "\"[11]\" is not one index of a lattice direction in [], such as [1] or [-1]",
+        ),
+        (
+            read::<Hkil>("(100)"),
+            "\"(100)\" is not four Miller indices of hexagonal axes in (), such as (1-100) or \
+             (10,-10,0,0)",
+        ),
+        (
+            read::<Uvtw>("[100]"),
+            "\"[100]\" is not four indices of a lattice direction in hexagonal axes in [], such as \
+             [2-1-10] or [20,-10,-10,0]",
+        ),
+        (
+            read::<IndexForm>("x"),
+            "\"x\" is not a Miller index such as h, -2h, 0 or 2k-h",
+        ),
+        (
+            read::<SymbolicIndices<3>>("hk"),
+            "\"hk\" is not one Miller index for each of the letters hkl, separated by commas, or \
+             with hexagonal axes i = −(h + k) third, such as h,k,l or h,k,i,l",
+        ),
+        (
+            read::<SymbolicIndices<2>>("hkl"),
+            "\"hkl\" is not one Miller index for each of the letters hk, separated by commas, or \
+             with hexagonal axes i = −(h + k) third, such as h,k or h,k,i",
+        ),
+        (
+            read::<SymbolicIndices<1>>("hk"),
+            "\"hk\" is not one Miller index for each of the letters h, separated by commas, such \
+             as h or -2h",
+        ),
+    ];
+    for (actual, expected) in cases {
+        assert_eq!(actual, expected);
+    }
+}
+
+#[test]
+fn the_texts_of_settings_say_what_is_wrong_and_how_to_pass_it() {
+    let cases = [
+        (
+            text(
+                CrystalClass::_32
+                    .setting_with(SettingQuery::new().axes(LatticeAxes::Hexagonal).symbol("2")),
+            ),
+            "\"2\" is not the symbol of a setting of 32",
+        ),
+        (
+            text(CrystalClass::_2.setting_with(SettingQuery::new().axes(LatticeAxes::Hexagonal))),
+            "setting_with: the choice of axes exists for the trigonal and hexagonal groups only: \
+             leave it out for this group",
+        ),
+        (
+            text(
+                CrystalClass::_6.setting_with(SettingQuery::new().axes(LatticeAxes::Rhombohedral)),
+            ),
+            "setting_with: no setting of the group meets the choice: `settings()` lists the \
+             settings, with their axes and unique axes",
+        ),
+        (
+            text(
+                CrystalClass::_32.setting_with(
+                    SettingQuery::new()
+                        .symbol("321")
+                        .axes(LatticeAxes::Rhombohedral),
+                ),
+            ),
+            "\"321\" is not the symbol of a setting of 32 with rhombohedral axes",
+        ),
+        (
+            read::<Setting<CrystalClass>>("D3"),
+            "\"D3\" is not the symbol of a setting; a Schoenflies symbol names no setting",
+        ),
+        (
+            read::<Setting<CrystalClass>>("5"),
+            "\"5\" is not the symbol of a crystal class",
+        ),
+        (
+            read::<Setting<CrystalClass>>("32, monoclinic axes"),
+            "\"32, monoclinic axes\" is not a symbol, and after a comma a qualifier of the family: \
+             hexagonal axes, rhombohedral axes, unique axis a, unique axis b or unique axis c",
+        ),
+        (
+            read::<Setting<PlaneGroup>>("p2, axes"),
+            "\"p2, axes\" is not the symbol of a setting without a qualifier: the family has none",
+        ),
+    ];
+    for (actual, expected) in cases {
+        assert_eq!(actual, expected);
+    }
+}
+
+#[test]
+fn the_texts_of_operations_say_what_is_wrong_and_how_to_pass_it() {
+    let quarter = PointOp::new(Matrix::new([[0, -1], [1, 0]]), (), NonMagnetic).unwrap();
+    // P = diag(2, 1) carries the quarter turn to entries 1/2 and 2.
+    let doubling = CoordinateChange::new(
+        Matrix::new([[r(2), r(0)], [r(0), r(1)]]),
+        Vector::new([r(0), r(0)]),
+    )
+    .unwrap();
+    // A shear of determinant 1, of infinite order.
+    let shear = AffineOp::new(
+        Matrix::new([[1, 1], [0, 1]]),
+        Vector::new([r(0), r(0)]),
+        NonMagnetic,
+    )
+    .unwrap();
+    let cases = [
+        (
+            text(quarter.transformed(&doubling)),
+            "SymOp::transformed: in the new basis the linear part has entries that are no \
+             integers: P is no change between bases of a lattice that the operation maps onto \
+             itself; pass such a P",
+        ),
+        (
+            text(shear.describe()),
+            "point operation: the matrix is no operation of a crystallographic point group, which \
+             is a rotation of order 1, 2, 3, 4 or 6 or the product of one with a reflection: pass \
+             such a matrix",
+        ),
+        (
+            text(
+                PlaneGroup::P4
+                    .default_setting()
+                    .symmetry_elements_in(Vector::new([r(1), r(0)]), Vector::new([r(0), r(1)])),
+            ),
+            "Setting::symmetry_elements_in: the box is empty: its lower corner lies above its \
+             upper corner in a coordinate; pass the corners in order",
+        ),
+        (
+            read::<Rational>("1/x"),
+            "\"1/x\" is not an integer n or a fraction n/d of integers",
+        ),
+        (
+            read::<Coordinates<3>>("x,y"),
+            "\"x,y\" is not one coordinate for each of the parameters x, y, z, separated by \
+             commas, each a sum of terms in them and a constant, such as -x+1/2,y,z",
+        ),
+        (
+            read::<OperationDescription<3>>("5"),
+            "\"5\" is not a Seitz symbol of a point operation of dimension 3, such as 1, -1', \
+             2_001, m_1-10, 3+_111 or -4-_001 in space, 1, 2, 4+ or m_1-1 in the plane and 1 or \
+             m_1 on a line",
+        ),
+    ];
+    for (actual, expected) in cases {
+        assert_eq!(actual, expected);
+    }
+}
+
+#[test]
+fn the_texts_of_tensors_say_what_is_wrong_and_how_to_pass_it() {
+    let general = TensorSpec::new(
+        TensorRank::Two,
+        TensorKind::Polar,
+        IntrinsicSymmetry::General,
+    )
+    .unwrap();
+    let symmetric = TensorSpec::new(
+        TensorRank::Two,
+        TensorKind::Polar,
+        IntrinsicSymmetry::TotallySymmetric,
+    )
+    .unwrap();
+    let cases = [
+        (
+            text(TensorRank::new(5)),
+            "TensorRank::new: a tensor of the crate has 0 to 4 indices: pass a rank of 0 to 4",
+        ),
+        (
+            text(TensorSpec::new(
+                TensorRank::One,
+                TensorKind::Polar,
+                IntrinsicSymmetry::Antisymmetric,
+            )),
+            "TensorSpec::new: the index symmetry does not apply at the rank: a symmetric pair \
+             needs rank 2 or more, symmetric pairs rank 4, antisymmetry rank 2; pass one that \
+             applies",
+        ),
+        (
+            text(Tensor::<3>::new(general, vec![0.0; 3])),
+            "Tensor::new: the number of components is not Nⁿ for a tensor of rank n in N \
+             dimensions: pass all Nⁿ of them, the first index the slowest",
+        ),
+        (
+            text(
+                Tensor::<3>::new(general, vec![0.0; 9])
+                    .unwrap()
+                    .to_voigt(&[VoigtFactor::One]),
+            ),
+            "Voigt's notation: the specification has no symmetric index pair to contract: the \
+             notation applies at rank 2 symmetric, rank 3 symmetric in one pair or totally, rank 4 \
+             symmetric in both pairs or totally; pass such a specification",
+        ),
+        (
+            text(
+                Tensor::<3>::new(symmetric, vec![0.0; 9])
+                    .unwrap()
+                    .to_voigt(&[]),
+            ),
+            "Voigt's notation: the factors are not one per contracted index pair: pass one for \
+             rank 2 and 3, two for rank 4",
+        ),
+        (
+            text(Tensor::<3>::from_voigt(
+                symmetric,
+                &Voigt::SixBySix([[0.0; 6]; 6]),
+                &[VoigtFactor::One],
+            )),
+            "Tensor::from_voigt_with: the shape of the Voigt array is not that of the \
+             specification: pass 6 entries for rank 2, 3 × 6 or 6 × 3 for rank 3 (symmetric in the \
+             last or the first pair), 6 × 6 for rank 4",
+        ),
+        (
+            read::<TensorKind>("x"),
+            "\"x\" is not a kind of tensor: polar or axial",
+        ),
+        (
+            read::<TimeParity>("x"),
+            "\"x\" is not a parity under time reversal: even or odd",
+        ),
+        (
+            read::<IntrinsicSymmetry>("x"),
+            "\"x\" is not an index symmetry: none, symmetric-first-pair, symmetric-last-pair, \
+             totally-symmetric, antisymmetric, symmetric-pairs or symmetric-pairs-exchangeable",
+        ),
+        (
+            read::<TensorProperty>("x"),
+            "\"x\" is not a time-even tensor property: pyroelectric, ferroaxial, gyrotropic or \
+             piezoelectric",
+        ),
+        (
+            read::<MagneticTensorProperty>("x"),
+            "\"x\" is not a tensor property: pyroelectric, ferroaxial, gyrotropic, piezoelectric, \
+             ferrotoroidic, ferromagnetic, magnetoelectric or piezomagnetic",
+        ),
+    ];
+    for (actual, expected) in cases {
+        assert_eq!(actual, expected);
+    }
+}
+
+#[test]
+fn the_texts_of_crystal_forms_list_what_is_read() {
+    let cases = [
+        (
+            read::<CrystalFormType>("prism"),
+            "\"prism\" is not the key of a kind of crystal form, such as tetragonal-prism",
+        ),
+        (
+            read::<PlaneCrystalFormType>("prism"),
+            "\"prism\" is not the key of a kind of edge form, such as pair-of-parallel-edges",
+        ),
+        (
+            read::<LineCrystalFormType>("prism"),
+            "\"prism\" is not the key of a kind of crystal form of the line: pedion or pinacoid",
+        ),
+        (
+            read::<Eigensymmetry>("∞"),
+            "\"∞\" is not an eigensymmetry: ∞m, ∞/mm or the symbol of a crystal class",
+        ),
+        (
+            read::<HhlCondition>("|h|=|l|"),
+            "\"|h|=|l|\" is not a condition on the indices of (hhl): |h|<|l| or |h|>|l|",
+        ),
+    ];
+    for (actual, expected) in cases {
+        assert_eq!(actual, expected);
+    }
+}
+
+#[test]
+fn the_texts_of_the_families_list_what_is_read() {
+    let cases = [
+        (
+            read::<CrystalClass>("5"),
+            "\"5\" is not the symbol of a crystal class",
+        ),
+        (
+            read::<MagneticPointGroup>("5"),
+            "\"5\" is not the symbol of a magnetic point group",
+        ),
+        (
+            read::<BlackWhitePointGroup>("4"),
+            "\"4\" is not the symbol of a black-and-white point group",
+        ),
+        (
+            read::<PlaneGroup>("p5"),
+            "\"p5\" is not the symbol of a plane group: its lattice letter lower case, then the \
+             full or short symbol (p2mg, p 2 m g, pm), or a short symbol of 1952 (pmg)",
+        ),
+        (
+            read::<PlanePointGroup>("5"),
+            "\"5\" is not the symbol of a plane point group or of a setting of one, without a \
+             lattice letter (2mm, 3m, 3m1, 31m)",
+        ),
+        (
+            read::<FriezeGroup>("p5"),
+            "\"p5\" is not the symbol of a frieze group in the setting (ab): the lattice letter p, \
+             or pa, then the rotation and the characters of [10] and [01] (p1, p211, p1m1, p11m, \
+             p11g, p2mm, p2mg; p 2 m g, pa2mg)",
+        ),
+        (
+            read::<LinePointGroup>("2"),
+            "\"2\" is not the symbol of a point group of one dimension: 1, or m, which is also \
+             written -1",
+        ),
+        (
+            read::<LineGroup>("p2"),
+            "\"p2\" is not the symbol of a line group: p1, or pm, which is also written p-1",
+        ),
+    ];
+    for (actual, expected) in cases {
+        assert_eq!(actual, expected);
+    }
+}

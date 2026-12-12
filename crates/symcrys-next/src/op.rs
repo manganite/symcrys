@@ -203,6 +203,9 @@ pub type AffineOp<const N: usize, T = NonMagnetic> = SymOp<N, T, Vector<Rational
 
 const OPERATION: &str = "symmetry operation";
 
+/// The name of `transformed`, of point operations and affine ones, in its errors.
+const TRANSFORMED: &str = "SymOp::transformed";
+
 impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
     /// The operation (W, w) with its time-reversal part.
     ///
@@ -356,12 +359,13 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
             change.inverse_linear_part(),
             &w,
             change.linear_part(),
-            OPERATION,
+            TRANSFORMED,
         )?
         .ok_or(Error::InvalidInput {
-            operation: OPERATION,
-            reason: "the operation is not an integer matrix in the new basis: the change of \
-                     basis P is no change between bases of a lattice the operation keeps",
+            operation: TRANSFORMED,
+            reason: "in the new basis the linear part has entries that are no integers: P is no \
+                     change between bases of a lattice that the operation maps onto itself; pass \
+                     such a P",
         })
     }
 }
@@ -411,7 +415,7 @@ impl<const N: usize, T: TimeReversal> AffineOp<N, T> {
             &w,
             &self.translation,
             p,
-            OPERATION,
+            TRANSFORMED,
         )?;
         Ok(SymOp {
             linear,

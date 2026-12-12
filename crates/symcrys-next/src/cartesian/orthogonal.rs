@@ -40,7 +40,7 @@ impl<const N: usize> OrthogonalMatrix<N> {
         let matrix = matrix.into();
         if !matrix.is_finite() {
             return Err(Error::NotFinite {
-                operation: "orthogonal matrix",
+                operation: "OrthogonalMatrix::new_with",
             });
         }
         check_orthogonal(&matrix, 0, tolerance.value())?;

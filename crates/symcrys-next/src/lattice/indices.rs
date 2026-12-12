@@ -66,17 +66,29 @@ impl<const N: usize> fmt::Display for Hkl<N> {
     }
 }
 
+/// What a reading of `N` indices in the brackets `open` … `close` expects, with examples of the
+/// dimension: `one` and `many` name one index and several.
+fn expected_brackets<const N: usize>(one: &str, many: &str, open: char, close: char) -> String {
+    let (count, written, separated) = match N {
+        1 => (format!("one {one}"), "1", "-1"),
+        2 => (format!("two {many}"), "1-1", "10,-1"),
+        3 => (format!("three {many}"), "1-10", "10,-1,0"),
+        _ => (format!("{N} {many}"), "1-10", "10,-1,0"),
+    };
+    format!("{count} in {open}{close}, such as {open}{written}{close} or {open}{separated}{close}")
+}
+
 /// The `N` indices inside the brackets `open` … `close`, as `Display` writes them: digits side by
 /// side with a minus sign before a negative one, or integers separated by commas; spaces allowed.
 fn read_indices<const N: usize>(
     text: &str,
     open: char,
     close: char,
-    expected: &'static str,
+    expected: impl Fn() -> String,
 ) -> Result<[i64; N]> {
     let error = || Error::Parse {
         input: text.to_string(),
-        expected: expected.into(),
+        expected: expected().into(),
     };
     let inner = text
         .trim()
@@ -123,12 +135,14 @@ impl<const N: usize> FromStr for Uvw<N> {
     ///
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
-        read_indices(
-            text,
-            '[',
-            ']',
-            "a lattice direction such as [1-10] or [10,-1,0]",
-        )
+        read_indices(text, '[', ']', || {
+            expected_brackets::<N>(
+                "index of a lattice direction",
+                "indices of a lattice direction",
+                '[',
+                ']',
+            )
+        })
         .map(Self)
     }
 }
@@ -142,7 +156,10 @@ impl<const N: usize> FromStr for Hkl<N> {
     ///
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
-        read_indices(text, '(', ')', "a face such as (1-10) or (10,-1,0)").map(Self)
+        read_indices(text, '(', ')', || {
+            expected_brackets::<N>("Miller index", "Miller indices", '(', ')')
+        })
+        .map(Self)
     }
 }
 
@@ -207,7 +224,7 @@ impl Hkl<3> {
     ///
     /// [`Error::Overflow`] for an index of magnitude 2⁶³ or where i does not fit.
     pub fn to_hkil(self) -> Result<Hkil> {
-        let operation = "plane to four indices";
+        let operation = "Hkl::to_hkil";
         let [h, k, l] = self.0;
         if self.0.contains(&i64::MIN) {
             return Err(Error::Overflow { operation });
@@ -225,7 +242,7 @@ impl Hkl<3> {
     /// [`Error::ZeroVector`] for a plane (000); [`Error::Overflow`] for an index of magnitude 2⁶³ or
     /// where a reduced index does not fit.
     pub fn zone_axis(self, other: Self) -> Result<Option<Uvw<3>>> {
-        let operation = "zone axis";
+        let operation = "Hkl::zone_axis";
         check(&self.0, operation)?;
         check(&other.0, operation)?;
         let c = cross_i128(self.0, other.0);
@@ -245,7 +262,7 @@ impl Uvw<3> {
     /// [`Error::ZeroVector`] for `[000]`; [`Error::Overflow`] for an index of magnitude 2⁶³ or where
     /// a reduced index does not fit.
     pub fn to_uvtw(self) -> Result<Uvtw> {
-        let operation = "direction to four indices";
+        let operation = "Uvw::to_uvtw";
         check(&self.0, operation)?;
         let [u, v, w] = self.0.map(i128::from);
         reduce_wide([2 * u - v, 2 * v - u, -(u + v), 3 * w], operation).map(Uvtw)
@@ -287,7 +304,12 @@ impl Hkil {
     /// [`Error::Overflow`] for an index of magnitude 2⁶³; [`Error::InvalidInput`] unless
     /// i = −(h + k).
     pub fn new(indices: [i64; 4]) -> Result<Self> {
-        four(indices, "four indices of a face", "i must be −(h + k)").map(Self)
+        four(
+            indices,
+            "Hkil::new",
+            "the third index i is not −(h + k): pass i = −(h + k)",
+        )
+        .map(Self)
     }
 
     /// The indices h, k, i, l.
@@ -311,7 +333,12 @@ impl Uvtw {
     /// [`Error::Overflow`] for an index of magnitude 2⁶³; [`Error::InvalidInput`] unless
     /// t = −(u + v).
     pub fn new(indices: [i64; 4]) -> Result<Self> {
-        four(indices, "four indices of a direction", "t must be −(u + v)").map(Self)
+        four(
+            indices,
+            "Uvtw::new",
+            "the third index t is not −(u + v): pass t = −(u + v)",
+        )
+        .map(Self)
     }
 
     /// The indices u, v, t, w.
@@ -327,7 +354,7 @@ impl Uvtw {
     ///
     /// [`Error::ZeroVector`] for `[0000]`; [`Error::Overflow`] where a reduced index does not fit.
     pub fn to_uvw(self) -> Result<Uvw<3>> {
-        let operation = "direction from four indices";
+        let operation = "Uvtw::to_uvw";
         let [u, v, t, w] = self.0.map(i128::from);
         reduce_wide([u - t, v - t, w], operation).map(Uvw)
     }
@@ -360,12 +387,9 @@ impl FromStr for Hkil {
     ///
     /// [`Error::Parse`] for any other text; [`Error::InvalidInput`] unless i = −(h + k).
     fn from_str(text: &str) -> Result<Self> {
-        Self::new(read_indices(
-            text,
-            '(',
-            ')',
-            "a face of four indices such as (1-100) or (10,-10,0,0)",
-        )?)
+        Self::new(read_indices(text, '(', ')', || {
+            "four Miller indices of hexagonal axes in (), such as (1-100) or (10,-10,0,0)".into()
+        })?)
     }
 }
 
@@ -378,12 +402,11 @@ impl FromStr for Uvtw {
     ///
     /// [`Error::Parse`] for any other text; [`Error::InvalidInput`] unless t = −(u + v).
     fn from_str(text: &str) -> Result<Self> {
-        Self::new(read_indices(
-            text,
-            '[',
-            ']',
-            "a direction of four indices such as [2-1-10] or [20,-10,-10,0]",
-        )?)
+        Self::new(read_indices(text, '[', ']', || {
+            "four indices of a lattice direction in hexagonal axes in [], such as [2-1-10] or \
+                 [20,-10,-10,0]"
+                .into()
+        })?)
     }
 }
 
@@ -417,7 +440,7 @@ impl IndexForm {
     pub fn new(h: i64, k: i64, l: i64, constant: i64) -> Result<Self> {
         if [h, k, l, constant].contains(&i64::MIN) {
             return Err(Error::Overflow {
-                operation: "symbolic Miller index",
+                operation: "IndexForm::new",
             });
         }
         Ok(Self { h, k, l, constant })
@@ -429,9 +452,9 @@ impl IndexForm {
         [self.h, self.k, self.l, self.constant]
     }
 
-    /// The exact value for the values h, k, l of `values`, the first N of them.
-    fn value_i128<const N: usize>(&self, values: Hkl<N>) -> Result<i128> {
-        let operation = "symbolic Miller index";
+    /// The exact value for the values h, k, l of `values`, the first N of them; `operation` names
+    /// the method in its errors.
+    fn value_i128<const N: usize>(&self, values: Hkl<N>, operation: &'static str) -> Result<i128> {
         let mut sum = i128::from(self.constant);
         for (j, coefficient) in [self.h, self.k, self.l].into_iter().enumerate() {
             if coefficient == 0 {
@@ -439,7 +462,8 @@ impl IndexForm {
             }
             let v = *values.0.get(j).ok_or(Error::InvalidInput {
                 operation,
-                reason: "the form uses a letter beyond the indices of the values",
+                reason: "the form uses a letter for which the values give no index: pass a value \
+                         for each of its letters",
             })?;
             if v == i64::MIN {
                 return Err(Error::Overflow { operation });
@@ -460,7 +484,8 @@ impl IndexForm {
     /// values of an edge); [`Error::Overflow`] for a value of magnitude 2⁶³ that the form uses or
     /// where the result does not fit.
     pub fn value<const N: usize>(&self, values: Hkl<N>) -> Result<i64> {
-        fit(self.value_i128(values)?, "symbolic Miller index")
+        let operation = "IndexForm::value";
+        fit(self.value_i128(values, operation)?, operation)
     }
 }
 
@@ -511,7 +536,7 @@ impl FromStr for IndexForm {
             input: s.to_string(),
             expected: "a Miller index such as h, -2h, 0 or 2k-h".into(),
         };
-        let operation = "symbolic Miller index";
+        let operation = "IndexForm::from_str";
         let bytes = s.as_bytes();
         if bytes.is_empty() {
             return Err(parse_error());
@@ -622,24 +647,26 @@ impl<const N: usize> SymbolicIndices<N> {
     /// face (000) or the edge (00); [`Error::Overflow`] for a value of magnitude 2⁶³ that the
     /// indices use or where an index does not fit.
     pub fn substitute(&self, values: Hkl<N>) -> Result<Hkl<N>> {
-        let operation = "symbolic Miller indices";
+        let operation = "SymbolicIndices::substitute";
         let mut hkl = [0; N];
         for (o, form) in hkl.iter_mut().zip(&self.forms) {
-            *o = fit(form.value_i128(values)?, operation)?;
+            *o = fit(form.value_i128(values, operation)?, operation)?;
         }
         // h and k fit in i64, so −(h + k) is exact in i128; i is read only where there are h and k.
         if let Some(i) = self.i
-            && i.value_i128(values)? != -(i128::from(hkl[0]) + i128::from(hkl[1]))
+            && i.value_i128(values, operation)? != -(i128::from(hkl[0]) + i128::from(hkl[1]))
         {
             return Err(Error::InvalidInput {
                 operation,
-                reason: "the index i, the third of hexagonal axes, must be −(h + k)",
+                reason: "with these values the index i, the third of hexagonal axes, is not −(h + \
+                         k): pass values for which it is",
             });
         }
         if hkl.iter().all(|&x| x == 0) {
             return Err(Error::InvalidInput {
                 operation,
-                reason: "the values give indices that are all zero",
+                reason: "the values make every index zero, which is no face: pass values that give \
+                         a face",
             });
         }
         Ok(Hkl(hkl))
@@ -677,7 +704,7 @@ fn expected_indices(letters: &str) -> String {
         hexagonal.insert(2, "i".to_string());
         format!(
             "one Miller index for each of the letters {letters}, separated by commas, or with \
-             hexagonal axes i = -(h + k) third, such as {} or {}",
+             hexagonal axes i = −(h + k) third, such as {} or {}",
             plain.join(","),
             hexagonal.join(",")
         )

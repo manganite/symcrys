@@ -320,8 +320,8 @@ impl TryFrom<u8> for CellChoice {
             2 => Ok(Self::Two),
             3 => Ok(Self::Three),
             _ => Err(Error::InvalidInput {
-                operation: "cell choice",
-                reason: "a cell choice is 1, 2 or 3",
+                operation: "CellChoice::try_from",
+                reason: "the number is no cell choice: pass 1, 2 or 3",
             }),
         }
     }
@@ -546,7 +546,7 @@ impl FromStr for RhombohedralSetting {
             "reverse" => Ok(Self::Reverse),
             _ => Err(Error::Parse {
                 input: s.to_string(),
-                expected: "obverse or reverse".into(),
+                expected: "a setting of a rhombohedral lattice: obverse or reverse".into(),
             }),
         }
     }
@@ -864,8 +864,9 @@ impl LatticeCell {
     pub fn change_to(self, to: Self) -> Result<CoordinateChange<3>> {
         if self.lattice() != to.lattice() {
             return Err(Error::InvalidInput {
-                operation: "change of cell",
-                reason: "the two cells belong to different Bravais lattices",
+                operation: "LatticeCell::change_to",
+                reason: "the two cells are cells of different Bravais lattices, between which no \
+                         change of coordinates exists: pass two cells of one lattice",
             });
         }
         let p = product(&inverse(&self.basis()), &to.basis());

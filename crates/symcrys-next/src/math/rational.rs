@@ -35,14 +35,14 @@ impl Rational {
     pub fn new(num: i64, den: i64) -> Result<Self> {
         if den == 0 {
             return Err(Error::DivisionByZero {
-                operation: "rational construction",
+                operation: "Rational::new",
             });
         }
         Self::from_signed(
             (num < 0) != (den < 0),
             u128::from(num.unsigned_abs()),
             u128::from(den.unsigned_abs()),
-            "rational construction",
+            "Rational::new",
         )
     }
 
@@ -54,7 +54,7 @@ impl Rational {
     /// [`Error::NotFinite`] for a number that is not finite; [`Error::Overflow`] where numerator or
     /// denominator does not fit (2⁶³ and more, 10⁻³⁰).
     pub fn from_f64(x: f64) -> Result<Self> {
-        super::fraction::exact_value(x, "rational from f64")
+        super::fraction::exact_value(x, "Rational::from_f64")
     }
 
     /// The integer `n` as a rational.
@@ -65,7 +65,7 @@ impl Rational {
     pub fn integer(n: i64) -> Result<Self> {
         if n == i64::MIN {
             return Err(Error::Overflow {
-                operation: "rational construction",
+                operation: "Rational::integer",
             });
         }
         Ok(Self { num: n, den: 1 })
@@ -171,7 +171,7 @@ impl Rational {
     pub fn recip(self) -> Result<Self> {
         if self.num == 0 {
             return Err(Error::DivisionByZero {
-                operation: "rational reciprocal",
+                operation: "Rational::recip",
             });
         }
         Ok(Self {
@@ -203,7 +203,7 @@ impl Rational {
             sum < 0,
             sum.unsigned_abs(),
             (b1 * d).unsigned_abs(),
-            "rational addition",
+            "Rational::checked_add",
         )
     }
 
@@ -214,7 +214,7 @@ impl Rational {
     /// [`Error::Overflow`] when the difference in lowest terms does not fit.
     pub fn checked_sub(self, other: Self) -> Result<Self> {
         self.checked_add(-other).map_err(|_| Error::Overflow {
-            operation: "rational subtraction",
+            operation: "Rational::checked_sub",
         })
     }
 
@@ -236,7 +236,7 @@ impl Rational {
             (self.num < 0) != (other.num < 0),
             (a / g1) * (c / g2),
             (b / g2) * (d / g1),
-            "rational multiplication",
+            "Rational::checked_mul",
         )
     }
 
@@ -248,10 +248,10 @@ impl Rational {
     /// terms does not fit.
     pub fn checked_div(self, other: Self) -> Result<Self> {
         let recip = other.recip().map_err(|_| Error::DivisionByZero {
-            operation: "rational division",
+            operation: "Rational::checked_div",
         })?;
         self.checked_mul(recip).map_err(|_| Error::Overflow {
-            operation: "rational division",
+            operation: "Rational::checked_div",
         })
     }
 
@@ -360,7 +360,7 @@ impl FromStr for Rational {
             }
             // Only the size of the integer can fail here: the text is a sign and digits.
             t.parse::<i128>().map_err(|_| Error::Overflow {
-                operation: "rational parsing",
+                operation: "Rational::from_str",
             })
         };
         let (num, den) = match s.split_once('/') {
@@ -369,7 +369,7 @@ impl FromStr for Rational {
         };
         if den == 0 {
             return Err(Error::DivisionByZero {
-                operation: "rational parsing",
+                operation: "Rational::from_str",
             });
         }
         Self::from_signed(
@@ -406,7 +406,7 @@ mod tests {
         assert_eq!(
             Rational::new(1, 0),
             Err(Error::DivisionByZero {
-                operation: "rational construction"
+                operation: "Rational::new"
             })
         );
         assert!(matches!(

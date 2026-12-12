@@ -337,10 +337,17 @@ fn an_operation_that_does_not_keep_the_lattice_is_refused() {
     // representatives.
     let frieze = AffineLaw::new(TranslationLattice::new(&[Vector::new([1, 0])]).unwrap());
     let swap = affine([[0, 1], [1, 0]], [Rational::ZERO, r(1, 2)]);
-    assert!(matches!(
-        Group::from_generators(frieze.clone(), &[swap], 200),
-        Err(Error::InvalidInput { .. })
-    ));
+    assert_eq!(
+        Group::from_generators(frieze.clone(), &[swap], 200)
+            .map(|_| ())
+            .map_err(|e| e.to_string()),
+        Err(
+            "group of affine operations: the linear part of an operation does not map the \
+             lattice of translations onto itself: pass operations whose linear parts keep that \
+             lattice"
+                .to_string()
+        )
+    );
     let identity = affine([[1, 0], [0, 1]], [Rational::ZERO, Rational::ZERO]);
     assert!(matches!(
         Group::from_elements(frieze, &[identity, swap], 200),
@@ -393,7 +400,10 @@ fn subgroups_cosets_and_stabilisers_of_m_3m_have_the_orders_of_their_point_group
     assert_eq!(representatives[0], group.identity());
     assert!(matches!(
         group.left_coset_representatives(&c4[..3]),
-        Err(Error::InvalidInput { .. })
+        Err(Error::InvalidInput {
+            operation: "cosets",
+            reason: "the elements given form no subgroup",
+        })
     ));
     // The stabiliser in m-3m of the direction [001] is 4mm, of order 8; of [111], 3m, of
     // order 6.
