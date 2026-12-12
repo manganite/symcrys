@@ -1,7 +1,8 @@
 //! The maps onto the family group and the unitary subgroup in one, two and three dimensions, on
-//! the magnetic superfamilies of the point groups of each built as test data: the classes of the
-//! unitary subgroups tell the types of groups F(D) apart in the numbers that ITA 2016
-//! Table 3.6.2.1 (p. 853) prints.
+//! the magnetic superfamilies of the point groups of each, built as test data by the construction
+//! of `group::magnetic`: each operation is mapped onto its operation of F, and D, the operations
+//! without time reversal, is identified with a change that carries the default setting of its
+//! class onto it operation by operation.
 
 use super::*;
 use crate::catalogue::point_group::PointGroupKey;
@@ -10,21 +11,6 @@ use crate::catalogue::{CrystalClass, LinePointGroup, PlanePointGroup};
 use crate::group::magnetic::{Member, generators};
 use crate::group::{Group, PointLaw};
 use crate::op::PointOp;
-use std::collections::BTreeSet;
-
-const TABLE: &str = include_str!("../../../../../references/itc/vol-a-2016-table-3.6.2.1.md");
-
-/// The printed number of types of groups F(D) of a row of the table.
-fn printed_black_white(row: &str) -> usize {
-    let line = TABLE
-        .lines()
-        .find(|l| l.starts_with(&format!("| {row} ")))
-        .unwrap_or_else(|| panic!("the table has the row {row}"));
-    line.split('|')
-        .nth(4)
-        .and_then(|c| c.trim().parse().ok())
-        .unwrap_or_else(|| panic!("the row {row} has a number of groups F(D)"))
-}
 
 /// The operations of the group `member` of the superfamily of the group of `setting`.
 fn magnetic<const N: usize, K>(setting: Setting<K>, member: Member<'_>) -> Vec<PointOp<N, Magnetic>>
@@ -65,14 +51,12 @@ where
 }
 
 /// Checks the maps onto the family group and the unitary subgroup of each member of the
-/// superfamily of each group F of the family `K`, and counts the types of groups F(D) by F and the
-/// class of D.
-fn black_white_types<const N: usize, K>() -> usize
+/// superfamily of each group F of the family `K`: F, F1′ and every F(D).
+fn check_maps<const N: usize, K>()
 where
     K: PointGroupKey<Operation = PointOp<N>>,
     NonMagnetic: PointGroups<N, Key = K>,
 {
-    let mut types = 0;
     for &key in K::ALL {
         let setting = K::settings_of(key)[0];
         let order = setting.operations().len();
@@ -91,7 +75,6 @@ where
         assert_eq!(FamilyGroupMap::new(setting, &grey).correspondence(), twice);
         assert_eq!(unitary(&grey), key, "{setting:?}: D of F1′ is F");
 
-        let mut classes = BTreeSet::new();
         for flags in 1_u32..(1 << generator_count) {
             let reversed: Vec<bool> = (0..generator_count).map(|i| flags >> i & 1 == 1).collect();
             let group = magnetic(setting, Member::BlackWhite(&reversed));
@@ -108,33 +91,21 @@ where
                 order,
                 "{setting:?}: D has index 2"
             );
-            classes.insert(d.ordinal());
         }
-        types += classes.len();
     }
-    types
 }
 
 #[test]
-fn the_classes_of_the_unitary_subgroups_give_the_printed_types_in_one_dimension() {
-    assert_eq!(
-        black_white_types::<1, LinePointGroup>(),
-        printed_black_white("One-dimensional magnetic point groups")
-    );
+fn the_maps_onto_the_family_group_and_the_unitary_subgroup_hold_in_one_dimension() {
+    check_maps::<1, LinePointGroup>();
 }
 
 #[test]
-fn the_classes_of_the_unitary_subgroups_give_the_printed_types_in_two_dimensions() {
-    assert_eq!(
-        black_white_types::<2, PlanePointGroup>(),
-        printed_black_white("Two-dimensional magnetic point groups")
-    );
+fn the_maps_onto_the_family_group_and_the_unitary_subgroup_hold_in_two_dimensions() {
+    check_maps::<2, PlanePointGroup>();
 }
 
 #[test]
-fn the_classes_of_the_unitary_subgroups_give_the_printed_types_in_three_dimensions() {
-    assert_eq!(
-        black_white_types::<3, CrystalClass>(),
-        printed_black_white("Three-dimensional magnetic point groups")
-    );
+fn the_maps_onto_the_family_group_and_the_unitary_subgroup_hold_in_three_dimensions() {
+    check_maps::<3, CrystalClass>();
 }

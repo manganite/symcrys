@@ -103,9 +103,10 @@ fn every_setting_maps_onto_its_family_group_and_its_unitary_subgroup() {
                     assert_eq!(2 * d.key().order(), group.order(), "{setting:?}");
                 }
             }
+            // D is of one class in every setting of the group.
             assert_eq!(
-                group.is_centrosymmetric(),
-                d.key().is_centrosymmetric(),
+                d.key(),
+                group.default_setting().unitary_subgroup().key(),
                 "{setting:?}"
             );
         }

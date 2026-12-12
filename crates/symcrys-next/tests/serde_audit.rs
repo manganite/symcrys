@@ -492,6 +492,16 @@ fn the_results_of_the_catalogue_are_written() {
             serde_json::to_value(setting.symmetry_directions()).expect("written");
         }
     }
+    for &group in MagneticPointGroup::ALL {
+        for setting in group.settings() {
+            let family = serde_json::to_value(setting.family_group()).expect("written");
+            assert_eq!(
+                family["correspondence"].as_array().map(Vec::len),
+                Some(group.order())
+            );
+            serde_json::to_value(setting.unitary_subgroup()).expect("written");
+        }
+    }
     for &group in PlaneGroup::ALL {
         for setting in group.settings() {
             serde_json::to_value(setting.wyckoff_positions()).expect("written");

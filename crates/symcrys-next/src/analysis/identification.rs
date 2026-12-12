@@ -1,6 +1,7 @@
 //! The point group and the space group of a caller's operations in every dimension
-//! (`docs/conventions.md`, "Groups of a list of operations"): the point group from the
-//! signatures of the linear parts; the space group, the group of the catalogue with the lattice
+//! (`docs/conventions.md`, "Groups of a list of operations"): the point group of a finite group of
+//! integer matrices from their signature, the linear parts of the operations or the unitary
+//! subgroup of a magnetic group; the space group, the group of the catalogue with the lattice
 //! of full rank, as the group of the point group whose operations a change of coordinates
 //! carries onto them, with the change.
 
@@ -93,19 +94,20 @@ impl<K: PointGroupKey, const N: usize> Identified<K, N> {
         self.key
     }
 
-    /// The setting whose matrices the linear parts are; none for linear parts that are those of
-    /// the group in another basis of the lattice (a mirror along a diagonal of the cell).
+    /// The setting whose matrices the matrices identified are; none for matrices that are those
+    /// of the group in another basis of the lattice (a mirror along a diagonal of the cell).
     #[must_use]
     pub fn setting(&self) -> Option<Setting<K>> {
         self.setting
     }
 
-    /// A change of basis (P, 0) that carries the default setting onto the linear parts: each is
-    /// P⁻¹WP for a matrix W of the default setting ([`PointOp::transformed`]). The columns of
-    /// P⁻¹ are the basis vectors of the default setting in the caller's basis: P is that of the
-    /// smallest cell of the form of the default setting whose basis vectors are lattice vectors,
-    /// by the rule of `docs/conventions.md`, "Groups of a list of operations"; the identity
-    /// where the linear parts are those of the default setting.
+    /// A change of basis (P, 0) that carries the default setting onto the matrices identified:
+    /// each is P⁻¹WP for a matrix W of the default setting ([`PointOp::transformed`]). The
+    /// columns of P⁻¹ are the basis vectors of the default setting in the basis of the matrices
+    /// (the caller's lattice, or the setting of the magnetic group): P is that of the smallest
+    /// cell of the form of the default setting whose basis vectors are lattice vectors, by the
+    /// rule of `docs/conventions.md`, "Groups of a list of operations"; the identity where the
+    /// matrices are those of the default setting.
     pub fn change(&self) -> &CoordinateChange<N> {
         &self.change
     }

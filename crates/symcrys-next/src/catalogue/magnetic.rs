@@ -28,7 +28,7 @@ pub trait MagneticGroupKey: CatalogueKey + sealed::MagneticMaps {}
 ///
 /// // 41' maps each operation of 4 and the same one with time reversal onto it.
 /// let grey = MagneticPointGroup::Grey(CrystalClass::_4).default_setting();
-/// let map = grey.family_group();
+/// let map: &symcrys_next::FamilyGroupMap<CrystalClass> = grey.family_group();
 /// assert_eq!(map.setting(), CrystalClass::_4.default_setting());
 /// assert_eq!(map.correspondence(), [0, 1, 2, 3, 0, 1, 2, 3]);
 /// ```
@@ -96,6 +96,7 @@ impl<F: CatalogueKey> FamilyGroupMap<F> {
 
 impl<K: MagneticGroupKey> Setting<K> {
     /// The family group F and the map onto it, (W, w, θ) ↦ (W, w) (ITA 2016 § 3.6.2.1, p. 852).
+    #[must_use]
     pub fn family_group(self) -> &'static FamilyGroupMap<K::FamilyGroup> {
         K::family_group_of(self)
     }
@@ -116,6 +117,7 @@ impl<K: MagneticGroupKey> Setting<K> {
     /// assert_eq!(d.key(), CrystalClass::Mmm);
     /// assert_eq!(d.correspondence().len(), 8);
     /// ```
+    #[must_use]
     pub fn unitary_subgroup(self) -> &'static K::Identified {
         K::unitary_subgroup_of(self)
     }
