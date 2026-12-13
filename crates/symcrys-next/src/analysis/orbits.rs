@@ -15,7 +15,6 @@ use crate::op::{PointOp, TimeReversal};
 use crate::tolerances::Tolerance;
 
 pub(crate) mod caller;
-mod magnetic;
 pub(crate) mod placement;
 pub(crate) mod points;
 
@@ -150,8 +149,9 @@ impl<const N: usize> Direction<N> for Hkl<N> {}
 ///   the group made exact that fix the direction set onto its symmetry element.
 ///
 /// Time reversal moves neither a direction nor a point, so in a magnetic group an operation fixes
-/// one with or without it: the site symmetry of a point under a magnetic group is that under its
-/// family group F, taken back through the map onto F ([`Setting::family_group`]).
+/// one with or without it: the site symmetry of a point under a magnetic group holds its own
+/// operations that fix the point, primed or not, decided on them with the symmetry elements of its
+/// family group F ([`Setting::family_group`]), which time reversal does not change.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -168,10 +168,11 @@ pub struct SiteSymmetry<X: Site> {
     /// given, an exact point modulo the lattice of a group with translations, its periodic
     /// coordinates in [0, 1) (for a frieze group x in [0, 1), y as it is). A point in floating
     /// point is set onto the symmetry element it lies on within the tolerance (for a setting, the
-    /// element of its Wyckoff position), which removes its deviation; the point set onto its
-    /// element is exact, then each coordinate correctly rounded: one below the subnormal range
-    /// becomes zero, and a periodic one that rounds to 1 is written 0, with the translations of
-    /// that representative. A Cartesian direction is the unit vector set onto its element.
+    /// element of its Wyckoff position, for a magnetic group one of its family group F), which
+    /// removes its deviation; the point set onto its element is exact, then each coordinate
+    /// correctly rounded: one below the subnormal range becomes zero, and a periodic one that
+    /// rounds to 1 is written 0, with the translations of that representative. A Cartesian
+    /// direction is the unit vector set onto its element.
     pub site: X,
     /// The 0-based indices of the operations, ascending: in [`operations`](Setting::operations) of
     /// a setting, in [`operations`](PointGroupMap::operations) of the point group of a group with
@@ -362,7 +363,7 @@ pub(crate) mod family {
     }
 
     /// What the settings of a family answer of a point in floating point within a tolerance: a
-    /// point group, a group with translations, and a magnetic group through its family group.
+    /// point group, a group with translations, and a magnetic point group.
     pub trait SitesWith<K: CatalogueKey, const N: usize> {
         /// The kind of the tolerance.
         type Kind: ToleranceKind;
@@ -445,9 +446,8 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     ///   point group); for a frieze group modulo ℤa, x in [0, 1), y as it is. An exact point is
     ///   decided exactly; a point in floating point within the tolerance
     ///   [`EPSILON`](crate::EPSILON) ([`site_symmetry_with`](Self::site_symmetry_with)). Under a
-    ///   magnetic point group, whose time reversal moves no point, the operations mapped onto
-    ///   those of its family group F that fix the point ([`family_group`](Self::family_group)),
-    ///   with or without time reversal.
+    ///   magnetic point group, whose time reversal moves no point, its operations W·x = x, with
+    ///   or without time reversal.
     ///
     /// ```
     /// use symcrys_next::{Hkl, Rational, Uvw, Vector};
@@ -518,10 +518,11 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// - **A direction under a point group:** the distinct images of a lattice direction or a face
     ///   ([`OrbitEntry`]).
     /// - **A point:** its images W·x under a point group, W·x + w modulo the lattice under a group
-    ///   with translations; under a magnetic group those under its family group F, each with the
-    ///   operations mapped onto its operations of F; a point in floating point is set onto its
-    ///   Wyckoff position first, as [`site_symmetry`](Self::site_symmetry) sets it, within the
-    ///   tolerance [`EPSILON`](crate::EPSILON).
+    ///   with translations, under a magnetic point group by its operations with or without time
+    ///   reversal; a point in floating point is set onto its Wyckoff position first (under a
+    ///   magnetic group one of its family group F, [`family_group`](Self::family_group)), as
+    ///   [`site_symmetry`](Self::site_symmetry) sets it, within the tolerance
+    ///   [`EPSILON`](crate::EPSILON).
     ///
     /// # Errors
     ///
@@ -539,28 +540,29 @@ impl<K: CatalogueKey + Operations> Setting<K> {
 
     /// The site symmetry of a point in floating point within a
     /// [`Tolerance<Points>`](crate::tolerances::Points), in the basis of the setting, under a point
-    /// group or a group with translations; a Cartesian direction is a
+    /// group, a magnetic point group or a group with translations; a Cartesian direction is a
     /// question of the Cartesian group of a setting
     /// ([`cartesian_group`](Self::cartesian_group)).
     ///
     /// Per coordinate modulo the lattice, for a point group as it is (`docs/conventions.md`,
-    /// "Points in floating point"): the point is set onto the most
-    ///   special position within the tolerance (the smallest multiplicity), of those of equal
-    ///   multiplicity the nearest, where equally near the one whose point the given one is set onto
-    ///   is nearer in the Euclidean norm of the lattice coordinates, then the one whose point is
-    ///   least, compared from the first coordinate; its site symmetry is that of the point
-    ///   there. The distance to a position decides, not that of an image: a point 0.012 from the
-    ///   mirror line of `pm` lies on it at the tolerance 0.02, although its image is 0.024 away.
-    ///   The distance to a fixed set is the largest amount by which a coordinate moves onto it,
-    ///   the least over its points and lattice translates, the coordinates along which the lattice
-    ///   has no translations taken as they are; the point is set onto the point of the set at that
-    ///   distance nearest in the lattice coordinates (onto a point its coordinates, onto a line
-    ///   parallel to an axis the fixed coordinates with the others kept, onto another line of the
-    ///   plane both coordinates moved by the same amount), then rounded to the nearest doubles.
-    ///   Every decision is exact for the numbers given: the point is the binary fraction it is,
-    ///   the fixed sets and their distances are exact, and each distance is compared with the
-    /// tolerance exactly. So a point on an element is found at any tolerance, and the answer of a
-    /// group with translations is that of the same point under the operations as a caller's group
+    /// "Points in floating point"): the point is set onto the most special position within the
+    /// tolerance (the smallest multiplicity; under a magnetic group the positions of its family
+    /// group F, whose symmetry elements time reversal does not change), of those of equal
+    /// multiplicity the nearest, where equally near the one whose point the given one is set onto
+    /// is nearer in the Euclidean norm of the lattice coordinates, then the one whose point is
+    /// least, compared from the first coordinate; its site symmetry is that of the point there. The
+    /// distance to a position decides, not that of an image: a point 0.012 from the mirror line of
+    /// `pm` lies on it at the tolerance 0.02, although its image is 0.024 away. The distance to a
+    /// fixed set is the largest amount by which a coordinate moves onto it, the least over its
+    /// points and lattice translates, the coordinates along which the lattice has no translations
+    /// taken as they are; the point is set onto the point of the set at that distance nearest in
+    /// the lattice coordinates (onto a point its coordinates, onto a line parallel to an axis the
+    /// fixed coordinates with the others kept, onto another line of the plane both coordinates
+    /// moved by the same amount), then rounded to the nearest doubles. Every decision is exact for
+    /// the numbers given: the point is the binary fraction it is, the fixed sets and their
+    /// distances are exact, and each distance is compared with the tolerance exactly. So a point on
+    /// an element is found at any tolerance, and the answer of a group with translations is that of
+    /// the same point under the operations as a caller's group
     /// ([`AffineGroup::site_symmetry_with`](crate::group::AffineGroup::site_symmetry_with)).
     ///
     /// ```
@@ -593,8 +595,8 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     }
 
     /// The orbit of a point in floating point within `tolerance`: of the point set onto its
-    /// Wyckoff position within the tolerance as [`site_symmetry_with`](Self::site_symmetry_with)
-    /// sets it.
+    /// Wyckoff position (under a magnetic group one of its family group F) within the tolerance as
+    /// [`site_symmetry_with`](Self::site_symmetry_with) sets it.
     ///
     /// # Errors
     ///

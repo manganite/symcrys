@@ -21,7 +21,7 @@ use crate::lattice::Lattice;
 use crate::math::exact::{self, BigFraction};
 use crate::math::wide::BigInt;
 use crate::math::{Rational, Vector};
-use crate::op::TranslationPart;
+use crate::op::{NonMagnetic, TranslationPart};
 use crate::tolerances::{Metric, Tolerance};
 use std::cmp::Ordering;
 
@@ -95,7 +95,7 @@ struct Exact<const N: usize> {
 ///
 /// [`Error::Overflow`] where an image of a lattice vector under the normals of a set does not fit.
 fn distances<const N: usize, W: TranslationPart<N>>(
-    setting: Of<N, W>,
+    setting: Of<N, NonMagnetic, W>,
     q: &[BigFraction; N],
     measure: Measure<'_, N>,
 ) -> Result<Vec<Exact<N>>> {
@@ -153,13 +153,16 @@ fn finite(x: f64, zero: bool) -> Result<f64> {
 /// The point modulo the lattice as `f64`, each coordinate correctly rounded, a periodic one just
 /// below 1 rounded to 0; a coordinate that is not periodic and beyond the range of `f64` is
 /// refused.
-fn point_f64<const N: usize, W>(x: &[BigFraction; N], setting: Of<N, W>) -> Result<Vector<f64, N>> {
+fn point_f64<const N: usize, W>(
+    x: &[BigFraction; N],
+    setting: Of<N, NonMagnetic, W>,
+) -> Result<Vector<f64, N>> {
     to_f64(x, setting.translations(), OPERATION)
 }
 
 /// The distances per coordinate of a point in floating point, as the nearest doubles.
 fn per_coordinate_f64<const N: usize, W: TranslationPart<N>>(
-    setting: Of<N, W>,
+    setting: Of<N, NonMagnetic, W>,
     point: &Vector<f64, N>,
 ) -> Result<Vec<WyckoffDistance<N, Vector<f64, N>, f64>>> {
     let q = exact_point(point, setting.translations(), OPERATION)?;
@@ -189,7 +192,7 @@ fn times_power_of_two(x: &BigFraction, e: i32) -> BigFraction {
 pub(crate) mod sealed {
     use super::{Of, WyckoffDistance};
     use crate::error::Result;
-    use crate::op::TranslationPart;
+    use crate::op::{NonMagnetic, TranslationPart};
 
     /// What the distances ask of a point; not part of the public interface.
     pub trait Measured<const N: usize>: Sized + Copy {
@@ -199,7 +202,7 @@ pub(crate) mod sealed {
         /// The distances per coordinate to the Wyckoff positions of a setting.
         fn wyckoff_distances_in<W: TranslationPart<N>>(
             self,
-            setting: Of<N, W>,
+            setting: Of<N, NonMagnetic, W>,
         ) -> Result<Vec<WyckoffDistance<N, Self, Self::Distance>>>;
     }
 }
@@ -211,7 +214,7 @@ impl<const N: usize> Measured<N> for Vector<f64, N> {
 
     fn wyckoff_distances_in<W: TranslationPart<N>>(
         self,
-        setting: Of<N, W>,
+        setting: Of<N, NonMagnetic, W>,
     ) -> Result<Vec<WyckoffDistance<N, Self, f64>>> {
         per_coordinate_f64(setting, &self)
     }
@@ -222,7 +225,7 @@ impl<const N: usize> Measured<N> for Vector<Rational, N> {
 
     fn wyckoff_distances_in<W: TranslationPart<N>>(
         self,
-        setting: Of<N, W>,
+        setting: Of<N, NonMagnetic, W>,
     ) -> Result<Vec<WyckoffDistance<N, Self, Rational>>> {
         let positions = setting.wyckoff_positions();
         let q = exact::components(setting.translations().reduce(&self)?.components());
@@ -242,7 +245,7 @@ impl<const N: usize> Measured<N> for Vector<Rational, N> {
 /// The distances of a point in floating point with the options: per coordinate without a basis,
 /// else Euclidean in its metric, once every operation of the group keeps it within the tolerance.
 fn distances_with<const N: usize, W: TranslationPart<N>>(
-    setting: Of<N, W>,
+    setting: Of<N, NonMagnetic, W>,
     point: Vector<f64, N>,
     options: &WyckoffDistanceOptions<N>,
 ) -> Result<Vec<WyckoffDistance<N, Vector<f64, N>, f64>>> {
@@ -332,7 +335,7 @@ impl<K: CatalogueKey + Operations> Setting<K> {
         point: P,
     ) -> Result<Vec<WyckoffDistance<N, P, P::Distance>>>
     where
-        K::Operation: PointsOf<K, N>,
+        K::Operation: PointsOf<K, N, TimeReversal = NonMagnetic>,
     {
         crate::error::named("Setting::wyckoff_distances", || {
             point.wyckoff_distances_in(<K::Operation as PointsOf<K, N>>::of(self))
@@ -385,7 +388,7 @@ impl<K: CatalogueKey + Operations> Setting<K> {
         options: WyckoffDistanceOptions<N>,
     ) -> Result<Vec<WyckoffDistance<N, Vector<f64, N>, f64>>>
     where
-        K::Operation: PointsOf<K, N>,
+        K::Operation: PointsOf<K, N, TimeReversal = NonMagnetic>,
     {
         crate::error::named("Setting::wyckoff_distances_with", || {
             distances_with(<K::Operation as PointsOf<K, N>>::of(self), point, &options)

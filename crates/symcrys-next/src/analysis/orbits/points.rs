@@ -3,16 +3,19 @@
 //! the lattice of a group with translations, in the basis of its conventional cell; as they are
 //! for a point group, in the basis of its setting (`docs/conventions.md`, "Wyckoff positions",
 //! "Points in floating point"). One implementation serves both, over the translation part of the
-//! operations: a point operation moves x to W·x, an affine one to W·x + w.
+//! operations, a point operation moving x to W·x, an affine one to W·x + w, and over their time
+//! reversal: time reversal moves no point, so a magnetic group is decided on its own operations,
+//! primed or not, with the symmetry elements of its family group F.
 //!
 //! An exact point is decided exactly: its site symmetry, the fixed set of that site group, and the
 //! Wyckoff position whose orbit holds the fixed set. A point in floating point is set onto the
-//! Wyckoff position it lies on within a tolerance, per coordinate modulo the lattice: the most
-//! special position within the tolerance, the nearest of those of equal multiplicity; its site
-//! symmetry and orbit are those of the point set there, so that the three questions never
-//! disagree.
+//! Wyckoff position it lies on within a tolerance (of F for a magnetic group), per coordinate
+//! modulo the lattice: the most special position within the tolerance, the nearest of those of
+//! equal multiplicity; its site symmetry, orbit and Wyckoff position are those of the point set
+//! there, so that the questions a setting answers never disagree. The Wyckoff positions of a
+//! magnetic group are not answered.
 
-use super::caller::{exactly_at, orbit};
+use super::caller::{exactly_at, fixes_every_point, orbit};
 use super::family::{Kind, Listed, Located, LocatedWith, OfPoints, SitesOf, SitesWith};
 use super::placement::{located_f64, place, to_f64};
 use super::{OrbitEntry, Site, SiteSymmetry};
@@ -20,8 +23,10 @@ use crate::analysis::elements::fixed::FixedSet;
 use crate::analysis::wyckoff::{
     Conventions, Family, WyckoffPosition, fixed_sets, position_of, positions, positions_of,
 };
+use crate::catalogue::MagneticGroupKey;
 use crate::catalogue::affine_group::sealed::Affine;
 use crate::catalogue::affine_group::{AffineGroupKey, AffineSetting};
+use crate::catalogue::sealed::Operations;
 use crate::catalogue::{CatalogueKey, Setting};
 use crate::error::Result;
 use crate::group::Products;
@@ -29,7 +34,7 @@ use crate::group::translations::TranslationLattice;
 use crate::math::exact::{self, BigFraction, Equation};
 use crate::math::wide::BigInt;
 use crate::math::{Rational, Vector};
-use crate::op::{AffineOp, NonMagnetic, PointOp, SymOp, TranslationPart};
+use crate::op::{AffineOp, Magnetic, NonMagnetic, PointOp, SymOp, TimeReversal, TranslationPart};
 use crate::tolerances::{Points, Tolerance};
 
 const OPERATION: &str = "site symmetry and orbit of a point";
@@ -39,7 +44,7 @@ pub(crate) mod sealed {
     use crate::catalogue::{CatalogueKey, Setting};
     use crate::error::Result;
     use crate::math::Vector;
-    use crate::op::{NonMagnetic, SymOp, TranslationPart};
+    use crate::op::{SymOp, TimeReversal, TranslationPart};
     use crate::tolerances::{Points, Tolerance};
 
     /// Where a point lies: its position, the point modulo the lattice (set onto its element for
@@ -52,26 +57,28 @@ pub(crate) mod sealed {
     }
 
     /// The setting a point is analysed in, a setting of the catalogue: its operations, with the
-    /// translation part `W` of its family (none for a point group), their products, the lattice
-    /// modulo which points are taken ({0} for a point group) and its Wyckoff positions.
-    pub struct Of<const N: usize, W: 'static> {
-        pub(crate) operations: &'static [SymOp<N, NonMagnetic, W>],
+    /// time reversal `T` and the translation part `W` of its family (none for a point group),
+    /// their products, the lattice modulo which points are taken ({0} for a point group) and the
+    /// Wyckoff positions whose fixed sets the points are set onto, those of its family group for
+    /// a magnetic group, whose time reversal moves no point.
+    pub struct Of<const N: usize, T: 'static, W: 'static> {
+        pub(crate) operations: &'static [SymOp<N, T, W>],
         pub(crate) group: &'static dyn Products,
         pub(crate) lattice: &'static TranslationLattice<N>,
         pub(crate) positions: &'static [WyckoffPosition<N>],
     }
 
-    impl<const N: usize, W> Clone for Of<N, W> {
+    impl<const N: usize, T, W> Clone for Of<N, T, W> {
         fn clone(&self) -> Self {
             *self
         }
     }
 
-    impl<const N: usize, W> Copy for Of<N, W> {}
+    impl<const N: usize, T, W> Copy for Of<N, T, W> {}
 
-    impl<const N: usize, W> Of<N, W> {
+    impl<const N: usize, T, W> Of<N, T, W> {
         /// The operations, the (0,…,0)+ set first, then for a centred group its centred copies.
-        pub(crate) fn operations(self) -> &'static [SymOp<N, NonMagnetic, W>] {
+        pub(crate) fn operations(self) -> &'static [SymOp<N, T, W>] {
             self.operations
         }
 
@@ -92,29 +99,31 @@ pub(crate) mod sealed {
     }
 
     /// The families whose settings answer the questions of points, by the operations of the
-    /// family: a group with translations by its affine operations, a point group without time
-    /// reversal by its point operations.
+    /// family: a group with translations by its affine operations, a point group by its point
+    /// operations, with or without time reversal.
     pub trait PointsOf<K: CatalogueKey, const N: usize> {
+        /// The time reversal of the operations.
+        type TimeReversal: TimeReversal;
         /// The translation part of the operations.
         type Translation: TranslationPart<N>;
 
         /// The setting a point is analysed in.
-        fn of(setting: Setting<K>) -> Of<N, Self::Translation>;
+        fn of(setting: Setting<K>) -> Of<N, Self::TimeReversal, Self::Translation>;
     }
 
     /// What the analyses ask of a point; not part of the public interface.
     pub trait Point<const N: usize>: Sized + Copy {
         /// The Wyckoff position, the point and its site symmetry in a setting.
-        fn locate<W: TranslationPart<N>>(
+        fn locate<T: TimeReversal, W: TranslationPart<N>>(
             self,
-            setting: Of<N, W>,
+            setting: Of<N, T, W>,
             tolerance: Tolerance<Points>,
         ) -> Result<Placed<Self, N>>;
 
         /// The orbit in a setting, from the point placed exactly.
-        fn orbit_in<W: TranslationPart<N>>(
+        fn orbit_in<T: TimeReversal, W: TranslationPart<N>>(
             self,
-            setting: Of<N, W>,
+            setting: Of<N, T, W>,
             tolerance: Tolerance<Points>,
         ) -> Result<Vec<super::super::OrbitEntry<Self>>>;
     }
@@ -123,7 +132,7 @@ pub(crate) mod sealed {
 pub(crate) use sealed::PointsOf;
 use sealed::{Of, Placed, Point as _};
 
-impl<const N: usize> Of<N, Vector<Rational, N>> {
+impl<const N: usize> Of<N, NonMagnetic, Vector<Rational, N>> {
     /// A group with translations with the conventions of its family, its Wyckoff positions
     /// computed once.
     pub(crate) fn from_affine(
@@ -145,9 +154,10 @@ impl<const N: usize> Of<N, Vector<Rational, N>> {
 }
 
 impl<K: AffineGroupKey<Operation = AffineOp<N>>, const N: usize> PointsOf<K, N> for AffineOp<N> {
+    type TimeReversal = NonMagnetic;
     type Translation = Vector<Rational, N>;
 
-    fn of(setting: Setting<K>) -> Of<N, Self::Translation> {
+    fn of(setting: Setting<K>) -> Of<N, NonMagnetic, Self::Translation> {
         Of::from_affine(<K as Affine>::affine_of(setting), || {
             <K as Affine>::wyckoff_conventions(setting)
         })
@@ -155,14 +165,41 @@ impl<K: AffineGroupKey<Operation = AffineOp<N>>, const N: usize> PointsOf<K, N> 
 }
 
 impl<K: Family<N>, const N: usize> PointsOf<K, N> for PointOp<N> {
+    type TimeReversal = NonMagnetic;
     type Translation = ();
 
-    fn of(setting: Setting<K>) -> Of<N, ()> {
+    fn of(setting: Setting<K>) -> Of<N, NonMagnetic, ()> {
         Of {
             operations: setting.operations(),
             group: K::group(setting),
             lattice: TranslationLattice::ZERO,
             positions: positions_of(setting),
+        }
+    }
+}
+
+/// What a magnetic family of point groups gives the analysis of its points: the products of the
+/// operations of a setting. The fixed sets its points are set onto are those of the Wyckoff
+/// positions of its family group F, in the same frame ([`Setting::family_group`]).
+pub(crate) trait MagneticPoints: MagneticGroupKey {
+    /// The products of the operations of a setting, as a group.
+    fn products(setting: Setting<Self>) -> &'static dyn Products;
+}
+
+impl<K, const N: usize> PointsOf<K, N> for PointOp<N, Magnetic>
+where
+    K: MagneticPoints + Operations<Operation = PointOp<N, Magnetic>>,
+    K::FamilyGroup: Family<N>,
+{
+    type TimeReversal = Magnetic;
+    type Translation = ();
+
+    fn of(setting: Setting<K>) -> Of<N, Magnetic, ()> {
+        Of {
+            operations: setting.operations(),
+            group: K::products(setting),
+            lattice: TranslationLattice::ZERO,
+            positions: positions_of(setting.family_group().setting()),
         }
     }
 }
@@ -198,12 +235,15 @@ impl<const N: usize> Kind for Vector<f64, N> {
 /// The Wyckoff position of a site: the general position for the identity alone; else the
 /// position whose orbit holds the fixed set of the site group, the points x with
 /// (I − W)·x = w + t for each of its operations (W, w + t).
-fn position<const N: usize, W: TranslationPart<N>>(
-    setting: Of<N, W>,
+fn position<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
+    setting: Of<N, T, W>,
     operations: &[usize],
     translations: &[Vector<i64, N>],
 ) -> Result<usize> {
-    if operations.len() == 1 {
+    if operations
+        .iter()
+        .all(|&i| fixes_every_point(&setting.operations()[i]))
+    {
         return Ok(0);
     }
     let integer = |x: i64| BigFraction::integer(&BigInt::from_i64(x));
@@ -223,16 +263,16 @@ fn position<const N: usize, W: TranslationPart<N>>(
 
 /// The fixed sets of the site groups of a setting, the orbits of its special positions, each with
 /// the order of its site group.
-fn candidates<const N: usize, W>(
-    setting: Of<N, W>,
+fn candidates<const N: usize, T, W>(
+    setting: Of<N, T, W>,
 ) -> impl Iterator<Item = (&'static FixedSet<N>, usize)> {
     fixed_sets(setting.wyckoff_positions()).map(|(_, e, order)| (e, order))
 }
 
 impl<const N: usize> sealed::Point<N> for Vector<f64, N> {
-    fn locate<W: TranslationPart<N>>(
+    fn locate<T: TimeReversal, W: TranslationPart<N>>(
         self,
-        setting: Of<N, W>,
+        setting: Of<N, T, W>,
         tolerance: Tolerance<Points>,
     ) -> Result<Placed<Self, N>> {
         let t = setting.translations();
@@ -253,9 +293,9 @@ impl<const N: usize> sealed::Point<N> for Vector<f64, N> {
         })
     }
 
-    fn orbit_in<W: TranslationPart<N>>(
+    fn orbit_in<T: TimeReversal, W: TranslationPart<N>>(
         self,
-        setting: Of<N, W>,
+        setting: Of<N, T, W>,
         tolerance: Tolerance<Points>,
     ) -> Result<Vec<OrbitEntry<Self>>> {
         let t = setting.translations();
@@ -273,9 +313,9 @@ impl<const N: usize> sealed::Point<N> for Vector<f64, N> {
 }
 
 impl<const N: usize> sealed::Point<N> for Vector<Rational, N> {
-    fn locate<W: TranslationPart<N>>(
+    fn locate<T: TimeReversal, W: TranslationPart<N>>(
         self,
-        setting: Of<N, W>,
+        setting: Of<N, T, W>,
         _tolerance: Tolerance<Points>,
     ) -> Result<Placed<Self, N>> {
         let lattice = setting.translations();
@@ -294,9 +334,9 @@ impl<const N: usize> sealed::Point<N> for Vector<Rational, N> {
         })
     }
 
-    fn orbit_in<W: TranslationPart<N>>(
+    fn orbit_in<T: TimeReversal, W: TranslationPart<N>>(
         self,
-        setting: Of<N, W>,
+        setting: Of<N, T, W>,
         _tolerance: Tolerance<Points>,
     ) -> Result<Vec<OrbitEntry<Self>>> {
         let t = setting.translations();
@@ -312,11 +352,14 @@ impl<const N: usize> sealed::Point<N> for Vector<Rational, N> {
 }
 
 /// The site symmetry of a point placed in a setting.
-fn site_symmetry<const N: usize, W, P: Point<N>>(
-    setting: Of<N, W>,
+fn site_symmetry<const N: usize, T: TimeReversal, W: TranslationPart<N>, P: Point<N>>(
+    setting: Of<N, T, W>,
     placed: Placed<P, N>,
 ) -> SiteSymmetry<P> {
-    let is_general = placed.operations.len() == 1;
+    let is_general = placed
+        .operations
+        .iter()
+        .all(|&i| fixes_every_point(&setting.operations()[i]));
     SiteSymmetry::new(
         placed.point,
         setting.group().order(),
@@ -326,12 +369,13 @@ fn site_symmetry<const N: usize, W, P: Point<N>>(
     )
 }
 
-impl<K, P, const N: usize, W> SitesOf<K, P, OfPoints> for SymOp<N, NonMagnetic, W>
+impl<K, P, const N: usize, T, W> SitesOf<K, P, OfPoints> for SymOp<N, T, W>
 where
     K: CatalogueKey,
     P: Point<N>,
+    T: TimeReversal,
     W: TranslationPart<N>,
-    Self: PointsOf<K, N, Translation = W>,
+    Self: PointsOf<K, N, TimeReversal = T, Translation = W>,
 {
     fn site_symmetry_of(setting: Setting<K>, point: P) -> Result<SiteSymmetry<P>> {
         let of = Self::of(setting);
@@ -348,7 +392,7 @@ where
     K: CatalogueKey,
     P: Point<N>,
     W: TranslationPart<N>,
-    Self: PointsOf<K, N, Translation = W>,
+    Self: PointsOf<K, N, TimeReversal = NonMagnetic, Translation = W>,
 {
     type Position = WyckoffPosition<N>;
 
@@ -363,7 +407,7 @@ impl<K, const N: usize, W> Listed<K> for SymOp<N, NonMagnetic, W>
 where
     K: CatalogueKey,
     W: TranslationPart<N>,
-    Self: PointsOf<K, N, Translation = W>,
+    Self: PointsOf<K, N, TimeReversal = NonMagnetic, Translation = W>,
 {
     type Position = WyckoffPosition<N>;
 
@@ -372,11 +416,12 @@ where
     }
 }
 
-impl<K, const N: usize, W> SitesWith<K, N> for SymOp<N, NonMagnetic, W>
+impl<K, const N: usize, T, W> SitesWith<K, N> for SymOp<N, T, W>
 where
     K: CatalogueKey,
+    T: TimeReversal,
     W: TranslationPart<N>,
-    Self: PointsOf<K, N, Translation = W>,
+    Self: PointsOf<K, N, TimeReversal = T, Translation = W>,
 {
     type Kind = Points;
 
@@ -402,7 +447,7 @@ impl<K, const N: usize, W> LocatedWith<K, N> for SymOp<N, NonMagnetic, W>
 where
     K: CatalogueKey,
     W: TranslationPart<N>,
-    Self: PointsOf<K, N, Translation = W>,
+    Self: PointsOf<K, N, TimeReversal = NonMagnetic, Translation = W>,
 {
     type Kind = Points;
     type Position = WyckoffPosition<N>;
