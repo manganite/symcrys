@@ -38,14 +38,19 @@ pub(crate) enum SetOrder {
     Kind,
 }
 
-/// The elements of the matrices of a site group, without time reversal.
-fn site_elements<const N: usize>(site: &[[[i64; N]; N]]) -> Vec<Element<N>> {
+/// The elements of the operations of a site group, each with its time reversal.
+fn site_elements<const N: usize>(site: &[([[i64; N]; N], bool)]) -> Vec<Element<N>> {
     site.iter()
-        .map(|w| Element {
-            class: classify(&Matrix::new(*w)).expect(SMALL),
-            reversed: false,
+        .map(|&(w, reversed)| Element {
+            class: classify(&Matrix::new(w)).expect(SMALL),
+            reversed,
         })
         .collect()
+}
+
+/// An entry of a symbol without its primes.
+fn unprimed(entry: &str) -> String {
+    entry.replace('\'', "")
 }
 
 /// The order of the group the matrices of a site group generate, at most `bound`, its order.
@@ -82,6 +87,7 @@ fn unoriented<const N: usize>(elements: &[Element<N>]) -> String {
 /// The order of the characters within a set of symmetry directions: by descending n (2 for `m`),
 /// then a rotation `n`, `n/m`, a rotoinversion `-n`, a reflection `m`.
 fn entry_rank(entry: &str) -> (std::cmp::Reverse<u32>, u8) {
+    let entry = &unprimed(entry);
     let digits: String = entry.chars().filter(char::is_ascii_digit).take(1).collect();
     let n = digits.parse().unwrap_or(2);
     let kind = if entry == "m" {
@@ -101,10 +107,36 @@ fn entry_rank(entry: &str) -> (std::cmp::Reverse<u32>, u8) {
 /// it so ([`short_mirrors`]) and the elements the symbol then names generate the site group
 /// (`m.mm`, but `2/m..` and `4/mm.m`); `-1` for the inversion alone.
 pub(crate) fn oriented_symbol<const N: usize>(symbol: Symbol<N>, site: &[[[i64; N]; N]]) -> String {
+    let site: Vec<([[i64; N]; N], bool)> = site.iter().map(|&w| (w, false)).collect();
+    oriented(symbol, &site)
+}
+
+/// The oriented site-symmetry symbol of a magnetic site group, its operations each with its time
+/// reversal: each entry primed whose operation carries time reversal (`2'/m`, `m'm2'`, `-4'`); a
+/// grey site group, which holds time reversal itself, written as the symbol of its operations
+/// without time reversal with `1'` appended, as the grey keys are (`m.m21'`, `11'`).
+pub(crate) fn magnetic_oriented_symbol<const N: usize>(
+    symbol: Symbol<N>,
+    site: &[([[i64; N]; N], bool)],
+) -> String {
+    let identity = *Matrix::<i64, N>::identity().rows();
+    if site.contains(&(identity, true)) {
+        let unitary: Vec<([[i64; N]; N], bool)> =
+            site.iter().copied().filter(|&(_, r)| !r).collect();
+        return oriented(symbol, &unitary) + "1'";
+    }
+    oriented(symbol, site)
+}
+
+/// The oriented symbol of a site group none of whose operations is time reversal alone, each
+/// entry primed whose operation carries time reversal.
+fn oriented<const N: usize>(symbol: Symbol<N>, site: &[([[i64; N]; N], bool)]) -> String {
     if site.len() == 1 {
         return "1".to_string();
     }
     let elements = site_elements(site);
+    let matrices: Vec<[[i64; N]; N]> = site.iter().map(|&(w, _)| w).collect();
+    let site = &matrices[..];
     let (rotation_point, directions, set_order) = match symbol {
         Symbol::Unoriented => return unoriented(&elements),
         Symbol::Oriented {
@@ -139,8 +171,12 @@ pub(crate) fn oriented_symbol<const N: usize>(symbol: Symbol<N>, site: &[[[i64; 
             entries
                 .iter()
                 .map(|(d, e)| {
-                    let short = short_mirrors.iter().any(|n| *e == format!("{n}/m"));
-                    (*d, if short { "m".to_string() } else { e.clone() })
+                    let short = short_mirrors
+                        .iter()
+                        .any(|n| unprimed(e) == format!("{n}/m"));
+                    // The entry `m` keeps the prime of its reflection.
+                    let mirror = e.split_once('/').map_or(e.as_str(), |(_, m)| m);
+                    (*d, if short { mirror.to_string() } else { e.clone() })
                 })
                 .collect()
         })
@@ -153,7 +189,8 @@ pub(crate) fn oriented_symbol<const N: usize>(symbol: Symbol<N>, site: &[[[i64; 
             .zip(site)
             .filter(|(e, _)| {
                 shortened.iter().flatten().any(|(d, entry)| {
-                    e.axis() == Some(*d) && (entry != "m" || (!e.proper() && e.order() == 2))
+                    e.axis() == Some(*d)
+                        && (unprimed(entry) != "m" || (!e.proper() && e.order() == 2))
                 })
             })
             .map(|(_, w)| *w)
@@ -166,11 +203,18 @@ pub(crate) fn oriented_symbol<const N: usize>(symbol: Symbol<N>, site: &[[[i64; 
     if rotation_point {
         // The rotations about the point: a rotation of the plane fixes no direction but the zero.
         let n = site.iter().filter(|w| det(w) == 1).count();
-        symbol.push_str(&if n >= 2 {
-            n.to_string()
+        if n >= 2 {
+            symbol.push_str(&n.to_string());
+            // The prime of the rotation through 2π/n, the element of order n.
+            if elements
+                .iter()
+                .any(|e| e.proper() && usize::from(e.order()) == n && e.reversed)
+            {
+                symbol.push('\'');
+            }
         } else {
-            ".".to_string()
-        });
+            symbol.push('.');
+        }
     }
     for entries in &mut sets {
         if entries.is_empty() {

@@ -4,7 +4,9 @@
 //! 1.5.8.1 (the linear magnetoelectric effect, p. 139: the form of `α_ij`), the 11 groups without a
 //! centre of symmetry that the text of § 1.5.8.1 names (p. 140), footnote 3 of § 1.5.8.1 (the 31
 //! groups with a printed `α_ij` that is not symmetric admit a toroidal moment, p. 140), the trigonal
-//! orientations the text names (p. 140), and the direction of `M_s` in Table 1.5.2.4 (p. 113). Which
+//! orientations the text names (p. 140), and the direction of `M_s` in Table 1.5.2.4 (p. 113), as
+//! the form of the property and as the magnetic moment at a Wyckoff position whose site symmetry
+//! is the whole group. Which
 //! groups allow each property is compared in `tensor_reference.rs`.
 //!
 //! A printed form belongs to the orientation its Hermann–Mauguin symbol names (§ 1.5.7.1, p. 134),
@@ -619,9 +621,27 @@ fn element_axis(o: Orientation, element: &str) -> Vec<f64> {
     axes.swap_remove(0)
 }
 
+/// The magnetic moment allowed at the Wyckoff position whose site symmetry is the whole group: the
+/// origin `o`, the fixed points of a polar group, or the general position of `1` and `11'`; every
+/// point group fixes the origin.
+fn moment_at_full_site_symmetry(o: Orientation) -> Vec<Vec<f64>> {
+    let order = o.operations().len();
+    let position = o
+        .wyckoff_positions()
+        .iter()
+        .find(|p| p.site_symmetry_operations().len() == order)
+        .unwrap_or_else(|| panic!("{o}: the origin is fixed by the whole group"));
+    position.moments()[0]
+        .basis()
+        .iter()
+        .map(|r| r.to_vec())
+        .collect()
+}
+
 /// ITC Vol. D Table 1.5.2.4 (p. 113): each group is under its Schoenflies symbol, and its
 /// ferromagnetic moment `M_s` has the printed direction: any; along the axis of a rotation or normal
 /// to a mirror (`∥ 2`, `⊥ m`); or in the plane normal to an axis or in a mirror (`⊥ 2'`, `∥ m'`).
+/// So has the magnetic moment at a Wyckoff position whose site symmetry is the whole group.
 #[test]
 fn the_ferromagnetic_moment_has_the_printed_directions() {
     let table = Document::parse(&common::read(FERROMAGNETIC))
@@ -644,40 +664,76 @@ fn the_ferromagnetic_moment_has_the_printed_directions() {
         let o = symbols.must(hm);
         let schoenflies = r[1].split(" = ").next().unwrap();
         assert_eq!(o.key().schoenflies(), schoenflies, "{hm}");
-        let basis = form(o, MagneticTensorProperty::Ferromagnetic);
+        let mut bases = vec![form(o, MagneticTensorProperty::Ferromagnetic)];
+        bases.push(moment_at_full_site_symmetry(o));
         checked += 1;
-        if direction == "Any" {
-            assert_eq!(basis.len(), 3, "{hm}");
-            continue;
-        }
-        let (relation, element) = direction
-            .split_once(' ')
-            .unwrap_or_else(|| panic!("unreadable direction: {direction}"));
-        let axis = element_axis(o, element);
-        let parallel = match relation {
-            "∥" => true,
-            "⊥" => false,
-            _ => panic!("unreadable direction: {direction}"),
-        };
-        // Along the axis of a rotation or perpendicular to a mirror plane: the axis itself. In a
-        // mirror plane or perpendicular to a rotation axis: the plane normal to the axis.
-        let along_axis = parallel != element.starts_with('m');
-        if along_axis {
-            assert_eq!(basis.len(), 1, "{hm}: {direction}");
-            assert_eq!(
-                matrix_rank(&[basis[0].clone(), axis], 3),
-                1,
-                "{hm}: {direction}"
-            );
-        } else {
-            assert_eq!(basis.len(), 2, "{hm}: {direction}");
-            for b in &basis {
-                let dot: f64 = b.iter().zip(&axis).map(|(x, y)| x * y).sum();
-                assert!(dot.abs() < 1e-9, "{hm}: {direction}");
-            }
+        for basis in &bases {
+            check_direction(o, hm, direction, basis);
         }
     }
     assert_eq!(checked, 31);
+}
+
+/// Checks a form of an axial vector against a printed direction of `M_s`.
+fn check_direction(o: Orientation, hm: &str, direction: &str, basis: &[Vec<f64>]) {
+    if direction == "Any" {
+        assert_eq!(basis.len(), 3, "{hm}");
+        return;
+    }
+    let (relation, element) = direction
+        .split_once(' ')
+        .unwrap_or_else(|| panic!("unreadable direction: {direction}"));
+    let axis = element_axis(o, element);
+    let parallel = match relation {
+        "∥" => true,
+        "⊥" => false,
+        _ => panic!("unreadable direction: {direction}"),
+    };
+    // Along the axis of a rotation or perpendicular to a mirror plane: the axis itself. In a
+    // mirror plane or perpendicular to a rotation axis: the plane normal to the axis.
+    let along_axis = parallel != element.starts_with('m');
+    if along_axis {
+        assert_eq!(basis.len(), 1, "{hm}: {direction}");
+        assert_eq!(
+            matrix_rank(&[basis[0].clone(), axis], 3),
+            1,
+            "{hm}: {direction}"
+        );
+    } else {
+        assert_eq!(basis.len(), 2, "{hm}: {direction}");
+        for b in basis {
+            let dot: f64 = b.iter().zip(&axis).map(|(x, y)| x * y).sum();
+            assert!(dot.abs() < 1e-9, "{hm}: {direction}");
+        }
+    }
+}
+
+/// ITC Vol. D § 1.5.2.4 (p. 113): "Only 31 magnetic point groups allow ferromagnetism", those of
+/// Table 1.5.2.4. At a point fixed by the whole group the magnetic moment is allowed in those
+/// groups only, in every setting, with the printed direction found from the operations of that
+/// setting; a grey group, the group of a crystal without magnetic order, allows none.
+#[test]
+fn a_moment_at_a_point_fixed_by_the_whole_group_is_allowed_in_the_printed_groups_only() {
+    let table = Document::parse(&common::read(FERROMAGNETIC))
+        .tables()
+        .unwrap()
+        .remove(0);
+    let symbols = Symbols::new();
+    let printed: BTreeMap<MagneticPointGroup, (&str, &str)> = table
+        .rows
+        .iter()
+        .map(|r| (symbols.must(&r[2]).key(), (r[2].as_str(), r[3].as_str())))
+        .collect();
+    assert_eq!(printed.len(), 31);
+    for &group in MagneticPointGroup::ALL {
+        for &o in group.settings() {
+            let moment = moment_at_full_site_symmetry(o);
+            match printed.get(&group) {
+                Some(&(hm, direction)) => check_direction(o, hm, direction, &moment),
+                None => assert!(moment.is_empty(), "{o}"),
+            }
+        }
+    }
 }
 
 /// The tensors these tables are compared with: ITC Vol. D § 1.5.2.4 (`M_s`, an axial time-odd

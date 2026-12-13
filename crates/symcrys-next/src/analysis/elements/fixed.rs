@@ -25,7 +25,7 @@ use crate::math::exact::{self, BigFraction, Equation};
 use crate::math::normal_form::{hermite, nullspace, relations};
 use crate::math::wide::BigInt;
 use crate::math::{Matrix, Rational, Vector};
-use crate::op::{NonMagnetic, SymOp, TranslationPart};
+use crate::op::{NonMagnetic, SymOp, TimeReversal, TranslationPart};
 
 const OPERATION: &str = "fixed set of an operation";
 
@@ -547,9 +547,9 @@ impl<const N: usize> FixedSet<N> {
     /// # Errors
     ///
     /// [`Error::Overflow`](crate::Error::Overflow) where the lattice translation does not fit.
-    pub(crate) fn is_fixed_by<W: TranslationPart<N>>(
+    pub(crate) fn is_fixed_by<T: TimeReversal, W: TranslationPart<N>>(
         &self,
-        op: &SymOp<N, NonMagnetic, W>,
+        op: &SymOp<N, T, W>,
         lattice: &TranslationLattice<N>,
     ) -> Result<bool> {
         for d in self.directions() {

@@ -572,6 +572,41 @@ fn the_results_of_the_catalogue_are_written() {
     );
 }
 
+/// A magnetic Wyckoff position is written with the fields of a Wyckoff position, its operations
+/// those of the magnetic group, and its moments.
+#[test]
+fn the_wyckoff_positions_of_the_magnetic_point_groups_are_written_with_their_own_operations() {
+    for &group in MagneticPointGroup::ALL {
+        for setting in group.settings() {
+            for position in setting.wyckoff_positions() {
+                let json = serde_json::to_value(position).expect("written");
+                let fields: Vec<&str> = json
+                    .as_object()
+                    .expect("an object")
+                    .keys()
+                    .map(String::as_str)
+                    .collect();
+                assert_eq!(
+                    fields,
+                    [
+                        "coordinates",
+                        "letter",
+                        "moments",
+                        "multiplicity",
+                        "site_symmetry",
+                        "site_symmetry_operations"
+                    ]
+                );
+                assert_eq!(json["site_symmetry"], json!(position.site_symmetry()));
+                assert_eq!(
+                    json["site_symmetry_operations"],
+                    json!(position.site_symmetry_operations())
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn the_description_of_an_operation_of_space_is_written_with_its_intrinsic_translation_and_inversion_point()
  {

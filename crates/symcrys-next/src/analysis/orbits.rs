@@ -615,23 +615,14 @@ impl<K: CatalogueKey + Operations> Setting<K> {
         })
     }
 
-    /// The Wyckoff position of a point, under a point group without time reversal or a group with
+    /// The Wyckoff position of a point, under a point group, a magnetic point group or a group with
     /// translations: of an exact point the one whose orbit holds the fixed set of its site
     /// symmetry, decided exactly; of a point in floating point the one it lies on within the
     /// tolerance [`EPSILON`](crate::EPSILON), as
-    /// [`site_symmetry_with`](Self::site_symmetry_with) decides it. The faces of a point group are
+    /// [`site_symmetry_with`](Self::site_symmetry_with) decides it. Of a magnetic point group a
+    /// [`MagneticWyckoffPosition`](crate::MagneticWyckoffPosition), that of its family group F with
+    /// the site symmetry and the moments of the magnetic group. The faces of a point group are
     /// those of its crystal forms.
-    ///
-    /// The Wyckoff positions of a magnetic point group are not answered, so the call does not
-    /// compile:
-    ///
-    /// ```compile_fail
-    /// use symcrys_next::{Rational, Vector};
-    /// use symcrys_next::magnetic_point_groups::MagneticPointGroup;
-    ///
-    /// let s = "mmm".parse::<MagneticPointGroup>().unwrap().default_setting();
-    /// let _ = s.wyckoff_position(Vector::new([Rational::ZERO; 3]));
-    /// ```
     ///
     /// ```
     /// use symcrys_next::{Rational, Vector};
@@ -649,6 +640,13 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// assert_eq!((c.letter(), c.site_symmetry()), ('c', "m.m2"));
     /// let o = m3m.wyckoff_position(Vector::new([Rational::ZERO; 3]))?;
     /// assert_eq!((o.letter(), o.multiplicity()), ('o', 1));
+    ///
+    /// // In 4/mm'm' the fourfold axis 0,0,z keeps a moment along it.
+    /// use symcrys_next::magnetic_point_groups::MagneticPointGroup;
+    /// let s = "4/mm'm'".parse::<MagneticPointGroup>()?.default_setting();
+    /// let a = s.wyckoff_position(Vector::new([Rational::ZERO, Rational::ZERO, one]))?;
+    /// assert_eq!((a.letter(), a.site_symmetry()), ('a', "4m'm'"));
+    /// assert_eq!(a.moments()[0].basis(), [Box::from([0.0, 0.0, 1.0])]);
     /// # Ok::<(), symcrys_next::Error>(())
     /// ```
     ///
@@ -703,7 +701,8 @@ impl<K: CatalogueKey + Operations> Setting<K> {
         })
     }
 
-    /// The Wyckoff positions, positions of points ([`WyckoffPosition`](crate::WyckoffPosition)),
+    /// The Wyckoff positions, positions of points ([`WyckoffPosition`](crate::WyckoffPosition);
+    /// of a magnetic point group [`MagneticWyckoffPosition`](crate::MagneticWyckoffPosition)),
     /// the general position first, then by descending letter; each with its multiplicity,
     /// oriented site-symmetry symbol, coordinates (of a group with translations those of the
     /// (0,…,0)+ set) and the operations that fix its first coordinates. Computed from the
@@ -717,6 +716,10 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     ///   settings 2 and 3, monoclinic unique axis a) has the positions of the setting it is derived
     ///   from carried into its frame, each with the letter it has there. The first face of each is
     ///   that of its basic crystal form.
+    /// - **A magnetic point group:** those of its family group F, in their order, with the site
+    ///   symmetry of the magnetic group, its oriented symbol primed where an operation carries time
+    ///   reversal (`1'` appended for a grey site group), and the magnetic moment allowed at each
+    ///   coordinate ([`MagneticWyckoffPosition`](crate::MagneticWyckoffPosition)).
     /// - **A group with translations:** of a plane group as ITA 2016 Chapter 2.2 (pp. 176–192)
     ///   prints them under "Positions", of a frieze group as ITC Vol. E Part 2 (pp. 32–38) prints
     ///   them, of a line group the mirror points and the general position.

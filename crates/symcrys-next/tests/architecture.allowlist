@@ -241,11 +241,14 @@ fixed-dimension catalogue/line/cartesian.rs permanent the point groups of one di
     fn exact_basis_of(_: Setting<Self>) -> Basis<1> {
     fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianGroup<1, NonMagnetic>]>> {
 
-fixed-dimension catalogue/magnetic_point.rs permanent the magnetic point groups of three dimensions: their operations and group, the magnetic family of point groups of three dimensions, and the identification of their unitary subgroups among the crystal classes
+fixed-dimension catalogue/magnetic_point.rs permanent the magnetic point groups of three dimensions: their operations and group, the magnetic family of point groups of three dimensions, the identification of their unitary subgroups among the crystal classes, and the Wyckoff positions of their settings, kept with the family
     type Operation = PointOp<3, Magnetic>;
     type Identified = Identified<CrystalClass, 3>;
     point: PointSetting<3, Magnetic>,
     impl point_group::family::PointGroups<3> for Magnetic {
+    impl MagneticPoints<3> for MagneticPointGroup {
+    fn wyckoff_positions(setting: Setting<Self>) -> &'static [MagneticWyckoffPosition<3>] {
+    wyckoff: OnceLock<Box<[MagneticWyckoffPosition<3>]>>,
 
 fixed-dimension catalogue/magnetic_point.rs permanent the orientations of the lattices of three dimensions (ITA Tables 1.5.1.1, 1.5.4.4), data: the bases that turn the default of a black-and-white point group into its further settings
     let turns: Vec<Matrix<Rational, 3>> = match system {
