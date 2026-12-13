@@ -844,7 +844,9 @@ definition and of the groups that have it:
   magnetic groups with translations and no convention for their symbols. Its construction of
   F1′ and F(D) for a group F with translations, which tests check, gives the lattice translations
   and centrings of F their time reversal as generators of F and takes the group in the basis of F
-  modulo the lattice of its translations without time reversal, a sublattice of index 2 where D
-  has half the translations of F (`(1|1)'` an operation of `p_2a1`), as D. B. Litvin, _Magnetic
-  Space Groups_ (2007), Table 3 - 1D prints the magnetic line groups; its magnetic point group,
-  the image under (W, w, θ) ↦ (W, θ), is grey for such a group.
+  modulo the lattice of its translations without time reversal that are vectors of the lattice
+  of F: that lattice, or a sublattice of index 2 where a vector of it is an anti-translation
+  (`(1|1)'` an operation of `p_2a1`), as D. B. Litvin, _Magnetic Space Groups_ (2007), Table
+  3 - 1D prints the magnetic line groups; an anti-centring is an operation of the group modulo
+  the lattice of F. Its magnetic point group, the image under (W, w, θ) ↦ (W, θ), is grey for a
+  group with an anti-translation.

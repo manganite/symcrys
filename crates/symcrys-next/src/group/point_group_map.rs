@@ -11,7 +11,7 @@ use crate::op::{AffineOp, PointOp, TimeReversal};
 /// reach them, and for each operation the index of its image. Without time reversal the point
 /// group (ITA 2016 § 1.3.3, pp. 28–30); with it the magnetic point group, grey for a group with
 /// anti-translations (ITA 2016 § 3.6.2.1, p. 852).
-pub(crate) fn linear_parts<const N: usize, T: TimeReversal>(
+pub(crate) fn point_images<const N: usize, T: TimeReversal>(
     elements: &[AffineOp<N, T>],
 ) -> (Vec<PointOp<N, T>>, Vec<usize>) {
     let mut operations: Vec<PointOp<N, T>> = Vec::new();
@@ -69,7 +69,7 @@ impl<const N: usize> PointGroupMap<N> {
     /// The map of the operations of a group modulo its lattice: the distinct linear parts in the
     /// order in which the operations first reach them.
     pub(crate) fn of(elements: &[AffineOp<N>]) -> Self {
-        let (operations, correspondence) = linear_parts(elements);
+        let (operations, correspondence) = point_images(elements);
         Self {
             operations: operations.into(),
             correspondence: correspondence.into(),

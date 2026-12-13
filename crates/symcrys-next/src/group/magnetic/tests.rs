@@ -378,7 +378,7 @@ fn the_magnetic_line_groups_are_built_from_their_printed_generators() {
             .nth(1)
             .unwrap()
             .trim();
-        let (point, _) = crate::group::point_group_map::linear_parts(group.elements());
+        let (point, _) = crate::group::point_group_map::point_images(group.elements());
         let image: BTreeSet<(i64, bool)> = point
             .iter()
             .map(|p| (p.linear_part().rows()[0][0], p.has_time_reversal()))
@@ -419,12 +419,14 @@ fn line_groups_have_the_printed_magnetic_types() {
             let group =
                 with_translations(&family, &lattice, Member::BlackWhite(&reversed), 16).unwrap();
             let index = group.law().lattice().basis()[0].components()[0];
-            let (point, _) = crate::group::point_group_map::linear_parts(group.elements());
+            let (point, _) = crate::group::point_group_map::point_images(group.elements());
             let mut image: Vec<(i64, bool)> = point
                 .iter()
                 .map(|p| (p.linear_part().rows()[0][0], p.has_time_reversal()))
                 .collect();
             image.sort_unstable();
+            // The line groups have no centring, so that 1′ in the image with the lattice of F is
+            // time reversal itself.
             if image.contains(&(1, true)) && index == 1 {
                 // Time reversal itself is a product of the generators: F1′.
                 assert_eq!(group.order(), 2 * order, "{key:?} {reversed:?}: F1′");
@@ -438,4 +440,110 @@ fn line_groups_have_the_printed_magnetic_types() {
         types[2] += classes.len();
     }
     assert_eq!(types, printed("One-dimensional magnetic space groups"));
+}
+
+/// An operation of the plane, as F has it, its translation in halves.
+fn plane_operation(w: [[i64; 2]; 2], halves: [i64; 2]) -> AffineOp<2> {
+    AffineOp::new(
+        Matrix::new(w),
+        Vector::new(halves.map(|h| Rational::new(h, 2).unwrap())),
+        crate::op::NonMagnetic,
+    )
+    .unwrap()
+}
+
+/// The operations (W, w, θ) of a group of the plane, sorted.
+fn plane_elements(
+    group: &Group<AffineLaw<2, Magnetic>>,
+) -> Vec<([[i64; 2]; 2], [Rational; 2], bool)> {
+    let mut out: Vec<_> = group
+        .elements()
+        .iter()
+        .map(|e| {
+            (
+                *e.linear_part().rows(),
+                *e.translation_vector().components(),
+                e.has_time_reversal(),
+            )
+        })
+        .collect();
+    out.sort();
+    out
+}
+
+#[test]
+fn an_anti_centring_keeps_the_lattice_and_an_anti_translation_halves_it() {
+    let one = [[1, 0], [0, 1]];
+    let two = [[-1, 0], [0, -1]];
+    let m = [[-1, 0], [0, 1]];
+    let lattice = TranslationLattice::full();
+    let t10 = plane_operation(one, [2, 0]);
+    let t01 = plane_operation(one, [0, 2]);
+    let centring = plane_operation(one, [1, 1]);
+    let half = Rational::new(1, 2).unwrap();
+    let zero = Rational::ZERO;
+    // c2mm with the centring combined with time reversal: modulo ℤ² the operations (W|0) and
+    // (W|1/2,1/2)′ for the four W of 2mm, each W with and without time reversal.
+    let family = [
+        t10,
+        t01,
+        centring,
+        plane_operation(two, [0, 0]),
+        plane_operation(m, [0, 0]),
+    ];
+    let group = with_translations(
+        &family,
+        &lattice,
+        Member::BlackWhite(&[false, false, true, false, false]),
+        16,
+    )
+    .unwrap();
+    assert_eq!(group.law().lattice(), &lattice);
+    let mut expected: Vec<_> = [one, two, m, [[1, 0], [0, -1]]]
+        .into_iter()
+        .flat_map(|w| [(w, [zero, zero], false), (w, [half, half], true)])
+        .collect();
+    expected.sort();
+    assert_eq!(plane_elements(&group), expected);
+    let (point, _) = crate::group::point_group_map::point_images(group.elements());
+    assert_eq!(point.len(), 8, "the magnetic point group 2mm1′ is grey");
+    // p2 with t(1,0) combined with time reversal: the lattice spanned by (2,0) and (0,1), the
+    // operations (W|0) and (W|1,0)′ for W = 1, 2.
+    let family = [t10, t01, plane_operation(two, [0, 0])];
+    let group = with_translations(
+        &family,
+        &lattice,
+        Member::BlackWhite(&[true, false, false]),
+        16,
+    )
+    .unwrap();
+    let basis: Vec<[i64; 2]> = group
+        .law()
+        .lattice()
+        .basis()
+        .iter()
+        .map(|b| *b.components())
+        .collect();
+    assert_eq!(basis, [[2, 0], [0, 1]]);
+    let mut expected: Vec<_> = [one, two]
+        .into_iter()
+        .flat_map(|w| [(w, [zero, zero], false), (w, [Rational::ONE, zero], true)])
+        .collect();
+    expected.sort();
+    assert_eq!(plane_elements(&group), expected);
+}
+
+#[test]
+fn a_lattice_without_its_translations_among_the_generators_or_a_group_above_the_bound_is_refused() {
+    let lattice = TranslationLattice::full();
+    let reflection = line_operation(-1, 0);
+    assert!(matches!(
+        with_translations(&[reflection], &lattice, Member::White, 16),
+        Err(Error::InvalidInput { .. })
+    ));
+    let family = [line_operation(1, 1), reflection];
+    assert!(matches!(
+        with_translations(&family, &lattice, Member::Grey, 3),
+        Err(Error::OrderExceeded { bound: 3 })
+    ));
 }

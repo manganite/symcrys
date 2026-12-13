@@ -9,7 +9,7 @@
 use crate::error::{Error, Result};
 use crate::group::translations::TranslationLattice;
 use crate::group::{AffineLaw, Group};
-use crate::math::{Matrix, Vector};
+use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, Magnetic, NonMagnetic, SymOp, TranslationPart};
 
 /// A group of the magnetic superfamily of F, given by F and, for F(D), the time-reversal
@@ -27,7 +27,8 @@ pub(crate) enum Member<'a> {
 }
 
 impl Member<'_> {
-    /// The order of the group, that of F given: |F| for F and F(D), 2|F| for F1′.
+    /// The order of the group of a point group F, that of F given: |F| for F and F(D), 2|F| for
+    /// F1′.
     pub(crate) fn order(self, family: usize) -> usize {
         match self {
             Member::White | Member::BlackWhite(_) => family,
@@ -72,21 +73,25 @@ pub(crate) fn generators<const N: usize, W: TranslationPart<N>>(
 }
 
 /// The group `member` of the magnetic superfamily of a group F with translations, taken modulo
-/// the lattice of its translations without time reversal: for F, F1′ and an F(D) whose D has the
-/// translations of F their lattice L_F, for an F(D) whose D has half of them the sublattice L_D
-/// of index 2, the other translations of F then anti-translations (ITA 2016 § 3.6.2.1, p. 852).
-/// The generators of F are those of [`generators`], the lattice translations and centrings of F
-/// among them, each with its time reversal.
+/// the lattice of its translations without time reversal that are vectors of the lattice of F:
+/// that lattice itself, or a sublattice of index 2 of it where a vector of it is an
+/// anti-translation, combined with time reversal (ITA 2016 § 3.6.2.1, p. 852). An anti-centring
+/// is an operation of the group modulo the lattice of F. The generators of F are those of
+/// [`generators`], the basis vectors of `lattice` and the centrings of F among them, each with
+/// its time reversal; `bound` bounds the order of the group.
 ///
-/// Twice a translation of F is a translation without time reversal, so the group is first
-/// closed modulo 2L_F, where it is finite; its translations without time reversal that lie in
-/// L_F span L_D with 2L_F.
+/// Twice a vector of the lattice of F is a translation without time reversal, so the group is
+/// first closed modulo the lattice of the doubled vectors, where it is finite, with a bound
+/// 2ʳ times `bound` for a lattice of rank r (at most 2¹⁶ − 1); its translations without time
+/// reversal that are vectors of the lattice of F span with the doubled vectors the lattice of the
+/// group.
 ///
 /// # Errors
 ///
-/// [`Error::OrderExceeded`] where the group modulo 2L_F has more than `bound` operations;
-/// [`Error::Overflow`] where a value does not fit; [`Error::InvalidInput`] where the linear part
-/// of a generator does not keep the lattice.
+/// [`Error::InvalidInput`] where a basis vector of `lattice` is no translation of the group the
+/// generators give, or the linear part of a generator does not keep the lattice;
+/// [`Error::OrderExceeded`] where the group has more than `bound` operations; [`Error::Overflow`]
+/// where a value does not fit.
 // Not used outside the tests yet: no family with translations has magnetic groups.
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn with_translations<const N: usize>(
@@ -110,11 +115,33 @@ pub(crate) fn with_translations<const N: usize>(
             Ok(Vector::new(twice))
         })
         .collect::<Result<_>>()?;
+    let coarse_bound = bound
+        .checked_shl(u32::try_from(lattice.rank()).expect("a rank is at most 3"))
+        .unwrap_or(usize::MAX)
+        .min(usize::from(u16::MAX));
     let coarse = Group::from_generators(
         AffineLaw::new(TranslationLattice::new(&spanning)?),
         &generators,
-        bound,
-    )?;
+        coarse_bound,
+    )
+    .map_err(|e| match e {
+        Error::OrderExceeded { .. } => Error::OrderExceeded { bound },
+        other => other,
+    })?;
+    for b in lattice.basis() {
+        let b = coarse.law().lattice().reduce(&b.to_rational()?)?;
+        let held = coarse
+            .elements()
+            .iter()
+            .any(|e| *e.linear_part() == Matrix::identity() && e.translation_vector() == b);
+        if !held {
+            return Err(Error::InvalidInput {
+                operation: OPERATION,
+                reason: "a basis vector of the lattice is no translation of the group: pass the \
+                         lattice translations of F among its generators",
+            });
+        }
+    }
     for e in coarse.elements() {
         let t = e.translation_vector();
         if !e.has_time_reversal()
@@ -122,7 +149,7 @@ pub(crate) fn with_translations<const N: usize>(
             && lattice.contains(&t)?
         {
             // A vector of the lattice of F has integer components.
-            spanning.push(Vector::new(t.components().map(|x| x.numer())));
+            spanning.push(Vector::new(t.components().map(Rational::numer)));
         }
     }
     Group::from_generators(
