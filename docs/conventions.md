@@ -841,4 +841,12 @@ definition and of the groups that have it:
 - **Groups with translations.** ITA 2016 Ch. 3.6 gives the Opechowski–Guccione symbols, built on
   the family group F (§ 3.6.2.2.4, pp. 854–855), and compares the Belov–Neronova–Smirnova symbols,
   built on the unitary subgroup D for the groups of type IV (§ 3.6.4). The crate has no family of
-  magnetic groups with translations and no convention for their symbols.
+  magnetic groups with translations and no convention for their symbols. Its construction of
+  F1′ and F(D) for a group F with translations, which tests check, gives the lattice translations
+  and centrings of F their time reversal as generators of F and takes the group in the basis of F
+  modulo the lattice of its translations without time reversal that are vectors of the lattice
+  of F: that lattice, or a sublattice of index 2 where a vector of it is an anti-translation
+  (`(1|1)'` an operation of `p_2a1`), as D. B. Litvin, _Magnetic Space Groups_ (2007), Table
+  3 - 1D prints the magnetic line groups; an anti-centring is an operation of the group modulo
+  the lattice of F. Its magnetic point group, the image under (W, w, θ) ↦ (W, θ), is grey for a
+  group with an anti-translation.
