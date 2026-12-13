@@ -12,6 +12,8 @@ mod operation;
 mod orthogonal;
 mod sites;
 
+#[cfg(test)]
+pub(crate) use frame::cartesian_operations_in;
 pub(crate) use frame::{Basis, changed, hexagonal, orthonormal};
 pub use group::{CartesianGroup, CartesianIdentified};
 pub(crate) use operation::is_proper;

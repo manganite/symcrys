@@ -92,7 +92,8 @@ fn every_plane_point_group_of_the_catalogue_is_found_in_each_setting() {
 }
 
 #[test]
-fn a_mirror_along_a_diagonal_is_m_in_another_basis_and_in_no_conventional_cell() {
+fn a_reflection_that_interchanges_the_basis_vectors_is_m_in_another_basis_and_in_no_conventional_cell()
+ {
     let ops = [op([[0, 1], [1, 0]], [(0, 1), (0, 1)])];
     let group = AffineGroup::new(&ops).unwrap();
     let point = group.point_group().unwrap();

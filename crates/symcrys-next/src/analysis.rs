@@ -3,6 +3,7 @@
 //! operations that keep the metric of a cell.
 
 pub(crate) mod asymmetric_unit;
+pub(crate) mod bravais_group;
 pub(crate) mod classification;
 pub(crate) mod descriptions;
 pub(crate) mod distances;
@@ -11,7 +12,6 @@ pub(crate) mod forms;
 pub(crate) mod identification;
 pub(crate) mod nearest;
 pub(crate) mod orbits;
-pub(crate) mod residual;
 mod symmetry_elements;
 pub(crate) mod wyckoff;
 

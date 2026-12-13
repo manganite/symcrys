@@ -397,7 +397,7 @@ fn a_basis_of_fibonacci_shears_is_reduced_in_integers_without_growth() {
 }
 
 #[test]
-fn a_basis_is_refused_exactly_where_the_residual_operations_drop_an_operation() {
+fn a_basis_is_refused_exactly_where_an_operation_leaves_the_bravais_group() {
     // p4mm in a cell of edges 1 and 1 + 10⁻⁴: the fourfold rotation deviates by (1 + 10⁻⁴)² − 1.
     let p4mm = PlaneGroup::P4mm.default_setting();
     let lattice = Lattice::new(Matrix::new([[1.0, 0.0], [0.0, 1.0 + 1e-4]])).unwrap();
@@ -409,7 +409,9 @@ fn a_basis_is_refused_exactly_where_the_residual_operations_drop_an_operation() 
         .collect();
     for tolerance in [deviation * 0.999, deviation * 1.001, 1e-5, 1e-3] {
         let t = Tolerance::<Metric>::new(tolerance).unwrap();
-        let kept = lattice.residual_operations_with(&point_ops, t).unwrap();
+        let kept = lattice
+            .operations_in_bravais_group_with(&point_ops, t)
+            .unwrap();
         let options = WyckoffDistanceOptions::default()
             .basis(lattice)
             .tolerance(t);
@@ -617,7 +619,7 @@ fn frieze_cells_of_edges_near_either_end_of_the_range_give_finite_distances() {
 }
 
 #[test]
-fn a_frieze_basis_is_refused_exactly_where_the_residual_operations_drop_an_operation() {
+fn a_frieze_basis_is_refused_exactly_where_an_operation_leaves_the_bravais_group() {
     // In the basis a = (1, 0), b = (δ, 1) a reflection or glide reflection deviates by 2δ
     // (RᵀR − 1 has the entry −2δ). Tolerances on both sides of it, down to the least positive
     // double; the first operation refused is the first reflection.
@@ -646,7 +648,9 @@ fn a_frieze_basis_is_refused_exactly_where_the_residual_operations_drop_an_opera
                 0.5,
             ] {
                 let t = Tolerance::<Metric>::new(tolerance).unwrap();
-                let kept = lattice.residual_operations_with(&point_ops, t).unwrap();
+                let kept = lattice
+                    .operations_in_bravais_group_with(&point_ops, t)
+                    .unwrap();
                 let options = WyckoffDistanceOptions::default()
                     .basis(lattice)
                     .tolerance(t);

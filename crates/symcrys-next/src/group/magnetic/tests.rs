@@ -4,6 +4,7 @@
 //! that Litvin, _Magnetic Space Groups_ (2007), Table 3 - 1D prints.
 
 use super::*;
+use crate::catalogue::frieze::FriezeGroup;
 use crate::catalogue::line::LineGroup;
 use crate::catalogue::line::LinePointGroup;
 use crate::catalogue::plane::PlanePointGroup;
@@ -442,8 +443,8 @@ fn line_groups_have_the_printed_magnetic_types() {
     assert_eq!(types, printed("One-dimensional magnetic space groups"));
 }
 
-/// An operation of the plane, as F has it, its translation in halves.
-fn plane_operation(w: [[i64; 2]; 2], halves: [i64; 2]) -> AffineOp<2> {
+/// An operation of N-dimensional space, as F has it, its translation in halves.
+fn operation<const N: usize>(w: [[i64; N]; N], halves: [i64; N]) -> AffineOp<N> {
     AffineOp::new(
         Matrix::new(w),
         Vector::new(halves.map(|h| Rational::new(h, 2).unwrap())),
@@ -452,10 +453,10 @@ fn plane_operation(w: [[i64; 2]; 2], halves: [i64; 2]) -> AffineOp<2> {
     .unwrap()
 }
 
-/// The operations (W, w, θ) of a group of the plane, sorted.
-fn plane_elements(
-    group: &Group<AffineLaw<2, Magnetic>>,
-) -> Vec<([[i64; 2]; 2], [Rational; 2], bool)> {
+/// The operations (W, w, θ) of a group, sorted.
+fn elements<const N: usize>(
+    group: &Group<AffineLaw<N, Magnetic>>,
+) -> Vec<([[i64; N]; N], [Rational; N], bool)> {
     let mut out: Vec<_> = group
         .elements()
         .iter()
@@ -477,9 +478,9 @@ fn an_anti_centring_keeps_the_lattice_and_an_anti_translation_halves_it() {
     let two = [[-1, 0], [0, -1]];
     let m = [[-1, 0], [0, 1]];
     let lattice = TranslationLattice::full();
-    let t10 = plane_operation(one, [2, 0]);
-    let t01 = plane_operation(one, [0, 2]);
-    let centring = plane_operation(one, [1, 1]);
+    let t10 = operation(one, [2, 0]);
+    let t01 = operation(one, [0, 2]);
+    let centring = operation(one, [1, 1]);
     let half = Rational::new(1, 2).unwrap();
     let zero = Rational::ZERO;
     // c2mm with the centring combined with time reversal: modulo ℤ² the operations (W|0) and
@@ -488,8 +489,8 @@ fn an_anti_centring_keeps_the_lattice_and_an_anti_translation_halves_it() {
         t10,
         t01,
         centring,
-        plane_operation(two, [0, 0]),
-        plane_operation(m, [0, 0]),
+        operation(two, [0, 0]),
+        operation(m, [0, 0]),
     ];
     let group = with_translations(
         &family,
@@ -504,12 +505,12 @@ fn an_anti_centring_keeps_the_lattice_and_an_anti_translation_halves_it() {
         .flat_map(|w| [(w, [zero, zero], false), (w, [half, half], true)])
         .collect();
     expected.sort();
-    assert_eq!(plane_elements(&group), expected);
+    assert_eq!(elements(&group), expected);
     let (point, _) = crate::group::point_group_map::point_images(group.elements());
     assert_eq!(point.len(), 8, "the magnetic point group 2mm1′ is grey");
     // p2 with t(1,0) combined with time reversal: the lattice spanned by (2,0) and (0,1), the
     // operations (W|0) and (W|1,0)′ for W = 1, 2.
-    let family = [t10, t01, plane_operation(two, [0, 0])];
+    let family = [t10, t01, operation(two, [0, 0])];
     let group = with_translations(
         &family,
         &lattice,
@@ -530,7 +531,7 @@ fn an_anti_centring_keeps_the_lattice_and_an_anti_translation_halves_it() {
         .flat_map(|w| [(w, [zero, zero], false), (w, [Rational::ONE, zero], true)])
         .collect();
     expected.sort();
-    assert_eq!(plane_elements(&group), expected);
+    assert_eq!(elements(&group), expected);
 }
 
 #[test]
@@ -546,4 +547,187 @@ fn a_lattice_without_its_translations_among_the_generators_or_a_group_above_the_
         with_translations(&family, &lattice, Member::Grey, 3),
         Err(Error::OrderExceeded { bound: 3 })
     ));
+}
+
+/// The lattice of a group, by the vectors of its basis.
+fn basis<const N: usize>(group: &Group<AffineLaw<N, Magnetic>>) -> Vec<[i64; N]> {
+    group
+        .law()
+        .lattice()
+        .basis()
+        .iter()
+        .map(|b| *b.components())
+        .collect()
+}
+
+#[test]
+fn a_lattice_of_lower_rank_keeps_or_halves_its_one_vector() {
+    let lattice = FriezeGroup::lattice();
+    let one = [[1, 0], [0, 1]];
+    let m = [[1, 0], [0, -1]];
+    let zero = Rational::ZERO;
+    // p11m, its reflection x,−y in the line along a (ITC Vol. E, p. 35): with t(1,0) combined
+    // with time reversal the lattice of (2,0) and the operations (W|0) and (W|1,0)′; with the
+    // reflection combined with time reversal the lattice of F and (1|0), (m|0)′.
+    let family = [operation(one, [2, 0]), operation(m, [0, 0])];
+    let group =
+        with_translations(&family, &lattice, Member::BlackWhite(&[true, false]), 16).unwrap();
+    assert_eq!(basis(&group), [[2, 0]]);
+    let mut expected: Vec<_> = [one, m]
+        .into_iter()
+        .flat_map(|w| [(w, [zero, zero], false), (w, [Rational::ONE, zero], true)])
+        .collect();
+    expected.sort();
+    assert_eq!(elements(&group), expected);
+    let group =
+        with_translations(&family, &lattice, Member::BlackWhite(&[false, true]), 16).unwrap();
+    assert_eq!(group.law().lattice(), &lattice);
+    let mut expected = [(one, [zero, zero], false), (m, [zero, zero], true)];
+    expected.sort();
+    assert_eq!(elements(&group), expected);
+}
+
+/// The operations (W, θ) of a group, each with its intrinsic translation v/k, (W, w)ᵏ = (I, v)
+/// for k the order of W, modulo the lattice of the group; sorted. A shift p of the origin keeps
+/// v, (I − Wᵏ)p = 0, and a vector of the lattice added to w changes v/k by its projection onto
+/// the vectors W fixes, which for the operations of a frieze group is a vector of the lattice.
+/// Unlike the magnetic point group, it tells apart groups with an anti-translation.
+fn intrinsic<const N: usize>(
+    group: &Group<AffineLaw<N, Magnetic>>,
+) -> Vec<([[i64; N]; N], bool, [Rational; N])> {
+    let mut out: Vec<_> = group
+        .elements()
+        .iter()
+        .map(|e| {
+            let (mut power, mut k) = (*e, 1);
+            while *power.linear_part() != Matrix::identity() {
+                power = power.compose(e).unwrap();
+                k += 1;
+            }
+            let k = Rational::integer(k).unwrap();
+            let v = Vector::new(
+                power
+                    .translation_vector()
+                    .components()
+                    .map(|x| x.checked_div(k).unwrap()),
+            );
+            let v = group.law().lattice().reduce(&v).unwrap();
+            (
+                *e.linear_part().rows(),
+                e.has_time_reversal(),
+                *v.components(),
+            )
+        })
+        .collect();
+    out.sort();
+    out
+}
+
+/// The frieze groups have as many magnetic types as ITA prints (Table 3.6.2.1, p. 853): one F
+/// and one F1′ each, and the groups F(D) of all time-reversal assignments of the translation and
+/// the generators of F, counted by the lattice of the group and by its operations (W, θ) with
+/// their intrinsic translations. An equivalence of two groups maps a onto ±a, and its matrix is
+/// diagonal where the groups hold a reflection, so that it keeps each W (diagonal, or ±I, which
+/// commutes with every matrix) and each intrinsic translation, a multiple of a, modulo the
+/// lattice: the count can only merge types, and that it meets the printed number shows that it
+/// merges none.
+#[test]
+fn frieze_groups_have_the_printed_magnetic_types() {
+    let lattice = FriezeGroup::lattice();
+    let mut types = [0; 3];
+    for &key in FriezeGroup::ALL {
+        let setting: Setting<FriezeGroup> = key.default_setting();
+        let mut family: Vec<AffineOp<2>> = vec![operation([[1, 0], [0, 1]], [2, 0])];
+        family.extend_from_slice(setting.generators());
+        let order = setting.operations().len();
+        let white = with_translations(&family, &lattice, Member::White, 16).unwrap();
+        assert_eq!(white.order(), order, "{key:?}: F");
+        assert_eq!(white.law().lattice(), &lattice, "{key:?}: F");
+        types[0] += 1;
+        let grey = with_translations(&family, &lattice, Member::Grey, 16).unwrap();
+        assert_eq!(grey.order(), 2 * order, "{key:?}: F1′");
+        types[1] += 1;
+        let mut classes = BTreeSet::new();
+        for flags in 1_u32..(1 << family.len()) {
+            let reversed: Vec<bool> = (0..family.len()).map(|i| flags >> i & 1 == 1).collect();
+            let group =
+                with_translations(&family, &lattice, Member::BlackWhite(&reversed), 16).unwrap();
+            let index = basis(&group)[0][0];
+            // The frieze groups have no centring, so that 1′ with the lattice of F is time
+            // reversal itself: F1′.
+            if index == 1
+                && group
+                    .elements()
+                    .iter()
+                    .any(|e| *e.linear_part() == Matrix::identity() && e.has_time_reversal())
+            {
+                assert_eq!(group.order(), 2 * order, "{key:?} {reversed:?}: F1′");
+                continue;
+            }
+            // D has index 2: the order of F with the lattice of F, twice it with L_D.
+            let expected = if index == 2 { 2 * order } else { order };
+            assert_eq!(group.order(), expected, "{key:?} {reversed:?}");
+            classes.insert((index, intrinsic(&group)));
+        }
+        types[2] += classes.len();
+    }
+    assert_eq!(types, printed("Magnetic frieze groups"));
+}
+
+#[test]
+fn a_lattice_of_space_keeps_an_anti_centring_and_halves_at_an_anti_translation() {
+    let lattice = TranslationLattice::full();
+    let one = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    let inversion = [[-1, 0, 0], [0, -1, 0], [0, 0, -1]];
+    let zero = Rational::ZERO;
+    let half = Rational::new(1, 2).unwrap();
+    let translations = [
+        operation(one, [2, 0, 0]),
+        operation(one, [0, 2, 0]),
+        operation(one, [0, 0, 2]),
+    ];
+    // I-1 with the body centring combined with time reversal: modulo ℤ³ the operations (W|0) and
+    // (W|1/2,1/2,1/2)′ for W = 1, −1; its magnetic point group −11′ is grey.
+    let mut family = translations.to_vec();
+    family.push(operation(one, [1, 1, 1]));
+    family.push(operation(inversion, [0, 0, 0]));
+    let group = with_translations(
+        &family,
+        &lattice,
+        Member::BlackWhite(&[false, false, false, true, false]),
+        16,
+    )
+    .unwrap();
+    assert_eq!(group.law().lattice(), &lattice);
+    let mut expected: Vec<_> = [one, inversion]
+        .into_iter()
+        .flat_map(|w| [(w, [zero; 3], false), (w, [half; 3], true)])
+        .collect();
+    expected.sort();
+    assert_eq!(elements(&group), expected);
+    let (point, _) = crate::group::point_group_map::point_images(group.elements());
+    assert_eq!(point.len(), 4, "the magnetic point group −11′ is grey");
+    // P-1 with t(0,0,1) combined with time reversal: the lattice of (1,0,0), (0,1,0) and (0,0,2),
+    // the operations (W|0) and (W|0,0,1)′.
+    let mut family = translations.to_vec();
+    family.push(operation(inversion, [0, 0, 0]));
+    let group = with_translations(
+        &family,
+        &lattice,
+        Member::BlackWhite(&[false, false, true, false]),
+        16,
+    )
+    .unwrap();
+    assert_eq!(basis(&group), [[1, 0, 0], [0, 1, 0], [0, 0, 2]]);
+    let mut expected: Vec<_> = [one, inversion]
+        .into_iter()
+        .flat_map(|w| {
+            [
+                (w, [zero; 3], false),
+                (w, [zero, zero, Rational::ONE], true),
+            ]
+        })
+        .collect();
+    expected.sort();
+    assert_eq!(elements(&group), expected);
 }

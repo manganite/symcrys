@@ -383,9 +383,9 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
         )?
         .ok_or(Error::InvalidInput {
             operation: TRANSFORMED,
-            reason: "in the new basis the linear part has entries that are no integers: P is no \
-                     change between bases of a lattice that the operation maps onto itself; pass \
-                     such a P",
+            reason: "in the new basis the linear part has entries that are no integers, so that \
+                     the operation does not keep the lattice of the new basis vectors; pass a P \
+                     for which P⁻¹WP is an integer matrix",
         })
     }
 }

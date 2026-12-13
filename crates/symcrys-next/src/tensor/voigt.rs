@@ -99,8 +99,8 @@ fn check_factors(pairs: &[usize], factors: &[VoigtFactor]) -> Result<()> {
     } else {
         Err(Error::InvalidInput {
             operation: "Voigt's notation",
-            reason: "the factors are not one per contracted index pair: pass one for rank 2 and \
-                     3, two for rank 4",
+            reason: "Voigt's notation contracts one pair of indices at rank 2 and 3 and two at \
+                     rank 4, and each pair needs a factor: pass one for rank 2 and 3, two for rank 4",
         })
     }
 }

@@ -1,5 +1,6 @@
-//! The operations of a list that keep the metric of a cell: W with `WᵀGW = G` within a
-//! tolerance, decided exactly for the numbers of the basis given.
+//! The operations of a list in the Bravais group of a lattice, `Aut(L) = {W ∈ GL(ℤ) | WᵀGW = G}`
+//! (ITA 2016 § 1.3.4.3, pp. 34–35): W with `WᵀGW = G` within a tolerance, decided exactly for the
+//! numbers of the basis given.
 //!
 //! The deviation is measured in the Cartesian frame, the largest entry of `|RᵀR − 1|` for
 //! `R = B·W·B⁻¹`, so that neither the unit of the lengths nor the basis of the cell matters
@@ -149,23 +150,24 @@ impl<const N: usize> ExactMetric<N> {
 }
 
 impl<const N: usize> Lattice<N> {
-    /// The indices of the operations of a list that keep the metric of the cell within
-    /// [`EPSILON`](crate::EPSILON), as [`residual_operations_with`](Self::residual_operations_with)
-    /// decides it.
+    /// The indices of the operations of a list in the Bravais group of the lattice, within
+    /// [`EPSILON`](crate::EPSILON), as
+    /// [`operations_in_bravais_group_with`](Self::operations_in_bravais_group_with) decides it.
     ///
     /// # Errors
     ///
-    /// As [`residual_operations_with`](Self::residual_operations_with).
-    pub fn residual_operations<T: TimeReversal>(
+    /// As [`operations_in_bravais_group_with`](Self::operations_in_bravais_group_with).
+    pub fn operations_in_bravais_group<T: TimeReversal>(
         &self,
         operations: &[PointOp<N, T>],
     ) -> Result<Vec<usize>> {
-        crate::error::named("Lattice::residual_operations", || {
-            self.residual_operations_with(operations, Tolerance::default())
+        crate::error::named("Lattice::operations_in_bravais_group", || {
+            self.operations_in_bravais_group_with(operations, Tolerance::default())
         })
     }
 
-    /// The indices of the operations of a list that keep the metric of the cell within a
+    /// The indices of the operations of a list in the Bravais group of the lattice spanned by the
+    /// basis, `Aut(L) = {W ∈ GL(ℤ) | WᵀGW = G}` (ITA 2016 § 1.3.4.3, pp. 34–35), within a
     /// tolerance, ascending: W with `WᵀGW = G`, the largest entry of `|RᵀR − 1|` for
     /// `R = B·W·B⁻¹` below the tolerance (`docs/conventions.md`, "Metric of a cell"). Decided
     /// exactly for the numbers of the basis given, so that the answer depends neither on the unit
@@ -178,12 +180,12 @@ impl<const N: usize> Lattice<N> {
     ///
     /// [`Error::NotClosed`] where the product of two kept operations stands in the list and is
     /// dropped: the tolerance is not transitive, and it lies between two distortions of the cell.
-    pub fn residual_operations_with<T: TimeReversal>(
+    pub fn operations_in_bravais_group_with<T: TimeReversal>(
         &self,
         operations: &[PointOp<N, T>],
         tolerance: Tolerance<Metric>,
     ) -> Result<Vec<usize>> {
-        crate::error::named("Lattice::residual_operations_with", || {
+        crate::error::named("Lattice::operations_in_bravais_group_with", || {
             let mut first: HashMap<&PointOp<N, T>, usize> = HashMap::new();
             let class_of: Vec<usize> = operations
                 .iter()

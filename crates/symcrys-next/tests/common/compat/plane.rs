@@ -66,7 +66,7 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
         "describeOperationsOf" => describe_operations_of(a(0)),
         "pointGroupOf" | "planeGroupOf" => identify(name, a(0)),
         "siteSymmetryOf" | "orbitOf" => site_of(name, a(0), a(1), a(2)),
-        "residualOperationsOf" => residual_operations(a(0), a(1), a(2)),
+        "residualOperationsOf" => operations_in_bravais_group(a(0), a(1), a(2)),
         // The lattice.
         "cellRestrictions" => cell_restrictions(a(0)),
         "latticeFromParameters" => lattice_from_parameters(a(0)),
@@ -797,7 +797,7 @@ impl<D> HasOperations for OrbitEntry<D> {
 }
 
 /// The operations a lattice keeps: the indices the crate gives, and the caller's records at them.
-fn residual_operations(ops: &Value, b: &Value, options: &Value) -> Reply {
+fn operations_in_bravais_group(ops: &Value, b: &Value, options: &Value) -> Reply {
     let t: Tolerance<Metric> = tolerance(options)?;
     let lattice = basis(b)?;
     let Value::Array(records) = ops else {
@@ -813,7 +813,7 @@ fn residual_operations(ops: &Value, b: &Value, options: &Value) -> Reply {
             Ok(PointOp::new(Matrix::new(w), (), NonMagnetic)?)
         })
         .collect::<Result<Vec<PointOp<2>>, Answer>>()?;
-    let indices = lattice.residual_operations_with(&operations, t)?;
+    let indices = lattice.operations_in_bravais_group_with(&operations, t)?;
     Ok(json!({
         "operations": indices.iter().map(|&i| records[i].clone()).collect::<Vec<_>>(),
         "indices": indices,

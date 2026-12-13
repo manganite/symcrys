@@ -8,7 +8,7 @@
 use crate::analysis::elements::fixed::{Flat, Order};
 use crate::catalogue::affine_group::family::SpaceGroups;
 use crate::catalogue::point_group::family::PointGroups;
-use crate::catalogue::point_group::{same_set, signature, with_signature};
+use crate::catalogue::point_group::{setting_in, signature, with_signature};
 use crate::catalogue::sealed::Operations;
 use crate::catalogue::{AffineGroupKey, CatalogueKey, PointGroupKey, Setting};
 use crate::error::{ConventionalDefect, Error, Result};
@@ -95,7 +95,8 @@ impl<K: PointGroupKey, const N: usize> Identified<K, N> {
     }
 
     /// The setting whose matrices the matrices identified are; none for matrices that are those
-    /// of the group in another basis of the lattice (a mirror along a diagonal of the cell).
+    /// of the group in another basis of the lattice (a reflection that interchanges the two basis
+    /// vectors of the plane).
     #[must_use]
     pub fn setting(&self) -> Option<Setting<K>> {
         self.setting
@@ -231,10 +232,7 @@ where
     )?;
     let change = CoordinateChange::from_linear(q.inverse()?)?;
     let matrices: Vec<Matrix<i64, N>> = linear.iter().map(|op| *op.linear_part()).collect();
-    let setting = Operations::settings_of(key)
-        .iter()
-        .copied()
-        .find(|&s| same_set(s.operations().iter().map(PointOp::linear_part), &matrices));
+    let setting = setting_in(key, &matrices);
     Ok(Identified {
         key,
         setting,

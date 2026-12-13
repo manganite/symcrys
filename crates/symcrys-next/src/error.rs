@@ -321,7 +321,7 @@ pub enum ConventionalDefect {
         index: usize,
     },
     /// Linear parts that no change of basis tried carries from those of a group of the point
-    /// group: in the plane a mirror along a diagonal of the cell.
+    /// group, as in the plane a reflection that interchanges the two basis vectors.
     LinearParts,
 }
 
@@ -337,7 +337,7 @@ impl fmt::Display for ConventionalDefect {
             ),
             Self::LinearParts => f.write_str(
                 "no change of basis tried carries the linear parts of a group of the point group \
-                 onto them (in the plane: a mirror along a diagonal of the cell)",
+                 onto them (as in the plane a reflection that interchanges the two basis vectors)",
             ),
         }
     }
@@ -904,8 +904,8 @@ mod tests {
                 "the operations are in a basis of their lattice that no change of basis tried \
                  reaches from a conventional cell, so that no group of the catalogue is found: no \
                  change of basis tried carries the linear parts of a group of the point group onto \
-                 them (in the plane: a mirror along a diagonal of the cell); pass them in the \
-                 basis of a conventional cell",
+                 them (as in the plane a reflection that interchanges the two basis vectors); pass \
+                 them in the basis of a conventional cell",
             ),
             (
                 Error::FormUnresolved {
