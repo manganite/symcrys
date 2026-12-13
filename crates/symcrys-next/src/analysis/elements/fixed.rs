@@ -925,8 +925,8 @@ fn overflow() -> crate::Error {
 /// # Errors
 ///
 /// [`Error::Overflow`](crate::Error::Overflow) where a description does not fit.
-pub(crate) fn coset_descriptions<const N: usize, W: TranslationPart<N>>(
-    ops: &[SymOp<N, NonMagnetic, W>],
+pub(crate) fn coset_descriptions<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
+    ops: &[SymOp<N, T, W>],
     lattice: &TranslationLattice<N>,
 ) -> Result<Vec<(usize, AffineOperationDescription<N>)>> {
     let mut out = Vec::new();

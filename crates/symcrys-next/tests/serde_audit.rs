@@ -575,6 +575,27 @@ fn the_results_of_the_catalogue_are_written() {
 /// A magnetic Wyckoff position is written with the fields of a Wyckoff position, its operations
 /// those of the magnetic group, and its moments.
 #[test]
+fn the_symmetry_elements_of_magnetic_point_groups_are_written_with_their_time_reversal() {
+    for &group in MagneticPointGroup::ALL {
+        for setting in group.settings() {
+            let elements = round_trip(&setting.symmetry_elements().to_vec());
+            let written: Vec<Option<bool>> = elements
+                .as_array()
+                .expect("a list")
+                .iter()
+                .map(|e| e["has_time_reversal"].as_bool())
+                .collect();
+            let held: Vec<Option<bool>> = setting
+                .symmetry_elements()
+                .iter()
+                .map(|e| Some(e.has_time_reversal))
+                .collect();
+            assert_eq!(written, held, "{setting}");
+        }
+    }
+}
+
+#[test]
 fn the_wyckoff_positions_of_the_magnetic_point_groups_are_written_with_their_own_operations() {
     for &group in MagneticPointGroup::ALL {
         for setting in group.settings() {
