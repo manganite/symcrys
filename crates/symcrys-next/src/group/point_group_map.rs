@@ -4,7 +4,35 @@
 //! the operations of the point group and the cosets of the translations (ITA 2016 § 1.3.3,
 //! pp. 28–30).
 
-use crate::op::{AffineOp, NonMagnetic, PointOp};
+use crate::op::{AffineOp, PointOp, TimeReversal};
+
+/// The image of the operations of a group modulo its lattice under (W, w, θ) ↦ (W, θ): the
+/// distinct linear parts with their time reversal, in the order in which the operations first
+/// reach them, and for each operation the index of its image. Without time reversal the point
+/// group (ITA 2016 § 1.3.3, pp. 28–30); with it the magnetic point group, grey for a group with
+/// anti-translations (ITA 2016 § 3.6.2.1, p. 852).
+pub(crate) fn linear_parts<const N: usize, T: TimeReversal>(
+    elements: &[AffineOp<N, T>],
+) -> (Vec<PointOp<N, T>>, Vec<usize>) {
+    let mut operations: Vec<PointOp<N, T>> = Vec::new();
+    let correspondence = elements
+        .iter()
+        .map(|op| {
+            let w = op.linear_part();
+            operations
+                .iter()
+                .position(|p| p.linear_part() == w && p.time_reversal() == op.time_reversal())
+                .unwrap_or_else(|| {
+                    operations.push(
+                        PointOp::new(*w, (), op.time_reversal())
+                            .expect("an element of a group has a unimodular linear part"),
+                    );
+                    operations.len() - 1
+                })
+        })
+        .collect();
+    (operations, correspondence)
+}
 
 /// The point group of a group with translations and the map onto it, (W, w) ↦ W: the operations
 /// of the point group, the matrices W in the basis of the group, and for each operation of the
@@ -41,26 +69,10 @@ impl<const N: usize> PointGroupMap<N> {
     /// The map of the operations of a group modulo its lattice: the distinct linear parts in the
     /// order in which the operations first reach them.
     pub(crate) fn of(elements: &[AffineOp<N>]) -> Self {
-        let mut operations: Vec<PointOp<N>> = Vec::new();
-        let correspondence = elements
-            .iter()
-            .map(|op| {
-                let w = op.linear_part();
-                operations
-                    .iter()
-                    .position(|p| p.linear_part() == w)
-                    .unwrap_or_else(|| {
-                        operations.push(
-                            PointOp::new(*w, (), NonMagnetic)
-                                .expect("an element of a group has a unimodular linear part"),
-                        );
-                        operations.len() - 1
-                    })
-            })
-            .collect();
+        let (operations, correspondence) = linear_parts(elements);
         Self {
             operations: operations.into(),
-            correspondence,
+            correspondence: correspondence.into(),
         }
     }
 

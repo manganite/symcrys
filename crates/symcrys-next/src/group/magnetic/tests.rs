@@ -1,14 +1,17 @@
 //! The construction gives the magnetic superfamilies of the point groups of one, two and three
-//! dimensions with the numbers of types that ITA 2016 Table 3.6.2.1 (p. 853) prints.
+//! dimensions and of the line groups with the numbers of types that ITA 2016 Table 3.6.2.1
+//! (p. 853) prints, and the magnetic line groups with the operations and the magnetic point groups
+//! that Litvin, _Magnetic Space Groups_ (2007), Table 3 - 1D prints.
 
 use super::*;
-use crate::catalogue::Setting;
+use crate::catalogue::line::LineGroup;
 use crate::catalogue::line::LinePointGroup;
 use crate::catalogue::plane::PlanePointGroup;
 use crate::catalogue::point::CrystalClass;
 use crate::catalogue::point_group::PointGroupKey;
+use crate::catalogue::{CatalogueKey, Setting};
 use crate::group::{Group, PointLaw};
-use crate::math::Matrix;
+use crate::math::{Matrix, Rational};
 use crate::op::PointOp;
 use std::collections::BTreeSet;
 
@@ -202,4 +205,237 @@ fn the_reflection_of_the_line_gives_its_superfamily() {
 fn an_assignment_of_the_wrong_length_is_a_fault_of_the_data() {
     let reflection = [PointOp::<1>::new(Matrix::new([[-1]]), (), crate::op::NonMagnetic).unwrap()];
     let _ = generators(&reflection, Member::BlackWhite(&[true, false]));
+}
+
+/// The magnetic line groups as Litvin, _Magnetic Space Groups_ (2007), Table 3 - 1D prints them
+/// (pages "TABLE 3 - 1D -2", "-3", "-5", "-6", "-7").
+const LINE_GROUPS: &str = include_str!(
+    "../../../../../references/litvin/magnetic-space-groups-2007-magnetic-line-groups.md"
+);
+
+/// An operation (W|w) of the line with its time reversal.
+type LineOperation = (i64, Rational, bool);
+
+/// An operation as printed, `(1|0)`, `(m|1)'`.
+fn printed_operation(text: &str) -> LineOperation {
+    let reversed = text.ends_with('\'');
+    let inner = text
+        .trim_end_matches('\'')
+        .strip_prefix('(')
+        .and_then(|t| t.strip_suffix(')'))
+        .expect("an operation is (W|w)");
+    let (linear, translation) = inner.split_once('|').expect("W|w");
+    let w = match linear {
+        "1" => 1,
+        "m" => -1,
+        other => panic!("no operation {other} of the line"),
+    };
+    (
+        w,
+        Rational::integer(translation.parse().unwrap()).unwrap(),
+        reversed,
+    )
+}
+
+/// The operations (W, θ) of a magnetic point group of the line by its printed symbol: `1`, `m`,
+/// a prime on `m`, `1'` appended for a grey group.
+fn printed_point_group(symbol: &str) -> BTreeSet<(i64, bool)> {
+    let (symbol, grey) = match symbol.strip_suffix("1'") {
+        Some(rest) if !rest.is_empty() => (rest, true),
+        _ if symbol == "1'" => ("1", true),
+        _ => (symbol, false),
+    };
+    let mut out = BTreeSet::from([(1, false)]);
+    match symbol {
+        "1" => {}
+        "m" => {
+            out.insert((-1, false));
+        }
+        "m'" => {
+            out.insert((-1, true));
+        }
+        other => panic!("no point group {other} of the line"),
+    }
+    if grey {
+        out = out
+            .into_iter()
+            .flat_map(|(w, _)| [(w, false), (w, true)])
+            .collect();
+    }
+    out
+}
+
+/// An operation of the line, as F has it.
+fn line_operation(w: i64, t: i64) -> AffineOp<1> {
+    AffineOp::new(
+        Matrix::new([[w]]),
+        Vector::new([Rational::integer(t).unwrap()]),
+        crate::op::NonMagnetic,
+    )
+    .unwrap()
+}
+
+/// The group built from the printed generators: `t(1)` the translation of F, a prime for time
+/// reversal; `(k)` the operation No. k of the first set of the group, with its time reversal
+/// (`(2)` of `pm'` is (m|0)′); `1'` time reversal itself, of the grey group.
+fn built_from(generators: &str, first_set: &[LineOperation]) -> Group<AffineLaw<1, Magnetic>> {
+    let mut family = Vec::new();
+    let mut reversed = Vec::new();
+    let mut grey = false;
+    for g in generators.split("; ").map(str::trim) {
+        if g == "1'" {
+            grey = true;
+            continue;
+        }
+        if let Some(k) = g.strip_prefix('(').and_then(|k| k.strip_suffix(')')) {
+            let (w, t, primed) = first_set[k.parse::<usize>().unwrap() - 1];
+            if w == 1 && t.is_zero() {
+                continue;
+            }
+            family.push(line_operation(w, t.numer()));
+            reversed.push(primed);
+        } else {
+            let primed = g.ends_with('\'');
+            assert_eq!(g.trim_end_matches('\''), "t(1)", "a generator");
+            family.push(line_operation(1, 1));
+            reversed.push(primed);
+        }
+    }
+    let member = if grey {
+        Member::Grey
+    } else {
+        Member::BlackWhite(&reversed)
+    };
+    with_translations(&family, &TranslationLattice::full(), member, 16).unwrap()
+}
+
+#[test]
+fn the_magnetic_line_groups_are_built_from_their_printed_generators() {
+    let sections: Vec<&str> = LINE_GROUPS.split("\n## ").skip(1).collect();
+    assert_eq!(
+        sections.len(),
+        5,
+        "the five groups F1′ and F(D) are printed"
+    );
+    for section in sections {
+        let field = |name: &str| {
+            section
+                .lines()
+                .find_map(|l| l.strip_prefix(name))
+                .unwrap_or_else(|| panic!("{name} in {section}"))
+        };
+        let heading = section.lines().next().unwrap();
+        // The operations as printed, by set, the first set first.
+        let mut rows: Vec<(String, LineOperation)> = Vec::new();
+        for line in section.lines().filter(|l| l.starts_with("| ")) {
+            // The escaped bar of (W\|w) is no border of a cell.
+            let row = line.replace("\\|", "/");
+            let cells: Vec<&str> = row.split('|').map(str::trim).collect();
+            if let [_, set, _, _, op, _] = cells[..]
+                && (op.starts_with("(1/") || op.starts_with("(m/"))
+            {
+                rows.push((set.to_owned(), printed_operation(&op.replace('/', "|"))));
+            }
+        }
+        let first = rows[0].0.clone();
+        let first_set: Vec<LineOperation> = rows
+            .iter()
+            .filter(|(set, _)| *set == first)
+            .map(|(_, op)| *op)
+            .collect();
+        let group = built_from(field("Generators selected: "), &first_set);
+        let lattice = group.law().lattice();
+        let mut printed: Vec<LineOperation> = rows
+            .iter()
+            .map(|&(_, (w, t, reversed))| {
+                (w, lattice.reduce(&Vector::new([t])).unwrap()[0], reversed)
+            })
+            .collect();
+        printed.sort();
+        let mut built: Vec<LineOperation> = group
+            .elements()
+            .iter()
+            .map(|e| {
+                (
+                    e.linear_part().rows()[0][0],
+                    e.translation_vector()[0],
+                    e.has_time_reversal(),
+                )
+            })
+            .collect();
+        built.sort();
+        assert_eq!(built, printed, "{heading}");
+        // An anti-translation halves the lattice of the translations without time reversal.
+        let anti = section.contains("| (1)' + |");
+        assert_eq!(
+            lattice.basis()[0].components()[0],
+            if anti { 2 } else { 1 },
+            "{heading}"
+        );
+        // The magnetic point group, (W, w, θ) ↦ (W, θ), as the headline prints it.
+        let symbol = field("Headline: ")
+            .split("| point group ")
+            .nth(1)
+            .unwrap()
+            .trim();
+        let (point, _) = crate::group::point_group_map::linear_parts(group.elements());
+        let image: BTreeSet<(i64, bool)> = point
+            .iter()
+            .map(|p| (p.linear_part().rows()[0][0], p.has_time_reversal()))
+            .collect();
+        assert_eq!(
+            image.len(),
+            point.len(),
+            "{heading}: the images are distinct"
+        );
+        assert_eq!(image, printed_point_group(symbol), "{heading}");
+    }
+}
+
+/// The numbers of types of the magnetic line groups, F, F1′ and F(D), from the two line groups:
+/// their generators with the translation t(1) of their lattice, each assignment of time reversal
+/// closed. An F(D) is told apart by the index of the lattice of its translations without time
+/// reversal and by its magnetic point group, which an equivalence of groups keeps, so that the
+/// count can only merge types; that it meets the printed number shows that it merges none.
+#[test]
+fn line_groups_have_the_printed_magnetic_types() {
+    let lattice = TranslationLattice::full();
+    let mut types = [0; 3];
+    for &key in LineGroup::ALL {
+        let setting: Setting<LineGroup> = key.default_setting();
+        let mut family: Vec<AffineOp<1>> = vec![line_operation(1, 1)];
+        family.extend_from_slice(setting.generators());
+        let order = setting.operations().len();
+        let white = with_translations(&family, &lattice, Member::White, 16).unwrap();
+        assert_eq!(white.order(), order, "{key:?}: F");
+        assert_eq!(white.law().lattice(), &lattice, "{key:?}: F");
+        types[0] += 1;
+        let grey = with_translations(&family, &lattice, Member::Grey, 16).unwrap();
+        assert_eq!(grey.order(), 2 * order, "{key:?}: F1′");
+        types[1] += 1;
+        let mut classes = BTreeSet::new();
+        for flags in 1_u32..(1 << family.len()) {
+            let reversed: Vec<bool> = (0..family.len()).map(|i| flags >> i & 1 == 1).collect();
+            let group =
+                with_translations(&family, &lattice, Member::BlackWhite(&reversed), 16).unwrap();
+            let index = group.law().lattice().basis()[0].components()[0];
+            let (point, _) = crate::group::point_group_map::linear_parts(group.elements());
+            let mut image: Vec<(i64, bool)> = point
+                .iter()
+                .map(|p| (p.linear_part().rows()[0][0], p.has_time_reversal()))
+                .collect();
+            image.sort_unstable();
+            if image.contains(&(1, true)) && index == 1 {
+                // Time reversal itself is a product of the generators: F1′.
+                assert_eq!(group.order(), 2 * order, "{key:?} {reversed:?}: F1′");
+                continue;
+            }
+            // D has index 2: the order of F with the lattice of F, twice it with L_D.
+            let expected = if index == 2 { 2 * order } else { order };
+            assert_eq!(group.order(), expected, "{key:?} {reversed:?}");
+            classes.insert((index, image));
+        }
+        types[2] += classes.len();
+    }
+    assert_eq!(types, printed("One-dimensional magnetic space groups"));
 }

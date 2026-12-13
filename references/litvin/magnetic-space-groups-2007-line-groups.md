@@ -9,8 +9,8 @@ Sources:
   No. 1.1.1) and "TABLE 3 - 1D -4" (`pm`, No. 2.1.4).
 
 Transcribed 2026-12-07 from the page images; every entry checked against print, overbars and
-fractions included. Not transcribed: the diagrams, and the magnetic groups of the families (Nos.
-1.2.2, 1.3.3, 2.2.5, 2.3.6, 2.4.7).
+fractions included. Not transcribed: the diagrams. The magnetic groups of the families (Nos.
+1.2.2, 1.3.3, 2.2.5, 2.3.6, 2.4.7) are in `magnetic-space-groups-2007-magnetic-line-groups.md`.
 
 Transcription conventions: the script lattice symbol 𝓅 is written `p`; a minus sign before a
 coordinate is an overbar (`-x` for x̄); `<=` is ≤; Litvin's magnetic moment `[u]` after each
