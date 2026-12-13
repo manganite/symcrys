@@ -269,7 +269,7 @@ pub(crate) trait DescriptionFamily<const N: usize>: PointGroupKey {
 
 /// What is described of a setting of a point group: its operations, its symmetry directions by
 /// position with the elements along each, and, once asked, its symmetry elements, each through
-/// the origin (filled for a family without time reversal only).
+/// the origin.
 pub(crate) struct SettingDescriptions<const N: usize> {
     operations: Box<[OperationDescription<N>]>,
     positions: Box<[SymmetryPosition<N>]>,

@@ -11,7 +11,8 @@
 //! along it; a mirror or glide holds the reflections and glide reflections in it, their glide
 //! vectors differing by a translation along it, a reflection among them making it a mirror; a
 //! rotoinversion axis holds n̄ and its inverse; a centre the inversion. The identity and the
-//! translations have none. The translations are those of the lattice and the centring.
+//! translations have none, nor does 1′. The translations are those of the lattice and the
+//! centring.
 //!
 //! An element carries the time reversal of its defining operation (`m'`, `4'`). A grey group
 //! holds each operation of its family group F with and without time reversal, so it has the
@@ -911,11 +912,11 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     ///   compared from the last coordinate backwards; of a rotoinversion axis the least axis, its
     ///   inversion point in the first period along it. Every translate that meets a box gives
     ///   [`symmetry_elements_in`](Self::symmetry_elements_in).
-    /// - **A point group without time reversal** ([`PointGroupKey`]): its elements, each through
+    /// - **A point group** ([`PointGroupKey`]): its elements, each through
     ///   the origin, which every operation fixes; it has no translates. A rotation point of the
     ///   plane, a rotation or rotoinversion axis of space with its inversion point at the origin,
     ///   a mirror, and a centre at the origin.
-    /// - **A magnetic point group**: the elements of its family group F, each carrying the time
+    ///   A magnetic point group has the elements of its family group F, each carrying the time
     ///   reversal of its defining operation
     ///   ([`has_time_reversal`](SymmetryElement::has_time_reversal)): the axis of `4'mm'` holds
     ///   4⁺′, 2 and 4⁻′ and is the axis `4'`. A grey group lists the elements of F twice, once

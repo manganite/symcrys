@@ -159,11 +159,17 @@ fn sorted(printed: &[&str]) -> Vec<String> {
     out
 }
 
-/// The elements read from the printed symbol: the primes of its entries on the elements of the
-/// positions of F, the powers of a primed rotoinversion −6′ alternating, (−6′)² = 3 and
-/// (−6′)³ = m′, and of 2′/m the centre −1′ = 2′·m. The locations are those of the operations of
-/// the classes (ITA 2016 Tables 1.4.2.1–1.4.2.3, p. 52; for −6m2 the operations of P−6m2, No.
-/// 187).
+/// The elements read from the printed symbols (ITC Vol. D Table 1.5.2.3, pp. 111–112): the primes
+/// of their entries, and those of the products of the operations the entries name. Of `2'/m` the
+/// centre −1′ = 2′·m. Of `-6'm2'` the powers of −6′ alternate, (−6′)² = 3 and (−6′)³ = m′. Of
+/// `6'/m` the axis 6′ holds 3 = (6′)² and 2′ = (6′)³, so −1′ = 2′·m, −3′ = −1′·3 and −6 = −1′·6′.
+/// Of `m'-3'm` the centre −1′ = (−3′)³, the axis 4′ = m′·m of the mirrors at 45° with 2 = (4′)²,
+/// −4 = −1′·4′, 3 = (−3′)², and 2′ = −1′·m along ⟨110⟩. The locations are those of the
+/// operations of P12/m1, P−6m2, P6/m and Pm−3m (ITA 2006, Part 7, pp. 160, 586, 562, 674;
+/// `references/itc/vol-a-2006-symmetry-operations.md`), each written with the first non-zero
+/// component of its direction positive (`docs/conventions.md`, "Locations of operations with
+/// translations"): the printed `-x,x,-x`, `-x,-x,x`, `-x,0,x` and `-x,y,x` as `x,-x,x`, `x,x,-x`,
+/// `x,0,-x` and `x,y,-x`.
 #[test]
 fn the_elements_carry_the_primes_of_the_printed_symbols() {
     assert_eq!(
@@ -182,6 +188,45 @@ fn the_elements_carry_the_primes_of_the_printed_symbols() {
             "2' x,-x,0",
             "2' x,2x,0",
             "2' 2x,x,0",
+        ])
+    );
+    assert_eq!(
+        written("6'/m"),
+        sorted(&["6' 0,0,z", "-6 0,0,z", "-3' 0,0,z", "m x,y,0", "-1' 0,0,0"])
+    );
+    assert_eq!(
+        written("m'-3'm"),
+        sorted(&[
+            "-1' 0,0,0",
+            "4' 0,0,z",
+            "4' 0,y,0",
+            "4' x,0,0",
+            "-4 0,0,z",
+            "-4 0,y,0",
+            "-4 x,0,0",
+            "3 x,x,x",
+            "3 x,-x,x",
+            "3 x,-x,-x",
+            "3 x,x,-x",
+            "-3' x,x,x",
+            "-3' x,-x,x",
+            "-3' x,-x,-x",
+            "-3' x,x,-x",
+            "2' x,x,0",
+            "2' x,-x,0",
+            "2' 0,y,y",
+            "2' 0,y,-y",
+            "2' x,0,x",
+            "2' x,0,-x",
+            "m' x,y,0",
+            "m' x,0,z",
+            "m' 0,y,z",
+            "m x,-x,z",
+            "m x,x,z",
+            "m x,y,-y",
+            "m x,y,y",
+            "m x,y,-x",
+            "m x,y,x",
         ])
     );
     assert_eq!(

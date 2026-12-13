@@ -835,7 +835,9 @@ definition and of the groups that have it:
   F). A grey group holds each operation of F with and without time reversal and lists the
   elements of F twice, the one without time reversal first. Rules of the crate: the print
   sources of the crate's transcriptions (`references/`) give no symmetry elements of magnetic
-  point groups; the primes are those of the printed symbols (ITC Vol. D Table 1.5.2.3).
+  point groups; the primes agree with those of the printed symbols (ITC Vol. D Table 1.5.2.3)
+  where the symbol shows the element, and the others follow from the products of the operations
+  (the centre −1′ = 2′·m of `2'/m`). The operation 1′ of a grey group has no element.
 - **Groups with translations.** ITA 2016 Ch. 3.6 gives the Opechowski–Guccione symbols, built on
   the family group F (§ 3.6.2.2.4, pp. 854–855), and compares the Belov–Neronova–Smirnova symbols,
   built on the unitary subgroup D for the groups of type IV (§ 3.6.4). The crate has no family of
