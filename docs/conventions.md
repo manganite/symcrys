@@ -828,6 +828,14 @@ definition and of the groups that have it:
   Cartesian frame of the setting, a tensor form of rank 1 ("Tensors"). At a point fixed by the
   whole group it is the ferromagnetic moment of the group, of the 31 groups of ITC Vol. D Table
   1.5.2.4 only; in a grey group it vanishes.
+- **Symmetry elements of a magnetic point group** are those of F ("Symmetry elements"), each
+  carrying the time reversal of its defining operation, the operation of the highest n it is
+  named after (the axis of `4'mm'` holds 4⁺′, 2 and 4⁻′ and is the axis `4'`; in `-6'm2'` the
+  axis −6′ and the axis 3 = (−6′)² and the plane m′ = (−6′)³ are elements of their own, as in
+  F). A grey group holds each operation of F with and without time reversal and lists the
+  elements of F twice, the one without time reversal first. Rules of the crate: the print
+  sources of the crate's transcriptions (`references/`) give no symmetry elements of magnetic
+  point groups; the primes are those of the printed symbols (ITC Vol. D Table 1.5.2.3).
 - **Groups with translations.** ITA 2016 Ch. 3.6 gives the Opechowski–Guccione symbols, built on
   the family group F (§ 3.6.2.2.4, pp. 854–855), and compares the Belov–Neronova–Smirnova symbols,
   built on the unitary subgroup D for the groups of type IV (§ 3.6.4). The crate has no family of

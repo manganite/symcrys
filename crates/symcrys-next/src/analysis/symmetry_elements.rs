@@ -12,6 +12,10 @@
 //! vectors differing by a translation along it, a reflection among them making it a mirror; a
 //! rotoinversion axis holds n̄ and its inverse; a centre the inversion. The identity and the
 //! translations have none. The translations are those of the lattice and the centring.
+//!
+//! An element carries the time reversal of its defining operation (`m'`, `4'`). A grey group
+//! holds each operation of its family group F with and without time reversal, so it has the
+//! elements of F twice: once without time reversal and once with it.
 
 use std::cmp::Ordering;
 
@@ -32,7 +36,7 @@ use crate::math::integer::gcd_i64;
 use crate::math::normal_form::{hermite, nullspace, relations};
 use crate::math::wide::BigInt;
 use crate::math::{Rational, Vector};
-use crate::op::{AffineOp, NonMagnetic, PointOp, SymOp, TranslationPart};
+use crate::op::{AffineOp, PointOp, SymOp, TimeReversal, TranslationPart};
 use crate::tolerances::SYMMETRY_ELEMENTS;
 
 /// The kind of a symmetry element, named after its defining operation (ITA 2016 Table 1.2.3.1,
@@ -60,8 +64,8 @@ pub enum SymmetryElementKind {
 
 /// A symmetry element of a group with translations or of a point group (ITA 2016 § 1.2.3, Table
 /// 1.2.3.1, pp. 20–21): its geometric element, the [`location`](Self::location), with the
-/// operations of its element set as its kind, n, axis and intrinsic translation give them. `N` is
-/// the dimension.
+/// operations of its element set as its kind, n, axis and intrinsic translation give them, and the
+/// time reversal of its defining operation in a magnetic point group. `N` is the dimension.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -90,6 +94,9 @@ pub struct SymmetryElement<const N: usize> {
     pub intrinsic_translation: Option<Vector<Rational, N>>,
     /// For a rotoinversion axis its inversion point; none otherwise.
     pub inversion_point: Option<Vector<Rational, N>>,
+    /// Whether its defining operation is combined with time reversal (`m'`, `4'`); `false` in a
+    /// family without time reversal.
+    pub has_time_reversal: bool,
 }
 
 impl<const N: usize> SymmetryElement<N> {
@@ -286,6 +293,7 @@ fn element<const N: usize>(
         axis: linear.axis,
         intrinsic_translation,
         inversion_point,
+        has_time_reversal: linear.has_time_reversal,
     };
     match class {
         Class::Rotation(at) => {
@@ -324,7 +332,8 @@ fn element<const N: usize>(
 
 /// The order of the elements: by the dimension of the geometric element, then by descending n,
 /// by the directions, by the constant compared from its last coordinate backwards, by the kind,
-/// and by the intrinsic translation and the inversion point compared alike.
+/// by the intrinsic translation and the inversion point compared alike, and the element without
+/// time reversal before the one with it.
 fn order<const N: usize>(a: &SymmetryElement<N>, b: &SymmetryElement<N>) -> Ordering {
     let back = |v: Option<Vector<Rational, N>>| {
         let mut c = *v.unwrap_or(Vector::zero()).components();
@@ -339,17 +348,23 @@ fn order<const N: usize>(a: &SymmetryElement<N>, b: &SymmetryElement<N>) -> Orde
         .then(a.kind.cmp(&b.kind))
         .then_with(|| back(a.intrinsic_translation).cmp(&back(b.intrinsic_translation)))
         .then_with(|| back(a.inversion_point).cmp(&back(b.inversion_point)))
+        .then(a.has_time_reversal.cmp(&b.has_time_reversal))
 }
 
 /// The symmetry elements of a group given by its operations modulo the lattice, the linear part
-/// of each as described, and its centring translations: each once modulo the translations, as
-/// [`Setting::symmetry_elements`] gives them.
+/// of each as described, its time reversal included, and its centring translations: each once
+/// modulo the translations, as [`Setting::symmetry_elements`] gives them.
+///
+/// An element is named after its defining operation, the highest rotation about a rotation point
+/// or axis, and carries its time reversal. Where operations of that n with and without time
+/// reversal share the element, as in a grey group, which holds each operation of its family group
+/// F with and without it, the element is listed once with and once without.
 ///
 /// # Errors
 ///
 /// [`Error::Overflow`] where an element does not fit.
-pub(crate) fn elements_of<const N: usize, W: TranslationPart<N>>(
-    ops: &[SymOp<N, NonMagnetic, W>],
+pub(crate) fn elements_of<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
+    ops: &[SymOp<N, T, W>],
     linear: &[OperationDescription<N>],
     lattice: &TranslationLattice<N>,
     centring: &[Vector<Rational, N>],
@@ -387,16 +402,33 @@ pub(crate) fn elements_of<const N: usize, W: TranslationPart<N>>(
             linear: *linear,
             intrinsic: d.intrinsic_translation.unwrap_or(Vector::zero()),
         };
-        match found.iter_mut().find(|c| c.class == candidate.class) {
+        let reversal = candidate.linear.has_time_reversal;
+        match found
+            .iter_mut()
+            .find(|c| c.class == candidate.class && c.linear.has_time_reversal == reversal)
+        {
             // A rotation point or axis is named after the highest rotation about it.
             Some(known) if known.linear.n < candidate.linear.n => *known = candidate,
             Some(_) => {}
             None => found.push(candidate),
         }
     }
+    // Of one class with and without time reversal, the operations of the highest n name it: both
+    // where they share it.
+    let highest = |c: &Candidate<N>| {
+        found
+            .iter()
+            .filter(|o| o.class == c.class)
+            .map(|o| o.linear.n)
+            .max()
+            .expect("a candidate is of its own class")
+    };
+    let named: Vec<bool> = found.iter().map(|c| c.linear.n == highest(c)).collect();
     let mut elements: Vec<SymmetryElement<N>> = found
         .into_iter()
-        .map(|c| element(c, lattice, centring))
+        .zip(named)
+        .filter(|(_, named)| *named)
+        .map(|(c, _)| element(c, lattice, centring))
         .collect();
     elements.sort_by(order);
     Ok(elements)
@@ -810,11 +842,11 @@ pub(crate) mod family {
     use crate::catalogue::affine_group::sealed::Affine;
     use crate::catalogue::{CatalogueKey, PointGroupKey, Setting};
     use crate::group::translations::TranslationLattice;
-    use crate::op::{AffineOp, PointOp};
+    use crate::op::{AffineOp, PointOp, TimeReversal};
 
     /// The families whose settings have symmetry elements, by the operations of the family: a
-    /// group with translations by its affine operations, a point group without time reversal by
-    /// its point operations, with the lattice {0}.
+    /// group with translations by its affine operations, a point group, with or without time
+    /// reversal, by its point operations, with the lattice {0}.
     pub trait Elements<K: CatalogueKey> {
         /// A symmetry element.
         type Element: 'static;
@@ -845,9 +877,10 @@ pub(crate) mod family {
         }
     }
 
-    impl<K, const N: usize> Elements<K> for PointOp<N>
+    impl<K, const N: usize, T> Elements<K> for PointOp<N, T>
     where
         K: Described<N> + PointGroupKey<Operation = Self>,
+        T: TimeReversal,
     {
         type Element = SymmetryElement<N>;
 
@@ -868,7 +901,8 @@ type ElementOf<K> = <<K as Operations>::Operation as family::Elements<K>>::Eleme
 impl<K: CatalogueKey + Operations> Setting<K> {
     /// The symmetry elements (ITA 2016 § 1.2.3, Table 1.2.3.1, pp. 20–21), sorted by the
     /// dimension of the element, then by descending n, by the directions, by the constant
-    /// compared from the last coordinate backwards, and by the kind.
+    /// compared from the last coordinate backwards, by the kind, and the element without time
+    /// reversal before the one with it.
     ///
     /// - **A group with translations** ([`AffineGroupKey`]): each element once modulo the
     ///   translations of the lattice and the centring (for the plane groups as ITA draws them,
@@ -881,10 +915,16 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     ///   the origin, which every operation fixes; it has no translates. A rotation point of the
     ///   plane, a rotation or rotoinversion axis of space with its inversion point at the origin,
     ///   a mirror, and a centre at the origin.
+    /// - **A magnetic point group**: the elements of its family group F, each carrying the time
+    ///   reversal of its defining operation
+    ///   ([`has_time_reversal`](SymmetryElement::has_time_reversal)): the axis of `4'mm'` holds
+    ///   4⁺′, 2 and 4⁻′ and is the axis `4'`. A grey group lists the elements of F twice, once
+    ///   without time reversal and once with it.
     ///
     /// ```
     /// use symcrys_next::SymmetryElementKind;
     /// use symcrys_next::crystal_classes::CrystalClass;
+    /// use symcrys_next::magnetic_point_groups::MagneticPointGroup;
     /// use symcrys_next::plane_groups::PlaneGroup;
     ///
     /// let cm = PlaneGroup::Cm.default_setting().symmetry_elements();
@@ -895,6 +935,15 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// let mmm = CrystalClass::Mmm.default_setting().symmetry_elements();
     /// let at: Vec<String> = mmm.iter().map(|e| e.location.to_string()).collect();
     /// assert_eq!(at, ["0,0,0", "0,0,z", "0,y,0", "x,0,0", "0,y,z", "x,0,z", "x,y,0"]);
+    ///
+    /// let m = "4'mm'".parse::<MagneticPointGroup>()?.default_setting();
+    /// let primed: Vec<String> = m
+    ///     .symmetry_elements()
+    ///     .iter()
+    ///     .map(|e| format!("{}{}", e.location, if e.has_time_reversal { "'" } else { "" }))
+    ///     .collect();
+    /// assert_eq!(primed, ["0,0,z'", "0,y,z", "x,-x,z'", "x,0,z", "x,x,z'"]);
+    /// # Ok::<(), symcrys_next::Error>(())
     /// ```
     ///
     /// # Panics

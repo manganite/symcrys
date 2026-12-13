@@ -500,6 +500,19 @@ fn the_results_of_the_catalogue_are_written() {
                 Some(group.order())
             );
             serde_json::to_value(setting.unitary_subgroup()).expect("written");
+            let elements = round_trip(&setting.symmetry_elements().to_vec());
+            let written: Vec<Option<bool>> = elements
+                .as_array()
+                .expect("a list")
+                .iter()
+                .map(|e| e["has_time_reversal"].as_bool())
+                .collect();
+            let held: Vec<Option<bool>> = setting
+                .symmetry_elements()
+                .iter()
+                .map(|e| Some(e.has_time_reversal))
+                .collect();
+            assert_eq!(written, held, "{setting}");
         }
     }
     for &group in PlaneGroup::ALL {

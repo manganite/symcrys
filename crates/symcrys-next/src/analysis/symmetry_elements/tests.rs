@@ -24,6 +24,8 @@ use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic, PointOp};
 use crate::tolerances::SYMMETRY_ELEMENTS;
 
+mod magnetic;
+
 fn point(x: Rational, y: Rational) -> Vector<Rational, 2> {
     Vector::new([x, y])
 }
