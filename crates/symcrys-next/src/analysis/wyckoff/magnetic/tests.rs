@@ -153,21 +153,23 @@ fn a_point_is_answered_its_magnetic_position() {
     );
 }
 
-#[test]
-fn the_symbols_carry_the_primes_of_their_operations() {
-    // In the setting 2/m 2'/m' 2'/m' of m'm'm.
-    let setting = "m'm'm"
-        .parse::<MagneticPointGroup>()
-        .unwrap()
-        .default_setting();
-    let symbols: Vec<(char, &str)> = setting
+/// The oriented symbols of the positions of a setting, with their letters, in ITA's order.
+fn symbols(setting: Setting<MagneticPointGroup>) -> Vec<(char, &'static str)> {
+    setting
         .wyckoff_positions()
         .iter()
         .map(|p| (p.letter(), p.site_symmetry()))
-        .collect();
-    assert_eq!(
-        symbols,
-        [
+        .collect()
+}
+
+#[test]
+fn the_symbols_carry_the_primes_of_their_operations() {
+    // Derived by hand from the operations each site group holds: in the three settings of m'm'm,
+    // where the mirrors m_x, m_y, m_z carry the primes of the symbol and a twofold axis is the
+    // product of the two mirrors that contain it (2_z = m_x·m_y).
+    let settings = "m'm'm".parse::<MagneticPointGroup>().unwrap().settings();
+    let printed: [&[(char, &str)]; 3] = [
+        &[
             ('g', "1"),
             ('f', "..m'"),
             ('e', ".m'."),
@@ -176,18 +178,77 @@ fn the_symbols_carry_the_primes_of_their_operations() {
             ('b', "m2'm'"),
             ('a', "2m'm'"),
             ('o', "mm'm'"),
+        ],
+        &[
+            ('g', "1"),
+            ('f', "..m'"),
+            ('e', ".m."),
+            ('d', "m'.."),
+            ('c', "m'm2'"),
+            ('b', "m'2m'"),
+            ('a', "2'mm'"),
+            ('o', "m'mm'"),
+        ],
+        &[
+            ('g', "1"),
+            ('f', "..m"),
+            ('e', ".m'."),
+            ('d', "m'.."),
+            ('c', "m'm'2"),
+            ('b', "m'2'm"),
+            ('a', "2'm'm"),
+            ('o', "m'm'm"),
+        ],
+    ];
+    assert_eq!(settings.len(), 3);
+    for (&setting, printed) in settings.iter().zip(printed) {
+        assert_eq!(symbols(setting), printed, "{setting}");
+    }
+    // 6'/mmm': 6⁺ primed, m_z not; the mirrors normal to [100], [010], [-1-10] not, those normal
+    // to [1-10], [120], [-2-10] primed (6'·m = m'), so 2 along [100] = m_z·m_[120] is primed.
+    let hexagonal = "6'/mmm'"
+        .parse::<MagneticPointGroup>()
+        .unwrap()
+        .default_setting();
+    assert_eq!(
+        symbols(hexagonal),
+        [
+            ('g', "1"),
+            ('f', "m.."),
+            ('e', ".m."),
+            ('d', "..m'"),
+            ('c', "mm2"),
+            ('b', "m2'm'"),
+            ('a', "6'mm'"),
+            ('o', "6'/mmm'"),
+        ]
+    );
+    // m'-3'm: the mirrors normal to the axes primed, those normal to [110] not, so 4 along x =
+    // m_z·m_[011] is primed and 3 = (-3')² is not.
+    let cubic = "m'-3'm"
+        .parse::<MagneticPointGroup>()
+        .unwrap()
+        .default_setting();
+    assert_eq!(
+        symbols(cubic),
+        [
+            ('f', "1"),
+            ('e', "..m"),
+            ('d', "m'.."),
+            ('c', "m'.m2'"),
+            ('b', ".3m"),
+            ('a', "4'm'.m"),
+            ('o', "m'-3'm"),
         ]
     );
     let grey = "4mm1'"
         .parse::<MagneticPointGroup>()
         .unwrap()
         .default_setting();
-    let symbols: Vec<&str> = grey
-        .wyckoff_positions()
-        .iter()
-        .map(super::MagneticWyckoffPosition::site_symmetry)
-        .collect();
-    assert_eq!(symbols, ["11'", ".m.1'", "..m1'", "4mm1'"]);
+    assert_eq!(
+        symbols(grey),
+        [('d', "11'"), ('c', ".m.1'"), ('b', "..m1'"), ('a', "4mm1'")]
+    );
 }
 
 /// The plane point group 4mm with the time-reversal assignment `reversed` of its generators.

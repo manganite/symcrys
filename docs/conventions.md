@@ -763,7 +763,7 @@ for any of them"): the families have none, and their lattice letter is `p`.
   entries (0, ±1/3, ±1/2, ±1, ±2), and the bound 10⁻⁹ is the crate's. The moments at the Wyckoff
   positions of a magnetic point group are forms of the catalogue too; in a hexagonal or trigonal
   setting a moment along a direction at 30° or 60° to the axes has entries ±√3 or ±1/√3, which are
-  no such multiples and are kept as computed. The entries of a form of a caller's group are kept
+  no such multiples and are kept as computed, to the rounding of the computation. The entries of a form of a caller's group are kept
   as computed.
 - **Voigt's notation** as ITC Vol. D § 1.1.4.10 (pp. 24–27) defines it: a symmetric pair ij
   becomes α = 1 … 6 for 11, 22, 33, 23, 31, 12 (eq. (1.1.4.6)). ITC fixes the factor of the
@@ -821,8 +821,8 @@ definition and of the groups that have it:
   whose operation carries time reversal (`4'..`, `mm'2'`, `-1'`; in the plane the rotation point
   too, `4'm'm`); an entry `n/m` written `m` keeps the prime of its reflection. A grey site group,
   which holds time reversal itself, is written as the symbol of F with `1'` appended, as the grey
-  keys are (`m.m21'`, the general position `11'`). Rules of the crate: ITC prints no Wyckoff
-  positions of magnetic point groups.
+  keys are (`m.m21'`, the general position `11'`). Rules of the crate: the print sources of the
+  crate's transcriptions (`references/`) give no Wyckoff positions of magnetic point groups.
 - **The magnetic moment at a position** is given at each of its coordinates: the form of an axial
   time-odd vector (ITC Vol. D § 1.5.2.4, p. 113) under the site symmetry at that coordinate, in the
   Cartesian frame of the setting, a tensor form of rank 1 ("Tensors"). At a point fixed by the

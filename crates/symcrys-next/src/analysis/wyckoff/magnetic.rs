@@ -1,7 +1,9 @@
-//! The Wyckoff positions of a magnetic group: those of its family group F, whose orbits of points
-//! they are, since time reversal moves no point (ITA 2016 § 3.6.2.1, p. 852), each with the site
-//! symmetry of the magnetic group and the form of the magnetic moment at each of its coordinates
-//! (`docs/conventions.md`, "Magnetic groups").
+//! The Wyckoff positions of a magnetic point group: those of its family group F, whose orbits of
+//! points they are, since time reversal moves no point (ITA 2016 § 3.6.2.1, p. 852), each with the
+//! site symmetry of the magnetic group and the form of the magnetic moment at each of its
+//! coordinates (`docs/conventions.md`, "Magnetic groups"). So are those of a magnetic group whose
+//! translations are those of F; a group with anti-translations has orbits modulo the lattice of
+//! its unitary subgroup D, of other multiplicities, which these are not.
 
 use super::symbol::{Symbol, magnetic_oriented_symbol};
 use super::{DATA, WyckoffPosition, fixed_set};
@@ -13,13 +15,14 @@ use crate::lattice::Coordinates;
 use crate::op::{Magnetic, SymOp, TranslationPart};
 use crate::tensor::{TensorForm, moment_form};
 
-/// One Wyckoff position of the points of a magnetic group: a Wyckoff position of its family group
-/// F, with its letter, multiplicity and coordinates, since time reversal moves no point; its site
-/// symmetry is that of the magnetic group, the operations of F that fix the point with or without
-/// time reversal, and at each coordinate the magnetic moment is the form of an axial time-odd
-/// vector under the site symmetry there (ITC Vol. D § 1.5.2.4, p. 113). `N` is the dimension.
+/// One Wyckoff position of the points of a magnetic point group: a Wyckoff position of its family
+/// group F, with its letter, multiplicity and coordinates, since time reversal moves no point; its
+/// site symmetry is that of the magnetic group, the operations of F that fix the point with or
+/// without time reversal, and at each coordinate the magnetic moment is the form of an axial
+/// time-odd vector under the site symmetry there (ITC Vol. D § 1.5.2.4, p. 113). `N` is the
+/// dimension. Written by `serde` with the fields of a [`WyckoffPosition`], its operations those of
+/// the magnetic group, and its moments.
 #[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[must_use]
 pub struct MagneticWyckoffPosition<const N: usize> {
     position: &'static WyckoffPosition<N>,
@@ -68,16 +71,17 @@ impl<const N: usize> MagneticWyckoffPosition<N> {
     /// The magnetic moments allowed at the coordinates, one form per coordinate in their order:
     /// the form of an axial time-odd vector under the site symmetry at that coordinate, in the
     /// Cartesian frame of the setting, as its tensor forms are given (a [`TensorForm`] of rank 1).
-    /// Empty where the moment vanishes: in a grey group, and where the site symmetry admits no
-    /// moment.
+    /// A form with an empty basis where the moment vanishes: in a grey group, and where the site
+    /// symmetry admits no moment.
     #[must_use]
     pub fn moments(&self) -> &[TensorForm] {
         &self.moments
     }
 }
 
-/// The Wyckoff positions of a magnetic group of the catalogue, in the order of those of its family
-/// group F, `family`: its operations, their Cartesian operations, its lattice, and how the site
+/// The Wyckoff positions of a magnetic group of the catalogue whose translations are those of its
+/// family group F (a point group, or a group without anti-translations), in the order of those of
+/// F, `family`: its operations, their Cartesian operations, the lattice of F, and how the site
 /// symmetry of F is written.
 pub(crate) fn magnetic_positions<const N: usize, W: TranslationPart<N>>(
     ops: &[SymOp<N, Magnetic, W>],
@@ -116,6 +120,21 @@ pub(crate) fn magnetic_positions<const N: usize, W: TranslationPart<N>>(
             }
         })
         .collect()
+}
+
+#[cfg(feature = "serde")]
+impl<const N: usize> serde::Serialize for MagneticWyckoffPosition<N> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct;
+        let mut s = serializer.serialize_struct("MagneticWyckoffPosition", 6)?;
+        s.serialize_field("letter", &self.letter())?;
+        s.serialize_field("multiplicity", &self.multiplicity())?;
+        s.serialize_field("site_symmetry", &self.site_symmetry)?;
+        s.serialize_field("coordinates", self.coordinates())?;
+        s.serialize_field("site_symmetry_operations", &self.site_symmetry_operations)?;
+        s.serialize_field("moments", &self.moments)?;
+        s.end()
+    }
 }
 
 #[cfg(test)]

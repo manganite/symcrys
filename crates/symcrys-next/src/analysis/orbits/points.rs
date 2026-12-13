@@ -13,7 +13,7 @@
 //! modulo the lattice: the most special position within the tolerance, the nearest of those of
 //! equal multiplicity; its site symmetry, orbit and Wyckoff position are those of the point set
 //! there, so that the questions a setting answers never disagree. The Wyckoff positions of a
-//! magnetic group are those of F with its own site symmetry and moments.
+//! magnetic point group are those of F with its own site symmetry and moments.
 
 use super::caller::{exactly_at, fixes_every_point, orbit};
 use super::family::{Kind, Listed, Located, LocatedWith, OfPoints, SitesOf, SitesWith};

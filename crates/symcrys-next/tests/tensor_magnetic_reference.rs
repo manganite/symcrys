@@ -676,44 +676,42 @@ fn the_ferromagnetic_moment_has_the_printed_directions() {
 
 /// Checks a form of an axial vector against a printed direction of `M_s`.
 fn check_direction(o: Orientation, hm: &str, direction: &str, basis: &[Vec<f64>]) {
-    {
-        if direction == "Any" {
-            assert_eq!(basis.len(), 3, "{hm}");
-            return;
-        }
-        let (relation, element) = direction
-            .split_once(' ')
-            .unwrap_or_else(|| panic!("unreadable direction: {direction}"));
-        let axis = element_axis(o, element);
-        let parallel = match relation {
-            "∥" => true,
-            "⊥" => false,
-            _ => panic!("unreadable direction: {direction}"),
-        };
-        // Along the axis of a rotation or perpendicular to a mirror plane: the axis itself. In a
-        // mirror plane or perpendicular to a rotation axis: the plane normal to the axis.
-        let along_axis = parallel != element.starts_with('m');
-        if along_axis {
-            assert_eq!(basis.len(), 1, "{hm}: {direction}");
-            assert_eq!(
-                matrix_rank(&[basis[0].clone(), axis], 3),
-                1,
-                "{hm}: {direction}"
-            );
-        } else {
-            assert_eq!(basis.len(), 2, "{hm}: {direction}");
-            for b in basis {
-                let dot: f64 = b.iter().zip(&axis).map(|(x, y)| x * y).sum();
-                assert!(dot.abs() < 1e-9, "{hm}: {direction}");
-            }
+    if direction == "Any" {
+        assert_eq!(basis.len(), 3, "{hm}");
+        return;
+    }
+    let (relation, element) = direction
+        .split_once(' ')
+        .unwrap_or_else(|| panic!("unreadable direction: {direction}"));
+    let axis = element_axis(o, element);
+    let parallel = match relation {
+        "∥" => true,
+        "⊥" => false,
+        _ => panic!("unreadable direction: {direction}"),
+    };
+    // Along the axis of a rotation or perpendicular to a mirror plane: the axis itself. In a
+    // mirror plane or perpendicular to a rotation axis: the plane normal to the axis.
+    let along_axis = parallel != element.starts_with('m');
+    if along_axis {
+        assert_eq!(basis.len(), 1, "{hm}: {direction}");
+        assert_eq!(
+            matrix_rank(&[basis[0].clone(), axis], 3),
+            1,
+            "{hm}: {direction}"
+        );
+    } else {
+        assert_eq!(basis.len(), 2, "{hm}: {direction}");
+        for b in basis {
+            let dot: f64 = b.iter().zip(&axis).map(|(x, y)| x * y).sum();
+            assert!(dot.abs() < 1e-9, "{hm}: {direction}");
         }
     }
 }
 
 /// ITC Vol. D § 1.5.2.4 (p. 113): "Only 31 magnetic point groups allow ferromagnetism", those of
 /// Table 1.5.2.4. At a point fixed by the whole group the magnetic moment is allowed in those
-/// groups only, in every setting; a grey group, the group of a crystal without magnetic order,
-/// allows none.
+/// groups only, in every setting, with the printed direction found from the operations of that
+/// setting; a grey group, the group of a crystal without magnetic order, allows none.
 #[test]
 fn a_moment_at_a_point_fixed_by_the_whole_group_is_allowed_in_the_printed_groups_only() {
     let table = Document::parse(&common::read(FERROMAGNETIC))
@@ -721,16 +719,19 @@ fn a_moment_at_a_point_fixed_by_the_whole_group_is_allowed_in_the_printed_groups
         .unwrap()
         .remove(0);
     let symbols = Symbols::new();
-    let printed: BTreeSet<MagneticPointGroup> = table
+    let printed: BTreeMap<MagneticPointGroup, (&str, &str)> = table
         .rows
         .iter()
-        .map(|r| symbols.must(&r[2]).key())
+        .map(|r| (symbols.must(&r[2]).key(), (r[2].as_str(), r[3].as_str())))
         .collect();
     assert_eq!(printed.len(), 31);
     for &group in MagneticPointGroup::ALL {
         for &o in group.settings() {
             let moment = moment_at_full_site_symmetry(o);
-            assert_eq!(!moment.is_empty(), printed.contains(&group), "{o}");
+            match printed.get(&group) {
+                Some(&(hm, direction)) => check_direction(o, hm, direction, &moment),
+                None => assert!(moment.is_empty(), "{o}"),
+            }
         }
     }
 }
