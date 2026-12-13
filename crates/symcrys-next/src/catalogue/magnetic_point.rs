@@ -592,14 +592,6 @@ fn black_white_settings(group: BlackWhitePointGroup) -> Vec<(Setting<CrystalClas
     let default = class
         .setting(assignment.setting)
         .expect("the default of a black-and-white group is a setting of its class");
-    let operations = PointSetting::magnetic(
-        default,
-        Member::BlackWhite(assignment.reversed),
-        MAGNETIC_POINT_GROUP_ORDER,
-    )
-    .group
-    .elements()
-    .to_vec();
     let turns: Vec<Matrix<Rational, 3>> = match system {
         CrystalSystem::Orthorhombic => OrthorhombicSetting::ALL[1..]
             .iter()
@@ -617,24 +609,16 @@ fn black_white_settings(group: BlackWhitePointGroup) -> Vec<(Setting<CrystalClas
         }
         CrystalSystem::Triclinic | CrystalSystem::Monoclinic | CrystalSystem::Cubic => Vec::new(),
     };
-    let mut settings = vec![(default, assignment.reversed.into())];
-    for basis in turns {
-        let setting = point_group::assignment_in(class, &point_group::carried(&operations, basis))
-            .expect("the default of a black-and-white group, turned, is a setting of its class");
-        if !settings.contains(&setting) {
-            settings.push(setting);
-        }
-    }
-    if system == CrystalSystem::Trigonal {
-        let basis = LatticeCell::HR(RhombohedralCell::Rhombohedral).basis();
-        settings.push(
-            point_group::assignment_in(class, &point_group::carried(&operations, basis)).expect(
-                "the default of a trigonal black-and-white group is a setting of its class in \
-                 rhombohedral axes",
-            ),
-        );
-    }
-    settings
+    // A trigonal group in rhombohedral axes as well.
+    let rhombohedral = (system == CrystalSystem::Trigonal)
+        .then(|| LatticeCell::HR(RhombohedralCell::Rhombohedral).basis());
+    let bases: Vec<_> = turns.into_iter().chain(rhombohedral).collect();
+    point_group::settings_in_bases(
+        default,
+        assignment.reversed,
+        &bases,
+        MAGNETIC_POINT_GROUP_ORDER,
+    )
 }
 
 impl point_group::family::PointGroups<3> for Magnetic {

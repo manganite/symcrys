@@ -1,14 +1,21 @@
 //! The Wyckoff positions of the magnetic point groups against their definition, on every setting:
 //! the positions of F with the site symmetry of the magnetic group, the symbol of F with the
-//! primes of its operations, and the moments invariant under the site symmetry at each coordinate.
+//! primes of its operations, and the moments invariant under the site symmetry at each coordinate;
+//! in one and two dimensions on the magnetic superfamilies built from the generators of F.
 
 use super::super::symbol::{Symbol, magnetic_oriented_symbol};
-use crate::analysis::wyckoff::point::Family;
+use super::magnetic_positions;
+use crate::analysis::wyckoff::point::{Family, positions_of};
+use crate::cartesian::{CartesianFamily, CartesianOp, cartesian_operations_in};
+use crate::catalogue::line::LinePointGroup;
 use crate::catalogue::{CatalogueKey, MagneticPointGroup, PlanePointGroup, Setting};
 use crate::group::magnetic::{Member, generators};
+use crate::group::translations::TranslationLattice;
 use crate::group::{Group, PointLaw};
+use crate::lattice::Coordinates;
 use crate::math::{Matrix, Rational, Vector};
-use crate::op::{Magnetic, PointOp};
+use crate::op::{Magnetic, NonMagnetic, PointOp};
+use crate::tensor::TensorForm;
 
 /// The symbol without its primes and, of a grey group, without the `1'` of its site group.
 fn unprimed(symbol: &str, grey: bool) -> String {
@@ -296,4 +303,161 @@ fn the_rotation_point_of_the_plane_carries_its_prime() {
             "{reversed:?}"
         );
     }
+}
+
+/// The operations (W, θ) of a list that fix coordinates for every value of their parameters:
+/// W·L = L and W·c = c for the coordinates L·x + c.
+fn fixing_of<const N: usize>(ops: &[PointOp<N, Magnetic>], c: &Coordinates<N>) -> Vec<usize> {
+    (0..ops.len())
+        .filter(|&i| {
+            ops[i].linear_part().checked_mul(&c.linear).unwrap() == c.linear
+                && ops[i].point(c.constant).unwrap() == c.constant
+        })
+        .collect()
+}
+
+/// Whether `moment` is the space of the vectors m with θ·det R·R·m = m for every Cartesian
+/// operation R of the site symmetry `site`, θ = −1 where it carries time reversal.
+fn assert_moment<const N: usize>(
+    moment: &TensorForm,
+    site: &[usize],
+    ops: &[PointOp<N, Magnetic>],
+    cartesian: &[CartesianOp<N, Magnetic>],
+    what: &str,
+) {
+    let signed: Vec<[[f64; N]; N]> = site
+        .iter()
+        .map(|&i| {
+            let r = *cartesian[i].matrix().rows();
+            let det = Matrix::new(r).det().unwrap();
+            let theta = if ops[i].has_time_reversal() {
+                -1.0
+            } else {
+                1.0
+            };
+            r.map(|row| row.map(|x| theta * det.signum() * x))
+        })
+        .collect();
+    // The invariant vectors are the fixed space of the average of the signed matrices, of
+    // dimension its trace.
+    #[allow(clippy::cast_precision_loss)]
+    let trace = signed
+        .iter()
+        .map(|r| (0..N).map(|i| r[i][i]).sum::<f64>())
+        .sum::<f64>()
+        / site.len() as f64;
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let dimension = trace.round() as usize;
+    assert_eq!(moment.basis().len(), dimension, "{what}");
+    for m in moment.basis() {
+        for r in &signed {
+            for i in 0..N {
+                let image: f64 = (0..N).map(|j| r[i][j] * m[j]).sum();
+                assert!((image - m[i]).abs() < 1e-12, "{what}");
+            }
+        }
+    }
+}
+
+/// The Wyckoff positions of every member of the magnetic superfamily of every setting of a
+/// family of point groups, built from its generators ([`generators`]), against their definition:
+/// the positions of F, the site symmetry of the magnetic group at each coordinate, the symbol of F
+/// with the primes of its operations, and the moments, the vectors m with θ·det R·R·m = m for
+/// every Cartesian operation R of the site symmetry, θ = −1 where it carries time reversal.
+fn positions_of_the_superfamily_against_their_definition<K, const N: usize>()
+where
+    K: Family<N> + CartesianFamily<N, NonMagnetic>,
+{
+    for &key in K::ALL {
+        for &setting in K::settings_of(key) {
+            let family = positions_of(setting);
+            let order = setting.operations().len();
+            let count = setting.generators().len();
+            let assignments = (0_u32..1 << count).filter_map(|flags| {
+                let reversed: Vec<bool> = (0..count).map(|i| flags >> i & 1 == 1).collect();
+                let group = Group::from_generators(
+                    PointLaw::default(),
+                    &generators(setting.generators(), Member::BlackWhite(&reversed)),
+                    2 * order,
+                )
+                .unwrap();
+                // An assignment that defines no homomorphism onto {1, 1′} generates F1′.
+                (flags != 0 && group.order() == order).then_some(reversed)
+            });
+            let members: Vec<(Vec<bool>, bool)> = [(Vec::new(), false), (Vec::new(), true)]
+                .into_iter()
+                .chain(assignments.map(|r| (r, false)))
+                .collect();
+            for (reversed, grey) in &members {
+                let member = match (reversed.is_empty(), grey) {
+                    (_, true) => Member::Grey,
+                    (true, false) => Member::White,
+                    (false, false) => Member::BlackWhite(reversed),
+                };
+                let ops = Group::from_generators(
+                    PointLaw::default(),
+                    &generators(setting.generators(), member),
+                    2 * order,
+                )
+                .unwrap()
+                .elements()
+                .to_vec();
+                let cartesian = cartesian_operations_in(&ops, &K::exact_basis_of(setting));
+                let positions = magnetic_positions(
+                    &ops,
+                    &cartesian,
+                    TranslationLattice::ZERO,
+                    family,
+                    K::frame(setting).symbol,
+                );
+                assert_eq!(
+                    positions.len(),
+                    family.len(),
+                    "{key:?} {} {reversed:?} {grey}",
+                    setting.index()
+                );
+                for (p, f) in positions.iter().zip(family) {
+                    let what = format!(
+                        "{key:?} {} {reversed:?} {grey} {}",
+                        setting.index(),
+                        p.letter()
+                    );
+                    assert_eq!(p.letter(), f.letter(), "{what}");
+                    assert_eq!(p.multiplicity(), f.multiplicity(), "{what}");
+                    assert_eq!(p.coordinates(), f.coordinates(), "{what}");
+                    assert_eq!(
+                        unprimed(p.site_symmetry(), *grey),
+                        f.site_symmetry(),
+                        "{what}"
+                    );
+                    assert_eq!(p.moments().len(), p.coordinates().len(), "{what}");
+                    for (k, (c, moment)) in p.coordinates().iter().zip(p.moments()).enumerate() {
+                        let site = fixing_of(&ops, c);
+                        if k == 0 {
+                            assert_eq!(site, p.site_symmetry_operations(), "{what}");
+                            let reversing = site.iter().any(|&i| ops[i].has_time_reversal());
+                            assert_eq!(p.site_symmetry().contains('\''), reversing, "{what}");
+                        }
+                        assert_moment(
+                            moment,
+                            &site,
+                            &ops,
+                            &cartesian,
+                            &format!("{what} coordinate {k}"),
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_magnetic_positions_of_the_line_are_those_of_their_definition() {
+    positions_of_the_superfamily_against_their_definition::<LinePointGroup, 1>();
+}
+
+#[test]
+fn the_magnetic_positions_of_the_plane_are_those_of_their_definition() {
+    positions_of_the_superfamily_against_their_definition::<PlanePointGroup, 2>();
 }

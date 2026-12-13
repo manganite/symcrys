@@ -8,7 +8,7 @@
 
 use crate::error::{Error, Result};
 use crate::group::translations::TranslationLattice;
-use crate::group::{AffineLaw, Group};
+use crate::group::{AffineLaw, Group, INDEX_LIMIT};
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, Magnetic, NonMagnetic, SymOp, TranslationPart};
 
@@ -118,7 +118,7 @@ pub(crate) fn with_translations<const N: usize>(
     let coarse_bound = bound
         .checked_shl(u32::try_from(lattice.rank()).expect("a rank is at most 3"))
         .unwrap_or(usize::MAX)
-        .min(usize::from(u16::MAX));
+        .min(INDEX_LIMIT - 1);
     let coarse = Group::from_generators(
         AffineLaw::new(TranslationLattice::new(&spanning)?),
         &generators,

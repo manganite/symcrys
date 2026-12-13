@@ -1,10 +1,19 @@
 //! The symmetry elements of the magnetic point groups against their definition, on every setting:
 //! the elements of the family group F, each with the time reversal of its defining operation, of
 //! a grey group each without and with time reversal; and against the printed symbols of ITC
-//! Vol. D Table 1.5.2.3 (pp. 111–112).
+//! Vol. D Table 1.5.2.3 (pp. 111–112); in one and two dimensions on the magnetic superfamilies
+//! built from the generators of F.
 
-use crate::analysis::{SymmetryElement, SymmetryElementKind};
-use crate::catalogue::{CatalogueKey, MagneticPointGroup};
+use super::super::elements_of;
+use crate::analysis::descriptions::family::Described;
+use crate::analysis::{OperationDescription, SymmetryElement, SymmetryElementKind};
+use crate::catalogue::line::LinePointGroup;
+use crate::catalogue::{CatalogueKey, MagneticPointGroup, PlanePointGroup, PointGroupKey};
+use crate::group::magnetic::{self, Member};
+use crate::group::translations::TranslationLattice;
+use crate::group::{Group, PointLaw};
+use crate::math::Matrix;
+use crate::op::PointOp;
 
 type Rows = [[i64; 3]; 3];
 
@@ -240,4 +249,138 @@ fn the_elements_carry_the_primes_of_the_printed_symbols() {
             "m' x,0,z",
         ])
     );
+}
+
+/// Whether W of dimension 1 or 2 is an operation an element of a point group is named after, by
+/// its matrix: the reflection −1 of the line; a rotation of the plane of order n, a reflection of
+/// the plane reversing the normal.
+fn defines_below_space<const N: usize>(w: &Matrix<i64, N>, e: &SymmetryElement<N>) -> bool {
+    let det = w.det().unwrap();
+    let mut power = *w;
+    let mut order = 1;
+    while power != Matrix::identity() {
+        power = power.checked_mul(w).unwrap();
+        order += 1;
+    }
+    match e.kind {
+        SymmetryElementKind::Rotation => det == 1 && order == e.n,
+        SymmetryElementKind::Mirror => {
+            let u = e.axis.expect("a mirror has its normal").0;
+            let image: [i64; N] =
+                std::array::from_fn(|i| (0..N).map(|k| w.rows()[i][k] * u[k]).sum());
+            det == -1 && image == u.map(|x| -x)
+        }
+        _ => unreachable!("a point group of the line or the plane has rotations and mirrors"),
+    }
+}
+
+/// The elements of every member of the magnetic superfamily of every setting of a family of
+/// point groups of dimension 1 or 2, built from its generators ([`magnetic::generators`]), against their
+/// definition: those of F, of a grey group each without and with time reversal, each with the
+/// time reversal of the operations it is named after.
+fn elements_of_the_superfamily_against_their_definition<K, const N: usize>()
+where
+    K: Described<N> + PointGroupKey<Operation = PointOp<N>>,
+{
+    for &key in K::ALL {
+        for &setting in K::settings_of(key) {
+            let family = setting.symmetry_elements();
+            let order = setting.operations().len();
+            let count = setting.generators().len();
+            let mut members = vec![Member::White, Member::Grey];
+            let assignments: Vec<Vec<bool>> = (1_u32..1 << count)
+                .map(|flags| (0..count).map(|i| flags >> i & 1 == 1).collect())
+                .collect();
+            for reversed in &assignments {
+                let generated =
+                    magnetic::generators(setting.generators(), Member::BlackWhite(reversed));
+                let group =
+                    Group::from_generators(PointLaw::default(), &generated, 2 * order).unwrap();
+                // An assignment that defines no homomorphism onto {1, 1′} generates F1′.
+                if group.order() == order {
+                    members.push(Member::BlackWhite(reversed));
+                }
+            }
+            for member in members {
+                let grey = matches!(member, Member::Grey);
+                let what = format!("{key:?} {} {member:?}", setting.index());
+                let ops = Group::from_generators(
+                    PointLaw::default(),
+                    &magnetic::generators(setting.generators(), member),
+                    2 * order,
+                )
+                .unwrap()
+                .elements()
+                .to_vec();
+                let linear: Vec<OperationDescription<N>> = ops
+                    .iter()
+                    .map(|op| {
+                        let k = setting
+                            .operations()
+                            .iter()
+                            .position(|f| f.linear_part() == op.linear_part())
+                            .unwrap();
+                        OperationDescription {
+                            has_time_reversal: op.has_time_reversal(),
+                            ..K::descriptions_of(setting)[k]
+                        }
+                    })
+                    .collect();
+                let elements = elements_of(&ops, &linear, TranslationLattice::ZERO, &[]).unwrap();
+                let expected: Vec<SymmetryElement<N>> = if grey {
+                    family
+                        .iter()
+                        .flat_map(|e| {
+                            [
+                                *e,
+                                SymmetryElement {
+                                    has_time_reversal: true,
+                                    ..*e
+                                },
+                            ]
+                        })
+                        .collect()
+                } else {
+                    family.to_vec()
+                };
+                let found: Vec<SymmetryElement<N>> = if grey {
+                    elements.clone()
+                } else {
+                    elements
+                        .iter()
+                        .map(|e| SymmetryElement {
+                            has_time_reversal: false,
+                            ..*e
+                        })
+                        .collect()
+                };
+                assert_eq!(found, expected, "{what}");
+                for e in &elements {
+                    let mut reversal: Vec<bool> = ops
+                        .iter()
+                        .filter(|op| defines_below_space(op.linear_part(), e))
+                        .map(PointOp::has_time_reversal)
+                        .collect();
+                    reversal.sort_unstable();
+                    reversal.dedup();
+                    let listed: Vec<bool> = elements
+                        .iter()
+                        .filter(|o| o.location == e.location && o.kind == e.kind && o.n == e.n)
+                        .map(|o| o.has_time_reversal)
+                        .collect();
+                    assert_eq!(listed, reversal, "{what} {}", e.location);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_elements_of_the_magnetic_groups_of_the_line_are_those_of_their_definition() {
+    elements_of_the_superfamily_against_their_definition::<LinePointGroup, 1>();
+}
+
+#[test]
+fn the_elements_of_the_magnetic_groups_of_the_plane_are_those_of_their_definition() {
+    elements_of_the_superfamily_against_their_definition::<PlanePointGroup, 2>();
 }

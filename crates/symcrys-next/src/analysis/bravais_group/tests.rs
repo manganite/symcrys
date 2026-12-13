@@ -1,5 +1,5 @@
-//! The residual operations of cells of every family, at both sides of the tolerance, at extreme
-//! scales and in another basis of the same cell; the list as it is, with time reversal.
+//! The operations in the Bravais group of cells of every family, at both sides of the tolerance,
+//! at extreme scales and in another basis of the same cell; the list as it is, with time reversal.
 
 use super::*;
 use crate::catalogue::{CatalogueKey, CrystalClass, MagneticPointGroup};
@@ -31,7 +31,7 @@ fn tolerance(t: f64) -> Tolerance<Metric> {
 }
 
 fn kept(class: CrystalClass, l: &Lattice<3>, t: f64) -> Result<Vec<usize>> {
-    l.residual_operations_with(class.default_setting().operations(), tolerance(t))
+    l.operations_in_bravais_group_with(class.default_setting().operations(), tolerance(t))
 }
 
 #[test]
@@ -204,8 +204,8 @@ fn the_basis_of_the_cell_does_not_matter() {
             })
             .collect();
         assert_eq!(
-            changed.residual_operations_with(&carried, tolerance(1e-4)),
-            cell.residual_operations_with(ops, tolerance(1e-4))
+            changed.operations_in_bravais_group_with(&carried, tolerance(1e-4)),
+            cell.operations_in_bravais_group_with(ops, tolerance(1e-4))
         );
     }
 }
@@ -219,7 +219,7 @@ fn the_list_is_taken_as_it_is() {
     let cell = diagonal(2.0, 2.0, 3.0);
     let once = kept(CrystalClass::MBar3M, &cell, 1e-5).unwrap();
     let both = cell
-        .residual_operations_with(&twice, tolerance(1e-5))
+        .operations_in_bravais_group_with(&twice, tolerance(1e-5))
         .unwrap();
     let expected: Vec<usize> = once
         .iter()
@@ -242,7 +242,7 @@ fn the_list_is_taken_as_it_is() {
         if signed_permutation {
             let all: Vec<usize> = (0..ops.len()).collect();
             assert_eq!(
-                diagonal(1.0, 1.0, 1.0).residual_operations_with(ops, tolerance(1e-5)),
+                diagonal(1.0, 1.0, 1.0).operations_in_bravais_group_with(ops, tolerance(1e-5)),
                 Ok(all),
                 "{g:?}"
             );
@@ -262,7 +262,7 @@ fn the_list_is_taken_as_it_is() {
         })
         .collect();
     assert_eq!(
-        diagonal(1.0, 2.0, 3.0).residual_operations_with(&primed, tolerance(1e-5)),
+        diagonal(1.0, 2.0, 3.0).operations_in_bravais_group_with(&primed, tolerance(1e-5)),
         Ok(vec![0, 1])
     );
 }
@@ -275,5 +275,5 @@ fn a_line_of_one_dimension_keeps_the_reflection_of_its_lattice() {
         PointOp::new(Matrix::new([[-1]]), (), NonMagnetic).unwrap(),
     ];
     let lattice = Lattice::new(Matrix::new([[2.0]])).unwrap();
-    assert_eq!(lattice.residual_operations(&ops), Ok(vec![0, 1]));
+    assert_eq!(lattice.operations_in_bravais_group(&ops), Ok(vec![0, 1]));
 }

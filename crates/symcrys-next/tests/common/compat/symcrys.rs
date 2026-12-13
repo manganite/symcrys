@@ -75,7 +75,7 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
         "isEnantiomorphicOf" => cartesian_group(a(0), a(1)).map(|g| json!(g.is_enantiomorphic())),
         "siteSymmetryOf" => site_symmetry_of(a(0), a(1), a(2)),
         "orbitOf" => orbit_of(a(0), a(1), a(2)),
-        "residualOperationsOf" => residual_operations(a(0), a(1), a(2)),
+        "residualOperationsOf" => operations_in_bravais_group(a(0), a(1), a(2)),
         // Tensors.
         "tensorForm" => tensor_form(a(0), a(1), a(2)),
         "allowsProperty" => allows_property(a(0), a(1)),
@@ -559,7 +559,7 @@ fn orbit_of(ops: &Value, direction: &Value, options: &Value) -> Reply {
 }
 
 /// The operations a lattice keeps: the indices the crate gives, and the caller's records at them.
-fn residual_operations(ops: &Value, basis: &Value, options: &Value) -> Reply {
+fn operations_in_bravais_group(ops: &Value, basis: &Value, options: &Value) -> Reply {
     let records = list(ops)?;
     check_unitary(records)?;
     let tolerance = tolerance(options)?;
@@ -571,7 +571,7 @@ fn residual_operations(ops: &Value, basis: &Value, options: &Value) -> Reply {
         })
         .collect::<Result<Vec<PointOp<3>>, Answer>>()?;
     let lattice = Lattice::new(matrix::<3>(basis)?)?;
-    let indices = lattice.residual_operations_with(&operations, tolerance)?;
+    let indices = lattice.operations_in_bravais_group_with(&operations, tolerance)?;
     Ok(json!({
         "operations": indices.iter().map(|&i| records[i].clone()).collect::<Vec<_>>(),
         "indices": indices,

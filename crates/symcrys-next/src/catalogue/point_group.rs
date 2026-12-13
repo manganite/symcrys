@@ -147,27 +147,58 @@ pub(crate) fn assignment_in<const N: usize, K>(
 where
     K: PointGroupKey<Operation = PointOp<N>>,
 {
-    let find = |w: &Matrix<i64, N>| operations.iter().find(|op| op.linear_part() == w);
     let distinct = linear_parts(operations.iter().map(|op| *op.linear_part()));
-    K::settings_of(key).iter().find_map(|&setting| {
-        let matches = distinct.len() == operations.len()
-            && same_set(
-                setting.operations().iter().map(PointOp::linear_part),
-                &distinct,
-            );
-        matches.then(|| {
-            let reversed = setting
-                .generators()
+    if distinct.len() != operations.len() {
+        return None;
+    }
+    let setting = setting_in(key, &distinct)?;
+    let reversed = setting
+        .generators()
+        .iter()
+        .map(|g| {
+            operations
                 .iter()
-                .map(|g| {
-                    find(g.linear_part())
-                        .expect("every operation of the setting is among the operations")
-                        .has_time_reversal()
-                })
-                .collect();
-            (setting, reversed)
+                .find(|op| op.linear_part() == g.linear_part())
+                .expect("every operation of the setting is among the operations")
+                .has_time_reversal()
         })
-    })
+        .collect();
+    Some((setting, reversed))
+}
+
+/// The settings of the black-and-white group of the group of `default` whose generators carry
+/// the time reversal `reversed`: `default` with `reversed`, then the setting with the time
+/// reversal of its generators that the operations of that group are in each of `bases`, the
+/// columns of each the vectors of the basis in the current one, each setting once, in the order
+/// of the bases.
+///
+/// # Panics
+///
+/// Where `reversed` defines no homomorphism onto {1, 1′}, the group exceeds `bound`, or the
+/// operations in a basis are no setting of the group, a fault of the crate's data: the bases are
+/// those of settings of the group.
+pub(crate) fn settings_in_bases<const N: usize, K>(
+    default: Setting<K>,
+    reversed: &[bool],
+    bases: &[Matrix<Rational, N>],
+    bound: usize,
+) -> Vec<(Setting<K>, Box<[bool]>)>
+where
+    K: PointGroupKey<Operation = PointOp<N>>,
+{
+    let operations = PointSetting::magnetic(default, Member::BlackWhite(reversed), bound)
+        .group
+        .elements()
+        .to_vec();
+    let mut settings = vec![(default, reversed.into())];
+    for &basis in bases {
+        let setting = assignment_in(default.key(), &carried(&operations, basis))
+            .expect("a black-and-white group in the basis of a setting is a setting of its group");
+        if !settings.contains(&setting) {
+            settings.push(setting);
+        }
+    }
+    settings
 }
 
 /// The properties a point group decides by its operations alone: its crystal system by the rules
@@ -322,9 +353,17 @@ pub(crate) fn setting_of_matrices<const N: usize, K>(
 where
     K: PointGroupKey<Operation = PointOp<N>>,
 {
-    K::ALL
+    K::ALL.iter().find_map(|&key| setting_in(key, linear))
+}
+
+/// The setting of `key` whose operations are the matrices `linear`, distinct and in any order;
+/// `None` where no setting of `key` has them.
+pub(crate) fn setting_in<const N: usize, K>(key: K, linear: &[Matrix<i64, N>]) -> Option<Setting<K>>
+where
+    K: PointGroupKey<Operation = PointOp<N>>,
+{
+    K::settings_of(key)
         .iter()
-        .flat_map(|&k| K::settings_of(k))
         .copied()
         .find(|&s| same_set(K::operations_of(s).iter().map(PointOp::linear_part), linear))
 }

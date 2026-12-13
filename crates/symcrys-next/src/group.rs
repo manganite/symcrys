@@ -212,7 +212,7 @@ pub(crate) struct Group<L: Law> {
 }
 
 /// Indices are `u16`: a bound of order of this or more is a fault of the crate.
-const INDEX_LIMIT: usize = u16::MAX as usize + 1;
+pub(crate) const INDEX_LIMIT: usize = u16::MAX as usize + 1;
 
 // Partly used by the catalogues; the rest is not used outside the tests yet.
 #[cfg_attr(not(test), allow(dead_code))]
