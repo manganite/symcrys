@@ -1,5 +1,5 @@
 //! The operations of a list in the Bravais group of a lattice, `Aut(L) = {W ∈ GL(ℤ) | WᵀGW = G}`
-//! (ITA 2016 § 1.3.4.3, pp. 34–35): W with `WᵀGW = G` within a tolerance, decided exactly for the
+//! (ITA 2016 § 1.3.3.1, p. 29): W with `WᵀGW = G` within a tolerance, decided exactly for the
 //! numbers of the basis given.
 //!
 //! The deviation is measured in the Cartesian frame, the largest entry of `|RᵀR − 1|` for
@@ -150,8 +150,8 @@ impl<const N: usize> ExactMetric<N> {
 }
 
 impl<const N: usize> Lattice<N> {
-    /// The indices of the operations of a list in the Bravais group of the lattice, within
-    /// [`EPSILON`](crate::EPSILON), as
+    /// The indices of the operations of a list in the Bravais group of the lattice spanned by the
+    /// basis, within [`EPSILON`](crate::EPSILON), as
     /// [`operations_in_bravais_group_with`](Self::operations_in_bravais_group_with) decides it.
     ///
     /// # Errors
@@ -167,7 +167,7 @@ impl<const N: usize> Lattice<N> {
     }
 
     /// The indices of the operations of a list in the Bravais group of the lattice spanned by the
-    /// basis, `Aut(L) = {W ∈ GL(ℤ) | WᵀGW = G}` (ITA 2016 § 1.3.4.3, pp. 34–35), within a
+    /// basis, `Aut(L) = {W ∈ GL(ℤ) | WᵀGW = G}` (ITA 2016 § 1.3.3.1, p. 29), within a
     /// tolerance, ascending: W with `WᵀGW = G`, the largest entry of `|RᵀR − 1|` for
     /// `R = B·W·B⁻¹` below the tolerance (`docs/conventions.md`, "Metric of a cell"). Decided
     /// exactly for the numbers of the basis given, so that the answer depends neither on the unit
@@ -175,6 +175,12 @@ impl<const N: usize> Lattice<N> {
     /// plane (`N` = 2) and on a line (`N` = 1): an operation of a group with translations is
     /// passed by its linear part. The list is taken as it is, with or without time reversal;
     /// equal operations are kept or dropped together.
+    ///
+    /// The lattice is that of the vectors of the basis. For the conventional cell of a centred
+    /// lattice the answer is that of the lattice of its edges, whose Bravais group may be larger
+    /// (a primitive and a body-centred cubic lattice have the same automorphisms in the
+    /// conventional basis, ITA 2016 § 1.3.4.3, p. 35); whether an operation also keeps the
+    /// centring is not asked.
     ///
     /// # Errors
     ///

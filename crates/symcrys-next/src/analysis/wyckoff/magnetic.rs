@@ -2,11 +2,12 @@
 //! points they are, since time reversal moves no point (ITA 2016 § 3.6.2.1, p. 852), each with the
 //! site symmetry of the magnetic group and the form of the magnetic moment at each of its
 //! coordinates (`docs/conventions.md`, "Magnetic groups"). So are those of a magnetic group with
-//! translations taken modulo the lattice of F: a white or grey group, a group F(D) whose subgroup D
-//! has the translations of F, and one whose only anti-translations are centrings of F, an
-//! anti-centring being an operation of the group modulo that lattice. A group with an
-//! anti-translation that is a vector of the lattice of F is taken modulo a sublattice of index 2,
-//! whose orbits have other multiplicities, which these are not.
+//! translations taken modulo the lattice of F, the lattice of its conventional basis, modulo which
+//! a centring is an operation (`docs/conventions.md`, "Groups with translations"): a white or grey
+//! group, a group F(D) whose subgroup D has the translations of F, and one whose only
+//! anti-translations are centrings of F. A group with an anti-translation that is a vector of the
+//! lattice of the conventional basis is taken modulo a sublattice of index 2, whose orbits have
+//! other multiplicities, which these are not.
 
 use super::symbol::{Symbol, magnetic_oriented_symbol};
 use super::{DATA, WyckoffPosition, fixed_set};
@@ -82,8 +83,9 @@ impl<const N: usize> MagneticWyckoffPosition<N> {
     }
 }
 
-/// The Wyckoff positions of a magnetic group of the catalogue taken modulo the lattice of its
-/// family group F (a point group, or a group whose only anti-translations are centrings of F), in
+/// The Wyckoff positions of a magnetic group of the catalogue taken modulo the lattice of the
+/// conventional basis of its family group F (a point group, or a group whose only
+/// anti-translations are centrings of F), in
 /// the order of those of F, `family`: its operations, their Cartesian operations, the lattice of
 /// F, and how the site symmetry of F is written.
 pub(crate) fn magnetic_positions<const N: usize, W: TranslationPart<N>>(

@@ -99,8 +99,9 @@ fn check_factors(pairs: &[usize], factors: &[VoigtFactor]) -> Result<()> {
     } else {
         Err(Error::InvalidInput {
             operation: "Voigt's notation",
-            reason: "Voigt's notation contracts one pair of indices at rank 2 and 3 and two at \
-                     rank 4, and each pair needs a factor: pass one for rank 2 and 3, two for rank 4",
+            reason: "the number of factors is not the number of pairs of indices that Voigt's \
+                     notation contracts, one at rank 2 and 3 and two at rank 4: pass one factor \
+                     for rank 2 and 3, two for rank 4",
         })
     }
 }
@@ -143,9 +144,9 @@ fn voigt_index(
 }
 
 impl Tensor<3> {
-    /// The tensor in Voigt's notation: each contracted index pair ij becomes α = 1…6 for 11, 22,
-    /// 33, 23, 31, 12, and a component with α = 4, 5, 6 is the tensor component times the factor
-    /// of its pair (ITC Vol. D § 1.1.4.10, pp. 24–27; the index pairs, eq. (1.1.4.6), p. 24).
+    /// The tensor in Voigt's notation: a pair of indices ij that the notation contracts is written
+    /// as one index α (11 → 1, 22 → 2, 33 → 3, 23 → 4, 31 → 5, 12 → 6), and where α is 4, 5 or
+    /// 6 the component is that of the tensor multiplied by the factor given for the pair (ITC Vol. D § 1.1.4.10, pp. 24–27; the index pairs, eq. (1.1.4.6), p. 24).
     /// A named property whose factors ITC fixes gives them:
     /// [`MagneticTensorProperty::voigt_factors`](super::MagneticTensorProperty::voigt_factors).
     /// Of each contracted pair the component with i ≤ j is taken; the index symmetry is that of

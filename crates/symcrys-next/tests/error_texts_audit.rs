@@ -516,8 +516,9 @@ fn the_texts_of_tensors_say_what_is_wrong_and_how_to_pass_it() {
                     .unwrap()
                     .to_voigt(&[]),
             ),
-            "Tensor::to_voigt: Voigt's notation contracts one pair of indices at rank 2 and 3 and \
-             two at rank 4, and each pair needs a factor: pass one for rank 2 and 3, two for rank 4",
+            "Tensor::to_voigt: the number of factors is not the number of pairs of indices that \
+             Voigt's notation contracts, one at rank 2 and 3 and two at rank 4: pass one factor \
+             for rank 2 and 3, two for rank 4",
         ),
         (
             text(Tensor::<3>::from_voigt(

@@ -628,9 +628,11 @@ fn intrinsic<const N: usize>(
 /// the generators of F, counted by the lattice of the group and by its operations (W, θ) with
 /// their intrinsic translations. An equivalence of two groups maps a onto ±a, and its matrix is
 /// diagonal where the groups hold a reflection, so that it keeps each W (diagonal, or ±I, which
-/// commutes with every matrix) and each intrinsic translation, a multiple of a, modulo the
-/// lattice: the count can only merge types, and that it meets the printed number shows that it
-/// merges none.
+/// commutes with every matrix) and each intrinsic translation v/k, a multiple of a, up to its
+/// sign, and −v/k ≡ v/k modulo the lattice: for k = 1 v lies in the lattice of F, of index 1 or 2
+/// over that of the group, and for k = 2 v is a translation without time reversal, a vector of
+/// the lattice of the group. So the count can only merge types, and that it meets the printed
+/// number shows that it merges none.
 #[test]
 fn frieze_groups_have_the_printed_magnetic_types() {
     let lattice = FriezeGroup::lattice();

@@ -275,7 +275,7 @@ fn defines_below_space<const N: usize>(w: &Matrix<i64, N>, e: &SymmetryElement<N
 }
 
 /// The elements of every member of the magnetic superfamily of every setting of a family of
-/// point groups of dimension 1 or 2, built from its generators ([`generators`]), against their
+/// point groups of dimension 1 or 2, built from its generators ([`magnetic::generators`]), against their
 /// definition: those of F, of a grey group each without and with time reversal, each with the
 /// time reversal of the operations it is named after.
 fn elements_of_the_superfamily_against_their_definition<K, const N: usize>()

@@ -174,9 +174,10 @@ where
 ///
 /// # Panics
 ///
-/// Where the operations in a basis are no setting of the group, or the group exceeds `bound`,
-/// a fault of the crate's data: the bases are those of settings of the group.
-pub(crate) fn turned_settings<const N: usize, K>(
+/// Where `reversed` defines no homomorphism onto {1, 1′}, the group exceeds `bound`, or the
+/// operations in a basis are no setting of the group, a fault of the crate's data: the bases are
+/// those of settings of the group.
+pub(crate) fn settings_in_bases<const N: usize, K>(
     default: Setting<K>,
     reversed: &[bool],
     bases: &[Matrix<Rational, N>],
@@ -355,8 +356,8 @@ where
     K::ALL.iter().find_map(|&key| setting_in(key, linear))
 }
 
-/// The setting of `key` whose operations are the matrices `linear`, in any order; `None` where no
-/// setting of `key` has them.
+/// The setting of `key` whose operations are the matrices `linear`, distinct and in any order;
+/// `None` where no setting of `key` has them.
 pub(crate) fn setting_in<const N: usize, K>(key: K, linear: &[Matrix<i64, N>]) -> Option<Setting<K>>
 where
     K: PointGroupKey<Operation = PointOp<N>>,

@@ -613,7 +613,7 @@ fn black_white_settings(group: BlackWhitePointGroup) -> Vec<(Setting<CrystalClas
     let rhombohedral = (system == CrystalSystem::Trigonal)
         .then(|| LatticeCell::HR(RhombohedralCell::Rhombohedral).basis());
     let bases: Vec<_> = turns.into_iter().chain(rhombohedral).collect();
-    point_group::turned_settings(
+    point_group::settings_in_bases(
         default,
         assignment.reversed,
         &bases,
