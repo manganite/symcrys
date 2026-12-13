@@ -18,7 +18,9 @@ use super::{
 };
 use super::{FamilyGroupMap, MagneticGroupKey};
 use crate::analysis::Identified;
+use crate::analysis::orbits::points::MagneticPoints;
 use crate::error::Result;
+use crate::group::Products;
 use crate::group::magnetic::Member;
 use crate::lattice::{
     HexagonalCell, LatticeCell, OrthorhombicSetting, PrimitiveTetragonalCell, RhombohedralCell,
@@ -358,6 +360,12 @@ impl sealed::MagneticMaps for MagneticPointGroup {
 }
 
 impl MagneticGroupKey for MagneticPointGroup {}
+
+impl MagneticPoints for MagneticPointGroup {
+    fn products(setting: Setting<Self>) -> &'static dyn Products {
+        &setting.entry().point.group
+    }
+}
 
 impl From<CrystalClass> for MagneticPointGroup {
     /// The white group of the class: the class read among the magnetic point groups.

@@ -15,7 +15,7 @@ use crate::group::{AffineGroup, Products, action};
 use crate::math::exact::{self, BigFraction};
 use crate::math::wide::BigInt;
 use crate::math::{Rational, Vector};
-use crate::op::{NonMagnetic, SymOp, TranslationPart};
+use crate::op::{SymOp, TimeReversal, TranslationPart};
 use crate::tolerances::{Points, Tolerance};
 
 const OPERATION: &str = "site symmetry and orbit of a point";
@@ -88,7 +88,10 @@ pub(super) fn symmetry<const N: usize, P: Point<N>, Q>(
     point: P,
     found: Found<N, Q>,
 ) -> SiteSymmetry<P> {
-    let is_general = found.operations.len() == 1;
+    let is_general = found
+        .operations
+        .iter()
+        .all(|&i| fixes_every_point(&group.reduced_operations()[i]));
     SiteSymmetry::new(
         point,
         group.reduced_operations().len(),
@@ -103,8 +106,8 @@ pub(super) fn integer(n: i64) -> BigFraction {
 }
 
 /// The image W·x + w, exact; W·x for a point operation.
-fn image_exact<const N: usize, W: TranslationPart<N>>(
-    op: &SymOp<N, NonMagnetic, W>,
+fn image_exact<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
+    op: &SymOp<N, T, W>,
     x: &[BigFraction; N],
 ) -> [BigFraction; N] {
     let w = op.linear_part().rows().map(|row| row.map(integer));
@@ -114,14 +117,22 @@ fn image_exact<const N: usize, W: TranslationPart<N>>(
     )
 }
 
+/// Whether the operation fixes every point: (I, 0), with or without time reversal.
+pub(crate) fn fixes_every_point<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
+    op: &SymOp<N, T, W>,
+) -> bool {
+    *op.linear_part() == crate::math::Matrix::identity()
+        && op.translation_vector() == Vector::zero()
+}
+
 /// The lattice translation t with W·x + w + t = x; none where x − W·x − w is no lattice vector.
 /// For a point group, whose lattice is {0}, t = 0 where W·x = x.
 ///
 /// # Errors
 ///
 /// [`Error::Overflow`] where a component of t does not fit.
-pub(crate) fn fixing<const N: usize, W: TranslationPart<N>>(
-    op: &SymOp<N, NonMagnetic, W>,
+pub(crate) fn fixing<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
+    op: &SymOp<N, T, W>,
     x: &[BigFraction; N],
     lattice: &TranslationLattice<N>,
 ) -> Result<Option<Vector<i64, N>>> {
@@ -142,8 +153,8 @@ pub(crate) fn fixing<const N: usize, W: TranslationPart<N>>(
 }
 
 /// The image W·x + w modulo the lattice.
-pub(crate) fn image<const N: usize, W: TranslationPart<N>>(
-    op: &SymOp<N, NonMagnetic, W>,
+pub(crate) fn image<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
+    op: &SymOp<N, T, W>,
     x: &[BigFraction; N],
     lattice: &TranslationLattice<N>,
 ) -> [BigFraction; N] {
@@ -163,8 +174,8 @@ fn exactly<const N: usize>(group: &AffineGroup<N>, x: &Vector<Rational, N>) -> R
 /// # Errors
 ///
 /// [`Error::Overflow`] where a lattice translation does not fit.
-pub(crate) fn exactly_at<const N: usize, W: TranslationPart<N>>(
-    ops: &[SymOp<N, NonMagnetic, W>],
+pub(crate) fn exactly_at<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
+    ops: &[SymOp<N, T, W>],
     point: [BigFraction; N],
     lattice: &TranslationLattice<N>,
 ) -> Result<Found<N>> {
@@ -188,8 +199,8 @@ pub(crate) fn exactly_at<const N: usize, W: TranslationPart<N>>(
 /// # Errors
 ///
 /// The first error of `convert`, or of a product of the group.
-pub(crate) fn orbit<const N: usize, W: TranslationPart<N>, P>(
-    ops: &[SymOp<N, NonMagnetic, W>],
+pub(crate) fn orbit<const N: usize, T: TimeReversal, W: TranslationPart<N>, P>(
+    ops: &[SymOp<N, T, W>],
     group: &dyn Products,
     lattice: &TranslationLattice<N>,
     found: &Found<N>,

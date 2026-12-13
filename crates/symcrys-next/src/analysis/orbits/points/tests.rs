@@ -456,7 +456,7 @@ fn the_points_of_the_line_groups_have_the_positions_printed() {
 /// site symbol, coordinates).
 pub(crate) type SpaceGroupSettings = Vec<(
     String,
-    Of<3, Vector<Rational, 3>>,
+    Of<3, crate::op::NonMagnetic, Vector<Rational, 3>>,
     Vec<(String, String, Vec<String>)>,
 )>;
 
@@ -644,3 +644,5 @@ fn a_point_of_a_line_group_in_floating_point_is_set_onto_its_reflection_point() 
         assert_eq!(orbit.len(), multiplicity, "{x}");
     }
 }
+
+mod magnetic;

@@ -745,7 +745,10 @@ fn per_coordinate_modulo(q: &Vector<Rational, 3>, x: &Vector<Rational, 3>) -> Ra
 /// The index of the position whose orbit holds the flat of printed first coordinates: the
 /// settings of the space groups here carry no convention data, so that their letters are those
 /// of the order of the crate, not ITA's.
-fn printed_position(of: Of<3, Vector<Rational, 3>>, c: &Coordinates<3>) -> usize {
+fn printed_position(
+    of: Of<3, crate::op::NonMagnetic, Vector<Rational, 3>>,
+    c: &Coordinates<3>,
+) -> usize {
     let point = crate::math::exact::components(c.constant.components());
     let set = FixedSet::new(
         &flat(&point, &directions(c), "test").unwrap(),
@@ -881,7 +884,8 @@ fn by_symbol<K, const N: usize>(
 ) -> Vec<(String, Rational, Vector<Rational, N>)>
 where
     K: crate::catalogue::CatalogueKey + crate::catalogue::sealed::Operations,
-    K::Operation: crate::analysis::orbits::points::PointsOf<K, N>,
+    K::Operation:
+        crate::analysis::orbits::points::PointsOf<K, N, TimeReversal = crate::op::NonMagnetic>,
 {
     s.wyckoff_distances(Vector::new(q))
         .unwrap()

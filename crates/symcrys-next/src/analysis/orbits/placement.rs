@@ -6,7 +6,7 @@
 //! ([`nearest`]), so that the answer holds for the numbers given also where the matrices have
 //! large entries.
 
-use super::caller::{Found, exactly_at, orbit, overflow, sealed, symmetry};
+use super::caller::{Found, exactly_at, fixes_every_point, orbit, overflow, sealed, symmetry};
 use super::{OrbitEntry, SiteSymmetry};
 use crate::analysis::elements::fixed::FixedSet;
 use crate::analysis::nearest::{Measure, Near, lower_bound, nearest};
@@ -16,7 +16,7 @@ use crate::group::translations::TranslationLattice;
 use crate::math::Vector;
 use crate::math::exact::{self, BigFraction};
 use crate::math::wide::BigInt;
-use crate::op::{NonMagnetic, SymOp, TranslationPart};
+use crate::op::{SymOp, TimeReversal, TranslationPart};
 use crate::tolerances::{Points, Tolerance};
 use std::cmp::Ordering;
 
@@ -66,8 +66,8 @@ impl<const N: usize> sealed::InGroup<N> for Vector<f64, N> {
 ///
 /// [`Error::OutOfRange`] where a coordinate of the point set onto its symmetry element lies above
 /// `f64::MAX` in magnitude; [`Error::Overflow`] where a translation does not fit.
-pub(crate) fn located_f64<const N: usize, W: TranslationPart<N>>(
-    ops: &[SymOp<N, NonMagnetic, W>],
+pub(crate) fn located_f64<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
+    ops: &[SymOp<N, T, W>],
     found: Found<N>,
     lattice: &TranslationLattice<N>,
 ) -> Result<Found<N, Vector<f64, N>>> {
@@ -219,8 +219,8 @@ pub(crate) fn cmp_near<const N: usize>(a: &Near<N>, b: &Near<N>) -> Ordering {
 ///
 /// [`Error::NotFinite`] for a coordinate that is not finite; [`Error::Overflow`] where a distance
 /// or a lattice translation of the site symmetry chosen does not fit.
-pub(crate) fn place<'a, const N: usize, W: TranslationPart<N>>(
-    ops: &[SymOp<N, NonMagnetic, W>],
+pub(crate) fn place<'a, const N: usize, T: TimeReversal, W: TranslationPart<N>>(
+    ops: &[SymOp<N, T, W>],
     candidates: impl Iterator<Item = (&'a FixedSet<N>, usize)>,
     p: &Vector<f64, N>,
     tolerance: Tolerance<Points>,
@@ -260,14 +260,16 @@ pub(crate) fn place<'a, const N: usize, W: TranslationPart<N>>(
     }
     let (order, Near { point: on, .. }) = best;
     if order == 1 {
-        let identity = ops
-            .iter()
-            .position(|op| *op == SymOp::identity())
-            .expect("a group holds the identity");
+        // The general position: the operations that fix every point, the identity, and in a grey
+        // group the identity combined with time reversal.
+        let operations: Vec<usize> = (0..ops.len())
+            .filter(|&i| fixes_every_point(&ops[i]))
+            .collect();
+        let translations = vec![Vector::zero(); operations.len()];
         return Ok(Found {
             point: on,
-            operations: vec![identity],
-            translations: vec![Vector::zero()],
+            operations,
+            translations,
         });
     }
     exactly_at(ops, on, lattice)
