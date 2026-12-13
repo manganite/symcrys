@@ -25,4 +25,4 @@ pub use forms::CrystalForm;
 pub use identification::{AffineIdentified, Identified};
 pub use orbits::{Direction, OrbitEntry, Point, Site, SiteSymmetry};
 pub use symmetry_elements::{SymmetryElement, SymmetryElementKind};
-pub use wyckoff::WyckoffPosition;
+pub use wyckoff::{MagneticWyckoffPosition, WyckoffPosition};

@@ -760,8 +760,11 @@ for any of them"): the families have none, and their lattice letter is `p`.
   parameter, and a form whose pivots are not d is refused. An entry of a form of the catalogue
   within 10⁻⁹ of a multiple of 1/6 is that multiple, so that the forms of the point groups in
   their settings come out exact: 6 is the least common multiple of the denominators of their
-  entries (0, ±1/3, ±1/2, ±1, ±2), and the bound 10⁻⁹ is the crate's. The entries of a form of a
-  caller's group are kept as computed.
+  entries (0, ±1/3, ±1/2, ±1, ±2), and the bound 10⁻⁹ is the crate's. The moments at the Wyckoff
+  positions of a magnetic point group are forms of the catalogue too; in a hexagonal or trigonal
+  setting a moment along a direction at 30° or 60° to the axes has entries ±√3 or ±1/√3, which are
+  no such multiples and are kept as computed. The entries of a form of a caller's group are kept
+  as computed.
 - **Voigt's notation** as ITC Vol. D § 1.1.4.10 (pp. 24–27) defines it: a symmetric pair ij
   becomes α = 1 … 6 for 11, 22, 33, 23, 31, 12 (eq. (1.1.4.6)). ITC fixes the factor of the
   components α = 4, 5, 6 per quantity, 2 (the strain, d, Λ, s, Q) or 1 (the stress, e, c, p), so
@@ -809,6 +812,22 @@ definition and of the groups that have it:
 ## Magnetic groups
 
 - **Point groups** carry the symbols of ITC Vol. D Table 1.5.2.3 (pp. 111–112).
+- **Wyckoff positions of a magnetic point group** are those of its family group F: time reversal
+  moves no point (ITA 2016 § 3.6.2.1, p. 852), so the orbits of points are those of F, with the
+  letters, multiplicities and coordinates of F ("Wyckoff positions"). The site symmetry of a
+  position is that of the magnetic group, the operations mapped onto those of F that fix its first
+  coordinates, with or without time reversal.
+- **Oriented site-symmetry symbols of a magnetic group** are those of F with a prime on each entry
+  whose operation carries time reversal (`4'..`, `mm'2'`, `-1'`; in the plane the rotation point
+  too, `4'm'm`); an entry `n/m` written `m` keeps the prime of its reflection. A grey site group,
+  which holds time reversal itself, is written as the symbol of F with `1'` appended, as the grey
+  keys are (`m.m21'`, the general position `11'`). Rules of the crate: ITC prints no Wyckoff
+  positions of magnetic point groups.
+- **The magnetic moment at a position** is given at each of its coordinates: the form of an axial
+  time-odd vector (ITC Vol. D § 1.5.2.4, p. 113) under the site symmetry at that coordinate, in the
+  Cartesian frame of the setting, a tensor form of rank 1 ("Tensors"). At a point fixed by the
+  whole group it is the ferromagnetic moment of the group, of the 31 groups of ITC Vol. D Table
+  1.5.2.4 only; in a grey group it vanishes.
 - **Groups with translations.** ITA 2016 Ch. 3.6 gives the Opechowski–Guccione symbols, built on
   the family group F (§ 3.6.2.2.4, pp. 854–855), and compares the Belov–Neronova–Smirnova symbols,
   built on the unitary subgroup D for the groups of type IV (§ 3.6.4). The crate has no family of

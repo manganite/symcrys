@@ -41,12 +41,15 @@ use crate::math::exact;
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{NonMagnetic, SymOp, TranslationPart};
 
+mod magnetic;
 pub(crate) mod point;
 pub(crate) mod subspaces;
 mod symbol;
 
 pub(crate) use point::{Family, Frame, PointConventions, positions_of};
 
+pub use magnetic::MagneticWyckoffPosition;
+pub(crate) use magnetic::magnetic_positions;
 pub(crate) use symbol::{SetOrder, Symbol, oriented_symbol};
 
 /// One Wyckoff position of the points of a group, as ITA prints it: of a point group in ITA 2016
@@ -64,8 +67,8 @@ pub struct WyckoffPosition<const N: usize> {
     site_symmetry: Box<str>,
     coordinates: Box<[Coordinates<N>]>,
     site_symmetry_operations: Box<[usize]>,
-    /// The fixed sets of its orbit modulo the lattice, in the order of its coordinates and per
-    /// coordinates with each centring; none for the general position.
+    /// The fixed sets of its orbit modulo the lattice, each with each centring, in no order of
+    /// its coordinates; none for the general position.
     #[cfg_attr(feature = "serde", serde(skip))]
     orbit: Box<[FixedSet<N>]>,
 }
@@ -118,8 +121,8 @@ impl<const N: usize> WyckoffPosition<N> {
         &self.site_symmetry_operations
     }
 
-    /// The fixed sets of the orbit modulo the lattice, in the order of the coordinates and per
-    /// coordinates with each centring; none for the general position.
+    /// The fixed sets of the orbit modulo the lattice, each with each centring, in no order of the
+    /// coordinates; none for the general position.
     pub(crate) fn orbit(&self) -> &[FixedSet<N>] {
         &self.orbit
     }
@@ -153,6 +156,24 @@ pub struct Conventions<const N: usize> {
 /// The positions are computed from small exact data.
 const DATA: &str =
     "the Wyckoff positions of a group of the catalogue are computed from small exact data";
+
+/// The flat that coordinates of a position write, modulo the lattice.
+pub(crate) fn fixed_set<const N: usize>(
+    coordinates: &Coordinates<N>,
+    lattice: &TranslationLattice<N>,
+) -> FixedSet<N> {
+    let point = exact::components(coordinates.constant.components());
+    FixedSet::new(
+        &flat(
+            &point,
+            &directions(coordinates),
+            "the coordinates of a position",
+        )
+        .expect(DATA),
+        lattice,
+    )
+    .expect(DATA)
+}
 
 /// The index of the position whose orbit holds a fixed set.
 ///
@@ -431,15 +452,7 @@ pub(crate) fn positions<const N: usize, W: TranslationPart<N>>(
     let listed: Vec<FixedSet<N>> = conventions
         .first
         .iter()
-        .map(|text| {
-            let c: Coordinates<N> = text.parse().expect(DATA);
-            let point = exact::components(c.constant.components());
-            FixedSet::new(
-                &flat(&point, &directions(&c), "convention data").expect(DATA),
-                lattice,
-            )
-            .expect(DATA)
-        })
+        .map(|text| fixed_set(&text.parse().expect(DATA), lattice))
         .collect();
     let mut used = vec![false; listed.len()];
     let mut special: Vec<Special<N>> = sets

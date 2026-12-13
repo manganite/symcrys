@@ -118,10 +118,10 @@ pub use catalogue::{
 
 pub use analysis::{
     AffineIdentified, AffineOperationDescription, AffineOperationKind, AsymmetricUnit, CrystalForm,
-    Direction, DirectionElements, Facet, Identified, Inequality, OperationDescription,
-    OperationKind, OrbitEntry, Point, Sense, Site, SiteSymmetry, SymmetryElement,
-    SymmetryElementKind, SymmetryPosition, WyckoffDistance, WyckoffDistanceOptions,
-    WyckoffPosition,
+    Direction, DirectionElements, Facet, Identified, Inequality, MagneticWyckoffPosition,
+    OperationDescription, OperationKind, OrbitEntry, Point, Sense, Site, SiteSymmetry,
+    SymmetryElement, SymmetryElementKind, SymmetryPosition, WyckoffDistance,
+    WyckoffDistanceOptions, WyckoffPosition,
 };
 
 pub use lattice::indices::{Hkil, IndexForm, SymbolicIndices, Uvtw};

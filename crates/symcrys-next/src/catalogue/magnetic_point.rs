@@ -18,7 +18,8 @@ use super::{
 };
 use super::{FamilyGroupMap, MagneticGroupKey};
 use crate::analysis::Identified;
-use crate::analysis::orbits::points::MagneticPoints;
+use crate::analysis::orbits::points::{MagneticPoints, magnetic_point_positions};
+use crate::analysis::wyckoff::MagneticWyckoffPosition;
 use crate::error::Result;
 use crate::group::Products;
 use crate::group::magnetic::Member;
@@ -361,9 +362,16 @@ impl sealed::MagneticMaps for MagneticPointGroup {
 
 impl MagneticGroupKey for MagneticPointGroup {}
 
-impl MagneticPoints for MagneticPointGroup {
+impl MagneticPoints<3> for MagneticPointGroup {
     fn products(setting: Setting<Self>) -> &'static dyn Products {
         &setting.entry().point.group
+    }
+
+    fn wyckoff_positions(setting: Setting<Self>) -> &'static [MagneticWyckoffPosition<3>] {
+        setting
+            .entry()
+            .wyckoff
+            .get_or_init(|| magnetic_point_positions(setting))
     }
 }
 
@@ -392,6 +400,7 @@ struct SettingEntry {
     point: PointSetting<3, Magnetic>,
     family: FamilyGroupMap<CrystalClass>,
     unitary: OnceLock<<MagneticPointGroup as sealed::MagneticMaps>::Identified>,
+    wyckoff: OnceLock<Box<[MagneticWyckoffPosition<3>]>>,
 }
 
 static GROUPS: Cache<MagneticPointGroup, GroupEntry> = Cache::new();
@@ -560,6 +569,7 @@ impl SettingEntry {
             family: FamilyGroupMap::new(class_setting, point.group.elements()),
             point,
             unitary: OnceLock::new(),
+            wyckoff: OnceLock::new(),
         }
     }
 }
