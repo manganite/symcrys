@@ -15,6 +15,7 @@ use crate::op::{PointOp, TimeReversal};
 use crate::tolerances::Tolerance;
 
 pub(crate) mod caller;
+mod magnetic;
 pub(crate) mod placement;
 pub(crate) mod points;
 
@@ -148,8 +149,9 @@ impl<const N: usize> Direction<N> for Hkl<N> {}
 /// - **A Cartesian direction** under a [`CartesianGroup`](crate::CartesianGroup): the elements of
 ///   the group made exact that fix the direction set onto its symmetry element.
 ///
-/// Time reversal does not move a direction, so in a magnetic group an operation fixes one with or
-/// without it.
+/// Time reversal moves neither a direction nor a point, so in a magnetic group an operation fixes
+/// one with or without it: the site symmetry of a point under a magnetic group is that under its
+/// family group F, taken back through the map onto F ([`Setting::family_group`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -360,7 +362,7 @@ pub(crate) mod family {
     }
 
     /// What the settings of a family answer of a point in floating point within a tolerance: a
-    /// point group without time reversal and a group with translations.
+    /// point group, a group with translations, and a magnetic group through its family group.
     pub trait SitesWith<K: CatalogueKey, const N: usize> {
         /// The kind of the tolerance.
         type Kind: ToleranceKind;
@@ -436,13 +438,16 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     ///   W·`[uvw]` = `[uvw]` (W⁻ᵀ·(hkl) = (hkl) for a face), also where another image would not
     ///   fit, each with the zero translation. Time reversal does not change a direction, so in a
     ///   magnetic point group an operation counts with or without it.
-    /// - **A point** ([`Point`]) under a point group without time reversal or a group with
-    ///   translations ([`AffineGroupKey`](crate::AffineGroupKey)): the operations that map it onto
-    ///   itself, W·x = x for a point group, W·x + w = x modulo the lattice for a group with
-    ///   translations, each with the lattice translation that makes it fix the point (the zero
-    ///   vector for a point group); for a frieze group modulo ℤa, x in [0, 1), y as it is. An
-    ///   exact point is decided exactly; a point in floating point within the tolerance
-    ///   [`EPSILON`](crate::EPSILON) ([`site_symmetry_with`](Self::site_symmetry_with)).
+    /// - **A point** ([`Point`]) under a point group or a group with translations
+    ///   ([`AffineGroupKey`](crate::AffineGroupKey)): the operations that map it onto itself,
+    ///   W·x = x for a point group, W·x + w = x modulo the lattice for a group with translations,
+    ///   each with the lattice translation that makes it fix the point (the zero vector for a
+    ///   point group); for a frieze group modulo ℤa, x in [0, 1), y as it is. An exact point is
+    ///   decided exactly; a point in floating point within the tolerance
+    ///   [`EPSILON`](crate::EPSILON) ([`site_symmetry_with`](Self::site_symmetry_with)). Under a
+    ///   magnetic point group, whose time reversal moves no point, the operations mapped onto
+    ///   those of its family group F that fix the point ([`family_group`](Self::family_group)),
+    ///   with or without time reversal.
     ///
     /// ```
     /// use symcrys_next::{Hkl, Rational, Uvw, Vector};
@@ -476,6 +481,18 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// // The mirror points 0 and 1/2 of the line group pm.
     /// let pm = LineGroup::Pm.default_setting();
     /// assert_eq!(pm.site_symmetry(Vector::new([half]))?.multiplicity, 1);
+    ///
+    /// // In 4'/m the point 0,0,1/2 on the fourfold axis is fixed by 1, 2, 4⁺' and 4⁻'.
+    /// use symcrys_next::magnetic_point_groups::MagneticPointGroup;
+    /// let s = "4'/m".parse::<MagneticPointGroup>()?.default_setting();
+    /// let site = s.site_symmetry(Vector::new([Rational::ZERO, Rational::ZERO, half]))?;
+    /// let primed: Vec<bool> = site
+    ///     .operations
+    ///     .iter()
+    ///     .map(|&k| s.operations()[k].has_time_reversal())
+    ///     .collect();
+    /// assert_eq!(primed, [false, false, true, true]);
+    /// assert_eq!(site.multiplicity, 2);
     /// # Ok::<(), symcrys_next::Error>(())
     /// ```
     ///
@@ -500,8 +517,9 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     ///
     /// - **A direction under a point group:** the distinct images of a lattice direction or a face
     ///   ([`OrbitEntry`]).
-    /// - **A point:** its images W·x under a point group without time reversal, W·x + w modulo the
-    ///   lattice under a group with translations; a point in floating point is set onto its
+    /// - **A point:** its images W·x under a point group, W·x + w modulo the lattice under a group
+    ///   with translations; under a magnetic group those under its family group F, each with the
+    ///   operations mapped onto its operations of F; a point in floating point is set onto its
     ///   Wyckoff position first, as [`site_symmetry`](Self::site_symmetry) sets it, within the
     ///   tolerance [`EPSILON`](crate::EPSILON).
     ///
@@ -521,7 +539,7 @@ impl<K: CatalogueKey + Operations> Setting<K> {
 
     /// The site symmetry of a point in floating point within a
     /// [`Tolerance<Points>`](crate::tolerances::Points), in the basis of the setting, under a point
-    /// group without time reversal or a group with translations; a Cartesian direction is a
+    /// group or a group with translations; a Cartesian direction is a
     /// question of the Cartesian group of a setting
     /// ([`cartesian_group`](Self::cartesian_group)).
     ///
@@ -555,16 +573,6 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// assert_eq!((site.operations.len(), site.multiplicity), (4, 2));
     /// assert_eq!(site.site, Vector::new([0.0, 0.0, 0.5]));
     /// # Ok::<(), symcrys_next::Error>(())
-    /// ```
-    ///
-    /// The points of a magnetic point group are not answered, so the call does not compile:
-    ///
-    /// ```compile_fail
-    /// use symcrys_next::{Tolerance, Vector};
-    /// use symcrys_next::magnetic_point_groups::MagneticPointGroup;
-    ///
-    /// let s = "mmm".parse::<MagneticPointGroup>().unwrap().default_setting();
-    /// let _ = s.site_symmetry_with(Vector::new([1.0, 0.0, 0.0]), Tolerance::default());
     /// ```
     ///
     /// # Errors
@@ -611,6 +619,17 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// tolerance [`EPSILON`](crate::EPSILON), as
     /// [`site_symmetry_with`](Self::site_symmetry_with) decides it. The faces of a point group are
     /// those of its crystal forms.
+    ///
+    /// The Wyckoff positions of a magnetic point group are not answered, so the call does not
+    /// compile:
+    ///
+    /// ```compile_fail
+    /// use symcrys_next::{Rational, Vector};
+    /// use symcrys_next::magnetic_point_groups::MagneticPointGroup;
+    ///
+    /// let s = "mmm".parse::<MagneticPointGroup>().unwrap().default_setting();
+    /// let _ = s.wyckoff_position(Vector::new([Rational::ZERO; 3]));
+    /// ```
     ///
     /// ```
     /// use symcrys_next::{Rational, Vector};
