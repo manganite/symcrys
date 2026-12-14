@@ -5,7 +5,7 @@
 use super::point_group::family::PointGroups;
 use super::{CatalogueKey, Setting, sealed};
 use crate::analysis::Identified;
-use crate::analysis::identification::identified;
+use crate::analysis::identification::{identified, point_group_key};
 use crate::error::Result;
 use crate::op::{Magnetic, NonMagnetic, PointOp, SymOp, TranslationPart};
 
@@ -136,12 +136,27 @@ pub(crate) fn unitary_subgroup<const N: usize>(
 where
     NonMagnetic: PointGroups<N>,
 {
-    let unitary: Vec<PointOp<N>> = operations
+    identified(&unitary(operations))
+}
+
+/// The key of the unitary subgroup D of a magnetic point group given by its operations, the key
+/// [`unitary_subgroup`] identifies, without its change of basis.
+pub(crate) fn unitary_class<const N: usize>(
+    operations: &[PointOp<N, Magnetic>],
+) -> <NonMagnetic as PointGroups<N>>::Key
+where
+    NonMagnetic: PointGroups<N>,
+{
+    point_group_key(&unitary(operations))
+}
+
+/// The operations without time reversal, in their order.
+fn unitary<const N: usize>(operations: &[PointOp<N, Magnetic>]) -> Vec<PointOp<N>> {
+    operations
         .iter()
         .filter(|op| !op.has_time_reversal())
         .map(|op| op.with_time_reversal(NonMagnetic))
-        .collect();
-    identified(&unitary)
+        .collect()
 }
 
 #[cfg(test)]

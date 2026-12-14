@@ -9,7 +9,7 @@ mod descriptions;
 mod symbols;
 mod tensors;
 
-use super::magnetic::unitary_subgroup;
+use super::magnetic::{unitary_class, unitary_subgroup};
 use super::point::AxesChoice;
 use super::point_group::{self, PointGroupKey, PointSetting};
 use super::{
@@ -489,10 +489,7 @@ impl MagneticPointGroup {
     /// inversion only combined with time reversal, is not centrosymmetric; its class `mmm` is.
     #[must_use]
     pub fn is_centrosymmetric(self) -> bool {
-        self.default_setting()
-            .unitary_subgroup()
-            .key()
-            .is_centrosymmetric()
+        unitary_class(self.default_setting().operations()).is_centrosymmetric()
     }
 
     /// Whether the crystal class is polar: time reversal changes no polar vector.

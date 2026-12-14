@@ -197,7 +197,9 @@ where
 /// # Panics
 ///
 /// Where `linear` is no finite group of integer matrices, a fault of the crate.
-fn point_group_key<const N: usize>(linear: &[PointOp<N>]) -> <NonMagnetic as PointGroups<N>>::Key
+pub(crate) fn point_group_key<const N: usize>(
+    linear: &[PointOp<N>],
+) -> <NonMagnetic as PointGroups<N>>::Key
 where
     NonMagnetic: PointGroups<N>,
 {
