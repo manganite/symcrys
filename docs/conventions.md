@@ -393,6 +393,17 @@ derived from their metrics, those of `Metric` and `IndexSymmetry` are convention
   the tolerance, and replaced by the exact group nearest to them, which every analysis of them
   uses (site symmetry, orbits, identification, tensor forms, the descriptions of its operations).
   This treatment is the crate's: print knows exact operations only.
+- **The product table of a group made exact** is derived from the columns of its generators, as
+  x(zg) = (xz)g, and each product of the caller's operations must lie within half the least
+  distance (√2/6 per entry, the bound of `Operations`) of its entry, else the list is refused
+  (`NoGroupWithin`). With small errors this is the table of the element nearest to each product.
+  From errors of about 0.05 per entry on, at a tolerance of that size, a product can lie within
+  half the least distance of two elements of its time reversal: a list that several groups, or
+  several assignments of its operations to the elements of one, fit within the tolerance may then
+  give one of them instead of an error, and which one can depend on the order of the list. Every
+  result passes the checks of the group made exact: orthogonal and closed to its residual, no two
+  elements within the tolerance, every operation of the caller within the tolerance of an
+  element. The rule is the crate's.
 - **The rotations of a Cartesian group** have the orders 1, 2, 3, 4 and 6 of the crystallographic
   point groups, or 5 of the icosahedral groups. An operation of the caller, or an element the
   operations generate, whose rotation part (the matrix where it is proper, its negation where it
