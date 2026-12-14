@@ -157,6 +157,8 @@ mod tests {
             1e-300,
             f64::MIN_POSITIVE / 3.0,
             5e-324,
+            -5e-324,
+            -f64::MIN_POSITIVE / 3.0,
             f64::MAX,
             -1e200,
         ] {
@@ -169,6 +171,7 @@ mod tests {
             assert_eq!(value, x, "{x}");
         }
         assert_eq!(binary(0.0), (0, 0));
+        assert_eq!(binary(-0.0), (0, 0));
     }
 
     #[test]

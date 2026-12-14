@@ -89,6 +89,7 @@ fn the_largest_denominator_is_the_largest_q_with_q_cubed_times_the_tolerance_at_
  {
     assert_eq!(largest_denominator(1e-5), 46);
     assert_eq!(largest_denominator(1.25e-19), 2_000_000);
+    assert_eq!(largest_denominator(1e-9), 1000);
     assert_eq!(largest_denominator(1e-21), 10_000_000);
     assert_eq!(largest_denominator(0.037_037_037_037_037_18), 2);
     assert_eq!(largest_denominator(1.0 / 27.0), 3);
