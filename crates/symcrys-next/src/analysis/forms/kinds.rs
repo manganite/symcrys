@@ -5,7 +5,7 @@
 
 use std::convert::Infallible;
 
-use super::{FormFamily, Kind};
+use super::{BasisChange, FormFamily, Kind};
 use crate::analysis::wyckoff::subspaces::{SMALL, key};
 use crate::catalogue::PointGroupKey;
 use crate::catalogue::point_group::{signature_of_kinds, with_signature};
@@ -70,14 +70,20 @@ pub(super) fn eigensymmetry<const N: usize>(
     faces: &[[i64; N]],
     metric: &Matrix<i64, N>,
 ) -> Option<Vec<Matrix<Rational, N>>> {
-    let dot = |a: &[i64; N], b: &[i64; N]| -> i64 {
-        Vector::new(*a)
-            .dot(&metric.checked_apply(&Vector::new(*b)).expect(SMALL))
-            .expect(SMALL)
+    // A vector with its image under the metric, whose dot product with a vector is their product
+    // in the metric.
+    let with_metric = |h: [i64; N]| -> Candidate<N> {
+        (
+            Vector::new(h),
+            metric.checked_apply(&Vector::new(h)).expect(SMALL),
+        )
     };
     // A basis of the span, of faces, and the images each vector of the basis may have.
     let mut basis: Vec<[i64; N]> = Vec::new();
     for h in faces {
+        if basis.len() == N {
+            break;
+        }
         let mut with = basis.clone();
         with.push(*h);
         if key(&with).len() > basis.len() {
@@ -88,7 +94,8 @@ pub(super) fn eigensymmetry<const N: usize>(
     if N > spanned + 1 {
         return None;
     }
-    let mut images: Vec<Vec<[i64; N]>> = vec![faces.to_vec(); spanned];
+    let mut images: Vec<Vec<Candidate<N>>> =
+        vec![faces.iter().map(|&h| with_metric(h)).collect(); spanned];
     if spanned < N {
         // The normal z of the span: z·G*·h = 0 for every face h.
         let rows: Vec<[i64; N]> = basis
@@ -102,51 +109,82 @@ pub(super) fn eigensymmetry<const N: usize>(
             .collect();
         let z = primitive(nullspace(&rows)[0]);
         basis.push(z);
-        images.push(vec![z, z.map(|x| -x)]);
+        images.push(vec![with_metric(z), with_metric(z.map(|x| -x))]);
     }
-    let inverse = Matrix::new(std::array::from_fn(|i| basis[i]))
-        .inverse()
-        .expect("a basis of faces is not singular");
-    let set: Vec<Vector<Rational, N>> = faces.iter().map(|&h| rational(h)).collect();
+    // The products bᵢ·G*·bⱼ of the vectors of the basis.
+    let gram: Vec<Vec<i64>> = basis
+        .iter()
+        .map(|&a| {
+            basis
+                .iter()
+                .map(|&b| Vector::new(a).dot(&with_metric(b).1).expect(SMALL))
+                .collect()
+        })
+        .collect();
+    // B⁻¹ = A/L with an integer matrix A: h·T = h·A·P/L is a face h′ exactly where
+    // h·A·P = L·h′, which is decided in integers.
+    let change = BasisChange::of(
+        &Matrix::new(std::array::from_fn(|i| basis[i]))
+            .to_rational()
+            .expect(SMALL),
+    );
+    let (a, l) = (change.p, change.m);
+    let through_a: Vec<Vector<i64, N>> = faces
+        .iter()
+        .map(|&h| a.transpose().checked_apply(&Vector::new(h)).expect(SMALL))
+        .collect();
+    let scaled: std::collections::HashSet<[i64; N]> = faces
+        .iter()
+        .map(|h| h.map(|x| x.checked_mul(l).expect(SMALL)))
+        .collect();
     let mut out: Vec<Matrix<Rational, N>> = Vec::new();
-    let mut chosen: Vec<[i64; N]> = Vec::new();
+    let mut chosen: Vec<&Candidate<N>> = Vec::new();
     extend(
-        &basis,
+        &gram,
         &images,
-        &dot,
         &mut chosen,
-        &mut |images: &[[i64; N]]| {
+        &mut |images: &[&Candidate<N>]| {
             // b·T = p for each vector b of the basis and its image p.
-            let p = Matrix::new(std::array::from_fn(|i| *rational(images[i]).components()));
-            let t = inverse.checked_mul(&p).expect(SMALL);
-            if set.iter().all(|h| set.contains(&image(&t, h))) && !out.contains(&t) {
-                out.push(t);
+            let p = Matrix::new(std::array::from_fn(|i| *images[i].0.components()));
+            let permutes = through_a.iter().all(|ha| {
+                scaled.contains(p.transpose().checked_apply(ha).expect(SMALL).components())
+            });
+            if permutes {
+                let ap = a.checked_mul(&p).expect(SMALL);
+                let t = Matrix::new(
+                    ap.rows()
+                        .map(|row| row.map(|x| Rational::new(x, l).expect(SMALL))),
+                );
+                if !out.contains(&t) {
+                    out.push(t);
+                }
             }
         },
     );
     Some(out)
 }
 
-/// Every choice of images of the vectors of a basis with their mutual products: the first
-/// `chosen.len()` are chosen, the next is tried among its candidates.
-fn extend<const N: usize>(
-    basis: &[[i64; N]],
-    images: &[Vec<[i64; N]>],
-    dot: &dyn Fn(&[i64; N], &[i64; N]) -> i64,
-    chosen: &mut Vec<[i64; N]>,
-    found: &mut dyn FnMut(&[[i64; N]]),
+/// A candidate image of a vector of a basis, with its image under the metric.
+type Candidate<const N: usize> = (Vector<i64, N>, Vector<i64, N>);
+
+/// Every choice of images of the vectors of a basis with their mutual products `gram` in the
+/// metric: the first `chosen.len()` are chosen, the next is tried among its candidates.
+fn extend<'a, const N: usize>(
+    gram: &[Vec<i64>],
+    images: &'a [Vec<Candidate<N>>],
+    chosen: &mut Vec<&'a Candidate<N>>,
+    found: &mut dyn FnMut(&[&Candidate<N>]),
 ) {
     let i = chosen.len();
-    if i == basis.len() {
+    if i == gram.len() {
         found(chosen);
         return;
     }
+    let dot = |a: &Candidate<N>, b: &Candidate<N>| a.0.dot(&b.1).expect(SMALL);
     for p in &images[i] {
-        if (0..i).all(|j| dot(p, &chosen[j]) == dot(&basis[i], &basis[j]))
-            && dot(p, p) == dot(&basis[i], &basis[i])
-        {
-            chosen.push(*p);
-            extend(basis, images, dot, chosen, found);
+        if dot(p, p) == gram[i][i] && (0..i).all(|j| dot(p, chosen[j]) == gram[i][j]) {
+            chosen.push(p);
+            extend(gram, images, chosen, found);
             chosen.pop();
         }
     }

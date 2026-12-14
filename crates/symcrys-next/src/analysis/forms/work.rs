@@ -69,11 +69,6 @@ fn nullspace_n<const N: usize>(equations: &[Vec<i64>], n: usize) -> Vec<Vec<i64>
         .collect()
 }
 
-/// The intersection of two subspaces.
-fn intersection<const N: usize>(a: &[[i64; N]], b: &[[i64; N]]) -> Vectors<N> {
-    nullspace(&[nullspace(a), nullspace(b)].concat())
-}
-
 /// The order [`FaceOrder::LatestPivots`]: as [`point_rank`], but the latest pivots first
 /// (`0,k,l`, `h,h,l`, `0,1,1`).
 fn latest_pivot_rank<const N: usize>(basis: &[[i64; N]]) -> Vec<i64> {
@@ -317,17 +312,26 @@ impl<const N: usize> Work<N> {
                 &mut found,
             );
         }
+        // Each round meets the spaces found before it pairwise, in their order. The pair (b, a)
+        // gives the space of (a, b), a space met with itself gives itself, and a pair met in an
+        // earlier round has its space in the list already: so only the pairs (a, b) with b after
+        // a and b new in the last round are met.
+        let mut normals: Vec<Vectors<N>> = Vec::new();
+        let mut done = 0;
         loop {
             let size = found.len();
-            let list = found.clone();
-            for a in &list {
-                for b in &list {
-                    add(intersection(a, b), &mut found);
+            normals.extend(found[normals.len()..].iter().map(|s| nullspace(s)));
+            for i in 0..size {
+                for j in (i + 1).max(done)..size {
+                    // The intersection: the space normal to the normals of both.
+                    let s = nullspace(&[normals[i].as_slice(), &normals[j]].concat());
+                    add(s, &mut found);
                 }
             }
             if found.len() == size {
                 return found;
             }
+            done = size;
         }
     }
 }

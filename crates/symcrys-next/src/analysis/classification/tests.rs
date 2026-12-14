@@ -208,6 +208,10 @@ fn operations_of_infinite_order_and_large_entries_are_refused_without_overflow()
         [[-1, big, 0], [0, -1, 0], [0, 0, 1]],
         [[2, 0, 0], [0, 1, 0], [0, 0, 1]],
         [[-1, 0, 0], [0, -1, 0], [0, 0, 1 << 40]],
+        // det W = −1 with −W a shear: the trace of the inversion, and of the twofold
+        // rotoinversion with W² ≠ I, whose square has an entry 2⁶³.
+        [[-1, -1, 0], [0, -1, 0], [0, 0, -1]],
+        [[1, big, 0], [0, 1, 0], [0, 0, -1]],
     ] {
         assert_eq!(classify(&m(w)), Err(not_crystallographic()), "{w:?}");
     }

@@ -173,10 +173,10 @@ pub(crate) fn classify<const N: usize>(w: &Matrix<i64, N>) -> Result<PointClass<
     let big_w = big(w);
     if proper {
         let n = order_of_angle(trace - hyperplane).ok_or_else(not_crystallographic)?;
-        if !is_identity(&power(&big_w, n)) {
-            return Err(not_crystallographic());
-        }
         if n == 1 {
+            if !is_identity(&big_w) {
+                return Err(not_crystallographic());
+            }
             return Ok(class(OperationKind::Identity, 1, None));
         }
         return Ok(class(OperationKind::Rotation, n, fixed_axis(&big_w, n)?));
@@ -193,10 +193,10 @@ pub(crate) fn classify<const N: usize>(w: &Matrix<i64, N>) -> Result<PointClass<
     }
     let rotation = big_w.map(|row| row.map(|x| x.negated()));
     let n = order_of_angle(-trace - hyperplane).ok_or_else(not_crystallographic)?;
-    if !is_identity(&power(&rotation, n)) {
-        return Err(not_crystallographic());
-    }
     if n == 1 {
+        if !is_identity(&rotation) {
+            return Err(not_crystallographic());
+        }
         return Ok(class(OperationKind::Inversion, 1, None));
     }
     Ok(class(
@@ -221,6 +221,11 @@ fn is_identity<const N: usize>(w: &[[BigInt; N]; N]) -> bool {
 
 /// The axis of the rotation `r` of order `n` > 1: the image of I + R + … + Rⁿ⁻¹, which projects
 /// onto the fixed space of R; none where it is zero (a rotation of the plane).
+///
+/// # Errors
+///
+/// [`Error::InvalidInput`] where Rⁿ ≠ I, so that `r` is no rotation of order `n`;
+/// [`Error::Overflow`] where a component of the axis does not fit.
 fn fixed_axis<const N: usize>(r: &[[BigInt; N]; N], n: u8) -> Result<Option<[i64; N]>> {
     let mut sum: [[BigInt; N]; N] =
         std::array::from_fn(|i| std::array::from_fn(|j| BigInt::from_i64(i64::from(i == j))));
@@ -228,6 +233,9 @@ fn fixed_axis<const N: usize>(r: &[[BigInt; N]; N], n: u8) -> Result<Option<[i64
     for _ in 1..n {
         p = exact::product(&p, r);
         sum = std::array::from_fn(|i| std::array::from_fn(|j| sum[i][j].plus(&p[i][j])));
+    }
+    if !is_identity(&exact::product(&p, r)) {
+        return Err(not_crystallographic());
     }
     if sum.iter().flatten().all(BigInt::is_zero) {
         return Ok(None);
