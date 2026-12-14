@@ -2,11 +2,11 @@
 
 use crate::error::{Error, Result};
 use crate::math::exact;
-use crate::math::fraction::{largest_denominator, simplest_within, written_fraction};
+use crate::math::fraction::{simplest_within, written_fraction};
 use crate::math::matrix::assert_small;
 use crate::math::matrix::real::ext_rows;
 use crate::math::{Ext, Matrix, Rational, Real, Vector, ext};
-use crate::tolerances::{FRACTION_BOUND, Operations, Tolerance};
+use crate::tolerances::{FRACTION_BOUND, Operations, Tolerance, largest_denominator};
 
 const OPERATION: &str = "change of coordinates";
 

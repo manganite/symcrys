@@ -3,11 +3,10 @@
 
 use super::Rational;
 use super::integer::fit_i64;
-use super::wide::{BigInt, Wide1152};
+use super::wide::Wide1152;
 use crate::error::{Error, Result};
 use crate::tolerances::{
-    CONTINUED_FRACTION_QUOTIENTS, DENOMINATOR_BOUND_SLACK, DENOMINATOR_CAP, EXACT_DENOMINATOR,
-    EXACT_FRACTION_EPSILON, FRACTION_BOUND,
+    CONTINUED_FRACTION_QUOTIENTS, EXACT_DENOMINATOR, EXACT_FRACTION_EPSILON, FRACTION_BOUND,
 };
 
 /// A finite non-negative `f64` as `m · 2^e` with an integer `m` below 2⁵³, exactly.
@@ -136,41 +135,8 @@ pub(crate) fn written_fraction(x: f64) -> Option<Rational> {
         .filter(|f| f.denom() <= EXACT_DENOMINATOR)
 }
 
-/// The largest denominator q with q³ · `tolerance` ≤ 1 + [`DENOMINATOR_BOUND_SLACK`], decided
-/// exactly on the binary values of the tolerance and the bound, at most 2⁶².
-/// A number without a fraction (cos 30°) meets a fraction with a denominator of at most Q within
-/// the tolerance with a chance of about Q² · tolerance; with Q = tolerance^(−1/3) that chance is
-/// tolerance^(1/3), about 2 % at 10⁻⁵ (Q = 46).
-pub(crate) fn largest_denominator(tolerance: f64) -> i64 {
-    let (tm, te) = binary(tolerance);
-    let (bm, be) = binary(1.0 + DENOMINATOR_BOUND_SLACK);
-    // q³ · tm · 2^te ≤ bm · 2^be, both sides scaled to integers by the smaller exponent.
-    let low = te.min(be);
-    let shift = |e: i32| u32::try_from(e - low).expect("the difference of two exponents");
-    let bound = BigInt::from_i64(bm).shl(shift(be));
-    let allows = |q: i64| {
-        let q = BigInt::from_i64(q);
-        let left = q.mul(&q).mul(&q).mul(&BigInt::from_i64(tm)).shl(shift(te));
-        left <= bound
-    };
-    // The predicate is monotonic in q.
-    let (mut lo, mut hi) = (1_i64, DENOMINATOR_CAP);
-    if allows(hi) {
-        return hi;
-    }
-    while hi - lo > 1 {
-        let mid = lo + (hi - lo) / 2;
-        if allows(mid) {
-            lo = mid;
-        } else {
-            hi = mid;
-        }
-    }
-    lo
-}
-
 /// A positive finite `x` as m · 2^e with an integer m below 2⁵³.
-fn binary(x: f64) -> (i64, i32) {
+pub(crate) fn binary(x: f64) -> (i64, i32) {
     let bits = x.to_bits();
     let exponent = i32::try_from((bits >> 52) & 0x7ff).expect("eleven bits");
     let fraction = i64::try_from(bits & ((1 << 52) - 1)).expect("52 bits");
@@ -259,18 +225,11 @@ mod tests {
     }
 
     #[test]
-    fn written_fractions_and_the_largest_denominator() {
+    fn written_fractions() {
         assert_eq!(written_fraction(0.666_666_666_7), Some(r(2, 3)));
         assert_eq!(written_fraction(0.0625), Some(r(1, 16)));
         assert_eq!(written_fraction(0.123_4), None);
         assert_eq!(written_fraction(0.866_025_403_784_438_6), None);
-        assert_eq!(largest_denominator(1e-5), 46);
-        assert_eq!(largest_denominator(1.25e-19), 2_000_000);
-        assert_eq!(largest_denominator(1e-21), 10_000_000);
-        assert_eq!(largest_denominator(0.037_037_037_037_037_18), 2);
-        assert_eq!(largest_denominator(1.0 / 27.0), 3);
-        assert_eq!(largest_denominator(0.099), 2);
-        assert_eq!(largest_denominator(5e-324), 1 << 62);
     }
 
     /// The simplest fraction within the tolerance by search over the denominators, exact in i128

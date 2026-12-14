@@ -338,6 +338,16 @@ Part 7, "Symmetry operations").
   centred alike, their unique axes the three twofold axes of the lattice (ITA Figs. 1.5.1.9,
   1.5.1.10, p. 82), where a cell choice of a monoclinic lattice keeps the unique axis and changes
   the centring. This naming is the crate's.
+- **P read from floating point.** An entry of P is the fraction it is written to rounding
+  ("Fractions written to rounding"), else the simplest fraction within the tolerance of
+  `Operations`, whose denominator must be at most Q, the largest q with q³ · tolerance ≤ 1 (46 at
+  `EPSILON`, at most 2⁶²); any other entry is refused. The bound is the crate's: P is a change
+  between lattice bases, whose entries are fractions such as 1/2 and 1/3, and a number that is
+  no fraction (cos 30°) lies within the tolerance of a fraction with a denominator of at most Q
+  with a chance of about Q² · tolerance, so that Q = tolerance^(−1/3) keeps that chance at
+  tolerance^(1/3), about 2 % at `EPSILON`. The test q³ · tolerance ≤ 1 is decided exactly on the
+  binary values with a slack of 4 units of `f64::EPSILON`, so that a tolerance written as 1/q³
+  (8·10⁻⁶ for q = 50) admits q.
 
 ## Fractions written to rounding
 
@@ -392,8 +402,8 @@ The numeric bounds of the crate are of three kinds: derived from the mathematics
 representation of numbers, a convention, or a threshold of a floating-point algorithm, derived
 from the precision of binary64 where it can be and otherwise a convention whose margin a test
 measures over every point group of the catalogue in random orientations. Each states its kind in
-the module `tolerances`. The conventions, with their reasons (`EPSILON`, degenerate cells and
-fractions written to rounding above):
+the module `tolerances`. The conventions, with their reasons (`EPSILON`, degenerate cells,
+fractions written to rounding and the denominators of P read from floating point above):
 
 | Bound                          | Value | Reason                                                                                                                                                                                                                                                             |
 | ------------------------------ | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

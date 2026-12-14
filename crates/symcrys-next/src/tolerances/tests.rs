@@ -83,3 +83,14 @@ fn half_the_least_distance_separates_the_operations_of_every_point_group() {
     }
     assert!(least >= 2.0 * HALF_LEAST_DISTANCE, "{least}");
 }
+
+#[test]
+fn the_largest_denominator_is_the_largest_q_with_q_cubed_times_the_tolerance_at_most_1() {
+    assert_eq!(largest_denominator(1e-5), 46);
+    assert_eq!(largest_denominator(1.25e-19), 2_000_000);
+    assert_eq!(largest_denominator(1e-21), 10_000_000);
+    assert_eq!(largest_denominator(0.037_037_037_037_037_18), 2);
+    assert_eq!(largest_denominator(1.0 / 27.0), 3);
+    assert_eq!(largest_denominator(0.099), 2);
+    assert_eq!(largest_denominator(5e-324), 1 << 62);
+}
