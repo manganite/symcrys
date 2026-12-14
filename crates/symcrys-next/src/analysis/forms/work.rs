@@ -312,9 +312,10 @@ impl<const N: usize> Work<N> {
                 &mut found,
             );
         }
-        // Each round meets the spaces found before it pairwise, in their order, as the pairs
-        // (a, b) and (b, a) and a space with itself give the same space, and a pair of an earlier
-        // round one found then: only the pairs (a, b), b after a, with b new are met.
+        // Each round meets the spaces found before it pairwise, in their order. The pair (b, a)
+        // gives the space of (a, b), a space met with itself gives itself, and a pair met in an
+        // earlier round has its space in the list already: so only the pairs (a, b) with b after
+        // a and b new in the last round are met.
         let mut normals: Vec<Vectors<N>> = Vec::new();
         let mut done = 0;
         loop {

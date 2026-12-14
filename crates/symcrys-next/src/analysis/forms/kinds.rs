@@ -5,13 +5,12 @@
 
 use std::convert::Infallible;
 
-use super::{FormFamily, Kind};
+use super::{BasisChange, FormFamily, Kind};
 use crate::analysis::wyckoff::subspaces::{SMALL, key};
 use crate::catalogue::PointGroupKey;
 use crate::catalogue::point_group::{signature_of_kinds, with_signature};
 use crate::group::action;
 use crate::lattice::indices::reduce_indices;
-use crate::math::integer::lcm_i64;
 use crate::math::normal_form::nullspace;
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::PointOp;
@@ -112,32 +111,24 @@ pub(super) fn eigensymmetry<const N: usize>(
         basis.push(z);
         images.push(vec![with_metric(z), with_metric(z.map(|x| -x))]);
     }
+    // The products bᵢ·G*·bⱼ of the vectors of the basis.
     let gram: Vec<Vec<i64>> = basis
         .iter()
         .map(|&a| {
-            let a = with_metric(a).1;
             basis
                 .iter()
-                .map(|&b| Vector::new(b).dot(&a).expect(SMALL))
+                .map(|&b| Vector::new(a).dot(&with_metric(b).1).expect(SMALL))
                 .collect()
         })
         .collect();
-    let inverse = Matrix::new(std::array::from_fn(|i| basis[i]))
-        .inverse()
-        .expect("a basis of faces is not singular");
     // B⁻¹ = A/L with an integer matrix A: h·T = h·A·P/L is a face h′ exactly where
     // h·A·P = L·h′, which is decided in integers.
-    let l = inverse
-        .rows()
-        .iter()
-        .flatten()
-        .try_fold(1, |l, x| lcm_i64(l, x.denom()))
-        .expect(SMALL);
-    let a: Matrix<i64, N> = Matrix::new(
-        inverse
-            .rows()
-            .map(|row| row.map(|x| x.numer().checked_mul(l / x.denom()).expect(SMALL))),
+    let change = BasisChange::of(
+        &Matrix::new(std::array::from_fn(|i| basis[i]))
+            .to_rational()
+            .expect(SMALL),
     );
+    let (a, l) = (change.p, change.m);
     let through_a: Vec<Vector<i64, N>> = faces
         .iter()
         .map(|&h| a.transpose().checked_apply(&Vector::new(h)).expect(SMALL))
