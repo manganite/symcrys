@@ -267,7 +267,7 @@ pub(crate) fn order_of<const N: usize>(r: &Matrix<f64, N>, bound: usize) -> Opti
 /// negation in odd dimension, has an order other than 1, 2, 3, 4, 5 or 6 within `bound` in its
 /// trace: a crystallographic order by [`rotation_order_of_trace`], or the order 5, whose
 /// 2 cos φ = tr r − (N − 2) is (√5 − 1)/2 or −(√5 + 1)/2. An improper matrix of even dimension is
-/// a reflection, of order 2; a matrix of one dimension is ±1. `index` is the position of a
+/// a reflection, of order 2; on the line the rotation part is 1. `index` is the position of a
 /// caller's operation, none for an element the operations generate.
 pub(crate) fn check_rotation_order<const N: usize>(
     m: &Matrix<f64, N>,
@@ -275,7 +275,7 @@ pub(crate) fn check_rotation_order<const N: usize>(
     bound: f64,
 ) -> Result<()> {
     let proper = is_proper(m);
-    if N == 1 || (!proper && N.is_multiple_of(2)) {
+    if !proper && N.is_multiple_of(2) {
         return Ok(());
     }
     let r = if proper { *m } else { -*m };
