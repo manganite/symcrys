@@ -146,12 +146,14 @@ fn voigt_index(
 impl Tensor<3> {
     /// The tensor in Voigt's notation: a pair of indices ij that the notation contracts is written
     /// as one index α (11 → 1, 22 → 2, 33 → 3, 23 → 4, 31 → 5, 12 → 6), and where α is 4, 5 or
-    /// 6 the component is that of the tensor multiplied by the factor given for the pair (ITC Vol. D § 1.1.4.10, pp. 24–27; the index pairs, eq. (1.1.4.6), p. 24).
-    /// A named property whose factors ITC fixes gives them:
+    /// 6 the component is that of the tensor multiplied by the factor given for the pair (ITC
+    /// Vol. D § 1.1.4.10, pp. 24–27; the index pairs, eq. (1.1.4.6), p. 24). A named property
+    /// whose factors ITC fixes gives them:
     /// [`MagneticTensorProperty::voigt_factors`](super::MagneticTensorProperty::voigt_factors).
-    /// Of each contracted pair the component with i ≤ j is taken; the index symmetry is that of
-    /// the tensor, which [`Tensor::new`] checks (see [`Tensor`]). The conversion is exact: the
-    /// factors of a component, 1, 2 or 4, are powers of 2.
+    /// Of each contracted pair the component with i ≤ j is taken and its partner is not read; the
+    /// index symmetry is that of the tensor, which [`Tensor::new`] checks within its tolerance
+    /// (see [`Tensor`]). Each entry is exact: the factors of a component, 1, 2 or 4, are powers
+    /// of 2.
     ///
     /// # Errors
     ///
@@ -206,10 +208,10 @@ impl Tensor<3> {
 
     /// The tensor read from a Voigt array within a tolerance ([`to_voigt`](Self::to_voigt) in
     /// reverse): each component is the Voigt component of its index pairs over the factors of the
-    /// pairs. The tensor is checked
-    /// for the index symmetry of the specification within the tolerance, so that a Voigt array
-    /// that is no tensor of it (for rank 4 with interchangeable pairs a 6 × 6 matrix that is not
-    /// symmetric, for a totally symmetric tensor one whose components do not agree) is refused.
+    /// pairs. The tensor is checked for the index symmetry of the specification within the
+    /// tolerance, so that a Voigt array that is no tensor of it (for rank 4 with interchangeable
+    /// pairs a 6 × 6 matrix that is not symmetric, for a totally symmetric tensor one whose
+    /// components do not agree) is refused.
     ///
     /// # Errors
     ///

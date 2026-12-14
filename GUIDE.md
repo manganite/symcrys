@@ -423,8 +423,7 @@ architecture tests and the plan of the work (`CLAUDE.md`) list it, and no change
   (`point`, not `point_f64`).
 - **Conversions.** `from_*` and `to_*` are exact, correctly rounded to `f64`, or an `Err` whose
   variant says why, never an `Option`; a constructor from parts is `from_*`. Reading
-  floating-point numbers within a tolerance is named for it (`read`, `read_with`,
-  `read_voigt_with`).
+  floating-point numbers within a tolerance is named for it (`read`, `read_with`).
 - **Predicates** of a property are `is_*` or `has_*`, fields included (`is_general`), and a
   predicate of a notion exists on every carrier of the notion (`is_polar` of a key and of a
   `CartesianGroup`). A relation to an argument is named by its verb (`allows_property`,
