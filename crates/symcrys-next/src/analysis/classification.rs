@@ -14,6 +14,7 @@ use super::descriptions::{OperationKind, Sense};
 use crate::error::{Error, Result};
 use crate::math::Matrix;
 use crate::math::exact;
+use crate::math::integer::gcd_i64;
 use crate::math::matrix::{Ring, leibniz};
 use crate::math::wide::BigInt;
 
@@ -99,11 +100,17 @@ impl<const N: usize> PointClass<N> {
         let w = big(&self.w);
         if self.is_proper() {
             Some(w)
-        } else if N % 2 == 1 {
+        } else if self.has_rotation_part() {
             Some(w.map(|row| row.map(|x| x.negated())))
         } else {
             None
         }
+    }
+
+    /// Whether the operation has a [rotation part](Self::rotation_part): every operation but a
+    /// reflection of even dimension.
+    pub(crate) fn has_rotation_part(&self) -> bool {
+        self.is_proper() || N % 2 == 1
     }
 
     /// Whether the rotation part reverses `c`: a twofold rotation, or a reflection of odd
@@ -149,18 +156,28 @@ impl<const N: usize> PointClass<N> {
     }
 }
 
-/// The classification of the point operation W.
+/// The classification of the point operation W, computed in `i64` and, where a value on the way
+/// does not fit, again in integers of any length.
 ///
 /// # Errors
 ///
 /// [`Error::InvalidInput`] where W is no operation of a crystallographic point group;
 /// [`Error::Overflow`] only where a component of the axis or normal does not fit in an `i64`.
 pub(crate) fn classify<const N: usize>(w: &Matrix<i64, N>) -> Result<PointClass<N>> {
+    match classify_in::<Matrix<i64, N>, N>(w) {
+        Ok(class) => class,
+        Err(DoesNotFit) => classify_in::<[[BigInt; N]; N], N>(w)
+            .unwrap_or_else(|_| unreachable!("integers of any length always fit")),
+    }
+}
+
+/// [`classify`] with the matrices of the integers `M`.
+fn classify_in<M: Integers<N>, const N: usize>(w: &Matrix<i64, N>) -> Fits<Result<PointClass<N>>> {
     // A determinant that does not fit is not ±1.
     let proper = match w.det() {
         Ok(1) => true,
         Ok(-1) => false,
-        _ => return Err(not_crystallographic()),
+        _ => return Ok(Err(not_crystallographic())),
     };
     let trace: i128 = (0..N).map(|i| i128::from(w.rows()[i][i])).sum();
     let hyperplane = i128::try_from(N).expect("a small dimension") - 2;
@@ -170,53 +187,174 @@ pub(crate) fn classify<const N: usize>(w: &Matrix<i64, N>) -> Result<PointClass<
         axis,
         w: *w,
     };
-    let big_w = big(w);
+    let m = M::of(w);
     if proper {
-        let n = order_of_angle(trace - hyperplane).ok_or_else(not_crystallographic)?;
+        let Some(n) = order_of_angle(trace - hyperplane) else {
+            return Ok(Err(not_crystallographic()));
+        };
         if n == 1 {
-            if !is_identity(&big_w) {
-                return Err(not_crystallographic());
-            }
-            return Ok(class(OperationKind::Identity, 1, None));
+            return Ok(if m == M::identity() {
+                Ok(class(OperationKind::Identity, 1, None))
+            } else {
+                Err(not_crystallographic())
+            });
         }
-        return Ok(class(OperationKind::Rotation, n, fixed_axis(&big_w, n)?));
+        return Ok(fixed_axis(&m, n)?.map(|axis| class(OperationKind::Rotation, n, axis)));
     }
-    if trace == hyperplane && is_identity(&power(&big_w, 2)) {
+    if trace == hyperplane && m.product(&m)? == M::identity() {
         // W² = I with the eigenvalue −1 once: a reflection, whose normal spans the image of W − I.
-        let image: [[BigInt; N]; N] = std::array::from_fn(|i| {
-            std::array::from_fn(|j| big_w[i][j].minus(&BigInt::from_i64(i64::from(i == j))))
-        });
-        return Ok(class(OperationKind::Reflection, 2, first_column(&image)?));
+        let normal = m.minus_identity()?.first_column()?;
+        return Ok(normal.map(|axis| class(OperationKind::Reflection, 2, axis)));
     }
     if N.is_multiple_of(2) {
-        return Err(not_crystallographic());
+        return Ok(Err(not_crystallographic()));
     }
-    let rotation = big_w.map(|row| row.map(|x| x.negated()));
-    let n = order_of_angle(-trace - hyperplane).ok_or_else(not_crystallographic)?;
+    let rotation = m.negated()?;
+    let Some(n) = order_of_angle(-trace - hyperplane) else {
+        return Ok(Err(not_crystallographic()));
+    };
     if n == 1 {
-        if !is_identity(&rotation) {
-            return Err(not_crystallographic());
-        }
-        return Ok(class(OperationKind::Inversion, 1, None));
+        return Ok(if rotation == M::identity() {
+            Ok(class(OperationKind::Inversion, 1, None))
+        } else {
+            Err(not_crystallographic())
+        });
     }
-    Ok(class(
-        OperationKind::Rotoinversion,
-        n,
-        fixed_axis(&rotation, n)?,
-    ))
+    Ok(fixed_axis(&rotation, n)?.map(|axis| class(OperationKind::Rotoinversion, n, axis)))
 }
 
 fn big<const N: usize>(w: &Matrix<i64, N>) -> [[BigInt; N]; N] {
     w.rows().map(|row| row.map(BigInt::from_i64))
 }
 
-/// `wⁿ` for `n` ≥ 1.
-fn power<const N: usize>(w: &[[BigInt; N]; N], n: u8) -> [[BigInt; N]; N] {
-    (1..n).fold(w.clone(), |p, _| exact::product(&p, w))
+/// A value on the way that does not fit in `i64`.
+struct DoesNotFit;
+
+/// A value of a classification in `i64`, or [`DoesNotFit`].
+type Fits<T> = std::result::Result<T, DoesNotFit>;
+
+/// The square matrices an operation is classified with: of `i64`, whose operations fail where a
+/// value does not fit, and of integers of any length, whose operations always succeed.
+trait Integers<const N: usize>: Sized + PartialEq {
+    /// The matrix W.
+    fn of(w: &Matrix<i64, N>) -> Self;
+    fn identity() -> Self;
+    fn product(&self, other: &Self) -> Fits<Self>;
+    fn sum(&self, other: &Self) -> Fits<Self>;
+    fn negated(&self) -> Fits<Self>;
+    /// `self` − I.
+    fn minus_identity(&self) -> Fits<Self>;
+    fn is_zero(&self) -> bool;
+    /// The shortest lattice vector along the first non-zero column, its first non-zero component
+    /// positive; none for the zero matrix.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] where a component does not fit.
+    fn first_column(&self) -> Fits<Result<Option<[i64; N]>>>;
 }
 
-fn is_identity<const N: usize>(w: &[[BigInt; N]; N]) -> bool {
-    (0..N).all(|i| (0..N).all(|j| w[i][j] == BigInt::from_i64(i64::from(i == j))))
+impl<const N: usize> Integers<N> for Matrix<i64, N> {
+    fn of(w: &Matrix<i64, N>) -> Self {
+        *w
+    }
+    fn identity() -> Self {
+        Matrix::identity()
+    }
+    fn product(&self, other: &Self) -> Fits<Self> {
+        self.checked_mul(other).map_err(|_| DoesNotFit)
+    }
+    fn sum(&self, other: &Self) -> Fits<Self> {
+        self.checked_add(other).map_err(|_| DoesNotFit)
+    }
+    fn negated(&self) -> Fits<Self> {
+        self.checked_neg().map_err(|_| DoesNotFit)
+    }
+    fn minus_identity(&self) -> Fits<Self> {
+        self.checked_add(
+            &Matrix::<i64, N>::identity()
+                .checked_neg()
+                .map_err(|_| DoesNotFit)?,
+        )
+        .map_err(|_| DoesNotFit)
+    }
+    fn is_zero(&self) -> bool {
+        self.rows().iter().flatten().all(|&x| x == 0)
+    }
+    fn first_column(&self) -> Fits<Result<Option<[i64; N]>>> {
+        let rows = self.rows();
+        let Some(j) = (0..N).find(|&j| (0..N).any(|i| rows[i][j] != 0)) else {
+            return Ok(Ok(None));
+        };
+        let column: [i64; N] = std::array::from_fn(|i| rows[i][j]);
+        let g = column
+            .iter()
+            .try_fold(0, |g, &x| gcd_i64(g, x))
+            .ok_or(DoesNotFit)?;
+        let negative = column.iter().find(|&&x| x != 0).is_some_and(|&x| x < 0);
+        let mut out = [0; N];
+        for (o, &x) in out.iter_mut().zip(&column) {
+            // g divides x and is positive, so that the quotient is exact.
+            let q = if negative {
+                (x / g).checked_neg()
+            } else {
+                Some(x / g)
+            };
+            *o = q.filter(|&v| v != i64::MIN).ok_or(DoesNotFit)?;
+        }
+        Ok(Ok(Some(out)))
+    }
+}
+
+impl<const N: usize> Integers<N> for [[BigInt; N]; N] {
+    fn of(w: &Matrix<i64, N>) -> Self {
+        big(w)
+    }
+    fn identity() -> Self {
+        std::array::from_fn(|i| std::array::from_fn(|j| BigInt::from_i64(i64::from(i == j))))
+    }
+    fn product(&self, other: &Self) -> Fits<Self> {
+        Ok(exact::product(self, other))
+    }
+    fn sum(&self, other: &Self) -> Fits<Self> {
+        Ok(std::array::from_fn(|i| {
+            std::array::from_fn(|j| self[i][j].plus(&other[i][j]))
+        }))
+    }
+    fn negated(&self) -> Fits<Self> {
+        Ok(self.clone().map(|row| row.map(|x| x.negated())))
+    }
+    fn minus_identity(&self) -> Fits<Self> {
+        Ok(std::array::from_fn(|i| {
+            std::array::from_fn(|j| self[i][j].minus(&BigInt::from_i64(i64::from(i == j))))
+        }))
+    }
+    fn is_zero(&self) -> bool {
+        self.iter().flatten().all(BigInt::is_zero)
+    }
+    fn first_column(&self) -> Fits<Result<Option<[i64; N]>>> {
+        let Some(j) = (0..N).find(|&j| (0..N).any(|i| !self[i][j].is_zero())) else {
+            return Ok(Ok(None));
+        };
+        let column: [BigInt; N] = std::array::from_fn(|i| self[i][j].clone());
+        let g = column.iter().fold(BigInt::zero(), |g, x| g.gcd(x));
+        let sign_negative = column
+            .iter()
+            .find(|x| !x.is_zero())
+            .is_some_and(BigInt::is_negative);
+        let mut out = [0; N];
+        for (o, x) in out.iter_mut().zip(&column) {
+            let (q, _) = x.div_rem_euclid(&g);
+            let q = if sign_negative { q.negated() } else { q };
+            let Some(q) = q.to_i64() else {
+                return Ok(Err(Error::Overflow {
+                    operation: OPERATION,
+                }));
+            };
+            *o = q;
+        }
+        Ok(Ok(Some(out)))
+    }
 }
 
 /// The axis of the rotation `r` of order `n` > 1: the image of I + R + … + Rⁿ⁻¹, which projects
@@ -226,44 +364,20 @@ fn is_identity<const N: usize>(w: &[[BigInt; N]; N]) -> bool {
 ///
 /// [`Error::InvalidInput`] where Rⁿ ≠ I, so that `r` is no rotation of order `n`;
 /// [`Error::Overflow`] where a component of the axis does not fit.
-fn fixed_axis<const N: usize>(r: &[[BigInt; N]; N], n: u8) -> Result<Option<[i64; N]>> {
-    let mut sum: [[BigInt; N]; N] =
-        std::array::from_fn(|i| std::array::from_fn(|j| BigInt::from_i64(i64::from(i == j))));
-    let mut p = sum.clone();
+fn fixed_axis<M: Integers<N>, const N: usize>(r: &M, n: u8) -> Fits<Result<Option<[i64; N]>>> {
+    let mut sum = M::identity();
+    let mut p = M::identity();
     for _ in 1..n {
-        p = exact::product(&p, r);
-        sum = std::array::from_fn(|i| std::array::from_fn(|j| sum[i][j].plus(&p[i][j])));
+        p = p.product(r)?;
+        sum = sum.sum(&p)?;
     }
-    if !is_identity(&exact::product(&p, r)) {
-        return Err(not_crystallographic());
+    if p.product(r)? != M::identity() {
+        return Ok(Err(not_crystallographic()));
     }
-    if sum.iter().flatten().all(BigInt::is_zero) {
-        return Ok(None);
+    if sum.is_zero() {
+        return Ok(Ok(None));
     }
-    first_column(&sum)
-}
-
-/// The shortest lattice vector along the first non-zero column of `m`, its first non-zero
-/// component positive.
-fn first_column<const N: usize>(m: &[[BigInt; N]; N]) -> Result<Option<[i64; N]>> {
-    let Some(j) = (0..N).find(|&j| (0..N).any(|i| !m[i][j].is_zero())) else {
-        return Ok(None);
-    };
-    let column: [BigInt; N] = std::array::from_fn(|i| m[i][j].clone());
-    let g = column.iter().fold(BigInt::zero(), |g, x| g.gcd(x));
-    let sign_negative = column
-        .iter()
-        .find(|x| !x.is_zero())
-        .is_some_and(BigInt::is_negative);
-    let mut out = [0; N];
-    for (o, x) in out.iter_mut().zip(&column) {
-        let (q, _) = x.div_rem_euclid(&g);
-        let q = if sign_negative { q.negated() } else { q };
-        *o = q.to_i64().ok_or(Error::Overflow {
-            operation: OPERATION,
-        })?;
-    }
-    Ok(Some(out))
+    sum.first_column()
 }
 
 #[cfg(test)]

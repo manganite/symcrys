@@ -260,7 +260,7 @@ pub(crate) fn crystal_system<const N: usize, S: Copy>(
     let mut reflection = false;
     for w in linear {
         let c = classify(&w).expect("an operation of a point group is crystallographic");
-        if c.rotation_part().is_some() {
+        if c.has_rotation_part() {
             let rotation = (c.n, c.axis, c.sense(c.axis.as_ref()));
             if !rotations.contains(&rotation) {
                 rotations.push(rotation);

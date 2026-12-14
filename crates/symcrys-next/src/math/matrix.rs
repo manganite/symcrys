@@ -684,6 +684,26 @@ impl<const N: usize> Matrix<i64, N> {
         })
     }
 
+    /// The exact sum `self + other`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] when an entry does not fit.
+    pub(crate) fn checked_add(&self, other: &Self) -> Result<Self> {
+        let mut out = [[0; N]; N];
+        for ((row, other_row), out_row) in self.0.iter().zip(&other.0).zip(&mut out) {
+            for ((&a, &b), entry) in row.iter().zip(other_row).zip(out_row.iter_mut()) {
+                *entry = a
+                    .checked_add(b)
+                    .filter(|&v| v != i64::MIN)
+                    .ok_or(Error::Overflow {
+                        operation: "Matrix::checked_add",
+                    })?;
+            }
+        }
+        Ok(Self(out))
+    }
+
     /// The negated matrix.
     ///
     /// # Errors
@@ -886,7 +906,7 @@ impl<const N: usize> Matrix<Rational, N> {
     /// [`scaled_to_integers`](Self::scaled_to_integers) as 64-bit integers, if the multipliers fit
     /// and every entry of `K` is below 2³¹ in magnitude: the common case, computed without wide
     /// arithmetic.
-    fn scaled_to_small_integers(&self) -> Option<(Matrix<i64, N>, [i64; N])> {
+    pub(crate) fn scaled_to_small_integers(&self) -> Option<(Matrix<i64, N>, [i64; N])> {
         let mut k = [[0_i64; N]; N];
         let mut l = [1_i64; N];
         for ((row, k_row), l) in self.0.iter().zip(&mut k).zip(&mut l) {

@@ -156,6 +156,50 @@ fn every_operation_of_every_crystal_class_is_classified_with_its_axis_and_sense(
 }
 
 #[test]
+fn the_classification_in_i64_is_that_in_integers_of_any_length() {
+    let agree = |w: &Matrix<i64, 3>| match classify_in::<Matrix<i64, 3>, 3>(w) {
+        Ok(found) => {
+            let exact = classify_in::<[[BigInt; 3]; 3], 3>(w)
+                .unwrap_or_else(|_| unreachable!("integers of any length always fit"));
+            assert_eq!(found, exact, "{w:?}");
+            true
+        }
+        Err(DoesNotFit) => false,
+    };
+    // Every operation of the crystal classes is classified in i64.
+    for class in CrystalClass::ALL {
+        for setting in class.settings() {
+            for op in setting.operations() {
+                assert!(agree(op.linear_part()), "{class:?} {op:?}");
+            }
+        }
+    }
+    // Refused matrices, and a fourfold rotation with entries near 2⁶², whose products are
+    // computed wide inside the products of i64 and fit: classified in i64.
+    let k = 1_i64 << 31;
+    for w in [
+        [[1, 1, 0], [0, 1, 0], [0, 0, 1]],
+        [[2, 0, 0], [0, 1, 0], [0, 0, 1]],
+        [[-1, -1, 0], [0, -1, 0], [0, 0, -1]],
+        [[0, 1, 0], [1, 0, 0], [0, 0, 1]],
+        [[-k, -1 - k * k, 0], [1, k, 0], [0, 0, 1]],
+    ] {
+        assert!(agree(&m(w)), "{w:?}");
+    }
+    // Matrices whose square has an entry 2⁶³: answered in integers of any length.
+    let big = 1_i64 << 62;
+    for w in [
+        [[-1, big, 0], [0, -1, 0], [0, 0, 1]],
+        [[1, big, 0], [0, 1, 0], [0, 0, -1]],
+    ] {
+        assert!(!agree(&m(w)), "{w:?}");
+        let exact = classify_in::<[[BigInt; 3]; 3], 3>(&m(w))
+            .unwrap_or_else(|_| unreachable!("integers of any length always fit"));
+        assert_eq!(classify(&m(w)), exact, "{w:?}");
+    }
+}
+
+#[test]
 fn the_rotation_part_of_a_twofold_rotation_and_of_a_mirror_reverses_the_vectors_normal_to_its_axis()
 {
     let two_z = classify(&m([[-1, 0, 0], [0, -1, 0], [0, 0, 1]])).unwrap();
