@@ -548,8 +548,8 @@ impl fmt::Display for Error {
                 write!(
                     f,
                     " has a rotation part of an order other than 1, 2, 3, 4, 5 and 6: its trace \
-                     lies {deviation:.2e} from that of the nearest rotation of such an order, not \
-                     below the dimension times the tolerance (for an element of the group the \
+                     lies {deviation:.2e} from that of the nearest rotation of such an order, \
+                     above the dimension times the tolerance (for an element of the group the \
                      dimension times the distance of near copies, and made exact the dimension \
                      times {EXACT_GROUP_MATCH:.2e}, `tolerances::EXACT_GROUP_MATCH`); a Cartesian \
                      group is a crystallographic point group or an icosahedral group, whose \
@@ -869,8 +869,8 @@ mod tests {
                 },
                 "operation 1 (counted from 0) has a rotation part of an order other than 1, 2, 3, \
                  4, 5 and 6: its trace lies 2.50e-1 from that of the nearest rotation of such an \
-                 order, not below the dimension times the tolerance (for an element of the group \
-                 the dimension times the distance of near copies, and made exact the dimension \
+                 order, above the dimension times the tolerance (for an element of the group the \
+                 dimension times the distance of near copies, and made exact the dimension \
                  times 1.44e-6, `tolerances::EXACT_GROUP_MATCH`); a Cartesian group is a \
                  crystallographic point group or an icosahedral group, whose rotations have these \
                  orders: give operations of such a group",
@@ -882,8 +882,8 @@ mod tests {
                 },
                 "an element that the Cartesian operations generate has a rotation part of an \
                  order other than 1, 2, 3, 4, 5 and 6: its trace lies 2.50e-1 from that of the \
-                 nearest rotation of such an order, not below the dimension times the tolerance \
-                 (for an element of the group the dimension times the distance of near copies, \
+                 nearest rotation of such an order, above the dimension times the tolerance (for \
+                 an element of the group the dimension times the distance of near copies, \
                  and made exact the dimension times 1.44e-6, `tolerances::EXACT_GROUP_MATCH`); a \
                  Cartesian group is a crystallographic point group or an icosahedral group, whose \
                  rotations have these orders: give operations of such a group",

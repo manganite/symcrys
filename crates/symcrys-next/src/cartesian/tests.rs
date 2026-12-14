@@ -1258,8 +1258,9 @@ fn the_thresholds_of_a_group_made_exact_have_their_margins() {
         ORIENTATION_MATCH,
     };
     // Every setting of every point group of one, two and three dimensions, the magnetic point
-    // groups included, and the icosahedral group with time reversal, in their own orientation
-    // and six random ones: exact, rounded to six decimals at EPSILON and to four at 10⁻³.
+    // groups included, and the icosahedral group with time reversal, whole and from its
+    // generators, in their own orientation and six random ones: exact, rounded to six decimals at
+    // EPSILON and to four at 10⁻³.
     let mut next = uniform();
     let space: Vec<Matrix<f64, 3>> = std::iter::once(Matrix::identity())
         .chain((0..6).map(|_| {
@@ -1274,7 +1275,7 @@ fn the_thresholds_of_a_group_made_exact_have_their_margins() {
         }))
         .collect();
     let phi = f64::midpoint(1.0, 5f64.sqrt());
-    let icosahedral = CartesianGroup::new(&[
+    let generators = [
         CartesianOp::new(
             turn([0.0, 1.0, phi], std::f64::consts::TAU / 5.0),
             Magnetic(false),
@@ -1291,8 +1292,8 @@ fn the_thresholds_of_a_group_made_exact_have_their_margins() {
         )
         .unwrap(),
         CartesianOp::new(IDENTITY, Magnetic(true)).unwrap(),
-    ])
-    .unwrap();
+    ];
+    let icosahedral = CartesianGroup::new(&generators).unwrap();
     assert_eq!(icosahedral.exact_operations().len(), 240);
     let roundings = [(None, 1e-9), (Some(6), 1e-5), (Some(4), 1e-3)];
     let mut m = Margins::default();
@@ -1315,9 +1316,16 @@ fn the_thresholds_of_a_group_made_exact_have_their_margins() {
                 }
             }
         }
+        // The whole group, and its generators, whose closure takes products of up to 240
+        // factors.
         for r in &space {
             m.construct(
                 &turned_rounded(icosahedral.exact_operations(), r, decimals),
+                decimals.is_none(),
+                tolerance,
+            );
+            m.construct(
+                &turned_rounded(&generators, r, decimals),
                 decimals.is_none(),
                 tolerance,
             );
@@ -1454,8 +1462,19 @@ fn a_cartesian_group_has_rotations_of_order_one_to_six_only() {
     ));
     assert!(matches!(
         CartesianGroup::new_with(&[plane_turn(1.0)], t(1e-3)),
-        Err(Error::RotationOrder { .. })
+        Err(Error::RotationOrder { index: None, .. })
     ));
+    // A rotation by 3·10⁻⁵, three times the default tolerance, has powers whose traces stay within
+    // the window of the closure up to the largest order of a group: refused as that.
+    let tiny = 3e-5_f64.to_degrees();
+    assert_eq!(
+        CartesianGroup::new(&[plane_turn(tiny)]).map(|g| g.exact_operations().len()),
+        Err(Error::OrderExceeded { bound: 240 })
+    );
+    assert_eq!(
+        CartesianGroup::new(&[space_turns(tiny).0]).map(|g| g.exact_operations().len()),
+        Err(Error::OrderExceeded { bound: 240 })
+    );
 }
 
 #[test]
