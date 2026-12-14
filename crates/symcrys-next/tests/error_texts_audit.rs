@@ -521,12 +521,12 @@ fn the_texts_of_tensors_say_what_is_wrong_and_how_to_pass_it() {
              for rank 2 and 3, two for rank 4",
         ),
         (
-            text(Tensor::<3>::from_voigt(
+            text(Tensor::<3>::read_voigt(
                 symmetric,
                 &Voigt::SixBySix([[0.0; 6]; 6]),
                 &[VoigtFactor::One],
             )),
-            "Tensor::from_voigt: the shape of the Voigt array is not that of the specification: \
+            "Tensor::read_voigt: the shape of the Voigt array is not that of the specification: \
              pass 6 entries for rank 2, 3 × 6 or 6 × 3 for rank 3 (symmetric in the last or the \
              first pair), 6 × 6 for rank 4",
         ),
