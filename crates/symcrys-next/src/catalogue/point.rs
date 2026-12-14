@@ -686,17 +686,20 @@ impl ClassEntry {
             };
             generators.push(list);
         }
-        let groups: Box<[SettingEntry]> = generators
+        let points: Vec<_> = generators
             .into_iter()
-            .map(|generators| {
-                let point = PointSetting::generated(generators, CRYSTAL_CLASS_ORDER);
-                let system = point_group::crystal_system(point.matrices(), SYSTEMS);
-                SettingEntry {
-                    unique_axis: (system == CrystalSystem::Monoclinic).then(|| unique_axis(&point)),
-                    axes: matches!(system, CrystalSystem::Trigonal | CrystalSystem::Hexagonal)
-                        .then(|| axes(&point)),
-                    point,
-                }
+            .map(|generators| PointSetting::generated(generators, CRYSTAL_CLASS_ORDER))
+            .collect();
+        // The crystal system is that of the class, the same in each of its settings.
+        let properties = Properties::of(&points[0], SYSTEMS);
+        let system = properties.system;
+        let groups: Box<[SettingEntry]> = points
+            .into_iter()
+            .map(|point| SettingEntry {
+                unique_axis: (system == CrystalSystem::Monoclinic).then(|| unique_axis(&point)),
+                axes: matches!(system, CrystalSystem::Trigonal | CrystalSystem::Hexagonal)
+                    .then(|| axes(&point)),
+                point,
             })
             .collect();
         let settings = (1..=groups.len())
@@ -707,8 +710,8 @@ impl ClassEntry {
             .collect();
         Self {
             settings,
-            properties: Properties::of(&groups[0].point, SYSTEMS),
             groups,
+            properties,
         }
     }
 }
