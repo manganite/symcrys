@@ -255,11 +255,11 @@ fn lists_that_are_no_group_within_the_tolerance_are_refused() {
         CartesianGroup::new_with(&[skew], t(1e-5)),
         Err(Error::NotOrthogonal { index: 0, .. })
     ));
-    // A rotation by 1°: no finite group within the tolerance.
+    // A rotation by 1°: of order 360, no rotation of a Cartesian group.
     let small = CartesianOp::new(turn([0.0, 0.0, 1.0], 1f64.to_radians()), NonMagnetic).unwrap();
     assert!(matches!(
         CartesianGroup::new_with(&[small], t(1e-5)),
-        Err(Error::OrderExceeded { bound: 240 })
+        Err(Error::RotationOrder { index: Some(0), .. })
     ));
     // m-3m turned and rounded to 3 decimals: not orthogonal at 10⁻⁵, near copies at 0.002, the
     // class at 0.01, about ten times the rounding.
@@ -1105,6 +1105,20 @@ struct Margins {
     axes: f64,
     /// The most sweeps of Jacobi rotations for the deviation of an operation of the caller.
     sweeps: usize,
+    /// The largest deviation of the trace of the rotation part of an operation of the caller, an
+    /// element of the closure and an element of the group made exact from that of a rotation of
+    /// order 1 to 6, over the window it is checked in: N times the tolerance, the distance of
+    /// near copies and `EXACT_GROUP_MATCH`.
+    orders: [f64; 3],
+}
+
+/// How far the trace of the rotation part of `m` lies from that of a rotation of order 1 to 6.
+fn order_deviation<const N: usize>(m: &Matrix<f64, N>) -> f64 {
+    match super::operation::check_rotation_order(m, None, 0.0) {
+        Ok(()) => 0.0,
+        Err(Error::RotationOrder { deviation, .. }) => deviation,
+        Err(other) => panic!("{other:?}"),
+    }
 }
 
 impl Margins {
@@ -1153,6 +1167,23 @@ impl Margins {
     ) {
         let closed = super::ideal::close(ops, tolerance).unwrap();
         let ideal = super::ideal::idealise(ops, &closed, tolerance).unwrap();
+        #[allow(clippy::cast_precision_loss)]
+        let dimension = N as f64;
+        let near = (crate::tolerances::NEAR_COPIES_FACTOR * tolerance)
+            .min(crate::tolerances::HALF_LEAST_DISTANCE);
+        let windows = [
+            (ops, dimension * tolerance),
+            (closed.as_slice(), dimension * near),
+            (
+                ideal.operations.as_slice(),
+                dimension * crate::tolerances::EXACT_GROUP_MATCH,
+            ),
+        ];
+        for (k, (list, window)) in windows.into_iter().enumerate() {
+            for op in list {
+                self.orders[k] = self.orders[k].max(order_deviation(op.matrix()) / window);
+            }
+        }
         let m = ideal.measures;
         self.passes = self.passes.max(m.passes);
         self.root_passes = self.root_passes.max(m.root_passes);
@@ -1219,31 +1250,11 @@ pub(crate) fn turned_rounded<const N: usize, T: TimeReversal>(
         .collect()
 }
 
-#[test]
-fn the_thresholds_of_a_group_made_exact_have_their_margins() {
-    use crate::catalogue::{LinePointGroup, PlanePointGroup};
-    use crate::tolerances::{
-        EXACT_GROUP_MATCH, IDEAL_PASSES, IDEAL_RESIDUAL, IDEAL_SNAP, JACOBI_SWEEPS,
-        ORIENTATION_MATCH,
-    };
-    // Every setting of every point group of one, two and three dimensions, the magnetic point
-    // groups included, and the icosahedral group with time reversal, in their own orientation
-    // and six random ones: exact, rounded to six decimals at EPSILON and to four at 10⁻³.
-    let mut next = uniform();
-    let space: Vec<Matrix<f64, 3>> = std::iter::once(Matrix::identity())
-        .chain((0..6).map(|_| {
-            let axis = [next() - 0.5, next() - 0.5, next() - 0.5];
-            Matrix::new(turn(axis, std::f64::consts::TAU * next()))
-        }))
-        .collect();
-    let plane: Vec<Matrix<f64, 2>> = std::iter::once(Matrix::identity())
-        .chain((0..6).map(|_| {
-            let (s, c) = (std::f64::consts::TAU * next()).sin_cos();
-            Matrix::new([[c, -s], [s, c]])
-        }))
-        .collect();
+/// Generators of the icosahedral group with time reversal, of 240 elements: a fivefold and a
+/// threefold rotation, the inversion and time reversal.
+fn icosahedral_generators() -> [CartesianOp<3, Magnetic>; 4] {
     let phi = f64::midpoint(1.0, 5f64.sqrt());
-    let icosahedral = CartesianGroup::new(&[
+    [
         CartesianOp::new(
             turn([0.0, 1.0, phi], std::f64::consts::TAU / 5.0),
             Magnetic(false),
@@ -1260,8 +1271,35 @@ fn the_thresholds_of_a_group_made_exact_have_their_margins() {
         )
         .unwrap(),
         CartesianOp::new(IDENTITY, Magnetic(true)).unwrap(),
-    ])
-    .unwrap();
+    ]
+}
+
+#[test]
+fn the_thresholds_of_a_group_made_exact_have_their_margins() {
+    use crate::catalogue::{LinePointGroup, PlanePointGroup};
+    use crate::tolerances::{
+        EXACT_GROUP_MATCH, IDEAL_PASSES, IDEAL_RESIDUAL, IDEAL_SNAP, JACOBI_SWEEPS,
+        ORIENTATION_MATCH,
+    };
+    // Every setting of every point group of one, two and three dimensions, the magnetic point
+    // groups included, and the icosahedral group with time reversal, whole and from its
+    // generators, in their own orientation and six random ones: exact, rounded to six decimals at
+    // EPSILON and to four at 10⁻³.
+    let mut next = uniform();
+    let space: Vec<Matrix<f64, 3>> = std::iter::once(Matrix::identity())
+        .chain((0..6).map(|_| {
+            let axis = [next() - 0.5, next() - 0.5, next() - 0.5];
+            Matrix::new(turn(axis, std::f64::consts::TAU * next()))
+        }))
+        .collect();
+    let plane: Vec<Matrix<f64, 2>> = std::iter::once(Matrix::identity())
+        .chain((0..6).map(|_| {
+            let (s, c) = (std::f64::consts::TAU * next()).sin_cos();
+            Matrix::new([[c, -s], [s, c]])
+        }))
+        .collect();
+    let generators = icosahedral_generators();
+    let icosahedral = CartesianGroup::new(&generators).unwrap();
     assert_eq!(icosahedral.exact_operations().len(), 240);
     let roundings = [(None, 1e-9), (Some(6), 1e-5), (Some(4), 1e-3)];
     let mut m = Margins::default();
@@ -1284,9 +1322,16 @@ fn the_thresholds_of_a_group_made_exact_have_their_margins() {
                 }
             }
         }
+        // The whole group, and its generators, whose closure takes products of up to 240
+        // factors.
         for r in &space {
             m.construct(
                 &turned_rounded(icosahedral.exact_operations(), r, decimals),
+                decimals.is_none(),
+                tolerance,
+            );
+            m.construct(
+                &turned_rounded(&generators, r, decimals),
                 decimals.is_none(),
                 tolerance,
             );
@@ -1321,4 +1366,157 @@ fn the_thresholds_of_a_group_made_exact_have_their_margins() {
     assert!(m.sweeps <= JACOBI_SWEEPS / 4, "{m:?}");
     // The derived bound holds: the drift of the powers stays far below it.
     assert!(m.drift <= EXACT_GROUP_MATCH / 1000.0, "{m:?}");
+    // The orders of the rotations are told within their windows with a wide margin.
+    assert!(m.orders[0] <= 0.25, "{m:?}");
+    assert!(m.orders[1] <= 0.1, "{m:?}");
+    assert!(m.orders[2] <= 1e-6, "{m:?}");
+}
+
+/// A rotation of the plane by `degrees`.
+fn plane_turn(degrees: f64) -> CartesianOp<2, NonMagnetic> {
+    let (s, c) = degrees.to_radians().sin_cos();
+    CartesianOp::new([[c, -s], [s, c]], NonMagnetic).unwrap()
+}
+
+/// A reflection of the plane in the line at `degrees` to x.
+fn plane_mirror(degrees: f64) -> CartesianOp<2, NonMagnetic> {
+    let (s, c) = (2.0 * degrees).to_radians().sin_cos();
+    CartesianOp::new([[c, s], [s, -c]], NonMagnetic).unwrap()
+}
+
+/// A rotation of space by `degrees` about [1, 2, 3], and its product with the inversion.
+fn space_turns(degrees: f64) -> (CartesianOp<3, NonMagnetic>, CartesianOp<3, NonMagnetic>) {
+    let r = turn([1.0, 2.0, 3.0], degrees.to_radians());
+    (
+        CartesianOp::new(r, NonMagnetic).unwrap(),
+        CartesianOp::new(r.map(|row| row.map(|x| -x)), NonMagnetic).unwrap(),
+    )
+}
+
+#[test]
+fn a_cartesian_group_has_rotations_of_order_one_to_six_only() {
+    let t = |v: f64| Tolerance::new(v).unwrap();
+    // The orders 1 to 6 in the plane and in space, 5 for the icosahedral groups.
+    for n in 1_u32..=6 {
+        let angle = 360.0 / f64::from(n);
+        assert_eq!(
+            CartesianGroup::new(&[plane_turn(angle)]).map(|g| g.exact_operations().len()),
+            Ok(n as usize),
+            "{n}"
+        );
+        let (rotation, rotoinversion) = space_turns(angle);
+        assert_eq!(
+            CartesianGroup::new(&[rotation, rotoinversion]).map(|g| g.exact_operations().len()),
+            Ok(2 * n as usize),
+            "{n}"
+        );
+    }
+    // A rotation of order 7 or 13, proper or combined with the inversion, is refused as itself.
+    for n in [7_u32, 13] {
+        let angle = 360.0 / f64::from(n);
+        assert!(
+            matches!(
+                CartesianGroup::new(&[plane_turn(angle)]),
+                Err(Error::RotationOrder { index: Some(0), .. })
+            ),
+            "{n}"
+        );
+        let identity = CartesianOp::new(Matrix::<f64, 3>::identity(), NonMagnetic).unwrap();
+        assert!(
+            matches!(
+                CartesianGroup::new(&[identity, space_turns(angle).1]),
+                Err(Error::RotationOrder { index: Some(1), .. })
+            ),
+            "{n}"
+        );
+        // At a tolerance of 0.03 the operation is still told by itself.
+        assert!(
+            matches!(
+                CartesianGroup::new_with(&[plane_turn(angle)], t(0.03)),
+                Err(Error::RotationOrder { index: Some(0), .. })
+            ),
+            "{n}"
+        );
+    }
+    // Two reflections whose lines meet at 360°/14 generate a rotation of order 7: refused as an
+    // element of the group, in the closure at the default tolerance, and at one of 0.03, where
+    // the traces of the elements of the closure lie within its window, in the group made exact.
+    for tolerance in [1e-5, 0.03] {
+        assert!(
+            matches!(
+                CartesianGroup::new_with(
+                    &[plane_mirror(0.0), plane_mirror(180.0 / 7.0)],
+                    t(tolerance)
+                ),
+                Err(Error::RotationOrder { index: None, .. })
+            ),
+            "{tolerance}"
+        );
+    }
+    // Two reflections at 36° generate the fivefold group 5m.
+    assert_eq!(
+        CartesianGroup::new(&[plane_mirror(0.0), plane_mirror(36.0)])
+            .map(|g| g.exact_operations().len()),
+        Ok(10)
+    );
+    // The closure stops at the first element of another order rather than at the largest order
+    // of a group: two reflections at 1° at the default tolerance (their product turns by 2°), a
+    // rotation by 1° at 10⁻³ (from 9° on the trace leaves the window of the closure).
+    assert!(matches!(
+        CartesianGroup::new(&[plane_mirror(0.0), plane_mirror(1.0)]),
+        Err(Error::RotationOrder { index: None, .. })
+    ));
+    assert!(matches!(
+        CartesianGroup::new_with(&[plane_turn(1.0)], t(1e-3)),
+        Err(Error::RotationOrder { index: None, .. })
+    ));
+    // A rotation by 3·10⁻⁵, three times the default tolerance, has powers whose traces stay within
+    // the window of the closure up to the largest order of a group: refused as that.
+    let tiny = 3e-5_f64.to_degrees();
+    assert_eq!(
+        CartesianGroup::new(&[plane_turn(tiny)]).map(|g| g.exact_operations().len()),
+        Err(Error::OrderExceeded { bound: 240 })
+    );
+    assert_eq!(
+        CartesianGroup::new(&[space_turns(tiny).0]).map(|g| g.exact_operations().len()),
+        Err(Error::OrderExceeded { bound: 240 })
+    );
+}
+
+#[test]
+fn a_rotation_of_order_four_turned_a_little_further_is_one_within_the_tolerance_only() {
+    // Turned by 10⁻⁴ beyond 90°, the trace lies about 2·10⁻⁴ from that of the quarter turn: within
+    // N times a tolerance of 10⁻³, whose closure takes its fourth power for the identity, and not
+    // within N times 10⁻⁵.
+    let t = |v: f64| Tolerance::new(v).unwrap();
+    let angle = 90.0 + 1e-4_f64.to_degrees();
+    let (rotation, _) = space_turns(angle);
+    assert_eq!(
+        CartesianGroup::new_with(&[plane_turn(angle)], t(1e-3)).map(|g| g.exact_operations().len()),
+        Ok(4)
+    );
+    assert_eq!(
+        CartesianGroup::new_with(&[rotation], t(1e-3)).map(|g| g.exact_operations().len()),
+        Ok(4)
+    );
+    assert!(matches!(
+        CartesianGroup::new_with(&[plane_turn(angle)], t(1e-5)),
+        Err(Error::RotationOrder { index: Some(0), .. })
+    ));
+    assert!(matches!(
+        CartesianGroup::new_with(&[rotation], t(1e-5)),
+        Err(Error::RotationOrder { index: Some(0), .. })
+    ));
+}
+
+#[test]
+fn an_operation_of_another_order_is_named_by_its_index_at_a_large_tolerance() {
+    // A rotation by 45° in space at 0.2: its trace lies within N times the tolerance of that of a
+    // rotation of order 1 to 6, so that only the group made exact refuses it, by the operation of
+    // the caller whose counterpart it is.
+    let (rotation, _) = space_turns(45.0);
+    assert!(matches!(
+        CartesianGroup::new_with(&[rotation], Tolerance::new(0.2).unwrap()),
+        Err(Error::RotationOrder { index: Some(0), .. })
+    ));
 }

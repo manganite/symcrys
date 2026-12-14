@@ -176,6 +176,19 @@ pub enum Error {
         /// differs from the operation it reads as.
         deviation: f64,
     },
+    /// A caller's Cartesian operation, or an element of the group the operations generate, whose
+    /// rotation part (the matrix where it is proper, its negation in odd dimension) has an order
+    /// other than 1, 2, 3, 4, 5 or 6: a Cartesian group is a crystallographic point group or an
+    /// icosahedral group, whose rotations have these orders (`docs/conventions.md`,
+    /// "Tolerances").
+    RotationOrder {
+        /// The 0-based position of the operation in the list; none for an element the operations
+        /// generate.
+        index: Option<usize>,
+        /// How far the trace of the rotation part lies from that of the nearest rotation of such
+        /// an order.
+        deviation: f64,
+    },
     /// Cartesian operations that do not settle into a group within the tolerance, for the reason
     /// given.
     NoGroupWithin(ToleranceDefect),
@@ -528,6 +541,22 @@ impl fmt::Display for Error {
                  below the tolerance; give the matrix in a Cartesian frame, and a tolerance above \
                  its rounding"
             ),
+            Self::RotationOrder { index, deviation } => {
+                match index {
+                    Some(index) => write!(f, "operation {index} (counted from 0)")?,
+                    None => f.write_str("an element that the Cartesian operations generate")?,
+                }
+                write!(
+                    f,
+                    " has a rotation part of an order other than 1, 2, 3, 4, 5 and 6: its trace \
+                     lies {deviation:.2e} from that of the nearest rotation of such an order, \
+                     above the dimension times the tolerance (for an element of the group the \
+                     dimension times the distance of near copies, and made exact the dimension \
+                     times {EXACT_GROUP_MATCH:.2e}, `tolerances::EXACT_GROUP_MATCH`); a Cartesian \
+                     group is a crystallographic point group or an icosahedral group, whose \
+                     rotations have these orders: give operations of such a group"
+                )
+            }
             Self::NotCrystallographic { index, deviation } => write!(
                 f,
                 "operation {index} (counted from 0) is no crystallographic point operation (a \
@@ -835,6 +864,32 @@ mod tests {
                  and for a single operation a tolerance above its rounding",
             ),
             (
+                Error::RotationOrder {
+                    index: Some(1),
+                    deviation: 0.25,
+                },
+                "operation 1 (counted from 0) has a rotation part of an order other than 1, 2, 3, \
+                 4, 5 and 6: its trace lies 2.50e-1 from that of the nearest rotation of such an \
+                 order, above the dimension times the tolerance (for an element of the group the \
+                 dimension times the distance of near copies, and made exact the dimension \
+                 times 1.44e-6, `tolerances::EXACT_GROUP_MATCH`); a Cartesian group is a \
+                 crystallographic point group or an icosahedral group, whose rotations have these \
+                 orders: give operations of such a group",
+            ),
+            (
+                Error::RotationOrder {
+                    index: None,
+                    deviation: 0.25,
+                },
+                "an element that the Cartesian operations generate has a rotation part of an \
+                 order other than 1, 2, 3, 4, 5 and 6: its trace lies 2.50e-1 from that of the \
+                 nearest rotation of such an order, above the dimension times the tolerance (for \
+                 an element of the group the dimension times the distance of near copies, \
+                 and made exact the dimension times 1.44e-6, `tolerances::EXACT_GROUP_MATCH`); a \
+                 Cartesian group is a crystallographic point group or an icosahedral group, whose \
+                 rotations have these orders: give operations of such a group",
+            ),
+            (
                 Error::NoGroupWithin(ToleranceDefect::NearCopies {
                     first: 4,
                     second: 9,
@@ -977,6 +1032,7 @@ mod tests {
             Error::UnknownSetting { .. } => "UnknownSetting",
             Error::NotOrthogonal { .. } => "NotOrthogonal",
             Error::NotCrystallographic { .. } => "NotCrystallographic",
+            Error::RotationOrder { .. } => "RotationOrder",
             Error::NoGroupWithin(ToleranceDefect::NearCopies { .. }) => "NearCopies",
             Error::NoGroupWithin(ToleranceDefect::Unsettled) => "Unsettled",
             Error::NoGroupWithin(ToleranceDefect::Residual { .. }) => "Residual",
@@ -994,7 +1050,7 @@ mod tests {
     fn every_variant_and_defect_has_a_case_of_its_text() {
         let covered: std::collections::BTreeSet<_> =
             texts().iter().map(|(error, _)| variant(error)).collect();
-        assert_eq!(covered.len(), 34, "{covered:?}");
+        assert_eq!(covered.len(), 35, "{covered:?}");
     }
 
     #[test]
