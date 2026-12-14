@@ -146,11 +146,14 @@ fn voigt_index(
 impl Tensor<3> {
     /// The tensor in Voigt's notation: a pair of indices ij that the notation contracts is written
     /// as one index α (11 → 1, 22 → 2, 33 → 3, 23 → 4, 31 → 5, 12 → 6), and where α is 4, 5 or
-    /// 6 the component is that of the tensor multiplied by the factor given for the pair (ITC Vol. D § 1.1.4.10, pp. 24–27; the index pairs, eq. (1.1.4.6), p. 24).
-    /// A named property whose factors ITC fixes gives them:
+    /// 6 the component is that of the tensor multiplied by the factor given for the pair (ITC
+    /// Vol. D § 1.1.4.10, pp. 24–27; the index pairs, eq. (1.1.4.6), p. 24). A named property
+    /// whose factors ITC fixes gives them:
     /// [`MagneticTensorProperty::voigt_factors`](super::MagneticTensorProperty::voigt_factors).
-    /// Of each contracted pair the component with i ≤ j is taken; the index symmetry is that of
-    /// the tensor, which [`Tensor::new`] checks (see [`Tensor`]).
+    /// Of each contracted pair the component with i ≤ j is taken and its partner is not read; the
+    /// index symmetry is that of the tensor, which [`Tensor::new`] checks within its tolerance
+    /// (see [`Tensor`]). Each entry is exact: the factors of a component, 1, 2 or 4, are powers
+    /// of 2.
     ///
     /// # Errors
     ///
@@ -191,23 +194,24 @@ impl Tensor<3> {
         })
     }
 
-    /// The tensor of a Voigt array, checked as [`from_voigt_with`](Self::from_voigt_with) checks
+    /// The tensor of a Voigt array, checked as [`read_voigt_with`](Self::read_voigt_with) checks
     /// it within [`EPSILON`](crate::EPSILON).
     ///
     /// # Errors
     ///
-    /// As [`from_voigt_with`](Self::from_voigt_with).
-    pub fn from_voigt(spec: TensorSpec, voigt: &Voigt, factors: &[VoigtFactor]) -> Result<Self> {
-        crate::error::named("Tensor::from_voigt", || {
-            Self::from_voigt_with(spec, voigt, factors, Tolerance::default())
+    /// As [`read_voigt_with`](Self::read_voigt_with).
+    pub fn read_voigt(spec: TensorSpec, voigt: &Voigt, factors: &[VoigtFactor]) -> Result<Self> {
+        crate::error::named("Tensor::read_voigt", || {
+            Self::read_voigt_with(spec, voigt, factors, Tolerance::default())
         })
     }
 
-    /// The tensor of a Voigt array ([`to_voigt`](Self::to_voigt) in reverse): each component is
-    /// the Voigt component of its index pairs over the factors of the pairs. The tensor is checked
-    /// for the index symmetry of the specification within the tolerance, so that a Voigt array
-    /// that is no tensor of it (for rank 4 with interchangeable pairs a 6 × 6 matrix that is not
-    /// symmetric, for a totally symmetric tensor one whose components do not agree) is refused.
+    /// The tensor read from a Voigt array within a tolerance ([`to_voigt`](Self::to_voigt) in
+    /// reverse): each component is the Voigt component of its index pairs over the factors of the
+    /// pairs. The tensor is checked for the index symmetry of the specification within the
+    /// tolerance, so that a Voigt array that is no tensor of it (for rank 4 with interchangeable
+    /// pairs a 6 × 6 matrix that is not symmetric, for a totally symmetric tensor one whose
+    /// components do not agree) is refused.
     ///
     /// # Errors
     ///
@@ -216,14 +220,14 @@ impl Tensor<3> {
     /// specification gives; [`Error::NotFinite`] for an entry that is not finite;
     /// [`Error::OutOfRange`] for a component that is not zero and underflows to zero;
     /// [`Error::NotIndexSymmetric`] for a Voigt array that is no tensor of the specification.
-    pub fn from_voigt_with(
+    pub fn read_voigt_with(
         spec: TensorSpec,
         voigt: &Voigt,
         factors: &[VoigtFactor],
         tolerance: Tolerance<IndexSymmetry>,
     ) -> Result<Self> {
-        crate::error::named("Tensor::from_voigt_with", || {
-            let operation = "Tensor::from_voigt_with";
+        crate::error::named("Tensor::read_voigt_with", || {
+            let operation = "Tensor::read_voigt_with";
             let (pairs, shape) = layout(spec)?;
             check_factors(pairs, factors)?;
             let entry: Box<dyn Fn([usize; 2]) -> f64> = match (shape, voigt) {

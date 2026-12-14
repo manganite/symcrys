@@ -373,7 +373,7 @@ fn deviations_along_several_swaps_of_the_indices_do_not_add_up_past_the_toleranc
     let kept = Tensor::<3>::new_with(symmetric, close_enough, tolerance).unwrap();
     let voigt = kept.to_voigt(&[VoigtFactor::One]).unwrap();
     assert!(
-        Tensor::<3>::from_voigt_with(symmetric, &voigt, &[VoigtFactor::One], tolerance).is_ok()
+        Tensor::<3>::read_voigt_with(symmetric, &voigt, &[VoigtFactor::One], tolerance).is_ok()
     );
 }
 
