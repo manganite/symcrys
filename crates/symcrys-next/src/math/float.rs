@@ -410,7 +410,7 @@ impl Ring for Ext {
 /// `|a - b|` of finite numbers, rounded once: infinite beyond `f64::MAX`.
 fn difference(a: f64, b: f64) -> f64 {
     if plain(&[a, b]) {
-        // A difference of numbers from 2⁻³⁰⁰ to 2³⁰⁰ is zero or normal.
+        // A difference of two plain numbers is zero or normal.
         (a - b).abs()
     } else {
         Ext::new(a).sub(Ext::new(b)).abs().to_f64_saturating()
@@ -445,7 +445,8 @@ fn deviation_below<'a>(pairs: impl Iterator<Item = (&'a f64, &'a f64)>, bound: f
     (d < bound).then_some(d)
 }
 
-/// Inputs whose magnitudes lie from 2⁻³⁰⁰ to 2³⁰⁰ (or are zero): products of up to three of them
+/// Inputs whose binary exponents lie from −300 to 300, magnitudes from 2⁻³⁰⁰ to below 2³⁰¹ (or
+/// zero), are plain: products of up to three of them
 /// and the sums of such products stay within the normal range, so that the plain `f64`
 /// computation is the same bits as the one on [`Ext`] (with zero made positive), and only a final
 /// division can leave the range.
@@ -666,7 +667,7 @@ impl<const N: usize> Vector<f64, N> {
 
     fn scale_with(&self, factor: f64, operation: &'static str, rounding: Rounding) -> Result<Self> {
         if plain(self.components()) && plain(&[factor]) {
-            // A product of two numbers from 2⁻³⁰⁰ to 2³⁰⁰ is zero or normal.
+            // A product of two plain numbers is zero or normal.
             return Ok(self.map(|x| x * factor + 0.0));
         }
         let f = ext(&[factor], operation)?[0];
@@ -1292,7 +1293,7 @@ mod tests {
     }
 
     #[test]
-    fn a_number_is_plain_from_two_to_the_minus_300_to_two_to_the_300() {
+    fn a_number_is_plain_where_its_exponent_is_from_minus_300_to_300() {
         let by_exponent = |x: f64| x == 0.0 || (x.is_finite() && exponent(x).abs() <= 300);
         let below_one = 2.0 - pow2(-52);
         for (x, expected) in [
@@ -1413,15 +1414,20 @@ mod tests {
                 (d < bound).then_some(d)
             );
             // Exact cancellation, and a difference of one unit in the last place.
-            let near = v.map(|x| x * (1.0 + pow2(-52)));
+            let near = v.map(|x| {
+                if x == 0.0 {
+                    x
+                } else {
+                    f64::from_bits(x.to_bits() + 1)
+                }
+            });
             for (a, b) in [(v, v), (v, -v), (v, near)] {
                 let (x, y) = (
                     ext(a.components(), "").unwrap(),
                     ext(b.components(), "").unwrap(),
                 );
+                let (sum, difference) = (a.checked_add(&b).unwrap(), a.checked_sub(&b).unwrap());
                 for i in 0..3 {
-                    let (sum, difference) =
-                        (a.checked_add(&b).unwrap(), a.checked_sub(&b).unwrap());
                     assert_eq!(
                         sum[i].to_bits(),
                         x[i].add(y[i]).to_f64("").unwrap().to_bits()

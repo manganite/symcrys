@@ -187,19 +187,20 @@ pub(crate) struct Measures {
     pub(crate) nearest_table: bool,
 }
 
-/// The closure `closed` of the caller's `operations` made exact: each matrix f(x) replaced by the
+/// The closure `group` of the caller's `operations` made exact: each matrix f(x) replaced by the
 /// mean of f(xy)·f(y)⁻¹ over the group until nothing changes, an exact representation nearby,
 /// made orthogonal by its invariant metric M = (1/n) Σ fᵀf as M^½·f·M^−½; entries near exact
 /// values set to them; then checked.
 ///
 /// # Errors
 ///
-/// [`Error::NoGroupWithin`]: [`ToleranceDefect::Unsettled`] where a product is near no element
-/// or not within [`HALF_LEAST_DISTANCE`] of its entry of the product table, the averaging does
-/// not settle or a matrix on the way is singular, [`ToleranceDefect::Residual`] where the result
-/// is not a group of orthogonal matrices to [`IDEAL_RESIDUAL`], [`ToleranceDefect::NearCopies`]
-/// where two elements settle onto one operation, [`ToleranceDefect::FarFrom`] where an operation of the caller lies the tolerance or
-/// farther from every element of its time reversal.
+/// [`Error::NoGroupWithin`]: [`ToleranceDefect::Unsettled`] where a product of two elements is
+/// not within [`HALF_LEAST_DISTANCE`] of an element of its time reversal, its entry of the product
+/// table derived from the columns of the generators, where the averaging does not settle or where
+/// a matrix on the way is singular; [`ToleranceDefect::Residual`] where the result is not a group
+/// of orthogonal matrices to [`IDEAL_RESIDUAL`]; [`ToleranceDefect::NearCopies`] where two elements
+/// settle onto one operation; [`ToleranceDefect::FarFrom`] where an operation of the caller lies
+/// the tolerance or farther from every element of its time reversal.
 #[allow(clippy::too_many_lines)] // the steps of one computation, in order
 pub(crate) fn idealise<const N: usize, T: TimeReversal>(
     operations: &[CartesianOp<N, T>],
@@ -277,17 +278,15 @@ pub(crate) fn idealise<const N: usize, T: TimeReversal>(
             i += 1;
         }
     }
-    // Each product of the other columns within half the least distance of its entry and of its
-    // time reversal, as the search makes each entry of a generator's column.
+    // Each product of the other columns lies within half the least distance of its entry, as the
+    // search ensures for the columns of the generators; the entry, (xz)h for x(zh), has its time
+    // reversal.
     for x in 0..n {
         for y in (0..n).filter(|y| !generators.contains(y)) {
-            let k = table[x][y];
-            let t = time_reversal_product(group[x].time_reversal(), group[y].time_reversal());
-            if group[k].time_reversal() != t
-                || matrices[x]
-                    .rounded_mul(&matrices[y])
-                    .max_deviation_below(&matrices[k], HALF_LEAST_DISTANCE)
-                    .is_none()
+            if matrices[x]
+                .rounded_mul(&matrices[y])
+                .max_deviation_below(&matrices[table[x][y]], HALF_LEAST_DISTANCE)
+                .is_none()
             {
                 return Err(unsettled());
             }
