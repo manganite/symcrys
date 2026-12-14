@@ -90,7 +90,7 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
         "rotateTensor" => rotate_tensor(a(0), a(1), a(2), a(3)),
         "rotateTensors" => rotate_tensors(a(0), a(1), a(2), a(3)),
         "toVoigt" => to_voigt(a(0), a(1), a(2)),
-        "fromVoigt" => from_voigt(a(0), a(1), a(2)),
+        "fromVoigt" => read_voigt(a(0), a(1), a(2)),
         // Indices.
         "reduceIndices" => integers::<3>(a(0)).and_then(|h| Ok(json!(Hkl(h).reduced()?.0))),
         "planeToFourIndices" => {
@@ -785,8 +785,8 @@ fn to_voigt(t: &Value, s: &Value, options: &Value) -> Reply {
     Ok(voigt_value(&t.to_voigt(&factors(options)?)?))
 }
 
-fn from_voigt(v: &Value, s: &Value, options: &Value) -> Reply {
-    let t = Tensor::<3>::from_voigt_with(
+fn read_voigt(v: &Value, s: &Value, options: &Value) -> Reply {
+    let t = Tensor::<3>::read_voigt_with(
         spec(s)?,
         &voigt(v)?,
         &factors(options)?,

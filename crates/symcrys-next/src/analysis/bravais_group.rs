@@ -16,27 +16,11 @@ use crate::error::{Error, Result};
 use crate::lattice::Lattice;
 use crate::math::Matrix;
 use crate::math::exact::{self, BigFraction};
+use crate::math::fraction::binary;
 use crate::math::matrix::cofactor;
 use crate::math::wide::BigInt;
 use crate::op::{PointOp, TimeReversal};
 use crate::tolerances::{Metric, Tolerance};
-
-/// A finite `f64` as m·2^e, m an integer of at most 53 bits with the sign of the number.
-#[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
-pub(crate) fn binary(x: f64) -> (i64, i32) {
-    if x == 0.0 {
-        return (0, 0);
-    }
-    let bits = x.to_bits();
-    let exponent = ((bits >> 52) & 0x7ff) as i32;
-    let fraction = (bits & ((1 << 52) - 1)) as i64;
-    let (m, e) = if exponent == 0 {
-        (fraction, -1074)
-    } else {
-        (fraction | (1 << 52), exponent - 1075)
-    };
-    (if x < 0.0 { -m } else { m }, e)
-}
 
 type Exact<const N: usize> = [[BigInt; N]; N];
 

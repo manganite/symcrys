@@ -452,8 +452,9 @@ impl fmt::Display for Error {
                  {tolerance:?} of no fraction with a denominator of at most \
                  {largest_denominator}, the largest q with q³ · tolerance ≤ 1 (at most 2⁶²), \
                  beyond which a number that is no fraction would lie within the tolerance of one \
-                 with a chance of about tolerance^(1/3): the matrix P of a change of coordinates \
-                 has fractions as entries; pass them written to rounding or as fractions"
+                 with a chance proportional to tolerance^(1/3): the matrix P of a change of \
+                 coordinates has fractions as entries; pass them written to rounding or as \
+                 fractions"
             ),
             Self::NotInteger { row, column, entry } => write!(
                 f,
@@ -718,9 +719,9 @@ mod tests {
                 "change of coordinates: the entry 0.7363 of P lies within the tolerance 1e-5 of no \
                  fraction with a denominator of at most 46, the largest q with q³ · tolerance ≤ 1 \
                  (at most 2⁶²), beyond which a number that is no fraction would lie within the \
-                 tolerance of one with a chance of about tolerance^(1/3): the matrix P of a change \
-                 of coordinates has fractions as entries; pass them written to rounding or as \
-                 fractions",
+                 tolerance of one with a chance proportional to tolerance^(1/3): the matrix P of a \
+                 change of coordinates has fractions as entries; pass them written to rounding or \
+                 as fractions",
             ),
             (
                 Error::NotInteger {

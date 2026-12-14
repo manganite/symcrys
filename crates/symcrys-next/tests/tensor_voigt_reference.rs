@@ -3,7 +3,7 @@
 //! § 1.1.4.10.5, p. 27), of the piezomagnetic tensor, eq. (1.5.7.4), p. 134, and the contraction of
 //! the susceptibility of second-harmonic generation, § 1.7.2.2.1.3, p. 185, read from
 //! `references/itc/vol-d-1.1.4.10-voigt.md`, are evaluated on tensors with the index symmetry of
-//! each quantity and compared with `to_voigt` with the factors of that quantity; `from_voigt` takes
+//! each quantity and compared with `to_voigt` with the factors of that quantity; `read_voigt` takes
 //! the Voigt array back. The printed forms in Voigt's notation are compared in
 //! `tensor_form_reference.rs` and `tensor_magnetic_reference.rs`.
 
@@ -170,11 +170,11 @@ fn tensor(spec: TensorSpec, components: &[f64]) -> Tensor<3> {
     Tensor::<3>::new(spec, components.to_vec()).unwrap()
 }
 
-/// `from_voigt` gives the tensor back.
+/// `read_voigt` gives the tensor back.
 fn check_back(name: &str, q: &Quantity, t: &[f64], v: &Voigt) {
-    let back = Tensor::<3>::from_voigt(q.spec, v, q.factors).unwrap();
+    let back = Tensor::<3>::read_voigt(q.spec, v, q.factors).unwrap();
     for (n, (&x, &y)) in back.components().iter().zip(t).enumerate() {
-        close(x, y, &format!("{name}: from_voigt at {n}"));
+        close(x, y, &format!("{name}: read_voigt at {n}"));
     }
 }
 
@@ -366,7 +366,7 @@ fn check_rank_4(name: &str, own: &[String], t: &[f64], v: &Voigt) -> usize {
 
 /// ITC Vol. D § 1.1.4.10.3 (pp. 24–25), § 1.1.4.10.5 (p. 27) and eq. (1.5.7.4) (p. 134): each
 /// printed relation of d, e, s, c, p, π, Q and Λ holds for `to_voigt` with the factors of the
-/// quantity, and `from_voigt` gives the tensor back.
+/// quantity, and `read_voigt` gives the tensor back.
 #[test]
 fn third_and_fourth_rank_tensors_have_the_printed_voigt_components() {
     let all = relations();
