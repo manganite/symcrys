@@ -6,7 +6,8 @@
 //! each step of a formula. They are never returned to a caller; a result is converted back
 //! to `i64`, `i128` or a reduced fraction, refused as an overflow, or a decision.
 //!
-//! Both compute on their limbs with the same functions. Every operation of a `Wide<L>` keeps its
+//! Both compute on their limbs with the same functions; a `BigInt` that fits in an `i128` computes
+//! on the `i128` and falls back to its limbs where a result does not fit. Every operation of a `Wide<L>` keeps its
 //! result below `2^(64 · L)`; the callers choose `L` so that this holds for every input
 //! (`debug_assert`s check it).
 
@@ -1329,6 +1330,22 @@ mod tests {
         assert_eq!(BigInt::from_i64(i64::MIN).to_i64(), None);
         assert_eq!(BigInt::from_i64(-i64::MAX).to_i64(), Some(-i64::MAX));
         assert!(max.sub(&max).is_zero() && !two_127.sub(&two_127).is_negative());
+        assert_eq!(BigInt::from_i64(0).shl(200), big(0));
+        assert_eq!(one.shl(128).magnitude_u128(), None);
+        assert_eq!(one.shl(128).bits(), 129);
+        assert_eq!(BigInt::from_i64(-1).shl(128), one.shl(128).neg());
+        assert_eq!(min.bits(), 128);
+        // A dividend beyond i128 over a small negative divisor, with a quotient within it.
+        let a = min.sub(&one);
+        let d = BigInt::from_i64(-3);
+        let (q, r) = a.div_rem_euclid(&d);
+        assert_eq!(q.mul(&d).add(&r), a);
+        assert!(!r.is_negative() && r < big(3));
+        assert_eq!(q, big(i128::MIN / -3 + 1));
+        assert_eq!(
+            BigInt::from_i64(-1).div_rem_euclid(&min),
+            (one.clone(), max.clone())
+        );
     }
 
     #[test]

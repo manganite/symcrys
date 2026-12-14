@@ -1292,6 +1292,66 @@ mod tests {
     }
 
     #[test]
+    fn a_number_is_plain_from_two_to_the_minus_300_to_two_to_the_300() {
+        let by_exponent = |x: f64| x == 0.0 || (x.is_finite() && exponent(x).abs() <= 300);
+        let below_one = 2.0 - pow2(-52);
+        for (x, expected) in [
+            (0.0, true),
+            (-0.0, true),
+            (pow2(-300), true),
+            (-pow2(-300), true),
+            (below_one * pow2(-301), false),
+            (below_one * pow2(300), true),
+            (pow2(301), false),
+            (f64::from_bits(1), false),
+            (f64::MIN_POSITIVE, false),
+            (f64::INFINITY, false),
+            (f64::NEG_INFINITY, false),
+            (f64::NAN, false),
+        ] {
+            assert_eq!(plain(&[x]), expected, "{x:e}");
+            assert_eq!(by_exponent(x), expected, "{x:e}");
+        }
+    }
+
+    #[test]
+    fn sums_differences_and_multiples_of_plain_numbers_have_a_positive_zero() {
+        let v = Vector::new([-0.0, 0.0, 1.5]);
+        let bits = |v: Vector<f64, 3>| v.components().map(f64::to_bits);
+        let zero = 0.0_f64.to_bits();
+        assert_eq!(bits(v.checked_add(&v).unwrap())[0], zero);
+        assert_eq!(bits(v.checked_sub(&-v).unwrap())[0], zero);
+        assert_eq!(bits(v.checked_sub(&v).unwrap()), [zero; 3]);
+        assert_eq!(bits(v.checked_add(&-v).unwrap()), [zero; 3]);
+        assert_eq!(bits(v.checked_scale(-2.0).unwrap())[..2], [zero; 2]);
+    }
+
+    #[test]
+    fn the_deviation_below_a_bound_is_the_deviation_where_it_is_below() {
+        let a = Matrix::new([[1.0, 0.5], [0.25, -1.0]]);
+        let b = Matrix::new([[1.0, 0.75], [0.25, -1.0]]);
+        assert_eq!(a.max_deviation(&b), 0.25);
+        assert_eq!(a.max_deviation_below(&b, 0.5), Some(0.25));
+        assert_eq!(a.max_deviation_below(&b, 0.25), None);
+        assert_eq!(a.max_deviation_below(&a, f64::MIN_POSITIVE), Some(0.0));
+        // A value that is not finite after the bound is reached, and before it.
+        let c = Matrix::new([[1.0, 0.75], [f64::NAN, -1.0]]);
+        assert_eq!(a.max_deviation_below(&c, 0.1), None);
+        assert_eq!(a.max_deviation_below(&c, 1.0), None);
+        assert!(a.max_deviation(&c).is_nan());
+        // Beyond the plain range: the difference is that of the computation on Ext.
+        let tiny = Matrix::new([[f64::from_bits(3), 0.0], [0.0, 0.0]]);
+        let zero = Matrix::zero();
+        assert_eq!(
+            tiny.max_deviation_below(&zero, 1.0),
+            Some(f64::from_bits(3))
+        );
+        let huge = Matrix::new([[f64::MAX, 0.0], [0.0, 0.0]]);
+        assert_eq!(huge.max_deviation(&-huge), f64::INFINITY);
+        assert_eq!(huge.max_deviation_below(&-huge, f64::MAX), None);
+    }
+
+    #[test]
     fn the_plain_and_the_extended_path_agree_where_both_apply() {
         let mut state = 0x9e37_79b9_7f4a_7c15_u64;
         let mut next = || {
@@ -1329,16 +1389,16 @@ mod tests {
             let f = ext(&[factor], "").unwrap()[0];
             for i in 0..3 {
                 assert_eq!(
-                    v.checked_add(&w).unwrap()[i],
-                    x[i].add(y[i]).to_f64("").unwrap()
+                    v.checked_add(&w).unwrap()[i].to_bits(),
+                    x[i].add(y[i]).to_f64("").unwrap().to_bits()
                 );
                 assert_eq!(
-                    v.checked_sub(&w).unwrap()[i],
-                    x[i].sub(y[i]).to_f64("").unwrap()
+                    v.checked_sub(&w).unwrap()[i].to_bits(),
+                    x[i].sub(y[i]).to_f64("").unwrap().to_bits()
                 );
                 assert_eq!(
-                    v.checked_scale(factor).unwrap()[i],
-                    x[i].mul(f).to_f64("").unwrap()
+                    v.checked_scale(factor).unwrap()[i].to_bits(),
+                    x[i].mul(f).to_f64("").unwrap().to_bits()
                 );
             }
             let largest = (0..3).fold(Ext::ZERO, |d, i| {
@@ -1346,6 +1406,32 @@ mod tests {
                 if d.abs_lt(e) { e } else { d }
             });
             assert_eq!(v.max_deviation(&w), largest.to_f64("").unwrap());
+            let bound = next().abs();
+            let d = m.max_deviation(&m.map(|x| x * factor));
+            assert_eq!(
+                m.max_deviation_below(&m.map(|x| x * factor), bound),
+                (d < bound).then_some(d)
+            );
+            // Exact cancellation, and a difference of one unit in the last place.
+            let near = v.map(|x| x * (1.0 + pow2(-52)));
+            for (a, b) in [(v, v), (v, -v), (v, near)] {
+                let (x, y) = (
+                    ext(a.components(), "").unwrap(),
+                    ext(b.components(), "").unwrap(),
+                );
+                for i in 0..3 {
+                    let (sum, difference) =
+                        (a.checked_add(&b).unwrap(), a.checked_sub(&b).unwrap());
+                    assert_eq!(
+                        sum[i].to_bits(),
+                        x[i].add(y[i]).to_f64("").unwrap().to_bits()
+                    );
+                    assert_eq!(
+                        difference[i].to_bits(),
+                        x[i].sub(y[i]).to_f64("").unwrap().to_bits()
+                    );
+                }
+            }
             if let Ok(inv) = m.inverse() {
                 inverses += 1;
                 assert_eq!(
