@@ -101,9 +101,6 @@ fn location_in<const N: usize>(
     order: Order,
     operation: &'static str,
 ) -> Result<(Matrix<i64, N>, [BigFraction; N])> {
-    let system: Vec<Equation<N>> = a.iter().cloned().zip(t.iter().cloned()).collect();
-    let (equations, _) =
-        exact::reduced(system).expect("the equations of a location have a solution");
     // The directions: the reduced echelon form of a basis of the solutions of a·x = 0, so that
     // each has its own first non-zero component, the column of its parameter.
     let (directions, pivots) = exact::primitive_echelon(&exact::nullspace(a), operation)?;
@@ -113,6 +110,13 @@ fn location_in<const N: usize>(
             row[first] = x;
         }
     }
+    // A set through the origin has the origin as its constant: every coordinate is zero.
+    if t.iter().all(BigFraction::is_zero) {
+        return Ok((Matrix::new(linear), std::array::from_fn(|_| integer(0))));
+    }
+    let system: Vec<Equation<N>> = a.iter().cloned().zip(t.iter().cloned()).collect();
+    let (equations, _) =
+        exact::reduced(system).expect("the equations of a location have a solution");
     // The constant: a·x = t with x_i = 0 added in the order while each equation is independent
     // of those before, until the solution is one point.
     let mut constrained = equations;
@@ -672,7 +676,12 @@ impl<const N: usize> Flat<N> {
         lattice: &TranslationLattice<N>,
         order: Order,
     ) -> Result<Self> {
-        let (constant, _) = least_translate_in(&linear, constant, lattice, &[], order)?;
+        // Without a periodic coordinate, the only translate is the flat itself.
+        let constant = if (0..N).any(|j| lattice.periodic(j)) {
+            least_translate_in(&linear, constant, lattice, &[], order)?.0
+        } else {
+            constant.clone().map(|c| c.lowest())
+        };
         Ok(Self {
             linear,
             constant,
