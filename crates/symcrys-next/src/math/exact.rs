@@ -723,6 +723,20 @@ pub(crate) fn conjugated<const N: usize>(
     p: &Matrix<Rational, N>,
     operation: &'static str,
 ) -> Result<Option<Matrix<i64, N>>> {
+    match conjugated_small(q, w, p) {
+        Ok(found) => Ok(found),
+        Err(DoesNotFit) => conjugated_rational(q, w, p, operation),
+    }
+}
+
+/// [`conjugated`] in rationals and, where a value on the way does not fit, again in exact
+/// fractions.
+fn conjugated_rational<const N: usize>(
+    q: &Matrix<Rational, N>,
+    w: &Matrix<Rational, N>,
+    p: &Matrix<Rational, N>,
+    operation: &'static str,
+) -> Result<Option<Matrix<i64, N>>> {
     exactly(
         || Ok(q.checked_mul(w)?.checked_mul(p)?.to_integer().ok()),
         || {
@@ -737,6 +751,37 @@ pub(crate) fn conjugated<const N: usize>(
             Ok(Some(Matrix::new(out)))
         },
     )
+}
+
+/// [`conjugated`] in `i64`, for an integer matrix `w`: with q = diag(1/l)·K, its rows scaled to
+/// integers, and p = L·diag(1/m), its columns scaled to integers, (q·w·p)ᵢⱼ = (K·w·L)ᵢⱼ / (lᵢ·mⱼ),
+/// an integer where lᵢ·mⱼ divides it. [`DoesNotFit`] where `w` is not an integer matrix or a
+/// value on the way does not fit.
+fn conjugated_small<const N: usize>(
+    q: &Matrix<Rational, N>,
+    w: &Matrix<Rational, N>,
+    p: &Matrix<Rational, N>,
+) -> Fits<Option<Matrix<i64, N>>> {
+    let w = w.to_integer().map_err(|_| DoesNotFit)?;
+    let (k, l) = q.scaled_to_small_integers().ok_or(DoesNotFit)?;
+    let (lt, m) = p.transpose().scaled_to_small_integers().ok_or(DoesNotFit)?;
+    let kwl = k
+        .checked_mul(&w)
+        .and_then(|kw| kw.checked_mul(&lt.transpose()))
+        .map_err(|_| DoesNotFit)?;
+    let mut out = [[0; N]; N];
+    for ((o, row), &li) in out.iter_mut().zip(kwl.rows()).zip(&l) {
+        for ((o, &x), &mj) in o.iter_mut().zip(row).zip(&m) {
+            let d = i128::from(li) * i128::from(mj);
+            let x = i128::from(x);
+            if x % d != 0 {
+                return Ok(None);
+            }
+            // |x / d| ≤ |x| < 2⁶³.
+            *o = i64::try_from(x / d).map_err(|_| DoesNotFit)?;
+        }
+    }
+    Ok(Some(Matrix::new(out)))
 }
 
 /// q·(t + w·p − p), exactly.
@@ -768,6 +813,68 @@ pub(crate) fn shifted_translation<const N: usize>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_conjugate_in_i64_is_the_conjugate_in_rationals() {
+        const OP: &str = "test";
+        let r = |n, d| Rational::new(n, d).unwrap();
+        let rational = |m: [[i64; 3]; 3]| Matrix::new(m).to_rational().unwrap();
+        // The 48 signed permutation matrices of m-3m.
+        let mut ops = Vec::new();
+        for perm in [
+            [0, 1, 2],
+            [0, 2, 1],
+            [1, 0, 2],
+            [1, 2, 0],
+            [2, 0, 1],
+            [2, 1, 0],
+        ] {
+            for signs in 0..8 {
+                ops.push(rational(std::array::from_fn(|i| {
+                    std::array::from_fn(|j| match (perm[i] == j, signs >> i & 1) {
+                        (false, _) => 0,
+                        (true, 0) => 1,
+                        (true, _) => -1,
+                    })
+                })));
+            }
+        }
+        ops.push(rational([[0, -1, 0], [1, -1, 0], [0, 0, 1]]));
+        // Hexagonal to rhombohedral axes, with denominators 3; a doubled axis, which carries
+        // some operations onto no integer matrix; a basis whose scaled entries leave i64 on the
+        // way, so that only the rational path answers.
+        let obverse = Matrix::new([
+            [r(2, 3), r(-1, 3), r(-1, 3)],
+            [r(1, 3), r(1, 3), r(-2, 3)],
+            [r(1, 3), r(1, 3), r(1, 3)],
+        ]);
+        let doubled = rational([[2, 0, 0], [0, 1, 0], [0, 0, 1]]);
+        let large = Matrix::new([
+            [r(1 << 40, 3), r(0, 1), r(0, 1)],
+            [r(0, 1), r(1, (1 << 40) + 1), r(0, 1)],
+            [r(0, 1), r(0, 1), r(1, 1)],
+        ]);
+        let (mut integer, mut not_integer) = (0, 0);
+        for p in [obverse, doubled, large] {
+            let q = p.inverse().unwrap();
+            for w in &ops {
+                let expected = conjugated_rational(&q, w, &p, OP);
+                match conjugated_small(&q, w, &p) {
+                    Ok(found) => {
+                        assert_eq!(Ok(found), expected, "{p:?} {w:?}");
+                        match found {
+                            Some(_) => integer += 1,
+                            None => not_integer += 1,
+                        }
+                    }
+                    Err(DoesNotFit) => assert!(p == large, "{p:?} {w:?}"),
+                }
+                assert_eq!(conjugated(&q, w, &p, OP), expected, "{p:?} {w:?}");
+            }
+        }
+        // Both answers occur on the path in i64.
+        assert!(integer > 0 && not_integer > 0);
+    }
 
     #[test]
     fn the_echelon_form_and_null_space_are_exact_beyond_the_range_of_the_rationals() {
