@@ -123,7 +123,28 @@ fn cases() -> Vec<Case> {
         },
         Case {
             group: "Lattices",
-            label: "change of coordinates from f64 (hR, 1/3)",
+            label: "CoordinateChange::read_with(hR, 1/3)",
+            setup: || {
+                let third = 1.0 / 3.0;
+                let p = Matrix::new([
+                    [2.0 * third, -third, -third],
+                    [third, third, -2.0 * third],
+                    [third, third, third],
+                ]);
+                let shift = Vector::new([0.25, 0.0, 0.125]);
+                call(move || {
+                    CoordinateChange::read_with(
+                        black_box(p),
+                        black_box(shift),
+                        Tolerance::default(),
+                    )
+                    .expect("a change")
+                })
+            },
+        },
+        Case {
+            group: "Lattices",
+            label: "CoordinateChange::read_with refused (shift 0.1234)",
             setup: || {
                 let third = 1.0 / 3.0;
                 let p = Matrix::new([
@@ -138,7 +159,7 @@ fn cases() -> Vec<Case> {
                         black_box(shift),
                         Tolerance::default(),
                     )
-                    .expect("a change")
+                    .expect_err("a shift that is no written fraction")
                 })
             },
         },
