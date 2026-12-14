@@ -4,7 +4,7 @@
 //! but their matrices are a group only within an error, so they are replaced by the exact group
 //! nearest to them.
 
-use super::operation::{CartesianOp, is_proper};
+use super::operation::{CartesianOp, check_rotation_order, is_proper};
 use crate::error::{Error, Result, ToleranceDefect};
 use crate::math::Matrix;
 use crate::op::{TimeReversal, no_time_reversal, time_reversal_product};
@@ -44,9 +44,11 @@ fn op<const N: usize, T: TimeReversal>(m: Matrix<f64, N>, t: T) -> CartesianOp<N
 ///
 /// # Errors
 ///
-/// [`Error::OrderExceeded`] beyond [`CALLER_GROUP_ORDER`] elements; [`Error::NoGroupWithin`]
-/// with [`ToleranceDefect::NearCopies`] where two elements are one operation with different
-/// rounding errors.
+/// [`Error::OrderExceeded`] beyond [`CALLER_GROUP_ORDER`] elements; [`Error::RotationOrder`] for an
+/// element whose rotation part has an order other than 1, 2, 3, 4, 5 or 6 within N times the
+/// distance of near copies in its trace; [`Error::NoGroupWithin`] with
+/// [`ToleranceDefect::NearCopies`] where two elements are one operation with different rounding
+/// errors.
 pub(crate) fn close<const N: usize, T: TimeReversal>(
     operations: &[CartesianOp<N, T>],
     tolerance: f64,
@@ -101,6 +103,13 @@ pub(crate) fn close<const N: usize, T: TimeReversal>(
         }
     }
     let near = (NEAR_COPIES_FACTOR * tolerance).min(HALF_LEAST_DISTANCE);
+    // An element of another order than the bound of near copies is derived for is refused as such
+    // before it could be taken for a near copy; its trace sums N entries, each within `near`.
+    #[allow(clippy::cast_precision_loss)]
+    let bound = N as f64 * near;
+    for a in &group {
+        check_rotation_order(a.matrix(), None, bound)?;
+    }
     for (i, a) in group.iter().enumerate() {
         if let Some(j) = (i + 1..group.len()).find(|&j| same_within(a, &group[j], near)) {
             return Err(Error::NoGroupWithin(ToleranceDefect::NearCopies {

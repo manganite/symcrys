@@ -382,6 +382,16 @@ derived from their metrics, those of `Metric` and `IndexSymmetry` are convention
   the tolerance, and replaced by the exact group nearest to them, which every analysis of them
   uses (site symmetry, orbits, identification, tensor forms, the descriptions of its operations).
   This treatment is the crate's: print knows exact operations only.
+- **The rotations of a Cartesian group** have the orders 1, 2, 3, 4 and 6 of the crystallographic
+  point groups, or 5 of the icosahedral groups. An operation of the caller, or an element the
+  operations generate, whose rotation part (the matrix where it is proper, its negation where it
+  is improper in three dimensions; a reflection of the plane has order 2) has another order is
+  refused (`Error::RotationOrder`): the bound of `Operations` and the bounds of the closure hold
+  for such groups only, and a group with a rotation by 360°/7 is no crystallographic group. The
+  order is read from the trace, N − 2 + 2 cos φ for a rotation by φ, within N times the tolerance
+  for the operations of the caller, N times the distance of near copies ("Bounds") for the
+  elements of the closure, and N times `EXACT_GROUP_MATCH` for the group made exact. The rule is
+  the crate's.
 - **Points** are compared per coordinate modulo the lattice ("Points in floating point"): of a
   plane group modulo ℤ², of a frieze group x modulo 1 and y as it is, of a point group as they
   are.

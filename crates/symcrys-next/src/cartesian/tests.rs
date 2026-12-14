@@ -255,11 +255,11 @@ fn lists_that_are_no_group_within_the_tolerance_are_refused() {
         CartesianGroup::new_with(&[skew], t(1e-5)),
         Err(Error::NotOrthogonal { index: 0, .. })
     ));
-    // A rotation by 1°: no finite group within the tolerance.
+    // A rotation by 1°: of order 360, no rotation of a Cartesian group.
     let small = CartesianOp::new(turn([0.0, 0.0, 1.0], 1f64.to_radians()), NonMagnetic).unwrap();
     assert!(matches!(
         CartesianGroup::new_with(&[small], t(1e-5)),
-        Err(Error::OrderExceeded { bound: 240 })
+        Err(Error::RotationOrder { index: Some(0), .. })
     ));
     // m-3m turned and rounded to 3 decimals: not orthogonal at 10⁻⁵, near copies at 0.002, the
     // class at 0.01, about ten times the rounding.
@@ -1321,4 +1321,93 @@ fn the_thresholds_of_a_group_made_exact_have_their_margins() {
     assert!(m.sweeps <= JACOBI_SWEEPS / 4, "{m:?}");
     // The derived bound holds: the drift of the powers stays far below it.
     assert!(m.drift <= EXACT_GROUP_MATCH / 1000.0, "{m:?}");
+}
+
+/// A rotation of the plane by `degrees`.
+fn plane_turn(degrees: f64) -> CartesianOp<2, NonMagnetic> {
+    let (s, c) = degrees.to_radians().sin_cos();
+    CartesianOp::new([[c, -s], [s, c]], NonMagnetic).unwrap()
+}
+
+/// A reflection of the plane in the line at `degrees` to x.
+fn plane_mirror(degrees: f64) -> CartesianOp<2, NonMagnetic> {
+    let (s, c) = (2.0 * degrees).to_radians().sin_cos();
+    CartesianOp::new([[c, s], [s, -c]], NonMagnetic).unwrap()
+}
+
+/// A rotation of space by `degrees` about [1, 2, 3], and its product with the inversion.
+fn space_turns(degrees: f64) -> (CartesianOp<3, NonMagnetic>, CartesianOp<3, NonMagnetic>) {
+    let r = turn([1.0, 2.0, 3.0], degrees.to_radians());
+    (
+        CartesianOp::new(r, NonMagnetic).unwrap(),
+        CartesianOp::new(r.map(|row| row.map(|x| -x)), NonMagnetic).unwrap(),
+    )
+}
+
+#[test]
+fn a_cartesian_group_has_rotations_of_order_one_to_six_only() {
+    let t = |v: f64| Tolerance::new(v).unwrap();
+    // The orders 1 to 6 in the plane and in space, 5 for the icosahedral groups.
+    for n in 1_u32..=6 {
+        let angle = 360.0 / f64::from(n);
+        assert_eq!(
+            CartesianGroup::new(&[plane_turn(angle)]).map(|g| g.exact_operations().len()),
+            Ok(n as usize),
+            "{n}"
+        );
+        let (rotation, rotoinversion) = space_turns(angle);
+        assert_eq!(
+            CartesianGroup::new(&[rotation, rotoinversion]).map(|g| g.exact_operations().len()),
+            Ok(2 * n as usize),
+            "{n}"
+        );
+    }
+    // A rotation of order 7 or 13, proper or combined with the inversion, is refused as itself.
+    for n in [7_u32, 13] {
+        let angle = 360.0 / f64::from(n);
+        assert!(
+            matches!(
+                CartesianGroup::new(&[plane_turn(angle)]),
+                Err(Error::RotationOrder { index: Some(0), .. })
+            ),
+            "{n}"
+        );
+        let identity = CartesianOp::new(Matrix::<f64, 3>::identity(), NonMagnetic).unwrap();
+        assert!(
+            matches!(
+                CartesianGroup::new(&[identity, space_turns(angle).1]),
+                Err(Error::RotationOrder { index: Some(1), .. })
+            ),
+            "{n}"
+        );
+        // At a tolerance where the elements of the group would lie within the distance of near
+        // copies of each other, the order is still told.
+        assert!(
+            matches!(
+                CartesianGroup::new_with(&[plane_turn(angle)], t(0.03)),
+                Err(Error::RotationOrder { index: Some(0), .. })
+            ),
+            "{n}"
+        );
+    }
+    // Two reflections whose lines meet at 360°/14 generate a rotation of order 7: refused as an
+    // element of the group, at the default tolerance and at one of 0.03.
+    for tolerance in [1e-5, 0.03] {
+        assert!(
+            matches!(
+                CartesianGroup::new_with(
+                    &[plane_mirror(0.0), plane_mirror(180.0 / 7.0)],
+                    t(tolerance)
+                ),
+                Err(Error::RotationOrder { index: None, .. })
+            ),
+            "{tolerance}"
+        );
+    }
+    // Two reflections at 36° generate the fivefold group 5m.
+    assert_eq!(
+        CartesianGroup::new(&[plane_mirror(0.0), plane_mirror(36.0)])
+            .map(|g| g.exact_operations().len()),
+        Ok(10)
+    );
 }

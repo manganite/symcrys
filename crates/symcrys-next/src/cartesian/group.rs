@@ -3,8 +3,8 @@
 
 use super::ideal::{close, idealise, same_within};
 use super::operation::{
-    CartesianOp, CartesianOperationDescription, check_orthogonal, describe, is_proper, normal_of,
-    order_of, rotation_axis, turns_plus,
+    CartesianOp, CartesianOperationDescription, check_orthogonal, check_rotation_order, describe,
+    is_proper, normal_of, order_of, rotation_axis, turns_plus,
 };
 use std::any::Any;
 use std::fmt;
@@ -165,10 +165,13 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     /// # Errors
     ///
     /// [`Error::NotOrthogonal`](crate::Error::NotOrthogonal) for a matrix that is not orthogonal
-    /// within the tolerance; [`Error::OrderExceeded`](crate::Error::OrderExceeded)
-    /// beyond 240 elements (matrices with errors too large for the tolerance, or a rotation by an
-    /// angle that is not 360°/n); [`Error::NoGroupWithin`](crate::Error::NoGroupWithin) where the
-    /// closure does not settle into an exact group near the operations.
+    /// within the tolerance; [`Error::RotationOrder`](crate::Error::RotationOrder) for an
+    /// operation of the list, or an element that the list generates, whose rotation part has an
+    /// order other than 1, 2, 3, 4, 5 and 6 (a rotation by 360°/7, two mirrors at 180°/7: a
+    /// Cartesian group is a crystallographic point group or an icosahedral group);
+    /// [`Error::OrderExceeded`](crate::Error::OrderExceeded) beyond 240 elements (matrices with
+    /// errors too large for the tolerance); [`Error::NoGroupWithin`](crate::Error::NoGroupWithin)
+    /// where the closure does not settle into an exact group near the operations.
     ///
     /// # Panics
     ///
@@ -179,8 +182,12 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         tolerance: Tolerance<Operations>,
     ) -> Result<Self> {
         crate::error::named("CartesianGroup::new_with", || {
+            // The trace sums N entries, each within the tolerance.
+            #[allow(clippy::cast_precision_loss)]
+            let dimension = N as f64;
             for (index, op) in operations.iter().enumerate() {
                 check_orthogonal(op.matrix(), index, tolerance.value())?;
+                check_rotation_order(op.matrix(), Some(index), dimension * tolerance.value())?;
             }
             let closed = close(operations, tolerance.value())?;
             // The list is the whole group, each operation once, where its closure is no larger and
@@ -193,6 +200,9 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
                 });
             let group = if complete { operations } else { &closed };
             let ideal = idealise(operations, group, tolerance.value())?;
+            for op in &ideal.operations {
+                check_rotation_order(op.matrix(), None, dimension * EXACT_GROUP_MATCH)?;
+            }
             // The exact counterpart of each operation of the caller: the element at its index
             // where the list is the whole group, else the nearest one of its time reversal.
             let counterparts: Box<[usize]> = operations
