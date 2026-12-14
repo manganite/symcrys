@@ -396,11 +396,12 @@ pub(crate) fn primitive_integers<const N: usize>(
 /// One equation a·x = b of a linear system in exact fractions.
 pub(crate) type Equation<const N: usize> = ([BigFraction; N], BigFraction);
 
-/// A value on the way that does not fit in the field of the computation.
-struct DoesNotFit;
+/// A value on the way that does not fit in the numbers of a computation (`i64`, rationals), so
+/// that it is computed again in integers or fractions of any length.
+pub(crate) struct DoesNotFit;
 
-/// A value of a computation in a field, or [`DoesNotFit`].
-type Fits<T> = std::result::Result<T, DoesNotFit>;
+/// A value of a computation, or [`DoesNotFit`].
+pub(crate) type Fits<T> = std::result::Result<T, DoesNotFit>;
 
 /// The arithmetic of the linear systems: rationals, whose operations fail where a value does not
 /// fit, and exact fractions, whose operations always succeed. A system is solved in rationals
@@ -755,8 +756,9 @@ fn conjugated_rational<const N: usize>(
 
 /// [`conjugated`] in `i64`, for an integer matrix `w`: with q = diag(1/l)·K, its rows scaled to
 /// integers, and p = L·diag(1/m), its columns scaled to integers, (q·w·p)ᵢⱼ = (K·w·L)ᵢⱼ / (lᵢ·mⱼ),
-/// an integer where lᵢ·mⱼ divides it. [`DoesNotFit`] where `w` is not an integer matrix or a
-/// value on the way does not fit.
+/// an integer where lᵢ·mⱼ divides it. [`DoesNotFit`] where `w` is not an integer matrix, where
+/// the scaled rows of q or columns of p are not small (an entry of 2³¹ or more), or where a value
+/// on the way does not fit.
 fn conjugated_small<const N: usize>(
     q: &Matrix<Rational, N>,
     w: &Matrix<Rational, N>,
@@ -777,8 +779,7 @@ fn conjugated_small<const N: usize>(
             if x % d != 0 {
                 return Ok(None);
             }
-            // |x / d| ≤ |x| < 2⁶³.
-            *o = i64::try_from(x / d).map_err(|_| DoesNotFit)?;
+            *o = i64::try_from(x / d).expect("|x / d| ≤ |x| < 2⁶³ for an entry x of an i64 matrix");
         }
     }
     Ok(Some(Matrix::new(out)))

@@ -14,7 +14,8 @@ use super::descriptions::{OperationKind, Sense};
 use crate::error::{Error, Result};
 use crate::math::Matrix;
 use crate::math::exact;
-use crate::math::integer::gcd_i64;
+use crate::math::exact::{DoesNotFit, Fits};
+use crate::math::integer::{fit_i64, reduce_i128};
 use crate::math::matrix::{Ring, leibniz};
 use crate::math::wide::BigInt;
 
@@ -227,12 +228,6 @@ fn big<const N: usize>(w: &Matrix<i64, N>) -> [[BigInt; N]; N] {
     w.rows().map(|row| row.map(BigInt::from_i64))
 }
 
-/// A value on the way that does not fit in `i64`.
-struct DoesNotFit;
-
-/// A value of a classification in `i64`, or [`DoesNotFit`].
-type Fits<T> = std::result::Result<T, DoesNotFit>;
-
 /// The square matrices an operation is classified with: of `i64`, whose operations fail where a
 /// value does not fit, and of integers of any length, whose operations always succeed.
 trait Integers<const N: usize>: Sized + PartialEq {
@@ -279,28 +274,19 @@ impl<const N: usize> Integers<N> for Matrix<i64, N> {
         .map_err(|_| DoesNotFit)
     }
     fn is_zero(&self) -> bool {
-        self.rows().iter().flatten().all(|&x| x == 0)
+        Matrix::is_zero(self)
     }
     fn first_column(&self) -> Fits<Result<Option<[i64; N]>>> {
         let rows = self.rows();
         let Some(j) = (0..N).find(|&j| (0..N).any(|i| rows[i][j] != 0)) else {
             return Ok(Ok(None));
         };
-        let column: [i64; N] = std::array::from_fn(|i| rows[i][j]);
-        let g = column
-            .iter()
-            .try_fold(0, |g, &x| gcd_i64(g, x))
-            .ok_or(DoesNotFit)?;
-        let negative = column.iter().find(|&&x| x != 0).is_some_and(|&x| x < 0);
+        let column: [i128; N] = std::array::from_fn(|i| i128::from(rows[i][j]));
+        let reduced = reduce_i128(column).expect("the column is not zero");
+        let negative = reduced.iter().find(|&&x| x != 0).is_some_and(|&x| x < 0);
         let mut out = [0; N];
-        for (o, &x) in out.iter_mut().zip(&column) {
-            // g divides x and is positive, so that the quotient is exact.
-            let q = if negative {
-                (x / g).checked_neg()
-            } else {
-                Some(x / g)
-            };
-            *o = q.filter(|&v| v != i64::MIN).ok_or(DoesNotFit)?;
+        for (o, &x) in out.iter_mut().zip(&reduced) {
+            *o = fit_i64(if negative { -x } else { x }).ok_or(DoesNotFit)?;
         }
         Ok(Ok(Some(out)))
     }

@@ -690,18 +690,20 @@ impl<const N: usize> Matrix<i64, N> {
     ///
     /// [`Error::Overflow`] when an entry does not fit.
     pub(crate) fn checked_add(&self, other: &Self) -> Result<Self> {
-        let mut out = [[0; N]; N];
-        for ((row, other_row), out_row) in self.0.iter().zip(&other.0).zip(&mut out) {
-            for ((&a, &b), entry) in row.iter().zip(other_row).zip(out_row.iter_mut()) {
-                *entry = a
-                    .checked_add(b)
-                    .filter(|&v| v != i64::MIN)
-                    .ok_or(Error::Overflow {
-                        operation: "Matrix::checked_add",
-                    })?;
+        crate::error::named("Matrix::checked_add", || {
+            let mut out = [[0; N]; N];
+            for ((row, other_row), out_row) in self.0.iter().zip(&other.0).zip(&mut out) {
+                for ((&a, &b), entry) in row.iter().zip(other_row).zip(out_row.iter_mut()) {
+                    *entry =
+                        a.checked_add(b)
+                            .filter(|&v| v != i64::MIN)
+                            .ok_or(Error::Overflow {
+                                operation: "Matrix::checked_add",
+                            })?;
+                }
             }
-        }
-        Ok(Self(out))
+            Ok(Self(out))
+        })
     }
 
     /// The negated matrix.
