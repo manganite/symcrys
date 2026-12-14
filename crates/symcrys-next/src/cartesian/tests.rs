@@ -1250,6 +1250,30 @@ pub(crate) fn turned_rounded<const N: usize, T: TimeReversal>(
         .collect()
 }
 
+/// Generators of the icosahedral group with time reversal, of 240 elements: a fivefold and a
+/// threefold rotation, the inversion and time reversal.
+fn icosahedral_generators() -> [CartesianOp<3, Magnetic>; 4] {
+    let phi = f64::midpoint(1.0, 5f64.sqrt());
+    [
+        CartesianOp::new(
+            turn([0.0, 1.0, phi], std::f64::consts::TAU / 5.0),
+            Magnetic(false),
+        )
+        .unwrap(),
+        CartesianOp::new(
+            turn([1.0, 1.0, 1.0], std::f64::consts::TAU / 3.0),
+            Magnetic(false),
+        )
+        .unwrap(),
+        CartesianOp::new(
+            [[-1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, -1.0]],
+            Magnetic(false),
+        )
+        .unwrap(),
+        CartesianOp::new(IDENTITY, Magnetic(true)).unwrap(),
+    ]
+}
+
 #[test]
 fn the_thresholds_of_a_group_made_exact_have_their_margins() {
     use crate::catalogue::{LinePointGroup, PlanePointGroup};
@@ -1274,25 +1298,7 @@ fn the_thresholds_of_a_group_made_exact_have_their_margins() {
             Matrix::new([[c, -s], [s, c]])
         }))
         .collect();
-    let phi = f64::midpoint(1.0, 5f64.sqrt());
-    let generators = [
-        CartesianOp::new(
-            turn([0.0, 1.0, phi], std::f64::consts::TAU / 5.0),
-            Magnetic(false),
-        )
-        .unwrap(),
-        CartesianOp::new(
-            turn([1.0, 1.0, 1.0], std::f64::consts::TAU / 3.0),
-            Magnetic(false),
-        )
-        .unwrap(),
-        CartesianOp::new(
-            [[-1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, -1.0]],
-            Magnetic(false),
-        )
-        .unwrap(),
-        CartesianOp::new(IDENTITY, Magnetic(true)).unwrap(),
-    ];
+    let generators = icosahedral_generators();
     let icosahedral = CartesianGroup::new(&generators).unwrap();
     assert_eq!(icosahedral.exact_operations().len(), 240);
     let roundings = [(None, 1e-9), (Some(6), 1e-5), (Some(4), 1e-3)];
