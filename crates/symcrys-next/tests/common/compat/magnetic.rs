@@ -110,7 +110,7 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
         "rotateTensor" => rotate_tensor(a(0), a(1), a(2), a(3)),
         "rotateTensors" => rotate_tensors(a(0), a(1), a(2), a(3)),
         "toVoigt" => to_voigt(a(0), a(1), a(2)),
-        "fromVoigt" => from_voigt(a(0), a(1), a(2)),
+        "fromVoigt" => read_voigt(a(0), a(1), a(2)),
         "changeOfCoordinates" => change_of_coordinates(args),
         _ => return None,
     })
@@ -526,12 +526,12 @@ fn to_voigt_with(t: &Value, spec: TensorSpec, options: &Value, factors: &[VoigtF
     Ok(voigt_value(&t.to_voigt(factors)?))
 }
 
-fn from_voigt(v: &Value, s: &Value, options: &Value) -> Reply {
-    from_voigt_with(v, spec(s)?.spec(), options, &factors_of(s, options)?)
+fn read_voigt(v: &Value, s: &Value, options: &Value) -> Reply {
+    read_voigt_with(v, spec(s)?.spec(), options, &factors_of(s, options)?)
 }
 
-fn from_voigt_with(v: &Value, spec: TensorSpec, options: &Value, factors: &[VoigtFactor]) -> Reply {
-    let t = Tensor::<3>::from_voigt_with(spec, &voigt(v)?, factors, tolerance(options)?)?;
+fn read_voigt_with(v: &Value, spec: TensorSpec, options: &Value, factors: &[VoigtFactor]) -> Reply {
+    let t = Tensor::<3>::read_voigt_with(spec, &voigt(v)?, factors, tolerance(options)?)?;
     Ok(json!(t.components()))
 }
 
