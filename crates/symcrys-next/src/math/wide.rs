@@ -6,9 +6,10 @@
 //! each step of a formula. They are never returned to a caller; a result is converted back
 //! to `i64`, `i128` or a reduced fraction, refused as an overflow, or a decision.
 //!
-//! Both compute on their limbs with the same functions. Every operation of a `Wide<L>` keeps its
-//! result below `2^(64 · L)`; the callers choose `L` so that this holds for every input
-//! (`debug_assert`s check it).
+//! Both compute on their limbs with the same functions; a `BigInt` that fits in an `i128`
+//! computes on the `i128` and falls back to its limbs where a result does not fit. Every operation
+//! of a `Wide<L>` keeps its result below `2^(64 · L)`; the callers choose `L` so that this holds
+//! for every input (`debug_assert`s check it).
 
 use std::cmp::Ordering;
 
@@ -641,35 +642,109 @@ impl super::matrix::Ring for BigInt {
     }
 }
 
-/// A signed integer of any length: sign and magnitude, the magnitude in little-endian 64-bit limbs
-/// without zero limbs at the top (zero has none).
+/// A signed integer of any length. A value that fits in an `i128` is held as one, so that the
+/// arithmetic of small values allocates nothing; a larger one as sign and magnitude, the magnitude
+/// in little-endian 64-bit limbs without zero limbs at the top. Each value has one form.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct BigInt {
-    negative: bool,
-    magnitude: Vec<u64>,
+pub(crate) struct BigInt(Repr);
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Repr {
+    Small(i128),
+    Large { negative: bool, magnitude: Vec<u64> },
+}
+
+/// The limbs of the magnitude of an `i128`.
+const SMALL_LIMBS: usize = (i128::BITS / u64::BITS) as usize;
+
+/// The limbs of a magnitude, held inline for a small value.
+enum Limbs<'a> {
+    Inline([u64; SMALL_LIMBS], usize),
+    Heap(&'a [u64]),
+}
+
+impl std::ops::Deref for Limbs<'_> {
+    type Target = [u64];
+
+    fn deref(&self) -> &[u64] {
+        match self {
+            Self::Inline(limbs, n) => &limbs[..*n],
+            Self::Heap(limbs) => limbs,
+        }
+    }
 }
 
 impl BigInt {
+    /// The value of a sign and a magnitude in limbs, in its one form.
     fn normalized(negative: bool, mut magnitude: Vec<u64>) -> Self {
         while magnitude.last() == Some(&0) {
             magnitude.pop();
         }
-        Self {
-            negative: negative && !magnitude.is_empty(),
-            magnitude,
+        let small = match magnitude[..] {
+            [] => Some(0),
+            [a] => Some(u128::from(a)),
+            [a, b] => Some(u128::from(a) | (u128::from(b) << 64)),
+            _ => None,
+        };
+        match small.and_then(|m| Self::of_u128(negative, m)) {
+            Some(v) => v,
+            None => Self(Repr::Large {
+                negative,
+                magnitude,
+            }),
         }
+    }
+
+    /// ±m, if it fits in an `i128`.
+    fn of_u128(negative: bool, m: u128) -> Option<Self> {
+        if negative {
+            0_i128.checked_sub_unsigned(m).map(|v| Self(Repr::Small(v)))
+        } else {
+            i128::try_from(m).ok().map(|v| Self(Repr::Small(v)))
+        }
+    }
+
+    /// ±m for any `u128`.
+    fn from_u128(negative: bool, m: u128) -> Self {
+        #[allow(clippy::cast_possible_truncation)]
+        Self::of_u128(negative, m)
+            .unwrap_or_else(|| Self::normalized(negative, vec![m as u64, (m >> 64) as u64]))
+    }
+
+    /// The sign and the limbs of the magnitude.
+    #[allow(clippy::cast_possible_truncation)]
+    fn parts(&self) -> (bool, Limbs<'_>) {
+        match &self.0 {
+            Repr::Small(v) => {
+                let m = v.unsigned_abs();
+                let limbs = [m as u64, (m >> 64) as u64];
+                let n = if limbs[1] != 0 {
+                    2
+                } else {
+                    usize::from(limbs[0] != 0)
+                };
+                (*v < 0, Limbs::Inline(limbs, n))
+            }
+            Repr::Large {
+                negative,
+                magnitude,
+            } => (*negative, Limbs::Heap(magnitude)),
+        }
+    }
+
+    /// The limbs of the magnitude.
+    fn limbs(&self) -> Limbs<'_> {
+        self.parts().1
     }
 
     /// The exact value of an `i64`.
     pub(crate) fn from_i64(v: i64) -> Self {
-        Self::normalized(v < 0, vec![v.unsigned_abs()])
+        Self(Repr::Small(i128::from(v)))
     }
 
     /// The exact value of an `i128`.
-    #[allow(clippy::cast_possible_truncation)]
     pub(crate) fn from_i128(v: i128) -> Self {
-        let m = v.unsigned_abs();
-        Self::normalized(v < 0, vec![m as u64, (m >> 64) as u64])
+        Self(Repr::Small(v))
     }
 
     /// ⌊√self⌋ for a value that is not negative, by Newton's iteration from above.
@@ -678,7 +753,7 @@ impl BigInt {
     ///
     /// For a negative value, a fault of the caller in the crate.
     pub(crate) fn isqrt(&self) -> Self {
-        assert!(!self.negative, "a square root of a negative integer");
+        assert!(!self.is_negative(), "a square root of a negative integer");
         if self.is_zero() {
             return self.clone();
         }
@@ -700,34 +775,39 @@ impl BigInt {
 
     /// The number of bits of the magnitude, 0 for zero.
     pub(crate) fn bits(&self) -> u64 {
-        u64::from(bit_length(&self.magnitude))
+        match &self.0 {
+            Repr::Small(v) => u64::from(128 - v.unsigned_abs().leading_zeros()),
+            Repr::Large { magnitude, .. } => u64::from(bit_length(magnitude)),
+        }
     }
 
     /// The magnitude as a `u128`, if it fits.
     pub(crate) fn magnitude_u128(&self) -> Option<u128> {
-        match self.magnitude[..] {
-            [] => Some(0),
-            [a] => Some(u128::from(a)),
-            [a, b] => Some(u128::from(a) | (u128::from(b) << 64)),
-            _ => None,
+        match &self.0 {
+            Repr::Small(v) => Some(v.unsigned_abs()),
+            Repr::Large { magnitude, .. } => match magnitude[..] {
+                [a, b] => Some(u128::from(a) | (u128::from(b) << 64)),
+                _ => None,
+            },
         }
     }
 
     pub(crate) fn is_zero(&self) -> bool {
-        self.magnitude.is_empty()
+        self.0 == Repr::Small(0)
     }
 
     pub(crate) fn is_negative(&self) -> bool {
-        self.negative
+        match &self.0 {
+            Repr::Small(v) => *v < 0,
+            Repr::Large { negative, .. } => *negative,
+        }
     }
 
     /// The value as an `i64` of magnitude below 2⁶³, if it is one.
     pub(crate) fn to_i64(&self) -> Option<i64> {
-        match self.magnitude[..] {
-            [] => Some(0),
-            [m] => {
-                let v = i64::try_from(m).ok()?;
-                Some(if self.negative { -v } else { v })
+        match self.0 {
+            Repr::Small(v) if v.unsigned_abs() <= i64::MAX.unsigned_abs().into() => {
+                i64::try_from(v).ok()
             }
             _ => None,
         }
@@ -736,76 +816,117 @@ impl BigInt {
     /// The quotient q and remainder r of the Euclidean division by a non-zero `divisor`:
     /// self = q·divisor + r with 0 ≤ r < |divisor|.
     pub(crate) fn div_rem_euclid(&self, divisor: &Self) -> (Self, Self) {
-        let len = self.magnitude.len().max(divisor.magnitude.len());
+        if let (Repr::Small(a), Repr::Small(d)) = (&self.0, &divisor.0)
+            && let (Some(q), Some(r)) = (a.checked_div_euclid(*d), a.checked_rem_euclid(*d))
+        {
+            return (Self(Repr::Small(q)), Self(Repr::Small(r)));
+        }
+        let (negative, a) = self.parts();
+        let (divisor_negative, b) = divisor.parts();
+        let len = a.len().max(b.len());
         let (mut q, mut r, mut d) = (vec![0; len], vec![0; len], vec![0; len]);
-        div_rem_limbs(&self.magnitude, &divisor.magnitude, &mut q, &mut r, &mut d);
+        div_rem_limbs(&a, &b, &mut q, &mut r, &mut d);
         let (q, r) = (Self::normalized(false, q), Self::normalized(false, r));
         let sign = |v: Self| {
-            if divisor.negative { v.neg() } else { v }
+            if divisor_negative { v.neg() } else { v }
         };
-        if !self.negative {
+        if !negative {
             (sign(q), r)
         } else if r.is_zero() {
             (sign(q).neg(), r)
         } else {
-            let magnitude = Self::normalized(false, divisor.magnitude.clone());
+            let magnitude = divisor.abs();
             (sign(q.add(&Self::from_i64(1))).neg(), magnitude.sub(&r))
         }
     }
 
     /// The exact product.
     pub(crate) fn mul(&self, other: &Self) -> Self {
-        let mut out = vec![0; self.magnitude.len() + other.magnitude.len()];
-        let overflow = mul_limbs(&self.magnitude, &other.magnitude, &mut out);
+        if let (Repr::Small(a), Repr::Small(b)) = (&self.0, &other.0)
+            && let Some(p) = a.checked_mul(*b)
+        {
+            return Self(Repr::Small(p));
+        }
+        let ((sa, a), (sb, b)) = (self.parts(), other.parts());
+        let mut out = vec![0; a.len() + b.len()];
+        let overflow = mul_limbs(&a, &b, &mut out);
         debug_assert!(!overflow, "a product has at most the limbs of its factors");
-        Self::normalized(self.negative != other.negative, out)
+        Self::normalized(sa != sb, out)
     }
 
     /// The exact sum.
     pub(crate) fn add(&self, other: &Self) -> Self {
-        let n = self.magnitude.len().max(other.magnitude.len());
-        if self.negative == other.negative {
-            let mut out = vec![0; n + 1];
-            add_limbs(&self.magnitude, &other.magnitude, &mut out);
-            return Self::normalized(self.negative, out);
+        if let (Repr::Small(a), Repr::Small(b)) = (&self.0, &other.0)
+            && let Some(s) = a.checked_add(*b)
+        {
+            return Self(Repr::Small(s));
         }
-        let (larger, smaller) = match self.cmp_magnitude(other) {
-            Ordering::Equal => return Self::normalized(false, Vec::new()),
-            Ordering::Greater => (self, other),
-            Ordering::Less => (other, self),
+        let ((sa, a), (sb, b)) = (self.parts(), other.parts());
+        let n = a.len().max(b.len());
+        if sa == sb {
+            let mut out = vec![0; n + 1];
+            add_limbs(&a, &b, &mut out);
+            return Self::normalized(sa, out);
+        }
+        let (larger, smaller, negative) = match cmp_limbs(&a, &b) {
+            Ordering::Equal => return Self::from_i64(0),
+            Ordering::Greater => (&a, &b, sa),
+            Ordering::Less => (&b, &a, sb),
         };
-        let mut out = vec![0; larger.magnitude.len()];
-        sub_limbs(&larger.magnitude, &smaller.magnitude, &mut out);
-        Self::normalized(larger.negative, out)
+        let mut out = vec![0; larger.len()];
+        sub_limbs(larger, smaller, &mut out);
+        Self::normalized(negative, out)
     }
 
     /// The exact difference.
     pub(crate) fn sub(&self, other: &Self) -> Self {
+        if let (Repr::Small(a), Repr::Small(b)) = (&self.0, &other.0)
+            && let Some(d) = a.checked_sub(*b)
+        {
+            return Self(Repr::Small(d));
+        }
         self.add(&other.neg())
     }
 
     /// The negated value.
     pub(crate) fn neg(&self) -> Self {
-        Self::normalized(!self.negative, self.magnitude.clone())
+        match &self.0 {
+            Repr::Small(v) => Self::from_u128(*v > 0, v.unsigned_abs()),
+            Repr::Large {
+                negative,
+                magnitude,
+            } => Self::normalized(!negative, magnitude.clone()),
+        }
     }
 
     /// The value times 2^`bits`.
     pub(crate) fn shl(&self, bits: u32) -> Self {
-        let mut out = vec![0; self.magnitude.len() + bits as usize / 64 + 1];
-        let overflow = shl_limbs(&self.magnitude, bits, &mut out);
+        if let Repr::Small(v) = self.0
+            && v.unsigned_abs().leading_zeros() > bits
+        {
+            // The magnitude shifted stays below 2¹²⁷.
+            return Self::from_u128(v < 0, v.unsigned_abs() << bits);
+        }
+        let (negative, a) = self.parts();
+        let mut out = vec![0; a.len() + bits as usize / 64 + 1];
+        let overflow = shl_limbs(&a, bits, &mut out);
         debug_assert!(!overflow, "the shifted value has room");
-        Self::normalized(self.negative, out)
+        Self::normalized(negative, out)
     }
 
     /// The greatest common divisor of the magnitudes, `gcd(0, b) = |b|`.
     pub(crate) fn gcd(&self, other: &Self) -> Self {
-        let n = self.magnitude.len().max(other.magnitude.len());
+        if let (Repr::Small(a), Repr::Small(b)) = (&self.0, &other.0) {
+            return Self::from_u128(false, gcd_u128(a.unsigned_abs(), b.unsigned_abs()));
+        }
+        let (a, b) = (self.limbs(), other.limbs());
+        let n = a.len().max(b.len());
         let padded = |m: &[u64]| {
             let mut v = m.to_vec();
             v.resize(n, 0);
             v
         };
-        let (mut a, mut b) = (padded(&self.magnitude), padded(&other.magnitude));
+        let (mut a, mut b) = (padded(&a), padded(&b));
         let (mut q, mut r, mut d) = (vec![0; n], vec![0; n], vec![0; n]);
         gcd_limbs(&mut a, &mut b, &mut q, &mut r, &mut d);
         Self::normalized(false, a)
@@ -813,12 +934,18 @@ impl BigInt {
 
     /// The magnitude.
     pub(crate) fn abs(&self) -> Self {
-        Self::normalized(false, self.magnitude.clone())
+        match &self.0 {
+            Repr::Small(v) => Self::from_u128(false, v.unsigned_abs()),
+            Repr::Large { magnitude, .. } => Self::normalized(false, magnitude.clone()),
+        }
     }
 
     /// The order of the magnitudes.
     pub(crate) fn cmp_magnitude(&self, other: &Self) -> Ordering {
-        cmp_limbs(&self.magnitude, &other.magnitude)
+        if let (Repr::Small(a), Repr::Small(b)) = (&self.0, &other.0) {
+            return a.unsigned_abs().cmp(&b.unsigned_abs());
+        }
+        cmp_limbs(&self.limbs(), &other.limbs())
     }
 }
 
@@ -830,7 +957,10 @@ impl PartialOrd for BigInt {
 
 impl Ord for BigInt {
     fn cmp(&self, other: &Self) -> Ordering {
-        match (self.negative, other.negative) {
+        if let (Repr::Small(a), Repr::Small(b)) = (&self.0, &other.0) {
+            return a.cmp(b);
+        }
+        match (self.is_negative(), other.is_negative()) {
             (false, true) => Ordering::Greater,
             (true, false) => Ordering::Less,
             (false, false) => self.cmp_magnitude(other),
@@ -1078,7 +1208,7 @@ mod tests {
         }
         assert_eq!(x.sub(&y), big(0));
         assert!(x.sub(&y).is_zero() && !x.sub(&y).is_negative());
-        assert_eq!(x.magnitude, w.magnitude[..x.magnitude.len()].to_vec());
+        assert_eq!(*x.limbs(), w.magnitude[..x.limbs().len()]);
         // Far beyond any fixed size: 2⁵⁰⁰⁰ − 2⁵⁰⁰⁰ + 1, and signs.
         let huge = big(3).shl(5000);
         assert_eq!(huge.sub(&huge).add(&big(1)), big(1));
@@ -1170,6 +1300,57 @@ mod tests {
         shr_assign_limbs(&mut shifted, 70);
         assert_eq!(shifted, wide(3));
         assert_eq!(trailing_zeros(&[0, 0, 8, 0]), 131);
+    }
+
+    #[test]
+    fn an_integer_of_any_length_has_one_form_on_both_sides_of_i128() {
+        let big = BigInt::from_i128;
+        let (max, min, one) = (big(i128::MAX), big(i128::MIN), BigInt::from_i64(1));
+        let two_127 = max.add(&one);
+        assert_eq!(two_127.magnitude_u128(), Some(1 << 127));
+        assert_eq!(two_127.sub(&one), max);
+        assert_eq!(min.neg(), two_127);
+        assert_eq!(min.abs(), two_127);
+        assert_eq!(two_127.neg(), min);
+        assert_eq!(min.neg().neg(), min);
+        assert_eq!(
+            min.div_rem_euclid(&BigInt::from_i64(-1)),
+            (two_127.clone(), big(0))
+        );
+        assert_eq!(min.gcd(&big(0)), two_127);
+        assert_eq!(
+            max.mul(&big(3)).div_rem_euclid(&big(3)),
+            (max.clone(), big(0))
+        );
+        assert_eq!(one.shl(126), big(1 << 126));
+        assert_eq!(one.shl(127), two_127);
+        assert_eq!(BigInt::from_i64(-1).shl(127), min);
+        assert!(two_127 > max && min.sub(&one) < min && min.sub(&one).add(&one) == min);
+        assert_eq!(two_127.cmp_magnitude(&min), Ordering::Equal);
+        assert_eq!(BigInt::from_i64(i64::MIN).to_i64(), None);
+        assert_eq!(BigInt::from_i64(-i64::MAX).to_i64(), Some(-i64::MAX));
+        assert!(max.sub(&max).is_zero() && !two_127.sub(&two_127).is_negative());
+        assert_eq!(BigInt::from_i64(0).shl(200), big(0));
+    }
+
+    #[test]
+    fn shifts_bit_counts_and_divisions_hold_on_both_sides_of_i128() {
+        let big = BigInt::from_i128;
+        let (max, min, one) = (big(i128::MAX), big(i128::MIN), BigInt::from_i64(1));
+        assert_eq!(one.shl(128).magnitude_u128(), None);
+        assert_eq!(one.shl(128).bits(), 129);
+        assert_eq!(BigInt::from_i64(-1).shl(128), one.shl(128).neg());
+        assert_eq!(min.bits(), 128);
+        // Dividends beyond i128 over a small negative divisor, with quotients within it: as
+        // 2¹²⁷ = 3k + 2, −2¹²⁷ − 1 = −3·(k + 1) and −2¹²⁷ − 2 = −3·(k + 2) + 2.
+        // 2¹²⁶ = 3a + 1, so that k = 2a.
+        let k = (1_i128 << 126) / 3 * 2;
+        assert_eq!(BigInt::from_i64(3).mul(&big(k)).add(&big(2)), max.add(&one));
+        let d = BigInt::from_i64(-3);
+        for (a, q, r) in [(min.sub(&one), k + 1, 0), (min.sub(&big(2)), k + 2, 2)] {
+            assert_eq!(a.div_rem_euclid(&d), (big(q), big(r)));
+        }
+        assert_eq!(BigInt::from_i64(-1).div_rem_euclid(&min), (one, max));
     }
 
     #[test]

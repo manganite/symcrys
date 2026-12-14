@@ -497,6 +497,17 @@ fn cases() -> Vec<Case> {
         },
         Case {
             group: "Groups of a caller",
+            label: "CartesianGroup::new(m-3m, exact)",
+            setup: || {
+                let ops = CrystalClass::MBar3M
+                    .default_setting()
+                    .cartesian_operations()
+                    .to_vec();
+                call(move || symcrys_next::CartesianGroup::new(black_box(&ops)).expect("a group"))
+            },
+        },
+        Case {
+            group: "Groups of a caller",
             label: "CartesianGroup::new + tensor_form(m-3m rounded to 6 decimals, piezoelectric)",
             setup: || {
                 use symcrys_next::TensorProperty;

@@ -31,7 +31,10 @@ pub(crate) fn same_within<const N: usize, T: TimeReversal>(
     b: &CartesianOp<N, T>,
     tolerance: f64,
 ) -> bool {
-    a.time_reversal() == b.time_reversal() && a.matrix().max_deviation(b.matrix()) < tolerance
+    a.time_reversal() == b.time_reversal()
+        && a.matrix()
+            .max_deviation_below(b.matrix(), tolerance)
+            .is_some()
 }
 
 fn op<const N: usize, T: TimeReversal>(m: Matrix<f64, N>, t: T) -> CartesianOp<N, T> {
@@ -179,21 +182,25 @@ pub(crate) struct Measures {
     /// The residuals of the result: orthogonality and closure, per entry.
     pub(crate) orthogonality: f64,
     pub(crate) closure: f64,
+    /// Whether the product table derived from its generators is the table of the element
+    /// nearest to each product.
+    pub(crate) nearest_table: bool,
 }
 
-/// The closure `closed` of the caller's `operations` made exact: each matrix f(x) replaced by the
+/// The closure `group` of the caller's `operations` made exact: each matrix f(x) replaced by the
 /// mean of f(xy)·f(y)⁻¹ over the group until nothing changes, an exact representation nearby,
 /// made orthogonal by its invariant metric M = (1/n) Σ fᵀf as M^½·f·M^−½; entries near exact
 /// values set to them; then checked.
 ///
 /// # Errors
 ///
-/// [`Error::NoGroupWithin`]: [`ToleranceDefect::Unsettled`] where a product is near no element,
-/// the averaging does not settle or a matrix on the way is singular,
-/// [`ToleranceDefect::Residual`] where the result is not a group of orthogonal matrices to
-/// [`IDEAL_RESIDUAL`], [`ToleranceDefect::NearCopies`] where two elements settle onto one
-/// operation, [`ToleranceDefect::FarFrom`] where an operation of the caller lies the tolerance or
-/// farther from every element of its time reversal.
+/// [`Error::NoGroupWithin`]: [`ToleranceDefect::Unsettled`] where a product of two elements is
+/// not within [`HALF_LEAST_DISTANCE`] of an element of its time reversal, its entry of the product
+/// table derived from the columns of the generators, where the averaging does not settle or where
+/// a matrix on the way is singular; [`ToleranceDefect::Residual`] where the result is not a group
+/// of orthogonal matrices to [`IDEAL_RESIDUAL`]; [`ToleranceDefect::NearCopies`] where two elements
+/// settle onto one operation; [`ToleranceDefect::FarFrom`] where an operation of the caller lies
+/// the tolerance or farther from every element of its time reversal.
 #[allow(clippy::too_many_lines)] // the steps of one computation, in order
 pub(crate) fn idealise<const N: usize, T: TimeReversal>(
     operations: &[CartesianOp<N, T>],
@@ -203,29 +210,91 @@ pub(crate) fn idealise<const N: usize, T: TimeReversal>(
     let n = group.len();
     let unsettled = || Error::NoGroupWithin(ToleranceDefect::Unsettled);
     let matrices: Vec<Matrix<f64, N>> = group.iter().map(|g| *g.matrix()).collect();
-    // The product table: the element nearest to each product, of the same time reversal.
-    let mut table = vec![vec![0_usize; n]; n];
-    for x in 0..n {
-        for y in 0..n {
-            let p = matrices[x].rounded_mul(&matrices[y]);
-            let t = time_reversal_product(group[x].time_reversal(), group[y].time_reversal());
-            let kind = kind_of(&p, crate::op::reverses(t));
-            let nearest = |same_kind: bool| {
-                (0..n)
-                    .filter(|&k| group[k].time_reversal() == t)
-                    .filter(|&k| {
-                        !same_kind || kind_of(&matrices[k], group[k].has_time_reversal()) == kind
-                    })
-                    .map(|k| (matrices[k].max_deviation(&p), k))
-                    .min_by(|a, b| a.0.total_cmp(&b.0))
-                    .filter(|(d, _)| *d < HALF_LEAST_DISTANCE)
-                    .map(|(_, k)| k)
-            };
-            table[x][y] = nearest(true)
-                .or_else(|| nearest(false))
-                .ok_or_else(unsettled)?;
+    // The elements by kind, each list in the order of the group, the kind of each computed once.
+    let mut by_kind: ByKind = Vec::new();
+    for (k, g) in group.iter().enumerate() {
+        let kind = kind_of(&matrices[k], g.has_time_reversal());
+        match by_kind.iter_mut().find(|(c, _)| *c == kind) {
+            Some((_, list)) => list.push(k),
+            None => by_kind.push((kind, vec![k])),
         }
     }
+    // The element nearest to the product xy, of its time reversal, first among those of its kind.
+    let nearest_to_product = |x: usize, y: usize| {
+        let p = matrices[x].rounded_mul(&matrices[y]);
+        let t = time_reversal_product(group[x].time_reversal(), group[y].time_reversal());
+        let kind = kind_of(&p, crate::op::reverses(t));
+        let nearest = |candidates: &mut dyn Iterator<Item = usize>| {
+            candidates
+                .filter(|&k| group[k].time_reversal() == t)
+                .filter_map(|k| {
+                    matrices[k]
+                        .max_deviation_below(&p, HALF_LEAST_DISTANCE)
+                        .map(|d| (d, k))
+                })
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+                .map(|(_, k)| k)
+        };
+        let same_kind = by_kind
+            .iter()
+            .find(|(c, _)| *c == kind)
+            .map_or(&[][..], |(_, list)| list.as_slice());
+        nearest(&mut same_kind.iter().copied())
+            .or_else(|| nearest(&mut (0..n)))
+            .ok_or_else(unsettled)
+    };
+    // The product table, table[x][y] the element xy, by columns: the column of a generator g by
+    // the nearest element to each product, and that of an element zg from those of z and g, as
+    // x(zg) = (xz)g. An element not reached from the generators so far is the next generator.
+    let mut table = vec![vec![0_usize; n]; n];
+    let mut reached = vec![false; n];
+    let mut found: Vec<usize> = Vec::new();
+    let mut generators: Vec<usize> = Vec::new();
+    for g in 0..n {
+        if reached[g] {
+            continue;
+        }
+        for (x, row) in table.iter_mut().enumerate() {
+            row[g] = nearest_to_product(x, g)?;
+        }
+        reached[g] = true;
+        found.push(g);
+        generators.push(g);
+        let mut i = 0;
+        while i < found.len() {
+            let z = found[i];
+            for &h in &generators {
+                let w = table[z][h];
+                if reached[w] {
+                    continue;
+                }
+                for x in 0..n {
+                    let xzh = table[table[x][z]][h];
+                    table[x][w] = xzh;
+                }
+                reached[w] = true;
+                found.push(w);
+            }
+            i += 1;
+        }
+    }
+    // Each product of the other columns lies within half the least distance of its entry, as the
+    // search ensures for the columns of the generators; the entry, (xz)h for x(zh), has its time
+    // reversal.
+    for x in 0..n {
+        for y in (0..n).filter(|y| !generators.contains(y)) {
+            if matrices[x]
+                .rounded_mul(&matrices[y])
+                .max_deviation_below(&matrices[table[x][y]], HALF_LEAST_DISTANCE)
+                .is_none()
+            {
+                return Err(unsettled());
+            }
+        }
+    }
+    #[cfg(test)]
+    let nearest_table =
+        (0..n).all(|x| (0..n).all(|y| nearest_to_product(x, y).ok() == Some(table[x][y])));
     // The averaging: f(x) ← (1/n) Σ_y f(xy)·f(y)⁻¹.
     let mut f = matrices.clone();
     #[allow(clippy::cast_precision_loss)]
@@ -296,7 +365,7 @@ pub(crate) fn idealise<const N: usize, T: TimeReversal>(
     for x in 0..n {
         for y in x + 1..n {
             if group[x].time_reversal() == group[y].time_reversal()
-                && exact[x].max_deviation(&exact[y]) < tolerance
+                && exact[x].max_deviation_below(&exact[y], tolerance).is_some()
             {
                 return Err(Error::NoGroupWithin(ToleranceDefect::NearCopies {
                     first: x,
@@ -312,17 +381,25 @@ pub(crate) fn idealise<const N: usize, T: TimeReversal>(
         .collect();
     // Every operation of the caller within the tolerance of an element of its time reversal.
     for (index, o) in operations.iter().enumerate() {
-        let deviation = ideal
-            .iter()
-            .filter(|e| e.time_reversal() == o.time_reversal())
+        let candidates = || {
+            ideal
+                .iter()
+                .filter(|e| e.time_reversal() == o.time_reversal())
+        };
+        if candidates().any(|e| {
+            e.matrix()
+                .max_deviation_below(o.matrix(), tolerance)
+                .is_some()
+        }) {
+            continue;
+        }
+        let deviation = candidates()
             .map(|e| e.matrix().max_deviation(o.matrix()))
             .fold(f64::INFINITY, f64::min);
-        if deviation >= tolerance || deviation.is_nan() {
-            return Err(Error::NoGroupWithin(ToleranceDefect::FarFrom {
-                index,
-                deviation,
-            }));
-        }
+        return Err(Error::NoGroupWithin(ToleranceDefect::FarFrom {
+            index,
+            deviation,
+        }));
     }
     let deviation = exact
         .iter()
@@ -343,6 +420,7 @@ pub(crate) fn idealise<const N: usize, T: TimeReversal>(
                 .fold(0.0, f64::max),
             orthogonality,
             closure,
+            nearest_table,
         },
     })
 }

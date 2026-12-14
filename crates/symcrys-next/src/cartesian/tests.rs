@@ -1185,6 +1185,7 @@ impl Margins {
             }
         }
         let m = ideal.measures;
+        assert!(m.nearest_table, "{ops:?}");
         self.passes = self.passes.max(m.passes);
         self.root_passes = self.root_passes.max(m.root_passes);
         if exact_input {
@@ -1518,5 +1519,23 @@ fn an_operation_of_another_order_is_named_by_its_index_at_a_large_tolerance() {
     assert!(matches!(
         CartesianGroup::new_with(&[rotation], Tolerance::new(0.2).unwrap()),
         Err(Error::RotationOrder { index: Some(0), .. })
+    ));
+}
+
+#[test]
+fn a_product_far_from_its_entry_of_the_derived_table_is_unsettled() {
+    // C4 in the plane with R² = −0.8·I: each product with the generator R lies 0.2 or less from
+    // an element, within half the least distance √2/6 ≈ 0.236, but R²·R² = 0.64·I, whose entry
+    // derived as (R²·R)·R is I, lies 0.36 from it.
+    let op = |m: [[f64; 2]; 2]| CartesianOp::new(m, NonMagnetic).unwrap();
+    let ops = [
+        op([[1.0, 0.0], [0.0, 1.0]]),
+        op([[0.0, -1.0], [1.0, 0.0]]),
+        op([[-0.8, 0.0], [0.0, -0.8]]),
+        op([[0.0, 1.0], [-1.0, 0.0]]),
+    ];
+    assert!(matches!(
+        super::ideal::idealise(&ops, &ops, 1e-3),
+        Err(Error::NoGroupWithin(ToleranceDefect::Unsettled))
     ));
 }

@@ -407,36 +407,83 @@ impl Ring for Ext {
     }
 }
 
+/// `|a - b|` of finite numbers, rounded once: infinite beyond `f64::MAX`.
+fn difference(a: f64, b: f64) -> f64 {
+    if plain(&[a, b]) {
+        // A difference of two plain numbers is zero or normal.
+        (a - b).abs()
+    } else {
+        Ext::new(a).sub(Ext::new(b)).abs().to_f64_saturating()
+    }
+}
+
 /// The largest `|a_i - b_i|`, `NaN` if a value is not finite, infinite beyond `f64::MAX`.
 fn deviation<'a>(pairs: impl Iterator<Item = (&'a f64, &'a f64)>) -> f64 {
-    let pairs: Vec<(f64, f64)> = pairs.map(|(&a, &b)| (a, b)).collect();
-    if plain(pairs.iter().flat_map(|(a, b)| [a, b])) {
-        // A difference of numbers from 2⁻³⁰⁰ to 2³⁰⁰ is zero or normal.
-        return pairs.iter().fold(0.0_f64, |d, (a, b)| d.max((a - b).abs()));
-    }
-    let mut d = Ext::ZERO;
-    for (a, b) in pairs {
+    let mut d = 0.0_f64;
+    for (&a, &b) in pairs {
         if !a.is_finite() || !b.is_finite() {
             return f64::NAN;
         }
-        let x = Ext::new(a).sub(Ext::new(b)).abs();
-        if d.abs_lt(x) {
-            d = x;
-        }
+        d = d.max(difference(a, b));
     }
-    d.to_f64_saturating()
+    d
 }
 
-/// Inputs whose magnitudes lie from 2⁻³⁰⁰ to 2³⁰⁰ (or are zero): products of up to three of them
+/// The largest `|a_i - b_i|` if every value is finite and it is below `bound`, the same as
+/// [`deviation`] then; it stops at the first pair that shows otherwise.
+fn deviation_below<'a>(pairs: impl Iterator<Item = (&'a f64, &'a f64)>, bound: f64) -> Option<f64> {
+    let mut d = 0.0_f64;
+    for (&a, &b) in pairs {
+        if !a.is_finite() || !b.is_finite() {
+            return None;
+        }
+        d = d.max(difference(a, b));
+        if d >= bound {
+            return None;
+        }
+    }
+    (d < bound).then_some(d)
+}
+
+/// Inputs whose binary exponents lie from −300 to 300, magnitudes from 2⁻³⁰⁰ to below 2³⁰¹ (or
+/// zero), are plain: products of up to three of them
 /// and the sums of such products stay within the normal range, so that the plain `f64`
 /// computation is the same bits as the one on [`Ext`] (with zero made positive), and only a final
 /// division can leave the range.
-const PLAIN_EXPONENT: i32 = 300;
+const PLAIN_EXPONENT: u64 = 300;
 
 fn plain<'a>(values: impl IntoIterator<Item = &'a f64>) -> bool {
+    // The biased exponent of a normal number; that of a subnormal number (0) and of one that is
+    // not finite (2047) lie outside the range.
+    const BIASED: std::ops::RangeInclusive<u64> = (1023 - PLAIN_EXPONENT)..=(1023 + PLAIN_EXPONENT);
     values
         .into_iter()
-        .all(|&x| x == 0.0 || (x.is_finite() && exponent(x).abs() <= PLAIN_EXPONENT))
+        .all(|&x| x == 0.0 || BIASED.contains(&((x.to_bits() >> 52) & 0x7ff)))
+}
+
+/// A sum or a difference of two numbers, computed on [`Ext`] or, where both are plain, in `f64`.
+#[derive(Clone, Copy)]
+enum Combine {
+    Add,
+    Sub,
+}
+
+impl Combine {
+    fn ext(self, a: Ext, b: Ext) -> Ext {
+        match self {
+            Self::Add => a.add(b),
+            Self::Sub => a.sub(b),
+        }
+    }
+
+    /// A sum or difference of plain numbers is zero or normal, so the plain computation is the
+    /// same bits as the one on [`Ext`] (with zero made positive).
+    fn plain(self, a: f64, b: f64) -> f64 {
+        match self {
+            Self::Add => a + b + 0.0,
+            Self::Sub => a - b + 0.0,
+        }
+    }
 }
 
 /// The quotient of the plain computation, if it is in the normal range: zero only for a zero
@@ -588,7 +635,7 @@ impl<const N: usize> Vector<f64, N> {
     pub fn checked_add(&self, other: &Self) -> Result<Self> {
         crate::error::named("Vector::checked_add", || {
             let operation = "Vector::checked_add";
-            self.zip_with(other, Ext::add, operation, Rounding::Refused(operation))
+            self.zip_with(other, Combine::Add, operation, Rounding::Refused(operation))
         })
     }
 
@@ -601,7 +648,7 @@ impl<const N: usize> Vector<f64, N> {
     pub fn checked_sub(&self, other: &Self) -> Result<Self> {
         crate::error::named("Vector::checked_sub", || {
             let operation = "Vector::checked_sub";
-            self.zip_with(other, Ext::sub, operation, Rounding::Refused(operation))
+            self.zip_with(other, Combine::Sub, operation, Rounding::Refused(operation))
         })
     }
 
@@ -619,6 +666,10 @@ impl<const N: usize> Vector<f64, N> {
     }
 
     fn scale_with(&self, factor: f64, operation: &'static str, rounding: Rounding) -> Result<Self> {
+        if plain(self.components()) && plain(&[factor]) {
+            // A product of two plain numbers is zero or normal.
+            return Ok(self.map(|x| x * factor + 0.0));
+        }
         let f = ext(&[factor], operation)?[0];
         let x = ext(self.components(), operation)?;
         let mut out = [0.0; N];
@@ -631,17 +682,22 @@ impl<const N: usize> Vector<f64, N> {
     fn zip_with(
         &self,
         other: &Self,
-        f: impl Fn(Ext, Ext) -> Ext,
+        f: Combine,
         operation: &'static str,
         rounding: Rounding,
     ) -> Result<Self> {
+        if plain(self.components()) && plain(other.components()) {
+            return Ok(Self::new(std::array::from_fn(|i| {
+                f.plain(self[i], other[i])
+            })));
+        }
         let (a, b) = (
             ext(self.components(), operation)?,
             ext(other.components(), operation)?,
         );
         let mut out = [0.0; N];
         for ((o, x), y) in out.iter_mut().zip(a).zip(b) {
-            *o = rounding.to_f64(f(x, y))?;
+            *o = rounding.to_f64(f.ext(x, y))?;
         }
         Ok(Self::new(out))
     }
@@ -781,7 +837,7 @@ impl<const N: usize> Matrix<f64, N> {
         crate::error::named("Matrix::checked_add", || {
             let operation = "Matrix::checked_add";
             self.rows_with(
-                |a, b| a.zip_with(b, Ext::add, operation, Rounding::Refused(operation)),
+                |a, b| a.zip_with(b, Combine::Add, operation, Rounding::Refused(operation)),
                 other,
             )
         })
@@ -810,7 +866,7 @@ impl<const N: usize> Matrix<f64, N> {
         crate::error::named("Matrix::checked_sub", || {
             let operation = "Matrix::checked_sub";
             self.rows_with(
-                |a, b| a.zip_with(b, Ext::sub, operation, Rounding::Refused(operation)),
+                |a, b| a.zip_with(b, Combine::Sub, operation, Rounding::Refused(operation)),
                 other,
             )
         })
@@ -935,6 +991,19 @@ impl<const N: usize> Matrix<f64, N> {
         )
     }
 
+    /// The largest difference of an entry, as [`max_deviation`](Self::max_deviation), if it is
+    /// below `bound`; `None` otherwise or if an entry is not finite. It stops at the first entry
+    /// that differs by `bound` or more.
+    pub(crate) fn max_deviation_below(&self, other: &Self, bound: f64) -> Option<f64> {
+        deviation_below(
+            self.rows()
+                .iter()
+                .flatten()
+                .zip(other.rows().iter().flatten()),
+            bound,
+        )
+    }
+
     /// Whether every entry differs from that of `other` by less than
     /// [`EPSILON`](crate::EPSILON); false if an entry is not finite.
     #[must_use]
@@ -1049,7 +1118,7 @@ impl<const N: usize> Matrix<f64, N> {
     pub(crate) fn rounded_add(&self, other: &Self) -> Self {
         let operation = "matrix addition";
         self.rows_with(
-            |a, b| a.zip_with(b, Ext::add, operation, Rounding::Rounded),
+            |a, b| a.zip_with(b, Combine::Add, operation, Rounding::Rounded),
             other,
         )
         .unwrap_or_else(|_| {
@@ -1063,7 +1132,7 @@ impl<const N: usize> Matrix<f64, N> {
     pub(crate) fn rounded_sub(&self, other: &Self) -> Self {
         let operation = "matrix subtraction";
         self.rows_with(
-            |a, b| a.zip_with(b, Ext::sub, operation, Rounding::Rounded),
+            |a, b| a.zip_with(b, Combine::Sub, operation, Rounding::Rounded),
             other,
         )
         .unwrap_or_else(|_| {
@@ -1178,7 +1247,7 @@ impl<const N: usize> Vector<f64, N> {
 
     /// The difference, as [`checked_sub`](Self::checked_sub), rounded.
     pub(crate) fn rounded_sub(&self, other: &Self) -> Self {
-        self.zip_with(other, Ext::sub, "vector subtraction", Rounding::Rounded)
+        self.zip_with(other, Combine::Sub, "vector subtraction", Rounding::Rounded)
             .unwrap_or_else(|_| Self::new(std::array::from_fn(|i| self[i] - other[i])))
     }
 
@@ -1224,6 +1293,66 @@ mod tests {
     }
 
     #[test]
+    fn a_number_is_plain_where_its_exponent_is_from_minus_300_to_300() {
+        let by_exponent = |x: f64| x == 0.0 || (x.is_finite() && exponent(x).abs() <= 300);
+        let below_one = 2.0 - pow2(-52);
+        for (x, expected) in [
+            (0.0, true),
+            (-0.0, true),
+            (pow2(-300), true),
+            (-pow2(-300), true),
+            (below_one * pow2(-301), false),
+            (below_one * pow2(300), true),
+            (pow2(301), false),
+            (f64::from_bits(1), false),
+            (f64::MIN_POSITIVE, false),
+            (f64::INFINITY, false),
+            (f64::NEG_INFINITY, false),
+            (f64::NAN, false),
+        ] {
+            assert_eq!(plain(&[x]), expected, "{x:e}");
+            assert_eq!(by_exponent(x), expected, "{x:e}");
+        }
+    }
+
+    #[test]
+    fn sums_differences_and_multiples_of_plain_numbers_have_a_positive_zero() {
+        let v = Vector::new([-0.0, 0.0, 1.5]);
+        let bits = |v: Vector<f64, 3>| v.components().map(f64::to_bits);
+        let zero = 0.0_f64.to_bits();
+        assert_eq!(bits(v.checked_add(&v).unwrap())[0], zero);
+        assert_eq!(bits(v.checked_sub(&-v).unwrap())[0], zero);
+        assert_eq!(bits(v.checked_sub(&v).unwrap()), [zero; 3]);
+        assert_eq!(bits(v.checked_add(&-v).unwrap()), [zero; 3]);
+        assert_eq!(bits(v.checked_scale(-2.0).unwrap())[..2], [zero; 2]);
+    }
+
+    #[test]
+    fn the_deviation_below_a_bound_is_the_deviation_where_it_is_below() {
+        let a = Matrix::new([[1.0, 0.5], [0.25, -1.0]]);
+        let b = Matrix::new([[1.0, 0.75], [0.25, -1.0]]);
+        assert_eq!(a.max_deviation(&b), 0.25);
+        assert_eq!(a.max_deviation_below(&b, 0.5), Some(0.25));
+        assert_eq!(a.max_deviation_below(&b, 0.25), None);
+        assert_eq!(a.max_deviation_below(&a, f64::MIN_POSITIVE), Some(0.0));
+        // A value that is not finite after the bound is reached, and before it.
+        let c = Matrix::new([[1.0, 0.75], [f64::NAN, -1.0]]);
+        assert_eq!(a.max_deviation_below(&c, 0.1), None);
+        assert_eq!(a.max_deviation_below(&c, 1.0), None);
+        assert!(a.max_deviation(&c).is_nan());
+        // Beyond the plain range: the difference is that of the computation on Ext.
+        let tiny = Matrix::new([[f64::from_bits(3), 0.0], [0.0, 0.0]]);
+        let zero = Matrix::zero();
+        assert_eq!(
+            tiny.max_deviation_below(&zero, 1.0),
+            Some(f64::from_bits(3))
+        );
+        let huge = Matrix::new([[f64::MAX, 0.0], [0.0, 0.0]]);
+        assert_eq!(huge.max_deviation(&-huge), f64::INFINITY);
+        assert_eq!(huge.max_deviation_below(&-huge, f64::MAX), None);
+    }
+
+    #[test]
     fn the_plain_and_the_extended_path_agree_where_both_apply() {
         let mut state = 0x9e37_79b9_7f4a_7c15_u64;
         let mut next = || {
@@ -1252,6 +1381,63 @@ mod tests {
                 leibniz(3, |r, c| a[r][c]).to_f64("determinant"),
                 "{m:?}"
             );
+            let w: Vector<f64, 3> = Vector::new(std::array::from_fn(|_| next()));
+            let factor = next();
+            let (x, y) = (
+                ext(v.components(), "").unwrap(),
+                ext(w.components(), "").unwrap(),
+            );
+            let f = ext(&[factor], "").unwrap()[0];
+            for i in 0..3 {
+                assert_eq!(
+                    v.checked_add(&w).unwrap()[i].to_bits(),
+                    x[i].add(y[i]).to_f64("").unwrap().to_bits()
+                );
+                assert_eq!(
+                    v.checked_sub(&w).unwrap()[i].to_bits(),
+                    x[i].sub(y[i]).to_f64("").unwrap().to_bits()
+                );
+                assert_eq!(
+                    v.checked_scale(factor).unwrap()[i].to_bits(),
+                    x[i].mul(f).to_f64("").unwrap().to_bits()
+                );
+            }
+            let largest = (0..3).fold(Ext::ZERO, |d, i| {
+                let e = x[i].sub(y[i]).abs();
+                if d.abs_lt(e) { e } else { d }
+            });
+            assert_eq!(v.max_deviation(&w), largest.to_f64("").unwrap());
+            let bound = next().abs();
+            let d = m.max_deviation(&m.map(|x| x * factor));
+            assert_eq!(
+                m.max_deviation_below(&m.map(|x| x * factor), bound),
+                (d < bound).then_some(d)
+            );
+            // Exact cancellation, and a difference of one unit in the last place.
+            let near = v.map(|x| {
+                if x == 0.0 {
+                    x
+                } else {
+                    f64::from_bits(x.to_bits() + 1)
+                }
+            });
+            for (a, b) in [(v, v), (v, -v), (v, near)] {
+                let (x, y) = (
+                    ext(a.components(), "").unwrap(),
+                    ext(b.components(), "").unwrap(),
+                );
+                let (sum, difference) = (a.checked_add(&b).unwrap(), a.checked_sub(&b).unwrap());
+                for i in 0..3 {
+                    assert_eq!(
+                        sum[i].to_bits(),
+                        x[i].add(y[i]).to_f64("").unwrap().to_bits()
+                    );
+                    assert_eq!(
+                        difference[i].to_bits(),
+                        x[i].sub(y[i]).to_f64("").unwrap().to_bits()
+                    );
+                }
+            }
             if let Ok(inv) = m.inverse() {
                 inverses += 1;
                 assert_eq!(
