@@ -7,6 +7,7 @@
 //! whose size grows with each step, and only the results are reduced and converted
 //! ([`exactly`]).
 
+use super::fraction::binary;
 use super::integer::{fit_i64, gcd_u128, reduce_i128};
 use super::matrix::Ring;
 use super::matrix::{Matrix, Vector};
@@ -130,18 +131,8 @@ impl BigFraction {
     /// For a number that is not finite, a fault of the caller in the crate.
     pub(crate) fn from_f64(x: f64) -> Self {
         assert!(x.is_finite(), "only a finite number has an exact value");
-        let bits = x.to_bits();
-        let negative = bits >> 63 == 1;
-        let exponent = i32::try_from((bits >> 52) & 0x7ff).expect("11 bits");
-        let fraction = bits & ((1 << 52) - 1);
-        // A subnormal number is fraction·2^(−1074); a normal one (2⁵² + fraction)·2^(e − 1075).
-        let (m, e) = if exponent == 0 {
-            (fraction, -1074)
-        } else {
-            (fraction | (1 << 52), exponent - 1075)
-        };
-        let m = BigInt::from_i64(i64::try_from(m).expect("53 bits"));
-        let m = if negative { m.neg() } else { m };
+        let (m, e) = binary(x);
+        let m = BigInt::from_i64(m);
         let one = BigInt::from_i64(1);
         if e >= 0 {
             Self {
