@@ -1185,6 +1185,7 @@ impl Margins {
             }
         }
         let m = ideal.measures;
+        assert!(m.nearest_table, "{ops:?}");
         self.passes = self.passes.max(m.passes);
         self.root_passes = self.root_passes.max(m.root_passes);
         if exact_input {

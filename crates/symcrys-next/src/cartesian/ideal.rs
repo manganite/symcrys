@@ -182,6 +182,9 @@ pub(crate) struct Measures {
     /// The residuals of the result: orthogonality and closure, per entry.
     pub(crate) orthogonality: f64,
     pub(crate) closure: f64,
+    /// Whether the product table derived from its generators is the table of the element
+    /// nearest to each product.
+    pub(crate) nearest_table: bool,
 }
 
 /// The closure `closed` of the caller's `operations` made exact: each matrix f(x) replaced by the
@@ -191,12 +194,11 @@ pub(crate) struct Measures {
 ///
 /// # Errors
 ///
-/// [`Error::NoGroupWithin`]: [`ToleranceDefect::Unsettled`] where the product of an element and
-/// a generator of the product table is near no element, the averaging does not settle or a
-/// matrix on the way is singular, [`ToleranceDefect::Residual`] where the result is not a group
-/// of orthogonal matrices to [`IDEAL_RESIDUAL`] (with the product table, so that a table derived
-/// wrongly from its generators is refused here), [`ToleranceDefect::NearCopies`] where two elements settle onto one
-/// operation, [`ToleranceDefect::FarFrom`] where an operation of the caller lies the tolerance or
+/// [`Error::NoGroupWithin`]: [`ToleranceDefect::Unsettled`] where a product is near no element
+/// or not within [`HALF_LEAST_DISTANCE`] of its entry of the product table, the averaging does
+/// not settle or a matrix on the way is singular, [`ToleranceDefect::Residual`] where the result
+/// is not a group of orthogonal matrices to [`IDEAL_RESIDUAL`], [`ToleranceDefect::NearCopies`]
+/// where two elements settle onto one operation, [`ToleranceDefect::FarFrom`] where an operation of the caller lies the tolerance or
 /// farther from every element of its time reversal.
 #[allow(clippy::too_many_lines)] // the steps of one computation, in order
 pub(crate) fn idealise<const N: usize, T: TimeReversal>(
@@ -243,7 +245,6 @@ pub(crate) fn idealise<const N: usize, T: TimeReversal>(
     // The product table, table[x][y] the element xy, by columns: the column of a generator g by
     // the nearest element to each product, and that of an element zg from those of z and g, as
     // x(zg) = (xz)g. An element not reached from the generators so far is the next generator.
-    // The table is checked with the group made exact.
     let mut table = vec![vec![0_usize; n]; n];
     let mut reached = vec![false; n];
     let mut found: Vec<usize> = Vec::new();
@@ -276,6 +277,25 @@ pub(crate) fn idealise<const N: usize, T: TimeReversal>(
             i += 1;
         }
     }
+    // Each product of the other columns within half the least distance of its entry and of its
+    // time reversal, as the search makes each entry of a generator's column.
+    for x in 0..n {
+        for y in (0..n).filter(|y| !generators.contains(y)) {
+            let k = table[x][y];
+            let t = time_reversal_product(group[x].time_reversal(), group[y].time_reversal());
+            if group[k].time_reversal() != t
+                || matrices[x]
+                    .rounded_mul(&matrices[y])
+                    .max_deviation_below(&matrices[k], HALF_LEAST_DISTANCE)
+                    .is_none()
+            {
+                return Err(unsettled());
+            }
+        }
+    }
+    #[cfg(test)]
+    let nearest_table =
+        (0..n).all(|x| (0..n).all(|y| nearest_to_product(x, y).ok() == Some(table[x][y])));
     // The averaging: f(x) ← (1/n) Σ_y f(xy)·f(y)⁻¹.
     let mut f = matrices.clone();
     #[allow(clippy::cast_precision_loss)]
@@ -401,6 +421,7 @@ pub(crate) fn idealise<const N: usize, T: TimeReversal>(
                 .fold(0.0, f64::max),
             orthogonality,
             closure,
+            nearest_table,
         },
     })
 }
