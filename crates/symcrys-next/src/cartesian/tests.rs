@@ -1105,6 +1105,20 @@ struct Margins {
     axes: f64,
     /// The most sweeps of Jacobi rotations for the deviation of an operation of the caller.
     sweeps: usize,
+    /// The largest deviation of the trace of the rotation part of an operation of the caller, an
+    /// element of the closure and an element of the group made exact from that of a rotation of
+    /// order 1 to 6, over the window it is checked in: N times the tolerance, the distance of
+    /// near copies and `EXACT_GROUP_MATCH`.
+    orders: [f64; 3],
+}
+
+/// How far the trace of the rotation part of `m` lies from that of a rotation of order 1 to 6.
+fn order_deviation<const N: usize>(m: &Matrix<f64, N>) -> f64 {
+    match super::operation::check_rotation_order(m, None, 0.0) {
+        Ok(()) => 0.0,
+        Err(Error::RotationOrder { deviation, .. }) => deviation,
+        Err(other) => panic!("{other:?}"),
+    }
 }
 
 impl Margins {
@@ -1153,6 +1167,23 @@ impl Margins {
     ) {
         let closed = super::ideal::close(ops, tolerance).unwrap();
         let ideal = super::ideal::idealise(ops, &closed, tolerance).unwrap();
+        #[allow(clippy::cast_precision_loss)]
+        let dimension = N as f64;
+        let near = (crate::tolerances::NEAR_COPIES_FACTOR * tolerance)
+            .min(crate::tolerances::HALF_LEAST_DISTANCE);
+        let windows = [
+            (ops, dimension * tolerance),
+            (closed.as_slice(), dimension * near),
+            (
+                ideal.operations.as_slice(),
+                dimension * crate::tolerances::EXACT_GROUP_MATCH,
+            ),
+        ];
+        for (k, (list, window)) in windows.into_iter().enumerate() {
+            for op in list {
+                self.orders[k] = self.orders[k].max(order_deviation(op.matrix()) / window);
+            }
+        }
         let m = ideal.measures;
         self.passes = self.passes.max(m.passes);
         self.root_passes = self.root_passes.max(m.root_passes);
@@ -1321,6 +1352,10 @@ fn the_thresholds_of_a_group_made_exact_have_their_margins() {
     assert!(m.sweeps <= JACOBI_SWEEPS / 4, "{m:?}");
     // The derived bound holds: the drift of the powers stays far below it.
     assert!(m.drift <= EXACT_GROUP_MATCH / 1000.0, "{m:?}");
+    // The orders of the rotations are told within their windows with a wide margin.
+    assert!(m.orders[0] <= 0.25, "{m:?}");
+    assert!(m.orders[1] <= 0.1, "{m:?}");
+    assert!(m.orders[2] <= 1e-6, "{m:?}");
 }
 
 /// A rotation of the plane by `degrees`.
@@ -1380,8 +1415,7 @@ fn a_cartesian_group_has_rotations_of_order_one_to_six_only() {
             ),
             "{n}"
         );
-        // At a tolerance where the elements of the group would lie within the distance of near
-        // copies of each other, the order is still told.
+        // At a tolerance of 0.03 the operation is still told by itself.
         assert!(
             matches!(
                 CartesianGroup::new_with(&[plane_turn(angle)], t(0.03)),
@@ -1391,7 +1425,8 @@ fn a_cartesian_group_has_rotations_of_order_one_to_six_only() {
         );
     }
     // Two reflections whose lines meet at 360°/14 generate a rotation of order 7: refused as an
-    // element of the group, at the default tolerance and at one of 0.03.
+    // element of the group, in the closure at the default tolerance, and at one of 0.03, where
+    // the traces of the elements of the closure lie within its window, in the group made exact.
     for tolerance in [1e-5, 0.03] {
         assert!(
             matches!(
@@ -1410,4 +1445,53 @@ fn a_cartesian_group_has_rotations_of_order_one_to_six_only() {
             .map(|g| g.exact_operations().len()),
         Ok(10)
     );
+    // The closure stops at the first element of another order rather than at the largest order
+    // of a group: two reflections at 1° at the default tolerance (their product turns by 2°), a
+    // rotation by 1° at 10⁻³ (from 9° on the trace leaves the window of the closure).
+    assert!(matches!(
+        CartesianGroup::new(&[plane_mirror(0.0), plane_mirror(1.0)]),
+        Err(Error::RotationOrder { index: None, .. })
+    ));
+    assert!(matches!(
+        CartesianGroup::new_with(&[plane_turn(1.0)], t(1e-3)),
+        Err(Error::RotationOrder { .. })
+    ));
+}
+
+#[test]
+fn a_rotation_of_order_four_turned_a_little_further_is_one_within_the_tolerance_only() {
+    // Turned by 10⁻⁴ beyond 90°, the trace lies about 2·10⁻⁴ from that of the quarter turn: within
+    // N times a tolerance of 10⁻³, whose closure takes its fourth power for the identity, and not
+    // within N times 10⁻⁵.
+    let t = |v: f64| Tolerance::new(v).unwrap();
+    let angle = 90.0 + 1e-4_f64.to_degrees();
+    let (rotation, _) = space_turns(angle);
+    assert_eq!(
+        CartesianGroup::new_with(&[plane_turn(angle)], t(1e-3)).map(|g| g.exact_operations().len()),
+        Ok(4)
+    );
+    assert_eq!(
+        CartesianGroup::new_with(&[rotation], t(1e-3)).map(|g| g.exact_operations().len()),
+        Ok(4)
+    );
+    assert!(matches!(
+        CartesianGroup::new_with(&[plane_turn(angle)], t(1e-5)),
+        Err(Error::RotationOrder { index: Some(0), .. })
+    ));
+    assert!(matches!(
+        CartesianGroup::new_with(&[rotation], t(1e-5)),
+        Err(Error::RotationOrder { index: Some(0), .. })
+    ));
+}
+
+#[test]
+fn an_operation_of_another_order_is_named_by_its_index_at_a_large_tolerance() {
+    // A rotation by 45° in space at 0.2: its trace lies within N times the tolerance of that of a
+    // rotation of order 1 to 6, so that only the group made exact refuses it, by the operation of
+    // the caller whose counterpart it is.
+    let (rotation, _) = space_turns(45.0);
+    assert!(matches!(
+        CartesianGroup::new_with(&[rotation], Tolerance::new(0.2).unwrap()),
+        Err(Error::RotationOrder { index: Some(0), .. })
+    ));
 }

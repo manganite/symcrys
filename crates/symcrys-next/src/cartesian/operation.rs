@@ -265,11 +265,10 @@ pub(crate) fn order_of<const N: usize>(r: &Matrix<f64, N>, bound: usize) -> Opti
 
 /// Refuses an orthogonal matrix whose rotation part, the matrix where it is proper and its
 /// negation in odd dimension, has an order other than 1, 2, 3, 4, 5 or 6 within `bound` in its
-/// trace: the trace of a rotation by φ about a fixed space of dimension N − 2 is N − 2 + 2 cos φ,
-/// and cos φ is 1, 1/2, 0, −1/2, −1 for the orders 1, 6, 4, 3, 2 and (√5 − 1)/4, −(√5 + 1)/4 for
-/// the order 5. An improper matrix of even dimension is a reflection, of order 2; a matrix of one
-/// dimension is ±1. `index` is the position of a caller's operation, none for an element the
-/// operations generate.
+/// trace: a crystallographic order by [`rotation_order_of_trace`], or the order 5, whose
+/// 2 cos φ = tr r − (N − 2) is (√5 − 1)/2 or −(√5 + 1)/2. An improper matrix of even dimension is
+/// a reflection, of order 2; a matrix of one dimension is ±1. `index` is the position of a
+/// caller's operation, none for an element the operations generate.
 pub(crate) fn check_rotation_order<const N: usize>(
     m: &Matrix<f64, N>,
     index: Option<usize>,
@@ -280,25 +279,23 @@ pub(crate) fn check_rotation_order<const N: usize>(
         return Ok(());
     }
     let r = if proper { *m } else { -*m };
+    let Err(crystallographic) = rotation_order_of_trace(&r, bound) else {
+        return Ok(());
+    };
     #[allow(clippy::cast_precision_loss)]
-    let twice_cos = r.rounded_trace() - (N as f64 - 2.0);
+    let twice_cos = (0..N).map(|i| r.rows()[i][i]).sum::<f64>() - (N as f64 - 2.0);
     let root5 = 5.0_f64.sqrt();
-    let deviation = [
-        2.0,
-        1.0,
-        0.0,
-        -1.0,
-        -2.0,
-        (root5 - 1.0) / 2.0,
-        -(root5 + 1.0) / 2.0,
-    ]
-    .into_iter()
-    .map(|c| (twice_cos - c).abs())
-    .fold(f64::INFINITY, f64::min);
-    if deviation < bound {
+    let fivefold = [(root5 - 1.0) / 2.0, -(root5 + 1.0) / 2.0]
+        .into_iter()
+        .map(|c| (twice_cos - c).abs())
+        .fold(f64::INFINITY, f64::min);
+    if fivefold <= bound {
         Ok(())
     } else {
-        Err(Error::RotationOrder { index, deviation })
+        Err(Error::RotationOrder {
+            index,
+            deviation: crystallographic.min(fivefold),
+        })
     }
 }
 

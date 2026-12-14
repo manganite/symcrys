@@ -16,7 +16,7 @@ use crate::catalogue::point_group::family::PointGroups;
 use crate::catalogue::point_group::{signature_of_kinds, with_signature};
 use crate::catalogue::sealed::Operations as _;
 use crate::catalogue::{PointGroupKey, Setting};
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::math::{Matrix, Vector};
 use crate::op::{NonMagnetic, TimeReversal};
 use crate::tolerances::{
@@ -168,10 +168,13 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     /// within the tolerance; [`Error::RotationOrder`](crate::Error::RotationOrder) for an
     /// operation of the list, or an element that the list generates, whose rotation part has an
     /// order other than 1, 2, 3, 4, 5 and 6 (a rotation by 360°/7, two mirrors at 180°/7: a
-    /// Cartesian group is a crystallographic point group or an icosahedral group);
-    /// [`Error::OrderExceeded`](crate::Error::OrderExceeded) beyond 240 elements (matrices with
-    /// errors too large for the tolerance); [`Error::NoGroupWithin`](crate::Error::NoGroupWithin)
-    /// where the closure does not settle into an exact group near the operations.
+    /// Cartesian group is a crystallographic point group or an icosahedral group), at the latest
+    /// in the group made exact; [`Error::OrderExceeded`](crate::Error::OrderExceeded) beyond 240
+    /// elements (matrices with errors too large for the tolerance, or a rotation by an angle so
+    /// small that its trace does not tell its order before);
+    /// [`Error::NoGroupWithin`](crate::Error::NoGroupWithin) where the closure does not settle
+    /// into an exact group near the operations, which from a tolerance of about 0.01 on may also
+    /// be the answer for a rotation of another order (`docs/conventions.md`, "Tolerances").
     ///
     /// # Panics
     ///
@@ -200,9 +203,6 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
                 });
             let group = if complete { operations } else { &closed };
             let ideal = idealise(operations, group, tolerance.value())?;
-            for op in &ideal.operations {
-                check_rotation_order(op.matrix(), None, dimension * EXACT_GROUP_MATCH)?;
-            }
             // The exact counterpart of each operation of the caller: the element at its index
             // where the list is the whole group, else the nearest one of its time reversal.
             let counterparts: Box<[usize]> = operations
@@ -224,6 +224,19 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
                     }
                 })
                 .collect();
+            // The group made exact is checked strictly, an element named by the first operation of
+            // the caller it is the counterpart of.
+            for (j, op) in ideal.operations.iter().enumerate() {
+                check_rotation_order(op.matrix(), None, dimension * EXACT_GROUP_MATCH).map_err(
+                    |error| match error {
+                        Error::RotationOrder { deviation, .. } => Error::RotationOrder {
+                            index: counterparts.iter().position(|&c| c == j),
+                            deviation,
+                        },
+                        other => other,
+                    },
+                )?;
+            }
             // How far each operation of the caller moves a unit vector from where its exact
             // counterpart moves it.
             let operator_deviation = operations

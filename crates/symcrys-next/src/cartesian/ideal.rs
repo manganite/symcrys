@@ -44,11 +44,13 @@ fn op<const N: usize, T: TimeReversal>(m: Matrix<f64, N>, t: T) -> CartesianOp<N
 ///
 /// # Errors
 ///
-/// [`Error::OrderExceeded`] beyond [`CALLER_GROUP_ORDER`] elements; [`Error::RotationOrder`] for an
-/// element whose rotation part has an order other than 1, 2, 3, 4, 5 or 6 within N times the
-/// distance of near copies in its trace; [`Error::NoGroupWithin`] with
+/// [`Error::RotationOrder`] for an element, as it is found, whose rotation part has an order other
+/// than 1, 2, 3, 4, 5 or 6 within N times the distance of near copies in its trace;
+/// [`Error::OrderExceeded`] beyond [`CALLER_GROUP_ORDER`] elements; [`Error::NoGroupWithin`] with
 /// [`ToleranceDefect::NearCopies`] where two elements are one operation with different rounding
-/// errors.
+/// errors. Where N times the distance of near copies reaches the gaps between the traces of the
+/// orders, from a tolerance of about 0.01, the closure of a rotation of another order may be
+/// refused as near copies instead; the group made exact is checked again.
 pub(crate) fn close<const N: usize, T: TimeReversal>(
     operations: &[CartesianOp<N, T>],
     tolerance: f64,
@@ -76,6 +78,12 @@ pub(crate) fn close<const N: usize, T: TimeReversal>(
         &mut by_kind,
         op(Matrix::identity(), no_time_reversal()),
     );
+    let near = (NEAR_COPIES_FACTOR * tolerance).min(HALF_LEAST_DISTANCE);
+    // Each element is refused as it is found where its rotation part has another order than those
+    // the bound of near copies is derived for, so that the closure of such a rotation does not
+    // run on to the largest order; its trace sums N entries, each within `near`.
+    #[allow(clippy::cast_precision_loss)]
+    let bound = N as f64 * near;
     let mut generators: Vec<CartesianOp<N, T>> = Vec::new();
     for s in operations {
         if has(&group, &by_kind, s) {
@@ -92,6 +100,7 @@ pub(crate) fn close<const N: usize, T: TimeReversal>(
                 if has(&group, &by_kind, &product) {
                     continue;
                 }
+                check_rotation_order(product.matrix(), None, bound)?;
                 if group.len() >= CALLER_GROUP_ORDER {
                     return Err(Error::OrderExceeded {
                         bound: CALLER_GROUP_ORDER,
@@ -101,14 +110,6 @@ pub(crate) fn close<const N: usize, T: TimeReversal>(
             }
             i += 1;
         }
-    }
-    let near = (NEAR_COPIES_FACTOR * tolerance).min(HALF_LEAST_DISTANCE);
-    // An element of another order than the bound of near copies is derived for is refused as such
-    // before it could be taken for a near copy; its trace sums N entries, each within `near`.
-    #[allow(clippy::cast_precision_loss)]
-    let bound = N as f64 * near;
-    for a in &group {
-        check_rotation_order(a.matrix(), None, bound)?;
     }
     for (i, a) in group.iter().enumerate() {
         if let Some(j) = (i + 1..group.len()).find(|&j| same_within(a, &group[j], near)) {
