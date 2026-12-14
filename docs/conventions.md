@@ -343,11 +343,12 @@ Part 7, "Symmetry operations").
   `Operations`, whose denominator must be at most Q, the largest q with q³ · tolerance ≤ 1 (46 at
   `EPSILON`, at most 2⁶²); any other entry is refused. The bound is the crate's: P is a change
   between lattice bases, whose entries are fractions such as 1/2 and 1/3, and a number that is
-  no fraction (cos 30°) lies within the tolerance of a fraction with a denominator of at most Q
-  with a chance of about Q² · tolerance, so that Q = tolerance^(−1/3) keeps that chance at
-  tolerance^(1/3), about 2 % at `EPSILON`. The test q³ · tolerance ≤ 1 is decided exactly on the
-  binary values with a slack of 4 units of `f64::EPSILON`, so that a tolerance written as 1/q³
-  (8·10⁻⁶ for q = 50) admits q.
+  no fraction (cos 30°) lies within the tolerance of one of the about 3Q²/π² fractions of a unit
+  interval with a denominator of at most Q with a chance of about (6/π²) · Q² · tolerance, so that
+  Q = tolerance^(−1/3) keeps that chance proportional to tolerance^(1/3), about 1.3 % at
+  `EPSILON`. The test q³ · tolerance ≤ 1 is decided exactly on the binary values with a slack of
+  4 units of `f64::EPSILON`, so that a tolerance written as 1/q³ admits q although its binary
+  value may lie a little above (10⁻⁹ for q = 1000).
 
 ## Fractions written to rounding
 

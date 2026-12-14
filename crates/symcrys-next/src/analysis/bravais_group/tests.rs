@@ -35,29 +35,6 @@ fn kept(class: CrystalClass, l: &Lattice<3>, t: f64) -> Result<Vec<usize>> {
 }
 
 #[test]
-fn a_number_is_an_integer_times_a_power_of_two() {
-    for x in [
-        1.0,
-        -0.5,
-        0.866_025_403_784_438_6,
-        1e-300,
-        f64::MIN_POSITIVE / 3.0,
-        5e-324,
-        f64::MAX,
-        -1e200,
-    ] {
-        let (m, e) = binary(x);
-        assert!(m.unsigned_abs() < 1 << 53, "{x}");
-        // m·2^e, exactly (|m| < 2⁵³), in two steps that stay in range.
-        let half = e / 2;
-        #[allow(clippy::cast_precision_loss)]
-        let value = (m as f64) * 2f64.powi(half) * 2f64.powi(e - half);
-        assert_eq!(value, x, "{x}");
-    }
-    assert_eq!(binary(0.0), (0, 0));
-}
-
-#[test]
 fn cubic_tetragonal_orthorhombic_and_hexagonal_cells_keep_their_operations() {
     let all = |n: usize| (0..n).collect::<Vec<_>>();
     let cubic = CrystalClass::MBar3M;

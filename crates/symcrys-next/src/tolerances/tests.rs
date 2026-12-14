@@ -85,7 +85,8 @@ fn half_the_least_distance_separates_the_operations_of_every_point_group() {
 }
 
 #[test]
-fn the_largest_denominator_is_the_largest_q_with_q_cubed_times_the_tolerance_at_most_1() {
+fn the_largest_denominator_is_the_largest_q_with_q_cubed_times_the_tolerance_at_most_1_within_its_slack()
+ {
     assert_eq!(largest_denominator(1e-5), 46);
     assert_eq!(largest_denominator(1.25e-19), 2_000_000);
     assert_eq!(largest_denominator(1e-21), 10_000_000);

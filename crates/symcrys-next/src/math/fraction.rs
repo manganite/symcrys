@@ -9,25 +9,12 @@ use crate::tolerances::{
     CONTINUED_FRACTION_QUOTIENTS, EXACT_DENOMINATOR, EXACT_FRACTION_EPSILON, FRACTION_BOUND,
 };
 
-/// A finite non-negative `f64` as `m · 2^e` with an integer `m` below 2⁵³, exactly.
-fn decompose(x: f64) -> (u64, i32) {
-    debug_assert!(x.is_finite() && x >= 0.0);
-    let bits = x.to_bits();
-    let field = i32::try_from((bits >> 52) & 0x7ff).expect("an 11-bit exponent");
-    let fraction = bits & ((1 << 52) - 1);
-    if field == 0 {
-        (fraction, -1074)
-    } else {
-        (fraction | (1 << 52), field - 1075)
-    }
-}
-
 /// The exact value of a finite `f64`, `m / 2^k` in lowest terms.
 pub(crate) fn exact_value(x: f64, operation: &'static str) -> Result<Rational> {
     if !x.is_finite() {
         return Err(Error::NotFinite { operation });
     }
-    let (mut m, mut e) = decompose(x.abs());
+    let (mut m, mut e) = binary(x.abs());
     if m == 0 {
         return Ok(Rational::ZERO);
     }
@@ -35,7 +22,6 @@ pub(crate) fn exact_value(x: f64, operation: &'static str) -> Result<Rational> {
     m >>= zeros;
     e += i32::try_from(zeros).expect("at most 52");
     let overflow = Error::Overflow { operation };
-    let m = i64::try_from(m).expect("below 2⁵³");
     let m = if x < 0.0 { -m } else { m };
     if e >= 0 {
         let v = u32::try_from(e)
@@ -71,11 +57,11 @@ pub(crate) fn simplest_within(x: f64, tolerance: f64, operation: &'static str) -
     if x.abs() >= FRACTION_BOUND {
         return Err(overflow);
     }
-    let half = decompose(tolerance);
-    let (m, e) = decompose(x.abs());
+    let half = binary(tolerance);
+    let (m, e) = binary(x.abs());
     let k = (-e).max(-half.1).max(0);
-    let scaled = |v: u64, exponent: i32| {
-        let v = Wide1152::from_i64(i64::try_from(v).expect("below 2⁵³"));
+    let scaled = |v: i64, exponent: i32| {
+        let v = Wide1152::from_i64(v);
         v.shl(u32::try_from(exponent + k).expect("a non-negative shift"))
     };
     let centre = scaled(m, e);
@@ -135,16 +121,22 @@ pub(crate) fn written_fraction(x: f64) -> Option<Rational> {
         .filter(|f| f.denom() <= EXACT_DENOMINATOR)
 }
 
-/// A positive finite `x` as m · 2^e with an integer m below 2⁵³.
+/// A finite `f64` as m·2^e, m an integer of at most 53 bits with the sign of the number; zero as
+/// (0, 0).
+#[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
 pub(crate) fn binary(x: f64) -> (i64, i32) {
+    if x == 0.0 {
+        return (0, 0);
+    }
     let bits = x.to_bits();
-    let exponent = i32::try_from((bits >> 52) & 0x7ff).expect("eleven bits");
-    let fraction = i64::try_from(bits & ((1 << 52) - 1)).expect("52 bits");
-    if exponent == 0 {
+    let exponent = ((bits >> 52) & 0x7ff) as i32;
+    let fraction = (bits & ((1 << 52) - 1)) as i64;
+    let (m, e) = if exponent == 0 {
         (fraction, -1074)
     } else {
         (fraction | (1 << 52), exponent - 1075)
-    }
+    };
+    (if x < 0.0 { -m } else { m }, e)
 }
 
 #[cfg(test)]
@@ -154,6 +146,29 @@ mod tests {
 
     fn r(n: i64, d: i64) -> Rational {
         Rational::new(n, d).unwrap()
+    }
+
+    #[test]
+    fn a_number_is_an_integer_times_a_power_of_two() {
+        for x in [
+            1.0,
+            -0.5,
+            0.866_025_403_784_438_6,
+            1e-300,
+            f64::MIN_POSITIVE / 3.0,
+            5e-324,
+            f64::MAX,
+            -1e200,
+        ] {
+            let (m, e) = binary(x);
+            assert!(m.unsigned_abs() < 1 << 53, "{x}");
+            // m·2^e, exactly (|m| < 2⁵³), in two steps that stay in range.
+            let half = e / 2;
+            #[allow(clippy::cast_precision_loss)]
+            let value = (m as f64) * 2f64.powi(half) * 2f64.powi(e - half);
+            assert_eq!(value, x, "{x}");
+        }
+        assert_eq!(binary(0.0), (0, 0));
     }
 
     #[test]

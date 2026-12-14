@@ -51,7 +51,7 @@ pub(crate) const CONTINUED_FRACTION_QUOTIENTS: usize = 93;
 
 /// The slack of the test q³ · tolerance ≤ 1 + this, decided exactly on the binary values, that
 /// decides the largest denominator q of a fraction read within a tolerance, so that a tolerance
-/// written as 1/q³ (8·10⁻⁶ for q = 50) allows q although its binary value is a little above. A
+/// written as 1/q³ (10⁻⁹ for q = 1000) allows q although its binary value is a little above. A
 /// threshold derived from binary64: a decimal number read into an `f64` changes by at most
 /// u = 2⁻⁵³ relative, and q³ is exact, so that a slack of u suffices; 8u leaves a margin.
 pub(crate) const DENOMINATOR_BOUND_SLACK: f64 = 4.0 * f64::EPSILON;
@@ -61,9 +61,9 @@ pub(crate) const DENOMINATOR_BOUND_SLACK: f64 = 4.0 * f64::EPSILON;
 /// q³ · `tolerance` ≤ 1 + [`DENOMINATOR_BOUND_SLACK`], decided exactly on the binary values of the
 /// tolerance and the bound, at most [`DENOMINATOR_CAP`]. A convention of the crate
 /// (`docs/conventions.md`, "Changes of coordinates"): a number without a fraction (cos 30°) meets
-/// a fraction with a denominator of at most Q within the tolerance with a chance of about
-/// Q² · tolerance, and with Q = tolerance^(−1/3) that chance is tolerance^(1/3), about 2 % at 10⁻⁵
-/// (Q = 46). A caller meets it in [`Error::NotRational`](crate::Error::NotRational).
+/// one of the about 3Q²/π² fractions of a unit interval with a denominator of at most Q within the
+/// tolerance with a chance of about (6/π²) · Q² · tolerance, and with Q = tolerance^(−1/3) that
+/// chance is proportional to tolerance^(1/3), about 1.3 % at 10⁻⁵ (Q = 46).
 pub(crate) fn largest_denominator(tolerance: f64) -> i64 {
     let (tm, te) = binary(tolerance);
     let (bm, be) = binary(1.0 + DENOMINATOR_BOUND_SLACK);
