@@ -11,6 +11,8 @@ use std::fmt;
 use std::panic::{RefUnwindSafe, UnwindSafe};
 use std::sync::OnceLock;
 
+use super::frame::cartesian_operations_of;
+use super::sites::CartesianFamily;
 use super::sites::family::CartesianFrame;
 use crate::catalogue::point_group::family::PointGroups;
 use crate::catalogue::point_group::{signature_of_kinds, with_signature};
@@ -141,6 +143,29 @@ impl<const N: usize, T: TimeReversal> Clone for CartesianGroup<N, T> {
 }
 
 impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
+    /// The Cartesian operations of a setting of the catalogue as their group: the whole group,
+    /// each operation once, computed exactly and correctly rounded, so that they are their own
+    /// group made exact, as [`new`](Self::new) makes it of them.
+    pub(crate) fn of_setting<K: CartesianFamily<N, T>>(setting: Setting<K>) -> Self {
+        let operations = cartesian_operations_of(setting);
+        let counterparts = (0..operations.len()).collect();
+        Self {
+            exact: operations.clone(),
+            operations,
+            counterparts,
+            deviation: 0.0,
+            operator_deviation: 0.0,
+            tolerance: Tolerance::default(),
+            memo: Memo::new(),
+        }
+    }
+
+    /// The index of the exact counterpart of each operation of the caller.
+    #[cfg(test)]
+    pub(crate) fn counterparts(&self) -> &[usize] {
+        &self.counterparts
+    }
+
     /// The group the operations generate, as [`new_with`](Self::new_with) makes it within
     /// [`EPSILON`](crate::EPSILON).
     ///

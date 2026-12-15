@@ -925,3 +925,130 @@ fn the_bounds_of_the_tensor_forms_have_their_margins() {
         assert!(turned.moved < 1e-10, "{turned:?}");
     }
 }
+
+/// The projection of [`super::form::projection`] by its definition: for each seed and each
+/// operation, the sum over the orbit for every output, the terms with a factor zero included.
+fn projection_over_every_output<const N: usize>(
+    ops: &[(Matrix<f64, N>, f64)],
+    spec: TensorSpec,
+) -> (Vec<(usize, Vec<f64>)>, f64) {
+    let rank = spec.rank().value();
+    let dim = (0..rank).fold(1, |k, _| k * N);
+    let d: Vec<Vec<usize>> = (0..dim)
+        .map(|flat| super::form::index_digits::<N>(flat, rank))
+        .collect();
+    let perms = spec.intrinsic().permutations(spec.rank());
+    #[allow(clippy::cast_precision_loss)]
+    let order = ops.len() as f64;
+    let mut columns = Vec::new();
+    let mut trace = 0.0;
+    for seed in 0..dim {
+        let members = super::form::signed_orbit::<N>(seed, rank, &perms);
+        let vanishes = members
+            .iter()
+            .enumerate()
+            .any(|(i, a)| members[..i].iter().any(|b| b.0 == a.0));
+        if vanishes || members.iter().any(|m| m.0 < seed) {
+            continue;
+        }
+        let mut averaged = vec![0.0; dim];
+        for (m, sign) in ops {
+            for (out, o) in d.iter().enumerate() {
+                let mut acc = 0.0;
+                for &(flat, s) in &members {
+                    let i = &d[flat];
+                    let mut p = s;
+                    for r in 0..rank {
+                        p *= m[(o[r], i[r])];
+                    }
+                    acc += p;
+                }
+                averaged[out] += sign * acc;
+            }
+        }
+        #[allow(clippy::cast_precision_loss)]
+        let size = members.len() as f64;
+        for x in &mut averaged {
+            *x = *x / order / size;
+        }
+        trace += members.iter().map(|&(f, s)| s * averaged[f]).sum::<f64>();
+        columns.push((seed, averaged));
+    }
+    (columns, trace)
+}
+
+/// The projection and its definition agree bit for bit.
+fn same_projection<const N: usize>(ops: &[(Matrix<f64, N>, f64)], spec: TensorSpec, what: &str) {
+    let bits = |(columns, trace): (Vec<(usize, Vec<f64>)>, f64)| {
+        let columns: Vec<(usize, Vec<u64>)> = columns
+            .into_iter()
+            .map(|(seed, c)| (seed, c.into_iter().map(f64::to_bits).collect()))
+            .collect();
+        (columns, trace.to_bits())
+    };
+    assert_eq!(
+        bits(super::form::projection(ops, spec)),
+        bits(projection_over_every_output(ops, spec)),
+        "{what} {spec:?}"
+    );
+}
+
+/// The projection visits only the outputs whose factors are all other than zero, and is the
+/// projection of its definition bit for bit: in every setting of the crystal classes, the plane
+/// and the line point groups, with time reversal acting on a time-odd tensor, and in m-3m, 6/mmm
+/// and -3m turned into a random orientation, exact and rounded to six decimals, where no entry is
+/// zero.
+#[test]
+fn the_projection_over_the_entries_other_than_zero_is_that_over_every_output() {
+    use crate::cartesian::CartesianGroup;
+    use crate::cartesian::tests::{turn, turned_rounded, uniform};
+    use crate::catalogue::{LinePointGroup, PlanePointGroup};
+    use crate::tolerances::Tolerance;
+    for &group in CrystalClass::ALL {
+        for &s in group.settings() {
+            for spec in specs() {
+                let ops = super::form::signed(s.cartesian_operations(), spec, false);
+                same_projection(&ops, spec, &format!("{s:?}"));
+            }
+        }
+    }
+    let grey = MagneticPointGroup::Grey(CrystalClass::MBar3M).default_setting();
+    for spec in specs() {
+        let ops = super::form::signed(grey.cartesian_operations(), spec, true);
+        same_projection(&ops, spec, &format!("{grey:?}"));
+    }
+    for &group in PlanePointGroup::ALL {
+        for &s in group.settings() {
+            for spec in specs() {
+                let ops = super::form::signed(s.cartesian_operations(), spec, false);
+                same_projection(&ops, spec, &format!("{s:?}"));
+            }
+        }
+    }
+    for &group in LinePointGroup::ALL {
+        for &s in group.settings() {
+            for spec in specs() {
+                let ops = super::form::signed(s.cartesian_operations(), spec, false);
+                same_projection(&ops, spec, &format!("{s:?}"));
+            }
+        }
+    }
+    let mut next = uniform();
+    let axis = [next() - 0.5, next() - 0.5, next() - 0.5];
+    let r = Matrix::new(turn(axis, std::f64::consts::TAU * next()));
+    for group in [
+        CrystalClass::MBar3M,
+        CrystalClass::_6OverMmm,
+        CrystalClass::Bar3M,
+    ] {
+        let s = MagneticPointGroup::from(group).default_setting();
+        for (decimals, tolerance) in [(None, 1e-9), (Some(6), 1e-5)] {
+            let ops = turned_rounded(s.cartesian_operations(), &r, decimals);
+            let g = CartesianGroup::new_with(&ops, Tolerance::new(tolerance).unwrap()).unwrap();
+            for spec in specs() {
+                let ops = super::form::signed(g.operations(), spec, false);
+                same_projection(&ops, spec, &format!("{group:?} turned {decimals:?}"));
+            }
+        }
+    }
+}

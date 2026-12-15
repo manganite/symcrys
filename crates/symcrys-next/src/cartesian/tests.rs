@@ -1539,3 +1539,63 @@ fn a_product_far_from_its_entry_of_the_derived_table_is_unsettled() {
         Err(Error::NoGroupWithin(ToleranceDefect::Unsettled))
     ));
 }
+
+/// The Cartesian group of a setting, its operations taken as their own group made exact, and the
+/// group [`CartesianGroup::new`] makes of them: the same elements, bit for bit, in the same order,
+/// the same counterparts of the operations and the same deviations.
+fn same_as_new<const N: usize, T: TimeReversal>(g: &CartesianGroup<N, T>, name: &str) {
+    let made = CartesianGroup::new(g.operations()).unwrap();
+    let bits = |ops: &[CartesianOp<N, T>]| -> Vec<(Vec<u64>, T)> {
+        ops.iter()
+            .map(|op| {
+                let m = op.matrix().rows();
+                (
+                    m.iter().flatten().map(|x| x.to_bits()).collect(),
+                    op.time_reversal(),
+                )
+            })
+            .collect()
+    };
+    assert_eq!(
+        bits(g.exact_operations()),
+        bits(made.exact_operations()),
+        "{name}"
+    );
+    assert_eq!(bits(g.exact_operations()), bits(g.operations()), "{name}");
+    assert_eq!(g.counterparts(), made.counterparts(), "{name}");
+    assert_eq!(
+        g.deviation().to_bits(),
+        made.deviation().to_bits(),
+        "{name}"
+    );
+    assert_eq!(
+        g.operator_deviation().to_bits(),
+        made.operator_deviation().to_bits(),
+        "{name}"
+    );
+}
+
+#[test]
+fn the_cartesian_group_of_a_setting_is_its_operations_made_exact_unchanged() {
+    use crate::catalogue::{LinePointGroup, PlanePointGroup};
+    for &group in MagneticPointGroup::ALL {
+        for &s in group.settings() {
+            same_as_new(s.cartesian_group::<3, Magnetic>(), &format!("{s:?}"));
+        }
+    }
+    for &group in CrystalClass::ALL {
+        for &s in group.settings() {
+            same_as_new(s.cartesian_group::<3, NonMagnetic>(), &format!("{s:?}"));
+        }
+    }
+    for &group in PlanePointGroup::ALL {
+        for &s in group.settings() {
+            same_as_new(s.cartesian_group::<2, NonMagnetic>(), &format!("{s:?}"));
+        }
+    }
+    for &group in LinePointGroup::ALL {
+        for &s in group.settings() {
+            same_as_new(s.cartesian_group::<1, NonMagnetic>(), &format!("{s:?}"));
+        }
+    }
+}
