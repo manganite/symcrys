@@ -1,96 +1,147 @@
-//! Crystallographic symmetry calculations following the _International Tables for Crystallography_ (ITC).
+//! Crystallographic symmetry following the _International Tables for Crystallography_ (ITC), on one
+//! exact core for every family of groups.
 //!
-//! `symcrys` provides point-group, magnetic point-group, plane-group, coordinate-transformation,
-//! and property-tensor calculations with minimal stored generator data and zero required runtime
-//! dependencies.
+//! The crate is organised by the systematics of the groups. Its root holds what every family
+//! shares, generic in the dimension: numbers ([`Rational`]), matrices and vectors, symmetry
+//! operations and their time reversal, settings ([`Setting`]), lattices and the restrictions on
+//! their cells, coordinates and indices, the analyses of points under groups of every rank of
+//! lattice, the point groups included (Wyckoff positions, site symmetries and orbits of points,
+//! Wyckoff distances, symmetry elements), of the linear questions of point groups (site symmetry
+//! and orbits of directions and faces, crystal forms, descriptions of operations) and of groups
+//! with a lattice of translations (descriptions of affine operations, symmetry elements in a box,
+//! asymmetric units), a caller's group
+//! [`AffineGroup`] and the point group of a group as a map [`PointGroupMap`], Cartesian operations
+//! and groups given by a caller, tensors, tolerances and errors; and, of a fixed dimension until
+//! they are generic, the symmetry elements of the plane and the symmetry directions of the crystal
+//! systems of space. Each family of groups has a module with its key and the vocabulary of its
+//! dimension, with the same names wherever the notion is the same:
+//!
+//! - [`crystal_classes`]: the 32 crystal classes, the point groups of three dimensions, with
+//!   crystal systems, crystal families, lattice systems, the axes of a trigonal or hexagonal
+//!   setting, the
+//!   kinds of crystal forms with their eigensymmetries, and the Bravais lattices, their cells and
+//!   the parameters of a cell of space;
+//! - [`magnetic_point_groups`]: the 122 magnetic point groups;
+//! - [`plane_point_groups`]: the 10 plane point groups, the point groups of two dimensions, with
+//!   the crystal systems, the kinds of edge forms, the Bravais lattices and the parameters of a
+//!   cell of the plane;
+//! - [`plane_groups`]: the 17 plane groups;
+//! - [`frieze_groups`]: the 7 frieze groups;
+//! - [`line_point_groups`]: the 2 point groups of one dimension;
+//! - [`line_groups`]: the 2 line groups, the space groups of one dimension.
+//!
+//! The numeric bounds behind the results and messages of the crate are in [`tolerances`]. Every
+//! fallible operation returns [`Result`], whose [`Error`] names what went wrong.
+//!
+//! With the feature `serde`, the value types implement `Serialize` and `Deserialize`, in forms for
+//! self-describing formats (JSON, CBOR, `MessagePack` and the like):
+//!
+//! - Keys, [`Rational`] (`"1/3"`), [`Uvw`], [`Hkl`], [`Uvtw`], [`Hkil`], [`Coordinates`],
+//!   [`SymbolicIndices`], [`OperationDescription`], the names of lattices, settings, cell
+//!   parameters, crystal form types, tensor kinds and properties are written in their text form,
+//!   as `Display` writes it, and read as `FromStr` reads it. A value whose text form would be
+//!   read back as another value (a description with public fields that no symbol writes) is
+//!   refused when it is written.
+//! - A [`Setting`] is `{"key": …, "setting": n}`, its index counted from 1; a tensor rank is its
+//!   number; a tolerance is its value; a matrix is the list of its rows, a vector the list of its
+//!   components, an array of a length `N` a list of exactly `N`. The variants of other enums are
+//!   written in kebab-case (`"triclinic"`); those of
+//!   [`LatticeCell`](crystal_classes::LatticeCell) by their Bravais symbol (`"hR"`).
+//! - An operation ([`SymOp`], [`CartesianOp`]) has the fields `linear_part` (or `matrix`),
+//!   `translation_part` where it is affine and `time_reversal`, a flag, where it is magnetic; a
+//!   field the kind of operation does not have, `null` included, is refused, and so is one it
+//!   lacks. An [`AffineGroup`] is the list of the operations it was given, a [`CartesianGroup`]
+//!   `{"operations": …, "tolerance": …}`.
+//! - A value with an invariant is read through its constructor, so that no invalid value comes
+//!   into being: a setting the group has, a rational in range, a tolerance below its bound, a
+//!   lattice of a basis, a change of coordinates of an invertible P, an operation with a
+//!   unimodular W, a group within its bound, an [`OrthogonalMatrix`] at the largest tolerance of
+//!   its kind. A [`Tensor`] is read by its form (its specification, 3ⁿ finite components): its
+//!   index symmetry is checked where it is made with [`Tensor::new`], and
+//!   [`rotated`](Tensor::rotated) keeps it only up to rounding.
+//! - A type whose fields are public is read as it is written. Results that only the crate makes
+//!   (Wyckoff positions, crystal forms, asymmetric units, identifications, tensor forms) and
+//!   those that refer to the catalogue ([`WyckoffDistance`], [`SymmetryPosition`]) are
+//!   written only; [`Error`] is not serialised.
+//!
+//! A group is a key; its setting ([`Setting`]) gives its operations and what they decide, each
+//! computed once and handed out by reference:
+//!
+//! ```
+//! use symcrys::Uvw;
+//! use symcrys::crystal_classes::CrystalClass;
+//!
+//! let class: CrystalClass = "m-3m".parse()?;
+//! assert_eq!(class.order(), 48);
+//! let setting = class.default_setting();
+//! let site = setting.site_symmetry(Uvw([1, 1, 0]))?;
+//! assert_eq!(site.multiplicity, 12);
+//! # Ok::<(), symcrys::Error>(())
+//! ```
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
-pub mod cell;
-pub mod cell_transformation;
-mod closure;
-pub mod coordinates;
-pub mod error;
-pub mod indices;
-mod integers;
-pub mod lattice;
-pub mod linalg;
-pub mod magnetic;
-mod metric_check;
+mod analysis;
+mod cartesian;
+mod catalogue;
+mod error;
+mod group;
+mod lattice;
+mod math;
 mod notation;
-pub mod operations;
-pub mod plane;
-mod point_groups;
-mod rational;
-mod site_symmetry;
-pub mod symmetry_directions;
-mod tensors;
+mod op;
+#[cfg(feature = "serde")]
+mod serde;
+mod tensor;
 pub mod tolerances;
+
+pub mod crystal_classes;
+pub mod frieze_groups;
+pub mod line_groups;
+pub mod line_point_groups;
+pub mod magnetic_point_groups;
+pub mod plane_groups;
+pub mod plane_point_groups;
+
+pub use error::{ConventionalDefect, Error, GroupDefect, Result, ToleranceDefect};
+pub use math::{Matrix, Rational, Real, Scalar, Vector};
+pub use op::{AffineOp, Magnetic, NonMagnetic, PointOp, SymOp, TimeReversal, TranslationPart};
+pub use tolerances::kinds::{
+    Directions, EPSILON, IndexSymmetry, Metric, Operations, Points, Tolerance, ToleranceKind,
+};
+
+pub use catalogue::{
+    AffineGroupKey, CatalogueKey, Dimension, FamilyGroupMap, FormTypes, MagneticGroupKey,
+    PointGroupKey, Setting, SettingQuery,
+};
+
+pub use analysis::{
+    AffineIdentified, AffineOperationDescription, AffineOperationKind, AsymmetricUnit, CrystalForm,
+    Direction, DirectionElements, Facet, Identified, Inequality, MagneticWyckoffPosition,
+    OperationDescription, OperationKind, OrbitEntry, Point, Sense, Site, SiteSymmetry,
+    SymmetryElement, SymmetryElementKind, SymmetryPosition, WyckoffDistance,
+    WyckoffDistanceOptions, WyckoffPosition,
+};
+
+pub use lattice::indices::{Hkil, IndexForm, SymbolicIndices, Uvtw};
+pub use lattice::{
+    CellAngle, CellParameter, CellRestrictions, CoordinateChange, Coordinates, Hkl, Lattice, Uvw,
+};
+
+pub use group::{AffineGroup, PointGroupMap};
+
+pub use cartesian::{
+    CartesianGroup, CartesianIdentified, CartesianOp, CartesianOperationDescription,
+    OrthogonalMatrix,
+};
+
+pub use tensor::{
+    IntrinsicSymmetry, MagneticTensorProperty, MagneticTensorSpec, Tensor, TensorForm, TensorKind,
+    TensorProperty, TensorRank, TensorSpec, TimeParity, Voigt, VoigtFactor,
+};
 
 /// The examples of the README, run as doctests.
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]
 struct ReadmeDoctests;
-
-/// Crate version from `Cargo.toml`.
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-
-pub use point_groups::crystallographic::{
-    PointGroup, crystal_forms, crystal_forms_with, describe_operations, describe_operations_of,
-    describe_operations_of_with, describe_operations_with, find_point_group, find_point_group_with,
-    generators, generators_with, is_centrosymmetric_of, is_centrosymmetric_of_with,
-    is_enantiomorphic_of, is_enantiomorphic_of_with, is_point_group_key, lattice_basis,
-    lattice_basis_with, lattice_systems, operations, operations_with, orbit, orbit_of,
-    orbit_of_with, orbit_with, point_group, point_group_of, point_group_of_with, point_groups,
-    settings, site_symmetry, site_symmetry_of, site_symmetry_of_with, site_symmetry_with, symbol,
-    symbol_with, symmetry_directions, symmetry_directions_with, wyckoff_position,
-    wyckoff_position_with, wyckoff_positions, wyckoff_positions_with,
-};
-
-pub use tensors::crystallographic::{
-    TENSOR_PROPERTIES, TensorProperty, allowed_properties, allowed_properties_of,
-    allowed_properties_of_with, allows_property, allows_property_of, allows_property_of_with,
-    from_voigt, from_voigt_with, rotate_tensor, rotate_tensor_with, rotate_tensors,
-    rotate_tensors_with, tensor_form, tensor_form_of, tensor_form_of_with, tensor_form_with,
-    tensor_property, to_voigt, to_voigt_with,
-};
-
-pub use cell::{
-    CellAngles, HasLatticeMatrix, IsValidCellOptions, LatticeParameters, ResidualOperations,
-    angle_between_directions, angle_between_planes, face_normal, is_valid_cell, is_valid_cell_with,
-    lattice_from_parameters, lattice_parameters, metric_tensor, reciprocal_basis,
-    residual_operations_of, residual_operations_of_with,
-};
-pub use cell_transformation::{
-    BravaisLattice, Cell, CellCentring, CellSetting, LatticeAxes, ORTHORHOMBIC_SETTINGS,
-    OrthorhombicSetting, UniqueAxis, cell_transformation,
-};
-pub use coordinates::{
-    AffineOperation, CoordinateChange, CoordinateQuantities, CoordinateTransformation,
-    InverseTransformation, TransformedOperation, change_of_coordinates, change_of_coordinates_with,
-};
-pub use error::{ErrorKind, Result, SymcrysError};
-pub use indices::{
-    FourIndices, MillerValues, direction_from_four_indices, direction_to_four_indices,
-    miller_indices, plane_from_four_indices, plane_to_four_indices, reduce_indices, zone_axis,
-};
-pub use lattice::{CrystalFamily, CrystalSystem, LatticeSystem, crystal_family};
-pub use linalg::{IDENTITY, INVERSION, IntMat3, IntVec3, Mat3, Vec3};
-pub use operations::{CartesianOperation, Operation};
-pub use point_groups::{
-    AxesOptions, Axis, CRYSTAL_FORM_TYPE_KEYS, CRYSTAL_FORM_TYPES, CartesianAxis,
-    CartesianOperationDescription, CrystalForm, CrystalFormType, CrystalFormTypeKey,
-    DirectionElements, DirectionInput, DirectionOrbitEntry, DirectionSettingOptions,
-    FaceOrbitEntry, IdentifiedPointGroup, OperationDescription, OperationKind, OrbitEntry,
-    OrbitInput, OrbitPole, POINT_GROUP_KEYS, PointGroupInSetting, PointGroupKey, Setting,
-    SettingOptions, SettingSelector, SymbolForm, SymbolOptions, SymmetryDirection, WyckoffPosition,
-    crystal_form_type, holohedry,
-};
-pub use site_symmetry::SiteSymmetry;
-pub use symmetry_directions::{Uvw, lattice_symmetry_directions};
-pub use tensors::{
-    IntrinsicSymmetry, RotationInput, TENSOR_PROPERTY_NAMES, TensorForm, TensorInput, TensorKind,
-    TensorPropertyName, TensorSpec, VoigtArray, VoigtFactor, VoigtOptions,
-};
-pub use tolerances::{EPSILON, ToleranceKind, ToleranceOptions};

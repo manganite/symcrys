@@ -203,14 +203,6 @@ dependencies = [
 name = "symcrys"
 version = "0.1.0"
 dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "symcrys-next"
-version = "0.0.0"
-dependencies = [
  "proptest",
  "serde",
  "serde_json",
