@@ -335,6 +335,56 @@ pub(crate) fn least_translate<const N: usize>(
     Ok((Vector::new(exact::to_rationals(&x, OPERATION)?), shift))
 }
 
+/// The change of the constant of a flat along the directions of `linear`, written as
+/// [`location`] writes it with its constant zero in `order` as far as the flat allows, by a
+/// translation s: the constant of the flat through s, linear in s. Its zero coordinates I are
+/// those the rule sets to 0, each in the order whose equation xᵢ = 0 is independent of the
+/// equations of the flat and of those before: the coordinates whose rows of the directions are
+/// independent of the rows before. With A the matrix of the directions and of the unit vectors
+/// of the other coordinates J, s = Σ tₖ·dₖ + Σ yⱼ·eⱼ, and the constant is Σ yⱼ·eⱼ, read from A⁻¹·s.
+///
+/// # Errors
+///
+/// [`Error::Overflow`](crate::Error::Overflow) where an entry of A⁻¹ does not fit.
+fn constant_change<const N: usize>(
+    linear: &Matrix<i64, N>,
+    order: Order,
+) -> Result<Matrix<Rational, N>> {
+    let along = columns(linear);
+    let rows = linear.rows();
+    let mut zero: Vec<usize> = Vec::new();
+    for i in order.coordinates(N) {
+        if zero.len() == along.len() {
+            break;
+        }
+        let mut candidate: Vec<[i64; N]> = zero.iter().map(|&j| rows[j]).collect();
+        candidate.push(rows[i]);
+        if exact::integer_primitive_echelon(&candidate, OPERATION)?
+            .0
+            .len()
+            > zero.len()
+        {
+            zero.push(i);
+        }
+    }
+    let others: Vec<usize> = (0..N).filter(|j| !zero.contains(j)).collect();
+    let mut a = [[0; N]; N];
+    for (c, d) in along.iter().enumerate() {
+        for (row, &x) in a.iter_mut().zip(d) {
+            row[c] = x;
+        }
+    }
+    for (m, &j) in others.iter().enumerate() {
+        a[j][along.len() + m] = 1;
+    }
+    let inverse = Matrix::new(a).inverse()?;
+    let mut change = [[Rational::ZERO; N]; N];
+    for (m, &j) in others.iter().enumerate() {
+        change[j] = inverse.rows()[along.len() + m];
+    }
+    Ok(Matrix::new(change))
+}
+
 /// [`least_translate`] of the flat with the directions of `linear` through `constant`, its
 /// constant zero in `order` as far as the flat allows, in exact fractions: of its translates whose
 /// constant has its periodic coordinates in [0, 1), the one whose constant is least, its
@@ -351,34 +401,26 @@ fn least_translate_in<const N: usize>(
     centring: &[Vector<Rational, N>],
     order: Order,
 ) -> Result<([BigFraction; N], [BigFraction; N])> {
-    let along = columns(linear);
-    // A translation s changes the constant by the constant of the flat through s.
-    let project = |s: &[BigFraction; N]| -> [Rational; N] {
-        let (_, c) = flat_in(s, &along, order, OPERATION).expect(DATA);
-        exact::to_rationals(&c, OPERATION).expect(DATA)
-    };
+    // A translation s changes the constant by the constant of the flat through s, linear in s.
+    let change_of = constant_change(linear, order)?;
     // A coordinate is free where the constant is not zero by the rule: a unit vector along it
     // changes the constant by itself.
     let mut free = [false; N];
     let mut generators: Vec<Shift<N>> = Vec::new();
     for (j, f) in free.iter_mut().enumerate() {
         let unit: [BigFraction; N] = std::array::from_fn(|i| integer(i64::from(i == j)));
-        let change = project(&unit);
+        let change: [Rational; N] = std::array::from_fn(|i| change_of.rows()[i][j]);
         *f = change
-            == std::array::from_fn(|i| {
-                if i == j {
-                    Rational::ONE
-                } else {
-                    Rational::ZERO
-                }
-            });
+            .iter()
+            .enumerate()
+            .all(|(i, &x)| x == [Rational::ZERO, Rational::ONE][usize::from(i == j)]);
         if !*f && lattice.periodic(j) {
             generators.push((change, unit));
         }
     }
     for tau in centring {
-        let tau = exact::components(tau.components());
-        generators.push((project(&tau), tau));
+        let change = *change_of.checked_apply(tau).expect(DATA).components();
+        generators.push((change, exact::components(tau.components())));
     }
     let wraps = |j: usize| free[j] && lattice.periodic(j);
     // The changes of the constant form, in the coordinates that wrap, a lattice Λ ⊇ ℤʷ (each unit
