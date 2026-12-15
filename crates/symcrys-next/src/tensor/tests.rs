@@ -1036,7 +1036,11 @@ fn the_projection_over_the_entries_other_than_zero_is_that_over_every_output() {
     let mut next = uniform();
     let axis = [next() - 0.5, next() - 0.5, next() - 0.5];
     let r = Matrix::new(turn(axis, std::f64::consts::TAU * next()));
-    for group in [CrystalClass::MBar3M, CrystalClass::_6OverMmm, CrystalClass::Bar3M] {
+    for group in [
+        CrystalClass::MBar3M,
+        CrystalClass::_6OverMmm,
+        CrystalClass::Bar3M,
+    ] {
         let s = MagneticPointGroup::from(group).default_setting();
         for (decimals, tolerance) in [(None, 1e-9), (Some(6), 1e-5)] {
             let ops = turned_rounded(s.cartesian_operations(), &r, decimals);

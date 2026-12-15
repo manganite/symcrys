@@ -1556,14 +1556,18 @@ fn same_as_new<const N: usize, T: TimeReversal>(g: &CartesianGroup<N, T>, name: 
             })
             .collect()
     };
-    assert_eq!(bits(g.exact_operations()), bits(made.exact_operations()), "{name}");
-    assert_eq!(bits(g.exact_operations()), bits(g.operations()), "{name}");
     assert_eq!(
-        g.describe_operations().ok(),
-        made.describe_operations().ok(),
+        bits(g.exact_operations()),
+        bits(made.exact_operations()),
         "{name}"
     );
-    assert_eq!(g.deviation().to_bits(), made.deviation().to_bits(), "{name}");
+    assert_eq!(bits(g.exact_operations()), bits(g.operations()), "{name}");
+    assert_eq!(g.counterparts(), made.counterparts(), "{name}");
+    assert_eq!(
+        g.deviation().to_bits(),
+        made.deviation().to_bits(),
+        "{name}"
+    );
     assert_eq!(
         g.operator_deviation().to_bits(),
         made.operator_deviation().to_bits(),

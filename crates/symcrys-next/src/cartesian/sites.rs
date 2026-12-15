@@ -8,7 +8,7 @@
 //! operations, a capability of the family ([`family::CartesianFrame`]): the crystal classes, the
 //! magnetic point groups, the plane point groups and the point groups of one dimension.
 
-use super::frame::{Basis, cartesian_operations_of, to_matrix};
+use super::frame::{Basis, to_matrix};
 use super::group::CartesianGroup;
 use super::operation::CartesianOp;
 use crate::catalogue::{Cache, PointGroupKey, Setting};
@@ -40,7 +40,7 @@ fn group_of<K: CartesianFamily<N, T>, const N: usize, T: TimeReversal>(
     let all = K::cartesian_groups().get(setting.key(), |key| {
         K::settings_of(key)
             .iter()
-            .map(|&s| CartesianGroup::of_setting(cartesian_operations_of(s)))
+            .map(|&s| CartesianGroup::of_setting(s))
             .collect()
     });
     &all[setting.index() - 1]

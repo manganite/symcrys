@@ -281,6 +281,8 @@ pub(super) fn projection<const N: usize>(
     let mut trace = 0.0;
     let mut sums = vec![0.0; dim];
     let mut reached: Vec<usize> = Vec::new();
+    let mut is_reached = vec![false; dim];
+    let mut stack: Vec<(usize, usize, f64)> = Vec::new();
     for seed in 0..dim {
         let Some(members) = orbit::<N>(seed, rank, &perms) else {
             continue;
@@ -296,10 +298,11 @@ pub(super) fn projection<const N: usize>(
                 let i = &d[flat];
                 // Each output o with m[o_r, i_r] other than zero at every place r, its product
                 // s·m[o₁, i₁]·…·m[oₙ, iₙ] in the order of the places.
-                let mut stack: Vec<(usize, usize, f64)> = vec![(0, 0, s)];
+                stack.push((0, 0, s));
                 while let Some((r, out, p)) = stack.pop() {
                     if r == rank {
-                        if !reached.contains(&out) {
+                        if !is_reached[out] {
+                            is_reached[out] = true;
                             reached.push(out);
                         }
                         sums[out] += p;
@@ -313,6 +316,7 @@ pub(super) fn projection<const N: usize>(
             for out in reached.drain(..) {
                 averaged[out] += sign * sums[out];
                 sums[out] = 0.0;
+                is_reached[out] = false;
             }
         }
         #[allow(clippy::cast_precision_loss)]
