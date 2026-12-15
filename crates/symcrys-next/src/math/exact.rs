@@ -403,87 +403,12 @@ pub(crate) struct DoesNotFit;
 /// A value of a computation, or [`DoesNotFit`].
 pub(crate) type Fits<T> = std::result::Result<T, DoesNotFit>;
 
-/// The arithmetic of the linear systems: rationals, whose operations fail where a value does not
-/// fit, and exact fractions, whose operations always succeed. A system is solved in rationals
-/// first and, where a value on the way does not fit, again in exact fractions.
-trait Field: Clone {
-    fn zero() -> Self;
-    fn one() -> Self;
-    fn is_zero(&self) -> bool;
-    fn checked_sub(&self, other: &Self) -> Fits<Self>;
-    fn checked_mul(&self, other: &Self) -> Fits<Self>;
-    /// `self / other` for a non-zero `other`.
-    fn checked_div(&self, other: &Self) -> Fits<Self>;
-    fn exact(&self) -> BigFraction;
-    /// The value as a rational, where it is one.
-    fn rational(&self) -> Option<Rational>;
-}
-
-impl Field for Rational {
-    fn zero() -> Self {
-        Rational::ZERO
-    }
-    fn one() -> Self {
-        Rational::ONE
-    }
-    fn is_zero(&self) -> bool {
-        Rational::is_zero(*self)
-    }
-    fn checked_sub(&self, other: &Self) -> Fits<Self> {
-        Rational::checked_sub(*self, *other).map_err(|_| DoesNotFit)
-    }
-    fn checked_mul(&self, other: &Self) -> Fits<Self> {
-        Rational::checked_mul(*self, *other).map_err(|_| DoesNotFit)
-    }
-    fn checked_div(&self, other: &Self) -> Fits<Self> {
-        Rational::checked_div(*self, *other).map_err(|_| DoesNotFit)
-    }
-    fn exact(&self) -> BigFraction {
-        BigFraction::of(*self)
-    }
-    fn rational(&self) -> Option<Rational> {
-        Some(*self)
-    }
-}
-
-impl Field for BigFraction {
-    fn zero() -> Self {
-        BigFraction::of(Rational::ZERO)
-    }
-    fn one() -> Self {
-        BigFraction::of(Rational::ONE)
-    }
-    fn is_zero(&self) -> bool {
-        BigFraction::is_zero(self)
-    }
-    fn checked_sub(&self, other: &Self) -> Fits<Self> {
-        Ok(self.sub(other))
-    }
-    fn checked_mul(&self, other: &Self) -> Fits<Self> {
-        Ok(self.mul(other))
-    }
-    fn checked_div(&self, other: &Self) -> Fits<Self> {
-        Ok(self.div(other).expect("a pivot is not zero"))
-    }
-    fn exact(&self) -> BigFraction {
-        self.clone()
-    }
-    fn rational(&self) -> Option<Rational> {
-        None
-    }
-}
-
-/// The equations of a system in a field: coefficients and right-hand side.
-type Row<F, const N: usize> = ([F; N], F);
-
 /// A system in reduced row echelon form and the columns of its pivots.
-type Reduced<F, const N: usize> = (Vec<Row<F, N>>, Vec<usize>);
+type Reduced<const N: usize> = (Vec<Equation<N>>, Vec<usize>);
 
-/// The reduced row echelon form of a linear system, each pivot 1, its zero equations left out,
-/// and the columns of the pivots; none where the system has no solution.
-fn reduced_in<F: Field, const N: usize>(
-    mut equations: Vec<Row<F, N>>,
-) -> Fits<Option<Reduced<F, N>>> {
+/// The reduced row echelon form of a linear system in exact fractions, each pivot 1, its zero
+/// equations left out, and the columns of the pivots; none where the system has no solution.
+pub(crate) fn reduced<const N: usize>(mut equations: Vec<Equation<N>>) -> Option<Reduced<N>> {
     let mut pivots = Vec::new();
     let mut row = 0;
     for column in 0..N {
@@ -492,18 +417,18 @@ fn reduced_in<F: Field, const N: usize>(
         };
         equations.swap(row, p);
         let pivot = equations[row].0[column].clone();
-        let mut coefficients: [F; N] = std::array::from_fn(|_| F::zero());
-        for (c, x) in coefficients.iter_mut().zip(&equations[row].0) {
-            *c = x.checked_div(&pivot)?;
-        }
-        let normal = (coefficients, equations[row].1.checked_div(&pivot)?);
+        let divided = |x: &BigFraction| x.div(&pivot).expect("a pivot is not zero");
+        let normal = (
+            equations[row].0.each_ref().map(divided),
+            divided(&equations[row].1),
+        );
         for (i, equation) in equations.iter_mut().enumerate() {
             if i != row && !equation.0[column].is_zero() {
                 let f = equation.0[column].clone();
                 for (x, n) in equation.0.iter_mut().zip(&normal.0) {
-                    *x = x.checked_sub(&f.checked_mul(n)?)?;
+                    *x = x.sub(&f.mul(n));
                 }
-                equation.1 = equation.1.checked_sub(&f.checked_mul(&normal.1)?)?;
+                equation.1 = equation.1.sub(&f.mul(&normal.1));
             }
         }
         equations[row] = normal;
@@ -511,92 +436,20 @@ fn reduced_in<F: Field, const N: usize>(
         row += 1;
     }
     if equations[row..].iter().any(|e| !e.1.is_zero()) {
-        return Ok(None);
+        return None;
     }
     equations.truncate(row);
-    Ok(Some((equations, pivots)))
+    Some((equations, pivots))
 }
 
 /// The reduced row echelon form of the rows of a homogeneous system and its pivots.
-fn echelon_in<F: Field, const N: usize>(rows: &[[F; N]]) -> Fits<(Vec<[F; N]>, Vec<usize>)> {
-    let system = rows.iter().map(|r| (r.clone(), F::zero())).collect();
-    let (equations, pivots) = reduced_in(system)?.expect("a homogeneous system is solvable");
-    Ok((equations.into_iter().map(|e| e.0).collect(), pivots))
-}
-
-/// A basis of the solutions of a·x = 0: one vector for each free column of the echelon form, 1
-/// there and 0 at the other free columns, in the order of the columns.
-fn nullspace_in<F: Field, const N: usize>(rows: &[[F; N]]) -> Fits<Vec<[F; N]>> {
-    let (echelon, pivots) = echelon_in(rows)?;
-    Ok(kernel_in(&echelon, &pivots))
-}
-
-/// A basis of the solutions of a·x = 0 for the rows `echelon` of a reduced row echelon form, each
-/// pivot 1, with the columns `pivots` of their pivots, as [`nullspace_in`] gives it.
-fn kernel_in<F: Field, const N: usize>(echelon: &[[F; N]], pivots: &[usize]) -> Vec<[F; N]> {
-    (0..N)
-        .filter(|c| !pivots.contains(c))
-        .map(|c| {
-            let mut v: [F; N] = std::array::from_fn(|_| F::zero());
-            v[c] = F::one();
-            for (row, &p) in echelon.iter().zip(pivots) {
-                v[p] = F::zero()
-                    .checked_sub(&row[c])
-                    .unwrap_or_else(|_| unreachable!("the negation of a value that fits fits"));
-            }
-            v
-        })
-        .collect()
-}
-
-/// The coprime integers along a vector of rationals, in `i128`; none where a value on the way
-/// or a result does not fit (a magnitude below 2⁶³, [`fit_i64`]), or for the zero vector.
-fn primitive_of_rationals<const N: usize>(v: &[Rational; N]) -> Option<[i64; N]> {
-    let mut lcm = 1_i128;
-    for x in v {
-        let d = i128::from(x.denom());
-        let g = i128::try_from(gcd_u128(lcm.unsigned_abs(), d.unsigned_abs())).ok()?;
-        lcm = (lcm / g).checked_mul(d)?;
-    }
-    let mut integers = [0_i128; N];
-    for (n, x) in integers.iter_mut().zip(v) {
-        *n = i128::from(x.numer()).checked_mul(lcm / i128::from(x.denom()))?;
-    }
-    let reduced = reduce_i128(integers)?;
-    let mut out = [0; N];
-    for (o, x) in out.iter_mut().zip(reduced) {
-        *o = fit_i64(x)?;
-    }
-    Some(out)
-}
-
-/// Each vector scaled to coprime integers, with the signs of its components.
-fn primitive_rows<F: Field, const N: usize>(
-    vectors: &[[F; N]],
-    operation: &'static str,
-) -> Result<Vec<[i64; N]>> {
-    vectors
+fn echelon<const N: usize>(rows: &[[BigFraction; N]]) -> (Vec<[BigFraction; N]>, Vec<usize>) {
+    let system = rows
         .iter()
-        .map(|v| {
-            let fast = v
-                .iter()
-                .map(Field::rational)
-                .collect::<Option<Vec<Rational>>>()
-                .and_then(|r| primitive_of_rationals(&std::array::from_fn(|i| r[i])));
-            match fast {
-                Some(p) => Ok(p),
-                None => primitive_integers(&v.each_ref().map(Field::exact), operation),
-            }
-        })
-        .collect()
-}
-
-/// The reduced row echelon form of a linear system in exact fractions, each pivot 1, its zero
-/// equations left out, and the columns of the pivots; none where the system has no solution.
-pub(crate) fn reduced<const N: usize>(
-    equations: Vec<Equation<N>>,
-) -> Option<Reduced<BigFraction, N>> {
-    reduced_in(equations).unwrap_or_else(|_| unreachable!("exact fractions always fit"))
+        .map(|r| (r.clone(), BigFraction::of(Rational::ZERO)))
+        .collect();
+    let (equations, pivots) = reduced(system).expect("a homogeneous system is solvable");
+    (equations.into_iter().map(|e| e.0).collect(), pivots)
 }
 
 /// A basis of the solutions of a·x = 0 for the rows `echelon` of a reduced row echelon form in
@@ -606,13 +459,36 @@ pub(crate) fn kernel<const N: usize>(
     echelon: &[[BigFraction; N]],
     pivots: &[usize],
 ) -> Vec<[BigFraction; N]> {
-    kernel_in(echelon, pivots)
+    (0..N)
+        .filter(|c| !pivots.contains(c))
+        .map(|c| {
+            let mut v: [BigFraction; N] = std::array::from_fn(|_| BigFraction::of(Rational::ZERO));
+            v[c] = BigFraction::of(Rational::ONE);
+            for (row, &p) in echelon.iter().zip(pivots) {
+                v[p] = BigFraction::of(Rational::ZERO).sub(&row[c]);
+            }
+            v
+        })
+        .collect()
 }
 
-/// A basis of the solutions of a·x = 0 for rows of exact fractions, as [`integer_nullspace`]
-/// describes it, before its vectors are scaled.
+/// A basis of the solutions of a·x = 0 for rows of exact fractions: one vector for each free
+/// column of the echelon form, 1 there and 0 at the other free columns, in the order of the
+/// columns, as [`integer_nullspace`] describes it before its vectors are scaled.
 pub(crate) fn nullspace<const N: usize>(rows: &[[BigFraction; N]]) -> Vec<[BigFraction; N]> {
-    nullspace_in(rows).unwrap_or_else(|_| unreachable!("exact fractions always fit"))
+    let (echelon, pivots) = echelon(rows);
+    kernel(&echelon, &pivots)
+}
+
+/// Each vector scaled to coprime integers, with the signs of its components.
+fn primitive_rows<const N: usize>(
+    vectors: &[[BigFraction; N]],
+    operation: &'static str,
+) -> Result<Vec<[i64; N]>> {
+    vectors
+        .iter()
+        .map(|v| primitive_integers(v, operation))
+        .collect()
 }
 
 /// The reduced row echelon form of a set of vectors of exact fractions, each row scaled to
@@ -626,23 +502,8 @@ pub(crate) fn primitive_echelon<const N: usize>(
     vectors: &[[BigFraction; N]],
     operation: &'static str,
 ) -> Result<(Vec<[i64; N]>, Vec<usize>)> {
-    let (rows, pivots) =
-        echelon_in(vectors).unwrap_or_else(|_| unreachable!("exact fractions always fit"));
+    let (rows, pivots) = echelon(vectors);
     Ok((primitive_rows(&rows, operation)?, pivots))
-}
-
-/// The integer vectors as rationals; none where an entry is `i64::MIN`, below their range.
-fn rationals_of<const N: usize>(vectors: &[[i64; N]]) -> Fits<Vec<[Rational; N]>> {
-    vectors
-        .iter()
-        .map(|v| {
-            let mut out = [Rational::ZERO; N];
-            for (o, &x) in out.iter_mut().zip(v) {
-                *o = Rational::integer(x).map_err(|_| DoesNotFit)?;
-            }
-            Ok(out)
-        })
-        .collect()
 }
 
 /// The integer vectors as exact fractions.
@@ -653,8 +514,66 @@ fn fractions_of<const N: usize>(vectors: &[[i64; N]]) -> Vec<[BigFraction; N]> {
         .collect()
 }
 
-/// [`primitive_echelon`] of integer vectors, computed in rationals and, where a value on the way
-/// does not fit, again in exact fractions.
+/// A row of integers divided by the greatest common divisor of its entries, its first non-zero
+/// entry positive; the zero row unchanged.
+fn primitive_i128<const N: usize>(row: [i128; N]) -> [i128; N] {
+    let Some(reduced) = reduce_i128(row) else {
+        return row;
+    };
+    let sign = reduced.iter().find(|&&x| x != 0).map_or(1, |x| x.signum());
+    reduced.map(|x| x * sign)
+}
+
+/// The reduced row echelon form of integer vectors without fractions, in `i128`: the rows of the
+/// form over the rationals each scaled to coprime integers with a positive pivot, so that each is
+/// zero in the columns of the other pivots, and the columns of the pivots. Zero vectors are left
+/// out. Each step replaces a row by an integer combination of it and the pivot row in which it
+/// has a non-zero factor, so that the rows span the same subspace; none where a value on the way
+/// does not fit.
+fn integer_echelon<const N: usize>(vectors: &[[i64; N]]) -> Option<(Vec<[i128; N]>, Vec<usize>)> {
+    let mut rows: Vec<[i128; N]> = vectors.iter().map(|v| v.map(i128::from)).collect();
+    let mut pivots = Vec::new();
+    let mut row = 0;
+    for column in 0..N {
+        let Some(p) = (row..rows.len()).find(|&i| rows[i][column] != 0) else {
+            continue;
+        };
+        rows.swap(row, p);
+        let pivot_row = primitive_i128(rows[row]);
+        rows[row] = pivot_row;
+        let a = pivot_row[column];
+        for (i, other) in rows.iter_mut().enumerate() {
+            if i != row && other[column] != 0 {
+                // a > 0: the factor of the row is positive, and its pivot keeps its sign.
+                let g = i128::try_from(gcd_u128(a.unsigned_abs(), other[column].unsigned_abs()))
+                    .ok()?;
+                let (fa, fb) = (a / g, other[column] / g);
+                let mut next = [0_i128; N];
+                for ((n, &x), &y) in next.iter_mut().zip(other.iter()).zip(&pivot_row) {
+                    *n = x.checked_mul(fa)?.checked_sub(y.checked_mul(fb)?)?;
+                }
+                *other = reduce_i128(next).unwrap_or(next);
+            }
+        }
+        pivots.push(column);
+        row += 1;
+    }
+    rows.truncate(row);
+    Some((rows, pivots))
+}
+
+/// Integers of `i128` as integers of `i64` of magnitude below 2⁶³ ([`fit_i64`]); none where one
+/// does not fit.
+fn fit_row<const N: usize>(row: &[i128; N]) -> Option<[i64; N]> {
+    let mut out = [0; N];
+    for (o, &x) in out.iter_mut().zip(row) {
+        *o = fit_i64(x)?;
+    }
+    Some(out)
+}
+
+/// [`primitive_echelon`] of integer vectors, computed in integers without fractions and, where a
+/// value on the way does not fit, again in exact fractions.
 ///
 /// # Errors
 ///
@@ -663,49 +582,23 @@ pub(crate) fn integer_primitive_echelon<const N: usize>(
     vectors: &[[i64; N]],
     operation: &'static str,
 ) -> Result<(Vec<[i64; N]>, Vec<usize>)> {
-    // A line, one vector that is not zero: its form is its coprime integers with a positive
-    // first component, without elimination.
-    let mut lines = vectors.iter().filter(|v| v.iter().any(|&x| x != 0));
-    if let (Some(v), None) = (lines.next(), lines.next())
-        && let Some(line) = primitive_line(v)
-    {
-        let pivot = line
+    let in_integers = integer_echelon(vectors).and_then(|(rows, pivots)| {
+        let rows = rows
             .iter()
-            .position(|&x| x != 0)
-            .expect("a line is not zero");
-        return Ok((vec![line], vec![pivot]));
-    }
-    echelon_by_elimination(vectors, operation)
-}
-
-/// The coprime integers along a non-zero integer vector, its first non-zero component positive;
-/// none where one does not fit (a magnitude below 2⁶³, [`fit_i64`]).
-fn primitive_line<const N: usize>(v: &[i64; N]) -> Option<[i64; N]> {
-    let reduced = reduce_i128(v.map(i128::from))?;
-    let sign = reduced.iter().find(|&&x| x != 0).map_or(1, |x| x.signum());
-    let mut out = [0; N];
-    for (o, x) in out.iter_mut().zip(reduced) {
-        *o = fit_i64(x * sign)?;
-    }
-    Some(out)
-}
-
-/// [`integer_primitive_echelon`] by elimination, in rationals and, where a value on the way does
-/// not fit, again in exact fractions.
-fn echelon_by_elimination<const N: usize>(
-    vectors: &[[i64; N]],
-    operation: &'static str,
-) -> Result<(Vec<[i64; N]>, Vec<usize>)> {
-    match rationals_of(vectors).and_then(|r| echelon_in(&r)) {
-        Ok((rows, pivots)) => Ok((primitive_rows(&rows, operation)?, pivots)),
-        Err(DoesNotFit) => primitive_echelon(&fractions_of(vectors), operation),
+            .map(|r| fit_row(&primitive_i128(*r)))
+            .collect::<Option<Vec<_>>>()?;
+        Some((rows, pivots))
+    });
+    match in_integers {
+        Some(form) => Ok(form),
+        None => primitive_echelon(&fractions_of(vectors), operation),
     }
 }
 
 /// A basis of the integer vectors v with A·v = 0 for the integer rows A: for each free column of
 /// the echelon form, in their order, the coprime integers along the solution that is 1 there and
-/// 0 at the other free columns. Computed in rationals and, where a value on the way does not fit,
-/// again in exact fractions.
+/// 0 at the other free columns. Computed in integers without fractions and, where a value on the
+/// way does not fit, again in exact fractions.
 ///
 /// # Errors
 ///
@@ -714,10 +607,35 @@ pub(crate) fn integer_nullspace<const N: usize>(
     rows: &[[i64; N]],
     operation: &'static str,
 ) -> Result<Vec<[i64; N]>> {
-    match rationals_of(rows).and_then(|r| nullspace_in(&r)) {
-        Ok(basis) => primitive_rows(&basis, operation),
-        Err(DoesNotFit) => primitive_rows(&nullspace(&fractions_of(rows)), operation),
+    match integer_kernel(rows) {
+        Some(basis) => Ok(basis),
+        None => primitive_rows(&nullspace(&fractions_of(rows)), operation),
     }
+}
+
+/// [`integer_nullspace`] in integers without fractions: with the rows r of [`integer_echelon`],
+/// each with its pivot a at the column p, the solution that is 1 at a free column c has the
+/// component −r[c] / a at p, scaled by the least common multiple of the pivots to integers; none
+/// where a value on the way or a component does not fit.
+fn integer_kernel<const N: usize>(rows: &[[i64; N]]) -> Option<Vec<[i64; N]>> {
+    let (echelon, pivots) = integer_echelon(rows)?;
+    let mut lcm = 1_i128;
+    for (r, &p) in echelon.iter().zip(&pivots) {
+        let a = r[p];
+        let g = i128::try_from(gcd_u128(lcm.unsigned_abs(), a.unsigned_abs())).ok()?;
+        lcm = (lcm / g).checked_mul(a)?;
+    }
+    (0..N)
+        .filter(|c| !pivots.contains(c))
+        .map(|c| {
+            let mut v = [0_i128; N];
+            v[c] = lcm;
+            for (r, &p) in echelon.iter().zip(&pivots) {
+                v[p] = r[c].checked_neg()?.checked_mul(lcm / r[p])?;
+            }
+            fit_row(&reduce_i128(v)?)
+        })
+        .collect()
 }
 
 /// m·v + t, exactly.
@@ -976,34 +894,51 @@ mod tests {
     }
 
     #[test]
-    fn the_form_of_a_line_is_that_of_the_elimination() {
+    fn the_echelon_form_and_null_space_in_integers_are_those_in_exact_fractions() {
         const OP: &str = "test";
         let max = i64::MAX;
-        let mut lines: Vec<[i64; 3]> = vec![
+        let ends: Vec<[i64; 3]> = vec![
             [i64::MIN, 0, 0],
             [i64::MIN, 1, 0],
             [1, i64::MIN, 0],
             [-1, i64::MIN, 0],
             [0, i64::MIN, i64::MIN],
             [max, max - 1, 0],
+            [1, max, 0],
             [0, -max, max],
+            [2, 0, 1],
+            [0, 1, 1 << 62],
         ];
-        for a in -3..=3 {
-            for b in -3..=3 {
-                for c in [-6, -2, 0, 4] {
-                    lines.push([a, b, c]);
+        let small: Vec<[i64; 3]> = (0..125)
+            .map(|i| [i % 5 - 2, i / 5 % 5 - 2, i / 25 - 2])
+            .collect();
+        let mut sets: Vec<Vec<[i64; 3]>> = Vec::new();
+        for &a in ends.iter().chain(&small) {
+            // Alone, after a zero vector and before one.
+            sets.extend([vec![a], vec![[0; 3], a], vec![a, [0; 3]]]);
+            for &b in ends.iter().chain(small.iter().step_by(3)) {
+                sets.push(vec![a, b]);
+            }
+        }
+        for (i, &a) in small.iter().enumerate().step_by(4) {
+            for &b in small[i..].iter().step_by(5) {
+                for &c in small.iter().step_by(7) {
+                    sets.push(vec![a, b, c]);
                 }
             }
         }
-        for v in lines {
-            // Alone, after a zero vector and before one.
-            for set in [vec![v], vec![[0; 3], v], vec![v, [0; 3]]] {
-                assert_eq!(
-                    integer_primitive_echelon(&set, OP),
-                    echelon_by_elimination(&set, OP),
-                    "{set:?}"
-                );
-            }
+        for set in &sets {
+            let fractions = fractions_of(set);
+            assert_eq!(
+                integer_primitive_echelon(set, OP),
+                primitive_echelon(&fractions, OP),
+                "{set:?}"
+            );
+            assert_eq!(
+                integer_nullspace(set, OP),
+                primitive_rows(&nullspace(&fractions), OP),
+                "{set:?}"
+            );
         }
     }
 
