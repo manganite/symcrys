@@ -219,8 +219,8 @@ fn flat_in<const N: usize>(
     order: Order,
     operation: &'static str,
 ) -> Result<(Matrix<i64, N>, [BigFraction; N])> {
-    // Through the origin the equations n·x = 0 are those of the span of the directions, whose
-    // form needs no system: the same flat (`a_flat_through_the_origin_is_the_one_solved_for`).
+    // Through the origin the solutions of n·x = 0 are the span of the directions, whose reduced
+    // echelon form is that of the system, and every coordinate of the constant is zero.
     if point.iter().all(BigFraction::is_zero) {
         return subspace(directions, operation);
     }
@@ -811,8 +811,8 @@ impl<const N: usize> Flat<N> {
     ) -> Result<Vec<Self>> {
         // Through the origin, under an operation without translation and without a periodic
         // coordinate, there is no lattice translation to choose: the one flat fixed is the
-        // subspace of the set that W fixes pointwise
-        // (`the_flats_fixed_through_the_origin_are_those_of_the_lattice_translations`).
+        // subspace of the set that W fixes pointwise, the solutions of the homogeneous system
+        // that the general computation solves for its one lattice translation t = 0.
         if self.constant.iter().all(BigFraction::is_zero)
             && translation.iter().all(BigFraction::is_zero)
             && !(0..N).any(|j| lattice.periodic(j))
@@ -949,8 +949,10 @@ impl<const N: usize> Flat<N> {
                 system.push((n.map(integer), dot_exact(n, c)));
             }
             for (i, wi) in w.iter().enumerate() {
-                let row: [BigFraction; N] =
-                    std::array::from_fn(|k| integer(i64::from(i == k) - wi[k]));
+                let mut row: [BigFraction; N] = std::array::from_fn(|_| integer(0));
+                for (k, x) in row.iter_mut().enumerate() {
+                    *x = integer(i64::from(i == k).checked_sub(wi[k]).ok_or_else(overflow)?);
+                }
                 let ti = periodic.iter().position(|&j| j == i).map_or(0, |k| t[k]);
                 system.push((row, translation[i].sub(&integer(ti))));
             }

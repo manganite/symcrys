@@ -936,6 +936,15 @@ fn a_flat_through_the_origin_is_the_one_solved_for() {
             let solved = flat_solved(&zero, directions, order, "test").unwrap();
             assert_eq!(shortcut.0, solved.0, "{directions:?}");
             assert!(solved.1.iter().all(BigFraction::is_zero), "{directions:?}");
+            // Its constant 0 is its own least translate modulo ℤ³, in either order.
+            let lattice = TranslationLattice::full();
+            let least = least_translate_in(&solved.0, &zero, &lattice, &[], order).unwrap();
+            assert!(least.0.iter().all(BigFraction::is_zero), "{directions:?}");
+            let kept = Flat::new(solved.0, &zero, &lattice, order).unwrap();
+            assert!(
+                kept.constant.iter().all(BigFraction::is_zero),
+                "{directions:?}"
+            );
         }
     }
 }

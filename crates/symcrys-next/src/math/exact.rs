@@ -515,13 +515,19 @@ fn fractions_of<const N: usize>(vectors: &[[i64; N]]) -> Vec<[BigFraction; N]> {
 }
 
 /// A row of integers divided by the greatest common divisor of its entries, its first non-zero
-/// entry positive; the zero row unchanged.
-fn primitive_i128<const N: usize>(row: [i128; N]) -> [i128; N] {
+/// entry positive; the zero row unchanged. None where an entry of −2¹²⁷ would change its sign.
+fn primitive_i128<const N: usize>(row: [i128; N]) -> Option<[i128; N]> {
     let Some(reduced) = reduce_i128(row) else {
-        return row;
+        return Some(row);
     };
-    let sign = reduced.iter().find(|&&x| x != 0).map_or(1, |x| x.signum());
-    reduced.map(|x| x * sign)
+    if reduced.iter().find(|&&x| x != 0).is_some_and(|&x| x > 0) {
+        return Some(reduced);
+    }
+    let mut out = [0; N];
+    for (o, x) in out.iter_mut().zip(reduced) {
+        *o = x.checked_neg()?;
+    }
+    Some(out)
 }
 
 /// The reduced row echelon form of integer vectors without fractions, in `i128`: the rows of the
@@ -539,7 +545,7 @@ fn integer_echelon<const N: usize>(vectors: &[[i64; N]]) -> Option<(Vec<[i128; N
             continue;
         };
         rows.swap(row, p);
-        let pivot_row = primitive_i128(rows[row]);
+        let pivot_row = primitive_i128(rows[row])?;
         rows[row] = pivot_row;
         let a = pivot_row[column];
         for (i, other) in rows.iter_mut().enumerate() {
@@ -583,10 +589,7 @@ pub(crate) fn integer_primitive_echelon<const N: usize>(
     operation: &'static str,
 ) -> Result<(Vec<[i64; N]>, Vec<usize>)> {
     let in_integers = integer_echelon(vectors).and_then(|(rows, pivots)| {
-        let rows = rows
-            .iter()
-            .map(|r| fit_row(&primitive_i128(*r)))
-            .collect::<Option<Vec<_>>>()?;
+        let rows = rows.iter().map(fit_row).collect::<Option<Vec<_>>>()?;
         Some((rows, pivots))
     });
     match in_integers {
@@ -895,7 +898,6 @@ mod tests {
 
     #[test]
     fn the_echelon_form_and_null_space_in_integers_are_those_in_exact_fractions() {
-        const OP: &str = "test";
         let max = i64::MAX;
         let ends: Vec<[i64; 3]> = vec![
             [i64::MIN, 0, 0],
@@ -928,18 +930,44 @@ mod tests {
             }
         }
         for set in &sets {
-            let fractions = fractions_of(set);
-            assert_eq!(
-                integer_primitive_echelon(set, OP),
-                primitive_echelon(&fractions, OP),
-                "{set:?}"
-            );
-            assert_eq!(
-                integer_nullspace(set, OP),
-                primitive_rows(&nullspace(&fractions), OP),
-                "{set:?}"
-            );
+            same_in_integers(set);
+            // Vectors of small entries never leave the integers.
+            if set.iter().flatten().all(|x| x.unsigned_abs() <= 2) {
+                assert!(integer_echelon(set).is_some(), "{set:?}");
+                assert!(integer_kernel(set).is_some(), "{set:?}");
+            }
         }
+        // In the plane: lines and pairs of small vectors.
+        let plane: Vec<[i64; 2]> = (0..25).map(|i| [i % 5 - 2, i / 5 - 2]).collect();
+        for &a in &plane {
+            same_in_integers(&[a]);
+            for &b in &plane {
+                same_in_integers(&[a, b]);
+                assert!(integer_echelon(&[a, b]).is_some());
+            }
+        }
+        // In four dimensions a pivot of −2¹²⁷ appears on the way, whose sign cannot change in
+        // `i128`: the rows are computed again in exact fractions.
+        let rows = [[i64::MIN, 1, 0, 0], [0, 2, 0, 1], [1, 0, i64::MIN, 0]];
+        assert!(integer_echelon(&rows).is_none());
+        same_in_integers(&rows);
+    }
+
+    /// The echelon form and null space of integer vectors are those of the elimination in exact
+    /// fractions, overflows included.
+    fn same_in_integers<const N: usize>(set: &[[i64; N]]) {
+        const OP: &str = "test";
+        let fractions = fractions_of(set);
+        assert_eq!(
+            integer_primitive_echelon(set, OP),
+            primitive_echelon(&fractions, OP),
+            "{set:?}"
+        );
+        assert_eq!(
+            integer_nullspace(set, OP),
+            primitive_rows(&nullspace(&fractions), OP),
+            "{set:?}"
+        );
     }
 
     #[test]
