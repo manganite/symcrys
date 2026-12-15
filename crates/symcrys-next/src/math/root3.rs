@@ -81,6 +81,12 @@ impl Ring for Root3 {
         Self::rational(Rational::ONE)
     }
     fn plus(&self, other: &Self) -> Self {
+        if other.is_zero() {
+            return self.clone();
+        }
+        if self.is_zero() {
+            return other.clone();
+        }
         Self {
             a: self.a.add(&other.a),
             b: self.b.add(&other.b),
@@ -92,8 +98,19 @@ impl Ring for Root3 {
             b: self.b.sub(&other.b),
         }
     }
-    /// (a + b√3)(c + d√3) = ac + 3bd + (ad + bc)√3.
+    /// (a + b√3)(c + d√3) = ac + 3bd + (ad + bc)√3; the terms of a part that is zero are left
+    /// out, which gives the same number: the entries of the frames are mostly rational, and many
+    /// are zero.
     fn times(&self, other: &Self) -> Self {
+        if self.is_zero() || other.is_zero() {
+            return Self::zero();
+        }
+        if self.b.is_zero() && other.b.is_zero() {
+            return Self {
+                a: self.a.mul(&other.a),
+                b: BigFraction::zero(),
+            };
+        }
         let three = BigFraction::of(Rational::integer(3).expect("3 is small"));
         Self {
             a: self.a.mul(&other.a).add(&three.mul(&self.b).mul(&other.b)),
@@ -189,6 +206,39 @@ mod tests {
         }
         let one = [[q(r(2, 1), r(1, 1))]];
         assert!(same(&product(&one, &inverse(&one))[0][0], &Root3::one()));
+    }
+
+    /// Sums and products of zero, rational numbers, multiples of √3 and numbers of both parts, each
+    /// pair compared with the formulas (a + c) + (b + d)√3 and ac + 3bd + (ad + bc)√3 in exact
+    /// fractions.
+    #[test]
+    fn sums_and_products_are_those_of_the_formulas_for_every_kind_of_number() {
+        use crate::math::exact::BigFraction;
+        let numbers = [
+            (r(0, 1), r(0, 1)),
+            (r(1, 1), r(0, 1)),
+            (r(-3, 4), r(0, 1)),
+            (r(0, 1), r(1, 2)),
+            (r(0, 1), r(-2, 3)),
+            (r(5, 7), r(-1, 2)),
+        ];
+        let three = BigFraction::of(r(3, 1));
+        for &(a, b) in &numbers {
+            for &(c, d) in &numbers {
+                let (x, y) = (Root3::new(a, b), Root3::new(c, d));
+                let [a, b, c, d] = [a, b, c, d].map(BigFraction::of);
+                let sum = Root3 {
+                    a: a.add(&c),
+                    b: b.add(&d),
+                };
+                let product = Root3 {
+                    a: a.mul(&c).add(&three.mul(&b).mul(&d)),
+                    b: a.mul(&d).add(&b.mul(&c)),
+                };
+                assert!(same(&x.plus(&y), &sum), "{x:?} + {y:?}");
+                assert!(same(&x.times(&y), &product), "{x:?} · {y:?}");
+            }
+        }
     }
 
     #[test]
