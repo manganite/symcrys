@@ -877,7 +877,7 @@ fn dot_exact<const N: usize>(n: &[i64; N], x: &[BigFraction; N]) -> BigFraction 
 }
 
 /// The index of the product of the elements `a` and `b` of a group, `b` applied first; none where
-/// a product does not fit, so that the caller computes without it.
+/// the product table of the group does not fit, so that the caller computes without it.
 fn product<L: Law>(group: &Group<L>, a: usize, b: usize) -> Option<usize> {
     group.product(index(a), index(b)).ok().map(usize::from)
 }
@@ -946,9 +946,9 @@ fn orbit_of<const N: usize, W: TranslationPart<N>, L: Law<Element = SymOp<N, Non
 /// The orbits of the fixed sets of the site groups other than the identity of a group, modulo the
 /// lattice: from the whole space on, the flats of each representative fixed by an element that
 /// does not fix all of it, each new one with its orbit, its images in the order in which the
-/// elements of `order` reach them. A flat F so found is the fixed set of its site group: F = F′ ∩ Fix(W, w)
-/// for a flat F′ = Fix(Stab F′) found before, so that Stab F holds Stab F′ and (W, w), whose fixed
-/// sets meet in F (`docs/conventions.md`, "Wyckoff positions").
+/// elements of `order` reach them. A flat F so found is the fixed set of its site group:
+/// F = F′ ∩ Fix(W, w) for a flat F′ = Fix(Stab F′) found before, so that Stab F holds Stab F′ and
+/// (W, w), whose fixed sets meet in F (`docs/conventions.md`, "Wyckoff positions").
 ///
 /// Elements whose flats are known are left out. A point holds no smaller flat, and an element that
 /// fixes F pointwise fixes F alone. The flats of F fixed by (W, w)⁻¹ are those fixed by (W, w);
