@@ -663,6 +663,39 @@ pub(crate) fn integer_primitive_echelon<const N: usize>(
     vectors: &[[i64; N]],
     operation: &'static str,
 ) -> Result<(Vec<[i64; N]>, Vec<usize>)> {
+    // A line, one vector that is not zero: its form is its coprime integers with a positive
+    // first component, without elimination.
+    let mut lines = vectors.iter().filter(|v| v.iter().any(|&x| x != 0));
+    if let (Some(v), None) = (lines.next(), lines.next())
+        && let Some(line) = primitive_line(v)
+    {
+        let pivot = line
+            .iter()
+            .position(|&x| x != 0)
+            .expect("a line is not zero");
+        return Ok((vec![line], vec![pivot]));
+    }
+    echelon_by_elimination(vectors, operation)
+}
+
+/// The coprime integers along a non-zero integer vector, its first non-zero component positive;
+/// none where one does not fit (a magnitude below 2⁶³, [`fit_i64`]).
+fn primitive_line<const N: usize>(v: &[i64; N]) -> Option<[i64; N]> {
+    let reduced = reduce_i128(v.map(i128::from))?;
+    let sign = reduced.iter().find(|&&x| x != 0).map_or(1, |x| x.signum());
+    let mut out = [0; N];
+    for (o, x) in out.iter_mut().zip(reduced) {
+        *o = fit_i64(x * sign)?;
+    }
+    Some(out)
+}
+
+/// [`integer_primitive_echelon`] by elimination, in rationals and, where a value on the way does
+/// not fit, again in exact fractions.
+fn echelon_by_elimination<const N: usize>(
+    vectors: &[[i64; N]],
+    operation: &'static str,
+) -> Result<(Vec<[i64; N]>, Vec<usize>)> {
     match rationals_of(vectors).and_then(|r| echelon_in(&r)) {
         Ok((rows, pivots)) => Ok((primitive_rows(&rows, operation)?, pivots)),
         Err(DoesNotFit) => primitive_echelon(&fractions_of(vectors), operation),
@@ -940,6 +973,38 @@ mod tests {
             (rows[0].1.to_rational(OP), pivots),
             (Rational::new(1, 2), vec![0])
         );
+    }
+
+    #[test]
+    fn the_form_of_a_line_is_that_of_the_elimination() {
+        const OP: &str = "test";
+        let max = i64::MAX;
+        let mut lines: Vec<[i64; 3]> = vec![
+            [i64::MIN, 0, 0],
+            [i64::MIN, 1, 0],
+            [1, i64::MIN, 0],
+            [-1, i64::MIN, 0],
+            [0, i64::MIN, i64::MIN],
+            [max, max - 1, 0],
+            [0, -max, max],
+        ];
+        for a in -3..=3 {
+            for b in -3..=3 {
+                for c in [-6, -2, 0, 4] {
+                    lines.push([a, b, c]);
+                }
+            }
+        }
+        for v in lines {
+            // Alone, after a zero vector and before one.
+            for set in [vec![v], vec![[0; 3], v], vec![v, [0; 3]]] {
+                assert_eq!(
+                    integer_primitive_echelon(&set, OP),
+                    echelon_by_elimination(&set, OP),
+                    "{set:?}"
+                );
+            }
+        }
     }
 
     #[test]
