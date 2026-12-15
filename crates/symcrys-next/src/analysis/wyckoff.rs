@@ -31,11 +31,9 @@
 //! in their order, an image left out that repeats one before it modulo the lattice and the centring
 //! (ITA 2016 § 2.1.3.11 (iv), p. 162). `docs/conventions.md`, "Wyckoff positions".
 
-use std::convert::Infallible;
-
 use crate::analysis::elements::fixed::{FixedSet, directions, flat, special_orbits};
-use crate::group::action;
 use crate::group::translations::TranslationLattice;
+use crate::group::{Group, Law, action};
 use crate::lattice::Coordinates;
 use crate::math::exact;
 use crate::math::{Matrix, Rational, Vector};
@@ -298,30 +296,25 @@ struct Special<const N: usize> {
 
 /// The operations of a setting split into the (0,…,0)+ set and the centring shifts: the operations
 /// are the (0,…,0)+ set, then the same with each centring added.
-struct Sets<'a, const N: usize, W> {
+struct Sets<'a, const N: usize, W, L: Law> {
+    group: &'a Group<L>,
     ops: &'a [SymOp<N, NonMagnetic, W>],
     shifts: Vec<Vector<Rational, N>>,
     own: usize,
     lattice: &'a TranslationLattice<N>,
 }
 
-impl<const N: usize, W: TranslationPart<N>> Sets<'_, N, W> {
-    /// The images of a fixed set in the order of the coordinates: per operation of the (0,…,0)+
-    /// set, then with each centring.
-    fn orbit(&self, e: &FixedSet<N>) -> Vec<FixedSet<N>> {
-        let order: Vec<_> = (0..self.own)
-            .flat_map(|i| (0..self.shifts.len()).map(move |k| &self.ops[i + k * self.own]))
-            .collect();
-        let Ok(orbit) = action::images(&order, |op| {
-            Ok::<_, Infallible>(e.image(op, self.lattice).expect(DATA))
-        });
-        orbit
-    }
-
+impl<const N: usize, W: TranslationPart<N>, L: Law<Element = SymOp<N, NonMagnetic, W>>>
+    Sets<'_, N, W, L>
+{
     /// The orbits of the fixed sets of the site groups other than the identity
-    /// ([`special_orbits`]), each in the order of the coordinates.
+    /// ([`special_orbits`]), each in the order of the coordinates: its images per operation of the
+    /// (0,…,0)+ set, then with each centring.
     fn special_orbits(&self) -> Vec<Vec<FixedSet<N>>> {
-        special_orbits(self.ops, self.lattice, |e| Ok(self.orbit(e))).expect(DATA)
+        let order: Vec<usize> = (0..self.own)
+            .flat_map(|i| (0..self.shifts.len()).map(move |k| i + k * self.own))
+            .collect();
+        special_orbits(self.group, self.lattice, &order).expect(DATA)
     }
 
     /// The coordinates of a position: the images of the first under the operations of the
@@ -425,25 +418,31 @@ fn place<const N: usize>(letters: &Letters<N>, s: &Special<N>) -> Option<usize> 
 }
 
 /// The Wyckoff positions of a setting, in ITA's order: the general position, then the letters
-/// downwards, the origin of a point group last where it is a position of its own. From its
-/// operations (the (0,…,0)+ set, then its copies shifted by each centring translation), its
-/// centring translations, its lattice (of rank 0 for a point group) and the conventions of its
-/// family.
+/// downwards, the origin of a point group last where it is a position of its own. From its group,
+/// whose elements are its operations (the (0,…,0)+ set, then its copies shifted by each centring
+/// translation), its centring translations, its lattice (of rank 0 for a point group) and the
+/// conventions of its family.
 ///
 /// # Panics
 ///
 /// Where a first representative of the conventions lies in no orbit, or their letters list some
 /// but not all of the positions of equal multiplicity and dimension, a fault of the crate's data.
-pub(crate) fn positions<const N: usize, W: TranslationPart<N>>(
-    ops: &[SymOp<N, NonMagnetic, W>],
+pub(crate) fn positions<
+    const N: usize,
+    W: TranslationPart<N>,
+    L: Law<Element = SymOp<N, NonMagnetic, W>>,
+>(
+    group: &Group<L>,
     centring: &[Vector<Rational, N>],
     lattice: &TranslationLattice<N>,
     conventions: &Conventions<N>,
 ) -> Box<[WyckoffPosition<N>]> {
+    let ops = group.elements();
     let shifts: Vec<Vector<Rational, N>> = std::iter::once(Vector::zero())
         .chain(centring.iter().copied())
         .collect();
     let sets = Sets {
+        group,
         ops,
         own: ops.len() / shifts.len(),
         shifts,

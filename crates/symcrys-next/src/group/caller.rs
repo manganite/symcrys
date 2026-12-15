@@ -158,7 +158,7 @@ impl<const N: usize> AffineGroup<N> {
         if let Some(sets) = self.special.get() {
             return Ok(sets);
         }
-        let sets = special_sets(self.reduced_operations(), self.group.law().lattice())?;
+        let sets = special_sets(&self.group, self.group.law().lattice())?;
         Ok(self.special.get_or_init(|| sets.into()))
     }
 }

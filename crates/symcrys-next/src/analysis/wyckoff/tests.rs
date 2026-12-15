@@ -7,6 +7,7 @@ use crate::analysis::elements::fixed::{FixedSet, directions, flat};
 use crate::catalogue::affine_group::sealed::Affine;
 use crate::catalogue::{CatalogueKey, CrystalSystem, LineGroup, PlaneGroup};
 use crate::group::translations::TranslationLattice;
+use crate::group::{AffineLaw, Group};
 use crate::lattice::Coordinates;
 use crate::math::exact::{self, BigFraction};
 use crate::math::{Rational, Vector};
@@ -50,7 +51,7 @@ fn a_periodic_coordinate_is_centred_and_another_kept() {
 /// The positions of a plane group with the given conventions.
 fn plane_positions(group: PlaneGroup, conventions: &Conventions<2>) -> Box<[WyckoffPosition<2>]> {
     positions(
-        group.default_setting().operations(),
+        &PlaneGroup::affine_of(group.default_setting()).group,
         group.centring_translations(),
         &TranslationLattice::full(),
         conventions,
@@ -156,7 +157,10 @@ fn the_special_positions_of_four_space_groups_are_those_printed() {
             letters: Letters::Rule,
             first: Vec::new(),
         };
-        let found = positions(&group.ops, &group.centring, &lattice, &conventions);
+        let elements =
+            Group::from_elements(AffineLaw::new(lattice.clone()), &group.ops, group.ops.len())
+                .unwrap();
+        let found = positions(&elements, &group.centring, &lattice, &conventions);
         // One special position per printed row: the letters may differ, a space group brings
         // them with its family.
         assert_eq!(found.len(), printed.len() + 1, "{name}");
@@ -164,7 +168,8 @@ fn the_special_positions_of_four_space_groups_are_those_printed() {
             .chain(group.centring.iter().copied())
             .collect();
         let sets = Sets {
-            ops: &group.ops,
+            group: &elements,
+            ops: elements.elements(),
             own: group.ops.len() / shifts.len(),
             shifts,
             lattice: &lattice,

@@ -152,7 +152,7 @@ impl<const N: usize> Of<N, NonMagnetic, Vector<Rational, N>> {
         let lattice = affine.group.law().lattice();
         let positions = affine
             .positions
-            .get_or_init(|| positions(operations, &affine.centring, lattice, &conventions()));
+            .get_or_init(|| positions(&affine.group, &affine.centring, lattice, &conventions()));
         Self {
             operations,
             group: &affine.group,
