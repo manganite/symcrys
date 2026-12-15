@@ -184,9 +184,9 @@ impl<const N: usize> Work<N> {
             .collect()
     }
 
-    /// The kind of the form with these faces.
+    /// The kind of the form with these faces, the orbit of the first under the operations.
     pub(super) fn form_type<K: FormFamily<N>>(&self, faces: &[[i64; N]]) -> K::Kind {
-        form_type::<K, N>(faces, &self.metric)
+        form_type::<K, N>(faces, &self.metric, &self.ops)
     }
 
     /// The kinds of the forms of a subspace, of its general faces: one, or two that differ by the
@@ -288,6 +288,10 @@ impl<const N: usize> Work<N> {
     /// holohedry, and their intersections, each once.
     pub(super) fn special_subspaces(&self, f: &[[i64; N]]) -> Vec<Vectors<N>> {
         let mut found: Vec<Vectors<N>> = Vec::new();
+        // A single face holds no smaller space of faces.
+        if f.len() < 2 {
+            return found;
+        }
         let add = |s: Vectors<N>, found: &mut Vec<Vectors<N>>| {
             if s.is_empty() || s.len() >= f.len() {
                 return;
@@ -315,14 +319,22 @@ impl<const N: usize> Work<N> {
         // Each round meets the spaces found before it pairwise, in their order. The pair (b, a)
         // gives the space of (a, b), a space met with itself gives itself, and a pair met in an
         // earlier round has its space in the list already: so only the pairs (a, b) with b after
-        // a and b new in the last round are met.
+        // a and b new in the last round are met. A line met with another space gives the line or
+        // zero, neither new: only the pairs of spaces of two dimensions or more are met.
         let mut normals: Vec<Vectors<N>> = Vec::new();
         let mut done = 0;
         loop {
             let size = found.len();
-            normals.extend(found[normals.len()..].iter().map(|s| nullspace(s)));
-            for i in 0..size {
-                for j in (i + 1).max(done)..size {
+            normals.extend(found[normals.len()..].iter().map(|s| {
+                if s.len() < 2 {
+                    Vec::new()
+                } else {
+                    nullspace(s)
+                }
+            }));
+            let wide: Vec<usize> = (0..size).filter(|&i| found[i].len() >= 2).collect();
+            for (k, &i) in wide.iter().enumerate() {
+                for &j in wide[k + 1..].iter().filter(|&&j| j >= done) {
                     // The intersection: the space normal to the normals of both.
                     let s = nullspace(&[normals[i].as_slice(), &normals[j]].concat());
                     add(s, &mut found);

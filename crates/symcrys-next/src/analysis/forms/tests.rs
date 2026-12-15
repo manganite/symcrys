@@ -320,3 +320,144 @@ fn the_forms_of_one_dimension_are_a_pedion_and_a_pinacoid() {
         [('a', 2, true, LineCrystalFormType::Pinacoid, "1".into())]
     );
 }
+
+/// Every choice of images of the vectors of a basis with their products in the metric, depth
+/// first.
+fn search<const N: usize>(
+    images: &[Vec<[i64; N]>],
+    basis: &[[i64; N]],
+    g: &dyn Fn([i64; N], [i64; N]) -> i64,
+    chosen: &mut Vec<[i64; N]>,
+    found: &mut dyn FnMut(&[[i64; N]]),
+) {
+    let i = chosen.len();
+    if i == basis.len() {
+        found(chosen);
+        return;
+    }
+    for &p in &images[i] {
+        if (0..=i).all(|j| {
+            let q = if j == i { p } else { chosen[j] };
+            g(p, q) == g(basis[i], basis[j])
+        }) {
+            chosen.push(p);
+            search(images, basis, g, chosen, found);
+            chosen.pop();
+        }
+    }
+}
+
+/// The eigensymmetry of a form by the search over every image of the vectors of a basis of faces:
+/// every map T, orthogonal in the metric, that permutes the faces (h ↦ h·T), each by its entries;
+/// none where the faces span fewer than N − 1 dimensions.
+fn eigensymmetry_by_search<const N: usize>(
+    faces: &[[i64; N]],
+    metric: &Matrix<i64, N>,
+) -> Option<std::collections::HashSet<Vec<Rational>>> {
+    use crate::math::Vector;
+    use crate::math::normal_form::nullspace;
+    let g = |a: [i64; N], b: [i64; N]| -> i64 {
+        Vector::new(a)
+            .dot(&metric.checked_apply(&Vector::new(b)).unwrap())
+            .unwrap()
+    };
+    let mut basis: Vec<[i64; N]> = Vec::new();
+    for h in faces {
+        let mut with = basis.clone();
+        with.push(*h);
+        if key(&with).len() > basis.len() {
+            basis = with;
+        }
+    }
+    let spanned = basis.len();
+    if N > spanned + 1 {
+        return None;
+    }
+    let mut images: Vec<Vec<[i64; N]>> = vec![faces.to_vec(); spanned];
+    if spanned < N {
+        let rows: Vec<[i64; N]> = basis
+            .iter()
+            .map(|b| *metric.checked_apply(&Vector::new(*b)).unwrap().components())
+            .collect();
+        let z = kinds::primitive(nullspace(&rows)[0]);
+        basis.push(z);
+        images.push(vec![z, z.map(|x| -x)]);
+    }
+    let inverse = Matrix::new(std::array::from_fn(|i| basis[i]))
+        .to_rational()
+        .unwrap()
+        .inverse()
+        .unwrap();
+    let rational = |h: [i64; N]| Vector::new(h.map(|x| Rational::integer(x).unwrap()));
+    let mut out = std::collections::HashSet::new();
+    let mut chosen: Vec<[i64; N]> = Vec::new();
+    search(&images, &basis, &g, &mut chosen, &mut |images| {
+        // T = B⁻¹·P, the rows of P the images of the rows of B.
+        let p = Matrix::new(std::array::from_fn(|i| images[i]))
+            .to_rational()
+            .unwrap();
+        let t = inverse.checked_mul(&p).unwrap();
+        let permutes = faces.iter().all(|&h| {
+            let image = t.transpose().checked_apply(&rational(h)).unwrap();
+            faces.iter().any(|&f| rational(f) == image)
+        });
+        if permutes {
+            out.insert(t.rows().iter().flatten().copied().collect());
+        }
+    });
+    Some(out)
+}
+
+/// The eigensymmetry from the elements that keep the first face and the operations is that of the
+/// search over every image, for the form of every small face of every setting, in the general form
+/// of the crate and in another one the holohedry keeps.
+fn check_eigensymmetry<K: FormFamily<N>, const N: usize>() {
+    let other: Matrix<i64, N> = Matrix::new(std::array::from_fn(|i| {
+        std::array::from_fn(|j| if i == j { [7, 5, 17][i] } else { 1 })
+    }));
+    for s in settings::<K, N>() {
+        let w = work(s);
+        let transposes: Vec<Matrix<i64, N>> = w
+            .holohedry
+            .iter()
+            .map(|m| Matrix::new(*m).transpose())
+            .collect();
+        let metrics = [w.metric, invariant_sum(&transposes, &other).unwrap()];
+        for metric in &metrics {
+            for h in small_faces::<N>() {
+                let faces = w.face_orbit(h);
+                let found = kinds::eigensymmetry(&faces, metric, &w.ops).map(|group| {
+                    let set: std::collections::HashSet<Vec<Rational>> = group
+                        .elements
+                        .iter()
+                        .map(|t| {
+                            t.rows()
+                                .iter()
+                                .flatten()
+                                .map(|&x| Rational::new(x, group.denominator).unwrap())
+                                .collect()
+                        })
+                        .collect();
+                    assert_eq!(
+                        set.len(),
+                        group.elements.len(),
+                        "{s:?} {h:?}: each element once"
+                    );
+                    set
+                });
+                assert_eq!(
+                    found,
+                    eigensymmetry_by_search(&faces, metric),
+                    "{s:?} {h:?} {metric:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_eigensymmetry_is_that_of_the_search_over_every_image() {
+    check_eigensymmetry::<CrystalClass, 3>();
+    check_eigensymmetry::<PlanePointGroup, 2>();
+    check_eigensymmetry::<LinePointGroup, 1>();
+}
