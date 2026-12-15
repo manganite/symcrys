@@ -15,14 +15,14 @@ bypassed. How work in this repository is done is in [`CLAUDE.md`](CLAUDE.md).
 - **Symmetry only.** Applications of the results (second-harmonic source terms, laboratory
   geometry, simulation) are not part of the crate.
 - It is a library in its own right: usable without any particular application, designed for every
-  family of crystallographic groups in one, two and three dimensions (§10), English throughout
+  family of crystallographic groups in one, two and three dimensions (§4), English throughout
   (identifiers, comments, documentation, commit messages).
 - **The domain is that of the International Tables** (§2). The TypeScript and Python library
   [symcrys](https://github.com/manganite/symcrys) is its predecessor: its pins
   ([`tests/pins/`](tests/pins/), version in [`tests/pins/SOURCE.md`](tests/pins/SOURCE.md)) are a
   regression test of computed results, and nothing more.
 - **Rust first, no legacy.** The crate is not a port. Its API, module layout, internal data flow
-  and numeric contracts follow the systematics of the groups (§10) and the best Rust design. Nothing
+  and numeric contracts follow the systematics of the groups (§4) and the best Rust design. Nothing
   exists in the crate because symcrys does it so: not its API shapes, its order of checks, its
   error texts, its numeric limits or a workaround it needs for its language. A difference in a
   computed result (an operation, a position, a form, a symbol, a number) is recorded in
@@ -63,7 +63,7 @@ bypassed. How work in this repository is done is in [`CLAUDE.md`](CLAUDE.md).
 - **Library data are only:**
   - generators and centrings;
   - the time-reversal assignment of a magnetic group F(D): which of the generators of F, its
-    centring and lattice translations included, are combined with time reversal (§10);
+    centring and lattice translations included, are combined with time reversal (§4);
   - vocabulary (names of crystal forms, of lattices; the Schoenflies symbol of each of the 32
     classes);
   - explicitly named convention data that cannot be derived (each one marked as such in the code).
@@ -85,6 +85,85 @@ bypassed. How work in this repository is done is in [`CLAUDE.md`](CLAUDE.md).
 
 Library code is everything in `src/` except `#[cfg(test)]` modules.
 
+### The systematics of the groups
+
+The crate is organised by the systematics of the crystallographic groups: its algorithms and types
+by what they compute, not by dimension, not by family and not by the API of a predecessor; its
+public surface by family (§5). Every module, type and algorithm has its place in it. These
+rules are binding for every change; where the code does not hold them yet, the allowlist of the
+architecture tests and the plan of the work (`CLAUDE.md`) list it, and no change adds to it.
+
+- **A family is given by three things:** the dimension N of the space (1 ≤ N ≤ 3), the rank r of its
+  lattice of translations (0 ≤ r ≤ N), and whether its operations carry time reversal. A group of
+  the family is a group of operations (W, w) of N-dimensional space, w taken modulo a lattice of
+  rank r in an N-dimensional crystallographic basis whose basis vectors need not all be lattice
+  vectors (ITA 2016 § 1.3.1, p. 22; ITC Vol. E, 2nd ed. (2010), § 1.2.1, pp. 5–6).
+
+  | N \ r | 0: point groups    | 1               | 2               | 3                |
+  | ----- | ------------------ | --------------- | --------------- | ---------------- |
+  | 1     | 2                  | 2 space groups  |                 |                  |
+  | 2     | 10 plane point gr. | 7 frieze groups | 17 plane groups |                  |
+  | 3     | 32 crystal classes | 75 rod groups   | 80 layer groups | 230 space groups |
+
+  Each group F of a family has its magnetic superfamily (below), so that each family has a
+  magnetic family beside it (ITA 2016 Table 3.6.2.1, p. 853). A family is added by data and
+  conventions; it needs no algorithm of its own.
+- **One core, generic in the dimension.** Arithmetic, operations, groups, lattices of translations
+  of every rank, changes of coordinates and every analysis exist once, generic over `N` and over the
+  lattice, and are the same code for every family. Code specific to a dimension exists only where
+  the mathematics depends on it (a cross product, Miller–Bravais indices, the parameters of a cell,
+  the names of geometric elements) and is isolated behind a trait or a small module; it is listed,
+  with its reason, in the allowlist of the architecture tests.
+- **Point groups first.** A point group is the case r = 0: a finite matrix group in a basis, its
+  type the geometric crystal class (ITA 2016 § 1.3.4.2, p. 33). A group with translations is built
+  from a point group, a lattice and translation parts. Its point group is the image of the
+  homomorphism (W, w) ↦ W, isomorphic to the group modulo its translations, with the one-to-one
+  correspondence between the operations of the point group and the cosets of the translations
+  (ITA 2016 § 1.3.3, pp. 28–30); it is computed by that map and identified as a setting of a point
+  group of the catalogue. Nothing of a point group of the catalogue (its key, data, settings,
+  positions, forms, symbols) is derived from a group with translations, and no point operation
+  turns into an affine one except where a group with translations is built.
+- **Linear and affine questions.** Directions, faces, crystal forms, tensors and magnetic moments
+  are questions of the linear parts: a point group answers them, and a group with translations
+  answers them through its point group. Points, site symmetry, orbits of points, Wyckoff
+  positions and symmetry elements are affine questions, answered by one algorithm for every rank
+  of lattice, r = 0 included: the Wyckoff positions of a point group are points (ITA 2016 Table
+  3.2.3.2), its faces and face forms a linear question. An asymmetric unit is a question of a
+  group with translations only: that of a point group would be an unbounded cone, which no print
+  gives.
+- **One engine for orbits and stabilisers**, generic over what the group acts on (directions, faces,
+  points, lines, planes): the orbit–stabilizer theorem holds for every action (ITA 2016 § 1.1.7,
+  p. 9). It serves the actions of the symmetry groups; the index symmetry of a tensor, signed
+  permutations of its places under which a component vanishes where its orbit meets both signs, is
+  no symmetry group of the crystal and has its orbits apart. The site symmetry of a point in a group
+  with translations consists of affine operations; their linear parts form a point group.
+- **Magnetic groups.** The magnetic superfamily of a crystallographic group F of any family
+  consists of F, the grey group F1′ and the groups F(D) = D + (F − D)1′ for the subgroups D of
+  index 2 of F, D with the translations of F (equi-translational) or with half of them
+  (equi-class, with anti-translations); the reduced superfamily keeps one group of each class of
+  affinely equivalent pairs (F, D), and its groups are the magnetic group types (ITA 2016
+  § 3.6.2.1, p. 852; types I, II, III and IV in the terms of Shubnikov groups). Point groups have
+  types I to III only. A group F1′ is given by F; a group F(D) by F and the time-reversal
+  assignment of the generators of F (§3). Its relations are computed maps, never data: the family
+  group F (time reversal dropped), the unitary subgroup D, the magnetic point group
+  (W, w, θ) ↦ (W, θ), grey for type IV, and the magnetic site symmetry; a magnetic moment at a
+  position is the form of an axial time-odd vector under the site symmetry.
+- **No duplicates.** One key per group type, in the key type of its family (a subset that ITC names
+  may have a key type of its own that converts into the family's, as the black-and-white point
+  groups into the magnetic point groups); a group that appears in the orientation of another
+  family is a setting, not a key of its own (the point groups of the frieze groups are settings of
+  the plane point groups). One algorithm per question.
+- **Architecture tests** (`tests/architecture.rs`, part of the gate `test`) enforce what the text of
+  the code shows: no analysis written for one dimension or one family, no matrix or vector of
+  fixed size outside `math` and the boundary of the API, no conversion of a point operation into
+  an affine one, no justification of behaviour by symcrys. Their patterns are stated in the
+  documentation of the test. An exception is an entry of their allowlist, of one of two kinds:
+  permanent, with its mathematical reason (a cross product, Miller–Bravais indices), or
+  temporary, with the item of the plan that removes it; how the allowlist changes is a rule of the
+  process (`CLAUDE.md`).
+
+### Rules of the code
+
 - **No I/O, no `unsafe`** (`#![forbid(unsafe_code)]`).
 - **No required runtime dependencies.** `serde` (`Serialize`/`Deserialize`) is behind the optional
   feature `serde`; `serde_json` and other tools of the tests are dev-dependencies only. A new
@@ -92,59 +171,157 @@ Library code is everything in `src/` except `#[cfg(test)]` modules.
 - **No panic on public input.** A panic, an `unwrap` or `expect` that input of a caller can reach,
   is a bug; `expect` is allowed only on an invariant of the library's own data, with a message that
   names the invariant.
-- **Checked integer arithmetic.** Integer arithmetic on data of a caller is checked (`i128`
-  intermediates, exact rationals); a result that cannot be represented is
-  `ErrorKind::ArithmeticOverflow`, never a wrapped or rounded value. A big integer is computed with
-  only for an exact decision where the rounding would hide the answer, never for a returned value.
-- **One arithmetic core.** Small integer, rational and floating-point matrices and vectors of
-  dimension 2 and 3 have one implementation (const generics where practical): determinant, product,
-  application, unimodularity, inverse; so has the greatest common divisor of integers, on which
-  least common multiples are built. No module keeps a copy of its own.
+- **Checked integer arithmetic.** Integer arithmetic on data of a caller is checked; a result that
+  cannot be represented is `Error::Overflow`, never a wrapped or rounded value.
+- **One arithmetic core.** Integer, rational and floating-point matrices and vectors have one
+  implementation, generic in the dimension: determinant, product, application, unimodularity,
+  inverse; so has the greatest common divisor of integers, on which least common multiples are
+  built. No module keeps a copy of its own.
+- **Exact rationals** (`Rational`) are in lowest terms with a positive denominator, and
+  numerator and denominator have a magnitude below 2⁶³, so that negation never fails. Every
+  intermediate value of their arithmetic is exact; a result out of range is `Error::Overflow`.
+  An operator is implemented only where it cannot fail (`-x`); addition, subtraction,
+  multiplication and division are `checked_*` and return a `Result`.
+- **Matrices and vectors** are the newtypes `Matrix<T, N>` and `Vector<T, N>`, which
+  convert from and into arrays in both directions. With integer entries, products, images,
+  determinants and inverses are exact, and decisions (a determinant, unimodularity) hold for every
+  64-bit input. Rational determinants and inverses scale each row by the least common multiple of
+  its denominators to an integer matrix and compute with it exactly. Intermediate values beyond
+  `i128` are wide integers, of a fixed size where a bound is known (up to 1152 bits) and of any
+  length for an exact decision on floating-point input (the metric of a cell), never returned, so
+  that an overflow means only that the result in lowest terms does not fit, and a zero determinant
+  is always `Singular`. The Hermite normal form computes in `i128` and, where a value on the way
+  does not fit, again in integers of any length: an overflow means only that an entry of the form
+  does not fit in an `i64`. Rational products and images, the formulas of operations and of
+  changes of coordinates (W₁w₂ + w₁, Wx + w, P⁻¹WP, P⁻¹(w + (W − I)p), p + P·p′, Q(x − p)) and the
+  reduction of a translation modulo a lattice are computed in rationals and, where a value on the
+  way does not fit, again in fractions of integers of any length, reduced once at the end: an
+  overflow means only that a result does not fit, whether P⁻¹WP is an integer matrix is decided
+  before whether it fits, and whether a translation lies in a lattice is always decided.
+- **Floating point is the same on every platform** whose `f64` arithmetic is IEEE binary64 (not
+  the extended precision of x87). Floating-point results are computed on numbers with the 53-bit
+  significand of an `f64` and an exponent of 32 bits: each operation is one IEEE addition,
+  subtraction, multiplication, division or square root of the significands, in a fixed order, so
+  that a result is the same bits as the plain `f64` computation in that order wherever that one
+  stays within the normal range, and right where it would overflow or underflow on the way. A
+  result in the subnormal range is rounded once from the exact result of its operation on the
+  53-bit values, as IEEE rounds that operation: each operation keeps the sign of its rounding
+  error, and an exact one the sign of the errors before it (ties to even where they differ). A
+  value computed exactly (a fraction, a distance, its square root) is correctly rounded to `f64`
+  in the normal and the subnormal range. Norms sum their squares in double-double precision with
+  fused multiply-adds (correctly rounded on every platform), so that the edge of a hexagonal unit
+  cell has length 1, not 1 − 2⁻⁵³. No function of a platform's library (`hypot`, `log2`, `powi`)
+  is used where an exact or compensated computation exists. The one exception is the
+  trigonometry of arbitrary angles: `sin` and `cos` of a caller's cell angles and `atan2` of the
+  angles between directions, between planes and of a cell from its basis, exact at the multiples
+  of 30° and 45° and at 0°, 90° and 180°; tests compare these results within a named tolerance.
 - **Exact data are authoritative.** Lattice operations (integer matrices with rational translations
   and time reversal) are the catalogue data; Cartesian forms are derived from them, never rounded
   back.
-- **One validated group type** holds the prepared operations and, on demand, the product table; its
-  constructors tell generators from a complete group. Identification, site symmetry, orbits and
-  tensors use it. It is `pub(crate)` first; a public group type is added only once the internal
-  interface has proven itself.
+- **One validated group type**, private to the crate, holds the prepared operations and, on
+  demand, the product table; its constructors tell generators from a complete group. The settings
+  of the catalogue and `AffineGroup` are built on it; a `CartesianGroup` closes a caller's
+  Cartesian operations within a tolerance and makes them exact.
 - **Types over strings.** Invariants are typed (`(det, trace, time_reversal)`), not string
   signatures; an input whose range is fixed by the domain is a type validated at construction.
 - **All numeric tolerances and bounds live in the module `tolerances`**; no other module holds a
   magic literal.
+- **Bounds.** Every bound of the module `tolerances` is of one of three kinds, stated in its
+  rustdoc: derived from the mathematics or from the representation of numbers (2⁶³, the largest
+  order of a group of a family), with the derivation and a test where the derivation can be
+  checked (the largest order against the catalogue); a convention of the crate, with its reason
+  in `docs/conventions.md` (`EPSILON`, the bound of degenerate cells); or a threshold of a
+  floating-point algorithm, derived from the precision of binary64, the dimension and the order
+  of the group, and where no bound can be derived, a convention with its reason in
+  `docs/conventions.md` and a test that measures its margin over every group of the catalogue in
+  random orientations. Public are `EPSILON`,
+  `Tolerance` with its kinds, and the bounds a caller meets in a result or an error; the others
+  are `pub(crate)` in the same module.
 - **One cache mechanism** for resolved settings and other expensive catalogue results. Performance
   work is driven by the benchmarks in `benches/`.
 - `clippy::pedantic` is clean; every public item has rustdoc (`#![warn(missing_docs)]`).
 
 ## 5. The API
 
-### Entry points
+### Organisation by family
 
-- **Three surfaces**, with the same function names wherever the notion is the same:
-  - `symcrys`: the 32 crystal classes, without time reversal, excluded by the types;
-  - `symcrys::magnetic`: the 122 magnetic point groups (types I, II and III) with time reversal;
-  - `symcrys::plane`: the 17 plane groups and the 10 plane point groups.
-- **The surface decides how a key is read.** `32` in `symcrys` is the crystal class; in
-  `symcrys::magnetic` it is the white group, and a crystal without magnetic order has the grey group
-  `321'`.
-- **One implementation serves both point-group surfaces**: shared modules compute for all 122
-  groups, and the crystallographic surface converts what comes in and leaves time reversal out of
-  what goes back. Implementations live in domain modules; the surfaces re-export them.
+- **The public surface is organised by family.** The generic types and analyses (operations,
+  groups, lattices, changes of coordinates, settings, site symmetry, orbits, Wyckoff positions,
+  forms, tensors, tolerances, errors) have one path at the crate root; each family has a module
+  with its key type and its data (the point groups of each dimension, the frieze and plane groups,
+  and every family added), the magnetic families beside them. The layers are private
+  modules, so that every public item has exactly one public path.
+- **Keys carry their family.** A Hermann–Mauguin symbol names a group only with its family (the
+  rod and frieze groups share `p1`, `p211`, `p11m`, ITC Vol. E § 1.2.3, p. 7).
+- **The family decides how a key is read.** `32` read as a crystal class is the crystal class;
+  read as a magnetic point group it is the white group, and a crystal without magnetic order has
+  the grey group `321'`.
+- **Keys are named after their family** as ITC names it: `CrystalClass`, `MagneticPointGroup`
+  (white, grey and black-and-white), `BlackWhitePointGroup`, `PlaneGroup`, `PlanePointGroup`,
+  `FriezeGroup`, and so on for further families (`SpaceGroup`, `MagneticSpaceGroup`). A variant
+  that names one group is named after its short Hermann–Mauguin symbol: an overbar is `Bar`, `/`
+  is `Over`, a prime `'` is `P`, a name that would begin with a digit begins with `_`, and a letter
+  is upper case where it is the first letter of the symbol or the first letter after `Bar`, `Over`
+  or `P` (`MBar3M`, `_4Mm`, `_4POverMmmP`).
+- **The vocabulary of a family** (systems, lattices, cells, kinds of forms) is named as ITC names
+  it. A type of the line or of the plane whose name ITC gives for space carries `Line` or `Plane`
+  before it (`PlaneCrystalSystem`, `LineCrystalFormType`); the vocabulary of space carries none.
+  The families of one dimension, which ITC does not name, are `LinePointGroup` and `LineGroup`,
+  the groups of Litvin, _Magnetic Space Groups_ (2007), Table 3-1D. A type generic in the
+  dimension keeps its name in every dimension (`CrystalForm<N>`, the edge forms of the plane and
+  the forms of the line included).
 
 ### Shape of calls and results
 
-- **Typed keys** (`PointGroupKey`, `MagneticPointGroupKey`, `PlaneGroupKey`, `PlanePointGroupKey`)
-  with tolerant parsing through `FromStr` and `find_*`.
-- **Fixed arrays at the boundary**: `Mat3 = [[f64; 3]; 3]`, `Vec3 = [f64; 3]`,
-  `IntMat3 = [[i64; 3]; 3]`, `IntVec3 = [i64; 3]`, and their two-dimensional equivalents in `plane`.
-- **A short function and one with options**: `fn(key)` for the default, `fn_with(key, options)`
-  taking an options struct with `Default` and builder methods.
-- **The suffix `_of`** means "of a list of operations" and only that (`site_symmetry(key, …)` beside
-  `site_symmetry_of(operations, …)`).
-- **What is fixed once a group is named is a field of `point_group(key)`** (system, order,
-  centrosymmetric, polar, enantiomorphic, Laue class); a question asked of a list of operations is
-  an `_of` function.
-- **A property that is the question whether a tensor is allowed** is one entry of
-  `TENSOR_PROPERTIES`, asked by `allows_property` and its relatives, never a function of its own.
+- **A question is a method of what it is asked of**: a setting, a group made from a caller's list
+  of operations (`AffineGroup`, `CartesianGroup`), or a value (`Hkl`, `Uvw`, a cell). A free
+  function exists only where no such value exists, and is named `…_of` where it takes a list of
+  operations.
+- **One notion, one name, one shape.** A question asked of different carriers (a setting,
+  `AffineGroup`, `CartesianGroup`) has the same name, the same argument types (small `Copy`
+  values by value) and the same result type, in a `Result` only where the input can fail and in
+  an `Option` where "not found" is an answer. The result of a question of an action (site
+  symmetry, orbit) is one type generic over what the group acts on (`SiteSymmetry<X>`,
+  `OrbitEntry<X>` for directions, faces, points in rational or floating-point coordinates and
+  Cartesian directions). Results that differ in content keep types of their own, named by their
+  kind: `Affine…` for groups with translations, `Cartesian…` for Cartesian operations, no prefix
+  for the linear one (`OperationDescription`, `AffineOperationDescription`,
+  `CartesianOperationDescription`; `Identified`, `AffineIdentified`, `CartesianIdentified`).
+  `Point` as the first part of a compound name names point operations and point groups only
+  (`PointOp`, `PointGroupMap`), never points; the trait `Point` alone names points. One method
+  serves every type of argument it takes, through a sealed trait, with no type in its name
+  (`point`, not `point_f64`).
+- **Conversions.** `from_*` and `to_*` are exact, correctly rounded to `f64`, or an `Err` whose
+  variant says why, never an `Option`; a constructor from parts is `from_*`. Reading
+  floating-point numbers within a tolerance is named for it (`read`, `read_with`).
+- **Predicates** of a property are `is_*` or `has_*`, fields included (`is_general`), and a
+  predicate of a notion exists on every carrier of the notion (`is_polar` of a key and of a
+  `CartesianGroup`). A relation to an argument is named by its verb (`allows_property`,
+  `approx_eq`, `applies_at`).
+- **Settings** of every family are listed by `settings()` and selected by `default_setting()`,
+  `setting(index)` and `setting_with(query)`, and by no other function: the query is the options of
+  the selection (a symbol, the axes, the unique axis, each optional), and `default_setting()` its
+  form without them. The query is one type generic over the family, `SettingQuery<'a, K>`, with the
+  criteria of the family only, so that a criterion the family does not know cannot be written; one
+  that does not apply to the group is refused with an error that says so. `Setting<K>` implements
+  `Display` and `FromStr`, `Display` written so that `FromStr` reads it back as the same setting
+  (`docs/conventions.md`, "Settings"). Unlike other input ("Input" below), a symbol that several
+  settings share, read without a qualifier, is the default setting, not an error. The readers of a
+  setting (`axes`, `unique_axis`) exist for every family with these choices; a reader answers
+  `Some(c)` for every setting that a query with the criterion c selects.
+- **Identification** of a caller's group is `None` where the group is valid but of no type of the
+  catalogue, and an `Err` only for input that is no valid group; the correspondence of the
+  operations has one type in every result.
+- **`fn` and `fn_with`.** Every comparison of numbers of a caller has `fn`, which compares within
+  `EPSILON`, and `fn_with(…, tolerance)`; a constructor that compares has `new` and `new_with`.
+  `_with` takes a tolerance or an options value (the query of a setting is one), never a
+  criterion spelled in its name (`setting_with_axes`). A call whose
+  only option is a tolerance takes the `Tolerance<K>` itself, which has its default and is
+  validated; an options struct, with `Default` and builder methods, is introduced only once a
+  second option exists, and is passed by value.
+- **A property that is the question whether a tensor is allowed** is one value of
+  `TensorProperty` (`MagneticTensorProperty` for the magnetic point groups), asked by
+  `allows_property` and `allowed_properties`, never a method of its own.
 - **Results are numbers, not text**: tensor forms as bases, index lists and coefficient rows;
   operations as matrices; descriptions as structured fields. "Not found" is `None`.
 - Value types derive `Clone`, `Debug` and `PartialEq` (`Copy` where small), implement `FromStr` and
@@ -158,22 +335,52 @@ Library code is everything in `src/` except `#[cfg(test)]` modules.
   input that could name two groups or settings is an error that lists the candidates, and a string
   the crate writes is read back as the same group or refused, never as another group.
 - **A wrong input is an error, never a silent answer.** A vector in the wrong basis, a list that is
-  not a group where a group is needed, an index symmetry that does not apply at the rank, a tolerance
-  that cannot hold: each is refused with a message that says what is wrong and how to pass it.
-- **One tolerance contract**: every function that compares numbers of a caller takes a tolerance,
-  default `EPSILON`, with one check and one metric per kind of object.
-- **Errors** are `SymcrysError` with an `ErrorKind` (`#[non_exhaustive]`) and a message that says
-  what is wrong. A panic is a fault of the crate.
+  not a group where a group is needed, an index symmetry that does not apply at the rank, a
+  tolerance that cannot hold: each is refused with a message that says what is wrong and how to pass
+  it.
+- **Tolerances are typed by their kind**: `Tolerance<Operations>`, `Tolerance<Directions>`,
+  `Tolerance<Points>`, `Tolerance<Metric>`, `Tolerance<IndexSymmetry>`, with the metrics and bounds
+  of `docs/conventions.md`, validated once at construction (`Error::InvalidTolerance`), default
+  `EPSILON`, all in the module `tolerances` of the crate. A tolerance of one kind cannot be passed
+  where another is compared. A caller's tolerance is used as given, never raised: a number of a
+  caller is compared only within it (`docs/conventions.md`, "Tolerances"). A fixed threshold
+  applies only to numbers the crate made exact (the group made exact of a caller's Cartesian
+  operations): a constant bound on the residual of that construction, derived a priori ("Bounds",
+  §4). Reading a fraction written to rounding and refusing degenerate input are no
+  comparisons; their fixed bounds are conventions (`docs/conventions.md`, "Fractions written to
+  rounding", "Tolerances").
+- **Changes of coordinates are exact.** A change (P, p) is a pair of rationals; read from floating
+  point, every entry of P is a fraction (written to rounding, or the simplest within the tolerance),
+  every component of p a fraction written to rounding (`docs/conventions.md`), and any other number
+  is refused with an error that says so. A computed shift (√2 − 1) is subtracted from the points by
+  the caller; the change itself stays a change between coordinate systems (ITA 2016 § 1.5.1).
+
+### Errors
+
+- **Errors** are one `#[non_exhaustive]` enum `Error` with a variant per kind of failure, each
+  carrying the data that describe it (the operation that overflowed, the text that did not parse);
+  its `Display` form is a sentence for people. A caller reacts to the variant, never to the text.
+  The operation an error names is the public method the caller called, as its path
+  (`Matrix::inverse`, `Hkil::from_str`): every public method that can fail names itself in the
+  errors that leave it, whatever it calls inside, so that the name does not depend on which
+  methods call which.
 
 ### Numbers
 
 - Cartesian matrices are floating point, snapped to exact values during closure. Whatever lives in
   a lattice basis is exact: integer matrices W, translations as rationals in lowest terms.
-- **A result is finite or refused.** A result that `f64` cannot hold, or one where a value on the
-  way to it overflows, is an error that says so, never `inf` or `NaN`. Computations with cells of
-  edges near either end of the range scale their vectors or the basis by powers of 2 first, so that
-  a cell inside the range keeps the digits of the unscaled computation. `NaN` in comparisons is
-  handled explicitly and documented.
+- **A floating-point result is finite or refused**: an input that is not finite is
+  `Error::NotFinite`, a result above `f64::MAX` in magnitude or a non-zero result that would
+  underflow to zero is `Error::OutOfRange`, the zero vector where a direction is needed
+  `Error::ZeroVector`, a zero determinant where an inverse is needed `Error::Singular`. Three kinds
+  of result are rounded instead: a component of a unit vector, which is below 1 and becomes zero
+  below the subnormal range; a coordinate of a point in floating point set onto a symmetry element
+  (a site, a nearest point), which becomes zero below the subnormal range; and a measure compared
+  with a tolerance (a deviation, an orthogonality defect), which becomes zero below the subnormal
+  range and infinite above `f64::MAX`. Whether a matrix is conditioned well enough for its purpose
+  is judged where that purpose is known, not by the inverse.
+- **Angles are `f64` in degrees** at the API: cell parameters and the results of angles between
+  directions and planes.
 - Indices into lists are 0-based; numbers that ITA or the crate assigns (settings, positions of a
   symbol, group numbers) count from 1.
 
@@ -220,11 +427,11 @@ Library code is everything in `src/` except `#[cfg(test)]` modules.
 
 - **Every kind of information has one place** (`CLAUDE.md`, "Where things go"); elsewhere it is
   linked, not repeated.
-- **The current state only.** Documentation, comments and rustdoc describe what holds now; the
-  rules of §10 and the conventions are the binding target, and where the code does not hold them
-  yet, the allowlist of the architecture tests and the plan of the work list it. How it
-  was reached (alternatives, discussions, earlier versions) is kept in issues, pull requests,
-  `CHANGELOG.md` and git.
+- **The current state only.** Documentation, comments and rustdoc describe what holds now; the rules
+  of §4 and §5 and the conventions are the binding target, and where the code does not hold them
+  yet, the allowlist of the architecture tests and the plan of the work list it. How it was reached
+  (alternatives, discussions, earlier versions) is kept in issues, pull requests, `CHANGELOG.md` and
+  git.
 - **Neutral wording.** Rules and documentation state what holds, not who said it or when: no names
   of persons, no dates of decisions, no quotations from conversations, no issue numbers in what
   users read. A rule may carry a one-line reason where that prevents reopening a question.
@@ -246,245 +453,7 @@ Library code is everything in `src/` except `#[cfg(test)]` modules.
 
 - **Edition 2024.** The minimum supported Rust version is `rust-version` in `Cargo.toml`; CI builds
   and tests with it, so that it stays true.
-- **rustfmt** for formatting, **clippy** (`all` and `pedantic`) with warnings as errors, rustdoc with
-  warnings as errors.
+- **rustfmt** for formatting, **clippy** (`all` and `pedantic`) with warnings as errors, rustdoc
+  with warnings as errors.
 - **The published package** holds the library only: `references/`, `tests/`, `.github/` and the
   process documents are excluded in `Cargo.toml`, and `cargo package` builds what remains.
-
-## 10. The new implementation
-
-`crates/symcrys-next` is built beside the current crate until it replaces it. The rules above apply
-to it; where they differ, this section holds for it, and at the switchover it becomes part of §4
-and §5.
-
-### The systematics of the groups
-
-The crate is organised by the systematics of the crystallographic groups: its algorithms and types
-by what they compute, not by dimension, not by family and not by the API of a predecessor; its
-public surface by family (below). Every module, type and algorithm has its place in it. These
-rules are binding for every change; where the code does not hold them yet, the allowlist of the
-architecture tests and the plan of the work (`CLAUDE.md`) list it, and no change adds to it.
-
-- **A family is given by three things:** the dimension N of the space (1 ≤ N ≤ 3), the rank r of its
-  lattice of translations (0 ≤ r ≤ N), and whether its operations carry time reversal. A group of
-  the family is a group of operations (W, w) of N-dimensional space, w taken modulo a lattice of
-  rank r in an N-dimensional crystallographic basis whose basis vectors need not all be lattice
-  vectors (ITA 2016 § 1.3.1, p. 22; ITC Vol. E, 2nd ed. (2010), § 1.2.1, pp. 5–6).
-
-  | N \ r | 0: point groups    | 1               | 2               | 3                |
-  | ----- | ------------------ | --------------- | --------------- | ---------------- |
-  | 1     | 2                  | 2 space groups  |                 |                  |
-  | 2     | 10 plane point gr. | 7 frieze groups | 17 plane groups |                  |
-  | 3     | 32 crystal classes | 75 rod groups   | 80 layer groups | 230 space groups |
-
-  Each group F of a family has its magnetic superfamily (below), so that each family has a
-  magnetic family beside it (ITA 2016 Table 3.6.2.1, p. 853). A family is added by data and
-  conventions; it needs no algorithm of its own.
-- **One core, generic in the dimension.** Arithmetic, operations, groups, lattices of translations
-  of every rank, changes of coordinates and every analysis exist once, generic over `N` and over the
-  lattice, and are the same code for every family. Code specific to a dimension exists only where
-  the mathematics depends on it (a cross product, Miller–Bravais indices, the parameters of a cell,
-  the names of geometric elements) and is isolated behind a trait or a small module; it is listed,
-  with its reason, in the allowlist of the architecture tests.
-- **Point groups first.** A point group is the case r = 0: a finite matrix group in a basis, its
-  type the geometric crystal class (ITA 2016 § 1.3.4.2, p. 33). A group with translations is built
-  from a point group, a lattice and translation parts. Its point group is the image of the
-  homomorphism (W, w) ↦ W, isomorphic to the group modulo its translations, with the one-to-one
-  correspondence between the operations of the point group and the cosets of the translations
-  (ITA 2016 § 1.3.3, pp. 28–30); it is computed by that map and identified as a setting of a point
-  group of the catalogue. Nothing of a point group of the catalogue (its key, data, settings,
-  positions, forms, symbols) is derived from a group with translations, and no point operation
-  turns into an affine one except where a group with translations is built.
-- **Linear and affine questions.** Directions, faces, crystal forms, tensors and magnetic moments
-  are questions of the linear parts: a point group answers them, and a group with translations
-  answers them through its point group. Points, site symmetry, orbits of points, Wyckoff
-  positions and symmetry elements are affine questions, answered by one algorithm for every rank
-  of lattice, r = 0 included: the Wyckoff positions of a point group are points (ITA 2016 Table
-  3.2.3.2), its faces and face forms a linear question. An asymmetric unit is a question of a
-  group with translations only: that of a point group would be an unbounded cone, which no print
-  gives.
-- **One engine for orbits and stabilisers**, generic over what the group acts on (directions,
-  faces, points, lines, planes): the orbit–stabilizer theorem holds for every action (ITA 2016
-  § 1.1.7, p. 9). It serves the actions of the symmetry groups; the index symmetry of a tensor,
-  signed permutations of its places under which a component vanishes where its orbit meets both
-  signs, is no symmetry group of the crystal and has its orbits apart. The site symmetry of a point in a group with translations consists of affine
-  operations; their linear parts form a point group.
-- **Magnetic groups.** The magnetic superfamily of a crystallographic group F of any family
-  consists of F, the grey group F1′ and the groups F(D) = D + (F − D)1′ for the subgroups D of
-  index 2 of F, D with the translations of F (equi-translational) or with half of them
-  (equi-class, with anti-translations); the reduced superfamily keeps one group of each class of
-  affinely equivalent pairs (F, D), and its groups are the magnetic group types (ITA 2016
-  § 3.6.2.1, p. 852; types I, II, III and IV in the terms of Shubnikov groups). Point groups have
-  types I to III only. A group F1′ is given by F; a group F(D) by F and the time-reversal
-  assignment of the generators of F (§3). Its relations are computed maps, never data: the family
-  group F (time reversal dropped), the unitary subgroup D, the magnetic point group
-  (W, w, θ) ↦ (W, θ), grey for type IV, and the magnetic site symmetry; a magnetic moment at a
-  position is the form of an axial time-odd vector under the site symmetry.
-- **No duplicates.** One key per group type, in the key type of its family (a subset that ITC names
-  may have a key type of its own that converts into the family's, as the black-and-white point
-  groups into the magnetic point groups); a group that appears in the orientation of another
-  family is a setting, not a key of its own (the point groups of the frieze groups are settings of
-  the plane point groups). One algorithm per question.
-- **Keys carry their family.** A Hermann–Mauguin symbol names a group only with its family (the
-  rod and frieze groups share `p1`, `p211`, `p11m`, ITC Vol. E § 1.2.3, p. 7).
-- **The public surface is organised by family.** The generic types and analyses (operations,
-  groups, lattices, changes of coordinates, settings, site symmetry, orbits, Wyckoff positions,
-  forms, tensors, tolerances, errors) have one path at the crate root; each family has a module
-  with its key type and its data (the point groups of each dimension, the frieze and plane groups,
-  and every family added), the magnetic families beside them. The layers are private
-  modules, so that every public item has exactly one public path.
-- **Architecture tests** (`tests/architecture.rs`, part of the gate `test`) enforce what the text of
-  the code shows: no analysis written for one dimension or one family, no matrix or vector of
-  fixed size outside `math` and the boundary of the API, no conversion of a point operation into
-  an affine one, no justification of behaviour by symcrys. Their patterns are stated in the
-  documentation of the test. An exception is an entry of their allowlist, of one of two kinds:
-  permanent, with its mathematical reason (a cross product, Miller–Bravais indices), or
-  temporary, with the item of the plan that removes it; how the allowlist changes is a rule of the
-  process (`CLAUDE.md`).
-
-### Rules of the code
-
-- **Errors** are one `#[non_exhaustive]` enum `Error` with a variant per kind of failure, each
-  carrying the data that describe it (the operation that overflowed, the text that did not parse);
-  its `Display` form is a sentence for people. A caller reacts to the variant, never to the text.
-  The operation an error names is the public method the caller called, as its path
-  (`Matrix::inverse`, `Hkil::from_str`): every public method that can fail names itself in the
-  errors that leave it, whatever it calls inside, so that the name does not depend on which
-  methods call which.
-- **Exact rationals** (`Rational`) are in lowest terms with a positive denominator, and
-  numerator and denominator have a magnitude below 2⁶³, so that negation never fails. Every
-  intermediate value of their arithmetic is exact; a result out of range is `Error::Overflow`.
-  An operator is implemented only where it cannot fail (`-x`); addition, subtraction,
-  multiplication and division are `checked_*` and return a `Result`.
-- **Matrices and vectors** are the newtypes `Matrix<T, N>` and `Vector<T, N>`, which
-  convert from and into arrays in both directions. With integer entries, products, images,
-  determinants and inverses are exact, and decisions (a determinant, unimodularity) hold for every
-  64-bit input. Rational determinants and inverses scale each row by the least common multiple of
-  its denominators to an integer matrix and compute with it exactly. Intermediate values beyond
-  `i128` are wide integers, of a fixed size where a bound is known (up to 1152 bits) and of any
-  length for an exact decision on floating-point input (the metric of a cell), never returned, so
-  that an overflow means only that the result in lowest terms does not fit, and a zero determinant
-  is always `Singular`. The Hermite normal form computes in `i128` and, where a value on the way
-  does not fit, again in integers of any length: an overflow means only that an entry of the form
-  does not fit in an `i64`. Rational products and images, the formulas of operations and of
-  changes of coordinates (W₁w₂ + w₁, Wx + w, P⁻¹WP, P⁻¹(w + (W − I)p), p + P·p′, Q(x − p)) and the
-  reduction of a translation modulo a lattice are computed in rationals and, where a value on the
-  way does not fit, again in fractions of integers of any length, reduced once at the end: an
-  overflow means only that a result does not fit, whether P⁻¹WP is an integer matrix is decided
-  before whether it fits, and whether a translation lies in a lattice is always decided.
-- **Floating point is the same on every platform** whose `f64` arithmetic is IEEE binary64 (not
-  the extended precision of x87). Floating-point results are computed on numbers with the 53-bit
-  significand of an `f64` and an exponent of 32 bits: each operation is one IEEE addition,
-  subtraction, multiplication, division or square root of the significands, in a fixed order, so
-  that a result is the same bits as the plain `f64` computation in that order wherever that one
-  stays within the normal range, and right where it would overflow or underflow on the way. A
-  result in the subnormal range is rounded once from the exact result of its operation on the
-  53-bit values, as IEEE rounds that operation: each operation keeps the sign of its rounding
-  error, and an exact one the sign of the errors before it (ties to even where they differ). A
-  value computed exactly (a fraction, a distance, its square root) is correctly rounded to `f64`
-  in the normal and the subnormal range. Norms sum their squares in double-double precision with
-  fused multiply-adds (correctly rounded on every platform), so that the edge of a hexagonal unit
-  cell has length 1, not 1 − 2⁻⁵³. No function of a platform's library (`hypot`, `log2`, `powi`)
-  is used where an exact or compensated computation exists. The one exception is the
-  trigonometry of arbitrary angles: `sin` and `cos` of a caller's cell angles and `atan2` of the
-  angles between directions, between planes and of a cell from its basis, exact at the multiples
-  of 30° and 45° and at 0°, 90° and 180°; tests compare these results within a named tolerance.
-- **Keys are named after their family** as ITC names it: `CrystalClass`, `MagneticPointGroup`
-  (white, grey and black-and-white), `BlackWhitePointGroup`, `PlaneGroup`, `PlanePointGroup`,
-  `FriezeGroup`, and so on for further families (`SpaceGroup`, `MagneticSpaceGroup`). A variant
-  that names one group is named after its short Hermann–Mauguin symbol: an overbar is `Bar`, `/`
-  is `Over`, a prime `'` is `P`, a name that would begin with a digit begins with `_`, and a letter
-  is upper case where it is the first letter of the symbol or the first letter after `Bar`, `Over`
-  or `P` (`MBar3M`, `_4Mm`, `_4POverMmmP`).
-- **The vocabulary of a family** (systems, lattices, cells, kinds of forms) is named as ITC names
-  it. A type of the line or of the plane whose name ITC gives for space carries `Line` or `Plane`
-  before it (`PlaneCrystalSystem`, `LineCrystalFormType`); the vocabulary of space carries none.
-  The families of one dimension, which ITC does not name, are `LinePointGroup` and `LineGroup`,
-  the groups of Litvin, _Magnetic Space Groups_ (2007), Table 3-1D. A type generic in the
-  dimension keeps its name in every dimension (`CrystalForm<N>`, the edge forms of the plane and
-  the forms of the line included).
-- **A question is a method of what it is asked of**: a setting, a group made from a caller's list
-  of operations (`AffineGroup`, `CartesianGroup`), or a value (`Hkl`, `Uvw`, a cell). A free
-  function exists only where no such value exists, and is named `…_of` where it takes a list of
-  operations.
-- **One notion, one name, one shape.** A question asked of different carriers (a setting,
-  `AffineGroup`, `CartesianGroup`) has the same name, the same argument types (small `Copy`
-  values by value) and the same result type, in a `Result` only where the input can fail and in
-  an `Option` where "not found" is an answer. The result of a question of an action (site
-  symmetry, orbit) is one type generic over what the group acts on (`SiteSymmetry<X>`,
-  `OrbitEntry<X>` for directions, faces, points in rational or floating-point coordinates and
-  Cartesian directions). Results that differ in content keep types of their own, named by their
-  kind: `Affine…` for groups with translations, `Cartesian…` for Cartesian operations, no prefix
-  for the linear one (`OperationDescription`, `AffineOperationDescription`,
-  `CartesianOperationDescription`; `Identified`, `AffineIdentified`, `CartesianIdentified`).
-  `Point` as the first part of a compound name names point operations and point groups only
-  (`PointOp`, `PointGroupMap`), never points; the trait `Point` alone names points. One method
-  serves every type of argument it takes, through a sealed trait, with no type in its name
-  (`point`, not `point_f64`).
-- **Conversions.** `from_*` and `to_*` are exact, correctly rounded to `f64`, or an `Err` whose
-  variant says why, never an `Option`; a constructor from parts is `from_*`. Reading
-  floating-point numbers within a tolerance is named for it (`read`, `read_with`).
-- **Predicates** of a property are `is_*` or `has_*`, fields included (`is_general`), and a
-  predicate of a notion exists on every carrier of the notion (`is_polar` of a key and of a
-  `CartesianGroup`). A relation to an argument is named by its verb (`allows_property`,
-  `approx_eq`, `applies_at`).
-- **Settings** of every family are listed by `settings()` and selected by `default_setting()`,
-  `setting(index)` and `setting_with(query)`, and by no other function: the query is the options
-  of the selection (a symbol, the axes, the unique axis, each optional), and `default_setting()`
-  its form without them. The query is one type generic over the family, `SettingQuery<'a, K>`,
-  with the criteria of the family only, so that a criterion the family does not know cannot be
-  written; one that does not apply to the group is refused with an error that says so.
-  `Setting<K>` implements `Display` and `FromStr`, `Display` written so that `FromStr` reads
-  it back as the same setting (`docs/conventions.md`, "Settings"). Unlike §5 ("Input"), a symbol
-  that several settings share, read without a qualifier, is the default setting, not an error.
-  The readers of a setting (`axes`, `unique_axis`) exist for every family with these choices; a
-  reader answers `Some(c)` for every setting that a query with the criterion c selects.
-- **Identification** of a caller's group is `None` where the group is valid but of no type of the
-  catalogue, and an `Err` only for input that is no valid group; the correspondence of the
-  operations has one type in every result.
-- **Changes of coordinates are exact.** A change (P, p) is a pair of rationals; read from floating
-  point, every entry of P is a fraction (written to rounding, or the simplest within the tolerance),
-  every component of p a fraction written to rounding (`docs/conventions.md`), and any other number
-  is refused with an error that says so. A computed shift (√2 − 1) is subtracted from the points by
-  the caller; the change itself stays a change between coordinate systems (ITA 2016 § 1.5.1).
-- **Angles are `f64` in degrees** at the API: cell parameters and the results of angles between
-  directions and planes.
-- **A floating-point result is finite or refused**: an input that is not finite is
-  `Error::NotFinite`, a result above `f64::MAX` in magnitude or a non-zero result that would
-  underflow to zero is `Error::OutOfRange`, the zero vector where a direction is needed
-  `Error::ZeroVector`, a zero determinant where an inverse is needed `Error::Singular`. Three kinds
-  of result are rounded instead: a component of a unit vector, which is below 1 and becomes zero
-  below the subnormal range; a coordinate of a point in floating point set onto a symmetry element
-  (a site, a nearest point), which becomes zero below the subnormal range; and a measure compared
-  with a tolerance (a deviation, an orthogonality defect), which becomes zero below the subnormal
-  range and infinite above `f64::MAX`. Whether a matrix is conditioned well enough for its purpose
-  is judged where that purpose is known, not by the inverse.
-- **Tolerances are typed by their kind**: `Tolerance<Operations>`, `Tolerance<Directions>`,
-  `Tolerance<Points>`, `Tolerance<Metric>`, `Tolerance<IndexSymmetry>`, with the metrics and bounds
-  of `docs/conventions.md`, validated once at construction (`Error::InvalidTolerance`), default
-  `EPSILON`, all in the module `tolerances` of the crate. A tolerance of one kind cannot be passed
-  where another is compared. A caller's tolerance is used as given, never raised: a number of a
-  caller is compared only within it (`docs/conventions.md`, "Tolerances"). A fixed threshold
-  applies only to numbers the crate made exact (the group made exact of a caller's Cartesian
-  operations): a constant bound on the residual of that construction, derived a priori ("Bounds"
-  below). Reading a fraction written to rounding and refusing degenerate input are no
-  comparisons; their fixed bounds are conventions (`docs/conventions.md`, "Fractions written to
-  rounding", "Tolerances").
-- **`fn` and `fn_with`.** Every comparison of numbers of a caller has `fn`, which compares within
-  `EPSILON`, and `fn_with(…, tolerance)`; a constructor that compares has `new` and `new_with`.
-  `_with` takes a tolerance or an options value (the query of a setting is one), never a
-  criterion spelled in its name (`setting_with_axes`). A call whose
-  only option is a tolerance takes the `Tolerance<K>` itself, which has its default and is
-  validated; an options struct (§5) is introduced only once a second option exists, and is passed
-  by value.
-- **Bounds.** Every bound of the module `tolerances` is of one of three kinds, stated in its
-  rustdoc: derived from the mathematics or from the representation of numbers (2⁶³, the largest
-  order of a group of a family), with the derivation and a test where the derivation can be
-  checked (the largest order against the catalogue); a convention of the crate, with its reason
-  in `docs/conventions.md` (`EPSILON`, the bound of degenerate cells); or a threshold of a
-  floating-point algorithm, derived from the precision of binary64, the dimension and the order
-  of the group, and where no bound can be derived, a convention with its reason in
-  `docs/conventions.md` and a test that measures its margin over every group of the catalogue in
-  random orientations. Public are `EPSILON`,
-  `Tolerance` with its kinds, and the bounds a caller meets in a result or an error; the others
-  are `pub(crate)` in the same module.

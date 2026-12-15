@@ -46,7 +46,7 @@ ITA means Vol. A, 6th edition (2016), unless the 5th edition (2006) is named.
   space groups of one dimension) by `p1` and `pm`, as ITA § 2.1.3.16 (p. 172) names them, in that
   order. A line group has the number of its family in Litvin (2007), Table 3-1D (1.1.1 and
   2.1.4): 1 and 2.
-- **Names of the variants** of a key type: `GUIDE.md` §10.
+- **Names of the variants** of a key type: `GUIDE.md` §5.
 
 ## Symbols
 
@@ -382,7 +382,7 @@ derived from their metrics, those of `Metric` and `IndexSymmetry` are convention
 - **A caller's tolerance** is used as given, never raised to `EPSILON`: operations rounded to six
   decimals pass at `EPSILON` and are refused at a tolerance below their deviation in the metric of
   `Operations`, with a message that says so. A fixed threshold applies only to numbers the crate
-  made exact, a constant bound on the residual of their construction (`GUIDE.md` §10, "Bounds").
+  made exact, a constant bound on the residual of their construction (`GUIDE.md` §4, "Bounds").
 - **Degenerate input** is refused by one fixed bound, not by a tolerance: a basis or a cell,
   however it is given (by vectors or by its parameters), whose volume over the product of its
   edge lengths, V/(abc), in the plane the area over ab, sin γ, is at most 10⁻⁶ is degenerate. An
