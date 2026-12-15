@@ -22,12 +22,12 @@ pub(super) fn primitive<const N: usize>(v: [i64; N]) -> [i64; N] {
 
 /// The elements T of an eigensymmetry, each as the integer matrix L·T with the denominator L > 0
 /// of all of them.
-pub(super) struct Scaled<const N: usize> {
+pub(super) struct ScaledEigensymmetry<const N: usize> {
     pub(super) elements: Vec<Matrix<i64, N>>,
     pub(super) denominator: i64,
 }
 
-impl<const N: usize> Scaled<N> {
+impl<const N: usize> ScaledEigensymmetry<N> {
     /// det T, of L·T.
     fn det(&self, m: &Matrix<i64, N>) -> Rational {
         let power = (0..N).try_fold(1_i64, |p, _| p.checked_mul(self.denominator));
@@ -55,7 +55,7 @@ impl<const N: usize> Scaled<N> {
 /// # Panics
 ///
 /// Where the eigensymmetry is no point group of the family, a fault of the crate.
-fn group_of<G, const N: usize>(group: &Scaled<N>) -> G
+fn group_of<G, const N: usize>(group: &ScaledEigensymmetry<N>) -> G
 where
     G: PointGroupKey<Operation = PointOp<N>>,
 {
@@ -80,15 +80,15 @@ where
 /// rational; the faces of an orbit of a point group have equal length in a metric its holohedry
 /// keeps, so that matching their mutual products makes T orthogonal.
 ///
-/// The faces are the orbit of their first face f under `group`, whose operations W (h ↦ h·W) keep
+/// The faces are the orbit of their first face f under the `operations` W (h ↦ h·W), which keep
 /// the metric, so that they are elements of the eigensymmetry. An element T maps f onto a face f·W,
 /// and T·W⁻¹ keeps f: the eigensymmetry is the set of the products S·W of the elements S that keep
 /// f with the operations W, and only those S are searched.
 pub(super) fn eigensymmetry<const N: usize>(
     faces: &[[i64; N]],
     metric: &Matrix<i64, N>,
-    group: &[[[i64; N]; N]],
-) -> Option<Scaled<N>> {
+    operations: &[[[i64; N]; N]],
+) -> Option<ScaledEigensymmetry<N>> {
     // A vector with its image under the metric, whose dot product with a vector is their product
     // in the metric.
     let with_metric = |h: [i64; N]| -> Candidate<N> {
@@ -187,14 +187,14 @@ pub(super) fn eigensymmetry<const N: usize>(
     let mut seen: std::collections::HashSet<[[i64; N]; N]> = std::collections::HashSet::new();
     let mut elements: Vec<Matrix<i64, N>> = Vec::new();
     for s in &keeping {
-        for w in group {
+        for w in operations {
             let sw = s.checked_mul(&Matrix::new(*w)).expect(SMALL);
             if seen.insert(*sw.rows()) {
                 elements.push(sw);
             }
         }
     }
-    Some(Scaled {
+    Some(ScaledEigensymmetry {
         elements,
         denominator: l,
     })
@@ -230,7 +230,7 @@ fn extend<const N: usize>(
 
 /// The highest order of the rotations of an eigensymmetry about the normal of a mirror that fixes
 /// the face `f`; 0 where no mirror does.
-fn mirror_axis<const N: usize>(group: &Scaled<N>, f: [i64; N]) -> u8 {
+fn mirror_axis<const N: usize>(group: &ScaledEigensymmetry<N>, f: [i64; N]) -> u8 {
     let reflection =
         Rational::integer(i64::try_from(N).expect("a small dimension") - 2).expect(SMALL);
     let l = group.denominator;
@@ -260,7 +260,8 @@ fn mirror_axis<const N: usize>(group: &Scaled<N>, f: [i64; N]) -> u8 {
 }
 
 /// The kind of the form with these faces: of the kinds of the family with their number and
-/// eigensymmetry, the one whose geometry they have.
+/// eigensymmetry, the one whose geometry they have. The faces are the orbit of the first under
+/// the `operations`, which keep the metric ([`eigensymmetry`]).
 ///
 /// # Panics
 ///

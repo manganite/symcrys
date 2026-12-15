@@ -409,36 +409,48 @@ fn eigensymmetry_by_search<const N: usize>(
 }
 
 /// The eigensymmetry from the elements that keep the first face and the operations is that of the
-/// search over every image, for the form of every small face of every setting.
+/// search over every image, for the form of every small face of every setting, in the general form
+/// of the crate and in another one the holohedry keeps.
 fn check_eigensymmetry<K: FormFamily<N>, const N: usize>() {
+    let other: Matrix<i64, N> = Matrix::new(std::array::from_fn(|i| {
+        std::array::from_fn(|j| if i == j { [7, 5, 17][i] } else { 1 })
+    }));
     for s in settings::<K, N>() {
         let w = work(s);
-        for h in small_faces::<N>() {
-            let faces = w.face_orbit(h);
-            let found = kinds::eigensymmetry(&faces, &w.metric, &w.ops).map(|group| {
-                let set: std::collections::HashSet<Vec<Rational>> = group
-                    .elements
-                    .iter()
-                    .map(|t| {
-                        t.rows()
-                            .iter()
-                            .flatten()
-                            .map(|&x| Rational::new(x, group.denominator).unwrap())
-                            .collect()
-                    })
-                    .collect();
+        let transposes: Vec<Matrix<i64, N>> = w
+            .holohedry
+            .iter()
+            .map(|m| Matrix::new(*m).transpose())
+            .collect();
+        let metrics = [w.metric, invariant_sum(&transposes, &other).unwrap()];
+        for metric in &metrics {
+            for h in small_faces::<N>() {
+                let faces = w.face_orbit(h);
+                let found = kinds::eigensymmetry(&faces, metric, &w.ops).map(|group| {
+                    let set: std::collections::HashSet<Vec<Rational>> = group
+                        .elements
+                        .iter()
+                        .map(|t| {
+                            t.rows()
+                                .iter()
+                                .flatten()
+                                .map(|&x| Rational::new(x, group.denominator).unwrap())
+                                .collect()
+                        })
+                        .collect();
+                    assert_eq!(
+                        set.len(),
+                        group.elements.len(),
+                        "{s:?} {h:?}: each element once"
+                    );
+                    set
+                });
                 assert_eq!(
-                    set.len(),
-                    group.elements.len(),
-                    "{s:?} {h:?}: each element once"
+                    found,
+                    eigensymmetry_by_search(&faces, metric),
+                    "{s:?} {h:?} {metric:?}"
                 );
-                set
-            });
-            assert_eq!(
-                found,
-                eigensymmetry_by_search(&faces, &w.metric),
-                "{s:?} {h:?}"
-            );
+            }
         }
     }
 }
