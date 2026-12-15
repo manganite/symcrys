@@ -123,7 +123,7 @@ pub(crate) fn computed<K: Family<N>, const N: usize>(
         first: listed(&tables.first_points, setting).to_vec(),
     };
     positions(
-        setting.operations(),
+        K::group(setting),
         &[],
         TranslationLattice::ZERO,
         &conventions,

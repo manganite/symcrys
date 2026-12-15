@@ -4,11 +4,14 @@ use super::{
 };
 use crate::analysis::AffineOperationKind;
 use crate::analysis::orbits::caller::fixing;
+use crate::analysis::wyckoff::Family;
+use crate::catalogue::affine_group::sealed::Affine;
 use crate::catalogue::{
     CatalogueKey, CrystalClass, FriezeGroup, LineGroup, LinePointGroup, PlaneGroup, PlanePointGroup,
 };
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
+use crate::group::{AffineLaw, Group, Law};
 use crate::lattice::Coordinates;
 use crate::math::exact::{self, BigFraction};
 use crate::math::normal_form::nullspace;
@@ -817,17 +820,21 @@ fn special_orbits_from_every_operation<const N: usize, W: TranslationPart<N>>(
 }
 
 /// The special orbits of a group are those of their definition, in the same order, each in the
-/// order of `order`: the operations left out are those whose flats and images are known.
-fn same_special_orbits<const N: usize, W: TranslationPart<N>>(
-    ops: &[SymOp<N, NonMagnetic, W>],
+/// order of `order`: the elements left out are those whose flats and images are known.
+fn same_special_orbits<
+    const N: usize,
+    W: TranslationPart<N>,
+    L: Law<Element = SymOp<N, NonMagnetic, W>>,
+>(
+    group: &Group<L>,
     lattice: &TranslationLattice<N>,
     name: &str,
 ) {
-    // The operations backwards, so that the identity is not the first.
-    let order: Vec<usize> = (0..ops.len()).rev().collect();
+    // The elements backwards, so that the identity is not the first.
+    let order: Vec<usize> = (0..group.order()).rev().collect();
     assert_eq!(
-        special_orbits(ops, lattice, &order).unwrap(),
-        special_orbits_from_every_operation(ops, lattice, &order),
+        special_orbits(group, lattice, &order).unwrap(),
+        special_orbits_from_every_operation(group.elements(), lattice, &order),
         "{name}"
     );
 }
@@ -835,33 +842,68 @@ fn same_special_orbits<const N: usize, W: TranslationPart<N>>(
 #[test]
 fn the_special_orbits_are_those_from_every_operation_in_every_family() {
     for &group in CrystalClass::ALL {
-        for s in group.settings() {
-            same_special_orbits(s.operations(), TranslationLattice::ZERO, &format!("{s}"));
+        for &s in group.settings() {
+            same_special_orbits(
+                CrystalClass::group(s),
+                TranslationLattice::ZERO,
+                &format!("{s}"),
+            );
         }
     }
     for &group in PlanePointGroup::ALL {
-        for s in group.settings() {
-            same_special_orbits(s.operations(), TranslationLattice::ZERO, &format!("{s}"));
+        for &s in group.settings() {
+            same_special_orbits(
+                PlanePointGroup::group(s),
+                TranslationLattice::ZERO,
+                &format!("{s}"),
+            );
         }
     }
     for &group in LinePointGroup::ALL {
-        for s in group.settings() {
-            same_special_orbits(s.operations(), TranslationLattice::ZERO, &format!("{s}"));
+        for &s in group.settings() {
+            same_special_orbits(
+                LinePointGroup::group(s),
+                TranslationLattice::ZERO,
+                &format!("{s}"),
+            );
         }
     }
     for &group in PlaneGroup::ALL {
-        let ops = group.default_setting().operations();
-        same_special_orbits(ops, &TranslationLattice::full(), &format!("{group:?}"));
+        for &s in group.settings() {
+            let lattice = TranslationLattice::full();
+            same_special_orbits(&PlaneGroup::affine_of(s).group, &lattice, &format!("{s}"));
+        }
     }
     for &group in FriezeGroup::ALL {
-        let ops = group.default_setting().operations();
-        same_special_orbits(ops, &FriezeGroup::lattice(), &format!("{group:?}"));
+        for &s in group.settings() {
+            let lattice = FriezeGroup::lattice();
+            same_special_orbits(&FriezeGroup::affine_of(s).group, &lattice, &format!("{s}"));
+        }
     }
     for &group in LineGroup::ALL {
-        let ops = group.default_setting().operations();
-        same_special_orbits(ops, &TranslationLattice::full(), &format!("{group:?}"));
+        for &s in group.settings() {
+            let lattice = TranslationLattice::full();
+            same_special_orbits(&LineGroup::affine_of(s).group, &lattice, &format!("{s}"));
+        }
     }
+    let lattice = TranslationLattice::<3>::full();
     for group in space_groups() {
-        same_special_orbits(&group.ops, &TranslationLattice::full(), &group.heading);
+        let elements =
+            Group::from_elements(AffineLaw::new(lattice.clone()), &group.ops, group.ops.len())
+                .unwrap();
+        same_special_orbits(&elements, &lattice, &group.heading);
+        // The same group with its origin moved to p, as a caller may give it: (W, Wp + w − p).
+        let p = Vector::new([r(1, 8), r(1, 3), r(1, 5)]);
+        let moved: Vec<AffineOp<3>> = group
+            .ops
+            .iter()
+            .map(|op| {
+                let w = op.point(p).unwrap().checked_sub(&p).unwrap();
+                AffineOp::new(*op.linear_part(), w, NonMagnetic).unwrap()
+            })
+            .collect();
+        let elements =
+            Group::from_elements(AffineLaw::new(lattice.clone()), &moved, moved.len()).unwrap();
+        same_special_orbits(&elements, &lattice, &format!("{} moved", group.heading));
     }
 }

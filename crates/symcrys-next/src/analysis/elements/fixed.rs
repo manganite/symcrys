@@ -20,6 +20,7 @@ use crate::analysis::descriptions::describe_parts;
 use crate::analysis::orbits::caller::{fixing, image};
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
+use crate::group::{Group, Law};
 use crate::lattice::Coordinates;
 use crate::math::exact::{self, BigFraction, Equation};
 use crate::math::normal_form::{hermite, nullspace, relations};
@@ -112,7 +113,7 @@ fn location_in<const N: usize>(
 /// constant zero in `order` as far as the set allows. The reduced row echelon form of the system
 /// gives both: the directions, a basis of the solutions of a·x = 0 in its reduced echelon form, so
 /// that each has its own first non-zero component, the column of its parameter; and the constant,
-/// the system with x_i = 0 added in the order while each equation is independent of those before,
+/// the system with xᵢ = 0 added in the order while each equation is independent of those before,
 /// until the solution is one point.
 ///
 /// # Errors
@@ -152,7 +153,7 @@ fn solutions_in<const N: usize>(
         row[i] = integer(1);
         let mut candidate = constrained.clone();
         candidate.push((row, integer(0)));
-        // An equation x_i = 0 that depends on those before either adds nothing or contradicts
+        // An equation xᵢ = 0 that depends on those before either adds nothing or contradicts
         // them; one that does not keeps the system solvable and fixes one more parameter.
         if let Some((next, _)) = exact::reduced(candidate)
             && next.len() > constrained.len()
@@ -875,92 +876,46 @@ fn dot_exact<const N: usize>(n: &[i64; N], x: &[BigFraction; N]) -> BigFraction 
         .fold(integer(0), |s, (&a, b)| s.add(&integer(a).mul(b)))
 }
 
-/// The products of a list of operations modulo the lattice, by index: the index of the operation
-/// of the list that a product or an inverse is modulo the lattice. None where it is not in the
-/// list or a value on the way does not fit; a caller then computes without it.
-struct Products<'a, const N: usize, W> {
-    ops: &'a [SymOp<N, NonMagnetic, W>],
-    lattice: &'a TranslationLattice<N>,
-    keys: Vec<Option<Key<N>>>,
-    inverses: Vec<Option<usize>>,
-    /// The products computed, row `a` and column `b`; `None` where not yet computed.
-    table: Vec<Option<Option<usize>>>,
+/// The index of the product of the elements `a` and `b` of a group, `b` applied first; none where
+/// a product does not fit, so that the caller computes without it.
+fn product<L: Law>(group: &Group<L>, a: usize, b: usize) -> Option<usize> {
+    group.product(index(a), index(b)).ok().map(usize::from)
 }
 
-/// An operation modulo the lattice: its linear part and its translation reduced.
-type Key<const N: usize> = (Matrix<i64, N>, Vector<Rational, N>);
-
-impl<'a, const N: usize, W: TranslationPart<N>> Products<'a, N, W> {
-    fn new(ops: &'a [SymOp<N, NonMagnetic, W>], lattice: &'a TranslationLattice<N>) -> Self {
-        let mut products = Self {
-            ops,
-            lattice,
-            keys: Vec::new(),
-            inverses: Vec::new(),
-            table: vec![None; ops.len() * ops.len()],
-        };
-        products.keys = ops.iter().map(|op| products.key(op)).collect();
-        products.inverses = ops
-            .iter()
-            .map(|op| products.find(&op.inverse().ok()?))
-            .collect();
-        products
-    }
-
-    fn key(&self, op: &SymOp<N, NonMagnetic, W>) -> Option<Key<N>> {
-        Some((
-            *op.linear_part(),
-            self.lattice.reduce(&op.translation_vector()).ok()?,
-        ))
-    }
-
-    /// The index of the operation of the list that `op` is modulo the lattice.
-    fn find(&self, op: &SymOp<N, NonMagnetic, W>) -> Option<usize> {
-        let key = self.key(op)?;
-        self.keys.iter().position(|k| k.as_ref() == Some(&key))
-    }
-
-    /// The index of the product of the operations `a` and `b`, `b` applied first.
-    fn product(&mut self, a: usize, b: usize) -> Option<usize> {
-        let entry = a * self.ops.len() + b;
-        if let Some(known) = self.table[entry] {
-            return known;
-        }
-        let product = self.ops[a]
-            .compose(&self.ops[b])
-            .ok()
-            .and_then(|p| self.find(&p));
-        self.table[entry] = Some(product);
-        product
-    }
-
-    /// The index of h·c·h⁻¹.
-    fn conjugate(&mut self, h: usize, c: usize) -> Option<usize> {
-        let hc = self.product(h, c)?;
-        let inverse = self.inverses[h]?;
-        self.product(hc, inverse)
-    }
+/// The index of h·c·h⁻¹ in a group; none where a product does not fit.
+fn conjugate<L: Law>(group: &Group<L>, h: usize, c: usize) -> Option<usize> {
+    product(
+        group,
+        product(group, h, c)?,
+        usize::from(group.inverse(index(h))),
+    )
 }
 
-/// The orbit of a fixed set: its distinct images under the operations, in the order in which the
-/// operations of `order` reach them; for each operation the index of its image in the orbit; and
-/// the operations that fix the set pointwise.
+/// An index of an element of a group as the group keeps it.
+fn index(i: usize) -> u16 {
+    u16::try_from(i).expect("the indices of a group are u16")
+}
+
+/// The orbit of a fixed set under the elements of a group: its distinct images, in the order in
+/// which the elements of `order` reach them; for each element the index of its image in the
+/// orbit; and the elements that fix the set pointwise, those whose test fits.
 ///
-/// An operation h that fixes the set pointwise, with a lattice translation, maps it onto itself
+/// An element h that fixes the set pointwise, with a lattice translation, maps it onto itself
 /// modulo the lattice, so that g and g·h map it onto the same image: the image is computed once
-/// for each left coset of these operations, and the orbit is the same as from every operation.
+/// for each left coset of these elements, and the orbit is the same as from every element.
 ///
 /// # Errors
 ///
 /// [`Error::Overflow`](crate::Error::Overflow) where an image does not fit.
-fn orbit_of<const N: usize, W: TranslationPart<N>>(
+fn orbit_of<const N: usize, W: TranslationPart<N>, L: Law<Element = SymOp<N, NonMagnetic, W>>>(
     e: &FixedSet<N>,
-    products: &mut Products<'_, N, W>,
+    group: &Group<L>,
+    lattice: &TranslationLattice<N>,
     order: &[usize],
 ) -> Result<(Vec<FixedSet<N>>, Vec<usize>, Vec<usize>)> {
-    let (ops, lattice) = (products.ops, products.lattice);
-    // An operation whose test does not fit is left out: its images are computed.
-    let fixing: Vec<usize> = (0..ops.len())
+    let ops = group.elements();
+    // An element whose test does not fit is left out: its images are computed.
+    let pointwise: Vec<usize> = (0..ops.len())
         .filter(|&h| e.is_fixed_by(&ops[h], lattice).unwrap_or(false))
         .collect();
     let mut image_of: Vec<Option<usize>> = vec![None; ops.len()];
@@ -975,8 +930,8 @@ fn orbit_of<const N: usize, W: TranslationPart<N>>(
             orbit.len() - 1
         });
         image_of[g] = Some(k);
-        for &h in &fixing {
-            if let Some(j) = products.product(g, h) {
+        for &h in &pointwise {
+            if let Some(j) = product(group, g, h) {
                 image_of[j].get_or_insert(k);
             }
         }
@@ -985,70 +940,71 @@ fn orbit_of<const N: usize, W: TranslationPart<N>>(
         .into_iter()
         .map(|k| k.expect("`order` lists every operation"))
         .collect();
-    Ok((orbit, image_of, fixing))
+    Ok((orbit, image_of, pointwise))
 }
 
-/// The orbits of the fixed sets of the site groups other than the identity, modulo the lattice:
-/// from the whole space on, the flats of each representative fixed by an operation that does not
-/// fix all of it, each new one with its orbit, its images in the order in which the operations of
-/// `order` reach them. A flat F so found is the fixed set of its site group: F = F′ ∩ Fix(W, w)
+/// The orbits of the fixed sets of the site groups other than the identity of a group, modulo the
+/// lattice: from the whole space on, the flats of each representative fixed by an element that
+/// does not fix all of it, each new one with its orbit, its images in the order in which the
+/// elements of `order` reach them. A flat F so found is the fixed set of its site group: F = F′ ∩ Fix(W, w)
 /// for a flat F′ = Fix(Stab F′) found before, so that Stab F holds Stab F′ and (W, w), whose fixed
 /// sets meet in F (`docs/conventions.md`, "Wyckoff positions").
 ///
-/// Operations whose flats are known are left out. A point holds no smaller flat, and an operation
-/// that fixes F pointwise fixes F alone. The flats of F fixed by (W, w)⁻¹ are those fixed by
-/// (W, w); those fixed by h·(W, w)·h⁻¹, for an operation h that maps F onto itself, are the
-/// images under h of those fixed by (W, w), and lie in the same orbits.
+/// Elements whose flats are known are left out. A point holds no smaller flat, and an element that
+/// fixes F pointwise fixes F alone. The flats of F fixed by (W, w)⁻¹ are those fixed by (W, w);
+/// those fixed by h·(W, w)·h⁻¹, for an element h that maps F onto itself modulo the lattice, are
+/// the images under h of those fixed by (W, w), and lie in the same orbits.
 ///
 /// # Errors
 ///
 /// The first error of [`FixedSet::fixed_by`] or of an image.
-pub(crate) fn special_orbits<const N: usize, W: TranslationPart<N>>(
-    ops: &[SymOp<N, NonMagnetic, W>],
+pub(crate) fn special_orbits<
+    const N: usize,
+    W: TranslationPart<N>,
+    L: Law<Element = SymOp<N, NonMagnetic, W>>,
+>(
+    group: &Group<L>,
     lattice: &TranslationLattice<N>,
     order: &[usize],
 ) -> Result<Vec<Vec<FixedSet<N>>>> {
-    let mut products = Products::new(ops, lattice);
+    let ops = group.elements();
     let mut orbits: Vec<Vec<FixedSet<N>>> = Vec::new();
-    // Each set with the operations that map it onto itself modulo the lattice and those that fix
-    // it pointwise.
+    // Each set with the elements that map it onto itself modulo the lattice and those that fix it
+    // pointwise.
     let mut queue: Vec<(FixedSet<N>, Vec<usize>, Vec<usize>)> =
         vec![(FixedSet::whole(), (0..ops.len()).collect(), Vec::new())];
     let mut i = 0;
     while i < queue.len() {
-        let (f, onto_itself, fixing) = queue[i].clone();
+        let (f, onto_itself, pointwise) = queue[i].clone();
         i += 1;
         if f.dimension() == 0 {
             continue;
         }
         let mut known = vec![false; ops.len()];
-        for h in fixing {
+        for h in pointwise {
             known[h] = true;
         }
         for (a, op) in ops.iter().enumerate() {
             if known[a] || *op.linear_part() == Matrix::identity() {
                 continue;
             }
-            for c in std::iter::once(Some(a))
-                .chain([products.inverses[a]])
-                .flatten()
-            {
+            for c in [a, usize::from(group.inverse(index(a)))] {
                 for &h in &onto_itself {
-                    if let Some(j) = products.conjugate(h, c) {
+                    if let Some(j) = conjugate(group, h, c) {
                         known[j] = true;
                     }
                 }
             }
             for g in f.fixed_by(op, lattice)? {
                 if g != f && !orbits.iter().any(|o| o.contains(&g)) {
-                    let (orbit, image_of, fixing) = orbit_of(&g, &mut products, order)?;
+                    let (orbit, image_of, pointwise) = orbit_of(&g, group, lattice, order)?;
                     let own = orbit
                         .iter()
                         .position(|x| *x == g)
                         .expect("a set lies in its orbit");
                     let onto_itself = (0..ops.len()).filter(|&j| image_of[j] == own).collect();
                     orbits.push(orbit);
-                    queue.push((g, onto_itself, fixing));
+                    queue.push((g, onto_itself, pointwise));
                 }
             }
         }
@@ -1056,20 +1012,25 @@ pub(crate) fn special_orbits<const N: usize, W: TranslationPart<N>>(
     Ok(orbits)
 }
 
-/// The fixed sets of the site groups other than the identity modulo the lattice
-/// ([`special_orbits`]), each with the order of its site group, the operations that fix it
+/// The fixed sets of the site groups other than the identity of a group modulo the lattice
+/// ([`special_orbits`]), each with the order of its site group, the elements that fix it
 /// pointwise.
 ///
 /// # Errors
 ///
 /// [`Error::Overflow`](crate::Error::Overflow) where a flat, an image or a lattice translation
 /// does not fit.
-pub(crate) fn special_sets<const N: usize, W: TranslationPart<N>>(
-    ops: &[SymOp<N, NonMagnetic, W>],
+pub(crate) fn special_sets<
+    const N: usize,
+    W: TranslationPart<N>,
+    L: Law<Element = SymOp<N, NonMagnetic, W>>,
+>(
+    group: &Group<L>,
     lattice: &TranslationLattice<N>,
 ) -> Result<Vec<(FixedSet<N>, usize)>> {
+    let ops = group.elements();
     let order: Vec<usize> = (0..ops.len()).collect();
-    let orbits = special_orbits(ops, lattice, &order)?;
+    let orbits = special_orbits(group, lattice, &order)?;
     let mut out = Vec::new();
     for orbit in orbits {
         // The site groups of an orbit are conjugate, of one order.
