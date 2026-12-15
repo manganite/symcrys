@@ -269,8 +269,18 @@ pub(super) fn projection<const N: usize>(
     let perms = spec.intrinsic().permutations(spec.rank());
     #[allow(clippy::cast_precision_loss)]
     let order = ops.len() as f64;
+    // The rows of the entries other than zero in each column of each matrix. A product with a
+    // factor zero is ±0, and adding ±0 leaves a sum unchanged that starts at +0 and is never −0:
+    // only the outputs whose factors are all other than zero are visited, each sum taking the
+    // same terms in the same order as over every output.
+    let support: Vec<[Vec<usize>; N]> = ops
+        .iter()
+        .map(|(m, _)| std::array::from_fn(|j| (0..N).filter(|&o| m[(o, j)] != 0.0).collect()))
+        .collect();
     let mut columns: Vec<(usize, Vec<f64>)> = Vec::new();
     let mut trace = 0.0;
+    let mut sums = vec![0.0; dim];
+    let mut reached: Vec<usize> = Vec::new();
     for seed in 0..dim {
         let Some(members) = orbit::<N>(seed, rank, &perms) else {
             continue;
@@ -281,18 +291,28 @@ pub(super) fn projection<const N: usize>(
         // The products, the sums over the orbit and over the operations, and the divisions in
         // this order are those the rounding term of `form_pivot_threshold` counts.
         let mut averaged = vec![0.0; dim];
-        for (m, sign) in ops {
-            for (out, o) in d.iter().enumerate() {
-                let mut acc = 0.0;
-                for &(flat, s) in &members {
-                    let i = &d[flat];
-                    let mut p = s;
-                    for r in 0..rank {
-                        p *= m[(o[r], i[r])];
+        for ((m, sign), support) in ops.iter().zip(&support) {
+            for &(flat, s) in &members {
+                let i = &d[flat];
+                // Each output o with m[o_r, i_r] other than zero at every place r, its product
+                // s·m[o₁, i₁]·…·m[oₙ, iₙ] in the order of the places.
+                let mut stack: Vec<(usize, usize, f64)> = vec![(0, 0, s)];
+                while let Some((r, out, p)) = stack.pop() {
+                    if r == rank {
+                        if !reached.contains(&out) {
+                            reached.push(out);
+                        }
+                        sums[out] += p;
+                        continue;
                     }
-                    acc += p;
+                    for &o in &support[i[r]] {
+                        stack.push((r + 1, out * N + o, p * m[(o, i[r])]));
+                    }
                 }
-                averaged[out] += sign * acc;
+            }
+            for out in reached.drain(..) {
+                averaged[out] += sign * sums[out];
+                sums[out] = 0.0;
             }
         }
         #[allow(clippy::cast_precision_loss)]
