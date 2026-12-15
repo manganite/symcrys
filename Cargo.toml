@@ -1,7 +1,5 @@
+# The bindings join the workspace as members under `crates/` (GUIDE.md §1).
 [workspace]
-members = ["crates/symcrys-next"]
-# Plain `cargo test`, `cargo clippy` and `cargo bench` at the root cover every crate.
-default-members = [".", "crates/symcrys-next"]
 
 [workspace.package]
 edition = "2024"
@@ -32,7 +30,7 @@ edition.workspace = true
 rust-version.workspace = true
 authors = ["Thomas Lottermoser <6277652+manganite@users.noreply.github.com>"]
 license.workspace = true
-description = "Crystallographic symmetry calculations: point groups (crystallographic and magnetic), plane groups, and property tensors."
+description = "Crystallographic symmetry following the International Tables: point groups (crystallographic and magnetic), line, frieze and plane groups, Wyckoff positions, crystal forms and property tensors."
 repository.workspace = true
 keywords = ["crystallography", "symmetry", "point-groups", "magnetic", "tensors"]
 categories = ["science", "mathematics"]
@@ -47,19 +45,21 @@ exclude = [
 
 [features]
 default = []
+# `Serialize` and `Deserialize` for the public value types.
 serde = ["dep:serde"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"], optional = true }
 
 [dev-dependencies]
+proptest.workspace = true
 serde_json.workspace = true
 
 [lints]
 workspace = true
 
 [[bench]]
-name = "catalogue"
+name = "timings"
 harness = false
 
 # The tests build with the optimisations of level 1, which run them several times faster; overflow

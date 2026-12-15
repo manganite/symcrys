@@ -1,188 +1,294 @@
-//! Numeric tolerances and bounds, centralized in one place.
+//! Tolerances of comparisons and the numeric bounds of the crate, in one place.
 //!
-//! Each tolerance gates a different quantity with its own metric and upper bound.
+//! Every function that compares numbers of a caller takes a [`Tolerance`] of the kind of object it
+//! compares: two numbers count as equal when they differ by less than the tolerance, in the metric
+//! of that kind. A tolerance is finite, above 0 and below the bound of its kind, beyond which it
+//! says nothing; its default is [`EPSILON`](crate::EPSILON). The tolerance type, its kinds and the
+//! default are at the root of the crate; this module holds the bounds a caller meets in a result
+//! or an error.
+//! Each bound states its kind: derived from the mathematics or from the representation of numbers,
+//! a convention of the crate, or a threshold of a floating-point algorithm (`docs/conventions.md`,
+//! "Bounds").
 
-use crate::error::{ErrorKind, Result, SymcrysError};
+use crate::math::fraction::binary;
+use crate::math::wide::BigInt;
 
-/// Default tolerance for functions that compare caller-supplied numbers (operations, directions,
-/// points, and metrics): two values closer than this count as equal in the metric of their kind.
-pub const EPSILON: f64 = 1e-5;
+pub(crate) mod kinds;
 
-/// Snap threshold during group closure: entries within this of an exact value are snapped so
-/// rounding errors cannot accumulate over repeated products.
-pub const SNAP_EPSILON: f64 = 1e-9;
+pub(crate) use kinds::{Directions, IndexSymmetry, Metric, Operations, Points, Tolerance};
 
-/// Kind of quantity gated by a caller-supplied tolerance, determining its strict upper bound.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub enum ToleranceKind {
-    /// Per-entry deviation of Cartesian matrices and orthogonality (`R^T R - I`); bound `0.1`.
-    Operations,
-    /// Euclidean distance between unit direction vectors; bound `1.0`.
-    Directions,
-    /// Per-coordinate deviation modulo the lattice in the plane; bound `0.5`.
-    Points,
-    /// Per-entry deviation of the induced Cartesian orthogonality defect `R^T R - I`
-    /// (`R = B W B^{-1}`); bound `1.0`.
-    Metric,
-}
+/// A number of a caller within this of a fraction with a denominator of at most
+/// [`EXACT_DENOMINATOR`] is that fraction written to rounding, whatever the tolerance: 0.333333333
+/// is 1/3. A convention of the crate (`docs/conventions.md`, "Fractions written to rounding"):
+/// twice the rounding of a fraction written to nine decimals, so that such a fraction is read as
+/// itself, and far above the rounding of one computed in binary64.
+pub const EXACT_FRACTION_EPSILON: f64 = 1e-9;
 
-impl ToleranceKind {
-    /// Strict upper bound `b` such that any valid tolerance satisfies `0.0 < t < b`.
-    #[must_use]
-    pub const fn upper_bound(self) -> f64 {
-        match self {
-            Self::Operations => 0.1,
-            Self::Directions | Self::Metric => 1.0,
-            Self::Points => 0.5,
+/// The largest denominator of a fraction written to rounding ([`EXACT_FRACTION_EPSILON`]). A
+/// convention of the crate (`docs/conventions.md`, "Fractions written to rounding"): every
+/// decimal fraction of three places has such a denominator (0.375 is 3/8), and a number that is
+/// no such fraction lies within [`EXACT_FRACTION_EPSILON`] of one with a chance of about 6·10⁻⁴,
+/// as about 3·1000²/π² of them lie in an interval of length 1, each with a window of 2·10⁻⁹.
+pub const EXACT_DENOMINATOR: i64 = 1000;
+
+/// 2⁶³, the magnitude of a number that no numerator or denominator of a [`Rational`] reaches: a
+/// number at least this large has no fraction. Derived from the representation of a
+/// [`Rational`], whose numerator and denominator lie below 2⁶³ in magnitude.
+///
+/// [`Rational`]: crate::math::Rational
+pub(crate) const FRACTION_BOUND: f64 = 9_223_372_036_854_775_808.0;
+
+/// The largest denominator of a fraction read within a tolerance, whatever the tolerance: 2⁶², the
+/// largest power of two below [`FRACTION_BOUND`]. Derived from the representation of a
+/// [`Rational`](crate::math::Rational).
+pub(crate) const DENOMINATOR_CAP: i64 = 1 << 62;
+
+/// The number of partial quotients of a continued fraction past which its denominator exceeds
+/// 2⁶³: with n quotients after the first the denominator is at least the Fibonacci number
+/// F(n + 1), above 2⁶³ from n = 92 on; one more leaves a margin. Derived from the representation
+/// of a [`Rational`](crate::math::Rational); the Fibonacci numbers are checked by a test.
+pub(crate) const CONTINUED_FRACTION_QUOTIENTS: usize = 93;
+
+/// The slack of the test q³ · tolerance ≤ 1 + this, decided exactly on the binary values, that
+/// decides the largest denominator q of a fraction read within a tolerance, so that a tolerance
+/// written as 1/q³ (10⁻⁹ for q = 1000) allows q although its binary value is a little above. A
+/// threshold derived from binary64: a decimal number read into an `f64` changes by at most
+/// u = 2⁻⁵³ relative, and q³ is exact, so that a slack of u suffices; 8u leaves a margin.
+pub(crate) const DENOMINATOR_BOUND_SLACK: f64 = 4.0 * f64::EPSILON;
+
+/// The largest denominator of an entry of a change of basis P read from floating point within
+/// `tolerance` that is no fraction written to rounding: the largest q with
+/// q³ · `tolerance` ≤ 1 + [`DENOMINATOR_BOUND_SLACK`], decided exactly on the binary values of the
+/// tolerance and the bound, at most [`DENOMINATOR_CAP`]. A convention of the crate
+/// (`docs/conventions.md`, "Changes of coordinates"): a number without a fraction (cos 30°) meets
+/// one of the about 3Q²/π² fractions of a unit interval with a denominator of at most Q within the
+/// tolerance with a chance of about (6/π²) · Q² · tolerance, and with Q = tolerance^(−1/3) that
+/// chance is proportional to tolerance^(1/3), about 1.3 % at 10⁻⁵ (Q = 46).
+pub(crate) fn largest_denominator(tolerance: f64) -> i64 {
+    let (tm, te) = binary(tolerance);
+    let (bm, be) = binary(1.0 + DENOMINATOR_BOUND_SLACK);
+    // q³ · tm · 2^te ≤ bm · 2^be, both sides scaled to integers by the smaller exponent.
+    let low = te.min(be);
+    let shift = |e: i32| u32::try_from(e - low).expect("the difference of two exponents");
+    let bound = BigInt::from_i64(bm).shl(shift(be));
+    let allows = |q: i64| {
+        let q = BigInt::from_i64(q);
+        let left = q.mul(&q).mul(&q).mul(&BigInt::from_i64(tm)).shl(shift(te));
+        left <= bound
+    };
+    // The predicate is monotonic in q.
+    let (mut lo, mut hi) = (1_i64, DENOMINATOR_CAP);
+    if allows(hi) {
+        return hi;
+    }
+    while hi - lo > 1 {
+        let mid = lo + (hi - lo) / 2;
+        if allows(mid) {
+            lo = mid;
+        } else {
+            hi = mid;
         }
     }
+    lo
 }
 
-/// Options for functions that compare caller-supplied floating-point numbers.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct ToleranceOptions {
-    /// Two numbers closer than this count as equal; defaults to [`EPSILON`] (`1e-5`).
-    pub tolerance: Option<f64>,
+/// A cell is degenerate where V/(abc), in the plane the area over ab, sin γ, is at most this,
+/// whether it is given by its parameters or by a basis: one criterion, independent of the unit of
+/// the entries and of the lengths of the edges relative to each other. A convention of the crate
+/// (`docs/conventions.md`, "Tolerances").
+pub const FLAT_CELL_RATIO: f64 = 1e-6;
+
+/// The square of [`FLAT_CELL_RATIO`], the bound of the radicand
+/// 1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ = (V/(abc))² of a cell. Derived.
+pub(crate) const FLAT_CELL_RADICAND: f64 = FLAT_CELL_RATIO * FLAT_CELL_RATIO;
+
+/// The largest order of a group of operations given by a caller, Cartesian or modulo the
+/// translations of its lattice: the icosahedral point groups with time reversal have 240
+/// elements, a space group 192 at most modulo ℤ³. A convention of the crate
+/// (`docs/conventions.md`, "Bounds").
+pub const CALLER_GROUP_ORDER: usize = 240;
+
+/// Half of √2/3, which bounds from below the distance per entry of two operations of one time
+/// reversal of a group whose rotations have order at most 6, every crystallographic group and the
+/// icosahedral groups: a matrix within this of an element of such a group is within it of no other
+/// of its time reversal, and the bound of a [`Tolerance`] of [`Operations`]. Derived: for
+/// orthogonal A ≠ B of the group, ‖A − B‖ = ‖1 − C‖ in the Frobenius norm with C = A⁻¹B, and
+/// ‖1 − C‖² = 2(N − tr C) is at least 2 for a rotation by 60° or more and at least 4 for an
+/// improper C; an N × N matrix has an entry of at least its Frobenius norm over N, √2/3 for
+/// N = 3 (√2/2 for N = 2, 2 for N = 1).
+pub const HALF_LEAST_DISTANCE: f64 = std::f64::consts::SQRT_2 / 6.0;
+
+/// The averaging that makes a caller's group of `order` elements of dimension `dimension` exact,
+/// and the square root of its metric (with `order` 1), have settled when no entry changes by this
+/// or more in a pass. A threshold of a floating-point algorithm scaled by the rounding of one
+/// pass: an entry of a mean of `order` products of matrices near orthogonal ones, each a sum of
+/// `dimension` terms, with the inverses by cofactors, is computed to about
+/// (order + dimension)·dimension units u = 2⁻⁵³, and the threshold is twice that. No bound of the
+/// change at the fixed point is derived (the averaging does not contract a perturbation by
+/// conjugation), so that a test measures its margin over every group of the catalogue and the
+/// icosahedral group with time reversal in random orientations: each settles in a few passes,
+/// far below [`IDEAL_PASSES`].
+#[allow(clippy::cast_precision_loss)]
+pub(crate) fn ideal_settled(order: usize, dimension: usize) -> f64 {
+    2.0 * ((order + dimension) * dimension) as f64 * (f64::EPSILON / 2.0)
 }
 
-impl ToleranceOptions {
-    /// Creates default tolerance options (using [`EPSILON`]).
-    #[must_use]
-    pub const fn new() -> Self {
-        Self { tolerance: None }
-    }
+/// The largest number of passes of the averaging and of the square root of its metric. A
+/// threshold of the crate (`docs/conventions.md`, "Bounds"), whose margin over every group of the
+/// catalogue in random orientations a test measures.
+pub const IDEAL_PASSES: usize = 50;
 
-    /// Sets an explicit tolerance value.
-    #[must_use]
-    pub const fn with_tolerance(mut self, tolerance: f64) -> Self {
-        self.tolerance = Some(tolerance);
-        self
-    }
-
-    /// Validates and resolves the tolerance for `kind`, returning [`EPSILON`] when unset.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`ErrorKind::InvalidTolerance`] if the value is non-finite, `<= 0.0`, or
-    /// `>= kind.upper_bound()`.
-    pub fn resolve(self, kind: ToleranceKind) -> Result<f64> {
-        check_tolerance(self.tolerance, kind)
-    }
-}
-
-/// Validates an optional caller-supplied tolerance for `kind`, defaulting to [`EPSILON`].
-///
-/// # Errors
-///
-/// Returns [`ErrorKind::InvalidTolerance`] if the value is non-finite, `<= 0.0`, or
-/// `>= kind.upper_bound()`.
-pub fn check_tolerance(tolerance: Option<f64>, kind: ToleranceKind) -> Result<f64> {
-    let t = tolerance.unwrap_or(EPSILON);
-    let bound = kind.upper_bound();
-    if t.is_finite() && t > 0.0 && t < bound {
-        Ok(t)
-    } else {
-        Err(SymcrysError::new(
-            ErrorKind::InvalidTolerance,
-            format!("The tolerance must be a finite number above 0 and below {bound}, not {t}"),
-        ))
-    }
-}
-
-// --- Internal tolerances and bounds (wired incrementally across milestones) ---
-
-#[allow(dead_code)]
-pub(crate) const PRODUCT_MATCH: f64 = 0.25;
-#[allow(dead_code)]
-pub(crate) const IDEAL_SETTLED: f64 = 1e-15;
-#[allow(dead_code)]
-pub(crate) const IDEAL_UNSETTLED: f64 = 1e-12;
-#[allow(dead_code)]
-pub(crate) const IDEAL_PASSES: usize = 50;
-#[allow(dead_code)]
+/// An entry of a group made exact within this of 0, ±1/2, ±√2/2, ±√3/2 or ±1 is set to it, so
+/// that exact input stays exact. A threshold of the crate (`docs/conventions.md`, "Bounds"),
+/// whose margin over the exact groups of the catalogue in random orientations a test measures;
+/// it stays small, as an entry of a group made exact from rounded input may lie that far from
+/// such a value by right, and setting it would cost orthogonality.
 pub(crate) const IDEAL_SNAP: f64 = 1e-12;
-#[allow(dead_code)]
-pub(crate) const IDEAL_RESIDUAL: f64 = 1e-9;
-#[allow(dead_code)]
-pub(crate) const MAX_PIVOT_THRESHOLD: f64 = 1e-2;
-#[allow(dead_code)]
-pub(crate) const ROUNDING_EPSILON: f64 = 1e-9;
-#[allow(dead_code)]
-pub(crate) const EXACT_DENOMINATOR: i64 = 1000;
-#[allow(dead_code)]
-pub(crate) const EXACT_FRACTION_EPSILON: f64 = 1e-9;
-#[allow(dead_code)]
-pub(crate) const DENOMINATOR_BOUND_SLACK: f64 = 4.0 * f64::EPSILON;
-#[allow(dead_code)]
-pub(crate) const DENOMINATOR_START_MARGIN: f64 = 1e-12;
-#[allow(dead_code)]
-pub(crate) const BOUNDARY_EPSILON: f64 = 1e-12;
-#[allow(dead_code)]
-pub(crate) const REDUCED_SLACK: f64 = 1e-9;
-#[allow(dead_code)]
-pub(crate) const JACOBI_SETTLED: f64 = 1e-30;
-#[allow(dead_code)]
-pub(crate) const SINGULAR_RATIO: f64 = 1e-9;
-#[allow(dead_code)]
-pub(crate) const FLAT_CELL_RATIO: f64 = 1e-6;
-#[allow(dead_code)]
-pub(crate) const FLAT_CELL_RADICAND: f64 = 1e-12;
-#[allow(dead_code)]
-pub(crate) const AXIS_EPSILON: f64 = 1e-6;
-#[allow(dead_code)]
-pub(crate) const PIVOT_EPSILON: f64 = 1e-7;
-#[allow(dead_code)]
-pub(crate) const ELIMINATION_EPSILON: f64 = 1e-12;
-#[allow(dead_code)]
-pub(crate) const MAX_CLASS_ORDER: usize = 48;
-#[allow(dead_code)]
-pub(crate) const MAX_FRACTION_DEPTH: usize = 200;
-#[allow(dead_code)]
-pub(crate) const MAX_POINT_GROUP_ORDER: usize = 96;
-#[allow(dead_code)]
-pub(crate) const MAX_GROUP_ORDER: usize = 200;
+
+/// A group made exact must be orthogonal and closed under products to this per entry. A
+/// threshold of the crate (`docs/conventions.md`, "Bounds"), whose margin over every group of the
+/// catalogue in random orientations a test measures.
+pub const IDEAL_RESIDUAL: f64 = 1e-9;
+
+/// Two elements of a closure closer than this many times the tolerance, at most
+/// [`HALF_LEAST_DISTANCE`], are one operation collected twice with different errors. A
+/// convention of the crate (`docs/conventions.md`, "Bounds").
+pub const NEAR_COPIES_FACTOR: f64 = 10.0;
+
+/// Two matrices computed from a group exact to [`IDEAL_RESIDUAL`] by up to [`CALLER_GROUP_ORDER`]
+/// products each, which stand for the same element (a power and the identity, a product and an
+/// element, two projectors onto one fixed space), differ by less than this per entry; an entry of
+/// such a projector below it is zero, and the trace of an element lies within N times it of that
+/// of the exact operation, so that an element is described within it
+/// ([`CartesianGroup::describe_operations`](crate::CartesianGroup::describe_operations)). Derived:
+/// a product of two elements lies within the residual of an element per entry, so within N times
+/// it in the Frobenius norm, which a factor orthogonal to the residual keeps to second order; k
+/// products drift by at most k·N times the residual, two such matrices by twice that, here for k =
+/// [`CALLER_GROUP_ORDER`] and N = 3, the largest dimension, so that one bound serves every
+/// dimension and order.
+#[allow(clippy::cast_precision_loss)]
+pub const EXACT_GROUP_MATCH: f64 = 2.0 * (CALLER_GROUP_ORDER * 3) as f64 * IDEAL_RESIDUAL;
+
+/// A catalogue group turned onto a caller's group made exact matches it to this per entry, and
+/// axes of the two groups are parallel, or at the same angle, to this in their dot products. A
+/// threshold of the crate (`docs/conventions.md`, "Bounds"), whose margin over every group of the
+/// catalogue in random orientations a test measures.
+pub(crate) const ORIENTATION_MATCH: f64 = 1e-6;
+
+/// The Jacobi rotations of the operator norm stop when the off-diagonal entries of `MᵀM` above the
+/// diagonal sum to at most this times its diagonal. A threshold derived from binary64: a rotation
+/// rounds the entries it makes zero to about u = 2⁻⁵³ times the diagonal, so that a sum below u
+/// is not always reached (two equal eigenvalues, as of the difference of two rotations), and 2u
+/// is. By Weyl's inequality the largest eigenvalue then lies within √2 times the sum, at most
+/// 2√2·N·u of itself, as the largest eigenvalue is at least the diagonal over N: the norm, its
+/// square root, is right to √2·N·u relative, a few units in the last place.
+pub(crate) const JACOBI_SETTLED: f64 = f64::EPSILON;
+
+/// The largest number of sweeps of the Jacobi rotations. A threshold of the crate
+/// (`docs/conventions.md`, "Bounds"), whose margin a test measures.
+pub(crate) const JACOBI_SWEEPS: usize = 50;
+
+/// A bound of the difference per entry of a Cartesian operation of the catalogue from the exact
+/// one: u = 2⁻⁵³, as each entry, of magnitude at most 1, is the correctly rounded value of the
+/// exact one in ℚ(√3), within u·|x|. Derived from binary64.
+pub(crate) const ROUNDED_ENTRY: f64 = f64::EPSILON / 2.0;
+
+/// The passes of Gram–Schmidt that project a component of a tensor form out of the span of the
+/// pivots before it: one, and one reorthogonalisation, both always run. For the projection
+/// orthogonal to one vector, "twice is enough" is W. Kahan's algorithm with its lemma, which runs
+/// the second pass only where the first one cancels (B. N. Parlett, _The Symmetric Eigenvalue
+/// Problem_ (1998), § 6.9, pp. 115–116); its extension to several nearly orthonormal vectors is
+/// cited there (p. 118). Derived from binary64: one pass leaves the remainder orthogonal to the
+/// span only up to its rounding relative to the norm of the column, which cancellation makes large
+/// where the remainder is small; the second pass removes that part. What it leaves is orthogonal to
+/// working precision where the pivots are independent by far more than k·u (k the number of
+/// components), so that a third pass would change the remainder by rounding only; that holds, as
+/// [`form_pivot_threshold`] accepts a pivot only where its remainder exceeds 2·k·G·u, G =
+/// [`CALLER_GROUP_ORDER`]. [`form_pivot_threshold`] bounds the error of the passes, each one by
+/// itself.
+pub(crate) const FIT_PASSES: usize = 2;
+
+/// The threshold of the remainders of a tensor form of rank `rank` in `dimension` dimensions
+/// under operations each within `deviation` per entry of an exact group of at most
+/// [`CALLER_GROUP_ORDER`] elements: a component whose remainder lies above it is a pivot
+/// (`docs/conventions.md`, "Tensors"). The remainder of a component is |P·ρ|/|ρ| for the
+/// projection P onto the invariant tensors and the relation ρ that expresses the component by the
+/// pivots before it, fitted by least squares; it is 0 where the component depends on them, and an
+/// error E of P moves it by at most |E| to first order. Derived; the threshold bounds |E| in the
+/// operator norm on the k ≤ Nⁿ components and the error of the fit, for n = `rank`,
+/// N = `dimension`, u = 2⁻⁵³ and Δ = N·`deviation`, which bounds the operator norm of the
+/// deviation of an operation (`deviation` is, for a caller's group, how far the exact group the
+/// caller means may lie from the group made exact, `tensor::form::caller_deviation`):
+///
+/// - the deviation moves Rⁿ by at most (1 + Δ)ⁿ − 1 ≤ n·Δ·(1 + Δ)ⁿ⁻¹, and so the projection,
+///   their mean composed with the projection onto the index symmetry;
+/// - an entry of the projection is a mean over at most [`CALLER_GROUP_ORDER`] = G operations of a
+///   sum over an orbit of at most n! components of a product of n entries, divided by the size of
+///   the orbit, so within 2·(n + n! + G + 3)·u·(1 + Δ)ⁿ of its value, and k times that bounds the
+///   operator norm of the error of the k × k matrix;
+/// - the fit, Gram–Schmidt in p = [`FIT_PASSES`] passes over at most k columns of length k, of
+///   norm at most (1 + Δ)ⁿ, each projection an inner product of k terms and a subtraction, adds
+///   at most k·(k + 2)·u·(1 + Δ)ⁿ per pass, p·k·(k + 2)·u·(1 + Δ)ⁿ in all, while the pivots
+///   before a component are independent by far more than k·u (the passes keep the basis
+///   orthogonal to working precision only then).
+///
+/// The sum of the three is the threshold. A test measures its margins over every point group of
+/// the catalogue and in random orientations.
+#[allow(clippy::cast_precision_loss)]
+pub(crate) fn form_pivot_threshold(deviation: f64, rank: usize, dimension: usize) -> f64 {
+    let operator = dimension as f64 * deviation;
+    let growth = |power: usize| (0..power).fold(1.0, |g, _| g * (1.0 + operator));
+    let components = (0..rank).fold(1_usize, |k, _| k * dimension);
+    let orbit = (1..=rank).product::<usize>();
+    let perturbation = rank as f64 * operator * growth(rank.saturating_sub(1));
+    let projection = 2 * (rank + orbit + CALLER_GROUP_ORDER + 3);
+    let fit = FIT_PASSES * (components + 2);
+    let rounding = growth(rank) * (components * (projection + fit)) as f64 * ROUNDED_ENTRY;
+    perturbation + rounding
+}
+
+/// An entry of a tensor form of the catalogue within this of a multiple of 1/[`FORM_DENOMINATOR`]
+/// is set to it, so that the forms of the point groups in their settings come out exact; the forms
+/// of a caller's group keep their entries as computed. A convention of the crate
+/// (`docs/conventions.md`, "Tensors"), whose margin over the forms of the catalogue a test
+/// measures: their entries come within about 10⁻¹⁵ of such a multiple before they are set.
+pub(crate) const FORM_SNAP: f64 = 1e-9;
+
+/// The denominator of the entries of the tensor forms of the point groups in their settings:
+/// they are 0, ±1/3, ±1/2, ±1 and ±2, and 6 is the least common multiple of their denominators.
+/// Derived from the catalogue, against which a test checks it.
+pub(crate) const FORM_DENOMINATOR: f64 = 6.0;
+
+/// The largest order of a crystal class: `m-3m` has 48 operations. Derived from the catalogue,
+/// against which a test checks it, as the orders of every family below.
+pub(crate) const CRYSTAL_CLASS_ORDER: usize = 48;
+
+/// The largest order of a magnetic point group: the grey group `m-3m1'` has 96 operations.
+pub(crate) const MAGNETIC_POINT_GROUP_ORDER: usize = 96;
+
+/// The largest order of a plane point group: `6mm` has 12 operations.
+pub(crate) const PLANE_POINT_GROUP_ORDER: usize = 12;
+
+/// The largest number of operations of a plane group modulo the integer translations: `p6mm` has
+/// 12, `c2mm` 8 with its centred copies.
+pub(crate) const PLANE_GROUP_ORDER: usize = 12;
+
+/// The largest order of a point group of one dimension: `m` has 2 operations.
+pub(crate) const LINE_POINT_GROUP_ORDER: usize = 2;
+
+/// The largest number of operations of a line group modulo the integer translations: `pm` has 2.
+pub(crate) const LINE_GROUP_ORDER: usize = 2;
+
+/// The largest number of operations of a frieze group modulo its lattice translations ℤa: `p2mm`
+/// and `p2mg` have 4.
+pub(crate) const FRIEZE_GROUP_ORDER: usize = 4;
+
+/// The most symmetry elements a box may meet, of every kind together, so that one call takes
+/// bounded memory and time. A convention of the crate (`docs/conventions.md`, "Bounds"): a list
+/// of 10⁶ elements, about 400 × 400 cells of `p6mm`, takes about 0.2 GB in the plane and 0.3 GB in
+/// space and some seconds to compute; a box that meets more is refused before its elements are
+/// listed.
+pub const SYMMETRY_ELEMENTS: usize = 1_000_000;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn default_tolerance_is_epsilon() {
-        assert_eq!(
-            check_tolerance(None, ToleranceKind::Operations),
-            Ok(EPSILON)
-        );
-        assert_eq!(
-            ToleranceOptions::new().resolve(ToleranceKind::Directions),
-            Ok(EPSILON)
-        );
-    }
-
-    #[test]
-    fn accepts_valid_tolerance_below_bound() {
-        let opts = ToleranceOptions::new().with_tolerance(0.05);
-        assert_eq!(opts.resolve(ToleranceKind::Operations), Ok(0.05));
-        assert_eq!(check_tolerance(Some(0.99), ToleranceKind::Metric), Ok(0.99));
-    }
-
-    #[test]
-    fn refuses_non_positive_non_finite_or_out_of_bounds_tolerances() {
-        for bad in [
-            0.0,
-            -1e-6,
-            f64::NAN,
-            f64::INFINITY,
-            f64::NEG_INFINITY,
-            0.1,
-            0.2,
-        ] {
-            let err = check_tolerance(Some(bad), ToleranceKind::Operations).unwrap_err();
-            assert_eq!(err.kind(), ErrorKind::InvalidTolerance);
-        }
-        assert!(check_tolerance(Some(0.5), ToleranceKind::Points).is_err());
-        assert!(check_tolerance(Some(1.0), ToleranceKind::Directions).is_err());
-        assert!(check_tolerance(Some(1.0), ToleranceKind::Metric).is_err());
-    }
-}
+mod tests;

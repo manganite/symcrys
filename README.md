@@ -1,8 +1,11 @@
 # symcrys (Rust)
 
-Crystallographic symmetry in Rust: the 32 crystal classes, the 122 magnetic point groups, the 17
-plane groups and 10 plane point groups, and the forms of property tensors of rank 0 to 4, following
-the _International Tables for Crystallography_ (ITC). The domain is that of
+Crystallographic symmetry in Rust, following the _International Tables for Crystallography_ (ITC),
+on one exact core for every family of groups: the 32 crystal classes and the 122 magnetic point
+groups, the 10 plane point groups and the 17 plane groups, the 7 frieze groups, and the 2 point
+groups and 2 space groups of one dimension. Each group has its settings, operations and symbols;
+the crate computes Wyckoff positions, site symmetry and orbits, symmetry elements, crystal forms,
+changes of coordinates and the forms of property tensors. The domain is that of
 [symcrys](https://github.com/manganite/symcrys); the crate has no required runtime dependencies
 (`serde` behind the feature `serde`).
 
@@ -15,16 +18,15 @@ symcrys = { git = "https://github.com/manganite/symcrys_rust" }
 ```
 
 ```rust
-use symcrys::{PointGroupKey, SymcrysError, TensorPropertyName, allows_property, point_group, tensor_form};
+use symcrys::Uvw;
+use symcrys::crystal_classes::CrystalClass;
 
-fn main() -> Result<(), SymcrysError> {
-    let key: PointGroupKey = "-43m".parse()?;
-    assert_eq!(point_group(key).order, 24);
-    assert!(allows_property(key, TensorPropertyName::Piezoelectric));
-
-    // Piezoelectric tensor of -43m: one independent component, d14 = d25 = d36.
-    let form = tensor_form(key, TensorPropertyName::Piezoelectric)?;
-    assert_eq!(form.parameters.len(), 1);
+fn main() -> Result<(), symcrys::Error> {
+    let class: CrystalClass = "m-3m".parse()?;
+    assert_eq!(class.order(), 48);
+    let setting = class.default_setting();
+    let site = setting.site_symmetry(Uvw([1, 1, 0]))?;
+    assert_eq!(site.multiplicity, 12);
     Ok(())
 }
 ```
@@ -43,9 +45,8 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features   # do
 cargo package --locked -p symcrys          # package: the published crate builds alone
                                            #   (add --allow-dirty on uncommitted changes)
 cargo +<rust-version> test --workspace --all-features --locked       # msrv
-cargo bench -p symcrys-next                # timings of the heavy calls of the new implementation,
-                                           #   each case in a fresh process; not a gate
-cargo bench -p symcrys                     # timings of the current crate (benches/), not a gate
+cargo bench                                # timings of the heavy calls (benches/), each case in
+                                           #   a fresh process; not a gate
 ```
 
 The rules for code and documentation: [`GUIDE.md`](GUIDE.md); the working process for

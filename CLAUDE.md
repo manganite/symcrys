@@ -28,13 +28,12 @@ document disagrees on process, this file wins.
 
 | Path                           | What                                                                                          |
 | ------------------------------ | --------------------------------------------------------------------------------------------- |
-| `src/`                         | the crate `symcrys`: `lib.rs` (crystal classes), `magnetic.rs`, `plane/`, the domain modules  |
+| `src/`                         | the crate `symcrys`: the generic layers, private, and one public module per family (`GUIDE.md` §5) |
 | `tests/`                       | integration tests; `tests/pins/` the pins and fixtures of symcrys, with `SOURCE.md`           |
-| `benches/`                     | dependency-free benchmarks of the current crate (`cargo bench -p symcrys`)                    |
-| `crates/symcrys-next/`         | the new implementation, built beside the current crate until it replaces it; its `benches/` time its heavy calls (`cargo bench -p symcrys-next`) |
+| `benches/`                     | dependency-free benchmarks of the heavy calls, each case in a fresh process (`cargo bench`)   |
 | `references/`                  | print transcriptions, made here or copied from symcrys, read by the tests                     |
 | `docs/conventions.md`          | the conventions of the crate with their print anchors                                         |
-| `crates/`                      | workspace members: `symcrys-next`, and the bindings (`symcrys-py`, `symcrys-wasm`) once they exist |
+| `crates/`                      | workspace members: the bindings (`symcrys-py`, `symcrys-wasm`) once they exist                |
 
 ## Where things go
 
@@ -48,7 +47,7 @@ document disagrees on process, this file wins.
 | Open work, ideas, questions; reasons and history of decisions                | GitHub issues and pull requests                                  |
 | Conventions (frames, settings, symbols, tolerances) with their print anchors | `docs/conventions.md`                                            |
 | Differences in computed results from symcrys                                 | `tests/pins/DEVIATIONS.md`                                       |
-| The plan of the work, its phases and checkpoints                             | the epic on GitHub that `GUIDE.md` §10 is built by                |
+| The plan of the work, its phases and checkpoints                             | the epic on GitHub that `GUIDE.md` §4 is built by                |
 | The symcrys version of `references/` and `tests/pins/`                       | `tests/pins/SOURCE.md`                                           |
 | What a function or type does                                                 | its rustdoc comment in `src/`                                    |
 | Agents that read only `AGENTS.md`                                            | `AGENTS.md`, a pointer to this file and `GUIDE.md`               |
@@ -80,7 +79,7 @@ request. There is no folder of decision records: reasons live in issues and pull
 ## Staying on the plan
 
 The work follows a plan: an epic on GitHub with phases, each with its items and the criteria by
-which it is accepted, built on the systematics of `GUIDE.md` §10.
+which it is accepted, built on the systematics of `GUIDE.md` §4.
 
 - **One pull request, one item of the plan.** The pull request names the item and its criteria.
   It does not widen its scope: a question of detail that the plan and the rules answer is decided
@@ -90,10 +89,10 @@ which it is accepted, built on the systematics of `GUIDE.md` §10.
   maintainer with the options and a recommendation; work on the item resumes with the answer.
   Items that do not depend on the question go on.
 - **The goal before the details.** The independent review (below) checks first that the change
-  keeps the systematics and the invariants of `GUIDE.md` §10 (one core generic in the dimension,
+  keeps the systematics and the invariants of `GUIDE.md` §4 (one core generic in the dimension,
   point groups first, linear and affine questions apart, no duplicates, nothing because symcrys
   does it so), then its correctness in detail. A difference from symcrys alone is no finding.
-- **Architecture tests** (`tests/architecture.rs`, `GUIDE.md` §10) run in the gate `test` once they
+- **Architecture tests** (`tests/architecture.rs`, `GUIDE.md` §4) run in the gate `test` once they
   exist (item 0.1 of the plan). A permanent entry of their allowlist is added only with the
   maintainer's consent, with its mathematical reason. The temporary entries hold the lines of the
   first allowlist and of its one widening by what the checkpoint at the end of phase 0 found (item
@@ -119,8 +118,8 @@ which it is accepted, built on the systematics of `GUIDE.md` §10.
   allowlist, justifications by symcrys) go to the epic. The next phase begins on the maintainer's
   OK.
 - **The figures are counted by one method**, so that checkpoints compare: the ignored test
-  `the_figures_of_a_checkpoint` of `tests/architecture.rs` (`cargo test -p symcrys-next --test
-  architecture -- --ignored --nocapture`, on a clean checkout of the commit the epic names) counts
+  `the_figures_of_a_checkpoint` of `tests/architecture.rs` (`cargo test --test architecture --
+  --ignored --nocapture`, on a clean checkout of the commit the epic names) counts
   the entries and lines of the allowlist by kind, its temporary lines by item, the lines of
   library code, and the candidate lines of a fixed dimension outside the allowlist by its
   patterns. Audit 1 reports these beside the figures of the previous checkpoint, then classifies
@@ -139,7 +138,7 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
 - **Tests are named by what they check.** Names and comments in tests state the case and what holds
   for it, not where it came from ("what the review found", "before", "on 0.1.0"); a bare `(#N)` in
   a comment may name the issue. Once the mark of a test is removed, so is every note about it.
-- **A new public function** goes into the generic layer it belongs to (`GUIDE.md` §10), not into a
+- **A new public function** goes into the generic layer it belongs to (`GUIDE.md` §4), not into a
   family, unless its mathematics belongs to one family or dimension. It gets a test against print or
   an independent derivation calibrated against print, and an entry in `CHANGELOG.md`; the pins of
   symcrys are a regression test, not its oracle.
@@ -167,12 +166,12 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   workflow of its own, run on demand.
 - **Review by an independent agent** on every pull request, before it is merged or reported to the
   maintainer: an agent that does not know the work gets only repository, branch, purpose and the
-  item of the plan, and checks the diff first against the systematics of `GUIDE.md` §10 ("Staying on
+  item of the plan, and checks the diff first against the systematics of `GUIDE.md` §4 ("Staying on
   the plan"), then for errors, edge cases, contradictions with `GUIDE.md` and this file, and domain
   claims against code and sources. Findings are verified, then fixed or answered, and listed in the
   pull request under "Review".
-- **Merging.** A pull request that implements an item of the plan (except the switchover), or that
-  fixes a bug of `crates/symcrys-next` (its code, tests or benchmarks) recorded in an issue or adds
+- **Merging.** A pull request that implements an item of the plan, or that fixes a bug of the
+  crate (its code, tests or benchmarks) recorded in an issue or adds
   the marked test of such a bug, is merged by Claude once CI is green on a branch up to date with
   `main`, the architecture tests pass (once they exist) without a new permanent entry in their
   allowlist, and every finding of the independent review is fixed; Claude reports it to the
@@ -182,7 +181,7 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   lines as a decision recorded in the epic names them, is part of an item), when it adds or
   updates a dependency that the epic has not decided, or when it changes `GUIDE.md`,
   `docs/conventions.md` or this file beyond a decision recorded in the epic or the issue. Every
-  other pull request (the switchover, process, rules, releases, dependency updates) is
+  other pull request (process, rules, releases, dependency updates) is
   merged only on the maintainer's explicit OK.
 - Commits end with `Co-Authored-By: …`, in sessions with a link (claude.ai) also with
   `Claude-Session: …`. On the maintainer's computer commit and tag with

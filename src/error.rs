@@ -1,80 +1,1069 @@
-//! Error types for `symcrys`.
+//! The error of every fallible operation of the crate: one variant per kind of failure, with the
+//! data that describe it.
 
+use std::borrow::Cow;
 use std::fmt;
 
-/// Convenience result alias using [`SymcrysError`].
-pub type Result<T> = std::result::Result<T, SymcrysError>;
+use crate::math::Rational;
+use crate::tolerances::{
+    EXACT_DENOMINATOR, EXACT_FRACTION_EPSILON, EXACT_GROUP_MATCH, FLAT_CELL_RATIO,
+    HALF_LEAST_DISTANCE, IDEAL_PASSES, IDEAL_RESIDUAL, NEAR_COPIES_FACTOR,
+};
 
-/// Category of an input or domain error returned by `symcrys`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum ErrorKind {
-    /// A point-group, magnetic-group, or plane-group key could not be resolved or is ambiguous.
-    InvalidKey,
-    /// A setting index, symbol, or axis criterion is invalid for the group.
-    InvalidSetting,
-    /// A tolerance value is non-finite, non-positive, or at/above the kind's upper bound.
-    InvalidTolerance,
-    /// A matrix, basis, or cell violates geometric or algebraic requirements (e.g. singular, non-orthogonal, flat cell).
-    InvalidGeometry,
-    /// An operation, direction, point, or integer value violates domain constraints.
-    InvalidInput,
-    /// Time reversal was supplied to the crystallographic (non-magnetic) API.
-    TimeReversalNotAllowed,
-    /// An exact integer or rational computation exceeded safe bounds.
-    ArithmeticOverflow,
-}
+/// The result of a fallible operation of the crate.
+pub type Result<T> = std::result::Result<T, Error>;
 
-/// Error returned when a caller passes invalid input to `symcrys`.
+/// Why an operation was refused.
 ///
-/// Maps directly to `RangeError` in the TypeScript API and `SymcrysError` (`ValueError`) in the
-/// Python API.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SymcrysError {
-    kind: ErrorKind,
-    message: String,
+/// Each variant names what went wrong and carries the data a caller needs to react to it; the
+/// [`Display`](fmt::Display) form is a sentence for people. A variant with an `operation` names
+/// the public method the caller called, as its path, whatever that method calls inside; a method
+/// of [`SymOp`](crate::SymOp) defined for every operation is named `SymOp::…` also where it is
+/// called through [`PointOp`](crate::PointOp) or [`AffineOp`](crate::AffineOp).
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub enum Error {
+    /// An exact result, or a value on the way to it, does not fit the integers of the crate
+    /// (magnitude below 2⁶³).
+    Overflow {
+        /// The method the caller called, as its path (`Matrix::checked_mul`).
+        operation: &'static str,
+    },
+    /// A matrix without inverse where one is needed: its determinant is zero, or, for an integral
+    /// inverse, not `1` or `-1`; a degenerate basis, whose ratio of the determinant to the product
+    /// of the edge lengths is at most
+    /// [`FLAT_CELL_RATIO`](crate::tolerances::FLAT_CELL_RATIO).
+    Singular {
+        /// The method the caller called, as its path (`Matrix::inverse`).
+        operation: &'static str,
+    },
+    /// A number that is not finite (`inf` or `NaN`) where a finite one is needed.
+    NotFinite {
+        /// The method the caller called, as its path (`Lattice::new`).
+        operation: &'static str,
+    },
+    /// A floating-point result beyond the range of `f64`: above `f64::MAX` in magnitude, or a
+    /// non-zero value that would underflow to zero.
+    OutOfRange {
+        /// The method the caller called, as its path (`Lattice::metric`).
+        operation: &'static str,
+    },
+    /// The zero vector where a direction is needed.
+    ZeroVector {
+        /// The method the caller called, as its path (`Hkl::zone_axis`).
+        operation: &'static str,
+    },
+    /// Input outside the domain of an operation, for the reason given.
+    InvalidInput {
+        /// The method the caller called, as its path (`Hkil::new`).
+        operation: &'static str,
+        /// What is wrong with the input, and how to pass it.
+        reason: &'static str,
+    },
+    /// A linear part of an operation in the lattice basis whose determinant is not `1` or `-1`, so
+    /// that the operation maps no lattice onto itself.
+    NotUnimodular {
+        /// The determinant, exactly, in decimal digits (`"0"`, `"-9223372036854775808"`): the
+        /// determinant of a matrix of 64-bit entries can exceed every integer type of the crate.
+        determinant: String,
+    },
+    /// An entry of a change of basis P (and only of P) that is no fraction with a denominator of
+    /// at most `largest_denominator` within the tolerance: P is a change between lattice bases,
+    /// whose entries are fractions such as 1/2 and 1/3.
+    NotRational {
+        /// The entry as given.
+        entry: f64,
+        /// The tolerance of the call.
+        tolerance: f64,
+        /// The largest denominator the tolerance admits.
+        largest_denominator: i64,
+    },
+    /// An entry of a rational matrix that is not an integer where an integer matrix is asked for.
+    NotInteger {
+        /// The row of the entry, from 0.
+        row: usize,
+        /// The column of the entry, from 0.
+        column: usize,
+        /// The entry.
+        entry: Rational,
+    },
+    /// A change of coordinates with a shift of origin applied to a point operation, which acts
+    /// about the origin and is changed by a change of basis only.
+    NotChangeOfBasis,
+    /// A component of the origin shift of a change of coordinates given in floating point that is
+    /// no fraction written to rounding: a change is exact, and a shift computed from a structure
+    /// is subtracted from the points by the caller.
+    NotWrittenFraction {
+        /// The index of the component, from 0.
+        component: usize,
+        /// The component as given.
+        value: f64,
+    },
+    /// A tolerance that is not finite, not above 0 or not below the bound of its kind.
+    InvalidTolerance {
+        /// The tolerance as given.
+        value: f64,
+        /// The kind of compared object.
+        kind: &'static str,
+        /// The bound of the kind.
+        bound: f64,
+    },
+    /// A division by zero.
+    DivisionByZero {
+        /// The method the caller called, as its path (`Rational::checked_div`).
+        operation: &'static str,
+    },
+    /// Text that does not have the expected form.
+    Parse {
+        /// The text as given.
+        input: String,
+        /// What the text should have been.
+        expected: Cow<'static, str>,
+    },
+    /// A list of operations that is not a group, for the reason given.
+    NotAGroup(GroupDefect),
+    /// A group with more elements than the bound of its kind.
+    OrderExceeded {
+        /// The largest order allowed.
+        bound: usize,
+    },
+    /// A basis whose metric an operation of a group does not keep within the tolerance: it
+    /// contradicts the restrictions on the cell of the group.
+    MetricNotKept {
+        /// The 0-based index of the first such operation of the group.
+        index: usize,
+        /// The largest entry of `|RᵀR − 1|` for it, `R = B·W·B⁻¹`.
+        deviation: f64,
+    },
+    /// A box that meets more symmetry elements than the bound.
+    ElementsExceeded {
+        /// The number of symmetry elements the box meets; `u128::MAX` where it is that many or
+        /// more.
+        count: u128,
+        /// The largest number allowed.
+        bound: usize,
+    },
+    /// A symbol that names more than one group or setting, where one is needed.
+    Ambiguous {
+        /// The symbol as given.
+        input: String,
+        /// What it names: the keys of the groups, or the settings of one group.
+        candidates: Vec<String>,
+    },
+    /// A setting index that the group does not have.
+    UnknownSetting {
+        /// The 1-based index as given.
+        index: usize,
+        /// The number of settings of the group, numbered from 1.
+        count: usize,
+    },
+    /// A Cartesian matrix that is not orthogonal within the tolerance.
+    NotOrthogonal {
+        /// The 0-based position of the operation in the list; 0 for a single matrix.
+        index: usize,
+        /// The largest entry of `|MᵀM − 1|`.
+        deviation: f64,
+    },
+    /// A Cartesian matrix that is no crystallographic point operation within N times the
+    /// tolerance in N dimensions, and the counterpart in the group made exact of an operation of
+    /// a group ([`CartesianGroup::describe_operations`](crate::CartesianGroup::describe_operations))
+    /// within N times [`EXACT_GROUP_MATCH`](crate::tolerances::EXACT_GROUP_MATCH): no rotation by
+    /// 360°/n, n = 1, 2, 3, 4, 6, nor its product with a reflection.
+    NotCrystallographic {
+        /// The 0-based position of the operation in the list.
+        index: usize,
+        /// How far the trace lies from an integer, or the largest entry by which the matrix
+        /// differs from the operation it reads as.
+        deviation: f64,
+    },
+    /// A caller's Cartesian operation, or an element of the group the operations generate, whose
+    /// rotation part (the matrix where it is proper, its negation in odd dimension) has an order
+    /// other than 1, 2, 3, 4, 5 or 6: a Cartesian group is a crystallographic point group or an
+    /// icosahedral group, whose rotations have these orders (`docs/conventions.md`,
+    /// "Tolerances").
+    RotationOrder {
+        /// The 0-based position of the operation in the list; none for an element the operations
+        /// generate.
+        index: Option<usize>,
+        /// How far the trace of the rotation part lies from that of the nearest rotation of such
+        /// an order.
+        deviation: f64,
+    },
+    /// Cartesian operations that do not settle into a group within the tolerance, for the reason
+    /// given.
+    NoGroupWithin(ToleranceDefect),
+    /// A tolerance for directions below the deviation of the caller's operations from the group
+    /// made exact: below it the matrices cannot tell whether a direction lies on an element.
+    ToleranceBelowDeviation {
+        /// The tolerance passed.
+        tolerance: f64,
+        /// The largest operator distance ‖A − E‖₂ of an operation from its exact counterpart, how
+        /// far it moves a unit vector from where the exact one moves it.
+        deviation: f64,
+    },
+    /// Operations of a group modulo ℤᴺ in a basis of their lattice that the changes of basis tried
+    /// ([`AffineGroup::space_group`](crate::AffineGroup::space_group)) do not reach from a
+    /// conventional cell, so that no group of the catalogue is found.
+    NotConventional(ConventionalDefect),
+    /// The operations of a list that a tolerance keeps form no group: the product of two kept ones
+    /// is in the list but distorts the cell beyond the tolerance. Indices are 0-based positions in
+    /// the list.
+    NotClosed {
+        /// The kept operation applied second.
+        left: usize,
+        /// The kept operation applied first.
+        right: usize,
+        /// Their product, dropped.
+        product: usize,
+    },
+    /// A tensor form whose components above the threshold of their remainders are not as many as
+    /// the invariant tensors have dimensions: fewer where a component is independent of those
+    /// before it by no more than the deviation of a caller's operations from the group made exact
+    /// allows, more where the operations are too far from a group for the threshold.
+    FormUnresolved {
+        /// The dimension of the invariant tensors, the trace of the group average.
+        dimension: usize,
+        /// The components whose remainder lies above the threshold.
+        pivots: usize,
+    },
+    /// A tensor that lacks the index symmetry of its specification: two components that the
+    /// symmetry relates differ by the tolerance or more, relative to the largest component.
+    /// Components are numbered by their flat 0-based index, the first tensor index the slowest.
+    NotIndexSymmetric {
+        /// A component.
+        component: usize,
+        /// The component it should equal, up to the sign of the symmetry.
+        partner: usize,
+        /// Their difference relative to the largest component.
+        deviation: f64,
+    },
 }
 
-impl SymcrysError {
-    /// Creates a new [`SymcrysError`] with the given kind and diagnostic message.
-    #[must_use]
-    pub fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
-        Self {
-            kind,
-            message: message.into(),
+/// Why Cartesian operations do not settle into a group within a tolerance: matrices whose errors
+/// are too large for it, or a tolerance too large for the distances of the operations. Indices
+/// are 0-based: of the elements for elements (the caller's list where it is the whole group, else
+/// the closure), of the caller's list for an operation.
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
+pub enum ToleranceDefect {
+    /// Two elements of the closure are one operation with different rounding errors, or settle
+    /// onto one operation when the group is made exact.
+    NearCopies {
+        /// The first element.
+        first: usize,
+        /// The second element.
+        second: usize,
+    },
+    /// The averaging that makes the group exact does not settle, or a product lies near no
+    /// element.
+    Unsettled,
+    /// The group made exact is orthogonal and closed under products only to these, not to
+    /// [`IDEAL_RESIDUAL`](crate::tolerances::IDEAL_RESIDUAL).
+    Residual {
+        /// The largest entry of `|MᵀM − 1|`.
+        orthogonality: f64,
+        /// The largest entry by which a product differs from its element.
+        closure: f64,
+    },
+    /// An operation of the caller lies this far from the nearest element of the group made exact.
+    FarFrom {
+        /// The operation of the caller.
+        index: usize,
+        /// The largest difference of an entry from the nearest element.
+        deviation: f64,
+    },
+}
+
+impl fmt::Display for ToleranceDefect {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let errors_above = "the errors of the matrices exceed the tolerance: pass a tolerance \
+                            above them, or give the matrices to more digits";
+        match self {
+            Self::NearCopies { first, second } => write!(
+                f,
+                "elements {first} and {second} (counted from 0) are one operation with two \
+                 errors: in the closure they lie within {NEAR_COPIES_FACTOR} times the tolerance \
+                 of each other (`tolerances::NEAR_COPIES_FACTOR`, as products of operations \
+                 within the tolerance stay within a few times it), at most \
+                 {HALF_LEAST_DISTANCE:.3} per entry (`tolerances::HALF_LEAST_DISTANCE`, half \
+                 the least distance of two operations), or, made exact, within the tolerance; \
+                 pass a tolerance above the errors of the matrices, or, where the two are \
+                 distinct operations, a smaller one"
+            ),
+            Self::Unsettled => write!(
+                f,
+                "the averaging that makes the group exact does not settle within {IDEAL_PASSES} \
+                 passes (`tolerances::IDEAL_PASSES`; the groups of the catalogue settle in a \
+                 quarter of them), or a product lies near no element; {errors_above}"
+            ),
+            Self::Residual {
+                orthogonality,
+                closure,
+            } => write!(
+                f,
+                "the group made exact misses orthogonality by {orthogonality:.2e} and closure \
+                 under products by {closure:.2e} per entry, where both must lie below \
+                 {IDEAL_RESIDUAL:.0e} (`tolerances::IDEAL_RESIDUAL`, which every group of the \
+                 catalogue made exact meets by three orders of magnitude): the matrices lie too \
+                 far from one group, or the tolerance takes distinct operations for one; give the \
+                 matrices to more digits, or a tolerance under which distinct operations stay \
+                 apart"
+            ),
+            Self::FarFrom { index, deviation } => write!(
+                f,
+                "operation {index} (counted from 0) is {deviation:.2e} per entry away from the \
+                 nearest element of its time reversal in the group made exact, the tolerance or \
+                 more; {errors_above}"
+            ),
         }
     }
-
-    /// Returns the error category.
-    #[must_use]
-    pub const fn kind(&self) -> ErrorKind {
-        self.kind
-    }
-
-    /// Returns the human-readable error message.
-    #[must_use]
-    pub fn message(&self) -> &str {
-        &self.message
-    }
 }
 
-impl fmt::Display for SymcrysError {
+/// Why operations are in no basis of their lattice that the changes of basis tried reach from a
+/// conventional cell (ITA 2016 Table 2.1.1.1, p. 143). Indices are 0-based positions in the
+/// elements of the group.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ConventionalDefect {
+    /// A translation besides those of ℤᴺ that the changes carrying the linear parts carry onto no
+    /// centring translation of a group of the point group: the element (I, t) of this index. Each
+    /// such change misses a first translation, in the order of the elements; the one given is the
+    /// latest of these.
+    Translation {
+        /// The element.
+        index: usize,
+    },
+    /// Linear parts that no change of basis tried carries from those of a group of the point
+    /// group, as in the plane a reflection that interchanges the two basis vectors.
+    LinearParts,
+}
+
+impl fmt::Display for ConventionalDefect {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.message)
+        match self {
+            Self::Translation { index } => write!(
+                f,
+                "each change of basis tried that carries the linear parts misses a translation \
+                 beyond the lattice, one that it carries onto no centring translation of a group \
+                 of the point group; the latest of these first misses is that of element {index} \
+                 (counted from 0)"
+            ),
+            Self::LinearParts => f.write_str(
+                "no change of basis tried carries the linear parts of a group of the point group \
+                 onto them (as in the plane a reflection that interchanges the two basis vectors)",
+            ),
+        }
     }
 }
 
-impl std::error::Error for SymcrysError {}
+/// Why a list of operations is not a group; indices are 0-based positions in the list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum GroupDefect {
+    /// The identity is not in the list.
+    MissingIdentity,
+    /// Two entries are the same operation (modulo the lattice of translations of the group).
+    Duplicate {
+        /// The first of the two.
+        first: usize,
+        /// The second of the two.
+        second: usize,
+    },
+    /// The product `left · right` of two entries is not in the list.
+    ProductMissing {
+        /// The entry applied second.
+        left: usize,
+        /// The entry applied first.
+        right: usize,
+    },
+}
+
+impl Error {
+    /// The error with `operation` as the name of its operation, where its kind names one.
+    fn in_operation(self, operation: &'static str) -> Self {
+        match self {
+            Self::Overflow { .. } => Self::Overflow { operation },
+            Self::Singular { .. } => Self::Singular { operation },
+            Self::NotFinite { .. } => Self::NotFinite { operation },
+            Self::OutOfRange { .. } => Self::OutOfRange { operation },
+            Self::ZeroVector { .. } => Self::ZeroVector { operation },
+            Self::InvalidInput { reason, .. } => Self::InvalidInput { operation, reason },
+            Self::DivisionByZero { .. } => Self::DivisionByZero { operation },
+            other => other,
+        }
+    }
+}
+
+/// The result of `body`, run by the public method `operation`: an error that leaves it names
+/// that method, whatever it calls inside, so that a caller reads the method it called.
+pub(crate) fn named<T>(operation: &'static str, body: impl FnOnce() -> Result<T>) -> Result<T> {
+    body().map_err(|e| e.in_operation(operation))
+}
+
+impl fmt::Display for Error {
+    // One sentence per variant: the match grows with the variants.
+    #[allow(clippy::too_many_lines)]
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Overflow { operation } => write!(
+                f,
+                "{operation}: an exact value, the result or one on the way to it, has an integer, \
+                 numerator or denominator of magnitude 2⁶³ or more, beyond the numbers of the \
+                 crate: pass input whose exact result fits"
+            ),
+            Self::Singular { operation } => write!(
+                f,
+                "{operation}: the matrix has no inverse of the kind needed: its determinant is 0, \
+                 or, for an inverse of integers, not 1 or -1, or, for a basis, its volume (in the \
+                 plane its area) is at most {FLAT_CELL_RATIO:.0e} of the product of its edge \
+                 lengths (`tolerances::FLAT_CELL_RATIO`: its angles lie within about 10⁻⁴° of a \
+                 degenerate cell, far from any crystal); pass a matrix with such an inverse"
+            ),
+            Self::NotFinite { operation } => write!(
+                f,
+                "{operation}: a number of the input is not finite (infinite or NaN): pass finite \
+                 numbers"
+            ),
+            Self::OutOfRange { operation } => write!(
+                f,
+                "{operation}: the result lies beyond the range of f64: its magnitude is above \
+                 f64::MAX, or it is not zero and rounds to zero; pass input whose result lies in \
+                 that range"
+            ),
+            Self::ZeroVector { operation } => write!(
+                f,
+                "{operation}: the zero vector is given where a direction is needed: pass a vector \
+                 that is not zero"
+            ),
+            Self::InvalidInput { operation, reason } => write!(f, "{operation}: {reason}"),
+            Self::NotUnimodular { determinant } => write!(
+                f,
+                "the linear part of an operation in a lattice basis is an integer matrix of \
+                 determinant 1 or -1, which maps the lattice onto itself; this one has the \
+                 determinant {determinant}: pass a matrix of determinant 1 or -1"
+            ),
+            Self::NotRational {
+                entry,
+                tolerance,
+                largest_denominator,
+            } => write!(
+                f,
+                "change of coordinates: the entry {entry:?} of P lies within the tolerance \
+                 {tolerance:?} of no fraction with a denominator of at most \
+                 {largest_denominator}, the largest q with q³ · tolerance ≤ 1 (at most 2⁶²), \
+                 beyond which a number that is no fraction would lie within the tolerance of one \
+                 with a chance proportional to tolerance^(1/3): the matrix P of a change of \
+                 coordinates has fractions as entries; pass them written to rounding or as \
+                 fractions"
+            ),
+            Self::NotInteger { row, column, entry } => write!(
+                f,
+                "the entry {entry} in row {row} and column {column} (counted from 0) is not an \
+                 integer: only a matrix of integers converts to one"
+            ),
+            Self::NotChangeOfBasis => f.write_str(
+                "a point operation acts about the origin and is changed by a change of basis \
+                 only: this change of coordinates has a shift of origin, which would give the \
+                 operation a translation part, of a group with translations; pass the change of \
+                 basis alone",
+            ),
+            Self::NotWrittenFraction { component, value } => write!(
+                f,
+                "change of coordinates: component {component} (counted from 0, {value:?}) of the \
+                 origin shift is no fraction written to rounding, within \
+                 {EXACT_FRACTION_EPSILON:.0e} of a fraction with a denominator of at most \
+                 {EXACT_DENOMINATOR} (`tolerances::EXACT_FRACTION_EPSILON`, \
+                 `tolerances::EXACT_DENOMINATOR`: 1/4 written as 0.25, 1/3 to ten digits as \
+                 0.3333333333): a change of coordinates is exact; subtract a shift computed from \
+                 a structure from the points"
+            ),
+            Self::InvalidTolerance { value, kind, bound } => write!(
+                f,
+                "the tolerance for {kind} must be a finite number above 0 and below {bound}, the \
+                 bound of its kind (`ToleranceKind::BOUND`, whose reason is in the documentation \
+                 of the kind), not {value}"
+            ),
+            Self::DivisionByZero { operation } => write!(
+                f,
+                "{operation}: the divisor is zero: pass a divisor that is not zero"
+            ),
+            Self::Parse { input, expected } => write!(f, "{input:?} is not {expected}"),
+            Self::Ambiguous { input, candidates } => write!(
+                f,
+                "{input:?} names more than one: {}; give one of them",
+                candidates.join(", ")
+            ),
+            Self::NotAGroup(defect) => write!(
+                f,
+                "the list is no group: {defect}; complete it to the group its operations \
+                 generate, with no element twice"
+            ),
+            Self::OrderExceeded { bound } => write!(
+                f,
+                "the operations generate more than {bound} elements, the largest order of a \
+                 group given by a caller (`tolerances::CALLER_GROUP_ORDER`: the icosahedral \
+                 point groups with time reversal have 240, a space group at most 192 modulo the \
+                 lattice): they generate an infinite group (a rotation of infinite order, a \
+                 shear), or more translations modulo the lattice than the bound (one with a large \
+                 denominator), or, in floating point, copies of one operation whose errors exceed \
+                 the tolerance; pass the operations of a finite group, and, in floating point, a \
+                 tolerance above their errors"
+            ),
+            Self::MetricNotKept { index, deviation } => write!(
+                f,
+                "the basis is no cell of the group: operation {index} (counted from 0) changes \
+                 its metric by {deviation:.2e} in the largest entry of |RᵀR − 1|, not below the \
+                 tolerance; give a basis that meets the restrictions the group puts on its cell \
+                 (`cell_restrictions` of its point group), or a tolerance above the rounding of \
+                 the cell parameters"
+            ),
+            Self::ElementsExceeded { count, bound } => {
+                let at_least = if *count == u128::MAX { "at least " } else { "" };
+                write!(
+                    f,
+                    "the box meets {at_least}{count} symmetry elements, more than {bound} \
+                     (`tolerances::SYMMETRY_ELEMENTS`, which bounds the memory and time of one \
+                     call): pass a smaller box"
+                )
+            }
+            Self::UnknownSetting { index, count: 1 } => write!(
+                f,
+                "setting {index} does not exist: the group has one setting, setting 1"
+            ),
+            Self::UnknownSetting { index, count } => write!(
+                f,
+                "setting {index} does not exist: the group has {count} settings, numbered from 1"
+            ),
+            Self::NotOrthogonal { index, deviation } => write!(
+                f,
+                "matrix {index} (counted from 0) is not orthogonal (no rotation, nor a rotation \
+                 combined with a reflection): |MᵀM − 1| has an entry of {deviation:.2e}, not \
+                 below the tolerance; give the matrix in a Cartesian frame, and a tolerance above \
+                 its rounding"
+            ),
+            Self::RotationOrder { index, deviation } => {
+                match index {
+                    Some(index) => write!(f, "operation {index} (counted from 0)")?,
+                    None => f.write_str("an element that the Cartesian operations generate")?,
+                }
+                write!(
+                    f,
+                    " has a rotation part of an order other than 1, 2, 3, 4, 5 and 6: its trace \
+                     lies {deviation:.2e} from that of the nearest rotation of such an order, \
+                     above the dimension times the tolerance (for an element of the group the \
+                     dimension times the distance of near copies, and made exact the dimension \
+                     times {EXACT_GROUP_MATCH:.2e}, `tolerances::EXACT_GROUP_MATCH`); a Cartesian \
+                     group is a crystallographic point group or an icosahedral group, whose \
+                     rotations have these orders: give operations of such a group"
+                )
+            }
+            Self::NotCrystallographic { index, deviation } => write!(
+                f,
+                "operation {index} (counted from 0) is no crystallographic point operation (a \
+                 rotation by 360°/n, n = 1, 2, 3, 4 or 6, or its product with a reflection): it \
+                 lies {deviation:.2e} from one, in its trace from the nearest trace of one or in \
+                 its entries from the one it reads as, not below the dimension times the \
+                 tolerance (a trace sums one entry per dimension); for an operation of a group \
+                 this is measured on its counterpart in the group made exact, against the \
+                 dimension times {EXACT_GROUP_MATCH:.2e} (`tolerances::EXACT_GROUP_MATCH`); give \
+                 operations of a crystallographic group, and for a single operation a tolerance \
+                 above its rounding"
+            ),
+            Self::ToleranceBelowDeviation {
+                tolerance,
+                deviation,
+            } => write!(
+                f,
+                "the tolerance for directions, {tolerance:?}, is below {deviation:?}: made exact, \
+                 the operations move a unit vector by up to that much from where the operations \
+                 given move it, so that within a smaller tolerance they do not decide whether a \
+                 direction lies on a symmetry element; pass a tolerance of {deviation:?} or more, \
+                 or give the operations to more digits"
+            ),
+            Self::NotConventional(defect) => write!(
+                f,
+                "the operations are in a basis of their lattice that no change of basis tried \
+                 reaches from a conventional cell, so that no group of the catalogue is found: \
+                 {defect}; pass them in the basis of a conventional cell"
+            ),
+            Self::NoGroupWithin(defect) => write!(
+                f,
+                "the Cartesian operations do not become an exact group within the tolerance: \
+                 {defect}"
+            ),
+            Self::FormUnresolved { dimension, pivots } => write!(
+                f,
+                "the tensor form is not resolved: the invariant tensors have the dimension \
+                 {dimension}, but the number of components independent beyond the deviation of \
+                 the operations from the group made exact is {pivots}; give the operations to \
+                 more digits"
+            ),
+            Self::NotIndexSymmetric {
+                component,
+                partner,
+                deviation,
+            } => write!(
+                f,
+                "components {component} and {partner} of the tensor (flat indices counted from 0, \
+                 the first tensor index the slowest), equal up to sign under the index symmetry \
+                 of its specification, differ by {deviation:.2e} of its largest component, not \
+                 below the tolerance: pass a tensor with that index symmetry, or a specification \
+                 without it"
+            ),
+            Self::NotClosed {
+                left,
+                right,
+                product,
+            } => write!(
+                f,
+                "the operations a tolerance keeps form no group: the product of operations \
+                 {left} and {right} (counted from 0) is operation {product}, which distorts the \
+                 cell beyond the tolerance while they do not; pass a tolerance below the \
+                 distortion of operation {left} or {right}, or one above that of operation \
+                 {product}"
+            ),
+        }
+    }
+}
+
+impl fmt::Display for GroupDefect {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::MissingIdentity => f.write_str("the identity is not in the list"),
+            Self::Duplicate { first, second } => write!(
+                f,
+                "entries {first} and {second} (counted from 0) are one operation (modulo the \
+                 translations of the lattice)"
+            ),
+            Self::ProductMissing { left, right } => write!(
+                f,
+                "the product of entries {left} and {right} (counted from 0), entry {right} \
+                 applied first, is not in the list"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// Each variant with its full text.
+    // One entry per variant: the list grows with the variants.
+    #[allow(clippy::too_many_lines)]
+    fn texts() -> Vec<(Error, &'static str)> {
+        vec![
+            (
+                Error::Overflow {
+                    operation: "Rational::checked_add",
+                },
+                "Rational::checked_add: an exact value, the result or one on the way to it, has an \
+                 integer, numerator or denominator of magnitude 2⁶³ or more, beyond the numbers of \
+                 the crate: pass input whose exact result fits",
+            ),
+            (
+                Error::Singular {
+                    operation: "Matrix::inverse",
+                },
+                "Matrix::inverse: the matrix has no inverse of the kind needed: its determinant is \
+                 0, or, for an inverse of integers, not 1 or -1, or, for a basis, its volume (in \
+                 the plane its area) is at most 1e-6 of the product of its edge lengths \
+                 (`tolerances::FLAT_CELL_RATIO`: its angles lie within about 10⁻⁴° of a degenerate \
+                 cell, far from any crystal); pass a matrix with such an inverse",
+            ),
+            (
+                Error::NotFinite {
+                    operation: "Lattice::new",
+                },
+                "Lattice::new: a number of the input is not finite (infinite or NaN): pass finite \
+                 numbers",
+            ),
+            (
+                Error::OutOfRange {
+                    operation: "Lattice::metric",
+                },
+                "Lattice::metric: the result lies beyond the range of f64: its magnitude is above \
+                 f64::MAX, or it is not zero and rounds to zero; pass input whose result lies in \
+                 that range",
+            ),
+            (
+                Error::ZeroVector {
+                    operation: "Hkl::zone_axis",
+                },
+                "Hkl::zone_axis: the zero vector is given where a direction is needed: pass a \
+                 vector that is not zero",
+            ),
+            (
+                Error::InvalidInput {
+                    operation: "CellChoice::try_from",
+                    reason: "the number is no cell choice: pass 1, 2 or 3",
+                },
+                "CellChoice::try_from: the number is no cell choice: pass 1, 2 or 3",
+            ),
+            (
+                Error::NotUnimodular {
+                    determinant: "2".into(),
+                },
+                "the linear part of an operation in a lattice basis is an integer matrix of \
+                 determinant 1 or -1, which maps the lattice onto itself; this one has the \
+                 determinant 2: pass a matrix of determinant 1 or -1",
+            ),
+            (
+                Error::NotRational {
+                    entry: 0.7363,
+                    tolerance: 1e-5,
+                    largest_denominator: 46,
+                },
+                "change of coordinates: the entry 0.7363 of P lies within the tolerance 1e-5 of no \
+                 fraction with a denominator of at most 46, the largest q with q³ · tolerance ≤ 1 \
+                 (at most 2⁶²), beyond which a number that is no fraction would lie within the \
+                 tolerance of one with a chance proportional to tolerance^(1/3): the matrix P of a \
+                 change of coordinates has fractions as entries; pass them written to rounding or \
+                 as fractions",
+            ),
+            (
+                Error::NotInteger {
+                    row: 1,
+                    column: 2,
+                    entry: Rational::new(1, 2).unwrap(),
+                },
+                "the entry 1/2 in row 1 and column 2 (counted from 0) is not an integer: only a \
+                 matrix of integers converts to one",
+            ),
+            (
+                Error::NotChangeOfBasis,
+                "a point operation acts about the origin and is changed by a change of basis only: \
+                 this change of coordinates has a shift of origin, which would give the operation \
+                 a translation part, of a group with translations; pass the change of basis alone",
+            ),
+            (
+                Error::NotWrittenFraction {
+                    component: 1,
+                    value: 0.414,
+                },
+                "change of coordinates: component 1 (counted from 0, 0.414) of the origin shift is \
+                 no fraction written to rounding, within 1e-9 of a fraction with a denominator of \
+                 at most 1000 (`tolerances::EXACT_FRACTION_EPSILON`, \
+                 `tolerances::EXACT_DENOMINATOR`: 1/4 written as 0.25, 1/3 to ten digits as \
+                 0.3333333333): a change of coordinates is exact; subtract a shift computed from a \
+                 structure from the points",
+            ),
+            (
+                Error::InvalidTolerance {
+                    value: -1.0,
+                    kind: "points",
+                    bound: 0.5,
+                },
+                "the tolerance for points must be a finite number above 0 and below 0.5, the \
+                 bound of its kind (`ToleranceKind::BOUND`, whose reason is in the documentation \
+                 of the kind), not -1",
+            ),
+            (
+                Error::DivisionByZero {
+                    operation: "Rational::checked_div",
+                },
+                "Rational::checked_div: the divisor is zero: pass a divisor that is not zero",
+            ),
+            (
+                Error::Parse {
+                    input: "1/x".into(),
+                    expected: "a fraction n/d of integers".into(),
+                },
+                "\"1/x\" is not a fraction n/d of integers",
+            ),
+            (
+                Error::NotAGroup(GroupDefect::MissingIdentity),
+                "the list is no group: the identity is not in the list; complete it to the group \
+                 its operations generate, with no element twice",
+            ),
+            (
+                Error::NotAGroup(GroupDefect::Duplicate {
+                    first: 1,
+                    second: 3,
+                }),
+                "the list is no group: entries 1 and 3 (counted from 0) are one operation (modulo \
+                 the translations of the lattice); complete it to the group its operations \
+                 generate, with no element twice",
+            ),
+            (
+                Error::NotAGroup(GroupDefect::ProductMissing { left: 2, right: 5 }),
+                "the list is no group: the product of entries 2 and 5 (counted from 0), entry 5 \
+                 applied first, is not in the list; complete it to the group its operations \
+                 generate, with no element twice",
+            ),
+            (
+                Error::OrderExceeded { bound: 240 },
+                "the operations generate more than 240 elements, the largest order of a group \
+                 given by a caller (`tolerances::CALLER_GROUP_ORDER`: the icosahedral point groups \
+                 with time reversal have 240, a space group at most 192 modulo the lattice): they \
+                 generate an infinite group (a rotation of infinite order, a shear), or more \
+                 translations modulo the lattice than the bound (one with a large denominator), \
+                 or, in floating point, copies of one operation whose errors exceed the tolerance; \
+                 pass the operations of a finite group, and, in floating point, a tolerance above \
+                 their errors",
+            ),
+            (
+                Error::MetricNotKept {
+                    index: 3,
+                    deviation: 0.02,
+                },
+                "the basis is no cell of the group: operation 3 (counted from 0) changes its metric \
+                 by 2.00e-2 in the largest entry of |RᵀR − 1|, not below the tolerance; give a \
+                 basis that meets the restrictions the group puts on its cell (`cell_restrictions` \
+                 of its point group), or a tolerance above the rounding of the cell parameters",
+            ),
+            (
+                Error::ElementsExceeded {
+                    count: 4_000_004,
+                    bound: 1_000_000,
+                },
+                "the box meets 4000004 symmetry elements, more than 1000000 \
+                 (`tolerances::SYMMETRY_ELEMENTS`, which bounds the memory and time of one call): \
+                 pass a smaller box",
+            ),
+            (
+                Error::Ambiguous {
+                    input: "2".into(),
+                    candidates: vec!["2 setting 1 (1 2 1)".into(), "2 setting 2 (1 1 2)".into()],
+                },
+                "\"2\" names more than one: 2 setting 1 (1 2 1), 2 setting 2 (1 1 2); give one of \
+                 them",
+            ),
+            (
+                Error::UnknownSetting { index: 4, count: 3 },
+                "setting 4 does not exist: the group has 3 settings, numbered from 1",
+            ),
+            (
+                Error::UnknownSetting { index: 2, count: 1 },
+                "setting 2 does not exist: the group has one setting, setting 1",
+            ),
+            (
+                Error::NotOrthogonal {
+                    index: 0,
+                    deviation: 0.5,
+                },
+                "matrix 0 (counted from 0) is not orthogonal (no rotation, nor a rotation \
+                 combined with a reflection): |MᵀM − 1| has an entry of 5.00e-1, not below the \
+                 tolerance; give the matrix in a Cartesian frame, and a tolerance above its \
+                 rounding",
+            ),
+            (
+                Error::NotCrystallographic {
+                    index: 2,
+                    deviation: 0.125,
+                },
+                "operation 2 (counted from 0) is no crystallographic point operation (a rotation \
+                 by 360°/n, n = 1, 2, 3, 4 or 6, or its product with a reflection): it lies \
+                 1.25e-1 from one, in its trace from the nearest trace of one or in its entries \
+                 from the one it reads as, not below the dimension times the tolerance (a trace \
+                 sums one entry per dimension); for an operation of a group this is measured on \
+                 its counterpart in the group made exact, against the dimension times 1.44e-6 \
+                 (`tolerances::EXACT_GROUP_MATCH`); give operations of a crystallographic group, \
+                 and for a single operation a tolerance above its rounding",
+            ),
+            (
+                Error::RotationOrder {
+                    index: Some(1),
+                    deviation: 0.25,
+                },
+                "operation 1 (counted from 0) has a rotation part of an order other than 1, 2, 3, \
+                 4, 5 and 6: its trace lies 2.50e-1 from that of the nearest rotation of such an \
+                 order, above the dimension times the tolerance (for an element of the group the \
+                 dimension times the distance of near copies, and made exact the dimension \
+                 times 1.44e-6, `tolerances::EXACT_GROUP_MATCH`); a Cartesian group is a \
+                 crystallographic point group or an icosahedral group, whose rotations have these \
+                 orders: give operations of such a group",
+            ),
+            (
+                Error::RotationOrder {
+                    index: None,
+                    deviation: 0.25,
+                },
+                "an element that the Cartesian operations generate has a rotation part of an \
+                 order other than 1, 2, 3, 4, 5 and 6: its trace lies 2.50e-1 from that of the \
+                 nearest rotation of such an order, above the dimension times the tolerance (for \
+                 an element of the group the dimension times the distance of near copies, \
+                 and made exact the dimension times 1.44e-6, `tolerances::EXACT_GROUP_MATCH`); a \
+                 Cartesian group is a crystallographic point group or an icosahedral group, whose \
+                 rotations have these orders: give operations of such a group",
+            ),
+            (
+                Error::NoGroupWithin(ToleranceDefect::NearCopies {
+                    first: 4,
+                    second: 9,
+                }),
+                "the Cartesian operations do not become an exact group within the tolerance: \
+                 elements 4 and 9 (counted from 0) are one operation with two errors: in the \
+                 closure they lie within 10 times the tolerance of each other \
+                 (`tolerances::NEAR_COPIES_FACTOR`, as products of operations within the tolerance \
+                 stay within a few times it), at most 0.236 per entry \
+                 (`tolerances::HALF_LEAST_DISTANCE`, half the least distance of two operations), \
+                 or, made exact, within the tolerance; pass a tolerance above the errors of the \
+                 matrices, or, where the two are distinct operations, a smaller one",
+            ),
+            (
+                Error::NoGroupWithin(ToleranceDefect::Unsettled),
+                "the Cartesian operations do not become an exact group within the tolerance: the \
+                 averaging that makes the group exact does not settle within 50 passes \
+                 (`tolerances::IDEAL_PASSES`; the groups of the catalogue settle in a quarter of \
+                 them), or a product lies near no element; the errors of the matrices exceed the \
+                 tolerance: pass a tolerance above them, or give the matrices to more digits",
+            ),
+            (
+                Error::NoGroupWithin(ToleranceDefect::Residual {
+                    orthogonality: 3e-8,
+                    closure: 5e-9,
+                }),
+                "the Cartesian operations do not become an exact group within the tolerance: the \
+                 group made exact misses orthogonality by 3.00e-8 and closure under products by \
+                 5.00e-9 per entry, where both must lie below 1e-9 (`tolerances::IDEAL_RESIDUAL`, \
+                 which every group of the catalogue made exact meets by three orders of \
+                 magnitude): the matrices lie too far from one group, or the tolerance takes \
+                 distinct operations for one; give the matrices to more digits, or a tolerance \
+                 under which distinct operations stay apart",
+            ),
+            (
+                Error::NoGroupWithin(ToleranceDefect::FarFrom {
+                    index: 1,
+                    deviation: 0.001,
+                }),
+                "the Cartesian operations do not become an exact group within the tolerance: \
+                 operation 1 (counted from 0) is 1.00e-3 per entry away from the nearest element \
+                 of its time reversal in the group made exact, the tolerance or more; the errors \
+                 of the matrices exceed the tolerance: pass a tolerance above them, or give the \
+                 matrices to more digits",
+            ),
+            (
+                Error::ToleranceBelowDeviation {
+                    tolerance: 1e-7,
+                    deviation: 2e-6,
+                },
+                "the tolerance for directions, 1e-7, is below 2e-6: made exact, the operations \
+                 move a unit vector by up to that much from where the operations given move it, \
+                 so that within a smaller tolerance they do not decide whether a direction lies on \
+                 a symmetry element; pass a tolerance of 2e-6 or more, or give the operations to \
+                 more digits",
+            ),
+            (
+                Error::NotConventional(ConventionalDefect::Translation { index: 2 }),
+                "the operations are in a basis of their lattice that no change of basis tried \
+                 reaches from a conventional cell, so that no group of the catalogue is found: \
+                 each change of basis tried that carries the linear parts misses a translation \
+                 beyond the lattice, one that it carries onto no centring translation of a group \
+                 of the point group; the latest of these first misses is that of element 2 \
+                 (counted from 0); pass them in the basis of a conventional cell",
+            ),
+            (
+                Error::NotConventional(ConventionalDefect::LinearParts),
+                "the operations are in a basis of their lattice that no change of basis tried \
+                 reaches from a conventional cell, so that no group of the catalogue is found: no \
+                 change of basis tried carries the linear parts of a group of the point group onto \
+                 them (as in the plane a reflection that interchanges the two basis vectors); pass \
+                 them in the basis of a conventional cell",
+            ),
+            (
+                Error::FormUnresolved {
+                    dimension: 2,
+                    pivots: 3,
+                },
+                "the tensor form is not resolved: the invariant tensors have the dimension 2, but \
+                 the number of components independent beyond the deviation of the operations from \
+                 the group made exact is 3; give the operations to more digits",
+            ),
+            (
+                Error::NotIndexSymmetric {
+                    component: 5,
+                    partner: 7,
+                    deviation: 0.25,
+                },
+                "components 5 and 7 of the tensor (flat indices counted from 0, the first tensor \
+                 index the slowest), equal up to sign under the index symmetry of its \
+                 specification, differ by 2.50e-1 of its largest component, not below the \
+                 tolerance: pass a tensor with that index symmetry, or a specification without it",
+            ),
+            (
+                Error::NotClosed {
+                    left: 1,
+                    right: 2,
+                    product: 6,
+                },
+                "the operations a tolerance keeps form no group: the product of operations 1 and 2 \
+                 (counted from 0) is operation 6, which distorts the cell beyond the tolerance \
+                 while they do not; pass a tolerance below the distortion of operation 1 or 2, or \
+                 one above that of operation 6",
+            ),
+        ]
+    }
+
     #[test]
-    fn error_exposes_kind_and_display_message() {
-        let err = SymcrysError::new(ErrorKind::InvalidTolerance, "bad tolerance");
-        assert_eq!(err.kind(), ErrorKind::InvalidTolerance);
-        assert_eq!(err.message(), "bad tolerance");
-        assert_eq!(err.to_string(), "bad tolerance");
+    fn each_variant_says_what_is_wrong_and_how_to_pass_it() {
+        for (error, text) in texts() {
+            assert_eq!(error.to_string(), text, "{error:?}");
+        }
+    }
+
+    /// The variant of an error, by an exhaustive match, so that a new variant cannot be added
+    /// without a case of [`texts`].
+    fn variant(error: &Error) -> &'static str {
+        match error {
+            Error::Overflow { .. } => "Overflow",
+            Error::Singular { .. } => "Singular",
+            Error::NotFinite { .. } => "NotFinite",
+            Error::OutOfRange { .. } => "OutOfRange",
+            Error::ZeroVector { .. } => "ZeroVector",
+            Error::InvalidInput { .. } => "InvalidInput",
+            Error::NotUnimodular { .. } => "NotUnimodular",
+            Error::NotRational { .. } => "NotRational",
+            Error::NotInteger { .. } => "NotInteger",
+            Error::NotChangeOfBasis => "NotChangeOfBasis",
+            Error::NotWrittenFraction { .. } => "NotWrittenFraction",
+            Error::InvalidTolerance { .. } => "InvalidTolerance",
+            Error::DivisionByZero { .. } => "DivisionByZero",
+            Error::Parse { .. } => "Parse",
+            Error::NotAGroup(GroupDefect::MissingIdentity) => "MissingIdentity",
+            Error::NotAGroup(GroupDefect::Duplicate { .. }) => "Duplicate",
+            Error::NotAGroup(GroupDefect::ProductMissing { .. }) => "ProductMissing",
+            Error::OrderExceeded { .. } => "OrderExceeded",
+            Error::MetricNotKept { .. } => "MetricNotKept",
+            Error::ElementsExceeded { .. } => "ElementsExceeded",
+            Error::Ambiguous { .. } => "Ambiguous",
+            Error::UnknownSetting { .. } => "UnknownSetting",
+            Error::NotOrthogonal { .. } => "NotOrthogonal",
+            Error::NotCrystallographic { .. } => "NotCrystallographic",
+            Error::RotationOrder { .. } => "RotationOrder",
+            Error::NoGroupWithin(ToleranceDefect::NearCopies { .. }) => "NearCopies",
+            Error::NoGroupWithin(ToleranceDefect::Unsettled) => "Unsettled",
+            Error::NoGroupWithin(ToleranceDefect::Residual { .. }) => "Residual",
+            Error::NoGroupWithin(ToleranceDefect::FarFrom { .. }) => "FarFrom",
+            Error::ToleranceBelowDeviation { .. } => "ToleranceBelowDeviation",
+            Error::NotConventional(ConventionalDefect::Translation { .. }) => "Translation",
+            Error::NotConventional(ConventionalDefect::LinearParts) => "LinearParts",
+            Error::FormUnresolved { .. } => "FormUnresolved",
+            Error::NotIndexSymmetric { .. } => "NotIndexSymmetric",
+            Error::NotClosed { .. } => "NotClosed",
+        }
+    }
+
+    #[test]
+    fn every_variant_and_defect_has_a_case_of_its_text() {
+        let covered: std::collections::BTreeSet<_> =
+            texts().iter().map(|(error, _)| variant(error)).collect();
+        assert_eq!(covered.len(), 35, "{covered:?}");
+    }
+
+    #[test]
+    fn a_count_of_symmetry_elements_that_reaches_the_largest_integer_is_at_least_it() {
+        assert_eq!(
+            Error::ElementsExceeded {
+                count: u128::MAX,
+                bound: 1_000_000
+            }
+            .to_string(),
+            "the box meets at least 340282366920938463463374607431768211455 symmetry elements, \
+             more than 1000000 (`tolerances::SYMMETRY_ELEMENTS`, which bounds the memory and time \
+             of one call): pass a smaller box"
+        );
     }
 }

@@ -1,13 +1,12 @@
 # Deviations from symcrys
 
 The differences in computed results (an operation, a position, a form, a symbol, a number) between
-the crates of this repository and symcrys at the version recorded in [`SOURCE.md`](SOURCE.md), for
-inputs that both answer; all are of `crates/symcrys-next`. Each entry says what the crate computes and what symcrys computes, and ends with
-the tests that show it. A difference in the API, the input checks, the errors or the behaviour
-around a result is no deviation and is not recorded here (`GUIDE.md` §1). The tests that replay
-the pins of symcrys (`crates/symcrys-next/tests/api_pins.rs`, `point_groups_baseline_pins.rs` and
-`tensors_baseline_pins.rs`, through `tests/common/results.rs`) cite an entry by its first words,
-which change only together with it.
+the crate and symcrys at the version recorded in [`SOURCE.md`](SOURCE.md), for inputs that both
+answer. Each entry says what the crate computes and what symcrys computes, and ends with the tests
+that show it. A difference in the API, the input checks, the errors or the behaviour around a result
+is no deviation and is not recorded here (`GUIDE.md` §1). The tests that replay the pins of symcrys
+(`tests/api_pins.rs`, `point_groups_baseline_pins.rs` and `tensors_baseline_pins.rs`, through
+`tests/common/results.rs`) cite an entry by its first words, which change only together with it.
 
 ## Numbers and lattices
 
@@ -16,28 +15,28 @@ which change only together with it.
   0.7071067811865476); symcrys takes 0, ±1/2 and ±1 from a table, computes the other cosines from
   the radians (`Math.cos`, cos 30° = 0.8660254037844387) and every sine as √(1 − cos²)
   (sin 30° = 0.4999999999999999, sin 45° = 0.7071067811865475). Covered by
-  `crates/symcrys-next/src/math/trig.rs`.
+  `src/math/trig.rs`.
 
 - The metric changed with the coordinate system is Pᵀ(GP), its lower triangle that of the upper
   one for a G symmetric bit for bit, where symcrys computes (PᵀG)P, so that an entry can differ in
   its last bit and symcrys's G′ need not be symmetric. Covered by
-  `crates/symcrys-next/src/lattice/change.rs`.
+  `src/lattice/change.rs`.
 
 ## Point groups
 
 - The eigensymmetry of a kind of crystal form is the crystal class it names, written as its key,
   where symcrys gives the symbol in the orientation ITA prints: `-6m2` for `-62m` (trigonal and
-  ditrigonal prisms and dipyramids). Covered by `crates/symcrys-next/tests/api_pins.rs` and
-  `crates/symcrys-next/tests/point_groups_baseline_pins.rs`.
+  ditrigonal prisms and dipyramids). Covered by `tests/api_pins.rs` and
+  `tests/point_groups_baseline_pins.rs`.
 
 - The named properties a group allows are listed in the order of their tensors
   (`docs/conventions.md`, "Named properties"): gyrotropic before piezoelectric, ferrotoroidic
   before ferromagnetic, where symcrys lists piezoelectric before gyrotropic and ferromagnetic
   before ferrotoroidic. The names are the same; the pins of the allowed properties of a group or of
   a list of operations that list them in the other order are 63 of `api.pins.json` and 142 of
-  `point_groups_itc_baseline.pins.json`. Covered by `crates/symcrys-next/tests/api_pins.rs`,
-  `crates/symcrys-next/tests/point_groups_baseline_pins.rs` and
-  `crates/symcrys-next/src/tensor/tests.rs`.
+  `point_groups_itc_baseline.pins.json`. Covered by `tests/api_pins.rs`,
+  `tests/point_groups_baseline_pins.rs` and
+  `src/tensor/tests.rs`.
 
 - The Wyckoff positions of a point group whose only fixed point is the origin end with the
   origin as a position of its own, `o`, multiplicity 1 at 0,0,0 (0,0 in the plane), its site
@@ -45,8 +44,8 @@ which change only together with it.
   directions and faces, which have no such position. The pins of `wyckoffPositions` that end with
   it are 31 of the crystal classes and 9 of the plane point groups in `api.pins.json`, 31 of the
   crystal classes in `point_groups_itc_baseline.pins.json`. Covered by
-  `crates/symcrys-next/tests/api_pins.rs` and
-  `crates/symcrys-next/tests/point_groups_baseline_pins.rs`.
+  `tests/api_pins.rs` and
+  `tests/point_groups_baseline_pins.rs`.
 
 - The site-symmetry operations of a Wyckoff position of a point group are those that fix its
   first point, the first of its coordinates, where symcrys gives those that fix its first face. In
@@ -57,19 +56,19 @@ which change only together with it.
   `point_groups_itc_baseline.pins.json` 14 of `wyckoffPositions`. A list of positions that also
   ends with the origin is counted under the entry above: 10 of the 14 lists of the crystal classes
   in either file and all 3 of the plane point groups, so that 4 lists of the crystal classes in
-  either file are counted here. Covered by `crates/symcrys-next/tests/api_pins.rs` and
-  `crates/symcrys-next/tests/point_groups_baseline_pins.rs`.
+  either file are counted here. Covered by `tests/api_pins.rs` and
+  `tests/point_groups_baseline_pins.rs`.
 
 ## A caller's Cartesian operations
 
 - The empty list is the group of the identity: the site symmetry of a direction is `[0]`, and its
   orbit one element with the operations `[0]`, where symcrys gives `[]` for both. Covered by
-  `crates/symcrys-next/src/cartesian/tests.rs`.
+  `src/cartesian/tests.rs`.
 
 - The first element of an orbit carries the site symmetry of the direction, where `orbitOf` of
   symcrys normalises the direction twice and, where two elements of equal order are equally near,
   can give another set at a large tolerance (`-43m`, (−0.875, −0.5, −0.125), 0.3: [0, 16], its
-  site symmetry [0, 12]). Covered by `crates/symcrys-next/src/cartesian/tests.rs`.
+  site symmetry [0, 12]). Covered by `src/cartesian/tests.rs`.
 
 - The forms of a caller's operations come from the group made exact that site symmetry and
   identification use: where the list is the whole group, the list made exact index for index.
@@ -77,21 +76,21 @@ which change only together with it.
   replaced by products. For a complete list with rounding errors the two differ by about the
   rounding, so a form differs by that much, and where a component of the form is of that size its
   free parameters can differ; a list of generators gives the same form. Covered by
-  `crates/symcrys-next/src/tensor/tests.rs`.
+  `src/tensor/tests.rs`.
 
 ## Plane groups and plane point groups
 
 - The plane point group `m` has a second setting, `11m` (full `1 1 m`), with the reflection x,ȳ:
   the point group of the frieze groups `p11m` and `p11g` (ITC Vol. E, pp. 35–36;
   `docs/conventions.md`, "Settings"). symcrys has the one setting `m`, so its list of the settings
-  of `m` lacks it. Covered by `crates/symcrys-next/tests/api_pins.rs` and
-  `crates/symcrys-next/tests/plane_catalogue_pins.rs`.
+  of `m` lacks it. Covered by `tests/api_pins.rs` and
+  `tests/plane_catalogue_pins.rs`.
 
 - A point within rounding of the tolerance from a symmetry element is decided exactly for the
   numbers given, where symcrys measures in doubles. One pinned point, `p4gm` at 0.50008,0.00006
   with the tolerance 10⁻⁵, lies 10⁻⁵ minus about 10⁻¹⁷ from the mirror line x,x+1/2, so on it, in
   the position c, where symcrys gives the general position d (`siteSymmetry`, `orbit`,
-  `wyckoffPosition`). Covered by `crates/symcrys-next/tests/api_pins.rs`.
+  `wyckoffPosition`). Covered by `tests/api_pins.rs`.
 
 - The site symmetry and orbit of a direction or an edge under a caller's list of operations of the
   plane index the elements of the group the list generates. Where the list is the whole group, each
@@ -100,12 +99,12 @@ which change only together with it.
   the identity close into four elements, which symcrys indexes as the caller's three; a repeated
   operation is one element, which symcrys names twice. The empty list is the group 1, whose
   identity has the index 0, where symcrys gives no index. Covered by
-  `crates/symcrys-next/src/analysis/orbits/caller/tests.rs`.
+  `src/analysis/orbits/caller/tests.rs`.
 
 - Whether a symmetry element of a plane group meets a box is decided exactly, its corners the
   fractions they are, where symcrys compares within a small epsilon: in the box
   [0, 0.4999999999999]² of `p2` only the twofold point 0,0 lies, where symcrys lists also 1/2,0,
-  0,1/2 and 1/2,1/2. Covered by `crates/symcrys-next/tests/plane_elements_pins.rs`.
+  0,1/2 and 1/2,1/2. Covered by `tests/plane_elements_pins.rs`.
 
 - Of points of a Wyckoff position equally near a given point per coordinate, `wyckoff_distances`
   names the one nearest in the Euclidean norm of the lattice coordinates, and of those the least,
@@ -115,4 +114,4 @@ which change only together with it.
     `p2mg` b: 1/2,1/2 for 0,1/2;
   - at 1/3,2/3: `p2mg` a: 1/2,0 for 0,0.
 
-  Covered by `crates/symcrys-next/tests/api_pins.rs`.
+  Covered by `tests/api_pins.rs`.
