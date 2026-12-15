@@ -318,8 +318,9 @@ pub(crate) fn classes<const N: usize>(
 /// # Errors
 ///
 /// [`Error::Overflow`](crate::Error::Overflow) where the constant does not fit, which happens
-/// only in a coordinate that is not periodic, or where the common denominator of the changes of
-/// the constant or an entry of the Hermite normal form of their lattice does not fit.
+/// only in a coordinate that is not periodic, or where an entry of the map of the changes of the
+/// constant, their common denominator or an entry of the Hermite normal form of their lattice
+/// does not fit.
 pub(crate) fn least_translate<const N: usize>(
     location: &Coordinates<N>,
     lattice: &TranslationLattice<N>,
@@ -342,10 +343,16 @@ pub(crate) fn least_translate<const N: usize>(
 /// equations of the flat and of those before: the coordinates whose rows of the directions are
 /// independent of the rows before. With A the matrix of the directions and of the unit vectors
 /// of the other coordinates J, s = Σ tₖ·dₖ + Σ yⱼ·eⱼ, and the constant is Σ yⱼ·eⱼ, read from A⁻¹·s.
+/// The directions are linearly independent, so that I has as many coordinates as there are
+/// directions and A is invertible.
 ///
 /// # Errors
 ///
 /// [`Error::Overflow`](crate::Error::Overflow) where an entry of A⁻¹ does not fit.
+///
+/// # Panics
+///
+/// Where the directions are linearly dependent, a fault of the caller in the crate.
 fn constant_change<const N: usize>(
     linear: &Matrix<i64, N>,
     order: Order,
@@ -359,14 +366,15 @@ fn constant_change<const N: usize>(
         }
         let mut candidate: Vec<[i64; N]> = zero.iter().map(|&j| rows[j]).collect();
         candidate.push(rows[i]);
-        if exact::integer_primitive_echelon(&candidate, OPERATION)?
-            .0
-            .len()
-            > zero.len()
-        {
+        if exact::integer_rank(&candidate) > zero.len() {
             zero.push(i);
         }
     }
+    assert_eq!(
+        zero.len(),
+        along.len(),
+        "the directions of a flat are linearly independent"
+    );
     let others: Vec<usize> = (0..N).filter(|j| !zero.contains(j)).collect();
     let mut a = [[0; N]; N];
     for (c, d) in along.iter().enumerate() {
@@ -392,8 +400,9 @@ fn constant_change<const N: usize>(
 ///
 /// # Errors
 ///
-/// [`Error::Overflow`](crate::Error::Overflow) where the common denominator of the changes of the
-/// constant or an entry of the Hermite normal form of their lattice does not fit.
+/// [`Error::Overflow`](crate::Error::Overflow) where an entry of the map of the changes of the
+/// constant, their common denominator or an entry of the Hermite normal form of their lattice
+/// does not fit.
 fn least_translate_in<const N: usize>(
     linear: &Matrix<i64, N>,
     constant: &[BigFraction; N],
@@ -410,10 +419,13 @@ fn least_translate_in<const N: usize>(
     for (j, f) in free.iter_mut().enumerate() {
         let unit: [BigFraction; N] = std::array::from_fn(|i| integer(i64::from(i == j)));
         let change: [Rational; N] = std::array::from_fn(|i| change_of.rows()[i][j]);
-        *f = change
-            .iter()
-            .enumerate()
-            .all(|(i, &x)| x == [Rational::ZERO, Rational::ONE][usize::from(i == j)]);
+        *f = change.iter().enumerate().all(|(i, &x)| {
+            x == if i == j {
+                Rational::ONE
+            } else {
+                Rational::ZERO
+            }
+        });
         if !*f && lattice.periodic(j) {
             generators.push((change, unit));
         }
