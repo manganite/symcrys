@@ -327,7 +327,9 @@ pub(crate) fn fixes_a_vector<const N: usize>(
 
 /// The Laue class of a point group: the group of the family one of whose settings has the
 /// operations of the default setting of `key` together with their products with −I (ITA 2016
-/// § 3.2.1.1, p. 720).
+/// § 3.2.1.1, p. 720). The matrices are a group of one type, so that one group of the family has
+/// a setting of them; the search begins at `key`, which is its own Laue class where it holds −I,
+/// so that the groups before it are built only where it needs them.
 ///
 /// # Panics
 ///
@@ -340,7 +342,14 @@ where
     let laue = with_centre(&linear_parts(
         K::operations_of(default).iter().map(|op| *op.linear_part()),
     ));
-    setting_of_matrices::<N, K>(&laue)
+    let start = K::ALL
+        .iter()
+        .position(|&k| k == key)
+        .expect("a key is among the keys of its family");
+    K::ALL[start..]
+        .iter()
+        .chain(&K::ALL[..start])
+        .find_map(|&k| setting_in(k, &laue))
         .expect("a family holds the Laue class of each of its groups")
         .key()
 }

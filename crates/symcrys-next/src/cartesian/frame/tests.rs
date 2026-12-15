@@ -25,8 +25,9 @@ fn transpose<const N: usize>(m: &Basis<N>) -> Basis<N> {
 }
 
 /// For every setting of a family: R = B·W·B⁻¹, computed exactly, is orthogonal exactly (R·Rᵀ = I),
-/// and the Cartesian operations of the setting are R with each entry correctly rounded, in the
-/// order of the operations and with their time reversal. The number of settings checked.
+/// and the Cartesian operations of the setting are R with each entry correctly rounded, bit for
+/// bit, in the order of the operations and with their time reversal. The number of settings
+/// checked.
 fn check_family<K, const N: usize, T>(keys: &[K]) -> usize
 where
     K: CartesianFamily<N, T>,
@@ -52,8 +53,8 @@ where
                 );
                 let rounded = exact
                     .each_ref()
-                    .map(|row| row.each_ref().map(Root3::to_f64));
-                assert_eq!(c.matrix().rows(), &rounded);
+                    .map(|row| row.each_ref().map(|x| x.to_f64().to_bits()));
+                assert_eq!(c.matrix().rows().map(|row| row.map(f64::to_bits)), rounded);
                 assert_eq!(c.time_reversal(), op.time_reversal());
             }
             settings += 1;
