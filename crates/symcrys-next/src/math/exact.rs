@@ -528,19 +528,25 @@ fn echelon_in<F: Field, const N: usize>(rows: &[[F; N]]) -> Fits<(Vec<[F; N]>, V
 /// there and 0 at the other free columns, in the order of the columns.
 fn nullspace_in<F: Field, const N: usize>(rows: &[[F; N]]) -> Fits<Vec<[F; N]>> {
     let (echelon, pivots) = echelon_in(rows)?;
-    Ok((0..N)
+    Ok(kernel_in(&echelon, &pivots))
+}
+
+/// A basis of the solutions of a·x = 0 for the rows `echelon` of a reduced row echelon form, each
+/// pivot 1, with the columns `pivots` of their pivots, as [`nullspace_in`] gives it.
+fn kernel_in<F: Field, const N: usize>(echelon: &[[F; N]], pivots: &[usize]) -> Vec<[F; N]> {
+    (0..N)
         .filter(|c| !pivots.contains(c))
         .map(|c| {
             let mut v: [F; N] = std::array::from_fn(|_| F::zero());
             v[c] = F::one();
-            for (row, &p) in echelon.iter().zip(&pivots) {
+            for (row, &p) in echelon.iter().zip(pivots) {
                 v[p] = F::zero()
                     .checked_sub(&row[c])
                     .unwrap_or_else(|_| unreachable!("the negation of a value that fits fits"));
             }
             v
         })
-        .collect())
+        .collect()
 }
 
 /// The coprime integers along a vector of rationals, in `i128`; none where a value on the way
@@ -591,6 +597,16 @@ pub(crate) fn reduced<const N: usize>(
     equations: Vec<Equation<N>>,
 ) -> Option<Reduced<BigFraction, N>> {
     reduced_in(equations).unwrap_or_else(|_| unreachable!("exact fractions always fit"))
+}
+
+/// A basis of the solutions of a·x = 0 for the rows `echelon` of a reduced row echelon form in
+/// exact fractions, each pivot 1, with the columns `pivots` of their pivots, as [`nullspace`]
+/// gives it for those rows: the system need not be reduced again.
+pub(crate) fn kernel<const N: usize>(
+    echelon: &[[BigFraction; N]],
+    pivots: &[usize],
+) -> Vec<[BigFraction; N]> {
+    kernel_in(echelon, pivots)
 }
 
 /// A basis of the solutions of a·x = 0 for rows of exact fractions, as [`integer_nullspace`]

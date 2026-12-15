@@ -31,8 +31,6 @@
 //! in their order, an image left out that repeats one before it modulo the lattice and the centring
 //! (ITA 2016 § 2.1.3.11 (iv), p. 162). `docs/conventions.md`, "Wyckoff positions".
 
-use std::convert::Infallible;
-
 use crate::analysis::elements::fixed::{FixedSet, directions, flat, special_orbits};
 use crate::group::action;
 use crate::group::translations::TranslationLattice;
@@ -306,22 +304,14 @@ struct Sets<'a, const N: usize, W> {
 }
 
 impl<const N: usize, W: TranslationPart<N>> Sets<'_, N, W> {
-    /// The images of a fixed set in the order of the coordinates: per operation of the (0,…,0)+
-    /// set, then with each centring.
-    fn orbit(&self, e: &FixedSet<N>) -> Vec<FixedSet<N>> {
-        let order: Vec<_> = (0..self.own)
-            .flat_map(|i| (0..self.shifts.len()).map(move |k| &self.ops[i + k * self.own]))
-            .collect();
-        let Ok(orbit) = action::images(&order, |op| {
-            Ok::<_, Infallible>(e.image(op, self.lattice).expect(DATA))
-        });
-        orbit
-    }
-
     /// The orbits of the fixed sets of the site groups other than the identity
-    /// ([`special_orbits`]), each in the order of the coordinates.
+    /// ([`special_orbits`]), each in the order of the coordinates: its images per operation of the
+    /// (0,…,0)+ set, then with each centring.
     fn special_orbits(&self) -> Vec<Vec<FixedSet<N>>> {
-        special_orbits(self.ops, self.lattice, |e| Ok(self.orbit(e))).expect(DATA)
+        let order: Vec<usize> = (0..self.own)
+            .flat_map(|i| (0..self.shifts.len()).map(move |k| i + k * self.own))
+            .collect();
+        special_orbits(self.ops, self.lattice, &order).expect(DATA)
     }
 
     /// The coordinates of a position: the images of the first under the operations of the

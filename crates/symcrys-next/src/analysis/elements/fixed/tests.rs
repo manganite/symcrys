@@ -1,16 +1,19 @@
 use super::{
     FixedSet, Flat, Order, coset_descriptions, directions, flat, least_translate, representatives,
+    special_orbits,
 };
 use crate::analysis::AffineOperationKind;
 use crate::analysis::orbits::caller::fixing;
-use crate::catalogue::{CatalogueKey, FriezeGroup, LineGroup, PlaneGroup};
+use crate::catalogue::{
+    CatalogueKey, CrystalClass, FriezeGroup, LineGroup, LinePointGroup, PlaneGroup, PlanePointGroup,
+};
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
 use crate::lattice::Coordinates;
 use crate::math::exact::{self, BigFraction};
 use crate::math::normal_form::nullspace;
 use crate::math::{Matrix, Rational, Vector};
-use crate::op::{AffineOp, NonMagnetic};
+use crate::op::{AffineOp, NonMagnetic, SymOp, TranslationPart};
 
 /// The fixed sets of the operations (W, w + t) of a group, t in the lattice and W ≠ I, each once
 /// modulo the lattice, in the order of the operations: of a rotation, a reflection and the
@@ -775,4 +778,90 @@ fn a_fixed_flat_is_written_as_its_least_translate_compared_in_either_order_in_ev
         constants_fixed_by(screw, [(1, 2), (0, 1), (1, 4)], Order::Forwards),
         Vec::<[Rational; 3]>::new()
     );
+}
+
+/// The orbits of the fixed sets of the site groups other than the identity by their definition:
+/// from the whole space on, the flats of each representative fixed by every operation that does
+/// not fix all of it, each new one with its images under every operation of `order`.
+fn special_orbits_from_every_operation<const N: usize, W: TranslationPart<N>>(
+    ops: &[SymOp<N, NonMagnetic, W>],
+    lattice: &TranslationLattice<N>,
+    order: &[usize],
+) -> Vec<Vec<FixedSet<N>>> {
+    let mut orbits: Vec<Vec<FixedSet<N>>> = Vec::new();
+    let mut queue = vec![FixedSet::whole()];
+    let mut i = 0;
+    while i < queue.len() {
+        let f = queue[i];
+        i += 1;
+        for op in ops
+            .iter()
+            .filter(|op| *op.linear_part() != Matrix::identity())
+        {
+            for g in f.fixed_by(op, lattice).unwrap() {
+                if g != f && !orbits.iter().any(|o| o.contains(&g)) {
+                    let mut orbit: Vec<FixedSet<N>> = Vec::new();
+                    for &j in order {
+                        let y = g.image(&ops[j], lattice).unwrap();
+                        if !orbit.contains(&y) {
+                            orbit.push(y);
+                        }
+                    }
+                    orbits.push(orbit);
+                    queue.push(g);
+                }
+            }
+        }
+    }
+    orbits
+}
+
+/// The special orbits of a group are those of their definition, in the same order, each in the
+/// order of `order`: the operations left out are those whose flats and images are known.
+fn same_special_orbits<const N: usize, W: TranslationPart<N>>(
+    ops: &[SymOp<N, NonMagnetic, W>],
+    lattice: &TranslationLattice<N>,
+    name: &str,
+) {
+    // The operations backwards, so that the identity is not the first.
+    let order: Vec<usize> = (0..ops.len()).rev().collect();
+    assert_eq!(
+        special_orbits(ops, lattice, &order).unwrap(),
+        special_orbits_from_every_operation(ops, lattice, &order),
+        "{name}"
+    );
+}
+
+#[test]
+fn the_special_orbits_are_those_from_every_operation_in_every_family() {
+    for &group in CrystalClass::ALL {
+        for s in group.settings() {
+            same_special_orbits(s.operations(), TranslationLattice::ZERO, &format!("{s}"));
+        }
+    }
+    for &group in PlanePointGroup::ALL {
+        for s in group.settings() {
+            same_special_orbits(s.operations(), TranslationLattice::ZERO, &format!("{s}"));
+        }
+    }
+    for &group in LinePointGroup::ALL {
+        for s in group.settings() {
+            same_special_orbits(s.operations(), TranslationLattice::ZERO, &format!("{s}"));
+        }
+    }
+    for &group in PlaneGroup::ALL {
+        let ops = group.default_setting().operations();
+        same_special_orbits(ops, &TranslationLattice::full(), &format!("{group:?}"));
+    }
+    for &group in FriezeGroup::ALL {
+        let ops = group.default_setting().operations();
+        same_special_orbits(ops, &FriezeGroup::lattice(), &format!("{group:?}"));
+    }
+    for &group in LineGroup::ALL {
+        let ops = group.default_setting().operations();
+        same_special_orbits(ops, &TranslationLattice::full(), &format!("{group:?}"));
+    }
+    for group in space_groups() {
+        same_special_orbits(&group.ops, &TranslationLattice::full(), &group.heading);
+    }
 }
