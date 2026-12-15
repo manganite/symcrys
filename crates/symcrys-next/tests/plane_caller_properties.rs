@@ -341,6 +341,95 @@ proptest! {
 }
 
 #[test]
+fn a_mirror_in_a_basis_of_entries_near_a_billion_gives_the_right_site_symmetry_and_orbit() {
+    // (#3) The mirror -x,y of pm in the basis of P = [[n, n + 1], [n − 1, n]], n = 10⁹, det P = 1:
+    // coordinates x′ = P⁻¹x with P⁻¹ = [[n, −(n + 1)], [−(n − 1), n]], and the linear part
+    // W′ = P⁻¹WP = [[−(2n² − 1), −2n(n + 1)], [2n(n − 1), 2n² − 1]], entries near 2·10¹⁸. Products
+    // of these entries with each other do not fit in an i64. The answers are those of -x,y in the
+    // standard basis, carried by P⁻¹: it fixes x modulo ℤ² where (W − I)x = (−2x, 0) is integral,
+    // on the mirror lines x = 0 and x = 1/2, and maps (x, y) to (−x, y) elsewhere. Modulo ℤ²,
+    // P⁻¹(1/2, 1/5) ≡ (4/5, 1/2), P⁻¹(1/3, 1/5) ≡ (2/15, 0) and P⁻¹(−1/3, 1/5) ≡ (7/15, 0).
+    let n: i64 = 1_000_000_000;
+    let inverse = Matrix::new([[n, -(n + 1)], [-(n - 1), n]]);
+    let mirror = Matrix::new([
+        [-(2 * n * n - 1), -2 * n * (n + 1)],
+        [2 * n * (n - 1), 2 * n * n - 1],
+    ]);
+    let r = |p, q| Rational::new(p, q).unwrap();
+    let new_coordinates = |x: [Rational; 2]| {
+        inverse
+            .to_rational()
+            .unwrap()
+            .checked_apply(&Vector::new(x))
+            .unwrap()
+    };
+    let op = AffineOp::new(mirror, Vector::zero(), symcrys_next::NonMagnetic).unwrap();
+    let group = AffineGroup::new(&[op]).unwrap();
+    assert_eq!(group.reduced_operations().len(), 2);
+    assert_eq!(group.reduced_operations()[1].linear_part(), &mirror);
+
+    // On the mirror line x = 1/2: both operations fix the point, the mirror with a lattice
+    // translation, and its orbit is the point itself.
+    let on = new_coordinates([r(1, 2), r(1, 5)]);
+    let site = group.site_symmetry(on).unwrap();
+    assert_eq!(site.site, Vector::new([r(4, 5), r(1, 2)]));
+    assert_eq!(site.operations, [0, 1]);
+    assert_eq!((site.multiplicity, site.is_general), (1, false));
+    assert_eq!(site.translations.len(), 2);
+    assert_eq!(site.translations[0], Vector::zero());
+    let fixing = AffineOp::new(
+        mirror,
+        site.translations[1].to_rational().unwrap(),
+        symcrys_next::NonMagnetic,
+    )
+    .unwrap();
+    assert_eq!(fixing.point(site.site).unwrap(), site.site);
+    let orbit = group.orbit(on).unwrap();
+    assert_eq!(orbit.len(), 1);
+    assert_eq!(
+        (orbit[0].image, &orbit[0].operations[..]),
+        (Vector::new([r(4, 5), r(1, 2)]), &[0, 1][..])
+    );
+
+    // In the general position: the identity alone, and the orbit of the point and its mirror
+    // image -x,y.
+    let general = new_coordinates([r(1, 3), r(1, 5)]);
+    let site = group.site_symmetry(general).unwrap();
+    assert_eq!(site.operations, [0]);
+    assert_eq!(site.translations, [Vector::zero()]);
+    assert_eq!((site.multiplicity, site.is_general), (2, true));
+    let orbit = group.orbit(general).unwrap();
+    let images: Vec<_> = orbit
+        .iter()
+        .map(|e| (e.image, e.operations.clone()))
+        .collect();
+    assert_eq!(
+        images,
+        [
+            (Vector::new([r(2, 15), Rational::ZERO]), vec![0]),
+            (Vector::new([r(7, 15), Rational::ZERO]), vec![1])
+        ]
+    );
+
+    // A point in floating point: x = n·x′₁ + (n + 1)·x′₂ changes by n·δ where x′₁ changes by δ,
+    // so that the mirror lines lie 1/(2n) apart along x′₁ and every point lies within 1/(4n) of
+    // one, far within the tolerance per coordinate EPSILON = 10⁻⁵: both operations fix it.
+    let point = Vector::new([0.3, 0.7]);
+    let site = group.site_symmetry(point).unwrap();
+    assert_eq!(site.operations, [0, 1]);
+    assert_eq!((site.multiplicity, site.is_general), (1, false));
+    for (set, given) in site.site.components().iter().zip(point.components()) {
+        assert!((set - given).abs() <= 1e-9, "{:?}", site.site);
+    }
+    let orbit = group.orbit(point).unwrap();
+    assert_eq!(orbit.len(), 1);
+    assert_eq!(
+        (orbit[0].image, &orbit[0].operations[..]),
+        (site.site, &[0, 1][..])
+    );
+}
+
+#[test]
 fn an_overflow_of_a_product_reaches_the_caller() {
     // Two twofold rotations whose translations have coprime denominators near 2⁶²: their product
     // is a translation of a denominator near 2¹²⁴.
