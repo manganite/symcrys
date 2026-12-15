@@ -40,7 +40,7 @@ fn group_of<K: CartesianFamily<N, T>, const N: usize, T: TimeReversal>(
     let all = K::cartesian_groups().get(setting.key(), |key| {
         K::settings_of(key)
             .iter()
-            .map(|&s| CartesianGroup::new(&cartesian_operations_of(s)).expect(CATALOGUE))
+            .map(|&s| CartesianGroup::of_setting(cartesian_operations_of(s)))
             .collect()
     });
     &all[setting.index() - 1]
@@ -75,9 +75,6 @@ pub(crate) mod family {
         }
     }
 }
-
-const CATALOGUE: &str =
-    "the Cartesian operations of a setting of the catalogue are an orthogonal group";
 
 impl<K: PointGroupKey> Setting<K> {
     /// The Cartesian operations of the setting as a Cartesian group, in the order of
