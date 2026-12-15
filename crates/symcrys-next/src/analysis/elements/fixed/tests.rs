@@ -1,6 +1,6 @@
 use super::{
-    FixedSet, Flat, Order, coset_descriptions, directions, flat, flat_in, flat_solved,
-    least_translate, least_translate_in, representatives, special_orbits,
+    FixedSet, Flat, Order, constant_change, coset_descriptions, directions, flat, flat_in,
+    flat_solved, least_translate, least_translate_in, representatives, special_orbits,
 };
 use crate::analysis::AffineOperationKind;
 use crate::analysis::orbits::caller::{fixing, image};
@@ -908,9 +908,9 @@ fn the_special_orbits_are_those_from_every_operation_in_every_family() {
     }
 }
 
-#[test]
-fn a_flat_through_the_origin_is_the_one_solved_for() {
-    let zero: [BigFraction; 3] = std::array::from_fn(|_| BigFraction::of(Rational::ZERO));
+/// Bases of the subspaces of space spanned by vectors with entries −1 to 2: none, one vector,
+/// two independent ones, and the unit vectors.
+fn subspaces_of_space() -> Vec<Vec<[i64; 3]>> {
     let vectors: Vec<[i64; 3]> = (0..64)
         .map(|i| [i % 4 - 1, i / 4 % 4 - 1, i / 16 - 1])
         .filter(|v| *v != [0; 3])
@@ -930,6 +930,13 @@ fn a_flat_through_the_origin_is_the_one_solved_for() {
             }
         }
     }
+    sets
+}
+
+#[test]
+fn a_flat_through_the_origin_is_the_one_solved_for() {
+    let zero: [BigFraction; 3] = std::array::from_fn(|_| BigFraction::of(Rational::ZERO));
+    let sets = subspaces_of_space();
     for directions in &sets {
         for order in [Order::Backwards, Order::Forwards] {
             let shortcut = flat_in(&zero, directions, order, "test").unwrap();
@@ -1067,4 +1074,52 @@ fn the_flats_fixed_through_the_origin_are_those_of_the_lattice_translations() {
                 .unwrap();
         same_through_the_origin(&elements, &lattice, &group.heading);
     }
+}
+
+/// The change of the constant of each flat along `sets` by a translation is the constant of the
+/// flat through the translation, solved for, in either order.
+fn same_change_of_the_constant<const N: usize>(sets: &[Vec<[i64; N]>]) {
+    let zero: [BigFraction; N] = std::array::from_fn(|_| BigFraction::of(Rational::ZERO));
+    let fractions = [r(0, 1), r(1, 1), r(-1, 1), r(1, 2), r(-2, 3), r(5, 7)];
+    let translations: Vec<Vector<Rational, N>> =
+        (0..fractions.len().pow(u32::try_from(N).unwrap()))
+            .map(|k| {
+                Vector::new(std::array::from_fn(|i| {
+                    fractions[k / fractions.len().pow(u32::try_from(i).unwrap()) % fractions.len()]
+                }))
+            })
+            .collect();
+    for directions in sets {
+        for order in [Order::Backwards, Order::Forwards] {
+            let (linear, _) = flat_solved(&zero, directions, order, "test").unwrap();
+            let change = constant_change(&linear, order).unwrap();
+            for s in &translations {
+                let (_, solved) = flat_solved(
+                    &exact::components(s.components()),
+                    &super::columns(&linear),
+                    order,
+                    "test",
+                )
+                .unwrap();
+                assert_eq!(
+                    *change.checked_apply(s).unwrap().components(),
+                    exact::to_rationals(&solved, "test").unwrap(),
+                    "{directions:?} {order:?} {s:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_change_of_the_constant_is_the_constant_of_the_flat_through_the_translation() {
+    same_change_of_the_constant(&subspaces_of_space());
+    let plane: Vec<[i64; 2]> = (0..25)
+        .map(|i| [i % 5 - 2, i / 5 - 2])
+        .filter(|v| *v != [0; 2])
+        .collect();
+    let mut sets: Vec<Vec<[i64; 2]>> = vec![vec![], vec![[1, 0], [0, 1]]];
+    sets.extend(plane.iter().map(|&v| vec![v]));
+    same_change_of_the_constant(&sets);
+    same_change_of_the_constant(&[vec![], vec![[1]], vec![[-3]]]);
 }

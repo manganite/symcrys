@@ -568,6 +568,15 @@ fn integer_echelon<const N: usize>(vectors: &[[i64; N]]) -> Option<(Vec<[i128; N
     Some((rows, pivots))
 }
 
+/// The rank of integer vectors over the rationals, by [`integer_echelon`] and, where a value on
+/// the way does not fit, by the elimination in exact fractions: exact for every input.
+pub(crate) fn integer_rank<const N: usize>(vectors: &[[i64; N]]) -> usize {
+    integer_echelon(vectors).map_or_else(
+        || echelon(&fractions_of(vectors)).1.len(),
+        |(_, pivots)| pivots.len(),
+    )
+}
+
 /// Integers of `i128` as integers of `i64` of magnitude below 2⁶³ ([`fit_i64`]); none where one
 /// does not fit.
 fn fit_row<const N: usize>(row: &[i128; N]) -> Option<[i64; N]> {
@@ -968,6 +977,7 @@ mod tests {
             primitive_rows(&nullspace(&fractions), OP),
             "{set:?}"
         );
+        assert_eq!(integer_rank(set), echelon(&fractions).1.len(), "{set:?}");
     }
 
     #[test]
