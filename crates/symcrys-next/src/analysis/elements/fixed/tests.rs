@@ -1,9 +1,9 @@
 use super::{
-    FixedSet, Flat, Order, coset_descriptions, directions, flat, least_translate, representatives,
-    special_orbits,
+    FixedSet, Flat, Order, coset_descriptions, directions, flat, flat_in, flat_solved,
+    least_translate, least_translate_in, representatives, special_orbits,
 };
 use crate::analysis::AffineOperationKind;
-use crate::analysis::orbits::caller::fixing;
+use crate::analysis::orbits::caller::{fixing, image};
 use crate::analysis::wyckoff::Family;
 use crate::catalogue::affine_group::sealed::Affine;
 use crate::catalogue::{
@@ -905,5 +905,166 @@ fn the_special_orbits_are_those_from_every_operation_in_every_family() {
         let elements =
             Group::from_elements(AffineLaw::new(lattice.clone()), &moved, moved.len()).unwrap();
         same_special_orbits(&elements, &lattice, &format!("{} moved", group.heading));
+    }
+}
+
+#[test]
+fn a_flat_through_the_origin_is_the_one_solved_for() {
+    let zero: [BigFraction; 3] = std::array::from_fn(|_| BigFraction::of(Rational::ZERO));
+    let vectors: Vec<[i64; 3]> = (0..64)
+        .map(|i| [i % 4 - 1, i / 4 % 4 - 1, i / 16 - 1])
+        .filter(|v| *v != [0; 3])
+        .collect();
+    let mut sets: Vec<Vec<[i64; 3]>> = vec![vec![], vec![[1, 0, 0], [0, 1, 0], [0, 0, 1]]];
+    for (i, &a) in vectors.iter().enumerate() {
+        sets.push(vec![a]);
+        for &b in &vectors[i + 1..] {
+            // Linearly independent: their cross product is not zero.
+            let cross = [
+                a[1] * b[2] - a[2] * b[1],
+                a[2] * b[0] - a[0] * b[2],
+                a[0] * b[1] - a[1] * b[0],
+            ];
+            if cross != [0; 3] {
+                sets.push(vec![a, b]);
+            }
+        }
+    }
+    for directions in &sets {
+        for order in [Order::Backwards, Order::Forwards] {
+            let shortcut = flat_in(&zero, directions, order, "test").unwrap();
+            let solved = flat_solved(&zero, directions, order, "test").unwrap();
+            assert_eq!(shortcut.0, solved.0, "{directions:?}");
+            assert!(solved.1.iter().all(BigFraction::is_zero), "{directions:?}");
+            // Its constant 0 is its own least translate modulo ℤ³, in either order.
+            let lattice = TranslationLattice::full();
+            let least = least_translate_in(&solved.0, &zero, &lattice, &[], order).unwrap();
+            assert!(least.0.iter().all(BigFraction::is_zero), "{directions:?}");
+            let kept = Flat::new(solved.0, &zero, &lattice, order).unwrap();
+            assert!(
+                kept.constant.iter().all(BigFraction::is_zero),
+                "{directions:?}"
+            );
+        }
+    }
+}
+
+/// The image of each fixed set under each element, whether the element fixes it pointwise and
+/// the flats of it the element fixes are those computed without the shortcuts for sets through
+/// the origin: by the image of the constant, by a lattice translation that fixes it, by the
+/// least translate and by the lattice translations of the operation.
+fn same_through_the_origin<
+    const N: usize,
+    W: TranslationPart<N>,
+    L: Law<Element = SymOp<N, NonMagnetic, W>>,
+>(
+    group: &Group<L>,
+    lattice: &TranslationLattice<N>,
+    name: &str,
+) {
+    let order: Vec<usize> = (0..group.order()).collect();
+    let sets: Vec<FixedSet<N>> = std::iter::once(FixedSet::whole())
+        .chain(
+            special_orbits(group, lattice, &order)
+                .unwrap()
+                .into_iter()
+                .flatten(),
+        )
+        .collect();
+    for set in &sets {
+        let c = exact::components(set.constant().components());
+        for op in group.elements() {
+            let along: Vec<[i64; N]> = set
+                .directions()
+                .iter()
+                .map(|d| {
+                    *op.linear_part()
+                        .checked_apply(&Vector::new(*d))
+                        .unwrap()
+                        .components()
+                })
+                .collect();
+            let (linear, constant) =
+                flat_solved(&image(op, &c, lattice), &along, Order::Backwards, "test").unwrap();
+            let constant = if (0..N).any(|j| lattice.periodic(j)) {
+                least_translate_in(&linear, &constant, lattice, &[], Order::Backwards)
+                    .unwrap()
+                    .0
+            } else {
+                constant
+            };
+            let expected = FixedSet::of(&Flat {
+                linear,
+                constant,
+                order: Order::Backwards,
+            })
+            .unwrap();
+            assert_eq!(set.image(op, lattice).unwrap(), expected, "{name}: {set:?}");
+            let fixed = set.directions().iter().zip(&along).all(|(d, a)| d == a)
+                && fixing(op, &c, lattice).unwrap().is_some();
+            assert_eq!(
+                set.is_fixed_by(op, lattice).unwrap(),
+                fixed,
+                "{name}: {set:?}"
+            );
+            let w = exact::components(op.translation_vector().components());
+            assert_eq!(
+                set.exact().fixed_by(op.linear_part(), &w, lattice).unwrap(),
+                set.exact()
+                    .fixed_by_translations(op.linear_part(), &w, lattice)
+                    .unwrap(),
+                "{name}: {set:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_flats_fixed_through_the_origin_are_those_of_the_lattice_translations() {
+    for &group in CrystalClass::ALL {
+        for &s in group.settings() {
+            let name = format!("{s}");
+            same_through_the_origin(CrystalClass::group(s), TranslationLattice::ZERO, &name);
+        }
+    }
+    for &group in PlanePointGroup::ALL {
+        for &s in group.settings() {
+            let name = format!("{s}");
+            same_through_the_origin(PlanePointGroup::group(s), TranslationLattice::ZERO, &name);
+        }
+    }
+    for &group in LinePointGroup::ALL {
+        for &s in group.settings() {
+            let name = format!("{s}");
+            same_through_the_origin(LinePointGroup::group(s), TranslationLattice::ZERO, &name);
+        }
+    }
+    for &group in PlaneGroup::ALL {
+        for &s in group.settings() {
+            let lattice = TranslationLattice::full();
+            let name = format!("{s}");
+            same_through_the_origin(&PlaneGroup::affine_of(s).group, &lattice, &name);
+        }
+    }
+    for &group in FriezeGroup::ALL {
+        for &s in group.settings() {
+            let lattice = FriezeGroup::lattice();
+            let name = format!("{s}");
+            same_through_the_origin(&FriezeGroup::affine_of(s).group, &lattice, &name);
+        }
+    }
+    for &group in LineGroup::ALL {
+        for &s in group.settings() {
+            let lattice = TranslationLattice::full();
+            let name = format!("{s}");
+            same_through_the_origin(&LineGroup::affine_of(s).group, &lattice, &name);
+        }
+    }
+    let lattice = TranslationLattice::<3>::full();
+    for group in space_groups() {
+        let elements =
+            Group::from_elements(AffineLaw::new(lattice.clone()), &group.ops, group.ops.len())
+                .unwrap();
+        same_through_the_origin(&elements, &lattice, &group.heading);
     }
 }
