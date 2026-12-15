@@ -66,6 +66,51 @@ pub(crate) fn images<E, X: PartialEq, F>(
         .collect())
 }
 
+/// The orbit of x where a subgroup K of its stabiliser is known, its image computed once for each
+/// left coset gK, since g and g·k map x onto the same image: the distinct images in the order in
+/// which the elements of `order` reach them, and for each element the index of its image. `order`
+/// lists every element of the group once; `product(g, k)` is the index of g·k, k applied first,
+/// none where it is not at hand, and then the image of that element is computed itself. With
+/// K = {e} it is [`orbit`] in the order `order`.
+///
+/// # Errors
+///
+/// The first error of `image`.
+///
+/// # Panics
+///
+/// Where `order` does not list every element, a fault of the caller.
+pub(crate) fn orbit_by_cosets<X: PartialEq, F>(
+    order: &[usize],
+    subgroup: &[usize],
+    mut image: impl FnMut(usize) -> Result<X, F>,
+    mut product: impl FnMut(usize, usize) -> Option<usize>,
+) -> Result<(Vec<X>, Vec<usize>), F> {
+    let mut image_of: Vec<Option<usize>> = vec![None; order.len()];
+    let mut orbit: Vec<X> = Vec::new();
+    for &g in order {
+        if image_of[g].is_some() {
+            continue;
+        }
+        let y = image(g)?;
+        let k = orbit.iter().position(|x| *x == y).unwrap_or_else(|| {
+            orbit.push(y);
+            orbit.len() - 1
+        });
+        image_of[g] = Some(k);
+        for &h in subgroup {
+            if let Some(j) = product(g, h) {
+                image_of[j].get_or_insert(k);
+            }
+        }
+    }
+    let image_of = image_of
+        .into_iter()
+        .map(|k| k.expect("`order` lists every element"))
+        .collect();
+    Ok((orbit, image_of))
+}
+
 /// The left cosets gH of the subgroup H with indices `subgroup` in a group of `order` elements
 /// whose product of the elements a and b is `product(a, b)`: one per element g that lies in no
 /// coset before, in the order of the elements, given with g and its elements ascending. The

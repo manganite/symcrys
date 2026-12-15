@@ -445,11 +445,13 @@ fractions written to rounding and the denominators of P read from floating point
 
 ## Metric of a cell
 
-The operations of a list that keep the metric of a cell are those whose integer matrix W has WᵀGW =
-G within the tolerance, measured in the Cartesian frame: the largest entry of |RᵀR − 1| for R =
-B·W·B⁻¹, so that neither the unit of the lengths nor the basis in which the cell is given matters;
-this measure is the crate's. Where a basis is given with a group (the Wyckoff distances), every
-operation of the group must keep its metric in this measure.
+The Bravais group of the lattice L of a cell is Aut(L), the integer matrices W with WᵀGW = G
+(ITA 2016 § 1.3.3.1, p. 29). Within a tolerance, W lies in it where R = B·W·B⁻¹, W in the
+Cartesian frame of the cell, is orthogonal to within the tolerance: the largest entry of
+|RᵀR − 1| below it. RᵀR = 1 holds exactly where WᵀGW = G, and the measure depends neither on the
+unit of the lengths nor on the basis in which the cell is given; it is the crate's. Where a basis
+is given with a group (the Wyckoff distances), every operation of the group must lie in the
+Bravais group of its lattice in this measure.
 
 ## Site symmetry of Cartesian directions
 

@@ -16,7 +16,9 @@
 
 use super::matrix::{Matrix, Ring, Vector, assert_small, cofactor, leibniz};
 use crate::error::{Error, Result};
-use crate::tolerances::{JACOBI_SETTLED, JACOBI_SWEEPS, Operations, Tolerance};
+use crate::tolerances::{
+    JACOBI_SETTLED, JACOBI_SWEEPS, Operations, PLAIN_EXPONENT, PLAIN_ROTATION_EXPONENT, Tolerance,
+};
 
 /// The binary exponent `e` of a finite non-zero `x`: `2^e <= |x| < 2^(e + 1)`.
 #[allow(clippy::cast_possible_wrap, clippy::cast_possible_truncation)]
@@ -445,13 +447,6 @@ fn deviation_below<'a>(pairs: impl Iterator<Item = (&'a f64, &'a f64)>, bound: f
     (d < bound).then_some(d)
 }
 
-/// Inputs whose binary exponents lie from −300 to 300, magnitudes from 2⁻³⁰⁰ to below 2³⁰¹ (or
-/// zero), are plain: products of up to three of them
-/// and the sums of such products stay within the normal range, so that the plain `f64`
-/// computation is the same bits as the one on [`Ext`] (with zero made positive), and only a final
-/// division can leave the range.
-const PLAIN_EXPONENT: u64 = 300;
-
 fn plain<'a>(values: impl IntoIterator<Item = &'a f64>) -> bool {
     // The biased exponent of a normal number; that of a subnormal number (0) and of one that is
     // not finite (2047) lie outside the range.
@@ -496,13 +491,6 @@ fn plain_quotient(numerator: f64, denominator: f64) -> Option<f64> {
 fn dot_plain<const N: usize>(a: &[f64; N], b: &[f64; N]) -> f64 {
     a.iter().zip(b).fold(0.0, |s, (x, y)| s + x * y)
 }
-
-/// The smallest binary exponent of a non-zero entry of an orthogonal matrix for which
-/// [`transform_tensor`] computes in plain `f64`: with components from 2⁻³⁰⁰ to 2³⁰⁰, each of up to
-/// four steps multiplies by an entry of at least 2⁻¹⁰⁰ and a sum that cancels loses at most 53
-/// places, so that every value stays above 2⁻⁹¹², and the entries, at most √1.1 in magnitude,
-/// keep it below 2³¹⁰.
-const PLAIN_ROTATION_EXPONENT: i32 = -100;
 
 /// The components of a tensor of rank `rank` in N dimensions (N^rank, the first index the slowest)
 /// in the frame of the orthogonal matrix `m`, times `sign`: `t′_{i…} = sign · Σ m_{ia} … t_{a…}`,

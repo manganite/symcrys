@@ -157,8 +157,9 @@ impl<const N: usize> Lattice<N> {
     /// exactly for the numbers of the basis given, so that the answer depends neither on the unit
     /// of the lengths nor on the basis in which the cell is given. In space (`N` = 3), in the
     /// plane (`N` = 2) and on a line (`N` = 1): an operation of a group with translations is
-    /// passed by its linear part. The list is taken as it is, with or without time reversal;
-    /// equal operations are kept or dropped together.
+    /// passed by its linear part. Each operation of the list is asked on its own, its time
+    /// reversal ignored, and the list is not closed into a group; an operation given twice gives
+    /// one answer for both.
     ///
     /// The lattice is that of the vectors of the basis. For the conventional cell of a centred
     /// lattice the answer is that of the lattice of its edges, whose Bravais group may be larger
@@ -168,8 +169,9 @@ impl<const N: usize> Lattice<N> {
     ///
     /// # Errors
     ///
-    /// [`Error::NotClosed`] where the product of two kept operations stands in the list and is
-    /// dropped: the tolerance is not transitive, and it lies between two distortions of the cell.
+    /// [`Error::NotClosed`] where two operations in the Bravais group within the tolerance have a
+    /// product in the list that is not: Aut(L) is a group, and a tolerance that admits two
+    /// operations but not their product decides no subgroup of it.
     pub fn operations_in_bravais_group_with<T: TimeReversal>(
         &self,
         operations: &[PointOp<N, T>],

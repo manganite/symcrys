@@ -40,9 +40,12 @@ pub(crate) fn apply_to_face<const N: usize>(w: &[[i64; N]; N], h: [i64; N]) -> [
 
 /// The rows of Wᵀ − I.
 pub(crate) fn transpose_minus_identity<const N: usize>(w: &[[i64; N]; N]) -> Vectors<N> {
-    (0..N)
-        .map(|i| std::array::from_fn(|j| w[j][i] - i64::from(i == j)))
-        .collect()
+    Matrix::new(*w)
+        .transpose()
+        .checked_minus_identity()
+        .expect(SMALL)
+        .rows()
+        .to_vec()
 }
 
 /// The canonical form of a subspace, its reduced echelon form.

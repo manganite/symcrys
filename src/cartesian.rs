@@ -3,6 +3,13 @@
 //! otherwise. Their description, the group made exact, the site symmetry and orbits of directions
 //! the tensor forms and the identification with a setting of the catalogue hold in every
 //! dimension.
+//!
+//! A caller's group is answered in floating point without being identified first: the fixed
+//! spaces of its operations by projectors (the site symmetry of directions), and whether it is
+//! centrosymmetric, polar or enantiomorphic, from its operations made exact. The exact engines
+//! take integer matrices in the basis of a setting of the catalogue, which only the
+//! identification gives; identifying the group on every such call would cost more than the
+//! question, about a millisecond for m-3m.
 
 mod directions;
 mod frame;

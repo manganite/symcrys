@@ -35,6 +35,29 @@ fn check<const N: usize>(ops: &[PointOp<N>], x: [i64; N]) -> usize {
     let by_images: Vec<Vec<usize>> = o.iter().map(|(_, c)| c.clone()).collect();
     assert_eq!(by_cosets, by_images);
     assert_eq!(images(ops, act).unwrap().len(), o.len());
+    // The orbit by the cosets of a known subgroup of the stabiliser, in the reversed order of the
+    // elements: the stabiliser itself, none, and the stabiliser with products not at hand for
+    // every other element; each element is mapped onto its image.
+    let reversed: Vec<usize> = (0..ops.len()).rev().collect();
+    for (subgroup, every_other) in [(h.clone(), false), (vec![], false), (h.clone(), true)] {
+        let (seen, image_of) = orbit_by_cosets(
+            &reversed,
+            &subgroup,
+            |g| act(&ops[g]),
+            |a, b| {
+                let ab = ops[a].compose(&ops[b]).unwrap();
+                let j = ops.iter().position(|op| *op == ab).unwrap();
+                (!every_other || j % 2 == 0).then_some(j)
+            },
+        )
+        .unwrap();
+        assert_eq!(seen.len(), o.len());
+        assert!(o.iter().all(|(y, _)| seen.contains(y)));
+        for (g, &k) in image_of.iter().enumerate() {
+            assert_eq!(seen[k], act(&ops[g]).unwrap());
+        }
+        assert_eq!(seen[0], act(&ops[reversed[0]]).unwrap());
+    }
     o.len()
 }
 

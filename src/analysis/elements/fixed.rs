@@ -20,7 +20,7 @@ use crate::analysis::descriptions::describe_parts;
 use crate::analysis::orbits::caller::{fixing, image};
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
-use crate::group::{Group, Law};
+use crate::group::{Group, Law, action};
 use crate::lattice::Coordinates;
 use crate::math::exact::{self, BigFraction, Equation};
 use crate::math::normal_form::{hermite, nullspace, relations};
@@ -533,13 +533,14 @@ pub(crate) fn representatives<const N: usize>(
             "an operation of a group of the catalogue keeps its lattice"
         );
     }
-    // (I − W)e_j in the periodic coordinates.
+    // (W − I)e_j in the periodic coordinates, which span the same lattice as (I − W)e_j.
+    let minus_identity = w.checked_minus_identity().expect(DATA);
     let images: Vec<Vec<i64>> = periodic
         .iter()
         .map(|&j| {
             periodic
                 .iter()
-                .map(|&i| i64::from(i == j) - rows[i][j])
+                .map(|&i| minus_identity.rows()[i][j])
                 .collect()
         })
         .collect();
@@ -884,14 +885,9 @@ impl<const N: usize> Flat<N> {
     /// [`Error::Overflow`](crate::Error::Overflow) where an entry of I − W or a direction does
     /// not fit.
     fn fixed_subspace(&self, w: &Matrix<i64, N>) -> Result<Self> {
+        // (W − I)·x = 0, the same solutions as (I − W)·x = 0.
         let mut equations = nullspace(&columns(&self.linear));
-        for (i, wi) in w.rows().iter().enumerate() {
-            let mut row = [0; N];
-            for (k, x) in row.iter_mut().enumerate() {
-                *x = i64::from(i == k).checked_sub(wi[k]).ok_or_else(overflow)?;
-            }
-            equations.push(row);
-        }
+        equations.extend(w.checked_minus_identity()?.rows());
         let (linear, constant) =
             subspace(&exact::integer_nullspace(&equations, OPERATION)?, OPERATION)?;
         Ok(Self {
@@ -916,8 +912,9 @@ impl<const N: usize> Flat<N> {
         translation: &[BigFraction; N],
         lattice: &TranslationLattice<N>,
     ) -> Result<Vec<Self>> {
-        let w = w.rows();
-        let minus_identity = |v: &[i64; N]| minus_identity(w, v);
+        let w_minus_i = w.checked_minus_identity()?;
+        let minus_identity =
+            |v: &[i64; N]| Ok(*w_minus_i.checked_apply(&Vector::new(*v))?.components());
         let along = columns(&self.linear);
         let images = along
             .iter()
@@ -929,11 +926,10 @@ impl<const N: usize> Flat<N> {
         let normals_of_set = nullspace(&along);
         let c = &self.constant;
         // e = (W − I)·c + w.
-        let e: [BigFraction; N] = std::array::from_fn(|i| {
-            (0..N).fold(translation[i].sub(&c[i]), |s, k| {
-                s.add(&integer(w[i][k]).mul(&c[k]))
-            })
-        });
+        let e = exact::sum(
+            &exact::image(&w_minus_i.rows().map(|row| row.map(integer)), c),
+            translation,
+        );
         let periodic: Vec<usize> = (0..N).filter(|&j| lattice.periodic(j)).collect();
         let r = periodic.len();
         // n·e for each normal, an integer where a lattice vector solves n·t = n·e.
@@ -997,18 +993,14 @@ impl<const N: usize> Flat<N> {
         }
         let mut out: Vec<Self> = Vec::new();
         for t in &offsets {
-            // The points of the set, cut out by its normals, with (I − W)·x = w − t.
+            // The points of the set, cut out by its normals, with (W − I)·x = t − w.
             let mut system: Vec<Equation<N>> = Vec::new();
             for n in &normals_of_set {
                 system.push((n.map(integer), dot_exact(n, c)));
             }
-            for (i, wi) in w.iter().enumerate() {
-                let mut row: [BigFraction; N] = std::array::from_fn(|_| integer(0));
-                for (k, x) in row.iter_mut().enumerate() {
-                    *x = integer(i64::from(i == k).checked_sub(wi[k]).ok_or_else(overflow)?);
-                }
+            for (i, row) in w_minus_i.rows().iter().enumerate() {
                 let ti = periodic.iter().position(|&j| j == i).map_or(0, |k| t[k]);
-                system.push((row, translation[i].sub(&integer(ti))));
+                system.push((row.map(integer), integer(ti).sub(&translation[i])));
             }
             let set = Self::solutions(system, lattice, self.order)?;
             if !out.contains(&set) {
@@ -1088,28 +1080,12 @@ fn orbit_of<const N: usize, W: TranslationPart<N>, L: Law<Element = SymOp<N, Non
     let pointwise: Vec<usize> = (0..ops.len())
         .filter(|&h| e.is_fixed_by(&ops[h], lattice).unwrap_or(false))
         .collect();
-    let mut image_of: Vec<Option<usize>> = vec![None; ops.len()];
-    let mut orbit: Vec<FixedSet<N>> = Vec::new();
-    for &g in order {
-        if image_of[g].is_some() {
-            continue;
-        }
-        let y = e.image(&ops[g], lattice)?;
-        let k = orbit.iter().position(|x| *x == y).unwrap_or_else(|| {
-            orbit.push(y);
-            orbit.len() - 1
-        });
-        image_of[g] = Some(k);
-        for &h in &pointwise {
-            if let Some(j) = product(group, g, h) {
-                image_of[j].get_or_insert(k);
-            }
-        }
-    }
-    let image_of = image_of
-        .into_iter()
-        .map(|k| k.expect("`order` lists every operation"))
-        .collect();
+    let (orbit, image_of) = action::orbit_by_cosets(
+        order,
+        &pointwise,
+        |g| e.image(&ops[g], lattice),
+        |g, h| product(group, g, h),
+    )?;
     Ok((orbit, image_of, pointwise))
 }
 
@@ -1240,19 +1216,6 @@ pub(crate) fn coset_descriptions<const N: usize, T: TimeReversal, W: Translation
                 .checked_add(&Vector::new(t).to_rational()?)?;
             out.push((i, describe_parts(op.linear_part(), w)?));
         }
-    }
-    Ok(out)
-}
-
-/// (W − I)·v for an integer vector v, with W given by its rows.
-fn minus_identity<const N: usize>(w: &[[i64; N]; N], v: &[i64; N]) -> Result<[i64; N]> {
-    let mut out = [0; N];
-    for (i, o) in out.iter_mut().enumerate() {
-        let mut sum: i128 = -i128::from(v[i]);
-        for (k, &x) in v.iter().enumerate() {
-            sum += i128::from(w[i][k]) * i128::from(x);
-        }
-        *o = i64::try_from(sum).map_err(|_| overflow())?;
     }
     Ok(out)
 }

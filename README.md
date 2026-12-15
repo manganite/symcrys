@@ -5,9 +5,9 @@ on one exact core for every family of groups: the 32 crystal classes and the 122
 groups, the 10 plane point groups and the 17 plane groups, the 7 frieze groups, and the 2 point
 groups and 2 space groups of one dimension. Each group has its settings, operations and symbols;
 the crate computes Wyckoff positions, site symmetry and orbits, symmetry elements, crystal forms,
-changes of coordinates and the forms of property tensors. The domain is that of
-[symcrys](https://github.com/manganite/symcrys); the crate has no required runtime dependencies
-(`serde` behind the feature `serde`).
+changes of coordinates and the forms of property tensors. The pins of computed results of its
+predecessor [symcrys](https://github.com/manganite/symcrys) run as a regression test; the crate
+has no required runtime dependencies (`serde` behind the feature `serde`).
 
 The crate is not yet on crates.io, and the repository is private; with access to it, add the crate
 from the repository:
