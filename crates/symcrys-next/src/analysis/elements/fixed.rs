@@ -132,17 +132,13 @@ fn solutions_in<const N: usize>(
     let (equations, pivots) =
         exact::reduced(system).expect("the equations of a flat have a solution");
     let coefficients: Vec<[BigFraction; N]> = equations.iter().map(|e| e.0.clone()).collect();
-    let (directions, firsts) =
-        exact::primitive_echelon(&exact::kernel(&coefficients, &pivots), operation)?;
-    let mut linear = [[0; N]; N];
-    for (d, first) in directions.into_iter().zip(firsts) {
-        for (row, x) in linear.iter_mut().zip(d) {
-            row[first] = x;
-        }
-    }
+    let linear = in_columns(exact::primitive_echelon(
+        &exact::kernel(&coefficients, &pivots),
+        operation,
+    )?);
     // A set through the origin has the origin as its constant: every coordinate is zero.
     if equations.iter().all(|e| e.1.is_zero()) {
-        return Ok((Matrix::new(linear), std::array::from_fn(|_| integer(0))));
+        return Ok((linear, std::array::from_fn(|_| integer(0))));
     }
     let mut constrained = equations;
     for i in order.coordinates(N) {
@@ -162,7 +158,36 @@ fn solutions_in<const N: usize>(
         }
     }
     let point: [BigFraction; N] = std::array::from_fn(|i| constrained[i].1.clone());
-    Ok((Matrix::new(linear), point))
+    Ok((linear, point))
+}
+
+/// The directions of a reduced echelon form, each in the column of its first non-zero
+/// component, from the rows and the columns of their pivots.
+fn in_columns<const N: usize>((directions, firsts): (Vec<[i64; N]>, Vec<usize>)) -> Matrix<i64, N> {
+    let mut linear = [[0; N]; N];
+    for (d, first) in directions.into_iter().zip(firsts) {
+        for (row, x) in linear.iter_mut().zip(d) {
+            row[first] = x;
+        }
+    }
+    Matrix::new(linear)
+}
+
+/// The subspace along the integer `directions`, a flat through the origin, written as
+/// [`location`] writes it: its directions the reduced echelon form of their span, its constant
+/// the origin.
+///
+/// # Errors
+///
+/// [`Error::Overflow`](crate::Error::Overflow) where a direction does not fit.
+fn subspace<const N: usize>(
+    directions: &[[i64; N]],
+    operation: &'static str,
+) -> Result<(Matrix<i64, N>, [BigFraction; N])> {
+    Ok((
+        in_columns(exact::integer_primitive_echelon(directions, operation)?),
+        std::array::from_fn(|_| integer(0)),
+    ))
 }
 
 /// The flat through `point` along the integer `directions`, linearly independent, written as
@@ -189,6 +214,25 @@ pub(crate) fn flat<const N: usize>(
 ///
 /// [`Error::Overflow`](crate::Error::Overflow) where a direction does not fit.
 fn flat_in<const N: usize>(
+    point: &[BigFraction; N],
+    directions: &[[i64; N]],
+    order: Order,
+    operation: &'static str,
+) -> Result<(Matrix<i64, N>, [BigFraction; N])> {
+    // Through the origin the equations n·x = 0 are those of the span of the directions, whose
+    // form needs no system: the same flat (`a_flat_through_the_origin_is_the_one_solved_for`).
+    if point.iter().all(BigFraction::is_zero) {
+        return subspace(directions, operation);
+    }
+    flat_solved(point, directions, order, operation)
+}
+
+/// [`flat_in`] by the solutions of n·x = n·point for the normals n of the directions.
+///
+/// # Errors
+///
+/// [`Error::Overflow`](crate::Error::Overflow) where a direction does not fit.
+fn flat_solved<const N: usize>(
     point: &[BigFraction; N],
     directions: &[[i64; N]],
     order: Order,
@@ -553,11 +597,16 @@ impl<const N: usize> FixedSet<N> {
         op: &SymOp<N, NonMagnetic, W>,
         lattice: &TranslationLattice<N>,
     ) -> Result<Self> {
-        let point = image(
-            op,
-            &exact::components(self.location.constant.components()),
-            lattice,
-        );
+        // A set through the origin and an operation without translation: W·0 + 0 = 0.
+        let point = if self.is_linear_under(op) {
+            std::array::from_fn(|_| integer(0))
+        } else {
+            image(
+                op,
+                &exact::components(self.location.constant.components()),
+                lattice,
+            )
+        };
         let along = self
             .directions()
             .iter()
@@ -587,8 +636,18 @@ impl<const N: usize> FixedSet<N> {
                 return Ok(false);
             }
         }
+        // W·0 + 0 = 0: the origin is fixed without a lattice translation.
+        if self.is_linear_under(op) {
+            return Ok(true);
+        }
         let x = exact::components(self.location.constant.components());
         Ok(fixing(op, &x, lattice)?.is_some())
+    }
+
+    /// Whether the set passes through the origin and the operation has no translation part, so
+    /// that the operation acts on it as its linear part on a subspace.
+    fn is_linear_under<T: TimeReversal, W: TranslationPart<N>>(&self, op: &SymOp<N, T, W>) -> bool {
+        self.location.constant.is_zero() && op.translation_vector().is_zero()
     }
 
     /// The whole space, the fixed set of the identity.
@@ -701,8 +760,10 @@ impl<const N: usize> Flat<N> {
         lattice: &TranslationLattice<N>,
         order: Order,
     ) -> Result<Self> {
-        // Without a periodic coordinate, the only translate is the flat itself.
-        let constant = if (0..N).any(|j| lattice.periodic(j)) {
+        // Without a periodic coordinate, the only translate is the flat itself; through the
+        // origin, its constant is 0, the least value of each coordinate in [0, 1), and stays.
+        let through_origin = constant.iter().all(BigFraction::is_zero);
+        let constant = if !through_origin && (0..N).any(|j| lattice.periodic(j)) {
             least_translate_in(&linear, constant, lattice, &[], order)?.0
         } else {
             constant.clone().map(|c| c.lowest())
@@ -743,6 +804,59 @@ impl<const N: usize> Flat<N> {
     /// Where the classes are infinitely many, which no lattice of the catalogue, spanned by basis
     /// vectors of the coordinate system and kept by the operations, gives.
     pub(crate) fn fixed_by(
+        &self,
+        w: &Matrix<i64, N>,
+        translation: &[BigFraction; N],
+        lattice: &TranslationLattice<N>,
+    ) -> Result<Vec<Self>> {
+        // Through the origin, under an operation without translation and without a periodic
+        // coordinate, there is no lattice translation to choose: the one flat fixed is the
+        // subspace of the set that W fixes pointwise
+        // (`the_flats_fixed_through_the_origin_are_those_of_the_lattice_translations`).
+        if self.constant.iter().all(BigFraction::is_zero)
+            && translation.iter().all(BigFraction::is_zero)
+            && !(0..N).any(|j| lattice.periodic(j))
+        {
+            return Ok(vec![self.fixed_subspace(w)?]);
+        }
+        self.fixed_by_translations(w, translation, lattice)
+    }
+
+    /// The subspace of a set through the origin that W fixes pointwise: the solutions of n·x = 0
+    /// for the normals n of the set and of (I − W)·x = 0.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`](crate::Error::Overflow) where an entry of I − W or a direction does
+    /// not fit.
+    fn fixed_subspace(&self, w: &Matrix<i64, N>) -> Result<Self> {
+        let mut equations = nullspace(&columns(&self.linear));
+        for (i, wi) in w.rows().iter().enumerate() {
+            let mut row = [0; N];
+            for (k, x) in row.iter_mut().enumerate() {
+                *x = i64::from(i == k).checked_sub(wi[k]).ok_or_else(overflow)?;
+            }
+            equations.push(row);
+        }
+        let (linear, constant) =
+            subspace(&exact::integer_nullspace(&equations, OPERATION)?, OPERATION)?;
+        Ok(Self {
+            linear,
+            constant,
+            order: self.order,
+        })
+    }
+
+    /// [`fixed_by`](Self::fixed_by) by the lattice translations t of (W, w + t), for every flat.
+    ///
+    /// # Errors
+    ///
+    /// As [`fixed_by`](Self::fixed_by).
+    ///
+    /// # Panics
+    ///
+    /// As [`fixed_by`](Self::fixed_by).
+    fn fixed_by_translations(
         &self,
         w: &Matrix<i64, N>,
         translation: &[BigFraction; N],
