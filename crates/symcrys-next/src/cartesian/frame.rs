@@ -60,6 +60,26 @@ pub(crate) fn cartesian_operations_in<const N: usize, T: TimeReversal>(
     operations: &[PointOp<N, T>],
     basis: &Basis<N>,
 ) -> Box<[CartesianOp<N, T>]> {
+    // In the basis of the frame itself R = W, whose entries are small integers.
+    let orthonormal = basis.iter().enumerate().all(|(i, row)| {
+        row.iter().enumerate().all(|(j, x)| {
+            let unit = if i == j { Root3::one() } else { Root3::zero() };
+            x.minus(&unit).is_zero()
+        })
+    });
+    if orthonormal {
+        return operations
+            .iter()
+            .map(|op| {
+                let r = op
+                    .linear_part()
+                    .rows()
+                    .map(|row| row.map(|x| f64::from(i32::try_from(x).expect(SMALL))));
+                CartesianOp::new(Matrix::new(r), op.time_reversal())
+                    .expect("the entries are finite")
+            })
+            .collect();
+    }
     let back = inverse(basis);
     operations
         .iter()
