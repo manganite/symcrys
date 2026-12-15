@@ -11,7 +11,9 @@
 //! "Bounds").
 
 use crate::math::fraction::binary;
+use crate::math::matrix::LARGEST_DIMENSION;
 use crate::math::wide::BigInt;
+use crate::tensor::TensorRank;
 
 pub(crate) mod kinds;
 
@@ -48,6 +50,62 @@ pub(crate) const DENOMINATOR_CAP: i64 = 1 << 62;
 /// F(n + 1), above 2⁶³ from n = 92 on; one more leaves a margin. Derived from the representation
 /// of a [`Rational`](crate::math::Rational); the Fibonacci numbers are checked by a test.
 pub(crate) const CONTINUED_FRACTION_QUOTIENTS: usize = 93;
+
+/// The largest magnitude of the binary exponent of a plain number: inputs whose exponents lie from
+/// −300 to 300, magnitudes from 2⁻³⁰⁰ to below 2³⁰¹ (or zero), are computed in plain `f64`, the
+/// same bits as the computation on the extended exponent of `math::float` (with zero made
+/// positive), and only a final division can leave the normal range. Derived from binary64 and
+/// the largest dimension [`LARGEST_DIMENSION`]: a product of up to that many factors (a term of a
+/// determinant) lies from 2⁻⁹⁰⁰ to below 2⁹⁰³ and is a multiple of 2⁻⁹⁵², so that a sum of up to
+/// 3! such products, cancelling or not, is zero or lies from 2⁻⁹⁵² to below 2⁹⁰⁶, within the
+/// normal range of 2⁻¹⁰²² to 2¹⁰²⁴; the largest exponent with that property is 323, so that 300
+/// leaves a margin. Checked when the crate is compiled.
+pub(crate) const PLAIN_EXPONENT: u64 = 300;
+
+/// ⌈log₂ x⌉ for x ≥ 1.
+const fn ceil_log2(x: u64) -> u64 {
+    if x <= 1 {
+        0
+    } else {
+        (u64::BITS - (x - 1).leading_zeros()) as u64
+    }
+}
+
+/// n!.
+const fn factorial(n: u64) -> u64 {
+    let mut f = 1;
+    let mut k = 2;
+    while k <= n {
+        f *= k;
+        k += 1;
+    }
+    f
+}
+
+/// The largest rank of a tensor.
+const LARGEST_RANK: u64 = TensorRank::ALL[TensorRank::ALL.len() - 1].value() as u64;
+
+const _: () = {
+    let d = LARGEST_DIMENSION as u64;
+    // The least multiple of a product of d plain factors, 2^-(d·300 + 52), and the largest sum
+    // of d! such products, below 2^(d·301 + ⌈log₂ d!⌉), lie in the normal range.
+    assert!(d * PLAIN_EXPONENT + 52 < 1022);
+    assert!(d * (PLAIN_EXPONENT + 1) + ceil_log2(factorial(d)) < 1024);
+    // A tensor turned in plain f64, in up to `LARGEST_RANK` steps: a value falls in a step by at
+    // most 2^(PLAIN_ROTATION_EXPONENT − 53), an entry and the places a sum cancels, and grows by
+    // at most d·√1.1 < 2^(⌈log₂ d⌉ + 1), a sum of d products of entries at most √1.1.
+    let fall = PLAIN_ROTATION_EXPONENT.unsigned_abs() as u64 + 53;
+    assert!(PLAIN_EXPONENT + LARGEST_RANK * fall < 1022);
+    assert!(PLAIN_EXPONENT + 1 + LARGEST_RANK * (ceil_log2(d) + 1) < 1024);
+};
+
+/// The smallest binary exponent of a non-zero entry of an orthogonal matrix by which a tensor is
+/// turned in plain `f64`: with components within [`PLAIN_EXPONENT`], each of up to four steps
+/// (the largest rank) multiplies by an entry of at least 2⁻¹⁰⁰, and a sum that cancels loses at
+/// most 53 places, so that every value stays above 2⁻⁹¹²; the entries, at most √1.1 in magnitude,
+/// keep it below 2³¹⁰. Derived from binary64, the largest dimension and the largest rank; checked
+/// when the crate is compiled.
+pub(crate) const PLAIN_ROTATION_EXPONENT: i32 = -100;
 
 /// The slack of the test q³ · tolerance ≤ 1 + this, decided exactly on the binary values, that
 /// decides the largest denominator q of a fraction read within a tolerance, so that a tolerance

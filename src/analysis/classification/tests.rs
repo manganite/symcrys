@@ -1,5 +1,5 @@
 use super::*;
-use crate::catalogue::{CatalogueKey, CrystalClass, PlanePointGroup};
+use crate::catalogue::{CatalogueKey, CrystalClass, LinePointGroup, PlanePointGroup};
 
 fn m<const N: usize>(rows: [[i64; N]; N]) -> Matrix<i64, N> {
     Matrix::new(rows)
@@ -155,17 +155,50 @@ fn every_operation_of_every_crystal_class_is_classified_with_its_axis_and_sense(
     }
 }
 
-#[test]
-fn the_classification_in_i64_is_that_in_integers_of_any_length() {
-    let agree = |w: &Matrix<i64, 3>| match classify_in::<Matrix<i64, 3>, 3>(w) {
+/// Whether W is classified in i64, where it is classified as in integers of any length.
+fn agree<const N: usize>(w: &Matrix<i64, N>) -> bool {
+    match classify_in::<Matrix<i64, N>, N>(w) {
         Ok(found) => {
-            let exact = classify_in::<[[BigInt; 3]; 3], 3>(w)
+            let exact = classify_in::<[[BigInt; N]; N], N>(w)
                 .unwrap_or_else(|_| unreachable!("integers of any length always fit"));
             assert_eq!(found, exact, "{w:?}");
             true
         }
         Err(DoesNotFit) => false,
-    };
+    }
+}
+
+#[test]
+fn the_classification_in_i64_is_that_in_integers_of_any_length_on_the_line_and_in_the_plane() {
+    for group in LinePointGroup::ALL {
+        for setting in group.settings() {
+            for op in setting.operations() {
+                assert!(agree(op.linear_part()), "{group:?} {op:?}");
+            }
+        }
+    }
+    for group in PlanePointGroup::ALL {
+        for setting in group.settings() {
+            for op in setting.operations() {
+                assert!(agree(op.linear_part()), "{group:?} {op:?}");
+            }
+        }
+    }
+    // A sixfold rotation with entries near 2³¹, whose products are computed wide inside the
+    // products of i64 and fit: classified in i64.
+    let k = 1_i64 << 31;
+    assert!(agree(&Matrix::new([[1 - k, -1 - k * k + k], [1, k]])));
+    // A matrix whose square has an entry 2⁶³: answered in integers of any length.
+    let big = 1_i64 << 62;
+    let w = Matrix::new([[-1, big], [0, -1]]);
+    assert!(!agree(&w));
+    let exact = classify_in::<[[BigInt; 2]; 2], 2>(&w)
+        .unwrap_or_else(|_| unreachable!("integers of any length always fit"));
+    assert_eq!(classify(&w), exact);
+}
+
+#[test]
+fn the_classification_in_i64_is_that_in_integers_of_any_length() {
     // Every operation of the crystal classes is classified in i64.
     for class in CrystalClass::ALL {
         for setting in class.settings() {

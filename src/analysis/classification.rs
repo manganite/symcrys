@@ -266,12 +266,7 @@ impl<const N: usize> Integers<N> for Matrix<i64, N> {
         self.checked_neg().map_err(|_| DoesNotFit)
     }
     fn minus_identity(&self) -> Fits<Self> {
-        self.checked_add(
-            &Matrix::<i64, N>::identity()
-                .checked_neg()
-                .map_err(|_| DoesNotFit)?,
-        )
-        .map_err(|_| DoesNotFit)
+        self.checked_minus_identity().map_err(|_| DoesNotFit)
     }
     fn is_zero(&self) -> bool {
         Matrix::is_zero(self)
@@ -311,9 +306,7 @@ impl<const N: usize> Integers<N> for [[BigInt; N]; N] {
         Ok(self.clone().map(|row| row.map(|x| x.negated())))
     }
     fn minus_identity(&self) -> Fits<Self> {
-        Ok(std::array::from_fn(|i| {
-            std::array::from_fn(|j| self[i][j].minus(&BigInt::from_i64(i64::from(i == j))))
-        }))
+        Ok(exact::minus_identity(self))
     }
     fn is_zero(&self) -> bool {
         self.iter().flatten().all(BigInt::is_zero)

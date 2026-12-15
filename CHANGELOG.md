@@ -30,7 +30,8 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   - The optional feature `serde`: `Serialize` and `Deserialize` for the value types, keys and
     numbers in their text forms, every value with an invariant read through its constructor.
 
-  The domain is that of symcrys 0.17.0, checked against all 9006 of its API pins; deliberate
-  differences are listed in `tests/pins/DEVIATIONS.md`. Rust 1.88 or later.
+  The computed results are checked against all 9006 API pins of symcrys 0.17.0, its predecessor,
+  as a regression test; deliberate differences are listed in `tests/pins/DEVIATIONS.md`. Rust
+  1.88 or later.
 
 [Unreleased]: https://github.com/manganite/symcrys_rust/commits/main

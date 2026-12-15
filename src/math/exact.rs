@@ -313,6 +313,19 @@ pub(crate) fn product<R: Ring, const N: usize>(a: &[[R; N]; N], b: &[[R; N]; N])
     std::array::from_fn(|i| std::array::from_fn(|j| dot(&a[i], |k| b[k][j].clone())))
 }
 
+/// m − I, exactly in a ring of exact values.
+pub(crate) fn minus_identity<R: Ring, const N: usize>(m: &[[R; N]; N]) -> [[R; N]; N] {
+    std::array::from_fn(|i| {
+        std::array::from_fn(|j| {
+            if i == j {
+                m[i][j].minus(&R::one())
+            } else {
+                m[i][j].clone()
+            }
+        })
+    })
+}
+
 /// m·v, exactly in a ring of exact values.
 pub(crate) fn image<R: Ring, const N: usize>(m: &[[R; N]; N], v: &[R; N]) -> [R; N] {
     std::array::from_fn(|i| dot(&m[i], |k| v[k].clone()))
@@ -856,6 +869,71 @@ mod tests {
         assert!(integer > 0 && not_integer > 0);
     }
 
+    /// The conjugates P⁻¹WP of the operations `ops` under each basis `bases`, in i64 where they
+    /// fit and in rationals: the same; how many are integer matrices and how many are not.
+    fn conjugates_alike<const N: usize>(
+        ops: &[Matrix<Rational, N>],
+        bases: &[Matrix<Rational, N>],
+        wide: &Matrix<Rational, N>,
+    ) -> (usize, usize) {
+        const OP: &str = "test";
+        let (mut integer, mut not_integer) = (0, 0);
+        for p in bases.iter().chain([wide]) {
+            let q = p.inverse().unwrap();
+            for w in ops {
+                let expected = conjugated_rational(&q, w, p, OP);
+                match conjugated_small(&q, w, p) {
+                    Ok(found) => {
+                        assert_eq!(Ok(found), expected, "{p:?} {w:?}");
+                        match found {
+                            Some(_) => integer += 1,
+                            None => not_integer += 1,
+                        }
+                    }
+                    Err(DoesNotFit) => assert!(p == wide, "{p:?} {w:?}"),
+                }
+                assert_eq!(conjugated(&q, w, p, OP), expected, "{p:?} {w:?}");
+            }
+        }
+        (integer, not_integer)
+    }
+
+    #[test]
+    fn a_conjugate_in_i64_is_the_conjugate_in_rationals_on_the_line_and_in_the_plane() {
+        use crate::catalogue::{CatalogueKey, LinePointGroup, PlanePointGroup};
+        let r = |n, d| Rational::new(n, d).unwrap();
+        // The operations of every setting of the plane point groups, under a shear, a doubled
+        // axis, a basis of denominators 3 and one whose scaled entries leave i64.
+        let mut plane = Vec::new();
+        for group in PlanePointGroup::ALL {
+            for setting in group.settings() {
+                for op in setting.operations() {
+                    plane.push(op.linear_part().to_rational().unwrap());
+                }
+            }
+        }
+        let bases = [
+            Matrix::new([[r(1, 1), r(1, 1)], [r(0, 1), r(1, 1)]]),
+            Matrix::new([[r(2, 1), r(0, 1)], [r(0, 1), r(1, 1)]]),
+            Matrix::new([[r(2, 3), r(1, 3)], [r(-1, 3), r(1, 3)]]),
+        ];
+        let wide = Matrix::new([[r(1 << 40, 3), r(0, 1)], [r(0, 1), r(1, (1 << 40) + 1)]]);
+        let (integer, not_integer) = conjugates_alike(&plane, &bases, &wide);
+        assert!(integer > 0 && not_integer > 0);
+        // On the line every conjugate is the operation itself.
+        let mut line = Vec::new();
+        for group in LinePointGroup::ALL {
+            for setting in group.settings() {
+                for op in setting.operations() {
+                    line.push(op.linear_part().to_rational().unwrap());
+                }
+            }
+        }
+        let bases = [Matrix::new([[r(2, 1)]]), Matrix::new([[r(1, 3)]])];
+        let (_, not_integer) = conjugates_alike(&line, &bases, &Matrix::new([[r(1 << 40, 3)]]));
+        assert_eq!(not_integer, 0);
+    }
+
     #[test]
     fn the_echelon_form_and_null_space_are_exact_beyond_the_range_of_the_rationals() {
         const OP: &str = "test";
@@ -944,6 +1022,17 @@ mod tests {
             if set.iter().flatten().all(|x| x.unsigned_abs() <= 2) {
                 assert!(integer_echelon(set).is_some(), "{set:?}");
                 assert!(integer_kernel(set).is_some(), "{set:?}");
+            }
+        }
+        // On the line: every small value and the ends, alone and in pairs.
+        let line: Vec<[i64; 1]> = [i64::MIN, -max, -3, -2, -1, 0, 1, 2, 3, max]
+            .into_iter()
+            .map(|x| [x])
+            .collect();
+        for &a in &line {
+            same_in_integers(&[a]);
+            for &b in &line {
+                same_in_integers(&[a, b]);
             }
         }
         // In the plane: lines and pairs of small vectors.

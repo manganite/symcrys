@@ -297,11 +297,16 @@ fn position<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
     let mut system: Vec<Equation<N>> = Vec::new();
     for (&i, t) in operations.iter().zip(translations) {
         let op = &setting.operations()[i];
-        let w = op.linear_part().rows();
         let shift = op.translation_vector().checked_add(&t.to_rational()?)?;
-        for (r, row) in w.iter().enumerate() {
-            let a: [BigFraction; N] = std::array::from_fn(|k| integer(i64::from(r == k) - row[k]));
-            system.push((a, BigFraction::of(shift[r])));
+        // (W − I)·x = −(w + t), the points that (W, w + t) fixes.
+        for (r, row) in op
+            .linear_part()
+            .checked_minus_identity()?
+            .rows()
+            .iter()
+            .enumerate()
+        {
+            system.push((row.map(integer), BigFraction::of(-shift[r])));
         }
     }
     let element = FixedSet::solutions(system, setting.translations())?;

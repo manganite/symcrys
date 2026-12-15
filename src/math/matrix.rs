@@ -706,6 +706,24 @@ impl<const N: usize> Matrix<i64, N> {
         })
     }
 
+    /// W − I: the matrix less the identity, whose kernel is the space that W fixes pointwise.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] where an entry of the diagonal does not fit.
+    pub(crate) fn checked_minus_identity(&self) -> Result<Self> {
+        let mut out = self.0;
+        for (i, row) in out.iter_mut().enumerate() {
+            row[i] = row[i]
+                .checked_sub(1)
+                .filter(|&v| v != i64::MIN)
+                .ok_or(Error::Overflow {
+                    operation: "Matrix::checked_minus_identity",
+                })?;
+        }
+        Ok(Self(out))
+    }
+
     /// The negated matrix.
     ///
     /// # Errors
