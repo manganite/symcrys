@@ -4,12 +4,11 @@
 //! the tensor forms and the identification with a setting of the catalogue hold in every
 //! dimension.
 //!
-//! A caller's group is answered in floating point without being identified first: the fixed
-//! spaces of its operations by projectors (the site symmetry of directions), and whether it is
-//! centrosymmetric, polar or enantiomorphic, from its operations made exact. The exact engines
-//! take integer matrices in the basis of a setting of the catalogue, which only the
-//! identification gives; identifying the group on every such call would cost more than the
-//! question, about a millisecond for m-3m.
+//! Some questions of the group made exact are answered in floating point, without identifying it:
+//! the fixed spaces of its operations by projectors (the site symmetry of directions), and whether
+//! it is centrosymmetric, polar or enantiomorphic. The exact engines take integer matrices, and
+//! Cartesian operations become integer matrices only in a lattice basis, which the identification
+//! finds; identifying the group for each such question would cost more than the question.
 
 mod directions;
 mod frame;

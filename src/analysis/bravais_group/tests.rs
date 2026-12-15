@@ -134,6 +134,29 @@ fn a_tolerance_between_two_distortions_is_refused() {
 }
 
 #[test]
+fn a_product_is_found_by_its_linear_part_whatever_its_time_reversal() {
+    // The operations of m-3m, the product of the refused pair alone carrying time reversal: the
+    // list still holds the linear part of the product, which the cell does not keep.
+    let cell = diagonal(1.0, 1.000_003, 1.000_006);
+    let ops = CrystalClass::MBar3M.default_setting().operations();
+    let Err(Error::NotClosed { product, .. }) = kept(CrystalClass::MBar3M, &cell, 1e-5) else {
+        panic!("the cell lies between two distortions")
+    };
+    let magnetic: Vec<PointOp<3, Magnetic>> = ops
+        .iter()
+        .enumerate()
+        .map(|(i, op)| PointOp::new(*op.linear_part(), (), Magnetic(i == product)).unwrap())
+        .collect();
+    let error = cell
+        .operations_in_bravais_group_with(&magnetic, tolerance(1e-5))
+        .unwrap_err();
+    assert!(
+        matches!(error, Error::NotClosed { product: p, .. } if p == product),
+        "{error:?}"
+    );
+}
+
+#[test]
 fn the_scale_of_the_cell_does_not_matter() {
     let class = CrystalClass::_6OverMmm;
     let reference = kept(class, &hexagonal(1.0), 1e-5).unwrap();

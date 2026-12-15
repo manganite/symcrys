@@ -57,6 +57,10 @@ fn check<const N: usize>(ops: &[PointOp<N>], x: [i64; N]) -> usize {
             assert_eq!(seen[k], act(&ops[g]).unwrap());
         }
         assert_eq!(seen[0], act(&ops[reversed[0]]).unwrap());
+        if subgroup.is_empty() {
+            let in_order: Vec<_> = reversed.iter().map(|&g| ops[g]).collect();
+            assert_eq!(seen, images(&in_order, act).unwrap());
+        }
     }
     o.len()
 }

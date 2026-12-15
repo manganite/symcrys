@@ -313,6 +313,19 @@ pub(crate) fn product<R: Ring, const N: usize>(a: &[[R; N]; N], b: &[[R; N]; N])
     std::array::from_fn(|i| std::array::from_fn(|j| dot(&a[i], |k| b[k][j].clone())))
 }
 
+/// m − I, exactly in a ring of exact values.
+pub(crate) fn minus_identity<R: Ring, const N: usize>(m: &[[R; N]; N]) -> [[R; N]; N] {
+    std::array::from_fn(|i| {
+        std::array::from_fn(|j| {
+            if i == j {
+                m[i][j].minus(&R::one())
+            } else {
+                m[i][j].clone()
+            }
+        })
+    })
+}
+
 /// m·v, exactly in a ring of exact values.
 pub(crate) fn image<R: Ring, const N: usize>(m: &[[R; N]; N], v: &[R; N]) -> [R; N] {
     std::array::from_fn(|i| dot(&m[i], |k| v[k].clone()))

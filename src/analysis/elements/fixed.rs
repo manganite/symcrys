@@ -878,11 +878,11 @@ impl<const N: usize> Flat<N> {
     }
 
     /// The subspace of a set through the origin that W fixes pointwise: the solutions of n·x = 0
-    /// for the normals n of the set and of (I − W)·x = 0.
+    /// for the normals n of the set and of (W − I)·x = 0.
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`](crate::Error::Overflow) where an entry of I − W or a direction does
+    /// [`Error::Overflow`](crate::Error::Overflow) where an entry of W − I or a direction does
     /// not fit.
     fn fixed_subspace(&self, w: &Matrix<i64, N>) -> Result<Self> {
         // (W − I)·x = 0, the same solutions as (I − W)·x = 0.

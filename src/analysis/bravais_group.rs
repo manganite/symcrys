@@ -157,9 +157,9 @@ impl<const N: usize> Lattice<N> {
     /// exactly for the numbers of the basis given, so that the answer depends neither on the unit
     /// of the lengths nor on the basis in which the cell is given. In space (`N` = 3), in the
     /// plane (`N` = 2) and on a line (`N` = 1): an operation of a group with translations is
-    /// passed by its linear part. Each operation of the list is asked on its own, its time
-    /// reversal ignored, and the list is not closed into a group; an operation given twice gives
-    /// one answer for both.
+    /// passed by its linear part. Each operation of the list is asked by its linear part W alone,
+    /// with or without time reversal, and the list is not closed into a group; operations of one
+    /// W have one answer.
     ///
     /// The lattice is that of the vectors of the basis. For the conventional cell of a centred
     /// lattice the answer is that of the lattice of its edges, whose Bravais group may be larger
@@ -170,19 +170,21 @@ impl<const N: usize> Lattice<N> {
     /// # Errors
     ///
     /// [`Error::NotClosed`] where two operations in the Bravais group within the tolerance have a
-    /// product in the list that is not: Aut(L) is a group, and a tolerance that admits two
-    /// operations but not their product decides no subgroup of it.
+    /// product whose linear part is that of an operation of the list that is not: Aut(L) is a
+    /// group, and a tolerance that admits two operations but not their product decides no
+    /// subgroup of it.
     pub fn operations_in_bravais_group_with<T: TimeReversal>(
         &self,
         operations: &[PointOp<N, T>],
         tolerance: Tolerance<Metric>,
     ) -> Result<Vec<usize>> {
         crate::error::named("Lattice::operations_in_bravais_group_with", || {
-            let mut first: HashMap<&PointOp<N, T>, usize> = HashMap::new();
+            // The classes of equal linear parts: the answer depends on W alone.
+            let mut first: HashMap<&Matrix<i64, N>, usize> = HashMap::new();
             let class_of: Vec<usize> = operations
                 .iter()
                 .enumerate()
-                .map(|(i, op)| *first.entry(op).or_insert(i))
+                .map(|(i, op)| *first.entry(op.linear_part()).or_insert(i))
                 .collect();
             let metric = ExactMetric::new(self);
             let tolerance = binary(tolerance.value());
@@ -196,7 +198,10 @@ impl<const N: usize> Lattice<N> {
             for &a in &kept_classes {
                 for &b in &kept_classes {
                     // A product whose entries do not fit is no operation of the list.
-                    let Ok(p) = operations[a].compose(&operations[b]) else {
+                    let Ok(p) = operations[a]
+                        .linear_part()
+                        .checked_mul(operations[b].linear_part())
+                    else {
                         continue;
                     };
                     if let Some(&c) = first.get(&p)
