@@ -9,6 +9,7 @@ use std::sync::OnceLock;
 use super::{BlackWhitePointGroup, MagneticPointGroup};
 use crate::analysis::descriptions::DescriptionFamily;
 use crate::analysis::elements::elements;
+use crate::catalogue::magnetic::unitary_class;
 use crate::catalogue::point::symbols::{
     cubic_spelling, grey_spelling, schoenflies_in_ita, schoenflies_in_vol_d,
 };
@@ -155,7 +156,7 @@ fn schoenflies(group: MagneticPointGroup) -> Box<str> {
         MagneticPointGroup::White(c) => name(c).into(),
         MagneticPointGroup::Grey(c) => format!("{}R", name(c)).into(),
         MagneticPointGroup::BlackWhite(g) => {
-            let subgroup = group.default_setting().unitary_subgroup().key();
+            let subgroup = unitary_class(group.default_setting().operations());
             format!("{}({})", name(g.crystal_class()), name(subgroup)).into()
         }
     }
