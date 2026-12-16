@@ -689,46 +689,6 @@ fn forms_are_computed_in_one_two_and_three_dimensions() {
     assert_eq!(&*s.tensor_form(polar_vector).basis()[0], &[0.0, 0.0, 1.0]);
 }
 
-/// A caller's group of two dimensions gives its tensor forms in base 2.
-#[test]
-fn a_callers_group_of_the_plane_has_its_forms() {
-    use crate::cartesian::{CartesianGroup, CartesianOp};
-    use crate::tolerances::Tolerance;
-    // The sixfold rotation of the plane, rounded to 6 decimals.
-    let six = CartesianOp::new(
-        [[0.5, -0.866_025], [0.866_025, 0.5]],
-        crate::op::NonMagnetic,
-    )
-    .unwrap();
-    let g = CartesianGroup::new_with(&[six], Tolerance::new(1e-5).unwrap()).unwrap();
-    assert_eq!(g.exact_operations().len(), 6);
-    let form = g
-        .tensor_form(spec(
-            TensorRank::Two,
-            TensorKind::Polar,
-            IntrinsicSymmetry::SymmetricFirstPair,
-        ))
-        .unwrap();
-    // The entries of a caller's form as computed: 1, 0, 0, 1 to rounding.
-    assert_eq!(form.basis().len(), 1);
-    let isotropic = [1.0, 0.0, 0.0, 1.0];
-    assert!(
-        form.basis()[0]
-            .iter()
-            .zip(isotropic)
-            .all(|(x, y)| (x - y).abs() < 1e-12),
-        "{form:?}"
-    );
-    let third = g
-        .tensor_form(spec(
-            TensorRank::Three,
-            TensorKind::Polar,
-            IntrinsicSymmetry::General,
-        ))
-        .unwrap();
-    assert_eq!(third.basis(), []);
-}
-
 /// The least remainder of a pivot over the threshold, the largest of another seed under it, the
 /// forms refused, and how far an entry of a form lies from a multiple of 1/6 before it is set to
 /// it.

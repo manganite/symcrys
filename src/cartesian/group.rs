@@ -115,7 +115,7 @@ impl fmt::Debug for Memo {
 
 /// The Cartesian operations of a caller as a group: checked for orthogonality, closed within a
 /// tolerance and made exact once (`docs/conventions.md`, "Tolerances"), and identified.
-/// The tensor forms it is asked for are computed once and kept with it.
+/// In space, the tensor forms it is asked for are computed once and kept with it.
 #[derive(Debug)]
 #[must_use]
 pub struct CartesianGroup<const N: usize, T: TimeReversal = NonMagnetic> {

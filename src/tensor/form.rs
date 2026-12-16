@@ -760,14 +760,16 @@ fn kept<const N: usize, T: family::Tensors>(group: &CartesianGroup<N, T>) -> &Ke
     })
 }
 
-impl<const N: usize> CartesianGroup<N, NonMagnetic> {
-    /// The form of a time-even tensor under the group made exact, in the caller's frame, its
-    /// components numbered in base N ([`TensorForm`]); computed once and kept with the group.
-    /// A component is a parameter where its remainder after the parameters before it lies above
-    /// one threshold, derived from the [`deviation`](Self::deviation) of the caller's operations
-    /// from the group made exact, the precision of binary64, the rank and the dimension, so that
-    /// a component that depends on those before it under a group within the deviation is no
-    /// parameter (`docs/conventions.md`, "Tensors").
+impl CartesianGroup<3, NonMagnetic> {
+    /// The form of a time-even property tensor under the group made exact, in the caller's frame,
+    /// its components numbered in base 3 ([`TensorForm`]); computed once and kept with the group.
+    /// Property tensors are of space, so that a group of space alone has them, as among the
+    /// settings the crystal classes and the magnetic point groups alone do. A component is a
+    /// parameter where its remainder after the parameters before it lies above one threshold,
+    /// derived from the [`deviation`](Self::deviation) of the caller's operations from the group
+    /// made exact, the precision of binary64, the rank and the dimension, so that a component that
+    /// depends on those before it under a group within the deviation is no parameter
+    /// (`docs/conventions.md`, "Tensors").
     ///
     /// # Errors
     ///
@@ -779,9 +781,7 @@ impl<const N: usize> CartesianGroup<N, NonMagnetic> {
             kept_form(self, spec, false, spec.ordinal())
         })
     }
-}
 
-impl CartesianGroup<3, NonMagnetic> {
     /// Whether the group made exact allows the property: a non-zero tensor of its specification.
     #[must_use]
     pub fn allows_property(&self, property: TensorProperty) -> bool {
@@ -799,11 +799,11 @@ impl CartesianGroup<3, NonMagnetic> {
     }
 }
 
-impl<const N: usize> CartesianGroup<N, Magnetic> {
-    /// The form of a tensor under the group made exact, in the caller's frame, its components
-    /// numbered in base N; a time-odd tensor changes sign under an operation with time reversal.
-    /// Computed once and kept with the group, with the threshold of the remainders of the tensor
-    /// form of a group without time reversal.
+impl CartesianGroup<3, Magnetic> {
+    /// The form of a property tensor under the group made exact, in the caller's frame, its
+    /// components numbered in base 3; a time-odd tensor changes sign under an operation with time
+    /// reversal. Computed once and kept with the group, with the threshold of the remainders of
+    /// the tensor form of a group without time reversal; of space alone, as that one.
     ///
     /// # Errors
     ///
@@ -815,9 +815,7 @@ impl<const N: usize> CartesianGroup<N, Magnetic> {
             kept_form(self, spec.spec(), odd, spec.ordinal())
         })
     }
-}
 
-impl CartesianGroup<3, Magnetic> {
     /// Whether the group made exact allows the property.
     #[must_use]
     pub fn allows_property(&self, property: MagneticTensorProperty) -> bool {
