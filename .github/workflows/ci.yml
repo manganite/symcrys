@@ -47,7 +47,9 @@ jobs:
       - name: test (all features)
         run: cargo test --workspace --all-features
       - name: doc
-        run: cargo doc --workspace --no-deps --all-features
+        # Every item, private ones included; a link from a public item to a private one is refused
+        # here as well.
+        run: cargo doc --workspace --no-deps --all-features --document-private-items
         env:
           RUSTDOCFLAGS: '-D warnings'
       - name: package
