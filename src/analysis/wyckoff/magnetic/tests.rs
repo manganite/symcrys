@@ -312,8 +312,8 @@ fn carried<const N: usize>(op: &PointOp<N, Magnetic>) -> Matrix<i64, N> {
 /// its columns are moments m with θ·det(W)·W·m = m for each operation of `site`, as many as the
 /// invariant moments have dimensions, the trace of the average of the signed Cartesian
 /// operations θ·det R·R; at the first coordinates in reduced echelon form, each parameter in the
-/// column of its pivot, the pivot positive; at the others the image θ·det(W)·W·first under an
-/// operation that carries the first coordinates onto them.
+/// column of its pivot, the pivot positive; at the others the image θ·det(W)·W·first under every
+/// operation that carries the first coordinates onto them, the same under each.
 fn assert_moment<const N: usize>(
     moment: &Matrix<i64, N>,
     first: &Matrix<i64, N>,
@@ -365,18 +365,23 @@ fn assert_moment<const N: usize>(
             );
         }
     } else {
-        let image = ops
+        let carrying: Vec<&PointOp<N, Magnetic>> = ops
             .iter()
-            .find(|op| {
+            .filter(|op| {
                 op.linear_part().checked_mul(&at.0.linear).unwrap() == at.1.linear
                     && op.point(at.0.constant).unwrap() == at.1.constant
             })
-            .expect("an operation carries the first coordinates");
-        assert_eq!(
-            carried(image).checked_mul(first).unwrap(),
-            *moment,
-            "{what}"
-        );
+            .collect();
+        // The operations that carry them are a coset of the site symmetry of the first
+        // coordinates, as many as that of `at.1` has, its conjugate.
+        assert_eq!(carrying.len(), site.len(), "{what}");
+        for image in carrying {
+            assert_eq!(
+                carried(image).checked_mul(first).unwrap(),
+                *moment,
+                "{what}: under {image:?}"
+            );
+        }
     }
 }
 
@@ -521,7 +526,8 @@ type PrintedPosition<const N: usize> = (String, String, Vec<(Coordinates<N>, Mat
 
 /// The printed positions whose coordinates have no constant term, the positions of the point group
 /// at the origin of a symmorphic group, compared with `positions`: the same coordinates, the same
-/// multiplicity and the same moment at each coordinate; every position of the point group printed.
+/// multiplicity, the same oriented site symmetry and the same moment at each coordinate; every
+/// position of the point group printed.
 fn compare_with_print<const N: usize>(
     positions: &[super::MagneticWyckoffPosition<N>],
     printed: &[PrintedPosition<N>],
@@ -535,7 +541,7 @@ fn compare_with_print<const N: usize>(
         })
         .collect();
     assert_eq!(positions.len(), through_origin.len(), "{what}");
-    for (label, _, rows) in through_origin {
+    for (label, site_symmetry, rows) in through_origin {
         let what = format!("{what} {label}");
         let position = positions
             .iter()
@@ -543,6 +549,7 @@ fn compare_with_print<const N: usize>(
             .unwrap_or_else(|| panic!("{what}: no position"));
         let multiplicity: usize = label.split(' ').next().unwrap().parse().unwrap();
         assert_eq!(position.multiplicity(), multiplicity, "{what}");
+        assert_eq!(position.site_symmetry(), site_symmetry, "{what}");
         assert_eq!(position.coordinates().len(), rows.len(), "{what}");
         for (c, moment) in rows {
             let k = position

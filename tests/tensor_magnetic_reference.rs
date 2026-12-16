@@ -781,8 +781,9 @@ fn a_moment_at_a_point_fixed_by_the_whole_group_is_allowed_in_the_printed_groups
 }
 
 /// The tensors these tables are compared with: ITC Vol. D § 1.5.1.1 and § 1.5.2 (`M_s`, an axial
-/// vector, p. 107, that time inversion reverses, p. 110), eq. (1.5.7.4) (`Λ_ijk`, axial, time-odd, rank 3, symmetric in j, k, p. 134) and
-/// § 1.5.8.1 (`α_ij`, an axial time-odd tensor of rank 2, p. 140).
+/// vector, p. 107, that time inversion reverses, p. 110), eq. (1.5.7.4) (`Λ_ijk`, axial,
+/// time-odd, rank 3, symmetric in j, k, p. 134) and § 1.5.8.1 (`α_ij`, an axial time-odd tensor
+/// of rank 2, p. 140).
 #[test]
 fn the_compared_tensors_are_those_of_the_properties() {
     let spec = |rank, kind, intrinsic| {

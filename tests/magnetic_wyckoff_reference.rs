@@ -1,8 +1,8 @@
 //! The magnetic moments of the Wyckoff positions of the magnetic point groups are those Litvin,
 //! _Magnetic Space Groups_ (2007), prints, read from
 //! `references/litvin/magnetic-space-groups-2007-positions.md`, the general position of P6′ from
-//! `references/litvin/magnetic-space-groups-2007-general-positions.md`: in the symmorphic groups P6′
-//! (No. 168.3.1341), P3m′1 (No. 156.3.1281) and P6′m′m (No. 183.3.1417), with the origin on the
+//! `references/litvin/magnetic-space-groups-2007-general-positions.md`: in the symmorphic groups
+//! P6′ (No. 168.3.1341), P3m′1 (No. 156.3.1281) and P6′m′m (No. 183.3.1417), with the origin on the
 //! point group, a position whose coordinates have no constant term is fixed by operations through
 //! the origin only, so that it is the position of the magnetic point group 6′, 3m′1 or 6′m′m with
 //! the same coordinates, multiplicity, oriented site symmetry and moments. The moments are given

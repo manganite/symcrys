@@ -202,7 +202,7 @@ qualifier, names the default, and the order of the further settings, are the cra
   them, so that W is the matrix of the coordinates: `-y,x-y,z [-v,u-v,w]` for 3⁺ with hexagonal axes
   (D. B. Litvin, _Magnetic Space Groups_ (2007), No. 168.3.1341 P6′), and so the moments of the
   magnetic Wyckoff positions are given ("Magnetic groups"). In the frame of "Cartesian frame" the
-  matrix would have entries ±√3/2 with hexagonal and rhombohedral axes.
+  matrix would have irrational entries with hexagonal and rhombohedral axes.
 - **The plane and the line** have the moment `[u,v]` and `[u]`, carried by θ·det(W)·W of their
   dimension, as Litvin (2007) prints it (p4′mm′, No. 11.4.56; pm′, No. 2.3.6): the components in the
   plane, or along the line, of an axial vector whose reflection lines, or points, are mirror planes
@@ -910,10 +910,13 @@ definition and of the groups that have it:
   whose operation carries time reversal (`4'..`, `mm'2'`, `-1'`; in the plane the rotation point
   too, `4'm'm`); an entry `n/m` written `m` keeps the prime of its reflection. A grey site group,
   which holds time reversal itself, is written as the symbol of F with `1'` appended, as the grey
-  keys are (`m.m21'`, the general position `11'`). Rules of the crate: the print sources of the
-  crate's transcriptions (`references/`) give no Wyckoff positions of magnetic point groups; the
-  positions through the origin of the symmorphic magnetic groups P6′, P3m′1 and P6′m′m that
-  D. B. Litvin, _Magnetic Space Groups_ (2007), prints have these symbols.
+  keys are (`m.m21'`, the general position `11'`). These are rules of the crate: the print sources
+  of the crate's transcriptions (`references/`) give no Wyckoff positions of magnetic point groups,
+  and the grey site groups and the entries `n/m` are not checked against print. Checked against
+  print are the oriented symbols of the positions through the origin of the symmorphic magnetic
+  groups that D. B. Litvin, _Magnetic Space Groups_ (2007), prints with the origin on their point
+  group, which are the positions of that point group: P6′, P3m′1 and P6′m′m, p4′mm′ in the plane,
+  pm′ on the line.
 - **The magnetic moment at a position** is given at each of its coordinates by its components
   along the basis vectors of the setting, carried by θ·det(W)·W as "Text form of operations"
   states, in the plane and on the line too: the moment M·(u, v, w), M a matrix of integers whose
@@ -925,7 +928,10 @@ definition and of the groups that have it:
   first coordinates onto them (ITA 2016 § 3.6.3.9, p. 862), the same for every such operation,
   since two of them differ by one of the site symmetry, which keeps the first moment. So Litvin
   (2007) prints them: `[u,2u,0]` at x,0,z and `[-2u,-u,0]` at 0,x,z in P6′m′m (No. 183.3.1417),
-  `[0,v]` at x,0 in p4′mm′ (No. 11.4.56), `[u]` and `[-u]` at x and −x in pm′ (No. 2.3.6). At a
+  `[0,v]` at x,0 in p4′mm′ (No. 11.4.56), `[u]` and `[-u]` at x and −x in pm′ (No. 2.3.6). With
+  rhombohedral axes the moments are along a_R, b_R, c_R by the same rule, a rule of the crate:
+  Litvin (2007), Table 3, gives the positions of the rhombohedral groups with hexagonal axes only
+  (R3m′, No. 160.3.1297, with the centring (2/3,1/3,1/3)). At a
   point fixed by the whole group it is the ferromagnetic moment of the group, of the 31 groups of
   ITC Vol. D Table 1.5.2.4 only; in a grey group it vanishes.
 - **Symmetry elements of a magnetic point group** are those of F ("Symmetry elements"), each
