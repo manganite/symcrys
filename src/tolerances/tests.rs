@@ -16,6 +16,30 @@ fn largest<K: CatalogueKey + crate::catalogue::sealed::Operations>() -> usize {
         .expect("a family has groups")
 }
 
+/// The dimension of the operations of a family.
+fn dimension<K, const N: usize, T, W>() -> usize
+where
+    K: crate::catalogue::sealed::Operations<Operation = crate::op::SymOp<N, T, W>>,
+    T: crate::op::TimeReversal,
+    W: crate::op::TranslationPart<N>,
+{
+    N
+}
+
+#[test]
+fn the_largest_dimension_is_the_largest_of_the_families() {
+    let dimensions = [
+        dimension::<CrystalClass, 3, _, _>(),
+        dimension::<MagneticPointGroup, 3, _, _>(),
+        dimension::<PlanePointGroup, 2, _, _>(),
+        dimension::<PlaneGroup, 2, _, _>(),
+        dimension::<FriezeGroup, 2, _, _>(),
+        dimension::<LinePointGroup, 1, _, _>(),
+        dimension::<LineGroup, 1, _, _>(),
+    ];
+    assert_eq!(dimensions.into_iter().max(), Some(LARGEST_DIMENSION));
+}
+
 #[test]
 fn the_order_of_each_family_is_the_largest_of_its_catalogue() {
     assert_eq!(largest::<CrystalClass>(), CRYSTAL_CLASS_ORDER);
@@ -110,4 +134,46 @@ fn the_largest_denominator_is_the_largest_q_with_q_cubed_times_the_tolerance_at_
     assert_eq!(largest_denominator(1.0 / 27.0), 3);
     assert_eq!(largest_denominator(0.099), 2);
     assert_eq!(largest_denominator(5e-324), 1 << 62);
+    // The slack on both sides: 1/8 and the binary64 numbers above it up to 8t = 1 + 3ε admit 2;
+    // the next, 8t = 1 + 4ε, does not.
+    let eighth = |ulps: u64| f64::from_bits(0.125_f64.to_bits() + ulps);
+    for ulps in 0..=3 {
+        assert_eq!(largest_denominator(eighth(ulps)), 2, "{ulps}");
+    }
+    assert_eq!(largest_denominator(eighth(4)), 1);
+}
+
+#[test]
+fn a_tolerance_meant_as_one_over_q_cubed_allows_q_written_or_computed() {
+    // Computed in binary64 as (1/q)³: 1/q (or 0.1 read), then two products.
+    assert_eq!(largest_denominator(0.1_f64.powi(3)), 10);
+    assert_eq!(largest_denominator(0.1 * 0.1 * 0.1), 10);
+    // For q = 127 635, q³ · (i·i·i) is about 1 + 4.47u: above 1 + 2ε, within 1 + 3ε.
+    for q in [5_u32, 10, 20, 127_635] {
+        let inverse = 1.0 / f64::from(q);
+        assert_eq!(
+            largest_denominator(inverse * inverse * inverse),
+            i64::from(q)
+        );
+    }
+    // Written as decimals and read: one rounding.
+    assert_eq!(largest_denominator(1e-3), 10);
+    assert_eq!(largest_denominator(8e-3), 5);
+    assert_eq!(largest_denominator(1.25e-4), 20);
+    for q in 1..=2000_u32 {
+        let x = f64::from(q);
+        let inverse = 1.0 / x;
+        // Exact: q³ ≤ 8·10⁹ < 2⁵³.
+        let cube = x * x * x;
+        let forms = [
+            // Correctly rounded 1/q³: q³ is exact, one division.
+            1.0 / cube,
+            inverse * inverse * inverse,
+            inverse * (inverse * inverse),
+            inverse.powi(3),
+        ];
+        for (k, t) in forms.into_iter().enumerate() {
+            assert_eq!(largest_denominator(t), i64::from(q), "q = {q}, form {k}");
+        }
+    }
 }

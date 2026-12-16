@@ -69,6 +69,10 @@ pub struct WyckoffPosition<const N: usize> {
     /// its coordinates; none for the general position.
     #[cfg_attr(feature = "serde", serde(skip))]
     orbit: Box<[FixedSet<N>]>,
+    /// For each coordinate, the index of the operation of the (0,…,0)+ set whose image of the
+    /// first coordinates it is.
+    #[cfg_attr(feature = "serde", serde(skip))]
+    carriers: Box<[usize]>,
 }
 
 impl<const N: usize> WyckoffPosition<N> {
@@ -123,6 +127,12 @@ impl<const N: usize> WyckoffPosition<N> {
     /// coordinates; none for the general position.
     pub(crate) fn orbit(&self) -> &[FixedSet<N>] {
         &self.orbit
+    }
+
+    /// For each coordinate, in their order, the index of the operation of the (0,…,0)+ set that
+    /// carries the first coordinates onto it: W·L = L′ and W·c + w = c′ modulo the lattice.
+    pub(crate) fn carriers(&self) -> &[usize] {
+        &self.carriers
     }
 }
 
@@ -318,8 +328,9 @@ impl<const N: usize, W: TranslationPart<N>, L: Law<Element = SymOp<N, NonMagneti
     }
 
     /// The coordinates of a position: the images of the first under the operations of the
-    /// (0,…,0)+ set, each once modulo the lattice and the centring.
-    fn coordinates(&self, first: Coordinates<N>) -> Vec<Coordinates<N>> {
+    /// (0,…,0)+ set, each once modulo the lattice and the centring, each with the index of the
+    /// operation whose image it is.
+    fn coordinates(&self, first: Coordinates<N>) -> (Vec<Coordinates<N>>, Vec<usize>) {
         let reduce = |x: &Vector<Rational, N>| {
             self.lattice
                 .reduce(x)
@@ -333,16 +344,18 @@ impl<const N: usize, W: TranslationPart<N>, L: Law<Element = SymOp<N, NonMagneti
                     .any(|s| reduce(&a.constant.checked_add(s).expect(DATA)) == b.constant)
         };
         let mut out: Vec<Coordinates<N>> = Vec::new();
-        for op in &self.ops[..self.own] {
+        let mut carriers = Vec::new();
+        for (i, op) in self.ops[..self.own].iter().enumerate() {
             let image = Coordinates {
                 linear: op.linear_part().checked_mul(&first.linear).expect(DATA),
                 constant: reduce(&op.point(first.constant).expect(DATA)),
             };
             if !out.iter().any(|x| same(x, &image)) {
                 out.push(image);
+                carriers.push(i);
             }
         }
-        out
+        (out, carriers)
     }
 
     /// The special position of an orbit, its first representative one of `listed` where the orbit
@@ -500,6 +513,12 @@ pub(crate) fn positions<
         .iter()
         .position(|op| *op.linear_part() == Matrix::identity() && op.translation_vector().is_zero())
         .expect("a group holds the identity");
+    // The coordinates of the general position are the operations of the (0,…,0)+ set, each the
+    // image of the first, x, under itself.
+    assert_eq!(
+        identity, 0,
+        "the operations of a group of the catalogue begin with the identity"
+    );
     let general = WyckoffPosition {
         letter: letter(special.len()),
         multiplicity: ops.len(),
@@ -513,14 +532,19 @@ pub(crate) fn positions<
             .collect(),
         site_symmetry_operations: Box::new([identity]),
         orbit: Box::new([]),
+        carriers: (0..sets.own).collect(),
     };
-    let position = |letter: char, s: Special<N>| WyckoffPosition {
-        letter,
-        multiplicity: s.multiplicity,
-        site_symmetry_symbol: s.symbol.into(),
-        coordinates: sets.coordinates(written(&s.representative, lattice)).into(),
-        site_symmetry_operations: s.site.into(),
-        orbit: s.orbit.into(),
+    let position = |letter: char, s: Special<N>| {
+        let (coordinates, carriers) = sets.coordinates(written(&s.representative, lattice));
+        WyckoffPosition {
+            letter,
+            multiplicity: s.multiplicity,
+            site_symmetry_symbol: s.symbol.into(),
+            coordinates: coordinates.into(),
+            site_symmetry_operations: s.site.into(),
+            orbit: s.orbit.into(),
+            carriers: carriers.into(),
+        }
     };
     let mut out = vec![general];
     for (i, s) in special.into_iter().enumerate().rev() {

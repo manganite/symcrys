@@ -6,7 +6,7 @@
 //! of site, a direction or a point ([`family`]).
 
 use crate::analysis::Identified;
-use crate::analysis::identification::identified;
+use crate::analysis::identification::identified_group;
 use crate::catalogue::point_group::family::PointGroups;
 use crate::catalogue::sealed::Operations;
 use crate::catalogue::{CatalogueKey, PointGroupKey, Setting};
@@ -350,10 +350,12 @@ where
                         .expect("an operation has a unimodular linear part")
                 })
                 .collect();
-            // The group made of the linear parts is checked once; the identification needs a
-            // group of the family.
-            Group::from_elements(PointLaw::default(), &linear, T::ORDER)?;
-            identified(&linear)
+            // The group made of the linear parts is checked once, and identified as it is built.
+            identified_group(&Group::from_elements(
+                PointLaw::default(),
+                &linear,
+                T::ORDER,
+            )?)
         })
     }
 }

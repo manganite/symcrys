@@ -1,6 +1,11 @@
 use super::*;
-use crate::catalogue::{CrystalClass, LinePointGroup, PlanePointGroup};
+use crate::analysis::identification::point_group_key;
+use crate::catalogue::affine_group::AffineGroupKey;
+use crate::catalogue::{
+    CrystalClass, FriezeGroup, LineGroup, LinePointGroup, PlaneGroup, PlanePointGroup,
+};
 use crate::group::magnetic::Member;
+use crate::op::AffineOp;
 use crate::op::NonMagnetic;
 
 fn group<const N: usize>(generators: &[[[i64; N]; N]]) -> PointSetting<N, NonMagnetic> {
@@ -205,4 +210,88 @@ fn the_assignment_of_a_black_white_group_is_read_back_and_a_grey_group_has_none(
         assignment_in(CrystalClass::_4Mm, grey.group.elements()),
         None
     );
+}
+
+/// The setting a route finds, where it finds one.
+type Found<const N: usize, T> = Option<Setting<<T as family::PointGroups<N>>::Key>>;
+
+/// The setting of `operations` by the search over the settings of the family and by the
+/// signature, each where it finds one.
+fn by_both_routes<const N: usize, T: family::PointGroups<N>>(
+    operations: &[PointOp<N, T>],
+) -> (Found<N, T>, Found<N, T>) {
+    (
+        setting_of_operations(operations),
+        setting_in(point_group_key(operations), operations),
+    )
+}
+
+/// Every setting of a family of point groups is found as itself by both routes, from its
+/// operations in their order and reversed.
+fn both_routes_find_every_setting<const N: usize, T: family::PointGroups<N>>() {
+    for &key in <T::Key as CatalogueKey>::ALL {
+        for &setting in <T::Key as sealed::Operations>::settings_of(key) {
+            let mut operations = <T::Key as sealed::Operations>::operations_of(setting).to_vec();
+            for _ in 0..2 {
+                assert_eq!(
+                    by_both_routes(&operations),
+                    (Some(setting), Some(setting)),
+                    "{key:?} setting {}",
+                    setting.index()
+                );
+                operations.reverse();
+            }
+        }
+    }
+}
+
+/// The point group of every setting of a family of groups with translations is the same setting
+/// by both routes.
+fn both_routes_find_the_point_groups<K, const N: usize>()
+where
+    K: AffineGroupKey<Operation = AffineOp<N>>,
+    NonMagnetic: family::PointGroups<N>,
+{
+    for &key in K::ALL {
+        for &setting in <K as sealed::Operations>::settings_of(key) {
+            let (search, signature) = by_both_routes(setting.point_group_map().operations());
+            assert!(search.is_some(), "{key:?} setting {}", setting.index());
+            assert_eq!(search, signature, "{key:?} setting {}", setting.index());
+        }
+    }
+}
+
+/// The Laue class of every group of a family is the group of its operations with −I by the
+/// signature.
+fn both_routes_find_every_laue_class<const N: usize>()
+where
+    NonMagnetic: family::PointGroups<N>,
+{
+    type Key<const N: usize> = <NonMagnetic as family::PointGroups<N>>::Key;
+    for &key in <Key<N> as CatalogueKey>::ALL {
+        let default = <Key<N> as sealed::Operations>::settings_of(key)[0];
+        let laue: Vec<PointOp<N>> = with_centre(&linear_parts(
+            default.operations().iter().map(|op| *op.linear_part()),
+        ))
+        .into_iter()
+        .map(|w| PointOp::new(w, (), NonMagnetic).unwrap())
+        .collect();
+        let by_signature = point_group_key(&laue);
+        assert!(setting_in(by_signature, &laue).is_some(), "{key:?}");
+        assert_eq!(laue_class(key), by_signature, "{key:?}");
+    }
+}
+
+#[test]
+fn the_search_over_the_settings_and_the_signature_find_the_same_setting() {
+    both_routes_find_every_setting::<3, NonMagnetic>();
+    both_routes_find_every_setting::<3, Magnetic>();
+    both_routes_find_every_setting::<2, NonMagnetic>();
+    both_routes_find_every_setting::<1, NonMagnetic>();
+    both_routes_find_the_point_groups::<PlaneGroup, 2>();
+    both_routes_find_the_point_groups::<FriezeGroup, 2>();
+    both_routes_find_the_point_groups::<LineGroup, 1>();
+    both_routes_find_every_laue_class::<3>();
+    both_routes_find_every_laue_class::<2>();
+    both_routes_find_every_laue_class::<1>();
 }

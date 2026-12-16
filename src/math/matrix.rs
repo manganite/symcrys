@@ -14,6 +14,7 @@ use super::integer::{cross_i128, fit_i64, gcd_u128};
 use super::rational::Rational;
 use super::wide::{Wide256, Wide832};
 use crate::error::{Error, Result};
+use crate::tolerances::LARGEST_DIMENSION;
 
 /// A square matrix of `N` rows of `N` entries.
 ///
@@ -391,14 +392,11 @@ pub(super) fn permutations(k: usize) -> &'static [([usize; 3], bool)] {
     }
 }
 
-/// The largest dimension the crate computes in, the bound that [`assert_small`] checks.
-pub(crate) const LARGEST_DIMENSION: usize = 3;
-
-/// Refuses, at compile time, a dimension other than 1, 2 and 3.
+/// Refuses, at compile time, a dimension other than 1 to [`LARGEST_DIMENSION`], 3.
 pub(crate) const fn assert_small<const N: usize>() {
     const {
         assert!(
-            N >= 1 && N <= 3,
+            N >= 1 && N <= LARGEST_DIMENSION,
             "the crate computes in one, two and three dimensions"
         );
     };

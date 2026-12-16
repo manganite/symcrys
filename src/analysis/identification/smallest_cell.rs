@@ -736,8 +736,9 @@ fn first_of<const N: usize>(
 /// lattice, with the shortest columns, and for each of the caller's operations `linear`, in order,
 /// the index of the operation of the default setting, `default`, that P carries onto it:
 /// W′ = P⁻¹WP, with the same time reversal. `generators` are the generators of the default
-/// setting. With time reversal the isomorphisms keep it, so that the change carries each
-/// operation of the default setting onto one of the same time reversal.
+/// setting; `group` is the group of `linear`, its elements in their order, where it is built.
+/// With time reversal the isomorphisms keep it, so that the change carries each operation of the
+/// default setting onto one of the same time reversal.
 ///
 /// # Errors
 ///
@@ -751,6 +752,7 @@ pub(super) fn smallest_cell<const N: usize, T: TimeReversal>(
     default: &[PointOp<N, T>],
     generators: &[PointOp<N, T>],
     linear: &[PointOp<N, T>],
+    group: Option<&Points<N, T>>,
 ) -> Result<(Matrix<i64, N>, Box<[usize]>)> {
     let position = |set: &[PointOp<N, T>], w: &PointOp<N, T>| set.iter().position(|x| x == w);
     // The identity where it carries the default setting onto the caller's operations.
@@ -762,7 +764,13 @@ pub(super) fn smallest_cell<const N: usize, T: TimeReversal>(
         return Ok((Matrix::identity(), correspondence));
     }
     let default_group = group_of(default)?;
-    let caller = group_of(linear)?;
+    let built;
+    let caller = if let Some(group) = group {
+        group
+    } else {
+        built = group_of(linear)?;
+        &built
+    };
     let matrices: Vec<Matrix<i64, N>> = generators.iter().map(|g| *g.linear_part()).collect();
     let parts = parts(&matrices);
     let generators: Vec<u16> = generators
@@ -776,7 +784,7 @@ pub(super) fn smallest_cell<const N: usize, T: TimeReversal>(
         })
         .collect();
     let mut candidates: Vec<(Option<Vec<Column>>, BigInt, Vec<u16>)> = Vec::new();
-    for map in isomorphisms(&default_group, &generators, &caller)? {
+    for map in isomorphisms(&default_group, &generators, caller)? {
         let pairs: Vec<(Matrix<i64, N>, Matrix<i64, N>)> = generators
             .iter()
             .map(|&g| {
