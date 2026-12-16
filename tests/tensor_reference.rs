@@ -1,10 +1,11 @@
 //! The tensor forms and properties are those of print: the numbers of independent fourth-rank
 //! components of every class (ITC Vol. D § 1.1.4.10.6, pp. 27–29); the pyroelectric,
 //! piezoelectric and optically active classes with their numbers of components, and the
-//! enantiomorphic ones (ITA 2016 Table 3.2.2.1, p. 738); the magnetic point groups that allow
-//! ferromagnetism (ITC Vol. D Table 1.5.2.4, p. 113), piezomagnetism (Table 1.5.7.1, p. 134) and
-//! the linear magnetoelectric effect (Table 1.5.8.1, p. 139), and the 31 ferrotoroidic ones
-//! (footnote 3 of Table 1.5.8.1).
+//! enantiomorphic ones (ITA 2016 Table 3.2.2.1, p. 738), and the same properties of the acentric
+//! classes as R. E. Newnham, _Properties of Materials_ (2005), marks them (Table 30.2, p. 332);
+//! the magnetic point groups that allow ferromagnetism (ITC Vol. D Table 1.5.2.4, p. 113),
+//! piezomagnetism (Table 1.5.7.1, p. 134) and the linear magnetoelectric effect (Table 1.5.8.1,
+//! p. 139), and the 31 ferrotoroidic ones (footnote 3 of Table 1.5.8.1).
 
 mod common;
 
@@ -135,6 +136,49 @@ fn the_noncentrosymmetric_classes_have_the_printed_properties_and_numbers_of_com
             .count(),
         11
     );
+}
+
+/// R. E. Newnham, _Properties of Materials_ (2005), Table 30.2 (p. 332): the classes printed are
+/// the 21 without a centre of symmetry, and each has the printed marks: optical activity (O), the
+/// gyrotropic property; enantiomorphism (E); piezoelectricity (P); pyroelectricity (P*). The
+/// marks add up to the summary printed beside the table: "Optical activity 15", "Enantiomorphism
+/// 11", "Piezoelectricity 20", "Pyroelectricity 10".
+#[test]
+fn the_acentric_classes_have_the_properties_newnham_marks() {
+    let doc = Document::parse(&common::read("references/newnham/tables-12.2-30.1-30.2.md"));
+    let table = doc
+        .section("Table 30.2")
+        .unwrap()
+        .tables()
+        .unwrap()
+        .remove(0);
+    assert_eq!(table.header, ["Class", "O", "E", "P", "P*"]);
+    let mut classes = BTreeSet::new();
+    let mut marks = [0; 4];
+    for r in &table.rows {
+        let class: CrystalClass = r[0].parse().unwrap();
+        let has = [
+            class.allows_property(TensorProperty::Gyrotropic),
+            class.is_enantiomorphic(),
+            class.allows_property(TensorProperty::Piezoelectric),
+            class.allows_property(TensorProperty::Pyroelectric),
+        ];
+        for (k, mark) in ["O", "E", "P", "P*"].into_iter().enumerate() {
+            let cell = r[k + 1].as_str();
+            assert!(cell == mark || cell.is_empty(), "{}: {cell}", r[0]);
+            assert_eq!(has[k], cell == mark, "{}: {mark}", r[0]);
+            marks[k] += usize::from(cell == mark);
+        }
+        assert!(classes.insert(class), "{}", r[0]);
+    }
+    let acentric: BTreeSet<CrystalClass> = CrystalClass::ALL
+        .iter()
+        .copied()
+        .filter(|c| !c.is_centrosymmetric())
+        .collect();
+    assert_eq!(classes, acentric);
+    assert_eq!(classes.len(), 21);
+    assert_eq!(marks, [15, 11, 20, 10]);
 }
 
 /// The groups of a table of Vol. D, by their Hermann–Mauguin symbols in the column given, up to

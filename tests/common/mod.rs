@@ -1,13 +1,15 @@
 //! Readers of the shared test data: print transcriptions under `references/` and pins and fixtures
 //! under `tests/pins/` of the repository, the layer that replays the API pins through the crate
 //! (`compat`), the replay of the ITC baselines (`baseline`) and the comparison of results that the
-//! replays share (`results`). Each test binary uses part of them.
+//! replays share (`results`), and the comparison of computed tensor forms with printed ones
+//! (`forms`). Each test binary uses part of them.
 
 #![allow(dead_code)]
 
 pub mod baseline;
 pub mod birss;
 pub mod compat;
+pub mod forms;
 pub mod frieze;
 pub mod keys;
 pub mod markdown;
