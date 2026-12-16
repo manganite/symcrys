@@ -16,6 +16,30 @@ fn largest<K: CatalogueKey + crate::catalogue::sealed::Operations>() -> usize {
         .expect("a family has groups")
 }
 
+/// The dimension of the operations of a family.
+fn dimension<K, const N: usize, T, W>() -> usize
+where
+    K: crate::catalogue::sealed::Operations<Operation = crate::op::SymOp<N, T, W>>,
+    T: crate::op::TimeReversal,
+    W: crate::op::TranslationPart<N>,
+{
+    N
+}
+
+#[test]
+fn the_largest_dimension_is_the_largest_of_the_families() {
+    let dimensions = [
+        dimension::<CrystalClass, 3, _, _>(),
+        dimension::<MagneticPointGroup, 3, _, _>(),
+        dimension::<PlanePointGroup, 2, _, _>(),
+        dimension::<PlaneGroup, 2, _, _>(),
+        dimension::<FriezeGroup, 2, _, _>(),
+        dimension::<LinePointGroup, 1, _, _>(),
+        dimension::<LineGroup, 1, _, _>(),
+    ];
+    assert_eq!(dimensions.into_iter().max(), Some(LARGEST_DIMENSION));
+}
+
 #[test]
 fn the_order_of_each_family_is_the_largest_of_its_catalogue() {
     assert_eq!(largest::<CrystalClass>(), CRYSTAL_CLASS_ORDER);

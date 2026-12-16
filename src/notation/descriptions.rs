@@ -8,7 +8,8 @@ use crate::analysis::descriptions::{OperationDescription, OperationKind, Sense, 
 use crate::error::{Error, Result};
 use crate::lattice::Uvw;
 use crate::math::Matrix;
-use crate::math::matrix::{LARGEST_DIMENSION, assert_small};
+use crate::math::matrix::assert_small;
+use crate::tolerances::LARGEST_DIMENSION;
 
 impl<const N: usize> fmt::Display for OperationDescription<N> {
     /// The Seitz symbol (ITA 2016 § 1.4.2.2, pp. 51–53) written plainly: the symbol, the sense as

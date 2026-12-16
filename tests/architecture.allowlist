@@ -448,7 +448,7 @@ fixed-dimension math/matrix.rs the permutations of the Leibniz formula, written 
     const P1: [([usize; 3], bool); 1] = [([0, 0, 0], false)];
     const P2: [([usize; 3], bool); 2] = [([0, 1, 0], false), ([1, 0, 0], true)];
     const P3: [([usize; 3], bool); 6] = [
-    N >= 1 && N <= 3,
+    N >= 1 && N <= LARGEST_DIMENSION,
 
 fixed-dimension tensor/form.rs the property tensors of ITC Vol. D are three-dimensional: the named properties a group allows
     impl CartesianGroup<3, NonMagnetic> {

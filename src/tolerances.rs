@@ -11,7 +11,6 @@
 //! "Bounds").
 
 use crate::math::fraction::binary;
-use crate::math::matrix::LARGEST_DIMENSION;
 use crate::math::wide::BigInt;
 use crate::tensor::TensorRank;
 
@@ -52,6 +51,12 @@ pub(crate) const DENOMINATOR_CAP: i64 = 1 << 62;
 /// F(n + 1), above 2⁶³ from n = 92 on; one more leaves a margin. Derived from the representation
 /// of a [`Rational`](crate::math::Rational); the Fibonacci numbers are checked by a test.
 pub(crate) const CONTINUED_FRACTION_QUOTIENTS: usize = 93;
+
+/// The largest dimension of a family of groups, that of space: the families have one, two or three
+/// dimensions (`GUIDE.md` §4), and every computation of the crate is in one of them. Derived from
+/// the families, against whose catalogue a test checks it; the dimension that a computation
+/// generic in N is checked against when the crate is compiled.
+pub(crate) const LARGEST_DIMENSION: usize = 3;
 
 /// The largest magnitude of the binary exponent of a plain number: inputs whose exponents lie from
 /// −300 to 300, magnitudes from 2⁻³⁰⁰ to below 2³⁰¹ (or zero), are computed in plain `f64`, the
