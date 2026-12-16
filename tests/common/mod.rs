@@ -7,6 +7,7 @@
 #![allow(dead_code)]
 
 pub mod baseline;
+pub mod birss;
 pub mod compat;
 pub mod forms;
 pub mod frieze;

@@ -5,8 +5,9 @@ Source: R. R. Birss, _Symmetry and Magnetism_ (North-Holland, Amsterdam, 1966), 
 (`birss-tables/table-7.md`, there with columns 3–12 first taken from R. R. Birss, _Proc. Phys. Soc._
 **79**, 946 (1962), Table 2(a), then checked against the book); it was compared again row by row
 with the book (the table printed rotated by 90°) on 2026-11-20: columns 3–12 of all 90 rows agree
-with the book. Column 2 was read with the order of the rows; the tests identify each group again
-from its column 3 (see below).
+with the book. Column 2 was read with the order of the rows; the tests find each row's group in
+Table 6 by its symbol in column 2 and check columns 3 and 4 against the associated groups built
+from its operations (see below).
 
 The table lists the 32 classical groups and the 58 additional magnetic groups, not the 32
 non-magnetic groups that contain time reversal itself. For each it gives the symbol class (a letter
@@ -161,3 +162,14 @@ corrections and fail without them.
   the table writes `(-62m)`. Directly: under that mirror a polar c-tensor of rank 3 must equal
   minus its mirror image, which removes the component xxx and keeps yyy, the form of R in the
   rotated axes. The neighbouring row `-6'm2'` prints `(-62m)`, `(R_m)`, `(R_n)`.
+
+The same corrections as a table, in the form of the errata of Tables 3 and 6; the columns are named
+by their headers above.
+
+| Group | Column | Printed | Correct | Evidence |
+|---|---|---|---|---|
+| (-6'2m') | i-tensor: Axial even rank m | R_m | (R_m) | Axes rotated by π/6 against those of −6m2 (p. 110), under which the form of R changes; see above. |
+| (-6'2m') | i-tensor: Polar odd rank n | R_n | (R_n) | As the entry before. |
+| -6m'2' | Associated classical group A (International) | -6m2 | (-62m) | Eq. (3.24) with the generator σ'(4) of Table 6 gives A with a twofold axis along y; see above. |
+| -6m'2' | c-tensor: Axial even rank m | R_m | (R_m) | The form of R in the axes of that A; see above. |
+| -6m'2' | c-tensor: Polar odd rank n | R_n | (R_n) | As the entry before. |
