@@ -131,7 +131,7 @@ to them.
   the declared API. The `CartesianGroup` and the `PointGroupMap` of a setting are handles to
   static data of the crate, of which only the handle is released.
 - **Rule G, generic types.** A type generic over a key or a kind of site keeps that parameter
-  (`Setting[K]`, `SiteSymmetry[X]`, `Identified[K]`), declared covariant
+  (`Setting[K]`, `SiteSymmetry[X, O]`, `Identified[K]`), declared covariant
   (`TypeVar("K", covariant=True)`), so that a `Setting[CrystalClass]` is a
   `Setting[PointGroupKey]`; a const parameter `N` is no type parameter of a binding: the
   dimension is the length of the data, and where input does not give it, a parameter `dimension`
@@ -147,12 +147,14 @@ to them.
   that of the parameter and the crate validates it. An options type of the crate
   (`WyckoffDistanceOptions`, `SettingQuery`) is folded into the keywords it builds.
 - **Rule S, one method for several kinds of argument.** A method generic over a sealed trait
-  (`Site`, `Point`, `Direction`) or over `T: Real` is one method with overloads: in the Python
-  stubs `@overload` per kind of argument, in the declarations one signature per kind, each with
-  the result type of its kind (`site_symmetry(x: Uvw) -> SiteSymmetry[Uvw]`). The sealed trait is
-  a union type alias of the argument types; `Point` names points only, as `GUIDE.md` §5 names
-  them. Where the crate has a `_with` for one kind only (a point in floating point), the
-  tolerance is accepted with that kind only; with another kind it is a `TypeError`.
+  (`Site`, `Point`, `Direction`, `DirectVector`, `ReciprocalVector`) or over `T: Real` is one
+  method with overloads: in the Python stubs `@overload` per kind of argument, in the
+  declarations one signature per kind, each with the result type of its kind
+  (`site_symmetry(x: Uvw) -> SiteSymmetry[Uvw, PointOp]`); where the result type is the same for every
+  kind, one signature with the union (`Lattice::direction`). The sealed trait is a union type
+  alias of the argument types; `Point` names points only, as `GUIDE.md` §5 names them. Where the
+  crate has a `_with` for one kind only (a point in floating point), the tolerance is accepted
+  with that kind only; with another kind it is a `TypeError`.
 - **Rule C, conversions and constructors.** `From<A> for B` and `TryFrom<A> for B` are, in Python,
   the constructor of `B` taking an `A`; in TypeScript `B.from(a)`, or nothing where the union of
   `A` is part of that of `B`. A conversion that the crate also names (a method, a variant) has
@@ -286,6 +288,7 @@ to them.
 | --- | --- | --- | --- |
 | `tolerances` | `module symcrys.tolerances` | `namespace tolerances` | A module in Python and a namespace in TypeScript (decision 1): the bounds a caller meets, the constants below and the bounds of the kinds of tolerance (decision 13). |
 | `tolerances::CALLER_GROUP_ORDER` | `tolerances.CALLER_GROUP_ORDER` | `tolerances.CALLER_GROUP_ORDER` |  |
+| `tolerances::CRYSTAL_CLASS_ORDER` | `tolerances.CRYSTAL_CLASS_ORDER` | `tolerances.CRYSTAL_CLASS_ORDER` |  |
 | `tolerances::EXACT_DENOMINATOR` | `tolerances.EXACT_DENOMINATOR` | `tolerances.EXACT_DENOMINATOR` |  |
 | `tolerances::EXACT_FRACTION_EPSILON` | `tolerances.EXACT_FRACTION_EPSILON` | `tolerances.EXACT_FRACTION_EPSILON` |  |
 | `tolerances::EXACT_GROUP_MATCH` | `tolerances.EXACT_GROUP_MATCH` | `tolerances.EXACT_GROUP_MATCH` |  |
@@ -294,7 +297,10 @@ to them.
 | `tolerances::IDEAL_PASSES` | `tolerances.IDEAL_PASSES` | `tolerances.IDEAL_PASSES` |  |
 | `tolerances::IDEAL_RESIDUAL` | `tolerances.IDEAL_RESIDUAL` | `tolerances.IDEAL_RESIDUAL` |  |
 | `tolerances::LARGEST_EXACT_COUNT` | `tolerances.LARGEST_EXACT_COUNT` | `tolerances.LARGEST_EXACT_COUNT` |  |
+| `tolerances::LINE_POINT_GROUP_ORDER` | `tolerances.LINE_POINT_GROUP_ORDER` | `tolerances.LINE_POINT_GROUP_ORDER` |  |
+| `tolerances::MAGNETIC_POINT_GROUP_ORDER` | `tolerances.MAGNETIC_POINT_GROUP_ORDER` | `tolerances.MAGNETIC_POINT_GROUP_ORDER` |  |
 | `tolerances::NEAR_COPIES_FACTOR` | `tolerances.NEAR_COPIES_FACTOR` | `tolerances.NEAR_COPIES_FACTOR` |  |
+| `tolerances::PLANE_POINT_GROUP_ORDER` | `tolerances.PLANE_POINT_GROUP_ORDER` | `tolerances.PLANE_POINT_GROUP_ORDER` |  |
 | `tolerances::SYMMETRY_ELEMENTS` | `tolerances.SYMMETRY_ELEMENTS` | `tolerances.SYMMETRY_ELEMENTS` |  |
 | `Tolerance` | `float` | `number` | **Folded:** a number parameter `tolerance` (rule O), validated by the crate. |
 | `impl TryFrom<f64> for Tolerance` | `tolerance: float` | `tolerance: number` | **Folded:** into the number parameter `tolerance`, which the crate validates (rule O). |
@@ -312,7 +318,7 @@ to them.
 
 | Rust | Python | TypeScript | Note |
 | --- | --- | --- | --- |
-| `SymOp` | `class SymOp(Generic[T, W])` | `class SymOp<T, W>` | One generic type (rule G): `T` the time reversal, `None` (`undefined`) or `bool`; `W` the translation part, `None` (`undefined`) for a point operation or `FractionArray` (`Rational[]`) (decision 4). A value class. A text form (`x,-y,z+1/2`) comes with a change of the crate before the bindings. Traits: Eq, Hash, Default. |
+| `SymOp` | `class SymOp(Generic[T, W])` | `class SymOp<T, W>` | One generic type (rule G): `T` the time reversal, `None` (`undefined`) or `bool`; `W` the translation part, `None` (`undefined`) for a point operation or `FractionArray` (`Rational[]`) (decision 4). A value class. Text form (`x,-y,z+1/2`; with the moment of an operation of a magnetic group, `-x,y,-z [u,-v,w]`): `str(op)` and the static `SymOp.parse(text: str, *, translation: bool = False) -> SymOp`, not the constructor, whose `translation` is the translation part itself; TypeScript `toString()` and `SymOp.parse(text: string, options?: { translation?: boolean }): SymOp`. The text gives `N`, and `T` = `bool` where it has a moment or a last entry ±1, else `None` (`undefined`); `translation` gives an array as `W`, as in `SymOp.identity` (decision 4). Traits: Display, FromStr, Eq, Hash, Default. |
 | `SymOp::describe` | `describe(self: AffineOp) -> AffineOperationDescription` | `describe(this: AffineOp): AffineOperationDescription` | Of an `AffineOp` without time reversal (the impl block `SymOp<N, NonMagnetic, Vector<Rational, N>>`). |
 | `SymOp::new` | `SymOp(linear: IntArrayLike, translation: FractionArrayLike \| None = None, *, time_reversal: bool \| None = None)` | `new SymOp(linear: number[][], translation?: Rational[], options?: { timeReversal?: boolean })` | `translation` absent: a point operation; `time_reversal` absent: `NonMagnetic`, present: `Magnetic` (decision 4). |
 | `SymOp::identity` | `static identity(dimension: int, *, translation: bool = False, time_reversal: bool \| None = None) -> SymOp` | `static identity(dimension: number, options?: { translation?: boolean; timeReversal?: boolean }): SymOp` | `dimension`: N is not given by input (decision 2). `translation` gives the affine identity, `time_reversal` the magnetic one, as the crate's `identity()` of each type; overloads type the result (`PointOp`, `AffineOp`, `PointOp[bool]`, …). |
@@ -323,8 +329,8 @@ to them.
 | `SymOp::compose` | `compose(other: SymOp) -> SymOp` | `compose(other: SymOp): SymOp` |  |
 | `SymOp::inverse` | `inverse() -> SymOp` | `inverse(): SymOp` |  |
 | `SymOp::point` | `point(x: FractionArrayLike) -> FractionArray; point(x: FloatArrayLike) -> FloatArray` | `point(x: Rational[]): Rational[]; point(x: number[]): number[]` | Overloads: exact or floating point by the type of the entries (rule N). |
-| `SymOp::direction` | `direction(uvw: IntArrayLike) -> IntArray` | `direction(uvw: number[]): number[]` | To take `Uvw` and `Hkl`, a change of the crate before the bindings. |
-| `SymOp::face` | `face(hkl: IntArrayLike) -> IntArray` | `face(hkl: number[]): number[]` | To take `Uvw` and `Hkl`, a change of the crate before the bindings. |
+| `SymOp::direction` | `direction(uvw: Uvw) -> Uvw` | `direction(uvw: Uvw): Uvw` |  |
+| `SymOp::face` | `face(hkl: Hkl) -> Hkl` | `face(hkl: Hkl): Hkl` |  |
 | `SymOp::transformed` | `transformed(change: CoordinateChange) -> SymOp` | `transformed(change: CoordinateChange): SymOp` | Several impl blocks: `PointOp<N, T>`, `AffineOp<N, T>`; one method. |
 | `PointOp` | `PointOp = SymOp[T, None]` | `type PointOp<T = undefined> = SymOp<T, undefined>` | A type alias, as in the crate; `T` defaults to `None` (rule G). |
 | `AffineOp` | `AffineOp = SymOp[T, FractionArray]` | `type AffineOp<T = undefined> = SymOp<T, Rational[]>` | A type alias, as in the crate; `T` defaults to `None` (rule G). |
@@ -353,7 +359,7 @@ the note of each row names the families, found by compiling every method for eve
 | `Setting::wyckoff_distances` | `wyckoff_distances(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup \| AffineGroupKey], point: FractionArrayLike) -> list[WyckoffDistance[FractionArray]]; wyckoff_distances(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup \| AffineGroupKey], point: FloatArrayLike, *, basis: Lattice \| None = None, tolerance: float = EPSILON) -> list[WyckoffDistance[FloatArray]]` | `wyckoffDistances(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup \| AffineGroupKey>, point: Rational[]): WyckoffDistance<Rational[]>[]; wyckoffDistances(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup \| AffineGroupKey>, point: number[], options?: { basis?: Lattice; tolerance?: number }): WyckoffDistance<number[]>[]` | All families but MPG. Overloads by the kind of point; the options only with a floating-point point (rule S). |
 | `Setting::wyckoff_distances_with` | `wyckoff_distances(point, *, basis, tolerance)` | `wyckoffDistances(point, { basis, tolerance })` | **Folded:** into `wyckoff_distances` (rule O). |
 | `Setting::crystal_forms` | `crystal_forms(self: Setting[CrystalClass]) -> list[CrystalForm[CrystalFormType]]; crystal_forms(self: Setting[PlanePointGroup]) -> list[CrystalForm[PlaneCrystalFormType]]; crystal_forms(self: Setting[LinePointGroup]) -> list[CrystalForm[LineCrystalFormType]]` | `crystalForms(this: Setting<CrystalClass>): CrystalForm<CrystalFormType>[]; crystalForms(this: Setting<PlanePointGroup>): CrystalForm<PlaneCrystalFormType>[]; crystalForms(this: Setting<LinePointGroup>): CrystalForm<LineCrystalFormType>[]` | CC, PPG, LPG; overloads per family (decision 2). |
-| `Setting::site_symmetry` | `site_symmetry(self: Setting[PointGroupKey], x: Uvw) -> SiteSymmetry[Uvw]; site_symmetry(self: Setting[PointGroupKey], x: Hkl) -> SiteSymmetry[Hkl]; site_symmetry(x: FractionArrayLike) -> SiteSymmetry[FractionArray]; site_symmetry(x: FloatArrayLike, *, tolerance: float = EPSILON) -> SiteSymmetry[FloatArray]` | `siteSymmetry(this: Setting<PointGroupKey>, x: Uvw): SiteSymmetry<Uvw>; siteSymmetry(this: Setting<PointGroupKey>, x: Hkl): SiteSymmetry<Hkl>; siteSymmetry(x: Rational[]): SiteSymmetry<Rational[]>; siteSymmetry(x: number[], options?: { tolerance?: number }): SiteSymmetry<number[]>` | Overloads per argument (rule S): `Uvw`, `Hkl` (CC, MPG, PPG, LPG); an exact point, a floating-point point with the tolerance (all families). |
+| `Setting::site_symmetry` | `site_symmetry(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup], x: Uvw) -> SiteSymmetry[Uvw, PointOp]; site_symmetry(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup], x: Hkl) -> SiteSymmetry[Hkl, PointOp]; site_symmetry(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup], x: FractionArrayLike) -> SiteSymmetry[FractionArray, PointOp]; site_symmetry(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup], x: FloatArrayLike, *, tolerance: float = EPSILON) -> SiteSymmetry[FloatArray, PointOp]; site_symmetry(self: Setting[MagneticPointGroup], x: Uvw) -> SiteSymmetry[Uvw, PointOp[bool]]; site_symmetry(self: Setting[MagneticPointGroup], x: Hkl) -> SiteSymmetry[Hkl, PointOp[bool]]; site_symmetry(self: Setting[MagneticPointGroup], x: FractionArrayLike) -> SiteSymmetry[FractionArray, PointOp[bool]]; site_symmetry(self: Setting[MagneticPointGroup], x: FloatArrayLike, *, tolerance: float = EPSILON) -> SiteSymmetry[FloatArray, PointOp[bool]]; site_symmetry(self: Setting[AffineGroupKey], x: FractionArrayLike) -> SiteSymmetry[FractionArray, AffineOp]; site_symmetry(self: Setting[AffineGroupKey], x: FloatArrayLike, *, tolerance: float = EPSILON) -> SiteSymmetry[FloatArray, AffineOp]` | `siteSymmetry(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup>, x: Uvw): SiteSymmetry<Uvw, PointOp>; siteSymmetry(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup>, x: Hkl): SiteSymmetry<Hkl, PointOp>; siteSymmetry(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup>, x: Rational[]): SiteSymmetry<Rational[], PointOp>; siteSymmetry(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup>, x: number[], options?: { tolerance?: number }): SiteSymmetry<number[], PointOp>; siteSymmetry(this: Setting<MagneticPointGroup>, x: Uvw): SiteSymmetry<Uvw, PointOp<boolean>>; siteSymmetry(this: Setting<MagneticPointGroup>, x: Hkl): SiteSymmetry<Hkl, PointOp<boolean>>; siteSymmetry(this: Setting<MagneticPointGroup>, x: Rational[]): SiteSymmetry<Rational[], PointOp<boolean>>; siteSymmetry(this: Setting<MagneticPointGroup>, x: number[], options?: { tolerance?: number }): SiteSymmetry<number[], PointOp<boolean>>; siteSymmetry(this: Setting<AffineGroupKey>, x: Rational[]): SiteSymmetry<Rational[], AffineOp>; siteSymmetry(this: Setting<AffineGroupKey>, x: number[], options?: { tolerance?: number }): SiteSymmetry<number[], AffineOp>` | Overloads per family, as `operations`, and per argument (rule S): `Uvw`, `Hkl` (CC, MPG, PPG, LPG); an exact point, a floating-point point with the tolerance (all families). |
 | `Setting::orbit` | `orbit(self: Setting[PointGroupKey], x: Uvw) -> list[OrbitEntry[Uvw]]; orbit(self: Setting[PointGroupKey], x: Hkl) -> list[OrbitEntry[Hkl]]; orbit(x: FractionArrayLike) -> list[OrbitEntry[FractionArray]]; orbit(x: FloatArrayLike, *, tolerance: float = EPSILON) -> list[OrbitEntry[FloatArray]]` | `orbit(this: Setting<PointGroupKey>, x: Uvw): OrbitEntry<Uvw>[]; orbit(this: Setting<PointGroupKey>, x: Hkl): OrbitEntry<Hkl>[]; orbit(x: Rational[]): OrbitEntry<Rational[]>[]; orbit(x: number[], options?: { tolerance?: number }): OrbitEntry<number[]>[]` | Overloads as `site_symmetry`. |
 | `Setting::site_symmetry_with` | `site_symmetry(x, *, tolerance)` | `siteSymmetry(x, { tolerance })` | **Folded:** into `site_symmetry` (rule O). |
 | `Setting::orbit_with` | `orbit(x, *, tolerance)` | `orbit(x, { tolerance })` | **Folded:** into `orbit` (rule O). |
@@ -417,25 +423,27 @@ the note of each row names the families, found by compiling every method for eve
 | `Site::Translation` | `IntArray` | `number[]` | The lattice translation of an entry of `SiteSymmetry::translations`, `Vector<i64, N>` for every kind of site. |
 | `Direction` | `Direction = Uvw \| Hkl` | `type Direction = Uvw \| Hkl` | A union type alias (rule S). |
 | `Point` | `Point = FractionArrayLike \| FloatArrayLike` | `type Point = Rational[] \| number[]` | A union type alias of the input of a point (rule S): exact or floating point by the type of the entries (rule N). It names points only; other exact-or-floating input has overloads. |
-| `SiteSymmetry` | `class SiteSymmetry(Generic[X])` | `class SiteSymmetry<X extends Site>` | Fields only, a class as its site may be a class (rule R); `X` the result type of the site: `Uvw`, `Hkl`, `FractionArray`, `FloatArray`. The group of a site symmetry comes with a change of the crate before the bindings, which decides its carrier and name (a method of the carrier of `site_symmetry`, or `SiteSymmetry` holding its operations, which then gains a method). Traits: Eq. |
+| `SiteSymmetry` | `class SiteSymmetry(Generic[X, O])` | `class SiteSymmetry<X extends Site, O>` | A result value with fields and a method (rule R); `X` the result type of the site: `Uvw`, `Hkl`, `FractionArray`, `FloatArray`; `O` the operation of the group asked: `PointOp` (`PointOp[bool]` of a magnetic point group), `AffineOp`, `CartesianOp`. Traits: Eq. |
 | `SiteSymmetry::site` | `site: X` | `readonly site: X` |  |
 | `SiteSymmetry::operations` | `operations: list[int]` | `readonly operations: number[]` |  |
+| `SiteSymmetry::group` | `group: list[O]` | `readonly group: O[]` | The operations of the site-symmetry group, (W, w + t) for a point of a group with translations. |
 | `SiteSymmetry::translations` | `translations: list[IntArray]` | `readonly translations: number[][]` |  |
 | `SiteSymmetry::multiplicity` | `multiplicity: int` | `readonly multiplicity: number` |  |
 | `SiteSymmetry::is_general` | `is_general: bool` | `readonly isGeneral: boolean` |  |
+| `SiteSymmetry::point_group` | `point_group(self: SiteSymmetry[Site, PointOp \| AffineOp]) -> Identified[CrystalClass] \| Identified[PlanePointGroup] \| Identified[LinePointGroup]; point_group(self: SiteSymmetry[Site, PointOp[bool]]) -> Identified[MagneticPointGroup]; point_group(self: SiteSymmetry[FloatArray, CartesianOp]) -> CartesianIdentified[LinePointGroup] \| CartesianIdentified[PlanePointGroup] \| CartesianIdentified[CrystalClass] \| CartesianIdentified[MagneticPointGroup] \| None` | `pointGroup(this: SiteSymmetry<Site, PointOp \| AffineOp>): Identified<CrystalClass> \| Identified<PlanePointGroup> \| Identified<LinePointGroup>; pointGroup(this: SiteSymmetry<Site, PointOp<boolean>>): Identified<MagneticPointGroup>; pointGroup(this: SiteSymmetry<number[], CartesianOp>): CartesianIdentified<LinePointGroup> \| CartesianIdentified<PlanePointGroup> \| CartesianIdentified<CrystalClass> \| CartesianIdentified<MagneticPointGroup> \| undefined` | Overloads per operation (two impl blocks: `SymOp`, `CartesianOp`); the key type by N and the time reversal (decision 2). The site of a frieze group has a plane point group. |
 | `OrbitEntry` | `class OrbitEntry(Generic[X])` | `class OrbitEntry<X>` | Fields only, a class as its image may be a class (rule R). Traits: Eq. |
 | `OrbitEntry::image` | `image: X` | `readonly image: X` |  |
 | `OrbitEntry::operations` | `operations: list[int]` | `readonly operations: number[]` |  |
 | `WyckoffPosition` | `class WyckoffPosition` | `class WyckoffPosition` | A result value with methods (rule R). Traits: Eq. |
 | `WyckoffPosition::letter` | `letter() -> str` | `letter(): string` | A `char`: a string of one character. |
 | `WyckoffPosition::multiplicity` | `multiplicity() -> int` | `multiplicity(): number` |  |
-| `WyckoffPosition::site_symmetry` | `site_symmetry() -> str` | `siteSymmetry(): string` | The oriented symbol, to get a name of its own apart from the site-symmetry group, a change of the crate before the bindings. |
+| `WyckoffPosition::site_symmetry_symbol` | `site_symmetry_symbol() -> str` | `siteSymmetrySymbol(): string` |  |
 | `WyckoffPosition::coordinates` | `coordinates() -> list[Coordinates]` | `coordinates(): Coordinates[]` |  |
 | `WyckoffPosition::site_symmetry_operations` | `site_symmetry_operations() -> list[int]` | `siteSymmetryOperations(): number[]` |  |
 | `MagneticWyckoffPosition` | `class MagneticWyckoffPosition` | `class MagneticWyckoffPosition` | A result value with methods (rule R). Traits: PartialEq. |
 | `MagneticWyckoffPosition::letter` | `letter() -> str` | `letter(): string` | A `char`. |
 | `MagneticWyckoffPosition::multiplicity` | `multiplicity() -> int` | `multiplicity(): number` |  |
-| `MagneticWyckoffPosition::site_symmetry` | `site_symmetry() -> str` | `siteSymmetry(): string` | The oriented symbol, to get a name of its own apart from the site-symmetry group, a change of the crate before the bindings. |
+| `MagneticWyckoffPosition::site_symmetry_symbol` | `site_symmetry_symbol() -> str` | `siteSymmetrySymbol(): string` |  |
 | `MagneticWyckoffPosition::coordinates` | `coordinates() -> list[Coordinates]` | `coordinates(): Coordinates[]` |  |
 | `MagneticWyckoffPosition::site_symmetry_operations` | `site_symmetry_operations() -> list[int]` | `siteSymmetryOperations(): number[]` |  |
 | `MagneticWyckoffPosition::moments` | `moments() -> list[TensorForm]` | `moments(): TensorForm[]` |  |
@@ -492,7 +500,7 @@ the note of each row names the families, found by compiling every method for eve
 | `CrystalForm` | `class CrystalForm(Generic[F])` | `class CrystalForm<F>` | One generic type (rule G), generic over its form type `F` in place of `N` (decision 2). A result value with methods. Traits: Eq. |
 | `CrystalForm::letter` | `letter() -> str` | `letter(): string` | A `char`. |
 | `CrystalForm::multiplicity` | `multiplicity() -> int` | `multiplicity(): number` |  |
-| `CrystalForm::site_symmetry` | `site_symmetry() -> str` | `siteSymmetry(): string` | The oriented symbol, to get a name of its own apart from the site-symmetry group, a change of the crate before the bindings. |
+| `CrystalForm::site_symmetry_symbol` | `site_symmetry_symbol() -> str` | `siteSymmetrySymbol(): string` |  |
 | `CrystalForm::is_basic` | `is_basic() -> bool` | `isBasic(): boolean` |  |
 | `CrystalForm::form_type` | `form_type() -> F` | `formType(): F` |  |
 | `CrystalForm::miller_indices` | `miller_indices() -> SymbolicIndices` | `millerIndices(): SymbolicIndices` |  |
@@ -534,10 +542,10 @@ the note of each row names the families, found by compiling every method for eve
 | `Lattice::basis` | `basis() -> FloatArray` | `basis(): number[][]` |  |
 | `Lattice::metric` | `metric() -> FloatArray` | `metric(): number[][]` |  |
 | `Lattice::reciprocal` | `reciprocal() -> FloatArray` | `reciprocal(): number[][]` |  |
-| `Lattice::direction` | `direction(uvw: FloatArrayLike) -> FloatArray` | `direction(uvw: number[]): number[]` | To take the types of the other methods, a change of the crate before the bindings. |
-| `Lattice::face_normal` | `face_normal(hkl: FloatArrayLike) -> FloatArray` | `faceNormal(hkl: number[]): number[]` | To take the types of the other methods, a change of the crate before the bindings. |
-| `Lattice::angle_between_directions` | `angle_between_directions(u: FloatArrayLike, v: FloatArrayLike) -> float` | `angleBetweenDirections(u: number[], v: number[]): number` | To take the types of the other methods, a change of the crate before the bindings. |
-| `Lattice::angle_between_planes` | `angle_between_planes(h1: FloatArrayLike, h2: FloatArrayLike) -> float` | `angleBetweenPlanes(h1: number[], h2: number[]): number` | To take the types of the other methods, a change of the crate before the bindings. |
+| `Lattice::direction` | `direction(uvw: DirectVector) -> FloatArray` | `direction(uvw: DirectVector): number[]` | One signature, the result being floating point for every kind of argument (rule S). |
+| `Lattice::face_normal` | `face_normal(hkl: ReciprocalVector) -> FloatArray` | `faceNormal(hkl: ReciprocalVector): number[]` | As `direction`. |
+| `Lattice::angle_between_directions` | `angle_between_directions(u: DirectVector, v: DirectVector) -> float` | `angleBetweenDirections(u: DirectVector, v: DirectVector): number` | Each argument of its own kind, as in the crate. |
+| `Lattice::angle_between_faces` | `angle_between_faces(h1: ReciprocalVector, h2: ReciprocalVector) -> float` | `angleBetweenFaces(h1: ReciprocalVector, h2: ReciprocalVector): number` | As `angle_between_directions`. |
 | `Lattice::parameters` | `parameters() -> CellParameters \| PlaneCellParameters` | `parameters(): CellParameters \| PlaneCellParameters` | Of space (`CellParameters`) and the plane (`PlaneCellParameters`); raises `ValueError` (`RangeError`) for N = 1 (decision 17). |
 | `impl TryFrom<CellParameters> for Lattice` | `CellParameters.lattice()` | `CellParameters.lattice()` | The same conversion as `CellParameters::lattice`; no second name (rule C). |
 | `impl TryFrom<PlaneCellParameters> for Lattice` | `PlaneCellParameters.lattice()` | `PlaneCellParameters.lattice()` | The same conversion as `PlaneCellParameters::lattice`; no second name (rule C). |
@@ -553,9 +561,13 @@ the note of each row names the families, found by compiling every method for eve
 | `CoordinateChange::inverse` | `inverse() -> CoordinateChange` | `inverse(): CoordinateChange` |  |
 | `CoordinateChange::then` | `then(next: CoordinateChange) -> CoordinateChange` | `then(next: CoordinateChange): CoordinateChange` |  |
 | `CoordinateChange::point` | `point(x: FractionArrayLike) -> FractionArray; point(x: FloatArrayLike) -> FloatArray` | `point(x: Rational[]): Rational[]; point(x: number[]): number[]` | Overloads: exact or floating point by the type of the entries (rule N). |
-| `CoordinateChange::direction` | `direction(u: FractionArrayLike) -> FractionArray; direction(u: FloatArrayLike) -> FloatArray` | `direction(u: Rational[]): Rational[]; direction(u: number[]): number[]` | Overloads: exact or floating point by the type of the entries (rule N). To take `Uvw` and `Hkl`, a change of the crate before the bindings. |
-| `CoordinateChange::plane` | `plane(h: FractionArrayLike) -> FractionArray; plane(h: FloatArrayLike) -> FloatArray` | `plane(h: Rational[]): Rational[]; plane(h: number[]): number[]` | Overloads: exact or floating point by the type of the entries (rule N). To take `Uvw` and `Hkl`, a change of the crate before the bindings. |
+| `CoordinateChange::direction` | `direction(uvw: Uvw) -> FractionArray; direction(uvw: FractionArrayLike) -> FractionArray; direction(uvw: FloatArrayLike) -> FloatArray` | `direction(uvw: Uvw): Rational[]; direction(uvw: Rational[]): Rational[]; direction(uvw: number[]): number[]` | Overloads per kind of argument (rule S): a lattice direction and an exact vector give exact coefficients, in general fractions; a vector in floating point gives floating point (rule N). |
+| `CoordinateChange::face` | `face(hkl: Hkl) -> FractionArray; face(hkl: FractionArrayLike) -> FractionArray; face(hkl: FloatArrayLike) -> FloatArray` | `face(hkl: Hkl): Rational[]; face(hkl: Rational[]): Rational[]; face(hkl: number[]): number[]` | As `direction`: the Miller indices of a face and an exact vector give exact coefficients, in general fractions. |
 | `CoordinateChange::metric` | `metric(g: FloatArrayLike) -> FloatArray` | `metric(g: number[][]): number[][]` |  |
+| `DirectVector` | `DirectVector = Uvw \| FractionArrayLike \| FloatArrayLike` | `type DirectVector = Uvw \| Rational[] \| number[]` | A sealed trait of the argument types of `Lattice::direction`, `Lattice::angle_between_directions` and `CoordinateChange::direction`: a union type alias (rule S); a vector exact or floating point by the type of the entries (rule N). |
+| `DirectVector::Number` | — | — | **Excluded:** the number of the coefficients in another basis, given in a binding by the result type of each overload (rule S). |
+| `ReciprocalVector` | `ReciprocalVector = Hkl \| FractionArrayLike \| FloatArrayLike` | `type ReciprocalVector = Hkl \| Rational[] \| number[]` | A sealed trait of the argument types of `Lattice::face_normal`, `Lattice::angle_between_faces` and `CoordinateChange::face`: a union type alias (rule S); a vector exact or floating point by the type of the entries (rule N). |
+| `ReciprocalVector::Number` | — | — | **Excluded:** as `DirectVector::Number`. |
 | `CellAngle` | `class CellAngle(enum.Enum)` | `type CellAngle = 'Alpha' \| 'Beta' \| 'Gamma'` | Rule E. Traits: Display, FromStr, Eq, Hash, Ord. |
 | `CellAngle::symbol` | `symbol() -> str` | `CellAngle.symbol(x: CellAngle): string` | TypeScript: a function of the namespace of the union (rule E). |
 | `CellParameter` | `class CellParameter(enum.Enum)` | `type CellParameter = 'A' \| 'B' \| 'C' \| 'Alpha' \| 'Beta' \| 'Gamma'` | Rule E. Traits: Display, FromStr, Eq, Hash, Ord. |
@@ -575,7 +587,7 @@ the note of each row names the families, found by compiling every method for eve
 | `AffineGroup::describe_operations` | `describe_operations() -> list[AffineOperationDescription]` | `describeOperations(): AffineOperationDescription[]` |  |
 | `AffineGroup::point_group` | `point_group() -> Identified[CrystalClass] \| Identified[PlanePointGroup] \| Identified[LinePointGroup]` | `pointGroup(): Identified<CrystalClass> \| Identified<PlanePointGroup> \| Identified<LinePointGroup>` | The key type by N (decision 2). |
 | `AffineGroup::space_group` | `space_group() -> AffineIdentified[PlaneGroup] \| AffineIdentified[LineGroup]` | `spaceGroup(): AffineIdentified<PlaneGroup> \| AffineIdentified<LineGroup>` | Of N = 1 and 2 (`SpaceGroups<N>`); for N = 3 the crate has no family yet: `ValueError` (`RangeError`, decision 17). |
-| `AffineGroup::site_symmetry` | `site_symmetry(point: FractionArrayLike) -> SiteSymmetry[FractionArray]; site_symmetry(point: FloatArrayLike, *, tolerance: float = EPSILON) -> SiteSymmetry[FloatArray]` | `siteSymmetry(point: Rational[]): SiteSymmetry<Rational[]>; siteSymmetry(point: number[], options?: { tolerance?: number }): SiteSymmetry<number[]>` | Overloads: an exact point, a floating-point point with the tolerance (rule S). |
+| `AffineGroup::site_symmetry` | `site_symmetry(point: FractionArrayLike) -> SiteSymmetry[FractionArray, AffineOp]; site_symmetry(point: FloatArrayLike, *, tolerance: float = EPSILON) -> SiteSymmetry[FloatArray, AffineOp]` | `siteSymmetry(point: Rational[]): SiteSymmetry<Rational[], AffineOp>; siteSymmetry(point: number[], options?: { tolerance?: number }): SiteSymmetry<number[], AffineOp>` | Overloads: an exact point, a floating-point point with the tolerance (rule S). |
 | `AffineGroup::orbit` | `orbit(point: FractionArrayLike) -> list[OrbitEntry[FractionArray]]; orbit(point: FloatArrayLike, *, tolerance: float = EPSILON) -> list[OrbitEntry[FloatArray]]` | `orbit(point: Rational[]): OrbitEntry<Rational[]>[]; orbit(point: number[], options?: { tolerance?: number }): OrbitEntry<number[]>[]` | Overloads as `site_symmetry`. |
 | `AffineGroup::site_symmetry_with` | `site_symmetry(point, *, tolerance)` | `siteSymmetry(point, { tolerance })` | **Folded:** into `site_symmetry` (rule O). |
 | `AffineGroup::orbit_with` | `orbit(point, *, tolerance)` | `orbit(point, { tolerance })` | **Folded:** into `orbit` (rule O). |
@@ -585,7 +597,7 @@ the note of each row names the families, found by compiling every method for eve
 | `AffineGroup::is_complete` | `is_complete() -> bool` | `isComplete(): boolean` |  |
 | `AffineGroup::point_group_map` | `point_group_map() -> PointGroupMap` | `pointGroupMap(): PointGroupMap` | A `PointGroupMap` handle (rule Q). |
 | `PointGroupMap` | `class PointGroupMap` | `class PointGroupMap` | Prepared by the crate: in TypeScript it holds the crate's value in the WebAssembly module, released by the garbage collector (rule Q, decision 16). Traits: Eq. |
-| `PointGroupMap::site_symmetry` | `site_symmetry(direction: Uvw) -> SiteSymmetry[Uvw]; site_symmetry(direction: Hkl) -> SiteSymmetry[Hkl]` | `siteSymmetry(direction: Uvw): SiteSymmetry<Uvw>; siteSymmetry(direction: Hkl): SiteSymmetry<Hkl>` | Overloads: `Uvw`, `Hkl` (rule S). |
+| `PointGroupMap::site_symmetry` | `site_symmetry(direction: Uvw) -> SiteSymmetry[Uvw, PointOp]; site_symmetry(direction: Hkl) -> SiteSymmetry[Hkl, PointOp]` | `siteSymmetry(direction: Uvw): SiteSymmetry<Uvw, PointOp>; siteSymmetry(direction: Hkl): SiteSymmetry<Hkl, PointOp>` | Overloads: `Uvw`, `Hkl` (rule S). |
 | `PointGroupMap::orbit` | `orbit(direction: Uvw) -> list[OrbitEntry[Uvw]]; orbit(direction: Hkl) -> list[OrbitEntry[Hkl]]` | `orbit(direction: Uvw): OrbitEntry<Uvw>[]; orbit(direction: Hkl): OrbitEntry<Hkl>[]` | Overloads: `Uvw`, `Hkl` (rule S). |
 | `PointGroupMap::operations` | `operations() -> list[PointOp]` | `operations(): PointOp[]` |  |
 | `PointGroupMap::correspondence` | `correspondence() -> list[int]` | `correspondence(): number[]` |  |
@@ -601,7 +613,7 @@ the note of each row names the families, found by compiling every method for eve
 | `AffineIdentified::change` | `change() -> CoordinateChange` | `change(): CoordinateChange` |  |
 | `AffineIdentified::correspondence` | `correspondence() -> list[int]` | `correspondence(): number[]` |  |
 | `CartesianGroup` | `class CartesianGroup` | `class CartesianGroup` | A group of a caller (rule Q), magnetic where its operations carry a time-reversal part (decision 4): in TypeScript it holds the crate's prepared group in the WebAssembly module. No equality: the crate has none (decision 11). |
-| `CartesianGroup::site_symmetry` | `site_symmetry(direction: FloatArrayLike, *, tolerance: float = EPSILON) -> SiteSymmetry[FloatArray]` | `siteSymmetry(direction: number[], options?: { tolerance?: number }): SiteSymmetry<number[]>` |  |
+| `CartesianGroup::site_symmetry` | `site_symmetry(direction: FloatArrayLike, *, tolerance: float = EPSILON) -> SiteSymmetry[FloatArray, CartesianOp]` | `siteSymmetry(direction: number[], options?: { tolerance?: number }): SiteSymmetry<number[], CartesianOp>` |  |
 | `CartesianGroup::site_symmetry_with` | `site_symmetry(direction, *, tolerance)` | `siteSymmetry(direction, { tolerance })` | **Folded:** into `site_symmetry` (rule O). |
 | `CartesianGroup::orbit` | `orbit(direction: FloatArrayLike, *, tolerance: float = EPSILON) -> list[OrbitEntry[FloatArray]]` | `orbit(direction: number[], options?: { tolerance?: number }): OrbitEntry<number[]>[]` |  |
 | `CartesianGroup::orbit_with` | `orbit(direction, *, tolerance)` | `orbit(direction, { tolerance })` | **Folded:** into `orbit` (rule O). |

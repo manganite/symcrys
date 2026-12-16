@@ -73,7 +73,12 @@ fn every_plane_group_has_the_positions_its_page_prints() {
         for (position, row) in got.iter().zip(&table.rows) {
             assert_eq!(position.multiplicity().to_string(), row[0], "{symbol}");
             assert_eq!(position.letter().to_string(), row[1], "{symbol}");
-            assert_eq!(position.site_symmetry(), row[2], "{symbol} {}", row[1]);
+            assert_eq!(
+                position.site_symmetry_symbol(),
+                row[2],
+                "{symbol} {}",
+                row[1]
+            );
             let printed: Vec<(Matrix<i64, 2>, Vector<Rational, 2>)> =
                 row[3].split("; ").map(coordinates).collect();
             let computed: Vec<(Matrix<i64, 2>, Vector<Rational, 2>)> = position

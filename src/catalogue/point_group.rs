@@ -151,7 +151,11 @@ where
     if distinct.len() != operations.len() {
         return None;
     }
-    let setting = setting_in(key, &distinct)?;
+    let unitary: Vec<PointOp<N>> = operations
+        .iter()
+        .map(|op| op.with_time_reversal(NonMagnetic))
+        .collect();
+    let setting = setting_in(key, &unitary)?;
     let reversed = setting
         .generators()
         .iter()
@@ -339,9 +343,12 @@ where
     K: PointGroupKey<Operation = PointOp<N>>,
 {
     let default = K::settings_of(key)[0];
-    let laue = with_centre(&linear_parts(
+    let laue: Vec<PointOp<N>> = with_centre(&linear_parts(
         K::operations_of(default).iter().map(|op| *op.linear_part()),
-    ));
+    ))
+    .into_iter()
+    .map(|w| PointOp::new(w, (), NonMagnetic).expect("−W of a point operation W is one"))
+    .collect();
     let start = K::ALL
         .iter()
         .position(|&k| k == key)
@@ -354,27 +361,33 @@ where
         .key()
 }
 
-/// The setting of a group of the family whose operations are the matrices `linear`, in any order;
-/// `None` where no setting has them.
-pub(crate) fn setting_of_matrices<const N: usize, K>(
-    linear: &[Matrix<i64, N>],
+/// The setting of a group of the family whose operations are `operations`, each with its time
+/// reversal, distinct and in any order; `None` where no setting has them.
+pub(crate) fn setting_of_operations<const N: usize, T, K>(
+    operations: &[PointOp<N, T>],
 ) -> Option<Setting<K>>
 where
-    K: PointGroupKey<Operation = PointOp<N>>,
+    T: TimeReversal,
+    K: PointGroupKey<Operation = PointOp<N, T>>,
 {
-    K::ALL.iter().find_map(|&key| setting_in(key, linear))
+    K::ALL.iter().find_map(|&key| setting_in(key, operations))
 }
 
-/// The setting of `key` whose operations are the matrices `linear`, distinct and in any order;
-/// `None` where no setting of `key` has them.
-pub(crate) fn setting_in<const N: usize, K>(key: K, linear: &[Matrix<i64, N>]) -> Option<Setting<K>>
+/// The setting of `key` whose operations are `operations`, each with its time reversal (its
+/// matrix alone without time reversal), distinct and in any order; `None` where no setting of
+/// `key` has them.
+pub(crate) fn setting_in<const N: usize, T, K>(
+    key: K,
+    operations: &[PointOp<N, T>],
+) -> Option<Setting<K>>
 where
-    K: PointGroupKey<Operation = PointOp<N>>,
+    T: TimeReversal,
+    K: PointGroupKey<Operation = PointOp<N, T>>,
 {
-    K::settings_of(key)
-        .iter()
-        .copied()
-        .find(|&s| same_set(K::operations_of(s).iter().map(PointOp::linear_part), linear))
+    K::settings_of(key).iter().copied().find(|&s| {
+        let own = K::operations_of(s);
+        own.len() == operations.len() && operations.iter().all(|op| own.contains(op))
+    })
 }
 
 /// The distinct matrices of a list, in the order of their first occurrence.
@@ -503,5 +516,8 @@ pub(crate) mod family {
     pub trait PointGroups<const N: usize>: TimeReversal {
         /// The key of the family.
         type Key: PointGroupKey<Operation = PointOp<N, Self>>;
+
+        /// The largest order of a group of the family, a bound of `tolerances`.
+        const ORDER: usize;
     }
 }

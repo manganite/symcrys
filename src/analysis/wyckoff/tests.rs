@@ -188,7 +188,7 @@ fn the_special_positions_of_four_space_groups_are_those_printed() {
             let position = &found[index];
             let multiplicity: usize = label[..label.len() - 1].parse().unwrap();
             assert_eq!(position.multiplicity(), multiplicity, "{name} {label}");
-            assert_eq!(position.site_symmetry(), site, "{name} {label}");
+            assert_eq!(position.site_symmetry_symbol(), site, "{name} {label}");
             // The printed first coordinates are written by the rule of the parameters.
             assert_eq!(
                 written(&set, &lattice).to_string(),
@@ -257,7 +257,7 @@ fn the_line_groups_have_the_positions_printed() {
                 (
                     p.multiplicity(),
                     p.letter(),
-                    p.site_symmetry().to_string(),
+                    p.site_symmetry_symbol().to_string(),
                     p.coordinates().iter().map(ToString::to_string).collect(),
                 )
             })

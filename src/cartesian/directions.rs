@@ -7,8 +7,11 @@
 use std::convert::Infallible;
 
 use super::group::CartesianGroup;
-use super::operation::{order_of, projector};
+use super::group::CartesianIdentified;
+use super::operation::{CartesianOp, order_of, projector};
+use super::sites::family::CartesianFrame;
 use crate::analysis::{OrbitEntry, SiteSymmetry};
+use crate::catalogue::point_group::family::PointGroups;
 use crate::error::{Error, Result};
 use crate::group::action;
 use crate::math::{Matrix, Vector};
@@ -83,7 +86,10 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     /// # Errors
     ///
     /// As [`site_symmetry_with`](Self::site_symmetry_with).
-    pub fn site_symmetry(&self, direction: Vector<f64, N>) -> Result<SiteSymmetry<Vector<f64, N>>> {
+    pub fn site_symmetry(
+        &self,
+        direction: Vector<f64, N>,
+    ) -> Result<SiteSymmetry<Vector<f64, N>, CartesianOp<N, T>>> {
         crate::error::named("CartesianGroup::site_symmetry", || {
             self.site_symmetry_with(direction, Tolerance::default())
         })
@@ -108,7 +114,7 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         &self,
         direction: Vector<f64, N>,
         tolerance: Tolerance<Directions>,
-    ) -> Result<SiteSymmetry<Vector<f64, N>>> {
+    ) -> Result<SiteSymmetry<Vector<f64, N>, CartesianOp<N, T>>> {
         crate::error::named("CartesianGroup::site_symmetry_with", || {
             let v = unit_direction(direction)?;
             self.check_direction_tolerance(tolerance)?;
@@ -120,7 +126,7 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         &self,
         v: &Vector<f64, N>,
         tolerance: Tolerance<Directions>,
-    ) -> SiteSymmetry<Vector<f64, N>> {
+    ) -> SiteSymmetry<Vector<f64, N>, CartesianOp<N, T>> {
         let mut best: Option<(Vec<usize>, f64, Vector<f64, N>)> = None;
         for (p, fixing) in self.symmetry_elements() {
             let projected = p.rounded_apply(v);
@@ -153,7 +159,7 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
         let is_general = operations
             .iter()
             .all(|&i| ops[i].matrix().max_deviation(&identity) < EXACT_GROUP_MATCH);
-        SiteSymmetry::linear(direction, ops.len(), operations, is_general)
+        SiteSymmetry::linear(direction, ops, operations, is_general)
     }
 
     /// The orbit of a Cartesian direction within [`EPSILON`](crate::EPSILON), as
@@ -216,6 +222,40 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
                     }
                 })
                 .collect())
+        })
+    }
+}
+
+impl<const N: usize, T: PointGroups<N>> SiteSymmetry<Vector<f64, N>, CartesianOp<N, T>>
+where
+    T::Key: CartesianFrame<N, T>,
+{
+    /// The point group of the site-symmetry group of a Cartesian direction: its operations, elements
+    /// of a group made exact, as their [`CartesianGroup`] identifies them
+    /// ([`CartesianGroup::point_group`]), each with its time reversal, so that a magnetic group gives
+    /// a magnetic point group; none for a group that is not crystallographic (a fivefold rotation).
+    /// The orientation turns the default setting onto the operations in the caller's frame.
+    ///
+    /// ```
+    /// use symcrys::crystal_classes::CrystalClass;
+    /// use symcrys::Vector;
+    ///
+    /// // The Cartesian group of m-3m: the direction (1, 1, 1) has the site symmetry 3m.
+    /// let group = CrystalClass::MBar3M.default_setting().cartesian_group();
+    /// let site = group.site_symmetry(Vector::new([1.0, 1.0, 1.0]))?;
+    /// let found = site.point_group()?.expect("a crystallographic group");
+    /// assert_eq!(found.key(), CrystalClass::_3M);
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// A site symmetry the crate made always has a group; of one made otherwise (its fields are
+    /// public) the group its operations generate is taken, as [`CartesianGroup::new`] takes them,
+    /// and refused where it refuses them.
+    pub fn point_group(&self) -> Result<Option<CartesianIdentified<T::Key, N>>> {
+        crate::error::named("SiteSymmetry::point_group", || {
+            Ok(CartesianGroup::new(&self.group)?.point_group())
         })
     }
 }

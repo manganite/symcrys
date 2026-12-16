@@ -217,7 +217,7 @@ fn a_point_group_of_one_dimension_has_the_positions_of_its_points() {
                 (
                     position.multiplicity(),
                     position.letter(),
-                    position.site_symmetry().to_string(),
+                    position.site_symmetry_symbol().to_string(),
                     position
                         .coordinates()
                         .iter()

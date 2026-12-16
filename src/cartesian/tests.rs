@@ -1599,3 +1599,35 @@ fn the_cartesian_group_of_a_setting_is_its_operations_made_exact_unchanged() {
         }
     }
 }
+
+#[test]
+fn the_point_group_of_a_magnetic_cartesian_site_keeps_its_time_reversal() {
+    // The setting m'm'm: the direction along c is fixed by 2 and the two primed mirrors, m'm'2.
+    let s: crate::Setting<MagneticPointGroup> = "m'm'm".parse().unwrap();
+    let group = s.cartesian_group::<3, Magnetic>();
+    let mut site = group.site_symmetry(Vector::new([0.0, 0.0, 1.0])).unwrap();
+    let found = site
+        .point_group()
+        .unwrap()
+        .expect("a crystallographic group");
+    let expected: MagneticPointGroup = "m'm'2".parse().unwrap();
+    assert_eq!(found.key(), expected);
+    assert_eq!(found.setting(), Some(expected.default_setting()));
+    // A group a caller edits is taken as the group its operations generate, and refused where
+    // `CartesianGroup::new` refuses them: here a matrix that is not orthogonal.
+    let _ = site.group.remove(0);
+    let again = site
+        .point_group()
+        .unwrap()
+        .expect("a crystallographic group");
+    assert_eq!(again.key(), expected);
+    site.group[0] = CartesianOp::new(
+        Matrix::new([[2.0, 0.0, 0.0], IDENTITY[1], IDENTITY[2]]),
+        Magnetic(false),
+    )
+    .unwrap();
+    assert!(matches!(
+        site.point_group(),
+        Err(Error::NotOrthogonal { .. })
+    ));
+}
