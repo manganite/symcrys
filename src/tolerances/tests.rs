@@ -134,4 +134,10 @@ fn the_largest_denominator_is_the_largest_q_with_q_cubed_times_the_tolerance_at_
     assert_eq!(largest_denominator(1.0 / 27.0), 3);
     assert_eq!(largest_denominator(0.099), 2);
     assert_eq!(largest_denominator(5e-324), 1 << 62);
+    // The slack on both sides: 1/8 and the binary64 number above it, 8t = 1 + ε, admit 2; the
+    // next, 8t = 1 + 2ε, does not.
+    let eighth = |ulps: u64| f64::from_bits(0.125_f64.to_bits() + ulps);
+    assert_eq!(largest_denominator(eighth(0)), 2);
+    assert_eq!(largest_denominator(eighth(1)), 2);
+    assert_eq!(largest_denominator(eighth(2)), 1);
 }

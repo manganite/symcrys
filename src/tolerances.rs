@@ -117,9 +117,11 @@ pub(crate) const PLAIN_ROTATION_EXPONENT: i32 = -100;
 /// The slack of the test q³ · tolerance ≤ 1 + this, decided exactly on the binary values, that
 /// decides the largest denominator q of a fraction read within a tolerance, so that a tolerance
 /// written as 1/q³ (10⁻⁹ for q = 1000) allows q although its binary value is a little above. A
-/// threshold derived from binary64: a decimal number read into an `f64` changes by at most
-/// u = 2⁻⁵³ relative, and q³ is exact, so that a slack of u suffices; 8u leaves a margin.
-pub(crate) const DENOMINATOR_BOUND_SLACK: f64 = 4.0 * f64::EPSILON;
+/// threshold derived from binary64: a tolerance t ≤ 1/q³ read into an `f64` becomes at most
+/// t·(1 + u), u = 2⁻⁵³, and q³ is exact, so that the binary value passes with 1 + u on the right;
+/// 1 + u is no binary64 number, and the least one above it is 1 + 2u = 1 + `f64::EPSILON`, the
+/// least slack that passes every such tolerance. A test checks both sides of it.
+pub(crate) const DENOMINATOR_BOUND_SLACK: f64 = f64::EPSILON;
 
 /// The largest denominator of an entry of a change of basis P read from floating point within
 /// `tolerance` that is no fraction written to rounding: the largest q with
