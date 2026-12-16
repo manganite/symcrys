@@ -26,9 +26,9 @@ pub enum VoigtFactor {
 }
 
 impl VoigtFactor {
-    /// 1 or 2.
+    /// The factor as a number, 1 or 2.
     #[must_use]
-    pub const fn value(self) -> f64 {
+    pub const fn factor(self) -> f64 {
         match self {
             Self::One => 1.0,
             Self::Two => 2.0,
@@ -130,7 +130,7 @@ fn voigt_index(
         index[n] = alpha;
         n += 1;
         if alpha >= 3 {
-            factor *= factors[p].value();
+            factor *= factors[p].factor();
         }
         canonical &= PAIR[alpha] == [d[first], d[first + 1]];
         k = first + 2;
@@ -165,7 +165,7 @@ impl Tensor<3> {
             let spec = self.spec();
             let (pairs, shape) = layout(spec)?;
             check_factors(pairs, factors)?;
-            let rank = spec.rank().value();
+            let rank = spec.rank().number();
             let mut matrix = [[0.0; 6]; 6];
             for (flat, &x) in self.components().iter().enumerate() {
                 let (index, factor, canonical) = voigt_index(flat, rank, pairs, factors);
@@ -244,7 +244,7 @@ impl Tensor<3> {
                     });
                 }
             };
-            let rank = spec.rank().value();
+            let rank = spec.rank().number();
             let dim = component_count::<3>(rank);
             let mut components = Vec::with_capacity(dim);
             for flat in 0..dim {

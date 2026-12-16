@@ -525,20 +525,12 @@ pub enum RhombohedralSetting {
     Reverse,
 }
 
-impl RhombohedralSetting {
-    /// The name, `obverse` or `reverse`.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Obverse => "obverse",
-            Self::Reverse => "reverse",
-        }
-    }
-}
-
 impl fmt::Display for RhombohedralSetting {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.name())
+        f.write_str(match self {
+            Self::Obverse => "obverse",
+            Self::Reverse => "reverse",
+        })
     }
 }
 
@@ -1019,5 +1011,16 @@ mod tests {
             "hR".parse::<PlaneBravaisLattice>(),
             Err(Error::Parse { .. })
         ));
+    }
+
+    #[test]
+    fn a_rhombohedral_setting_is_written_by_its_name_and_read_back() {
+        for (setting, name) in [
+            (RhombohedralSetting::Obverse, "obverse"),
+            (RhombohedralSetting::Reverse, "reverse"),
+        ] {
+            assert_eq!(setting.to_string(), name);
+            assert_eq!(name.parse::<RhombohedralSetting>(), Ok(setting));
+        }
     }
 }

@@ -433,7 +433,7 @@ fn tensors_are_read_back_or_refused() {
         round_trip(&property.spec());
     }
     for rank in TensorRank::ALL {
-        assert_eq!(round_trip(&rank), json!(rank.value()));
+        assert_eq!(round_trip(&rank), json!(rank.number()));
     }
     refused::<TensorRank>("0 to 4 indices", json!(5));
     // Symmetric index pairs need a rank of at least 2.

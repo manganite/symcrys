@@ -43,7 +43,7 @@ fn flat(d: &[usize]) -> usize {
 /// A deterministic tensor with the index symmetry of a specification: pseudo-random numbers,
 /// averaged over the permutations of the symmetric pairs.
 fn tensor_of(spec: TensorSpec) -> Vec<f64> {
-    let rank = spec.rank().value();
+    let rank = spec.rank().number();
     let dim = 3_usize.pow(u32::try_from(rank).unwrap());
     #[allow(clippy::cast_precision_loss)]
     let raw: Vec<f64> = (0..dim)

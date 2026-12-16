@@ -29,7 +29,7 @@ fn dimension(
     setting: crate::catalogue::Setting<MagneticPointGroup>,
     spec: MagneticTensorSpec,
 ) -> usize {
-    let n = spec.spec().rank().value();
+    let n = spec.spec().rank().number();
     #[allow(clippy::cast_precision_loss)]
     let order = setting.operations().len() as f64;
     let sum: f64 = setting
@@ -115,7 +115,7 @@ fn check(s: crate::catalogue::Setting<MagneticPointGroup>, spec: MagneticTensorS
         .flatten()
         .fold(0.0_f64, |m, x| m.max(x.abs()));
     assert!(largest <= 2.0, "{what}");
-    let rank = spec.spec().rank().value();
+    let rank = spec.spec().rank().number();
     let dim = 3_usize.pow(u32::try_from(rank).unwrap());
     let pivots: Vec<usize> = form.parameters().iter().map(|p| flat(p)).collect();
     let odd = spec.time_parity() == TimeParity::Odd;
@@ -188,6 +188,14 @@ fn a_specification_is_checked_and_numbered_once() {
         assert!(TensorSpec::new(rank, TensorKind::Polar, intrinsic).is_err());
     }
     assert!(TensorRank::new(5).is_err());
+}
+
+#[test]
+fn the_number_of_a_rank_is_its_number_of_indices_and_gives_it_back() {
+    for (n, rank) in TensorRank::ALL.into_iter().enumerate() {
+        assert_eq!(rank.number(), n);
+        assert_eq!(TensorRank::new(n), Ok(rank));
+    }
 }
 
 /// Every specification with both time parities in every setting of the 122 groups: the 14,008
@@ -313,7 +321,7 @@ fn a_callers_rounded_operations_give_the_forms_and_properties_of_the_setting() {
             if s.index() > 1 {
                 continue;
             }
-            for spec in specs().into_iter().filter(|s| s.rank().value() <= 3) {
+            for spec in specs().into_iter().filter(|s| s.rank().number() <= 3) {
                 for parity in [TimeParity::Even, TimeParity::Odd] {
                     let m = MagneticTensorSpec::new(spec, parity);
                     assert!(
@@ -327,7 +335,7 @@ fn a_callers_rounded_operations_give_the_forms_and_properties_of_the_setting() {
     for &class in CrystalClass::ALL {
         let s = class.default_setting();
         let g = CartesianGroup::new_with(&rounded(s.cartesian_operations()), tolerance).unwrap();
-        for spec in specs().into_iter().filter(|s| s.rank().value() <= 3) {
+        for spec in specs().into_iter().filter(|s| s.rank().number() <= 3) {
             assert!(
                 same_form(g.tensor_form(spec).unwrap(), s.tensor_form(spec)),
                 "{s:?} {spec:?}"
@@ -489,7 +497,7 @@ fn a_form_whose_pivots_are_not_the_dimension_is_refused() {
 /// The group of signed permutations of `n` indices that the generators of an index symmetry
 /// generate, each as the images of the indices and a sign.
 fn index_group(intrinsic: IntrinsicSymmetry, rank: TensorRank) -> Vec<(Vec<usize>, i8)> {
-    let n = rank.value();
+    let n = rank.number();
     let generators: Vec<(Vec<usize>, i8)> = intrinsic
         .permutations(rank)
         .into_iter()
@@ -516,7 +524,7 @@ fn least_rank(intrinsic: IntrinsicSymmetry) -> usize {
         .iter()
         .find(|&&r| intrinsic.applies_at(r))
         .expect("every index symmetry applies at some rank")
-        .value()
+        .number()
 }
 
 /// The highest rank at which an index symmetry applies.
@@ -589,7 +597,7 @@ fn the_properties_are_ordered_by_their_tensors() {
             .position(|&i| i == s.spec().intrinsic());
         (
             s.time_parity() == TimeParity::Odd,
-            s.spec().rank().value(),
+            s.spec().rank().number(),
             s.spec().kind() == TensorKind::Axial,
             intrinsic,
         )
@@ -766,7 +774,7 @@ impl FormMargins {
             return;
         };
         let (columns, _) = projection(ops, spec);
-        let threshold = crate::tolerances::form_pivot_threshold(deviation, spec.rank().value(), N);
+        let threshold = crate::tolerances::form_pivot_threshold(deviation, spec.rank().number(), N);
         let mut span = Span::default();
         for (_, column) in &columns {
             let fit = span.fit(column);
@@ -783,7 +791,7 @@ impl FormMargins {
         }
         // Each row of the basis is kept by the projection: P·b = Σ_c b_c·P·e_c, where P·e_c is
         // the column of the seed of c with the sign of c in its orbit, and 0 off every orbit.
-        let rank = spec.rank().value();
+        let rank = spec.rank().number();
         let perms = spec.intrinsic().permutations(spec.rank());
         let dim = (0..rank).fold(1, |k, _| k * N);
         let mut image: Vec<Option<(usize, f64)>> = vec![None; dim];
@@ -932,7 +940,7 @@ fn projection_over_every_output<const N: usize>(
     ops: &[(Matrix<f64, N>, f64)],
     spec: TensorSpec,
 ) -> (Vec<(usize, Vec<f64>)>, f64) {
-    let rank = spec.rank().value();
+    let rank = spec.rank().number();
     let dim = (0..rank).fold(1, |k, _| k * N);
     let d: Vec<Vec<usize>> = (0..dim)
         .map(|flat| super::form::index_digits::<N>(flat, rank))

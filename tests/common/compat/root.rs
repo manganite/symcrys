@@ -603,7 +603,7 @@ fn spec(v: &Value) -> Result<TensorSpec, Answer> {
 
 pub(super) fn form(f: &TensorForm) -> Value {
     json!({
-        "rank": f.rank().value(),
+        "rank": f.rank().number(),
         "basis": f.basis(),
         "parameters": f.parameters(),
         "relations": f.relations(),
@@ -643,7 +643,7 @@ pub fn tensor_properties() -> Value {
         .map(|p| {
             let s = p.spec();
             let spec = json!({
-                "rank": s.rank().value(),
+                "rank": s.rank().number(),
                 "kind": s.kind().to_string(),
                 "intrinsic": s.intrinsic().to_string(),
             });

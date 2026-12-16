@@ -271,7 +271,7 @@ setting!(
 
 impl Serialize for TensorRank {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_u64(self.value() as u64)
+        serializer.serialize_u64(self.number() as u64)
     }
 }
 
