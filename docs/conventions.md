@@ -200,9 +200,9 @@ qualifier, names the default, and the order of the further settings, are the cra
   coordinates. An operation of a group without time reversal has no moment.
 - **Components of the moment** are along the basis vectors of the coordinate system, as print gives
   them, so that W is the matrix of the coordinates: `-y,x-y,z [-v,u-v,w]` for 3⁺ with hexagonal axes
-  (D. B. Litvin, _Magnetic Space Groups_ (2007), No. 168.3.1341 P6′). The moments of the magnetic
-  Wyckoff positions ("Magnetic groups") are tensor forms in the Cartesian frame of the setting
-  instead.
+  (D. B. Litvin, _Magnetic Space Groups_ (2007), No. 168.3.1341 P6′), and so the moments of the
+  magnetic Wyckoff positions are given ("Magnetic groups"). In the frame of "Cartesian frame" the
+  matrix would have irrational entries with hexagonal and rhombohedral axes.
 - **The plane and the line** have the moment `[u,v]` and `[u]`, carried by θ·det(W)·W of their
   dimension, as Litvin (2007) prints it (p4′mm′, No. 11.4.56; pm′, No. 2.3.6): the components in the
   plane, or along the line, of an axial vector whose reflection lines, or points, are mirror planes
@@ -851,11 +851,9 @@ for any of them"): the families have none, and their lattice letter is `p`.
   parameter, and a form whose pivots are not d is refused. An entry of a form of the catalogue
   within 10⁻⁹ of a multiple of 1/6 is that multiple, so that the forms of the point groups in
   their settings come out exact: 6 is the least common multiple of the denominators of their
-  entries (0, ±1/3, ±1/2, ±1, ±2), and the bound 10⁻⁹ is the crate's. The moments at the Wyckoff
-  positions of a magnetic point group are forms of the catalogue too; in a hexagonal or trigonal
-  setting a moment along a direction at 30° or 60° to the axes has entries ±√3 or ±1/√3, which are
-  no such multiples and are kept as computed, to the rounding of the computation. The entries of a form of a caller's group are kept
-  as computed.
+  entries (0, ±1/3, ±1/2, ±1, ±2), and the bound 10⁻⁹ is the crate's. The entries of a form of a
+  caller's group are kept as computed. The moments at the Wyckoff positions of a magnetic point
+  group are no forms: they are exact, along the basis vectors ("Magnetic groups").
 - **Voigt's notation** as ITC Vol. D § 1.1.4.10 (pp. 24–27) defines it: a symmetric pair ij
   becomes α = 1 … 6 for 11, 22, 33, 23, 31, 12 (eq. (1.1.4.6)). ITC fixes the factor of the
   components α = 4, 5, 6 per quantity, 2 (the strain, d, Λ, s, Q) or 1 (the stress, e, c, p), so
@@ -912,13 +910,30 @@ definition and of the groups that have it:
   whose operation carries time reversal (`4'..`, `mm'2'`, `-1'`; in the plane the rotation point
   too, `4'm'm`); an entry `n/m` written `m` keeps the prime of its reflection. A grey site group,
   which holds time reversal itself, is written as the symbol of F with `1'` appended, as the grey
-  keys are (`m.m21'`, the general position `11'`). Rules of the crate: the print sources of the
-  crate's transcriptions (`references/`) give no Wyckoff positions of magnetic point groups.
-- **The magnetic moment at a position** is given at each of its coordinates: the form of an axial
-  time-odd vector (ITC Vol. D § 1.5.2.4, p. 113) under the site symmetry at that coordinate, in the
-  Cartesian frame of the setting, a tensor form of rank 1 ("Tensors"). At a point fixed by the
-  whole group it is the ferromagnetic moment of the group, of the 31 groups of ITC Vol. D Table
-  1.5.2.4 only; in a grey group it vanishes.
+  keys are (`m.m21'`, the general position `11'`). These are rules of the crate: the print sources
+  of the crate's transcriptions (`references/`) give no Wyckoff positions of magnetic point groups,
+  and the grey site groups and the entries `n/m` are not checked against print. Checked against
+  print are the oriented symbols of the positions through the origin of the symmorphic magnetic
+  groups that D. B. Litvin, _Magnetic Space Groups_ (2007), prints with the origin on their point
+  group, which are the positions of that point group: P6′, P3m′1 and P6′m′m, p4′mm′ in the plane,
+  pm′ on the line.
+- **The magnetic moment at a position** is given at each of its coordinates by its components
+  along the basis vectors of the setting, carried by θ·det(W)·W as "Text form of operations"
+  states, in the plane and on the line too: the moment M·(u, v, w), M a matrix of integers whose
+  columns are the coefficients of the parameters u, v, w, as the coordinates of a position hold
+  those of x, y, z. At the first coordinates the moment is the space of the vectors m with
+  θ·det(W)·W·m = m for the operations of the site symmetry, written as a flat through the origin is
+  ("Wyckoff positions": each parameter in the column of its pivot, `u,2u,0`, `0,v` in the plane);
+  at the further coordinates it is the image of the first under an operation that carries the
+  first coordinates onto them (ITA 2016 § 3.6.3.9, p. 862), the same for every such operation,
+  since two of them differ by one of the site symmetry, which keeps the first moment. So Litvin
+  (2007) prints them: `[u,2u,0]` at x,0,z and `[-2u,-u,0]` at 0,x,z in P6′m′m (No. 183.3.1417),
+  `[0,v]` at x,0 in p4′mm′ (No. 11.4.56), `[u]` and `[-u]` at x and −x in pm′ (No. 2.3.6). With
+  rhombohedral axes the moments are along a_R, b_R, c_R by the same rule, a rule of the crate:
+  Litvin (2007), Table 3, gives the positions of the rhombohedral groups with hexagonal axes only
+  (R3m′, No. 160.3.1297, with the centring (2/3,1/3,1/3)). At a
+  point fixed by the whole group it is the ferromagnetic moment of the group, of the 31 groups of
+  ITC Vol. D Table 1.5.2.4 only; in a grey group it vanishes.
 - **Symmetry elements of a magnetic point group** are those of F ("Symmetry elements"), each
   carrying the time reversal of its defining operation, the operation of the highest n it is
   named after (the axis of `4'mm'` holds 4⁺′, 2 and 4⁻′ and is the axis `4'`; in `-6'm2'` the

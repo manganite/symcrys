@@ -446,7 +446,7 @@ the note of each row names the families, found by compiling every method for eve
 | `MagneticWyckoffPosition::site_symmetry_symbol` | `site_symmetry_symbol() -> str` | `siteSymmetrySymbol(): string` |  |
 | `MagneticWyckoffPosition::coordinates` | `coordinates() -> list[Coordinates]` | `coordinates(): Coordinates[]` |  |
 | `MagneticWyckoffPosition::site_symmetry_operations` | `site_symmetry_operations() -> list[int]` | `siteSymmetryOperations(): number[]` |  |
-| `MagneticWyckoffPosition::moments` | `moments() -> list[TensorForm]` | `moments(): TensorForm[]` |  |
+| `MagneticWyckoffPosition::moments` | `moments() -> list[IntArray]` | `moments(): number[][][]` | One integer matrix per coordinate: the components of the moment along the basis vectors, the columns the coefficients of u, v, w (`[u,2u,0]`). |
 | `WyckoffDistance` | `class WyckoffDistance(Generic[P])` | `class WyckoffDistance<P>` | Fields only, a class as it holds a `WyckoffPosition` (rule R); one generic type over the kind of point, `FractionArray` (`Rational[]`) or `FloatArray` (`number[]`); the distance is `Fraction` (`Rational`) for an exact point and `float` (`number`) for a floating-point one, so that `D` needs no parameter. Traits: PartialEq. |
 | `WyckoffDistance::position` | `position: WyckoffPosition` | `readonly position: WyckoffPosition` |  |
 | `WyckoffDistance::point` | `point: P` | `readonly point: P` |  |

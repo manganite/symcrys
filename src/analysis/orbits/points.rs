@@ -24,7 +24,6 @@ use crate::analysis::wyckoff::{
     Conventions, Family, MagneticWyckoffPosition, WyckoffPosition, fixed_sets, magnetic_positions,
     position_of, positions, positions_of,
 };
-use crate::cartesian::CartesianFamily;
 use crate::catalogue::MagneticGroupKey;
 use crate::catalogue::affine_group::sealed::Affine;
 use crate::catalogue::affine_group::{AffineGroupKey, AffineSetting};
@@ -210,18 +209,18 @@ pub(crate) trait MagneticPoints<const N: usize>: MagneticGroupKey {
 }
 
 /// The Wyckoff positions of a setting of a magnetic family of point groups: those of F with the
-/// site symmetry of the magnetic group and its moments, in the Cartesian frame of the setting.
+/// site symmetry of the magnetic group and its moments, their components along the basis vectors
+/// of the setting.
 pub(crate) fn magnetic_point_positions<K, const N: usize>(
     setting: Setting<K>,
 ) -> Box<[MagneticWyckoffPosition<N>]>
 where
-    K: MagneticGroupKey + CartesianFamily<N, Magnetic>,
+    K: MagneticGroupKey + Operations<Operation = PointOp<N, Magnetic>>,
     K::FamilyGroup: Family<N>,
 {
     let family = setting.family_group().setting();
     magnetic_positions(
         setting.operations(),
-        K::cartesian_operations_of(setting),
         TranslationLattice::ZERO,
         positions_of(family),
         <K::FamilyGroup as Family<N>>::frame(family).symbol,

@@ -6,9 +6,7 @@
 use std::sync::OnceLock;
 
 use super::property::{MagneticTensorProperty, TensorProperty};
-use super::spec::{
-    IntrinsicSymmetry, MagneticTensorSpec, TensorKind, TensorRank, TensorSpec, TimeParity,
-};
+use super::spec::{MagneticTensorSpec, TensorKind, TensorRank, TensorSpec, TimeParity};
 use crate::cartesian::{CartesianGroup, CartesianOp, is_proper};
 use crate::catalogue::{Cache, PointGroupKey, Setting};
 use crate::error::{Error, Result};
@@ -467,25 +465,6 @@ pub(crate) fn form_of<const N: usize>(
         basis: basis.into_iter().map(Into::into).collect(),
         relations: relations.into(),
     })
-}
-
-/// The form of the magnetic moment, an axial time-odd vector (ITC Vol. D § 1.5.2.4, p. 113), under
-/// the operations `site` of a group of the catalogue, given by the Cartesian operations of its
-/// setting; its entries as those of every form of the catalogue.
-pub(crate) fn moment_form<const N: usize>(
-    cartesian: &[CartesianOp<N, Magnetic>],
-    site: &[usize],
-) -> TensorForm {
-    let spec = TensorSpec::new(
-        TensorRank::One,
-        TensorKind::Axial,
-        IntrinsicSymmetry::General,
-    )
-    .expect("a vector has no index symmetry");
-    let signed = signed(cartesian, spec, true);
-    let ops: Vec<(Matrix<f64, N>, f64)> = site.iter().map(|&i| signed[i]).collect();
-    form_of(&ops, spec, ROUNDED_ENTRY, Entries::Exact)
-        .expect("the moment of a site group of the catalogue resolves")
 }
 
 /// The properties of `all` that the operations allow, in the order of `all`: those of whose

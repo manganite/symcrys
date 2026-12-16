@@ -69,7 +69,8 @@ pub enum MagneticTensorProperty {
     /// where the magnetoelectric tensor need not be symmetric (ITC Vol. D § 1.5.8.1, p. 139).
     Ferrotoroidic,
     /// Spontaneous magnetization of ferromagnets, ferrimagnets and weak ferromagnets: a time-odd
-    /// axial vector (ITC Vol. D § 1.5.2.4, Table 1.5.2.4, p. 113).
+    /// axial vector (ITC Vol. D § 1.5.1.1, p. 107, and § 1.5.2, p. 110), the groups that allow it
+    /// those of Table 1.5.2.4 (p. 113).
     Ferromagnetic,
     /// The linear magnetoelectric effect, `P_i = α_ij H_j`: time-odd, axial, rank 2 (ITC Vol. D
     /// § 1.5.8.1, Table 1.5.8.1, p. 139).

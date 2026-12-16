@@ -9,7 +9,7 @@ mod value;
 mod voigt;
 
 pub use form::TensorForm;
-pub(crate) use form::{Forms, TensorFamily, family, moment_form};
+pub(crate) use form::{Forms, TensorFamily, family};
 pub use property::{MagneticTensorProperty, TensorProperty};
 pub use spec::{
     IntrinsicSymmetry, MagneticTensorSpec, TensorKind, TensorRank, TensorSpec, TimeParity,

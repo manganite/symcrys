@@ -13,23 +13,6 @@ use crate::lattice::{Coordinates, MOMENT_LETTERS, POINT_LETTERS, read_forms, wri
 use crate::math::{Matrix, Rational, Vector};
 use crate::notation::reading::{is_minus, is_overbar_after};
 
-/// The matrix by which an operation with the linear part W carries the magnetic moment, its
-/// components along the basis vectors: det(W)·W, negated where the operation reverses time, as the
-/// moment is an axial vector (ITC Vol. D § 1.5.1.1, p. 107) that time inversion reverses (§ 1.5.2,
-/// p. 110); so ITA 2016 Table 3.6.3.2 (p. 862) prints it.
-fn moment_matrix<const N: usize>(linear: &Matrix<i64, N>, reverses: bool) -> Matrix<i64, N> {
-    let det = linear
-        .det()
-        .expect("the linear part of an operation has the determinant 1 or -1");
-    if (det < 0) == reverses {
-        *linear
-    } else {
-        linear
-            .checked_neg()
-            .expect("the linear part of an operation has no entry i64::MIN")
-    }
-}
-
 /// The image of the moment `[u,v,w]` under a matrix, written as the coordinates are, in brackets.
 struct Moment<'a, const N: usize>(&'a Matrix<i64, N>);
 
@@ -56,7 +39,7 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> fmt::Display for Sy
         };
         fmt::Display::fmt(&coordinates, f)?;
         if <T as sealed::TimeReversalPart>::MAGNETIC {
-            let moment = moment_matrix(&self.linear, self.has_time_reversal());
+            let moment = self.moment_matrix();
             write!(f, " {}", Moment(&moment))?;
         }
         Ok(())
@@ -266,7 +249,12 @@ fn read<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
             if !constant.is_zero() {
                 return Err(malformed());
             }
-            let (kept, reversed) = (moment_matrix(&linear, false), moment_matrix(&linear, true));
+            // The operation read so far has no time reversal: its moment matrix is det(W)·W, that
+            // with time reversal its negative.
+            let kept = op.moment_matrix();
+            let reversed = kept
+                .checked_neg()
+                .expect("the linear part of an operation has no entry i64::MIN");
             if image == kept {
                 false
             } else if image == reversed {

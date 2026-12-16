@@ -8,8 +8,9 @@ Space Group Tables), the group No. 168.3.1341 P6′, its pages printed "168.3.13
 repository.
 
 Transcribed 2026-12-16 from the page images; every entry checked against print, overbars and
-primes included. Not transcribed: the diagrams, the asymmetric units, the generators, the special
-positions and the projections.
+primes included. Not transcribed: the diagrams, the asymmetric units, the generators and the
+projections. The special positions of both groups, on the same pages, are in
+`magnetic-space-groups-2007-positions.md`.
 
 Transcription conventions: a minus sign before a term is an overbar (`-y` for ȳ, `-u+v` for ū+v,
 `[-v,u-v,w]` for [v̄,u-v,w]); the prime is `'`; a superscript sign of a rotation is written after
