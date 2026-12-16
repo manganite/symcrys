@@ -492,9 +492,10 @@ say how the API is carried over.
 - **Types.** Python ships complete stubs and `py.typed`, checked by `mypy --strict` and `stubtest`;
   TypeScript ships declarations under `strict`, without `any`.
 - **Documentation.** The doc comment of an item of a binding is written in the binding's source,
-  for the users of its language, with an example in that language that runs; it names the concept
-  as the crate's rustdoc does and links the guide of the documentation site for the concept and the
-  crate's rustdoc for its print sources.
+  for the users of its language, with an example in that language that runs and states its
+  results, which a test of the binding checks, for the members of classes as well; it names the
+  concept as the crate's rustdoc does and links the guide of the documentation site for the
+  concept and the crate's rustdoc for its print sources.
 - **Tests.** Each binding is tested in its language: every public function at least once, on input
   whose result the crate's tests anchor in print, with the printed values as expected values, and
   the boundary on each of its failures and every kind of error.

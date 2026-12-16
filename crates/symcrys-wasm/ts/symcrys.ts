@@ -10,8 +10,9 @@ import * as native from '../pkg/symcrys_wasm.js';
  * @example
  * ```ts
  * import { version } from 'symcrys';
+ * import manifest from 'symcrys/package.json' with { type: 'json' };
  *
- * const current: string = version(); // as '0.1.0'
+ * version() === manifest.version; // => true
  * ```
  */
 export function version(): string {

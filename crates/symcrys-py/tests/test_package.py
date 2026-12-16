@@ -25,10 +25,11 @@ def crate_version() -> str:
 
 
 def modules() -> list[types.ModuleType]:
-    """The package and each of its modules, the native one included."""
+    """The package and each of its modules whose name has no part beginning with `_`."""
     found = [symcrys]
     for info in pkgutil.walk_packages(symcrys.__path__, "symcrys."):
-        found.append(importlib.import_module(info.name))
+        if not any(part.startswith("_") for part in info.name.split(".")):
+            found.append(importlib.import_module(info.name))
     return found
 
 
@@ -43,24 +44,52 @@ def test_the_package_ships_its_types() -> None:
     assert package.joinpath("_native.pyi").is_file()
 
 
-def test_the_examples_of_the_documentation_run() -> None:
-    # GUIDE.md §5, "Bindings": every doc comment has an example that runs.
-    attempted = 0
+def is_documented_member(value: object) -> bool:
+    """Whether a member of a class has a docstring of its own: a method, a property or a getter
+    of a native class (an enum's member or a constant has none)."""
+    return (
+        inspect.isroutine(value)
+        or isinstance(value, (property, staticmethod, classmethod))
+        or inspect.isgetsetdescriptor(value)
+    )
+
+
+def documented() -> list[tuple[str, object, types.ModuleType]]:
+    """What the package documents for its callers: its modules, the classes and functions they
+    export, and the public methods, properties and getters of the exported classes of the package,
+    with the module whose names their examples see."""
+    found: list[tuple[str, object, types.ModuleType]] = []
     for module in modules():
-        result = doctest.testmod(module, optionflags=doctest.ELLIPSIS)
-        assert result.failed == 0, f"the examples of {module.__name__}"
-        attempted += result.attempted
-    assert attempted > 0, "the documentation has examples"
+        found.append((module.__name__, module, module))
+        for name in getattr(module, "__all__", []):
+            item = getattr(module, name)
+            if not (isinstance(item, type) or inspect.isroutine(item)):
+                continue  # a constant or an alias has no docstring of its own
+            found.append((f"{module.__name__}.{name}", item, module))
+            if not isinstance(item, type):
+                continue
+            for base in item.__mro__:
+                if not base.__module__.startswith("symcrys"):
+                    continue
+                for member, value in vars(base).items():
+                    if not member.startswith("_") and is_documented_member(value):
+                        found.append((f"{module.__name__}.{name}.{member}", value, module))
+    return found
 
 
-def test_every_exported_item_has_an_example() -> None:
-    # Classes, functions and modules: a constant or an alias has no docstring of its own.
-    undocumented = [
-        f"{module.__name__}.{name}"
-        for module in modules()
-        for name in getattr(module, "__all__", [])
-        if isinstance(item := getattr(module, name), (type, types.ModuleType))
-        or inspect.isroutine(item)
-        if ">>>" not in (item.__doc__ or "")
-    ]
-    assert not undocumented, f"exported without an example in its docstring: {undocumented}"
+def test_the_examples_of_the_documentation_run() -> None:
+    # GUIDE.md §5, "Bindings": every doc comment has an example that runs. The examples of a
+    # getter of a native class, which `doctest.testmod` does not find, run here as well.
+    finder = doctest.DocTestFinder(recurse=False)
+    runner = doctest.DocTestRunner(optionflags=doctest.ELLIPSIS)
+    for name, item, module in documented():
+        for example in finder.find(item, name, module=False, globs=dict(vars(module))):
+            runner.run(example)
+    result = runner.summarize(verbose=False)
+    assert result.failed == 0, "the examples of the documentation run"
+    assert result.attempted > 0, "the documentation has examples"
+
+
+def test_every_documented_item_has_an_example() -> None:
+    undocumented = [name for name, item, _ in documented() if ">>>" not in (item.__doc__ or "")]
+    assert not undocumented, f"without an example in its docstring: {undocumented}"

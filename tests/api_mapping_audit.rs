@@ -3,9 +3,11 @@
 //! exactly one row, by its one public path as the column **Rust** writes it, and every row names
 //! an item of the crate. Beside the rows: the note of the row of every public struct and enum
 //! lists after `Traits:` exactly the standard traits of the head that the type implements (none
-//! where its row has a mark for both bindings); `crates/members.txt`, which the tests of the
-//! bindings read, lists the members of the keys and enumerations of the crate (rules K and E of
-//! the mapping); and no binding enables the crate's feature `serde`.
+//! where its row has a mark for both bindings), with the exclusions of some from a binding;
+//! `crates/members.txt`, which the tests of the bindings read, lists the members of the keys and
+//! enumerations of the crate with their values and in their order (rules K and E of the mapping),
+//! computed by calling the crate and held to the variants of the JSON; and no binding enables the
+//! crate's feature `serde`, by the features that Cargo resolves for it.
 //!
 //! **The inventory** of the public API is read from the JSON output of rustdoc, an unstable format
 //! that only a nightly toolchain writes. The toolchain is pinned, and so is the version of the
@@ -41,11 +43,13 @@
 mod common;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use common::markdown::Document;
 use serde_json::Value;
+use symcrys::CatalogueKey;
 
 /// The version of the JSON format of rustdoc that this test reads: that of the pinned nightly
 /// toolchain (`nightly-2026-12-15`).
@@ -140,22 +144,63 @@ fn mark(note: &str) -> Result<Option<(String, [bool; 2])>, String> {
     Ok(Some((name.to_string(), bindings)))
 }
 
+/// The exclusion of listed traits from bindings, written after the list in parentheses:
+/// `(Python, TypeScript: no PartialEq — the reason)`. The bindings are named once each, and every
+/// trait excluded is one of the list.
+fn excluded_traits(exclusion: &str, names: &[String]) -> Result<(), String> {
+    let form = "an exclusion is `(<bindings>: no <traits> — <reason>)`";
+    let parsed = exclusion.strip_suffix(')').and_then(|e| {
+        let (bindings, rest) = e.split_once(": no ")?;
+        let (traits, reason) = rest.split_once(" — ")?;
+        Some((bindings, traits, reason))
+    });
+    let Some((bindings, traits, reason)) = parsed else {
+        return Err(format!("{form}: ({exclusion}"));
+    };
+    let bindings: Vec<&str> = bindings.split(", ").collect();
+    let known = bindings.iter().all(|b| BINDINGS.contains(b))
+        && bindings.iter().collect::<BTreeSet<_>>().len() == bindings.len();
+    if !known || reason.trim().is_empty() || reason.contains(['(', ')']) {
+        return Err(format!(
+            "{form}, the bindings among {} once each, with a reason: ({exclusion}",
+            BINDINGS.join(", ")
+        ));
+    }
+    for name in traits.split(", ") {
+        if !names.iter().any(|n| n == name) {
+            return Err(format!(
+                "the exclusion names `{name}`, which the list does not"
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// The standard traits that a note lists at its end, after `Traits:`: traits of [`TRAITS`], each
-/// once and in its order, `Eq` and `PartialEq` not both.
+/// once and in its order, `Eq` and `PartialEq` not both; an exclusion of some of them from
+/// bindings may follow in parentheses ([`excluded_traits`]).
 fn traits(note: &str) -> Result<Vec<String>, String> {
     let Some((_, list)) = note.split_once("Traits:") else {
         return Ok(Vec::new());
     };
-    let Some(list) = list
-        .trim_start()
-        .strip_suffix('.')
-        .filter(|l| !l.contains(['.', ':']))
-    else {
+    let Some(list) = list.trim_start().strip_suffix('.') else {
         return Err(format!(
             "the list after Traits: ends the note, with a full stop: {note}"
         ));
     };
+    let (list, exclusion) = match list.split_once(" (") {
+        Some((list, exclusion)) => (list, Some(exclusion)),
+        None => (list, None),
+    };
+    if list.contains(['.', ':', '(', ')']) {
+        return Err(format!(
+            "the list after Traits: ends the note, with a full stop: {note}"
+        ));
+    }
     let names: Vec<String> = list.split(", ").map(str::to_string).collect();
+    if let Some(exclusion) = exclusion {
+        excluded_traits(exclusion, &names)?;
+    }
     let mut last = None;
     for name in &names {
         let Some(i) = TRAITS.iter().position(|t| t == name) else {
@@ -276,37 +321,75 @@ fn a_type_marked_for_both_bindings_lists_no_traits() {
     );
 }
 
+/// Runs Cargo in the workspace and gives its standard output; a failure is the error with its
+/// standard error.
+fn cargo(args: &[&str]) -> Result<String, String> {
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let output = std::process::Command::new(cargo)
+        .args(args)
+        .current_dir(workspace())
+        .output()
+        .expect("Cargo runs");
+    if output.status.success() {
+        Ok(String::from_utf8(output.stdout).expect("Cargo writes UTF-8"))
+    } else {
+        Err(String::from_utf8_lossy(&output.stderr).into_owned())
+    }
+}
+
 /// No binding enables the crate's optional feature `serde`: a binding converts into boundary
 /// types of its own (`GUIDE.md` §5, "Bindings"; `crates/MAPPING.md`, "The rules applied"). Read
-/// from the manifest of each binding: a feature `symcrys/serde`, or `serde` among the features of
-/// its dependency `symcrys`.
+/// from the features that Cargo resolves for each binding alone, with all its features and for
+/// every target (`cargo tree -e features -i symcrys`), so that a renamed, optional or inherited
+/// dependency and a feature `symcrys?/serde` are seen as Cargo sees them.
 #[test]
 fn no_binding_enables_the_feature_serde_of_the_crate() {
+    let metadata: Value = serde_json::from_str(
+        &cargo(&["metadata", "--no-deps", "--format-version", "1", "--locked"])
+            .unwrap_or_else(|e| panic!("cargo metadata: {e}")),
+    )
+    .expect("cargo metadata writes JSON");
+    let crates = workspace().join("crates");
+    let bindings: Vec<&str> = metadata["packages"]
+        .as_array()
+        .expect("the packages of the workspace")
+        .iter()
+        .filter(|p| {
+            p["manifest_path"]
+                .as_str()
+                .is_some_and(|m| Path::new(m).starts_with(&crates))
+        })
+        .map(|p| p["name"].as_str().expect("the name of a package"))
+        .collect();
+    assert!(
+        bindings.len() >= 2,
+        "the bindings are members of the workspace"
+    );
     let mut errors = Vec::new();
-    let mut manifests = 0;
-    for entry in fs::read_dir(workspace().join("crates")).expect("crates/ is readable") {
-        let manifest = entry
-            .expect("an entry of crates/")
-            .path()
-            .join("Cargo.toml");
-        let Ok(text) = fs::read_to_string(&manifest) else {
-            continue;
-        };
-        manifests += 1;
-        let mut in_dependency = false;
-        for line in text.lines().map(str::trim) {
-            if line.starts_with('[') {
-                in_dependency = line.trim_end_matches(']').ends_with("dependencies.symcrys");
-                continue;
+    for binding in bindings {
+        let args = [
+            "tree",
+            "-p",
+            binding,
+            "--all-features",
+            "--target",
+            "all",
+            "-e",
+            "features",
+            "-i",
+            "symcrys",
+            "--locked",
+        ];
+        match cargo(&args) {
+            Ok(tree) if tree.contains("symcrys feature \"serde\"") => {
+                errors.push(format!("{binding}:\n{tree}"));
             }
-            let names_crate = line.starts_with("symcrys ") || line.starts_with("symcrys=");
-            let features = names_crate || (in_dependency && line.starts_with("features"));
-            if line.contains("symcrys/serde") || (features && line.contains("\"serde\"")) {
-                errors.push(format!("{}: {line}", manifest.display()));
-            }
+            Ok(_) => {}
+            // The binding does not depend on the crate (yet).
+            Err(e) if e.contains("did not match any packages") => {}
+            Err(e) => panic!("cargo tree -p {binding}: {e}"),
         }
     }
-    assert!(manifests >= 2, "the manifests of the bindings are read");
     assert!(
         errors.is_empty(),
         "a binding enables the feature serde of the crate:\n{}",
@@ -807,51 +890,431 @@ fn magnetic_point_group_members(
         .collect())
 }
 
-/// The lines of [`MEMBERS`]: each enumeration without data and each key whose row has no mark for
-/// both bindings, by its path, with the names of its members.
-fn member_lines(
-    doc: &Rustdoc,
-    inventory: &Inventory,
-    rows: &BTreeMap<String, Row>,
-) -> Result<Vec<String>, String> {
-    let mut lines = Vec::new();
-    for (id, path) in &inventory.types {
-        let (kind, data) = type_of(doc, id);
-        if kind != "enum" || rows.get(path).is_none_or(Row::is_marked_for_both) {
-            continue;
-        }
-        let members = match variants(doc, data) {
-            _ if path == MAGNETIC_POINT_GROUP => {
-                magnetic_point_group_members(doc, inventory, data)?
-            }
-            (_, true) => continue,
-            (names, false) => names.into_iter().map(str::to_string).collect(),
-        };
-        lines.push(format!("{path}: {}", members.join(" ")));
-    }
-    lines.sort();
-    Ok(lines)
+/// Where the order of the members of a type in [`MEMBERS`] comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Order {
+    /// The order of the constant `ALL` of the type (rules K and E).
+    All,
+    /// The order of the declaration of the variants, for a type without `ALL`.
+    Declaration,
 }
 
-/// The members of the keys and enumerations that the tests of the bindings hold their
-/// counterparts to (`crates/MAPPING.md`, rules K and E) are those of the crate: [`MEMBERS`] lists,
-/// for each enumeration without data and for `MagneticPointGroup`, the names of the members in
-/// the order of the variants. With the variable [`WRITE_MEMBERS`] set, the test writes the file.
+/// The members of a key or enumeration as [`MEMBERS`] lists them: its path, where their order
+/// comes from, whether their values are the text of `Display`, and each member's name and value.
+struct Listed {
+    path: &'static str,
+    order: Order,
+    shown: bool,
+    members: Vec<(String, String)>,
+}
+
+fn listed(
+    path: &'static str,
+    order: Order,
+    (shown, members): (bool, Vec<(String, String)>),
+) -> Listed {
+    Listed {
+        path,
+        order,
+        shown,
+        members,
+    }
+}
+
+/// Members whose value is the text of `Display` (rules K and E).
+fn shown<T: std::fmt::Debug + std::fmt::Display>(values: &[T]) -> (bool, Vec<(String, String)>) {
+    (
+        true,
+        values
+            .iter()
+            .map(|v| (format!("{v:?}"), v.to_string()))
+            .collect(),
+    )
+}
+
+/// Members of a type without `Display`, whose value is the name of the variant (rule E).
+fn named<T: std::fmt::Debug>(values: &[T]) -> (bool, Vec<(String, String)>) {
+    (
+        false,
+        values
+            .iter()
+            .map(|v| (format!("{v:?}"), format!("{v:?}")))
+            .collect(),
+    )
+}
+
+/// The members of [`MAGNETIC_POINT_GROUP`] by decision 5 of the mapping, in the order of `ALL`:
+/// the name of the variant of the crystal class for a white group, the same followed by `1P` for
+/// a grey group (whose symbol is that of the class followed by `1'`), the name of the
+/// black-and-white group for one; the value is the symbol.
+fn magnetic_point_groups() -> Listed {
+    use symcrys::magnetic_point_groups::MagneticPointGroup;
+    let members = <MagneticPointGroup as CatalogueKey>::ALL
+        .iter()
+        .map(|group| {
+            let name = match group {
+                MagneticPointGroup::White(class) => format!("{class:?}"),
+                MagneticPointGroup::Grey(class) => format!("{class:?}1P"),
+                MagneticPointGroup::BlackWhite(group) => format!("{group:?}"),
+            };
+            (name, group.to_string())
+        })
+        .collect();
+    Listed {
+        path: MAGNETIC_POINT_GROUP,
+        order: Order::All,
+        shown: true,
+        members,
+    }
+}
+
+/// The keys and enumerations of [`MEMBERS`]: every enumeration without data whose row has no
+/// mark for both bindings, and `MagneticPointGroup`, by path. The test with the JSON of rustdoc
+/// holds this list to the crate.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one entry per enumeration of the crate"
+)]
+fn member_table() -> Vec<Listed> {
+    vec![
+        listed(
+            "AffineOperationKind",
+            Order::Declaration,
+            named(&[
+                symcrys::AffineOperationKind::Identity,
+                symcrys::AffineOperationKind::Translation,
+                symcrys::AffineOperationKind::Rotation,
+                symcrys::AffineOperationKind::ScrewRotation,
+                symcrys::AffineOperationKind::Inversion,
+                symcrys::AffineOperationKind::Rotoinversion,
+                symcrys::AffineOperationKind::Reflection,
+                symcrys::AffineOperationKind::GlideReflection,
+            ]),
+        ),
+        listed(
+            "CellAngle",
+            Order::Declaration,
+            shown(&[
+                symcrys::CellAngle::Alpha,
+                symcrys::CellAngle::Beta,
+                symcrys::CellAngle::Gamma,
+            ]),
+        ),
+        listed(
+            "CellParameter",
+            Order::Declaration,
+            shown(&[
+                symcrys::CellParameter::A,
+                symcrys::CellParameter::B,
+                symcrys::CellParameter::C,
+                symcrys::CellParameter::Alpha,
+                symcrys::CellParameter::Beta,
+                symcrys::CellParameter::Gamma,
+            ]),
+        ),
+        listed(
+            "IntrinsicSymmetry",
+            Order::All,
+            shown(&symcrys::IntrinsicSymmetry::ALL),
+        ),
+        listed(
+            "MagneticTensorProperty",
+            Order::All,
+            shown(&symcrys::MagneticTensorProperty::ALL),
+        ),
+        listed(
+            "OperationKind",
+            Order::Declaration,
+            named(&[
+                symcrys::OperationKind::Identity,
+                symcrys::OperationKind::Inversion,
+                symcrys::OperationKind::Rotation,
+                symcrys::OperationKind::Rotoinversion,
+                symcrys::OperationKind::Reflection,
+            ]),
+        ),
+        listed(
+            "Sense",
+            Order::Declaration,
+            named(&[symcrys::Sense::Plus, symcrys::Sense::Minus]),
+        ),
+        listed(
+            "SymmetryElementKind",
+            Order::Declaration,
+            named(&[
+                symcrys::SymmetryElementKind::Mirror,
+                symcrys::SymmetryElementKind::Glide,
+                symcrys::SymmetryElementKind::Rotation,
+                symcrys::SymmetryElementKind::Screw,
+                symcrys::SymmetryElementKind::Rotoinversion,
+                symcrys::SymmetryElementKind::Centre,
+            ]),
+        ),
+        listed(
+            "TensorKind",
+            Order::Declaration,
+            shown(&[symcrys::TensorKind::Polar, symcrys::TensorKind::Axial]),
+        ),
+        listed(
+            "TensorProperty",
+            Order::All,
+            shown(&symcrys::TensorProperty::ALL),
+        ),
+        listed("TensorRank", Order::All, named(&symcrys::TensorRank::ALL)),
+        listed(
+            "TimeParity",
+            Order::Declaration,
+            shown(&[symcrys::TimeParity::Even, symcrys::TimeParity::Odd]),
+        ),
+        listed(
+            "VoigtFactor",
+            Order::Declaration,
+            named(&[symcrys::VoigtFactor::One, symcrys::VoigtFactor::Two]),
+        ),
+        listed(
+            "crystal_classes::BodyCentredTetragonalCell",
+            Order::Declaration,
+            named(&[
+                symcrys::crystal_classes::BodyCentredTetragonalCell::Conventional,
+                symcrys::crystal_classes::BodyCentredTetragonalCell::F1,
+                symcrys::crystal_classes::BodyCentredTetragonalCell::F2,
+                symcrys::crystal_classes::BodyCentredTetragonalCell::Primitive,
+            ]),
+        ),
+        listed(
+            "crystal_classes::BravaisLattice",
+            Order::All,
+            shown(&symcrys::crystal_classes::BravaisLattice::ALL),
+        ),
+        listed(
+            "crystal_classes::CellChoice",
+            Order::Declaration,
+            shown(&[
+                symcrys::crystal_classes::CellChoice::One,
+                symcrys::crystal_classes::CellChoice::Two,
+                symcrys::crystal_classes::CellChoice::Three,
+            ]),
+        ),
+        listed(
+            "crystal_classes::CentredCubicCell",
+            Order::Declaration,
+            named(&[
+                symcrys::crystal_classes::CentredCubicCell::Conventional,
+                symcrys::crystal_classes::CentredCubicCell::Primitive,
+            ]),
+        ),
+        listed(
+            "crystal_classes::CrystalClass",
+            Order::All,
+            shown(<symcrys::crystal_classes::CrystalClass as CatalogueKey>::ALL),
+        ),
+        listed(
+            "crystal_classes::CrystalFamily",
+            Order::Declaration,
+            named(&[
+                symcrys::crystal_classes::CrystalFamily::Triclinic,
+                symcrys::crystal_classes::CrystalFamily::Monoclinic,
+                symcrys::crystal_classes::CrystalFamily::Orthorhombic,
+                symcrys::crystal_classes::CrystalFamily::Tetragonal,
+                symcrys::crystal_classes::CrystalFamily::Hexagonal,
+                symcrys::crystal_classes::CrystalFamily::Cubic,
+            ]),
+        ),
+        listed(
+            "crystal_classes::CrystalFormType",
+            Order::All,
+            shown(symcrys::crystal_classes::CrystalFormType::ALL),
+        ),
+        listed(
+            "crystal_classes::CrystalSystem",
+            Order::Declaration,
+            named(&[
+                symcrys::crystal_classes::CrystalSystem::Triclinic,
+                symcrys::crystal_classes::CrystalSystem::Monoclinic,
+                symcrys::crystal_classes::CrystalSystem::Orthorhombic,
+                symcrys::crystal_classes::CrystalSystem::Tetragonal,
+                symcrys::crystal_classes::CrystalSystem::Trigonal,
+                symcrys::crystal_classes::CrystalSystem::Hexagonal,
+                symcrys::crystal_classes::CrystalSystem::Cubic,
+            ]),
+        ),
+        listed(
+            "crystal_classes::HexagonalCell",
+            Order::Declaration,
+            named(&[
+                symcrys::crystal_classes::HexagonalCell::Conventional,
+                symcrys::crystal_classes::HexagonalCell::C1,
+                symcrys::crystal_classes::HexagonalCell::C2,
+                symcrys::crystal_classes::HexagonalCell::C3,
+                symcrys::crystal_classes::HexagonalCell::H1,
+                symcrys::crystal_classes::HexagonalCell::H2,
+                symcrys::crystal_classes::HexagonalCell::H3,
+                symcrys::crystal_classes::HexagonalCell::D1,
+                symcrys::crystal_classes::HexagonalCell::D2,
+            ]),
+        ),
+        listed(
+            "crystal_classes::HhlCondition",
+            Order::Declaration,
+            shown(&[
+                symcrys::crystal_classes::HhlCondition::HSmaller,
+                symcrys::crystal_classes::HhlCondition::HLarger,
+            ]),
+        ),
+        listed(
+            "crystal_classes::LatticeAxes",
+            Order::Declaration,
+            named(&[
+                symcrys::crystal_classes::LatticeAxes::Hexagonal,
+                symcrys::crystal_classes::LatticeAxes::Rhombohedral,
+            ]),
+        ),
+        listed(
+            "crystal_classes::LatticeSystem",
+            Order::All,
+            named(&symcrys::crystal_classes::LatticeSystem::ALL),
+        ),
+        listed(
+            "crystal_classes::OrthorhombicSetting",
+            Order::All,
+            shown(&symcrys::crystal_classes::OrthorhombicSetting::ALL),
+        ),
+        listed(
+            "crystal_classes::PrimitiveTetragonalCell",
+            Order::Declaration,
+            named(&[
+                symcrys::crystal_classes::PrimitiveTetragonalCell::Conventional,
+                symcrys::crystal_classes::PrimitiveTetragonalCell::C1,
+                symcrys::crystal_classes::PrimitiveTetragonalCell::C2,
+            ]),
+        ),
+        listed(
+            "crystal_classes::RhombohedralSetting",
+            Order::Declaration,
+            shown(&[
+                symcrys::crystal_classes::RhombohedralSetting::Obverse,
+                symcrys::crystal_classes::RhombohedralSetting::Reverse,
+            ]),
+        ),
+        listed(
+            "crystal_classes::TripleHexagonalCell",
+            Order::Declaration,
+            named(&[
+                symcrys::crystal_classes::TripleHexagonalCell::R1,
+                symcrys::crystal_classes::TripleHexagonalCell::R2,
+                symcrys::crystal_classes::TripleHexagonalCell::R3,
+            ]),
+        ),
+        listed(
+            "crystal_classes::UniqueAxis",
+            Order::Declaration,
+            shown(&[
+                symcrys::crystal_classes::UniqueAxis::A,
+                symcrys::crystal_classes::UniqueAxis::B,
+                symcrys::crystal_classes::UniqueAxis::C,
+            ]),
+        ),
+        listed(
+            "frieze_groups::FriezeGroup",
+            Order::All,
+            shown(<symcrys::frieze_groups::FriezeGroup as CatalogueKey>::ALL),
+        ),
+        listed(
+            "line_groups::LineGroup",
+            Order::All,
+            shown(<symcrys::line_groups::LineGroup as CatalogueKey>::ALL),
+        ),
+        listed(
+            "line_point_groups::LineCrystalFormType",
+            Order::All,
+            shown(symcrys::line_point_groups::LineCrystalFormType::ALL),
+        ),
+        listed(
+            "line_point_groups::LinePointGroup",
+            Order::All,
+            shown(<symcrys::line_point_groups::LinePointGroup as CatalogueKey>::ALL),
+        ),
+        listed(
+            "magnetic_point_groups::BlackWhitePointGroup",
+            Order::All,
+            shown(<symcrys::magnetic_point_groups::BlackWhitePointGroup as CatalogueKey>::ALL),
+        ),
+        magnetic_point_groups(),
+        listed(
+            "plane_groups::PlaneGroup",
+            Order::All,
+            shown(<symcrys::plane_groups::PlaneGroup as CatalogueKey>::ALL),
+        ),
+        listed(
+            "plane_point_groups::PlaneBravaisLattice",
+            Order::All,
+            shown(&symcrys::plane_point_groups::PlaneBravaisLattice::ALL),
+        ),
+        listed(
+            "plane_point_groups::PlaneCrystalFormType",
+            Order::All,
+            shown(symcrys::plane_point_groups::PlaneCrystalFormType::ALL),
+        ),
+        listed(
+            "plane_point_groups::PlaneCrystalSystem",
+            Order::Declaration,
+            named(&[
+                symcrys::plane_point_groups::PlaneCrystalSystem::Oblique,
+                symcrys::plane_point_groups::PlaneCrystalSystem::Rectangular,
+                symcrys::plane_point_groups::PlaneCrystalSystem::Square,
+                symcrys::plane_point_groups::PlaneCrystalSystem::Hexagonal,
+            ]),
+        ),
+        listed(
+            "plane_point_groups::PlanePointGroup",
+            Order::All,
+            shown(<symcrys::plane_point_groups::PlanePointGroup as CatalogueKey>::ALL),
+        ),
+    ]
+}
+
+/// The text of [`MEMBERS`]: a head, then one line per member, `path`, name and value separated by
+/// tabs, the types in the order of their paths and the members of each in their order.
+fn members_text() -> String {
+    let mut text = String::from(
+        "# The members of the keys and enumerations of the crate (crates/MAPPING.md, rules K and \
+         E): for\n# each enumeration without data, and for `MagneticPointGroup` by decision 5, \
+         one line per member\n# with the path of the type, the name and the value of the member \
+         (the text of `Display`\n# where the type has it, else the name), separated by tabs, in \
+         the order of `ALL` where the\n# type has it, else of the variants. The tests of the \
+         bindings read this file;\n# tests/api_mapping_audit.rs holds it to the crate and writes \
+         it with SYMCRYS_WRITE_MEMBERS=1.\n",
+    );
+    for listed in member_table() {
+        for (name, value) in &listed.members {
+            writeln!(text, "{}\t{name}\t{value}", listed.path).expect("a String takes text");
+        }
+    }
+    text
+}
+
+/// [`MEMBERS`] lists the members of the keys and enumerations of the crate, with their values, in
+/// their order (`crates/MAPPING.md`, rules K and E); the tests of the bindings hold their
+/// counterparts to it. With the variable [`WRITE_MEMBERS`] set, the test writes the file.
 #[test]
-#[ignore = "needs the JSON of rustdoc of the pinned nightly toolchain (see the documentation of this file)"]
 fn the_members_of_keys_and_enumerations_are_listed() {
-    let rows = mapping().unwrap_or_else(|errors| panic!("{}", errors.join("\n")));
-    let doc = Rustdoc::load();
-    let inventory = Inventory::of(&doc);
-    let lines = member_lines(&doc, &inventory, &rows).unwrap_or_else(|e| panic!("{e}"));
-    assert!(lines.len() > 30, "the enumerations of the crate are read");
-    let head = "# The members of the keys and enumerations of the crate (crates/MAPPING.md, rules K \
-                and E): for\n# each enumeration without data, and for `MagneticPointGroup` by \
-                decision 5, its path and the\n# names of its members in the order of the \
-                variants. The tests of the bindings read this file;\n# \
-                tests/api_mapping_audit.rs holds it to the crate and writes it with \
-                SYMCRYS_WRITE_MEMBERS=1.\n";
-    let expected = format!("{head}{}\n", lines.join("\n"));
+    let table = member_table();
+    let paths: Vec<&str> = table.iter().map(|l| l.path).collect();
+    let mut sorted = paths.clone();
+    sorted.sort_unstable();
+    sorted.dedup();
+    assert_eq!(
+        paths, sorted,
+        "the table lists each type once, in the order of the paths"
+    );
+    assert!(
+        table.iter().all(|l| l
+            .members
+            .iter()
+            .all(|(n, v)| !n.contains(['\t', '\n']) && !v.contains(['\t', '\n']))),
+        "no name or value holds a tab or a line break"
+    );
+    let expected = members_text();
     let path = workspace().join(MEMBERS);
     if std::env::var_os(WRITE_MEMBERS).is_some() {
         fs::write(&path, &expected).expect("crates/members.txt is writable");
@@ -870,11 +1333,87 @@ fn the_members_of_keys_and_enumerations_are_listed() {
         )
         .collect();
     if errors.is_empty() && found != expected {
-        errors.push("the lines are in the order of their paths".to_string());
+        errors.push("the lines are in the order of the types and of their members".to_string());
     }
     assert!(
         errors.is_empty(),
         "{MEMBERS} is not that of the crate; write it with {WRITE_MEMBERS}=1 and this test:\n{}",
         errors.join("\n")
     );
+}
+
+/// The table of the members covers every enumeration without data whose row has no mark for both
+/// bindings, and `MagneticPointGroup`: with the names of the variants (in the order of their
+/// declaration where the type has no `ALL`), the names of decision 5 for `MagneticPointGroup`, and
+/// values from `Display` exactly where the type implements it.
+#[test]
+#[ignore = "needs the JSON of rustdoc of the pinned nightly toolchain (see the documentation of this file)"]
+fn the_list_of_members_covers_every_enumeration() {
+    let rows = mapping().unwrap_or_else(|errors| panic!("{}", errors.join("\n")));
+    let doc = Rustdoc::load();
+    let inventory = Inventory::of(&doc);
+    let table: BTreeMap<&str, Listed> = member_table().into_iter().map(|l| (l.path, l)).collect();
+    let mut errors = Vec::new();
+    let mut covered = BTreeSet::new();
+    for (id, path) in &inventory.types {
+        let (kind, data) = type_of(&doc, id);
+        if kind != "enum" || rows.get(path).is_none_or(Row::is_marked_for_both) {
+            continue;
+        }
+        let (declared, has_data) = variants(&doc, data);
+        let names: Vec<String> = if path == MAGNETIC_POINT_GROUP {
+            match magnetic_point_group_members(&doc, &inventory, data) {
+                Ok(names) => names,
+                Err(e) => {
+                    errors.push(e);
+                    continue;
+                }
+            }
+        } else if has_data {
+            continue;
+        } else {
+            declared.into_iter().map(str::to_string).collect()
+        };
+        covered.insert(path.as_str());
+        let Some(listed) = table.get(path.as_str()) else {
+            errors.push(format!("`{path}` is missing from the table of members"));
+            continue;
+        };
+        let listed_names: Vec<String> = listed.members.iter().map(|(n, _)| n.clone()).collect();
+        let same = if listed.order == Order::Declaration {
+            listed_names == names
+        } else {
+            listed_names.iter().collect::<BTreeSet<_>>() == names.iter().collect::<BTreeSet<_>>()
+                && listed_names.len() == names.len()
+        };
+        if !same {
+            errors.push(format!(
+                "`{path}`: the table lists {listed_names:?}, the crate declares {names:?}"
+            ));
+        }
+        let shown = implemented_traits(&doc, data)
+            .iter()
+            .any(|t| t == "Display");
+        if listed.shown != shown {
+            errors.push(format!(
+                "`{path}`: the values of the table are {}, but the type {} `Display`",
+                if listed.shown {
+                    "its text"
+                } else {
+                    "its names"
+                },
+                if shown {
+                    "implements"
+                } else {
+                    "does not implement"
+                }
+            ));
+        }
+    }
+    for path in table.keys().filter(|p| !covered.contains(**p)) {
+        errors.push(format!(
+            "`{path}` in the table of members is no enumeration to list"
+        ));
+    }
+    assert!(errors.is_empty(), "{}", errors.join("\n"));
 }

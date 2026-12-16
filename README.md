@@ -59,9 +59,10 @@ The gate `mapping` reads the JSON output of rustdoc, which only a nightly toolch
 version of its format that the test reads: `<nightly>` is the toolchain pinned in
 `tests/api_mapping_audit.rs` (`TOOLCHAIN`) and in the job `gates` of `.github/workflows/ci.yml`
 (`RUSTDOC_NIGHTLY`). The test reads the JSON from the target directory of Cargo
-(`CARGO_TARGET_DIR`, or `target`), or from the path in `SYMCRYS_RUSTDOC_JSON`. The same run, with
-`SYMCRYS_WRITE_MEMBERS=1`, writes `crates/members.txt`, the members of the keys and enumerations
-that the tests of the bindings read, after a change of them in the crate.
+(`CARGO_TARGET_DIR`, or `target`), or from the path in `SYMCRYS_RUSTDOC_JSON`. After a change of
+the keys or enumerations of the crate, `SYMCRYS_WRITE_MEMBERS=1 cargo test --test
+api_mapping_audit` writes `crates/members.txt`, their members, which the tests of the bindings
+read.
 
 The gates `wasm` and `python` build and test the bindings, each from the root of the checkout. The
 npm package, `wasm`, needs the Rust target `wasm32-unknown-unknown`, Node, and the wasm-bindgen CLI

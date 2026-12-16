@@ -23,13 +23,15 @@ const HEADER = ['Rust', 'Python', 'TypeScript', 'Note'];
 const ONLY_HEADER = ['Python', 'TypeScript', 'Note'];
 const BINDING = 'TypeScript';
 const MARK = /^\*\*(Excluded|Folded|Native|Array):\*\*\s*(?:(Python|TypeScript):)?/;
-const TRAITS = /Traits: ([\w, ]+)\.$/;
+/** The list of traits at the end of a note, and the exclusion of some of them from bindings. */
+const TRAITS = /Traits: ([\w, ]+?)(?: \(([\w, ]+): no ([\w, ]+) — [^()]+\))?\.$/;
 const KEY = /\bA key \(rule K\)/;
 /** The line of an item of the bindings only in `tests/missing.txt`. */
 const ONLY = '[only] ';
 /** What a class or a function has of its own at run time that is no member of the API. */
 const OWN_OF_A_FUNCTION = new Set(['length', 'name', 'prototype']);
 const OWN_OF_A_PROTOTYPE = new Set(['constructor']);
+const OWN_OF_AN_ERROR = new Set(['name', 'message', 'stack', 'cause']);
 
 /** A cell that the rule of the head of the mapping does not read. */
 class Unreadable extends Error {}
@@ -67,7 +69,9 @@ async function readMapping() {
     const path = rust.slice(1, -1);
     const mark = MARK.exec(note);
     const marked = mark !== null && (mark[2] === undefined || mark[2] === BINDING);
-    const traits = TRAITS.exec(note)?.[1].split(', ') ?? [];
+    const listed = TRAITS.exec(note);
+    const excluded = listed?.[2]?.split(', ').includes(BINDING) ? listed[3].split(', ') : [];
+    const traits = (listed?.[1].split(', ') ?? []).filter((t) => !excluded.includes(t));
     assert.ok(!rows.has(path), `\`${path}\` has two rows`);
     rows.set(path, { rust: path, cell, marked, traits, isKey: KEY.test(note) });
   }
@@ -92,13 +96,15 @@ async function readOnly() {
   return items;
 }
 
-/** The members of the keys and enumerations of the crate, by the path of their type. */
+/** The members of the keys and enumerations of the crate, by the path of their type: the name
+ * and the value of each (the symbol of a key), in their order. */
 async function readMembers() {
   const members = new Map();
   for (const line of (await readFile(MEMBERS, 'utf8')).split('\n')) {
     if (line === '' || line.startsWith('#')) continue;
-    const [path, names] = line.split(': ');
-    members.set(path, names.split(' '));
+    const [path, name, value] = line.split('\t');
+    if (!members.has(path)) members.set(path, []);
+    members.get(path).push({ name, value });
   }
   return members;
 }
@@ -253,9 +259,10 @@ class Package {
     const symbol = this.symbols.get(name);
     if (symbol === undefined || (symbol.flags & ts.SymbolFlags.Value) !== 0) return [name];
     const type = this.checker.getDeclaredTypeOfSymbol(symbol);
-    if (!type.isUnion()) return [name];
-    const classes = type.types.map((t) => t.getSymbol()).filter((s) => s !== undefined && (s.flags & ts.SymbolFlags.Class) !== 0);
-    return classes.length === type.types.length && classes.every((c) => this.symbols.get(c.getName()) === c)
+    // A union of one class is that class.
+    const members = type.isUnion() ? type.types : [type];
+    const classes = members.map((t) => t.getSymbol()).filter((s) => s !== undefined && (s.flags & ts.SymbolFlags.Class) !== 0);
+    return classes.length === members.length && classes.every((c) => this.symbols.get(c.getName()) === c)
       ? classes.map((c) => c.getName())
       : [name];
   }
@@ -369,7 +376,7 @@ class Package {
 
   /** The exports and members that the package may have: `name`, `Owner.name` (static, or of a
    * namespace) and `Owner#name` (of the instances). */
-  allowed(only, members) {
+  allowed(only) {
     const allowed = new Set();
     for (const row of this.rows.values()) {
       if (!isToBind(row, this.rows)) continue;
@@ -401,13 +408,9 @@ class Package {
         }
       }
     }
+    // The members of a key are no static members of its class (decision 11): `of(symbol)` gives
+    // one, so that `members` allows nothing here.
     for (const item of only) allowed.add(item.line);
-    for (const [path, names] of members) {
-      const row = this.rows.get(path);
-      if (row === undefined || !isToBind(row, this.rows)) continue;
-      const [spec] = readCell(row.cell);
-      if (spec.kind === 'value') for (const name of names) allowed.add(`${spec.name}.${name}`);
-    }
     return allowed;
   }
 
@@ -419,9 +422,13 @@ class Package {
     const value = this.exports[name];
     const symbol = this.symbols.get(name);
     const found = new Set();
+    // A member keyed by a symbol (`Symbol.iterator`, Node's `util.inspect.custom`) is a protocol
+    // of the language, no member of the API: run-time names are strings only, and a declared one
+    // whose name stands for a symbol (`__@iterator@12`) is skipped.
+    const isSymbolKeyed = (property) => property.getName().startsWith('__@');
     const declared = (type, prefix, skip) => {
       for (const property of checker.getPropertiesOfType(type)) {
-        if (this.isDeclared(property) && !Package.isHidden(property) && !skip.has(property.getName())) {
+        if (this.isDeclared(property) && !Package.isHidden(property) && !isSymbolKeyed(property) && !skip.has(property.getName())) {
           found.add(`${prefix}${property.getName()}`);
         }
       }
@@ -436,12 +443,14 @@ class Package {
     }
     declared(staticType, '.', OWN_OF_A_FUNCTION);
     if (typeof value === 'function' && (symbol.flags & ts.SymbolFlags.Class) !== 0) {
+      // An error class sets the members of `Error` (its `name` above all) as the language has them.
+      const own = this.isErrorClass(name) ? new Set([...OWN_OF_A_PROTOTYPE, ...OWN_OF_AN_ERROR]) : OWN_OF_A_PROTOTYPE;
       const instanceType = checker.getDeclaredTypeOfSymbol(symbol);
       const instanceHidden = hidden(instanceType);
       for (const key of Object.getOwnPropertyNames(value.prototype)) {
-        if (!OWN_OF_A_PROTOTYPE.has(key) && !instanceHidden.has(key)) found.add(`#${key}`);
+        if (!own.has(key) && !instanceHidden.has(key)) found.add(`#${key}`);
       }
-      declared(instanceType, '#', OWN_OF_A_PROTOTYPE);
+      declared(instanceType, '#', own);
     }
     return found;
   }
@@ -524,28 +533,59 @@ test('every counterpart is bound or listed as missing', async () => {
   assert.deepEqual(errors, []);
 });
 
-test('the members of the enumerations are those of the crate', async () => {
-  // The members of a union of rule E are the names of the variants; those of a key in TypeScript
-  // are its symbols, held by the test of rule K.
+/** The values of a declared union of string literals, or `undefined` where the type is none. */
+function literalsOf(type) {
+  const literals = type === undefined ? [] : type.isUnion() ? type.types : [type];
+  return literals.length > 0 && literals.every((t) => t.isStringLiteral()) ? literals.map((t) => t.value) : undefined;
+}
+
+/** The difference of two lists of names as an error, or `undefined` where they hold the same. */
+function difference(path, found, expected) {
+  const extra = found.filter((n) => !expected.includes(n));
+  const lacking = expected.filter((n) => !found.includes(n));
+  if (extra.length === 0 && lacking.length === 0) return undefined;
+  return `\`${path}\`: members not of the crate [${extra}], members missing [${lacking}]`;
+}
+
+test('the members of keys and enumerations are those of the crate', async () => {
+  // The members of a union of rule E are the names of the variants; those of a key are its
+  // symbols: `ALL` in the order of the crate, `of(symbol)` the key that writes the symbol, and the
+  // union of its symbols (`CrystalClassSymbol`), where the package has them.
   const { rows, pkg, members } = await load();
   const errors = [];
-  for (const [path, names] of members) {
+  for (const [path, listed] of members) {
     const row = rows.get(path);
     if (row === undefined || !isToBind(row, rows) || !pkg.exists(row)) continue;
     const [spec] = readCell(row.cell);
-    if (spec.kind === 'value' && row.isKey) continue;
-    const type = spec.kind === 'type' ? pkg.declaredType(spec.name) : undefined;
-    const literals = type === undefined ? [] : type.isUnion() ? type.types : [type];
-    if (literals.length === 0 || !literals.every((t) => t.isStringLiteral())) {
+    if (spec.kind === 'value' && row.isKey) {
+      const key = pkg.exports[spec.name];
+      const symbols = listed.map((m) => m.value);
+      if (Array.isArray(key.ALL)) {
+        const all = key.ALL.map(String);
+        const error = difference(path, all, symbols);
+        if (error !== undefined) errors.push(error);
+        else if (all.join('\t') !== symbols.join('\t')) errors.push(`\`${path}\`: ALL is not in the order of the crate`);
+      }
+      if (typeof key.of === 'function') {
+        for (const symbol of symbols) {
+          if (String(key.of(symbol)) !== symbol) errors.push(`\`${path}\`: of('${symbol}') does not write '${symbol}'`);
+        }
+      }
+      const union = literalsOf(pkg.declaredType(`${spec.name}Symbol`));
+      if (pkg.declaredType(`${spec.name}Symbol`) !== undefined) {
+        const error = union === undefined ? `\`${path}\`: ${spec.name}Symbol is no union of string literals` : difference(path, union, symbols);
+        if (error !== undefined) errors.push(error);
+      }
+      continue;
+    }
+    const names = listed.map((m) => m.name);
+    const found = spec.kind === 'type' ? literalsOf(pkg.declaredType(spec.name)) : undefined;
+    if (found === undefined) {
       errors.push(`\`${path}\` is bound, but its counterpart is no union of string literals`);
       continue;
     }
-    const found = literals.map((t) => t.value).sort();
-    if (found.join(' ') !== [...names].sort().join(' ')) {
-      const extra = found.filter((n) => !names.includes(n));
-      const lacking = names.filter((n) => !found.includes(n));
-      errors.push(`\`${path}\`: members not of the crate [${extra}], members missing [${lacking}]`);
-    }
+    const error = difference(path, found, names);
+    if (error !== undefined) errors.push(error);
   }
   assert.deepEqual(errors, []);
 });
@@ -554,10 +594,11 @@ test('every export is a counterpart', async () => {
   // Every export of the package, value or type, and every public member of an exported class or
   // namespace is a counterpart of a row to bind, of a trait it lists or of a member of a key, or
   // an item of the bindings only.
-  const { pkg, only, members } = await load();
-  const allowed = pkg.allowed(only, members);
+  const { pkg, only } = await load();
+  const allowed = pkg.allowed(only);
+  // `*` stands for every class but the error class (`toJSON`, `fromJSON`: rule R).
   const isAllowed = (name, member) =>
-    allowed.has(`${name}${member}`) || allowed.has(`*${member}`);
+    allowed.has(`${name}${member}`) || (allowed.has(`*${member}`) && pkg.isClass(name) && !pkg.isErrorClass(name));
   const errors = [];
   const names = new Set([...Object.keys(pkg.exports), ...pkg.symbols.keys()]);
   for (const name of [...names].sort()) {

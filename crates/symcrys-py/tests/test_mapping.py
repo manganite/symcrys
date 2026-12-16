@@ -12,8 +12,10 @@ bind ("How to read it": the marks), how the name of a counterpart is read from t
 
 from __future__ import annotations
 
+import ast
 import builtins
 import enum
+import functools
 import importlib
 import inspect
 import pkgutil
@@ -32,12 +34,22 @@ HEADER = ["Rust", "Python", "TypeScript", "Note"]
 ONLY_HEADER = ["Python", "TypeScript", "Note"]
 BINDING = "Python"
 MARK = re.compile(r"\*\*(Excluded|Folded|Native|Array):\*\*\s*(?:(Python|TypeScript):)?")
-TRAITS = re.compile(r"Traits: ([\w, ]+)\.$")
+# The list of traits at the end of a note, and the exclusion of some of them from bindings.
+TRAITS = re.compile(r"Traits: ([\w, ]+?)(?: \(([\w, ]+): no ([\w, ]+) — [^()]+\))?\.$")
 PACKAGE = "symcrys"
 # The line of an item of the bindings only in `tests/missing.txt`.
 ONLY = "[only] "
-# The methods of the order of rule T.
+# The methods of the order of rule T, the rich comparisons, and the constructors.
 ORDER = ("__lt__", "__le__", "__gt__", "__ge__")
+RICH_COMPARISONS = ("__eq__", "__ne__", *ORDER)
+CONSTRUCTORS = ("__new__", "__init__")
+# What the dict of a native class holds for its methods and slots.
+NATIVE = (
+    types.WrapperDescriptorType,
+    types.BuiltinFunctionType,
+    types.MethodDescriptorType,
+    types.ClassMethodDescriptorType,
+)
 
 
 @dataclass(frozen=True)
@@ -87,7 +99,10 @@ def read_mapping() -> dict[str, Row]:
         mark = MARK.match(note)
         marked = mark is not None and mark.group(2) in (None, BINDING)
         listed = TRAITS.search(note)
-        traits = tuple(listed.group(1).split(", ")) if listed else ()
+        traits: tuple[str, ...] = ()
+        if listed:
+            excluded = listed.group(3).split(", ") if BINDING in (listed.group(2) or "") else []
+            traits = tuple(t for t in listed.group(1).split(", ") if t not in excluded)
         assert path not in rows, f"`{path}` has two rows"
         rows[path] = Row(path, python, marked, traits)
     return rows
@@ -106,14 +121,15 @@ def read_only() -> list[str]:
     return items
 
 
-def read_members() -> dict[str, list[str]]:
-    """The members of the keys and enumerations of the crate, by the path of their type."""
-    members = {}
+def read_members() -> dict[str, list[tuple[str, str]]]:
+    """The members of the keys and enumerations of the crate, by the path of their type: the
+    name and the value of each, in their order."""
+    members: dict[str, list[tuple[str, str]]] = defaultdict(list)
     for line in MEMBERS.read_text(encoding="utf-8").splitlines():
         if line and not line.startswith("#"):
-            path, names = line.split(": ")
-            members[path] = names.split(" ")
-    return members
+            path, name, value = line.split("\t")
+            members[path].append((name, value))
+    return dict(members)
 
 
 def parent(path: str) -> str | None:
@@ -182,12 +198,73 @@ def is_package_class(owner: object) -> bool:
     )
 
 
+@functools.cache
+def stubs() -> dict[str, ast.ClassDef]:
+    """The classes of the stubs of the package (its `.pyi` files), by name."""
+    found: dict[str, ast.ClassDef] = {}
+    package = importlib.import_module(PACKAGE)
+    assert package.__file__ is not None
+    for file in sorted(Path(package.__file__).parent.rglob("*.pyi")):
+        for node in ast.walk(ast.parse(file.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.ClassDef):
+                found.setdefault(node.name, node)
+    return found
+
+
+def stub_functions(cls: type, names: tuple[str, ...]) -> list[ast.FunctionDef]:
+    """The functions of the stub of a native class with one of the names, overloads included."""
+    stub = stubs().get(cls.__name__)
+    if stub is None:
+        raise Unreadable(f"the native class {cls.__module__}.{cls.__qualname__} has no stub")
+    return [n for n in stub.body if isinstance(n, ast.FunctionDef) and n.name in names]
+
+
+def is_native(value: object) -> bool:
+    """Whether a value of a class's dict comes from a native class (PyO3): a slot wrapper or a
+    built-in method, not a Python function."""
+    return isinstance(value, NATIVE)
+
+
 def defines(cls: type, name: str) -> bool:
     """Whether the attribute `name` of the class comes from a class of the package (a value
-    `None`, as Python sets `__hash__` beside `__eq__`, defines nothing)."""
+    `None`, as Python sets `__hash__` beside `__eq__`, defines nothing). CPython puts all six
+    rich comparisons into the dict of a native class that has one, and a native constructor takes
+    any arguments: for these the stub of the class decides, which `stubtest` holds to it."""
     for base in cls.__mro__:
         if name in vars(base):
-            return is_package_class(base) and vars(base)[name] is not None
+            value = vars(base)[name]
+            if not is_package_class(base) or value is None:
+                return False
+            if is_native(value) and name in RICH_COMPARISONS + CONSTRUCTORS:
+                return bool(stub_functions(base, (name,)))
+            return True
+    return False
+
+
+def reads_text(cls: type) -> bool:
+    """Whether the class makes a value from a text (rule T, `FromStr`): an enum by `_missing_`,
+    a class by `parse` or by a constructor that takes a `str`."""
+    if issubclass(cls, enum.Enum):
+        return defines(cls, "_missing_")
+    if defines(cls, "parse"):
+        return True
+    text = re.compile(r"\bstr\b")
+    for base in cls.__mro__:
+        constructors = [vars(base)[c] for c in CONSTRUCTORS if c in vars(base)]
+        if not is_package_class(base) or not constructors:
+            continue
+        if any(is_native(c) for c in constructors):
+            functions = stub_functions(base, CONSTRUCTORS)
+            arguments = [a for f in functions for a in f.args.args[1:] + f.args.kwonlyargs]
+            return any(
+                a.annotation is not None and text.search(ast.unparse(a.annotation))
+                for a in arguments
+            )
+        return any(
+            text.search(str(p.annotation))
+            for c in constructors
+            for p in inspect.signature(c).parameters.values()
+        )
     return False
 
 
@@ -197,9 +274,7 @@ def has_trait(cls: type, trait: str) -> bool:
     if trait == "Display":
         return issubclass(cls, BaseException) or defines(cls, "__str__")
     if trait == "FromStr":
-        if is_enum:
-            return defines(cls, "_missing_")
-        return defines(cls, "__new__") or defines(cls, "__init__") or hasattr(cls, "parse")
+        return reads_text(cls)
     if trait == "Error":
         return issubclass(cls, Exception)
     if trait in ("Eq", "PartialEq"):
@@ -375,7 +450,7 @@ class Package:
             entry = self.rows.get(path)
             cls = self.type_of(entry) if entry is not None and is_to_bind(entry, self.rows) else None
             if isinstance(cls, type):
-                members[cls].update(names)
+                members[cls].update(name for name, _ in names)
         for item in read_only():
             owner, name = self.only(item)
             allow(owner, name)
@@ -458,12 +533,12 @@ def test_every_counterpart_is_bound_or_listed_as_missing() -> None:
 
 
 def test_the_members_of_keys_and_enumerations_are_those_of_the_crate() -> None:
-    # The names of the members are the variants' (rules K and E); `crates/members.txt` lists
-    # them, held to the crate by its test.
+    # The members of an enum, their names, their values and their order, are those that
+    # `crates/members.txt` lists (rules K and E), held to the crate by its test.
     rows = read_mapping()
     package = Package(rows)
     errors: list[str] = []
-    for path, names in read_members().items():
+    for path, expected in read_members().items():
         row = rows.get(path)
         if row is None or not is_to_bind(row, rows) or not package.exists(row):
             continue
@@ -471,11 +546,15 @@ def test_the_members_of_keys_and_enumerations_are_those_of_the_crate() -> None:
         if not (isinstance(cls, type) and issubclass(cls, enum.Enum)):
             errors.append(f"`{path}` is bound, but its counterpart is no enum.Enum")
             continue
-        found = list(cls.__members__)
-        if sorted(found) != sorted(names):
-            extra = sorted(set(found) - set(names))
-            lacking = sorted(set(names) - set(found))
-            errors.append(f"`{path}`: members not of the crate {extra}, members missing {lacking}")
+        found = [(name, member.value) for name, member in cls.__members__.items()]
+        if found != expected:
+            extra = [m for m in found if m not in expected]
+            lacking = [m for m in expected if m not in found]
+            errors.append(
+                f"`{path}`: members not of the crate {extra}, members missing {lacking}"
+                if extra or lacking
+                else f"`{path}`: the members are not in the order of the crate"
+            )
     assert not errors, "\n".join(errors)
 
 
@@ -487,10 +566,21 @@ def test_every_export_is_a_counterpart() -> None:
     exports, members = Package(rows).allowed()
     errors: list[str] = []
     for module in public_modules():
+        parent_name, _, last = module.__name__.rpartition(".")
+        if parent_name and last not in exports[parent_name]:
+            errors.append(f"the module {module.__name__} is no counterpart of a row")
         names = getattr(module, "__all__", None)
         if names is None:
             errors.append(f"the module {module.__name__} has no __all__")
             continue
+        # What a module defines, and every class or function it gives as its own, it exports.
+        for name, value in vars(module).items():
+            if (
+                not name.startswith("_")
+                and getattr(value, "__module__", None) == module.__name__
+                and name not in names
+            ):
+                errors.append(f"{module.__name__}.{name} is the module's own but not in __all__")
         for name in names:
             value = getattr(module, name, None)
             if name not in exports[module.__name__]:
@@ -507,7 +597,8 @@ def test_every_export_is_a_counterpart() -> None:
             for base in value.__mro__:
                 if not is_package_class(base):
                     continue
-                for member in vars(base):
+                # Attributes, and fields annotated without a default.
+                for member in [*vars(base), *inspect.get_annotations(base)]:
                     if not member.startswith("_") and member not in allowed:
                         errors.append(
                             f"{module.__name__}.{name}.{member} is no counterpart of a row and "
