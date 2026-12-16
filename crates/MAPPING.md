@@ -1187,6 +1187,14 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     bundler drop the initialisation. Vite 8 or later needs no configuration; below 8 an
     application sets `build.target: 'es2022'` (the top-level `await`) and
     `optimizeDeps.exclude: ['symcrys']` (so that the `.wasm` file is found next to the module).
+    The module is built in the profile `wasm` of the workspace (`opt-level = "s"`, LTO, one
+    codegen unit, `panic = "abort"`), so that the profiles of the crate stay as they are. With the
+    whole API of the crate reachable it measures 1.70 MB, 0.52 MB gzipped (the core alone 1.55
+    MB); at level 3 with LTO the core alone measures 2.61 MB, 0.75 MB gzipped, where the slowest
+    calls (groups of a caller in floating point) take two thirds of their time in `wasm`. `wasm-opt` would take another 28 % off the bytes and
+    7 % off the gzipped module, and is not used. Its budget is 2 MiB, the measured size and room
+    for the conversions of the boundary of the whole API, held by the tests of the package; it
+    changes with this decision only.
 19. **Examples.** Every doc comment has an example that runs and states its results: in Python a
     doctest, in TypeScript a block after `@example` in which a line `expression; // => value`
     states the value of the expression. A test of each binding runs the examples of everything the

@@ -185,8 +185,10 @@ jobs:
       - name: package (Node 22.12)
         run: npm run test:package
       - name: Size of the module
-        # Reported, not a gate.
-        run: wc -c pkg/symcrys_wasm_bg.wasm
+        # Reported, in bytes and gzipped; `npm test` holds it to its budget (crates/MAPPING.md,
+        # decision 18).
+        run: |
+          echo "$(wc -c < pkg/symcrys_wasm_bg.wasm) bytes, $(gzip -9 -c pkg/symcrys_wasm_bg.wasm | wc -c) gzipped
 
   # The Python package: one wheel of the stable ABI, installed into Python 3.10 and the latest
   # Python, each checked by pytest, mypy and stubtest.
