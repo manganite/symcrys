@@ -86,7 +86,7 @@ const _: () = {
     }
 
     /// The largest rank of a tensor.
-    const LARGEST_RANK: u64 = TensorRank::ALL[TensorRank::ALL.len() - 1].value() as u64;
+    const LARGEST_RANK: u64 = TensorRank::ALL[TensorRank::ALL.len() - 1].number() as u64;
 
     let d = LARGEST_DIMENSION as u64;
     // The least multiple of a product of d plain factors, 2^-(d·300 + 52), and the largest sum

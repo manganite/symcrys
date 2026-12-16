@@ -23,9 +23,9 @@ impl TensorRank {
     /// Every rank, ascending.
     pub const ALL: [Self; 5] = [Self::Zero, Self::One, Self::Two, Self::Three, Self::Four];
 
-    /// The number of indices.
+    /// The rank as a number, the number of indices: 0 to 4.
     #[must_use]
-    pub const fn value(self) -> usize {
+    pub const fn number(self) -> usize {
         self as usize
     }
 
@@ -105,7 +105,7 @@ impl IntrinsicSymmetry {
     /// Whether the index symmetry applies at the rank.
     #[must_use]
     pub fn applies_at(self, rank: TensorRank) -> bool {
-        let n = rank.value();
+        let n = rank.number();
         match self {
             Self::General => true,
             Self::SymmetricFirstPair | Self::SymmetricLastPair | Self::TotallySymmetric => n >= 2,
@@ -116,7 +116,7 @@ impl IntrinsicSymmetry {
 
     /// The signed permutations of the indices (`out[k] = in[perm[k]]`) that generate it.
     pub(crate) fn permutations(self, rank: TensorRank) -> Vec<(Vec<usize>, f64)> {
-        let n = rank.value();
+        let n = rank.number();
         let swap = |a: usize, b: usize, sign: f64| {
             let mut p: Vec<usize> = (0..n).collect();
             p.swap(a, b);
@@ -193,7 +193,7 @@ impl TensorSpec {
             .iter()
             .position(|&i| i == self.intrinsic)
             .expect("every index symmetry is listed");
-        (self.rank.value() * 2 + self.kind as usize) * 7 + intrinsic
+        (self.rank.number() * 2 + self.kind as usize) * 7 + intrinsic
     }
 
     /// The number of specifications.

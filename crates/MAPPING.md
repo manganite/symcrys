@@ -686,7 +686,7 @@ the note of each row names the families, found by compiling every method for eve
 | `TensorKind` | `class TensorKind(enum.Enum)` | `type TensorKind = 'Polar' \| 'Axial'` | Rule E. Traits: Display, FromStr, Eq, Hash. |
 | `TensorRank` | `class TensorRank(enum.Enum)` | `type TensorRank = 'Zero' \| 'One' \| 'Two' \| 'Three' \| 'Four'` | Rule E. Traits: Eq, Hash, Ord. |
 | `TensorRank::ALL` | `list(TensorRank)` | `TensorRank.ALL: TensorRank[]` | Python: the iteration of the enum, defined in the order of `ALL`. |
-| `TensorRank::value` | `value() -> int` | `TensorRank.value(x: TensorRank): number` | To be renamed, a change of the crate before the bindings: the method shadows the enum's own `.value` in Python (decision 12). |
+| `TensorRank::number` | `number() -> int` | `TensorRank.number(x: TensorRank): number` | TypeScript: a function of the namespace of the union (rule E). |
 | `TensorRank::new` | `TensorRank(indices: int)` | `TensorRank.from(indices: number): TensorRank` | Python: the enum made from the number of indices (`_missing_`). TypeScript: a union has no constructor; the namespace function `from`, as for the conversions of rule C. |
 | `IntrinsicSymmetry` | `class IntrinsicSymmetry(enum.Enum)` | `type IntrinsicSymmetry = 'General' \| 'SymmetricFirstPair' \| 'SymmetricLastPair' \| 'TotallySymmetric' \| 'Antisymmetric' \| 'SymmetricPairs' \| 'SymmetricPairsExchangeable'` | Rule E. Traits: Display, FromStr, Eq, Hash. |
 | `IntrinsicSymmetry::ALL` | `list(IntrinsicSymmetry)` | `IntrinsicSymmetry.ALL: IntrinsicSymmetry[]` | Python: the iteration of the enum, defined in the order of `ALL`. |
@@ -706,7 +706,7 @@ the note of each row names the families, found by compiling every method for eve
 | `Voigt::SixByThree` | `FloatArray of shape (6, 3)` | `number[][] of shape (6, 3)` | A variant, told by its shape (decision 9). |
 | `Voigt::SixBySix` | `FloatArray of shape (6, 6)` | `number[][] of shape (6, 6)` | A variant, told by its shape (decision 9). |
 | `VoigtFactor` | `class VoigtFactor(enum.Enum)` | `type VoigtFactor = 'One' \| 'Two'` | Rule E. Traits: Eq, Hash. |
-| `VoigtFactor::value` | `value() -> float` | `VoigtFactor.value(x: VoigtFactor): number` | To be renamed, a change of the crate before the bindings, as `TensorRank::value` (decision 12). |
+| `VoigtFactor::factor` | `factor() -> float` | `VoigtFactor.factor(x: VoigtFactor): number` | TypeScript: a function of the namespace of the union (rule E). |
 
 ## Module `crystal_classes`
 
@@ -813,7 +813,6 @@ the note of each row names the families, found by compiling every method for eve
 | `crystal_classes::RhombohedralCell::A2` | `RhombohedralCell.A2()` | `{ kind: 'A2' }` | A variant (rule D). |
 | `crystal_classes::RhombohedralCell::A3` | `RhombohedralCell.A3()` | `{ kind: 'A3' }` | A variant (rule D). |
 | `crystal_classes::RhombohedralSetting` | `class RhombohedralSetting(enum.Enum)` | `type RhombohedralSetting = 'Obverse' \| 'Reverse'` | Rule E. Traits: Display, FromStr, Eq, Hash, Default. |
-| `crystal_classes::RhombohedralSetting::name` | `name() -> str` | `RhombohedralSetting.name(x: RhombohedralSetting): string` | To be renamed, a change of the crate before the bindings: the method shadows the enum's own `.name` in Python (decision 12). |
 | `crystal_classes::TripleHexagonalCell` | `class TripleHexagonalCell(enum.Enum)` | `type TripleHexagonalCell = 'R1' \| 'R2' \| 'R3'` | Rule E. Traits: Eq, Hash, Default. |
 | `crystal_classes::UniqueAxis` | `class UniqueAxis(enum.Enum)` | `type UniqueAxis = 'A' \| 'B' \| 'C'` | Rule E. Traits: Display, FromStr, Eq, Hash, Default. |
 | `crystal_classes::UniqueAxis::letter` | `letter() -> str` | `UniqueAxis.letter(x: UniqueAxis): string` | TypeScript: a function of the namespace of the union (rule E). |
@@ -999,9 +998,9 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     would be a cache of results of the crate. `X.compare(a, b)` is the counterpart of `Ord`;
     `Hash` has none in TypeScript. `CartesianGroup` has no equality, as in the crate.
 12. **Enumerations** (rule E). In TypeScript unions of string literals, their methods and text
-    form functions of a namespace of the same name. In Python no method of the crate is to shadow
-    the enum's own `name` and `value`: `RhombohedralSetting::name`, `TensorRank::value` and
-    `VoigtFactor::value` are to be renamed, a change of the crate before the bindings.
+    form functions of a namespace of the same name. In Python no method of the crate shadows the
+    enum's own `name` and `value`: the text of a `RhombohedralSetting` is its `Display`, the
+    number of a `TensorRank` is `number`, and that of a `VoigtFactor` is `factor`.
 13. **The bounds of the kinds of tolerance** (`ToleranceKind::BOUND`) are constants
     `<KIND>_TOLERANCE_BOUND`: module-level constants of `symcrys.tolerances` in Python, constants
     of the namespace `tolerances` in TypeScript.

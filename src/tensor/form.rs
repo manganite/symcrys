@@ -241,7 +241,7 @@ pub(crate) fn resolved_form<const N: usize>(
     let (columns, trace) = projection(ops, spec);
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let dimension = trace.round().max(0.0) as usize;
-    let threshold = form_pivot_threshold(deviation, spec.rank().value(), N);
+    let threshold = form_pivot_threshold(deviation, spec.rank().number(), N);
     let pivots = pivots_of(&columns, threshold);
     if pivots.len() != dimension {
         return Err(Error::FormUnresolved {
@@ -262,7 +262,7 @@ pub(super) fn projection<const N: usize>(
     ops: &[(Matrix<f64, N>, f64)],
     spec: TensorSpec,
 ) -> (Vec<(usize, Vec<f64>)>, f64) {
-    let rank = spec.rank().value();
+    let rank = spec.rank().number();
     let d = digits::<N>(rank);
     let dim = d.len();
     let perms = spec.intrinsic().permutations(spec.rank());
@@ -432,7 +432,7 @@ pub(crate) fn form_of<const N: usize>(
     entries: Entries,
 ) -> Result<TensorForm> {
     let (rows, pivots) = resolved_form(ops, spec, deviation)?;
-    let d = digits::<N>(spec.rank().value());
+    let d = digits::<N>(spec.rank().number());
     let dim = d.len();
     let basis: Vec<Vec<f64>> = match entries {
         Entries::Exact => rows
@@ -507,7 +507,7 @@ fn allowed<const N: usize, T: TimeReversal, P: Copy, C: FromIterator<P>>(
 /// Whether a group allows a non-zero tensor of the specification: the trace of the group average
 /// on the tensors of the index symmetry, summed orbit by orbit, reaches 1/2.
 pub(crate) fn allows<const N: usize>(ops: &[(Matrix<f64, N>, f64)], spec: TensorSpec) -> bool {
-    let rank = spec.rank().value();
+    let rank = spec.rank().number();
     let d = digits::<N>(rank);
     let perms = spec.intrinsic().permutations(spec.rank());
     #[allow(clippy::cast_precision_loss)]
