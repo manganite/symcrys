@@ -111,7 +111,9 @@ impl<const N: usize> MagneticWyckoffPosition<N> {
 /// The Wyckoff positions of a magnetic group of the catalogue taken modulo the lattice of the
 /// conventional basis of its family group F (a point group, or a group whose only
 /// anti-translations are centrings of F), in the order of those of F, `family`: its operations,
-/// the lattice of F, and how the site symmetry of F is written.
+/// the first of them those of F in their order, each with its time reversal (as
+/// [`FamilyGroupMap::correspondence`](crate::FamilyGroupMap::correspondence) maps them), the
+/// lattice of F, and how the site symmetry of F is written.
 pub(crate) fn magnetic_positions<const N: usize, W: TranslationPart<N>>(
     ops: &[SymOp<N, Magnetic, W>],
     lattice: &TranslationLattice<N>,
@@ -136,22 +138,42 @@ pub(crate) fn magnetic_positions<const N: usize, W: TranslationPart<N>>(
                 .map(|&i| (*ops[i].linear_part().rows(), ops[i].has_time_reversal()))
                 .collect();
             let moment = kept_moment(ops, &site);
+            debug_assert!(
+                position
+                    .carriers()
+                    .iter()
+                    .zip(coordinates)
+                    .all(|(&i, c)| carries(&ops[i], &coordinates[0], c, lattice)),
+                "the first operations of a magnetic group are those of F in their order"
+            );
             MagneticWyckoffPosition {
                 position,
                 site_symmetry_symbol: magnetic_oriented_symbol(symbol, &first).into(),
-                moments: coordinates
+                // At each coordinate the image of the moment under the operation of F that
+                // carries the first coordinates onto it, with its time reversal: any other that
+                // does is the product with an operation of the site symmetry, which keeps it.
+                moments: position
+                    .carriers()
                     .iter()
-                    .map(|c| {
-                        carrying(ops, &coordinates[0], c, lattice)
-                            .moment_matrix()
-                            .checked_mul(&moment)
-                            .expect(DATA)
-                    })
+                    .map(|&i| ops[i].moment_matrix().checked_mul(&moment).expect(DATA))
                     .collect(),
                 site_symmetry_operations: site.into(),
             }
         })
         .collect()
+}
+
+/// Whether `op` carries the coordinates `first` onto `to`: W·L = L′ and W·c + w = c′ modulo the
+/// lattice.
+fn carries<const N: usize, W: TranslationPart<N>>(
+    op: &SymOp<N, Magnetic, W>,
+    first: &Coordinates<N>,
+    to: &Coordinates<N>,
+    lattice: &TranslationLattice<N>,
+) -> bool {
+    let reduce = |x| lattice.reduce(&x).expect(DATA);
+    op.linear_part().checked_mul(&first.linear).expect(DATA) == to.linear
+        && reduce(op.point(first.constant).expect(DATA)) == reduce(to.constant)
 }
 
 /// The moments that the operations `site` keep, θ·det(W)·W·m = m for each: the null space of
@@ -172,27 +194,6 @@ fn kept_moment<const N: usize, W: TranslationPart<N>>(
         })
         .collect();
     in_columns(primitive_echelon(&nullspace(&equations)))
-}
-
-/// An operation that carries the coordinates `first` onto `to`: (W, w) with W·L = L′ and
-/// W·c + w = c′ modulo the lattice.
-///
-/// # Panics
-///
-/// Where no operation does, coordinates of another orbit: a fault of the caller in the crate.
-fn carrying<'a, const N: usize, W: TranslationPart<N>>(
-    ops: &'a [SymOp<N, Magnetic, W>],
-    first: &Coordinates<N>,
-    to: &Coordinates<N>,
-    lattice: &TranslationLattice<N>,
-) -> &'a SymOp<N, Magnetic, W> {
-    let reduce = |x| lattice.reduce(&x).expect(DATA);
-    ops.iter()
-        .find(|op| {
-            op.linear_part().checked_mul(&first.linear).expect(DATA) == to.linear
-                && reduce(op.point(first.constant).expect(DATA)) == reduce(to.constant)
-        })
-        .expect("the coordinates of a position are images of the first")
 }
 
 #[cfg(feature = "serde")]

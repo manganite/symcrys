@@ -198,6 +198,7 @@ fn the_special_positions_of_four_space_groups_are_those_printed() {
             // Its images under the (0,0,0)+ set are the printed coordinates, in their order.
             let images: Vec<String> = sets
                 .coordinates(written(&set, &lattice))
+                .0
                 .iter()
                 .map(ToString::to_string)
                 .collect();
