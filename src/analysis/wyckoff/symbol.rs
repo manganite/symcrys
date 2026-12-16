@@ -30,7 +30,7 @@ pub(crate) enum Symbol<const N: usize> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SetOrder {
     /// In the order of the directions of the set: the point groups, as ITA 2016 Table 3.2.3.2
-    /// prints them (`m.m2` for the direction [110] of 4/mmm, p. 752).
+    /// prints them (`m.m2` for the direction \[110\] of 4/mmm, p. 752).
     Directions,
     /// As a point-group symbol writes them, by [`entry_rank`]: the groups with translations, as
     /// the space-group tables print them (`m.2m` for both orientations of mm2 in 4/mmm, ITA 2016

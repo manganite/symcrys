@@ -640,7 +640,7 @@ pub(crate) fn integer_nullspace<const N: usize>(
 
 /// [`integer_nullspace`] in integers without fractions: with the rows r of [`integer_echelon`],
 /// each with its pivot a at the column p, the solution that is 1 at a free column c has the
-/// component −r[c] / a at p, scaled by the least common multiple of the pivots to integers; none
+/// component −r\[c\] / a at p, scaled by the least common multiple of the pivots to integers; none
 /// where a value on the way or a component does not fit.
 fn integer_kernel<const N: usize>(rows: &[[i64; N]]) -> Option<Vec<[i64; N]>> {
     let (echelon, pivots) = integer_echelon(rows)?;

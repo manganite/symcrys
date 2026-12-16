@@ -155,8 +155,8 @@ fn order<const N: usize>(linear: &OperationDescription<N>) -> i64 {
 ///
 /// # Errors
 ///
-/// [`Error::InvalidInput`] where W is no operation of a crystallographic point group;
-/// [`Error::Overflow`] only where a result does not fit: the intrinsic translation, a direction or
+/// [`Error::InvalidInput`](crate::Error::InvalidInput) where W is no operation of a crystallographic point group;
+/// [`Error::Overflow`](crate::Error::Overflow) only where a result does not fit: the intrinsic translation, a direction or
 /// a point of the location, the inversion point, the normal or axis of the linear part. Every
 /// value on the way is exact.
 pub(crate) fn describe_affine<const N: usize>(

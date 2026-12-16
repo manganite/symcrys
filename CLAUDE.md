@@ -26,14 +26,14 @@ document disagrees on process, this file wins.
 
 ## Layout
 
-| Path                           | What                                                                                          |
-| ------------------------------ | --------------------------------------------------------------------------------------------- |
-| `src/`                         | the crate `symcrys`: the generic layers, private, and one public module per family (`GUIDE.md` §5) |
-| `tests/`                       | integration tests; `tests/pins/` the pins and fixtures of symcrys, with `SOURCE.md`           |
-| `benches/`                     | dependency-free benchmarks of the heavy calls, each case in a fresh process (`cargo bench`)   |
-| `references/`                  | print transcriptions, made here or copied from symcrys, read by the tests                     |
-| `docs/conventions.md`          | the conventions of the crate with their print anchors                                         |
-| `crates/`                      | workspace members: the bindings (`symcrys-py`, `symcrys-wasm`) once they exist                |
+| Path                  | What                                                                                               |
+| --------------------- | -------------------------------------------------------------------------------------------------- |
+| `src/`                | the crate `symcrys`: the generic layers, private, and one public module per family (`GUIDE.md` §5) |
+| `tests/`              | integration tests; `tests/pins/` the pins and fixtures of symcrys, with `SOURCE.md`                |
+| `benches/`            | dependency-free benchmarks of the heavy calls, each case in a fresh process (`cargo bench`)        |
+| `references/`         | print transcriptions, made here or copied from symcrys, read by the tests                          |
+| `docs/conventions.md` | the conventions of the crate with their print anchors                                              |
+| `crates/`             | workspace members: the bindings (`symcrys-py`, `symcrys-wasm`) once they exist                     |
 
 ## Where things go
 
