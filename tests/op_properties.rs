@@ -7,7 +7,8 @@
 
 use proptest::prelude::*;
 use symcrys::{
-    AffineOp, CoordinateChange, Magnetic, Matrix, NonMagnetic, PointOp, Rational, SymOp, Vector,
+    AffineOp, CoordinateChange, Hkl, Magnetic, Matrix, NonMagnetic, PointOp, Rational, SymOp, Uvw,
+    Vector,
 };
 
 /// Generators of integer matrices of determinant ±1: the cubic and hexagonal point operations and
@@ -130,12 +131,13 @@ proptest! {
     ) {
         let ab = a.compose(&b).unwrap();
         prop_assert_eq!(ab.point(x), a.point(b.point(x).unwrap()));
-        let (u, h) = (Vector::new(u), Vector::new(h));
+        let (u, h) = (Uvw(u), Hkl(h));
         prop_assert_eq!(ab.direction(u), a.direction(b.direction(u).unwrap()));
         prop_assert_eq!(ab.face(h), a.face(b.face(h).unwrap()));
         // h · u is kept: a face holds a direction after the operation where it held it before.
         let (h2, u2) = (a.face(h).unwrap(), a.direction(u).unwrap());
-        prop_assert_eq!(h2.dot(&u2), h.dot(&u));
+        let dot = |h: Hkl<3>, u: Uvw<3>| Vector::<i64, 3>::new(h.0).dot(&Vector::new(u.0));
+        prop_assert_eq!(dot(h2, u2), dot(h, u));
         // In floating point, the image is the exact image to rounding.
         let exact = a.point(x).unwrap().map(Rational::to_f64);
         let float = a.point(x.map(Rational::to_f64)).unwrap();

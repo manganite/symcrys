@@ -9,8 +9,11 @@ Magnetic Space Group Tables), the positions of the group No. 11.4.56 p4′mm′ 
 
 Transcribed 2026-12-16 from the page images; every entry checked against print, overbars and
 primes included. Not transcribed: the diagrams, the asymmetric units, the symmetry operations, the
-generators and the projections. The headline of each group gives "Origin on" its point group:
-the groups are symmorphic, those of three dimensions with hexagonal axes (Table 1.2 of the book).
+generators and the projections. The general positions of P6′ and p4′mm′, on the same pages, are
+in `magnetic-space-groups-2007-general-positions.md` with their symmetry operations; here are
+their special positions, and every position of P3m′1 and P6′m′m. The headline of each group gives
+"Origin on" its point group: the groups are symmorphic, those of three dimensions with hexagonal
+axes (Table 1.2 of the book).
 
 Transcription conventions: a minus sign before a term is an overbar (`-y` for ȳ, `-u+v` for ū+v,
 `[-v,u-v,w]` for [v̄,u-v,w]); the prime is `'`. Each position, its multiplicity and Wyckoff letter
@@ -27,12 +30,6 @@ Headline: P6' | point group 6' | Hexagonal
 
 | Position | Site symmetry | Coordinates | Moment       |
 | -------- | ------------- | ----------- | ------------ |
-| 6 d      | 1             | x,y,z       | [u,v,w]      |
-| 6 d      | 1             | -y,x-y,z    | [-v,u-v,w]   |
-| 6 d      | 1             | -x+y,-x,z   | [-u+v,-u,w]  |
-| 6 d      | 1             | -x,-y,z     | [u,v,-w]     |
-| 6 d      | 1             | y,-x+y,z    | [-v,u-v,-w]  |
-| 6 d      | 1             | x-y,x,z     | [-u+v,-u,-w] |
 | 3 c      | 2'..          | 1/2,0,z     | [u,v,0]      |
 | 3 c      | 2'..          | 0,1/2,z     | [-v,u-v,0]   |
 | 3 c      | 2'..          | 1/2,1/2,z   | [-u+v,-u,0]  |
@@ -102,14 +99,6 @@ Headline: p4'mm' | point group 4'mm'
 
 | Position | Site symmetry | Coordinates | Moment  |
 | -------- | ------------- | ----------- | ------- |
-| 8 g      | 1             | x,y         | [u,v]   |
-| 8 g      | 1             | -x,-y       | [-u,-v] |
-| 8 g      | 1             | -y,x        | [v,-u]  |
-| 8 g      | 1             | y,-x        | [-v,u]  |
-| 8 g      | 1             | x,-y        | [-u,v]  |
-| 8 g      | 1             | -x,y        | [u,-v]  |
-| 8 g      | 1             | -y,-x       | [-v,-u] |
-| 8 g      | 1             | y,x         | [v,u]   |
 | 4 f      | .m.           | x,1/2       | [0,v]   |
 | 4 f      | .m.           | -x,1/2      | [0,-v]  |
 | 4 f      | .m.           | 1/2,x       | [v,0]   |

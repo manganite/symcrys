@@ -1,6 +1,7 @@
 //! The magnetic moments of the Wyckoff positions of the magnetic point groups are those Litvin,
 //! _Magnetic Space Groups_ (2007), prints, read from
-//! `references/litvin/magnetic-space-groups-2007-positions.md`: in the symmorphic groups P6′
+//! `references/litvin/magnetic-space-groups-2007-positions.md`, the general position of P6′ from
+//! `references/litvin/magnetic-space-groups-2007-general-positions.md`: in the symmorphic groups P6′
 //! (No. 168.3.1341), P3m′1 (No. 156.3.1281) and P6′m′m (No. 183.3.1417), with the origin on the
 //! point group, a position whose coordinates have no constant term is fixed by operations through
 //! the origin only, so that it is the position of the magnetic point group 6′, 3m′1 or 6′m′m with
@@ -17,6 +18,31 @@ use symcrys::magnetic_point_groups::MagneticPointGroup;
 use symcrys::{Coordinates, Matrix, Setting};
 
 const POSITIONS: &str = "references/litvin/magnetic-space-groups-2007-positions.md";
+const GENERAL_POSITIONS: &str = "references/litvin/magnetic-space-groups-2007-general-positions.md";
+
+/// The rows of a group's general position in the transcription of general positions, where it is
+/// there, as the rows of the transcription of positions: the position (`6 d`), its site symmetry,
+/// the coordinates and the moment.
+fn general_position(heading: &str) -> Vec<Vec<String>> {
+    let doc = Document::parse(&common::read(GENERAL_POSITIONS));
+    let Some(section) = doc.section(heading) else {
+        return Vec::new();
+    };
+    let field = section
+        .field("Position")
+        .expect("the general position is named");
+    let (label, site) = field.rsplit_once(' ').unwrap();
+    let table = section.tables().unwrap().remove(1);
+    let (c, m) = (
+        table.column("Coordinates").unwrap(),
+        table.column("Moment").unwrap(),
+    );
+    table
+        .rows
+        .iter()
+        .map(|r| vec![label.into(), site.into(), r[c].clone(), r[m].clone()])
+        .collect()
+}
 
 /// A printed moment `[u,2u,0]` as the matrix of the coefficients of u, v, w, one row per component,
 /// read as coordinates in x, y, z are.
@@ -101,7 +127,8 @@ fn the_moments_of_the_positions_are_the_printed_ones_along_the_basis_vectors() {
             "{heading}"
         );
         let setting: Setting<MagneticPointGroup> = point_group.parse().unwrap();
-        let rows = section.tables().unwrap().remove(0).rows;
+        let mut rows = general_position(heading);
+        rows.extend(section.tables().unwrap().remove(0).rows);
         let printed = through_origin(&rows);
         assert_eq!(printed.len(), through, "{heading}");
         // Every position of the point group is printed, and every printed position through the

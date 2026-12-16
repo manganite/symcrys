@@ -184,6 +184,47 @@ qualifier, names the default, and the order of the further settings, are the cra
   indices are coordinates in the reciprocal basis and change as the basis vectors do (ITA
   eq. (1.5.2.2), p. 83).
 
+## Text form of operations
+
+- **Written** as ITA writes a general position: the coordinates of the image Wx + w of the point
+  x, y, z, written as the coordinates of a Wyckoff position are (`-x+y,-x,z+1/3`), in the plane of
+  x, y, on the line of x. An operation of a magnetic group, with time reversal or without, adds
+  after one space the image of the magnetic moment `[u,v,w]` (in the plane `[u,v]`, on the line
+  `[u]`) in brackets, as ITA 2016 Table 3.6.3.2 (p. 862) prints the general positions of a magnetic
+  space group for every operation, primed or not: the moment at each position is the image of that
+  at the first under its operation (§ 3.6.3.9, p. 862). The moment, an axial vector (ITC Vol. D
+  § 1.5.1.1, p. 107) that time inversion reverses (ITC Vol. D § 1.5.2, p. 110), is carried by
+  θ·det(W)·W, θ = −1 for an operation with time reversal (ITA Table 3.6.3.1, p. 861), so that the
+  prime shows in the signs of the moment only: `-x,y,-z [u,-v,w]` for 2′ along b, ITA's
+  x̄, y, z̄ [u, v̄, w]. An overbar is written `-` before its term, without spaces inside the
+  coordinates. An operation of a group without time reversal has no moment.
+- **Components of the moment** are along the basis vectors of the coordinate system, as print gives
+  them, so that W is the matrix of the coordinates: `-y,x-y,z [-v,u-v,w]` for 3⁺ with hexagonal axes
+  (D. B. Litvin, _Magnetic Space Groups_ (2007), No. 168.3.1341 P6′), and so the moments of the
+  magnetic Wyckoff positions are given ("Magnetic groups"). In the frame of "Cartesian frame" the
+  matrix would have entries ±√3/2 with hexagonal and rhombohedral axes.
+- **The plane and the line** have the moment `[u,v]` and `[u]`, carried by θ·det(W)·W of their
+  dimension, as Litvin (2007) prints it (p4′mm′, No. 11.4.56; pm′, No. 2.3.6): the components in the
+  plane, or along the line, of an axial vector whose reflection lines, or points, are mirror planes
+  normal to the plane, or the line. The component normal to the plane, a pseudo-scalar of the plane,
+  is not written.
+- **Read** in this form, the moment after the coordinates with a space or without, and tolerantly, a
+  pure normalisation of the spelling (`GUIDE.md` §5): white space anywhere but between a digit and a
+  digit or a letter, which it would join into one number or one term (`1 2`, `1 y`), and before an
+  overbar, which would then mark the character before the space; the minus signs and hyphens of
+  "Symbols" (U+2212, U+2010, U+2011) for `-`; an overbar over a letter, as print writes it and as it
+  comes out of a PDF (`x̄+1/2, ȳ, z [ū, v̄, w]`), with the marks of "Symbols" right after the letter
+  (U+0305, U+0304, U+00AF), or a letter with a macron (`ȳ` U+0233, `ū` U+016B), canonically
+  equivalent to the letter followed by U+0304, for a minus sign before its term. The time reversal
+  of a magnetic operation is also read as a last entry `+1` or `-1` in place of the moment
+  (`-x,y,-z,-1`), as the Bilbao Crystallographic Server writes operations: a spelling only, which
+  changes no meaning, since the N + 1 entries with a last constant entry are no operation of
+  dimension N + 1 (its linear part would be singular) and an operation of dimension N has N
+  coordinates. A moment must be the image of `[u,v,w]` under det(W)·W or −det(W)·W, and the text of
+  a refusal gives both; an operation of a group without time reversal with a moment or a last entry
+  ±1, an operation of a magnetic group with neither, and a point operation with a translation are
+  refused.
+
 ## Cartesian frame
 
 - **Settings of the catalogue.** ITC Vol. D takes the forms of tensors in an orthonormal frame
@@ -863,26 +904,19 @@ definition and of the groups that have it:
   positions through the origin of the symmorphic magnetic groups P6′, P3m′1 and P6′m′m that
   D. B. Litvin, _Magnetic Space Groups_ (2007), prints have these symbols.
 - **The magnetic moment at a position** is given at each of its coordinates by its components
-  along the basis vectors of the setting (a, b, c; in the plane a, b; on the line a), as ITA 2016
-  § 3.6.3.9 (p. 862) gives the moments of the positions of a magnetic group and Table 3.6.3.2
-  (p. 862) prints them: the moment M·(u, v, w), M a matrix of integers whose columns are the
-  coefficients of the parameters u, v, w, as the coordinates of a position hold those of x, y, z.
-  The moment is an axial vector (ITC Vol. D § 1.5.1.1, p. 107) that time inversion reverses
-  (§ 1.5.2, p. 110), so that an operation (W, θ), θ = −1 with time reversal, carries its
-  components by θ·det(W)·W: in the basis of the setting an integer matrix, the same as that of
-  the coordinates, where the Cartesian frame ("Cartesian frame") has entries ±√3/2 with hexagonal
-  and rhombohedral axes. At the first coordinates the moment is the space of the vectors m with
-  θ·det(W)·W·m = m for the operations of the site symmetry, written as a flat through the origin
-  is ("Wyckoff positions": each parameter in the column of its pivot, `u,2u,0`, `0,v` in the
-  plane); at the further coordinates it is the image of the first under an operation that carries
-  the first coordinates onto them (§ 3.6.3.9), the same for every such operation, since two of
-  them differ by one of the site symmetry, which keeps the first moment. So Litvin (2007) prints
-  them: `[u,2u,0]` at x,0,z and `[-2u,-u,0]` at 0,x,z in P6′m′m (No. 183.3.1417). In the plane the
-  moment is the vector of the plane [u, v], carried by θ·det(W)·W of dimension 2, as Litvin (2007)
-  prints it for the magnetic plane groups (`[0,v]` at x,0 in p4′mm′, No. 11.4.56), the component
-  normal to the plane not given; on the line it is [u] (pm′, No. 2.3.6). At a point fixed by the
-  whole group it is the ferromagnetic moment of the group, of the 31 groups of ITC Vol. D Table
-  1.5.2.4 only; in a grey group it vanishes.
+  along the basis vectors of the setting, carried by θ·det(W)·W as "Text form of operations"
+  states, in the plane and on the line too: the moment M·(u, v, w), M a matrix of integers whose
+  columns are the coefficients of the parameters u, v, w, as the coordinates of a position hold
+  those of x, y, z. At the first coordinates the moment is the space of the vectors m with
+  θ·det(W)·W·m = m for the operations of the site symmetry, written as a flat through the origin is
+  ("Wyckoff positions": each parameter in the column of its pivot, `u,2u,0`, `0,v` in the plane);
+  at the further coordinates it is the image of the first under an operation that carries the
+  first coordinates onto them (ITA 2016 § 3.6.3.9, p. 862), the same for every such operation,
+  since two of them differ by one of the site symmetry, which keeps the first moment. So Litvin
+  (2007) prints them: `[u,2u,0]` at x,0,z and `[-2u,-u,0]` at 0,x,z in P6′m′m (No. 183.3.1417),
+  `[0,v]` at x,0 in p4′mm′ (No. 11.4.56), `[u]` and `[-u]` at x and −x in pm′ (No. 2.3.6). At a
+  point fixed by the whole group it is the ferromagnetic moment of the group, of the 31 groups of
+  ITC Vol. D Table 1.5.2.4 only; in a grey group it vanishes.
 - **Symmetry elements of a magnetic point group** are those of F ("Symmetry elements"), each
   carrying the time reversal of its defining operation, the operation of the highest n it is
   named after (the axis of `4'mm'` holds 4⁺′, 2 and 4⁻′ and is the axis `4'`; in `-6'm2'` the

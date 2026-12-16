@@ -6,7 +6,7 @@
 mod common;
 
 use common::markdown::{Document, Section};
-use symcrys::{CoordinateChange, Matrix, Rational, Vector};
+use symcrys::{CoordinateChange, Hkl, Matrix, Rational, Vector};
 
 fn document() -> Document {
     Document::parse(&common::read(
@@ -172,11 +172,10 @@ fn the_metric_indices_and_products_change_as_printed() {
             .unwrap()
             .contains("(l_b h_b k_b)")
     );
-    for hkl in [[1, 2, 3], [-1, 0, 4], [2, -3, -5]] {
-        let h = Vector::new(hkl.map(Rational::from));
+    for hkl in [[1_i32, 2, 3], [-1, 0, 4], [2, -3, -5]] {
         let [a, b, c] = hkl;
         assert_eq!(
-            mono.plane(h),
+            mono.face(Hkl(hkl.map(i64::from))),
             Ok(Vector::new([c, a, b].map(Rational::from)))
         );
     }

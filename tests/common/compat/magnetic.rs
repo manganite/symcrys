@@ -12,7 +12,7 @@ use symcrys::{
 };
 
 use super::root::{
-    DirectionInput, cartesian_description, description, direction_input, factors, float, form,
+    DirectionInput, cartesian_description, description, direction_input, factors, form,
     orbit_entries, rotation, site, symmetry_position, tensor, voigt, voigt_value,
 };
 use super::{
@@ -262,13 +262,8 @@ fn site_symmetry(k: &Value, input: &Value, options: &Value) -> Reply {
     let t: Tolerance<symcrys::Directions> = tolerance(options)?;
     let l = setting_lattice(s);
     Ok(match direction_input(input)? {
-        DirectionInput::Uvw(u) => {
-            site(&s.site_symmetry(u)?, l.direction(float(u.0)?)?.components())
-        }
-        DirectionInput::Hkl(h) => site(
-            &s.site_symmetry(h)?,
-            l.face_normal(float(h.0)?)?.components(),
-        ),
+        DirectionInput::Uvw(u) => site(&s.site_symmetry(u)?, l.direction(u)?.components()),
+        DirectionInput::Hkl(h) => site(&s.site_symmetry(h)?, l.face_normal(h)?.components()),
         DirectionInput::Cartesian(v) => {
             let c = s.cartesian_group().site_symmetry_with(Vector::new(v), t)?;
             json!({

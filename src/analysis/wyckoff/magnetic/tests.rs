@@ -485,9 +485,13 @@ fn the_magnetic_positions_of_the_plane_are_those_of_their_definition() {
 }
 
 /// The positions and magnetic moments Litvin, _Magnetic Space Groups_ (2007), prints for the
-/// magnetic plane group p4′mm′ (No. 11.4.56, page "TABLE 3 - 2D -112").
+/// magnetic plane group p4′mm′ (No. 11.4.56, page "TABLE 3 - 2D -112"): its special positions.
 const PLANE_POSITIONS: &str =
     include_str!("../../../../references/litvin/magnetic-space-groups-2007-positions.md");
+
+/// Its general position, on the same page, with those of other groups.
+const PLANE_GENERAL_POSITION: &str =
+    include_str!("../../../../references/litvin/magnetic-space-groups-2007-general-positions.md");
 
 /// Those it prints for the magnetic line group pm′ (No. 2.3.6, page "TABLE 3 - 1D -6").
 const LINE_POSITIONS: &str = include_str!(
@@ -583,7 +587,27 @@ fn the_moments_of_the_plane_are_the_printed_ones_along_the_basis_vectors() {
         .split("\n## ")
         .find(|s| s.starts_with("11.4.56 p4'mm'"))
         .expect("p4'mm' is transcribed");
-    let mut printed: Vec<PrintedPosition<2>> = Vec::new();
+    let general = PLANE_GENERAL_POSITION
+        .split("\n## ")
+        .find(|s| s.starts_with("11.4.56 p4'mm'"))
+        .and_then(|s| s.split("### General position").nth(1))
+        .expect("the general position of p4'mm' is transcribed");
+    let (label, site) = general
+        .lines()
+        .find_map(|l| l.strip_prefix("Position: "))
+        .and_then(|l| l.rsplit_once(' '))
+        .expect("the general position is named");
+    // Its rows | No. | Coordinates | Moment |, after the header and the separator.
+    let rows = general
+        .lines()
+        .filter(|l| l.starts_with("| "))
+        .skip(2)
+        .map(|line| {
+            let cells: Vec<&str> = line.split('|').map(str::trim).collect();
+            (cells[2].parse().unwrap(), printed_moment(cells[3]))
+        })
+        .collect();
+    let mut printed: Vec<PrintedPosition<2>> = vec![(label.into(), site.into(), rows)];
     for line in section.lines().filter(|l| l.starts_with("| ")).skip(2) {
         let cells: Vec<&str> = line.split('|').map(str::trim).collect();
         let row = (cells[3].parse().unwrap(), printed_moment(cells[4]));
