@@ -366,11 +366,12 @@ bug, which an issue or the epic of a plan lists.
 
 - **Errors** are one `#[non_exhaustive]` enum `Error` with a variant per kind of failure, each
   carrying the data that describe it (the operation that overflowed, the text that did not parse);
-  its `Display` form is a sentence for people. A caller reacts to the variant, never to the text.
-  The operation an error names is the public method the caller called, as its path
-  (`Matrix::inverse`, `Hkil::from_str`): every public method that can fail names itself in the
-  errors that leave it, whatever it calls inside, so that the name does not depend on which
-  methods call which.
+  its `Display` form is a sentence for people, which names values and the crate's concepts, not
+  items of Rust (`1e-6`, not the path of its constant), so that the bindings show it as it is. A
+  caller reacts to the variant, never to the text. The operation an error names is the public method
+  the caller called, as its path (`Matrix::inverse`, `Hkil::from_str`): every public method that can
+  fail names itself in the errors that leave it, whatever it calls inside, so that the name does not
+  depend on which methods call which.
 
 ### Numbers
 
@@ -401,11 +402,12 @@ rules of the code of §4 (no panic on a caller's input, checked arithmetic, `cli
 say how the API is carried over.
 
 - **Compute nothing.** Every result is computed by the crate. A function of a binding converts its
-  input, checks what the conversion needs (a type, a shape, a range), calls the crate for what it
-  is asked and for what it needs to reach it (the setting of a key and an index), and converts
-  the result; it does not sort, filter, combine or cache results, takes its defaults from the
-  crate, and writes no text but the crate's (`Display`) or a listing of fields (`repr`). A
-  question that the crate does not answer is not answered by a binding.
+  input, checks what the conversion needs (a type, a shape, a range), calls the crate for what it is
+  asked and for what it needs to reach it (the setting of a key and an index), and converts the
+  result; it does not sort, filter, combine or cache results, takes its defaults from the crate, and
+  writes no text but the crate's (`Display`), a listing of fields (`repr`) and the texts of its own
+  refusals at the boundary (a type, a shape, a dimension, a range). A question that the crate does
+  not answer is not answered by a binding.
 - **The whole API.** Every public item of the crate has its counterpart in each binding, or an
   exclusion with its reason, in the mapping of the API (`crates/MAPPING.md`); a test holds both
   bindings against it.
@@ -437,11 +439,12 @@ say how the API is carried over.
   TypeScript (`orbit(x, { tolerance })`), each with the default of the crate. A tolerance is a
   number, its kind given by the parameter and validated by the crate.
 - **Results** are values: in Python immutable objects with attributes, `repr`, equality and, where
-  the crate's type is `Hash`, a hash; in TypeScript, but for the objects above, readonly plain
-  objects and unions told apart by a `kind`. A list or an iterator of the crate is a list or an
-  array. `None` of an `Option` is `None` in Python and `undefined` in TypeScript; an `Err` is
-  raised or thrown. Once its import has resolved, every function of the TypeScript package is
-  synchronous.
+  the crate's type is `Hash`, a hash; in TypeScript a result with methods is an immutable class that
+  holds plain values, with `toJSON()` and a static `fromJSON()`, and a result with fields only is a
+  readonly plain object; unions are told apart by a `kind`. A list or an iterator of the crate is a
+  list or an array. `None` of an `Option` is `None` in Python and `undefined` in TypeScript; an
+  `Err` is raised or thrown. Once its import has resolved, every function of the TypeScript package
+  is synchronous.
 - **Numbers.** Integers are `int` in Python and `number` in TypeScript; an integer beyond the range
   of `i64` is refused in both, and in TypeScript one beyond ±(2⁵³ − 1), in the input and in a
   result, is refused as `OutOfRange`, never rounded. Rationals are `fractions.Fraction` in Python
@@ -451,13 +454,15 @@ say how the API is carried over.
   not writeable) and arrays of `number` or of `Rational` in TypeScript. Where the crate takes
   exact or floating-point input in one method, `int` and `Fraction` (`Rational`) are exact and
   `float` (`number`) is floating point. Floating point is refused or rounded as the crate does it.
-- **Errors.** A value of the wrong type is the language's `TypeError`. A value the conversion or the
-  crate refuses is an error of the crate's variant: in Python an exception class `<Variant>Error`,
-  a subclass of `SymcrysError`, itself a subclass of `ValueError` (`OverflowError` is also a
-  subclass of Python's own); in TypeScript a `SymcrysError`, a subclass of `Error`, whose `kind`
-  is the name of the variant and whose `data`, a readonly plain object of the variant's fields,
-  is typed as a union told apart by `kind`. The message is the crate's, with the operation named
-  as the caller called it in its language.
+- **Errors.** Errors are those of the language: a value of the wrong type, shape or dimension is its
+  `TypeError`. A value the conversion or the crate refuses is an error of the crate's variant: in
+  Python an exception class `<Variant>Error`, a subclass of `SymcrysError`, itself a subclass of
+  `ValueError` (`OverflowError` is also a subclass of Python's own); in TypeScript a `SymcrysError`,
+  a subclass of `RangeError`, whose `kind` is the name of the variant and whose `data`, a readonly
+  plain object of the variant's fields, is typed as a union told apart by `kind`. The message is the
+  crate's, whose texts name values, not items of Rust, with the operation named as the caller called
+  it in its language; the binding writes the texts of its own refusals at the boundary in the manner
+  of its language.
 - **Types.** Python ships complete stubs and `py.typed`, checked by `mypy --strict` and `stubtest`;
   TypeScript ships declarations under `strict`, without `any`.
 - **Documentation.** The doc comment of an item of a binding is written in the binding's source,
