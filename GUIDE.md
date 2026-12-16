@@ -90,8 +90,9 @@ Library code is everything in `src/` except `#[cfg(test)]` modules.
 The crate is organised by the systematics of the crystallographic groups: its algorithms and types
 by what they compute, not by dimension, not by family and not by the API of a predecessor; its
 public surface by family (§5). Every module, type and algorithm has its place in it. These
-rules are binding for every change; where the code does not hold them yet, the allowlist of the
-architecture tests and the plan of the work (`CLAUDE.md`) list it, and no change adds to it.
+rules are binding for every change; an exception is an entry of the allowlist of the
+architecture tests with its mathematical reason, and code that does not hold them otherwise is a
+bug, which an issue or the epic of a plan lists.
 
 - **A family is given by three things:** the dimension N of the space (1 ≤ N ≤ 3), the rank r of its
   lattice of translations (0 ≤ r ≤ N), and whether its operations carry time reversal. A group of
@@ -152,14 +153,18 @@ architecture tests and the plan of the work (`CLAUDE.md`) list it, and no change
   may have a key type of its own that converts into the family's, as the black-and-white point
   groups into the magnetic point groups); a group that appears in the orientation of another
   family is a setting, not a key of its own (the point groups of the frieze groups are settings of
-  the plane point groups). One algorithm per question.
+  the plane point groups). One algorithm per question. A fast path is no second algorithm where
+  it is the same algorithm in a cheaper number type that falls back to the exact one wherever the
+  cheaper type cannot decide (an overflow, a rounding), or a specialisation of the one algorithm
+  chosen within it by its data, never by the dimension or the family; either is tested equal to
+  the general path on input on both sides of the switch (where the fast path decides and where it
+  falls back or does not apply).
 - **Architecture tests** (`tests/architecture.rs`, part of the gate `test`) enforce what the text of
   the code shows: no analysis written for one dimension or one family, no matrix or vector of
   fixed size outside `math` and the boundary of the API, no conversion of a point operation into
   an affine one, no justification of behaviour by symcrys. Their patterns are stated in the
-  documentation of the test. An exception is an entry of their allowlist, of one of two kinds:
-  permanent, with its mathematical reason (a cross product, Miller–Bravais indices), or
-  temporary, with the item of the plan that removes it; how the allowlist changes is a rule of the
+  documentation of the test. An exception is an entry of their allowlist with its mathematical
+  reason (a cross product, Miller–Bravais indices); how the allowlist changes is a rule of the
   process (`CLAUDE.md`).
 
 ### Rules of the code
@@ -238,7 +243,8 @@ architecture tests and the plan of the work (`CLAUDE.md`) list it, and no change
   `Tolerance` with its kinds, and the bounds a caller meets in a result or an error; the others
   are `pub(crate)` in the same module.
 - **One cache mechanism** for resolved settings and other expensive catalogue results. Performance
-  work is driven by the benchmarks in `benches/`.
+  work is driven by the benchmarks in `benches/`; a change gives up a timing they measure only
+  as `CLAUDE.md` says ("Making a change").
 - `clippy::pedantic` is clean; every public item has rustdoc (`#![warn(missing_docs)]`).
 
 ## 5. The API
@@ -429,9 +435,8 @@ architecture tests and the plan of the work (`CLAUDE.md`) list it, and no change
   linked, not repeated.
 - **The current state only.** Documentation, comments and rustdoc describe what holds now; the rules
   of §4 and §5 and the conventions are the binding target, and where the code does not hold them
-  yet, the allowlist of the architecture tests and the plan of the work list it. How it was reached
-  (alternatives, discussions, earlier versions) is kept in issues, pull requests, `CHANGELOG.md` and
-  git.
+  yet, an issue or the epic of a plan lists it. How it was reached (alternatives, discussions,
+  earlier versions) is kept in issues, pull requests, `CHANGELOG.md` and git.
 - **Neutral wording.** Rules and documentation state what holds, not who said it or when: no names
   of persons, no dates of decisions, no quotations from conversations, no issue numbers in what
   users read. A rule may carry a one-line reason where that prevents reopening a question.
