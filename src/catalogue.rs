@@ -337,8 +337,8 @@ pub(crate) fn setting_with<K: ReadingFamily>(
     if !settings.iter().any(|&s| choice.meets(s)) {
         return Err(Error::InvalidInput {
             operation: OPERATION,
-            reason: "no setting of the group meets the choice: `settings()` lists the settings, \
-                     with their axes and unique axes",
+            reason: "no setting of the group meets the choice: pass the axes or the unique \
+                     axis of one of its settings, which the list of its settings gives",
         });
     }
     if let Some(symbol) = query.symbol {
