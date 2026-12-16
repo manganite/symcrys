@@ -7,11 +7,11 @@
 //! and the piezomagnetic matrix (Table 14.5, pp. 144–145). The properties of the acentric classes
 //! (Table 30.2, p. 332) are compared in `tensor_reference.rs`.
 //!
-//! A printed matrix is read as the space of the tensors it describes, one spanning tensor per
-//! named coefficient, each component the printed entry of its cell times the factor that relates
-//! the cell to the component: none for `c_ij` ("no factors of two or four", § 13.1, p. 105), ½
-//! for the columns 4–6 of `d_ij` (`d_122 = ½d_16`, § 12.1–12.2) and of the piezomagnetic matrix,
-//! which is "similar in form to the 3 × 6 piezoelectric matrix" (p. 143). The form of the crate must span
+//! A printed matrix is read as the space of the tensors it describes, one spanning tensor per named
+//! coefficient, each component the printed entry of its cell times the factor that relates the cell
+//! to the component: none for `c_ij` ("no factors of two or four", § 13.1, p. 105), ½ for the
+//! columns 4–6 of `d_ij` (`d_122 = ½d_16`, § 12.1–12.2) and of the piezomagnetic matrix, which is
+//! "similar in form to the 3 × 6 piezoelectric matrix" (p. 143). The form of the crate must span
 //! that space and have one parameter per printed coefficient, so that the cells that vanish, the
 //! links, their signs and their factors (`-2d22`, `½(c11 − c12)`) are those of print.
 //!
