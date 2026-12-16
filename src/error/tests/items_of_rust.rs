@@ -15,7 +15,8 @@ const WORDS: [&str; 21] = [
 /// rustdoc); a path (`::`); a word followed by `(`, `<` or `!` (a call, a generic type, a macro); a
 /// field or method (`a.b`); a word with `_` between two letters or at its start (snake case,
 /// screaming snake case, a variant such as `_32`); a word in camel case (`ToleranceKind`, not
-/// `NaN`); a word of [`WORDS`].
+/// `NaN`); a word of [`WORDS`]. Blind spots: a type named by one word (`Lattice`, `Hkl`) passes,
+/// and `e.g.`, an oriented symbol such as `m.mm` or `h<k` would be taken for an item.
 pub(crate) fn items_of_rust(text: &str) -> Vec<String> {
     let mut found = Vec::new();
     if text.contains('`') {

@@ -284,10 +284,11 @@ impl fmt::Display for ToleranceDefect {
                 "elements {first} and {second} (counted from 0) are one operation with two \
                  errors: in the closure they lie within {NEAR_COPIES_FACTOR} times the tolerance \
                  of each other (products of operations within the tolerance stay within a few \
-                 times it), at most {HALF_LEAST_DISTANCE:.3} per entry (half the least distance \
-                 of two operations), or, made exact, within the tolerance; pass a tolerance above \
-                 the errors of the matrices, or, where the two are distinct operations, a smaller \
-                 one"
+                 times it), at most {HALF_LEAST_DISTANCE:.3} per entry (half of √2/3, which \
+                 bounds from below the distance per entry of two orthogonal matrices of one time \
+                 reversal in the group), or, made exact, within the tolerance; pass a tolerance \
+                 above the errors of the matrices, or, where the two are distinct operations, a \
+                 smaller one"
             ),
             Self::Unsettled => write!(
                 f,
@@ -414,8 +415,8 @@ impl fmt::Display for Error {
                 "{operation}: the matrix has no inverse of the kind needed: its determinant is 0, \
                  or, for an inverse of integers, not 1 or -1, or, for a basis, its volume (in the \
                  plane its area) is at most {FLAT_CELL_RATIO:.0e} of the product of its edge \
-                 lengths (its angles then lie within about 10⁻⁴° of a degenerate cell, far from \
-                 any crystal); pass a matrix with such an inverse"
+                 lengths, the volume of the rectangular cell with those edges, which no cell of a \
+                 crystal comes near; pass a matrix with such an inverse"
             ),
             Self::NotFinite { operation } => write!(
                 f,
@@ -552,10 +553,10 @@ impl fmt::Display for Error {
                      lies {deviation:.2e} from that of the nearest rotation of such an order, \
                      above the dimension times the tolerance (for an element of the group the \
                      dimension times the distance of near copies, and made exact the dimension \
-                     times {EXACT_GROUP_MATCH:.2e}, the most by which products drift in a group \
-                     made exact); a Cartesian group is a crystallographic point group or an \
-                     icosahedral group, whose rotations have these orders: give operations of such \
-                     a group"
+                     times {EXACT_GROUP_MATCH:.2e}, the most by which two products that stand for \
+                     one element of a group made exact differ per entry); a Cartesian group is a \
+                     crystallographic point group or an icosahedral group, whose rotations have \
+                     these orders: give operations of such a group"
                 )
             }
             Self::NotCrystallographic { index, deviation } => write!(
@@ -566,9 +567,10 @@ impl fmt::Display for Error {
                  its entries from the one it reads as, not below the dimension times the \
                  tolerance (a trace sums one entry per dimension); for an operation of a group \
                  this is measured on its counterpart in the group made exact, against the \
-                 dimension times {EXACT_GROUP_MATCH:.2e}, the most by which products drift in a \
-                 group made exact; give operations of a crystallographic group, and for a single \
-                 operation a tolerance above its rounding"
+                 dimension times {EXACT_GROUP_MATCH:.2e}, the most by which two products that \
+                 stand for one element of a group made exact differ per entry; give operations of \
+                 a crystallographic group, and for a single operation a tolerance above its \
+                 rounding"
             ),
             Self::ToleranceBelowDeviation {
                 tolerance,
@@ -672,9 +674,9 @@ mod tests {
                 },
                 "Matrix::inverse: the matrix has no inverse of the kind needed: its determinant is \
                  0, or, for an inverse of integers, not 1 or -1, or, for a basis, its volume (in \
-                 the plane its area) is at most 1e-6 of the product of its edge lengths (its \
-                 angles then lie within about 10⁻⁴° of a degenerate cell, far from any crystal); \
-                 pass a matrix with such an inverse",
+                 the plane its area) is at most 1e-6 of the product of its edge lengths, the \
+                 volume of the rectangular cell with those edges, which no cell of a crystal comes \
+                 near; pass a matrix with such an inverse",
             ),
             (
                 Error::NotFinite {
@@ -759,7 +761,8 @@ mod tests {
                     bound: 0.5,
                 },
                 "the tolerance for points must be a finite number above 0 and below 0.5 (two \
-                 points modulo the lattice lie at most 1/2 apart per coordinate), not -1",
+                 points modulo the lattice are at most 1/2 apart per coordinate, the largest \
+                 distance the metric measures), not -1",
             ),
             (
                 Error::DivisionByZero {
@@ -798,12 +801,11 @@ mod tests {
                 Error::OrderExceeded { bound: 240 },
                 "the operations generate more than 240 elements, the largest order of a group \
                  given by a caller (the icosahedral point groups with time reversal have 240, a \
-                 space group at most 192 modulo the lattice): they \
-                 generate an infinite group (a rotation of infinite order, a shear), or more \
-                 translations modulo the lattice than the bound (one with a large denominator), \
-                 or, in floating point, copies of one operation whose errors exceed the tolerance; \
-                 pass the operations of a finite group, and, in floating point, a tolerance above \
-                 their errors",
+                 space group at most 192 modulo the lattice): they generate an infinite group (a \
+                 rotation of infinite order, a shear), or more translations modulo the lattice \
+                 than the bound (one with a large denominator), or, in floating point, copies of \
+                 one operation whose errors exceed the tolerance; pass the operations of a finite \
+                 group, and, in floating point, a tolerance above their errors",
             ),
             (
                 Error::MetricNotKept {
@@ -861,9 +863,9 @@ mod tests {
                  from the one it reads as, not below the dimension times the tolerance (a trace \
                  sums one entry per dimension); for an operation of a group this is measured on \
                  its counterpart in the group made exact, against the dimension times 1.44e-6, the \
-                 most by which products drift in a group made exact; give operations of a \
-                 crystallographic group, and for a single operation a tolerance above its \
-                 rounding",
+                 most by which two products that stand for one element of a group made exact \
+                 differ per entry; give operations of a crystallographic group, and for a single \
+                 operation a tolerance above its rounding",
             ),
             (
                 Error::RotationOrder {
@@ -874,9 +876,10 @@ mod tests {
                  4, 5 and 6: its trace lies 2.50e-1 from that of the nearest rotation of such an \
                  order, above the dimension times the tolerance (for an element of the group the \
                  dimension times the distance of near copies, and made exact the dimension \
-                 times 1.44e-6, the most by which products drift in a group made exact); a \
-                 Cartesian group is a crystallographic point group or an icosahedral group, whose \
-                 rotations have these orders: give operations of such a group",
+                 times 1.44e-6, the most by which two products that stand for one element of a \
+                 group made exact differ per entry); a Cartesian group is a crystallographic point \
+                 group or an icosahedral group, whose rotations have these orders: give operations \
+                 of such a group",
             ),
             (
                 Error::RotationOrder {
@@ -887,10 +890,10 @@ mod tests {
                  order other than 1, 2, 3, 4, 5 and 6: its trace lies 2.50e-1 from that of the \
                  nearest rotation of such an order, above the dimension times the tolerance (for \
                  an element of the group the dimension times the distance of near copies, \
-                 and made exact the dimension times 1.44e-6, the most by which products drift in a \
-                 group made exact); a Cartesian group is a crystallographic point group or an \
-                 icosahedral group, whose rotations have these orders: give operations of such a \
-                 group",
+                 and made exact the dimension times 1.44e-6, the most by which two products that \
+                 stand for one element of a group made exact differ per entry); a Cartesian group \
+                 is a crystallographic point group or an icosahedral group, whose rotations have \
+                 these orders: give operations of such a group",
             ),
             (
                 Error::NoGroupWithin(ToleranceDefect::NearCopies {
@@ -901,9 +904,10 @@ mod tests {
                  elements 4 and 9 (counted from 0) are one operation with two errors: in the \
                  closure they lie within 10 times the tolerance of each other (products of \
                  operations within the tolerance stay within a few times it), at most 0.236 per \
-                 entry (half the least distance of two operations), or, made exact, within the \
-                 tolerance; pass a tolerance above the errors of the \
-                 matrices, or, where the two are distinct operations, a smaller one",
+                 entry (half of √2/3, which bounds from below the distance per entry of two \
+                 orthogonal matrices of one time reversal in the group), or, made exact, within \
+                 the tolerance; pass a tolerance above the errors of the matrices, or, where the \
+                 two are distinct operations, a smaller one",
             ),
             (
                 Error::NoGroupWithin(ToleranceDefect::Unsettled),

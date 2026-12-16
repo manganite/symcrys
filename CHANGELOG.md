@@ -34,12 +34,4 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   as a regression test; deliberate differences are listed in `tests/pins/DEVIATIONS.md`. Rust
   1.88 or later.
 
-### Changed
-
-- The texts of the errors: besides the operation they name, they name values and the crate's
-  concepts, not items of Rust. A bound is given by its value and its reason in words (the bound of
-  a tolerance with why it holds, the largest finite binary64 number as about 1.8·10³⁰⁸), not by
-  the path of its constant; the settings of a group, not the method that lists them. The variants
-  of `Error` and their fields are unchanged.
-
 [Unreleased]: https://github.com/manganite/symcrys_rust/commits/main

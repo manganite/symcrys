@@ -21,80 +21,63 @@ pub trait ToleranceKind: sealed::Sealed + Copy + fmt::Debug + Default + 'static 
     const NAME: &'static str;
 }
 
+/// The kinds, each with its bound and the reason of its bound, a phrase that ends the rustdoc of
+/// the kind and is given in words by [`reason_of_bound`] to the text of a refused tolerance.
 macro_rules! kinds {
-    ($($(#[$doc:meta])* $name:ident = $bound:expr, $text:literal;)*) => {$(
-        $(#[$doc])*
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-        pub struct $name;
+    ($($(#[$doc:meta])* $name:ident = $bound:expr, $text:literal, $reason:literal;)*) => {
+        $(
+            $(#[$doc])*
+            #[doc = concat!($reason, ".")]
+            #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+            pub struct $name;
 
-        impl sealed::Sealed for $name {}
+            impl sealed::Sealed for $name {}
 
-        impl ToleranceKind for $name {
-            const BOUND: f64 = $bound;
-            const NAME: &'static str = $text;
+            impl ToleranceKind for $name {
+                const BOUND: f64 = $bound;
+                const NAME: &'static str = $text;
+            }
+        )*
+
+        /// Why a tolerance of the kind named `kind` ([`ToleranceKind::NAME`]) stays below its
+        /// bound, in words for the text of [`Error::InvalidTolerance`]: the phrase that ends the
+        /// rustdoc of the kind. None for a name of no kind.
+        pub(crate) fn reason_of_bound(kind: &str) -> Option<&'static str> {
+            [$(($text, $reason)),*]
+                .into_iter()
+                .find_map(|(name, reason)| (name == kind).then_some(reason))
         }
-    )*};
+    };
 }
 
 kinds! {
-    /// Operations, per matrix entry. Bound [`HALF_LEAST_DISTANCE`] = √2/6 ≈ 0.236, derived: two
-    /// orthogonal matrices of one time reversal in a group whose rotations have order at most 6
-    /// (every crystallographic group, and the icosahedral groups) differ by at least √2/3 in an
-    /// entry, so that a matrix lies within a tolerance below half of it of at most one element
-    /// of the group.
-    Operations = HALF_LEAST_DISTANCE, "operations";
+    /// Operations, per matrix entry. Bound [`HALF_LEAST_DISTANCE`] = √2/6 ≈ 0.236, derived:
+    Operations = HALF_LEAST_DISTANCE, "operations",
+        "two orthogonal matrices of one time reversal in a crystallographic or icosahedral group, \
+         whose rotations have order at most 6, differ by at least √2/3 in an entry, so that a \
+         matrix lies within a tolerance below half of it of at most one element of the group";
     /// Directions, by the Euclidean distance of the unit vector to the symmetry element. Bound 1,
-    /// derived: a symmetry element of directions is a subspace, and a unit vector lies within 1
-    /// of every subspace, the largest distance the metric measures.
-    Directions = 1.0, "directions";
+    /// derived:
+    Directions = 1.0, "directions",
+        "a symmetry element of directions is a subspace, and a unit vector lies within 1 of every \
+         subspace, the largest distance the metric measures";
     /// Points of a pattern with a lattice of translations (the plane groups; the frieze and space
     /// groups in turn), per coordinate in the lattice basis, modulo the lattice. Bound 1/2,
-    /// derived: two points modulo the lattice are at most 1/2 apart per coordinate, the largest
-    /// distance the metric measures.
-    Points = 0.5, "points";
+    /// derived:
+    Points = 0.5, "points",
+        "two points modulo the lattice are at most 1/2 apart per coordinate, the largest distance \
+         the metric measures";
     /// The metric tensor of a cell, per entry of `RᵀR − 1` for `R = B·W·B⁻¹`. Bound 1, a
-    /// convention of the crate (`docs/conventions.md`, "Tolerances"): a diagonal entry is
-    /// |R·eᵢ|² − 1 for a Cartesian unit vector eᵢ, above −1, so that a tolerance of 1 or more
-    /// would take every shortening along an axis for a kept metric.
-    Metric = 1.0, "metric tensors";
-    /// The index symmetry of a tensor, per component, relative to its largest component. Bound 1,
-    /// a convention of the crate (`docs/conventions.md`, "Tolerances"): the largest component
-    /// against a partner of zero deviates by 1, so that a tolerance below 1 refuses the largest
-    /// component without its partner; above it, up to 2, a tolerance would tell apart only a
-    /// component and a signed partner of the opposite sign.
-    IndexSymmetry = 1.0, "index symmetries of tensors";
-}
-
-/// Why a tolerance of the kind named `kind` ([`ToleranceKind::NAME`]) stays below its bound, in
-/// words for the text of [`Error::InvalidTolerance`]; none for a name of no kind.
-pub(crate) fn reason_of_bound(kind: &str) -> Option<&'static str> {
-    [
-        (
-            Operations::NAME,
-            "half the least distance per entry of two operations of a crystallographic or \
-             icosahedral group, so that a matrix lies within a smaller tolerance of at most one \
-             of them",
-        ),
-        (
-            Directions::NAME,
-            "a unit vector lies within 1 of every symmetry element",
-        ),
-        (
-            Points::NAME,
-            "two points modulo the lattice lie at most 1/2 apart per coordinate",
-        ),
-        (
-            Metric::NAME,
-            "a tolerance of 1 or more would take every shortening along an axis for a kept metric",
-        ),
-        (
-            IndexSymmetry::NAME,
-            "the largest component deviates by 1 from a partner of zero, which a smaller \
-             tolerance refuses",
-        ),
-    ]
-    .into_iter()
-    .find_map(|(name, reason)| (name == kind).then_some(reason))
+    /// convention of the crate (`docs/conventions.md`, "Tolerances"):
+    Metric = 1.0, "metric tensors",
+        "a diagonal entry is |R·eᵢ|² − 1 for a Cartesian unit vector eᵢ, above −1, so that a \
+         tolerance of 1 or more would take every shortening along an axis for a kept metric";
+    /// The index symmetry of a tensor, per component, relative to its largest component; a
+    /// tolerance above 1, up to 2, would tell apart only a component and a signed partner of the
+    /// opposite sign. Bound 1, a convention of the crate (`docs/conventions.md`, "Tolerances"):
+    IndexSymmetry = 1.0, "index symmetries of tensors",
+        "the largest component against a partner of zero deviates by 1, so that a tolerance below \
+         1 refuses the largest component without its partner";
 }
 
 /// A validated tolerance for objects of kind `K`.
@@ -169,6 +152,38 @@ impl<K: ToleranceKind> TryFrom<f64> for Tolerance<K> {
 #[allow(clippy::float_cmp)] // the values are given exactly
 mod tests {
     use super::*;
+
+    /// The reason of each bound gives the bound as a value; this ties the value written in the
+    /// reason to the bound.
+    #[test]
+    fn the_reason_of_each_bound_writes_its_value() {
+        let operations = std::f64::consts::SQRT_2 / 3.0 / 2.0;
+        for (name, bound, written, value) in [
+            (
+                Operations::NAME,
+                Operations::BOUND,
+                "at least √2/3 in",
+                operations,
+            ),
+            (Directions::NAME, Directions::BOUND, "within 1 of", 1.0),
+            (Points::NAME, Points::BOUND, "at most 1/2 apart", 0.5),
+            (Metric::NAME, Metric::BOUND, "a tolerance of 1 or more", 1.0),
+            (
+                IndexSymmetry::NAME,
+                IndexSymmetry::BOUND,
+                "a tolerance below 1 ",
+                1.0,
+            ),
+        ] {
+            let reason = reason_of_bound(name).expect("every kind has the reason of its bound");
+            assert!(reason.contains(written), "{name}: {reason}");
+            assert!(
+                (bound - value).abs() <= f64::EPSILON * bound,
+                "{name}: {bound}"
+            );
+        }
+        assert_eq!(reason_of_bound("angles"), None);
+    }
 
     #[test]
     fn a_tolerance_is_finite_above_zero_and_below_the_bound_of_its_kind() {
