@@ -1,6 +1,7 @@
 /target
 # The build outputs of the bindings and their tools.
 /crates/symcrys-wasm/pkg/
+/crates/symcrys-wasm/dist/
 /crates/symcrys-wasm/*.tgz
 node_modules/
 __pycache__/

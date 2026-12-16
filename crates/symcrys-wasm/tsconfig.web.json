@@ -1,0 +1,10 @@
+// The modules of the package but the entry for Node, checked without the types of Node, so that
+// they use nothing that a browser lacks. Emits nothing: `tsconfig.json` builds them.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": [],
+    "noEmit": true
+  },
+  "include": ["ts/index.ts", "ts/symcrys.ts"]
+}

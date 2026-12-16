@@ -1,12 +1,25 @@
+// The build of the layer in TypeScript: `ts/` compiled to `dist/` with its declarations, typed
+// against the declarations that wasm-bindgen generates in `pkg/` (scripts/build.sh). The types of
+// Node serve the entry for Node; `tsconfig.web.json` checks the other modules without them.
 {
   "compilerOptions": {
     "strict": true,
-    "noEmit": true,
     "module": "nodenext",
     "moduleResolution": "nodenext",
     "target": "es2022",
-    "types": [],
-    "skipLibCheck": false
+    "lib": ["es2022", "dom"],
+    "types": ["node"],
+    "skipLibCheck": false,
+    "rootDir": "ts",
+    "outDir": "dist",
+    "declaration": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitOverride": true,
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true
   },
-  "include": ["js/*.d.ts", "tests/*.ts"]
+  "include": ["ts/*.ts"]
 }

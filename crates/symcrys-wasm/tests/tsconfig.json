@@ -1,0 +1,15 @@
+// A caller of the package: the declarations as `import 'symcrys'` reads them, checked under
+// `strict` without the types of Node or of the DOM.
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "target": "es2022",
+    "lib": ["es2022"],
+    "types": [],
+    "skipLibCheck": false
+  },
+  "include": ["*.ts"]
+}

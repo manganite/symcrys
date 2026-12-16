@@ -1,7 +1,7 @@
 //! The native module of the npm package `symcrys`, built with wasm-bindgen.
 //!
 //! It converts at the boundary and computes nothing of its own (GUIDE.md §5, "Bindings"); the
-//! modules in `js/` initialise it and are the API of the package.
+//! modules in TypeScript (`ts/`, compiled to `dist/`) initialise it and are the API of the package.
 
 use wasm_bindgen::prelude::wasm_bindgen;
 
