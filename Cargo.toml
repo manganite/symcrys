@@ -38,6 +38,7 @@ exclude = [
   "references/",
   "tests/",
   ".github/",
+  "crates/",
   "AGENTS.md",
   "CLAUDE.md",
   "GUIDE.md",
