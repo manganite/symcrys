@@ -894,7 +894,13 @@ where
     s.wyckoff_distances(Vector::new(q))
         .unwrap()
         .into_iter()
-        .map(|d| (d.position.site_symmetry().to_string(), d.distance, d.point))
+        .map(|d| {
+            (
+                d.position.site_symmetry_symbol().to_string(),
+                d.distance,
+                d.point,
+            )
+        })
         .collect()
 }
 

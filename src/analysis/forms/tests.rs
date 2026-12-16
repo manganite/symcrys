@@ -48,7 +48,7 @@ where
             assert!(of().next().is_some_and(CrystalForm::is_basic), "{s:?}");
             for f in of() {
                 assert_eq!(Kind::faces(f.form_type()), f.multiplicity(), "{s:?}");
-                assert_eq!(f.site_symmetry(), p.site_symmetry(), "{s:?}");
+                assert_eq!(f.site_symmetry_symbol(), p.site_symmetry_symbol(), "{s:?}");
             }
         }
         let letters: Vec<char> = forms.iter().map(CrystalForm::letter).collect();

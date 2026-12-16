@@ -608,11 +608,14 @@ fn the_wyckoff_positions_of_the_magnetic_point_groups_are_written_with_their_own
                         "letter",
                         "moments",
                         "multiplicity",
-                        "site_symmetry",
-                        "site_symmetry_operations"
+                        "site_symmetry_operations",
+                        "site_symmetry_symbol"
                     ]
                 );
-                assert_eq!(json["site_symmetry"], json!(position.site_symmetry()));
+                assert_eq!(
+                    json["site_symmetry_symbol"],
+                    json!(position.site_symmetry_symbol())
+                );
                 assert_eq!(
                     json["site_symmetry_operations"],
                     json!(position.site_symmetry_operations())
