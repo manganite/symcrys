@@ -348,12 +348,12 @@ impl<const N: usize> Lattice<N> {
     ///
     /// [`Error::NotFinite`] for a coefficient in floating point that is not finite;
     /// [`Error::ZeroVector`] for a zero vector.
-    pub fn angle_between_planes<H1: ReciprocalVector<N>, H2: ReciprocalVector<N>>(
+    pub fn angle_between_faces<H1: ReciprocalVector<N>, H2: ReciprocalVector<N>>(
         &self,
         h1: H1,
         h2: H2,
     ) -> Result<f64> {
-        crate::error::named("Lattice::angle_between_planes", || {
+        crate::error::named("Lattice::angle_between_faces", || {
             Ok(angle(&self.face_normal(h1)?, &self.face_normal(h2)?))
         })
     }
@@ -620,7 +620,7 @@ mod tests {
                 < 1e-12
         );
         assert!(
-            (h.angle_between_planes(Hkl([1, 0, 0]), Hkl([0, 1, 0]))
+            (h.angle_between_faces(Hkl([1, 0, 0]), Hkl([0, 1, 0]))
                 .unwrap()
                 - 60.0)
                 .abs()
@@ -661,7 +661,7 @@ mod tests {
             Ok(0.0)
         );
         assert_eq!(
-            h.angle_between_planes(Hkl([0, 0, 1]), Vector::new([r(1, 2), r(1, 2), r(0, 1)])),
+            h.angle_between_faces(Hkl([0, 0, 1]), Vector::new([r(1, 2), r(1, 2), r(0, 1)])),
             Ok(90.0)
         );
         assert!(matches!(
@@ -761,7 +761,7 @@ mod tests {
                     // atan(δ√2) to rounding.
                     let expected = (2.0_f64.sqrt() * delta).to_degrees();
                     let angle = l
-                        .angle_between_planes(Hkl([1, 0, 0]), Hkl([0, 1, 0]))
+                        .angle_between_faces(Hkl([1, 0, 0]), Hkl([0, 1, 0]))
                         .unwrap();
                     assert!(
                         ((angle - expected) / expected).abs() < relative,

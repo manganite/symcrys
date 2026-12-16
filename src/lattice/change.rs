@@ -646,8 +646,9 @@ mod tests {
             c.face(Vector::new([1.0, 1.0, 0.0])).unwrap(),
             Vector::new([1.0, 3.0, 0.0])
         );
-        // Indices give the exact vectors of their integers: Q[010] = [−1/2, 1/2, 0], a direction of
-        // the old lattice that is none of the new; (110)P = (130).
+        // Indices give the exact vectors of their integers: Q[010] = [−1/2, 1/2, 0], since
+        // b = (−a′ + b′)/2, a lattice vector whose coefficients in the centred cell are fractions;
+        // (110)P = (130).
         assert_eq!(
             c.direction(Uvw([1, 0, 0])),
             Ok(Vector::new([Rational::ONE, z(), z()]))

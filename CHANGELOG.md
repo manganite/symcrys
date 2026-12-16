@@ -34,16 +34,4 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   as a regression test; deliberate differences are listed in `tests/pins/DEVIATIONS.md`. Rust
   1.88 or later.
 
-### Changed
-
-- Directions and faces are passed as the rest of the API passes them. `Lattice::direction` and
-  `Lattice::angle_between_directions` take a lattice direction `Uvw` or a vector, exact or in
-  floating point (the new sealed trait `DirectVector`); `Lattice::face_normal` and
-  `Lattice::angle_between_planes` take a face `Hkl` or such a vector (`ReciprocalVector`), in
-  place of `[f64; N]`. `SymOp::direction` takes and returns a `Uvw`, `SymOp::face` a `Hkl`, in
-  place of `Vector<i64, N>`. `CoordinateChange::direction` takes a `DirectVector`, and
-  `CoordinateChange::plane` is renamed `CoordinateChange::face` and takes a `ReciprocalVector`;
-  for a `Uvw` or a `Hkl` they return the exact rational coefficients in the new basis, fractions
-  in general, neither scaled nor rounded. No computed result changes.
-
 [Unreleased]: https://github.com/manganite/symcrys_rust/commits/main

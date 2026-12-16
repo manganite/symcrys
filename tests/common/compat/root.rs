@@ -119,7 +119,7 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
             )?))
         }),
         "angleBetweenPlanes" => lattice(a(0)).and_then(|l| {
-            Ok(json!(l.angle_between_planes(
+            Ok(json!(l.angle_between_faces(
                 Vector::new(numbers(a(1))?),
                 Vector::new(numbers(a(2))?)
             )?))

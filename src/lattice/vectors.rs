@@ -56,7 +56,7 @@ pub trait DirectVector<const N: usize>:
 /// lattice (in the plane a*, b*; on the line a*): the Miller indices of a face [`Hkl`], or a
 /// vector, exact ([`Vector<Rational, N>`]) or in floating point ([`Vector<f64, N>`]). The argument
 /// of [`Lattice::face_normal`](super::Lattice::face_normal),
-/// [`Lattice::angle_between_planes`](super::Lattice::angle_between_planes) and
+/// [`Lattice::angle_between_faces`](super::Lattice::angle_between_faces) and
 /// [`CoordinateChange::face`](super::CoordinateChange::face).
 ///
 /// The trait is sealed: the kinds are those of the crate.
@@ -69,27 +69,25 @@ pub trait ReciprocalVector<const N: usize>:
     type Number: Real;
 }
 
-/// m·v of integer indices v, exactly: in rationals, and where a value on the way does not fit
-/// (an index `i64::MIN` included), again in fractions of integers of any length.
+/// m·v of integer indices v, exactly: as the rational vector of the indices, whose image is
+/// computed again in fractions of integers of any length where a value on the way does not fit
+/// ([`Matrix::checked_apply`]); and where an index has no rational (`i64::MIN`, of magnitude
+/// 2⁶³), in fractions of integers of any length from the start.
 fn image_of_indices<const N: usize>(
     m: &Matrix<Rational, N>,
     v: [i64; N],
     operation: &'static str,
 ) -> Result<Vector<Rational, N>> {
-    exact::exactly(
-        || {
-            let mut x = [Rational::ZERO; N];
-            for (o, &c) in x.iter_mut().zip(&v) {
-                *o = Rational::integer(c)?;
-            }
-            m.checked_apply(&Vector::new(x))
-        },
-        || {
-            let x = v.map(|c| BigFraction::integer(&BigInt::from_i64(c)));
-            let image = exact::image(&exact::rows(m.rows()), &x);
-            exact::to_rationals(&image, operation).map(Vector::new)
-        },
-    )
+    if v.contains(&i64::MIN) {
+        let x = v.map(|c| BigFraction::integer(&BigInt::from_i64(c)));
+        let image = exact::image(&exact::rows(m.rows()), &x);
+        return exact::to_rationals(&image, operation).map(Vector::new);
+    }
+    let mut x = [Rational::ZERO; N];
+    for (o, &c) in x.iter_mut().zip(&v) {
+        *o = Rational::integer(c)?;
+    }
+    m.checked_apply(&Vector::new(x))
 }
 
 /// The `f64` of an index, correctly rounded: exact below 2⁵³ in magnitude.

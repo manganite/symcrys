@@ -101,7 +101,7 @@ mod plain {
         angle(apply(a, u), apply(a, v))
     }
 
-    pub fn angle_between_planes(a: &[[f64; 3]; 3], h: [f64; 3], k: [f64; 3]) -> f64 {
+    pub fn angle_between_faces(a: &[[f64; 3]; 3], h: [f64; 3], k: [f64; 3]) -> f64 {
         let r = reciprocal(a);
         angle(apply(&r, h), apply(&r, k))
     }
@@ -198,8 +198,8 @@ proptest! {
         prop_assert!(close_matrix(&r, &plain_r, r_size, 1e-12), "{r:?} against {plain_r:?}");
         let angle = lattice.angle_between_directions(Vector::new(u), Vector::new(v)).unwrap();
         prop_assert!((angle - plain::angle_between_directions(&basis, u, v)).abs() <= LIBRARY_DEGREES);
-        let angle = lattice.angle_between_planes(Vector::new(u), Vector::new(v)).unwrap();
-        prop_assert!((angle - plain::angle_between_planes(&basis, u, v)).abs() <= LIBRARY_DEGREES);
+        let angle = lattice.angle_between_faces(Vector::new(u), Vector::new(v)).unwrap();
+        prop_assert!((angle - plain::angle_between_faces(&basis, u, v)).abs() <= LIBRARY_DEGREES);
         let n = lattice.face_normal(Vector::new(u)).unwrap();
         let plain_n = plain::face_normal(&basis, u);
         prop_assert!(n.components().iter().zip(plain_n).all(|(x, y)| (x - y).abs() <= 1e-12), "{n:?} against {plain_n:?}");
@@ -250,7 +250,7 @@ proptest! {
         prop_assert_eq!(qs.a, q.a * s);
         let (u, v) = (Vector::new(u), Vector::new(v));
         prop_assert_eq!(lattice.angle_between_directions(u, v), scaled.angle_between_directions(u, v));
-        prop_assert_eq!(lattice.angle_between_planes(u, v), scaled.angle_between_planes(u, v));
+        prop_assert_eq!(lattice.angle_between_faces(u, v), scaled.angle_between_faces(u, v));
         prop_assert_eq!(lattice.face_normal(u), scaled.face_normal(u));
         if let (Ok(g), Ok(gs)) = (lattice.metric(), scaled.metric()) {
             let expected = g.map(|x| x * s * s);
