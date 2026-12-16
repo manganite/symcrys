@@ -475,19 +475,19 @@ frieze_groups::FriezeGroup::patterson_symmetry
 frieze_groups::FriezeGroup::setting
 frieze_groups::FriezeGroup::setting_with
 frieze_groups::FriezeGroup::settings
-impl From<BlackWhitePointGroup> for magnetic_point_groups::MagneticPointGroup
-impl From<CrystalClass> for magnetic_point_groups::MagneticPointGroup
 impl From<TensorSpec> for MagneticTensorSpec
+impl From<crystal_classes::CrystalClass> for magnetic_point_groups::MagneticPointGroup
 impl From<i16> for Rational
 impl From<i32> for Rational
 impl From<i8> for Rational
+impl From<magnetic_point_groups::BlackWhitePointGroup> for magnetic_point_groups::MagneticPointGroup
 impl From<u16> for Rational
 impl From<u32> for Rational
 impl From<u8> for Rational
 impl Neg for Rational
-impl TryFrom<CellParameters> for Lattice
-impl TryFrom<PlaneCellParameters> for Lattice
+impl TryFrom<crystal_classes::CellParameters> for Lattice
 impl TryFrom<i64> for Rational
+impl TryFrom<plane_point_groups::PlaneCellParameters> for Lattice
 impl TryFrom<u8> for crystal_classes::CellChoice
 line_groups::LineGroup
 line_groups::LineGroup::default_setting

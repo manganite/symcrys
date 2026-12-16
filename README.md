@@ -44,7 +44,8 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --docu
                                            # doc: public and private items
 cargo package --locked -p symcrys          # package: the published crate builds alone
                                            #   (add --allow-dirty on uncommitted changes)
-cargo +<nightly> rustdoc -p symcrys --lib --all-features --locked -- -Z unstable-options --output-format json
+cargo +<nightly> rustdoc -p symcrys --lib --all-features --locked -- -Z unstable-options \
+  --output-format json --document-hidden-items
 cargo test --test api_mapping_audit -- --ignored  # mapping: the public API, read from the JSON of
                                            #   rustdoc, against crates/MAPPING.md
 cargo +<rust-version> test --workspace --all-features --locked       # msrv
@@ -56,7 +57,9 @@ cargo bench                                # timings of the heavy calls (benches
 
 The gate `mapping` reads the JSON output of rustdoc, which only a nightly toolchain writes, in the
 version of its format that the test reads: `<nightly>` is the toolchain pinned in
-`tests/api_mapping_audit.rs` and in the job `gates` of `.github/workflows/ci.yml`.
+`tests/api_mapping_audit.rs` (`TOOLCHAIN`) and in the job `gates` of `.github/workflows/ci.yml`
+(`RUSTDOC_NIGHTLY`). The test reads the JSON from the target directory of Cargo
+(`CARGO_TARGET_DIR`, or `target`), or from the path in `SYMCRYS_RUSTDOC_JSON`.
 
 The gates `wasm` and `python` build and test the bindings, each from the root of the checkout. The
 npm package, `wasm`, needs the Rust target `wasm32-unknown-unknown`, Node, and the wasm-bindgen CLI

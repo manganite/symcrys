@@ -9,6 +9,7 @@ the column Python ("Reading a counterpart").
 from __future__ import annotations
 
 import importlib
+import inspect
 import re
 import types
 import typing
@@ -31,7 +32,6 @@ class Row:
     rust: str
     cell: str
     marked: bool
-
 
 
 class Unreadable(Exception):
@@ -109,7 +109,7 @@ def read_cell(cell: str) -> list[Spec]:
         return [("member", m.group(1), m.group(2))]
     if m := re.match(r"([A-Z]\w*)\(", text):
         return [("top", m.group(1))]
-    if m := re.match(r"(?:static )?(\w+)(?=\(|<|: |$)", text):
+    if m := re.match(r"(?:static )?(\w+)(?=\(|<|: )", text):
         return [("member", "", m.group(1))]
     raise Unreadable(cell)
 
@@ -147,9 +147,12 @@ class Package:
 
     @staticmethod
     def module(name: str) -> types.ModuleType | None:
+        """The module `name`, `None` where the package has no such module."""
         try:
             return importlib.import_module(name)
-        except ModuleNotFoundError:
+        except ModuleNotFoundError as e:
+            if e.name != name:
+                raise
             return None
 
     def top(self, name: str, row: Row) -> object | None:
@@ -182,7 +185,7 @@ class Package:
         if hasattr(owner, name):
             return True
         return isinstance(owner, type) and any(
-            name in vars(c).get("__annotations__", {}) for c in owner.__mro__
+            name in inspect.get_annotations(c) for c in owner.__mro__
         )
 
     def exists(self, row: Row) -> bool:
@@ -220,6 +223,8 @@ def test_every_row_to_bind_is_bound_or_listed_as_missing() -> None:
         except Unreadable as e:
             errors.append(f"`{row.rust}`: the cell is not read by the rule of the mapping: {e}")
     listed = MISSING.read_text(encoding="utf-8").splitlines()
+    if "" in listed:
+        errors.append("tests/missing.txt has no blank lines")
     if listed != sorted(set(listed)):
         errors.append("tests/missing.txt is sorted and holds each path once")
     for path in sorted(set(listed) - missing):

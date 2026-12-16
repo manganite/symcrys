@@ -5,26 +5,30 @@
 //!
 //! **The inventory** of the public API is read from the JSON output of rustdoc, an unstable format
 //! that only a nightly toolchain writes. The toolchain is pinned, and so is the version of the
-//! format that this test reads ([`FORMAT_VERSION`]); a new pin changes both deliberately. The test
-//! that needs the JSON is ignored by default, so that the gate `test` runs on stable Rust; CI runs
-//! it in a step of its own:
+//! format that this test reads ([`FORMAT_VERSION`]); a new pin changes both deliberately, here
+//! ([`TOOLCHAIN`]) and in the job `gates` of `.github/workflows/ci.yml` (`RUSTDOC_NIGHTLY`). The
+//! test that needs the JSON is ignored by default, so that the gate `test` runs on stable Rust; CI
+//! runs it in the step `mapping`:
 //!
 //! ```text
-//! cargo +nightly-2026-12-15 rustdoc -p symcrys --lib --all-features -- -Z unstable-options --output-format json
+//! cargo +nightly-2026-12-15 rustdoc -p symcrys --lib --all-features -- -Z unstable-options --output-format json --document-hidden-items
 //! cargo test --test api_mapping_audit -- --ignored
 //! ```
 //!
-//! The JSON is read from `target/doc/symcrys.json`, or from the path in the environment variable
-//! `SYMCRYS_RUSTDOC_JSON`.
+//! Hidden items are documented, so that a public item marked `#[doc(hidden)]` needs its row as
+//! well. The JSON is read from the path in the environment variable `SYMCRYS_RUSTDOC_JSON`, else
+//! from `doc/symcrys.json` in the target directory of Cargo (`CARGO_TARGET_DIR`, relative to the
+//! root of the workspace, or `target`).
 //!
 //! **The items that get rows**, as the head of the mapping lists them: every module, struct, enum,
-//! trait, type alias, constant and every other item of a public module, by the path under which
-//! it is public; every inherent method and associated constant of a public type, one row per
+//! trait, type alias, constant, free function and every other item of a public module, by the
+//! path under which it is public; every inherent method and associated constant of a public type, one row per
 //! name, whatever the number of impl blocks (the methods of `Setting` that exist for some
 //! families only); every public field, a tuple field by its index; every item of a public trait;
 //! every variant of an enum one of whose variants carries data, and every variant of `Error`;
-//! every `From` and `TryFrom` impl, written `impl From<A> for B` with `B` by its public path where
-//! it is a type of the crate and `A` by its name without generic arguments; and every `Neg` impl.
+//! every `From` and `TryFrom` impl, written `impl From<A> for B` with `A` and `B` by their public
+//! paths without generic arguments where they are types of the crate, and as Rust writes them
+//! otherwise (a primitive, a generic parameter, an array); and every `Neg` impl.
 //! A type whose row has a mark (`**Excluded:**`, `**Folded:**`, `**Native:**`, `**Array:**`) that
 //! applies to both bindings covers its members, fields, items and its `Neg` impl: they have no
 //! rows. A mark applies to both bindings unless the note names one of them right after it
@@ -43,8 +47,12 @@ use serde_json::Value;
 /// toolchain (`nightly-2026-12-15`).
 const FORMAT_VERSION: u64 = 61;
 
-/// The pinned toolchain that writes the JSON.
+/// The pinned toolchain that writes the JSON; CI pins it as `RUSTDOC_NIGHTLY` of the job `gates`.
 const TOOLCHAIN: &str = "nightly-2026-12-15";
+
+/// Where the pin lives, for the messages of the test.
+const PIN: &str = "the constant TOOLCHAIN of tests/api_mapping_audit.rs and RUSTDOC_NIGHTLY of \
+                   the job gates in .github/workflows/ci.yml";
 
 /// The header of the tables of the mapping.
 const HEADER: [&str; 4] = ["Rust", "Python", "TypeScript", "Note"];
@@ -199,14 +207,18 @@ fn id_of(value: &Value) -> String {
 impl Rustdoc {
     fn load() -> Self {
         let path = std::env::var_os("SYMCRYS_RUSTDOC_JSON").map_or_else(
-            || workspace().join("target/doc/symcrys.json"),
+            || {
+                let target = std::env::var_os("CARGO_TARGET_DIR")
+                    .map_or_else(|| PathBuf::from("target"), PathBuf::from);
+                workspace().join(target).join("doc/symcrys.json")
+            },
             PathBuf::from,
         );
         let text = fs::read_to_string(&path).unwrap_or_else(|e| {
             panic!(
                 "{}: {e}; write it with `cargo +{TOOLCHAIN} rustdoc -p symcrys --lib \
-                 --all-features -- -Z unstable-options --output-format json`, or name it in \
-                 SYMCRYS_RUSTDOC_JSON",
+                 --all-features -- -Z unstable-options --output-format json \
+                 --document-hidden-items` (the pin: {PIN}), or name it in SYMCRYS_RUSTDOC_JSON",
                 path.display()
             )
         });
@@ -217,7 +229,7 @@ impl Rustdoc {
             Some(FORMAT_VERSION),
             "{} is of the format {version:?} of the JSON of rustdoc; this test reads the format \
              {FORMAT_VERSION}, which `{TOOLCHAIN}` writes. Write it with that toolchain, or pin \
-             a new one here, in CI, README.md and CLAUDE.md and check what the new format changes",
+             a new one ({PIN}, and CLAUDE.md) and check what the new format changes",
             path.display()
         );
         let Value::Object(index) = json["index"].clone() else {
@@ -394,8 +406,8 @@ impl Inventory {
         }
     }
 
-    /// A type as the row of a conversion writes it: a type of the crate by its name, without
-    /// generic arguments; a primitive, a generic parameter or an array as Rust writes it.
+    /// A type as the row of a conversion writes it: a type of the crate by its public path,
+    /// without generic arguments; a primitive, a generic parameter or an array as Rust writes it.
     fn written(&self, ty: &Value) -> String {
         let (kind, data) = ty
             .as_object()
@@ -408,13 +420,13 @@ impl Inventory {
                 self.written(&data["type"]),
                 data["len"].as_str().expect("the length of an array")
             ),
-            "resolved_path" => {
-                let path = self.types.get(&id_of(&data["id"])).map_or_else(
-                    || data["path"].as_str().expect("a path").to_string(),
-                    Clone::clone,
-                );
-                path.rsplit("::").next().expect("a name").to_string()
-            }
+            "resolved_path" => self.types.get(&id_of(&data["id"])).map_or_else(
+                || {
+                    let path = data["path"].as_str().expect("a path");
+                    path.rsplit("::").next().expect("a name").to_string()
+                },
+                Clone::clone,
+            ),
             other => {
                 panic!("a conversion of a type of the kind {other}, which this test does not write")
             }

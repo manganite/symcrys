@@ -89,7 +89,7 @@ function readCell(cell) {
   if ((m = /^(\w+)\.(\w+)(?=[(:\s]|$)/.exec(text))) {
     return [{ kind: 'member', owner: m[1], name: m[2], isStatic: true, isMethod: false }];
   }
-  if ((m = /^(static )?(?:readonly )?(\w+)(\(|<|\??: |$)/.exec(text))) {
+  if ((m = /^(static )?(?:readonly )?(\w+)(\(|<|\??: )/.exec(text))) {
     return [
       { kind: 'member', owner: undefined, name: m[2], isStatic: m[1] !== undefined, isMethod: m[3] === '(' || m[3] === '<' },
     ];
@@ -178,14 +178,14 @@ class Package {
       if (isMethod && !(name in value.prototype)) return false;
       return checker.getPropertyOfType(checker.getDeclaredTypeOfSymbol(symbol), name) !== undefined;
     }
-    // A type only: an interface, or a union of classes whose members each of them has.
+    // A type only: a union of exported classes (a sealed trait), each of which has the member, or
+    // any other type, whose declaration has it.
     const type = checker.getDeclaredTypeOfSymbol(symbol);
-    const classes = type.isUnion() ? type.types : [type];
-    if (isStatic || isMethod) {
-      return classes.every((t) => {
-        const name_ = t.getSymbol()?.getName();
-        return name_ !== undefined && this.symbols.get(name_) !== undefined && this.hasMember(name_, name, isStatic, isMethod);
-      });
+    const classes = type.isUnion()
+      ? type.types.map((t) => t.getSymbol()).filter((s) => s !== undefined && (s.flags & ts.SymbolFlags.Class) !== 0)
+      : [];
+    if (type.isUnion() && classes.length === type.types.length) {
+      return classes.every((c) => this.symbols.get(c.getName()) === c && this.hasMember(c.getName(), name, isStatic, isMethod));
     }
     return checker.getPropertyOfType(type, name) !== undefined;
   }
@@ -247,7 +247,9 @@ test('every row to bind is bound or listed as missing', async () => {
       errors.push(`\`${row.rust}\`: the cell is not read by the rule of the mapping: ${e.message}`);
     }
   }
-  const listed = (await readFile(MISSING, 'utf8')).split('\n').filter((line) => line !== '');
+  const text = await readFile(MISSING, 'utf8');
+  const listed = text === '' ? [] : text.replace(/\n$/, '').split('\n');
+  if (listed.includes('')) errors.push('tests/missing.txt has no blank lines');
   const sorted = [...new Set(listed)].sort();
   if (listed.join('\n') !== sorted.join('\n')) errors.push('tests/missing.txt is sorted and holds each path once');
   for (const path of sorted.filter((p) => !missing.has(p))) {

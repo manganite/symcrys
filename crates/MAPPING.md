@@ -17,19 +17,22 @@ changes.
 Each section below holds one table with four columns:
 
 - **Rust**: the item by its one public path, relative to the crate root, in backticks. There is a
-  row for every module, struct, enum, trait, type alias and constant; for every inherent method
-  (one row per name, whatever the number of impl blocks) and associated constant; for every public
-  field (a tuple field by its index, `Hkl::0`); for every item of a public trait; for every variant
-  of an enum whose variants carry data, and every variant of `Error`; for every `From` and
-  `TryFrom` impl of a public type, written `impl From<A> for B` with the path of `B` (with the
-  path of `A` where `B` is no type of the crate, `impl From<Matrix> for [[T; N]; N]`), primitive
-  sources included; and for every `Neg` impl of a type whose members have rows. The variants of
-  an enum without data have no rows: they are the members of its counterpart by rule E or K. The
-  other standard traits have no rows: the note of the row of a type lists them after `Traits:`
-  (`Display`, `FromStr`, `Error`, `Eq` or `PartialEq`, `Hash`, `Ord`, `Default`, `Neg`), and they
-  map by the table of rule T. `Debug`, `Clone`, `Copy` and the impls of the optional feature
-  `serde` have no counterpart: the values of the bindings are immutable, their `repr` lists their
-  fields, and the forms of `serde` are no API of a binding.
+  row for every module, struct, enum, trait, type alias, constant and free function,
+  `#[doc(hidden)]` ones included; for every inherent method (one row per name, whatever the number
+  of impl blocks) and associated constant; for every public field (a tuple field by its index,
+  `Hkl::0`); for every item of a public trait; for every variant of an enum whose variants carry
+  data, and every variant of `Error`; for every `From` and `TryFrom` impl of a public type, written
+  `impl From<A> for B` with `A` and `B` by their public paths without generic arguments where they
+  are types of the crate, and as Rust writes them otherwise
+  (`impl TryFrom<crystal_classes::CellParameters> for Lattice`,
+  `impl From<Matrix> for [[T; N]; N]`), primitive sources included; and for every `Neg` impl of a
+  type whose members have rows. The variants of an enum without data have no rows: they are the
+  members of its counterpart by rule E or K. The other standard traits have no rows: the note of
+  the row of a type lists them after `Traits:` (`Display`, `FromStr`, `Error`, `Eq` or
+  `PartialEq`, `Hash`, `Ord`, `Default`, `Neg`), and they map by the table of rule T. `Debug`,
+  `Clone`, `Copy` and the impls of the optional feature `serde` have no counterpart: the values of
+  the bindings are immutable, their `repr` lists their fields, and the forms of `serde` are no API
+  of a binding.
 - **Python** and **TypeScript**: the name and shape of the counterpart in the notation of the
   stubs (for Python 3.10, `Generic[K]`) and of the declarations, a method without its receiver
   unless the receiver is typed (`self: Setting[AffineGroupKey]`, `this: Setting<…>`,
@@ -587,8 +590,8 @@ the note of each row names the families, found by compiling every method for eve
 | `Lattice::angle_between_directions` | `angle_between_directions(u: DirectVector, v: DirectVector) -> float` | `angleBetweenDirections(u: DirectVector, v: DirectVector): number` | Each argument of its own kind, as in the crate. |
 | `Lattice::angle_between_faces` | `angle_between_faces(h1: ReciprocalVector, h2: ReciprocalVector) -> float` | `angleBetweenFaces(h1: ReciprocalVector, h2: ReciprocalVector): number` | As `angle_between_directions`. |
 | `Lattice::parameters` | `parameters() -> CellParameters \| PlaneCellParameters` | `parameters(): CellParameters \| PlaneCellParameters` | Of space (`CellParameters`) and the plane (`PlaneCellParameters`); raises `ValueError` (`RangeError`) for N = 1 (decision 17). |
-| `impl TryFrom<CellParameters> for Lattice` | `CellParameters.lattice()` | `CellParameters.lattice()` | The same conversion as `CellParameters::lattice`; no second name (rule C). |
-| `impl TryFrom<PlaneCellParameters> for Lattice` | `PlaneCellParameters.lattice()` | `PlaneCellParameters.lattice()` | The same conversion as `PlaneCellParameters::lattice`; no second name (rule C). |
+| `impl TryFrom<crystal_classes::CellParameters> for Lattice` | `CellParameters.lattice()` | `CellParameters.lattice()` | The same conversion as `CellParameters::lattice`; no second name (rule C). |
+| `impl TryFrom<plane_point_groups::PlaneCellParameters> for Lattice` | `PlaneCellParameters.lattice()` | `PlaneCellParameters.lattice()` | The same conversion as `PlaneCellParameters::lattice`; no second name (rule C). |
 | `CoordinateChange` | `class CoordinateChange` | `class CoordinateChange` | A value of which questions are asked (rule Q). Traits: PartialEq, Default. |
 | `CoordinateChange::new` | `CoordinateChange(linear: FractionArrayLike, shift: FractionArrayLike)` | `new CoordinateChange(linear: Rational[][], shift: Rational[])` |  |
 | `CoordinateChange::from_linear` | `static from_linear(linear: FractionArrayLike) -> CoordinateChange` | `static fromLinear(linear: Rational[][]): CoordinateChange` |  |
@@ -880,8 +883,8 @@ the note of each row names the families, found by compiling every method for eve
 | `magnetic_point_groups::MagneticPointGroup::White` | `static white(crystal_class: CrystalClass) -> MagneticPointGroup` | `static white(crystalClass: CrystalClass): MagneticPointGroup` | With `kind == 'White'` (decision 5). |
 | `magnetic_point_groups::MagneticPointGroup::Grey` | `static grey(crystal_class: CrystalClass) -> MagneticPointGroup` | `static grey(crystalClass: CrystalClass): MagneticPointGroup` | With `kind == 'Grey'` (decision 5). |
 | `magnetic_point_groups::MagneticPointGroup::BlackWhite` | `static black_white(group: BlackWhitePointGroup) -> MagneticPointGroup` | `static blackWhite(group: BlackWhitePointGroup): MagneticPointGroup` | With `kind == 'BlackWhite'` and `black_white() -> BlackWhitePointGroup \| None` (decision 5). |
-| `impl From<CrystalClass> for magnetic_point_groups::MagneticPointGroup` | `MagneticPointGroup.white(crystal_class)` | `MagneticPointGroup.white(crystalClass)` | The white group: the variant constructor is the only name (rule C). |
-| `impl From<BlackWhitePointGroup> for magnetic_point_groups::MagneticPointGroup` | `MagneticPointGroup.black_white(group)` | `MagneticPointGroup.blackWhite(group)` | The variant constructor is the only name (rule C). |
+| `impl From<crystal_classes::CrystalClass> for magnetic_point_groups::MagneticPointGroup` | `MagneticPointGroup.white(crystal_class)` | `MagneticPointGroup.white(crystalClass)` | The white group: the variant constructor is the only name (rule C). |
+| `impl From<magnetic_point_groups::BlackWhitePointGroup> for magnetic_point_groups::MagneticPointGroup` | `MagneticPointGroup.black_white(group)` | `MagneticPointGroup.blackWhite(group)` | The variant constructor is the only name (rule C). |
 
 ## Module `plane_point_groups`
 

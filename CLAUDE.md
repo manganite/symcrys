@@ -174,8 +174,9 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   counterpart, or its exclusion in `crates/MAPPING.md`, with the entry in `CHANGELOG.md`. The
   coverage test holds the crate, the mapping and the bindings to each other (`crates/MAPPING.md`,
   "How to read it"); the rows a binding does not bind yet are listed in its `tests/missing.txt`.
-  Binding an item removes its line; the lists only shrink and are empty at the end of phase 2 of
-  the plan.
+  Binding an item removes its line; a new public item of a type not yet bound is added to the
+  lists in the pull request that adds it. Otherwise the lists only shrink, and they are empty at
+  the end of phase 2 of the plan.
 - **Timings.** A change in the code of a call that a case of `benches/timings.rs` times runs that
   case before and after the change (`cargo bench --bench timings -- --case N`, N its place in the
   list of cases from 0), alternating, until each difference is within the scatter of the runs or
@@ -192,9 +193,10 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   `main`, merged with a merge commit (no squash).
 - **Gates**, run by CI on every pull request for the whole workspace, job `gates` on stable Rust:
   `fmt`, `clippy`, `test`, `test (all features)`, `doc` (public and private items), `package`
-  (the published crate `symcrys`) and `mapping` (the public API of the crate, read from the JSON
-  output of rustdoc of the pinned toolchain `nightly-2026-12-15`, against `crates/MAPPING.md`);
-  job `msrv`: build and test with the `rust-version` of `Cargo.toml`; job `wasm`: the npm package
+  (the published crate `symcrys`) and `mapping` (the public API of the crate against
+  `crates/MAPPING.md`; the step runs on stable but for the JSON output of rustdoc, which the
+  pinned toolchain `nightly-2026-12-15` writes, `RUSTDOC_NIGHTLY` of the job and `TOOLCHAIN` of
+  `tests/api_mapping_audit.rs`); job `msrv`: build and test with the `rust-version` of `Cargo.toml`; job `wasm`: the npm package
   built and tested in Node, from the checkout and as installed from its tarball, its declarations
   compiled by `tsc` under `strict` with a caller of them and compared with the exports of the
   module, and both against `crates/MAPPING.md`; job `python`: the wheel built and installed into
