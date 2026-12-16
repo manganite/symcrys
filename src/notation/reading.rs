@@ -32,6 +32,19 @@ pub(crate) fn compact(text: &str) -> String {
     spell(text, Overbar::Before)
 }
 
+/// Whether `c` is a minus sign `−` (U+2212) or a hyphen `‐`, `‑` (U+2010, U+2011), which
+/// typesetting puts for `-`.
+pub(crate) fn is_minus(c: char) -> bool {
+    matches!(c, '\u{2212}' | '\u{2010}' | '\u{2011}')
+}
+
+/// Whether `c` is an overbar written after the character it marks: a combining overline, a
+/// combining macron or a macron (U+0305, U+0304, U+00AF), as an overbar of print comes out of a PDF
+/// or a word processor.
+pub(crate) fn is_overbar_after(c: char) -> bool {
+    matches!(c, '\u{304}' | '\u{305}' | '\u{af}')
+}
+
 /// Where [`spell`] writes an overbar.
 #[derive(Clone, Copy)]
 enum Overbar {
@@ -96,8 +109,7 @@ fn spell(text: &str, overbar: Overbar) -> String {
         let c = chars[i];
         // An overbar after its digit.
         let after = next_shown[i + 1];
-        if c.is_ascii_digit() && matches!(chars.get(after), Some('\u{304}' | '\u{305}' | '\u{af}'))
-        {
+        if c.is_ascii_digit() && chars.get(after).is_some_and(|&a| is_overbar_after(a)) {
             barred(&mut spelled, c);
             i = after + 1;
             continue;
@@ -110,7 +122,7 @@ fn spell(text: &str, overbar: Overbar) -> String {
         }
         match c {
             '\u{2032}' | '\u{2019}' | '\u{2b9}' | '\u{374}' => spelled.push('\''),
-            '\u{2212}' | '\u{2010}' | '\u{2011}' => spelled.push('-'),
+            c if is_minus(c) => spelled.push('-'),
             c if c.is_whitespace() => {}
             c => match subscript(c) {
                 Some(plain) if reads_as_subscript(spelled.last().copied(), Some(plain)) => {

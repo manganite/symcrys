@@ -18,6 +18,8 @@ use crate::math::exact;
 use crate::math::matrix::assert_small;
 use crate::math::{Matrix, Rational, Real, Vector};
 
+mod text;
+
 mod sealed {
     use crate::error::Result;
     use crate::math::{Matrix, Rational, Vector};
@@ -28,10 +30,8 @@ mod sealed {
         fn compose(self, other: Self) -> Self;
         fn reverses(self) -> bool;
         /// Whether the operations carry a time-reversal part at all.
-        #[cfg_attr(not(feature = "serde"), allow(dead_code))]
         const MAGNETIC: bool;
         /// The part that reverses time or not; `None` where time reversal is not a part.
-        #[cfg_attr(not(feature = "serde"), allow(dead_code))]
         fn from_reverses(reverses: bool) -> Option<Self>;
     }
 
@@ -46,6 +46,9 @@ mod sealed {
         /// `−inverse · self`.
         fn inverse(&self, inverse: &Matrix<i64, N>) -> Result<Self>;
         fn vector(&self) -> Vector<Rational, N>;
+        /// The part of the translation `w`; `None` for a `w` other than zero where the
+        /// operations carry no translation.
+        fn from_vector(w: Vector<Rational, N>) -> Option<Self>;
     }
 }
 
@@ -160,6 +163,9 @@ impl<const N: usize> sealed::TranslationPart<N> for () {
     fn vector(&self) -> Vector<Rational, N> {
         Vector::zero()
     }
+    fn from_vector(w: Vector<Rational, N>) -> Option<Self> {
+        w.is_zero().then_some(())
+    }
 }
 
 impl<const N: usize> TranslationPart<N> for () {}
@@ -178,6 +184,9 @@ impl<const N: usize> sealed::TranslationPart<N> for Vector<Rational, N> {
     fn vector(&self) -> Vector<Rational, N> {
         *self
     }
+    fn from_vector(w: Vector<Rational, N>) -> Option<Self> {
+        Some(w)
+    }
 }
 
 impl<const N: usize> TranslationPart<N> for Vector<Rational, N> {}
@@ -187,6 +196,23 @@ impl<const N: usize> TranslationPart<N> for Vector<Rational, N> {}
 /// point operation and a vector of rationals for an affine one.
 ///
 /// `N` is 1, 2 or 3; another dimension is refused when the program is built.
+///
+/// Its text form is the coordinates of the image of a point, as ITA writes a general position,
+/// and for an operation of a magnetic group after them the image of the magnetic moment
+/// (`docs/conventions.md`, "Text form of operations"):
+///
+/// ```
+/// use symcrys::{AffineOp, Magnetic, PointOp};
+///
+/// let screw: AffineOp<3> = "-x,-y,z+1/2".parse()?;
+/// assert_eq!(screw.to_string(), "-x,-y,z+1/2");
+/// // 2′ along b, as ITA 2016 Table 3.6.3.2 (p. 862) prints it: x̄, y, z̄ [u, v̄, w].
+/// let primed: PointOp<3, Magnetic> = "x̄, y, z̄ [u, v̄, w]".parse()?;
+/// assert!(primed.has_time_reversal());
+/// assert_eq!(primed.to_string(), "-x,y,-z [u,-v,w]");
+/// assert_eq!("-x,y,-z,-1".parse(), Ok(primed));
+/// # Ok::<(), symcrys::Error>(())
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 #[must_use]
 pub struct SymOp<const N: usize, T = NonMagnetic, W = ()> {

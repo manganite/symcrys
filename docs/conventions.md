@@ -184,6 +184,35 @@ qualifier, names the default, and the order of the further settings, are the cra
   indices are coordinates in the reciprocal basis and change as the basis vectors do (ITA
   eq. (1.5.2.2), p. 83).
 
+## Text form of operations
+
+- **Written** as ITA writes a general position: the coordinates of the image Wx + w of the point
+  x, y, z, written as the coordinates of a Wyckoff position are (`-x+y,-x,z+1/3`), in the
+  plane of x, y, on the line of x. An operation of a magnetic group, with time reversal or
+  without, adds after one space the image of the magnetic moment `[u,v,w]` (in the plane `[u,v]`,
+  on the line `[u]`) in brackets, as ITA 2016 Table 3.6.3.2 (p. 862) prints the general positions
+  of a magnetic space group for every operation, primed or not: the moment, an axial time-odd
+  vector, is carried by θ·det(W)·W, θ = −1 for an operation with time reversal (Table 3.6.3.1,
+  p. 861; ITC Vol. D § 1.5.2.4, p. 113), so that the prime shows in the signs of the moment
+  only: `-x,y,-z [u,-v,w]` for 2′ along b, ITA's x̄, y, z̄ [u, v̄, w]. An overbar is written `-`
+  before its term, without spaces inside the coordinates. An operation of a group without time
+  reversal has no moment. The moment of the plane and of the line is the axial vector of
+  "Tensors" in their dimension, a rule of the crate: ITA prints the moments of three dimensions.
+- **Read** in this form, the moment after the coordinates with a space or without, and
+  tolerantly, a pure normalisation of the spelling (`GUIDE.md` §5): white space anywhere but
+  between two digits, which it would join into one number; the minus signs and hyphens of
+  "Symbols" (U+2212, U+2010, U+2011) for `-`; an overbar over a letter, as print writes it and as
+  it comes out of a PDF (`x̄+1/2, ȳ, z [ū, v̄, w]`), with the marks of "Symbols" after the letter
+  (U+0305, U+0304, U+00AF) or a letter with a macron canonically equivalent to them (`ȳ` U+0233,
+  `ū` U+016B), for a minus sign before its term. The time reversal of a magnetic operation is
+  also read as a last entry `+1` or `-1` in place of the moment (`-x,y,-z,-1`), as the Bilbao
+  Crystallographic Server writes operations: a spelling only, which changes no meaning, since the
+  N + 1 entries with a last constant entry are no operation of dimension N + 1 (its linear part
+  would be singular) and an operation of dimension N has N coordinates. A moment must be the image of `[u,v,w]` under det(W)·W or −det(W)·W, and the
+  text of a refusal gives both; an operation of a group without time reversal with a moment or a
+  last entry ±1, an operation of a magnetic group with neither, and a point operation with a
+  translation are refused.
+
 ## Cartesian frame
 
 - **Settings of the catalogue.** ITC Vol. D takes the forms of tensors in an orthonormal frame
