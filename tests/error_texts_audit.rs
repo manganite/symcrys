@@ -23,8 +23,8 @@ use symcrys::plane_point_groups::{
 };
 use symcrys::{
     AffineOp, CellAngle, CellParameter, CoordinateChange, Coordinates, Hkil, Hkl, IndexForm,
-    IntrinsicSymmetry, MagneticTensorProperty, Matrix, NonMagnetic, OperationDescription, PointOp,
-    Rational, Setting, SettingQuery, SymbolicIndices, Tensor, TensorKind, TensorProperty,
+    IntrinsicSymmetry, Magnetic, MagneticTensorProperty, Matrix, NonMagnetic, OperationDescription,
+    PointOp, Rational, Setting, SettingQuery, SymbolicIndices, Tensor, TensorKind, TensorProperty,
     TensorRank, TensorSpec, TimeParity, Uvtw, Uvw, Vector, Voigt, VoigtFactor,
 };
 
@@ -483,6 +483,42 @@ fn the_texts_of_operations_say_what_is_wrong_and_how_to_pass_it() {
             read::<OperationDescription<3>>("5"),
             "\"5\" is not a Seitz symbol of a point operation of dimension 3, such as 1, 1' or \
              m_100",
+        ),
+    ];
+    check(&cases);
+}
+
+#[test]
+fn the_texts_of_operations_read_from_text_say_what_is_read() {
+    let cases = [
+        (
+            read::<PointOp<3>>("x,y"),
+            "\"x,y\" is not an operation: the coordinates, without constant terms, of the image \
+             of the point x, y, z, separated by commas where there are several, such as -x,y,-z",
+        ),
+        (
+            read::<AffineOp<1, Magnetic>>("x"),
+            "\"x\" is not an operation of a magnetic group: the coordinates of the image of the \
+             point x, separated by commas where there are several, then in brackets the image of \
+             the magnetic moment u, such as -x+1/2 [u] or -x+1/2 [-u]; or the coordinates \
+             followed by a last entry +1 or -1 for time reversal, such as -x+1/2,-1",
+        ),
+        (
+            read::<AffineOp<3>>("-x,y,-z [u,-v,w]"),
+            "\"-x,y,-z [u,-v,w]\" is not an operation of a group without time reversal, which \
+             has no magnetic moment and no entry for time reversal: the coordinates alone, such \
+             as -x,y,-z+1/2",
+        ),
+        (
+            read::<PointOp<3>>("x+1/2,y,z"),
+            "\"x+1/2,y,z\" is not a point operation, which has no translation: the coordinates \
+             without constant terms, such as -x,y,-z",
+        ),
+        (
+            read::<PointOp<3, Magnetic>>("-x,y,-z [u,v,w]"),
+            "\"-x,y,-z [u,v,w]\" is not an operation whose magnetic moment, an axial time-odd \
+             vector, is carried by W times its determinant without time reversal and by minus \
+             that with it: after -x,y,-z the moment is [-u,v,-w] or [u,-v,w]",
         ),
     ];
     check(&cases);
