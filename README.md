@@ -61,9 +61,9 @@ cd crates/symcrys-wasm
 npm ci                                     # the tools (TypeScript)
 cargo clippy -p symcrys-wasm --target wasm32-unknown-unknown --all-targets --locked -- -D warnings
 npm run build                              # the module and its glue in pkg/
-npm test                                   # node --test
-npm run typecheck                          # tsc on the declarations
-npm run test:package                       # the packed tarball, installed and imported
+npm test                                   # node --test, the declarations against the exports
+npm run typecheck                          # tsc on the declarations and a caller of them
+npm run test:package                       # tsc and node --test on the packed tarball, installed
 ```
 
 The Python package, `python`, in a virtual environment of Python 3.10 (CI runs the latest Python
@@ -72,12 +72,16 @@ as well):
 ```bash
 cd crates/symcrys-py
 python -m pip install --group dev          # maturin, pytest, mypy (pip 25.1 or later)
+rm -rf ../../target/wheels                 # so that the next line builds the one wheel there
 maturin build --release --locked --out ../../target/wheels
 python -m pip install --force-reinstall ../../target/wheels/symcrys-*.whl
 python -m pytest
 python -m mypy --strict python tests
 python -m mypy.stubtest symcrys            # the stubs against the native module
 ```
+
+maturin builds the Python package. A plain `cargo build` of `symcrys-py` (or of the workspace) links
+the native module against libpython and needs Python's development library; no gate runs it.
 
 The rules for code and documentation: [`GUIDE.md`](GUIDE.md); the working process for
 contributors, human or agent: [`CLAUDE.md`](CLAUDE.md).

@@ -190,9 +190,10 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   `fmt`, `clippy`, `test`, `test (all features)`, `doc` (public and private items) and `package`
   (the published crate `symcrys`); job `msrv`: build and test with the `rust-version` of
   `Cargo.toml`; job `wasm`: the npm package built and tested in Node, from the checkout and as
-  installed from its tarball, its declarations checked by `tsc`; job `python`: the wheel built
-  and installed into Python 3.10 and the latest Python, each checked by `pytest`, `mypy --strict`
-  and `stubtest`. A report names all nine with their result, a skipped one as skipped. Not a gate:
+  installed from its tarball, its declarations compiled by `tsc` under `strict` with a caller of
+  them and compared with the exports of the module; job `python`: the wheel built and installed
+  into Python 3.10 and the latest Python, each checked by `pytest`, `mypy --strict` and
+  `stubtest`. A report names all nine with their result, a skipped one as skipped. Not a gate:
   `coverage` (a report of untested paths, no percentage to reach), run on demand. The commands:
   `README.md`, "Development".
 - **CI** runs on every pull request and every push to `main`, and on demand; a newer push
