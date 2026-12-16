@@ -86,7 +86,7 @@ const _: () = {
     }
 
     /// The largest rank of a tensor.
-    const LARGEST_RANK: u64 = TensorRank::ALL[TensorRank::ALL.len() - 1].value() as u64;
+    const LARGEST_RANK: u64 = TensorRank::ALL[TensorRank::ALL.len() - 1].number() as u64;
 
     let d = LARGEST_DIMENSION as u64;
     // The least multiple of a product of d plain factors, 2^-(d·300 + 52), and the largest sum
@@ -352,6 +352,14 @@ pub(crate) const FRIEZE_GROUP_ORDER: usize = 4;
 /// space and some seconds to compute; a box that meets more is refused before its elements are
 /// listed.
 pub const SYMMETRY_ELEMENTS: usize = 1_000_000;
+
+/// 2⁵³ − 1, the largest count an error gives: the largest integer n such that binary64 represents
+/// every integer from 0 to n + 1 exactly, so that a count up to it is held exactly, and told apart
+/// from the next, by every language whose numbers are binary64. A larger count is given as this,
+/// and the text of an error with this count says "at least"
+/// ([`Error::ElementsExceeded`](crate::Error::ElementsExceeded)). Derived from the representation
+/// of numbers: the significand of binary64 has 53 bits.
+pub const LARGEST_EXACT_COUNT: u64 = (1 << 53) - 1;
 
 #[cfg(test)]
 mod tests;

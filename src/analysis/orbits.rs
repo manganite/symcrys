@@ -761,13 +761,13 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     ///
     /// let pm = LineGroup::Pm.default_setting();
     /// let b = pm.wyckoff_position(Vector::new([Rational::new(1, 2)?]))?;
-    /// assert_eq!((b.letter(), b.site_symmetry()), ('b', "m"));
+    /// assert_eq!((b.letter(), b.site_symmetry_symbol()), ('b', "m"));
     ///
     /// // In m-3m the point 1,1,0 lies on the line x,x,0, the origin is the position o.
     /// let m3m = CrystalClass::MBar3M.default_setting();
     /// let one = Rational::ONE;
     /// let c = m3m.wyckoff_position(Vector::new([one, one, Rational::ZERO]))?;
-    /// assert_eq!((c.letter(), c.site_symmetry()), ('c', "m.m2"));
+    /// assert_eq!((c.letter(), c.site_symmetry_symbol()), ('c', "m.m2"));
     /// let o = m3m.wyckoff_position(Vector::new([Rational::ZERO; 3]))?;
     /// assert_eq!((o.letter(), o.multiplicity()), ('o', 1));
     ///
@@ -776,7 +776,7 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// use symcrys::magnetic_point_groups::MagneticPointGroup;
     /// let s = "4/mm'm'".parse::<MagneticPointGroup>()?.default_setting();
     /// let a = s.wyckoff_position(Vector::new([Rational::ZERO, Rational::ZERO, one]))?;
-    /// assert_eq!((a.letter(), a.site_symmetry()), ('a', "4m'm'"));
+    /// assert_eq!((a.letter(), a.site_symmetry_symbol()), ('a', "4m'm'"));
     /// assert_eq!(a.moments()[0], Matrix::new([[0, 0, 0], [0, 0, 0], [0, 0, 1]]));
     /// # Ok::<(), symcrys::Error>(())
     /// ```
@@ -862,16 +862,16 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     ///
     /// let positions = PlanePointGroup::_4Mm.default_setting().wyckoff_positions();
     /// let b = &positions[1];
-    /// assert_eq!((b.letter(), b.multiplicity(), b.site_symmetry()), ('b', 4, "..m"));
+    /// assert_eq!((b.letter(), b.multiplicity(), b.site_symmetry_symbol()), ('b', 4, "..m"));
     /// assert_eq!(b.coordinates()[0].to_string(), "x,x");
     /// assert_eq!(positions.last().map(|o| o.letter()), Some('o'));
     ///
     /// let c = &PlaneGroup::P4gm.default_setting().wyckoff_positions()[1];
-    /// assert_eq!((c.letter(), c.multiplicity(), c.site_symmetry()), ('c', 4, "..m"));
+    /// assert_eq!((c.letter(), c.multiplicity(), c.site_symmetry_symbol()), ('c', 4, "..m"));
     /// assert_eq!(c.coordinates()[0].to_string(), "x,x+1/2");
     ///
     /// let b = &FriezeGroup::P2mg.default_setting().wyckoff_positions()[1];
-    /// assert_eq!((b.letter(), b.multiplicity(), b.site_symmetry()), ('b', 2, ".m."));
+    /// assert_eq!((b.letter(), b.multiplicity(), b.site_symmetry_symbol()), ('b', 2, ".m."));
     /// assert_eq!(b.coordinates()[1].to_string(), "3/4,-y");
     /// ```
     #[must_use]

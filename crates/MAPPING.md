@@ -214,7 +214,7 @@ to them.
 | `Error::NotAGroup` | `class NotAGroupError(SymcrysError): group_defect: GroupDefect` | `kind: 'NotAGroup', data: { groupDefect: GroupDefect }` | Rule X. |
 | `Error::OrderExceeded` | `class OrderExceededError(SymcrysError): bound: int` | `kind: 'OrderExceeded', data: { bound: number }` | Rule X. |
 | `Error::MetricNotKept` | `class MetricNotKeptError(SymcrysError): index: int, deviation: float` | `kind: 'MetricNotKept', data: { index: number; deviation: number }` | Rule X. |
-| `Error::ElementsExceeded` | `class ElementsExceededError(SymcrysError): count: int, bound: int` | `kind: 'ElementsExceeded', data: { count: number; bound: number }` | Rule X; `count` is a `u128` in the crate, saturated at 2⁵³ − 1 by a change of the crate before the bindings (decision 14). |
+| `Error::ElementsExceeded` | `class ElementsExceededError(SymcrysError): count: int, bound: int` | `kind: 'ElementsExceeded', data: { count: number; bound: number }` | Rule X; `count` saturates at `LARGEST_EXACT_COUNT`, 2⁵³ − 1 (decision 14). |
 | `Error::Ambiguous` | `class AmbiguousError(SymcrysError): input: str, candidates: list[str]` | `kind: 'Ambiguous', data: { input: string; candidates: string[] }` | Rule X. |
 | `Error::UnknownSetting` | `class UnknownSettingError(SymcrysError): index: int, count: int` | `kind: 'UnknownSetting', data: { index: number; count: number }` | Rule X. |
 | `Error::NotOrthogonal` | `class NotOrthogonalError(SymcrysError): index: int, deviation: float` | `kind: 'NotOrthogonal', data: { index: number; deviation: number }` | Rule X. |
@@ -296,6 +296,7 @@ to them.
 | `tolerances::HALF_LEAST_DISTANCE` | `tolerances.HALF_LEAST_DISTANCE` | `tolerances.HALF_LEAST_DISTANCE` |  |
 | `tolerances::IDEAL_PASSES` | `tolerances.IDEAL_PASSES` | `tolerances.IDEAL_PASSES` |  |
 | `tolerances::IDEAL_RESIDUAL` | `tolerances.IDEAL_RESIDUAL` | `tolerances.IDEAL_RESIDUAL` |  |
+| `tolerances::LARGEST_EXACT_COUNT` | `tolerances.LARGEST_EXACT_COUNT` | `tolerances.LARGEST_EXACT_COUNT` |  |
 | `tolerances::LINE_POINT_GROUP_ORDER` | `tolerances.LINE_POINT_GROUP_ORDER` | `tolerances.LINE_POINT_GROUP_ORDER` |  |
 | `tolerances::MAGNETIC_POINT_GROUP_ORDER` | `tolerances.MAGNETIC_POINT_GROUP_ORDER` | `tolerances.MAGNETIC_POINT_GROUP_ORDER` |  |
 | `tolerances::NEAR_COPIES_FACTOR` | `tolerances.NEAR_COPIES_FACTOR` | `tolerances.NEAR_COPIES_FACTOR` |  |
@@ -436,13 +437,13 @@ the note of each row names the families, found by compiling every method for eve
 | `WyckoffPosition` | `class WyckoffPosition` | `class WyckoffPosition` | A result value with methods (rule R). Traits: Eq. |
 | `WyckoffPosition::letter` | `letter() -> str` | `letter(): string` | A `char`: a string of one character. |
 | `WyckoffPosition::multiplicity` | `multiplicity() -> int` | `multiplicity(): number` |  |
-| `WyckoffPosition::site_symmetry` | `site_symmetry() -> str` | `siteSymmetry(): string` | The oriented symbol, to get a name of its own apart from the site-symmetry group, a change of the crate before the bindings. |
+| `WyckoffPosition::site_symmetry_symbol` | `site_symmetry_symbol() -> str` | `siteSymmetrySymbol(): string` |  |
 | `WyckoffPosition::coordinates` | `coordinates() -> list[Coordinates]` | `coordinates(): Coordinates[]` |  |
 | `WyckoffPosition::site_symmetry_operations` | `site_symmetry_operations() -> list[int]` | `siteSymmetryOperations(): number[]` |  |
 | `MagneticWyckoffPosition` | `class MagneticWyckoffPosition` | `class MagneticWyckoffPosition` | A result value with methods (rule R). Traits: PartialEq. |
 | `MagneticWyckoffPosition::letter` | `letter() -> str` | `letter(): string` | A `char`. |
 | `MagneticWyckoffPosition::multiplicity` | `multiplicity() -> int` | `multiplicity(): number` |  |
-| `MagneticWyckoffPosition::site_symmetry` | `site_symmetry() -> str` | `siteSymmetry(): string` | The oriented symbol, to get a name of its own apart from the site-symmetry group, a change of the crate before the bindings. |
+| `MagneticWyckoffPosition::site_symmetry_symbol` | `site_symmetry_symbol() -> str` | `siteSymmetrySymbol(): string` |  |
 | `MagneticWyckoffPosition::coordinates` | `coordinates() -> list[Coordinates]` | `coordinates(): Coordinates[]` |  |
 | `MagneticWyckoffPosition::site_symmetry_operations` | `site_symmetry_operations() -> list[int]` | `siteSymmetryOperations(): number[]` |  |
 | `MagneticWyckoffPosition::moments` | `moments() -> list[IntArray]` | `moments(): number[][][]` | One integer matrix per coordinate: the components of the moment along the basis vectors, the columns the coefficients of u, v, w (`[u,2u,0]`). |
@@ -499,7 +500,7 @@ the note of each row names the families, found by compiling every method for eve
 | `CrystalForm` | `class CrystalForm(Generic[F])` | `class CrystalForm<F>` | One generic type (rule G), generic over its form type `F` in place of `N` (decision 2). A result value with methods. Traits: Eq. |
 | `CrystalForm::letter` | `letter() -> str` | `letter(): string` | A `char`. |
 | `CrystalForm::multiplicity` | `multiplicity() -> int` | `multiplicity(): number` |  |
-| `CrystalForm::site_symmetry` | `site_symmetry() -> str` | `siteSymmetry(): string` | The oriented symbol, to get a name of its own apart from the site-symmetry group, a change of the crate before the bindings. |
+| `CrystalForm::site_symmetry_symbol` | `site_symmetry_symbol() -> str` | `siteSymmetrySymbol(): string` |  |
 | `CrystalForm::is_basic` | `is_basic() -> bool` | `isBasic(): boolean` |  |
 | `CrystalForm::form_type` | `form_type() -> F` | `formType(): F` |  |
 | `CrystalForm::miller_indices` | `miller_indices() -> SymbolicIndices` | `millerIndices(): SymbolicIndices` |  |
@@ -627,9 +628,9 @@ the note of each row names the families, found by compiling every method for eve
 | `CartesianGroup::is_polar` | `is_polar() -> bool` | `isPolar(): boolean` |  |
 | `CartesianGroup::is_enantiomorphic` | `is_enantiomorphic() -> bool` | `isEnantiomorphic(): boolean` |  |
 | `CartesianGroup::point_group` | `point_group() -> CartesianIdentified[LinePointGroup] \| CartesianIdentified[PlanePointGroup] \| CartesianIdentified[CrystalClass] \| CartesianIdentified[MagneticPointGroup] \| None` | `pointGroup(): CartesianIdentified<LinePointGroup> \| CartesianIdentified<PlanePointGroup> \| CartesianIdentified<CrystalClass> \| CartesianIdentified<MagneticPointGroup> \| undefined` | The key type by N and the time reversal. |
-| `CartesianGroup::tensor_form` | `tensor_form(spec: TensorSpec \| MagneticTensorSpec) -> TensorForm` | `tensorForm(spec: TensorSpec \| MagneticTensorSpec): TensorForm` | `TensorSpec` of a group without, `MagneticTensorSpec` of one with time reversal (two impl blocks); the other kind is a `TypeError`. Every N in the crate as it is; of space only (N = 3), `ValueError` (`RangeError`) for N ≠ 3, once the crate changes (a change of the crate before the bindings). |
-| `CartesianGroup::allows_property` | `allows_property(property: TensorProperty \| MagneticTensorProperty) -> bool` | `allowsProperty(property: TensorProperty \| MagneticTensorProperty): boolean` | Of space; the property type by time reversal (two impl blocks); `TypeError` otherwise. |
-| `CartesianGroup::allowed_properties` | `allowed_properties() -> list[TensorProperty] \| list[MagneticTensorProperty]` | `allowedProperties(): TensorProperty[] \| MagneticTensorProperty[]` | Of space; the property type by time reversal (two impl blocks). |
+| `CartesianGroup::tensor_form` | `tensor_form(spec: TensorSpec \| MagneticTensorSpec) -> TensorForm` | `tensorForm(spec: TensorSpec \| MagneticTensorSpec): TensorForm` | `TensorSpec` of a group without, `MagneticTensorSpec` of one with time reversal (two impl blocks); the other kind is a `TypeError`. Of space only (`CartesianGroup<3>`), as `Setting::tensor_form`: raises `ValueError` (`RangeError`) for N ≠ 3 (decision 17). |
+| `CartesianGroup::allows_property` | `allows_property(property: TensorProperty \| MagneticTensorProperty) -> bool` | `allowsProperty(property: TensorProperty \| MagneticTensorProperty): boolean` | Of space only, `ValueError` (`RangeError`) for N ≠ 3 (decision 17); the property type by time reversal (two impl blocks); `TypeError` otherwise. |
+| `CartesianGroup::allowed_properties` | `allowed_properties() -> list[TensorProperty] \| list[MagneticTensorProperty]` | `allowedProperties(): TensorProperty[] \| MagneticTensorProperty[]` | Of space only, `ValueError` (`RangeError`) for N ≠ 3 (decision 17); the property type by time reversal (two impl blocks). |
 | `CartesianOp` | `class CartesianOp` | `class CartesianOp` | A value class: an operation of a caller. Traits: PartialEq. |
 | `CartesianOp::new` | `CartesianOp(matrix: FloatArrayLike, *, time_reversal: bool \| None = None)` | `new CartesianOp(matrix: number[][], options?: { timeReversal?: boolean })` | `time_reversal` absent: `NonMagnetic`; present: `Magnetic` (decision 4). |
 | `CartesianOp::matrix` | `matrix() -> FloatArray` | `matrix(): number[][]` |  |
@@ -685,7 +686,7 @@ the note of each row names the families, found by compiling every method for eve
 | `TensorKind` | `class TensorKind(enum.Enum)` | `type TensorKind = 'Polar' \| 'Axial'` | Rule E. Traits: Display, FromStr, Eq, Hash. |
 | `TensorRank` | `class TensorRank(enum.Enum)` | `type TensorRank = 'Zero' \| 'One' \| 'Two' \| 'Three' \| 'Four'` | Rule E. Traits: Eq, Hash, Ord. |
 | `TensorRank::ALL` | `list(TensorRank)` | `TensorRank.ALL: TensorRank[]` | Python: the iteration of the enum, defined in the order of `ALL`. |
-| `TensorRank::value` | `value() -> int` | `TensorRank.value(x: TensorRank): number` | To be renamed, a change of the crate before the bindings: the method shadows the enum's own `.value` in Python (decision 12). |
+| `TensorRank::number` | `number() -> int` | `TensorRank.number(x: TensorRank): number` | TypeScript: a function of the namespace of the union (rule E). |
 | `TensorRank::new` | `TensorRank(indices: int)` | `TensorRank.from(indices: number): TensorRank` | Python: the enum made from the number of indices (`_missing_`). TypeScript: a union has no constructor; the namespace function `from`, as for the conversions of rule C. |
 | `IntrinsicSymmetry` | `class IntrinsicSymmetry(enum.Enum)` | `type IntrinsicSymmetry = 'General' \| 'SymmetricFirstPair' \| 'SymmetricLastPair' \| 'TotallySymmetric' \| 'Antisymmetric' \| 'SymmetricPairs' \| 'SymmetricPairsExchangeable'` | Rule E. Traits: Display, FromStr, Eq, Hash. |
 | `IntrinsicSymmetry::ALL` | `list(IntrinsicSymmetry)` | `IntrinsicSymmetry.ALL: IntrinsicSymmetry[]` | Python: the iteration of the enum, defined in the order of `ALL`. |
@@ -705,7 +706,7 @@ the note of each row names the families, found by compiling every method for eve
 | `Voigt::SixByThree` | `FloatArray of shape (6, 3)` | `number[][] of shape (6, 3)` | A variant, told by its shape (decision 9). |
 | `Voigt::SixBySix` | `FloatArray of shape (6, 6)` | `number[][] of shape (6, 6)` | A variant, told by its shape (decision 9). |
 | `VoigtFactor` | `class VoigtFactor(enum.Enum)` | `type VoigtFactor = 'One' \| 'Two'` | Rule E. Traits: Eq, Hash. |
-| `VoigtFactor::value` | `value() -> float` | `VoigtFactor.value(x: VoigtFactor): number` | To be renamed, a change of the crate before the bindings, as `TensorRank::value` (decision 12). |
+| `VoigtFactor::factor` | `factor() -> float` | `VoigtFactor.factor(x: VoigtFactor): number` | TypeScript: a function of the namespace of the union (rule E). |
 
 ## Module `crystal_classes`
 
@@ -812,7 +813,6 @@ the note of each row names the families, found by compiling every method for eve
 | `crystal_classes::RhombohedralCell::A2` | `RhombohedralCell.A2()` | `{ kind: 'A2' }` | A variant (rule D). |
 | `crystal_classes::RhombohedralCell::A3` | `RhombohedralCell.A3()` | `{ kind: 'A3' }` | A variant (rule D). |
 | `crystal_classes::RhombohedralSetting` | `class RhombohedralSetting(enum.Enum)` | `type RhombohedralSetting = 'Obverse' \| 'Reverse'` | Rule E. Traits: Display, FromStr, Eq, Hash, Default. |
-| `crystal_classes::RhombohedralSetting::name` | `name() -> str` | `RhombohedralSetting.name(x: RhombohedralSetting): string` | To be renamed, a change of the crate before the bindings: the method shadows the enum's own `.name` in Python (decision 12). |
 | `crystal_classes::TripleHexagonalCell` | `class TripleHexagonalCell(enum.Enum)` | `type TripleHexagonalCell = 'R1' \| 'R2' \| 'R3'` | Rule E. Traits: Eq, Hash, Default. |
 | `crystal_classes::UniqueAxis` | `class UniqueAxis(enum.Enum)` | `type UniqueAxis = 'A' \| 'B' \| 'C'` | Rule E. Traits: Display, FromStr, Eq, Hash, Default. |
 | `crystal_classes::UniqueAxis::letter` | `letter() -> str` | `UniqueAxis.letter(x: UniqueAxis): string` | TypeScript: a function of the namespace of the union (rule E). |
@@ -998,14 +998,15 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     would be a cache of results of the crate. `X.compare(a, b)` is the counterpart of `Ord`;
     `Hash` has none in TypeScript. `CartesianGroup` has no equality, as in the crate.
 12. **Enumerations** (rule E). In TypeScript unions of string literals, their methods and text
-    form functions of a namespace of the same name. In Python no method of the crate is to shadow
-    the enum's own `name` and `value`: `RhombohedralSetting::name`, `TensorRank::value` and
-    `VoigtFactor::value` are to be renamed, a change of the crate before the bindings.
+    form functions of a namespace of the same name. In Python no method of the crate shadows the
+    enum's own `name` and `value`: the text of a `RhombohedralSetting` is its `Display`, the
+    number of a `TensorRank` is `number`, and that of a `VoigtFactor` is `factor`.
 13. **The bounds of the kinds of tolerance** (`ToleranceKind::BOUND`) are constants
     `<KIND>_TOLERANCE_BOUND`: module-level constants of `symcrys.tolerances` in Python, constants
     of the namespace `tolerances` in TypeScript.
-14. **`ElementsExceeded.count`** is `int` and `number`: a change of the crate before the bindings
-    saturates it at 2⁵³ − 1, the count being at least that beyond.
+14. **`ElementsExceeded.count`** is `int` and `number`: the crate saturates it at
+    `LARGEST_EXACT_COUNT`, 2⁵³ − 1, an integer that a `number` holds exactly; where the count
+    equals it, the box meets at least that many elements.
 15. **The data of an error** holds the fields of the variant only; TypeScript narrows it by the
     error's own `kind` (`SymcrysError` typed as a union of `{ kind: 'InvalidTolerance'; data: {
     value; kind; bound } }` and the others), so that no field of the crate is renamed; the `kind`

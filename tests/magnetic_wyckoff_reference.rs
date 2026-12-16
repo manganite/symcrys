@@ -144,7 +144,7 @@ fn the_moments_of_the_positions_are_the_printed_ones_along_the_basis_vectors() {
             let multiplicity: usize = p.label.split(' ').next().unwrap().parse().unwrap();
             assert_eq!(position.multiplicity(), multiplicity, "{what}");
             assert_eq!(position.coordinates().len(), p.rows.len(), "{what}");
-            assert_eq!(position.site_symmetry(), p.site_symmetry, "{what}");
+            assert_eq!(position.site_symmetry_symbol(), p.site_symmetry, "{what}");
             for (coordinates, printed_moment) in &p.rows {
                 let k = position
                     .coordinates()

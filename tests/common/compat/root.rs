@@ -440,7 +440,7 @@ fn wyckoff(s: Setting<CrystalClass>, p: &WyckoffPosition<3>) -> Value {
     let mut v = json!({
         "letter": p.letter().to_string(),
         "multiplicity": p.multiplicity(),
-        "siteSymmetry": p.site_symmetry(),
+        "siteSymmetry": p.site_symmetry_symbol(),
         "coordinates": p.coordinates().iter().map(ToString::to_string).collect::<Vec<_>>(),
         "siteSymmetryOperations": p.site_symmetry_operations(),
     });
@@ -478,7 +478,7 @@ fn crystal_form(f: &CrystalForm<3>) -> Value {
     let mut v = json!({
         "letter": f.letter().to_string(),
         "multiplicity": f.multiplicity(),
-        "siteSymmetry": f.site_symmetry(),
+        "siteSymmetry": f.site_symmetry_symbol(),
         "basic": f.is_basic(),
         "formType": f.form_type().to_string(),
         "millerIndices": f.miller_indices().to_string(),
@@ -593,7 +593,7 @@ fn spec(v: &Value) -> Result<TensorSpec, Answer> {
 
 pub(super) fn form(f: &TensorForm) -> Value {
     json!({
-        "rank": f.rank().value(),
+        "rank": f.rank().number(),
         "basis": f.basis(),
         "parameters": f.parameters(),
         "relations": f.relations(),
@@ -633,7 +633,7 @@ pub fn tensor_properties() -> Value {
         .map(|p| {
             let s = p.spec();
             let spec = json!({
-                "rank": s.rank().value(),
+                "rank": s.rank().number(),
                 "kind": s.kind().to_string(),
                 "intrinsic": s.intrinsic().to_string(),
             });

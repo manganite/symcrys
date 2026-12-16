@@ -26,7 +26,7 @@ pub(crate) fn check_index_symmetry<const N: usize>(
     components: &[f64],
     tolerance: Tolerance<IndexSymmetry>,
 ) -> Result<()> {
-    let rank = spec.rank().value();
+    let rank = spec.rank().number();
     let scale = components.iter().fold(0.0_f64, |m, x| m.max(x.abs()));
     if scale == 0.0 {
         return Ok(());
@@ -88,7 +88,7 @@ impl<const N: usize> Tensor<N> {
     /// index symmetry of the specification.
     pub(crate) fn of_form(spec: TensorSpec, components: Box<[f64]>) -> Result<Self> {
         let operation = "Tensor::new";
-        if components.len() != component_count::<N>(spec.rank().value()) {
+        if components.len() != component_count::<N>(spec.rank().number()) {
             return Err(Error::InvalidInput {
                 operation,
                 reason: "the number of components is not Nⁿ for a tensor of rank n in N \
@@ -138,7 +138,7 @@ impl<const N: usize> Tensor<N> {
             let components = transform_tensor(
                 &self.components,
                 matrix.matrix().rows(),
-                self.spec.rank().value(),
+                self.spec.rank().number(),
                 sign,
                 "tensor rotation",
             )?;

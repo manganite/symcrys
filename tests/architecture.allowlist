@@ -87,7 +87,6 @@ family-type lattice/cells.rs the cells of the 14 Bravais lattices of three dimen
     pub enum BodyCentredTetragonalCell {
     pub enum HexagonalCell {
     pub enum RhombohedralSetting {
-    impl RhombohedralSetting {
     impl fmt::Display for RhombohedralSetting {
     impl FromStr for RhombohedralSetting {
     pub enum TripleHexagonalCell {

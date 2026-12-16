@@ -62,7 +62,7 @@ pub(crate) use symbol::{SetOrder, Symbol, oriented_symbol};
 pub struct WyckoffPosition<const N: usize> {
     letter: char,
     multiplicity: usize,
-    site_symmetry: Box<str>,
+    site_symmetry_symbol: Box<str>,
     coordinates: Box<[Coordinates<N>]>,
     site_symmetry_operations: Box<[usize]>,
     /// The fixed sets of its orbit modulo the lattice, each with each centring, in no order of
@@ -97,8 +97,8 @@ impl<const N: usize> WyckoffPosition<N> {
     /// a monoclinic one not oriented (`2`, `m`, `2/m`); `-1` for a site group of the inversion
     /// alone; `1` for the general position.
     #[must_use]
-    pub fn site_symmetry(&self) -> &str {
-        &self.site_symmetry
+    pub fn site_symmetry_symbol(&self) -> &str {
+        &self.site_symmetry_symbol
     }
 
     /// The coordinates as ITA writes them (`x,x,z`, `x,x+1/2`, `1/2,0`, `0,0,0`), the first the
@@ -503,7 +503,7 @@ pub(crate) fn positions<
     let general = WyckoffPosition {
         letter: letter(special.len()),
         multiplicity: ops.len(),
-        site_symmetry: "1".into(),
+        site_symmetry_symbol: "1".into(),
         coordinates: ops[..sets.own]
             .iter()
             .map(|op| Coordinates {
@@ -517,7 +517,7 @@ pub(crate) fn positions<
     let position = |letter: char, s: Special<N>| WyckoffPosition {
         letter,
         multiplicity: s.multiplicity,
-        site_symmetry: s.symbol.into(),
+        site_symmetry_symbol: s.symbol.into(),
         coordinates: sets.coordinates(written(&s.representative, lattice)).into(),
         site_symmetry_operations: s.site.into(),
         orbit: s.orbit.into(),

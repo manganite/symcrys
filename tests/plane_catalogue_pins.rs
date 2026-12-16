@@ -76,7 +76,7 @@ fn plane_group_record(g: PlaneGroup) -> Value {
             .default_setting()
             .wyckoff_position(Vector::<Rational, 2>::zero())
             .expect("the origin has a Wyckoff position")
-            .site_symmetry(),
+            .site_symmetry_symbol(),
     })
 }
 

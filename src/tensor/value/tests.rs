@@ -21,7 +21,7 @@ fn general(rank: TensorRank, kind: TensorKind) -> TensorSpec {
 
 /// Deterministic components without symmetry.
 fn raw(rank: TensorRank) -> Vec<f64> {
-    let dim = 3_usize.pow(u32::try_from(rank.value()).unwrap());
+    let dim = 3_usize.pow(u32::try_from(rank.number()).unwrap());
     #[allow(clippy::cast_precision_loss)]
     (0..dim)
         .map(|n| (1.7 * n as f64 + 0.3).sin() + 0.1 * n as f64)
@@ -211,7 +211,7 @@ fn rotations_compose_and_axial_tensors_take_the_determinant() {
             close(back.components(), t.components());
             // The inversion: (−1)ⁿ for a polar tensor, (−1)ⁿ⁺¹ for an axial one.
             let inversion = orthogonal([[-1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, -1.0]]);
-            let odd = (rank.value() % 2 == 1) != (kind == TensorKind::Axial);
+            let odd = (rank.number() % 2 == 1) != (kind == TensorKind::Axial);
             let sign = if odd { -1.0 } else { 1.0 };
             let expected: Vec<f64> = t.components().iter().map(|x| sign * x).collect();
             assert_eq!(t.rotated(&inversion).unwrap().components(), &expected[..]);
@@ -251,7 +251,7 @@ fn a_tensor_far_from_one_rotates_as_the_tensor_scaled_by_a_power_of_two() {
             let rotated = t.rotated(&r).unwrap();
             for (x, y) in rotated.components().iter().zip(expected.components()) {
                 // Exact while the scaled result stays normal.
-                assert_eq!(*x, y * 2f64.powi(k), "rank {} 2^{k}", rank.value());
+                assert_eq!(*x, y * 2f64.powi(k), "rank {} 2^{k}", rank.number());
             }
         }
     }

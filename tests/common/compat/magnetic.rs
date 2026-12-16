@@ -431,7 +431,7 @@ pub fn tensor_properties() -> Value {
         .map(|p| {
             let s = p.spec();
             let spec = json!({
-                "rank": s.spec().rank().value(),
+                "rank": s.spec().rank().number(),
                 "kind": s.spec().kind().to_string(),
                 "timeParity": s.time_parity().to_string(),
                 "intrinsic": s.spec().intrinsic().to_string(),

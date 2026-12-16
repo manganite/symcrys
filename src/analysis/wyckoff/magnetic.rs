@@ -31,7 +31,7 @@ use crate::op::{Magnetic, SymOp, TranslationPart};
 #[must_use]
 pub struct MagneticWyckoffPosition<const N: usize> {
     position: &'static WyckoffPosition<N>,
-    site_symmetry: Box<str>,
+    site_symmetry_symbol: Box<str>,
     site_symmetry_operations: Box<[usize]>,
     moments: Box<[Matrix<i64, N>]>,
 }
@@ -51,12 +51,12 @@ impl<const N: usize> MagneticWyckoffPosition<N> {
     }
 
     /// The oriented site-symmetry symbol: that of the position of F
-    /// ([`WyckoffPosition::site_symmetry`]) with a prime on each entry whose operation carries
-    /// time reversal (`4'/m`, `m'.m'2`, `-1'`); a grey site group, which holds time reversal
-    /// itself, written as the symbol of F with `1'` appended (`m.m21'`, `11'`).
+    /// ([`WyckoffPosition::site_symmetry_symbol`]) with a prime on each entry whose operation
+    /// carries time reversal (`4'/m`, `m'.m'2`, `-1'`); a grey site group, which holds time
+    /// reversal itself, written as the symbol of F with `1'` appended (`m.m21'`, `11'`).
     #[must_use]
-    pub fn site_symmetry(&self) -> &str {
-        &self.site_symmetry
+    pub fn site_symmetry_symbol(&self) -> &str {
+        &self.site_symmetry_symbol
     }
 
     /// The coordinates, those of the position of F ([`WyckoffPosition::coordinates`]).
@@ -138,7 +138,7 @@ pub(crate) fn magnetic_positions<const N: usize, W: TranslationPart<N>>(
             let moment = kept_moment(ops, &site);
             MagneticWyckoffPosition {
                 position,
-                site_symmetry: magnetic_oriented_symbol(symbol, &first).into(),
+                site_symmetry_symbol: magnetic_oriented_symbol(symbol, &first).into(),
                 moments: coordinates
                     .iter()
                     .map(|c| {
@@ -202,7 +202,7 @@ impl<const N: usize> serde::Serialize for MagneticWyckoffPosition<N> {
         let mut s = serializer.serialize_struct("MagneticWyckoffPosition", 6)?;
         s.serialize_field("letter", &self.letter())?;
         s.serialize_field("multiplicity", &self.multiplicity())?;
-        s.serialize_field("site_symmetry", &self.site_symmetry)?;
+        s.serialize_field("site_symmetry_symbol", &self.site_symmetry_symbol)?;
         s.serialize_field("coordinates", self.coordinates())?;
         s.serialize_field("site_symmetry_operations", &self.site_symmetry_operations)?;
         s.serialize_field("moments", &self.moments)?;

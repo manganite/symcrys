@@ -55,15 +55,15 @@ fn the_positions_are_those_of_the_family_group_with_the_site_symmetry_of_the_mag
                 // The symbol of F, a prime where an operation of the site group carries time
                 // reversal, `1'` appended where the site group is grey.
                 assert_eq!(
-                    unprimed(p.site_symmetry(), grey),
-                    f.site_symmetry(),
+                    unprimed(p.site_symmetry_symbol(), grey),
+                    f.site_symmetry_symbol(),
                     "{what}"
                 );
                 let reversed = p
                     .site_symmetry_operations()
                     .iter()
                     .any(|&k| setting.operations()[k].has_time_reversal());
-                assert_eq!(p.site_symmetry().contains('\''), reversed, "{what}");
+                assert_eq!(p.site_symmetry_symbol().contains('\''), reversed, "{what}");
             }
         }
     }
@@ -126,12 +126,15 @@ fn a_point_is_answered_its_magnetic_position() {
     let on_axis = setting
         .wyckoff_position(Vector::new([Rational::ZERO, Rational::ZERO, half]))
         .unwrap();
-    assert_eq!((on_axis.letter(), on_axis.site_symmetry()), ('a', "4'.."));
+    assert_eq!(
+        (on_axis.letter(), on_axis.site_symmetry_symbol()),
+        ('a', "4'..")
+    );
     assert!(on_axis.moments().iter().all(Matrix::is_zero));
     let near = setting
         .wyckoff_position_with(Vector::new([0.3, 0.2, 1e-9]), crate::Tolerance::default())
         .unwrap();
-    assert_eq!((near.letter(), near.site_symmetry()), ('b', "m.."));
+    assert_eq!((near.letter(), near.site_symmetry_symbol()), ('b', "m.."));
     // On the mirror z = 0 the moment is along its normal, w along c, at every coordinate; 4'
     // reverses it.
     let along = |w: i64| Matrix::new([[0, 0, 0], [0, 0, 0], [0, 0, w]]);
@@ -149,7 +152,7 @@ fn symbols(setting: Setting<MagneticPointGroup>) -> Vec<(char, &'static str)> {
     setting
         .wyckoff_positions()
         .iter()
-        .map(|p| (p.letter(), p.site_symmetry()))
+        .map(|p| (p.letter(), p.site_symmetry_symbol()))
         .collect()
 }
 
@@ -451,8 +454,8 @@ where
                     assert_eq!(p.multiplicity(), f.multiplicity(), "{what}");
                     assert_eq!(p.coordinates(), f.coordinates(), "{what}");
                     assert_eq!(
-                        unprimed(p.site_symmetry(), *grey),
-                        f.site_symmetry(),
+                        unprimed(p.site_symmetry_symbol(), *grey),
+                        f.site_symmetry_symbol(),
                         "{what}"
                     );
                     assert_eq!(p.moments().len(), p.coordinates().len(), "{what}");
@@ -461,7 +464,11 @@ where
                         if k == 0 {
                             assert_eq!(site, p.site_symmetry_operations(), "{what}");
                             let reversing = site.iter().any(|&i| ops[i].has_time_reversal());
-                            assert_eq!(p.site_symmetry().contains('\''), reversing, "{what}");
+                            assert_eq!(
+                                p.site_symmetry_symbol().contains('\''),
+                                reversing,
+                                "{what}"
+                            );
                         }
                         assert_moment(
                             moment,
@@ -549,7 +556,7 @@ fn compare_with_print<const N: usize>(
             .unwrap_or_else(|| panic!("{what}: no position"));
         let multiplicity: usize = label.split(' ').next().unwrap().parse().unwrap();
         assert_eq!(position.multiplicity(), multiplicity, "{what}");
-        assert_eq!(position.site_symmetry(), site_symmetry, "{what}");
+        assert_eq!(position.site_symmetry_symbol(), site_symmetry, "{what}");
         assert_eq!(position.coordinates().len(), rows.len(), "{what}");
         for (c, moment) in rows {
             let k = position
@@ -630,7 +637,7 @@ fn the_moments_of_the_plane_are_the_printed_ones_along_the_basis_vectors() {
         PlanePointGroup::_4Mm.default_setting(),
         &[false, true, false],
     );
-    assert_eq!(positions.last().unwrap().site_symmetry(), "4'mm'");
+    assert_eq!(positions.last().unwrap().site_symmetry_symbol(), "4'mm'");
     compare_with_print(&positions, &printed, "p4'mm'");
 }
 
@@ -657,6 +664,6 @@ fn the_moments_of_the_line_are_the_printed_ones() {
     }
     assert_eq!(printed.len(), 3);
     let positions = member_positions(LinePointGroup::M.default_setting(), &[true]);
-    assert_eq!(positions.last().unwrap().site_symmetry(), "m'");
+    assert_eq!(positions.last().unwrap().site_symmetry_symbol(), "m'");
     compare_with_print(&positions, &printed, "pm'");
 }

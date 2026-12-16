@@ -12,7 +12,7 @@ fn spec(rank: TensorRank, intrinsic: IntrinsicSymmetry) -> TensorSpec {
 /// A deterministic tensor with the index symmetry of the specification: pseudo-random components
 /// averaged over the group of signed permutations that the symmetry generates.
 fn symmetric(s: TensorSpec) -> Tensor<3> {
-    let rank = s.rank().value();
+    let rank = s.rank().number();
     let dim = 3_usize.pow(u32::try_from(rank).unwrap());
     #[allow(clippy::cast_precision_loss)]
     let raw: Vec<f64> = (0..dim)
@@ -235,4 +235,10 @@ fn a_component_that_cannot_be_represented_is_refused() {
     let t = Tensor::<3>::new(s, c).unwrap();
     let v = t.to_voigt(&[VoigtFactor::Two]).unwrap();
     assert_eq!(Tensor::<3>::read_voigt(s, &v, &[VoigtFactor::Two]), Ok(t));
+}
+
+#[test]
+fn a_voigt_factor_is_one_or_two() {
+    assert_eq!(VoigtFactor::One.factor(), 1.0);
+    assert_eq!(VoigtFactor::Two.factor(), 2.0);
 }
