@@ -226,7 +226,7 @@ fn the_point_group_of_every_frieze_group_is_the_setting_its_page_prints() {
                     [
                         position.multiplicity().to_string(),
                         position.letter().to_string(),
-                        position.site_symmetry().to_string(),
+                        position.site_symmetry_symbol().to_string(),
                         coordinates.join("; "),
                     ],
                     row[..],

@@ -436,13 +436,13 @@ the note of each row names the families, found by compiling every method for eve
 | `WyckoffPosition` | `class WyckoffPosition` | `class WyckoffPosition` | A result value with methods (rule R). Traits: Eq. |
 | `WyckoffPosition::letter` | `letter() -> str` | `letter(): string` | A `char`: a string of one character. |
 | `WyckoffPosition::multiplicity` | `multiplicity() -> int` | `multiplicity(): number` |  |
-| `WyckoffPosition::site_symmetry` | `site_symmetry() -> str` | `siteSymmetry(): string` | The oriented symbol, to get a name of its own apart from the site-symmetry group, a change of the crate before the bindings. |
+| `WyckoffPosition::site_symmetry_symbol` | `site_symmetry_symbol() -> str` | `siteSymmetrySymbol(): string` |  |
 | `WyckoffPosition::coordinates` | `coordinates() -> list[Coordinates]` | `coordinates(): Coordinates[]` |  |
 | `WyckoffPosition::site_symmetry_operations` | `site_symmetry_operations() -> list[int]` | `siteSymmetryOperations(): number[]` |  |
 | `MagneticWyckoffPosition` | `class MagneticWyckoffPosition` | `class MagneticWyckoffPosition` | A result value with methods (rule R). Traits: PartialEq. |
 | `MagneticWyckoffPosition::letter` | `letter() -> str` | `letter(): string` | A `char`. |
 | `MagneticWyckoffPosition::multiplicity` | `multiplicity() -> int` | `multiplicity(): number` |  |
-| `MagneticWyckoffPosition::site_symmetry` | `site_symmetry() -> str` | `siteSymmetry(): string` | The oriented symbol, to get a name of its own apart from the site-symmetry group, a change of the crate before the bindings. |
+| `MagneticWyckoffPosition::site_symmetry_symbol` | `site_symmetry_symbol() -> str` | `siteSymmetrySymbol(): string` |  |
 | `MagneticWyckoffPosition::coordinates` | `coordinates() -> list[Coordinates]` | `coordinates(): Coordinates[]` |  |
 | `MagneticWyckoffPosition::site_symmetry_operations` | `site_symmetry_operations() -> list[int]` | `siteSymmetryOperations(): number[]` |  |
 | `MagneticWyckoffPosition::moments` | `moments() -> list[TensorForm]` | `moments(): TensorForm[]` |  |
@@ -499,7 +499,7 @@ the note of each row names the families, found by compiling every method for eve
 | `CrystalForm` | `class CrystalForm(Generic[F])` | `class CrystalForm<F>` | One generic type (rule G), generic over its form type `F` in place of `N` (decision 2). A result value with methods. Traits: Eq. |
 | `CrystalForm::letter` | `letter() -> str` | `letter(): string` | A `char`. |
 | `CrystalForm::multiplicity` | `multiplicity() -> int` | `multiplicity(): number` |  |
-| `CrystalForm::site_symmetry` | `site_symmetry() -> str` | `siteSymmetry(): string` | The oriented symbol, to get a name of its own apart from the site-symmetry group, a change of the crate before the bindings. |
+| `CrystalForm::site_symmetry_symbol` | `site_symmetry_symbol() -> str` | `siteSymmetrySymbol(): string` |  |
 | `CrystalForm::is_basic` | `is_basic() -> bool` | `isBasic(): boolean` |  |
 | `CrystalForm::form_type` | `form_type() -> F` | `formType(): F` |  |
 | `CrystalForm::miller_indices` | `miller_indices() -> SymbolicIndices` | `millerIndices(): SymbolicIndices` |  |

@@ -240,7 +240,7 @@ fn the_wyckoff_position_of_the_origin_has_the_printed_site_symmetry() {
     ] {
         let origin = Vector::<Rational, 2>::zero();
         let position = group.default_setting().wyckoff_position(origin).unwrap();
-        assert_eq!(position.site_symmetry(), symbol, "{group:?}");
+        assert_eq!(position.site_symmetry_symbol(), symbol, "{group:?}");
     }
 }
 
@@ -419,7 +419,7 @@ fn the_points_of_the_line_groups_have_the_positions_printed() {
     let third = Vector::new([r(1, 3)]);
     let position = p1.wyckoff_position(third).unwrap();
     assert_eq!(
-        (position.multiplicity(), position.site_symmetry()),
+        (position.multiplicity(), position.site_symmetry_symbol()),
         (1, "1")
     );
     assert_eq!(p1.orbit(third).unwrap().len(), 1);
@@ -428,7 +428,7 @@ fn the_points_of_the_line_groups_have_the_positions_printed() {
         let point = Vector::new([x]);
         let position = pm.wyckoff_position(point).unwrap();
         assert_eq!(
-            (position.multiplicity(), position.site_symmetry()),
+            (position.multiplicity(), position.site_symmetry_symbol()),
             (multiplicity, site),
             "{x}"
         );
@@ -529,7 +529,7 @@ fn the_special_points_of_four_space_groups_have_the_positions_and_orbits_printed
             let placed = point.locate(of, Tolerance::default()).unwrap();
             let position = &of.wyckoff_positions()[placed.position];
             assert_eq!(
-                (position.multiplicity(), position.site_symmetry()),
+                (position.multiplicity(), position.site_symmetry_symbol()),
                 (multiplicity, site.as_str()),
                 "{name} {label}"
             );
@@ -586,7 +586,7 @@ fn a_point_in_floating_point_near_a_printed_special_position_of_a_space_group_li
                 let placed = p.locate(of, Tolerance::default()).unwrap();
                 let position = &of.wyckoff_positions()[placed.position];
                 assert_eq!(
-                    (position.multiplicity(), position.site_symmetry()),
+                    (position.multiplicity(), position.site_symmetry_symbol()),
                     (multiplicity, site.as_str()),
                     "{name} {label} {m:?}"
                 );

@@ -49,7 +49,7 @@ where
 {
     letter: char,
     multiplicity: usize,
-    site_symmetry: Box<str>,
+    site_symmetry_symbol: Box<str>,
     basic: bool,
     form_type: <Dimension<N> as FormTypes>::FormType,
     miller_indices: SymbolicIndices<N>,
@@ -72,10 +72,11 @@ where
     }
 
     /// The oriented site-symmetry symbol of the position, as
-    /// [`WyckoffPosition::site_symmetry`](crate::WyckoffPosition::site_symmetry) gives it.
+    /// [`WyckoffPosition::site_symmetry_symbol`](crate::WyckoffPosition::site_symmetry_symbol)
+    /// gives it.
     #[must_use]
-    pub fn site_symmetry(&self) -> &str {
-        &self.site_symmetry
+    pub fn site_symmetry_symbol(&self) -> &str {
+        &self.site_symmetry_symbol
     }
 
     /// Whether the form is a basic form of the position, printed first; otherwise a limiting form,
@@ -340,7 +341,7 @@ where
         let form = |basic: bool, form_type: K::Kind, miller_indices| CrystalForm {
             letter: p.letter(),
             multiplicity: p.multiplicity(),
-            site_symmetry: p.site_symmetry().into(),
+            site_symmetry_symbol: p.site_symmetry_symbol().into(),
             basic,
             form_type,
             miller_indices,

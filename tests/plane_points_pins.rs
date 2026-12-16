@@ -22,7 +22,7 @@ fn position_record(p: &WyckoffPosition<2>) -> Value {
     json!({
         "letter": p.letter().to_string(),
         "multiplicity": p.multiplicity(),
-        "siteSymmetry": p.site_symmetry(),
+        "siteSymmetry": p.site_symmetry_symbol(),
         "coordinates": p.coordinates().iter().map(ToString::to_string).collect::<Vec<_>>(),
         "siteSymmetryOperations": p.site_symmetry_operations(),
     })

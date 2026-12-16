@@ -243,7 +243,7 @@ fn plane_group(g: PlaneGroup) -> Value {
             .default_setting()
             .wyckoff_position(Vector::<Rational, 2>::zero())
             .expect("the origin has a Wyckoff position")
-            .site_symmetry(),
+            .site_symmetry_symbol(),
     })
 }
 
@@ -418,7 +418,7 @@ fn affine_position(p: &WyckoffPosition<2>) -> Value {
     json!({
         "letter": p.letter().to_string(),
         "multiplicity": p.multiplicity(),
-        "siteSymmetry": p.site_symmetry(),
+        "siteSymmetry": p.site_symmetry_symbol(),
         "coordinates": p.coordinates().iter().map(ToString::to_string).collect::<Vec<_>>(),
         "siteSymmetryOperations": p.site_symmetry_operations(),
     })
@@ -459,7 +459,7 @@ fn crystal_form(f: &CrystalForm<2>) -> Value {
     json!({
         "letter": f.letter().to_string(),
         "multiplicity": f.multiplicity(),
-        "siteSymmetry": f.site_symmetry(),
+        "siteSymmetry": f.site_symmetry_symbol(),
         "basic": f.is_basic(),
         "formType": f.form_type().to_string(),
         "millerIndices": f.miller_indices().to_string(),
