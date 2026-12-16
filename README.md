@@ -9,8 +9,7 @@ changes of coordinates and the forms of property tensors. The pins of computed r
 predecessor [symcrys](https://github.com/manganite/symcrys) run as a regression test; the crate
 has no required runtime dependencies (`serde` behind the feature `serde`).
 
-The crate is not yet on crates.io, and the repository is private; with access to it, add the crate
-from the repository:
+The crate is not yet on crates.io; add it from the repository:
 
 ```toml
 [dependencies]

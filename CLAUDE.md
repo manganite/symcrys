@@ -192,14 +192,12 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   `Cargo.toml`. A report names all seven with their result, a skipped one as skipped. Not a gate:
   `coverage` (a report of untested paths, no percentage to reach), run on demand. The commands:
   `README.md`, "Development".
-- **Actions minutes are limited** (a private repository). The gates run locally before a push, as
-  far as the local toolchains allow (`msrv` otherwise in CI); a branch of a pull request is pushed
-  once per round of work or of review, not after every commit. CI runs on pull requests and on
-  demand. On `main` it runs only where the dependencies or the workflow change, to renew the
-  caches the pull requests read; a pull request is merged only up to date with `main`, so its run
-  already tested the merged code. After a new stable Rust or a week without CI, a run on demand on
-  `main` renews the caches. A newer push cancels the run it makes obsolete. `coverage` is a
-  workflow of its own, run on demand.
+- **CI** runs on every pull request and every push to `main`, and on demand; a newer push
+  cancels the run it makes obsolete. The gates run locally before a push, as far as the local
+  toolchains allow (`msrv` otherwise in CI), and a branch of a pull request is pushed once per round
+  of work or of review, so that CI reports on finished work. A pull request is merged only up to
+  date with `main`, so its run already tested the merged code. `coverage` is a workflow of its own,
+  run on demand.
 - **Review by an independent agent** on every pull request, before it is merged or reported to the
   maintainer: an agent that does not know the work gets only repository, branch, purpose and the
   item of the plan, and checks the diff first against the systematics of `GUIDE.md` §4 ("Staying on
@@ -233,12 +231,13 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
 
 ## Repository settings
 
-- The repository is private. Pull requests are merged with a merge commit only (squash and rebase
+- The repository is public. Pull requests are merged with a merge commit only (squash and rebase
   merges are off); head branches are deleted after merge.
-- GitHub offers no ruleset for a private repository on the current plan, so `main` is not
-  protected by GitHub: that changes only through a pull request, with the gates green on a branch
-  up to date with `main`, is a process rule. Once the repository is public, a ruleset `main`
-  enforces it as in symcrys.
+- A ruleset `main` protects the default branch: no deletion and no force push; changes only through
+  a pull request, merged with a merge commit; the checks `gates` and `msrv` green on a branch up to
+  date with `main`. Administrators may bypass it through a pull request only; Claude, merging with
+  the maintainer's access, does not use the bypass: it merges only once the required checks are
+  green on a branch up to date with `main`.
 
 ## Cloud-session limits (claude.ai)
 

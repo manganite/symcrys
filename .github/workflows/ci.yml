@@ -1,15 +1,13 @@
 name: CI
 
-# When CI runs: CLAUDE.md, "Git and pull requests". On `main` only where the manifests, the
-# lockfile or this workflow change, which renews the caches the pull requests read.
+# When CI runs: CLAUDE.md, "Git and pull requests".
 on:
   pull_request:
   push:
     branches: ['main']
-    paths: ['Cargo.lock', 'Cargo.toml', '**/Cargo.toml', '.github/workflows/ci.yml']
   workflow_dispatch:
 
-# A newer push to the same pull request cancels the run it makes obsolete.
+# A newer push to the same pull request or to `main` cancels the run it makes obsolete.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
