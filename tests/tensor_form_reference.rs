@@ -49,7 +49,7 @@ fn class_of(printed: &str, cubic: bool) -> CrystalClass {
         "2mm" => "mm2",
         other => other,
     };
-    keys::class(key).unwrap_or_else(|| panic!("ITC Vol. D: not a class: {printed}"))
+    keys::class(key).unwrap_or_else(|| panic!("not a class: {printed}"))
 }
 
 fn classes_of(printed: &str, cubic: bool) -> Vec<CrystalClass> {
@@ -730,7 +730,9 @@ fn yariv_panels() -> Vec<YarivPanel> {
 /// The setting a panel of Yariv is drawn in: the one with the twofold axis along `x_n` (`2∥xn`) or
 /// the mirror normal to it (`m-perp-xn`) that the panel names, found from the Cartesian
 /// operations; the ITC default setting where the panel names no orientation. A panel marked
-/// "(standard orientation)" is drawn in the default setting.
+/// "(standard orientation)" is drawn in the default setting. The settings with rhombohedral axes
+/// are left out: their basis is the obverse one of the same hexagonal cell, so that they have the
+/// Cartesian operations of the setting with hexagonal axes and cannot be told from it.
 fn yariv_setting(class: CrystalClass, panel: &str) -> Setting<CrystalClass> {
     let Some((_, orientation)) = panel.split_once(", ") else {
         return class.default_setting();

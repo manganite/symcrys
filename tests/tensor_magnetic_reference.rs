@@ -6,8 +6,8 @@
 //! groups with a printed `α_ij` that is not symmetric admit a toroidal moment, p. 140), the trigonal
 //! orientations the text names (p. 140), and the direction of `M_s` in Table 1.5.2.4 (p. 113), as
 //! the form of the property and as the magnetic moment at a Wyckoff position whose site symmetry
-//! is the whole group. Which
-//! groups allow each property is compared in `tensor_reference.rs`.
+//! is the whole group. Which groups allow each property is compared in `tensor_reference.rs`;
+//! Newnham's matrices of the magnetic groups in `tensor_matrix_reference.rs`.
 //!
 //! A printed form belongs to the orientation its Hermann–Mauguin symbol names (§ 1.5.7.1, p. 134),
 //! so each printed symbol, the alternatives in square brackets included, is looked up among the

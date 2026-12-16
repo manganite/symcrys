@@ -1,5 +1,5 @@
-//! The tensor forms are those R. E. Newnham, _Properties of Materials_ (2005), prints as matrices
-//! of named coefficients, read from `references/newnham/`: for the crystal classes the
+//! The tensor forms printed as matrices of named coefficients are those of print: R. E. Newnham,
+//! _Properties of Materials_ (2005), read from `references/newnham/`: for the crystal classes the
 //! pyroelectric vector (Table 8.1, p. 53), the dielectric constant (Table 9.1, p. 64), the
 //! piezoelectric matrix `d_ij` (Table 12.2, pp. 91–92), the elastic stiffnesses `c_ij` (Table
 //! 13.1, pp. 108–109) and the gyration tensor (Table 30.1, p. 330); for the magnetic point groups
@@ -491,11 +491,13 @@ fn the_gyration_tensor_has_the_printed_forms() {
 /// The 90 magnetic point groups of Newnham's tables: those without time reversal as an element of
 /// their own.
 fn magnetic_groups() -> Vec<MagneticPointGroup> {
-    MagneticPointGroup::ALL
+    let groups: Vec<MagneticPointGroup> = MagneticPointGroup::ALL
         .iter()
         .copied()
         .filter(|g| !matches!(g, MagneticPointGroup::Grey(_)))
-        .collect()
+        .collect();
+    assert_eq!(groups.len(), 90);
+    groups
 }
 
 /// The errata of a table of the magnetic groups: printed symbol, symbol read; each printed symbol
@@ -503,6 +505,10 @@ fn magnetic_groups() -> Vec<MagneticPointGroup> {
 fn errata(doc: &Document, table_name: &str) -> Vec<(String, String)> {
     let errata = doc.section("Errata").unwrap().tables().unwrap().remove(0);
     assert_eq!(errata.header, ["Table", "Printed", "Read as"]);
+    assert!(
+        errata.rows.iter().all(|r| r[0] == "14.4" || r[0] == "14.5"),
+        "every erratum is one of a table compared here"
+    );
     errata
         .rows
         .iter()
@@ -623,5 +629,7 @@ fn printed_entries_are_read_with_their_signs_and_factors() {
     want[3] = 0.5;
     assert_eq!(d, [want]);
     assert_eq!(newnham_symbol("m'3m'"), "m'-3m'");
+    let key = |s: &str| s.parse::<Setting<MagneticPointGroup>>().unwrap().key();
+    assert_eq!(key("m'-3m'"), key("m'-3'm'"));
     assert_eq!(newnham_symbol("-43m"), "-43m");
 }
