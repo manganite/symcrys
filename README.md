@@ -55,7 +55,7 @@ contributors, human or agent: [`CLAUDE.md`](CLAUDE.md).
 ## Releases
 
 1. Before it: the audits (`CLAUDE.md`, "Audits") and the check of symcrys (`CLAUDE.md`,
-   "Following symcrys"), their findings fixed or kept with their reasons.
+   "Following symcrys"), their findings fixed or recorded in issues.
 2. Release pull request: `version` in `Cargo.toml` (and `Cargo.lock` by `cargo update -p symcrys`);
    move the `Unreleased` entries of `CHANGELOG.md` under `## [X.Y.Z] - YYYY-MM-DD` and update the
    link definitions at the bottom.

@@ -73,11 +73,11 @@
 //! `ARCHITECTURE_PRINT=1` and `-- --nocapture` to print every found line in the form of the
 //! allowlist.
 //!
-//! **The figures of a checkpoint** are printed by the ignored test `the_figures_of_a_checkpoint`
-//! (`-- --ignored --nocapture`): the entries and lines of the allowlist, the lines of library
-//! code, and the lines of library code not listed under `fixed-dimension` with a pattern of code
-//! of a fixed dimension (a range with the bound of two or three, an index 1 or 2, an array of two
-//! or three names taken apart or put together). These are candidates, not findings: the audits read them.
+//! **The figures of an audit** are printed by the ignored test `the_figures_of_an_audit`
+//! (`-- --ignored --nocapture`): the entries and lines of the allowlist, the lines of library code,
+//! and the lines of library code not listed under `fixed-dimension` with a pattern of code of a
+//! fixed dimension (a range with the bound of two or three, an index 1 or 2, an array of two or
+//! three names taken apart or put together). These are candidates, not findings: the audits read them.
 //! The patterns do not see a tuple of three (`let (a, b, c) = …`), products written out, or an
 //! index other than a literal.
 
@@ -1074,6 +1074,12 @@ fn check_header(check: &str, reason: &str, at: &dyn Fn(&str) -> String) {
         "{}",
         at("an entry states its mathematical reason")
     );
+    let first = reason.split_whitespace().next().unwrap_or_default();
+    assert!(
+        !["permanent", "temporary"].contains(&first),
+        "{}",
+        at("an entry is `check path reason`, without a kind")
+    );
 }
 
 fn allowlist() -> BTreeMap<(String, String), Vec<Entry>> {
@@ -1615,7 +1621,7 @@ fn body_patterns(code: &str) -> Vec<&'static str> {
     out
 }
 
-/// The figures of a checkpoint by one fixed method (`CLAUDE.md`, "Audits"): the entries and lines
+/// The figures of an audit by one fixed method (`CLAUDE.md`, "Audits"): the entries and lines
 /// of the allowlist, the lines of library code (lines with code once comments are taken out; blank
 /// and comment-only lines do not count), and the candidates: the lines of library code (bodies,
 /// constants and signatures alike) with a pattern of [`body_patterns`] that are not listed under
@@ -1623,8 +1629,8 @@ fn body_patterns(code: &str) -> Vec<&'static str> {
 /// pattern) and by file. Taken on a clean checkout of a commit, run with
 /// `cargo test --test architecture -- --ignored --nocapture`.
 #[test]
-#[ignore = "prints the figures of a checkpoint"]
-fn the_figures_of_a_checkpoint() {
+#[ignore = "prints the figures of an audit"]
+fn the_figures_of_an_audit() {
     let allowed = allowlist();
     let entries: Vec<&Entry> = allowed.values().flatten().collect();
     let lines: usize = entries.iter().map(|e| e.lines.len()).sum();

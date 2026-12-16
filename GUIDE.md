@@ -92,7 +92,7 @@ by what they compute, not by dimension, not by family and not by the API of a pr
 public surface by family (§5). Every module, type and algorithm has its place in it. These
 rules are binding for every change; an exception is an entry of the allowlist of the
 architecture tests with its mathematical reason, and code that does not hold them otherwise is a
-bug, recorded in an issue.
+bug, which an issue or the epic of a plan lists.
 
 - **A family is given by three things:** the dimension N of the space (1 ≤ N ≤ 3), the rank r of its
   lattice of translations (0 ≤ r ≤ N), and whether its operations carry time reversal. A group of
@@ -156,7 +156,9 @@ bug, recorded in an issue.
   the plane point groups). One algorithm per question. A fast path is no second algorithm where
   it is the same algorithm in a cheaper number type that falls back to the exact one wherever the
   cheaper type cannot decide (an overflow, a rounding), or a specialisation of the one algorithm
-  chosen by its data within it; either is tested equal to the general path.
+  chosen within it by its data, never by the dimension or the family; either is tested equal to
+  the general path on input on both sides of the switch (where the fast path decides and where it
+  falls back or does not apply).
 - **Architecture tests** (`tests/architecture.rs`, part of the gate `test`) enforce what the text of
   the code shows: no analysis written for one dimension or one family, no matrix or vector of
   fixed size outside `math` and the boundary of the API, no conversion of a point operation into
@@ -242,7 +244,7 @@ bug, recorded in an issue.
   are `pub(crate)` in the same module.
 - **One cache mechanism** for resolved settings and other expensive catalogue results. Performance
   work is driven by the benchmarks in `benches/`; a change gives up a timing they measure only
-  with the maintainer's consent (`CLAUDE.md`, "Making a change").
+  as `CLAUDE.md` says ("Making a change").
 - `clippy::pedantic` is clean; every public item has rustdoc (`#![warn(missing_docs)]`).
 
 ## 5. The API
@@ -433,9 +435,8 @@ bug, recorded in an issue.
   linked, not repeated.
 - **The current state only.** Documentation, comments and rustdoc describe what holds now; the rules
   of §4 and §5 and the conventions are the binding target, and where the code does not hold them
-  yet, an issue or the plan of the work lists it. How it was reached
-  (alternatives, discussions, earlier versions) is kept in issues, pull requests, `CHANGELOG.md` and
-  git.
+  yet, an issue or the epic of a plan lists it. How it was reached (alternatives, discussions,
+  earlier versions) is kept in issues, pull requests, `CHANGELOG.md` and git.
 - **Neutral wording.** Rules and documentation state what holds, not who said it or when: no names
   of persons, no dates of decisions, no quotations from conversations, no issue numbers in what
   users read. A rule may carry a one-line reason where that prevents reopening a question.
