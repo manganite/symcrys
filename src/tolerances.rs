@@ -62,30 +62,30 @@ pub(crate) const CONTINUED_FRACTION_QUOTIENTS: usize = 93;
 /// leaves a margin. Checked when the crate is compiled.
 pub(crate) const PLAIN_EXPONENT: u64 = 300;
 
-/// ⌈log₂ x⌉ for x ≥ 1.
-const fn ceil_log2(x: u64) -> u64 {
-    if x <= 1 {
-        0
-    } else {
-        (u64::BITS - (x - 1).leading_zeros()) as u64
-    }
-}
-
-/// n!.
-const fn factorial(n: u64) -> u64 {
-    let mut f = 1;
-    let mut k = 2;
-    while k <= n {
-        f *= k;
-        k += 1;
-    }
-    f
-}
-
-/// The largest rank of a tensor.
-const LARGEST_RANK: u64 = TensorRank::ALL[TensorRank::ALL.len() - 1].value() as u64;
-
 const _: () = {
+    /// ⌈log₂ x⌉ for x ≥ 1.
+    const fn ceil_log2(x: u64) -> u64 {
+        if x <= 1 {
+            0
+        } else {
+            (u64::BITS - (x - 1).leading_zeros()) as u64
+        }
+    }
+
+    /// n!.
+    const fn factorial(n: u64) -> u64 {
+        let mut f = 1;
+        let mut k = 2;
+        while k <= n {
+            f *= k;
+            k += 1;
+        }
+        f
+    }
+
+    /// The largest rank of a tensor.
+    const LARGEST_RANK: u64 = TensorRank::ALL[TensorRank::ALL.len() - 1].value() as u64;
+
     let d = LARGEST_DIMENSION as u64;
     // The least multiple of a product of d plain factors, 2^-(d·300 + 52), and the largest sum
     // of d! such products, below 2^(d·301 + ⌈log₂ d!⌉), lie in the normal range.
