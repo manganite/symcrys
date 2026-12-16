@@ -41,7 +41,8 @@ cargo fmt --all -- --check                                           # fmt
 cargo clippy --workspace --all-targets --all-features -- -D warnings # clippy
 cargo test --workspace --no-default-features                         # test (includes tests/wording.rs)
 cargo test --workspace --all-features                                # test (all features)
-RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features   # doc
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features   # doc, then again
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --document-private-items
 cargo package --locked -p symcrys          # package: the published crate builds alone
                                            #   (add --allow-dirty on uncommitted changes)
 cargo +<rust-version> test --workspace --all-features --locked       # msrv

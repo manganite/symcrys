@@ -459,6 +459,6 @@ bug, which an issue or the epic of a plan lists.
 - **Edition 2024.** The minimum supported Rust version is `rust-version` in `Cargo.toml`; CI builds
   and tests with it, so that it stays true.
 - **rustfmt** for formatting, **clippy** (`all` and `pedantic`) with warnings as errors, rustdoc
-  with warnings as errors.
+  of the public and of the private items with warnings as errors.
 - **The published package** holds the library only: `references/`, `tests/`, `.github/` and the
   process documents are excluded in `Cargo.toml`, and `cargo package` builds what remains.

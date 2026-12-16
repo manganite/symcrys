@@ -177,11 +177,11 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   `audit/`, `test/`, `perf/`), Conventional Commits (`type(scope): summary`), pull request to
   `main`, merged with a merge commit (no squash).
 - **Gates**, run by CI on every pull request for the whole workspace, job `gates` on stable Rust:
-  `fmt`, `clippy`, `test`, `test (all features)`, `doc` and `package` (the published crate
-  `symcrys`); job `msrv`: build and test with the `rust-version` of `Cargo.toml`. A report names
-  all seven with their result, a skipped one as skipped. Not a gate: `coverage` (a report of
-  untested paths, no percentage to reach), run on demand. The commands: `README.md`,
-  "Development".
+  `fmt`, `clippy`, `test`, `test (all features)`, `doc` (public and private items) and `package`
+  (the published crate `symcrys`); job `msrv`: build and test with the `rust-version` of
+  `Cargo.toml`. A report names all seven with their result, a skipped one as skipped. Not a gate:
+  `coverage` (a report of untested paths, no percentage to reach), run on demand. The commands:
+  `README.md`, "Development".
 - **Actions minutes are limited** (a private repository). The gates run locally before a push, as
   far as the local toolchains allow (`msrv` otherwise in CI); a branch of a pull request is pushed
   once per round of work or of review, not after every commit. CI runs on pull requests and on

@@ -47,7 +47,10 @@ jobs:
       - name: test (all features)
         run: cargo test --workspace --all-features
       - name: doc
-        run: cargo doc --workspace --no-deps --all-features
+        # The public documentation, then that of every item, private ones included.
+        run: |
+          cargo doc --workspace --no-deps --all-features
+          cargo doc --workspace --no-deps --all-features --document-private-items
         env:
           RUSTDOCFLAGS: '-D warnings'
       - name: package
