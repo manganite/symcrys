@@ -1,7 +1,11 @@
 //! The public API of the crate against its mapping to the bindings, `crates/MAPPING.md`, in both
 //! directions: every public item that the head of the mapping gives a row ("How to read it") has
 //! exactly one row, by its one public path as the column **Rust** writes it, and every row names
-//! an item of the crate.
+//! an item of the crate. Beside the rows: the note of the row of every public struct and enum
+//! lists after `Traits:` exactly the standard traits of the head that the type implements (none
+//! where its row has a mark for both bindings); `crates/members.txt`, which the tests of the
+//! bindings read, lists the members of the keys and enumerations of the crate (rules K and E of
+//! the mapping); and no binding enables the crate's feature `serde`.
 //!
 //! **The inventory** of the public API is read from the JSON output of rustdoc, an unstable format
 //! that only a nightly toolchain writes. The toolchain is pinned, and so is the version of the
@@ -63,6 +67,30 @@ const MARKS: [&str; 4] = ["Excluded", "Folded", "Native", "Array"];
 /// The bindings, as the notes of the mapping name them.
 const BINDINGS: [&str; 2] = ["Python", "TypeScript"];
 
+/// The standard traits that the head of the mapping names, in the order in which a note lists
+/// them after `Traits:`; `PartialEq` is listed only where the type is not `Eq`.
+const TRAITS: [&str; 9] = [
+    "Display",
+    "FromStr",
+    "Error",
+    "Eq",
+    "PartialEq",
+    "Hash",
+    "Ord",
+    "Default",
+    "Neg",
+];
+
+/// The key whose variants carry data: its members are named by decision 5 of the mapping, from
+/// the variants of the keys its variants hold.
+const MAGNETIC_POINT_GROUP: &str = "magnetic_point_groups::MagneticPointGroup";
+
+/// The list of the members of the keys and enumerations, which the tests of the bindings read.
+const MEMBERS: &str = "crates/members.txt";
+
+/// The variable of the environment that makes the test of the members write [`MEMBERS`].
+const WRITE_MEMBERS: &str = "SYMCRYS_WRITE_MEMBERS";
+
 fn workspace() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
 }
@@ -75,6 +103,8 @@ struct Row {
     cells: [String; 2],
     /// The mark the note begins with, and the bindings it applies to.
     mark: Option<(String, [bool; 2])>,
+    /// The standard traits the note lists after `Traits:`.
+    traits: Vec<String>,
 }
 
 impl Row {
@@ -110,6 +140,44 @@ fn mark(note: &str) -> Result<Option<(String, [bool; 2])>, String> {
     Ok(Some((name.to_string(), bindings)))
 }
 
+/// The standard traits that a note lists at its end, after `Traits:`: traits of [`TRAITS`], each
+/// once and in its order, `Eq` and `PartialEq` not both.
+fn traits(note: &str) -> Result<Vec<String>, String> {
+    let Some((_, list)) = note.split_once("Traits:") else {
+        return Ok(Vec::new());
+    };
+    let Some(list) = list
+        .trim_start()
+        .strip_suffix('.')
+        .filter(|l| !l.contains(['.', ':']))
+    else {
+        return Err(format!(
+            "the list after Traits: ends the note, with a full stop: {note}"
+        ));
+    };
+    let names: Vec<String> = list.split(", ").map(str::to_string).collect();
+    let mut last = None;
+    for name in &names {
+        let Some(i) = TRAITS.iter().position(|t| t == name) else {
+            return Err(format!(
+                "Traits: lists `{name}`, which is none of {}",
+                TRAITS.join(", ")
+            ));
+        };
+        if last.is_some_and(|l| l >= i) {
+            return Err(format!(
+                "Traits: lists each trait once, in the order {}",
+                TRAITS.join(", ")
+            ));
+        }
+        last = Some(i);
+    }
+    if names.iter().any(|n| n == "Eq") && names.iter().any(|n| n == "PartialEq") {
+        return Err("Traits: lists `Eq`, which implies `PartialEq`, not both".to_string());
+    }
+    Ok(names)
+}
+
 /// The rows of the mapping, by the path of their column **Rust**; a malformed row or a path with
 /// two rows is an error.
 fn mapping() -> Result<BTreeMap<String, Row>, Vec<String>> {
@@ -134,9 +202,9 @@ fn mapping() -> Result<BTreeMap<String, Row>, Vec<String>> {
                 ));
                 continue;
             };
-            let mark = match mark(&note) {
-                Ok(mark) => mark,
-                Err(e) => {
+            let (mark, traits) = match (mark(&note), traits(&note)) {
+                (Ok(mark), Ok(traits)) => (mark, traits),
+                (Err(e), _) | (_, Err(e)) => {
                     errors.push(format!("`{path}`: {e}"));
                     continue;
                 }
@@ -145,6 +213,7 @@ fn mapping() -> Result<BTreeMap<String, Row>, Vec<String>> {
                 rust: path.to_string(),
                 cells: [python, typescript],
                 mark,
+                traits,
             };
             if rows.insert(path.to_string(), row).is_some() {
                 errors.push(format!("`{path}` has two rows"));
@@ -188,6 +257,61 @@ fn the_marks_agree_with_the_cells() {
         }
     }
     assert!(errors.is_empty(), "{}", errors.join("\n"));
+}
+
+/// A type whose row has a mark for both bindings lists no traits: no binding has a counterpart
+/// of them.
+#[test]
+fn a_type_marked_for_both_bindings_lists_no_traits() {
+    let rows = mapping().unwrap_or_else(|errors| panic!("{}", errors.join("\n")));
+    let listing: Vec<&str> = rows
+        .values()
+        .filter(|row| row.is_marked_for_both() && !row.traits.is_empty())
+        .map(|row| row.rust.as_str())
+        .collect();
+    assert!(
+        listing.is_empty(),
+        "marked for both bindings, yet with Traits: {}",
+        listing.join(", ")
+    );
+}
+
+/// No binding enables the crate's optional feature `serde`: a binding converts into boundary
+/// types of its own (`GUIDE.md` §5, "Bindings"; `crates/MAPPING.md`, "The rules applied"). Read
+/// from the manifest of each binding: a feature `symcrys/serde`, or `serde` among the features of
+/// its dependency `symcrys`.
+#[test]
+fn no_binding_enables_the_feature_serde_of_the_crate() {
+    let mut errors = Vec::new();
+    let mut manifests = 0;
+    for entry in fs::read_dir(workspace().join("crates")).expect("crates/ is readable") {
+        let manifest = entry
+            .expect("an entry of crates/")
+            .path()
+            .join("Cargo.toml");
+        let Ok(text) = fs::read_to_string(&manifest) else {
+            continue;
+        };
+        manifests += 1;
+        let mut in_dependency = false;
+        for line in text.lines().map(str::trim) {
+            if line.starts_with('[') {
+                in_dependency = line.trim_end_matches(']').ends_with("dependencies.symcrys");
+                continue;
+            }
+            let names_crate = line.starts_with("symcrys ") || line.starts_with("symcrys=");
+            let features = names_crate || (in_dependency && line.starts_with("features"));
+            if line.contains("symcrys/serde") || (features && line.contains("\"serde\"")) {
+                errors.push(format!("{}: {line}", manifest.display()));
+            }
+        }
+    }
+    assert!(manifests >= 2, "the manifests of the bindings are read");
+    assert!(
+        errors.is_empty(),
+        "a binding enables the feature serde of the crate:\n{}",
+        errors.join("\n")
+    );
 }
 
 /// The JSON output of rustdoc for the crate: its index of items and the root module.
@@ -524,4 +648,233 @@ fn every_public_item_has_its_row_and_every_row_an_item() {
         }
     }
     assert!(errors.is_empty(), "{}", errors.join("\n"));
+}
+
+/// The kind of a public type of the crate (`struct`, `enum`, …) and its inner data.
+fn type_of<'a>(doc: &'a Rustdoc, id: &str) -> (&'a str, &'a Value) {
+    inner(doc.item(&Value::String(id.to_string())))
+}
+
+/// The standard traits of [`TRAITS`] that a type implements, in their order; `PartialEq` only
+/// where the type is not `Eq`.
+fn implemented_traits(doc: &Rustdoc, data: &Value) -> Vec<String> {
+    let mut found = BTreeSet::new();
+    for id in ids(&data["impls"]) {
+        let (_, block) = inner(doc.item(id));
+        if block["trait"].is_null()
+            || block["is_synthetic"] == true
+            || !block["blanket_impl"].is_null()
+        {
+            continue;
+        }
+        let name = block["trait"]["path"]
+            .as_str()
+            .expect("the path of a trait")
+            .rsplit("::")
+            .next()
+            .expect("a name");
+        found.insert(name.to_string());
+    }
+    if found.contains("Eq") {
+        found.remove("PartialEq");
+    }
+    TRAITS
+        .iter()
+        .filter(|t| found.contains(**t))
+        .map(ToString::to_string)
+        .collect()
+}
+
+/// The note of the row of every public struct and enum lists, after `Traits:`, exactly the
+/// standard traits of the head of the mapping that the type implements, unless its row has a mark
+/// for both bindings; no other row lists traits.
+#[test]
+#[ignore = "needs the JSON of rustdoc of the pinned nightly toolchain (see the documentation of this file)"]
+fn every_type_lists_its_standard_traits() {
+    let rows = mapping().unwrap_or_else(|errors| panic!("{}", errors.join("\n")));
+    let doc = Rustdoc::load();
+    let inventory = Inventory::of(&doc);
+    let mut errors = Vec::new();
+    let mut checked = BTreeSet::new();
+    for (id, path) in &inventory.types {
+        let (kind, data) = type_of(&doc, id);
+        let Some(row) = rows.get(path) else { continue };
+        if !matches!(kind, "struct" | "enum") {
+            continue;
+        }
+        checked.insert(path.as_str());
+        let expected = if row.is_marked_for_both() {
+            Vec::new()
+        } else {
+            implemented_traits(&doc, data)
+        };
+        if row.traits != expected {
+            errors.push(format!(
+                "`{path}` lists Traits: {}; the crate gives it {}",
+                display_list(&row.traits),
+                display_list(&expected)
+            ));
+        }
+    }
+    assert!(checked.len() > 50, "the types of the crate are read");
+    for row in rows.values() {
+        if !row.traits.is_empty() && !checked.contains(row.rust.as_str()) {
+            errors.push(format!(
+                "`{}` lists traits but is no public struct or enum",
+                row.rust
+            ));
+        }
+    }
+    assert!(errors.is_empty(), "{}", errors.join("\n"));
+}
+
+fn display_list(traits: &[String]) -> String {
+    if traits.is_empty() {
+        "none".to_string()
+    } else {
+        traits.join(", ")
+    }
+}
+
+/// The names of the variants of an enum, in the order of their declaration, and whether one of
+/// them carries data.
+fn variants<'a>(doc: &'a Rustdoc, data: &Value) -> (Vec<&'a str>, bool) {
+    let variants: Vec<&Value> = ids(&data["variants"]).iter().map(|v| doc.item(v)).collect();
+    let has_data = variants.iter().any(|v| inner(v).1["kind"] != "plain");
+    (variants.into_iter().map(name).collect(), has_data)
+}
+
+/// The members of [`MAGNETIC_POINT_GROUP`] by decision 5 of the mapping: the name of the variant
+/// of each crystal class for its white group, the same followed by `1P` for its grey group (the
+/// symbol followed by `1'`), and the name of each black-and-white group.
+fn magnetic_point_group_members(
+    doc: &Rustdoc,
+    inventory: &Inventory,
+    data: &Value,
+) -> Result<Vec<String>, String> {
+    let shape: Vec<(String, Option<String>)> = ids(&data["variants"])
+        .iter()
+        .map(|v| {
+            let variant = doc.item(v);
+            let fields = ids(&inner(variant).1["kind"]["tuple"]);
+            let held = match fields {
+                [field] => inventory
+                    .types
+                    .get(&id_of(&inner(doc.item(field)).1["resolved_path"]["id"]))
+                    .cloned(),
+                _ => None,
+            };
+            (name(variant).to_string(), held)
+        })
+        .collect();
+    let class = "crystal_classes::CrystalClass";
+    let black_white = "magnetic_point_groups::BlackWhitePointGroup";
+    let expected = [
+        ("White", class),
+        ("Grey", class),
+        ("BlackWhite", black_white),
+    ];
+    let matches = shape.len() == expected.len()
+        && shape
+            .iter()
+            .zip(expected)
+            .all(|((v, held), (ev, eh))| v == ev && held.as_deref() == Some(eh));
+    if !matches {
+        return Err(format!(
+            "decision 5 of the mapping names the members of `{MAGNETIC_POINT_GROUP}` by its \
+             variants White({class}), Grey({class}) and BlackWhite({black_white}); the crate has \
+             {shape:?}"
+        ));
+    }
+    let names_of = |path: &str| -> Vec<String> {
+        let (id, _) = inventory
+            .types
+            .iter()
+            .find(|(_, p)| p.as_str() == path)
+            .expect("the key is a public type");
+        variants(doc, type_of(doc, id).1)
+            .0
+            .into_iter()
+            .map(str::to_string)
+            .collect()
+    };
+    let classes = names_of(class);
+    Ok(classes
+        .iter()
+        .cloned()
+        .chain(classes.iter().map(|c| format!("{c}1P")))
+        .chain(names_of(black_white))
+        .collect())
+}
+
+/// The lines of [`MEMBERS`]: each enumeration without data and each key whose row has no mark for
+/// both bindings, by its path, with the names of its members.
+fn member_lines(
+    doc: &Rustdoc,
+    inventory: &Inventory,
+    rows: &BTreeMap<String, Row>,
+) -> Result<Vec<String>, String> {
+    let mut lines = Vec::new();
+    for (id, path) in &inventory.types {
+        let (kind, data) = type_of(doc, id);
+        if kind != "enum" || rows.get(path).is_none_or(Row::is_marked_for_both) {
+            continue;
+        }
+        let members = match variants(doc, data) {
+            _ if path == MAGNETIC_POINT_GROUP => {
+                magnetic_point_group_members(doc, inventory, data)?
+            }
+            (_, true) => continue,
+            (names, false) => names.into_iter().map(str::to_string).collect(),
+        };
+        lines.push(format!("{path}: {}", members.join(" ")));
+    }
+    lines.sort();
+    Ok(lines)
+}
+
+/// The members of the keys and enumerations that the tests of the bindings hold their
+/// counterparts to (`crates/MAPPING.md`, rules K and E) are those of the crate: [`MEMBERS`] lists,
+/// for each enumeration without data and for `MagneticPointGroup`, the names of the members in
+/// the order of the variants. With the variable [`WRITE_MEMBERS`] set, the test writes the file.
+#[test]
+#[ignore = "needs the JSON of rustdoc of the pinned nightly toolchain (see the documentation of this file)"]
+fn the_members_of_keys_and_enumerations_are_listed() {
+    let rows = mapping().unwrap_or_else(|errors| panic!("{}", errors.join("\n")));
+    let doc = Rustdoc::load();
+    let inventory = Inventory::of(&doc);
+    let lines = member_lines(&doc, &inventory, &rows).unwrap_or_else(|e| panic!("{e}"));
+    assert!(lines.len() > 30, "the enumerations of the crate are read");
+    let head = "# The members of the keys and enumerations of the crate (crates/MAPPING.md, rules K \
+                and E): for\n# each enumeration without data, and for `MagneticPointGroup` by \
+                decision 5, its path and the\n# names of its members in the order of the \
+                variants. The tests of the bindings read this file;\n# \
+                tests/api_mapping_audit.rs holds it to the crate and writes it with \
+                SYMCRYS_WRITE_MEMBERS=1.\n";
+    let expected = format!("{head}{}\n", lines.join("\n"));
+    let path = workspace().join(MEMBERS);
+    if std::env::var_os(WRITE_MEMBERS).is_some() {
+        fs::write(&path, &expected).expect("crates/members.txt is writable");
+        return;
+    }
+    let found = fs::read_to_string(&path).unwrap_or_default();
+    let found_lines: BTreeSet<&str> = found.lines().collect();
+    let expected_lines: BTreeSet<&str> = expected.lines().collect();
+    let mut errors: Vec<String> = expected_lines
+        .difference(&found_lines)
+        .map(|l| format!("missing: {l}"))
+        .chain(
+            found_lines
+                .difference(&expected_lines)
+                .map(|l| format!("not of the crate: {l}")),
+        )
+        .collect();
+    if errors.is_empty() && found != expected {
+        errors.push("the lines are in the order of their paths".to_string());
+    }
+    assert!(
+        errors.is_empty(),
+        "{MEMBERS} is not that of the crate; write it with {WRITE_MEMBERS}=1 and this test:\n{}",
+        errors.join("\n")
+    );
 }

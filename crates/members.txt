@@ -1,0 +1,45 @@
+# The members of the keys and enumerations of the crate (crates/MAPPING.md, rules K and E): for
+# each enumeration without data, and for `MagneticPointGroup` by decision 5, its path and the
+# names of its members in the order of the variants. The tests of the bindings read this file;
+# tests/api_mapping_audit.rs holds it to the crate and writes it with SYMCRYS_WRITE_MEMBERS=1.
+AffineOperationKind: Identity Translation Rotation ScrewRotation Inversion Rotoinversion Reflection GlideReflection
+CellAngle: Alpha Beta Gamma
+CellParameter: A B C Alpha Beta Gamma
+IntrinsicSymmetry: General SymmetricFirstPair SymmetricLastPair TotallySymmetric Antisymmetric SymmetricPairs SymmetricPairsExchangeable
+MagneticTensorProperty: Pyroelectric Ferroaxial Gyrotropic Piezoelectric Ferrotoroidic Ferromagnetic Magnetoelectric Piezomagnetic
+OperationKind: Identity Inversion Rotation Rotoinversion Reflection
+Sense: Plus Minus
+SymmetryElementKind: Mirror Glide Rotation Screw Rotoinversion Centre
+TensorKind: Polar Axial
+TensorProperty: Pyroelectric Ferroaxial Gyrotropic Piezoelectric
+TensorRank: Zero One Two Three Four
+TimeParity: Even Odd
+VoigtFactor: One Two
+crystal_classes::BodyCentredTetragonalCell: Conventional F1 F2 Primitive
+crystal_classes::BravaisLattice: AP MP MS OP OS OI OF TP TI HP HR CP CI CF
+crystal_classes::CellChoice: One Two Three
+crystal_classes::CentredCubicCell: Conventional Primitive
+crystal_classes::CrystalClass: _1 Bar1 _2 M _2OverM _222 Mm2 Mmm _4 Bar4 _4OverM _422 _4Mm Bar42M _4OverMmm _3 Bar3 _32 _3M Bar3M _6 Bar6 _6OverM _622 _6Mm Bar6M2 _6OverMmm _23 MBar3 _432 Bar43M MBar3M
+crystal_classes::CrystalFamily: Triclinic Monoclinic Orthorhombic Tetragonal Hexagonal Cubic
+crystal_classes::CrystalFormType: Pedion Pinacoid Sphenoid RhombicDisphenoid RhombicPyramid RhombicPrism RhombicDipyramid TetragonalPyramid TetragonalDisphenoid TetragonalPrism TetragonalTrapezohedron DitetragonalPyramid TetragonalScalenohedron TetragonalDipyramid DitetragonalPrism DitetragonalDipyramid TrigonalPyramid TrigonalPrism TrigonalTrapezohedron DitrigonalPyramid Rhombohedron DitrigonalPrism HexagonalPyramid TrigonalDipyramid HexagonalPrism DitrigonalScalenohedron HexagonalTrapezohedron DihexagonalPyramid DitrigonalDipyramid DihexagonalPrism HexagonalDipyramid DihexagonalDipyramid Tetrahedron Cube Octahedron PentagonTritetrahedron PentagonDodecahedron TetragonTritetrahedron TrigonTritetrahedron RhombDodecahedron Didodecahedron TrigonTrioctahedron TetragonTrioctahedron PentagonTrioctahedron Hexatetrahedron Tetrahexahedron Hexaoctahedron
+crystal_classes::CrystalSystem: Triclinic Monoclinic Orthorhombic Tetragonal Trigonal Hexagonal Cubic
+crystal_classes::HexagonalCell: Conventional C1 C2 C3 H1 H2 H3 D1 D2
+crystal_classes::HhlCondition: HSmaller HLarger
+crystal_classes::LatticeAxes: Hexagonal Rhombohedral
+crystal_classes::LatticeSystem: Triclinic Monoclinic Orthorhombic Tetragonal Hexagonal Rhombohedral Cubic
+crystal_classes::OrthorhombicSetting: Abc BaMinusC Cab MinusCba Bca AMinusCb
+crystal_classes::PrimitiveTetragonalCell: Conventional C1 C2
+crystal_classes::RhombohedralSetting: Obverse Reverse
+crystal_classes::TripleHexagonalCell: R1 R2 R3
+crystal_classes::UniqueAxis: A B C
+frieze_groups::FriezeGroup: P1 P211 P1m1 P11m P11g P2mm P2mg
+line_groups::LineGroup: P1 Pm
+line_point_groups::LineCrystalFormType: Pedion Pinacoid
+line_point_groups::LinePointGroup: _1 M
+magnetic_point_groups::BlackWhitePointGroup: Bar1P _2P MP _2POverMP _2OverMP _2POverM _2P2P2 MPMP2 _2PMPM MmPMP MPMPMP MmmP _4P Bar4P _4POverM _4OverMP _4POverMP _4P22P _42P2P _4PMmP _4MPMP Bar4P2MP Bar4PM2P Bar42PMP _4POverMmmP _4OverMmPMP _4OverMPMPMP _4OverMPMm _4POverMPMPM Bar3P _32P _3MP Bar3MP Bar3PMP Bar3PM _6P Bar6P _6POverMP _6OverMP _6POverM _6P22P _62P2P _6PMmP _6MPMP Bar6P2MP Bar6PM2P Bar6MP2P _6POverMPMmP _6OverMmPMP _6OverMPMPMP _6OverMPMm _6POverMmmP MPBar3P _4P32P Bar4P3MP MBar3MP MPBar3PMP MPBar3PM
+magnetic_point_groups::MagneticPointGroup: _1 Bar1 _2 M _2OverM _222 Mm2 Mmm _4 Bar4 _4OverM _422 _4Mm Bar42M _4OverMmm _3 Bar3 _32 _3M Bar3M _6 Bar6 _6OverM _622 _6Mm Bar6M2 _6OverMmm _23 MBar3 _432 Bar43M MBar3M _11P Bar11P _21P M1P _2OverM1P _2221P Mm21P Mmm1P _41P Bar41P _4OverM1P _4221P _4Mm1P Bar42M1P _4OverMmm1P _31P Bar31P _321P _3M1P Bar3M1P _61P Bar61P _6OverM1P _6221P _6Mm1P Bar6M21P _6OverMmm1P _231P MBar31P _4321P Bar43M1P MBar3M1P Bar1P _2P MP _2POverMP _2OverMP _2POverM _2P2P2 MPMP2 _2PMPM MmPMP MPMPMP MmmP _4P Bar4P _4POverM _4OverMP _4POverMP _4P22P _42P2P _4PMmP _4MPMP Bar4P2MP Bar4PM2P Bar42PMP _4POverMmmP _4OverMmPMP _4OverMPMPMP _4OverMPMm _4POverMPMPM Bar3P _32P _3MP Bar3MP Bar3PMP Bar3PM _6P Bar6P _6POverMP _6OverMP _6POverM _6P22P _62P2P _6PMmP _6MPMP Bar6P2MP Bar6PM2P Bar6MP2P _6POverMPMmP _6OverMmPMP _6OverMPMPMP _6OverMPMm _6POverMmmP MPBar3P _4P32P Bar4P3MP MBar3MP MPBar3PMP MPBar3PM
+plane_groups::PlaneGroup: P1 P2 Pm Pg Cm P2mm P2mg P2gg C2mm P4 P4mm P4gm P3 P3m1 P31m P6 P6mm
+plane_point_groups::PlaneBravaisLattice: Mp Op Oc Tp Hp
+plane_point_groups::PlaneCrystalFormType: SingleEdge PairOfParallelEdges PairOfEdges Rhomb Square Ditetragon Trigon Ditrigon Hexagon Dihexagon
+plane_point_groups::PlaneCrystalSystem: Oblique Rectangular Square Hexagonal
+plane_point_groups::PlanePointGroup: _1 _2 M _2Mm _4 _4Mm _3 _3M _6 _6Mm

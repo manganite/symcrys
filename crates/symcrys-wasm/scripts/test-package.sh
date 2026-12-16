@@ -2,8 +2,9 @@
 # Packs the built package, installs the tarball and the TypeScript of `devDependencies` into an
 # empty project, and runs the tests there: `tsc` on the usage file and the tests of Node, which
 # import the package by its name, as a caller of the published package does. The project lies at
-# `crates/symcrys-wasm` of a temporary directory, beside a copy of `crates/MAPPING.md`, so that the
-# test of the mapping finds the mapping and `tests/missing.txt` where it finds them in the checkout.
+# `crates/symcrys-wasm` of a temporary directory, beside a copy of `crates/MAPPING.md` and
+# `crates/members.txt`, so that the test of the mapping finds them and `tests/missing.txt` where
+# it finds them in the checkout.
 set -eu
 
 package=$(cd "$(dirname "$0")/.." && pwd)
@@ -11,7 +12,7 @@ root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 project="$root/crates/symcrys-wasm"
 mkdir -p "$project/tests"
-cp "$package/../MAPPING.md" "$root/crates/"
+cp "$package/../MAPPING.md" "$package/../members.txt" "$root/crates/"
 
 typescript=$(node -p "require('$package/package.json').devDependencies.typescript")
 tarball=$(cd "$package" && npm pack --silent --pack-destination "$project")

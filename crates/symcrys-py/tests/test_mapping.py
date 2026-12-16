@@ -1,37 +1,54 @@
-"""The installed package against the mapping of the API, `crates/MAPPING.md`.
+"""The installed package against the mapping of the API, `crates/MAPPING.md`, in both directions.
 
-Every row that the package is to bind has its counterpart in the package, or is listed in
-`tests/missing.txt`, and only then. The head of the mapping says how a row is read: which rows a
-binding is to bind ("How to read it": the marks), and how the name of a counterpart is read from
-the column Python ("Reading a counterpart").
+Every row that the package is to bind has its counterpart in the package, every standard trait
+that a bound type lists has the counterpart of rule T, and every item of the bindings only is in
+the package, or the line of each is in `tests/missing.txt`, and only then. Every key and
+enumeration that is bound has the members of the crate (`crates/members.txt`), and every name that
+the package exports, and every public member of its classes, is a counterpart of a row or an item
+of the bindings only. The head of the mapping says how a row is read: which rows a binding is to
+bind ("How to read it": the marks), how the name of a counterpart is read from the column Python
+("Reading a counterpart"), and what the lines of `tests/missing.txt` are.
 """
 
 from __future__ import annotations
 
+import builtins
+import enum
 import importlib
 import inspect
+import pkgutil
 import re
 import types
 import typing
+from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
 MAPPING = Path(__file__).resolve().parents[2] / "MAPPING.md"
+MEMBERS = Path(__file__).resolve().parents[2] / "members.txt"
 MISSING = Path(__file__).resolve().parent / "missing.txt"
 
 HEADER = ["Rust", "Python", "TypeScript", "Note"]
+ONLY_HEADER = ["Python", "TypeScript", "Note"]
 BINDING = "Python"
 MARK = re.compile(r"\*\*(Excluded|Folded|Native|Array):\*\*\s*(?:(Python|TypeScript):)?")
+TRAITS = re.compile(r"Traits: ([\w, ]+)\.$")
+PACKAGE = "symcrys"
+# The line of an item of the bindings only in `tests/missing.txt`.
+ONLY = "[only] "
+# The methods of the order of rule T.
+ORDER = ("__lt__", "__le__", "__gt__", "__ge__")
 
 
 @dataclass(frozen=True)
 class Row:
-    """A row of the mapping: the path of its column Rust, its cell for Python, and whether its
-    mark applies to Python."""
+    """A row of the mapping: the path of its column Rust, its cell for Python, whether its mark
+    applies to Python, and the standard traits its note lists."""
 
     rust: str
     cell: str
     marked: bool
+    traits: tuple[str, ...]
 
 
 class Unreadable(Exception):
@@ -44,28 +61,59 @@ def split_row(line: str) -> list[str]:
     return [cell.strip().replace("\\|", "|") for cell in re.split(r"(?<!\\)\|", inner)]
 
 
-def read_mapping() -> dict[str, Row]:
-    """The rows of the tables of the mapping, by the path of their column Rust."""
-    rows: dict[str, Row] = {}
+def read_tables(header: list[str]) -> list[list[str]]:
+    """The rows of the tables of the mapping with the header, as cells."""
+    found: list[list[str]] = []
     in_table = False
     for line in MAPPING.read_text(encoding="utf-8").splitlines():
         if not line.startswith("|"):
             in_table = False
             continue
         cells = split_row(line)
-        if cells == HEADER:
+        if cells == header:
             in_table = True
             continue
-        if not in_table or set(cells[0]) <= set("-: "):
-            continue
-        rust, python, _, note = cells
+        if in_table and not set(cells[0]) <= set("-: "):
+            found.append(cells)
+    return found
+
+
+def read_mapping() -> dict[str, Row]:
+    """The rows of the tables of the mapping, by the path of their column Rust."""
+    rows: dict[str, Row] = {}
+    for rust, python, _, note in read_tables(HEADER):
         assert rust.startswith("`") and rust.endswith("`"), f"a path in backticks: {rust}"
         path = rust[1:-1]
         mark = MARK.match(note)
         marked = mark is not None and mark.group(2) in (None, BINDING)
+        listed = TRAITS.search(note)
+        traits = tuple(listed.group(1).split(", ")) if listed else ()
         assert path not in rows, f"`{path}` has two rows"
-        rows[path] = Row(path, python, marked)
+        rows[path] = Row(path, python, marked, traits)
     return rows
+
+
+def read_only() -> list[str]:
+    """The items of the bindings only that Python has: `module:name`, `module:Class.member`."""
+    items = []
+    for python, _, _ in read_tables(ONLY_HEADER):
+        if python == "—":
+            continue
+        m = re.fullmatch(r"`(symcrys(?:\.\w+)*:\w+(?:\.\w+)?)(?:: .*| = .*)?`", python)
+        if m is None:
+            raise Unreadable(f"an item of the bindings only: {python}")
+        items.append(m.group(1))
+    return items
+
+
+def read_members() -> dict[str, list[str]]:
+    """The members of the keys and enumerations of the crate, by the path of their type."""
+    members = {}
+    for line in MEMBERS.read_text(encoding="utf-8").splitlines():
+        if line and not line.startswith("#"):
+            path, names = line.split(": ")
+            members[path] = names.split(" ")
+    return members
 
 
 def parent(path: str) -> str | None:
@@ -99,8 +147,9 @@ def read_cell(cell: str) -> list[Spec]:
     text = cell[1:-1]
     if m := re.match(r"module (symcrys(?:\.\w+)*)$", text):
         return [("module", m.group(1))]
-    if m := re.match(r"class (\w+)\b", text):
-        return [("top", m.group(1))]
+    if m := re.match(r"class (\w+)(?:\([^)]*\))?(?:: (.*))?$", text):
+        fields = re.findall(r"(?:^|, )(\w+): ", m.group(2) or "")
+        return [("top", m.group(1))] + [("member", m.group(1), f) for f in fields]
     if m := re.match(r"(\w+) = ", text):
         return [("top", m.group(1))]
     if m := re.match(r"([\w.]+(?:, [\w.]+)+)(?:: .*)?$", text):
@@ -123,7 +172,63 @@ def module_of(path: str, rows: dict[str, Row]) -> str:
         row = rows.get("::".join(segments[:end]))
         if row is not None and (m := re.match(r"`module (symcrys(?:\.\w+)*)`$", row.cell)):
             return m.group(1)
-    return "symcrys"
+    return PACKAGE
+
+
+def is_package_class(owner: object) -> bool:
+    """Whether `owner` is a class that the package defines, in one of its modules."""
+    return isinstance(owner, type) and (
+        owner.__module__ == PACKAGE or owner.__module__.startswith(PACKAGE + ".")
+    )
+
+
+def defines(cls: type, name: str) -> bool:
+    """Whether the attribute `name` of the class comes from a class of the package (a value
+    `None`, as Python sets `__hash__` beside `__eq__`, defines nothing)."""
+    for base in cls.__mro__:
+        if name in vars(base):
+            return is_package_class(base) and vars(base)[name] is not None
+    return False
+
+
+def has_trait(cls: type, trait: str) -> bool:
+    """Whether the class has the counterpart of the trait by rule T."""
+    is_enum = issubclass(cls, enum.Enum)
+    if trait == "Display":
+        return issubclass(cls, BaseException) or defines(cls, "__str__")
+    if trait == "FromStr":
+        if is_enum:
+            return defines(cls, "_missing_")
+        return defines(cls, "__new__") or defines(cls, "__init__") or hasattr(cls, "parse")
+    if trait == "Error":
+        return issubclass(cls, Exception)
+    if trait in ("Eq", "PartialEq"):
+        return is_enum or defines(cls, "__eq__")
+    if trait == "Hash":
+        return getattr(cls, "__hash__", None) is not None and (is_enum or defines(cls, "__hash__"))
+    if trait == "Ord":
+        return all(defines(cls, m) for m in ORDER)
+    if trait == "Default":
+        return hasattr(cls, "default") or hasattr(cls, "identity")
+    if trait == "Neg":
+        return defines(cls, "__neg__")
+    raise Unreadable(f"a trait that rule T does not map: {trait}")
+
+
+def protocols_without_trait(cls: type, traits: tuple[str, ...]) -> list[str]:
+    """The protocols of rule T that the class has, but not the trait of the crate they map."""
+    found = []
+    if "Display" not in traits and defines(cls, "__str__"):
+        found.append("__str__")
+    if not {"Eq", "PartialEq"} & set(traits) and defines(cls, "__eq__"):
+        found.append("__eq__")
+    if "Hash" not in traits and defines(cls, "__hash__"):
+        found.append("__hash__")
+    if "Ord" not in traits:
+        found += [m for m in ORDER if defines(cls, m)]
+    if "Neg" not in traits and defines(cls, "__neg__"):
+        found.append("__neg__")
+    return found
 
 
 class Package:
@@ -166,12 +271,12 @@ class Package:
         """The counterpart of the type, or the module, the item of the row belongs to."""
         path = parent(row.rust)
         if path is None:
-            return self.module("symcrys")
+            return self.module(PACKAGE)
         owner = self.rows.get(path)
         if owner is None:
             raise Unreadable(f"the parent `{path}` has no row")
         specs = read_cell(owner.cell)
-        if len(specs) != 1 or specs[0][0] not in ("top", "module"):
+        if len(specs) < 1 or specs[0][0] not in ("top", "module"):
             raise Unreadable(f"the parent `{path}` is no class, alias or module: {owner.cell}")
         kind, name = specs[0]
         return self.module(name) if kind == "module" else self.top(name, owner)
@@ -202,36 +307,247 @@ class Package:
                 return False
         return True
 
+    def type_of(self, row: Row) -> object | None:
+        """The counterpart of the row of a type: the class or alias its cell names first."""
+        spec = read_cell(row.cell)[0]
+        return self.top(spec[1], row) if spec[0] == "top" else None
+
+    def only(self, item: str) -> tuple[object | None, str]:
+        """An item of the bindings only, `module:name` or `module:Class.member`: the module or
+        the class that holds it, and its name."""
+        module_name, _, qualified = item.partition(":")
+        module = self.module(module_name)
+        first, _, member = qualified.partition(".")
+        if not member:
+            return module, first
+        return (getattr(module, first, None) if module is not None else None), member
+
+    def has_only(self, item: str) -> bool:
+        """Whether the package has the item of the bindings only."""
+        owner, name = self.only(item)
+        return owner is not None and self.has_member(owner, name)
+
+    def allowed(self) -> tuple[dict[str, set[str]], dict[type, set[str]]]:
+        """The names that each module of the package may export, and the public members that
+        each class may have: the counterparts of the rows to bind and of the traits they list, the
+        members of the keys and enumerations, and the items of the bindings only."""
+        exports: dict[str, set[str]] = defaultdict(set)
+        members: dict[type, set[str]] = defaultdict(set)
+
+        def allow(owner: object, name: str) -> None:
+            if isinstance(owner, types.ModuleType):
+                exports[owner.__name__].add(name)
+            elif isinstance(owner, types.UnionType) or typing.get_origin(owner) is typing.Union:
+                for arg in typing.get_args(owner):
+                    allow(arg, name)
+            elif isinstance(owner, type):
+                members[owner].add(name)
+
+        for row in self.rows.values():
+            if not is_to_bind(row, self.rows):
+                continue
+            try:
+                specs = read_cell(row.cell)
+            except Unreadable:
+                continue
+            for spec in specs:
+                if spec[0] == "module":
+                    package, _, name = spec[1].rpartition(".")
+                    exports[package].add(name)
+                elif spec[0] == "top":
+                    exports[self.names.get(spec[1], module_of(row.rust, self.rows))].add(spec[1])
+                else:
+                    try:
+                        owner = self.top(spec[1], row) if spec[1] else self.owner(row)
+                    except Unreadable:
+                        continue
+                    allow(owner, spec[2])
+            cls = self.type_of(row) if row.traits else None
+            if isinstance(cls, type):
+                # The public names of rule T: `X.default()` and, where the constructor takes the
+                # parts, `X.parse(text)`.
+                members[cls].update(
+                    name
+                    for trait, name in (("Default", "default"), ("FromStr", "parse"))
+                    if trait in row.traits
+                )
+        for path, names in read_members().items():
+            entry = self.rows.get(path)
+            cls = self.type_of(entry) if entry is not None and is_to_bind(entry, self.rows) else None
+            if isinstance(cls, type):
+                members[cls].update(names)
+        for item in read_only():
+            owner, name = self.only(item)
+            allow(owner, name)
+        return exports, members
+
+
+def public_modules() -> list[types.ModuleType]:
+    """The package and each of its modules whose name has no part beginning with `_`."""
+    package = importlib.import_module(PACKAGE)
+    found = [package]
+    for info in pkgutil.walk_packages(package.__path__, PACKAGE + "."):
+        if not any(part.startswith("_") for part in info.name.split(".")):
+            found.append(importlib.import_module(info.name))
+    return found
+
 
 def test_the_mapping_is_read() -> None:
     rows = read_mapping()
     assert len(rows) > 100
     assert any(not is_to_bind(row, rows) for row in rows.values())
+    assert any(row.traits for row in rows.values())
+    assert len(read_only()) > 0
+    assert len(read_members()) > 30
 
 
-def test_every_row_to_bind_is_bound_or_listed_as_missing() -> None:
+def test_every_counterpart_is_bound_or_listed_as_missing() -> None:
     rows = read_mapping()
     package = Package(rows)
     errors: list[str] = []
     missing: set[str] = set()
+    bound_traits: dict[str, tuple[str, ...]] = {}
     for row in rows.values():
         if not is_to_bind(row, rows):
             continue
         try:
             if not package.exists(row):
                 missing.add(row.rust)
+                continue
         except Unreadable as e:
             errors.append(f"`{row.rust}`: the cell is not read by the rule of the mapping: {e}")
+            continue
+        if not row.traits:
+            continue
+        cls = package.type_of(row)
+        if not isinstance(cls, type):
+            errors.append(f"`{row.rust}` lists traits, but its counterpart is no class")
+            continue
+        bound_traits[row.rust] = row.traits
+        try:
+            missing.update(f"{row.rust}: {t}" for t in row.traits if not has_trait(cls, t))
+        except Unreadable as e:
+            errors.append(f"`{row.rust}`: {e}")
+    only = read_only()
+    missing.update(ONLY + item for item in only if not package.has_only(item))
     listed = MISSING.read_text(encoding="utf-8").splitlines()
     if "" in listed:
         errors.append("tests/missing.txt has no blank lines")
     if listed != sorted(set(listed)):
-        errors.append("tests/missing.txt is sorted and holds each path once")
-    for path in sorted(set(listed) - missing):
-        if path in rows and is_to_bind(rows[path], rows):
-            errors.append(f"`{path}` is bound: remove it from tests/missing.txt")
+        errors.append("tests/missing.txt is sorted and holds each line once")
+    for line in sorted(set(listed) - missing):
+        path, _, trait = line.partition(": ")
+        listed_row = rows.get(path)
+        if line.startswith(ONLY):
+            known = line.removeprefix(ONLY) in only
+            reason = "is bound" if known else "is no item of the bindings only"
+        elif (
+            listed_row is None
+            or not is_to_bind(listed_row, rows)
+            or trait not in (*listed_row.traits, "")
+        ):
+            reason = "is no row to bind, nor a trait that one lists"
+        elif trait and path not in bound_traits:
+            reason = f"names a trait of `{path}`, which is not bound and whose line covers it"
         else:
-            errors.append(f"`{path}` is no row to bind: remove it from tests/missing.txt")
-    for path in sorted(missing - set(listed)):
-        errors.append(f"`{path}` has no counterpart in the package: bind it, or list it in tests/missing.txt")
+            reason = "is bound"
+        errors.append(f"`{line}` {reason}: remove it from tests/missing.txt")
+    for line in sorted(missing - set(listed)):
+        errors.append(f"`{line}` has no counterpart in the package: bind it, or list it in tests/missing.txt")
     assert not errors, "\n".join(errors)
+
+
+def test_the_members_of_keys_and_enumerations_are_those_of_the_crate() -> None:
+    # The names of the members are the variants' (rules K and E); `crates/members.txt` lists
+    # them, held to the crate by its test.
+    rows = read_mapping()
+    package = Package(rows)
+    errors: list[str] = []
+    for path, names in read_members().items():
+        row = rows.get(path)
+        if row is None or not is_to_bind(row, rows) or not package.exists(row):
+            continue
+        cls = package.type_of(row)
+        if not (isinstance(cls, type) and issubclass(cls, enum.Enum)):
+            errors.append(f"`{path}` is bound, but its counterpart is no enum.Enum")
+            continue
+        found = list(cls.__members__)
+        if sorted(found) != sorted(names):
+            extra = sorted(set(found) - set(names))
+            lacking = sorted(set(names) - set(found))
+            errors.append(f"`{path}`: members not of the crate {extra}, members missing {lacking}")
+    assert not errors, "\n".join(errors)
+
+
+def test_every_export_is_a_counterpart() -> None:
+    # Every name in `__all__` of a module, and every public member of a class the package
+    # exports, is a counterpart of a row to bind, of a trait it lists or of a member of a key or
+    # enumeration, or an item of the bindings only.
+    rows = read_mapping()
+    exports, members = Package(rows).allowed()
+    errors: list[str] = []
+    for module in public_modules():
+        names = getattr(module, "__all__", None)
+        if names is None:
+            errors.append(f"the module {module.__name__} has no __all__")
+            continue
+        for name in names:
+            value = getattr(module, name, None)
+            if name not in exports[module.__name__]:
+                errors.append(
+                    f"{module.__name__}.{name} is no counterpart of a row and no item of the "
+                    "bindings only"
+                )
+            if isinstance(value, type) and not is_package_class(value):
+                errors.append(f"{module.__name__}.{name} is a class of no module of the package")
+            if not is_package_class(value):
+                continue
+            assert isinstance(value, type)
+            allowed = set().union(*(members[c] for c in value.__mro__ if c in members))
+            for base in value.__mro__:
+                if not is_package_class(base):
+                    continue
+                for member in vars(base):
+                    if not member.startswith("_") and member not in allowed:
+                        errors.append(
+                            f"{module.__name__}.{name}.{member} is no counterpart of a row and "
+                            "no item of the bindings only"
+                        )
+    assert not errors, "\n".join(sorted(set(errors)))
+
+
+def is_member(row: Row, rows: dict[str, Row]) -> bool:
+    """Whether the item of the row belongs to a type (a member, a variant, a conversion), not to a
+    module."""
+    owner = rows.get(parent(row.rust) or "")
+    return owner is not None and not owner.cell.startswith("`module ")
+
+
+def test_a_protocol_only_where_the_crate_has_the_trait() -> None:
+    # The protocols of rule T (`str`, `==`, `hash`, the order, `-x`) of a class that the package
+    # defines for a type of the crate exist only where the type has the trait.
+    rows = read_mapping()
+    package = Package(rows)
+    errors: list[str] = []
+    for row in rows.values():
+        if not is_to_bind(row, rows) or is_member(row, rows):
+            continue
+        try:
+            cls = package.type_of(row) if package.exists(row) else None
+        except Unreadable:
+            continue
+        if isinstance(cls, type) and is_package_class(cls):
+            for protocol in protocols_without_trait(cls, row.traits):
+                errors.append(f"`{row.rust}`: {cls.__name__}.{protocol} without the trait")
+    assert not errors, "\n".join(errors)
+
+
+def test_no_export_hides_a_builtin() -> None:
+    # Rule X: `from symcrys import *` hides none of Python's own names (`OverflowError`).
+    hiding = [
+        f"{module.__name__}.{name}"
+        for module in public_modules()
+        for name in getattr(module, "__all__", [])
+        if hasattr(builtins, name)
+    ]
+    assert not hiding, f"names of builtins in __all__: {hiding}"
