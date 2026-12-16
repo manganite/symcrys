@@ -189,17 +189,16 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     ///
     /// # Errors
     ///
-    /// [`Error::NotOrthogonal`] for a matrix that is not orthogonal
-    /// within the tolerance; [`Error::RotationOrder`] for an
-    /// operation of the list, or an element that the list generates, whose rotation part has an
-    /// order other than 1, 2, 3, 4, 5 and 6 (a rotation by 360°/7, two mirrors at 180°/7: a
-    /// Cartesian group is a crystallographic point group or an icosahedral group), at the latest
-    /// in the group made exact; [`Error::OrderExceeded`] beyond 240
-    /// elements (matrices with errors too large for the tolerance, or a rotation by an angle so
-    /// small that its trace does not tell its order before);
-    /// [`Error::NoGroupWithin`] where the closure does not settle
-    /// into an exact group near the operations, which from a tolerance of about 0.01 on may also
-    /// be the answer for a rotation of another order (`docs/conventions.md`, "Tolerances").
+    /// [`Error::NotOrthogonal`] for a matrix that is not orthogonal within the tolerance;
+    /// [`Error::RotationOrder`] for an operation of the list, or an element that the list
+    /// generates, whose rotation part has an order other than 1, 2, 3, 4, 5 and 6 (a rotation by
+    /// 360°/7, two mirrors at 180°/7: a Cartesian group is a crystallographic point group or an
+    /// icosahedral group), at the latest in the group made exact; [`Error::OrderExceeded`] beyond
+    /// 240 elements (matrices with errors too large for the tolerance, or a rotation by an angle so
+    /// small that its trace does not tell its order before); [`Error::NoGroupWithin`] where the
+    /// closure does not settle into an exact group near the operations, which from a tolerance of
+    /// about 0.01 on may also be the answer for a rotation of another order (`docs/conventions.md`,
+    /// "Tolerances").
     ///
     /// # Panics
     ///
@@ -324,17 +323,15 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     }
 
     /// Each operation of the caller described by its counterpart in the group made exact, as
-    /// [`CartesianOp::describe_with`] describes it, compared within the bound of a group made
-    /// exact ([`EXACT_GROUP_MATCH`]) instead of the
-    /// tolerance: its kind, order and axis are those of the exact element, whatever the tolerance
-    /// of the group. The first component of the axis of magnitude at least the tolerance of the
-    /// group is positive.
+    /// [`CartesianOp::describe_with`] describes it, compared within the bound of a group made exact
+    /// ([`EXACT_GROUP_MATCH`]) instead of the tolerance: its kind, order and axis are those of the
+    /// exact element, whatever the tolerance of the group. The first component of the axis of
+    /// magnitude at least the tolerance of the group is positive.
     ///
     /// # Errors
     ///
-    /// [`Error::NotCrystallographic`] for an operation whose
-    /// exact counterpart is no crystallographic point operation (a fivefold rotation), at every
-    /// tolerance.
+    /// [`Error::NotCrystallographic`] for an operation whose exact counterpart is no
+    /// crystallographic point operation (a fivefold rotation), at every tolerance.
     pub fn describe_operations(&self) -> Result<Vec<CartesianOperationDescription<N>>> {
         crate::error::named("CartesianGroup::describe_operations", || {
             self.counterparts
