@@ -1,8 +1,8 @@
 //! The text form of an operation (`docs/conventions.md`, "Text form of operations"): the
-//! coordinates of the image of the point x, y, z, as ITA writes a general position
-//! (`-x,y,-z+1/2`), and for an operation of a magnetic group after them, in brackets, the image of
-//! the magnetic moment `[u,v,w]`, as ITA 2016 Table 3.6.3.2 (p. 862) prints the general positions of
-//! a magnetic space group (`-x,y,-z [u,-v,w]`).
+//! coordinates of the image of the point x, y, z, as ITA writes a general position (`-x,y,-z+1/2`),
+//! and for an operation of a magnetic group after them, in brackets, the image of the magnetic
+//! moment `[u,v,w]`, as ITA 2016 Table 3.6.3.2 (p. 862) prints the general positions of a magnetic
+//! space group (`-x,y,-z [u,-v,w]`).
 
 use std::fmt;
 use std::str::FromStr;
@@ -278,8 +278,8 @@ fn read<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
                 };
                 return Err(refused(format!(
                     "an operation whose magnetic moment, an axial time-odd vector, is carried by \
-                     det(W)·W without time reversal and by -det(W)·W with it: after {coordinates} \
-                     the moment is {} or {}",
+                     W times its determinant without time reversal and by minus that with it: \
+                     after {coordinates} the moment is {} or {}",
                     Moment(&kept),
                     Moment(&reversed)
                 )));

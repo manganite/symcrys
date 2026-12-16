@@ -517,8 +517,8 @@ fn the_texts_of_operations_read_from_text_say_what_is_read() {
         (
             read::<PointOp<3, Magnetic>>("-x,y,-z [u,v,w]"),
             "\"-x,y,-z [u,v,w]\" is not an operation whose magnetic moment, an axial time-odd \
-             vector, is carried by det(W)·W without time reversal and by -det(W)·W with it: after \
-             -x,y,-z the moment is [-u,v,-w] or [u,-v,w]",
+             vector, is carried by W times its determinant without time reversal and by minus \
+             that with it: after -x,y,-z the moment is [-u,v,-w] or [u,-v,w]",
         ),
     ];
     check(&cases);
