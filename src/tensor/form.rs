@@ -19,11 +19,10 @@ use crate::tolerances::{
 };
 use family::Tensors as _;
 
-/// The form of a tensor under a group of N dimensions: which Cartesian components it may have and
-/// how they depend on each other (`docs/conventions.md`, "Tensors"). A component is named by
-/// its flat index in base N, i₁·Nⁿ⁻¹ + … + iₙ with the indices x, y, z = 0, 1, 2 (x = 0 in one
-/// dimension, x, y = 0, 1 in two), the first index varying slowest; a form under a point group of
-/// three dimensions has 3ⁿ components.
+/// The form of a tensor under a point group of space: which Cartesian components it may have and
+/// how they depend on each other (`docs/conventions.md`, "Tensors"). A component is named by its
+/// flat index in base 3, i₁·3ⁿ⁻¹ + … + iₙ with the indices x, y, z = 0, 1, 2, the first index
+/// varying slowest; a form of rank n has 3ⁿ components.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[must_use]
