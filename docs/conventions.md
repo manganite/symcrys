@@ -388,8 +388,9 @@ Part 7, "Symmetry operations").
   interval with a denominator of at most Q with a chance of about (6/π²) · Q² · tolerance, so that
   Q = tolerance^(−1/3) keeps that chance proportional to tolerance^(1/3), about 1.3 % at
   `EPSILON`. The test q³ · tolerance ≤ 1 is decided exactly on the binary values with a slack of
-  4 units of `f64::EPSILON`, so that a tolerance written as 1/q³ admits q although its binary
-  value may lie a little above (10⁻⁹ for q = 1000).
+  3 · `f64::EPSILON`, the least that admits q for a tolerance meant as 1/q³ whose binary value
+  lies a little above: written as a decimal and read (10⁻⁹ for q = 1000, one rounding), or
+  computed in binary64 as (1/q)³ (1/q, then two products, at most (1 + 2⁻⁵³)⁵ above).
 
 ## Fractions written to rounding
 
