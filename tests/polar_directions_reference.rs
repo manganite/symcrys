@@ -4,8 +4,8 @@
 //! the printed sets of nonpolar directions are read as families (`[u0w]` for every u and w), and
 //! every lattice direction with indices up to 3 in magnitude, and two general ones of every
 //! family, is nonpolar exactly where a family of its row holds it. The polar symmetry axes are the
-//! axes of the rotations of the class whose direction is polar.
-
+//! axes of the rotations of the class whose direction is polar. The families of one printed set,
+//! and the polar axes of one cell, are images of one another under the class.
 mod common;
 
 use std::collections::BTreeSet;
@@ -22,16 +22,19 @@ fn setting(system: &str, class: &str) -> Setting<CrystalClass> {
         "Trigonal (rhombohedral axes)" => Some(SettingQuery::new().axes(LatticeAxes::Rhombohedral)),
         _ => None,
     };
-    match query {
+    let s = match query {
         Some(q) => class
             .parse::<CrystalClass>()
-            .unwrap()
-            .setting_with(q)
-            .unwrap(),
+            .and_then(|c| c.setting_with(q))
+            .unwrap_or_else(|e| panic!("{system} {class}: {e}")),
         None => class
             .parse::<Setting<CrystalClass>>()
-            .unwrap_or_else(|e| panic!("{class}: {e}")),
+            .unwrap_or_else(|e| panic!("{system} {class}: {e}")),
+    };
+    if system.starts_with("Trigonal (hexagonal axes)") || system == "Hexagonal" {
+        assert_eq!(s.axes(), Some(LatticeAxes::Hexagonal), "{system} {class}");
     }
+    s
 }
 
 /// One index of a printed direction: a coefficient (1, −1, 2, −2, 0) times one of u, v, w, or a
@@ -109,24 +112,53 @@ fn holds(family: &[Index; 3], d: [i64; 3]) -> bool {
     })
 }
 
-/// The printed sets of a cell: the directions separated by `;`, `,` and spaces; `None` is empty.
-fn families(cell: &str) -> Vec<[Index; 3]> {
+/// The printed sets of a cell: separated by `;`, each of directions separated by `,` and spaces;
+/// `None` is no set.
+fn sets(cell: &str) -> Vec<Vec<[Index; 3]>> {
     let cell = cell.trim_end_matches("(a)").trim_end_matches("(b)").trim();
     if cell.starts_with("None") {
         return Vec::new();
     }
-    cell.split([';', ',', ' '])
-        .filter(|t| !t.is_empty())
-        .map(indices)
+    cell.split(';')
+        .map(|set| {
+            set.split([',', ' '])
+                .filter(|t| !t.is_empty())
+                .map(indices)
+                .collect()
+        })
         .collect()
 }
 
-/// The polar axes of a cell; `Four threefold axes along <111>` are the four body diagonals.
-fn polar_axes(cell: &str) -> Vec<[Index; 3]> {
+/// The polar axes of a cell; `Four threefold axes along <111>` are the four body diagonals, one
+/// set.
+fn polar_axes(cell: &str) -> Vec<Vec<[Index; 3]>> {
     if cell == "Four threefold axes along <111>" {
-        return families("[111] [1-1-1] [-11-1] [-1-11]");
+        return sets("[111] [1-1-1] [-11-1] [-1-11]");
     }
-    families(cell)
+    sets(cell)
+}
+
+/// The families of one printed set are images of one another under the class: the orbit of a
+/// general direction of each family meets every family of its set. Families of different sets may
+/// be images of one another too: print groups them by the symmetry directions of ITA Table
+/// 2.1.3.1, which in 432 puts the planes normal to [1-10] and to [110] apart.
+fn assert_orbits(s: Setting<CrystalClass>, sets: &[Vec<[Index; 3]>], what: &str) {
+    for set in sets {
+        for a in set {
+            let images: Vec<[i64; 3]> = s
+                .orbit(Uvw(at(a, [5, 3, 2])))
+                .unwrap()
+                .iter()
+                .map(|e| e.image.0)
+                .collect();
+            for b in set {
+                assert!(
+                    images.iter().any(|&d| holds(b, d)),
+                    "{what}: {a:?} and {b:?} are in one printed set"
+                );
+            }
+        }
+    }
 }
 
 fn nonpolar(s: Setting<CrystalClass>, d: [i64; 3]) -> bool {
@@ -160,11 +192,16 @@ fn the_polar_and_nonpolar_directions_of_the_noncentrosymmetric_classes_are_the_p
         let class = row[1].as_str();
         let s = setting(&system, class);
         classes.insert(s.key());
-        let mut nonpolar_families = families(&row[3]);
-        if class == "622" {
-            // Print anomaly (b) of the transcription: [uv0] is nonpolar in 622 as well.
-            nonpolar_families.push(indices("[uv0]"));
-        }
+        // Print anomaly (b) of the transcription: the cell of 622 lacks [uv0] and both
+        // separators; it is read as the transcription gives it in the order of the symmetry
+        // directions.
+        let nonpolar_sets = if class == "622" {
+            sets("[uv0]; [u2uw] [-2u-uw] [u-uw]; [uuw] [-u0w] [0-vw]")
+        } else {
+            sets(&row[3])
+        };
+        assert_orbits(s, &nonpolar_sets, &format!("{system} {class}, nonpolar"));
+        let nonpolar_families: Vec<[Index; 3]> = nonpolar_sets.concat();
         let general = [[5, 3, 2], [7, 2, 11]];
         let probes = small.iter().copied().chain(
             nonpolar_families
@@ -188,7 +225,10 @@ fn the_polar_and_nonpolar_directions_of_the_noncentrosymmetric_classes_are_the_p
             .filter(|&d| !nonpolar(s, d))
             .map(line)
             .collect();
-        let printed: BTreeSet<[i64; 3]> = polar_axes(&row[2])
+        let polar_sets = polar_axes(&row[2]);
+        assert_orbits(s, &polar_sets, &format!("{system} {class}, polar axes"));
+        let printed: BTreeSet<[i64; 3]> = polar_sets
+            .concat()
             .iter()
             .map(|f| line(at(f, [1, 1, 1])))
             .collect();
