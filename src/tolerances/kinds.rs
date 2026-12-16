@@ -65,6 +65,38 @@ kinds! {
     IndexSymmetry = 1.0, "index symmetries of tensors";
 }
 
+/// Why a tolerance of the kind named `kind` ([`ToleranceKind::NAME`]) stays below its bound, in
+/// words for the text of [`Error::InvalidTolerance`]; none for a name of no kind.
+pub(crate) fn reason_of_bound(kind: &str) -> Option<&'static str> {
+    [
+        (
+            Operations::NAME,
+            "half the least distance per entry of two operations of a crystallographic or \
+             icosahedral group, so that a matrix lies within a smaller tolerance of at most one \
+             of them",
+        ),
+        (
+            Directions::NAME,
+            "a unit vector lies within 1 of every symmetry element",
+        ),
+        (
+            Points::NAME,
+            "two points modulo the lattice lie at most 1/2 apart per coordinate",
+        ),
+        (
+            Metric::NAME,
+            "a tolerance of 1 or more would take every shortening along an axis for a kept metric",
+        ),
+        (
+            IndexSymmetry::NAME,
+            "the largest component deviates by 1 from a partner of zero, which a smaller \
+             tolerance refuses",
+        ),
+    ]
+    .into_iter()
+    .find_map(|(name, reason)| (name == kind).then_some(reason))
+}
+
 /// A validated tolerance for objects of kind `K`.
 #[derive(Clone, Copy, PartialEq, PartialOrd)]
 pub struct Tolerance<K: ToleranceKind> {
