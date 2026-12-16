@@ -385,9 +385,9 @@ derived from their metrics, those of `Metric` and `IndexSymmetry` are convention
   made exact, a constant bound on the residual of their construction (`GUIDE.md` §4, "Bounds").
 - **Degenerate input** is refused by one fixed bound, not by a tolerance: a basis or a cell,
   however it is given (by vectors or by its parameters), whose volume over the product of its
-  edge lengths, V/(abc), in the plane the area over ab, sin γ, is at most 10⁻⁶ is degenerate. An
-  angle of such a cell lies within about 10⁻⁴° of a degenerate configuration, far from any
-  crystal, and the inverse of its basis loses six digits. The bound is the crate's; it holds
+  edge lengths, V/(abc), in the plane the area over ab, sin γ, is at most 10⁻⁶ is degenerate. The
+  volume of such a cell is at most a millionth of that of the rectangular cell with the same
+  edges, which no cell of a crystal comes near, and the inverse of its basis loses six digits. The bound is the crate's; it holds
   whatever the unit of the lengths and their ratios.
 - **A caller's Cartesian operations** are checked for orthogonality, closed into a group within
   the tolerance, and replaced by the exact group nearest to them, which every analysis of them

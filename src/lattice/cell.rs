@@ -174,9 +174,9 @@ impl CellParameters {
 
 /// The reason why angles give no cell.
 const NO_CELL: &str = "the angles give no cell: each must lie between 0° and 180°, and V/(abc) = \
-                       √(1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ) above 1e-6 \
-                       (`tolerances::FLAT_CELL_RATIO`); pass the angles of a cell that is not \
-                       degenerate";
+                       √(1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ) above 1e-6, at \
+                       or below which a cell is degenerate; pass the angles of a cell that is \
+                       not degenerate";
 
 fn check_edges(edges: &[f64], operation: &'static str) -> Result<()> {
     if !edges.iter().all(|x| x.is_finite()) {
@@ -482,8 +482,8 @@ impl Lattice<2> {
             return Err(Error::InvalidInput {
                 operation,
                 reason: "the angle gives no cell: γ must lie between 0° and 180°, and sin γ \
-                         above 1e-6 (`tolerances::FLAT_CELL_RATIO`); pass the angle of a cell \
-                         that is not degenerate",
+                         above 1e-6, at or below which a cell is degenerate; pass the angle of a \
+                         cell that is not degenerate",
             });
         }
         let (a, b) = (Ext::new(p.a), Ext::new(p.b));
