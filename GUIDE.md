@@ -395,45 +395,78 @@ bug, which an issue or the epic of a plan lists.
 
 The Python package `symcrys` (`crates/symcrys-py`, PyO3) and the npm package `symcrys`
 (`crates/symcrys-wasm`, wasm-bindgen) give the crate an API designed for each language. The rules
-above hold for them as far as they are not rules of Rust; these say how they are carried over.
+of §1 to §5 hold for them as far as they are not rules of Rust, and their Rust source keeps the
+rules of the code of §4 (no panic on a caller's input, checked arithmetic, `clippy::pedantic`,
+`forbid(unsafe_code)` as far as the code that PyO3 and wasm-bindgen generate allows); these rules
+say how the API is carried over.
 
-- **Compute nothing.** A binding converts values at the boundary, checks what the conversion needs
-  (a type, a shape, a range) and names its errors; every result is computed by the crate. A
+- **Compute nothing.** Every result is computed by the crate. A function of a binding converts its
+  input, checks what the conversion needs (a type, a shape, a range), calls the crate for what it
+  is asked and for what it needs to reach it (the setting of a key and an index), and converts
+  the result; it does not sort, filter, combine or cache results, takes its defaults from the
+  crate, and writes no text but the crate's (`Display`) or a listing of fields (`repr`). A
   question that the crate does not answer is not answered by a binding.
 - **The whole API.** Every public item of the crate has its counterpart in each binding, or an
-  exclusion with its reason in the mapping of the API (a generic numeric type that is an array in
-  the binding); a test holds the counterparts against the mapping.
+  exclusion with its reason, in the mapping of the API (`crates/MAPPING.md`); a test holds both
+  bindings against it.
+- **Boundary types of their own.** A binding converts into types of its own; the forms of the
+  crate's optional feature `serde` are no API of a binding.
 - **One concept, one name.** An item carries the name of its counterpart in the convention of the
   language: `site_symmetry` and `SiteSymmetry` in Python, `siteSymmetry` and `SiteSymmetry` in
-  TypeScript. A question is a method of what it is asked of, as in the crate.
-- **Options.** `fn` and `fn_with` are one function: the tolerance or the options are keyword
-  arguments in Python (`orbit(x, tolerance=…)`) and an options object in TypeScript
-  (`orbit(x, { tolerance })`), each with the default of the crate; so is the query of a setting.
-- **Keys and settings.** A key is a value its language checks: a member of an enumeration in Python,
-  made from its symbol (`CrystalClass("4/mmm")`), and its symbol, a member of a union of the
-  symbols, in TypeScript (`'4/mmm'`); it is written as its symbol. A setting is a light value of
-  its key and index.
+  TypeScript. A generic type of the crate (`SiteSymmetry<X>`, `OrbitEntry<X>`, `Setting<K>`,
+  `CrystalForm<N>`) is one type, generic in the stubs or declarations. A method stays a method,
+  also without arguments (`order()`, `is_polar()`); a field of a result is an attribute
+  (`is_general`).
+- **What a question is asked of** (a key, a setting, `Hkl`, a cell, `CoordinateChange`,
+  `AffineGroup`, `CartesianGroup`) is an immutable object with the methods of its counterpart. In
+  TypeScript a key, a setting and a value hold their data as plain values; `AffineGroup` and
+  `CartesianGroup` hold their prepared group in the WebAssembly module, released when the garbage
+  collector takes the object (weak references of wasm-bindgen), never by the caller.
+- **Keys.** A key is a member of its family's key type, made from its symbol as the crate reads it
+  and written as its symbol: in Python an `enum.Enum`, `CrystalClass("4/mmm")`, whose members are
+  named as the variants of the crate (`CrystalClass.MBar3M`); in TypeScript a class,
+  `CrystalClass.of('4/mmm')`, whose symbol is typed as the union of the family's symbols. A key
+  carries its family, as in the crate. Every other enumeration of the crate is an `enum.Enum` in
+  Python and a union of string literals in TypeScript, its members named as the variants.
+- **Settings** are listed and selected by `settings()`, `default_setting()`, `setting(index)` and
+  `setting_with(…)`, as in the crate; the criteria of the query are the keyword arguments or the
+  options object of `setting_with`. `Setting` has the text form of the crate, read by the
+  constructor or `parse` and written by `str()` or `toString()`, and the two round-trip.
+- **Options.** Every other `fn` and `fn_with` is one function: the tolerance or the options are
+  keyword-only arguments in Python (`orbit(x, *, tolerance=…)`) and an options object in
+  TypeScript (`orbit(x, { tolerance })`), each with the default of the crate. A tolerance is a
+  number, its kind given by the parameter and validated by the crate.
 - **Results** are values: in Python immutable objects with attributes, `repr`, equality and, where
-  the crate's type is `Hash`, a hash; in TypeScript readonly plain objects and unions told apart by
-  a `kind`. No value holds memory of the WebAssembly module, so that none needs to be freed.
-- **Numbers.** Integers are `int` in Python and `number` in TypeScript, where one beyond ±(2⁵³ − 1)
-  is refused; integers beyond the range of `i64` are refused in both. Rationals are
-  `fractions.Fraction` in Python and an immutable `Rational` (numerator and denominator, written
-  `1/2`) in TypeScript. Matrices and vectors are NumPy arrays in Python (`int64` for integers,
-  `float64` otherwise, any array-like of the right shape accepted, results not writeable) and
-  arrays of numbers in TypeScript. Floating point is refused or rounded as the crate does it.
-- **Errors.** Each variant of `Error` is an exception class in Python, `<Variant>Error`, a subclass
-  of `SymcrysError`, itself a subclass of `ValueError`; in TypeScript a `SymcrysError`, a subclass
-  of `Error`, whose `kind` is the variant. The data of the variant are attributes; the message is
-  the crate's, with the operation named as the caller called it in its language.
+  the crate's type is `Hash`, a hash; in TypeScript, but for the objects above, readonly plain
+  objects and unions told apart by a `kind`. A list or an iterator of the crate is a list or an
+  array. `None` of an `Option` is `None` in Python and `undefined` in TypeScript; an `Err` is
+  raised or thrown. Once its import has resolved, every function of the TypeScript package is
+  synchronous.
+- **Numbers.** Integers are `int` in Python and `number` in TypeScript; an integer beyond the range
+  of `i64` is refused in both, and in TypeScript one beyond ±(2⁵³ − 1), in the input and in a
+  result, is refused as `OutOfRange`, never rounded. Rationals are `fractions.Fraction` in Python
+  and an immutable `Rational` (numerator and denominator, written `1/2`) in TypeScript. Matrices
+  and vectors are NumPy arrays in Python (`int64` for integers, `float64` for floating point,
+  `object` holding `Fraction` for rationals; any array-like of the right shape accepted, results
+  not writeable) and arrays of `number` or of `Rational` in TypeScript. Where the crate takes
+  exact or floating-point input in one method, `int` and `Fraction` (`Rational`) are exact and
+  `float` (`number`) is floating point. Floating point is refused or rounded as the crate does it.
+- **Errors.** A value of the wrong type is the language's `TypeError`. A value the conversion or the
+  crate refuses is an error of the crate's variant: in Python an exception class `<Variant>Error`,
+  a subclass of `SymcrysError`, itself a subclass of `ValueError` (`OverflowError` is also a
+  subclass of Python's own); in TypeScript a `SymcrysError`, a subclass of `Error`, whose `kind`
+  is the name of the variant and whose `data`, a readonly plain object of the variant's fields,
+  is typed as a union told apart by `kind`. The message is the crate's, with the operation named
+  as the caller called it in its language.
 - **Types.** Python ships complete stubs and `py.typed`, checked by `mypy --strict` and `stubtest`;
   TypeScript ships declarations under `strict`, without `any`.
 - **Documentation.** The doc comment of an item of a binding is written in the binding's source,
   for the users of its language, with an example in that language that runs; it names the concept
-  as the crate's rustdoc does and links the guide of the documentation site for it, where print
-  sources are cited.
+  as the crate's rustdoc does and links the guide of the documentation site for the concept and the
+  crate's rustdoc for its print sources.
 - **Tests.** Each binding is tested in its language: every public function at least once, on input
-  whose result the crate's tests anchor in print, and the boundary on each of its failures.
+  whose result the crate's tests anchor in print, with the printed values as expected values, and
+  the boundary on each of its failures and every kind of error.
 
 ## 6. Correctness and tests
 
@@ -486,9 +519,11 @@ above hold for them as far as they are not rules of Rust; these say how they are
   of persons, no dates of decisions, no quotations from conversations, no issue numbers in what
   users read. A rule may carry a one-line reason where that prevents reopening a question.
   `tests/wording.rs` enforces this.
-- **One description of every public item: its rustdoc comment.** A print source is cited there.
-  The bindings document their items for their languages (§5, "Bindings").
-- **Everything shown runs**: examples in rustdoc and in the README are doctests.
+- **One description of every public item of the crate: its rustdoc comment**, where print sources
+  are cited; the doc comment of an item of a binding describes it for its language and links there
+  (§5, "Bindings").
+- **Everything shown runs**: examples in rustdoc and in the README are doctests; so are the examples
+  of the bindings and of the documentation site, each in its language.
 - **The README is short**: what the crate is, how to add it, one example, how to develop.
 
 ## 8. Versions and changes
@@ -496,8 +531,9 @@ above hold for them as far as they are not rules of Rust; these say how they are
 - **SemVer.** Before 1.0.0: MINOR for new features and any breaking change, PATCH for fixes. From
   1.0.0 on: MAJOR for breaking changes.
 - **One version** for the crate and its bindings.
-- **`CHANGELOG.md`** (Keep a Changelog) has an entry for every change to the public API or to
-  calculated results. A correction says what was wrong and since which version it is fixed.
+- **`CHANGELOG.md`** (Keep a Changelog) has an entry for every change to the public API of the
+  crate or of a binding, or to calculated results. A correction says what was wrong and since
+  which version it is fixed.
 
 ## 9. Toolchain
 
