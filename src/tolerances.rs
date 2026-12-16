@@ -116,12 +116,22 @@ pub(crate) const PLAIN_ROTATION_EXPONENT: i32 = -100;
 
 /// The slack of the test q³ · tolerance ≤ 1 + this, decided exactly on the binary values, that
 /// decides the largest denominator q of a fraction read within a tolerance, so that a tolerance
-/// written as 1/q³ (10⁻⁹ for q = 1000) allows q although its binary value is a little above. A
-/// threshold derived from binary64: a tolerance t ≤ 1/q³ read into an `f64` becomes at most
-/// t·(1 + u), u = 2⁻⁵³, and q³ is exact, so that the binary value passes with 1 + u on the right;
-/// 1 + u is no binary64 number, and the least one above it is 1 + 2u = 1 + `f64::EPSILON`, the
-/// least slack that passes every such tolerance. A test checks both sides of it.
-pub(crate) const DENOMINATOR_BOUND_SLACK: f64 = f64::EPSILON;
+/// meant as 1/q³ allows q although its binary value is a little above: one written as a decimal
+/// (10⁻⁹ for q = 1000) or computed in binary64 as (1/q)³. A threshold derived from binary64, each
+/// operation rounded to nearest, x becoming x(1 + δ) with |δ| ≤ u = 2⁻⁵³, for q ≤ 2⁵³ (exact in
+/// an `f64`), where every value stays in the normal range; q³ is exact in the test:
+///
+/// - a tolerance t ≤ 1/q³ read into an `f64`, one rounding, is at most q⁻³(1 + u);
+/// - (1/q)³ computed as i = 1/q (or 1/q written as a decimal and read), then two products, i·i·i
+///   or i·(i·i) (`powi(3)`), is q⁻³(1 + δ₁)³(1 + δ₂)(1 + δ₃) ≤ q⁻³(1 + u)⁵, the error of i
+///   counted three times.
+///
+/// So q³ times the binary value is at most (1 + u)⁵ = 1 + 5u + 10u² + 10u³ + 5u⁴ + u⁵, above
+/// 1 + 4u and below 1 + 6u, as 10u² + … < u. The binary64 numbers in [1, 2) are 1 + 2ku, so
+/// that the least at or above the bound is 1 + 6u = 1 + 3·`f64::EPSILON`; less does not do, as
+/// i·i·i for q = 127 635 lies at about 1 + 4.47u. A test checks both forms for every q up to
+/// 2000, that q, and the far side of the slack.
+pub(crate) const DENOMINATOR_BOUND_SLACK: f64 = 3.0 * f64::EPSILON;
 
 /// The largest denominator of an entry of a change of basis P read from floating point within
 /// `tolerance` that is no fraction written to rounding: the largest q with
