@@ -19,10 +19,15 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  # The gates, in this order, on stable Rust (CLAUDE.md, "Git and pull requests").
+  # The gates, in this order, on stable Rust but for the JSON of rustdoc of the step `mapping`
+  # (CLAUDE.md, "Git and pull requests").
   gates:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # The nightly toolchain that writes the JSON of rustdoc for the step `mapping`, pinned with the
+      # version of the format that tests/api_mapping_audit.rs reads (its constant TOOLCHAIN).
+      RUSTDOC_NIGHTLY: nightly-2026-12-15
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,6 +58,35 @@ jobs:
       - name: package
         # The crate as published: built from the packaged files alone, without the excluded ones.
         run: cargo package --locked -p symcrys
+      - name: Set up the nightly Rust of the JSON of rustdoc
+        # Last, as it becomes the default toolchain of the job.
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: ${{ env.RUSTDOC_NIGHTLY }}
+      - name: Restore the build of the nightly
+        # A target directory of its own, outside `target`, so that the cache of stable Rust neither
+        # holds nor loses it.
+        id: nightly-build
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/target-nightly
+          key: rustdoc-json-${{ env.RUSTDOC_NIGHTLY }}-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - name: mapping
+        # The public API of the crate, read from the JSON of rustdoc with hidden items, against
+        # crates/MAPPING.md (tests/api_mapping_audit.rs); the test builds on stable.
+        env:
+          NIGHTLY_TARGET: ${{ runner.temp }}/target-nightly
+        run: |
+          rm -f "$NIGHTLY_TARGET/doc/symcrys.json"
+          CARGO_TARGET_DIR="$NIGHTLY_TARGET" cargo +"$RUSTDOC_NIGHTLY" rustdoc -p symcrys --lib --all-features --locked -- -Z unstable-options --output-format json --document-hidden-items
+          SYMCRYS_RUSTDOC_JSON="$NIGHTLY_TARGET/doc/symcrys.json" cargo +stable test --test api_mapping_audit --locked -- --ignored
+      - name: Save the build of the nightly
+        # Saved on `main` only, as the cache of Rust.
+        if: github.ref == 'refs/heads/main' && steps.nightly-build.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/target-nightly
+          key: rustdoc-json-${{ env.RUSTDOC_NIGHTLY }}-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
 
   # The oldest Rust the crate claims (`rust-version` in Cargo.toml), so that the claim stays true.
   msrv:
