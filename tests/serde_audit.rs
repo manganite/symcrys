@@ -468,6 +468,11 @@ fn tensors_are_read_back_or_refused() {
     }
 }
 
+/// The oriented site-symmetry symbol is written under its key.
+fn written_symbol(json: &serde_json::Value, symbol: &str) {
+    assert_eq!(json["site_symmetry_symbol"], json!(symbol));
+}
+
 #[test]
 fn the_results_of_the_catalogue_are_written() {
     for &class in CrystalClass::ALL {
@@ -475,12 +480,14 @@ fn the_results_of_the_catalogue_are_written() {
             for position in setting.wyckoff_positions() {
                 let json = serde_json::to_value(position).expect("written");
                 assert_eq!(json["letter"], json!(position.letter().to_string()));
+                written_symbol(&json, position.site_symmetry_symbol());
                 for coordinates in position.coordinates() {
                     round_trip(coordinates);
                 }
             }
             for form in setting.crystal_forms() {
-                serde_json::to_value(form).expect("written");
+                let json = serde_json::to_value(form).expect("written");
+                written_symbol(&json, form.site_symmetry_symbol());
                 round_trip(form.miller_indices());
             }
             serde_json::to_value(setting.symmetry_directions()).expect("written");
@@ -612,10 +619,7 @@ fn the_wyckoff_positions_of_the_magnetic_point_groups_are_written_with_their_own
                         "site_symmetry_symbol"
                     ]
                 );
-                assert_eq!(
-                    json["site_symmetry_symbol"],
-                    json!(position.site_symmetry_symbol())
-                );
+                written_symbol(&json, position.site_symmetry_symbol());
                 assert_eq!(
                     json["site_symmetry_operations"],
                     json!(position.site_symmetry_operations())
