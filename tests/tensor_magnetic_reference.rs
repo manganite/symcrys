@@ -18,6 +18,7 @@ mod common;
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use common::forms::{matrix_rank, same_space};
 use common::markdown::{Document, Table};
 use symcrys::crystal_classes::{CrystalSystem, LatticeAxes};
 use symcrys::magnetic_point_groups::MagneticPointGroup;
@@ -278,47 +279,6 @@ fn place_as_printed(i: usize, a: usize, value: f64, v: &mut [f64]) {
 
 fn place_rank_2(i: usize, j: usize, value: f64, v: &mut [f64]) {
     v[3 * i + j] += value;
-}
-
-/// The rank of a set of vectors, by Gaussian elimination with partial pivoting: kept apart from the
-/// crate's row reduction, so that the comparison does not rest on the code under test.
-fn matrix_rank(vectors: &[Vec<f64>], dim: usize) -> usize {
-    let mut m: Vec<Vec<f64>> = vectors.to_vec();
-    let mut rank = 0;
-    for c in 0..dim {
-        if rank >= m.len() {
-            break;
-        }
-        let mut p = rank;
-        for r in rank + 1..m.len() {
-            if m[r][c].abs() > m[p][c].abs() {
-                p = r;
-            }
-        }
-        if m[p][c].abs() < 1e-7 {
-            continue;
-        }
-        m.swap(rank, p);
-        for r in 0..m.len() {
-            if r == rank {
-                continue;
-            }
-            let f = m[r][c] / m[rank][c];
-            if f != 0.0 {
-                for j in 0..dim {
-                    m[r][j] -= f * m[rank][j];
-                }
-            }
-        }
-        rank += 1;
-    }
-    rank
-}
-
-fn same_space(a: &[Vec<f64>], b: &[Vec<f64>], dim: usize) -> bool {
-    let both: Vec<Vec<f64>> = a.iter().chain(b).cloned().collect();
-    let rank = matrix_rank(a, dim);
-    rank == matrix_rank(b, dim) && matrix_rank(&both, dim) == rank
 }
 
 /// The form of a property in an orientation, its basis as rows.
