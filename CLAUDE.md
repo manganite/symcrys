@@ -111,13 +111,14 @@ item and of the epic.
 
 ## Audits
 
-Three audits keep the crate on the systematics of `GUIDE.md` §4: at the checkpoints of a plan,
-before each release (`README.md`, "Releases"), and when the maintainer asks. Each runs as an
-independent read-only agent on `src/` with its brief and reports with file:line evidence and
-figures, which go to the epic of the plan, to the pull request of the release, or, for an audit
-on request, to an issue of its own; the previous audit is the newest of these. A finding is fixed
-in a pull request of its own or recorded in an issue; a candidate that breaks no rule (a fast path
-that `GUIDE.md` §4 allows, a line of the allowlist) is answered in the report with its reason.
+The audits keep the crate on the systematics of `GUIDE.md` §4 and its bindings on their rules: at
+the checkpoints of a plan, before each release (`README.md`, "Releases"), and when the maintainer
+asks. Each runs as an independent read-only agent on `src/` (the fourth on `crates/`) with its brief
+and reports with file:line evidence and figures, which go to the epic of the plan, to the pull
+request of the release, or, for an audit on request, to an issue of its own; the previous audit is
+the newest of these. A finding is fixed in a pull request of its own or recorded in an issue; a
+candidate that breaks no rule (a fast path that `GUIDE.md` §4 allows, a line of the allowlist) is
+answered in the report with its reason.
 
 1. **Dimension and family.** Is every algorithm that is the same mathematics in 1, 2 and 3
    dimensions and in every family written once, generic over N and the lattice, without copies or
@@ -133,6 +134,11 @@ that `GUIDE.md` §4 allows, a line of the allowlist) is answered in the report w
    `tests/pins/DEVIATIONS.md` that are no differences in results. Counted by reading: every string
    literal of the library compared with the symcrys sources and every bound of `tolerances.rs`
    with symcrys's values; a place is a text, a bound, an item of the API or a behaviour.
+4. **Bindings** (`crates/`, once they exist). Does each binding compute nothing, give the whole API
+   of the crate as its mapping says, and read natively in its language as `GUIDE.md` §5,
+   "Bindings", states? Figures: places where a binding computes, items of the crate without a
+   counterpart or an exclusion, departures from the rules of the bindings. Counted by reading the
+   binding's source and its declarations or stubs.
 
 - **The figures are counted by one method**, so that audits compare: the ignored test
   `the_figures_of_an_audit` of `tests/architecture.rs` (`cargo test --test architecture --

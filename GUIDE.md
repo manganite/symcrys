@@ -29,8 +29,9 @@ bypassed. How work in this repository is done is in [`CLAUDE.md`](CLAUDE.md).
   [`tests/pins/DEVIATIONS.md`](tests/pins/DEVIATIONS.md) with a test that shows it; a difference in
   API, input checks, errors or behaviour around the result is no deviation and is not recorded.
 - **Bindings** for Python (`PyO3`, `maturin`, NumPy) and for browsers and Node (`wasm-bindgen`) are
-  workspace members under `crates/` (`crates/symcrys-py`, `crates/symcrys-wasm`). They convert at
-  the boundary and compute nothing of their own.
+  workspace members under `crates/` (`crates/symcrys-py`, `crates/symcrys-wasm`), each with an API
+  designed for its language over the crate (§5, "Bindings"). They convert at the boundary and
+  compute nothing of their own.
 
 ## 2. ITC as the standard
 
@@ -390,6 +391,50 @@ bug, which an issue or the epic of a plan lists.
 - Indices into lists are 0-based; numbers that ITA or the crate assigns (settings, positions of a
   symbol, group numbers) count from 1.
 
+### Bindings
+
+The Python package `symcrys` (`crates/symcrys-py`, PyO3) and the npm package `symcrys`
+(`crates/symcrys-wasm`, wasm-bindgen) give the crate an API designed for each language. The rules
+above hold for them as far as they are not rules of Rust; these say how they are carried over.
+
+- **Compute nothing.** A binding converts values at the boundary, checks what the conversion needs
+  (a type, a shape, a range) and names its errors; every result is computed by the crate. A
+  question that the crate does not answer is not answered by a binding.
+- **The whole API.** Every public item of the crate has its counterpart in each binding, or an
+  exclusion with its reason in the mapping of the API (a generic numeric type that is an array in
+  the binding); a test holds the counterparts against the mapping.
+- **One concept, one name.** An item carries the name of its counterpart in the convention of the
+  language: `site_symmetry` and `SiteSymmetry` in Python, `siteSymmetry` and `SiteSymmetry` in
+  TypeScript. A question is a method of what it is asked of, as in the crate.
+- **Options.** `fn` and `fn_with` are one function: the tolerance or the options are keyword
+  arguments in Python (`orbit(x, tolerance=…)`) and an options object in TypeScript
+  (`orbit(x, { tolerance })`), each with the default of the crate; so is the query of a setting.
+- **Keys and settings.** A key is a value its language checks: a member of an enumeration in Python,
+  made from its symbol (`CrystalClass("4/mmm")`), and its symbol, a member of a union of the
+  symbols, in TypeScript (`'4/mmm'`); it is written as its symbol. A setting is a light value of
+  its key and index.
+- **Results** are values: in Python immutable objects with attributes, `repr`, equality and, where
+  the crate's type is `Hash`, a hash; in TypeScript readonly plain objects and unions told apart by
+  a `kind`. No value holds memory of the WebAssembly module, so that none needs to be freed.
+- **Numbers.** Integers are `int` in Python and `number` in TypeScript, where one beyond ±(2⁵³ − 1)
+  is refused; integers beyond the range of `i64` are refused in both. Rationals are
+  `fractions.Fraction` in Python and an immutable `Rational` (numerator and denominator, written
+  `1/2`) in TypeScript. Matrices and vectors are NumPy arrays in Python (`int64` for integers,
+  `float64` otherwise, any array-like of the right shape accepted, results not writeable) and
+  arrays of numbers in TypeScript. Floating point is refused or rounded as the crate does it.
+- **Errors.** Each variant of `Error` is an exception class in Python, `<Variant>Error`, a subclass
+  of `SymcrysError`, itself a subclass of `ValueError`; in TypeScript a `SymcrysError`, a subclass
+  of `Error`, whose `kind` is the variant. The data of the variant are attributes; the message is
+  the crate's, with the operation named as the caller called it in its language.
+- **Types.** Python ships complete stubs and `py.typed`, checked by `mypy --strict` and `stubtest`;
+  TypeScript ships declarations under `strict`, without `any`.
+- **Documentation.** The doc comment of an item of a binding is written in the binding's source,
+  for the users of its language, with an example in that language that runs; it names the concept
+  as the crate's rustdoc does and links the guide of the documentation site for it, where print
+  sources are cited.
+- **Tests.** Each binding is tested in its language: every public function at least once, on input
+  whose result the crate's tests anchor in print, and the boundary on each of its failures.
+
 ## 6. Correctness and tests
 
 - **Print is the authority.** Every crystallographic or physical claim is checked against a print
@@ -441,8 +486,8 @@ bug, which an issue or the epic of a plan lists.
   of persons, no dates of decisions, no quotations from conversations, no issue numbers in what
   users read. A rule may carry a one-line reason where that prevents reopening a question.
   `tests/wording.rs` enforces this.
-- **One description of every public item: its rustdoc comment.** The documentation of bindings is
-  generated from it or links to it. A print source is cited there.
+- **One description of every public item: its rustdoc comment.** A print source is cited there.
+  The bindings document their items for their languages (§5, "Bindings").
 - **Everything shown runs**: examples in rustdoc and in the README are doctests.
 - **The README is short**: what the crate is, how to add it, one example, how to develop.
 
