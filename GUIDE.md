@@ -413,11 +413,15 @@ say how the API is carried over.
   builds, each package has modules of its own language for what the generated code cannot be: in
   Python the enumerations, the generic classes and the exception classes (`OverflowError` has two
   bases); in TypeScript the classes, their generics and overloads, the singletons of the keys, the
-  error class and the namespaces of functions over unions. This layer delegates every question to
-  the native module, computes nothing, and is part of the binding, its rules and its audit.
+  error class and the namespaces of functions over unions, written in TypeScript and compiled by
+  `tsc` against the declarations that wasm-bindgen generates, so that every call of the native
+  module is typed. This layer delegates every question to the native module, computes nothing,
+  and is part of the binding, its rules and its audit.
 - **The whole API.** Every public item of the crate has its counterpart in each binding, or an
-  exclusion with its reason, in the mapping of the API (`crates/MAPPING.md`); a test holds both
-  bindings against it.
+  exclusion with its reason, in the mapping of the API (`crates/MAPPING.md`), and so have its
+  standard traits and the members of its keys and enumerations; every export of a binding is the
+  counterpart of an item, or one of the few items of the bindings only that the mapping lists. A
+  test holds both bindings against the mapping, in both directions.
 - **Boundary types of their own.** A binding converts into types of its own; the forms of the
   crate's optional feature `serde` are no API of a binding.
 - **One concept, one name.** An item carries the name of its counterpart in the convention of the
@@ -440,7 +444,9 @@ say how the API is carried over.
   key carries its family, as in the crate. Every other enumeration of the crate without data is an
   `enum.Enum` in Python and a union of string literals in TypeScript, its members named as the
   variants; an enumeration with data is a class with one immutable subclass per variant in Python
-  and a union of readonly objects told apart by `kind` in TypeScript.
+  and a union of readonly objects told apart by `kind` in TypeScript. The members, the symbols and
+  the unions of symbols of the keys and enumerations in a binding are generated from the crate by
+  a script, and a test holds them equal to the crate.
 - **Settings** are listed and selected by `settings()`, `default_setting()`, `setting(index)` and
   `setting_with(…)`, as in the crate; the criteria of the query are the keyword arguments or the
   options object of `setting_with`. `Setting` has the text form of the crate, read by the

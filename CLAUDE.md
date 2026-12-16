@@ -33,7 +33,7 @@ document disagrees on process, this file wins.
 | `benches/`            | dependency-free benchmarks of the heavy calls, each case in a fresh process (`cargo bench`)        |
 | `references/`         | print transcriptions, made here or copied from symcrys, read by the tests                          |
 | `docs/conventions.md` | the conventions of the crate with their print anchors                                              |
-| `crates/`             | workspace members: the bindings, `symcrys-py` (PyPI) and `symcrys-wasm` (npm); `MAPPING.md`        |
+| `crates/`             | workspace members: the bindings, `symcrys-py` (PyPI) and `symcrys-wasm` (npm); `MAPPING.md`; `members.txt`, written by the coverage test |
 
 ## Where things go
 
@@ -173,8 +173,10 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
 - **A change of the public API of the crate** changes each binding in the same pull request: its
   counterpart, or its exclusion in `crates/MAPPING.md`, with the entry in `CHANGELOG.md`. The
   coverage test holds the crate, the mapping and the bindings to each other (`crates/MAPPING.md`,
-  "How to read it"); the rows a binding does not bind yet are listed in its `tests/missing.txt`.
-  Binding an item removes its line; a new public item of a type not yet bound is added to the
+  "How to read it"); the rows a binding does not bind yet, the traits of bound types without their
+  counterpart and the items of the bindings only not yet there are listed in its
+  `tests/missing.txt`, and a change of the variants of a key or enumeration writes
+  `crates/members.txt` anew. Binding an item removes its line; a new public item of a type not yet bound is added to the
   lists in the pull request that adds it. Otherwise the lists only shrink, and they are empty at
   the end of phase 2 of the plan.
 - **Timings.** A change in the code of a call that a case of `benches/timings.rs` times runs that
@@ -197,11 +199,13 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   `crates/MAPPING.md`; the step runs on stable but for the JSON output of rustdoc, which the
   pinned toolchain `nightly-2026-12-15` writes, `RUSTDOC_NIGHTLY` of the job and `TOOLCHAIN` of
   `tests/api_mapping_audit.rs`); job `msrv`: build and test with the `rust-version` of `Cargo.toml`; job `wasm`: the npm package
-  built and tested in Node, from the checkout and as installed from its tarball, its declarations
-  compiled by `tsc` under `strict` with a caller of them and compared with the exports of the
-  module, and both against `crates/MAPPING.md`; job `python`: the wheel built and installed into
-  Python 3.10 and the latest Python, each checked by `pytest` (the package against
-  `crates/MAPPING.md` included), `mypy --strict` and `stubtest`. A report names all ten with their
+  built and tested in Node, from the checkout and as installed from its tarball, its layer in
+  TypeScript compiled by `tsc` under `strict` against the declarations that wasm-bindgen
+  generates, its declarations checked with a caller of them, compared with the exports of the
+  module and their examples run, and both against `crates/MAPPING.md`; job `python`: the wheel
+  built and installed into Python 3.10 and the latest Python, each checked by `pytest` (the
+  package against `crates/MAPPING.md` and the examples of its documentation included),
+  `mypy --strict` and `stubtest`. A report names all ten with their
   result, a skipped one as skipped. Not a gate: `coverage` (a report of untested paths, no
   percentage to reach), run on demand. The commands: `README.md`, "Development".
 - **CI** runs on every pull request and every push to `main`, and on demand; a newer push

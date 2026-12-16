@@ -59,7 +59,9 @@ The gate `mapping` reads the JSON output of rustdoc, which only a nightly toolch
 version of its format that the test reads: `<nightly>` is the toolchain pinned in
 `tests/api_mapping_audit.rs` (`TOOLCHAIN`) and in the job `gates` of `.github/workflows/ci.yml`
 (`RUSTDOC_NIGHTLY`). The test reads the JSON from the target directory of Cargo
-(`CARGO_TARGET_DIR`, or `target`), or from the path in `SYMCRYS_RUSTDOC_JSON`.
+(`CARGO_TARGET_DIR`, or `target`), or from the path in `SYMCRYS_RUSTDOC_JSON`. The same run, with
+`SYMCRYS_WRITE_MEMBERS=1`, writes `crates/members.txt`, the members of the keys and enumerations
+that the tests of the bindings read, after a change of them in the crate.
 
 The gates `wasm` and `python` build and test the bindings, each from the root of the checkout. The
 npm package, `wasm`, needs the Rust target `wasm32-unknown-unknown`, Node, and the wasm-bindgen CLI
@@ -68,12 +70,14 @@ of the version that `Cargo.lock` holds for `wasm-bindgen`
 
 ```bash
 cd crates/symcrys-wasm
-npm ci                                     # the tools (TypeScript)
+npm ci                                     # the tools (TypeScript, the types of Node)
 cargo clippy -p symcrys-wasm --target wasm32-unknown-unknown --all-targets --locked -- -D warnings
-npm run build                              # the module and its glue in pkg/
+npm run build                              # the module and its glue in pkg/, then the layer in
+                                           #   TypeScript (ts/) compiled by tsc into dist/
 npm test                                   # node --test: the declarations against the exports,
-                                           #   the package against crates/MAPPING.md
-npm run typecheck                          # tsc on the declarations and a caller of them
+                                           #   the examples of the docs, the package against
+                                           #   crates/MAPPING.md
+npm run typecheck                          # tsc on a caller of the declarations
 npm run test:package                       # tsc and node --test on the packed tarball, installed
 ```
 
@@ -86,7 +90,8 @@ python -m pip install --group dev          # maturin, pytest, mypy (pip 25.1 or 
 rm -rf ../../target/wheels                 # so that the next line builds the one wheel there
 maturin build --release --locked --out ../../target/wheels
 python -m pip install --force-reinstall ../../target/wheels/symcrys-*.whl
-python -m pytest                           # with the package against crates/MAPPING.md
+python -m pytest                           # with the package against crates/MAPPING.md and
+                                           #   the examples of the docs
 python -m mypy --strict python tests
 python -m mypy.stubtest symcrys            # the stubs against the native module
 ```

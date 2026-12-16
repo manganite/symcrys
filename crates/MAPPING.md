@@ -28,8 +28,10 @@ Each section below holds one table with four columns:
   `impl From<Matrix> for [[T; N]; N]`), primitive sources included; and for every `Neg` impl of a
   type whose members have rows. The variants of an enum without data have no rows: they are the
   members of its counterpart by rule E or K. The other standard traits have no rows: the note of
-  the row of a type lists them after `Traits:` (`Display`, `FromStr`, `Error`, `Eq` or
-  `PartialEq`, `Hash`, `Ord`, `Default`, `Neg`), and they map by the table of rule T. `Debug`,
+  the row of a type lists those the type implements at its end, after `Traits:` and in this order
+  (`Display`, `FromStr`, `Error`, `Eq` or, where the type is not `Eq`, `PartialEq`, `Hash`, `Ord`,
+  `Default`, `Neg`), and they map by the table of rule T; a type whose row has a mark for both
+  bindings lists none. `Debug`,
   `Clone`, `Copy` and the impls of the optional feature `serde` have no counterpart: the values of
   the bindings are immutable, their `repr` lists their fields, and the forms of `serde` are no API
   of a binding.
@@ -55,16 +57,50 @@ Each section below holds one table with four columns:
   mark for both bindings covers its members, fields, items and its `Neg` impl: they have no rows.
   A conversion of such a type has its row.
 
-**The coverage test** holds the crate and the bindings to this file
-([`CLAUDE.md`](../CLAUDE.md), "Making a change"): `tests/api_mapping_audit.rs` reads the public
-API of the crate from the JSON output of rustdoc and checks that every item that gets a row has
-exactly one and that every row names an item; a test of each binding
-(`crates/symcrys-py/tests/test_mapping.py`, `crates/symcrys-wasm/tests/mapping.test.js`) checks
-that every row it is to bind has its counterpart in the installed package. A row is to be bound in
-a binding unless its mark, or that of the type it is a member of, applies to that binding. The rows
-not yet bound are listed, by their path in the column **Rust**, one per line and sorted, in
-`tests/missing.txt` of each binding, and the test requires the list to be exactly these rows:
-binding an item removes its line.
+**The coverage test** holds the crate and the bindings to this file, in both directions
+([`CLAUDE.md`](../CLAUDE.md), "Making a change").
+
+- **The crate:** `tests/api_mapping_audit.rs` reads the public API of the crate from the JSON
+  output of rustdoc and checks that every item that gets a row has exactly one and that every row
+  names an item; that the `Traits:` of the row of every struct and enum are the standard traits of
+  the list above that the type implements; that no binding enables the crate's feature `serde`;
+  and that [`members.txt`](members.txt) lists the members of the keys and enumerations of the
+  crate: for each enumeration without data whose row has no mark for both bindings, and for
+  `MagneticPointGroup` by decision 5, its path and the names of its members in the order of the
+  variants.
+- **Each binding:** a test (`crates/symcrys-py/tests/test_mapping.py`,
+  `crates/symcrys-wasm/tests/mapping.test.js`) checks in the installed package that
+  - every row it is to bind has its counterpart. A row is to be bound in a binding unless its
+    mark, or that of the type it is a member of, applies to that binding;
+  - every trait that the row of a bound type lists has its counterpart by rule T: in Python the
+    protocol defined by a class of the package (`__str__`; the constructor, `parse` or, for an
+    enum, `_missing_`; `__eq__`; `__hash__`; `__lt__`, `__le__`, `__gt__` and `__ge__`; `default`
+    or `identity`; `__neg__`), an exception class for `Error`, an enum's own equality and hash; in
+    TypeScript the member of the table, of the class or, where the counterpart is no class, of
+    the namespace of its name. Conversely, a Python class of the package has these protocols only
+    where its type has the trait;
+  - every bound key and enumeration has the members that `members.txt` lists: in Python the
+    members of the `enum.Enum`, in TypeScript the string literals of the union of rule E (the
+    members of a key in TypeScript are its symbols, held by the test of rule K);
+  - every item of the bindings only (the section of that name) is in the package;
+  - every name the package exports (in Python the names in `__all__` of the package and of each
+    of its modules whose names do not begin with `_`; in TypeScript the exports of the entry,
+    values and types), and every public member of an exported class or namespace (in Python the
+    attributes, whose names do not begin with `_`, of its classes that the package defines; in
+    TypeScript the members declared in the package or present at run time, but private ones), is
+    the counterpart of a row to bind, of a trait it lists or of a member of a key or enumeration,
+    or an item of the bindings only.
+
+  What a binding does not bind yet is listed in its `tests/missing.txt`, one line each, sorted,
+  and the test requires the list to be exactly these lines; binding an item removes its line:
+  - `path`: a row to bind, by its path in the column **Rust**. The line of a type covers its
+    traits;
+  - `path: Trait`: a trait that the row of a bound type lists, without its counterpart
+    (`crystal_classes::CrystalClass: Ord`);
+  - `[only] name`: an item of the bindings only, by its name as the test reads it.
+
+  The members of a bound key or enumeration and the exports have no lines: they are exact once
+  bound.
 
 **Reading a counterpart.** The test of a binding reads the counterpart from the beginning of the
 cell, inside the backticks; the rest of the cell (arguments, types, overloads after `;`) is not
@@ -74,9 +110,11 @@ read. The forms, in this order:
   cell `symcrys` (TypeScript): the package itself, which exports the items of a module flat.
 - `class X`, and in Python a type alias `X = …`: a name the package exports, in Python from the
   module of the row's item (that of the nearest module in its path, `symcrys` at the root of the
-  crate). `type X` and `interface X` (TypeScript): a type the declarations export.
+  crate). A Python cell `class X(…): a: T, b: U` names the fields `a` and `b` as well, members of
+  `X`. `type X` and `interface X` (TypeScript): a type the declarations export.
 - `kind: 'V'` and `{ kind: 'V'; … }` (TypeScript): a variant, which the property `kind` of the
-  type of the parent row admits.
+  type of the parent row admits. A cell `kind: 'V', data: { … }` (the errors of rule X) names the
+  member `data` of that type as well.
 - `x.y, x.z: T`: several names, each read by these forms.
 - `X.y` (`X.y(…)`, `X.y: …`): the member `y` of the exported class, namespace or module `X`.
 - `X(…)` (Python, `X` capitalised) and `new X(…)` (TypeScript): a constructor, the class `X`.
@@ -128,13 +166,21 @@ to them.
   symbols, named `CrystalClassSymbol` (`PlaneGroupSymbol`, …), which in Python types the `value` as
   a `Literal` union. The four functions of the settings stay as in the crate; the query of
   `setting_with` is keyword arguments or an options object with the criteria of the family only.
+  The members, the symbols and the unions of symbols of the keys in a binding are generated from
+  the crate by a script, and a test holds them equal to the crate (`GUIDE.md` §5, "Bindings",
+  "Keys"); the script and its test come with the first keys a binding binds, and until then the
+  coverage test holds the names of the members to `members.txt`. A member whose name begins with
+  `_` (`_4Mm`) is one that Python reads as private and `stubtest` skips: its name in Python is
+  that of the variant until a scheme of Python's own is decided, which the plan of the bindings
+  decides before the Python package binds the keys.
 - **Rule E, enumerations.** An enum without data that is no key is an `enum.Enum` in Python,
   members named as the variants, defined in the order of its `ALL` where it has one; the value of
   a member is the text of `Display` where the type has one, else the name of the variant. In
   TypeScript it is a union of string literals of the variant names. The methods and constants of
   an enum that is no key, with data or without, are in TypeScript functions and constants of a
   namespace of the same name (`CrystalSystem.family('Cubic')`), its `Display` and `FromStr` the
-  functions `format` and `parse` of that namespace (decision 12).
+  functions `format` and `parse` of that namespace (decision 12). Its members and their values
+  in a binding are generated from the crate and held equal to it as those of the keys (rule K).
 - **Rule D, enums with data.** An enum whose variants carry data is, in Python, a class with one
   immutable subclass per variant, nested in it (`LatticeCell.MP(cell)`), matched with `match`
   (`__match_args__`); in TypeScript a union of readonly objects told apart by `kind`, the name of
@@ -151,7 +197,12 @@ to them.
   `__class_getitem__`, so that it is subscriptable at run time and `stubtest` accepts the stubs.
   In TypeScript: the classes, their generics and overloads (rules G and S), the singletons of the
   keys (rule K), the error class (rule X) and the namespaces of functions over unions (rules E
-  and D).
+  and D), written in TypeScript (`ts/`) and compiled by `tsc` with their declarations into the
+  published folder (`dist/`), typed against the declarations that wasm-bindgen generates, so that
+  every call of the native module is checked.
+- **Boundary types.** Each binding converts into types of its own (`GUIDE.md` §5, "Bindings"):
+  no binding enables the crate's feature `serde`, which `tests/api_mapping_audit.rs` checks in
+  their manifests.
 - **Rule R, results.** A struct with public fields only is, in Python, an immutable class with
   those attributes and, in TypeScript, a readonly plain object (an interface), unless a field
   holds a class, which makes it a class. A struct with methods or a text form is an immutable
@@ -209,18 +260,21 @@ to them.
 
   | Trait | Python | TypeScript |
   | --- | --- | --- |
-  | `Display` | `str(x)` | `x.toString()`; rule E: `X.format(x)` |
-  | `FromStr` | `X(text)`, with `dimension` where the text does not give it | `X.parse(text)`; keys `X.of(symbol)`; rule E: `X.parse(text)` |
+  | `Display` | `str(x)` | `x.toString()`; no class: `X.format(x)` |
+  | `FromStr` | `X(text)`, with `dimension` where the text does not give it; `X.parse(text)` where the constructor takes the parts (`SymOp`) | `X.parse(text)`; keys `X.of(symbol)`; no class: `X.parse(text)` |
   | `Error` | an exception class | `SymcrysError` |
-  | `Eq`, `PartialEq` | `==` | `equals(other)` of a class; keys also `===` |
+  | `Eq`, `PartialEq` | `==` | `equals(other)` of a class; keys also `===`; no class: none |
   | `Hash` | `hash(x)` | — (no protocol) |
   | `Ord` | `<`, `<=`, `>`, `>=` | `X.compare(a, b)` |
   | `Default` | `X.default()`, or `identity(…)` where the type has one | `X.default()`, or `identity(…)` |
-  | `Neg` | `-x` | `x.negate()` |
+  | `Neg` | `-x` | `x.negate()`; no class: `X.negate(x)` |
 
-  A sealed trait of the crate that bounds the keys or the arguments of methods is a union type
-  alias of its implementors in the stubs and declarations; its items are members of each
-  implementor.
+  "No class" is a type of TypeScript that is no class (a union of rule E or D, an interface of
+  rule R): its counterparts are functions of the namespace of its name (rule E), and a string of
+  rule E compares by `===`. A Python class has `__str__`, `__eq__`, `__hash__`, the order and
+  `__neg__` of its own only where its type has the trait. A sealed trait of the crate that bounds
+  the keys or the arguments of methods is a union type alias of its implementors in the stubs and
+  declarations; its items are members of each implementor.
 - **Rule X, errors.** Errors are those of the language (decision 17). A value of the wrong type is
   a `TypeError`; one of the wrong shape, length or dimension (a length that does not fit the
   receiver, a method the crate has for another `N` only) a `ValueError` in Python and a
@@ -233,7 +287,9 @@ to them.
   (decision 15). The message is the crate's `Display`, with the operation named as the caller
   called it in the case of its language (`CrystalClass.setting_with`,
   `CrystalClass.settingWith`; the class for a constructor): the binding rebuilds the variant with
-  that name in `operation` and uses the crate's `Display`.
+  that name in `operation` and uses the crate's `Display`. In Python `OverflowError` is no name of
+  `__all__`, so that `from symcrys import *` does not hide Python's own (`symcrys.OverflowError`
+  names it); no name of `__all__` is that of a builtin.
 
 ## Errors
 
@@ -743,7 +799,7 @@ the note of each row names the families, found by compiling every method for eve
 | `MagneticTensorProperty::voigt_factors` | `voigt_factors() -> list[VoigtFactor] \| None` | `MagneticTensorProperty.voigtFactors(x: MagneticTensorProperty): VoigtFactor[] \| undefined` | TypeScript: a function of the namespace of the union (rule E). |
 | `MagneticTensorProperty::spec` | `spec() -> MagneticTensorSpec` | `MagneticTensorProperty.spec(x: MagneticTensorProperty): MagneticTensorSpec` | TypeScript: a function of the namespace of the union (rule E). |
 | `impl From<TensorProperty> for MagneticTensorProperty` | `MagneticTensorProperty(property: TensorProperty)` | — | **Excluded:** TypeScript: the union of `TensorProperty` is part of that of `MagneticTensorProperty`, so that no conversion is needed. |
-| `Voigt` | `FloatArray` | `number[] \| number[][]` | **Array:** an array of rule N, a data enum whose variants are told apart by their shape (decision 9): `Vector` (6,), `ThreeBySix` (3, 6), `SixByThree` (6, 3), `SixBySix` (6, 6). Traits: PartialEq. |
+| `Voigt` | `FloatArray` | `number[] \| number[][]` | **Array:** an array of rule N, a data enum whose variants are told apart by their shape (decision 9): `Vector` (6,), `ThreeBySix` (3, 6), `SixByThree` (6, 3), `SixBySix` (6, 6). |
 | `VoigtFactor` | `class VoigtFactor(enum.Enum)` | `type VoigtFactor = 'One' \| 'Two'` | Rule E. Traits: Eq, Hash. |
 | `VoigtFactor::factor` | `factor() -> float` | `VoigtFactor.factor(x: VoigtFactor): number` | TypeScript: a function of the namespace of the union (rule E). |
 
@@ -981,6 +1037,39 @@ the note of each row names the families, found by compiling every method for eve
 | `line_groups::LineGroup::setting_with` | `setting_with(*, symbol: str \| None = None) -> Setting[LineGroup]` | `settingWith(query?: { symbol?: string }): Setting<LineGroup>` | The query as keywords (options), the criteria of the family only (rule K). |
 | `line_groups::LineGroup::number` | `number() -> int` | `number(): number` |  |
 | `line_groups::LineGroup::patterson_symmetry` | `patterson_symmetry() -> LineGroup` | `pattersonSymmetry(): LineGroup` |  |
+
+## Items of the bindings only
+
+What a binding has that maps no item of the crate. The coverage test of each binding accepts these
+exports and members beside the counterparts of the rows, and requires each in its binding. A cell
+names the item at its beginning, inside the backticks; the rest (a type) is not read. In Python
+`module:name`, an export of the module, or `module:Class.member`, a member of the class
+(`symcrys.crystal_classes:CrystalClassSymbol`). In TypeScript `name`, an export of the package,
+`type name` a type only; `Class.member`, a static member, and `Class#member`, a member of the
+instances; `*.member` and `*#member`, a member that every class may have, `*.member` every
+namespace as well. `—`: none in that binding.
+
+| Python | TypeScript | Note |
+| --- | --- | --- |
+| `symcrys:__version__: str` | `version(): string` | The version of the package, which is that of the crate: in Python the module attribute by which a package gives it, in TypeScript a function of the package, as the native module gives it. |
+| — | `*#toJSON(): unknown` | Rule R: the JSON form of a class of plain values (decision 16). |
+| — | `*.fromJSON(json: unknown)` | Rule R: reads the JSON form of a class of plain values back, and that of a union of rule D whose variant holds a class (decision 16). |
+| `symcrys.magnetic_point_groups:MagneticPointGroup.kind: str` | `MagneticPointGroup#kind: 'White' \| 'Grey' \| 'BlackWhite'` | The variant of a magnetic point group, which a `match` reads (decision 5). |
+| — | `MagneticPointGroup#blackWhite(): BlackWhitePointGroup \| undefined` | The accessor of decision 5, beside the static constructor of the same name; in Python both are `black_white`, the counterpart of the row of the variant. |
+| `symcrys.crystal_classes:CrystalClassSymbol = Literal[…]` | `type CrystalClassSymbol = …` | Rule K: the union of the symbols of the key. |
+| `symcrys.magnetic_point_groups:BlackWhitePointGroupSymbol = Literal[…]` | `type BlackWhitePointGroupSymbol = …` | Rule K. |
+| `symcrys.magnetic_point_groups:MagneticPointGroupSymbol = Literal[…]` | `type MagneticPointGroupSymbol = …` | Rule K. |
+| `symcrys.plane_point_groups:PlanePointGroupSymbol = Literal[…]` | `type PlanePointGroupSymbol = …` | Rule K. |
+| `symcrys.plane_groups:PlaneGroupSymbol = Literal[…]` | `type PlaneGroupSymbol = …` | Rule K. |
+| `symcrys.frieze_groups:FriezeGroupSymbol = Literal[…]` | `type FriezeGroupSymbol = …` | Rule K. |
+| `symcrys.line_point_groups:LinePointGroupSymbol = Literal[…]` | `type LinePointGroupSymbol = …` | Rule K. |
+| `symcrys.line_groups:LineGroupSymbol = Literal[…]` | `type LineGroupSymbol = …` | Rule K. |
+| `symcrys:IntArray = NDArray[int64]` | — | Rule N: the type of a result, exported for the annotations of a caller. |
+| `symcrys:FloatArray = NDArray[float64]` | — | Rule N. |
+| `symcrys:FractionArray = NDArray[object]` | — | Rule N. |
+| `symcrys:IntArrayLike = …` | — | Rule N: the type of an input. |
+| `symcrys:FloatArrayLike = …` | — | Rule N. |
+| `symcrys:FractionArrayLike = …` | — | Rule N. |
 
 ## Decisions
 
