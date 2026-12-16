@@ -38,7 +38,7 @@ use crate::math::normal_form::{hermite, nullspace, relations};
 use crate::math::wide::BigInt;
 use crate::math::{Rational, Vector};
 use crate::op::{AffineOp, PointOp, SymOp, TimeReversal, TranslationPart};
-use crate::tolerances::SYMMETRY_ELEMENTS;
+use crate::tolerances::{LARGEST_EXACT_COUNT, SYMMETRY_ELEMENTS};
 
 /// The kind of a symmetry element, named after its defining operation (ITA 2016 Table 1.2.3.1,
 /// pp. 20–21).
@@ -1051,7 +1051,10 @@ pub(crate) fn elements_in<const N: usize>(
     let excess = total.sub(&big(SYMMETRY_ELEMENTS as u128));
     if !excess.is_negative() && !excess.is_zero() {
         return Err(Error::ElementsExceeded {
-            count: total.magnitude_u128().unwrap_or(u128::MAX),
+            count: total
+                .magnitude_u128()
+                .and_then(|count| u64::try_from(count).ok())
+                .map_or(LARGEST_EXACT_COUNT, |count| count.min(LARGEST_EXACT_COUNT)),
             bound: SYMMETRY_ELEMENTS,
         });
     }

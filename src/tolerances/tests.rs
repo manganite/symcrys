@@ -30,6 +30,21 @@ fn the_order_of_each_family_is_the_largest_of_its_catalogue() {
 }
 
 #[test]
+#[allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss
+)]
+fn the_largest_exact_count_is_the_last_integer_whose_successor_binary64_represents() {
+    // Every integer up to 2⁵³ is a binary64, 2⁵³ + 1 is not: it rounds to 2⁵³.
+    let n = LARGEST_EXACT_COUNT;
+    assert_eq!(n as f64 as u64, n);
+    assert_eq!((n + 1) as f64 as u64, n + 1);
+    assert_eq!((n + 2) as f64 as u64, n + 1);
+    assert_eq!(n + 1, 1 << f64::MANTISSA_DIGITS);
+}
+
+#[test]
 fn the_bounds_of_fractions_are_those_of_the_representation() {
     // A numerator or denominator lies in (−2⁶³, 2⁶³): the bound is the magnitude of i64::MIN.
     #[allow(clippy::cast_precision_loss)]

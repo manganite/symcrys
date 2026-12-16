@@ -212,7 +212,7 @@ to them.
 | `Error::NotAGroup` | `class NotAGroupError(SymcrysError): group_defect: GroupDefect` | `kind: 'NotAGroup', data: { groupDefect: GroupDefect }` | Rule X. |
 | `Error::OrderExceeded` | `class OrderExceededError(SymcrysError): bound: int` | `kind: 'OrderExceeded', data: { bound: number }` | Rule X. |
 | `Error::MetricNotKept` | `class MetricNotKeptError(SymcrysError): index: int, deviation: float` | `kind: 'MetricNotKept', data: { index: number; deviation: number }` | Rule X. |
-| `Error::ElementsExceeded` | `class ElementsExceededError(SymcrysError): count: int, bound: int` | `kind: 'ElementsExceeded', data: { count: number; bound: number }` | Rule X; `count` is a `u128` in the crate, saturated at 2⁵³ − 1 by a change of the crate before the bindings (decision 14). |
+| `Error::ElementsExceeded` | `class ElementsExceededError(SymcrysError): count: int, bound: int` | `kind: 'ElementsExceeded', data: { count: number; bound: number }` | Rule X; `count` saturates at `LARGEST_EXACT_COUNT`, 2⁵³ − 1 (decision 14). |
 | `Error::Ambiguous` | `class AmbiguousError(SymcrysError): input: str, candidates: list[str]` | `kind: 'Ambiguous', data: { input: string; candidates: string[] }` | Rule X. |
 | `Error::UnknownSetting` | `class UnknownSettingError(SymcrysError): index: int, count: int` | `kind: 'UnknownSetting', data: { index: number; count: number }` | Rule X. |
 | `Error::NotOrthogonal` | `class NotOrthogonalError(SymcrysError): index: int, deviation: float` | `kind: 'NotOrthogonal', data: { index: number; deviation: number }` | Rule X. |
@@ -293,6 +293,7 @@ to them.
 | `tolerances::HALF_LEAST_DISTANCE` | `tolerances.HALF_LEAST_DISTANCE` | `tolerances.HALF_LEAST_DISTANCE` |  |
 | `tolerances::IDEAL_PASSES` | `tolerances.IDEAL_PASSES` | `tolerances.IDEAL_PASSES` |  |
 | `tolerances::IDEAL_RESIDUAL` | `tolerances.IDEAL_RESIDUAL` | `tolerances.IDEAL_RESIDUAL` |  |
+| `tolerances::LARGEST_EXACT_COUNT` | `tolerances.LARGEST_EXACT_COUNT` | `tolerances.LARGEST_EXACT_COUNT` |  |
 | `tolerances::NEAR_COPIES_FACTOR` | `tolerances.NEAR_COPIES_FACTOR` | `tolerances.NEAR_COPIES_FACTOR` |  |
 | `tolerances::SYMMETRY_ELEMENTS` | `tolerances.SYMMETRY_ELEMENTS` | `tolerances.SYMMETRY_ELEMENTS` |  |
 | `Tolerance` | `float` | `number` | **Folded:** a number parameter `tolerance` (rule O), validated by the crate. |
@@ -992,8 +993,9 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
 13. **The bounds of the kinds of tolerance** (`ToleranceKind::BOUND`) are constants
     `<KIND>_TOLERANCE_BOUND`: module-level constants of `symcrys.tolerances` in Python, constants
     of the namespace `tolerances` in TypeScript.
-14. **`ElementsExceeded.count`** is `int` and `number`: a change of the crate before the bindings
-    saturates it at 2⁵³ − 1, the count being at least that beyond.
+14. **`ElementsExceeded.count`** is `int` and `number`: the crate saturates it at
+    `LARGEST_EXACT_COUNT`, 2⁵³ − 1, an integer that a `number` holds exactly; where the count
+    equals it, the box meets at least that many elements.
 15. **The data of an error** holds the fields of the variant only; TypeScript narrows it by the
     error's own `kind` (`SymcrysError` typed as a union of `{ kind: 'InvalidTolerance'; data: {
     value; kind; bound } }` and the others), so that no field of the crate is renamed; the `kind`
