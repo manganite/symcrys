@@ -1,0 +1,13 @@
+//! The native module of the npm package `symcrys`, built with wasm-bindgen.
+//!
+//! It converts at the boundary and computes nothing of its own (GUIDE.md §5, "Bindings"); the
+//! modules in `js/` initialise it and are the API of the package.
+
+use wasm_bindgen::prelude::wasm_bindgen;
+
+/// The version of the package, which is that of the crate `symcrys`.
+#[wasm_bindgen]
+#[must_use]
+pub fn version() -> String {
+    env!("CARGO_PKG_VERSION").to_owned()
+}

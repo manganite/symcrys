@@ -1,0 +1,23 @@
+[package]
+name = "symcrys-wasm"
+description = "The native module of the npm package `symcrys`."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# Published as the npm package `symcrys` (`package.json`), not to crates.io.
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+# Tested in its language, through the package (`tests/`; GUIDE.md §5, "Bindings").
+test = false
+doctest = false
+
+[dependencies]
+# Exact: the build installs the `wasm-bindgen-cli` of the version that `Cargo.lock` holds.
+wasm-bindgen = "=0.2.130"
+
+[lints]
+workspace = true

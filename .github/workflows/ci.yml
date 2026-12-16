@@ -74,4 +74,130 @@ jobs:
           # Saved on `main` only; a pull request reads it and keeps no copy of its own.
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: msrv
-        run: cargo test --workspace --all-features --locked
+        # The bindings have no Rust tests (their tests are in their languages, in the jobs `wasm`
+        # and `python`): they are checked to compile.
+        run: |
+          cargo test --workspace --all-features --locked
+          cargo check -p symcrys-py -p symcrys-wasm --all-features --locked
+
+  # The npm package: the WebAssembly module built and tested in Node, its declarations checked.
+  wasm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: crates/symcrys-wasm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+          components: clippy
+      - name: Cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Saved on `main` only; a pull request reads it and keeps no copy of its own.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Read the version of wasm-bindgen
+        id: wasm-bindgen
+        # The CLI must be the version of the crate `wasm-bindgen` in Cargo.lock.
+        run: echo "version=$(sed -n '/^name = "wasm-bindgen"$/{n;s/^version = "\(.*\)"$/\1/p}' ../../Cargo.lock)" >> "$GITHUB_OUTPUT"
+      - name: Restore wasm-bindgen-cli
+        id: wasm-bindgen-cli
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.wasm-bindgen-cli
+          key: wasm-bindgen-cli-${{ steps.wasm-bindgen.outputs.version }}-${{ runner.os }}
+      - name: Install wasm-bindgen-cli
+        if: steps.wasm-bindgen-cli.outputs.cache-hit != 'true'
+        env:
+          VERSION: ${{ steps.wasm-bindgen.outputs.version }}
+        run: cargo install wasm-bindgen-cli --version "$VERSION" --locked --root ~/.wasm-bindgen-cli
+      - name: Save wasm-bindgen-cli
+        # Saved on `main` only, as the cache of Rust.
+        if: github.ref == 'refs/heads/main' && steps.wasm-bindgen-cli.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.wasm-bindgen-cli
+          key: wasm-bindgen-cli-${{ steps.wasm-bindgen.outputs.version }}-${{ runner.os }}
+      - name: Put wasm-bindgen-cli on the path
+        run: echo "$HOME/.wasm-bindgen-cli/bin" >> "$GITHUB_PATH"
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+      - name: Install the tools
+        run: npm ci --no-audit --no-fund
+      - name: clippy (wasm32)
+        run: cargo clippy -p symcrys-wasm --target wasm32-unknown-unknown --all-targets --locked -- -D warnings
+      - name: build
+        run: npm run build
+      - name: node --test
+        run: npm test
+      - name: tsc
+        run: npm run typecheck
+      - name: package
+        # The packed tarball installed into an empty project: `tsc` and the tests of Node there.
+        run: npm run test:package
+      - name: Size of the module
+        # Reported, not a gate.
+        run: wc -c pkg/symcrys_wasm_bg.wasm
+
+  # The Python package: one wheel of the stable ABI, installed into Python 3.10 and the latest
+  # Python, each checked by pytest, mypy and stubtest.
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: crates/symcrys-py
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - name: Cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Saved on `main` only; a pull request reads it and keeps no copy of its own.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Set up the latest Python
+        id: latest
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.x'
+      - name: Set up Python 3.10
+        id: oldest
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.10'
+      - name: Install the tools
+        # A virtual environment per Python, with the tools of the group `dev` (pyproject.toml).
+        env:
+          PYTHONS: ${{ steps.oldest.outputs.python-path }} ${{ steps.latest.outputs.python-path }}
+        run: |
+          for python in $PYTHONS; do
+            venv="$RUNNER_TEMP/venv-$("$python" -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
+            "$python" -m venv "$venv"
+            "$venv/bin/python" -m pip install --quiet --upgrade pip
+            "$venv/bin/python" -m pip install --quiet --group dev
+            echo "$venv" >> "$RUNNER_TEMP/venvs"
+          done
+      - name: build
+        run: |
+          venv=$(head -n 1 "$RUNNER_TEMP/venvs")
+          "$venv/bin/maturin" build --release --locked --out "$RUNNER_TEMP/wheels"
+          for venv in $(cat "$RUNNER_TEMP/venvs"); do
+            "$venv/bin/python" -m pip install --quiet "$RUNNER_TEMP"/wheels/symcrys-*.whl
+          done
+      - name: pytest
+        run: for venv in $(cat "$RUNNER_TEMP/venvs"); do "$venv/bin/python" -m pytest; done
+      - name: mypy
+        run: for venv in $(cat "$RUNNER_TEMP/venvs"); do "$venv/bin/python" -m mypy --strict python tests; done
+      - name: stubtest
+        run: for venv in $(cat "$RUNNER_TEMP/venvs"); do "$venv/bin/python" -m mypy.stubtest symcrys; done

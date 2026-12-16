@@ -1,0 +1,42 @@
+{
+  "name": "symcrys",
+  "version": "0.1.0",
+  "description": "Crystallographic symmetry following the International Tables: point groups (crystallographic and magnetic), line, frieze and plane groups, Wyckoff positions, crystal forms and property tensors.",
+  "keywords": [
+    "crystallography",
+    "symmetry",
+    "point-groups",
+    "magnetic",
+    "tensors"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/manganite/symcrys_rust.git",
+    "directory": "crates/symcrys-wasm"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./js/index.d.ts",
+      "node": "./js/node.js",
+      "default": "./js/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./js/index.d.ts",
+  "files": [
+    "js/",
+    "pkg/symcrys_wasm.js",
+    "pkg/symcrys_wasm_bg.wasm"
+  ],
+  "scripts": {
+    "build": "sh scripts/build.sh",
+    "test": "node --test \"tests/*.test.js\"",
+    "test:package": "sh scripts/test-package.sh",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}
