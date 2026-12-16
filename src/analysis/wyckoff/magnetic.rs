@@ -114,6 +114,12 @@ impl<const N: usize> MagneticWyckoffPosition<N> {
 /// the first of them those of F in their order, each with its time reversal (as
 /// [`FamilyGroupMap::correspondence`](crate::FamilyGroupMap::correspondence) maps them), the
 /// lattice of F, and how the site symmetry of F is written.
+///
+/// # Panics
+///
+/// Where the first operations are not those of F in their order, so that one of them does not
+/// carry the first coordinates of a position onto the coordinates it gave: a fault of the
+/// crate's data.
 pub(crate) fn magnetic_positions<const N: usize, W: TranslationPart<N>>(
     ops: &[SymOp<N, Magnetic, W>],
     lattice: &TranslationLattice<N>,
@@ -138,13 +144,14 @@ pub(crate) fn magnetic_positions<const N: usize, W: TranslationPart<N>>(
                 .map(|&i| (*ops[i].linear_part().rows(), ops[i].has_time_reversal()))
                 .collect();
             let moment = kept_moment(ops, &site);
-            debug_assert!(
+            assert!(
                 position
                     .carriers()
                     .iter()
                     .zip(coordinates)
                     .all(|(&i, c)| carries(&ops[i], &coordinates[0], c, lattice)),
-                "the first operations of a magnetic group are those of F in their order"
+                "the first operations of a magnetic group of the catalogue are those of its family \
+                 group F in their order"
             );
             MagneticWyckoffPosition {
                 position,
