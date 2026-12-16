@@ -1,0 +1,496 @@
+//! The point groups and magnetic point groups of R. R. Birss, _Symmetry and Magnetism_ (1966), a
+//! second print check (`GUIDE.md` §2), read from `references/birss/`: the generating matrices
+//! σ(0)–σ(9) of eq. (2.17) (pp. 48–49), the 32 classes of Table 3 (pp. 36–38) and the 90 magnetic
+//! point groups of Table 6 (pp. 91–98), with the errata the transcriptions record.
+//!
+//! Each group is generated from its printed generating matrices in Birss's Cartesian frame, has
+//! the printed order and the printed operations, and is carried into the Cartesian frame of the
+//! crate's default setting by a proper orthogonal change of frame Q found from the operations
+//! alone (`common::birss::candidate_frames`): Q·W·Qᵀ, for the operations W of Birss, are exactly
+//! the Cartesian operations of that setting, with their time reversal. Birss's frame itself is
+//! the frame of one setting of the crate for every group (Q the identity). Its symbols are read
+//! as the same group, its Schoenflies symbol is the crate's, and its Shubnikov symbol, in the
+//! notation of the crate, is the crate's.
+
+mod common;
+
+use std::collections::BTreeSet;
+use std::str::FromStr;
+
+use common::birss::{
+    self, Class3, Magnetic6, Op, Operator, element, frame_onto, generate, same_group, table_3,
+    table_6, turned,
+};
+use symcrys::crystal_classes::CrystalClass;
+use symcrys::magnetic_point_groups::MagneticPointGroup;
+
+/// Every operation of the group is named by exactly one printed operator, and every operator
+/// names as many operations as it says.
+fn check_operators(printed: &str, group: &[Op], what: &str) {
+    let operators: Vec<Operator> = printed.split(", ").map(Operator::parse).collect();
+    let mut named = vec![0; operators.len()];
+    for op in group {
+        let e = element(op);
+        let by: Vec<usize> = (0..operators.len())
+            .filter(|&k| operators[k].names(&e))
+            .collect();
+        assert_eq!(by.len(), 1, "{what}: {e:?} is named by {by:?} of {printed}");
+        named[by[0]] += 1;
+    }
+    for (o, n) in operators.iter().zip(named) {
+        assert_eq!(n, o.count, "{what}: the operations of {}", o.text);
+    }
+}
+
+/// A Shubnikov symbol of Birss in the notation of the crate: the overbar (`-` before its digit)
+/// as U+0305 and the underline (`'`) as U+0332 after the character, the underline first, and `·`
+/// for the centred dot.
+fn shubnikov(birss: &str) -> String {
+    let mut out = String::new();
+    let mut chars = birss.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '.' => out.push('·'),
+            ':' | '/' => out.push(c),
+            '-' => {
+                let digit = chars.next().expect("a digit after an overbar");
+                out.push(digit);
+                if chars.next_if_eq(&'\'').is_some() {
+                    out.push('\u{332}');
+                }
+                out.push('\u{305}');
+            }
+            '0'..='9' | 'm' => {
+                out.push(c);
+                if chars.next_if_eq(&'\'').is_some() {
+                    out.push('\u{332}');
+                }
+            }
+            _ => panic!("unreadable Shubnikov symbol: {birss}"),
+        }
+    }
+    out
+}
+
+/// A Schoenflies symbol of Table 3 with subscripts inline, and the alternatives Birss gives in
+/// parentheses: `C<sub>i</sub>(S<sub>2</sub>)` → `Ci`, `[S2]`.
+fn schoenflies(printed: &str) -> (String, Vec<String>) {
+    let plain = printed.replace("<sub>", "").replace("</sub>", "");
+    match plain.split_once('(') {
+        Some((main, rest)) => (
+            main.to_string(),
+            vec![
+                rest.strip_suffix(')')
+                    .expect("a closing bracket")
+                    .to_string(),
+            ],
+        ),
+        None => (plain, Vec::new()),
+    }
+}
+
+fn crate_ops_class(class: CrystalClass) -> Vec<Op> {
+    class
+        .default_setting()
+        .cartesian_operations()
+        .iter()
+        .map(Op::of)
+        .collect()
+}
+
+fn crate_ops_magnetic(group: MagneticPointGroup) -> Vec<Op> {
+    group
+        .default_setting()
+        .cartesian_operations()
+        .iter()
+        .map(Op::of)
+        .collect()
+}
+
+// --- σ(0)–σ(9) -----------------------------------------------------------------------------------
+
+/// Birss eq. (2.17), pp. 48–49: each generating matrix is orthogonal and is the operation its
+/// symbol names; σ(9), printed without a symbol, is a threefold rotation about [111].
+#[test]
+fn the_generating_matrices_are_the_operations_their_symbols_name() {
+    let sigmas = birss::sigmas();
+    assert_eq!(sigmas.len(), 10);
+    for (n, s) in sigmas.iter().enumerate() {
+        let m = &s.matrix;
+        assert!(
+            birss::close(&birss::mul(m, &birss::transpose(m)), &birss::IDENTITY),
+            "σ({n}) is orthogonal"
+        );
+        let op = Op {
+            matrix: *m,
+            primed: false,
+        };
+        let group = generate(&[op]);
+        if s.symbol.is_empty() {
+            assert_eq!(n, 9);
+            assert!(s.operation.starts_with("threefold rotation about [111]"));
+            let e = element(&op);
+            let third = 1.0 / 3f64.sqrt();
+            assert!(e.det == 1 && e.order == 3, "σ(9): {e:?}");
+            let dot: f64 = e.axis.unwrap().iter().map(|x| x * third).sum();
+            assert!((dot.abs() - 1.0).abs() < birss::CLOSE, "σ(9): {e:?}");
+            // (x, y, z) → (y, z, x), as printed.
+            assert!(birss::close(
+                m,
+                &[[0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]]
+            ));
+            continue;
+        }
+        let symbol = s
+            .symbol
+            .strip_prefix('[')
+            .and_then(|x| x.strip_suffix(']'))
+            .unwrap_or_else(|| panic!("σ({n}): unreadable symbol {}", s.symbol));
+        // The operator names σ(N) itself; a rotation of order 3 or more named without ± names
+        // one of the two senses, so that σ(N) and its inverse are named together.
+        let named = if element(&op).order > 2 {
+            format!("±{symbol}")
+        } else {
+            symbol.to_string()
+        };
+        let operator = Operator::parse(&named);
+        assert!(operator.names(&element(&op)), "σ({n}): {symbol}");
+        let others: Vec<&Op> = group
+            .iter()
+            .filter(|g| operator.names(&element(g)))
+            .collect();
+        assert_eq!(others.len(), operator.count, "σ({n}): {symbol}");
+    }
+}
+
+// --- Table 3: the 32 classes ---------------------------------------------------------------------
+
+/// Birss Table 3 (pp. 36–38): each of the 32 rows generates a group of the printed number of
+/// operations, named by the printed symmetry operations.
+#[test]
+fn the_32_classes_have_the_printed_operations_and_orders() {
+    let classes = table_3();
+    assert_eq!(classes.len(), 32);
+    for c in &classes {
+        assert_eq!(c.group.len(), c.number, "{}: the order", c.short);
+        check_operators(&c.operations, &c.group, &c.short);
+    }
+}
+
+/// The crystal class a row of Table 3 names: its abbreviated and its full symbol name it.
+fn class_of_row(c: &Class3) -> CrystalClass {
+    let class = CrystalClass::from_str(&c.short)
+        .unwrap_or_else(|e| panic!("{}: not a class: {e}", c.short));
+    assert_eq!(
+        CrystalClass::from_str(&c.full).ok(),
+        Some(class),
+        "{}: the full symbol {}",
+        c.short,
+        c.full
+    );
+    class
+}
+
+/// Birss Table 3 (pp. 36–38): each row is a crystal class of the crate, once each. A change of
+/// frame found from the operations carries Birss's group onto the Cartesian operations of the
+/// default setting, and Birss's frame is that of a setting of the class: the monoclinic classes
+/// have their axis along z (unique axis c), 32, 3m and -3m their twofold axes and mirror normals
+/// along y (the settings 312, 31m, -31m), -6m2 its twofold axes along x (the setting -62m), as
+/// Table 4a states the axes. Its system, order, Schoenflies symbol (without the alternatives Birss
+/// gives in parentheses) and Shubnikov symbol are the crate's.
+#[test]
+fn the_32_classes_are_the_crystal_classes_in_a_frame_found_from_their_operations() {
+    let classes = table_3();
+    let mut seen = BTreeSet::new();
+    let mut own_frame = Vec::new();
+    for c in &classes {
+        let class = class_of_row(c);
+        assert!(seen.insert(class), "{}: a class twice", c.short);
+        assert_eq!(
+            format!("{:?}", class.crystal_system()),
+            c.system,
+            "{}",
+            c.short
+        );
+        assert_eq!(class.order(), c.number, "{}", c.short);
+        assert_eq!(
+            schoenflies(&c.schoenflies).0,
+            class.schoenflies(),
+            "{}",
+            c.short
+        );
+        assert_eq!(shubnikov(&c.shubnikov), class.shubnikov(), "{}", c.short);
+        let target = crate_ops_class(class);
+        let q = frame_onto(&c.group, &target)
+            .unwrap_or_else(|| panic!("{}: no frame onto the default setting", c.short));
+        assert!(same_group(&turned(&q, &c.group), &target), "{}", c.short);
+        let own = class
+            .settings()
+            .iter()
+            .find(|s| {
+                let ops: Vec<Op> = s.cartesian_operations().iter().map(Op::of).collect();
+                same_group(&c.group, &ops)
+            })
+            .unwrap_or_else(|| panic!("{}: Birss's frame is no setting", c.short));
+        if !own.is_default() {
+            own_frame.push(format!("{} {own}", c.short));
+        }
+    }
+    assert_eq!(seen.len(), 32);
+    // The classes whose frame in Birss is not that of the default setting.
+    assert_eq!(
+        own_frame,
+        [
+            "2 1 1 2",
+            "m 1 1 m",
+            "2/m 1 1 2/m",
+            "32 3 1 2",
+            "3m 3 1 m",
+            "-3m -3 1 2/m",
+            "-6m2 -6 2 m",
+        ]
+    );
+}
+
+/// The Schoenflies alternatives Birss gives in parentheses are those of older usage; the crate
+/// reads `S6` for -3, as ITC Vol. D writes it, and none of the others.
+#[test]
+fn the_schoenflies_alternatives_of_table_3_are_read_where_itc_writes_them() {
+    let classes = table_3();
+    let mut alternatives = Vec::new();
+    for c in &classes {
+        let class = class_of_row(c);
+        for a in schoenflies(&c.schoenflies).1 {
+            let read = CrystalClass::from_str(&a).ok();
+            assert!(read.is_none() || read == Some(class), "{a}");
+            alternatives.push((a, read.is_some()));
+        }
+    }
+    let read: Vec<&str> = alternatives
+        .iter()
+        .filter(|(_, r)| *r)
+        .map(|(a, _)| a.as_str())
+        .collect();
+    assert_eq!(alternatives.len(), 6);
+    assert_eq!(read, ["S6"]);
+}
+
+// --- Table 6: the 90 magnetic point groups -----------------------------------------------------
+
+/// Birss Table 6 (pp. 91–98): 90 rows, 32 classical groups and 58 with time reversal. The
+/// generating matrices of a classical group generate it; for the others the additional matrix
+/// with time reversal doubles the classical subgroup, whose operations are those without time
+/// reversal, and no operation occurs with and without it. Every operation is named by the printed
+/// operators.
+#[test]
+fn the_90_magnetic_point_groups_have_the_printed_operators() {
+    let groups = table_6();
+    assert_eq!(groups.len(), 90);
+    let mut magnetic = 0;
+    for g in &groups {
+        let what = &g.symbol;
+        if g.additional.is_some() {
+            magnetic += 1;
+            assert_eq!(g.group.len(), 2 * g.subgroup.len(), "{what}: the order");
+            let unprimed: Vec<Op> = g.group.iter().filter(|o| !o.primed).copied().collect();
+            assert!(
+                same_group(&unprimed, &g.subgroup),
+                "{what}: the classical subgroup"
+            );
+            for o in g.group.iter().filter(|o| o.primed) {
+                assert!(
+                    !unprimed.iter().any(|u| birss::close(&u.matrix, &o.matrix)),
+                    "{what}: an operation with and without time reversal"
+                );
+            }
+        } else {
+            assert_eq!(g.subgroup_symbol, "-", "{what}");
+            assert_eq!(g.subgroup_shubnikov, "-", "{what}");
+            assert!(same_group(&g.group, &g.subgroup), "{what}");
+        }
+        check_operators(&g.operators, &g.group, what);
+    }
+    assert_eq!(magnetic, 58);
+}
+
+/// The magnetic point group a row of Table 6 names.
+fn group_of_row(g: &Magnetic6) -> MagneticPointGroup {
+    MagneticPointGroup::from_str(&g.symbol)
+        .unwrap_or_else(|e| panic!("{}: not a magnetic point group: {e}", g.symbol))
+}
+
+/// Birss Table 6 (pp. 91–98): each row is a white or black-and-white group of the crate, the 90
+/// once each. A change of frame found from the operations carries Birss's group, with its time
+/// reversal, onto the Cartesian operations of the default setting, and Birss's frame is that of a
+/// setting of the group: as for the classes, the monoclinic groups have their axis along z, the
+/// trigonal and hexagonal ones the elements of the second position of Birss's symbol along y and
+/// those of the third along x, so that a symbol of Birss read along ITC's symmetry directions
+/// names the setting turned by 30° (`-6'2m'` is in the frame of `-6' m' 2`; `6'/mm'm`, the
+/// crate's `6'/mmm'`, in that of its default `6'/m 2'/m 2/m'`). Its system and Shubnikov symbol
+/// are the crate's; its classical subgroup, by both its symbols, is the crate's unitary subgroup.
+#[test]
+fn the_90_magnetic_point_groups_are_the_crates_in_a_frame_found_from_their_operations() {
+    let groups = table_6();
+    let mut seen = BTreeSet::new();
+    let mut own_frame = Vec::new();
+    for g in &groups {
+        let what = &g.symbol;
+        let group = group_of_row(g);
+        assert!(
+            !matches!(group, MagneticPointGroup::Grey(_)),
+            "{what}: a grey group"
+        );
+        assert!(seen.insert(group), "{what}: a group twice");
+        assert_eq!(format!("{:?}", group.crystal_system()), g.system, "{what}");
+        assert_eq!(group.order(), g.group.len(), "{what}");
+        assert_eq!(shubnikov(&g.shubnikov), group.shubnikov(), "{what}");
+        let target = crate_ops_magnetic(group);
+        let q = frame_onto(&g.group, &target)
+            .unwrap_or_else(|| panic!("{what}: no frame onto the default setting"));
+        assert!(same_group(&turned(&q, &g.group), &target), "{what}");
+        let own = group
+            .settings()
+            .iter()
+            .find(|s| {
+                let ops: Vec<Op> = s.cartesian_operations().iter().map(Op::of).collect();
+                same_group(&g.group, &ops)
+            })
+            .unwrap_or_else(|| panic!("{what}: Birss's frame is no setting"));
+        if !own.is_default() {
+            own_frame.push(format!("{what} {own}"));
+        }
+        let unitary = group.default_setting().unitary_subgroup().key();
+        if g.additional.is_some() {
+            let printed = CrystalClass::from_str(&g.subgroup_symbol)
+                .unwrap_or_else(|e| panic!("{what}: {e}"));
+            assert_eq!(printed, unitary, "{what}: the classical subgroup");
+            assert_eq!(
+                shubnikov(&g.subgroup_shubnikov),
+                unitary.shubnikov(),
+                "{what}"
+            );
+        } else {
+            assert_eq!(group, MagneticPointGroup::White(unitary), "{what}");
+        }
+    }
+    assert_eq!(seen.len(), 90);
+    // The groups whose frame in Birss is not that of the default setting.
+    assert_eq!(
+        own_frame,
+        [
+            "2 1 1 2",
+            "2' 1 1 2'",
+            "m 1 1 m",
+            "m' 1 1 m'",
+            "2/m 1 1 2/m",
+            "2'/m' 1 1 2'/m'",
+            "2/m' 1 1 2/m'",
+            "2'/m 1 1 2'/m",
+            "m'm'm 2'/m' 2'/m' 2/m",
+            "32 3 1 2",
+            "32' 3 1 2'",
+            "3m 3 1 m",
+            "3m' 3 1 m'",
+            "-3m -3 1 2/m",
+            "-3m' -3 1 2'/m'",
+            "-3'm' -3' 1 2/m'",
+            "-3'm -3' 1 2'/m",
+            "6'22' 6' 2' 2",
+            "6'mm' 6' m' m",
+            "-6m2 -6 2 m",
+            "-6'2m' -6' m' 2",
+            "-6'm2' -6' 2' m",
+            "-6m'2' -6 2' m'",
+            "6'/m'mm' 6'/m' 2'/m' 2/m",
+        ]
+    );
+}
+
+// --- Errata ------------------------------------------------------------------------------------
+
+/// The errata of Tables 3 and 6 correct entries that contradict their own row: as printed, the
+/// generating matrices of 6mm give 6 operations, those of -6m2 a twofold axis along y where Table
+/// 4a puts a mirror normal (the frame of Table 4, checked in `birss_tensor_forms_reference.rs`),
+/// the operator `±4'_z` of 4/m'mm names no operation of the group its generating matrices give
+/// (which has `±4_z` without time reversal), and σ'(2) of 6'/m'mm' adds time reversal itself (the
+/// grey group of -3m).
+#[test]
+fn the_printed_entries_the_errata_correct_contradict_their_row() {
+    let sigmas = birss::sigmas();
+    let printed_3 = birss::table(
+        birss::TABLE_3,
+        &[
+            "System",
+            "Intl. abbreviated",
+            "Full",
+            "Schoenflies",
+            "Shubnikov",
+            "Symmetry operations",
+            "Number",
+            "Generating matrices",
+        ],
+    );
+    let row = |symbol: &str| {
+        printed_3
+            .rows
+            .iter()
+            .find(|r| r[1] == symbol)
+            .unwrap_or_else(|| panic!("no row {symbol}"))
+            .clone()
+    };
+    let six_mm = row("6mm");
+    assert_eq!(six_mm[7], "σ(4), σ(4), σ(6)");
+    assert_eq!(generate(&birss::generators(&six_mm[7], &sigmas)).len(), 6);
+    let d3h = row("-6m2");
+    assert_eq!(d3h[7], "σ(2), σ(5), σ(6)");
+    let two_y = Operator::parse("2_y");
+    assert!(
+        generate(&birss::generators(&d3h[7], &sigmas))
+            .iter()
+            .any(|o| two_y.names(&element(o)))
+    );
+
+    let printed_6 = birss::table(
+        birss::TABLE_6,
+        &[
+            "System",
+            "Magnetic point group (International)",
+            "Magnetic point group (Shubnikov)",
+            "Classical subgroup (International)",
+            "Classical subgroup (Shubnikov)",
+            "Symmetry operators",
+            "Generating matrices of subgroup",
+            "Additional generating matrix",
+        ],
+    );
+    let row6 = |symbol: &str| {
+        printed_6
+            .rows
+            .iter()
+            .find(|r| r[1] == symbol)
+            .unwrap_or_else(|| panic!("no row {symbol}"))
+            .clone()
+    };
+    let r = row6("4/m'mm");
+    let group = generate(
+        &[r[6].as_str(), r[7].as_str()]
+            .map(|t| birss::generators(t, &sigmas))
+            .concat(),
+    );
+    let printed = Operator::parse("±4'_z");
+    assert!(r[5].split(", ").any(|t| t == "±4'_z"));
+    assert!(!group.iter().any(|o| printed.names(&element(o))));
+    let r = row6("6'/m'mm'");
+    assert_eq!(r[7], "σ'(2)");
+    let group = generate(
+        &[r[6].as_str(), r[7].as_str()]
+            .map(|t| birss::generators(t, &sigmas))
+            .concat(),
+    );
+    assert_eq!(group.len(), 24);
+    assert!(
+        group
+            .iter()
+            .any(|o| o.primed && birss::close(&o.matrix, &birss::IDENTITY))
+    );
+}
