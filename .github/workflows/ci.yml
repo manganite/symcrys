@@ -140,7 +140,7 @@ jobs:
       - name: tsc
         run: npm run typecheck
       - name: package
-        # The packed tarball installed into an empty project and imported there by its name.
+        # The packed tarball installed into an empty project: `tsc` and the tests of Node there.
         run: npm run test:package
       - name: Size of the module
         # Reported, not a gate.
