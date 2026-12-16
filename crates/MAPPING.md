@@ -1127,7 +1127,9 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
 7. **`Rational` in TypeScript.** An immutable class with numerator and denominator and the text
    `1/2`, without the arithmetic of the crate. `Rational.fromNumber` (`Rational::from_f64`) is
    exact, so that a result with a denominator beyond 2⁵³ (0.1 is 3602879701896397/2⁵⁵) is
-   refused as `Overflow` (rule N).
+   refused as `Overflow` (rule N). `ZERO` and `ONE` are static getters that give the crate's
+   constant at each read, no instance the package holds (decision 11); `fromJSON` reads
+   `{ numerator, denominator }` through the constructor of the crate, which reduces.
 8. **Exact and floating-point input.** Python: an entry `int` or `Fraction` (`bool` refused) is
    exact, `float` is floating point; an array of `int64` is exact, of `float64` floating point, of
    `object` by its entries; `int` and `float` in one input are floating point, `Fraction` and
@@ -1157,7 +1159,13 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
 15. **The data of an error** holds the fields of the variant only; TypeScript narrows it by the
     error's own `kind` (`SymcrysError` typed as a union of `{ kind: 'InvalidTolerance'; data: {
     value; kind; bound } }` and the others), so that no field of the crate is renamed; the `kind`
-    of `InvalidTolerance` is a union of the crate's texts of the kinds.
+    of `InvalidTolerance` is a union of the crate's texts of the kinds. The declarations give the
+    name `SymcrysError` a type and a value: the type is the union of one interface per kind, each
+    a `RangeError` with its readonly `kind` and `data`; the value is the class of the errors,
+    declared as an abstract constructor, so that `instanceof SymcrysError` narrows a caught value
+    to the union and a caller makes no error of its own. The coverage test reads the pair as a
+    class. `data` is frozen; a field that holds a class of the package holds its instance (the
+    `Rational` of `NotInteger`).
 16. **Results and handles.** A result with methods or a text form is an immutable class; a result
     with fields only is a readonly plain object, unless a field holds a class. In TypeScript a
     class holds plain values and has `toJSON()` and `fromJSON()`, except the values the crate
@@ -1185,3 +1193,12 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     package exports and of every public member of its exported classes (in Python the methods,
     properties and the getters of native classes, which `doctest` does not find; in TypeScript the
     members of classes and namespaces), checks the results, and requires an example on each.
+20. **The boundary of the npm package.** The native module checks the numbers and texts a caller
+    passes and converts its results (the `number` of an integer, the parts of a rational); the
+    layer in TypeScript checks that an argument that is to be an object of the package is one
+    (`instanceof`) and throws each refusal of the native module as the error of the language.
+    Each function of the native module serves one function of the layer and names it in its
+    errors. An integer in the data of an error beyond ±(2⁵³ − 1) makes the error an `Overflow`
+    of the operation (rule N), and a count or index that is negative, or beyond the counts of
+    the crate, is a `RangeError`. The plain data of the boundary are types of the binding,
+    converted by `serde-wasm-bindgen`.

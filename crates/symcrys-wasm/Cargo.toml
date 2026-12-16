@@ -16,6 +16,11 @@ test = false
 doctest = false
 
 [dependencies]
+# Without its feature `serde`: the binding converts into types of its own (GUIDE.md §5, "Bindings").
+symcrys = { path = "../.." }
+# The plain data of the boundary (the refusals, the parts of a rational), on those types.
+serde = { version = "1", features = ["derive"] }
+serde-wasm-bindgen = "0.6.5"
 # Exact: the build installs the `wasm-bindgen-cli` of the version that `Cargo.lock` holds.
 wasm-bindgen = "=0.2.130"
 

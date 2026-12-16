@@ -2,6 +2,11 @@
 //!
 //! It converts at the boundary and computes nothing of its own (GUIDE.md §5, "Bindings"); the
 //! modules in TypeScript (`ts/`, compiled to `dist/`) initialise it and are the API of the package.
+//! Each function here serves one function of that layer and names it in its errors (`boundary`).
+
+mod boundary;
+mod defects;
+mod rational;
 
 use wasm_bindgen::prelude::wasm_bindgen;
 

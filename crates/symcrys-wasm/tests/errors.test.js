@@ -1,0 +1,137 @@
+// The errors of the package (`crates/MAPPING.md`, "Errors", rule X): the class `SymcrysError`, a
+// `RangeError` with the crate's variant as `kind` and its fields as frozen `data`, the message of
+// the crate with the operation named as the caller called it; and the text forms of the defects,
+// with the texts of the crate's tests of `Error`.
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { ConventionalDefect, GroupDefect, Rational, SymcrysError, ToleranceDefect } from 'symcrys';
+
+/** The error that `f` throws. */
+function caught(f) {
+  try {
+    f();
+  } catch (e) {
+    return e;
+  }
+  assert.fail('no error was thrown');
+}
+
+test('an error of the crate is a SymcrysError, a RangeError, with kind and frozen data', () => {
+  const e = caught(() => new Rational(1, 0));
+  assert.ok(e instanceof SymcrysError);
+  assert.ok(e instanceof RangeError);
+  assert.ok(e instanceof Error);
+  assert.equal(e.name, 'SymcrysError');
+  assert.equal(e.constructor.name, 'SymcrysError');
+  assert.equal(e.kind, 'DivisionByZero');
+  assert.deepEqual({ ...e.data }, { operation: 'Rational' });
+  assert.ok(Object.isFrozen(e.data));
+  assert.equal(e.message, 'Rational: the divisor is zero: pass a divisor that is not zero');
+  assert.equal(String(e), `SymcrysError: ${e.message}`);
+  assert.ok(typeof e.stack === 'string' && e.stack.startsWith('SymcrysError: Rational:'));
+  assert.deepEqual(Object.keys(e).sort(), ['data', 'kind']);
+});
+
+test('the data of an error holds the fields of its variant, named in camelCase', () => {
+  const parse = caught(() => Rational.parse('one half'));
+  assert.equal(parse.kind, 'Parse');
+  assert.deepEqual({ ...parse.data }, {
+    input: 'one half',
+    expected: 'an integer n or a fraction n/d of integers',
+  });
+  assert.equal(parse.message, '"one half" is not an integer n or a fraction n/d of integers');
+  const notFinite = caught(() => Rational.fromNumber(NaN));
+  assert.equal(notFinite.kind, 'NotFinite');
+  assert.deepEqual({ ...notFinite.data }, { operation: 'Rational.fromNumber' });
+  assert.equal(
+    notFinite.message,
+    'Rational.fromNumber: a number of the input is not finite (infinite or NaN): pass finite numbers',
+  );
+});
+
+test('an error names the operation as the caller called it', () => {
+  // The crate's operations `Rational::new`, `Rational::from_str`, `Rational::integer`.
+  assert.equal(caught(() => new Rational(1, 0)).data.operation, 'Rational');
+  assert.equal(caught(() => Rational.parse('1/0')).data.operation, 'Rational.parse');
+  assert.equal(caught(() => Rational.integer(2 ** 53)).data.operation, 'Rational.integer');
+  assert.equal(caught(() => Rational.fromJSON({ numerator: 1, denominator: 0 })).data.operation, 'Rational.fromJSON');
+  assert.ok(caught(() => Rational.parse('1/0')).message.startsWith('Rational.parse: '));
+});
+
+test('a refusal of the boundary is an error of the language, not of the crate', () => {
+  const type = caught(() => Rational.integer(0.5));
+  assert.equal(Object.getPrototypeOf(type), TypeError.prototype);
+  const range = caught(() => GroupDefect.format({ kind: 'Duplicate', first: -1, second: 0 }));
+  assert.equal(Object.getPrototypeOf(range), RangeError.prototype);
+  assert.ok(!(range instanceof SymcrysError));
+  assert.equal(range.message, 'GroupDefect.format: first must be an integer from 0 to 4294967295, not -1');
+});
+
+test('the class of the errors is a subclass of RangeError', () => {
+  // Declared without a constructor that a caller may call (tests/usage.ts): the package makes its
+  // instances.
+  assert.equal(typeof SymcrysError, 'function');
+  assert.equal(Object.getPrototypeOf(SymcrysError.prototype), RangeError.prototype);
+});
+
+test('the defects are written by the crate', () => {
+  assert.equal(GroupDefect.format({ kind: 'MissingIdentity' }), 'the identity is not in the list');
+  assert.equal(
+    GroupDefect.format({ kind: 'Duplicate', first: 1, second: 3 }),
+    'entries 1 and 3 (counted from 0) are one operation (modulo the translations of the lattice)',
+  );
+  assert.equal(
+    GroupDefect.format({ kind: 'ProductMissing', left: 2, right: 5 }),
+    'the product of entries 2 and 5 (counted from 0), entry 5 applied first, is not in the list',
+  );
+  assert.equal(
+    ToleranceDefect.format({ kind: 'Residual', orthogonality: 3e-8, closure: 5e-9 }),
+    'the group made exact misses orthogonality by 3.00e-8 and closure under products by 5.00e-9 per ' +
+      'entry, where both must lie below 1e-9 (which every group of the catalogue made exact meets by ' +
+      'three orders of magnitude): the matrices lie too far from one group, or the tolerance takes ' +
+      'distinct operations for one; give the matrices to more digits, or a tolerance under which ' +
+      'distinct operations stay apart',
+  );
+  assert.equal(
+    ToleranceDefect.format({ kind: 'FarFrom', index: 1, deviation: 0.001 }),
+    'operation 1 (counted from 0) is 1.00e-3 per entry away from the nearest element of its time ' +
+      'reversal in the group made exact, the tolerance or more; the errors of the matrices exceed the ' +
+      'tolerance: pass a tolerance above them, or give the matrices to more digits',
+  );
+  assert.ok(ToleranceDefect.format({ kind: 'NearCopies', first: 4, second: 9 }).startsWith(
+    'elements 4 and 9 (counted from 0) are one operation with two errors',
+  ));
+  assert.ok(ToleranceDefect.format({ kind: 'Unsettled' }).startsWith(
+    'the averaging that makes the group exact does not settle within 50 passes',
+  ));
+  assert.equal(
+    ConventionalDefect.format({ kind: 'Translation', index: 2 }),
+    'each change of basis tried that carries the linear parts misses a translation beyond the ' +
+      'lattice, one that it carries onto no centring translation of a group of the point group; the ' +
+      'latest of these first misses is that of element 2 (counted from 0)',
+  );
+  assert.equal(
+    ConventionalDefect.format({ kind: 'LinearParts' }),
+    'no change of basis tried carries the linear parts of a group of the point group onto them (as ' +
+      'in the plane a reflection that interchanges the two basis vectors)',
+  );
+});
+
+test('a value that is no defect is refused', () => {
+  for (const value of [null, 'MissingIdentity', {}, { kind: 'Unknown' }, { kind: 'Duplicate', first: 1 }]) {
+    const e = caught(() => GroupDefect.format(value));
+    assert.ok(e instanceof TypeError, String(value));
+    assert.ok(e.message.startsWith('GroupDefect.format: the defect is no GroupDefect'), e.message);
+  }
+  assert.ok(caught(() => ToleranceDefect.format({ kind: 'Residual', orthogonality: '1', closure: 0 })) instanceof TypeError);
+  assert.ok(caught(() => ConventionalDefect.format({ kind: 'Translation' })) instanceof TypeError);
+  assert.equal(
+    caught(() => GroupDefect.format({ kind: 'Duplicate', first: 1.5, second: 0 })).message,
+    'GroupDefect.format: first must be an integer, not 1.5',
+  );
+  const overflow = caught(() => ConventionalDefect.format({ kind: 'Translation', index: 2 ** 53 }));
+  assert.equal(overflow.kind, 'Overflow');
+  assert.equal(overflow.data.operation, 'ConventionalDefect.format');
+  assert.ok(caught(() => ToleranceDefect.format({ kind: 'FarFrom', index: -2, deviation: 0 })) instanceof RangeError);
+});
