@@ -5,14 +5,15 @@
 //! groups of Table 7 (pp. 103–108, with the text of pp. 102 and 109–110).
 //!
 //! Birss's tensors have no index symmetry; an i-tensor is time-even, a c-tensor time-odd (p. 102,
-//! as Table 7's head note quotes it); his polar and axial tensors are compared with the crate's of
-//! the same name. A row of Tables 4b–4f states
-//! each component as 0, as itself (free), or as a sum of components; the form is the space of the
-//! tensors that satisfy these relations. It is in Birss's frame, the frame of the operations of
-//! Tables 3 and 6 (`birss_groups_reference.rs`), whose axes Table 4a states. Each form is carried
-//! into the Cartesian frame of the crate's default setting by the change of frame Q found from the
-//! operations alone (`common::birss::frame_onto`), never from a tensor form of the crate, and is
-//! there the crate's form: the same space.
+//! as Table 7's head note quotes it); a polar tensor transforms with W⊗…⊗W and an axial one with
+//! det(W)·W⊗…⊗W, as the crate's of the same name: Table 4a gives -1 the axial tensors of odd rank
+//! (`A_n`) and none of even rank (`-`), which only the factor det(W) gives. A row of Tables 4b–4f
+//! states each component as 0, as itself (free), or as a sum of components; the form is the space
+//! of the tensors that satisfy these relations. It is in Birss's frame, the frame of the operations
+//! of Tables 3 and 6 (`birss_groups_reference.rs`), whose axes Table 4a states. Each form is
+//! carried into the Cartesian frame of the crate's default setting by the change of frame Q found
+//! from the operations alone (`common::birss::frame_onto`), never from a tensor form of the crate,
+//! and is there the crate's form: the same space.
 //!
 //! A symbol of Table 7 in parentheses is the form of its symbol class in other axes (p. 110). The
 //! source of each symbol, the group itself for i-tensors and the associated groups A and B for
@@ -26,10 +27,10 @@ use std::collections::BTreeMap;
 use std::str::FromStr;
 
 use common::birss::{
-    self, Class3, M3, Magnetic6, Op, Operator, class_of, element, frame_onto, same_group, table_3,
-    table_6,
+    self, Class3, M3, Magnetic6, Op, Operator, TABLE_4A, TABLE_7, TABLE_7_HEADER, class_of,
+    element, frame_onto, ops_of, same_group, table_3, table_6,
 };
-use common::markdown::{Document, Table};
+use common::markdown::Document;
 use symcrys::crystal_classes::CrystalClass;
 use symcrys::magnetic_point_groups::MagneticPointGroup;
 use symcrys::{
@@ -37,8 +38,6 @@ use symcrys::{
     TensorSpec, TimeParity,
 };
 
-const TABLE_4A: &str = "references/birss/table-4a.md";
-const TABLE_7: &str = "references/birss/table-7.md";
 const FORMS: [&str; 5] = [
     "references/birss/table-4b.md",
     "references/birss/table-4c.md",
@@ -47,58 +46,24 @@ const FORMS: [&str; 5] = [
     "references/birss/table-4f.md",
 ];
 
-/// The smallest pivot taken as non-zero, and the largest residual of a vector taken as zero.
-const CLOSE: f64 = 1e-9;
+/// The smallest pivot of an elimination taken as non-zero.
+const PIVOT: f64 = 1e-9;
 
 // --- Linear algebra on forms -------------------------------------------------------------------
 
-/// The rank of a list of vectors of `dim` entries, by elimination with partial pivoting.
-fn rank(vectors: &[Vec<f64>], dim: usize) -> usize {
+/// The reduced row echelon form of a list of vectors of `dim` entries, by elimination with partial
+/// pivoting: its rows and the column of the pivot of each.
+fn echelon(vectors: &[Vec<f64>], dim: usize) -> (Vec<Vec<f64>>, Vec<usize>) {
     let mut rows: Vec<Vec<f64>> = vectors.to_vec();
-    let mut r = 0;
-    for c in 0..dim {
-        let Some(p) =
-            (r..rows.len()).max_by(|&a, &b| rows[a][c].abs().total_cmp(&rows[b][c].abs()))
-        else {
-            break;
-        };
-        if rows[p][c].abs() < CLOSE {
-            continue;
-        }
-        rows.swap(r, p);
-        let pivot = rows[r].clone();
-        for row in rows.iter_mut().skip(r + 1) {
-            let f = row[c] / pivot[c];
-            for (x, y) in row.iter_mut().zip(&pivot) {
-                *x -= f * y;
-            }
-        }
-        r += 1;
-    }
-    r
-}
-
-/// Whether two bases span the same space.
-fn same_space(a: &[Vec<f64>], b: &[Vec<f64>], dim: usize) -> bool {
-    let both: Vec<Vec<f64>> = a.iter().chain(b).cloned().collect();
-    rank(a, dim) == a.len() && rank(b, dim) == b.len() && a.len() == b.len() && {
-        rank(&both, dim) == a.len()
-    }
-}
-
-/// A basis of the vectors that satisfy every relation (each a row, the relation `row · t = 0`):
-/// the reduced row echelon form, one basis vector per free column.
-fn null_space(relations: &[Vec<f64>], dim: usize) -> Vec<Vec<f64>> {
-    let mut rows: Vec<Vec<f64>> = relations.to_vec();
     let mut pivots = Vec::new();
-    let mut r = 0;
     for c in 0..dim {
+        let r = pivots.len();
         let Some(p) =
             (r..rows.len()).max_by(|&a, &b| rows[a][c].abs().total_cmp(&rows[b][c].abs()))
         else {
             break;
         };
-        if rows[p][c].abs() < CLOSE {
+        if rows[p][c].abs() < PIVOT {
             continue;
         }
         rows.swap(r, p);
@@ -116,8 +81,28 @@ fn null_space(relations: &[Vec<f64>], dim: usize) -> Vec<Vec<f64>> {
             }
         }
         pivots.push(c);
-        r += 1;
     }
+    (rows, pivots)
+}
+
+/// The rank of a list of vectors of `dim` entries.
+fn rank(vectors: &[Vec<f64>], dim: usize) -> usize {
+    echelon(vectors, dim).1.len()
+}
+
+/// Whether two bases span the same space.
+fn same_space(a: &[Vec<f64>], b: &[Vec<f64>], dim: usize) -> bool {
+    let both: Vec<Vec<f64>> = a.iter().chain(b).cloned().collect();
+    a.len() == b.len()
+        && rank(a, dim) == a.len()
+        && rank(b, dim) == b.len()
+        && rank(&both, dim) == a.len()
+}
+
+/// A basis of the vectors that satisfy every relation (each a row, the relation `row · t = 0`):
+/// one basis vector per column without a pivot in the reduced row echelon form.
+fn null_space(relations: &[Vec<f64>], dim: usize) -> Vec<Vec<f64>> {
+    let (rows, pivots) = echelon(relations, dim);
     (0..dim)
         .filter(|c| !pivots.contains(c))
         .map(|free| {
@@ -418,18 +403,7 @@ struct Row4a {
 }
 
 fn table_4a() -> Vec<Row4a> {
-    let t = birss::table(
-        TABLE_4A,
-        &[
-            "System",
-            "International symbol of symmetry class",
-            "Orientation of reference axes",
-            "Polar tensor of even rank m",
-            "Axial tensor of even rank m",
-            "Polar tensor of odd rank n",
-            "Axial tensor of odd rank n",
-        ],
-    );
+    let t = birss::table(TABLE_4A, &birss::TABLE_4A_HEADER);
     t.rows
         .iter()
         .map(|r| Row4a {
@@ -490,14 +464,17 @@ fn the_axes_of_table_4a_are_those_of_the_operations_of_table_3() {
     assert_eq!(checked, 49);
 }
 
-/// The Cartesian operations of the crate's default setting of a class.
-fn default_ops(class: CrystalClass) -> Vec<Op> {
-    class
-        .default_setting()
-        .cartesian_operations()
-        .iter()
-        .map(Op::of)
-        .collect()
+/// Birss Table 4a (pp. 56–57): -1 has the axial tensors of odd rank of the symbol class A and no
+/// axial tensors of even rank, the polar ones the other way round. Under the inversion
+/// det(W)·W⊗…⊗W is (−1)ⁿ⁺¹ and W⊗…⊗W is (−1)ⁿ, so Birss's axial tensors take the factor det(W)
+/// and his polar ones do not, as the crate's of the same name.
+#[test]
+fn birss_axial_tensors_take_the_determinant_as_the_crates() {
+    let row = table_4a()
+        .into_iter()
+        .find(|r| r.symbol == "-1")
+        .expect("a row -1");
+    assert_eq!(row.letters, [Some('A'), None, None, Some('A')]);
 }
 
 /// Birss Tables 4a–4f (pp. 56–66): every tensor of rank 0 to 4, polar and axial, of every class,
@@ -511,8 +488,11 @@ fn the_tensors_of_the_32_classes_have_the_forms_of_tables_4b_to_4f() {
     let mut checked = 0;
     for (c, r) in classes.iter().zip(&rows) {
         let class = CrystalClass::from_str(&c.short).unwrap();
-        let q = frame_onto(&c.group, &default_ops(class))
-            .unwrap_or_else(|| panic!("{}: no frame onto the default setting", c.short));
+        let q = frame_onto(
+            &c.group,
+            &ops_of(class.default_setting().cartesian_operations()),
+        )
+        .unwrap_or_else(|| panic!("{}: no frame onto the default setting", c.short));
         for (k, &(kind, even)) in KINDS.iter().enumerate() {
             for &rank in ranks(even) {
                 let what = format!("{} {kind:?} rank {rank} ({:?})", c.short, r.letters[k]);
@@ -624,61 +604,18 @@ fn bracketed(text: &str) -> (&str, bool) {
     }
 }
 
-struct Row7 {
-    system: String,
-    symbol: String,
-    a: String,
-    b: String,
-    tensors: [String; 8],
-}
-
-/// The 90 rows of Table 7, with the errata of the book the transcription records under "Errata of
-/// the book": `(-6'2m')` prints `R_m`, `R_n` for `(R_m)`, `(R_n)` in columns 6 and 7, and `-6m'2'`
-/// prints `-6m2`, `R_m`, `R_n` for `(-62m)`, `(R_m)`, `(R_n)` in columns 3, 10 and 11.
-fn table_7() -> Vec<Row7> {
-    let mut t: Table = birss::table(
+/// The 90 rows of Table 7, their cells in the order of its columns, with the errata the
+/// transcription records (the table of its section "Errata of the book").
+fn table_7() -> Vec<Vec<String>> {
+    let mut t = birss::table(TABLE_7, &TABLE_7_HEADER);
+    let applied = birss::apply_errata(
         TABLE_7,
-        &[
-            "System",
-            "Magnetic point group (International)",
-            "Associated classical group A (International)",
-            "Associated classical group B (International)",
-            "i-tensor: Polar even rank m",
-            "i-tensor: Axial even rank m",
-            "i-tensor: Polar odd rank n",
-            "i-tensor: Axial odd rank n",
-            "c-tensor: Polar even rank m",
-            "c-tensor: Axial even rank m",
-            "c-tensor: Polar odd rank n",
-            "c-tensor: Axial odd rank n",
-        ],
+        &mut t,
+        "Group",
+        "Magnetic point group (International)",
     );
-    let errata: [(&str, usize, &str, &str); 5] = [
-        ("(-6'2m')", 6, "R_m", "(R_m)"),
-        ("(-6'2m')", 7, "R_n", "(R_n)"),
-        ("-6m'2'", 3, "-6m2", "(-62m)"),
-        ("-6m'2'", 10, "R_m", "(R_m)"),
-        ("-6m'2'", 11, "R_n", "(R_n)"),
-    ];
-    for (group, column, printed, correct) in errata {
-        let row = t
-            .rows
-            .iter_mut()
-            .find(|r| r[1] == group)
-            .unwrap_or_else(|| panic!("{TABLE_7}: no row {group}"));
-        assert_eq!(row[column - 1], printed, "{group}, column {column}");
-        row[column - 1] = correct.to_string();
-    }
+    assert_eq!(applied, 5);
     t.rows
-        .iter()
-        .map(|r| Row7 {
-            system: r[0].clone(),
-            symbol: r[1].clone(),
-            a: r[2].clone(),
-            b: r[3].clone(),
-            tensors: std::array::from_fn(|k| r[4 + k].clone()),
-        })
-        .collect()
 }
 
 /// The row of Table 6 of the group a row of Table 7 names.
@@ -690,7 +627,9 @@ fn row_6<'a>(groups: &'a [Magnetic6], symbol: &str) -> &'a Magnetic6 {
         .unwrap_or_else(|| panic!("{TABLE_7}: {symbol} is no group of Table 6"))
 }
 
-/// Whether the form of a symbol class at any rank of its parity changes under P.
+/// Whether the form of a symbol class at any rank of its parity changes under P. Any P that carries
+/// the group of the class onto the source gives the same answer, as any frame of
+/// `common::birss::frame_onto` does.
 fn turned_by(forms: &Forms, letter: Option<char>, even: bool, kind: TensorKind, p: &M3) -> bool {
     ranks(even).iter().any(|&rank| {
         let basis = forms.get(letter, rank);
@@ -698,75 +637,138 @@ fn turned_by(forms: &Forms, letter: Option<char>, even: bool, kind: TensorKind, 
     })
 }
 
+/// What Tables 3, 4a, 4b–4f and 6 give for the cells of Table 7.
+struct Sources {
+    classes: Vec<Class3>,
+    rows: Vec<Row4a>,
+    groups: Vec<Magnetic6>,
+    forms: Forms,
+}
+
+impl Sources {
+    fn read() -> Self {
+        let classes = table_3();
+        let rows = rows_4a(&classes);
+        Self {
+            classes,
+            rows,
+            groups: table_6(),
+            forms: Forms::read(),
+        }
+    }
+
+    /// Checks one cell of a row of Table 7, its columns counted from 1 as printed (2 the group, 3
+    /// and 4 the associated groups A and B, 5–12 the symbol classes), against the operations of
+    /// the group in Table 6: the group, time reversal dropped, and A and B are in parentheses
+    /// exactly where they are not the group of their class in Table 3, and A and B are the printed
+    /// classes; a symbol class is the one Table 4a gives the class of its source, in parentheses
+    /// exactly where the change of frame P from the group of that class in Table 3 to the source
+    /// changes its form. A classical group has no A and B, and its c-tensors are its i-tensors
+    /// (p. 102).
+    fn check(&self, g: &Magnetic6, column: usize, text: &str) -> Result<(), String> {
+        let classical = g.additional.is_none();
+        let (name, in_brackets) = bracketed(text);
+        let differ = |what: &str| Err(format!("{}, column {column}: {what}", g.symbol));
+        match column {
+            2 => {
+                if name != g.symbol {
+                    return differ("another group");
+                }
+                let family = source_group(&g.group, Source::Family);
+                let (f, _) = class_of(&self.classes, &family);
+                if in_brackets == same_group(&family, &self.classes[f].group) {
+                    return differ("the parentheses");
+                }
+            }
+            3 | 4 if classical => {
+                if text != "-" {
+                    return differ("an associated group of a classical group");
+                }
+            }
+            3 | 4 => {
+                let source = if column == 3 { Source::A } else { Source::B };
+                let s = source_group(&g.group, source);
+                let (c, _) = class_of(&self.classes, &s);
+                let printed = CrystalClass::from_str(name)
+                    .unwrap_or_else(|e| panic!("{}: {name}: {e}", g.symbol));
+                let class = CrystalClass::from_str(&self.classes[c].short)
+                    .expect("a class of Table 3 is a crystal class");
+                if printed != class {
+                    return differ(&format!("{source:?} is {}", self.classes[c].short));
+                }
+                if in_brackets == same_group(&s, &self.classes[c].group) {
+                    return differ("the parentheses");
+                }
+            }
+            5..=12 => {
+                let k = column - 5;
+                let (parity, kind, even) = TENSORS[k];
+                let (source, of) = if classical && parity == TimeParity::Odd {
+                    (Source::Family, k - 4)
+                } else {
+                    SOURCES[k]
+                };
+                let (c, p) = class_of(&self.classes, &source_group(&g.group, source));
+                let letter = letter(name, even);
+                if letter != self.rows[c].letters[of] {
+                    return differ(&format!("not the symbol class of {source:?}"));
+                }
+                if in_brackets != turned_by(&self.forms, letter, even, kind, &p) {
+                    return differ("the parentheses");
+                }
+            }
+            _ => panic!("no column {column} of symbol classes"),
+        }
+        Ok(())
+    }
+}
+
 /// Birss Table 7 (pp. 103–108) against Tables 3, 4a and 6: the 90 rows are the groups of Table 6,
-/// once each, in their systems. The associated groups A and B built from the operations of Table
-/// 6 are the printed classes, and in parentheses exactly where they are not the group of their
-/// class in Table 3; so is the group itself, time reversal dropped. Every symbol class is the one
-/// Table 4a gives the class of its source, and in parentheses exactly where the change of frame P
-/// from the group of that class in Table 3 to the source changes its form. For the 32 classical
-/// groups the c-tensors are the i-tensors (p. 102).
+/// once each, in their systems, and every cell is what the operations of the group give
+/// (`Sources::check`).
 #[test]
 fn the_symbol_classes_of_table_7_are_those_of_the_associated_groups() {
-    let classes = table_3();
-    let rows = rows_4a(&classes);
-    let groups = table_6();
-    let forms = Forms::read();
+    let sources = Sources::read();
     let table = table_7();
     assert_eq!(table.len(), 90);
     let mut seen: Vec<&str> = Vec::new();
     for r in &table {
-        let g = row_6(&groups, &r.symbol);
-        assert_eq!(r.system, g.system, "{}", r.symbol);
-        assert!(!seen.contains(&g.symbol.as_str()), "{}: twice", r.symbol);
+        let g = row_6(&sources.groups, &r[1]);
+        assert_eq!(r[0], g.system, "{}", r[1]);
+        assert!(!seen.contains(&g.symbol.as_str()), "{}: twice", r[1]);
         seen.push(&g.symbol);
-        let classical = g.additional.is_none();
-        let what = &r.symbol;
-        let family = source_group(&g.group, Source::Family);
-        let (f, _) = class_of(&classes, &family);
-        assert_eq!(
-            bracketed(&r.symbol).1,
-            !same_group(&family, &classes[f].group),
-            "{what}: the parentheses of the group"
-        );
-        for (source, printed) in [(Source::A, &r.a), (Source::B, &r.b)] {
-            if classical {
-                assert_eq!(printed, "-", "{what}: {source:?} of a classical group");
-                continue;
+        for (column, text) in r.iter().enumerate().skip(1) {
+            if let Err(e) = sources.check(g, column + 1, text) {
+                panic!("{e}");
             }
-            let s = source_group(&g.group, source);
-            let (c, _) = class_of(&classes, &s);
-            let (name, in_brackets) = bracketed(printed);
-            assert_eq!(
-                CrystalClass::from_str(name).ok(),
-                CrystalClass::from_str(&classes[c].short).ok(),
-                "{what}: {source:?} is {}",
-                classes[c].short
-            );
-            assert_eq!(
-                in_brackets,
-                !same_group(&s, &classes[c].group),
-                "{what}: the parentheses of {source:?}"
-            );
         }
-        for (k, &(parity, kind, even)) in TENSORS.iter().enumerate() {
-            let (source, column) = if classical && parity == TimeParity::Odd {
-                (Source::Family, k - 4)
-            } else {
-                SOURCES[k]
-            };
-            let s = source_group(&g.group, source);
-            let (c, p) = class_of(&classes, &s);
-            let want = rows[c].letters[column];
-            let (text, in_brackets) = bracketed(&r.tensors[k]);
-            let got = letter(text, even);
-            assert_eq!(got, want, "{what}: column {} from {source:?}", k + 5);
-            assert_eq!(
-                in_brackets,
-                turned_by(&forms, got, even, kind, &p),
-                "{what}: the parentheses of column {}",
-                k + 5
-            );
-        }
+    }
+}
+
+/// The errata of Table 7 correct entries that contradict the operations of their group: each
+/// printed entry fails the check of its cell (`Sources::check`), and each correct one passes it.
+#[test]
+fn the_printed_entries_the_errata_of_table_7_correct_contradict_the_associated_groups() {
+    let sources = Sources::read();
+    let printed = birss::table(TABLE_7, &TABLE_7_HEADER);
+    let errata = birss::errata(TABLE_7, "Group");
+    assert_eq!(errata.rows.len(), 5);
+    for e in &errata.rows {
+        let row = printed
+            .rows
+            .iter()
+            .find(|r| r[1] == e[0])
+            .unwrap_or_else(|| panic!("no row {}", e[0]));
+        let column = printed.column(&e[1]).expect("a column of Table 7") + 1;
+        assert_eq!(row[column - 1], e[2], "{} {}", e[0], e[1]);
+        let g = row_6(&sources.groups, &e[0]);
+        assert!(
+            sources.check(g, column, &e[2]).is_err(),
+            "{} {}",
+            e[0],
+            e[1]
+        );
+        assert_eq!(sources.check(g, column, &e[3]), Ok(()), "{} {}", e[0], e[1]);
     }
 }
 
@@ -781,14 +783,9 @@ fn the_tensors_of_the_90_magnetic_point_groups_have_the_forms_of_table_7() {
     let forms = Forms::read();
     let mut checked = 0;
     for r in &table_7() {
-        let g = row_6(&groups, &r.symbol);
+        let g = row_6(&groups, &r[1]);
         let group = MagneticPointGroup::from_str(&g.symbol).unwrap();
-        let target: Vec<Op> = group
-            .default_setting()
-            .cartesian_operations()
-            .iter()
-            .map(Op::of)
-            .collect();
+        let target = ops_of(group.default_setting().cartesian_operations());
         let q = frame_onto(&g.group, &target)
             .unwrap_or_else(|| panic!("{}: no frame onto the default setting", g.symbol));
         for (k, &(parity, kind, even)) in TENSORS.iter().enumerate() {
@@ -798,7 +795,7 @@ fn the_tensors_of_the_90_magnetic_point_groups_have_the_forms_of_table_7() {
                 SOURCES[k].0
             };
             let (_, p) = class_of(&classes, &source_group(&g.group, source));
-            let l = letter(bracketed(&r.tensors[k]).0, even);
+            let l = letter(bracketed(&r[4 + k]).0, even);
             for &rank in ranks(even) {
                 let in_birss = carried(&forms.get(l, rank), &p, rank, kind);
                 let birss = carried(&in_birss, &q, rank, kind);
@@ -813,7 +810,7 @@ fn the_tensors_of_the_90_magnetic_point_groups_have_the_forms_of_table_7() {
                     same_space(&birss, &own, dim(rank)),
                     "{} {parity:?} {kind:?} rank {rank} ({l:?}): {} parameters in Birss, {} in \
                      the crate",
-                    r.symbol,
+                    r[1],
                     birss.len(),
                     own.len()
                 );

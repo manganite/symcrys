@@ -18,8 +18,8 @@ use std::collections::BTreeSet;
 use std::str::FromStr;
 
 use common::birss::{
-    self, Class3, Magnetic6, Op, Operator, element, frame_onto, generate, same_group, table_3,
-    table_6, turned,
+    self, Class3, Magnetic6, Op, Operator, element, frame_onto, generate, ops_of, same_group,
+    table_3, table_6,
 };
 use symcrys::crystal_classes::CrystalClass;
 use symcrys::magnetic_point_groups::MagneticPointGroup;
@@ -89,22 +89,15 @@ fn schoenflies(printed: &str) -> (String, Vec<String>) {
     }
 }
 
-fn crate_ops_class(class: CrystalClass) -> Vec<Op> {
-    class
-        .default_setting()
-        .cartesian_operations()
-        .iter()
-        .map(Op::of)
-        .collect()
-}
-
-fn crate_ops_magnetic(group: MagneticPointGroup) -> Vec<Op> {
-    group
-        .default_setting()
-        .cartesian_operations()
-        .iter()
-        .map(Op::of)
-        .collect()
+/// A full symbol without its spaces and its entries `1`, as Birss writes the full symbols: `-3 1
+/// 2/m` → `-32/m`, `1 2/m 1` → `2/m`; `1` stays.
+fn without_ones(full: &str) -> String {
+    let kept: String = full.split(' ').filter(|e| *e != "1").collect();
+    if kept.is_empty() {
+        "1".to_string()
+    } else {
+        kept
+    }
 }
 
 // --- σ(0)–σ(9) -----------------------------------------------------------------------------------
@@ -177,7 +170,10 @@ fn the_32_classes_have_the_printed_operations_and_orders() {
     }
 }
 
-/// The crystal class a row of Table 3 names: its abbreviated and its full symbol name it.
+/// The crystal class a row of Table 3 names: its abbreviated and its full symbol name it, and the
+/// full symbol is the crate's of the default setting as Birss writes full symbols, without spaces
+/// and entries `1` (`without_ones`). Birss's symbol names the class, not his frame: the class -6m2
+/// has his frame in the setting -62m.
 fn class_of_row(c: &Class3) -> CrystalClass {
     let class = CrystalClass::from_str(&c.short)
         .unwrap_or_else(|e| panic!("{}: not a class: {e}", c.short));
@@ -187,6 +183,12 @@ fn class_of_row(c: &Class3) -> CrystalClass {
         "{}: the full symbol {}",
         c.short,
         c.full
+    );
+    assert_eq!(
+        without_ones(class.default_setting().full_symbol()),
+        c.full.replace(' ', ""),
+        "{}: the full symbol",
+        c.short
     );
     class
 }
@@ -207,8 +209,8 @@ fn the_32_classes_are_the_crystal_classes_in_a_frame_found_from_their_operations
         let class = class_of_row(c);
         assert!(seen.insert(class), "{}: a class twice", c.short);
         assert_eq!(
-            format!("{:?}", class.crystal_system()),
-            c.system,
+            class.crystal_system(),
+            birss::system(&c.system),
             "{}",
             c.short
         );
@@ -220,17 +222,16 @@ fn the_32_classes_are_the_crystal_classes_in_a_frame_found_from_their_operations
             c.short
         );
         assert_eq!(shubnikov(&c.shubnikov), class.shubnikov(), "{}", c.short);
-        let target = crate_ops_class(class);
-        let q = frame_onto(&c.group, &target)
-            .unwrap_or_else(|| panic!("{}: no frame onto the default setting", c.short));
-        assert!(same_group(&turned(&q, &c.group), &target), "{}", c.short);
+        let target = ops_of(class.default_setting().cartesian_operations());
+        assert!(
+            frame_onto(&c.group, &target).is_some(),
+            "{}: no frame onto the default setting",
+            c.short
+        );
         let own = class
             .settings()
             .iter()
-            .find(|s| {
-                let ops: Vec<Op> = s.cartesian_operations().iter().map(Op::of).collect();
-                same_group(&c.group, &ops)
-            })
+            .find(|s| same_group(&c.group, &ops_of(s.cartesian_operations())))
             .unwrap_or_else(|| panic!("{}: Birss's frame is no setting", c.short));
         if !own.is_default() {
             own_frame.push(format!("{} {own}", c.short));
@@ -252,8 +253,9 @@ fn the_32_classes_are_the_crystal_classes_in_a_frame_found_from_their_operations
     );
 }
 
-/// The Schoenflies alternatives Birss gives in parentheses are those of older usage; the crate
-/// reads `S6` for -3, as ITC Vol. D writes it, and none of the others.
+/// Of the six Schoenflies symbols Birss gives in parentheses beside the first (`S2`, `C1h`, `V`,
+/// `Vh`, `Vd`, `S6`), the crate reads `S6`, as ITC Vol. D writes -3 (`docs/conventions.md`,
+/// "Symbols"), as the class of its row, and none of the others.
 #[test]
 fn the_schoenflies_alternatives_of_table_3_are_read_where_itc_writes_them() {
     let classes = table_3();
@@ -271,7 +273,8 @@ fn the_schoenflies_alternatives_of_table_3_are_read_where_itc_writes_them() {
         .filter(|(_, r)| *r)
         .map(|(a, _)| a.as_str())
         .collect();
-    assert_eq!(alternatives.len(), 6);
+    let all: Vec<&str> = alternatives.iter().map(|(a, _)| a.as_str()).collect();
+    assert_eq!(all, ["S2", "C1h", "V", "Vh", "Vd", "S6"]);
     assert_eq!(read, ["S6"]);
 }
 
@@ -341,20 +344,18 @@ fn the_90_magnetic_point_groups_are_the_crates_in_a_frame_found_from_their_opera
             "{what}: a grey group"
         );
         assert!(seen.insert(group), "{what}: a group twice");
-        assert_eq!(format!("{:?}", group.crystal_system()), g.system, "{what}");
+        assert_eq!(group.crystal_system(), birss::system(&g.system), "{what}");
         assert_eq!(group.order(), g.group.len(), "{what}");
         assert_eq!(shubnikov(&g.shubnikov), group.shubnikov(), "{what}");
-        let target = crate_ops_magnetic(group);
-        let q = frame_onto(&g.group, &target)
-            .unwrap_or_else(|| panic!("{what}: no frame onto the default setting"));
-        assert!(same_group(&turned(&q, &g.group), &target), "{what}");
+        let target = ops_of(group.default_setting().cartesian_operations());
+        assert!(
+            frame_onto(&g.group, &target).is_some(),
+            "{what}: no frame onto the default setting"
+        );
         let own = group
             .settings()
             .iter()
-            .find(|s| {
-                let ops: Vec<Op> = s.cartesian_operations().iter().map(Op::of).collect();
-                same_group(&g.group, &ops)
-            })
+            .find(|s| same_group(&g.group, &ops_of(s.cartesian_operations())))
             .unwrap_or_else(|| panic!("{what}: Birss's frame is no setting"));
         if !own.is_default() {
             own_frame.push(format!("{what} {own}"));
@@ -408,28 +409,17 @@ fn the_90_magnetic_point_groups_are_the_crates_in_a_frame_found_from_their_opera
 
 // --- Errata ------------------------------------------------------------------------------------
 
-/// The errata of Tables 3 and 6 correct entries that contradict their own row: as printed, the
-/// generating matrices of 6mm give 6 operations, those of -6m2 a twofold axis along y where Table
-/// 4a puts a mirror normal (the frame of Table 4, checked in `birss_tensor_forms_reference.rs`),
-/// the operator `±4'_z` of 4/m'mm names no operation of the group its generating matrices give
-/// (which has `±4_z` without time reversal), and σ'(2) of 6'/m'mm' adds time reversal itself (the
-/// grey group of -3m).
+/// The errata of Tables 3 and 6 correct entries that contradict their row or another table: as
+/// printed, the generating matrices of 6mm give 6 operations against the printed 12; those of
+/// -6m2 give a group of the class with a twofold axis along y and no mirror normal to y, where
+/// Table 4a orients -6m2 by `3//z, -2//y` and Table 6 prints the generating matrices of the
+/// correction; the operator `±4'_z` of 4/m'mm names no operation of the group its generating
+/// matrices give (which has `±4_z` without time reversal); and σ'(2) of 6'/m'mm' adds time
+/// reversal itself (the grey group of -3m).
 #[test]
-fn the_printed_entries_the_errata_correct_contradict_their_row() {
+fn the_printed_entries_the_errata_correct_contradict_their_row_or_another_table() {
     let sigmas = birss::sigmas();
-    let printed_3 = birss::table(
-        birss::TABLE_3,
-        &[
-            "System",
-            "Intl. abbreviated",
-            "Full",
-            "Schoenflies",
-            "Shubnikov",
-            "Symmetry operations",
-            "Number",
-            "Generating matrices",
-        ],
-    );
+    let printed_3 = birss::table(birss::TABLE_3, &birss::TABLE_3_HEADER);
     let row = |symbol: &str| {
         printed_3
             .rows
@@ -440,29 +430,40 @@ fn the_printed_entries_the_errata_correct_contradict_their_row() {
     };
     let six_mm = row("6mm");
     assert_eq!(six_mm[7], "σ(4), σ(4), σ(6)");
+    assert_eq!(six_mm[6], "12");
     assert_eq!(generate(&birss::generators(&six_mm[7], &sigmas)).len(), 6);
+
     let d3h = row("-6m2");
     assert_eq!(d3h[7], "σ(2), σ(5), σ(6)");
-    let two_y = Operator::parse("2_y");
-    assert!(
-        generate(&birss::generators(&d3h[7], &sigmas))
-            .iter()
-            .any(|o| two_y.names(&element(o)))
-    );
+    let printed = generate(&birss::generators(&d3h[7], &sigmas));
+    assert_eq!(printed.len(), 12);
+    check_operators(&d3h[5], &printed, "-6m2 as printed");
+    let names = |text: &str| {
+        let o = Operator::parse(text);
+        printed.iter().any(|g| o.names(&element(g)))
+    };
+    assert!(names("2_y") && !names("-2_y"));
+    let table_4a = birss::table(birss::TABLE_4A, &birss::TABLE_4A_HEADER);
+    let orientation = table_4a
+        .rows
+        .iter()
+        .find(|r| r[1] == "-6m2")
+        .map(|r| r[2].as_str());
+    assert_eq!(orientation, Some("3//z, -2//y"));
+    let correction = birss::errata(birss::TABLE_3, "Class")
+        .rows
+        .into_iter()
+        .find(|e| e[0] == "-6m2")
+        .expect("an erratum of -6m2");
+    let table_6 = table_6();
+    let in_table_6 = table_6
+        .iter()
+        .find(|g| g.symbol == "-6m2")
+        .expect("a row -6m2");
+    let corrected = generate(&birss::generators(&correction[3], &sigmas));
+    assert!(same_group(&in_table_6.group, &corrected));
 
-    let printed_6 = birss::table(
-        birss::TABLE_6,
-        &[
-            "System",
-            "Magnetic point group (International)",
-            "Magnetic point group (Shubnikov)",
-            "Classical subgroup (International)",
-            "Classical subgroup (Shubnikov)",
-            "Symmetry operators",
-            "Generating matrices of subgroup",
-            "Additional generating matrix",
-        ],
-    );
+    let printed_6 = birss::table(birss::TABLE_6, &birss::TABLE_6_HEADER);
     let row6 = |symbol: &str| {
         printed_6
             .rows

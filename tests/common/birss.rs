@@ -5,6 +5,7 @@
 //! frame that carries one group of matrices onto another, found from the operations alone.
 
 use super::markdown::{Document, Table};
+use symcrys::crystal_classes::CrystalSystem;
 use symcrys::{CartesianOp, TimeReversal};
 
 /// A 3 × 3 matrix, rows first.
@@ -33,6 +34,25 @@ impl Op {
             matrix: *op.matrix().rows(),
             primed: op.has_time_reversal(),
         }
+    }
+}
+
+/// The crate's Cartesian operations (of a setting) as operations.
+pub fn ops_of<T: TimeReversal>(ops: &[CartesianOp<3, T>]) -> Vec<Op> {
+    ops.iter().map(Op::of).collect()
+}
+
+/// A crystal system as Birss's tables name it.
+pub fn system(name: &str) -> CrystalSystem {
+    match name {
+        "Triclinic" => CrystalSystem::Triclinic,
+        "Monoclinic" => CrystalSystem::Monoclinic,
+        "Orthorhombic" => CrystalSystem::Orthorhombic,
+        "Tetragonal" => CrystalSystem::Tetragonal,
+        "Trigonal" => CrystalSystem::Trigonal,
+        "Hexagonal" => CrystalSystem::Hexagonal,
+        "Cubic" => CrystalSystem::Cubic,
+        _ => panic!("no crystal system: {name}"),
     }
 }
 
@@ -91,7 +111,56 @@ fn entry(text: &str) -> f64 {
 
 pub const SIGMA: &str = "references/birss/sigma-matrices.md";
 pub const TABLE_3: &str = "references/birss/table-3.md";
+pub const TABLE_4A: &str = "references/birss/table-4a.md";
 pub const TABLE_6: &str = "references/birss/table-6.md";
+pub const TABLE_7: &str = "references/birss/table-7.md";
+
+pub const TABLE_3_HEADER: [&str; 8] = [
+    "System",
+    "Intl. abbreviated",
+    "Full",
+    "Schoenflies",
+    "Shubnikov",
+    "Symmetry operations",
+    "Number",
+    "Generating matrices",
+];
+
+pub const TABLE_4A_HEADER: [&str; 7] = [
+    "System",
+    "International symbol of symmetry class",
+    "Orientation of reference axes",
+    "Polar tensor of even rank m",
+    "Axial tensor of even rank m",
+    "Polar tensor of odd rank n",
+    "Axial tensor of odd rank n",
+];
+
+pub const TABLE_6_HEADER: [&str; 8] = [
+    "System",
+    "Magnetic point group (International)",
+    "Magnetic point group (Shubnikov)",
+    "Classical subgroup (International)",
+    "Classical subgroup (Shubnikov)",
+    "Symmetry operators",
+    "Generating matrices of subgroup",
+    "Additional generating matrix",
+];
+
+pub const TABLE_7_HEADER: [&str; 12] = [
+    "System",
+    "Magnetic point group (International)",
+    "Associated classical group A (International)",
+    "Associated classical group B (International)",
+    "i-tensor: Polar even rank m",
+    "i-tensor: Axial even rank m",
+    "i-tensor: Polar odd rank n",
+    "i-tensor: Axial odd rank n",
+    "c-tensor: Polar even rank m",
+    "c-tensor: Axial even rank m",
+    "c-tensor: Polar odd rank n",
+    "c-tensor: Axial odd rank n",
+];
 
 /// The first table of a transcription, with its header checked.
 pub fn table(file: &str, header: &[&str]) -> Table {
@@ -187,9 +256,11 @@ pub fn generate(generators: &[Op]) -> Vec<Op> {
     group
 }
 
-/// Whether two lists hold the same operations, each once.
+/// Whether two lists hold the same operations: each operation of one is in the other.
 pub fn same_group(a: &[Op], b: &[Op]) -> bool {
-    a.len() == b.len() && a.iter().all(|x| b.iter().any(|y| x.close(y)))
+    a.len() == b.len()
+        && a.iter().all(|x| b.iter().any(|y| x.close(y)))
+        && b.iter().all(|y| a.iter().any(|x| x.close(y)))
 }
 
 /// The operations Q·W·Qᵀ: the group in the frame whose axes are the rows of Q.
@@ -241,7 +312,10 @@ pub fn candidate_frames() -> Vec<M3> {
 }
 
 /// The first candidate frame Q with Q·W·Qᵀ the operations of `target`, for the operations W of
-/// `ops`.
+/// `ops`. Any such Q carries the forms of tensors alike: where Q₁ and Q₂ both carry G onto H with
+/// the time reversal of each operation, N = `Q₁ᵀQ₂` carries G onto itself with it, so N carries
+/// every space of tensors of G that each operation keeps (polar or axial, time-even or time-odd)
+/// onto itself, and Q₂·V = Q₁·(N·V) = Q₁·V for each such space V.
 pub fn frame_onto(ops: &[Op], target: &[Op]) -> Option<M3> {
     if ops.len() != target.len() {
         return None;
@@ -453,11 +527,9 @@ pub struct Magnetic6 {
     pub group: Vec<Op>,
 }
 
-/// The errata of a transcription, its table under "Errata": the row (named by its entry in the
-/// column `row_column` of the table, under the header `key`), the column, the printed and the
-/// correct entry. Each is applied to the table: the printed cell, or the one term of a printed
-/// list, is replaced by the correct one.
-pub fn apply_errata(file: &str, t: &mut Table, key: &str, row_column: &str) -> usize {
+/// The errata of a transcription, the table of its section "Errata…": the row (under the header
+/// `key`), the column, the printed and the correct entry, and the evidence.
+pub fn errata(file: &str, key: &str) -> Table {
     let doc = Document::parse(&super::read(file));
     let errata = doc
         .section("Errata")
@@ -470,6 +542,14 @@ pub fn apply_errata(file: &str, t: &mut Table, key: &str, row_column: &str) -> u
         [key, "Column", "Printed", "Correct", "Evidence"],
         "{file}: the errata"
     );
+    errata
+}
+
+/// Applies the errata of a transcription to its table: each names its row by the entry in the
+/// column `row_column`; the printed cell, or the one term of a printed list, is replaced by the
+/// correct one.
+pub fn apply_errata(file: &str, t: &mut Table, key: &str, row_column: &str) -> usize {
+    let errata = errata(file, key);
     let key_column = t
         .column(row_column)
         .expect("the column that names the rows");
@@ -505,19 +585,7 @@ pub fn apply_errata(file: &str, t: &mut Table, key: &str, row_column: &str) -> u
 /// The 32 classes of Table 3, errata applied.
 pub fn table_3() -> Vec<Class3> {
     let sigmas = sigmas();
-    let mut t = table(
-        TABLE_3,
-        &[
-            "System",
-            "Intl. abbreviated",
-            "Full",
-            "Schoenflies",
-            "Shubnikov",
-            "Symmetry operations",
-            "Number",
-            "Generating matrices",
-        ],
-    );
+    let mut t = table(TABLE_3, &TABLE_3_HEADER);
     assert_eq!(
         apply_errata(TABLE_3, &mut t, "Class", "Intl. abbreviated"),
         2
@@ -540,19 +608,7 @@ pub fn table_3() -> Vec<Class3> {
 /// The 90 groups of Table 6, errata applied.
 pub fn table_6() -> Vec<Magnetic6> {
     let sigmas = sigmas();
-    let mut t = table(
-        TABLE_6,
-        &[
-            "System",
-            "Magnetic point group (International)",
-            "Magnetic point group (Shubnikov)",
-            "Classical subgroup (International)",
-            "Classical subgroup (Shubnikov)",
-            "Symmetry operators",
-            "Generating matrices of subgroup",
-            "Additional generating matrix",
-        ],
-    );
+    let mut t = table(TABLE_6, &TABLE_6_HEADER);
     assert_eq!(
         apply_errata(
             TABLE_6,
