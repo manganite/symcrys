@@ -5,6 +5,7 @@
 //! Each function here serves one function of that layer and names it in its errors (`boundary`).
 
 mod boundary;
+mod conversion;
 mod defects;
 mod rational;
 

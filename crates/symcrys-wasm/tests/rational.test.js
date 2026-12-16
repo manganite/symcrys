@@ -108,16 +108,27 @@ test('a floating-point number is read exactly or refused', () => {
 });
 
 test('an integer beyond 2⁵³ − 1 is refused as an overflow, in the input and in a result', () => {
+  // The text of the binding: the integers of JavaScript, not those of the crate.
   throwsKind(() => new Rational(2 ** 53, 1), 'Overflow', { operation: 'Rational' },
-    'Rational: an exact value, the result or one on the way to it, has an integer, numerator or ' +
-      'denominator of magnitude 2⁶³ or more, beyond the numbers of the crate: pass input whose ' +
-      'exact result fits');
-  throwsKind(() => new Rational(1, -(2 ** 53)), 'Overflow', { operation: 'Rational' });
+    'Rational: the numerator is 9007199254740992, beyond ±(2⁵³ − 1) = ±9007199254740991, the ' +
+      'integers that a number of JavaScript holds exactly: pass an integer within them');
+  throwsKind(() => new Rational(1, -(2 ** 53)), 'Overflow', { operation: 'Rational' },
+    'Rational: the denominator is -9007199254740992, beyond ±(2⁵³ − 1) = ±9007199254740991, the ' +
+      'integers that a number of JavaScript holds exactly: pass an integer within them');
   throwsKind(() => Rational.integer(2 ** 60), 'Overflow', { operation: 'Rational.integer' });
   // A result beyond: the crate reads the text, the boundary refuses the numerator.
-  throwsKind(() => Rational.parse('9007199254740993'), 'Overflow', { operation: 'Rational.parse' });
-  throwsKind(() => Rational.parse('1/9007199254740992'), 'Overflow', { operation: 'Rational.parse' });
+  const result =
+    'Rational.parse: an integer of the result lies beyond ±(2⁵³ − 1) = ±9007199254740991, the ' +
+    'integers that a number of JavaScript holds exactly, and is not rounded: pass input whose ' +
+    'result lies within them';
+  throwsKind(() => Rational.parse('9007199254740993'), 'Overflow', { operation: 'Rational.parse' }, result);
+  throwsKind(() => Rational.parse('1/9007199254740992'), 'Overflow', { operation: 'Rational.parse' }, result);
   assert.equal(Rational.parse('9007199254740991').numerator, 2 ** 53 - 1);
+  // Beyond the integers of the crate, the crate's own refusal and text.
+  throwsKind(() => Rational.parse('9223372036854775808'), 'Overflow', { operation: 'Rational.parse' },
+    'Rational.parse: an exact value, the result or one on the way to it, has an integer, numerator ' +
+      'or denominator of magnitude 2⁶³ or more, beyond the numbers of the crate: pass input whose ' +
+      'exact result fits');
 });
 
 test('a number that is no integer, or no number, is a TypeError', () => {
@@ -151,8 +162,42 @@ test('an instance not made by the package is read again by the crate', () => {
   const unreduced = Object.assign(Object.create(Rational.prototype), { numerator: 2, denominator: 4 });
   assert.equal(unreduced.toString(), '1/2');
   assert.ok(unreduced.equals(new Rational(1, 2)));
+});
+
+test('every method names itself in its errors', () => {
+  // An instance not made by the package, whose parts the crate refuses, reaches every method.
   const zero = Object.assign(Object.create(Rational.prototype), { numerator: 1, denominator: 0 });
-  throwsKind(() => zero.isZero(), 'DivisionByZero', { operation: 'Rational.isZero' });
+  const methods = {
+    'Rational.toString': () => zero.toString(),
+    'Rational.toNumber': () => zero.toNumber(),
+    'Rational.isInteger': () => zero.isInteger(),
+    'Rational.isZero': () => zero.isZero(),
+    'Rational.floor': () => zero.floor(),
+    'Rational.ceil': () => zero.ceil(),
+    'Rational.equals': () => Rational.ONE.equals(zero),
+    'Rational.compare': () => Rational.compare(Rational.ONE, zero),
+  };
+  for (const [operation, call] of Object.entries(methods)) {
+    throwsKind(call, 'DivisionByZero', { operation }, `${operation}: the divisor is zero: pass a divisor that is not zero`);
+  }
+  const big = Object.assign(Object.create(Rational.prototype), { numerator: 2 ** 53, denominator: 1 });
+  for (const [operation, call] of Object.entries({
+    'Rational.toString': () => big.toString(),
+    'Rational.floor': () => big.floor(),
+    'Rational.equals': () => big.equals(Rational.ONE),
+  })) {
+    throwsKind(call, 'Overflow', { operation });
+  }
+  const statics = {
+    Rational: () => new Rational(1, 0),
+    'Rational.fromJSON': () => Rational.fromJSON({ numerator: 1, denominator: 0 }),
+    'Rational.parse': () => Rational.parse('1/0'),
+  };
+  for (const [operation, call] of Object.entries(statics)) {
+    throwsKind(call, 'DivisionByZero', { operation });
+  }
+  throwsKind(() => Rational.integer(2 ** 53), 'Overflow', { operation: 'Rational.integer' });
+  throwsKind(() => Rational.fromNumber(NaN), 'NotFinite', { operation: 'Rational.fromNumber' });
 });
 
 test('a rational is immutable', () => {

@@ -360,8 +360,8 @@ to them.
 | Rust | Python | TypeScript | Note |
 | --- | --- | --- | --- |
 | `Rational` | `fractions.Fraction` | `class Rational` | **Native:** Python: the native `Fraction` (lowest terms, positive denominator, as the crate's), its members `Fraction`'s own as their rows name them; an input `Fraction` whose numerator or denominator has a magnitude of 2⁶³ or more is `OverflowError` (rule N). TypeScript: an immutable value class with the members of its rows; arithmetic is not carried over (decision 7). Traits: Display, FromStr, Eq, Hash, Ord, Default, Neg (TypeScript: no Default, Neg — the arithmetic of the crate is not carried over, decision 7). |
-| `Rational::ZERO` | `Fraction(0)` | `static readonly ZERO: Rational` |  |
-| `Rational::ONE` | `Fraction(1)` | `static readonly ONE: Rational` |  |
+| `Rational::ZERO` | `Fraction(0)` | `static readonly ZERO: Rational` | TypeScript: a static getter, which gives the crate's constant at each read (decision 7). |
+| `Rational::ONE` | `Fraction(1)` | `static readonly ONE: Rational` | TypeScript: a static getter, which gives the crate's constant at each read (decision 7). |
 | `Rational::new` | `Fraction(num, den)` | `new Rational(num: number, den: number)` | The crate reduces. TypeScript: a non-integer `number` or `NaN` is a `TypeError` (rule N). |
 | `Rational::from_f64` | `Fraction(x: float)` | `static fromNumber(x: number): Rational` | Python's own conversion is exact as the crate's. TypeScript: most results have a denominator beyond 2⁵³ (0.1 is 3602879701896397/2⁵⁵) and are refused as `Overflow` (decision 7). |
 | `Rational::integer` | `Fraction(n: int)` | `static integer(n: number): Rational` |  |
@@ -1189,12 +1189,13 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     `optimizeDeps.exclude: ['symcrys']` (so that the `.wasm` file is found next to the module).
     The module is built in the profile `wasm` of the workspace (`opt-level = "s"`, LTO, one
     codegen unit, `panic = "abort"`), so that the profiles of the crate stay as they are. With the
-    whole API of the crate reachable it measures 1.70 MB, 0.52 MB gzipped (the core alone 1.55
-    MB); at level 3 with LTO the core alone measures 2.61 MB, 0.75 MB gzipped, where the slowest
-    calls (groups of a caller in floating point) take two thirds of their time in `wasm`. `wasm-opt` would take another 28 % off the bytes and
-    7 % off the gzipped module, and is not used. Its budget is 2 MiB, the measured size and room
-    for the conversions of the boundary of the whole API, held by the tests of the package; it
-    changes with this decision only.
+    whole API of the crate reachable it measures 1.70 MB, 0.52 MB gzipped, of which the core
+    1.55 MB, 0.48 MB gzipped. The core at level 3 with LTO measures 2.61 MB, 0.75 MB gzipped, so
+    that `wasm` takes 41 % off its bytes and 36 % off it gzipped, and its slowest calls (groups of
+    a caller in floating point) take two thirds of their time in `wasm`. `wasm-opt` would take another 28 % off the bytes and 7 % off
+    the gzipped module, and is not used. Its budget is 2 MiB, the measured size and room for the
+    conversions of the boundary of the whole API, held by the tests of the package; it changes
+    with this decision only.
 19. **Examples.** Every doc comment has an example that runs and states its results: in Python a
     doctest, in TypeScript a block after `@example` in which a line `expression; // => value`
     states the value of the expression. A test of each binding runs the examples of everything the

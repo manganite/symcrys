@@ -108,8 +108,8 @@ jobs:
           # Saved on `main` only; a pull request reads it and keeps no copy of its own.
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: msrv
-        # The bindings have no Rust tests (their tests are in their languages, in the jobs `wasm`
-        # and `python`): they are checked to compile.
+        # The bindings are tested in their languages, in the jobs `wasm` and `python` (the first
+        # line runs the unit tests of the conversions of symcrys-wasm): both are checked to compile.
         run: |
           cargo test --workspace --all-features --locked
           cargo check -p symcrys-py -p symcrys-wasm --all-features --locked
@@ -188,7 +188,7 @@ jobs:
         # Reported, in bytes and gzipped; `npm test` holds it to its budget (crates/MAPPING.md,
         # decision 18).
         run: |
-          echo "$(wc -c < pkg/symcrys_wasm_bg.wasm) bytes, $(gzip -9 -c pkg/symcrys_wasm_bg.wasm | wc -c) gzipped
+          echo "$(wc -c < pkg/symcrys_wasm_bg.wasm) bytes, $(gzip -9 -c pkg/symcrys_wasm_bg.wasm | wc -c) gzipped"
 
   # The Python package: one wheel of the stable ABI, installed into Python 3.10 and the latest
   # Python, each checked by pytest, mypy and stubtest.

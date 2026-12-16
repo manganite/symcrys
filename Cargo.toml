@@ -73,9 +73,9 @@ opt-level = 1
 
 # The WebAssembly module of the npm package (crates/symcrys-wasm/scripts/build.sh), a profile of
 # its own so that the release builds and benchmarks of the crate keep theirs. Optimised for size:
-# with the whole API reachable, 41 % fewer bytes (36 % gzipped) than at level 3, the slowest calls
-# taking 1.5 times as long (`crates/MAPPING.md`, decision 18). A panic aborts, as on wasm32 it
-# does anyway, without the code of unwinding.
+# the core with its whole API reachable has 41 % fewer bytes (36 % fewer gzipped) than at level 3
+# with LTO, and its slowest calls take 1.5 times as long (`crates/MAPPING.md`, decision 18). A
+# panic aborts, as on wasm32 it does anyway, without the code of unwinding.
 [profile.wasm]
 inherits = "release"
 opt-level = "s"

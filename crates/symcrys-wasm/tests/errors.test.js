@@ -31,6 +31,13 @@ test('an error of the crate is a SymcrysError, a RangeError, with kind and froze
   assert.equal(String(e), `SymcrysError: ${e.message}`);
   assert.ok(typeof e.stack === 'string' && e.stack.startsWith('SymcrysError: Rational:'));
   assert.deepEqual(Object.keys(e).sort(), ['data', 'kind']);
+  assert.throws(() => {
+    e.kind = 'Overflow';
+  }, TypeError);
+  assert.throws(() => {
+    e.data = {};
+  }, TypeError);
+  assert.equal(e.kind, 'DivisionByZero');
 });
 
 test('the data of an error holds the fields of its variant, named in camelCase', () => {

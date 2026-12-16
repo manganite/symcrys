@@ -55,7 +55,9 @@ export namespace GroupDefect {
   /**
    * The text of the defect, as the crate writes it.
    *
-   * @throws TypeError where the defect is no `GroupDefect`; a `RangeError` for a negative index.
+   * @throws TypeError where the defect is no `GroupDefect` or an index no integer; a `RangeError`
+   * for a negative index; a {@link SymcrysError} of the kind `Overflow` for an index beyond
+   * 2⁵³ − 1.
    * @example
    * ```ts
    * import { GroupDefect } from 'symcrys';
@@ -130,8 +132,9 @@ export namespace ToleranceDefect {
   /**
    * The text of the defect, as the crate writes it.
    *
-   * @throws TypeError where the defect is no `ToleranceDefect`; a `RangeError` for a negative
-   * index.
+   * @throws TypeError where the defect is no `ToleranceDefect` or an index no integer; a `RangeError`
+   * for a negative index; a {@link SymcrysError} of the kind `Overflow` for an index beyond
+   * 2⁵³ − 1.
    * @example
    * ```ts
    * import { ToleranceDefect } from 'symcrys';
@@ -188,8 +191,9 @@ export namespace ConventionalDefect {
   /**
    * The text of the defect, as the crate writes it.
    *
-   * @throws TypeError where the defect is no `ConventionalDefect`; a `RangeError` for a negative
-   * index.
+   * @throws TypeError where the defect is no `ConventionalDefect` or an index no integer; a `RangeError`
+   * for a negative index; a {@link SymcrysError} of the kind `Overflow` for an index beyond
+   * 2⁵³ − 1.
    * @example
    * ```ts
    * import { ConventionalDefect } from 'symcrys';
@@ -358,13 +362,14 @@ export type SymcrysError = { [K in SymcrysErrorKind]: SymcrysErrorOf<K> }[Symcry
 
 /** The class of the errors, made by the package only. */
 const SymcrysErrorClass = class SymcrysError extends RangeError {
-  readonly kind: SymcrysErrorKind;
-  readonly data: SymcrysErrorData[SymcrysErrorKind];
+  declare readonly kind: SymcrysErrorKind;
+  declare readonly data: SymcrysErrorData[SymcrysErrorKind];
 
   constructor(kind: SymcrysErrorKind, data: SymcrysErrorData[SymcrysErrorKind], message: string) {
     super(message);
-    this.kind = kind;
-    this.data = data;
+    // Read-only at run time as in the declarations: enumerable, neither writable nor configurable.
+    Object.defineProperty(this, 'kind', { value: kind, enumerable: true });
+    Object.defineProperty(this, 'data', { value: data, enumerable: true });
   }
 };
 Object.defineProperty(SymcrysErrorClass.prototype, 'name', {

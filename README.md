@@ -50,7 +50,8 @@ cargo test --test api_mapping_audit -- --ignored  # mapping: the public API, rea
                                            #   rustdoc, against crates/MAPPING.md
 cargo +<rust-version> test --workspace --all-features --locked       # msrv
 cargo +<rust-version> check -p symcrys-py -p symcrys-wasm --all-features --locked
-                                           #   and the bindings, which have no Rust tests
+                                           #   and the bindings, tested in their languages
+                                           #   (symcrys-wasm's conversions by the line above)
 cargo bench                                # timings of the heavy calls (benches/), each case in
                                            #   a fresh process; not a gate
 ```
