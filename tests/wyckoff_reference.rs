@@ -54,7 +54,7 @@ fn every_printed_setting_has_the_printed_wyckoff_positions() {
             // Print writes the site symmetry of the origin of 6/mmm `6mmm` (p. 764), without the
             // slash of the group's symbol.
             let printed = if row[5] == "6mmm" { "6/mmm" } else { &row[5] };
-            assert_eq!(p.site_symmetry(), printed, "{what}");
+            assert_eq!(p.site_symmetry_symbol(), printed, "{what}");
             let coordinates: Vec<String> =
                 p.coordinates().iter().map(ToString::to_string).collect();
             assert_eq!(coordinates.join(" "), row[6], "{what}");

@@ -55,7 +55,7 @@ fn points<const N: usize>() -> Vec<Vector<Rational, N>> {
 fn check<const N: usize>(
     operations: &[PointOp<N, Magnetic>],
     x: Vector<Rational, N>,
-    site: &SiteSymmetry<Vector<Rational, N>>,
+    site: &SiteSymmetry<Vector<Rational, N>, PointOp<N, Magnetic>>,
     orbit: &[OrbitEntry<Vector<Rational, N>>],
 ) {
     let image = |k: usize| operations[k].point(x).unwrap();
@@ -199,8 +199,8 @@ fn a_coordinate_that_is_not_finite_is_refused() {
 /// onto F, with the multiplicity and the general position of F.
 fn check_preimage(
     correspondence: &[usize],
-    magnetic: &SiteSymmetry<impl Site + std::fmt::Debug>,
-    family: &SiteSymmetry<impl Site>,
+    magnetic: &SiteSymmetry<impl Site + std::fmt::Debug, impl Sized>,
+    family: &SiteSymmetry<impl Site, impl Sized>,
     what: &str,
 ) {
     let preimage: Vec<usize> = (0..correspondence.len())
@@ -343,7 +343,7 @@ where
                 positions: positions_of(setting),
             };
             for x in points::<N>() {
-                let site = site_symmetry(of, x.locate(of, Tolerance::default()).unwrap());
+                let site = site_symmetry(of, x.locate(of, Tolerance::default()).unwrap()).unwrap();
                 let orbit = x.orbit_in(of, Tolerance::default()).unwrap();
                 check(group.elements(), x, &site, &orbit);
             }
@@ -351,7 +351,10 @@ where
                 Rational::new(GENERAL[i], 1).unwrap()
             }));
             let located = general.locate(of, Tolerance::default()).unwrap();
-            assert!(site_symmetry(of, located).is_general, "{setting:?}");
+            assert!(
+                site_symmetry(of, located).unwrap().is_general,
+                "{setting:?}"
+            );
         }
     }
 }

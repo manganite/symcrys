@@ -4,8 +4,9 @@
 //!
 //! The change is found through Q = P⁻¹, whose columns are the basis vectors of the default setting
 //! written in the caller's basis: W′ = P⁻¹WP is W′Q = QW. For an isomorphism φ of the default
-//! group onto the caller's that keeps determinant and trace, the solutions Q of W′·Q = Q·W, for
-//! each operation W of the default setting and its image W′ under φ, form a space over ℚ that
+//! group onto the caller's that keeps determinant, trace and time reversal, the solutions Q of
+//! W′·Q = Q·W, for each operation W of the default setting and its image W′ under φ (the
+//! matrices of the operations of a magnetic group, time reversal aside), form a space over ℚ that
 //! holds an invertible Q, since two rational representations of a finite group with one character
 //! are equivalent over ℚ; its integer solutions, the cells of the form of the default setting whose
 //! basis vectors are lattice vectors, form a lattice, and |det Q| is the number of lattice points
@@ -51,10 +52,10 @@ use crate::math::reduction::{
     Quadratic, decomposition, dot, integer, nearest_integer, reduced_basis, solve,
 };
 use crate::math::wide::BigInt;
-use crate::op::{NonMagnetic, PointOp};
+use crate::op::{PointOp, TimeReversal};
 
-/// The group of the matrices of a point group.
-type Points<const N: usize> = Group<PointLaw<N, NonMagnetic>>;
+/// The group of the operations of a point group, each with its time reversal.
+type Points<const N: usize, T> = Group<PointLaw<N, T>>;
 
 /// A column of Q: the coordinates of a basis vector of the default setting in the caller's basis.
 type Column = Vec<BigInt>;
@@ -124,18 +125,18 @@ fn parts<const N: usize>(generators: &[Matrix<i64, N>]) -> Vec<Part> {
 /// # Panics
 ///
 /// Where the operations are no group, a fault of the crate.
-fn group_of<const N: usize>(operations: &[PointOp<N>]) -> Result<Points<N>> {
+fn group_of<const N: usize, T: TimeReversal>(operations: &[PointOp<N, T>]) -> Result<Points<N, T>> {
     match Group::from_elements(PointLaw::default(), operations, operations.len().max(1)) {
         Err(e @ Error::Overflow { .. }) => Err(e),
         other => Ok(other.expect("the operations of a point group are a group")),
     }
 }
 
-/// The determinant and trace of a matrix.
-type Kind = (i64, i64);
+/// The determinant and trace of the matrix of an operation, and whether it reverses time.
+type Kind = (i64, i64, bool);
 
-/// The determinant and trace of each matrix of a group.
-fn kinds<const N: usize>(group: &Points<N>) -> Vec<Kind> {
+/// The determinant and trace of each matrix of a group, and whether it reverses time.
+fn kinds<const N: usize, T: TimeReversal>(group: &Points<N, T>) -> Vec<Kind> {
     group
         .elements()
         .iter()
@@ -144,21 +145,23 @@ fn kinds<const N: usize>(group: &Points<N>) -> Vec<Kind> {
             (
                 w.det().expect("a point operation has determinant ±1"),
                 w.trace().expect("a point operation has a small trace"),
+                op.has_time_reversal(),
             )
         })
         .collect()
 }
 
-/// The isomorphisms of the default group onto the caller's that keep determinant and trace: for
-/// each, the index of the caller's matrix of each matrix of the default group.
+/// The isomorphisms of the default group onto the caller's that keep determinant, trace and time
+/// reversal: for each, the index of the caller's operation of each operation of the default
+/// group.
 ///
 /// # Errors
 ///
 /// [`Error::Overflow`] where a product of the caller's matrices does not fit.
-fn isomorphisms<const N: usize>(
-    default: &Points<N>,
+fn isomorphisms<const N: usize, T: TimeReversal>(
+    default: &Points<N, T>,
     generators: &[u16],
-    caller: &Points<N>,
+    caller: &Points<N, T>,
 ) -> Result<Vec<Vec<u16>>> {
     let kinds = (kinds(default), kinds(caller));
     let candidates: Vec<Vec<u16>> = generators
@@ -196,13 +199,13 @@ fn isomorphisms<const N: usize>(
     }
 }
 
-/// The isomorphism that maps the generators onto `images`, where it exists and keeps determinant
-/// and trace (the kinds of the default group and of the caller's): φ(g·x) = φ(g)·φ(x) for each
+/// The isomorphism that maps the generators onto `images`, where it exists and keeps determinant,
+/// trace and time reversal (the kinds of the default group and of the caller's): φ(g·x) = φ(g)·φ(x) for each
 /// generator g, from the identity on.
-fn extended<const N: usize>(
-    default: &Points<N>,
+fn extended<const N: usize, T: TimeReversal>(
+    default: &Points<N, T>,
     generators: &[u16],
-    caller: &Points<N>,
+    caller: &Points<N, T>,
     images: &[u16],
     default_kinds: &[Kind],
     caller_kinds: &[Kind],
@@ -732,7 +735,9 @@ fn first_of<const N: usize>(
 /// The matrix Q = P⁻¹ of the smallest cell of the form of the default setting in the caller's
 /// lattice, with the shortest columns, and for each of the caller's operations `linear`, in order,
 /// the index of the operation of the default setting, `default`, that P carries onto it:
-/// W′ = P⁻¹WP. `generators` are the generators of the default setting.
+/// W′ = P⁻¹WP, with the same time reversal. `generators` are the generators of the default
+/// setting. With time reversal the isomorphisms keep it, so that the change carries each
+/// operation of the default setting onto one of the same time reversal.
 ///
 /// # Errors
 ///
@@ -742,14 +747,12 @@ fn first_of<const N: usize>(
 ///
 /// Where the caller's operations are no group of the point group of `default`, a fault of the
 /// crate.
-pub(super) fn smallest_cell<const N: usize>(
-    default: &[PointOp<N>],
-    generators: &[PointOp<N>],
-    linear: &[PointOp<N>],
+pub(super) fn smallest_cell<const N: usize, T: TimeReversal>(
+    default: &[PointOp<N, T>],
+    generators: &[PointOp<N, T>],
+    linear: &[PointOp<N, T>],
 ) -> Result<(Matrix<i64, N>, Box<[usize]>)> {
-    let position = |set: &[PointOp<N>], w: &PointOp<N>| {
-        set.iter().position(|x| x.linear_part() == w.linear_part())
-    };
+    let position = |set: &[PointOp<N, T>], w: &PointOp<N, T>| set.iter().position(|x| x == w);
     // The identity where it carries the default setting onto the caller's operations.
     if default.len() == linear.len() && linear.iter().all(|w| position(default, w).is_some()) {
         let correspondence = linear

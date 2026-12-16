@@ -243,7 +243,7 @@ fn plane_group(g: PlaneGroup) -> Value {
             .default_setting()
             .wyckoff_position(Vector::<Rational, 2>::zero())
             .expect("the origin has a Wyckoff position")
-            .site_symmetry(),
+            .site_symmetry_symbol(),
     })
 }
 
@@ -418,7 +418,7 @@ fn affine_position(p: &WyckoffPosition<2>) -> Value {
     json!({
         "letter": p.letter().to_string(),
         "multiplicity": p.multiplicity(),
-        "siteSymmetry": p.site_symmetry(),
+        "siteSymmetry": p.site_symmetry_symbol(),
         "coordinates": p.coordinates().iter().map(ToString::to_string).collect::<Vec<_>>(),
         "siteSymmetryOperations": p.site_symmetry_operations(),
     })
@@ -459,7 +459,7 @@ fn crystal_form(f: &CrystalForm<2>) -> Value {
     json!({
         "letter": f.letter().to_string(),
         "multiplicity": f.multiplicity(),
-        "siteSymmetry": f.site_symmetry(),
+        "siteSymmetry": f.site_symmetry_symbol(),
         "basic": f.is_basic(),
         "formType": f.form_type().to_string(),
         "millerIndices": f.miller_indices().to_string(),
@@ -503,7 +503,7 @@ fn plane_point(v: &Value) -> Result<[f64; 2], Answer> {
     numbers::<2>(v).map_err(|_| not_compared())
 }
 
-fn point_site(s: &SiteSymmetry<Vector<f64, 2>>) -> Value {
+fn point_site<O>(s: &SiteSymmetry<Vector<f64, 2>, O>) -> Value {
     json!({
         "operations": s.operations,
         "point": s.site.components(),
@@ -512,7 +512,7 @@ fn point_site(s: &SiteSymmetry<Vector<f64, 2>>) -> Value {
     })
 }
 
-fn direction_site<D: symcrys::Site>(s: &SiteSymmetry<D>) -> Value {
+fn direction_site<D: symcrys::Site, O>(s: &SiteSymmetry<D, O>) -> Value {
     json!({
         "operations": s.operations,
         "multiplicity": s.multiplicity,
@@ -784,7 +784,7 @@ trait HasOperations {
     fn operations(&mut self) -> &mut Vec<usize>;
 }
 
-impl<X: symcrys::Site> HasOperations for SiteSymmetry<X> {
+impl<X: symcrys::Site, O> HasOperations for SiteSymmetry<X, O> {
     fn operations(&mut self) -> &mut Vec<usize> {
         &mut self.operations
     }

@@ -16,7 +16,7 @@ use crate::group::translations::TranslationLattice;
 use crate::math::Vector;
 use crate::math::exact::{self, BigFraction};
 use crate::math::wide::BigInt;
-use crate::op::{SymOp, TimeReversal, TranslationPart};
+use crate::op::{AffineOp, SymOp, TimeReversal, TranslationPart};
 use crate::tolerances::{Points, Tolerance};
 use std::cmp::Ordering;
 
@@ -27,13 +27,13 @@ impl<const N: usize> sealed::InGroup<N> for Vector<f64, N> {
         self,
         group: &AffineGroup<N>,
         tolerance: Tolerance<Points>,
-    ) -> Result<SiteSymmetry<Self>> {
+    ) -> Result<SiteSymmetry<Self, AffineOp<N>>> {
         let ops = group.reduced_operations();
         let lattice = group.group().law().lattice();
         let candidates = group.special_sets()?.iter().map(|(e, order)| (e, *order));
         let found = place(ops, candidates, &self, tolerance, lattice)?;
         let written = located_f64(ops, found, lattice)?;
-        Ok(symmetry(group, written.point, written))
+        symmetry(group, written.point, written)
     }
 
     fn orbit_in_group(
@@ -286,7 +286,7 @@ impl<const N: usize> AffineGroup<N> {
         &self,
         point: Vector<f64, N>,
         tolerance: Tolerance<Points>,
-    ) -> Result<SiteSymmetry<Vector<f64, N>>> {
+    ) -> Result<SiteSymmetry<Vector<f64, N>, AffineOp<N>>> {
         crate::error::named("AffineGroup::site_symmetry_with", || {
             sealed::InGroup::site_symmetry_in_group(point, self, tolerance)
         })

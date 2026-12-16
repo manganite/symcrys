@@ -15,7 +15,7 @@ use crate::group::{AffineGroup, Products, action};
 use crate::math::exact::{self, BigFraction};
 use crate::math::wide::BigInt;
 use crate::math::{Rational, Vector};
-use crate::op::{SymOp, TimeReversal, TranslationPart};
+use crate::op::{AffineOp, SymOp, TimeReversal, TranslationPart};
 use crate::tolerances::{Points, Tolerance};
 
 const OPERATION: &str = "site symmetry and orbit of a point";
@@ -30,6 +30,7 @@ pub(crate) mod sealed {
     use super::super::{OrbitEntry, Site, SiteSymmetry};
     use crate::error::Result;
     use crate::group::AffineGroup;
+    use crate::op::AffineOp;
     use crate::tolerances::{Points, Tolerance};
 
     /// What a caller's group is asked of a point; not part of the public interface.
@@ -39,7 +40,7 @@ pub(crate) mod sealed {
             self,
             group: &AffineGroup<N>,
             tolerance: Tolerance<Points>,
-        ) -> Result<SiteSymmetry<Self>>;
+        ) -> Result<SiteSymmetry<Self, AffineOp<N>>>;
 
         /// The orbit under the group, a point set onto its element within the tolerance first.
         fn orbit_in_group(
@@ -55,10 +56,10 @@ impl<const N: usize> sealed::InGroup<N> for Vector<Rational, N> {
         self,
         group: &AffineGroup<N>,
         _tolerance: Tolerance<Points>,
-    ) -> Result<SiteSymmetry<Self>> {
+    ) -> Result<SiteSymmetry<Self, AffineOp<N>>> {
         let found = exactly(group, &self)?;
         let point = Vector::new(exact::to_rationals(&found.point, OPERATION)?);
-        Ok(symmetry(group, point, found))
+        symmetry(group, point, found)
     }
 
     fn orbit_in_group(
@@ -83,18 +84,22 @@ pub(crate) struct Found<const N: usize, P = [BigFraction; N]> {
     pub(crate) translations: Vec<Vector<i64, N>>,
 }
 
+/// The site symmetry of a located point.
+///
+/// # Errors
+///
+/// [`Error::Overflow`] where a translation part of the site-symmetry group does not fit.
 pub(super) fn symmetry<const N: usize, P: Point<N>, Q>(
     group: &AffineGroup<N>,
     point: P,
     found: Found<N, Q>,
-) -> SiteSymmetry<P> {
-    let is_general = found
-        .operations
-        .iter()
-        .all(|&i| fixes_every_point(&group.reduced_operations()[i]));
+) -> Result<SiteSymmetry<P, AffineOp<N>>> {
+    let ops = group.reduced_operations();
+    let is_general = found.operations.iter().all(|&i| fixes_every_point(&ops[i]));
     SiteSymmetry::new(
         point,
-        group.reduced_operations().len(),
+        ops,
+        ops.len(),
         found.operations,
         found.translations,
         is_general,
@@ -259,7 +264,7 @@ impl<const N: usize> AffineGroup<N> {
     ///
     /// [`Error::NotFinite`] for a coordinate in floating point that is not finite;
     /// [`Error::Overflow`] where a lattice translation of the site symmetry does not fit.
-    pub fn site_symmetry<P: Point<N>>(&self, point: P) -> Result<SiteSymmetry<P>> {
+    pub fn site_symmetry<P: Point<N>>(&self, point: P) -> Result<SiteSymmetry<P, AffineOp<N>>> {
         crate::error::named("AffineGroup::site_symmetry", || {
             point.site_symmetry_in_group(self, Tolerance::default())
         })

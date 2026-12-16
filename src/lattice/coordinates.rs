@@ -49,16 +49,20 @@ pub struct Coordinates<const N: usize> {
     pub constant: Vector<Rational, N>,
 }
 
-/// The letters of the parameters, in their order: those of a dimension N are the first N (ITA 2016
-/// § 2.1.3.16 writes x alone on a line).
-const LETTERS: &str = "xyz";
+/// The letters of the parameters of a point, in their order: those of a dimension N are the first N
+/// (ITA 2016 § 2.1.3.16 writes x alone on a line).
+pub(crate) const POINT_LETTERS: &str = "xyz";
+
+/// The letters of the components of a magnetic moment, in their order, as ITA 2016 Table 3.6.3.2
+/// (p. 862) writes the moment `[u,v,w]`: those of a dimension N are the first N.
+pub(crate) const MOMENT_LETTERS: &str = "uvw";
 
 /// Refuses, at compile time, a dimension without letters for its parameters: 0, or more than
 /// there are letters.
 const fn assert_letters<const N: usize>() {
     const {
         assert!(
-            N > 0 && N <= LETTERS.len(),
+            N > 0 && N <= POINT_LETTERS.len(),
             "coordinates are written in one, two and three dimensions"
         );
     };
@@ -66,7 +70,66 @@ const fn assert_letters<const N: usize>() {
 
 /// The letter of the parameter of column `j`.
 fn letter(j: usize) -> char {
-    char::from(LETTERS.as_bytes()[j])
+    char::from(POINT_LETTERS.as_bytes()[j])
+}
+
+/// The linear forms M·(p₁, …, pₙ) + c as ITA writes coordinates, the parameters named by the first
+/// N of `letters`: the terms of each form in the order of the letters, a coefficient other than
+/// ±1 before its letter, then the constant term, `0` for a form without terms; the forms separated
+/// by commas.
+pub(crate) fn write_forms<const N: usize>(
+    f: &mut fmt::Formatter<'_>,
+    linear: &Matrix<i64, N>,
+    constant: &Vector<Rational, N>,
+    letters: &str,
+) -> fmt::Result {
+    for (i, (row, constant)) in linear.rows().iter().zip(constant.components()).enumerate() {
+        if i > 0 {
+            f.write_str(",")?;
+        }
+        let mut empty = true;
+        for (c, letter) in row.iter().zip(letters.chars()) {
+            match *c {
+                0 => continue,
+                1 if empty => write!(f, "{letter}")?,
+                1 => write!(f, "+{letter}")?,
+                -1 => write!(f, "-{letter}")?,
+                c if c > 0 && !empty => write!(f, "+{c}{letter}")?,
+                c => write!(f, "{c}{letter}")?,
+            }
+            empty = false;
+        }
+        if !constant.is_zero() {
+            if constant.signum() > 0 && !empty {
+                f.write_str("+")?;
+            }
+            write!(f, "{constant}")?;
+            empty = false;
+        }
+        if empty {
+            f.write_str("0")?;
+        }
+    }
+    Ok(())
+}
+
+/// The `N` linear forms that [`write_forms`] writes with `letters`, read back: forms separated by
+/// commas, spaces allowed around the commas. `error` is the error of any other text.
+pub(crate) fn read_forms<const N: usize>(
+    text: &str,
+    letters: &str,
+    error: &impl Fn() -> Error,
+) -> Result<(Matrix<i64, N>, Vector<Rational, N>)> {
+    let parts: Vec<&str> = text.split(',').map(str::trim).collect();
+    if parts.len() != N {
+        return Err(error());
+    }
+    let mut rows = [[0_i64; N]; N];
+    let mut constant = [Rational::default(); N];
+    for ((row, c), part) in rows.iter_mut().zip(constant.iter_mut()).zip(parts) {
+        (*row, *c) = read_coordinate(part, letters, error)?;
+    }
+    Ok((Matrix::new(rows), Vector::new(constant)))
 }
 
 impl<const N: usize> Coordinates<N> {
@@ -86,46 +149,15 @@ impl<const N: usize> fmt::Display for Coordinates<N> {
     /// `-x+y,-x,z`, `x,2x,0`, `x+1/2,-x`, `1/4,y`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         assert_letters::<N>();
-        for (i, (row, constant)) in self
-            .linear
-            .rows()
-            .iter()
-            .zip(self.constant.components())
-            .enumerate()
-        {
-            if i > 0 {
-                f.write_str(",")?;
-            }
-            let mut empty = true;
-            for (c, letter) in row.iter().zip(LETTERS.chars()) {
-                match *c {
-                    0 => continue,
-                    1 if empty => write!(f, "{letter}")?,
-                    1 => write!(f, "+{letter}")?,
-                    -1 => write!(f, "-{letter}")?,
-                    c if c > 0 && !empty => write!(f, "+{c}{letter}")?,
-                    c => write!(f, "{c}{letter}")?,
-                }
-                empty = false;
-            }
-            if !constant.is_zero() {
-                if constant.signum() > 0 && !empty {
-                    f.write_str("+")?;
-                }
-                write!(f, "{constant}")?;
-                empty = false;
-            }
-            if empty {
-                f.write_str("0")?;
-            }
-        }
-        Ok(())
+        write_forms(f, &self.linear, &self.constant, POINT_LETTERS)
     }
 }
 
-/// One coordinate read: the coefficients of the parameters and the constant term.
+/// One coordinate read, its parameters named by the first N of `letters`: the coefficients of the
+/// parameters and the constant term.
 fn read_coordinate<const N: usize>(
     part: &str,
+    letters: &str,
     error: &impl Fn() -> Error,
 ) -> Result<([i64; N], Rational)> {
     let mut row = [0_i64; N];
@@ -171,8 +203,10 @@ fn read_coordinate<const N: usize>(
             after[..digits].parse().map_err(|_| error())?
         };
         let letter = next.ok_or_else(error)?;
-        let column = (0..N)
-            .find(|&j| self::letter(j) == letter)
+        let column = letters
+            .chars()
+            .take(N)
+            .position(|l| l == letter)
             .ok_or_else(error)?;
         if coefficient == 0 || row[column] != 0 {
             return Err(error());
@@ -218,19 +252,8 @@ impl<const N: usize> FromStr for Coordinates<N> {
                 )
                 .into(),
             };
-            let parts: Vec<&str> = text.split(',').map(str::trim).collect();
-            if parts.len() != N {
-                return Err(error());
-            }
-            let mut rows = [[0_i64; N]; N];
-            let mut constant = [Rational::default(); N];
-            for ((row, c), part) in rows.iter_mut().zip(constant.iter_mut()).zip(parts) {
-                (*row, *c) = read_coordinate(part, &error)?;
-            }
-            Ok(Self {
-                linear: Matrix::new(rows),
-                constant: Vector::new(constant),
-            })
+            let (linear, constant) = read_forms(text, POINT_LETTERS, &error)?;
+            Ok(Self { linear, constant })
         })
     }
 }

@@ -663,3 +663,37 @@ fn a_point_in_floating_point_of_one_dimension_is_set_onto_its_reflection_point()
         assert_eq!(site.multiplicity, multiplicity, "{x}");
     }
 }
+
+#[test]
+fn the_point_group_of_a_site_of_a_caller_is_carried_onto_its_linear_parts() {
+    use crate::catalogue::{LinePointGroup, PlanePointGroup};
+    use crate::op::PointOp;
+    // The reflection y,x, which interchanges the two basis vectors: the point group m in a
+    // primitive basis of a centred lattice. The point 1/3,1/3 lies on its line x,x.
+    let swap = op([[0, 1], [1, 0]], [Rational::ZERO; 2]);
+    let group = AffineGroup::new(&[swap]).unwrap();
+    let site = group.site_symmetry(Vector::new([r(1, 3); 2])).unwrap();
+    assert_eq!(
+        site.group,
+        [op([[1, 0], [0, 1]], [Rational::ZERO; 2]), swap]
+    );
+    let found = site.point_group().unwrap();
+    assert_eq!(found.key(), PlanePointGroup::M);
+    // No setting of m has the reflection y,x; the change has two lattice points in its cell.
+    assert_eq!(found.setting(), None);
+    assert_eq!(found.change().linear_part().det().unwrap(), r(1, 2));
+    let default = PlanePointGroup::M.default_setting();
+    for (g, &j) in site.group.iter().zip(found.correspondence()) {
+        let linear = PointOp::new(*g.linear_part(), (), NonMagnetic).unwrap();
+        let carried = default.operations()[j].transformed(found.change());
+        assert_eq!(carried.unwrap(), linear);
+    }
+    // The reflection −x of the line fixes 1/2 with the translation 1: the site-symmetry group
+    // holds −x + 1, which fixes the point itself.
+    let m = AffineOp::new(Matrix::new([[-1]]), Vector::zero(), NonMagnetic).unwrap();
+    let line = AffineGroup::new(&[m]).unwrap();
+    let site = line.site_symmetry(Vector::new([r(1, 2)])).unwrap();
+    let moved = AffineOp::new(Matrix::new([[-1]]), Vector::new([r(1, 1)]), NonMagnetic).unwrap();
+    assert_eq!(site.group, [AffineOp::identity(), moved]);
+    assert_eq!(site.point_group().unwrap().key(), LinePointGroup::M);
+}

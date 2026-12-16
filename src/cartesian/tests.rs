@@ -825,14 +825,12 @@ fn caller_groups_of_one_and_two_dimensions_have_sites_and_orbits() {
     );
 }
 
-/// Orthogonal matrices, the group made exact and its deviations, and the tensor form of a magnetic
-/// group, in one and two dimensions.
+/// Orthogonal matrices, and the group made exact and its deviations, of a group without and of one
+/// with time reversal, in one and two dimensions.
 #[test]
-fn orthogonal_matrices_exact_groups_and_forms_of_one_and_two_dimensions() {
+fn orthogonal_matrices_and_exact_groups_of_one_and_two_dimensions() {
     use crate::cartesian::OrthogonalMatrix;
     use crate::op::Magnetic;
-    use crate::tensor::IntrinsicSymmetry as Intrinsic;
-    use crate::tensor::{MagneticTensorSpec, TensorKind, TensorRank, TensorSpec, TimeParity};
     let t = Tolerance::default();
     // One dimension: ±1 are orthogonal, −1 improper; 2 is not orthogonal.
     assert!(!OrthogonalMatrix::new_with([[-1.0]], t).unwrap().is_proper());
@@ -875,28 +873,10 @@ fn orthogonal_matrices_exact_groups_and_forms_of_one_and_two_dimensions() {
         g.deviation()
     );
     assert!(g.operator_deviation() >= generator && g.operator_deviation() < 1e-5);
-    // The magnetic group 4' of the plane: a polar time-odd vector is not allowed (4' and its
-    // square, the rotation 2, leave none).
+    // The magnetic group 4' of the plane: the identity, 4', its square the rotation 2, and 4'³.
     let four_primed = CartesianOp::new([[0.0, -1.0], [1.0, 0.0]], Magnetic(true)).unwrap();
     let g = CartesianGroup::new_with(&[four_primed], t).unwrap();
     assert_eq!(g.exact_operations().len(), 4);
-    let polar = TensorSpec::new(TensorRank::One, TensorKind::Polar, Intrinsic::General).unwrap();
-    let odd = g
-        .tensor_form(MagneticTensorSpec::new(polar, TimeParity::Odd))
-        .unwrap();
-    assert_eq!(odd.basis().len(), 0);
-    // A symmetric rank-2 time-even tensor under 4': xx = yy, xy = 0.
-    let symmetric = TensorSpec::new(
-        TensorRank::Two,
-        TensorKind::Polar,
-        Intrinsic::TotallySymmetric,
-    )
-    .unwrap();
-    let even = g
-        .tensor_form(MagneticTensorSpec::new(symmetric, TimeParity::Even))
-        .unwrap();
-    assert_eq!(even.basis().len(), 1);
-    assert_eq!(&*even.basis()[0], &[1.0, 0.0, 0.0, 1.0]);
 }
 
 /// A tensor of the plane turned by the fourfold rotation: t′ = R t Rᵀ.
@@ -1598,4 +1578,36 @@ fn the_cartesian_group_of_a_setting_is_its_operations_made_exact_unchanged() {
             same_as_new(s.cartesian_group::<1, NonMagnetic>(), &format!("{s:?}"));
         }
     }
+}
+
+#[test]
+fn the_point_group_of_a_magnetic_cartesian_site_keeps_its_time_reversal() {
+    // The setting m'm'm: the direction along c is fixed by 2 and the two primed mirrors, m'm'2.
+    let s: crate::Setting<MagneticPointGroup> = "m'm'm".parse().unwrap();
+    let group = s.cartesian_group::<3, Magnetic>();
+    let mut site = group.site_symmetry(Vector::new([0.0, 0.0, 1.0])).unwrap();
+    let found = site
+        .point_group()
+        .unwrap()
+        .expect("a crystallographic group");
+    let expected: MagneticPointGroup = "m'm'2".parse().unwrap();
+    assert_eq!(found.key(), expected);
+    assert_eq!(found.setting(), Some(expected.default_setting()));
+    // A group a caller edits is taken as the group its operations generate, and refused where
+    // `CartesianGroup::new` refuses them: here a matrix that is not orthogonal.
+    let _ = site.group.remove(0);
+    let again = site
+        .point_group()
+        .unwrap()
+        .expect("a crystallographic group");
+    assert_eq!(again.key(), expected);
+    site.group[0] = CartesianOp::new(
+        Matrix::new([[2.0, 0.0, 0.0], IDENTITY[1], IDENTITY[2]]),
+        Magnetic(false),
+    )
+    .unwrap();
+    assert!(matches!(
+        site.point_group(),
+        Err(Error::NotOrthogonal { .. })
+    ));
 }

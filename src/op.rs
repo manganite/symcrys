@@ -13,10 +13,12 @@ use std::fmt::Debug;
 use std::hash::Hash;
 
 use crate::error::{Error, Result};
-use crate::lattice::CoordinateChange;
+use crate::lattice::{CoordinateChange, Hkl, Uvw};
 use crate::math::exact;
 use crate::math::matrix::assert_small;
 use crate::math::{Matrix, Rational, Real, Vector};
+
+mod text;
 
 mod sealed {
     use crate::error::Result;
@@ -28,10 +30,8 @@ mod sealed {
         fn compose(self, other: Self) -> Self;
         fn reverses(self) -> bool;
         /// Whether the operations carry a time-reversal part at all.
-        #[cfg_attr(not(feature = "serde"), allow(dead_code))]
         const MAGNETIC: bool;
         /// The part that reverses time or not; `None` where time reversal is not a part.
-        #[cfg_attr(not(feature = "serde"), allow(dead_code))]
         fn from_reverses(reverses: bool) -> Option<Self>;
     }
 
@@ -46,6 +46,12 @@ mod sealed {
         /// `−inverse · self`.
         fn inverse(&self, inverse: &Matrix<i64, N>) -> Result<Self>;
         fn vector(&self) -> Vector<Rational, N>;
+        /// `self + t` for a lattice translation t; a point operation, whose lattice is {0}, takes
+        /// t = 0 only.
+        fn translated(&self, t: &Vector<i64, N>) -> Result<Self>;
+        /// The part of the translation `w`; `None` for a `w` other than zero where the
+        /// operations carry no translation.
+        fn from_vector(w: Vector<Rational, N>) -> Option<Self>;
     }
 }
 
@@ -160,6 +166,16 @@ impl<const N: usize> sealed::TranslationPart<N> for () {
     fn vector(&self) -> Vector<Rational, N> {
         Vector::zero()
     }
+    fn translated(&self, t: &Vector<i64, N>) -> Result<Self> {
+        assert!(
+            *t == Vector::zero(),
+            "a point operation is translated by the zero vector only: its lattice is {{0}}"
+        );
+        Ok(())
+    }
+    fn from_vector(w: Vector<Rational, N>) -> Option<Self> {
+        w.is_zero().then_some(())
+    }
 }
 
 impl<const N: usize> TranslationPart<N> for () {}
@@ -178,6 +194,16 @@ impl<const N: usize> sealed::TranslationPart<N> for Vector<Rational, N> {
     fn vector(&self) -> Vector<Rational, N> {
         *self
     }
+    fn translated(&self, t: &Vector<i64, N>) -> Result<Self> {
+        let mut sum = [Rational::ZERO; N];
+        for ((s, &w), &x) in sum.iter_mut().zip(self.components()).zip(t.components()) {
+            *s = w.checked_add(Rational::integer(x)?)?;
+        }
+        Ok(Vector::new(sum))
+    }
+    fn from_vector(w: Vector<Rational, N>) -> Option<Self> {
+        Some(w)
+    }
 }
 
 impl<const N: usize> TranslationPart<N> for Vector<Rational, N> {}
@@ -187,6 +213,23 @@ impl<const N: usize> TranslationPart<N> for Vector<Rational, N> {}
 /// point operation and a vector of rationals for an affine one.
 ///
 /// `N` is 1, 2 or 3; another dimension is refused when the program is built.
+///
+/// Its text form is the coordinates of the image of a point, as ITA writes a general position,
+/// and for an operation of a magnetic group after them the image of the magnetic moment
+/// (`docs/conventions.md`, "Text form of operations"):
+///
+/// ```
+/// use symcrys::{AffineOp, Magnetic, PointOp};
+///
+/// let screw: AffineOp<3> = "-x,-y,z+1/2".parse()?;
+/// assert_eq!(screw.to_string(), "-x,-y,z+1/2");
+/// // 2′ along b, as ITA 2016 Table 3.6.3.2 (p. 862) prints it: x̄, y, z̄ [u, v̄, w].
+/// let primed: PointOp<3, Magnetic> = "x̄, y, z̄ [u, v̄, w]".parse()?;
+/// assert!(primed.has_time_reversal());
+/// assert_eq!(primed.to_string(), "-x,y,-z [u,-v,w]");
+/// assert_eq!("-x,y,-z,-1".parse(), Ok(primed));
+/// # Ok::<(), symcrys::Error>(())
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 #[must_use]
 pub struct SymOp<const N: usize, T = NonMagnetic, W = ()> {
@@ -286,6 +329,25 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
         }
     }
 
+    /// The operation followed by the lattice translation t, (W, w + t): an operation of a site
+    /// symmetry, which fixes its point exactly where (W, w) fixes it modulo the lattice. A point
+    /// operation, whose lattice is {0}, is translated by the zero vector only.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] where a component of w + t does not fit.
+    ///
+    /// # Panics
+    ///
+    /// Where a point operation is given a translation other than zero, a fault of the crate.
+    pub(crate) fn translated(&self, t: &Vector<i64, N>) -> Result<Self> {
+        Ok(Self {
+            linear: self.linear,
+            translation: sealed::TranslationPart::translated(&self.translation, t)?,
+            time_reversal: self.time_reversal,
+        })
+    }
+
     /// The product `self · other`, `other` applied first: (W₁W₂, W₁w₂ + w₁), the time reversals
     /// combined.
     ///
@@ -344,31 +406,39 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
         })
     }
 
-    /// The image W·`[uvw]` of the lattice direction `[uvw]`; the translation does not act on
-    /// directions.
+    /// The image W·`[uvw]` of the lattice direction `[uvw]`, a lattice direction, exact; the
+    /// translation does not act on directions.
     ///
     /// # Errors
     ///
     /// [`Error::Overflow`] where a component does not fit.
-    pub fn direction(&self, uvw: Vector<i64, N>) -> Result<Vector<i64, N>> {
-        crate::error::named("SymOp::direction", || self.linear.checked_apply(&uvw))
+    pub fn direction(&self, uvw: Uvw<N>) -> Result<Uvw<N>> {
+        crate::error::named("SymOp::direction", || {
+            Ok(Uvw(*self
+                .linear
+                .checked_apply(&Vector::new(uvw.0))?
+                .components()))
+        })
     }
 
     /// The image of the face (hkl): the plane h·x = c is carried onto h·W⁻¹·x′ = c′, so that its
     /// indices become (hkl)W⁻¹, as a column W⁻ᵀ(hkl) (Miller indices are coordinates in the
     /// reciprocal basis; `docs/conventions.md`, "Operations and their order"). It keeps the
     /// incidence of planes and directions: the image of (hkl) holds the image of `[uvw]` where
-    /// (hkl) holds `[uvw]`.
+    /// (hkl) holds `[uvw]`. The image is a face, exact: W is unimodular, so that W⁻ᵀ is an integer
+    /// matrix.
     ///
     /// # Errors
     ///
     /// [`Error::Overflow`] where a component does not fit.
-    pub fn face(&self, hkl: Vector<i64, N>) -> Result<Vector<i64, N>> {
+    pub fn face(&self, hkl: Hkl<N>) -> Result<Hkl<N>> {
         crate::error::named("SymOp::face", || {
-            self.linear
+            Ok(Hkl(*self
+                .linear
                 .unimodular_inverse()?
                 .transpose()
-                .checked_apply(&hkl)
+                .checked_apply(&Vector::new(hkl.0))?
+                .components()))
         })
     }
 
@@ -647,22 +717,16 @@ mod tests {
     fn faces_and_directions_keep_their_incidence() {
         // 3⁺ along [111]: x, y, z → z, x, y; W is orthogonal, so W⁻ᵀ = W.
         let three = point_op([[0, 0, 1], [1, 0, 0], [0, 1, 0]]);
-        assert_eq!(
-            three.face(Vector::new([1, 2, 3])),
-            Ok(Vector::new([3, 1, 2]))
-        );
-        assert_eq!(
-            three.direction(Vector::new([1, 2, 3])),
-            Ok(Vector::new([3, 1, 2]))
-        );
+        assert_eq!(three.face(Hkl([1, 2, 3])), Ok(Hkl([3, 1, 2])));
+        assert_eq!(three.direction(Uvw([1, 2, 3])), Ok(Uvw([3, 1, 2])));
         // The sixfold rotation of the hexagonal lattice x, y, z → x − y, x, z: W⁻¹ is y, −x + y, z
         // and W⁻ᵀ(hkl) = (−k, h + k, l). (110) holds [1-10]; so do their images.
         let six = point_op([[1, -1, 0], [1, 0, 0], [0, 0, 1]]);
-        let (h, u) = (Vector::new([1, 1, 0]), Vector::new([1, -1, 0]));
+        let (h, u) = (Hkl([1, 1, 0]), Uvw([1, -1, 0]));
         let (h2, u2) = (six.face(h).unwrap(), six.direction(u).unwrap());
-        assert_eq!(h2.dot(&u2), Ok(0));
-        assert_eq!(h2, Vector::new([-1, 2, 0]));
-        assert_eq!(u2, Vector::new([2, 1, 0]));
+        assert_eq!(Vector::new(h2.0).dot(&Vector::new(u2.0)), Ok(0));
+        assert_eq!(h2, Hkl([-1, 2, 0]));
+        assert_eq!(u2, Uvw([2, 1, 0]));
     }
 
     #[test]
@@ -803,7 +867,7 @@ mod tests {
             Err(Error::Overflow { .. })
         ));
         assert!(matches!(
-            shear.direction(Vector::new([0, 2, 0])),
+            shear.direction(Uvw([0, 2, 0])),
             Err(Error::Overflow { .. })
         ));
         assert_eq!(

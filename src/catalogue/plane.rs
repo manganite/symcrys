@@ -578,6 +578,7 @@ fn translation(t: [data::Fraction; 2]) -> Vector<Rational, 2> {
 
 impl point_group::family::PointGroups<2> for NonMagnetic {
     type Key = PlanePointGroup;
+    const ORDER: usize = PLANE_POINT_GROUP_ORDER;
 }
 
 impl affine_group::family::SpaceGroups<2> for NonMagnetic {

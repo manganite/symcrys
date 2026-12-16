@@ -6,6 +6,7 @@ mod cells;
 mod change;
 mod coordinates;
 mod restrictions;
+mod vectors;
 
 pub use cell::{CellAngles, CellParameters, Lattice, PlaneCellParameters};
 pub use cells::{
@@ -16,8 +17,10 @@ pub use cells::{
 };
 pub use change::CoordinateChange;
 pub use coordinates::Coordinates;
+pub(crate) use coordinates::{MOMENT_LETTERS, POINT_LETTERS, read_forms, write_forms};
 pub use restrictions::{CellAngle, CellParameter, CellRestrictions};
 pub(crate) use restrictions::{invariant_sum, restrictions_of};
 pub(crate) mod indices;
 
 pub use indices::{Hkl, Uvw};
+pub use vectors::{DirectVector, ReciprocalVector};

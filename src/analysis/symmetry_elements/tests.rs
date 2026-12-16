@@ -22,7 +22,7 @@ use crate::math::exact::{self, BigFraction};
 use crate::math::normal_form::nullspace;
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic, PointOp};
-use crate::tolerances::SYMMETRY_ELEMENTS;
+use crate::tolerances::{LARGEST_EXACT_COUNT, SYMMETRY_ELEMENTS};
 
 mod magnetic;
 
@@ -1126,14 +1126,18 @@ fn a_box_that_meets_more_elements_than_the_bound_is_refused_and_one_at_it_is_not
             bound: SYMMETRY_ELEMENTS
         })
     );
-    // p6mm in a box of 10¹⁸ cells: a count beyond u64, refused before anything is listed.
+    // p6mm in a box of 10¹⁸ cells: a count beyond u64, refused before anything is listed, the
+    // count given as the largest exact one.
     let huge = r(1_000_000_000_000_000_000, 1);
-    assert!(matches!(
+    assert_eq!(
         PlaneGroup::P6mm
             .default_setting()
             .symmetry_elements_in(point(-huge, -huge), point(huge, huge)),
-        Err(Error::ElementsExceeded { count, .. }) if count > u128::from(u64::MAX)
-    ));
+        Err(Error::ElementsExceeded {
+            count: LARGEST_EXACT_COUNT,
+            bound: SYMMETRY_ELEMENTS
+        })
+    );
     // The whole range of the integers: counted without an overflow on the way, in every
     // dimension.
     let max = r(i64::MAX, 1);
@@ -1175,6 +1179,39 @@ fn a_box_that_meets_more_elements_than_the_bound_is_refused_and_one_at_it_is_not
             group.name
         );
     }
+}
+
+#[test]
+fn the_count_of_a_refused_box_is_exact_up_to_2_pow_53_minus_1_and_saturates_beyond() {
+    // pm: the box [0, X] × [0, 1] meets the mirror lines x = k/2 for k = 0, …, ⌊2X⌋, ⌊2X⌋ + 1
+    // of them.
+    let pm = PlaneGroup::Pm.default_setting();
+    let count = |x: Rational| match pm.symmetry_elements_in(Vector::zero(), point(x, r(1, 1))) {
+        Err(Error::ElementsExceeded { count, bound }) => {
+            assert_eq!(bound, SYMMETRY_ELEMENTS);
+            count
+        }
+        other => panic!("{other:?}"),
+    };
+    let two_52 = 1_i64 << 52;
+    assert_eq!(LARGEST_EXACT_COUNT, (1 << 53) - 1);
+    // 2⁵³ − 2 lines: below the bound, as it is.
+    assert_eq!(count(r(2 * two_52 - 3, 2)), LARGEST_EXACT_COUNT - 1);
+    // 2⁵³ − 1 lines: at the bound.
+    assert_eq!(count(r(two_52 - 1, 1)), LARGEST_EXACT_COUNT);
+    // 2⁵³ and 2⁵³ + 1 lines: beyond it, saturated.
+    assert_eq!(count(r(2 * two_52 - 1, 2)), LARGEST_EXACT_COUNT);
+    assert_eq!(count(r(two_52, 1)), LARGEST_EXACT_COUNT);
+    // The text says "at least" at the bound and beyond, not below.
+    let text = |count| {
+        Error::ElementsExceeded {
+            count,
+            bound: SYMMETRY_ELEMENTS,
+        }
+        .to_string()
+    };
+    assert!(text(LARGEST_EXACT_COUNT).contains("meets at least 9007199254740991 symmetry"));
+    assert!(text(LARGEST_EXACT_COUNT - 1).contains("meets 9007199254740990 symmetry"));
 }
 
 #[test]
