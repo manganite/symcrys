@@ -171,8 +171,8 @@ to them.
   "Keys"); the script and its test come with the first keys a binding binds, and until then the
   coverage test holds the names of the members to `members.txt`. A member whose name begins with
   `_` (`_4Mm`) is one that Python reads as private and `stubtest` skips: its name in Python is
-  that of the variant until a scheme of Python's own is decided, which the plan of the bindings
-  decides before the Python package binds the keys.
+  that of the variant until the plan of the bindings decides a scheme of Python's own, before the
+  Python package binds the keys.
 - **Rule E, enumerations.** An enum without data that is no key is an `enum.Enum` in Python,
   members named as the variants, defined in the order of its `ALL` where it has one; the value of
   a member is the text of `Display` where the type has one, else the name of the variant. In
