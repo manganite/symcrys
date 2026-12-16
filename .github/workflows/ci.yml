@@ -53,6 +53,17 @@ jobs:
       - name: package
         # The crate as published: built from the packaged files alone, without the excluded ones.
         run: cargo package --locked -p symcrys
+      - name: Set up the nightly Rust of the JSON of rustdoc
+        # Pinned: the JSON output of rustdoc is unstable, and the test reads one version of its
+        # format. Last, as it becomes the default toolchain of the job.
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: nightly-2026-12-15
+      - name: mapping
+        # The public API of the crate against crates/MAPPING.md (tests/api_mapping_audit.rs).
+        run: |
+          cargo +nightly-2026-12-15 rustdoc -p symcrys --lib --all-features --locked -- -Z unstable-options --output-format json
+          cargo +stable test --test api_mapping_audit --locked -- --ignored
 
   # The oldest Rust the crate claims (`rust-version` in Cargo.toml), so that the claim stays true.
   msrv:

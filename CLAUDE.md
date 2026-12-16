@@ -171,7 +171,11 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   an independent derivation calibrated against print, and an entry in `CHANGELOG.md`; the pins of
   symcrys are a regression test, not its oracle.
 - **A change of the public API of the crate** changes each binding in the same pull request: its
-  counterpart, or its exclusion in `crates/MAPPING.md`, with the entry in `CHANGELOG.md`.
+  counterpart, or its exclusion in `crates/MAPPING.md`, with the entry in `CHANGELOG.md`. The
+  coverage test holds the crate, the mapping and the bindings to each other (`crates/MAPPING.md`,
+  "How to read it"); the rows a binding does not bind yet are listed in its `tests/missing.txt`.
+  Binding an item removes its line; the lists only shrink and are empty at the end of phase 2 of
+  the plan.
 - **Timings.** A change in the code of a call that a case of `benches/timings.rs` times runs that
   case before and after the change (`cargo bench --bench timings -- --case N`, N its place in the
   list of cases from 0), alternating, until each difference is within the scatter of the runs or
@@ -187,15 +191,17 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   `audit/`, `test/`, `perf/`), Conventional Commits (`type(scope): summary`), pull request to
   `main`, merged with a merge commit (no squash).
 - **Gates**, run by CI on every pull request for the whole workspace, job `gates` on stable Rust:
-  `fmt`, `clippy`, `test`, `test (all features)`, `doc` (public and private items) and `package`
-  (the published crate `symcrys`); job `msrv`: build and test with the `rust-version` of
-  `Cargo.toml`; job `wasm`: the npm package built and tested in Node, from the checkout and as
-  installed from its tarball, its declarations compiled by `tsc` under `strict` with a caller of
-  them and compared with the exports of the module; job `python`: the wheel built and installed
-  into Python 3.10 and the latest Python, each checked by `pytest`, `mypy --strict` and
-  `stubtest`. A report names all nine with their result, a skipped one as skipped. Not a gate:
-  `coverage` (a report of untested paths, no percentage to reach), run on demand. The commands:
-  `README.md`, "Development".
+  `fmt`, `clippy`, `test`, `test (all features)`, `doc` (public and private items), `package`
+  (the published crate `symcrys`) and `mapping` (the public API of the crate, read from the JSON
+  output of rustdoc of the pinned toolchain `nightly-2026-12-15`, against `crates/MAPPING.md`);
+  job `msrv`: build and test with the `rust-version` of `Cargo.toml`; job `wasm`: the npm package
+  built and tested in Node, from the checkout and as installed from its tarball, its declarations
+  compiled by `tsc` under `strict` with a caller of them and compared with the exports of the
+  module, and both against `crates/MAPPING.md`; job `python`: the wheel built and installed into
+  Python 3.10 and the latest Python, each checked by `pytest` (the package against
+  `crates/MAPPING.md` included), `mypy --strict` and `stubtest`. A report names all ten with their
+  result, a skipped one as skipped. Not a gate: `coverage` (a report of untested paths, no
+  percentage to reach), run on demand. The commands: `README.md`, "Development".
 - **CI** runs on every pull request and every push to `main`, and on demand; a newer push
   cancels the run it makes obsolete. The gates run locally before a push, as far as the local
   toolchains allow (`msrv` otherwise in CI), and a branch of a pull request is pushed once per round
