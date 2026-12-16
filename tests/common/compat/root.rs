@@ -387,7 +387,7 @@ pub(super) fn direction_input(v: &Value) -> Result<DirectionInput, Answer> {
     }
 }
 
-pub(super) fn site<D: symcrys::Site>(s: &SiteSymmetry<D>, direction: &[f64; 3]) -> Value {
+pub(super) fn site<D: symcrys::Site, O>(s: &SiteSymmetry<D, O>, direction: &[f64; 3]) -> Value {
     json!({
         "operations": s.operations,
         "direction": direction,

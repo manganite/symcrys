@@ -530,7 +530,8 @@ basis it is given in, the order of its faces and the convention data) its catalo
   only through that frame. A group that every rotation leaves unchanged (`1` and `-1`, the
   rotations of the plane, the groups of one dimension) has its setting in every orientation. The
   setting of operations in the basis of a lattice is the first setting of the catalogue whose
-  matrices their linear parts are, and none where no setting has them, a rule of the crate.
+  operations their linear parts are, each with its time reversal, and none where no setting has
+  them, a rule of the crate.
 - **The change of basis** P of the point group of operations in the basis of a lattice ℤᴺ, with
   P⁻¹WP their linear parts for the matrices W of the default setting, is that of the smallest
   cell of the form of the default setting in their lattice, a rule of the crate: the columns of
@@ -572,6 +573,15 @@ basis it is given in, the order of its faces and the convention data) its catalo
   setting is given where the change is the identity. In the plane a rectangular group with its
   axes exchanged has P the quarter turn (a′, b′) = (b, −a), and `cm` in the basis (−a, −a − b)
   of its lattice has that basis as P. The choice of P and p is the crate's.
+- **The point group of a site symmetry** is the point group of the operations of its
+  site-symmetry group by the rules above, each with its time reversal, so that a site of a
+  magnetic group has a magnetic point group: of a lattice direction, a face, a point of a point
+  group and a Cartesian direction the operations themselves; of a point of a group with
+  translations their linear parts (W, w + t) ↦ W (ITA § 1.3.3.1, p. 28), its change one of basis,
+  (P, 0). The point group acts about the point, which the site symmetry gives, not about an origin
+  moved into the change: a point operation with a shift of origin would gain a translation part
+  (ITA § 1.5.2, p. 84) and be no point operation. The point group of a site of a frieze group is a
+  plane point group, that of a point of the line a point group of one dimension.
 - **Two rules of change**, since the point group and the space group compare different things. The
   point group compares linear parts only, which do not see the lattice: every cell of it carries
   them alike, a centred one of several lattice points included, and the smallest cell of the form

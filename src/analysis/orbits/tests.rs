@@ -191,3 +191,57 @@ fn the_zero_vector_is_no_direction_and_no_edge_of_a_plane_point_group() {
         ));
     }
 }
+
+/// Checks the point group of the site of `d` in the magnetic setting `s`: its change carries the
+/// default setting onto the operations of the site, time reversal included, and time reversal
+/// dropped it is the point group of the site in the family group F.
+fn check_magnetic_site<D: Direction<3>>(s: Setting<MagneticPointGroup>, d: D) {
+    let site = s.site_symmetry(d).unwrap();
+    let found = site.point_group().unwrap();
+    let default = found.key().default_setting();
+    assert_eq!(default.operations().len(), site.group.len(), "{s:?} {d:?}");
+    for (op, &j) in site.group.iter().zip(found.correspondence()) {
+        let carried = default.operations()[j].transformed(found.change());
+        assert_eq!(carried.unwrap(), *op, "{s:?} {d:?}");
+    }
+    let of_family = s.family_group().setting().site_symmetry(d).unwrap();
+    let key = of_family.point_group().unwrap().key();
+    assert_eq!(found.key().crystal_class(), key, "{s:?} {d:?}");
+}
+
+#[test]
+fn the_point_group_of_a_site_of_every_magnetic_setting_is_carried_onto_its_operations() {
+    for &group in MagneticPointGroup::ALL {
+        for &s in group.settings() {
+            for d in [
+                [3, 2, 1],
+                [1, 1, 0],
+                [0, 0, 1],
+                [1, -1, 2],
+                [1, 0, 0],
+                [1, 1, 1],
+            ] {
+                check_magnetic_site(s, Uvw(d));
+                check_magnetic_site(s, Hkl(d));
+            }
+        }
+    }
+}
+
+#[test]
+fn a_site_symmetry_whose_operations_are_no_group_is_refused() {
+    let s = CrystalClass::Mmm.default_setting();
+    let mut site = s.site_symmetry(Hkl([0, 0, 1])).unwrap();
+    // The identity removed.
+    let _ = site.group.remove(0);
+    assert!(matches!(
+        site.point_group(),
+        Err(Error::NotAGroup(crate::error::GroupDefect::MissingIdentity))
+    ));
+    // Beyond the order of the largest point group of every family.
+    site.group = vec![PointOp::identity(); 97];
+    assert!(matches!(
+        site.point_group(),
+        Err(Error::OrderExceeded { bound: 96 })
+    ));
+}

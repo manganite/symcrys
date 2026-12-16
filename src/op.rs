@@ -46,6 +46,9 @@ mod sealed {
         /// `−inverse · self`.
         fn inverse(&self, inverse: &Matrix<i64, N>) -> Result<Self>;
         fn vector(&self) -> Vector<Rational, N>;
+        /// `self + t` for a lattice translation t; a point operation, whose lattice is {0}, takes
+        /// t = 0 only.
+        fn translated(&self, t: &Vector<i64, N>) -> Result<Self>;
     }
 }
 
@@ -160,6 +163,13 @@ impl<const N: usize> sealed::TranslationPart<N> for () {
     fn vector(&self) -> Vector<Rational, N> {
         Vector::zero()
     }
+    fn translated(&self, t: &Vector<i64, N>) -> Result<Self> {
+        assert!(
+            *t == Vector::zero(),
+            "a point operation is translated by the zero vector only: its lattice is {{0}}"
+        );
+        Ok(())
+    }
 }
 
 impl<const N: usize> TranslationPart<N> for () {}
@@ -177,6 +187,13 @@ impl<const N: usize> sealed::TranslationPart<N> for Vector<Rational, N> {
     }
     fn vector(&self) -> Vector<Rational, N> {
         *self
+    }
+    fn translated(&self, t: &Vector<i64, N>) -> Result<Self> {
+        let mut sum = [Rational::ZERO; N];
+        for ((s, &w), &x) in sum.iter_mut().zip(self.components()).zip(t.components()) {
+            *s = w.checked_add(Rational::integer(x)?)?;
+        }
+        Ok(Vector::new(sum))
     }
 }
 
@@ -284,6 +301,25 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
             translation: self.translation,
             time_reversal,
         }
+    }
+
+    /// The operation followed by the lattice translation t, (W, w + t): an operation of a site
+    /// symmetry, which fixes its point exactly where (W, w) fixes it modulo the lattice. A point
+    /// operation, whose lattice is {0}, is translated by the zero vector only.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] where a component of w + t does not fit.
+    ///
+    /// # Panics
+    ///
+    /// Where a point operation is given a translation other than zero, a fault of the crate.
+    pub(crate) fn translated(&self, t: &Vector<i64, N>) -> Result<Self> {
+        Ok(Self {
+            linear: self.linear,
+            translation: sealed::TranslationPart::translated(&self.translation, t)?,
+            time_reversal: self.time_reversal,
+        })
     }
 
     /// The product `self · other`, `other` applied first: (W₁W₂, W₁w₂ + w₁), the time reversals

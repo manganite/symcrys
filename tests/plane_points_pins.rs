@@ -30,7 +30,10 @@ fn position_record(p: &WyckoffPosition<2>) -> Value {
 
 /// The site symmetry as symcrys writes it, after checking that the operations with their lattice
 /// translations fix the point.
-fn site_record(setting: Setting<PlaneGroup>, site: &SiteSymmetry<Vector<f64, 2>>) -> Value {
+fn site_record<O: std::fmt::Debug>(
+    setting: Setting<PlaneGroup>,
+    site: &SiteSymmetry<Vector<f64, 2>, O>,
+) -> Value {
     for (&i, t) in site.operations.iter().zip(&site.translations) {
         let image = setting.operations()[i].point(site.site).unwrap();
         for k in 0..2 {

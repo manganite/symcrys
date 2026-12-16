@@ -21,6 +21,10 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     for point groups and groups with translations alike; the magnetic Wyckoff positions with their
     moments; descriptions of operations and symmetry directions; symmetry elements, asymmetric
     units, cell restrictions and Wyckoff distances.
+  - The group of a site symmetry: `SiteSymmetry` holds the operations of its site-symmetry group
+    (`group`), and `SiteSymmetry::point_group` identifies it as a point group of the catalogue,
+    magnetic included, with the change of basis from its default setting: the magnetic point
+    group of a face (hkl), whose tensor forms are those of the surface.
   - Lattices, cells and their parameters, Miller indices and four-index notation, cell
     transformations and changes of coordinates, exact in rationals wherever the input is.
   - Groups of affine and Cartesian operations given by a caller: identification, site symmetry,

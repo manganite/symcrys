@@ -377,6 +377,22 @@ where
         .find(|&s| same_set(K::operations_of(s).iter().map(PointOp::linear_part), linear))
 }
 
+/// The setting of `key` whose operations are `operations`, each with its time reversal, distinct
+/// and in any order; `None` where no setting of `key` has them.
+pub(crate) fn setting_with_operations<const N: usize, T, K>(
+    key: K,
+    operations: &[PointOp<N, T>],
+) -> Option<Setting<K>>
+where
+    T: TimeReversal,
+    K: PointGroupKey<Operation = PointOp<N, T>>,
+{
+    K::settings_of(key).iter().copied().find(|&s| {
+        let own = K::operations_of(s);
+        own.len() == operations.len() && operations.iter().all(|op| own.contains(op))
+    })
+}
+
 /// The distinct matrices of a list, in the order of their first occurrence.
 pub(crate) fn linear_parts<const N: usize>(
     matrices: impl Iterator<Item = Matrix<i64, N>>,

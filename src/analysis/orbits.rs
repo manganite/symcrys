@@ -5,14 +5,17 @@
 //! question of a setting of every family, dispatched by the operations of the family and the kind
 //! of site, a direction or a point ([`family`]).
 
+use crate::analysis::Identified;
+use crate::analysis::identification::identified;
+use crate::catalogue::point_group::family::PointGroups;
 use crate::catalogue::sealed::Operations;
 use crate::catalogue::{CatalogueKey, PointGroupKey, Setting};
 use crate::error::{Error, Result};
-use crate::group::{PointGroupMap, action};
+use crate::group::{Group, PointGroupMap, PointLaw, action};
 use crate::lattice::{Hkl, Uvw};
 use crate::math::{Rational, Vector};
-use crate::op::{PointOp, TimeReversal};
-use crate::tolerances::Tolerance;
+use crate::op::{PointOp, SymOp, TimeReversal, TranslationPart};
+use crate::tolerances::{MAGNETIC_POINT_GROUP_ORDER, Tolerance};
 
 pub(crate) mod caller;
 pub(crate) mod placement;
@@ -138,7 +141,13 @@ impl<const N: usize> sealed::Direction<N> for Hkl<N> {
 impl<const N: usize> Direction<N> for Hkl<N> {}
 
 /// The site symmetry of a site ([`Site`]) under a group: the operations of the group that map it
-/// onto itself, a subgroup, each with the lattice translation that makes it fix the site.
+/// onto itself, a subgroup, each with the lattice translation that makes it fix the site, and the
+/// site-symmetry group they form ([`group`](Self::group)), whose point group
+/// [`point_group`](Self::point_group) identifies. `O` is the operation of the group asked: a
+/// [`PointOp`] of a point group and of the point group of a group with translations, an
+/// [`AffineOp`](crate::AffineOp) of a group with translations, a
+/// [`CartesianOp`](crate::CartesianOp) of a [`CartesianGroup`](crate::CartesianGroup), each with
+/// the time reversal of its group.
 ///
 /// - **A lattice direction or a face** under a point group, or under the point group of a group
 ///   with translations ([`PointGroupMap`]): the operations W with W·`[uvw]` = `[uvw]`
@@ -158,12 +167,13 @@ impl<const N: usize> Direction<N> for Hkl<N> {}
 #[cfg_attr(
     feature = "serde",
     serde(bound(
-        serialize = "X: serde::Serialize, X::Translation: serde::Serialize",
-        deserialize = "X: serde::Deserialize<'de>, X::Translation: serde::Deserialize<'de>"
+        serialize = "X: serde::Serialize, X::Translation: serde::Serialize, O: serde::Serialize",
+        deserialize = "X: serde::Deserialize<'de>, X::Translation: serde::Deserialize<'de>, \
+                       O: serde::Deserialize<'de>"
     ))
 )]
 #[must_use]
-pub struct SiteSymmetry<X: Site> {
+pub struct SiteSymmetry<X: Site, O> {
     /// The site set onto its symmetry element: a lattice direction, a face and an exact point as
     /// given, an exact point modulo the lattice of a group with translations, its periodic
     /// coordinates in [0, 1) (for a frieze group x in [0, 1), y as it is). A point in floating
@@ -180,10 +190,18 @@ pub struct SiteSymmetry<X: Site> {
     /// caller's group, in [`exact_operations`](crate::CartesianGroup::exact_operations) of a
     /// Cartesian group.
     pub operations: Vec<usize>,
+    /// The site-symmetry group: per operation (W, w), in the same order, the operation that fixes
+    /// the site, (W, w + t) with the translation t of [`translations`](Self::translations), with
+    /// its time reversal; for a point of a group with translations its operations fix the point
+    /// itself, not only modulo the lattice (a point in floating point as it is set onto its
+    /// element, before its coordinates are rounded). Of a direction, a point under a point group
+    /// and a Cartesian direction, the operation itself.
+    pub group: Vec<O>,
     /// Per operation (W, w), in the same order, the lattice translation t
-    /// ([`Site::Translation`], a [`Vector<i64, N>`]) with W·x + w + t = x: the operations of the site-symmetry group are (W, w + t). The zero
-    /// vector where the lattice has rank 0: under a point group, a Cartesian group, and for a
-    /// direction, which the point group answers.
+    /// ([`Site::Translation`], a [`Vector<i64, N>`]) with W·x + w + t = x: the operations of the
+    /// site-symmetry group are (W, w + t) ([`group`](Self::group)). The zero vector where the
+    /// lattice has rank 0: under a point group, a Cartesian group, and for a direction, which the
+    /// point group answers.
     pub translations: Vec<X::Translation>,
     /// The number of sites equivalent to it: the order of the group divided by the order of the
     /// site symmetry. Of a point under a group with translations, the order of the group modulo its
@@ -196,32 +214,138 @@ pub struct SiteSymmetry<X: Site> {
     pub is_general: bool,
 }
 
-impl<X: Site> SiteSymmetry<X> {
+impl<const N: usize, X: Site<Translation = Vector<i64, N>>, T, W> SiteSymmetry<X, SymOp<N, T, W>>
+where
+    T: TimeReversal,
+    W: TranslationPart<N>,
+{
     /// The site symmetry of a site of a group of `order` operations, modulo its lattice, whose
-    /// `operations` fix it, each with its translation.
+    /// `operations`, indices into `elements`, fix it, each with its translation.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] where a translation part of the site-symmetry group does not fit.
     pub(crate) fn new(
         site: X,
+        elements: &[SymOp<N, T, W>],
         order: usize,
         operations: Vec<usize>,
-        translations: Vec<X::Translation>,
+        translations: Vec<Vector<i64, N>>,
+        is_general: bool,
+    ) -> Result<Self> {
+        let group = operations
+            .iter()
+            .zip(&translations)
+            .map(|(&i, t)| elements[i].translated(t))
+            .collect::<Result<_>>()?;
+        Ok(Self {
+            site,
+            multiplicity: order / operations.len().max(1),
+            operations,
+            group,
+            translations,
+            is_general,
+        })
+    }
+}
+
+impl<const N: usize, X: Site<Translation = Vector<i64, N>>, O: Clone> SiteSymmetry<X, O> {
+    /// The site symmetry of a site of the group `elements`, whose lattice has rank 0, so that
+    /// every translation is zero and the site-symmetry group holds the operations themselves.
+    pub(crate) fn linear(
+        site: X,
+        elements: &[O],
+        operations: Vec<usize>,
         is_general: bool,
     ) -> Self {
         Self {
             site,
-            multiplicity: order / operations.len().max(1),
+            multiplicity: elements.len() / operations.len().max(1),
+            group: operations.iter().map(|&i| elements[i].clone()).collect(),
+            translations: vec![Vector::zero(); operations.len()],
             operations,
-            translations,
             is_general,
         }
     }
 }
 
-impl<const N: usize, X: Site<Translation = Vector<i64, N>>> SiteSymmetry<X> {
-    /// The site symmetry of a site of a group of `order` operations whose lattice has rank 0, so
-    /// that every translation is zero.
-    pub(crate) fn linear(site: X, order: usize, operations: Vec<usize>, is_general: bool) -> Self {
-        let translations = vec![Vector::zero(); operations.len()];
-        Self::new(site, order, operations, translations, is_general)
+impl<X: Site, const N: usize, T, W> SiteSymmetry<X, SymOp<N, T, W>>
+where
+    T: PointGroups<N>,
+    W: TranslationPart<N>,
+{
+    /// The point group of the site-symmetry group: its linear parts, each with its time reversal,
+    /// identified as a point group of the catalogue of the dimension of the site ([`Identified`]),
+    /// as [`AffineGroup::point_group`](crate::AffineGroup::point_group) identifies the linear
+    /// parts of a caller's operations, with the change of basis (P, 0) that carries its default
+    /// setting onto them and the correspondence in the order of
+    /// [`operations`](Self::operations). A magnetic group gives a magnetic point group, white,
+    /// grey or black-and-white, the time reversal of each operation kept: the magnetic point
+    /// group of a face (hkl) of a magnetic crystal, whose tensor forms are those of the surface.
+    /// Of a point of a group with translations the site-symmetry group is affine, and its point
+    /// group the linear parts (ITA 2016 § 1.3.3.1, p. 28): the change is one of the basis, (P, 0),
+    /// and the point group acts about the point [`site`](Self::site) (`docs/conventions.md`,
+    /// "Groups of a list of operations"). The point group of a site of a frieze group is a plane
+    /// point group, that of a point of the line a point group of one dimension.
+    ///
+    /// ```
+    /// use symcrys::{Hkl, Setting};
+    /// use symcrys::magnetic_point_groups::MagneticPointGroup;
+    /// use symcrys::MagneticTensorProperty::{Ferromagnetic, Piezoelectric};
+    ///
+    /// // The setting m'm'm, with the mirrors normal to a and b primed, holds the inversion: no
+    /// // second-harmonic generation in the bulk.
+    /// let s: Setting<MagneticPointGroup> = "m'm'm".parse()?;
+    /// assert!(!s.key().allows_property(Piezoelectric));
+    /// // Its surface (001) keeps 2 along z and the two primed mirrors: m'm'2.
+    /// let surface = s.site_symmetry(Hkl([0, 0, 1]))?.point_group()?;
+    /// assert_eq!(surface.key(), "m'm'2".parse::<MagneticPointGroup>()?);
+    /// assert_eq!(surface.setting(), Some(surface.key().default_setting()));
+    /// assert!(surface.key().allows_property(Piezoelectric));
+    /// assert!(surface.key().allows_property(Ferromagnetic));
+    /// // Its tensor forms are asked of it directly, in the frame of its setting: the time-odd
+    /// // susceptibility of second-harmonic generation, χ_ijk = χ_ikj, has χ_xyz, χ_yxz and χ_zxy.
+    /// use symcrys::{IntrinsicSymmetry, MagneticTensorSpec, TensorKind, TensorRank, TensorSpec};
+    /// use symcrys::TimeParity;
+    /// let spec = TensorSpec::new(
+    ///     TensorRank::Three,
+    ///     TensorKind::Polar,
+    ///     IntrinsicSymmetry::SymmetricLastPair,
+    /// )?;
+    /// let odd = MagneticTensorSpec::new(spec, TimeParity::Odd);
+    /// let form = surface.setting().expect("a setting").tensor_form(odd);
+    /// let parameters: Vec<&[u8]> = form.parameters().iter().map(|p| &p[..]).collect();
+    /// assert_eq!(parameters, [[0, 1, 2], [1, 0, 2], [2, 0, 1]]);
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] where an entry of the change or of its inverse does not fit, which only
+    /// the matrices of a caller's group can reach. A site symmetry the crate made always has a
+    /// group; one made otherwise (its fields are public) is refused where its linear parts are no
+    /// group: [`Error::NotAGroup`] with the first defect (the identity missing, an operation
+    /// twice, a product missing), and [`Error::OrderExceeded`] beyond 96 operations, the order of
+    /// the largest point group of every family, `m-3m1'`.
+    ///
+    /// # Panics
+    ///
+    /// Never: the linear part of every operation is unimodular, as its constructor checks.
+    pub fn point_group(&self) -> Result<Identified<T::Key, N>> {
+        crate::error::named("SiteSymmetry::point_group", || {
+            let linear: Vec<PointOp<N, T>> = self
+                .group
+                .iter()
+                .map(|op| {
+                    PointOp::new(*op.linear_part(), (), op.time_reversal())
+                        .expect("an operation has a unimodular linear part")
+                })
+                .collect();
+            // The group made of the linear parts is checked once; the identification needs a
+            // group of the family.
+            Group::from_elements(PointLaw::default(), &linear, MAGNETIC_POINT_GROUP_ORDER)?;
+            identified(&linear)
+        })
     }
 }
 
@@ -264,7 +388,7 @@ fn checked<const N: usize, D: Direction<N>>(direction: D) -> Result<D> {
 pub(super) fn site_symmetry<const N: usize, T: TimeReversal, D: Direction<N>>(
     elements: &[PointOp<N, T>],
     direction: D,
-) -> Result<SiteSymmetry<D>> {
+) -> Result<SiteSymmetry<D, PointOp<N, T>>> {
     let direction = checked(direction)?;
     let operations = action::stabiliser(elements, |op| Ok(direction.is_fixed_by(op)))?;
     let identity = crate::math::Matrix::identity();
@@ -272,10 +396,7 @@ pub(super) fn site_symmetry<const N: usize, T: TimeReversal, D: Direction<N>>(
         .iter()
         .all(|&i| elements[i].linear_part() == &identity);
     Ok(SiteSymmetry::linear(
-        direction,
-        elements.len(),
-        operations,
-        is_general,
+        direction, elements, operations, is_general,
     ))
 }
 
@@ -302,7 +423,7 @@ where
     T: TimeReversal,
     D: Direction<N>,
 {
-    fn site_symmetry_of(setting: Setting<K>, direction: D) -> Result<SiteSymmetry<D>> {
+    fn site_symmetry_of(setting: Setting<K>, direction: D) -> Result<SiteSymmetry<D, Self>> {
         site_symmetry(setting.operations(), direction)
     }
 
@@ -335,25 +456,25 @@ pub(crate) mod family {
     /// What the settings of a family answer of a site `X` of the kind `S`, by the operations of
     /// the family: a point group of a lattice direction or a face, a group of every rank of
     /// lattice of a point.
-    pub trait SitesOf<K: CatalogueKey, X: Site, S> {
+    pub trait SitesOf<K: CatalogueKey, X: Site, S>: Sized {
         /// The site symmetry of the site in a setting.
-        fn site_symmetry_of(setting: Setting<K>, x: X) -> Result<SiteSymmetry<X>>;
+        fn site_symmetry_of(setting: Setting<K>, x: X) -> Result<SiteSymmetry<X, Self>>;
 
         /// The orbit of the site in a setting.
         fn orbit_of(setting: Setting<K>, x: X) -> Result<Vec<OrbitEntry<X>>>;
     }
 
     /// What the settings of a family answer of a site `X`: that of its kind ([`SitesOf`]).
-    pub trait Sites<K: CatalogueKey, X: Site> {
+    pub trait Sites<K: CatalogueKey, X: Site>: Sized {
         /// The site symmetry of the site in a setting.
-        fn site_symmetry_of(setting: Setting<K>, x: X) -> Result<SiteSymmetry<X>>;
+        fn site_symmetry_of(setting: Setting<K>, x: X) -> Result<SiteSymmetry<X, Self>>;
 
         /// The orbit of the site in a setting.
         fn orbit_of(setting: Setting<K>, x: X) -> Result<Vec<OrbitEntry<X>>>;
     }
 
     impl<K: CatalogueKey, X: Site + Kind, O: SitesOf<K, X, X::Kind>> Sites<K, X> for O {
-        fn site_symmetry_of(setting: Setting<K>, x: X) -> Result<SiteSymmetry<X>> {
+        fn site_symmetry_of(setting: Setting<K>, x: X) -> Result<SiteSymmetry<X, Self>> {
             O::site_symmetry_of(setting, x)
         }
 
@@ -364,7 +485,7 @@ pub(crate) mod family {
 
     /// What the settings of a family answer of a point in floating point within a tolerance: a
     /// point group, a group with translations, and a magnetic point group.
-    pub trait SitesWith<K: CatalogueKey, const N: usize> {
+    pub trait SitesWith<K: CatalogueKey, const N: usize>: Sized {
         /// The kind of the tolerance.
         type Kind: ToleranceKind;
 
@@ -373,7 +494,7 @@ pub(crate) mod family {
             setting: Setting<K>,
             x: Vector<f64, N>,
             tolerance: Tolerance<Self::Kind>,
-        ) -> Result<SiteSymmetry<Vector<f64, N>>>;
+        ) -> Result<SiteSymmetry<Vector<f64, N>, Self>>;
 
         /// The orbit of the vector in a setting within the tolerance.
         fn orbit_with_of(
@@ -502,7 +623,7 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// component `i64::MIN`; for a point [`Error::NotFinite`] for a coordinate in floating point
     /// that is not finite, and [`Error::OutOfRange`] where a coordinate of the point set onto its
     /// symmetry element lies above `f64::MAX` in magnitude.
-    pub fn site_symmetry<X: Site>(self, x: X) -> Result<SiteSymmetry<X>>
+    pub fn site_symmetry<X: Site>(self, x: X) -> Result<SiteSymmetry<X, K::Operation>>
     where
         K::Operation: family::Sites<K, X>,
     {
@@ -585,7 +706,7 @@ impl<K: CatalogueKey + Operations> Setting<K> {
         self,
         x: Vector<f64, N>,
         tolerance: Tolerance<KindOf<K, N>>,
-    ) -> Result<SiteSymmetry<Vector<f64, N>>>
+    ) -> Result<SiteSymmetry<Vector<f64, N>, K::Operation>>
     where
         K::Operation: family::SitesWith<K, N>,
     {
@@ -773,7 +894,10 @@ impl<const N: usize> PointGroupMap<N> {
     /// # Errors
     ///
     /// [`Error::ZeroVector`] for the zero vector; [`Error::Overflow`] for a component `i64::MIN`.
-    pub fn site_symmetry<D: Direction<N>>(&self, direction: D) -> Result<SiteSymmetry<D>> {
+    pub fn site_symmetry<D: Direction<N>>(
+        &self,
+        direction: D,
+    ) -> Result<SiteSymmetry<D, PointOp<N>>> {
         crate::error::named("PointGroupMap::site_symmetry", || {
             site_symmetry(self.operations(), direction)
         })
