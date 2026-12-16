@@ -5,7 +5,7 @@
 //! `references/itc/vol-d-1.1.4.10-voigt.md`, are evaluated on tensors with the index symmetry of
 //! each quantity and compared with `to_voigt` with the factors of that quantity; `read_voigt` takes
 //! the Voigt array back. The printed forms in Voigt's notation are compared in
-//! `tensor_form_reference.rs` and `tensor_magnetic_reference.rs`.
+//! `tensor_form_reference.rs`, `tensor_magnetic_reference.rs` and `tensor_matrix_reference.rs`.
 
 mod common;
 

@@ -11,17 +11,23 @@
 //!   diagram of the spherical system, for which there is no class, is compared with the two
 //!   isotropic tensors written out by hand. The numbers of independent components alone are
 //!   compared in `tensor_reference.rs`.
+//!
+//! The tensor of second-harmonic generation `d_ijk` is that of A. Yariv, _Quantum Electronics_, 2nd
+//! ed. (1975), Table 16.1 (pp. 410–411), read from `references/yariv/table-16.1.md`: the full form
+//! (cells, links, signs) of every class without a centre of symmetry, in the orientation each
+//! panel names.
 
 mod common;
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use common::forms::has_diagonal_operation;
 use common::keys;
 use common::markdown::{Document, Table};
-use symcrys::crystal_classes::{CrystalClass, UniqueAxis};
+use symcrys::crystal_classes::{CrystalClass, LatticeAxes, UniqueAxis};
 use symcrys::{
-    IntrinsicSymmetry, OrthogonalMatrix, Setting, Tensor, TensorKind, TensorRank, TensorSpec,
-    Voigt, VoigtFactor,
+    CatalogueKey, IntrinsicSymmetry, OrthogonalMatrix, Setting, Tensor, TensorKind, TensorProperty,
+    TensorRank, TensorSpec, Voigt, VoigtFactor,
 };
 
 /// The largest difference of two entries taken as equal, and the smallest entry taken as non-zero.
@@ -43,7 +49,7 @@ fn class_of(printed: &str, cubic: bool) -> CrystalClass {
         "2mm" => "mm2",
         other => other,
     };
-    keys::class(key).unwrap_or_else(|| panic!("ITC Vol. D: not a class: {printed}"))
+    keys::class(key).unwrap_or_else(|| panic!("not a class: {printed}"))
 }
 
 fn classes_of(printed: &str, cubic: bool) -> Vec<CrystalClass> {
@@ -692,4 +698,138 @@ fn the_monoclinic_diagrams_are_the_default_setting() {
             "{g}"
         );
     }
+}
+
+// --- Yariv Table 16.1: the nonlinear optical tensor ----------------------------------------------
+
+struct YarivPanel {
+    panel: String,
+    groups: Vec<CrystalClass>,
+    count: usize,
+    links: Vec<Vec<(String, f64)>>,
+}
+
+fn yariv_panels() -> Vec<YarivPanel> {
+    table(
+        "references/yariv/table-16.1.md",
+        &[
+            "Id", "Panel", "Groups", "Count", "Links", "Evidence", "Note",
+        ],
+    )
+    .rows
+    .into_iter()
+    .map(|r| YarivPanel {
+        groups: classes_of(&r[2], false),
+        count: r[3].parse().unwrap(),
+        links: links(&r[4], 2, "123456", &[('f', 1.0), ('o', -1.0)]),
+        panel: r[1].clone(),
+    })
+    .collect()
+}
+
+/// The setting a panel of Yariv is drawn in: the one with the twofold axis along `x_n` (`2∥xn`) or
+/// the mirror normal to it (`m-perp-xn`) that the panel names, found from the Cartesian
+/// operations; the ITC default setting where the panel names no orientation. A panel marked
+/// "(standard orientation)" is drawn in the default setting. The settings with rhombohedral axes
+/// are left out: their basis is the obverse one of the same hexagonal cell, so that they have the
+/// Cartesian operations of the setting with hexagonal axes and cannot be told from it.
+fn yariv_setting(class: CrystalClass, panel: &str) -> Setting<CrystalClass> {
+    let Some((_, orientation)) = panel.split_once(", ") else {
+        return class.default_setting();
+    };
+    let (element, standard) = match orientation.split_once(" (") {
+        Some((element, rest)) => {
+            assert_eq!(rest, "standard orientation)", "{panel}");
+            (element, true)
+        }
+        None => (orientation, false),
+    };
+    let (sign, axis) = if let Some(axis) = element.strip_prefix("2∥x") {
+        (1.0, axis)
+    } else if let Some(axis) = element.strip_prefix("m-perp-x") {
+        (-1.0, axis)
+    } else {
+        panic!("{panel}: unread orientation");
+    };
+    let n: usize = axis.parse::<usize>().unwrap() - 1;
+    let diagonal: [f64; 3] = std::array::from_fn(|i| if i == n { sign } else { -sign });
+    let found: Vec<Setting<CrystalClass>> = class
+        .settings()
+        .iter()
+        .copied()
+        .filter(|s| s.axes() != Some(LatticeAxes::Rhombohedral))
+        .filter(|&s| has_diagonal_operation(s, diagonal))
+        .collect();
+    assert_eq!(found.len(), 1, "{panel}: the settings of the orientation");
+    if standard {
+        assert_eq!(found[0], class.default_setting(), "{panel}");
+    }
+    found[0]
+}
+
+/// Yariv Table 16.1 (pp. 410–411): the panels cover the 21 classes without a centre of symmetry,
+/// those of 2, m, 3m and −6m2 in two orientations, and the printed number of independent moduli
+/// of each is its number of link groups.
+#[test]
+fn the_nonlinear_optical_panels_cover_the_acentric_classes() {
+    let panels = yariv_panels();
+    assert_eq!(panels.len(), 24);
+    let mut covered: BTreeMap<CrystalClass, usize> = BTreeMap::new();
+    for p in &panels {
+        assert_eq!(p.links.len(), p.count, "{}", p.panel);
+        for &class in &p.groups {
+            *covered.entry(class).or_default() += 1;
+        }
+    }
+    let acentric: BTreeSet<CrystalClass> = CrystalClass::ALL
+        .iter()
+        .copied()
+        .filter(|c| !c.is_centrosymmetric())
+        .collect();
+    assert_eq!(covered.keys().copied().collect::<BTreeSet<_>>(), acentric);
+    let twice: Vec<CrystalClass> = covered
+        .iter()
+        .filter(|&(_, &n)| n == 2)
+        .map(|(&c, _)| c)
+        .collect();
+    assert_eq!(
+        twice,
+        [
+            CrystalClass::_2,
+            CrystalClass::M,
+            CrystalClass::_3M,
+            CrystalClass::Bar6M2
+        ]
+    );
+}
+
+/// Yariv Table 16.1 (pp. 410–411): the tensor `d_ijk` of second-harmonic generation, the tensor of
+/// the piezoelectric property, has the printed moduli, links and signs in the orientation of each
+/// panel, read without a Voigt factor (the cell iμ is the component `d_i(jk)` itself).
+#[test]
+fn the_nonlinear_optical_tensor_has_the_printed_forms() {
+    let spec = TensorProperty::Piezoelectric.spec();
+    let mut checked = 0;
+    for p in yariv_panels() {
+        let want = printed_scheme(&p.links);
+        for &class in &p.groups {
+            let s = yariv_setting(class, &p.panel);
+            let what = format!("{} {class:?} {s:?}", p.panel);
+            let basis = s.tensor_form(spec).basis();
+            assert_eq!(basis.len(), p.count, "{what}: independent moduli");
+            let cells: Vec<(String, Vec<f64>)> = (0..3)
+                .flat_map(|i| (0..6).map(move |a| (i, a)))
+                .map(|(i, a)| {
+                    let [j, k] = PAIR[a];
+                    (
+                        name(i, a),
+                        basis.iter().map(|row| row[9 * i + 3 * j + k]).collect(),
+                    )
+                })
+                .collect();
+            assert_scheme(&scheme_of(&cells), &want, &what);
+            checked += 1;
+        }
+    }
+    assert_eq!(checked, 25);
 }
