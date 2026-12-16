@@ -348,6 +348,21 @@ WyckoffPosition::letter
 WyckoffPosition::multiplicity
 WyckoffPosition::site_symmetry_operations
 WyckoffPosition::site_symmetry_symbol
+[only] symcrys.crystal_classes:CrystalClassSymbol
+[only] symcrys.frieze_groups:FriezeGroupSymbol
+[only] symcrys.line_groups:LineGroupSymbol
+[only] symcrys.line_point_groups:LinePointGroupSymbol
+[only] symcrys.magnetic_point_groups:BlackWhitePointGroupSymbol
+[only] symcrys.magnetic_point_groups:MagneticPointGroup.kind
+[only] symcrys.magnetic_point_groups:MagneticPointGroupSymbol
+[only] symcrys.plane_groups:PlaneGroupSymbol
+[only] symcrys.plane_point_groups:PlanePointGroupSymbol
+[only] symcrys:FloatArray
+[only] symcrys:FloatArrayLike
+[only] symcrys:FractionArray
+[only] symcrys:FractionArrayLike
+[only] symcrys:IntArray
+[only] symcrys:IntArrayLike
 crystal_classes
 crystal_classes::BodyCentredTetragonalCell
 crystal_classes::BravaisLattice

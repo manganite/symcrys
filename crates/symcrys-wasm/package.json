@@ -18,25 +18,29 @@
   "type": "module",
   "exports": {
     ".": {
-      "types": "./js/index.d.ts",
-      "node": "./js/node.js",
-      "default": "./js/index.js"
+      "types": "./dist/index.d.ts",
+      "node": "./dist/node.js",
+      "default": "./dist/index.js"
     },
     "./package.json": "./package.json"
   },
-  "types": "./js/index.d.ts",
+  "types": "./dist/index.d.ts",
   "files": [
-    "js/",
+    "dist/",
     "pkg/symcrys_wasm.js",
     "pkg/symcrys_wasm_bg.wasm"
   ],
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "build": "sh scripts/build.sh",
     "test": "node --test \"tests/*.test.js\"",
     "test:package": "sh scripts/test-package.sh",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tests/tsconfig.json"
   },
   "devDependencies": {
+    "@types/node": "22.20.8",
     "typescript": "6.0.3"
   }
 }

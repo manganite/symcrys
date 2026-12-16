@@ -1,5 +1,5 @@
-# Keeps the actions of the workflows, pinned to commit SHAs, and the Cargo dependencies up to date
-# by pull requests.
+# Keeps the actions of the workflows, pinned to commit SHAs, the Cargo dependencies and the tools
+# of the bindings (npm and the dependency group `dev` of Python) up to date by pull requests.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -15,4 +15,22 @@ updates:
       interval: weekly
     groups:
       cargo:
+        patterns: ['*']
+  - package-ecosystem: npm
+    directory: /crates/symcrys-wasm
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ['*']
+    ignore:
+      # The types of the oldest Node the package supports (`engines` of package.json).
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+  - package-ecosystem: pip
+    directory: /crates/symcrys-py
+    schedule:
+      interval: weekly
+    groups:
+      pip:
         patterns: ['*']

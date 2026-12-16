@@ -366,6 +366,16 @@ WyckoffPosition::letter
 WyckoffPosition::multiplicity
 WyckoffPosition::site_symmetry_operations
 WyckoffPosition::site_symmetry_symbol
+[only] BlackWhitePointGroupSymbol
+[only] CrystalClassSymbol
+[only] Eigensymmetry.fromJSON
+[only] FriezeGroupSymbol
+[only] LineGroupSymbol
+[only] LinePointGroupSymbol
+[only] MagneticPointGroup#kind
+[only] MagneticPointGroupSymbol
+[only] PlaneGroupSymbol
+[only] PlanePointGroupSymbol
 crystal_classes::BodyCentredTetragonalCell
 crystal_classes::BravaisLattice
 crystal_classes::BravaisLattice::ALL
@@ -484,7 +494,6 @@ impl From<magnetic_point_groups::BlackWhitePointGroup> for magnetic_point_groups
 impl From<u16> for Rational
 impl From<u32> for Rational
 impl From<u8> for Rational
-impl Neg for Rational
 impl TryFrom<crystal_classes::CellParameters> for Lattice
 impl TryFrom<i64> for Rational
 impl TryFrom<plane_point_groups::PlaneCellParameters> for Lattice
