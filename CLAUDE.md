@@ -47,6 +47,7 @@ document disagrees on process, this file wins.
 | Open work, ideas, questions; reasons and history of decisions                | GitHub issues and pull requests                                  |
 | Conventions (frames, settings, symbols, tolerances) with their print anchors | `docs/conventions.md`                                            |
 | Differences in computed results from symcrys                                 | `tests/pins/DEVIATIONS.md`                                       |
+| The mapping of the public API to the bindings, with exclusions and reasons   | `crates/MAPPING.md`                                              |
 | The plan of a larger piece of work, its phases and checkpoints               | its epic on GitHub, built on `GUIDE.md` §4                       |
 | The figures of each audit                                                    | the epic of its plan, or the pull request of the release         |
 | The symcrys version of `references/` and `tests/pins/`                       | `tests/pins/SOURCE.md`                                           |
@@ -111,13 +112,14 @@ item and of the epic.
 
 ## Audits
 
-Three audits keep the crate on the systematics of `GUIDE.md` §4: at the checkpoints of a plan,
-before each release (`README.md`, "Releases"), and when the maintainer asks. Each runs as an
-independent read-only agent on `src/` with its brief and reports with file:line evidence and
-figures, which go to the epic of the plan, to the pull request of the release, or, for an audit
-on request, to an issue of its own; the previous audit is the newest of these. A finding is fixed
-in a pull request of its own or recorded in an issue; a candidate that breaks no rule (a fast path
-that `GUIDE.md` §4 allows, a line of the allowlist) is answered in the report with its reason.
+The audits keep the crate on the systematics of `GUIDE.md` §4 and its bindings on their rules: at
+the checkpoints of a plan, before each release (`README.md`, "Releases"), and when the maintainer
+asks. Each runs as an independent read-only agent on `src/` (the fourth on `crates/`) with its brief
+and reports with file:line evidence and figures, which go to the epic of the plan, to the pull
+request of the release, or, for an audit on request, to an issue of its own; the previous audit is
+the newest of these. A finding is fixed in a pull request of its own or recorded in an issue; a
+candidate that breaks no rule (a fast path that `GUIDE.md` §4 allows, a line of the allowlist) is
+answered in the report with its reason.
 
 1. **Dimension and family.** Is every algorithm that is the same mathematics in 1, 2 and 3
    dimensions and in every family written once, generic over N and the lattice, without copies or
@@ -133,6 +135,12 @@ that `GUIDE.md` §4 allows, a line of the allowlist) is answered in the report w
    `tests/pins/DEVIATIONS.md` that are no differences in results. Counted by reading: every string
    literal of the library compared with the symcrys sources and every bound of `tolerances.rs`
    with symcrys's values; a place is a text, a bound, an item of the API or a behaviour.
+4. **Bindings** (`crates/`, once they exist). Does each binding compute nothing, give the whole API
+   of the crate as its mapping says, and read natively in its language as `GUIDE.md` §5, "Bindings",
+   states? Figures: places where a binding computes, items of the crate without a counterpart or an
+   exclusion (from the coverage test of the bindings), departures from the rules of the bindings.
+   Counted by reading the Rust and the Python or TypeScript source of each binding and its stubs or
+   declarations, per binding; a place is a function, a type or a conversion of a binding.
 
 - **The figures are counted by one method**, so that audits compare: the ignored test
   `the_figures_of_an_audit` of `tests/architecture.rs` (`cargo test --test architecture --
@@ -140,7 +148,7 @@ that `GUIDE.md` §4 allows, a line of the allowlist) is answered in the report w
   and lines of the allowlist, the lines of library code, and the candidate lines of a fixed
   dimension outside the allowlist by its patterns. Audit 1 reports these beside the figures of
   the previous audit, then classifies the candidates by reading and adds what the patterns do not
-  see (a tuple of three, products written out, an index other than a literal); audits 2 and 3
+  see (a tuple of three, products written out, an index other than a literal); audits 2, 3 and 4
   count by reading. A figure counted otherwise says how. A change of the patterns counts the
   previous audit again at its commit.
 - **Performance is part of the judgement.** A fast path that `GUIDE.md` §4 allows ("No
@@ -162,6 +170,8 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   family, unless its mathematics belongs to one family or dimension. It gets a test against print or
   an independent derivation calibrated against print, and an entry in `CHANGELOG.md`; the pins of
   symcrys are a regression test, not its oracle.
+- **A change of the public API of the crate** changes each binding in the same pull request: its
+  counterpart, or its exclusion in `crates/MAPPING.md`, with the entry in `CHANGELOG.md`.
 - **Timings.** A change in the code of a call that a case of `benches/timings.rs` times runs that
   case before and after the change (`cargo bench --bench timings -- --case N`, N its place in the
   list of cases from 0), alternating, until each difference is within the scatter of the runs or
@@ -193,9 +203,9 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
 - **Review by an independent agent** on every pull request, before it is merged or reported to the
   maintainer: an agent that does not know the work gets only repository, branch, purpose and the
   item of the plan, and checks the diff first against the systematics of `GUIDE.md` §4 ("Staying on
-  the plan"), then for errors, edge cases, contradictions with `GUIDE.md` and this file, and domain
-  claims against code and sources. Findings are verified, then fixed or answered, and listed in the
-  pull request under "Review".
+  the plan"), and a change of a binding against `GUIDE.md` §5, "Bindings", then for errors, edge
+  cases, contradictions with `GUIDE.md` and this file, and domain claims against code and sources.
+  Findings are verified, then fixed or answered, and listed in the pull request under "Review".
 - **Merging.** A pull request that implements an item of a plan, or that fixes a bug of the crate
   (its code, tests or benchmarks) recorded in an issue or adds the marked test of such a bug, is
   merged by Claude once CI is green on a branch up to date with `main`, the architecture tests pass,
