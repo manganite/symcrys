@@ -42,11 +42,51 @@ Each section below holds one table with four columns:
   - **Folded:** the item is part of another counterpart: a `_with` function of its `fn` (rule O),
     an options type of the keyword arguments it builds, the tolerance type of the number
     parameter `tolerance`.
-  - **Native:** the counterpart is a value of the language (`bool`, `None`).
+  - **Native:** the counterpart is a value or an operation of the language, nothing the package
+    defines (`bool`, `None`; in Python `Fraction` and its operators, the iteration of an enum).
   - **Array:** the counterpart is an array of rule N (`Matrix`, `Vector`).
 
-  A type whose row has one of these marks covers its members, fields and items: they have no rows.
+  A mark applies to both bindings, unless the note names one of them right after it
+  (`**Native:** Python: …`): then to that one only. A binding for which a row is excluded shows
+  `—`, and a binding that shows `—` has the mark Excluded or Folded for it. A type whose row has a
+  mark for both bindings covers its members, fields, items and its `Neg` impl: they have no rows.
   A conversion of such a type has its row.
+
+**The coverage test** holds the crate and the bindings to this file
+([`CLAUDE.md`](../CLAUDE.md), "Making a change"): `tests/api_mapping_audit.rs` reads the public
+API of the crate from the JSON output of rustdoc and checks that every item that gets a row has
+exactly one and that every row names an item; a test of each binding
+(`crates/symcrys-py/tests/test_mapping.py`, `crates/symcrys-wasm/tests/mapping.test.js`) checks
+that every row it is to bind has its counterpart in the installed package. A row is to be bound in
+a binding unless its mark, or that of the type it is a member of, applies to that binding. The rows
+not yet bound are listed, by their path in the column **Rust**, one per line and sorted, in
+`tests/missing.txt` of each binding, and the test requires the list to be exactly these rows:
+binding an item removes its line.
+
+**Reading a counterpart.** The test of a binding reads the counterpart from the beginning of the
+cell, inside the backticks; the rest of the cell (arguments, types, overloads after `;`) is not
+read. The forms, in this order:
+
+- `module symcrys.x` (Python): that module. `namespace x` (TypeScript): an exported value. The
+  cell `symcrys` (TypeScript): the package itself, which exports the items of a module flat.
+- `class X`, and in Python a type alias `X = …`: a name the package exports, in Python from the
+  module of the row's item (that of the nearest module in its path, `symcrys` at the root of the
+  crate). `type X` and `interface X` (TypeScript): a type the declarations export.
+- `kind: 'V'` and `{ kind: 'V'; … }` (TypeScript): a variant, which the property `kind` of the
+  type of the parent row admits.
+- `x.y, x.z: T`: several names, each read by these forms.
+- `X.y` (`X.y(…)`, `X.y: …`): the member `y` of the exported class, namespace or module `X`.
+- `X(…)` (Python, `X` capitalised) and `new X(…)` (TypeScript): a constructor, the class `X`.
+- `y(…)`, `y: T`, `static y…`, `readonly y…`: the member `y` of the counterpart of the parent row:
+  the row of the type the item belongs to (its path without the last segment; for a conversion
+  `impl From<A> for B`, the row of `B`). Where the parent is a module, `y` is a name the module
+  exports; where its counterpart is a union of types (a sealed trait), each of them has `y`.
+
+A name `X` of a class, alias or module that a row of this file names is looked up in the module of
+that row. A member in Python is an attribute of the class (a method, a property, a slot, a
+constant) or a field the class annotates. In TypeScript, what exists only as a type (an interface,
+a type alias, a property of instances) is checked in the declarations, everything else also in
+the exports at run time. A cell that these forms do not read fails the test of its binding.
 
 The families are abbreviated in the notes: CC crystal classes, MPG magnetic point groups, PPG plane
 point groups, PG plane groups, FG frieze groups, LPG point groups of the line, LG line groups.
@@ -244,7 +284,7 @@ to them.
 
 | Rust | Python | TypeScript | Note |
 | --- | --- | --- | --- |
-| `Rational` | `fractions.Fraction` | `class Rational` | Python: the native `Fraction` (lowest terms, positive denominator, as the crate's), its members `Fraction`'s own as their rows name them; an input `Fraction` whose numerator or denominator has a magnitude of 2⁶³ or more is `OverflowError` (rule N). TypeScript: an immutable value class with the members of its rows; arithmetic is not carried over (decision 7). Traits: Display, FromStr, Eq, Hash, Ord, Default, Neg. |
+| `Rational` | `fractions.Fraction` | `class Rational` | **Native:** Python: the native `Fraction` (lowest terms, positive denominator, as the crate's), its members `Fraction`'s own as their rows name them; an input `Fraction` whose numerator or denominator has a magnitude of 2⁶³ or more is `OverflowError` (rule N). TypeScript: an immutable value class with the members of its rows; arithmetic is not carried over (decision 7). Traits: Display, FromStr, Eq, Hash, Ord, Default, Neg. |
 | `Rational::ZERO` | `Fraction(0)` | `static readonly ZERO: Rational` |  |
 | `Rational::ONE` | `Fraction(1)` | `static readonly ONE: Rational` |  |
 | `Rational::new` | `Fraction(num, den)` | `new Rational(num: number, den: number)` | The crate reduces. TypeScript: a non-integer `number` or `NaN` is a `TypeError` (rule N). |
@@ -265,14 +305,14 @@ to them.
 | `Rational::checked_mul` | `x * y` | — | **Excluded:** TypeScript: arithmetic (decision 7). |
 | `Rational::checked_div` | `x / y` | — | **Excluded:** TypeScript: arithmetic (decision 7). |
 | `Rational::to_f64` | `float(x)` | `toNumber(): number` | Python's own conversion rounds correctly as the crate's. |
-| `impl Neg for Rational` | `-x` | `negate(): Rational` | Rule T; Python's own negation of `Fraction`. |
-| `impl From<i8> for Rational` | `Fraction(n: int)` | `Rational.integer(n)` | As `Rational::integer`: the integer as a rational; no second name (rule C). |
-| `impl From<i16> for Rational` | `Fraction(n: int)` | `Rational.integer(n)` | As `Rational::integer`: the integer as a rational; no second name (rule C). |
-| `impl From<i32> for Rational` | `Fraction(n: int)` | `Rational.integer(n)` | As `Rational::integer`: the integer as a rational; no second name (rule C). |
-| `impl From<u8> for Rational` | `Fraction(n: int)` | `Rational.integer(n)` | As `Rational::integer`: the integer as a rational; no second name (rule C). |
-| `impl From<u16> for Rational` | `Fraction(n: int)` | `Rational.integer(n)` | As `Rational::integer`: the integer as a rational; no second name (rule C). |
-| `impl From<u32> for Rational` | `Fraction(n: int)` | `Rational.integer(n)` | As `Rational::integer`: the integer as a rational; no second name (rule C). |
-| `impl TryFrom<i64> for Rational` | `Fraction(n: int)` | `Rational.integer(n)` | The same conversion as `Rational::integer`; no second name in TypeScript (rule C). |
+| `impl Neg for Rational` | `-x` | `negate(): Rational` | **Native:** Python: the negation of `Fraction`. Rule T. |
+| `impl From<i8> for Rational` | `Fraction(n: int)` | `Rational.integer(n)` | **Native:** Python: the constructor of `Fraction`. As `Rational::integer`: the integer as a rational; no second name (rule C). |
+| `impl From<i16> for Rational` | `Fraction(n: int)` | `Rational.integer(n)` | **Native:** Python: the constructor of `Fraction`. As `Rational::integer`: the integer as a rational; no second name (rule C). |
+| `impl From<i32> for Rational` | `Fraction(n: int)` | `Rational.integer(n)` | **Native:** Python: the constructor of `Fraction`. As `Rational::integer`: the integer as a rational; no second name (rule C). |
+| `impl From<u8> for Rational` | `Fraction(n: int)` | `Rational.integer(n)` | **Native:** Python: the constructor of `Fraction`. As `Rational::integer`: the integer as a rational; no second name (rule C). |
+| `impl From<u16> for Rational` | `Fraction(n: int)` | `Rational.integer(n)` | **Native:** Python: the constructor of `Fraction`. As `Rational::integer`: the integer as a rational; no second name (rule C). |
+| `impl From<u32> for Rational` | `Fraction(n: int)` | `Rational.integer(n)` | **Native:** Python: the constructor of `Fraction`. As `Rational::integer`: the integer as a rational; no second name (rule C). |
+| `impl TryFrom<i64> for Rational` | `Fraction(n: int)` | `Rational.integer(n)` | **Native:** Python: the constructor of `Fraction`. The same conversion as `Rational::integer`; no second name in TypeScript (rule C). |
 | `Matrix` | `IntArray \| FloatArray \| FractionArray (2-D)` | `number[][] \| Rational[][]` | **Array:** a matrix is an array (rule N); its arithmetic is NumPy's or the caller's. |
 | `impl From<[[T; N]; N]> for Matrix` | `IntArrayLike \| FloatArrayLike \| FractionArrayLike` | `number[][] \| Rational[][]` | **Array:** an array-like of the shape is accepted where the crate takes a matrix (rule N). |
 | `impl From<Matrix> for [[T; N]; N]` | `IntArray \| FloatArray \| FractionArray` | `number[][] \| Rational[][]` | **Array:** a matrix of a result is an array (rule N). |
@@ -304,8 +344,8 @@ to them.
 | `tolerances::SYMMETRY_ELEMENTS` | `tolerances.SYMMETRY_ELEMENTS` | `tolerances.SYMMETRY_ELEMENTS` |  |
 | `Tolerance` | `float` | `number` | **Folded:** a number parameter `tolerance` (rule O), validated by the crate. |
 | `impl TryFrom<f64> for Tolerance` | `tolerance: float` | `tolerance: number` | **Folded:** into the number parameter `tolerance`, which the crate validates (rule O). |
-| `ToleranceKind` | `tolerances.<KIND>_TOLERANCE_BOUND` | `tolerances.<KIND>_TOLERANCE_BOUND` | A sealed trait: the kinds are no types of a binding (their rows); the bound of each kind is a constant of `tolerances` (decision 13). |
-| `ToleranceKind::BOUND` | `OPERATIONS_TOLERANCE_BOUND, DIRECTIONS_TOLERANCE_BOUND, POINTS_TOLERANCE_BOUND, METRIC_TOLERANCE_BOUND, INDEX_SYMMETRY_TOLERANCE_BOUND: float` | `OPERATIONS_TOLERANCE_BOUND, DIRECTIONS_TOLERANCE_BOUND, POINTS_TOLERANCE_BOUND, METRIC_TOLERANCE_BOUND, INDEX_SYMMETRY_TOLERANCE_BOUND: number` | Constants of `tolerances`, one per kind of tolerance (decision 13). |
+| `ToleranceKind` | `module symcrys.tolerances` | `namespace tolerances` | A sealed trait: the kinds are no types of a binding (their rows); its counterpart is the module that holds the bound of each kind as a constant (decision 13). |
+| `ToleranceKind::BOUND` | `tolerances.OPERATIONS_TOLERANCE_BOUND, tolerances.DIRECTIONS_TOLERANCE_BOUND, tolerances.POINTS_TOLERANCE_BOUND, tolerances.METRIC_TOLERANCE_BOUND, tolerances.INDEX_SYMMETRY_TOLERANCE_BOUND: float` | `tolerances.OPERATIONS_TOLERANCE_BOUND, tolerances.DIRECTIONS_TOLERANCE_BOUND, tolerances.POINTS_TOLERANCE_BOUND, tolerances.METRIC_TOLERANCE_BOUND, tolerances.INDEX_SYMMETRY_TOLERANCE_BOUND: number` | Constants of `tolerances`, one per kind of tolerance (decision 13). |
 | `ToleranceKind::NAME` | — | — | **Excluded:** the name of a kind of tolerance, which the error carries (`InvalidToleranceError.kind`). |
 | `Operations` | — | — | **Excluded:** the kind of a tolerance is given by the parameter that takes it. |
 | `Directions` | — | — | **Excluded:** the kind of a tolerance is given by the parameter that takes it. |
@@ -347,7 +387,7 @@ the note of each row names the families, found by compiling every method for eve
 | Rust | Python | TypeScript | Note |
 | --- | --- | --- | --- |
 | `CatalogueKey` | `CatalogueKey = CrystalClass \| MagneticPointGroup \| …` | `type CatalogueKey = CrystalClass \| MagneticPointGroup \| …` | A union type alias of the key types in the stubs and declarations (rule T); its items are members of each key type. |
-| `CatalogueKey::ALL` | `list(K)` | `static readonly ALL: K[]` | Python: the iteration of the enum, in the order of the family. |
+| `CatalogueKey::ALL` | `list(K)` | `static readonly ALL: K[]` | **Native:** Python: the iteration of the enum, in the order of the family. |
 | `CatalogueKey::ordinal` | `ordinal() -> int` | `ordinal(): number` | A method of each key type. |
 | `PointGroupKey` | `PointGroupKey = CrystalClass \| MagneticPointGroup \| PlanePointGroup \| LinePointGroup` | `type PointGroupKey = CrystalClass \| MagneticPointGroup \| PlanePointGroup \| LinePointGroup` | A union type alias (rule T). |
 | `AffineGroupKey` | `AffineGroupKey = PlaneGroup \| FriezeGroup \| LineGroup` | `type AffineGroupKey = PlaneGroup \| FriezeGroup \| LineGroup` | A union type alias (rule T). |
@@ -420,7 +460,7 @@ the note of each row names the families, found by compiling every method for eve
 | Rust | Python | TypeScript | Note |
 | --- | --- | --- | --- |
 | `Site` | `Site = Uvw \| Hkl \| Point` | `type Site = Uvw \| Hkl \| Point` | A sealed trait of the argument types of `site_symmetry` and `orbit`: a union type alias (rule S). |
-| `Site::Translation` | `IntArray` | `number[]` | The lattice translation of an entry of `SiteSymmetry::translations`, `Vector<i64, N>` for every kind of site. |
+| `Site::Translation` | `IntArray` | `number[]` | **Array:** the lattice translation of an entry of `SiteSymmetry::translations`, `Vector<i64, N>` for every kind of site. |
 | `Direction` | `Direction = Uvw \| Hkl` | `type Direction = Uvw \| Hkl` | A union type alias (rule S). |
 | `Point` | `Point = FractionArrayLike \| FloatArrayLike` | `type Point = Rational[] \| number[]` | A union type alias of the input of a point (rule S): exact or floating point by the type of the entries (rule N). It names points only; other exact-or-floating input has overloads. |
 | `SiteSymmetry` | `class SiteSymmetry(Generic[X, O])` | `class SiteSymmetry<X extends Site, O>` | A result value with fields and a method (rule R); `X` the result type of the site: `Uvw`, `Hkl`, `FractionArray`, `FloatArray`; `O` the operation of the group asked: `PointOp` (`PointOp[bool]` of a magnetic point group), `AffineOp`, `CartesianOp`. Traits: Eq. |
@@ -685,26 +725,22 @@ the note of each row names the families, found by compiling every method for eve
 | `impl From<TensorSpec> for MagneticTensorSpec` | `MagneticTensorSpec(spec: TensorSpec)` | `static from(spec: TensorSpec): MagneticTensorSpec` | Rule C: the time-even specification. |
 | `TensorKind` | `class TensorKind(enum.Enum)` | `type TensorKind = 'Polar' \| 'Axial'` | Rule E. Traits: Display, FromStr, Eq, Hash. |
 | `TensorRank` | `class TensorRank(enum.Enum)` | `type TensorRank = 'Zero' \| 'One' \| 'Two' \| 'Three' \| 'Four'` | Rule E. Traits: Eq, Hash, Ord. |
-| `TensorRank::ALL` | `list(TensorRank)` | `TensorRank.ALL: TensorRank[]` | Python: the iteration of the enum, defined in the order of `ALL`. |
+| `TensorRank::ALL` | `list(TensorRank)` | `TensorRank.ALL: TensorRank[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `TensorRank::number` | `number() -> int` | `TensorRank.number(x: TensorRank): number` | TypeScript: a function of the namespace of the union (rule E). |
 | `TensorRank::new` | `TensorRank(indices: int)` | `TensorRank.from(indices: number): TensorRank` | Python: the enum made from the number of indices (`_missing_`). TypeScript: a union has no constructor; the namespace function `from`, as for the conversions of rule C. |
 | `IntrinsicSymmetry` | `class IntrinsicSymmetry(enum.Enum)` | `type IntrinsicSymmetry = 'General' \| 'SymmetricFirstPair' \| 'SymmetricLastPair' \| 'TotallySymmetric' \| 'Antisymmetric' \| 'SymmetricPairs' \| 'SymmetricPairsExchangeable'` | Rule E. Traits: Display, FromStr, Eq, Hash. |
-| `IntrinsicSymmetry::ALL` | `list(IntrinsicSymmetry)` | `IntrinsicSymmetry.ALL: IntrinsicSymmetry[]` | Python: the iteration of the enum, defined in the order of `ALL`. |
+| `IntrinsicSymmetry::ALL` | `list(IntrinsicSymmetry)` | `IntrinsicSymmetry.ALL: IntrinsicSymmetry[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `IntrinsicSymmetry::applies_at` | `applies_at(rank: TensorRank) -> bool` | `IntrinsicSymmetry.appliesAt(x: IntrinsicSymmetry, rank: TensorRank): boolean` | TypeScript: a function of the namespace of the union (rule E). |
 | `TimeParity` | `class TimeParity(enum.Enum)` | `type TimeParity = 'Even' \| 'Odd'` | Rule E. Traits: Display, FromStr, Eq, Hash. |
 | `TensorProperty` | `class TensorProperty(enum.Enum)` | `type TensorProperty = 'Pyroelectric' \| 'Ferroaxial' \| 'Gyrotropic' \| 'Piezoelectric'` | Rule E. Traits: Display, FromStr, Eq, Hash. |
-| `TensorProperty::ALL` | `list(TensorProperty)` | `TensorProperty.ALL: TensorProperty[]` | Python: the iteration of the enum, defined in the order of `ALL`. |
+| `TensorProperty::ALL` | `list(TensorProperty)` | `TensorProperty.ALL: TensorProperty[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `TensorProperty::spec` | `spec() -> TensorSpec` | `TensorProperty.spec(x: TensorProperty): TensorSpec` | TypeScript: a function of the namespace of the union (rule E). |
 | `MagneticTensorProperty` | `class MagneticTensorProperty(enum.Enum)` | `type MagneticTensorProperty = 'Pyroelectric' \| 'Ferroaxial' \| 'Gyrotropic' \| 'Piezoelectric' \| 'Ferrotoroidic' \| 'Ferromagnetic' \| 'Magnetoelectric' \| 'Piezomagnetic'` | Rule E. Traits: Display, FromStr, Eq, Hash. |
-| `MagneticTensorProperty::ALL` | `list(MagneticTensorProperty)` | `MagneticTensorProperty.ALL: MagneticTensorProperty[]` | Python: the iteration of the enum, defined in the order of `ALL`. |
+| `MagneticTensorProperty::ALL` | `list(MagneticTensorProperty)` | `MagneticTensorProperty.ALL: MagneticTensorProperty[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `MagneticTensorProperty::voigt_factors` | `voigt_factors() -> list[VoigtFactor] \| None` | `MagneticTensorProperty.voigtFactors(x: MagneticTensorProperty): VoigtFactor[] \| undefined` | TypeScript: a function of the namespace of the union (rule E). |
 | `MagneticTensorProperty::spec` | `spec() -> MagneticTensorSpec` | `MagneticTensorProperty.spec(x: MagneticTensorProperty): MagneticTensorSpec` | TypeScript: a function of the namespace of the union (rule E). |
 | `impl From<TensorProperty> for MagneticTensorProperty` | `MagneticTensorProperty(property: TensorProperty)` | — | **Excluded:** TypeScript: the union of `TensorProperty` is part of that of `MagneticTensorProperty`, so that no conversion is needed. |
-| `Voigt` | `FloatArray` | `number[] \| number[][]` | A data enum whose variants are told apart by their shape (decision 9). Traits: PartialEq. |
-| `Voigt::Vector` | `FloatArray of shape (6,)` | `number[] of shape (6,)` | A variant, told by its shape (decision 9). |
-| `Voigt::ThreeBySix` | `FloatArray of shape (3, 6)` | `number[][] of shape (3, 6)` | A variant, told by its shape (decision 9). |
-| `Voigt::SixByThree` | `FloatArray of shape (6, 3)` | `number[][] of shape (6, 3)` | A variant, told by its shape (decision 9). |
-| `Voigt::SixBySix` | `FloatArray of shape (6, 6)` | `number[][] of shape (6, 6)` | A variant, told by its shape (decision 9). |
+| `Voigt` | `FloatArray` | `number[] \| number[][]` | **Array:** an array of rule N, a data enum whose variants are told apart by their shape (decision 9): `Vector` (6,), `ThreeBySix` (3, 6), `SixByThree` (6, 3), `SixBySix` (6, 6). Traits: PartialEq. |
 | `VoigtFactor` | `class VoigtFactor(enum.Enum)` | `type VoigtFactor = 'One' \| 'Two'` | Rule E. Traits: Eq, Hash. |
 | `VoigtFactor::factor` | `factor() -> float` | `VoigtFactor.factor(x: VoigtFactor): number` | TypeScript: a function of the namespace of the union (rule E). |
 
@@ -716,7 +752,7 @@ the note of each row names the families, found by compiling every method for eve
 | `crystal_classes::AxesChoice` | — | — | **Excluded:** the choices of a `SettingQuery` of CC and MPG, which are keywords (options) of `setting_with`; no member is public. |
 | `crystal_classes::BodyCentredTetragonalCell` | `class BodyCentredTetragonalCell(enum.Enum)` | `type BodyCentredTetragonalCell = 'Conventional' \| 'F1' \| 'F2' \| 'Primitive'` | Rule E. Traits: Eq, Hash, Default. |
 | `crystal_classes::BravaisLattice` | `class BravaisLattice(enum.Enum)` | `type BravaisLattice = 'AP' \| 'MP' \| 'MS' \| …` | Rule E. Traits: Display, FromStr, Eq, Hash. |
-| `crystal_classes::BravaisLattice::ALL` | `list(BravaisLattice)` | `BravaisLattice.ALL: BravaisLattice[]` | Python: the iteration of the enum, defined in the order of `ALL`. |
+| `crystal_classes::BravaisLattice::ALL` | `list(BravaisLattice)` | `BravaisLattice.ALL: BravaisLattice[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `crystal_classes::BravaisLattice::symbol` | `symbol() -> str` | `BravaisLattice.symbol(x: BravaisLattice): string` | TypeScript: a function of the namespace of the union (rule E). |
 | `crystal_classes::BravaisLattice::conventional_cell` | `conventional_cell() -> LatticeCell` | `BravaisLattice.conventionalCell(x: BravaisLattice): LatticeCell` | TypeScript: a function of the namespace of the union (rule E). |
 | `crystal_classes::CellAngles` | `class CellAngles` | `class CellAngles` | Fields and a method. Traits: PartialEq. |
@@ -758,7 +794,7 @@ the note of each row names the families, found by compiling every method for eve
 | `crystal_classes::CrystalClass::laue_class` | `laue_class() -> CrystalClass` | `laueClass(): CrystalClass` |  |
 | `crystal_classes::CrystalFamily` | `class CrystalFamily(enum.Enum)` | `type CrystalFamily = 'Triclinic' \| 'Monoclinic' \| 'Orthorhombic' \| 'Tetragonal' \| 'Hexagonal' \| 'Cubic'` | Rule E. Traits: Eq, Hash, Ord. |
 | `crystal_classes::CrystalFormType` | `class CrystalFormType(enum.Enum)` | `type CrystalFormType = 'Pedion' \| 'Pinacoid' \| 'Sphenoid' \| …` | Rule E. Traits: Display, FromStr, Eq, Hash, Ord. |
-| `crystal_classes::CrystalFormType::ALL` | `list(CrystalFormType)` | `CrystalFormType.ALL: CrystalFormType[]` | Python: the iteration of the enum, defined in the order of `ALL`. |
+| `crystal_classes::CrystalFormType::ALL` | `list(CrystalFormType)` | `CrystalFormType.ALL: CrystalFormType[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `crystal_classes::CrystalFormType::names` | `names() -> list[str]` | `CrystalFormType.names(x: CrystalFormType): string[]` | TypeScript: a function of the namespace of the union (rule E). |
 | `crystal_classes::CrystalFormType::faces` | `faces() -> int` | `CrystalFormType.faces(x: CrystalFormType): number` | TypeScript: a function of the namespace of the union (rule E). |
 | `crystal_classes::CrystalFormType::eigensymmetry` | `eigensymmetry() -> Eigensymmetry` | `CrystalFormType.eigensymmetry(x: CrystalFormType): Eigensymmetry` | TypeScript: a function of the namespace of the union (rule E). |
@@ -792,14 +828,14 @@ the note of each row names the families, found by compiling every method for eve
 | `crystal_classes::LatticeCell::CI` | `LatticeCell.CI(centred_cubic_cell: CentredCubicCell)` | `{ kind: 'CI'; centredCubicCell: CentredCubicCell }` | A variant (rule D). |
 | `crystal_classes::LatticeCell::CF` | `LatticeCell.CF(centred_cubic_cell: CentredCubicCell)` | `{ kind: 'CF'; centredCubicCell: CentredCubicCell }` | A variant (rule D). |
 | `crystal_classes::LatticeSystem` | `class LatticeSystem(enum.Enum)` | `type LatticeSystem = 'Triclinic' \| 'Monoclinic' \| 'Orthorhombic' \| 'Tetragonal' \| 'Hexagonal' \| 'Rhombohedral' \| 'Cubic'` | Rule E. Traits: Eq, Hash, Ord. |
-| `crystal_classes::LatticeSystem::ALL` | `list(LatticeSystem)` | `LatticeSystem.ALL: LatticeSystem[]` | Python: the iteration of the enum, defined in the order of `ALL`. |
+| `crystal_classes::LatticeSystem::ALL` | `list(LatticeSystem)` | `LatticeSystem.ALL: LatticeSystem[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `crystal_classes::LatticeSystem::bravais_lattices` | `bravais_lattices() -> list[BravaisLattice]` | `LatticeSystem.bravaisLattices(x: LatticeSystem): BravaisLattice[]` | TypeScript: a function of the namespace of the union (rule E). |
 | `crystal_classes::LatticeSystem::holohedry` | `holohedry() -> CrystalClass` | `LatticeSystem.holohedry(x: LatticeSystem): CrystalClass` | TypeScript: a function of the namespace of the union (rule E). |
 | `crystal_classes::MonoclinicCell` | `class MonoclinicCell` | `interface MonoclinicCell` | Fields only. Traits: Eq, Hash, Default. |
 | `crystal_classes::MonoclinicCell::unique_axis` | `unique_axis: UniqueAxis` | `readonly uniqueAxis: UniqueAxis` |  |
 | `crystal_classes::MonoclinicCell::cell_choice` | `cell_choice: CellChoice` | `readonly cellChoice: CellChoice` |  |
 | `crystal_classes::OrthorhombicSetting` | `class OrthorhombicSetting(enum.Enum)` | `type OrthorhombicSetting = 'Abc' \| 'BaMinusC' \| 'Cab' \| 'MinusCba' \| 'Bca' \| 'AMinusCb'` | Rule E. Traits: Display, FromStr, Eq, Hash, Default. |
-| `crystal_classes::OrthorhombicSetting::ALL` | `list(OrthorhombicSetting)` | `OrthorhombicSetting.ALL: OrthorhombicSetting[]` | Python: the iteration of the enum, defined in the order of `ALL`. |
+| `crystal_classes::OrthorhombicSetting::ALL` | `list(OrthorhombicSetting)` | `OrthorhombicSetting.ALL: OrthorhombicSetting[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `crystal_classes::OrthorhombicSetting::basis` | `basis() -> IntArray` | `OrthorhombicSetting.basis(x: OrthorhombicSetting): number[][]` | TypeScript: a function of the namespace of the union (rule E). |
 | `crystal_classes::OrthorhombicSetting::symbol` | `symbol() -> str` | `OrthorhombicSetting.symbol(x: OrthorhombicSetting): string` | TypeScript: a function of the namespace of the union (rule E). |
 | `crystal_classes::PrimitiveTetragonalCell` | `class PrimitiveTetragonalCell(enum.Enum)` | `type PrimitiveTetragonalCell = 'Conventional' \| 'C1' \| 'C2'` | Rule E. Traits: Eq, Hash, Default. |
@@ -853,7 +889,7 @@ the note of each row names the families, found by compiling every method for eve
 | --- | --- | --- | --- |
 | `plane_point_groups` | `module symcrys.plane_point_groups` | `symcrys` | The family module; TypeScript exports it flat from `symcrys` (decision 1). |
 | `plane_point_groups::PlaneBravaisLattice` | `class PlaneBravaisLattice(enum.Enum)` | `type PlaneBravaisLattice = 'Mp' \| 'Op' \| 'Oc' \| 'Tp' \| 'Hp'` | Rule E. Traits: Display, FromStr, Eq, Hash. |
-| `plane_point_groups::PlaneBravaisLattice::ALL` | `list(PlaneBravaisLattice)` | `PlaneBravaisLattice.ALL: PlaneBravaisLattice[]` | Python: the iteration of the enum, defined in the order of `ALL`. |
+| `plane_point_groups::PlaneBravaisLattice::ALL` | `list(PlaneBravaisLattice)` | `PlaneBravaisLattice.ALL: PlaneBravaisLattice[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `plane_point_groups::PlaneBravaisLattice::symbol` | `symbol() -> str` | `PlaneBravaisLattice.symbol(x: PlaneBravaisLattice): string` | TypeScript: a function of the namespace of the union (rule E). |
 | `plane_point_groups::PlaneBravaisLattice::is_centred` | `is_centred() -> bool` | `PlaneBravaisLattice.isCentred(x: PlaneBravaisLattice): boolean` | TypeScript: a function of the namespace of the union (rule E). |
 | `plane_point_groups::PlaneCellParameters` | `class PlaneCellParameters` | `class PlaneCellParameters` | Fields and a method. Traits: PartialEq. |
@@ -862,7 +898,7 @@ the note of each row names the families, found by compiling every method for eve
 | `plane_point_groups::PlaneCellParameters::gamma` | `gamma: float` | `readonly gamma: number` |  |
 | `plane_point_groups::PlaneCellParameters::lattice` | `lattice() -> Lattice` | `lattice(): Lattice` |  |
 | `plane_point_groups::PlaneCrystalFormType` | `class PlaneCrystalFormType(enum.Enum)` | `type PlaneCrystalFormType = 'SingleEdge' \| 'PairOfParallelEdges' \| 'PairOfEdges' \| …` | Rule E. Traits: Display, FromStr, Eq, Hash, Ord. |
-| `plane_point_groups::PlaneCrystalFormType::ALL` | `list(PlaneCrystalFormType)` | `PlaneCrystalFormType.ALL: PlaneCrystalFormType[]` | Python: the iteration of the enum, defined in the order of `ALL`. |
+| `plane_point_groups::PlaneCrystalFormType::ALL` | `list(PlaneCrystalFormType)` | `PlaneCrystalFormType.ALL: PlaneCrystalFormType[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `plane_point_groups::PlaneCrystalFormType::names` | `names() -> list[str]` | `PlaneCrystalFormType.names(x: PlaneCrystalFormType): string[]` | TypeScript: a function of the namespace of the union (rule E). |
 | `plane_point_groups::PlaneCrystalFormType::edges` | `edges() -> int` | `PlaneCrystalFormType.edges(x: PlaneCrystalFormType): number` | TypeScript: a function of the namespace of the union (rule E). |
 | `plane_point_groups::PlaneCrystalFormType::eigensymmetry` | `eigensymmetry() -> PlanePointGroup` | `PlaneCrystalFormType.eigensymmetry(x: PlaneCrystalFormType): PlanePointGroup` | TypeScript: a function of the namespace of the union (rule E). |
@@ -915,7 +951,7 @@ the note of each row names the families, found by compiling every method for eve
 | --- | --- | --- | --- |
 | `line_point_groups` | `module symcrys.line_point_groups` | `symcrys` | The family module; TypeScript exports it flat from `symcrys` (decision 1). |
 | `line_point_groups::LineCrystalFormType` | `class LineCrystalFormType(enum.Enum)` | `type LineCrystalFormType = 'Pedion' \| 'Pinacoid'` | Rule E. Traits: Display, FromStr, Eq, Hash, Ord. |
-| `line_point_groups::LineCrystalFormType::ALL` | `list(LineCrystalFormType)` | `LineCrystalFormType.ALL: LineCrystalFormType[]` | Python: the iteration of the enum, defined in the order of `ALL`. |
+| `line_point_groups::LineCrystalFormType::ALL` | `list(LineCrystalFormType)` | `LineCrystalFormType.ALL: LineCrystalFormType[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `line_point_groups::LineCrystalFormType::names` | `names() -> list[str]` | `LineCrystalFormType.names(x: LineCrystalFormType): string[]` | TypeScript: a function of the namespace of the union (rule E). |
 | `line_point_groups::LineCrystalFormType::faces` | `faces() -> int` | `LineCrystalFormType.faces(x: LineCrystalFormType): number` | TypeScript: a function of the namespace of the union (rule E). |
 | `line_point_groups::LineCrystalFormType::eigensymmetry` | `eigensymmetry() -> LinePointGroup` | `LineCrystalFormType.eigensymmetry(x: LineCrystalFormType): LinePointGroup` | TypeScript: a function of the namespace of the union (rule E). |
