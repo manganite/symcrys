@@ -1,7 +1,10 @@
-# The bindings join the workspace as members under `crates/` (GUIDE.md §1).
+# The bindings are members under `crates/` (GUIDE.md §1), of the one version of
+# `[workspace.package]` (GUIDE.md §8).
 [workspace]
+members = ["crates/symcrys-py", "crates/symcrys-wasm"]
 
 [workspace.package]
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT"
@@ -25,7 +28,7 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [package]
 name = "symcrys"
-version = "0.1.0"
+version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 authors = ["Thomas Lottermoser <6277652+manganite@users.noreply.github.com>"]

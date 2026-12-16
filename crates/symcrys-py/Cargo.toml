@@ -1,0 +1,24 @@
+[package]
+name = "symcrys-py"
+description = "The native module `symcrys._native` of the Python package `symcrys`."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# Published as the Python package `symcrys` (`pyproject.toml`), not to crates.io.
+publish = false
+
+[lib]
+name = "symcrys_py"
+crate-type = ["cdylib"]
+# Tested in its language, through the installed package (`tests/`; GUIDE.md §5, "Bindings").
+test = false
+doctest = false
+
+[dependencies]
+# The stable ABI of Python 3.10 and later: one wheel per platform.
+pyo3 = { version = "0.30.1", features = ["abi3-py310"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,9 @@
+// The entry for Node: it reads the WebAssembly module from the file next to the generated glue
+// and initialises it synchronously.
+
+import { readFileSync } from 'node:fs';
+import { initSync } from '../pkg/symcrys_wasm.js';
+
+initSync({ module: readFileSync(new URL('../pkg/symcrys_wasm_bg.wasm', import.meta.url)) });
+
+export * from './symcrys.js';

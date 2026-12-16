@@ -1,0 +1,36 @@
+[build-system]
+requires = ["maturin>=1.9.4,<2"]
+build-backend = "maturin"
+
+[project]
+name = "symcrys"
+description = "Crystallographic symmetry following the International Tables: point groups (crystallographic and magnetic), line, frieze and plane groups, Wyckoff positions, crystal forms and property tensors."
+requires-python = ">=3.10"
+license = "MIT"
+keywords = ["crystallography", "symmetry", "point-groups", "magnetic", "tensors"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Rust",
+  "Topic :: Scientific/Engineering :: Physics",
+  "Typing :: Typed",
+]
+# The version of the crate (`[workspace.package]` of `Cargo.toml`), read by maturin.
+dynamic = ["version"]
+
+[project.urls]
+Repository = "https://github.com/manganite/symcrys_rust"
+
+# The tools that build and check the package (`README.md`, "Development"), at exact versions.
+[dependency-groups]
+dev = ["maturin==1.16.0", "mypy==2.5.0", "pytest==9.2.0"]
+
+[tool.maturin]
+# A mixed project: the package `python/symcrys` over the native module `symcrys._native`.
+python-source = "python"
+module-name = "symcrys._native"
+
+[tool.mypy]
+strict = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
