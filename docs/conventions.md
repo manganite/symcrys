@@ -580,7 +580,8 @@ basis it is given in, the order of its faces and the convention data) its catalo
   translations their linear parts (W, w + t) ↦ W (ITA § 1.3.3.1, p. 28), its change one of basis,
   (P, 0). The point group acts about the point, which the site symmetry gives, not about an origin
   moved into the change: a point operation with a shift of origin would gain a translation part
-  (ITA § 1.5.2, p. 84) and be no point operation. The point group of a site of a frieze group is a
+  (ITA § 1.5.2, p. 84) and be no point operation. The change (P, −P·x), with x the point, carries
+  the default setting written as affine operations (W, 0) onto the site-symmetry group. The point group of a site of a frieze group is a
   plane point group, that of a point of the line a point group of one dimension.
 - **Two rules of change**, since the point group and the space group compare different things. The
   point group compares linear parts only, which do not see the lattice: every cell of it carries

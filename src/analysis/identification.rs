@@ -9,7 +9,7 @@
 use crate::analysis::elements::fixed::{Flat, Order};
 use crate::catalogue::affine_group::family::SpaceGroups;
 use crate::catalogue::point_group::family::PointGroups;
-use crate::catalogue::point_group::{setting_with_operations, signature, with_signature};
+use crate::catalogue::point_group::{setting_in, signature, with_signature};
 use crate::catalogue::sealed::Operations;
 use crate::catalogue::{AffineGroupKey, CatalogueKey, PointGroupKey, Setting};
 use crate::error::{ConventionalDefect, Error, Result};
@@ -126,7 +126,7 @@ impl<K: PointGroupKey, const N: usize> Identified<K, N> {
     /// [`Setting::unitary_subgroup`] they are the operations of the setting without time
     /// reversal, in their order; for
     /// [`SiteSymmetry::point_group`](crate::SiteSymmetry::point_group) the operations of the site
-    /// symmetry, in the order of [`SiteSymmetry::operations`](crate::SiteSymmetry::operations).
+    /// symmetry group, in the order of [`SiteSymmetry::group`](crate::SiteSymmetry::group).
     #[must_use]
     pub fn correspondence(&self) -> &[usize] {
         &self.correspondence
@@ -236,7 +236,7 @@ pub(crate) fn identified<const N: usize, T: PointGroups<N>>(
         linear,
     )?;
     let change = CoordinateChange::from_linear(q.inverse()?)?;
-    let setting = setting_with_operations(key, linear);
+    let setting = setting_in(key, linear);
     Ok(Identified {
         key,
         setting,

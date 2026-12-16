@@ -17,8 +17,8 @@ use symcrys::crystal_classes::{CrystalClass, LatticeAxes, UniqueAxis};
 use symcrys::magnetic_point_groups::MagneticPointGroup;
 use symcrys::plane_point_groups::PlanePointGroup;
 use symcrys::{
-    CoordinateChange, Hkl, Identified, PointGroupKey, PointOp, Rational, Setting, SettingQuery,
-    SymOp, TimeReversal, TranslationPart, Uvw, Vector,
+    AffineOp, CoordinateChange, Hkl, Identified, NonMagnetic, PointGroupKey, PointOp, Rational,
+    Setting, SettingQuery, SymOp, TimeReversal, TranslationPart, Uvw, Vector,
 };
 
 /// General values of the parameters x, y, z of printed coordinates and h, k, l of printed Miller
@@ -142,6 +142,25 @@ fn check_change<K: PointGroupKey, const N: usize, T: TimeReversal>(
     assert_eq!(default.len(), site.len(), "{what}");
     for (op, &j) in site.iter().zip(found.correspondence()) {
         assert_eq!(default[j].transformed(change).unwrap(), *op, "{what}");
+    }
+}
+
+/// Checks that the change (P, −P·x), P that of `found` and x the exact point, carries each
+/// operation (W, 0) of the default setting, `default`, onto the affine operation of the
+/// site-symmetry group it corresponds to: P⁻¹WP and P⁻¹(W − I)(−P·x) (ITA 2016 § 1.5.2, p. 84).
+fn check_affine_change<K: PointGroupKey>(
+    found: &Identified<K, 2>,
+    default: &[PointOp<2>],
+    x: &Vector<Rational, 2>,
+    group: &[AffineOp<2>],
+    what: &str,
+) {
+    let p = found.change().linear_part();
+    let shift = -p.checked_apply(x).unwrap();
+    let change = CoordinateChange::new(*p, shift).unwrap();
+    for (op, &j) in group.iter().zip(found.correspondence()) {
+        let w = AffineOp::new(*default[j].linear_part(), Vector::zero(), NonMagnetic).unwrap();
+        assert_eq!(w.transformed(&change).unwrap(), *op, "{what}");
     }
 }
 
@@ -305,6 +324,7 @@ fn every_position_of_a_plane_group_has_the_printed_site_symmetry_group() {
             let linear: Vec<PointOp<2>> = site.group.iter().map(linear).collect();
             let default = found.key().default_setting();
             check_change(&found, default.operations(), &linear, &what);
+            check_affine_change(&found, default.operations(), &site.site, &site.group, &what);
             rows += 1;
         }
     }
@@ -332,6 +352,7 @@ fn every_position_of_a_frieze_group_has_the_printed_site_symmetry_group() {
             let linear: Vec<PointOp<2>> = site.group.iter().map(linear).collect();
             let default = found.key().default_setting();
             check_change(&found, default.operations(), &linear, &what);
+            check_affine_change(&found, default.operations(), &site.site, &site.group, &what);
             rows += 1;
         }
     }

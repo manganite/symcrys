@@ -250,8 +250,9 @@ where
     ///
     /// # Errors
     ///
-    /// A site symmetry the crate made always has a group; one made otherwise (its fields are
-    /// public) is refused as [`CartesianGroup::new`] refuses its operations.
+    /// A site symmetry the crate made always has a group; of one made otherwise (its fields are
+    /// public) the group its operations generate is taken, as [`CartesianGroup::new`] takes them,
+    /// and refused where it refuses them.
     pub fn point_group(&self) -> Result<Option<CartesianIdentified<T::Key, N>>> {
         crate::error::named("SiteSymmetry::point_group", || {
             Ok(CartesianGroup::new(&self.group)?.point_group())

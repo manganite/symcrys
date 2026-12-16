@@ -3,6 +3,7 @@
 use super::*;
 use crate::catalogue::{CatalogueKey, CrystalClass, MagneticPointGroup};
 use crate::math::Rational;
+use crate::tolerances::{CRYSTAL_CLASS_ORDER, LINE_POINT_GROUP_ORDER};
 
 #[test]
 fn the_orbit_and_the_site_symmetry_fit_together_for_every_setting() {
@@ -238,10 +239,56 @@ fn a_site_symmetry_whose_operations_are_no_group_is_refused() {
         site.point_group(),
         Err(Error::NotAGroup(crate::error::GroupDefect::MissingIdentity))
     ));
-    // Beyond the order of the largest point group of every family.
-    site.group = vec![PointOp::identity(); 97];
+    // Beyond the largest order of a crystal class, the family of its point group.
+    site.group = vec![PointOp::identity(); CRYSTAL_CLASS_ORDER + 1];
     assert!(matches!(
         site.point_group(),
-        Err(Error::OrderExceeded { bound: 96 })
+        Err(Error::OrderExceeded {
+            bound: CRYSTAL_CLASS_ORDER
+        })
     ));
+    // A site of the line is bounded by the order of a point group of one dimension.
+    let line = crate::catalogue::LinePointGroup::M.default_setting();
+    let mut site = line.site_symmetry(Uvw([1])).unwrap();
+    site.group = vec![PointOp::identity(); LINE_POINT_GROUP_ORDER + 1];
+    assert!(matches!(
+        site.point_group(),
+        Err(Error::OrderExceeded {
+            bound: LINE_POINT_GROUP_ORDER
+        })
+    ));
+}
+
+#[test]
+fn a_translation_part_of_a_site_symmetry_group_that_does_not_fit_is_an_overflow() {
+    use crate::op::{AffineOp, NonMagnetic};
+    // w = 2⁶³ − 1, the largest numerator of a `Rational`; w + 1 does not fit.
+    let w = Rational::integer(i64::MAX).unwrap();
+    let op = AffineOp::new(
+        crate::math::Matrix::new([[-1]]),
+        Vector::new([w]),
+        NonMagnetic,
+    )
+    .unwrap();
+    assert!(matches!(
+        op.translated(&Vector::new([1])),
+        Err(Error::Overflow { .. })
+    ));
+    assert!(matches!(
+        SiteSymmetry::new(
+            Vector::new([Rational::ZERO]),
+            &[op],
+            1,
+            vec![0],
+            vec![Vector::new([1])],
+            false
+        ),
+        Err(Error::Overflow { .. })
+    ));
+    // w − 1 fits.
+    let back = op.translated(&Vector::new([-1])).unwrap();
+    assert_eq!(
+        back.translation_part(),
+        &Vector::new([Rational::integer(i64::MAX - 1).unwrap()])
+    );
 }

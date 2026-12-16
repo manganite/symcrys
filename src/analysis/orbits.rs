@@ -15,7 +15,7 @@ use crate::group::{Group, PointGroupMap, PointLaw, action};
 use crate::lattice::{Hkl, Uvw};
 use crate::math::{Rational, Vector};
 use crate::op::{PointOp, SymOp, TimeReversal, TranslationPart};
-use crate::tolerances::{MAGNETIC_POINT_GROUP_ORDER, Tolerance};
+use crate::tolerances::Tolerance;
 
 pub(crate) mod caller;
 pub(crate) mod placement;
@@ -278,15 +278,20 @@ where
     /// identified as a point group of the catalogue of the dimension of the site ([`Identified`]),
     /// as [`AffineGroup::point_group`](crate::AffineGroup::point_group) identifies the linear
     /// parts of a caller's operations, with the change of basis (P, 0) that carries its default
-    /// setting onto them and the correspondence in the order of
-    /// [`operations`](Self::operations). A magnetic group gives a magnetic point group, white,
-    /// grey or black-and-white, the time reversal of each operation kept: the magnetic point
-    /// group of a face (hkl) of a magnetic crystal, whose tensor forms are those of the surface.
-    /// Of a point of a group with translations the site-symmetry group is affine, and its point
-    /// group the linear parts (ITA 2016 § 1.3.3.1, p. 28): the change is one of the basis, (P, 0),
-    /// and the point group acts about the point [`site`](Self::site) (`docs/conventions.md`,
-    /// "Groups of a list of operations"). The point group of a site of a frieze group is a plane
-    /// point group, that of a point of the line a point group of one dimension.
+    /// setting onto them and the correspondence, read from [`group`](Self::group) in its order,
+    /// that of [`operations`](Self::operations). A magnetic group gives a magnetic point group,
+    /// white, grey or black-and-white, the time reversal of each operation kept: the magnetic
+    /// point group of a face (hkl) of a magnetic crystal, whose tensor forms are those of the
+    /// surface. Of a point of a group with translations the site-symmetry group is affine, and its
+    /// point group the linear parts (ITA 2016 § 1.3.3.1, p. 28): the change is one of the basis,
+    /// (P, 0), and the point group acts about the point [`site`](Self::site)
+    /// (`docs/conventions.md`, "Groups of a list of operations"). For the positions about the
+    /// site, the change (P, −P·x), with x the point, carries the operations of the default
+    /// setting as affine operations (W, 0) onto those of [`group`](Self::group): onto P⁻¹WP and
+    /// P⁻¹(W − I)(−P·x) = x − P⁻¹WP·x (ITA 2016 § 1.5.2, p. 84); for a point in floating point x is
+    /// the point set onto its element, exact, of which [`site`](Self::site) holds the rounded
+    /// coordinates. The point group of a site of a frieze group is a plane point group, that of a
+    /// point of the line a point group of one dimension.
     ///
     /// ```
     /// use symcrys::{Hkl, Setting};
@@ -325,8 +330,12 @@ where
     /// the matrices of a caller's group can reach. A site symmetry the crate made always has a
     /// group; one made otherwise (its fields are public) is refused where its linear parts are no
     /// group: [`Error::NotAGroup`] with the first defect (the identity missing, an operation
-    /// twice, a product missing), and [`Error::OrderExceeded`] beyond 96 operations, the order of
-    /// the largest point group of every family, `m-3m1'`.
+    /// twice, a product missing), and [`Error::OrderExceeded`] beyond the largest order of a
+    /// group of the family of its point group:
+    /// [`CRYSTAL_CLASS_ORDER`](crate::tolerances::CRYSTAL_CLASS_ORDER),
+    /// [`MAGNETIC_POINT_GROUP_ORDER`](crate::tolerances::MAGNETIC_POINT_GROUP_ORDER),
+    /// [`PLANE_POINT_GROUP_ORDER`](crate::tolerances::PLANE_POINT_GROUP_ORDER) or
+    /// [`LINE_POINT_GROUP_ORDER`](crate::tolerances::LINE_POINT_GROUP_ORDER).
     ///
     /// # Panics
     ///
@@ -343,7 +352,7 @@ where
                 .collect();
             // The group made of the linear parts is checked once; the identification needs a
             // group of the family.
-            Group::from_elements(PointLaw::default(), &linear, MAGNETIC_POINT_GROUP_ORDER)?;
+            Group::from_elements(PointLaw::default(), &linear, T::ORDER)?;
             identified(&linear)
         })
     }

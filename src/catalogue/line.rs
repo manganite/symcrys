@@ -476,6 +476,7 @@ impl DescriptionFamily<1> for LinePointGroup {
 
 impl point_group::family::PointGroups<1> for NonMagnetic {
     type Key = LinePointGroup;
+    const ORDER: usize = LINE_POINT_GROUP_ORDER;
 }
 
 impl affine_group::family::SpaceGroups<1> for NonMagnetic {
