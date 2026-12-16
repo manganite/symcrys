@@ -13,9 +13,10 @@ use crate::lattice::{Coordinates, MOMENT_LETTERS, POINT_LETTERS, read_forms, wri
 use crate::math::{Matrix, Rational, Vector};
 use crate::notation::reading::{is_minus, is_overbar_after};
 
-/// The matrix by which an operation with the linear part W carries the magnetic moment, an axial
-/// time-odd vector: det(W)·W, negated where the operation reverses time (ITA 2016 Table 3.6.3.2,
-/// p. 862; ITC Vol. D § 1.5.2.4, p. 113).
+/// The matrix by which an operation with the linear part W carries the magnetic moment, its
+/// components along the basis vectors: det(W)·W, negated where the operation reverses time, as the
+/// moment is an axial vector (ITC Vol. D § 1.5.1.1, p. 107) that time inversion reverses (§ 1.5.2,
+/// p. 110); so ITA 2016 Table 3.6.3.2 (p. 862) prints it.
 fn moment_matrix<const N: usize>(linear: &Matrix<i64, N>, reverses: bool) -> Matrix<i64, N> {
     let det = linear
         .det()
@@ -84,9 +85,11 @@ fn negate_last_term(out: &mut String) -> Option<()> {
 
 /// The text in the spelling of the crate, read from the spellings of print and typesetting
 /// (`docs/conventions.md`, "Text form of operations"): white space dropped, a minus sign or hyphen
-/// as `-`, an overbar over a letter (`x̄`, combining or precomposed as in `ȳ` and `ū`) as a minus
-/// sign before its term. `None` where white space stands between two digits, which it would join
-/// into one number, or an overbar stands where it negates no term.
+/// as `-`, an overbar over a letter (`x̄`, a mark after the letter or a letter with a macron, `ȳ`
+/// and `ū`) as a minus sign before its term. `None` where white space stands between a digit and a
+/// digit or a letter, which it would join into one number or one term (`1 2`, `1 y`), or before an
+/// overbar, which would mark the character before the space; and where an overbar stands where it
+/// negates no term.
 fn normalised(text: &str) -> Option<String> {
     let chars: Vec<char> = text.chars().collect();
     let mut out = String::with_capacity(text.len());
@@ -94,8 +97,9 @@ fn normalised(text: &str) -> Option<String> {
         if c.is_whitespace() {
             let before = out.chars().last();
             let after = chars[i + 1..].iter().find(|c| !c.is_whitespace());
-            if before.is_some_and(|b| b.is_ascii_digit()) && after.is_some_and(char::is_ascii_digit)
-            {
+            let joins = before.is_some_and(|b| b.is_ascii_digit())
+                && after.is_some_and(char::is_ascii_alphanumeric);
+            if joins || after.is_some_and(|&a| is_overbar_after(a)) {
                 return None;
             }
         } else if is_minus(c) {
@@ -103,7 +107,8 @@ fn normalised(text: &str) -> Option<String> {
         } else if is_overbar_after(c) {
             negate_last_term(&mut out)?;
         } else if let Some(letter) = match c {
-            // The letters with a macron, canonically equivalent to the letter and U+0304.
+            // The letters with a macron, canonically equivalent to the letter followed by the
+            // combining macron U+0304.
             '\u{233}' => Some('y'),
             '\u{16b}' => Some('u'),
             _ => None,
@@ -184,11 +189,13 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> FromStr for SymOp<N
     /// Reads an operation as [`Display`](fmt::Display) writes it, the image of the moment of a
     /// magnetic operation after the coordinates with or without a space, and tolerantly, as a
     /// pure normalisation of the spelling (`docs/conventions.md`, "Text form of operations"):
-    /// white space anywhere but between two digits; a minus sign `−` or a hyphen `‐`, `‑` for
-    /// `-`; an overbar over a letter for a minus sign before its term, as print writes it
-    /// (`x̄+1/2,ȳ,z [ū,v̄,w]`), combining (U+0305, U+0304, U+00AF) or precomposed (`ȳ`, `ū`); and
-    /// for a magnetic operation its time reversal as a last entry `+1` or `-1` in place of the
-    /// moment (`-x,y,-z,-1`).
+    /// white space anywhere but between a digit and a digit or a letter and before an overbar;
+    /// a minus sign `−` or a hyphen `‐`, `‑` for `-`; an overbar over a letter for a minus sign
+    /// before its term, as print writes it (`x̄+1/2,ȳ,z [ū,v̄,w]`): a combining overline or a
+    /// combining macron (U+0305, U+0304) or a spacing macron (U+00AF) right after the letter, as an
+    /// overbar comes out of a PDF, or a letter with a macron (`ȳ` U+0233, `ū` U+016B), canonically
+    /// equivalent to the letter followed by U+0304; and for a magnetic operation its time reversal
+    /// as a last entry `+1` or `-1` in place of the moment (`-x,y,-z,-1`).
     ///
     /// # Errors
     ///

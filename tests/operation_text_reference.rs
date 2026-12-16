@@ -1,24 +1,37 @@
-//! The text form of an operation of a magnetic group is that of the general positions of ITA 2016
-//! Table 3.6.3.2 (p. 862): the coordinate triplet and the image of the magnetic moment `[u,v,w]`,
-//! for each operation of the magnetic space group 51.14.400 as Table 3.6.3.1 (p. 861) prints its
-//! Seitz symbol (`references/itc/vol-a-2016-tables-3.6.3.1-3.6.3.2.md`), the linear part of the
-//! Seitz symbol as Table 1.4.2.1 (p. 52) prints its coordinate triplet. Printed with its overbars,
-//! the general position reads as the same operation.
+//! The text form of an operation of a magnetic group is that of the general positions of the
+//! magnetic groups in print: the coordinates and the image of the magnetic moment, θ·det(W)·W
+//! applied to `[u,v,w]` with its components along the basis vectors.
+//!
+//! - ITA 2016 Tables 3.6.3.1–3.6.3.2 (pp. 861–862), the magnetic space group 51.14.400
+//!   (`references/itc/vol-a-2016-tables-3.6.3.1-3.6.3.2.md`): each operation of both sets as its
+//!   Seitz symbol gives it, the linear part of the Seitz symbol as ITA 2016 Table 1.4.2.1 (p. 52)
+//!   prints its coordinate triplet; the operations of the set (0,1,0)′+, with the anti-translation,
+//!   against the general position with the centring (0,1,0)′ added.
+//! - Litvin, _Magnetic Space Groups_ (2007), the hexagonal group P6′ and the plane group p4′mm′
+//!   (`references/litvin/magnetic-space-groups-2007-general-positions.md`), whose linear parts
+//!   are no diagonal matrices, and the line groups `pm'` and `p_2am`
+//!   (`references/litvin/magnetic-space-groups-2007-magnetic-line-groups.md`).
+//!
+//! Each general position, also printed with its overbars, reads as the same operation.
 
 mod common;
 
-use common::markdown::Document;
-use symcrys::{AffineOp, Magnetic, Matrix, Rational, SymOp, Vector};
+use common::markdown::{Document, Table};
+use symcrys::{AffineOp, Magnetic, Matrix, PointOp, Rational, SymOp, Vector};
 
 const POSITIONS: &str = "references/itc/vol-a-2016-tables-3.6.3.1-3.6.3.2.md";
 const SEITZ: &str = "references/itc/vol-a-2016-tables-1.4.2-seitz.md";
+const LITVIN: &str = "references/litvin/magnetic-space-groups-2007-general-positions.md";
+const LINE: &str = "references/litvin/magnetic-space-groups-2007-magnetic-line-groups.md";
 
-/// A linear triplet such as `-x,y,-z` or `[u,-v,w]` in the letters `letters`, as the rows of its
-/// matrix; a constant term is left out.
-fn linear(text: &str, letters: &str) -> [[i64; 3]; 3] {
-    let mut rows = [[0; 3]; 3];
+/// The linear part of printed coordinates such as `-x+y,-x,z+1/2` or a moment such as
+/// `[-u+v,-u,w]` in the letters `letters`, as the rows of its matrix; a constant term is left out.
+fn linear<const N: usize>(text: &str, letters: &str) -> [[i64; N]; N] {
+    let mut rows = [[0; N]; N];
     let inner = text.trim_start_matches('[').trim_end_matches(']');
-    for (row, component) in rows.iter_mut().zip(inner.split(',')) {
+    let components: Vec<&str> = inner.split(',').collect();
+    assert_eq!(components.len(), N, "{N} components: {text}");
+    for (row, component) in rows.iter_mut().zip(components) {
         let mut sign = 1;
         let mut constant = false;
         for c in component.chars() {
@@ -27,9 +40,9 @@ fn linear(text: &str, letters: &str) -> [[i64; 3]; 3] {
                 '+' => sign = 1,
                 '0'..='9' | '/' => constant = true,
                 c => {
-                    let column = letters
+                    let column = letters[..N]
                         .find(c)
-                        .unwrap_or_else(|| panic!("a triplet in {letters}: {text}"));
+                        .unwrap_or_else(|| panic!("a component in {letters}: {text}"));
                     assert!(!constant, "a constant term last: {text}");
                     row[column] += sign;
                     sign = 1;
@@ -40,56 +53,29 @@ fn linear(text: &str, letters: &str) -> [[i64; 3]; 3] {
     rows
 }
 
-/// The determinant of a matrix of order 3.
-fn det(m: &[[i64; 3]; 3]) -> i64 {
-    m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
-        - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
-        + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
+/// The determinant of a matrix of order 1, 2 or 3.
+fn det<const N: usize>(m: &[[i64; N]; N]) -> i64 {
+    let e = |i: usize, j: usize| m[i][j];
+    match N {
+        1 => e(0, 0),
+        2 => e(0, 0) * e(1, 1) - e(0, 1) * e(1, 0),
+        3 => {
+            e(0, 0) * (e(1, 1) * e(2, 2) - e(1, 2) * e(2, 1))
+                - e(0, 1) * (e(1, 0) * e(2, 2) - e(1, 2) * e(2, 0))
+                + e(0, 2) * (e(1, 0) * e(2, 1) - e(1, 1) * e(2, 0))
+        }
+        _ => panic!("a matrix of order 1, 2 or 3"),
+    }
 }
 
-/// The coordinate triplet of the Seitz symbol `R` of a linear part, from ITA 2016 Table 1.4.2.1.
-fn seitz_triplet(r: &str) -> String {
-    let doc = Document::parse(&common::read(SEITZ));
-    let table = &doc.section("Table 1.4.2.1").unwrap().tables().unwrap()[0];
-    let (symbol, triplet) = (
-        table.column("Seitz symbol").unwrap(),
-        table.column("Coordinate triplet").unwrap(),
-    );
-    table
-        .rows
-        .iter()
-        .find(|row| row[symbol] == r)
-        .unwrap_or_else(|| panic!("the Seitz symbol {r} in Table 1.4.2.1"))[triplet]
-        .clone()
+/// θ·det(W)·W, the matrix that carries an axial time-odd vector, θ = −1 for time reversal.
+fn carried<const N: usize>(w: &[[i64; N]; N], primed: bool) -> [[i64; N]; N] {
+    let theta = if primed { -1 } else { 1 };
+    w.map(|r| r.map(|x| theta * det(w) * x))
 }
 
-/// The operation of a Seitz symbol `{R|t}` with a prime where it reverses time.
-fn seitz(symbol: &str) -> AffineOp<3, Magnetic> {
-    let (body, primed) = match symbol.strip_suffix('\'') {
-        Some(body) => (body, true),
-        None => (symbol, false),
-    };
-    let (r, t) = body
-        .strip_prefix('{')
-        .and_then(|b| b.strip_suffix('}'))
-        .and_then(|b| b.split_once('|'))
-        .unwrap_or_else(|| panic!("a Seitz symbol {{R|t}}: {symbol}"));
-    let t: Vec<Rational> = t.split(',').map(|x| x.parse().unwrap()).collect();
-    let t = match t[..] {
-        [zero] if zero == Rational::ZERO => [zero; 3],
-        [a, b, c] => [a, b, c],
-        _ => panic!("a translation of three components or 0: {symbol}"),
-    };
-    SymOp::new(
-        Matrix::new(linear(&seitz_triplet(r), "xyz")),
-        Vector::new(t),
-        Magnetic(primed),
-    )
-    .unwrap()
-}
-
-/// A text of the transcription in the spelling of print: an overbar, the combining macron, over
-/// the letter of each term with a minus sign, and a space after each comma.
+/// A text in the spelling of print: an overbar, the combining macron, over the letter of each
+/// term with a minus sign, and a space after each comma.
 fn printed(text: &str) -> String {
     let mut out = String::new();
     let mut minus = false;
@@ -117,37 +103,125 @@ fn printed(text: &str) -> String {
     out
 }
 
+/// The operation written as print writes its general position, `coordinates [moment]`: the crate
+/// writes it so and reads it back, also in the spelling of print. The moment is θ·det(W)·W of the
+/// linear part of the coordinates, in print.
+fn check_position<const N: usize>(op: &AffineOp<N, Magnetic>, coordinates: &str, moment: &str) {
+    let w = *op.linear_part().rows();
+    assert_eq!(linear::<N>(coordinates, "xyz"), w, "{coordinates}");
+    assert_eq!(
+        linear::<N>(moment, "uvw"),
+        carried(&w, op.has_time_reversal()),
+        "{coordinates} {moment}"
+    );
+    let text = format!("{coordinates} {moment}");
+    assert_eq!(op.to_string(), text);
+    assert_eq!(text.parse(), Ok(*op), "{text}");
+    let spelled = printed(&text);
+    assert_eq!(spelled.parse(), Ok(*op), "{spelled}");
+}
+
+/// The cells of a column of a table.
+fn cells<'t>(table: &'t Table, header: &str) -> Vec<&'t str> {
+    table
+        .column_cells(header)
+        .unwrap_or_else(|| panic!("the column {header}"))
+}
+
+/// The coordinate triplet of the Seitz symbol `R` of a linear part, from ITA 2016 Table 1.4.2.1.
+fn seitz_triplet(r: &str) -> String {
+    let doc = Document::parse(&common::read(SEITZ));
+    let table = &doc.section("Table 1.4.2.1").unwrap().tables().unwrap()[0];
+    let (symbols, triplets) = (
+        cells(table, "Seitz symbol"),
+        cells(table, "Coordinate triplet"),
+    );
+    let i = symbols
+        .iter()
+        .position(|s| *s == r)
+        .unwrap_or_else(|| panic!("the Seitz symbol {r} in Table 1.4.2.1"));
+    triplets[i].to_string()
+}
+
+/// A printed vector `1/2,1,0`, or `0` for the zero vector.
+fn vector(text: &str) -> Vector<Rational, 3> {
+    let t: Vec<Rational> = text.split(',').map(|x| x.parse().unwrap()).collect();
+    match t[..] {
+        [zero] if zero == Rational::ZERO => Vector::new([zero; 3]),
+        [a, b, c] => Vector::new([a, b, c]),
+        _ => panic!("a vector of three components or 0: {text}"),
+    }
+}
+
+/// The operation of a Seitz symbol `{R|t}` with a prime where it reverses time.
+fn seitz(symbol: &str) -> AffineOp<3, Magnetic> {
+    let (body, primed) = match symbol.strip_suffix('\'') {
+        Some(body) => (body, true),
+        None => (symbol, false),
+    };
+    let (r, t) = body
+        .strip_prefix('{')
+        .and_then(|b| b.strip_suffix('}'))
+        .and_then(|b| b.split_once('|'))
+        .unwrap_or_else(|| panic!("a Seitz symbol {{R|t}}: {symbol}"));
+    SymOp::new(
+        Matrix::new(linear(&seitz_triplet(r), "xyz")),
+        vector(t),
+        Magnetic(primed),
+    )
+    .unwrap()
+}
+
 #[test]
 fn the_general_positions_of_a_magnetic_space_group_are_written_and_read_as_ita_prints_them() {
     let doc = Document::parse(&common::read(POSITIONS));
-    let table = &doc.tables().unwrap()[0];
-    let column = |header: &str| table.column(header).unwrap();
-    let (seitz_column, triplet_column, moment_column) = (
-        column("Seitz symbol"),
-        column("Coordinate triplet"),
-        column("Moment"),
+    let set = |name: &str| doc.section(name).unwrap().tables().unwrap().remove(0);
+    let (first, second) = (set("For (0,0,0)+ set"), set("For (0,1,0)'+ set"));
+    let general = doc.section("Table 3.6.3.2").unwrap();
+    assert_eq!(general.field("Position"), Some("16 l 1"));
+    assert_eq!(general.field("Coordinates"), Some("(0,0,0)+ (0,1,0)'+"));
+    let position = &general.tables().unwrap()[0];
+    let (triplets, moments) = (
+        cells(position, "Coordinate triplet"),
+        cells(position, "Moment"),
     );
-    assert_eq!(table.rows.len(), 8);
-    for row in &table.rows {
-        let (symbol, triplet, moment) = (
-            &row[seitz_column],
-            &row[triplet_column],
-            &row[moment_column],
-        );
-        let op = seitz(symbol);
-        // The print agrees with itself: the triplet has the linear part of the Seitz symbol, and
-        // the moment is θ·det(W)·W applied to [u,v,w].
-        let w = *op.linear_part().rows();
-        assert_eq!(linear(triplet, "xyz"), w, "{symbol}");
-        let theta = if op.has_time_reversal() { -1 } else { 1 };
-        let carried = w.map(|r| r.map(|x| theta * det(&w) * x));
-        assert_eq!(linear(moment, "uvw"), carried, "{symbol}");
-        // The crate writes the general position, and reads it, also as print spells it.
-        let text = format!("{triplet} {moment}");
-        assert_eq!(op.to_string(), text, "{symbol}");
-        assert_eq!(text.parse(), Ok(op), "{symbol}");
-        let spelled = printed(&text);
-        assert_eq!(spelled.parse(), Ok(op), "{spelled}");
+    assert_eq!(triplets.len(), 8);
+    // The set (0,0,0)+: the general position as printed.
+    let firsts: Vec<AffineOp<3, Magnetic>> = cells(&first, "Seitz symbol")
+        .into_iter()
+        .map(seitz)
+        .collect();
+    for ((op, triplet), moment) in firsts.iter().zip(&triplets).zip(&moments) {
+        check_position(op, triplet, moment);
+    }
+    // The set (0,1,0)′+: each operation is that of the first set after the anti-translation
+    // t′(0,1,0), whose image of x, y, z [u,v,w] is x, y+1, z [ū,v̄,w̄]: the general position with
+    // 1 added to its second coordinate and the moment reversed.
+    let anti = seitz("{1|0,1,0}'");
+    assert_eq!(anti.to_string(), "x,y+1,z [-u,-v,-w]");
+    let symbols = cells(&second, "Symbol");
+    for (k, (seitz_symbol, symbol)) in cells(&second, "Seitz symbol")
+        .into_iter()
+        .zip(&symbols)
+        .enumerate()
+    {
+        let op = seitz(seitz_symbol);
+        assert_eq!(anti.compose(&firsts[k]), Ok(op), "No. {}", k + 1);
+        // The erratum of No. 8: `b` printed for b′.
+        let symbol_primed = symbol.contains('\'') || k == 7;
+        assert_eq!(symbol_primed, op.has_time_reversal(), "No. {}", k + 1);
+        let mut coordinates: Vec<String> = triplets[k].split(',').map(String::from).collect();
+        coordinates[1].push_str("+1");
+        let reversed: Vec<String> = moments[k]
+            .trim_start_matches('[')
+            .trim_end_matches(']')
+            .split(',')
+            .map(|c| c.strip_prefix('-').map_or(format!("-{c}"), String::from))
+            .collect();
+        let text = format!("{} [{}]", coordinates.join(","), reversed.join(","));
+        assert_eq!(op.to_string(), text, "No. {}", k + 1);
+        assert_eq!(text.parse(), Ok(op), "{text}");
+        assert_eq!(printed(&text).parse(), Ok(op), "{text}");
     }
     // Entry (3), {2_010|0}′, as printed: x̄, y, z̄ [u, v̄, w].
     assert_eq!(
@@ -158,4 +232,70 @@ fn the_general_positions_of_a_magnetic_space_group_are_written_and_read_as_ita_p
         printed("-x+1/2,-y,z [-u,-v,w]"),
         "x\u{304}+1/2, y\u{304}, z [u\u{304}, v\u{304}, w]"
     );
+}
+
+/// The general position of one group of Litvin's tables: its operations without translations,
+/// each with the time reversal of its symbol and its operation, against the coordinates and the
+/// moment printed for it.
+fn check_litvin<const N: usize>(group: &str) {
+    let doc = Document::parse(&common::read(LITVIN));
+    let section = doc.section(group).unwrap();
+    let tables = section.tables().unwrap();
+    let (operations, position) = (&tables[0], &tables[1]);
+    let (coordinates, moments) = (cells(position, "Coordinates"), cells(position, "Moment"));
+    let symbols = cells(operations, "Symbol");
+    assert_eq!(symbols.len(), coordinates.len(), "{group}");
+    for ((symbol, operation), (coordinates, moment)) in symbols
+        .iter()
+        .zip(cells(operations, "Operation"))
+        .zip(coordinates.iter().zip(&moments))
+    {
+        let primed = symbol.ends_with('\'');
+        assert_eq!(operation.ends_with('\''), primed, "{group} {symbol}");
+        let w = linear::<N>(coordinates, "xyz");
+        let op: AffineOp<N, Magnetic> =
+            SymOp::new(Matrix::new(w), Vector::zero(), Magnetic(primed)).unwrap();
+        check_position(&op, coordinates, moment);
+        let point: PointOp<N, Magnetic> = SymOp::new(Matrix::new(w), (), Magnetic(primed)).unwrap();
+        assert_eq!(point.to_string(), op.to_string());
+    }
+}
+
+#[test]
+fn the_general_positions_of_litvins_tables_are_written_and_read_as_printed() {
+    // The hexagonal P6′: 3⁺ is −y, x−y, z [v̄, u−v, w]; 6⁻′ is y, −x+y, z [v̄, u−v, w̄].
+    check_litvin::<3>("168.3.1341 P6'");
+    // The plane p4′mm′: the moment of the plane, [u,v], of rotations and reflections.
+    check_litvin::<2>("11.4.56 p4'mm'");
+    // The line: pm′ and p_2am, the moment [u] reversed by m′ and kept by m.
+    let doc = Document::parse(&common::read(LINE));
+    for (group, set) in [("2.3.6", ""), ("2.4.7", "(0) +")] {
+        let section = doc.section(group).unwrap();
+        let tables = section.tables().unwrap();
+        let operations: Vec<&str> = cells(&tables[0], "Set")
+            .into_iter()
+            .zip(cells(&tables[0], "Operation"))
+            .filter(|(s, _)| *s == set)
+            .map(|(_, op)| op)
+            .collect();
+        let entries: Vec<&str> = cells(&tables[1], "Coordinates")[0].split(", (").collect();
+        assert_eq!(entries.len(), operations.len(), "{group}");
+        for (operation, entry) in operations.into_iter().zip(entries) {
+            let (_, position) = entry.split_once(") ").unwrap();
+            let (coordinates, moment) = position.split_once(' ').unwrap();
+            let w = linear::<1>(coordinates, "x");
+            assert_eq!(
+                operation.starts_with("(m|"),
+                w == [[-1]],
+                "{group} {operation}"
+            );
+            let op: AffineOp<1, Magnetic> = SymOp::new(
+                Matrix::new(w),
+                Vector::zero(),
+                Magnetic(operation.ends_with('\'')),
+            )
+            .unwrap();
+            check_position(&op, coordinates, moment);
+        }
+    }
 }

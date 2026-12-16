@@ -110,6 +110,7 @@ fn the_spellings_of_print_are_read_as_the_operation() {
         "x\u{304}+1/2, \u{233}, z [\u{16b}, v\u{305}, w]",
         "x\u{af}+1/2,y\u{304},z [u\u{304},v\u{304},w]",
         "\u{2212}x + 1/2 , \u{2010}y , z  [ \u{2011}u , \u{2212}v , w ]",
+        "x\u{304} + 1/2 , y\u{304},z [ u\u{304} , v\u{304},w ]",
         " -x+1 /2,-y,z [-u,-v,w] ",
         "-x+1/2,-y,z,+1",
         "-x+1/2,-y,z, +1",
@@ -162,6 +163,13 @@ fn other_texts_and_operations_of_another_kind_are_refused() {
         // A space between two digits; an overbar over no term or over a negated term.
         "x+1 2,y,z,+1",
         "x+1/2 2,y,z,+1",
+        // A space between a digit and a letter, and before an overbar.
+        "x+1 y,y,z,+1",
+        "x+1/2 y,-y,z,+1",
+        "2 x,y,z,+1",
+        "x \u{304},y,z,+1",
+        "x,y\u{2003}\u{305},z [u,v,w]",
+        "x,y,z [u,v \u{305},w]",
         "-x\u{304},y,z,+1",
         "x+1\u{304}/2,y,z,+1",
         "x,y,z\u{304}\u{304},+1",
