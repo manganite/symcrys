@@ -1,8 +1,8 @@
-# The allowlist of tests/architecture.rs (see its documentation): entries `check path kind
-# reason`, each followed by the lines it allows, indented. permanent: the mathematical reason,
-# added only as CLAUDE.md says; temporary: the item of the plan (#100) that removes the entry.
+# The allowlist of tests/architecture.rs (see its documentation): entries `check path reason`,
+# each with the mathematical reason of the exception and followed by the lines it allows,
+# indented; an entry is added only as CLAUDE.md says.
 
-family-type lattice/cell.rs permanent the parameters of a cell: a, b, c, α, β, γ in three dimensions and a, b, γ in two
+family-type lattice/cell.rs the parameters of a cell: a, b, c, α, β, γ in three dimensions and a, b, γ in two
     pub struct PlaneCellParameters {
     impl PlaneCellParameters {
     impl TryFrom<PlaneCellParameters> for Lattice<2> {
@@ -22,7 +22,7 @@ family-type lattice/cell.rs permanent the parameters of a cell: a, b, c, α, β,
     pub fn parameters(&self) -> CellParameters {
     CellParameters {
 
-family-type lattice/cells.rs permanent the names of the Bravais lattices of two and three dimensions (ITA 2016 Table 1.3.4.1), vocabulary
+family-type lattice/cells.rs the names of the Bravais lattices of two and three dimensions (ITA 2016 Table 1.3.4.1), vocabulary
     pub enum BravaisLattice {
     impl BravaisLattice {
     impl fmt::Display for BravaisLattice {
@@ -47,7 +47,7 @@ family-type lattice/cells.rs permanent the names of the Bravais lattices of two 
     Self::CI(_) => BravaisLattice::CI,
     Self::CF(_) => BravaisLattice::CF,
 
-family-type lattice/cells.rs permanent the cells of the 14 Bravais lattices of three dimensions and the changes between them (ITA 2016 Table 1.5.1.1)
+family-type lattice/cells.rs the cells of the 14 Bravais lattices of three dimensions and the changes between them (ITA 2016 Table 1.5.1.1)
     pub fn conventional_cell(self) -> LatticeCell {
     Self::AP => LatticeCell::AP,
     Self::MP => LatticeCell::MP(MonoclinicCell::default()),
@@ -152,18 +152,18 @@ family-type lattice/cells.rs permanent the cells of the 14 Bravais lattices of t
     RhombohedralCell::A2 => monoclinic(1, true),
     RhombohedralCell::A3 => monoclinic(2, true),
 
-family-type lattice/mod.rs permanent the names of the Bravais lattices of two and three dimensions (ITA 2016 Table 1.3.4.1), vocabulary
+family-type lattice/mod.rs the names of the Bravais lattices of two and three dimensions (ITA 2016 Table 1.3.4.1), vocabulary
     BodyCentredTetragonalCell, BravaisLattice, CellChoice, CentredCubicCell,
     PlaneBravaisLattice, PrimitiveTetragonalCell, RhombohedralCell, RhombohedralSetting,
 
-family-type lattice/mod.rs permanent the parameters of a cell: a, b, c, α, β, γ in three dimensions and a, b, γ in two
+family-type lattice/mod.rs the parameters of a cell: a, b, c, α, β, γ in three dimensions and a, b, γ in two
     pub use cell::{CellAngles, CellParameters, Lattice, PlaneCellParameters};
 
-family-type lattice/mod.rs permanent the cells of the 14 Bravais lattices of three dimensions and the changes between them (ITA 2016 Table 1.5.1.1)
+family-type lattice/mod.rs the cells of the 14 Bravais lattices of three dimensions and the changes between them (ITA 2016 Table 1.5.1.1)
     CentredOrthorhombicCell, HexagonalCell, LatticeCell, MonoclinicCell, OrthorhombicSetting,
     TripleHexagonalCell, UniqueAxis,
 
-fixed-dimension catalogue/directions.rs permanent the symmetry directions of the lattices of each dimension (ITA 2016 Table 2.1.3.1), convention data
+fixed-dimension catalogue/directions.rs the symmetry directions of the lattices of each dimension (ITA 2016 Table 2.1.3.1), convention data
     pub(crate) fn symmetry_directions(self, rhombohedral: bool) -> &'static [&'static [Uvw<3>]] {
     const ORTHORHOMBIC: [&[Uvw<3>]; 3] = [&[Uvw([1, 0, 0])], &[Uvw([0, 1, 0])], &[Uvw([0, 0, 1])]];
     const TETRAGONAL: [&[Uvw<3>]; 3] = [
@@ -175,7 +175,7 @@ fixed-dimension catalogue/directions.rs permanent the symmetry directions of the
     const HEXAGONAL_PLANE: [&[Uvw<2>]; 2] = [
     pub(crate) fn symmetry_directions(self) -> &'static [&'static [Uvw<2>]] {
 
-fixed-dimension catalogue/forms.rs permanent the names of the crystal forms of one, two and three dimensions and their eigensymmetries (vocabulary)
+fixed-dimension catalogue/forms.rs the names of the crystal forms of one, two and three dimensions and their eigensymmetries (vocabulary)
     impl sealed::FormTypes for Dimension<3> {}
     impl FormTypes for Dimension<3> {
     impl sealed::FormTypes for Dimension<2> {}
@@ -186,7 +186,7 @@ fixed-dimension catalogue/forms.rs permanent the names of the crystal forms of o
     impl Kind<2> for PlaneCrystalFormType {
     impl Kind<1> for LineCrystalFormType {
 
-fixed-dimension catalogue/frieze.rs permanent the frieze groups, a family of two dimensions: their data, operations and group
+fixed-dimension catalogue/frieze.rs the frieze groups, a family of two dimensions: their data, operations and group
     type Generator = ([[i64; 2]; 2], i64);
     generators: &'static [Generator],
     asymmetric_unit: &'static [[i64; 3]],
@@ -205,7 +205,7 @@ fixed-dimension catalogue/frieze.rs permanent the frieze groups, a family of two
     pub(crate) fn asymmetric_unit_bounds(self) -> &'static [[i64; 3]] {
     fn asymmetric_unit_of(setting: Setting<Self>) -> AsymmetricUnit<2> {
 
-fixed-dimension catalogue/line.rs permanent the point groups and the line groups, families of one dimension: their data, symmetry direction, operations and groups, the families of point groups and of space groups of one dimension, and what they give the computation of their Wyckoff positions and crystal forms, and the descriptions of their operations
+fixed-dimension catalogue/line.rs the point groups and the line groups, families of one dimension: their data, symmetry direction, operations and groups, the families of point groups and of space groups of one dimension, and what they give the computation of their Wyckoff positions and crystal forms, and the descriptions of their operations
     type Operation = PointOp<1>;
     type Operation = AffineOp<1>;
     fn affine_of(setting: Setting<Self>) -> &'static AffineSetting<1> {
@@ -235,13 +235,13 @@ fixed-dimension catalogue/line.rs permanent the point groups and the line groups
     impl point_group::family::PointGroups<1> for NonMagnetic {
     impl affine_group::family::SpaceGroups<1> for NonMagnetic {
 
-fixed-dimension catalogue/line/cartesian.rs permanent the point groups of one dimension, a family of one dimension: what they give the Cartesian frame of their settings, the basis of each, and the cache of their Cartesian groups, which answer the site symmetry and orbits of Cartesian directions
+fixed-dimension catalogue/line/cartesian.rs the point groups of one dimension, a family of one dimension: what they give the Cartesian frame of their settings, the basis of each, and the cache of their Cartesian groups, which answer the site symmetry and orbits of Cartesian directions
     static GROUPS: Cache<LinePointGroup, Box<[CartesianGroup<1, NonMagnetic>]>> = Cache::new();
     impl CartesianFamily<1, NonMagnetic> for LinePointGroup {
     fn exact_basis_of(_: Setting<Self>) -> Basis<1> {
     fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianGroup<1, NonMagnetic>]>> {
 
-fixed-dimension catalogue/magnetic_point.rs permanent the magnetic point groups of three dimensions: their operations and group, the magnetic family of point groups of three dimensions, the identification of their unitary subgroups among the crystal classes, and the Wyckoff positions of their settings, kept with the family
+fixed-dimension catalogue/magnetic_point.rs the magnetic point groups of three dimensions: their operations and group, the magnetic family of point groups of three dimensions, the identification of their unitary subgroups among the crystal classes, and the Wyckoff positions of their settings, kept with the family
     type Operation = PointOp<3, Magnetic>;
     type Identified = Identified<CrystalClass, 3>;
     point: PointSetting<3, Magnetic>,
@@ -250,23 +250,23 @@ fixed-dimension catalogue/magnetic_point.rs permanent the magnetic point groups 
     fn wyckoff_positions(setting: Setting<Self>) -> &'static [MagneticWyckoffPosition<3>] {
     wyckoff: OnceLock<Box<[MagneticWyckoffPosition<3>]>>,
 
-fixed-dimension catalogue/magnetic_point.rs permanent the orientations of the lattices of three dimensions (ITA Tables 1.5.1.1, 1.5.4.4), data: the bases that turn the default of a black-and-white point group into its further settings
+fixed-dimension catalogue/magnetic_point.rs the orientations of the lattices of three dimensions (ITA Tables 1.5.1.1, 1.5.4.4), data: the bases that turn the default of a black-and-white point group into its further settings
     let turns: Vec<Matrix<Rational, 3>> = match system {
 
-fixed-dimension catalogue/magnetic_point/cartesian.rs permanent the magnetic point groups, a family of three dimensions: what they give the Cartesian frame of their settings, the basis of each, that of its class, and the cache of their Cartesian groups, which answer the site symmetry and orbits of Cartesian directions
+fixed-dimension catalogue/magnetic_point/cartesian.rs the magnetic point groups, a family of three dimensions: what they give the Cartesian frame of their settings, the basis of each, that of its class, and the cache of their Cartesian groups, which answer the site symmetry and orbits of Cartesian directions
     static GROUPS: Cache<MagneticPointGroup, Box<[CartesianGroup<3, Magnetic>]>> = Cache::new();
     impl CartesianFamily<3, Magnetic> for MagneticPointGroup {
     fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianGroup<3, Magnetic>]>> {
     fn exact_basis_of(setting: Setting<Self>) -> Basis<3> {
     <CrystalClass as CartesianFamily<3, NonMagnetic>>::exact_basis_of(
 
-fixed-dimension catalogue/magnetic_point/descriptions.rs permanent the magnetic point groups, a family of three dimensions: what they give the descriptions of the operations and the symmetry directions of their settings
+fixed-dimension catalogue/magnetic_point/descriptions.rs the magnetic point groups, a family of three dimensions: what they give the descriptions of the operations and the symmetry directions of their settings
     static DESCRIPTIONS: Cache<MagneticPointGroup, Box<[SettingDescriptions<3>]>> = Cache::new();
     impl DescriptionFamily<3> for MagneticPointGroup {
     fn symmetry_directions_of(setting: Setting<Self>) -> &'static [&'static [Uvw<3>]] {
     fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<3>]>> {
 
-fixed-dimension catalogue/plane.rs permanent the plane groups and the plane point groups, families of two dimensions: their data, centrings, operations and groups, the families of point groups and of space groups of two dimensions
+fixed-dimension catalogue/plane.rs the plane groups and the plane point groups, families of two dimensions: their data, centrings, operations and groups, the families of point groups and of space groups of two dimensions
     type Operation = PointOp<2>;
     groups: Box<[PointSetting<2, NonMagnetic>]>,
     fn entry(self) -> &'static PointSetting<2, NonMagnetic> {
@@ -284,13 +284,13 @@ fixed-dimension catalogue/plane.rs permanent the plane groups and the plane poin
     impl point_group::family::PointGroups<2> for NonMagnetic {
     impl affine_group::family::SpaceGroups<2> for NonMagnetic {
 
-fixed-dimension catalogue/plane/cartesian.rs permanent the plane point groups, a family of two dimensions: what they give the Cartesian frame of their settings, the basis of each, and the cache of their Cartesian groups, which answer the site symmetry and orbits of Cartesian directions
+fixed-dimension catalogue/plane/cartesian.rs the plane point groups, a family of two dimensions: what they give the Cartesian frame of their settings, the basis of each, and the cache of their Cartesian groups, which answer the site symmetry and orbits of Cartesian directions
     static GROUPS: Cache<PlanePointGroup, Box<[CartesianGroup<2, NonMagnetic>]>> = Cache::new();
     impl CartesianFamily<2, NonMagnetic> for PlanePointGroup {
     fn exact_basis_of(setting: Setting<Self>) -> Basis<2> {
     fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianGroup<2, NonMagnetic>]>> {
 
-fixed-dimension catalogue/plane/data.rs permanent the selected generators, centrings and asymmetric units of the plane groups and the selected generators of the plane point groups, of two dimensions (data)
+fixed-dimension catalogue/plane/data.rs the selected generators, centrings and asymmetric units of the plane groups and the selected generators of the plane point groups, of two dimensions (data)
     ) -> &'static [&'static [Matrix<i64, 2>]] {
     pub(super) linear: Matrix<i64, 2>,
     pub(super) translation: [Fraction; 2],
@@ -302,26 +302,26 @@ fixed-dimension catalogue/plane/data.rs permanent the selected generators, centr
     let (centring, generators): (&[[Fraction; 2]], &[Generator]) = match group {
     const fn asymmetric_unit(group: PlaneGroup) -> &'static [Bound] {
 
-fixed-dimension catalogue/plane/descriptions.rs permanent the plane point groups, a family of two dimensions: what they give the descriptions of the operations and the symmetry directions of their settings
+fixed-dimension catalogue/plane/descriptions.rs the plane point groups, a family of two dimensions: what they give the descriptions of the operations and the symmetry directions of their settings
     static DESCRIPTIONS: Cache<PlanePointGroup, Box<[SettingDescriptions<2>]>> = Cache::new();
     impl DescriptionFamily<2> for PlanePointGroup {
     fn symmetry_directions_of(setting: Setting<Self>) -> &'static [&'static [Uvw<2>]] {
     fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<2>]>> {
 
-fixed-dimension catalogue/plane/forms.rs permanent the plane point groups, a family of two dimensions: what they give the computation of their crystal forms
+fixed-dimension catalogue/plane/forms.rs the plane point groups, a family of two dimensions: what they give the computation of their crystal forms
     static FORMS: Cache<PlanePointGroup, Box<[Box<[CrystalForm<2>]>]>> = Cache::new();
     impl FormFamily<2> for PlanePointGroup {
     fn form_frame(setting: Setting<Self>) -> FormFrame<Self, 2> {
     fn forms_cache() -> &'static Cache<Self, Box<[Box<[CrystalForm<2>]>]>> {
 
-fixed-dimension catalogue/plane/positions.rs permanent the plane point groups, a family of two dimensions: what they give the computation of their Wyckoff positions
+fixed-dimension catalogue/plane/positions.rs the plane point groups, a family of two dimensions: what they give the computation of their Wyckoff positions
     static POSITIONS: Cache<PlanePointGroup, Box<[Box<[WyckoffPosition<2>]>]>> = Cache::new();
     impl Family<2> for PlanePointGroup {
     fn frame(setting: Setting<Self>) -> Frame<Self, 2> {
     fn group(setting: Setting<Self>) -> &'static Group<PointLaw<2, NonMagnetic>> {
     fn cache() -> &'static Cache<Self, Box<[Box<[WyckoffPosition<2>]>]>> {
 
-fixed-dimension catalogue/point.rs permanent the crystal classes, a family of three dimensions: their operations, group and derived settings, the family of point groups of three dimensions, and their unique axis and axes, vocabulary of three dimensions
+fixed-dimension catalogue/point.rs the crystal classes, a family of three dimensions: their operations, group and derived settings, the family of point groups of three dimensions, and their unique axis and axes, vocabulary of three dimensions
     fn unique_axis(point: &PointSetting<3, NonMagnetic>) -> UniqueAxis {
     fn axes(point: &PointSetting<3, NonMagnetic>) -> LatticeAxes {
     type Operation = PointOp<3>;
@@ -332,13 +332,13 @@ fixed-dimension catalogue/point.rs permanent the crystal classes, a family of th
     fn operation(w: Matrix<i64, 3>) -> PointOp<3> {
     impl point_group::family::PointGroups<3> for NonMagnetic {
 
-fixed-dimension catalogue/point/cartesian.rs permanent the crystal classes, a family of three dimensions: what they give the Cartesian frame of their settings, the basis of each, and the cache of their Cartesian groups, which answer the site symmetry and orbits of Cartesian directions
+fixed-dimension catalogue/point/cartesian.rs the crystal classes, a family of three dimensions: what they give the Cartesian frame of their settings, the basis of each, and the cache of their Cartesian groups, which answer the site symmetry and orbits of Cartesian directions
     static GROUPS: Cache<CrystalClass, Box<[CartesianGroup<3, NonMagnetic>]>> = Cache::new();
     impl CartesianFamily<3, NonMagnetic> for CrystalClass {
     fn cartesian_groups() -> &'static Cache<Self, Box<[CartesianGroup<3, NonMagnetic>]>> {
     fn exact_basis_of(setting: Setting<Self>) -> Basis<3> {
 
-fixed-dimension catalogue/point/data.rs permanent the selected generators of the crystal classes, matrices of three dimensions (data)
+fixed-dimension catalogue/point/data.rs the selected generators of the crystal classes, matrices of three dimensions (data)
     const INVERSION: Matrix<i64, 3> = Matrix::new([[-1, 0, 0], [0, -1, 0], [0, 0, -1]]);
     const TWOFOLD_Z: Matrix<i64, 3> = Matrix::new([[-1, 0, 0], [0, -1, 0], [0, 0, 1]]);
     const TWOFOLD_Y: Matrix<i64, 3> = Matrix::new([[-1, 0, 0], [0, 1, 0], [0, 0, -1]]);
@@ -362,27 +362,27 @@ fixed-dimension catalogue/point/data.rs permanent the selected generators of the
     const TWO_OVER_M: [Source; 3] = monoclinic(&[TWOFOLD_Y, INVERSION], &[TWOFOLD_Z, INVERSION]);
     const MM2: [Source; 3] = [
 
-fixed-dimension catalogue/point/descriptions.rs permanent the crystal classes, a family of three dimensions: what they give the descriptions of the operations and the symmetry directions of their settings
+fixed-dimension catalogue/point/descriptions.rs the crystal classes, a family of three dimensions: what they give the descriptions of the operations and the symmetry directions of their settings
     static DESCRIPTIONS: Cache<CrystalClass, Box<[SettingDescriptions<3>]>> = Cache::new();
     impl DescriptionFamily<3> for CrystalClass {
     fn symmetry_directions_of(setting: Setting<Self>) -> &'static [&'static [Uvw<3>]] {
     fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<3>]>> {
 
-fixed-dimension catalogue/point/forms.rs permanent the crystal classes, a family of three dimensions: what they give the computation of their crystal forms
+fixed-dimension catalogue/point/forms.rs the crystal classes, a family of three dimensions: what they give the computation of their crystal forms
     static FORMS: Cache<CrystalClass, Box<[Box<[CrystalForm<3>]>]>> = Cache::new();
     impl FormFamily<3> for CrystalClass {
     fn form_frame(setting: Setting<Self>) -> FormFrame<Self, 3> {
     fn forms_cache() -> &'static Cache<Self, Box<[Box<[CrystalForm<3>]>]>> {
     fn condition_of(face: [i64; 3]) -> Option<HhlCondition> {
 
-fixed-dimension catalogue/point/positions.rs permanent the crystal classes, a family of three dimensions: what they give the computation of their Wyckoff positions
+fixed-dimension catalogue/point/positions.rs the crystal classes, a family of three dimensions: what they give the computation of their Wyckoff positions
     static POSITIONS: Cache<CrystalClass, Box<[Box<[WyckoffPosition<3>]>]>> = Cache::new();
     impl Family<3> for CrystalClass {
     fn frame(setting: Setting<Self>) -> Frame<Self, 3> {
     fn group(setting: Setting<Self>) -> &'static Group<PointLaw<3, NonMagnetic>> {
     fn cache() -> &'static Cache<Self, Box<[Box<[WyckoffPosition<3>]>]>> {
 
-fixed-dimension lattice/cell.rs permanent the parameters of a cell: a, b, c, α, β, γ in three dimensions and a, b, γ in two
+fixed-dimension lattice/cell.rs the parameters of a cell: a, b, c, α, β, γ in three dimensions and a, b, γ in two
     pub fn lattice(&self) -> Result<Lattice<2>> {
     Lattice::<2>::from_plane_parameters(self)
     impl TryFrom<CellParameters> for Lattice<3> {
@@ -394,7 +394,7 @@ fixed-dimension lattice/cell.rs permanent the parameters of a cell: a, b, c, α,
     impl Lattice<2> {
     let mut basis = [[0.0; 2]; 2];
 
-fixed-dimension lattice/cells.rs permanent the cells of the 14 Bravais lattices of three dimensions and the changes between them (ITA 2016 Table 1.5.1.1)
+fixed-dimension lattice/cells.rs the cells of the 14 Bravais lattices of three dimensions and the changes between them (ITA 2016 Table 1.5.1.1)
     const fn axes(self) -> [(usize, i64); 3] {
     pub fn basis(self) -> Matrix<i64, 3> {
     let mut p = [[0; 3]; 3];
@@ -423,27 +423,27 @@ fixed-dimension lattice/cells.rs permanent the cells of the 14 Bravais lattices 
     let mut m = [[t; 3]; 3];
     fn rhombohedral_primitive() -> Matrix<Rational, 3> {
 
-fixed-dimension lattice/indices.rs permanent the Miller–Bravais indices of hexagonal axes: (hki) of the plane and (hkil) of space
+fixed-dimension lattice/indices.rs the Miller–Bravais indices of hexagonal axes: (hki) of the plane and (hkil) of space
     impl Hkl<3> {
     impl Uvw<3> {
     pub const fn to_hkl(self) -> Hkl<3> {
     pub fn to_uvw(self) -> Result<Uvw<3>> {
 
-fixed-dimension lattice/indices.rs permanent the cross product, which exists in three dimensions only
+fixed-dimension lattice/indices.rs the cross product, which exists in three dimensions only
     pub fn zone_axis(self, other: Self) -> Result<Option<Uvw<3>>> {
 
-fixed-dimension math/float.rs permanent the cross product, which exists in three dimensions only
+fixed-dimension math/float.rs the cross product, which exists in three dimensions only
     impl Vector<f64, 3> {
     let mut out = [0.0; 3];
 
-fixed-dimension math/integer.rs permanent the cross product, which exists in three dimensions only
+fixed-dimension math/integer.rs the cross product, which exists in three dimensions only
     pub(crate) fn cross_i128(a: [i64; 3], b: [i64; 3]) -> [i128; 3] {
 
-fixed-dimension math/matrix.rs permanent the cross product, which exists in three dimensions only
+fixed-dimension math/matrix.rs the cross product, which exists in three dimensions only
     impl Vector<i64, 3> {
     let mut out = [0; 3];
 
-fixed-dimension math/matrix.rs permanent the permutations of the Leibniz formula, written out for N from 1 to 3, the bound of the crate (GUIDE.md §4)
+fixed-dimension math/matrix.rs the permutations of the Leibniz formula, written out for N from 1 to 3, the bound of the crate (GUIDE.md §4)
     pub(super) fn permutations(k: usize) -> &'static [([usize; 3], bool)] {
     const P0: [([usize; 3], bool); 1] = [([0, 0, 0], false)];
     const P1: [([usize; 3], bool); 1] = [([0, 0, 0], false)];
@@ -451,11 +451,11 @@ fixed-dimension math/matrix.rs permanent the permutations of the Leibniz formula
     const P3: [([usize; 3], bool); 6] = [
     N >= 1 && N <= 3,
 
-fixed-dimension tensor/form.rs permanent the property tensors of ITC Vol. D are three-dimensional: the named properties a group allows
+fixed-dimension tensor/form.rs the property tensors of ITC Vol. D are three-dimensional: the named properties a group allows
     impl CartesianGroup<3, NonMagnetic> {
     impl CartesianGroup<3, Magnetic> {
 
-fixed-dimension tensor/voigt.rs permanent Voigt's notation of tensors of three dimensions (ITC Vol. D § 1.1.4.10)
+fixed-dimension tensor/voigt.rs Voigt's notation of tensors of three dimensions (ITC Vol. D § 1.1.4.10)
     let d = index_digits::<3>(flat, rank);
     impl Tensor<3> {
     let dim = component_count::<3>(rank);
@@ -471,12 +471,12 @@ fixed-dimension tensor/voigt.rs permanent Voigt's notation of tensors of three d
     SixBySix([[f64; 6]; 6]),
     let mut matrix = [[0.0; 6]; 6];
 
-fixed-dimension analysis/asymmetric_unit/boundary.rs permanent the orientation of the plane, a 2 × 2 determinant, which orders the boundary of an asymmetric unit of the plane counter-clockwise; a boundary in space is no sequence
+fixed-dimension analysis/asymmetric_unit/boundary.rs the orientation of the plane, a 2 × 2 determinant, which orders the boundary of an asymmetric unit of the plane counter-clockwise; a boundary in space is no sequence
     impl AsymmetricUnit<2> {
     fn ray_at(&self, i: usize) -> Option<[i64; 2]> {
     o: &Vector<Rational, 2>,
     p: &Vector<Rational, 2>,
     q: &Vector<Rational, 2>,
 
-fixed-dimension analysis/descriptions.rs permanent the rotation and the rotoinversion about a symmetry direction: an axis of rotation is a direction in three dimensions only (in the plane a rotation has a point, and the line has none)
+fixed-dimension analysis/descriptions.rs the rotation and the rotoinversion about a symmetry direction: an axis of rotation is a direction in three dimensions only (in the plane a rotation has a point, and the line has none)
     impl DirectionElements<3> {

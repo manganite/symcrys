@@ -4,8 +4,8 @@ The conventions of the crate: keys, symbols, settings, frames, orders, tolerance
 tensors and their properties, each with its print anchor. They are decided in this repository
 (`GUIDE.md` §2) and worded as what holds; where print states no rule, the rule is the crate's and
 says so. How a result is computed is in the rustdoc of its item, which cites the section here
-that fixes its convention. Where the code does not follow a convention yet, the plan of the work
-lists it (`GUIDE.md` §7).
+that fixes its convention. Where the code does not follow a convention yet, an issue or the epic
+of a plan lists it (`GUIDE.md` §7).
 
 ## Sources
 
