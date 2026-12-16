@@ -8,7 +8,7 @@ mod common;
 
 use proptest::prelude::*;
 use symcrys::crystal_classes::CellParameters;
-use symcrys::{Error, Lattice, Matrix};
+use symcrys::{Error, Hkl, Lattice, Matrix, Uvw, Vector};
 
 /// Angles come from the platform's `atan2` (GUIDE.md §4): two computations of one angle agree
 /// within this many degrees.
@@ -101,7 +101,7 @@ mod plain {
         angle(apply(a, u), apply(a, v))
     }
 
-    pub fn angle_between_planes(a: &[[f64; 3]; 3], h: [f64; 3], k: [f64; 3]) -> f64 {
+    pub fn angle_between_faces(a: &[[f64; 3]; 3], h: [f64; 3], k: [f64; 3]) -> f64 {
         let r = reciprocal(a);
         angle(apply(&r, h), apply(&r, k))
     }
@@ -196,13 +196,18 @@ proptest! {
         let plain_r = plain::reciprocal(&basis);
         let r_size = plain_r.iter().flatten().fold(0.0_f64, |m, x| m.max(x.abs()));
         prop_assert!(close_matrix(&r, &plain_r, r_size, 1e-12), "{r:?} against {plain_r:?}");
-        let angle = lattice.angle_between_directions(u, v).unwrap();
+        let angle = lattice.angle_between_directions(Vector::new(u), Vector::new(v)).unwrap();
         prop_assert!((angle - plain::angle_between_directions(&basis, u, v)).abs() <= LIBRARY_DEGREES);
-        let angle = lattice.angle_between_planes(u, v).unwrap();
-        prop_assert!((angle - plain::angle_between_planes(&basis, u, v)).abs() <= LIBRARY_DEGREES);
-        let n = lattice.face_normal(u).unwrap();
+        let angle = lattice.angle_between_faces(Vector::new(u), Vector::new(v)).unwrap();
+        prop_assert!((angle - plain::angle_between_faces(&basis, u, v)).abs() <= LIBRARY_DEGREES);
+        let n = lattice.face_normal(Vector::new(u)).unwrap();
         let plain_n = plain::face_normal(&basis, u);
         prop_assert!(n.components().iter().zip(plain_n).all(|(x, y)| (x - y).abs() <= 1e-12), "{n:?} against {plain_n:?}");
+        // Indices give what the floating-point vector of their integers gives.
+        #[allow(clippy::cast_possible_truncation)]
+        let indices = u.map(|x| x as i64);
+        prop_assert_eq!(lattice.direction(Uvw(indices)), lattice.direction(Vector::new(u)));
+        prop_assert_eq!(lattice.face_normal(Hkl(indices)), Ok(n));
     }
 
     #[test]
@@ -243,8 +248,9 @@ proptest! {
         let (q, qs) = (lattice.parameters(), scaled.parameters());
         prop_assert_eq!((qs.alpha, qs.beta, qs.gamma), (q.alpha, q.beta, q.gamma));
         prop_assert_eq!(qs.a, q.a * s);
+        let (u, v) = (Vector::new(u), Vector::new(v));
         prop_assert_eq!(lattice.angle_between_directions(u, v), scaled.angle_between_directions(u, v));
-        prop_assert_eq!(lattice.angle_between_planes(u, v), scaled.angle_between_planes(u, v));
+        prop_assert_eq!(lattice.angle_between_faces(u, v), scaled.angle_between_faces(u, v));
         prop_assert_eq!(lattice.face_normal(u), scaled.face_normal(u));
         if let (Ok(g), Ok(gs)) = (lattice.metric(), scaled.metric()) {
             let expected = g.map(|x| x * s * s);
@@ -291,7 +297,7 @@ fn cells_of_extreme_edges_are_regular_and_refuse_only_what_does_not_fit() {
         Matrix::new([[1e-200, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1e200]])
     );
     assert_eq!(
-        l.angle_between_directions([1.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
+        l.angle_between_directions(Uvw([1, 0, 0]), Uvw([0, 0, 1])),
         Ok(90.0)
     );
     let big = CellParameters {

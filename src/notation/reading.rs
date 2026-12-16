@@ -394,8 +394,9 @@ fn find<K: ReadingFamily>(text: &str, index: &Index<K>) -> Result<Option<Found<K
             return Err(Error::Parse {
                 input: text.to_string(),
                 expected: Cow::Owned(format!(
-                    "a Hermann–Mauguin symbol: an underline, `:` and `·` belong to Shubnikov's \
-                     notation, which is written but not read; write {} in Hermann–Mauguin's",
+                    "a Hermann–Mauguin symbol: an underline, a colon and a middle dot belong to \
+                     Shubnikov's notation, which is written but not read; write {} in \
+                     Hermann–Mauguin's",
                     K::EXPECTED
                 )),
             });

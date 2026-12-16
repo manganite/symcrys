@@ -13,7 +13,7 @@ use std::fmt::Debug;
 use std::hash::Hash;
 
 use crate::error::{Error, Result};
-use crate::lattice::CoordinateChange;
+use crate::lattice::{CoordinateChange, Hkl, Uvw};
 use crate::math::exact;
 use crate::math::matrix::assert_small;
 use crate::math::{Matrix, Rational, Real, Vector};
@@ -370,31 +370,39 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
         })
     }
 
-    /// The image W·`[uvw]` of the lattice direction `[uvw]`; the translation does not act on
-    /// directions.
+    /// The image W·`[uvw]` of the lattice direction `[uvw]`, a lattice direction, exact; the
+    /// translation does not act on directions.
     ///
     /// # Errors
     ///
     /// [`Error::Overflow`] where a component does not fit.
-    pub fn direction(&self, uvw: Vector<i64, N>) -> Result<Vector<i64, N>> {
-        crate::error::named("SymOp::direction", || self.linear.checked_apply(&uvw))
+    pub fn direction(&self, uvw: Uvw<N>) -> Result<Uvw<N>> {
+        crate::error::named("SymOp::direction", || {
+            Ok(Uvw(*self
+                .linear
+                .checked_apply(&Vector::new(uvw.0))?
+                .components()))
+        })
     }
 
     /// The image of the face (hkl): the plane h·x = c is carried onto h·W⁻¹·x′ = c′, so that its
     /// indices become (hkl)W⁻¹, as a column W⁻ᵀ(hkl) (Miller indices are coordinates in the
     /// reciprocal basis; `docs/conventions.md`, "Operations and their order"). It keeps the
     /// incidence of planes and directions: the image of (hkl) holds the image of `[uvw]` where
-    /// (hkl) holds `[uvw]`.
+    /// (hkl) holds `[uvw]`. The image is a face, exact: W is unimodular, so that W⁻ᵀ is an integer
+    /// matrix.
     ///
     /// # Errors
     ///
     /// [`Error::Overflow`] where a component does not fit.
-    pub fn face(&self, hkl: Vector<i64, N>) -> Result<Vector<i64, N>> {
+    pub fn face(&self, hkl: Hkl<N>) -> Result<Hkl<N>> {
         crate::error::named("SymOp::face", || {
-            self.linear
+            Ok(Hkl(*self
+                .linear
                 .unimodular_inverse()?
                 .transpose()
-                .checked_apply(&hkl)
+                .checked_apply(&Vector::new(hkl.0))?
+                .components()))
         })
     }
 
@@ -673,22 +681,16 @@ mod tests {
     fn faces_and_directions_keep_their_incidence() {
         // 3⁺ along [111]: x, y, z → z, x, y; W is orthogonal, so W⁻ᵀ = W.
         let three = point_op([[0, 0, 1], [1, 0, 0], [0, 1, 0]]);
-        assert_eq!(
-            three.face(Vector::new([1, 2, 3])),
-            Ok(Vector::new([3, 1, 2]))
-        );
-        assert_eq!(
-            three.direction(Vector::new([1, 2, 3])),
-            Ok(Vector::new([3, 1, 2]))
-        );
+        assert_eq!(three.face(Hkl([1, 2, 3])), Ok(Hkl([3, 1, 2])));
+        assert_eq!(three.direction(Uvw([1, 2, 3])), Ok(Uvw([3, 1, 2])));
         // The sixfold rotation of the hexagonal lattice x, y, z → x − y, x, z: W⁻¹ is y, −x + y, z
         // and W⁻ᵀ(hkl) = (−k, h + k, l). (110) holds [1-10]; so do their images.
         let six = point_op([[1, -1, 0], [1, 0, 0], [0, 0, 1]]);
-        let (h, u) = (Vector::new([1, 1, 0]), Vector::new([1, -1, 0]));
+        let (h, u) = (Hkl([1, 1, 0]), Uvw([1, -1, 0]));
         let (h2, u2) = (six.face(h).unwrap(), six.direction(u).unwrap());
-        assert_eq!(h2.dot(&u2), Ok(0));
-        assert_eq!(h2, Vector::new([-1, 2, 0]));
-        assert_eq!(u2, Vector::new([2, 1, 0]));
+        assert_eq!(Vector::new(h2.0).dot(&Vector::new(u2.0)), Ok(0));
+        assert_eq!(h2, Hkl([-1, 2, 0]));
+        assert_eq!(u2, Uvw([2, 1, 0]));
     }
 
     #[test]
@@ -829,7 +831,7 @@ mod tests {
             Err(Error::Overflow { .. })
         ));
         assert!(matches!(
-            shear.direction(Vector::new([0, 2, 0])),
+            shear.direction(Uvw([0, 2, 0])),
             Err(Error::Overflow { .. })
         ));
         assert_eq!(

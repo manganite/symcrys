@@ -4,7 +4,7 @@
 //! as the textbook computation in plain floating point does, and its inverse carries them back.
 
 use proptest::prelude::*;
-use symcrys::{CoordinateChange, Error, Matrix, Rational, Tolerance, Vector};
+use symcrys::{CoordinateChange, Error, Hkl, Matrix, Rational, Tolerance, Uvw, Vector};
 
 /// Entries of a change between lattice bases, written in floating point.
 fn entry() -> impl Strategy<Value = f64> {
@@ -75,6 +75,41 @@ fn rational() -> impl Strategy<Value = Rational> {
     (-6_i64..=6, 1_i64..=4).prop_map(|(n, d)| Rational::new(n, d).unwrap())
 }
 
+/// An index anywhere in the range of `i64`, its ends included.
+fn index() -> impl Strategy<Value = i64> {
+    prop_oneof![
+        Just(i64::MIN),
+        Just(i64::MAX),
+        Just(i64::MIN + 1),
+        -3_i64..=3,
+        any::<i64>(),
+    ]
+}
+
+/// The exact image `Σ_k m[k]·v[k]` of integer indices v under the rationals m of a row of a matrix,
+/// computed in `i128` on the common denominator of the row, independently of the crate's
+/// arithmetic: `Some` of numerator and denominator in lowest terms where both have a magnitude
+/// below 2⁶³, the range of a `Rational`, and `None` where they do not.
+fn exact_image(m: [Rational; 3], v: [i64; 3]) -> Option<Rational> {
+    fn gcd(a: i128, b: i128) -> i128 {
+        if b == 0 { a.abs() } else { gcd(b, a % b) }
+    }
+    let lcm = |a: i128, b: i128| a / gcd(a, b) * b;
+    let den = m.iter().fold(1_i128, |d, x| lcm(d, i128::from(x.denom())));
+    // The entries of the rows of the changes of `change()` are small: each term is below 2¹⁰⁵.
+    assert!(den < 1 << 40);
+    let num: i128 = m
+        .iter()
+        .zip(v)
+        .map(|(x, c)| i128::from(x.numer()) * (den / i128::from(x.denom())) * i128::from(c))
+        .sum();
+    let g = gcd(num, den).max(1);
+    let (num, den) = (num / g, den / g);
+    let fits = |x: i128| x.unsigned_abs() < 1 << 63;
+    (fits(num) && fits(den))
+        .then(|| Rational::new(i64::try_from(num).unwrap(), i64::try_from(den).unwrap()).unwrap())
+}
+
 fn change() -> impl Strategy<Value = CoordinateChange<3>> {
     (
         prop::array::uniform3(prop::array::uniform3(rational())),
@@ -131,6 +166,11 @@ proptest! {
         let pf = *change.linear_part().map(Rational::to_f64).rows();
         let origin = *change.origin_shift().map(Rational::to_f64).components();
         let q = plain::inverse(&pf);
+        // Indices are carried exactly, as the exact vectors of their integers.
+        let indices = h.map(i64::from);
+        let exact = Vector::new(h.map(Rational::from));
+        prop_assert_eq!(change.direction(Uvw(indices)), change.direction(exact));
+        prop_assert_eq!(change.face(Hkl(indices)), change.face(exact));
         let h = h.map(f64::from);
         let g = [[1.0, 0.2, 0.0], [0.2, 2.0, 0.3], [0.0, 0.3, 3.0]];
         let moved: [f64; 3] = std::array::from_fn(|i| x[i] - origin[i]);
@@ -143,9 +183,9 @@ proptest! {
         let direction = change.direction(Vector::new(x)).unwrap();
         let scale = condition * 3.0 * size(q.as_flattened()) * size(&x);
         prop_assert!(near(direction.components(), &plain::apply(&q, x), scale), "{direction:?}");
-        let plane = change.plane(Vector::new(h)).unwrap();
+        let face = change.face(Vector::new(h)).unwrap();
         let scale = 3.0 * size(&h) * size(pf.as_flattened());
-        prop_assert!(near(plane.components(), &plain::row_times(h, &pf), scale), "{plane:?}");
+        prop_assert!(near(face.components(), &plain::row_times(h, &pf), scale), "{face:?}");
         let metric = change.metric(&Matrix::new(g)).unwrap();
         let expected = plain::product(&plain::transpose(&pf), &plain::product(&g, &pf));
         let scale = 9.0 * size(pf.as_flattened()).powi(2) * size(g.as_flattened());
@@ -157,5 +197,34 @@ proptest! {
         let again = back.point(point).unwrap();
         let scale = condition * 9.0 * (size(&x) + size(&origin) + 1.0);
         prop_assert!(near(again.components(), &x, scale), "{again:?} against {x:?}");
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(2000))]
+
+    #[test]
+    fn indices_anywhere_in_the_range_of_i64_change_exactly_or_overflow(
+        change in change(),
+        u in prop::array::uniform3(index()),
+        h in prop::array::uniform3(index()),
+    ) {
+        // [uvw]′ = Q[uvw], row i of Q; (hkl)′ = (hkl)P, column j of P.
+        let q = *change.inverse_linear_part().rows();
+        let p = *change.linear_part().rows();
+        let expected = |images: [Option<Rational>; 3], operation: &'static str| {
+            if images.iter().all(Option::is_some) {
+                Ok(Vector::new(images.map(Option::unwrap)))
+            } else {
+                Err(Error::Overflow { operation })
+            }
+        };
+        let directions = std::array::from_fn(|i| exact_image(q[i], u));
+        prop_assert_eq!(
+            change.direction(Uvw(u)),
+            expected(directions, "CoordinateChange::direction")
+        );
+        let faces = std::array::from_fn(|j| exact_image(std::array::from_fn(|k| p[k][j]), h));
+        prop_assert_eq!(change.face(Hkl(h)), expected(faces, "CoordinateChange::face"));
     }
 }
