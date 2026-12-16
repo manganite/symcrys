@@ -163,7 +163,9 @@ fn solutions_in<const N: usize>(
 
 /// The directions of a reduced echelon form, each in the column of its first non-zero
 /// component, from the rows and the columns of their pivots.
-fn in_columns<const N: usize>((directions, firsts): (Vec<[i64; N]>, Vec<usize>)) -> Matrix<i64, N> {
+pub(crate) fn in_columns<const N: usize>(
+    (directions, firsts): (Vec<[i64; N]>, Vec<usize>),
+) -> Matrix<i64, N> {
     let mut linear = [[0; N]; N];
     for (d, first) in directions.into_iter().zip(firsts) {
         for (row, x) in linear.iter_mut().zip(d) {

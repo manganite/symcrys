@@ -583,25 +583,111 @@ fn element_axis(o: Orientation, element: &str) -> Vec<f64> {
 
 /// The magnetic moment allowed at the Wyckoff position whose site symmetry is the whole group: the
 /// origin `o`, the fixed points of a polar group, or the general position of `1` and `11'`; every
-/// point group fixes the origin.
-fn moment_at_full_site_symmetry(o: Orientation) -> Vec<Vec<f64>> {
+/// point group fixes the origin. Its components are along the basis vectors of the setting: the
+/// non-zero columns of the matrix of the moment at the first coordinates.
+fn moment_at_full_site_symmetry(o: Orientation) -> Vec<[i64; 3]> {
     let order = o.operations().len();
     let position = o
         .wyckoff_positions()
         .iter()
         .find(|p| p.site_symmetry_operations().len() == order)
         .unwrap_or_else(|| panic!("{o}: the origin is fixed by the whole group"));
-    position.moments()[0]
-        .basis()
-        .iter()
-        .map(|r| r.to_vec())
+    let m = position.moments()[0].rows();
+    (0..3)
+        .map(|j| [m[0][j], m[1][j], m[2][j]])
+        .filter(|c| c.iter().any(|&x| x != 0))
         .collect()
+}
+
+/// The rotation parts r = det(W)·W of the operations an element names (`2'`, `m`, `-4`), in the
+/// basis of the setting, found from the matrices alone: r has the trace 1 + 2 cos(2π/n), an
+/// integer, for the order n of the element, 2 for a mirror.
+fn element_rotations(o: Orientation, element: &str) -> (Vec<[[i64; 3]; 3]>, usize) {
+    let (bar, rest) = match element.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, element),
+    };
+    let (body, primed) = match rest.strip_suffix('\'') {
+        Some(body) => (body, true),
+        None => (rest, false),
+    };
+    let improper = bar || body == "m";
+    let (order, trace): (usize, i64) = match body {
+        "m" | "2" => (2, -1),
+        "3" => (3, 0),
+        "4" => (4, 1),
+        "6" => (6, 2),
+        _ => panic!("unreadable element: {element}"),
+    };
+    let rotations: Vec<[[i64; 3]; 3]> = o
+        .operations()
+        .iter()
+        .filter_map(|op| {
+            let w = op.linear_part();
+            let det = w.det().unwrap();
+            let r = w.map(|x| det * x);
+            ((det < 0) == improper
+                && op.has_time_reversal() == primed
+                && r.trace().unwrap() == trace)
+                .then(|| *r.rows())
+        })
+        .collect();
+    assert!(!rotations.is_empty(), "{o:?}: no element {element}");
+    (rotations, order)
+}
+
+/// r·v for a matrix of integer rows.
+fn apply(r: &[[i64; 3]; 3], v: [i64; 3]) -> [i64; 3] {
+    std::array::from_fn(|i| (0..3).map(|j| r[i][j] * v[j]).sum())
+}
+
+/// Checks the moment, its components along the basis vectors of the setting, against a printed
+/// direction of `M_s`, in that basis: along the axis of a rotation or normal to a mirror, the
+/// vectors its rotation part r keeps (r·m = m); in a mirror or normal to a rotation axis, the
+/// vectors the powers of r sum to zero on (m + r·m + … + rⁿ⁻¹·m = 0), the plane normal to the
+/// axis in every basis.
+fn check_moment_direction(o: Orientation, hm: &str, direction: &str, moment: &[[i64; 3]]) {
+    if direction == "Any" {
+        assert_eq!(moment.len(), 3, "{hm}");
+        return;
+    }
+    let (relation, element) = direction
+        .split_once(' ')
+        .unwrap_or_else(|| panic!("unreadable direction: {direction}"));
+    let parallel = match relation {
+        "∥" => true,
+        "⊥" => false,
+        _ => panic!("unreadable direction: {direction}"),
+    };
+    let (rotations, order) = element_rotations(o, element);
+    let along_axis = parallel != element.starts_with('m');
+    assert_eq!(
+        moment.len(),
+        if along_axis { 1 } else { 2 },
+        "{hm}: {direction}"
+    );
+    for r in &rotations {
+        for &m in moment {
+            if along_axis {
+                assert_eq!(apply(r, m), m, "{hm}: {direction}");
+            } else {
+                let mut sum = [0; 3];
+                let mut power = m;
+                for _ in 0..order {
+                    sum = std::array::from_fn(|i| sum[i] + power[i]);
+                    power = apply(r, power);
+                }
+                assert_eq!(sum, [0; 3], "{hm}: {direction}");
+            }
+        }
+    }
 }
 
 /// ITC Vol. D Table 1.5.2.4 (p. 113): each group is under its Schoenflies symbol, and its
 /// ferromagnetic moment `M_s` has the printed direction: any; along the axis of a rotation or normal
 /// to a mirror (`∥ 2`, `⊥ m`); or in the plane normal to an axis or in a mirror (`⊥ 2'`, `∥ m'`).
-/// So has the magnetic moment at a Wyckoff position whose site symmetry is the whole group.
+/// So has the magnetic moment at a Wyckoff position whose site symmetry is the whole group, its
+/// components along the basis vectors of the setting.
 #[test]
 fn the_ferromagnetic_moment_has_the_printed_directions() {
     let table = Document::parse(&common::read(FERROMAGNETIC))
@@ -624,12 +710,10 @@ fn the_ferromagnetic_moment_has_the_printed_directions() {
         let o = symbols.must(hm);
         let schoenflies = r[1].split(" = ").next().unwrap();
         assert_eq!(o.key().schoenflies(), schoenflies, "{hm}");
-        let mut bases = vec![form(o, MagneticTensorProperty::Ferromagnetic)];
-        bases.push(moment_at_full_site_symmetry(o));
+        let ferromagnetic = form(o, MagneticTensorProperty::Ferromagnetic);
+        check_direction(o, hm, direction, &ferromagnetic);
+        check_moment_direction(o, hm, direction, &moment_at_full_site_symmetry(o));
         checked += 1;
-        for basis in &bases {
-            check_direction(o, hm, direction, basis);
-        }
     }
     assert_eq!(checked, 31);
 }
@@ -668,7 +752,7 @@ fn check_direction(o: Orientation, hm: &str, direction: &str, basis: &[Vec<f64>]
     }
 }
 
-/// ITC Vol. D § 1.5.2.4 (p. 113): "Only 31 magnetic point groups allow ferromagnetism", those of
+/// ITC Vol. D § 1.5.2.1 (p. 113): "Only 31 magnetic point groups allow ferromagnetism", those of
 /// Table 1.5.2.4. At a point fixed by the whole group the magnetic moment is allowed in those
 /// groups only, in every setting, with the printed direction found from the operations of that
 /// setting; a grey group, the group of a crystal without magnetic order, allows none.
@@ -689,15 +773,15 @@ fn a_moment_at_a_point_fixed_by_the_whole_group_is_allowed_in_the_printed_groups
         for &o in group.settings() {
             let moment = moment_at_full_site_symmetry(o);
             match printed.get(&group) {
-                Some(&(hm, direction)) => check_direction(o, hm, direction, &moment),
+                Some(&(hm, direction)) => check_moment_direction(o, hm, direction, &moment),
                 None => assert!(moment.is_empty(), "{o}"),
             }
         }
     }
 }
 
-/// The tensors these tables are compared with: ITC Vol. D § 1.5.2.4 (`M_s`, an axial time-odd
-/// vector, p. 113), eq. (1.5.7.4) (`Λ_ijk`, axial, time-odd, rank 3, symmetric in j, k, p. 134) and
+/// The tensors these tables are compared with: ITC Vol. D § 1.5.1.1 and § 1.5.2 (`M_s`, an axial
+/// vector, p. 107, that time inversion reverses, p. 110), eq. (1.5.7.4) (`Λ_ijk`, axial, time-odd, rank 3, symmetric in j, k, p. 134) and
 /// § 1.5.8.1 (`α_ij`, an axial time-odd tensor of rank 2, p. 140).
 #[test]
 fn the_compared_tensors_are_those_of_the_properties() {

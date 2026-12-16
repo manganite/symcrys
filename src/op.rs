@@ -276,6 +276,24 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> SymOp<N, T, W> {
         sealed::TimeReversalPart::reverses(self.time_reversal)
     }
 
+    /// The matrix by which the operation carries a magnetic moment given by its components along
+    /// the basis vectors: θ·det(W)·W, θ = −1 where the operation reverses time, as the moment is
+    /// an axial vector (ITC Vol. D § 1.5.1.1, p. 107) that time inversion reverses (§ 1.5.2,
+    /// p. 110); so ITA 2016 Table 3.6.3.2 (p. 862) prints it.
+    pub(crate) fn moment_matrix(&self) -> Matrix<i64, N> {
+        let det = self
+            .linear
+            .det()
+            .expect("the linear part of an operation has the determinant 1 or -1");
+        if (det < 0) == self.has_time_reversal() {
+            self.linear
+        } else {
+            self.linear
+                .checked_neg()
+                .expect("the linear part of an operation has no entry i64::MIN")
+        }
+    }
+
     /// The operation with the time-reversal part `time_reversal` in place of its own: (W, w)
     /// as a magnetic operation, or a magnetic one with its time reversal dropped.
     pub(crate) fn with_time_reversal<U: TimeReversal>(&self, time_reversal: U) -> SymOp<N, U, W> {

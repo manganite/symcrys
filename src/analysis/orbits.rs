@@ -641,12 +641,13 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// let o = m3m.wyckoff_position(Vector::new([Rational::ZERO; 3]))?;
     /// assert_eq!((o.letter(), o.multiplicity()), ('o', 1));
     ///
-    /// // In 4/mm'm' the fourfold axis 0,0,z keeps a moment along it.
+    /// // In 4/mm'm' the fourfold axis 0,0,z keeps a moment along it, 0,0,w along c.
+    /// use symcrys::Matrix;
     /// use symcrys::magnetic_point_groups::MagneticPointGroup;
     /// let s = "4/mm'm'".parse::<MagneticPointGroup>()?.default_setting();
     /// let a = s.wyckoff_position(Vector::new([Rational::ZERO, Rational::ZERO, one]))?;
     /// assert_eq!((a.letter(), a.site_symmetry()), ('a', "4m'm'"));
-    /// assert_eq!(a.moments()[0].basis(), [Box::from([0.0, 0.0, 1.0])]);
+    /// assert_eq!(a.moments()[0], Matrix::new([[0, 0, 0], [0, 0, 0], [0, 0, 1]]));
     /// # Ok::<(), symcrys::Error>(())
     /// ```
     ///

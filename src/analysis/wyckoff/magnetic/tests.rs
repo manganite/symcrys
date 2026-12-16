@@ -1,7 +1,9 @@
 //! The Wyckoff positions of the magnetic point groups against their definition, on every setting:
 //! the positions of F with the site symmetry of the magnetic group, the symbol of F with the
-//! primes of its operations, and the moments invariant under the site symmetry at each coordinate;
-//! in one and two dimensions on the magnetic superfamilies built from the generators of F.
+//! primes of its operations, and the moments along the basis vectors, invariant under the site
+//! symmetry at the first coordinates and their images at the others; in one and two dimensions on
+//! the magnetic superfamilies built from the generators of F, and against the moments Litvin,
+//! _Magnetic Space Groups_ (2007), prints for p4′mm′ and pm′.
 
 use super::super::symbol::{Symbol, magnetic_oriented_symbol};
 use super::magnetic_positions;
@@ -15,7 +17,6 @@ use crate::group::{Group, PointLaw};
 use crate::lattice::Coordinates;
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{Magnetic, NonMagnetic, PointOp};
-use crate::tensor::TensorForm;
 
 /// The symbol without its primes and, of a grey group, without the `1'` of its site group.
 fn unprimed(symbol: &str, grey: bool) -> String {
@@ -90,46 +91,25 @@ fn fixing(setting: Setting<MagneticPointGroup>, k: usize, letter: char) -> Vec<u
 fn the_moment_at_each_coordinate_is_the_axial_time_odd_vector_its_site_symmetry_keeps() {
     for &group in MagneticPointGroup::ALL {
         for &setting in group.settings() {
+            let ops = setting.operations();
             let cartesian = setting.cartesian_operations();
             for p in setting.wyckoff_positions() {
                 assert_eq!(p.moments().len(), p.coordinates().len());
-                for (k, moment) in p.moments().iter().enumerate() {
+                for (k, (c, moment)) in p.coordinates().iter().zip(p.moments()).enumerate() {
                     let what = format!("{setting} {} coordinate {k}", p.letter());
                     let site = fixing(setting, k, p.letter());
                     if k == 0 {
                         assert_eq!(site, p.site_symmetry_operations(), "{what}");
                     }
-                    // R' = θ·det R·R per operation; the invariant vectors are the fixed space of
-                    // their average, of dimension its trace.
-                    let signed: Vec<[[f64; 3]; 3]> = site
-                        .iter()
-                        .map(|&i| {
-                            let op = &cartesian[i];
-                            let r = *op.matrix().rows();
-                            let det = Matrix::new(r).det().unwrap();
-                            let sign =
-                                det.signum() * if op.has_time_reversal() { -1.0 } else { 1.0 };
-                            r.map(|row| row.map(|x| sign * x))
-                        })
-                        .collect();
-                    #[allow(clippy::cast_precision_loss)]
-                    let order = site.len() as f64;
-                    let trace: f64 = signed
-                        .iter()
-                        .map(|r| r[0][0] + r[1][1] + r[2][2])
-                        .sum::<f64>()
-                        / order;
-                    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-                    let dimension = trace.round() as usize;
-                    assert_eq!(moment.basis().len(), dimension, "{what}");
-                    for m in moment.basis() {
-                        for r in &signed {
-                            for i in 0..3 {
-                                let image: f64 = (0..3).map(|j| r[i][j] * m[j]).sum();
-                                assert!((image - m[i]).abs() < 1e-12, "{what}");
-                            }
-                        }
-                    }
+                    assert_moment(
+                        moment,
+                        &p.moments()[0],
+                        (&p.coordinates()[0], c),
+                        &site,
+                        ops,
+                        cartesian,
+                        &what,
+                    );
                 }
             }
         }
@@ -147,17 +127,21 @@ fn a_point_is_answered_its_magnetic_position() {
         .wyckoff_position(Vector::new([Rational::ZERO, Rational::ZERO, half]))
         .unwrap();
     assert_eq!((on_axis.letter(), on_axis.site_symmetry()), ('a', "4'.."));
-    assert!(on_axis.moments().iter().all(|m| m.basis().is_empty()));
+    assert!(on_axis.moments().iter().all(Matrix::is_zero));
     let near = setting
         .wyckoff_position_with(Vector::new([0.3, 0.2, 1e-9]), crate::Tolerance::default())
         .unwrap();
     assert_eq!((near.letter(), near.site_symmetry()), ('b', "m.."));
-    // On the mirror z = 0 the moment is along its normal, at every coordinate.
+    // On the mirror z = 0 the moment is along its normal, w along c, at every coordinate; 4'
+    // reverses it.
+    let along = |w: i64| Matrix::new([[0, 0, 0], [0, 0, 0], [0, 0, w]]);
+    assert_eq!(near.moments()[0], along(1));
     assert!(
         near.moments()
             .iter()
-            .all(|m| m.basis() == [Box::from([0.0, 0.0, 1.0])])
+            .all(|m| *m == along(1) || *m == along(-1))
     );
+    assert!(near.moments().contains(&along(-1)));
 }
 
 /// The oriented symbols of the positions of a setting, with their letters, in ITA's order.
@@ -316,16 +300,38 @@ fn fixing_of<const N: usize>(ops: &[PointOp<N, Magnetic>], c: &Coordinates<N>) -
         .collect()
 }
 
-/// Whether `moment` is the space of the vectors m with θ·det R·R·m = m for every Cartesian
-/// operation R of the site symmetry `site`, θ = −1 where it carries time reversal.
+/// θ·det(W)·W for an operation (W, θ), θ = −1 where it carries time reversal, computed here.
+fn carried<const N: usize>(op: &PointOp<N, Magnetic>) -> Matrix<i64, N> {
+    let w = op.linear_part();
+    let sign = w.det().unwrap() * if op.has_time_reversal() { -1 } else { 1 };
+    w.map(|x| sign * x)
+}
+
+/// Whether `moment`, the moment at the coordinates `at.1`, is the one its definition gives, with
+/// `first` the moment at the first coordinates `at.0` and `site` the operations that fix `at.1`:
+/// its columns are moments m with θ·det(W)·W·m = m for each operation of `site`, as many as the
+/// invariant moments have dimensions, the trace of the average of the signed Cartesian
+/// operations θ·det R·R; at the first coordinates in reduced echelon form, each parameter in the
+/// column of its pivot, the pivot positive; at the others the image θ·det(W)·W·first under an
+/// operation that carries the first coordinates onto them.
 fn assert_moment<const N: usize>(
-    moment: &TensorForm,
+    moment: &Matrix<i64, N>,
+    first: &Matrix<i64, N>,
+    at: (&Coordinates<N>, &Coordinates<N>),
     site: &[usize],
     ops: &[PointOp<N, Magnetic>],
     cartesian: &[CartesianOp<N, Magnetic>],
     what: &str,
 ) {
-    let signed: Vec<[[f64; N]; N]> = site
+    for &i in site {
+        assert_eq!(
+            carried(&ops[i]).checked_mul(moment).unwrap(),
+            *moment,
+            "{what}"
+        );
+    }
+    #[allow(clippy::cast_precision_loss)]
+    let trace = site
         .iter()
         .map(|&i| {
             let r = *cartesian[i].matrix().rows();
@@ -335,27 +341,42 @@ fn assert_moment<const N: usize>(
             } else {
                 1.0
             };
-            r.map(|row| row.map(|x| theta * det.signum() * x))
+            (0..N).map(|j| theta * det.signum() * r[j][j]).sum::<f64>()
         })
-        .collect();
-    // The invariant vectors are the fixed space of the average of the signed matrices, of
-    // dimension its trace.
-    #[allow(clippy::cast_precision_loss)]
-    let trace = signed
-        .iter()
-        .map(|r| (0..N).map(|i| r[i][i]).sum::<f64>())
         .sum::<f64>()
         / site.len() as f64;
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let dimension = trace.round() as usize;
-    assert_eq!(moment.basis().len(), dimension, "{what}");
-    for m in moment.basis() {
-        for r in &signed {
-            for i in 0..N {
-                let image: f64 = (0..N).map(|j| r[i][j] * m[j]).sum();
-                assert!((image - m[i]).abs() < 1e-12, "{what}");
-            }
+    let rows = moment.rows();
+    let nonzero: Vec<usize> = (0..N)
+        .filter(|&j| (0..N).any(|i| rows[i][j] != 0))
+        .collect();
+    // The columns of the first moment are independent, being in echelon form, and the further
+    // ones are their images under an invertible matrix.
+    assert_eq!(nonzero.len(), dimension, "{what}");
+    if at.0 == at.1 {
+        assert_eq!(moment, first, "{what}");
+        for &j in &nonzero {
+            assert!((0..j).all(|i| rows[i][j] == 0), "{what}: the pivot of {j}");
+            assert!(rows[j][j] > 0, "{what}: the pivot of {j}");
+            assert!(
+                nonzero.iter().all(|&l| l == j || rows[j][l] == 0),
+                "{what}: reduced at {j}"
+            );
         }
+    } else {
+        let image = ops
+            .iter()
+            .find(|op| {
+                op.linear_part().checked_mul(&at.0.linear).unwrap() == at.1.linear
+                    && op.point(at.0.constant).unwrap() == at.1.constant
+            })
+            .expect("an operation carries the first coordinates");
+        assert_eq!(
+            carried(image).checked_mul(first).unwrap(),
+            *moment,
+            "{what}"
+        );
     }
 }
 
@@ -405,7 +426,6 @@ where
                 let cartesian = cartesian_operations_in(&ops, &K::exact_basis_of(setting));
                 let positions = magnetic_positions(
                     &ops,
-                    &cartesian,
                     TranslationLattice::ZERO,
                     family,
                     K::frame(setting).symbol,
@@ -440,6 +460,8 @@ where
                         }
                         assert_moment(
                             moment,
+                            &p.moments()[0],
+                            (&p.coordinates()[0], c),
                             &site,
                             &ops,
                             &cartesian,
@@ -460,4 +482,150 @@ fn the_magnetic_positions_of_the_line_are_those_of_their_definition() {
 #[test]
 fn the_magnetic_positions_of_the_plane_are_those_of_their_definition() {
     positions_of_the_superfamily_against_their_definition::<PlanePointGroup, 2>();
+}
+
+/// The positions and magnetic moments Litvin, _Magnetic Space Groups_ (2007), prints for the
+/// magnetic plane group p4′mm′ (No. 11.4.56, page "TABLE 3 - 2D -112").
+const PLANE_POSITIONS: &str =
+    include_str!("../../../../references/litvin/magnetic-space-groups-2007-positions.md");
+
+/// Those it prints for the magnetic line group pm′ (No. 2.3.6, page "TABLE 3 - 1D -6").
+const LINE_POSITIONS: &str = include_str!(
+    "../../../../references/litvin/magnetic-space-groups-2007-magnetic-line-groups.md"
+);
+
+/// A printed moment `[u,-v]` as the matrix of the coefficients of u, v (w), one row per
+/// component, read as coordinates in x, y (z) are.
+fn printed_moment<const N: usize>(text: &str) -> Matrix<i64, N> {
+    let inner = text
+        .trim()
+        .strip_prefix('[')
+        .and_then(|t| t.strip_suffix(']'))
+        .expect("a moment in brackets");
+    let read: Coordinates<N> = inner
+        .replace('u', "x")
+        .replace('v', "y")
+        .replace('w', "z")
+        .parse()
+        .unwrap();
+    read.linear
+}
+
+/// A printed position: its label (`4 e`), its site symmetry, and its coordinates with their
+/// moments.
+type PrintedPosition<const N: usize> = (String, String, Vec<(Coordinates<N>, Matrix<i64, N>)>);
+
+/// The printed positions whose coordinates have no constant term, the positions of the point group
+/// at the origin of a symmorphic group, compared with `positions`: the same coordinates, the same
+/// multiplicity and the same moment at each coordinate; every position of the point group printed.
+fn compare_with_print<const N: usize>(
+    positions: &[super::MagneticWyckoffPosition<N>],
+    printed: &[PrintedPosition<N>],
+    what: &str,
+) {
+    let through_origin: Vec<&PrintedPosition<N>> = printed
+        .iter()
+        .filter(|(_, _, rows)| {
+            rows.iter()
+                .all(|(c, _)| c.constant.components().iter().all(|x| x.is_zero()))
+        })
+        .collect();
+    assert_eq!(positions.len(), through_origin.len(), "{what}");
+    for (label, _, rows) in through_origin {
+        let what = format!("{what} {label}");
+        let position = positions
+            .iter()
+            .find(|p| p.coordinates().contains(&rows[0].0))
+            .unwrap_or_else(|| panic!("{what}: no position"));
+        let multiplicity: usize = label.split(' ').next().unwrap().parse().unwrap();
+        assert_eq!(position.multiplicity(), multiplicity, "{what}");
+        assert_eq!(position.coordinates().len(), rows.len(), "{what}");
+        for (c, moment) in rows {
+            let k = position
+                .coordinates()
+                .iter()
+                .position(|x| x == c)
+                .unwrap_or_else(|| panic!("{what}: no coordinates {c}"));
+            assert_eq!(position.moments()[k], *moment, "{what} at {c}");
+        }
+    }
+}
+
+/// The magnetic positions of a member of the superfamily of a setting, built from its generators.
+fn member_positions<K, const N: usize>(
+    setting: Setting<K>,
+    reversed: &[bool],
+) -> Box<[super::MagneticWyckoffPosition<N>]>
+where
+    K: Family<N> + CartesianFamily<N, NonMagnetic>,
+{
+    let order = setting.operations().len();
+    let ops = Group::from_generators(
+        PointLaw::default(),
+        &generators(setting.generators(), Member::BlackWhite(reversed)),
+        2 * order,
+    )
+    .unwrap()
+    .elements()
+    .to_vec();
+    assert_eq!(ops.len(), order);
+    magnetic_positions(
+        &ops,
+        TranslationLattice::ZERO,
+        positions_of(setting),
+        K::frame(setting).symbol,
+    )
+}
+
+#[test]
+fn the_moments_of_the_plane_are_the_printed_ones_along_the_basis_vectors() {
+    let section = PLANE_POSITIONS
+        .split("\n## ")
+        .find(|s| s.starts_with("11.4.56 p4'mm'"))
+        .expect("p4'mm' is transcribed");
+    let mut printed: Vec<PrintedPosition<2>> = Vec::new();
+    for line in section.lines().filter(|l| l.starts_with("| ")).skip(2) {
+        let cells: Vec<&str> = line.split('|').map(str::trim).collect();
+        let row = (cells[3].parse().unwrap(), printed_moment(cells[4]));
+        match printed.last_mut() {
+            Some((label, _, rows)) if label == cells[1] => rows.push(row),
+            _ => printed.push((cells[1].into(), cells[2].into(), vec![row])),
+        }
+    }
+    assert_eq!(printed.len(), 7);
+    // 4'mm' of the plane: 4⁺ primed, 2 and the reflection -x,y not, as the symbols of the
+    // superfamily of 4mm are found above.
+    let positions = member_positions(
+        PlanePointGroup::_4Mm.default_setting(),
+        &[false, true, false],
+    );
+    assert_eq!(positions.last().unwrap().site_symmetry(), "4'mm'");
+    compare_with_print(&positions, &printed, "p4'mm'");
+}
+
+#[test]
+fn the_moments_of_the_line_are_the_printed_ones() {
+    let section = LINE_POSITIONS
+        .split("\n## ")
+        .find(|s| s.starts_with("2.3.6"))
+        .expect("pm' is transcribed");
+    let mut printed: Vec<PrintedPosition<1>> = Vec::new();
+    let table = section.split("Positions:").nth(1).unwrap();
+    // The header is skipped; the separator, `|---|`, has no space after its first bar.
+    for line in table.lines().filter(|l| l.starts_with("| ")).skip(1) {
+        let cells: Vec<&str> = line.split('|').map(str::trim).collect();
+        let rows = cells[4]
+            .split(", ")
+            .map(|entry| {
+                let entry = entry.split_once(") ").map_or(entry, |(_, e)| e);
+                let (c, m) = entry.split_once(' ').unwrap();
+                (c.parse().unwrap(), printed_moment(m))
+            })
+            .collect();
+        printed.push((format!("{} {}", cells[1], cells[2]), cells[3].into(), rows));
+    }
+    assert_eq!(printed.len(), 3);
+    let positions = member_positions(LinePointGroup::M.default_setting(), &[true]);
+    assert_eq!(positions.last().unwrap().site_symmetry(), "m'");
+    compare_with_print(&positions, &printed, "pm'");
 }
