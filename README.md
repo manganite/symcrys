@@ -54,12 +54,14 @@ contributors, human or agent: [`CLAUDE.md`](CLAUDE.md).
 
 ## Releases
 
-1. Release pull request: `version` in `Cargo.toml` (and `Cargo.lock` by `cargo update -p symcrys`);
+1. Before it: the audits (`CLAUDE.md`, "Audits") and the check of symcrys (`CLAUDE.md`,
+   "Following symcrys"), their findings fixed or kept with their reasons.
+2. Release pull request: `version` in `Cargo.toml` (and `Cargo.lock` by `cargo update -p symcrys`);
    move the `Unreleased` entries of `CHANGELOG.md` under `## [X.Y.Z] - YYYY-MM-DD` and update the
    link definitions at the bottom.
-2. After the merge: `git fetch origin`, check that `origin/main` is the merge commit of the release
+3. After the merge: `git fetch origin`, check that `origin/main` is the merge commit of the release
    pull request, then `git tag -a vX.Y.Z -m "symcrys X.Y.Z" origin/main && git push origin vX.Y.Z`.
-3. From a clean checkout of the tag: `cargo publish`.
+4. From a clean checkout of the tag: `cargo publish`.
 
 ## Licence
 

@@ -63,23 +63,21 @@
 //! are its point group (GUIDE.md §4), not a point operation made affine: the text does not show
 //! the type of the receiver, so such a line is an entry of the allowlist with its reason. The
 //! comparison with the allowlist is by check and file, not by entry: a line moved from one entry of
-//! a file to another, or an entry that grows while another shrinks, passes. The audits of the
-//! checkpoints of the plan and the independent review find these (`CLAUDE.md`, "Staying on the
-//! plan").
+//! a file to another, or an entry that grows while another shrinks, passes. The audits
+//! (`CLAUDE.md`, "Audits") and the independent review find these.
 //!
-//! **The allowlist** is a sequence of entries. An entry is a line `check path kind reason`,
-//! followed by the lines it allows, indented, each with its text as it stands in the file
-//! (compared without the white space at both ends). `kind` is `permanent`, with the mathematical
-//! reason, or `temporary`, with the item of the plan that removes it as the first word of the
-//! reason, one of [`ITEMS`]. A file may have several entries for one check; every entry lists at
-//! least one line. Run the test with `ARCHITECTURE_PRINT=1` and `-- --nocapture` to print every
-//! found line in the form of the allowlist.
+//! **The allowlist** is a sequence of entries. An entry is a line `check path reason`, with the
+//! mathematical reason of the exception, followed by the lines it allows, indented, each with its
+//! text as it stands in the file (compared without the white space at both ends). A file may have
+//! several entries for one check; every entry lists at least one line. Run the test with
+//! `ARCHITECTURE_PRINT=1` and `-- --nocapture` to print every found line in the form of the
+//! allowlist.
 //!
 //! **The figures of a checkpoint** are printed by the ignored test `the_figures_of_a_checkpoint`
-//! (`-- --ignored --nocapture`): the allowlist by kind and by item, the lines of library code, and
-//! the lines of library code not listed under `fixed-dimension` with a pattern of code of a fixed
-//! dimension (a range with the bound of two or three, an index 1 or 2, an array of two or three
-//! names taken apart or put together). These are candidates, not findings: the audits read them.
+//! (`-- --ignored --nocapture`): the entries and lines of the allowlist, the lines of library
+//! code, and the lines of library code not listed under `fixed-dimension` with a pattern of code
+//! of a fixed dimension (a range with the bound of two or three, an index 1 or 2, an array of two
+//! or three names taken apart or put together). These are candidates, not findings: the audits read them.
 //! The patterns do not see a tuple of three (`let (a, b, c) = …`), products written out, or an
 //! index other than a literal.
 
@@ -92,12 +90,6 @@ const CHECKS: [&str; 5] = [
     "family-module",
     "point-to-affine",
     "symcrys",
-];
-
-/// The items of the plan (#100) that a temporary entry may name.
-const ITEMS: [&str; 26] = [
-    "0.2", "0.3", "1.1", "1.2", "1.3", "1.4", "1.5", "2.1", "2.2", "2.3", "2.4", "2.5", "2.6",
-    "2.7", "2.8", "3.1", "4.1", "4.2", "4.3", "4.4", "4.5", "4.6", "4.7", "4.8", "5.1", "6.1",
 ];
 
 const GENERIC_LAYERS: [&str; 8] = [
@@ -1067,41 +1059,21 @@ fn found() -> Found {
 }
 
 struct Entry {
-    kind: String,
     reason: String,
     lines: Vec<String>,
 }
 
-fn check_header(check: &str, kind: &str, reason: &str, at: &dyn Fn(&str) -> String) {
+fn check_header(check: &str, reason: &str, at: &dyn Fn(&str) -> String) {
     assert!(
         CHECKS.contains(&check),
         "{}",
         at(&format!("the check {check:?} is none of {CHECKS:?}"))
     );
-    match kind {
-        "permanent" => assert!(
-            reason.split_whitespace().count() >= 4,
-            "{}",
-            at("a permanent entry states its mathematical reason")
-        ),
-        "temporary" => {
-            let item = reason.split_whitespace().next().unwrap_or_default();
-            assert!(
-                ITEMS.contains(&item),
-                "{}",
-                at(&format!(
-                    "a temporary entry begins its reason with the item of the plan that removes \
-                     it, one of {ITEMS:?}, not {item:?}"
-                ))
-            );
-        }
-        other => panic!(
-            "{}",
-            at(&format!(
-                "the kind {other:?} is neither permanent nor temporary"
-            ))
-        ),
-    }
+    assert!(
+        reason.split_whitespace().count() >= 4,
+        "{}",
+        at("an entry states its mathematical reason")
+    );
 }
 
 fn allowlist() -> BTreeMap<(String, String), Vec<Entry>> {
@@ -1126,23 +1098,21 @@ fn allowlist() -> BTreeMap<(String, String), Vec<Entry>> {
             continue;
         }
         let mut parts = line.split_whitespace();
-        let (Some(check), Some(path), Some(kind)) = (parts.next(), parts.next(), parts.next())
-        else {
-            panic!("{}", at("an entry is `check path kind reason`"));
+        let (Some(check), Some(path)) = (parts.next(), parts.next()) else {
+            panic!("{}", at("an entry is `check path reason`"));
         };
         let reason = parts.collect::<Vec<_>>().join(" ");
-        check_header(check, kind, &reason, &at);
+        check_header(check, &reason, &at);
         let key = (check.to_string(), path.to_string());
         let entries = out.entry(key.clone()).or_default();
         assert!(
-            !entries.iter().any(|e| e.kind == kind && e.reason == reason),
+            !entries.iter().any(|e| e.reason == reason),
             "{}",
             at(&format!(
                 "a second entry for {check} {path} with the same reason"
             ))
         );
         entries.push(Entry {
-            kind: kind.to_string(),
             reason,
             lines: Vec::new(),
         });
@@ -1198,8 +1168,8 @@ fn findings_of(
             .collect();
         out.push(format!(
             "{check} {path}: lines not in the allowlist. Make the code generic (GUIDE.md §4); a \
-             permanent entry needs its mathematical reason and consent (CLAUDE.md, \"Staying on \
-             the plan\"):\n{}",
+             new entry needs its mathematical reason and consent (CLAUDE.md, \"Staying on the \
+             plan\"):\n{}",
             at.join("\n")
         ));
     }
@@ -1211,7 +1181,7 @@ fn findings_of(
                     .into_iter()
                     .flatten()
                     .find(|e| e.lines.iter().any(|l| l == t))
-                    .map_or(String::new(), |e| format!("{} {}", e.kind, e.reason));
+                    .map_or(String::new(), |e| e.reason.clone());
                 format!("    {t}    ({entry})")
             })
             .collect();
@@ -1229,7 +1199,7 @@ fn the_library_code_holds_the_architecture_up_to_its_allowlist() {
     let allowed = allowlist();
     if std::env::var_os("ARCHITECTURE_PRINT").is_some() {
         for ((check, path), lines) in &found {
-            println!("{check} {path} ? ?");
+            println!("{check} {path} ?");
             for text in lines.values() {
                 println!("    {text}");
             }
@@ -1239,8 +1209,7 @@ fn the_library_code_holds_the_architecture_up_to_its_allowlist() {
         for e in entries {
             assert!(
                 !e.lines.is_empty(),
-                "the entry {check} {path} {} {} lists no line",
-                e.kind,
+                "the entry {check} {path} {} lists no line",
                 e.reason
             );
         }
@@ -1646,34 +1615,20 @@ fn body_patterns(code: &str) -> Vec<&'static str> {
     out
 }
 
-/// The figures of a checkpoint by one fixed method (`CLAUDE.md`, "Staying on the plan"): the
-/// entries and lines of the allowlist by kind, its temporary lines by item, the lines of library
-/// code (lines with code once comments are taken out; blank and comment-only lines do not count),
-/// and the candidates: the lines of library code (bodies, constants and signatures alike) with a
-/// pattern of [`body_patterns`] that are not listed under `fixed-dimension` for their file
-/// (compared as a multiset), by pattern (each line once per pattern) and by file. Taken on a clean
-/// checkout of a commit, run with
+/// The figures of a checkpoint by one fixed method (`CLAUDE.md`, "Audits"): the entries and lines
+/// of the allowlist, the lines of library code (lines with code once comments are taken out; blank
+/// and comment-only lines do not count), and the candidates: the lines of library code (bodies,
+/// constants and signatures alike) with a pattern of [`body_patterns`] that are not listed under
+/// `fixed-dimension` for their file (compared as a multiset), by pattern (each line once per
+/// pattern) and by file. Taken on a clean checkout of a commit, run with
 /// `cargo test --test architecture -- --ignored --nocapture`.
 #[test]
 #[ignore = "prints the figures of a checkpoint"]
 fn the_figures_of_a_checkpoint() {
     let allowed = allowlist();
-    let mut kinds: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
-    let mut items: BTreeMap<&str, usize> = BTreeMap::new();
-    for e in allowed.values().flatten() {
-        let k = kinds.entry(e.kind.as_str()).or_default();
-        k.0 += 1;
-        k.1 += e.lines.len();
-        if e.kind == "temporary" {
-            let item = e.reason.split_whitespace().next().unwrap_or_default();
-            *items.entry(item).or_default() += e.lines.len();
-        }
-    }
-    for (kind, (entries, lines)) in &kinds {
-        println!("allowlist {kind}: {entries} entries, {lines} lines");
-    }
-    let by_item: Vec<String> = items.iter().map(|(i, n)| format!("{i}: {n}")).collect();
-    println!("temporary lines by item: {}", by_item.join(" · "));
+    let entries: Vec<&Entry> = allowed.values().flatten().collect();
+    let lines: usize = entries.iter().map(|e| e.lines.len()).sum();
+    println!("allowlist: {} entries, {lines} lines", entries.len());
 
     let sources = sources();
     let code_lines: usize = sources
