@@ -366,10 +366,11 @@ bug, which an issue or the epic of a plan lists.
 
 - **Errors** are one `#[non_exhaustive]` enum `Error` with a variant per kind of failure, each
   carrying the data that describe it (the operation that overflowed, the text that did not parse);
-  its `Display` form is a sentence for people, which names values and the crate's concepts, not
-  items of Rust (`1e-6`, not the path of its constant), so that the bindings show it as it is. A
-  caller reacts to the variant, never to the text. The operation an error names is the public method
-  the caller called, as its path (`Matrix::inverse`, `Hkil::from_str`): every public method that can
+  its `Display` form is a sentence for people. Besides the operation it names (below), it names
+  values and the crate's concepts, not items of Rust (`1e-6`, not the path of its constant), so that
+  a binding, which names the operation as its caller called it, shows the rest as it is. A caller
+  reacts to the variant, never to the text. The operation an error names is the public method the
+  caller called, as its path (`Matrix::inverse`, `Hkil::from_str`): every public method that can
   fail names itself in the errors that leave it, whatever it calls inside, so that the name does not
   depend on which methods call which.
 
@@ -408,6 +409,12 @@ say how the API is carried over.
   writes no text but the crate's (`Display`), a listing of fields (`repr`) and the texts of its own
   refusals at the boundary (a type, a shape, a dimension, a range). A question that the crate does
   not answer is not answered by a binding.
+- **Each binding has a layer in its language.** Over the native module that PyO3 or wasm-bindgen
+  builds, each package has modules of its own language for what the generated code cannot be: in
+  Python the enumerations, the generic classes and the exception classes (`OverflowError` has two
+  bases); in TypeScript the classes, their generics and overloads, the singletons of the keys, the
+  error class and the namespaces of functions over unions. This layer delegates every question to
+  the native module, computes nothing, and is part of the binding, its rules and its audit.
 - **The whole API.** Every public item of the crate has its counterpart in each binding, or an
   exclusion with its reason, in the mapping of the API (`crates/MAPPING.md`); a test holds both
   bindings against it.
@@ -421,15 +428,19 @@ say how the API is carried over.
   (`is_general`).
 - **What a question is asked of** (a key, a setting, `Hkl`, a cell, `CoordinateChange`,
   `AffineGroup`, `CartesianGroup`) is an immutable object with the methods of its counterpart. In
-  TypeScript a key, a setting and a value hold their data as plain values; `AffineGroup` and
-  `CartesianGroup` hold their prepared group in the WebAssembly module, released when the garbage
-  collector takes the object (weak references of wasm-bindgen), never by the caller.
+  TypeScript a key, a setting and a value hold their data as plain values. A value that the crate
+  prepares or checks within a tolerance when it is made (`AffineGroup`, `CartesianGroup`,
+  `PointGroupMap`, `Tensor`, `OrthogonalMatrix`) holds the crate's value in the WebAssembly module
+  instead, so that it is not made and checked again for every question; the garbage collector
+  releases it (weak references of wasm-bindgen), and the caller need not.
 - **Keys.** A key is a member of its family's key type, made from its symbol as the crate reads it
   and written as its symbol: in Python an `enum.Enum`, `CrystalClass("4/mmm")`, whose members are
-  named as the variants of the crate (`CrystalClass.MBar3M`); in TypeScript a class,
-  `CrystalClass.of('4/mmm')`, whose symbol is typed as the union of the family's symbols. A key
-  carries its family, as in the crate. Every other enumeration of the crate is an `enum.Enum` in
-  Python and a union of string literals in TypeScript, its members named as the variants.
+  named as the variants of the crate (`CrystalClass.MBar3M`); in TypeScript a class whose keys are
+  singletons, `CrystalClass.of('4/mmm')`, its symbol typed as the union of the family's symbols. A
+  key carries its family, as in the crate. Every other enumeration of the crate without data is an
+  `enum.Enum` in Python and a union of string literals in TypeScript, its members named as the
+  variants; an enumeration with data is a class with one immutable subclass per variant in Python
+  and a union of readonly objects told apart by `kind` in TypeScript.
 - **Settings** are listed and selected by `settings()`, `default_setting()`, `setting(index)` and
   `setting_with(…)`, as in the crate; the criteria of the query are the keyword arguments or the
   options object of `setting_with`. `Setting` has the text form of the crate, read by the
@@ -439,30 +450,39 @@ say how the API is carried over.
   TypeScript (`orbit(x, { tolerance })`), each with the default of the crate. A tolerance is a
   number, its kind given by the parameter and validated by the crate.
 - **Results** are values: in Python immutable objects with attributes, `repr`, equality and, where
-  the crate's type is `Hash`, a hash; in TypeScript a result with methods is an immutable class that
-  holds plain values, with `toJSON()` and a static `fromJSON()`, and a result with fields only is a
-  readonly plain object; unions are told apart by a `kind`. A list or an iterator of the crate is a
-  list or an array. `None` of an `Option` is `None` in Python and `undefined` in TypeScript; an
-  `Err` is raised or thrown. Once its import has resolved, every function of the TypeScript package
-  is synchronous.
+  the crate's type is `Hash`, a hash; in TypeScript a result with methods or a text form is an
+  immutable class, and a result with fields only a readonly plain object; unions are told apart by
+  a `kind`. In TypeScript keys compare by `===`, every other class by `equals()`. A list or an
+  iterator of the crate is a list or an array. `None` of an `Option` is `None` in Python and
+  `undefined` in TypeScript; an `Err` is raised or thrown. Once its import has resolved, every
+  function of the TypeScript package is synchronous.
+- **JSON in TypeScript.** Every class of plain values has `toJSON()` and a static `fromJSON()`: a
+  key writes its symbol and is read back as its singleton, a `Setting` writes its text form and is
+  read by `Setting.fromJSON(K, json)`, any other class writes its fields; `fromJSON` checks shape
+  and types and makes the value through the crate where the crate has a constructor. A result
+  whose fields hold a class is itself a class, so that every result can be read back. A value held
+  in the module writes the data it was made from and is made again by `fromJSON`.
 - **Numbers.** Integers are `int` in Python and `number` in TypeScript; an integer beyond the range
-  of `i64` is refused in both, and in TypeScript one beyond ±(2⁵³ − 1), in the input and in a
-  result, is refused as `OutOfRange`, never rounded. Rationals are `fractions.Fraction` in Python
-  and an immutable `Rational` (numerator and denominator, written `1/2`) in TypeScript. Matrices
-  and vectors are NumPy arrays in Python (`int64` for integers, `float64` for floating point,
-  `object` holding `Fraction` for rationals; any array-like of the right shape accepted, results
-  not writeable) and arrays of `number` or of `Rational` in TypeScript. Where the crate takes
-  exact or floating-point input in one method, `int` and `Fraction` (`Rational`) are exact and
-  `float` (`number`) is floating point. Floating point is refused or rounded as the crate does it.
-- **Errors.** Errors are those of the language: a value of the wrong type, shape or dimension is its
-  `TypeError`. A value the conversion or the crate refuses is an error of the crate's variant: in
-  Python an exception class `<Variant>Error`, a subclass of `SymcrysError`, itself a subclass of
-  `ValueError` (`OverflowError` is also a subclass of Python's own); in TypeScript a `SymcrysError`,
-  a subclass of `RangeError`, whose `kind` is the name of the variant and whose `data`, a readonly
-  plain object of the variant's fields, is typed as a union told apart by `kind`. The message is the
-  crate's, whose texts name values, not items of Rust, with the operation named as the caller called
-  it in its language; the binding writes the texts of its own refusals at the boundary in the manner
-  of its language.
+  of `i64`, and in TypeScript one beyond ±(2⁵³ − 1), in the input or in a result, is refused as an
+  overflow, never rounded, and in TypeScript a `number` that is no integer where an integer is
+  asked is a wrong type. Rationals are `fractions.Fraction` in Python, refused as an overflow where
+  a part reaches 2⁶³, and an immutable `Rational` (numerator and denominator, written `1/2`) in
+  TypeScript. Matrices and vectors are NumPy arrays in Python (`int64` for integers, `float64` for
+  floating point, `object` holding `Fraction` for rationals; any array-like of the right shape
+  accepted, results not writeable) and arrays of `number` or of `Rational` in TypeScript. Where
+  the crate takes exact or floating-point input in one method, `int` and `Fraction` (`Rational`)
+  are exact and `float` (`number`) is floating point. Floating point is refused or rounded as the
+  crate does it.
+- **Errors** are those of the language. A value of the wrong type is a `TypeError`; one of the
+  wrong shape, length or dimension a `ValueError` in Python and a `RangeError` in TypeScript, with
+  the text of the binding. A value the crate refuses, or that the binding refuses as an overflow,
+  is an error of the crate's variant: in Python an exception class `<Variant>Error`, a subclass of
+  `SymcrysError`, itself a subclass of `ValueError` (`OverflowError` is also a subclass of
+  Python's own); in TypeScript a `SymcrysError`, a subclass of `RangeError`, whose `kind` is the
+  name of the variant and whose `data`, a readonly plain object of the variant's fields, is typed
+  as a union told apart by `kind`. The message is the crate's, with the operation named as the
+  caller called it in its language (`CrystalClass.setting_with`, `CrystalClass.settingWith`; the
+  class for a constructor).
 - **Types.** Python ships complete stubs and `py.typed`, checked by `mypy --strict` and `stubtest`;
   TypeScript ships declarations under `strict`, without `any`.
 - **Documentation.** The doc comment of an item of a binding is written in the binding's source,
