@@ -1,6 +1,5 @@
 """The native module of the package, built with PyO3."""
 
-__all__ = ["version"]
+__all__ = ["__version__"]
 
-def version() -> str:
-    """The version of the package, which is that of the crate ``symcrys``."""
+__version__: str

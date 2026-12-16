@@ -8,12 +8,11 @@ use pyo3::pymodule;
 /// The native module `symcrys._native`.
 #[pymodule]
 mod _native {
-    use pyo3::pyfunction;
+    use pyo3::prelude::{Bound, PyModule, PyModuleMethods, PyResult};
 
-    /// The version of the package, which is that of the crate `symcrys`.
-    #[pyfunction]
-    #[must_use]
-    fn version() -> &'static str {
-        env!("CARGO_PKG_VERSION")
+    /// Adds `__version__`, the version of the package, which is that of the crate `symcrys`.
+    #[pymodule_init]
+    fn init(module: &Bound<'_, PyModule>) -> PyResult<()> {
+        module.add("__version__", env!("CARGO_PKG_VERSION"))
     }
 }
