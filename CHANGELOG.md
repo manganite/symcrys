@@ -39,4 +39,11 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   as a regression test; deliberate differences are listed in `tests/pins/DEVIATIONS.md`. Rust
   1.88 or later.
 
+- A text form of an operation (`SymOp`: `Display` and `FromStr`), read back as the same operation
+  in one, two and three dimensions: the coordinates of the image of a point as ITA writes a
+  general position (`-x,y,-z+1/2`), and for an operation of a magnetic group after them the image
+  of the magnetic moment, as ITA 2016 Table 3.6.3.2 prints it (`-x,y,-z [u,-v,w]` for 2′ along
+  b). Read also with the overbars of print (`x̄, y, z̄ [u, v̄, w]`) and with the time reversal as a
+  last entry ±1 (`-x,y,-z,-1`); a moment that is not the image of `[u,v,w]` is refused.
+
 [Unreleased]: https://github.com/manganite/symcrys_rust/commits/main

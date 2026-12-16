@@ -114,7 +114,7 @@ impl<const N: usize> sealed::Direction<N> for Uvw<N> {
     }
 
     fn image<T: TimeReversal>(self, op: &PointOp<N, T>) -> Result<Self> {
-        Ok(Self(*op.direction(Vector::new(self.0))?.components()))
+        op.direction(self)
     }
 
     fn is_face(self) -> bool {
@@ -130,7 +130,7 @@ impl<const N: usize> sealed::Direction<N> for Hkl<N> {
     }
 
     fn image<T: TimeReversal>(self, op: &PointOp<N, T>) -> Result<Self> {
-        Ok(Self(*op.face(Vector::new(self.0))?.components()))
+        op.face(self)
     }
 
     fn is_face(self) -> bool {

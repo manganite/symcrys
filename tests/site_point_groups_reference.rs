@@ -218,11 +218,7 @@ fn every_point_direction_and_face_of_a_crystal_class_has_the_printed_site_symmet
         let hkl = Hkl(integers::<3>(&row[7]));
         let site = s.site_symmetry(hkl).unwrap();
         for op in &site.group {
-            assert_eq!(
-                op.face(Vector::new(hkl.0)).unwrap(),
-                Vector::new(hkl.0),
-                "{what}"
-            );
+            assert_eq!(op.face(hkl).unwrap(), hkl, "{what}");
         }
         let found = site.point_group().unwrap();
         assert_eq!(found.key(), expected, "{what}: face {hkl:?}");

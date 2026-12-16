@@ -1,7 +1,10 @@
 //! Every reason of [`Error::InvalidInput`] and every expectation of [`Error::Parse`] a caller
 //! meets, with the full text of the error: an error with an operation names the public method the
 //! caller called; a reason says what is wrong and how to pass the input, an expectation what is
-//! read.
+//! read; besides the operation, a text names values and the crate's concepts, not items of Rust.
+
+#[path = "../src/error/tests/items_of_rust.rs"]
+mod items_of_rust;
 
 use std::fmt::Debug;
 use std::str::FromStr;
@@ -20,8 +23,8 @@ use symcrys::plane_point_groups::{
 };
 use symcrys::{
     AffineOp, CellAngle, CellParameter, CoordinateChange, Coordinates, Hkil, Hkl, IndexForm,
-    IntrinsicSymmetry, MagneticTensorProperty, Matrix, NonMagnetic, OperationDescription, PointOp,
-    Rational, Setting, SettingQuery, SymbolicIndices, Tensor, TensorKind, TensorProperty,
+    IntrinsicSymmetry, Magnetic, MagneticTensorProperty, Matrix, NonMagnetic, OperationDescription,
+    PointOp, Rational, Setting, SettingQuery, SymbolicIndices, Tensor, TensorKind, TensorProperty,
     TensorRank, TensorSpec, TimeParity, Uvtw, Uvw, Vector, Voigt, VoigtFactor,
 };
 
@@ -35,12 +38,43 @@ fn read<T: FromStr<Err = symcrys::Error> + Debug>(input: &str) -> String {
     text(input.parse::<T>())
 }
 
-/// Each actual text equals the expected one; every difference is reported.
+/// A text without the operation it begins with, a path `Type::method` before the first `: `, and
+/// without the input of the caller it begins with, quoted as by `Debug`: what it says in its own
+/// words.
+fn own_words(text: &str) -> &str {
+    if let Some((head, rest)) = text.split_once(": ")
+        && head.contains("::")
+        && head
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == ':')
+    {
+        return rest;
+    }
+    if let Some(quoted) = text.strip_prefix('"') {
+        let mut escaped = false;
+        for (i, c) in quoted.char_indices() {
+            match c {
+                _ if escaped => escaped = false,
+                '\\' => escaped = true,
+                '"' => return &quoted[i + 1..],
+                _ => {}
+            }
+        }
+    }
+    text
+}
+
+/// Each actual text equals the expected one and names no item of Rust in its own words; every
+/// difference is reported.
 fn check(cases: &[(String, &str)]) {
     let wrong: Vec<String> = cases
         .iter()
         .filter(|(actual, expected)| actual != expected)
         .map(|(actual, expected)| format!("expected: {expected}\n  actual: {actual}"))
+        .chain(cases.iter().filter_map(|(actual, _)| {
+            let items = items_of_rust::items_of_rust(own_words(actual));
+            (!items.is_empty()).then(|| format!("items of Rust {items:?} in: {actual}"))
+        }))
         .collect();
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
@@ -51,6 +85,11 @@ fn r(n: i64) -> Rational {
 
 #[test]
 fn the_texts_of_cells_say_what_is_wrong_and_how_to_pass_it() {
+    // The texts give the bound of a degenerate cell as its value.
+    assert_eq!(
+        format!("{:e}", symcrys::tolerances::FLAT_CELL_RATIO),
+        "1e-6"
+    );
     let cases = [
         (
             text(
@@ -80,8 +119,8 @@ fn the_texts_of_cells_say_what_is_wrong_and_how_to_pass_it() {
                 .lattice(),
             ),
             "CellParameters::lattice: the angles give no cell: each must lie between 0° and 180°, \
-             and V/(abc) = √(1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ) above 1e-6 \
-             (`tolerances::FLAT_CELL_RATIO`); pass the angles of a cell that is not degenerate",
+             and V/(abc) = √(1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ) above 1e-6, at or \
+             below which a cell is degenerate; pass the angles of a cell that is not degenerate",
         ),
         // Three angles of 120° put the edges in one plane: V/(abc) = 0.
         (
@@ -97,8 +136,8 @@ fn the_texts_of_cells_say_what_is_wrong_and_how_to_pass_it() {
                 .lattice(),
             ),
             "CellParameters::lattice: the angles give no cell: each must lie between 0° and 180°, \
-             and V/(abc) = √(1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ) above 1e-6 \
-             (`tolerances::FLAT_CELL_RATIO`); pass the angles of a cell that is not degenerate",
+             and V/(abc) = √(1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ) above 1e-6, at or \
+             below which a cell is degenerate; pass the angles of a cell that is not degenerate",
         ),
         (
             text(
@@ -110,8 +149,8 @@ fn the_texts_of_cells_say_what_is_wrong_and_how_to_pass_it() {
                 .lattice(),
             ),
             "PlaneCellParameters::lattice: the angle gives no cell: γ must lie between 0° and \
-             180°, and sin γ above 1e-6 (`tolerances::FLAT_CELL_RATIO`); pass the angle of a cell \
-             that is not degenerate",
+             180°, and sin γ above 1e-6, at or below which a cell is degenerate; pass the angle of \
+             a cell that is not degenerate",
         ),
         (
             text(CellChoice::try_from(4)),
@@ -288,8 +327,8 @@ fn the_texts_of_settings_say_what_is_wrong_and_how_to_pass_it() {
             text(
                 CrystalClass::_6.setting_with(SettingQuery::new().axes(LatticeAxes::Rhombohedral)),
             ),
-            "CrystalClass::setting_with: no setting of the group meets the choice: `settings()` \
-             lists the settings, with their axes and unique axes",
+            "CrystalClass::setting_with: no setting of the group meets the choice: pass the axes \
+             or the unique axis of one of its settings, which the list of its settings gives",
         ),
         (
             text(
@@ -353,9 +392,9 @@ fn the_texts_that_refuse_shubnikov_symbols_say_what_to_write() {
         ),
         (
             read::<CrystalClass>("4:5"),
-            "\"4:5\" is not a Hermann–Mauguin symbol: an underline, `:` and `·` belong to \
-             Shubnikov's notation, which is written but not read; write the symbol of a crystal \
-             class in Hermann–Mauguin's",
+            "\"4:5\" is not a Hermann–Mauguin symbol: an underline, a colon and a middle dot \
+             belong to Shubnikov's notation, which is written but not read; write the symbol of a \
+             crystal class in Hermann–Mauguin's",
         ),
         (
             read::<MagneticPointGroup>("6\u{305}\u{332}"),
@@ -444,6 +483,42 @@ fn the_texts_of_operations_say_what_is_wrong_and_how_to_pass_it() {
             read::<OperationDescription<3>>("5"),
             "\"5\" is not a Seitz symbol of a point operation of dimension 3, such as 1, 1' or \
              m_100",
+        ),
+    ];
+    check(&cases);
+}
+
+#[test]
+fn the_texts_of_operations_read_from_text_say_what_is_read() {
+    let cases = [
+        (
+            read::<PointOp<3>>("x,y"),
+            "\"x,y\" is not an operation: the coordinates, without constant terms, of the image \
+             of the point x, y, z, separated by commas where there are several, such as -x,y,-z",
+        ),
+        (
+            read::<AffineOp<1, Magnetic>>("x"),
+            "\"x\" is not an operation of a magnetic group: the coordinates of the image of the \
+             point x, separated by commas where there are several, then in brackets the image of \
+             the magnetic moment u, such as -x+1/2 [u] or -x+1/2 [-u]; or the coordinates \
+             followed by a last entry +1 or -1 for time reversal, such as -x+1/2,-1",
+        ),
+        (
+            read::<AffineOp<3>>("-x,y,-z [u,-v,w]"),
+            "\"-x,y,-z [u,-v,w]\" is not an operation of a group without time reversal, which \
+             has no magnetic moment and no entry for time reversal: the coordinates alone, such \
+             as -x,y,-z+1/2",
+        ),
+        (
+            read::<PointOp<3>>("x+1/2,y,z"),
+            "\"x+1/2,y,z\" is not a point operation, which has no translation: the coordinates \
+             without constant terms, such as -x,y,-z",
+        ),
+        (
+            read::<PointOp<3, Magnetic>>("-x,y,-z [u,v,w]"),
+            "\"-x,y,-z [u,v,w]\" is not an operation whose magnetic moment, an axial time-odd \
+             vector, is carried by W times its determinant without time reversal and by minus \
+             that with it: after -x,y,-z the moment is [-u,v,-w] or [u,-v,w]",
         ),
     ];
     check(&cases);
