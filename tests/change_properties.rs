@@ -4,7 +4,7 @@
 //! as the textbook computation in plain floating point does, and its inverse carries them back.
 
 use proptest::prelude::*;
-use symcrys::{CoordinateChange, Error, Matrix, Rational, Tolerance, Vector};
+use symcrys::{CoordinateChange, Error, Hkl, Matrix, Rational, Tolerance, Uvw, Vector};
 
 /// Entries of a change between lattice bases, written in floating point.
 fn entry() -> impl Strategy<Value = f64> {
@@ -131,6 +131,11 @@ proptest! {
         let pf = *change.linear_part().map(Rational::to_f64).rows();
         let origin = *change.origin_shift().map(Rational::to_f64).components();
         let q = plain::inverse(&pf);
+        // Indices are carried exactly, as the exact vectors of their integers.
+        let indices = h.map(i64::from);
+        let exact = Vector::new(h.map(Rational::from));
+        prop_assert_eq!(change.direction(Uvw(indices)), change.direction(exact));
+        prop_assert_eq!(change.face(Hkl(indices)), change.face(exact));
         let h = h.map(f64::from);
         let g = [[1.0, 0.2, 0.0], [0.2, 2.0, 0.3], [0.0, 0.3, 3.0]];
         let moved: [f64; 3] = std::array::from_fn(|i| x[i] - origin[i]);
@@ -143,9 +148,9 @@ proptest! {
         let direction = change.direction(Vector::new(x)).unwrap();
         let scale = condition * 3.0 * size(q.as_flattened()) * size(&x);
         prop_assert!(near(direction.components(), &plain::apply(&q, x), scale), "{direction:?}");
-        let plane = change.plane(Vector::new(h)).unwrap();
+        let face = change.face(Vector::new(h)).unwrap();
         let scale = 3.0 * size(&h) * size(pf.as_flattened());
-        prop_assert!(near(plane.components(), &plain::row_times(h, &pf), scale), "{plane:?}");
+        prop_assert!(near(face.components(), &plain::row_times(h, &pf), scale), "{face:?}");
         let metric = change.metric(&Matrix::new(g)).unwrap();
         let expected = plain::product(&plain::transpose(&pf), &plain::product(&g, &pf));
         let scale = 9.0 * size(pf.as_flattened()).powi(2) * size(g.as_flattened());

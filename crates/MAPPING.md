@@ -147,12 +147,14 @@ to them.
   that of the parameter and the crate validates it. An options type of the crate
   (`WyckoffDistanceOptions`, `SettingQuery`) is folded into the keywords it builds.
 - **Rule S, one method for several kinds of argument.** A method generic over a sealed trait
-  (`Site`, `Point`, `Direction`) or over `T: Real` is one method with overloads: in the Python
-  stubs `@overload` per kind of argument, in the declarations one signature per kind, each with
-  the result type of its kind (`site_symmetry(x: Uvw) -> SiteSymmetry[Uvw]`). The sealed trait is
-  a union type alias of the argument types; `Point` names points only, as `GUIDE.md` §5 names
-  them. Where the crate has a `_with` for one kind only (a point in floating point), the
-  tolerance is accepted with that kind only; with another kind it is a `TypeError`.
+  (`Site`, `Point`, `Direction`, `DirectVector`, `ReciprocalVector`) or over `T: Real` is one
+  method with overloads: in the Python stubs `@overload` per kind of argument, in the
+  declarations one signature per kind, each with the result type of its kind
+  (`site_symmetry(x: Uvw) -> SiteSymmetry[Uvw]`); where the result type is the same for every
+  kind, one signature with the union (`Lattice::direction`). The sealed trait is a union type
+  alias of the argument types; `Point` names points only, as `GUIDE.md` §5 names them. Where the
+  crate has a `_with` for one kind only (a point in floating point), the tolerance is accepted
+  with that kind only; with another kind it is a `TypeError`.
 - **Rule C, conversions and constructors.** `From<A> for B` and `TryFrom<A> for B` are, in Python,
   the constructor of `B` taking an `A`; in TypeScript `B.from(a)`, or nothing where the union of
   `A` is part of that of `B`. A conversion that the crate also names (a method, a variant) has
@@ -322,8 +324,8 @@ to them.
 | `SymOp::compose` | `compose(other: SymOp) -> SymOp` | `compose(other: SymOp): SymOp` |  |
 | `SymOp::inverse` | `inverse() -> SymOp` | `inverse(): SymOp` |  |
 | `SymOp::point` | `point(x: FractionArrayLike) -> FractionArray; point(x: FloatArrayLike) -> FloatArray` | `point(x: Rational[]): Rational[]; point(x: number[]): number[]` | Overloads: exact or floating point by the type of the entries (rule N). |
-| `SymOp::direction` | `direction(uvw: IntArrayLike) -> IntArray` | `direction(uvw: number[]): number[]` | To take `Uvw` and `Hkl`, a change of the crate before the bindings. |
-| `SymOp::face` | `face(hkl: IntArrayLike) -> IntArray` | `face(hkl: number[]): number[]` | To take `Uvw` and `Hkl`, a change of the crate before the bindings. |
+| `SymOp::direction` | `direction(uvw: Uvw) -> Uvw` | `direction(uvw: Uvw): Uvw` |  |
+| `SymOp::face` | `face(hkl: Hkl) -> Hkl` | `face(hkl: Hkl): Hkl` |  |
 | `SymOp::transformed` | `transformed(change: CoordinateChange) -> SymOp` | `transformed(change: CoordinateChange): SymOp` | Several impl blocks: `PointOp<N, T>`, `AffineOp<N, T>`; one method. |
 | `PointOp` | `PointOp = SymOp[T, None]` | `type PointOp<T = undefined> = SymOp<T, undefined>` | A type alias, as in the crate; `T` defaults to `None` (rule G). |
 | `AffineOp` | `AffineOp = SymOp[T, FractionArray]` | `type AffineOp<T = undefined> = SymOp<T, Rational[]>` | A type alias, as in the crate; `T` defaults to `None` (rule G). |
@@ -533,10 +535,10 @@ the note of each row names the families, found by compiling every method for eve
 | `Lattice::basis` | `basis() -> FloatArray` | `basis(): number[][]` |  |
 | `Lattice::metric` | `metric() -> FloatArray` | `metric(): number[][]` |  |
 | `Lattice::reciprocal` | `reciprocal() -> FloatArray` | `reciprocal(): number[][]` |  |
-| `Lattice::direction` | `direction(uvw: FloatArrayLike) -> FloatArray` | `direction(uvw: number[]): number[]` | To take the types of the other methods, a change of the crate before the bindings. |
-| `Lattice::face_normal` | `face_normal(hkl: FloatArrayLike) -> FloatArray` | `faceNormal(hkl: number[]): number[]` | To take the types of the other methods, a change of the crate before the bindings. |
-| `Lattice::angle_between_directions` | `angle_between_directions(u: FloatArrayLike, v: FloatArrayLike) -> float` | `angleBetweenDirections(u: number[], v: number[]): number` | To take the types of the other methods, a change of the crate before the bindings. |
-| `Lattice::angle_between_planes` | `angle_between_planes(h1: FloatArrayLike, h2: FloatArrayLike) -> float` | `angleBetweenPlanes(h1: number[], h2: number[]): number` | To take the types of the other methods, a change of the crate before the bindings. |
+| `Lattice::direction` | `direction(uvw: DirectVector) -> FloatArray` | `direction(uvw: DirectVector): number[]` | One signature, the result being floating point for every kind of argument (rule S). |
+| `Lattice::face_normal` | `face_normal(hkl: ReciprocalVector) -> FloatArray` | `faceNormal(hkl: ReciprocalVector): number[]` | As `direction`. |
+| `Lattice::angle_between_directions` | `angle_between_directions(u: DirectVector, v: DirectVector) -> float` | `angleBetweenDirections(u: DirectVector, v: DirectVector): number` | Each argument of its own kind, as in the crate. |
+| `Lattice::angle_between_planes` | `angle_between_planes(h1: ReciprocalVector, h2: ReciprocalVector) -> float` | `angleBetweenPlanes(h1: ReciprocalVector, h2: ReciprocalVector): number` | As `angle_between_directions`. |
 | `Lattice::parameters` | `parameters() -> CellParameters \| PlaneCellParameters` | `parameters(): CellParameters \| PlaneCellParameters` | Of space (`CellParameters`) and the plane (`PlaneCellParameters`); raises `ValueError` (`RangeError`) for N = 1 (decision 17). |
 | `impl TryFrom<CellParameters> for Lattice` | `CellParameters.lattice()` | `CellParameters.lattice()` | The same conversion as `CellParameters::lattice`; no second name (rule C). |
 | `impl TryFrom<PlaneCellParameters> for Lattice` | `PlaneCellParameters.lattice()` | `PlaneCellParameters.lattice()` | The same conversion as `PlaneCellParameters::lattice`; no second name (rule C). |
@@ -552,9 +554,13 @@ the note of each row names the families, found by compiling every method for eve
 | `CoordinateChange::inverse` | `inverse() -> CoordinateChange` | `inverse(): CoordinateChange` |  |
 | `CoordinateChange::then` | `then(next: CoordinateChange) -> CoordinateChange` | `then(next: CoordinateChange): CoordinateChange` |  |
 | `CoordinateChange::point` | `point(x: FractionArrayLike) -> FractionArray; point(x: FloatArrayLike) -> FloatArray` | `point(x: Rational[]): Rational[]; point(x: number[]): number[]` | Overloads: exact or floating point by the type of the entries (rule N). |
-| `CoordinateChange::direction` | `direction(u: FractionArrayLike) -> FractionArray; direction(u: FloatArrayLike) -> FloatArray` | `direction(u: Rational[]): Rational[]; direction(u: number[]): number[]` | Overloads: exact or floating point by the type of the entries (rule N). To take `Uvw` and `Hkl`, a change of the crate before the bindings. |
-| `CoordinateChange::plane` | `plane(h: FractionArrayLike) -> FractionArray; plane(h: FloatArrayLike) -> FloatArray` | `plane(h: Rational[]): Rational[]; plane(h: number[]): number[]` | Overloads: exact or floating point by the type of the entries (rule N). To take `Uvw` and `Hkl`, a change of the crate before the bindings. |
+| `CoordinateChange::direction` | `direction(uvw: Uvw) -> FractionArray; direction(uvw: FractionArrayLike) -> FractionArray; direction(uvw: FloatArrayLike) -> FloatArray` | `direction(uvw: Uvw): Rational[]; direction(uvw: Rational[]): Rational[]; direction(uvw: number[]): number[]` | Overloads per kind of argument (rule S): a lattice direction and an exact vector give exact coefficients, in general fractions; a vector in floating point gives floating point (rule N). |
+| `CoordinateChange::face` | `face(hkl: Hkl) -> FractionArray; face(hkl: FractionArrayLike) -> FractionArray; face(hkl: FloatArrayLike) -> FloatArray` | `face(hkl: Hkl): Rational[]; face(hkl: Rational[]): Rational[]; face(hkl: number[]): number[]` | As `direction`: the Miller indices of a face and an exact vector give exact coefficients, in general fractions. |
 | `CoordinateChange::metric` | `metric(g: FloatArrayLike) -> FloatArray` | `metric(g: number[][]): number[][]` |  |
+| `DirectVector` | `DirectVector = Uvw \| FractionArrayLike \| FloatArrayLike` | `type DirectVector = Uvw \| Rational[] \| number[]` | A sealed trait of the argument types of `Lattice::direction`, `Lattice::angle_between_directions` and `CoordinateChange::direction`: a union type alias (rule S); a vector exact or floating point by the type of the entries (rule N). |
+| `DirectVector::Number` | — | — | **Excluded:** the number of the coefficients in another basis, given in a binding by the result type of each overload (rule S). |
+| `ReciprocalVector` | `ReciprocalVector = Hkl \| FractionArrayLike \| FloatArrayLike` | `type ReciprocalVector = Hkl \| Rational[] \| number[]` | A sealed trait of the argument types of `Lattice::face_normal`, `Lattice::angle_between_planes` and `CoordinateChange::face`: a union type alias (rule S); a vector exact or floating point by the type of the entries (rule N). |
+| `ReciprocalVector::Number` | — | — | **Excluded:** as `DirectVector::Number`. |
 | `CellAngle` | `class CellAngle(enum.Enum)` | `type CellAngle = 'Alpha' \| 'Beta' \| 'Gamma'` | Rule E. Traits: Display, FromStr, Eq, Hash, Ord. |
 | `CellAngle::symbol` | `symbol() -> str` | `CellAngle.symbol(x: CellAngle): string` | TypeScript: a function of the namespace of the union (rule E). |
 | `CellParameter` | `class CellParameter(enum.Enum)` | `type CellParameter = 'A' \| 'B' \| 'C' \| 'Alpha' \| 'Beta' \| 'Gamma'` | Rule E. Traits: Display, FromStr, Eq, Hash, Ord. |

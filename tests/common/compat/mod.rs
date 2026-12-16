@@ -237,8 +237,8 @@ pub fn change_of_coordinates<const N: usize, T: TimeReversal>(
     });
     let maps: [(&str, Changed<N>); 3] = [
         ("points", CoordinateChange::point::<f64>),
-        ("directions", CoordinateChange::direction::<f64>),
-        ("planes", CoordinateChange::plane::<f64>),
+        ("directions", CoordinateChange::direction::<Vector<f64, N>>),
+        ("planes", CoordinateChange::face::<Vector<f64, N>>),
     ];
     for (name, map) in maps {
         let Some(given) = quantities.get(name) else {

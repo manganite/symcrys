@@ -1,6 +1,7 @@
 //! Changes of the coordinate system: an exact change of basis P and an exact shift of origin p.
 
 use crate::error::{Error, Result};
+use crate::lattice::{DirectVector, ReciprocalVector};
 use crate::math::exact;
 use crate::math::fraction::{simplest_within, written_fraction};
 use crate::math::matrix::assert_small;
@@ -238,28 +239,56 @@ impl<const N: usize> CoordinateChange<N> {
         })
     }
 
-    /// The coefficients `[uvw]′ = Q[uvw]` of a vector, such as a direction, exact or in floating
-    /// point ([`Real`]); the origin shift does not change them (ITA 2016 eq. (1.5.2.3), p. 83).
+    /// The coefficients `[uvw]′ = Q[uvw]` of a vector of direct space in the new basis
+    /// ([`DirectVector`]): of a lattice direction [`Uvw`](crate::Uvw) or an exact vector, an
+    /// exact [`Vector<Rational, N>`]; of a vector in floating point, a [`Vector<f64, N>`]. The
+    /// origin shift does not change them (ITA 2016 eq. (1.5.2.3), p. 83). The coefficients of a
+    /// lattice direction are integers where Q is an integer matrix, and in general fractions: a
+    /// vector of the old basis vectors with integer coefficients need not have integer
+    /// coefficients in the new ones. They are neither scaled nor rounded; the coprime integers
+    /// along them, the lattice direction `[uvw]′`, are the caller's to take.
+    ///
+    /// ```
+    /// use symcrys::{CoordinateChange, Hkl, Matrix, Rational, Uvw, Vector};
+    ///
+    /// // The cell doubled along a, a′ = 2a: [100] is half of a′, (100) is (200) of the new cell.
+    /// let (zero, one, two) = (Rational::ZERO, Rational::ONE, Rational::integer(2)?);
+    /// let doubled = CoordinateChange::from_linear(Matrix::new([
+    ///     [two, zero, zero],
+    ///     [zero, one, zero],
+    ///     [zero, zero, one],
+    /// ]))?;
+    /// let half = Rational::new(1, 2)?;
+    /// assert_eq!(doubled.direction(Uvw([1, 0, 0]))?, Vector::new([half, zero, zero]));
+    /// assert_eq!(doubled.face(Hkl([1, 0, 0]))?, Vector::new([two, zero, zero]));
+    /// assert_eq!(doubled.direction(Vector::new([1.0, 0.0, 0.0]))?, Vector::new([0.5, 0.0, 0.0]));
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
     ///
     /// # Errors
     ///
     /// As [`point`](Self::point).
-    pub fn direction<T: Real>(&self, u: Vector<T, N>) -> Result<Vector<T, N>> {
+    pub fn direction<U: DirectVector<N>>(&self, uvw: U) -> Result<Vector<U::Number, N>> {
         crate::error::named("CoordinateChange::direction", || {
-            T::image(&self.inverse, u, OPERATION)
+            uvw.image(&self.inverse, OPERATION)
         })
     }
 
-    /// The Miller indices (hkl)′ = (hkl)P of a plane, or the coefficients of a vector of the
-    /// reciprocal basis, exact or in floating point ([`Real`]); the origin shift does not change
-    /// them (ITA 2016 eq. (1.5.2.2), p. 83).
+    /// The coefficients (hkl)′ = (hkl)P of a vector of reciprocal space in the new reciprocal
+    /// basis ([`ReciprocalVector`]): of the Miller indices of a face [`Hkl`](crate::Hkl) or an
+    /// exact vector, an exact [`Vector<Rational, N>`]; of a vector in floating point, a
+    /// [`Vector<f64, N>`]. The origin shift does not change them (ITA 2016 eq. (1.5.2.2), p. 83).
+    /// The coefficients of a face are integers where P is an integer matrix, and in general
+    /// fractions. They are neither scaled nor rounded; the coprime integers along them, the
+    /// Miller indices of the face in the new basis, are the caller's to take. An example is that
+    /// of [`direction`](Self::direction).
     ///
     /// # Errors
     ///
     /// As [`point`](Self::point).
-    pub fn plane<T: Real>(&self, h: Vector<T, N>) -> Result<Vector<T, N>> {
-        crate::error::named("CoordinateChange::plane", || {
-            T::image(&self.linear.transpose(), h, OPERATION)
+    pub fn face<H: ReciprocalVector<N>>(&self, hkl: H) -> Result<Vector<H::Number, N>> {
+        crate::error::named("CoordinateChange::face", || {
+            hkl.image(&self.linear.transpose(), OPERATION)
         })
     }
 
@@ -309,6 +338,7 @@ impl<const N: usize> Default for CoordinateChange<N> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lattice::{Hkl, Uvw};
 
     fn r(n: i64, d: i64) -> Rational {
         Rational::new(n, d).unwrap()
@@ -609,13 +639,24 @@ mod tests {
         );
         let h = Vector::new([Rational::ONE, Rational::ONE, z()]);
         assert_eq!(
-            c.plane(h).unwrap(),
+            c.face(h).unwrap(),
             Vector::new([Rational::ONE, Rational::integer(3).unwrap(), z()])
         );
         assert_eq!(
-            c.plane(Vector::new([1.0, 1.0, 0.0])).unwrap(),
+            c.face(Vector::new([1.0, 1.0, 0.0])).unwrap(),
             Vector::new([1.0, 3.0, 0.0])
         );
+        // Indices give the exact vectors of their integers: Q[010] = [−1/2, 1/2, 0], a direction of
+        // the old lattice that is none of the new; (110)P = (130).
+        assert_eq!(
+            c.direction(Uvw([1, 0, 0])),
+            Ok(Vector::new([Rational::ONE, z(), z()]))
+        );
+        assert_eq!(
+            c.direction(Uvw([0, 1, 0])),
+            Ok(Vector::new([r(-1, 2), r(1, 2), z()]))
+        );
+        assert_eq!(c.face(Hkl([1, 1, 0])), c.face(h));
         // The hexagonal metric (a = 1) becomes that of the orthohexagonal cell: a = 1, b = √3.
         let g = Matrix::new([[1.0, -0.5, 0.0], [-0.5, 1.0, 0.0], [0.0, 0.0, 1.0]]);
         assert_eq!(
@@ -712,11 +753,11 @@ mod tests {
         // Planes: (hkl)P with h = 10³⁰⁰ and P₀₀ = 2⁻⁶², then 2⁶² · 2⁻⁶².
         let c = CoordinateChange::from_linear(diag(small, one)).unwrap();
         assert_eq!(
-            c.plane(Vector::new([1e-300, 0.0, 0.0])).unwrap()[0],
+            c.face(Vector::new([1e-300, 0.0, 0.0])).unwrap()[0],
             1e-300 * (1.0 / 4_611_686_018_427_387_904.0)
         );
         assert!(matches!(
-            c.plane(Vector::new([5e-324, 0.0, 0.0])),
+            c.face(Vector::new([5e-324, 0.0, 0.0])),
             Err(Error::OutOfRange { .. })
         ));
         // The hR metric of thirds: G′ symmetric bit for bit.
@@ -800,10 +841,23 @@ mod tests {
             c.direction(Vector::new([r(1, 1)])),
             Ok(Vector::new([r(1, 2)]))
         );
-        assert_eq!(c.plane(Vector::new([r(1, 1)])), Ok(Vector::new([r(2, 1)])));
+        assert_eq!(c.face(Vector::new([r(1, 1)])), Ok(Vector::new([r(2, 1)])));
+        assert_eq!(c.direction(Uvw([1])), Ok(Vector::new([r(1, 2)])));
+        assert_eq!(c.face(Hkl([1])), Ok(Vector::new([r(2, 1)])));
+        // An index i64::MIN, which no rational holds, is carried where its image fits.
+        assert_eq!(
+            c.direction(Uvw([i64::MIN])),
+            Ok(Vector::new([r(-(1 << 62), 1)]))
+        );
+        assert_eq!(
+            c.face(Hkl([i64::MIN])),
+            Err(Error::Overflow {
+                operation: "CoordinateChange::face"
+            })
+        );
         assert_eq!(c.point(Vector::new([0.75])), Ok(Vector::new([0.25])));
         assert_eq!(c.direction(Vector::new([1.0])), Ok(Vector::new([0.5])));
-        assert_eq!(c.plane(Vector::new([1.0])), Ok(Vector::new([2.0])));
+        assert_eq!(c.face(Vector::new([1.0])), Ok(Vector::new([2.0])));
         assert_eq!(c.metric(&Matrix::new([[1.5]])), Ok(Matrix::new([[6.0]])));
         // The inverse (1/2, −1/8) and the composition with it, the identity.
         let back = c.inverse().unwrap();

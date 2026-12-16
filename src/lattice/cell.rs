@@ -6,6 +6,7 @@
 //! range of `f64` keeps the digits of the plain formulas.
 
 use crate::error::{Error, Result};
+use crate::lattice::{DirectVector, ReciprocalVector};
 use crate::math::matrix::assert_small;
 use crate::math::matrix::{cofactor, leibniz};
 use crate::math::trig::{atan2_deg, cos_deg, sin_deg};
@@ -274,32 +275,38 @@ impl<const N: usize> Lattice<N> {
         })
     }
 
-    /// The Cartesian unit vector of the lattice direction `uvw`, A·uvw normalised.
+    /// The Cartesian unit vector of the direction `uvw`, A·uvw normalised: of a lattice direction
+    /// [`Uvw`](crate::Uvw), or of a vector by its coefficients in the basis, exact or in floating
+    /// point ([`DirectVector`]). The coefficients are taken as `f64`, an index or a fraction
+    /// correctly rounded (an index exactly below 2⁵³ in magnitude).
     ///
     /// # Errors
     ///
-    /// [`Error::NotFinite`] for a component that is not finite; [`Error::ZeroVector`] for the zero
-    /// vector.
-    pub fn direction(&self, uvw: [f64; N]) -> Result<Vector<f64, N>> {
+    /// [`Error::NotFinite`] for a coefficient in floating point that is not finite;
+    /// [`Error::ZeroVector`] for the zero vector.
+    pub fn direction<U: DirectVector<N>>(&self, uvw: U) -> Result<Vector<f64, N>> {
         crate::error::named("Lattice::direction", || {
             let operation = "Lattice::direction";
-            let u = ext(&uvw, operation)?;
+            let u = ext(&uvw.to_f64(), operation)?;
             let a = self.ext_basis();
             unit_ext(std::array::from_fn(|i| dot_ext(&a[i], &u)), operation)
         })
     }
 
-    /// The Cartesian unit normal of the plane `hkl`, A⁻ᵀ·hkl normalised: its direction is the
-    /// cofactor matrix of A applied to `hkl`, whatever the scale of the basis.
+    /// The Cartesian unit normal of the face `hkl`, A⁻ᵀ·hkl normalised: of the Miller indices of a
+    /// face [`Hkl`](crate::Hkl), or of a vector by its coefficients in the reciprocal basis, exact
+    /// or in floating point ([`ReciprocalVector`]), taken as `f64` as by
+    /// [`direction`](Self::direction). Its direction is the cofactor matrix of A applied to `hkl`,
+    /// whatever the scale of the basis.
     ///
     /// # Errors
     ///
-    /// [`Error::NotFinite`] for an index that is not finite; [`Error::ZeroVector`] for the zero
-    /// vector.
-    pub fn face_normal(&self, hkl: [f64; N]) -> Result<Vector<f64, N>> {
+    /// [`Error::NotFinite`] for a coefficient in floating point that is not finite;
+    /// [`Error::ZeroVector`] for the zero vector.
+    pub fn face_normal<H: ReciprocalVector<N>>(&self, hkl: H) -> Result<Vector<f64, N>> {
         crate::error::named("Lattice::face_normal", || {
             let operation = "Lattice::face_normal";
-            let h = ext(&hkl, operation)?;
+            let h = ext(&hkl.to_f64(), operation)?;
             let a = self.ext_basis();
             // A⁻ᵀ = cof(A) / det A: the cofactor matrix gives the direction without a division.
             let cofactor = |i: usize, j: usize| cofactor(N, i, j, |r, c| a[r][c]);
@@ -314,26 +321,38 @@ impl<const N: usize> Lattice<N> {
         })
     }
 
-    /// The angle in degrees between the lattice directions `u` and `v`.
+    /// The angle in degrees between the directions `u` and `v`, each a lattice direction or a
+    /// vector by its coefficients in the basis ([`DirectVector`]), as
+    /// [`direction`](Self::direction) takes them.
     ///
     /// # Errors
     ///
-    /// [`Error::NotFinite`] for a component that is not finite; [`Error::ZeroVector`] for a zero
-    /// vector.
-    pub fn angle_between_directions(&self, u: [f64; N], v: [f64; N]) -> Result<f64> {
+    /// [`Error::NotFinite`] for a coefficient in floating point that is not finite;
+    /// [`Error::ZeroVector`] for a zero vector.
+    pub fn angle_between_directions<U: DirectVector<N>, V: DirectVector<N>>(
+        &self,
+        u: U,
+        v: V,
+    ) -> Result<f64> {
         crate::error::named("Lattice::angle_between_directions", || {
             Ok(angle(&self.direction(u)?, &self.direction(v)?))
         })
     }
 
-    /// The angle in degrees between the normals of the planes `h1` and `h2`: 180° minus the
+    /// The angle in degrees between the normals of the faces `h1` and `h2`, each the Miller
+    /// indices of a face or a vector by its coefficients in the reciprocal basis
+    /// ([`ReciprocalVector`]), as [`face_normal`](Self::face_normal) takes them: 180° minus the
     /// interior dihedral angle of two faces.
     ///
     /// # Errors
     ///
-    /// [`Error::NotFinite`] for an index that is not finite; [`Error::ZeroVector`] for a zero
-    /// vector.
-    pub fn angle_between_planes(&self, h1: [f64; N], h2: [f64; N]) -> Result<f64> {
+    /// [`Error::NotFinite`] for a coefficient in floating point that is not finite;
+    /// [`Error::ZeroVector`] for a zero vector.
+    pub fn angle_between_planes<H1: ReciprocalVector<N>, H2: ReciprocalVector<N>>(
+        &self,
+        h1: H1,
+        h2: H2,
+    ) -> Result<f64> {
         crate::error::named("Lattice::angle_between_planes", || {
             Ok(angle(&self.face_normal(h1)?, &self.face_normal(h2)?))
         })
@@ -500,6 +519,8 @@ impl Lattice<2> {
 #[allow(clippy::float_cmp)] // the values are exact
 mod tests {
     use super::*;
+    use crate::Rational;
+    use crate::lattice::{Hkl, Uvw};
 
     fn hexagonal() -> Lattice<3> {
         CellParameters {
@@ -584,22 +605,22 @@ mod tests {
         let g = h.metric().unwrap();
         assert_eq!(g[(0, 1)], -0.5);
         assert_eq!(
-            h.angle_between_directions([1.0, 0.0, 0.0], [1.0, 0.0, 0.0]),
+            h.angle_between_directions(Uvw([1, 0, 0]), Uvw([1, 0, 0])),
             Ok(0.0)
         );
         assert_eq!(
-            h.angle_between_directions([1.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
+            h.angle_between_directions(Uvw([1, 0, 0]), Uvw([0, 0, 1])),
             Ok(90.0)
         );
         assert!(
-            (h.angle_between_directions([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
+            (h.angle_between_directions(Uvw([1, 0, 0]), Uvw([0, 1, 0]))
                 .unwrap()
                 - 120.0)
                 .abs()
                 < 1e-12
         );
         assert!(
-            (h.angle_between_planes([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
+            (h.angle_between_planes(Hkl([1, 0, 0]), Hkl([0, 1, 0]))
                 .unwrap()
                 - 60.0)
                 .abs()
@@ -614,6 +635,50 @@ mod tests {
     }
 
     #[test]
+    fn directions_and_faces_are_the_same_as_indices_exact_vectors_and_floating_point_vectors() {
+        let h = hexagonal();
+        let r = |n: i64, d: i64| Rational::new(n, d).unwrap();
+        let direction = h.direction(Uvw([2, 1, 0])).unwrap();
+        // A·[210] = 2a + b = (3/2, √3/2, 0) = √3·(√3/2, 1/2, 0); [1, 1/2, 0] is half of it.
+        let half_sqrt3 = 3.0_f64.sqrt() / 2.0;
+        assert!((direction[0] - half_sqrt3).abs() <= 2.0 * f64::EPSILON);
+        assert!((direction[1] - 0.5).abs() <= 2.0 * f64::EPSILON);
+        assert_eq!(direction[2], 0.0);
+        assert_eq!(
+            h.direction(Vector::new([r(1, 1), r(1, 2), Rational::ZERO])),
+            Ok(direction)
+        );
+        assert_eq!(h.direction(Vector::new([1.0, 0.5, 0.0])), Ok(direction));
+        let normal = h.face_normal(Hkl([1, 0, 0])).unwrap();
+        assert_eq!(
+            h.face_normal(Vector::new([r(1, 4), Rational::ZERO, Rational::ZERO])),
+            Ok(normal)
+        );
+        assert_eq!(h.face_normal(Vector::new([0.25, 0.0, 0.0])), Ok(normal));
+        // The kinds mix: [100] and (0.5, 0, 0) a, the same direction.
+        assert_eq!(
+            h.angle_between_directions(Uvw([1, 0, 0]), Vector::new([0.5, 0.0, 0.0])),
+            Ok(0.0)
+        );
+        assert_eq!(
+            h.angle_between_planes(Hkl([0, 0, 1]), Vector::new([r(1, 2), r(1, 2), r(0, 1)])),
+            Ok(90.0)
+        );
+        assert!(matches!(
+            h.direction(Vector::new([f64::NAN, 0.0, 0.0])),
+            Err(Error::NotFinite {
+                operation: "Lattice::direction"
+            })
+        ));
+        assert!(matches!(
+            h.face_normal(Hkl([0, 0, 0])),
+            Err(Error::ZeroVector {
+                operation: "Lattice::face_normal"
+            })
+        ));
+    }
+
+    #[test]
     fn integer_cells_have_exact_metrics_and_extreme_cells_are_regular() {
         let l = Lattice::new([[2.0, 1.0, 0.0], [0.0, 3.0, 1.0], [0.0, 0.0, 4.0]]).unwrap();
         assert_eq!(
@@ -623,13 +688,13 @@ mod tests {
         let big = Lattice::new([[1e200, 0.0, 0.0], [0.0, 1e200, 0.0], [0.0, 0.0, 1e200]]).unwrap();
         assert!(matches!(big.metric(), Err(Error::OutOfRange { .. })));
         assert_eq!(
-            big.angle_between_directions([1.0, 1.0, 0.0], [1.0, 0.0, 0.0])
+            big.angle_between_directions(Uvw([1, 1, 0]), Uvw([1, 0, 0]))
                 .map(|x| (x - 45.0).abs() < 1e-12),
             Ok(true)
         );
         let skew = Lattice::new([[1e-200, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1e200]]).unwrap();
         assert_eq!(
-            skew.face_normal([0.0, 0.0, 1.0]),
+            skew.face_normal(Hkl([0, 0, 1])),
             Ok(Vector::new([0.0, 0.0, 1.0]))
         );
         assert!(matches!(
@@ -679,16 +744,16 @@ mod tests {
                     // divided by its length √(1 + δ²), compared within 4ε relative.
                     let case = format!("δ = {delta:e}, s = {s:e}, det {sign:+}");
                     let length = delta.mul_add(delta, 1.0).sqrt();
-                    let close = |hkl: [f64; 3], expected: [f64; 3]| {
+                    let close = |hkl: Hkl<3>, expected: [f64; 3]| {
                         let got = l.face_normal(hkl).unwrap();
                         got.components().iter().zip(expected).all(|(&g, e)| {
                             (g - e / length).abs() <= 4.0 * f64::EPSILON * (e / length).abs()
                         })
                     };
-                    assert!(close([1.0, 0.0, 0.0], [delta, 0.0, -sign]), "{case}");
-                    assert!(close([0.0, 1.0, 0.0], [0.0, delta, -sign]), "{case}");
+                    assert!(close(Hkl([1, 0, 0]), [delta, 0.0, -sign]), "{case}");
+                    assert!(close(Hkl([0, 1, 0]), [0.0, delta, -sign]), "{case}");
                     assert_eq!(
-                        l.face_normal([0.0, 0.0, 1.0]),
+                        l.face_normal(Hkl([0, 0, 1])),
                         Ok(Vector::new([0.0, 0.0, sign])),
                         "{case}"
                     );
@@ -696,7 +761,7 @@ mod tests {
                     // atan(δ√2) to rounding.
                     let expected = (2.0_f64.sqrt() * delta).to_degrees();
                     let angle = l
-                        .angle_between_planes([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
+                        .angle_between_planes(Hkl([1, 0, 0]), Hkl([0, 1, 0]))
                         .unwrap();
                     assert!(
                         ((angle - expected) / expected).abs() < relative,
