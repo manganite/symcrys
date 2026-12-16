@@ -3,14 +3,13 @@
 
 use super::*;
 use crate::catalogue::{CatalogueKey, CrystalClass, PlanePointGroup};
-use crate::math::{Matrix, Vector};
+use crate::lattice::Uvw;
+use crate::math::Matrix;
 use crate::op::{NonMagnetic, PointOp};
 
 /// The orbit and stabiliser of a direction under a list of point operations that form a group.
 fn check<const N: usize>(ops: &[PointOp<N>], x: [i64; N]) -> usize {
-    let act = |op: &PointOp<N>| {
-        Ok::<_, crate::Error>(*op.direction(Vector::new(x)).unwrap().components())
-    };
+    let act = |op: &PointOp<N>| Ok::<_, crate::Error>(op.direction(Uvw(x)).unwrap().0);
     let h = stabiliser(ops, |op| Ok::<_, crate::Error>(act(op)? == x)).unwrap();
     let o = orbit(ops, act).unwrap();
     // |G| = |orbit| · |H|; the elements onto the first image are H; each element of an entry maps

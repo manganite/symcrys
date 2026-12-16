@@ -503,7 +503,7 @@ fn plane_point(v: &Value) -> Result<[f64; 2], Answer> {
     numbers::<2>(v).map_err(|_| not_compared())
 }
 
-fn point_site(s: &SiteSymmetry<Vector<f64, 2>>) -> Value {
+fn point_site<O>(s: &SiteSymmetry<Vector<f64, 2>, O>) -> Value {
     json!({
         "operations": s.operations,
         "point": s.site.components(),
@@ -512,7 +512,7 @@ fn point_site(s: &SiteSymmetry<Vector<f64, 2>>) -> Value {
     })
 }
 
-fn direction_site<D: symcrys::Site>(s: &SiteSymmetry<D>) -> Value {
+fn direction_site<D: symcrys::Site, O>(s: &SiteSymmetry<D, O>) -> Value {
     json!({
         "operations": s.operations,
         "multiplicity": s.multiplicity,
@@ -784,7 +784,7 @@ trait HasOperations {
     fn operations(&mut self) -> &mut Vec<usize>;
 }
 
-impl<X: symcrys::Site> HasOperations for SiteSymmetry<X> {
+impl<X: symcrys::Site, O> HasOperations for SiteSymmetry<X, O> {
     fn operations(&mut self) -> &mut Vec<usize> {
         &mut self.operations
     }

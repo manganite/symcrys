@@ -114,18 +114,21 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
         "reciprocalBasis" => lattice(a(0)).and_then(|l| Ok(rows(l.reciprocal()?.rows()))),
         "angleBetweenDirections" => lattice(a(0)).and_then(|l| {
             Ok(json!(l.angle_between_directions(
-                numbers(a(1))?,
-                numbers(a(2))?
+                Vector::new(numbers(a(1))?),
+                Vector::new(numbers(a(2))?)
             )?))
         }),
         "angleBetweenPlanes" => lattice(a(0)).and_then(|l| {
+            Ok(json!(l.angle_between_faces(
+                Vector::new(numbers(a(1))?),
+                Vector::new(numbers(a(2))?)
+            )?))
+        }),
+        "faceNormal" => lattice(a(0)).and_then(|l| {
             Ok(json!(
-                l.angle_between_planes(numbers(a(1))?, numbers(a(2))?)?
+                l.face_normal(Vector::new(numbers(a(1))?))?.components()
             ))
         }),
-        "faceNormal" => {
-            lattice(a(0)).and_then(|l| Ok(json!(l.face_normal(numbers(a(1))?)?.components())))
-        }
         "isValidCell" => is_valid_cell(a(0), a(1)),
         "cellTransformation" => cell_change(a(0), a(1), a(2)),
         "changeOfCoordinates" => change_of_coordinates(args),
@@ -285,17 +288,9 @@ fn setting_lattice(s: Setting<CrystalClass>) -> Lattice<3> {
     Lattice::new(s.lattice_basis()).expect("the basis of a setting is a lattice")
 }
 
-/// Indices as numbers, for the functions of a lattice: exact below 2⁵³ in magnitude, the nearest
-/// beyond.
-#[allow(clippy::unnecessary_wraps)]
-pub(super) fn float(indices: [i64; 3]) -> Result<[f64; 3], Answer> {
-    #[allow(clippy::cast_precision_loss)]
-    Ok(indices.map(|x| x as f64))
-}
-
 /// A lattice direction with its Cartesian unit vector in the basis of the setting.
 pub(super) fn axis(l: &Lattice<3>, u: Uvw<3>) -> Result<Value, Answer> {
-    Ok(json!({ "lattice": u.0, "cartesian": l.direction(float(u.0)?)?.components() }))
+    Ok(json!({ "lattice": u.0, "cartesian": l.direction(u)?.components() }))
 }
 
 pub(super) fn kind_name(kind: OperationKind) -> &'static str {
@@ -387,7 +382,7 @@ pub(super) fn direction_input(v: &Value) -> Result<DirectionInput, Answer> {
     }
 }
 
-pub(super) fn site<D: symcrys::Site>(s: &SiteSymmetry<D>, direction: &[f64; 3]) -> Value {
+pub(super) fn site<D: symcrys::Site, O>(s: &SiteSymmetry<D, O>, direction: &[f64; 3]) -> Value {
     json!({
         "operations": s.operations,
         "direction": direction,
@@ -404,13 +399,8 @@ fn site_symmetry(k: &Value, input: &Value, options: &Value) -> Reply {
     let t: Tolerance<Directions> = tolerance(options)?;
     let l = setting_lattice(s);
     Ok(match direction_input(input)? {
-        DirectionInput::Uvw(u) => {
-            site(&s.site_symmetry(u)?, l.direction(float(u.0)?)?.components())
-        }
-        DirectionInput::Hkl(h) => site(
-            &s.site_symmetry(h)?,
-            l.face_normal(float(h.0)?)?.components(),
-        ),
+        DirectionInput::Uvw(u) => site(&s.site_symmetry(u)?, l.direction(u)?.components()),
+        DirectionInput::Hkl(h) => site(&s.site_symmetry(h)?, l.face_normal(h)?.components()),
         DirectionInput::Cartesian(v) => {
             let c = s.cartesian_group().site_symmetry_with(Vector::new(v), t)?;
             json!({

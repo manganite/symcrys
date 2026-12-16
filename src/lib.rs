@@ -126,7 +126,8 @@ pub use analysis::{
 
 pub use lattice::indices::{Hkil, IndexForm, SymbolicIndices, Uvtw};
 pub use lattice::{
-    CellAngle, CellParameter, CellRestrictions, CoordinateChange, Coordinates, Hkl, Lattice, Uvw,
+    CellAngle, CellParameter, CellRestrictions, CoordinateChange, Coordinates, DirectVector, Hkl,
+    Lattice, ReciprocalVector, Uvw,
 };
 
 pub use group::{AffineGroup, PointGroupMap};
