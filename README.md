@@ -45,8 +45,38 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --docu
 cargo package --locked -p symcrys          # package: the published crate builds alone
                                            #   (add --allow-dirty on uncommitted changes)
 cargo +<rust-version> test --workspace --all-features --locked       # msrv
+cargo +<rust-version> check -p symcrys-py -p symcrys-wasm --all-features --locked
+                                           #   and the bindings, which have no Rust tests
 cargo bench                                # timings of the heavy calls (benches/), each case in
                                            #   a fresh process; not a gate
+```
+
+The gates `wasm` and `python` build and test the bindings, each from the root of the checkout. The
+npm package, `wasm`, needs the Rust target `wasm32-unknown-unknown`, Node, and the wasm-bindgen CLI
+of the version that `Cargo.lock` holds for `wasm-bindgen`
+(`cargo install wasm-bindgen-cli --version <version> --locked`):
+
+```bash
+cd crates/symcrys-wasm
+npm ci                                     # the tools (TypeScript)
+cargo clippy -p symcrys-wasm --target wasm32-unknown-unknown --all-targets --locked -- -D warnings
+npm run build                              # the module and its glue in pkg/
+npm test                                   # node --test
+npm run typecheck                          # tsc on the declarations
+npm run test:package                       # the packed tarball, installed and imported
+```
+
+The Python package, `python`, in a virtual environment of Python 3.10 (CI runs the latest Python
+as well):
+
+```bash
+cd crates/symcrys-py
+python -m pip install --group dev          # maturin, pytest, mypy (pip 25.1 or later)
+maturin build --release --locked --out ../../target/wheels
+python -m pip install --force-reinstall ../../target/wheels/symcrys-*.whl
+python -m pytest
+python -m mypy --strict python tests
+python -m mypy.stubtest symcrys            # the stubs against the native module
 ```
 
 The rules for code and documentation: [`GUIDE.md`](GUIDE.md); the working process for
@@ -56,7 +86,9 @@ contributors, human or agent: [`CLAUDE.md`](CLAUDE.md).
 
 1. Before it: the audits (`CLAUDE.md`, "Audits") and the check of symcrys (`CLAUDE.md`,
    "Following symcrys"), their findings fixed or recorded in issues.
-2. Release pull request: `version` in `Cargo.toml` (and `Cargo.lock` by `cargo update -p symcrys`);
+2. Release pull request: `version` in `[workspace.package]` of `Cargo.toml` (and `Cargo.lock` by
+   `cargo update --workspace`) and in `crates/symcrys-wasm/package.json` (and its
+   `package-lock.json` by `npm version X.Y.Z --no-git-tag-version` there);
    move the `Unreleased` entries of `CHANGELOG.md` under `## [X.Y.Z] - YYYY-MM-DD` and update the
    link definitions at the bottom.
 3. After the merge: `git fetch origin`, check that `origin/main` is the merge commit of the release

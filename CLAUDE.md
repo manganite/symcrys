@@ -33,7 +33,7 @@ document disagrees on process, this file wins.
 | `benches/`            | dependency-free benchmarks of the heavy calls, each case in a fresh process (`cargo bench`)        |
 | `references/`         | print transcriptions, made here or copied from symcrys, read by the tests                          |
 | `docs/conventions.md` | the conventions of the crate with their print anchors                                              |
-| `crates/`             | workspace members: the bindings (`symcrys-py`, `symcrys-wasm`) once they exist                     |
+| `crates/`             | workspace members: the bindings, `symcrys-py` (PyPI) and `symcrys-wasm` (npm); `MAPPING.md`        |
 
 ## Where things go
 
@@ -135,8 +135,8 @@ answered in the report with its reason.
    `tests/pins/DEVIATIONS.md` that are no differences in results. Counted by reading: every string
    literal of the library compared with the symcrys sources and every bound of `tolerances.rs`
    with symcrys's values; a place is a text, a bound, an item of the API or a behaviour.
-4. **Bindings** (`crates/`, once they exist). Does each binding compute nothing, give the whole API
-   of the crate as its mapping says, and read natively in its language as `GUIDE.md` §5, "Bindings",
+4. **Bindings** (`crates/`). Does each binding compute nothing, give the whole API of the crate
+   as its mapping says, and read natively in its language as `GUIDE.md` §5, "Bindings",
    states? Figures: places where a binding computes, items of the crate without a counterpart or an
    exclusion (from the coverage test of the bindings), departures from the rules of the bindings.
    Counted by reading the Rust and the Python or TypeScript source of each binding and its stubs or
@@ -189,7 +189,10 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
 - **Gates**, run by CI on every pull request for the whole workspace, job `gates` on stable Rust:
   `fmt`, `clippy`, `test`, `test (all features)`, `doc` (public and private items) and `package`
   (the published crate `symcrys`); job `msrv`: build and test with the `rust-version` of
-  `Cargo.toml`. A report names all seven with their result, a skipped one as skipped. Not a gate:
+  `Cargo.toml`; job `wasm`: the npm package built and tested in Node, from the checkout and as
+  installed from its tarball, its declarations checked by `tsc`; job `python`: the wheel built
+  and installed into Python 3.10 and the latest Python, each checked by `pytest`, `mypy --strict`
+  and `stubtest`. A report names all nine with their result, a skipped one as skipped. Not a gate:
   `coverage` (a report of untested paths, no percentage to reach), run on demand. The commands:
   `README.md`, "Development".
 - **CI** runs on every pull request and every push to `main`, and on demand; a newer push
