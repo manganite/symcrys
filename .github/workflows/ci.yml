@@ -7,7 +7,7 @@ on:
     branches: ['main']
   workflow_dispatch:
 
-# A newer push to the same pull request cancels the run it makes obsolete.
+# A newer push to the same pull request or to `main` cancels the run it makes obsolete.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true

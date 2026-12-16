@@ -235,7 +235,9 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
   merges are off); head branches are deleted after merge.
 - A ruleset `main` protects the default branch: no deletion and no force push; changes only through
   a pull request, merged with a merge commit; the checks `gates` and `msrv` green on a branch up to
-  date with `main`. Administrators may bypass it through a pull request only.
+  date with `main`. Administrators may bypass it through a pull request only; Claude, merging with
+  the maintainer's access, does not use the bypass: it merges only once the required checks are
+  green on a branch up to date with `main`.
 
 ## Cloud-session limits (claude.ai)
 
