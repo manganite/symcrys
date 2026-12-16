@@ -3,6 +3,7 @@
 use super::*;
 use crate::catalogue::{CatalogueKey, CrystalClass, MagneticPointGroup};
 use crate::math::Rational;
+use crate::tolerances::{CRYSTAL_CLASS_ORDER, LINE_POINT_GROUP_ORDER};
 
 #[test]
 fn the_orbit_and_the_site_symmetry_fit_together_for_every_setting() {
@@ -190,4 +191,104 @@ fn the_zero_vector_is_no_direction_and_no_edge_of_a_plane_point_group() {
             Err(Error::ZeroVector { .. })
         ));
     }
+}
+
+/// Checks the point group of the site of `d` in the magnetic setting `s`: its change carries the
+/// default setting onto the operations of the site, time reversal included, and time reversal
+/// dropped it is the point group of the site in the family group F.
+fn check_magnetic_site<D: Direction<3>>(s: Setting<MagneticPointGroup>, d: D) {
+    let site = s.site_symmetry(d).unwrap();
+    let found = site.point_group().unwrap();
+    let default = found.key().default_setting();
+    assert_eq!(default.operations().len(), site.group.len(), "{s:?} {d:?}");
+    for (op, &j) in site.group.iter().zip(found.correspondence()) {
+        let carried = default.operations()[j].transformed(found.change());
+        assert_eq!(carried.unwrap(), *op, "{s:?} {d:?}");
+    }
+    let of_family = s.family_group().setting().site_symmetry(d).unwrap();
+    let key = of_family.point_group().unwrap().key();
+    assert_eq!(found.key().crystal_class(), key, "{s:?} {d:?}");
+}
+
+#[test]
+fn the_point_group_of_a_site_of_every_magnetic_setting_is_carried_onto_its_operations() {
+    for &group in MagneticPointGroup::ALL {
+        for &s in group.settings() {
+            for d in [
+                [3, 2, 1],
+                [1, 1, 0],
+                [0, 0, 1],
+                [1, -1, 2],
+                [1, 0, 0],
+                [1, 1, 1],
+            ] {
+                check_magnetic_site(s, Uvw(d));
+                check_magnetic_site(s, Hkl(d));
+            }
+        }
+    }
+}
+
+#[test]
+fn a_site_symmetry_whose_operations_are_no_group_is_refused() {
+    let s = CrystalClass::Mmm.default_setting();
+    let mut site = s.site_symmetry(Hkl([0, 0, 1])).unwrap();
+    // The identity removed.
+    let _ = site.group.remove(0);
+    assert!(matches!(
+        site.point_group(),
+        Err(Error::NotAGroup(crate::error::GroupDefect::MissingIdentity))
+    ));
+    // Beyond the largest order of a crystal class, the family of its point group.
+    site.group = vec![PointOp::identity(); CRYSTAL_CLASS_ORDER + 1];
+    assert!(matches!(
+        site.point_group(),
+        Err(Error::OrderExceeded {
+            bound: CRYSTAL_CLASS_ORDER
+        })
+    ));
+    // A site of the line is bounded by the order of a point group of one dimension.
+    let line = crate::catalogue::LinePointGroup::M.default_setting();
+    let mut site = line.site_symmetry(Uvw([1])).unwrap();
+    site.group = vec![PointOp::identity(); LINE_POINT_GROUP_ORDER + 1];
+    assert!(matches!(
+        site.point_group(),
+        Err(Error::OrderExceeded {
+            bound: LINE_POINT_GROUP_ORDER
+        })
+    ));
+}
+
+#[test]
+fn a_translation_part_of_a_site_symmetry_group_that_does_not_fit_is_an_overflow() {
+    use crate::op::{AffineOp, NonMagnetic};
+    // w = 2⁶³ − 1, the largest numerator of a `Rational`; w + 1 does not fit.
+    let w = Rational::integer(i64::MAX).unwrap();
+    let op = AffineOp::new(
+        crate::math::Matrix::new([[-1]]),
+        Vector::new([w]),
+        NonMagnetic,
+    )
+    .unwrap();
+    assert!(matches!(
+        op.translated(&Vector::new([1])),
+        Err(Error::Overflow { .. })
+    ));
+    assert!(matches!(
+        SiteSymmetry::new(
+            Vector::new([Rational::ZERO]),
+            &[op],
+            1,
+            vec![0],
+            vec![Vector::new([1])],
+            false
+        ),
+        Err(Error::Overflow { .. })
+    ));
+    // w − 1 fits.
+    let back = op.translated(&Vector::new([-1])).unwrap();
+    assert_eq!(
+        back.translation_part(),
+        &Vector::new([Rational::integer(i64::MAX - 1).unwrap()])
+    );
 }

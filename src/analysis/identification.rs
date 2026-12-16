@@ -1,7 +1,8 @@
 //! The point group and the space group of a caller's operations in every dimension
 //! (`docs/conventions.md`, "Groups of a list of operations"): the point group of a finite group of
-//! integer matrices from their signature, the linear parts of the operations or the unitary
-//! subgroup of a magnetic group; the space group, the group of the catalogue with the lattice
+//! integer matrices, each with its time reversal, from their signature: the linear parts of the
+//! operations, the unitary subgroup of a magnetic group, or the linear parts of a site symmetry,
+//! with their time reversal; the space group, the group of the catalogue with the lattice
 //! of full rank, as the group of the point group whose operations a change of coordinates
 //! carries onto them, with the change.
 
@@ -68,11 +69,14 @@ impl<K: AffineGroupKey, const N: usize> AffineIdentified<K, N> {
     }
 }
 
-/// A point group of the catalogue identified from matrices in the basis of a lattice, with the
-/// change of basis that carries the default setting onto them: the linear parts of a caller's
-/// operations, the operations of their [`PointGroupMap`](crate::PointGroupMap)
-/// ([`AffineGroup::point_group`]), or the operations without time reversal of a magnetic group,
-/// its unitary subgroup ([`Setting::unitary_subgroup`]). `N` is the dimension.
+/// A point group of the catalogue identified from point operations in the basis of a lattice,
+/// each with its time reversal, with the change of basis that carries the default setting onto
+/// them: the linear parts of a caller's operations, the operations of their
+/// [`PointGroupMap`](crate::PointGroupMap) ([`AffineGroup::point_group`]), the operations without
+/// time reversal of a magnetic group, its unitary subgroup ([`Setting::unitary_subgroup`]), or the
+/// linear parts of a site symmetry with their time reversal
+/// ([`SiteSymmetry::point_group`](crate::SiteSymmetry::point_group)), a magnetic point group where
+/// they carry time reversal. `N` is the dimension.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(
@@ -94,32 +98,35 @@ impl<K: PointGroupKey, const N: usize> Identified<K, N> {
         self.key
     }
 
-    /// The setting whose matrices the matrices identified are; none for matrices that are those
-    /// of the group in another basis of the lattice (a reflection that interchanges the two basis
-    /// vectors of the plane).
+    /// The setting whose operations the operations identified are, matrix and time reversal; none
+    /// for operations that are those of the group in another basis of the lattice (a reflection
+    /// that interchanges the two basis vectors of the plane).
     #[must_use]
     pub fn setting(&self) -> Option<Setting<K>> {
         self.setting
     }
 
-    /// A change of basis (P, 0) that carries the default setting onto the matrices identified:
-    /// each is P⁻¹WP for a matrix W of the default setting ([`PointOp::transformed`]). The
-    /// columns of P⁻¹ are the basis vectors of the default setting in the basis of the matrices
-    /// (the caller's lattice, or the setting of the magnetic group): P is that of the smallest
-    /// cell of the form of the default setting whose basis vectors are lattice vectors, by the
-    /// rule of `docs/conventions.md`, "Groups of a list of operations"; the identity where the
-    /// matrices are those of the default setting.
+    /// A change of basis (P, 0) that carries the default setting onto the operations identified:
+    /// each is P⁻¹WP for an operation W of the default setting, with its time reversal
+    /// ([`PointOp::transformed`]). The columns of P⁻¹ are the basis vectors of the default
+    /// setting in the basis of the operations (the caller's lattice, or the setting of the
+    /// magnetic group or of the site): P is that of the smallest cell of the form of the default
+    /// setting whose basis vectors are lattice vectors, by the rule of `docs/conventions.md`,
+    /// "Groups of a list of operations"; the identity where the operations are those of the
+    /// default setting.
     pub fn change(&self) -> &CoordinateChange<N> {
         &self.change
     }
 
-    /// For each matrix identified, in its order, the 0-based index of the operation of the default
-    /// setting that [`change`](Self::change) carries onto it. For
-    /// [`AffineGroup::point_group`] the matrices are the operations of the
+    /// For each operation identified, in its order, the 0-based index of the operation of the
+    /// default setting that [`change`](Self::change) carries onto it. For
+    /// [`AffineGroup::point_group`] they are the operations of the
     /// [`point_group_map`](AffineGroup::point_group_map), and the element g of the group has the
     /// operation `correspondence[map.correspondence()[g]]` of the default setting; for
     /// [`Setting::unitary_subgroup`] they are the operations of the setting without time
-    /// reversal, in their order.
+    /// reversal, in their order; for
+    /// [`SiteSymmetry::point_group`](crate::SiteSymmetry::point_group) the operations of the site
+    /// symmetry group, in the order of [`SiteSymmetry::group`](crate::SiteSymmetry::group).
     #[must_use]
     pub fn correspondence(&self) -> &[usize] {
         &self.correspondence
@@ -191,26 +198,25 @@ where
     }
 }
 
-/// The key of the point group of the family of dimension N whose operations are `linear`, by its
-/// signature.
+/// The key of the point group of the family of dimension N with the time reversal T whose
+/// operations are `linear`, by its signature: a magnetic point group where the operations carry
+/// time reversal.
 ///
 /// # Panics
 ///
-/// Where `linear` is no finite group of integer matrices, a fault of the crate.
-pub(crate) fn point_group_key<const N: usize>(
-    linear: &[PointOp<N>],
-) -> <NonMagnetic as PointGroups<N>>::Key
-where
-    NonMagnetic: PointGroups<N>,
-{
+/// Where `linear` is no finite group of integer matrices, each with its time reversal, of the
+/// family, a fault of the crate.
+pub(crate) fn point_group_key<const N: usize, T: PointGroups<N>>(
+    linear: &[PointOp<N, T>],
+) -> T::Key {
     with_signature(&signature(linear.iter().copied()))
         .expect("every finite group of integer matrices is a point group of its family")
 }
 
 /// The point group of the catalogue whose operations are `linear`, a finite group of integer
-/// matrices, as [`AffineGroup::point_group`] describes it: its key by its signature, the change
-/// of basis to the smallest cell of the form of its default setting whose basis vectors are
-/// lattice vectors, and the setting whose matrices they are.
+/// matrices, each with its time reversal, as [`AffineGroup::point_group`] describes it: its key
+/// by its signature, the change of basis to the smallest cell of the form of its default setting
+/// whose basis vectors are lattice vectors, and the setting whose operations they are.
 ///
 /// # Errors
 ///
@@ -218,13 +224,10 @@ where
 ///
 /// # Panics
 ///
-/// Where `linear` is no finite group of integer matrices, a fault of the crate.
-pub(crate) fn identified<const N: usize>(
-    linear: &[PointOp<N>],
-) -> Result<Identified<<NonMagnetic as PointGroups<N>>::Key, N>>
-where
-    NonMagnetic: PointGroups<N>,
-{
+/// Where `linear` is no finite group of integer matrices of the family, a fault of the crate.
+pub(crate) fn identified<const N: usize, T: PointGroups<N>>(
+    linear: &[PointOp<N, T>],
+) -> Result<Identified<T::Key, N>> {
     let key = point_group_key(linear);
     let default = Operations::settings_of(key)[0];
     let (q, correspondence) = smallest_cell(
@@ -233,8 +236,7 @@ where
         linear,
     )?;
     let change = CoordinateChange::from_linear(q.inverse()?)?;
-    let matrices: Vec<Matrix<i64, N>> = linear.iter().map(|op| *op.linear_part()).collect();
-    let setting = setting_in(key, &matrices);
+    let setting = setting_in(key, linear);
     Ok(Identified {
         key,
         setting,

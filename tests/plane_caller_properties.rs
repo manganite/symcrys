@@ -245,7 +245,7 @@ proptest! {
         let caller = AffineGroup::new(setting.operations()).unwrap();
         let point = Vector::new(x);
         let t = Tolerance::<Points>::new(tolerance).unwrap();
-        let site: SiteSymmetry<Vector<f64, 2>> = caller.site_symmetry_with(point, t).unwrap();
+        let site: SiteSymmetry<Vector<f64, 2>, AffineOp<2>> = caller.site_symmetry_with(point, t).unwrap();
         let own = setting.site_symmetry_with(point, t).unwrap();
         prop_assert_eq!(&site.operations, &own.operations);
         prop_assert_eq!(&site.translations, &own.translations);

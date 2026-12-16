@@ -623,6 +623,7 @@ fn black_white_settings(group: BlackWhitePointGroup) -> Vec<(Setting<CrystalClas
 
 impl point_group::family::PointGroups<3> for Magnetic {
     type Key = MagneticPointGroup;
+    const ORDER: usize = MAGNETIC_POINT_GROUP_ORDER;
 }
 
 #[cfg(test)]
