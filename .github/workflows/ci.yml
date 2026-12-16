@@ -176,6 +176,14 @@ jobs:
       - name: package
         # The packed tarball installed into an empty project: `tsc` and the tests of Node there.
         run: npm run test:package
+      - name: Set up Node 22.12
+        # The oldest Node that `engines` of package.json names; last but the size, as it becomes
+        # the Node of the job.
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.12'
+      - name: package (Node 22.12)
+        run: npm run test:package
       - name: Size of the module
         # Reported, not a gate.
         run: wc -c pkg/symcrys_wasm_bg.wasm
