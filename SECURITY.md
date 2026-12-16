@@ -8,8 +8,6 @@ crate can also be reported in that application's repository.
 
 ## Reporting a vulnerability
 
-Please do **not** open an issue. While the repository is private, report it to the owner of the
-repository directly; once it is public, report it privately under
-**Security → Report a vulnerability**
+Please do **not** open an issue. Report it privately under **Security → Report a vulnerability**
 ([how to report privately](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-privately)).
 Helpful details are the affected version and file, and the input that shows the problem.
