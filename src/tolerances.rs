@@ -320,21 +320,24 @@ pub(crate) const FORM_SNAP: f64 = 1e-9;
 pub(crate) const FORM_DENOMINATOR: f64 = 6.0;
 
 /// The largest order of a crystal class: `m-3m` has 48 operations. Derived from the catalogue,
-/// against which a test checks it, as the orders of every family below.
-pub(crate) const CRYSTAL_CLASS_ORDER: usize = 48;
+/// against which a test checks it, as the orders of every family below. The orders of the families
+/// of point groups are bounds a caller meets: the most operations of a site-symmetry group whose
+/// point group is asked ([`SiteSymmetry::point_group`](crate::SiteSymmetry::point_group),
+/// [`Error::OrderExceeded`](crate::Error::OrderExceeded)).
+pub const CRYSTAL_CLASS_ORDER: usize = 48;
 
 /// The largest order of a magnetic point group: the grey group `m-3m1'` has 96 operations.
-pub(crate) const MAGNETIC_POINT_GROUP_ORDER: usize = 96;
+pub const MAGNETIC_POINT_GROUP_ORDER: usize = 96;
 
 /// The largest order of a plane point group: `6mm` has 12 operations.
-pub(crate) const PLANE_POINT_GROUP_ORDER: usize = 12;
+pub const PLANE_POINT_GROUP_ORDER: usize = 12;
 
 /// The largest number of operations of a plane group modulo the integer translations: `p6mm` has
 /// 12, `c2mm` 8 with its centred copies.
 pub(crate) const PLANE_GROUP_ORDER: usize = 12;
 
 /// The largest order of a point group of one dimension: `m` has 2 operations.
-pub(crate) const LINE_POINT_GROUP_ORDER: usize = 2;
+pub const LINE_POINT_GROUP_ORDER: usize = 2;
 
 /// The largest number of operations of a line group modulo the integer translations: `pm` has 2.
 pub(crate) const LINE_GROUP_ORDER: usize = 2;
