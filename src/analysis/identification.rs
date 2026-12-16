@@ -13,8 +13,8 @@ use crate::catalogue::point_group::{setting_in, signature, with_signature};
 use crate::catalogue::sealed::Operations;
 use crate::catalogue::{AffineGroupKey, CatalogueKey, PointGroupKey, Setting};
 use crate::error::{ConventionalDefect, Error, Result};
-use crate::group::AffineGroup;
 use crate::group::translations::TranslationLattice;
+use crate::group::{AffineGroup, Group, PointLaw};
 use crate::lattice::CoordinateChange;
 use crate::math::exact::{self, BigFraction};
 use crate::math::{Matrix, Rational, Vector};
@@ -228,12 +228,37 @@ pub(crate) fn point_group_key<const N: usize, T: PointGroups<N>>(
 pub(crate) fn identified<const N: usize, T: PointGroups<N>>(
     linear: &[PointOp<N, T>],
 ) -> Result<Identified<T::Key, N>> {
+    identified_with(linear, None)
+}
+
+/// The point group of the catalogue of the group `group`, as [`identified`] gives it of its
+/// elements, with the group already built.
+///
+/// # Errors
+///
+/// [`Error::Overflow`] where an entry of the change or of its inverse does not fit.
+///
+/// # Panics
+///
+/// Where `group` is no group of the family, a fault of the crate.
+pub(crate) fn identified_group<const N: usize, T: PointGroups<N>>(
+    group: &Group<PointLaw<N, T>>,
+) -> Result<Identified<T::Key, N>> {
+    identified_with(group.elements(), Some(group))
+}
+
+/// [`identified`] of `linear`, with their group where it is built.
+fn identified_with<const N: usize, T: PointGroups<N>>(
+    linear: &[PointOp<N, T>],
+    group: Option<&Group<PointLaw<N, T>>>,
+) -> Result<Identified<T::Key, N>> {
     let key = point_group_key(linear);
     let default = Operations::settings_of(key)[0];
     let (q, correspondence) = smallest_cell(
         default.operations(),
         Operations::generators_of(default),
         linear,
+        group,
     )?;
     let change = CoordinateChange::from_linear(q.inverse()?)?;
     let setting = setting_in(key, linear);
