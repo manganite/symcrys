@@ -404,16 +404,22 @@ impl<const N: usize> sealed::Point<N> for Vector<Rational, N> {
 }
 
 /// The site symmetry of a point placed in a setting.
+///
+/// # Errors
+///
+/// [`Error::Overflow`](crate::Error::Overflow) where a translation part of the site-symmetry
+/// group does not fit.
 fn site_symmetry<const N: usize, T: TimeReversal, W: TranslationPart<N>, P: Point<N>>(
     setting: Of<N, T, W>,
     placed: Placed<P, N>,
-) -> SiteSymmetry<P> {
+) -> Result<SiteSymmetry<P, SymOp<N, T, W>>> {
     let is_general = placed
         .operations
         .iter()
         .all(|&i| fixes_every_point(&setting.operations()[i]));
     SiteSymmetry::new(
         placed.point,
+        setting.operations(),
         setting.group().order(),
         placed.operations,
         placed.translations,
@@ -429,9 +435,9 @@ where
     W: TranslationPart<N>,
     Self: PointsOf<K, N, TimeReversal = T, Translation = W>,
 {
-    fn site_symmetry_of(setting: Setting<K>, point: P) -> Result<SiteSymmetry<P>> {
+    fn site_symmetry_of(setting: Setting<K>, point: P) -> Result<SiteSymmetry<P, Self>> {
         let of = Self::of(setting);
-        Ok(site_symmetry(of, point.locate(of, Tolerance::default())?))
+        site_symmetry(of, point.locate(of, Tolerance::default())?)
     }
 
     fn orbit_of(setting: Setting<K>, point: P) -> Result<Vec<OrbitEntry<P>>> {
@@ -484,9 +490,9 @@ where
         setting: Setting<K>,
         point: Vector<f64, N>,
         tolerance: Tolerance<Points>,
-    ) -> Result<SiteSymmetry<Vector<f64, N>>> {
+    ) -> Result<SiteSymmetry<Vector<f64, N>, Self>> {
         let of = Self::of(setting);
-        Ok(site_symmetry(of, point.locate(of, tolerance)?))
+        site_symmetry(of, point.locate(of, tolerance)?)
     }
 
     fn orbit_with_of(

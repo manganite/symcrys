@@ -21,6 +21,11 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     for point groups and groups with translations alike; the magnetic Wyckoff positions with their
     moments; descriptions of operations and symmetry directions; symmetry elements, asymmetric
     units, cell restrictions and Wyckoff distances.
+  - The group of a site symmetry: `SiteSymmetry` holds the operations of its site-symmetry group
+    (`group`), and `SiteSymmetry::point_group` identifies it as a point group of the catalogue,
+    magnetic included, with the change of basis from its default setting: the magnetic point
+    group of a face (hkl), whose tensor forms are those of the surface. The largest orders of the
+    families of point groups, which bound it, are public in `tolerances`.
   - Lattices, cells and their parameters, Miller indices and four-index notation, cell
     transformations and changes of coordinates, exact in rationals wherever the input is.
   - Groups of affine and Cartesian operations given by a caller: identification, site symmetry,
@@ -33,5 +38,12 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   The computed results are checked against all 9006 API pins of symcrys 0.17.0, its predecessor,
   as a regression test; deliberate differences are listed in `tests/pins/DEVIATIONS.md`. Rust
   1.88 or later.
+
+- A text form of an operation (`SymOp`: `Display` and `FromStr`), read back as the same operation
+  in one, two and three dimensions: the coordinates of the image of a point as ITA writes a
+  general position (`-x,y,-z+1/2`), and for an operation of a magnetic group after them the image
+  of the magnetic moment, as ITA 2016 Table 3.6.3.2 prints it (`-x,y,-z [u,-v,w]` for 2′ along
+  b). Read also with the overbars of print (`x̄, y, z̄ [u, v̄, w]`) and with the time reversal as a
+  last entry ±1 (`-x,y,-z,-1`); a moment that is not the image of `[u,v,w]` is refused.
 
 [Unreleased]: https://github.com/manganite/symcrys_rust/commits/main

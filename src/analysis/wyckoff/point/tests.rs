@@ -36,7 +36,7 @@ fn check_positions<K: Family<N>, const N: usize>() {
             let positions = s.wyckoff_positions();
             let what = |p: &WyckoffPosition<N>| format!("{group:?} {} {}", s.index(), p.letter());
             assert_eq!(positions[0].multiplicity(), order, "{group:?}");
-            assert_eq!(positions[0].site_symmetry(), "1");
+            assert_eq!(positions[0].site_symmetry_symbol(), "1");
             for p in positions {
                 assert_eq!(p.coordinates().len(), p.multiplicity(), "{}", what(p));
                 assert_eq!(p.site_symmetry_operations().len() * p.multiplicity(), order);
@@ -223,7 +223,7 @@ fn summary<K: Family<N>, const N: usize>(
             (
                 p.letter(),
                 p.multiplicity(),
-                p.site_symmetry().to_string(),
+                p.site_symmetry_symbol().to_string(),
                 p.coordinates().iter().map(ToString::to_string).collect(),
             )
         })

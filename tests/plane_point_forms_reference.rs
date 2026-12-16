@@ -114,7 +114,12 @@ fn every_plane_point_group_has_the_positions_ita_prints() {
         for (position, row) in got.iter().zip(printed) {
             assert_eq!(position.multiplicity().to_string(), row[2], "{headline}");
             assert_eq!(position.letter().to_string(), row[3], "{headline}");
-            assert_eq!(position.site_symmetry(), row[4], "{headline} {}", row[3]);
+            assert_eq!(
+                position.site_symmetry_symbol(),
+                row[4],
+                "{headline} {}",
+                row[3]
+            );
             let doublets: Vec<Matrix<i64, 2>> = row[5].split("; ").map(doublet).collect();
             let computed: Vec<Matrix<i64, 2>> =
                 position.coordinates().iter().map(|c| c.linear).collect();

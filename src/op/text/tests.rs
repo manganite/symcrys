@@ -1,0 +1,242 @@
+use super::*;
+use crate::op::{AffineOp, Magnetic, NonMagnetic, PointOp};
+
+fn r(n: i64, d: i64) -> Rational {
+    Rational::new(n, d).unwrap()
+}
+
+fn magnetic<const N: usize>(
+    rows: [[i64; N]; N],
+    translation: [Rational; N],
+    reverses: bool,
+) -> AffineOp<N, Magnetic> {
+    SymOp::new(
+        Matrix::new(rows),
+        Vector::new(translation),
+        Magnetic(reverses),
+    )
+    .unwrap()
+}
+
+fn magnetic_point<const N: usize>(rows: [[i64; N]; N], reverses: bool) -> PointOp<N, Magnetic> {
+    SymOp::new(Matrix::new(rows), (), Magnetic(reverses)).unwrap()
+}
+
+/// The text of the error of reading `text` as a `T`.
+fn refusal<T: FromStr<Err = Error> + fmt::Debug>(text: &str) -> String {
+    text.parse::<T>()
+        .expect_err("the text is refused")
+        .to_string()
+}
+
+#[test]
+fn operations_are_written_as_coordinates_and_magnetic_ones_with_the_image_of_the_moment() {
+    let zero = Rational::ZERO;
+    // The rotation 3⁺ of hexagonal axes and the screw rotation 6₁ (ITA 2016 Table 1.4.2.3, p. 52).
+    let three = PointOp::<3>::new(
+        Matrix::new([[0, -1, 0], [1, -1, 0], [0, 0, 1]]),
+        (),
+        NonMagnetic,
+    )
+    .unwrap();
+    assert_eq!(three.to_string(), "-y,x-y,z");
+    let screw = AffineOp::<3>::new(
+        Matrix::new([[1, -1, 0], [1, 0, 0], [0, 0, 1]]),
+        Vector::new([zero, zero, r(1, 6)]),
+        NonMagnetic,
+    )
+    .unwrap();
+    assert_eq!(screw.to_string(), "x-y,x,z+1/6");
+    // det(W)·W, negated with time reversal: the moment shows the prime.
+    for (rows, reverses, text) in [
+        (
+            [[-1, 0, 0], [0, -1, 0], [0, 0, -1]],
+            true,
+            "-x,-y,-z [-u,-v,-w]",
+        ),
+        (
+            [[-1, 0, 0], [0, -1, 0], [0, 0, -1]],
+            false,
+            "-x,-y,-z [u,v,w]",
+        ),
+        ([[1, 0, 0], [0, 1, 0], [0, 0, -1]], true, "x,y,-z [u,v,-w]"),
+        (
+            [[0, -1, 0], [1, -1, 0], [0, 0, 1]],
+            false,
+            "-y,x-y,z [-v,u-v,w]",
+        ),
+        ([[1, 0, 0], [0, 1, 0], [0, 0, 1]], true, "x,y,z [-u,-v,-w]"),
+    ] {
+        assert_eq!(magnetic_point(rows, reverses).to_string(), text);
+    }
+    assert_eq!(
+        magnetic(
+            [[-1, 0, 0], [0, -1, 0], [0, 0, 1]],
+            [r(1, 2), zero, zero],
+            false
+        )
+        .to_string(),
+        "-x+1/2,-y,z [-u,-v,w]"
+    );
+    // In the plane the moment is [u,v], on the line [u]: on the line det(W)·W is 1.
+    assert_eq!(
+        magnetic_point([[0, -1], [1, 0]], false).to_string(),
+        "-y,x [-v,u]"
+    );
+    assert_eq!(
+        magnetic_point([[-1, 0], [0, 1]], true).to_string(),
+        "-x,y [-u,v]"
+    );
+    assert_eq!(magnetic_point([[-1]], false).to_string(), "-x [u]");
+    assert_eq!(magnetic_point([[-1]], true).to_string(), "-x [-u]");
+    assert_eq!(magnetic([[1]], [r(1, 2)], true).to_string(), "x+1/2 [-u]");
+    let plain: PointOp<1> = SymOp::new(Matrix::new([[-1]]), (), NonMagnetic).unwrap();
+    assert_eq!(plain.to_string(), "-x");
+}
+
+#[test]
+fn the_spellings_of_print_are_read_as_the_operation() {
+    let zero = Rational::ZERO;
+    let two = magnetic(
+        [[-1, 0, 0], [0, -1, 0], [0, 0, 1]],
+        [r(1, 2), zero, zero],
+        false,
+    );
+    // As ITA 2016 Table 3.6.3.2 (p. 862) prints it, the overbars combining (U+0304, U+0305),
+    // a macron (U+00AF) and precomposed (ȳ U+0233, ū U+016B), with spaces.
+    for text in [
+        "-x+1/2,-y,z [-u,-v,w]",
+        "-x+1/2,-y,z[-u,-v,w]",
+        "x\u{304}+1/2, \u{233}, z [\u{16b}, v\u{305}, w]",
+        "x\u{af}+1/2,y\u{304},z [u\u{304},v\u{304},w]",
+        "\u{2212}x + 1/2 , \u{2010}y , z  [ \u{2011}u , \u{2212}v , w ]",
+        "x\u{304} + 1/2 , y\u{304},z [ u\u{304} , v\u{304},w ]",
+        " -x+1 /2,-y,z [-u,-v,w] ",
+        "-x+1/2,-y,z,+1",
+        "-x+1/2,-y,z, +1",
+    ] {
+        assert_eq!(text.parse::<AffineOp<3, Magnetic>>(), Ok(two), "{text}");
+    }
+    // The time reversal as a last entry ±1, in every dimension.
+    let primed = magnetic_point([[-1, 0, 0], [0, 1, 0], [0, 0, -1]], true);
+    assert_eq!("-x,y,-z,-1".parse(), Ok(primed));
+    assert_eq!("x\u{304},y,z\u{304},\u{2212}1".parse(), Ok(primed));
+    assert_eq!("-x,y,-z [u,-v,w]".parse(), Ok(primed));
+    assert_eq!(
+        "-x,y,-1".parse(),
+        Ok(magnetic_point([[-1, 0], [0, 1]], true))
+    );
+    assert_eq!("-x,-1".parse(), Ok(magnetic_point([[-1]], true)));
+    assert_eq!("-x,+1".parse(), Ok(magnetic_point([[-1]], false)));
+    // An overbar over a term with a coefficient, and over a term after `+`, negates the term.
+    let shear = PointOp::<2>::new(Matrix::new([[-1, -2], [0, -1]]), (), NonMagnetic).unwrap();
+    assert_eq!("x\u{304}+2y\u{304},y\u{304}".parse(), Ok(shear));
+    assert_eq!("2y\u{304}-x,-y".parse(), Ok(shear));
+    let shear = PointOp::<2>::new(Matrix::new([[1, 2], [0, 1]]), (), NonMagnetic).unwrap();
+    assert_eq!("x+2y,y".parse(), Ok(shear));
+}
+
+#[test]
+fn other_texts_and_operations_of_another_kind_are_refused() {
+    let parse = |text: &str| {
+        matches!(
+            text.parse::<AffineOp<3, Magnetic>>(),
+            Err(Error::Parse { .. })
+        )
+    };
+    for bad in [
+        // Without time reversal; a moment that is no image of [u,v,w]; a moment with a constant.
+        "x,y,z",
+        "-x,y,-z [u,v,w]",
+        "-x,y,-z [x,-y,z]",
+        "x,y,z [u+1/2,v,w]",
+        "x,y,z [u,v]",
+        "x,y,z [u,v,w",
+        "x,y,z [u,v,w]]",
+        "x,y,z [u,v,w] [u,v,w]",
+        // The last entry is +1 or -1, written with its sign, and not beside a moment.
+        "x,y,z,1",
+        "x,y,z,0",
+        "x,y,z,+2",
+        "x,y,z,-1 [-u,-v,-w]",
+        "x,y,-1",
+        // A space between two digits; an overbar over no term or over a negated term.
+        "x+1 2,y,z,+1",
+        "x+1/2 2,y,z,+1",
+        // A space between a digit and a letter, and before an overbar.
+        "x+1 y,y,z,+1",
+        "x+1/2 y,-y,z,+1",
+        "2 x,y,z,+1",
+        "x \u{304},y,z,+1",
+        "x,y\u{2003}\u{305},z [u,v,w]",
+        "x,y,z [u,v \u{305},w]",
+        "-x\u{304},y,z,+1",
+        "x+1\u{304}/2,y,z,+1",
+        "x,y,z\u{304}\u{304},+1",
+        "m\u{304},y,z,+1",
+        "\u{304}x,y,z,+1",
+    ] {
+        assert!(parse(bad), "{bad}");
+    }
+    assert!(" x,y,z [u,v,w] ".parse::<AffineOp<3, Magnetic>>().is_ok());
+    // An operation without time reversal has no moment and no last entry.
+    for bad in ["-x,y,-z [-u,v,-w]", "x,y,z,+1", "x,y,z,-1"] {
+        assert!(
+            refusal::<AffineOp<3>>(bad).contains("which has no magnetic moment"),
+            "{bad}"
+        );
+    }
+    assert!(refusal::<PointOp<2>>("x,y,+1").contains("which has no magnetic moment"));
+    // A point operation has no translation.
+    assert!(refusal::<PointOp<3>>("x+1/2,y,z").contains("which has no translation"));
+    assert!(refusal::<PointOp<1, Magnetic>>("x+1 [u]").contains("which has no translation"));
+    // The moment must be the image of [u,v,w]: the text gives both.
+    assert!(
+        refusal::<PointOp<3, Magnetic>>("-x,y,-z [u,v,w]")
+            .contains("after -x,y,-z the moment is [-u,v,-w] or [u,-v,w]")
+    );
+    // A linear part that is no operation; a text of another dimension.
+    assert_eq!(
+        "2x,y,z".parse::<PointOp<3>>(),
+        Err(Error::NotUnimodular {
+            determinant: "2".into()
+        })
+    );
+    assert_eq!(
+        "x,x,z [u,u,w]".parse::<PointOp<3, Magnetic>>(),
+        Err(Error::NotUnimodular {
+            determinant: "0".into()
+        })
+    );
+    for bad in ["x,y", "x,y,z,w", "x", ""] {
+        assert!(bad.parse::<PointOp<3>>().is_err(), "{bad}");
+    }
+    for bad in ["x,y,z", "x,z", "y"] {
+        assert!(bad.parse::<AffineOp<1>>().is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn every_operation_reads_back_from_its_text() {
+    let zero = Rational::ZERO;
+    let big = (1 << 62) + 1;
+    let point = PointOp::<2>::new(Matrix::new([[1, big], [0, 1]]), (), NonMagnetic).unwrap();
+    assert_eq!(point.to_string().parse(), Ok(point));
+    let far = AffineOp::<2>::new(
+        Matrix::new([[1, -big], [0, 1]]),
+        Vector::new([r(-i64::MAX, i64::MAX - 1), zero]),
+        NonMagnetic,
+    )
+    .unwrap();
+    assert_eq!(far.to_string().parse(), Ok(far));
+    for reverses in [false, true] {
+        let op = magnetic(
+            [[0, 1, 0], [1, 0, 0], [0, 0, -1]],
+            [zero, r(1, 3), r(-5, 4)],
+            reverses,
+        );
+        assert_eq!(op.to_string().parse(), Ok(op), "{op}");
+        let op = magnetic_point([[1, big], [0, 1]], reverses);
+        assert_eq!(op.to_string().parse(), Ok(op), "{op}");
+    }
+}

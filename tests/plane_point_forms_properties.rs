@@ -54,7 +54,7 @@ fn point_laws(s: Setting<PlanePointGroup>, v: [i64; 2]) {
     assert_eq!(site.multiplicity, direction.multiplicity);
     let position = s.wyckoff_position(point(v)).unwrap();
     assert_eq!(position.multiplicity(), site.multiplicity);
-    assert_eq!(position.site_symmetry() == "1", site.is_general);
+    assert_eq!(position.site_symmetry_symbol() == "1", site.is_general);
     for e in s.orbit(point(v)).unwrap() {
         assert_eq!(s.wyckoff_position(e.image).unwrap(), position);
     }
