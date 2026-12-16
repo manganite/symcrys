@@ -102,7 +102,7 @@ impl<K: MagneticGroupKey> Setting<K> {
     }
 
     /// The unitary subgroup D, the operations without time reversal, identified as a group of the
-    /// family of F ([`Identified`](crate::Identified) for a magnetic point group), with the
+    /// family of F ([`Identified`] for a magnetic point group), with the
     /// change of basis that carries its default setting onto them: D of a white or grey group is
     /// F, D of a black-and-white group F(D) a subgroup of index 2. In a setting turned against the
     /// default of F(D), D need not be a setting of the catalogue.

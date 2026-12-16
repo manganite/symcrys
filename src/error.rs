@@ -32,7 +32,7 @@ pub enum Error {
     /// A matrix without inverse where one is needed: its determinant is zero, or, for an integral
     /// inverse, not `1` or `-1`; a degenerate basis, whose ratio of the determinant to the product
     /// of the edge lengths is at most
-    /// [`FLAT_CELL_RATIO`](crate::tolerances::FLAT_CELL_RATIO).
+    /// [`FLAT_CELL_RATIO`].
     Singular {
         /// The method the caller called, as its path (`Matrix::inverse`).
         operation: &'static str,
@@ -167,7 +167,7 @@ pub enum Error {
     /// A Cartesian matrix that is no crystallographic point operation within N times the
     /// tolerance in N dimensions, and the counterpart in the group made exact of an operation of
     /// a group ([`CartesianGroup::describe_operations`](crate::CartesianGroup::describe_operations))
-    /// within N times [`EXACT_GROUP_MATCH`](crate::tolerances::EXACT_GROUP_MATCH): no rotation by
+    /// within N times [`EXACT_GROUP_MATCH`]: no rotation by
     /// 360°/n, n = 1, 2, 3, 4, 6, nor its product with a reflection.
     NotCrystallographic {
         /// The 0-based position of the operation in the list.
@@ -258,7 +258,7 @@ pub enum ToleranceDefect {
     /// element.
     Unsettled,
     /// The group made exact is orthogonal and closed under products only to these, not to
-    /// [`IDEAL_RESIDUAL`](crate::tolerances::IDEAL_RESIDUAL).
+    /// [`IDEAL_RESIDUAL`].
     Residual {
         /// The largest entry of `|MᵀM − 1|`.
         orthogonality: f64,
