@@ -137,9 +137,10 @@ pub enum Error {
     },
     /// A box that meets more symmetry elements than the bound.
     ElementsExceeded {
-        /// The number of symmetry elements the box meets; `u128::MAX` where it is that many or
-        /// more.
-        count: u128,
+        /// The number of symmetry elements the box meets;
+        /// [`LARGEST_EXACT_COUNT`](crate::tolerances::LARGEST_EXACT_COUNT) where it is that many
+        /// or more.
+        count: u64,
         /// The largest number allowed.
         bound: usize,
     },
@@ -519,7 +520,11 @@ impl fmt::Display for Error {
                  rounding of the cell parameters"
             ),
             Self::ElementsExceeded { count, bound } => {
-                let at_least = if *count == u128::MAX { "at least " } else { "" };
+                let at_least = if *count == crate::tolerances::LARGEST_EXACT_COUNT {
+                    "at least "
+                } else {
+                    ""
+                };
                 write!(
                     f,
                     "the box meets {at_least}{count} symmetry elements, more than {bound}, the \
@@ -1131,14 +1136,14 @@ mod tests {
     }
 
     #[test]
-    fn a_count_of_symmetry_elements_that_reaches_the_largest_integer_is_at_least_it() {
+    fn a_count_of_symmetry_elements_at_the_largest_exact_count_is_at_least_it() {
         assert_eq!(
             Error::ElementsExceeded {
-                count: u128::MAX,
+                count: crate::tolerances::LARGEST_EXACT_COUNT,
                 bound: 1_000_000
             }
             .to_string(),
-            "the box meets at least 340282366920938463463374607431768211455 symmetry elements, \
+            "the box meets at least 9007199254740991 symmetry elements, \
              more than 1000000, the most one call lists, so that it takes bounded memory and time: \
              pass a smaller box"
         );
