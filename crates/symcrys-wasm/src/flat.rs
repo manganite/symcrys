@@ -5,9 +5,14 @@
 //! its length in UTF-16 code units and the units, a list (an array, a vector, the rows of a
 //! matrix) as its length and its entries, an option as 0 for none or 1 and the value, a rational
 //! as its numerator and its denominator, a struct as its fields in order. The values of the crate
-//! are written as they are, without a copy into other types first; an integer beyond ±(2⁵³ − 1)
-//! makes the result an overflow of the operation (rule N). The encoding writes the values the
-//! crate gave and nothing else: no field is derived, and the reader reads exactly what is written.
+//! that make up the long results (operations, site symmetries, orbits, Wyckoff positions and their
+//! coordinates, matrices, vectors, indices, rationals) are written as they are, by their encoders
+//! here and beside their modules; a result of a few fields (a description, a symmetry element, an
+//! asymmetric unit, a group identified, a change of coordinates, a setting, the parameters of a
+//! cell) is gathered into a struct of its fields first, whose numbers are checked as it is made,
+//! and written in the order of its fields (`encode_fields!`). An integer beyond ±(2⁵³ − 1) makes
+//! the result an overflow of the operation (rule N). The encoding writes the values the crate gave
+//! and nothing else: no field is derived, and the reader reads exactly what is written.
 
 use symcrys::{Hkl, Matrix, Rational, Uvw, Vector};
 

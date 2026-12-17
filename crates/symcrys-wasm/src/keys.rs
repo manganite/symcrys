@@ -1,10 +1,12 @@
 //! The keys of the families of the catalogue for the classes of the layer in TypeScript
-//! (`crates/MAPPING.md`, rule K): `CrystalClass`, `PlanePointGroup` and `LinePointGroup`, and of the
-//! groups with translations `PlaneGroup`, `FriezeGroup` and `LineGroup`. A key passes the boundary as
-//! its ordinal, its 0-based position in `ALL`, in both directions (decision 23): the layer makes
-//! the singletons of the symbols that `crates/members.txt` holds, in the order of `ALL`, and gives
-//! each the questions of the crate; the crate reads and writes the symbols (`FromStr`,
-//! `Display`). Every answer is the crate's.
+//! (`crates/MAPPING.md`, rule K): `CrystalClass`, `PlanePointGroup` and `LinePointGroup`, and of
+//! the groups with translations `PlaneGroup`, `FriezeGroup` and `LineGroup`. The key of an
+//! instance and a key in a result cross the boundary as its ordinal, its 0-based position in `ALL`
+//! (decision 23): the layer makes the singletons of the symbols that `crates/members.txt` holds,
+//! in the order of `ALL`, and gives each the questions of the crate. The crate reads and writes
+//! the symbols (`FromStr`, `Display`); a key within a value of fields that a caller passes (the
+//! crystal class of an `Eigensymmetry`) is its symbol, read back exactly ([`key_of_symbol`]).
+//! Every answer is the crate's.
 
 use std::collections::BTreeMap;
 use symcrys::crystal_classes::{CrystalClass, LatticeAxes, UniqueAxis};
@@ -143,7 +145,7 @@ pub fn key_of(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a position of no key.
+/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
 #[wasm_bindgen(unchecked_return_type = "-1 | 0 | 1")]
 pub fn key_compare(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -173,7 +175,7 @@ pub fn key_compare(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a position of no key.
+/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
 #[wasm_bindgen]
 pub fn key_ordinal(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -201,7 +203,7 @@ pub fn key_ordinal(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a position of no key.
+/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
 #[wasm_bindgen]
 pub fn key_order(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -225,7 +227,7 @@ macro_rules! predicate {
         ///
         /// # Errors
         ///
-        /// A `TypeError` for a position of no key.
+        /// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
         #[wasm_bindgen]
         pub fn $f(
             #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -256,7 +258,7 @@ predicate!(key_is_enantiomorphic, is_enantiomorphic, "isEnantiomorphic");
 ///
 /// # Errors
 ///
-/// A `TypeError` for a position of no key.
+/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
 #[wasm_bindgen]
 pub fn key_laue_class(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -277,7 +279,7 @@ pub fn key_laue_class(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a position of no key.
+/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
 #[wasm_bindgen]
 pub fn key_settings(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -310,7 +312,7 @@ pub fn key_settings(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a position of no key.
+/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
 #[wasm_bindgen]
 pub fn key_default_setting(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -339,8 +341,8 @@ pub fn key_default_setting(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a position of no key or an index that is no integer; a `RangeError` for a
-/// negative index; the crate's refusal of an index of no setting.
+/// A `TypeError` for an ordinal or an index that is no integer; a `RangeError` for an ordinal of
+/// no key or a negative index; the crate's refusal of an index of no setting.
 #[wasm_bindgen]
 pub fn key_setting(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -418,8 +420,9 @@ fn criteria(value: &JsValue, known: &[&str], operation: &'static str) -> Result<
 ///
 /// # Errors
 ///
-/// A `TypeError` for a position of no key or a query that is no object of the criteria `symbol`,
-/// `axes` and `uniqueAxis`; the crate's refusals of the query.
+/// A `TypeError` for an ordinal that is no integer or a query that is no object of the criteria
+/// `symbol`, `axes` and `uniqueAxis`; a `RangeError` for an ordinal of no key; the crate's
+/// refusals of the query.
 #[wasm_bindgen]
 pub fn crystal_class_setting_with(
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
@@ -447,8 +450,8 @@ pub fn crystal_class_setting_with(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a position of no key or a query that is no object of the criterion `symbol`;
-/// the crate's refusals of the query.
+/// A `TypeError` for an ordinal that is no integer or a query that is no object of the criterion
+/// `symbol`; a `RangeError` for an ordinal of no key; the crate's refusals of the query.
 #[wasm_bindgen]
 pub fn key_setting_with(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -482,7 +485,7 @@ pub fn key_setting_with(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a position of no crystal class.
+/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no crystal class.
 #[wasm_bindgen]
 pub fn crystal_class_schoenflies(
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
@@ -495,7 +498,7 @@ pub fn crystal_class_schoenflies(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a position of no crystal class.
+/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no crystal class.
 #[wasm_bindgen]
 pub fn crystal_class_shubnikov(
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
@@ -508,7 +511,8 @@ pub fn crystal_class_shubnikov(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a position of no crystal class or a property that is no `TensorProperty`.
+/// A `TypeError` for an ordinal that is no integer or a property that is no `TensorProperty`; a
+/// `RangeError` for an ordinal of no crystal class.
 #[wasm_bindgen]
 pub fn crystal_class_allows_property(
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
@@ -524,7 +528,7 @@ pub fn crystal_class_allows_property(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a position of no crystal class.
+/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no crystal class.
 #[wasm_bindgen]
 pub fn crystal_class_allowed_properties(
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
@@ -540,7 +544,7 @@ pub fn crystal_class_allowed_properties(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a position of no crystal class.
+/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no crystal class.
 #[wasm_bindgen]
 pub fn crystal_class_crystal_system(
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
@@ -553,7 +557,7 @@ pub fn crystal_class_crystal_system(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a position of no crystal class.
+/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no crystal class.
 #[wasm_bindgen]
 pub fn crystal_class_lattice_systems(
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
@@ -600,7 +604,7 @@ pub fn key_from_json(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a position of no key.
+/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
 #[wasm_bindgen]
 pub fn plane_crystal_system(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -621,7 +625,7 @@ pub fn plane_crystal_system(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a position of no key.
+/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
 #[wasm_bindgen]
 pub fn key_number(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -642,7 +646,7 @@ pub fn key_number(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a position of no key.
+/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no key.
 #[wasm_bindgen]
 pub fn key_patterson_symmetry(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -663,7 +667,7 @@ pub fn key_patterson_symmetry(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a position of no plane group.
+/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no plane group.
 #[wasm_bindgen]
 pub fn plane_group_bravais_lattice(
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
@@ -676,7 +680,7 @@ pub fn plane_group_bravais_lattice(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a position of no plane group.
+/// A `TypeError` for an ordinal that is no integer, a `RangeError` for one of no plane group.
 #[wasm_bindgen]
 pub fn plane_group_centring_translations(
     #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
