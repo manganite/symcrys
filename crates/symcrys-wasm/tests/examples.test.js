@@ -107,30 +107,39 @@ test('every exported item and member has an example', () => {
 test('the examples compile, run and give the results they state', async (t) => {
   const all = await examples();
   assert.ok(all.length > 0, 'the declarations have examples');
-  for (const [i, { declaration, code }] of all.entries()) {
-    await t.test(`the example ${i + 1}, of ${declaration}`, async () => {
-      const lines = code.split('\n');
-      assert.ok(lines.some((l) => RESULT.test(l)), `the example of ${declaration} states a result (// =>)`);
-      // Beside this test, so that `symcrys` resolves as it does for this test.
-      const base = new URL(`./.example-${process.pid}-${i}`, import.meta.url);
-      const typescript = new URL(`${base.href}.ts`);
-      const javascript = new URL(`${base.href}.mjs`);
-      try {
-        await writeFile(typescript, code);
-        const program = ts.createProgram([fileURLToPath(typescript)], {
-          strict: true,
-          noEmit: true,
-          types: [],
-          lib: ['lib.es2022.d.ts', 'lib.dom.d.ts'],
-          module: ts.ModuleKind.NodeNext,
-          moduleResolution: ts.ModuleResolutionKind.NodeNext,
-          resolveJsonModule: true,
-          target: ts.ScriptTarget.ES2022,
-          moduleDetection: ts.ModuleDetectionKind.Force,
-        });
-        const diagnostics = ts
-          .getPreEmitDiagnostics(program)
-          .map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
+  // Each example is a module of its own beside this test, so that `symcrys` resolves as it does
+  // for this test; all of them are checked by one program, so that the declarations and the
+  // libraries are read once.
+  const files = all.map((_, i) => new URL(`./.example-${process.pid}-${i}`, import.meta.url));
+  try {
+    await Promise.all(all.map(({ code }, i) => writeFile(new URL(`${files[i].href}.ts`), code)));
+    const program = ts.createProgram(
+      files.map((base) => fileURLToPath(`${base.href}.ts`)),
+      {
+        strict: true,
+        noEmit: true,
+        types: [],
+        lib: ['lib.es2022.d.ts', 'lib.dom.d.ts'],
+        module: ts.ModuleKind.NodeNext,
+        moduleResolution: ts.ModuleResolutionKind.NodeNext,
+        resolveJsonModule: true,
+        target: ts.ScriptTarget.ES2022,
+        moduleDetection: ts.ModuleDetectionKind.Force,
+      },
+    );
+    const global = [...program.getGlobalDiagnostics(), ...program.getOptionsDiagnostics()].map(
+      (d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'),
+    );
+    assert.deepEqual(global, [], 'the examples compile together');
+    for (const [i, { declaration, code }] of all.entries()) {
+      await t.test(`the example ${i + 1}, of ${declaration}`, async () => {
+        const lines = code.split('\n');
+        assert.ok(lines.some((l) => RESULT.test(l)), `the example of ${declaration} states a result (// =>)`);
+        const source = program.getSourceFile(fileURLToPath(`${files[i].href}.ts`));
+        const diagnostics = [
+          ...program.getSyntacticDiagnostics(source),
+          ...program.getSemanticDiagnostics(source),
+        ].map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
         assert.deepEqual(diagnostics, [], `the example of ${declaration} compiles:\n${code}`);
         const checked = [
           "import __assert from 'node:assert/strict';",
@@ -139,12 +148,17 @@ test('the examples compile, run and give the results they state', async (t) => {
         const { outputText } = ts.transpileModule(checked, {
           compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
         });
+        const javascript = new URL(`${files[i].href}.mjs`);
         await writeFile(javascript, outputText);
         await import(javascript.href);
-      } finally {
-        await rm(typescript, { force: true });
-        await rm(javascript, { force: true });
-      }
-    });
+      });
+    }
+  } finally {
+    await Promise.all(
+      files.flatMap((base) => [
+        rm(new URL(`${base.href}.ts`), { force: true }),
+        rm(new URL(`${base.href}.mjs`), { force: true }),
+      ]),
+    );
   }
 });

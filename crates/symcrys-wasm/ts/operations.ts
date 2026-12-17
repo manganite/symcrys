@@ -8,6 +8,8 @@ import * as native from '../pkg/symcrys_wasm.js';
 import type { OperationParts } from '../pkg/symcrys_wasm.js';
 import { exact, exactness, instance, numbers, options as optionsOf, rationals, rows } from './arguments.js';
 import { CoordinateChange } from './change.js';
+import { affineDescriptionOf } from './descriptions.js';
+import type { AffineOperationDescription } from './descriptions.js';
 import { call } from './errors.js';
 import { Hkl, Uvw } from './indices.js';
 import type { Rational } from './rational.js';
@@ -392,6 +394,35 @@ export class SymOp<
     return operationOf(
       call(() => native.sym_op_transformed(this.#parts(), linear, shift)),
     ) as SymOp<T, W>;
+  }
+
+  /**
+   * The description of an affine operation without time reversal as ITA describes it under
+   * "Symmetry operations" (ITA 2016 § 2.1.3.9, pp. 160–161), without a setting: its kind, the
+   * description of its linear part, with its own axis or normal, the location of its symmetry
+   * element as it is given (not of another member of its coset modulo the lattice), its
+   * intrinsic translation and the inversion point of a rotoinversion.
+   *
+   * @throws TypeError for a point operation or one with time reversal; a {@link SymcrysError} of
+   * the kind `InvalidInput` where W is no operation of a crystallographic point group, `Overflow`
+   * where a part of the description does not fit.
+   * @example
+   * ```ts
+   * import { Rational, SymOp } from 'symcrys';
+   *
+   * // The glide reflection of pg, shifted by one cell along a, -x+1,y+1/2: its line is x = 1/2.
+   * const d = new SymOp([[-1, 0], [0, 1]], [Rational.ONE, new Rational(1, 2)]).describe();
+   * [d.kind, String(d.location)]; // => ['GlideReflection', '1/2,y']
+   * ```
+   */
+  describe(this: AffineOp): AffineOperationDescription {
+    if (this.#translation === undefined || this.#timeReversal !== undefined) {
+      const which = this.#translation === undefined ? 'is a point operation' : 'has a time reversal';
+      throw new TypeError(
+        `SymOp.describe: is asked of an affine operation without time reversal; this one ${which}`,
+      );
+    }
+    return affineDescriptionOf(call(() => native.sym_op_describe(this.#parts())));
   }
 
   /**

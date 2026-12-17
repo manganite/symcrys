@@ -98,8 +98,7 @@ test('a site symmetry is unequal to one that differs in one field', () => {
   const x = { linear: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] };
   const changes = [
     { site: { indices: [0, 0, 2] } }, { siteType: 'Uvw' }, { operations: [0, ...json.operations.slice(1, -1), 47] },
-    { group: [x, ...json.group.slice(1, -1), x] }, { translations: [[1, 0, 0], ...json.translations.slice(1)] },
-    { multiplicity: 3 }, { isGeneral: true },
+    { group: [x, ...json.group.slice(1, -1), x] }, { multiplicity: 3 }, { isGeneral: true },
   ];
   for (const change of changes) {
     assert.equal(SiteSymmetry.fromJSON({ ...json, ...change }).equals(s), false, JSON.stringify(change));
@@ -206,4 +205,34 @@ test('every reader names itself in the errors of the values it holds', () => {
   const d = form(OperationDescription.parse('4+_001', 3));
   refused(() => OperationDescription.fromJSON({ ...d, axis: [0, 0, 1] }), TypeError, 'OperationDescription.fromJSON');
   refused(() => OperationDescription.fromJSON({ ...d, axis: { indices: [0, 0, 2 ** 53] } }), SymcrysError, 'OperationDescription.fromJSON', 'Overflow');
+});
+
+test('an integer of a JSON form beyond ±(2⁵³ − 1) is an overflow, a negative index out of range', () => {
+  const big = 2 ** 53;
+  const site = form(cubic.siteSymmetry(new Hkl(0, 0, 1)));
+  const entry = form(cubic.orbit(new Uvw(0, 0, 1))[0]);
+  const identified = form(cubic.siteSymmetry(new Hkl(0, 0, 1)).pointGroup());
+  const crystal = form(cubic.crystalForms()[0]);
+  const position = form(cubic.symmetryDirections()[0]);
+  const elements = form(cubic.symmetryDirections()[0].directions[0]);
+  const overflows = [
+    [() => SiteSymmetry.fromJSON({ ...site, multiplicity: big }), 'SiteSymmetry.fromJSON'],
+    [() => SiteSymmetry.fromJSON({ ...site, operations: [big, ...site.operations.slice(1)] }), 'SiteSymmetry.fromJSON'],
+    [() => SiteSymmetry.fromJSON({ ...site, translations: [[big, 0, 0], ...site.translations.slice(1)] }), 'SiteSymmetry.fromJSON'],
+    [() => OrbitEntry.fromJSON({ ...entry, operations: [-big] }), 'OrbitEntry.fromJSON'],
+    [() => Identified.fromJSON(CrystalClass, { ...identified, correspondence: [big, ...identified.correspondence.slice(1)] }), 'Identified.fromJSON'],
+    [() => CrystalForm.fromJSON({ ...crystal, multiplicity: big }), 'CrystalForm.fromJSON'],
+    [() => SymmetryPosition.fromJSON({ ...position, position: big }), 'SymmetryPosition.fromJSON'],
+    [() => DirectionElements.fromJSON({ ...elements, rotation: big }), 'DirectionElements.fromJSON'],
+  ];
+  for (const [f, operation] of overflows) refused(f, SymcrysError, operation, 'Overflow');
+  // A negative index or a count below 1 is out of range; a number that is no integer of no type.
+  refused(() => OrbitEntry.fromJSON({ ...entry, operations: [-1] }), RangeError, 'OrbitEntry.fromJSON');
+  refused(() => SiteSymmetry.fromJSON({ ...site, multiplicity: 0 }), RangeError, 'SiteSymmetry.fromJSON');
+  refused(() => SymmetryPosition.fromJSON({ ...position, position: 0 }), RangeError, 'SymmetryPosition.fromJSON');
+  refused(() => SiteSymmetry.fromJSON({ ...site, multiplicity: 1.5 }), TypeError, 'SiteSymmetry.fromJSON');
+  assert.throws(() => CrystalForm.fromJSON({ ...crystal, letter: 'ab' }), {
+    name: 'RangeError',
+    message: "CrystalForm.fromJSON: letter is 'ab', of 2 characters: it is one",
+  });
 });

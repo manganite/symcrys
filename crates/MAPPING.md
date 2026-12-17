@@ -47,7 +47,8 @@ Each section below holds one table with four columns:
     with the reason.
   - **Folded:** the item is part of another counterpart: a `_with` function of its `fn` (rule O),
     an options type of the keyword arguments it builds, the tolerance type of the number
-    parameter `tolerance`.
+    parameter `tolerance`, a `From` or `TryFrom` whose counterpart is a method of its source,
+    the conversion the crate also names (rule C).
   - **Native:** the counterpart is a value or an operation of the language, nothing the package
     defines (`bool`, `None`; in Python `Fraction` and its operators, the iteration of an enum).
   - **Array:** the counterpart is an array of rule N (`Matrix`, `Vector`).
@@ -119,7 +120,10 @@ Each section below holds one table with four columns:
     signatures of the cell to be those declared and those listed, no more and no fewer. A line of
     a row that is not bound, or whose cell names one signature, is refused (the line of the row
     covers its signatures). The Python package binds no row of several signatures and its test
-    reads no such line.
+    reads no such line. The test of the npm package also requires each receiver that the
+    declarations type (`this: Setting<…>`) to be one that the cell names, of the key types the
+    package binds (a union of the cell without those not bound yet), so that a receiver of
+    several families does not take the calls of a family with an overload of its own.
 
   The members of a bound key or enumeration and the exports have no lines: they are exact once
   bound.
@@ -676,8 +680,8 @@ the note of each row names the families, found by compiling every method for eve
 | `Lattice::angle_between_directions` | `angle_between_directions(u: DirectVector, v: DirectVector) -> float` | `angleBetweenDirections(u: DirectVector, v: DirectVector): number` | Each argument of its own kind, as in the crate. |
 | `Lattice::angle_between_faces` | `angle_between_faces(h1: ReciprocalVector, h2: ReciprocalVector) -> float` | `angleBetweenFaces(h1: ReciprocalVector, h2: ReciprocalVector): number` | As `angle_between_directions`. |
 | `Lattice::parameters` | `parameters() -> CellParameters \| PlaneCellParameters` | `parameters(): CellParameters \| PlaneCellParameters` | Of space (`CellParameters`) and the plane (`PlaneCellParameters`); raises `ValueError` (`RangeError`) for N = 1 (decision 17). |
-| `impl TryFrom<crystal_classes::CellParameters> for Lattice` | `CellParameters.lattice()` | `CellParameters.lattice()` | The same conversion as `CellParameters::lattice`; no second name (rule C). |
-| `impl TryFrom<plane_point_groups::PlaneCellParameters> for Lattice` | `PlaneCellParameters.lattice()` | `PlaneCellParameters.lattice()` | The same conversion as `PlaneCellParameters::lattice`; no second name (rule C). |
+| `impl TryFrom<crystal_classes::CellParameters> for Lattice` | `CellParameters.lattice()` | `CellParameters.lattice()` | **Folded:** into `CellParameters::lattice`, the same conversion; no second name (rule C). |
+| `impl TryFrom<plane_point_groups::PlaneCellParameters> for Lattice` | `PlaneCellParameters.lattice()` | `PlaneCellParameters.lattice()` | **Folded:** into `PlaneCellParameters::lattice`, the same conversion; no second name (rule C). |
 | `CoordinateChange` | `class CoordinateChange` | `class CoordinateChange` | A value of which questions are asked (rule Q). Traits: PartialEq, Default. |
 | `CoordinateChange::new` | `CoordinateChange(linear: FractionArrayLike, shift: FractionArrayLike)` | `new CoordinateChange(linear: Rational[][], shift: Rational[])` |  |
 | `CoordinateChange::from_linear` | `static from_linear(linear: FractionArrayLike) -> CoordinateChange` | `static fromLinear(linear: Rational[][]): CoordinateChange` |  |
@@ -1233,9 +1237,12 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     2.50 MB with the section of the names of the functions, which is no part of the code, and
     1.98 MB without; the unions told apart by `kind` read by one reader of objects, without the
     tagged enums of `serde`, and the members of the enumerations found by one function for all,
-    it measures 1.81 MB, 0.62 MB gzipped. Its budget is 4 MiB of the raw module while the
-    bindings are built, held by the tests of the package; it is measured again and fixed once the
-    npm package binds the whole API, and changes with this decision only.
+    it measures 1.81 MB, 0.62 MB gzipped; with the groups with translations bound as well (their
+    Wyckoff positions, site symmetries and orbits of points, distances, symmetry elements and
+    asymmetric units, of which the binding's own functions are about 0.12 MB) 2.55 MB, 0.85 MB
+    gzipped. Its budget is 4 MiB of the raw module while the bindings are built, held by the tests
+    of the package; it is measured again and fixed once the npm package binds the whole API, and
+    changes with this decision only.
 19. **Examples.** Every doc comment has an example that runs and states its results: in Python a
     doctest, in TypeScript a block after `@example` in which a line `expression; // => value`
     states the value of the expression. A test of each binding runs the examples of everything the
@@ -1269,7 +1276,9 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     writes and what reading it needs besides (`{ text, dimension }`), read back by the crate.
 22. **Results the crate makes only itself** (TypeScript). A result of the crate without a
     constructor of its parts (`SymmetryPosition`, `DirectionElements`, `SiteSymmetry`,
-    `OrbitEntry`, `Identified`, `CrystalForm`) holds the data the crate gave it. Its `equals`
+    `OrbitEntry`, `Identified`, `CrystalForm`, `WyckoffPosition`, `WyckoffDistance`,
+    `AsymmetricUnit`), and a struct of public fields of which the package makes no value of a
+    caller (`AffineOperationDescription`, `SymmetryElement`), holds the data the crate gave it. Its `equals`
     compares them field by field, each as its own type compares (a number, a string, a boolean or
     a key by `===`, a value of the package by its `equals`, which asks the crate): the crate's
     equality of the fields, derived in the crate; a value of another class or dimension is never
@@ -1280,9 +1289,21 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     them, a field that is a value of the package read by its own `fromJSON`, whose errors name
     the outer reader (GUIDE.md §5, "Errors"); a field whose class
     the JSON form cannot tell is written with the name of its class beside it (`siteType` of a
-    `SiteSymmetry`, `imageType` of an `OrbitEntry`: `'Uvw'` or `'Hkl'`), and a value of a key of a
-    family (`Identified`) is read in the family its caller names, as a `Setting` is
-    (`Identified.fromJSON(K, json)`). The JSON form of an `OperationDescription`, which the
+    `SiteSymmetry`, `imageType` of an `OrbitEntry`: `'Uvw'` or `'Hkl'`; a point needs none, its
+    coordinates, numbers or the JSON forms of `Rational`s, telling exact from floating point), and
+    a value of a key of a family (`Identified`) is read in the family its caller names, as a
+    `Setting` is (`Identified.fromJSON(K, json)`). Parts that the crate never gives together are,
+    besides those named, an operation of the site-symmetry group of a point under a point group
+    with a translation part or a lattice translation that is not zero, affine operations in that
+    of a direction, a field of a description or an element that its kind does not have (a glide
+    vector of a rotation, an inversion point of a mirror, a location of a translation), an index
+    of a facet or an edge of no inequality or vertex, and edges of an asymmetric unit not of the
+    plane. An integer of a JSON form is read as an integer of a caller (rule N): beyond
+    ±(2⁵³ − 1) an overflow, a negative index or a count below 1 a `RangeError`. A method of the crate on such a value whose answer the crate computes from its fields
+    (`AffineOperationDescription.lineDirection`, `SymmetryElement.dimension`) passes the fields
+    back, which the native module reads as the crate's struct; the edges of an asymmetric unit of
+    the plane, which the crate computes of a unit it makes only itself, are data the crate gave
+    with the unit, part of its JSON form. The JSON form of an `OperationDescription`, which the
     crate's struct makes of its fields in a dimension that the identity and the inversion do not
     show, holds the fields and the dimension. A method of space only (`DirectionElements.rotation`)
     is refused for another dimension by the layer, which knows the dimension of the data it
@@ -1296,5 +1317,5 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     its class, so that a method that some families lack is refused with a `TypeError` before the
     native module is called (decision 3). The query of `settingWith` is an object of the criteria
     of the family, each optional and `undefined` as none; a criterion the family does not know is
-    a `TypeError`, as the types of the declarations forbid it. The unions `CatalogueKey` and
-    `PointGroupKey` hold the key types the package binds, and grow with them.
+    a `TypeError`, as the types of the declarations forbid it. The unions `CatalogueKey`,
+    `PointGroupKey` and `AffineGroupKey` hold the key types the package binds, and grow with them.

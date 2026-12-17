@@ -13,20 +13,21 @@ use symcrys::line_point_groups::LinePointGroup;
 use symcrys::plane_point_groups::PlanePointGroup;
 use symcrys::{
     CrystalForm, Dimension, DirectionElements, FormTypes, Hkl, Identified, NonMagnetic,
-    OperationDescription, OperationKind, OrbitEntry, PointGroupKey, PointOp, Sense, Site,
-    SiteSymmetry, SymmetryPosition, Uvw, Vector,
+    OperationDescription, OperationKind, OrbitEntry, PointGroupKey, Rational, Sense, Site,
+    SiteSymmetry, SymOp, SymmetryPosition, Uvw, Vector,
 };
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::arrays::{Item, array, dimension, integers, integers_result, rows};
+use crate::arrays::{Item, array, dimension, integers, integers_result, rationals_result, rows};
 use crate::boundary::{
     Refusal, count_result, index_of, integer, number, serde_reason, text, to_js, type_of,
 };
 use crate::change::ChangeParts;
+use crate::conversion::Parts;
 use crate::indices::SymbolicParts;
 use crate::names::{Member, Named, named};
-use crate::operations::{self, Given, OperationParts};
+use crate::operations::{self, Given, OperationParts, Reversal, Translation};
 use crate::settings::{by_point_setting, setting_of};
 
 named!(OperationKind {
@@ -59,17 +60,17 @@ export interface ElementsParts {
 }
 /** A position of the symmetry directions of a setting. */
 export interface PositionParts { position: number; symbol?: string; directions: ElementsParts[] }
-/** The fields of a site symmetry of a lattice direction or a face, the site by its indices. */
+/** The fields of a site symmetry, the site by its indices or its coordinates. */
 export interface SiteParts {
-  site: number[];
+  site: number[] | RationalParts[];
   operations: number[];
   group: OperationParts[];
   translations: number[][];
   multiplicity: number;
   isGeneral: boolean;
 }
-/** An entry of an orbit of a lattice direction or a face, the image by its indices. */
-export interface EntryParts { image: number[]; operations: number[] }
+/** An entry of an orbit, the image by its indices or its coordinates. */
+export interface EntryParts { image: number[] | RationalParts[]; operations: number[] }
 /** A point group identified: its family, its key by its symbol, the index of its setting where
  * it has one, the change and the correspondence. */
 export interface IdentifiedParts {
@@ -91,14 +92,17 @@ export interface FormParts3 {
 ";
 
 /// The indices of a list of 0-based indices of the crate, a result of `operation`.
-fn indices_result(values: &[usize], operation: &'static str) -> Result<Vec<f64>, Refusal> {
+pub(crate) fn indices_result(
+    values: &[usize],
+    operation: &'static str,
+) -> Result<Vec<f64>, Refusal> {
     values.iter().map(|&i| count_result(i, operation)).collect()
 }
 
 /// [`OperationDescription`] at the boundary (`DescriptionParts`).
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct DescriptionParts {
+pub(crate) struct DescriptionParts {
     kind: Member<OperationKind>,
     n: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -111,7 +115,7 @@ struct DescriptionParts {
 
 impl DescriptionParts {
     /// The parts of `d`, a result of `operation`.
-    fn of<const N: usize>(
+    pub(crate) fn of<const N: usize>(
         d: &OperationDescription<N>,
         operation: &'static str,
     ) -> Result<Self, Refusal> {
@@ -143,7 +147,7 @@ struct DescriptionFields {
 }
 
 /// A description as a caller or an instance passes it, of any dimension.
-struct GivenDescription {
+pub(crate) struct GivenDescription {
     kind: OperationKind,
     n: u8,
     axis: Option<Vec<i64>>,
@@ -153,7 +157,11 @@ struct GivenDescription {
 
 impl GivenDescription {
     /// The description `value`, an object of its fields, the argument `name` of `operation`.
-    fn read(value: &JsValue, name: &str, operation: &'static str) -> Result<Self, Refusal> {
+    pub(crate) fn read(
+        value: &JsValue,
+        name: &str,
+        operation: &'static str,
+    ) -> Result<Self, Refusal> {
         let refused = |reason: String| {
             Refusal::Type(format!(
                 "{operation}: {name} must be a description of an operation, an object of its \
@@ -191,7 +199,7 @@ impl GivenDescription {
     }
 
     /// The description of the crate in the dimension `N`.
-    fn typed<const N: usize>(
+    pub(crate) fn typed<const N: usize>(
         self,
         operation: &'static str,
     ) -> Result<OperationDescription<N>, Refusal> {
@@ -209,7 +217,7 @@ impl GivenDescription {
 }
 
 /// The dimension 1, 2 or 3 that an instance or a caller passes to `operation`.
-fn dimension_of(value: &JsValue, operation: &'static str) -> Result<usize, Refusal> {
+pub(crate) fn dimension_of(value: &JsValue, operation: &'static str) -> Result<usize, Refusal> {
     crate::arrays::dimension_given(
         index_of(
             number(value, "the dimension", operation)?,
@@ -478,37 +486,53 @@ pub fn setting_symmetry_directions(
     })
 }
 
-/// A lattice direction or a face, the kinds of site of a point group that are directions.
-trait IndexSite<const N: usize>: Site<Translation = Vector<i64, N>> + Copy {
-    /// The site of the indices.
-    fn of(indices: [i64; N]) -> Self;
-    /// The indices.
-    fn indices(self) -> [i64; N];
+/// A site or an image at the boundary: the indices of a lattice direction or a face and the
+/// coordinates of a point in floating point as numbers, those of an exact point as the parts of
+/// their rationals.
+#[derive(Serialize)]
+#[serde(untagged)]
+pub(crate) enum SiteValue {
+    /// Indices, or coordinates in floating point.
+    Numbers(Vec<f64>),
+    /// Exact coordinates.
+    Rationals(Vec<Parts>),
 }
 
-impl<const N: usize> IndexSite<N> for Uvw<N> {
-    fn of(indices: [i64; N]) -> Self {
-        Self(indices)
-    }
-    fn indices(self) -> [i64; N] {
-        self.0
+/// A kind of site of the crate as the boundary gives it.
+pub(crate) trait Value {
+    /// The value at the boundary, a result of `operation`.
+    fn value(&self, operation: &'static str) -> Result<SiteValue, Refusal>;
+}
+
+impl<const N: usize> Value for Uvw<N> {
+    fn value(&self, operation: &'static str) -> Result<SiteValue, Refusal> {
+        integers_result(self.0, operation).map(SiteValue::Numbers)
     }
 }
 
-impl<const N: usize> IndexSite<N> for Hkl<N> {
-    fn of(indices: [i64; N]) -> Self {
-        Self(indices)
-    }
-    fn indices(self) -> [i64; N] {
-        self.0
+impl<const N: usize> Value for Hkl<N> {
+    fn value(&self, operation: &'static str) -> Result<SiteValue, Refusal> {
+        integers_result(self.0, operation).map(SiteValue::Numbers)
     }
 }
 
-/// [`SiteSymmetry`] of a lattice direction or a face at the boundary (`SiteParts`).
+impl<const N: usize> Value for Vector<Rational, N> {
+    fn value(&self, operation: &'static str) -> Result<SiteValue, Refusal> {
+        rationals_result(*self.components(), operation).map(SiteValue::Rationals)
+    }
+}
+
+impl<const N: usize> Value for Vector<f64, N> {
+    fn value(&self, _: &'static str) -> Result<SiteValue, Refusal> {
+        Ok(SiteValue::Numbers(self.components().to_vec()))
+    }
+}
+
+/// [`SiteSymmetry`] at the boundary (`SiteParts`).
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct SiteParts {
-    site: Vec<f64>,
+pub(crate) struct SiteParts {
+    site: SiteValue,
     operations: Vec<f64>,
     group: Vec<OperationParts>,
     translations: Vec<Vec<f64>>,
@@ -518,12 +542,15 @@ struct SiteParts {
 
 impl SiteParts {
     /// The parts of `s`, a result of `operation`.
-    fn of<const N: usize, X: IndexSite<N>>(
-        s: &SiteSymmetry<X, PointOp<N>>,
+    pub(crate) fn of<X, const N: usize, T: Reversal, W: Translation<N>>(
+        s: &SiteSymmetry<X, SymOp<N, T, W>>,
         operation: &'static str,
-    ) -> Result<Self, Refusal> {
+    ) -> Result<Self, Refusal>
+    where
+        X: Site<Translation = Vector<i64, N>> + Value,
+    {
         Ok(Self {
-            site: integers_result(s.site.indices(), operation)?,
+            site: s.site.value(operation)?,
             operations: indices_result(&s.operations, operation)?,
             group: s
                 .group
@@ -541,15 +568,15 @@ impl SiteParts {
     }
 }
 
-/// [`OrbitEntry`] of a lattice direction or a face at the boundary (`EntryParts`).
+/// [`OrbitEntry`] at the boundary (`EntryParts`).
 #[derive(Serialize)]
 struct EntryParts {
-    image: Vec<f64>,
+    image: SiteValue,
     operations: Vec<f64>,
 }
 
 /// The entries of an orbit, a result of `operation`.
-fn entries<const N: usize, X: IndexSite<N>>(
+pub(crate) fn entries<X: Value>(
     orbit: &[OrbitEntry<X>],
     operation: &'static str,
 ) -> Result<JsValue, Refusal> {
@@ -557,7 +584,7 @@ fn entries<const N: usize, X: IndexSite<N>>(
         .iter()
         .map(|e| {
             Ok(EntryParts {
-                image: integers_result(e.image.indices(), operation)?,
+                image: e.image.value(operation)?,
                 operations: indices_result(&e.operations, operation)?,
             })
         })
@@ -645,12 +672,12 @@ pub fn setting_orbit(
             let orbit = setting
                 .orbit(Hkl(indices))
                 .map_err(Refusal::of(OPERATION))?;
-            Ok(entries::<N, Hkl<N>>(&orbit, OPERATION)?)
+            Ok(entries(&orbit, OPERATION)?)
         } else {
             let orbit = setting
                 .orbit(Uvw(indices))
                 .map_err(Refusal::of(OPERATION))?;
-            Ok(entries::<N, Uvw<N>>(&orbit, OPERATION)?)
+            Ok(entries(&orbit, OPERATION)?)
         }
     })
 }
@@ -686,17 +713,6 @@ impl IdentifiedParts {
     }
 }
 
-/// The site symmetry that an instance passes, of a lattice direction or a face of the
-/// dimension `N`, its operations those of a point group without time reversal.
-struct GivenSite<const N: usize> {
-    site: [i64; N],
-    operations: Vec<usize>,
-    group: Vec<PointOp<N>>,
-    translations: Vec<Vector<i64, N>>,
-    multiplicity: usize,
-    is_general: bool,
-}
-
 /// The fields of a site symmetry that an instance passes.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -709,64 +725,88 @@ struct SiteFields {
     is_general: Item,
 }
 
-/// The fields of a site symmetry `value` of `operation`, read in the dimension `N`.
-fn site_given<const N: usize>(
-    fields: &SiteFields,
-    operation: &'static str,
-) -> Result<GivenSite<N>, Refusal> {
-    let site = array::<i64, N>(
-        integers(&fields.site.0, "the site", operation)?,
-        "the site",
-        operation,
-    )?;
-    let count =
-        |value: &JsValue, name: &str| index_of(number(value, name, operation)?, name, operation);
-    let operations = crate::arrays::entries(&fields.operations.0, "the operations", operation)?
-        .iter()
-        .map(|i| count(i, "an index of the operations"))
-        .collect::<Result<Vec<_>, _>>()?;
-    let group = operations::given_list(&fields.group.0, "the group", operation)?
-        .into_iter()
-        .map(|op: Given| {
-            if op.kind() != (false, false) {
-                return Err(Refusal::Type(format!(
-                    "{operation}: an operation of the group is no point operation without time \
-                     reversal"
-                )));
-            }
-            op.typed::<N, NonMagnetic, ()>("an operation of the group", operation)
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    let translations = rows(
-        &fields.translations.0,
-        "the translations",
-        operation,
-        integers,
-    )?
-    .into_iter()
-    .map(|t| array::<i64, N>(t, "a translation", operation).map(Vector::from))
-    .collect::<Result<Vec<_>, _>>()?;
-    let is_general = fields.is_general.0.as_bool().ok_or_else(|| {
-        Refusal::Type(format!(
-            "{operation}: isGeneral must be a boolean, not {}",
-            type_of(&fields.is_general.0)
-        ))
-    })?;
-    Ok(GivenSite {
-        site,
-        operations,
-        group,
-        translations,
-        multiplicity: count(&fields.multiplicity.0, "the multiplicity")?,
-        is_general,
-    })
+/// The kinds of site a site symmetry holds, as the layer names them.
+#[derive(Clone, Copy)]
+enum SiteKind {
+    /// A lattice direction.
+    Uvw,
+    /// A face.
+    Hkl,
+    /// An exact point.
+    Exact,
+    /// A point in floating point.
+    Float,
 }
 
-impl<const N: usize> GivenSite<N> {
-    /// The site symmetry of the crate, of the site `X`.
-    fn site_symmetry<X: IndexSite<N>>(self) -> SiteSymmetry<X, PointOp<N>> {
+/// The kind of the site of a site symmetry that an instance passes to `operation`.
+fn site_kind(kind: &JsValue, operation: &'static str) -> Result<SiteKind, Refusal> {
+    match text(kind, "the kind of the site", operation)?.as_str() {
+        "uvw" => Ok(SiteKind::Uvw),
+        "hkl" => Ok(SiteKind::Hkl),
+        "exact" => Ok(SiteKind::Exact),
+        "float" => Ok(SiteKind::Float),
+        other => Err(Refusal::Type(format!(
+            "{operation}: the kind of the site is uvw, hkl, exact or float, not {other}"
+        ))),
+    }
+}
+
+/// The fields of a site symmetry that an instance passes, but its site, read in the dimension `N`,
+/// its operations those of the type `SymOp<N, NonMagnetic, W>`, of a point group or of a group
+/// with translations.
+struct GivenSite<const N: usize, W> {
+    operations: Vec<usize>,
+    group: Vec<SymOp<N, NonMagnetic, W>>,
+    translations: Vec<Vector<i64, N>>,
+    multiplicity: usize,
+    is_general: bool,
+}
+
+impl<const N: usize, W: Translation<N>> GivenSite<N, W> {
+    /// The fields of `operation`, but the site.
+    fn read(fields: &SiteFields, operation: &'static str) -> Result<Self, Refusal> {
+        let count = |value: &JsValue, name: &str| {
+            index_of(number(value, name, operation)?, name, operation)
+        };
+        let operations = crate::arrays::entries(&fields.operations.0, "the operations", operation)?
+            .iter()
+            .map(|i| count(i, "an index of the operations"))
+            .collect::<Result<Vec<_>, _>>()?;
+        let group = operations::given_list(&fields.group.0, "the group", operation)?
+            .into_iter()
+            .map(|op: Given| op.typed::<N, NonMagnetic, W>("an operation of the group", operation))
+            .collect::<Result<Vec<_>, _>>()?;
+        let translations = rows(
+            &fields.translations.0,
+            "the translations",
+            operation,
+            integers,
+        )?
+        .into_iter()
+        .map(|t| array::<i64, N>(t, "a translation", operation).map(Vector::from))
+        .collect::<Result<Vec<_>, _>>()?;
+        let is_general = fields.is_general.0.as_bool().ok_or_else(|| {
+            Refusal::Type(format!(
+                "{operation}: isGeneral must be a boolean, not {}",
+                type_of(&fields.is_general.0)
+            ))
+        })?;
+        Ok(Self {
+            operations,
+            group,
+            translations,
+            multiplicity: count(&fields.multiplicity.0, "the multiplicity")?,
+            is_general,
+        })
+    }
+
+    /// The site symmetry of the crate of the site and the fields.
+    fn of<X: Site<Translation = Vector<i64, N>>>(
+        self,
+        site: X,
+    ) -> SiteSymmetry<X, SymOp<N, NonMagnetic, W>> {
         SiteSymmetry {
-            site: X::of(self.site),
+            site,
             operations: self.operations,
             group: self.group,
             translations: self.translations,
@@ -776,15 +816,48 @@ impl<const N: usize> GivenSite<N> {
     }
 }
 
-/// The point group of a site symmetry of the dimension `$n`, whose key is `$K` of the family
-/// `$family`.
+/// The point group of a site symmetry of the fields `$fields`, of the dimension `$n`, whose key is
+/// `$K` of the family `$family`: its site of the kind `$kind`, its operations affine where
+/// `$affine`.
 macro_rules! point_group_of {
-    ($fields:expr, $face:expr, $n:literal, $K:ty, $family:literal, $op:expr) => {{
-        let given = site_given::<$n>(&$fields, $op)?;
-        let identified: Identified<$K, $n> = if $face {
-            given.site_symmetry::<Hkl<$n>>().point_group()
+    ($fields:expr, $kind:expr, $affine:expr, $n:literal, $K:ty, $family:literal, $op:expr) => {{
+        let fields = &$fields;
+        let site = &fields.site.0;
+        let indices = || array::<i64, $n>(integers(site, "the site", $op)?, "the site", $op);
+        let point = |name| {
+            crate::vectors::Coefficients::read(&JsValue::from_str(name), site, "the site", $op)?
+                .fixed::<$n>("the site", $op)
+        };
+        let of_affine = if $affine {
+            Some(GivenSite::<$n, Vector<Rational, $n>>::read(fields, $op)?)
         } else {
-            given.site_symmetry::<Uvw<$n>>().point_group()
+            None
+        };
+        let of_point = if $affine {
+            None
+        } else {
+            Some(GivenSite::<$n, ()>::read(fields, $op)?)
+        };
+        macro_rules! identified {
+            ($site:expr) => {
+                match (of_affine, of_point) {
+                    (Some(given), _) => given.of($site).point_group(),
+                    (_, Some(given)) => given.of($site).point_group(),
+                    (None, None) => unreachable!("the operations are read as one kind"),
+                }
+            };
+        }
+        let identified: Identified<$K, $n> = match $kind {
+            SiteKind::Uvw => identified!(Uvw(indices()?)),
+            SiteKind::Hkl => identified!(Hkl(indices()?)),
+            SiteKind::Exact => match point("exact")? {
+                crate::vectors::Fixed::Exact(v) => identified!(v),
+                _ => unreachable!("an exact point is read as one"),
+            },
+            SiteKind::Float => match point("float")? {
+                crate::vectors::Fixed::Float(v) => identified!(v),
+                _ => unreachable!("a point in floating point is read as one"),
+            },
         }
         .map_err(Refusal::of($op))?;
         IdentifiedParts::of(&identified, $family, $op)?
@@ -792,18 +865,20 @@ macro_rules! point_group_of {
 }
 
 /// `pointGroup()` of `SiteSymmetry`: the point group of the site symmetry of a lattice direction
-/// (`uvw`) or a face (`hkl`), identified as a point group of the catalogue of its dimension.
+/// (`uvw`), a face (`hkl`) or a point (`exact`, `float`), of a point group or of a group with
+/// translations (`affine`), identified as a point group of the catalogue of its dimension.
 ///
 /// # Errors
 ///
 /// The refusals of the boundary for the fields of an instance that is none; the crate's refusals.
 #[wasm_bindgen(unchecked_return_type = "IdentifiedParts")]
 pub fn site_symmetry_point_group(
-    #[wasm_bindgen(unchecked_param_type = "'uvw' | 'hkl'")] kind: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "'uvw' | 'hkl' | 'exact' | 'float'")] kind: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "boolean")] affine: bool,
     #[wasm_bindgen(unchecked_param_type = "unknown")] site_symmetry: &JsValue,
 ) -> Result<JsValue, JsValue> {
     const OPERATION: &str = "SiteSymmetry.pointGroup";
-    let face = is_face(kind, OPERATION)?;
+    let kind = site_kind(kind, OPERATION)?;
     if !site_symmetry.is_object() || site_symmetry.is_array() {
         return Err(Refusal::Type(format!(
             "{OPERATION}: the site symmetry must be an object of its fields, not {}",
@@ -824,16 +899,33 @@ pub fn site_symmetry_point_group(
         OPERATION,
     )?;
     let parts = match n {
-        1 => point_group_of!(fields, face, 1, LinePointGroup, "LinePointGroup", OPERATION),
+        1 => point_group_of!(
+            fields,
+            kind,
+            affine,
+            1,
+            LinePointGroup,
+            "LinePointGroup",
+            OPERATION
+        ),
         2 => point_group_of!(
             fields,
-            face,
+            kind,
+            affine,
             2,
             PlanePointGroup,
             "PlanePointGroup",
             OPERATION
         ),
-        _ => point_group_of!(fields, face, 3, CrystalClass, "CrystalClass", OPERATION),
+        _ => point_group_of!(
+            fields,
+            kind,
+            affine,
+            3,
+            CrystalClass,
+            "CrystalClass",
+            OPERATION
+        ),
     };
     Ok(to_js(&parts))
 }

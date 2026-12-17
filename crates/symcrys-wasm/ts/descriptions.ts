@@ -1,16 +1,24 @@
 // The descriptions of operations and the symmetry directions of a setting (`crates/MAPPING.md`,
 // "Descriptions of operations", "Symmetry elements and asymmetric units"): `OperationDescription`,
 // a value of the fields of a Seitz symbol with its text form, which the crate makes, reads, writes
-// and compares; `SymmetryPosition` and `DirectionElements`, results that hold the data the crate
-// gave. A result that the crate makes only itself is compared field by field, each field as its
+// and compares; `AffineOperationDescription`, `SymmetryPosition` and `DirectionElements`, results
+// that hold the data the crate gave. A result that the crate makes only itself is compared field by field, each field as its
 // own type compares (decision 22).
 
 import * as native from '../pkg/symcrys_wasm.js';
-import type { DescriptionParts, ElementsParts, PositionParts } from '../pkg/symcrys_wasm.js';
-import { instance, jsonObject } from './arguments.js';
+import type {
+  AffineDescriptionParts,
+  DescriptionParts,
+  ElementsParts,
+  PositionParts,
+  RationalParts,
+} from '../pkg/symcrys_wasm.js';
+import { instance, jsonInteger, jsonObject, rationals } from './arguments.js';
+import { Coordinates } from './coordinates.js';
 import { call, within } from './errors.js';
 import { Uvw } from './indices.js';
 import * as members from './members.js';
+import { Rational } from './rational.js';
 import { GIVEN, describe, given } from './values.js';
 
 /**
@@ -331,7 +339,8 @@ export class DirectionElements {
    * space only.
    *
    * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
-   * a rotation of a direction not of space.
+   * a rotation of a direction not of space or an order no rotation has; a {@link SymcrysError} of
+   * the kind `Overflow` for an order beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { DirectionElements } from 'symcrys';
@@ -362,19 +371,17 @@ export class DirectionElements {
       const order = (name: string, orders: readonly number[]): number | undefined => {
         const value = fields[name];
         if (value === undefined) return undefined;
-        if (!Number.isSafeInteger(value)) {
-          throw new TypeError(`${operation}: ${name} must be an integer, not ${describe(value)}`);
-        }
+        const n = jsonInteger(value, name, operation);
         if (direction.indices.length !== 3) {
           throw new RangeError(
             `${operation}: ${name} is given in space only, not of a direction of dimension ` +
               `${direction.indices.length}`,
           );
         }
-        if (!orders.includes(value as number)) {
-          throw new RangeError(`${operation}: ${name} is ${orders.join(', ')}, not ${value}`);
+        if (!orders.includes(n)) {
+          throw new RangeError(`${operation}: ${name} is ${orders.join(', ')}, not ${n}`);
         }
-        return value as number;
+        return n;
       };
       return elementsOf({
         direction: [...direction.indices],
@@ -579,8 +586,9 @@ export class SymmetryPosition {
    * Reads the JSON form that {@link SymmetryPosition.toJSON} writes, `{ position, symbol?,
    * directions }`, each direction as the JSON form of its `DirectionElements`.
    *
-   * @throws TypeError where `json` is no object of the fields of their types; the errors of
-   * {@link DirectionElements.fromJSON}.
+   * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
+   * a position below 1; a {@link SymcrysError} of the kind `Overflow` for one beyond 2⁵³ − 1; the
+   * errors of {@link DirectionElements.fromJSON}.
    * @example
    * ```ts
    * import { CrystalClass, SymmetryPosition } from 'symcrys';
@@ -598,12 +606,8 @@ export class SymmetryPosition {
         '{ position, symbol?, directions }',
         operation,
       );
-      const { position, symbol, directions } = fields;
-      if (!Number.isSafeInteger(position) || (position as number) < 1) {
-        throw new TypeError(
-          `${operation}: position must be an integer from 1, not ${describe(position)}`,
-        );
-      }
+      const { symbol, directions } = fields;
+      const position = jsonInteger(fields['position'], 'position', operation, 1);
       if (symbol !== undefined && typeof symbol !== 'string') {
         throw new TypeError(`${operation}: symbol must be a string, not ${describe(symbol)}`);
       }
@@ -667,4 +671,351 @@ export function positionsOf(parts: unknown): SymmetryPosition[] {
   return (parts as readonly PositionParts[]).map((p) =>
     given(SymmetryPosition, p.position, p.symbol, p.directions.map(elementsOf)),
   );
+}
+
+/**
+ * The kind of an operation with a translation part, as ITA names the symmetry operations (ITA
+ * 2016 Table 2.1.2.1, p. 145), by the name of its variant: the identity, a translation, a
+ * rotation, a screw rotation, the inversion, a rotoinversion, a reflection or a glide reflection.
+ * On a line the reflection through a point is a reflection; in the plane the inversion is the
+ * rotation 2.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/enum.AffineOperationKind.html |
+ * AffineOperationKind} of the crate.
+ * @example
+ * ```ts
+ * import { PlaneGroup } from 'symcrys';
+ * import type { AffineOperationKind } from 'symcrys';
+ *
+ * // The glide reflection -x,y+1/2 of pg (ITA 2016, p. 179).
+ * const kind: AffineOperationKind | undefined = PlaneGroup.of('pg').defaultSetting().operations()[1]?.describe().kind;
+ * kind; // => 'GlideReflection'
+ * ```
+ */
+export type AffineOperationKind = (typeof members.AffineOperationKind)[number];
+
+/** The description of an affine operation of the parts the crate gave (`AffineDescriptionParts`),
+ * taken as `unknown`, so that the declarations name no type of the native module. */
+export function affineDescriptionOf(parts: unknown): AffineOperationDescription {
+  const p = parts as AffineDescriptionParts;
+  const vector = (v: readonly RationalParts[] | undefined) => (v === undefined ? undefined : rationals(v));
+  return given(
+    AffineOperationDescription,
+    p.kind,
+    given(OperationDescription, p.linear),
+    vector(p.translation),
+    p.location === undefined ? undefined : given(Coordinates, p.location),
+    vector(p.intrinsicTranslation),
+    vector(p.inversionPoint),
+  );
+}
+
+/** The descriptions of affine operations of the parts the crate gave. */
+export function affineDescriptionsOf(parts: unknown): AffineOperationDescription[] {
+  return (parts as readonly unknown[]).map(affineDescriptionOf);
+}
+
+/** Whether two optional arrays of rationals are equal. */
+function sameVector(a: readonly Rational[] | undefined, b: readonly Rational[] | undefined): boolean {
+  return a === undefined || b === undefined
+    ? a === b
+    : a.length === b.length && a.every((x, i) => x.equals(b[i] as Rational));
+}
+
+/**
+ * An operation (W, w) described as ITA describes it under "Symmetry operations" (ITA 2016
+ * § 2.1.3.9, pp. 160–161): its kind, the description of its linear part, the translation of a
+ * translation, the location of its symmetry element, its intrinsic translation and the inversion
+ * point of a rotoinversion, exact and in the basis of its setting. A result that holds the data the
+ * crate gave.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.AffineOperationDescription.html |
+ * AffineOperationDescription} of the crate.
+ * @example
+ * ```ts
+ * import { FriezeGroup } from 'symcrys';
+ *
+ * // p2mg: (3) m 1/4,y and (4) g x,0 (ITC Vol. E, p. 38).
+ * const [, , m, g] = FriezeGroup.of('p2mg').defaultSetting().describeOperations();
+ * [m?.kind, String(m?.location)]; // => ['Reflection', '1/4,y']
+ * [g?.kind, String(g?.location), g?.intrinsicTranslation?.map(String)]; // => ['GlideReflection', 'x,0', ['1/2', '0']]
+ * ```
+ */
+export class AffineOperationDescription {
+  /**
+   * The kind. An operation whose intrinsic translation is a non-zero lattice vector is a screw
+   * rotation or a glide reflection, as it is geometrically.
+   *
+   * @example
+   * ```ts
+   * import { Rational, SymOp } from 'symcrys';
+   *
+   * // -x+1/2,-y: the rotation 2 about 1/4,0.
+   * new SymOp([[-1, 0], [0, -1]], [new Rational(1, 2), Rational.ZERO]).describe().kind; // => 'Rotation'
+   * ```
+   */
+  readonly kind: AffineOperationKind;
+
+  /**
+   * The linear part W described as a point operation: the R of the Seitz symbol {R|w}; of an
+   * operation of a setting along the symmetry directions of the setting of its point group.
+   *
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * PlaneGroup.of('p4mm').defaultSetting().describeOperations().map((d) => String(d.linear)); // => ['1', '2', '4+', '4-', 'm_10', 'm_01', 'm_1-1', 'm_11']
+   * ```
+   */
+  readonly linear: OperationDescription;
+
+  /**
+   * For a translation, the translation vector w; `undefined` otherwise.
+   *
+   * @example
+   * ```ts
+   * import { Rational, SymOp } from 'symcrys';
+   *
+   * const half = new Rational(1, 2);
+   * new SymOp([[1, 0], [0, 1]], [half, half]).describe().translation?.map(String); // => ['1/2', '1/2']
+   * ```
+   */
+  readonly translation: readonly Rational[] | undefined;
+
+  /**
+   * The location of the symmetry element, as ITA writes it after the symbol (`2 1/4,1/4`,
+   * `b 1/4,y`, `m x+1/2,-x`); for a rotoinversion its axis; `undefined` for the identity and a
+   * translation.
+   *
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * // p2gg: (2) 2 0,0, (3) b 1/4,y, (4) a x,1/4 (ITA 2016, p. 183).
+   * PlaneGroup.of('p2gg').defaultSetting().describeOperations().map((d) => d.location?.toString()); // => [undefined, '0,0', '1/4,y', 'x,1/4']
+   * ```
+   */
+  readonly location: Coordinates | undefined;
+
+  /**
+   * For a screw rotation or a glide reflection, the intrinsic translation, the screw part along
+   * its axis or the glide vector along its line or plane; `undefined` otherwise.
+   *
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * PlaneGroup.of('pg').defaultSetting().describeOperations()[1]?.intrinsicTranslation?.map(String); // => ['0', '1/2']
+   * ```
+   */
+  readonly intrinsicTranslation: readonly Rational[] | undefined;
+
+  /**
+   * For a rotoinversion, the inversion point, the one point it fixes; `undefined` otherwise.
+   *
+   * @example
+   * ```ts
+   * import { Rational, SymOp } from 'symcrys';
+   *
+   * // y,-x,-z+1/2: the rotoinversion -4 with its inversion point 0,0,1/4.
+   * const op = new SymOp([[0, 1, 0], [-1, 0, 0], [0, 0, -1]], [Rational.ZERO, Rational.ZERO, new Rational(1, 2)]);
+   * op.describe().inversionPoint?.map(String); // => ['0', '0', '1/4']
+   * ```
+   */
+  readonly inversionPoint: readonly Rational[] | undefined;
+
+  private constructor(
+    token: typeof GIVEN,
+    kind: AffineOperationKind,
+    linear: OperationDescription,
+    translation: readonly Rational[] | undefined,
+    location: Coordinates | undefined,
+    intrinsicTranslation: readonly Rational[] | undefined,
+    inversionPoint: readonly Rational[] | undefined,
+  ) {
+    if (token !== GIVEN) {
+      throw new TypeError(
+        'AffineOperationDescription: a description is given by describe() of an affine ' +
+          'operation or describeOperations() of a setting',
+      );
+    }
+    this.kind = kind;
+    this.linear = linear;
+    this.translation = translation;
+    this.location = location;
+    this.intrinsicTranslation = intrinsicTranslation;
+    this.inversionPoint = inversionPoint;
+    Object.freeze(this);
+  }
+
+  /**
+   * Reads the JSON form that {@link AffineOperationDescription.toJSON} writes, `{ kind, linear,
+   * translation?, location?, intrinsicTranslation?, inversionPoint? }`: the linear part as the
+   * JSON form of an `OperationDescription`, the location as that of `Coordinates`, the vectors as
+   * those of `Rational`s.
+   *
+   * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
+   * parts that the crate never gives together (a translation of no translation, a location of the
+   * identity or a translation, an intrinsic translation of no screw rotation or glide reflection,
+   * an inversion point of no rotoinversion, parts of different dimensions); the errors of the
+   * `fromJSON` of `OperationDescription`, `Coordinates` and `Rational`.
+   * @example
+   * ```ts
+   * import { AffineOperationDescription, PlaneGroup } from 'symcrys';
+   *
+   * const [, , b] = PlaneGroup.of('p2gg').defaultSetting().describeOperations();
+   * AffineOperationDescription.fromJSON(JSON.parse(JSON.stringify(b))).equals(b!); // => true
+   * ```
+   */
+  static fromJSON(json: unknown): AffineOperationDescription {
+    const operation = 'AffineOperationDescription.fromJSON';
+    return within(operation, () => {
+      const fields = jsonObject(
+        json,
+        'AffineOperationDescription',
+        '{ kind, linear, translation?, location?, intrinsicTranslation?, inversionPoint? }',
+        operation,
+      );
+      const kind = fields['kind'];
+      if (typeof kind !== 'string' || !members.AffineOperationKind.includes(kind as AffineOperationKind)) {
+        throw new TypeError(
+          `${operation}: kind must be an AffineOperationKind, one of ` +
+            `${members.AffineOperationKind.join(', ')}, not ${describe(kind)}`,
+        );
+      }
+      const k = kind as AffineOperationKind;
+      const linear = OperationDescription.fromJSON(fields['linear']);
+      const dimension = linear.toJSON().dimension;
+      const vector = (name: string): readonly Rational[] | undefined => {
+        const value = fields[name];
+        if (value === undefined) return undefined;
+        if (!Array.isArray(value)) {
+          throw new TypeError(`${operation}: ${name} must be an array, not ${describe(value)}`);
+        }
+        if (value.length !== dimension) {
+          throw new RangeError(`${operation}: ${name} is not of the dimension ${dimension} of the linear part`);
+        }
+        return Object.freeze(value.map((x: unknown) => Rational.fromJSON(x)));
+      };
+      const translation = vector('translation');
+      const intrinsicTranslation = vector('intrinsicTranslation');
+      const inversionPoint = vector('inversionPoint');
+      const location = fields['location'] === undefined ? undefined : Coordinates.fromJSON(fields['location']);
+      if (location !== undefined && location.linear.length !== dimension) {
+        throw new RangeError(`${operation}: the location is not of the dimension ${dimension} of the linear part`);
+      }
+      const present: readonly [string, unknown, boolean][] = [
+        ['translation', translation, k === 'Translation'],
+        ['location', location, k !== 'Identity' && k !== 'Translation'],
+        ['intrinsicTranslation', intrinsicTranslation, k === 'ScrewRotation' || k === 'GlideReflection'],
+        ['inversionPoint', inversionPoint, k === 'Rotoinversion'],
+      ];
+      for (const [name, value, expected] of present) {
+        if ((value !== undefined) !== expected) {
+          throw new RangeError(
+            `${operation}: ${name} is ${expected ? 'given' : 'not given'} for an operation of the kind ${k}`,
+          );
+        }
+      }
+      return given(
+        AffineOperationDescription,
+        k,
+        linear,
+        translation,
+        location,
+        intrinsicTranslation,
+        inversionPoint,
+      );
+    });
+  }
+
+  /**
+   * The direction of the line of a reflection or glide reflection of the plane: the shortest
+   * integer vector along it, its first non-zero component positive; `undefined` for the other
+   * kinds.
+   *
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * // p4mm: the mirror lines (5) 0,y, (6) x,0, (7) x,x and (8) x,-x (ITA 2016, p. 186).
+   * PlaneGroup.of('p4mm').defaultSetting().describeOperations().slice(4).map((d) => String(d.lineDirection())); // => ['[01]', '[10]', '[11]', '[1-1]']
+   * ```
+   */
+  lineDirection(): Uvw | undefined {
+    const indices = call(() =>
+      native.affine_operation_description_line_direction(
+        {
+          kind: this.kind,
+          linear: fieldsOf(this.linear),
+          translation: this.translation,
+          location: this.location,
+          intrinsicTranslation: this.intrinsicTranslation,
+          inversionPoint: this.inversionPoint,
+        },
+        this.linear.toJSON().dimension,
+      ),
+    );
+    return indices === undefined ? undefined : given(Uvw, indices);
+  }
+
+  /**
+   * The JSON form: the kind, the linear part as the JSON form of an `OperationDescription`, the
+   * location as that of `Coordinates`, the vectors as those of `Rational`s, which
+   * {@link AffineOperationDescription.fromJSON} reads.
+   *
+   * @example
+   * ```ts
+   * import { LineGroup } from 'symcrys';
+   *
+   * JSON.stringify(LineGroup.of('pm').defaultSetting().describeOperations()[1]); // => '{"kind":"Reflection","linear":{"kind":"Reflection","n":2,"axis":{"indices":[1]},"hasTimeReversal":false,"dimension":1},"location":{"linear":[[0]],"constant":[{"numerator":0,"denominator":1}]}}'
+   * ```
+   */
+  toJSON(): {
+    kind: AffineOperationKind;
+    linear: OperationDescription;
+    translation?: readonly Rational[];
+    location?: Coordinates;
+    intrinsicTranslation?: readonly Rational[];
+    inversionPoint?: readonly Rational[];
+  } {
+    return {
+      kind: this.kind,
+      linear: this.linear,
+      ...optional('translation', this.translation),
+      ...optional('location', this.location),
+      ...optional('intrinsicTranslation', this.intrinsicTranslation),
+      ...optional('inversionPoint', this.inversionPoint),
+    };
+  }
+
+  /**
+   * Whether the two are the same description, field by field; descriptions of different
+   * dimensions never are.
+   *
+   * @throws TypeError where `other` is no `AffineOperationDescription`.
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * const [a, b] = PlaneGroup.of('p2').defaultSetting().describeOperations();
+   * a?.equals(PlaneGroup.of('p2').defaultSetting().describeOperations()[0]!); // => true
+   * a?.equals(b!); // => false
+   * ```
+   */
+  equals(other: AffineOperationDescription): boolean {
+    const o = instance(other, AffineOperationDescription, 'other', 'AffineOperationDescription.equals');
+    const sameLocation =
+      this.location === undefined || o.location === undefined
+        ? this.location === o.location
+        : this.location.equals(o.location);
+    return (
+      o.kind === this.kind &&
+      o.linear.equals(this.linear) &&
+      sameVector(o.translation, this.translation) &&
+      sameLocation &&
+      sameVector(o.intrinsicTranslation, this.intrinsicTranslation) &&
+      sameVector(o.inversionPoint, this.inversionPoint)
+    );
+  }
 }

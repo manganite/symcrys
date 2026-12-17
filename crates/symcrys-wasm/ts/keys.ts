@@ -1,14 +1,17 @@
-// The keys of the point groups (`crates/MAPPING.md`, rule K, decision 11): `CrystalClass`,
-// `PlanePointGroup` and `LinePointGroup`, classes whose instances are module-level singletons made
+// The keys of the families of the catalogue (`crates/MAPPING.md`, rule K, decision 11): of the
+// point groups `CrystalClass`, `PlanePointGroup` and `LinePointGroup`, of the groups with
+// translations `PlaneGroup`, `FriezeGroup` and `LineGroup`; classes whose instances are module-level
+// singletons made
 // from the symbols of the crate (`crates/members.txt`, written into `members.ts` by
 // `scripts/members.mjs`), so that `===` holds for equal keys. A key holds its symbol, as the crate
 // writes it, and passes it to the native module with each question; every answer is the crate's.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import { instance } from './arguments.js';
-import type { LatticeSystem, UniqueAxis } from './cells.js';
+import { instance, rationalRows } from './arguments.js';
+import type { LatticeSystem, PlaneBravaisLattice, UniqueAxis } from './cells.js';
 import { call } from './errors.js';
 import * as members from './members.js';
+import type { Rational } from './rational.js';
 import type { Setting } from './setting.js';
 import { settingOf } from './setting.js';
 import type {
@@ -64,8 +67,73 @@ export type PlanePointGroupSymbol = (typeof members.PlanePointGroupValues)[numbe
  */
 export type LinePointGroupSymbol = (typeof members.LinePointGroupValues)[number];
 
+/**
+ * The symbol of a plane group, as the crate writes it: its short Hermann–Mauguin symbol as ITA 2016
+ * Chapter 2.2 (pp. 176–192) prints it in the headline, `'p1'`, `'p2'`, `'pm'`, … `'p6mm'`.
+ *
+ * @example
+ * ```ts
+ * import { PlaneGroup } from 'symcrys';
+ * import type { PlaneGroupSymbol } from 'symcrys';
+ *
+ * const symbol: PlaneGroupSymbol = PlaneGroup.of('p 2 m g').toString();
+ * symbol; // => 'p2mg'
+ * ```
+ */
+export type PlaneGroupSymbol = (typeof members.PlaneGroupValues)[number];
+
+/**
+ * The symbol of a frieze group, as the crate writes it: `'p1'`, `'p211'`, `'p1m1'`, `'p11m'`,
+ * `'p11g'`, `'p2mm'`, `'p2mg'` (ITC Vol. E Table 1.2.17.1, p. 22).
+ *
+ * @example
+ * ```ts
+ * import { FriezeGroup } from 'symcrys';
+ * import type { FriezeGroupSymbol } from 'symcrys';
+ *
+ * const symbol: FriezeGroupSymbol = FriezeGroup.of('p 1 1 m').toString();
+ * symbol; // => 'p11m'
+ * ```
+ */
+export type FriezeGroupSymbol = (typeof members.FriezeGroupValues)[number];
+
+/**
+ * The symbol of a space group of the line, as the crate writes it: `'p1'` or `'pm'` (D. B. Litvin,
+ * _Magnetic Space Groups_ (2007), Table 3-1D).
+ *
+ * @example
+ * ```ts
+ * import { LineGroup } from 'symcrys';
+ * import type { LineGroupSymbol } from 'symcrys';
+ *
+ * const symbol: LineGroupSymbol = LineGroup.of('pm').toString();
+ * symbol; // => 'pm'
+ * ```
+ */
+export type LineGroupSymbol = (typeof members.LineGroupValues)[number];
+
 /** The families of the keys, by the names of their classes, as the native module reads them. */
-export type Family = 'CrystalClass' | 'PlanePointGroup' | 'LinePointGroup';
+export type Family =
+  | 'CrystalClass'
+  | 'PlanePointGroup'
+  | 'LinePointGroup'
+  | 'PlaneGroup'
+  | 'FriezeGroup'
+  | 'LineGroup';
+
+/** The families of the point groups. */
+export const POINT_FAMILIES: readonly Family[] = Object.freeze([
+  'CrystalClass',
+  'PlanePointGroup',
+  'LinePointGroup',
+]);
+
+/** The families of the groups with translations. */
+export const AFFINE_FAMILIES: readonly Family[] = Object.freeze([
+  'PlaneGroup',
+  'FriezeGroup',
+  'LineGroup',
+]);
 
 /** The options of `settingWith` of a crystal class: its criteria, each optional. */
 interface CrystalClassQuery {
@@ -736,7 +804,7 @@ export class PlanePointGroup {
    */
   crystalSystem(): PlaneCrystalSystem {
     return call(() =>
-      native.plane_point_group_crystal_system(this.#symbol),
+      native.plane_crystal_system('PlanePointGroup', this.#symbol),
     ) as PlaneCrystalSystem;
   }
 
@@ -1091,6 +1159,794 @@ export class LinePointGroup {
 }
 
 /**
+ * A plane group, a space group of the plane (ITA 2016 Chapter 2.2, pp. 176–192), one of 17
+ * singletons, in the order of their numbers. A key: made by {@link PlaneGroup.of} from its
+ * symbol, compared by `===`, written as its short Hermann–Mauguin symbol.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/plane_groups/enum.PlaneGroup.html |
+ * PlaneGroup} of the crate.
+ * @example
+ * ```ts
+ * import { PlaneGroup } from 'symcrys';
+ *
+ * const p4gm = PlaneGroup.of('p4gm');
+ * p4gm.number(); // => 12
+ * p4gm.crystalSystem(); // => 'Square'
+ * ```
+ */
+export class PlaneGroup {
+  readonly #symbol: PlaneGroupSymbol;
+
+  private constructor(token: typeof GIVEN, symbol: PlaneGroupSymbol) {
+    if (token !== GIVEN) {
+      throw new TypeError('PlaneGroup: the keys are the singletons of PlaneGroup.of(symbol)');
+    }
+    this.#symbol = symbol;
+    Object.freeze(this);
+  }
+
+  /**
+   * The 17 plane groups, in the order of their numbers in ITA 2016 Chapter 2.2.
+   *
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * PlaneGroup.ALL.length; // => 17
+   * PlaneGroup.ALL.slice(0, 5).map(String); // => ['p1', 'p2', 'pm', 'pg', 'cm']
+   * ```
+   */
+  static readonly ALL: readonly PlaneGroup[] = Object.freeze(
+    members.PlaneGroupValues.map((symbol) => new PlaneGroup(GIVEN, symbol)),
+  );
+
+  /**
+   * The plane group that a symbol names, as the crate reads it: its short or full
+   * Hermann–Mauguin symbol, with or without spaces, or the short symbol of International Tables
+   * (1952) (`pmg` for `p2mg`).
+   *
+   * @throws TypeError where `symbol` is no string; a {@link SymcrysError} of the kind `Parse` for
+   * a text that names no plane group.
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * PlaneGroup.of('pmg').toString(); // => 'p2mg'
+   * PlaneGroup.of('p 1 m 1').toString(); // => 'pm'
+   * ```
+   */
+  static of(symbol: string): PlaneGroup {
+    return planeGroupOf(call(() => native.key_of('PlaneGroup', symbol)));
+  }
+
+  /**
+   * Compares two plane groups in the order of {@link PlaneGroup.ALL}: -1, 0 or 1.
+   *
+   * @throws TypeError where `a` or `b` is no `PlaneGroup`.
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * PlaneGroup.compare(PlaneGroup.of('p6mm'), PlaneGroup.of('p1')); // => 1
+   * ```
+   */
+  static compare(a: PlaneGroup, b: PlaneGroup): -1 | 0 | 1 {
+    const x = keyArgument(a, PlaneGroup, 'a', 'PlaneGroup.compare');
+    const y = keyArgument(b, PlaneGroup, 'b', 'PlaneGroup.compare');
+    return call(() => native.key_compare('PlaneGroup', x.#symbol, y.#symbol));
+  }
+
+  /**
+   * Reads the JSON form, the symbol, back as the singleton, as {@link PlaneGroup.of} reads it.
+   *
+   * @throws TypeError where `json` is no string; a {@link SymcrysError} of the kind `Parse` for a
+   * text that names no plane group.
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * PlaneGroup.fromJSON(JSON.parse('"c2mm"')) === PlaneGroup.of('c2mm'); // => true
+   * ```
+   */
+  static fromJSON(json: unknown): PlaneGroup {
+    return planeGroupOf(call(() => native.key_from_json('PlaneGroup', json)));
+  }
+
+  /**
+   * The JSON form, the symbol, which {@link PlaneGroup.fromJSON} reads.
+   *
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * JSON.stringify([PlaneGroup.of('p2gg')]); // => '["p2gg"]'
+   * ```
+   */
+  toJSON(): PlaneGroupSymbol {
+    return this.#symbol;
+  }
+
+  /**
+   * The short Hermann–Mauguin symbol, which {@link PlaneGroup.of} reads.
+   *
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * PlaneGroup.of('p 3 1 m').toString(); // => 'p31m'
+   * ```
+   */
+  toString(): PlaneGroupSymbol {
+    return this.#symbol;
+  }
+
+  /**
+   * Whether the two are the same group, which `===` tells as well.
+   *
+   * @throws TypeError where `other` is no `PlaneGroup`.
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * PlaneGroup.of('p3m1').equals(PlaneGroup.of('p31m')); // => false
+   * ```
+   */
+  equals(other: PlaneGroup): boolean {
+    return keyArgument(other, PlaneGroup, 'other', 'PlaneGroup.equals') === this;
+  }
+
+  /**
+   * The 0-based position in {@link PlaneGroup.ALL}, its number less 1.
+   *
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * PlaneGroup.of('p2mm').ordinal(); // => 5
+   * ```
+   */
+  ordinal(): number {
+    return call(() => native.key_ordinal('PlaneGroup', this.#symbol));
+  }
+
+  /**
+   * The settings of the group: one, the setting ITA prints.
+   *
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * PlaneGroup.of('p4mm').settings().map(String); // => ['p 4 m m']
+   * ```
+   */
+  settings(): Setting<PlaneGroup>[] {
+    return call(() => native.key_settings('PlaneGroup', this.#symbol)).map((index) =>
+      settingOf(this, index),
+    );
+  }
+
+  /**
+   * The default setting, the setting ITA prints.
+   *
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * PlaneGroup.of('pm').defaultSetting().fullSymbol(); // => 'p 1 m 1'
+   * ```
+   */
+  defaultSetting(): Setting<PlaneGroup> {
+    return settingOf(this, call(() => native.key_default_setting('PlaneGroup', this.#symbol)));
+  }
+
+  /**
+   * The setting with the 1-based index: 1.
+   *
+   * @throws TypeError where `index` is no integer; a `RangeError` for a negative index; a
+   * {@link SymcrysError} of the kind `UnknownSetting` for an index of no setting.
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * PlaneGroup.of('p6').setting(1).isDefault(); // => true
+   * ```
+   */
+  setting(index: number): Setting<PlaneGroup> {
+    return settingOf(this, call(() => native.key_setting('PlaneGroup', this.#symbol, index)));
+  }
+
+  /**
+   * The setting a query selects: the one its symbol names, the default without a query.
+   *
+   * @throws TypeError where the query is no object of the criterion `symbol`; a
+   * {@link SymcrysError} of the kind `Parse` for a symbol of no setting of the group.
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * PlaneGroup.of('p2mg').settingWith({ symbol: 'p 2 m g' }).index(); // => 1
+   * ```
+   */
+  settingWith(query?: SymbolQuery): Setting<PlaneGroup> {
+    return settingOf(
+      this,
+      call(() => native.key_setting_with('PlaneGroup', this.#symbol, query)),
+    );
+  }
+
+  /**
+   * The number of the group in ITA, 1 to 17.
+   *
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * PlaneGroup.of('p6mm').number(); // => 17
+   * ```
+   */
+  number(): number {
+    return call(() => native.key_number('PlaneGroup', this.#symbol));
+  }
+
+  /**
+   * The crystal system, that of its point group (ITA 2016 Table 2.1.1.1, p. 143).
+   *
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * PlaneGroup.of('p3m1').crystalSystem(); // => 'Hexagonal'
+   * ```
+   */
+  crystalSystem(): PlaneCrystalSystem {
+    return call(() => native.plane_crystal_system('PlaneGroup', this.#symbol)) as PlaneCrystalSystem;
+  }
+
+  /**
+   * The Bravais lattice: the crystal family of the crystal system, centred where the group has a
+   * centring translation.
+   *
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * PlaneGroup.of('c2mm').bravaisLattice(); // => 'Oc'
+   * PlaneGroup.of('p2gg').bravaisLattice(); // => 'Op'
+   * ```
+   */
+  bravaisLattice(): PlaneBravaisLattice {
+    return call(() => native.plane_group_bravais_lattice(this.#symbol)) as PlaneBravaisLattice;
+  }
+
+  /**
+   * The Patterson symmetry: the symmorphic plane group of the lattice of the group whose point
+   * group is its Laue class (ITA 2016 § 2.1.3.5, p. 152).
+   *
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * PlaneGroup.of('p2mg').pattersonSymmetry().toString(); // => 'p2mm'
+   * PlaneGroup.of('cm').pattersonSymmetry().toString(); // => 'c2mm'
+   * ```
+   */
+  pattersonSymmetry(): PlaneGroup {
+    return planeGroupOf(call(() => native.key_patterson_symmetry('PlaneGroup', this.#symbol)));
+  }
+
+  /**
+   * The centring translations besides (0, 0): (1/2, 1/2) for `cm` and `c2mm`, none for the
+   * others.
+   *
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * PlaneGroup.of('cm').centringTranslations().map((t) => t.map(String)); // => [['1/2', '1/2']]
+   * PlaneGroup.of('p2').centringTranslations(); // => []
+   * ```
+   */
+  centringTranslations(): readonly (readonly Rational[])[] {
+    return rationalRows(call(() => native.plane_group_centring_translations(this.#symbol)));
+  }
+}
+
+/**
+ * A frieze group, a group of the plane with translations along one direction (ITC Vol. E, 2nd
+ * ed. (2010), Part 2, pp. 32–38), one of 7 singletons, in the order of their numbers. A key: made
+ * by {@link FriezeGroup.of} from its symbol, compared by `===`, written as its Hermann–Mauguin
+ * symbol.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/frieze_groups/enum.FriezeGroup.html |
+ * FriezeGroup} of the crate.
+ * @example
+ * ```ts
+ * import { FriezeGroup } from 'symcrys';
+ *
+ * const p2mg = FriezeGroup.of('p2mg');
+ * p2mg.number(); // => 7
+ * p2mg.crystalSystem(); // => 'Rectangular'
+ * ```
+ */
+export class FriezeGroup {
+  readonly #symbol: FriezeGroupSymbol;
+
+  private constructor(token: typeof GIVEN, symbol: FriezeGroupSymbol) {
+    if (token !== GIVEN) {
+      throw new TypeError('FriezeGroup: the keys are the singletons of FriezeGroup.of(symbol)');
+    }
+    this.#symbol = symbol;
+    Object.freeze(this);
+  }
+
+  /**
+   * The 7 frieze groups, in the order of their numbers in ITC Vol. E Table 1.2.17.1 (p. 22).
+   *
+   * @example
+   * ```ts
+   * import { FriezeGroup } from 'symcrys';
+   *
+   * FriezeGroup.ALL.map(String); // => ['p1', 'p211', 'p1m1', 'p11m', 'p11g', 'p2mm', 'p2mg']
+   * ```
+   */
+  static readonly ALL: readonly FriezeGroup[] = Object.freeze(
+    members.FriezeGroupValues.map((symbol) => new FriezeGroup(GIVEN, symbol)),
+  );
+
+  /**
+   * The frieze group that a symbol names, as the crate reads it, with or without spaces.
+   *
+   * @throws TypeError where `symbol` is no string; a {@link SymcrysError} of the kind `Parse` for
+   * a text that names no frieze group.
+   * @example
+   * ```ts
+   * import { FriezeGroup } from 'symcrys';
+   *
+   * FriezeGroup.of('p 1 1 g').toString(); // => 'p11g'
+   * ```
+   */
+  static of(symbol: string): FriezeGroup {
+    return friezeGroupOf(call(() => native.key_of('FriezeGroup', symbol)));
+  }
+
+  /**
+   * Compares two frieze groups in the order of {@link FriezeGroup.ALL}: -1, 0 or 1.
+   *
+   * @throws TypeError where `a` or `b` is no `FriezeGroup`.
+   * @example
+   * ```ts
+   * import { FriezeGroup } from 'symcrys';
+   *
+   * FriezeGroup.compare(FriezeGroup.of('p11m'), FriezeGroup.of('p1m1')); // => 1
+   * ```
+   */
+  static compare(a: FriezeGroup, b: FriezeGroup): -1 | 0 | 1 {
+    const x = keyArgument(a, FriezeGroup, 'a', 'FriezeGroup.compare');
+    const y = keyArgument(b, FriezeGroup, 'b', 'FriezeGroup.compare');
+    return call(() => native.key_compare('FriezeGroup', x.#symbol, y.#symbol));
+  }
+
+  /**
+   * Reads the JSON form, the symbol, back as the singleton, as {@link FriezeGroup.of} reads it.
+   *
+   * @throws TypeError where `json` is no string; a {@link SymcrysError} of the kind `Parse` for a
+   * text that names no frieze group.
+   * @example
+   * ```ts
+   * import { FriezeGroup } from 'symcrys';
+   *
+   * FriezeGroup.fromJSON('p211') === FriezeGroup.of('p211'); // => true
+   * ```
+   */
+  static fromJSON(json: unknown): FriezeGroup {
+    return friezeGroupOf(call(() => native.key_from_json('FriezeGroup', json)));
+  }
+
+  /**
+   * The JSON form, the symbol, which {@link FriezeGroup.fromJSON} reads.
+   *
+   * @example
+   * ```ts
+   * import { FriezeGroup } from 'symcrys';
+   *
+   * JSON.stringify(FriezeGroup.of('p11g')); // => '"p11g"'
+   * ```
+   */
+  toJSON(): FriezeGroupSymbol {
+    return this.#symbol;
+  }
+
+  /**
+   * The Hermann–Mauguin symbol, which {@link FriezeGroup.of} reads.
+   *
+   * @example
+   * ```ts
+   * import { FriezeGroup } from 'symcrys';
+   *
+   * `${FriezeGroup.of('p1m1')}`; // => 'p1m1'
+   * ```
+   */
+  toString(): FriezeGroupSymbol {
+    return this.#symbol;
+  }
+
+  /**
+   * Whether the two are the same group, which `===` tells as well.
+   *
+   * @throws TypeError where `other` is no `FriezeGroup`.
+   * @example
+   * ```ts
+   * import { FriezeGroup } from 'symcrys';
+   *
+   * FriezeGroup.of('p1m1').equals(FriezeGroup.of('p11m')); // => false
+   * ```
+   */
+  equals(other: FriezeGroup): boolean {
+    return keyArgument(other, FriezeGroup, 'other', 'FriezeGroup.equals') === this;
+  }
+
+  /**
+   * The 0-based position in {@link FriezeGroup.ALL}, its number less 1.
+   *
+   * @example
+   * ```ts
+   * import { FriezeGroup } from 'symcrys';
+   *
+   * FriezeGroup.of('p2mg').ordinal(); // => 6
+   * ```
+   */
+  ordinal(): number {
+    return call(() => native.key_ordinal('FriezeGroup', this.#symbol));
+  }
+
+  /**
+   * The settings of the group: one, the setting ITC Vol. E prints.
+   *
+   * @example
+   * ```ts
+   * import { FriezeGroup } from 'symcrys';
+   *
+   * FriezeGroup.of('p2mg').settings().length; // => 1
+   * ```
+   */
+  settings(): Setting<FriezeGroup>[] {
+    return call(() => native.key_settings('FriezeGroup', this.#symbol)).map((index) =>
+      settingOf(this, index),
+    );
+  }
+
+  /**
+   * The default setting, the setting ITC Vol. E prints.
+   *
+   * @example
+   * ```ts
+   * import { FriezeGroup } from 'symcrys';
+   *
+   * FriezeGroup.of('p11m').defaultSetting().symbol(); // => 'p11m'
+   * ```
+   */
+  defaultSetting(): Setting<FriezeGroup> {
+    return settingOf(this, call(() => native.key_default_setting('FriezeGroup', this.#symbol)));
+  }
+
+  /**
+   * The setting with the 1-based index: 1.
+   *
+   * @throws TypeError where `index` is no integer; a `RangeError` for a negative index; a
+   * {@link SymcrysError} of the kind `UnknownSetting` for an index of no setting.
+   * @example
+   * ```ts
+   * import { FriezeGroup } from 'symcrys';
+   *
+   * FriezeGroup.of('p211').setting(1).isDefault(); // => true
+   * ```
+   */
+  setting(index: number): Setting<FriezeGroup> {
+    return settingOf(this, call(() => native.key_setting('FriezeGroup', this.#symbol, index)));
+  }
+
+  /**
+   * The setting a query selects: the one its symbol names, the default without a query.
+   *
+   * @throws TypeError where the query is no object of the criterion `symbol`; a
+   * {@link SymcrysError} of the kind `Parse` for a symbol of no setting of the group.
+   * @example
+   * ```ts
+   * import { FriezeGroup } from 'symcrys';
+   *
+   * FriezeGroup.of('p2mm').settingWith().index(); // => 1
+   * ```
+   */
+  settingWith(query?: SymbolQuery): Setting<FriezeGroup> {
+    return settingOf(
+      this,
+      call(() => native.key_setting_with('FriezeGroup', this.#symbol, query)),
+    );
+  }
+
+  /**
+   * The number of the group in ITC Vol. E, 1 to 7.
+   *
+   * @example
+   * ```ts
+   * import { FriezeGroup } from 'symcrys';
+   *
+   * FriezeGroup.of('p11g').number(); // => 5
+   * ```
+   */
+  number(): number {
+    return call(() => native.key_number('FriezeGroup', this.#symbol));
+  }
+
+  /**
+   * The crystal system (ITC Vol. E Table 1.2.1.3, p. 6), that of its point group: rectangular
+   * with a reflection or glide reflection, oblique otherwise.
+   *
+   * @example
+   * ```ts
+   * import { FriezeGroup } from 'symcrys';
+   *
+   * FriezeGroup.of('p211').crystalSystem(); // => 'Oblique'
+   * ```
+   */
+  crystalSystem(): PlaneCrystalSystem {
+    return call(() => native.plane_crystal_system('FriezeGroup', this.#symbol)) as PlaneCrystalSystem;
+  }
+
+  /**
+   * The Patterson symmetry (ITC Vol. E Table 1.2.5.1(c), p. 8): `p211` for the oblique groups,
+   * `p2mm` for the rectangular ones.
+   *
+   * @example
+   * ```ts
+   * import { FriezeGroup } from 'symcrys';
+   *
+   * FriezeGroup.of('p11g').pattersonSymmetry().toString(); // => 'p2mm'
+   * ```
+   */
+  pattersonSymmetry(): FriezeGroup {
+    return friezeGroupOf(call(() => native.key_patterson_symmetry('FriezeGroup', this.#symbol)));
+  }
+}
+
+/**
+ * A space group of the line (D. B. Litvin, _Magnetic Space Groups_ (2007), Table 3-1D), `p1` or
+ * `pm`: one of 2 singletons. A key: made by {@link LineGroup.of} from its symbol, compared by
+ * `===`, written as its symbol.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/line_groups/enum.LineGroup.html | LineGroup}
+ * of the crate.
+ * @example
+ * ```ts
+ * import { LineGroup } from 'symcrys';
+ *
+ * LineGroup.of('pm').number(); // => 2
+ * ```
+ */
+export class LineGroup {
+  readonly #symbol: LineGroupSymbol;
+
+  private constructor(token: typeof GIVEN, symbol: LineGroupSymbol) {
+    if (token !== GIVEN) {
+      throw new TypeError('LineGroup: the keys are the singletons of LineGroup.of(symbol)');
+    }
+    this.#symbol = symbol;
+    Object.freeze(this);
+  }
+
+  /**
+   * The 2 space groups of the line, `p1` and `pm`.
+   *
+   * @example
+   * ```ts
+   * import { LineGroup } from 'symcrys';
+   *
+   * LineGroup.ALL.map(String); // => ['p1', 'pm']
+   * ```
+   */
+  static readonly ALL: readonly LineGroup[] = Object.freeze(
+    members.LineGroupValues.map((symbol) => new LineGroup(GIVEN, symbol)),
+  );
+
+  /**
+   * The space group of the line that a symbol names, as the crate reads it.
+   *
+   * @throws TypeError where `symbol` is no string; a {@link SymcrysError} of the kind `Parse` for
+   * a text that names no space group of the line.
+   * @example
+   * ```ts
+   * import { LineGroup } from 'symcrys';
+   *
+   * LineGroup.of('pm').toString(); // => 'pm'
+   * ```
+   */
+  static of(symbol: string): LineGroup {
+    return lineGroupOf(call(() => native.key_of('LineGroup', symbol)));
+  }
+
+  /**
+   * Compares two space groups of the line in the order of {@link LineGroup.ALL}: -1, 0 or 1.
+   *
+   * @throws TypeError where `a` or `b` is no `LineGroup`.
+   * @example
+   * ```ts
+   * import { LineGroup } from 'symcrys';
+   *
+   * LineGroup.compare(LineGroup.of('p1'), LineGroup.of('pm')); // => -1
+   * ```
+   */
+  static compare(a: LineGroup, b: LineGroup): -1 | 0 | 1 {
+    const x = keyArgument(a, LineGroup, 'a', 'LineGroup.compare');
+    const y = keyArgument(b, LineGroup, 'b', 'LineGroup.compare');
+    return call(() => native.key_compare('LineGroup', x.#symbol, y.#symbol));
+  }
+
+  /**
+   * Reads the JSON form, the symbol, back as the singleton, as {@link LineGroup.of} reads it.
+   *
+   * @throws TypeError where `json` is no string; a {@link SymcrysError} of the kind `Parse` for a
+   * text that names no space group of the line.
+   * @example
+   * ```ts
+   * import { LineGroup } from 'symcrys';
+   *
+   * LineGroup.fromJSON('p1') === LineGroup.of('p1'); // => true
+   * ```
+   */
+  static fromJSON(json: unknown): LineGroup {
+    return lineGroupOf(call(() => native.key_from_json('LineGroup', json)));
+  }
+
+  /**
+   * The JSON form, the symbol, which {@link LineGroup.fromJSON} reads.
+   *
+   * @example
+   * ```ts
+   * import { LineGroup } from 'symcrys';
+   *
+   * JSON.stringify(LineGroup.of('pm')); // => '"pm"'
+   * ```
+   */
+  toJSON(): LineGroupSymbol {
+    return this.#symbol;
+  }
+
+  /**
+   * The symbol, which {@link LineGroup.of} reads.
+   *
+   * @example
+   * ```ts
+   * import { LineGroup } from 'symcrys';
+   *
+   * `${LineGroup.of('p1')}`; // => 'p1'
+   * ```
+   */
+  toString(): LineGroupSymbol {
+    return this.#symbol;
+  }
+
+  /**
+   * Whether the two are the same group, which `===` tells as well.
+   *
+   * @throws TypeError where `other` is no `LineGroup`.
+   * @example
+   * ```ts
+   * import { LineGroup } from 'symcrys';
+   *
+   * LineGroup.of('pm').equals(LineGroup.of('pm')); // => true
+   * ```
+   */
+  equals(other: LineGroup): boolean {
+    return keyArgument(other, LineGroup, 'other', 'LineGroup.equals') === this;
+  }
+
+  /**
+   * The 0-based position in {@link LineGroup.ALL}.
+   *
+   * @example
+   * ```ts
+   * import { LineGroup } from 'symcrys';
+   *
+   * LineGroup.of('pm').ordinal(); // => 1
+   * ```
+   */
+  ordinal(): number {
+    return call(() => native.key_ordinal('LineGroup', this.#symbol));
+  }
+
+  /**
+   * The settings of the group, one each.
+   *
+   * @example
+   * ```ts
+   * import { LineGroup } from 'symcrys';
+   *
+   * LineGroup.of('pm').settings().length; // => 1
+   * ```
+   */
+  settings(): Setting<LineGroup>[] {
+    return call(() => native.key_settings('LineGroup', this.#symbol)).map((index) =>
+      settingOf(this, index),
+    );
+  }
+
+  /**
+   * The default setting, the only one.
+   *
+   * @example
+   * ```ts
+   * import { LineGroup } from 'symcrys';
+   *
+   * LineGroup.of('pm').defaultSetting().symbol(); // => 'pm'
+   * ```
+   */
+  defaultSetting(): Setting<LineGroup> {
+    return settingOf(this, call(() => native.key_default_setting('LineGroup', this.#symbol)));
+  }
+
+  /**
+   * The setting with the 1-based index: 1.
+   *
+   * @throws TypeError where `index` is no integer; a `RangeError` for a negative index; a
+   * {@link SymcrysError} of the kind `UnknownSetting` for an index of no setting.
+   * @example
+   * ```ts
+   * import { LineGroup } from 'symcrys';
+   *
+   * LineGroup.of('p1').setting(1).symbol(); // => 'p1'
+   * ```
+   */
+  setting(index: number): Setting<LineGroup> {
+    return settingOf(this, call(() => native.key_setting('LineGroup', this.#symbol, index)));
+  }
+
+  /**
+   * The setting a query selects: the one its symbol names, the default without a query.
+   *
+   * @throws TypeError where the query is no object of the criterion `symbol`; a
+   * {@link SymcrysError} of the kind `Parse` for a symbol of no setting of the group.
+   * @example
+   * ```ts
+   * import { LineGroup } from 'symcrys';
+   *
+   * LineGroup.of('pm').settingWith({ symbol: 'pm' }).isDefault(); // => true
+   * ```
+   */
+  settingWith(query?: SymbolQuery): Setting<LineGroup> {
+    return settingOf(this, call(() => native.key_setting_with('LineGroup', this.#symbol, query)));
+  }
+
+  /**
+   * The number of the group, 1 or 2: the number of its family in Litvin (2007), Table 3-1D.
+   *
+   * @example
+   * ```ts
+   * import { LineGroup } from 'symcrys';
+   *
+   * LineGroup.of('p1').number(); // => 1
+   * ```
+   */
+  number(): number {
+    return call(() => native.key_number('LineGroup', this.#symbol));
+  }
+
+  /**
+   * The Patterson symmetry: the symmorphic space group of the line whose point group is the Laue
+   * class of the group (ITA 2016 § 2.1.3.5, p. 152), `pm` for both groups.
+   *
+   * @example
+   * ```ts
+   * import { LineGroup } from 'symcrys';
+   *
+   * LineGroup.of('p1').pattersonSymmetry().toString(); // => 'pm'
+   * ```
+   */
+  pattersonSymmetry(): LineGroup {
+    return lineGroupOf(call(() => native.key_patterson_symmetry('LineGroup', this.#symbol)));
+  }
+}
+
+/**
  * The key of a group of a family of the catalogue: one value per group, in the order of its
  * family, a singleton of its class.
  *
@@ -1105,7 +1961,13 @@ export class LinePointGroup {
  * keys.map((k) => k.ordinal()); // => [3, 2]
  * ```
  */
-export type CatalogueKey = CrystalClass | PlanePointGroup | LinePointGroup;
+export type CatalogueKey =
+  | CrystalClass
+  | PlanePointGroup
+  | LinePointGroup
+  | PlaneGroup
+  | FriezeGroup
+  | LineGroup;
 
 /**
  * The key of a point group of the catalogue, of a family of groups without translations.
@@ -1123,10 +1985,30 @@ export type CatalogueKey = CrystalClass | PlanePointGroup | LinePointGroup;
  */
 export type PointGroupKey = CrystalClass | PlanePointGroup | LinePointGroup;
 
+/**
+ * The key of a group with translations of the catalogue: a plane group, a frieze group or a space
+ * group of the line.
+ *
+ * @see {@link https://docs.rs/symcrys/latest/symcrys/trait.AffineGroupKey.html | AffineGroupKey}
+ * of the crate.
+ * @example
+ * ```ts
+ * import { FriezeGroup, LineGroup, PlaneGroup } from 'symcrys';
+ * import type { AffineGroupKey } from 'symcrys';
+ *
+ * const keys: AffineGroupKey[] = [PlaneGroup.of('p2'), FriezeGroup.of('p211'), LineGroup.of('pm')];
+ * keys.map((k) => k.defaultSetting().operations().length); // => [2, 2, 2]
+ * ```
+ */
+export type AffineGroupKey = PlaneGroup | FriezeGroup | LineGroup;
+
 /** The singletons by their symbols. */
 const CRYSTAL_CLASSES = new Map(CrystalClass.ALL.map((k) => [k.toString(), k]));
 const PLANE_POINT_GROUPS = new Map(PlanePointGroup.ALL.map((k) => [k.toString(), k]));
 const LINE_POINT_GROUPS = new Map(LinePointGroup.ALL.map((k) => [k.toString(), k]));
+const PLANE_GROUPS = new Map(PlaneGroup.ALL.map((k) => [k.toString(), k]));
+const FRIEZE_GROUPS = new Map(FriezeGroup.ALL.map((k) => [k.toString(), k]));
+const LINE_GROUPS = new Map(LineGroup.ALL.map((k) => [k.toString(), k]));
 
 /** The singleton of a symbol the crate writes. */
 function singleton<K>(keys: ReadonlyMap<string, K>, symbol: string, family: Family): K {
@@ -1154,6 +2036,21 @@ export function linePointGroupOf(symbol: string): LinePointGroup {
   return singleton(LINE_POINT_GROUPS, symbol, 'LinePointGroup');
 }
 
+/** The plane group of a symbol the crate writes. */
+export function planeGroupOf(symbol: string): PlaneGroup {
+  return singleton(PLANE_GROUPS, symbol, 'PlaneGroup');
+}
+
+/** The frieze group of a symbol the crate writes. */
+export function friezeGroupOf(symbol: string): FriezeGroup {
+  return singleton(FRIEZE_GROUPS, symbol, 'FriezeGroup');
+}
+
+/** The space group of the line of a symbol the crate writes. */
+export function lineGroupOf(symbol: string): LineGroup {
+  return singleton(LINE_GROUPS, symbol, 'LineGroup');
+}
+
 /** The key of the family of a symbol the crate writes. */
 export function keyOf(family: Family, symbol: string): CatalogueKey {
   switch (family) {
@@ -1163,22 +2060,37 @@ export function keyOf(family: Family, symbol: string): CatalogueKey {
       return planePointGroupOf(symbol);
     case 'LinePointGroup':
       return linePointGroupOf(symbol);
+    case 'PlaneGroup':
+      return planeGroupOf(symbol);
+    case 'FriezeGroup':
+      return friezeGroupOf(symbol);
+    case 'LineGroup':
+      return lineGroupOf(symbol);
   }
 }
 
+/** The classes of the keys by their families. */
+const CLASSES: readonly [Family, Function][] = [
+  ['CrystalClass', CrystalClass],
+  ['PlanePointGroup', PlanePointGroup],
+  ['LinePointGroup', LinePointGroup],
+  ['PlaneGroup', PlaneGroup],
+  ['FriezeGroup', FriezeGroup],
+  ['LineGroup', LineGroup],
+];
+
 /** The family of a key. */
 export function familyOf(key: CatalogueKey): Family {
-  if (key instanceof CrystalClass) return 'CrystalClass';
-  if (key instanceof PlanePointGroup) return 'PlanePointGroup';
-  return 'LinePointGroup';
+  const found = CLASSES.find(([, type]) => key instanceof type);
+  // Every key is an instance of a class of the list.
+  return found === undefined ? 'CrystalClass' : found[0];
 }
 
 /** The family of the class of keys that a caller passes as `name` to `operation`: a `TypeError`
  * for a value that is no class of keys. */
 export function familyOfType(type: unknown, name: string, operation: string): Family {
-  if (type === CrystalClass) return 'CrystalClass';
-  if (type === PlanePointGroup) return 'PlanePointGroup';
-  if (type === LinePointGroup) return 'LinePointGroup';
+  const found = CLASSES.find(([, t]) => t === type);
+  if (found !== undefined) return found[0];
   throw new TypeError(
     `${operation}: ${name} must be a class of keys, such as CrystalClass, not ${describe(type)}`,
   );

@@ -26,8 +26,9 @@ test('bundlers keep the initialisation of the module', () => {
 });
 
 test('the module stays within its budget of size', async () => {
-  // `crates/MAPPING.md`, decision 18: the module with the point groups of every family bound
-  // measures 1.81 MB in the profile `wasm`; the budget of 4 MiB holds while the bindings are built,
+  // `crates/MAPPING.md`, decision 18: the module with the point groups and the groups with
+  // translations of every family bound measures 2.55 MB in the profile `wasm`; the budget of 4 MiB
+  // holds while the bindings are built,
   // and is measured again and fixed once the package binds the whole API. It changes with that
   // decision only.
   const budget = 4 * 1024 * 1024;
