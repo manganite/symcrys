@@ -139,6 +139,21 @@ test('the parameters of a cell give a lattice where they give a cell', () => {
     'PlaneCellParameters: the parameters must be an object, not an array');
 });
 
+test('a cell whose basis, rounded, is degenerate is refused as new Lattice refuses its basis', () => {
+  // sin γ = 1.1e-6, a tenth inside the bound 1e-6, and an edge b whose entry b sin γ is 1.2 of
+  // the smallest subnormal number: it rounds to 1 of them, and the basis is degenerate.
+  const gamma = (Math.asin(1.1e-6) * 180) / Math.PI;
+  const b = (1.2 / 1.1e-6) * Number.MIN_VALUE;
+  assert.equal(new CellAngles({ alpha: 90, beta: 90, gamma }).isCell(), true);
+  assert.equal(new PlaneCellParameters({ a: 1, b: 1, gamma }).lattice().basis().length, 2);
+  throwsKind(() => new PlaneCellParameters({ a: 1, b, gamma }).lattice(), 'Singular', {
+    operation: 'PlaneCellParameters.lattice',
+  });
+  throwsKind(() => new CellParameters({ a: 1, b, c: 1, alpha: 90, beta: 90, gamma }).lattice(), 'Singular', {
+    operation: 'CellParameters.lattice',
+  });
+});
+
 test('a parameter that is not finite is refused where a value is made, as JSON cannot hold it', () => {
   // A value has a JSON form that reads back as the value (GUIDE.md §5, "Bindings").
   const space = { a: 1, b: 1, c: 1, alpha: 90, beta: 90, gamma: 90 };
