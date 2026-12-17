@@ -1312,10 +1312,22 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     `exports`, reads the `.wasm` file and initialises it synchronously, without a top-level
     `await`, so that `require` loads the package as well as `import`. `engines` names Node 22.12,
     from which `require` loads an ES module; the package sets no `sideEffects`, which would let a
-    bundler drop the initialisation. Vite 8 or later needs no configuration; below 8 an
-    application sets `build.target: 'es2022'` (the top-level `await`) and
-    `optimizeDeps.exclude: ['symcrys']` (so that the `.wasm` file is found next to the module).
-    The module is built in the profile `wasm` of the workspace (`opt-level = "s"`, LTO, one
+    bundler drop the initialisation. Vite 8 or later needs no configuration, in development, in
+    the build and under vitest in Node and jsdom; below 8 an application sets
+    `build.target: 'es2022'` (the top-level `await`) and `optimizeDeps.exclude: ['symcrys']` (so
+    that the `.wasm` file is found next to the module). A progressive web app whose service worker
+    Workbox generates (`vite-plugin-pwa`) precaches the `.wasm` file by Workbox's default patterns
+    (`**/*.{js,wasm,css,html}`), and a file above Workbox's default limit of 2 MiB fails the build:
+    the application sets `workbox: { maximumFileSizeToCacheInBytes: 4 * 1024 * 1024 }` in the
+    options of `VitePWA` in `vite.config.ts` (`injectManifest: { … }` for the strategy
+    `injectManifest`), the budget of the module below, which holds for every version of the
+    package. The top-level `await` holds every module that imports the package statically until
+    the module is loaded and initialised, up to the entry of the application, so that its first
+    render waits for the whole module; an application that shows its interface first imports the
+    package dynamically after its first render (`await import('symcrys')`, or in React a component
+    loaded by `lazy` that alone imports it). The package stays as it is: an entry without the
+    top-level `await` would make every function asynchronous, or a call before the
+    initialisation an error. The README of the package shows both. The module is built in the profile `wasm` of the workspace (`opt-level = "s"`, LTO, one
     codegen unit, `panic = "abort"`, the names of the functions stripped), so that the profiles of
     the crate stay as they are. A module that reached the calls the benchmarks time measured
     1.70 MB, 0.52 MB gzipped, of which the core 1.55 MB, 0.48 MB gzipped; the core at level 3 with

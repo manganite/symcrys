@@ -3,7 +3,8 @@
 // `strict` as a caller's module and run, and the results it states are checked: a line
 // `expression; // => value` asserts that the expression equals the value (`deepStrictEqual`).
 // Every item the declarations export, and every public member of an exported class, namespace or
-// constant object, has an example, and every example states a result.
+// constant object, has an example, and every example states a result. The examples of the README
+// of the package are checked in the same way (`readmeExamples`).
 
 import assert from 'node:assert/strict';
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -38,6 +39,30 @@ async function examples() {
     };
     visit(source);
   }
+  return found;
+}
+
+/** The code of each fenced block `ts` of the README of the package, as it is published. A block
+ * whose info string names a file after the language (```` ```ts vite.config.ts ````) is a file of
+ * an application, which imports what the package does not depend on (Vite, its plugins, React),
+ * and is not run; a block `sh` is a command. Any other block fails the test, so that no example
+ * is left unchecked by being fenced otherwise. */
+async function readmeExamples() {
+  const readme = await readFile(new URL('README.md', packageDirectory), 'utf8');
+  const found = [];
+  for (const [, language, file, code] of readme.matchAll(/^```(\S*)(?: (\S+))?\n([\s\S]*?)^```$/gm)) {
+    if (language === 'ts' && file === undefined) {
+      found.push({ declaration: 'README.md', code });
+      continue;
+    }
+    const fence = file === undefined ? language : `${language} ${file}`;
+    assert.ok(
+      (['ts', 'tsx'].includes(language) && file !== undefined) || (language === 'sh' && file === undefined),
+      `a block of the README is fenced \`${fence}\`: \`ts\` for an example, \`ts <file>\` or \`tsx <file>\` ` +
+        'for a file of an application, `sh` for a command',
+    );
+  }
+  assert.ok(found.length > 0, 'the README has examples');
   return found;
 }
 
@@ -105,8 +130,9 @@ test('every exported item and member has an example', () => {
 });
 
 test('the examples compile, run and give the results they state', async (t) => {
-  const all = await examples();
-  assert.ok(all.length > 0, 'the declarations have examples');
+  const declared = await examples();
+  assert.ok(declared.length > 0, 'the declarations have examples');
+  const all = [...declared, ...(await readmeExamples())];
   // Each example is a module of its own beside this test, so that `symcrys` resolves as it does
   // for this test; all of them are checked by one program, so that the declarations and the
   // libraries are read once.
