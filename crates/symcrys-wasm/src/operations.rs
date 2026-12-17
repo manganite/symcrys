@@ -169,16 +169,11 @@ impl Given {
                 operation,
             )?)
         };
-        let time_reversal = if time_reversal.is_undefined() {
-            None
-        } else {
-            Some(time_reversal.as_bool().ok_or_else(|| {
-                Refusal::Type(format!(
-                    "{operation}: the time reversal of {name} must be a boolean, not {}",
-                    type_of(time_reversal)
-                ))
-            })?)
-        };
+        let time_reversal = flag(
+            time_reversal,
+            &format!("the time reversal of {name}"),
+            operation,
+        )?;
         Ok(Self {
             linear,
             translation,
@@ -767,4 +762,33 @@ pub(crate) fn given_list(
         .enumerate()
         .map(|(i, op)| Given::read(op, &format!("operation {i} of {name}"), operation))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::str::FromStr;
+
+    use symcrys::{Magnetic, SymOp};
+
+    use super::coordinates_of;
+
+    /// The spellings of a last entry ±1 that `coordinates_of` counts as a time reversal are those
+    /// the crate reads so: over every character `c`, the crate reads `x,c1` as an operation of a
+    /// magnetic group of one dimension exactly where `coordinates_of` counts one coordinate.
+    #[test]
+    fn a_last_entry_is_a_time_reversal_where_the_crate_reads_it_so() {
+        for c in (0..=u32::from(char::MAX)).filter_map(char::from_u32) {
+            let text = format!("x,{c}1");
+            let read = SymOp::<1, Magnetic, ()>::from_str(&text).is_ok();
+            assert_eq!(read, coordinates_of(&text) == 1, "{text:?}");
+        }
+        assert_eq!(coordinates_of("x,\u{2010}1"), 1);
+        assert_eq!(coordinates_of("x,\u{2011}1"), 1);
+        assert_eq!(coordinates_of("x , - 1"), 1);
+        assert_eq!(coordinates_of("x,y,z,-1"), 3);
+        assert_eq!(coordinates_of("x,y [u,v]"), 2);
+        // A lone ±1 is a coordinate, not a time reversal after one.
+        assert_eq!(coordinates_of("-1"), 1);
+        assert_eq!(coordinates_of("+1"), 1);
+    }
 }
