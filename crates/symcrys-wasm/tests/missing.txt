@@ -76,6 +76,7 @@ magnetic_point_groups::MagneticPointGroup::Grey
 magnetic_point_groups::MagneticPointGroup::White
 magnetic_point_groups::MagneticPointGroup::allowed_properties
 magnetic_point_groups::MagneticPointGroup::allows_property
+magnetic_point_groups::MagneticPointGroup::black_white_group
 magnetic_point_groups::MagneticPointGroup::crystal_class
 magnetic_point_groups::MagneticPointGroup::crystal_system
 magnetic_point_groups::MagneticPointGroup::default_setting

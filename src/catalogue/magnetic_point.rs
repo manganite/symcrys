@@ -418,6 +418,28 @@ impl MagneticPointGroup {
         }
     }
 
+    /// The black-and-white point group (type III, ITA 2016 § 3.6.2.1, p. 852; one of the 58 of
+    /// ITC Vol. D Table 1.5.2.3, pp. 111–112) that the group is, or `None` for a white group
+    /// (type I) and a grey group (type II): the inverse of
+    /// `MagneticPointGroup::from(BlackWhitePointGroup)`.
+    ///
+    /// ```
+    /// use symcrys::crystal_classes::CrystalClass;
+    /// use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
+    ///
+    /// let group: MagneticPointGroup = "4'/mmm'".parse()?;
+    /// assert_eq!(group.black_white_group(), Some(BlackWhitePointGroup::_4POverMmmP));
+    /// assert_eq!(MagneticPointGroup::Grey(CrystalClass::_4OverMmm).black_white_group(), None);
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    #[must_use]
+    pub const fn black_white_group(self) -> Option<BlackWhitePointGroup> {
+        match self {
+            Self::White(_) | Self::Grey(_) => None,
+            Self::BlackWhite(group) => Some(group),
+        }
+    }
+
     /// Every setting, in the order of their indices.
     ///
     /// A white or grey group has the settings of its class. A black-and-white group has those of
