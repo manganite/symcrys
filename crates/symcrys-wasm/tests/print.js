@@ -7,7 +7,8 @@
 //   (`references/itc/vol-e-2010-frieze-groups.md`);
 // - ITA 2016 Table 3.2.3.1, the Wyckoff positions of the 10 plane point groups, pp. 742–744
 //   (`references/itc/vol-a-table-3.2.3.1.md`), and of Table 3.2.3.2 those of the crystal classes
-//   4mm, -42m and m-3m, pp. 750, 751 and 769 (`references/itc/vol-a-table-3.2.3.2-wyckoff-positions.md`);
+//   4mm, -42m and m-3m, pp. 750, 751 and 769, with the face forms of 4mm and m-3m
+//   (`references/itc/vol-a-table-3.2.3.2-wyckoff-positions.md`);
 // - D. B. Litvin, _Magnetic Space Groups_ (2007), Table 3-1D, the line groups `p1` (1.1.1) and `pm`
 //   (2.1.4) (`references/litvin/magnetic-space-groups-2007-line-groups.md`).
 //
@@ -168,6 +169,22 @@ export const CLASS_POSITIONS = `
 -42m|1 o -42m 0,0,0
 m-3m|6 a 4m.m x,0,0;-x,0,0;0,x,0;0,-x,0;0,0,x;0,0,-x
 m-3m|1 o m-3m 0,0,0
+`;
+
+/** The face forms of crystal classes (ITA 2016 Table 3.2.3.2, the Miller indices of the last
+ * column), one per line, `setting|multiplicity letter site-symmetry indices`: of 4mm and m-3m,
+ * pp. 750 and 769. */
+export const CLASS_FACES = `
+4mm|8 d 1 h,k,l
+4mm|4 c .m. h,0,l
+4mm|4 b ..m h,h,l
+4mm|1 a 4mm 0,0,1
+m-3m|48 f 1 h,k,l
+m-3m|24 e ..m h,h,l
+m-3m|24 d m.. 0,k,l
+m-3m|12 c m.m2 0,1,1
+m-3m|8 b .3m 1,1,1
+m-3m|6 a 4m.m 1,0,0
 `;
 
 /** The positions of a table of point groups, by the symbol of their setting, in printed order. */
