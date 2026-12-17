@@ -63,7 +63,7 @@ impl Object {
         let value = self.field(name)?;
         value
             .as_f64()
-            .ok_or_else(|| format!("invalid type: {}, expected f64", type_of(value)))
+            .ok_or_else(|| format!("invalid type: {}, expected a number", type_of(value)))
     }
 
     /// The member of the enumeration `T` that the property `name` names by its variant.
