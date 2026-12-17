@@ -38,7 +38,7 @@
     "build": "sh scripts/build.sh",
     "test": "node --test \"tests/*.test.js\"",
     "test:package": "sh scripts/test-package.sh",
-    "typecheck": "tsc -p tests/tsconfig.json"
+    "typecheck": "tsc -p tests/tsconfig.json && tsc -p tests/tsconfig.exact.json"
   },
   "devDependencies": {
     "@types/node": "22.20.8",

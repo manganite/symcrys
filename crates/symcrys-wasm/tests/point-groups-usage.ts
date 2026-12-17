@@ -110,9 +110,9 @@ anyFamily.axes();
 /** An operation is generic in its time reversal and translation part. */
 export const op: PointOp = new SymOp([[0, -1], [1, 0]]);
 export const affine: AffineOp = new SymOp([[1, 0], [0, 1]], [new Rational(1, 2), Rational.ZERO]);
-export const magnetic: PointOp<boolean> = SymOp.identity(3, { timeReversal: false });
-export const affineIdentity: AffineOp = SymOp.identity(2, { translation: true });
-export const parsedAffine: AffineOp<boolean | undefined> = SymOp.parse('x+1/2,y', { translation: true });
+export const magnetic: PointOp<boolean> = SymOp.identity(3, { magnetic: true });
+export const affineIdentity: AffineOp = SymOp.identity(2, { affine: true });
+export const parsedAffine: AffineOp = SymOp.parse('x+1/2,y', { affine: true });
 export const exact: readonly Rational[] = op.point([Rational.ZERO, Rational.ONE]);
 export const float: readonly number[] = op.point([0.5, 0.5]);
 // @ts-expect-error: a point in floating point gives numbers.

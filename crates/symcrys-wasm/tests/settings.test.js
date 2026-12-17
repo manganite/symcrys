@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CrystalClass, LinePointGroup, PlanePointGroup, Setting, SymcrysError } from 'symcrys';
+import { CrystalClass, LineGroup, LinePointGroup, PlanePointGroup, Setting, SymcrysError } from 'symcrys';
 
 /** Asserts that `f` throws a `SymcrysError` of the kind, with the data given. */
 function throwsKind(f, kind, data) {
@@ -127,15 +127,29 @@ test('a query selects a setting by its symbol and the choices of the family', ()
   throwsKind(() => CrystalClass.of('m-3m').settingWith({ axes: 'Hexagonal' }), 'InvalidInput');
   throwsKind(() => CrystalClass.of('mmm').settingWith({ uniqueAxis: 'A' }), 'InvalidInput');
   throwsKind(() => CrystalClass.of('mm2').settingWith({ symbol: '4mm' }), 'Parse');
-  // A criterion the family does not know, or of the wrong type, is refused by the boundary.
+  // An option the family does not take, or of the wrong type, is refused by the boundary, as the
+  // options of every function are (`options()` of the layer).
   throwsError(
     () => PlanePointGroup.of('m').settingWith({ axes: 'Hexagonal' }),
     TypeError,
-    'PlanePointGroup.settingWith: the query has no criterion axes: the criteria of the family are symbol',
+    'PlanePointGroup.settingWith: the options have no option axes: the options are symbol',
+  );
+  throwsError(
+    () => CrystalClass.of('m').settingWith({ unique: 'C' }),
+    TypeError,
+    'CrystalClass.settingWith: the options have no option unique: the options are symbol, axes, uniqueAxis',
   );
   throwsError(() => CrystalClass.of('m').settingWith({ uniqueAxis: 'D' }), TypeError);
-  throwsError(() => CrystalClass.of('m').settingWith({ symbol: 2 }), TypeError);
-  throwsError(() => CrystalClass.of('m').settingWith('m11'), TypeError, 'CrystalClass.settingWith: the query must be an object, not string');
+  throwsError(
+    () => CrystalClass.of('m').settingWith({ symbol: 2 }),
+    TypeError,
+    'CrystalClass.settingWith: the option symbol must be a string, not number',
+  );
+  throwsError(() => LineGroup.of('pm').settingWith({ symbol: 2 }), TypeError, 'LineGroup.settingWith: the option symbol must be a string, not number');
+  throwsError(() => CrystalClass.of('m').settingWith('m11'), TypeError, 'CrystalClass.settingWith: the options must be an object, not string');
+  throwsError(() => CrystalClass.of('m').settingWith(new Map([['symbol', 'm11']])), TypeError, 'CrystalClass.settingWith: the options must be a plain object of their own properties, not a Map');
+  // An option given as undefined is the default.
+  assert.equal(CrystalClass.of('m').settingWith({ symbol: undefined, uniqueAxis: undefined }).isDefault(), true);
 });
 
 test('an index of no setting is refused', () => {

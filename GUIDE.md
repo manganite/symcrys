@@ -412,9 +412,12 @@ say how the API is carried over.
   input, checks what the conversion needs (a type, a shape, a range), calls the crate for what it is
   asked and for what it needs to reach it (the setting of a key and an index), and converts the
   result; it does not sort, filter, combine or cache results, takes its defaults from the crate, and
-  writes no text but the crate's (`Display`), a listing of fields (`repr`) and the texts of its own
-  refusals at the boundary (a type, a shape, a dimension, a range). A question that the crate does
-  not answer is not answered by a binding.
+  writes no text but the crate's (`Display`), a listing of fields (`repr`), the texts of its own
+  refusals at the boundary (a type, a shape, a dimension, a range) and, after a message of the
+  crate, a sentence on what is its own (an option, a type of its language) where the caller's
+  remedy lies there. It never changes or replaces a text of the crate, so that the texts the
+  versions share stay the same. A question that the crate does not answer is not answered by a
+  binding.
 - **Each binding has a layer in its language.** Over the native module that PyO3 or wasm-bindgen
   builds, each package has modules of its own language for what the generated code cannot be: in
   Python the enumerations, the generic classes and the exception classes (`OverflowError` has two
@@ -464,7 +467,7 @@ say how the API is carried over.
 - **Kinds of a generic type.** What the crate decides by the type of an argument, a binding decides
   by the type of the argument at run time (`Rational` or a number, `Uvw` or `Hkl`). What a caller
   of the crate states as the type of a result (with or without a translation, with or without
-  time reversal) is an option named for the concept (`translation`, `magnetic`), the same in every
+  time reversal) is an option named for the concept (`affine`, `magnetic`), the same in every
   function that makes such a value and typed by overloads; absent, it is the plain kind, without a
   translation and without time reversal. The kind is never inferred from the input: input of
   another kind is refused with the crate's error. What has no plain kind (the family of a key, the
@@ -503,14 +506,18 @@ say how the API is carried over.
   name of the variant and whose `data`, a readonly plain object of the variant's fields, is typed
   as a union told apart by `kind`. The message is the crate's, with the operation named as the
   caller called it in its language (`CrystalClass.setting_with`, `CrystalClass.settingWith`; the
-  class for a constructor).
+  class for a constructor), followed, where the remedy lies in the binding's own API, by its
+  sentence on it (`pass magnetic=True`, `pass { magnetic: true }`).
 - **Types.** Python ships complete stubs and `py.typed`, checked by `mypy --strict` and `stubtest`;
   TypeScript ships declarations under `strict`, without `any`.
 - **Documentation.** The doc comment of an item of a binding is written in the binding's source,
   for the users of its language, with an example in that language that runs and states its
   results, which a test of the binding checks, for the members of classes as well; it names the
   concept as the crate's rustdoc does and links the guide of the documentation site for the
-  concept and the crate's rustdoc for its print sources.
+  concept and the crate's rustdoc for its print sources. A doc comment, a message and a comment a
+  user reads speak the terms of the binding's language: no item, type or spelling of Rust
+  (`SymOp::parse`, `Option`, `i64`, `Vec`), which a test of each binding looks for in its
+  declarations or stubs and in its messages.
 - **Tests.** Each binding is tested in its language: every public function at least once, on input
   whose result the crate's tests anchor in print, with the printed values as expected values, and
   the boundary on each of its failures and every kind of error.

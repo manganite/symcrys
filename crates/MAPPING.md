@@ -263,8 +263,13 @@ to them.
   (`TypeVar("K", covariant=True)`), so that a `Setting[CrystalClass]` is a
   `Setting[PointGroupKey]`; a const parameter `N` is no type parameter of a binding: the
   dimension is the length of the data, and where input does not give it, a parameter `dimension`
-  (decision 2). `SymOp` is generic over its time-reversal and translation parts (decision 4);
-  the aliases `PointOp` and `AffineOp` give the time reversal the default `None`
+  (decision 2). `SymOp` is generic over its time-reversal and translation parts, `CartesianOp`
+  and `CartesianGroup` over the time reversal of the operations (decision 4), the default of
+  each `None` (`undefined`), and a method that the crate gives for one kind only is typed on its
+  receiver (`self: CartesianGroup[None]`, `this: CartesianGroup<undefined>`); in TypeScript the
+  constructors type the kind from the value given, `boolean` of `true` or `false`, so that the
+  parameter has no bound in the declarations; the aliases `PointOp` and `AffineOp` give the time
+  reversal the default `None`
   (PEP 696, `TypeVar("T", default=None)` of `typing_extensions` for Python 3.10), so that a bare
   `PointOp` passes `mypy --strict`. A method that the crate gives for some families only, or
   whose result type depends on the family, is typed on its receiver with one overload per family
@@ -273,7 +278,15 @@ to them.
   keyword-only arguments with the crate's default (`EPSILON`) in Python and an options object in
   TypeScript; a constructor `new` and `new_with` likewise. A tolerance is a number; its kind is
   that of the parameter and the crate validates it. An options type of the crate
-  (`WyckoffDistanceOptions`, `SettingQuery`) is folded into the keywords it builds.
+  (`WyckoffDistanceOptions`, `SettingQuery`) is folded into the keywords it builds. An option of
+  a name the function does not take is a `TypeError` that names it and the options the function
+  takes (in Python the language's own, of a keyword argument; in TypeScript one function of the
+  layer reads every options object, the query of `settingWith` included, whose criteria are its
+  options: `the options have no option axes: the options are symbol`, `the option symbol must be
+  a string`); in TypeScript the options are a plain object of its own properties, and a `Map`, an
+  instance of a class or an object that would give its options through its prototype is a
+  `TypeError`; every option is declared `?: T | undefined`, so that a caller whose types read
+  `exactOptionalPropertyTypes` may write one `undefined`.
 - **Rule S, one method for several kinds of argument.** A method generic over a sealed trait
   (`Site`, `Point`, `Direction`, `DirectVector`, `ReciprocalVector`) or over `T: Real` is one
   method with overloads: in the Python stubs `@overload` per kind of argument, in the
@@ -295,7 +308,7 @@ to them.
   | Trait | Python | TypeScript |
   | --- | --- | --- |
   | `Display` | `str(x)` | `x.toString()`; no class: `X.format(x)` |
-  | `FromStr` | `X(text)`, with `dimension` where the text does not give it; `X.parse(text)` where the constructor takes the parts (`SymOp`) | `X.parse(text)`; keys `X.of(symbol)`; no class: `X.parse(text)` |
+  | `FromStr` | `X(text)`, with `dimension` where the text does not give it; `X.parse(text)` where the constructor takes the parts (`SymOp`, with the options of its kind, decision 4) | `X.parse(text)`, with `dimension` where the text does not give it and with the options of its kind for `SymOp` (decision 4); keys `X.of(symbol)`; no class: `X.parse(text)` |
   | `Error` | an exception class | `SymcrysError` |
   | `Eq`, `PartialEq` | `==` | `equals(other)` of a class; keys also `===`; no class: none |
   | `Hash` | `hash(x)` | — (no protocol) |
@@ -321,7 +334,33 @@ to them.
   (decision 15). The message is the crate's `Display`, with the operation named as the caller
   called it in the case of its language (`CrystalClass.setting_with`,
   `CrystalClass.settingWith`; the class for a constructor): the binding rebuilds the variant with
-  that name in `operation` and uses the crate's `Display`. In Python `OverflowError` is no name of
+  that name in `operation` and uses the crate's `Display`. Where the remedy of a refusal of the
+  crate lies in the binding's own API, an option or an argument by which the binding chooses
+  what the crate chooses by a type (the kind of `SymOp.parse`, the dimension of
+  `parse(text, dimension)`, the family of `Setting.parse`), the binding asks the crate whether it
+  reads the input with another value of it and, where it does, writes after the crate's text,
+  which it does not change, `; the crate reads it <as what>: pass <what>`, the values written as
+  the caller writes them in its language (`; the crate reads it as a point operation of a
+  magnetic group: pass { magnetic: true }`, Python `pass magnetic=True`; `; the crate reads it as
+  an affine operation without time reversal: pass { affine: true }`, Python `pass affine=True`;
+  `; the crate reads it in
+  the dimension 1 or 2: pass one of them as the dimension`); kind and data stay the crate's. One
+  function of each binding appends the sentence, and every such sentence passes through it. A
+  sentence states how the crate reads the input, also against an option the caller gave
+  (`SymOp.parse('x,y,z', { magnetic: true })`: `…; the crate reads it as a point operation
+  without time reversal: pass { magnetic: false }`), after the crate's own description of the text
+  it expects. The cases are: the kind of `SymOp.parse` (`affine`, `magnetic`); the dimension of
+  `parse(text, dimension)` of `Hkl`, `Uvw`, `SymbolicIndices` and `OperationDescription`; the
+  family of `Setting.parse` and `Setting.fromJSON`, and of the key and the setting that
+  `Identified.fromJSON`, `AffineIdentified.fromJSON` and `CartesianIdentified.fromJSON` read in
+  the family their caller names. The others have none: `SymOp.identity` is refused only at the
+  boundary; a key read by its own class (`CrystalClass.of`, `CrystalClass.fromJSON`) has its
+  family in its class, as in the crate, no argument; a refusal of a tolerance names the option
+  `tolerance` in the crate's text already, and one of a fraction (`CoordinateChange.read`) the
+  fractions, the package's `Rational`; `Coordinates.parse`, `Hkil.parse` and `Uvtw.parse` take no
+  dimension; exact and floating-point input is told by its type, of which no refusal has a
+  remedy. In
+  Python `OverflowError` is no name of
   `__all__`, so that `from symcrys import *` does not hide Python's own (`symcrys.OverflowError`
   names it); no name of `__all__` is that of a builtin.
 
@@ -451,10 +490,10 @@ to them.
 
 | Rust | Python | TypeScript | Note |
 | --- | --- | --- | --- |
-| `SymOp` | `class SymOp(Generic[T, W])` | `class SymOp<T, W>` | One generic type (rule G): `T` the time reversal, `None` (`undefined`) or `bool`; `W` the translation part, `None` (`undefined`) for a point operation or `FractionArray` (`Rational[]`) (decision 4). A value class. Text form (`x,-y,z+1/2`; with the moment of an operation of a magnetic group, `-x,y,-z [u,-v,w]`): `str(op)` and the static `SymOp.parse(text: str, *, translation: bool = False) -> SymOp`, not the constructor, whose `translation` is the translation part itself; TypeScript `toString()` and `SymOp.parse(text: string, options?: { translation?: boolean }): SymOp`. The text gives `N`, and `T` = `bool` where it has a moment or a last entry ±1, else `None` (`undefined`); `translation` gives an array as `W`, as in `SymOp.identity` (decision 4). Traits: Display, FromStr, Eq, Hash, Default. |
+| `SymOp` | `class SymOp(Generic[T, W])` | `class SymOp<T, W>` | One generic type (rule G): `T` the time reversal, `None` (`undefined`) or `bool`; `W` the translation part, `None` (`undefined`) for a point operation or `FractionArray` (`Rational[]`) (decision 4). A value class. Text form (`x,-y,z+1/2`; with the moment of an operation of a magnetic group, `-x,y,-z [u,-v,w]`): `str(op)` and the static `SymOp.parse(text: str, *, affine: bool = False, magnetic: bool = False) -> SymOp`, not the constructor, whose `translation` is the translation part itself; TypeScript `toString()` and `SymOp.parse(text: string, options?: { affine?: boolean; magnetic?: boolean }): SymOp`. The text gives `N`, the options the kind, as in `SymOp.identity`: `affine` an array as `W`, `magnetic` `T` = `bool`, absent `None` (`undefined`); a text of another kind is refused (decision 4). Traits: Display, FromStr, Eq, Hash, Default. |
 | `SymOp::describe` | `describe(self: AffineOp) -> AffineOperationDescription` | `describe(this: AffineOp): AffineOperationDescription` | Of an `AffineOp` without time reversal (the impl block `SymOp<N, NonMagnetic, Vector<Rational, N>>`). |
-| `SymOp::new` | `SymOp(linear: IntArrayLike, translation: FractionArrayLike \| None = None, *, time_reversal: bool \| None = None)` | `new SymOp(linear: number[][], translation?: Rational[], options?: { timeReversal?: boolean })` | `translation` absent: a point operation; `time_reversal` absent: `NonMagnetic`, present: `Magnetic` (decision 4). |
-| `SymOp::identity` | `static identity(dimension: int, *, translation: bool = False, time_reversal: bool \| None = None) -> SymOp` | `static identity(dimension: number, options?: { translation?: boolean; timeReversal?: boolean }): SymOp` | `dimension`: N is not given by input (decision 2). `translation` gives the affine identity, `time_reversal` the magnetic one, as the crate's `identity()` of each type; overloads type the result (`PointOp`, `AffineOp`, `PointOp[bool]`, …). |
+| `SymOp::new` | `SymOp(linear: IntArrayLike, translation: FractionArrayLike \| None = None, *, time_reversal: bool) -> SymOp[bool, W]; SymOp(linear: IntArrayLike, translation: FractionArrayLike \| None = None, *, time_reversal: None = None) -> SymOp[None, W]; SymOp(linear: IntArrayLike, translation: FractionArrayLike \| None = None, *, time_reversal: bool \| None = None) -> SymOp[bool \| None, W]` | `new SymOp(linear: number[][], translation: W \| undefined, options: { timeReversal: T }): SymOp<T, W>; new SymOp(linear: number[][], translation?: W, options?: { timeReversal?: undefined }): SymOp<undefined, W>; new SymOp(linear: number[][], translation: W \| undefined, options?: { timeReversal?: boolean \| undefined }): SymOp<boolean \| undefined, W>` | `translation` absent: a point operation, `W` = `None` (`undefined`); `time_reversal` absent: `NonMagnetic`, `T` = `None` (`undefined`); present: `Magnetic`, `T` the type of the value given, `bool`, or `bool \| None` of a value of that type or of an options value whose time reversal is optional (decision 4). TypeScript: the first signature takes a time reversal of a boolean type, the others type the options value as written here, with `{}` in the last, so that TypeScript keeps its `undefined` (rule G). |
+| `SymOp::identity` | `static identity(dimension: int, *, affine: bool = False, magnetic: bool = False) -> SymOp` | `static identity(dimension: number, options?: { affine?: boolean; magnetic?: boolean }): SymOp` | `dimension`: N is not given by input (decision 2). `affine` gives the affine identity, `magnetic` that of a magnetic group, which does not reverse time, as the crate's `identity()` of each type; overloads type the result (`PointOp`, `AffineOp`, `PointOp[bool]`, …; decision 4). |
 | `SymOp::linear_part` | `linear_part() -> IntArray` | `linearPart(): number[][]` |  |
 | `SymOp::translation_part` | `translation_part() -> W` | `translationPart(): W` |  |
 | `SymOp::time_reversal` | `time_reversal() -> T` | `timeReversal(): T` | `None` (`undefined`) for an operation without time-reversal part, else `bool` (decision 4). |
@@ -556,14 +595,14 @@ the note of each row names the families, found by compiling every method for eve
 | `Site::Translation` | `IntArray` | `number[]` | **Array:** the lattice translation of an entry of `SiteSymmetry::translations`, `Vector<i64, N>` for every kind of site. |
 | `Direction` | `Direction = Uvw \| Hkl` | `type Direction = Uvw \| Hkl` | A union type alias (rule S). |
 | `Point` | `Point = FractionArrayLike \| FloatArrayLike` | `type Point = Rational[] \| number[]` | A union type alias of the input of a point (rule S): exact or floating point by the type of the entries (rule N). It names points only; other exact-or-floating input has overloads. |
-| `SiteSymmetry` | `class SiteSymmetry(Generic[X, O])` | `class SiteSymmetry<X extends Site, O>` | A result value with fields and a method (rule R); `X` the result type of the site: `Uvw`, `Hkl`, `FractionArray`, `FloatArray`; `O` the operation of the group asked: `PointOp` (`PointOp[bool]` of a magnetic point group), `AffineOp`, `CartesianOp`. Traits: Eq. |
+| `SiteSymmetry` | `class SiteSymmetry(Generic[X, O])` | `class SiteSymmetry<X extends Site, O>` | A result value with fields and a method (rule R); `X` the result type of the site: `Uvw`, `Hkl`, `FractionArray`, `FloatArray`; `O` the operation of the group asked: `PointOp` (`PointOp[bool]` of a magnetic point group), `AffineOp`, `CartesianOp` (`CartesianOp[bool]` of a Cartesian group with time reversal). Traits: Eq. |
 | `SiteSymmetry::site` | `site: X` | `readonly site: X` |  |
 | `SiteSymmetry::operations` | `operations: list[int]` | `readonly operations: number[]` |  |
 | `SiteSymmetry::group` | `group: list[O]` | `readonly group: O[]` | The operations of the site-symmetry group, (W, w + t) for a point of a group with translations. |
 | `SiteSymmetry::translations` | `translations: list[IntArray]` | `readonly translations: number[][]` |  |
 | `SiteSymmetry::multiplicity` | `multiplicity: int` | `readonly multiplicity: number` |  |
 | `SiteSymmetry::is_general` | `is_general: bool` | `readonly isGeneral: boolean` |  |
-| `SiteSymmetry::point_group` | `point_group(self: SiteSymmetry[Site, PointOp \| AffineOp]) -> Identified[CrystalClass] \| Identified[PlanePointGroup] \| Identified[LinePointGroup]; point_group(self: SiteSymmetry[Site, PointOp[bool]]) -> Identified[MagneticPointGroup]; point_group(self: SiteSymmetry[Site, SymOp[bool \| None, FractionArray \| None]]) -> Identified[CrystalClass] \| Identified[PlanePointGroup] \| Identified[LinePointGroup] \| Identified[MagneticPointGroup]; point_group(self: SiteSymmetry[FloatArray, CartesianOp]) -> CartesianIdentified[LinePointGroup] \| CartesianIdentified[PlanePointGroup] \| CartesianIdentified[CrystalClass] \| CartesianIdentified[MagneticPointGroup] \| None` | `pointGroup(this: SiteSymmetry<Site, PointOp \| AffineOp>): Identified<CrystalClass> \| Identified<PlanePointGroup> \| Identified<LinePointGroup>; pointGroup(this: SiteSymmetry<Site, PointOp<boolean>>): Identified<MagneticPointGroup>; pointGroup(this: SiteSymmetry<Site, PointOp<boolean \| undefined> \| AffineOp<boolean \| undefined>>): Identified<CrystalClass> \| Identified<PlanePointGroup> \| Identified<LinePointGroup> \| Identified<MagneticPointGroup>; pointGroup(this: SiteSymmetry<number[], CartesianOp>): CartesianIdentified<LinePointGroup> \| CartesianIdentified<PlanePointGroup> \| CartesianIdentified<CrystalClass> \| CartesianIdentified<MagneticPointGroup> \| undefined; pointGroup(this: SiteSymmetry<Site, PointOp<boolean \| undefined> \| AffineOp<boolean \| undefined>> \| SiteSymmetry<number[], CartesianOp>): Identified<CrystalClass> \| Identified<PlanePointGroup> \| Identified<LinePointGroup> \| Identified<MagneticPointGroup> \| CartesianIdentified<LinePointGroup> \| CartesianIdentified<PlanePointGroup> \| CartesianIdentified<CrystalClass> \| CartesianIdentified<MagneticPointGroup> \| undefined` | Overloads per operation (two impl blocks: `SymOp`, `CartesianOp`); the key type by N and the time reversal (decision 2), and one for a site symmetry whose kind of operation the type does not tell (`SiteSymmetry.fromJSON`), in TypeScript one for the operations of either impl block, as `SiteSymmetry.fromJSON` reads either (decision 22). The site of a frieze group has a plane point group. Cartesian operations with time reversal, as those of `CartesianGroup::point_group`: of space only, `ValueError` (`RangeError`, decision 17) on the line and in the plane; TypeScript: in space refused with a `TypeError` until the package binds the magnetic point groups, the declared results naming no `CartesianIdentified<MagneticPointGroup>` until then. |
+| `SiteSymmetry::point_group` | `point_group(self: SiteSymmetry[Site, PointOp \| AffineOp]) -> Identified[CrystalClass] \| Identified[PlanePointGroup] \| Identified[LinePointGroup]; point_group(self: SiteSymmetry[Site, PointOp[bool]]) -> Identified[MagneticPointGroup]; point_group(self: SiteSymmetry[Site, SymOp[bool \| None, FractionArray \| None]]) -> Identified[CrystalClass] \| Identified[PlanePointGroup] \| Identified[LinePointGroup] \| Identified[MagneticPointGroup]; point_group(self: SiteSymmetry[FloatArray, CartesianOp[bool \| None]]) -> CartesianIdentified[LinePointGroup] \| CartesianIdentified[PlanePointGroup] \| CartesianIdentified[CrystalClass] \| CartesianIdentified[MagneticPointGroup] \| None` | `pointGroup(this: SiteSymmetry<Site, PointOp \| AffineOp>): Identified<CrystalClass> \| Identified<PlanePointGroup> \| Identified<LinePointGroup>; pointGroup(this: SiteSymmetry<Site, PointOp<boolean>>): Identified<MagneticPointGroup>; pointGroup(this: SiteSymmetry<Site, PointOp<boolean \| undefined> \| AffineOp<boolean \| undefined>>): Identified<CrystalClass> \| Identified<PlanePointGroup> \| Identified<LinePointGroup> \| Identified<MagneticPointGroup>; pointGroup(this: SiteSymmetry<number[], CartesianOp>): CartesianIdentified<LinePointGroup> \| CartesianIdentified<PlanePointGroup> \| CartesianIdentified<CrystalClass> \| CartesianIdentified<MagneticPointGroup> \| undefined; pointGroup(this: SiteSymmetry<Site, PointOp<boolean \| undefined> \| AffineOp<boolean \| undefined>> \| SiteSymmetry<number[], CartesianOp<boolean \| undefined>>): Identified<CrystalClass> \| Identified<PlanePointGroup> \| Identified<LinePointGroup> \| Identified<MagneticPointGroup> \| CartesianIdentified<LinePointGroup> \| CartesianIdentified<PlanePointGroup> \| CartesianIdentified<CrystalClass> \| CartesianIdentified<MagneticPointGroup> \| undefined` | Overloads per operation (two impl blocks: `SymOp`, `CartesianOp`); the key type by N and the time reversal (decision 2), and one for a site symmetry whose kind of operation the type does not tell (`SiteSymmetry.fromJSON`), in TypeScript one for the operations of either impl block, as `SiteSymmetry.fromJSON` reads either (decision 22). The site of a frieze group has a plane point group. Cartesian operations with time reversal, as those of `CartesianGroup::point_group`: of space only, `ValueError` (`RangeError`, decision 17) on the line and in the plane; TypeScript: in space refused with a `TypeError` until the package binds the magnetic point groups, the declared results naming no `CartesianIdentified<MagneticPointGroup>` until then. |
 | `OrbitEntry` | `class OrbitEntry(Generic[X])` | `class OrbitEntry<X>` | Fields only, a class as its image may be a class (rule R). Traits: Eq. |
 | `OrbitEntry::image` | `image: X` | `readonly image: X` |  |
 | `OrbitEntry::operations` | `operations: list[int]` | `readonly operations: number[]` |  |
@@ -745,15 +784,15 @@ the note of each row names the families, found by compiling every method for eve
 | `AffineIdentified::setting` | `setting() -> Setting[K] \| None` | `setting(): Setting<K> \| undefined` |  |
 | `AffineIdentified::change` | `change() -> CoordinateChange` | `change(): CoordinateChange` |  |
 | `AffineIdentified::correspondence` | `correspondence() -> list[int]` | `correspondence(): number[]` |  |
-| `CartesianGroup` | `class CartesianGroup` | `class CartesianGroup` | A group of a caller (rule Q), magnetic where its operations carry a time-reversal part (decision 4): in TypeScript it holds the crate's prepared group in the WebAssembly module. No equality: the crate has none (decision 11). |
-| `CartesianGroup::site_symmetry` | `site_symmetry(direction: FloatArrayLike, *, tolerance: float = EPSILON) -> SiteSymmetry[FloatArray, CartesianOp]` | `siteSymmetry(direction: number[], options?: { tolerance?: number }): SiteSymmetry<number[], CartesianOp>` |  |
+| `CartesianGroup` | `class CartesianGroup(Generic[T])` | `class CartesianGroup<T>` | One generic type (rule G), `T` that of the time reversal of its operations, as of `CartesianOp`: a group of a caller (rule Q), magnetic where its operations carry a time-reversal part (decision 4): in TypeScript it holds the crate's prepared group in the WebAssembly module. No equality: the crate has none (decision 11). |
+| `CartesianGroup::site_symmetry` | `site_symmetry(direction: FloatArrayLike, *, tolerance: float = EPSILON) -> SiteSymmetry[FloatArray, CartesianOp[T]]` | `siteSymmetry(direction: number[], options?: { tolerance?: number }): SiteSymmetry<number[], CartesianOp<T>>` |  |
 | `CartesianGroup::site_symmetry_with` | `site_symmetry(direction, *, tolerance)` | `siteSymmetry(direction, { tolerance })` | **Folded:** into `site_symmetry` (rule O). |
 | `CartesianGroup::orbit` | `orbit(direction: FloatArrayLike, *, tolerance: float = EPSILON) -> list[OrbitEntry[FloatArray]]` | `orbit(direction: number[], options?: { tolerance?: number }): OrbitEntry<number[]>[]` |  |
 | `CartesianGroup::orbit_with` | `orbit(direction, *, tolerance)` | `orbit(direction, { tolerance })` | **Folded:** into `orbit` (rule O). |
-| `CartesianGroup::new` | `CartesianGroup(operations: Sequence[CartesianOp], *, tolerance: float = EPSILON)` | `new CartesianGroup(operations: CartesianOp[], options?: { tolerance?: number })` |  |
+| `CartesianGroup::new` | `CartesianGroup(operations: Sequence[CartesianOp[T]], *, tolerance: float = EPSILON)` | `new CartesianGroup(operations: CartesianOp<T>[], options?: { tolerance?: number })` | `T` that of the operations given (decision 4). |
 | `CartesianGroup::new_with` | `CartesianGroup(operations, *, tolerance)` | `new CartesianGroup(operations, { tolerance })` | **Folded:** into `new` (rule O). |
-| `CartesianGroup::operations` | `operations() -> list[CartesianOp]` | `operations(): CartesianOp[]` |  |
-| `CartesianGroup::exact_operations` | `exact_operations() -> list[CartesianOp]` | `exactOperations(): CartesianOp[]` |  |
+| `CartesianGroup::operations` | `operations() -> list[CartesianOp[T]]` | `operations(): CartesianOp<T>[]` |  |
+| `CartesianGroup::exact_operations` | `exact_operations() -> list[CartesianOp[T]]` | `exactOperations(): CartesianOp<T>[]` |  |
 | `CartesianGroup::deviation` | `deviation() -> float` | `deviation(): number` |  |
 | `CartesianGroup::operator_deviation` | `operator_deviation() -> float` | `operatorDeviation(): number` |  |
 | `CartesianGroup::describe_operations` | `describe_operations() -> list[CartesianOperationDescription]` | `describeOperations(): CartesianOperationDescription[]` |  |
@@ -761,13 +800,13 @@ the note of each row names the families, found by compiling every method for eve
 | `CartesianGroup::is_polar` | `is_polar() -> bool` | `isPolar(): boolean` |  |
 | `CartesianGroup::is_enantiomorphic` | `is_enantiomorphic() -> bool` | `isEnantiomorphic(): boolean` |  |
 | `CartesianGroup::point_group` | `point_group() -> CartesianIdentified[LinePointGroup] \| CartesianIdentified[PlanePointGroup] \| CartesianIdentified[CrystalClass] \| CartesianIdentified[MagneticPointGroup] \| None` | `pointGroup(): CartesianIdentified<LinePointGroup> \| CartesianIdentified<PlanePointGroup> \| CartesianIdentified<CrystalClass> \| CartesianIdentified<MagneticPointGroup> \| undefined` | The key type by N and the time reversal. Operations with time reversal identify a magnetic point group, of space only (`CartesianGroup<3, Magnetic>`): on the line and in the plane, of which the crate has no magnetic family, `ValueError` (`RangeError`, decision 17). TypeScript: a group with time reversal in space is refused with a `TypeError` until the package binds the magnetic point groups, and the declared result names no `CartesianIdentified<MagneticPointGroup>` until then. |
-| `CartesianGroup::tensor_form` | `tensor_form(spec: TensorSpec \| MagneticTensorSpec) -> TensorForm` | `tensorForm(spec: TensorSpec \| MagneticTensorSpec): TensorForm` | `TensorSpec` of a group without, `MagneticTensorSpec` of one with time reversal (two impl blocks); the other kind is a `TypeError`. Of space only (`CartesianGroup<3>`), as `Setting::tensor_form`: raises `ValueError` (`RangeError`) for N ≠ 3 (decision 17). |
-| `CartesianGroup::allows_property` | `allows_property(property: TensorProperty \| MagneticTensorProperty) -> bool` | `allowsProperty(property: TensorProperty \| MagneticTensorProperty): boolean` | Of space only, `ValueError` (`RangeError`) for N ≠ 3 (decision 17); the property type by time reversal (two impl blocks); `TypeError` otherwise. |
-| `CartesianGroup::allowed_properties` | `allowed_properties() -> list[TensorProperty] \| list[MagneticTensorProperty]` | `allowedProperties(): TensorProperty[] \| MagneticTensorProperty[]` | Of space only, `ValueError` (`RangeError`) for N ≠ 3 (decision 17); the property type by time reversal (two impl blocks). |
-| `CartesianOp` | `class CartesianOp` | `class CartesianOp` | A value class: an operation of a caller. Traits: PartialEq. |
-| `CartesianOp::new` | `CartesianOp(matrix: FloatArrayLike, *, time_reversal: bool \| None = None)` | `new CartesianOp(matrix: number[][], options?: { timeReversal?: boolean })` | `time_reversal` absent: `NonMagnetic`; present: `Magnetic` (decision 4). |
+| `CartesianGroup::tensor_form` | `tensor_form(self: CartesianGroup[None], spec: TensorSpec) -> TensorForm; tensor_form(self: CartesianGroup[bool], spec: MagneticTensorSpec) -> TensorForm` | `tensorForm(this: CartesianGroup<undefined>, spec: TensorSpec): TensorForm; tensorForm(this: CartesianGroup<boolean>, spec: MagneticTensorSpec): TensorForm` | `TensorSpec` of a group without, `MagneticTensorSpec` of one with time reversal (two impl blocks), typed on the receiver (rule G); the other kind is a `TypeError`. Of space only (`CartesianGroup<3>`), as `Setting::tensor_form`: raises `ValueError` (`RangeError`) for N ≠ 3 (decision 17). |
+| `CartesianGroup::allows_property` | `allows_property(self: CartesianGroup[None], property: TensorProperty) -> bool; allows_property(self: CartesianGroup[bool], property: MagneticTensorProperty) -> bool` | `allowsProperty(this: CartesianGroup<undefined>, property: TensorProperty): boolean; allowsProperty(this: CartesianGroup<boolean>, property: MagneticTensorProperty): boolean` | Of space only, `ValueError` (`RangeError`) for N ≠ 3 (decision 17); the property type by time reversal (two impl blocks), typed on the receiver (rule G); `TypeError` otherwise. |
+| `CartesianGroup::allowed_properties` | `allowed_properties(self: CartesianGroup[None]) -> list[TensorProperty]; allowed_properties(self: CartesianGroup[bool]) -> list[MagneticTensorProperty]` | `allowedProperties(this: CartesianGroup<undefined>): TensorProperty[]; allowedProperties(this: CartesianGroup<boolean>): MagneticTensorProperty[]` | Of space only, `ValueError` (`RangeError`) for N ≠ 3 (decision 17); the property type by time reversal (two impl blocks), typed on the receiver (rule G). |
+| `CartesianOp` | `class CartesianOp(Generic[T])` | `class CartesianOp<T>` | One generic type (rule G): `T` the time reversal, `None` (`undefined`) or `bool` (decision 4). A value class: an operation of a caller. Traits: PartialEq. |
+| `CartesianOp::new` | `CartesianOp(matrix: FloatArrayLike, *, time_reversal: bool) -> CartesianOp[bool]; CartesianOp(matrix: FloatArrayLike, *, time_reversal: None = None) -> CartesianOp[None]; CartesianOp(matrix: FloatArrayLike, *, time_reversal: bool \| None = None) -> CartesianOp[bool \| None]` | `new CartesianOp(matrix: number[][], options: { timeReversal: T }): CartesianOp<T>; new CartesianOp(matrix: number[][], options?: { timeReversal?: undefined }): CartesianOp<undefined>; new CartesianOp(matrix: number[][], options?: { timeReversal?: boolean \| undefined }): CartesianOp<boolean \| undefined>` | `time_reversal` absent: `NonMagnetic`, `T` = `None` (`undefined`); present: `Magnetic`, `T` the type of the value given, `bool`, or `bool \| None` of a value of that type or of an options value whose time reversal is optional (decision 4); TypeScript as `SymOp::new`. |
 | `CartesianOp::matrix` | `matrix() -> FloatArray` | `matrix(): number[][]` |  |
-| `CartesianOp::time_reversal` | `time_reversal() -> bool \| None` | `timeReversal(): boolean \| undefined` | Decision 4. |
+| `CartesianOp::time_reversal` | `time_reversal() -> T` | `timeReversal(): T` | `None` (`undefined`) for an operation without time-reversal part, else `bool` (decision 4). |
 | `CartesianOp::has_time_reversal` | `has_time_reversal() -> bool` | `hasTimeReversal(): boolean` |  |
 | `CartesianOp::describe` | `describe(*, tolerance: float = EPSILON) -> CartesianOperationDescription` | `describe(options?: { tolerance?: number }): CartesianOperationDescription` |  |
 | `CartesianOp::describe_with` | `describe(*, tolerance)` | `describe({ tolerance })` | **Folded:** into `describe` (rule O). |
@@ -1131,19 +1170,37 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
    raises `TypeError`.
 4. **Time reversal and translation parts.** `time_reversal` is `None` (`undefined`) for an
    operation without a time-reversal part and a `bool` for a magnetic one; the translation part
-   is `None` or an array: `SymOp(linear, translation=None, *, time_reversal=None)`,
-   `SymOp.identity(dimension, *, translation=False, time_reversal=None)`,
-   `CartesianOp(matrix, *, time_reversal=None)`. A `CartesianGroup` of operations with a
-   time-reversal part is magnetic; a list that mixes the two kinds is a `TypeError`. The
-   identity of a magnetic group does not reverse time: `SymOp.identity` takes the time reversal
-   `false` (Python `False`), and refuses `true` with a `RangeError` (`ValueError`), which no
-   identity has. `SymOp.parse` reads the operation in the first of the dimensions 1, 2 and 3,
-   without and with time reversal, in which the crate reads the text (no text is read in two);
-   a text read in none is refused with the crate's error of reading it in the dimension and the
-   kind its text shows: the number of the entries separated by commas before a `[`, 1 to 3, with
-   time reversal where the text holds a `[`; four entries are three coordinates and a last entry
-   ±1, with time reversal; any other number, three dimensions without time reversal. Two operations of different dimensions or kinds are never equal; their product
-   is a `TypeError` for different kinds and a `RangeError` for different dimensions.
+   is `None` or an array. The kind of an operation follows `GUIDE.md` §5, "Kinds of a generic
+   type". Where a caller gives the parts, their values are the arguments whose types the crate
+   reads, and state the kind: `SymOp(linear, translation=None, *, time_reversal=None)` and
+   `CartesianOp(matrix, *, time_reversal=None)` make an affine operation of a translation part
+   given and an operation of a magnetic group of a time reversal given, `False` included; a group
+   of a caller (`AffineGroup`, `CartesianGroup`) has the kind of the operations given, and a list
+   that mixes two kinds is a `TypeError`; a `CartesianGroup` of operations with a time-reversal
+   part is magnetic. Every `fromJSON` that reads an operation (`SymOp.fromJSON`,
+   `CartesianOp.fromJSON`, and those of the results that hold operations) reads the package's
+   own form back, whose fields are the parts and so name the kind: it reads the values of the
+   parts, as the constructor does, and infers no kind from a caller's input. Where a caller of
+   the crate states the type of the result, the options `affine` and `magnetic` state it,
+   absent (`False`) the plain kind, without a translation and without time reversal:
+   `SymOp.identity(dimension, *, affine=False, magnetic=False)` and
+   `SymOp.parse(text, *, affine=False, magnetic=False)`, typed by overloads per combination,
+   with a union where an option is a boolean known at run time only. An option of a kind is named
+   for the kind and a value for the value: `affine` and `magnetic` state the kind, an affine
+   operation or one of a magnetic group, while `translation` and `time_reversal`
+   (`timeReversal`) are the values of the parts of one, and the identity of a magnetic group,
+   which `magnetic` makes, does not reverse time. `SymOp.parse` reads the text as the type
+   the options state, in the first of the dimensions 1, 2 and 3 in which the crate reads it (no
+   text is read in two); the kind is never read from the text, and a text of another kind (a
+   moment or a last entry ±1 without `magnetic`, neither with it, a constant term without
+   `affine`) is refused with the crate's error, followed by the options under which the
+   crate reads it (rule X). A text read in no dimension is refused with the crate's error of
+   reading it as that type in the dimension of its coordinates: the number of the entries
+   separated by commas before a `[`, less a last entry ±1 that follows at least one coordinate
+   where there is no `[`, which the crate reads as a time reversal in either kind (and refuses in
+   an operation without time reversal), 1 to 3; any other number, three dimensions. The count decides the dimension of
+   the refusal only. Two operations of different dimensions or kinds are never equal; their
+   product is a `TypeError` for different kinds and a `RangeError` for different dimensions.
 5. **`MagneticPointGroup`.** 122 members named by the rule of `GUIDE.md` §5 applied to the short
    symbol of each group (`_32` for `32`, `_321P` for the grey `321'`, `_32P` for `32'`, as the
    variant of `BlackWhitePointGroup`), defined in the order of `ALL`. The variants are the
@@ -1358,7 +1415,8 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     passes with each question; the native module asks the key for `setting(index)`, and `equals`
     compares the key by `===` and the index, the crate's equality of a setting. The family of a key
     is told by its class, so that a method that some families lack is refused with a `TypeError`
-    before the native module is called (decision 3). The query of `settingWith` is an object of the
-    criteria of the family, each optional and `undefined` as none; a criterion the family does not
-    know is a `TypeError`, as the types of the declarations forbid it. The unions `CatalogueKey`,
+    before the native module is called (decision 3). The query of `settingWith` is the options
+    object of the call, read as every options object (rule O), its options the criteria of the
+    family, each optional and `undefined` as none; an option the family does not take is a
+    `TypeError`, as the types of the declarations forbid it. The unions `CatalogueKey`,
     `PointGroupKey` and `AffineGroupKey` hold the key types the package binds, and grow with them.

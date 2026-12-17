@@ -1,7 +1,8 @@
 #!/bin/sh
 # Packs the built package, installs the tarball and the TypeScript of `devDependencies` into an
 # empty project, and runs the tests there: `tsc` on the usage file and the tests of Node, which
-# import the package by its name, as a caller of the published package does. The project lies at
+# import the package by its name, as a caller of the published package does, the usage files
+# also with `exactOptionalPropertyTypes`. The project lies at
 # `crates/symcrys-wasm` of a temporary directory, beside a copy of `crates/MAPPING.md` and
 # `crates/members.txt`, so that the test of the mapping finds them and `tests/missing.txt` where
 # it finds them in the checkout.
@@ -19,7 +20,8 @@ tarball=$(cd "$package" && npm pack --silent --pack-destination "$project")
 cd "$project"
 printf '{ "private": true, "type": "module" }\n' > package.json
 npm install --silent --no-audit --no-fund "./$tarball" "typescript@$typescript"
-cp "$package"/tests/*.js "$package"/tests/*.ts "$package/tests/tsconfig.json" \
+cp "$package"/tests/*.js "$package"/tests/*.ts "$package"/tests/tsconfig*.json \
   "$package/tests/missing.txt" tests/
 npx --no-install tsc -p tests/tsconfig.json
+npx --no-install tsc -p tests/tsconfig.exact.json
 node --test "tests/*.test.js"

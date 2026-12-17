@@ -74,11 +74,34 @@ export function fields<T extends object>(value: unknown, name: string, operation
   return value as Partial<T>;
 }
 
-/** The options object of `operation`: a `TypeError` for a value that is no object. */
-export function options<T extends object>(value: T | undefined, operation: string): Partial<T> {
+/** The options object of `operation`, whose options are `names`: a `TypeError` for a value that
+ * is no plain object (an array, a `Map`, an instance of a class, an object whose options would be
+ * inherited through its prototype) and for an option of another name, which `operation` does not
+ * take. Every function of the package with options reads them here, the query of `settingWith`
+ * included. */
+export function options<T extends object>(
+  value: T | undefined,
+  operation: string,
+  names: readonly (keyof T & string)[],
+): Partial<T> {
   if (value === undefined) return {};
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw new TypeError(`${operation}: the options must be an object, not ${describe(value)}`);
+  }
+  const prototype: unknown = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) {
+    const what = describe(value);
+    throw new TypeError(
+      `${operation}: the options must be a plain object of their own properties, not ` +
+        (what === 'an object' ? 'an object with a prototype of its own' : what),
+    );
+  }
+  for (const name of Object.keys(value)) {
+    if (!(names as readonly string[]).includes(name)) {
+      throw new TypeError(
+        `${operation}: the options have no option ${name}: the options are ${names.join(', ')}`,
+      );
+    }
   }
   return value;
 }

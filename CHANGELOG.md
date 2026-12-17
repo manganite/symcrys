@@ -53,10 +53,17 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     function is synchronous. Node 22.12 or later.
   - Errors: a value the crate refuses is a `SymcrysError`, a `RangeError` whose `kind` is the
     variant of the crate's error and whose `data` holds its fields, the message the crate's with
-    the operation named as the caller called it; a value of the wrong type is a `TypeError`, one
-    of the wrong shape or dimension a `RangeError`.
+    the operation named as the caller called it, followed, where the crate reads the input with
+    another value of an option or argument of the package (the kind of `SymOp.parse`, the
+    dimension of `parse(text, dimension)`, the family of `Setting.parse`, `Setting.fromJSON` and
+    the readers of an identified group), by a sentence that names it; a value of the wrong type is a `TypeError`, one of the wrong shape or dimension a
+    `RangeError`.
   - Numbers: integers within ±(2⁵³ − 1), any beyond refused as an overflow, never rounded; exact
     numbers as the immutable class `Rational`.
+  - Options: a plain object of the options a function names, the query of `settingWith`
+    included, each declared `?: T | undefined`, so that a caller under
+    `exactOptionalPropertyTypes` may write one `undefined`; an option of another name, and a
+    `Map`, an instance of a class or options inherited through a prototype, is a `TypeError`.
   - Lattices and cells: `Lattice` with its metric, reciprocal basis, directions, face normals and
     angles; the parameters of a cell of space and of the plane; the Bravais lattices, lattice
     systems and the cells of the Bravais lattices with the changes between them, and their
@@ -75,11 +82,14 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     operations, generators, cell restrictions and lattice basis, written and read back as its
     text.
   - Operations: `SymOp` of one, two and three dimensions, point and affine, with and without time
-    reversal, written and read as ITA writes a general position, with their products, inverses
-    and images of points, directions and faces, and their change of coordinates; the descriptions
-    of the operations of a setting as the data of their Seitz symbols (`OperationDescription`) and
-    the symmetry directions of a setting (`SymmetryPosition`, `DirectionElements`); the operations
-    of a list in the Bravais group of a lattice (`Lattice.operationsInBravaisGroup`).
+    reversal, written and read as ITA writes a general position, of the kind that the options
+    `affine` and `magnetic` of `SymOp.parse` and `SymOp.identity` state (absent, a point
+    operation without time reversal; a text of another kind is refused), with their products,
+    inverses and images of points, directions and faces, and their change of coordinates; the
+    descriptions of the operations of a setting as the data of their Seitz symbols
+    (`OperationDescription`) and the symmetry directions of a setting (`SymmetryPosition`,
+    `DirectionElements`); the operations of a list in the Bravais group of a lattice
+    (`Lattice.operationsInBravaisGroup`).
   - The site symmetry and the orbit of a lattice direction or a face under a point group
     (`SiteSymmetry`, `OrbitEntry`), the point group of the site identified (`Identified`), and the
     crystal forms of a point group (`CrystalForm`), with the vocabulary of crystal systems,
@@ -96,8 +106,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     (`WyckoffDistance`), per coordinate or in the metric of a basis; the symmetry elements of
     every family and those that meet a box (`SymmetryElement`), and the asymmetric units
     (`AsymmetricUnit`).
-  - The groups of a caller: `CartesianOp`, an operation as a Cartesian matrix with its time
-    reversal, described as ITA names it; `CartesianGroup`, the operations of a caller closed and
+  - The groups of a caller: `CartesianOp<T>`, an operation as a Cartesian matrix with its time
+    reversal, `T` its type as the value given makes it, described as ITA names it;
+    `CartesianGroup<T>`, of the kind of its operations, the operations of a caller closed and
     made exact within a tolerance, with its point group (a crystal class, a plane point group or
     a point group of the line) identified with its orientation (`CartesianIdentified`), the site
     symmetry and the orbit of a Cartesian direction, the point

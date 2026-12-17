@@ -245,3 +245,23 @@ macro_rules! by_dimension {
     };
 }
 pub(crate) use by_dimension;
+
+/// The dimensions other than `$n`, of 1, 2 and 3, in which the crate reads `$text` as `$t<N>`,
+/// each asked of the crate, written for the sentence on the argument `dimension` of a refusal
+/// (`boundary::remedy_of_argument`).
+macro_rules! dimensions_reading {
+    ($n:expr, $t:ident, $text:expr) => {{
+        let n: usize = $n;
+        let text: &str = $text;
+        [
+            (1, text.parse::<$t<1>>().is_ok()),
+            (2, text.parse::<$t<2>>().is_ok()),
+            (3, text.parse::<$t<3>>().is_ok()),
+        ]
+        .into_iter()
+        .filter(|&(d, reads)| d != n && reads)
+        .map(|(d, _)| d.to_string())
+        .collect::<Vec<String>>()
+    }};
+}
+pub(crate) use dimensions_reading;

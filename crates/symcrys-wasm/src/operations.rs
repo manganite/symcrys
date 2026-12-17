@@ -18,7 +18,7 @@ use crate::arrays::{
     Item, array, dimension, dimension_given, integers, integers_result, rationals, rows, square,
     vector,
 };
-use crate::boundary::{Refusal, index_of, number, serde_reason, text, type_of};
+use crate::boundary::{Refusal, flag, index_of, number, remedy, serde_reason, text, type_of};
 use crate::change::change_given;
 use crate::flat::{Encode, Flat};
 use crate::vectors::{Coefficients, Fixed, Image};
@@ -169,16 +169,11 @@ impl Given {
                 operation,
             )?)
         };
-        let time_reversal = if time_reversal.is_undefined() {
-            None
-        } else {
-            Some(time_reversal.as_bool().ok_or_else(|| {
-                Refusal::Type(format!(
-                    "{operation}: the time reversal of {name} must be a boolean, not {}",
-                    type_of(time_reversal)
-                ))
-            })?)
-        };
+        let time_reversal = flag(
+            time_reversal,
+            &format!("the time reversal of {name}"),
+            operation,
+        )?;
         Ok(Self {
             linear,
             translation,
@@ -329,20 +324,19 @@ fn identity<const N: usize, T: Reversal, W: Translation<N>>(
     Flat::of(&SymOp::<N, T, W>::identity(), operation)
 }
 
-/// `SymOp.identity(dimension, { translation, timeReversal })`: the identity of the type the
-/// options give, affine with `translation`, of a magnetic group with `timeReversal` (`false`:
-/// the identity does not reverse time).
+/// `SymOp.identity(dimension, { affine, magnetic })`: the identity of the type the options
+/// state (`GUIDE.md` §5, "Kinds of a generic type"), affine with `affine`, of a magnetic group
+/// with `magnetic`, where it does not reverse time.
 ///
 /// # Errors
 ///
 /// A `TypeError` for a dimension that is no integer or options that are no booleans; a
-/// `RangeError` for a dimension other than 1, 2 or 3, and for a time reversal `true`, which the
-/// identity has not.
+/// `RangeError` for a dimension other than 1, 2 or 3.
 #[wasm_bindgen]
 pub fn sym_op_identity(
     #[wasm_bindgen(unchecked_param_type = "number")] n: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "boolean | undefined")] translation: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "boolean | undefined")] time_reversal: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "boolean | undefined")] affine: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "boolean | undefined")] magnetic: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SymOp.identity";
     let n = dimension_given(
@@ -353,29 +347,8 @@ pub fn sym_op_identity(
         )?,
         OPERATION,
     )?;
-    let flag = |value: &JsValue, name: &str| -> Result<Option<bool>, Refusal> {
-        if value.is_undefined() {
-            return Ok(None);
-        }
-        value.as_bool().map(Some).ok_or_else(|| {
-            Refusal::Type(format!(
-                "{OPERATION}: {name} must be a boolean, not {}",
-                type_of(value)
-            ))
-        })
-    };
-    let affine = flag(translation, "the option translation")?.unwrap_or(false);
-    let magnetic = match flag(time_reversal, "the option timeReversal")? {
-        None => false,
-        Some(false) => true,
-        Some(true) => {
-            return Err(Refusal::Range(format!(
-                "{OPERATION}: the identity does not reverse time: pass timeReversal false for the \
-                 identity of a magnetic group, or none"
-            ))
-            .into());
-        }
-    };
+    let affine = flag(affine, "the option affine", OPERATION)?.unwrap_or(false);
+    let magnetic = flag(magnetic, "the option magnetic", OPERATION)?.unwrap_or(false);
     Ok(by_kind!(n, (magnetic, affine), identity(OPERATION))?)
 }
 
@@ -398,9 +371,8 @@ fn read_as<const N: usize, T: Reversal, W: Translation<N>>(
     }
 }
 
-/// The refusal of a text that is no operation: the crate's error of reading it in the dimension
-/// of its coordinates (their number before the moment, 1 to 3) and the kind of its time reversal
-/// (with a moment or a last entry beyond the coordinates).
+/// The refusal of a text that is no operation of the kind: the crate's error of reading it as
+/// `SymOp<N, T, W>`, `N` the dimension of its coordinates ([`coordinates_of`]).
 fn unread<const N: usize, T: Reversal, W: Translation<N>>(
     text: &str,
     operation: &'static str,
@@ -411,47 +383,97 @@ fn unread<const N: usize, T: Reversal, W: Translation<N>>(
     }
 }
 
-/// `SymOp.parse(text, { translation })`: the parts of the operation the crate reads, of the
-/// dimension and the kind of time reversal the text gives (the first of the dimensions 1, 2 and
-/// 3, without and with time reversal, in which the crate reads it), affine with `translation`.
+/// The spellings of a last entry +1 or −1, without white space, that the crate reads as a time
+/// reversal (`docs/conventions.md`, "Text form of operations").
+const REVERSALS: [&str; 5] = ["+1", "-1", "\u{2212}1", "\u{2010}1", "\u{2011}1"];
+
+/// The dimension in which the crate is asked for its refusal of a text that it reads in none:
+/// the number of the entries separated by commas before a `[`, but for a last entry ±1 without a
+/// moment, which the crate reads as a time reversal in either kind (an operation without time
+/// reversal is refused for it); three where that number is not 1, 2 or 3. It decides only the
+/// dimension of the error, nothing that the crate reads (decision 4).
+fn coordinates_of(text: &str) -> usize {
+    let (coordinates, moment) = match text.split_once('[') {
+        Some((coordinates, _)) => (coordinates, true),
+        None => (text, false),
+    };
+    let entries: Vec<String> = coordinates
+        .split(',')
+        .map(|entry| entry.chars().filter(|c| !c.is_whitespace()).collect())
+        .collect();
+    let reversal = !moment
+        && entries.len() > 1
+        && entries
+            .last()
+            .is_some_and(|last| REVERSALS.contains(&last.as_str()));
+    match entries.len() - usize::from(reversal) {
+        n @ 1..=3 => n,
+        _ => 3,
+    }
+}
+
+/// `SymOp.parse(text, { affine, magnetic })`: the parts of the operation the crate reads as
+/// the type the options state (`GUIDE.md` §5, "Kinds of a generic type"), affine with
+/// `affine`, of a magnetic group with `magnetic`, of the dimension the text gives: the first
+/// of the dimensions 1, 2 and 3 in which the crate reads it as that type.
 ///
 /// # Errors
 ///
 /// A `TypeError` for a text that is no string or an option that is no boolean; the crate's
-/// refusal of the text, read in the dimension of its coordinates.
+/// refusal of the text as the type of the options, in the dimension of its coordinates, with the
+/// options under which the crate reads it where it reads it as an operation of another kind.
 #[wasm_bindgen]
 pub fn sym_op_parse(
     #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "boolean | undefined")] translation: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "boolean | undefined")] affine: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "boolean | undefined")] magnetic: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SymOp.parse";
     let input = text(input, "the text", OPERATION)?;
-    let affine = if translation.is_undefined() {
-        false
-    } else {
-        translation.as_bool().ok_or_else(|| {
-            Refusal::Type(format!(
-                "{OPERATION}: the option translation must be a boolean, not {}",
-                type_of(translation)
-            ))
-        })?
-    };
+    let affine = flag(affine, "the option affine", OPERATION)?.unwrap_or(false);
+    let magnetic = flag(magnetic, "the option magnetic", OPERATION)?.unwrap_or(false);
     for n in 1..=3 {
-        for magnetic in [false, true] {
-            if let Some(op) = by_kind!(n, (magnetic, affine), read_as(&input, OPERATION))? {
-                return Ok(op);
-            }
+        if let Some(op) = by_kind!(n, (magnetic, affine), read_as(&input, OPERATION))? {
+            return Ok(op);
         }
     }
-    // No dimension and kind reads it: the crate's refusal in those of its coordinates.
-    let coordinates = input.split('[').next().unwrap_or_default();
-    let entries = coordinates.split(',').count();
-    let (n, magnetic) = match entries {
-        1..=3 => (entries, input.contains('[')),
-        4 => (3, true),
-        _ => (3, false),
-    };
-    Ok(by_kind!(n, (magnetic, affine), unread(&input, OPERATION))?)
+    let n = coordinates_of(&input);
+    Ok(by_kind!(n, (magnetic, affine), unread(&input, OPERATION))
+        .map_err(|refusal| refusal.remedied(|| kind_remedy(&input, magnetic, affine)))?)
+}
+
+/// Whether the crate reads `text` as `SymOp<N, T, W>`.
+fn reads<const N: usize, T: Reversal, W: Translation<N>>(text: &str) -> bool {
+    parsed::<N, T, W>(text).is_ok()
+}
+
+/// The sentence on the options of a text that the crate refuses as an operation of the kind
+/// `(magnetic, affine)` and reads, in a dimension of 1, 2 or 3, as one of another kind: the first
+/// of the other time reversal, the translation part where the kind has none, and both, with the
+/// options that state it. `None` where the crate reads it in no other kind.
+fn kind_remedy(text: &str, magnetic: bool, affine: bool) -> Option<String> {
+    let mut kinds = vec![(!magnetic, affine)];
+    if !affine {
+        kinds.extend([(magnetic, true), (!magnetic, true)]);
+    }
+    let (m, a) = kinds
+        .into_iter()
+        .find(|&(m, a)| (1..=3).any(|n| by_kind!(n, (m, a), reads(text))))?;
+    let options: Vec<String> = [("affine", a, affine), ("magnetic", m, magnetic)]
+        .into_iter()
+        .filter(|&(_, read, stated)| read != stated)
+        .map(|(name, read, _)| format!("{name}: {read}"))
+        .collect();
+    let kind = format!(
+        "as {} operation {}",
+        if a { "an affine" } else { "a point" },
+        if m {
+            "of a magnetic group"
+        } else {
+            "without time reversal"
+        }
+    );
+    Some(remedy(&kind, &format!("{{ {} }}", options.join(", "))))
 }
 
 /// `toString()`: the crate's text of the operation.
@@ -740,4 +762,33 @@ pub(crate) fn given_list(
         .enumerate()
         .map(|(i, op)| Given::read(op, &format!("operation {i} of {name}"), operation))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::str::FromStr;
+
+    use symcrys::{Magnetic, SymOp};
+
+    use super::coordinates_of;
+
+    /// The spellings of a last entry ±1 that `coordinates_of` counts as a time reversal are those
+    /// the crate reads so: over every character `c`, the crate reads `x,c1` as an operation of a
+    /// magnetic group of one dimension exactly where `coordinates_of` counts one coordinate.
+    #[test]
+    fn a_last_entry_is_a_time_reversal_where_the_crate_reads_it_so() {
+        for c in (0..=u32::from(char::MAX)).filter_map(char::from_u32) {
+            let text = format!("x,{c}1");
+            let read = SymOp::<1, Magnetic, ()>::from_str(&text).is_ok();
+            assert_eq!(read, coordinates_of(&text) == 1, "{text:?}");
+        }
+        assert_eq!(coordinates_of("x,\u{2010}1"), 1);
+        assert_eq!(coordinates_of("x,\u{2011}1"), 1);
+        assert_eq!(coordinates_of("x , - 1"), 1);
+        assert_eq!(coordinates_of("x,y,z,-1"), 3);
+        assert_eq!(coordinates_of("x,y [u,v]"), 2);
+        // A lone ±1 is a coordinate, not a time reversal after one.
+        assert_eq!(coordinates_of("-1"), 1);
+        assert_eq!(coordinates_of("+1"), 1);
+    }
 }

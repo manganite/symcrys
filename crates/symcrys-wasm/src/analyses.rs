@@ -19,9 +19,10 @@ use symcrys::{
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::arrays::{Item, array, dimension, integers, integers_result, rows};
+use crate::arrays::{Item, array, dimension, dimensions_reading, integers, integers_result, rows};
 use crate::boundary::{
-    Refusal, count_result, index_of, integer, number, serde_reason, text, type_of,
+    Refusal, count_result, index_of, integer, number, remedy_of_argument, serde_reason, text,
+    type_of,
 };
 use crate::change::ChangeParts;
 use crate::flat::{Encode, Flat, encode_fields};
@@ -195,7 +196,8 @@ fn description_read<const N: usize>(
 ///
 /// # Errors
 ///
-/// The refusals of the boundary and of the crate's `FromStr`.
+/// The refusals of the boundary and of the crate's `FromStr`, with the dimensions in which the
+/// crate reads the text where it reads it in others.
 #[wasm_bindgen]
 pub fn operation_description_parse(
     #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
@@ -209,7 +211,15 @@ pub fn operation_description_parse(
         "the dimension",
         OPERATION,
         description_read(&input, OPERATION)
-    )?)
+    )
+    .map_err(|refusal| {
+        refusal.remedied(|| {
+            remedy_of_argument(
+                "the dimension",
+                &dimensions_reading!(n, OperationDescription, &input),
+            )
+        })
+    })?)
 }
 
 /// `OperationDescription.fromJSON(json)`.

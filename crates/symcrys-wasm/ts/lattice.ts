@@ -329,7 +329,7 @@ export class Lattice {
    */
   operationsInBravaisGroup(
     operations: readonly PointOp[] | readonly PointOp<boolean>[],
-    options?: { readonly tolerance?: number },
+    options?: { readonly tolerance?: number | undefined },
   ): readonly number[] {
     const operation = 'Lattice.operationsInBravaisGroup';
     if (!Array.isArray(operations)) {
@@ -338,7 +338,7 @@ export class Lattice {
     const parts = (operations as readonly unknown[]).map((op, i) =>
       partsOf(instance(op, SymOp, `operation ${i}`, operation)),
     );
-    const { tolerance } = optionsOf(options, operation);
+    const { tolerance } = optionsOf(options, operation, ['tolerance']);
     return numbersOf(
       call(() => native.lattice_operations_in_bravais_group(this.#basis, parts, tolerance)),
     );

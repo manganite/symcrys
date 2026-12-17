@@ -12,10 +12,10 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::arrays::{
-    array, by_dimension, entries_in, integers, integers_result, rationals, rationals_result, rows,
-    square, vector,
+    array, by_dimension, dimensions_reading, entries_in, integers, integers_result, rationals,
+    rationals_result, rows, square, vector,
 };
-use crate::boundary::{Refusal, index_of, integer, number, order, text};
+use crate::boundary::{Refusal, index_of, integer, number, order, remedy_of_argument, text};
 use crate::conversion::Parts;
 use crate::flat::{Encode, Flat, encode_fields};
 
@@ -179,7 +179,8 @@ macro_rules! indices_functions {
         ///
         /// # Errors
         ///
-        /// The refusals of the boundary and of the crate's `FromStr`.
+        /// The refusals of the boundary and of the crate's `FromStr`, with the dimensions in
+        /// which the crate reads the text where it reads it in others.
         #[wasm_bindgen]
         pub fn $parse(
             #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
@@ -188,7 +189,17 @@ macro_rules! indices_functions {
             const OPERATION: &str = concat!($class, ".parse");
             let input = text(input, "the text", OPERATION)?;
             let n = dimension_given(dimension, OPERATION)?;
-            Ok(by_dimension!(n, "the dimension", OPERATION, parsed<$t>(&input, OPERATION))?)
+            Ok(
+                by_dimension!(n, "the dimension", OPERATION, parsed<$t>(&input, OPERATION))
+                    .map_err(|refusal| {
+                        refusal.remedied(|| {
+                            remedy_of_argument(
+                                "the dimension",
+                                &dimensions_reading!(n, $t, &input),
+                            )
+                        })
+                    })?,
+            )
         }
 
         #[doc = concat!("`toString()` of `", $class, "`: the crate's text.")]
@@ -773,7 +784,8 @@ fn symbolic_given(
 ///
 /// # Errors
 ///
-/// The refusals of the boundary and of the crate's `FromStr`.
+/// The refusals of the boundary and of the crate's `FromStr`, with the dimensions in which the
+/// crate reads the text where it reads it in others.
 #[wasm_bindgen]
 pub fn symbolic_indices_parse(
     #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
@@ -786,7 +798,15 @@ pub fn symbolic_indices_parse(
         "the dimension",
         OPERATION,
         symbolic_made(&input, OPERATION)
-    )?)
+    )
+    .map_err(|refusal| {
+        refusal.remedied(|| {
+            remedy_of_argument(
+                "the dimension",
+                &dimensions_reading!(n, SymbolicIndices, &input),
+            )
+        })
+    })?)
 }
 
 /// `SymbolicIndices.fromJSON(json)`: the symbolic indices of the fields of the JSON form.

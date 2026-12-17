@@ -1,0 +1,9 @@
+// The usage files again, as a caller whose types read `exactOptionalPropertyTypes` imports the
+// declarations: an option is declared `?: T | undefined`, so that such a caller may write it
+// `undefined`.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "exactOptionalPropertyTypes": true
+  }
+}

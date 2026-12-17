@@ -1,11 +1,36 @@
 // The errors of the package (`crates/MAPPING.md`, "Errors", rule X): the class `SymcrysError`, a
 // `RangeError` with the crate's variant as `kind` and its fields as frozen `data`, the message of
-// the crate with the operation named as the caller called it; and the text forms of the defects,
-// with the texts of the crate's tests of `Error`.
+// the crate with the operation named as the caller called it, followed by the package's sentence
+// on a remedy in its own API; the refusal of an option of no name a function takes; and the text
+// forms of the defects, with the texts of the crate's tests of `Error`.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ConventionalDefect, GroupDefect, Rational, SymcrysError, ToleranceDefect } from 'symcrys';
+import {
+  AffineGroup,
+  AffineIdentified,
+  CartesianIdentified,
+  Identified,
+  PlanePointGroup,
+  CartesianGroup,
+  CartesianOp,
+  ConventionalDefect,
+  CoordinateChange,
+  CrystalClass,
+  GroupDefect,
+  Hkl,
+  Lattice,
+  LineGroup,
+  OperationDescription,
+  OrthogonalMatrix,
+  Rational,
+  Setting,
+  SymbolicIndices,
+  SymcrysError,
+  SymOp,
+  ToleranceDefect,
+  Uvw,
+} from 'symcrys';
 
 /** The error that `f` throws. */
 function caught(f) {
@@ -141,4 +166,111 @@ test('a value that is no defect is refused', () => {
   assert.equal(overflow.kind, 'Overflow');
   assert.equal(overflow.data.operation, 'ConventionalDefect.format');
   assert.ok(caught(() => ToleranceDefect.format({ kind: 'FarFrom', index: -2, deviation: 0 })) instanceof RangeError);
+});
+
+test('a refusal of the crate whose remedy lies in an option or an argument of the package ends with the sentence on it', () => {
+  // crates/MAPPING.md, rule X: the crate's text unchanged, then `; the crate reads it …: pass …`,
+  // only where the package has asked the crate that it reads the input so; kind and data the
+  // crate's.
+  const cases = [
+    [() => SymOp.parse('-x,y [u,-v]'), 'the crate reads it as a point operation of a magnetic group: pass { magnetic: true }'],
+    [() => SymOp.parse('-x,y,-z,-1'), 'the crate reads it as a point operation of a magnetic group: pass { magnetic: true }'],
+    [() => SymOp.parse('-x,y', { magnetic: true }), 'the crate reads it as a point operation without time reversal: pass { magnetic: false }'],
+    [() => SymOp.parse('-x+1/2,y'), 'the crate reads it as an affine operation without time reversal: pass { affine: true }'],
+    [() => SymOp.parse('-x+1/2,y,-1'), 'the crate reads it as an affine operation of a magnetic group: pass { affine: true, magnetic: true }'],
+    [() => SymOp.parse('-x+1/2,y [u,-v]', { magnetic: true }), 'the crate reads it as an affine operation of a magnetic group: pass { affine: true }'],
+    [() => SymOp.parse('-x+1/2,y', { affine: true, magnetic: true }), 'the crate reads it as an affine operation without time reversal: pass { magnetic: false }'],
+    [() => Hkl.parse('(1-10)', 2), 'the crate reads it in the dimension 3: pass 3 as the dimension'],
+    [() => Hkl.parse('(12)', 3), 'the crate reads it in the dimension 1 or 2: pass one of them as the dimension'],
+    [() => Uvw.parse('[1,0]', 3), 'the crate reads it in the dimension 2: pass 2 as the dimension'],
+    [() => SymbolicIndices.parse('h,k,l', 2), 'the crate reads it in the dimension 3: pass 3 as the dimension'],
+    [() => OperationDescription.parse('3+_111', 2), 'the crate reads it in the dimension 3: pass 3 as the dimension'],
+    [() => Setting.parse(CrystalClass, 'p2mm'), 'the crate reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family'],
+    [() => Setting.parse(LineGroup, 'm'), 'the crate reads it in the family CrystalClass, PlanePointGroup or LinePointGroup: pass one of them as the family'],
+    // The readers of the JSON form of a setting and of an identified group take the family as
+    // `Setting.parse` does: the key or the setting read in another family.
+    [() => Setting.fromJSON(CrystalClass, 'p2mm'), 'the crate reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family'],
+    [() => Identified.fromJSON(CrystalClass, { key: 'p2mm' }), 'the crate reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family'],
+    [() => AffineIdentified.fromJSON(LineGroup, { key: 'p2mm' }), 'the crate reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family'],
+    [() => CartesianIdentified.fromJSON(PlanePointGroup, { key: 'm-3m' }), 'the crate reads it in the family CrystalClass: pass CrystalClass as the family'],
+    // A hint states how the crate reads the input, also against an option the caller gave.
+    [() => SymOp.parse('x,y,z', { magnetic: true }), 'the crate reads it as a point operation without time reversal: pass { magnetic: false }'],
+  ];
+  for (const [f, sentence] of cases) {
+    const e = caught(f);
+    assert.ok(e instanceof SymcrysError, String(e));
+    assert.equal(e.kind, 'Parse', e.message);
+    // The crate's text of the variant, written of its data, then the sentence.
+    assert.equal(e.message, `${JSON.stringify(e.data.input)} is not ${e.data.expected}; ${sentence}`);
+  }
+  // No sentence where the crate reads the input in no other kind, dimension or family.
+  for (const f of [
+    () => SymOp.parse('-x,y,q'),
+    () => SymOp.parse('2x,y [u,v]', { magnetic: true }),
+    () => Hkl.parse('(1q)', 2),
+    () => Setting.parse(CrystalClass, 'q'),
+    () => Identified.fromJSON(CrystalClass, { key: 'q' }),
+    // A key read by its own class has no family argument: its class is the family.
+    () => CrystalClass.fromJSON('p2mm'),
+  ]) {
+    const e = caught(f);
+    assert.ok(e instanceof SymcrysError, String(e));
+    assert.ok(!e.message.includes('; the crate reads it'), e.message);
+  }
+});
+
+test('an option of a name the function does not take is refused, with the options it takes', () => {
+  const m = CrystalClass.of('m').defaultSetting();
+  const cartesian = new CartesianGroup([new CartesianOp([[-1]])]);
+  const affine = new AffineGroup([SymOp.identity(1, { affine: true })]);
+  const cases = [
+    [() => SymOp.parse('x', { magnetc: true }), 'SymOp.parse', 'magnetc', 'affine, magnetic'],
+    [() => SymOp.identity(1, { timeReversal: false }), 'SymOp.identity', 'timeReversal', 'affine, magnetic'],
+    // The translation is a value of the constructor; the kind is stated by `affine`.
+    [() => SymOp.parse('x+1/2', { translation: true }), 'SymOp.parse', 'translation', 'affine, magnetic'],
+    [() => new SymOp([[1]], undefined, { magnetic: true }), 'SymOp', 'magnetic', 'timeReversal'],
+    [() => new CartesianOp([[1]], { magnetic: true }), 'CartesianOp', 'magnetic', 'timeReversal'],
+    [() => new CartesianOp([[1]]).describe({ tol: 1 }), 'CartesianOp.describe', 'tol', 'tolerance'],
+    [() => new OrthogonalMatrix([[1]], { tol: 1 }), 'OrthogonalMatrix', 'tol', 'tolerance'],
+    [() => new CartesianGroup([new CartesianOp([[1]])], { tol: 1 }), 'CartesianGroup', 'tol', 'tolerance'],
+    [() => cartesian.siteSymmetry([1], { tol: 1 }), 'CartesianGroup.siteSymmetry', 'tol', 'tolerance'],
+    [() => cartesian.orbit([1], { tol: 1 }), 'CartesianGroup.orbit', 'tol', 'tolerance'],
+    [() => CoordinateChange.read([[1]], [0], { tol: 1 }), 'CoordinateChange.read', 'tol', 'tolerance'],
+    [() => new Lattice([[1]]).operationsInBravaisGroup([SymOp.identity(1)], { tol: 1 }), 'Lattice.operationsInBravaisGroup', 'tol', 'tolerance'],
+    [() => affine.siteSymmetry([0.5], { tol: 1 }), 'AffineGroup.siteSymmetry', 'tol', 'tolerance'],
+    [() => affine.orbit([0.5], { tol: 1 }), 'AffineGroup.orbit', 'tol', 'tolerance'],
+    [() => m.siteSymmetry([0.5, 0, 0], { tol: 1 }), 'Setting.siteSymmetry', 'tol', 'tolerance'],
+    [() => m.orbit([0.5, 0, 0], { tol: 1 }), 'Setting.orbit', 'tol', 'tolerance'],
+    [() => m.wyckoffPosition([0.5, 0, 0], { tol: 1 }), 'Setting.wyckoffPosition', 'tol', 'tolerance'],
+    [() => m.wyckoffDistances([0.5, 0, 0], { metric: 1 }), 'Setting.wyckoffDistances', 'metric', 'basis, tolerance'],
+  ];
+  for (const [f, operation, name, names] of cases) {
+    const e = caught(f);
+    assert.equal(e.constructor, TypeError, String(e));
+    assert.equal(e.message, `${operation}: the options have no option ${name}: the options are ${names}`);
+  }
+  // An option named, given as undefined, is the default.
+  assert.equal(String(SymOp.parse('-x', { affine: undefined, magnetic: undefined })), '-x');
+  // The options are a plain object of their own properties: no Map, no instance of a class, no
+  // object that would give its options through its prototype; an object without a prototype is
+  // plain.
+  const orbit = (options) => m.orbit([0.5, 0, 0], options);
+  class Options {
+    constructor() {
+      this.tolerance = -1;
+    }
+  }
+  for (const [options, what] of [
+    [new Map([['tolerance', -1]]), 'a Map'],
+    [new Options(), 'a Options'],
+    [Object.create({ tolerance: -1 }), 'an object with a prototype of its own'],
+  ]) {
+    const e = caught(() => orbit(options));
+    assert.equal(e.constructor, TypeError, String(e));
+    assert.equal(e.message, `Setting.orbit: the options must be a plain object of their own properties, not ${what}`);
+  }
+  const bare = Object.create(null);
+  bare.tolerance = 1e-6;
+  assert.equal(orbit(bare).length, orbit({ tolerance: 1e-6 }).length);
+  assert.equal(caught(() => orbit(Object.assign(Object.create(null), { tolerance: -1 }))).kind, 'InvalidTolerance');
 });

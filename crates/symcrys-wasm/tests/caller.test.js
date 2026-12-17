@@ -487,9 +487,9 @@ test('a group in another origin or basis is identified with its change', () => {
 test('the refusals of a group with translations name the operation called', () => {
   const zero = Rational.ZERO;
   throwsError(() => new AffineGroup([]), RangeError, 'AffineGroup');
-  throwsError(() => new AffineGroup([SymOp.identity(1, { translation: true }), SymOp.identity(2, { translation: true })]), RangeError, 'AffineGroup');
+  throwsError(() => new AffineGroup([SymOp.identity(1, { affine: true }), SymOp.identity(2, { affine: true })]), RangeError, 'AffineGroup');
   throwsError(() => new AffineGroup([SymOp.identity(2)]), TypeError, 'AffineGroup');
-  throwsError(() => new AffineGroup([SymOp.identity(2, { translation: true, timeReversal: false })]), TypeError, 'AffineGroup');
+  throwsError(() => new AffineGroup([SymOp.identity(2, { affine: true, magnetic: true })]), TypeError, 'AffineGroup');
   throwsError(() => new AffineGroup([new CartesianOp([[1]])]), TypeError, 'AffineGroup');
   throwsError(() => new AffineGroup('p2'), TypeError, 'AffineGroup');
   // A shear generates an infinite group, a translation of a large denominator too many.
@@ -517,7 +517,7 @@ test('the JSON forms of a group with translations and its identification read ba
   const back = AffineGroup.fromJSON(json);
   assert.ok(back.equals(group));
   assert.equal(back.equals(new AffineGroup(PlaneGroup.of('c2mm').defaultSetting().operations())), false);
-  assert.equal(new AffineGroup([SymOp.identity(1, { translation: true })]).equals(new AffineGroup([SymOp.identity(2, { translation: true })])), false);
+  assert.equal(new AffineGroup([SymOp.identity(1, { affine: true })]).equals(new AffineGroup([SymOp.identity(2, { affine: true })])), false);
   const found = group.spaceGroup();
   const identified = JSON.parse(JSON.stringify(found));
   assert.ok(AffineIdentified.fromJSON(PlaneGroup, identified).equals(found));
