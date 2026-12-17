@@ -324,8 +324,8 @@ fn identity<const N: usize, T: Reversal, W: Translation<N>>(
     Flat::of(&SymOp::<N, T, W>::identity(), operation)
 }
 
-/// `SymOp.identity(dimension, { translation, magnetic })`: the identity of the type the options
-/// state (`GUIDE.md` §5, "Kinds of a generic type"), affine with `translation`, of a magnetic group
+/// `SymOp.identity(dimension, { affine, magnetic })`: the identity of the type the options
+/// state (`GUIDE.md` §5, "Kinds of a generic type"), affine with `affine`, of a magnetic group
 /// with `magnetic`, where it does not reverse time.
 ///
 /// # Errors
@@ -335,7 +335,7 @@ fn identity<const N: usize, T: Reversal, W: Translation<N>>(
 #[wasm_bindgen]
 pub fn sym_op_identity(
     #[wasm_bindgen(unchecked_param_type = "number")] n: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "boolean | undefined")] translation: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "boolean | undefined")] affine: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "boolean | undefined")] magnetic: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SymOp.identity";
@@ -347,7 +347,7 @@ pub fn sym_op_identity(
         )?,
         OPERATION,
     )?;
-    let affine = flag(translation, "the option translation", OPERATION)?.unwrap_or(false);
+    let affine = flag(affine, "the option affine", OPERATION)?.unwrap_or(false);
     let magnetic = flag(magnetic, "the option magnetic", OPERATION)?.unwrap_or(false);
     Ok(by_kind!(n, (magnetic, affine), identity(OPERATION))?)
 }
@@ -412,9 +412,9 @@ fn coordinates_of(text: &str) -> usize {
     }
 }
 
-/// `SymOp.parse(text, { translation, magnetic })`: the parts of the operation the crate reads as
+/// `SymOp.parse(text, { affine, magnetic })`: the parts of the operation the crate reads as
 /// the type the options state (`GUIDE.md` §5, "Kinds of a generic type"), affine with
-/// `translation`, of a magnetic group with `magnetic`, of the dimension the text gives: the first
+/// `affine`, of a magnetic group with `magnetic`, of the dimension the text gives: the first
 /// of the dimensions 1, 2 and 3 in which the crate reads it as that type.
 ///
 /// # Errors
@@ -425,12 +425,12 @@ fn coordinates_of(text: &str) -> usize {
 #[wasm_bindgen]
 pub fn sym_op_parse(
     #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "boolean | undefined")] translation: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "boolean | undefined")] affine: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "boolean | undefined")] magnetic: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SymOp.parse";
     let input = text(input, "the text", OPERATION)?;
-    let affine = flag(translation, "the option translation", OPERATION)?.unwrap_or(false);
+    let affine = flag(affine, "the option affine", OPERATION)?.unwrap_or(false);
     let magnetic = flag(magnetic, "the option magnetic", OPERATION)?.unwrap_or(false);
     for n in 1..=3 {
         if let Some(op) = by_kind!(n, (magnetic, affine), read_as(&input, OPERATION))? {
@@ -459,7 +459,7 @@ fn kind_remedy(text: &str, magnetic: bool, affine: bool) -> Option<String> {
     let (m, a) = kinds
         .into_iter()
         .find(|&(m, a)| (1..=3).any(|n| by_kind!(n, (m, a), reads(text))))?;
-    let options: Vec<String> = [("translation", a, affine), ("magnetic", m, magnetic)]
+    let options: Vec<String> = [("affine", a, affine), ("magnetic", m, magnetic)]
         .into_iter()
         .filter(|&(_, read, stated)| read != stated)
         .map(|(name, read, _)| format!("{name}: {read}"))

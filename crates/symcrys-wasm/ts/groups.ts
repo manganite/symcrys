@@ -84,7 +84,7 @@ export class AffineGroup {
    * of the list that are new, then products in the order they are found. The operations are
    * affine, of one dimension, without time reversal. The list gives the dimension, so that an
    * empty list is refused: the group 1, whose generators are none (p1, `generators()` of its
-   * setting), is made of the identity, `SymOp.identity(n, { translation: true })`, or of the
+   * setting), is made of the identity, `SymOp.identity(n, { affine: true })`, or of the
    * operations of its setting, `operations()`.
    *
    * @throws TypeError where the operations are no array of affine `SymOp`s without time
@@ -106,7 +106,7 @@ export class AffineGroup {
    *
    * // p1 has no generators: its group is made of the identity.
    * PlaneGroup.of('p1').defaultSetting().generators().length; // => 0
-   * new AffineGroup([SymOp.identity(2, { translation: true })]).spaceGroup().key().toString(); // => 'p1'
+   * new AffineGroup([SymOp.identity(2, { affine: true })]).spaceGroup().key().toString(); // => 'p1'
    * ```
    */
   constructor(operations: readonly AffineOp[]);
@@ -359,7 +359,7 @@ export class AffineGroup {
    *
    * const op = new SymOp([[-1]], [Rational.ZERO]);
    * new AffineGroup([op]).equals(new AffineGroup([op])); // => true
-   * new AffineGroup([op]).equals(new AffineGroup([SymOp.identity(1, { translation: true }), op])); // => false
+   * new AffineGroup([op]).equals(new AffineGroup([SymOp.identity(1, { affine: true }), op])); // => false
    * ```
    */
   equals(other: AffineGroup): boolean {

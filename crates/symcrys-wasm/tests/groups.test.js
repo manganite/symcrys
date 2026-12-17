@@ -203,7 +203,7 @@ test('the glide vectors and the line directions are those of the operations', ()
   assert.deepEqual(d.inversionPoint.map(String), ['0', '0', '1/4']);
   assert.equal(String(d.location), '0,0,z');
   // A screw rotation 2₁ along c: its intrinsic translation (ITA 2016 § 1.2.2.4).
-  const screw = SymOp.parse('-x,-y,z+1/2', { translation: true });
+  const screw = SymOp.parse('-x,-y,z+1/2', { affine: true });
   const s = new SymOp(screw.linearPart(), screw.translationPart()).describe();
   assert.equal(s.kind, 'ScrewRotation');
   assert.deepEqual(s.intrinsicTranslation.map(String), ['0', '0', '1/2']);
@@ -261,7 +261,7 @@ test('a JSON form of parts the crate never gives together is refused', () => {
 test('describe is asked of an affine operation without time reversal', () => {
   throwsError(() => SymOp.parse('-x,y').describe(), TypeError, 'SymOp.describe: is asked of an affine operation without time reversal; this one is a point operation');
   throwsError(
-    () => SymOp.parse('-x,y [u,-v]', { translation: true, magnetic: true }).describe(),
+    () => SymOp.parse('-x,y [u,-v]', { affine: true, magnetic: true }).describe(),
     TypeError,
     'SymOp.describe: is asked of an affine operation without time reversal; this one has a time reversal',
   );

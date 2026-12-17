@@ -21,8 +21,8 @@ import {
 } from 'symcrys';
 
 const absent = undefined;
-SymOp.parse('x', { translation: absent, magnetic: absent });
-SymOp.identity(1, { translation: absent, magnetic: absent });
+SymOp.parse('x', { affine: absent, magnetic: absent });
+SymOp.identity(1, { affine: absent, magnetic: absent });
 new SymOp([[1]], absent, { timeReversal: absent });
 new CartesianOp([[1]], { timeReversal: absent });
 new CartesianOp([[1]]).describe({ tolerance: absent });
@@ -32,7 +32,7 @@ cartesian.siteSymmetry([1, 0], { tolerance: absent });
 cartesian.orbit([1, 0], { tolerance: absent });
 CoordinateChange.read([[1]], [0], { tolerance: absent });
 new Lattice([[1, 0], [0, 1]]).operationsInBravaisGroup([SymOp.identity(2)], { tolerance: absent });
-const affine = new AffineGroup([SymOp.identity(1, { translation: true })]);
+const affine = new AffineGroup([SymOp.identity(1, { affine: true })]);
 affine.siteSymmetry([0.5], { tolerance: absent });
 affine.orbit([0.5], { tolerance: absent });
 const m = CrystalClass.of('m');

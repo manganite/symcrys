@@ -82,7 +82,7 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     text.
   - Operations: `SymOp` of one, two and three dimensions, point and affine, with and without time
     reversal, written and read as ITA writes a general position, of the kind that the options
-    `translation` and `magnetic` of `SymOp.parse` and `SymOp.identity` state (absent, a point
+    `affine` and `magnetic` of `SymOp.parse` and `SymOp.identity` state (absent, a point
     operation without time reversal; a text of another kind is refused), with their products,
     inverses and images of points, directions and faces, and their change of coordinates; the
     descriptions of the operations of a setting as the data of their Seitz symbols

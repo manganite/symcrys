@@ -467,7 +467,7 @@ say how the API is carried over.
 - **Kinds of a generic type.** What the crate decides by the type of an argument, a binding decides
   by the type of the argument at run time (`Rational` or a number, `Uvw` or `Hkl`). What a caller
   of the crate states as the type of a result (with or without a translation, with or without
-  time reversal) is an option named for the concept (`translation`, `magnetic`), the same in every
+  time reversal) is an option named for the concept (`affine`, `magnetic`), the same in every
   function that makes such a value and typed by overloads; absent, it is the plain kind, without a
   translation and without time reversal. The kind is never inferred from the input: input of
   another kind is refused with the crate's error. What has no plain kind (the family of a key, the

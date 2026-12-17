@@ -337,7 +337,9 @@ to them.
   reads the input with another value of it and, where it does, writes after the crate's text,
   which it does not change, `; the crate reads it <as what>: pass <what>`, the values written as
   the caller writes them in its language (`; the crate reads it as a point operation of a
-  magnetic group: pass { magnetic: true }`, Python `pass magnetic=True`; `; the crate reads it in
+  magnetic group: pass { magnetic: true }`, Python `pass magnetic=True`; `; the crate reads it as
+  an affine operation without time reversal: pass { affine: true }`, Python `pass affine=True`;
+  `; the crate reads it in
   the dimension 1 or 2: pass one of them as the dimension`); kind and data stay the crate's. One
   function of each binding appends the sentence, and every such sentence passes through it. In
   Python `OverflowError` is no name of
@@ -470,10 +472,10 @@ to them.
 
 | Rust | Python | TypeScript | Note |
 | --- | --- | --- | --- |
-| `SymOp` | `class SymOp(Generic[T, W])` | `class SymOp<T, W>` | One generic type (rule G): `T` the time reversal, `None` (`undefined`) or `bool`; `W` the translation part, `None` (`undefined`) for a point operation or `FractionArray` (`Rational[]`) (decision 4). A value class. Text form (`x,-y,z+1/2`; with the moment of an operation of a magnetic group, `-x,y,-z [u,-v,w]`): `str(op)` and the static `SymOp.parse(text: str, *, translation: bool = False, magnetic: bool = False) -> SymOp`, not the constructor, whose `translation` is the translation part itself; TypeScript `toString()` and `SymOp.parse(text: string, options?: { translation?: boolean; magnetic?: boolean }): SymOp`. The text gives `N`, the options the kind, as in `SymOp.identity`: `translation` an array as `W`, `magnetic` `T` = `bool`, absent `None` (`undefined`); a text of another kind is refused (decision 4). Traits: Display, FromStr, Eq, Hash, Default. |
+| `SymOp` | `class SymOp(Generic[T, W])` | `class SymOp<T, W>` | One generic type (rule G): `T` the time reversal, `None` (`undefined`) or `bool`; `W` the translation part, `None` (`undefined`) for a point operation or `FractionArray` (`Rational[]`) (decision 4). A value class. Text form (`x,-y,z+1/2`; with the moment of an operation of a magnetic group, `-x,y,-z [u,-v,w]`): `str(op)` and the static `SymOp.parse(text: str, *, affine: bool = False, magnetic: bool = False) -> SymOp`, not the constructor, whose `translation` is the translation part itself; TypeScript `toString()` and `SymOp.parse(text: string, options?: { affine?: boolean; magnetic?: boolean }): SymOp`. The text gives `N`, the options the kind, as in `SymOp.identity`: `affine` an array as `W`, `magnetic` `T` = `bool`, absent `None` (`undefined`); a text of another kind is refused (decision 4). Traits: Display, FromStr, Eq, Hash, Default. |
 | `SymOp::describe` | `describe(self: AffineOp) -> AffineOperationDescription` | `describe(this: AffineOp): AffineOperationDescription` | Of an `AffineOp` without time reversal (the impl block `SymOp<N, NonMagnetic, Vector<Rational, N>>`). |
 | `SymOp::new` | `SymOp(linear: IntArrayLike, translation: FractionArrayLike \| None = None, *, time_reversal: bool \| None = None)` | `new SymOp(linear: number[][], translation?: Rational[], options?: { timeReversal?: boolean })` | `translation` absent: a point operation; `time_reversal` absent: `NonMagnetic`, present: `Magnetic` (decision 4). |
-| `SymOp::identity` | `static identity(dimension: int, *, translation: bool = False, magnetic: bool = False) -> SymOp` | `static identity(dimension: number, options?: { translation?: boolean; magnetic?: boolean }): SymOp` | `dimension`: N is not given by input (decision 2). `translation` gives the affine identity, `magnetic` that of a magnetic group, which does not reverse time, as the crate's `identity()` of each type; overloads type the result (`PointOp`, `AffineOp`, `PointOp[bool]`, …; decision 4). |
+| `SymOp::identity` | `static identity(dimension: int, *, affine: bool = False, magnetic: bool = False) -> SymOp` | `static identity(dimension: number, options?: { affine?: boolean; magnetic?: boolean }): SymOp` | `dimension`: N is not given by input (decision 2). `affine` gives the affine identity, `magnetic` that of a magnetic group, which does not reverse time, as the crate's `identity()` of each type; overloads type the result (`PointOp`, `AffineOp`, `PointOp[bool]`, …; decision 4). |
 | `SymOp::linear_part` | `linear_part() -> IntArray` | `linearPart(): number[][]` |  |
 | `SymOp::translation_part` | `translation_part() -> W` | `translationPart(): W` |  |
 | `SymOp::time_reversal` | `time_reversal() -> T` | `timeReversal(): T` | `None` (`undefined`) for an operation without time-reversal part, else `bool` (decision 4). |
@@ -1161,18 +1163,19 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
    `CartesianOp.fromJSON`, and those of the results that hold operations) reads the package's
    own form back, whose fields are the parts and so name the kind: it reads the values of the
    parts, as the constructor does, and infers no kind from a caller's input. Where a caller of
-   the crate states the type of the result, the options `translation` and `magnetic` state it,
+   the crate states the type of the result, the options `affine` and `magnetic` state it,
    absent (`False`) the plain kind, without a translation and without time reversal:
-   `SymOp.identity(dimension, *, translation=False, magnetic=False)` and
-   `SymOp.parse(text, *, translation=False, magnetic=False)`, typed by overloads per combination,
-   with a union where an option is a boolean known at run time only. The option is `magnetic`,
-   not `time_reversal` (`timeReversal`): it states the kind, an operation of a magnetic group,
-   while `time_reversal` is the value of the time reversal of one, and the identity of a magnetic
-   group, which `magnetic` makes, does not reverse time. `SymOp.parse` reads the text as the type
+   `SymOp.identity(dimension, *, affine=False, magnetic=False)` and
+   `SymOp.parse(text, *, affine=False, magnetic=False)`, typed by overloads per combination,
+   with a union where an option is a boolean known at run time only. An option of a kind is named
+   for the kind and a value for the value: `affine` and `magnetic` state the kind, an affine
+   operation or one of a magnetic group, while `translation` and `time_reversal`
+   (`timeReversal`) are the values of the parts of one, and the identity of a magnetic group,
+   which `magnetic` makes, does not reverse time. `SymOp.parse` reads the text as the type
    the options state, in the first of the dimensions 1, 2 and 3 in which the crate reads it (no
    text is read in two); the kind is never read from the text, and a text of another kind (a
    moment or a last entry ±1 without `magnetic`, neither with it, a constant term without
-   `translation`) is refused with the crate's error, followed by the options under which the
+   `affine`) is refused with the crate's error, followed by the options under which the
    crate reads it (rule X). A text read in no dimension is refused with the crate's error of
    reading it as that type in the dimension of its coordinates: the number of the entries
    separated by commas before a `[`, less a last entry ±1 that follows at least one coordinate

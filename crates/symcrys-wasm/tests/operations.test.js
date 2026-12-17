@@ -79,15 +79,15 @@ test('the parts of an operation are those given; an affine one keeps its transla
   assert.deepEqual(op.translationPart().map(String), ['1/2', '0']);
   assert.equal(String(op), '-x+1/2,y');
   assert.equal(op.timeReversal(), undefined);
-  assert.ok(SymOp.parse('-x+1/2,y', { translation: true }).equals(op));
+  assert.ok(SymOp.parse('-x+1/2,y', { affine: true }).equals(op));
   assert.ok(SymOp.fromJSON(JSON.parse(JSON.stringify(op))).equals(op));
   assert.equal(op.equals(SymOp.parse('-x,y')), false);
   // A point operation has no constant terms.
   throwsKind(() => SymOp.parse('-x+1/2,y'), 'Parse');
   // The identity of each kind.
   assert.equal(String(SymOp.identity(1)), 'x');
-  assert.deepEqual(SymOp.identity(2, { translation: true }).translationPart().map(String), ['0', '0']);
-  assert.equal(SymOp.identity(3, { translation: true, magnetic: true }).timeReversal(), false);
+  assert.deepEqual(SymOp.identity(2, { affine: true }).translationPart().map(String), ['0', '0']);
+  assert.equal(SymOp.identity(3, { affine: true, magnetic: true }).timeReversal(), false);
 });
 
 test('the questions of an operation are answered by the crate', () => {
@@ -103,7 +103,7 @@ test('the questions of an operation are answered by the crate', () => {
   assert.equal(String(three.face(new Hkl(1, 0, 0))), '(-110)');
   assert.deepEqual(three.point([r(1, 3), r(2, 3), r(0)]).map(String), ['-2/3', '-1/3', '0']);
   assert.deepEqual(three.point([0.5, 0.25, 1]), [-0.25, 0.25, 1]);
-  const screw = SymOp.parse('-x,-y,z+1/2', { translation: true });
+  const screw = SymOp.parse('-x,-y,z+1/2', { affine: true });
   assert.equal(String(screw.compose(screw)), 'x,y,z+1');
   assert.equal(String(screw.inverse()), '-x,-y,z-1/2');
   // The time reversals compose.
@@ -118,7 +118,7 @@ test('an operation changes with the coordinate system', () => {
   assert.equal(String(SymOp.parse('-x,y').transformed(swap)), 'x,-y');
   const shifted = new CoordinateChange([[one, zero], [zero, one]], [half, zero]);
   // The reflection -x,y in the line x = 0 is, about the origin shifted by 1/2, -x-1,y.
-  assert.equal(String(SymOp.parse('-x,y', { translation: true }).transformed(shifted)), '-x-1,y');
+  assert.equal(String(SymOp.parse('-x,y', { affine: true }).transformed(shifted)), '-x-1,y');
   // A point operation changes under a change of basis only.
   throwsKind(() => SymOp.parse('-x,y').transformed(shifted), 'NotChangeOfBasis');
   // A change under which W′ is no integer matrix is no change between bases of the lattice.
@@ -158,7 +158,7 @@ test('a result beyond the safe integers is refused as an overflow', () => {
 });
 
 test('a text is read as the kind of operation the options state, and a text of another kind is refused', () => {
-  // GUIDE.md § 5, "Kinds of a generic type": `translation` and `magnetic` state the kind, absent
+  // GUIDE.md § 5, "Kinds of a generic type": `affine` and `magnetic` state the kind, absent
   // the plain one; the kind is never read from the text. The moments are the images of [u,v,w]
   // under θ·det(W)·W (ITA 2016 Table 3.6.3.2, p. 862).
   const texts = [
@@ -176,21 +176,21 @@ test('a text is read as the kind of operation the options state, and a text of a
   // The example of the crate's refusal: the reflection of the dimension and kind read.
   const example = { 1: '-x', 2: '-x,y', 3: '-x,y,-z' };
   for (const [text, n, reverses, written] of texts) {
-    for (const translation of [undefined, false, true]) {
+    for (const affine of [undefined, false, true]) {
       for (const magnetic of [undefined, false, true]) {
-        const options = { translation, magnetic };
+        const options = { affine, magnetic };
         const label = `${text} ${JSON.stringify(options)}`;
         if ((magnetic === true) === reverses) {
           const op = SymOp.parse(text, options);
           assert.equal(op.linearPart().length, n, label);
           assert.equal(op.timeReversal(), reverses ? true : undefined, label);
-          assert.deepEqual(op.translationPart()?.map(String), translation ? Array(n).fill('0') : undefined, label);
+          assert.deepEqual(op.translationPart()?.map(String), affine ? Array(n).fill('0') : undefined, label);
           assert.equal(String(op), written, label);
           continue;
         }
         assert.throws(() => SymOp.parse(text, options), (e) => {
           assert.ok(e instanceof SymcrysError && e.kind === 'Parse', `${label}: ${e}`);
-          const plain = translation ? `${example[n]}+1/2` : example[n];
+          const plain = affine ? `${example[n]}+1/2` : example[n];
           if (reverses) {
             // A text of an operation of a magnetic group without the option: the crate's refusal of
             // a moment or a last entry ±1 in an operation without time reversal, of its dimension.
@@ -208,35 +208,35 @@ test('a text is read as the kind of operation the options state, and a text of a
       }
     }
   }
-  // A constant term is refused without `translation`, in every kind.
+  // A constant term is refused without `affine`, in every kind.
   for (const magnetic of [undefined, false, true]) {
     const text = magnetic ? '-x+1/2,y,-1' : '-x+1/2,y';
     throwsKind(() => SymOp.parse(text, { magnetic }), 'Parse');
-    assert.equal(String(SymOp.parse(text, { translation: true, magnetic })), magnetic ? '-x+1/2,y [-u,v]' : '-x+1/2,y');
+    assert.equal(String(SymOp.parse(text, { affine: true, magnetic })), magnetic ? '-x+1/2,y [-u,v]' : '-x+1/2,y');
   }
   // The options are booleans.
   throwsError(() => SymOp.parse('-x', { magnetic: 1 }), TypeError, 'SymOp.parse: the option magnetic must be a boolean, not number');
-  throwsError(() => SymOp.parse('-x', { translation: 'yes' }), TypeError, 'SymOp.parse: the option translation must be a boolean, not string');
+  throwsError(() => SymOp.parse('-x', { affine: 'yes' }), TypeError, 'SymOp.parse: the option affine must be a boolean, not string');
   throwsError(() => SymOp.parse('-x', 'magnetic'), TypeError, 'SymOp.parse: the options must be an object, not string');
 });
 
 test('the identity is of the kind the options state', () => {
   for (const n of [1, 2, 3]) {
-    for (const translation of [undefined, false, true]) {
+    for (const affine of [undefined, false, true]) {
       for (const magnetic of [undefined, false, true]) {
-        const label = `${n} ${JSON.stringify({ translation, magnetic })}`;
-        const op = SymOp.identity(n, { translation, magnetic });
+        const label = `${n} ${JSON.stringify({ affine, magnetic })}`;
+        const op = SymOp.identity(n, { affine, magnetic });
         assert.deepEqual(op.linearPart(), [[1, 0, 0], [0, 1, 0], [0, 0, 1]].slice(0, n).map((row) => row.slice(0, n)), label);
-        assert.deepEqual(op.translationPart()?.map(String), translation ? Array(n).fill('0') : undefined, label);
+        assert.deepEqual(op.translationPart()?.map(String), affine ? Array(n).fill('0') : undefined, label);
         // The identity of a magnetic group does not reverse time.
         assert.equal(op.timeReversal(), magnetic ? false : undefined, label);
-        assert.ok(SymOp.parse(String(op), { translation, magnetic }).equals(op), label);
+        assert.ok(SymOp.parse(String(op), { affine, magnetic }).equals(op), label);
       }
     }
   }
   throwsError(() => SymOp.identity(4), RangeError);
   throwsError(() => SymOp.identity(3, { magnetic: 'yes' }), TypeError, 'SymOp.identity: the option magnetic must be a boolean, not string');
-  throwsError(() => SymOp.identity(3, { translation: 1 }), TypeError, 'SymOp.identity: the option translation must be a boolean, not number');
+  throwsError(() => SymOp.identity(3, { affine: 1 }), TypeError, 'SymOp.identity: the option affine must be a boolean, not number');
 });
 
 test('a text of no operation is refused as the crate reads it in the dimension of its coordinates', () => {
@@ -277,16 +277,16 @@ test('a text of no operation is refused as the crate reads it in the dimension o
     const found = expected(text, { magnetic: m });
     assert.ok(found.startsWith(start), `${text}: ${found}`);
   }
-  // With the option translation, the affine operation of the same dimension and kind.
-  assert.ok(expected('x,q', { translation: true }).startsWith('an operation: the coordinates of the image of the point x, y,'));
-  assert.ok(expected('x,q [u,v]', { translation: true, magnetic: true }).startsWith('an operation of a magnetic group: the coordinates of the image of the point x, y,'));
+  // With the option affine, the affine operation of the same dimension and kind.
+  assert.ok(expected('x,q', { affine: true }).startsWith('an operation: the coordinates of the image of the point x, y,'));
+  assert.ok(expected('x,q [u,v]', { affine: true, magnetic: true }).startsWith('an operation of a magnetic group: the coordinates of the image of the point x, y,'));
   // A linear part of no determinant ±1 is refused in the dimension of its coordinates.
   throwsKind(() => SymOp.parse('2x,-1', { magnetic: true }), 'NotUnimodular', { determinant: '2' });
 });
 
 test('operations of different kinds or dimensions are told apart', () => {
   const point = SymOp.parse('-x,y');
-  const affine = SymOp.parse('-x,y', { translation: true });
+  const affine = SymOp.parse('-x,y', { affine: true });
   const magnetic = SymOp.parse('-x,y,+1', { magnetic: true });
   assert.equal(point.equals(affine), false);
   assert.equal(point.equals(magnetic), false);
@@ -322,7 +322,7 @@ test('the Bravais group of a lattice keeps the operations of its holohedry', () 
   // Operations of a magnetic group are asked by their linear parts.
   assert.deepEqual(tetragonal.operationsInBravaisGroup([SymOp.parse('-y,x,z,-1', { magnetic: true }), SymOp.parse('z,x,y,+1', { magnetic: true })]), [0]);
   throwsError(() => tetragonal.operationsInBravaisGroup([SymOp.parse('x,y,z'), SymOp.parse('x,y,z,+1', { magnetic: true })]), TypeError);
-  throwsError(() => tetragonal.operationsInBravaisGroup([SymOp.parse('x,y,z', { translation: true })]), TypeError);
+  throwsError(() => tetragonal.operationsInBravaisGroup([SymOp.parse('x,y,z', { affine: true })]), TypeError);
   throwsError(() => tetragonal.operationsInBravaisGroup([SymOp.parse('x,y')]), RangeError);
   throwsError(() => tetragonal.operationsInBravaisGroup(['x,y,z']), TypeError);
   throwsError(() => tetragonal.operationsInBravaisGroup(cubic, { tolerance: '1' }), TypeError);

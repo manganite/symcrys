@@ -167,7 +167,7 @@ test('the patterns find spellings of Rust and pass those of TypeScript', () => {
     assert.notDeepEqual(spellingsOfRust(rust), [], rust);
   }
   for (const typescript of [
-    'SymOp.parse(text, { translation: true })',
+    'SymOp.parse(text, { affine: true })',
     'CartesianOp<boolean | undefined>',
     '`undefined` for none',
     'timeReversal',

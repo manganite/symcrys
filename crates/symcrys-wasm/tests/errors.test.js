@@ -172,10 +172,10 @@ test('a refusal of the crate whose remedy lies in an option or an argument of th
     [() => SymOp.parse('-x,y [u,-v]'), 'the crate reads it as a point operation of a magnetic group: pass { magnetic: true }'],
     [() => SymOp.parse('-x,y,-z,-1'), 'the crate reads it as a point operation of a magnetic group: pass { magnetic: true }'],
     [() => SymOp.parse('-x,y', { magnetic: true }), 'the crate reads it as a point operation without time reversal: pass { magnetic: false }'],
-    [() => SymOp.parse('-x+1/2,y'), 'the crate reads it as an affine operation without time reversal: pass { translation: true }'],
-    [() => SymOp.parse('-x+1/2,y,-1'), 'the crate reads it as an affine operation of a magnetic group: pass { translation: true, magnetic: true }'],
-    [() => SymOp.parse('-x+1/2,y [u,-v]', { magnetic: true }), 'the crate reads it as an affine operation of a magnetic group: pass { translation: true }'],
-    [() => SymOp.parse('-x+1/2,y', { translation: true, magnetic: true }), 'the crate reads it as an affine operation without time reversal: pass { magnetic: false }'],
+    [() => SymOp.parse('-x+1/2,y'), 'the crate reads it as an affine operation without time reversal: pass { affine: true }'],
+    [() => SymOp.parse('-x+1/2,y,-1'), 'the crate reads it as an affine operation of a magnetic group: pass { affine: true, magnetic: true }'],
+    [() => SymOp.parse('-x+1/2,y [u,-v]', { magnetic: true }), 'the crate reads it as an affine operation of a magnetic group: pass { affine: true }'],
+    [() => SymOp.parse('-x+1/2,y', { affine: true, magnetic: true }), 'the crate reads it as an affine operation without time reversal: pass { magnetic: false }'],
     [() => Hkl.parse('(1-10)', 2), 'the crate reads it in the dimension 3: pass 3 as the dimension'],
     [() => Hkl.parse('(12)', 3), 'the crate reads it in the dimension 1 or 2: pass one of them as the dimension'],
     [() => Uvw.parse('[1,0]', 3), 'the crate reads it in the dimension 2: pass 2 as the dimension'],
@@ -207,10 +207,12 @@ test('a refusal of the crate whose remedy lies in an option or an argument of th
 test('an option of a name the function does not take is refused, with the options it takes', () => {
   const m = CrystalClass.of('m').defaultSetting();
   const cartesian = new CartesianGroup([new CartesianOp([[-1]])]);
-  const affine = new AffineGroup([SymOp.identity(1, { translation: true })]);
+  const affine = new AffineGroup([SymOp.identity(1, { affine: true })]);
   const cases = [
-    [() => SymOp.parse('x', { magnetc: true }), 'SymOp.parse', 'magnetc', 'translation, magnetic'],
-    [() => SymOp.identity(1, { timeReversal: false }), 'SymOp.identity', 'timeReversal', 'translation, magnetic'],
+    [() => SymOp.parse('x', { magnetc: true }), 'SymOp.parse', 'magnetc', 'affine, magnetic'],
+    [() => SymOp.identity(1, { timeReversal: false }), 'SymOp.identity', 'timeReversal', 'affine, magnetic'],
+    // The translation is a value of the constructor; the kind is stated by `affine`.
+    [() => SymOp.parse('x+1/2', { translation: true }), 'SymOp.parse', 'translation', 'affine, magnetic'],
     [() => new SymOp([[1]], undefined, { magnetic: true }), 'SymOp', 'magnetic', 'timeReversal'],
     [() => new CartesianOp([[1]], { magnetic: true }), 'CartesianOp', 'magnetic', 'timeReversal'],
     [() => new CartesianOp([[1]]).describe({ tol: 1 }), 'CartesianOp.describe', 'tol', 'tolerance'],
@@ -233,5 +235,5 @@ test('an option of a name the function does not take is refused, with the option
     assert.equal(e.message, `${operation}: the options have no option ${name}: the options are ${names}`);
   }
   // An option named, given as undefined, is the default.
-  assert.equal(String(SymOp.parse('-x', { translation: undefined, magnetic: undefined })), '-x');
+  assert.equal(String(SymOp.parse('-x', { affine: undefined, magnetic: undefined })), '-x');
 });
