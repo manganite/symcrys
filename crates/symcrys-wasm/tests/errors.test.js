@@ -5,7 +5,21 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ConventionalDefect, GroupDefect, Rational, SymcrysError, ToleranceDefect } from 'symcrys';
+import {
+  ConventionalDefect,
+  CrystalClass,
+  GroupDefect,
+  Hkl,
+  LineGroup,
+  OperationDescription,
+  Rational,
+  Setting,
+  SymbolicIndices,
+  SymcrysError,
+  SymOp,
+  ToleranceDefect,
+  Uvw,
+} from 'symcrys';
 
 /** The error that `f` throws. */
 function caught(f) {
@@ -141,4 +155,44 @@ test('a value that is no defect is refused', () => {
   assert.equal(overflow.kind, 'Overflow');
   assert.equal(overflow.data.operation, 'ConventionalDefect.format');
   assert.ok(caught(() => ToleranceDefect.format({ kind: 'FarFrom', index: -2, deviation: 0 })) instanceof RangeError);
+});
+
+test('a refusal of the crate whose remedy lies in an option or an argument of the package ends with the sentence on it', () => {
+  // crates/MAPPING.md, rule X: the crate's text unchanged, then `; the crate reads it …: pass …`,
+  // only where the package has asked the crate that it reads the input so; kind and data the
+  // crate's.
+  const cases = [
+    [() => SymOp.parse('-x,y [u,-v]'), 'the crate reads it as a point operation of a magnetic group: pass { magnetic: true }'],
+    [() => SymOp.parse('-x,y,-z,-1'), 'the crate reads it as a point operation of a magnetic group: pass { magnetic: true }'],
+    [() => SymOp.parse('-x,y', { magnetic: true }), 'the crate reads it as a point operation without time reversal: pass { magnetic: false }'],
+    [() => SymOp.parse('-x+1/2,y'), 'the crate reads it as an affine operation without time reversal: pass { translation: true }'],
+    [() => SymOp.parse('-x+1/2,y,-1'), 'the crate reads it as an affine operation of a magnetic group: pass { translation: true, magnetic: true }'],
+    [() => SymOp.parse('-x+1/2,y [u,-v]', { magnetic: true }), 'the crate reads it as an affine operation of a magnetic group: pass { translation: true }'],
+    [() => SymOp.parse('-x+1/2,y', { translation: true, magnetic: true }), 'the crate reads it as an affine operation without time reversal: pass { magnetic: false }'],
+    [() => Hkl.parse('(1-10)', 2), 'the crate reads it in the dimension 3: pass 3 as the dimension'],
+    [() => Hkl.parse('(12)', 3), 'the crate reads it in the dimension 1 or 2: pass one of them as the dimension'],
+    [() => Uvw.parse('[1,0]', 3), 'the crate reads it in the dimension 2: pass 2 as the dimension'],
+    [() => SymbolicIndices.parse('h,k,l', 2), 'the crate reads it in the dimension 3: pass 3 as the dimension'],
+    [() => OperationDescription.parse('3+_111', 2), 'the crate reads it in the dimension 3: pass 3 as the dimension'],
+    [() => Setting.parse(CrystalClass, 'p2mm'), 'the crate reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family'],
+    [() => Setting.parse(LineGroup, 'm'), 'the crate reads it in the family CrystalClass, PlanePointGroup or LinePointGroup: pass one of them as the family'],
+  ];
+  for (const [f, sentence] of cases) {
+    const e = caught(f);
+    assert.ok(e instanceof SymcrysError, String(e));
+    assert.equal(e.kind, 'Parse', e.message);
+    // The crate's text of the variant, written of its data, then the sentence.
+    assert.equal(e.message, `${JSON.stringify(e.data.input)} is not ${e.data.expected}; ${sentence}`);
+  }
+  // No sentence where the crate reads the input in no other kind, dimension or family.
+  for (const f of [
+    () => SymOp.parse('-x,y,q'),
+    () => SymOp.parse('2x,y [u,v]', { magnetic: true }),
+    () => Hkl.parse('(1q)', 2),
+    () => Setting.parse(CrystalClass, 'q'),
+  ]) {
+    const e = caught(f);
+    assert.ok(e instanceof SymcrysError, String(e));
+    assert.ok(!e.message.includes('; the crate reads it'), e.message);
+  }
 });

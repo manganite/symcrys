@@ -53,8 +53,11 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     function is synchronous. Node 22.12 or later.
   - Errors: a value the crate refuses is a `SymcrysError`, a `RangeError` whose `kind` is the
     variant of the crate's error and whose `data` holds its fields, the message the crate's with
-    the operation named as the caller called it; a value of the wrong type is a `TypeError`, one
-    of the wrong shape or dimension a `RangeError`.
+    the operation named as the caller called it, followed, where the crate reads the input with
+    another value of an option or argument of the package (the kind of `SymOp.parse`, the
+    dimension of `parse(text, dimension)`, the family of `Setting.parse`), by a sentence that
+    names it; a value of the wrong type is a `TypeError`, one of the wrong shape or dimension a
+    `RangeError`.
   - Numbers: integers within ±(2⁵³ − 1), any beyond refused as an overflow, never rounded; exact
     numbers as the immutable class `Rational`.
   - Lattices and cells: `Lattice` with its metric, reciprocal basis, directions, face normals and

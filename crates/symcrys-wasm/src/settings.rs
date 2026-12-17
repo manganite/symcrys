@@ -13,7 +13,7 @@ use symcrys::{CellAngle, CellParameter, CellRestrictions, Matrix, Setting};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::boundary::{Refusal, count_result, text};
+use crate::boundary::{Refusal, count_result, remedy_of_argument, text};
 use crate::flat::{Flat, encode_fields};
 use crate::names::{Member, Named};
 use crate::operations;
@@ -154,7 +154,8 @@ where
 ///
 /// # Errors
 ///
-/// A `TypeError` for a text that is no string; the crate's refusal of the text.
+/// A `TypeError` for a text that is no string; the crate's refusal of the text, with the
+/// families in which the crate reads it where it reads it in others.
 #[wasm_bindgen]
 pub fn setting_parse(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
@@ -171,8 +172,39 @@ pub fn setting_parse(
             FriezeGroup,
             LineGroup
         ],
-        |K, OPERATION| Ok(read::<K>(&text(input, "the text", OPERATION)?, OPERATION)?)
+        |K, OPERATION| {
+            let input = text(input, "the text", OPERATION)?;
+            Ok(read::<K>(&input, OPERATION).map_err(|refusal| {
+                refusal.remedied(|| remedy_of_argument("the family", &families_reading(&input)))
+            })?)
+        }
     )
+}
+
+/// The families of the package in which the crate reads `text` as a setting, each asked of the
+/// crate, for the sentence on the argument `family` of a refusal.
+fn families_reading(text: &str) -> Vec<String> {
+    [
+        (
+            "CrystalClass",
+            text.parse::<Setting<CrystalClass>>().is_ok(),
+        ),
+        (
+            "PlanePointGroup",
+            text.parse::<Setting<PlanePointGroup>>().is_ok(),
+        ),
+        (
+            "LinePointGroup",
+            text.parse::<Setting<LinePointGroup>>().is_ok(),
+        ),
+        ("PlaneGroup", text.parse::<Setting<PlaneGroup>>().is_ok()),
+        ("FriezeGroup", text.parse::<Setting<FriezeGroup>>().is_ok()),
+        ("LineGroup", text.parse::<Setting<LineGroup>>().is_ok()),
+    ]
+    .into_iter()
+    .filter(|&(_, reads)| reads)
+    .map(|(family, _)| family.to_owned())
+    .collect()
 }
 
 /// `Setting.fromJSON(K, json)`: the key and the index of the setting the crate reads from the

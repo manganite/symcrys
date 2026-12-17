@@ -321,7 +321,17 @@ to them.
   (decision 15). The message is the crate's `Display`, with the operation named as the caller
   called it in the case of its language (`CrystalClass.setting_with`,
   `CrystalClass.settingWith`; the class for a constructor): the binding rebuilds the variant with
-  that name in `operation` and uses the crate's `Display`. In Python `OverflowError` is no name of
+  that name in `operation` and uses the crate's `Display`. Where the remedy of a refusal of the
+  crate lies in the binding's own API, an option or an argument by which the binding chooses
+  what the crate chooses by a type (the kind of `SymOp.parse`, the dimension of
+  `parse(text, dimension)`, the family of `Setting.parse`), the binding asks the crate whether it
+  reads the input with another value of it and, where it does, writes after the crate's text,
+  which it does not change, `; the crate reads it <as what>: pass <what>`, the values written as
+  the caller writes them in its language (`; the crate reads it as a point operation of a
+  magnetic group: pass { magnetic: true }`, Python `pass magnetic=True`; `; the crate reads it in
+  the dimension 1 or 2: pass one of them as the dimension`); kind and data stay the crate's. One
+  function of each binding appends the sentence, and every such sentence passes through it. In
+  Python `OverflowError` is no name of
   `__all__`, so that `from symcrys import *` does not hide Python's own (`symcrys.OverflowError`
   names it); no name of `__all__` is that of a builtin.
 
@@ -1153,11 +1163,12 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
    the options state, in the first of the dimensions 1, 2 and 3 in which the crate reads it (no
    text is read in two); the kind is never read from the text, and a text of another kind (a
    moment or a last entry ±1 without `magnetic`, neither with it, a constant term without
-   `translation`) is refused with the crate's error. A text read in no dimension is refused with
-   the crate's error of reading it as that type in the dimension of its coordinates: the number
-   of the entries separated by commas before a `[`, less a last entry ±1 where there is no `[`,
-   which the crate reads as a time reversal in either kind (and refuses in an operation without
-   time reversal), 1 to 3; any other number, three dimensions. The count decides the dimension of
+   `translation`) is refused with the crate's error, followed by the options under which the
+   crate reads it (rule X). A text read in no dimension is refused with the crate's error of
+   reading it as that type in the dimension of its coordinates: the number of the entries
+   separated by commas before a `[`, less a last entry ±1 that follows at least one coordinate
+   where there is no `[`, which the crate reads as a time reversal in either kind (and refuses in
+   an operation without time reversal), 1 to 3; any other number, three dimensions. The count decides the dimension of
    the refusal only. Two operations of different dimensions or kinds are never equal; their
    product is a `TypeError` for different kinds and a `RangeError` for different dimensions.
 5. **`MagneticPointGroup`.** 122 members named by the rule of `GUIDE.md` §5 applied to the short

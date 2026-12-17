@@ -18,7 +18,7 @@ use crate::arrays::{
     Item, array, dimension, dimension_given, integers, integers_result, rationals, rows, square,
     vector,
 };
-use crate::boundary::{Refusal, flag, index_of, number, serde_reason, text, type_of};
+use crate::boundary::{Refusal, flag, index_of, number, remedy, serde_reason, text, type_of};
 use crate::change::change_given;
 use crate::flat::{Encode, Flat};
 use crate::vectors::{Coefficients, Fixed, Image};
@@ -425,7 +425,8 @@ fn coordinates_of(text: &str) -> usize {
 /// # Errors
 ///
 /// A `TypeError` for a text that is no string or an option that is no boolean; the crate's
-/// refusal of the text as the type of the options, in the dimension of its coordinates.
+/// refusal of the text as the type of the options, in the dimension of its coordinates, with the
+/// options under which the crate reads it where it reads it as an operation of another kind.
 #[wasm_bindgen]
 pub fn sym_op_parse(
     #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
@@ -442,7 +443,42 @@ pub fn sym_op_parse(
         }
     }
     let n = coordinates_of(&input);
-    Ok(by_kind!(n, (magnetic, affine), unread(&input, OPERATION))?)
+    Ok(by_kind!(n, (magnetic, affine), unread(&input, OPERATION))
+        .map_err(|refusal| refusal.remedied(|| kind_remedy(&input, magnetic, affine)))?)
+}
+
+/// Whether the crate reads `text` as `SymOp<N, T, W>`.
+fn reads<const N: usize, T: Reversal, W: Translation<N>>(text: &str) -> bool {
+    parsed::<N, T, W>(text).is_ok()
+}
+
+/// The sentence on the options of a text that the crate refuses as an operation of the kind
+/// `(magnetic, affine)` and reads, in a dimension of 1, 2 or 3, as one of another kind: the first
+/// of the other time reversal, the translation part where the kind has none, and both, with the
+/// options that state it. `None` where the crate reads it in no other kind.
+fn kind_remedy(text: &str, magnetic: bool, affine: bool) -> Option<String> {
+    let mut kinds = vec![(!magnetic, affine)];
+    if !affine {
+        kinds.extend([(magnetic, true), (!magnetic, true)]);
+    }
+    let (m, a) = kinds
+        .into_iter()
+        .find(|&(m, a)| (1..=3).any(|n| by_kind!(n, (m, a), reads(text))))?;
+    let options: Vec<String> = [("translation", a, affine), ("magnetic", m, magnetic)]
+        .into_iter()
+        .filter(|&(_, read, stated)| read != stated)
+        .map(|(name, read, _)| format!("{name}: {read}"))
+        .collect();
+    let kind = format!(
+        "as {} operation {}",
+        if a { "an affine" } else { "a point" },
+        if m {
+            "of a magnetic group"
+        } else {
+            "without time reversal"
+        }
+    );
+    Some(remedy(&kind, &format!("{{ {} }}", options.join(", "))))
 }
 
 /// `toString()`: the crate's text of the operation.

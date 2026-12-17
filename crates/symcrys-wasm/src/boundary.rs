@@ -41,8 +41,16 @@ pub(crate) enum Refusal {
     /// the binding.
     Range(String),
     /// A value the crate refuses: a `SymcrysError` of the variant, with the operation named as
-    /// the caller called it and the crate's text.
-    Crate(Error, &'static str),
+    /// the caller called it and the crate's text, followed by the binding's sentence on a remedy
+    /// in its own API where there is one ([`Refusal::remedied`]).
+    Crate {
+        /// The crate's error.
+        error: Error,
+        /// The operation, as the caller called it.
+        operation: &'static str,
+        /// The binding's sentence on the remedy, after the crate's text.
+        remedy: Option<String>,
+    },
     /// An integer beyond ±(2⁵³ − 1) in the input, a result or an error of `operation`: a
     /// `SymcrysError` of the kind `Overflow`, as the crate's variant, with the text of the binding.
     Overflow {
@@ -56,7 +64,31 @@ pub(crate) enum Refusal {
 impl Refusal {
     /// The refusal of an error of the crate in `operation`, for `map_err`.
     pub(crate) fn of(operation: &'static str) -> impl FnOnce(Error) -> Self {
-        move |error| Self::Crate(error, operation)
+        move |error| Self::Crate {
+            error,
+            operation,
+            remedy: None,
+        }
+    }
+
+    /// The refusal of the crate with the binding's sentence on a remedy that lies in the
+    /// binding's own API (an option, an argument, a type of the language), written after the
+    /// crate's text, which it never changes (`crates/MAPPING.md`, rule X): `remedy` is asked
+    /// only of a refusal of the crate, and only where it is one; any other refusal is kept as it
+    /// is. Every such sentence of the package passes here.
+    pub(crate) fn remedied(self, remedy: impl FnOnce() -> Option<String>) -> Self {
+        match self {
+            Self::Crate {
+                error,
+                operation,
+                remedy: None,
+            } => Self::Crate {
+                error,
+                operation,
+                remedy: remedy(),
+            },
+            other => other,
+        }
     }
 
     /// An integer of a result of `operation` beyond ±(2⁵³ − 1).
@@ -76,7 +108,11 @@ impl From<Refusal> for JsValue {
         let thrown = match refusal {
             Refusal::Type(message) => Thrown::TypeError { message },
             Refusal::Range(message) => Thrown::RangeError { message },
-            Refusal::Crate(error, operation) => thrown(error, operation),
+            Refusal::Crate {
+                error,
+                operation,
+                remedy,
+            } => thrown(error, operation, remedy.as_deref()),
             Refusal::Overflow { operation, message } => Thrown::SymcrysError {
                 kind: "Overflow".into(),
                 data: Data::Operation { operation },
@@ -118,31 +154,60 @@ enum Thrown {
 }
 
 /// The error of the crate as the caller in TypeScript reads it: its variant, its fields and the
-/// crate's text, with the operation named as the caller called it. An error whose fields hold an
-/// integer beyond ±(2⁵³ − 1) is refused as an overflow of the operation (rule N), whose text
-/// quotes the crate's.
-fn thrown(error: Error, operation: &'static str) -> Thrown {
+/// crate's text, with the operation named as the caller called it, followed by the binding's
+/// sentence on a remedy in its own API where there is one. An error whose fields hold an integer
+/// beyond ±(2⁵³ − 1) is refused as an overflow of the operation (rule N), whose text quotes the
+/// crate's.
+fn thrown(error: Error, operation: &'static str, remedy: Option<&str>) -> Thrown {
     let error = named(error, operation);
+    let message = |text: String| match remedy {
+        Some(remedy) => format!("{text}; {remedy}"),
+        None => text,
+    };
     match fields(&error) {
         Ok(Some((kind, data))) => Thrown::SymcrysError {
             kind: kind.into(),
             data,
-            message: error.to_string(),
+            message: message(error.to_string()),
         },
         Ok(None) => Thrown::SymcrysError {
             kind: variant(&error).into(),
             data: Data::None {},
-            message: error.to_string(),
+            message: message(error.to_string()),
         },
         Err(_) => Thrown::SymcrysError {
             kind: "Overflow".into(),
             data: Data::Operation { operation },
-            message: format!(
+            message: message(format!(
                 "{operation}: the crate refuses the input as {} (\"{error}\"), and an integer of \
                  that error lies {SAFE_INTEGERS}",
                 variant(&error)
-            ),
+            )),
         },
+    }
+}
+
+/// The binding's sentence on a remedy in its own API (`Refusal::remedied`): what the crate reads
+/// the input as, which the binding has asked the crate, and what to pass for it, written as the
+/// caller writes it in TypeScript (`crates/MAPPING.md`, rule X).
+pub(crate) fn remedy(read: &str, pass: &str) -> String {
+    format!("the crate reads it {read}: pass {pass}")
+}
+
+/// The sentence on the argument `name` (`the dimension`, `the family`) of a text that the crate
+/// refuses in the value given and reads in the values `read`, each asked of the crate; `None`
+/// where it reads it in none.
+pub(crate) fn remedy_of_argument(name: &str, read: &[String]) -> Option<String> {
+    match read {
+        [] => None,
+        [value] => Some(remedy(
+            &format!("in {name} {value}"),
+            &format!("{value} as {name}"),
+        )),
+        [rest @ .., last] => Some(remedy(
+            &format!("in {name} {} or {last}", rest.join(", ")),
+            &format!("one of them as {name}"),
+        )),
     }
 }
 
