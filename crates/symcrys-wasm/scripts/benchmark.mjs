@@ -162,6 +162,35 @@ const CASES = [
       return () => group.orbit([1, 1, 0]);
     },
   },
+  // Small calls repeated until the JIT is warm, where the conversion at the boundary weighs most
+  // beside what the crate computes.
+  {
+    label: 'siteSymmetry of a setting, m-3m, [111], JIT warm',
+    n: 20000,
+    npm: ({ CrystalClass, Uvw }) => () => CrystalClass.of('m-3m').defaultSetting().siteSymmetry(new Uvw(1, 1, 1)),
+    symcrys: ({ classes }) => () => classes.siteSymmetry('m-3m', { uvw: [1, 1, 1] }),
+  },
+  {
+    label: 'operations of a setting, m-3m, JIT warm',
+    n: 5000,
+    npm: ({ CrystalClass }) => () => CrystalClass.of('m-3m').defaultSetting().operations(),
+    symcrys: ({ classes }) => () => classes.operations('m-3m'),
+  },
+  {
+    label: 'orbit of a setting, m-3m, (123), JIT warm',
+    n: 5000,
+    npm: ({ CrystalClass, Hkl }) => () => CrystalClass.of('m-3m').defaultSetting().orbit(new Hkl(1, 2, 3)),
+  },
+  {
+    label: 'crystalForms of a setting, m-3m, JIT warm',
+    n: 2000,
+    npm: ({ CrystalClass }) => () => CrystalClass.of('m-3m').defaultSetting().crystalForms(),
+  },
+  {
+    label: 'wyckoffPositions of a setting, p6mm, JIT warm',
+    n: 5000,
+    npm: ({ PlaneGroup }) => () => PlaneGroup.of('p6mm').defaultSetting().wyckoffPositions(),
+  },
 ];
 
 /** The value of the option `name`, or `undefined`. */
@@ -195,13 +224,14 @@ async function timed(index, directory) {
   return { first, later: (performance.now() - t) / c.n };
 }
 
-/** The mean and the range of numbers, as text of milliseconds. */
+/** The mean and the range of times in milliseconds, as text of milliseconds, or of microseconds
+ * below 0.1 ms. */
 function summary(values) {
   const mean = values.reduce((a, b) => a + b, 0) / values.length;
-  const digits = mean < 1 ? 3 : 2;
-  const range =
-    values.length > 1 ? ` (${Math.min(...values).toFixed(digits)}–${Math.max(...values).toFixed(digits)})` : '';
-  return `${mean.toFixed(digits)} ms${range}`;
+  const [scale, unit, digits] = mean < 0.1 ? [1000, 'µs', 2] : [1, 'ms', mean < 1 ? 3 : 2];
+  const text = (x) => (x * scale).toFixed(digits);
+  const range = values.length > 1 ? ` (${text(Math.min(...values))}–${text(Math.max(...values))})` : '';
+  return `${text(mean)} ${unit}${range}`;
 }
 
 const directory = option('--symcrys');
