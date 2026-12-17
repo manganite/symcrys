@@ -82,7 +82,10 @@ impl PlaneCellParameters {
     ///
     /// [`Error::NotFinite`] for a parameter that is not finite; [`Error::InvalidInput`] for an
     /// edge length that is not positive or a γ outside (0°, 180°) or with sin γ at most
-    /// [`FLAT_CELL_RATIO`]; [`Error::OutOfRange`] for an entry beyond the range of `f64`.
+    /// [`FLAT_CELL_RATIO`]; [`Error::OutOfRange`] for an entry or an edge length of the basis
+    /// beyond the range of `f64`; [`Error::Singular`] for a basis that [`Lattice::new`] refuses as
+    /// degenerate, which a γ just inside the bound can give where the basis, rounded, is flatter
+    /// than the angle.
     pub fn lattice(&self) -> Result<Lattice<2>> {
         crate::error::named("PlaneCellParameters::lattice", || {
             Lattice::<2>::from_plane_parameters(self)
@@ -114,7 +117,9 @@ impl CellAngles {
     }
 
     /// Whether the angles belong to a cell: each between 0° and 180°, and the axes not in one plane
-    /// (V/(abc) above [`FLAT_CELL_RATIO`]).
+    /// (V/(abc) above [`FLAT_CELL_RATIO`]). The angles alone decide it: a cell whose angles lie
+    /// just inside the bound can still be refused by [`CellParameters::lattice`], where the basis
+    /// computed from them, rounded, is flatter than the angles and [`Lattice::new`] refuses it.
     ///
     /// # Errors
     ///
@@ -153,8 +158,10 @@ impl CellParameters {
     /// # Errors
     ///
     /// [`Error::NotFinite`] for a parameter that is not finite; [`Error::InvalidInput`] for an
-    /// edge length that is not positive or angles that give no cell; [`Error::OutOfRange`] for an
-    /// entry beyond the range of `f64`.
+    /// edge length that is not positive or angles that give no cell ([`CellAngles::is_cell`]);
+    /// [`Error::OutOfRange`] for an entry or an edge length of the basis beyond the range of
+    /// `f64`; [`Error::Singular`] for a basis that [`Lattice::new`] refuses as degenerate, which
+    /// angles just inside the bound can give where the basis, rounded, is flatter than the angles.
     pub fn lattice(&self) -> Result<Lattice<3>> {
         crate::error::named("CellParameters::lattice", || {
             Lattice::<3>::from_parameters(self)
@@ -201,28 +208,33 @@ impl<const N: usize> Lattice<N> {
     /// determinant to the product of the edge lengths is at most [`FLAT_CELL_RATIO`].
     pub fn new(basis: impl Into<Matrix<f64, N>>) -> Result<Self> {
         crate::error::named("Lattice::new", || {
-            assert_small::<N>();
-            let basis = basis.into();
-            let operation = "Lattice::new";
-            let rows = basis.rows();
-            let mut a = [[Ext::ZERO; N]; N];
-            for (row, out) in rows.iter().zip(&mut a) {
-                *out = ext(row, operation)?;
-            }
-            let mut product = Ext::ONE;
-            for j in 0..N {
-                let length = basis.column(j).norm().map_err(|e| match e {
-                    Error::OutOfRange { .. } => Error::OutOfRange { operation },
-                    other => other,
-                })?;
-                product = product.mul(Ext::new(length));
-            }
-            let det = leibniz(N, |r, c| a[r][c]).abs();
-            if !product.mul(Ext::new(FLAT_CELL_RATIO)).abs_lt(det) {
-                return Err(Error::Singular { operation });
-            }
-            Ok(Self { basis })
+            Self::checked(basis.into(), "Lattice::new")
         })
+    }
+
+    /// The lattice of a basis, checked as [`Lattice::new`] checks it, with `operation` named in
+    /// its errors: the one constructor of a lattice, so that every lattice, also one computed
+    /// from the parameters of a cell, has a basis that [`Lattice::new`] accepts.
+    fn checked(basis: Matrix<f64, N>, operation: &'static str) -> Result<Self> {
+        assert_small::<N>();
+        let rows = basis.rows();
+        let mut a = [[Ext::ZERO; N]; N];
+        for (row, out) in rows.iter().zip(&mut a) {
+            *out = ext(row, operation)?;
+        }
+        let mut product = Ext::ONE;
+        for j in 0..N {
+            let length = basis.column(j).norm().map_err(|e| match e {
+                Error::OutOfRange { .. } => Error::OutOfRange { operation },
+                other => other,
+            })?;
+            product = product.mul(Ext::new(length));
+        }
+        let det = leibniz(N, |r, c| a[r][c]).abs();
+        if !product.mul(Ext::new(FLAT_CELL_RATIO)).abs_lt(det) {
+            return Err(Error::Singular { operation });
+        }
+        Ok(Self { basis })
     }
 
     /// The basis, the edge vectors as columns.
@@ -400,9 +412,7 @@ impl Lattice<3> {
     ///
     /// # Errors
     ///
-    /// [`Error::NotFinite`] for a parameter that is not finite; [`Error::InvalidInput`] for an
-    /// edge length that is not positive or angles that give no cell; [`Error::OutOfRange`] for an
-    /// entry beyond the range of `f64`.
+    /// As [`CellParameters::lattice`].
     fn from_parameters(p: &CellParameters) -> Result<Self> {
         let operation = "CellParameters::lattice";
         check_edges(&[p.a, p.b, p.c], operation)?;
@@ -439,11 +449,7 @@ impl Lattice<3> {
                 *o = x.to_f64(operation)?;
             }
         }
-        // The angles decided that the cell is not degenerate; the basis computed from them is not
-        // measured again, so that a cell has one answer.
-        Ok(Self {
-            basis: Matrix::new(basis),
-        })
+        Self::checked(Matrix::new(basis), operation)
     }
 
     /// The parameters of the cell: edge lengths and angles in degrees, independent of the
@@ -468,9 +474,7 @@ impl Lattice<2> {
     ///
     /// # Errors
     ///
-    /// [`Error::NotFinite`] for a parameter that is not finite; [`Error::InvalidInput`] for an
-    /// edge length that is not positive or a γ outside (0°, 180°) or with sin γ at most
-    /// [`FLAT_CELL_RATIO`]; [`Error::OutOfRange`] for an entry beyond the range of `f64`.
+    /// As [`PlaneCellParameters::lattice`].
     fn from_plane_parameters(p: &PlaneCellParameters) -> Result<Self> {
         let operation = "PlaneCellParameters::lattice";
         check_edges(&[p.a, p.b], operation)?;
@@ -497,11 +501,7 @@ impl Lattice<2> {
                 *o = x.to_f64(operation)?;
             }
         }
-        // The angles decided that the cell is not degenerate; the basis computed from them is not
-        // measured again, so that a cell has one answer.
-        Ok(Self {
-            basis: Matrix::new(basis),
-        })
+        Self::checked(Matrix::new(basis), operation)
     }
 
     /// The parameters of the cell: edge lengths and the angle in degrees.
@@ -837,7 +837,6 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "left: Err(Singular { operation: \"Lattice::new\" })")]
     fn a_cell_at_the_degenerate_bound_is_refused_or_rebuilt_from_its_basis() {
         // (#242) a = 1, b = 2, c = 3, α = 1°, β = 60°: the cell is flat at γ = 61°, and degenerate
         // where V/(abc) is at most 10⁻⁶, near γ = 61° − 2.2·10⁻⁹°. The angles and the basis
