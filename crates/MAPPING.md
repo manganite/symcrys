@@ -1223,16 +1223,19 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     `optimizeDeps.exclude: ['symcrys']` (so that the `.wasm` file is found next to the module).
     The module is built in the profile `wasm` of the workspace (`opt-level = "s"`, LTO, one
     codegen unit, `panic = "abort"`, the names of the functions stripped), so that the profiles of
-    the crate stay as they are. With the whole API of the crate reachable it measures 1.70 MB,
-    0.52 MB gzipped, of which the core 1.55 MB, 0.48 MB gzipped. The core at level 3 with LTO
-    measures 2.61 MB, 0.75 MB gzipped, so that `wasm` takes 41 % off its bytes and 36 % off it
+    the crate stay as they are. A module that reached the calls the benchmarks time measured
+    1.70 MB, 0.52 MB gzipped, of which the core 1.55 MB, 0.48 MB gzipped; the core at level 3 with
+    LTO measured 2.61 MB, 0.75 MB gzipped, so that `wasm` takes 41 % off its bytes and 36 % off it
     gzipped, and its slowest calls (groups of a caller in floating point) take two thirds of their
     time in `wasm`. `wasm-opt` would take another 28 % off the bytes and 7 % off the gzipped
-    module, and is not used. The section of the names of the functions is no part of the code:
-    with the point groups of every family bound, the module measures 2.50 MB with it and 1.98 MB
-    without, 0.66 MB gzipped, of which 1.87 MB are code. Its budget is 2 MiB, the measured size
-    and room for the conversions of the boundary of the whole API, held by the tests of the
-    package; it changes with this decision only.
+    module, and is not used. The binding reaches the analyses of the crate in each dimension and
+    family it serves, beyond those calls: with the point groups of every family bound it measured
+    2.50 MB with the section of the names of the functions, which is no part of the code, and
+    1.98 MB without; the unions told apart by `kind` read by one reader of objects, without the
+    tagged enums of `serde`, and the members of the enumerations found by one function for all,
+    it measures 1.81 MB, 0.62 MB gzipped. Its budget is 4 MiB of the raw module while the
+    bindings are built, held by the tests of the package; it is measured again and fixed once the
+    npm package binds the whole API, and changes with this decision only.
 19. **Examples.** Every doc comment has an example that runs and states its results: in Python a
     doctest, in TypeScript a block after `@example` in which a line `expression; // => value`
     states the value of the expression. A test of each binding runs the examples of everything the
