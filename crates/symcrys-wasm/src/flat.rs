@@ -29,7 +29,7 @@
 use symcrys::{Hkl, Matrix, Rational, Uvw, Vector};
 
 use crate::boundary::Refusal;
-use crate::conversion::{Parts, exact};
+use crate::conversion::{LARGEST_SAFE_INTEGER, Parts, exact};
 use crate::names::{Member, Named};
 
 /// The numbers of a result, in the order its reader reads them, and whether an integer of it lies
@@ -226,12 +226,16 @@ pub(crate) struct Input<'a> {
     data: &'a [f64],
     at: usize,
     operation: &'static str,
+    /// Whether a number read is none the layer writes at its place: read past the end, or a
+    /// length, an integer, a boolean, a tag or a unit of a text that is none.
+    drifted: bool,
 }
 
 impl<'a> Input<'a> {
     /// The value of the whole input `data` of `operation`, read by `value`: a refusal of the kind
-    /// `Error` where the numbers read are not all the numbers written, which no input of a caller
-    /// causes.
+    /// `Error` where the numbers are not read as the layer writes them (not all of them, or one
+    /// that is none the layer writes at its place), which no input of a caller causes; it takes
+    /// the place of a refusal that a value read from such numbers would give.
     pub(crate) fn read<T>(
         data: &'a [f64],
         operation: &'static str,
@@ -241,17 +245,17 @@ impl<'a> Input<'a> {
             data,
             at: 0,
             operation,
+            drifted: false,
         };
-        let out = value(&mut r)?;
-        if r.at == data.len() {
-            Ok(out)
-        } else {
+        let out = value(&mut r);
+        if r.drifted || (out.is_ok() && r.at != data.len()) {
             Err(Refusal::Mismatch(format!(
-                "symcrys: an input of {} numbers was read as {} by {operation}: the layer and the \
-                 native module of the package do not match",
-                data.len(),
-                r.at
+                "symcrys: an input of {} numbers is not read by {operation} as the layer wrote \
+                 it: the layer and the native module of the package do not match",
+                data.len()
             )))
+        } else {
+            out
         }
     }
 
@@ -260,29 +264,57 @@ impl<'a> Input<'a> {
         self.operation
     }
 
-    /// The next number; 0 past the end, which [`Input::read`] then refuses.
+    /// Marks the input as not read as written, and gives `value` in place of what it reads.
+    fn drift<T>(&mut self, value: T) -> T {
+        self.drifted = true;
+        value
+    }
+
+    /// The next number; 0 past the end, which marks the input not read as written.
     pub(crate) fn number(&mut self) -> f64 {
-        let x = self.data.get(self.at).copied().unwrap_or(0.0);
-        self.at = self.at.saturating_add(1);
-        x
+        match self.data.get(self.at).copied() {
+            Some(x) => {
+                self.at += 1;
+                x
+            }
+            None => self.drift(0.0),
+        }
     }
 
-    /// The next integer, which the layer checked: an integer within ±(2⁵³ − 1).
+    /// The next integer, which the layer checked: an integer within ±(2⁵³ − 1); any other number
+    /// marks the input not read as written.
     pub(crate) fn integer(&mut self) -> i64 {
-        // Exact for the integers the layer writes; the cast saturates for anything else, which
-        // `Input::read` refuses as a mismatch where it makes the numbers read differ.
-        #[allow(clippy::cast_possible_truncation)]
-        let n = self.number() as i64;
-        n
+        let x = self.number();
+        // 2⁵³ − 1 is exact in an `f64`.
+        #[allow(clippy::cast_precision_loss)]
+        let largest = LARGEST_SAFE_INTEGER as f64;
+        if x.fract() == 0.0 && x.abs() <= largest {
+            // Exact: an integer of magnitude at most 2⁵³ − 1.
+            #[allow(clippy::cast_possible_truncation)]
+            let n = x as i64;
+            n
+        } else {
+            self.drift(0)
+        }
     }
 
-    /// The next boolean.
+    /// The next boolean, or the tag of an option: 0 or 1; any other number marks the input not
+    /// read as written.
     pub(crate) fn boolean(&mut self) -> bool {
-        self.number() != 0.0
+        let x = self.number();
+        // Exact: the layer writes 0 or 1.
+        #[allow(clippy::float_cmp)]
+        if x == 1.0 {
+            true
+        } else if x == 0.0 {
+            false
+        } else {
+            self.drift(false)
+        }
     }
 
     /// The next length: the number of the entries that follow, each of one number at least. A
-    /// length that is no count of the numbers left marks the input read past its end.
+    /// length that is no count of the numbers left marks the input not read as written.
     pub(crate) fn length(&mut self) -> usize {
         let x = self.number();
         let left = self.data.len().saturating_sub(self.at);
@@ -293,20 +325,25 @@ impl<'a> Input<'a> {
             let n = x as usize;
             n
         } else {
-            self.at = usize::MAX;
-            0
+            self.drift(0)
         }
     }
 
-    /// The next text, as its UTF-16 code units, an unpaired surrogate replaced.
+    /// The next text, as its UTF-16 code units, an unpaired surrogate replaced; a unit that is no
+    /// integer from 0 to 65535 marks the input not read as written.
     pub(crate) fn text(&mut self) -> String {
         let n = self.length();
         let units: Vec<u16> = (0..n)
             .map(|_| {
-                // A code unit the layer wrote, from 0 to 65535.
-                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-                let unit = self.number() as u16;
-                unit
+                let x = self.number();
+                if x.fract() == 0.0 && (0.0..=65535.0).contains(&x) {
+                    // Exact: an integer from 0 to 65535.
+                    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                    let unit = x as u16;
+                    unit
+                } else {
+                    self.drift(0)
+                }
             })
             .collect();
         String::from_utf16_lossy(&units)
@@ -347,11 +384,11 @@ impl<'a> Input<'a> {
 
     /// The next list of numbers.
     pub(crate) fn numbers(&mut self) -> Vec<f64> {
+        // A length is at most the count of the numbers left.
         let n = self.length();
-        let start = self.at.min(self.data.len());
-        let end = start.saturating_add(n).min(self.data.len());
-        self.at = self.at.saturating_add(n);
-        self.data[start..end].to_vec()
+        let out = self.data[self.at..self.at + n].to_vec();
+        self.at += n;
+        out
     }
 
     /// The next list of integers.
@@ -505,5 +542,60 @@ mod tests {
             Err(Refusal::Mismatch(_))
         ));
         assert!(Input::read(&[2.0, 5.0, 6.0], OPERATION, |r| Ok(r.numbers())).is_ok());
+    }
+
+    #[test]
+    fn a_number_that_the_layer_writes_at_no_place_is_refused_as_not_read_as_written() {
+        let mismatch = |r: Result<(), Refusal>| matches!(r, Err(Refusal::Mismatch(_)));
+        let largest = 9_007_199_254_740_991.0;
+        // Integers: within ±(2⁵³ − 1), and nothing else, also where the count of numbers agrees.
+        assert!(Input::read(&[2.0, largest, -largest], OPERATION, |r| Ok(r.integers())).is_ok());
+        for x in [0.5, largest + 1.0, -largest - 1.0, f64::NAN, f64::INFINITY] {
+            assert!(
+                mismatch(Input::read(&[1.0, x], OPERATION, |r| {
+                    r.integers();
+                    Ok(())
+                })),
+                "{x}"
+            );
+        }
+        // Booleans and the tags of options: 0 or 1.
+        for x in [2.0, -1.0, 0.5, f64::NAN] {
+            assert!(
+                mismatch(Input::read(&[x], OPERATION, |r| {
+                    r.boolean();
+                    Ok(())
+                })),
+                "{x}"
+            );
+            assert!(
+                mismatch(Input::read(&[x, 3.0], OPERATION, |r| {
+                    r.option(|r| Ok(r.number()))?;
+                    Ok(())
+                })),
+                "{x}"
+            );
+        }
+        // The units of a text: integers from 0 to 65535.
+        for x in [65536.0, -1.0, 97.5] {
+            assert!(
+                mismatch(Input::read(&[1.0, x], OPERATION, |r| {
+                    r.text();
+                    Ok(())
+                })),
+                "{x}"
+            );
+        }
+        // A rational of a numerator and a denominator that are no integers.
+        assert!(matches!(
+            Input::read(&[1.0, 0.5, 2.0], OPERATION, Input::rationals),
+            Err(Refusal::Mismatch(_))
+        ));
+        // A forged zero denominator is a mismatch where a number before it is, not the crate's
+        // refusal of the rational.
+        assert!(matches!(
+            Input::read(&[1.0, 1.5, 0.0], OPERATION, Input::rationals),
+            Err(Refusal::Mismatch(_))
+        ));
     }
 }

@@ -31,35 +31,63 @@ export class Flat {
     this.#data = data;
   }
 
-  /** The next number. */
+  /** The `Error` of a result that is not read as the native module wrote it, which no input
+   * causes: the layer and the native module do not match. */
+  #drift(): never {
+    throw new Error(
+      `symcrys: a result of ${this.#data.length} numbers is not read as the native module wrote it: ` +
+        'the layer and the native module of the package do not match',
+    );
+  }
+
+  /** The next number; past the end `undefined`, which no value escapes: {@link Flat.read} then
+   * refuses the result. */
   number(): number {
     return this.#data[this.#at++] as number;
   }
 
-  /** The next boolean. */
+  /** The next boolean, or the tag of an option: 0 or 1. */
   boolean(): boolean {
-    return this.number() !== 0;
+    const x = this.number();
+    if (x !== 0 && x !== 1) this.#drift();
+    return x === 1;
   }
 
-  /** The next text. */
+  /** The next length: a count of the numbers left, each entry of one number at least. */
+  #length(): number {
+    const n = this.number();
+    // An integer from 0 to 2³² − 1 is its own unsigned 32-bit value: the lengths of memory.
+    if (n >>> 0 !== n || n > this.#data.length - this.#at) this.#drift();
+    return n;
+  }
+
+  /** The next text: its UTF-16 code units, each an integer from 0 to 65535. */
   text(): string {
     const data = this.#data;
-    const end = this.#at + 1 + (data[this.#at] as number);
+    const n = this.#length();
     let text = '';
-    for (let i = this.#at + 1; i < end; i++) text += String.fromCharCode(data[i] as number);
-    this.#at = end;
+    for (let i = this.#at; i < this.#at + n; i++) {
+      const unit = data[i] as number;
+      // An integer from 0 to 65535 is its own low 16 bits.
+      if ((unit & 0xffff) !== unit) this.#drift();
+      text += String.fromCharCode(unit);
+    }
+    this.#at += n;
     return text;
   }
 
-  /** The next rational. */
+  /** The next rational: its numerator and its denominator, integers within ±(2⁵³ − 1), the
+   * denominator positive. */
   rational(): Rational {
     const numerator = this.number();
-    return rationalOfParts(numerator, this.number());
+    const denominator = this.number();
+    if (!Number.isSafeInteger(numerator) || !Number.isSafeInteger(denominator) || denominator < 1) this.#drift();
+    return rationalOfParts(numerator, denominator);
   }
 
   /** The next list, each entry read by `entry`, not frozen. */
   list<T>(entry: (r: Flat) => T): T[] {
-    const n = this.number();
+    const n = this.#length();
     const out: T[] = [];
     for (let i = 0; i < n; i++) out.push(entry(this));
     return out;
@@ -72,16 +100,16 @@ export class Flat {
 
   /** The next option: `undefined` for none, else the value read by `value`. */
   option<T>(value: (r: Flat) => T): T | undefined {
-    return this.number() === 0 ? undefined : value(this);
+    return this.boolean() ? value(this) : undefined;
   }
 
   /** The next list of numbers, frozen. */
   numbers(): readonly number[] {
     const data = this.#data;
-    const end = this.#at + 1 + (data[this.#at] as number);
+    const n = this.#length();
     const out: number[] = [];
-    for (let i = this.#at + 1; i < end; i++) out.push(data[i] as number);
-    this.#at = end;
+    for (let i = this.#at; i < this.#at + n; i++) out.push(data[i] as number);
+    this.#at += n;
     return Object.freeze(out);
   }
 
@@ -101,16 +129,12 @@ export class Flat {
   }
 
   /** The value of the whole result read by `value`: an `Error` of the package where the numbers
-   * read are not all the numbers written, which no input causes. */
+   * are not read as the native module wrote them (not all of them, or a length, a boolean, a tag,
+   * a unit of a text or the parts of a rational that are none), which no input causes. */
   static read<T>(data: Float64Array, value: (r: Flat) => T): T {
     const r = new Flat(data);
     const out = value(r);
-    if (r.#at !== data.length) {
-      throw new Error(
-        `symcrys: a result of ${data.length} numbers was read as ${r.#at}: the layer and the native ` +
-          'module of the package do not match',
-      );
-    }
+    if (r.#at !== data.length) r.#drift();
     return out;
   }
 }
