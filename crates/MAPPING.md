@@ -1000,6 +1000,7 @@ the note of each row names the families, found by compiling every method for eve
 | `magnetic_point_groups::MagneticPointGroup::allows_property` | `allows_property(property: MagneticTensorProperty) -> bool` | `allowsProperty(property: MagneticTensorProperty): boolean` |  |
 | `magnetic_point_groups::MagneticPointGroup::allowed_properties` | `allowed_properties() -> list[MagneticTensorProperty]` | `allowedProperties(): MagneticTensorProperty[]` |  |
 | `magnetic_point_groups::MagneticPointGroup::crystal_class` | `crystal_class() -> CrystalClass` | `crystalClass(): CrystalClass` |  |
+| `magnetic_point_groups::MagneticPointGroup::black_white_group` | `black_white_group() -> BlackWhitePointGroup \| None` | `blackWhiteGroup(): BlackWhitePointGroup \| undefined` | The key of a black-and-white group, `None` (`undefined`) for a white or grey group; the inverse of the constructor `black_white` (`blackWhite`) (decision 5). |
 | `magnetic_point_groups::MagneticPointGroup::settings` | `settings() -> list[Setting[MagneticPointGroup]]` | `settings(): Setting<MagneticPointGroup>[]` |  |
 | `magnetic_point_groups::MagneticPointGroup::default_setting` | `default_setting() -> Setting[MagneticPointGroup]` | `defaultSetting(): Setting<MagneticPointGroup>` |  |
 | `magnetic_point_groups::MagneticPointGroup::setting` | `setting(index: int) -> Setting[MagneticPointGroup]` | `setting(index: number): Setting<MagneticPointGroup>` |  |
@@ -1213,9 +1214,8 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
    also the counterparts of the two `From` impls; what a `match` reads is the attribute `kind`
    (`'White'`, `'Grey'`, `'BlackWhite'`), the crate's `crystal_class()` and the accessor
    `black_white_group()` (TypeScript `blackWhiteGroup()`), the `BlackWhitePointGroup` of a
-   black-and-white group and `None` (`undefined`) otherwise. The accessor is a method of the
-   crate, `MagneticPointGroup::black_white_group`, a change of the crate before the bindings
-   (before item 1.6 of their plan), and gets its row with it.
+   black-and-white group and `None` (`undefined`) otherwise, the counterpart of the crate's
+   `MagneticPointGroup::black_white_group`.
 6. **The text form of `Setting`.** Python `Setting(CrystalClass, "-3 2/m")`, TypeScript
    `Setting.parse(CrystalClass, '-3 2/m')`; `str(s)` and `toString()` write it.
 7. **`Rational` in TypeScript.** An immutable class with numerator and denominator and the text
