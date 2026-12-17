@@ -5,7 +5,6 @@
 // compares (decision 22); and the kinds of symmetry element, a union of names.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import type { ElementParts, UnitParts } from '../pkg/symcrys_wasm.js';
 import {
   instance,
   jsonIndex,
@@ -13,12 +12,11 @@ import {
   jsonIntegers,
   jsonObject,
   numbers,
-  rationalRows,
-  rationals,
   rows,
 } from './arguments.js';
-import { Coordinates, coordinatesOfParts } from './coordinates.js';
+import { Coordinates, readCoordinates } from './coordinates.js';
 import { call, within } from './errors.js';
+import { Flat } from './flat.js';
 import { Uvw } from './indices.js';
 import * as members from './members.js';
 import { Rational } from './rational.js';
@@ -64,10 +62,40 @@ export const SymmetryElementKind: SymmetryElementKindFunctions = Object.freeze({
     call(() => native.symmetry_element_kind_compare(a, b)),
 });
 
-/** The symmetry elements of the parts the crate gave (`ElementParts[]`), taken as `unknown`, so
+/** The fields of a symmetry element, made of the data the crate gave. */
+interface ElementFields {
+  readonly kind: string;
+  readonly n: number;
+  readonly location: Coordinates;
+  readonly axis: Uvw | undefined;
+  readonly intrinsicTranslation: readonly Rational[] | undefined;
+  readonly inversionPoint: readonly Rational[] | undefined;
+  readonly hasTimeReversal: boolean;
+}
+
+/** The symmetry element that the crate wrote next. */
+function readElement(r: Flat): SymmetryElement {
+  const kind = r.text();
+  const n = r.number();
+  const location = readCoordinates(r);
+  const axis = r.option((t) => given(Uvw, t.numbers()));
+  const intrinsicTranslation = r.option((t) => t.rationals());
+  const inversionPoint = r.option((t) => t.rationals());
+  return given(SymmetryElement, {
+    kind,
+    n,
+    location,
+    axis,
+    intrinsicTranslation,
+    inversionPoint,
+    hasTimeReversal: r.boolean(),
+  } satisfies ElementFields);
+}
+
+/** The symmetry elements of a result of the crate, a list of elements (`ElementParts[]`), so
  * that the declarations name no type of the native module. */
-export function elementsOf(parts: unknown): SymmetryElement[] {
-  return (parts as readonly ElementParts[]).map((p) => given(SymmetryElement, p));
+export function elementsOf(data: Float64Array): SymmetryElement[] {
+  return Flat.read(data, (r) => r.list(readElement));
 }
 
 /** The fields of an element as the native module reads them. */
@@ -200,7 +228,7 @@ export class SymmetryElement {
   /** The dimension of the space of the element. */
   readonly #dimension: number;
 
-  private constructor(token: typeof GIVEN, parts: ElementParts) {
+  private constructor(token: typeof GIVEN, parts: ElementFields) {
     if (token !== GIVEN) {
       throw new TypeError(
         'SymmetryElement: the symmetry elements are given by symmetryElements() of a setting',
@@ -208,12 +236,10 @@ export class SymmetryElement {
     }
     this.kind = parts.kind as SymmetryElementKind;
     this.n = parts.n;
-    this.location = coordinatesOfParts(parts.location);
-    this.axis = parts.axis === undefined ? undefined : given(Uvw, parts.axis);
-    this.intrinsicTranslation =
-      parts.intrinsicTranslation === undefined ? undefined : rationals(parts.intrinsicTranslation);
-    this.inversionPoint =
-      parts.inversionPoint === undefined ? undefined : rationals(parts.inversionPoint);
+    this.location = parts.location;
+    this.axis = parts.axis;
+    this.intrinsicTranslation = parts.intrinsicTranslation;
+    this.inversionPoint = parts.inversionPoint;
     this.hasTimeReversal = parts.hasTimeReversal;
     this.#dimension = this.location.linear.length;
     Object.freeze(this);
@@ -289,12 +315,12 @@ export class SymmetryElement {
       return given(SymmetryElement, {
         kind: k,
         n,
-        location: location.toJSON(),
-        ...(axis === undefined ? {} : { axis: [...axis.indices] }),
-        ...(intrinsicTranslation === undefined ? {} : { intrinsicTranslation }),
-        ...(inversionPoint === undefined ? {} : { inversionPoint }),
+        location,
+        axis,
+        intrinsicTranslation,
+        inversionPoint,
         hasTimeReversal,
-      });
+      } satisfies ElementFields);
     });
   }
 
@@ -420,17 +446,22 @@ export interface Facet {
   readonly vertices: readonly number[];
 }
 
-/** The asymmetric unit of the parts the crate gave (`UnitParts`). */
-export function unitOf(parts: unknown): AsymmetricUnit {
-  const p = parts as UnitParts;
-  return given(
-    AsymmetricUnit,
-    frozen(p.inequalities.map((e) => ({ coefficients: [...e.coefficients], bound: e.bound }))),
-    rationalRows(p.vertices),
-    frozen(p.facets.map((f) => ({ inequality: f.inequality, vertices: [...f.vertices] }))),
-    rows(p.directions),
-    p.edges === undefined ? undefined : numbers(p.edges),
-  );
+/** The asymmetric unit of a result of the crate: its inequalities, vertices, facets, directions
+ * and, in the plane, edges. */
+export function unitOf(data: Float64Array): AsymmetricUnit {
+  return Flat.read(data, (r) => {
+    const inequalities = r.frozenList((t) => {
+      const coefficients = t.numbers();
+      return Object.freeze({ coefficients, bound: t.number() });
+    });
+    const vertices = r.rationalRows();
+    const facets = r.frozenList((t) => {
+      const inequality = t.number();
+      return Object.freeze({ inequality, vertices: t.numbers() });
+    });
+    const directions = r.rows();
+    return given(AsymmetricUnit, inequalities, vertices, facets, directions, r.option((t) => t.numbers()));
+  });
 }
 
 /** Whether two arrays of numbers, or of arrays of them, hold the same numbers. */

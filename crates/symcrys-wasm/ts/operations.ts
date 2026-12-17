@@ -5,8 +5,7 @@
 // answered by the crate.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import type { OperationParts } from '../pkg/symcrys_wasm.js';
-import { exact, exactness, instance, options as optionsOf, rationals, rows } from './arguments.js';
+import { exact, exactness, instance, options as optionsOf } from './arguments.js';
 import { CoordinateChange } from './change.js';
 import { affineDescriptionOf } from './descriptions.js';
 import type { AffineOperationDescription } from './descriptions.js';
@@ -50,19 +49,6 @@ export function operationsOf(data: Float64Array): AnyOp[] {
 /** The operation of a result of the crate. */
 export function operationOf(data: Float64Array): AnyOp {
   return Flat.read(data, readOperation);
-}
-
-/** The operations of the parts the crate gave as objects (`OperationParts[]`), within the results
- * that cross the boundary as objects. */
-export function operationsOfParts(parts: unknown): AnyOp[] {
-  return (parts as readonly OperationParts[]).map(
-    (p) =>
-      given(SymOp, [
-        rows(p.linear),
-        p.translation === undefined ? undefined : rationals(p.translation),
-        p.timeReversal,
-      ] satisfies OperationFields) as AnyOp,
-  );
 }
 
 /** The parts of an operation, as the native module reads them. */

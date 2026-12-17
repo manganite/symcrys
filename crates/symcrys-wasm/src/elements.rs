@@ -13,8 +13,9 @@ use crate::analyses::{dimension_of, indices_result};
 use crate::arrays::{
     Item, array, by_dimension, integers, integers_result, rationals, rationals_result, vector,
 };
-use crate::boundary::{Refusal, count_result, integer, serde_reason, to_js, type_of};
+use crate::boundary::{Refusal, count_result, integer, serde_reason, type_of};
 use crate::conversion::Parts;
+use crate::flat::{Flat, encode_fields};
 use crate::indices::{CoordinatesParts, GivenCoordinates};
 use crate::names::{Member, compare_function, member, named};
 use crate::settings::{by_affine_setting, by_any_setting, setting_of};
@@ -76,11 +77,21 @@ struct ElementParts {
     has_time_reversal: bool,
 }
 
+encode_fields!(ElementParts {
+    kind,
+    n,
+    location,
+    axis,
+    intrinsic_translation,
+    inversion_point,
+    has_time_reversal
+});
+
 /// The parts of the elements of a list, a result of `operation`.
 fn elements<const N: usize>(
     list: &[SymmetryElement<N>],
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
+) -> Result<Vec<f64>, Refusal> {
     let vector = |v: Option<Vector<Rational, N>>| {
         v.map(|v| rationals_result(*v.components(), operation))
             .transpose()
@@ -102,7 +113,7 @@ fn elements<const N: usize>(
             })
         })
         .collect::<Result<Vec<_>, Refusal>>()?;
-    Ok(to_js(&parts))
+    Ok(Flat::of(&parts))
 }
 
 /// `symmetryElements()` of `Setting`: the symmetry elements of the setting.
@@ -110,12 +121,12 @@ fn elements<const N: usize>(
 /// # Errors
 ///
 /// The refusals of the boundary for the key and the index of an instance that is none.
-#[wasm_bindgen(unchecked_return_type = "ElementParts[]")]
+#[wasm_bindgen]
 pub fn setting_symmetry_elements(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     by_any_setting!(family, "symmetryElements", |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
         let list: &[SymmetryElement<N>] = setting.symmetry_elements();
@@ -130,14 +141,14 @@ pub fn setting_symmetry_elements(
 ///
 /// The refusals of the boundary for the key, the index and the corners; a `RangeError` for a
 /// corner of another dimension; the crate's refusals.
-#[wasm_bindgen(unchecked_return_type = "ElementParts[]")]
+#[wasm_bindgen]
 pub fn setting_symmetry_elements_in(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] lower: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] upper: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     by_affine_setting!(family, "symmetryElementsIn", |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
         let corner = |value: &JsValue, name: &str| {
@@ -283,12 +294,22 @@ struct InequalityParts {
     bound: f64,
 }
 
+encode_fields!(InequalityParts {
+    coefficients,
+    bound
+});
+
 /// A facet of an asymmetric unit at the boundary (`FacetParts`).
 #[derive(Serialize)]
 struct FacetParts {
     inequality: f64,
     vertices: Vec<f64>,
 }
+
+encode_fields!(FacetParts {
+    inequality,
+    vertices
+});
 
 /// [`AsymmetricUnit`] at the boundary (`UnitParts`).
 #[derive(Serialize)]
@@ -300,6 +321,14 @@ struct UnitParts {
     #[serde(skip_serializing_if = "Option::is_none")]
     edges: Option<Vec<f64>>,
 }
+
+encode_fields!(UnitParts {
+    inequalities,
+    vertices,
+    facets,
+    directions,
+    edges
+});
 
 /// The edges of an asymmetric unit, which the crate gives in the plane only.
 trait Edges {
@@ -372,15 +401,15 @@ impl UnitParts {
 /// # Errors
 ///
 /// The refusals of the boundary for the key and the index of an instance that is none.
-#[wasm_bindgen(unchecked_return_type = "UnitParts")]
+#[wasm_bindgen]
 pub fn setting_asymmetric_unit(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     by_affine_setting!(family, "asymmetricUnit", |K, N, OPERATION| {
         let setting = setting_of!(K, key, index, OPERATION);
         let unit: &AsymmetricUnit<N> = setting.asymmetric_unit();
-        Ok(to_js(&UnitParts::of(unit, OPERATION)?))
+        Ok(Flat::of(&UnitParts::of(unit, OPERATION)?))
     })
 }

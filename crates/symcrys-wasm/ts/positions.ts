@@ -3,30 +3,31 @@
 // results that hold the data the crate gave, compared field by field, each field as its own type
 // compares (decision 22).
 
-import type { DistanceParts, PositionParts } from '../pkg/symcrys_wasm.js';
-import { instance, jsonInteger, jsonIntegers, jsonLetter, jsonObject, numbers, rationals } from './arguments.js';
-import { Coordinates, coordinatesOfParts } from './coordinates.js';
+import { instance, jsonInteger, jsonIntegers, jsonLetter, jsonObject, numbers } from './arguments.js';
+import { Coordinates, readCoordinates } from './coordinates.js';
 import { within } from './errors.js';
-import { Rational, rationalOf } from './rational.js';
+import { Flat } from './flat.js';
+import { Rational } from './rational.js';
 import { GIVEN, describe, given } from './values.js';
 
-/** The Wyckoff position of the parts the crate gave (`PositionParts`), taken as `unknown`, so that
- * the declarations name no type of the native module. */
-export function wyckoffPositionOf(parts: unknown): WyckoffPosition {
-  const p = parts as PositionParts;
-  return given(
-    WyckoffPosition,
-    p.letter,
-    p.multiplicity,
-    p.siteSymmetrySymbol,
-    Object.freeze(p.coordinates.map((c) => coordinatesOfParts(c))),
-    numbers(p.siteSymmetryOperations),
-  );
+/** The Wyckoff position that the crate wrote next: its letter, multiplicity, oriented symbol,
+ * coordinates and the operations of the site symmetry of its first coordinates. */
+function readPosition(r: Flat): WyckoffPosition {
+  const letter = r.text();
+  const multiplicity = r.number();
+  const siteSymmetrySymbol = r.text();
+  const coordinates = r.frozenList(readCoordinates);
+  return given(WyckoffPosition, letter, multiplicity, siteSymmetrySymbol, coordinates, r.numbers());
 }
 
-/** The Wyckoff positions of the parts the crate gave (`PositionParts[]`). */
-export function wyckoffPositionsOf(parts: unknown): WyckoffPosition[] {
-  return (parts as readonly unknown[]).map(wyckoffPositionOf);
+/** The Wyckoff position of a result of the crate. */
+export function wyckoffPositionOf(data: Float64Array): WyckoffPosition {
+  return Flat.read(data, readPosition);
+}
+
+/** The Wyckoff positions of a result of the crate, a list of positions. */
+export function wyckoffPositionsOf(data: Float64Array): WyckoffPosition[] {
+  return Flat.read(data, (r) => r.list(readPosition));
 }
 
 /** The array `name` of `operation` of indices, ascending and distinct: a `RangeError` for one
@@ -267,17 +268,21 @@ export class WyckoffPosition {
   }
 }
 
-/** The distances of the parts the crate gave (`DistanceParts[]`), of a point exact or in floating
+/** The distances of a result of the crate, a list of distances, of a point exact or in floating
  * point. */
-export function distancesOf(exact: boolean, parts: unknown): WyckoffDistance<readonly Rational[] | readonly number[]>[] {
-  return (parts as readonly DistanceParts[]).map(
-    (d) =>
-      given(
-        WyckoffDistance,
-        wyckoffPositionOf(d.position),
-        exact ? rationals(d.point as never) : numbers(d.point as number[]),
-        exact ? rationalOf(d.distance as never) : d.distance,
-      ) as WyckoffDistance<readonly Rational[] | readonly number[]>,
+export function distancesOf(
+  exact: boolean,
+  data: Float64Array,
+): WyckoffDistance<readonly Rational[] | readonly number[]>[] {
+  return Flat.read(data, (r) =>
+    r.list((t) => {
+      const position = readPosition(t);
+      const point = exact ? t.rationals() : t.numbers();
+      const distance = exact ? t.rational() : t.number();
+      return given(WyckoffDistance, position, point, distance) as WyckoffDistance<
+        readonly Rational[] | readonly number[]
+      >;
+    }),
   );
 }
 

@@ -3,16 +3,7 @@
 // and p as plain values (rule Q). Every value is made, read and answered by the crate.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import type { ChangeParts } from '../pkg/symcrys_wasm.js';
-import {
-  exact,
-  exactness,
-  instance,
-  jsonObject,
-  options as optionsOf,
-  rationalRows,
-  rationals,
-} from './arguments.js';
+import { exact, exactness, instance, jsonObject, options as optionsOf } from './arguments.js';
 import { call } from './errors.js';
 import { Flat } from './flat.js';
 import type { Hkl, Uvw } from './indices.js';
@@ -37,13 +28,6 @@ function changeFields(r: Flat): ChangeFields {
 /** The change that the crate wrote next. */
 export function readChange(r: Flat): CoordinateChange {
   return given(CoordinateChange, changeFields(r));
-}
-
-/** The change of the parts the crate gave as an object (`ChangeParts`), within the results that
- * cross the boundary as objects. */
-export function changeOfParts(parts: unknown): CoordinateChange {
-  const { linear, shift } = parts as ChangeParts;
-  return given(CoordinateChange, [rationalRows(linear), rationals(shift)] satisfies ChangeFields);
 }
 
 /** A vector the crate gave, as `Rational`s where it is exact and numbers otherwise. */

@@ -3,8 +3,7 @@
 // value is made, read, written and compared by the crate.
 
 import * as native from '../pkg/symcrys_wasm.js';
-import type { CoordinatesParts } from '../pkg/symcrys_wasm.js';
-import { exact, fields, instance, jsonObject, rationals, rows } from './arguments.js';
+import { exact, fields, instance, jsonObject } from './arguments.js';
 import { call } from './errors.js';
 import { Flat } from './flat.js';
 import type { Rational } from './rational.js';
@@ -28,13 +27,6 @@ function coordinatesFields(r: Flat): CoordinatesFields {
 /** The coordinates that the crate wrote next. */
 export function readCoordinates(r: Flat): Coordinates {
   return given(Coordinates, coordinatesFields(r));
-}
-
-/** The coordinates of the parts the crate gave as an object (`CoordinatesParts`), within the
- * results that cross the boundary as objects. */
-export function coordinatesOfParts(parts: unknown): Coordinates {
-  const { linear, constant } = parts as CoordinatesParts;
-  return given(Coordinates, [rows(linear), rationals(constant)] satisfies CoordinatesFields);
 }
 
 /**

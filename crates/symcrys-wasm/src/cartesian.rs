@@ -24,9 +24,7 @@ use crate::analyses::{SiteValue, Value, entries, indices_result};
 use crate::arrays::{
     Item, array, dimension, entries as items, integers, numbers, rows, square, vector,
 };
-use crate::boundary::{
-    Refusal, count_result, index_of, number, serde_reason, to_js, tolerance, type_of,
-};
+use crate::boundary::{Refusal, count_result, index_of, number, serde_reason, tolerance, type_of};
 use crate::flat::{Flat, encode_fields};
 use crate::names::Member;
 use crate::operations::Reversal;
@@ -351,6 +349,14 @@ struct DescriptionParts {
     has_time_reversal: bool,
 }
 
+encode_fields!(DescriptionParts {
+    kind,
+    n,
+    axis,
+    sense,
+    has_time_reversal
+});
+
 impl DescriptionParts {
     /// The parts of `d`.
     fn of<const N: usize>(d: &CartesianOperationDescription<N>) -> Self {
@@ -384,11 +390,11 @@ fn described<const N: usize, T: Reversal>(
     given: GivenOp,
     options_tolerance: &JsValue,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
+) -> Result<Vec<f64>, Refusal> {
     let op = given.typed::<N, T>("the operation", operation)?;
     let (t, _) = operations_tolerance(options_tolerance, operation)?;
     let d = op.describe_with(t).map_err(Refusal::of(operation))?;
-    Ok(to_js(&DescriptionParts::of(&d)))
+    Ok(Flat::of(&DescriptionParts::of(&d)))
 }
 
 /// `describe({ tolerance })` of `CartesianOp`: the operation described as ITA names it, the axis
@@ -398,11 +404,11 @@ fn described<const N: usize, T: Reversal>(
 ///
 /// The refusals of the boundary for the parts of an instance that is none and the tolerance; the
 /// crate's refusals.
-#[wasm_bindgen(unchecked_return_type = "CartesianDescriptionParts")]
+#[wasm_bindgen]
 pub fn cartesian_op_describe(
     #[wasm_bindgen(unchecked_param_type = "unknown")] op: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "CartesianOp.describe";
     let given = GivenOp::read(op, "the operation", OPERATION)?;
     let (n, magnetic) = (given.dimension(), given.is_magnetic());
@@ -648,6 +654,15 @@ struct SiteParts {
     is_general: bool,
 }
 
+encode_fields!(SiteParts {
+    site,
+    operations,
+    group,
+    translations,
+    multiplicity,
+    is_general
+});
+
 impl SiteParts {
     /// The parts of `s`, a result of `operation`.
     fn of<const N: usize, T: Reversal>(
@@ -697,13 +712,13 @@ fn site_of<const N: usize, T: Reversal>(
     value: &JsValue,
     options_tolerance: &JsValue,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
+) -> Result<Vec<f64>, Refusal> {
     let v = direction::<N>(value, operation)?;
     let t = directions_tolerance(options_tolerance, operation)?;
     let site = group
         .site_symmetry_with(v, t)
         .map_err(Refusal::of(operation))?;
-    Ok(to_js(&SiteParts::of(&site, operation)?))
+    Ok(Flat::of(&SiteParts::of(&site, operation)?))
 }
 
 /// `orbit(direction, { tolerance })` of a group.
@@ -712,7 +727,7 @@ fn orbit_of<const N: usize, T: Reversal>(
     value: &JsValue,
     options_tolerance: &JsValue,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
+) -> Result<Vec<f64>, Refusal> {
     let v = direction::<N>(value, operation)?;
     let t = directions_tolerance(options_tolerance, operation)?;
     let orbit = group.orbit_with(v, t).map_err(Refusal::of(operation))?;
@@ -729,6 +744,14 @@ struct IdentifiedParts {
     orientation: Vec<Vec<f64>>,
     correspondence: Vec<f64>,
 }
+
+encode_fields!(IdentifiedParts {
+    family,
+    key,
+    setting,
+    orientation,
+    correspondence
+});
 
 impl IdentifiedParts {
     /// The parts of `identified`, of a key of `family`, a result of `operation`.
@@ -750,16 +773,17 @@ impl IdentifiedParts {
     }
 }
 
-/// The parts of a point group identified, or `undefined` for none, a result of `operation`.
+/// The parts of a point group identified, or none, a result of `operation`.
 fn identified<K: PointGroupKey + std::fmt::Display, const N: usize>(
     found: Option<CartesianIdentified<K, N>>,
     family: &'static str,
     operation: &'static str,
-) -> Result<JsValue, Refusal> {
-    Ok(match found {
-        None => JsValue::UNDEFINED,
-        Some(found) => to_js(&IdentifiedParts::of(&found, family, operation)?),
-    })
+) -> Result<Vec<f64>, Refusal> {
+    Ok(Flat::of(
+        &found
+            .map(|found| IdentifiedParts::of(&found, family, operation))
+            .transpose()?,
+    ))
 }
 
 /// The refusal of the point group of a group with time reversal: the magnetic point groups are
@@ -833,12 +857,12 @@ impl HeldCartesianGroup {
     /// # Errors
     ///
     /// The crate's refusals.
-    #[wasm_bindgen(unchecked_return_type = "CartesianDescriptionParts[]")]
-    pub fn describe_operations(&self) -> Result<JsValue, JsValue> {
+    #[wasm_bindgen]
+    pub fn describe_operations(&self) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "CartesianGroup.describeOperations";
         Ok(with_group!(&self.group, |g| {
             let list = g.describe_operations().map_err(Refusal::of(OPERATION))?;
-            to_js(&list.iter().map(DescriptionParts::of).collect::<Vec<_>>())
+            Flat::of(&list.iter().map(DescriptionParts::of).collect::<Vec<_>>())
         }))
     }
 
@@ -848,8 +872,8 @@ impl HeldCartesianGroup {
     /// # Errors
     ///
     /// The refusal of a group with time reversal (`magnetic_refused`).
-    #[wasm_bindgen(unchecked_return_type = "CartesianIdentifiedParts | undefined")]
-    pub fn point_group(&self) -> Result<JsValue, JsValue> {
+    #[wasm_bindgen]
+    pub fn point_group(&self) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "CartesianGroup.pointGroup";
         Ok(match &self.group {
             Groups::Line(g) => identified(g.point_group(), "LinePointGroup", OPERATION)?,
@@ -867,12 +891,12 @@ impl HeldCartesianGroup {
     ///
     /// The refusals of the boundary for the direction and the tolerance; a `RangeError` for a
     /// direction of another dimension; the crate's refusals.
-    #[wasm_bindgen(unchecked_return_type = "CartesianSiteParts")]
+    #[wasm_bindgen]
     pub fn site_symmetry(
         &self,
         #[wasm_bindgen(unchecked_param_type = "unknown")] direction: &JsValue,
         #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
-    ) -> Result<JsValue, JsValue> {
+    ) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "CartesianGroup.siteSymmetry";
         Ok(with_group!(&self.group, |g| site_of(
             g,
@@ -887,12 +911,12 @@ impl HeldCartesianGroup {
     /// # Errors
     ///
     /// As [`site_symmetry`](Self::site_symmetry).
-    #[wasm_bindgen(unchecked_return_type = "EntryParts[]")]
+    #[wasm_bindgen]
     pub fn orbit(
         &self,
         #[wasm_bindgen(unchecked_param_type = "unknown")] direction: &JsValue,
         #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
-    ) -> Result<JsValue, JsValue> {
+    ) -> Result<Vec<f64>, JsValue> {
         const OPERATION: &str = "CartesianGroup.orbit";
         Ok(with_group!(&self.group, |g| orbit_of(
             g,
@@ -1006,10 +1030,10 @@ fn site_given<const N: usize, T: Reversal>(
 ///
 /// The refusals of the boundary for the fields of an instance that is none; the refusal of a
 /// group with time reversal (`magnetic_refused`); the crate's refusals.
-#[wasm_bindgen(unchecked_return_type = "CartesianIdentifiedParts | undefined")]
+#[wasm_bindgen]
 pub fn site_symmetry_cartesian_point_group(
     #[wasm_bindgen(unchecked_param_type = "unknown")] site_symmetry: &JsValue,
-) -> Result<JsValue, JsValue> {
+) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SiteSymmetry.pointGroup";
     if !site_symmetry.is_object() || site_symmetry.is_array() {
         return Err(Refusal::Type(format!(

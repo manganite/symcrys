@@ -6,16 +6,10 @@
 // own type compares (decision 22).
 
 import * as native from '../pkg/symcrys_wasm.js';
-import type {
-  AffineDescriptionParts,
-  DescriptionParts,
-  ElementsParts,
-  PositionParts,
-  RationalParts,
-} from '../pkg/symcrys_wasm.js';
-import { instance, jsonInteger, jsonObject, rationals } from './arguments.js';
-import { Coordinates, coordinatesOfParts } from './coordinates.js';
+import { instance, jsonInteger, jsonObject } from './arguments.js';
+import { Coordinates, readCoordinates } from './coordinates.js';
 import { call, within } from './errors.js';
+import { Flat } from './flat.js';
 import { Uvw } from './indices.js';
 import * as members from './members.js';
 import { Rational } from './rational.js';
@@ -54,10 +48,37 @@ export type OperationKind = (typeof members.OperationKind)[number];
  */
 export type Sense = (typeof members.Sense)[number];
 
-/** The descriptions of the parts the crate gave (`DescriptionParts[]`), taken as `unknown` so
+/** The fields of a description of an operation as the native module gives them. */
+interface DescriptionParts {
+  readonly kind: string;
+  readonly n: number;
+  readonly axis: readonly number[] | undefined;
+  readonly sense: string | undefined;
+  readonly hasTimeReversal: boolean;
+  readonly dimension: number;
+}
+
+/** The description of an operation that the crate wrote next. */
+function readDescription(r: Flat): OperationDescription {
+  const kind = r.text();
+  const n = r.number();
+  const axis = r.option((t) => t.numbers());
+  const sense = r.option((t) => t.text());
+  const hasTimeReversal = r.boolean();
+  return given(OperationDescription, {
+    kind,
+    n,
+    axis,
+    sense,
+    hasTimeReversal,
+    dimension: r.number(),
+  } satisfies DescriptionParts);
+}
+
+/** The descriptions of a result of the crate, a list of descriptions (`DescriptionParts[]`), so
  * that the declarations name no type of the native module. */
-export function descriptionsOf(parts: unknown): OperationDescription[] {
-  return (parts as readonly DescriptionParts[]).map((p) => given(OperationDescription, p));
+export function descriptionsOf(data: Float64Array): OperationDescription[] {
+  return Flat.read(data, (r) => r.list(readDescription));
 }
 
 /** The fields of a description, its axis by its indices, as the native module reads them. */
@@ -189,7 +210,7 @@ export class OperationDescription {
    * ```
    */
   static parse(text: string, dimension: number): OperationDescription {
-    return given(OperationDescription, call(() => native.operation_description_parse(text, dimension)));
+    return Flat.read(call(() => native.operation_description_parse(text, dimension)), readDescription);
   }
 
   /**
@@ -216,11 +237,9 @@ export class OperationDescription {
         operation,
       );
       const axis = fields['axis'] === undefined ? undefined : Uvw.fromJSON(fields['axis']).indices;
-      return given(
-        OperationDescription,
-        call(() =>
-          native.operation_description_from_json({ ...fields, axis }, fields['dimension']),
-        ),
+      return Flat.read(
+        call(() => native.operation_description_from_json({ ...fields, axis }, fields['dimension'])),
+        readDescription,
       );
     });
   }
@@ -294,9 +313,26 @@ export class OperationDescription {
   }
 }
 
-/** The elements along a direction of the parts the crate gave. */
-function elementsOf(parts: ElementsParts): DirectionElements {
-  return given(DirectionElements, parts);
+/** The fields of the elements along a symmetry direction as the native module gives them. */
+interface ElementsParts {
+  readonly direction: readonly number[];
+  readonly hasMirror: boolean;
+  readonly rotation: number | undefined;
+  readonly rotoinversion: number | undefined;
+}
+
+/** The elements along a direction that the crate wrote next. */
+function readElements(r: Flat): DirectionElements {
+  const direction = r.numbers();
+  const hasMirror = r.boolean();
+  const rotation = r.option((t) => t.number());
+  const rotoinversion = r.option((t) => t.number());
+  return given(DirectionElements, {
+    direction,
+    hasMirror,
+    rotation,
+    rotoinversion,
+  } satisfies ElementsParts);
 }
 
 /**
@@ -383,12 +419,12 @@ export class DirectionElements {
         }
         return n;
       };
-      return elementsOf({
+      return given(DirectionElements, {
         direction: [...direction.indices],
         hasMirror,
-        ...optional('rotation', order('rotation', [2, 3, 4, 6])),
-        ...optional('rotoinversion', order('rotoinversion', [3, 4, 6])),
-      });
+        rotation: order('rotation', [2, 3, 4, 6]),
+        rotoinversion: order('rotoinversion', [3, 4, 6]),
+      } satisfies ElementsParts);
     });
   }
 
@@ -666,10 +702,14 @@ export class SymmetryPosition {
   }
 }
 
-/** The positions of the parts the crate gave. */
-export function positionsOf(parts: unknown): SymmetryPosition[] {
-  return (parts as readonly PositionParts[]).map((p) =>
-    given(SymmetryPosition, p.position, p.symbol, p.directions.map(elementsOf)),
+/** The positions of a result of the crate, a list of the positions of the symmetry directions. */
+export function positionsOf(data: Float64Array): SymmetryPosition[] {
+  return Flat.read(data, (r) =>
+    r.list((t) => {
+      const position = t.number();
+      const symbol = t.option((u) => u.text());
+      return given(SymmetryPosition, position, symbol, t.list(readElements));
+    }),
   );
 }
 
@@ -694,25 +734,32 @@ export function positionsOf(parts: unknown): SymmetryPosition[] {
  */
 export type AffineOperationKind = (typeof members.AffineOperationKind)[number];
 
-/** The description of an affine operation of the parts the crate gave (`AffineDescriptionParts`),
- * taken as `unknown`, so that the declarations name no type of the native module. */
-export function affineDescriptionOf(parts: unknown): AffineOperationDescription {
-  const p = parts as AffineDescriptionParts;
-  const vector = (v: readonly RationalParts[] | undefined) => (v === undefined ? undefined : rationals(v));
+/** The description of an affine operation that the crate wrote next. */
+function readAffineDescription(r: Flat): AffineOperationDescription {
+  const kind = r.text();
+  const linear = readDescription(r);
+  const translation = r.option((t) => t.rationals());
+  const location = r.option(readCoordinates);
+  const intrinsicTranslation = r.option((t) => t.rationals());
   return given(
     AffineOperationDescription,
-    p.kind,
-    given(OperationDescription, p.linear),
-    vector(p.translation),
-    p.location === undefined ? undefined : coordinatesOfParts(p.location),
-    vector(p.intrinsicTranslation),
-    vector(p.inversionPoint),
+    kind,
+    linear,
+    translation,
+    location,
+    intrinsicTranslation,
+    r.option((t) => t.rationals()),
   );
 }
 
-/** The descriptions of affine operations of the parts the crate gave. */
-export function affineDescriptionsOf(parts: unknown): AffineOperationDescription[] {
-  return (parts as readonly unknown[]).map(affineDescriptionOf);
+/** The description of an affine operation of a result of the crate. */
+export function affineDescriptionOf(data: Float64Array): AffineOperationDescription {
+  return Flat.read(data, readAffineDescription);
+}
+
+/** The descriptions of affine operations of a result of the crate, a list of descriptions. */
+export function affineDescriptionsOf(data: Float64Array): AffineOperationDescription[] {
+  return Flat.read(data, (r) => r.list(readAffineDescription));
 }
 
 /** Whether two optional arrays of rationals are equal. */
@@ -943,7 +990,7 @@ export class AffineOperationDescription {
    * ```
    */
   lineDirection(): Uvw | undefined {
-    const indices = call(() =>
+    const data = call(() =>
       native.affine_operation_description_line_direction(
         {
           kind: this.kind,
@@ -956,6 +1003,7 @@ export class AffineOperationDescription {
         this.linear.toJSON().dimension,
       ),
     );
+    const indices = Flat.read(data, (r) => r.option((t) => t.numbers()));
     return indices === undefined ? undefined : given(Uvw, indices);
   }
 
