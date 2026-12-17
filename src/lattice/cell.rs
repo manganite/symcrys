@@ -82,7 +82,11 @@ impl PlaneCellParameters {
     ///
     /// [`Error::NotFinite`] for a parameter that is not finite; [`Error::InvalidInput`] for an
     /// edge length that is not positive or a γ outside (0°, 180°) or with sin γ at most
-    /// [`FLAT_CELL_RATIO`]; [`Error::OutOfRange`] for an entry beyond the range of `f64`.
+    /// [`FLAT_CELL_RATIO`]; [`Error::OutOfRange`] for an entry or an edge length of the basis
+    /// beyond the range of `f64`; [`Error::Singular`] for a basis that [`Lattice::new`] refuses as
+    /// degenerate, which a γ can give near the bound, or farther inside it where an entry of the
+    /// basis is subnormal, wherever the rounding of the entries makes the basis flatter than the
+    /// angle.
     pub fn lattice(&self) -> Result<Lattice<2>> {
         crate::error::named("PlaneCellParameters::lattice", || {
             Lattice::<2>::from_plane_parameters(self)
@@ -114,7 +118,10 @@ impl CellAngles {
     }
 
     /// Whether the angles belong to a cell: each between 0° and 180°, and the axes not in one plane
-    /// (V/(abc) above [`FLAT_CELL_RATIO`]).
+    /// (V/(abc) above [`FLAT_CELL_RATIO`]). The angles alone decide it: a cell whose angles lie
+    /// near the bound, or farther inside it where an entry of the basis is subnormal, can still be
+    /// refused by [`CellParameters::lattice`], where the rounding of the entries of the basis
+    /// computed from them makes it flatter than the angles and [`Lattice::new`] refuses it.
     ///
     /// # Errors
     ///
@@ -153,8 +160,11 @@ impl CellParameters {
     /// # Errors
     ///
     /// [`Error::NotFinite`] for a parameter that is not finite; [`Error::InvalidInput`] for an
-    /// edge length that is not positive or angles that give no cell; [`Error::OutOfRange`] for an
-    /// entry beyond the range of `f64`.
+    /// edge length that is not positive or angles that give no cell ([`CellAngles::is_cell`]);
+    /// [`Error::OutOfRange`] for an entry or an edge length of the basis beyond the range of
+    /// `f64`; [`Error::Singular`] for a basis that [`Lattice::new`] refuses as degenerate, which
+    /// angles can give near the bound, or farther inside it where an entry of the basis is
+    /// subnormal, wherever the rounding of the entries makes the basis flatter than the angles.
     pub fn lattice(&self) -> Result<Lattice<3>> {
         crate::error::named("CellParameters::lattice", || {
             Lattice::<3>::from_parameters(self)
@@ -201,28 +211,33 @@ impl<const N: usize> Lattice<N> {
     /// determinant to the product of the edge lengths is at most [`FLAT_CELL_RATIO`].
     pub fn new(basis: impl Into<Matrix<f64, N>>) -> Result<Self> {
         crate::error::named("Lattice::new", || {
-            assert_small::<N>();
-            let basis = basis.into();
-            let operation = "Lattice::new";
-            let rows = basis.rows();
-            let mut a = [[Ext::ZERO; N]; N];
-            for (row, out) in rows.iter().zip(&mut a) {
-                *out = ext(row, operation)?;
-            }
-            let mut product = Ext::ONE;
-            for j in 0..N {
-                let length = basis.column(j).norm().map_err(|e| match e {
-                    Error::OutOfRange { .. } => Error::OutOfRange { operation },
-                    other => other,
-                })?;
-                product = product.mul(Ext::new(length));
-            }
-            let det = leibniz(N, |r, c| a[r][c]).abs();
-            if !product.mul(Ext::new(FLAT_CELL_RATIO)).abs_lt(det) {
-                return Err(Error::Singular { operation });
-            }
-            Ok(Self { basis })
+            Self::checked(basis.into(), "Lattice::new")
         })
+    }
+
+    /// The lattice of a basis, checked as [`Lattice::new`] checks it, with `operation` named in
+    /// its errors: the one constructor of a lattice, so that every lattice, also one computed
+    /// from the parameters of a cell, has a basis that [`Lattice::new`] accepts.
+    fn checked(basis: Matrix<f64, N>, operation: &'static str) -> Result<Self> {
+        assert_small::<N>();
+        let rows = basis.rows();
+        let mut a = [[Ext::ZERO; N]; N];
+        for (row, out) in rows.iter().zip(&mut a) {
+            *out = ext(row, operation)?;
+        }
+        let mut product = Ext::ONE;
+        for j in 0..N {
+            let length = basis.column(j).norm().map_err(|e| match e {
+                Error::OutOfRange { .. } => Error::OutOfRange { operation },
+                other => other,
+            })?;
+            product = product.mul(Ext::new(length));
+        }
+        let det = leibniz(N, |r, c| a[r][c]).abs();
+        if !product.mul(Ext::new(FLAT_CELL_RATIO)).abs_lt(det) {
+            return Err(Error::Singular { operation });
+        }
+        Ok(Self { basis })
     }
 
     /// The basis, the edge vectors as columns.
@@ -400,9 +415,7 @@ impl Lattice<3> {
     ///
     /// # Errors
     ///
-    /// [`Error::NotFinite`] for a parameter that is not finite; [`Error::InvalidInput`] for an
-    /// edge length that is not positive or angles that give no cell; [`Error::OutOfRange`] for an
-    /// entry beyond the range of `f64`.
+    /// As [`CellParameters::lattice`].
     fn from_parameters(p: &CellParameters) -> Result<Self> {
         let operation = "CellParameters::lattice";
         check_edges(&[p.a, p.b, p.c], operation)?;
@@ -439,11 +452,7 @@ impl Lattice<3> {
                 *o = x.to_f64(operation)?;
             }
         }
-        // The angles decided that the cell is not degenerate; the basis computed from them is not
-        // measured again, so that a cell has one answer.
-        Ok(Self {
-            basis: Matrix::new(basis),
-        })
+        Self::checked(Matrix::new(basis), operation)
     }
 
     /// The parameters of the cell: edge lengths and angles in degrees, independent of the
@@ -468,9 +477,7 @@ impl Lattice<2> {
     ///
     /// # Errors
     ///
-    /// [`Error::NotFinite`] for a parameter that is not finite; [`Error::InvalidInput`] for an
-    /// edge length that is not positive or a γ outside (0°, 180°) or with sin γ at most
-    /// [`FLAT_CELL_RATIO`]; [`Error::OutOfRange`] for an entry beyond the range of `f64`.
+    /// As [`PlaneCellParameters::lattice`].
     fn from_plane_parameters(p: &PlaneCellParameters) -> Result<Self> {
         let operation = "PlaneCellParameters::lattice";
         check_edges(&[p.a, p.b], operation)?;
@@ -497,11 +504,7 @@ impl Lattice<2> {
                 *o = x.to_f64(operation)?;
             }
         }
-        // The angles decided that the cell is not degenerate; the basis computed from them is not
-        // measured again, so that a cell has one answer.
-        Ok(Self {
-            basis: Matrix::new(basis),
-        })
+        Self::checked(Matrix::new(basis), operation)
     }
 
     /// The parameters of the cell: edge lengths and the angle in degrees.
@@ -767,6 +770,311 @@ mod tests {
                         ((angle - expected) / expected).abs() < relative,
                         "{case}: {angle} against {expected}"
                     );
+                }
+            }
+        }
+    }
+
+    /// The cells of γ in steps of one unit in the last place, `WIDTH` steps on each side of a γ at
+    /// which `lattice` turns from accepting the cell (at `accepted`) to refusing it (at
+    /// `refused`), found by bisection. Each `lattice(γ)` is refused or gives a lattice that
+    /// [`Lattice::new`] rebuilds from its basis, the same basis, and that, with the feature
+    /// `serde`, is read back from its JSON as the same lattice. The refusals of the sweep, each
+    /// with its γ, and the number of lattices.
+    fn sweep_across_the_bound<const N: usize>(
+        accepted: f64,
+        refused: f64,
+        lattice: impl Fn(f64) -> Result<Lattice<N>>,
+    ) -> (Vec<(f64, Error)>, usize) {
+        const WIDTH: usize = 2048;
+        let step = |x: f64| {
+            if accepted < refused {
+                x.next_up()
+            } else {
+                x.next_down()
+            }
+        };
+        let back = |x: f64| {
+            if accepted < refused {
+                x.next_down()
+            } else {
+                x.next_up()
+            }
+        };
+        let (mut inside, mut outside) = (accepted, refused);
+        assert!(lattice(inside).is_ok() && lattice(outside).is_err());
+        loop {
+            let mid = inside + (outside - inside) / 2.0;
+            if mid == inside || mid == outside {
+                break;
+            }
+            if lattice(mid).is_ok() {
+                inside = mid;
+            } else {
+                outside = mid;
+            }
+        }
+        let mut gamma = inside;
+        for _ in 0..WIDTH {
+            gamma = back(gamma);
+        }
+        let (mut refusals, mut lattices) = (Vec::new(), 0);
+        for _ in 0..=2 * WIDTH {
+            match lattice(gamma) {
+                Err(e) => refusals.push((gamma, e)),
+                Ok(l) => {
+                    lattices += 1;
+                    assert_eq!(Lattice::new(*l.basis()), Ok(l), "γ = {gamma:?}");
+                    #[cfg(feature = "serde")]
+                    {
+                        let json = serde_json::to_string(&l).expect("a lattice is written");
+                        let read: Lattice<N> = serde_json::from_str(&json)
+                            .unwrap_or_else(|e| panic!("γ = {gamma:?}: {json} is not read: {e}"));
+                        assert_eq!(read, l, "γ = {gamma:?}");
+                    }
+                }
+            }
+            gamma = step(gamma);
+        }
+        (refusals, lattices)
+    }
+
+    #[test]
+    fn a_cell_at_the_degenerate_bound_is_refused_or_rebuilt_from_its_basis() {
+        // (#242) a = 1, b = 2, c = 3, α = 1°, β = 60°: the cell is flat at γ = 61°, and degenerate
+        // where V/(abc) is at most 10⁻⁶, near γ = 61° − 2.2·10⁻⁹°. The angles and the basis
+        // computed from them decide the bound each with its own rounding, which in the radicand
+        // cancels to a relative error of about 10⁻⁴: within a few dozen units in the last place
+        // of γ the two disagree, and where the basis is the flatter one, the cell is refused as
+        // `Lattice::new` refuses its basis. Which γ these are depends on the `sin` and `cos` of
+        // the platform.
+        let parameters = |gamma| CellParameters {
+            a: 1.0,
+            b: 2.0,
+            c: 3.0,
+            alpha: 1.0,
+            beta: 60.0,
+            gamma,
+        };
+        let (refusals, lattices) =
+            sweep_across_the_bound(61.0 - 1e-8, 61.0, |gamma| parameters(gamma).lattice());
+        assert!(lattices > 0 && !refusals.is_empty());
+        let mut by_the_basis = 0;
+        for (gamma, e) in &refusals {
+            if parameters(*gamma).angles().is_cell() == Ok(true) {
+                by_the_basis += 1;
+                assert_eq!(
+                    *e,
+                    Error::Singular {
+                        operation: "CellParameters::lattice"
+                    },
+                    "γ = {gamma:?}"
+                );
+            } else {
+                assert!(
+                    matches!(
+                        e,
+                        Error::InvalidInput {
+                            operation: "CellParameters::lattice",
+                            ..
+                        }
+                    ),
+                    "γ = {gamma:?}: {e:?}"
+                );
+            }
+        }
+        assert!(
+            by_the_basis > 0,
+            "no cell of the sweep is refused by its basis"
+        );
+    }
+
+    #[test]
+    fn a_cell_of_the_plane_at_the_degenerate_bound_is_refused_or_rebuilt_from_its_basis() {
+        // a = 1, b = 2: degenerate where sin γ is at most 10⁻⁶, near γ = 5.7·10⁻⁵° and
+        // 180° − 5.7·10⁻⁵°.
+        let lattice = |gamma| {
+            PlaneCellParameters {
+                a: 1.0,
+                b: 2.0,
+                gamma,
+            }
+            .lattice()
+        };
+        for (accepted, refused) in [(1e-4, 1e-5), (180.0 - 1e-4, 180.0 - 1e-5)] {
+            let (refusals, lattices) = sweep_across_the_bound(accepted, refused, lattice);
+            assert!(lattices > 0 && !refusals.is_empty());
+            for (gamma, e) in refusals {
+                assert!(
+                    matches!(
+                        e,
+                        Error::InvalidInput {
+                            operation: "PlaneCellParameters::lattice",
+                            ..
+                        } | Error::Singular {
+                            operation: "PlaneCellParameters::lattice"
+                        }
+                    ),
+                    "γ = {gamma:?}: {e:?}"
+                );
+            }
+        }
+    }
+
+    /// The cells of a subnormal edge e = n·2⁻¹⁰⁷⁴, n from 2¹⁶ to 2²³ in steps of 2¹⁰. Each
+    /// `lattice(e)` is refused as `Singular`, or as `OutOfRange` where an entry of the basis
+    /// rounds to zero, both named `operation`, or gives a lattice that [`Lattice::new`] rebuilds
+    /// from its basis. The numbers of refusals as `Singular` and of lattices.
+    fn sweep_subnormal_edges<const N: usize>(
+        operation: &'static str,
+        lattice: impl Fn(f64) -> Result<Lattice<N>>,
+    ) -> (usize, usize) {
+        let (mut singular, mut lattices) = (0, 0);
+        for n in ((1_u64 << 16)..=(1 << 23)).step_by(1 << 10) {
+            let e = f64::from_bits(n);
+            match lattice(e) {
+                Ok(l) => {
+                    lattices += 1;
+                    assert_eq!(Lattice::new(*l.basis()), Ok(l), "e = {e:e}");
+                }
+                Err(Error::Singular { operation: o }) if o == operation => singular += 1,
+                Err(Error::OutOfRange { operation: o }) if o == operation => {}
+                Err(other) => panic!("e = {e:e}: {other:?}"),
+            }
+        }
+        (singular, lattices)
+    }
+
+    #[test]
+    fn a_cell_with_a_subnormal_edge_inside_the_degenerate_bound_is_refused_or_rebuilt_from_its_basis()
+     {
+        // V/(abc) = 1.1·10⁻⁶, a tenth inside the bound, with a subnormal edge: the entry of the
+        // basis that carries the volume, e·1.1·10⁻⁶ (in space divided by sin γ), is a few
+        // subnormal units, and its rounding to one of them makes the basis up to a third flatter
+        // or less flat than the angles. Where it is flatter than the bound, the cell is refused
+        // as `Lattice::new` refuses its basis; where the entry rounds to zero, as out of range.
+        // In the plane: a = 1, b = e, sin γ = 1.1·10⁻⁶.
+        let gamma = 1.1e-6_f64.asin().to_degrees();
+        let (singular, lattices) = sweep_subnormal_edges("PlaneCellParameters::lattice", |b| {
+            PlaneCellParameters { a: 1.0, b, gamma }.lattice()
+        });
+        assert!(
+            singular > 0 && lattices > 0,
+            "{singular} singular, {lattices} lattices"
+        );
+        // In space: a = b = 1, c = e, α = 1°, β = 60°, γ below 61° where the radicand
+        // (V/(abc))² is 1.21·10⁻¹², found by bisection.
+        let angles = |gamma| CellAngles {
+            alpha: 1.0,
+            beta: 60.0,
+            gamma,
+        };
+        let (mut inside, mut flat) = (60.99, 61.0);
+        loop {
+            let mid = inside + (flat - inside) / 2.0;
+            if mid == inside || mid == flat {
+                break;
+            }
+            if angles(mid).radicand() > 1.21e-12 {
+                inside = mid;
+            } else {
+                flat = mid;
+            }
+        }
+        assert_eq!(angles(inside).is_cell(), Ok(true));
+        let (singular, lattices) = sweep_subnormal_edges("CellParameters::lattice", |c| {
+            CellParameters {
+                a: 1.0,
+                b: 1.0,
+                c,
+                alpha: 1.0,
+                beta: 60.0,
+                gamma: inside,
+            }
+            .lattice()
+        });
+        assert!(
+            singular > 0 && lattices > 0,
+            "{singular} singular, {lattices} lattices"
+        );
+    }
+
+    #[test]
+    fn a_cell_of_edges_at_the_largest_number_is_refused_where_an_edge_of_its_basis_overflows() {
+        // Edges of length f64::MAX: the length of an edge computed from the rounded entries of
+        // the basis can lie above f64::MAX, where the cell is refused as `Lattice::new` refuses
+        // its basis; every other cell gives a lattice that its basis rebuilds, whose parameters
+        // have finite lengths, each within the rounding of the entries below f64::MAX. Which
+        // angles overflow depends on the `sin` and `cos` of the platform: in space a grid of
+        // α, β and γ meets both. In the plane, b cos γ and b sin γ with b = f64::MAX round below
+        // their exact values, so that the edge overflows only where cos²γ + sin²γ, rounded,
+        // exceeds 1 by more than the rounding of f64::MAX; the plane is held to the same law
+        // without a count.
+        let max = f64::MAX;
+        let near_max = |x: f64| x <= max && max - x <= 8.0 * f64::EPSILON * max;
+        let angles = (0..20).map(|k| 40.0 + 4.6 * f64::from(k));
+        let (mut refused, mut accepted) = (0, 0);
+        for alpha in angles.clone() {
+            for beta in angles.clone() {
+                for gamma in angles.clone() {
+                    let cell = CellParameters {
+                        a: max,
+                        b: max,
+                        c: max,
+                        alpha,
+                        beta,
+                        gamma,
+                    };
+                    let case = format!("α = {alpha:?}, β = {beta:?}, γ = {gamma:?}");
+                    match cell.lattice() {
+                        Err(Error::InvalidInput { .. }) => {
+                            assert_eq!(cell.angles().is_cell(), Ok(false), "{case}");
+                        }
+                        Err(e) => {
+                            refused += 1;
+                            assert_eq!(
+                                e,
+                                Error::OutOfRange {
+                                    operation: "CellParameters::lattice"
+                                },
+                                "{case}"
+                            );
+                        }
+                        Ok(l) => {
+                            accepted += 1;
+                            assert_eq!(Lattice::new(*l.basis()), Ok(l), "{case}");
+                            let p = l.parameters();
+                            assert_eq!(p.a, max, "{case}");
+                            assert!(near_max(p.b) && near_max(p.c), "{case}: {p:?}");
+                        }
+                    }
+                }
+            }
+        }
+        assert!(
+            refused > 0 && accepted > 0,
+            "{refused} refused, {accepted} accepted"
+        );
+        for k in 1..1800 {
+            let gamma = f64::from(k) / 10.0 + 0.003;
+            let cell = PlaneCellParameters {
+                a: max,
+                b: max,
+                gamma,
+            };
+            match cell.lattice() {
+                Err(e) => assert_eq!(
+                    e,
+                    Error::OutOfRange {
+                        operation: "PlaneCellParameters::lattice"
+                    },
+                    "γ = {gamma:?}"
+                ),
+                Ok(l) => {
+                    assert_eq!(Lattice::new(*l.basis()), Ok(l), "γ = {gamma:?}");
+                    let p = l.parameters();
+                    assert_eq!(p.a, max, "γ = {gamma:?}");
+                    assert!(near_max(p.b), "γ = {gamma:?}: {}", p.b);
                 }
             }
         }
