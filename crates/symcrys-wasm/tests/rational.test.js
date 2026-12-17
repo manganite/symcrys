@@ -149,11 +149,11 @@ test('the denominator 0 is refused as the crate refuses it', () => {
 });
 
 test('an argument that is no Rational is a TypeError', () => {
-  throwsType(() => new Rational(1, 2).equals(0.5), 'Rational.equals: other must be a Rational, not number');
+  throwsType(() => new Rational(1, 2).equals(0.5), 'Rational.equals: other must be an instance of Rational, not number');
   throwsType(() => new Rational(1, 2).equals({ numerator: 1, denominator: 2 }),
-    'Rational.equals: other must be a Rational, not an object');
-  throwsType(() => Rational.compare(Rational.ONE, null), 'Rational.compare: b must be a Rational, not null');
-  throwsType(() => Rational.compare(new Date(0), Rational.ONE), 'Rational.compare: a must be a Rational, not a Date');
+    'Rational.equals: other must be an instance of Rational, not an object');
+  throwsType(() => Rational.compare(Rational.ONE, null), 'Rational.compare: b must be an instance of Rational, not null');
+  throwsType(() => Rational.compare(new Date(0), Rational.ONE), 'Rational.compare: a must be an instance of Rational, not an instance of Date');
 });
 
 test('an instance not made by the package is read again by the crate', () => {

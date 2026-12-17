@@ -145,7 +145,7 @@ test('the changes are refused where they are none', () => {
   throwsKind(() => CoordinateChange.fromLinear([[Rational.ZERO]]), 'Singular', { operation: 'CoordinateChange.fromLinear' });
   throwsKind(() => change('1 0 0; 0 1 0; 0 0 0'), 'Singular', { operation: 'CoordinateChange' });
   throwsError(() => new CoordinateChange([[Rational.ONE]], [0]), TypeError,
-    'CoordinateChange: entry 0 of shift must be a Rational, not number');
+    'CoordinateChange: entry 0 of shift must be an instance of Rational, not number');
   throwsError(() => new CoordinateChange([[1]], [Rational.ZERO]), TypeError);
   throwsError(() => new CoordinateChange([[Rational.ONE]], [Rational.ZERO, Rational.ZERO]), RangeError);
   throwsError(() => CoordinateChange.identity(4), RangeError,

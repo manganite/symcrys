@@ -102,7 +102,7 @@ test('directions, faces and their angles are those of the crate, for every kind 
   throwsKind(() => cubic.direction([NaN, 0, 0]), 'NotFinite', { operation: 'Lattice.direction' });
   throwsKind(() => cubic.faceNormal(new Hkl(0, 0, 0)), 'ZeroVector', { operation: 'Lattice.faceNormal' });
   throwsError(() => cubic.direction(new Hkl(1, 0, 0)), TypeError,
-    'Lattice.direction: uvw must be a Uvw or an array of numbers or Rationals, not a Hkl');
+    'Lattice.direction: uvw must be an instance of Uvw or an array of numbers or Rationals, not an instance of Hkl');
   throwsError(() => cubic.faceNormal(new Uvw(1, 0, 0)), TypeError);
   throwsError(() => cubic.direction([1, 0]), RangeError,
     'Lattice.direction: there are 2 entries in the direction, and the dimension is 3: pass 3 entries');
@@ -185,7 +185,7 @@ test('the JSON forms are the fields and read back as the values', () => {
   throwsKind(() => Lattice.fromJSON({ basis: [[0]] }), 'Singular', { operation: 'Lattice.fromJSON' });
   throwsError(() => CellParameters.fromJSON([1, 2]), TypeError);
   throwsError(() => CellAngles.fromJSON({ alpha: 1, beta: 2 }), TypeError, 'CellAngles.fromJSON: gamma must be a number, not undefined');
-  throwsError(() => lattice.equals(hexagonal), TypeError, 'Lattice.equals: other must be a Lattice, not a CellParameters');
+  throwsError(() => lattice.equals(hexagonal), TypeError, 'Lattice.equals: other must be an instance of Lattice, not an instance of CellParameters');
 });
 
 test('lattices and cells are immutable', () => {

@@ -743,7 +743,7 @@ export class Setting<K extends CatalogueKey> {
     const [kind, point] = pointOf(x, operation);
     const { basis, tolerance } = optionsOf(options, operation, ['basis', 'tolerance']);
     if (basis !== undefined && !(basis instanceof Lattice)) {
-      throw new TypeError(`${operation}: the basis must be a Lattice, not ${describe(basis)}`);
+      throw new TypeError(`${operation}: the basis must be an instance of Lattice, not ${describe(basis)}`);
     }
     return distancesOf(
       kind === 'exact',
@@ -946,7 +946,7 @@ export class Setting<K extends CatalogueKey> {
    */
   equals(other: Setting<CatalogueKey>): boolean {
     if (!(other instanceof Setting)) {
-      throw new TypeError(`Setting.equals: other must be a Setting, not ${describe(other)}`);
+      throw new TypeError(`Setting.equals: other must be an instance of Setting, not ${describe(other)}`);
     }
     return other.#key === this.#key && other.#index === this.#index;
   }

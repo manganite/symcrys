@@ -570,7 +570,7 @@ export class PointGroupMap {
 function directionKind(direction: unknown, operation: string): ['uvw', 'Uvw'] | ['hkl', 'Hkl'] {
   if (direction instanceof Uvw) return ['uvw', 'Uvw'];
   if (direction instanceof Hkl) return ['hkl', 'Hkl'];
-  throw new TypeError(`${operation}: the direction must be a Uvw or an Hkl, not ${describe(direction)}`);
+  throw new TypeError(`${operation}: the direction must be an instance of Uvw or of Hkl, not ${describe(direction)}`);
 }
 
 /** The group identified of a result of the crate: its family, the ordinal of its key, the index

@@ -2,13 +2,14 @@
 // refusal, the token by which the layer makes an instance of the data the crate gave, and the
 // freezing of the data an instance holds.
 
-/** A value of a caller as a refusal names it: its `typeof`, `null`, or its class. */
+/** A value of a caller as a refusal names it: its `typeof`, `null`, an array, an instance of its
+ * class, or an object. */
 export function describe(value: unknown): string {
   if (value === null) return 'null';
   if (Array.isArray(value)) return 'an array';
   if (typeof value !== 'object') return typeof value;
   const name: unknown = Object.getPrototypeOf(value)?.constructor?.name;
-  return typeof name === 'string' && name !== '' && name !== 'Object' ? `a ${name}` : 'an object';
+  return typeof name === 'string' && name !== '' && name !== 'Object' ? `an instance of ${name}` : 'an object';
 }
 
 /**

@@ -124,7 +124,7 @@ test('a box that cannot be counted or is upside down is refused', () => {
     assert.ok(Number.isSafeInteger(e.data.count) && e.data.count > e.data.bound);
     return true;
   });
-  throwsError(() => s.symmetryElementsIn([0, 0], [1, 1]), TypeError, 'Setting.symmetryElementsIn: entry 0 of lower must be a Rational, not number');
+  throwsError(() => s.symmetryElementsIn([0, 0], [1, 1]), TypeError, 'Setting.symmetryElementsIn: entry 0 of lower must be an instance of Rational, not number');
   throwsError(
     () => PlanePointGroup.of('2').defaultSetting().symmetryElementsIn([zero, zero], [one, one]),
     TypeError,

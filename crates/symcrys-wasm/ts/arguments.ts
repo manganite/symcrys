@@ -22,7 +22,7 @@ export function instance<T>(
   operation: string,
 ): T {
   if (!(value instanceof type)) {
-    throw new TypeError(`${operation}: ${name} must be a ${type.name}, not ${describe(value)}`);
+    throw new TypeError(`${operation}: ${name} must be an instance of ${type.name}, not ${describe(value)}`);
   }
   return value as T;
 }

@@ -258,7 +258,7 @@ function eigensymmetryParts(x: unknown, operation: string): unknown {
     const { crystalClass } = x as { crystalClass: unknown };
     if (!(crystalClass instanceof CrystalClassType)) {
       throw new TypeError(
-        `${operation}: the crystal class must be a CrystalClass, not ${describe(crystalClass)}`,
+        `${operation}: the crystal class must be an instance of CrystalClass, not ${describe(crystalClass)}`,
       );
     }
     return { ...x, crystalClass: String(crystalClass) };

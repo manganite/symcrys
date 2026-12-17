@@ -261,8 +261,8 @@ test('an option of a name the function does not take is refused, with the option
     }
   }
   for (const [options, what] of [
-    [new Map([['tolerance', -1]]), 'a Map'],
-    [new Options(), 'a Options'],
+    [new Map([['tolerance', -1]]), 'an instance of Map'],
+    [new Options(), 'an instance of Options'],
     [Object.create({ tolerance: -1 }), 'an object with a prototype of its own'],
   ]) {
     const e = caught(() => orbit(options));
