@@ -119,7 +119,8 @@ and reports with file:line evidence and figures, which go to the epic of the pla
 request of the release, or, for an audit on request, to an issue of its own; the previous audit is
 the newest of these. A finding is fixed in a pull request of its own or recorded in an issue; a
 candidate that breaks no rule (a fast path that `GUIDE.md` §4 allows, a line of the allowlist) is
-answered in the report with its reason.
+answered in the report with its reason. Each audit also counts, in its area, the special cases
+without a stated technical reason (`GUIDE.md` §4, "One scheme for every case of a kind").
 
 1. **Dimension and family.** Is every algorithm that is the same mathematics in 1, 2 and 3
    dimensions and in every family written once, generic over N and the lattice, without copies or
@@ -219,8 +220,10 @@ The rules are in `GUIDE.md`; here the commands and the places in the code.
 - **Review by an independent agent** on every pull request, before it is merged or reported to the
   maintainer: an agent that does not know the work gets only repository, branch, purpose and the
   item of the plan, and checks the diff first against the systematics of `GUIDE.md` §4 ("Staying on
-  the plan"), and a change of a binding against `GUIDE.md` §5, "Bindings", then for errors, edge
-  cases, contradictions with `GUIDE.md` and this file, and domain claims against code and sources.
+  the plan"), and a change of a binding against `GUIDE.md` §5, "Bindings", then for special cases
+  without a stated technical reason (`GUIDE.md` §4, "One scheme for every case of a kind"), for
+  errors, edge cases, contradictions with `GUIDE.md` and this file, and domain claims against code
+  and sources.
   Findings are verified, then fixed or answered, and listed in the pull request under "Review".
 - **Merging.** A pull request that implements an item of a plan, or that fixes a bug of the crate
   (its code, tests or benchmarks) recorded in an issue or adds the marked test of such a bug, is
