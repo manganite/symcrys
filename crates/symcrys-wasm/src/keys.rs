@@ -1,11 +1,10 @@
 //! The keys of the families of the catalogue for the classes of the layer in TypeScript
 //! (`crates/MAPPING.md`, rule K): `CrystalClass`, `PlanePointGroup` and `LinePointGroup`, and of the
 //! groups with translations `PlaneGroup`, `FriezeGroup` and `LineGroup`. A key passes the boundary as
-//! its symbol, as the crate writes it, which the native module reads back exactly; the layer makes
-//! the singletons of the symbols, which `crates/members.txt` holds, and gives each the questions
-//! of the crate. Every answer is the crate's.
-
-use std::fmt::Display;
+//! its ordinal, its 0-based position in `ALL`, in both directions (decision 23): the layer makes
+//! the singletons of the symbols that `crates/members.txt` holds, in the order of `ALL`, and gives
+//! each the questions of the crate; the crate reads and writes the symbols (`FromStr`,
+//! `Display`). Every answer is the crate's.
 
 use std::collections::BTreeMap;
 use symcrys::crystal_classes::{CrystalClass, LatticeAxes, UniqueAxis};
@@ -49,9 +48,27 @@ pub(crate) fn not_of(family: &str, operation: &str) -> Refusal {
     ))
 }
 
-/// The key whose symbol, as the crate writes it, the caller or an instance passes as `name`: a
-/// `TypeError` for any other text. The layer passes the symbol of a singleton it holds.
-pub(crate) fn key<K: CatalogueKey + Display>(
+/// The key whose ordinal, its 0-based position in `ALL`, an instance passes as `name`: the layer
+/// passes the position of a singleton it holds, made in the order of `ALL`. A `TypeError` for a
+/// value that is no integer, a `RangeError` for a position beyond `ALL`.
+pub(crate) fn key<K: CatalogueKey>(
+    value: &JsValue,
+    name: &str,
+    operation: &'static str,
+) -> Result<K, Refusal> {
+    let position = index_of(number(value, name, operation)?, name, operation)?;
+    K::ALL.get(position).copied().ok_or_else(|| {
+        Refusal::Range(format!(
+            "{operation}: {name} is {position}, the position of no key of the family, which has {}",
+            K::ALL.len()
+        ))
+    })
+}
+
+/// The key whose symbol, as the crate writes it, a caller passes as `name` in a value of fields
+/// (the crystal class of an `Eigensymmetry`, written as its symbol in its JSON form): a
+/// `TypeError` for any other text.
+pub(crate) fn key_of_symbol<K: CatalogueKey + std::fmt::Display>(
     value: &JsValue,
     name: &str,
     operation: &'static str,
@@ -66,6 +83,12 @@ pub(crate) fn key<K: CatalogueKey + Display>(
                 "{operation}: {name} is '{symbol}', no symbol of a key as the crate writes it"
             ))
         })
+}
+
+/// A key of a result of `operation` as its ordinal, its 0-based position in `ALL`, which the layer
+/// reads as the singleton at that position.
+pub(crate) fn key_result<K: CatalogueKey>(k: K, operation: &'static str) -> Result<f64, Refusal> {
+    count_result(k.ordinal(), operation)
 }
 
 /// The setting of `key` with the 1-based `index`, which an instance of `Setting` passes.
@@ -85,7 +108,7 @@ pub(crate) fn index_result<K: CatalogueKey>(
     count_result(setting.index(), operation)
 }
 
-/// `K.of(symbol)`: the symbol, as the crate writes it, of the key that the crate reads.
+/// `K.of(symbol)`: the ordinal of the key that the crate reads.
 ///
 /// # Errors
 ///
@@ -94,7 +117,7 @@ pub(crate) fn index_result<K: CatalogueKey>(
 pub fn key_of(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
-) -> Result<String, JsValue> {
+) -> Result<f64, JsValue> {
     by_key!(
         family,
         "of",
@@ -110,7 +133,7 @@ pub fn key_of(
             let read: K = text(symbol, "the symbol", OPERATION)?
                 .parse()
                 .map_err(Refusal::of(OPERATION))?;
-            Ok(read.to_string())
+            Ok(key_result(read, OPERATION)?)
         }
     )
 }
@@ -119,12 +142,12 @@ pub fn key_of(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a symbol of no key.
+/// A `TypeError` for a position of no key.
 #[wasm_bindgen(unchecked_return_type = "-1 | 0 | 1")]
 pub fn key_compare(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] a: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] b: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] a: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] b: &JsValue,
 ) -> Result<i32, JsValue> {
     by_key!(
         family,
@@ -149,11 +172,11 @@ pub fn key_compare(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a symbol of no key.
+/// A `TypeError` for a position of no key.
 #[wasm_bindgen]
 pub fn key_ordinal(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<f64, JsValue> {
     by_key!(
         family,
@@ -167,7 +190,7 @@ pub fn key_ordinal(
             LineGroup
         ],
         |K, OPERATION| {
-            let k: K = key(symbol, "the key", OPERATION)?;
+            let k: K = key(ordinal, "the key", OPERATION)?;
             Ok(count_result(k.ordinal(), OPERATION)?)
         }
     )
@@ -177,18 +200,18 @@ pub fn key_ordinal(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a symbol of no key.
+/// A `TypeError` for a position of no key.
 #[wasm_bindgen]
 pub fn key_order(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<f64, JsValue> {
     by_key!(
         family,
         "order",
         [CrystalClass, PlanePointGroup, LinePointGroup],
         |K, OPERATION| {
-            let k: K = key(symbol, "the key", OPERATION)?;
+            let k: K = key(ordinal, "the key", OPERATION)?;
             Ok(count_result(k.order(), OPERATION)?)
         }
     )
@@ -201,18 +224,18 @@ macro_rules! predicate {
         ///
         /// # Errors
         ///
-        /// A `TypeError` for a symbol of no key.
+        /// A `TypeError` for a position of no key.
         #[wasm_bindgen]
         pub fn $f(
             #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-            #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+            #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
         ) -> Result<bool, JsValue> {
             by_key!(
                 family,
                 $name,
                 [CrystalClass, PlanePointGroup, LinePointGroup],
                 |K, OPERATION| {
-                    let k: K = key(symbol, "the key", OPERATION)?;
+                    let k: K = key(ordinal, "the key", OPERATION)?;
                     Ok(k.$method())
                 }
             )
@@ -228,23 +251,23 @@ predicate!(
 predicate!(key_is_polar, is_polar, "isPolar");
 predicate!(key_is_enantiomorphic, is_enantiomorphic, "isEnantiomorphic");
 
-/// `laueClass()`: the symbol of the Laue class.
+/// `laueClass()`: the ordinal of the Laue class.
 ///
 /// # Errors
 ///
-/// A `TypeError` for a symbol of no key.
+/// A `TypeError` for a position of no key.
 #[wasm_bindgen]
 pub fn key_laue_class(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
-) -> Result<String, JsValue> {
+    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
+) -> Result<f64, JsValue> {
     by_key!(
         family,
         "laueClass",
         [CrystalClass, PlanePointGroup, LinePointGroup],
         |K, OPERATION| {
-            let k: K = key(symbol, "the key", OPERATION)?;
-            Ok(k.laue_class().to_string())
+            let k: K = key(ordinal, "the key", OPERATION)?;
+            Ok(key_result(k.laue_class(), OPERATION)?)
         }
     )
 }
@@ -253,11 +276,11 @@ pub fn key_laue_class(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a symbol of no key.
+/// A `TypeError` for a position of no key.
 #[wasm_bindgen(unchecked_return_type = "number[]")]
 pub fn key_settings(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<JsValue, JsValue> {
     by_key!(
         family,
@@ -271,7 +294,7 @@ pub fn key_settings(
             LineGroup
         ],
         |K, OPERATION| {
-            let k: K = key(symbol, "the key", OPERATION)?;
+            let k: K = key(ordinal, "the key", OPERATION)?;
             let indices = k
                 .settings()
                 .iter()
@@ -286,11 +309,11 @@ pub fn key_settings(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a symbol of no key.
+/// A `TypeError` for a position of no key.
 #[wasm_bindgen]
 pub fn key_default_setting(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<f64, JsValue> {
     by_key!(
         family,
@@ -304,7 +327,7 @@ pub fn key_default_setting(
             LineGroup
         ],
         |K, OPERATION| {
-            let k: K = key(symbol, "the key", OPERATION)?;
+            let k: K = key(ordinal, "the key", OPERATION)?;
             Ok(index_result(k.default_setting(), OPERATION)?)
         }
     )
@@ -315,12 +338,12 @@ pub fn key_default_setting(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a symbol of no key or an index that is no integer; a `RangeError` for a
+/// A `TypeError` for a position of no key or an index that is no integer; a `RangeError` for a
 /// negative index; the crate's refusal of an index of no setting.
 #[wasm_bindgen]
 pub fn key_setting(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<f64, JsValue> {
     by_key!(
@@ -335,7 +358,7 @@ pub fn key_setting(
             LineGroup
         ],
         |K, OPERATION| {
-            let k: K = key(symbol, "the key", OPERATION)?;
+            let k: K = key(ordinal, "the key", OPERATION)?;
             let index = index_given(index, OPERATION)?;
             let setting = k.setting(index).map_err(Refusal::of(OPERATION))?;
             Ok(index_result(setting, OPERATION)?)
@@ -394,15 +417,15 @@ fn criteria(value: &JsValue, known: &[&str], operation: &'static str) -> Result<
 ///
 /// # Errors
 ///
-/// A `TypeError` for a symbol of no key or a query that is no object of the criteria `symbol`,
+/// A `TypeError` for a position of no key or a query that is no object of the criteria `symbol`,
 /// `axes` and `uniqueAxis`; the crate's refusals of the query.
 #[wasm_bindgen]
 pub fn crystal_class_setting_with(
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] query: &JsValue,
 ) -> Result<f64, JsValue> {
     const OPERATION: &str = "CrystalClass.settingWith";
-    let k: CrystalClass = key(symbol, "the key", OPERATION)?;
+    let k: CrystalClass = key(ordinal, "the key", OPERATION)?;
     let q = criteria(query, &["symbol", "axes", "uniqueAxis"], OPERATION)?;
     let mut selection = SettingQuery::new();
     if let Some(symbol) = q.symbol.as_deref() {
@@ -423,12 +446,12 @@ pub fn crystal_class_setting_with(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a symbol of no key or a query that is no object of the criterion `symbol`;
+/// A `TypeError` for a position of no key or a query that is no object of the criterion `symbol`;
 /// the crate's refusals of the query.
 #[wasm_bindgen]
 pub fn key_setting_with(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] query: &JsValue,
 ) -> Result<f64, JsValue> {
     by_key!(
@@ -442,7 +465,7 @@ pub fn key_setting_with(
             LineGroup
         ],
         |K, OPERATION| {
-            let k: K = key(symbol, "the key", OPERATION)?;
+            let k: K = key(ordinal, "the key", OPERATION)?;
             let q = criteria(query, &["symbol"], OPERATION)?;
             let mut selection = SettingQuery::new();
             if let Some(symbol) = q.symbol.as_deref() {
@@ -458,12 +481,12 @@ pub fn key_setting_with(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a symbol of no crystal class.
+/// A `TypeError` for a position of no crystal class.
 #[wasm_bindgen]
 pub fn crystal_class_schoenflies(
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<String, JsValue> {
-    let k: CrystalClass = key(symbol, "the key", "CrystalClass.schoenflies")?;
+    let k: CrystalClass = key(ordinal, "the key", "CrystalClass.schoenflies")?;
     Ok(k.schoenflies().to_owned())
 }
 
@@ -471,12 +494,12 @@ pub fn crystal_class_schoenflies(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a symbol of no crystal class.
+/// A `TypeError` for a position of no crystal class.
 #[wasm_bindgen]
 pub fn crystal_class_shubnikov(
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<String, JsValue> {
-    let k: CrystalClass = key(symbol, "the key", "CrystalClass.shubnikov")?;
+    let k: CrystalClass = key(ordinal, "the key", "CrystalClass.shubnikov")?;
     Ok(k.shubnikov().to_owned())
 }
 
@@ -484,14 +507,14 @@ pub fn crystal_class_shubnikov(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a symbol of no crystal class or a property that is no `TensorProperty`.
+/// A `TypeError` for a position of no crystal class or a property that is no `TensorProperty`.
 #[wasm_bindgen]
 pub fn crystal_class_allows_property(
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "string")] property: &JsValue,
 ) -> Result<bool, JsValue> {
     const OPERATION: &str = "CrystalClass.allowsProperty";
-    let k: CrystalClass = key(symbol, "the key", OPERATION)?;
+    let k: CrystalClass = key(ordinal, "the key", OPERATION)?;
     let property = member(property, "the property", OPERATION)?;
     Ok(k.allows_property(property))
 }
@@ -500,12 +523,12 @@ pub fn crystal_class_allows_property(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a symbol of no crystal class.
+/// A `TypeError` for a position of no crystal class.
 #[wasm_bindgen]
 pub fn crystal_class_allowed_properties(
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<Vec<String>, JsValue> {
-    let k: CrystalClass = key(symbol, "the key", "CrystalClass.allowedProperties")?;
+    let k: CrystalClass = key(ordinal, "the key", "CrystalClass.allowedProperties")?;
     Ok(k.allowed_properties()
         .iter()
         .map(|p| p.name().to_owned())
@@ -516,12 +539,12 @@ pub fn crystal_class_allowed_properties(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a symbol of no crystal class.
+/// A `TypeError` for a position of no crystal class.
 #[wasm_bindgen]
 pub fn crystal_class_crystal_system(
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<String, JsValue> {
-    let k: CrystalClass = key(symbol, "the key", "CrystalClass.crystalSystem")?;
+    let k: CrystalClass = key(ordinal, "the key", "CrystalClass.crystalSystem")?;
     Ok(k.crystal_system().name().to_owned())
 }
 
@@ -529,20 +552,19 @@ pub fn crystal_class_crystal_system(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a symbol of no crystal class.
+/// A `TypeError` for a position of no crystal class.
 #[wasm_bindgen]
 pub fn crystal_class_lattice_systems(
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<Vec<String>, JsValue> {
-    let k: CrystalClass = key(symbol, "the key", "CrystalClass.latticeSystems")?;
+    let k: CrystalClass = key(ordinal, "the key", "CrystalClass.latticeSystems")?;
     Ok(k.lattice_systems()
         .iter()
         .map(|s| s.name().to_owned())
         .collect())
 }
 
-/// `K.fromJSON(json)`: the symbol, as the crate writes it, of the key that the crate reads from
-/// the JSON form, the symbol.
+/// `K.fromJSON(json)`: the ordinal of the key that the crate reads from the JSON form, the symbol.
 ///
 /// # Errors
 ///
@@ -551,7 +573,7 @@ pub fn crystal_class_lattice_systems(
 pub fn key_from_json(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] json: &JsValue,
-) -> Result<String, JsValue> {
+) -> Result<f64, JsValue> {
     by_key!(
         family,
         "fromJSON",
@@ -567,7 +589,7 @@ pub fn key_from_json(
             let read: K = text(json, "the JSON form, the symbol,", OPERATION)?
                 .parse()
                 .map_err(Refusal::of(OPERATION))?;
-            Ok(read.to_string())
+            Ok(key_result(read, OPERATION)?)
         }
     )
 }
@@ -577,18 +599,18 @@ pub fn key_from_json(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a symbol of no key.
+/// A `TypeError` for a position of no key.
 #[wasm_bindgen]
 pub fn plane_crystal_system(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<String, JsValue> {
     by_key!(
         family,
         "crystalSystem",
         [PlanePointGroup, PlaneGroup, FriezeGroup],
         |K, OPERATION| {
-            let k: K = key(symbol, "the key", OPERATION)?;
+            let k: K = key(ordinal, "the key", OPERATION)?;
             Ok(k.crystal_system().name().to_owned())
         }
     )
@@ -598,40 +620,40 @@ pub fn plane_crystal_system(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a symbol of no key.
+/// A `TypeError` for a position of no key.
 #[wasm_bindgen]
 pub fn key_number(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<u8, JsValue> {
     by_key!(
         family,
         "number",
         [PlaneGroup, FriezeGroup, LineGroup],
         |K, OPERATION| {
-            let k: K = key(symbol, "the key", OPERATION)?;
+            let k: K = key(ordinal, "the key", OPERATION)?;
             Ok(k.number())
         }
     )
 }
 
-/// `pattersonSymmetry()` of a group with translations: the symbol of its Patterson symmetry.
+/// `pattersonSymmetry()` of a group with translations: the ordinal of its Patterson symmetry.
 ///
 /// # Errors
 ///
-/// A `TypeError` for a symbol of no key.
+/// A `TypeError` for a position of no key.
 #[wasm_bindgen]
 pub fn key_patterson_symmetry(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
-) -> Result<String, JsValue> {
+    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
+) -> Result<f64, JsValue> {
     by_key!(
         family,
         "pattersonSymmetry",
         [PlaneGroup, FriezeGroup, LineGroup],
         |K, OPERATION| {
-            let k: K = key(symbol, "the key", OPERATION)?;
-            Ok(k.patterson_symmetry().to_string())
+            let k: K = key(ordinal, "the key", OPERATION)?;
+            Ok(key_result(k.patterson_symmetry(), OPERATION)?)
         }
     )
 }
@@ -640,12 +662,12 @@ pub fn key_patterson_symmetry(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a symbol of no plane group.
+/// A `TypeError` for a position of no plane group.
 #[wasm_bindgen]
 pub fn plane_group_bravais_lattice(
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<String, JsValue> {
-    let k: PlaneGroup = key(symbol, "the key", "PlaneGroup.bravaisLattice")?;
+    let k: PlaneGroup = key(ordinal, "the key", "PlaneGroup.bravaisLattice")?;
     Ok(k.bravais_lattice().name().to_owned())
 }
 
@@ -653,13 +675,13 @@ pub fn plane_group_bravais_lattice(
 ///
 /// # Errors
 ///
-/// A `TypeError` for a symbol of no plane group.
+/// A `TypeError` for a position of no plane group.
 #[wasm_bindgen(unchecked_return_type = "RationalParts[][]")]
 pub fn plane_group_centring_translations(
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] ordinal: &JsValue,
 ) -> Result<JsValue, JsValue> {
     const OPERATION: &str = "PlaneGroup.centringTranslations";
-    let k: PlaneGroup = key(symbol, "the key", OPERATION)?;
+    let k: PlaneGroup = key(ordinal, "the key", OPERATION)?;
     let translations = k
         .centring_translations()
         .iter()

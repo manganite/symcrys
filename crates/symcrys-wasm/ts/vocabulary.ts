@@ -244,9 +244,10 @@ export type Eigensymmetry =
   | { readonly kind: 'Cone' }
   | { readonly kind: 'Cylinder' };
 
-/** An eigensymmetry as the native module reads and writes it, the class by its symbol. */
+/** An eigensymmetry as the native module writes it, the class by its ordinal; it reads the
+ * class by its symbol, as the JSON form writes it. */
 type EigensymmetryParts =
-  | { readonly kind: 'Class'; readonly crystalClass: string }
+  | { readonly kind: 'Class'; readonly crystalClass: number }
   | { readonly kind: 'Cone' }
   | { readonly kind: 'Cylinder' };
 

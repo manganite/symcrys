@@ -92,11 +92,11 @@ impl AffineDescriptionParts {
 #[wasm_bindgen(unchecked_return_type = "AffineDescriptionParts[]")]
 pub fn setting_describe_affine_operations(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<JsValue, JsValue> {
     by_affine_setting!(family, "describeOperations", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         let list: &[AffineOperationDescription<N>] = setting.describe_operations();
         let parts = list
             .iter()

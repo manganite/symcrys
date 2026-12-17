@@ -53,11 +53,11 @@ export interface CartesianSiteParts {
   multiplicity: number;
   isGeneral: boolean;
 }
-/** A point group identified from Cartesian operations: its family, its key by its symbol, the
+/** A point group identified from Cartesian operations: its family, its key by its ordinal, the
  * index of its setting where it has one, the orientation and the correspondence. */
 export interface CartesianIdentifiedParts {
   family: string;
-  key: string;
+  key: number;
   setting?: number;
   orientation: number[][];
   correspondence: number[];
@@ -717,7 +717,7 @@ fn orbit_of<const N: usize, T: Reversal>(
 #[derive(Serialize)]
 struct IdentifiedParts {
     family: &'static str,
-    key: String,
+    key: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     setting: Option<f64>,
     orientation: Vec<Vec<f64>>,
@@ -733,7 +733,7 @@ impl IdentifiedParts {
     ) -> Result<Self, Refusal> {
         Ok(Self {
             family,
-            key: identified.key().to_string(),
+            key: crate::keys::key_result(identified.key(), operation)?,
             setting: identified
                 .setting()
                 .map(|s| count_result(s.index(), operation))
@@ -906,11 +906,11 @@ impl HeldCartesianGroup {
 #[wasm_bindgen(unchecked_return_type = "CartesianParts[]")]
 pub fn setting_cartesian_operations(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<JsValue, JsValue> {
     by_point_setting!(family, "cartesianOperations", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         let ops: &[CartesianOp<N, NonMagnetic>] = setting.cartesian_operations();
         Ok(list(ops))
     })
@@ -925,11 +925,11 @@ pub fn setting_cartesian_operations(
 #[wasm_bindgen]
 pub fn setting_cartesian_group(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<HeldCartesianGroup, JsValue> {
     by_point_setting!(family, "cartesianGroup", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         let group: &'static CartesianGroup<N, NonMagnetic> = setting.cartesian_group();
         Ok(HeldCartesianGroup {
             group: Wrap::wrap(Held::Static(group)),

@@ -81,14 +81,14 @@ pub(crate) fn points_tolerance(
 #[wasm_bindgen(unchecked_return_type = "SiteParts")]
 pub fn setting_site_symmetry_point(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "'exact' | 'float'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] x: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
 ) -> Result<JsValue, JsValue> {
     by_any_setting!(family, "siteSymmetry", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         let parts = match point::<N>(kind, x, options_tolerance, OPERATION)? {
             (Fixed::Exact(v), _) => SiteParts::of(
                 &setting.site_symmetry(v).map_err(Refusal::of(OPERATION))?,
@@ -116,14 +116,14 @@ pub fn setting_site_symmetry_point(
 #[wasm_bindgen(unchecked_return_type = "EntryParts[]")]
 pub fn setting_orbit_point(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "'exact' | 'float'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] x: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
 ) -> Result<JsValue, JsValue> {
     by_any_setting!(family, "orbit", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         Ok(match point::<N>(kind, x, options_tolerance, OPERATION)? {
             (Fixed::Exact(v), _) => entries(
                 &setting.orbit(v).map_err(Refusal::of(OPERATION))?,
@@ -181,14 +181,14 @@ impl PositionParts {
 #[wasm_bindgen(unchecked_return_type = "PositionParts")]
 pub fn setting_wyckoff_position(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "'exact' | 'float'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] x: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
 ) -> Result<JsValue, JsValue> {
     by_any_setting!(family, "wyckoffPosition", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         let position: &WyckoffPosition<N> = match point::<N>(kind, x, options_tolerance, OPERATION)?
         {
             (Fixed::Exact(v), _) => setting
@@ -211,11 +211,11 @@ pub fn setting_wyckoff_position(
 #[wasm_bindgen(unchecked_return_type = "PositionParts[]")]
 pub fn setting_wyckoff_positions(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<JsValue, JsValue> {
     by_any_setting!(family, "wyckoffPositions", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         let positions: &[WyckoffPosition<N>] = setting.wyckoff_positions();
         let parts = positions
             .iter()
@@ -313,7 +313,7 @@ fn distance_options<const N: usize>(
 #[wasm_bindgen(unchecked_return_type = "DistanceParts[]")]
 pub fn setting_wyckoff_distances(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "'exact' | 'float'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] x: &JsValue,
@@ -321,7 +321,7 @@ pub fn setting_wyckoff_distances(
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
 ) -> Result<JsValue, JsValue> {
     by_any_setting!(family, "wyckoffDistances", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         Ok(match point::<N>(kind, x, options_tolerance, OPERATION)? {
             (Fixed::Exact(v), _) => {
                 if !options_basis.is_undefined() {

@@ -113,11 +113,11 @@ fn elements<const N: usize>(
 #[wasm_bindgen(unchecked_return_type = "ElementParts[]")]
 pub fn setting_symmetry_elements(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<JsValue, JsValue> {
     by_any_setting!(family, "symmetryElements", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         let list: &[SymmetryElement<N>] = setting.symmetry_elements();
         Ok(elements(list, OPERATION)?)
     })
@@ -133,13 +133,13 @@ pub fn setting_symmetry_elements(
 #[wasm_bindgen(unchecked_return_type = "ElementParts[]")]
 pub fn setting_symmetry_elements_in(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] lower: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "unknown")] upper: &JsValue,
 ) -> Result<JsValue, JsValue> {
     by_affine_setting!(family, "symmetryElementsIn", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         let corner = |value: &JsValue, name: &str| {
             vector::<Rational, N>(rationals(value, name, OPERATION)?, name, OPERATION)
         };
@@ -375,11 +375,11 @@ impl UnitParts {
 #[wasm_bindgen(unchecked_return_type = "UnitParts")]
 pub fn setting_asymmetric_unit(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<JsValue, JsValue> {
     by_affine_setting!(family, "asymmetricUnit", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         let unit: &AsymmetricUnit<N> = setting.asymmetric_unit();
         Ok(to_js(&UnitParts::of(unit, OPERATION)?))
     })

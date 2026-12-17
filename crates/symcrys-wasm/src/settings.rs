@@ -109,14 +109,14 @@ pub(crate) use setting_of;
 
 #[wasm_bindgen(typescript_custom_section)]
 const SETTING_PARTS: &str = r"
-/** A setting as its key, by its symbol, and its 1-based index. */
-export interface SettingParts { key: string; index: number }
+/** A setting as its key, by its ordinal, and its 1-based index. */
+export interface SettingParts { key: number; index: number }
 ";
 
 /// A setting as JavaScript reads it (`SettingParts`).
 #[derive(Serialize)]
 pub(crate) struct SettingParts {
-    key: String,
+    key: f64,
     index: f64,
 }
 
@@ -127,7 +127,7 @@ impl SettingParts {
         operation: &'static str,
     ) -> Result<Self, Refusal> {
         Ok(Self {
-            key: setting.key().to_string(),
+            key: crate::keys::key_result(setting.key(), operation)?,
             index: count_result(setting.index(), operation)?,
         })
     }
@@ -217,7 +217,7 @@ pub fn setting_from_json(
 #[wasm_bindgen]
 pub fn setting_to_string(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<String, JsValue> {
     by_setting!(
@@ -231,7 +231,7 @@ pub fn setting_to_string(
             FriezeGroup,
             LineGroup
         ],
-        |K, OPERATION| Ok(setting_of!(K, symbol, index, OPERATION).to_string())
+        |K, OPERATION| Ok(setting_of!(K, key, index, OPERATION).to_string())
     )
 }
 
@@ -243,7 +243,7 @@ pub fn setting_to_string(
 #[wasm_bindgen]
 pub fn setting_is_default(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<bool, JsValue> {
     by_setting!(
@@ -257,7 +257,7 @@ pub fn setting_is_default(
             FriezeGroup,
             LineGroup
         ],
-        |K, OPERATION| Ok(setting_of!(K, symbol, index, OPERATION).is_default())
+        |K, OPERATION| Ok(setting_of!(K, key, index, OPERATION).is_default())
     )
 }
 
@@ -269,7 +269,7 @@ pub fn setting_is_default(
 #[wasm_bindgen]
 pub fn setting_symbol(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<String, JsValue> {
     by_setting!(
@@ -283,7 +283,7 @@ pub fn setting_symbol(
             FriezeGroup,
             LineGroup
         ],
-        |K, OPERATION| Ok(setting_of!(K, symbol, index, OPERATION).symbol().to_owned())
+        |K, OPERATION| Ok(setting_of!(K, key, index, OPERATION).symbol().to_owned())
     )
 }
 
@@ -295,7 +295,7 @@ pub fn setting_symbol(
 #[wasm_bindgen]
 pub fn setting_full_symbol(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<String, JsValue> {
     by_setting!(
@@ -309,7 +309,7 @@ pub fn setting_full_symbol(
             FriezeGroup,
             LineGroup
         ],
-        |K, OPERATION| Ok(setting_of!(K, symbol, index, OPERATION)
+        |K, OPERATION| Ok(setting_of!(K, key, index, OPERATION)
             .full_symbol()
             .to_owned())
     )
@@ -323,7 +323,7 @@ pub fn setting_full_symbol(
 #[wasm_bindgen(unchecked_return_type = "OperationParts[]")]
 pub fn setting_operations(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<JsValue, JsValue> {
     by_setting!(
@@ -338,7 +338,7 @@ pub fn setting_operations(
             LineGroup
         ],
         |K, OPERATION| Ok(operations::list(
-            setting_of!(K, symbol, index, OPERATION).operations(),
+            setting_of!(K, key, index, OPERATION).operations(),
             OPERATION
         )?)
     )
@@ -352,7 +352,7 @@ pub fn setting_operations(
 #[wasm_bindgen(unchecked_return_type = "OperationParts[]")]
 pub fn setting_generators(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<JsValue, JsValue> {
     by_setting!(
@@ -367,7 +367,7 @@ pub fn setting_generators(
             LineGroup
         ],
         |K, OPERATION| Ok(operations::list(
-            setting_of!(K, symbol, index, OPERATION).generators(),
+            setting_of!(K, key, index, OPERATION).generators(),
             OPERATION
         )?)
     )
@@ -382,11 +382,11 @@ pub fn setting_generators(
 #[wasm_bindgen(unchecked_return_type = "SettingParts")]
 pub fn setting_point_group(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<JsValue, JsValue> {
     by_affine_setting!(family, "pointGroup", |K, _N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         Ok(to_js(&SettingParts::of(setting.point_group(), OPERATION)?))
     })
 }
@@ -405,7 +405,7 @@ pub(crate) fn float_rows<const N: usize>(m: &Matrix<f64, N>) -> Vec<Vec<f64>> {
 #[wasm_bindgen(unchecked_return_type = "number[][]")]
 pub fn setting_lattice_basis(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<JsValue, JsValue> {
     by_setting!(
@@ -413,7 +413,7 @@ pub fn setting_lattice_basis(
         "latticeBasis",
         [CrystalClass, PlanePointGroup, LinePointGroup],
         |K, OPERATION| Ok(to_js(&float_rows(
-            &setting_of!(K, symbol, index, OPERATION).lattice_basis()
+            &setting_of!(K, key, index, OPERATION).lattice_basis()
         )))
     )
 }
@@ -457,7 +457,7 @@ impl From<CellRestrictions> for Restrictions {
 #[wasm_bindgen(unchecked_return_type = "unknown")]
 pub fn setting_cell_restrictions(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<JsValue, JsValue> {
     by_setting!(
@@ -465,7 +465,7 @@ pub fn setting_cell_restrictions(
         "cellRestrictions",
         [CrystalClass, PlanePointGroup, LinePointGroup],
         |K, OPERATION| Ok(to_js(&Restrictions::from(
-            setting_of!(K, symbol, index, OPERATION).cell_restrictions()
+            setting_of!(K, key, index, OPERATION).cell_restrictions()
         )))
     )
 }
@@ -478,11 +478,11 @@ pub fn setting_cell_restrictions(
 /// The refusals of the boundary for the key and the index of an instance that is none.
 #[wasm_bindgen]
 pub fn setting_axes(
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<Option<String>, JsValue> {
     const OPERATION: &str = "Setting.axes";
-    let setting = setting_of!(CrystalClass, symbol, index, OPERATION);
+    let setting = setting_of!(CrystalClass, key, index, OPERATION);
     Ok(setting.axes().map(|a| a.name().to_owned()))
 }
 
@@ -494,10 +494,10 @@ pub fn setting_axes(
 /// The refusals of the boundary for the key and the index of an instance that is none.
 #[wasm_bindgen]
 pub fn setting_unique_axis(
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<Option<String>, JsValue> {
     const OPERATION: &str = "Setting.uniqueAxis";
-    let setting = setting_of!(CrystalClass, symbol, index, OPERATION);
+    let setting = setting_of!(CrystalClass, key, index, OPERATION);
     Ok(setting.unique_axis().map(|a| a.name().to_owned()))
 }

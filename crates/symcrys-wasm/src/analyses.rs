@@ -71,11 +71,11 @@ export interface SiteParts {
 }
 /** An entry of an orbit, the image by its indices or its coordinates. */
 export interface EntryParts { image: number[] | RationalParts[]; operations: number[] }
-/** A point group identified: its family, its key by its symbol, the index of its setting where
+/** A point group identified: its family, its key by its ordinal, the index of its setting where
  * it has one, the change and the correspondence. */
 export interface IdentifiedParts {
   family: string;
-  key: string;
+  key: number;
   setting?: number;
   change: ChangeParts;
   correspondence: number[];
@@ -379,11 +379,11 @@ fn descriptions<const N: usize>(
 #[wasm_bindgen(unchecked_return_type = "DescriptionParts[]")]
 pub fn setting_describe_operations(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<JsValue, JsValue> {
     by_point_setting!(family, "describeOperations", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         let list: &[OperationDescription<N>] = setting.describe_operations();
         Ok(descriptions(list, OPERATION)?)
     })
@@ -476,11 +476,11 @@ where
 #[wasm_bindgen(unchecked_return_type = "PositionParts[]")]
 pub fn setting_symmetry_directions(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<JsValue, JsValue> {
     by_point_setting!(family, "symmetryDirections", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         let list: &[SymmetryPosition<N>] = setting.symmetry_directions();
         Ok(positions(list, OPERATION)?)
     })
@@ -613,13 +613,13 @@ pub(crate) fn is_face(kind: &JsValue, operation: &'static str) -> Result<bool, R
 #[wasm_bindgen(unchecked_return_type = "SiteParts")]
 pub fn setting_site_symmetry(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "'uvw' | 'hkl'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "readonly number[]")] site: &JsValue,
 ) -> Result<JsValue, JsValue> {
     by_point_setting!(family, "siteSymmetry", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         let face = is_face(kind, OPERATION)?;
         let indices = array::<i64, N>(
             integers(site, "the indices of the site", OPERATION)?,
@@ -655,13 +655,13 @@ pub fn setting_site_symmetry(
 #[wasm_bindgen(unchecked_return_type = "EntryParts[]")]
 pub fn setting_orbit(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "'uvw' | 'hkl'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "readonly number[]")] site: &JsValue,
 ) -> Result<JsValue, JsValue> {
     by_point_setting!(family, "orbit", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         let face = is_face(kind, OPERATION)?;
         let indices = array::<i64, N>(
             integers(site, "the indices of the site", OPERATION)?,
@@ -686,7 +686,7 @@ pub fn setting_orbit(
 #[derive(Serialize)]
 pub(crate) struct IdentifiedParts {
     family: &'static str,
-    key: String,
+    key: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     setting: Option<f64>,
     change: ChangeParts,
@@ -702,7 +702,7 @@ impl IdentifiedParts {
     ) -> Result<Self, Refusal> {
         Ok(Self {
             family,
-            key: identified.key().to_string(),
+            key: crate::keys::key_result(identified.key(), operation)?,
             setting: identified
                 .setting()
                 .map(|s| count_result(s.index(), operation))
@@ -721,7 +721,7 @@ impl IdentifiedParts {
     ) -> Result<Self, Refusal> {
         Ok(Self {
             family,
-            key: identified.key().to_string(),
+            key: crate::keys::key_result(identified.key(), operation)?,
             setting: identified
                 .setting()
                 .map(|s| count_result(s.index(), operation))
@@ -1007,11 +1007,11 @@ where
 #[wasm_bindgen(unchecked_return_type = "FormParts3[]")]
 pub fn setting_crystal_forms(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<JsValue, JsValue> {
     by_point_setting!(family, "crystalForms", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         let list: &[CrystalForm<N>] = setting.crystal_forms();
         Ok(forms(list, OPERATION)?)
     })

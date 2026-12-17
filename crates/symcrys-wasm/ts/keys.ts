@@ -3,8 +3,10 @@
 // translations `PlaneGroup`, `FriezeGroup` and `LineGroup`; classes whose instances are module-level
 // singletons made
 // from the symbols of the crate (`crates/members.txt`, written into `members.ts` by
-// `scripts/members.mjs`), so that `===` holds for equal keys. A key holds its symbol, as the crate
-// writes it, and passes it to the native module with each question; every answer is the crate's.
+// `scripts/members.mjs`, in the order of `ALL`), so that `===` holds for equal keys. A key holds its
+// symbol, as the crate writes it, and its ordinal, its position in `ALL`, which it passes to the
+// native module with each question, and a key of a result is the singleton of the ordinal the crate
+// gives (decision 23); every answer is the crate's.
 
 import * as native from '../pkg/symcrys_wasm.js';
 import { instance, rationalRows } from './arguments.js';
@@ -181,12 +183,15 @@ function keyArgument<K>(
  */
 export class CrystalClass {
   readonly #symbol: CrystalClassSymbol;
+  /** The ordinal, the position in {@link CrystalClass.ALL}, by which the native module reads the key. */
+  readonly #position: number;
 
-  private constructor(token: typeof GIVEN, symbol: CrystalClassSymbol) {
+  private constructor(token: typeof GIVEN, symbol: CrystalClassSymbol, position: number) {
     if (token !== GIVEN) {
       throw new TypeError('CrystalClass: the keys are the singletons of CrystalClass.of(symbol)');
     }
     this.#symbol = symbol;
+    this.#position = position;
     Object.freeze(this);
   }
 
@@ -202,7 +207,7 @@ export class CrystalClass {
    * ```
    */
   static readonly ALL: readonly CrystalClass[] = Object.freeze(
-    members.CrystalClassValues.map((symbol) => new CrystalClass(GIVEN, symbol)),
+    members.CrystalClassValues.map((symbol, position) => new CrystalClass(GIVEN, symbol, position)),
   );
 
   /**
@@ -238,7 +243,7 @@ export class CrystalClass {
   static compare(a: CrystalClass, b: CrystalClass): -1 | 0 | 1 {
     const x = keyArgument(a, CrystalClass, 'a', 'CrystalClass.compare');
     const y = keyArgument(b, CrystalClass, 'b', 'CrystalClass.compare');
-    return call(() => native.key_compare('CrystalClass', x.#symbol, y.#symbol));
+    return call(() => native.key_compare('CrystalClass', x.#position, y.#position));
   }
 
   /**
@@ -312,7 +317,7 @@ export class CrystalClass {
    * ```
    */
   ordinal(): number {
-    return call(() => native.key_ordinal('CrystalClass', this.#symbol));
+    return call(() => native.key_ordinal('CrystalClass', this.#position));
   }
 
   /**
@@ -327,7 +332,7 @@ export class CrystalClass {
    * ```
    */
   schoenflies(): string {
-    return call(() => native.crystal_class_schoenflies(this.#symbol));
+    return call(() => native.crystal_class_schoenflies(this.#position));
   }
 
   /**
@@ -342,7 +347,7 @@ export class CrystalClass {
    * ```
    */
   shubnikov(): string {
-    return call(() => native.crystal_class_shubnikov(this.#symbol));
+    return call(() => native.crystal_class_shubnikov(this.#position));
   }
 
   /**
@@ -359,7 +364,7 @@ export class CrystalClass {
    * ```
    */
   allowsProperty(property: TensorProperty): boolean {
-    return call(() => native.crystal_class_allows_property(this.#symbol, property));
+    return call(() => native.crystal_class_allows_property(this.#position, property));
   }
 
   /**
@@ -374,7 +379,7 @@ export class CrystalClass {
    */
   allowedProperties(): readonly TensorProperty[] {
     return Object.freeze(
-      call(() => native.crystal_class_allowed_properties(this.#symbol)) as TensorProperty[],
+      call(() => native.crystal_class_allowed_properties(this.#position)) as TensorProperty[],
     );
   }
 
@@ -390,7 +395,7 @@ export class CrystalClass {
    * ```
    */
   settings(): Setting<CrystalClass>[] {
-    return call(() => native.key_settings('CrystalClass', this.#symbol)).map((index) =>
+    return call(() => native.key_settings('CrystalClass', this.#position)).map((index) =>
       settingOf(this, index),
     );
   }
@@ -406,7 +411,7 @@ export class CrystalClass {
    * ```
    */
   defaultSetting(): Setting<CrystalClass> {
-    return settingOf(this, call(() => native.key_default_setting('CrystalClass', this.#symbol)));
+    return settingOf(this, call(() => native.key_default_setting('CrystalClass', this.#position)));
   }
 
   /**
@@ -424,7 +429,7 @@ export class CrystalClass {
   setting(index: number): Setting<CrystalClass> {
     return settingOf(
       this,
-      call(() => native.key_setting('CrystalClass', this.#symbol, index)),
+      call(() => native.key_setting('CrystalClass', this.#position, index)),
     );
   }
 
@@ -449,7 +454,7 @@ export class CrystalClass {
   settingWith(query?: CrystalClassQuery): Setting<CrystalClass> {
     return settingOf(
       this,
-      call(() => native.crystal_class_setting_with(this.#symbol, query)),
+      call(() => native.crystal_class_setting_with(this.#position, query)),
     );
   }
 
@@ -464,7 +469,7 @@ export class CrystalClass {
    * ```
    */
   order(): number {
-    return call(() => native.key_order('CrystalClass', this.#symbol));
+    return call(() => native.key_order('CrystalClass', this.#position));
   }
 
   /**
@@ -478,7 +483,7 @@ export class CrystalClass {
    * ```
    */
   crystalSystem(): CrystalSystem {
-    return call(() => native.crystal_class_crystal_system(this.#symbol)) as CrystalSystem;
+    return call(() => native.crystal_class_crystal_system(this.#position)) as CrystalSystem;
   }
 
   /**
@@ -494,7 +499,7 @@ export class CrystalClass {
    */
   latticeSystems(): readonly LatticeSystem[] {
     return Object.freeze(
-      call(() => native.crystal_class_lattice_systems(this.#symbol)) as LatticeSystem[],
+      call(() => native.crystal_class_lattice_systems(this.#position)) as LatticeSystem[],
     );
   }
 
@@ -509,7 +514,7 @@ export class CrystalClass {
    * ```
    */
   isCentrosymmetric(): boolean {
-    return call(() => native.key_is_centrosymmetric('CrystalClass', this.#symbol));
+    return call(() => native.key_is_centrosymmetric('CrystalClass', this.#position));
   }
 
   /**
@@ -525,7 +530,7 @@ export class CrystalClass {
    * ```
    */
   isPolar(): boolean {
-    return call(() => native.key_is_polar('CrystalClass', this.#symbol));
+    return call(() => native.key_is_polar('CrystalClass', this.#position));
   }
 
   /**
@@ -539,7 +544,7 @@ export class CrystalClass {
    * ```
    */
   isEnantiomorphic(): boolean {
-    return call(() => native.key_is_enantiomorphic('CrystalClass', this.#symbol));
+    return call(() => native.key_is_enantiomorphic('CrystalClass', this.#position));
   }
 
   /**
@@ -553,7 +558,7 @@ export class CrystalClass {
    * ```
    */
   laueClass(): CrystalClass {
-    return crystalClassOf(call(() => native.key_laue_class('CrystalClass', this.#symbol)));
+    return crystalClassOf(call(() => native.key_laue_class('CrystalClass', this.#position)));
   }
 }
 
@@ -574,14 +579,17 @@ export class CrystalClass {
  */
 export class PlanePointGroup {
   readonly #symbol: PlanePointGroupSymbol;
+  /** The ordinal, the position in {@link PlanePointGroup.ALL}, by which the native module reads the key. */
+  readonly #position: number;
 
-  private constructor(token: typeof GIVEN, symbol: PlanePointGroupSymbol) {
+  private constructor(token: typeof GIVEN, symbol: PlanePointGroupSymbol, position: number) {
     if (token !== GIVEN) {
       throw new TypeError(
         'PlanePointGroup: the keys are the singletons of PlanePointGroup.of(symbol)',
       );
     }
     this.#symbol = symbol;
+    this.#position = position;
     Object.freeze(this);
   }
 
@@ -596,7 +604,7 @@ export class PlanePointGroup {
    * ```
    */
   static readonly ALL: readonly PlanePointGroup[] = Object.freeze(
-    members.PlanePointGroupValues.map((symbol) => new PlanePointGroup(GIVEN, symbol)),
+    members.PlanePointGroupValues.map((symbol, position) => new PlanePointGroup(GIVEN, symbol, position)),
   );
 
   /**
@@ -630,7 +638,7 @@ export class PlanePointGroup {
   static compare(a: PlanePointGroup, b: PlanePointGroup): -1 | 0 | 1 {
     const x = keyArgument(a, PlanePointGroup, 'a', 'PlanePointGroup.compare');
     const y = keyArgument(b, PlanePointGroup, 'b', 'PlanePointGroup.compare');
-    return call(() => native.key_compare('PlanePointGroup', x.#symbol, y.#symbol));
+    return call(() => native.key_compare('PlanePointGroup', x.#position, y.#position));
   }
 
   /**
@@ -704,7 +712,7 @@ export class PlanePointGroup {
    * ```
    */
   ordinal(): number {
-    return call(() => native.key_ordinal('PlanePointGroup', this.#symbol));
+    return call(() => native.key_ordinal('PlanePointGroup', this.#position));
   }
 
   /**
@@ -718,7 +726,7 @@ export class PlanePointGroup {
    * ```
    */
   settings(): Setting<PlanePointGroup>[] {
-    return call(() => native.key_settings('PlanePointGroup', this.#symbol)).map((index) =>
+    return call(() => native.key_settings('PlanePointGroup', this.#position)).map((index) =>
       settingOf(this, index),
     );
   }
@@ -736,7 +744,7 @@ export class PlanePointGroup {
   defaultSetting(): Setting<PlanePointGroup> {
     return settingOf(
       this,
-      call(() => native.key_default_setting('PlanePointGroup', this.#symbol)),
+      call(() => native.key_default_setting('PlanePointGroup', this.#position)),
     );
   }
 
@@ -755,7 +763,7 @@ export class PlanePointGroup {
   setting(index: number): Setting<PlanePointGroup> {
     return settingOf(
       this,
-      call(() => native.key_setting('PlanePointGroup', this.#symbol, index)),
+      call(() => native.key_setting('PlanePointGroup', this.#position, index)),
     );
   }
 
@@ -774,7 +782,7 @@ export class PlanePointGroup {
   settingWith(query?: SymbolQuery): Setting<PlanePointGroup> {
     return settingOf(
       this,
-      call(() => native.key_setting_with('PlanePointGroup', this.#symbol, query)),
+      call(() => native.key_setting_with('PlanePointGroup', this.#position, query)),
     );
   }
 
@@ -789,7 +797,7 @@ export class PlanePointGroup {
    * ```
    */
   order(): number {
-    return call(() => native.key_order('PlanePointGroup', this.#symbol));
+    return call(() => native.key_order('PlanePointGroup', this.#position));
   }
 
   /**
@@ -804,7 +812,7 @@ export class PlanePointGroup {
    */
   crystalSystem(): PlaneCrystalSystem {
     return call(() =>
-      native.plane_crystal_system('PlanePointGroup', this.#symbol),
+      native.plane_crystal_system('PlanePointGroup', this.#position),
     ) as PlaneCrystalSystem;
   }
 
@@ -819,7 +827,7 @@ export class PlanePointGroup {
    * ```
    */
   isCentrosymmetric(): boolean {
-    return call(() => native.key_is_centrosymmetric('PlanePointGroup', this.#symbol));
+    return call(() => native.key_is_centrosymmetric('PlanePointGroup', this.#position));
   }
 
   /**
@@ -833,7 +841,7 @@ export class PlanePointGroup {
    * ```
    */
   isPolar(): boolean {
-    return call(() => native.key_is_polar('PlanePointGroup', this.#symbol));
+    return call(() => native.key_is_polar('PlanePointGroup', this.#position));
   }
 
   /**
@@ -847,7 +855,7 @@ export class PlanePointGroup {
    * ```
    */
   isEnantiomorphic(): boolean {
-    return call(() => native.key_is_enantiomorphic('PlanePointGroup', this.#symbol));
+    return call(() => native.key_is_enantiomorphic('PlanePointGroup', this.#position));
   }
 
   /**
@@ -862,7 +870,7 @@ export class PlanePointGroup {
    */
   laueClass(): PlanePointGroup {
     return planePointGroupOf(
-      call(() => native.key_laue_class('PlanePointGroup', this.#symbol)),
+      call(() => native.key_laue_class('PlanePointGroup', this.#position)),
     );
   }
 }
@@ -883,14 +891,17 @@ export class PlanePointGroup {
  */
 export class LinePointGroup {
   readonly #symbol: LinePointGroupSymbol;
+  /** The ordinal, the position in {@link LinePointGroup.ALL}, by which the native module reads the key. */
+  readonly #position: number;
 
-  private constructor(token: typeof GIVEN, symbol: LinePointGroupSymbol) {
+  private constructor(token: typeof GIVEN, symbol: LinePointGroupSymbol, position: number) {
     if (token !== GIVEN) {
       throw new TypeError(
         'LinePointGroup: the keys are the singletons of LinePointGroup.of(symbol)',
       );
     }
     this.#symbol = symbol;
+    this.#position = position;
     Object.freeze(this);
   }
 
@@ -905,7 +916,7 @@ export class LinePointGroup {
    * ```
    */
   static readonly ALL: readonly LinePointGroup[] = Object.freeze(
-    members.LinePointGroupValues.map((symbol) => new LinePointGroup(GIVEN, symbol)),
+    members.LinePointGroupValues.map((symbol, position) => new LinePointGroup(GIVEN, symbol, position)),
   );
 
   /**
@@ -939,7 +950,7 @@ export class LinePointGroup {
   static compare(a: LinePointGroup, b: LinePointGroup): -1 | 0 | 1 {
     const x = keyArgument(a, LinePointGroup, 'a', 'LinePointGroup.compare');
     const y = keyArgument(b, LinePointGroup, 'b', 'LinePointGroup.compare');
-    return call(() => native.key_compare('LinePointGroup', x.#symbol, y.#symbol));
+    return call(() => native.key_compare('LinePointGroup', x.#position, y.#position));
   }
 
   /**
@@ -1013,7 +1024,7 @@ export class LinePointGroup {
    * ```
    */
   ordinal(): number {
-    return call(() => native.key_ordinal('LinePointGroup', this.#symbol));
+    return call(() => native.key_ordinal('LinePointGroup', this.#position));
   }
 
   /**
@@ -1027,7 +1038,7 @@ export class LinePointGroup {
    * ```
    */
   settings(): Setting<LinePointGroup>[] {
-    return call(() => native.key_settings('LinePointGroup', this.#symbol)).map((index) =>
+    return call(() => native.key_settings('LinePointGroup', this.#position)).map((index) =>
       settingOf(this, index),
     );
   }
@@ -1045,7 +1056,7 @@ export class LinePointGroup {
   defaultSetting(): Setting<LinePointGroup> {
     return settingOf(
       this,
-      call(() => native.key_default_setting('LinePointGroup', this.#symbol)),
+      call(() => native.key_default_setting('LinePointGroup', this.#position)),
     );
   }
 
@@ -1064,7 +1075,7 @@ export class LinePointGroup {
   setting(index: number): Setting<LinePointGroup> {
     return settingOf(
       this,
-      call(() => native.key_setting('LinePointGroup', this.#symbol, index)),
+      call(() => native.key_setting('LinePointGroup', this.#position, index)),
     );
   }
 
@@ -1083,7 +1094,7 @@ export class LinePointGroup {
   settingWith(query?: SymbolQuery): Setting<LinePointGroup> {
     return settingOf(
       this,
-      call(() => native.key_setting_with('LinePointGroup', this.#symbol, query)),
+      call(() => native.key_setting_with('LinePointGroup', this.#position, query)),
     );
   }
 
@@ -1098,7 +1109,7 @@ export class LinePointGroup {
    * ```
    */
   order(): number {
-    return call(() => native.key_order('LinePointGroup', this.#symbol));
+    return call(() => native.key_order('LinePointGroup', this.#position));
   }
 
   /**
@@ -1112,7 +1123,7 @@ export class LinePointGroup {
    * ```
    */
   isCentrosymmetric(): boolean {
-    return call(() => native.key_is_centrosymmetric('LinePointGroup', this.#symbol));
+    return call(() => native.key_is_centrosymmetric('LinePointGroup', this.#position));
   }
 
   /**
@@ -1126,7 +1137,7 @@ export class LinePointGroup {
    * ```
    */
   isPolar(): boolean {
-    return call(() => native.key_is_polar('LinePointGroup', this.#symbol));
+    return call(() => native.key_is_polar('LinePointGroup', this.#position));
   }
 
   /**
@@ -1140,7 +1151,7 @@ export class LinePointGroup {
    * ```
    */
   isEnantiomorphic(): boolean {
-    return call(() => native.key_is_enantiomorphic('LinePointGroup', this.#symbol));
+    return call(() => native.key_is_enantiomorphic('LinePointGroup', this.#position));
   }
 
   /**
@@ -1154,7 +1165,7 @@ export class LinePointGroup {
    * ```
    */
   laueClass(): LinePointGroup {
-    return linePointGroupOf(call(() => native.key_laue_class('LinePointGroup', this.#symbol)));
+    return linePointGroupOf(call(() => native.key_laue_class('LinePointGroup', this.#position)));
   }
 }
 
@@ -1176,12 +1187,15 @@ export class LinePointGroup {
  */
 export class PlaneGroup {
   readonly #symbol: PlaneGroupSymbol;
+  /** The ordinal, the position in {@link PlaneGroup.ALL}, by which the native module reads the key. */
+  readonly #position: number;
 
-  private constructor(token: typeof GIVEN, symbol: PlaneGroupSymbol) {
+  private constructor(token: typeof GIVEN, symbol: PlaneGroupSymbol, position: number) {
     if (token !== GIVEN) {
       throw new TypeError('PlaneGroup: the keys are the singletons of PlaneGroup.of(symbol)');
     }
     this.#symbol = symbol;
+    this.#position = position;
     Object.freeze(this);
   }
 
@@ -1197,7 +1211,7 @@ export class PlaneGroup {
    * ```
    */
   static readonly ALL: readonly PlaneGroup[] = Object.freeze(
-    members.PlaneGroupValues.map((symbol) => new PlaneGroup(GIVEN, symbol)),
+    members.PlaneGroupValues.map((symbol, position) => new PlaneGroup(GIVEN, symbol, position)),
   );
 
   /**
@@ -1233,7 +1247,7 @@ export class PlaneGroup {
   static compare(a: PlaneGroup, b: PlaneGroup): -1 | 0 | 1 {
     const x = keyArgument(a, PlaneGroup, 'a', 'PlaneGroup.compare');
     const y = keyArgument(b, PlaneGroup, 'b', 'PlaneGroup.compare');
-    return call(() => native.key_compare('PlaneGroup', x.#symbol, y.#symbol));
+    return call(() => native.key_compare('PlaneGroup', x.#position, y.#position));
   }
 
   /**
@@ -1306,7 +1320,7 @@ export class PlaneGroup {
    * ```
    */
   ordinal(): number {
-    return call(() => native.key_ordinal('PlaneGroup', this.#symbol));
+    return call(() => native.key_ordinal('PlaneGroup', this.#position));
   }
 
   /**
@@ -1320,7 +1334,7 @@ export class PlaneGroup {
    * ```
    */
   settings(): Setting<PlaneGroup>[] {
-    return call(() => native.key_settings('PlaneGroup', this.#symbol)).map((index) =>
+    return call(() => native.key_settings('PlaneGroup', this.#position)).map((index) =>
       settingOf(this, index),
     );
   }
@@ -1336,7 +1350,7 @@ export class PlaneGroup {
    * ```
    */
   defaultSetting(): Setting<PlaneGroup> {
-    return settingOf(this, call(() => native.key_default_setting('PlaneGroup', this.#symbol)));
+    return settingOf(this, call(() => native.key_default_setting('PlaneGroup', this.#position)));
   }
 
   /**
@@ -1352,7 +1366,7 @@ export class PlaneGroup {
    * ```
    */
   setting(index: number): Setting<PlaneGroup> {
-    return settingOf(this, call(() => native.key_setting('PlaneGroup', this.#symbol, index)));
+    return settingOf(this, call(() => native.key_setting('PlaneGroup', this.#position, index)));
   }
 
   /**
@@ -1370,7 +1384,7 @@ export class PlaneGroup {
   settingWith(query?: SymbolQuery): Setting<PlaneGroup> {
     return settingOf(
       this,
-      call(() => native.key_setting_with('PlaneGroup', this.#symbol, query)),
+      call(() => native.key_setting_with('PlaneGroup', this.#position, query)),
     );
   }
 
@@ -1385,7 +1399,7 @@ export class PlaneGroup {
    * ```
    */
   number(): number {
-    return call(() => native.key_number('PlaneGroup', this.#symbol));
+    return call(() => native.key_number('PlaneGroup', this.#position));
   }
 
   /**
@@ -1399,7 +1413,7 @@ export class PlaneGroup {
    * ```
    */
   crystalSystem(): PlaneCrystalSystem {
-    return call(() => native.plane_crystal_system('PlaneGroup', this.#symbol)) as PlaneCrystalSystem;
+    return call(() => native.plane_crystal_system('PlaneGroup', this.#position)) as PlaneCrystalSystem;
   }
 
   /**
@@ -1415,7 +1429,7 @@ export class PlaneGroup {
    * ```
    */
   bravaisLattice(): PlaneBravaisLattice {
-    return call(() => native.plane_group_bravais_lattice(this.#symbol)) as PlaneBravaisLattice;
+    return call(() => native.plane_group_bravais_lattice(this.#position)) as PlaneBravaisLattice;
   }
 
   /**
@@ -1431,7 +1445,7 @@ export class PlaneGroup {
    * ```
    */
   pattersonSymmetry(): PlaneGroup {
-    return planeGroupOf(call(() => native.key_patterson_symmetry('PlaneGroup', this.#symbol)));
+    return planeGroupOf(call(() => native.key_patterson_symmetry('PlaneGroup', this.#position)));
   }
 
   /**
@@ -1447,7 +1461,7 @@ export class PlaneGroup {
    * ```
    */
   centringTranslations(): readonly (readonly Rational[])[] {
-    return rationalRows(call(() => native.plane_group_centring_translations(this.#symbol)));
+    return rationalRows(call(() => native.plane_group_centring_translations(this.#position)));
   }
 }
 
@@ -1470,12 +1484,15 @@ export class PlaneGroup {
  */
 export class FriezeGroup {
   readonly #symbol: FriezeGroupSymbol;
+  /** The ordinal, the position in {@link FriezeGroup.ALL}, by which the native module reads the key. */
+  readonly #position: number;
 
-  private constructor(token: typeof GIVEN, symbol: FriezeGroupSymbol) {
+  private constructor(token: typeof GIVEN, symbol: FriezeGroupSymbol, position: number) {
     if (token !== GIVEN) {
       throw new TypeError('FriezeGroup: the keys are the singletons of FriezeGroup.of(symbol)');
     }
     this.#symbol = symbol;
+    this.#position = position;
     Object.freeze(this);
   }
 
@@ -1490,7 +1507,7 @@ export class FriezeGroup {
    * ```
    */
   static readonly ALL: readonly FriezeGroup[] = Object.freeze(
-    members.FriezeGroupValues.map((symbol) => new FriezeGroup(GIVEN, symbol)),
+    members.FriezeGroupValues.map((symbol, position) => new FriezeGroup(GIVEN, symbol, position)),
   );
 
   /**
@@ -1523,7 +1540,7 @@ export class FriezeGroup {
   static compare(a: FriezeGroup, b: FriezeGroup): -1 | 0 | 1 {
     const x = keyArgument(a, FriezeGroup, 'a', 'FriezeGroup.compare');
     const y = keyArgument(b, FriezeGroup, 'b', 'FriezeGroup.compare');
-    return call(() => native.key_compare('FriezeGroup', x.#symbol, y.#symbol));
+    return call(() => native.key_compare('FriezeGroup', x.#position, y.#position));
   }
 
   /**
@@ -1596,7 +1613,7 @@ export class FriezeGroup {
    * ```
    */
   ordinal(): number {
-    return call(() => native.key_ordinal('FriezeGroup', this.#symbol));
+    return call(() => native.key_ordinal('FriezeGroup', this.#position));
   }
 
   /**
@@ -1610,7 +1627,7 @@ export class FriezeGroup {
    * ```
    */
   settings(): Setting<FriezeGroup>[] {
-    return call(() => native.key_settings('FriezeGroup', this.#symbol)).map((index) =>
+    return call(() => native.key_settings('FriezeGroup', this.#position)).map((index) =>
       settingOf(this, index),
     );
   }
@@ -1626,7 +1643,7 @@ export class FriezeGroup {
    * ```
    */
   defaultSetting(): Setting<FriezeGroup> {
-    return settingOf(this, call(() => native.key_default_setting('FriezeGroup', this.#symbol)));
+    return settingOf(this, call(() => native.key_default_setting('FriezeGroup', this.#position)));
   }
 
   /**
@@ -1642,7 +1659,7 @@ export class FriezeGroup {
    * ```
    */
   setting(index: number): Setting<FriezeGroup> {
-    return settingOf(this, call(() => native.key_setting('FriezeGroup', this.#symbol, index)));
+    return settingOf(this, call(() => native.key_setting('FriezeGroup', this.#position, index)));
   }
 
   /**
@@ -1660,7 +1677,7 @@ export class FriezeGroup {
   settingWith(query?: SymbolQuery): Setting<FriezeGroup> {
     return settingOf(
       this,
-      call(() => native.key_setting_with('FriezeGroup', this.#symbol, query)),
+      call(() => native.key_setting_with('FriezeGroup', this.#position, query)),
     );
   }
 
@@ -1675,7 +1692,7 @@ export class FriezeGroup {
    * ```
    */
   number(): number {
-    return call(() => native.key_number('FriezeGroup', this.#symbol));
+    return call(() => native.key_number('FriezeGroup', this.#position));
   }
 
   /**
@@ -1690,7 +1707,7 @@ export class FriezeGroup {
    * ```
    */
   crystalSystem(): PlaneCrystalSystem {
-    return call(() => native.plane_crystal_system('FriezeGroup', this.#symbol)) as PlaneCrystalSystem;
+    return call(() => native.plane_crystal_system('FriezeGroup', this.#position)) as PlaneCrystalSystem;
   }
 
   /**
@@ -1705,7 +1722,7 @@ export class FriezeGroup {
    * ```
    */
   pattersonSymmetry(): FriezeGroup {
-    return friezeGroupOf(call(() => native.key_patterson_symmetry('FriezeGroup', this.#symbol)));
+    return friezeGroupOf(call(() => native.key_patterson_symmetry('FriezeGroup', this.#position)));
   }
 }
 
@@ -1725,12 +1742,15 @@ export class FriezeGroup {
  */
 export class LineGroup {
   readonly #symbol: LineGroupSymbol;
+  /** The ordinal, the position in {@link LineGroup.ALL}, by which the native module reads the key. */
+  readonly #position: number;
 
-  private constructor(token: typeof GIVEN, symbol: LineGroupSymbol) {
+  private constructor(token: typeof GIVEN, symbol: LineGroupSymbol, position: number) {
     if (token !== GIVEN) {
       throw new TypeError('LineGroup: the keys are the singletons of LineGroup.of(symbol)');
     }
     this.#symbol = symbol;
+    this.#position = position;
     Object.freeze(this);
   }
 
@@ -1745,7 +1765,7 @@ export class LineGroup {
    * ```
    */
   static readonly ALL: readonly LineGroup[] = Object.freeze(
-    members.LineGroupValues.map((symbol) => new LineGroup(GIVEN, symbol)),
+    members.LineGroupValues.map((symbol, position) => new LineGroup(GIVEN, symbol, position)),
   );
 
   /**
@@ -1778,7 +1798,7 @@ export class LineGroup {
   static compare(a: LineGroup, b: LineGroup): -1 | 0 | 1 {
     const x = keyArgument(a, LineGroup, 'a', 'LineGroup.compare');
     const y = keyArgument(b, LineGroup, 'b', 'LineGroup.compare');
-    return call(() => native.key_compare('LineGroup', x.#symbol, y.#symbol));
+    return call(() => native.key_compare('LineGroup', x.#position, y.#position));
   }
 
   /**
@@ -1851,7 +1871,7 @@ export class LineGroup {
    * ```
    */
   ordinal(): number {
-    return call(() => native.key_ordinal('LineGroup', this.#symbol));
+    return call(() => native.key_ordinal('LineGroup', this.#position));
   }
 
   /**
@@ -1865,7 +1885,7 @@ export class LineGroup {
    * ```
    */
   settings(): Setting<LineGroup>[] {
-    return call(() => native.key_settings('LineGroup', this.#symbol)).map((index) =>
+    return call(() => native.key_settings('LineGroup', this.#position)).map((index) =>
       settingOf(this, index),
     );
   }
@@ -1881,7 +1901,7 @@ export class LineGroup {
    * ```
    */
   defaultSetting(): Setting<LineGroup> {
-    return settingOf(this, call(() => native.key_default_setting('LineGroup', this.#symbol)));
+    return settingOf(this, call(() => native.key_default_setting('LineGroup', this.#position)));
   }
 
   /**
@@ -1897,7 +1917,7 @@ export class LineGroup {
    * ```
    */
   setting(index: number): Setting<LineGroup> {
-    return settingOf(this, call(() => native.key_setting('LineGroup', this.#symbol, index)));
+    return settingOf(this, call(() => native.key_setting('LineGroup', this.#position, index)));
   }
 
   /**
@@ -1913,7 +1933,7 @@ export class LineGroup {
    * ```
    */
   settingWith(query?: SymbolQuery): Setting<LineGroup> {
-    return settingOf(this, call(() => native.key_setting_with('LineGroup', this.#symbol, query)));
+    return settingOf(this, call(() => native.key_setting_with('LineGroup', this.#position, query)));
   }
 
   /**
@@ -1927,7 +1947,7 @@ export class LineGroup {
    * ```
    */
   number(): number {
-    return call(() => native.key_number('LineGroup', this.#symbol));
+    return call(() => native.key_number('LineGroup', this.#position));
   }
 
   /**
@@ -1942,7 +1962,7 @@ export class LineGroup {
    * ```
    */
   pattersonSymmetry(): LineGroup {
-    return lineGroupOf(call(() => native.key_patterson_symmetry('LineGroup', this.#symbol)));
+    return lineGroupOf(call(() => native.key_patterson_symmetry('LineGroup', this.#position)));
   }
 }
 
@@ -2002,71 +2022,75 @@ export type PointGroupKey = CrystalClass | PlanePointGroup | LinePointGroup;
  */
 export type AffineGroupKey = PlaneGroup | FriezeGroup | LineGroup;
 
-/** The singletons by their symbols. */
-const CRYSTAL_CLASSES = new Map(CrystalClass.ALL.map((k) => [k.toString(), k]));
-const PLANE_POINT_GROUPS = new Map(PlanePointGroup.ALL.map((k) => [k.toString(), k]));
-const LINE_POINT_GROUPS = new Map(LinePointGroup.ALL.map((k) => [k.toString(), k]));
-const PLANE_GROUPS = new Map(PlaneGroup.ALL.map((k) => [k.toString(), k]));
-const FRIEZE_GROUPS = new Map(FriezeGroup.ALL.map((k) => [k.toString(), k]));
-const LINE_GROUPS = new Map(LineGroup.ALL.map((k) => [k.toString(), k]));
-
-/** The singleton of a symbol the crate writes. */
-function singleton<K>(keys: ReadonlyMap<string, K>, symbol: string, family: Family): K {
-  const key = keys.get(symbol);
+/** The singleton at the position the crate gave, the ordinal of a key of `family`. */
+function singleton<K>(keys: readonly K[], position: number, family: Family): K {
+  const key = keys[position];
   if (key === undefined) {
-    // The crate writes the symbols that `crates/members.txt` holds, which the test of the
-    // mapping holds to the crate.
-    throw new RangeError(`${family}: the crate wrote '${symbol}', which names no key of the package`);
+    // The singletons are made in the order of `ALL` (`crates/members.txt`), which the test of
+    // the mapping holds to the crate.
+    throw new RangeError(`${family}: the crate gave the ordinal ${position}, of no key of the package`);
   }
   return key;
 }
 
-/** The crystal class of a symbol the crate writes. */
-export function crystalClassOf(symbol: string): CrystalClass {
-  return singleton(CRYSTAL_CLASSES, symbol, 'CrystalClass');
+/** The crystal class of an ordinal the crate gives. */
+export function crystalClassOf(position: number): CrystalClass {
+  return singleton(CrystalClass.ALL, position, 'CrystalClass');
 }
 
-/** The plane point group of a symbol the crate writes. */
-export function planePointGroupOf(symbol: string): PlanePointGroup {
-  return singleton(PLANE_POINT_GROUPS, symbol, 'PlanePointGroup');
+/** The plane point group of an ordinal the crate gives. */
+export function planePointGroupOf(position: number): PlanePointGroup {
+  return singleton(PlanePointGroup.ALL, position, 'PlanePointGroup');
 }
 
-/** The point group of the line of a symbol the crate writes. */
-export function linePointGroupOf(symbol: string): LinePointGroup {
-  return singleton(LINE_POINT_GROUPS, symbol, 'LinePointGroup');
+/** The point group of the line of an ordinal the crate gives. */
+export function linePointGroupOf(position: number): LinePointGroup {
+  return singleton(LinePointGroup.ALL, position, 'LinePointGroup');
 }
 
-/** The plane group of a symbol the crate writes. */
-export function planeGroupOf(symbol: string): PlaneGroup {
-  return singleton(PLANE_GROUPS, symbol, 'PlaneGroup');
+/** The plane group of an ordinal the crate gives. */
+export function planeGroupOf(position: number): PlaneGroup {
+  return singleton(PlaneGroup.ALL, position, 'PlaneGroup');
 }
 
-/** The frieze group of a symbol the crate writes. */
-export function friezeGroupOf(symbol: string): FriezeGroup {
-  return singleton(FRIEZE_GROUPS, symbol, 'FriezeGroup');
+/** The frieze group of an ordinal the crate gives. */
+export function friezeGroupOf(position: number): FriezeGroup {
+  return singleton(FriezeGroup.ALL, position, 'FriezeGroup');
 }
 
-/** The space group of the line of a symbol the crate writes. */
-export function lineGroupOf(symbol: string): LineGroup {
-  return singleton(LINE_GROUPS, symbol, 'LineGroup');
+/** The space group of the line of an ordinal the crate gives. */
+export function lineGroupOf(position: number): LineGroup {
+  return singleton(LineGroup.ALL, position, 'LineGroup');
 }
 
-/** The key of the family of a symbol the crate writes. */
-export function keyOf(family: Family, symbol: string): CatalogueKey {
+/** The key of the family of an ordinal the crate gives. */
+export function keyOf(family: Family, position: number): CatalogueKey {
   switch (family) {
     case 'CrystalClass':
-      return crystalClassOf(symbol);
+      return crystalClassOf(position);
     case 'PlanePointGroup':
-      return planePointGroupOf(symbol);
+      return planePointGroupOf(position);
     case 'LinePointGroup':
-      return linePointGroupOf(symbol);
+      return linePointGroupOf(position);
     case 'PlaneGroup':
-      return planeGroupOf(symbol);
+      return planeGroupOf(position);
     case 'FriezeGroup':
-      return friezeGroupOf(symbol);
+      return friezeGroupOf(position);
     case 'LineGroup':
-      return lineGroupOf(symbol);
+      return lineGroupOf(position);
   }
+}
+
+/** The ordinals of the keys, their positions in the `ALL` of their classes. */
+const POSITIONS: ReadonlyMap<CatalogueKey, number> = new Map(
+  [CrystalClass.ALL, PlanePointGroup.ALL, LinePointGroup.ALL, PlaneGroup.ALL, FriezeGroup.ALL, LineGroup.ALL]
+    .flatMap((all: readonly CatalogueKey[]) => all.map((k, i) => [k, i] as const)),
+);
+
+/** The ordinal of a key, by which the native module reads it. */
+export function positionOf(key: CatalogueKey): number {
+  // Every key is a singleton of one of the lists.
+  return POSITIONS.get(key) ?? 0;
 }
 
 /** The classes of the keys by their families. */

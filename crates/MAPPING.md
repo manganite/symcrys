@@ -1331,9 +1331,16 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     is refused for another dimension by the layer, which knows the dimension of the data it
     holds (decision 17).
 23. **Keys and settings at the boundary** (TypeScript). A key holds its symbol as the crate writes
-    it, its singleton made from `crates/members.txt` (rule K); the native module reads the symbol
-    back as the key whose `Display` it is, exactly, and `of(symbol)` and `fromJSON(json)` are the
-    crate's `FromStr`. A setting holds its key and its 1-based index, which it passes with each
+    it and its ordinal, its 0-based position in `ALL` (`CatalogueKey::ordinal`), its singleton
+    made from `crates/members.txt` in the order of `ALL` (rule K), which the test of the mapping
+    holds equal to the crate. A key crosses the boundary as its ordinal, in both directions: the
+    native module takes the key at that position of `ALL`, and a key in a result is the
+    singleton at the ordinal the crate gives, so that no text crosses and no key is found by
+    writing the others (a search by the symbol wrote each key of the family, about 0.6 µs of a
+    call of 13 µs). `of(symbol)` and `fromJSON(json)` are the crate's `FromStr`, `toString()`
+    its `Display`; a key within the JSON form of a value of fields (the crystal class of an
+    `Eigensymmetry`) is its symbol, read back as the key whose `Display` it is, exactly. A
+    setting holds its key and its 1-based index, which it passes with each
     question; the native module asks the key for `setting(index)`, and `equals` compares the key
     by `===` and the index, the crate's equality of a setting. The family of a key is told by
     its class, so that a method that some families lack is refused with a `TypeError` before the

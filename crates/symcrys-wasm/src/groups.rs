@@ -563,11 +563,11 @@ impl HeldPointGroupMap {
 #[wasm_bindgen]
 pub fn setting_point_group_map(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "string")] symbol: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] index: &JsValue,
 ) -> Result<HeldPointGroupMap, JsValue> {
     by_affine_setting!(family, "pointGroupMap", |K, N, OPERATION| {
-        let setting = setting_of!(K, symbol, index, OPERATION);
+        let setting = setting_of!(K, key, index, OPERATION);
         let map: &'static PointGroupMap<N> = setting.point_group_map();
         Ok(HeldPointGroupMap {
             map: Maps::from(Map::Static(map)),
